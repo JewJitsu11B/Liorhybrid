@@ -220,6 +220,26 @@ A_a=1:\quad Z_a=e^{-H_a/\tau_E}\in\mathbb R\ \Rightarrow\ J\in\Cl^+,\qquad J\rv 
 \textbf{Scope.} These hold at fixed parameters. Scaling every $Z_a$ by one factor leaves $v$ unchanged; $v\to0$ when the real branch dominates every channel, or when a single channel dominates the sum. Adding the real branch does not lower $v$ monotonically in general, since a positive real offset can widen the angle between two channels. How $v$ evolves along a worldline needs equations of motion for $Z_a$, which are not yet written.\par
 
 \vspace{3pt}\needspace{1.3in}
+{\large\textbf{Entanglement of the carrier: Schmidt weights and concurrence}}\hfill{\footnotesize\textit{Schr\"odinger edge paper}}\par
+\[
+J=JP_++JP_-:\quad J\rv J=\sum_\pm(JP_\pm)\rv{(JP_\pm)},\quad \hat\varrho\ \text{has eigenvalues}\ p_\pm=\tfrac12(1\pm v),\quad p_++p_-=1,\ \ p_+p_-=\frac{\N(X)}{(2\gr X0)^2}
+\]
+\repline{\rep{$J$ is a pair of spinors, one in each minimal left ideal: the spinor is the factor on which $\Spin^+(1,3)$ acts, the ideal label the factor on which the right unitary elements act. The closure sums over the label, so it is the reduced state of the spinor factor, and its eigenvalues are the Schmidt weights of $J$. Born by scalar part and Lorentz by norm are the sum and the product of the Schmidt weights of one carrier. \tg{Lean \lean{closure_partial_trace}, \lean{charpoly_fin_two}, \lean{schmidt_sum_prod}; sympy E1, E2}}}
+\[
+C=\frac{|\N(J)|}{\gr{J\rv J}0}=2\sqrt{p_+p_-}=\sqrt{1-v^2}=\frac1\gamma=\operatorname{sech}\eta,\qquad p_\pm=\frac{e^{\pm\eta}}{2\cosh\eta},\qquad 2\gr{\hat\varrho^{\,2}}0=1-\tfrac12C^2
+\]
+\forcesline{forces the reading: the entanglement of a carrier's two factors is the time dilation of its closure}\repline{\rep{The concurrence $C$ measures the entanglement of the two factors, and purity is the same number. Rotors are local unitaries and leave $C$ fixed, as does any unitary element acting on the right; boosts, $e^{\eta\mathbf n/2}$, are local filterings and change it. The Schmidt weights are the Doppler factors $e^{\pm\eta}$, and collinear boosts add rapidities. A carrier at rest ($v=0$, $J$ a multiple of a unitary element) is maximally entangled, $C=1$; a null closure ($J$ in a single minimal left ideal) is a product, $C=0$. \tg{Lean \lean{conc_sq}, \lean{conc_eq_sqrt}, \lean{conc_sech}, \lean{schmidt_weights}, \lean{conc_schmidt}, \lean{purity_conc}, \lean{conc_left_unitary}, \lean{conc_right_unitary}, \lean{boost_adds_rapidity}, \lean{conc_clifford}; sympy E3--E5, E7, E9}}}
+\[
+J\mapsto GJ,\ \ G\in\Spin^+(1,3):\quad X\mapsto GX\rv G,\quad|\N(J)|\ \text{fixed},\quad t=\gr X0\ \text{not};\quad C=\frac{|\N(J)|}{t},\quad\{\N(X)=0\}/\mathbb R_{>0}\cong\Cp P^1
+\]
+\repline{\rep{The invariant density is $|\N(J)|$; the density in a frame is the scalar part, and it changes under boosts, so $C$ is the invariant density over the frame density. The null closures, the pure states of the spinor factor, form the celestial sphere $\Cp P^1$, on which $\Spin^+(1,3)$ acts by M\"obius transformations (cited, Penrose and Rindler). The Lorentz group here acts on the carrier's closure. \tg{Lean \lean{lorentz_invariant_density}, \lean{conc_density}; sympy E6}}}
+\needspace{1.0in}
+\[
+(J_A\otimes J_B)\,\rv{(J_A\otimes J_B)}=J_A\rv{J_A}\otimes J_B\rv{J_B}
+\]
+\forcesline{forces the readout to survive composition}\repline{\rep{Product carriers give product closures, hence product statistics under the Born pairing. The concurrence of one carrier is entanglement between its own spinor and label factors; entanglement between two carriers is the joint closure of the Bell box below. \tg{Lean \lean{closure_kronecker}; sympy E8}}}
+
+\vspace{3pt}\needspace{1.3in}
 {\large\textbf{Generator slice (grades $3\oplus2$) and its Killing form}}\hfill{\footnotesize\textit{On Information Physics, Eq.~49}}\par
 \[
 \mathcal A(q)=\tfrac12\big(q-\rv q\big)=\gr q2+\gr q3
@@ -348,7 +368,7 @@ Causal structure must be enforced & $J^-(x)$\ \ (past light cone integration) & 
 
 \vspace{2pt}
 {\footnotesize
-\emergencystretch=3em \textbf{Machine verification.} Lean tags and sympy labels B--U check the matrix edition and carry over to $\Cl$ through the isomorphism and the dictionary, both Lean theorems (\lean{dict_N}); D1--D18 pass in sympy and a matrix-free suite reruns every sympy label, 104 of 104. Lean 4.35.0 with Mathlib v4.35.0: 294 theorems, no \texttt{sorry}, standard axioms only; PhysLean cross-checks the Pauli matrices and its own $Cl(3,0)$. Sympy, matrix edition: 67 of 67 exact; N1--N3, W1--W4, S1--S8, T1--T7 in sympy only (T1 also in Lean). Source: \texttt{\detokenize{github.com/JewJitsu11B/Liorhybrid}}.
-\textbf{Not machine-checked:} Zeeman's theorem (cited); Clebsch--Gordan as a decomposition (characters and weights checked); that $\Spin^+(1,3)\to SO^+(1,3)$ is onto and that grades $2\oplus1$ form $\mathfrak{so}(1,3)$ (cited; kernel, Killing signature and the $SO(4)$ isomorphism checked); the complex Killing form in Clifford form (sympy only); minimal left ideals beyond D16; the dynamics (deferred); the forward lemma; Prior work, Scope and the remarks (readings).\par}
+\emergencystretch=3em \textbf{Machine verification.} Lean tags and sympy labels B--U check the matrix edition and carry over to $\Cl$ through the isomorphism and the dictionary, both Lean theorems (\lean{dict_N}); D1--D18 pass in sympy and a matrix-free suite reruns every sympy label, 104 of 104. Lean 4.35.0 with Mathlib v4.35.0: 347 theorems for this sheet, 413 in the library, no \texttt{sorry}, standard axioms only; PhysLean cross-checks the Pauli matrices and its own $Cl(3,0)$. Sympy, matrix edition: 67 of 67 exact; N1--N3, W1--W4, S1--S8, T1--T7 in sympy only (T1 also in Lean); E1--E9 in sympy and in Lean. Source: \texttt{\detokenize{github.com/JewJitsu11B/Liorhybrid}}.
+\textbf{Not machine-checked:} Zeeman's theorem (cited); Clebsch--Gordan as a decomposition (characters and weights checked); that $\Spin^+(1,3)\to SO^+(1,3)$ is onto and that grades $2\oplus1$ form $\mathfrak{so}(1,3)$ (cited; kernel, Killing signature and the $SO(4)$ isomorphism checked); the complex Killing form in Clifford form (sympy only); minimal left ideals beyond D16 and E1; the M\"obius action on the celestial sphere (cited); the time-dilation reading of $C$ (a reading); the dynamics (deferred); the forward lemma; Prior work, Scope and the remarks (readings).\par}
 
 \end{document}

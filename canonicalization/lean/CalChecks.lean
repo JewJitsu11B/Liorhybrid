@@ -14,3 +14,4 @@ import CalChecks.SchrodingerEdge
 import CalChecks.FeynmanAlphaTwo
 import CalChecks.Biquaternion
 import CalChecks.Naturality
+import CalChecks.Entanglement
