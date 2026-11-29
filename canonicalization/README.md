@@ -11,7 +11,7 @@ the principal Lean theorems and sympy checks below. Two independent methods:
 - `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 413 theorems, no `sorry`,
   no `native_decide`, no custom axioms. `CalChecks/Crosscheck.lean` prints the axioms of
   every theorem; all depend only on `propext`, `Classical.choice`, `Quot.sound`.
-- `python/` - sympy exact symbolic checks, 67 of 67 passing, `check_biquaternion.py`, 18 of 18, and `check_entanglement.py`, 10 of 10.
+- `python/` - sympy exact symbolic checks, 67 of 67 passing, `check_biquaternion.py`, 18 of 18, and `check_entanglement.py`, 11 of 11.
 
 Of the first 294, 207 are in the nine original files, whose axioms `Crosscheck.lean` prints. The
 other 87 (`ThreeWay.lean` 12, `CliffordNative.lean` 72, `CliffordPhyslib.lean` 3) are under the
@@ -52,7 +52,7 @@ python python/check_entanglement.py
 | `check_radius.py` | T4-T7: the relation solved for the radius, `|x|^2 = (tr X)^2/4 - det X = -(1/8) kappa(iX, iX)`; rank one, where the Born and Killing readouts coincide; conjugation keeps all three readouts; congruence keeps only the determinant, a boost trading trace for Killing form, while SU(2) keeps all three. Each in matrix form and in Cl(3,0) without matrices. Sympy only |
 | `threeway/` | Eight independent tests of that relation: exact, 50-digit numeric, mutation, pure-Python rational, step-by-step and symmetry arguments |
 | `check_biquaternion.py` | Q1-Q9: biquaternions, complex 2x2 matrices and Cl(3,0) built independently and compared: the three are one algebra; the involutions, norm, trace, units and grades correspond |
-| `check_entanglement.py` | E1-E9: Schmidt weights and concurrence of one carrier, in matrix form and in Cl(3,0) without matrices: closure as partial trace, eigenvalues `(1 +- v)/2`, `C = 2|det J|/tr = sqrt(1 - v^2)`, purity `= 1 - C^2/2`, invariance under unitaries, boosts adding rapidities, product carriers |
+| `check_entanglement.py` | E1-E10 (E10: the concurrence through the Bloch ball): Schmidt weights and concurrence of one carrier, in matrix form and in Cl(3,0) without matrices: closure as partial trace, eigenvalues `(1 +- v)/2`, `C = 2|det J|/tr = sqrt(1 - v^2)`, purity `= 1 - C^2/2`, invariance under unitaries, boosts adding rapidities, product carriers |
 
 ## Lean files
 

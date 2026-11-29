@@ -4,6 +4,14 @@
 \usepackage{needspace}
 \usepackage{multirow}
 \usepackage{tikz-cd}
+\usetikzlibrary{calc}
+% An arrow drawn as an arc of a rectangular hyperbola (x-x0)(y-y0)=const, x=x0+a e^s, y=y0+b e^{-s}:
+% the orbit of a boost. #1 is the label.
+\tikzset{hyp/.style={to path={
+  let \p1=($(\tikztostart.south)+(-0.9em,0.15em)$), \p2=($(\tikztotarget.east)+(0.1em,0)$),
+      \n1={(\x2-\x1)/(exp(1.7)-1)}, \n2={(\y1-\y2)/(1-exp(-1.7))} in
+  plot[domain=0:1.7,samples=50,variable=\s] ({(\x1-\n1+\n1*exp(\s))*1pt},{(\y1-\n2+\n2*exp(-\s))*1pt})
+  node[font=\small,inner sep=1.5pt,anchor=south east] at ({(\x1-\n1+\n1*exp(1.0))*1pt},{(\y1-\n2+\n2*exp(-1.0))*1pt}) {#1}}}}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{booktabs,array,colortbl}
 \usepackage{xcolor}
@@ -281,32 +289,32 @@ A=y^0I+y^je_j,\qquad e_j=-I\sigma_j
 \]
 \repline{\rep{Three readouts of one carrier: $\gr{\cdot}0$ is invariant under unitaries, $\N$ under $\Spin^+(1,3)$, $\kappa$ under $\mathrm{Ad}$. Invariant quadratics on the slice span two dimensions, so the constants are forced. Hence the vector part $\mathbf x$ has $|\mathbf x|^2=\gr X0^2-\N(X)=-\tfrac18\kappa(IX,IX)$: Killing reads the Bloch radius, equal to Born at rank one. A boost keeps $\N$ and trades $\gr{\cdot}0$ for $\kappa$, so the split is a choice of time axis. \tg{Lean \lean{threeway_su2}; sympy T1--T7}}}
 \vspace{1pt}\needspace{2.4in}
-{\large\textbf{The three readouts as one diagram}}\par\vspace{2pt}
+{\large\textbf{The three readouts and their ratio as one diagram}}\par\vspace{2pt}
 \begin{minipage}[t]{0.495\linewidth}\centering
-{\small\textbf{Matrix edition:\quad $c(J)=JJ^\dagger$}}\par\vspace{1pt}
+{\small\textbf{Matrix edition:\quad $c(J)=JJ^\dagger$}}\par{\small left column:\ $\hat\varrho=c/\operatorname{tr}c=\tfrac12(1+\mathbf v\!\cdot\!\boldsymbol\sigma)$,\ \ $C=\gamma^{-1}\!\circ c=\sqrt{1-|\mathbf v|^2}$}\par\vspace{1pt}
 $\begin{tikzcd}[column sep=3.6em,row sep=1.5em,every label/.append style={font=\small}]
-M_2(\mathbb C) \arrow[r, "c"]
-  & \mathrm{Herm}(2) \arrow[r, "{\operatorname{tr}}"] \arrow[dr, "{\det}"] \arrow[dd, "{i\,\cdot}"']
+M_2(\mathbb C) \arrow[r, "c"] \arrow[loop above, "{G\,\cdot}"] \arrow[d, "{\hat\varrho}"']
+  & \mathrm{Herm}(2) \arrow[r, "{\operatorname{tr}}"] \arrow[dr, "{\det}"] \arrow[dd, "{i\,\cdot}"'] \arrow[loop above, "{G(\cdot)G^\dagger}"] \arrow[dl, "{\cdot/\!\operatorname{tr}}"' pos=0.42] \arrow[ddl, hyp={$\gamma^{-1}$}]
   & \mathbb R \ \ \text{(Born)}\\
-  & & \mathbb R \ \ \text{(Lorentz)} \arrow[d, "-1"]\\
-  & \mathfrak u(2) \arrow[r, "{\det}"']
+B^3 \arrow[d, "{\sqrt{1-|\mathbf v|^2}}"']  & & \mathbb R \ \ \text{(Lorentz)} \arrow[d, "-1"]\\
+{[0,1]}  & \mathfrak u(2) \arrow[r, "{\det}"']
   & \mathbb R \ \ \text{(Killing)}\\
   & \mathfrak{su}(2) \arrow[u, hook] \arrow[ur, "{-\frac18\kappa(A,A)}"']
 \end{tikzcd}$
 \end{minipage}\hfill
 \begin{minipage}[t]{0.495\linewidth}\centering
-{\small\textbf{Clifford edition:\quad $c(J)=J\widetilde J$}}\par\vspace{1pt}
+{\small\textbf{Clifford edition:\quad $c(J)=J\widetilde J$}}\par{\small left column:\ $\hat\varrho=c/2\langle c\rangle_0=\tfrac12(1+\mathbf v)$,\ \ $C=\gamma^{-1}\!\circ c=\sqrt{1-|\mathbf v|^2}$}\par\vspace{1pt}
 $\begin{tikzcd}[column sep=3.6em,row sep=1.5em,every label/.append style={font=\small}]
-C\ell_3 \arrow[r, "c"]
-  & \text{grades }0\oplus1 \arrow[r, "{2\langle\cdot\rangle_0}"] \arrow[dr, "{\mathrm N}"] \arrow[dd, "{I\,\cdot}"']
+C\ell_3 \arrow[r, "c"] \arrow[loop above, "{G\,\cdot}"] \arrow[d, "{\hat\varrho}"']
+  & \text{grades }0\oplus1 \arrow[r, "{2\langle\cdot\rangle_0}"] \arrow[dr, "{\mathrm N}"] \arrow[dd, "{I\,\cdot}"'] \arrow[loop above, "{G(\cdot)\widetilde G}"] \arrow[dl, "{\cdot/2\langle\cdot\rangle_0}"' pos=0.42] \arrow[ddl, hyp={$\gamma^{-1}$}]
   & \mathbb R \ \ \text{(Born)}\\
-  & & \mathbb R \ \ \text{(Lorentz)} \arrow[d, "-1"]\\
-  & \text{grades }3\oplus2 \arrow[r, "{\mathrm N}"']
+B^3 \arrow[d, "{\sqrt{1-|\mathbf v|^2}}"']  & & \mathbb R \ \ \text{(Lorentz)} \arrow[d, "-1"]\\
+{[0,1]}  & \text{grades }3\oplus2 \arrow[r, "{\mathrm N}"']
   & \mathbb R \ \ \text{(Killing)}\\
   & \text{grade }2 \arrow[u, hook] \arrow[ur, "{-\frac18\kappa(A,A)}"']
 \end{tikzcd}$
 \end{minipage}\par\vspace{1pt}
-Left and right are one diagram; every cell commutes. The closure lands in the paravectors, $\mathcal H\circ c=c$, so Born and Lorentz read one object. The square is $\N(IX)=-\N(X)$, the sign flip of the Minkowski form. The triangle is $\N(A)=-\tfrac18\kappa(A,A)$ on bivectors. So Lorentz and Killing are one norm $\N(q)=q\cj q$, restricted to grades $0\oplus1$ and to grade $2$; Born, a scalar part, is the only readout that depends on the observer. Because $c$, $\N$ and $\kappa(A,A)$ are not linear, the diagram lives among spaces with group actions, not in $\mathbf{Rep}(G)$: each space is a functor from $G$ (one object) to sets, each arrow a natural transformation, and $c(GJ)=G\,c(J)\,\rv G$ is the naturality square of the closure. \tg{Lean \lean{det_I_smul}, \lean{det_su2_killing}; sympy K3, K6, D12, D13}\par
+Left and right are one diagram; every cell commutes. The closure lands in the paravectors, $\mathcal H\circ c=c$, so Born and Lorentz read one object. The left column is the concurrence, through the Bloch ball $B^3$: dividing by twice the scalar part, $\hat\varrho(J)=J\rv J/2\gr{J\rv J}0=\tfrac12(1+\mathbf v)$ with $|\mathbf v|\le1$, and $C(J)=\sqrt{1-|\mathbf v|^2}=|\N(J)|/\gr{J\rv J}0=\gamma^{-1}(J\rv J)$; so $C^2+|\mathbf v|^2=1$, the three-readout identity divided by $\gr X0^2$, and $C$ is the scale-free ratio of the readouts, not a fourth one. Here $\gamma^{-1}(X)=\sqrt{\N(X)}/\gr X0=\sqrt{1-v^2}=\operatorname{sech}\eta$, defined on the nonzero positive semidefinite cone, where $c$ lands for $J\neq0$, and zero on null closures: the ratio $2\sqrt{\text{Lorentz}}/\text{Born}$ of two readouts. The loops are $G\in\Spin^+(1,3)$: $c$ and $\N$ commute with them, the scalar part only for rotors, so a boost moves $C$ and a rotation does not; the arrow $\gamma^{-1}$ is drawn as an arc of a hyperbola, the orbit of a boost, and the centre of the ball is rest, $C=1$, its surface the null closures, $C=0$. The square is $\N(IX)=-\N(X)$, the sign flip of the Minkowski form. The triangle is $\N(A)=-\tfrac18\kappa(A,A)$ on bivectors. So Lorentz and Killing are one norm $\N(q)=q\cj q$, restricted to grades $0\oplus1$ and to grade $2$; Born, a scalar part, is the only readout that depends on the observer. Because $c$, $\N$ and $\kappa(A,A)$ are not linear, the diagram lives among spaces with group actions, not in $\mathbf{Rep}(G)$: each space is a functor from $G$ (one object) to sets, each arrow a natural transformation, and $c(GJ)=G\,c(J)\,\rv G$ is the naturality square of the closure. \tg{Lean \lean{det_I_smul}, \lean{det_su2_killing}, \lean{conc_sq}, \lean{conc_eq_sqrt}, \lean{conc_sech}, \lean{born_left_congruence}, \lean{det_congruence_SL}, \lean{boost_changes_trace}; sympy K3, K6, D12, D13, E3, E6, E10}\par
 
 \vspace{2pt}
 \begin{smallbox}
@@ -368,7 +376,7 @@ Causal structure must be enforced & $J^-(x)$\ \ (past light cone integration) & 
 
 \vspace{2pt}
 {\footnotesize
-\emergencystretch=3em \textbf{Machine verification.} Lean tags and sympy labels B--U check the matrix edition and carry over to $\Cl$ through the isomorphism and the dictionary, both Lean theorems (\lean{dict_N}); D1--D18 pass in sympy and a matrix-free suite reruns every sympy label, 104 of 104. Lean 4.35.0 with Mathlib v4.35.0: 347 theorems for this sheet, 413 in the library, no \texttt{sorry}, standard axioms only; PhysLean cross-checks the Pauli matrices and its own $Cl(3,0)$. Sympy, matrix edition: 67 of 67 exact; N1--N3, W1--W4, S1--S8, T1--T7 in sympy only (T1 also in Lean); E1--E9 in sympy and in Lean. Source: \texttt{\detokenize{github.com/JewJitsu11B/Liorhybrid}}.
+\emergencystretch=3em \textbf{Machine verification.} Lean tags and sympy labels B--U check the matrix edition and carry over to $\Cl$ through the isomorphism and the dictionary, both Lean theorems (\lean{dict_N}); D1--D18 pass in sympy and a matrix-free suite reruns every sympy label, 104 of 104. Lean 4.35.0 with Mathlib v4.35.0: 347 theorems for this sheet, 413 in the library, no \texttt{sorry}, standard axioms only; PhysLean cross-checks the Pauli matrices and its own $Cl(3,0)$. Sympy, matrix edition: 67 of 67 exact; N1--N3, W1--W4, S1--S8, T1--T7 in sympy only (T1 also in Lean); E1--E10 in sympy and in Lean. Source: \texttt{\detokenize{github.com/JewJitsu11B/Liorhybrid}}.
 \textbf{Not machine-checked:} Zeeman's theorem (cited); Clebsch--Gordan as a decomposition (characters and weights checked); that $\Spin^+(1,3)\to SO^+(1,3)$ is onto and that grades $2\oplus1$ form $\mathfrak{so}(1,3)$ (cited; kernel, Killing signature and the $SO(4)$ isomorphism checked); the complex Killing form in Clifford form (sympy only); minimal left ideals beyond D16 and E1; the M\"obius action on the celestial sphere (cited); the time-dilation reading of $C$ (a reading); the dynamics (deferred); the forward lemma; Prior work, Scope and the remarks (readings).\par}
 
 \end{document}
