@@ -1,0 +1,128 @@
+\documentclass[10pt]{article}
+\usepackage[letterpaper,hmargin=0.5in,vmargin=0.36in]{geometry}
+\usepackage{needspace}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,array,colortbl}
+\usepackage{xcolor}
+\usepackage{pdfrender}
+\usepackage[most]{tcolorbox}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\definecolor{boxbg}{HTML}{F3F3F3}
+\definecolor{boxfr}{HTML}{9A9A9A}
+\newtcolorbox{sheetbox}{breakable,coltext=black,colback=boxbg,colframe=boxfr,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=2pt,bottom=2pt}
+\newcommand{\Cp}{\mathbb{C}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\Mt}{M_2(\Cp)}
+\newcommand{\rep}[1]{#1}
+\newcommand{\forcesline}[1]{\par\vspace{3pt}{\centering\small\textit{(#1)}\par}\vspace{2pt}}
+\newcommand{\repline}[1]{\par\vspace{-2pt}{\leftskip=0.35in\rightskip=0.2in\noindent\textbf{Group class.} #1\par}\vspace{0pt}}
+\newcommand{\lean}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\tg}[1]{{\scriptsize[#1]}}
+
+\AtBeginDocument{\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{3pt}}
+\linespread{0.92}
+\begin{document}
+\color{black}\pdfrender{TextRenderingMode=FillStroke,LineWidth=0.22pt,StrokeColor=black,FillColor=black}
+\vspace{0pt}
+\begin{center}
+{\Large\textbf{The Path to Aharonov--Bohm}}\\[3pt]
+{\large Or, the Phase the Closure Cannot See: A Canonicalization of Gauge, Transport, and Flux}\\[3pt]
+\textit{Companion to the Born, Lorentz, Killing sheet}
+\end{center}
+\vspace{1pt}
+\begin{sheetbox}
+\textbf{What this sheet is.} The shortest chain from the carrier and its closure to the Aharonov--Bohm phase: one row per statement, the equation, what it forces, the symmetry that makes it so, and a bracketed tag naming the machine check. The gauge group is not postulated. It is the fibre of the closure, and the electromagnetic part of it is the centre.\par\vspace{3pt}
+{\small\renewcommand{\arraystretch}{1.0}\setlength{\tabcolsep}{2.5pt}
+\begin{minipage}[t]{0.53\linewidth}
+\begin{tabular}[t]{@{}l l@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\
+\midrule
+$J\in\Mt$,\ \ $c(J)=JJ^\dagger$ & carrier; closure\\
+$\tr c$,\ \ $\det c$,\ \ $-\tfrac18\kappa$ & Born, Lorentz, Killing readouts\\
+$G\,\cdot$,\ \ $\cdot\,U$ & left (Lorentz) and right (gauge) actions\\
+$A$,\ \ $D_A=d-iA$ & real one-form; covariant derivative\\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.44\linewidth}
+\begin{tabular}[t]{@{}l l@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning}\\
+\midrule
+$\theta(x)$ & local phase, $J\mapsto e^{i\theta}J$\\
+$J_1,\ J_2$ & one carrier arriving by two paths\\
+$\Phi=\oint A$ & flux, in radians ($q\Phi_B/\hbar$)\\
+$n\in\mathbb Z$ & winding number of the loop\\
+\bottomrule
+\end{tabular}
+\end{minipage}}\par\vspace{3pt}
+\textbf{Inputs.} The carrier and closure of the Born, Lorentz, Killing sheet; a background one-form $A$; two paths with common endpoints and the amplitudes $J_1,J_2$ they deliver. \textbf{Derived:} every row below. \textbf{Not claimed:} that the law produces $A$ (it is a fixed background acting on a test carrier, as on the edge sheet); the $\mathfrak{su}(2)$ part of the fibre; the propagation that delivers $J_1$ and $J_2$; the value of $q/\hbar$.
+\end{sheetbox}
+
+\vspace{4pt}
+{\large\textbf{The fibre of the closure}}
+\[
+c(JU)=c(J)\quad (UU^\dagger=1),\qquad\qquad c(K)=c(J),\ \ J\ \text{invertible}\ \ \Longrightarrow\ \ K=JU,\ \ U=J^{-1}K\in U(2)
+\]
+\forcesline{forces a gauge group: exactly what the closure cannot see}\repline{\rep{$U(2)$ acts on the right, freely and transitively on each fibre over the open cone of positive closures, and commutes with the left action $G\,\cdot$ of $SL(2,\Cp)$. All three readouts factor through $c$, so none of them sees it. \tg{Lean \lean{closure_right_unitary}, \lean{closure_fibre}; sympy AB1}}}
+
+\vspace{3pt}
+{\large\textbf{The centre}}
+\[
+\mathfrak u(2)=\mathfrak u(1)\oplus\mathfrak{su}(2),\qquad G\,(e^{i\theta}J)=e^{i\theta}(GJ),\qquad [\,i\mathbf 1,B\,]=0,\qquad \kappa\big|_{\mathfrak u(2)}=\operatorname{diag}(0,-8,-8,-8)
+\]
+\forcesline{forces the abelian part: the one gauge direction that is a Lorentz scalar}\repline{\rep{$Z(U(2))=U(1)$. Its generator $i\mathbf 1$ has zero adjoint action, so the Killing form is blind to it, and it is the only generator the trace reads: the phase lives in the Born channel. The remaining $\mathfrak{su}(2)$ is the non-abelian fibre, not treated here. \tg{Lean \lean{phase_central}, \lean{center_ad_zero}; sympy AB2}}}
+
+\vspace{3pt}
+{\large\textbf{The connection}}
+\[
+D_A=d-iA,\qquad J\mapsto e^{i\theta}J,\ \ A\mapsto A+d\theta\qquad\Longrightarrow\qquad D_{A+d\theta}\big(e^{i\theta}J\big)=e^{i\theta}\,D_AJ
+\]
+\forcesline{forces a connection: a phase that varies from point to point cannot be differentiated away}\repline{\rep{The gauge group is $C^\infty(M,U(1))$ and $A$ is a connection on the trivial $U(1)$ bundle; $F=dA$ is unchanged by $A\mapsto A+d\theta$. The phase is central, so $D_A$ acts on each matrix entry of $J$ alike. \tg{Lean \lean{covariant_gauge}, along one path parameter and entrywise; sympy AB3}}}
+
+\vspace{3pt}
+{\large\textbf{Transport}}
+\[
+D_AJ=0\ \ \text{along}\ \gamma\qquad\Longleftarrow\qquad J(s)=\exp\!\Big(i\!\int_0^sA\Big)J(0),\qquad\qquad c\big(e^{i\varphi}J\big)=c(J)
+\]
+\forcesline{forces transport to be a central phase, and forces one path to show nothing}\repline{\rep{This is the transport $P(x,x')$ of the law restricted to the centre: $P=e^{i\int_\gamma A}\,\mathbf 1$. A single transported carrier has the same closure, so the same Born, Lorentz and Killing readouts, whatever $A$ is. \tg{Lean \lean{transport_solves}, \lean{closure_transport}; sympy AB4, AB5}}}
+
+\vspace{3pt}\needspace{1.1in}
+{\large\textbf{Two paths}}
+\[
+c\big(e^{i\varphi_1}J_1+e^{i\varphi_2}J_2\big)=c(J_1)+c(J_2)+e^{-i\Delta}J_1J_2^\dagger+e^{i\Delta}J_2J_1^\dagger,\qquad \Delta=\varphi_2-\varphi_1=\oint A
+\]
+\[
+\tr c=\tr c(J_1)+\tr c(J_2)+2\,{\rm Re}\big(e^{-i\Delta}\tr J_1J_2^\dagger\big)
+\]
+\forcesline{forces a loop: the cross terms carry the holonomy and nothing else}\repline{\rep{Only $\varphi_2-\varphi_1$ enters; the two paths share their endpoints, so a gauge change adds the same phase to both and drops out. The readout is a function on loops, a class function of the holonomy in $U(1)$. \tg{Lean \lean{closure_two_paths}, \lean{born_two_paths}, \lean{relative_phase}; sympy AB6}}}
+
+\vspace{3pt}\needspace{1.1in}
+{\large\textbf{The flux tube}}
+\[
+A=\frac{\Phi}{2\pi}\,\frac{x\,dy-y\,dx}{x^2+y^2}=\frac{\Phi}{2\pi}\,{\rm Im}\,\frac{dz}{z},\qquad dA=0\ \ (r>0),\qquad \oint_\gamma A=n\,\Phi
+\]
+\forcesline{forces topology: no field anywhere on the paths, and a phase all the same}\repline{\rep{For a tube along the axis $\mathbf n$, $A=\tfrac{\Phi}{2\pi}\star(\mathbf n\wedge\mathbf x\wedge d\mathbf x)/|\mathbf n\wedge\mathbf x|^2$ with $\star=I^{-1}\,\cdot$ the dual in $C\ell_3$: the volume of axis, position and step over the squared area, which is the form above for $\mathbf n=\mathbf e_3$; in matrices the numerator is $\tr(N\,X\,dX)/2i$. $A$ is closed and not exact on the punctured plane: locally $A=d\big(\tfrac{\Phi}{2\pi}\arg z\big)$, and $\arg z$ jumps by $2\pi$. The holonomy is the character $n\mapsto e^{in\Phi}$ of $\pi_1=\mathbb Z$; it depends on the loop only through $n$, and no metric or coframe enters the integral of a one-form. \tg{Lean \lean{flux_closed}, \lean{flux_pullback}, \lean{flux_tube_holonomy}, \lean{flux_tube_general}, \lean{flux_triple}, the third from Mathlib's $\oint dz/z=2\pi i$ on a circle of any radius; sympy AB7, AB8, AB12, with $n$ turns of a circle, an ellipse, and a loop that misses the axis}}}
+
+\vspace{3pt}\needspace{1.1in}
+{\large\textbf{The readout}}\quad $(J_1=J_2=J)$
+\[
+\tr c=4\cos^2\!\tfrac{\Phi}{2}\ \tr c(J),\qquad \det c=16\cos^4\!\tfrac{\Phi}{2}\ \det c(J),\qquad C=\frac{2\sqrt{\det c}}{\tr c}\ \ \text{unchanged}\ \ (\Phi\notin\pi+2\pi\mathbb Z)
+\]
+\forcesline{forces the fringe shift: the flux moves the weight, not the Bloch vector}\repline{\rep{The closure is rescaled by $|1+e^{i\Phi}|^2$, a dilation of the cone: Born scales by it, Lorentz by its square, and the scale-free ratio, the concurrence, stays where it was. At $\Phi=\pi$ equal carriers cancel. \tg{Lean \lean{closure_equal_carriers}, \lean{born_flux}, \lean{lorentz_flux}, \lean{conc_flux_blind}; sympy AB9}}}
+
+\vspace{3pt}
+{\large\textbf{The period}}
+\[
+e^{i(\Phi+2\pi m)}=e^{i\Phi},\qquad\qquad e^{i\Phi}=1\iff\Phi\in2\pi\mathbb Z
+\]
+\forcesline{forces the flux quantum: the readouts see $\Phi$ modulo $2\pi$, and miss it exactly on $2\pi\mathbb Z$}\repline{\rep{The holonomy group is $U(1)=\mathbb R/2\pi\mathbb Z$. When $\Phi\in2\pi\mathbb Z$ the gauge function $e^{i\Phi\arg z/2\pi}$ is single valued and removes $A$. \tg{Lean \lean{flux_periodic}, \lean{flux_invisible_iff}; sympy AB10}}}
+
+\vspace{5pt}
+\begin{sheetbox}
+\textbf{Where this sits.} The edge sheet says the carrier gives no holonomy of its own, and that stands: the phase here belongs to a background, and the carrier is a test carrier that does not act back. The roadmap defers holonomy until the coframe is settled; this case does not wait for it, because it is abelian and flat and the loop integral of a one-form uses no metric. \textbf{Clifford edition:} read $i$ as the unit pseudoscalar $I$ of $C\ell_3$, which is central, and $J^\dagger$ as the reverse; every row is the same; AB11 and AB12 check this side without matrices.\par\vspace{2pt}
+\textbf{Verification.} Twelve labels AB1--AB12 in exact sympy (\texttt{check\_aharonov\_bohm.py}) and 27 theorems in Lean (\texttt{CalChecks/AharonovBohm.lean}). \textbf{Not machine-checked:} Stokes' theorem, $\oint A=\int F$ for a loop that bounds; that the winding number depends only on the homotopy class of the loop (that $\oint A\in\Phi\,\mathbb Z$ for every closed $C^1$ loop off the axis is a Lean theorem, \lean{flux_tube_general}); the path derivative for a matrix-valued $J$ rather than entry by entry.
+\end{sheetbox}
+\end{document}
