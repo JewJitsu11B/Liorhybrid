@@ -8,10 +8,10 @@ the Clifford edition in Cl(3,0), `FieldTheoretic_SelfAttention_Born_Lorentz_Kill
 both in this folder with their LaTeX sources. Each step carries a short bracketed tag naming
 the principal Lean theorems and sympy checks below. Two independent methods:
 
-- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 413 theorems, no `sorry`,
+- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 438 theorems, no `sorry`,
   no `native_decide`, no custom axioms. `CalChecks/Crosscheck.lean` prints the axioms of
   every theorem; all depend only on `propext`, `Classical.choice`, `Quot.sound`.
-- `python/` - sympy exact symbolic checks, 67 of 67 passing, `check_biquaternion.py`, 18 of 18, and `check_entanglement.py`, 11 of 11.
+- `python/` - sympy exact symbolic checks, 67 of 67 passing, `check_biquaternion.py`, 18 of 18, `check_entanglement.py`, 11 of 11, and `check_aharonov_bohm.py`, 12 of 12.
 
 Of the first 294, 207 are in the nine original files, whose axioms `Crosscheck.lean` prints. The
 other 87 (`ThreeWay.lean` 12, `CliffordNative.lean` 72, `CliffordPhyslib.lean` 3) are under the
@@ -36,6 +36,7 @@ python python/check_threeway.py
 python python/check_radius.py
 python python/check_biquaternion.py
 python python/check_entanglement.py
+python python/check_aharonov_bohm.py
 ```
 
 ## Python files
@@ -53,6 +54,7 @@ python python/check_entanglement.py
 | `threeway/` | Eight independent tests of that relation: exact, 50-digit numeric, mutation, pure-Python rational, step-by-step and symmetry arguments |
 | `check_biquaternion.py` | Q1-Q9: biquaternions, complex 2x2 matrices and Cl(3,0) built independently and compared: the three are one algebra; the involutions, norm, trace, units and grades correspond |
 | `check_entanglement.py` | E1-E10 (E10: the concurrence through the Bloch ball): Schmidt weights and concurrence of one carrier, in matrix form and in Cl(3,0) without matrices: closure as partial trace, eigenvalues `(1 +- v)/2`, `C = 2|det J|/tr = sqrt(1 - v^2)`, purity `= 1 - C^2/2`, invariance under unitaries, boosts adding rapidities, product carriers |
+| `check_aharonov_bohm.py` | AB1-AB12: the path from the closure to the Aharonov-Bohm phase: the gauge fibre of the closure and its centre, covariance of `d - iA`, transport as a central phase, two paths and the relative phase, the flux tube (closed off the axis, loop integral `m Phi`, written as a wedge and a dual), the readout for equal carriers, period `2 pi`; AB11 and AB12 in Cl(3,0) without matrices |
 
 ## Lean files
 
@@ -73,6 +75,7 @@ python python/check_entanglement.py
 | `Biquaternion.lean` | 29 theorems. `C (x) H = H[C] = M2(C) = Cl(3,0)` as algebra isomorphisms; the map `H[C] -> M2(C)` is the carrier itself. Quaternion conjugate is adjugate is Clifford conjugate; coefficient conjugate is grade involution; both together are dagger and reversion; quaternion norm is det is `N`; `i, j, k` are the unit bivectors; the complex unit is the pseudoscalar; which coefficient part lands in which grade |
 | `Naturality.lean` | 11 theorems. The commuting squares in Mathlib's category-theory types: the closure `c(J) = J J†` as a `NatTrans` between `GL(2,C)`-sets (`closureNat`) and as a morphism in `Action (Type) GL(2,C)` (`closureAction`); trace, det and the Killing quadratic as `NatTrans` into the constant functor, for `U(2)`, `SL(2,C)` and `GL(2,C)` under Ad |
 | `Entanglement.lean` | 13 theorems. The carrier as a vector in `C^2 (x) C^2`: the closure is the partial trace over the column factor; the eigenvalues of the normalized closure are the Schmidt weights `(1 +- v)/2`; concurrence `C = 2 sqrt(p+ p-)`; purity `= 1 - C^2/2`; unitaries on either factor fix `C`; `C = |det J| / t`; a boost along the axis adds rapidities; the closure of a product carrier is the product of closures; the same in `Cl(3,0)`. Builds on `conc_sq`, `conc_eq_sqrt`, `conc_sech`, `schmidt_weights` of `SchrodingerEdge.lean` |
+| `AharonovBohm.lean` | 25 theorems. The fibre of the closure is one right `U(2)` orbit; the centre commutes with the Lorentz action; `d - iA` is gauge covariant and transport is a central phase; the two-path cross terms carry only the relative phase; the flux tube is closed off the axis with loop integral `m Phi` for `m` turns of a circle, numerator `tr(N X dX) = 2i det[n, x, dx]`; equal carriers: Born `4 cos^2(Phi/2)`, Lorentz its square, concurrence unchanged; the flux is read modulo `2 pi` |
 
 ## Conventions the Clifford checks pin down
 
@@ -165,7 +168,7 @@ which loads it unchanged to compare numbers.
 | `python/alpha2/T_alpha_test.py` | The law at any one alpha near 2: roots, decay rates, and the crossover from exponential decay to the algebraic tail (`python T_alpha_test.py 1.9 long`) |
 
 With `FeynmanAlphaTwo.lean` the library has 360 theorems. The file ends with its own
-`#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413.
+`#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413. `AharonovBohm.lean` (25), written for the seven-page edition, brings it to 438.
 
 `A_near2.py` reports one failure by design: it tests a figure in the caption of the near-2 table
 as the paper first gave it. The paper now carries the corrected figure. `N_tables.py` reports
