@@ -8,7 +8,7 @@ the Clifford edition in Cl(3,0), `FieldTheoretic_SelfAttention_Born_Lorentz_Kill
 both in this folder with their LaTeX sources. Each step carries a short bracketed tag naming
 the principal Lean theorems and sympy checks below. Two independent methods:
 
-- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 438 theorems, no `sorry`,
+- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 440 theorems, no `sorry`,
   no `native_decide`, no custom axioms. `CalChecks/Crosscheck.lean` prints the axioms of
   every theorem; all depend only on `propext`, `Classical.choice`, `Quot.sound`.
 - `python/` - sympy exact symbolic checks, 67 of 67 passing, `check_biquaternion.py`, 18 of 18, `check_entanglement.py`, 11 of 11, and `check_aharonov_bohm.py`, 12 of 12.
@@ -75,7 +75,7 @@ python python/check_aharonov_bohm.py
 | `Biquaternion.lean` | 29 theorems. `C (x) H = H[C] = M2(C) = Cl(3,0)` as algebra isomorphisms; the map `H[C] -> M2(C)` is the carrier itself. Quaternion conjugate is adjugate is Clifford conjugate; coefficient conjugate is grade involution; both together are dagger and reversion; quaternion norm is det is `N`; `i, j, k` are the unit bivectors; the complex unit is the pseudoscalar; which coefficient part lands in which grade |
 | `Naturality.lean` | 11 theorems. The commuting squares in Mathlib's category-theory types: the closure `c(J) = J J†` as a `NatTrans` between `GL(2,C)`-sets (`closureNat`) and as a morphism in `Action (Type) GL(2,C)` (`closureAction`); trace, det and the Killing quadratic as `NatTrans` into the constant functor, for `U(2)`, `SL(2,C)` and `GL(2,C)` under Ad |
 | `Entanglement.lean` | 13 theorems. The carrier as a vector in `C^2 (x) C^2`: the closure is the partial trace over the column factor; the eigenvalues of the normalized closure are the Schmidt weights `(1 +- v)/2`; concurrence `C = 2 sqrt(p+ p-)`; purity `= 1 - C^2/2`; unitaries on either factor fix `C`; `C = |det J| / t`; a boost along the axis adds rapidities; the closure of a product carrier is the product of closures; the same in `Cl(3,0)`. Builds on `conc_sq`, `conc_eq_sqrt`, `conc_sech`, `schmidt_weights` of `SchrodingerEdge.lean` |
-| `AharonovBohm.lean` | 25 theorems. The fibre of the closure is one right `U(2)` orbit; the centre commutes with the Lorentz action; `d - iA` is gauge covariant and transport is a central phase; the two-path cross terms carry only the relative phase; the flux tube is closed off the axis with loop integral `m Phi` for `m` turns of a circle, numerator `tr(N X dX) = 2i det[n, x, dx]`; equal carriers: Born `4 cos^2(Phi/2)`, Lorentz its square, concurrence unchanged; the flux is read modulo `2 pi` |
+| `AharonovBohm.lean` | 27 theorems. For any closed C^1 loop off the axis the loop integral of `dz/z` lies in `2 pi i Z`, so the loop integral of the flux-tube form is an integer multiple of the flux. The fibre of the closure is one right `U(2)` orbit; the centre commutes with the Lorentz action; `d - iA` is gauge covariant and transport is a central phase; the two-path cross terms carry only the relative phase; the flux tube is closed off the axis with loop integral `m Phi` for `m` turns of a circle, numerator `tr(N X dX) = 2i det[n, x, dx]`; equal carriers: Born `4 cos^2(Phi/2)`, Lorentz its square, concurrence unchanged; the flux is read modulo `2 pi` |
 
 ## Conventions the Clifford checks pin down
 
@@ -168,7 +168,7 @@ which loads it unchanged to compare numbers.
 | `python/alpha2/T_alpha_test.py` | The law at any one alpha near 2: roots, decay rates, and the crossover from exponential decay to the algebraic tail (`python T_alpha_test.py 1.9 long`) |
 
 With `FeynmanAlphaTwo.lean` the library has 360 theorems. The file ends with its own
-`#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413. `AharonovBohm.lean` (25), written for the seven-page edition, brings it to 438.
+`#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413. `AharonovBohm.lean` (27), written for the seven-page edition, brings it to 440.
 
 `A_near2.py` reports one failure by design: it tests a figure in the caption of the near-2 table
 as the paper first gave it. The paper now carries the corrected figure. `N_tables.py` reports

@@ -183,6 +183,45 @@ theorem flux_winding (Φ : ℝ) (m : ℤ) :
   rw [intervalIntegral.integral_const, sub_zero, smul_eq_mul]
   field_simp
 
+/-- The general form.  For any closed `C¹` loop `γ` that avoids the axis, `∮ dz/z ∈ 2πi ℤ`:
+the winding number is an integer, with no assumption on the shape of the loop. -/
+theorem loop_integral_quantized (γ γ' : ℝ → ℂ) (hγ : ∀ t, HasDerivAt γ (γ' t) t)
+    (hc : Continuous γ') (h0 : ∀ t, γ t ≠ 0) (hclosed : γ 1 = γ 0) :
+    ∃ m : ℤ, ∫ t in (0 : ℝ)..1, γ' t / γ t = m * (2 * Real.pi * I) := by
+  have hγc : Continuous γ := continuous_iff_continuousAt.mpr fun t => (hγ t).continuousAt
+  have hf : Continuous fun t => γ' t / γ t := hc.div hγc h0
+  have hFd : ∀ t, HasDerivAt (fun u => ∫ t in (0 : ℝ)..u, γ' t / γ t) (γ' t / γ t) t := fun t =>
+    intervalIntegral.integral_hasDerivAt_right (hf.intervalIntegrable _ _)
+      (hf.stronglyMeasurableAtFilter _ _) hf.continuousAt
+  have hg : ∀ t, HasDerivAt (fun u => γ u * exp (-∫ t in (0 : ℝ)..u, γ' t / γ t)) 0 t := by
+    intro t
+    have h1 := (hγ t).mul ((hFd t).neg.cexp)
+    have h2 : γ t * (γ' t / γ t) = γ' t := mul_div_cancel₀ _ (h0 t)
+    convert h1 using 1
+    linear_combination (exp (-∫ t in (0 : ℝ)..t, γ' t / γ t)) * h2
+  have h01 := is_const_of_deriv_eq_zero (fun t => (hg t).differentiableAt)
+    (fun t => (hg t).deriv) 1 0
+  simp only [intervalIntegral.integral_same, neg_zero, Complex.exp_zero, mul_one] at h01
+  rw [hclosed] at h01
+  have hexp : exp (-∫ t in (0 : ℝ)..1, γ' t / γ t) = 1 :=
+    mul_left_cancel₀ (h0 0) (h01.trans (mul_one _).symm)
+  obtain ⟨n, hn⟩ := Complex.exp_eq_one_iff.mp hexp
+  refine ⟨-n, ?_⟩
+  have h3 : ∫ t in (0 : ℝ)..1, γ' t / γ t = -(n * (2 * Real.pi * I)) := by rw [← hn]; ring
+  rw [h3]; push_cast; ring
+
+/-- The general form of the holonomy: for any closed `C¹` loop off the axis, the loop integral of
+the flux-tube form `(Φ/2π) Im(dz/z)` is an integer multiple of `Φ`. -/
+theorem flux_tube_general (Φ : ℝ) (γ γ' : ℝ → ℂ) (hγ : ∀ t, HasDerivAt γ (γ' t) t)
+    (hc : Continuous γ') (h0 : ∀ t, γ t ≠ 0) (hclosed : γ 1 = γ 0) :
+    ∃ m : ℤ, Φ / (2 * Real.pi) * (∫ t in (0 : ℝ)..1, γ' t / γ t).im = m * Φ := by
+  obtain ⟨m, hm⟩ := loop_integral_quantized γ γ' hγ hc h0 hclosed
+  refine ⟨m, ?_⟩
+  have hpi := Real.pi_ne_zero
+  rw [hm]
+  simp
+  field_simp
+
 /-- AB12: the flux-tube numerator as a trace.  For traceless Hermitian `N, X, D` (axis, position,
 step), `tr(N X D) = 2i det[n, x, d]`: the volume of the three, the dual of their wedge. -/
 theorem flux_triple (n₁ n₂ n₃ x₁ x₂ x₃ d₁ d₂ d₃ : ℝ) :
