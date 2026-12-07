@@ -676,7 +676,7 @@ theorem cat_vsq_real_branch_tendsto (Z : Fin 4 → ℂ) :
       + (W 1 * (starRingEnd ℂ) (W 3)).im ^ 2 + (W 2 * (starRingEnd ℂ) (W 3)).im ^ 2 with hT
     have hT0 : 0 ≤ T := by positivity
     have hTle : 4 * T ≤ A + B * r ^ 2 := by
-      simp only [hT, W, hA, hB]; nlinarith
+      simp only [hT, W, hA, hB]; linarith
     have hN4 : r ^ 4 ≤ N ^ 2 := by nlinarith
     have hr4 : 0 < r ^ 4 := by positivity
     have hA0 : 0 ≤ A := by rw [hA]; positivity
