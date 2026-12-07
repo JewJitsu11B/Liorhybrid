@@ -626,7 +626,7 @@ theorem conj_U1 (t x y z : ℝ) : conjH U1 (hermW t x y z) = hermW t x (-y) (-z)
   simp only [conjH_coe, hermW, hermR, herm_eq, U1]
   ext i j
   fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
-    simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply]
+    simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply] <;> try ring
 
 /-- C5.4 helper: the third turn cycling the axes. -/
 theorem conj_Uc (t x y z : ℝ) : conjH Uc (hermW t x y z) = hermW t y z x := by

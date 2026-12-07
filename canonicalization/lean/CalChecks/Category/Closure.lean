@@ -18,6 +18,7 @@ Claims C1.1 -- C1.8 of `category/CLAIMS.md`.
 import Mathlib
 import CalChecks.Naturality
 import CalChecks.AharonovBohm
+import CalChecks.Category.Common
 
 open Matrix Complex CategoryTheory
 
@@ -547,13 +548,6 @@ theorem cat_closure_continuous : Continuous (fun J : M2 => J * Jᴴ) :=
 theorem closurePos_continuous : Continuous closurePos :=
   cat_closure_continuous.subtype_mk _
 
-/-- Helper for C1.8: `Re tr (J J†) = Σ |J_ij|²`. -/
-private theorem trace_closure_re (J : M2) : (J * Jᴴ).trace.re
-    = normSq (J 0 0) + normSq (J 0 1) + normSq (J 1 0) + normSq (J 1 1) := by
-  simp [trace_fin_two, Matrix.mul_apply, Fin.sum_univ_two, conjTranspose_apply,
-    Complex.normSq_apply]
-  ring
-
 /-- `c : M₂ → Herm⁺` is a proper map (preimages of compacts are compact). -/
 theorem closurePos_isProperMap : IsProperMap closurePos := by
   refine isProperMap_iff_isCompact_preimage.mpr ⟨closurePos_continuous, fun K hK => ?_⟩
@@ -569,7 +563,7 @@ theorem closurePos_isProperMap : IsProperMap closurePos := by
   have hb := hC _ hJ
   have hre : (J * Jᴴ).trace.re ≤ C :=
     (Complex.re_le_norm _).trans hb
-  rw [trace_closure_re] at hre
+  rw [trace_mul_conjTranspose_re] at hre
   have key : ∀ x : ℂ, normSq x ≤ C → ‖x‖ ≤ C + 1 := by
     intro x hx
     rw [Complex.normSq_eq_norm_sq] at hx
