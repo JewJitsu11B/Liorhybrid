@@ -18,6 +18,7 @@ Category edition, module M5: generator slice, wedge, three-way.
 -/
 import Mathlib
 import CalChecks.Naturality
+import CalChecks.Category.Common
 
 open Matrix Complex
 open scoped ComplexOrder
@@ -30,11 +31,11 @@ attribute [local instance] LieRing.ofAssociativeRing LieAlgebra.ofAssociativeAlg
 
 /-! ## Pairing and wedge -/
 
-/-- Complex Minkowski pairing `½ tr(X adj Y)` (local copy for this module). -/
-noncomputable def wPairC (X Y : M2) : ℂ := (1 / 2 : ℂ) * (X * adjugate Y).trace
+/-- Complex Minkowski pairing `½ tr(X adj Y)`: the shared `minkC` of `Category.Common`. -/
+noncomputable abbrev wPairC (X Y : M2) : ℂ := minkC X Y
 
-/-- Minkowski form `⟨X,Y⟩ = ½ Re tr(X adj Y)`. -/
-noncomputable def wPair (X Y : M2) : ℝ := (wPairC X Y).re
+/-- Minkowski form `⟨X,Y⟩ = ½ Re tr(X adj Y)`: the shared `mink` of `Category.Common`. -/
+noncomputable abbrev wPair (X Y : M2) : ℝ := mink X Y
 
 /-- The wedge `w U V = ¼ (U adj V - V adj U)`. -/
 noncomputable def wedge (U V : M2) : M2 := (1 / 4 : ℂ) • (U * adjugate V - V * adjugate U)
@@ -47,27 +48,19 @@ noncomputable def gram (U V : M2) : Matrix (Fin 2) (Fin 2) ℝ :=
 noncomputable def gramC (U V : M2) : Matrix (Fin 2) (Fin 2) ℂ :=
   !![wPairC U U, wPairC U V; wPairC V U, wPairC V V]
 
-/-- C5.3 helper: the complex pairing in Minkowski coordinates. -/
+/-- C5.3 helper: the complex pairing in Minkowski coordinates (alias of `minkC_herm`). -/
 theorem wPairC_herm (t x y z t' x' y' z' : ℝ) :
     wPairC (herm t x y z) (herm t' x' y' z')
-      = ((t * t' - x * x' - y * y' - z * z' : ℝ) : ℂ) := by
-  rw [herm_eq, herm_eq]
-  simp [wPairC, adjugate_fin_two, trace_fin_two]
-  ring_nf
-  simp [Complex.I_sq]
-  ring
+      = ((t * t' - x * x' - y * y' - z * z' : ℝ) : ℂ) := minkC_herm t x y z t' x' y' z'
 
-/-- C5.3 helper: `⟨X,Y⟩ = t t' - x x' - y y' - z z'`. -/
+/-- C5.3 helper: `⟨X,Y⟩ = t t' - x x' - y y' - z z'` (alias of `mink_herm`). -/
 theorem wPair_herm (t x y z t' x' y' z' : ℝ) :
-    wPair (herm t x y z) (herm t' x' y' z') = t * t' - x * x' - y * y' - z * z' := by
-  rw [wPair, wPairC_herm, Complex.ofReal_re]
+    wPair (herm t x y z) (herm t' x' y' z') = t * t' - x * x' - y * y' - z * z' :=
+  mink_herm t x y z t' x' y' z'
 
-/-- On Hermitian matrices the complex pairing is real. -/
+/-- C5.3 helper: on Hermitian matrices the complex pairing is real (alias of `cat_minkC_real`). -/
 theorem wPairC_eq_wPair {X Y : M2} (hX : Xᴴ = X) (hY : Yᴴ = Y) :
-    wPairC X Y = (wPair X Y : ℂ) := by
-  obtain ⟨t, x, y, z, rfl⟩ := exists_herm X hX
-  obtain ⟨t', x', y', z', rfl⟩ := exists_herm Y hY
-  rw [wPair, wPairC_herm, Complex.ofReal_re]
+    wPairC X Y = (wPair X Y : ℂ) := cat_minkC_real X Y hX hY
 
 /-! ## C5.1 -/
 
@@ -84,12 +77,9 @@ theorem cat_wedge_traceless (U V : M2) : (wedge U V).trace = 0 := by
   simp [wedge, adjugate_fin_two, trace_fin_two, mul_apply, Fin.sum_univ_two]
   ring
 
-/-- C5.1 helper: contragredient identity for determinant-one `G`. -/
+/-- C5.1 helper: contragredient identity for determinant-one `G` (alias of `adj_congr_aux`). -/
 theorem wedge_adj_congr (G X : M2) (hG : G.det = 1) :
-    adjugate (G * X * Gᴴ) = (Gᴴ)⁻¹ * adjugate X * G⁻¹ := by
-  have hGh : (Gᴴ).det = 1 := by rw [det_conjTranspose, hG, star_one]
-  rw [adjugate_mul_distrib, adjugate_mul_distrib, Matrix.inv_def G, Matrix.inv_def Gᴴ, hG, hGh]
-  simp [Matrix.mul_assoc]
+    adjugate (G * X * Gᴴ) = (Gᴴ)⁻¹ * adjugate X * G⁻¹ := adj_congr_aux G X hG
 
 /-- C5.1 Equivariance for any determinant-one matrix. -/
 theorem wedge_equivariant_aux (G U V : M2) (hG : G.det = 1) :
@@ -127,7 +117,7 @@ theorem cat_wedge_equivariant_inf (B U V : M2) (hB : B.trace = 0) :
 /-- Polynomial identity behind W1, valid for all `U V ∈ M₂(ℂ)`:
 `det (w U V) = ¼ det (complex Gram)`. -/
 theorem wedge_det_gramC (U V : M2) : (wedge U V).det = (1 / 4) * (gramC U V).det := by
-  simp [wedge, gramC, wPairC, det_fin_two, adjugate_fin_two, trace_fin_two, mul_apply,
+  simp [wedge, gramC, wPairC, minkC, det_fin_two, adjugate_fin_two, trace_fin_two, mul_apply,
     Fin.sum_univ_two]
   ring
 
@@ -330,21 +320,8 @@ theorem cat_slice_rest (t x y z : ℝ) :
 
 /-! ## C5.2 The wedge is an isomorphism `Λ²_ℝ Herm ≅ sl(2,ℂ)_ℝ` -/
 
-/-- The Hermitian slice as a real subspace of `M₂(ℂ)`. -/
-def HermW : Submodule ℝ M2 where
-  carrier := {X | Xᴴ = X}
-  add_mem' := by
-    intro a b ha hb
-    change aᴴ = a at ha
-    change bᴴ = b at hb
-    change (a + b)ᴴ = a + b
-    rw [conjTranspose_add, ha, hb]
-  zero_mem' := by simp
-  smul_mem' := by
-    intro r X hX
-    change Xᴴ = X at hX
-    change (r • X)ᴴ = r • X
-    rw [conjTranspose_smul, hX, star_trivial]
+/-- The Hermitian slice as a real subspace of `M₂(ℂ)`: the shared `HermR` of `Category.Common`. -/
+abbrev HermW : Submodule ℝ M2 := HermR
 
 /-- `sl(2,ℂ)` regarded as a real vector space: traceless `2×2` complex matrices. -/
 def SlW : Submodule ℝ M2 where
@@ -484,8 +461,8 @@ theorem wedgeLin_apply (U V : HermW) :
     ((wedgeLin (exteriorPower.ιMulti ℝ 2 ![U, V]) : SlW) : M2) = wedge U V := by
   simp [wedgeLin, exteriorPower.alternatingMapLinearEquiv_apply_ιMulti, wedgeAlt]
 
-/-- Basis vector of `Herm` from Minkowski coordinates. -/
-def hermW (t x y z : ℝ) : HermW := ⟨herm t x y z, herm_isHermitian t x y z⟩
+/-- Basis vector of `Herm` from Minkowski coordinates (the shared `hermR`). -/
+abbrev hermW (t x y z : ℝ) : HermW := hermR t x y z
 
 /-- `U ∧ V` in `Λ² Herm`. -/
 noncomputable abbrev ιw (U V : HermW) : ⋀[ℝ]^2 HermW := exteriorPower.ιMulti ℝ 2 ![U, V]
@@ -508,7 +485,7 @@ theorem wedgeLin_surjective : Function.Surjective wedgeLin := by
       + (-2 * a.im) • ιw E1 E2 + (-(b.im + c.im)) • ιw E2 E3 + (b.re - c.re) • ιw E1 E3, ?_⟩
   apply Subtype.ext
   simp only [map_add, map_smul, Submodule.coe_add, Submodule.coe_smul, wedgeLin_apply]
-  simp only [E0, E1, E2, E3, hermW, herm_eq]
+  simp only [E0, E1, E2, E3, hermR, herm_eq]
   ext i j
   fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [wedge, adjugate_fin_two, h11, a, b, c] <;> ring
@@ -553,22 +530,16 @@ noncomputable def tLin : HermW →ₗ[ℝ] ℝ where
   map_add' X Y := by simp [trace_add]; ring
   map_smul' r X := by simp [trace_smul]; ring
 
-/-- C5.4 helper: additivity of the pairing. -/
-theorem wPair_add_left (X X' Y : M2) : wPair (X + X') Y = wPair X Y + wPair X' Y := by
-  simp [wPair, wPairC, Matrix.add_mul, trace_add]; ring
+/-- C5.4 helper: additivity of the pairing (alias of `mink_add_left`). -/
+theorem wPair_add_left (X X' Y : M2) : wPair (X + X') Y = wPair X Y + wPair X' Y :=
+  mink_add_left X X' Y
 
-/-- C5.4 helper: real homogeneity of the pairing. -/
-theorem wPair_smul_left (r : ℝ) (X Y : M2) : wPair (r • X) Y = r * wPair X Y := by
-  have h1 : (r • X) = (r : ℂ) • X := (Complex.coe_smul r X).symm
-  unfold wPair wPairC
-  rw [h1, Matrix.smul_mul, Matrix.trace_smul, smul_eq_mul, mul_left_comm, Complex.re_ofReal_mul]
+/-- C5.4 helper: real homogeneity of the pairing (alias of `mink_smul_left`). -/
+theorem wPair_smul_left (r : ℝ) (X Y : M2) : wPair (r • X) Y = r * wPair X Y :=
+  mink_smul_left r X Y
 
-/-- C5.4 helper: symmetry of the pairing. -/
-theorem wPair_symm (X Y : M2) : wPair X Y = wPair Y X := by
-  simp only [wPair, wPairC, adjugate_fin_two, trace_fin_two, mul_apply, Fin.sum_univ_two]
-  congr 1
-  simp
-  ring
+/-- C5.4 helper: symmetry of the pairing (alias of `cat_mink_symm`). -/
+theorem wPair_symm (X Y : M2) : wPair X Y = wPair Y X := cat_mink_symm X Y
 
 /-- The Minkowski form as a bilinear form on `Herm`. -/
 noncomputable def wPairB : LinearMap.BilinForm ℝ HermW :=
@@ -590,25 +561,21 @@ noncomputable def Qx : QuadraticForm ℝ HermW := Qt - Qdet
 
 /-- C5.4 helper: `t²` in coordinates. -/
 theorem Qt_hermW (t x y z : ℝ) : Qt (hermW t x y z) = t ^ 2 := by
-  simp [Qt, QuadraticMap.linMulLin_apply, tLin, hermW, herm_eq, trace_fin_two]
+  simp [Qt, QuadraticMap.linMulLin_apply, tLin, hermW, hermR, herm_eq, trace_fin_two]
   ring
 
 /-- C5.4 helper: `|x|²` in coordinates. -/
 theorem Qx_hermW (t x y z : ℝ) : Qx (hermW t x y z) = x ^ 2 + y ^ 2 + z ^ 2 := by
   show Qt (hermW t x y z) - Qdet (hermW t x y z) = _
   rw [Qt_hermW]
-  simp only [Qdet, LinearMap.BilinMap.toQuadraticMap_apply, wPairB, LinearMap.mk₂_apply, hermW,
+  simp only [Qdet, LinearMap.BilinMap.toQuadraticMap_apply, wPairB, LinearMap.mk₂_apply, hermW, hermR,
     wPair_herm]
   ring
 
-/-- C5.4 helper: coordinates expansion in the basis `1, σx, σy, σz`. -/
+/-- C5.4 helper: coordinates expansion in the basis `1, σx, σy, σz` (alias of `herm_decomp`). -/
 theorem hermW_decomp (t x y z : ℝ) :
     hermW t x y z = t • hermW 1 0 0 0 + x • hermW 0 1 0 0 + y • hermW 0 0 1 0
-      + z • hermW 0 0 0 1 := by
-  apply Subtype.ext
-  simp only [hermW, Submodule.coe_add, Submodule.coe_smul, herm_eq]
-  ext i j
-  fin_cases i <;> fin_cases j <;> apply Complex.ext <;> simp <;> try ring
+      + z • hermW 0 0 0 1 := herm_decomp t x y z
 
 /-- C5.4 helper: every point of `Herm` has Minkowski coordinates. -/
 theorem exists_hermW (X : HermW) : ∃ t x y z : ℝ, X = hermW t x y z := by
@@ -648,7 +615,7 @@ theorem Uc_mem : Uc ∈ Matrix.specialUnitaryGroup (Fin 2) ℂ := by
 /-- C5.4 helper: the half turn about the 3-axis. -/
 theorem conj_U3 (t x y z : ℝ) : conjH U3 (hermW t x y z) = hermW t (-x) (-y) z := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, U3]
+  simp only [conjH_coe, hermW, hermR, herm_eq, U3]
   ext i j
   fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply]
@@ -656,15 +623,15 @@ theorem conj_U3 (t x y z : ℝ) : conjH U3 (hermW t x y z) = hermW t (-x) (-y) z
 /-- C5.4 helper: the half turn about the 1-axis. -/
 theorem conj_U1 (t x y z : ℝ) : conjH U1 (hermW t x y z) = hermW t x (-y) (-z) := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, U1]
+  simp only [conjH_coe, hermW, hermR, herm_eq, U1]
   ext i j
   fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
-    simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply] <;> try ring
+    simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply]
 
 /-- C5.4 helper: the third turn cycling the axes. -/
 theorem conj_Uc (t x y z : ℝ) : conjH Uc (hermW t x y z) = hermW t y z x := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, Uc]
+  simp only [conjH_coe, hermW, hermR, herm_eq, Uc]
   ext i j
   fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply] <;> ring
@@ -725,9 +692,8 @@ theorem cat_su2_invariant_quadratic (Q : QuadraticForm ℝ HermW)
   rw [e10, e20, e30, e21, e31, e32, z01, z02, z03, z12, z13, z23, ← c2, c1]
   ring
 
-/-- C5.4 helper: `½ tr(X adj X) = det X`. -/
-theorem wPairC_self (X : M2) : wPairC X X = X.det := by
-  simp [wPairC, adjugate_fin_two, trace_fin_two, mul_apply, det_fin_two]; ring
+/-- C5.4 helper: `½ tr(X adj X) = det X` (alias of `minkC_self`). -/
+theorem wPairC_self (X : M2) : wPairC X X = X.det := minkC_self X
 
 /-- C5.4 helper: `t² = (½ Re tr X)²`. -/
 theorem Qt_apply (X : HermW) : Qt X = (((X : M2).trace).re / 2) ^ 2 := by
@@ -735,7 +701,7 @@ theorem Qt_apply (X : HermW) : Qt X = (((X : M2).trace).re / 2) ^ 2 := by
 
 /-- C5.4 helper: the Lorentz form is `Re det`. -/
 theorem Qdet_apply (X : HermW) : Qdet X = ((X : M2).det).re := by
-  simp [Qdet, LinearMap.BilinMap.toQuadraticMap_apply, wPairB, wPair, wPairC_self]
+  simp [Qdet, LinearMap.BilinMap.toQuadraticMap_apply, wPairB, wPair, mink, minkC_self]
 
 /-- C5.4 `t²` is `SU(2)`-invariant (indeed `U(2)`-invariant). -/
 theorem Qt_mem : Qt ∈ invariantForms := by
@@ -790,13 +756,13 @@ theorem cat_su2_invariantForms_finrank : Module.finrank ℝ invariantForms = 2 :
 
 /-! ## C5.3 / W4 in general: the root of `-det h` is real exactly on boost-like planes -/
 
-/-- C5.3 / W4 helper: right additivity of the pairing. -/
-theorem wPair_add_right (X Y Y' : M2) : wPair X (Y + Y') = wPair X Y + wPair X Y' := by
-  rw [wPair_symm, wPair_add_left, wPair_symm Y, wPair_symm Y']
+/-- C5.3 / W4 helper: right additivity of the pairing (alias of `mink_add_right`). -/
+theorem wPair_add_right (X Y Y' : M2) : wPair X (Y + Y') = wPair X Y + wPair X Y' :=
+  mink_add_right X Y Y'
 
-/-- C5.3 / W4 helper: right real homogeneity of the pairing. -/
-theorem wPair_smul_right (r : ℝ) (X Y : M2) : wPair X (r • Y) = r * wPair X Y := by
-  rw [wPair_symm, wPair_smul_left, wPair_symm]
+/-- C5.3 / W4 helper: right real homogeneity of the pairing (alias of `mink_smul_right`). -/
+theorem wPair_smul_right (r : ℝ) (X Y : M2) : wPair X (r • Y) = r * wPair X Y :=
+  mink_smul_right r X Y
 
 /-- C5.3 / W4 helper: the pairing on a combination `a U + b V`. -/
 theorem wPair_comb (a b : ℝ) (U V : M2) :

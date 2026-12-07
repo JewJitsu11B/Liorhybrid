@@ -321,21 +321,21 @@ theorem cat_left_not_iso_herm :
 theorem hermW_add (t x y z t' x' y' z' : ℝ) :
     hermW t x y z + hermW t' x' y' z' = hermW (t + t') (x + x') (y + y') (z + z') := by
   apply Subtype.ext
-  simp only [hermW, Submodule.coe_add, herm_eq]
+  simp only [hermW, hermR, Submodule.coe_add, herm_eq]
   ext i j; fin_cases i <;> fin_cases j <;> simp <;> ring
 
 /-- G2.2 helper: scaling in coordinates. -/
 theorem hermW_smul (r t x y z : ℝ) :
     r • hermW t x y z = hermW (r * t) (r * x) (r * y) (r * z) := by
   apply Subtype.ext
-  simp only [hermW, Submodule.coe_smul, herm_eq]
+  simp only [hermW, hermR, Submodule.coe_smul, herm_eq]
   ext i j; fin_cases i <;> fin_cases j <;> simp <;> ring
 
 /-- G2.2 helper: subtraction in coordinates. -/
 theorem hermW_sub (t x y z t' x' y' z' : ℝ) :
     hermW t x y z - hermW t' x' y' z' = hermW (t - t') (x - x') (y - y') (z - z') := by
   apply Subtype.ext
-  simp only [hermW, Submodule.coe_sub, herm_eq]
+  simp only [hermW, hermR, Submodule.coe_sub, herm_eq]
   ext i j; fin_cases i <;> fin_cases j <;> simp <;> ring
 
 /-- Upper unipotent `[[1, c], [0, 1]]`. -/
@@ -357,7 +357,7 @@ theorem conj_nUp_sum (t x y z : ℝ) :
     conjH (nUp 1) (hermW t x y z) + conjH (nUp (-1)) (hermW t x y z) - (2 : ℝ) • hermW t x y z
       = hermW (t - z) 0 0 (t - z) := by
   apply Subtype.ext
-  simp only [Submodule.coe_add, Submodule.coe_sub, Submodule.coe_smul, conjH_coe, hermW,
+  simp only [Submodule.coe_add, Submodule.coe_sub, Submodule.coe_smul, conjH_coe, hermW, hermR,
     herm_eq, nUp]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [Fin.sum_univ_two, conjTranspose_apply, vecMul, dotProduct] <;> ring
@@ -367,7 +367,7 @@ theorem conj_nLo_sum (t x y z : ℝ) :
     conjH (nLo 1) (hermW t x y z) + conjH (nLo (-1)) (hermW t x y z) - (2 : ℝ) • hermW t x y z
       = hermW (t + z) 0 0 (-(t + z)) := by
   apply Subtype.ext
-  simp only [Submodule.coe_add, Submodule.coe_sub, Submodule.coe_smul, conjH_coe, hermW,
+  simp only [Submodule.coe_add, Submodule.coe_sub, Submodule.coe_smul, conjH_coe, hermW, hermR,
     herm_eq, nLo]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [Fin.sum_univ_two, conjTranspose_apply, vecMul, dotProduct] <;> ring
@@ -377,35 +377,35 @@ theorem conj_nUp_off (x y : ℝ) :
     conjH (nUp ((x : ℂ) - I * y)) (hermW 0 x y 0) - hermW 0 x y 0
       = hermW (x ^ 2 + y ^ 2) 0 0 (x ^ 2 + y ^ 2) := by
   apply Subtype.ext
-  simp only [Submodule.coe_sub, conjH_coe, hermW, herm_eq, nUp]
+  simp only [Submodule.coe_sub, conjH_coe, hermW, hermR, herm_eq, nUp]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [Fin.sum_univ_two, conjTranspose_apply, vecMul, dotProduct, sq, mul_comm]
 
 /-- G2.2 helper: the Weyl element swaps `E₂₂` and `E₁₁`. -/
 theorem conj_wSw (a : ℝ) : conjH wSw (hermW a 0 0 (-a)) = hermW a 0 0 a := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, wSw]
+  simp only [conjH_coe, hermW, hermR, herm_eq, wSw]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply]
 
 /-- G2.2 helper: the Weyl element swaps `E₁₁` and `E₂₂`. -/
 theorem conj_wSw' : conjH wSw (hermW 1 0 0 1) = hermW 1 0 0 (-1) := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, wSw]
+  simp only [conjH_coe, hermW, hermR, herm_eq, wSw]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply]
 
 /-- G2.2 helper: `L₁ (2E₁₁) L₁† = 2 + 2σx`. -/
 theorem conj_nLo_E : conjH (nLo 1) (hermW 1 0 0 1) = hermW 2 2 0 0 := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, nLo]
+  simp only [conjH_coe, hermW, hermR, herm_eq, nLo]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply] <;> norm_num
 
 /-- G2.2 helper: `L_i (2E₁₁) L_i† = 2 + 2σy`. -/
 theorem conj_nLoI_E : conjH (nLo I) (hermW 1 0 0 1) = hermW 2 0 2 0 := by
   apply Subtype.ext
-  simp only [conjH_coe, hermW, herm_eq, nLo]
+  simp only [conjH_coe, hermW, hermR, herm_eq, nLo]
   ext i j; fin_cases i <;> fin_cases j <;> apply Complex.ext <;>
     simp [mul_apply, Fin.sum_univ_two, conjTranspose_apply] <;> norm_num
 
@@ -477,7 +477,7 @@ theorem cat_herm_irreducible (W : Submodule ℝ HermW)
     have hy : y = 0 := by nlinarith [sq_nonneg x, sq_nonneg y]
     subst hx hy
     exact hX0 (by
-      apply Subtype.ext; simp only [hermW, herm_eq]; ext i j; fin_cases i <;> fin_cases j <;> simp)
+      apply Subtype.ext; simp only [hermW, hermR, herm_eq]; ext i j; fin_cases i <;> fin_cases j <;> simp)
   apply scaleE _ hxy
   rw [← conj_nUp_off]
   exact W.sub_mem (hW' _ (nUp_det _) _ hX) hX

@@ -23,6 +23,7 @@ Category edition, module M2: observer, Minkowski form, Klein model, Born in the 
 import Mathlib
 import CalChecks.Entanglement
 import CalChecks.Naturality
+import CalChecks.Category.Common
 
 open Matrix Complex
 open scoped ComplexOrder
@@ -31,66 +32,13 @@ namespace CalChecks.Category
 
 open CalChecks
 
-/-- The complex Minkowski pairing `½ tr(X adj Y)`. -/
-noncomputable def minkC (X Y : M2) : ℂ := (1 / 2 : ℂ) * (X * adjugate Y).trace
-
-/-- The Minkowski form `⟨X,Y⟩ = ½ Re tr(X adj Y)`. -/
-noncomputable def mink (X Y : M2) : ℝ := (minkC X Y).re
-
-/-- C2.1 helper: `½ tr(X adj Y)` is symmetric on all of `M₂(ℂ)`. -/
-theorem minkC_symm (X Y : M2) : minkC X Y = minkC Y X := by
-  simp [minkC, adjugate_fin_two, trace_fin_two, mul_apply, Fin.sum_univ_two]; ring
-
-/-- C2.1 helper: `½ tr(X adj X) = det X`. -/
-theorem minkC_self (X : M2) : minkC X X = X.det := by
-  simp [minkC, adjugate_fin_two, trace_fin_two, mul_apply, det_fin_two]; ring
-
-/-- C2.1 helper: in Minkowski coordinates the pairing is `t t' - x·x'`. -/
-theorem minkC_herm (t x y z t' x' y' z' : ℝ) :
-    minkC (herm t x y z) (herm t' x' y' z')
-      = ((t * t' - x * x' - y * y' - z * z' : ℝ) : ℂ) := by
-  rw [herm_eq, herm_eq]
-  simp [minkC, adjugate_fin_two, trace_fin_two]
-  ring_nf
-  simp [Complex.I_sq]
-  ring
-
-/-- C2.1 helper: `⟨X,Y⟩ = t t' - x x' - y y' - z z'` (signature `(+,-,-,-)`). -/
-theorem mink_herm (t x y z t' x' y' z' : ℝ) :
-    mink (herm t x y z) (herm t' x' y' z') = t * t' - x * x' - y * y' - z * z' := by
-  rw [mink, minkC_herm, Complex.ofReal_re]
-
-/-- C2.1 (reality). On Hermitian matrices the complex pairing `½ tr(X adj Y)` is real. -/
-theorem cat_minkC_real (X Y : M2) (hX : Xᴴ = X) (hY : Yᴴ = Y) :
-    minkC X Y = (mink X Y : ℂ) := by
-  obtain ⟨t, x, y, z, rfl⟩ := exists_herm X hX
-  obtain ⟨t', x', y', z', rfl⟩ := exists_herm Y hY
-  rw [mink_herm, minkC_herm]
-
-/-- C2.1 (symmetry). `⟨X,Y⟩ = ⟨Y,X⟩` (for all `X Y`, in particular on Herm). -/
-theorem cat_mink_symm (X Y : M2) : mink X Y = mink Y X := by
-  rw [mink, mink, minkC_symm]
+/-! C2.1 `minkC`, `mink`, `cat_minkC_real`, `cat_mink_symm`, the bilinearity lemmas,
+`adj_congr_aux`, `HermR`, `hermR`, `herm_decomp` and `trace_mul_conjTranspose_re` live in
+`CalChecks.Category.Common` (one shared copy with `Wedge`). -/
 
 /-- C2.1 (norm). `⟨X,X⟩ = det X` on Herm (the determinant is real there). -/
 theorem cat_mink_self (X : M2) (hX : Xᴴ = X) : (mink X X : ℂ) = X.det := by
   rw [← cat_minkC_real X X hX hX, minkC_self]
-
-/-- C2.1, the form is ℝ-bilinear (additivity in the first slot). -/
-theorem mink_add_left (X X' Y : M2) : mink (X + X') Y = mink X Y + mink X' Y := by
-  simp [mink, minkC, Matrix.add_mul, Matrix.trace_add, mul_add]
-
-/-- C2.1 helper: ℝ-homogeneity in the first slot. -/
-theorem mink_smul_left (r : ℝ) (X Y : M2) : mink (r • X) Y = r * mink X Y := by
-  have h1 : (r • X) = (r : ℂ) • X := (Complex.coe_smul r X).symm
-  unfold mink minkC
-  rw [h1, Matrix.smul_mul, Matrix.trace_smul, smul_eq_mul, mul_left_comm, Complex.re_ofReal_mul]
-
-/-- C2.2 helper: the contragredient identity for any matrix of determinant one. -/
-theorem adj_congr_aux (G X : M2) (hG : G.det = 1) :
-    adjugate (G * X * Gᴴ) = (Gᴴ)⁻¹ * adjugate X * G⁻¹ := by
-  have hGh : (Gᴴ).det = 1 := by rw [det_conjTranspose, hG, star_one]
-  rw [adjugate_mul_distrib, adjugate_mul_distrib, Matrix.inv_def G, Matrix.inv_def Gᴴ, hG, hGh]
-  simp [Matrix.mul_assoc]
 
 /-- C2.2 Contragredient: `adj (G X G†) = (G†)⁻¹ (adj X) G⁻¹` for `G ∈ SL(2,ℂ)`. -/
 theorem cat_adj_contragredient (G : SL2) (X : M2) :
@@ -119,36 +67,6 @@ theorem cat_mink_invariant (G : SL2) (X Y : M2) :
 
 
 /-! ## C2.3 The musical isomorphism -/
-
-/-- The Hermitian slice `Herm` as a real subspace of `M₂(ℂ)`. -/
-def HermR : Submodule ℝ M2 where
-  carrier := {X | Xᴴ = X}
-  add_mem' := by
-    intro a b ha hb
-    change aᴴ = a at ha
-    change bᴴ = b at hb
-    change (a + b)ᴴ = a + b
-    rw [conjTranspose_add, ha, hb]
-  zero_mem' := by simp
-  smul_mem' := by
-    intro r X hX
-    change Xᴴ = X at hX
-    change (r • X)ᴴ = r • X
-    rw [conjTranspose_smul, hX, star_trivial]
-
-/-- C2.3 helper: membership in `Herm`. -/
-theorem mem_HermR {X : M2} : X ∈ HermR ↔ Xᴴ = X := Iff.rfl
-
-/-- A point of the Hermitian slice from Minkowski coordinates. -/
-def hermR (t x y z : ℝ) : HermR := ⟨herm t x y z, herm_isHermitian t x y z⟩
-
-/-- C2.3 helper: additivity in the second slot. -/
-theorem mink_add_right (X Y Y' : M2) : mink X (Y + Y') = mink X Y + mink X Y' := by
-  rw [cat_mink_symm, mink_add_left, cat_mink_symm, cat_mink_symm Y']
-
-/-- C2.3 helper: ℝ-homogeneity in the second slot. -/
-theorem mink_smul_right (r : ℝ) (X Y : M2) : mink X (r • Y) = r * mink X Y := by
-  rw [cat_mink_symm, mink_smul_left, cat_mink_symm]
 
 /-- The Minkowski form as an ℝ-bilinear map on `Herm`. -/
 noncomputable def minkB : HermR →ₗ[ℝ] HermR →ₗ[ℝ] ℝ :=
@@ -214,17 +132,6 @@ theorem cat_def1_separates (X Y : HermR) (hXY : X ≠ Y) :
   intro h
   apply hZ
   rw [cat_flatEquiv_apply, cat_mink_symm, ← cat_flatEquiv_apply, map_sub, h, sub_self]
-
-/-- C2.7 helper: `X = t·1 + x σx + y σy + z σz` in `Herm`. -/
-theorem herm_decomp (t x y z : ℝ) :
-    hermR t x y z = t • hermR 1 0 0 0 + x • hermR 0 1 0 0 + y • hermR 0 0 1 0
-      + z • hermR 0 0 0 1 := by
-  apply Subtype.ext
-  simp only [hermR, Submodule.coe_add, Submodule.coe_smul]
-  rw [herm_eq, herm_eq, herm_eq, herm_eq, herm_eq]
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp [Complex.ext_iff]
-  ring
 
 /-- C2.7 helper: a functional on `Herm` is determined by its values on `1, σx, σy, σz`. -/
 theorem phi_herm (φ : Module.Dual ℝ HermR) (t x y z : ℝ) :
@@ -341,12 +248,6 @@ theorem cat_def1_printed_false :
 
 /-- `H³ = {u ∈ Herm | det u = 1, tr u > 0}`, the observers. -/
 def H3 : Set M2 := {u | uᴴ = u ∧ u.det = 1 ∧ 0 < u.trace.re}
-
-/-- C2.4 helper: `Re tr(K K†) = Σ |K_ij|²`. -/
-theorem trace_mul_conjTranspose_re (K : M2) :
-    ((K * Kᴴ).trace).re = normSq (K 0 0) + normSq (K 0 1) + normSq (K 1 0) + normSq (K 1 1) := by
-  simp [trace_fin_two, mul_apply, Fin.sum_univ_two, conjTranspose_apply, normSq_apply]
-  ring
 
 /-- `K K† ∈ H³` for `K ∈ SL(2,ℂ)`. -/
 theorem mul_conjTranspose_mem_H3 (K : M2) (hK : K.det = 1) : K * Kᴴ ∈ H3 := by
