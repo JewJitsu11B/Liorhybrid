@@ -19,6 +19,10 @@ Category edition, gap G3: holonomy on path categories, path groupoids and contin
   (`cat_lineInt_reparam`, which needs no monotonicity; orientation reversal
   `cat_lineInt_reparam_reverse`), multiplicativity of the holonomy (`cat_holC_concat`),
   gauge change `A + dθ` (`cat_lineInt_gauge`, `cat_holC_loop_gauge`).
+  The `_on` variants (`cat_lineInt_add_on`, `cat_lineInt_concat_on`, `cat_holC_concat_on`,
+  `cat_lineInt_gauge_on`, `cat_lineInt_reparam_on`, `cat_holC_reparam_on`) assume only that the
+  paths are `C¹` on their parameter interval `[a,b]` (`ContDiffOn ℝ 1 γ (Icc a b)`), exactly as
+  in the paper; reparametrisation there is by a strictly increasing `C¹` map `[a',b'] → [a,b]`.
 -/
 import Mathlib
 import CalChecks.Category.Holonomy
@@ -404,6 +408,156 @@ theorem cat_holC_gauge {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {θ : E
   rw [cat_lineInt_gauge hA hθ hγ, ← Circle.exp_neg, ← Circle.exp_add, ← Circle.exp_add]
   congr 1; ring
 
+/-! ### Paths that are `C¹` only on their parameter interval -/
+
+/-- G3.2 helper: at an interior point of `[a,b]`, a path `C¹` on `[a,b]` is differentiable and its
+derivative is the one-sided-at-the-ends derivative `derivWithin γ (Icc a b)`. -/
+theorem lineInt_deriv_interior {γ : ℝ → E} {a b : ℝ} (hγ : ContDiffOn ℝ 1 γ (Set.Icc a b))
+    {t : ℝ} (ht : t ∈ Set.Ioo a b) :
+    HasDerivAt γ (derivWithin γ (Set.Icc a b) t) t ∧ deriv γ t = derivWithin γ (Set.Icc a b) t := by
+  have hn : Set.Icc a b ∈ nhds t := Icc_mem_nhds ht.1 ht.2
+  have hd : DifferentiableAt ℝ γ t :=
+    ((hγ.differentiableOn one_ne_zero) t (Set.Ioo_subset_Icc_self ht)).differentiableAt hn
+  rw [derivWithin_of_mem_nhds hn]
+  exact ⟨hd.hasDerivAt, rfl⟩
+
+/-- G3.2 helper: for continuous `A` and `γ` of class `C¹` on `[a,b]` only, the line-integral
+integrand is interval integrable on `[a,b]`. -/
+theorem lineInt_integrable_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {γ : ℝ → E} {a b : ℝ}
+    (hab : a ≤ b) (hγ : ContDiffOn ℝ 1 γ (Set.Icc a b)) :
+    IntervalIntegrable (fun t => A (γ t) (deriv γ t)) MeasureTheory.volume a b := by
+  rcases hab.eq_or_lt with rfl | hlt
+  · exact IntervalIntegrable.refl
+  have hg : ContinuousOn (fun t => A (γ t) (derivWithin γ (Set.Icc a b) t)) (Set.Icc a b) :=
+    (hA.comp_continuousOn hγ.continuousOn).clm_apply
+      (hγ.continuousOn_derivWithin (uniqueDiffOn_Icc hlt) le_rfl)
+  refine (hg.intervalIntegrable_of_Icc hab).congr_uIoo ?_
+  rw [Set.uIoo_of_le hab]
+  intro t ht
+  simp only [(lineInt_deriv_interior hγ ht).2]
+
+/-- G3.2 Additivity for a path that is `C¹` only on `[a,c]`: for `a ≤ b ≤ c`,
+`∫_{[a,c]} = ∫_{[a,b]} + ∫_{[b,c]}`. -/
+theorem cat_lineInt_add_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {γ : ℝ → E} {a b c : ℝ}
+    (hab : a ≤ b) (hbc : b ≤ c) (hγ : ContDiffOn ℝ 1 γ (Set.Icc a c)) :
+    lineInt A γ a b + lineInt A γ b c = lineInt A γ a c :=
+  intervalIntegral.integral_add_adjacent_intervals
+    (lineInt_integrable_on hA hab (hγ.mono (Set.Icc_subset_Icc_right hbc)))
+    (lineInt_integrable_on hA hbc (hγ.mono (Set.Icc_subset_Icc_left hab)))
+
+/-- G3.2 Concatenation of a path `C¹` on `[a,b]` and a path `C¹` on `[b,c]`. -/
+theorem cat_lineInt_concat_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {γ₁ γ₂ : ℝ → E}
+    {a b c : ℝ} (hab : a ≤ b) (hbc : b ≤ c) (h₁ : ContDiffOn ℝ 1 γ₁ (Set.Icc a b))
+    (h₂ : ContDiffOn ℝ 1 γ₂ (Set.Icc b c)) :
+    lineInt A (concat γ₁ γ₂ b) a c = lineInt A γ₁ a b + lineInt A γ₂ b c := by
+  have q1 : Set.EqOn (fun t => A (concat γ₁ γ₂ b t) (deriv (concat γ₁ γ₂ b) t))
+      (fun t => A (γ₁ t) (deriv γ₁ t)) (Set.Ioo a b) := by
+    intro t ht
+    have hev : concat γ₁ γ₂ b =ᶠ[nhds t] γ₁ := by
+      filter_upwards [Iio_mem_nhds ht.2] with s hs
+      simp [concat, le_of_lt (show s < b from hs)]
+    simp only [hev.deriv_eq, concat, le_of_lt ht.2, ite_true]
+  have q2 : Set.EqOn (fun t => A (concat γ₁ γ₂ b t) (deriv (concat γ₁ γ₂ b) t))
+      (fun t => A (γ₂ t) (deriv γ₂ t)) (Set.Ioo b c) := by
+    intro t ht
+    have hev : concat γ₁ γ₂ b =ᶠ[nhds t] γ₂ := by
+      filter_upwards [Ioi_mem_nhds ht.1] with s hs
+      simp [concat, not_le.2 (show b < s from hs)]
+    simp only [hev.deriv_eq, concat, not_le.2 ht.1, ite_false]
+  have i1 := (lineInt_integrable_on hA hab h₁).congr_uIoo
+    (by rw [Set.uIoo_of_le hab]; exact q1.symm)
+  have i2 := (lineInt_integrable_on hA hbc h₂).congr_uIoo
+    (by rw [Set.uIoo_of_le hbc]; exact q2.symm)
+  unfold lineInt
+  rw [← intervalIntegral.integral_add_adjacent_intervals i1 i2,
+    intervalIntegral.integral_congr_Ioo_of_le hab q1,
+    intervalIntegral.integral_congr_Ioo_of_le hbc q2]
+
+/-- G3.2 Gauge change for a path `C¹` only on `[a,b]`, `a ≤ b`:
+`∫_γ (A + dθ) = ∫_γ A + θ(γ b) - θ(γ a)`. -/
+theorem cat_lineInt_gauge_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {θ : E → ℝ}
+    (hθ : ContDiff ℝ 1 θ) {γ : ℝ → E} {a b : ℝ} (hab : a ≤ b)
+    (hγ : ContDiffOn ℝ 1 γ (Set.Icc a b)) :
+    lineInt (gaugeForm A θ) γ a b = lineInt A γ a b + θ (γ b) - θ (γ a) := by
+  unfold lineInt gaugeForm
+  have hdθ := hθ.continuous_fderiv one_ne_zero
+  simp only [add_apply]
+  rw [intervalIntegral.integral_add (lineInt_integrable_on hA hab hγ)
+    (lineInt_integrable_on hdθ hab hγ)]
+  have hftc : ∫ t in a..b, fderiv ℝ θ (γ t) (deriv γ t) = θ (γ b) - θ (γ a) := by
+    apply intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le (f := θ ∘ γ) hab
+      (hθ.continuous.comp_continuousOn hγ.continuousOn)
+    · intro t ht
+      have h := lineInt_deriv_interior hγ ht
+      rw [h.2]
+      exact ((hθ.differentiable one_ne_zero) (γ t)).hasFDerivAt.comp_hasDerivAt t h.1
+    · exact lineInt_integrable_on hdθ hab hγ
+  rw [hftc]; ring
+
+/-- G3.2 Reparametrisation invariance in the form asked: `γ` of class `C¹` on `[a,b]` (`a < b`),
+`φ : [a',b'] → [a,b]` strictly increasing, `C¹` on `[a',b']`, with `φ a' = a`, `φ b' = b`
+(e.g. an increasing `C¹` diffeomorphism). Then `∫_{γ∘φ|[a',b']} A = ∫_{γ|[a,b]} A`. -/
+theorem cat_lineInt_reparam_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {γ : ℝ → E}
+    {a b a' b' : ℝ} (hab : a < b) (ha'b' : a' ≤ b') (hγ : ContDiffOn ℝ 1 γ (Set.Icc a b))
+    {φ : ℝ → ℝ} (hφ : ContDiffOn ℝ 1 φ (Set.Icc a' b')) (hmono : StrictMonoOn φ (Set.Icc a' b'))
+    (ha : φ a' = a) (hb : φ b' = b) :
+    lineInt A (γ ∘ φ) a' b' = lineInt A γ a b := by
+  rcases ha'b'.eq_or_lt with rfl | hlt'
+  · exact absurd (ha ▸ hb ▸ rfl : a = b) hab.ne
+  have hU' : UniqueDiffOn ℝ (Set.Icc a' b') := uniqueDiffOn_Icc hlt'
+  set g : ℝ → ℝ := fun u => A (γ u) (derivWithin γ (Set.Icc a b) u) with hgdef
+  set f' : ℝ → ℝ := derivWithin φ (Set.Icc a' b') with hf'def
+  have hmem : ∀ s ∈ Set.Icc a' b', φ s ∈ Set.Icc a b := fun s hs =>
+    ⟨ha ▸ hmono.monotoneOn ⟨le_rfl, ha'b'⟩ hs hs.1,
+     hb ▸ hmono.monotoneOn hs ⟨ha'b', le_rfl⟩ hs.2⟩
+  have hmemo : ∀ s ∈ Set.Ioo a' b', φ s ∈ Set.Ioo a b := fun s hs =>
+    ⟨ha ▸ hmono ⟨le_rfl, ha'b'⟩ (Set.Ioo_subset_Icc_self hs) hs.1,
+     hb ▸ hmono (Set.Ioo_subset_Icc_self hs) ⟨ha'b', le_rfl⟩ hs.2⟩
+  have key := intervalIntegral.integral_comp_mul_deriv'' (a := a') (b := b') (f := φ) (f' := f')
+    (g := g) (by rw [Set.uIcc_of_le ha'b']; exact hφ.continuousOn)
+    (by
+      intro x hx
+      rw [min_eq_left ha'b', max_eq_right ha'b'] at hx
+      exact ((lineInt_deriv_interior (E := ℝ) hφ hx).1).hasDerivWithinAt)
+    (by rw [Set.uIcc_of_le ha'b']; exact hφ.continuousOn_derivWithin hU' le_rfl)
+    (by
+      rw [Set.uIcc_of_le ha'b']
+      refine ((hA.comp_continuousOn hγ.continuousOn).clm_apply
+        (hγ.continuousOn_derivWithin (uniqueDiffOn_Icc hab) le_rfl)).mono ?_
+      rintro _ ⟨s, hs, rfl⟩; exact hmem s hs)
+  rw [ha, hb] at key
+  unfold lineInt
+  rw [intervalIntegral.integral_congr_Ioo_of_le ha'b' (g := fun x => (g ∘ φ) x * f' x), key]
+  · apply intervalIntegral.integral_congr_Ioo_of_le hab.le
+    intro u hu
+    simp only [hgdef, (lineInt_deriv_interior hγ hu).2]
+  · intro s hs
+    have hφs := lineInt_deriv_interior (E := ℝ) hφ hs
+    have hγs := lineInt_deriv_interior hγ (hmemo s hs)
+    have hd : deriv (γ ∘ φ) s = f' s • derivWithin γ (Set.Icc a b) (φ s) :=
+      (hγs.1.scomp s hφs.1).deriv
+    simp only [Function.comp_apply, hd, map_smul, smul_eq_mul, hgdef]
+    ring
+
+/-- G3.2 The holonomy `exp(i∫A)` is multiplicative under concatenation of a path `C¹` on `[a,b]`
+and a path `C¹` on `[b,c]` meeting at `γ₁ b = γ₂ b` (the splice is then a continuous, piecewise
+`C¹` path). -/
+theorem cat_holC_concat_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {γ₁ γ₂ : ℝ → E}
+    {a b c : ℝ} (hab : a ≤ b) (hbc : b ≤ c) (h₁ : ContDiffOn ℝ 1 γ₁ (Set.Icc a b))
+    (h₂ : ContDiffOn ℝ 1 γ₂ (Set.Icc b c)) (_hmeet : γ₁ b = γ₂ b) :
+    holC A (concat γ₁ γ₂ b) a c = holC A γ₁ a b * holC A γ₂ b c := by
+  unfold holC
+  rw [cat_lineInt_concat_on hA hab hbc h₁ h₂, Circle.exp_add]
+
+/-- G3.2 The holonomy of a path `C¹` on `[a,b]` is invariant under increasing `C¹`
+reparametrisation. -/
+theorem cat_holC_reparam_on {A : E → (E →L[ℝ] ℝ)} (hA : Continuous A) {γ : ℝ → E}
+    {a b a' b' : ℝ} (hab : a < b) (ha'b' : a' ≤ b') (hγ : ContDiffOn ℝ 1 γ (Set.Icc a b))
+    {φ : ℝ → ℝ} (hφ : ContDiffOn ℝ 1 φ (Set.Icc a' b')) (hmono : StrictMonoOn φ (Set.Icc a' b'))
+    (ha : φ a' = a) (hb : φ b' = b) :
+    holC A (γ ∘ φ) a' b' = holC A γ a b := by
+  unfold holC; rw [cat_lineInt_reparam_on hA hab ha'b' hγ hφ hmono ha hb]
+
 end LineIntegral
 
 end CalChecks.Category
@@ -428,3 +582,9 @@ end CalChecks.Category
 #print axioms CalChecks.Category.cat_lineInt_gauge
 #print axioms CalChecks.Category.cat_holC_loop_gauge
 #print axioms CalChecks.Category.cat_holC_gauge
+#print axioms CalChecks.Category.cat_lineInt_add_on
+#print axioms CalChecks.Category.cat_lineInt_concat_on
+#print axioms CalChecks.Category.cat_holC_concat_on
+#print axioms CalChecks.Category.cat_lineInt_gauge_on
+#print axioms CalChecks.Category.cat_lineInt_reparam_on
+#print axioms CalChecks.Category.cat_holC_reparam_on

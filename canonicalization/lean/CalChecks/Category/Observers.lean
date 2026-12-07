@@ -983,4 +983,5 @@ open CalChecks.Category
 #print axioms CalChecks.Category.cat_vsq_single_channel_bound
 #print axioms CalChecks.Category.cat_vsq_single_channel_tendsto
 #print axioms CalChecks.Category.cat_vsq_not_monotone
+#print axioms CalChecks.Category.cat_vsq_real_branch_tendsto
 end AxiomCheck
