@@ -170,7 +170,7 @@ is false; Lean proves the corrected form and the counterexample).
   - **Status: PROVED** — `lean/CalChecks/Category/Wedge.lean`: `wedgeLin`, `wedgeLin_apply`, `cat_wedge_bijective`, `wedgeEquiv`, `cat_finrank_wedge_source`, `cat_finrank_sl2R`.
     Note: Checked. The source is Mathlib's genuine exterior power over R of the real subspace of Hermitian matrices. The map comes from alternatingMapLinearEquiv, and wedgeLin_apply confirms it sends U∧V to w U V. Surjectivity is shown by explicit preimages; injectivity follows from equal dimensions (6 = 6).
 - C5.3 `-det (Gram U V) = ¼ κ(w U V, w U V)` (EXISTING or PROVE; check W1–W4).
-  - **Status: PROVED** — `lean/CalChecks/Category/Wedge.lean`: `cat_gram_killing`, `cat_wedge_det_gram`, `cat_gram_trace`, `killingForm_real_traceless`, `cat_wedge_equivariant_inf`, `cat_wedge_timelike_boost`, `cat_wedge_spacelike_rotation`, `cat_wedge_root_real`, `cat_wedge_boostlike_of_pos`, `rev_cs_timelike`.
+  - **Status: CORRECTED** (W4 on null planes; round 2, G2.1) — the identity and W1–W3 are proved in `lean/CalChecks/Category/Wedge.lean`; the printed W4 'a real root gives a boost-like plane' fails on null planes: `lean/CalChecks/Category/PlanesReps.lean`: `cat_w4_null_plane_counterexample`, `cat_w4_printed_false`, corrected trichotomy `cat_plane_timelike_iff`, `cat_plane_timelike_iff'`, `cat_plane_null_iff`, `cat_plane_spacelike_iff`, `cat_plane_radical_iff`, `cat_root_real_iff`. Wedge.lean names: `cat_gram_killing`, `cat_wedge_det_gram`, `cat_gram_trace`, `killingForm_real_traceless`, `cat_wedge_equivariant_inf`, `cat_wedge_timelike_boost`, `cat_wedge_spacelike_rotation`, `cat_wedge_root_real`, `cat_wedge_boostlike_of_pos`, `rev_cs_timelike`.
     Note: -det h = (1/4) kappa(w,w) holds for all Hermitian U V, with kappa Mathlib's real Killing form, which equals the paper's 8 Re tr on sl2. W1-W3 were already proved. W4 was only checked on two example planes; I added the general version for all Hermitian U V: a timelike vector in the plane implies -det h >= 0, and -det h > 0 implies the plane contains a timelike vector.
 - C5.4 SU(2)-invariant real quadratic forms on Herm (under conjugation) form a 2-dimensional
   space spanned by `t²` and `|x|²`.
@@ -206,7 +206,7 @@ is false; Lean proves the corrected form and the counterexample).
     Note: χ_Φ is a MonoidHom Multiplicative ℤ →* Circle, with a functor Bℤ ⥤ BU(1). For every closed C¹ loop off the axis, the flux-tube holonomy exp(i(Φ/2π) Im∮dz/z) equals χ_Φ(w γ). The winding number is round(Im∮/2π); winding_spec shows it is the exact integer, so the rounding does no work. Added: w of the m-turn circle is m (w is onto ℤ), and the holonomy there is χ_Φ(m). Re-exports (flux_invisible_iff, flux_winding) match the originals in CalChecks.AharonovBohm. Homotopy invariance of w is not formalised; the paper itself cites it.
 - C6.5 Dilations: `c (λ J) = |λ|² c J`, `tr` degree 1, `det` degree 2, `C` degree 0
   (EXISTING: conc_flux_blind, born_flux, lorentz_flux).
-  - **Status: PROVED** — `lean/CalChecks/Category/Holonomy.lean`: `cat_closure_dilation`, `cat_trace_degree`, `cat_det_degree`, `concRatio`, `cat_conc_degree`, `cat_conc_closure_dilation`, `cat_conc_flux_invariant`, `cat_conc_flux_pi_counterexample`, `cat_closure_equal_carriers`, `cat_born_flux`, `cat_lorentz_flux`, `cat_conc_flux_blind`, `cat_flux_pi_cancel`.
+  - **Status: CORRECTED** (Φ = π; round 2, G2.6) — the printed 'C is flux-blind' fails at Φ = π (closure 0, so C = 0 for every J): `cat_conc_flux_pi_counterexample` (Holonomy.lean), `cat_flux_pi_closure_zero`; the corrected form holds for e^{iΦ} ≠ −1: `cat_conc_flux_phase`, `cat_conc_flux_phase_mod` (`lean/CalChecks/Category/PlanesReps.lean`). Holonomy.lean names: `cat_closure_dilation`, `cat_trace_degree`, `cat_det_degree`, `concRatio`, `cat_conc_degree`, `cat_conc_closure_dilation`, `cat_conc_flux_invariant`, `cat_conc_flux_pi_counterexample`, `cat_closure_equal_carriers`, `cat_born_flux`, `cat_lorentz_flux`, `cat_conc_flux_blind`, `cat_flux_pi_cancel`.
     Note: The scaling c(λJ) = |λ|² c(J) is proved for all J, not only invertible ones. tr has degree 1 and det degree 2. C = 4det/tr² has degree 0 for every X and every t ≠ 0, including tr X = 0. The re-exports of closure_equal_carriers, born_flux, lorentz_flux and conc_flux_blind are the same statements as the originals. Added: C∘c is unchanged by the flux whenever 1 + w ≠ 0, with a counterexample at w = -1 showing the hypothesis is needed.
 
 ## M7 Bell and compact structure
@@ -245,15 +245,89 @@ is false; Lean proves the corrected form and the counterexample).
   - **Status: CITED** — `lean/CalChecks/Category/Necessity.lean`: `translateIso`, `lorentzIso`, `dilationIso`, `timeRev`, `cat_time_reversal_not_monotone`.
     Note: Zeeman's theorem Aut(M,≤) = Poincaré ⋊ dilations stays CITED. The hard direction, that every causal automorphism is affine, is deep and out of reach. The easy inclusion is proved: translations, all SL(2,ℂ) Lorentz maps and positive dilations are order isomorphisms Event ≃o Event, and time reversal is not monotone. The weighted-colimit reading is labelled 'a reading' in the paper and has no mathematical content to check.
 
+## Round 2 (completeness critic)
+
+Gaps raised by the completeness critic after round 1. New files: `Common.lean` (shared
+Minkowski-form and Hermitian-subspace definitions, one copy after deduplication),
+`Observers.lean` (G1), `PlanesReps.lean` (G2), `HolonomyPaths.lean` (G3), all in
+`lean/CalChecks/Category/` and imported by `lean/CalChecks.lean`.
+
+### G1 Observers (`Observers.lean`)
+
+- G1.1 Observer frame, rapidity, purity. **PROVED**: `cat_obs_frame_exists`, `cat_obs_purity`, `cat_obs_vel_indep`.
+  For every u ∈ H³ and frame G ∈ SL2 with G Gᴴ = u: cosh d([X],u) = mink(klein X, u) = 1/√(1−v²), v = tanh d, 1 − tr ϱ̂² = ½ sech² d; v is frame independent.
+- G1.2 Born stabilizer. **PROVED**: `cat_born_stab_iff`, `cat_concU_stab`, `cat_born_stab_one_iff`.
+  born u (G X Gᴴ) = born u X for all Hermitian X iff G u Gᴴ = u; stabilizer preserves C_u; at u = 1 it is SU(2).
+- G1.3 Transitivity and strata. **PROVED**: `cat_SL2_transitive_C2`, `cat_null_ray_transitive`, `cat_cone_congr_iff`, `cat_boundary_congr`, `cat_observers_disagree`, `cat_observers_agree_stratum`.
+  SL2 is transitive on ℂ² ∖ 0 (exactly, G v = w); both strata are S-invariant (iff); observers disagree on d but agree on the stratum.
+- G1.4 Möbius action on rays. **PROVED**: `cat_mobius_finite`, `cat_mobius_infinity`.
+- G1.5 Concurrence extremes. **PROVED**: `cat_conc_one_iff`, `cat_conc_zero_iff_det`, `cat_det_zero_iff_vecMulVec`, `cat_det_zero_iff_rank`, `cat_conc_zero_iff_product`, `cat_rank_one_left_ideal`, `cat_rank_one_left_ideal_unique`.
+  C = 1 iff J = c·U (U unitary); C = 0 iff det = 0 iff rank ≤ 1 iff J = a bᵀ iff product state; rank-one left ideal with unique Hermitian trace-one projector.
+- G1.6 Polar decomposition as a homeomorphism. **PROVED**: `cat_closure_posDef`, `cat_closure_onto_posDef`, `cat_closure_fiber`, `polarHomeomorph`, `cat_polar_fst`, `cat_polar_decomp`, `cat_polar_equivariant`, `psqrt_posDef`, `psqrt_eq_cfc_sqrt`, `pisqrt_eq_inv_cfc_sqrt`.
+  GL2 ≃ₜ {P // PosDef} × U(2), U(2)-equivariant; `psqrt` agrees with Mathlib's `CFC.sqrt`. `cat_closure_fiber` is derived from `cat_closure_fibre`.
+- G1.7 Velocity scaling and limits. **PROVED**: `cat_vsq_scale`, `cat_vsq_single_channel_bound`, `cat_vsq_single_channel_tendsto`, `cat_vsq_not_monotone`, `cat_vsq_real_branch_tendsto`.
+  Scale invariance; v² ≤ K ε² for one channel and v² → 0; counterexample to monotonicity (Z = (0, i, 0, 0), r = ½: v² from 0 to ¾); v² → 0 when the real branch dominates (bound A/r⁴ + B/r²).
+
+### G2 Planes and representations (`PlanesReps.lean`)
+
+- G2.1 W4 on planes. **CORRECTED**: `cat_w4_null_plane_counterexample`, `cat_w4_printed_false`, `cat_plane_timelike_iff`, `cat_plane_timelike_iff'`, `cat_plane_pos_indep`, `cat_plane_spacelike_iff`, `cat_plane_null_iff`, `cat_plane_radical_iff`, `cat_root_real_iff`, `null_orth_timelike`.
+  The printed 'real root → boost-like' fails on the null plane U = 1 + σz, V = σx (−det h = 0). Corrected trichotomy timelike / null / spacelike with the radical criterion; for Hermitian U, V: −det h > 0 iff U, V independent and the plane contains a timelike vector.
+- G2.2 Left module vs Herm. **PROVED**: `cat_hom_left_herm_zero`, `cat_left_not_iso_herm`, `cat_neg_one_actions`, `cat_herm_irreducible`.
+  Hom vanishes (target all of M2 under conjugation), no intertwining ℝ-linear equivalence, Herm is irreducible under SL2.
+- G2.3 Invariant forms on su(2). **PROVED**: `cat_su2_adjoint_forms_eq`, `cat_su2_adjoint_forms_eq_span`, `cat_su2_adjoint_forms_finrank`, `cat_su2_adjoint_forms_symm`, `trB_mem`.
+  All SU(2)-invariant bilinear forms on su(2) are ℝ·Re tr(AB) (finrank 1); symmetry is derived.
+- G2.4 Sharp CHSH / Tsirelson. **PROVED**: `cat_chsh_le_sharp`, `cat_chsh_sharp_attained`, `cat_chsh_isGreatest`, `cat_chsh_sup`, `cat_tsirelson_sharp_le`, `cat_tsirelson_sharp_eq_iff`.
+  Sharp bound over unit a, a' (IsGreatest and sSup); ≤ 2√2 with equality iff ⟪b, b'⟫ = 0.
+- G2.5 Killing form on su(2). **PROVED**: `cat_su2_det_eq`, `cat_su2_neg_half_trace_sq`, `cat_killing_traceless_part`, `cat_killingForm_real_traceless_part`, `cat_su2_killing`.
+  det A = |y|² = −½ tr A²; κ_ℂ(A,B) = 4 tr(A′B′) for all A, B; real form 8 Re tr(A′B′).
+- G2.6 Concurrence under flux phase. **PROVED** (corrects C6.5): `cat_conc_flux_phase`, `cat_conc_flux_phase_mod`, `cat_flux_pi_closure_zero`, `exp_eq_neg_one_imp`.
+  C invariant for e^{iΦ} ≠ −1 (equivalently Φ ≠ π + 2πk); at Φ = π the closure is 0; necessity via `cat_conc_flux_pi_counterexample` (Holonomy.lean).
+- G2.7 Schur's lemma. **CITED** (Mathlib re-exports): `cat_schur_bijective_or_zero`, `cat_schur_bijective_of_ne_zero`, `cat_schur_end_divisionRing`, `cat_schur_end_isUnit`.
+  Weyl semisimplicity of Rep_ℝ(SL2) is cited in a comment only; nothing depends on it.
+
+### G3 Holonomy on paths (`HolonomyPaths.lean`)
+
+- G3.1 Flat iff factors through a thin category. **CORRECTED**: `totalRel`, `totalRel_thin`, `cat_factors_thin_iff`, `cat_gpd_thin_iff_loops`, `cat_hol_thin_imp_loops`, `cat_hol_loops_not_imp_thin`, `holGpd`, `pathsToGpd`, `cat_hol_factors_freeGroupoid`, `cat_holGpd_edge`, `cat_holGpd_inv_edge`, `cat_holGpd_unique`, `cat_holGpd_thin_iff_loops`, `cat_hol_thin_of_gpd_flat`.
+  On directed `Paths V` only the forward direction holds; counterexample s ⇉ t with phases 0, 1 (only empty loops, not thin). The corrected iff holds on `Quiver.FreeGroupoid`: holGpd factors through a thin category iff every groupoid loop has holonomy 1.
+- G3.2 Continuous-path holonomy. **PROVED**: `lineInt`, `holC`, `lineInt_integrand_continuous`, `cat_lineInt_add`, `concat`, `cat_lineInt_concat`, `cat_holC_concat`, `cat_holC_add`, `cat_lineInt_reparam`, `cat_lineInt_reparam_reverse`, `cat_holC_reparam`, `gaugeForm`, `cat_lineInt_gauge`, `cat_holC_loop_gauge`, `cat_holC_gauge`, `lineInt_deriv_interior`, `lineInt_integrable_on`, `cat_lineInt_add_on`, `cat_lineInt_concat_on`, `cat_holC_concat_on`, `cat_lineInt_gauge_on`, `cat_lineInt_reparam_on`, `cat_holC_reparam_on`.
+  The `_on` versions need only C¹ on [a, b] (one-sided derivatives at the ends): additivity, concatenation, multiplicative holonomy, gauge identity via FTC, reparametrisation by increasing C¹ diffeomorphisms. Over any real normed space. Packaging into a path category was not done.
+
+Round 2 tally: 16 gap items, 13 PROVED, 2 CORRECTED (G2.1, G3.1), 1 CITED (G2.7).
+
+## Matrix rows restated in this edition (EXISTING)
+
+Rows of the Matrix edition that the Category edition restates. Each is already proved in the
+core library (no second proof); names checked by grep against `lean/CalChecks/*.lean`.
+
+| Row | Existing theorems (file) |
+|---|---|
+| Carrier | `e1_e2`, `trace_carrier_mul_conjTranspose`, `det_carrier` (Basic); `conj_splits_one_three` (Final); `carrier_coordsOf` (Complete) |
+| Born | `cal_alpha_two`, `left_action_columns`, `half_turn`, `sign_character` (Complete); `hs_invariant` (Basic); `so4Equiv` (SO4); `sumSq_left` (RepTheory) |
+| Lorentz | `H_idem`, `H_intertwines`, `A_intertwines`, `A_antiHermitian`, `det_congruence`, `det_herm` (Basic); `exists_gen`, `A_eq_I_smul_H` (Complete); `spinor_kernel` (Structure); `paravector_norm` (Extras); `dict_reverse`, `dict_involute`, `dict_cconj`, `dict_N`, `dict_scalar`, `dict_par`, `dict_apar`, `dict_Ips` (CliffordNative) |
+| Purity | `purity_unit_trace`, `purity_velocity` (Basic); `purity_channels`, `vsq_lagrange`, `vsq_rotation`, `vsq_real`, `boltzmann_limit`, `vsq_eq_one_iff` (Complete) |
+| Entanglement | `conc_sq`, `conc_eq_sqrt`, `conc_sech`, `schmidt_weights`, `lorentz_invariant_density` (SchrodingerEdge); `conc_density`, `conc_schmidt`, `purity_conc`, `conc_clifford` (Entanglement) |
+| Generator | `det_gen` (Basic); `killingForm_gl2` (Structure); `threeway_su2` (ThreeWay); `threeway_spin3` (CliffordNative) |
+| Gauge | `covariant_gauge`, `transport_solves`, `closure_transport`, `phase_central`, `center_ad_zero`, `closure_two_paths`, `born_two_paths`, `relative_phase`, `flux_closed`, `flux_pullback`, `flux_tube_holonomy`, `flux_winding`, `flux_tube_general`, `flux_triple`, `flux_periodic`, `flux_invisible_iff` (AharonovBohm) |
+| Legend | `uniq_alpha`, `uniq_projector` (Basic) |
+| Necessity | `weights_vector_sq`, `char_vector_sym` (RepTheory) |
+
 ## Summary (integration check)
 
-- 47 claims: 39 PROVED, 4 EXISTING (C1.7, C2.13, C4.1, C5.6; re-exported, with additions),
-  3 CORRECTED (C2.7, C3.3, C3.4), 1 CITED (C8.4, Zeeman's theorem; the easy inclusion is proved).
-- All 8 files in `lean/CalChecks/Category/` are imported by `lean/CalChecks.lean`;
-  `lake build CalChecks` succeeds (9140 jobs). One name clash was resolved: `vel` in
-  `Hyperbolic.lean` was renamed `velCoord` (Galois.lean keeps `vel`).
-- Axiom audit over every declaration in the library: all depend only on
-  `propext`, `Classical.choice`, `Quot.sound`. No `sorry`, `admit`, `native_decide` or `axiom`.
-- Category/ has 412 `theorem`/`lemma` declarations in source (458 theorem constants in the
-  environment, including those generated by `def`/`instance` elaboration). The whole library has 852
-  (957 in the environment).
+- 53 claims: 43 PROVED, 4 EXISTING (C1.7, C2.13, C4.1, C5.6; re-exported, with additions),
+  5 CORRECTED (C2.7, C3.3, C3.4, C5.3 W4 on null planes, C6.5 at Φ = π), 1 CITED (C8.4, Zeeman's
+  theorem; the easy inclusion is proved). (The round-1 summary said 47 claims; the inventory
+  lists 53 claim rows C1.1–C8.4, recounted here.)
+- Round 2: 16 gap items, 13 PROVED, 2 CORRECTED, 1 CITED (see above). Nine Matrix-edition rows
+  restated here are EXISTING (table above).
+- The 12 files `Common`, `Bell`, `Closure`, `Galois`, `Holonomy`, `HolonomyPaths`, `Hyperbolic`,
+  `Monoidal`, `Necessity`, `Observers`, `PlanesReps`, `Wedge` in `lean/CalChecks/Category/` are
+  imported by `lean/CalChecks.lean`; `lake build CalChecks` succeeds (9144 jobs). One name clash
+  was resolved in round 1: `vel` in `Hyperbolic.lean` was renamed `velCoord` (Galois.lean keeps `vel`).
+  Round-2 deduplication moved the shared Minkowski-form items into `Common.lean` (one copy).
+- Axiom audit: the `#print axioms` lines show only `propext`, `Classical.choice`, `Quot.sound`.
+  No `sorry`, `admit`, `native_decide` or `axiom` anywhere in the library source.
+- Category/ (14 files, all imported by `CalChecks.lean`) has 589 `theorem`/`lemma` declarations in
+  source, including `Transpose.lean` (8) and `CausalPaths.lean` (4). The whole built library has 1029
+  (440 in the 18 core files). `lake build CalChecks`: 9146 jobs, success. A whole-library audit with
+  `Lean.collectAxioms` over all 1156 compiled theorem constants finds none beyond propext,
+  Classical.choice, Quot.sound.

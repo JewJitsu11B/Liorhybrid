@@ -11,8 +11,8 @@ universal properties, functors and natural transformations; its claims are liste
 `category/CLAIMS.md` and `lean/CalChecks/Category/`. Each step carries a short bracketed tag naming
 the principal Lean theorems and sympy checks below. Two independent methods:
 
-- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 852 theorems and lemmas
-  (440 in the 18 core files, 412 in the 8 `Category/` files), no `sorry`, no `admit`,
+- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 1029 theorems and lemmas
+  (440 in the 18 core files, 589 in the 14 `Category/` files, all imported by `CalChecks.lean`), no `sorry`, no `admit`,
   no `native_decide`, no custom axioms. `CalChecks/Crosscheck.lean` and the `#print axioms`
   lines at the end of each later file print the axioms; an audit of every declaration in the
   library confirms that all depend only on `propext`, `Classical.choice`, `Quot.sound`.
@@ -189,7 +189,7 @@ which loads it unchanged to compare numbers.
 
 With `FeynmanAlphaTwo.lean` the library has 360 theorems. The file ends with its own
 `#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413,
-`AharonovBohm.lean` (27) to 440, and the eight `Category/` files (412) to 852.
+`AharonovBohm.lean` (27) to 440, and the eight round-1 `Category/` files (412) to 852. Round 2 (the shared `Common.lean`, `Observers.lean`, `PlanesReps.lean`, `HolonomyPaths.lean`, plus additions and deduplication in the round-1 files) brings `Category/` to 577 in 12 files and the library to 1017; `Transpose.lean` (8) and `CausalPaths.lean` (4) bring them to 589 in 14 files and 1029.
 
 `A_near2.py` reports one failure by design: it tests a figure in the caption of the near-2 table
 as the paper first gave it. The paper now carries the corrected figure. `N_tables.py` reports
