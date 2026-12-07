@@ -1,0 +1,381 @@
+\documentclass[10pt]{article}
+\usepackage[letterpaper,hmargin=0.85in,vmargin=0.7in]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{needspace}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz-cd}
+\usetikzlibrary{calc}
+% An arrow drawn as an arc of a rectangular hyperbola: the orbit of a boost.
+\tikzset{hyp/.style={to path={
+  let \p1=($(\tikztostart.south)+(-0.9em,0.15em)$), \p2=($(\tikztotarget.east)+(0.1em,0)$),
+      \n1={(\x2-\x1)/(exp(1.7)-1)}, \n2={(\y1-\y2)/(1-exp(-1.7))} in
+  plot[domain=0:1.7,samples=50,variable=\s] ({(\x1-\n1+\n1*exp(\s))*1pt},{(\y1-\n2+\n2*exp(-\s))*1pt})
+  node[font=\small,inner sep=1.5pt,anchor=south east] at ({(\x1-\n1+\n1*exp(1.0))*1pt},{(\y1-\n2+\n2*exp(-1.0))*1pt}) {#1}}}}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{rembox}{breakable,coltext=black,colback=white,colframe=black,boxrule=0.6pt,arc=0pt,left=4pt,right=4pt,top=2pt,bottom=2pt}
+\pagestyle{plain}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\newcommand{\Cp}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\adj}{\operatorname{adj}}
+\newcommand{\Herm}{\mathrm{Herm}}
+\newcommand{\Mt}{M_2(\Cp)}
+\newcommand{\Sg}{\mathsf S}
+\newcommand{\Kg}{\mathsf K}
+\newcommand{\Hy}{\mathbb H^3}
+\newcommand{\Set}{\mathbf{Set}}
+\newcommand{\Top}{\mathbf{Top}}
+\newcommand{\Vect}{\mathbf{Vect}}
+\newcommand{\Rep}{\mathbf{Rep}}
+\newcommand{\B}{\mathbf B}
+\newcommand{\CPM}{\mathbf{CPM}}
+\newcommand{\FdHilb}{\mathbf{FdHilb}}
+\newcommand{\Res}{\operatorname{Res}}
+\newcommand{\Hom}{\operatorname{Hom}}
+\newcommand{\Pj}{\mathbb P}
+\newcommand{\discard}{\top}
+\newcommand{\vs}[1]{#1\cdot\sigma}
+\newcommand{\lean}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\tg}[1]{{\scriptsize[#1]}}
+\newcommand{\added}{{\scriptsize\textsc{[added in this edition]}}}
+\newcommand{\corrected}{{\scriptsize\textsc{[corrected in this edition]}}}
+\newcommand{\forcesline}[1]{\par\vspace{-2pt}{\centering\small(#1)\par}\vspace{2pt}}
+\newcommand{\catclass}[1]{\par{\leftskip=0.3in\noindent\textit{Category class.} #1\par}\vspace{2pt}}
+\newcommand{\sect}[2][]{\par\vspace{8pt}\needspace{1.2in}\noindent{\Large\textbf{#2}}\hfill\penalty50\hskip1em\mbox{}\nobreak\hfill\mbox{\small\textbf{#1}}\par\vspace{4pt}}
+\AtBeginDocument{\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{4pt}}
+
+\begin{document}
+\begin{center}
+{\Large What in the $\mathrm{Hol}_\gamma$ Bloch Ball, Batman?!}\\[3pt]
+{\large Or, Field Theoretic Self-Attention: A Canonicalization of Born, Lorentz, and Killing}\\[3pt]
+Category edition, written in $G$-spaces, $\Rep_\R(G)$ and dagger compact categories\\
+{\small Companion to \textit{On Information Physics: From State Distinguishability to Causal Accumulation}}
+\end{center}
+\vspace{4pt}
+
+\textbf{What this edition is.} The same content as the Matrix and Clifford editions, written as objects, arrows and functors. Every row of the Matrix edition appears here as an arrow in a named category; the ``Group class'' notes become ``Category class'' notes, which say in which category the arrow lives and which universal property it has. The Matrix edition is the coordinate presentation of this one; the Clifford edition is a second presentation of the same objects through the algebra isomorphism $\Mt\cong C\ell(3,0)$. Items not stated in the Matrix edition are marked \added; nothing else is added or removed. Every item, added or not, carries the Lean theorems that check it.
+
+\textbf{Notation.} $\Sg=SL(2,\Cp)$, $\Kg=\Sg\times U(2)$. For a group $G$, $\B G$ is the one-object category with arrows $G$; a $G$-space is a functor $\B G\to\Set$ (or $\to\Top$), an equivariant map is a natural transformation, and $[\B G,\Set]$ is the category of $G$-spaces. $\Rep_\R(G)\subset[\B G,\Vect_\R]$ is finite-dimensional real representations. For $H\le G$, $\Res^G_H:[\B G,\Set]\to[\B H,\Set]$ is restriction, and
+\[
+[\B G,\Set]\big/(G/H)\;\simeq\;[\B H,\Set]
+\]
+(the slice over the homogeneous space $G/H$ is the category of $H$-spaces). $\Hy=\Sg/SU(2)$ is hyperbolic 3-space, the space of unit future timelike vectors, the \emph{observers}. $\FdHilb$ is the dagger compact category of finite-dimensional Hilbert spaces; $\CPM(\FdHilb)$ is Selinger's completely-positive construction, with discard $\discard$ (partial trace).
+
+{\small\renewcommand{\arraystretch}{1.1}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.45in}>{\raggedright\arraybackslash}p{5.1in}@{}}
+\toprule
+Matrix edition & Category edition\\
+\midrule
+$\Mt$, 8 real dimensions & object $V$ of $[\B\Kg,\Set]$, $J\mapsto GJU^\dagger$; underlying object of $\Rep_\R(\Sg)$ under congruence $q\mapsto GqG^\dagger$\\
+$\Herm(2)$; $\mathfrak u(2)=i\Herm(2)$ & the two summands of the biproduct $V\cong\Herm\oplus i\Herm$ in $\Rep_\R(\Sg)$\\
+$i1$ & isomorphism $i\cdot:\Herm\xrightarrow{\sim}i\Herm$ in $\Rep_\R(\Sg)$\\
+$q^\dagger$ & the dagger of $\FdHilb$, an involutive identity-on-objects contravariant functor\\
+$\adj q$ & on $\Herm$: the musical isomorphism $\flat:\Herm\xrightarrow{\sim}\Herm^*$ of the Minkowski form, $\langle X,Y\rangle=\tfrac12\tr(X\adj Y)$ \added\ \tg{Lean \lean{cat_adj_contragredient}, \lean{flatEquiv}, \lean{cat_mink_symm}, \lean{cat_mink_self}}\\
+$\det$ & natural transformation $\Herm\Rightarrow\R$ in $[\B\Sg,\Set]$; linearly, $\mathrm{Sym}^2\Herm\to\mathbf 1$ in $\Rep_\R(\Sg)$\\
+$\tfrac12\tr$ & Born pairing $\langle X,u\rangle$ with an observer $u\in\Hy$; natural only in the slice over $\Hy$\\
+$GL(2,\Cp)$; $SL(2,\Cp)$ & units of the algebra; the group acting naturally on every Lorentz-side object\\
+$U(2)$; $SU(2)$; $U(1)$ & gauge group (automorphisms of fibres of $c$); stabilizer of an observer; centre, target $\B U(1)$ of holonomy\\
+$JJ^\dagger$ & coequalizer of the right $U(2)$ action; in $\CPM$, $(\mathrm{id}\otimes\discard)\,|J\rangle\!\rangle\langle\!\langle J|$\\
+Bloch ball & $\Pj(\Herm^+)=(\Herm^+\setminus0)/\R_{>0}$, the closed Klein model of $\Hy$ \added\ \tg{Lean \lean{kleinEquiv}, \lean{cat_kleinQ_bijective}, \lean{cat_null_ray_CP1}}\\
+$C\ell(3,0)$ & an object isomorphic to $\Mt$ in the groupoid of real algebras; two isomorphisms, $I\mapsto\pm i$, differing by $\mathrm{Gal}(\Cp/\R)$ \tg{Lean \lean{cat_iso_Ips}, \lean{cat_second_iso}}\\
+\bottomrule
+\end{longtable}}
+
+\textbf{Prior work.} $\Herm(2)$ with $\det$ as the Minkowski form is the matrix form of the algebra of physical space of W.~E.~Baylis (1999); the spacetime version is D.~Hestenes, \textit{Space-Time Algebra} (1966). Dagger compact categories, the CPM construction and discarding: Abramsky--Coecke (2004), Selinger (2007), Coecke--Kissinger (2017). Essential uniqueness of purification: Chiribella--D'Ariano--Perinotti (2010). Flat bundles as functors on the fundamental groupoid: standard.
+
+\sect{Origin}
+CAL is not a theory of quantum gravity. It is an information-physics engine for non-Markovian reality, built to lift self-attention to a field-theoretic form from first principles of cognition, causality and intelligence. Its derivations of known physics are unit tests: a law of causal memory that cannot recover established physics has no business modeling minds or societies.
+
+\textbf{Definition 1 (Information).} Information $:=$ distinguishability of physical states.\\
+\textbf{Remark 1 (Difference and observation).} To distinguish physical states is to observe a difference between them. Change is a difference between states along an ordered evolution; thus change is temporally ordered distinguishability. Observation here denotes physical distinguishability, not a required conscious observer.\\
+\textbf{Definition 2 (Causality).} Causality $:=$ change in physical state, including its rate of change.
+
+\catclass{Definition 1 is a separation condition: two states are distinct exactly when some arrow out of the state object into $\R$ (an effect) tells them apart. The effects are the linear functionals $\Hom_{\Vect_\R}(\Herm,\R)=\Herm(2)^*$, and they form a separating family for the object of states, i.e.\ $\R$ is a cogenerator for the states (tomographic completeness). It holds here: $\Herm(2)^*$ separates $\Herm(2)$. The separation lives in $\Vect_\R$, not in $\Rep_\R(\Sg)$: there $\Hom_{\Rep_\R(\Sg)}(\Herm,\R)=0$, since the only $\Sg$-invariant linear functional on $\Herm$ is zero, and it separates nothing. \corrected\ \tg{Lean \lean{cat_def1_separates}, \lean{cat_def1_invariant_zero}, \lean{cat_def1_printed_false}}}
+
+\sect{Motivation: nonlinear dynamics from linear kinematics}
+The kinematics is linear: one carrier, with linear group actions. The Born rule, the Lorentz signature and the Killing form are obtained below kinematically, as quadratic readouts of the carrier and its closure, fixed before any equation of motion is written.
+
+\catclass{In $\Rep_\R(\Kg)$, with $\Kg$ acting on $V$ by $J\mapsto GJU^\dagger$ and on $\Herm$ by $X\mapsto GXG^\dagger$ ($U$ trivial),
+\[
+\Hom_{\Rep_\R(\Kg)}(V,\Herm)=0,\qquad \Hom_{\Rep_\R(\Kg)}(\mathrm{Sym}^2_\R V,\Herm)=\R\cdot c,\qquad c(J)=JJ^\dagger.
+\]
+The first by Schur: as a left $\Sg$-module $V$ is two copies of $(\tfrac12,0)$, $\Herm$ is $(\tfrac12,\tfrac12)$, distinct irreducibles. The squaring is forced. \tg{Lean \lean{cat_hom_V_herm_zero}, \lean{cat_sym2_hom_herm}, \lean{cat_sym2_closure_equivariant}; sympy N1--N3}}
+CAL as printed is linear in $J$; its dynamics become nonlinear only where the closure re-enters the law as the context-dependent current, the self in self-attention, and where it enters ($J$, $k$ or $\Pi$) is deferred. Admissible dynamics must respect the positive cone, the signature of the Hermitian slice and the invariant forms, so the kinematics is fixed first.
+
+\sect{The Causal Accumulation Law {\normalsize(On Information Physics, Eq.~61)}}
+\[
+\begin{aligned}
+T^{\mu\nu a}{}_{\rho\sigma}(x) \;=\; \alpha\, J^{\mu\nu a}{}_{\rho\sigma}(x) \;-\; (1-\alpha)\int_{J^-(x)} &k(\tau;x,x')\,\Pi^{\mu\nu}{}_{\rho\sigma}{}^{|\zeta\beta}{}_{\gamma\delta}(x,x')\\
+&\times P_\zeta{}^{\zeta'}P_\beta{}^{\beta'}P^\gamma{}_{\gamma'}P^\delta{}_{\delta'}(x,x')\,\Phi^a{}_b(x)\,P^b{}_{c'}(x,x')\,J^{\zeta'\beta'c'}{}_{\gamma'\delta'}(x')\,d^4x'.
+\end{aligned}
+\]
+\catclass{Read as a composite of functors and one weighted colimit (a reading; the dynamics are deferred):
+\begin{itemize}[leftmargin=1.1em,itemsep=0pt,topsep=1pt]
+\item the causal order $(M,\le)$ is a poset, hence a category; $J^-(x)$ is the slice $M/x$: the causal attention mask is restriction to a slice;
+\item spacetime transport $P$ and internal transport $P^b{}_{c'}$ are functors from the path category of $M$ into the frame and internal bundles; they factor through the poset only for a flat connection, otherwise through the path groupoid;
+\item the memory term is the $k$-weighted integral of $x'\mapsto(\Pi\circ P)(x,x')\,J(x')$ over $M/x$: a weighted colimit in the linear (integral) sense, landing in the fibre at $x$;
+\item the present source $\alpha J(x)$ and the memory term are two arrows into the same fibre, combined in $\Rep_\R$.
+\end{itemize}
+\tg{Lean \lean{Event} (its \texttt{PartialOrder}), \lean{causalPastEquivOver}, \lean{hol}, \lean{gaugeIso}, \lean{cat_hol_iso_iff}; the weighted colimit is a reading}}
+\textbf{One $\boldsymbol\alpha$.} $\alpha=2\theta/\pi\in[0,1)\cup(1,2]$, with $\theta$ the phase angle; $\alpha=1$ is excluded, and Schr\"odinger's equation emerges as $\alpha\to1^-$. The interpolation weight ($\alpha$ and $-(1-\alpha)$) and the order of the accumulation integral are one parameter: there is no second weight.
+
+\sect{Carrier}
+\[
+J=\sum_{a=0}^{3}Z_ae_a\in V,\qquad Z_a=A_ae^{-H_a/\tau_E}+B_ae^{iS_a/\hbar_{\rm eff}}\in\Cp,\qquad A_a+B_a=1,
+\]
+$e_0=\mathbf 1$, $e_j=-i\sigma_j$, $e_je_k=-\delta_{jk}+\epsilon_{jkl}e_l$, and $i\cdot e_j=\sigma_j$.
+\catclass{The channel units are an orthonormal basis for the inner product $\tfrac12\operatorname{Re}\tr(JK^\dagger)$, so $V\cong\Cp^4$ as a Hilbert space and the channels are an orthogonal decomposition: $\tfrac12\tr(JJ^\dagger)=\sum_a|Z_a|^2$ is the squared norm. Under $\Res_{SU(2)}$ with the conjugation action the index splits $\mathbf1\oplus\mathbf3$ ($e_0$ singlet, $e_j$ adjoint). The complex bilinear form $\det J=\sum_aZ_a^2$ is the reduced norm of the $\Cp$-algebra $\Mt$. Multiplication by $i$ is the isomorphism $i\cdot:i\Herm\to\Herm$ carrying the three $\mathfrak{su}(2)$ channels onto the spatial axes. \tg{Lean \lean{e1_e2}, \lean{trace_carrier_mul_conjTranspose}, \lean{det_carrier}; sympy Q1, B1, B2, D7, D8}}
+
+\sect[Born rule paper, Thm.~6.1]{Born rule {\normalsize$(\alpha=2,\ k=\delta(\tau-\tau_0),\ P\to1)$}}
+\[
+T^{\alpha=2,\delta}=2J(x)+J(x')
+\]
+\catclass{A morphism $V\oplus V\to V$ in $\Rep_\R(\Kg)$. With $P\to1$ transport is the identity functor. Under the left action the target splits $V=VP_+\oplus VP_-$, $P_\pm=\tfrac12(1\pm\sigma_z)$: two copies of $(\tfrac12,0)$. \tg{Lean \lean{cal_alpha_two}; sympy B0, D16}}
+\[
+c:V\longrightarrow\Herm^+,\qquad c(J)=JJ^\dagger=\mu\circ(\mathrm{id}\times\dagger)\circ\Delta(J)
+\]
+\forcesline{forces Born postulate; non-negativity from the signature}
+\catclass{\textit{Universal property.} The right $U(2)$ action has $c$ as its coequalizer in $[\B\Sg,\Top]$:
+\[
+U(2)\times V\ \overset{\mathrm{act}}{\underset{\mathrm{pr}}{\rightrightarrows}}\ V\ \xrightarrow{\ c\ }\ \Herm^+\cong V/U(2).
+\]
+Every $U(2)$-invariant arrow out of $V$ factors uniquely through $c$. On the left, $c$ is a natural transformation: the naturality square $c(GJ)=G\,c(J)\,G^\dagger$ commutes for all $G\in GL(2,\Cp)$. The image is the positive cone; over its interior, $GL(2,\Cp)/U(2)$, $c$ is a principal $U(2)$-bundle; the boundary is rank one. The nonlinearity is the cartesian diagonal $\Delta$ of $\Set$, which $\Vect$ does not have; linearly, $c$ is the arrow $\mathrm{Sym}^2_\R V\to\Herm$ of the Motivation. \tg{Lean \lean{born_right_unitary}, \lean{born_left_congruence}, \lean{born_posSemidef}, \lean{cat_closure_universal}, \lean{cat_closure_isCoequalizer}, \lean{cat_closure_isCoequalizer_top}, \lean{cat_closure_natural}, \lean{cat_closure_range}, \lean{cat_right_action_free_U2}, \lean{cat_orbit_homeomorph}; sympy B3--B7, D3, D9]. That $c(K)=c(J)\Rightarrow K=JU$ for \emph{every} $J$, rank one included, is polar decomposition \added\ \tg{Lean \lean{cat_closure_fibre}}}}
+\[
+\hat\varrho:\Herm^+\setminus0\longrightarrow\Pj(\Herm^+),\qquad \hat\varrho=\frac{JJ^\dagger}{\tr(JJ^\dagger)}=\tfrac12(\mathbf 1+\vs v)
+\]
+\forcesline{forces normalization}
+\catclass{The quotient by the monoid $\R_{>0}$ of dilations, which commute with congruence: an arrow of $[\B\Sg,\Top]$. The target $\Pj(\Herm^+)$ is the closed Klein model of $\Hy$: interior points are mixed states, the boundary $\Pj(\text{null cone})\cong\Cp P^1$ is the pure states, and $\Sg$ acts by hyperbolic isometries through $PSL(2,\Cp)\cong SO^+(1,3)$ \added\ \tg{Lean \lean{cat_klein_H3}, \lean{cat_kleinQ_bijective}, \lean{kleinEquiv}, \lean{cat_rhohat_dilation}, \lean{cat_null_ray_CP1}, \lean{cat_dH_invariant}, \lean{cat_lorentz_surjective}}. The identification of $\Pj(\Herm^+)$ with the Euclidean unit ball centred at $\tfrac12\mathbf1$ requires an observer: it lives in the slice over $\Hy$, i.e.\ after $\Res^{\Sg}_{SU(2)}$, where $SU(2)$ acts on $v$ by $SO(3)$ (singlet $\mathbf1\oplus$ adjoint $\mathbf3$) and boosts do not preserve the trace. \tg{Lean \lean{su2_acts_by_rotation}, \lean{boost_changes_trace}; sympy L16, L17, D11}}
+\[
+Z_a=A_ae^{-H_a/\tau_E}-B_ae^{iS_a/\hbar_{\rm eff}}\qquad\big(\theta=\tfrac{\alpha\pi}{2}=\pi\big)
+\]
+\catclass{$e^{i\theta}$ is a character, a functor $\B U(1)\to\B U(1)$ that is the identity; at $\theta=\pi$ it restricts along $\B\mathbb Z_2\to\B U(1)$ to the sign character. \tg{Lean \lean{half_turn}, \lean{sign_character}}}
+\[
+\tfrac12\tr(JJ^\dagger)=\sum_a\big|A_ae^{-H_a/\tau_E}-B_ae^{iS_a/\hbar_{\rm eff}}\big|^2
+\]
+\catclass{The Hilbert--Schmidt inner product is a natural transformation $V\times V\Rightarrow\R$ for $U(2)\times U(2)$, $J\mapsto UJV^\dagger$. On the channel index, $(p,q)\in SU(2)\times SU(2)$ acting by $J\mapsto pJq^\dagger$ factors through the isomorphism $(SU(2)\times SU(2))/\mathbb Z_2\cong SO(4)$, and both $\sum_a|Z_a|^2$ and $\det J=\sum_aZ_a^2$ are natural for it. \tg{Lean \lean{hs_invariant}, \lean{so4Equiv}, \lean{sumSq_left}; sympy B1, B8--B12, D8}}
+\[
+p_m=\frac{\tr(E_mJJ^\dagger)}{\sum_n\tr(E_nJJ^\dagger)}=\frac{\tr(E_mJJ^\dagger)}{\tr(JJ^\dagger)}
+\]
+\forcesline{forces additivity}
+\catclass{Effects $E_m$ are arrows $\Herm\to\R$ of $\Vect_\R$ in the positive dual cone \corrected. The pairing is the evaluation (counit) $\mathrm{ev}:\Herm^*\otimes\Herm\to\mathbf1$ in $\Rep_\R(\Sg)$, natural for $\varrho\mapsto G\varrho G^\dagger$, $E\mapsto G^{-\dagger}EG^{-1}$ (contragredient). The condition $\sum_nE_n=\mathbf1$ names one vector of $\Herm^*$, i.e.\ one observer, so the $p_m$ are natural only in the slice over $\Hy$: for $U(2)$. \tg{Lean \lean{born_kinematic}, \lean{born_additive}, \lean{povm_pairing}, \lean{cat_effect_pairing}, \lean{cat_effect_sum_iff_unitary}, \lean{cat_born_natural}; sympy B13, B14, D5}}
+
+\sect[Born rule paper, Lemma~4.2]{Lorentz signature}
+\[
+\mathcal H(q)=\tfrac12(q+q^\dagger),\qquad V\xrightarrow{\ \mathcal H\ }\Herm=\operatorname{span}_\R\{1,\sigma_x,\sigma_y,\sigma_z\}
+\]
+\catclass{Under congruence $V\cong\Herm\oplus i\Herm$ is a biproduct in $\Rep_\R(\Sg)$ of two copies of the real $(\tfrac12,\tfrac12)$; $\mathcal H$ is its first projection, an idempotent intertwiner. \tg{Lean \lean{H_idem}, \lean{H_intertwines}, \lean{exists_herm}, \lean{A_eq_I_smul_H}; sympy L1--L3, L5, L6, D6}}
+\[
+X=t\mathbf1+\vs x
+\]
+\catclass{$\Herm$ is the vector representation $(\tfrac12,\tfrac12)$, $X\mapsto GXG^\dagger$. The functor $\B\Sg\to\B GL(\Herm)$ has kernel $\{\pm1\}$, so it factors through $\B(\Sg/\mathbb Z_2)\cong\B SO^+(1,3)$ (onto: Lean, through PhysLean's map, shown to be this congruence). \tg{Lean \lean{spinor_kernel}, \lean{cat_lorentz_surjective}, \lean{cat_physlib_map_is_congruence}, \lean{spinorQuotientEquiv}; sympy L6, L9}}
+\[
+(\det X)\,\mathbf1=X\adj X,\qquad \det X=t^2-x^2-y^2-z^2=\langle X,X\rangle,\qquad \langle X,Y\rangle=\tfrac12\tr(X\adj Y)
+\]
+\catclass{$\det$ is a natural transformation $\Herm\Rightarrow\R$ in $[\B\Sg,\Set]$ ($\R$ trivial). For $GL(2,\Cp)$ it is natural into the one-dimensional representation $\R_{|\det|^2}$: $\det(GXG^\dagger)=|\det G|^2\det X$. $\adj$ is the contragredient, $\adj(GXG^\dagger)=G^{-\dagger}(\adj X)G^{-1}$ for $G\in\Sg$, so $\adj:\Herm\to\Herm^*$ is the isomorphism $\flat$ of the form \added\ \tg{Lean \lean{cat_adj_contragredient}, \lean{cat_mink_invariant}, \lean{flatEquiv}, \lean{cat_mink_nondegenerate}}. Isometry group $SO^+(1,3)$. \tg{Lean \lean{det_herm}, \lean{det_congruence}; sympy L7, L8, D4, D9, D10}}
+\[
+\text{Pauli matrices}\longmapsto\text{generators }\sigma_j:\qquad \Mt\cong C\ell(3,0)
+\]
+\catclass{The one row with Clifford generators: an isomorphism in the groupoid of real algebras, carrying $q^\dagger$ to reversion, $\adj$ to Clifford conjugation, $\det$ to the norm and $\operatorname{Re}\tr$ to twice the scalar part. There are two such isomorphisms, $I\mapsto i$ and $I\mapsto-i$, differing by complex conjugation, the generator of $\mathrm{Gal}(\Cp/\R)$; see the Remark on invariance below. \tg{Lean \lean{cliffordToM2_injective}, \lean{cliffordToM2_surjective}, \lean{paravector_norm}, \lean{cat_iso_Ips}, \lean{cat_second_iso}, \lean{cat_mink_clifford}; sympy L10--L12, D2--D5}}
+\[
+\hat\varrho=\tfrac12(\mathbf1+\vs v):\qquad \tr\hat\varrho^{\,2}=1-2\det\hat\varrho=\tfrac12(1+v^2),\qquad v=x/t
+\]
+\catclass{In $\Pj(\Herm^+)\cong\Hy$: let $[X]$ be the state's point and $u\in\Hy$ the observer. With $\hat X=X/\sqrt{\det X}$,
+\[
+\cosh d_{\Hy}([X],u)=\langle\hat X,u\rangle=\gamma,\qquad |v|=\tanh d_{\Hy},\qquad 1-\tr\hat\varrho^{\,2}=\frac1{2\gamma^2}=\tfrac12\operatorname{sech}^2d_{\Hy}
+\]
+\added\ \tg{Lean \lean{cat_cosh_dH}, \lean{cat_purity_gamma}, \lean{cat_purity_tanh}, \lean{cat_purity_sech}, \lean{cat_mink_H3_eq_one_iff}}. Purity is a function of a pair of objects, state and observer; $d_{\Hy}$ is natural on $\Hy\times\Hy$ for all of $\Sg$ \tg{Lean \lean{cat_dH_invariant}}. Fixing the observer ($\Res_{SU(2)}$) gives the Matrix-edition statement: purity is $SU(2)$-invariant and boost-dependent. Only the stratum, interior (timelike, mixed) or boundary (null, pure), is $\Sg$-natural without an observer; the time axis $v=0$ is the state coinciding with the observer, $d=0$; the cone apex is $0$. \tg{Lean \lean{purity_unit_trace}, \lean{purity_velocity}, \lean{purity_boost_dependent}; sympy L13--L15, D11}}
+\[
+\text{Born weight}\equiv\text{signature selector: one projection }\mathcal H
+\]
+\catclass{One intertwiner $\mathcal H$ and two arrows out of its image: $\langle-,u\rangle\circ\mathcal H$ (Born, natural in the slice over $\Hy$) and $\det\circ\mathcal H$ (Lorentz, natural for $\Sg$). \tg{Lean \lean{cat_born_natural}, \lean{cat_born_not_natural_state}, \lean{cat_mink_invariant}}}
+
+\sect{Purity from the channels}
+\[
+v^2=1-\frac{|\det J|^2}{\big(\tfrac12\tr JJ^\dagger\big)^2}=1-\frac{\big|\sum_aZ_a^2\big|^2}{\big(\sum_a|Z_a|^2\big)^2}=\frac{4\sum_{a<b}(\operatorname{Im}Z_a\bar Z_b)^2}{\big(\sum_a|Z_a|^2\big)^2}
+\]
+\catclass{$\det$ is a monoidal natural transformation for matrix multiplication and $\det J^\dagger=\overline{\det J}$, so $\det c(J)=|\det J|^2$. The expression is natural for the two-sided $SO(4)$ on the channel index and for the global phase $Z_a\mapsto e^{i\varphi}Z_a$, and is homogeneous of degree $0$, so it factors through $\Pj$. \tg{Lean \lean{purity_channels}, \lean{vsq_lagrange}, \lean{vsq_rotation}; sympy P1--P3, P6, D8}}
+\[
+A_a=1:\quad Z_a=e^{-H_a/\tau_E}\in\R\ \Rightarrow\ J\in\mathbb H,\qquad JJ^\dagger=J\adj J=\Big(\sum_aZ_a^2\Big)\mathbf1,\qquad \hat\varrho=\tfrac12\mathbf1,\ v=0
+\]
+\catclass{On the real subalgebra $\mathbb H\hookrightarrow\Mt$ the dagger and $\adj$ agree, so the closure lands on the ray of the observer $u=\mathbf1$: the state's point is the observer's point, $d_{\Hy}=0$. \tg{Lean \lean{born_real_channels}, \lean{vsq_real}, \lean{cat_real_channels_observer}, \lean{cat_real_channels_dagger_adj}; sympy P4, D15}}
+\[
+\tau_E\to0\ \ (H_a>0):\quad Z_a\to B_ae^{iS_a/\hbar_{\rm eff}},\qquad v=1\iff\sum_aB_a^2e^{2iS_a/\hbar_{\rm eff}}=0
+\]
+\catclass{Only the phase branch reaches the boundary $\partial\Hy=\Cp P^1$. Purity is $\det J=0$: $J$ has rank one and lies in a single minimal left ideal, a point of the celestial sphere. \tg{Lean \lean{boltzmann_limit}, \lean{vsq_eq_one_iff}, \lean{cat_pure_iff_det}, \lean{cat_null_ray}; sympy P5}}
+\textbf{Scope.} These hold at fixed parameters. Scaling every $Z_a$ by one factor leaves $v$ unchanged; $v\to0$ when the real branch dominates every channel, or when a single channel dominates the sum. Adding the real branch does not lower $v$ monotonically in general, since a positive real offset can widen the angle between two channels. How $v$ evolves along a worldline needs equations of motion for $Z_a$, which are not yet written.
+
+\sect[Schr\"odinger edge paper]{Entanglement of the carrier: Schmidt weights and concurrence}
+\[
+|J\rangle\!\rangle=(J\otimes\mathrm{id})\,|{\cup}\rangle\in\Cp^2\otimes\Cp^2,\qquad c(J)=(\mathrm{id}\otimes\discard)\,|J\rangle\!\rangle\langle\!\langle J|
+\]
+\catclass{Map--state duality of the compact structure of $\FdHilb$ bends $J:\Cp^2\to\Cp^2$ into a state of $\Cp^2\otimes\Cp^2$; rows are the factor on which $\Sg$ acts, columns the factor on which the gauge acts. The closure is discarding the column factor in $\CPM(\FdHilb)$. Right-$U(2)$ invariance is the causality axiom $\discard\circ U=\discard$; ``$c(K)=c(J)\iff K=JU$'' is essential uniqueness of purification. The eigenvalues $p_\pm=\tfrac12(1\pm v)$ of $\hat\varrho$ are the Schmidt weights; Born ($\tr$) and Lorentz ($\det$) are the elementary symmetric functions $e_1$, $e_2$ of the Schmidt weights of one carrier. \tg{Lean \lean{closure_partial_trace}, \lean{charpoly_fin_two}, \lean{schmidt_sum_prod}, \lean{cat_cup_vec}, \lean{cat_closure_partial_trace}, \lean{cat_causality}, \lean{cat_closure_gauge_via_causality}, \lean{cat_closure_fibre}, \lean{cat_schmidt_eigen}; sympy E1, E2}}
+\[
+C=\frac{2|\det J|}{\tr JJ^\dagger}=2\sqrt{p_+p_-}=\sqrt{1-v^2}=\frac1\gamma=\operatorname{sech}\eta=\operatorname{sech}d_{\Hy}([c(J)],u),\qquad p_\pm=\frac{e^{\pm\eta}}{2\cosh\eta}
+\]
+\forcesline{forces the reading: the entanglement of a carrier's two factors is the time dilation of its closure}
+\catclass{$C$ is an $\Sg$-natural function of the pair (state, observer) \added\ \tg{Lean \lean{cat_concU_sech}, \lean{cat_concU_natural}, \lean{cat_concU_closure}}. Local unitaries on either factor fix $C$; boosts, the Hermitian positive elements of $\Sg$, are local filterings (SLOCC on the row factor) and move the state's point along a geodesic of $\Hy$, so collinear boosts add rapidities: $\eta$ is geodesic length. $C=1$: state at the observer, $J$ a multiple of a unitary; $C=0$: state on $\partial\Hy$, $J$ of rank one, a product. $\tr\hat\varrho^{\,2}=1-\tfrac12C^2$. \tg{Lean \lean{conc_sq}, \lean{conc_eq_sqrt}, \lean{conc_sech}, \lean{schmidt_weights}, \lean{conc_schmidt}, \lean{purity_conc}, \lean{conc_left_unitary}, \lean{conc_right_unitary}, \lean{boost_adds_rapidity}, \lean{conc_clifford}, \lean{cat_boost_distance}, \lean{cat_boost_distance_add}, \lean{cat_boost_moves_conc}; sympy E3--E5, E7, E9}}
+\[
+J\mapsto GJ:\quad X\mapsto GXG^\dagger,\quad|\det J|\ \text{fixed},\quad t=\langle X,u\rangle\ \text{not};\qquad \{\det X=0\}/\R_{>0}\cong\Cp P^1=\partial\Hy
+\]
+\catclass{$|\det J|$ is the $\Sg$-natural density; $\langle X,u\rangle$ is the density in the slice over $u$; $C$ is their ratio. The boundary $\partial\Hy$ is the celestial sphere, on which $\Sg$ acts by M\"obius transformations, the boundary action of the isometries (cited, Penrose--Rindler). \tg{Lean \lean{lorentz_invariant_density}, \lean{conc_density}, \lean{cat_null_ray_CP1}; sympy E6}}
+\[
+(J_A\otimes J_B)(J_A\otimes J_B)^\dagger=J_AJ_A^\dagger\otimes J_BJ_B^\dagger
+\]
+\forcesline{forces the readout to survive composition}
+\catclass{$c$ is a strict monoidal natural transformation for $\otimes$. The Born weight $\tr$ is the categorical trace of $\FdHilb$ and is multiplicative on $\otimes$; $\det$ is not ($\det(X\otimes Y)=\det X^2\det Y^2$ for $2\times2$ factors). Product carriers give product statistics. Entanglement between two carriers is the joint closure of the Bell box below. \tg{Lean \lean{closure_kronecker}, \lean{cat_closure_kronecker_general}, \lean{cat_closure_unit}, \lean{cat_trace_kronecker}, \lean{cat_det_kronecker}, \lean{cat_det_kronecker_not_mul}; sympy E8}}
+
+\sect[On Information Physics, Eq.~49]{Generator slice $\mathfrak u(2)$ and its Killing form}
+\[
+\mathcal A(q)=\tfrac12(q-q^\dagger),\qquad V\xrightarrow{\ \mathcal A\ }i\Herm=\operatorname{span}_\R\{i\mathbf1,e_1,e_2,e_3\}=\mathfrak u(1)\oplus\mathfrak{su}(2)
+\]
+\catclass{The complementary biproduct projection, $\mathcal H+\mathcal A=\mathrm{id}$, an intertwiner in $\Rep_\R(\Sg)$. After $\Res_{SU(2)}$ (conjugation) the target is $\mathbf1\oplus\mathbf3$. \tg{Lean \lean{A_antiHermitian}, \lean{A_intertwines}, \lean{exists_gen}, \lean{conj_splits_one_three}; sympy L2, L4, D6, K1}}
+\[
+A=y^0(i\mathbf1)+y^je_j,\qquad (\det A)\mathbf1=A\adj A,\qquad \det A=-(y^0)^2+|\vec y|^2
+\]
+\catclass{The square $\det\circ(i\cdot)=-\det$ of natural transformations $\Herm\Rightarrow\R$: the iso $i\cdot$ carries the state slice to the generator slice and pulls the form back with the sign $i^2=-1$. \tg{Lean \lean{e1_e2}, \lean{det_gen}, \lean{det_I_smul}, \lean{cat_det_I_smul}; sympy Q1, D7, K2, K3, D12}}
+\[
+\kappa(A,B)=\tr(\mathrm{ad}_A\mathrm{ad}_B)=4\tr(A'B'),\qquad A'=A-\tfrac12(\tr A)\mathbf1
+\]
+\catclass{$\kappa$ is natural for $\mathrm{Aut}(\mathfrak{gl}(2))$ under $\mathrm{Ad}$ and factors through the traceless projection: the centre $\mathfrak u(1)$ is in its kernel, so $\kappa$ is degenerate on $\mathfrak u(2)$. \tg{Lean \lean{killingForm_gl2}, \lean{killing_ad_invariant}, \lean{killing_centre}, \lean{cat_killingForm_centre}; sympy K4, K5, K7, D13}}
+\[
+\det A=|\vec y|^2=-\tfrac12\tr A^2=-\tfrac18\kappa(A,A)\qquad(y^0=0)
+\]
+\catclass{$\Hom_{\Rep_\R(SU(2))}(\mathrm{Sym}^2\mathbf3,\mathbf1)$ is one-dimensional (Schur; $\mathfrak{su}(2)$ simple), so $\det$ and $\kappa$ are the same arrow up to scale; $\kappa<0$ (compact real form). \tg{Lean \lean{det_su2_killing}, \lean{invariant_form_unique}, \lean{cat_invariant_forms_one_dim}; sympy K6, K8, D13}}
+\[
+\mathfrak{su}(2)\oplus i\,\mathfrak{su}(2)=\mathfrak{sl}(2,\Cp)_\R\cong\mathfrak{so}(1,3)\cong\Lambda^2\Herm
+\]
+\catclass{The real Killing form $8\operatorname{Re}\tr(AB)$, signature $(3,3)$, is $\Sg$-natural; rotations $\mathfrak{su}(2)$ have $\kappa<0$, boosts (traceless Hermitian) $\kappa>0$. The wedge $\Lambda^2\Herm\to\mathfrak{sl}(2,\Cp)_\R$, $U\wedge V\mapsto\tfrac14(U\adj V-V\adj U)$, is an isomorphism in $\Rep_\R(\Sg)$, $\Lambda^2(\tfrac12,\tfrac12)=(1,0)\oplus(0,1)$, carrying the Gram determinant to the Killing norm, $-\det h=\tfrac14\kappa(A,A)$: Schild's integrand; its root, real exactly on boost-like planes, is Nambu--Goto's. \tg{Lean \lean{killingForm_real}, \lean{killingForm_real_rotation}, \lean{killingForm_real_boost}, \lean{cat_killingForm_real_signature_all}, \lean{cat_killingForm_real_ad_invariant}, \lean{wedgeEquiv}, \lean{cat_wedge_bijective}, \lean{cat_wedge_equivariant}, \lean{cat_gram_killing}, \lean{cat_wedge_boostlike_of_pos}; sympy K9, K10, D14, W1--W4, S1--S8}}
+\[
+\det X\ \text{(Lorentz)}=\tfrac14(\tr X)^2\ \text{(Born)}+\tfrac18\kappa(iX,iX)\ \text{(Killing)}\qquad(X=X^\dagger)
+\]
+\catclass{An identity in the commutative ring $\mathrm{Nat}(\Res_{SU(2)}\Herm,\R)$ of $SU(2)$-natural functions. Its quadratic part $\Hom(\mathrm{Sym}^2(\mathbf1\oplus\mathbf3),\mathbf1)$ is two-dimensional ($\mathrm{Sym}^2\mathbf1$, $\mathrm{Sym}^2\mathbf3$; none from $\mathbf1\otimes\mathbf3$), so the constants are forced. In slice form: $\det X=\langle X,u\rangle^2-|X_{\perp u}|^2$, Lorentz $=$ Born$^2-$ Killing. A boost changes the slice ($u\mapsto GuG^\dagger$), keeps $\det$ and trades $\langle X,u\rangle$ for $\kappa$: the split is a choice of object in $\Hy$. \tg{Lean \lean{threeway_su2}, \lean{cat_su2_invariantForms_eq_span}, \lean{cat_su2_invariantForms_finrank}, \lean{cat_slice_form}, \lean{cat_slice_perp_nonneg}; sympy T1--T7}}
+
+\sect[the one-form $A$ is a background input]{Gauge, transport and flux: the path to Aharonov--Bohm}
+\[
+c(JU)=c(J),\qquad c(K)=c(J)\iff K=JU,\qquad G(e^{i\theta}J)=e^{i\theta}(GJ)
+\]
+\forcesline{forces a gauge group: exactly what the closure cannot see, with one direction that is a Lorentz scalar}
+\catclass{The gauge group is the group whose coequalizer is $c$: $U(2)$ acting freely and transitively on each fibre over the open cone, commuting with $\Sg$ on the left. Every readout factors through $c$, so none sees it. Its centre $U(1)$, generated by $i\mathbf1$, is in the kernel of $\kappa\circ\mathrm{ad}$: the phase is invisible to Killing and belongs to the Born channel. The $\mathfrak{su}(2)$ part of the fibre is not treated. \tg{Lean \lean{closure_right_unitary}, \lean{closure_fibre}, \lean{phase_central}, \lean{center_ad_zero}, \lean{cat_closure_fibre}, \lean{cat_right_action_free_U2}; sympy AB1, AB2}}
+\[
+D_A=d-iA:\qquad D_{A+d\theta}(e^{i\theta}J)=e^{i\theta}D_AJ,\qquad J(s)=e^{i\int_0^sA}J(0)\Rightarrow D_AJ=0,\qquad c(e^{i\varphi}J)=c(J)
+\]
+\forcesline{forces a connection, and forces one path to show nothing}
+\catclass{A connection on the trivial $U(1)$ bundle is a functor $\mathrm{hol}_A:\mathcal P(X)\to\B U(1)$ from the path category, $\gamma\mapsto e^{i\int_\gamma A}$, the law's $P(x,x')$ restricted to the centre. A gauge change $A\mapsto A+d\theta$ is a natural isomorphism $\mathrm{hol}_A\Rightarrow\mathrm{hol}_{A+d\theta}$ with components $e^{i\theta(x)}$. A single transported carrier has the same closure whatever $A$ is, because $c$ coequalizes $U(1)\subset U(2)$. In Lean the derivative is along one path parameter, entry by entry; the functor and the natural isomorphism are stated on the path category of a quiver. \tg{Lean \lean{covariant_gauge}, \lean{transport_solves}, \lean{closure_transport}, \lean{hol}, \lean{cat_hol_unique}, \lean{gaugeIso}, \lean{cat_gaugeIso_app}, \lean{cat_hol_iso_iff}; sympy AB3--AB5}}
+\[
+\tr c\big(J_1+e^{i\Delta}J_2\big)=\tr c(J_1)+\tr c(J_2)+2\operatorname{Re}\big(e^{-i\Delta}\tr J_1J_2^\dagger\big),\qquad \Delta=\oint A
+\]
+\forcesline{forces a loop: the cross terms carry the holonomy and nothing else}
+\catclass{Two paths with common endpoints compose to a loop; the readout is a function of the image of that loop under $\mathrm{hol}_A$, an endomorphism of the one object of $\B U(1)$, and the natural isomorphism of a gauge change conjugates it, which in the abelian $U(1)$ is the identity: the readout is a class function. The cross term is the Hilbert--Schmidt pairing. \tg{Lean \lean{closure_two_paths}, \lean{born_two_paths}, \lean{relative_phase}, \lean{cat_loop_invariant}, \lean{cat_hol_loop_gauge}, \lean{cat_U1_conj_trivial}; sympy AB6}}
+\[
+A=\frac{\Phi}{2\pi}\,\frac{\tr(N\,X\,dX)}{2i\,|\mathbf n\times\mathbf x|^2}\ \overset{\mathbf n=\mathbf e_3}{=}\ \frac{\Phi}{2\pi}\,\frac{x\,dy-y\,dx}{x^2+y^2},\qquad dA=0\ \ (\mathbf n\times\mathbf x\neq0),\qquad\oint A=m\Phi,\qquad e^{i\Phi}=1\iff\Phi\in2\pi\mathbb Z
+\]
+\forcesline{forces topology: no field on the paths and a phase all the same, read modulo $2\pi$}
+\catclass{$A$ is flat off the axis, so $\mathrm{hol}_A$ factors through the fundamental groupoid $\Pi_1(\R^3\setminus\text{axis})$; with $\pi_1=\mathbb Z$ it is determined by the character $\chi_\Phi:\mathbb Z\to U(1)$, $m\mapsto e^{im\Phi}$. The numerator is the volume spanned by axis, position and step, $\tr(N\,X\,dX)=2i\,\mathbf n\cdot(\mathbf x\times d\mathbf x)$, over the squared area; $F=dA$ is a two-form supported on the axis. The loop integral uses no metric, so no coframe enters. For every closed $C^1$ loop off the axis the loop integral is an integer multiple of $\Phi$: a Lean theorem, with no assumption on the shape of the loop. Stokes' theorem is not machine-checked. \tg{Lean \lean{flux_closed}, \lean{flux_pullback}, \lean{flux_tube_holonomy}, \lean{flux_tube_general}, \lean{flux_triple}, \lean{flux_periodic}, \lean{flux_invisible_iff}, \lean{chi}, \lean{cat_chi_hom}, \lean{chiFunctor}, \lean{cat_flux_hol_factors}, \lean{cat_flux_hol_circle}; sympy AB7, AB8, AB10, AB12}}
+\[
+J_1=J_2=J:\qquad \tr c\mapsto4\cos^2\!\tfrac\Phi2\,\tr c(J),\qquad \det c\mapsto16\cos^4\!\tfrac\Phi2\,\det c(J),\qquad C\mapsto C
+\]
+\forcesline{forces the fringe shift: the flux moves the weight, not the Bloch vector}
+\catclass{The flux acts on $c$ by the scalar $|1+e^{i\Phi}|^2$, a dilation, which $\Pj$ coequalizes. $\tr$ is homogeneous of degree $1$, $\det$ of degree $2$, $C$ of degree $0$, so $C$ factors through $\Pj$ and does not move. At $\Phi=\pi$ equal carriers cancel. \tg{Lean \lean{closure_equal_carriers}, \lean{born_flux}, \lean{lorentz_flux}, \lean{conc_flux_blind}, \lean{cat_closure_dilation}, \lean{cat_trace_degree}, \lean{cat_det_degree}, \lean{cat_conc_degree}, \lean{cat_flux_pi_cancel}; sympy AB9, AB11}}
+
+\sect{The path to Aharonov--Bohm as one diagram}
+\begin{minipage}[t]{0.49\linewidth}\centering
+{\small\textbf{Matrix presentation:\ $\chi_\Phi(m)=e^{im\Phi}$,\ $\mathrm{hol}_A=e^{i\oint A}$}}\par\vspace{2pt}
+$\begin{tikzcd}[column sep=2.6em,row sep=2.4em,every label/.append style={font=\scriptsize}]
+\Omega \arrow[r, "w"] \arrow[rr, bend left=38, "{\mathrm{hol}_A=\mathrm{hol}_{A+d\theta}}"]
+  & \mathbb Z \arrow[r, "{\chi_\Phi}"]
+  & U(1) \arrow[d, "{J_1+e^{i\Delta}J_2}"]\\
+\R\ \text{(Born)} & \Herm(2) \arrow[l, "{2\langle-,u\rangle}"'] & \Mt \arrow[l, "c"'] \arrow[loop right, "{\cdot\,U}"]
+\end{tikzcd}$
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\centering
+{\small\textbf{Clifford presentation:\ $\chi_\Phi(m)=e^{Im\Phi}$,\ $\mathrm{hol}_A=e^{I\oint A}$}}\par\vspace{2pt}
+$\begin{tikzcd}[column sep=2.6em,row sep=2.4em,every label/.append style={font=\scriptsize}]
+\Omega \arrow[r, "w"] \arrow[rr, bend left=38, "{\mathrm{hol}_A=\mathrm{hol}_{A+d\theta}}"]
+  & \mathbb Z \arrow[r, "{\chi_\Phi}"]
+  & U(1) \arrow[d, "{J_1+e^{I\Delta}J_2}"]\\
+\R\ \text{(Born)} & \text{grades }0\oplus1 \arrow[l, "{2\langle(-)\bar u\rangle_0}"'] & C\ell_3 \arrow[l, "c"'] \arrow[loop right, "{\cdot\,U}"]
+\end{tikzcd}$
+\end{minipage}\par
+{\centering\begin{tikzpicture}\draw[dashed,->] (6.2,0) -- node[above,font=\scriptsize]{$\varphi$ (\lean{cliffordToM2}), $I\mapsto i$, $\cong$} (0,0);\end{tikzpicture}\par}
+$\Omega$ is the loops that avoid the axis and $w$ their winding number, i.e.\ the quotient $\Omega\to\pi_1=\mathbb Z$ of the fundamental groupoid. The top cell commutes: $\mathrm{hol}_A$ factors through $\pi_1$ as $\chi_\Phi\circ w$, sees the loop only through $m$, the field nowhere on it, and the gauge natural isomorphism acts trivially on it. The rest is the measurement: the phase enters the two-path sum, $c$ coequalizes the gauge loop $\cdot\,U$, and the Born arrow, which at the observer $u=\mathbf1$ is $\tr$ (Clifford: $2\langle\cdot\rangle_0$), reads $\tr c(J_1)+\tr c(J_2)+2\operatorname{Re}e^{-i\Delta}\tr J_1J_2^\dagger$. The dashed arrow $\varphi$ is the algebra isomorphism; it carries every node and arrow of the right panel onto the left one, so the two panels are one diagram. The top cell is a Lean theorem for every closed $C^1$ loop off the axis: $\frac1{2\pi}\oint(x\,dy-y\,dx)/(x^2+y^2)$ is an integer, so $w$ is defined and the holonomy is $\chi_\Phi(w)$. That $w$ depends only on the homotopy class of the loop (so that $\mathrm{hol}$ factors through $\Pi_1$) is cited. \tg{Lean \lean{loop_integral_quantized}, \lean{flux_tube_general}, \lean{flux_pullback}, \lean{flux_winding}, \lean{flux_tube_holonomy}, \lean{born_two_paths}, \lean{closure_right_unitary}, \lean{cliffordToM2_injective}, \lean{cliffordToM2_surjective}, \lean{cat_flux_hol_factors}, \lean{winding_spec}, \lean{cat_winding_circle}, \lean{cat_iso_Ips}; sympy AB1, AB6, AB7}
+
+\sect{The three readouts and their ratio as one diagram}
+\begin{minipage}[t]{0.495\linewidth}\centering
+{\small\textbf{Matrix presentation:\ $c(J)=JJ^\dagger$}}\par{\scriptsize left column: $\hat\varrho=[\tfrac12(\mathbf1+\vs v)]$, $C=\gamma_u^{-1}\circ c=\sqrt{1-|v|^2}$}\par\vspace{1pt}
+$\begin{tikzcd}[column sep=2.9em,row sep=1.5em,every label/.append style={font=\scriptsize}]
+\Mt \arrow[r, "c"] \arrow[loop above, "{G\,\cdot}"] \arrow[loop left, "{\cdot\,U}"] \arrow[d, "{\hat\varrho}"']
+  & \Herm(2) \arrow[r, "{2\langle-,u\rangle}"] \arrow[dr, "{\det}"] \arrow[dd, "{i\,\cdot}"'] \arrow[loop above, "{G(\cdot)G^\dagger}"] \arrow[dl, "{\cdot/\!\tr}"' pos=0.42] \arrow[ddl, hyp={$\gamma_u^{-1}$}]
+  & \R\ \text{(Born)}\\
+|[label={[font=\scriptsize,inner sep=2pt]left:\text{(Bloch)}}]| \Hy \arrow[d, "{\operatorname{sech}d_{\Hy}(-,u)}"']  & & \R\ \text{(Lorentz)} \arrow[d, "-1"]\\
+{[0,1]}  & \mathfrak u(2) \arrow[r, "{\det}"']
+  & \R\ \text{(Killing)}\\
+  & \mathfrak{su}(2) \arrow[u, hook] \arrow[ur, "{-\frac18\kappa(A,A)}"']
+\end{tikzcd}$
+\end{minipage}\hfill
+\begin{minipage}[t]{0.495\linewidth}\centering
+{\small\textbf{Clifford presentation:\ $c(J)=J\widetilde J$}}\par{\scriptsize left column: $\hat\varrho=[\tfrac12(1+v)]$, $C=\gamma_u^{-1}\circ c=\sqrt{1-|v|^2}$}\par\vspace{1pt}
+$\begin{tikzcd}[column sep=2.9em,row sep=1.5em,every label/.append style={font=\scriptsize}]
+C\ell_3 \arrow[r, "c"] \arrow[loop above, "{G\,\cdot}"] \arrow[loop left, "{\cdot\,U}"] \arrow[d, "{\hat\varrho}"']
+  & \text{grades }0\oplus1 \arrow[r, "{2\langle(-)\bar u\rangle_0}"] \arrow[dr, "{\mathrm N}"] \arrow[dd, "{I\,\cdot}"'] \arrow[loop above, "{G(\cdot)\widetilde G}"] \arrow[dl, "{\cdot/2\langle\cdot\rangle_0}"' pos=0.42] \arrow[ddl, hyp={$\gamma_u^{-1}$}]
+  & \R\ \text{(Born)}\\
+|[label={[font=\scriptsize,inner sep=2pt]left:\text{(Bloch)}}]| \Hy \arrow[d, "{\operatorname{sech}d_{\Hy}(-,u)}"']  & & \R\ \text{(Lorentz)} \arrow[d, "-1"]\\
+{[0,1]}  & \text{grades }3\oplus2 \arrow[r, "{\mathrm N}"']
+  & \R\ \text{(Killing)}\\
+  & \text{grade }2 \arrow[u, hook] \arrow[ur, "{-\frac18\kappa(A,A)}"']
+\end{tikzcd}$
+\end{minipage}\par
+{\centering\begin{tikzpicture}\draw[dashed,->] (6.2,0) -- node[above,font=\scriptsize]{$\varphi$ (\lean{cliffordToM2}), $I\mapsto i$, $\cong$} (0,0);\end{tikzpicture}\par}
+Left and right are one diagram, joined by the dashed isomorphism $\varphi$; every cell commutes. The closure lands in the positive cone of the Hermitian slice, $\mathcal H\circ c=c$, so Born and Lorentz read one object. The left column is the concurrence through the Bloch ball, now the quotient by dilations $\hat\varrho=\Pj\circ c$ into $\Pj(\Herm^+)\cong\Hy$: $\hat\varrho(J)=[JJ^\dagger]$, and $C(J)=\operatorname{sech}d_{\Hy}([c(J)],u)=\sqrt{1-|v|^2}=2|\det J|/\tr JJ^\dagger=\gamma_u^{-1}(JJ^\dagger)$; so $C^2+|v|^2=1$, the three-readout identity divided by $\frac14(\tr X)^2$, and $C$ is the scale-free ratio of the readouts, not a fourth one. Here $\gamma_u^{-1}(X)=2\sqrt{\det X}/\tr X=\sqrt{1-v^2}=\operatorname{sech}\eta$ at $u=\mathbf1$, defined on the nonzero positive semidefinite cone and zero on null closures: the ratio $\sqrt{\text{Lorentz}}/\text{Born}$. The loops are $G\in\Sg$: $c$ and $\det$ are natural for them, $2\langle-,u\rangle$ and $\gamma_u^{-1}$ only for the stabilizer $SU(2)$ of $u$; so a boost moves $C$ and a rotation does not. The arrow $\gamma_u^{-1}$ is drawn as an arc, the orbit of a boost; the observer's own point is rest, $C=1$, the ideal boundary the null closures, $C=0$. At $u=\mathbf1$ the Born arrow is $\tr$ (Clifford: $2\langle\cdot\rangle_0$), the arrow of the Matrix edition. The loop $\cdot\,U$ is the gauge action of $U(2)$ on the right: $c$ coequalizes it, and its centre is the phase of the Aharonov--Bohm rows. The square is $\det(iX)=-\det X$. The triangle is $\det A=-\frac18\kappa(A,A)$ on $\mathfrak{su}(2)$. So Lorentz and Killing are one determinant, restricted to $\Herm(2)$ and to $\mathfrak{su}(2)$; Born is the only readout that needs an object of $\Hy$. Because $c$, $\det$ and $\kappa(A,A)$ are not linear, the diagram lives in $[\B\Sg,\Top]$ and its slice over $\Hy$, not in $\Rep(\Sg)$; $c(GJ)=G\,c(J)\,G^\dagger$ is the naturality square of the closure. \tg{Lean \lean{det_I_smul}, \lean{det_su2_killing}, \lean{conc_sq}, \lean{conc_eq_sqrt}, \lean{conc_sech}, \lean{born_left_congruence}, \lean{det_congruence_SL}, \lean{boost_changes_trace}, \lean{closure_right_unitary}, \lean{cliffordToM2_injective}, \lean{cliffordToM2_surjective}, \lean{cat_concU_sech}, \lean{kleinEquiv}, \lean{cat_born_natural}, \lean{cat_H3_stabilizer}; sympy K3, K6, D12, D13, E3, E6, E10, AB1}
+
+\vspace{4pt}
+\begin{rembox}
+\textbf{Remark (the coframe, as a reduction of structure group).} The purity row leaves a loose thread. The determinant of the closure is $\Sg$-natural, yet its trace needs an object $u\in\Hy$, and purity is $d_{\Hy}$ between the state and $u$. On a curved background $u$ must be supplied at every point: a section of the associated bundle $F\times_{SO^+(1,3)}\Hy$, which is the same as a reduction of the frame bundle's structure group from $SO^+(1,3)$ to $SO(3)$. The soldering $e^a{}_\mu\sigma_a$ turns $dx^\mu$ into the same $\Herm$, and its timelike leg $e_0$ is the section. Two observers at one event are two objects $u,u'$ of $\Hy$; they agree on the stratum (pure: $\partial\Hy$; mixed: interior) and disagree on $d_{\Hy}$. Now let the closure be the memory term of CAL, $J(x')$ carried to $x$ by $P^\zeta{}_{\zeta'}$. Transport moves the state's point; a section at each end decides how much reads as certain. Whether that section is an extra input or something the accumulated history itself selects is open. It sits with the transport choices the Legend defers; a thought experiment only. \tg{Lean, the fibre $\Hy=\Sg/SU(2)$: \lean{cat_H3_transitive}, \lean{cat_H3_stabilizer}; bundles not machine-checked}
+\end{rembox}
+\vspace{2pt}
+\begin{rembox}
+\textbf{Remark (category theory, no longer by accident).} The linear steps ($\mathcal H$, $\mathcal A$, $i\cdot$, evaluation) are arrows of $\Rep_\R(\Sg)$ and Schur's lemma is a statement about their Hom-sets; the multilinear ones ($c$, $\det$, $\kappa$) are arrows out of $\mathrm{Sym}^2$; the normalization is the quotient by $\R_{>0}$ in $[\B\Sg,\Top]$; Born is natural only in the slice over $\Hy$. ``Canonical'' in the subtitle means natural: no basis is chosen, and where a frame is chosen it is an object of the slice, named explicitly. The closure is the diagonal $J\mapsto(J,J^\dagger)$ followed by a bilinear product; its nonlinearity is all in the diagonal.\par
+\textit{Yoneda and Definition 1.} By Yoneda an object is determined up to isomorphism by $\Hom(-,X)$ (all maps in, from all objects), and dually by $\Hom(X,-)$. Definition 1 asks for more economy: states are told apart by maps into the single object $\R$. That is a separator/cogenerator condition (tomographic completeness), true for $\Herm(2)$ in $\Vect_\R$ (in $\Rep_\R(\Sg)$ the only invariant effect is zero) but a fact about this category, not a consequence of Yoneda \added\ \corrected\ \tg{Lean \lean{cat_def1_separates}, \lean{cat_def1_invariant_zero}, \lean{cat_def1_printed_false}}. States are maps in, readouts maps out, and the Born pairing composes them. This is a reading of the definitions, not a theorem about CAL.\par
+\textit{The invariance of the invariant.} The carrier has three presentations, $\Cp\otimes\mathbb H$, $\Mt$ and $C\ell(3,0)$, isomorphic as real algebras. The groupoid of these isomorphisms contains $\mathrm{Gal}(\Cp/\R)$: the two choices $I\mapsto\pm i$ differ by complex conjugation, under which the complex readout $\det J=\sum_aZ_a^2$ goes to its conjugate \added\ \tg{Lean \lean{cat_iso_Ips}, \lean{cat_second_iso}, \lean{cat_conj_det}, \lean{cat_dict_det_ne}, \lean{cat_conj_killingC_ne}}. The readouts natural on the whole groupoid are the real ones: $\tr$ and $\det$ on $\Herm$, $\operatorname{Re}\tr$, $|\det J|$, and the real Killing form; these are carried to themselves by every isomorphism \tg{Lean \lean{cat_aut_real_readouts}}. $v$ and $C$ also use the dagger, so they are carried to themselves by the $*$-isomorphisms, those that carry reversion to $\dagger$ (both choices $I\mapsto\pm i$ are), and not by every algebra isomorphism: an inner automorphism by a non-unitary matrix moves both \corrected\ \tg{Lean \lean{cat_conj_conc}, \lean{cat_conj_vel}, \lean{cat_conc_not_aut_invariant}, \lean{cat_vel_not_aut_invariant}}. The complex ones are natural for the subgroupoid of $\Cp$-algebra isomorphisms (inner, by Skolem--Noether), i.e.\ after $I\mapsto i$ is fixed. \tg{Lean \lean{carrier_coordsOf}, \lean{cliffordToM2_injective}, \lean{cliffordToM2_surjective}, \lean{cat_aut_trace_det}, \lean{cat_fix_I_clinear}, \lean{cat_skolem_noether}, \lean{cat_aut_classify}; sympy D2--D7}
+\end{rembox}
+
+\sect{Why Bell is violated}
+CHSH: $S=E(a,b)-E(a,b')+E(a',b)+E(a',b')$. A fixed $\pm1$ answer sheet gives
+\[
+S=A(B-B')+A'(B+B')=\pm2,
+\]
+so $|S|\le2$. Two carriers give the joint closure $\varrho=\frac14\big(\mathbf1\otimes\mathbf1+\sum_{j=1}^3e_j\otimes e_j\big)$ in $\Mt\otimes_\Cp\Mt$, and $E(a,b)=\tr\big((\vs a\otimes\vs b)\varrho\big)=-a\cdot b=-\cos\theta_{ab}$, so $|S|$ reaches $|b+b'|+|b-b'|=2\sqrt2$ when $b\perp b'$. Each marginal alone is a fair coin.
+\catclass{$\Hom_{\Rep(\Sg)}(\Cp^2\otimes\Cp^2,\Cp)=\Cp\,\varepsilon$: the spinor form $\varepsilon$ is the unique cap, making $\Cp^2$ self-dual in $\Rep(\Sg)$, and $2|\varepsilon\rangle\langle\varepsilon|=\sum_ae_a\otimes e_a$ is its cup--cap. A local answer sheet is a correlation that factors through a cartesian category (copyable, deterministic $\pm1$ values), which bounds $|S|\le2$; the cup of a non-cartesian compact category reaches Tsirelson's $2\sqrt2$. \tg{Lean \lean{chsh_local}, \lean{bell_correlation}, \lean{chsh_tsirelson}, \lean{eps_sl2_invariant}, \lean{eps_unique_invariant}, \lean{bell_joint_closure}, \lean{correlation_neg_dot}, \lean{eps_selfdual}, \lean{cap_unique}, \lean{compact_snake}, \lean{chsh_local_mixture}, \lean{bell_no_local_model}, \lean{chsh_tsirelson_attained}, \lean{jointClosure_marginals}; sympy C1--C6, D17}}
+
+\sect{Legend}
+$JJ^\dagger$: Born quadratic, reciprocal at $\alpha=2$. $J$: the observed present source current. $J^\dagger$: the $J(x')$ of the earlier step, the memory (integrated past causal impulses) carried into the present, where the two interact. It works as a Bayesian update: $J^\dagger$ is the prior, $J$ the new observation, and the trace normalizes their product. Notation note: the concept is settled; the notation is provisional. How the propagator and the gauge bundle enter is not yet fixed, so writing this pairing as $JJ^\dagger$ may be in error and will be updated once that is worked out. Transport note: the actual choices on how transport is handled are deferred until the author has properly learned it.
+
+\textbf{Uniqueness.} On the normalized image $J_\lambda=\mathbf1+\lambda R_n$ ($|\lambda|=1$, $R_n=n\cdot\sigma$, $R_n^\dagger=R_n$, $R_n^2=\mathbf1$, $\tr R_n=0$), $J_\lambda J_\lambda^\dagger=2+(\lambda+\bar\lambda)R_n$ and $\alpha J_\lambda=\alpha+\alpha\lambda R_n$, so $\alpha J=JJ^\dagger$ forces $\alpha=2$, $\lambda=\pm1$, and $J/2=\frac12(\mathbf1\pm R_n)$ is a dagger idempotent ($p=p^\dagger=p^2$), a sharp effect, a point of $\partial\Hy$. \tg{Lean \lean{uniq_alpha_dot}$\sigma$, \lean{uniq_projector}, \lean{cat_dagger_projector}, \lean{cat_dagger_projector_boundary}; sympy U1--U4} \textit{Lemma disclosure:} the forward lemma is not yet written: that the $\alpha=2$ integration carries the present source current, through the normalization map, to $\mathbf1-R_n$. Until it is, $2J=JJ^\dagger$ is a compatibility result, unique at $\alpha=2$, not a forward derivation from CAL; the identity admits both $\lambda=\pm1$, and only the half turn $e^{i\pi}=-1$ selects $\lambda=-1$.
+
+$A_ae^{-H_a/\tau_E}$, $B_ae^{iS_a/\hbar_{\rm eff}}$: decay and phase exponentials of $Z_a$. $\theta=\alpha\pi/2$: fractional phase, and $e^{i\pi}=-1$ at $\alpha=2$. $E_m$: detector effect, an arrow $\Herm\to\R$ of $\Vect_\R$ in the positive dual cone, $\sum_mE_m=\mathbf1=u$. $Z_a$: carrier component. $\tau_E$: thermal width of the cost channel. $\hbar_{\rm eff}$: phase scale.
+
+\sect[each element is forced by a modeling requirement]{The necessity chain}
+{\small\renewcommand{\arraystretch}{1.1}\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.05in}>{\raggedright\arraybackslash}p{1.2in}>{\raggedright\arraybackslash}p{0.9in}>{\raggedright\arraybackslash}p{3.45in}@{}}
+\toprule
+Requirement & Structure / Element & AI analogy & Category class\\
+\midrule\endhead
+Track state evolution & $J(x)$ (source current) & Transformer-like query & Object $V$ of $[\B\Kg,\Set]$; left $\Sg$: $(\tfrac12,0)^{\oplus2}$; Hermitian summand $(\tfrac12,\tfrac12)$ \tg{Lean \lean{carrier_coordsOf}, \lean{left_action_columns}; sympy L3, D16}\\
+Compare states at different points & $\Pi(x,x')$ (bitensor transport) & Geometric attention & Arrows in $\operatorname{End}(V_x)$, $V$ the rank-$(2,2)$ tensor rep; $(\tfrac12,\tfrac12)^{\otimes2}=(0,0)\oplus(1,0)\oplus(0,1)\oplus(1,1)$, antisymmetric part $\Lambda^2\Herm\cong\mathfrak{sl}(2,\Cp)_\R$ \tg{Lean \lean{weights_vector_sq}, \lean{char_vector_sym}, \lean{wedgeEquiv}; sympy R1--R3}\\
+Comparison must respect geometry & $P^\zeta{}_{\zeta'}(x,x')$ & Relative positional encoding & Functor from the path category (path groupoid unless flat) to the frame bundle, structure group $SO^+(1,3)$, spinor lift $\Sg$ \tg{not machine-checked; the $U(1)$ case: \lean{hol}, \lean{gaugeIso}}\\
+States must live in some space & $\Phi^a{}_b$, $P^b{}_{c'}$ (fibre holonomy) & Latent state geometry & Functor to $\B G_{\rm int}$ on the channel index ($G_{\rm int}$ not yet fixed); under $SU(2)$: $\mathbf1\oplus\mathbf3$ \tg{Lean \lean{conj_splits_one_three}; sympy R5, R6}\\
+History must fade & $k(\tau;x,x')$ (memory kernel) & SSM-like & Natural for $\Sg$ (depends on $\tau$); $I^\alpha$ acts by the scalar $s^{-\alpha}$ on each character $e^{s\tau}$ of $(\R,+)$ (Schur), and $\alpha\mapsto I^\alpha$ is a functor $\B(\R_{\ge0},+)\to\mathrm{End}$ \tg{Lean \lean{frac_integral_exp}, \lean{cat_fracInt_semigroup_char}, \lean{fracFunctor}, \lean{liouvFunctor}, \lean{cat_liouvFunctor_map}; sympy R7}\\
+Causal structure enforced & $J^-(x)$ & Causal attention mask & Slice $M/x$ of the poset $(M,\le)$; $\mathrm{Aut}(M,\le)=\text{Poincar\'e}\rtimes\text{dilations}$ (Zeeman) \tg{Lean, the poset and slice: \lean{Event} (its \texttt{PartialOrder}), \lean{cat_causal_le_trans}, \lean{causalPastEquivOver}; the inclusion $\supseteq$: \lean{translateIso}, \lean{lorentzIso}, \lean{dilationIso}; equality cited (Zeeman)}\\
+ & Integration over $J^-(x)$ & Recurrent / continuous memory & Weighted colimit over $M/x$ into the fibre at $x$; covariant integrand in, covariant field out \tg{not machine-checked: belongs to the dynamics}\\
+ & Symmetry and precompute & Structured models & Isotypic decomposition: $\Rep_\R$ is semisimple, Hom-sets between irreducibles are $0$ or division algebras, so equivariant maps are block-scalar \tg{Lean \lean{invariant_form_unique}, \lean{cat_hom_V_herm_zero}; sympy K8}\\
+\bottomrule
+\end{longtable}}
+
+\sect{Machine verification}
+{\small Every Lean tag and sympy label above names the theorem that checks that row; tags shared with the Matrix edition are the same theorems. Lean 4.35.0 with Mathlib v4.35.0 and PhysLean: library \texttt{CalChecks}, 852 theorems and lemmas in source, of which 412 are the Category modules \texttt{CalChecks/Category/\{Closure, Hyperbolic, Galois, Monoidal, Wedge, Holonomy, Bell, Necessity\}.lean}; \texttt{lake build CalChecks} succeeds; no \texttt{sorry}, \texttt{admit} or \texttt{native\_decide}; every theorem depends only on \texttt{[propext, Classical.choice, Quot.sound]}. The Bell invariance package, formerly a separate Lean 4.14 project, is ported into the library (\texttt{Category/Bell.lean}). Items marked \added\ are new to this edition and are Lean theorems: $\adj$ as the contragredient; $\langle X,Y\rangle=\frac12\tr(X\adj Y)$ and $\flat$; the Klein model $\Pj(\Herm^+)\cong\Hy$; $C=\operatorname{sech}d_{\Hy}$ and its $\Sg$-invariance on pairs (state, observer); $c(K)=c(J)\iff K=JU$ for every $J$, rank one included; the coequalizer property of $c$, in $\Set$ and in $\Top$; complex conjugation sends $\det J$ to $\overline{\det J}$; the slice form of the three-way identity for every observer; $e_1$, $e_2$ of the Schmidt weights. Items marked \corrected\ were false as printed: the separation of states by effects holds in $\Vect_\R$, not in $\Rep_\R(\Sg)$; $v$ and $C$ are carried to themselves by $*$-isomorphisms, not by every algebra isomorphism; Lean proves the corrected statement and a counterexample to the printed one. The surjection $\Sg\to SO^+(1,3)$, cited before, is now a Lean theorem through PhysLean. The claim-by-claim list is \texttt{canonicalization/category/CLAIMS.md}. Source: \texttt{\detokenize{github.com/JewJitsu11B/Liorhybrid}}, folder \texttt{canonicalization}.
+\textbf{Not machine-checked:} Zeeman's theorem (cited; the inclusion of Poincar\'e and dilations among causal automorphisms is checked); that the winding number depends only on the homotopy class (cited); Stokes' theorem; the M\"obius action on the celestial sphere (cited); the frame-bundle and spinor-bundle transport and the coframe section (deferred with the dynamics); the weighted-colimit reading of the integral (a reading); the time-dilation reading of $C$ (a reading); the dynamics (deferred); the forward lemma; Prior work, Scope and the remarks (readings).\par}
+
+\end{document}

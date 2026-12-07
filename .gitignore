@@ -94,3 +94,9 @@ test_*_integration.py
 *level*.png
 alpha_interpolation.png
 associator_magnitude.png
+
+# LaTeX build files
+canonicalization/*.aux
+canonicalization/*.log
+canonicalization/*.out
+canonicalization/*.toc
