@@ -18,6 +18,8 @@ concurrence extremes, the polar trivialisation, and the scope paragraph.
 -/
 import Mathlib
 import CalChecks.Category.Hyperbolic
+import CalChecks.Category.Closure
+import CalChecks.Category.Monoidal
 
 open Matrix Complex
 open scoped ComplexOrder
@@ -194,13 +196,11 @@ theorem cat_SL2_transitive_C2 (v w : Fin 2 → ℂ) (hv : v ≠ 0) (hw : w ≠ 0
   change ((L : M2) * ((K⁻¹ : SL2) : M2)) *ᵥ v = w
   rw [← mulVec_mulVec, h1, hL]
 
-/-- G1.3/G1.4 helper: The congruence of a null ray is the null ray of the transformed vector. -/
+/-- G1.3/G1.4 helper: The congruence of a null ray is the null ray of the transformed vector
+(the `M₂` case of `Monoidal.vecMulVec_mulVec`). -/
 theorem congr_vecMulVec (G : M2) (v : Fin 2 → ℂ) :
-    G * vecMulVec v (star v) * Gᴴ = vecMulVec (G *ᵥ v) (star (G *ᵥ v)) := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [vecMulVec_apply, Fin.sum_univ_two, mul_apply, conjTranspose_apply] <;>
-    ring
+    G * vecMulVec v (star v) * Gᴴ = vecMulVec (G *ᵥ v) (star (G *ᵥ v)) :=
+  (vecMulVec_mulVec G v).symm
 
 /-- G1.3 `S` is transitive on the boundary: any two null rays (nonzero positive semidefinite
 `X, Y` with `det = 0`) are related by an `SL(2,ℂ)` congruence, `G X G† = Y`. -/
@@ -815,31 +815,15 @@ theorem cat_closure_onto_posDef (P : M2) (hP : P.PosDef) :
     rw [psqrt_herm hP, psqrt_mul_self hP]⟩
 
 /-- G1.6 The fibres of `c` over the interior are the right `U(2)`-orbits:
-`K K† = J J† ↔ K = J V` with `V ∈ U(2)`. -/
+`K K† = J J† ↔ K = J V` with `V ∈ U(2)` (the invertible case of `cat_closure_fibre`). -/
 theorem cat_closure_fiber (J K : GL2) :
     (K : M2) * (K : M2)ᴴ = (J : M2) * (J : M2)ᴴ ↔
       ∃ V ∈ Matrix.unitaryGroup (Fin 2) ℂ, (K : M2) = (J : M2) * V := by
-  constructor
-  · intro h
-    refine ⟨((J⁻¹ : GL2) : M2) * K, ?_, ?_⟩
-    · rw [Matrix.mem_unitaryGroup_iff, star_eq_conjTranspose, conjTranspose_mul,
-        show ((J⁻¹ : GL2) : M2) * (K : M2) * ((K : M2)ᴴ * ((J⁻¹ : GL2) : M2)ᴴ)
-          = ((J⁻¹ : GL2) : M2) * ((K : M2) * (K : M2)ᴴ) * ((J⁻¹ : GL2) : M2)ᴴ by
-            simp only [Matrix.mul_assoc], h]
-      calc ((J⁻¹ : GL2) : M2) * ((J : M2) * (J : M2)ᴴ) * ((J⁻¹ : GL2) : M2)ᴴ
-          = (((J⁻¹ : GL2) : M2) * (J : M2)) * (((J⁻¹ : GL2) : M2) * (J : M2))ᴴ := by
-            simp only [conjTranspose_mul, Matrix.mul_assoc]
-        _ = 1 := by rw [Units.inv_mul]; simp
-    · rw [← Matrix.mul_assoc, Units.mul_inv, Matrix.one_mul]
-  · rintro ⟨V, hV, hK⟩
-    rw [Matrix.mem_unitaryGroup_iff, star_eq_conjTranspose] at hV
-    rw [hK, conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc V, hV, Matrix.one_mul]
+  rw [eq_comm, cat_closure_fibre]
+  exact ⟨fun ⟨U, h⟩ => ⟨U, U.2, h⟩, fun ⟨V, hV, h⟩ => ⟨⟨V, hV⟩, h⟩⟩
 
 /-- G1.6 helper: The positive definite matrices (the interior of the cone). -/
 abbrev PD2 := {P : M2 // P.PosDef}
-
-/-- G1.6 helper: `U(2)`. -/
-abbrev U2 := Matrix.unitaryGroup (Fin 2) ℂ
 
 /-- G1.6 helper: The polar part `(J J†)^{-1/2} J` is unitary. -/
 theorem polar_unitary (J : GL2) :

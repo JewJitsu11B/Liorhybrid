@@ -42,8 +42,8 @@ theorem planeQ_eq (U V : M2) (a b : ℝ) :
   wPair_comb a b U V
 
 /-- G2.1 helper: `⟨X,X⟩ = Re det X`. -/
-theorem wPair_self_det (X : M2) : wPair X X = X.det.re := by
-  rw [wPair, wPairC_self]
+theorem wPair_self_det (X : M2) : wPair X X = X.det.re :=
+  congrArg Complex.re (minkC_self X)
 
 /-- G2.1 helper: a nonzero Hermitian `N` orthogonal to a timelike `T` is not null. -/
 theorem null_orth_timelike {T N : M2} (hT : Tᴴ = T) (hN : Nᴴ = N) (hpos : 0 < wPair T T)
