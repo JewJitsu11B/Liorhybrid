@@ -27,6 +27,7 @@ each matrix entry in the same way.
 -/
 import Mathlib
 import CalChecks.Basic
+import CalChecks.FeynmanAlphaTwo
 
 open Matrix Complex
 
@@ -70,10 +71,13 @@ theorem phase_unit (θ : ℝ) : exp (θ * I) * star (exp (θ * I)) = 1 := by
 
 /-! ### AB5: one path -/
 
-/-- The closure of a carrier multiplied by a unit phase is unchanged. -/
+/-- The closure of a carrier multiplied by a unit phase is unchanged.
+Special case of `CalChecks.AlphaTwo.closure_phase_invariant` (FeynmanAlphaTwo.lean). -/
 theorem closure_phase (J : M2) (w : ℂ) (hw : w * star w = 1) :
-    (w • J) * (w • J)ᴴ = J * Jᴴ := by
-  rw [conjTranspose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, hw, one_smul]
+    (w • J) * (w • J)ᴴ = J * Jᴴ :=
+  CalChecks.AlphaTwo.closure_phase_invariant w
+    (by rw [← pow_eq_one_iff_of_nonneg (norm_nonneg w) two_ne_zero, ← Complex.normSq_eq_norm_sq]
+        exact_mod_cast (Complex.mul_conj w).symm.trans hw) J
 
 /-- The closure of a transported carrier `e^{iφ} J` is the closure of `J`. -/
 theorem closure_transport (J : M2) (φ : ℝ) :

@@ -50,8 +50,9 @@ structure AdM2 where
 theorem Herm2.ext' {X Y : Herm2} (h : X.val = Y.val) : X = Y := by
   cases X; cases Y; cases h; rfl
 
-theorem congruence_herm (G X : M2) (hX : Xᴴ = X) : (G * X * Gᴴ)ᴴ = G * X * Gᴴ := by
-  simp [conjTranspose_mul, hX, Matrix.mul_assoc]
+/-- Alias of `congruence_hermitian` (Complete.lean); kept under this name for citations. -/
+theorem congruence_herm (G X : M2) (hX : Xᴴ = X) : (G * X * Gᴴ)ᴴ = G * X * Gᴴ :=
+  congruence_hermitian G X hX
 
 instance : MulAction GL2 CarrierL where
   smul g J := ⟨(g : M2) * J.val⟩
@@ -125,26 +126,19 @@ def closureAction : Action.ofMulAction GL2 CarrierL ⟶ Action.ofMulAction GL2 H
 
 /-! ## The three readouts: natural into the constant functor -/
 
-theorem trace_smul_U (g : U2) (X : Herm2) : (g • X).val.trace = X.val.trace := by
-  have h : (g : M2)ᴴ * (g : M2) = 1 := by
-    have := Matrix.mem_unitaryGroup_iff'.mp g.2
-    simpa [Matrix.star_eq_conjTranspose] using this
-  rw [smul_herm_val_U, Matrix.trace_mul_cycle, h, Matrix.one_mul]
+/-- Special case of `purity_unitary_invariant` (Complete.lean), second component. -/
+theorem trace_smul_U (g : U2) (X : Herm2) : (g • X).val.trace = X.val.trace :=
+  (purity_unitary_invariant _ X.val (Matrix.mem_unitaryGroup_iff'.mp g.2)).2
 
 theorem det_smul_SL (g : SL2) (X : Herm2) : (g • X).val.det = X.val.det := by
   rw [smul_herm_val_SL]
   exact det_congruence_SL _ _ g.2
 
+/-- Special case of `killing_ad_invariant` (Complete.lean), read through Mathlib's `killingForm`. -/
 theorem killing_smul (g : GL2) (A : AdM2) :
     killingForm ℂ M2 (g • A).val (g • A).val = killingForm ℂ M2 A.val A.val := by
-  have h : ((g⁻¹ : GL2) : M2) * (g : M2) = 1 := by simp
-  have t1 : ∀ X : M2, ((g : M2) * X * ((g⁻¹ : GL2) : M2)).trace = X.trace := fun X => by
-    rw [Matrix.trace_mul_cycle, h, Matrix.one_mul]
-  have t2 : (g : M2) * A.val * ((g⁻¹ : GL2) : M2) * ((g : M2) * A.val * ((g⁻¹ : GL2) : M2))
-      = (g : M2) * (A.val * A.val) * ((g⁻¹ : GL2) : M2) := by
-    simp only [Matrix.mul_assoc]
-    rw [← Matrix.mul_assoc ((g⁻¹ : GL2) : M2) (g : M2), h, Matrix.one_mul]
-  rw [killingForm_gl2, killingForm_gl2, smul_ad_val, t2, t1, t1]
+  rw [killingForm_apply_apply, killingForm_apply_apply, ad_eq_adM, ad_eq_adM, smul_ad_val,
+    killing_ad_invariant _ _ _ _ (Units.inv_mul g)]
 
 /-- Born: the trace is natural for `U(2)`. -/
 def bornNat : actionAsFunctor U2 Herm2 ⟶ (Functor.const (SingleObj U2)).obj ℂ where
