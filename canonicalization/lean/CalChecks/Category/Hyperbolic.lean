@@ -881,14 +881,14 @@ theorem herm_mem_cone (t x y z : ℝ) (ht : 0 < t) (hD : 0 < t ^ 2 - x ^ 2 - y ^
   ⟨herm_isHermitian t x y z, by rw [det_herm, Complex.ofReal_re]; exact hD,
     by rw [trace_herm, Complex.ofReal_re]; linarith⟩
 
-/-- The speed `v = |x|/t` of `X = t + x·σ` relative to the observer `1`. -/
-noncomputable def vel (t x y z : ℝ) : ℝ := Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2) / t
+/-- The speed `v = |x|/t` of `X = t + x·σ` relative to the observer `1` (named `velCoord` to avoid clashing with `Galois.vel`). -/
+noncomputable def velCoord (t x y z : ℝ) : ℝ := Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2) / t
 
 /-- C2.10 `⟨X̂, 1⟩ = γ = 1/√(1-v²)`. -/
 theorem cat_purity_gamma (t x y z : ℝ) (ht : 0 < t) (hD : 0 < t ^ 2 - x ^ 2 - y ^ 2 - z ^ 2) :
-    mink (klein (herm t x y z)) 1 = 1 / Real.sqrt (1 - vel t x y z ^ 2) := by
-  have hv : 1 - vel t x y z ^ 2 = (t ^ 2 - x ^ 2 - y ^ 2 - z ^ 2) / t ^ 2 := by
-    rw [vel, div_pow, Real.sq_sqrt (by positivity)]
+    mink (klein (herm t x y z)) 1 = 1 / Real.sqrt (1 - velCoord t x y z ^ 2) := by
+  have hv : 1 - velCoord t x y z ^ 2 = (t ^ 2 - x ^ 2 - y ^ 2 - z ^ 2) / t ^ 2 := by
+    rw [velCoord, div_pow, Real.sq_sqrt (by positivity)]
     field_simp
     ring
   rw [mink_klein, det_herm, Complex.ofReal_re, ← herm_one, mink_herm, hv,
@@ -904,7 +904,7 @@ theorem gamma_eq (t x y z : ℝ) :
 
 /-- C2.10 `v = tanh d(X̂, 1)`. -/
 theorem cat_purity_tanh (t x y z : ℝ) (ht : 0 < t) (hD : 0 < t ^ 2 - x ^ 2 - y ^ 2 - z ^ 2) :
-    vel t x y z = Real.tanh (dH (klein (herm t x y z)) 1) := by
+    velCoord t x y z = Real.tanh (dH (klein (herm t x y z)) 1) := by
   have hk := cat_klein_mem _ (herm_mem_cone t x y z ht hD)
   have hge := cat_mink_H3_ge_one hk one_mem_H3
   rw [dH, Real.tanh_arcosh hge, gamma_eq]
@@ -914,7 +914,7 @@ theorem cat_purity_tanh (t x y z : ℝ) (ht : 0 < t) (hD : 0 < t ^ 2 - x ^ 2 - y
     rw [div_pow, Real.sq_sqrt hD.le]
     field_simp
     rw [hDdef]; ring
-  rw [h1, Real.sqrt_div' _ hD.le, vel]
+  rw [h1, Real.sqrt_div' _ hD.le, velCoord]
   field_simp
 
 /-- C2.10 `1 - tr ϱ̂² = ½ sech² d(X̂, 1)`. -/

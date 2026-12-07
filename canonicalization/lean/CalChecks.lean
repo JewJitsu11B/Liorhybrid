@@ -16,3 +16,11 @@ import CalChecks.Biquaternion
 import CalChecks.Naturality
 import CalChecks.Entanglement
 import CalChecks.AharonovBohm
+import CalChecks.Category.Bell
+import CalChecks.Category.Closure
+import CalChecks.Category.Galois
+import CalChecks.Category.Holonomy
+import CalChecks.Category.Hyperbolic
+import CalChecks.Category.Monoidal
+import CalChecks.Category.Necessity
+import CalChecks.Category.Wedge

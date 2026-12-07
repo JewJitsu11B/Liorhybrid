@@ -5,12 +5,17 @@ A Canonicalization of Born, Lorentz, and Killing", the companion to "On Informat
 (the Causal Accumulation Law). The paper comes in two editions that say the same thing block for
 block: the matrix edition in M2(C), `FieldTheoretic_SelfAttention_Born_Lorentz_Killing.pdf`, and
 the Clifford edition in Cl(3,0), `FieldTheoretic_SelfAttention_Born_Lorentz_Killing_Clifford.pdf`,
-both in this folder with their LaTeX sources. Each step carries a short bracketed tag naming
+both in this folder with their LaTeX sources. A third, Category edition,
+`FieldTheoretic_SelfAttention_Born_Lorentz_Killing_Category.pdf`, restates the results as
+universal properties, functors and natural transformations; its claims are listed and checked in
+`category/CLAIMS.md` and `lean/CalChecks/Category/`. Each step carries a short bracketed tag naming
 the principal Lean theorems and sympy checks below. Two independent methods:
 
-- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 413 theorems, no `sorry`,
-  no `native_decide`, no custom axioms. `CalChecks/Crosscheck.lean` prints the axioms of
-  every theorem; all depend only on `propext`, `Classical.choice`, `Quot.sound`.
+- `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 852 theorems and lemmas
+  (440 in the 18 core files, 412 in the 8 `Category/` files), no `sorry`, no `admit`,
+  no `native_decide`, no custom axioms. `CalChecks/Crosscheck.lean` and the `#print axioms`
+  lines at the end of each later file print the axioms; an audit of every declaration in the
+  library confirms that all depend only on `propext`, `Classical.choice`, `Quot.sound`.
 - `python/` - sympy exact symbolic checks, 67 of 67 passing, `check_biquaternion.py`, 18 of 18, and `check_entanglement.py`, 10 of 10.
 
 Of the first 294, 207 are in the nine original files, whose axioms `Crosscheck.lean` prints. The
@@ -73,6 +78,24 @@ python python/check_entanglement.py
 | `Biquaternion.lean` | 29 theorems. `C (x) H = H[C] = M2(C) = Cl(3,0)` as algebra isomorphisms; the map `H[C] -> M2(C)` is the carrier itself. Quaternion conjugate is adjugate is Clifford conjugate; coefficient conjugate is grade involution; both together are dagger and reversion; quaternion norm is det is `N`; `i, j, k` are the unit bivectors; the complex unit is the pseudoscalar; which coefficient part lands in which grade |
 | `Naturality.lean` | 11 theorems. The commuting squares in Mathlib's category-theory types: the closure `c(J) = J J†` as a `NatTrans` between `GL(2,C)`-sets (`closureNat`) and as a morphism in `Action (Type) GL(2,C)` (`closureAction`); trace, det and the Killing quadratic as `NatTrans` into the constant functor, for `U(2)`, `SL(2,C)` and `GL(2,C)` under Ad |
 | `Entanglement.lean` | 13 theorems. The carrier as a vector in `C^2 (x) C^2`: the closure is the partial trace over the column factor; the eigenvalues of the normalized closure are the Schmidt weights `(1 +- v)/2`; concurrence `C = 2 sqrt(p+ p-)`; purity `= 1 - C^2/2`; unitaries on either factor fix `C`; `C = |det J| / t`; a boost along the axis adds rapidities; the closure of a product carrier is the product of closures; the same in `Cl(3,0)`. Builds on `conc_sq`, `conc_eq_sqrt`, `conc_sech`, `schmidt_weights` of `SchrodingerEdge.lean` |
+| `AharonovBohm.lean` | 27 theorems. Flux-tube holonomy and the closure: the closure is blind to the flux phase, Born and Lorentz readouts unchanged, the winding number |
+| `Category/Closure.lean` | 41 theorems. M1: the closure `c(J) = J J†` as the universal `U(2)`-invariant map: no nonzero equivariant linear map to Herm, quadratic ones are `R c`, fibres are `U(2)`-orbits, range is the PSD cone, coequalizer in `Type` and `TopCat`, free action on the open cone, `M2/U(2)` homeomorphic to the PSD cone |
+| `Category/Hyperbolic.lean` | 89 theorems. M2: the Minkowski form `1/2 Re tr(X adj Y)`, contragredient, musical isomorphism, `H^3` as an `SL(2,C)`-orbit with stabilizer `SU(2)`, Born in the slice, Klein model, hyperbolic distance, purity and concurrence as `tanh`/`sech` of the distance, Clifford form |
+| `Category/Galois.lean` | 52 theorems. M3: every isomorphism `Cl(3,0) = M2(C)` sends the pseudoscalar to `+-i`; the two dictionaries differ by conjugation; which readouts are invariant (counterexamples for `det`, `v`, `C`); Skolem-Noether for M2(C) and classification of real automorphisms; tensor products over R vs C |
+| `Category/Monoidal.lean` | 27 theorems. M4: closure is monoidal for the Kronecker product; trace and det of Kronecker products; map-state duality, discard and causality; Schmidt weights as roots; local unitaries fix `C`, boosts move it |
+| `Category/Wedge.lean` | 80 theorems. M5: the wedge `w(U,V) = 1/4(U adj V - V adj U)` as a linear isomorphism from `Lambda^2 Herm` to `sl(2,C)` over R; `-det Gram = 1/4 kappa(w,w)`; SU(2)-invariant quadratic forms; slice form for any observer; Killing form signature |
+| `Category/Holonomy.lean` | 36 theorems. M6: holonomy as a functor from the path category to `B U(1)`, gauge changes as natural isomorphisms (and conversely), loop invariance, flux-tube holonomy through the winding character, dilation degrees |
+| `Category/Bell.lean` | 34 theorems. M7: the invariant `epsilon`, self-duality of `C^2` in Rep(SL(2,C)), the singlet as joint closure, local CHSH bound for finite mixtures, Bell's theorem in finite form, Tsirelson bound attained, marginals |
+| `Category/Necessity.lean` | 53 theorems. M8: the fractional integral as a functor on characters, the causal partial order on R^4 from the future cone, spinor kernel `{+1,-1}` and `SL(2,C)/{+-1} = SO+(1,3)`; the easy inclusion of Zeeman's theorem |
+
+The Category files reuse the core library: where a claim is already proved, the Category name is a
+re-export of the original theorem (named in its docstring), not a second proof. A deduplication
+pass also made six further theorems reuse a canonical proof (`congruence_herm`, `trace_smul_U`,
+`killing_smul`, `traceless_split`, `cat_vec_right_mul`, `closure_phase`); every theorem name
+is kept, so the tags in the papers still resolve. Of the 47 Category claims, 39 are proved,
+4 are existing results re-exported, 3 are corrected (the printed statement is false; Lean proves
+the corrected form and a counterexample: C2.7, C3.3, C3.4), and 1 is cited (C8.4, Zeeman's
+theorem; the easy inclusion is proved).
 
 ## Conventions the Clifford checks pin down
 
@@ -98,7 +121,7 @@ unchanged under `J -> J U` with `U` unitary. Additivity is `born_additive`.
   theorems are on coordinate families, and most of their proofs transport through the
   isomorphism; only the statements are matrix-free.
 - Naturality N1-N3 and area W1-W4, S1-S8 (sympy only).
-- Zeeman's theorem.
+- Zeeman's theorem (only the inclusion of translations, Lorentz maps and dilations, `Category/Necessity.lean`).
 - Clebsch-Gordan as a decomposition of representations (characters and weights only).
 - The dynamics: the CAL integral itself and the transport and holonomy rows, which the paper defers.
 - The forward lemma the paper discloses as unwritten (that the alpha = 2 integration carries
@@ -165,7 +188,8 @@ which loads it unchanged to compare numbers.
 | `python/alpha2/T_alpha_test.py` | The law at any one alpha near 2: roots, decay rates, and the crossover from exponential decay to the algebraic tail (`python T_alpha_test.py 1.9 long`) |
 
 With `FeynmanAlphaTwo.lean` the library has 360 theorems. The file ends with its own
-`#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413.
+`#print axioms` lines. `Biquaternion.lean` (29) and `Naturality.lean` (11), added afterwards, bring it to 400. `Entanglement.lean` (13), written for the six-page edition of the sheet, brings it to 413,
+`AharonovBohm.lean` (27) to 440, and the eight `Category/` files (412) to 852.
 
 `A_near2.py` reports one failure by design: it tests a figure in the caption of the near-2 table
 as the paper first gave it. The paper now carries the corrected figure. `N_tables.py` reports
