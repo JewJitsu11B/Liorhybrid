@@ -30,3 +30,6 @@ import CalChecks.Category.PlanesReps
 import CalChecks.Category.Wedge
 import CalChecks.Category.Transpose
 import CalChecks.Category.CausalPaths
+import CalChecks.StrongCP.Gluon
+import CalChecks.StrongCP.G2
+import CalChecks.StrongCP.Masses
