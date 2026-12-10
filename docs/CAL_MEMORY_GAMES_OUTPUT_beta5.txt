@@ -1,0 +1,59 @@
+A. Kernel weights w_j = ((j+1)^a - j^a)/Gamma(a+1).  T = a J - (1-a) sum_j w_j J(t-j)
+    alpha     w_0     w_1    w_10   w_100  sum_0^239  coef on present  coef on past
+      0.0   1.000   0.000   0.000   0.000       1.00           -1.000         -1.00
+      0.5   1.128   0.467   0.174   0.056      17.48           -0.064         -0.50
+      1.5   0.752   1.375   3.656  11.312    2796.92            1.876          0.50
+      2.0   0.500   1.500  10.500 100.500   28800.00            2.500          1.00
+   a < 1: the past is SUBTRACTED (weights decay, a=0.5);  a > 1: the past is ADDED with GROWING
+   weights (tau^0.5, tau^1): recency loses to accumulated history.  a = 0: T = -J, no history at all.
+
+B. Trajectories from p0 = 0.5, beta = 5.0, R0 = 20.0, 240 rounds.
+   cells: end state | p1, p2 (mean, last third) | dT sign flips (last third) | resource R1, R2 | exhausted at round
+   G1 stag hunt
+        a=0  ~  p=(0.50,0.50)  flips= 79  R=(    859.9,    859.9)  dead@(-,-)
+      a=0.5  ~  p=(0.66,0.66)  flips= 35  R=(    719.7,    719.7)  dead@(-,-)
+      a=1.5  D  p=(0.00,0.00)  flips=  0  R=(    500.0,    500.0)  dead@(-,-)
+        a=2  D  p=(0.00,0.00)  flips=  0  R=(    500.0,    500.0)  dead@(-,-)
+        ref  D  p=(0.00,0.00)  flips=  0  R=(    500.0,    500.0)  dead@(-,-)
+   G2 cost 4 (all)
+        a=0  ~  p=(0.50,0.50)  flips= 79  R=(   -100.1,   -100.1)  dead@(37,37)
+      a=0.5  ~  p=(0.66,0.66)  flips= 35  R=(   -240.3,   -240.3)  dead@(15,15)
+      a=1.5  D  p=(0.00,0.00)  flips=  0  R=(   -460.0,   -460.0)  dead@(10,10)
+        a=2  D  p=(0.00,0.00)  flips=  0  R=(   -460.0,   -460.0)  dead@(10,10)
+        ref  D  p=(0.00,0.00)  flips=  0  R=(   -460.0,   -460.0)  dead@(10,10)
+   G3 cost 4 on C
+        a=0  C  p=(1.00,1.00)  flips=  0  R=(    258.9,    258.9)  dead@(-,-)
+      a=0.5  C  p=(1.00,1.00)  flips=  0  R=(    258.3,    258.3)  dead@(-,-)
+      a=1.5  D  p=(0.00,0.00)  flips=  0  R=(    498.0,    498.0)  dead@(-,-)
+        a=2  D  p=(0.00,0.00)  flips=  0  R=(    498.0,    498.0)  dead@(-,-)
+        ref  D  p=(0.00,0.00)  flips=  0  R=(    498.0,    498.0)  dead@(-,-)
+   G4 cost 3 on P1
+        a=0  X  p=(1.00,0.00)  flips=  0  R=(  -1167.4,    741.0)  dead@(7,-)
+      a=0.5  X  p=(1.00,0.00)  flips=  0  R=(  -1161.6,    741.5)  dead@(8,-)
+      a=1.5  D  p=(0.00,0.00)  flips=  0  R=(    498.5,    500.0)  dead@(-,-)
+        a=2  D  p=(0.00,0.00)  flips=  0  R=(    498.5,    500.0)  dead@(-,-)
+        ref  D  p=(0.00,0.00)  flips=  0  R=(    498.5,    500.0)  dead@(-,-)
+
+C. Basins over symmetric starts p0 = 0..1 (21 values): fraction ending C / D / cycling / other.
+                                      a=0                 a=0.5                 a=1.5                   a=2                   ref
+       G1 stag hunt   0.00/0.00/1.00/0.00    0.00/0.00/1.00/0.00    0.33/0.67/0.00/0.00    0.33/0.67/0.00/0.00    0.33/0.67/0.00/0.00 
+    G2 cost 4 (all)   0.00/0.00/1.00/0.00*   0.00/0.00/1.00/0.00*   0.33/0.67/0.00/0.00*   0.33/0.67/0.00/0.00*   0.33/0.67/0.00/0.00*
+     G3 cost 4 on C   1.00/0.00/0.00/0.00    1.00/0.00/0.00/0.00    0.00/1.00/0.00/0.00    0.00/1.00/0.00/0.00    0.00/1.00/0.00/0.00 
+    G4 cost 3 on P1   0.00/0.00/0.00/1.00*   0.00/0.00/0.00/1.00*   0.00/1.00/0.00/0.00    0.00/1.00/0.00/0.00    0.00/1.00/0.00/0.00 
+   (* = someone is exhausted, R <= 0, for at least one start)
+   smallest p0 that ends in mutual cooperation:
+       G1 stag hunt  a=0: none  a=0.5: none  a=1.5: 0.70  a=2: 0.70  ref: 0.70
+    G2 cost 4 (all)  a=0: none  a=0.5: none  a=1.5: 0.70  a=2: 0.70  ref: 0.70
+     G3 cost 4 on C  a=0: 0.00  a=0.5: 0.00  a=1.5: none  a=2: none  ref: none
+    G4 cost 3 on P1  a=0: none  a=0.5: none  a=1.5: none  a=2: none  ref: none
+
+D. The law on a constant payoff gap dJ = 1 (from round 0): T(t) = a - (1-a) * sum_{j<=t} w_j
+    alpha       t=0       t=1       t=5      t=20     t=100     t=239
+      0.0     -1.00     -1.00     -1.00     -1.00     -1.00     -1.00
+      0.5     -0.06     -0.30     -0.88     -2.09     -5.17     -8.24
+      1.5      1.88      2.56      7.03     37.70    383.28   1399.96
+      2.0      2.50      4.00     20.00    222.50   5102.50  28802.00
+   a=0 and a=0.5: a standing advantage is perceived as its opposite (sign flip: -1, and ~ -t^0.5);
+   a=1.5, 2: it is perceived as ever larger (~ t^1.5, t^2): lock-in.
+
+figure: /tmp/claude-0/s/867047951722/scratchpad/f5.png
