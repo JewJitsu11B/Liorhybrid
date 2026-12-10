@@ -84,7 +84,7 @@ class Chapter2(NarratedScene):
                       "multiplied cannot be seen in the product.") as b:
             self.play(FadeIn(diag), run_time=b.t(0.4))
         refs = Text("Merrill, Petty & Sabharwal 2024;  Grazzi et al. 2024;  Peng et al. 2025 (RWKV-7)", font=FONT,
-                    font_size=14, color=DIM).move_to((0, -2.85, 0))
+                    font_size=14, color=DIM).move_to((0, -3.35, 0))
         with self.say("That is a real limit: under standard complexity assumptions, these state-space models cannot "
                       "track the state of a non-solvable group such as S₅.",
                       spoken="That is a real limit: under standard complexity assumptions, these state-space models "
