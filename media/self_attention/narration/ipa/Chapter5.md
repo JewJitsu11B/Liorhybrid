@@ -13,7 +13,15 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| quaternions | /kwətˈɜːniənz/ |
+| quaternion | /kwətˈɜːniən/ |
+| biquaternions | /bˌaɪkwətˈɜːniənz/ |
+| biquaternion | /bˌaɪkwətˈɜːniən/ |
+| biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
 | adjugate | /ˈædʒʊɡət/ |
+| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Bott | /bˈɑːt/ |
+| Clifford | /klˈɪfɚd/ |
 | wind | /wˈaɪnd/ |
 | winds | /wˈaɪndz/ |
 | winding | /wˈaɪndɪŋ/ |
@@ -92,6 +100,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 > Now look at attention honestly. The score of a query against a key is x times the query matrix, times the transpose of x prime times the key matrix. That is x, times the query matrix times the transpose of the key matrix, times x prime transposed. So the form attention applies to its inputs is the query matrix times the transpose of the key matrix.
 
 /nˈaʊ lˈʊk æɾ ɐtˈɛnʃən ˈɑːnɪstli. ðə skˈɔːɹ əvə kwˈiəɹi ɐɡˈɛnst ɐ kˈiː ɪz ˈɛks tˈaɪmz ðə kwˈiəɹi mˈeɪtɹɪks, tˈaɪmz ðə tɹænspˈoʊz ʌv ˈɛks pɹˈaɪm tˈaɪmz ðə kˈiː mˈeɪtɹɪks. ðæt ɪz ˈɛks, tˈaɪmz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks, tˈaɪmz ˈɛks pɹˈaɪm tɹænspˈoʊzd. sˌoʊ ðə fˈɔːɹm ɐtˈɛnʃən ɐplˈaɪz tʊ ɪts ˈɪnpʊts ɪz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks./
+
+> In the lift, the query goes to J, and the transposed key to J prime, which is J dagger, so the score goes to J times J dagger. The form that the closure carries is the one this chapter is about.
+
+/ɪnðə lˈɪft, ðə kwˈiəɹi ɡoʊz tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ ɡoʊz tə dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ. ðə fˈɔːɹm ðætðə klˈoʊʒɚ kˈæɹiz ɪz ðə wˈʌn ðɪs tʃˈæptɚɹ ɪz ɐbˈaʊt./
 
 > Call it B. Its symmetric part, half of B plus B transpose, is the two matrices side by side, times a block matrix that swaps the halves, times their transpose. The swap has as many negative directions as positive ones, so by Sylvester's law, the symmetric part of B does too: here four and four, and in a typical head sixty four and sixty four. It is not positive definite, in any basis.
 
