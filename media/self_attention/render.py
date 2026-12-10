@@ -66,10 +66,34 @@ def srt_time(x: float) -> str:
     return ("%02d:%02d:%06.3f" % (h, m, r)).replace(".", ",")
 
 
+CHAPTER_DIR = Path(__file__).parent / "chapters"   # per-chapter review copies (not committed)
+STYLE = ("FontName=DejaVu Sans,FontSize=9,PrimaryColour=&H00F0E8E8,OutlineColour=&H00000000,"
+         "BorderStyle=1,Outline=0.6,Shadow=0,Alignment=2,MarginV=6,MarginL=20,MarginR=20")
+
+
+def write_srt(cues: list[tuple[float, float, str]], path: Path) -> None:
+    path.write_text("".join(f"{n}\n{srt_time(s)} --> {srt_time(e)}\n{x}\n\n"
+                            for n, (s, e, x) in enumerate(cues, 1)), encoding="utf-8")
+
+
+def finish(src: Path, cues: list[tuple[float, float, str]], out: Path) -> None:
+    """Burn captions into one chapter and master its audio, so it can be reviewed on its own."""
+    out.parent.mkdir(exist_ok=True)
+    srt = out.with_suffix(".srt")
+    write_srt(cues, srt)
+    vf = (f"scale={W}:{H},pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
+          f"subtitles={srt}:force_style='{STYLE}'")
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf", vf, "-c:v", "libx264",
+         "-pix_fmt", "yuv420p", "-crf", "20", "-af", MASTER_AF, *MASTER_AUDIO, str(out)])
+    print("chapter ready:", out, flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("chapters", nargs="*")
     ap.add_argument("--quality", default="h", choices=["h", "l"])
+    ap.add_argument("--reuse", nargs="*", default=[],
+                    help="chapters whose existing render is reused instead of re-running manim")
     a = ap.parse_args()
     todo = [c for c in CHAPTERS if not a.chapters or c[0] in a.chapters]
 
@@ -77,9 +101,12 @@ def main() -> None:
     cues: list[tuple[float, float, str]] = []
     t0 = 0.0
     for key, file, cls in todo:
-        run(["manim", f"-q{a.quality}", "--frame_rate", str(FPS), "--disable_caching",
-             "--media_dir", str(BUILD / "manim"), file, cls])
-        mp4 = next((BUILD / "manim" / "videos" / Path(file).stem).rglob(f"{cls}.mp4"))
+        if key not in a.reuse:
+            run(["manim", f"-q{a.quality}", "--frame_rate", str(FPS), "--disable_caching",
+                 "--media_dir", str(BUILD / "manim"), file, cls])
+        res = "1080" if a.quality == "h" else "480"
+        mp4 = BUILD / "manim" / "videos" / Path(file).stem / f"{res}p{FPS}" / f"{cls}.mp4"
+        n0 = len(cues)
         data = json.loads((BUILD / f"{cls}.cues.json").read_text())
         for c in data["cues"]:
             if re.search(r"[{}]", str(c["text"])):
@@ -92,21 +119,19 @@ def main() -> None:
                 cues.append((t0 + s, t0 + s + d, p))
                 s += d
         parts.append(mp4)
+        finish(mp4, [(s - t0, e - t0, x) for s, e, x in cues[n0:]], CHAPTER_DIR / f"{key}.mp4")
         t0 += duration(mp4)
 
     BUILD.mkdir(exist_ok=True)
     srt = OUT.with_suffix(".srt")
-    srt.write_text("".join(f"{n}\n{srt_time(s)} --> {srt_time(e)}\n{x}\n\n"
-                           for n, (s, e, x) in enumerate(cues, 1)), encoding="utf-8")
+    write_srt(cues, srt)
     lst = BUILD / "concat.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     joined = BUILD / "joined.mkv"
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "pcm_s16le", str(joined)])
-    style = ("FontName=DejaVu Sans,FontSize=9,PrimaryColour=&H00F0E8E8,OutlineColour=&H00000000,"
-             "BorderStyle=1,Outline=0.6,Shadow=0,Alignment=2,MarginV=6,MarginL=20,MarginR=20")
     vf = (f"scale={W}:{H},pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
-          f"subtitles={srt}:force_style='{style}'")
+          f"subtitles={srt}:force_style='{STYLE}'")
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-vf", vf, "-c:v", "libx264",
          "-pix_fmt", "yuv420p", "-crf", "20", "-af", MASTER_AF, *MASTER_AUDIO, str(OUT)])
     print("wrote", OUT, "and", srt)

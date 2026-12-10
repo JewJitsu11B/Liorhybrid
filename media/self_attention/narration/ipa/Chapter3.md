@@ -54,7 +54,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > Dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
 
-/dˈɑːtpɹˈɑːdʌkt ɐtˈɛnʃən ɪz ðə skˈeɪlɚ pˈɑːɹt əvə pɹˈɑːdʌkt, ɹˈiːd baɪ wˈʌn fˈɪkst əbzˈɜːvɚ, tɹænspˈɔːɹɾᵻd flˈætli ɐlˈɔŋ ɐ lˈaɪn, ænd mˈɪkst wɪð ɹˈiːəl wˈeɪts./
+/dˈɑːtpɹˈɑːdʌkt ɐtˈɛnʃən ɪz ðə skˈeɪlɚ pˈɑːɹt əvə pɹˈɑːdʌkt, ɹˈɛd baɪ wˈʌn fˈɪkst əbzˈɜːvɚ, tɹænspˈɔːɹɾᵻd flˈætli ɐlˈɔŋ ɐ lˈaɪn, ænd mˈɪkst wɪð ɹˈiːəl wˈeɪts./
 
 > Take the five restrictions one at a time.
 

@@ -13,6 +13,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| wind | /wˈaɪnd/ |
+| winds | /wˈaɪndz/ |
+| winding | /wˈaɪndɪŋ/ |
+| windings | /wˈaɪndɪŋz/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -58,7 +62,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > The exceptional chain, read as root diagrams.
 
-/ðɪ ɛksˈɛpʃənəl tʃˈeɪn, ɹˈiːd æz ɹˈuːt dˈaɪəɡɹˌæmz./
+/ðɪ ɛksˈɛpʃənəl tʃˈeɪn, ɹˈɛd æz ɹˈuːt dˈaɪəɡɹˌæmz./
 
 ## The cube and the octonions
 
@@ -84,7 +88,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > It is a property of the algebra, read from the past cone, where the integration of past impulse is forced.
 
-/ɪɾ ɪz ɐ pɹˈɑːpɚɾi ʌvðɪ ˈældʒᵻbɹə, ɹˈiːd fɹʌmðə pˈæst kˈoʊn, wˌɛɹ ðɪ ˌɪntᵻɡɹˈeɪʃən ʌv pˈæst ˈɪmpʌls ɪz fˈɔːɹst./
+/ɪɾ ɪz ɐ pɹˈɑːpɚɾi ʌvðɪ ˈældʒᵻbɹə, ɹˈɛd fɹʌmðə pˈæst kˈoʊn, wˌɛɹ ðɪ ˌɪntᵻɡɹˈeɪʃən ʌv pˈæst ˈɪmpʌls ɪz fˈɔːɹst./
 
 > This term enters the geometric channel.
 
