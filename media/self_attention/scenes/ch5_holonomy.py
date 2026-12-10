@@ -195,7 +195,7 @@ class Chapter5(NarratedScene):
         pb2 = rotate_path(pb1[-1], EX, 1.4)
         ga = VGroup(sph.path(pa1, C1), sph.path(pa2, C1))
         gb = VGroup(sph.path(pb1, C2), sph.path(pb2, C2))
-        s_dot = Dot(sph.p(start), color=FG, radius=0.09)
+        s_dot = Dot(sph.p(start), color=FG, radius=0.11)
         ea = Dot(sph.p(pa2[-1]), color=C1, radius=0.12)
         eb = Dot(sph.p(pb2[-1]), color=C2, radius=0.12)
         key = VGroup(label("event 1, then event 2", 22, C1), label("event 2, then event 1", 22, C2)
@@ -204,6 +204,7 @@ class Chapter5(NarratedScene):
             self.play(Create(sph), FadeIn(s_dot), run_time=b.t(0.2))
             self.play(Create(ga), FadeIn(key[0]), run_time=b.t(0.3))
             self.play(Create(gb), FadeIn(key[1]), run_time=b.t(0.3))
+            self.bring_to_front(s_dot)
             self.play(FadeIn(ea), FadeIn(eb), run_time=b.t(0.1))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
 
