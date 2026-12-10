@@ -203,9 +203,9 @@ class Chapter5(NarratedScene):
                        color=BUTTER, font_size=38).move_to((0, 1.55, 0))
         with self.say("In the lift, the query goes to J and the transposed key to J′, which is J†, so the score "
                       "goes to J J†. The form that the closure carries is the one this chapter is about.",
-                      spoken="In the lift, the query goes to J, and the transposed key to J prime, which is J "
-                      "dagger, so the score goes to J times J dagger. The form that the closure carries is the one "
-                      "this chapter is about.") as b:
+                      spoken="In the lift, the query goes to J, and the transposed key to J prime, which is J dagger, so the "
+                      "score goes to J times J prime, which is J times J dagger. The form that the closure carries is "
+                      "the one this chapter is about.") as b:
             self.play(Write(lift), run_time=b.t(0.5))
 
         rows = VGroup()
@@ -216,16 +216,17 @@ class Chapter5(NarratedScene):
                          label(f"{p} positive, {n} negative", 20, FG)).arrange(RIGHT, buff=0.5)
             rows.add(row)
         rows.arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to((0, -0.3, 0))
-        with self.say("Call it B. Its symmetric part, half of B plus Bᵀ, is the two matrices side by side, times a "
+        with self.say("Call it B. Its symmetric part, half of B plus Bᵀ, is half of the two matrices side by side, times a "
                       "block matrix that swaps the halves, times their transpose. The swap has as many negative "
                       "directions as positive ones, so by Sylvester's law the symmetric part of B does too: here "
                       "four and four, and in a typical head sixty four and sixty four. It is not positive definite, "
                       "in any basis.",
-                      spoken="Call it B. Its symmetric part, half of B plus B transpose, is the two matrices side "
-                      "by side, times a block matrix that swaps the halves, times their transpose. The swap has as "
-                      "many negative directions as positive ones, so by Sylvester's law, the symmetric part of B "
-                      "does too: here four and four, and in a typical head sixty four and sixty four. It is not "
-                      "positive definite, in any basis.") as b:
+                      spoken="Call it B: the query matrix times the transpose of the key matrix. Its symmetric part, half of B"
+                      " plus B transpose, is one half times the two matrices side by side, times a block matrix with "
+                      "zero on the diagonal and the identity off it, which swaps the halves, times their transpose. The"
+                      " swap has as many negative directions as positive ones, so by Sylvester's law, the symmetric "
+                      "part of B does too: here four and four, and in a typical head sixty four and sixty four. It is "
+                      "not positive definite, in any basis.") as b:
             self.play(LaggedStart(*[FadeIn(r) for r in rows], lag_ratio=0.25), run_time=b.t(0.55))
             note = MathTex(r"B = W_Q W_K^{\top}:\;\; \tfrac12\big(B+B^{\top}\big) = \tfrac12[W_Q\;W_K]\begin{pmatrix}0&I\\I&0\end{pmatrix}[W_Q\;W_K]^{\top}"
                            r"\;\Rightarrow\;(h,h)", color=CONE, font_size=34).move_to((0, -2.75, 0))

@@ -77,9 +77,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˌoʊ tʃˈeɪndʒ ɪz dɪstˌɪŋɡwɪʃəbˈɪlᵻɾi ˈɔːɹdɚd ɪn tˈaɪm, ænd əbzˈɜːvɪŋ mˈiːnz ɐ fˈɪzɪkəl dˈɪfɹəns, nˌɑːɾə kˈɑːnʃəs əbzˈɜːvɚ./
 
-> Everything is carried by one object, the carrier. It is a biquaternion: a two by two complex matrix, which is the same algebra as the Clifford algebra of three-dimensional space. Its basis is the identity, e zero, and three quaternion units, e one to e three, each minus i times a Pauli matrix.
-
-/ˈɛvɹɪθˌɪŋ ɪz kˈæɹid baɪ wˈʌn ˈɑːbdʒɛkt, ðə kˈæɹiɚ. ɪɾ ɪz ɐ bˌaɪkwətˈɜːniən: ɐ tˈuː baɪ tˈuː kˈɑːmplɛks mˈeɪtɹɪks, wˌɪtʃ ɪz ðə sˈeɪm ˈældʒᵻbɹə æz ðə klˈɪfɚd ˈældʒᵻbɹə ʌv θɹˈiːdᵻmˈɛnʃənəl spˈeɪs. ɪts bˈeɪsɪs ɪz ðɪ aɪdˈɛntᵻɾi, ˈiː zˈiəɹoʊ, ænd θɹˈiː kwətˈɜːniən jˈuːnɪts, ˈiː wˈʌn tʊ ˈiː θɹˈiː, ˈiːtʃ mˈaɪnəs ˈaɪ tˈaɪmz ɐ pˈɔːli mˈeɪtɹɪks./
 
 > At each event, x, the source current, J of x, has four complex components, one for each basis element. Each component mixes a decaying part, e to the minus H over tau, with an oscillating part, e to the i S over h bar, and the two weights add up to one.
 
@@ -89,9 +86,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə kˈɔːzəl ɐkjˌuːmjʊlˈeɪʃən lˈɔː, kˈæl, sˈɛz wʌt ɚɹˈaɪvz æɾ ɐn ᵻvˈɛnt. ˈælfə tˈaɪmz ðə pɹˈɛzənt sˈɔːɹs, mˈaɪnəs, wˈʌn mˈaɪnəs ˈælfə, tˈaɪmz ðə hˈoʊl kˈɔːzəl pˈæst: ˈɛvɹi pˈæst kˈæɹiɚ, wˈeɪd baɪ ɐ hˈɪstɚɹi kˈɜːnəl ɪn pɹˈɑːpɚ tˈaɪm, kˈʌpəld əkɹˌɑːs slˈɑːts, tɹænspˈɔːɹɾᵻd θɹuː spˈeɪstaɪm tə ðə pɹˈɛzənt, ænd ˈæktᵻd ˌɔn ɪn ɪts ɪntˈɜːnəl tʃˈænəl./
 
-> One alpha. Alpha is two theta over pi, with theta a phase angle. Alpha equal to one is excluded, and Schrödinger's equation emerges as alpha approaches one from below. The weight, and the order of the accumulation integral, are the same parameter: there is no second weight.
-
-/wˈʌn ˈælfə. ˈælfə ɪz tˈuː θˈeɪɾə ˌoʊvɚ pˈaɪ, wɪð θˈeɪɾə ɐ fˈeɪz ˈæŋɡəl. ˈælfə ˈiːkwəl tə wˈʌn ɪz ɛksklˈuːdᵻd, ænd ʃɹˈɜːdɪŋɡɚz ᵻkwˈeɪʒən ɪmˈɜːdʒᵻz æz ˈælfə ɐpɹˈoʊtʃᵻz wˈʌn fɹʌm bᵻlˈoʊ. ðə wˈeɪt, ænd ðɪ ˈɔːɹdɚɹ ʌvðɪ ɐkjˌuːmjʊlˈeɪʃən ˈɪntᵻɡɹəl, ɑːɹ ðə sˈeɪm pɚɹˈæmɪɾɚ: ðɛɹ ɪz nˈoʊ sˈɛkənd wˈeɪt./
 
 > To track how a state evolves, you need a source current: in AI terms, a context-dependent query.
 
@@ -157,14 +151,8 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /kwˈiəɹi ænd kˈiː ɑːɹ wˈʌn tˈaɪp, æz dʒˈeɪ ænd dʒˈeɪ pɹˈaɪm ɑːɹ, ænd dʒˈeɪ pɹˈaɪm ɪz dʒˈeɪ dˈæɡɚ. ðə lˈɪft sˈɛndz kjˈuː tə dʒˈeɪ, ænd kˈeɪ tɹænspˈoʊz tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ. sˌoʊ kjˈuː kˈeɪ tɹænspˈoʊz ɡoʊz tə dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ: ðə hˈoʊl pɹˈɑːdʌkt, ɐ hɚmˈɪʃən mˈeɪtɹɪks, nˌɑːt ˈoʊnli ɪts skˈeɪlɚ pˈɑːɹt./
 
-> From that closure come three readouts: Born from the trace, Lorentz from the determinant, and Killing from the Lie algebra. And the closure itself is forced, not chosen: no linear map respects the symmetries, and exactly one quadratic map does, up to scale.
-
-/fɹʌm ðæt klˈoʊʒɚ kˈʌm θɹˈiː ɹˈiːdaʊts: bˈɔːɹn fɹʌmðə tɹˈeɪs, lˈɔːɹɛnts fɹʌmðə dɪtˈɜːmɪnənt, ænd kˈɪlɪŋ fɹʌm ðə lˈiː ˈældʒᵻbɹə. ænd ðə klˈoʊʒɚɹ ɪtsˈɛlf ɪz fˈɔːɹst, nˌɑːt tʃˈoʊzən: nˈoʊ lˈɪnɪɹ mˈæp ɹᵻspˈɛkts ðə sˈɪmətɹiz, ænd ɛɡzˈæktli wˈʌn kwɑːdɹˈæɾɪk mˈæp dˈʌz, ˌʌp tə skˈeɪl./
 
 > The structure is tested against five pieces of physics: Aharonov Bohm transport, Born measurement, Bell correlation, Lorentz causal geometry, and strong CP inheritance.
 
 /ðə stɹˈʌktʃɚɹ ɪz tˈɛstᵻd ɐɡˈɛnst fˈaɪv pˈiːsᵻz ʌv fˈɪzɪks: əhˈɑːɹənˌɔːf bˈoʊm tɹˈænspɔːɹt, bˈɔːɹn mˈɛʒɚmənt, bˈɛl kˌɔɹɪlˈeɪʃən, lˈɔːɹɛnts kˈɔːzəl dʒiˈɑːmətɹi, ænd stɹˈɔŋ sˌiːpˈiː ɪnhˈɛɹɪtəns./
 
-> The chapters take it apart in order: attention as it stands, the map of architectures, what the dot product throws away, grades, Sylvester's law and the light cone, holonomy, and the forced nonlinearity.
-
-/ðə tʃˈæptɚz tˈeɪk ɪɾ ɐpˈɑːɹt ɪn ˈɔːɹdɚ: ɐtˈɛnʃən æz ɪt stˈændz, ðə mˈæp ʌv ˈɑːɹkɪtˌɛktʃɚz, wˌʌt ðə dˈɑːt pɹˈɑːdʌkt θɹˈoʊz ɐwˈeɪ, ɡɹˈeɪdz, sɪlvˈɛstɚz lˈɔː ænd ðə lˈaɪt kˈoʊn, hoʊlˈɑːnəmi, ænd ðə fˈɔːɹst nˌɑːnlɪnˈɪɹᵻɾi./

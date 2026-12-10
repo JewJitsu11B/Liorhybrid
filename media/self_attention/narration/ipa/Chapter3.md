@@ -105,6 +105,3 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /fˈɔːɹ: ðə sˈɪɡnɪtʃɚ. ɐ pˈɑːzᵻtˌɪvdˈɛfɪnət skˈɔːɹ hɐz nˈoʊ nˈʌl kˈoʊn, sˌoʊ kɔːzˈælᵻɾi hɐz təbi ɪmpˈoʊzd fɹʌm aʊtsˈaɪd, baɪ ɐ mˈæsk./
 
-> Five: phase. Softmax weights add as probabilities, never as amplitudes, so the interference term between two paths cannot occur.
-
-/fˈaɪv: fˈeɪz. sˈɔftmæks wˈeɪts ˈæd æz pɹˌɑːbəbˈɪlᵻɾiz, nˈɛvɚɹ æz ˈæmplɪtˌuːdz, sˌoʊ ðɪ ˌɪntəfˈɪɹəns tˈɜːm bᵻtwˌiːn tˈuː pˈæθs kænˈɑːt əkˈɜː./

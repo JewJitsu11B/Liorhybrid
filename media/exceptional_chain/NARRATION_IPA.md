@@ -114,7 +114,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > The three one-bit units project onto the weights of the colour triplet, and the three two-bit units onto the anti-triplet.
 
-/ðə θɹˈiː wˈʌnbˈɪt jˈuːnɪts pɹˈɑːdʒɛkt ˌɑːntʊ ðə wˈeɪts ʌvðə kˈʌlɚ tɹˈɪplɪt, ænd ðə θɹˈiː tˈuːbˈɪt jˈuːnɪts ˌɑːntʊ ðɪ ˈæntaɪtɹˈɪplɪt./
+/ðə θɹˈiː wˈʌnbˈɪt jˈuːnɪts pɹədʒˈɛkt ˌɑːntʊ ðə wˈeɪts ʌvðə kˈʌlɚ tɹˈɪplɪt, ænd ðə θɹˈiː tˈuːbˈɪt jˈuːnɪts ˌɑːntʊ ðɪ ˈæntaɪtɹˈɪplɪt./
 
 > These six points are the short roots of G two.
 
@@ -138,9 +138,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /dʒˈiː tˈuː ɪz ðɪ ˌɔːɾəmˈɔːɹfɪzəm ɡɹˈuːp ʌv ðɪ ɑːktˈoʊniənz./
 
-> Its fourteen dimensions are the gluon octet, plus a triplet and an anti-triplet.
-
-/ɪts fˈɔːɹtiːn dᵻmˈɛnʃənz ɑːɹ ðə ɡljˈuːɑːn ɑːktˈɛt, plˈʌs ɐ tɹˈɪplɪt ænd ɐn ˈæntaɪtɹˈɪplɪt./
 
 > Averaging over its twelve roots and two Cartan generators gives one fourteenth: the spectral channel.
 
@@ -178,9 +175,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə ʃˈɔːɹt ɹˈuːts ɑːɹ θɹˈiː kˈɑːpɪz ʌv ˈeɪt: ðə vˈɛktɚ ænd ðə tˈuː spˈaɪnɚz, θɹˈiː ɑːktˈoʊniənz ɹᵻlˈeɪɾᵻd bˈaɪ tɹaɪˈæləɾi./
 
-> Projected onto the triality-fixed plane, every root lands on the G two hexagram: one on each of the six tips, six on each of the six inner points, and six at the centre.
-
-/pɹədʒˈɛktᵻd ˌɑːntʊ ðə tɹaɪˈælᵻɾifˈɪkst plˈeɪn, ˈɛvɹi ɹˈuːt lˈændz ɔnðə dʒˈiː tˈuː hˈɛksəɡɹˌæm: kˈoʊlən wˈʌn ˌɔn ˈiːtʃ əv ðə sˈɪks tˈɪps, sˈɪks ˌɔn ˈiːtʃ əv ðə sˈɪks ˈɪnɚ pˈɔɪnts, ænd sˈɪks æt ðə sˈɛntɚ./
 
 > That is six, plus thirty six, plus six: all forty eight.
 
@@ -228,13 +222,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ˈiː sˈɪks hɐz sˈɛvənti ˈeɪt dᵻmˈɛnʃənz: ðə fˈɪfti tˈuː ʌv ˈɛf fˈɔːɹ, plˈʌs twˈɛnti sˈɪks./
 
-> Restrict its seventy two roots to the same G two plane, and they land on the same hexagram: one on each tip, nine on each inner point, and twelve at the centre.
 
-/ɹᵻstɹˈɪkt ɪts sˈɛvənti tˈuː ɹˈuːts tə ðə sˈeɪm dʒˈiː tˈuː plˈeɪn, ænd ðeɪ lˈænd ɔnðə sˈeɪm hˈɛksəɡɹˌæm: kˈoʊlən wˈʌn ˌɔn ˈiːtʃ tˈɪp, nˈaɪn ˌɔn ˈiːtʃ ˈɪnɚ pˈɔɪnt, ænd twˈɛlv æt ðə sˈɛntɚ./
-
-> Each disc's area counts the roots stacked there.
-
-/ˈiːtʃ dˈɪskz ˈɛɹiə kˈaʊnts ðə ɹˈuːts stˈækt ðˈɛɹ./
 
 > Under G two and S U three, the seventy eight splits into fourteen for G two, eight for S U three, and fifty six that carry both.
 
@@ -332,9 +320,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˈiː ˈɛl wˈʌn ˈeɪt ɡoʊz tə sˈiː ˈɛl wˈʌn nˈaɪn, θɹuː ɐ sˈɛkənd hˈɑːdʒ dˈuːəl, ænd ɪɾ ˈædz ðə lˈæst pˈaɪ: sˈɪkstiːn pˈaɪ, ˈeɪt fˈʊl tˈɜːnz./
 
-> By Bott periodicity, C L one nine is the algebra of thirty two by thirty two real matrices, of dimension one thousand twenty four: twice five hundred twelve.
-
-/bˈaɪ bˈɑːt pˌiəɹɪˌɑːdˈɪsᵻɾi, sˈiː ˈɛl wˈʌn nˈaɪn ɪz ðɪ ˈældʒᵻbɹə ʌv θˈɜːɾi tˈuː baɪ θˈɜːɾi tˈuː ɹˈiːəl mˈeɪtɹɪsˌiːz, ʌv dᵻmˈɛnʃən wˈʌn θˈaʊzənd twˈɛnti fˈɔːɹ: twˈaɪs fˈaɪv hˈʌndɹɪd twˈɛlv./
 
 > In signature nine plus one, the volume element squares to plus one, so the real spinors split into Weyl halves, and Majorana Weyl spinors exist.
 

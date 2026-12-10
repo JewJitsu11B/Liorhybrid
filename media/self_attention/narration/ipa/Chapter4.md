@@ -73,17 +73,8 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɡɹˈeɪd zˈiəɹoʊ ɪz ðə skˈeɪlɚ, wˈʌn nˈʌmbɚ: ɐ sˈaɪz./
 
-> Grade one is the vectors, sigma one, sigma two and sigma three, the Pauli matrices: a direction in space.
 
-/ɡɹˈeɪd wˈʌn ɪz ðə vˈɛktɚz, sˈɪɡmə wˌʌn, sˈɪɡmə tˈuː ænd sˈɪɡmə θɹˈiː, ðə pˈɔːli mˈeɪtɹɪsˌiːz: ɐ dᵻɹˈɛkʃən ɪn spˈeɪs./
 
-> Grade two is the bivectors, products of two different vectors, such as sigma one sigma two: an oriented plane, which generates a rotation in that plane.
-
-/ɡɹˈeɪd tˈuː ɪz ðə baɪvˈɛktɚz, pɹˈɑːdʌkts ʌv tˈuː dˈɪfɹənt vˈɛktɚz, sˈʌtʃ ɐz sˈɪɡmə wˈʌn sˈɪɡmə tˈuː: ɐn ˈɔːɹiəntᵻd plˈeɪn, wˌɪtʃ dʒˈɛnɚɹˌeɪts ɐ ɹoʊtˈeɪʃən ɪn ðæt plˈeɪn./
-
-> Grade three is the pseudoscalar, sigma one sigma two sigma three: an oriented volume. Here it equals i times the identity, so it commutes with everything and squares to minus one. It is the phase.
-
-/ɡɹˈeɪd θɹˈiː ɪz ðə sˈuːdoʊskˌælɚ, sˈɪɡmə wˈʌn sˈɪɡmə tˈuː sˈɪɡmə θɹˈiː: ɐn ˈɔːɹiəntᵻd vˈɑːljuːm. hˈɪɹ ɪɾ ˈiːkwəlz ˈaɪ tˈaɪmz ðɪ aɪdˈɛntᵻɾi, sˌoʊ ɪt kəmjˈuːts wɪð ˈɛvɹɪθˌɪŋ ænd skwˈɛɹz tə mˈaɪnəs wˌʌn. ɪɾ ɪz ðə fˈeɪz./
 
 > One plus three plus three plus one is eight: exactly the eight real numbers in a two by two complex matrix. The grades are a complete sorting of the carrier.
 
@@ -93,45 +84,24 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /vˈɛktɚz skwˈɛɹ tə plˈʌs wˌʌn. baɪvˈɛktɚz skwˈɛɹ tə mˈaɪnəs wˌʌn, æz ɐ kwˈɔːɹɾɚ tˈɜːn twˈaɪs ɪz ɐ hˈæf tˈɜːn./
 
-> So the carrier's basis elements, e j, minus i times sigma j, are bivectors, not vectors: e one is minus sigma two sigma three, and so on round the cycle. They square to minus one and multiply like the quaternions.
-
-/sˌoʊ ðə kˈæɹiɚz bˈeɪsɪs ˈɛlɪmənts, ˈiː dʒˈeɪ, mˈaɪnəs ˈaɪ tˈaɪmz sˈɪɡmə dʒˈeɪ, ɑːɹ baɪvˈɛktɚz, nˌɑːt vˈɛktɚz: ˈiː wˈʌn ɪz mˈaɪnəs sˈɪɡmə tˈuː sˈɪɡmə θɹˈiː, ænd sˌoʊ ˌɔn ɹˈaʊnd ðə sˈaɪkəl. ðeɪ skwˈɛɹ tə mˈaɪnəs wˈʌn ænd mˌʌltɪplˈaɪ lˈaɪk ðə kwətˈɜːniənz./
 
 > Now write the current, J, with each complex coefficient Z a as x a plus i y a.
 
 /nˈaʊ ɹˈaɪt ðə kˈɜːɹənt, dʒˈeɪ, wɪð ˈiːtʃ kˈɑːmplɛks kˌoʊɪfˈɪʃənt zˈiː ɐ æz ˈɛks ɐ plˈʌs ˈaɪ wˈaɪ ˈeɪ./
 
-> Then J sorts itself by grade. The real part of Z zero is the scalar. The imaginary parts of Z one to Z three are a vector, because minus i times i sigma is sigma. The real parts of Z one to Z three are a bivector. And the imaginary part of Z zero is the pseudoscalar.
 
-/ðˈɛn dʒˈeɪ sˈɔːɹts ɪtsˈɛlf baɪ ɡɹˈeɪd. ðə ɹˈiːəl pˈɑːɹt ʌv zˈiː zˈiəɹoʊ ɪz ðə skˈeɪlɚ. ðɪ ɪmˈædʒɪnˌɛɹi pˈɑːɹts ʌv zˈiː wˈʌn tə zˈiː θɹˈiː ɑːɹ ɐ vˈɛktɚ, bɪkˈʌz mˈaɪnəs ˈaɪ tˈaɪmz ˈaɪ sˈɪɡmə ɪz sˈɪɡmə. ðə ɹˈiːəl pˈɑːɹts ʌv zˈiː wˈʌn tə zˈiː θɹˈiː ɑːɹ ɐ baɪvˈɛktɚ. ænd ðɪ ɪmˈædʒɪnˌɛɹi pˈɑːɹt ʌv zˈiː zˈiəɹoʊ ɪz ðə sˈuːdoʊskˌælɚ./
-
-> Grades are why a dot product loses information. The product of two vectors, a b, is a dot b, a scalar, plus a wedge b, a bivector: the plane they span and which way round, equal to i times the cross product, dotted into sigma.
-
-/ɡɹˈeɪdz ɑːɹ wˌaɪ ɐ dˈɑːt pɹˈɑːdʌkt lˈuːzᵻz ˌɪnfɚmˈeɪʃən. ðə pɹˈɑːdʌkt ʌv tˈuː vˈɛktɚz, ɐ bˈiː, ɪz ɐ dˈɑːt bˈiː, ɐ skˈeɪlɚ, plˈʌs ɐ wˈɛdʒ bˈiː, ɐ baɪvˈɛktɚ: ðə plˈeɪn ðeɪ spˈæn ænd wˌɪtʃ wˈeɪ ɹˈaʊnd, ˈiːkwəl tʊ ˈaɪ tˈaɪmz ðə kɹˈɔs pɹˈɑːdʌkt, dˈɑːɾᵻd ˌɪntʊ sˈɪɡmə./
 
 > Take a query and two keys at the same angle on either side of it. Their dot products with the query are equal, so attention scores them the same.
 
 /tˈeɪk ɐ kwˈiəɹi ænd tˈuː kˈiːz æt ðə sˈeɪm ˈæŋɡəl ˌɔn ˈiːðɚ sˈaɪd ʌv ɪt. ðɛɹ dˈɑːt pɹˈɑːdʌkts wɪððə kwˈiəɹi ɑːɹ ˈiːkwəl, sˌoʊ ɐtˈɛnʃən skˈɔːɹz ðˌɛm ðə sˈeɪm./
 
-> Their bivectors have opposite signs: one turns one way, the other turns back. The score keeps grade zero and throws the bivector away.
 
-/ðɛɹ baɪvˈɛktɚz hæv ˈɑːpəzˌɪt sˈaɪnz: wˈʌn tˈɜːnz wˈʌn wˈeɪ, ðɪ ˈʌðɚ tˈɜːnz bˈæk. ðə skˈɔːɹ kˈiːps ɡɹˈeɪd zˈiəɹoʊ ænd θɹˈoʊz ðə baɪvˈɛktɚɹ ɐwˈeɪ./
 
-> The dagger has a grade meaning too. It reverses the order of products, so it leaves the scalar and the vectors alone and flips the sign of the bivectors and the pseudoscalar.
-
-/ðə dˈæɡɚ hɐz ɐ ɡɹˈeɪd mˈiːnɪŋ tˈuː. ɪt ɹᵻvˈɜːsᵻz ðɪ ˈɔːɹdɚɹ ʌv pɹˈɑːdʌkts, sˌoʊ ɪt lˈiːvz ðə skˈeɪlɚ ænd ðə vˈɛktɚz ɐlˈoʊn ænd flˈɪps ðə sˈaɪn ʌvðə baɪvˈɛktɚz ænd ðə sˈuːdoʊskˌælɚ./
-
-> And the closure, J J dagger, equals its own dagger. So it has no bivector and no pseudoscalar: only grade zero and grade one. Four real numbers, t, x, y and z: a spacetime vector.
-
-/ænd ðə klˈoʊʒɚ, dʒˈeɪ dʒˈeɪ dˈæɡɚ, ˈiːkwəlz ɪts ˈoʊn dˈæɡɚ. sˌoʊ ɪt hɐz nˈoʊ baɪvˈɛktɚ ænd nˈoʊ sˈuːdoʊskˌælɚ: ˈoʊnli ɡɹˈeɪd zˈiəɹoʊ ænd ɡɹˈeɪd wˌʌn. fˈɔːɹ ɹˈiːəl nˈʌmbɚz, tˈiː, ˈɛks, wˈaɪ ænd zˈiː: ɐ spˈeɪstaɪm vˈɛktɚ./
 
 > Each readout reads grades. Born takes the trace: twice the scalar, t. Lorentz takes the determinant: t squared minus x squared minus y squared minus z squared, the light cone, built from grades zero and one.
 
 /ˈiːtʃ ɹˈiːdaʊt ɹˈiːdz ɡɹˈeɪdz. bˈɔːɹn tˈeɪks ðə tɹˈeɪs: twˈaɪs ðə skˈeɪlɚ, tˈiː. lˈɔːɹɛnts tˈeɪks ðə dɪtˈɜːmɪnənt: tˈiː skwˈɛɹd mˈaɪnəs ˈɛks skwˈɛɹd mˈaɪnəs wˈaɪ skwˈɛɹd mˈaɪnəs zˈiː skwˈɛɹd, ðə lˈaɪt kˈoʊn, bˈɪlt fɹʌm ɡɹˈeɪdz zˈiəɹoʊ ænd wˌʌn./
 
-> And Killing reads the generators of the transformations: the bivectors generate rotations, and i times a bivector, which is a vector, generates boosts. The Killing form gives them opposite signs. The next chapter counts those signs.
-
-/ænd kˈɪlɪŋ ɹˈiːdz ðə dʒˈɛnɚɹˌeɪɾɚz ʌvðə tɹænsfɔːɹmˈeɪʃənz: ðə baɪvˈɛktɚz dʒˈɛnɚɹˌeɪt ɹoʊtˈeɪʃənz, ænd ˈaɪ tˈaɪmz ɐ baɪvˈɛktɚ, wˌɪtʃ ɪz ɐ vˈɛktɚ, dʒˈɛnɚɹˌeɪts bˈuːsts. ðə kˈɪlɪŋ fˈɔːɹm ɡˈɪvz ðˌɛm ˈɑːpəzˌɪt sˈaɪnz. ðə nˈɛkst tʃˈæptɚ kˈaʊnts ðoʊz sˈaɪnz./
 
 > So a grade is the type of a number: a size, a direction, a rotation, a phase. A score that keeps only grade zero has thrown away the other three.
 

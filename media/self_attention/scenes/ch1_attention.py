@@ -73,7 +73,8 @@ class Chapter1(NarratedScene):
         with self.say("Each of the three is the token's row vector x, multiplied on the right by its own learned "
                       "matrix: W_Q for the query q, W_K for the key k, and W_V for the value v.",
                       spoken="Each of the three is the token's row vector, x, multiplied on the right by its own "
-                      "learned matrix: one for the query, one for the key, and one for the value.") as b:
+                      "learned matrix: the query, q, is x times W Q; the key, k, is x times W K; and the value, v, "
+                      "is x times W V.") as b:
             self.play(Write(eq), run_time=b.t(0.7))
 
         # --- score grid
@@ -92,8 +93,8 @@ class Chapter1(NarratedScene):
         dot = MathTex(r"\frac{q_i\cdot k_j}{\sqrt{d}}", color=FG, font_size=40).move_to((5.6, 2.75, 0))
         with self.say("The score of token i for token j is the dot product of query i with key j, divided by the "
                       "square root of d, the length of these vectors.",
-                      spoken="The score of token i for token j is the dot product of query i with key j, divided by "
-                      "the square root of d, the length of these vectors.") as b:
+                      spoken="The score of token i for token j is q i dot k j, the dot product of query i with key j, "
+                      "divided by the square root of d, the length of these vectors.") as b:
             self.play(FadeOut(eq), FadeIn(dot), run_time=b.t(0.25))
             self.play(FadeIn(rows), FadeIn(colsl), run_time=b.t(0.2))
             self.play(LaggedStart(*[FadeIn(c, scale=0.6) for c in grid], lag_ratio=0.02), run_time=b.t(0.45))
@@ -119,7 +120,7 @@ class Chapter1(NarratedScene):
         sums = VGroup(*[MathTex(r"\textstyle\sum = 1", color=DIM, font_size=26)
                         .next_to(grid[i * n + n - 1], RIGHT, buff=0.15) for i in range(n)])
         with self.say("Softmax turns each row of scores into weights that are positive and add up to one.",
-                      spoken="Soft max turns each row of scores into weights that are positive and add up to one.") as b:
+                      spoken="Soft max turns each row of scores into weights. Each weight, w i j, is e to the power of the score, s i j, divided by the sum, over every j prime up to i, of e to the s i j prime. So the weights are positive, and each row adds up to one.") as b:
             anims = []
             for i in range(n):
                 for j in range(i + 1):
@@ -133,7 +134,7 @@ class Chapter1(NarratedScene):
         ylab = MathTex(r"y_i=\sum_{j\le i} w_{ij}\,v_j", color=FG, font_size=38).move_to((4.4, -2.75, 0))
         with self.say("The output yᵢ for token i is a weighted sum: each value vⱼ, times its weight wᵢⱼ, added "
                       "up over every token j up to and including i.",
-                      spoken="The output for token i is a weighted sum: each value, v j, times its weight, w i j, "
+                      spoken="The output, y i, for token i is a weighted sum: each value, v j, times its weight, w i j, "
                       "added up over every token j up to and including i.") as b:
             hl = SurroundingRectangle(VGroup(*grid[i0 * n:(i0 + 1) * n]), color=C_V, buff=0.03)
             self.play(Create(hl), FadeOut(dot), FadeOut(keys), FadeIn(ylab), run_time=b.t(0.3))
@@ -192,7 +193,7 @@ class Chapter1(NarratedScene):
                       "product equals the dot product of the unrotated query with the key rotated by Rⱼ₋ᵢ alone. "
                       "Only the difference of the positions, the offset, survives.",
                       spoken="R i is the rotation for position i. Rotate the query by R i, and the key by R j. Their "
-                      "dot product equals the dot product of the unrotated query, with the key rotated by j minus i "
+                      "dot product equals the dot product of the unrotated query, with the key rotated by R of j minus i "
                       "alone. Only the difference of the positions, the offset, survives.") as b:
             self.play(Write(ident), run_time=b.t(0.35))
             shift = 3

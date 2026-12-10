@@ -116,8 +116,8 @@ class Chapter3(NarratedScene):
                       "matrix with four real "
                       "components. The score keeps one of them, the real part of the trace.",
                       spoken="Two: the rest of the product. Query and key are one type, as J and J prime are, and J "
-                      "prime is J dagger. The lift sends the query to J, and the transposed key to J prime, which is "
-                      "J dagger, so the score matrix goes to the "
+                      "prime is J dagger. The lift sends the query, Q, to J, and the transposed key, K transpose, to "
+                      "J prime, which is J dagger. So Q times K transpose goes to the "
                       "closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one "
                       "of them, the real part of the trace.") as b:
             self.play(FadeIn(h2), FadeIn(grid), FadeIn(jk), run_time=b.t(0.35))
@@ -133,8 +133,8 @@ class Chapter3(NarratedScene):
         with self.say("For two vectors a and b, the geometric product a b is the dot product, a number, plus the "
                       "wedge, a ∧ b: the plane the pair spans, with its sense of turning. Attention keeps the dot "
                       "and drops the wedge.",
-                      spoken="For two vectors, a and b, the geometric product, a b, is the dot product, a number, "
-                      "plus the wedge, a wedge b: the plane the pair spans, with its sense of turning. Attention "
+                      spoken="For two vectors, ay and b, the geometric product, ay b, is the dot product, ay dot b, a "
+                      "number, plus the wedge, ay wedge b: the plane the pair spans, with its sense of turning. Attention "
                       "keeps the dot, and drops the wedge.") as b:
             self.play(Create(aa), Create(bb), Write(gp), run_time=b.t(0.3))
             self.play(FadeIn(wedge), FadeIn(wl), run_time=b.t(0.3))
@@ -208,7 +208,10 @@ class Chapter3(NarratedScene):
         xl = MathTex(r"\Delta", color=DIM, font_size=34).next_to(axp.x_axis, RIGHT, buff=0.1)
         f6 = label("SymPy: F6", 15, DIM).move_to((0, -2.9, 0))
         with self.say("Five: phase. Softmax weights add as probabilities, never as amplitudes, so the interference "
-                      "term between two paths cannot occur.") as b:
+                      "term between two paths cannot occur.",
+                      spoken="Five: phase. Soft max weights add as probabilities, never as amplitudes, so the "
+                      "interference term between two paths, which depends on their phase difference, delta, cannot "
+                      "occur.") as b:
             self.play(FadeIn(h5), Create(axp), FadeIn(xl), run_time=b.t(0.2))
             self.play(Create(prob), FadeIn(lp), run_time=b.t(0.25))
             self.play(Create(amp), FadeIn(la), FadeIn(f6), run_time=b.t(0.35))

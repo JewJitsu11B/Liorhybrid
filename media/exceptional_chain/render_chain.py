@@ -673,7 +673,7 @@ def frame(t):
 ORDER = ["title", "cube", "fold", "g2", "step", "f4in", "spread", "hold",
          "e6", "e7", "e8", "e8e8", "close", "cox", "coda"]
 NARR = dict(
-title="O, to G two, to F four, and on to E eight times E eight. The exceptional chain, read as root diagrams.",
+title="The octonions, to G two, to F four, and on to E eight times E eight. The exceptional chain, read as root diagrams.",
 cube="Start with the octonions. Their eight basis units sit at the corners of a cube, each labelled by three bits, "
      "and a Fano line is any three units whose bits cancel when combined. "
      "Take a long root: the step from the tip of one cube axis to the tip of another. "
@@ -720,6 +720,7 @@ e7="E six to E seven winds by four pi, two full turns, of spinor character. "
    "By the premises, decoherence begins here. "
    "The Higgs sits at the coset of E seven by E six, whose dimension is one hundred thirty three minus seventy eight: fifty five. "
    "Twenty eight is half of fifty six, the module that appears in the E eight branching. "
+   "Under G two and S P six, the one hundred thirty three splits into fourteen, seven times fourteen, and twenty one. "
    "The fine-structure constant is read at E seven, after electromagnetism separates from the weak interaction. "
    "The fifty six of E seven is pseudoreal.",
 e8="E seven to E eight winds by four pi again. "
@@ -728,6 +729,7 @@ e8="E seven to E eight winds by four pi again. "
    "Inside it sits spin sixteen, and two hundred forty eight splits as one hundred twenty plus one hundred twenty eight: "
    "the one hundred twenty is read geometrically, and the one hundred twenty eight spectrally. "
    "The one hundred twenty eight is real, and of one chirality. "
+   "Under G two and F four, the two hundred forty eight splits into fourteen, seven times twenty six, and fifty two. "
    "By the premises, confinement emerges here.",
 e8e8="E eight to E eight times E eight winds by four pi once more. "
      "Restrict both factors to the same G two, and every count doubles: "
@@ -750,12 +752,13 @@ cox="Now turn the projection plane once more, in eight dimensions, onto the Coxe
     "The colours still mark where each root sat on the G two hexagram.",
 coda="The three readouts follow the chain. The inverse fine-structure constant at zero energy runs forward along it, "
      "and its residuals add: one hundred thirty three, plus four, plus one over D I R. "
+     "Here D I R is twenty seven, plus one over the square root of two, plus one fourteenth, minus one over one hundred thirty three times sixty one. "
      "That gives one hundred thirty seven point zero three six, and the full digits on screen agree with the measured value within its uncertainty. "
      "At the Z mass the path runs backward, from E eight to G two, and the residuals subtract: "
      "one hundred twenty eight, minus one fourteenth, minus one part in fourteen thousand. "
      "That gives about one hundred twenty seven point nine three, within a fifth of a standard deviation of the measured value. "
-     "The Higgs mass is read at the coset of E seven by E six: the electroweak scale times twenty eight fifty-fifths, "
-     "with a G two residual subtracted. "
+     "The Higgs mass is read at the coset of E seven by E six: the electroweak scale, two hundred forty six point two two giga electron volts, "
+     "times twenty eight fifty-fifths, minus fourteen times the square root of two, divided by one hundred, a G two residual. "
      "That gives one hundred twenty five point one five giga electron volts, within half a standard deviation of the measured value. "
      "By the premises, the strong CP angle stays zero, fixed at G two and carried forward. "
      "With the quark masses as static positive readings, the physical angle, theta bar, is zero, and the quark mixing phase survives.",
@@ -773,6 +776,12 @@ SECTION_NAMES = {"title": "Title", "cube": "The cube and the octonions", "fold":
 
 # spoken form -> caption form (applied in order)
 CAPTION_SUBS = [
+    ("twenty seven, plus one over the square root of two, plus one fourteenth, minus one over one hundred thirty three times sixty one",
+     "27 + 1/\u221a2 + 1/14 \u2212 1/(133\u00b761)"),
+    ("two hundred forty six point two two giga electron volts", "246.22 GeV"),
+    ("fourteen, seven times fourteen, and twenty one", "(14,1) \u2295 (7,14) \u2295 (1,21)"),
+    ("fourteen, seven times twenty six, and fifty two", "(14,1) \u2295 (7,26) \u2295 (1,52)"),
+    ("G two and S P six", "G\u2082 \u00d7 Sp(6)"), ("G two and F four", "G\u2082 \u00d7 F\u2084"),
     ("one hundred thirty seven point zero three six", "137.036"),
     ("one hundred twenty seven point nine three", "127.93"),
     ("one hundred twenty five point one five giga electron volts", "125.15 GeV"),
@@ -784,7 +793,7 @@ CAPTION_SUBS = [
     ("twenty eight fifty-fifths", "28/55"), ("by two pi", "by 2\u03c0"), ("by pi", "by \u03c0"),
     ("six, plus thirty six, plus six: all forty eight", "6 + 36 + 6 = 48"),
     ("forty five degree angle", "45\u00b0 angle"), ("theta bar", "\u03b8\u0304"), ("theta,", "\u03b8,"),
-    ("O, to G two, to F four, and on to E eight times E eight.", "O \u2192 G\u2082 \u2192 F\u2084 \u2192 \u2026 \u2192 E\u2088 \u00d7 E\u2088."),
+    ("The octonions, to G two, to F four, and on to E eight times E eight.", "O \u2192 G\u2082 \u2192 F\u2084 \u2192 \u2026 \u2192 E\u2088 \u00d7 E\u2088."),
     ("E eight times E eight", "E\u2088 \u00d7 E\u2088"), ("C L one eight", "C\u2113(1,8)"), ("C L one nine", "C\u2113(1,9)"),
     ("thirty two by thirty two", "32 \u00d7 32"), ("one thousand twenty four", "1024"), ("five hundred twelve", "512"),
     ("nine plus one", "9 + 1"), ("Majorana Weyl", "Majorana\u2013Weyl"),

@@ -89,9 +89,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˌoʊ ðə kˈɔːzəl stɹˈʌktʃɚɹ ɪz ðə sˈeɪm ɪn ˈɛvɹi fɹˈeɪm, ænd ɪt kæn biː ɹˈɛd fɹʌmðə fˈɔːɹm ɪtsˈɛlf./
 
-> The real Killing form has three negative directions and three positive ones. The rotations, i times each Pauli matrix, give minus sixteen. The boosts, the Pauli matrices themselves, give plus sixteen.
-
-/ðə ɹˈiːəl kˈɪlɪŋ fˈɔːɹm hɐz θɹˈiː nˈɛɡətˌɪv dᵻɹˈɛkʃənz ænd θɹˈiː pˈɑːzᵻtˌɪv wˌʌnz. ðə ɹoʊtˈeɪʃənz, ˈaɪ tˈaɪmz ˈiːtʃ pˈɔːli mˈeɪtɹɪks, ɡˈɪv mˈaɪnəs sˈɪkstiːn. ðə bˈuːsts, ðə pˈɔːli mˈeɪtɹɪsˌiːz ðɛmsˈɛlvz, ɡˈɪv plˈʌs sˈɪkstiːn./
 
 > One identity ties the three together. The determinant of X equals a quarter of the square of its trace, plus one eighth of the Killing form of i X with itself. The first term is t squared, from the Born reading. The Killing term is minus the squared length of the space part.
 

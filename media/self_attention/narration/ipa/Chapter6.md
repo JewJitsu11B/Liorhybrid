@@ -105,9 +105,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɹˈaɪt pˈiː ʌv ɡˈæmə fɚðə tɹˈænspɔːɹt ɐlˈɔŋ ɐ pˈæθ, ɡˈæmə. wˌɛn tɹˈænspɔːɹts duːnˌɑːt kəmjˈuːt, pˈæθ wˈʌn ænd ðˈɛn pˈæθ tˈuː dˈɪfɚz fɹʌm pˈæθ tˈuː ænd ðˈɛn pˈæθ wˌʌn. ˈɔːɹdɚ mˈæɾɚz./
 
-> The same past events, carried in two causal orders, arrive as different carriers.
-
-/ðə sˈeɪm pˈæst ᵻvˈɛnts, kˈæɹid ɪn tˈuː kˈɔːzəl ˈɔːɹdɚz, ɚɹˈaɪv æz dˈɪfɹənt kˈæɹɪɹz./
 
 > In a state space model like Mamba, the transition matrices are diagonal, and diagonal matrices multiply entry by entry, so a times b equals b times a: the product does not depend on the order.
 

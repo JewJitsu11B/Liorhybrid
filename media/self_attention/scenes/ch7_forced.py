@@ -32,8 +32,9 @@ class Chapter7(NarratedScene):
         with self.say("In attention, the nonlinearity is softmax: each weight wᵢⱼ is the exponential of its score, "
                       "divided by the sum of the exponentials across the row. It works, but it is a choice: sigmoid, "
                       "ReLU and linear attention are all in use.",
-                      spoken="In attention, the nonlinearity is soft max: each weight is the exponential of its "
-                      "score, divided by the sum of the exponentials across the row. It works, but it is a choice: "
+                      spoken="In attention, the nonlinearity is soft max: each weight, w i j, is e to the power of "
+                      "its score, s i j, divided by the sum, over j prime across the row, of e to the s i j prime. "
+                      "It works, but it is a choice: "
                       "sigmoid, rel you, and linear attention are all in use.") as b:
             self.play(Write(sm), run_time=b.t(0.4))
             self.play(FadeIn(alts), FadeIn(chosen), run_time=b.t(0.4))
@@ -52,7 +53,8 @@ class Chapter7(NarratedScene):
                       "this action: there are none, only zero. The quadratic ones form a single line: every one is a "
                       "multiple of c(J) = J J†, the carrier times its own conjugate transpose. That is the closure.",
                       spoken="Here it is forced. Let the group K, S L two C times U two, act on the carrier, J, by "
-                      "G, J, U dagger, and on a Hermitian matrix, X, by G, X, G dagger. The linear maps from carriers "
+                      "G times J times U dagger, and on a Hermitian matrix, X, by G times X times G dagger. The linear "
+                      "maps from carriers "
                       "to Hermitian matrices that respect this action: there are none, only zero. The quadratic ones "
                       "form a single line: every one is a multiple of c of J, equals J times J dagger, the carrier "
                       "times its own conjugate transpose. That is the closure.") as b:

@@ -131,9 +131,10 @@ class Chapter0(NarratedScene):
         with self.say("At each event x, the source current, J of x, has four complex components, one for each basis "
                       "element. Each component mixes a decaying part, e to the minus H over tau, with an oscillating "
                       "part, e to the i S over h bar, and the two weights add up to one.",
-                      spoken="At each event, x, the source current, J of x, has four complex components, one for "
-                      "each basis element. Each component mixes a decaying part, e to the minus H over tau, with an "
-                      "oscillating part, e to the i S over h bar, and the two weights add up to one.") as b:
+                      spoken="At each event, x, the source current, J of x, is a sum of four complex components, Z zero to Z "
+                      "three, each times its basis element, e zero to e three. Each component mixes a decaying part, e "
+                      "to the minus H over tau, with weight A, and an oscillating part, e to the i S over h bar, with "
+                      "weight B, and the two weights, A and B, add up to one.") as b:
             self.play(FadeIn(h2), run_time=b.t(0.15))
             self.play(Write(cur), run_time=b.t(0.6))
         self.clear_all([title])
@@ -157,10 +158,10 @@ class Chapter0(NarratedScene):
                       "source, minus one minus alpha times the whole causal past: every past carrier, weighed by a "
                       "history kernel in proper time, coupled across slots, transported through spacetime to the "
                       "present, and acted on in its internal channel.",
-                      spoken="The causal accumulation law, cal, says what arrives at an event. Alpha times the "
-                      "present source, minus, one minus alpha, times the whole causal past: every past carrier, "
-                      "weighed by a history kernel in proper time, coupled across slots, transported through "
-                      "spacetime to the present, and acted on in its internal channel.") as b:
+                      spoken="The causal accumulation law, C A L, says what arrives at an event, T of x. It is alpha times the"
+                      " present source, J of x, minus, one minus alpha, times an integral over the causal past of x: "
+                      "every past carrier, J of x prime, weighed by a history kernel in proper time, coupled across "
+                      "slots, transported through spacetime to the present, and acted on in its internal channel.") as b:
             self.play(FadeIn(h3), run_time=b.t(0.1))
             self.play(Write(cal), run_time=b.t(0.4))
             self.play(LaggedStart(*[FadeIn(x) for x in tags], lag_ratio=0.3), FadeIn(idx), run_time=b.t(0.4))
@@ -170,10 +171,10 @@ class Chapter0(NarratedScene):
         with self.say("One alpha. Alpha is two theta over pi, with theta a phase angle. Alpha equal to one is "
                       "excluded, and Schrödinger's equation emerges as alpha approaches one from below. The weight "
                       "and the order of the accumulation integral are the same parameter: there is no second weight.",
-                      spoken="One alpha. Alpha is two theta over pi, with theta a phase angle. Alpha equal to one is "
-                      "excluded, and Schrödinger's equation emerges as alpha approaches one from below. The weight, "
-                      "and the order of the accumulation integral, are the same parameter: there is no second "
-                      "weight.") as b:
+                      spoken="One alpha. Alpha is two theta over pi, with theta a phase angle, so alpha runs from zero to two."
+                      " Alpha equal to one is excluded, and Schrödinger's equation emerges as alpha approaches one from"
+                      " below. The weight, and the order of the accumulation integral, are the same parameter: there is"
+                      " no second weight.") as b:
             self.play(Write(alpha), run_time=b.t(0.35))
             self.play(FadeIn(al2), run_time=b.t(0.3))
         self.clear_all([title])
@@ -205,7 +206,11 @@ class Chapter0(NarratedScene):
                       color=FG, font_size=38).move_to((0, 2.05, 0))
         head2, rows2 = table(LIFT, ("standard attention", "lifted (CAL)"), [3.9, 8.6], [DIM, FG], top=1.1, row_h=0.54)
         with self.say("Now set standard attention beside it. Each output is a softmax-weighted sum of values, over the "
-                      "tokens up to i, weighted by the scaled dot product of a query and a key.") as b:
+                      "tokens up to i, weighted by the scaled dot product of a query and a key.",
+                      spoken="Now set standard attention beside it. The output, y i, is a sum over every token j up "
+                      "to i. Each term is a value, W V times x j, weighted by soft max over j of the dot product of "
+                      "the query, W Q times x i, with the key, W K times x j, scaled by one over the square root of "
+                      "d.") as b:
             self.play(FadeIn(h5), Write(att), run_time=b.t(0.6))
             self.play(FadeIn(head2), run_time=b.t(0.2))
         lift_spoken = [
@@ -246,7 +251,11 @@ class Chapter0(NarratedScene):
         forced = label("forced, not chosen: no equivariant linear map exists; one quadratic map does, up to scale", 20, DIM).move_to((0, -2.0, 0))
         with self.say("From that closure come three readouts: Born from the trace, Lorentz from the determinant, and "
                       "Killing from the Lie algebra. And the closure itself is forced, not chosen: no linear map "
-                      "respects the symmetries, and exactly one quadratic map does, up to scale.") as b:
+                      "respects the symmetries, and exactly one quadratic map does, up to scale.",
+                      spoken="The closure, c of J, is J times J dagger, a two by two Hermitian matrix. From that closure come "
+                      "three readouts: Born from the trace, Lorentz from the determinant, and Killing from the Lie "
+                      "algebra. And the closure itself is forced, not chosen: no linear map respects the symmetries, "
+                      "and exactly one quadratic map does, up to scale.") as b:
             self.play(FadeIn(h6), Write(top), run_time=b.t(0.3))
             self.play(LaggedStart(*[FadeIn(VGroup(ln, r)) for ln, r in zip(lines, reads)], lag_ratio=0.3), run_time=b.t(0.35))
             self.play(FadeIn(forced), run_time=b.t(0.2))

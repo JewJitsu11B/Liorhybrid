@@ -76,8 +76,8 @@ class Chapter2(NarratedScene):
         with self.say("State-space models such as S4 and Mamba keep a fixed-size state and update it at every step: "
                       "the new state is a transition matrix times the old one, plus a term from the new input.",
                       spoken="State-space models such as S four and Mamba keep a fixed-size state and update it at "
-                             "every step: the new state is a transition matrix times the old one, plus a term from "
-                             "the new input.") as b:
+                             "every step: the new state, h, is the transition matrix, A, times the old state, plus "
+                             "the matrix B times the new input, x, and the output is read out as C times h.") as b:
             show(2, 0.5, b)
         diag = SurroundingRectangle(rows[2][4], color=PEACH, buff=0.06)
         with self.say("In Mamba the transition matrices are diagonal, so they commute. The order in which they are "
@@ -108,10 +108,16 @@ class Chapter2(NarratedScene):
                       spoken="Lorentz Net and other Lorentz-group networks score with the Minkowski product: one "
                              "plus sign and three minus signs.") as b:
             show(6, 0.5, b)
-        with self.say("Gauge-equivariant networks carry features across a surface by parallel transport.") as b:
+        with self.say("Gauge-equivariant networks carry features across a surface by parallel transport.",
+                      spoken="Gauge equivariant networks carry features across a surface by parallel transport.") as b:
             show(7, 0.5, b)
         with self.say("Each of these keeps one part of the structure. None keeps all of it at once: a causal past, "
-                      "a non-abelian transport, an indefinite form, and readouts forced by the algebra.") as b:
+                      "a non-abelian transport, an indefinite form, and readouts forced by the algebra.",
+                      spoken="Each of these keeps one part of the structure. None keeps all of it at once: a causal "
+                      "past, a non-abelian transport, an indefinite form, and readouts forced by the algebra. The "
+                      "last row is the lift: the past is carried by a transport, P from x prime to x, in S L two C; "
+                      "the closure is read by the trace, the determinant, and the Killing form, kappa; and the steps "
+                      "do not commute, because of curvature and holonomy.") as b:
             show(8, 0.3, b)
             self.play(FadeIn(row_box(9, BUTTER, 3)), rows[8].animate.set_color(BUTTER), run_time=b.t(0.3))
         self.wait(0.6)

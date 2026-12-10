@@ -41,6 +41,16 @@ LEXICON: dict[str, str] = {
     "quaternions": "kwətˈɜːniənz", "quaternion": "kwətˈɜːniən",
     "biquaternions": "bˌaɪkwətˈɜːniənz", "biquaternion": "bˌaɪkwətˈɜːniən",
     "biquaternionic": "bˌaɪkwətˌɜːniˈɑːnɪk",
+    "ay": "ˈeɪ",                       # the letter A as a variable ("a" alone is read as the article)
+    "carriers": "kˈæɹiɚz",
+    "nonlinearity": "nˌɑːnlɪniˈæɹᵻɾi", "linearity": "lˌɪniˈæɹᵻɾi", "linear": "lˈɪniɚ",
+    "Schrödinger's": "ʃɹˈoʊdɪŋɚz", "Schrödinger": "ʃɹˈoʊdɪŋɚ",
+    "Pauli": "pˈaʊli",
+    "pseudoscalar": "sˌuːdoʊskˈeɪlɚ",
+    "bivector": "bˈaɪvɛktɚ", "bivectors": "bˈaɪvɛktɚz",
+    "equivariant": "ˌiːkwɪvˈɛɹiənt", "Equivariant": "ˌiːkwɪvˈɛɹiənt",
+    "interference": "ˌɪntɚfˈɪɹəns",
+    "gluon": "ɡlˈuːɑːn", "disc's": "dˈɪsks", "periodicity": "pˌɪɹiədˈɪsᵻɾi",
     "adjugate": "ˈædʒʊɡət",
     "Majorana": "mˌaɪɚɹˈɑːnə", "Bott": "bˈɑːt", "Clifford": "klˈɪfɚd",
     "wind": "wˈaɪnd", "winds": "wˈaɪndz", "winding": "wˈaɪndɪŋ", "windings": "wˈaɪndɪŋz",
@@ -135,7 +145,8 @@ class Narrator:
             return re.sub(r"\s+", " ", chunk).strip()
         lead = re.match(r"^\s*([,.;:?!]*)", chunk)
         head = lead.group(1) if lead else ""
-        body = " ".join("".join(s) for s in self.voice.phonemize(chunk)).strip()
+        rest = chunk[lead.end():] if lead else chunk     # leading punctuation is kept as a pause, never read aloud
+        body = " ".join("".join(s) for s in self.voice.phonemize(rest)).strip()
         return (head + " " + body) if head and not body.startswith(head) else body
 
     def _before(self, chunk: str, nxt: str) -> str:

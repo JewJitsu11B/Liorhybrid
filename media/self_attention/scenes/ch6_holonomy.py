@@ -89,7 +89,7 @@ class Chapter6(NarratedScene):
         with self.say("That is why only the offset survives: rotating the query by Rᵢ and the key by Rⱼ scores the "
                       "same as rotating only the key, by Rⱼ₋ᵢ. The route between two positions leaves no trace.",
                       spoken="That is why only the offset survives: rotating the query by R i, and the key by R j, "
-                      "scores the same as rotating only the key, by j minus i. The route between two positions "
+                      "scores the same as rotating only the key, by R of j minus i. The route between two positions "
                       "leaves no trace.") as b:
             self.play(Write(ident), run_time=b.t(0.5))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
@@ -155,8 +155,9 @@ class Chapter6(NarratedScene):
                       "plus i times the field strength F times the area enclosed. The sum on screen counts the area "
                       "in both orientations, which is why it carries a half.",
                       spoken="Around a small loop, the disagreement is curvature. The carrier comes back multiplied "
-                      "by one, plus i times the field strength, F, times the area enclosed. The sum on screen counts "
-                      "the area in both orientations, which is why it carries a half.") as b:
+                      "by one, plus one half, times the imaginary unit i, times the field strength, F mu nu, times "
+                      "the small area, delta sigma mu nu, summed over mu and nu. The sum counts the area in both "
+                      "orientations, which is why it carries a half.") as b:
             self.play(Create(sq), FadeIn(area), FadeIn(da), run_time=b.t(0.35))
             self.play(FadeIn(db), Write(curv), FadeIn(tl), run_time=b.t(0.4))
             self.play(FadeIn(cite), run_time=b.t(0.15))
@@ -234,8 +235,8 @@ class Chapter6(NarratedScene):
                       "matrices multiply entry by entry, so diag(a) diag(b) equals diag(b) diag(a): the product "
                       "does not depend on the order.",
                       spoken="In a state space model like Mamba, the transition matrices are diagonal, and diagonal "
-                      "matrices multiply entry by entry, so a times b equals b times a: the product does not depend "
-                      "on the order.") as b:
+                      "matrices multiply entry by entry, so the diagonal of ay, times the diagonal of b, equals the "
+                      "diagonal of b, times the diagonal of ay: the product does not depend on the order.") as b:
             self.play(Write(diag), run_time=b.t(0.45))
             self.play(FadeIn(mamba), FadeIn(refs), run_time=b.t(0.3))
         rec = label("order recorded in the transport, not in an index", 26, CONE).move_to((0, -1.2, 0))
@@ -258,7 +259,7 @@ class Chapter6(NarratedScene):
                       "path, it becomes P J J† P†, so the state is the accumulated, transported closure, not a cache "
                       "of tokens.",
                       spoken="And it is stateful. The closure, J times J dagger, re-enters the law as the current. "
-                      "Carried along a path, it becomes P, times J J dagger, times P dagger, so the state is the "
+                      "Carried along a path, it becomes P times J times J dagger times P dagger, so the state is the "
                       "accumulated, transported closure, not a cache of tokens.") as b:
             self.play(FadeIn(cache), FadeIn(cl), run_time=b.t(0.15))
             self.play(Write(clos), run_time=b.t(0.3))

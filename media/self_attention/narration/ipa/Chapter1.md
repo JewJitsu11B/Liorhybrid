@@ -88,9 +88,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðɪ ˈaʊtpʊt fɔːɹ tˈoʊkən ˈaɪ ɪz ɐ wˈeɪɾᵻd sˈʌm: ˈiːtʃ vˈæljuː, vˈiː dʒˈeɪ, tˈaɪmz ɪts wˈeɪt, dˈʌbəljˌuː ˈaɪ dʒˈeɪ, ˈædᵻd ˌʌp ˌoʊvɚɹ ˈɛvɹi tˈoʊkən dʒˈeɪ ˌʌp tʊ ænd ɪŋklˈuːdɪŋ ˈaɪ./
 
-> As the text grows, the keys and values are kept in a cache. The memory is a list that grows with the context.
-
-/æz ðə tˈɛkst ɡɹˈoʊz, ðə kˈiːz ænd vˈæljuːz ɑːɹ kˈɛpt ɪn ɐ kˈæʃ. ðə mˈɛmɚɹiʲ ɪz ɐ lˈɪst ðæt ɡɹˈoʊz wɪððə kˈɑːntɛkst./
 
 > Position enters through rotary encoding: each two-dimensional slice of the query and the key is rotated by an angle proportional to its position.
 
@@ -100,6 +97,3 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ˈɑːɹ ˈaɪ ɪz ðə ɹoʊtˈeɪʃən fɔːɹ pəzˈɪʃən ˈaɪ. ɹoʊtˈeɪt ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ. ðɛɹ dˈɑːt pɹˈɑːdʌkt ˈiːkwəlz ðə dˈɑːt pɹˈɑːdʌkt ʌvðɪ ʌnɹoʊtˈeɪɾᵻd kwˈiəɹi, wɪððə kˈiː ɹoʊtˈeɪɾᵻd baɪ dʒˈeɪ mˈaɪnəs ˈaɪ ɐlˈoʊn. ˈoʊnli ðə dˈɪfɹəns ʌvðə pəzˈɪʃənz, ðɪ ˈɔfsɛt, sɚvˈaɪvz./
 
-> Keep that identity in mind. It is a statement about transport, and we will come back to it.
-
-/kˈiːp ðæt aɪdˈɛntᵻɾiʲ ɪn mˈaɪnd. ɪɾ ɪz ɐ stˈeɪtmənt ɐbˌaʊt tɹˈænspɔːɹt, ænd wiː wɪl kˈʌm bˈæk tʊ ɪt./

@@ -65,21 +65,12 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Chapter7
 
-> In attention, the nonlinearity is soft max: each weight is the exponential of its score, divided by the sum of the exponentials across the row. It works, but it is a choice: sigmoid, rel you, and linear attention are all in use.
 
-/ɪn ɐtˈɛnʃən, ðə nˌɑːnlɪnˈɪɹᵻɾi ɪz sˈɔft mˈæks: ˈiːtʃ wˈeɪt ɪz ðɪ ˌɛkspənˈɛnʃəl ʌv ɪts skˈɔːɹ, dᵻvˈaɪdᵻd baɪ ðə sˈʌm ʌvðɪ ˌɛkspənˈɛnʃəlz əkɹˌɑːs ðə ɹˈoʊ. ɪt wˈɜːks, bˌʌt ɪɾ ɪz ɐ tʃˈɔɪs: sˈɪɡmɔɪd, ɹˈɛl juː, ænd lˈɪnɪɹ ɐtˈɛnʃən ɑːɹ ˈɔːl ɪn jˈuːs./
-
-> Here it is forced. Let the group K, S L two C times U two, act on the carrier, J, by G, J, U dagger, and on a Hermitian matrix, X, by G, X, G dagger. The linear maps from carriers to Hermitian matrices that respect this action: there are none, only zero. The quadratic ones form a single line: every one is a multiple of c of J, equals J times J dagger, the carrier times its own conjugate transpose. That is the closure.
-
-/hˈɪɹ ɪɾ ɪz fˈɔːɹst. lˈɛt ðə ɡɹˈuːp kˈeɪ, ˈɛs ˈɛl tˈuː sˈiː tˈaɪmz jˈuː tˈuː, ˈækt ɔnðə kˈæɹiɚ, dʒˈeɪ, baɪ dʒˈiː, dʒˈeɪ, jˈuː dˈæɡɚ, ænd ˈɔn ɐ hɚmˈɪʃən mˈeɪtɹɪks, ˈɛks, baɪ dʒˈiː, ˈɛks, dʒˈiː dˈæɡɚ. ðə lˈɪnɪɹ mˈæps fɹʌm kˈæɹɪɹz tuː hɚmˈɪʃən mˈeɪtɹɪsˌiːz ðæt ɹᵻspˈɛkt ðɪs ˈækʃən: ðɛɹˌɑːɹ nˈʌn, ˈoʊnli zˈiəɹoʊ. ðə kwɑːdɹˈæɾɪk wˈʌnz fˈɔːɹm ɐ sˈɪŋɡəl lˈaɪn: ˈɛvɹi wˈʌn ɪz ɐ mˌʌltɪpəl ʌv sˈiː ʌv dʒˈeɪ, ˈiːkwəlz dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ðə kˈæɹiɚ tˈaɪmz ɪts ˈoʊn kˈɑːndʒuːɡˌeɪt tɹænspˈoʊz. ðæt ɪz ðə klˈoʊʒɚ./
 
 > From the closure come three readouts: Born from its trace, Lorentz from its determinant, and Killing from kappa, the trace of ad times ad: the Lie bracket applied twice.
 
 /fɹʌmðə klˈoʊʒɚ kˈʌm θɹˈiː ɹˈiːdaʊts: bˈɔːɹn fɹʌm ɪts tɹˈeɪs, lˈɔːɹɛnts fɹʌm ɪts dɪtˈɜːmɪnənt, ænd kˈɪlɪŋ fɹʌm kˈæpə, ðə tɹˈeɪs ʌv ˈæd tˈaɪmz ˈæd: ðə lˈiː bɹˈækɪt ɐplˈaɪd twˈaɪs./
 
-> Real convex scores obey the classical bound of two in the C H S H test. The joint closure of two carriers reaches two times the square root of two.
-
-/ɹˈiːəl kɑːnvˈɛks skˈɔːɹz oʊbˈeɪ ðə klˈæsɪkəl bˈaʊnd ʌv tˈuː ɪnðə sˈiː ˈeɪtʃ ˈɛs ˈeɪtʃ tˈɛst. ðə dʒˈɔɪnt klˈoʊʒɚɹ ʌv tˈuː kˈæɹɪɹz ɹˈiːtʃᵻz tˈuː tˈaɪmz ðə skwˈɛɹ ɹˈuːt ʌv tˈuː./
 
 > So, once more: dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
 
