@@ -18,6 +18,23 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | biquaternions | /bˌaɪkwətˈɜːniənz/ |
 | biquaternion | /bˌaɪkwətˈɜːniən/ |
 | biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
+| ay | /ˈeɪ/ |
+| carriers | /kˈæɹiɚz/ |
+| nonlinearity | /nˌɑːnlɪniˈæɹᵻɾi/ |
+| linearity | /lˌɪniˈæɹᵻɾi/ |
+| linear | /lˈɪniɚ/ |
+| Schrödinger's | /ʃɹˈoʊdɪŋɚz/ |
+| Schrödinger | /ʃɹˈoʊdɪŋɚ/ |
+| Pauli | /pˈaʊli/ |
+| pseudoscalar | /sˌuːdoʊskˈeɪlɚ/ |
+| bivector | /bˈaɪvɛktɚ/ |
+| bivectors | /bˈaɪvɛktɚz/ |
+| equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| Equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| interference | /ˌɪntɚfˈɪɹəns/ |
+| gluon | /ɡlˈuːɑːn/ |
+| disc's | /dˈɪsks/ |
+| periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
 | adjugate | /ˈædʒʊɡət/ |
 | Majorana | /mˌaɪɚɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
@@ -73,9 +90,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɐ lˈaɪn hɐz nˈoʊ lˈuːps ðæt kænˈɑːt biː ʃɹˈʌŋk, ænd ðə kənˈɛkʃən hɐz nˈoʊ kˈɜːvətʃɚ, sˌoʊ ˈɛvɹi lˈuːp bɹˈɪŋz ðə vˈɛktɚ bˈæk ʌntʃˈeɪndʒd./
 
-> That is why only the offset survives: rotating the query by R i, and the key by R j, scores the same as rotating only the key, by j minus i. The route between two positions leaves no trace.
+> That is why only the offset survives: rotating the query by R i, and the key by R j, scores the same as rotating only the key, by R of j minus i. The route between two positions leaves no trace.
 
-/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz: ɹoʊtˈeɪɾɪŋ ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ, skˈɔːɹz ðə sˈeɪm æz ɹoʊtˈeɪɾɪŋ ˈoʊnli ðə kˈiː, baɪ dʒˈeɪ mˈaɪnəs ˈaɪ. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
+/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz: ɹoʊtˈeɪɾɪŋ ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ, skˈɔːɹz ðə sˈeɪm æz ɹoʊtˈeɪɾɪŋ ˈoʊnli ðə kˈiː, baɪ ˈɑːɹ ʌv dʒˈeɪ mˈaɪnəs ˈaɪ. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
 
 > In the lift, the past is not a line. It is the causal past of an event, x, written J minus of x: every event that can send a signal to x.
 
@@ -89,9 +106,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /tˈuː ɹˈaʊts fɹʌmðə sˈeɪm pˈæst ᵻvˈɛnt kæn dˌɪsɐɡɹˈiː./
 
-> Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, plus i times the field strength, F, times the area enclosed. The sum on screen counts the area in both orientations, which is why it carries a half.
+> Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, plus one half, times the imaginary unit i, times the field strength, F mu nu, times the small area, delta sigma mu nu, summed over mu and nu. The sum counts the area in both orientations, which is why it carries a half.
 
-/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ. ðə kˈæɹiɚ kˈʌmz bˈæk mˌʌltɪplˈaɪd baɪ wˌʌn, plˈʌs ˈaɪ tˈaɪmz ðə fˈiːld stɹˈɛŋθ, ˈɛf, tˈaɪmz ðɪ ˈɛɹiə ɛŋklˈoʊzd. ðə sˈʌm ˌɔn skɹˈiːn kˈaʊnts ðɪ ˈɛɹiə ɪn bˈoʊθ ˌɔːɹiəntˈeɪʃənz, wˌɪtʃ ɪz wˌaɪ ɪt kˈæɹiz ɐ hˈæf./
+/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ. ðə kˈæɹiɚ kˈʌmz bˈæk mˌʌltɪplˈaɪd baɪ wˌʌn, plˈʌs wˈʌn hˈæf, tˈaɪmz ðɪ ɪmˈædʒɪnˌɛɹi jˈuːnɪt ˈaɪ, tˈaɪmz ðə fˈiːld stɹˈɛŋθ, ˈɛf mˈuː nˈuː, tˈaɪmz ðə smˈɔːl ˈɛɹiə, dˈɛltə sˈɪɡmə mˈuː nˈuː, sˈʌmd ˌoʊvɚ mˈuː ænd nˈuː. ðə sˈʌm kˈaʊnts ðɪ ˈɛɹiə ɪn bˈoʊθ ˌɔːɹiəntˈeɪʃənz, wˌɪtʃ ɪz wˌaɪ ɪt kˈæɹiz ɐ hˈæf./
 
 > Around a loop that cannot be shrunk, a difference can survive with no field on the path at all. That is the Aharonov Bohm effect.
 
@@ -105,15 +122,18 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɹˈaɪt pˈiː ʌv ɡˈæmə fɚðə tɹˈænspɔːɹt ɐlˈɔŋ ɐ pˈæθ, ɡˈæmə. wˌɛn tɹˈænspɔːɹts duːnˌɑːt kəmjˈuːt, pˈæθ wˈʌn ænd ðˈɛn pˈæθ tˈuː dˈɪfɚz fɹʌm pˈæθ tˈuː ænd ðˈɛn pˈæθ wˌʌn. ˈɔːɹdɚ mˈæɾɚz./
 
+> The same past events, carried in two causal orders, arrive as different carriers.
 
-> In a state space model like Mamba, the transition matrices are diagonal, and diagonal matrices multiply entry by entry, so a times b equals b times a: the product does not depend on the order.
+/ðə sˈeɪm pˈæst ᵻvˈɛnts, kˈæɹid ɪn tˈuː kˈɔːzəl ˈɔːɹdɚz, ɚɹˈaɪv æz dˈɪfɹənt kˈæɹiɚz./
 
-/ɪn ɐ stˈeɪt spˈeɪs mˈɑːdəl lˈaɪk mˈæmbə, ðə tɹænsˈɪʃən mˈeɪtɹɪsˌiːz ɑːɹ daɪˈæɡənəl, ænd daɪˈæɡənəl mˈeɪtɹɪsˌiːz mˌʌltɪplˈaɪ ˈɛntɹi baɪ ˈɛntɹi, sˌoʊ ɐ tˈaɪmz bˈiː ˈiːkwəlz bˈiː tˈaɪmz ˈeɪ: ðə pɹˈɑːdʌkt dʌznˌɑːt dᵻpˈɛnd ɔnðɪ ˈɔːɹdɚ./
+> In a state space model like Mamba, the transition matrices are diagonal, and diagonal matrices multiply entry by entry, so the diagonal of ay, times the diagonal of b, equals the diagonal of b, times the diagonal of ay: the product does not depend on the order.
+
+/ɪn ɐ stˈeɪt spˈeɪs mˈɑːdəl lˈaɪk mˈæmbə, ðə tɹænsˈɪʃən mˈeɪtɹɪsˌiːz ɑːɹ daɪˈæɡənəl, ænd daɪˈæɡənəl mˈeɪtɹɪsˌiːz mˌʌltɪplˈaɪ ˈɛntɹi baɪ ˈɛntɹi, sˌoʊ ðə daɪˈæɡənəl ʌv ˈeɪ, tˈaɪmz ðə daɪˈæɡənəl ʌv bˈiː, ˈiːkwəlz ðə daɪˈæɡənəl ʌv bˈiː, tˈaɪmz ðə daɪˈæɡənəl ʌv ˈeɪ: ðə pɹˈɑːdʌkt dʌznˌɑːt dᵻpˈɛnd ɔnðɪ ˈɔːɹdɚ./
 
 > So this memory records the order of events in the transport itself, not in an index.
 
 /sˌoʊ ðɪs mˈɛmɚɹi ɹˈɛkɚdz ðɪ ˈɔːɹdɚɹ ʌv ᵻvˈɛnts ɪnðə tɹˈænspɔːɹt ɪtsˈɛlf, nˌɑːt ɪn ɐn ˈɪndɛks./
 
-> And it is stateful. The closure, J times J dagger, re-enters the law as the current. Carried along a path, it becomes P, times J J dagger, times P dagger, so the state is the accumulated, transported closure, not a cache of tokens.
+> And it is stateful. The closure, J times J dagger, re-enters the law as the current. Carried along a path, it becomes P times J times J dagger times P dagger, so the state is the accumulated, transported closure, not a cache of tokens.
 
-/ænd ɪɾ ɪz stˈeɪtfəl. ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ɹˌiːˈɛntɚz ðə lˈɔː æz ðə kˈɜːɹənt. kˈæɹid ɐlˈɔŋ ɐ pˈæθ, ɪt bɪkˌʌmz pˈiː, tˈaɪmz dʒˈeɪ dʒˈeɪ dˈæɡɚ, tˈaɪmz pˈiː dˈæɡɚ, sˌoʊ ðə stˈeɪt ɪz ðɪ ɐkjˈuːmjʊlˌeɪɾᵻd, tɹænspˈɔːɹɾᵻd klˈoʊʒɚ, nˌɑːɾə kˈæʃ ʌv tˈoʊkənz./
+/ænd ɪɾ ɪz stˈeɪtfəl. ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ɹˌiːˈɛntɚz ðə lˈɔː æz ðə kˈɜːɹənt. kˈæɹid ɐlˈɔŋ ɐ pˈæθ, ɪt bɪkˌʌmz pˈiː tˈaɪmz dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ tˈaɪmz pˈiː dˈæɡɚ, sˌoʊ ðə stˈeɪt ɪz ðɪ ɐkjˈuːmjʊlˌeɪɾᵻd, tɹænspˈɔːɹɾᵻd klˈoʊʒɚ, nˌɑːɾə kˈæʃ ʌv tˈoʊkənz./
