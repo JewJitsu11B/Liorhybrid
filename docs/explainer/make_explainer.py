@@ -136,7 +136,7 @@ def on_page(c, doc):
     c.setFillColor(colors.HexColor("#666666"))
     c.setFont("Body-regular", 9)
     c.drawRightString(letter[0] - 0.75 * inch, letter[1] - 0.5 * inch,
-                      "Memory games: what we tested (draft, not for citation)")
+                      "Geometric memory and non-Markovian games (draft, not for citation)")
     c.drawCentredString(letter[0] / 2, 0.5 * inch, str(doc.page + PAGE_OFFSET))
     c.setFillColor(colors.Color(0.75, 0.2, 0.15, alpha=0.06))
     c.setFont("Body-bold", 110)
@@ -148,8 +148,17 @@ def on_page(c, doc):
 
 W = 7.0 * inch
 s = []
-s += [P(("Addendum: " if ADDENDUM else "") + "What Happens When Players Remember?", h1),
-      P("Testing the memory kernel on the games " + ("above" if ADDENDUM else "from <i>Rigorous Curiosity</i>"), sub),
+kicker = ParagraphStyle("kicker", parent=body, fontName="Body-bold", fontSize=9.5, leading=12,
+                        textColor=colors.HexColor("#b03a2e"), spaceAfter=4)
+s += [P(("ADDENDUM TO <i>RIGOROUS CURIOSITY</i>" if ADDENDUM else "A COMPANION TO <i>RIGOROUS CURIOSITY</i>") +
+        " &nbsp;&middot;&nbsp; DRAFT", kicker),
+      P("Geometric Memory and<br/>Non-Markovian Game Theory", h1),
+      P("What happens when players remember: testing the memory kernel on the games " +
+        ("above" if ADDENDUM else "from <i>Rigorous Curiosity</i>"), sub),
+      Spacer(1, 4),
+      P("<b>Non-Markovian</b>: the next move depends on the whole history, not only on the last round. "
+        "<b>Geometric memory</b>: history kept in the shape of the player's state, so the order of events can matter, "
+        "not only their total.", box),
       P("<b>DRAFT.</b> Results and wording may change. Written so that a curious 15-year-old can follow "
         "every step.", small), Spacer(1, 8)]
 
@@ -426,6 +435,8 @@ s += [KeepTogether([P("11. Words used", h2),
              ["Carrier", "The poster's player state: a 2-by-2 grid of complex numbers built from four channels"],
              ["Closure", "The carrier times its mirror image, J J-dagger. Every readout is taken from it"],
              ["Lie bracket", "AB minus BA: how much two operations fail to give the same result in either order"],
+             ["Non-Markovian", "The next move depends on the whole history, not only on the last round"],
+             ["Geometric memory", "History kept in the shape of the state, so the order of events can matter"],
              ["Twin", "An identical match with no shock, used for comparison"],
              ["Retraction", "Removing a shock after it has happened"]],
             [1.6 * inch, 5.4 * inch])]),
@@ -550,6 +561,6 @@ assert not missing, missing
 
 doc = SimpleDocTemplate(OUT, pagesize=letter, leftMargin=0.75 * inch, rightMargin=0.75 * inch,
                         topMargin=0.8 * inch, bottomMargin=0.8 * inch,
-                        title="Memory games: what we tested (DRAFT)", author="")
+                        title="Geometric Memory and Non-Markovian Game Theory (DRAFT)", author="")
 doc.build(s, onFirstPage=on_page, onLaterPages=on_page)
 print(OUT)

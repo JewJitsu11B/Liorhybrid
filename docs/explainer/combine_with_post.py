@@ -70,7 +70,7 @@ ADDN = [
     (2, "Further sources for claims in the post (pages 1-7)", "Further sources for claims in the post (pages 1-7)"),
 ]
 PARTS = [("Rigorous Curiosity (the post)", "An Unrepeatable Mission", POST),
-         ("Addendum (draft): What Happens When Players Remember?", "Addendum: What Happens When Players", ADDN)]
+         ("Addendum (draft): Geometric Memory and Non-Markovian Game Theory", "Geometric Memory and Non-Markovian", ADDN)]
 
 
 def stamp(width, height):
@@ -200,7 +200,7 @@ def main():
     out.set_page_label(0, 0, style="/r")
     out.set_page_label(1, len(out.pages) - 1, style="/D", start=1)
     out.page_mode = "/UseOutlines"
-    out.add_metadata({"/Title": "Rigorous Curiosity, with testing addendum and references (DRAFT)"})
+    out.add_metadata({"/Title": "Rigorous Curiosity, with addendum: Geometric Memory and Non-Markovian Game Theory (DRAFT)"})
     with open(OUT, "wb") as f:
         out.write(f)
     os.unlink(tmp)
