@@ -13,6 +13,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| wind | /wˈaɪnd/ |
+| winds | /wˈaɪndz/ |
+| winding | /wˈaɪndɪŋ/ |
+| windings | /wˈaɪndɪŋz/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -60,25 +64,25 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /tˈeɪk ðə fˈaɪv ɹᵻstɹˈɪkʃənz wˈʌn æɾə tˈaɪm./
 
-> One: the transpose. Over the real numbers the transpose is the adjoint. Over the complex numbers they part.
+> One: the transpose. J transpose flips a matrix across its diagonal. J dagger, the adjoint, flips it, and also takes the complex conjugate of every entry. Over the real numbers there is nothing to conjugate, so the two are equal. Over the complex numbers they part.
 
-/wˌʌn: ðə tɹænspˈoʊz. ˌoʊvɚ ðə ɹˈiːəl nˈʌmbɚz ðə tɹænspˈoʊz ɪz ðɪ ɐdʒˈɔɪnt. ˌoʊvɚ ðə kˈɑːmplɛks nˈʌmbɚz ðeɪ pˈɑːɹt./
+/wˌʌn: ðə tɹænspˈoʊz. dʒˈeɪ tɹænspˈoʊz flˈɪps ɐ mˈeɪtɹɪks əkɹˌɑːs ɪts daɪˈæɡənəl. dʒˈeɪ dˈæɡɚ, ðɪ ɐdʒˈɔɪnt, flˈɪps ɪt, ænd ˈɔːlsoʊ tˈeɪks ðə kˈɑːmplɛks kˈɑːndʒuːɡˌeɪt ʌv ˈɛvɹi ˈɛntɹi. ˌoʊvɚ ðə ɹˈiːəl nˈʌmbɚz ðɛɹ ɪz nˈʌθɪŋ tə kˈɑːndʒuːɡˌeɪt, sˌoʊ ðə tˈuː ɑːɹ ˈiːkwəl. ˌoʊvɚ ðə kˈɑːmplɛks nˈʌmbɚz ðeɪ pˈɑːɹt./
 
-> Multiply a complex matrix by its plain transpose, and the trace can be zero even when the matrix is not. With the conjugate transpose, the trace is zero only for the zero matrix.
+> Take J with first row one and i, and second row zero. Times its plain transpose, the corner entry is one, plus i squared, which is zero, and so is the whole product, though J is not. Times its adjoint, the corner entry is one, plus i times minus i: two. With the adjoint, the trace is the sum of the squared sizes of all the entries, so it is zero only when J is zero.
 
-/mˌʌltɪplˈaɪ ɐ kˈɑːmplɛks mˈeɪtɹɪks baɪ ɪts plˈeɪn tɹænspˈoʊz, ænd ðə tɹˈeɪs kæn biː zˈiəɹoʊ ˈiːvən wɛn ðə mˈeɪtɹɪks ɪz nˈɑːt. wɪððə kˈɑːndʒuːɡˌeɪt tɹænspˈoʊz, ðə tɹˈeɪs ɪz zˈiəɹoʊ ˈoʊnli fɚðə zˈiəɹoʊ mˈeɪtɹɪks./
+/tˈeɪk dʒˈeɪ wɪð fˈɜːst ɹˈoʊ wˈʌn ænd ˈaɪ, ænd sˈɛkənd ɹˈoʊ zˈiəɹoʊ. tˈaɪmz ɪts plˈeɪn tɹænspˈoʊz, ðə kˈɔːɹnɚɹ ˈɛntɹi ɪz wˌʌn, plˈʌs ˈaɪ skwˈɛɹd, wˌɪtʃ ɪz zˈiəɹoʊ, ænd sˌoʊ ɪz ðə hˈoʊl pɹˈɑːdʌkt, ðˌoʊ dʒˈeɪ ɪz nˈɑːt. tˈaɪmz ɪts ɐdʒˈɔɪnt, ðə kˈɔːɹnɚɹ ˈɛntɹi ɪz wˌʌn, plˈʌs ˈaɪ tˈaɪmz mˈaɪnəs ˈaɪ: tˈuː. wɪððɪ ɐdʒˈɔɪnt, ðə tɹˈeɪs ɪz ðə sˈʌm ʌvðə skwˈɛɹd sˈaɪzᵻz ʌv ˈɔːl ðɪ ˈɛntɹiz, sˌoʊ ɪɾ ɪz zˈiəɹoʊ ˈoʊnli wɛn dʒˈeɪ ɪz zˈiəɹoʊ./
 
-> So the transpose splits in two: the dagger for the closure, which gives Born, and the adjugate for the form, which gives Lorentz.
+> So the transpose splits in two. The adjoint gives the closure, J times J dagger, and its trace is the Born weight. The adjugate gives the form: J times its adjugate is the determinant of J, times the identity, and the determinant is the Lorentz interval.
 
-/sˌoʊ ðə tɹænspˈoʊz splˈɪts ɪn tˈuː: ðə dˈæɡɚ fɚðə klˈoʊʒɚ, wˌɪtʃ ɡˈɪvz bˈɔːɹn, ænd ðɪ ɐdʒˈuːɡeɪt fɚðə fˈɔːɹm, wˌɪtʃ ɡˈɪvz lˈɔːɹɛnts./
+/sˌoʊ ðə tɹænspˈoʊz splˈɪts ɪn tˈuː. ðɪ ɐdʒˈɔɪnt ɡˈɪvz ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ænd ɪts tɹˈeɪs ɪz ðə bˈɔːɹn wˈeɪt. ðɪ ˈædʒʊɡət ɡˈɪvz ðə fˈɔːɹm: dʒˈeɪ tˈaɪmz ɪts ˈædʒʊɡət ɪz ðə dɪtˈɜːmɪnənt ʌv dʒˈeɪ, tˈaɪmz ðɪ aɪdˈɛntᵻɾi, ænd ðə dɪtˈɜːmɪnənt ɪz ðə lˈɔːɹɛnts ˈɪntɚvəl./
 
-> Two: the rest of the product. The product of two carriers has eight real components, and the score keeps one.
+> Two: the rest of the product. Query and key are one type, as J and J are. The lift sends the query to J, and the transposed key to J dagger, so the score matrix goes to the closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one of them, the real part of the trace.
 
-/tˈuː: ðə ɹˈɛst ʌvðə pɹˈɑːdʌkt. ðə pɹˈɑːdʌkt ʌv tˈuː kˈæɹɪɹz hɐz ˈeɪt ɹˈiːəl kəmpˈoʊnənts, ænd ðə skˈɔːɹ kˈiːps wˌʌn./
+/tˈuː: ðə ɹˈɛst ʌvðə pɹˈɑːdʌkt. kwˈiəɹi ænd kˈiː ɑːɹ wˈʌn tˈaɪp, æz dʒˈeɪ ænd dʒˈeɪ ɑːɹ. ðə lˈɪft sˈɛndz ðə kwˈiəɹi tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ mˈeɪtɹɪks ɡoʊz tə ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ: ɐ hɚmˈɪʃən mˈeɪtɹɪks wɪð fˈɔːɹ ɹˈiːəl kəmpˈoʊnənts. ðə skˈɔːɹ kˈiːps wˈʌn ʌv ðˌɛm, ðə ɹˈiːəl pˈɑːɹt ʌvðə tɹˈeɪs./
 
-> For two vectors, the geometric product is the dot product plus the wedge: the plane of the pair, with its sense of turning. Attention keeps the dot and drops the wedge.
+> For two vectors, a and b, the geometric product, a b, is the dot product, a number, plus the wedge, a wedge b: the plane the pair spans, with its sense of turning. Attention keeps the dot, and drops the wedge.
 
-/fɔːɹ tˈuː vˈɛktɚz, ðə dʒˌiːoʊmˈɛtɹɪk pɹˈɑːdʌkt ɪz ðə dˈɑːt pɹˈɑːdʌkt plˈʌs ðə wˈɛdʒ: ðə plˈeɪn ʌvðə pˈɛɹ, wɪð ɪts sˈɛns ʌv tˈɜːnɪŋ. ɐtˈɛnʃən kˈiːps ðə dˈɑːt ænd dɹˈɑːps ðə wˈɛdʒ./
+/fɔːɹ tˈuː vˈɛktɚz, ɐ ænd bˈiː, ðə dʒˌiːoʊmˈɛtɹɪk pɹˈɑːdʌkt, ɐ bˈiː, ɪz ðə dˈɑːt pɹˈɑːdʌkt, ɐ nˈʌmbɚ, plˈʌs ðə wˈɛdʒ, ɐ wˈɛdʒ bˈiː: ðə plˈeɪn ðə pˈɛɹ spˈænz, wɪð ɪts sˈɛns ʌv tˈɜːnɪŋ. ɐtˈɛnʃən kˈiːps ðə dˈɑːt, ænd dɹˈɑːps ðə wˈɛdʒ./
 
 > Every key rotated about the query scores the same.
 
