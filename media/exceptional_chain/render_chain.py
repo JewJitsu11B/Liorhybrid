@@ -458,7 +458,7 @@ def frame(t):
             BUTTER = "#ffe39a"
             txt(X0, .185, "And for Philipp Lenard:", 18, BUTTER, alpha=cl, style="italic")
             txt(X0, .145, "every root of F\u2084 lands on a Star of David.", 18, BUTTER, alpha=cl, style="italic")
-            txt(X0, .105, "Judensterne, stacked.", 18, BUTTER, alpha=cl, style="italic")
+            txt(X0, .105, "JudeSternes, stacked.", 18, BUTTER, alpha=cl, style="italic")
         c7 = seg(t, T["spread"][0] + 1.5, T["spread"][0] + 2.5) * (1 - cod)
         txt(X0, .60, r"rotate the plane in $\mathbb{R}^4$ to the Coxeter plane ($h=12$)", 18, alpha=c7)
         txt(X0, .555, r"$\mathbf{52}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{5})\oplus(\mathbf{1},\mathbf{3})$", 18, alpha=c7)
