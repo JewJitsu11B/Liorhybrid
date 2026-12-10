@@ -1,11 +1,12 @@
-% Rigorous Curiosity -- one-sheet poster, rebuilt from source.
-% Compile:  xelatex Rigorous_Curiosity_1.tex   (run from docs/poster/)
+% Rigorous Curiosity -- one-sheet poster, built from source.
+% Build:  ./build.sh   (runs xelatex three times; the panel height is measured on
+%         pass 1 and the painting, page width and everything below follow it)
 % Needs: fontspec, unicode-math, tikz (+tikz-cd), tcolorbox, tabularx, colortbl.
 % Fonts: Latin Modern Roman / Latin Modern Math, TeX Gyre Heros, TeX Gyre Pagella.
 % Assets in src/: poster_art.jpg (the painting, raster by nature) and
 % flowcharts.pdf (the two flowchart panels, vector).
 \documentclass{article}
-\usepackage[paperwidth=1296bp,paperheight=1477.0bp,margin=0bp]{geometry}
+\usepackage{geometry}
 \usepackage{fontspec}
 \usepackage{amsmath}
 \usepackage{unicode-math}
@@ -22,6 +23,35 @@
 \usepackage{multicol}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
+
+% ---------- layout (all in bp; y measured down from the top edge) ----------
+\def\PanelH{714.5}                       % measured height of the right panel (pass 1)
+\def\EpiH{188.3}                         % measured height of the epigraph (pass 1)
+\def\Aspect{4/3}                         % page height / width: 3:4 portrait (18x24, 36x48 in)
+\InputIfFileExists{\jobname.lay}{}{}
+\def\PanelW{672.0}                       % right panel width
+\pgfmathsetmacro\ArtW{546.77/714.53*\PanelH}   % painting keeps its aspect, matches panel height
+\pgfmathsetmacro\PX{24.8+\ArtW+12.7}           % panel left edge
+\pgfmathsetmacro\PW{\PX+\PanelW+39.8}          % page width
+\pgfmathsetmacro\Mid{\PW/2}
+\pgfmathsetmacro\Bot{14.7+\PanelH}             % bottom of the top row
+\pgfmathsetmacro\FW{\PW-48.9}                  % flowchart width (full page width less margins)
+\pgfmathsetmacro\FH{483.1/1247.1*\FW}
+% natural height with minimum gaps, then the page is set to the 3:4 aspect and the
+% spare height is shared between the three gaps (above the divider, below the
+% epigraph, above the nameplate)
+\pgfmathsetmacro\Nat{\Bot+17+15.3+\EpiH+10+\FH+35.9}
+\pgfmathsetmacro\PH{max(\Nat,\Aspect*\PW)}     % page height
+\pgfmathsetmacro\Slack{\PH-\Nat}
+\pgfmathsetmacro\Div{\Bot+17+0.3*\Slack}       % divider rule
+\pgfmathsetmacro\EpiTop{\Div+15.3}
+\pgfmathsetmacro\FTop{\EpiTop+\EpiH+10+0.4*\Slack}
+\geometry{paperwidth=\PW bp,paperheight=\PH bp,margin=0bp}
+
+% ---------- type sizes of the right panel ----------
+\newcommand{\body}{\fontsize{7.5bp}{9.05bp}\selectfont}
+\newcommand{\eqsize}{\fontsize{10.8bp}{12.8bp}\selectfont}
+\newcommand{\hd}[1]{{\sffamily\bfseries\fontsize{7.1bp}{8.5bp}\selectfont #1}}
 
 % ---------- palette (sampled from the original sheet) ----------
 \definecolor{paper}{rgb}{0.953,0.910,0.824}
@@ -41,77 +71,55 @@
 % a vector star (no font dependence)
 \newcommand{\pstar}[2][cream]{\tikz[baseline=-0.36*#2]\node[star,star points=5,star point ratio=2.618,
   fill=#1,inner sep=0pt,minimum size=#2]{};}
-% place content with its top-left corner at (x,y) bp, y measured down from the top edge
-\newcommand{\place}[3]{\node[anchor=north west,inner sep=0pt] at
-  ($(current page.north west)+(#1bp,-#2bp)$) {#3};}
+% a point (x,y) in bp, y measured down from the top edge
+\newcommand{\at}[2]{($(current page.north west)+({(#1)*1bp},{-(#2)*1bp})$)}
 \newsavebox{\fitbox}
 \newcommand{\fitline}[1]{\sbox{\fitbox}{#1}\ifdim\wd\fitbox>\linewidth
   \resizebox{\linewidth}{!}{\usebox{\fitbox}}\else\makebox[\linewidth][c]{\usebox{\fitbox}}\fi}
-\newcommand{\body}{\fontsize{6.41bp}{7.75bp}\selectfont}
-\newcommand{\hd}[1]{{\sffamily\bfseries\fontsize{6.09bp}{7.3bp}\selectfont #1}}
 
 \tcbset{
   panel/.style={enhanced, colback=cream, colframe=#1, coltitle=cream,
-    fonttitle=\sffamily\bfseries\fontsize{8.8bp}{9.6bp}\selectfont, halign title=center,
-    arc=2.2bp, boxrule=0.45bp, titlerule=0bp, toptitle=0.4bp, bottomtitle=0.4bp,
+    fonttitle=\sffamily\bfseries\fontsize{10bp}{11bp}\selectfont, halign title=center,
+    arc=2.2bp, boxrule=0.45bp, titlerule=0bp, toptitle=0.5bp, bottomtitle=0.5bp,
     left=4bp, right=4bp, top=2.5bp, bottom=2.5bp, boxsep=0bp,
     fontupper=\body, before skip=0bp, after skip=0bp,
     before upper={\setlength{\abovedisplayskip}{3bp}\setlength{\belowdisplayskip}{3bp}%
       \setlength{\abovedisplayshortskip}{2bp}\setlength{\belowdisplayshortskip}{3bp}}},
+  plain/.style={enhanced, colback=#1, colframe=#1, arc=1.5bp, boxrule=0bp, boxsep=0bp,
+    left=0bp, right=0bp, before skip=0bp, after skip=0bp},
 }
 
 \begin{document}
-\begin{tikzpicture}[remember picture,overlay]
-
-% ---------- paper ----------
-\fill[paper] (current page.south west) rectangle (current page.north east);
-
-% ---------- left: the painting ----------
-\begin{scope}[shift={(current page.north west)}]
-  \fill[black!40,blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
-     (24.8bp,-14.7bp) rectangle (571.5bp,-729.2bp);
-  \node[anchor=north west,inner sep=0pt] at (24.8bp,-14.7bp)
-     {\includegraphics[width=546.77bp,height=714.53bp]{src/poster_art.jpg}};
-  \draw[umber,line width=0.6bp] (24.8bp,-14.7bp) rectangle (571.5bp,-729.2bp);
-
-% ---------- right: the panel frame ----------
-  \fill[cream,draw=brick,line width=0.8bp,rounded corners=2.5bp,
-        blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
-     (584.2bp,-14.7bp) rectangle (1256.2bp,-729.2bp);
-  \fill[brick,rounded corners=1.5bp] (586.4bp,-16.9bp) rectangle (1254.1bp,-60.2bp);
-\end{scope}
-
-% title band
-\place{586.4}{18.6}{\begin{minipage}{667.7bp}\centering\color{cream}
-  {\pstar{24bp}\,\pstar{24bp}\,\pstar{24bp}\hspace{6bp}%
+% =================== the right panel, set as one box ===================
+\newsavebox{\panelbox}
+\sbox{\panelbox}{\begin{minipage}[t]{\PanelW bp}
+\vspace*{2.2bp}
+\hspace*{2.2bp}\begin{tcolorbox}[plain=brick,width=667.7bp,top=1.5bp,bottom=2.5bp,halign=center]
+  \color{cream}{\pstar{24bp}\,\pstar{24bp}\,\pstar{24bp}\hspace{6bp}%
    \sffamily\bfseries\fontsize{26.4bp}{27bp}\selectfont FIELD-THEORETIC SELF-ATTENTION%
    \hspace{6bp}\pstar{24bp}\,\pstar{24bp}\,\pstar{24bp}}\\[1.2bp]
   {\sffamily\bfseries\itshape\fontsize{10.15bp}{11bp}\selectfont
    A rather inconvenient declaration of war against fine tuning and curve fitting at the foundations of silos.}
-\end{minipage}}
-
-% ---------- ORIGIN ----------
-\place{590.7}{63.4}{\begin{tcolorbox}[panel=slate,width=659.1bp,title=ORIGIN,
-   fontupper=\fontsize{11.2bp}{14.4bp}\selectfont,top=2bp,bottom=2.5bp]
+\end{tcolorbox}\par\vspace{3.2bp}
+\hspace*{6.5bp}\begin{tcolorbox}[panel=slate,width=659.1bp,title=ORIGIN,
+   fontupper=\fontsize{12bp}{15.4bp}\selectfont,top=2bp,bottom=2.5bp]
 \textbf{Definition 1 (Information).} Information := distinguishability of physical states.\par\vspace{2bp}
 \textbf{Remark 1 (Difference and observation).} To distinguish physical states is to observe a difference
 between them. Change is a difference between states along an ordered evolution; thus change is temporally
 ordered distinguishability. Observation here denotes physical distinguishability, not a required conscious
 observer.\par\vspace{2bp}
 \textbf{Definition 2 (Causality).} Causality := change in physical state, including its rate of change.
-\end{tcolorbox}}
-
-% ---------- left column ----------
-\place{590.7}{158.6}{\begin{minipage}[t]{322.9bp}
-\begin{tcolorbox}[panel=slate,title=BIQUATERNIONIC CARRIER,fontupper=\fontsize{9.23bp}{11bp}\selectfont,top=3bp,bottom=4bp]
-\[\mathbb{B}\cong\Mt\cong\Cl,\qquad e_0=1,\qquad e_j=-i\sigma_j\]
 \end{tcolorbox}\par\vspace{3.6bp}
-\begin{tcolorbox}[panel=brick,title=SOURCE CURRENT,fontupper=\fontsize{9.23bp}{11bp}\selectfont,top=1bp,bottom=1.5bp]
-\[J(x)=\sum_{a=0}^{3}Z_a(x)\,e_a,\qquad Z_a=A_a\,e^{-H_a/\tau_E}+B_a\,e^{iS_a/\hbar_{\mathrm{eff}}},\qquad A_a+B_a=1\]
+\hspace*{6.5bp}\begin{minipage}[t]{322.9bp}\vspace{0pt}
+\begin{tcolorbox}[panel=slate,title=BIQUATERNIONIC CARRIER,fontupper=\eqsize,top=3bp,bottom=4bp]
+\vspace{2bp}\fitline{$\displaystyle\mathbb{B}\cong\Mt\cong\Cl,\qquad e_0=1,\qquad e_j=-i\sigma_j$}\par\vspace{2bp}
+\end{tcolorbox}\par\vspace{3.6bp}
+\begin{tcolorbox}[panel=brick,title=SOURCE CURRENT,fontupper=\eqsize,top=1bp,bottom=1.5bp]
+\vspace{2bp}\fitline{$\displaystyle J(x)=\sum_{a=0}^{3}Z_a(x)\,e_a,\qquad Z_a=A_a\,e^{-H_a/\tau_E}+B_a\,e^{iS_a/\hbar_{\mathrm{eff}}},\qquad A_a+B_a=1$}\par\vspace{2bp}
 \end{tcolorbox}\par\vspace{3.6bp}
 \begin{tcolorbox}[panel=slate,title=THE CAUSAL ACCUMULATION LAW,top=1bp,
    left=2bp,right=2bp]
-{\fontsize{9.23bp}{11bp}\selectfont\thickmuskip=3mu plus 2mu\medmuskip=2mu
+{\eqsize\thickmuskip=3mu plus 2mu\medmuskip=2mu
 \fitline{$\displaystyle T^{\mu\nu a}{}_{\rho\sigma}(x)=\underbrace{\alpha\,J^{\mu\nu a}{}_{\rho\sigma}(x)}_{\text{present source}}
  -(1-\alpha)\int_{J^-(x)}\underbrace{k(\tau;x,x')}_{\text{history kernel}}\;
  \underbrace{\Pi^{\mu\nu}{}_{\rho\sigma|\zeta\beta}{}^{\gamma\delta}(x,x')}_{\text{slot coupling}}$}\par\vspace{3bp}
@@ -128,8 +136,8 @@ and the order of the accumulation integral are one parameter: there is no second
 \centerline{\itshape Each element is forced by a modeling requirement.}\par\vspace{1.5bp}
 \arrayrulecolor{slate}\setlength{\arrayrulewidth}{0.35bp}\renewcommand{\arraystretch}{0.95}%
 \setlength{\tabcolsep}{2.6bp}%
-\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{56bp}|>{\raggedright\arraybackslash}X|%
-  >{\raggedright\arraybackslash}p{47bp}|>{\raggedright\arraybackslash}p{76bp}|}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{60bp}|>{\raggedright\arraybackslash}X|%
+  >{\raggedright\arraybackslash}p{56bp}|>{\raggedright\arraybackslash}p{76bp}|}
 \hline
 \hd{REQUIREMENT} & \hd{STRUCTURE / ELEMENT} & \hd{AI ANALOGY} & \hd{ROLE}\\\hline
 Track state evolution & $J(x)$ (source current) & Transformer\-like query & Context-dependent current/query\\\hline
@@ -158,17 +166,14 @@ $J\in\Cl$ has four: scalar (time, the Born weight), vector (space; with the scal
 bivector (rotation generators, read by Killing) and pseudoscalar $I$ (the phase). One object carries the
 state, its generators and its phase.
 \end{tcolorbox}
-\end{minipage}}
-
-% ---------- right column ----------
-\place{926.8}{158.6}{\begin{minipage}[t]{323.0bp}
+\end{minipage}\hspace{13.2bp}\begin{minipage}[t]{323.0bp}\vspace{0pt}
 \begin{tcolorbox}[panel=brick,title=THE LIFT FROM SOFTMAX ATTENTION,left=2bp,right=2bp,top=0bp]
-{\fontsize{7.69bp}{9bp}\selectfont\vspace{3bp}\fitline{$\displaystyle\text{Standard self-attention on tokens }x_i\in\mathbb{R}^d\!:\quad
+{\fontsize{9bp}{10.5bp}\selectfont\vspace{3bp}\fitline{$\displaystyle\text{Standard self-attention on tokens }x_i\in\mathbb{R}^d\!:\quad
   y_i=\sum_{j\le i}\operatorname{softmax}_j\!\Big(\tfrac{1}{\sqrt d}\langle W_Qx_i,W_Kx_j\rangle\Big)W_Vx_j$}\par\vspace{3bp}}
 \vspace{-3bp}
 \arrayrulecolor{black!70}\setlength{\arrayrulewidth}{0.3bp}\renewcommand{\arraystretch}{0.95}%
 \setlength{\tabcolsep}{2.6bp}%
-\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{86bp}|>{\raggedright\arraybackslash}X|}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{96bp}|>{\raggedright\arraybackslash}X|}
 \hline
 \hd{STANDARD ATTENTION} & \hd{LIFTED (CAL)}\\\hline
 token index $i$; causal mask $j\le i$ & event $x$; causal past $J^-(x)$\\\hline
@@ -188,12 +193,12 @@ forced: no equivariant linear map $\Mt\to\Herm(2)$ exists and exactly one quadra
 $c(J)=JJ^\dagger$.
 \end{tcolorbox}\par\vspace{3.6bp}
 \begin{tcolorbox}[panel=slate,title=THREE READOUTS OF ONE CLOSURE,left=3bp,right=3bp,top=0bp,bottom=2bp]
-{\fontsize{9.23bp}{11bp}\selectfont\[c(J)=JJ^\dagger,\qquad\hat\varrho=\Big[\tfrac12(\symbf{1}+\symbf{v}\cdot\symbf{\sigma})\Big],\qquad
+{\eqsize\[c(J)=JJ^\dagger,\qquad\hat\varrho=\Big[\tfrac12(\symbf{1}+\symbf{v}\cdot\symbf{\sigma})\Big],\qquad
   C=\gamma_u^{-1}\circ c=\sqrt{1-|\symbf{v}|^2}\]}
 \vspace{-6bp}
-{\centering\fontsize{9.23bp}{11bp}\selectfont
-\begin{tikzcd}[column sep={84bp,between origins},row sep={37bp,between origins},
-   every label/.append style={font=\fontsize{6.46bp}{7.5bp}\selectfont},
+{\centering\eqsize
+\begin{tikzcd}[column sep={84bp,between origins},row sep={42bp,between origins},
+   every label/.append style={font=\fontsize{7.5bp}{8.7bp}\selectfont},
    arrows={-to,line width=0.35bp},ampersand replacement=\&]
 \Mt \arrow[loop above,"G\cdot",looseness=6,min distance=12bp]
     \arrow[loop left,"\cdot U",looseness=6,min distance=12bp]
@@ -207,7 +212,7 @@ $c(J)=JJ^\dagger$.
 {[0,1]}\ \ C \& \mathfrak{u}(2) \arrow[r,"\det"'] \& \mathbb{R}\ \text{(Killing)}\\
  \& \mathfrak{su}(2) \arrow[u,hook] \arrow[ur,"{-\frac18\kappa(A,A)}"' near end]
 \end{tikzcd}\par}
-\vspace{7bp}
+\vspace{13bp}
 \setlength{\multicolsep}{1bp}\begin{multicols}{2}\setlength{\columnsep}{8bp}\raggedright
 \textbf{Closure.} $c(J)=JJ^\dagger$ forgets the gauge $J\mapsto JU$; every readout is read from it.\par\vspace{1.5bp}
 \textbf{Lorentz.} $\det X=t^2-|\symbf{x}|^2$: the same for every observer.\par\vspace{1.5bp}
@@ -226,35 +231,28 @@ $\mathbb{H}^3$, so it moves $C$; a rotation does not.
 Every cell commutes. $c$ and $\det$ commute with all of $SL(2,\mathbb{C})$; $\tfrac12\tr$ and $C$ only with the
 stabilizer $SU(2)$ of the observer.
 \end{tcolorbox}
+\end{minipage}\par\vspace{4bp}
+\hspace*{2.2bp}\begin{tcolorbox}[plain=slate,width=667.7bp,top=2.5bp,bottom=6bp,left=6.6bp,right=6.6bp]
+  \centering\color{cream}\pstar{10bp}\;\pstar{10bp}\;\pstar{10bp}\;
+  {\sffamily\bfseries\fontsize{13.71bp}{15bp}\selectfont When failure is not an option, the ability to fail is a necessity.}\;
+  \pstar{10bp}\;\pstar{10bp}\;\pstar{10bp}\par\vspace{5bp}
+  \begin{tcolorbox}[plain=cream,width=98bp,top=2.5bp,bottom=2.5bp,left=4.5bp,nobeforeafter,box align=center]
+    \raggedright\color{slate}\sffamily\bfseries\fontsize{10.15bp}{13.35bp}\selectfont
+    Can it be built?\\ If it can be built,\\ who controls it?
+  \end{tcolorbox}%
+  \parbox[c]{\dimexpr667.7bp-13.2bp-98bp-271.6bp\relax}{\centering\color{cream}\sffamily\bfseries\fontsize{7.61bp}{9.2bp}\selectfont
+    Distinct structures within a common algebraic medium.\\ Born readout in the rest-observer frame.}%
+  \begin{tcolorbox}[plain=cream,width=271.6bp,top=2.5bp,bottom=2.5bp,left=4.6bp,nobeforeafter,box align=center]
+    \raggedright\color{slate}\sffamily\bfseries\fontsize{10.15bp}{13.35bp}\selectfont
+    He who controls the math, controls the knowledge.\\ He who controls the knowledge, controls the future.\\ He must be we.
+  \end{tcolorbox}
+\end{tcolorbox}\par\vspace{1bp}
+\hfill{\color{brick}\sffamily\bfseries\fontsize{8.12bp}{9bp}\selectfont © 2026 Sam Leizerman}\hspace*{3.7bp}\par
+\vspace*{1.5bp}
 \end{minipage}}
-
-% ---------- footer bar of the panel ----------
-\begin{scope}[shift={(current page.north west)}]
-  \fill[slate,rounded corners=1.5bp] (586.4bp,-645.9bp) rectangle (1254.1bp,-717.8bp);
-  \fill[cream,rounded corners=2bp] (593.0bp,-668.2bp) rectangle (691.1bp,-711.3bp);
-  \fill[cream,rounded corners=2bp] (975.9bp,-668.3bp) rectangle (1247.5bp,-711.2bp);
-\end{scope}
-\place{586.4}{648.6}{\makebox[667.7bp][c]{\color{cream}\pstar{10bp}\;\pstar{10bp}\;\pstar{10bp}\;
-  \sffamily\bfseries\fontsize{13.71bp}{15bp}\selectfont When failure is not an option, the ability to fail is a necessity.\;
-  \pstar{10bp}\;\pstar{10bp}\;\pstar{10bp}}}
-\place{597.5}{671.0}{\parbox{92bp}{\color{slate}\sffamily\bfseries\fontsize{10.15bp}{13.35bp}\selectfont
-  Can it be built?\\ If it can be built,\\ who controls it?}}
-\place{691.1}{678.6}{\parbox{284.8bp}{\centering\color{cream}\sffamily\bfseries\fontsize{7.61bp}{9.2bp}\selectfont
-  Distinct structures within a common algebraic medium.\\ Born readout in the rest-observer frame.}}
-\place{980.5}{671.0}{\parbox{265bp}{\color{slate}\sffamily\bfseries\fontsize{10.15bp}{13.35bp}\selectfont
-  He who controls the math, controls the knowledge.\\ He who controls the knowledge, controls the future.\\ He must be we.}}
-\node[anchor=north east,inner sep=0pt] at ($(current page.north west)+(1252.5bp,-718.6bp)$)
-  {\color{brick}\sffamily\bfseries\fontsize{8.12bp}{9bp}\selectfont © 2026 Sam Leizerman};
-
-% ---------- divider and mission band ----------
-\begin{scope}[shift={(current page.north west)}]
-  \draw[brick,line width=1.7bp] (24.5bp,-746.2bp) -- (628.8bp,-746.2bp);
-  \draw[brick,line width=1.7bp] (667.2bp,-746.2bp) -- (1271.5bp,-746.2bp);
-  \node[star,star points=5,star point ratio=2.618,fill=brick,inner sep=0pt,minimum size=17bp]
-     at (648bp,-746.2bp) {};
-\end{scope}
-\node[anchor=north,inner sep=0pt] at ($(current page.north west)+(648bp,-761.5bp)$)
-  {\begin{minipage}{1260bp}\centering\color{ink}\pagella\itshape\fontsize{20.32bp}{26.9bp}\selectfont
+% =================== the epigraph, set as one box ===================
+\newsavebox{\epibox}
+\sbox{\epibox}{\begin{minipage}{\dimexpr\PW bp-36bp\relax}\centering\color{ink}\pagella\itshape\fontsize{21.5bp}{31bp}\selectfont
   We’re flying an unrepeatable mission with eight billion souls aboard. No rescue vehicle. No backup crew. No second spacecraft.\\
   Is it not about time that we start being tough and competent with respect to the resilience of our distributed self-governance?\\
   And so if failure is not an option, we must assume it is an inevitability. And if it is inevitable; I want a place to fail loudly, to fail early,\\
@@ -262,22 +260,52 @@ stabilizer $SU(2)$ of the observer.
   And I do not care for what reason your tools were built, I only care about what they can do.\\
   For democracy, I will arbitrage every Kuhnian drawer that is required. Is there some other standard I should use?\\
   I do not look to physics to solve its problems, but to use its precision and exactitude to solve mine.
-  \end{minipage}};
+  \end{minipage}}
+% record the measured heights for the next pass
+\newwrite\layfile
+\pgfmathsetmacro\measured{(\ht\panelbox+\dp\panelbox)/72.27*72}
+\pgfmathsetmacro\measuredepi{(\ht\epibox+\dp\epibox)/72.27*72}
+\immediate\openout\layfile=\jobname.lay
+\immediate\write\layfile{\string\def\string\PanelH{\measured}\string\def\string\EpiH{\measuredepi}}
+\immediate\closeout\layfile
+\typeout{PANEL HEIGHT: \measured bp (layout used \PanelH bp); EPIGRAPH: \measuredepi bp; PAGE: \PW x \PH bp}
+
+\begin{tikzpicture}[remember picture,overlay]
+% ---------- paper ----------
+\fill[paper] (current page.south west) rectangle (current page.north east);
+
+% ---------- left: the painting ----------
+\fill[black!40,blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
+   \at{24.8}{14.7} rectangle \at{24.8+\ArtW}{\Bot};
+\node[anchor=north west,inner sep=0pt] at \at{24.8}{14.7}
+   {\includegraphics[width=\ArtW bp,height=\PanelH bp]{src/poster_art.jpg}};
+\draw[umber,line width=0.6bp] \at{24.8}{14.7} rectangle \at{24.8+\ArtW}{\Bot};
+
+% ---------- right: the panel ----------
+\fill[cream,draw=brick,line width=0.8bp,rounded corners=2.5bp,
+      blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
+   \at{\PX}{14.7} rectangle \at{\PX+\PanelW}{\Bot};
+\node[anchor=north west,inner sep=0pt] at \at{\PX}{14.7} {\usebox{\panelbox}};
+
+% ---------- divider and epigraph ----------
+\draw[brick,line width=1.7bp] \at{24.5}{\Div} -- \at{\Mid-19.2}{\Div};
+\draw[brick,line width=1.7bp] \at{\Mid+19.2}{\Div} -- \at{\PW-24.5}{\Div};
+\node[star,star points=5,star point ratio=2.618,fill=brick,inner sep=0pt,minimum size=17bp]
+   at \at{\Mid}{\Div} {};
+\node[anchor=north,inner sep=0pt] at \at{\Mid}{\EpiTop} {\usebox{\epibox}};
 
 % ---------- flowcharts (vector) ----------
-\begin{scope}[shift={(current page.north west)}]
-  \fill[black!40,blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
-     (24.5bp,-958bp) rectangle (1271.6bp,-1441.1bp);
-  \node[anchor=north west,inner sep=0pt] at (24.5bp,-958bp)
-     {\includegraphics[width=1247.1bp,height=483.1bp]{src/flowcharts.pdf}};
-  \draw[umber,line width=0.6bp] (24.5bp,-958bp) rectangle (1271.6bp,-1441.1bp);
+\fill[black!40,blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
+   \at{24.5}{\FTop} rectangle \at{24.5+\FW}{\FTop+\FH};
+\node[anchor=north west,inner sep=0pt] at \at{24.5}{\FTop}
+   {\includegraphics[width=\FW bp,height=\FH bp]{src/flowcharts.pdf}};
+\draw[umber,line width=0.6bp] \at{24.5}{\FTop} rectangle \at{24.5+\FW}{\FTop+\FH};
 
 % ---------- bottom rule and nameplate ----------
-  \draw[brick,line width=1.7bp] (24.5bp,-1463.0bp) -- (501.7bp,-1463.0bp);
-  \draw[brick,line width=1.7bp] (794.3bp,-1463.0bp) -- (1271.5bp,-1463.0bp);
-  \fill[brick] (509.1bp,-1449.3bp) rectangle (786.9bp,-1476.7bp);
-  \node[inner sep=0pt] at (648bp,-1463.2bp)
-     {\color{cream}\pstar{17bp}\hspace{9bp}\pagella\bfseries\fontsize{19.4bp}{20bp}\selectfont RIGOROUS CURIOSITY};
-\end{scope}
+\draw[brick,line width=1.7bp] \at{24.5}{\PH-14} -- \at{\Mid-146.3}{\PH-14};
+\draw[brick,line width=1.7bp] \at{\Mid+146.3}{\PH-14} -- \at{\PW-24.5}{\PH-14};
+\fill[brick] \at{\Mid-138.9}{\PH-27.7} rectangle \at{\Mid+138.9}{\PH-0.3};
+\node[inner sep=0pt] at \at{\Mid}{\PH-13.8}
+   {\color{cream}\pstar{17bp}\hspace{9bp}\pagella\bfseries\fontsize{19.4bp}{20bp}\selectfont RIGOROUS CURIOSITY};
 \end{tikzpicture}
 \end{document}
