@@ -11,8 +11,8 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | Fano | /fˈɑːnoʊ/ |
 | octonions | /ɑːktˈoʊniənz/ |
 | octonion | /ɑːktˈoʊniən/ |
-| spinors | /spˈɪnɚz/ |
-| spinor | /spˈɪnɚ/ |
+| spinors | /spˈɪnɔːɹz/ |
+| spinor | /spˈɪnɔːɹ/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -150,7 +150,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > The step from G two to F four winds by pi: half a turn.
 
-/ðə stˈɛp fɹʌm dʒˈiː tˈuː tʊ ˈɛf fˈɔːɹ wˈɪndz baɪ pˈaɪ: hˈæf ɐ tˈɜːn./
+/ðə stˈɛp fɹʌm dʒˈiː tˈuː tʊ ˈɛf fˈɔːɹ wˈaɪndz baɪ pˈaɪ: hˈæf ɐ tˈɜːn./
 
 > By the premises, it is a Hodge step, and it supplies orientation only.
 
@@ -168,7 +168,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > The short roots are three copies of eight: the vector and the two spinors, three octonions related by triality.
 
-/ðə ʃˈɔːɹt ɹˈuːts ɑːɹ θɹˈiː kˈɑːpɪz ʌv ˈeɪt: ðə vˈɛktɚ ænd ðə tˈuː spˈɪnɚz, θɹˈiː ɑːktˈoʊniənz ɹᵻlˈeɪɾᵻd bˈaɪ tɹaɪˈæləɾi./
+/ðə ʃˈɔːɹt ɹˈuːts ɑːɹ θɹˈiː kˈɑːpɪz ʌv ˈeɪt: ðə vˈɛktɚ ænd ðə tˈuː spˈɪnɔːɹz, θɹˈiː ɑːktˈoʊniənz ɹᵻlˈeɪɾᵻd bˈaɪ tɹaɪˈæləɾi./
 
 > Projected onto the triality-fixed plane, every root lands on the G two hexagram: one on each of the six tips, six on each of the six inner points, and six at the centre.
 
@@ -208,7 +208,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > The next step, F four to E six, winds by two pi: a full turn.
 
-/ðə nˈɛkst stˈɛp, ˈɛf fˈɔːɹ tʊ ˈiː sˈɪks, wˈɪndz baɪ tˈuː pˈaɪ: ɐ fˈʊl tˈɜːn./
+/ðə nˈɛkst stˈɛp, ˈɛf fˈɔːɹ tʊ ˈiː sˈɪks, wˈaɪndz baɪ tˈuː pˈaɪ: ɐ fˈʊl tˈɜːn./
 
 ## Coda
 

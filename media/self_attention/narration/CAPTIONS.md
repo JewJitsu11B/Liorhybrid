@@ -98,7 +98,7 @@ The voice reads dictionary IPA (General American), not spellings. The full per-s
 | Written | IPA / spoken form |
 |---|---|
 | Fano | /fˈɑːnoʊ/ |
-| spinor, spinors | /spˈɪnɚ/, /spˈɪnɚz/ |
+| spinor, spinors | /spˈɪnɔːɹ/, /spˈɪnɔːɹz/ |
 | Lorentz | /lˈɔːɹɛnts/ |
 | Minkowski | /mɪŋkˈɔːfski/ |
 | Hermitian | /hɚmˈɪʃən/ |

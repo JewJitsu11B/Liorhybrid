@@ -37,7 +37,8 @@ MASTER_AUDIO = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
 LEXICON: dict[str, str] = {
     "Fano": "fˈɑːnoʊ",
     "octonions": "ɑːktˈoʊniənz", "octonion": "ɑːktˈoʊniən",
-    "spinors": "spˈɪnɚz", "spinor": "spˈɪnɚ",
+    "spinors": "spˈɪnɔːɹz", "spinor": "spˈɪnɔːɹ",
+    "wind": "wˈaɪnd", "winds": "wˈaɪndz", "winding": "wˈaɪndɪŋ", "windings": "wˈaɪndɪŋz",
     "triality": "tɹaɪˈæləɾi",
     "Cartan": "kɑːɹtˈɑːn",
     "Coxeter": "kˈɑːksəɾɚ",

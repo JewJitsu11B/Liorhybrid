@@ -85,8 +85,8 @@ source (`render_chain.py`, `NARR`), and in the video.
 | Fano | /fˈɑːnoʊ/ |
 | octonions | /ɑːktˈoʊniənz/ |
 | octonion | /ɑːktˈoʊniən/ |
-| spinors | /spˈɪnɚz/ |
-| spinor | /spˈɪnɚ/ |
+| spinors | /spˈɪnɔːɹz/ |
+| spinor | /spˈɪnɔːɹ/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
