@@ -146,13 +146,13 @@ class Chapter0(NarratedScene):
         cal.scale_to_fit_width(min(cal.width, 13.0))
         tags = VGroup(
             label("present source", 17, SAGE).next_to(cal[2], DOWN, buff=0.45),
-            label("causal past", 17, BUTTER).next_to(cal[4], DOWN, buff=0.45),
+            label("causal past", 17, BUTTER).next_to(cal[4], DOWN, buff=1.4),
             label("history kernel", 17, PEACH).next_to(cal[5], DOWN, buff=0.95),
             label("slot coupling", 17, LAVENDER).next_to(cal[6], DOWN, buff=0.45),
             label("spacetime transport to x", 17, BLUE).next_to(cal[7], DOWN, buff=0.95),
             label("internal channel action", 17, PINK).next_to(cal[8], DOWN, buff=0.45),
             label("past carrier", 17, SAGE).next_to(cal[9], DOWN, buff=0.95))
-        idx = label("indices suppressed; the poster writes every slot", 17, DIM).move_to((0, -0.55, 0))
+        idx = label("indices suppressed; the poster writes every slot", 17, DIM).move_to((0, -1.0, 0))
         with self.say("The causal accumulation law, CAL, says what arrives at an event. Alpha times the present "
                       "source, minus one minus alpha times the whole causal past: every past carrier, weighed by a "
                       "history kernel in proper time, coupled across slots, transported through spacetime to the "
@@ -164,9 +164,9 @@ class Chapter0(NarratedScene):
             self.play(FadeIn(h3), run_time=b.t(0.1))
             self.play(Write(cal), run_time=b.t(0.4))
             self.play(LaggedStart(*[FadeIn(x) for x in tags], lag_ratio=0.3), FadeIn(idx), run_time=b.t(0.4))
-        alpha = MathTex(r"\alpha = \tfrac{2\theta}{\pi}\in[0,1)\cup(1,2]", color=BUTTER, font_size=42).move_to((0, -1.6, 0))
+        alpha = MathTex(r"\alpha = \tfrac{2\theta}{\pi}\in[0,1)\cup(1,2]", color=BUTTER, font_size=42).move_to((0, -1.8, 0))
         al2 = label("α = 1 excluded;  Schrödinger's equation emerges as α → 1⁻;  one parameter, no second weight",
-                    19, DIM).move_to((0, -2.5, 0))
+                    19, DIM).move_to((0, -2.65, 0))
         with self.say("One alpha. Alpha is two theta over pi, with theta a phase angle. Alpha equal to one is "
                       "excluded, and Schrödinger's equation emerges as alpha approaches one from below. The weight "
                       "and the order of the accumulation integral are the same parameter: there is no second weight.",

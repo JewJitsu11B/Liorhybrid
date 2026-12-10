@@ -74,7 +74,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > Everything is carried by one object, the carrier. It is a biquaternion: a two by two complex matrix, which is the same algebra as the Clifford algebra of three-dimensional space. Its basis is the identity, e zero, and three quaternion units, e one to e three, each minus i times a Pauli matrix.
 
-/ˈɛvɹɪθˌɪŋ ɪz kˈæɹid baɪ wˈʌn ˈɑːbdʒɛkt, ðə kˈæɹiɚ. ɪɾ ɪz ɐ baɪkwˈætɚnˌiən: ɐ tˈuː baɪ tˈuː kˈɑːmplɛks mˈeɪtɹɪks, wˌɪtʃ ɪz ðə sˈeɪm ˈældʒᵻbɹə æz ðə klˈɪfɚd ˈældʒᵻbɹə ʌv θɹˈiːdᵻmˈɛnʃənəl spˈeɪs. ɪts bˈeɪsɪs ɪz ðɪ aɪdˈɛntᵻɾi, ˈiː zˈiəɹoʊ, ænd θɹˈiː kwˈætɚnˌiən jˈuːnɪts, ˈiː wˈʌn tʊ ˈiː θɹˈiː, ˈiːtʃ mˈaɪnəs ˈaɪ tˈaɪmz ɐ pˈɔːli mˈeɪtɹɪks./
+/ˈɛvɹɪθˌɪŋ ɪz kˈæɹid baɪ wˈʌn ˈɑːbdʒɛkt, ðə kˈæɹiɚ. ɪɾ ɪz ɐ bˌaɪkwətˈɜːniən: ɐ tˈuː baɪ tˈuː kˈɑːmplɛks mˈeɪtɹɪks, wˌɪtʃ ɪz ðə sˈeɪm ˈældʒᵻbɹə æz ðə klˈɪfɚd ˈældʒᵻbɹə ʌv θɹˈiːdᵻmˈɛnʃənəl spˈeɪs. ɪts bˈeɪsɪs ɪz ðɪ aɪdˈɛntᵻɾi, ˈiː zˈiəɹoʊ, ænd θɹˈiː kwətˈɜːniən jˈuːnɪts, ˈiː wˈʌn tʊ ˈiː θɹˈiː, ˈiːtʃ mˈaɪnəs ˈaɪ tˈaɪmz ɐ pˈɔːli mˈeɪtɹɪks./
 
 > At each event, x, the source current, J of x, has four complex components, one for each basis element. Each component mixes a decaying part, e to the minus H over tau, with an oscillating part, e to the i S over h bar, and the two weights add up to one.
 
