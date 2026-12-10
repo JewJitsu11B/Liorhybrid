@@ -11,8 +11,8 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | Fano | /fˈɑːnoʊ/ |
 | octonions | /ɑːktˈoʊniənz/ |
 | octonion | /ɑːktˈoʊniən/ |
-| spinors | /spˈaɪnɔːɹz/ |
-| spinor | /spˈaɪnɔːɹ/ |
+| spinors | /spˈaɪnɚz/ |
+| spinor | /spˈaɪnɚ/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
