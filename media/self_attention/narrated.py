@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 import wave
 from contextlib import contextmanager
@@ -27,6 +28,9 @@ HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
 TTS_CACHE = BUILD / "tts"
 IPA_DIR = HERE / "narration" / "ipa"
+# Characters the voice cannot read as words: math symbols, Greek, primes, sub/superscripts.
+UNSPEAKABLE = re.compile(r"[=+\u2212\u00d7\u00b7/\u2208\u2192\u2190\u2264\u2265\u2260\u2297\u2295\u221a\u03c0\u2032\u2020"
+                         r"\u1d40\u207a-\u209c\u2070-\u2079\u00b2\u00b3\u00b9\u0370-\u03ff\u2200-\u22ff\u2100-\u214f\u1d00-\u1dbf_^{}<>|]")
 GAP = 0.35          # seconds of silence after each cue
 BG = "#07070d"
 
@@ -78,7 +82,11 @@ class NarratedScene(Scene):
 
     @contextmanager
     def say(self, caption: str, spoken: str | None = None) -> Iterator[Beat]:
-        wav, dur = synth(type(self).__name__, spoken if spoken is not None else caption)
+        text = spoken if spoken is not None else caption
+        bad = sorted(set(UNSPEAKABLE.findall(text)))
+        if bad:
+            raise ValueError(f"spoken text contains symbols the voice garbles {bad}; pass spoken= in words: {text[:80]!r}")
+        wav, dur = synth(type(self).__name__, text)
         start = self.renderer.time
         self.add_sound(str(wav))
         self.cues.append({"start": start, "end": start + dur, "text": caption})
