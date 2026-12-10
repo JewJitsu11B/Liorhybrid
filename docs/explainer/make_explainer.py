@@ -40,7 +40,8 @@ pdfmetrics.registerFontFamily("Body", normal="Body-regular", bold="Body-bold",
 body = ParagraphStyle("body", fontName="Body-regular", fontSize=11, leading=15, spaceAfter=7)
 small = ParagraphStyle("small", parent=body, fontSize=9, leading=12, textColor=colors.HexColor("#444444"))
 h1 = ParagraphStyle("h1", parent=body, fontName="Body-bold", fontSize=20, leading=24, spaceAfter=4)
-h2 = ParagraphStyle("h2", parent=body, fontName="Body-bold", fontSize=14, leading=18, spaceBefore=10, spaceAfter=5)
+h2 = ParagraphStyle("h2", parent=body, fontName="Body-bold", fontSize=14, leading=18, spaceBefore=10, spaceAfter=5, keepWithNext=1)
+h3 = ParagraphStyle("h3s", parent=body, fontName="Body-bold", fontSize=11.5, leading=15, spaceBefore=6, spaceAfter=3, keepWithNext=1)
 sub = ParagraphStyle("sub", parent=body, fontName="Body-italic", fontSize=11.5, textColor=colors.HexColor("#333333"))
 box = ParagraphStyle("box", parent=body, backColor=colors.HexColor("#f3f1ea"), borderPadding=7,
                      borderColor=colors.HexColor("#c9c2ad"), borderWidth=0.6, spaceBefore=6, spaceAfter=12)
@@ -227,11 +228,15 @@ s += [P("5. Two ways of reading a feeling", h2),
       P("Once memory has done its work, the player still has to turn feelings into a decision. We tried two ways."),
       P("<b>The straight way.</b> Compare the two feelings directly. Bigger wins. This is the simplest choice, and it is "
         "what our first run used."),
-      P("<b>The poster's way.</b> The poster describes each option as a kind of wave-like quantity and reads it out by "
-        "<i>squaring</i> its size. That gives a strength that is never negative, and the two strengths are compared as "
-        "shares. Physicists call this the Born rule" + C("born1926") + ". With no memory, both ways give exactly the same decisions, so any "
-        "difference between them comes from how memory interacts with the readout."),
-      P("We also tried a third version that adds a spinning, wave-like part to each option. How to connect game points "
+      P("<b>The squared way.</b> Treat each option's feeling as a size and <i>square</i> it. That gives a strength that "
+        "is never negative, and the two strengths are compared as shares. This borrows the idea behind the Born rule" + C("born1926") +
+        ". With no memory, both ways give exactly the same decisions, so any difference between them comes from how "
+        "memory interacts with the readout."),
+      P("<b>Correction: the squared way is not the poster's readout.</b> An earlier draft called it \"the poster's way.\" "
+        "It is a one-number stand-in. The poster's real readout works on a 2&times;2 grid of complex numbers and its "
+        "closure, and it needs every part of that grid. Section 9 runs the real thing.", box),
+      P("We also tried a third version that adds a spinning, wave-like part to each option, again as one number per "
+        "option, not the poster's grid. How to connect game points "
         "to that spin is our own guess, not something the poster specifies, so treat those results as experimental.", small)]
 
 s += [P("6. Shocks: good and bad, then taken away", h2),
@@ -254,7 +259,7 @@ s += [P("7. What we found", h2),
       P("<b>Finding 1: our first result was partly a mistake in the readout.</b> With the straight readout, fading memory "
         "seemed to make players cooperate even in G3, where the rules punish cooperation. That happened because the "
         "straight readout lets the law turn a steady advantage upside down, so the players were misreading the game. "
-        "With the poster's readout the effect disappears: every memory type ends up where the no-memory player does. "
+        "With the squared readout the effect disappears: every memory type ends up where the no-memory player does. "
         "Catching our own error was part of the test."),
       P("<b>Finding 2: memory protects whatever you already have.</b> Start two players cooperating in the stag hunt. "
         "A false rumor lasting only 4 rounds is enough to knock the no-memory player into defecting for good. Players with "
@@ -269,7 +274,7 @@ s += [P("7. What we found", h2),
           "help for player 1 (green band) then lock both into cooperating, for good, but only with piling-up memory."),
       P("<b>Finding 3: one exception, the good rumor.</b> Telling player 1 that player 2 is cooperating flips every type "
         "of player from defecting to cooperating, even in just 4 rounds. A false bad rumor never flips a memory player. "
-        "The reason is in the math of the poster's readout: very good outcomes produce very large strengths, and a few "
+        "The reason is in the math of the squared readout: very good outcomes produce very large strengths, and a few "
         "large values outweigh a long list of small ones. This depends on a choice we made about how points become "
         "strengths, so it needs checking before anyone relies on it."),
       P("<b>Finding 4: retraction does not fully undo the damage.</b> When a shock is removed but did not flip the "
@@ -304,11 +309,87 @@ s += [P("8. What did not work, and the limits", h2),
         "regardless. To test the post's feedback idea, that costs change the observer, this part needs a better design."),
       P("<b>The spinning-wave version</b> gave results that jump around from one α to the next in G2. That probably means "
         "our guess for the spin is not right yet."),
+      P("<b>One number per choice.</b> Everything in sections 3 to 7 gives each choice a single number. The poster "
+        "gives each player a whole grid of numbers. Section 9 tests that, and several findings above do not survive it."),
       P("<b>Simplifications.</b> The real law also bends and transports information through a curved space. Here it is "
         "flat: one game, two players, no geometry. The players' decisiveness, the starting bank account and the shock "
         "sizes are our choices. Change them and the details can change.")]
 
-s += [P("9. How we checked our own work", h2),
+s += [P("9. Running it properly: the poster's actual algebra", h2),
+      P("Everything so far used one number per choice. The poster does not. Its player state is a <b>carrier</b>, "
+        "J: a 2&times;2 grid of complex numbers built from four <i>channels</i>. Each channel has a cost part "
+        "(e<super>&minus;H/&tau;</super>) and a wave part (e<super>iS/&#295;</super>). The decision is read from the "
+        "<b>closure</b>, J times its own mirror image, J J<super>&dagger;</super>. The closure is a point inside a ball. "
+        "How far up or down that point sits is the lean toward cooperating or defecting, and how far it is from the "
+        "centre is how decided the player is. Probability of cooperating = &frac12;(1 + height). We ran two versions."),
+      table([["Model", "What it is", "What we had to choose"],
+             ["F: full carrier", "The poster's carrier, memory law and Born readout, as written. Memory acts on the whole grid",
+              "Which game numbers fill which channel. We put the round's average payoff in the cost parts and the "
+              "advantage of cooperating in the wave angle of the up/down channel"],
+             ["H: quantum-style toy", "One quantum bit. Payoffs tilt it toward the better choice by a \"double bracket\" flow" +
+              C("brockett1991") + ", which on its own is the standard replicator rule of evolutionary games" + C("hofbauer1998") +
+              ". Steps combine by multiplying rotations, so order can matter (the Lie bracket). Memory acts on the pushes",
+              "How fast payoffs tilt the bit, and how big a sideways turn is"]],
+            [1.3 * inch, 3.2 * inch, 2.5 * inch]),
+      Spacer(1, 6),
+      P("We also added two shocks. <b>Reframe</b>: a signal that is not about points, which pushes sideways, off the "
+        "cooperate/defect line. <b>Filter</b>: player 1's incoming information is distorted against cooperating, "
+        "while the way decisions are read stays the same. This is our model of prejudice as distorted information, "
+        "rather than just a different point of view."),
+      P("<b>Checks first.</b> We tested the algebra on 10,000 random carriers. Each formula the runs rely on matched to "
+        "about 15 decimal places: the Born weight, the determinant, two formulas for how decided a player is, and the "
+        "formula for the lean. The repository's own SymPy checks passed 10 of 10 and 67 of 67. Combining two small "
+        "rotations in both orders differed by exactly the Lie bracket, with the leftover shrinking as the cube of the "
+        "step, as it should."),
+      P("<b>Model F, the full carrier</b>", h3),
+      P("<b>F1. The poster's sharpest prediction holds exactly.</b> With only the cost parts and no wave parts, "
+        "every player in every game sat at exactly 50/50. Costs alone cannot make a decision. Only the wave parts, "
+        "and specifically the <i>angle between</i> channels, create a lean."),
+      P("<b>F2. Memory cancels out when nothing changes.</b> In steady play, memory only makes the carrier bigger or "
+        "smaller, and the readout divides that size away. Every memory type gave the same answers as no memory, unless "
+        "the poster's fractional angle (&theta; = &alpha;&pi;/2) was switched on. At &alpha; = 2 that angle is a half "
+        "turn, and it can reverse the lean whenever the cost part outweighs the wave part."),
+      P("<b>F3. Too soft to lock in.</b> No setting of model F reproduced the stag hunt's two possible outcomes. The "
+        "lean follows a <i>sine</i> of the advantage. A scale sharp enough to give two outcomes makes big disadvantages "
+        "wrap around and read as indifference. With only the wave parts, G3 correctly ended in defecting, but the stag "
+        "hunt settled near 28% cooperation from every start."),
+      P("<b>F4. Order matters only through timing.</b> Shock A then B, versus B then A, differed by about 1 in 1,000 "
+        "just afterwards and about 1 in 100,000 by the end, for both kinds of shock pairs. The memory law <i>adds up</i> "
+        "the past, and adding does not care about order. So linear memory cannot produce effects that depend on "
+        "operations failing to commute. That needs multiplication, which is what model H does."),
+      P("<b>Model H, the quantum-style toy</b>", h3),
+      P("<b>H1. With no memory, it is textbook game theory.</b> The stag hunt ends in cooperation only from starts above "
+        "2/3, and G3 and G4 end in defecting."),
+      P("<b>H2. Memory below 1 flips the push.</b> At &alpha; = 0 the law turns the present upside down, so players learn "
+        "backwards: G3 ends in cooperating and the stag hunt settles at the 2/3 mix. This is the same flip as Finding 1. "
+        "Squaring hides the sign. A push does not."),
+      P("<b>H3. Piling-up memory makes players swing forever.</b> Old rounds outweigh new ones, so players overshoot and "
+        "cycle. The big shock effects for these kernels mostly shift the timing of the swing. They are not real scars."),
+      P("<b>H4. A fully decided player ignores evidence along its own line.</b> Sixty-four rounds of false rumor or "
+        "extra cost could not move a settled no-memory cooperator. The only shock that broke cooperation, permanently, "
+        "was the <b>filter</b>, distorting what player 1 takes in. Ordinary replicator dynamics behaves the same way, so "
+        "this is not new physics, but it fits the post: evidence does not move a settled mind, and distorted input does."),
+      P("<b>H5. The order effect is real, then erased.</b> With no memory, two shocks along the same line gave exactly "
+        "the same result in either order. A push and a sideways turn gave a 1-in-100 difference right afterwards, which "
+        "the dynamics then wiped out completely. With memory, both kinds of pair gave large order effects, so the "
+        "swinging hides the bracket. Nothing here has curvature or transport, so none of this is holonomy yet."),
+      table([["Question", "One number per choice", "F: full carrier", "H: quantum-style toy"],
+             ["Does memory protect what you have?", "Yes", "No: memory cancels in steady play", "Piling-up memory swings instead"],
+             ["Can costs alone decide?", "Yes", "No: exactly 50/50", "Not tested"],
+             ["Does the order of shocks matter?", "Only via timing", "Only via timing (tiny)", "Yes without memory, then erased"],
+             ["Does a retraction leave a mark?", "Tiny, lasting for piling-up memory", "Small and fading", "Hidden by the swinging"]],
+            [1.9 * inch, 1.6 * inch, 1.7 * inch, 1.8 * inch]),
+      Spacer(1, 6),
+      P("<b>What this run did not show.</b> We hoped to find two players who act the same but are different inside, "
+        "with the same lean but different conviction. It did not appear. In model F the point stays on the up/down line "
+        "unless the sideways channels are fed, and in model H its distance from the centre never changes. Feeding the "
+        "sideways channels all the time, or adding noise to H, is the next test. Joining two players' carriers into one "
+        "shared state, as quantum game theory does" + C("eisert1999") + ", was not tried. F1 and F4 follow from the "
+        "algebra itself. The rest depends on our choice of which numbers go into which channel."),
+      P("Code: scripts/cal_memory_games_carrier.py. Tables: docs/CAL_MEMORY_GAMES_CARRIER.txt and "
+        "docs/CAL_MEMORY_GAMES_CARRIER_sweepA.txt.", small)]
+
+s += [P("10. How we checked our own work", h2),
       P("&bull; <b>Same answers after cleanup.</b> When we reorganised the code, we re-ran everything and compared the "
         "outputs with the earlier ones, line by line. They matched. The simulations use NumPy" + C("harris2020") +
         " and the figures Matplotlib" + C("hunter2007") + "."),
@@ -321,7 +402,7 @@ s += [P("9. How we checked our own work", h2),
         "checks math proofs step by step" + C("demoura2021", "mathlib2020") + ") were rebuilt and all passed, and the SymPy "
         "algebra check we ran" + C("meurer2017") + " passed 10 of 10.")]
 
-s += [KeepTogether([P("10. Words used", h2),
+s += [KeepTogether([P("11. Words used", h2),
       table([["Word", "Meaning"],
              ["Cooperate / defect", "Hunt the stag together / play it safe alone"],
              ["Payoff", "The points a player gets in a round"],
@@ -329,6 +410,9 @@ s += [KeepTogether([P("10. Words used", h2),
              ["α (alpha)", "The single number that sets both the weight of the present and the shape of the memory"],
              ["Readout", "How a feeling is turned into a decision"],
              ["Born rule", "Squaring a quantity's size to get a strength that is never negative, as in quantum physics"],
+             ["Carrier", "The poster's player state: a 2-by-2 grid of complex numbers built from four channels"],
+             ["Closure", "The carrier times its mirror image, J J-dagger. Every readout is taken from it"],
+             ["Lie bracket", "AB minus BA: how much two operations fail to give the same result in either order"],
              ["Twin", "An identical match with no shock, used for comparison"],
              ["Retraction", "Removing a shock after it has happened"]],
             [1.6 * inch, 5.4 * inch])]),
@@ -436,7 +520,7 @@ def _entries(keys, notes=None):
     return out
 
 
-s += [P("11. References", h2),
+s += [P("12. References", h2),
       P("Every reference below was checked on 10 December 2026. Those with a DOI were matched against the official "
         "Crossref record for title, authors, journal, year, volume and pages. The others were checked against "
         "publisher or library records, as noted. The links are clickable.", small),
