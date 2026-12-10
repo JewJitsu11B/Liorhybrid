@@ -91,28 +91,36 @@ exceptional-chain video.
 - So, once more: dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
 - Lift each restriction, and what is left is a field: a causal past, a curved non-abelian transport, an indefinite form with a light cone, and readouts the algebra forces.
 
-## Pronunciation cues (voice only; captions keep the written form)
+## Pronunciation (the voice reads IPA)
 
-| Written | Spoken cue |
+The voice reads dictionary IPA (General American), not spellings. The full per-sentence IPA script for each chapter is in `narration/ipa/<Chapter>.md`; the lexicon is in `media/ipa_tts.py`.
+
+| Written | IPA / spoken form |
 |---|---|
-| Fano | Fah-no |
-| spinor, spinors | spin-er, spin-ers |
-| Clifford | Clif-ford |
-| Lorentz | Lor-ents |
-| Minkowski | Min-koff-ski |
-| Hermitian | Her-mish-un |
-| holonomy | ho-lon-o-mee |
-| abelian, non-abelian | a-beel-ian, non-a-beel-ian |
-| Aharonov–Bohm | Ah-ha-ron-off Bome |
-| Sylvester | Sil-vester |
-| Killing (form) | Killing (Wilhelm Killing; said as written) |
-| Coxeter | Cox-eter |
-| triality | try-al-ity |
-| Cartan | Car-tahn |
-| JEPA | Jep-uh |
-| RWKV | R W K V |
-| GATr, L-GATr | gator, L gator |
-| CHSH | C H S H |
+| Fano | /fˈɑːnoʊ/ |
+| spinor, spinors | /spˈɪnɚ/, /spˈɪnɚz/ |
+| Lorentz | /lˈɔːɹɛnts/ |
+| Minkowski | /mɪŋkˈɔːfski/ |
+| Hermitian | /hɚmˈɪʃən/ |
+| holonomy | /hoʊlˈɑːnəmi/ |
+| holonomic | /hˌɑːlənˈɑːmɪk/ |
+| abelian | /əbˈiːliən/ |
+| non-abelian | /nˌɑːnəbˈiːliən/ |
+| Aharonov | /əhˈɑːɹənˌɔːf/ |
+| Bohm | /bˈoʊm/ |
+| Sylvester | /sɪlvˈɛstɚ/ |
+| Coxeter | /kˈɑːksəɾɚ/ |
+| triality | /tɹaɪˈæləɾi/ |
+| Cartan | /kɑːɹtˈɑːn/ |
+| JEPA | /dʒˈɛpə/ |
+| RWKV | /ˌɑːɹ dˌʌbəljuː kˌeɪ vˈiː/ |
+| GATr | /ɡˈeɪɾɚ/ |
+| L-GATr | /ˈɛl ɡˈeɪɾɚ/ |
+| CHSH | /sˌiː ˌeɪtʃ ˌɛs ˈeɪtʃ/ |
+| softmax | /sˈɔftmæks/ |
+| RoPE | /ɹˈoʊp/ |
+| Lie | /lˈiː/ |
+| Killing (form) | said as written (Wilhelm Killing) |
 | S₅ | S five |
 | W_Q, W_K, W_V | W Q, W K, W V |
 | J†, J Jᵀ | J dagger, J J transpose |

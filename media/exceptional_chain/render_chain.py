@@ -524,8 +524,14 @@ coda="The three readouts follow the chain. The fine-structure constant at zero e
      "With the quark masses as static positive readings, theta bar is zero, and the C K M phase survives.",
 )
 import os as _os
-PIPER_VOICE = _os.environ.get("PIPER_VOICE", "")   # path to a Piper .onnx voice; else espeak-ng/mbrola
-SR = 22050 if PIPER_VOICE else 16000
+sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+from ipa_tts import MASTER_AF, MASTER_AUDIO, Narrator  # noqa: E402
+PIPER_VOICE = _os.environ.get("PIPER_VOICE", "")   # path to a Piper .onnx voice (required for audio)
+SR = 22050                                          # Piper "high" voices
+IPA_SCRIPT = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "NARRATION_IPA.md")
+SECTION_NAMES = {"title": "Title", "cube": "The cube and the octonions", "fold": "Projection to G2",
+                 "g2": "G2", "step": "The step to F4", "f4in": "F4 arrives", "spread": "F4 spread out",
+                 "hold": "The three readouts", "coda": "Coda"}
 
 # spoken form -> caption form (applied in order)
 CAPTION_SUBS = [
@@ -555,17 +561,6 @@ CAPTION_SUBS = [
     ("twenty-four-cells", "24-cells"), ("four dimensions", "4 dimensions"),
 ]
 
-# written form -> pronunciation cue for the voice only (captions keep the written form)
-SPEECH_SUBS = [
-    ("Fano", "Fah-no"), ("octonions", "ock-toe-nee-ons"), ("spinors", "spin-ers"),
-    ("triality", "try-al-ity"), ("Cartan", "Car-tahn"), ("Coxeter", "Cox-eter"),
-    ("coset", "co-set"), ("stabiliser", "stay-bil-izer"), ("automorphism", "auto-morphism"),
-]
-
-def speech_text(written):
-    for a, b in SPEECH_SUBS:
-        written = written.replace(a, b)
-    return written
 
 def caption_text(spoken):
     for a, b in CAPTION_SUBS:
@@ -585,16 +580,6 @@ def chunk(text, limit=110):
     if cur: out.append(cur)
     return out
 
-def synth(text, f):
-    if PIPER_VOICE:
-        subprocess.run([sys.executable, "-m", "piper", "-m", PIPER_VOICE, "-f", f, "--", text],
-                       check=True, stderr=subprocess.DEVNULL)
-    else:
-        subprocess.run(["espeak-ng", "-v", "mb-us2", "-s", "148", "-w", f, text], check=True,
-                       stderr=subprocess.DEVNULL)
-    import wave
-    w = wave.open(f); a = np.frombuffer(w.readframes(w.getnframes()), np.int16); w.close()
-    return a
 
 GAP = 0.3   # seconds between sentences
 
@@ -602,10 +587,12 @@ def build_narration(tmpdir):
     """Each sentence is synthesized separately, so caption cues match the audio exactly."""
     import wave, os
     clips, cues_rel = {}, {}
+    narrator = Narrator(__import__("pathlib").Path(IPA_SCRIPT), "O to G2 to F4")
+    assert narrator.sample_rate == SR, narrator.sample_rate
     for k in ORDER:
         parts, rel, pos = [], [], 0.0
         for n, sent in enumerate(split_sentences(NARR[k])):
-            a = synth(speech_text(sent), os.path.join(tmpdir, f"{k}_{n}.wav"))
+            a = narrator.synth(sent, SECTION_NAMES[k])
             d = len(a) / SR
             pieces = chunk(caption_text(sent))
             tot = sum(len(x) for x in pieces); t0 = pos
@@ -615,6 +602,7 @@ def build_narration(tmpdir):
             parts += [a, np.zeros(int(GAP * SR), np.int16)]
             pos += d + GAP
         clips[k] = np.concatenate(parts); cues_rel[k] = rel
+    narrator.save()
     tv = 0.0; knots = [(0.0, 0.0)]; starts_v = []
     for k in ORDER:
         a, b = T[k]
@@ -671,8 +659,8 @@ def main():
     vf = (f"pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
           f"subtitles={srt}:force_style='{style}'")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-vf", vf,
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
-                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-shortest", OUT], check=True)
+                    "-af", MASTER_AF, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
+                    *MASTER_AUDIO, "-shortest", OUT], check=True)
 
 if __name__ == "__main__":
     if len(sys.argv) > 2:   # still frames: render_chain.py out.png t

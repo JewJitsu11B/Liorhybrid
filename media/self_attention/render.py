@@ -15,6 +15,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from ipa_tts import MASTER_AF, MASTER_AUDIO  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
 OUT = HERE / "self_attention.mp4"
@@ -92,15 +95,15 @@ def main() -> None:
                            for n, (s, e, x) in enumerate(cues, 1)), encoding="utf-8")
     lst = BUILD / "concat.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
-    joined = BUILD / "joined.mp4"
+    joined = BUILD / "joined.mkv"
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-ar", "44100", str(joined)])
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "pcm_s16le", str(joined)])
     style = ("FontName=DejaVu Sans,FontSize=9,PrimaryColour=&H00F0E8E8,OutlineColour=&H00000000,"
              "BorderStyle=1,Outline=0.6,Shadow=0,Alignment=2,MarginV=6,MarginL=20,MarginR=20")
     vf = (f"scale={W}:{H},pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
           f"subtitles={srt}:force_style='{style}'")
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-vf", vf, "-c:v", "libx264",
-         "-pix_fmt", "yuv420p", "-crf", "20", "-c:a", "aac", "-b:a", "128k", str(OUT)])
+         "-pix_fmt", "yuv420p", "-crf", "20", "-af", MASTER_AF, *MASTER_AUDIO, str(OUT)])
     print("wrote", OUT, "and", srt)
 
 
