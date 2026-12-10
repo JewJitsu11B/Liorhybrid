@@ -15,6 +15,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, Wedge, FancyArrowPatch
+from matplotlib.collections import LineCollection
 from scipy.spatial.transform import Rotation, Slerp
 from scipy.linalg import logm, expm
 
@@ -121,53 +122,151 @@ L = np.real(logm(M))
 def Pt(t):
     return P0 @ expm(t * L).T     # Pt(1) = P0 M^T = P1
 assert np.allclose(Pt(1), P1, atol=1e-6)
+def _edges(idx, d):
+    V = F4[idx]
+    return [(idx[i], idx[j]) for i in range(len(idx)) for j in range(i + 1, len(idx))
+            if abs(np.linalg.norm(V[i] - V[j]) - d) < 1e-9]
+_kind = np.array(kind)
+EL = _edges(np.where(_kind == "D4")[0], np.sqrt(2))     # 24-cell, 96 edges
+ES = _edges(np.where(_kind != "D4")[0], 1.0)            # dual 24-cell, 96 edges
+assert len(EL) == 96 and len(ES) == 96
 X_end = F4 @ P1.T
 scale_end = 1.0 / np.max(np.linalg.norm(X_end, axis=1)) * np.sqrt(2)
 
 # ---------------------------------------------------------------- timeline (s)
 T = dict(title=(0, 3.5), cube=(3.5, 11), fold=(11, 18), g2=(18, 26),
-         step=(26, 30), f4in=(30, 35), spread=(35, 44), hold=(44, 52))
-DUR = 52
+         step=(26, 30), f4in=(30, 38), spread=(38, 47), hold=(47, 53), coda=(53, 70))
+DUR = 70
+
+# ---------------------------------------------------------------- appendix readouts
+C_GEO, C_SPEC, C_MIX = "#39d0ff", "#ff7ad9", "#ffd166"
+D_IR = 27 + 1 / np.sqrt(2) + 1 / 14 - 1 / (133 * 61)
+A0 = 133 + 4 + 1 / D_IR
+AMZ = 128 - 1 / 14 - 1 / 14000
+MH = 246.22 * 28 / 55 - 14 * np.sqrt(2) / 100
+RUNGS = [r"$\mathbb{R}$", r"$\mathbb{C}$", r"$\mathbb{H}$", r"$\mathbb{O}$", r"$G_2$",
+         r"$F_4\cdot\mathfrak{h}_3(\mathbb{O})$", r"$E_6$", r"$E_7$", r"$E_8$"]
+RUNG_ON = [3.5, 3.5, 3.5, 3.5, 18, 30, 55, 57, 59]
+COLX = [0.075 + i * 0.0925 for i in range(9)]
+TRACKY = [0.145, 0.095, 0.045]
+TRACKS = [r"$\alpha^{-1}(0)$", r"$\alpha^{-1}(M_Z)$", r"$m_H$"]
+# (track, rung, dx, text, channel, time lit)
+CHIPS = [(0, 2, 0, r"$+4$", C_GEO, 61),
+         (0, 4, -.024, r"$1/\sqrt{2}$", C_GEO, 5.3),
+         (0, 4, .024, r"$1/14$", C_SPEC, 20.5),
+         (0, 5, 0, r"$27$", C_GEO, 34.5),
+         (0, 7, -.036, r"$133$", C_SPEC, 57),
+         (0, 7, .022, r"$-1/(133\cdot61)$", C_MIX, 57),
+         (1, 4, -.03, r"$-1/14$", C_SPEC, 20.5),
+         (1, 4, .03, r"$-1/14000$", C_MIX, 23),
+         (1, 8, 0, r"$128$", C_SPEC, 59),
+         (2, 4, 0, r"$-14\sqrt{2}/100$", C_MIX, 23),
+         (2, 7, 0, r"$v\cdot28/55$", C_SPEC, 57)]
+# path order of each readout through the chain (IR forward, EW backward)
+PATHS = [[2, 4, 5, 7], [8, 4], [7, 4]]
+
+def blend(c, a):
+    c = np.array(matplotlib.colors.to_rgb(c)); b = np.array(matplotlib.colors.to_rgb(BG))
+    return tuple(b + (c - b) * a)
+
+def winding(t):
+    return (1 * seg(t, *T["step"]) + 2 * seg(t, 55, 56.5) + 4 * seg(t, 57, 58.5)
+            + 4 * seg(t, 59, 60.5))
+
+def ledger(t, lax):
+    a = seg(t, 3.5, 4.5)
+    if a <= 0: return
+    lax.plot([0.01, 0.99], [0.255, 0.255], color=DIM, lw=.6, alpha=.5 * a)
+    # channel legend
+    for k, (lab, c) in enumerate([("geometric", C_GEO), ("spectral", C_SPEC), ("mixed", C_MIX)]):
+        lax.text(0.012 + k * 0.0, 0.232 - k * 0.0, "", alpha=0)
+    lax.text(0.012, 0.228, "geometric", color=C_GEO, fontsize=11, alpha=a, family="DejaVu Serif")
+    lax.text(0.012, 0.207, "spectral", color=C_SPEC, fontsize=11, alpha=a, family="DejaVu Serif")
+    lax.text(0.012, 0.186, "mixed", color=C_MIX, fontsize=11, alpha=a, family="DejaVu Serif")
+    # chain of rungs
+    yR = 0.2
+    lax.plot([COLX[0], COLX[-1]], [yR, yR], color=DIM, lw=1, alpha=.6 * a)
+    last = max([i for i, t0 in enumerate(RUNG_ON) if t >= t0], default=-1)
+    for i, x in enumerate(COLX):
+        on = seg(t, RUNG_ON[i], RUNG_ON[i] + .8)
+        lax.plot([x], [yR], "o", ms=7, color=blend(FG, .25 + .75 * on), alpha=a, zorder=3)
+        if i == last:
+            pulse = .5 + .5 * np.cos(3 * (t - RUNG_ON[i]))
+            lax.plot([x], [yR], "o", ms=13 + 3 * pulse, mfc="none", mec=FG, mew=1.2, alpha=.7 * a)
+        lax.text(x, yR + 0.022, RUNGS[i], ha="center", va="bottom", fontsize=13,
+                 color=blend(FG, .3 + .7 * on), alpha=a)
+    for k, (lab, y) in enumerate(zip(TRACKS, TRACKY)):
+        lax.text(0.012, y, lab, va="center", fontsize=13, color=FG, alpha=a)
+        lax.plot([COLX[0] - .02, COLX[-1] + .03], [y, y], color=DIM, lw=.4, ls=":", alpha=.4 * a)
+    # threads (coda)
+    th = seg(t, 61.5, 64.5)
+    if th > 0:
+        for k, path in enumerate(PATHS):
+            xs = [COLX[i] for i in path]; y = TRACKY[k]
+            x_end = xs[0] + (xs[-1] - xs[0]) * th
+            col = [C_GEO, C_SPEC, C_MIX][0] if k == 0 else FG
+            lax.annotate("", xy=(x_end, y - .013), xytext=(xs[0], y - .013),
+                         arrowprops=dict(arrowstyle="-|>", color=col, lw=1.6, alpha=.9 * a,
+                                         shrinkA=0, shrinkB=0, mutation_scale=12))
+            if th >= 1:
+                lab = "add" if k == 0 else "subtract"
+                lax.text((xs[0] + xs[-1]) / 2, y - .03, lab, ha="center", va="center",
+                         fontsize=10, color=col, alpha=a, style="italic", family="DejaVu Serif")
+    # chips
+    for (k, i, dx, s_, c, t0) in CHIPS:
+        on = seg(t, t0, t0 + .7)
+        flash = np.exp(-max(t - t0, 0) * 2.5) if t >= t0 else 0
+        lax.text(COLX[i] + dx, TRACKY[k], s_, ha="center", va="center", fontsize=11,
+                 color=blend(c, .35 + .65 * on), alpha=a, zorder=5,
+                 bbox=dict(boxstyle="round,pad=0.25", fc=blend(c, .08 + .2 * on),
+                           ec=blend(c, .3 + .7 * on), lw=.8 + 2 * flash))
 
 fig = plt.figure(figsize=(W / DPI, H / DPI), dpi=DPI, facecolor=BG)
 ax = fig.add_axes([0.04, 0.03, 0.56 * 1080 / 1920 * 1.75, 0.94])
 ax.set_aspect("equal")
 
-def txt(x, y, s, size=17, color=FG, alpha=1, **kw):
+def txt(x, y, s, size=17, color=FG, alpha=1, raw=False, family="DejaVu Serif", **kw):
+    if alpha <= 0: return
+    if not raw:
+        y = 0.27 + 0.70 * y; size = size * 0.9
     fig.text(x, y, s, fontsize=size, color=color, alpha=float(np.clip(alpha, 0, 1)),
-             family="DejaVu Serif", **kw)
+             family=family, **kw)
 
 def phase_dial(t, a):
     if a <= 0: return
-    dax = fig.add_axes([0.012, 0.035, 0.085, 0.085 * 16 / 9])
+    dax = fig.add_axes([0.89, 0.065, 0.07, 0.07 * 16 / 9])
     dax.set_xlim(-1.3, 1.3); dax.set_ylim(-1.3, 1.3); dax.set_aspect("equal"); dax.axis("off")
     dax.add_patch(Circle((0, 0), 1, fill=False, ec=DIM, lw=1.5, alpha=a))
-    frac = seg(t, *T["step"]) * 0.5           # 1 pi = half a turn
+    wt = winding(t)
+    frac = (wt % 2) / 2 if wt < 1.999 or abs(wt - round(wt / 2) * 2) > 1e-3 else 0.0
     if frac > 0:
         dax.add_patch(Wedge((0, 0), 1, 90 - 360 * frac, 90, color=C_SHORT, alpha=0.55 * a))
     ang = np.pi / 2 - 2 * np.pi * frac
     dax.plot([0, np.cos(ang)], [0, np.sin(ang)], color=FG, lw=2.5, alpha=a)
     dax.plot([0], [0], "o", color=FG, ms=4, alpha=a)
-    lab = "0" if frac == 0 else (r"1$\pi$" if frac >= .499 else r"%.2f$\pi$" % (2 * frac))
-    dax.text(0, -1.28, "winding " + lab, ha="center", va="top", color=FG, fontsize=13,
+    lab = "0" if wt < 1e-3 else (r"%d$\pi$" % round(wt) if abs(wt - round(wt)) < 1e-3 else r"%.2f$\pi$" % wt)
+    dax.text(0, -1.28, "winding " + lab, ha="center", va="top", color=FG, fontsize=12,
              alpha=a, family="DejaVu Serif")
 
 def frame(t):
     fig.clf(); fig.patch.set_facecolor(BG)
     global ax
-    ax = fig.add_axes([0.02, 0.02, 0.96 * 1080 / 1920, 0.96])
+    lax = fig.add_axes([0, 0, 1, 1]); lax.set_xlim(0, 1); lax.set_ylim(0, 1); lax.axis("off")
+    lax.patch.set_alpha(0)
+    ax = fig.add_axes([0.02, 0.265, 0.405, 0.72])
     ax.set_facecolor(BG); ax.set_aspect("equal"); ax.axis("off")
     lim = 1.75
     ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
-    X0 = 0.585   # text column
+    X0 = 0.455   # text column
 
     # ---------------- title
     a = 1 - seg(t, 2.6, 3.5)
     if t < 3.5:
-        txt(.5, .58, r"$\mathbb{O}\;\to\;G_2\;\to\;F_4$", 54, ha="center", alpha=a)
-        txt(.5, .47, "the exceptional chain, read as root diagrams", 22, DIM, ha="center", alpha=a)
-        txt(.5, .40, r"$\bar\theta=\theta_{\rm QCD}+\arg\det(M_uM_d)=0$", 20, DIM, ha="center", alpha=a)
+        txt(.5, .58, r"$\mathbb{O}\;\to\;G_2\;\to\;F_4$", 54, ha="center", alpha=a, raw=True)
+        txt(.5, .47, "the exceptional chain, read as root diagrams", 22, DIM, ha="center", alpha=a, raw=True)
+        txt(.5, .40, r"$\bar\theta=\theta_{\rm QCD}+\arg\det(M_uM_d)=0$", 20, DIM, ha="center", alpha=a, raw=True)
         return
+    ledger(t, lax)
 
     in_3d = t < T["f4in"][0] + 1.5
     # ---------------- cube / fold / G2 (3D camera)
@@ -215,6 +314,10 @@ def frame(t):
                     p, q = tri[i], tri[(i + 1) % 3]
                     ax.plot([p[0], p[0] + (q[0] - p[0]) * hx], [p[1], p[1] + (q[1] - p[1]) * hx],
                             color=C_LONG, lw=1.6, alpha=0.8 * a3)
+        cs = seg(t, 20.5, 21.5) * a3
+        if cs > 0:
+            for rr in (.07, .12):
+                ax.add_patch(Circle((0, 0), rr, fill=False, ec=C_SPEC, lw=1.6, alpha=cs, zorder=7))
         # vertices
         for b in bits:
             v = vid[b]
@@ -236,6 +339,7 @@ def frame(t):
         c1b = ra * c1
         txt(X0, .62, r"long root $\varepsilon_1-\varepsilon_2$ (length $\sqrt{2}$) against the cube axis $\varepsilon_1$:", 18, alpha=c1b)
         txt(X0, .555, r"$\cos 45^\circ = 1/\sqrt{2}$", 26, C_LONG, alpha=c1b)
+        txt(X0 + .17, .56, r"$\rightarrow$ geometric channel ($D_{\rm IR}$)", 17, C_GEO, alpha=c1b)
         txt(X0, .50, r"the inverse of $\sqrt{2}$: read from the past cone,", 17, DIM, alpha=c1b)
         txt(X0, .465, r"where the integration of past impulse is forced", 17, DIM, alpha=c1b)
         c1c = la * c1
@@ -257,6 +361,9 @@ def frame(t):
         txt(X0, .69, r"ratio $\sqrt{3}$; the hexagram", 18, alpha=c3)
         txt(X0, .62, r"$\mathbf{14}=\mathbf{8}\oplus\mathbf{3}\oplus\bar{\mathbf{3}}$   (long roots = $A_2$ = gluons)", 18, alpha=c3)
         txt(X0, .575, r"$\mathfrak{g}_2=\ker(c:\Lambda^2\mathrm{Im}\,\mathbb{O}\to\mathrm{Im}\,\mathbb{O})$,  $21=14+7$", 18, alpha=c3)
+        txt(X0, .52, r"spectral: $1/14$ = average over $12$ roots $+\,2$ Cartan (rings)", 17, C_SPEC, alpha=cs)
+        cm = seg(t, 23, 24) * a3
+        txt(X0, .36, r"mixed: $1/14000=1/(14\,\ell^3)$, $\ell=3+7$;   $14\sqrt{2}/100$", 17, C_MIX, alpha=cm)
         c3b = seg(t, T["g2"][0] + 3, T["g2"][0] + 4) * a3
         txt(X0, .46, r"$\theta_{\rm QCD}$ is read here: $0$", 22, C_SHORT, alpha=c3b)
         txt(X0, .415, r"$\varepsilon^{\mu\nu\rho\sigma}$ not present at $G_2$: no $G\wedge G$ term", 17, DIM, alpha=c3b)
@@ -267,15 +374,17 @@ def frame(t):
             GOLD = "#ffd166"
             txt(X0, .225, "How do you like them apples, Johannes Stark?", 18, GOLD, alpha=cj, style="italic")
             txt(X0, .185, "L\u2019chaim.", 18, GOLD, alpha=cj, style="italic")
-            fig.text(X0, .135, "\u05de\u05d9\u05e8 \u05d5\u05d5\u05e2\u05dc\u05df \u05d6\u05d9\u05d9 \u05d0\u05d9\u05d1\u05e2\u05e8\u05dc\u05e2\u05d1\u05df",
-                     fontsize=20, color=GOLD, alpha=float(cj), family="DejaVu Sans")
+            fig.text(X0, 0.27 + 0.70 * .135, "\u05de\u05d9\u05e8 \u05d5\u05d5\u05e2\u05dc\u05df \u05d6\u05d9\u05d9 \u05d0\u05d9\u05d1\u05e2\u05e8\u05dc\u05e2\u05d1\u05df",
+                     fontsize=18, color=GOLD, alpha=float(cj), family="DejaVu Sans")
             txt(X0, .095, "Mir veln zey iberlebn.", 17, GOLD, alpha=cj, style="italic")
             txt(X0, .058, "We will outlive them.", 17, FG, alpha=cj)
         txt(X0, .30, r"$G_2\to F_4$:  $+1\pi$, Hodge (orientation only)", 20, alpha=c4)
 
     # ---------------- F4
     if t >= T["f4in"][0]:
-        af = seg(t, T["f4in"][0], T["f4in"][0] + 2)
+        cod = seg(t, T["coda"][0], T["coda"][0] + 1.5)
+        af = seg(t, T["f4in"][0], T["f4in"][0] + 2) * (1 - 0.65 * cod)
+        p26 = seg(t, 34.5, 35.3) * (1 - seg(t, T["spread"][0], T["spread"][0] + 1))
         sp = seg(t, *T["spread"])
         P = Pt(sp)
         X = F4 @ P.T
@@ -289,11 +398,24 @@ def frame(t):
                 p, q = tri[i], tri[(i + 1) % 3]
                 ax.plot([p[0], q[0]], [p[1], q[1]], color=C_LONG, lw=1.4, alpha=0.6 * g)
         X = X * 1.05
+        ga2 = af * seg(t, T["f4in"][0] + 1, T["f4in"][0] + 3)
+        if ga2 > 0:
+            ax.add_collection(LineCollection([[X[i], X[j]] for i, j in EL], colors=C_LONG,
+                                             linewidths=.8, alpha=.35 * ga2, zorder=2))
+            ax.add_collection(LineCollection([[X[i], X[j]] for i, j in ES], colors="#a0a0c0",
+                                             linewidths=.6, alpha=.28 * ga2, zorder=2))
         for x, kd in zip(X, kind):
-            ax.plot(*x, "o", color=kcol[kd], ms=9 if kd == "D4" else 8, alpha=0.9 * af,
+            dimD = (1 - .75 * p26) if kd == "D4" else 1
+            ax.plot(*x, "o", color=kcol[kd], ms=9 if kd == "D4" else 8, alpha=0.9 * af * dimD,
                     mec=BG, mew=1.0, zorder=6)
         # multiplicity badges at the hexagram stage
-        mb = af * (1 - seg(t, T["spread"][0], T["spread"][0] + 1.2))
+        mb = af * (1 - seg(t, T["spread"][0], T["spread"][0] + 1.2)) * (1 - seg(t, 34.5, 35.3))
+        if p26 > 0:
+            ax.text(.07, .07, r"$6+2$", color=C_GEO, fontsize=12, alpha=p26, zorder=8)
+            for b in bits:
+                if sum(b) in (1, 2):
+                    pp = np.array(proj3(R_end, cube[b] * 1.05, 1.05))
+                    ax.text(*(pp + np.array([.07, .07])), r"$\times3$", color=C_GEO, fontsize=12, alpha=p26, zorder=8)
         if mb > 0:
             for x0, m in [(np.zeros(2), 6)] + [(p, 1) for p in L2]:
                 ax.text(*(x0 + np.array([.07, .07])), r"$\times%d$" % m, color=FG, fontsize=12, alpha=mb, zorder=8)
@@ -306,7 +428,7 @@ def frame(t):
             for r in sorted(set(np.round(np.linalg.norm(X, axis=1), 3))):
                 ax.add_patch(Circle((0, 0), r, fill=False, ec=DIM, lw=.6, alpha=.35 * ring))
 
-        c5 = seg(t, T["f4in"][0] + .5, T["f4in"][0] + 1.5)
+        c5 = seg(t, T["f4in"][0] + .5, T["f4in"][0] + 1.5) * (1 - cod)
         txt(X0, .86, r"$F_4$,  dim 52,  48 roots in $\mathbb{R}^4$", 30, alpha=c5)
         txt(X0, .78, r"long: $\pm\varepsilon_i\pm\varepsilon_j$  ($D_4$, 24)", 18, C_LONG, alpha=c5)
         txt(X0, .735, r"short: $\pm\varepsilon_i$  ($\mathbf{8}_v$)", 18, C_V, alpha=c5)
@@ -318,29 +440,129 @@ def frame(t):
         txt(X0, .555, r"every root lands on the $G_2$ hexagram", 18, alpha=c6)
         txt(X0, .51, r"long $\times1$,  short $\times6$,  origin $\times6$:  $6+36+6=48$", 18, alpha=c6)
         txt(X0, .44, r"$\mathbf{52}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{5})\oplus(\mathbf{1},\mathbf{3})$  under $G_2\times SU(2)$", 18, alpha=c6)
-        c7 = seg(t, T["spread"][0] + 1.5, T["spread"][0] + 2.5)
+        txt(X0, .37, r"$27=\dim\mathfrak{h}_3(\mathbb{O})=1+26$,   $F_4=\mathrm{Aut}\,\mathfrak{h}_3(\mathbb{O})$", 18, C_GEO, alpha=p26 * c6)
+        txt(X0, .325, r"$\mathbf{26}=(\mathbf{7},\mathbf{3})\oplus(\mathbf{1},\mathbf{5})$: short roots $\times3$, origin $6+2$", 18, C_GEO, alpha=p26 * c6)
+        txt(X0, .28, r"geometric channel: $27$ enters $D_{\rm IR}$", 17, DIM, alpha=p26 * c6)
+        c7 = seg(t, T["spread"][0] + 1.5, T["spread"][0] + 2.5) * (1 - cod)
         txt(X0, .60, r"rotate the plane in $\mathbb{R}^4$ to the Coxeter plane ($h=12$)", 18, alpha=c7)
         txt(X0, .555, r"$\mathbf{52}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{5})\oplus(\mathbf{1},\mathbf{3})$", 18, alpha=c7)
-        c8 = seg(t, T["hold"][0], T["hold"][0] + 1)
+        c8 = seg(t, T["hold"][0], T["hold"][0] + 1) * (1 - cod)
         txt(X0, .46, r"$\sqrt{2}$ again: now a root-to-root ratio", 20, C_LONG, alpha=c8)
         txt(X0, .415, r"$|\varepsilon_1-\varepsilon_2|/|\varepsilon_1|=\sqrt{2}$, angle $45^\circ$  ($B_2\subset F_4$)", 18, alpha=c8)
         txt(X0, .37, r"$G_2$: angle to the $\mathbb{O}$ axis.  $F_4$: a root angle", 17, DIM, alpha=c8)
         txt(X0, .28, r"next: $F_4\to E_6$,  $+2\pi$, tensor", 20, alpha=c8)
         txt(X0, .22, r"$\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 18, C_SHORT, alpha=c8)
 
+    if t >= T["coda"][0]:
+        cc = seg(t, T["coda"][0] + .8, T["coda"][0] + 2)
+        txt(X0, .87, "The three readouts", 30, alpha=cc)
+        txt(X0, .80, r"$\alpha^{-1}(0)=133+4+1/D_{\rm IR}$", 19, alpha=cc)
+        txt(X0, .755, r"$D_{\rm IR}=27+1/\sqrt{2}+1/14-1/(133\cdot61)$", 19, alpha=cc)
+        txt(X0, .71, r"$=%.9f\ldots$     CODATA 2022: $137.035\,999\,177(21)$" % A0, 17, DIM, alpha=cc)
+        txt(X0, .62, r"$\alpha^{-1}(M_Z)=128-1/14-1/14000$", 19, alpha=cc)
+        txt(X0, .575, r"$=%.4f$     MS-bar ref. $127.950\pm0.017$" % AMZ, 17, DIM, alpha=cc)
+        txt(X0, .485, r"$m_H=v\cdot28/55-14\sqrt{2}/100$,  $v=246.22$ GeV", 19, alpha=cc)
+        txt(X0, .44, r"$=%.3f$ GeV     PDG 2024: $125.20\pm0.11$ GeV" % MH, 17, DIM, alpha=cc)
+        cth = seg(t, 62, 63)
+        txt(X0, .34, r"IR ($\mu\to0$): forward along the chain, residuals add", 18, alpha=cth)
+        txt(X0, .295, r"EW ($\mu=M_Z$): back to $G_2$, residuals subtract", 18, alpha=cth)
+        cz = seg(t, 65, 66)
+        txt(X0, .2, r"$\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 19, C_SHORT, alpha=cz)
+        txt(X0, .155, r"$\bar\theta=0$,   $J_{\rm CKM}\neq0$", 19, C_SHORT, alpha=cz)
+
     phase_dial(t, seg(t, T["g2"][0] + 3, T["g2"][0] + 4))
 
+# ---------------------------------------------------------------- narration
+ORDER = ["title", "cube", "fold", "g2", "step", "f4in", "spread", "hold", "coda"]
+NARR = dict(
+title="O, to G two, to F four. The exceptional chain, read as root diagrams.",
+cube="Start with the octonions. Their eight basis units are the corners of a cube, labelled by three bits, "
+     "and a Fano line is any three units whose bits cancel. "
+     "The long root, epsilon one minus epsilon two, has length root two, and meets the cube axis at forty five degrees. "
+     "Its projection is one over root two: the inverse of root two, read from the past cone, "
+     "where the integration of past impulse is forced. This term enters the geometric channel. "
+     "The three Fano lines through e seven pair each unit with its complement.",
+fold="Now project the cube along its body diagonal. The real unit and e seven both land on the origin. "
+     "The three one-bit units become the weights of the colour triplet, and the three two-bit units become the anti-triplet. "
+     "These six points are the short roots of G two. The stabiliser of e seven is S U three, colour.",
+g2="Add the long roots. They are the cube's face diagonals, root three times longer than the short roots, "
+   "and together they draw the hexagram. G two is the automorphism group of the octonions. "
+   "Its fourteen dimensions are the gluon octet, plus a triplet and an anti-triplet. "
+   "Averaging over its twelve roots and two Cartan generators gives one over fourteen: the spectral channel. "
+   "The mixed residuals, one over fourteen thousand, and fourteen root two over one hundred, are built here too. "
+   "Theta Q C D is read at this rung, and it reads zero, because the volume form the theta term needs is not present yet. "
+   "How do you like them apples, Johannes Stark? Le-khah-yim. Meer velln zay eeber-lebn. We will outlive them.",
+step="The step from G two to F four winds one pi. It is a Hodge step, and it supplies orientation only.",
+f4in="F four has fifty two dimensions, and forty eight roots in four dimensions. The long roots form D four. "
+     "The short roots are three copies of eight: the vector and the two spinors, three octonions related by triality. "
+     "Projected onto the triality-fixed plane, every root lands on the G two hexagram. Six, plus thirty six, plus six. "
+     "Under G two times S U two, fifty two splits as fourteen, plus five sevens, plus three. "
+     "The short roots, with two Cartan zeros, are the twenty six of the exceptional Jordan algebra. "
+     "With the identity, that is twenty seven, the geometric term in D I R.",
+spread="Now rotate the projection plane in four dimensions, onto the Coxeter plane of F four. "
+       "The hexagram opens into twelve-fold symmetry, and the grid lines are the edges of two twenty-four-cells.",
+hold="Root two appears again, now as a ratio between two roots of F four, at forty five degrees. "
+     "The next step, F four to E six, winds two pi.",
+coda="The three readouts follow the chain. The fine-structure constant at zero energy runs forward, and its residuals add: "
+     "one hundred thirty three, plus four, plus one over D I R. "
+     "That gives one thirty seven point zero three five nine nine nine one seven eight. "
+     "At the Z mass the path runs backward, from E eight to G two, and the residuals subtract, "
+     "giving one twenty seven point nine two eight five. "
+     "The Higgs mass is read at the E seven over E six coset, with a G two residual subtracted: "
+     "one twenty five point one five G E V. "
+     "Theta Q C D stays zero, fixed at G two and carried forward. Theta bar is zero, and the C K M phase survives.",
+)
+import os as _os
+PIPER_VOICE = _os.environ.get("PIPER_VOICE", "")   # path to a Piper .onnx voice; else espeak-ng/mbrola
+SR = 22050 if PIPER_VOICE else 16000
+
+def build_narration(tmpdir):
+    import wave, os
+    clips, starts_v, bounds = {}, [], []
+    for k in ORDER:
+        f = os.path.join(tmpdir, k + ".wav")
+        if PIPER_VOICE:
+            subprocess.run([sys.executable, "-m", "piper", "-m", PIPER_VOICE, "-f", f, "--", NARR[k]],
+                           check=True, stderr=subprocess.DEVNULL)
+        else:
+            subprocess.run(["espeak-ng", "-v", "mb-us2", "-s", "148", "-w", f, NARR[k]], check=True,
+                           stderr=subprocess.DEVNULL)
+        w = wave.open(f); clips[k] = np.frombuffer(w.readframes(w.getnframes()), np.int16); w.close()
+    tv = 0.0; knots = [(0.0, 0.0)]
+    for k in ORDER:
+        a, b = T[k]
+        L = max(b - a, len(clips[k]) / SR + 1.2)
+        starts_v.append(tv + 0.4)
+        tv += L; knots.append((tv, b))
+    audio = np.zeros(int((tv + 1) * SR), np.float32)
+    for k, st in zip(ORDER, starts_v):
+        i = int(st * SR); audio[i:i + len(clips[k])] += clips[k] / 32768.0
+    audio = (np.clip(audio / max(1e-9, np.abs(audio).max()) * 0.9, -1, 1) * 32767).astype(np.int16)
+    wav = os.path.join(tmpdir, "narration.wav")
+    w = wave.open(wav, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+    w.writeframes(audio.tobytes()); w.close()
+    return wav, knots, tv
+
 def main():
-    nfr = int(DUR * FPS)
+    import tempfile, os
+    tmp = tempfile.mkdtemp()
+    wav, knots, total = build_narration(tmp)
+    kv, ks = np.array(knots).T
+    warp = lambda tau: float(np.interp(tau, kv, ks))
+    silent = os.path.join(tmp, "silent.mp4")
+    nfr = int(total * FPS)
+    print("duration", total, flush=True)
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
-                           "-pix_fmt", "yuv420p", "-crf", "20", OUT], stdin=subprocess.PIPE)
+                           "-pix_fmt", "yuv420p", "-crf", "20", silent], stdin=subprocess.PIPE)
     for i in range(nfr):
-        frame(i / FPS)
+        frame(warp(i / FPS))
         fig.canvas.draw()
         ff.stdin.write(fig.canvas.buffer_rgba().tobytes())
         if i % 150 == 0: print(i, "/", nfr, flush=True)
     ff.stdin.close(); ff.wait()
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-shortest", OUT], check=True)
 
 if __name__ == "__main__":
     if len(sys.argv) > 2:   # still frames: render_chain.py out.png t
