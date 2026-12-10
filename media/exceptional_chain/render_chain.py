@@ -8,6 +8,11 @@ O->G2: project the cube along its body diagonal. 000 (=1) and 111 (=e7) go to 0,
 G2->F4: the 48 F4 roots projected onto the triality-fixed plane of D4 land on the
        hexagram (long x1, short x6, origin x6); the projection plane is then
        rotated in R^4 onto the F4 Coxeter plane.
+E6, E7, E8, E8xE8: each restricted to the same G2 Cartan plane lands on the same hexagram
+       (tips x1, inner x9/x15/x27, origin x12/x30/x72; doubled for the diagonal E8xE8),
+       see e_roots.py and checks/check_rungs.py.
+Cl(1,8) -> Cl(1,9): the closing Hodge step.  Coxeter gallery: the G2 plane rotated in R^8
+       onto the Coxeter planes of E6 (h=12), E7 (h=18), E8 (h=30).
 """
 import itertools, re, subprocess, sys
 import numpy as np
@@ -20,9 +25,12 @@ from matplotlib.patches import Circle, Wedge, FancyArrowPatch
 from matplotlib.collections import LineCollection
 from scipy.spatial.transform import Rotation, Slerp
 from scipy.linalg import logm, expm
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+from e_roots import (COXETER_H, EXPECTED, G2_PLANE, coxeter_plane, plane_path,  # noqa: E402
+                     restriction_counts, subsystem)
 
 W, H, DPI, FPS = 1920, 1080, 120, 30
-OUT = sys.argv[1] if len(sys.argv) > 1 else "o_g2_f4.mp4"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "o_to_e8e8.mp4"
 
 BG = "#07070d"; FG = "#eeeef6"; DIM = "#a9a9c0"
 C_LONG = "#9ccfff"; C_SHORT = "#ffa6d2"; C_ORIG = "#ffffff"
@@ -141,8 +149,26 @@ scale_end = 1.0 / np.max(np.linalg.norm(X_end, axis=1)) * np.sqrt(2)
 
 # ---------------------------------------------------------------- timeline (s)
 T = dict(title=(0, 3.5), cube=(3.5, 11), fold=(11, 18), g2=(18, 26),
-         step=(26, 30), f4in=(30, 38), spread=(38, 47), hold=(47, 53), coda=(53, 70))
-DUR = 70
+         step=(26, 30), f4in=(30, 38), spread=(38, 47), hold=(47, 53),
+         e6=(53, 61), e7=(61, 69), e8=(69, 77), e8e8=(77, 83), close=(83, 90), cox=(90, 100),
+         coda=(100, 117))
+DUR = 117
+
+# ---------------------------------------------------------------- E series on the G2 plane
+E_ROOTS = {nm: subsystem(nm) for nm in ("E6", "E7", "E8")}
+for _nm, _r in E_ROOTS.items():
+    assert restriction_counts(_r) == EXPECTED[_nm], _nm
+RUNG_KEYS = ["e6", "e7", "e8", "e8e8"]
+RUNG_COUNTS = {"f4": (1, 6, 6), "e6": EXPECTED["E6"], "e7": EXPECTED["E7"], "e8": EXPECTED["E8"],
+               "e8e8": tuple(2 * c for c in EXPECTED["E8"])}
+COX = {nm: coxeter_plane(r, COXETER_H[nm]) for nm, r in E_ROOTS.items()}
+def _cls(r):
+    sq = np.round(((r @ G2_PLANE.T) ** 2).sum(1), 6)
+    return np.where(np.isclose(sq, 2), 0, np.where(np.isclose(sq, 2 / 3), 1, 2))
+E_CLASS = {nm: _cls(r) for nm, r in E_ROOTS.items()}
+E_EDGES = {nm: np.array([(i, j) for i in range(len(r)) for j in range(i + 1, len(r))
+                         if abs(r[i] @ r[j] - 1) < 1e-9]) for nm, r in E_ROOTS.items()}
+E_SCALE = {nm: 1.6 / np.max(np.linalg.norm(r @ COX[nm].T, axis=1)) for nm, r in E_ROOTS.items()}
 
 # ---------------------------------------------------------------- appendix readouts
 C_GEO, C_SPEC, C_MIX = "#8fe3ff", "#f2b6ff", "#ffe39a"
@@ -151,23 +177,24 @@ A0 = 133 + 4 + 1 / D_IR
 AMZ = 128 - 1 / 14 - 1 / 14000
 MH = 246.22 * 28 / 55 - 14 * np.sqrt(2) / 100
 RUNGS = [r"$\mathbb{R}$", r"$\mathbb{C}$", r"$\mathbb{H}$", r"$\mathbb{O}$", r"$G_2$",
-         r"$F_4\cdot\mathfrak{h}_3(\mathbb{O})$", r"$E_6$", r"$E_7$", r"$E_8$"]
-RUNG_ON = [3.5, 3.5, 3.5, 3.5, 18, 30, 55, 57, 59]
-COLX = [0.075 + i * 0.0925 for i in range(9)]
+         r"$F_4\cdot\mathfrak{h}_3(\mathbb{O})$", r"$E_6$", r"$E_7$", r"$E_8$", r"$E_8\times E_8$",
+         r"$C\ell(1,9)$"]
+RUNG_ON = [3.5, 3.5, 3.5, 3.5, 18, 30, 53, 61, 69, 77, 83]
+COLX = [0.075 + i * 0.0745 for i in range(11)]
 TRACKY = [0.145, 0.095, 0.045]
 TRACKS = [r"$\alpha^{-1}(0)$", r"$\alpha^{-1}(M_Z)$", r"$m_H$"]
 # (track, rung, dx, text, channel, time lit)
-CHIPS = [(0, 2, 0, r"$+4$", C_GEO, 61),
+CHIPS = [(0, 2, 0, r"$+4$", C_GEO, 63),
          (0, 4, -.024, r"$1/\sqrt{2}$", C_GEO, 5.3),
          (0, 4, .024, r"$1/14$", C_SPEC, 20.5),
          (0, 5, 0, r"$27$", C_GEO, 34.5),
-         (0, 7, -.036, r"$133$", C_SPEC, 57),
-         (0, 7, .022, r"$-1/(133\cdot61)$", C_MIX, 57),
+         (0, 7, -.03, r"$133$", C_SPEC, 63),
+         (0, 7, .026, r"$-1/(133\cdot61)$", C_MIX, 63),
          (1, 4, -.03, r"$-1/14$", C_SPEC, 20.5),
          (1, 4, .03, r"$-1/14000$", C_MIX, 23),
-         (1, 8, 0, r"$128$", C_SPEC, 59),
+         (1, 8, 0, r"$128$", C_SPEC, 72),
          (2, 4, 0, r"$-14\sqrt{2}/100$", C_MIX, 23),
-         (2, 7, 0, r"$v\cdot28/55$", C_SPEC, 57)]
+         (2, 7, 0, r"$v\cdot28/55$", C_SPEC, 65)]
 # path order of each readout through the chain (IR forward, EW backward)
 PATHS = [[2, 4, 5, 7], [8, 4], [7, 4]]
 
@@ -176,8 +203,8 @@ def blend(c, a):
     return tuple(b + (c - b) * a)
 
 def winding(t):
-    return (1 * seg(t, *T["step"]) + 2 * seg(t, 55, 56.5) + 4 * seg(t, 57, 58.5)
-            + 4 * seg(t, 59, 60.5))
+    return (1 * seg(t, *T["step"]) + 2 * seg(t, 53.5, 55) + 4 * seg(t, 61.5, 63)
+            + 4 * seg(t, 69.5, 71) + 4 * seg(t, 77.5, 79) + 1 * seg(t, 84.5, 86))
 
 def ledger(t, lax):
     a = seg(t, 3.5, 4.5)
@@ -205,7 +232,7 @@ def ledger(t, lax):
         lax.text(0.012, y, lab, va="center", fontsize=13, color=FG, alpha=a)
         lax.plot([COLX[0] - .02, COLX[-1] + .03], [y, y], color=DIM, lw=.4, ls=":", alpha=.4 * a)
     # threads (coda)
-    th = seg(t, 61.5, 64.5)
+    th = seg(t, 108.5, 111.5)
     if th > 0:
         for k, path in enumerate(PATHS):
             xs = [COLX[i] for i in path]; y = TRACKY[k]
@@ -251,8 +278,156 @@ def phase_dial(t, a):
     dax.plot([0, np.cos(ang)], [0, np.sin(ang)], color=FG, lw=2.5, alpha=a)
     dax.plot([0], [0], "o", color=FG, ms=4, alpha=a)
     lab = "0" if wt < 1e-3 else (r"%d$\pi$" % round(wt) if abs(wt - round(wt)) < 1e-3 else r"%.2f$\pi$" % wt)
+    if wt >= 2 - 1e-3:
+        tu = wt / 2
+        lab += "  (%s turns)" % (("%d" % round(tu)) if abs(tu - round(tu)) < 1e-3 else ("%.1f" % tu))
     dax.text(0, -1.28, "winding " + lab, ha="center", va="top", color=FG, fontsize=12,
              alpha=a, family="DejaVu Serif")
+
+
+# ---------------------------------------------------------------- E series and the closing step
+TIPS = sorted([np.array(proj3(R_end, v * 1.05, 0)) for v in longroots3], key=lambda p: np.arctan2(p[1], p[0]))
+INNER = [np.array(proj3(R_end, cube[b] * 1.05, 1.05)) for b in bits if sum(b) in (1, 2)]
+_pt = E_ROOTS["E8"] @ G2_PLANE.T * 1.05     # the data lands on the same picture
+assert all(np.min([np.linalg.norm(x - q) for q in TIPS + INNER + [np.zeros(2)]]) < 1e-9 for x in _pt)
+C_ORIGIN = "#cdb8ff"
+
+RUNG_TXT = {
+    "e6": [(r"$E_6$,  dim 78,  72 roots", 30, FG),
+           (r"$78=52+26$", 18, FG),
+           (r"on the $G_2$ plane:  tip $\times1$,  inner $\times9$,  origin $\times12$:  $6+54+12=72$", 18, FG),
+           (r"$\mathbf{78}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{8})\oplus(\mathbf{1},\mathbf{8})$  under $G_2\times SU(3)$", 18, FG),
+           (r"$F_4\to E_6$:  $+2\pi$, tensor  (by the premises)", 19, C_SHORT),
+           (r"the $\mathbf{27}$ is complex: no real half-spinor", 17, DIM)],
+    "e7": [(r"$E_7$,  dim 133,  126 roots", 30, FG),
+           (r"$133=78+1+27+27$", 18, FG),
+           (r"on the $G_2$ plane:  tip $\times1$,  inner $\times15$,  origin $\times30$:  $6+90+30=126$", 18, FG),
+           (r"$\mathbf{133}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{14})\oplus(\mathbf{1},\mathbf{21})$  under $G_2\times Sp(6)$", 18, FG),
+           (r"$E_6\to E_7$:  $+4\pi$, spinor;  decoherence begins  (by the premises)", 19, C_SHORT),
+           (r"Higgs at $E_7/E_6$: $\dim=133-78=55$;   $m_H=v\cdot28/55$,  $28=\frac{1}{2}\cdot56$", 17, C_SPEC),
+           (r"$\alpha$ read at $E_7$;   the $\mathbf{56}$ is pseudoreal", 17, DIM)],
+    "e8": [(r"$E_8$,  dim 248,  240 roots", 30, FG),
+           (r"$248=(133,1)+(1,3)+(56,2)$", 18, FG),
+           (r"on the $G_2$ plane:  tip $\times1$,  inner $\times27$,  origin $\times72$:  $6+162+72=240$", 18, FG),
+           (r"$\mathbf{248}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{26})\oplus(\mathbf{1},\mathbf{52})$  under $G_2\times F_4$", 18, FG),
+           (r"$E_7\to E_8$:  $+4\pi$, spinor;  confinement emerges  (by the premises)", 19, C_SHORT),
+           (r"$E_8\supset Spin(16)$:  $248=120\oplus128$  (geometric $120$, spectral $128$)", 17, C_SPEC),
+           (r"the $\mathbf{128}$ is real (Majorana), one chirality (Weyl)", 17, DIM)],
+    "e8e8": [(r"$E_8\times E_8$,  dim 496,  480 roots", 30, FG),
+             (r"$496=248+248$", 18, FG),
+             (r"diagonal restriction: the same $G_2$ in both factors", 18, C_LONG),
+             (r"tip $\times2$,  inner $\times54$,  origin $\times144$:  $12+324+144=480$", 18, FG),
+             (r"$E_8\to E_8\times E_8$:  $+4\pi$, spinor  (by the premises)", 19, C_SHORT),
+             (r"one real $\mathbf{128}$ per factor, one Weyl half per factor", 17, DIM)],
+}
+CLOSE_TXT = [(r"The closing step", 30, FG),
+             (r"$C\ell(1,8)\cong M_{16}(\mathbb{R})\oplus M_{16}(\mathbb{R})\;\to\;C\ell(1,9)\cong M_{32}(\mathbb{R})$", 18, FG),
+             (r"Bott:  $C\ell(p,q+8)\cong C\ell(p,q)\otimes M_{16}(\mathbb{R})$;   $\dim\ 512\to1024$", 18, FG),
+             (r"signature $(9,1)$: the volume element squares to $+1$", 18, FG),
+             (r"$\Rightarrow$ Weyl halves; Majorana$-$Weyl spinors exist", 18, FG),
+             (r"$+1\pi$, Hodge: the closing Hodge dual  (by the premises)", 19, C_SHORT),
+             (r"two Hodge duals: the first, at $G_2$, fixed $\theta_{\rm QCD}=0$", 17, DIM)]
+Y_ROWS = [.86, .78, .735, .69, .60, .52, .475]
+
+
+def panel(rows, X0, a):
+    for (s_, size, col), y in zip(rows, Y_ROWS):
+        txt(X0, y, s_, size, col, alpha=a)
+
+
+def e_series(t, X0):
+    """Each rung on the same G2 hexagram: disc area ~ number of roots stacked at that point."""
+    e0 = T["e6"][0]
+    ar = seg(t, e0, e0 + 1.5) * (1 - seg(t, T["close"][0] + .5, T["close"][0] + 2))
+    if ar > 0:
+        for tri in (TIPS[0::2], TIPS[1::2]):
+            for i in range(3):
+                p, q = tri[i], tri[(i + 1) % 3]
+                ax.plot([p[0], q[0]], [p[1], q[1]], color=C_LONG, lw=1.4, alpha=.55 * ar)
+        prev, cur, u = "f4", "e6", 0.0
+        for k, key in enumerate(RUNG_KEYS):
+            if t >= T[key][0]:
+                prev, cur = (["f4"] + RUNG_KEYS)[k], key
+                u = seg(t, T[key][0], T[key][0] + 1.5)
+        mix = [(1 - u) * a + u * b for a, b in zip(RUNG_COUNTS[prev], RUNG_COUNTS[cur])]
+        show = RUNG_COUNTS[cur] if u > .5 else RUNG_COUNTS[prev]
+        for pts, m, mshow, col in [(TIPS, mix[0], show[0], C_LONG), (INNER, mix[1], show[1], C_SHORT),
+                                   ([np.zeros(2)], mix[2], show[2], C_ORIGIN)]:
+            r = 0.028 * np.sqrt(m)
+            for p in pts:
+                ax.add_patch(Circle(xy(p), r, color=col, alpha=.22 * ar, zorder=4, lw=0))
+                ax.add_patch(Circle(xy(p), r, fill=False, ec=col, lw=1.2, alpha=.8 * ar, zorder=5))
+                ax.plot(*p, "o", color=col, ms=6, alpha=ar, zorder=6)
+                off = p / (np.linalg.norm(p) + 1e-9) * (r + .1) if np.linalg.norm(p) > 0 else np.array([r * .75 + .03, r * .75 + .03])
+                ax.text(*xy(p + off), r"$\times%d$" % mshow, color=FG, fontsize=12, alpha=ar, zorder=8,
+                        ha="center", va="center")
+    for k, key in enumerate(RUNG_KEYS):
+        nxt = (RUNG_KEYS + ["close"])[k + 1]
+        a = seg(t, T[key][0] + .3, T[key][0] + 1.3) * (1 - seg(t, T[nxt][0] - .3, T[nxt][0] + .4))
+        panel(RUNG_TXT[key], X0, a)
+    c0 = T["close"][0]
+    acl = seg(t, c0 + .3, c0 + 1.3) * (1 - seg(t, T["cox"][0] - .3, T["cox"][0] + .4))
+    panel(CLOSE_TXT, X0, acl)
+    ag = seg(t, c0 + 1.5, c0 + 3) * (1 - seg(t, T["cox"][0] - .3, T["cox"][0] + .4))
+    if ag > 0:
+        ax.text(0, .75, r"$C\ell(1,8)$", ha="center", fontsize=30, color=FG, alpha=ag)
+        ax.text(0, .45, r"$M_{16}(\mathbb{R})\oplus M_{16}(\mathbb{R})$,  dim $512$", ha="center", fontsize=17, color=DIM, alpha=ag)
+        ax.annotate("", xy=(0, -.15), xytext=(0, .3),
+                    arrowprops=dict(arrowstyle="-|>", color=C_SHORT, lw=2, alpha=ag, mutation_scale=18))
+        ax.text(.12, .05, r"$+1\pi$  Hodge", fontsize=15, color=C_SHORT, alpha=ag)
+        ax.text(0, -.5, r"$C\ell(1,9)$", ha="center", fontsize=30, color=FG, alpha=ag)
+        ax.text(0, -.8, r"$M_{32}(\mathbb{R})$,  dim $1024$", ha="center", fontsize=17, color=DIM, alpha=ag)
+        ax.text(0, -1.15, r"winding $16\pi$: eight full turns", ha="center", fontsize=17, color=C_SHORT,
+                alpha=ag * seg(t, c0 + 3, c0 + 4))
+
+
+GAL = ["E6", "E7", "E8"]
+GAL_TXT = {"E6": r"$E_6$:  $h=12$,  72 roots, twelve-fold",
+           "E7": r"$E_7$:  $h=18$,  $126=7\times18$, eighteen-fold",
+           "E8": r"$E_8$:  $h=30$,  $240=8\times30$, thirty-fold"}
+CLS_COL = [C_LONG, C_SHORT, C_ORIGIN]
+
+
+def gallery(t, X0):
+    """Rotate the G2 plane in R^8 onto each Coxeter plane; E8 stays, dimmed, behind the readouts."""
+    g0, g1 = T["cox"]
+    L = (g1 - g0) / 3
+    cod = seg(t, T["coda"][0], T["coda"][0] + 1.5)
+    for i, nm in enumerate(GAL):
+        s0 = g0 + i * L
+        last = i == len(GAL) - 1
+        a = seg(t, s0, s0 + .4) * (1.0 if last else 1 - seg(t, s0 + L - .4, s0 + L))
+        if t >= T["coda"][0] and not last:
+            a = 0.0
+        if last:
+            a *= 1 - .65 * cod
+        if a <= 0:
+            continue
+        rot = seg(t, s0 + .15 * L, s0 + .75 * L)
+        P = plane_path(G2_PLANE, COX[nm], rot)
+        sc = 1.05 + (E_SCALE[nm] - 1.05) * rot
+        X = E_ROOTS[nm] @ P.T * sc
+        ed = E_EDGES[nm]
+        ax.add_collection(LineCollection(list(np.stack([X[ed[:, 0]], X[ed[:, 1]]], axis=1)), colors="#a0a0c0",
+                                         linewidths=.3, alpha=(.10 if nm == "E8" else .16) * a * rot, zorder=2))
+        for c in (2, 1, 0):
+            sel = E_CLASS[nm] == c
+            ax.scatter(X[sel, 0], X[sel, 1], s=22 if nm == "E8" else 30, color=CLS_COL[c], alpha=.9 * a,
+                       edgecolors=BG, linewidths=.6, zorder=6)
+        ring = seg(t, s0 + .7 * L, s0 + .85 * L)
+        if ring > 0:
+            for r in sorted(set(np.round(np.linalg.norm(X, axis=1), 4))):
+                ax.add_patch(Circle((0, 0), r, fill=False, ec=DIM, lw=.5, alpha=.3 * ring * a))
+    at = seg(t, g0 + .2, g0 + 1) * (1 - cod)
+    txt(X0, .86, "The Coxeter gallery", 30, alpha=at)
+    txt(X0, .78, r"rotate the $G_2$ plane in $\mathbb{R}^8$ onto each Coxeter plane", 18, alpha=at)
+    txt(X0, .735, r"a change of view, not a step of the chain", 17, DIM, alpha=at)
+    for i, nm in enumerate(GAL):
+        txt(X0, .65 - .05 * i, GAL_TXT[nm], 19, alpha=at * seg(t, g0 + i * L, g0 + i * L + .6))
+    txt(X0, .47, "colour: where each root sat on the hexagram", 17, alpha=at)
+    txt(X0, .425, "tip", 17, C_LONG, alpha=at)
+    txt(X0 + .04, .425, "inner point", 17, C_SHORT, alpha=at)
+    txt(X0 + .145, .425, "origin", 17, C_ORIGIN, alpha=at)
 
 def frame(t):
     fig.clf(); fig.patch.set_facecolor(BG)
@@ -268,7 +443,7 @@ def frame(t):
     # ---------------- title
     a = 1 - seg(t, 2.6, 3.5)
     if t < 3.5:
-        txt(.5, .58, r"$\mathbb{O}\;\to\;G_2\;\to\;F_4$", 54, ha="center", alpha=a, raw=True)
+        txt(.5, .58, r"$\mathbb{O}\;\to\;G_2\;\to\;F_4\;\to\;E_6\;\to\;E_7\;\to\;E_8\;\to\;E_8\times E_8$", 46, ha="center", alpha=a, raw=True)
         txt(.5, .47, "the exceptional chain, read as root diagrams", 22, DIM, ha="center", alpha=a, raw=True)
         txt(.5, .40, r"$\bar\theta=\theta_{\rm QCD}+\arg\det(M_uM_d)=0$", 20, DIM, ha="center", alpha=a, raw=True)
         return
@@ -390,9 +565,9 @@ def frame(t):
         txt(X0, .30, r"$G_2\to F_4$:  $+1\pi$, Hodge (orientation only, by the premises)", 20, alpha=c4)
 
     # ---------------- F4
-    if t >= T["f4in"][0]:
-        cod = seg(t, T["coda"][0], T["coda"][0] + 1.5)
-        af = seg(t, T["f4in"][0], T["f4in"][0] + 2) * (1 - 0.65 * cod)
+    if T["f4in"][0] <= t < T["e6"][0] + 1.5:
+        cod = seg(t, T["e6"][0], T["e6"][0] + 1.5)
+        af = seg(t, T["f4in"][0], T["f4in"][0] + 2) * (1 - cod)
         p26 = seg(t, 34.5, 35.3) * (1 - seg(t, T["spread"][0], T["spread"][0] + 1))
         sp = seg(t, *T["spread"])
         P = Pt(sp)
@@ -469,6 +644,11 @@ def frame(t):
         txt(X0, .28, r"next: $F_4\to E_6$,  $+2\pi$, tensor", 20, alpha=c8)
         txt(X0, .22, r"by the premises, $\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 18, C_SHORT, alpha=c8)
 
+    if T["e6"][0] <= t < T["cox"][0] + 1:
+        e_series(t, X0)
+    if t >= T["cox"][0]:
+        gallery(t, X0)
+
     if t >= T["coda"][0]:
         cc = seg(t, T["coda"][0] + .8, T["coda"][0] + 2)
         txt(X0, .87, "The three readouts", 30, alpha=cc)
@@ -480,19 +660,20 @@ def frame(t):
             % (AMZ, (AMZ - 127.930) / 0.008), 17, DIM, alpha=cc)
         txt(X0, .485, r"$m_H=v\cdot28/55-14\sqrt{2}/100$,  $v=246.22$ GeV", 19, alpha=cc)
         txt(X0, .44, r"$=%.3f$ GeV     PDG 2024: $125.20\pm0.11$ GeV" % MH, 17, DIM, alpha=cc)
-        cth = seg(t, 62, 63)
+        cth = seg(t, 109, 110)
         txt(X0, .34, r"IR ($\mu\to0$): forward along the chain, residuals add", 18, alpha=cth)
         txt(X0, .295, r"EW ($\mu=M_Z$): back to $G_2$, residuals subtract", 18, alpha=cth)
-        cz = seg(t, 65, 66)
+        cz = seg(t, 112, 113)
         txt(X0, .2, r"by the premises, $\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 19, C_SHORT, alpha=cz)
         txt(X0, .155, r"$\bar\theta=0$,   $J_{\rm CKM}\neq0$   (Premises 1-4)", 19, C_SHORT, alpha=cz)
 
     phase_dial(t, seg(t, T["g2"][0] + 3, T["g2"][0] + 4))
 
 # ---------------------------------------------------------------- narration
-ORDER = ["title", "cube", "fold", "g2", "step", "f4in", "spread", "hold", "coda"]
+ORDER = ["title", "cube", "fold", "g2", "step", "f4in", "spread", "hold",
+         "e6", "e7", "e8", "e8e8", "close", "cox", "coda"]
 NARR = dict(
-title="O, to G two, to F four. The exceptional chain, read as root diagrams.",
+title="O, to G two, to F four, and on to E eight times E eight. The exceptional chain, read as root diagrams.",
 cube="Start with the octonions. Their eight basis units sit at the corners of a cube, each labelled by three bits, "
      "and a Fano line is any three units whose bits cancel when combined. "
      "Take a long root: the step from the tip of one cube axis to the tip of another. "
@@ -525,6 +706,48 @@ spread="Now rotate the projection plane in four dimensions, onto the Coxeter pla
 hold="The square root of two appears again, now as the length ratio of the long and short roots of F four, "
      "which meet at forty five degrees. "
      "The next step, F four to E six, winds by two pi: a full turn.",
+e6="F four to E six winds by two pi, a full turn, of tensor character, by the premises. "
+   "E six has seventy eight dimensions: the fifty two of F four, plus twenty six. "
+   "Restrict its seventy two roots to the same G two plane, and they land on the same hexagram: "
+   "one on each tip, nine on each inner point, and twelve at the centre. "
+   "Each disc's area counts the roots stacked there. "
+   "Under G two and S U three, the seventy eight splits into fourteen for G two, eight for S U three, "
+   "and fifty six that carry both. "
+   "Its twenty seven is complex, so it gives no real half spinor.",
+e7="E six to E seven winds by four pi, two full turns, of spinor character. "
+   "E seven has one hundred thirty three dimensions: seventy eight, plus one, plus twenty seven, plus twenty seven. "
+   "Its one hundred twenty six roots land with fifteen on each inner point, and thirty at the centre. "
+   "By the premises, decoherence begins here. "
+   "The Higgs sits at the coset of E seven by E six, whose dimension is one hundred thirty three minus seventy eight: fifty five. "
+   "Twenty eight is half of fifty six, the module that appears in the E eight branching. "
+   "The fine-structure constant is read at E seven, after electromagnetism separates from the weak interaction. "
+   "The fifty six of E seven is pseudoreal.",
+e8="E seven to E eight winds by four pi again. "
+   "E eight has two hundred forty eight dimensions: one hundred thirty three, plus three, plus two copies of fifty six. "
+   "Its two hundred forty roots land with twenty seven on each inner point, and seventy two at the centre. "
+   "Inside it sits spin sixteen, and two hundred forty eight splits as one hundred twenty plus one hundred twenty eight: "
+   "the one hundred twenty is read geometrically, and the one hundred twenty eight spectrally. "
+   "The one hundred twenty eight is real, and of one chirality. "
+   "By the premises, confinement emerges here.",
+e8e8="E eight to E eight times E eight winds by four pi once more. "
+     "Restrict both factors to the same G two, and every count doubles: "
+     "two on each tip, fifty four on each inner point, and one hundred forty four at the centre. "
+     "Four hundred ninety six dimensions, with one real one hundred twenty eight in each factor. "
+     "The winding now stands at fifteen pi.",
+close="The closing step is Clifford, not Lie. "
+      "C L one eight goes to C L one nine, through a second Hodge dual, and it adds the last pi: "
+      "sixteen pi, eight full turns. "
+      "By Bott periodicity, C L one nine is the algebra of thirty two by thirty two real matrices, "
+      "of dimension one thousand twenty four: twice five hundred twelve. "
+      "In signature nine plus one, the volume element squares to plus one, "
+      "so the real spinors split into Weyl halves, and Majorana Weyl spinors exist. "
+      "Two Hodge duals open and close the chain. The first, at G two, fixed the strong CP angle at zero.",
+cox="Now turn the projection plane once more, in eight dimensions, onto the Coxeter plane of each rung. "
+    "This is a change of view, not a step of the chain. "
+    "E six opens into twelve-fold symmetry. "
+    "E seven, into eighteen-fold: seven rings of eighteen. "
+    "And E eight, into thirty-fold: eight rings of thirty. "
+    "The colours still mark where each root sat on the G two hexagram.",
 coda="The three readouts follow the chain. The inverse fine-structure constant at zero energy runs forward along it, "
      "and its residuals add: one hundred thirty three, plus four, plus one over D I R. "
      "That gives one hundred thirty seven point zero three six, and the full digits on screen agree with the measured value within its uncertainty. "
@@ -545,7 +768,8 @@ SR = 22050                                          # Piper "high" voices
 IPA_SCRIPT = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "NARRATION_IPA.md")
 SECTION_NAMES = {"title": "Title", "cube": "The cube and the octonions", "fold": "Projection to G2",
                  "g2": "G2", "step": "The step to F4", "f4in": "F4 arrives", "spread": "F4 spread out",
-                 "hold": "The three readouts", "coda": "Coda"}
+                 "hold": "F4 held", "e6": "E6", "e7": "E7", "e8": "E8", "e8e8": "E8 x E8",
+                 "close": "The closing step", "cox": "The Coxeter gallery", "coda": "The three readouts"}
 
 # spoken form -> caption form (applied in order)
 CAPTION_SUBS = [
@@ -560,7 +784,22 @@ CAPTION_SUBS = [
     ("twenty eight fifty-fifths", "28/55"), ("by two pi", "by 2\u03c0"), ("by pi", "by \u03c0"),
     ("six, plus thirty six, plus six: all forty eight", "6 + 36 + 6 = 48"),
     ("forty five degree angle", "45\u00b0 angle"), ("theta bar", "\u03b8\u0304"), ("theta,", "\u03b8,"),
-    ("O, to G two, to F four.", "O \u2192 G\u2082 \u2192 F\u2084."),
+    ("O, to G two, to F four, and on to E eight times E eight.", "O \u2192 G\u2082 \u2192 F\u2084 \u2192 \u2026 \u2192 E\u2088 \u00d7 E\u2088."),
+    ("E eight times E eight", "E\u2088 \u00d7 E\u2088"), ("C L one eight", "C\u2113(1,8)"), ("C L one nine", "C\u2113(1,9)"),
+    ("thirty two by thirty two", "32 \u00d7 32"), ("one thousand twenty four", "1024"), ("five hundred twelve", "512"),
+    ("nine plus one", "9 + 1"), ("Majorana Weyl", "Majorana\u2013Weyl"),
+    ("four hundred ninety six", "496"), ("one hundred forty four", "144"), ("fifty four", "54"),
+    ("two hundred forty eight", "248"), ("two hundred forty", "240"), ("one hundred twenty eight", "128"),
+    ("one hundred twenty six", "126"), ("one hundred twenty", "120"),
+    ("one hundred thirty three minus seventy eight: fifty five", "133 \u2212 78 = 55"),
+    ("seventy eight, plus one, plus twenty seven, plus twenty seven", "78 + 1 + 27 + 27"),
+    ("one hundred thirty three, plus three, plus two copies of fifty six", "133 + 3 + 2\u00b756"),
+    ("one hundred thirty three", "133"), ("seventy eight", "78"), ("seventy two", "72"),
+    ("fifty six", "56"), ("fifty five", "55"), ("twenty eight", "28"),
+    ("fifteen pi", "15\u03c0"), ("sixteen pi", "16\u03c0"), ("four pi", "4\u03c0"),
+    ("spin sixteen", "Spin(16)"), ("eighteen-fold", "18-fold"), ("thirty-fold", "30-fold"),
+    ("seven rings of eighteen", "7 rings of 18"), ("eight rings of thirty", "8 rings of 30"),
+    ("strong CP angle", "strong CP angle"),
     ("Le-khah-yim", "L\u2019chaim"), ("Meer velln zay eeber-lebn", "Mir veln zey iberlebn"),
     ("one hundred thirty three, plus four, plus one over D I R", "133 + 4 + 1/D(IR)"),
     ("one thirty seven point zero three five nine nine nine one seven eight", "137.035999178"),

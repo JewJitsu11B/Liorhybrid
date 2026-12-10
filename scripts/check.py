@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SYMPY_DIR = ROOT / "canonicalization" / "python"
-SYMPY_EXTRA = [ROOT / "media" / "self_attention" / "checks"]
+SYMPY_EXTRA = [ROOT / "media" / "self_attention" / "checks", ROOT / "media" / "exceptional_chain" / "checks"]
 LEAN_DIR = ROOT / "canonicalization" / "lean"
 LEAN_STRICT = [LEAN_DIR / "CalChecks", LEAN_DIR / "CalChecks.lean"]
 LEAN_OTHER = [ROOT / "lean4"]

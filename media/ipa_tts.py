@@ -39,6 +39,7 @@ LEXICON: dict[str, str] = {
     "octonions": "ɑːktˈoʊniənz", "octonion": "ɑːktˈoʊniən",
     "spinors": "spˈaɪnɚz", "spinor": "spˈaɪnɚ",
     "adjugate": "ˈædʒʊɡət",
+    "Majorana": "mˌaɪɚɹˈɑːnə", "Bott": "bˈɑːt", "Clifford": "klˈɪfɚd",
     "wind": "wˈaɪnd", "winds": "wˈaɪndz", "winding": "wˈaɪndɪŋ", "windings": "wˈaɪndɪŋz",
     "triality": "tɹaɪˈæləɾi",
     "Cartan": "kɑːɹtˈɑːn",
