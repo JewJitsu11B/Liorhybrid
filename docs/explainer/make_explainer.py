@@ -19,6 +19,11 @@ from reportlab.platypus import (Image, KeepTogether, Paragraph, SimpleDocTemplat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "Memory_Games_Testing_DRAFT.pdf")
+# ADDENDUM=1: written as an addendum to the post, page numbers continue after its 7 pages
+ADDENDUM = os.environ.get("ADDENDUM") == "1"
+PAGE_OFFSET = 7 if ADDENDUM else 0
+if ADDENDUM:
+    OUT = os.path.join(HERE, "_addendum_pages.pdf")
 
 fd = os.environ.get("PAGELLA_TTF_DIR")
 if fd and os.path.exists(os.path.join(fd, "pagella-regular.ttf")):
@@ -76,7 +81,7 @@ def on_page(c, doc):
     c.setFont("Body-regular", 9)
     c.drawRightString(letter[0] - 0.75 * inch, letter[1] - 0.5 * inch,
                       "Memory games: what we tested (draft, not for citation)")
-    c.drawCentredString(letter[0] / 2, 0.5 * inch, str(doc.page))
+    c.drawCentredString(letter[0] / 2, 0.5 * inch, str(doc.page + PAGE_OFFSET))
     c.setFillColor(colors.Color(0.75, 0.2, 0.15, alpha=0.06))
     c.setFont("Body-bold", 110)
     c.translate(letter[0] / 2, letter[1] / 2)
@@ -87,13 +92,13 @@ def on_page(c, doc):
 
 W = 7.0 * inch
 s = []
-s += [P("What Happens When Players Remember?", h1),
-      P("Testing the memory kernel on the games from <i>Rigorous Curiosity</i>", sub),
+s += [P(("Addendum: " if ADDENDUM else "") + "What Happens When Players Remember?", h1),
+      P("Testing the memory kernel on the games " + ("above" if ADDENDUM else "from <i>Rigorous Curiosity</i>"), sub),
       P("<b>DRAFT.</b> Results and wording may change. Written so that a curious 15-year-old can follow "
         "every step.", small), Spacer(1, 8)]
 
 s += [P("1. The question", h2),
-      P("The post asks a simple-sounding question. When people play the same kind of game over and over, "
+      P(("The post above" if ADDENDUM else "The post") + " asks a simple-sounding question. When people play the same kind of game over and over, "
         "they carry their past into each new round. Does that memory help them cooperate, or does it trap "
         "them? And if something bad happens and is later taken back, like a false rumor that gets "
         "retracted, do things go back to the way they were?"),
