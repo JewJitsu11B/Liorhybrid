@@ -89,6 +89,32 @@
     left=0bp, right=0bp, before skip=0bp, after skip=0bp},
 }
 
+
+% ---------- payoff matrices of the four games ----------
+\newcommand{\NE}[1]{\textbf{#1}}
+\newcommand{\game}[6]{% colour, title, CC, CD, DC, DD
+  \begin{tcolorbox}[panel=#1,width=\dimexpr(\FW bp-36bp)/4\relax,nobeforeafter,box align=top,
+     title=#2,fonttitle=\sffamily\bfseries\fontsize{11.5bp}{13bp}\selectfont,
+     top=4bp,bottom=4bp,left=3bp,right=3bp,halign=center]
+  \color{black}\fontsize{13.5bp}{17bp}\selectfont\upshape
+  \setlength{\tabcolsep}{5bp}\renewcommand{\arraystretch}{1.25}\arrayrulecolor{#1}\setlength{\arrayrulewidth}{0.5bp}%
+  \begin{tabular}{r|c|c|}
+   \multicolumn{1}{c}{} & \multicolumn{1}{c}{\hd{\fontsize{9.5bp}{11bp}\selectfont P2 COOPERATES}} & \multicolumn{1}{c}{\hd{\fontsize{9.5bp}{11bp}\selectfont P2 DEFECTS}}\\\cline{2-3}
+   \hd{\fontsize{9.5bp}{11bp}\selectfont P1 COOPERATES} & #3 & #4\\\cline{2-3}
+   \hd{\fontsize{9.5bp}{11bp}\selectfont P1 DEFECTS} & #5 & #6\\\cline{2-3}
+  \end{tabular}
+  \end{tcolorbox}}
+\newcommand{\gamesrow}{%
+  \begin{minipage}{\FW bp}\centering
+  {\color{brick}\sffamily\bfseries\fontsize{14bp}{16bp}\selectfont\upshape THE FOUR GAMES}\par\vspace{5bp}
+  \game{slate}{G1\quad STAG HUNT}{\NE{(5, 5)}}{($-2$, 3)}{(3, $-2$)}{\NE{(2, 2)}}\hfill
+  \game{brick}{G2\quad EVERYONE PAYS 4}{\NE{(1, 1)}}{($-6$, $-1$)}{($-1$, $-6$)}{\NE{($-2$, $-2$)}}\hfill
+  \game{slate}{G3\quad COOPERATORS PAY 4}{(1, 1)}{($-6$, 3)}{(3, $-6$)}{\NE{(2, 2)}}\hfill
+  \game{brick}{G4\quad P1 PAYS 3 TO COOPERATE}{(2, 5)}{($-5$, 3)}{(3, $-2$)}{\NE{(2, 2)}}\par\vspace{5bp}
+  {\color{ink}\pagella\itshape\fontsize{13bp}{16bp}\selectfont Points per round as (player 1, player 2).
+   Bold: pure-strategy Nash equilibria. G1 and G2 keep both; the costs in G3 and G4 leave only mutual defection.}
+  \end{minipage}}
+
 \begin{document}
 % =================== the right panel, set as one box ===================
 \newsavebox{\panelbox}
@@ -260,7 +286,9 @@ stabilizer $SU(2)$ of the observer.
   And I do not care for what reason your tools were built, I only care about what they can do.\\
   For democracy, I will arbitrage every Kuhnian drawer that is required. Is there some other standard I should use?\\
   I do not look to physics to solve its problems, but to use its precision and exactitude to solve mine.
-  \end{minipage}}
+  \par\vspace{22bp}
+\gamesrow
+\end{minipage}}
 % record the measured heights for the next pass
 \newwrite\layfile
 \pgfmathsetmacro\measured{(\ht\panelbox+\dp\panelbox)/72.27*72}
