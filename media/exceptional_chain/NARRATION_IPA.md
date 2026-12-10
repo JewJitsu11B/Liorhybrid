@@ -13,6 +13,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| adjugate | /ˈædʒʊɡət/ |
+| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Bott | /bˈɑːt/ |
+| Clifford | /klˈɪfɚd/ |
 | wind | /wˈaɪnd/ |
 | winds | /wˈaɪndz/ |
 | winding | /wˈaɪndɪŋ/ |
@@ -56,9 +60,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Title
 
-> O, to G two, to F four.
+> O, to G two, to F four, and on to E eight times E eight.
 
-/ˈoʊ, tə dʒˈiː tˈuː, tʊ ˈɛf fˈɔːɹ./
+/ˈoʊ, tə dʒˈiː tˈuː, tʊ ˈɛf fˈɔːɹ, ænd ˌɔn tʊ ˈiː ˈeɪt tˈaɪmz ˈiː ˈeɪt./
 
 > The exceptional chain, read as root diagrams.
 
@@ -204,7 +208,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə hˈɛksəɡɹˌæm ˈoʊpənz ˌɪntʊ twˈɛlvfˈoʊld sˈɪmətɹi, ænd ðə ɡɹˈɪd lˈaɪnz ɑːɹ ðɪ ˈɛdʒᵻz ʌv tˈuː twˈɛntifˈɔːɹsˈɛlz./
 
-## The three readouts
+## F4 held
 
 > The square root of two appears again, now as the length ratio of the long and short roots of F four, which meet at forty five degrees.
 
@@ -214,7 +218,163 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə nˈɛkst stˈɛp, ˈɛf fˈɔːɹ tʊ ˈiː sˈɪks, wˈaɪndz baɪ tˈuː pˈaɪ: ɐ fˈʊl tˈɜːn./
 
-## Coda
+## E6
+
+> F four to E six winds by two pi, a full turn, of tensor character, by the premises.
+
+/ˈɛf fˈɔːɹ tʊ ˈiː sˈɪks wˈaɪndz baɪ tˈuː pˈaɪ, ɐ fˈʊl tˈɜːn, ʌv tˈɛnsɚ kˈæɹɪktɚ, baɪ ðə pɹˈɛmɪsᵻz./
+
+> E six has seventy eight dimensions: the fifty two of F four, plus twenty six.
+
+/ˈiː sˈɪks hɐz sˈɛvənti ˈeɪt dᵻmˈɛnʃənz: ðə fˈɪfti tˈuː ʌv ˈɛf fˈɔːɹ, plˈʌs twˈɛnti sˈɪks./
+
+> Restrict its seventy two roots to the same G two plane, and they land on the same hexagram: one on each tip, nine on each inner point, and twelve at the centre.
+
+/ɹᵻstɹˈɪkt ɪts sˈɛvənti tˈuː ɹˈuːts tə ðə sˈeɪm dʒˈiː tˈuː plˈeɪn, ænd ðeɪ lˈænd ɔnðə sˈeɪm hˈɛksəɡɹˌæm: kˈoʊlən wˈʌn ˌɔn ˈiːtʃ tˈɪp, nˈaɪn ˌɔn ˈiːtʃ ˈɪnɚ pˈɔɪnt, ænd twˈɛlv æt ðə sˈɛntɚ./
+
+> Each disc's area counts the roots stacked there.
+
+/ˈiːtʃ dˈɪskz ˈɛɹiə kˈaʊnts ðə ɹˈuːts stˈækt ðˈɛɹ./
+
+> Under G two and S U three, the seventy eight splits into fourteen for G two, eight for S U three, and fifty six that carry both.
+
+/ˌʌndɚ dʒˈiː tˈuː ænd ˈɛs jˈuː θɹˈiː, ðə sˈɛvənti ˈeɪt splˈɪts ˌɪntʊ fˈɔːɹtiːn fɔːɹ dʒˈiː tˈuː, ˈeɪt fɔːɹ ˈɛs jˈuː θɹˈiː, ænd fˈɪfti sˈɪks ðæt kˈæɹi bˈoʊθ./
+
+> Its twenty seven is complex, so it gives no real half spinor.
+
+/ɪts twˈɛnti sˈɛvən ɪz kˈɑːmplɛks, sˌoʊ ɪt ɡˈɪvz nˈoʊ ɹˈiːəl hˈæf spˈaɪnɚ./
+
+## E7
+
+> E six to E seven winds by four pi, two full turns, of spinor character.
+
+/ˈiː sˈɪks tʊ ˈiː sˈɛvən wˈaɪndz baɪ fˈɔːɹ pˈaɪ, tˈuː fˈʊl tˈɜːnz, ʌv spˈaɪnɚ kˈæɹɪktɚ./
+
+> E seven has one hundred thirty three dimensions: seventy eight, plus one, plus twenty seven, plus twenty seven.
+
+/ˈiː sˈɛvən hɐz wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː dᵻmˈɛnʃənz: sˈɛvənti ˈeɪt, plˈʌs wˌʌn, plˈʌs twˈɛnti sˈɛvən, plˈʌs twˈɛnti sˈɛvən./
+
+> Its one hundred twenty six roots land with fifteen on each inner point, and thirty at the centre.
+
+/ɪts wˈʌn hˈʌndɹɪd twˈɛnti sˈɪks ɹˈuːts lˈænd wɪð fˈɪftiːn ˌɔn ˈiːtʃ ˈɪnɚ pˈɔɪnt, ænd θˈɜːɾi æt ðə sˈɛntɚ./
+
+> By the premises, decoherence begins here.
+
+/baɪ ðə pɹˈɛmɪsᵻz, dᵻkoʊhˈɪɹəns bɪɡˈɪnz hˈɪɹ./
+
+> The Higgs sits at the coset of E seven by E six, whose dimension is one hundred thirty three minus seventy eight: fifty five.
+
+/ðə hˈɪɡz sˈɪts æt ðə kˈoʊsɛt ʌv ˈiː sˈɛvən baɪ ˈiː sˈɪks, hˌuːz dᵻmˈɛnʃən ɪz wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː mˈaɪnəs sˈɛvənti ˈeɪt: fˈɪfti fˈaɪv./
+
+> Twenty eight is half of fifty six, the module that appears in the E eight branching.
+
+/twˈɛnti ˈeɪt ɪz hˈæf ʌv fˈɪfti sˈɪks, ðə mˈɑːdʒuːl ðæt ɐpˈɪɹz ɪnðɪ ˈiː ˈeɪt bɹˈæntʃɪŋ./
+
+> The fine-structure constant is read at E seven, after electromagnetism separates from the weak interaction.
+
+/ðə fˈaɪnstɹˈʌktʃɚ kˈɑːnstənt ɪz ɹˈɛd æɾ ˈiː sˈɛvən, ˈæftɚɹ ɪlˌɛktɹoʊmˈæɡnɪtˌɪzəm sˈɛpɚɹˌeɪts fɹʌmðə wˈiːk ˌɪntɚɹˈækʃən./
+
+> The fifty six of E seven is pseudoreal.
+
+/ðə fˈɪfti sˈɪks ʌv ˈiː sˈɛvən ɪz sˈuːdoʊɹˌiːəl./
+
+## E8
+
+> E seven to E eight winds by four pi again.
+
+/ˈiː sˈɛvən tʊ ˈiː ˈeɪt wˈaɪndz baɪ fˈɔːɹ pˈaɪ ɐɡˈɛn./
+
+> E eight has two hundred forty eight dimensions: one hundred thirty three, plus three, plus two copies of fifty six.
+
+/ˈiː ˈeɪt hɐz tˈuː hˈʌndɹɪd fˈɔːɹɾi ˈeɪt dᵻmˈɛnʃənz: wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː, plˈʌs θɹˈiː, plˈʌs tˈuː kˈɑːpɪz ʌv fˈɪfti sˈɪks./
+
+> Its two hundred forty roots land with twenty seven on each inner point, and seventy two at the centre.
+
+/ɪts tˈuː hˈʌndɹɪd fˈɔːɹɾi ɹˈuːts lˈænd wɪð twˈɛnti sˈɛvən ˌɔn ˈiːtʃ ˈɪnɚ pˈɔɪnt, ænd sˈɛvənti tˈuː æt ðə sˈɛntɚ./
+
+> Inside it sits spin sixteen, and two hundred forty eight splits as one hundred twenty plus one hundred twenty eight: the one hundred twenty is read geometrically, and the one hundred twenty eight spectrally.
+
+/ɪnsˈaɪd ɪt sˈɪts spˈɪn sˈɪkstiːn, ænd tˈuː hˈʌndɹɪd fˈɔːɹɾi ˈeɪt splˈɪts æz wˈʌn hˈʌndɹɪd twˈɛnti plˈʌs wˈʌn hˈʌndɹɪd twˈɛnti ˈeɪt: ðə wˈʌn hˈʌndɹɪd twˈɛnti ɪz ɹˈɛd dʒˌiːoʊmˈɛtɹɪkli, ænd ðə wˈʌn hˈʌndɹɪd twˈɛnti ˈeɪt spˈɛktɹəli./
+
+> The one hundred twenty eight is real, and of one chirality.
+
+/ðə wˈʌn hˈʌndɹɪd twˈɛnti ˈeɪt ɪz ɹˈiːəl, ænd ʌv wˈʌn kaɪɹˈælᵻɾi./
+
+> By the premises, confinement emerges here.
+
+/baɪ ðə pɹˈɛmɪsᵻz, kənfˈaɪnmənt ɪmˈɜːdʒᵻz hˈɪɹ./
+
+## E8 x E8
+
+> E eight to E eight times E eight winds by four pi once more.
+
+/ˈiː ˈeɪt tʊ ˈiː ˈeɪt tˈaɪmz ˈiː ˈeɪt wˈaɪndz baɪ fˈɔːɹ pˈaɪ wˈʌns mˈɔːɹ./
+
+> Restrict both factors to the same G two, and every count doubles: two on each tip, fifty four on each inner point, and one hundred forty four at the centre.
+
+/ɹᵻstɹˈɪkt bˈoʊθ fˈæktɚz tə ðə sˈeɪm dʒˈiː tˈuː, ænd ˈɛvɹi kˈaʊnt dˈʌbəlz: tˈuː ˌɔn ˈiːtʃ tˈɪp, fˈɪfti fˈɔːɹ ˌɔn ˈiːtʃ ˈɪnɚ pˈɔɪnt, ænd wˈʌn hˈʌndɹɪd fˈɔːɹɾi fˈɔːɹ æt ðə sˈɛntɚ./
+
+> Four hundred ninety six dimensions, with one real one hundred twenty eight in each factor.
+
+/fˈɔːɹ hˈʌndɹɪd nˈaɪnti sˈɪks dᵻmˈɛnʃənz, wɪð wˈʌn ɹˈiːəl wˈʌn hˈʌndɹɪd twˈɛnti ˈeɪt ɪn ˈiːtʃ fˈæktɚ./
+
+> The winding now stands at fifteen pi.
+
+/ðə wˈaɪndɪŋ nˈaʊ stˈændz æt fˈɪftiːn pˈaɪ./
+
+## The closing step
+
+> The closing step is Clifford, not Lie.
+
+/ðə klˈoʊzɪŋ stˈɛp ɪz klˈɪfɚd, nˈɑːt lˈiː./
+
+> C L one eight goes to C L one nine, through a second Hodge dual, and it adds the last pi: sixteen pi, eight full turns.
+
+/sˈiː ˈɛl wˈʌn ˈeɪt ɡoʊz tə sˈiː ˈɛl wˈʌn nˈaɪn, θɹuː ɐ sˈɛkənd hˈɑːdʒ dˈuːəl, ænd ɪɾ ˈædz ðə lˈæst pˈaɪ: sˈɪkstiːn pˈaɪ, ˈeɪt fˈʊl tˈɜːnz./
+
+> By Bott periodicity, C L one nine is the algebra of thirty two by thirty two real matrices, of dimension one thousand twenty four: twice five hundred twelve.
+
+/bˈaɪ bˈɑːt pˌiəɹɪˌɑːdˈɪsᵻɾi, sˈiː ˈɛl wˈʌn nˈaɪn ɪz ðɪ ˈældʒᵻbɹə ʌv θˈɜːɾi tˈuː baɪ θˈɜːɾi tˈuː ɹˈiːəl mˈeɪtɹɪsˌiːz, ʌv dᵻmˈɛnʃən wˈʌn θˈaʊzənd twˈɛnti fˈɔːɹ: twˈaɪs fˈaɪv hˈʌndɹɪd twˈɛlv./
+
+> In signature nine plus one, the volume element squares to plus one, so the real spinors split into Weyl halves, and Majorana Weyl spinors exist.
+
+/ɪn sˈɪɡnɪtʃɚ nˈaɪn plˈʌs wˌʌn, ðə vˈɑːljuːm ˈɛlɪmənt skwˈɛɹz tə plˈʌs wˌʌn, sˌoʊ ðə ɹˈiːəl spˈaɪnɚz splˈɪt ˌɪntʊ vˈaɪl hˈævz, ænd mˌaɪɚɹˈɑːnə vˈaɪl spˈaɪnɚz ɛɡzˈɪst./
+
+> Two Hodge duals open and close the chain.
+
+/tˈuː hˈɑːdʒ dˈuːəlz ˈoʊpən ænd klˈoʊs ðə tʃˈeɪn./
+
+> The first, at G two, fixed the strong CP angle at zero.
+
+/ðə fˈɜːst, æt dʒˈiː tˈuː, fˈɪkst ðə stɹˈɔŋ sˌiːpˈiː ˈæŋɡəl æt zˈiəɹoʊ./
+
+## The Coxeter gallery
+
+> Now turn the projection plane once more, in eight dimensions, onto the Coxeter plane of each rung.
+
+/nˈaʊ tˈɜːn ðə pɹədʒˈɛkʃən plˈeɪn wˈʌns mˈɔːɹ, ɪn ˈeɪt dᵻmˈɛnʃənz, ˈɑːntʊ ðə kˈɑːksəɾɚ plˈeɪn ʌv ˈiːtʃ ɹˈʌŋ./
+
+> This is a change of view, not a step of the chain.
+
+/ðɪs ɪz ɐ tʃˈeɪndʒ ʌv vjˈuː, nˌɑːɾə stˈɛp ʌvðə tʃˈeɪn./
+
+> E six opens into twelve-fold symmetry.
+
+/ˈiː sˈɪks ˈoʊpənz ˌɪntʊ twˈɛlvfˈoʊld sˈɪmətɹi./
+
+> E seven, into eighteen-fold: seven rings of eighteen.
+
+/ˈiː sˈɛvən, ˌɪntʊ ˈeɪtiːnfˈoʊld: sˈɛvən ɹˈɪŋz ʌv ˈeɪtiːn./
+
+> And E eight, into thirty-fold: eight rings of thirty.
+
+/ænd ˈiː ˈeɪt, ˌɪntʊ θˈɜːɾifˈoʊld: ˈeɪt ɹˈɪŋz ʌv θˈɜːɾi./
+
+> The colours still mark where each root sat on the G two hexagram.
+
+/ðə kˈʌlɚz stˈɪl mˈɑːɹk wˌɛɹ ˈiːtʃ ɹˈuːt sˈæt ɔnðə dʒˈiː tˈuː hˈɛksəɡɹˌæm./
+
+## The three readouts
 
 > The three readouts follow the chain.
 
