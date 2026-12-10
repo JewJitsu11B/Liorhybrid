@@ -1,68 +1,68 @@
 1
-00:00:00,000 --> 00:00:04,632
+00:00:00,000 --> 00:00:05,666
 A transformer reads text as a sequence of tokens, and each token becomes a vector.
 
 2
-00:00:04,967 --> 00:00:08,728
+00:00:06,000 --> 00:00:10,238
 From each vector it makes three: a query, a key, and a value.
 
 3
-00:00:09,067 --> 00:00:13,531
+00:00:10,567 --> 00:00:15,677
 q = W_Q x, k = W_K x, v = W_V x.
 
 4
-00:00:13,531 --> 00:00:15,157
+00:00:15,677 --> 00:00:17,539
 Three learned linear maps.
 
 5
-00:00:17,500 --> 00:00:23,897
+00:00:20,167 --> 00:00:27,202
 Each query is compared with every key by a dot product, scaled by one over the square root of the dimension.
 
 6
-00:00:24,233 --> 00:00:28,448
+00:00:27,533 --> 00:00:32,723
 That gives a grid of scores: row i says how much token i attends to token j.
 
 7
-00:00:28,767 --> 00:00:33,898
+00:00:33,067 --> 00:00:39,603
 In a language model a token may only look backward, so everything above the diagonal is masked out.
 
 8
-00:00:34,233 --> 00:00:38,216
+00:00:39,933 --> 00:00:44,484
 Softmax turns each row into weights that are positive and sum to one.
 
 9
-00:00:38,533 --> 00:00:41,355
+00:00:44,833 --> 00:00:48,281
 The output for token i is the weighted sum of the values.
 
 10
-00:00:42,200 --> 00:00:45,384
+00:00:49,100 --> 00:00:52,930
 As the text grows, the keys and values are kept in a cache.
 
 11
-00:00:45,384 --> 00:00:46,584
+00:00:52,930 --> 00:00:54,373
 The memory is a list that grows with the context.
 
 12
-00:00:49,167 --> 00:00:55,409
+00:00:57,233 --> 00:01:04,341
 Position enters through rotary encoding: each two-dimensional slice of q and k is rotated by an angle
 
 13
-00:00:55,409 --> 00:00:55,808
+00:01:04,341 --> 00:01:04,796
 proportional to its position.
 
 14
-00:00:57,533 --> 00:01:01,837
+00:01:06,700 --> 00:01:11,732
 Because rotations compose, ⟨Rᵢq, Rⱼk⟩ = ⟨q, Rⱼ₋ᵢk⟩.
 
 15
-00:01:01,837 --> 00:01:02,826
+00:01:11,732 --> 00:01:12,888
 Only the offset j − i survives.
 
 16
-00:01:04,800 --> 00:01:06,256
+00:01:15,133 --> 00:01:16,906
 Keep that identity in mind.
 
 17
-00:01:06,256 --> 00:01:08,634
+00:01:16,906 --> 00:01:19,800
 It is a statement about transport, and we will come back to it.
 
