@@ -11,8 +11,8 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | Fano | /fˈɑːnoʊ/ |
 | octonions | /ɑːktˈoʊniənz/ |
 | octonion | /ɑːktˈoʊniən/ |
-| spinors | /spˈɪnɔːɹz/ |
-| spinor | /spˈɪnɔːɹ/ |
+| spinors | /spˈaɪnɔːɹz/ |
+| spinor | /spˈaɪnɔːɹ/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -168,7 +168,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > The short roots are three copies of eight: the vector and the two spinors, three octonions related by triality.
 
-/ðə ʃˈɔːɹt ɹˈuːts ɑːɹ θɹˈiː kˈɑːpɪz ʌv ˈeɪt: ðə vˈɛktɚ ænd ðə tˈuː spˈɪnɔːɹz, θɹˈiː ɑːktˈoʊniənz ɹᵻlˈeɪɾᵻd bˈaɪ tɹaɪˈæləɾi./
+/ðə ʃˈɔːɹt ɹˈuːts ɑːɹ θɹˈiː kˈɑːpɪz ʌv ˈeɪt: ðə vˈɛktɚ ænd ðə tˈuː spˈaɪnɔːɹz, θɹˈiː ɑːktˈoʊniənz ɹᵻlˈeɪɾᵻd bˈaɪ tɹaɪˈæləɾi./
 
 > Projected onto the triality-fixed plane, every root lands on the G two hexagram: one on each of the six tips, six on each of the six inner points, and six at the centre.
 
