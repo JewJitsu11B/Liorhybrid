@@ -136,7 +136,7 @@ def on_page(c, doc):
     c.setFillColor(colors.HexColor("#666666"))
     c.setFont("Body-regular", 9)
     c.drawRightString(letter[0] - 0.75 * inch, letter[1] - 0.5 * inch,
-                      "Geometric memory and non-Markovian games (draft, not for citation)")
+                      "Geometric Memory and Non-Markovian Game Theory \u00b7 Part II (draft, not for citation)")
     c.drawCentredString(letter[0] / 2, 0.5 * inch, str(doc.page + PAGE_OFFSET))
     c.setFillColor(colors.Color(0.75, 0.2, 0.15, alpha=0.06))
     c.setFont("Body-bold", 110)
@@ -150,20 +150,19 @@ W = 7.0 * inch
 s = []
 kicker = ParagraphStyle("kicker", parent=body, fontName="Body-bold", fontSize=9.5, leading=12,
                         textColor=colors.HexColor("#b03a2e"), spaceAfter=4)
-s += [P(("ADDENDUM TO <i>RIGOROUS CURIOSITY</i>" if ADDENDUM else "A COMPANION TO <i>RIGOROUS CURIOSITY</i>") +
-        " &nbsp;&middot;&nbsp; DRAFT", kicker),
-      P("Geometric Memory and<br/>Non-Markovian Game Theory", h1),
-      P("What happens when players remember: testing the memory kernel on the games " +
-        ("above" if ADDENDUM else "from <i>Rigorous Curiosity</i>"), sub),
-      Spacer(1, 4),
-      P("<b>Non-Markovian</b>: the next move depends on the whole history, not only on the last round. "
-        "<b>Geometric memory</b>: history kept in the shape of the player's state, so the order of events can matter, "
-        "not only their total.", box),
-      P("<b>DRAFT.</b> Results and wording may change. Written so that a curious 15-year-old can follow "
+s += [P("PART II OF <i>GEOMETRIC MEMORY AND NON-MARKOVIAN GAME THEORY</i> &nbsp;&middot;&nbsp; DRAFT", kicker),
+      P(("Part II. " if ADDENDUM else "") + "What Happens When Players Remember?", h1),
+      P("Testing the memory kernel on the games " + ("of Part I" if ADDENDUM else "from <i>Rigorous Curiosity</i>"), sub),
+      Spacer(1, 4)]
+if not ADDENDUM:
+    s += [P("<b>Non-Markovian</b>: the next move depends on the whole history, not only on the last round. "
+            "<b>Geometric memory</b>: history kept in the shape of the player's state, so the order of events can "
+            "matter, not only their total.", box)]
+s += [P("<b>DRAFT.</b> Results and wording may change. Written so that a curious 15-year-old can follow "
         "every step.", small), Spacer(1, 8)]
 
 s += [P("1. The question", h2),
-      P(("The post above" if ADDENDUM else "The post") + " asks a simple-sounding question. When people play the same kind of game over and over, "
+      P(("The post in Part I" if ADDENDUM else "The post") + " asks a simple-sounding question. When people play the same kind of game over and over, "
         "they carry their past into each new round. Does that memory help them cooperate, or does it trap "
         "them? And if something bad happens and is later taken back, like a false rumor that gets "
         "retracted, do things go back to the way they were?"),
@@ -561,6 +560,6 @@ assert not missing, missing
 
 doc = SimpleDocTemplate(OUT, pagesize=letter, leftMargin=0.75 * inch, rightMargin=0.75 * inch,
                         topMargin=0.8 * inch, bottomMargin=0.8 * inch,
-                        title="Geometric Memory and Non-Markovian Game Theory (DRAFT)", author="")
+                        title="What Happens When Players Remember? Part II of Geometric Memory and Non-Markovian Game Theory (DRAFT)", author="")
 doc.build(s, onFirstPage=on_page, onLaterPages=on_page)
 print(OUT)
