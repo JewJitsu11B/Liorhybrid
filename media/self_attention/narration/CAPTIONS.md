@@ -1,11 +1,11 @@
 # Self-attention, visualized and lifted: closed-caption script
 
-Draft narration in caption form, one line per caption cue, by episode. The video is not built
+Draft narration in caption form, one line per caption cue, for one video in six chapters. The video is not built
 yet (see `../PLAN.md`); timestamps will be filled in from the rendered SRT. Spoken forms (for
 example "G two", "J dagger") will be derived from these lines the same way as in the
 exceptional-chain video.
 
-## Episode 1. Attention as it computes
+## Chapter 1. Attention as it computes
 
 - A transformer reads text as a sequence of tokens, and each token becomes a vector.
 - From each vector it makes three: a query, a key, and a value.
@@ -20,7 +20,7 @@ exceptional-chain video.
 - Because rotations compose, ⟨R_i q, R_j k⟩ = ⟨q, R_{j−i} k⟩. Only the offset j − i survives.
 - Keep that identity in mind. It is a statement about transport, and we will come back to it.
 
-## Episode 2. The map of architectures
+## Chapter 2. The map of architectures
 
 - Put the architectures on one map, with four questions.
 - What is the memory? What carries the past to the present? What is the score? And do the steps commute?
@@ -37,7 +37,7 @@ exceptional-chain video.
 - Gauge-equivariant networks carry features across a surface by parallel transport.
 - Each of these keeps one part of the structure. None of them keeps all of it at once: a causal past, a non-abelian transport, an indefinite form, and readouts forced by the algebra.
 
-## Episode 3. What the dot product throws away
+## Chapter 3. What the dot product throws away
 
 - Dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
 - Take the five restrictions one at a time.
@@ -51,7 +51,7 @@ exceptional-chain video.
 - Four: the signature. A positive-definite score has no null cone, so causality has to be imposed from outside, by a mask.
 - Five: phase. Softmax weights add as probabilities, never as amplitudes, so the interference term between two paths cannot occur.
 
-## Episode 4. Sylvester's law and the light cone
+## Chapter 4. Sylvester's law and the light cone
 
 - Sylvester's law of inertia: under a congruence, X ↦ G X G†, a Hermitian form keeps its numbers of positive, negative and zero directions.
 - Congruence, not similarity. The two are easy to confuse, and only congruence preserves the signature this way.
@@ -66,7 +66,7 @@ exceptional-chain video.
 - But it is learned. It changes from one training run to the next, and nothing ties it to the order of events.
 - Here, the signature is fixed by the algebra and kept by the whole Lorentz group. The light cone is not a mask. It is part of the form.
 
-## Episode 5. Transport, curvature and holonomy: the memory
+## Chapter 5. Transport, curvature and holonomy: the memory
 
 - Back to rotary encoding. Rotating by position is transport along a line, by a flat connection whose steps commute.
 - A line has no loops that cannot be shrunk, and the connection has no curvature. Every loop returns unchanged.
@@ -82,7 +82,7 @@ exceptional-chain video.
 - So the memory records the order of events in the transport itself, not in an index.
 - And it is stateful. The closure J J† re-enters the law as the current, so the state is the accumulated, transported closure, not a cache of tokens.
 
-## Episode 6. The forced nonlinearity
+## Chapter 6. The forced nonlinearity
 
 - In attention, the nonlinearity is softmax, and it is a choice.
 - Here it is forced. No equivariant linear map takes the carrier to the Hermitian slice. Exactly one quadratic map does: the closure, J J†.

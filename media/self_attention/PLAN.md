@@ -4,7 +4,7 @@ Status: plan only. Nothing here is built yet.
 
 ## Goal
 
-One narrated, captioned explainer (or a short series) that:
+One narrated, captioned video, in six chapters, that:
 
 1. shows standard self-attention exactly as it computes, step by step;
 2. places LLM attention, JEPA and SSMs on one map, then Clifford, geometric and Lorentz-equivariant
@@ -16,8 +16,8 @@ One narrated, captioned explainer (or a short series) that:
    light cones and causal curvature.
 
 Spine of the argument, from the paper: *dot-product attention is the scalar part of the product,
-read by one fixed observer, transported flatly along a line, mixed with real weights.* Each episode
-removes one of those restrictions.
+read by one fixed observer, transported flatly along a line, mixed with real weights.* Each chapter
+removes one of those restrictions. Deep-dive videos on single chapters can follow later.
 
 ## Tooling
 
@@ -46,15 +46,15 @@ Layout:
 ```
 media/self_attention/
   PLAN.md
-  scenes/          manim scenes, one file per episode
+  scenes/          manim scenes, one file per chapter
   checks/          sympy checks for every on-screen identity (run by scripts/check.py)
-  narration/       per-episode script, spoken and caption forms
+  narration/       the script, spoken and caption forms, by chapter
   render.py        narration -> sentence-locked cues -> manim -> mux -> captions
 ```
 
-## Episodes
+## Chapters
 
-### 1. Attention as it computes
+### Chapter 1. Attention as it computes
 
 - Tokens become vectors. Then queries, keys and values: q = W_Q x, k = W_K x, v = W_V x.
 - The score matrix QKᵀ/√d as a heat map; the causal mask j ≤ i as a triangle; softmax row by row;
@@ -65,7 +65,7 @@ media/self_attention/
 - Check: a SymPy check of the RoPE identity, plus a small jaxtyping-annotated NumPy or PyTorch
   attention whose outputs are drawn directly in the scenes.
 
-### 2. The map of architectures
+### Chapter 2. The map of architectures
 
 One diagram, each family placed by four questions:
 
@@ -101,9 +101,9 @@ Points to make honestly:
 - **JEPA differs on what is predicted,** a representation rather than a token. It is not a different
   memory mechanism, so it sits on a separate axis of the map.
 
-### 3. What the dot product throws away
+### Chapter 3. What the dot product throws away
 
-This episode follows the paper's five restrictions, one scene each:
+This chapter follows the paper's five restrictions, one scene each:
 
 1. **Transpose versus adjoint.** Over C, tr(JJᵀ) can vanish on a nonzero J, while tr(JJ†) is
    zero only at J = 0. The transpose splits into † for the closure (Born) and adj for the form
@@ -121,7 +121,7 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
 - Lean tags: the theorem names in the paper's lift section, such as
   `trace_mul_transpose_not_definite`, `eps_transpose_eq_adjugate` and `born_two_paths`.
 
-### 4. Sylvester's law of inertia and the light cone
+### Chapter 4. Sylvester's law of inertia and the light cone
 
 - **The law.** Under congruence X ↦ G X G†, a Hermitian form keeps the number of positive, negative
   and zero eigenvalues.
@@ -147,7 +147,7 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
   - SymPy: det X = (tr X)²/4 + κ(iX, iX)/8.
   - Lean: `cat_killingForm_real_signature_all`.
 
-### 5. Transport, curvature and holonomy: the memory
+### Chapter 5. Transport, curvature and holonomy: the memory
 
 - **RoPE as transport.** It is a flat abelian connection on a line. The line is simply connected,
   so every loop has trivial holonomy and only j − i survives.
@@ -170,7 +170,7 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
   non-abelian path ordering gets a new SymPy check. The paper notes this is cited, not
   machine-checked (§B.7, Ambrose–Singer).
 
-### 6. The forced nonlinearity, and the summary
+### Chapter 6. The forced nonlinearity, and the summary
 
 - Softmax is chosen. The closure is forced: no equivariant linear map M2(C) → Herm(2) exists, and
   exactly one quadratic one does.
@@ -200,13 +200,13 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
 
 1. Install Manim CE and LaTeX; render one test scene headless; extend the setup script.
 2. Narration and caption pipeline with sentence-locked cues, ported from `render_chain.py`.
-3. Episode 1, the baseline everyone knows, end to end. Review it before building the rest.
-4. Episodes 4 and 5, the core argument.
-5. Episodes 2, 3 and 6.
-6. SymPy checks per episode, wired into `scripts/check.py`.
+3. Chapter 1, the baseline everyone knows, end to end. Review it before building the rest.
+4. Chapters 4 and 5, the core argument.
+5. Chapters 2, 3 and 6, then assemble the single video.
+6. SymPy checks per chapter, wired into `scripts/check.py`.
 
 ## Open decisions
 
-- One long video or six short ones? Six fit the episode structure and make shorter renders.
+- Decided: one video in six chapters. Deep dives on single chapters come later as separate videos.
 - Audience: ML engineers, physicists, or both? This sets how much of episode 1 to keep.
 - Whether to include the CHSH aside.
