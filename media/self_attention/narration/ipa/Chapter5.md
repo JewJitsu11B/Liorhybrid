@@ -18,6 +18,23 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | biquaternions | /bˌaɪkwətˈɜːniənz/ |
 | biquaternion | /bˌaɪkwətˈɜːniən/ |
 | biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
+| ay | /ˈeɪ/ |
+| carriers | /kˈæɹiɚz/ |
+| nonlinearity | /nˌɑːnlɪniˈæɹᵻɾi/ |
+| linearity | /lˌɪniˈæɹᵻɾi/ |
+| linear | /lˈɪniɚ/ |
+| Schrödinger's | /ʃɹˈoʊdɪŋɚz/ |
+| Schrödinger | /ʃɹˈoʊdɪŋɚ/ |
+| Pauli | /pˈaʊli/ |
+| pseudoscalar | /sˌuːdoʊskˈeɪlɚ/ |
+| bivector | /bˈaɪvɛktɚ/ |
+| bivectors | /bˈaɪvɛktɚz/ |
+| equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| Equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| interference | /ˌɪntɚfˈɪɹəns/ |
+| gluon | /ɡlˈuːɑːn/ |
+| disc's | /dˈɪsks/ |
+| periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
 | adjugate | /ˈædʒʊɡət/ |
 | Majorana | /mˌaɪɚɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
@@ -89,6 +106,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˌoʊ ðə kˈɔːzəl stɹˈʌktʃɚɹ ɪz ðə sˈeɪm ɪn ˈɛvɹi fɹˈeɪm, ænd ɪt kæn biː ɹˈɛd fɹʌmðə fˈɔːɹm ɪtsˈɛlf./
 
+> The real Killing form has three negative directions and three positive ones. The rotations, i times each Pauli matrix, give minus sixteen. The boosts, the Pauli matrices themselves, give plus sixteen.
+
+/ðə ɹˈiːəl kˈɪlɪŋ fˈɔːɹm hɐz θɹˈiː nˈɛɡətˌɪv dᵻɹˈɛkʃənz ænd θɹˈiː pˈɑːzᵻtˌɪv wˌʌnz. ðə ɹoʊtˈeɪʃənz, ˈaɪ tˈaɪmz ˈiːtʃ pˈaʊli mˈeɪtɹɪks, ɡˈɪv mˈaɪnəs sˈɪkstiːn. ðə bˈuːsts, ðə pˈaʊli mˈeɪtɹɪsˌiːz ðɛmsˈɛlvz, ɡˈɪv plˈʌs sˈɪkstiːn./
 
 > One identity ties the three together. The determinant of X equals a quarter of the square of its trace, plus one eighth of the Killing form of i X with itself. The first term is t squared, from the Born reading. The Killing term is minus the squared length of the space part.
 
@@ -98,13 +118,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /nˈaʊ lˈʊk æɾ ɐtˈɛnʃən ˈɑːnɪstli. ðə skˈɔːɹ əvə kwˈiəɹi ɐɡˈɛnst ɐ kˈiː ɪz ˈɛks tˈaɪmz ðə kwˈiəɹi mˈeɪtɹɪks, tˈaɪmz ðə tɹænspˈoʊz ʌv ˈɛks pɹˈaɪm tˈaɪmz ðə kˈiː mˈeɪtɹɪks. ðæt ɪz ˈɛks, tˈaɪmz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks, tˈaɪmz ˈɛks pɹˈaɪm tɹænspˈoʊzd. sˌoʊ ðə fˈɔːɹm ɐtˈɛnʃən ɐplˈaɪz tʊ ɪts ˈɪnpʊts ɪz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks./
 
-> In the lift, the query goes to J, and the transposed key to J prime, which is J dagger, so the score goes to J times J dagger. The form that the closure carries is the one this chapter is about.
+> In the lift, the query goes to J, and the transposed key to J prime, which is J dagger, so the score goes to J times J prime, which is J times J dagger. The form that the closure carries is the one this chapter is about.
 
-/ɪnðə lˈɪft, ðə kwˈiəɹi ɡoʊz tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ ɡoʊz tə dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ. ðə fˈɔːɹm ðætðə klˈoʊʒɚ kˈæɹiz ɪz ðə wˈʌn ðɪs tʃˈæptɚɹ ɪz ɐbˈaʊt./
+/ɪnðə lˈɪft, ðə kwˈiəɹi ɡoʊz tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ ɡoʊz tə dʒˈeɪ tˈaɪmz dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ. ðə fˈɔːɹm ðætðə klˈoʊʒɚ kˈæɹiz ɪz ðə wˈʌn ðɪs tʃˈæptɚɹ ɪz ɐbˈaʊt./
 
-> Call it B. Its symmetric part, half of B plus B transpose, is the two matrices side by side, times a block matrix that swaps the halves, times their transpose. The swap has as many negative directions as positive ones, so by Sylvester's law, the symmetric part of B does too: here four and four, and in a typical head sixty four and sixty four. It is not positive definite, in any basis.
+> Call it B: the query matrix times the transpose of the key matrix. Its symmetric part, half of B plus B transpose, is one half times the two matrices side by side, times a block matrix with zero on the diagonal and the identity off it, which swaps the halves, times their transpose. The swap has as many negative directions as positive ones, so by Sylvester's law, the symmetric part of B does too: here four and four, and in a typical head sixty four and sixty four. It is not positive definite, in any basis.
 
-/kˈɔːl ɪt bˈiː. ɪts sɪmˈɛtɹɪk pˈɑːɹt, hˈæf ʌv bˈiː plˈʌs bˈiː tɹænspˈoʊz, ɪz ðə tˈuː mˈeɪtɹɪsˌiːz sˈaɪd baɪ sˈaɪd, tˈaɪmz ɐ blˈɑːk mˈeɪtɹɪks ðæt swˈɑːps ðə hˈævz, tˈaɪmz ðɛɹ tɹænspˈoʊz. ðə swˈɑːp hɐz æz mˈɛni nˈɛɡətˌɪv dᵻɹˈɛkʃənz æz pˈɑːzᵻtˌɪv wˌʌnz, sˌoʊ bˈaɪ sɪlvˈɛstɚz lˈɔː, ðə sɪmˈɛtɹɪk pˈɑːɹt ʌv bˈiː dˈʌz tˈuː: hˈɪɹ fˈɔːɹ ænd fˈɔːɹ, ænd ɪn ɐ tˈɪpɪkəl hˈɛd sˈɪksti fˈɔːɹ ænd sˈɪksti fˈɔːɹ. ɪɾ ɪz nˌɑːt pˈɑːzᵻtˌɪv dˈɛfɪnət, ɪn ˌɛni bˈeɪsɪs./
+/kˈɔːl ɪt bˈiː: ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks. ɪts sɪmˈɛtɹɪk pˈɑːɹt, hˈæf ʌv bˈiː plˈʌs bˈiː tɹænspˈoʊz, ɪz wˈʌn hˈæf tˈaɪmz ðə tˈuː mˈeɪtɹɪsˌiːz sˈaɪd baɪ sˈaɪd, tˈaɪmz ɐ blˈɑːk mˈeɪtɹɪks wɪð zˈiəɹoʊ ɔnðə daɪˈæɡənəl ænd ðɪ aɪdˈɛntᵻɾi ˈɔf ɪt, wˌɪtʃ swˈɑːps ðə hˈævz, tˈaɪmz ðɛɹ tɹænspˈoʊz. ðə swˈɑːp hɐz æz mˈɛni nˈɛɡətˌɪv dᵻɹˈɛkʃənz æz pˈɑːzᵻtˌɪv wˌʌnz, sˌoʊ bˈaɪ sɪlvˈɛstɚz lˈɔː, ðə sɪmˈɛtɹɪk pˈɑːɹt ʌv bˈiː dˈʌz tˈuː: hˈɪɹ fˈɔːɹ ænd fˈɔːɹ, ænd ɪn ɐ tˈɪpɪkəl hˈɛd sˈɪksti fˈɔːɹ ænd sˈɪksti fˈɔːɹ. ɪɾ ɪz nˌɑːt pˈɑːzᵻtˌɪv dˈɛfɪnət, ɪn ˌɛni bˈeɪsɪs./
 
 > But which directions are positive is learned. It changes from one training run to the next, and nothing ties it to the order of events.
 
