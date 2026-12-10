@@ -199,6 +199,14 @@ class Chapter5(NarratedScene):
                       "attention applies to its inputs is the query matrix times the transpose of the key "
                       "matrix.") as b:
             self.play(Write(form), run_time=b.t(0.6))
+        lift = MathTex(r"q\to J,\qquad k'^{\top}\to J' = J^{\dagger},\qquad q\,k'^{\top}\to J J' = J J^{\dagger}",
+                       color=BUTTER, font_size=38).move_to((0, 1.55, 0))
+        with self.say("In the lift, the query goes to J and the transposed key to J′, which is J†, so the score "
+                      "goes to J J†. The form that the closure carries is the one this chapter is about.",
+                      spoken="In the lift, the query goes to J, and the transposed key to J prime, which is J "
+                      "dagger, so the score goes to J times J dagger. The form that the closure carries is the one "
+                      "this chapter is about.") as b:
+            self.play(Write(lift), run_time=b.t(0.5))
 
         rows = VGroup()
         for s in range(4):
