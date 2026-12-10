@@ -14,10 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from attention_model import TOKENS, attention, embed  # noqa: E402
 from narrated import NarratedScene  # noqa: E402
 
-FG = ManimColor("#e8e8f0")
-DIM = ManimColor("#7a7a90")
-C_Q, C_K, C_V = ManimColor("#4c7dff"), ManimColor("#ffb02e"), ManimColor("#2ee59d")
-NEG, ZERO, POS = ManimColor("#3a5bd9"), ManimColor("#15151f"), ManimColor("#ff3b4e")
+from palette import BLUE, DIM, FG, PEACH, PINK, SAGE, ZERO  # noqa: E402
+
+C_Q, C_K, C_V = BLUE, PEACH, SAGE
+NEG, POS = BLUE, PINK
 FONT = "DejaVu Sans"
 
 

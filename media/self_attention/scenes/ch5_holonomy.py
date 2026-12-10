@@ -15,11 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from lorentz_model import bloch, fringe, loop_holonomy, su2  # noqa: E402
 from narrated import NarratedScene  # noqa: E402
 
-FG = ManimColor("#e8e8f0")
-DIM = ManimColor("#7a7a90")
-C1, C2 = ManimColor("#4c7dff"), ManimColor("#ffb02e")
-CONE = ManimColor("#ffd166")
-FLUX = ManimColor("#c77dff")
+from palette import BLUE, BUTTER, DIM, FG, LAVENDER, PEACH, PINK  # noqa: E402
+
+C1, C2, CONE, FLUX = BLUE, PEACH, BUTTER, LAVENDER
 FONT = "DejaVu Sans"
 EX, EY, EZ = np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
 
@@ -225,7 +223,7 @@ class Chapter5(NarratedScene):
         cache = VGroup(*[Square(0.42, stroke_color=DIM, stroke_width=1, fill_color=ManimColor("#2a2a3a"),
                                 fill_opacity=1) for _ in range(9)]).arrange(RIGHT, buff=0.06).move_to((-3.2, 1.0, 0))
         cl = label("cache of tokens", 22, DIM).next_to(cache, UP, buff=0.25)
-        xc = Cross(cache, stroke_color=ManimColor("#ff3b4e"), stroke_width=4)
+        xc = Cross(cache, stroke_color=PINK, stroke_width=4)
         clos = MathTex(r"J J^{\dagger} \;\mapsto\; P\, J J^{\dagger}\, P^{\dagger}", color=FG,
                        font_size=46).move_to((3.0, 1.0, 0))
         acc = label("accumulated over the causal past", 22, CONE).next_to(clos, DOWN, buff=0.3)

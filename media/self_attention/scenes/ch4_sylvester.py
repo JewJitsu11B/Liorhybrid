@@ -14,10 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from lorentz_model import bilinear_signs, boost_x, congruence, coords, herm, inertia  # noqa: E402
 from narrated import NarratedScene  # noqa: E402
 
-FG = ManimColor("#e8e8f0")
-DIM = ManimColor("#7a7a90")
-POS, NEG = ManimColor("#ff3b4e"), ManimColor("#3a7bff")
-CONE = ManimColor("#ffd166")
+from palette import BLUE, BUTTER, DIM, FG, PINK  # noqa: E402
+
+POS, NEG, CONE = PINK, BLUE, BUTTER
 FONT = "DejaVu Sans"
 
 
