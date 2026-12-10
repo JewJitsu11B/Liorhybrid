@@ -4,7 +4,7 @@ O   : octonion basis = vertices of {0,1}^3 (Fano lines = triples a^b^c = 0).
 O->G2: project the cube along its body diagonal. 000 (=1) and 111 (=e7) go to 0,
        one-bit vertices -> weights of 3, two-bit vertices -> weights of 3bar
        (the six short roots, |.| = sqrt(2/3)). Long roots e_i - e_j (|.| = sqrt2)
-       are the cube's face diagonals. Long root e1-e2 vs cube axis e1: cos = 1/sqrt2.
+       are the 6 face diagonals perpendicular to (1,1,1). Long root e1-e2 vs cube axis e1: cos = 1/sqrt2.
 G2->F4: the 48 F4 roots projected onto the triality-fixed plane of D4 land on the
        hexagram (long x1, short x6, origin x6); the projection plane is then
        rotated in R^4 onto the F4 Coxeter plane.
@@ -292,7 +292,10 @@ def frame(t):
         for b in bits:
             if b in [(1, 1, 1), (0, 0, 0)] or sum(b) != 1: continue
             nb = tuple(1 - x for x in b)
-            ax.plot(*zip(pts[b], pts[nb]), color="#c77dff", lw=1.6, ls="--", alpha=0.8 * la)
+            # Fano line {b, b-bar, e7}: drawn as its triangle through vertex 111
+            tri = [pts[b], pts[nb], pts[(1, 1, 1)], pts[b]]
+            ax.plot([p_[0] for p_ in tri], [p_[1] for p_ in tri], color="#c77dff", lw=1.6, ls="--",
+                    alpha=0.8 * la)
         # 1/sqrt2: long root e1-e2 vs cube axis e1
         ra = seg(t, T["cube"][0] + 1.8, T["cube"][0] + 3) * (1 - seg(t, T["fold"][0] + 1, T["fold"][0] + 2.5))
         if ra > 0:
@@ -301,7 +304,7 @@ def frame(t):
             lr = pts[(1, 0, 0)] - o
             ax.annotate("", xy=xy(o + e1), xytext=xy(o), arrowprops=dict(arrowstyle="->", color=FG, lw=2, alpha=ra))
             ax.annotate("", xy=xy(o + lr), xytext=xy(o), arrowprops=dict(arrowstyle="->", color=C_LONG, lw=2.6, alpha=ra))
-            ax.text(*xy(o + e1 * 1.12), r"$\varepsilon_1$ axis", color=FG, fontsize=13, alpha=ra)
+            ax.text(*xy(o + e1 * 1.12), r"cube axis $\varepsilon_1$", color=FG, fontsize=13, alpha=ra)
             ax.text(*xy(o + lr * 0.55 + np.array([.05, -.12])), r"$\varepsilon_1-\varepsilon_2$", color=C_LONG, fontsize=13, alpha=ra)
         # long roots (face diagonals) during G2 stage
         ga = seg(t, T["g2"][0], T["g2"][0] + 2) * a3
@@ -343,26 +346,26 @@ def frame(t):
         txt(X0, .78, r"basis $\{1,e_1,\dots,e_7\}$ = vertices of $\{0,1\}^3$", 18, alpha=c1)
         txt(X0, .73, r"Fano lines: triples with $a\oplus b\oplus c=0$", 18, DIM, alpha=c1)
         c1b = ra * c1
-        txt(X0, .62, r"long root $\varepsilon_1-\varepsilon_2$ (length $\sqrt{2}$) against the cube axis $\varepsilon_1$:", 18, alpha=c1b)
+        txt(X0, .62, r"long root $\varepsilon_1-\varepsilon_2$ (cube coordinates; length $\sqrt{2}$), unit direction on axis $\varepsilon_1$:", 18, alpha=c1b)
         txt(X0, .555, r"$\cos 45^\circ = 1/\sqrt{2}$", 26, C_LONG, alpha=c1b)
         txt(X0 + .17, .56, r"$\rightarrow$ geometric channel ($D_{\rm IR}$)", 17, C_GEO, alpha=c1b)
-        txt(X0, .50, r"the inverse of $\sqrt{2}$: read from the past cone,", 17, DIM, alpha=c1b)
+        txt(X0, .50, r"the inverse of $\sqrt{2}$, a property of the algebra: read from the past cone,", 17, DIM, alpha=c1b)
         txt(X0, .465, r"where the integration of past impulse is forced", 17, DIM, alpha=c1b)
         c1c = la * c1
-        txt(X0, .36, r"the three Fano lines through $e_7$ (dashed)", 17, "#c77dff", alpha=c1c)
-        txt(X0, .325, r"pair each unit with its complement: $b \leftrightarrow \bar b$", 17, "#c77dff", alpha=c1c)
+        txt(X0, .36, r"the three Fano lines through $e_7$ (dashed triangles)", 17, "#c77dff", alpha=c1c)
+        txt(X0, .325, r"each joins $b$, its complement $\bar b$, and $e_7$", 17, "#c77dff", alpha=c1c)
 
         c2 = seg(t, T["fold"][0], T["fold"][0] + 1) * (1 - seg(t, T["g2"][0] - .4, T["g2"][0]))
         txt(X0, .86, r"$\mathbb{O}\to G_2$: project along the body diagonal", 22, alpha=c2)
         txt(X0, .78, r"$1$ and $e_7$ $\to$ origin", 18, alpha=c2)
-        txt(X0, .735, r"$e_1,e_2,e_4$ (one bit) $\to$ weights of $\mathbf{3}$", 18, C_SHORT, alpha=c2)
-        txt(X0, .69, r"$e_3,e_5,e_6$ (two bits) $\to$ weights of $\bar{\mathbf{3}}$", 18, C_SHORT, alpha=c2)
+        txt(X0, .735, r"$e_1,e_2,e_4$ (one bit) project to the weights of $\mathbf{3}$", 18, C_SHORT, alpha=c2)
+        txt(X0, .69, r"$e_3,e_5,e_6$ (two bits) project to the weights of $\bar{\mathbf{3}}$", 18, C_SHORT, alpha=c2)
         txt(X0, .62, r"$|$short$|=\sqrt{2/3}$,  $\mathrm{Im}\,\mathbb{O}=\mathbf{1}\oplus\mathbf{3}\oplus\bar{\mathbf{3}}$", 18, alpha=c2)
         txt(X0, .57, r"$SU(3)_c=\mathrm{Stab}(e_7)\subset G_2$", 18, alpha=c2)
 
         c3 = seg(t, T["g2"][0], T["g2"][0] + 1) * a3
         txt(X0, .86, r"$G_2=\mathrm{Aut}(\mathbb{O})$,  dim 14", 30, alpha=c3)
-        txt(X0, .78, r"long roots $\varepsilon_i-\varepsilon_j$ = cube face diagonals, $|\cdot|=\sqrt{2}$", 18, C_LONG, alpha=c3)
+        txt(X0, .78, r"long roots $\varepsilon_i-\varepsilon_j$: the 6 face diagonals $\perp$ body diagonal, $|\cdot|=\sqrt{2}$", 18, C_LONG, alpha=c3)
         txt(X0, .735, r"short roots = projected vertices, $|\cdot|=\sqrt{2/3}$", 18, C_SHORT, alpha=c3)
         txt(X0, .69, r"ratio $\sqrt{3}$; the hexagram", 18, alpha=c3)
         txt(X0, .62, r"$\mathbf{14}=\mathbf{8}\oplus\mathbf{3}\oplus\bar{\mathbf{3}}$   (long roots = $A_2$ = gluons)", 18, alpha=c3)
@@ -371,7 +374,7 @@ def frame(t):
         cm = seg(t, 23, 24) * a3
         txt(X0, .36, r"mixed: $1/14000=1/(14\,\ell^3)$, $\ell=3+7$;   $14\sqrt{2}/100$", 17, C_MIX, alpha=cm)
         c3b = seg(t, T["g2"][0] + 3, T["g2"][0] + 4) * a3
-        txt(X0, .46, r"$\theta_{\rm QCD}$ is read here: $0$", 22, C_SHORT, alpha=c3b)
+        txt(X0, .46, r"by the premises, $\theta_{\rm QCD}$ is read here: $0$", 22, C_SHORT, alpha=c3b)
         txt(X0, .415, r"$\varepsilon^{\mu\nu\rho\sigma}$ not present at $G_2$: no $G\wedge G$ term", 17, DIM, alpha=c3b)
         c4 = seg(t, T["step"][0], T["step"][0] + 1) * a3
         # the joke, on the hexagram frames
@@ -384,7 +387,7 @@ def frame(t):
                      fontsize=18, color=GOLD, alpha=float(cj), family="DejaVu Sans")
             txt(X0, .095, "Mir veln zey iberlebn.", 17, GOLD, alpha=cj, style="italic")
             txt(X0, .058, "We will outlive them.", 17, FG, alpha=cj)
-        txt(X0, .30, r"$G_2\to F_4$:  $+1\pi$, Hodge (orientation only)", 20, alpha=c4)
+        txt(X0, .30, r"$G_2\to F_4$:  $+1\pi$, Hodge (orientation only, by the premises)", 20, alpha=c4)
 
     # ---------------- F4
     if t >= T["f4in"][0]:
@@ -457,7 +460,7 @@ def frame(t):
         txt(X0, .415, r"$|\varepsilon_1-\varepsilon_2|/|\varepsilon_1|=\sqrt{2}$, angle $45^\circ$  ($B_2\subset F_4$)", 18, alpha=c8)
         txt(X0, .37, r"$G_2$: angle to the $\mathbb{O}$ axis.  $F_4$: a root angle", 17, DIM, alpha=c8)
         txt(X0, .28, r"next: $F_4\to E_6$,  $+2\pi$, tensor", 20, alpha=c8)
-        txt(X0, .22, r"$\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 18, C_SHORT, alpha=c8)
+        txt(X0, .22, r"by the premises, $\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 18, C_SHORT, alpha=c8)
 
     if t >= T["coda"][0]:
         cc = seg(t, T["coda"][0] + .8, T["coda"][0] + 2)
@@ -466,15 +469,16 @@ def frame(t):
         txt(X0, .755, r"$D_{\rm IR}=27+1/\sqrt{2}+1/14-1/(133\cdot61)$", 19, alpha=cc)
         txt(X0, .71, r"$=%.9f\ldots$     CODATA 2022: $137.035\,999\,177(21)$" % A0, 17, DIM, alpha=cc)
         txt(X0, .62, r"$\alpha^{-1}(M_Z)=128-1/14-1/14000$", 19, alpha=cc)
-        txt(X0, .575, r"$=%.4f$     MS-bar ref. $127.950\pm0.017$" % AMZ, 17, DIM, alpha=cc)
+        txt(X0, .575, r"$=%.4f$     PDG 2025: $\hat\alpha^{(5)}(M_Z)^{-1}=127.930\pm0.008$ (MS-bar),  $%+.1f\sigma$"
+            % (AMZ, (AMZ - 127.930) / 0.008), 17, DIM, alpha=cc)
         txt(X0, .485, r"$m_H=v\cdot28/55-14\sqrt{2}/100$,  $v=246.22$ GeV", 19, alpha=cc)
         txt(X0, .44, r"$=%.3f$ GeV     PDG 2024: $125.20\pm0.11$ GeV" % MH, 17, DIM, alpha=cc)
         cth = seg(t, 62, 63)
         txt(X0, .34, r"IR ($\mu\to0$): forward along the chain, residuals add", 18, alpha=cth)
         txt(X0, .295, r"EW ($\mu=M_Z$): back to $G_2$, residuals subtract", 18, alpha=cth)
         cz = seg(t, 65, 66)
-        txt(X0, .2, r"$\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 19, C_SHORT, alpha=cz)
-        txt(X0, .155, r"$\bar\theta=0$,   $J_{\rm CKM}\neq0$", 19, C_SHORT, alpha=cz)
+        txt(X0, .2, r"by the premises, $\theta_{\rm QCD}=0$ stays: fixed at $G_2$, carried forward", 19, C_SHORT, alpha=cz)
+        txt(X0, .155, r"$\bar\theta=0$,   $J_{\rm CKM}\neq0$   (Premises 1-4)", 19, C_SHORT, alpha=cz)
 
     phase_dial(t, seg(t, T["g2"][0] + 3, T["g2"][0] + 4))
 
@@ -485,20 +489,20 @@ title="O, to G two, to F four. The exceptional chain, read as root diagrams.",
 cube="Start with the octonions. Their eight basis units are the corners of a cube, labelled by three bits, "
      "and a Fano line is any three units whose bits cancel. "
      "The long root, epsilon one minus epsilon two, has length root two, and meets the cube axis at forty five degrees. "
-     "Its projection is one over root two: the inverse of root two, read from the past cone, "
-     "where the integration of past impulse is forced. This term enters the geometric channel. "
-     "The three Fano lines through e seven pair each unit with its complement.",
+     "The unit direction projects onto that axis as one over root two: the inverse of root two. "
+     "It is a property of the algebra, read from the past cone, where the integration of past impulse is forced. "
+     "This term enters the geometric channel. "
+     "Each Fano line through e seven joins a unit, its complement, and e seven.",
 fold="Now project the cube along its body diagonal. The real unit and e seven both land on the origin. "
-     "The three one-bit units become the weights of the colour triplet, and the three two-bit units become the anti-triplet. "
+     "The three one-bit units project onto the weights of the colour triplet, and the three two-bit units onto the anti-triplet. "
      "These six points are the short roots of G two. The stabiliser of e seven is S U three, colour.",
-g2="Add the long roots. They are the cube's face diagonals, root three times longer than the short roots, "
+g2="Add the long roots. They are the six face diagonals perpendicular to the body diagonal, root three times longer than the short roots, "
    "and together they draw the hexagram. G two is the automorphism group of the octonions. "
    "Its fourteen dimensions are the gluon octet, plus a triplet and an anti-triplet. "
    "Averaging over its twelve roots and two Cartan generators gives one over fourteen: the spectral channel. "
    "The mixed residuals, one over fourteen thousand, and fourteen root two over one hundred, are built here too. "
-   "Theta Q C D is read at this rung, and it reads zero, because the volume form the theta term needs is not present yet. "
-   "How do you like them apples, Johannes Stark? Le-khah-yim. Meer velln zay eeber-lebn. We will outlive them.",
-step="The step from G two to F four winds one pi. It is a Hodge step, and it supplies orientation only.",
+   "By the premises, theta Q C D is read at this rung, and it reads zero, because the volume form the theta term needs is not present yet.",
+step="The step from G two to F four winds one pi. By the premises, it is a Hodge step, and it supplies orientation only.",
 f4in="F four has fifty two dimensions, and forty eight roots in four dimensions. The long roots form D four. "
      "The short roots are three copies of eight: the vector and the two spinors, three octonions related by triality. "
      "Projected onto the triality-fixed plane, every root lands on the G two hexagram. Six, plus thirty six, plus six. "
@@ -516,7 +520,8 @@ coda="The three readouts follow the chain. The fine-structure constant at zero e
      "giving one twenty seven point nine two eight five. "
      "The Higgs mass is read at the E seven over E six coset, with a G two residual subtracted: "
      "one twenty five point one five G E V. "
-     "Theta Q C D stays zero, fixed at G two and carried forward. Theta bar is zero, and the C K M phase survives.",
+     "By the premises, theta Q C D stays zero, fixed at G two and carried forward. "
+     "With the quark masses as static positive readings, theta bar is zero, and the C K M phase survives.",
 )
 import os as _os
 PIPER_VOICE = _os.environ.get("PIPER_VOICE", "")   # path to a Piper .onnx voice; else espeak-ng/mbrola
@@ -549,6 +554,18 @@ CAPTION_SUBS = [
     ("one pi", "1\u03c0"), ("two pi", "2\u03c0"), ("twelve-fold", "12-fold"),
     ("twenty-four-cells", "24-cells"), ("four dimensions", "4 dimensions"),
 ]
+
+# written form -> pronunciation cue for the voice only (captions keep the written form)
+SPEECH_SUBS = [
+    ("Fano", "Fah-no"), ("octonions", "ock-toe-nee-ons"), ("spinors", "spin-ers"),
+    ("triality", "try-al-ity"), ("Cartan", "Car-tahn"), ("Coxeter", "Cox-eter"),
+    ("coset", "co-set"), ("stabiliser", "stay-bil-izer"), ("automorphism", "auto-morphism"),
+]
+
+def speech_text(written):
+    for a, b in SPEECH_SUBS:
+        written = written.replace(a, b)
+    return written
 
 def caption_text(spoken):
     for a, b in CAPTION_SUBS:
@@ -588,7 +605,7 @@ def build_narration(tmpdir):
     for k in ORDER:
         parts, rel, pos = [], [], 0.0
         for n, sent in enumerate(split_sentences(NARR[k])):
-            a = synth(sent, os.path.join(tmpdir, f"{k}_{n}.wav"))
+            a = synth(speech_text(sent), os.path.join(tmpdir, f"{k}_{n}.wav"))
             d = len(a) / SR
             pieces = chunk(caption_text(sent))
             tot = sum(len(x) for x in pieces); t0 = pos

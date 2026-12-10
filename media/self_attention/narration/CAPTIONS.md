@@ -90,3 +90,34 @@ exceptional-chain video.
 - Real convex scores obey the classical bound of two in the CHSH test. The closure of two carriers reaches two root two.
 - So, once more: dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
 - Lift each restriction, and what is left is a field: a causal past, a curved non-abelian transport, an indefinite form with a light cone, and readouts the algebra forces.
+
+## Pronunciation cues (voice only; captions keep the written form)
+
+| Written | Spoken cue |
+|---|---|
+| Fano | Fah-no |
+| spinor, spinors | spin-er, spin-ers |
+| Clifford | Clif-ford |
+| Lorentz | Lor-ents |
+| Minkowski | Min-koff-ski |
+| Hermitian | Her-mish-un |
+| holonomy | ho-lon-o-mee |
+| abelian, non-abelian | a-beel-ian, non-a-beel-ian |
+| Aharonov–Bohm | Ah-ha-ron-off Bome |
+| Sylvester | Sil-vester |
+| Killing (form) | Killing (Wilhelm Killing; said as written) |
+| Coxeter | Cox-eter |
+| triality | try-al-ity |
+| Cartan | Car-tahn |
+| JEPA | Jep-uh |
+| RWKV | R W K V |
+| GATr, L-GATr | gator, L gator |
+| CHSH | C H S H |
+| S₅ | S five |
+| W_Q, W_K, W_V | W Q, W K, W V |
+| J†, J Jᵀ | J dagger, J J transpose |
+| ⟨q, k⟩ | the dot product of q and k |
+| J⁻(x) | J minus of x, the causal past of x |
+| P(x, x′) | P of x and x prime |
+| κ | kappa |
+| ∂H³ | the boundary of H three |

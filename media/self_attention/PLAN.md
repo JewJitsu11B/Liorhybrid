@@ -208,5 +208,5 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
 ## Open decisions
 
 - Decided: one video in six chapters. Deep dives on single chapters come later as separate videos.
-- Audience: ML engineers, physicists, or both? This sets how much of episode 1 to keep.
+- Audience: ML engineers, physicists, or both? This sets how much of chapter 1 to keep.
 - Whether to include the CHSH aside.
