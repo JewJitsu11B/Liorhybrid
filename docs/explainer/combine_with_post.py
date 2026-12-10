@@ -68,9 +68,10 @@ ADDN = [
     (1, "9. Running it properly: the poster's actual algebra", "9. Running it properly: the poster’s actual algebra"),
     (2, "Model F, the full carrier", "Model F, the full carrier"),
     (2, "Model H, the quantum-style toy", "Model H, the quantum-style toy"),
-    (1, "10. How we checked our own work", "10. How we checked our own work"),
-    (1, "11. Words used", "11. Words used"),
-    (1, "12. References", "12. References"),
+    (1, "10. What the failures point to: the biquaternion kinematics", "10. What the failures point to: the biquaternion"),
+    (1, "11. How we checked our own work", "11. How we checked our own work"),
+    (1, "12. Words used", "12. Words used"),
+    (1, "13. References", "13. References"),
     (2, "Cited in this addendum", "Cited in this addendum"),
     (2, "Further sources for claims in the post (pages 1-7)", "Further sources for claims in the post (pages 1-7)"),
 ]

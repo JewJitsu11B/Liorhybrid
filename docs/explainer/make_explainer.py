@@ -228,7 +228,7 @@ s += [P("4. Memory: the heart of the test", h2),
       P("α = 1 is not allowed by the law, so we skipped it. We also ran a <b>no-memory player</b> as a "
         "control, which sees each round exactly as it is."),
       fig("fig_kernels.png", W,
-          "Left: how much a round from the past counts for each type of memory. Right: suppose cooperating "
+          "Figure 1. Left: how much a round from the past counts for each type of memory. Right: suppose cooperating "
           "really is better by 1 point every round. The no-memory player feels +1 (dashed line). Piling-up "
           "memory feels it as bigger and bigger. Fading memory and α = 0 feel it as negative, upside down.")]
 
@@ -276,7 +276,7 @@ s += [P("7. What we found", h2),
         "defecting. Memory is inertia: it protects good situations and bad ones alike. Economists call the same "
         "pattern <i>lock-in by historical events</i>" + C("arthur1989") + "."),
       fig("fig_shocks.png", W,
-          "Left: stag hunt, both players start out cooperating. A 16-round false rumor (red band) flips the no-memory "
+          "Figure 2. Left: stag hunt, both players start out cooperating. A 16-round false rumor (red band) flips the no-memory "
           "player to defecting forever. Memory players do not budge. Right: the unfair game G4. Player 1 quits "
           "cooperating at once. With strong memory, player 2 keeps cooperating for a long time (dotted). 64 rounds of "
           "help for player 1 (green band) then lock both into cooperating, for good, but only with piling-up memory."),
@@ -386,8 +386,10 @@ s += [P("9. Running it properly: the poster's actual algebra", h2),
         "was the <b>filter</b>, distorting what player 1 takes in. Ordinary replicator dynamics behaves the same way, so "
         "this is not new physics, but it fits the post: evidence does not move a settled mind, and distorted input does."),
       P("<b>H5. The order effect is real, then erased.</b> With no memory, two shocks along the same line gave exactly "
-        "the same result in either order. A push and a sideways turn gave a 1-in-100 difference right afterwards, which "
-        "the dynamics then wiped out completely. With memory, both kinds of pair gave large order effects, so the "
+        "the same result in either order. A push and a sideways turn differed by up to 7 in 100 while the shocks were on, "
+        "and the dynamics wiped the difference out within a few rounds of the shocks ending (Figure 5, section 10). "
+        "An earlier draft said 1 in 100 just afterwards; that number came from the &alpha; = 0 column, not the "
+        "no-memory one. With memory, both kinds of pair gave large order effects, so the "
         "swinging hides the bracket. Nothing here has curvature or transport, so none of this is holonomy yet."),
       table([["Question", "One number per choice", "F: full carrier", "H: quantum-style toy"],
              ["Does memory protect what you have?", "Yes", "No: memory cancels in steady play", "Piling-up memory swings instead"],
@@ -410,7 +412,114 @@ s += [P("9. Running it properly: the poster's actual algebra", h2),
       P("Code: scripts/cal_memory_games_carrier.py. Tables: docs/CAL_MEMORY_GAMES_CARRIER.txt and "
         "docs/CAL_MEMORY_GAMES_CARRIER_sweepA.txt.", small)]
 
-s += [P("10. How we checked our own work", h2),
+s += [P("10. What the failures point to: the biquaternion kinematics", h2),
+      P("<i>This section is written for a reader who has met complex numbers, vectors, 2&times;2 matrices, the "
+        "determinant and the trace: first-year college mathematics. The rest of Part II does not depend on it.</i>", small),
+      P("The comparators in section 9 failed in specific ways. Each failure points at a piece of structure that "
+        "the full carrier has and our improvised runs did not use. To see which, we need the carrier's kinematics: "
+        "what the object is and what can be read from it, before any equation of motion is written."),
+      P("<b>The carrier is a biquaternion</b>", h3),
+      P("Hamilton's quaternions have three imaginary units with i&sup2; = j&sup2; = k&sup2; = ijk = &minus;1. "
+        "A <b>biquaternion</b> lets the four coefficients be complex numbers: J = Z<sub>0</sub> + Z<sub>1</sub>i + "
+        "Z<sub>2</sub>j + Z<sub>3</sub>k, with each Z<sub>a</sub> complex, so eight real numbers in all. The same "
+        "object is a 2&times;2 complex matrix. Send 1 to the identity and i, j, k to &minus;i&sigma;<sub>1</sub>, "
+        "&minus;i&sigma;<sub>2</sub>, &minus;i&sigma;<sub>3</sub>, where the &sigma;'s are the Pauli matrices. "
+        "Check: (&minus;i&sigma;<sub>1</sub>)&sup2; = &minus;&sigma;<sub>1</sub>&sup2; = &minus;1, as it should be. "
+        "Written out,"),
+      P("J = [[ Z<sub>0</sub> &minus; iZ<sub>3</sub>,&nbsp; &minus;iZ<sub>1</sub> &minus; Z<sub>2</sub> ], "
+        "[ &minus;iZ<sub>1</sub> + Z<sub>2</sub>,&nbsp; Z<sub>0</sub> + iZ<sub>3</sub> ]].", box),
+      P("In the poster each coefficient has two parts, Z<sub>a</sub> = A<sub>a</sub>e<super>&minus;H<sub>a</sub>/&tau;</super> "
+        "+ B<sub>a</sub>e<super>iS<sub>a</sub>/&#295;</super>. The first is a real <i>decay</i> part (a Boltzmann "
+        "weight, a cost) and the second a unit-length <i>phase</i> part (an action, a history)."),
+      P("<b>Two numbers every carrier has</b>", h3),
+      P("&frac12;tr(JJ<super>&dagger;</super>) = &Sigma;|Z<sub>a</sub>|&sup2; and det J = &Sigma;Z<sub>a</sub>&sup2;. "
+        "The first is a length squared: the Born weight, how much of the carrier there is. The second is the same sum "
+        "<i>without</i> the absolute values, so it is a complex number. For real Z<sub>a</sub> the two agree. When the "
+        "Z<sub>a</sub> point in different directions in the complex plane, the squares partly cancel and |det J| drops "
+        "below the Born weight. The gap between the two numbers measures how far the channels' phases disagree."),
+      P("<b>The closure and the ball</b>", h3),
+      P("The decision is read from X = JJ<super>&dagger;</super>, which is Hermitian with non-negative eigenvalues. "
+        "Any such matrix can be written X = t&middot;1 + x<sub>1</sub>&sigma;<sub>1</sub> + x<sub>2</sub>&sigma;<sub>2</sub> + "
+        "x<sub>3</sub>&sigma;<sub>3</sub> with t = &Sigma;|Z<sub>a</sub>|&sup2;. The vector <b>v</b> = <b>x</b>/t lies in "
+        "the unit ball, because det X = t&sup2; &minus; |<b>x</b>|&sup2; = |det J|&sup2; &ge; 0. That determinant is "
+        "the Minkowski form of special relativity, and the ball's boundary is the light cone. Three readings:"),
+      table([["Reading", "Formula", "Meaning in the game"],
+             ["Lean", "v<sub>3</sub> = 2[Im(Z<sub>0</sub>*Z<sub>3</sub>) + Im(Z<sub>1</sub>*Z<sub>2</sub>)] / &Sigma;|Z<sub>a</sub>|&sup2;, where * is the complex conjugate",
+              "p(C) = &frac12;(1 + v<sub>3</sub>): the Born rule with the detector E<sub>C</sub> = &frac12;(1 + &sigma;<sub>3</sub>)"],
+             ["Purity", "tr &rho;&sup2; = &frac12;(1 + |<b>v</b>|&sup2;)", "How settled the state is, in every direction, not only the measured one"],
+             ["Concurrence", "C = 2|det J| / tr(JJ<super>&dagger;</super>) = &radic;(1 &minus; |<b>v</b>|&sup2;)",
+              "1 at the centre (undecided), 0 on the boundary (pure). Also 1/&gamma;, the Lorentz factor"]],
+            [1.0 * inch, 2.9 * inch, 3.1 * inch]),
+      Spacer(1, 6),
+      P("We checked all of these numerically against JJ<super>&dagger;</super> to about 15 decimal places (section 9)."),
+      P("<b>Same lean, different state</b>", h3),
+      P("Only v<sub>3</sub> reaches the decision. Two players with <b>v</b> = (0, 0, 0.4) and <b>v</b> = (0.8, 0, 0.4) "
+        "both cooperate 70% of the time, but their purities are 0.58 and 0.90. Turn both by the same quarter turn about "
+        "the second axis, which sends (x, z) to (z, &minus;x). The first goes to p(C) = 0.5 and the second to 0.1. A "
+        "scalar model, one probability per player, cannot hold this difference at all. The carrier can. Our runs did "
+        "not produce it, because nothing fed the sideways channels (section 9)."),
+      fig("fig_bloch.png", W,
+          "Figure 3. A slice through the ball (the x&ndash;z plane). Left: two states with the same chance of cooperating "
+          "and different purity. Right: the same quarter turn applied to both gives very different decisions."),
+      P("<b>Why costs alone give 50/50, and why the lean is soft</b>", h3),
+      P("If every Z<sub>a</sub> is real, J is an ordinary real quaternion. Then JJ<super>&dagger;</super> = "
+        "(&Sigma;Z<sub>a</sub>&sup2;)&middot;1, so <b>v</b> = 0 and p(C) = &frac12;. The lean formula above is made of "
+        "imaginary parts of products, and real numbers have none. Costs set how much weight each channel has. Only "
+        "phases, angles between channels, set which way the player leans. Run the other way, the phase part is "
+        "<i>necessary</i> to leave the centre, but it need not act alone. A mixture of decay and phase parts can "
+        "still reach the boundary (det J = 0) by cancellation. We found such a mixture numerically, with decay parts "
+        "between 0.01 and 0.68 and 1 &minus; |<b>v</b>|&sup2; below 10<super>&minus;30</super>."),
+      P("This also explains failure F3. With only channels 0 and 3 in play and a relative phase &phi;, the lean is a "
+        "sine of &phi; diluted by the decay parts (Figure 4, left). A sine is bounded and turns back past &pi;/2. "
+        "If the advantage of cooperating is put straight into &phi; each round, as we did, there is a ceiling on how "
+        "sharp the response can be. Push past it and a large disadvantage wraps round to look like indifference."),
+      fig("fig_phase.png", W,
+          "Figure 4. Left: the lean v<sub>3</sub> against the relative phase of channels 0 and 3, for several decay "
+          "parts (phase part 0.5). Right: two small rotations in both orders differ at second order in the step, by the "
+          "Lie bracket, and what is left after the bracket is third order."),
+      P("<b>Sums commute, products do not</b>", h3),
+      P("The causal accumulation law, as printed, adds weighted copies of the past: T = &alpha;J &minus; (1 &minus; &alpha;)"
+        "&Sigma;w<sub>j</sub>J(t &minus; j). Adding matrices does not care about order, so the law by itself can make "
+        "order matter only through the weights w<sub>j</sub>, that is, through timing. That is failure F4. "
+        "When the state is steady, the law only rescales J, and the normalization by tr(TT<super>&dagger;</super>) "
+        "removes the scale. That is failure F2. Order effects of the geometric kind come from <i>products</i>. Two "
+        "rotations U<sub>A</sub> = e<super>&epsilon;A</super>, U<sub>B</sub> = e<super>&epsilon;B</super> satisfy "
+        "U<sub>A</sub>U<sub>B</sub>U<sub>A</sub><super>&minus;1</super>U<sub>B</sub><super>&minus;1</super> = "
+        "1 + &epsilon;&sup2;[A, B] + O(&epsilon;&sup3;), where [A, B] = AB &minus; BA is the Lie bracket (Figure 4, right). "
+        "Model H multiplies rotations, and with no memory it shows the effect cleanly (Figure 5)."),
+      fig("fig_order.png", W,
+          "Figure 5. Model H, no memory, stag hunt, start 0.55. Two 16-round shocks applied in both orders. Left: a push "
+          "and a sideways turn, which do not commute: the order matters while the shocks are on, then the dynamics "
+          "erase the difference. Right: two pushes along the same line commute, and the order never matters."),
+      P("<b>Two routes, not loops</b>", h3),
+      P("Geometric memory means the state is <i>carried</i> along a history by a connection: a rule that assigns a "
+        "rotation to each step. In a causal history nothing goes backwards, so there are no closed loops to test. The "
+        "Category edition of the canonicalization paper makes the right comparison instead. Take two forward routes "
+        "&gamma;<sub>1</sub>, &gamma;<sub>2</sub> with the same start and the same end, and form "
+        "U(&gamma;<sub>1</sub>)U(&gamma;<sub>2</sub>)<super>&minus;1</super> in the transport group. Nobody runs time "
+        "backwards. If the result is not 1, two players who end in identical circumstances carry different internal "
+        "states, purely because of the route they took. That is the retraction question asked properly. None of our "
+        "runs had a connection, so none could test it."),
+      P("<b>The failures, mapped</b>", h3),
+      table([["Failure (section 9)", "Kinematic reason", "What is missing"],
+             ["F2: memory cancels in steady play", "CAL is linear and the readout divides out scale",
+              "Equations of motion in which memory turns the state, not only scales it"],
+             ["F3: too soft to lock in", "The lean is a bounded sine of a relative phase",
+              "Phase accumulated as an action along the history, not reset each round"],
+             ["F4: order only through timing", "Sums commute", "A connection: transport composes by products"],
+             ["H2: memory below 1 flips the push", "A generator has a sign; the closure is quadratic and hides it",
+              "Deciding where the closure re-enters the law (J, k or &Pi;), which the paper defers"],
+             ["H3: piling-up memory swings", "Old rounds outweigh new ones and the response overshoots",
+              "Dynamics with proper-time memory and damping"],
+             ["Same lean, different state: not seen", "Nothing fed the sideways channels",
+              "Equations of motion for Z<sub>1</sub>, Z<sub>2</sub>"]],
+            [1.85 * inch, 2.45 * inch, 2.7 * inch]),
+      Spacer(1, 6),
+      P("Each row is a place where the carrier can do something the scalar model cannot, and where our runs did not "
+        "give it the equations it needs. The kinematics show the structure is there. Whether the dynamics use it is "
+        "the open question.")]
+
+s += [P("11. How we checked our own work", h2),
       P("&bull; <b>Same answers after cleanup.</b> When we reorganised the code, we re-ran everything and compared the "
         "outputs with the earlier ones, line by line. They matched. The simulations use NumPy" + C("harris2020") +
         " and the figures Matplotlib" + C("hunter2007") + "."),
@@ -421,9 +530,11 @@ s += [P("10. How we checked our own work", h2),
         "itself and not random differences."),
       P("&bull; <b>The math behind the poster.</b> Separately, the 413 proofs in the project's Lean files (a program that "
         "checks math proofs step by step" + C("demoura2021", "mathlib2020") + ") were rebuilt and all passed, and the SymPy "
-        "algebra check we ran" + C("meurer2017") + " passed 10 of 10.")]
+        "algebra check we ran" + C("meurer2017") + " passed 10 of 10. The newer Category edition of the "
+        "canonicalization paper reports 1,029 theorems and lemmas, 589 of them in its categorical modules. That library "
+        "is not in this repository, and we did not rebuild it.")]
 
-s += [KeepTogether([P("11. Words used", h2),
+s += [KeepTogether([P("12. Words used", h2),
       table([["Word", "Meaning"],
              ["Cooperate / defect", "Hunt the stag together / play it safe alone"],
              ["Payoff", "The points a player gets in a round"],
@@ -433,6 +544,8 @@ s += [KeepTogether([P("11. Words used", h2),
              ["Born rule", "Squaring a quantity's size to get a strength that is never negative, as in quantum physics"],
              ["Carrier", "The poster's player state: a 2-by-2 grid of complex numbers built from four channels"],
              ["Closure", "The carrier times its mirror image, J J-dagger. Every readout is taken from it"],
+             ["Biquaternion", "A quaternion with complex coefficients; the same thing as a 2-by-2 complex matrix"],
+             ["Connection", "A rule that turns the state a little at each step of a history, so the route taken can matter"],
              ["Lie bracket", "AB minus BA: how much two operations fail to give the same result in either order"],
              ["Non-Markovian", "The next move depends on the whole history, not only on the last round"],
              ["Geometric memory", "History kept in the shape of the state, so the order of events can matter"],
@@ -543,7 +656,7 @@ def _entries(keys, notes=None):
     return out
 
 
-s += [P("12. References", h2),
+s += [P("13. References", h2),
       P("Every reference below was checked on 10 December 2026. Those with a DOI were matched against the official "
         "Crossref record for title, authors, journal, year, volume and pages. The others were checked against "
         "publisher or library records, as noted. The links are clickable.", small),
