@@ -18,6 +18,23 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | biquaternions | /bˌaɪkwətˈɜːniənz/ |
 | biquaternion | /bˌaɪkwətˈɜːniən/ |
 | biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
+| ay | /ˈeɪ/ |
+| carriers | /kˈæɹiɚz/ |
+| nonlinearity | /nˌɑːnlɪniˈæɹᵻɾi/ |
+| linearity | /lˌɪniˈæɹᵻɾi/ |
+| linear | /lˈɪniɚ/ |
+| Schrödinger's | /ʃɹˈoʊdɪŋɚz/ |
+| Schrödinger | /ʃɹˈoʊdɪŋɚ/ |
+| Pauli | /pˈaʊli/ |
+| pseudoscalar | /sˌuːdoʊskˈeɪlɚ/ |
+| bivector | /bˈaɪvɛktɚ/ |
+| bivectors | /bˈaɪvɛktɚz/ |
+| equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| Equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| interference | /ˌɪntɚfˈɪɹəns/ |
+| gluon | /ɡlˈuːɑːn/ |
+| disc's | /dˈɪsks/ |
+| periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
 | adjugate | /ˈædʒʊɡət/ |
 | Majorana | /mˌaɪɚɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
@@ -85,13 +102,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˌoʊ ðə tɹænspˈoʊz splˈɪts ɪn tˈuː. ðɪ ɐdʒˈɔɪnt ɡˈɪvz ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ænd ɪts tɹˈeɪs ɪz ðə bˈɔːɹn wˈeɪt. ðɪ ˈædʒʊɡət ɡˈɪvz ðə fˈɔːɹm: dʒˈeɪ tˈaɪmz ɪts ˈædʒʊɡət ɪz ðə dɪtˈɜːmɪnənt ʌv dʒˈeɪ, tˈaɪmz ðɪ aɪdˈɛntᵻɾi, ænd ðə dɪtˈɜːmɪnənt ɪz ðə lˈɔːɹɛnts ˈɪntɚvəl./
 
-> Two: the rest of the product. Query and key are one type, as J and J prime are, and J prime is J dagger. The lift sends the query to J, and the transposed key to J prime, which is J dagger, so the score matrix goes to the closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one of them, the real part of the trace.
+> Two: the rest of the product. Query and key are one type, as J and J prime are, and J prime is J dagger. The lift sends the query, Q, to J, and the transposed key, K transpose, to J prime, which is J dagger. So Q times K transpose goes to the closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one of them, the real part of the trace.
 
-/tˈuː: ðə ɹˈɛst ʌvðə pɹˈɑːdʌkt. kwˈiəɹi ænd kˈiː ɑːɹ wˈʌn tˈaɪp, æz dʒˈeɪ ænd dʒˈeɪ pɹˈaɪm ɑːɹ, ænd dʒˈeɪ pɹˈaɪm ɪz dʒˈeɪ dˈæɡɚ. ðə lˈɪft sˈɛndz ðə kwˈiəɹi tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ mˈeɪtɹɪks ɡoʊz tə ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ: ɐ hɚmˈɪʃən mˈeɪtɹɪks wɪð fˈɔːɹ ɹˈiːəl kəmpˈoʊnənts. ðə skˈɔːɹ kˈiːps wˈʌn ʌv ðˌɛm, ðə ɹˈiːəl pˈɑːɹt ʌvðə tɹˈeɪs./
+/tˈuː: ðə ɹˈɛst ʌvðə pɹˈɑːdʌkt. kwˈiəɹi ænd kˈiː ɑːɹ wˈʌn tˈaɪp, æz dʒˈeɪ ænd dʒˈeɪ pɹˈaɪm ɑːɹ, ænd dʒˈeɪ pɹˈaɪm ɪz dʒˈeɪ dˈæɡɚ. ðə lˈɪft sˈɛndz ðə kwˈiəɹi, kjˈuː, tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː, kˈeɪ tɹænspˈoʊz, tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ. sˌoʊ kjˈuː tˈaɪmz kˈeɪ tɹænspˈoʊz ɡoʊz tə ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ: ɐ hɚmˈɪʃən mˈeɪtɹɪks wɪð fˈɔːɹ ɹˈiːəl kəmpˈoʊnənts. ðə skˈɔːɹ kˈiːps wˈʌn ʌv ðˌɛm, ðə ɹˈiːəl pˈɑːɹt ʌvðə tɹˈeɪs./
 
-> For two vectors, a and b, the geometric product, a b, is the dot product, a number, plus the wedge, a wedge b: the plane the pair spans, with its sense of turning. Attention keeps the dot, and drops the wedge.
+> For two vectors, ay and b, the geometric product, ay b, is the dot product, ay dot b, a number, plus the wedge, ay wedge b: the plane the pair spans, with its sense of turning. Attention keeps the dot, and drops the wedge.
 
-/fɔːɹ tˈuː vˈɛktɚz, ɐ ænd bˈiː, ðə dʒˌiːoʊmˈɛtɹɪk pɹˈɑːdʌkt, ɐ bˈiː, ɪz ðə dˈɑːt pɹˈɑːdʌkt, ɐ nˈʌmbɚ, plˈʌs ðə wˈɛdʒ, ɐ wˈɛdʒ bˈiː: ðə plˈeɪn ðə pˈɛɹ spˈænz, wɪð ɪts sˈɛns ʌv tˈɜːnɪŋ. ɐtˈɛnʃən kˈiːps ðə dˈɑːt, ænd dɹˈɑːps ðə wˈɛdʒ./
+/fɔːɹ tˈuː vˈɛktɚz, ˈeɪ ænd bˈiː, ðə dʒˌiːoʊmˈɛtɹɪk pɹˈɑːdʌkt, ˈeɪ bˈiː, ɪz ðə dˈɑːt pɹˈɑːdʌkt, ˈeɪ dˈɑːt bˈiː, ɐ nˈʌmbɚ, plˈʌs ðə wˈɛdʒ, ˈeɪ wˈɛdʒ bˈiː: ðə plˈeɪn ðə pˈɛɹ spˈænz, wɪð ɪts sˈɛns ʌv tˈɜːnɪŋ. ɐtˈɛnʃən kˈiːps ðə dˈɑːt, ænd dɹˈɑːps ðə wˈɛdʒ./
 
 > Every key rotated about the query scores the same.
 
@@ -105,3 +122,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /fˈɔːɹ: ðə sˈɪɡnɪtʃɚ. ɐ pˈɑːzᵻtˌɪvdˈɛfɪnət skˈɔːɹ hɐz nˈoʊ nˈʌl kˈoʊn, sˌoʊ kɔːzˈælᵻɾi hɐz təbi ɪmpˈoʊzd fɹʌm aʊtsˈaɪd, baɪ ɐ mˈæsk./
 
+> Five: phase. Soft max weights add as probabilities, never as amplitudes, so the interference term between two paths, which depends on their phase difference, delta, cannot occur.
+
+/fˈaɪv: fˈeɪz. sˈɔft mˈæks wˈeɪts ˈæd æz pɹˌɑːbəbˈɪlᵻɾiz, nˈɛvɚɹ æz ˈæmplɪtˌuːdz, sˈoʊ ðɪ ˌɪntɚfˈɪɹəns tˈɜːm bᵻtwˌiːn tˈuː pˈæθs, wˌɪtʃ dᵻpˈɛndz ˌɔn ðɛɹ fˈeɪz dˈɪfɹəns, dˈɛltə, kænˈɑːt əkˈɜː./
