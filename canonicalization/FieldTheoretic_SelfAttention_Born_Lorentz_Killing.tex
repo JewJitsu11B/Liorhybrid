@@ -153,7 +153,7 @@ Z_a=A_ae^{-H_a/\tau_E}-B_ae^{iS_a/\hbar_{\rm eff}}\ \ \big(\theta=\tfrac{\alpha\
 \[
 \tfrac12\tr\big(JJ^\dagger\big)=\sum_a\big|A_ae^{-H_a/\tau_E}-B_ae^{iS_a/\hbar_{\rm eff}}\big|^2
 \]
-\repline{\rep{$\tfrac12\operatorname{Re}\tr(JK^\dagger)$ is the Euclidean (Hilbert--Schmidt) inner product on the eight real dimensions of $\Mt$, invariant under $J\mapsto UJV^\dagger$ for unitary $U,V$. On the index $a$, two elements of $SU(2)$, $J\mapsto pJq^\dagger$, act by real rotations, $(SU(2)\times SU(2))/\mathbb Z_2\cong SO(4)$, keeping both $\sum_a|Z_a|^2$ and $\det J=\sum_aZ_a^2$. \tg{Lean \lean{hs_invariant}, \lean{so4Equiv}, \lean{sumSq_left}; sympy B1, B8--B12, D8}}}
+\repline{\rep{$\tfrac12\tr(JJ^\dagger)=\sum_a|Z_a|^2$ is the Euclidean (Hilbert--Schmidt) norm on the eight real dimensions of $\Mt$, which fixes the inner product by polarization, invariant under $J\mapsto UJV^\dagger$ for unitary $U,V$. On the index $a$, two elements of $SU(2)$, $J\mapsto pJq^\dagger$, act by real rotations, $(SU(2)\times SU(2))/\mathbb Z_2\cong SO(4)$, keeping both $\sum_a|Z_a|^2$ and $\det J=\sum_aZ_a^2$. \tg{Lean \lean{hs_invariant}, \lean{so4Equiv}, \lean{sumSq_left}; sympy B1, B8--B12, D8}}}
 
 \[
 p_m=\dfrac{\tr(E_mJJ^\dagger)}{\sum_n\tr(E_nJJ^\dagger)}=\dfrac{\tr(E_mJJ^\dagger)}{\tr(JJ^\dagger)}
