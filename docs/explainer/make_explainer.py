@@ -316,6 +316,14 @@ s += [P("8. What did not work, and the limits", h2),
         "sizes are our choices. Change them and the details can change.")]
 
 s += [P("9. Running it properly: the poster's actual algebra", h2),
+      P("<b>Read this first.</b> These runs are <b>comparators</b>: end states that a fuller model will have to beat, "
+        "with a reason for each. They are not a test of how well the larger framework works today, and they say nothing "
+        "about whether it works. The full biquaternionic version almost certainly needs two things that do not exist "
+        "yet. It needs <b>equations of motion</b>, rules for how the carrier changes from moment to moment, which the "
+        "poster's paper says are not yet written. It also needs <b>connection choices</b>, rules for how information is "
+        "carried from one place and time to another, which the paper leaves open. Without them we had to invent how game "
+        "data fills the carrier. The failures and non-findings below most likely come from that improvised setup, not "
+        "from the algebra. Mistakes are part of learning. Finding 1 was one, and so is everything we got wrong here.", box),
       P("Everything so far used one number per choice. The poster does not. Its player state is a <b>carrier</b>, "
         "J: a 2&times;2 grid of complex numbers built from four <i>channels</i>. Each channel has a cost part "
         "(e<super>&minus;H/&tau;</super>) and a wave part (e<super>iS/&#295;</super>). The decision is read from the "
@@ -386,6 +394,11 @@ s += [P("9. Running it properly: the poster's actual algebra", h2),
         "sideways channels all the time, or adding noise to H, is the next test. Joining two players' carriers into one "
         "shared state, as quantum game theory does" + C("eisert1999") + ", was not tried. F1 and F4 follow from the "
         "algebra itself. The rest depends on our choice of which numbers go into which channel."),
+      P("<b>So what are these results for?</b> They show who a real model has to beat, and why. A version with equations "
+        "of motion and a chosen connection should at least match textbook game theory (H1), stay decisive enough to lock "
+        "in (where F3 fell short), keep the sign of the past straight (where H2 flipped it), and stay stable instead of "
+        "swinging (where H3 failed). It should also produce order effects that come from the geometry, not from timing (F4) "
+        "or from swinging (H5). Where it does better than these comparators, and for which reason, is the actual test."),
       P("Code: scripts/cal_memory_games_carrier.py. Tables: docs/CAL_MEMORY_GAMES_CARRIER.txt and "
         "docs/CAL_MEMORY_GAMES_CARRIER_sweepA.txt.", small)]
 
