@@ -107,13 +107,17 @@ class Chapter3(NarratedScene):
         # 2. the rest of the product
         h2 = label("2 · the rest of the product", 26, BUTTER).move_to((0, 2.7, 0))
         grid = VGroup(*[Square(0.7, stroke_color=DIM, stroke_width=1.5, fill_color=ZERO, fill_opacity=1)
-                        for _ in range(8)]).arrange_in_grid(2, 4, buff=0.06).move_to((-3.0, 0.6, 0))
-        jk = MathTex(r"J K^{\dagger}\in M_2(\mathbb{C}) = \mathbb{R}^8", color=FG, font_size=38).next_to(grid, UP, buff=0.3)
-        sc = MathTex(r"\operatorname{Re}\operatorname{tr} J K^{\dagger}", color=BUTTER, font_size=34).next_to(grid, DOWN, buff=0.3)
-        with self.say("Two: the rest of the product. J K† is a two by two complex matrix: eight real numbers. "
-                      "The score keeps one of them, the real part of its trace.",
-                      spoken="Two: the rest of the product. J times K dagger is a two by two complex matrix: eight "
-                      "real numbers. The score keeps one of them, the real part of its trace.") as b:
+                        for _ in range(4)]).arrange_in_grid(2, 2, buff=0.06).move_to((-3.0, 0.6, 0))
+        jk = MathTex(r"Q K^{\top}\;\to\; J J^{\dagger}\in \mathrm{Herm}(2) = \mathbb{R}^4", color=FG,
+                     font_size=38).next_to(grid, UP, buff=0.3)
+        sc = MathTex(r"\operatorname{Re}\operatorname{tr} J J^{\dagger}", color=BUTTER, font_size=34).next_to(grid, DOWN, buff=0.3)
+        with self.say("Two: the rest of the product. Query and key are one type, as J and J are. The lift sends Q "
+                      "to J and Kᵀ to J†, so Q Kᵀ goes to the closure J J†: a Hermitian matrix with four real "
+                      "components. The score keeps one of them, the real part of the trace.",
+                      spoken="Two: the rest of the product. Query and key are one type, as J and J are. The lift "
+                      "sends the query to J, and the transposed key to J dagger, so the score matrix goes to the "
+                      "closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one "
+                      "of them, the real part of the trace.") as b:
             self.play(FadeIn(h2), FadeIn(grid), FadeIn(jk), run_time=b.t(0.35))
             self.play(grid[0].animate.set_fill(BUTTER, 1), FadeIn(sc), run_time=b.t(0.3))
             self.play(*[g.animate.set_opacity(0.3) for g in grid[1:]], run_time=b.t(0.2))

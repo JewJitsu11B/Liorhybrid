@@ -89,15 +89,15 @@ class Chapter6(NarratedScene):
             t = label(text, 20, color).next_to(tri, UP if up else DOWN, buff=0.15)
             return VGroup(tri, t)
         loc = marker(2.0, PEACH, "local, real convex scores: |S| ≤ 2", True)
-        tsi = marker(2 * np.sqrt(2), LAVENDER, "closure of two carriers: 2√2, attained", False)
+        tsi = marker(2 * np.sqrt(2), LAVENDER, "joint closure of two carriers: 2√2, attained", False)
         bar = Rectangle(width=nl.n2p(2 * np.sqrt(2))[0] - nl.n2p(2.0)[0], height=0.18, stroke_width=0,
                         fill_color=LAVENDER, fill_opacity=0.5)
         bar.move_to((nl.n2p(2.0) + nl.n2p(2 * np.sqrt(2))) / 2)
         ch = label("CHSH", 26, FG).move_to((0, 2.2, 0))
         tags = label("Lean: chsh_local, chsh_tsirelson, chsh_quantum_attained   SymPy: F9", 15, DIM).move_to((0, -2.9, 0))
-        with self.say("Real convex scores obey the classical bound of two in the CHSH test. The closure of two "
-                      "carriers reaches two times the square root of two.",
-                      spoken="Real convex scores obey the classical bound of two in the C H S H test. The closure "
+        with self.say("Real convex scores obey the classical bound of two in the CHSH test. The joint closure of "
+                      "two carriers reaches two times the square root of two.",
+                      spoken="Real convex scores obey the classical bound of two in the C H S H test. The joint closure "
                              "of two carriers reaches two times the square root of two.") as b:
             self.play(FadeIn(ch), Create(nl), run_time=b.t(0.2))
             self.play(FadeIn(loc), run_time=b.t(0.25))

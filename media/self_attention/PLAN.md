@@ -108,7 +108,7 @@ This chapter follows the paper's five restrictions, one scene each:
 1. **Transpose versus adjoint.** Over C, tr(JJᵀ) can vanish on a nonzero J, while tr(JJ†) is
    zero only at J = 0. The transpose splits into † for the closure (Born) and adj for the form
    (Lorentz).
-2. **The rest of the product.** JK† has 8 real components and the score keeps 1. The wedge a ∧ b,
+2. **The rest of the product.** The lift sends Q to J and Kᵀ to J†, so QKᵀ goes to the closure JJ†: four real components, and the score keeps 1 (Re tr JJ†). The wedge a ∧ b,
    the plane of the pair, is dropped: every key rotated about q scores the same.
 3. **Normalization.** Cosine attention divides out ℝ>0 and forgets the Born weight; plain 1/√d
    scaling keeps it.
@@ -117,7 +117,7 @@ This chapter follows the paper's five restrictions, one scene each:
 5. **Phase and interference.** Softmax weights add as probabilities, so the cross term
    2 Re e^{−iΔ} tr J₁J₂† of two paths cannot occur.
 
-Visual: the product JK† drawn as a multivector, its scalar part lit and everything else greyed out.
+Visual: the closure JJ† drawn as its four real components, its scalar part lit and everything else greyed out.
 - Lean tags: the theorem names in the paper's lift section, such as
   `trace_mul_transpose_not_definite`, `eps_transpose_eq_adjugate` and `born_two_paths`.
 
@@ -174,7 +174,7 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
 
 - Softmax is chosen. The closure is forced: no equivariant linear map M2(C) → Herm(2) exists, and
   exactly one quadratic one does.
-- The CHSH aside: real convex scores are bounded by 2, while the closure of two carriers reaches
+- The CHSH aside: real convex scores are bounded by 2, while the joint closure of two carriers reaches
   2√2 (`chsh_local`, `chsh_tsirelson_attained`). Optional; include it only if it fits.
 - End on the paper's one-line summary, with each of the five restrictions struck through as it is
   lifted.

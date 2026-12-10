@@ -44,7 +44,7 @@ exceptional-chain video.
 - One: the transpose. Over the real numbers the transpose is the adjoint. Over the complex numbers they part.
 - The trace of J Jᵀ can vanish on a nonzero J. The trace of J J† vanishes only at zero.
 - So the transpose splits in two: the dagger for the closure, which is Born, and the adjugate for the form, which is Lorentz.
-- Two: the rest of the product. J K† has eight real components, and the score keeps one.
+- Two: the rest of the product. The lift sends Q to J and Kᵀ to J†, so Q Kᵀ goes to the closure J J†: four real components. The score keeps one, the real part of the trace.
 - For two vectors, ab = a · b + a ∧ b. The wedge, the plane of the pair and its sense of turning, is dropped.
 - Every key rotated about the query scores the same.
 - Three: normalization. Cosine attention divides out the scale and forgets the Born weight. Plain scaling by one over root d keeps it.
@@ -87,7 +87,7 @@ exceptional-chain video.
 - In attention, the nonlinearity is softmax, and it is a choice.
 - Here it is forced. No equivariant linear map takes the carrier to the Hermitian slice. Exactly one quadratic map does: the closure, J J†.
 - From the closure come three readouts: Born by the trace, Lorentz by the determinant, Killing by the Lie bracket.
-- Real convex scores obey the classical bound of two in the CHSH test. The closure of two carriers reaches two root two.
+- Real convex scores obey the classical bound of two in the CHSH test. The joint closure of two carriers reaches two root two.
 - So, once more: dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
 - Lift each restriction, and what is left is a field: a causal past, a curved non-abelian transport, an indefinite form with a light cone, and readouts the algebra forces.
 
