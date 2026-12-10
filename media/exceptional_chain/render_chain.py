@@ -452,6 +452,13 @@ def frame(t):
         txt(X0, .37, r"$27=\dim\mathfrak{h}_3(\mathbb{O})=1+26$,   $F_4=\mathrm{Aut}\,\mathfrak{h}_3(\mathbb{O})$", 18, C_GEO, alpha=p26 * c6)
         txt(X0, .325, r"$\mathbf{26}=(\mathbf{7},\mathbf{3})\oplus(\mathbf{1},\mathbf{5})$: short roots $\times3$, origin $6+2$", 18, C_GEO, alpha=p26 * c6)
         txt(X0, .28, r"geometric channel: $27$ enters $D_{\rm IR}$", 17, DIM, alpha=p26 * c6)
+        # the second joke: F4 projected is stacked hexagrams
+        cl = seg(t, T["f4in"][0] + 2, T["f4in"][0] + 3) * c6
+        if cl > 0:
+            BUTTER = "#ffe39a"
+            txt(X0, .185, "And for Philipp Lenard:", 18, BUTTER, alpha=cl, style="italic")
+            txt(X0, .145, "every root of F\u2084 lands on a Star of David.", 18, BUTTER, alpha=cl, style="italic")
+            txt(X0, .105, "Judensterne, stacked.", 18, BUTTER, alpha=cl, style="italic")
         c7 = seg(t, T["spread"][0] + 1.5, T["spread"][0] + 2.5) * (1 - cod)
         txt(X0, .60, r"rotate the plane in $\mathbb{R}^4$ to the Coxeter plane ($h=12$)", 18, alpha=c7)
         txt(X0, .555, r"$\mathbf{52}=(\mathbf{14},\mathbf{1})\oplus(\mathbf{7},\mathbf{5})\oplus(\mathbf{1},\mathbf{3})$", 18, alpha=c7)
