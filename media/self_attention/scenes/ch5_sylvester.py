@@ -1,4 +1,4 @@
-"""Chapter 4. Sylvester's law and the light cone. Numbers come from lorentz_model.py;
+"""Chapter 5. Sylvester's law and the light cone. Numbers come from lorentz_model.py;
 the exact statements are checked in checks/check_lorentz.py (L1-L7)."""
 from __future__ import annotations
 
@@ -37,9 +37,9 @@ def bars(ev: np.ndarray, width: float = 0.32, gap: float = 0.08, height: float =
     return g
 
 
-class Chapter4(NarratedScene):
+class Chapter5(NarratedScene):
     def construct(self) -> None:
-        title = label("4 · Sylvester's law and the light cone", 26, DIM).to_corner(UP + LEFT)
+        title = label("5 · Sylvester's law and the light cone", 26, DIM).to_corner(UP + LEFT)
         self.add(title)
 
         # --- Sylvester's law: congruence keeps the signs

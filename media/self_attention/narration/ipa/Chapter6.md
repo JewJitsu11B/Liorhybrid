@@ -13,6 +13,11 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| adjugate | /ˈædʒʊɡət/ |
+| wind | /wˈaɪnd/ |
+| winds | /wˈaɪndz/ |
+| winding | /wˈaɪndɪŋ/ |
+| windings | /wˈaɪndɪŋz/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -52,26 +57,58 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Chapter6
 
-> In attention, the nonlinearity is softmax, and it is a choice.
+> Back to rotary encoding. Moving along the positions rotates the vector step by step: transport along a line, and the steps commute.
 
-/ɪn ɐtˈɛnʃən, ðə nˌɑːnlɪnˈɪɹᵻɾi ɪz sˈɔftmæks, ænd ɪɾ ɪz ɐ tʃˈɔɪs./
+/bˈæk tə ɹˈoʊɾɚɹi ɛŋkˈoʊdɪŋ. mˈuːvɪŋ ɐlˈɔŋ ðə pəzˈɪʃənz ɹoʊtˈeɪts ðə vˈɛktɚ stˈɛp baɪ stˈɛp: tɹˈænspɔːɹt ɐlˈɔŋ ɐ lˈaɪn, ænd ðə stˈɛps kəmjˈuːt./
 
-> Here it is forced. Under the symmetries of the carrier, no linear map takes it to the Hermitian slice, and the quadratic maps that do are all multiples of one: the closure, the carrier times its own conjugate transpose.
+> A line has no loops that cannot be shrunk, and the connection has no curvature, so every loop brings the vector back unchanged.
 
-/hˈɪɹ ɪɾ ɪz fˈɔːɹst. ˌʌndɚ ðə sˈɪmətɹiz ʌvðə kˈæɹiɚ, nˈoʊ lˈɪnɪɹ mˈæp tˈeɪks ɪt tuː ðə hɚmˈɪʃən slˈaɪs, ænd ðə kwɑːdɹˈæɾɪk mˈæps ðæt dˈuː ɑːɹ ˈɔːl mˌʌltɪpəlz ʌv wˌʌn: ðə klˈoʊʒɚ, ðə kˈæɹiɚ tˈaɪmz ɪts ˈoʊn kˈɑːndʒuːɡˌeɪt tɹænspˈoʊz./
+/ɐ lˈaɪn hɐz nˈoʊ lˈuːps ðæt kænˈɑːt biː ʃɹˈʌŋk, ænd ðə kənˈɛkʃən hɐz nˈoʊ kˈɜːvətʃɚ, sˌoʊ ˈɛvɹi lˈuːp bɹˈɪŋz ðə vˈɛktɚ bˈæk ʌntʃˈeɪndʒd./
 
-> From the closure come three readouts: Born from the trace, Lorentz from the determinant, and Killing from the Lie bracket.
+> That is why only the offset survives: rotating the query by R i, and the key by R j, scores the same as rotating only the key, by j minus i. The route between two positions leaves no trace.
 
-/fɹʌmðə klˈoʊʒɚ kˈʌm θɹˈiː ɹˈiːdaʊts: bˈɔːɹn fɹʌmðə tɹˈeɪs, lˈɔːɹɛnts fɹʌmðə dɪtˈɜːmɪnənt, ænd kˈɪlɪŋ fɹʌm ðə lˈiː bɹˈækɪt./
+/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz: ɹoʊtˈeɪɾɪŋ ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ, skˈɔːɹz ðə sˈeɪm æz ɹoʊtˈeɪɾɪŋ ˈoʊnli ðə kˈiː, baɪ dʒˈeɪ mˈaɪnəs ˈaɪ. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
 
-> Real convex scores obey the classical bound of two in the C H S H test. The closure of two carriers reaches two times the square root of two.
+> In the lift, the past is not a line. It is the causal past of an event, x, written J minus of x: every event that can send a signal to x.
 
-/ɹˈiːəl kɑːnvˈɛks skˈɔːɹz oʊbˈeɪ ðə klˈæsɪkəl bˈaʊnd ʌv tˈuː ɪnðə sˈiː ˈeɪtʃ ˈɛs ˈeɪtʃ tˈɛst. ðə klˈoʊʒɚɹ ʌv tˈuː kˈæɹɪɹz ɹˈiːtʃᵻz tˈuː tˈaɪmz ðə skwˈɛɹ ɹˈuːt ʌv tˈuː./
+/ɪnðə lˈɪft, ðə pˈæst ɪz nˌɑːɾə lˈaɪn. ɪɾ ɪz ðə kˈɔːzəl pˈæst əvən ᵻvˈɛnt, ˈɛks, ɹˈɪtən dʒˈeɪ mˈaɪnəs ʌv ˈɛks: ˈɛvɹi ᵻvˈɛnt ðæt kæn sˈɛnd ɐ sˈɪɡnəl tʊ ˈɛks./
 
-> So, once more: dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a line, and mixed with real weights.
+> A carrier at a past event, x prime, is brought to the present event, x, by a transport, P of x and x prime, along a causal path.
 
-/sˈoʊ, wˈʌns mˈɔːɹ: dˈɑːtpɹˈɑːdʌkt ɐtˈɛnʃən ɪz ðə skˈeɪlɚ pˈɑːɹt əvə pɹˈɑːdʌkt, ɹˈɛd baɪ wˈʌn fˈɪkst əbzˈɜːvɚ, tɹænspˈɔːɹɾᵻd flˈætli ɐlˈɔŋ ɐ lˈaɪn, ænd mˈɪkst wɪð ɹˈiːəl wˈeɪts./
+/ɐ kˈæɹiɚɹ æɾə pˈæst ᵻvˈɛnt, ˈɛks pɹˈaɪm, ɪz bɹˈɔːt tə ðə pɹˈɛzənt ᵻvˈɛnt, ˈɛks, baɪ ɐ tɹˈænspɔːɹt, pˈiː ʌv ˈɛks ænd ˈɛks pɹˈaɪm, ɐlˈɔŋ ɐ kˈɔːzəl pˈæθ./
 
-> Lift each restriction, and what is left is a field: a causal past, a curved non-abelian transport, an indefinite form with a light cone, and readouts the algebra forces.
+> Two routes from the same past event can disagree.
 
-/lˈɪft ˈiːtʃ ɹᵻstɹˈɪkʃən, ænd wʌt ɪz lˈɛft ɪz ɐ fˈiːld: ɐ kˈɔːzəl pˈæst, ɐ kˈɜːvd nˌɑːnəbˈiːliən tɹˈænspɔːɹt, ɐn ɪndˈɛfɪnət fˈɔːɹm wɪð ɐ lˈaɪt kˈoʊn, ænd ɹˈiːdaʊts ðɪ ˈældʒᵻbɹə fˈɔːɹsᵻz./
+/tˈuː ɹˈaʊts fɹʌmðə sˈeɪm pˈæst ᵻvˈɛnt kæn dˌɪsɐɡɹˈiː./
+
+> Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, plus i times the field strength, F, times the area enclosed. The sum on screen counts the area in both orientations, which is why it carries a half.
+
+/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ. ðə kˈæɹiɚ kˈʌmz bˈæk mˌʌltɪplˈaɪd baɪ wˌʌn, plˈʌs ˈaɪ tˈaɪmz ðə fˈiːld stɹˈɛŋθ, ˈɛf, tˈaɪmz ðɪ ˈɛɹiə ɛŋklˈoʊzd. ðə sˈʌm ˌɔn skɹˈiːn kˈaʊnts ðɪ ˈɛɹiə ɪn bˈoʊθ ˌɔːɹiəntˈeɪʃənz, wˌɪtʃ ɪz wˌaɪ ɪt kˈæɹiz ɐ hˈæf./
+
+> Around a loop that cannot be shrunk, a difference can survive with no field on the path at all. That is the Aharonov Bohm effect.
+
+/ɚɹˈaʊnd ɐ lˈuːp ðæt kænˈɑːt biː ʃɹˈʌŋk, ɐ dˈɪfɹəns kæn sɚvˈaɪv wɪð nˈoʊ fˈiːld ɔnðə pˈæθ æɾ ˈɔːl. ðæt ˈɪz ðɪ əhˈɑːɹənˌɔːf bˈoʊm ɪfˈɛkt./
+
+> Two paths around a flux tube interfere. The brightness at the screen is four times the cosine squared of half the flux: it swings between four and zero as the flux grows, though no field touches either path.
+
+/tˈuː pˈæθs ɚɹˈaʊnd ɐ flˈʌks tˈuːb ˌɪntəfˈɪɹ. ðə bɹˈaɪtnəs æt ðə skɹˈiːn ɪz fˈɔːɹ tˈaɪmz ðə kˈoʊsaɪn skwˈɛɹd ʌv hˈæf ðə flˈʌks: ɪt swˈɪŋz bᵻtwˌiːn fˈɔːɹ ænd zˈiəɹoʊ æz ðə flˈʌks ɡɹˈoʊz, ðˌoʊ nˈoʊ fˈiːld tˈʌtʃᵻz ˈiːðɚ pˈæθ./
+
+> Write P of gamma for the transport along a path, gamma. When transports do not commute, path one and then path two differs from path two and then path one. Order matters.
+
+/ɹˈaɪt pˈiː ʌv ɡˈæmə fɚðə tɹˈænspɔːɹt ɐlˈɔŋ ɐ pˈæθ, ɡˈæmə. wˌɛn tɹˈænspɔːɹts duːnˌɑːt kəmjˈuːt, pˈæθ wˈʌn ænd ðˈɛn pˈæθ tˈuː dˈɪfɚz fɹʌm pˈæθ tˈuː ænd ðˈɛn pˈæθ wˌʌn. ˈɔːɹdɚ mˈæɾɚz./
+
+> The same past events, carried in two causal orders, arrive as different carriers.
+
+/ðə sˈeɪm pˈæst ᵻvˈɛnts, kˈæɹid ɪn tˈuː kˈɔːzəl ˈɔːɹdɚz, ɚɹˈaɪv æz dˈɪfɹənt kˈæɹɪɹz./
+
+> In a state space model like Mamba, the transition matrices are diagonal, and diagonal matrices multiply entry by entry, so a times b equals b times a: the product does not depend on the order.
+
+/ɪn ɐ stˈeɪt spˈeɪs mˈɑːdəl lˈaɪk mˈæmbə, ðə tɹænsˈɪʃən mˈeɪtɹɪsˌiːz ɑːɹ daɪˈæɡənəl, ænd daɪˈæɡənəl mˈeɪtɹɪsˌiːz mˌʌltɪplˈaɪ ˈɛntɹi baɪ ˈɛntɹi, sˌoʊ ɐ tˈaɪmz bˈiː ˈiːkwəlz bˈiː tˈaɪmz ˈeɪ: ðə pɹˈɑːdʌkt dʌznˌɑːt dᵻpˈɛnd ɔnðɪ ˈɔːɹdɚ./
+
+> So this memory records the order of events in the transport itself, not in an index.
+
+/sˌoʊ ðɪs mˈɛmɚɹi ɹˈɛkɚdz ðɪ ˈɔːɹdɚɹ ʌv ᵻvˈɛnts ɪnðə tɹˈænspɔːɹt ɪtsˈɛlf, nˌɑːt ɪn ɐn ˈɪndɛks./
+
+> And it is stateful. The closure, J times J dagger, re-enters the law as the current. Carried along a path, it becomes P, times J J dagger, times P dagger, so the state is the accumulated, transported closure, not a cache of tokens.
+
+/ænd ɪɾ ɪz stˈeɪtfəl. ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ɹˌiːˈɛntɚz ðə lˈɔː æz ðə kˈɜːɹənt. kˈæɹid ɐlˈɔŋ ɐ pˈæθ, ɪt bɪkˌʌmz pˈiː, tˈaɪmz dʒˈeɪ dʒˈeɪ dˈæɡɚ, tˈaɪmz pˈiː dˈæɡɚ, sˌoʊ ðə stˈeɪt ɪz ðɪ ɐkjˈuːmjʊlˌeɪɾᵻd, tɹænspˈɔːɹɾᵻd klˈoʊʒɚ, nˌɑːɾə kˈæʃ ʌv tˈoʊkənz./

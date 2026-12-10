@@ -1,4 +1,4 @@
-"""Exact SymPy checks for chapter 5 (transport, curvature and holonomy); exits non-zero on any failure.
+"""Exact SymPy checks for chapter 6 (transport, curvature and holonomy); exits non-zero on any failure.
 
 Curvature as holonomy around contractible loops in general (Ambrose-Singer) is cited, not checked;
 H3 checks the second-order loop expansion for one constant non-abelian connection.

@@ -1,4 +1,4 @@
-"""Exact SymPy checks for chapter 4 (Sylvester's law and the light cone); exits non-zero on any failure."""
+"""Exact SymPy checks for chapter 5 (Sylvester's law and the light cone); exits non-zero on any failure."""
 import sys
 
 import sympy as sp

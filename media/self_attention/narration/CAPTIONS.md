@@ -51,7 +51,7 @@ exceptional-chain video.
 - Four: the signature. A positive-definite score has no null cone, so causality has to be imposed from outside, by a mask.
 - Five: phase. Softmax weights add as probabilities, never as amplitudes, so the interference term between two paths cannot occur.
 
-## Chapter 4. Sylvester's law and the light cone
+## Chapter 5. Sylvester's law and the light cone
 
 - Sylvester's law of inertia: under a congruence, X ↦ G X G†, a Hermitian form keeps its numbers of positive, negative and zero directions.
 - Congruence, not similarity. The two are easy to confuse, and only congruence preserves the signature this way.
@@ -66,7 +66,7 @@ exceptional-chain video.
 - But it is learned. It changes from one training run to the next, and nothing ties it to the order of events.
 - Here, the signature is fixed by the algebra and kept by the whole Lorentz group. The light cone is not a mask. It is part of the form.
 
-## Chapter 5. Transport, curvature and holonomy: the memory
+## Chapter 6. Transport, curvature and holonomy: the memory
 
 - Back to rotary encoding. Rotating by position is transport along a line, by a flat connection whose steps commute.
 - A line has no loops that cannot be shrunk, and the connection has no curvature. Every loop returns unchanged.
@@ -82,7 +82,7 @@ exceptional-chain video.
 - So the memory records the order of events in the transport itself, not in an index.
 - And it is stateful. The closure J J† re-enters the law as the current, so the state is the accumulated, transported closure, not a cache of tokens.
 
-## Chapter 6. The forced nonlinearity
+## Chapter 7. The forced nonlinearity
 
 - In attention, the nonlinearity is softmax, and it is a choice.
 - Here it is forced. No equivariant linear map takes the carrier to the Hermitian slice. Exactly one quadratic map does: the closure, J J†.

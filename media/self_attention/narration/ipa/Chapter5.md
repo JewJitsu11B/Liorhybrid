@@ -13,6 +13,11 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| adjugate | /ˈædʒʊɡət/ |
+| wind | /wˈaɪnd/ |
+| winds | /wˈaɪndz/ |
+| winding | /wˈaɪndɪŋ/ |
+| windings | /wˈaɪndɪŋz/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -52,58 +57,50 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Chapter5
 
-> Back to rotary encoding. Moving along the positions rotates the vector step by step: transport along a line, and the steps commute.
+> Sylvester's law of inertia: send a Hermitian matrix, X, to G, X, G dagger, for any invertible matrix G. That changes the basis on both sides at once, and the number of positive, negative and zero directions never changes.
 
-/bˈæk tə ɹˈoʊɾɚɹi ɛŋkˈoʊdɪŋ. mˈuːvɪŋ ɐlˈɔŋ ðə pəzˈɪʃənz ɹoʊtˈeɪts ðə vˈɛktɚ stˈɛp baɪ stˈɛp: tɹˈænspɔːɹt ɐlˈɔŋ ɐ lˈaɪn, ænd ðə stˈɛps kəmjˈuːt./
+/sɪlvˈɛstɚz lˈɔː ʌv ɪnˈɜːʃə: sˈɛnd ɐ hɚmˈɪʃən mˈeɪtɹɪks, ˈɛks, tə dʒˈiː, ˈɛks, dʒˈiː dˈæɡɚ, fɔːɹ ˌɛni ɪnvˈɜːɾᵻbəl mˈeɪtɹɪks dʒˈiː. ðæt tʃˈeɪndʒᵻz ðə bˈeɪsɪs ˌɔn bˈoʊθ sˈaɪdz ɐtwˈʌns, ænd ðə nˈʌmbɚɹ ʌv pˈɑːzᵻtˌɪv, nˈɛɡətˌɪv ænd zˈiəɹoʊ dᵻɹˈɛkʃənz nˈɛvɚ tʃˈeɪndʒᵻz./
 
-> A line has no loops that cannot be shrunk, and the connection has no curvature, so every loop brings the vector back unchanged.
+> G, X, G dagger is a congruence. S, X, S inverse, with the inverse on the right, is a similarity. A similarity keeps the eigenvalues themselves. A congruence keeps only their signs, and the signs are what matter here.
 
-/ɐ lˈaɪn hɐz nˈoʊ lˈuːps ðæt kænˈɑːt biː ʃɹˈʌŋk, ænd ðə kənˈɛkʃən hɐz nˈoʊ kˈɜːvətʃɚ, sˌoʊ ˈɛvɹi lˈuːp bɹˈɪŋz ðə vˈɛktɚ bˈæk ʌntʃˈeɪndʒd./
+/dʒˈiː, ˈɛks, dʒˈiː dˈæɡɚɹ ɪz ɐ kˈɑːŋɡɹuːəns. ˈɛs, ˈɛks, ˈɛs ɪnvˈɜːs, wɪððɪ ɪnvˈɜːs ɔnðə ɹˈaɪt, ɪz ɐ sˌɪmɪlˈæɹᵻɾi. ɐ sˌɪmɪlˈæɹᵻɾi kˈiːps ðɪ ˈaɪdʒənvˌæljuːz ðɛmsˈɛlvz. ɐ kˈɑːŋɡɹuːəns kˈiːps ˈoʊnli ðɛɹ sˈaɪnz, ænd ðə sˈaɪnz ɑːɹ wʌt mˈæɾɚ hˈɪɹ./
 
-> That is why only the offset survives. The route between two positions leaves no trace.
+> Every two by two Hermitian matrix is written with four real numbers: t plus z, and t minus z, on the diagonal, and x minus i y, and x plus i y, off it. That is a point in spacetime: half the trace is the time, t, and x, y and z are space. Its determinant is t squared, minus x squared, minus y squared, minus z squared: the Minkowski interval, with one plus sign and three minus signs.
 
-/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
+/ˈɛvɹi tˈuː baɪ tˈuː hɚmˈɪʃən mˈeɪtɹɪks ɪz ɹˈɪtən wɪð fˈɔːɹ ɹˈiːəl nˈʌmbɚz: tˈiː plˈʌs zˈiː, ænd tˈiː mˈaɪnəs zˈiː, ɔnðə daɪˈæɡənəl, ænd ˈɛks mˈaɪnəs ˈaɪ wˈaɪ, ænd ˈɛks plˈʌs ˈaɪ wˈaɪ, ˈɔf ɪt. ðæt ɪz ɐ pˈɔɪnt ɪn spˈeɪstaɪm: hˈæf ðə tɹˈeɪs ɪz ðə tˈaɪm, tˈiː, ænd ˈɛks, wˈaɪ ænd zˈiː ɑːɹ spˈeɪs. ɪts dɪtˈɜːmɪnənt ɪz tˈiː skwˈɛɹd, mˈaɪnəs ˈɛks skwˈɛɹd, mˈaɪnəs wˈaɪ skwˈɛɹd, mˈaɪnəs zˈiː skwˈɛɹd: ðə mɪŋkˈɔːfski ˈɪntɚvəl, wɪð wˈʌn plˈʌs sˈaɪn ænd θɹˈiː mˈaɪnəs sˈaɪnz./
 
-> In the lift, the past is not a line. It is the causal past of an event: every event that can send a signal to it.
+> The matrices with determinant zero form a cone. They are the pure states, the boundary of hyperbolic space, and the cone is the light cone.
 
-/ɪnðə lˈɪft, ðə pˈæst ɪz nˌɑːɾə lˈaɪn. ɪɾ ɪz ðə kˈɔːzəl pˈæst əvən ᵻvˈɛnt: ˈɛvɹi ᵻvˈɛnt ðæt kæn sˈɛnd ɐ sˈɪɡnəl tʊ ɪt./
+/ðə mˈeɪtɹɪsˌiːz wɪð dɪtˈɜːmɪnənt zˈiəɹoʊ fˈɔːɹm ɐ kˈoʊn. ðeɪ ɑːɹ ðə pjˈʊɹ stˈeɪts, ðə bˈaʊndɚɹi ʌv hˌaɪpɚbˈɑːlɪk spˈeɪs, ænd ðə kˈoʊn ɪz ðə lˈaɪt kˈoʊn./
 
-> A carrier at a past event is brought to the present by a transport along a causal path.
+> A boost slides each point along its hyperbola. The trace, which is the Born reading, changes. The determinant, and with it the signature, does not.
 
-/ɐ kˈæɹiɚɹ æɾə pˈæst ᵻvˈɛnt ɪz bɹˈɔːt tə ðə pɹˈɛzənt baɪ ɐ tɹˈænspɔːɹt ɐlˈɔŋ ɐ kˈɔːzəl pˈæθ./
+/ɐ bˈuːst slˈaɪdz ˈiːtʃ pˈɔɪnt ɐlˈɔŋ ɪts haɪpˈɜːbələ. ðə tɹˈeɪs, wˌɪtʃ ɪz ðə bˈɔːɹn ɹˈiːdɪŋ, tʃˈeɪndʒᵻz. ðə dɪtˈɜːmɪnənt, ænd wɪð ɪt ðə sˈɪɡnɪtʃɚ, dʌznˈɑːt./
 
-> Two routes from the same past event can disagree.
+> So the causal structure is the same in every frame, and it can be read from the form itself.
 
-/tˈuː ɹˈaʊts fɹʌmðə sˈeɪm pˈæst ᵻvˈɛnt kæn dˌɪsɐɡɹˈiː./
+/sˌoʊ ðə kˈɔːzəl stɹˈʌktʃɚɹ ɪz ðə sˈeɪm ɪn ˈɛvɹi fɹˈeɪm, ænd ɪt kæn biː ɹˈɛd fɹʌmðə fˈɔːɹm ɪtsˈɛlf./
 
-> Around a small loop, the disagreement is curvature: the carrier comes back turned, by the field strength times the area enclosed.
+> The real Killing form has three negative directions and three positive ones. The rotations, i times each Pauli matrix, give minus sixteen. The boosts, the Pauli matrices themselves, give plus sixteen.
 
-/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ: ðə kˈæɹiɚ kˈʌmz bˈæk tˈɜːnd, baɪ ðə fˈiːld stɹˈɛŋθ tˈaɪmz ðɪ ˈɛɹiə ɛŋklˈoʊzd./
+/ðə ɹˈiːəl kˈɪlɪŋ fˈɔːɹm hɐz θɹˈiː nˈɛɡətˌɪv dᵻɹˈɛkʃənz ænd θɹˈiː pˈɑːzᵻtˌɪv wˌʌnz. ðə ɹoʊtˈeɪʃənz, ˈaɪ tˈaɪmz ˈiːtʃ pˈɔːli mˈeɪtɹɪks, ɡˈɪv mˈaɪnəs sˈɪkstiːn. ðə bˈuːsts, ðə pˈɔːli mˈeɪtɹɪsˌiːz ðɛmsˈɛlvz, ɡˈɪv plˈʌs sˈɪkstiːn./
 
-> Around a loop that cannot be shrunk, a difference can survive with no field on the path at all. That is the Aharonov Bohm effect.
+> One identity ties the three together. The determinant of X equals a quarter of the square of its trace, plus one eighth of the Killing form of i X with itself. The first term is t squared, from the Born reading. The Killing term is minus the squared length of the space part.
 
-/ɚɹˈaʊnd ɐ lˈuːp ðæt kænˈɑːt biː ʃɹˈʌŋk, ɐ dˈɪfɹəns kæn sɚvˈaɪv wɪð nˈoʊ fˈiːld ɔnðə pˈæθ æɾ ˈɔːl. ðæt ˈɪz ðɪ əhˈɑːɹənˌɔːf bˈoʊm ɪfˈɛkt./
+/wˈʌn aɪdˈɛntᵻɾi tˈaɪz ðə θɹˈiː təɡˈɛðɚ. ðə dɪtˈɜːmɪnənt ʌv ˈɛks ˈiːkwəlz ɐ kwˈɔːɹɾɚɹ ʌvðə skwˈɛɹ ʌv ɪts tɹˈeɪs, plˈʌs wˈʌn ˈeɪtθ ʌvðə kˈɪlɪŋ fˈɔːɹm ʌv ˈaɪ ˈɛks wɪð ɪtsˈɛlf. ðə fˈɜːst tˈɜːm ɪz tˈiː skwˈɛɹd, fɹʌmðə bˈɔːɹn ɹˈiːdɪŋ. ðə kˈɪlɪŋ tˈɜːm ɪz mˈaɪnəs ðə skwˈɛɹd lˈɛŋθ ʌvðə spˈeɪs pˈɑːɹt./
 
-> Two paths around a flux tube interfere. The brightness at the screen swings between four and zero as the flux grows, though no field touches either path.
+> Now look at attention honestly. The score of a query against a key is x times the query matrix, times the transpose of x prime times the key matrix. That is x, times the query matrix times the transpose of the key matrix, times x prime transposed. So the form attention applies to its inputs is the query matrix times the transpose of the key matrix.
 
-/tˈuː pˈæθs ɚɹˈaʊnd ɐ flˈʌks tˈuːb ˌɪntəfˈɪɹ. ðə bɹˈaɪtnəs æt ðə skɹˈiːn swˈɪŋz bᵻtwˌiːn fˈɔːɹ ænd zˈiəɹoʊ æz ðə flˈʌks ɡɹˈoʊz, ðˌoʊ nˈoʊ fˈiːld tˈʌtʃᵻz ˈiːðɚ pˈæθ./
+/nˈaʊ lˈʊk æɾ ɐtˈɛnʃən ˈɑːnɪstli. ðə skˈɔːɹ əvə kwˈiəɹi ɐɡˈɛnst ɐ kˈiː ɪz ˈɛks tˈaɪmz ðə kwˈiəɹi mˈeɪtɹɪks, tˈaɪmz ðə tɹænspˈoʊz ʌv ˈɛks pɹˈaɪm tˈaɪmz ðə kˈiː mˈeɪtɹɪks. ðæt ɪz ˈɛks, tˈaɪmz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks, tˈaɪmz ˈɛks pɹˈaɪm tɹænspˈoʊzd. sˌoʊ ðə fˈɔːɹm ɐtˈɛnʃən ɐplˈaɪz tʊ ɪts ˈɪnpʊts ɪz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks./
 
-> When the transports do not commute, order matters: going along one path and then another is not the same as the reverse.
+> Call it B. Its symmetric part, half of B plus B transpose, is the two matrices side by side, times a block matrix that swaps the halves, times their transpose. The swap has as many negative directions as positive ones, so by Sylvester's law, the symmetric part of B does too: here four and four, and in a typical head sixty four and sixty four. It is not positive definite, in any basis.
 
-/wˌɛn ðə tɹˈænspɔːɹts duːnˌɑːt kəmjˈuːt, ˈɔːɹdɚ mˈæɾɚz: ɡˌoʊɪŋ ɐlˈɔŋ wˈʌn pˈæθ ænd ðˈɛn ɐnˈʌðɚɹ ɪz nˌɑːt ðə sˈeɪm æz ðə ɹᵻvˈɜːs./
+/kˈɔːl ɪt bˈiː. ɪts sɪmˈɛtɹɪk pˈɑːɹt, hˈæf ʌv bˈiː plˈʌs bˈiː tɹænspˈoʊz, ɪz ðə tˈuː mˈeɪtɹɪsˌiːz sˈaɪd baɪ sˈaɪd, tˈaɪmz ɐ blˈɑːk mˈeɪtɹɪks ðæt swˈɑːps ðə hˈævz, tˈaɪmz ðɛɹ tɹænspˈoʊz. ðə swˈɑːp hɐz æz mˈɛni nˈɛɡətˌɪv dᵻɹˈɛkʃənz æz pˈɑːzᵻtˌɪv wˌʌnz, sˌoʊ bˈaɪ sɪlvˈɛstɚz lˈɔː, ðə sɪmˈɛtɹɪk pˈɑːɹt ʌv bˈiː dˈʌz tˈuː: hˈɪɹ fˈɔːɹ ænd fˈɔːɹ, ænd ɪn ɐ tˈɪpɪkəl hˈɛd sˈɪksti fˈɔːɹ ænd sˈɪksti fˈɔːɹ. ɪɾ ɪz nˌɑːt pˈɑːzᵻtˌɪv dˈɛfɪnət, ɪn ˌɛni bˈeɪsɪs./
 
-> The same past events, carried in two causal orders, arrive as different carriers.
+> But which directions are positive is learned. It changes from one training run to the next, and nothing ties it to the order of events.
 
-/ðə sˈeɪm pˈæst ᵻvˈɛnts, kˈæɹid ɪn tˈuː kˈɔːzəl ˈɔːɹdɚz, ɚɹˈaɪv æz dˈɪfɹənt kˈæɹɪɹz./
+/bˌʌt wˌɪtʃ dᵻɹˈɛkʃənz ɑːɹ pˈɑːzᵻtˌɪv ɪz lˈɜːnd. ɪt tʃˈeɪndʒᵻz fɹʌm wˈʌn tɹˈeɪnɪŋ ɹˈʌn tə ðə nˈɛkst, ænd nˈʌθɪŋ tˈaɪz ɪt tə ðɪ ˈɔːɹdɚɹ ʌv ᵻvˈɛnts./
 
-> In a state space model like Mamba, the transition matrices are diagonal, so they commute: their product does not depend on the order.
+> Here, the signature is fixed by the algebra and kept by the whole Lorentz group. The light cone is not a mask. It is part of the form.
 
-/ɪn ɐ stˈeɪt spˈeɪs mˈɑːdəl lˈaɪk mˈæmbə, ðə tɹænsˈɪʃən mˈeɪtɹɪsˌiːz ɑːɹ daɪˈæɡənəl, sˌoʊ ðeɪ kəmjˈuːt: ðɛɹ pɹˈɑːdʌkt dʌznˌɑːt dᵻpˈɛnd ɔnðɪ ˈɔːɹdɚ./
-
-> So this memory records the order of events in the transport itself, not in an index.
-
-/sˌoʊ ðɪs mˈɛmɚɹi ɹˈɛkɚdz ðɪ ˈɔːɹdɚɹ ʌv ᵻvˈɛnts ɪnðə tɹˈænspɔːɹt ɪtsˈɛlf, nˌɑːt ɪn ɐn ˈɪndɛks./
-
-> And it is stateful. The closure of the carrier with itself re-enters the law as the current, so the state is the accumulated, transported closure, not a cache of tokens.
-
-/ænd ɪɾ ɪz stˈeɪtfəl. ðə klˈoʊʒɚɹ ʌvðə kˈæɹiɚ wɪð ɪtsˈɛlf ɹˌiːˈɛntɚz ðə lˈɔː æz ðə kˈɜːɹənt, sˌoʊ ðə stˈeɪt ɪz ðɪ ɐkjˈuːmjʊlˌeɪɾᵻd, tɹænspˈɔːɹɾᵻd klˈoʊʒɚ, nˌɑːɾə kˈæʃ ʌv tˈoʊkənz./
+/hˈɪɹ, ðə sˈɪɡnɪtʃɚɹ ɪz fˈɪkst baɪ ðɪ ˈældʒᵻbɹə ænd kˈɛpt baɪ ðə hˈoʊl lˈɔːɹɛnts ɡɹˈuːp. ðə lˈaɪt kˈoʊn ɪz nˌɑːɾə mˈæsk. ɪɾ ɪz pˈɑːɹt ʌvðə fˈɔːɹm./

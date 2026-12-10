@@ -121,7 +121,7 @@ Visual: the closure JJ† drawn as its four real components, its scalar part lit
 - Lean tags: the theorem names in the paper's lift section, such as
   `trace_mul_transpose_not_definite`, `eps_transpose_eq_adjugate` and `born_two_paths`.
 
-### Chapter 4. Sylvester's law of inertia and the light cone
+### Chapter 5. Sylvester's law of inertia and the light cone
 
 - **The law.** Under congruence X ↦ G X G†, a Hermitian form keeps the number of positive, negative
   and zero eigenvalues.
@@ -147,7 +147,7 @@ Visual: the closure JJ† drawn as its four real components, its scalar part lit
   - SymPy: det X = (tr X)²/4 + κ(iX, iX)/8.
   - Lean: `cat_killingForm_real_signature_all`.
 
-### Chapter 5. Transport, curvature and holonomy: the memory
+### Chapter 6. Transport, curvature and holonomy: the memory
 
 - **RoPE as transport.** It is a flat abelian connection on a line. The line is simply connected,
   so every loop has trivial holonomy and only j − i survives.
@@ -170,7 +170,7 @@ Visual: the closure JJ† drawn as its four real components, its scalar part lit
   non-abelian path ordering gets a new SymPy check. The paper notes this is cited, not
   machine-checked (§B.7, Ambrose–Singer).
 
-### Chapter 6. The forced nonlinearity, and the summary
+### Chapter 7. The forced nonlinearity, and the summary
 
 - Softmax is chosen. The closure is forced: no equivariant linear map M2(C) → Herm(2) exists, and
   exactly one quadratic one does.
