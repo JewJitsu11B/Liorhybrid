@@ -9,11 +9,13 @@ G2->F4: the 48 F4 roots projected onto the triality-fixed plane of D4 land on th
        hexagram (long x1, short x6, origin x6); the projection plane is then
        rotated in R^4 onto the F4 Coxeter plane.
 """
-import itertools, subprocess, sys
+import itertools, re, subprocess, sys
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.patches import Circle, Wedge, FancyArrowPatch
 from matplotlib.collections import LineCollection
 from scipy.spatial.transform import Rotation, Slerp
@@ -26,6 +28,9 @@ BG = "#07070d"; FG = "#e8e8f0"; DIM = "#7a7a90"
 C_LONG = "#4c7dff"; C_SHORT = "#ff3b4e"; C_ORIG = "#ffffff"
 C_V, C_S, C_C = "#ff3b4e", "#ffb02e", "#2ee59d"   # 8v, 8s, 8c
 
+def xy(p) -> tuple[float, float]:
+    return float(p[0]), float(p[1])
+
 def ease(x):
     x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 
@@ -33,7 +38,7 @@ def seg(t, a, b):
     return ease((t - a) / (b - a))
 
 # ---------------------------------------------------------------- O / G2 (3D)
-bits = list(itertools.product((0, 1), repeat=3))
+bits: list[tuple[int, ...]] = list(itertools.product((0, 1), repeat=3))
 vid = {b: int("".join(map(str, b)), 2) for b in bits}      # 000->0 ... 111->7
 cube = {b: np.array(b, float) for b in bits}
 name = {0: "1", 7: "e$_7$"}
@@ -61,17 +66,18 @@ def proj3(R, p, s):
     return q[0], q[1]
 
 # ---------------------------------------------------------------- F4 (4D)
-F4, kind = [], []
+F4_list: list[np.ndarray] = []
+kind: list[str] = []
 for i, j in itertools.combinations(range(4), 2):
     for si in (1, -1):
         for sj in (1, -1):
-            v = np.zeros(4); v[i] = si; v[j] = sj; F4.append(v); kind.append("D4")
+            v = np.zeros(4); v[i] = si; v[j] = sj; F4_list.append(v); kind.append("D4")
 for i in range(4):
     for s in (1, -1):
-        v = np.zeros(4); v[i] = s; F4.append(v); kind.append("8v")
-for s in itertools.product((.5, -.5), repeat=4):
-    F4.append(np.array(s)); kind.append("8s" if sum(x < 0 for x in s) % 2 == 0 else "8c")
-F4 = np.array(F4)
+        v = np.zeros(4); v[i] = s; F4_list.append(v); kind.append("8v")
+for sg in itertools.product((.5, -.5), repeat=4):
+    F4_list.append(np.array(sg)); kind.append("8s" if sum(x < 0 for x in sg) % 2 == 0 else "8c")
+F4 = np.array(F4_list)
 kcol = {"D4": C_LONG, "8v": C_V, "8s": C_S, "8c": C_C}
 
 a2 = np.array([0, 1, -1, 0.]); w = np.array([1, -1, 2, 0.])
@@ -166,7 +172,7 @@ CHIPS = [(0, 2, 0, r"$+4$", C_GEO, 61),
 PATHS = [[2, 4, 5, 7], [8, 4], [7, 4]]
 
 def blend(c, a):
-    c = np.array(matplotlib.colors.to_rgb(c)); b = np.array(matplotlib.colors.to_rgb(BG))
+    c = np.array(mcolors.to_rgb(c)); b = np.array(mcolors.to_rgb(BG))
     return tuple(b + (c - b) * a)
 
 def winding(t):
@@ -222,7 +228,7 @@ def ledger(t, lax):
                            ec=blend(c, .3 + .7 * on), lw=.8 + 2 * flash))
 
 fig = plt.figure(figsize=(W / DPI, H / DPI), dpi=DPI, facecolor=BG)
-ax = fig.add_axes([0.04, 0.03, 0.56 * 1080 / 1920 * 1.75, 0.94])
+ax = fig.add_axes((0.04, 0.03, 0.56 * 1080 / 1920 * 1.75, 0.94))
 ax.set_aspect("equal")
 
 def txt(x, y, s, size=17, color=FG, alpha=1, raw=False, family="DejaVu Serif", **kw):
@@ -234,7 +240,7 @@ def txt(x, y, s, size=17, color=FG, alpha=1, raw=False, family="DejaVu Serif", *
 
 def phase_dial(t, a):
     if a <= 0: return
-    dax = fig.add_axes([0.89, 0.065, 0.07, 0.07 * 16 / 9])
+    dax = fig.add_axes((0.89, 0.065, 0.07, 0.07 * 16 / 9))
     dax.set_xlim(-1.3, 1.3); dax.set_ylim(-1.3, 1.3); dax.set_aspect("equal"); dax.axis("off")
     dax.add_patch(Circle((0, 0), 1, fill=False, ec=DIM, lw=1.5, alpha=a))
     wt = winding(t)
@@ -251,9 +257,9 @@ def phase_dial(t, a):
 def frame(t):
     fig.clf(); fig.patch.set_facecolor(BG)
     global ax
-    lax = fig.add_axes([0, 0, 1, 1]); lax.set_xlim(0, 1); lax.set_ylim(0, 1); lax.axis("off")
+    lax = fig.add_axes((0, 0, 1, 1)); lax.set_xlim(0, 1); lax.set_ylim(0, 1); lax.axis("off")
     lax.patch.set_alpha(0)
-    ax = fig.add_axes([0.02, 0.265, 0.405, 0.72])
+    ax = fig.add_axes((0.02, 0.265, 0.405, 0.72))
     ax.set_facecolor(BG); ax.set_aspect("equal"); ax.axis("off")
     lim = 1.75
     ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim)
@@ -293,10 +299,10 @@ def frame(t):
             o = pts[(0, 1, 0)]
             e1 = np.array(proj3(R, (cube[(1, 1, 0)] - cube[(0, 1, 0)]) * S, 0))
             lr = pts[(1, 0, 0)] - o
-            ax.annotate("", xy=o + e1, xytext=o, arrowprops=dict(arrowstyle="->", color=FG, lw=2, alpha=ra))
-            ax.annotate("", xy=o + lr, xytext=o, arrowprops=dict(arrowstyle="->", color=C_LONG, lw=2.6, alpha=ra))
-            ax.text(*(o + e1 * 1.12), r"$\varepsilon_1$ axis", color=FG, fontsize=13, alpha=ra)
-            ax.text(*(o + lr * 0.55 + np.array([.05, -.12])), r"$\varepsilon_1-\varepsilon_2$", color=C_LONG, fontsize=13, alpha=ra)
+            ax.annotate("", xy=xy(o + e1), xytext=xy(o), arrowprops=dict(arrowstyle="->", color=FG, lw=2, alpha=ra))
+            ax.annotate("", xy=xy(o + lr), xytext=xy(o), arrowprops=dict(arrowstyle="->", color=C_LONG, lw=2.6, alpha=ra))
+            ax.text(*xy(o + e1 * 1.12), r"$\varepsilon_1$ axis", color=FG, fontsize=13, alpha=ra)
+            ax.text(*xy(o + lr * 0.55 + np.array([.05, -.12])), r"$\varepsilon_1-\varepsilon_2$", color=C_LONG, fontsize=13, alpha=ra)
         # long roots (face diagonals) during G2 stage
         ga = seg(t, T["g2"][0], T["g2"][0] + 2) * a3
         if ga > 0:
@@ -328,7 +334,7 @@ def frame(t):
                 off = np.array([.08, .07]) if v == 7 else np.array([-.22, -.13])
             else:
                 off = pts[b] / (np.linalg.norm(pts[b]) + 1e-9) * 0.16 + np.array([-.05, -.04])
-            ax.text(*(pts[b] + off), name[v] + "  " + "".join(map(str, b)) if fold < .5 else name[v],
+            ax.text(*xy(pts[b] + off), name[v] + "  " + "".join(map(str, b)) if fold < .5 else name[v],
                     color=col, fontsize=12, alpha=grow * a3, zorder=7)
 
         # ---- captions
@@ -415,13 +421,13 @@ def frame(t):
             for b in bits:
                 if sum(b) in (1, 2):
                     pp = np.array(proj3(R_end, cube[b] * 1.05, 1.05))
-                    ax.text(*(pp + np.array([.07, .07])), r"$\times3$", color=C_GEO, fontsize=12, alpha=p26, zorder=8)
+                    ax.text(*xy(pp + np.array([.07, .07])), r"$\times3$", color=C_GEO, fontsize=12, alpha=p26, zorder=8)
         if mb > 0:
             for x0, m in [(np.zeros(2), 6)] + [(p, 1) for p in L2]:
-                ax.text(*(x0 + np.array([.07, .07])), r"$\times%d$" % m, color=FG, fontsize=12, alpha=mb, zorder=8)
+                ax.text(*xy(x0 + np.array([.07, .07])), r"$\times%d$" % m, color=FG, fontsize=12, alpha=mb, zorder=8)
             sh = np.array([proj3(R_end, cube[b] * 1.05, 1.05) for b in bits if sum(b) in (1, 2)])
             for p in sh:
-                ax.text(*(p + np.array([.07, .07])), r"$\times6$", color=FG, fontsize=12, alpha=mb, zorder=8)
+                ax.text(*xy(p + np.array([.07, .07])), r"$\times6$", color=FG, fontsize=12, alpha=mb, zorder=8)
         # outer rings in Coxeter plane
         ring = seg(t, T["spread"][1] - 1.5, T["spread"][1])
         if ring > 0:
@@ -516,37 +522,115 @@ import os as _os
 PIPER_VOICE = _os.environ.get("PIPER_VOICE", "")   # path to a Piper .onnx voice; else espeak-ng/mbrola
 SR = 22050 if PIPER_VOICE else 16000
 
-def build_narration(tmpdir):
-    import wave, os
-    clips, starts_v, bounds = {}, [], []
-    for k in ORDER:
-        f = os.path.join(tmpdir, k + ".wav")
-        if PIPER_VOICE:
-            subprocess.run([sys.executable, "-m", "piper", "-m", PIPER_VOICE, "-f", f, "--", NARR[k]],
-                           check=True, stderr=subprocess.DEVNULL)
+# spoken form -> caption form (applied in order)
+CAPTION_SUBS = [
+    ("O, to G two, to F four.", "O \u2192 G\u2082 \u2192 F\u2084."),
+    ("Le-khah-yim", "L\u2019chaim"), ("Meer velln zay eeber-lebn", "Mir veln zey iberlebn"),
+    ("one hundred thirty three, plus four, plus one over D I R", "133 + 4 + 1/D(IR)"),
+    ("one thirty seven point zero three five nine nine nine one seven eight", "137.035999178"),
+    ("one twenty seven point nine two eight five", "127.9285"),
+    ("one twenty five point one five", "125.15"),
+    ("Six, plus thirty six, plus six", "6 + 36 + 6"),
+    ("fifty two splits as fourteen, plus five sevens, plus three", "52 splits as 14 + 5\u00b77 + 3"),
+    ("one over fourteen thousand", "1/14000"),
+    ("fourteen root two over one hundred", "14\u221a2/100"),
+    ("one over fourteen", "1/14"), ("one over root two", "1/\u221a2"),
+    ("epsilon one minus epsilon two", "\u03b5\u2081 \u2212 \u03b5\u2082"),
+    ("Root two", "\u221a2"), ("root two", "\u221a2"), ("root three", "\u221a3"),
+    ("E seven over E six", "E\u2087/E\u2086"), ("G two times S U two", "G\u2082 \u00d7 SU(2)"),
+    ("Theta Q C D", "\u03b8(QCD)"), ("Theta bar", "\u03b8\u0304"), ("C K M", "CKM"),
+    ("D I R", "D(IR)"), ("G E V", "GeV"), ("S U three", "SU(3)"), ("S U two", "SU(2)"),
+    ("G two", "G\u2082"), ("F four", "F\u2084"), ("E six", "E\u2086"), ("E seven", "E\u2087"),
+    ("E eight", "E\u2088"), ("D four", "D\u2084"), ("e seven", "e\u2087"),
+    ("fifty two dimensions", "52 dimensions"), ("forty eight roots", "48 roots"),
+    ("fourteen dimensions", "14 dimensions"), ("twelve roots and two Cartan", "12 roots and 2 Cartan"),
+    ("three copies of eight", "3 copies of 8"), ("eight basis units", "8 basis units"),
+    ("twenty six", "26"), ("twenty seven", "27"), ("forty five degrees", "45\u00b0"),
+    ("one pi", "1\u03c0"), ("two pi", "2\u03c0"), ("twelve-fold", "12-fold"),
+    ("twenty-four-cells", "24-cells"), ("four dimensions", "4 dimensions"),
+]
+
+def caption_text(spoken):
+    for a, b in CAPTION_SUBS:
+        spoken = spoken.replace(a, b)
+    return spoken
+
+def split_sentences(text):
+    return [x for x in re.split(r"(?<=[.?!])\s+", text.strip()) if x]
+
+def chunk(text, limit=110):
+    words, out, cur = text.split(), [], ""
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > limit:
+            out.append(cur); cur = w
         else:
-            subprocess.run(["espeak-ng", "-v", "mb-us2", "-s", "148", "-w", f, NARR[k]], check=True,
-                           stderr=subprocess.DEVNULL)
-        w = wave.open(f); clips[k] = np.frombuffer(w.readframes(w.getnframes()), np.int16); w.close()
-    tv = 0.0; knots = [(0.0, 0.0)]
+            cur = (cur + " " + w).strip()
+    if cur: out.append(cur)
+    return out
+
+def synth(text, f):
+    if PIPER_VOICE:
+        subprocess.run([sys.executable, "-m", "piper", "-m", PIPER_VOICE, "-f", f, "--", text],
+                       check=True, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.run(["espeak-ng", "-v", "mb-us2", "-s", "148", "-w", f, text], check=True,
+                       stderr=subprocess.DEVNULL)
+    import wave
+    w = wave.open(f); a = np.frombuffer(w.readframes(w.getnframes()), np.int16); w.close()
+    return a
+
+GAP = 0.3   # seconds between sentences
+
+def build_narration(tmpdir):
+    """Each sentence is synthesized separately, so caption cues match the audio exactly."""
+    import wave, os
+    clips, cues_rel = {}, {}
+    for k in ORDER:
+        parts, rel, pos = [], [], 0.0
+        for n, sent in enumerate(split_sentences(NARR[k])):
+            a = synth(sent, os.path.join(tmpdir, f"{k}_{n}.wav"))
+            d = len(a) / SR
+            pieces = chunk(caption_text(sent))
+            tot = sum(len(x) for x in pieces); t0 = pos
+            for x in pieces:
+                t1 = t0 + d * len(x) / tot
+                rel.append((t0, t1, x)); t0 = t1
+            parts += [a, np.zeros(int(GAP * SR), np.int16)]
+            pos += d + GAP
+        clips[k] = np.concatenate(parts); cues_rel[k] = rel
+    tv = 0.0; knots = [(0.0, 0.0)]; starts_v = []
     for k in ORDER:
         a, b = T[k]
-        L = max(b - a, len(clips[k]) / SR + 1.2)
+        L = max(b - a, len(clips[k]) / SR + 1.0)
         starts_v.append(tv + 0.4)
         tv += L; knots.append((tv, b))
     audio = np.zeros(int((tv + 1) * SR), np.float32)
+    cues = []
     for k, st in zip(ORDER, starts_v):
         i = int(st * SR); audio[i:i + len(clips[k])] += clips[k] / 32768.0
+        cues += [(st + t0, st + t1, x) for t0, t1, x in cues_rel[k]]
     audio = (np.clip(audio / max(1e-9, np.abs(audio).max()) * 0.9, -1, 1) * 32767).astype(np.int16)
     wav = os.path.join(tmpdir, "narration.wav")
     w = wave.open(wav, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
     w.writeframes(audio.tobytes()); w.close()
-    return wav, knots, tv
+    return wav, knots, tv, cues
+
+def write_srt(cues, path):
+    def ts(x):
+        h, r = divmod(x, 3600); m, r = divmod(r, 60)
+        return "%02d:%02d:%06.3f" % (h, m, r)
+    with open(path, "w", encoding="utf-8") as f:
+        for n, (a, b, x) in enumerate(cues, 1):
+            f.write(f"{n}\n{ts(a).replace('.', ',')} --> {ts(b).replace('.', ',')}\n{x}\n\n")
+
+CAP_H = 120   # caption band below the picture
 
 def main():
     import tempfile, os
     tmp = tempfile.mkdtemp()
-    wav, knots, total = build_narration(tmp)
+    wav, knots, total, cues = build_narration(tmp)
+    srt = os.path.splitext(OUT)[0] + ".srt"
+    write_srt(cues, srt)
     kv, ks = np.array(knots).T
     warp = lambda tau: float(np.interp(tau, kv, ks))
     silent = os.path.join(tmp, "silent.mp4")
@@ -555,13 +639,22 @@ def main():
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
                            "-pix_fmt", "yuv420p", "-crf", "20", silent], stdin=subprocess.PIPE)
+    assert ff.stdin is not None
+    canvas = fig.canvas
+    assert isinstance(canvas, FigureCanvasAgg)
     for i in range(nfr):
         frame(warp(i / FPS))
-        fig.canvas.draw()
-        ff.stdin.write(fig.canvas.buffer_rgba().tobytes())
+        canvas.draw()
+        ff.stdin.write(canvas.buffer_rgba().tobytes())
         if i % 150 == 0: print(i, "/", nfr, flush=True)
     ff.stdin.close(); ff.wait()
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy",
+    # captions are burned in (always on), in a band below the picture
+    style = ("FontName=DejaVu Sans,FontSize=9,PrimaryColour=&H00F0E8E8,OutlineColour=&H00000000,"
+             "BorderStyle=1,Outline=0.6,Shadow=0,Alignment=2,MarginV=6,MarginL=20,MarginR=20")
+    vf = (f"pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
+          f"subtitles={srt}:force_style='{style}'")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-vf", vf,
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                     "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-shortest", OUT], check=True)
 
 if __name__ == "__main__":
