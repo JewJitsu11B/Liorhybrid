@@ -13,6 +13,28 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| quaternions | /kwətˈɜːniənz/ |
+| quaternion | /kwətˈɜːniən/ |
+| biquaternions | /bˌaɪkwətˈɜːniənz/ |
+| biquaternion | /bˌaɪkwətˈɜːniən/ |
+| biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
+| ay | /ˈeɪ/ |
+| carriers | /kˈæɹiɚz/ |
+| nonlinearity | /nˌɑːnlɪniˈæɹᵻɾi/ |
+| linearity | /lˌɪniˈæɹᵻɾi/ |
+| linear | /lˈɪniɚ/ |
+| Schrödinger's | /ʃɹˈoʊdɪŋɚz/ |
+| Schrödinger | /ʃɹˈoʊdɪŋɚ/ |
+| Pauli | /pˈaʊli/ |
+| pseudoscalar | /sˌuːdoʊskˈeɪlɚ/ |
+| bivector | /bˈaɪvɛktɚ/ |
+| bivectors | /bˈaɪvɛktɚz/ |
+| equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| Equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| interference | /ˌɪntɚfˈɪɹəns/ |
+| gluon | /ɡlˈuːɑːn/ |
+| disc's | /dˈɪsks/ |
+| periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
 | adjugate | /ˈædʒʊɡət/ |
 | Majorana | /mˌaɪɚɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
@@ -60,9 +82,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Title
 
-> O, to G two, to F four, and on to E eight times E eight.
+> The octonions, to G two, to F four, and on to E eight times E eight.
 
-/ˈoʊ, tə dʒˈiː tˈuː, tʊ ˈɛf fˈɔːɹ, ænd ˌɔn tʊ ˈiː ˈeɪt tˈaɪmz ˈiː ˈeɪt./
+/ðɪ ɑːktˈoʊniənz, tə dʒˈiː tˈuː, tʊ ˈɛf fˈɔːɹ, ænd ˌɔn tʊ ˈiː ˈeɪt tˈaɪmz ˈiː ˈeɪt./
 
 > The exceptional chain, read as root diagrams.
 
@@ -138,6 +160,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /dʒˈiː tˈuː ɪz ðɪ ˌɔːɾəmˈɔːɹfɪzəm ɡɹˈuːp ʌv ðɪ ɑːktˈoʊniənz./
 
+> Its fourteen dimensions are the gluon octet, plus a triplet and an anti-triplet.
+
+/ɪts fˈɔːɹtiːn dᵻmˈɛnʃənz ɑːɹ ðə ɡlˈuːɑːn ɑːktˈɛt, plˈʌs ɐ tɹˈɪplɪt ænd ɐn ˈæntaɪtɹˈɪplɪt./
 
 > Averaging over its twelve roots and two Cartan generators gives one fourteenth: the spectral channel.
 
@@ -175,6 +200,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə ʃˈɔːɹt ɹˈuːts ɑːɹ θɹˈiː kˈɑːpɪz ʌv ˈeɪt: ðə vˈɛktɚ ænd ðə tˈuː spˈaɪnɚz, θɹˈiː ɑːktˈoʊniənz ɹᵻlˈeɪɾᵻd bˈaɪ tɹaɪˈæləɾi./
 
+> Projected onto the triality-fixed plane, every root lands on the G two hexagram: one on each of the six tips, six on each of the six inner points, and six at the centre.
+
+/pɹədʒˈɛktᵻd ˌɑːntʊ ðə tɹaɪˈælᵻɾifˈɪkst plˈeɪn, ˈɛvɹi ɹˈuːt lˈændz ɔnðə dʒˈiː tˈuː hˈɛksəɡɹˌæm: wˈʌn ˌɔn ˈiːtʃ əv ðə sˈɪks tˈɪps, sˈɪks ˌɔn ˈiːtʃ əv ðə sˈɪks ˈɪnɚ pˈɔɪnts, ænd sˈɪks æt ðə sˈɛntɚ./
 
 > That is six, plus thirty six, plus six: all forty eight.
 
@@ -222,7 +250,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ˈiː sˈɪks hɐz sˈɛvənti ˈeɪt dᵻmˈɛnʃənz: ðə fˈɪfti tˈuː ʌv ˈɛf fˈɔːɹ, plˈʌs twˈɛnti sˈɪks./
 
+> Restrict its seventy two roots to the same G two plane, and they land on the same hexagram: one on each tip, nine on each inner point, and twelve at the centre.
 
+/ɹᵻstɹˈɪkt ɪts sˈɛvənti tˈuː ɹˈuːts tə ðə sˈeɪm dʒˈiː tˈuː plˈeɪn, ænd ðeɪ lˈænd ɔnðə sˈeɪm hˈɛksəɡɹˌæm: wˈʌn ˌɔn ˈiːtʃ tˈɪp, nˈaɪn ˌɔn ˈiːtʃ ˈɪnɚ pˈɔɪnt, ænd twˈɛlv æt ðə sˈɛntɚ./
+
+> Each disc's area counts the roots stacked there.
+
+/ˈiːtʃ dˈɪsks ˈɛɹiə kˈaʊnts ðə ɹˈuːts stˈækt ðˈɛɹ./
 
 > Under G two and S U three, the seventy eight splits into fourteen for G two, eight for S U three, and fifty six that carry both.
 
@@ -258,6 +292,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /twˈɛnti ˈeɪt ɪz hˈæf ʌv fˈɪfti sˈɪks, ðə mˈɑːdʒuːl ðæt ɐpˈɪɹz ɪnðɪ ˈiː ˈeɪt bɹˈæntʃɪŋ./
 
+> Under G two and S P six, the one hundred thirty three splits into fourteen, seven times fourteen, and twenty one.
+
+/ˌʌndɚ dʒˈiː tˈuː ænd ˈɛs pˈiː sˈɪks, ðə wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː splˈɪts ˌɪntʊ fˈɔːɹtiːn, sˈɛvən tˈaɪmz fˈɔːɹtiːn, ænd twˈɛnti wˌʌn./
+
 > The fine-structure constant is read at E seven, after electromagnetism separates from the weak interaction.
 
 /ðə fˈaɪnstɹˈʌktʃɚ kˈɑːnstənt ɪz ɹˈɛd æɾ ˈiː sˈɛvən, ˈæftɚɹ ɪlˌɛktɹoʊmˈæɡnɪtˌɪzəm sˈɛpɚɹˌeɪts fɹʌmðə wˈiːk ˌɪntɚɹˈækʃən./
@@ -287,6 +325,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 > The one hundred twenty eight is real, and of one chirality.
 
 /ðə wˈʌn hˈʌndɹɪd twˈɛnti ˈeɪt ɪz ɹˈiːəl, ænd ʌv wˈʌn kaɪɹˈælᵻɾi./
+
+> Under G two and F four, the two hundred forty eight splits into fourteen, seven times twenty six, and fifty two.
+
+/ˌʌndɚ dʒˈiː tˈuː ænd ˈɛf fˈɔːɹ, ðə tˈuː hˈʌndɹɪd fˈɔːɹɾi ˈeɪt splˈɪts ˌɪntʊ fˈɔːɹtiːn, sˈɛvən tˈaɪmz twˈɛnti sˈɪks, ænd fˈɪfti tˈuː./
 
 > By the premises, confinement emerges here.
 
@@ -320,6 +362,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˈiː ˈɛl wˈʌn ˈeɪt ɡoʊz tə sˈiː ˈɛl wˈʌn nˈaɪn, θɹuː ɐ sˈɛkənd hˈɑːdʒ dˈuːəl, ænd ɪɾ ˈædz ðə lˈæst pˈaɪ: sˈɪkstiːn pˈaɪ, ˈeɪt fˈʊl tˈɜːnz./
 
+> By Bott periodicity, C L one nine is the algebra of thirty two by thirty two real matrices, of dimension one thousand twenty four: twice five hundred twelve.
+
+/bˈaɪ bˈɑːt pˌɪɹiədˈɪsᵻɾi, sˈiː ˈɛl wˈʌn nˈaɪn ɪz ðɪ ˈældʒᵻbɹə ʌv θˈɜːɾi tˈuː baɪ θˈɜːɾi tˈuː ɹˈiːəl mˈeɪtɹɪsˌiːz, ʌv dᵻmˈɛnʃən wˈʌn θˈaʊzənd twˈɛnti fˈɔːɹ: twˈaɪs fˈaɪv hˈʌndɹɪd twˈɛlv./
 
 > In signature nine plus one, the volume element squares to plus one, so the real spinors split into Weyl halves, and Majorana Weyl spinors exist.
 
@@ -369,6 +414,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðɪ ɪnvˈɜːs fˈaɪnstɹˈʌktʃɚ kˈɑːnstənt æt zˈiəɹoʊ ˈɛnɚdʒi ɹˈʌnz fˈɔːɹwɚd ɐlˈɔŋ ɪt, ænd ɪts ɹᵻsˈɪdʒuːəlz ˈæd: wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː, plˈʌs fˈɔːɹ, plˈʌs wˈʌn ˌoʊvɚ dˈiː aɪ ˈɑːɹ./
 
+> Here D I R is twenty seven, plus one over the square root of two, plus one fourteenth, minus one over one hundred thirty three times sixty one.
+
+/hˈɪɹ dˈiː aɪ ˈɑːɹ ɪz twˈɛnti sˈɛvən, plˈʌs wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌv tˈuː, plˈʌs wˈʌn fˈɔːɹtiːnθ, mˈaɪnəs wˈʌn ˌoʊvɚ wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː tˈaɪmz sˈɪksti wˌʌn./
+
 > That gives one hundred thirty seven point zero three six, and the full digits on screen agree with the measured value within its uncertainty.
 
 /ðæt ɡˈɪvz wˈʌn hˈʌndɹɪd θˈɜːɾi sˈɛvən pˈɔɪnt zˈiəɹoʊ θɹˈiː sˈɪks, ænd ðə fˈʊl dˈɪdʒɪts ˌɔn skɹˈiːn ɐɡɹˈiː wɪððə mˈɛʒɚd vˈæljuː wɪðˌɪn ɪts ʌnsˈɜːtənti./
@@ -381,9 +430,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðæt ɡˈɪvz ɐbˌaʊt wˈʌn hˈʌndɹɪd twˈɛnti sˈɛvən pˈɔɪnt nˈaɪn θɹˈiː, wɪðˌɪn ɐ fˈɪfθ əvə stˈændɚd dˌiːvɪˈeɪʃən ʌvðə mˈɛʒɚd vˈæljuː./
 
-> The Higgs mass is read at the coset of E seven by E six: the electroweak scale times twenty eight fifty-fifths, with a G two residual subtracted.
+> The Higgs mass is read at the coset of E seven by E six: the electroweak scale, two hundred forty six point two two giga electron volts, times twenty eight fifty-fifths, minus fourteen times the square root of two, divided by one hundred, a G two residual.
 
-/ðə hˈɪɡz mˈæs ɪz ɹˈɛd æt ðə kˈoʊsɛt ʌv ˈiː sˈɛvən baɪ ˈiː sˈɪks: ðɪ ɪlˌɛktɹoʊwˈiːk skˈeɪl tˈaɪmz twˈɛnti ˈeɪt fˈɪftifˈɪfθs, wɪð ɐ dʒˈiː tˈuː ɹᵻsˈɪdʒuːəl sʌbtɹˈæktᵻd./
+/ðə hˈɪɡz mˈæs ɪz ɹˈɛd æt ðə kˈoʊsɛt ʌv ˈiː sˈɛvən baɪ ˈiː sˈɪks: ðɪ ɪlˌɛktɹoʊwˈiːk skˈeɪl, tˈuː hˈʌndɹɪd fˈɔːɹɾi sˈɪks pˈɔɪnt tˈuː tˈuː ɡˈɪɡə ᵻlˈɛktɹɑːn vˈoʊlts, tˈaɪmz twˈɛnti ˈeɪt fˈɪftifˈɪfθs, mˈaɪnəs fˈɔːɹtiːn tˈaɪmz ðə skwˈɛɹ ɹˈuːt ʌv tˈuː, dᵻvˈaɪdᵻd baɪ wˈʌn hˈʌndɹɪd, ɐ dʒˈiː tˈuː ɹᵻsˈɪdʒuːəl./
 
 > That gives one hundred twenty five point one five giga electron volts, within half a standard deviation of the measured value.
 
