@@ -13,6 +13,36 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| quaternions | /kwətˈɜːniənz/ |
+| quaternion | /kwətˈɜːniən/ |
+| biquaternions | /bˌaɪkwətˈɜːniənz/ |
+| biquaternion | /bˌaɪkwətˈɜːniən/ |
+| biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
+| ay | /ˈeɪ/ |
+| carriers | /kˈæɹiɚz/ |
+| nonlinearity | /nˌɑːnlɪniˈæɹᵻɾi/ |
+| linearity | /lˌɪniˈæɹᵻɾi/ |
+| linear | /lˈɪniɚ/ |
+| Schrödinger's | /ʃɹˈoʊdɪŋɚz/ |
+| Schrödinger | /ʃɹˈoʊdɪŋɚ/ |
+| Pauli | /pˈaʊli/ |
+| pseudoscalar | /sˌuːdoʊskˈeɪlɚ/ |
+| bivector | /bˈaɪvɛktɚ/ |
+| bivectors | /bˈaɪvɛktɚz/ |
+| equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| Equivariant | /ˌiːkwɪvˈɛɹiənt/ |
+| interference | /ˌɪntɚfˈɪɹəns/ |
+| gluon | /ɡlˈuːɑːn/ |
+| disc's | /dˈɪsks/ |
+| periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
+| adjugate | /ˈædʒʊɡət/ |
+| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Bott | /bˈɑːt/ |
+| Clifford | /klˈɪfɚd/ |
+| wind | /wˈaɪnd/ |
+| winds | /wˈaɪndz/ |
+| winding | /wˈaɪndɪŋ/ |
+| windings | /wˈaɪndɪŋz/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -72,9 +102,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɪts kwˈɛstʃən ɪz wʌt tə pɹɪdˈɪkt, nˌɑːt hˌaʊ tə ɹᵻmˈɛmbɚ. ɪt sˈɪts ˌɔn ɐ dˈɪfɹənt ˈæksɪs ʌvðə mˈæp./
 
-> State-space models such as S four and Mamba keep a fixed-size state and update it at every step: the new state is a transition matrix times the old one, plus a term from the new input.
+> State-space models such as S four and Mamba keep a fixed-size state and update it at every step: the new state, h, is the transition matrix, A, times the old state, plus the matrix B times the new input, x, and the output is read out as C times h.
 
-/stˈeɪtspˈeɪs mˈɑːdəlz sˈʌtʃ ɐz ˈɛs fˈɔːɹ ænd mˈæmbə kˈiːp ɐ fˈɪkstsˈaɪz stˈeɪt ænd ˈʌpdeɪt ɪɾ æɾ ˈɛvɹi stˈɛp: ðə nˈuː stˈeɪt ɪz ɐ tɹænsˈɪʃən mˈeɪtɹɪks tˈaɪmz ðɪ ˈoʊld wˌʌn, plˈʌs ɐ tˈɜːm fɹʌmðə nˈuː ˈɪnpʊt./
+/stˈeɪtspˈeɪs mˈɑːdəlz sˈʌtʃ ɐz ˈɛs fˈɔːɹ ænd mˈæmbə kˈiːp ɐ fˈɪkstsˈaɪz stˈeɪt ænd ˈʌpdeɪt ɪɾ æɾ ˈɛvɹi stˈɛp: ðə nˈuː stˈeɪt, ˈeɪtʃ, ɪz ðə tɹænsˈɪʃən mˈeɪtɹɪks, ˈeɪ, tˈaɪmz ðɪ ˈoʊld stˈeɪt, plˈʌs ðə mˈeɪtɹɪks bˈiː tˈaɪmz ðə nˈuː ˈɪnpʊt, ˈɛks, ænd ðɪ ˈaʊtpʊt ɪz ɹˈɛd ˈaʊt æz sˈiː tˈaɪmz ˈeɪtʃ./
 
 > In Mamba the transition matrices are diagonal, so they commute. The order in which they are multiplied cannot be seen in the product.
 
@@ -100,10 +130,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /lˈɔːɹɛnts nˈɛt ænd ˈʌðɚ lˈɔːɹɛntsɡɹˈuːp nˈɛtwɜːks skˈɔːɹ wɪð ðə mɪŋkˈɔːfski pɹˈɑːdʌkt: wˈʌn plˈʌs sˈaɪn ænd θɹˈiː mˈaɪnəs sˈaɪnz./
 
-> Gauge-equivariant networks carry features across a surface by parallel transport.
+> Gauge equivariant networks carry features across a surface by parallel transport.
 
-/ɡˈeɪdʒɪkwˈɪvɛɹˌiənt nˈɛtwɜːks kˈæɹi fˈiːtʃɚz əkɹˌɑːs ɐ sˈɜːfɪs baɪ pˈæɹəlˌɛl tɹˈænspɔːɹt./
+/ɡˈeɪdʒ ˌiːkwɪvˈɛɹiənt nˈɛtwɜːks kˈæɹi fˈiːtʃɚz əkɹˌɑːs ɐ sˈɜːfɪs baɪ pˈæɹəlˌɛl tɹˈænspɔːɹt./
 
-> Each of these keeps one part of the structure. None keeps all of it at once: a causal past, a non-abelian transport, an indefinite form, and readouts forced by the algebra.
+> Each of these keeps one part of the structure. None keeps all of it at once: a causal past, a non-abelian transport, an indefinite form, and readouts forced by the algebra. The last row is the lift: the past is carried by a transport, P from x prime to x, in S L two C; the closure is read by the trace, the determinant, and the Killing form, kappa; and the steps do not commute, because of curvature and holonomy.
 
-/ˈiːtʃ əv ðiːz kˈiːps wˈʌn pˈɑːɹt ʌvðə stɹˈʌktʃɚ. nˈʌn kˈiːps ˈɔːl ʌv ɪɾ ɐtwˈʌns: ɐ kˈɔːzəl pˈæst, ɐ nˌɑːnəbˈiːliən tɹˈænspɔːɹt, ɐn ɪndˈɛfɪnət fˈɔːɹm, ænd ɹˈiːdaʊts fˈɔːɹst baɪ ðɪ ˈældʒᵻbɹə./
+/ˈiːtʃ əv ðiːz kˈiːps wˈʌn pˈɑːɹt ʌvðə stɹˈʌktʃɚ. nˈʌn kˈiːps ˈɔːl ʌv ɪɾ ɐtwˈʌns: ɐ kˈɔːzəl pˈæst, ɐ nˌɑːnəbˈiːliən tɹˈænspɔːɹt, ɐn ɪndˈɛfɪnət fˈɔːɹm, ænd ɹˈiːdaʊts fˈɔːɹst baɪ ðɪ ˈældʒᵻbɹə. ðə lˈæst ɹˈoʊ ɪz ðə lˈɪft: ðə pˈæst ɪz kˈæɹid baɪ ɐ tɹˈænspɔːɹt, pˈiː fɹʌm ˈɛks pɹˈaɪm tʊ ˈɛks, ɪn ˈɛs ˈɛl tˈuː sˈiː; ðə klˈoʊʒɚɹ ɪz ɹˈɛd baɪ ðə tɹˈeɪs, ðə dɪtˈɜːmɪnənt, ænd ðə kˈɪlɪŋ fˈɔːɹm, kˈæpə; ænd ðə stˈɛps duːnˌɑːt kəmjˈuːt, bɪkˈʌz ʌv kˈɜːvətʃɚɹ ænd hoʊlˈɑːnəmi./
