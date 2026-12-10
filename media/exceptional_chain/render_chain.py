@@ -543,7 +543,7 @@ CAPTION_SUBS = [
     ("epsilon one minus epsilon two", "\u03b5\u2081 \u2212 \u03b5\u2082"),
     ("Root two", "\u221a2"), ("root two", "\u221a2"), ("root three", "\u221a3"),
     ("E seven over E six", "E\u2087/E\u2086"), ("G two times S U two", "G\u2082 \u00d7 SU(2)"),
-    ("Theta Q C D", "\u03b8(QCD)"), ("Theta bar", "\u03b8\u0304"), ("C K M", "CKM"),
+    ("Theta Q C D", "\u03b8(QCD)"), ("theta Q C D", "\u03b8(QCD)"), ("Theta bar", "\u03b8\u0304"), ("theta bar", "\u03b8\u0304"), ("C K M", "CKM"),
     ("D I R", "D(IR)"), ("G E V", "GeV"), ("S U three", "SU(3)"), ("S U two", "SU(2)"),
     ("G two", "G\u2082"), ("F four", "F\u2084"), ("E six", "E\u2086"), ("E seven", "E\u2087"),
     ("E eight", "E\u2088"), ("D four", "D\u2084"), ("e seven", "e\u2087"),
