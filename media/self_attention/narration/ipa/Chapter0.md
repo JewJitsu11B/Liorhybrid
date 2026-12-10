@@ -13,6 +13,11 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| quaternions | /kwətˈɜːniənz/ |
+| quaternion | /kwətˈɜːniən/ |
+| biquaternions | /bˌaɪkwətˈɜːniənz/ |
+| biquaternion | /bˌaɪkwətˈɜːniən/ |
+| biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
 | adjugate | /ˈædʒʊɡət/ |
 | Majorana | /mˌaɪɚɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
