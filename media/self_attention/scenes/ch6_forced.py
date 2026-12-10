@@ -29,7 +29,12 @@ class Chapter6(NarratedScene):
         sm = MathTex(r"w_{ij} = \frac{e^{s_{ij}}}{\sum_{j'} e^{s_{ij'}}}", color=FG, font_size=50).move_to((0, 1.4, 0))
         alts = label("softmax  ·  sigmoid  ·  ReLU  ·  linear: all in use", 22, DIM).move_to((0, -0.4, 0))
         chosen = label("a choice", 26, PEACH).move_to((0, -1.4, 0))
-        with self.say("In attention, the nonlinearity is softmax, and it is a choice.") as b:
+        with self.say("In attention, the nonlinearity is softmax: each weight wᵢⱼ is the exponential of its score, "
+                      "divided by the sum of the exponentials across the row. It works, but it is a choice: sigmoid, "
+                      "ReLU and linear attention are all in use.",
+                      spoken="In attention, the nonlinearity is soft max: each weight is the exponential of its "
+                      "score, divided by the sum of the exponentials across the row. It works, but it is a choice: "
+                      "sigmoid, rel you, and linear attention are all in use.") as b:
             self.play(Write(sm), run_time=b.t(0.4))
             self.play(FadeIn(alts), FadeIn(chosen), run_time=b.t(0.4))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
@@ -42,9 +47,15 @@ class Chapter6(NarratedScene):
         act = MathTex(r"K = SL(2,\mathbb{C})\times U(2):\quad J\mapsto G J U^{\dagger},\quad X\mapsto G X G^{\dagger}",
                       color=DIM, font_size=30).move_to((0, -1.8, 0))
         tags = label("SymPy: F7, F8 (solved outright)   Lean: closure_smul", 15, DIM).move_to((0, -2.9, 0))
-        with self.say("Here it is forced. Under the symmetries of the carrier, no linear map takes it to the "
-                      "Hermitian slice, and the quadratic maps that do are all multiples of one: the closure, the "
-                      "carrier times its own conjugate transpose.") as b:
+        with self.say("Here it is forced. Let K, SL(2,ℂ) times U(2), act on the carrier J by G J U†, and on a "
+                      "Hermitian matrix X by G X G†. The linear maps from carriers to Hermitian matrices that respect "
+                      "this action: there are none, only zero. The quadratic ones form a single line: every one is a "
+                      "multiple of c(J) = J J†, the carrier times its own conjugate transpose. That is the closure.",
+                      spoken="Here it is forced. Let the group K, S L two C times U two, act on the carrier, J, by "
+                      "G, J, U dagger, and on a Hermitian matrix, X, by G, X, G dagger. The linear maps from carriers "
+                      "to Hermitian matrices that respect this action: there are none, only zero. The quadratic ones "
+                      "form a single line: every one is a multiple of c of J, equals J times J dagger, the carrier "
+                      "times its own conjugate transpose. That is the closure.") as b:
             self.play(FadeIn(act), run_time=b.t(0.15))
             self.play(Write(lin), run_time=b.t(0.25))
             self.play(Write(quad), run_time=b.t(0.25))
@@ -58,8 +69,11 @@ class Chapter6(NarratedScene):
             VGroup(MathTex(r"\kappa = \operatorname{tr}(\mathrm{ad}\,\mathrm{ad})", color=LAVENDER, font_size=40),
                    label("Killing", 24, LAVENDER)).arrange(DOWN, buff=0.25)).arrange(RIGHT, buff=1.6).move_to((0, -0.6, 0))
         lines = VGroup(*[Line(top.get_bottom(), bx.get_top(), color=DIM, buff=0.15) for bx in boxes])
-        with self.say("From the closure come three readouts: Born from the trace, Lorentz from the determinant, "
-                      "and Killing from the Lie bracket.") as b:
+        with self.say("From the closure come three readouts: Born from its trace, Lorentz from its determinant, and "
+                      "Killing from κ, the trace of ad times ad: the Lie bracket applied twice.",
+                      spoken="From the closure come three readouts: Born from its trace, Lorentz from its "
+                      "determinant, and Killing from kappa, the trace of ad times ad: the Lie bracket applied "
+                      "twice.") as b:
             self.play(FadeIn(top), run_time=b.t(0.15))
             self.play(LaggedStart(*[FadeIn(VGroup(ln, bx)) for ln, bx in zip(lines, boxes)], lag_ratio=0.4),
                       run_time=b.t(0.7))

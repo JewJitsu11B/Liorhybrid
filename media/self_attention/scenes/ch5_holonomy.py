@@ -86,7 +86,11 @@ class Chapter5(NarratedScene):
             self.play(FadeIn(same), run_time=b.t(0.15))
         ident = MathTex(r"\langle R_i\,q,\;R_j\,k\rangle = \langle q,\;R_{j-i}\,k\rangle", color=FG,
                         font_size=44).move_to((0, 2.3, 0))
-        with self.say("That is why only the offset survives. The route between two positions leaves no trace.") as b:
+        with self.say("That is why only the offset survives: rotating the query by Rᵢ and the key by Rⱼ scores the "
+                      "same as rotating only the key, by Rⱼ₋ᵢ. The route between two positions leaves no trace.",
+                      spoken="That is why only the offset survives: rotating the query by R i, and the key by R j, "
+                      "scores the same as rotating only the key, by j minus i. The route between two positions "
+                      "leaves no trace.") as b:
             self.play(Write(ident), run_time=b.t(0.5))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
 
@@ -103,8 +107,10 @@ class Chapter5(NarratedScene):
             w = rng.uniform(-0.75, 0.75) * h * 3.6 / 4.4
             evs.add(Dot(top + np.array([w, -h, 0]), color=DIM, radius=0.05))
         jl = MathTex(r"J^{-}(x)", color=CONE, font_size=40).move_to((3.1, 0.2, 0))
-        with self.say("In the lift, the past is not a line. It is the causal past of an event: every event that "
-                      "can send a signal to it.") as b:
+        with self.say("In the lift, the past is not a line. It is the causal past of an event x, written J⁻(x): "
+                      "every event that can send a signal to x.",
+                      spoken="In the lift, the past is not a line. It is the causal past of an event, x, written J "
+                      "minus of x: every event that can send a signal to x.") as b:
             self.play(FadeIn(past), FadeIn(xdot), FadeIn(xl), run_time=b.t(0.3))
             self.play(LaggedStart(*[FadeIn(e) for e in evs], lag_ratio=0.05), FadeIn(jl), run_time=b.t(0.45))
         src = top + np.array([-0.9, -3.4, 0])
@@ -113,7 +119,10 @@ class Chapter5(NarratedScene):
         p1 = CubicBezier(src, src + np.array([-1.0, 1.2, 0]), top + np.array([-0.6, -1.2, 0]), top)
         p1.set_stroke(C1, 4)
         pl = MathTex(r"P(x, x')", color=C1, font_size=36).move_to(top + np.array([-2.0, -1.6, 0]))
-        with self.say("A carrier at a past event is brought to the present by a transport along a causal path.") as b:
+        with self.say("A carrier at a past event x′ is brought to the present event x by a transport, P(x, x′), "
+                      "along a causal path.",
+                      spoken="A carrier at a past event, x prime, is brought to the present event, x, by a "
+                      "transport, P of x and x prime, along a causal path.") as b:
             self.play(FadeIn(sdot), FadeIn(sl), run_time=b.t(0.2))
             self.play(Create(p1), FadeIn(pl), run_time=b.t(0.5))
         p2 = CubicBezier(src, src + np.array([1.6, 0.9, 0]), top + np.array([0.9, -1.0, 0]), top)
@@ -142,8 +151,12 @@ class Chapter5(NarratedScene):
                        font_size=46).move_to((3.8, 1.6, 0))
         tl = label(f"turn: {turn:.0f}°", 22, C1).move_to((3.8, -0.4, 0))
         cite = label("small loops: curvature (Ambrose–Singer; cited, not machine-checked)", 16, DIM).move_to((0, -2.9, 0))
-        with self.say("Around a small loop, the disagreement is curvature: the carrier comes back turned, "
-                      "by the field strength times the area enclosed.") as b:
+        with self.say("Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one "
+                      "plus i times the field strength F times the area enclosed. The sum on screen counts the area "
+                      "in both orientations, which is why it carries a half.",
+                      spoken="Around a small loop, the disagreement is curvature. The carrier comes back multiplied "
+                      "by one, plus i times the field strength, F, times the area enclosed. The sum on screen counts "
+                      "the area in both orientations, which is why it carries a half.") as b:
             self.play(Create(sq), FadeIn(area), FadeIn(da), run_time=b.t(0.35))
             self.play(FadeIn(db), Write(curv), FadeIn(tl), run_time=b.t(0.4))
             self.play(FadeIn(cite), run_time=b.t(0.15))
@@ -173,8 +186,12 @@ class Chapter5(NarratedScene):
         flab.add(MathTex("4", color=DIM, font_size=28).next_to(ax.c2p(0, 4), LEFT, buff=0.15),
                  MathTex("0", color=DIM, font_size=28).next_to(ax.c2p(0, 0), LEFT, buff=0.15))
         xlab = MathTex(r"\Phi", color=DIM, font_size=34).next_to(ax.x_axis, RIGHT, buff=0.1)
-        with self.say("Two paths around a flux tube interfere. The brightness at the screen swings between four "
-                      "and zero as the flux grows, though no field touches either path.") as b:
+        with self.say("Two paths around a flux tube Φ interfere. The brightness at the screen is four times the "
+                      "cosine squared of half the flux: it swings between four and zero as the flux grows, though no "
+                      "field touches either path.",
+                      spoken="Two paths around a flux tube interfere. The brightness at the screen is four times "
+                      "the cosine squared of half the flux: it swings between four and zero as the flux grows, "
+                      "though no field touches either path.") as b:
             self.play(Create(ax), FadeIn(xlab), Create(curve), FadeIn(flab), FadeIn(dot), run_time=b.t(0.35))
             self.play(phi.animate.set_value(4 * np.pi), run_time=b.t(0.55))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
@@ -182,8 +199,11 @@ class Chapter5(NarratedScene):
         # --- non-abelian: order matters
         order = MathTex(r"P(\gamma_2)\,P(\gamma_1) \;\neq\; P(\gamma_1)\,P(\gamma_2)", color=FG,
                         font_size=46).move_to((0, 2.4, 0))
-        with self.say("When the transports do not commute, order matters: going along one path and then another "
-                      "is not the same as the reverse.") as b:
+        with self.say("Write P(γ) for the transport along a path γ. When transports do not commute, P(γ₂) P(γ₁), "
+                      "path one first, differs from P(γ₁) P(γ₂), path two first. Order matters.",
+                      spoken="Write P of gamma for the transport along a path, gamma. When transports do not "
+                      "commute, path one and then path two differs from path two and then path one. Order "
+                      "matters.") as b:
             self.play(Write(order), run_time=b.t(0.6))
         sph = Sphere2D(np.array([-2.6, -0.6, 0.0]), 2.0)
         start = np.array([0.6, -0.6, 0.53]) / np.linalg.norm([0.6, -0.6, 0.53])
@@ -210,8 +230,12 @@ class Chapter5(NarratedScene):
                        font_size=42).move_to((0, 1.2, 0))
         mamba = label("Mamba: diagonal transitions commute", 24, DIM).next_to(diag, DOWN, buff=0.35)
         refs = label("state tracking: Merrill et al. 2024; Grazzi et al. 2024", 16, DIM).move_to((0, -2.9, 0))
-        with self.say("In a state space model like Mamba, the transition matrices are diagonal, so they commute: "
-                      "their product does not depend on the order.") as b:
+        with self.say("In a state space model like Mamba, the transition matrices are diagonal, and diagonal "
+                      "matrices multiply entry by entry, so diag(a) diag(b) equals diag(b) diag(a): the product "
+                      "does not depend on the order.",
+                      spoken="In a state space model like Mamba, the transition matrices are diagonal, and diagonal "
+                      "matrices multiply entry by entry, so a times b equals b times a: the product does not depend "
+                      "on the order.") as b:
             self.play(Write(diag), run_time=b.t(0.45))
             self.play(FadeIn(mamba), FadeIn(refs), run_time=b.t(0.3))
         rec = label("order recorded in the transport, not in an index", 26, CONE).move_to((0, -1.2, 0))
@@ -230,8 +254,12 @@ class Chapter5(NarratedScene):
         state = VGroup(*[Square(0.6, stroke_color=CONE, stroke_width=2, fill_color=ManimColor("#3a3320"),
                                 fill_opacity=1) for _ in range(4)]).arrange_in_grid(2, 2, buff=0.05).move_to((3.0, -1.6, 0))
         sl2 = label("one Hermitian state", 20, CONE).next_to(state, DOWN, buff=0.2)
-        with self.say("And it is stateful. The closure of the carrier with itself re-enters the law as the current, "
-                      "so the state is the accumulated, transported closure, not a cache of tokens.") as b:
+        with self.say("And it is stateful. The closure, J J†, re-enters the law as the current. Carried along a "
+                      "path, it becomes P J J† P†, so the state is the accumulated, transported closure, not a cache "
+                      "of tokens.",
+                      spoken="And it is stateful. The closure, J times J dagger, re-enters the law as the current. "
+                      "Carried along a path, it becomes P, times J J dagger, times P dagger, so the state is the "
+                      "accumulated, transported closure, not a cache of tokens.") as b:
             self.play(FadeIn(cache), FadeIn(cl), run_time=b.t(0.15))
             self.play(Write(clos), run_time=b.t(0.3))
             self.play(FadeIn(acc), FadeIn(state), FadeIn(sl2), run_time=b.t(0.25))

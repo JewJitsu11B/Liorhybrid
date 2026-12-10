@@ -56,8 +56,13 @@ class Chapter3(NarratedScene):
         h1 = label("1 · transpose versus adjoint", 26, BUTTER).move_to((0, 2.7, 0))
         real = MathTex(r"\mathbb{R}:\; J^{\top} = J^{\dagger}", color=FG, font_size=44).move_to((-3.2, 1.4, 0))
         cplx = MathTex(r"\mathbb{C}:\; J^{\top} \neq J^{\dagger}", color=PINK, font_size=44).move_to((3.2, 1.4, 0))
-        with self.say("One: the transpose. Over the real numbers the transpose is the adjoint. "
-                      "Over the complex numbers they part.") as b:
+        with self.say("One: the transpose. Jᵀ flips a matrix across its diagonal. J†, the adjoint, flips it and "
+                      "also takes the complex conjugate of every entry. Over the real numbers there is nothing to "
+                      "conjugate, so the two are equal. Over the complex numbers they part.",
+                      spoken="One: the transpose. J transpose flips a matrix across its diagonal. J dagger, the "
+                      "adjoint, flips it, and also takes the complex conjugate of every entry. Over the real "
+                      "numbers there is nothing to conjugate, so the two are equal. Over the complex numbers they "
+                      "part.") as b:
             self.play(FadeIn(h1), run_time=b.t(0.2))
             self.play(Write(real), run_time=b.t(0.3))
             self.play(Write(cplx), run_time=b.t(0.3))
@@ -67,8 +72,15 @@ class Chapter3(NarratedScene):
         n1 = label("trace 0, with J not zero", 20, PINK).next_to(t1, RIGHT, buff=0.4)
         n2 = label("trace 0 only at J = 0", 20, SAGE).next_to(t2, RIGHT, buff=0.4)
         lean = label("Lean: closure_trace_ne_zero   SymPy: F1", 15, DIM).move_to((0, -2.9, 0))
-        with self.say("Multiply a complex matrix by its plain transpose, and the trace can be zero even when the "
-                      "matrix is not. With the conjugate transpose, the trace is zero only for the zero matrix.") as b:
+        with self.say("Take J with first row 1 and i, and second row zero. Times its plain transpose, the corner "
+                      "entry is 1 plus i squared, which is zero, and so is the whole product, though J is not. Times "
+                      "its adjoint, the corner entry is 1 plus i times minus i: two. With the adjoint the trace is the "
+                      "sum of the squared sizes of all the entries, so it is zero only when J is zero.",
+                      spoken="Take J with first row one and i, and second row zero. Times its plain transpose, the "
+                      "corner entry is one, plus i squared, which is zero, and so is the whole product, though J is "
+                      "not. Times its adjoint, the corner entry is one, plus i times minus i: two. With the adjoint, "
+                      "the trace is the sum of the squared sizes of all the entries, so it is zero only when J is "
+                      "zero.") as b:
             self.play(FadeIn(J), run_time=b.t(0.15))
             self.play(Write(t1), FadeIn(n1), run_time=b.t(0.3))
             self.play(Write(t2), FadeIn(n2), FadeIn(lean), run_time=b.t(0.3))
@@ -81,8 +93,12 @@ class Chapter3(NarratedScene):
                     color=BLUE, font_size=38).move_to((0, -1.2, 0)))
         arrows = VGroup(Arrow(split[0].get_bottom(), split[1].get_top(), color=DIM, buff=0.1),
                         Arrow(split[0].get_bottom(), split[2].get_top() + LEFT * 2.2, color=DIM, buff=0.1))
-        with self.say("So the transpose splits in two: the dagger for the closure, which gives Born, and the "
-                      "adjugate for the form, which gives Lorentz.") as b:
+        with self.say("So the transpose splits in two. The adjoint gives the closure, J J†, and its trace is the "
+                      "Born weight. The adjugate gives the form: J times its adjugate is the determinant of J times "
+                      "the identity, and the determinant is the Lorentz interval.",
+                      spoken="So the transpose splits in two. The adjoint gives the closure, J times J dagger, and "
+                      "its trace is the Born weight. The adjugate gives the form: J times its adjugate is the "
+                      "determinant of J, times the identity, and the determinant is the Lorentz interval.") as b:
             self.play(FadeIn(split[0]), run_time=b.t(0.15))
             self.play(Create(arrows[0]), FadeIn(split[1]), run_time=b.t(0.3))
             self.play(Create(arrows[1]), FadeIn(split[2]), run_time=b.t(0.3))
@@ -94,8 +110,10 @@ class Chapter3(NarratedScene):
                         for _ in range(8)]).arrange_in_grid(2, 4, buff=0.06).move_to((-3.0, 0.6, 0))
         jk = MathTex(r"J K^{\dagger}\in M_2(\mathbb{C}) = \mathbb{R}^8", color=FG, font_size=38).next_to(grid, UP, buff=0.3)
         sc = MathTex(r"\operatorname{Re}\operatorname{tr} J K^{\dagger}", color=BUTTER, font_size=34).next_to(grid, DOWN, buff=0.3)
-        with self.say("Two: the rest of the product. The product of two carriers has eight real components, "
-                      "and the score keeps one.") as b:
+        with self.say("Two: the rest of the product. J K† is a two by two complex matrix: eight real numbers. "
+                      "The score keeps one of them, the real part of its trace.",
+                      spoken="Two: the rest of the product. J times K dagger is a two by two complex matrix: eight "
+                      "real numbers. The score keeps one of them, the real part of its trace.") as b:
             self.play(FadeIn(h2), FadeIn(grid), FadeIn(jk), run_time=b.t(0.35))
             self.play(grid[0].animate.set_fill(BUTTER, 1), FadeIn(sc), run_time=b.t(0.3))
             self.play(*[g.animate.set_opacity(0.3) for g in grid[1:]], run_time=b.t(0.2))
@@ -106,8 +124,12 @@ class Chapter3(NarratedScene):
         bb = Arrow(o, o + vb, buff=0, color=PEACH, stroke_width=5)
         gp = MathTex(r"ab = a\cdot b + a\wedge b", color=FG, font_size=42).move_to((3.2, 2.0, 0))
         wl = label("the wedge: the plane of the pair, and its turning", 18, LAVENDER).move_to((3.0, -1.6, 0))
-        with self.say("For two vectors, the geometric product is the dot product plus the wedge: the plane of the "
-                      "pair, with its sense of turning. Attention keeps the dot and drops the wedge.") as b:
+        with self.say("For two vectors a and b, the geometric product a b is the dot product, a number, plus the "
+                      "wedge, a ∧ b: the plane the pair spans, with its sense of turning. Attention keeps the dot "
+                      "and drops the wedge.",
+                      spoken="For two vectors, a and b, the geometric product, a b, is the dot product, a number, "
+                      "plus the wedge, a wedge b: the plane the pair spans, with its sense of turning. Attention "
+                      "keeps the dot, and drops the wedge.") as b:
             self.play(Create(aa), Create(bb), Write(gp), run_time=b.t(0.3))
             self.play(FadeIn(wedge), FadeIn(wl), run_time=b.t(0.3))
             self.play(wedge.animate.set_opacity(0.08), run_time=b.t(0.2))

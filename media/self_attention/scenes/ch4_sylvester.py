@@ -53,8 +53,12 @@ class Chapter4(NarratedScene):
         l0 = label("before", 20, DIM).next_to(b0, DOWN, buff=0.5)
         l1 = label("after a change of basis on both sides", 20, DIM).next_to(b1, DOWN, buff=0.5)
         counts = label("2 positive, 3 negative, in both", 24, FG).move_to((0, -2.6, 0))
-        with self.say("Sylvester's law of inertia: change the basis on both sides of a Hermitian form at once, "
-                      "and the number of positive, negative and zero directions never changes.") as b:
+        with self.say("Sylvester's law of inertia: send a Hermitian matrix X to G X G†, for any invertible G. That "
+                      "changes the basis on both sides at once, and the number of positive, negative and zero "
+                      "directions never changes.",
+                      spoken="Sylvester's law of inertia: send a Hermitian matrix, X, to G, X, G dagger, for any "
+                      "invertible matrix G. That changes the basis on both sides at once, and the number of "
+                      "positive, negative and zero directions never changes.") as b:
             self.play(Write(law), run_time=b.t(0.2))
             self.play(FadeIn(b0), FadeIn(l0), run_time=b.t(0.2))
             self.play(ReplacementTransform(b0.copy(), b1), FadeIn(l1), run_time=b.t(0.3))
@@ -64,8 +68,12 @@ class Chapter4(NarratedScene):
                       label("congruence: keeps the signs", 22, CONE)).arrange(DOWN, buff=0.3).move_to((-3.2, 0.2, 0))
         sim = VGroup(MathTex(r"S\,X\,S^{-1}", color=DIM, font_size=48),
                      label("similarity: keeps the eigenvalues", 22, DIM)).arrange(DOWN, buff=0.3).move_to((3.2, 0.2, 0))
-        with self.say("That is a congruence, not a similarity. A similarity keeps the eigenvalues themselves. "
-                      "A congruence keeps only their signs, and the signs are what matter here.") as b:
+        with self.say("G X G† is a congruence. S X S⁻¹, with the inverse on the right, is a similarity. A "
+                      "similarity keeps the eigenvalues themselves. A congruence keeps only their signs, and the "
+                      "signs are what matter here.",
+                      spoken="G, X, G dagger is a congruence. S, X, S inverse, with the inverse on the right, is a "
+                      "similarity. A similarity keeps the eigenvalues themselves. A congruence keeps only their "
+                      "signs, and the signs are what matter here.") as b:
             self.play(FadeOut(VGroup(b0, b1, l0, l1, counts, law)), run_time=b.t(0.15))
             self.play(FadeIn(cong), FadeIn(sim), run_time=b.t(0.3))
             self.play(Create(SurroundingRectangle(cong, color=CONE, buff=0.2)), run_time=b.t(0.2))
@@ -81,9 +89,15 @@ class Chapter4(NarratedScene):
                   axis_config={"color": DIM, "stroke_width": 1.5, "include_ticks": False}).move_to((-3.2, -0.5, 0))
         xl = label("x", 22, DIM).next_to(ax.x_axis, RIGHT, buff=0.1)
         tl = label("t", 22, DIM).next_to(ax.y_axis, UP, buff=0.1)
-        with self.say("Every two by two Hermitian matrix is a point in spacetime. Half its trace is time, "
-                      "and the rest gives three directions of space. Its determinant is time squared minus "
-                      "distance squared: the Minkowski interval, with one plus sign and three minus signs.") as b:
+        with self.say("Every two by two Hermitian matrix is written with four real numbers: t + z and t − z on "
+                      "the diagonal, x − iy and x + iy off it. That is a point in spacetime: half the trace is the "
+                      "time t, and x, y and z are space. Its determinant is t² minus x², y² and z²: the Minkowski "
+                      "interval, with one plus sign and three minus signs.",
+                      spoken="Every two by two Hermitian matrix is written with four real numbers: t plus z, and t "
+                      "minus z, on the diagonal, and x minus i y, and x plus i y, off it. That is a point in "
+                      "spacetime: half the trace is the time, t, and x, y and z are space. Its determinant is t "
+                      "squared, minus x squared, minus y squared, minus z squared: the Minkowski interval, with one "
+                      "plus sign and three minus signs.") as b:
             self.play(Write(mat), run_time=b.t(0.25))
             self.play(Create(ax), FadeIn(xl), FadeIn(tl), run_time=b.t(0.2))
             self.play(Write(det), run_time=b.t(0.2))
@@ -151,8 +165,9 @@ class Chapter4(NarratedScene):
                       ).arrange(RIGHT, buff=1.6).move_to((0, 1.4, 0))
         lean = label("Lean (CalChecks): killingForm_real_rotation, killingForm_real_boost, "
                      "killingForm_real_orthogonal", 16, DIM).move_to((0, 0.1, 0))
-        with self.say("The real Killing form has three negative directions and three positive ones: the rotations "
-                      "are negative, and the boosts are positive.") as b:
+        with self.say("The real Killing form has three negative directions and three positive ones. The rotations, "
+                      "i times each Pauli matrix, give minus sixteen. The boosts, the Pauli matrices themselves, "
+                      "give plus sixteen.") as b:
             self.play(FadeIn(rot), FadeIn(rl), run_time=b.t(0.35))
             self.play(FadeIn(bst), FadeIn(bl), run_time=b.t(0.35))
             self.play(FadeIn(lean), run_time=b.t(0.15))
@@ -162,16 +177,27 @@ class Chapter4(NarratedScene):
         tags = VGroup(label("Lorentz", 20, CONE).next_to(ident[0], DOWN, buff=0.35),
                       label("Born, squared", 20, CONE).next_to(ident[2], DOWN, buff=0.35),
                       label("Killing: minus distance squared", 20, CONE).next_to(ident[4], DOWN, buff=0.85))
-        with self.say("And one identity ties the three together: the Lorentz interval is the Born reading squared, "
-                      "minus the spatial part measured by the Killing form.") as b:
+        with self.say("One identity ties the three together. The determinant of X equals a quarter of the square "
+                      "of its trace, plus one eighth of the Killing form of iX with itself. The first term is t², "
+                      "from the Born reading. The Killing term is minus the squared length of the space part.",
+                      spoken="One identity ties the three together. The determinant of X equals a quarter of the "
+                      "square of its trace, plus one eighth of the Killing form of i X with itself. The first term "
+                      "is t squared, from the Born reading. The Killing term is minus the squared length of the "
+                      "space part.") as b:
             self.play(Write(ident), run_time=b.t(0.45))
             self.play(LaggedStart(*[FadeIn(x) for x in tags], lag_ratio=0.3), run_time=b.t(0.4))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
 
         # --- attention's form, honestly
         form = MathTex(r"q\,k'^{\top} \;=\; x\, W_Q W_K^{\top}\, x'^{\top}", color=FG, font_size=48).move_to((0, 2.4, 0))
-        with self.say("Now look at attention honestly. The form it applies to its inputs is the query matrix times "
-                      "the transpose of the key matrix.") as b:
+        with self.say("Now look at attention honestly. The score of a query against a key is x W_Q, times the "
+                      "transpose of x′ W_K. That is x, times W_Q W_Kᵀ, times x′ transposed. So the form attention "
+                      "applies to its inputs is the query matrix times the transpose of the key matrix.",
+                      spoken="Now look at attention honestly. The score of a query against a key is x times the "
+                      "query matrix, times the transpose of x prime times the key matrix. That is x, times the query "
+                      "matrix times the transpose of the key matrix, times x prime transposed. So the form "
+                      "attention applies to its inputs is the query matrix times the transpose of the key "
+                      "matrix.") as b:
             self.play(Write(form), run_time=b.t(0.6))
 
         rows = VGroup()
@@ -182,9 +208,16 @@ class Chapter4(NarratedScene):
                          label(f"{p} positive, {n} negative", 20, FG)).arrange(RIGHT, buff=0.5)
             rows.add(row)
         rows.arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to((0, -0.3, 0))
-        with self.say("That form is not positive definite. It is built from two thin matrices, so its symmetric "
-                      "part has as many negative directions as positive ones: here four and four, and in a typical "
-                      "head sixty four and sixty four. By Sylvester's law, that split is the same in every basis.") as b:
+        with self.say("Call it B. Its symmetric part, half of B plus Bᵀ, is the two matrices side by side, times a "
+                      "block matrix that swaps the halves, times their transpose. The swap has as many negative "
+                      "directions as positive ones, so by Sylvester's law the symmetric part of B does too: here "
+                      "four and four, and in a typical head sixty four and sixty four. It is not positive definite, "
+                      "in any basis.",
+                      spoken="Call it B. Its symmetric part, half of B plus B transpose, is the two matrices side "
+                      "by side, times a block matrix that swaps the halves, times their transpose. The swap has as "
+                      "many negative directions as positive ones, so by Sylvester's law, the symmetric part of B "
+                      "does too: here four and four, and in a typical head sixty four and sixty four. It is not "
+                      "positive definite, in any basis.") as b:
             self.play(LaggedStart(*[FadeIn(r) for r in rows], lag_ratio=0.25), run_time=b.t(0.55))
             note = MathTex(r"B = W_Q W_K^{\top}:\;\; \tfrac12\big(B+B^{\top}\big) = \tfrac12[W_Q\;W_K]\begin{pmatrix}0&I\\I&0\end{pmatrix}[W_Q\;W_K]^{\top}"
                            r"\;\Rightarrow\;(h,h)", color=CONE, font_size=34).move_to((0, -2.75, 0))
