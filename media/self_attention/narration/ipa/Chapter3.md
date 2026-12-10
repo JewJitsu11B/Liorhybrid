@@ -13,7 +13,15 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| quaternions | /kwətˈɜːniənz/ |
+| quaternion | /kwətˈɜːniən/ |
+| biquaternions | /bˌaɪkwətˈɜːniənz/ |
+| biquaternion | /bˌaɪkwətˈɜːniən/ |
+| biquaternionic | /bˌaɪkwətˌɜːniˈɑːnɪk/ |
 | adjugate | /ˈædʒʊɡət/ |
+| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Bott | /bˈɑːt/ |
+| Clifford | /klˈɪfɚd/ |
 | wind | /wˈaɪnd/ |
 | winds | /wˈaɪndz/ |
 | winding | /wˈaɪndɪŋ/ |
@@ -77,9 +85,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˌoʊ ðə tɹænspˈoʊz splˈɪts ɪn tˈuː. ðɪ ɐdʒˈɔɪnt ɡˈɪvz ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ænd ɪts tɹˈeɪs ɪz ðə bˈɔːɹn wˈeɪt. ðɪ ˈædʒʊɡət ɡˈɪvz ðə fˈɔːɹm: dʒˈeɪ tˈaɪmz ɪts ˈædʒʊɡət ɪz ðə dɪtˈɜːmɪnənt ʌv dʒˈeɪ, tˈaɪmz ðɪ aɪdˈɛntᵻɾi, ænd ðə dɪtˈɜːmɪnənt ɪz ðə lˈɔːɹɛnts ˈɪntɚvəl./
 
-> Two: the rest of the product. Query and key are one type, as J and J are. The lift sends the query to J, and the transposed key to J dagger, so the score matrix goes to the closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one of them, the real part of the trace.
+> Two: the rest of the product. Query and key are one type, as J and J prime are, and J prime is J dagger. The lift sends the query to J, and the transposed key to J prime, which is J dagger, so the score matrix goes to the closure, J times J dagger: a Hermitian matrix with four real components. The score keeps one of them, the real part of the trace.
 
-/tˈuː: ðə ɹˈɛst ʌvðə pɹˈɑːdʌkt. kwˈiəɹi ænd kˈiː ɑːɹ wˈʌn tˈaɪp, æz dʒˈeɪ ænd dʒˈeɪ ɑːɹ. ðə lˈɪft sˈɛndz ðə kwˈiəɹi tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ mˈeɪtɹɪks ɡoʊz tə ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ: ɐ hɚmˈɪʃən mˈeɪtɹɪks wɪð fˈɔːɹ ɹˈiːəl kəmpˈoʊnənts. ðə skˈɔːɹ kˈiːps wˈʌn ʌv ðˌɛm, ðə ɹˈiːəl pˈɑːɹt ʌvðə tɹˈeɪs./
+/tˈuː: ðə ɹˈɛst ʌvðə pɹˈɑːdʌkt. kwˈiəɹi ænd kˈiː ɑːɹ wˈʌn tˈaɪp, æz dʒˈeɪ ænd dʒˈeɪ pɹˈaɪm ɑːɹ, ænd dʒˈeɪ pɹˈaɪm ɪz dʒˈeɪ dˈæɡɚ. ðə lˈɪft sˈɛndz ðə kwˈiəɹi tə dʒˈeɪ, ænd ðə tɹænspˈoʊzd kˈiː tə dʒˈeɪ pɹˈaɪm, wˌɪtʃ ɪz dʒˈeɪ dˈæɡɚ, sˌoʊ ðə skˈɔːɹ mˈeɪtɹɪks ɡoʊz tə ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ: ɐ hɚmˈɪʃən mˈeɪtɹɪks wɪð fˈɔːɹ ɹˈiːəl kəmpˈoʊnənts. ðə skˈɔːɹ kˈiːps wˈʌn ʌv ðˌɛm, ðə ɹˈiːəl pˈɑːɹt ʌvðə tɹˈeɪs./
 
 > For two vectors, a and b, the geometric product, a b, is the dot product, a number, plus the wedge, a wedge b: the plane the pair spans, with its sense of turning. Attention keeps the dot, and drops the wedge.
 
