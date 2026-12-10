@@ -1,0 +1,280 @@
+% Rigorous Curiosity -- one-sheet poster, rebuilt from source.
+% Compile:  xelatex Rigorous_Curiosity_1.tex   (run from docs/poster/)
+% Needs: fontspec, unicode-math, tikz (+tikz-cd), tcolorbox, tabularx, colortbl.
+% Fonts: Latin Modern Roman / Latin Modern Math, TeX Gyre Heros, TeX Gyre Pagella.
+% Assets in src/: poster_art.jpg (the painting, raster by nature) and
+% flowcharts.pdf (the two flowchart panels, vector).
+\documentclass{article}
+\usepackage[paperwidth=1296bp,paperheight=1400.4bp,margin=0bp]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmainfont{Latin Modern Roman}
+\setsansfont{TeX Gyre Heros}
+\setmathfont{Latin Modern Math}
+\newfontfamily\pagella{TeX Gyre Pagella}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc,shapes.geometric,shadows.blur,cd}
+\usepackage[most]{tcolorbox}
+\usepackage{tabularx,array,colortbl}
+\usepackage{multicol}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+% ---------- palette (sampled from the original sheet) ----------
+\definecolor{paper}{rgb}{0.953,0.910,0.824}
+\definecolor{cream}{rgb}{0.961,0.914,0.824}
+\definecolor{brick}{rgb}{0.663,0.208,0.184}
+\definecolor{slate}{rgb}{0.243,0.357,0.447}
+\definecolor{ink}{HTML}{1F2D52}
+\definecolor{umber}{rgb}{0.225,0.150,0.075}
+
+% ---------- helpers ----------
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\Herm}{Herm}
+\DeclareMathOperator{\sech}{sech}
+\newcommand{\Mt}{M_2(\mathbb{C})}
+\newcommand{\Cl}{C\ell(3,0)}
+\newcommand{\T}{\mathsf{T}}
+% a vector star (no font dependence)
+\newcommand{\pstar}[2][cream]{\tikz[baseline=-0.36*#2]\node[star,star points=5,star point ratio=2.618,
+  fill=#1,inner sep=0pt,minimum size=#2]{};}
+% place content with its top-left corner at (x,y) bp, y measured down from the top edge
+\newcommand{\place}[3]{\node[anchor=north west,inner sep=0pt] at
+  ($(current page.north west)+(#1bp,-#2bp)$) {#3};}
+\newsavebox{\fitbox}
+\newcommand{\fitline}[1]{\sbox{\fitbox}{#1}\ifdim\wd\fitbox>\linewidth
+  \resizebox{\linewidth}{!}{\usebox{\fitbox}}\else\makebox[\linewidth][c]{\usebox{\fitbox}}\fi}
+\newcommand{\body}{\fontsize{6.41bp}{7.75bp}\selectfont}
+\newcommand{\hd}[1]{{\sffamily\bfseries\fontsize{6.09bp}{7.3bp}\selectfont #1}}
+
+\tcbset{
+  panel/.style={enhanced, colback=cream, colframe=#1, coltitle=cream,
+    fonttitle=\sffamily\bfseries\fontsize{8.8bp}{9.6bp}\selectfont, halign title=center,
+    arc=2.2bp, boxrule=0.45bp, titlerule=0bp, toptitle=0.4bp, bottomtitle=0.4bp,
+    left=4bp, right=4bp, top=2.5bp, bottom=2.5bp, boxsep=0bp,
+    fontupper=\body, before skip=0bp, after skip=0bp,
+    before upper={\setlength{\abovedisplayskip}{3bp}\setlength{\belowdisplayskip}{3bp}%
+      \setlength{\abovedisplayshortskip}{2bp}\setlength{\belowdisplayshortskip}{3bp}}},
+}
+
+\begin{document}
+\begin{tikzpicture}[remember picture,overlay]
+
+% ---------- paper ----------
+\fill[paper] (current page.south west) rectangle (current page.north east);
+
+% ---------- left: the painting ----------
+\begin{scope}[shift={(current page.north west)}]
+  \fill[black!40,blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
+     (24.8bp,-14.7bp) rectangle (571.5bp,-729.2bp);
+  \node[anchor=north west,inner sep=0pt] at (24.8bp,-14.7bp)
+     {\includegraphics[width=546.77bp,height=714.53bp]{src/poster_art.jpg}};
+  \draw[umber,line width=0.6bp] (24.8bp,-14.7bp) rectangle (571.5bp,-729.2bp);
+
+% ---------- right: the panel frame ----------
+  \fill[cream,draw=brick,line width=0.8bp,rounded corners=2.5bp,
+        blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
+     (584.2bp,-14.7bp) rectangle (1256.2bp,-729.2bp);
+  \fill[brick,rounded corners=1.5bp] (586.4bp,-16.9bp) rectangle (1254.1bp,-60.2bp);
+\end{scope}
+
+% title band
+\place{586.4}{18.6}{\begin{minipage}{667.7bp}\centering\color{cream}
+  {\pstar{24bp}\,\pstar{24bp}\,\pstar{24bp}\hspace{6bp}%
+   \sffamily\bfseries\fontsize{26.4bp}{27bp}\selectfont FIELD-THEORETIC SELF-ATTENTION%
+   \hspace{6bp}\pstar{24bp}\,\pstar{24bp}\,\pstar{24bp}}\\[1.2bp]
+  {\sffamily\bfseries\itshape\fontsize{10.15bp}{11bp}\selectfont
+   A rather inconvenient declaration of war against fine tuning and curve fitting at the foundations of silos.}
+\end{minipage}}
+
+% ---------- ORIGIN ----------
+\place{590.7}{63.4}{\begin{tcolorbox}[panel=slate,width=659.1bp,title=ORIGIN,
+   fontupper=\fontsize{11.2bp}{14.4bp}\selectfont,top=2bp,bottom=2.5bp]
+\textbf{Definition 1 (Information).} Information := distinguishability of physical states.\par\vspace{2bp}
+\textbf{Remark 1 (Difference and observation).} To distinguish physical states is to observe a difference
+between them. Change is a difference between states along an ordered evolution; thus change is temporally
+ordered distinguishability. Observation here denotes physical distinguishability, not a required conscious
+observer.\par\vspace{2bp}
+\textbf{Definition 2 (Causality).} Causality := change in physical state, including its rate of change.
+\end{tcolorbox}}
+
+% ---------- left column ----------
+\place{590.7}{158.6}{\begin{minipage}[t]{322.9bp}
+\begin{tcolorbox}[panel=slate,title=BIQUATERNIONIC CARRIER,fontupper=\fontsize{9.23bp}{11bp}\selectfont,top=3bp,bottom=4bp]
+\[\mathbb{B}\cong\Mt\cong\Cl,\qquad e_0=1,\qquad e_j=-i\sigma_j\]
+\end{tcolorbox}\par\vspace{3.6bp}
+\begin{tcolorbox}[panel=brick,title=SOURCE CURRENT,fontupper=\fontsize{9.23bp}{11bp}\selectfont,top=1bp,bottom=1.5bp]
+\[J(x)=\sum_{a=0}^{3}Z_a(x)\,e_a,\qquad Z_a=A_a\,e^{-H_a/\tau_E}+B_a\,e^{iS_a/\hbar_{\mathrm{eff}}},\qquad A_a+B_a=1\]
+\end{tcolorbox}\par\vspace{3.6bp}
+\begin{tcolorbox}[panel=slate,title=THE CAUSAL ACCUMULATION LAW,top=1bp,
+   left=2bp,right=2bp]
+{\fontsize{9.23bp}{11bp}\selectfont\thickmuskip=3mu plus 2mu\medmuskip=2mu
+\fitline{$\displaystyle T^{\mu\nu a}{}_{\rho\sigma}(x)=\underbrace{\alpha\,J^{\mu\nu a}{}_{\rho\sigma}(x)}_{\text{present source}}
+ -(1-\alpha)\int_{J^-(x)}\underbrace{k(\tau;x,x')}_{\text{history kernel}}\;
+ \underbrace{\Pi^{\mu\nu}{}_{\rho\sigma|\zeta\beta}{}^{\gamma\delta}(x,x')}_{\text{slot coupling}}$}\par\vspace{3bp}
+\fitline{$\displaystyle\times\underbrace{P^{\zeta}{}_{\zeta'}(x,x')\,P^{\beta}{}_{\beta'}(x,x')\,P_{\gamma}{}^{\gamma'}(x,x')\,
+ P_{\delta}{}^{\delta'}(x,x')}_{\text{spacetime transport of the past to }x}
+ \times\underbrace{\Phi^{a}{}_{b}(x)\,P^{b}{}_{c'}(x,x')}_{\text{internal channel action}}\;
+ J^{\zeta'\beta'c'}{}_{\gamma'\delta'}(x')\,d^4x'.$}\par\vspace{2bp}}
+{\color{brick}\rule[2bp]{\linewidth}{0.3bp}}\par
+\textbf{One $\symbf{\alpha}$.} $\alpha=2\theta/\pi\in[0,1)\cup(1,2]$, with $\theta$ the phase angle; $\alpha=1$ is
+excluded, and Schrödinger’s equation emerges as $\alpha\to1^-$. The interpolation weight ($\alpha$ and $-(1-\alpha)$)
+and the order of the accumulation integral are one parameter: there is no second weight.
+\end{tcolorbox}\par\vspace{3.6bp}
+\begin{tcolorbox}[panel=brick,title=THE NECESSITY CHAIN,left=2bp,right=2bp,top=1bp,bottom=2bp]
+\centerline{\itshape Each element is forced by a modeling requirement.}\par\vspace{1.5bp}
+\arrayrulecolor{slate}\setlength{\arrayrulewidth}{0.35bp}\renewcommand{\arraystretch}{0.95}%
+\setlength{\tabcolsep}{2.6bp}%
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{56bp}|>{\raggedright\arraybackslash}X|%
+  >{\raggedright\arraybackslash}p{47bp}|>{\raggedright\arraybackslash}p{76bp}|}
+\hline
+\hd{REQUIREMENT} & \hd{STRUCTURE / ELEMENT} & \hd{AI ANALOGY} & \hd{ROLE}\\\hline
+Track state evolution & $J(x)$ (source current) & Transformer\-like query & Context-dependent current/query\\\hline
+Compare states at different points & $\Pi^{\mu\nu}{}_{\rho\sigma|\zeta\beta}{}^{\gamma\delta}(x,x')$ (bitensor transport)
+  & Geometric attention & Transport between states/positions\\\hline
+Comparison must respect geometry & $P^{\zeta}{}_{\zeta'}(x,x')$ (parallel propagators) & Relative positional encoding
+  & Parallel transport in curved space\\\hline
+States must live in some space & $\Phi^{a}{}_{b}(x)$, $P^{b}{}_{c'}(x,x')$ (fibre holonomy) & Latent state geometry
+  & Internal degrees of freedom\\\hline
+History must fade appropriately & $k(\tau;x,x')$ (memory kernel, proper time) & SSM-like
+  & Memory kernel, history propagation\\\hline
+Causal structure must be enforced & $J^-(x)$ (past light cone integration) & Causal attention mask
+  & Restrict to admissible past\\\hline
+ & Integration over $J^-(x)$ & Recurrent / continuous memory & Incremental state update\\\hline
+ & Symmetry and precompute & Structured models & Smaller vectors, exploit invariants\\\hline
+\end{tabularx}
+\end{tcolorbox}\par\vspace{3.6bp}
+\begin{tcolorbox}[panel=brick,title=WHAT THE LIFT ADDS,bottom=3bp]
+\textbf{What the geometric product adds.} A dot product keeps one of the four real components of $JJ^\dagger$,
+$\operatorname{Re}\tr JJ^\dagger$, and drops the wedge: the plane of the pair and the sense of turning.
+The full product keeps both, $ab=a\cdot b+a\wedge b$. It also brings the signature $(1,3)$ and its light
+cone, so causality is read from the form rather than imposed by a mask; boosts, and with them observers;
+a central $I$ with $I^2=-1$, so phase and interference; and curved transport, so holonomy.\par\vspace{1.5bp}
+\textbf{What multivectors add over vectors.} A value $v_j\in\mathbb{R}^d$ has one grade. The carrier
+$J\in\Cl$ has four: scalar (time, the Born weight), vector (space; with the scalar, a spacetime vector),
+bivector (rotation generators, read by Killing) and pseudoscalar $I$ (the phase). One object carries the
+state, its generators and its phase.
+\end{tcolorbox}
+\end{minipage}}
+
+% ---------- right column ----------
+\place{926.8}{158.6}{\begin{minipage}[t]{323.0bp}
+\begin{tcolorbox}[panel=brick,title=THE LIFT FROM SOFTMAX ATTENTION,left=2bp,right=2bp,top=0bp]
+{\fontsize{7.69bp}{9bp}\selectfont\vspace{3bp}\fitline{$\displaystyle\text{Standard self-attention on tokens }x_i\in\mathbb{R}^d\!:\quad
+  y_i=\sum_{j\le i}\operatorname{softmax}_j\!\Big(\tfrac{1}{\sqrt d}\langle W_Qx_i,W_Kx_j\rangle\Big)W_Vx_j$}\par\vspace{3bp}}
+\vspace{-3bp}
+\arrayrulecolor{black!70}\setlength{\arrayrulewidth}{0.3bp}\renewcommand{\arraystretch}{0.95}%
+\setlength{\tabcolsep}{2.6bp}%
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{86bp}|>{\raggedright\arraybackslash}X|}
+\hline
+\hd{STANDARD ATTENTION} & \hd{LIFTED (CAL)}\\\hline
+token index $i$; causal mask $j\le i$ & event $x$; causal past $J^-(x)$\\\hline
+sum over $j$ with softmax weights & integral over $J^-(x)$ with memory kernel $k(\tau;x,x')$;
+  $\alpha$ weighs the present source against the memory\\\hline
+positional encoding (RoPE) & transport $P(x,x')$, a connection; RoPE is a flat abelian connection on a line\\\hline
+value $v_j\in\mathbb{R}^d$ & carrier $J(x')\in\Mt\cong\Cl$, carried to $x$ by $P$\\\hline
+score $\langle q,k\rangle\in\mathbb{R}$ & the closure $JJ^\dagger$: the whole product, a Hermitian matrix, not only its scalar part\\\hline
+“self” & the closure re-entering the law as the context-dependent current\\\hline
+\end{tabularx}\par\vspace{2bp}
+\textbf{What a dot product keeps.} Scaled dot-product attention is this structure with five restrictions:
+one observer fixed, real entries (so the transpose stands in for the adjoint), the scalar part of the product
+kept, transport flat, weights real and convex. $Q$ and $K$ are one type, as $J$ and $J$ are; the lift sends
+$Q$ to $J$ and $K^{\T}$ to $J^\dagger$, so $QK^{\T}$ to $JJ^\dagger$.\par\vspace{1.5bp}
+\textbf{Where the nonlinearity comes from.} In attention the softmax supplies it by choice. Here it is
+forced: no equivariant linear map $\Mt\to\Herm(2)$ exists and exactly one quadratic one does, the closure
+$c(J)=JJ^\dagger$.
+\end{tcolorbox}\par\vspace{3.6bp}
+\begin{tcolorbox}[panel=slate,title=THREE READOUTS OF ONE CLOSURE,left=3bp,right=3bp,top=0bp,bottom=2bp]
+{\fontsize{9.23bp}{11bp}\selectfont\[c(J)=JJ^\dagger,\qquad\hat\varrho=\Big[\tfrac12(\symbf{1}+\symbf{v}\cdot\symbf{\sigma})\Big],\qquad
+  C=\gamma_u^{-1}\circ c=\sqrt{1-|\symbf{v}|^2}\]}
+\vspace{-6bp}
+{\centering\fontsize{9.23bp}{11bp}\selectfont
+\begin{tikzcd}[column sep={84bp,between origins},row sep={37bp,between origins},
+   every label/.append style={font=\fontsize{6.46bp}{7.5bp}\selectfont},
+   arrows={-to,line width=0.35bp},ampersand replacement=\&]
+\Mt \arrow[loop above,"G\cdot",looseness=6,min distance=12bp]
+    \arrow[loop left,"\cdot U",looseness=6,min distance=12bp]
+    \arrow[r,"c"] \arrow[d,"\hat\varrho"']
+ \& \Herm(2) \arrow[loop above,"{G(\cdot)G^\dagger=\Lambda(G)\in SO^+(1,3)}",looseness=6,min distance=12bp]
+    \arrow[r,"{2\langle-,u\rangle}"] \arrow[dl,"\cdot/\tr"' pos=0.62]
+    \arrow[dr,"\det" near start] \arrow[dd,"i\,\cdot" near end]
+    \arrow[ddl,bend left=24,"{\gamma_u^{-1}=\frac{2\sqrt{\det}}{\tr}}" pos=0.78]
+ \& \mathbb{R}\ \text{(Born)}\\
+\mathbb{H}^3\ \text{(Bloch)} \arrow[d,"{\sech d(-,u)}"'] \& \& \mathbb{R}\ \text{(Lorentz)} \arrow[d,"-1"]\\
+{[0,1]}\ \ C \& \mathfrak{u}(2) \arrow[r,"\det"'] \& \mathbb{R}\ \text{(Killing)}\\
+ \& \mathfrak{su}(2) \arrow[u,hook] \arrow[ur,"{-\frac18\kappa(A,A)}"' near end]
+\end{tikzcd}\par}
+\vspace{7bp}
+\setlength{\multicolsep}{1bp}\begin{multicols}{2}\setlength{\columnsep}{8bp}\raggedright
+\textbf{Closure.} $c(J)=JJ^\dagger$ forgets the gauge $J\mapsto JU$; every readout is read from it.\par\vspace{1.5bp}
+\textbf{Lorentz.} $\det X=t^2-|\symbf{x}|^2$: the same for every observer.\par\vspace{1.5bp}
+\textbf{Lorentz transform.} $G\in SL(2,\mathbb{C})$ acts by $X\mapsto GXG^\dagger$, a transformation in
+$SO^+(1,3)\cong SL(2,\mathbb{C})/\mathbb{Z}_2$. It keeps $\det$ and moves $\tfrac12\tr$; collinear boosts add rapidities.\par\vspace{1.5bp}
+\textbf{Born.} $\langle X,u\rangle$ needs an observer $u$; at $u=\symbf{1}$ it is $\tfrac12\tr X$, and the arrow
+$2\langle-,u\rangle$ is $\tr$. A boost changes it.\par
+\columnbreak
+\textbf{Killing.} On $\mathfrak{su}(2)$, $\det A=-\tfrac18\kappa(A,A)$: Lorentz and Killing are one determinant.\par\vspace{1.5bp}
+\textbf{One identity.} $\det X=\tfrac14(\tr X)^2+\tfrac18\kappa(iX,iX)$: Lorentz $=$ Born$^2-$ Killing.\par\vspace{1.5bp}
+\textbf{Concurrence.} $C=\dfrac{2|\det J|}{\tr JJ^\dagger}=\sqrt{1-|v|^2}=\dfrac1\gamma=\sech d_{\mathbb{H}^3}$:
+the ratio $\sqrt{\text{Lorentz}}/\text{Born}$, not a fourth readout. A boost moves the state along a geodesic of
+$\mathbb{H}^3$, so it moves $C$; a rotation does not.
+\end{multicols}
+\vspace{3bp}
+Every cell commutes. $c$ and $\det$ commute with all of $SL(2,\mathbb{C})$; $\tfrac12\tr$ and $C$ only with the
+stabilizer $SU(2)$ of the observer.
+\end{tcolorbox}
+\end{minipage}}
+
+% ---------- footer bar of the panel ----------
+\begin{scope}[shift={(current page.north west)}]
+  \fill[slate,rounded corners=1.5bp] (586.4bp,-645.9bp) rectangle (1254.1bp,-717.8bp);
+  \fill[cream,rounded corners=2bp] (593.0bp,-668.2bp) rectangle (691.1bp,-711.3bp);
+  \fill[cream,rounded corners=2bp] (975.9bp,-668.3bp) rectangle (1247.5bp,-711.2bp);
+\end{scope}
+\place{586.4}{648.6}{\makebox[667.7bp][c]{\color{cream}\pstar{10bp}\;\pstar{10bp}\;\pstar{10bp}\;
+  \sffamily\bfseries\fontsize{13.71bp}{15bp}\selectfont When failure is not an option, the ability to fail is a necessity.\;
+  \pstar{10bp}\;\pstar{10bp}\;\pstar{10bp}}}
+\place{597.5}{671.0}{\parbox{92bp}{\color{slate}\sffamily\bfseries\fontsize{10.15bp}{13.35bp}\selectfont
+  Can it be built?\\ If it can be built,\\ who controls it?}}
+\place{691.1}{678.6}{\parbox{284.8bp}{\centering\color{cream}\sffamily\bfseries\fontsize{7.61bp}{9.2bp}\selectfont
+  Distinct structures within a common algebraic medium.\\ Born readout in the rest-observer frame.}}
+\place{980.5}{671.0}{\parbox{265bp}{\color{slate}\sffamily\bfseries\fontsize{10.15bp}{13.35bp}\selectfont
+  He who controls the math, controls the knowledge.\\ He who controls the knowledge, controls the future.\\ He must be we.}}
+\node[anchor=north east,inner sep=0pt] at ($(current page.north west)+(1252.5bp,-718.6bp)$)
+  {\color{brick}\sffamily\bfseries\fontsize{8.12bp}{9bp}\selectfont © 2026 Sam Leizerman};
+
+% ---------- divider and mission band ----------
+\begin{scope}[shift={(current page.north west)}]
+  \draw[brick,line width=1.7bp] (24.5bp,-746.2bp) -- (628.8bp,-746.2bp);
+  \draw[brick,line width=1.7bp] (667.2bp,-746.2bp) -- (1271.5bp,-746.2bp);
+  \node[star,star points=5,star point ratio=2.618,fill=brick,inner sep=0pt,minimum size=17bp]
+     at (648bp,-746.2bp) {};
+\end{scope}
+\node[anchor=north,inner sep=0pt] at ($(current page.north west)+(648bp,-761.5bp)$)
+  {\begin{minipage}{1260bp}\centering\color{ink}\pagella\itshape\fontsize{20.32bp}{26.9bp}\selectfont
+  We’re flying an unrepeatable mission with eight billion souls aboard. No rescue vehicle. No backup crew. No second spacecraft.\\
+  Is it not about time that we start being tough and competent with respect to the resilience of our distributed self-governance?\\
+  And so if failure is not an option, we must assume it is an inevitability. And if it is inevitable; I want a place to fail loudly, to fail early,\\
+  to fail often, to fail safely; to fail so that we may succeed. For did we not swear, never again? The only place where I may be safe is a place we all are safe.
+  \end{minipage}};
+
+% ---------- flowcharts (vector) ----------
+\begin{scope}[shift={(current page.north west)}]
+  \fill[black!40,blur shadow={shadow blur steps=8,shadow xshift=2.5bp,shadow yshift=-2.5bp,shadow opacity=45}]
+     (24.5bp,-881.4bp) rectangle (1271.6bp,-1364.5bp);
+  \node[anchor=north west,inner sep=0pt] at (24.5bp,-881.4bp)
+     {\includegraphics[width=1247.1bp,height=483.1bp]{src/flowcharts.pdf}};
+  \draw[umber,line width=0.6bp] (24.5bp,-881.4bp) rectangle (1271.6bp,-1364.5bp);
+
+% ---------- bottom rule and nameplate ----------
+  \draw[brick,line width=1.7bp] (24.5bp,-1386.4bp) -- (501.7bp,-1386.4bp);
+  \draw[brick,line width=1.7bp] (794.3bp,-1386.4bp) -- (1271.5bp,-1386.4bp);
+  \fill[brick] (509.1bp,-1372.7bp) rectangle (786.9bp,-1400.1bp);
+  \node[inner sep=0pt] at (648bp,-1386.6bp)
+     {\color{cream}\pstar{17bp}\hspace{9bp}\pagella\bfseries\fontsize{19.4bp}{20bp}\selectfont RIGOROUS CURIOSITY};
+\end{scope}
+\end{tikzpicture}
+\end{document}
