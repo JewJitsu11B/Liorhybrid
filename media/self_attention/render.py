@@ -124,6 +124,9 @@ def main() -> None:
         finish(mp4, [(s - t0, e - t0, x) for s, e, x in cues[n0:]], CHAPTER_DIR / f"{key}.mp4")
         t0 += duration(mp4)
 
+    if len(todo) < len(CHAPTERS):
+        print("partial run: chapter files only; the joined video needs every chapter", flush=True)
+        return
     BUILD.mkdir(exist_ok=True)
     srt = OUT.with_suffix(".srt")
     write_srt(cues, srt)

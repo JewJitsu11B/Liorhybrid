@@ -127,6 +127,7 @@ class Chapter0(NarratedScene):
         h2 = label("the source current", 26, BUTTER).move_to((0, -0.7, 0))
         cur = MathTex(r"J(x)=\sum_{a=0}^{3} Z_a(x)\,e_a,\qquad Z_a = A_a\,e^{-H_a/\tau_E} + B_a\,e^{iS_a/\hbar_{\rm eff}},"
                       r"\qquad A_a+B_a=1", color=FG, font_size=40).move_to((0, -1.8, 0))
+        cur.scale_to_fit_width(min(cur.width, 13.0))
         with self.say("At each event x, the source current, J of x, has four complex components, one for each basis "
                       "element. Each component mixes a decaying part, e to the minus H over tau, with an oscillating "
                       "part, e to the i S over h bar, and the two weights add up to one.",
@@ -142,6 +143,7 @@ class Chapter0(NarratedScene):
         cal = MathTex(r"T(x)", r"=", r"\alpha\,J(x)", r"\;-\;(1-\alpha)", r"\int_{J^-(x)}", r"k(\tau;x,x')",
                       r"\,\Pi(x,x')\,", r"P^{\otimes 4}(x,x')\,", r"\Phi(x)\,P(x,x')\,", r"J(x')\,d^4x'",
                       color=FG, font_size=44).move_to((0, 1.3, 0))
+        cal.scale_to_fit_width(min(cal.width, 13.0))
         tags = VGroup(
             label("present source", 17, SAGE).next_to(cal[2], DOWN, buff=0.45),
             label("causal past", 17, BUTTER).next_to(cal[4], DOWN, buff=0.45),
@@ -177,9 +179,9 @@ class Chapter0(NarratedScene):
         self.clear_all([title])
 
         # --- necessity chain
-        h4 = label("the necessity chain: each element is forced by a modelling requirement", 24, BUTTER).move_to((0, 3.0, 0))
+        h4 = label("the necessity chain: each element is forced by a modelling requirement", 24, BUTTER).move_to((0, 2.75, 0))
         head, rows = table(CHAIN, ("requirement", "structure", "AI analogy"), [4.6, 4.6, 4.1], [FG, SAGE, BLUE],
-                           top=2.3, row_h=0.56)
+                           top=2.05, row_h=0.56)
         self.play(FadeIn(h4), FadeIn(head), run_time=0.6)
         spoken_rows = [
             "To track how a state evolves, you need a source current: in AI terms, a context-dependent query.",
@@ -198,10 +200,10 @@ class Chapter0(NarratedScene):
         self.clear_all([title])
 
         # --- the lift
-        h5 = label("the lift from softmax attention", 24, BUTTER).move_to((0, 3.0, 0))
+        h5 = label("the lift from softmax attention", 24, BUTTER).move_to((0, 2.85, 0))
         att = MathTex(r"y_i=\sum_{j\le i}\mathrm{softmax}_j\!\Big(\tfrac{1}{\sqrt d}\langle W_Q x_i,\,W_K x_j\rangle\Big)W_V x_j",
-                      color=FG, font_size=38).move_to((0, 2.2, 0))
-        head2, rows2 = table(LIFT, ("standard attention", "lifted (CAL)"), [3.9, 8.6], [DIM, FG], top=1.25, row_h=0.56)
+                      color=FG, font_size=38).move_to((0, 2.05, 0))
+        head2, rows2 = table(LIFT, ("standard attention", "lifted (CAL)"), [3.9, 8.6], [DIM, FG], top=1.1, row_h=0.54)
         with self.say("Now set standard attention beside it. Each output is a softmax-weighted sum of values, over the "
                       "tokens up to i, weighted by the scaled dot product of a query and a key.") as b:
             self.play(FadeIn(h5), Write(att), run_time=b.t(0.6))
