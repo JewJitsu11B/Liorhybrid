@@ -13,6 +13,10 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | octonion | /ɑːktˈoʊniən/ |
 | spinors | /spˈaɪnɚz/ |
 | spinor | /spˈaɪnɚ/ |
+| wind | /wˈaɪnd/ |
+| winds | /wˈaɪndz/ |
+| winding | /wˈaɪndɪŋ/ |
+| windings | /wˈaɪndɪŋz/ |
 | triality | /tɹaɪˈæləɾi/ |
 | Cartan | /kɑːɹtˈɑːn/ |
 | Coxeter | /kˈɑːksəɾɚ/ |
@@ -60,13 +64,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /fɹʌm ˈiːtʃ vˈɛktɚɹ ɪt mˌeɪks θɹˈiː: ɐ kwˈiəɹi, ɐ kˈiː, ænd ɐ vˈæljuː./
 
-> Each of the three is the token's vector multiplied by its own learned matrix: one for queries, one for keys, and one for values.
+> Each of the three is the token's row vector, x, multiplied on the right by its own learned matrix: one for the query, one for the key, and one for the value.
 
-/ˈiːtʃ əv ðə θɹˈiː ɪz ðə tˈoʊkənz vˈɛktɚ mˌʌltɪplˈaɪd baɪ ɪts ˈoʊn lˈɜːnd mˈeɪtɹɪks: wˈʌn fɔːɹ kwˈiəɹɪz, wˈʌn fɔːɹ kˈiːz, ænd wˈʌn fɔːɹ vˈæljuːz./
+/ˈiːtʃ əv ðə θɹˈiː ɪz ðə tˈoʊkənz ɹˈoʊ vˈɛktɚ, ˈɛks, mˌʌltɪplˈaɪd ɔnðə ɹˈaɪt baɪ ɪts ˈoʊn lˈɜːnd mˈeɪtɹɪks: wˈʌn fɚðə kwˈiəɹi, wˈʌn fɚðə kˈiː, ænd wˈʌn fɚðə vˈæljuː./
 
-> Each query is compared with every key by a dot product, scaled by one over the square root of the dimension.
+> The score of token i for token j is the dot product of query i with key j, divided by the square root of d, the length of these vectors.
 
-/ˈiːtʃ kwˈiəɹiʲ ɪz kəmpˈɛɹd wɪð ˈɛvɹi kˈiː baɪ ɐ dˈɑːt pɹˈɑːdʌkt, skˈeɪld baɪ wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌvðə dᵻmˈɛnʃən./
+/ðə skˈɔːɹ ʌv tˈoʊkən ˈaɪ fɔːɹ tˈoʊkən dʒˈeɪ ɪz ðə dˈɑːt pɹˈɑːdʌkt ʌv kwˈiəɹi ˈaɪ wɪð kˈiː dʒˈeɪ, dᵻvˈaɪdᵻd baɪ ðə skwˈɛɹ ɹˈuːt ʌv dˈiː, ðə lˈɛŋθ ʌv ðiːz vˈɛktɚz./
 
 > That gives a grid of scores: each row says how much one token attends to each of the others.
 
@@ -76,13 +80,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɪn ɐ lˈæŋɡwɪdʒ mˈɑːdəl ɐ tˈoʊkən mˈeɪ ˈoʊnli lˈʊk bˈækwɚd, sˌoʊ ˈɛvɹɪθˌɪŋ əbˌʌv ðə daɪˈæɡənəl ɪz mˈæskt ˈaʊt./
 
-> Soft max turns each row into weights that are positive and sum to one.
+> Soft max turns each row of scores into weights that are positive and add up to one.
 
-/sˈɔft mˈæks tˈɜːnz ˈiːtʃ ɹˈoʊ ˌɪntʊ wˈeɪts ðæt ɑːɹ pˈɑːzᵻtˌɪv ænd sˈʌm tə wˌʌn./
+/sˈɔft mˈæks tˈɜːnz ˈiːtʃ ɹˈoʊ ʌv skˈɔːɹz ˌɪntʊ wˈeɪts ðæt ɑːɹ pˈɑːzᵻtˌɪv ænd ˈæd ˈʌp tə wˌʌn./
 
-> The output for each token is the weighted sum of the values.
+> The output for token i is a weighted sum: each value, v j, times its weight, w i j, added up over every token j up to and including i.
 
-/ðɪ ˈaʊtpʊt fɔːɹ ˈiːtʃ tˈoʊkən ɪz ðə wˈeɪɾᵻd sˈʌm ʌvðə vˈæljuːz./
+/ðɪ ˈaʊtpʊt fɔːɹ tˈoʊkən ˈaɪ ɪz ɐ wˈeɪɾᵻd sˈʌm: ˈiːtʃ vˈæljuː, vˈiː dʒˈeɪ, tˈaɪmz ɪts wˈeɪt, dˈʌbəljˌuː ˈaɪ dʒˈeɪ, ˈædᵻd ˌʌp ˌoʊvɚɹ ˈɛvɹi tˈoʊkən dʒˈeɪ ˌʌp tʊ ænd ɪŋklˈuːdɪŋ ˈaɪ./
 
 > As the text grows, the keys and values are kept in a cache. The memory is a list that grows with the context.
 
@@ -92,9 +96,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /pəzˈɪʃən ˈɛntɚz θɹuː ɹˈoʊɾɚɹi ɛŋkˈoʊdɪŋ: ˈiːtʃ tˈuːdᵻmˈɛnʃənəl slˈaɪs ʌvðə kwˈiəɹi ænd ðə kˈiː ɪz ɹoʊtˈeɪɾᵻd baɪ ɐn ˈæŋɡəl pɹəpˈɔːɹʃənəl tʊ ɪts pəzˈɪʃən./
 
-> Rotations compose. Rotate the query by its position and the key by its position, and their dot product is the same as rotating only the key, by the difference of the two positions. Only that difference, the offset, survives.
+> R i is the rotation for position i. Rotate the query by R i, and the key by R j. Their dot product equals the dot product of the unrotated query, with the key rotated by j minus i alone. Only the difference of the positions, the offset, survives.
 
-/ɹoʊtˈeɪʃənz kəmpˈoʊz. ɹoʊtˈeɪt ðə kwˈiəɹi baɪ ɪts pəzˈɪʃən ænd ðə kˈiː baɪ ɪts pəzˈɪʃən, ænd ðɛɹ dˈɑːt pɹˈɑːdʌkt ɪz ðə sˈeɪm æz ɹoʊtˈeɪɾɪŋ ˈoʊnli ðə kˈiː, baɪ ðə dˈɪfɹəns ʌvðə tˈuː pəzˈɪʃənz. ˈoʊnli ðæt dˈɪfɹəns, ðɪ ˈɔfsɛt, sɚvˈaɪvz./
+/ˈɑːɹ ˈaɪ ɪz ðə ɹoʊtˈeɪʃən fɔːɹ pəzˈɪʃən ˈaɪ. ɹoʊtˈeɪt ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ. ðɛɹ dˈɑːt pɹˈɑːdʌkt ˈiːkwəlz ðə dˈɑːt pɹˈɑːdʌkt ʌvðɪ ʌnɹoʊtˈeɪɾᵻd kwˈiəɹi, wɪððə kˈiː ɹoʊtˈeɪɾᵻd baɪ dʒˈeɪ mˈaɪnəs ˈaɪ ɐlˈoʊn. ˈoʊnli ðə dˈɪfɹəns ʌvðə pəzˈɪʃənz, ðɪ ˈɔfsɛt, sɚvˈaɪvz./
 
 > Keep that identity in mind. It is a statement about transport, and we will come back to it.
 
