@@ -29,7 +29,7 @@ from numpy import ndarray
 RATE = 0.8                      # speaking rate relative to the voice's default (20% slower)
 SENTENCE_GAP = 0.3              # seconds of silence between sentences inside one utterance
 MASTER_AF = ("highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11,"
-             "aresample=48000:resampler=soxr")
+             "aresample=48000")
 MASTER_AUDIO = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
 
 # Dictionary IPA (General American) for words the phonemizer gets wrong or that must be fixed.

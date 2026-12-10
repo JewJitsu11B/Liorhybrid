@@ -85,7 +85,7 @@ def finish(src: Path, cues: list[tuple[float, float, str]], out: Path) -> None:
     write_srt(cues, srt)
     vf = (f"scale={W}:{H},pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
           f"subtitles={srt}:force_style='{STYLE}'")
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf", vf, "-c:v", "libx264",
+    run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(src), "-vf", vf, "-c:v", "libx264",
          "-pix_fmt", "yuv420p", "-crf", "20", "-af", MASTER_AF, *MASTER_AUDIO, str(out)])
     print("chapter ready:", out, flush=True)
 
@@ -133,11 +133,11 @@ def main() -> None:
     lst = BUILD / "concat.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     joined = BUILD / "joined.mkv"
-    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
+    run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "pcm_s16le", str(joined)])
     vf = (f"scale={W}:{H},pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
           f"subtitles={srt}:force_style='{STYLE}'")
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-vf", vf, "-c:v", "libx264",
+    run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(joined), "-vf", vf, "-c:v", "libx264",
          "-pix_fmt", "yuv420p", "-crf", "20", "-af", MASTER_AF, *MASTER_AUDIO, str(OUT)])
     print("wrote", OUT, "and", srt)
 
