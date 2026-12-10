@@ -60,17 +60,17 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /fɹʌm ˈiːtʃ vˈɛktɚɹ ɪt mˌeɪks θɹˈiː: ɐ kwˈiəɹi, ɐ kˈiː, ænd ɐ vˈæljuː./
 
-> q equals W Q times x, k equals W K times x, and v equals W V times x. Three learned linear maps.
+> Each of the three is the token's vector multiplied by its own learned matrix: one for queries, one for keys, and one for values.
 
-/kjˈuː ˈiːkwəlz dˈʌbəljˌuː kjˈuː tˈaɪmz ˈɛks, kˈeɪ ˈiːkwəlz dˈʌbəljˌuː kˈeɪ tˈaɪmz ˈɛks, ænd vˈiːʲ ˈiːkwəlz dˈʌbəljˌuː vˈiː tˈaɪmz ˈɛks. θɹˈiː lˈɜːnd lˈɪnɪɹ mˈæps./
+/ˈiːtʃ əv ðə θɹˈiː ɪz ðə tˈoʊkənz vˈɛktɚ mˌʌltɪplˈaɪd baɪ ɪts ˈoʊn lˈɜːnd mˈeɪtɹɪks: wˈʌn fɔːɹ kwˈiəɹɪz, wˈʌn fɔːɹ kˈiːz, ænd wˈʌn fɔːɹ vˈæljuːz./
 
 > Each query is compared with every key by a dot product, scaled by one over the square root of the dimension.
 
 /ˈiːtʃ kwˈiəɹiʲ ɪz kəmpˈɛɹd wɪð ˈɛvɹi kˈiː baɪ ɐ dˈɑːt pɹˈɑːdʌkt, skˈeɪld baɪ wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌvðə dᵻmˈɛnʃən./
 
-> That gives a grid of scores: row i says how much token i attends to token j.
+> That gives a grid of scores: each row says how much one token attends to each of the others.
 
-/ðæt ɡˈɪvz ɐ ɡɹˈɪd ʌv skˈɔːɹz: ɹˈoʊ ˈaɪ sˈɛz hˌaʊ mˈʌtʃ tˈoʊkən ˈaɪ ɐtˈɛndz tə tˈoʊkən dʒˈeɪ./
+/ðæt ɡˈɪvz ɐ ɡɹˈɪd ʌv skˈɔːɹz: ˈiːtʃ ɹˈoʊ sˈɛz hˌaʊ mˈʌtʃ wˈʌn tˈoʊkən ɐtˈɛndz tʊ ˈiːtʃ əv ðɪ ˈʌðɚz./
 
 > In a language model a token may only look backward, so everything above the diagonal is masked out.
 
@@ -80,21 +80,21 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˈɔft mˈæks tˈɜːnz ˈiːtʃ ɹˈoʊ ˌɪntʊ wˈeɪts ðæt ɑːɹ pˈɑːzᵻtˌɪv ænd sˈʌm tə wˌʌn./
 
-> The output for token i is the weighted sum of the values.
+> The output for each token is the weighted sum of the values.
 
-/ðɪʲ ˈaʊtpʊt fɔːɹ tˈoʊkən ˈaɪ ɪz ðə wˈeɪɾᵻd sˈʌm ʌvðə vˈæljuːz./
+/ðɪ ˈaʊtpʊt fɔːɹ ˈiːtʃ tˈoʊkən ɪz ðə wˈeɪɾᵻd sˈʌm ʌvðə vˈæljuːz./
 
 > As the text grows, the keys and values are kept in a cache. The memory is a list that grows with the context.
 
 /æz ðə tˈɛkst ɡɹˈoʊz, ðə kˈiːz ænd vˈæljuːz ɑːɹ kˈɛpt ɪn ɐ kˈæʃ. ðə mˈɛmɚɹiʲ ɪz ɐ lˈɪst ðæt ɡɹˈoʊz wɪððə kˈɑːntɛkst./
 
-> Position enters through rotary encoding: each two-dimensional slice of q and k is rotated by an angle proportional to its position.
+> Position enters through rotary encoding: each two-dimensional slice of the query and the key is rotated by an angle proportional to its position.
 
-/pəzˈɪʃən ˈɛntɚz θɹuː ɹˈoʊɾɚɹiʲ ɛŋkˈoʊdɪŋ: ˈiːtʃ tˈuːdᵻmˈɛnʃənəl slˈaɪs ʌv kjˈuː ænd kˈeɪ ɪz ɹoʊtˈeɪɾᵻd baɪ ɐn ˈæŋɡəl pɹəpˈɔːɹʃənəl tʊ ɪts pəzˈɪʃən./
+/pəzˈɪʃən ˈɛntɚz θɹuː ɹˈoʊɾɚɹi ɛŋkˈoʊdɪŋ: ˈiːtʃ tˈuːdᵻmˈɛnʃənəl slˈaɪs ʌvðə kwˈiəɹi ænd ðə kˈiː ɪz ɹoʊtˈeɪɾᵻd baɪ ɐn ˈæŋɡəl pɹəpˈɔːɹʃənəl tʊ ɪts pəzˈɪʃən./
 
-> Because rotations compose, the dot product of R i q with R j k equals the dot product of q with R j minus i, k. Only the offset, j minus i, survives.
+> Rotations compose. Rotate the query by its position and the key by its position, and their dot product is the same as rotating only the key, by the difference of the two positions. Only that difference, the offset, survives.
 
-/bɪkˈʌz ɹoʊtˈeɪʃənz kəmpˈoʊz, ðə dˈɑːt pɹˈɑːdʌkt ʌv ˈɑːɹ ˈaɪ kjˈuː wɪð ˈɑːɹ dʒˈeɪ kˈeɪ ˈiːkwəlz ðə dˈɑːt pɹˈɑːdʌkt ʌv kjˈuː wɪð ˈɑːɹ dʒˈeɪ mˈaɪnəs ˈaɪ, kˈeɪ. ˈoʊnli ðɪʲ ˈɔfsɛt, dʒˈeɪ mˈaɪnəs ˈaɪ, sɚvˈaɪvz./
+/ɹoʊtˈeɪʃənz kəmpˈoʊz. ɹoʊtˈeɪt ðə kwˈiəɹi baɪ ɪts pəzˈɪʃən ænd ðə kˈiː baɪ ɪts pəzˈɪʃən, ænd ðɛɹ dˈɑːt pɹˈɑːdʌkt ɪz ðə sˈeɪm æz ɹoʊtˈeɪɾɪŋ ˈoʊnli ðə kˈiː, baɪ ðə dˈɪfɹəns ʌvðə tˈuː pəzˈɪʃənz. ˈoʊnli ðæt dˈɪfɹəns, ðɪ ˈɔfsɛt, sɚvˈaɪvz./
 
 > Keep that identity in mind. It is a statement about transport, and we will come back to it.
 

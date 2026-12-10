@@ -84,9 +84,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ænd wˈʌn aɪdˈɛntᵻɾi tˈaɪz ðə θɹˈiː təɡˈɛðɚ: ðə lˈɔːɹɛnts ˈɪntɚvəl ɪz ðə bˈɔːɹn ɹˈiːdɪŋ skwˈɛɹd, mˈaɪnəs ðə spˈeɪʃəl pˈɑːɹt mˈɛʒɚd baɪ ðə kˈɪlɪŋ fˈɔːɹm./
 
-> Now look at attention honestly. The form it applies to its inputs is the transpose of the query matrix times the key matrix.
+> Now look at attention honestly. The form it applies to its inputs is the query matrix times the transpose of the key matrix.
 
-/nˈaʊ lˈʊk æɾ ɐtˈɛnʃən ˈɑːnɪstli. ðə fˈɔːɹm ɪɾ ɐplˈaɪz tʊ ɪts ˈɪnpʊts ɪz ðə tɹænspˈoʊz ʌvðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə kˈiː mˈeɪtɹɪks./
+/nˈaʊ lˈʊk æɾ ɐtˈɛnʃən ˈɑːnɪstli. ðə fˈɔːɹm ɪɾ ɐplˈaɪz tʊ ɪts ˈɪnpʊts ɪz ðə kwˈiəɹi mˈeɪtɹɪks tˈaɪmz ðə tɹænspˈoʊz ʌvðə kˈiː mˈeɪtɹɪks./
 
 > That form is not positive definite. It is built from two thin matrices, so its symmetric part has as many negative directions as positive ones: here four and four, and in a typical head sixty four and sixty four. By Sylvester's law, that split is the same in every basis.
 
