@@ -1,212 +1,212 @@
 1
-00:00:00,400 --> 00:00:02,316
+00:00:00,400 --> 00:00:02,525
 O → G₂ → F₄.
 
 2
-00:00:02,616 --> 00:00:06,133
+00:00:02,825 --> 00:00:06,296
 The exceptional chain, read as root diagrams.
 
 3
-00:00:07,433 --> 00:00:09,163
+00:00:07,596 --> 00:00:09,314
 Start with the octonions.
 
 4
-00:00:09,463 --> 00:00:16,497
+00:00:09,614 --> 00:00:16,751
 Their 8 basis units sit at the corners of a cube, each labelled by three bits, and a Fano line is any three
 
 5
-00:00:16,497 --> 00:00:18,995
+00:00:16,751 --> 00:00:19,285
 units whose bits cancel when combined.
 
 6
-00:00:19,295 --> 00:00:24,055
+00:00:19,585 --> 00:00:24,253
 Take a long root: the step from the tip of one cube axis to the tip of another.
 
 7
-00:00:24,355 --> 00:00:30,671
+00:00:24,553 --> 00:00:30,718
 Its length is √2, and it makes a 45° angle with the axis it points toward.
 
 8
-00:00:30,971 --> 00:00:39,086
+00:00:31,018 --> 00:00:39,295
 So its unit direction, projected onto that axis, has length 1/√2: the inverse of √2.
 
 9
-00:00:39,386 --> 00:00:46,387
+00:00:39,595 --> 00:00:46,805
 It is a property of the algebra, read from the past cone, where the integration of past impulse is forced.
 
 10
-00:00:46,687 --> 00:00:48,951
+00:00:47,105 --> 00:00:49,439
 This term enters the geometric channel.
 
 11
-00:00:49,251 --> 00:00:53,953
+00:00:49,739 --> 00:00:54,429
 Each Fano line through e₇ joins a unit, its complement, and e₇.
 
 12
-00:00:55,253 --> 00:00:58,353
+00:00:55,729 --> 00:00:58,968
 Now project the cube along its body diagonal.
 
 13
-00:00:58,653 --> 00:01:01,904
+00:00:59,268 --> 00:01:02,577
 The real unit and e₇ both land on the origin.
 
 14
-00:01:02,204 --> 00:01:08,297
+00:01:02,877 --> 00:01:08,898
 The three one-bit units project onto the weights of the colour triplet, and the three two-bit units onto the
 
 15
-00:01:08,297 --> 00:01:09,031
+00:01:08,898 --> 00:01:09,623
 anti-triplet.
 
 16
-00:01:09,331 --> 00:01:12,454
+00:01:09,923 --> 00:01:13,139
 These six points are the short roots of G₂.
 
 17
-00:01:12,754 --> 00:01:16,701
+00:01:13,439 --> 00:01:17,328
 The stabiliser of e₇ is SU(3): the colour group.
 
 18
-00:01:18,001 --> 00:01:19,255
+00:01:18,628 --> 00:01:19,952
 Add the long roots.
 
 19
-00:01:19,555 --> 00:01:26,761
+00:01:20,252 --> 00:01:27,555
 They are the six face diagonals perpendicular to the body diagonal, longer than the short roots by √3, and
 
 20
-00:01:26,761 --> 00:01:28,936
+00:01:27,555 --> 00:01:29,760
 together they draw the hexagram.
 
 21
-00:01:29,236 --> 00:01:32,939
+00:01:30,060 --> 00:01:33,473
 G₂ is the automorphism group of the octonions.
 
 22
-00:01:33,239 --> 00:01:38,835
+00:01:33,773 --> 00:01:39,253
 Its 14 dimensions are the gluon octet, plus a triplet and an anti-triplet.
 
 23
-00:01:39,135 --> 00:01:46,043
+00:01:39,553 --> 00:01:46,217
 Averaging over its 12 roots and 2 Cartan generators gives 1/14: the spectral channel.
 
 24
-00:01:46,343 --> 00:01:55,980
+00:01:46,517 --> 00:01:56,200
 Two mixed residuals are built here too: 1/14000, and 14√2/100.
 
 25
-00:01:56,280 --> 00:02:03,750
+00:01:56,500 --> 00:02:04,102
 By the premises, the strong CP angle, θ, is read at this rung, and it reads zero, because the volume form the
 
 26
-00:02:03,750 --> 00:02:06,218
+00:02:04,102 --> 00:02:06,612
 theta term needs is not present yet.
 
 27
-00:02:07,518 --> 00:02:11,140
+00:02:07,912 --> 00:02:11,790
 The step from G₂ to F₄ winds by π: half a turn.
 
 28
-00:02:11,440 --> 00:02:15,863
+00:02:12,090 --> 00:02:16,548
 By the premises, it is a Hodge step, and it supplies orientation only.
 
 29
-00:02:17,163 --> 00:02:21,761
+00:02:17,848 --> 00:02:22,365
 F₄ has 52 dimensions, and 48 roots in 4 dimensions.
 
 30
-00:02:22,061 --> 00:02:24,093
+00:02:22,665 --> 00:02:24,604
 The long roots form D₄.
 
 31
-00:02:24,393 --> 00:02:31,893
+00:02:24,904 --> 00:02:32,485
 The short roots are 3 copies of 8: the vector and the two spinors, three octonions related by triality.
 
 32
-00:02:32,193 --> 00:02:39,979
+00:02:32,785 --> 00:02:40,858
 Projected onto the triality-fixed plane, every root lands on the G₂ hexagram: one on each of the six tips, six
 
 33
-00:02:39,979 --> 00:02:43,872
+00:02:40,858 --> 00:02:44,894
 on each of the six inner points, and six at the centre.
 
 34
-00:02:44,172 --> 00:02:48,468
+00:02:45,194 --> 00:02:49,443
 That is 6 + 36 + 6 = 48.
 
 35
-00:02:48,768 --> 00:02:57,615
+00:02:49,743 --> 00:02:58,137
 Under G₂ and SU(2) together, the 52 dimensions split into fourteen, five copies of seven, and three.
 
 36
-00:02:57,915 --> 00:03:04,358
+00:02:58,437 --> 00:03:05,148
 The short roots, together with two Cartan zeros, give the 26 of the exceptional Jordan algebra.
 
 37
-00:03:04,658 --> 00:03:09,813
+00:03:05,448 --> 00:03:10,289
 Add the identity, and that is 27: the geometric term in D(IR).
 
 38
-00:03:11,113 --> 00:03:16,965
+00:03:11,589 --> 00:03:17,348
 Now rotate the projection plane in 4 dimensions, onto the Coxeter plane of F₄.
 
 39
-00:03:17,265 --> 00:03:23,592
+00:03:17,648 --> 00:03:24,184
 The hexagram opens into 12-fold symmetry, and the grid lines are the edges of two 24-cells.
 
 40
-00:03:24,892 --> 00:03:34,006
+00:03:25,484 --> 00:03:34,505
 √2 appears again, now as the length ratio of the long and short roots of F₄, which meet at 45°.
 
 41
-00:03:34,306 --> 00:03:39,275
+00:03:34,805 --> 00:03:39,821
 The next step, F₄ to E₆, winds by 2π: a full turn.
 
 42
-00:03:40,575 --> 00:03:42,560
+00:03:41,121 --> 00:03:43,211
 The three readouts follow the chain.
 
 43
-00:03:42,860 --> 00:03:53,105
+00:03:43,511 --> 00:03:53,712
 The inverse fine-structure constant at zero energy runs forward along it, and its residuals add: 133 + 4 +
 
 44
-00:03:53,105 --> 00:03:53,878
+00:03:53,712 --> 00:03:54,482
 1/D(IR).
 
 45
-00:03:54,178 --> 00:04:02,328
+00:03:54,782 --> 00:04:02,421
 That gives 137.036, and the full digits on screen agree with the measured value within its uncertainty.
 
 46
-00:04:02,628 --> 00:04:14,981
+00:04:02,721 --> 00:04:15,179
 At the Z mass the path runs backward, from E₈ to G₂, and the residuals subtract: 128 − 1/14 − 1/14000.
 
 47
-00:04:15,281 --> 00:04:22,329
+00:04:15,479 --> 00:04:22,503
 That gives about 127.93, within a fifth of a standard deviation of the measured value.
 
 48
-00:04:22,629 --> 00:04:31,212
+00:04:22,803 --> 00:04:31,669
 The Higgs mass is read at the coset of E₇ by E₆: the electroweak scale times 28/55, with a G₂ residual
 
 49
-00:04:31,212 --> 00:04:32,137
+00:04:31,669 --> 00:04:32,625
 subtracted.
 
 50
-00:04:32,437 --> 00:04:40,402
+00:04:32,925 --> 00:04:40,855
 That gives 125.15 GeV, within half a standard deviation of the measured value.
 
 51
-00:04:40,702 --> 00:04:46,797
+00:04:41,155 --> 00:04:47,343
 By the premises, the strong CP angle stays zero, fixed at G₂ and carried forward.
 
 52
-00:04:47,097 --> 00:04:55,768
+00:04:47,643 --> 00:04:56,089
 With the quark masses as static positive readings, the physical angle, θ̄, is zero, and the quark mixing phase
 
 53
-00:04:55,768 --> 00:04:56,478
+00:04:56,089 --> 00:04:56,780
 survives.
 
