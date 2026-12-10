@@ -158,6 +158,7 @@ class Narrator:
         if pos < len(text):
             parts.append(self._espeak(text[pos:]))
         ipa = " ".join(p for p in parts if p)
+        ipa = ipa.replace("ʲ", "")          # espeak's linking glide between letter names garbles them
         ipa = re.sub(r"\s+([,.;:?!])", r"\1", ipa)
         return re.sub(r"\s+", " ", ipa).strip()
 

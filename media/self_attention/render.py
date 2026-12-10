@@ -26,6 +26,8 @@ W, H, CAP_H, FPS = 1920, 1080, 120, 30
 # (key, scene file, scene class) in video order; later chapters are added as they are built
 CHAPTERS: list[tuple[str, str, str]] = [
     ("ch1", "scenes/ch1_attention.py", "Chapter1"),
+    ("ch4", "scenes/ch4_sylvester.py", "Chapter4"),
+    ("ch5", "scenes/ch5_holonomy.py", "Chapter5"),
 ]
 
 

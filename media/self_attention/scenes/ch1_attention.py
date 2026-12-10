@@ -70,9 +70,8 @@ class Chapter1(NarratedScene):
             self.play(FadeIn(keys), run_time=b.t(0.3))
 
         eq = MathTex(r"q = W_Q\,x,\quad k = W_K\,x,\quad v = W_V\,x", color=FG, font_size=40).move_to((3.6, 2.6, 0))
-        with self.say("q = W_Q x, k = W_K x, v = W_V x. Three learned linear maps.",
-                      spoken="q equals W Q times x, k equals W K times x, and v equals W V times x. "
-                             "Three learned linear maps.") as b:
+        with self.say("Each of the three is the token's vector multiplied by its own learned matrix: "
+                      "one for queries, one for keys, and one for values.") as b:
             self.play(Write(eq), run_time=b.t(0.7))
 
         # --- score grid
@@ -95,7 +94,7 @@ class Chapter1(NarratedScene):
             self.play(FadeIn(rows), FadeIn(colsl), run_time=b.t(0.2))
             self.play(LaggedStart(*[FadeIn(c, scale=0.6) for c in grid], lag_ratio=0.02), run_time=b.t(0.45))
 
-        with self.say("That gives a grid of scores: row i says how much token i attends to token j.") as b:
+        with self.say("That gives a grid of scores: each row says how much one token attends to each of the others.") as b:
             row_box = SurroundingRectangle(VGroup(*grid[3 * n:4 * n]), color=C_Q, buff=0.03)
             self.play(Create(row_box), run_time=b.t(0.3))
             self.play(Indicate(rows[3], color=C_Q), run_time=b.t(0.3))
@@ -128,7 +127,7 @@ class Chapter1(NarratedScene):
         i0 = n - 1
         out = column(r["out"][i0], 0.22, C_V).move_to((-2.5, -3.1, 0))
         ylab = MathTex(r"y_i=\sum_{j\le i} w_{ij}\,v_j", color=FG, font_size=38).move_to((4.4, -2.75, 0))
-        with self.say("The output for token i is the weighted sum of the values.") as b:
+        with self.say("The output for each token is the weighted sum of the values.") as b:
             hl = SurroundingRectangle(VGroup(*grid[i0 * n:(i0 + 1) * n]), color=C_V, buff=0.03)
             self.play(Create(hl), FadeOut(dot), FadeOut(keys), FadeIn(ylab), run_time=b.t(0.3))
             arrows = VGroup(*[Arrow(qkv[j][2].get_bottom(), out.get_top(), buff=0.08, color=C_V,
@@ -169,8 +168,8 @@ class Chapter1(NarratedScene):
             return Arrow(o, plane.c2p(*v), buff=0, color=c, stroke_width=5)
 
         aq, ak = arrow(qv, C_Q), arrow(kv, C_K)
-        with self.say("Position enters through rotary encoding: each two-dimensional slice of q and k is rotated by "
-                      "an angle proportional to its position.") as b:
+        with self.say("Position enters through rotary encoding: each two-dimensional slice of the query and the key "
+                      "is rotated by an angle proportional to its position.") as b:
             self.play(Create(plane), run_time=b.t(0.2))
             self.play(GrowArrow(aq), GrowArrow(ak), run_time=b.t(0.2))
             i_pos, j_pos = 2, 5
@@ -182,9 +181,9 @@ class Chapter1(NarratedScene):
 
         ident = MathTex(r"\langle R_i\,q,\;R_j\,k\rangle \;=\; \langle q,\;R_{j-i}\,k\rangle",
                         color=FG, font_size=46).move_to((2.9, 1.6, 0))
-        with self.say("Because rotations compose, ⟨Rᵢq, Rⱼk⟩ = ⟨q, Rⱼ₋ᵢk⟩. Only the offset j − i survives.",
-                      spoken="Because rotations compose, the dot product of R i q with R j k equals the dot product of "
-                             "q with R j minus i, k. Only the offset, j minus i, survives.") as b:
+        with self.say("Rotations compose. Rotate the query by its position and the key by its position, and their "
+                      "dot product is the same as rotating only the key, by the difference of the two positions. "
+                      "Only that difference, the offset, survives.") as b:
             self.play(Write(ident), run_time=b.t(0.35))
             shift = 3
             self.play(Transform(aq, arrow(rot(qv, (i_pos + shift) * th), C_Q)),

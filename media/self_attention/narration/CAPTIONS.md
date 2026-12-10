@@ -9,15 +9,15 @@ exceptional-chain video.
 
 - A transformer reads text as a sequence of tokens, and each token becomes a vector.
 - From each vector it makes three: a query, a key, and a value.
-- q = W_Q x, k = W_K x, v = W_V x. Three learned linear maps.
+- Each of the three is the token's vector multiplied by its own learned matrix: one for queries, one for keys, and one for values.
 - Each query is compared with every key by a dot product, scaled by one over the square root of the dimension.
-- That gives a grid of scores: row i says how much token i attends to token j.
+- That gives a grid of scores: each row says how much one token attends to each of the others.
 - In a language model a token may only look backward, so everything above the diagonal is masked out.
 - Softmax turns each row into weights that are positive and sum to one.
-- The output for token i is the weighted sum of the values.
+- The output for each token is the weighted sum of the values.
 - As the text grows, the keys and values are kept in a cache. The memory is a list that grows with the context.
-- Position enters through rotary encoding: each two-dimensional slice of q and k is rotated by an angle proportional to its position.
-- Because rotations compose, ⟨R_i q, R_j k⟩ = ⟨q, R_{j−i} k⟩. Only the offset j − i survives.
+- Position enters through rotary encoding: each two-dimensional slice of the query and the key is rotated by an angle proportional to its position.
+- Rotations compose. Rotate the query by its position and the key by its position, and their dot product is the same as rotating only the key, by the difference of the two positions. Only that difference, the offset, survives.
 - Keep that identity in mind. It is a statement about transport, and we will come back to it.
 
 ## Chapter 2. The map of architectures

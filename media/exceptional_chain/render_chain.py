@@ -486,42 +486,49 @@ def frame(t):
 ORDER = ["title", "cube", "fold", "g2", "step", "f4in", "spread", "hold", "coda"]
 NARR = dict(
 title="O, to G two, to F four. The exceptional chain, read as root diagrams.",
-cube="Start with the octonions. Their eight basis units are the corners of a cube, labelled by three bits, "
-     "and a Fano line is any three units whose bits cancel. "
-     "The long root, epsilon one minus epsilon two, has length root two, and meets the cube axis at forty five degrees. "
-     "The unit direction projects onto that axis as one over root two: the inverse of root two. "
+cube="Start with the octonions. Their eight basis units sit at the corners of a cube, each labelled by three bits, "
+     "and a Fano line is any three units whose bits cancel when combined. "
+     "Take a long root: the step from the tip of one cube axis to the tip of another. "
+     "Its length is the square root of two, and it makes a forty five degree angle with the axis it points toward. "
+     "So its unit direction, projected onto that axis, has length one over the square root of two: the inverse of the square root of two. "
      "It is a property of the algebra, read from the past cone, where the integration of past impulse is forced. "
      "This term enters the geometric channel. "
      "Each Fano line through e seven joins a unit, its complement, and e seven.",
 fold="Now project the cube along its body diagonal. The real unit and e seven both land on the origin. "
      "The three one-bit units project onto the weights of the colour triplet, and the three two-bit units onto the anti-triplet. "
-     "These six points are the short roots of G two. The stabiliser of e seven is S U three, colour.",
-g2="Add the long roots. They are the six face diagonals perpendicular to the body diagonal, root three times longer than the short roots, "
-   "and together they draw the hexagram. G two is the automorphism group of the octonions. "
+     "These six points are the short roots of G two. The stabiliser of e seven is S U three: the colour group.",
+g2="Add the long roots. They are the six face diagonals perpendicular to the body diagonal, "
+   "longer than the short roots by the square root of three, and together they draw the hexagram. "
+   "G two is the automorphism group of the octonions. "
    "Its fourteen dimensions are the gluon octet, plus a triplet and an anti-triplet. "
-   "Averaging over its twelve roots and two Cartan generators gives one over fourteen: the spectral channel. "
-   "The mixed residuals, one over fourteen thousand, and fourteen root two over one hundred, are built here too. "
-   "By the premises, theta Q C D is read at this rung, and it reads zero, because the volume form the theta term needs is not present yet.",
-step="The step from G two to F four winds one pi. By the premises, it is a Hodge step, and it supplies orientation only.",
+   "Averaging over its twelve roots and two Cartan generators gives one fourteenth: the spectral channel. "
+   "Two mixed residuals are built here too: one part in fourteen thousand, and fourteen times the square root of two, divided by one hundred. "
+   "By the premises, the strong CP angle, theta, is read at this rung, and it reads zero, because the volume form the theta term needs is not present yet.",
+step="The step from G two to F four winds by pi: half a turn. By the premises, it is a Hodge step, and it supplies orientation only.",
 f4in="F four has fifty two dimensions, and forty eight roots in four dimensions. The long roots form D four. "
      "The short roots are three copies of eight: the vector and the two spinors, three octonions related by triality. "
-     "Projected onto the triality-fixed plane, every root lands on the G two hexagram. Six, plus thirty six, plus six. "
-     "Under G two times S U two, fifty two splits as fourteen, plus five sevens, plus three. "
-     "The short roots, with two Cartan zeros, are the twenty six of the exceptional Jordan algebra. "
-     "With the identity, that is twenty seven, the geometric term in D I R.",
+     "Projected onto the triality-fixed plane, every root lands on the G two hexagram: "
+     "one on each of the six tips, six on each of the six inner points, and six at the centre. "
+     "That is six, plus thirty six, plus six: all forty eight. "
+     "Under G two and S U two together, the fifty two dimensions split into fourteen, five copies of seven, and three. "
+     "The short roots, together with two Cartan zeros, give the twenty six of the exceptional Jordan algebra. "
+     "Add the identity, and that is twenty seven: the geometric term in D I R.",
 spread="Now rotate the projection plane in four dimensions, onto the Coxeter plane of F four. "
        "The hexagram opens into twelve-fold symmetry, and the grid lines are the edges of two twenty-four-cells.",
-hold="Root two appears again, now as a ratio between two roots of F four, at forty five degrees. "
-     "The next step, F four to E six, winds two pi.",
-coda="The three readouts follow the chain. The fine-structure constant at zero energy runs forward, and its residuals add: "
-     "one hundred thirty three, plus four, plus one over D I R. "
-     "That gives one thirty seven point zero three five nine nine nine one seven eight. "
-     "At the Z mass the path runs backward, from E eight to G two, and the residuals subtract, "
-     "giving one twenty seven point nine two eight five. "
-     "The Higgs mass is read at the E seven over E six coset, with a G two residual subtracted: "
-     "one twenty five point one five G E V. "
-     "By the premises, theta Q C D stays zero, fixed at G two and carried forward. "
-     "With the quark masses as static positive readings, theta bar is zero, and the C K M phase survives.",
+hold="The square root of two appears again, now as the length ratio of the long and short roots of F four, "
+     "which meet at forty five degrees. "
+     "The next step, F four to E six, winds by two pi: a full turn.",
+coda="The three readouts follow the chain. The inverse fine-structure constant at zero energy runs forward along it, "
+     "and its residuals add: one hundred thirty three, plus four, plus one over D I R. "
+     "That gives one hundred thirty seven point zero three six, and the full digits on screen agree with the measured value within its uncertainty. "
+     "At the Z mass the path runs backward, from E eight to G two, and the residuals subtract: "
+     "one hundred twenty eight, minus one fourteenth, minus one part in fourteen thousand. "
+     "That gives about one hundred twenty seven point nine three, within a fifth of a standard deviation of the measured value. "
+     "The Higgs mass is read at the coset of E seven by E six: the electroweak scale times twenty eight fifty-fifths, "
+     "with a G two residual subtracted. "
+     "That gives one hundred twenty five point one five giga electron volts, within half a standard deviation of the measured value. "
+     "By the premises, the strong CP angle stays zero, fixed at G two and carried forward. "
+     "With the quark masses as static positive readings, the physical angle, theta bar, is zero, and the quark mixing phase survives.",
 )
 import os as _os
 sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
@@ -535,6 +542,17 @@ SECTION_NAMES = {"title": "Title", "cube": "The cube and the octonions", "fold":
 
 # spoken form -> caption form (applied in order)
 CAPTION_SUBS = [
+    ("one hundred thirty seven point zero three six", "137.036"),
+    ("one hundred twenty seven point nine three", "127.93"),
+    ("one hundred twenty five point one five giga electron volts", "125.15 GeV"),
+    ("one hundred twenty eight, minus one fourteenth, minus one part in fourteen thousand", "128 \u2212 1/14 \u2212 1/14000"),
+    ("fourteen times the square root of two, divided by one hundred", "14\u221a2/100"),
+    ("one over the square root of two", "1/\u221a2"), ("the square root of three", "\u221a3"),
+    ("the square root of two", "\u221a2"), ("The square root of two", "\u221a2"),
+    ("one part in fourteen thousand", "1/14000"), ("one fourteenth", "1/14"),
+    ("twenty eight fifty-fifths", "28/55"), ("by two pi", "by 2\u03c0"), ("by pi", "by \u03c0"),
+    ("six, plus thirty six, plus six: all forty eight", "6 + 36 + 6 = 48"),
+    ("forty five degree angle", "45\u00b0 angle"), ("theta bar", "\u03b8\u0304"), ("theta,", "\u03b8,"),
     ("O, to G two, to F four.", "O \u2192 G\u2082 \u2192 F\u2084."),
     ("Le-khah-yim", "L\u2019chaim"), ("Meer velln zay eeber-lebn", "Mir veln zey iberlebn"),
     ("one hundred thirty three, plus four, plus one over D I R", "133 + 4 + 1/D(IR)"),
