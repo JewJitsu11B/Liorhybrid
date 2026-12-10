@@ -48,6 +48,7 @@ import os
 import sys
 
 import numpy as np
+from jaxtyping import Float, Inexact, Int
 
 ALPHAS = [0.0, 0.5, 1.5, 2.0]
 LABELS = ["a=0", "a=0.5", "a=1.5", "a=2", "ref"]
@@ -66,7 +67,7 @@ GNAMES = list(GAMES)
 A = np.array([GAMES[g] for g in GNAMES], dtype=float)          # (4 games, 2 players, 2, 2)
 
 
-def kernel_weights(alpha, n):
+def kernel_weights(alpha: float, n: int) -> Float[np.ndarray, " n"]:
     """w_j = int_j^{j+1} tau^(alpha-1)/Gamma(alpha) dtau, j = 0..n-1 (alpha = 0: delta at j = 0)."""
     j = np.arange(n, dtype=float)
     if alpha == 0.0:
@@ -76,7 +77,21 @@ def kernel_weights(alpha, n):
     return ((j + 1) ** alpha - j ** alpha) / math.gamma(alpha + 1)
 
 
-def run(p0, n_rounds=N_ROUNDS, beta=BETA):
+def cal_memory(
+    alpha: float,
+    w: Float[np.ndarray, " lag"],
+    hist: Inexact[np.ndarray, "lag batch 2 2"],
+) -> Inexact[np.ndarray, "batch 2 2"]:
+    """The law on one window: T = alpha J(t) - (1 - alpha) sum_j w_j J(t - j); hist[0] is J(t).
+
+    Shapes: lag = rounds of history (the kernel and the history must agree), batch = runs,
+    then 2 players x 2 actions.  Real (payoff) or complex (carrier) sources both go through.
+    """
+    return alpha * hist[0] - (1.0 - alpha) * np.tensordot(w, hist, axes=(0, 0))
+
+
+def run(p0: Float[np.ndarray, "starts"] | Float[np.ndarray, "starts 2"],
+        n_rounds: int = N_ROUNDS, beta: float = BETA) -> dict[str, np.ndarray]:
     """Play all games x all alphas (+ ref) x all starts at once.
 
     p0: array (S,) of symmetric starting cooperation probabilities, or (S, 2).
@@ -87,8 +102,6 @@ def run(p0, n_rounds=N_ROUNDS, beta=BETA):
         p0 = np.stack([p0, p0], axis=-1)
     K, G, S = len(LABELS), len(GNAMES), p0.shape[0]
     W = np.stack([kernel_weights(a, n_rounds) for a in ALPHAS])            # (4, N)
-    a_coef = np.array(ALPHAS)[:, None, None, None, None]
-    e_coef = (1.0 - np.array(ALPHAS))[:, None, None, None, None]
 
     p = np.broadcast_to(p0, (K, G, S, 2)).copy()
     R = np.full((K, G, S, 2), R0)
@@ -104,10 +117,10 @@ def run(p0, n_rounds=N_ROUNDS, beta=BETA):
         J = np.einsum("gpij,kgspj->kgspi", A, qv)                          # (K,G,S,2 players,2 actions)
         J_hist[t] = J
         # memory: (I^a J)(t) = sum_j w_j J(t-j), all 4 orders at once
-        past = J_hist[t::-1, :4]                                           # (t+1, 4, G, S, 2, 2), lag 0 first
-        mem = np.einsum("kl,lkgspi->kgspi", W[:, :t + 1], past)
         T = np.empty_like(J)
-        T[:4] = a_coef * J[:4] - e_coef * mem
+        for i, a in enumerate(ALPHAS):                                     # lag 0 first
+            past = J_hist[t::-1, i].reshape(t + 1, G * S, 2, 2)
+            T[i] = cal_memory(a, W[i, :t + 1], past).reshape(G, S, 2, 2)
         T[4] = J[4]                                                        # memoryless reference
         d = T[..., 0] - T[..., 1]
         dT[t] = d
@@ -120,7 +133,8 @@ def run(p0, n_rounds=N_ROUNDS, beta=BETA):
     return dict(P=P, R=Rh, dT=dT, dead_at=dead_at)
 
 
-def classify(P, dT):
+def classify(P: Float[np.ndarray, "t1 kern games starts 2"],
+             dT: Float[np.ndarray, "t kern games starts 2"]) -> tuple[np.ndarray, Int[np.ndarray, "kern games starts"]]:
     """End state over the last third: 'C' mutual coop, 'D' mutual defect, 'X' mixed/asymmetric, '~' cycling."""
     tail = P[-N_ROUNDS // 3:]
     flips = (np.diff(np.sign(dT[-N_ROUNDS // 3:]), axis=0) != 0).sum(axis=0).max(axis=-1)

@@ -45,9 +45,10 @@ import sys
 import time
 
 import numpy as np
+from jaxtyping import Complex, Float, Inexact, Int
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cal_memory_games import ALPHAS, GAMES, GNAMES, kernel_weights  # noqa: E402
+from cal_memory_games import ALPHAS, GAMES, GNAMES, cal_memory, kernel_weights  # noqa: E402
 
 LABELS = ["a=0", "a=0.5", "a=1.5", "a=2", "ref"]
 READOUTS = ["lin", "bornE", "bornEP"]
@@ -57,7 +58,15 @@ A = np.array([GAMES[g] for g in GNAMES], dtype=float)
 PTYPES = ["none", "rumor-", "rumor+", "cost", "subsidy"]
 
 
-def run(cond, n=N):
+def born_readout(T: Complex[np.ndarray, "batch 2 2"]) -> Float[np.ndarray, "batch 2"]:
+    """p_C = |T_C|^2 / (|T_C|^2 + |T_D|^2) per player; 1/2 where both vanish."""
+    mc, md = np.abs(T[..., 0]) ** 2, np.abs(T[..., 1]) ** 2
+    tot = mc + md
+    return np.where(tot > 0, mc / np.where(tot > 0, tot, 1.0), 0.5)
+
+
+def run(cond: dict[str, np.ndarray], n: int = N) -> tuple[
+        Float[np.ndarray, "n1 batch 2"], Float[np.ndarray, "n1 batch 2"], Int[np.ndarray, "batch 2"]]:
     """cond: dict of equal-length arrays: k (kernel 0..4), g (game), ro (readout 0..2), p0 (B,2),
     kappa, ptype (0..4), t0, L.  Returns P (n+1,B,2), R (n+1,B,2), dead (B,2)."""
     k, g, ro = cond["k"], cond["g"], cond["ro"]
@@ -100,8 +109,7 @@ def run(cond, n=N):
         for i, idx in enumerate(groups):
             if len(idx) == 0:
                 continue
-            mem = np.tensordot(W[i, :t + 1], Jh[t::-1][:, idx], axes=(0, 0))
-            T[idx] = ALPHAS[i] * J[idx] - (1 - ALPHAS[i]) * mem
+            T[idx] = cal_memory(ALPHAS[i], W[i, :t + 1], Jh[t::-1][:, idx])
         R = R + p * u_true[..., 0] + (1 - p) * u_true[..., 1]
         newly = (R <= 0) & (dead < 0)
         dead[newly] = t + 1
@@ -109,9 +117,7 @@ def run(cond, n=N):
         dl = (T[lin, :, 0] - T[lin, :, 1]).real
         pn[lin] = 1.0 / (1.0 + np.exp(-np.clip(BETA * dl, -60, 60)))
         bo = ~lin
-        mc, md = np.abs(T[bo, :, 0]) ** 2, np.abs(T[bo, :, 1]) ** 2
-        tot = mc + md
-        pn[bo] = np.where(tot > 0, mc / np.where(tot > 0, tot, 1.0), 0.5)
+        pn[bo] = born_readout(T[bo])
         p = pn
         P[t + 1] = p
         Rh[t + 1] = R

@@ -21,6 +21,8 @@ dependencies = [
     "torch==2.10.0+cu130",
     "scipy>=1.14.0",
     "matplotlib>=3.9.0",
+    "numpy>=2.0",
+    "jaxtyping>=0.3.0",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +31,8 @@ dev = [
     "pytest-cov>=5.0.0",
     "ruff>=0.6.0",
     "mypy>=1.11.0",
+    "beartype>=0.20.0",
+    "sympy>=1.13",
 ]
 full = [
     "transformers>=4.45.0",

@@ -12,12 +12,23 @@ try: import usage_tracker; usage_tracker.track(__file__)
 except: pass
 
 import torch
-from typing import List, Union
+from torch import Tensor
+from collections.abc import Sequence
+from typing import Union
 from collections import deque
 import math
 
+from jaxtyping import Float, Inexact
 
-def fractional_kernel_weights(alpha: float, n_steps: int, dt: float) -> torch.Tensor:
+# Shapes: a field state is (N_x, N_y, D, D), written "nx ny d d"; the history is a sequence of
+# them, oldest first.  These annotations are free at run time; tests/test_typed_kernels.py wraps
+# the functions with jaxtyping + beartype so that shapes, dtypes and types are checked there.
+# Limit: beartype checks ONE randomly chosen element of a sequence, so a history whose states
+# disagree in shape is not reliably caught by the type layer (torch.stack still raises on it).
+FieldState = Inexact[Tensor, "nx ny d d"]
+
+
+def fractional_kernel_weights(alpha: float, n_steps: int, dt: float) -> Float[Tensor, " n_steps"]:
     """
     Compute Grünwald-Letnikov weights for fractional derivative.
 
@@ -59,11 +70,11 @@ def fractional_kernel_weights(alpha: float, n_steps: int, dt: float) -> torch.Te
 
 
 def fractional_memory_term(
-    history: Union[List[torch.Tensor], deque],
+    history: Union[Sequence[FieldState], "deque[FieldState]"],
     alpha: float,
-    lambda_F: float,
+    lambda_F: Union[float, Tensor],
     dt: float
-) -> torch.Tensor:
+) -> FieldState:
     """
     Compute fractional memory damping term.
 
@@ -118,7 +129,7 @@ def fractional_memory_term(
 
     # Stack history into single tensor: (n_steps, N_x, N_y, D, D)
     # Convert deque to list if necessary
-    history_list = list(history) if isinstance(history, deque) else history
+    history_list = list(history)
     history_stack = torch.stack(history_list, dim=0)
 
     # Reshape weights for broadcasting: (n_steps, 1, 1, 1, 1)
@@ -134,11 +145,11 @@ def fractional_memory_term(
 
 
 def fractional_memory_weight(
-    history: Union[List[torch.Tensor], deque],
-    alpha: Union[float, torch.Tensor],
-    lambda_F: float,
+    history: Union[Sequence[FieldState], "deque[FieldState]"],
+    alpha: Union[float, Tensor],
+    lambda_F: Union[float, Tensor],
     dt: float
-) -> torch.Tensor:
+) -> Union[float, Float[Tensor, ""]]:
     """
     Compute memory weight coefficient for gradient modulation.
 
@@ -213,10 +224,10 @@ def fractional_memory_weight(
 
 
 def update_history_buffer(
-    history: List[torch.Tensor],
-    new_state: torch.Tensor,
+    history: list[FieldState],
+    new_state: FieldState,
     max_history: int
-) -> List[torch.Tensor]:
+) -> list[FieldState]:
     """
     Maintain fixed-size history buffer for memory computation.
 
