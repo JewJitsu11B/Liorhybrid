@@ -1,0 +1,204 @@
+beta = 5.0 (lin), tau_E = 0.4 (born: memoryless logit beta = 5), hbar = 2.0
+
+[sections 1-2: 1980 runs x 1000 rounds in 60 s]
+
+1. Readouts, kappa = 0.  End state per start p0 = 0, 0.1, ..., 1  (C coop, D defect, X mixed/asymmetric, ~ cycling; lowercase = someone exhausted)
+   readout lin
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   ~~~~~~~~~~~   ~~~~~~~~~~~   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   ~~~~~~~~~~~   ~~~~~~~~~~~   dddddddCCCC   dddddddCCCC   dddddddCCCC
+     G3 cost 4 on C   CCCCCCCCCCC   CCCCCCCCCCC   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   xxxxxxxxxxx   xxxxxxxxxxx   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+   readout bornE
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   dddddddCCCC   dddddddCCCC   dddddddCCCC   dddddddCCCC   dddddddCCCC
+     G3 cost 4 on C   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   DDDDDDDDDDD   DDDDDDDDddx   DDDDDDDDdxx   DDDDDDDDdxx   DDDDDDDDDDD
+   readout bornEP
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   xxxxxxxxxxC   ~~~~c~cccCC   CCCCCCCCCCC   xxdddddxxCC   xxxxxxxxxxC
+     G3 cost 4 on C   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   DDDDDDDDDDD   DDDDDDDDddx   DDDDDDDDdxx   DDDDDDDDdxx   DDDDDDDDDDD
+
+2. Observer feedback kappa = 2
+   readout lin
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   ~~~~~~~~~~~   ~~~~~~~~~~~   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   xxxxxxxxxxx   xxxxxxxxxxx   dddddddCCCC   dddddddCCCC   dddddddCCCC
+     G3 cost 4 on C   CCCCCCCCCCC   CCCCCCCCCCC   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   xxxxxxxxxxx   xxxxxxxxxxx   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+   readout bornE
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   dddddddCCCC   dddddddCCCC   dddddddCCCC   dddddddCCCC   dddddddCCCC
+     G3 cost 4 on C   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   DDDDDDDDDDD   DDDDDDDDddx   DDDDDDDDdxx   DDDDDDDDdxx   DDDDDDDDDDD
+   readout bornEP
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   xxxxxxxxxxC   ~~~~~~~~~CC   CccccdddCCC   dddddddddCC   xxxxxxxxxxC
+     G3 cost 4 on C   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   DDDDDDDDDDD   DDDDDDDDddx   DDDDDDDDdxx   DDDDDDDDdxx   DDDDDDDDDDD
+
+2. Observer feedback kappa = 8
+   readout lin
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   ~~~~~~~~~~~   ~~~~~~~~~~~   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   xxxxxxxxxxx   xxxxxxxxxxx   dddddddCCCC   dddddddCCCC   dddddddCCCC
+     G3 cost 4 on C   CCCCCCCCCCC   CCCCCCCCCCC   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   xxxxxxxxxxx   xxxxxxxxxxx   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+   readout bornE
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   dddddddCCCC   dddddddCCCC   dddddddCCCC   dddddddCCCC   dddddddCCCC
+     G3 cost 4 on C   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   DDDDDDDDDDD   DDDDDDDDddx   DDDDDDDDdxx   DDDDDDDDdxx   DDDDDDDDDDD
+   readout bornEP
+                              a=0         a=0.5         a=1.5           a=2           ref
+       G1 stag hunt   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC   DDDDDDDCCCC
+    G2 cost 4 (all)   xxxxxxxxxxC   ~~~~~~~~~CC   dddddddddCC   dddddddddCC   xxxxxxxxxxC
+     G3 cost 4 on C   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD   DDDDDDDDDDD
+    G4 cost 3 on P1   DDDDDDDDDDD   DDDDDDDDddx   DDDDDDDDdxx   DDDDDDDDdxx   DDDDDDDDDDD
+
+   End (p1, p2) from p0 = 0.5, kappa = 0:
+      lin: G1 0.50/0.50 0.67/0.67 0.00/0.00 0.00/0.00 0.00/0.00 | G2 0.50/0.50 0.67/0.67 0.00/0.00 0.00/0.00 0.00/0.00 | G3 1.00/1.00 1.00/1.00 0.00/0.00 0.00/0.00 0.00/0.00 | G4 1.00/0.00 1.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00
+    bornE: G1 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 | G2 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 | G3 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 | G4 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00
+   bornEP: G1 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 | G2 0.50/0.50 0.16/0.16 1.00/1.00 0.08/0.08 0.50/0.50 | G3 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 | G4 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00 0.00/0.00
+   (order within each game: a=0, a=0.5, a=1.5, a=2, ref)
+
+[section 3: 1920 runs x 1000 rounds in 41 s]
+
+3. Perturbations on P1 at round 300 for L rounds; end state vs the unperturbed twin.
+   cell = twin end -> perturbed end for L = 4, 16, 64; '.' = same end state as twin.
+   then |p - p_twin| (P1, P2 max) at round 1000 for L = 64.
+   start p0 = 0.95 (cooperating)
+   readout lin
+                     perturb               a=0             a=0.5             a=1.5               a=2               ref
+       G1 stag hunt   rumor-   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>DDD   1.0e+00
+                      rumor+   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>...   0.0e+00
+                        cost   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>DDD   1.0e+00
+                     subsidy   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>...   0.0e+00
+    G2 cost 4 (all)   rumor-   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>DDD   1.0e+00
+                      rumor+   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>...   0.0e+00
+                        cost   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>DDD   1.0e+00
+                     subsidy   ~>XXX   1.0e+00   ~>XXX   9.2e-01   C>...   0.0e+00   C>...   0.0e+00   C>...   0.0e+00
+     G3 cost 4 on C   rumor-   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                        cost   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                     subsidy   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+    G4 cost 3 on P1   rumor-   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                        cost   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                     subsidy   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+   readout bornE
+                     perturb               a=0             a=0.5             a=1.5               a=2               ref
+       G1 stag hunt   rumor-   C>DDD   1.0e+00   C>...   3.2e-07   C>...   6.4e-07   C>...   7.1e-07   C>DDD   1.0e+00
+                      rumor+   C>...   0.0e+00   C>...   2.5e-09   C>...   4.9e-09   C>...   5.4e-09   C>...   0.0e+00
+                        cost   C>DDD   1.0e+00   C>...   3.9e-06   C>...   8.1e-06   C>...   8.9e-06   C>DDD   1.0e+00
+                     subsidy   C>...   0.0e+00   C>...   4.5e-05   C>...   4.6e-05   C>...   4.6e-05   C>...   0.0e+00
+    G2 cost 4 (all)   rumor-   C>DDD   1.0e+00   C>...   3.2e-07   C>...   6.4e-07   C>...   7.1e-07   C>DDD   1.0e+00
+                      rumor+   C>...   0.0e+00   C>...   2.5e-09   C>...   4.9e-09   C>...   5.4e-09   C>...   0.0e+00
+                        cost   C>DDD   1.0e+00   C>...   3.9e-06   C>...   8.1e-06   C>...   8.9e-06   C>DDD   1.0e+00
+                     subsidy   C>...   0.0e+00   C>...   4.5e-05   C>...   4.6e-05   C>...   4.6e-05   C>...   0.0e+00
+     G3 cost 4 on C   rumor-   D>...   0.0e+00   D>...   1.8e-19   D>...   2.2e-17   D>...   7.2e-17   D>...   0.0e+00
+                      rumor+   D>...   0.0e+00   D>...   5.2e-06   D>...   1.2e-05   D>...   1.3e-05   D>...   0.0e+00
+                        cost   D>...   0.0e+00   D>...   2.9e-15   D>...   1.6e-14   D>...   2.3e-14   D>...   0.0e+00
+                     subsidy   D>...   0.0e+00   D>...   6.7e-11   D>...   3.7e-10   D>...   5.3e-10   D>...   0.0e+00
+    G4 cost 3 on P1   rumor-   D>...   0.0e+00   X>...   2.0e-05   X>...   1.4e-04   X>...   7.7e-05   D>...   0.0e+00
+                      rumor+   D>...   0.0e+00   X>...   4.2e-04   X>...   4.6e-04   X>...   4.2e-04   D>...   0.0e+00
+                        cost   D>...   0.0e+00   X>...   2.8e-07   X>...   1.3e-04   X>...   3.0e-04   D>...   0.0e+00
+                     subsidy   D>...   0.0e+00   X>...   1.6e-02   X>.CC   1.0e+00   X>CCC   1.0e+00   D>...   0.0e+00
+   readout bornEP
+                     perturb               a=0             a=0.5             a=1.5               a=2               ref
+       G1 stag hunt   rumor-   C>DDD   1.0e+00   C>...   3.2e-07   C>...   6.4e-07   C>...   7.1e-07   C>DDD   1.0e+00
+                      rumor+   C>...   6.9e-11   C>...   2.5e-09   C>...   4.9e-09   C>...   5.4e-09   C>...   6.9e-11
+                        cost   C>DDD   1.0e+00   C>...   3.9e-06   C>...   8.1e-06   C>...   8.9e-06   C>DDD   1.0e+00
+                     subsidy   C>...   7.8e-11   C>...   4.5e-05   C>...   4.6e-05   C>...   4.6e-05   C>...   7.8e-11
+    G2 cost 4 (all)   rumor-   C>XXX   4.9e-01   C>...   7.5e-06   C>...   1.1e-06   C>...   1.2e-06   C>XXX   4.9e-01
+                      rumor+   C>...   3.9e-03   C>...   3.3e-08   C>...   4.5e-09   C>...   5.0e-09   C>...   3.9e-03
+                        cost   C>XXX   4.8e-01   C>...   2.4e-06   C>...   8.0e-06   C>...   8.8e-06   C>XXX   4.8e-01
+                     subsidy   C>...   5.4e-03   C>...   2.9e-05   C>...   4.5e-05   C>...   4.5e-05   C>...   5.4e-03
+     G3 cost 4 on C   rumor-   D>...   8.8e-10   D>...   2.9e-16   D>...   2.1e-16   D>...   1.4e-17   D>...   8.8e-10
+                      rumor+   D>...   3.5e-07   D>...   5.2e-06   D>...   1.2e-05   D>...   1.3e-05   D>...   3.5e-07
+                        cost   D>...   2.9e-11   D>...   1.6e-09   D>...   2.7e-10   D>...   2.5e-10   D>...   2.9e-11
+                     subsidy   D>...   5.0e-11   D>...   2.1e-09   D>...   6.3e-10   D>...   1.2e-09   D>...   5.0e-11
+    G4 cost 3 on P1   rumor-   D>...   8.2e-10   X>...   2.4e-05   X>...   1.4e-04   X>...   7.7e-05   D>...   8.2e-10
+                      rumor+   D>...   2.8e-07   X>...   4.2e-04   X>...   4.6e-04   X>...   4.2e-04   D>...   2.8e-07
+                        cost   D>...   1.5e-10   X>...   1.1e-06   X>...   1.3e-04   X>...   3.0e-04   D>...   1.5e-10
+                     subsidy   D>...   3.4e-10   X>...   1.6e-02   X>.CC   1.0e+00   X>CCC   1.0e+00   D>...   3.4e-10
+
+   start p0 = 0.05 (defecting)
+   readout lin
+                     perturb               a=0             a=0.5             a=1.5               a=2               ref
+       G1 stag hunt   rumor-   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>CCC   1.0e+00
+                        cost   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                     subsidy   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>.CC   1.0e+00
+    G2 cost 4 (all)   rumor-   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>CCC   1.0e+00
+                        cost   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                     subsidy   ~>XXX   1.0e+00   ~>XXX   5.3e-01   D>...   0.0e+00   D>...   0.0e+00   D>.CC   1.0e+00
+     G3 cost 4 on C   rumor-   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                        cost   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                     subsidy   C>...   0.0e+00   C>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+    G4 cost 3 on P1   rumor-   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                        cost   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                     subsidy   X>...   0.0e+00   X>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+   readout bornE
+                     perturb               a=0             a=0.5             a=1.5               a=2               ref
+       G1 stag hunt   rumor-   D>...   0.0e+00   D>...   5.2e-18   D>...   1.0e-17   D>...   1.1e-17   D>...   0.0e+00
+                      rumor+   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00
+                        cost   D>...   0.0e+00   D>...   1.6e-10   D>...   3.1e-10   D>...   3.4e-10   D>...   0.0e+00
+                     subsidy   D>.CC   1.0e+00   D>...   1.6e-03   D>...   6.1e-03   D>...   7.3e-03   D>.CC   1.0e+00
+    G2 cost 4 (all)   rumor-   D>...   0.0e+00   D>...   5.2e-18   D>...   1.0e-17   D>...   1.1e-17   D>...   0.0e+00
+                      rumor+   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00
+                        cost   D>...   0.0e+00   D>...   1.6e-10   D>...   3.1e-10   D>...   3.4e-10   D>...   0.0e+00
+                     subsidy   D>.CC   1.0e+00   D>...   1.6e-03   D>...   6.1e-03   D>...   7.3e-03   D>.CC   1.0e+00
+     G3 cost 4 on C   rumor-   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00   D>...   0.0e+00
+                      rumor+   D>...   0.0e+00   D>...   5.2e-06   D>...   1.2e-05   D>...   1.3e-05   D>...   0.0e+00
+                        cost   D>...   0.0e+00   D>...   3.4e-19   D>...   6.4e-19   D>...   7.0e-19   D>...   0.0e+00
+                     subsidy   D>...   0.0e+00   D>...   3.4e-12   D>...   1.3e-11   D>...   1.5e-11   D>...   0.0e+00
+    G4 cost 3 on P1   rumor-   D>...   0.0e+00   D>...   1.6e-24   D>...   3.1e-24   D>...   3.4e-24   D>...   0.0e+00
+                      rumor+   D>...   0.0e+00   D>...   7.7e-04   D>...   1.7e-03   D>...   1.9e-03   D>...   0.0e+00
+                        cost   D>...   0.0e+00   D>...   5.0e-17   D>...   9.5e-17   D>...   1.0e-16   D>...   0.0e+00
+                     subsidy   D>...   0.0e+00   D>...   5.0e-10   D>...   1.9e-09   D>...   2.2e-09   D>...   0.0e+00
+   readout bornEP
+                     perturb               a=0             a=0.5             a=1.5               a=2               ref
+       G1 stag hunt   rumor-   D>...   4.5e-09   D>...   4.3e-14   D>...   2.9e-17   D>...   1.5e-17   D>...   4.5e-09
+                      rumor+   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00   D>CCC   1.0e+00
+                        cost   D>...   1.1e-06   D>...   5.7e-09   D>...   1.3e-09   D>...   1.2e-09   D>...   1.1e-06
+                     subsidy   D>.CC   1.0e+00   D>...   1.6e-03   D>...   6.1e-03   D>...   7.3e-03   D>.CC   1.0e+00
+    G2 cost 4 (all)   rumor-   X>...   2.0e-02   ~>CCC   1.0e+00   C>...   1.2e-06   X>...   7.6e-03   X>...   2.0e-02
+                      rumor+   X>CCC   4.8e-01   ~>CCC   1.0e+00   C>...   5.5e-09   X>CCC   9.1e-01   X>CCC   4.8e-01
+                        cost   X>...   1.8e-03   ~>CCC   1.0e+00   C>...   8.3e-06   X>...   3.1e-02   X>...   1.8e-03
+                     subsidy   X>CCC   4.8e-01   ~>CCC   1.0e+00   C>...   4.6e-05   X>..C   9.1e-01   X>CCC   4.8e-01
+     G3 cost 4 on C   rumor-   D>...   7.5e-10   D>...   4.5e-19   D>...   4.9e-20   D>...   7.7e-20   D>...   7.5e-10
+                      rumor+   D>...   3.4e-07   D>...   5.2e-06   D>...   1.2e-05   D>...   1.3e-05   D>...   3.4e-07
+                        cost   D>...   2.9e-11   D>...   2.1e-10   D>...   1.9e-11   D>...   8.4e-12   D>...   2.9e-11
+                     subsidy   D>...   5.0e-11   D>...   3.5e-11   D>...   5.8e-11   D>...   8.6e-11   D>...   5.0e-11
+    G4 cost 3 on P1   rumor-   D>...   7.4e-10   D>...   2.3e-16   D>...   2.1e-18   D>...   4.2e-19   D>...   7.4e-10
+                      rumor+   D>...   3.4e-07   D>...   7.7e-04   D>...   1.7e-03   D>...   1.9e-03   D>...   3.4e-07
+                        cost   D>...   7.8e-11   D>...   3.5e-10   D>...   6.5e-11   D>...   5.8e-11   D>...   7.8e-11
+                     subsidy   D>...   5.0e-10   D>...   1.3e-09   D>...   1.0e-09   D>...   1.1e-09   D>...   5.0e-10
+
+   Residual |p1 - p1_twin| after a perturbation that did NOT flip the end state
+   (G1 stag hunt, start 0.95, L = 4): rounds after the window closes
+      lin   rumor-    0e+00   0e+00   0e+00   0e+00   0e+00 |   6e-01   1e-01   5e-01   7e-01   5e-01 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   1e+00   1e+00   1e+00   1e+00   1e+00
+      lin   rumor+    1e+00   1e+00   1e+00   1e+00   1e+00 |   4e-01   9e-01   5e-01   3e-01   5e-01 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   0e+00   0e+00   0e+00   0e+00   0e+00
+      lin     cost    0e+00   0e+00   0e+00   0e+00   0e+00 |   6e-01   1e-01   5e-01   7e-01   5e-01 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   1e+00   1e+00   1e+00   1e+00   1e+00
+      lin  subsidy    1e+00   1e+00   1e+00   1e+00   1e+00 |   4e-01   9e-01   5e-01   3e-01   5e-01 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   0e+00   0e+00   0e+00   0e+00   0e+00 |   0e+00   0e+00   0e+00   0e+00   0e+00
+    bornE   rumor-    1e+00   1e+00   1e+00   1e+00   1e+00 |   3e-07   2e-07   8e-08   4e-08   2e-08 |   3e-08   4e-08   6e-08   5e-08   4e-08 |   8e-09   2e-08   4e-08   5e-08   4e-08 |   1e+00   1e+00   1e+00   1e+00   1e+00
+    bornE   rumor+    0e+00   0e+00   0e+00   0e+00   0e+00 |   2e-09   1e-09   6e-10   3e-10   2e-10 |   2e-10   3e-10   5e-10   4e-10   3e-10 |   6e-11   1e-10   3e-10   4e-10   4e-10 |   0e+00   0e+00   0e+00   0e+00   0e+00
+    bornE     cost    1e+00   1e+00   1e+00   1e+00   1e+00 |   3e-06   2e-06   1e-06   4e-07   2e-07 |   3e-07   5e-07   7e-07   6e-07   5e-07 |   9e-08   2e-07   5e-07   6e-07   5e-07 |   1e+00   1e+00   1e+00   1e+00   1e+00
+    bornE  subsidy    0e+00   0e+00   0e+00   0e+00   0e+00 |   5e-05   5e-05   5e-05   5e-05   5e-05 |   5e-05   5e-05   5e-05   5e-05   5e-05 |   5e-05   5e-05   5e-05   5e-05   5e-05 |   0e+00   0e+00   0e+00   0e+00   0e+00
+   bornEP   rumor-    1e+00   1e+00   1e+00   1e+00   1e+00 |   3e-07   2e-07   8e-08   4e-08   2e-08 |   3e-08   4e-08   6e-08   5e-08   4e-08 |   8e-09   2e-08   4e-08   5e-08   4e-08 |   1e+00   1e+00   1e+00   1e+00   1e+00
+   bornEP   rumor+    1e-12   4e-12   2e-12   4e-12   4e-12 |   2e-09   1e-09   6e-10   3e-10   2e-10 |   2e-10   3e-10   5e-10   4e-10   3e-10 |   6e-11   1e-10   3e-10   4e-10   4e-10 |   1e-12   4e-12   2e-12   4e-12   4e-12
+   bornEP     cost    1e+00   1e+00   1e+00   1e+00   1e+00 |   3e-06   2e-06   1e-06   4e-07   2e-07 |   3e-07   5e-07   7e-07   6e-07   5e-07 |   9e-08   2e-07   5e-07   6e-07   5e-07 |   1e+00   1e+00   1e+00   1e+00   1e+00
+   bornEP  subsidy    1e-10   2e-11   4e-10   3e-10   3e-10 |   5e-05   5e-05   5e-05   5e-05   5e-05 |   5e-05   5e-05   5e-05   5e-05   5e-05 |   5e-05   5e-05   5e-05   5e-05   5e-05 |   1e-10   2e-11   4e-10   3e-10   3e-10
+   (per kernel a=0, a=0.5, a=1.5, a=2, ref; columns +[10, 30, 100, 300, 690] rounds)
+
+figure: media/cal_memory_games_tests.png
