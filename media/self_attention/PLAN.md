@@ -56,7 +56,7 @@ media/self_attention/
 
 ### Chapter 1. Attention as it computes
 
-- Tokens become vectors. Then queries, keys and values: q = W_Q x, k = W_K x, v = W_V x.
+- Tokens become vectors. Then queries, keys and values: q = x W_Q, k = x W_K, v = x W_V (row vectors; scores Q Kᵀ).
 - The score matrix QKᵀ/√d as a heat map; the causal mask j ≤ i as a triangle; softmax row by row;
   the weighted sum of values.
 - The KV cache growing token by token: the memory is a list, not a state.
@@ -131,7 +131,7 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
     is frame-independent and can be read from the form.
   - The real Killing form has signature (3,3): rotations negative, boosts positive.
 - **Physics check to include on screen.** In standard attention the bilinear form on inputs,
-  B = W_Qᵀ W_K, is not positive definite in general. Its symmetric part can have any signature, and
+  B = W_Q W_Kᵀ, is not positive definite in general. Its symmetric part can have any signature, and
   by Sylvester's law that signature is basis-independent. But it is learned, unconstrained, not tied
   to any causal order, and not preserved by any symmetry of the data. Only the head-space product
   ⟨q,k⟩ is Euclidean. The accurate contrast is therefore not "attention is positive definite". It
@@ -140,7 +140,7 @@ Visual: the product JK† drawn as a multivector, its scalar part lit and everyt
 - **Visual.**
   - The Hermitian slice as Minkowski space, with the cone drawn.
   - A boost sweeping points along hyperboloids: the Born value changes and the cone stays put.
-  - A side panel shows a random W_Qᵀ W_K with its eigenvalue signs counted, and how those signs
+  - A side panel shows a random W_Q W_Kᵀ with its eigenvalue signs counted, and how those signs
     change from seed to seed.
 - **Checks.**
   - SymPy: invariance of the signature under random G ∈ SL(2,C).

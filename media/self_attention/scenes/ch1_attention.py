@@ -69,7 +69,7 @@ class Chapter1(NarratedScene):
             self.play(LaggedStart(*[FadeIn(g, shift=DOWN * 0.2) for g in qkv], lag_ratio=0.1), run_time=b.t(0.55))
             self.play(FadeIn(keys), run_time=b.t(0.3))
 
-        eq = MathTex(r"q = W_Q\,x,\quad k = W_K\,x,\quad v = W_V\,x", color=FG, font_size=40).move_to((3.6, 2.6, 0))
+        eq = MathTex(r"q = x\,W_Q,\quad k = x\,W_K,\quad v = x\,W_V", color=FG, font_size=40).move_to((3.6, 2.6, 0))
         with self.say("Each of the three is the token's vector multiplied by its own learned matrix: "
                       "one for queries, one for keys, and one for values.") as b:
             self.play(Write(eq), run_time=b.t(0.7))

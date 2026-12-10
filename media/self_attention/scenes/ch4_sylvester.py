@@ -170,9 +170,9 @@ class Chapter4(NarratedScene):
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
 
         # --- attention's form, honestly
-        form = MathTex(r"q\cdot k' \;=\; x^{\top}\, W_Q^{\top} W_K \, x'", color=FG, font_size=48).move_to((0, 2.4, 0))
-        with self.say("Now look at attention honestly. The form it applies to its inputs is the transpose of the "
-                      "query matrix times the key matrix.") as b:
+        form = MathTex(r"q\,k'^{\top} \;=\; x\, W_Q W_K^{\top}\, x'^{\top}", color=FG, font_size=48).move_to((0, 2.4, 0))
+        with self.say("Now look at attention honestly. The form it applies to its inputs is the query matrix times "
+                      "the transpose of the key matrix.") as b:
             self.play(Write(form), run_time=b.t(0.6))
 
         rows = VGroup()
@@ -187,7 +187,7 @@ class Chapter4(NarratedScene):
                       "part has as many negative directions as positive ones: here four and four, and in a typical "
                       "head sixty four and sixty four. By Sylvester's law, that split is the same in every basis.") as b:
             self.play(LaggedStart(*[FadeIn(r) for r in rows], lag_ratio=0.25), run_time=b.t(0.55))
-            note = MathTex(r"\tfrac12\big(B+B^{\top}\big) = [U\;V]\begin{pmatrix}0&I\\I&0\end{pmatrix}[U\;V]^{\top}"
+            note = MathTex(r"B = W_Q W_K^{\top}:\;\; \tfrac12\big(B+B^{\top}\big) = \tfrac12[W_Q\;W_K]\begin{pmatrix}0&I\\I&0\end{pmatrix}[W_Q\;W_K]^{\top}"
                            r"\;\Rightarrow\;(h,h)", color=CONE, font_size=34).move_to((0, -2.75, 0))
             self.play(FadeIn(note), run_time=b.t(0.25))
         with self.say("But which directions are positive is learned. It changes from one training run to the next, "

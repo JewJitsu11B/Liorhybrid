@@ -61,7 +61,7 @@ exceptional-chain video.
 - So the causal structure does not depend on the frame, and it can be read from the form itself.
 - The real Killing form has signature three, three: rotations negative, boosts positive.
 - And det X = (tr X)²/4 + κ(iX, iX)/8. Lorentz equals Born squared minus Killing.
-- Now look at attention honestly. The form it applies to inputs is W_Qᵀ W_K.
+- Now look at attention honestly. The form it applies to its inputs is the query matrix times the transpose of the key matrix.
 - That form is not positive definite in general. Its symmetric part can have any signature, and by Sylvester's law that signature is the same in every basis.
 - But it is learned. It changes from one training run to the next, and nothing ties it to the order of events.
 - Here, the signature is fixed by the algebra and kept by the whole Lorentz group. The light cone is not a mask. It is part of the form.
