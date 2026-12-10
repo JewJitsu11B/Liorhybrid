@@ -24,9 +24,9 @@ from scipy.linalg import logm, expm
 W, H, DPI, FPS = 1920, 1080, 120, 30
 OUT = sys.argv[1] if len(sys.argv) > 1 else "o_g2_f4.mp4"
 
-BG = "#07070d"; FG = "#e8e8f0"; DIM = "#7a7a90"
-C_LONG = "#4c7dff"; C_SHORT = "#ff3b4e"; C_ORIG = "#ffffff"
-C_V, C_S, C_C = "#ff3b4e", "#ffb02e", "#2ee59d"   # 8v, 8s, 8c
+BG = "#07070d"; FG = "#eeeef6"; DIM = "#a9a9c0"
+C_LONG = "#9ccfff"; C_SHORT = "#ffa6d2"; C_ORIG = "#ffffff"
+C_V, C_S, C_C = "#ffa6d2", "#ffc69c", "#b5dcae"   # 8v, 8s, 8c
 
 def xy(p) -> tuple[float, float]:
     return float(p[0]), float(p[1])
@@ -145,7 +145,7 @@ T = dict(title=(0, 3.5), cube=(3.5, 11), fold=(11, 18), g2=(18, 26),
 DUR = 70
 
 # ---------------------------------------------------------------- appendix readouts
-C_GEO, C_SPEC, C_MIX = "#39d0ff", "#ff7ad9", "#ffd166"
+C_GEO, C_SPEC, C_MIX = "#8fe3ff", "#f2b6ff", "#ffe39a"
 D_IR = 27 + 1 / np.sqrt(2) + 1 / 14 - 1 / (133 * 61)
 A0 = 133 + 4 + 1 / D_IR
 AMZ = 128 - 1 / 14 - 1 / 14000
@@ -294,7 +294,7 @@ def frame(t):
             nb = tuple(1 - x for x in b)
             # Fano line {b, b-bar, e7}: drawn as its triangle through vertex 111
             tri = [pts[b], pts[nb], pts[(1, 1, 1)], pts[b]]
-            ax.plot([p_[0] for p_ in tri], [p_[1] for p_ in tri], color="#c77dff", lw=1.6, ls="--",
+            ax.plot([p_[0] for p_ in tri], [p_[1] for p_ in tri], color="#cdb8ff", lw=1.6, ls="--",
                     alpha=0.8 * la)
         # 1/sqrt2: long root e1-e2 vs cube axis e1
         ra = seg(t, T["cube"][0] + 1.8, T["cube"][0] + 3) * (1 - seg(t, T["fold"][0] + 1, T["fold"][0] + 2.5))
@@ -352,8 +352,8 @@ def frame(t):
         txt(X0, .50, r"the inverse of $\sqrt{2}$, a property of the algebra: read from the past cone,", 17, DIM, alpha=c1b)
         txt(X0, .465, r"where the integration of past impulse is forced", 17, DIM, alpha=c1b)
         c1c = la * c1
-        txt(X0, .36, r"the three Fano lines through $e_7$ (dashed triangles)", 17, "#c77dff", alpha=c1c)
-        txt(X0, .325, r"each joins $b$, its complement $\bar b$, and $e_7$", 17, "#c77dff", alpha=c1c)
+        txt(X0, .36, r"the three Fano lines through $e_7$ (dashed triangles)", 17, "#cdb8ff", alpha=c1c)
+        txt(X0, .325, r"each joins $b$, its complement $\bar b$, and $e_7$", 17, "#cdb8ff", alpha=c1c)
 
         c2 = seg(t, T["fold"][0], T["fold"][0] + 1) * (1 - seg(t, T["g2"][0] - .4, T["g2"][0]))
         txt(X0, .86, r"$\mathbb{O}\to G_2$: project along the body diagonal", 22, alpha=c2)
@@ -380,7 +380,7 @@ def frame(t):
         # the joke, on the hexagram frames
         cj = seg(t, T["g2"][0] + 4, T["g2"][0] + 5) * (1 - seg(t, T["f4in"][0] - .8, T["f4in"][0]))
         if cj > 0:
-            GOLD = "#ffd166"
+            GOLD = "#ffe39a"
             txt(X0, .225, "How do you like them apples, Johannes Stark?", 18, GOLD, alpha=cj, style="italic")
             txt(X0, .185, "L\u2019chaim.", 18, GOLD, alpha=cj, style="italic")
             fig.text(X0, 0.27 + 0.70 * .135, "\u05de\u05d9\u05e8 \u05d5\u05d5\u05e2\u05dc\u05df \u05d6\u05d9\u05d9 \u05d0\u05d9\u05d1\u05e2\u05e8\u05dc\u05e2\u05d1\u05df",
