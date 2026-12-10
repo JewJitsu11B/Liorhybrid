@@ -126,16 +126,16 @@ class Chapter1(NarratedScene):
 
         # --- weighted sum of values
         i0 = n - 1
-        out = column(r["out"][i0], 0.22, C_V).move_to((0.9, -2.0, 0))
+        out = column(r["out"][i0], 0.22, C_V).move_to((-2.5, -3.1, 0))
         ylab = MathTex(r"y_i=\sum_{j\le i} w_{ij}\,v_j", color=FG, font_size=38).move_to((4.4, -2.75, 0))
         with self.say("The output for token i is the weighted sum of the values.") as b:
             hl = SurroundingRectangle(VGroup(*grid[i0 * n:(i0 + 1) * n]), color=C_V, buff=0.03)
-            self.play(Create(hl), FadeOut(dot), FadeIn(ylab), run_time=b.t(0.3))
+            self.play(Create(hl), FadeOut(dot), FadeOut(keys), FadeIn(ylab), run_time=b.t(0.3))
             arrows = VGroup(*[Arrow(qkv[j][2].get_bottom(), out.get_top(), buff=0.08, color=C_V,
                                     stroke_width=1 + 7 * float(W[i0, j]), max_tip_length_to_length_ratio=0.06)
                               for j in range(n)])
             self.play(LaggedStart(*[GrowArrow(cast(Arrow, a)) for a in arrows], lag_ratio=0.08), FadeIn(out), run_time=b.t(0.5))
-        self.play(FadeOut(VGroup(hl, arrows, out, ylab, sums, keys)), run_time=0.5)
+        self.play(FadeOut(VGroup(hl, arrows, out, ylab, sums)), run_time=0.5)
 
         # --- KV cache grows
         cache = VGroup()
@@ -182,7 +182,7 @@ class Chapter1(NarratedScene):
 
         ident = MathTex(r"\langle R_i\,q,\;R_j\,k\rangle \;=\; \langle q,\;R_{j-i}\,k\rangle",
                         color=FG, font_size=46).move_to((2.9, 1.6, 0))
-        with self.say("Because rotations compose, ⟨R_i q, R_j k⟩ = ⟨q, R_{j−i} k⟩. Only the offset j − i survives.",
+        with self.say("Because rotations compose, ⟨Rᵢq, Rⱼk⟩ = ⟨q, Rⱼ₋ᵢk⟩. Only the offset j − i survives.",
                       spoken="Because rotations compose, the dot product of R i q with R j k equals the dot product of "
                              "q with R j minus i, k. Only the offset, j minus i, survives.") as b:
             self.play(Write(ident), run_time=b.t(0.35))

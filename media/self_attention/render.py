@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,6 +74,8 @@ def main() -> None:
         mp4 = next((BUILD / "manim" / "videos" / Path(file).stem).rglob(f"{cls}.mp4"))
         data = json.loads((BUILD / f"{cls}.cues.json").read_text())
         for c in data["cues"]:
+            if re.search(r"[{}]", str(c["text"])):
+                sys.exit(f"caption contains a brace (libass reads it as a style tag): {c['text']!r}")
             pieces = chunks(str(c["text"]))
             total = sum(len(p) for p in pieces)
             s, e = float(c["start"]), float(c["end"])
