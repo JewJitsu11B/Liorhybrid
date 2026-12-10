@@ -1,0 +1,15 @@
+F, A=0.0, theta=alpha pi/2
+      G1 stag hunt  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX   p1(p0=.55): 0.28 0.28 0.29 0.30 0.28
+   G2 cost 4 (all)  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx   p1(p0=.55): 0.28 0.28 0.29 0.30 0.28
+    G3 cost 4 on C  DDDDDDDDDD  DDDDDDDDDD  DDDDDDDDDD  DDDDDDDDDD  DDDDDDDDDD   p1(p0=.55): 0.00 0.00 0.00 0.00 0.00
+   G4 cost 3 on P1  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX   p1(p0=.55): 0.04 0.04 0.04 0.04 0.04
+F, A=0.1, theta=alpha pi/2
+      G1 stag hunt  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX   p1(p0=.55): 0.36 0.35 0.26 0.17 0.36
+   G2 cost 4 (all)  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx   p1(p0=.55): 0.29 0.30 0.28 0.28 0.29
+    G3 cost 4 on C  DDDDDDDDDD  DDDDDDDDDD  DDDDDDDDDD  DDDDDDDDDD  DDDDDDDDDD   p1(p0=.55): 0.03 0.03 0.03 0.04 0.03
+   G4 cost 3 on P1  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  DDDDDDDDDD  XXXXXXXXXX   p1(p0=.55): 0.11 0.12 0.06 0.02 0.11
+F, A=0.25, theta=alpha pi/2
+      G1 stag hunt  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX   p1(p0=.55): 0.42 0.42 0.38 0.16 0.42
+   G2 cost 4 (all)  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx  xxxxxxxxxx   p1(p0=.55): 0.32 0.32 0.27 0.25 0.32
+    G3 cost 4 on C  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX   p1(p0=.55): 0.12 0.11 0.14 0.16 0.12
+   G4 cost 3 on P1  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX  XXXXXXXXXX   p1(p0=.55): 0.22 0.22 0.19 0.16 0.22
