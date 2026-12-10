@@ -61,7 +61,7 @@ class Chapter4(NarratedScene):
         names = ["scalar", "vectors", "bivectors", "pseudoscalar"]
         elems = [r"1", r"\sigma_1,\ \sigma_2,\ \sigma_3", r"\sigma_2\sigma_3,\ \sigma_3\sigma_1,\ \sigma_1\sigma_2",
                  r"\sigma_1\sigma_2\sigma_3"]
-        means = ["a size", "a direction", "an oriented plane: a rotation", "an oriented volume: here, the phase i"]
+        means = ["a size", "a direction", "an oriented plane:\na rotation", "an oriented volume:\nhere, the phase i"]
         xs = [-5.0, -1.9, 1.6, 5.0]
         cols = []
         for g in range(4):
@@ -71,7 +71,7 @@ class Chapter4(NarratedScene):
                          label(means[g], 17, DIM)).arrange(DOWN, buff=0.32)
             if col[4].width > 3.1:
                 col[4].scale_to_fit_width(3.1)
-            cols.append(col.move_to((xs[g], 0.7, 0)))
+            cols.append(col.move_to((xs[g], 0.0, 0)).to_edge(UP, buff=1.3))
         count = MathTex(r"1+3+3+1 = 8 = \dim_{\mathbb{R}} M_2(\mathbb{C})", color=BUTTER, font_size=40).move_to((0, -2.3, 0))
         spoken = [
             "Grade zero is the scalar, one number: a size.",
@@ -127,12 +127,12 @@ class Chapter4(NarratedScene):
         self.clear_all([title])
 
         # --- what a dot product keeps
-        h = label("what a score keeps of two directions", 24, BUTTER).move_to((0, 2.9, 0))
+        h = label("what a score keeps of two directions", 24, BUTTER).move_to((0, 2.75, 0))
         gp = MathTex(r"a\,b", r"\;=\;", r"a\cdot b", r"\;+\;", r"a\wedge b", r",\qquad a\wedge b = i\,(a\times b)\cdot\sigma",
-                     color=FG, font_size=42).move_to((0, 2.0, 0))
+                     color=FG, font_size=42).move_to((0, 1.85, 0))
         gp[2].set_color(SAGE)
         gp[4].set_color(PEACH)
-        o = np.array([0.0, -1.3, 0.0])
+        o = np.array([-4.2, -1.2, 0.0])
         th = 0.75
         q = Arrow(o, o + 2.2 * RIGHT, buff=0, color=BLUE, stroke_width=6)
         k1v = 2.0 * np.array([np.cos(th), np.sin(th), 0.0])
@@ -148,7 +148,7 @@ class Chapter4(NarratedScene):
         side = VGroup(MathTex(r"q\cdot k_1 = q\cdot k_2", color=SAGE, font_size=36),
                       MathTex(r"q\wedge k_1 = -\,q\wedge k_2", color=PEACH, font_size=36),
                       label("same score; opposite turn", 20, DIM)).arrange(DOWN, buff=0.35, aligned_edge=LEFT
-                                                                           ).move_to((4.2, -1.3, 0))
+                                                                           ).move_to((2.6, -1.2, 0))
         with self.say("Grades are why a dot product loses information. The product of two vectors, a b, is a dot "
                       "b, a scalar, plus a wedge b, a bivector: the plane they span and which way round, equal to i "
                       "times the cross product dotted into sigma.",
