@@ -132,12 +132,27 @@ class Narrator:
         body = " ".join("".join(s) for s in self.voice.phonemize(chunk)).strip()
         return (head + " " + body) if head and not body.startswith(head) else body
 
+    def _before(self, chunk: str, nxt: str) -> str:
+        """Transcribe a chunk that ends right before a lexicon word.
+
+        Phonemized alone, a final article loses its context: "a" is read as the letter /ˈeɪ/ and
+        "the" is not raised before a vowel. Both are fixed here from the next word's IPA.
+        """
+        m = re.search(r"(?:^|\s)(a|the)\s+$", chunk, flags=re.I)
+        if not m:
+            return self._espeak(chunk)
+        rest = chunk[:m.start(1)]
+        vowel = nxt.lstrip("ˈˌ")[:1] in set("aeiouæɑɐɒɔəɚɛɜɪʊʌ")
+        article = "ɐ" if m.group(1).lower() == "a" else ("ðɪ" if vowel else "ðə")
+        head = self._espeak(rest) if rest.strip() else ""
+        return (head + " " + article).strip()
+
     def transcribe(self, text: str) -> str:
         parts: list[str] = []
         pos = 0
         for m in _WORD.finditer(text):
             if m.start() > pos:
-                parts.append(self._espeak(text[pos:m.start()]))
+                parts.append(self._before(text[pos:m.start()], LEXICON[m.group(1)]))
             parts.append(LEXICON[m.group(1)])
             pos = m.end()
         if pos < len(text):
