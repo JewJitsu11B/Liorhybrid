@@ -28,7 +28,7 @@ python scripts/check.py software   # types, pytest under beartype + jaxtyping, S
 - Runtime checks run the tests that import a changed package, with every function in that
   package wrapped by jaxtyping and beartype (`--jaxtyping-packages=<pkg>,beartype.beartype`).
   Use jaxtyping annotations (`Float[Tensor, "batch dim"]`) on tensor-valued functions.
-- SymPy: every `canonicalization/python/check_*.py` must exit 0. A new derivation or identity
+- SymPy: every `canonicalization/python/check_*.py` and `media/self_attention/checks/check_*.py` must exit 0. A new derivation or identity
   gets an exact SymPy check in the same style (labelled checks, non-zero exit on failure).
 - Lean: `lake build CalChecks` in `canonicalization/lean` must succeed with no `sorry` warning.
   CalChecks must contain no `sorry`, `admit`, `native_decide` or `axiom` declarations; the

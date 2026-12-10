@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SYMPY_DIR = ROOT / "canonicalization" / "python"
+SYMPY_EXTRA = [ROOT / "media" / "self_attention" / "checks"]
 LEAN_DIR = ROOT / "canonicalization" / "lean"
 LEAN_STRICT = [LEAN_DIR / "CalChecks", LEAN_DIR / "CalChecks.lean"]
 LEAN_OTHER = [ROOT / "lean4"]
@@ -128,9 +129,11 @@ def check_runtime(files: list[Path], all_files: bool) -> None:
 # ------------------------------------------------------------------ SymPy
 def check_sympy() -> None:
     scripts = sorted(SYMPY_DIR.glob("check_*.py"))
+    for d in SYMPY_EXTRA:
+        scripts += sorted(d.glob("check_*.py"))
     bad = []
     for s in scripts:
-        code, out = run([sys.executable, s.name], cwd=SYMPY_DIR)
+        code, out = run([sys.executable, s.name], cwd=s.parent)
         if code:
             print(out[-3000:]); bad.append(s.name)
     record("SymPy suite", not bad, f"({len(scripts) - len(bad)}/{len(scripts)} scripts pass"

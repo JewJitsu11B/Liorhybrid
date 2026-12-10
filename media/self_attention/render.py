@@ -1,0 +1,105 @@
+"""Render the self-attention video: Manim chapters -> one MP4 with burned-in captions and an SRT.
+
+Usage:
+  PIPER_VOICE=/path/to/voice.onnx python render.py [--quality h|l] [chapter ...]
+
+Chapters are listed in CHAPTERS; with no arguments every built chapter is rendered. Captions are
+always on: burned into a band below the picture, from the cue times each NarratedScene records.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BUILD = HERE / "build"
+OUT = HERE / "self_attention.mp4"
+W, H, CAP_H, FPS = 1920, 1080, 120, 30
+
+# (key, scene file, scene class) in video order; later chapters are added as they are built
+CHAPTERS: list[tuple[str, str, str]] = [
+    ("ch1", "scenes/ch1_attention.py", "Chapter1"),
+]
+
+
+def run(cmd: list[str], cwd: Path = HERE) -> None:
+    print("$", " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd=cwd, check=True)
+
+
+def duration(path: Path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                          str(path)], stdout=subprocess.PIPE, text=True, check=True).stdout
+    return float(out.strip())
+
+
+def chunks(text: str, limit: int = 110) -> list[str]:
+    out: list[str] = []
+    for sent in [x for x in re.split(r"(?<=[.?!])\s+", text.strip()) if x]:
+        cur = ""
+        for w in sent.split():
+            if cur and len(cur) + 1 + len(w) > limit:
+                out.append(cur)
+                cur = w
+            else:
+                cur = (cur + " " + w).strip()
+        if cur:
+            out.append(cur)
+    return out
+
+
+def srt_time(x: float) -> str:
+    h, r = divmod(x, 3600)
+    m, r = divmod(r, 60)
+    return ("%02d:%02d:%06.3f" % (h, m, r)).replace(".", ",")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("chapters", nargs="*")
+    ap.add_argument("--quality", default="h", choices=["h", "l"])
+    a = ap.parse_args()
+    todo = [c for c in CHAPTERS if not a.chapters or c[0] in a.chapters]
+
+    parts: list[Path] = []
+    cues: list[tuple[float, float, str]] = []
+    t0 = 0.0
+    for key, file, cls in todo:
+        run(["manim", f"-q{a.quality}", "--frame_rate", str(FPS), "--disable_caching",
+             "--media_dir", str(BUILD / "manim"), file, cls])
+        mp4 = next((BUILD / "manim" / "videos" / Path(file).stem).rglob(f"{cls}.mp4"))
+        data = json.loads((BUILD / f"{cls}.cues.json").read_text())
+        for c in data["cues"]:
+            pieces = chunks(str(c["text"]))
+            total = sum(len(p) for p in pieces)
+            s, e = float(c["start"]), float(c["end"])
+            for p in pieces:
+                d = (e - s) * len(p) / total
+                cues.append((t0 + s, t0 + s + d, p))
+                s += d
+        parts.append(mp4)
+        t0 += duration(mp4)
+
+    BUILD.mkdir(exist_ok=True)
+    srt = OUT.with_suffix(".srt")
+    srt.write_text("".join(f"{n}\n{srt_time(s)} --> {srt_time(e)}\n{x}\n\n"
+                           for n, (s, e, x) in enumerate(cues, 1)), encoding="utf-8")
+    lst = BUILD / "concat.txt"
+    lst.write_text("".join(f"file '{p}'\n" for p in parts))
+    joined = BUILD / "joined.mp4"
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst),
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-ar", "44100", str(joined)])
+    style = ("FontName=DejaVu Sans,FontSize=9,PrimaryColour=&H00F0E8E8,OutlineColour=&H00000000,"
+             "BorderStyle=1,Outline=0.6,Shadow=0,Alignment=2,MarginV=6,MarginL=20,MarginR=20")
+    vf = (f"scale={W}:{H},pad={W}:{H + CAP_H}:0:0:color=0x07070d,"
+          f"subtitles={srt}:force_style='{style}'")
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(joined), "-vf", vf, "-c:v", "libx264",
+         "-pix_fmt", "yuv420p", "-crf", "20", "-c:a", "aac", "-b:a", "128k", str(OUT)])
+    print("wrote", OUT, "and", srt)
+
+
+if __name__ == "__main__":
+    main()
