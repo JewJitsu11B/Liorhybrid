@@ -21,7 +21,7 @@ from typing import Iterator
 from manim import ManimColor, Scene, config
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from ipa_tts import RATE, Narrator  # noqa: E402
+from ipa_tts import RATE, SYNTH_VERSION, Narrator  # noqa: E402
 from manim.camera.camera import Camera
 
 HERE = Path(__file__).resolve().parent
@@ -51,7 +51,7 @@ def synth(scene: str, text: str) -> tuple[Path, float]:
     n = narrator(scene)
     ipa = n.ipa(text, scene)
     TTS_CACHE.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha1(f"{Path(n.voice_path).name}|{RATE}|{ipa}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{Path(n.voice_path).name}|{RATE}|{SYNTH_VERSION}|{ipa}".encode()).hexdigest()[:16]
     out = TTS_CACHE / f"{key}.wav"
     if not out.exists():
         pcm = n.synth_ipa(ipa)

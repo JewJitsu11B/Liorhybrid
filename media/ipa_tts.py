@@ -26,7 +26,10 @@ import numpy as np
 from jaxtyping import Int16
 from numpy import ndarray
 
+SYNTH_VERSION = 2              # bump when synthesis changes, so cached cue audio is regenerated
 RATE = 0.8                      # speaking rate relative to the voice's default (20% slower)
+MIN_SEC_PER_PHONE = 0.050         # per non-space IPA char at length_scale 1; below this the voice has collapsed
+CLAUSE_GAP = 0.12               # seconds of pause inserted where a collapsed sentence is split at a comma
 SENTENCE_GAP = 0.3              # seconds of silence between sentences inside one utterance
 MASTER_AF = ("highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11,"
              "aresample=48000")
@@ -194,18 +197,45 @@ class Narrator:
     def synth(self, text: str, section: str) -> Int16[ndarray, " samples"]:
         return self.synth_ipa(self.ipa(text, section))
 
-    def synth_ipa(self, ipa: str) -> Int16[ndarray, " samples"]:
+    def _synth_raw(self, ipa: str) -> np.ndarray:
         from piper import SynthesisConfig
-        cfg = SynthesisConfig(length_scale=1.0 / RATE)
-        gap = np.zeros(int(SENTENCE_GAP * self.sample_rate), np.int16)
+        audio = self.voice.phoneme_ids_to_audio(self.voice.phonemes_to_ids(list(ipa)),
+                                                SynthesisConfig(length_scale=1.0 / RATE))
+        assert isinstance(audio, np.ndarray)
+        return audio.astype(np.float32)
+
+    def _synth_checked(self, ipa: str) -> np.ndarray:
+        """Synthesize one sentence, guarding against duration collapse.
+
+        On some longer phoneme runs (many short words, e.g. "q sub i dot k sub j") the
+        voice's duration predictor collapses and the whole sentence comes out at roughly
+        twice normal speed, unintelligibly.  Normal speech here is about 0.045 s per IPA
+        character at length_scale 1; a chunk well below that is split (at clause
+        punctuation first, then at the middle word boundary) and each half resynthesized.
+        """
+        audio = self._synth_raw(ipa)
+        n = len(ipa.replace(" ", "")) or 1
+        if len(audio) / self.sample_rate / n >= MIN_SEC_PER_PHONE / RATE or " " not in ipa.strip():
+            return audio
+        text = ipa.strip()
+        cuts = [m.end() for m in re.finditer(r"[,;:]\s+", text)]
+        if cuts:
+            k = min(cuts, key=lambda c: abs(c - len(text) / 2))
+            pause = CLAUSE_GAP
+        else:
+            spaces = [m.start() for m in re.finditer(" ", text)]
+            k = min(spaces, key=lambda c: abs(c - len(text) / 2))
+            pause = 0.0
+        gap = np.zeros(int(pause * self.sample_rate), np.float32)
+        return np.concatenate([self._synth_checked(text[:k]), gap, self._synth_checked(text[k:])])
+
+    def synth_ipa(self, ipa: str) -> Int16[ndarray, " samples"]:
+        gap = np.zeros(int(SENTENCE_GAP * self.sample_rate), np.float32)
         pieces: list[np.ndarray] = []
         for sent in _SENT.split(ipa):
             if not sent.strip():
                 continue
-            ids = self.voice.phonemes_to_ids(list(sent))
-            audio = self.voice.phoneme_ids_to_audio(ids, cfg)
-            assert isinstance(audio, np.ndarray)
-            pieces += [audio.astype(np.float32), gap.astype(np.float32)]
+            pieces += [self._synth_checked(sent), gap]
         if not pieces:
             return np.zeros(0, np.int16)
         wave = np.concatenate(pieces[:-1])
