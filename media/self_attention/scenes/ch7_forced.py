@@ -32,10 +32,9 @@ class Chapter7(NarratedScene):
         with self.say("In attention, the nonlinearity is softmax: each weight wᵢⱼ is the exponential of its score, "
                       "divided by the sum of the exponentials across the row. It works, but it is a choice: sigmoid, "
                       "ReLU and linear attention are all in use.",
-                      spoken="In attention, the nonlinearity is soft max: each weight, w i j, is e to the power of "
-                      "its score, s i j, divided by the sum, over j prime across the row, of e to the s i j prime. "
-                      "It works, but it is a choice: "
-                      "sigmoid, rel you, and linear attention are all in use.") as b:
+                      spoken="In attention, the nonlinearity is soft max: to get each weight, take the exponential of its "
+                      "score, and divide by the sum of the exponentials of every score in the same row. It works, but "
+                      "it is a choice: sigmoid, rel you, and linear attention are all in use.") as b:
             self.play(Write(sm), run_time=b.t(0.4))
             self.play(FadeIn(alts), FadeIn(chosen), run_time=b.t(0.4))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)

@@ -207,10 +207,12 @@ class Chapter0(NarratedScene):
         head2, rows2 = table(LIFT, ("standard attention", "lifted (CAL)"), [3.9, 8.6], [DIM, FG], top=1.1, row_h=0.54)
         with self.say("Now set standard attention beside it. Each output is a softmax-weighted sum of values, over the "
                       "tokens up to i, weighted by the scaled dot product of a query and a key.",
-                      spoken="Now set standard attention beside it. The output, y i, is a sum over every token j up "
-                      "to i. Each term is a value, W V times x j, weighted by soft max over j of the dot product of "
-                      "the query, W Q times x i, with the key, W K times x j, scaled by one over the square root of "
-                      "d.") as b:
+                      spoken="Now set standard attention beside it. For each token, the output is a sum over that token and "
+                      "every earlier token. Each earlier token contributes its value, which is its input multiplied by "
+                      "the value matrix. How much it contributes is set by soft max applied to a score. The score is "
+                      "the dot product of this token's query, its input multiplied by the query matrix, with the "
+                      "earlier token's key, its input multiplied by the key matrix, divided by the square root of the "
+                      "vector length.") as b:
             self.play(FadeIn(h5), Write(att), run_time=b.t(0.6))
             self.play(FadeIn(head2), run_time=b.t(0.2))
         lift_spoken = [

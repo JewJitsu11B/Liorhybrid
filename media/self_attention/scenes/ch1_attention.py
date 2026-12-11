@@ -72,9 +72,8 @@ class Chapter1(NarratedScene):
         eq = MathTex(r"q = x\,W_Q,\quad k = x\,W_K,\quad v = x\,W_V", color=FG, font_size=40).move_to((3.6, 2.6, 0))
         with self.say("Each of the three is the token's row vector x, multiplied on the right by its own learned "
                       "matrix: W_Q for the query q, W_K for the key k, and W_V for the value v.",
-                      spoken="Each of the three is the token's row vector, x, multiplied on the right by its own "
-                      "learned matrix: the query, q, is x times W Q; the key, k, is x times W K; and the value, v, "
-                      "is x times W V.") as b:
+                      spoken="Each of the three is the token's vector multiplied by its own learned matrix: the query matrix "
+                      "gives the query, the key matrix gives the key, and the value matrix gives the value.") as b:
             self.play(Write(eq), run_time=b.t(0.7))
 
         # --- score grid
@@ -93,8 +92,8 @@ class Chapter1(NarratedScene):
         dot = MathTex(r"\frac{q_i\cdot k_j}{\sqrt{d}}", color=FG, font_size=40).move_to((5.6, 2.75, 0))
         with self.say("The score of token i for token j is the dot product of query i with key j, divided by the "
                       "square root of d, the length of these vectors.",
-                      spoken="The score of token i for token j is q i dot k j, the dot product of query i with key j, "
-                      "divided by the square root of d, the length of these vectors.") as b:
+                      spoken="The score between two tokens is the dot product of the first token's query with the second "
+                      "token's key, divided by the square root of the vector length.") as b:
             self.play(FadeOut(eq), FadeIn(dot), run_time=b.t(0.25))
             self.play(FadeIn(rows), FadeIn(colsl), run_time=b.t(0.2))
             self.play(LaggedStart(*[FadeIn(c, scale=0.6) for c in grid], lag_ratio=0.02), run_time=b.t(0.45))
@@ -120,7 +119,9 @@ class Chapter1(NarratedScene):
         sums = VGroup(*[MathTex(r"\textstyle\sum = 1", color=DIM, font_size=26)
                         .next_to(grid[i * n + n - 1], RIGHT, buff=0.15) for i in range(n)])
         with self.say("Softmax turns each row of scores into weights that are positive and add up to one.",
-                      spoken="Soft max turns each row of scores into weights. Each weight, w i j, is e to the power of the score, s i j, divided by the sum, over every j prime up to i, of e to the s i j prime. So the weights are positive, and each row adds up to one.") as b:
+                      spoken="Soft max turns each row of scores into weights. Take the exponential of every score in the row, "
+                      "then divide each one by the sum of all the exponentials in that row. Every weight comes out "
+                      "positive, and each row adds up to one.") as b:
             anims = []
             for i in range(n):
                 for j in range(i + 1):
@@ -134,8 +135,8 @@ class Chapter1(NarratedScene):
         ylab = MathTex(r"y_i=\sum_{j\le i} w_{ij}\,v_j", color=FG, font_size=38).move_to((4.4, -2.75, 0))
         with self.say("The output yᵢ for token i is a weighted sum: each value vⱼ, times its weight wᵢⱼ, added "
                       "up over every token j up to and including i.",
-                      spoken="The output, y i, for token i is a weighted sum: each value, v j, times its weight, w i j, "
-                      "added up over every token j up to and including i.") as b:
+                      spoken="The output for a token is a weighted sum: the value of each token up to and including this one, "
+                      "times its weight, all added together.") as b:
             hl = SurroundingRectangle(VGroup(*grid[i0 * n:(i0 + 1) * n]), color=C_V, buff=0.03)
             self.play(Create(hl), FadeOut(dot), FadeOut(keys), FadeIn(ylab), run_time=b.t(0.3))
             arrows = VGroup(*[Arrow(qkv[j][2].get_bottom(), out.get_top(), buff=0.08, color=C_V,
@@ -192,9 +193,10 @@ class Chapter1(NarratedScene):
         with self.say("Rᵢ is the rotation for position i. Rotate the query by Rᵢ and the key by Rⱼ: their dot "
                       "product equals the dot product of the unrotated query with the key rotated by Rⱼ₋ᵢ alone. "
                       "Only the difference of the positions, the offset, survives.",
-                      spoken="R i is the rotation for position i. Rotate the query by R i, and the key by R j. Their "
-                      "dot product equals the dot product of the unrotated query, with the key rotated by R of j minus i "
-                      "alone. Only the difference of the positions, the offset, survives.") as b:
+                      spoken="Each position has its own rotation. Rotate the query by its position's rotation, and the key by "
+                      "its position's rotation. Their dot product equals the dot product of the unrotated query with "
+                      "the key rotated by the difference of the two positions alone. Only the offset between the "
+                      "positions survives.") as b:
             self.play(Write(ident), run_time=b.t(0.35))
             shift = 3
             self.play(Transform(aq, arrow(rot(qv, (i_pos + shift) * th), C_Q)),
