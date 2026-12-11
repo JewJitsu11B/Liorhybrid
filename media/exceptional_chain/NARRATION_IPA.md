@@ -36,7 +36,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | disc's | /dˈɪsks/ |
 | periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
 | adjugate | /ˈædʒʊɡət/ |
-| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Majorana | /mˌɑːjoʊɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
 | Clifford | /klˈɪfɚd/ |
 | wind | /wˈaɪnd/ |
@@ -368,7 +368,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > In signature nine plus one, the volume element squares to plus one, so the real spinors split into Weyl halves, and Majorana Weyl spinors exist.
 
-/ɪn sˈɪɡnɪtʃɚ nˈaɪn plˈʌs wˌʌn, ðə vˈɑːljuːm ˈɛlɪmənt skwˈɛɹz tə plˈʌs wˌʌn, sˌoʊ ðə ɹˈiːəl spˈaɪnɚz splˈɪt ˌɪntʊ vˈaɪl hˈævz, ænd mˌaɪɚɹˈɑːnə vˈaɪl spˈaɪnɚz ɛɡzˈɪst./
+/ɪn sˈɪɡnɪtʃɚ nˈaɪn plˈʌs wˌʌn, ðə vˈɑːljuːm ˈɛlɪmənt skwˈɛɹz tə plˈʌs wˌʌn, sˌoʊ ðə ɹˈiːəl spˈaɪnɚz splˈɪt ˌɪntʊ vˈaɪl hˈævz, ænd mˌɑːjoʊɹˈɑːnə vˈaɪl spˈaɪnɚz ɛɡzˈɪst./
 
 > Two Hodge duals open and close the chain.
 

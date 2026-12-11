@@ -148,7 +148,7 @@ source (`render_chain.py`, `NARR`), and in the video.
 | gluon | /ɡlˈuːɑːn/ |
 | disc's | /dˈɪsks/ |
 | periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
-| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Majorana | /mˌɑːjoʊɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
 | Clifford | /klˈɪfɚd/ |
 | wind | /wˈaɪnd/ |

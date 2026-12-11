@@ -36,7 +36,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | disc's | /dˈɪsks/ |
 | periodicity | /pˌɪɹiədˈɪsᵻɾi/ |
 | adjugate | /ˈædʒʊɡət/ |
-| Majorana | /mˌaɪɚɹˈɑːnə/ |
+| Majorana | /mˌɑːjoʊɹˈɑːnə/ |
 | Bott | /bˈɑːt/ |
 | Clifford | /klˈɪfɚd/ |
 | wind | /wˈaɪnd/ |

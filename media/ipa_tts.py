@@ -55,7 +55,7 @@ LEXICON: dict[str, str] = {
     "interference": "ˌɪntɚfˈɪɹəns",
     "gluon": "ɡlˈuːɑːn", "disc's": "dˈɪsks", "periodicity": "pˌɪɹiədˈɪsᵻɾi",
     "adjugate": "ˈædʒʊɡət",
-    "Majorana": "mˌaɪɚɹˈɑːnə", "Bott": "bˈɑːt", "Clifford": "klˈɪfɚd",
+    "Majorana": "mˌɑːjoʊɹˈɑːnə", "Bott": "bˈɑːt", "Clifford": "klˈɪfɚd",
     "wind": "wˈaɪnd", "winds": "wˈaɪndz", "winding": "wˈaɪndɪŋ", "windings": "wˈaɪndɪŋz",
     "triality": "tɹaɪˈæləɾi",
     "Cartan": "kɑːɹtˈɑːn",
