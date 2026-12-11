@@ -193,11 +193,8 @@ class Chapter5(NarratedScene):
         with self.say("Now look at attention honestly. The score of a query against a key is x W_Q, times the "
                       "transpose of x′ W_K. That is x, times W_Q W_Kᵀ, times x′ transposed. So the form attention "
                       "applies to its inputs is the query matrix times the transpose of the key matrix.",
-                      spoken="Now look at attention honestly. The score of a query against a key is x times the "
-                      "query matrix, times the transpose of x prime times the key matrix. That is x, times the query "
-                      "matrix times the transpose of the key matrix, times x prime transposed. So the form "
-                      "attention applies to its inputs is the query matrix times the transpose of the key "
-                      "matrix.") as b:
+                      spoken="Now look at attention honestly. q k prime transpose equals x W sub Q, W sub K transpose, x prime"
+                      " transpose. So the form attention applies to its inputs is W sub Q W sub K transpose.") as b:
             self.play(Write(form), run_time=b.t(0.6))
         lift = MathTex(r"q\to J,\qquad k'^{\top}\to J' = J^{\dagger},\qquad q\,k'^{\top}\to J J' = J J^{\dagger}",
                        color=BUTTER, font_size=38).move_to((0, 1.55, 0))
@@ -221,10 +218,10 @@ class Chapter5(NarratedScene):
                       "directions as positive ones, so by Sylvester's law the symmetric part of B does too: here "
                       "four and four, and in a typical head sixty four and sixty four. It is not positive definite, "
                       "in any basis.",
-                      spoken="Call it B: the query matrix times the transpose of the key matrix. Its symmetric part, half of B"
-                      " plus B transpose, is one half times the two matrices side by side, times a block matrix with "
-                      "zero on the diagonal and the identity off it, which swaps the halves, times their transpose. The"
-                      " swap has as many negative directions as positive ones, so by Sylvester's law, the symmetric "
+                      spoken="Call it B, equal to W sub Q W sub K transpose. Its symmetric part, one half of B plus B "
+                      "transpose, equals one half times the block row W sub Q, W sub K, times the block matrix with "
+                      "zero on the diagonal and the identity off it, times the transpose of that block row. The block "
+                      "matrix has as many negative directions as positive ones, so by Sylvester's law, the symmetric "
                       "part of B does too: here four and four, and in a typical head sixty four and sixty four. It is "
                       "not positive definite, in any basis.") as b:
             self.play(LaggedStart(*[FadeIn(r) for r in rows], lag_ratio=0.25), run_time=b.t(0.55))

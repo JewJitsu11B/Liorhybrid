@@ -115,10 +115,10 @@ class Chapter0(NarratedScene):
         with self.say("Everything is carried by one object, the carrier. It is a biquaternion: a two by two complex "
                       "matrix, which is the same algebra as the Clifford algebra of three-dimensional space. Its basis "
                       "is the identity, e zero, and three quaternion units, e j, each minus i times a Pauli matrix.",
-                      spoken="Everything is carried by one object, the carrier. It is a biquaternion: a two by two "
-                      "complex matrix, which is the same algebra as the Clifford algebra of three-dimensional space. "
-                      "Its basis is the identity, e zero, and three quaternion units, e one to e three, each minus i "
-                      "times a Pauli matrix.") as b:
+                      spoken="Everything is carried by one object, the carrier. It is a biquaternion: a two by two complex "
+                      "matrix, which is the same algebra as the Clifford algebra of three-dimensional space. Its basis "
+                      "is e sub zero, the identity, and three quaternion units, e sub one, e sub two and e sub three. "
+                      "Each e sub j equals minus i sigma sub j, with sigma sub j a Pauli matrix.") as b:
             self.play(FadeIn(h1), run_time=b.t(0.15))
             self.play(Write(car), run_time=b.t(0.5))
             self.play(FadeIn(c1), run_time=b.t(0.2))
@@ -131,10 +131,10 @@ class Chapter0(NarratedScene):
         with self.say("At each event x, the source current, J of x, has four complex components, one for each basis "
                       "element. Each component mixes a decaying part, e to the minus H over tau, with an oscillating "
                       "part, e to the i S over h bar, and the two weights add up to one.",
-                      spoken="At each event, x, the source current, J of x, is a sum of four complex components, Z zero to Z "
-                      "three, each times its basis element, e zero to e three. Each component mixes a decaying part, e "
-                      "to the minus H over tau, with weight A, and an oscillating part, e to the i S over h bar, with "
-                      "weight B, and the two weights, A and B, add up to one.") as b:
+                      spoken="At each event x, the source current is J of x equals the sum, over ay from zero to three, of Z "
+                      "sub ay of x, times e sub ay. Z sub ay equals A sub ay e to the minus H sub ay over tau sub E, "
+                      "plus B sub ay e to the i S sub ay over h bar effective, with A sub ay plus B sub ay equal to "
+                      "one.") as b:
             self.play(FadeIn(h2), run_time=b.t(0.15))
             self.play(Write(cur), run_time=b.t(0.6))
         self.clear_all([title])
@@ -207,12 +207,9 @@ class Chapter0(NarratedScene):
         head2, rows2 = table(LIFT, ("standard attention", "lifted (CAL)"), [3.9, 8.6], [DIM, FG], top=1.1, row_h=0.54)
         with self.say("Now set standard attention beside it. Each output is a softmax-weighted sum of values, over the "
                       "tokens up to i, weighted by the scaled dot product of a query and a key.",
-                      spoken="Now set standard attention beside it. For each token, the output is a sum over that token and "
-                      "every earlier token. Each earlier token contributes its value, which is its input multiplied by "
-                      "the value matrix. How much it contributes is set by soft max applied to a score. The score is "
-                      "the dot product of this token's query, its input multiplied by the query matrix, with the "
-                      "earlier token's key, its input multiplied by the key matrix, divided by the square root of the "
-                      "vector length.") as b:
+                      spoken="Now set standard attention beside it. y sub i equals the sum, over j up to i, of soft max over j"
+                      " of: one over the square root of d, times the dot product of W sub Q x sub i with W sub K x sub "
+                      "j; all times W sub V x sub j.") as b:
             self.play(FadeIn(h5), Write(att), run_time=b.t(0.6))
             self.play(FadeIn(head2), run_time=b.t(0.2))
         lift_spoken = [

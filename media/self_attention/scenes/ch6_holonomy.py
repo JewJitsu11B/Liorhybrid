@@ -88,9 +88,8 @@ class Chapter6(NarratedScene):
                         font_size=44).move_to((0, 2.3, 0))
         with self.say("That is why only the offset survives: rotating the query by Rᵢ and the key by Rⱼ scores the "
                       "same as rotating only the key, by Rⱼ₋ᵢ. The route between two positions leaves no trace.",
-                      spoken="That is why only the offset survives: rotating the query by R i, and the key by R j, "
-                      "scores the same as rotating only the key, by R of j minus i. The route between two positions "
-                      "leaves no trace.") as b:
+                      spoken="That is why only the offset survives: R sub i q, dot R sub j k, equals q dot R sub j minus i, k."
+                      " The route between two positions leaves no trace.") as b:
             self.play(Write(ident), run_time=b.t(0.5))
         self.play(*[FadeOut(m) for m in self.mobjects if m is not title], run_time=0.5)
 
@@ -154,10 +153,9 @@ class Chapter6(NarratedScene):
         with self.say("Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one "
                       "plus i times the field strength F times the area enclosed. The sum on screen counts the area "
                       "in both orientations, which is why it carries a half.",
-                      spoken="Around a small loop, the disagreement is curvature. The carrier comes back multiplied "
-                      "by one, plus one half, times the imaginary unit i, times the field strength, F mu nu, times "
-                      "the small area, delta sigma mu nu, summed over mu and nu. The sum counts the area in both "
-                      "orientations, which is why it carries a half.") as b:
+                      spoken="Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, "
+                      "plus one half i F sub mu nu, delta sigma super mu nu, summed over mu and nu. The sum counts the "
+                      "area in both orientations, which is why it carries a half.") as b:
             self.play(Create(sq), FadeIn(area), FadeIn(da), run_time=b.t(0.35))
             self.play(FadeIn(db), Write(curv), FadeIn(tl), run_time=b.t(0.4))
             self.play(FadeIn(cite), run_time=b.t(0.15))

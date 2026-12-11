@@ -103,9 +103,10 @@ class Chapter4(NarratedScene):
         with self.say("So the carrier's basis elements, e j, minus i times sigma j, are bivectors, not vectors: e "
                       "one is minus sigma two sigma three, and so on round the cycle. They square to minus one and "
                       "multiply like the quaternions.",
-                      spoken="So the carrier's basis elements, e j, minus i times sigma j, are bivectors, not vectors: e one "
-                      "is minus sigma two sigma three, and so on round the cycle. They square to minus one, e one times"
-                      " e two is e three, and they multiply like the quaternions.") as b:
+                      spoken="So the carrier's basis elements, e sub j equals minus i sigma sub j, are bivectors, not vectors:"
+                      " e sub one equals minus sigma sub two sigma sub three, and so on round the cycle. Each e sub j "
+                      "squared is minus one, and e sub one e sub two equals e sub three: they multiply like the "
+                      "quaternions.") as b:
             self.play(FadeIn(sq[4]), run_time=b.t(0.4))
             self.play(FadeIn(cyc), run_time=b.t(0.25))
 
@@ -118,17 +119,17 @@ class Chapter4(NarratedScene):
         tags = VGroup(*[label(n, 17, GRADE_COLORS[g]).next_to(split[k], DOWN, buff=0.3)
                         for k, g, n in zip((1, 3, 5, 7), range(4), ("Re Z₀", "Im Zⱼ", "Re Zⱼ", "Im Z₀"))])
         with self.say("Now write the current, J, with each complex coefficient Z a as x a plus i y a.",
-                      spoken="Now write the current, J, as a sum, over ay from zero to three, of Z ay times e ay, where each "
-                      "complex coefficient, Z ay, is x ay plus i times y ay.") as b:
+                      spoken="Now write the current: J equals the sum, over ay from zero to three, of Z sub ay e sub ay, with "
+                      "Z sub ay equal to x sub ay plus i y sub ay.") as b:
             self.play(Write(jz), run_time=b.t(0.5))
         with self.say("Then J sorts itself by grade. The real part of Z zero is the scalar. The imaginary parts of "
                       "Z one to Z three are a vector, because minus i times i sigma is sigma. The real parts of Z "
                       "one to Z three are a bivector. And the imaginary part of Z zero is the pseudoscalar.",
-                      spoken="Then J sorts itself by grade: J equals x zero, plus y j times sigma j, plus x j times e j, plus "
-                      "y zero times sigma one sigma two sigma three. The real part of Z zero is the scalar. The "
-                      "imaginary parts of Z one to Z three are a vector, because minus i times i sigma is sigma. The "
-                      "real parts of Z one to Z three are a bivector. And the imaginary part of Z zero is the "
-                      "pseudoscalar.") as b:
+                      spoken="Then J sorts itself by grade: J equals x sub zero, plus y sub j sigma sub j, plus x sub j e sub "
+                      "j, plus y sub zero sigma sub one sigma sub two sigma sub three. The real part of Z sub zero is "
+                      "the scalar. The imaginary parts of Z sub j are a vector, because minus i times i sigma sub j is "
+                      "sigma sub j. The real parts of Z sub j are a bivector. And the imaginary part of Z sub zero is "
+                      "the pseudoscalar.") as b:
             self.play(Write(split), run_time=b.t(0.4))
             self.play(LaggedStart(*[FadeIn(t) for t in tags], lag_ratio=0.4), run_time=b.t(0.5))
         self.clear_all([title])
@@ -195,8 +196,8 @@ class Chapter4(NarratedScene):
                       "pseudoscalar: only grade zero and grade one. Four real numbers, t, x, y and z: a spacetime "
                       "vector.",
                       spoken="And the closure, J J dagger, equals its own dagger. So it has no bivector and no pseudoscalar: "
-                      "only grade zero and grade one. J J dagger equals t, plus x sigma one, plus y sigma two, plus z "
-                      "sigma three: four real numbers, a spacetime vector.") as b:
+                      "only grade zero and grade one. J J dagger equals t, plus x sigma sub one, plus y sigma sub two, "
+                      "plus z sigma sub three: four real numbers, a spacetime vector.") as b:
             self.play(Write(cl), run_time=b.t(0.4))
             self.play(FadeIn(cln), run_time=b.t(0.25))
         reads = VGroup(
