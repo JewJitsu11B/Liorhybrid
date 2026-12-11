@@ -90,13 +90,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /fɹʌm ˈiːtʃ vˈɛktɚɹ ɪt mˌeɪks θɹˈiː: ɐ kwˈiəɹi, ɐ kˈiː, ænd ɐ vˈæljuː./
 
-> Each of the three is the token's row vector, x, multiplied on the right by its own learned matrix: the query, q, is x times W Q; the key, k, is x times W K; and the value, v, is x times W V.
+> Each of the three is the token's row vector, x, times its own learned matrix: q equals x W sub Q, k equals x W sub K, and v equals x W sub V.
 
-/ˈiːtʃ əv ðə θɹˈiː ɪz ðə tˈoʊkənz ɹˈoʊ vˈɛktɚ, ˈɛks, mˌʌltɪplˈaɪd ɔnðə ɹˈaɪt baɪ ɪts ˈoʊn lˈɜːnd mˈeɪtɹɪks: ðə kwˈiəɹi, kjˈuː, ɪz ˈɛks tˈaɪmz dˈʌbəljˌuː kjˈuː; ðə kˈiː, kˈeɪ, ɪz ˈɛks tˈaɪmz dˈʌbəljˌuː kˈeɪ; ænd ðə vˈæljuː, vˈiː, ɪz ˈɛks tˈaɪmz dˈʌbəljˌuː vˈiː./
+/ˈiːtʃ əv ðə θɹˈiː ɪz ðə tˈoʊkənz ɹˈoʊ vˈɛktɚ, ˈɛks, tˈaɪmz ɪts ˈoʊn lˈɜːnd mˈeɪtɹɪks: kjˈuː ˈiːkwəlz ˈɛks dˈʌbəljˌuː sˈʌb kjˈuː, kˈeɪ ˈiːkwəlz ˈɛks dˈʌbəljˌuː sˈʌb kˈeɪ, ænd vˈiː ˈiːkwəlz ˈɛks dˈʌbəljˌuː sˈʌb vˈiː./
 
-> The score of token i for token j is q i dot k j, the dot product of query i with key j, divided by the square root of d, the length of these vectors.
+> The score of token i for token j is q sub i dot k sub j, over the square root of d, where d is the length of these vectors.
 
-/ðə skˈɔːɹ ʌv tˈoʊkən ˈaɪ fɔːɹ tˈoʊkən dʒˈeɪ ɪz kjˈuː ˈaɪ dˈɑːt kˈeɪ dʒˈeɪ, ðə dˈɑːt pɹˈɑːdʌkt ʌv kwˈiəɹi ˈaɪ wɪð kˈiː dʒˈeɪ, dᵻvˈaɪdᵻd baɪ ðə skwˈɛɹ ɹˈuːt ʌv dˈiː, ðə lˈɛŋθ ʌv ðiːz vˈɛktɚz./
+/ðə skˈɔːɹ ʌv tˈoʊkən ˈaɪ fɔːɹ tˈoʊkən dʒˈeɪ ɪz kjˈuː sˈʌb ˈaɪ dˈɑːt kˈeɪ sˈʌb dʒˈeɪ, ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌv dˈiː, wˌɛɹ dˈiː ɪz ðə lˈɛŋθ ʌv ðiːz vˈɛktɚz./
 
 > That gives a grid of scores: each row says how much one token attends to each of the others.
 
@@ -106,13 +106,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɪn ɐ lˈæŋɡwɪdʒ mˈɑːdəl ɐ tˈoʊkən mˈeɪ ˈoʊnli lˈʊk bˈækwɚd, sˌoʊ ˈɛvɹɪθˌɪŋ əbˌʌv ðə daɪˈæɡənəl ɪz mˈæskt ˈaʊt./
 
-> Soft max turns each row of scores into weights. Each weight, w i j, is e to the power of the score, s i j, divided by the sum, over every j prime up to i, of e to the s i j prime. So the weights are positive, and each row adds up to one.
+> Soft max turns each row of scores into weights: w sub i j equals e to the s sub i j, over the sum, over j prime, of e to the s sub i j prime. The weights are positive, and each row adds up to one.
 
-/sˈɔft mˈæks tˈɜːnz ˈiːtʃ ɹˈoʊ ʌv skˈɔːɹz ˌɪntʊ wˈeɪts. ˈiːtʃ wˈeɪt, dˈʌbəljˌuː ˈaɪ dʒˈeɪ, ɪz ˈiː tə ðə pˈaʊɚɹ ʌvðə skˈɔːɹ, ˈɛs ˈaɪ dʒˈeɪ, dᵻvˈaɪdᵻd baɪ ðə sˈʌm, ˌoʊvɚɹ ˈɛvɹi dʒˈeɪ pɹˈaɪm ˌʌp tʊ ˈaɪ, ʌv ˈiː tə ðɪ ˈɛs ˈaɪ dʒˈeɪ pɹˈaɪm. sˌoʊ ðə wˈeɪts ɑːɹ pˈɑːzᵻtˌɪv, ænd ˈiːtʃ ɹˈoʊ ˈædz ˈʌp tə wˌʌn./
+/sˈɔft mˈæks tˈɜːnz ˈiːtʃ ɹˈoʊ ʌv skˈɔːɹz ˌɪntʊ wˈeɪts: dˈʌbəljˌuː sˈʌb ˈaɪ dʒˈeɪ ˈiːkwəlz ˈiː tə ðɪ ˈɛs sˈʌb ˈaɪ dʒˈeɪ, ˌoʊvɚ ðə sˈʌm, ˌoʊvɚ dʒˈeɪ pɹˈaɪm, ʌv ˈiː tə ðɪ ˈɛs sˈʌb ˈaɪ dʒˈeɪ pɹˈaɪm. ðə wˈeɪts ɑːɹ pˈɑːzᵻtˌɪv, ænd ˈiːtʃ ɹˈoʊ ˈædz ˈʌp tə wˌʌn./
 
-> The output, y i, for token i is a weighted sum: each value, v j, times its weight, w i j, added up over every token j up to and including i.
+> The output is y sub i equals the sum, over j up to i, of w sub i j times v sub j.
 
-/ðɪ ˈaʊtpʊt, wˈaɪ ˈaɪ, fɔːɹ tˈoʊkən ˈaɪ ɪz ɐ wˈeɪɾᵻd sˈʌm: ˈiːtʃ vˈæljuː, vˈiː dʒˈeɪ, tˈaɪmz ɪts wˈeɪt, dˈʌbəljˌuː ˈaɪ dʒˈeɪ, ˈædᵻd ˌʌp ˌoʊvɚɹ ˈɛvɹi tˈoʊkən dʒˈeɪ ˌʌp tʊ ænd ɪŋklˈuːdɪŋ ˈaɪ./
+/ðɪ ˈaʊtpʊt ɪz wˈaɪ sˈʌb ˈaɪ ˈiːkwəlz ðə sˈʌm, ˌoʊvɚ dʒˈeɪ ˌʌp tʊ ˈaɪ, ʌv dˈʌbəljˌuː sˈʌb ˈaɪ dʒˈeɪ tˈaɪmz vˈiː sˈʌb dʒˈeɪ./
 
 > As the text grows, the keys and values are kept in a cache. The memory is a list that grows with the context.
 
@@ -122,9 +122,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /pəzˈɪʃən ˈɛntɚz θɹuː ɹˈoʊɾɚɹi ɛŋkˈoʊdɪŋ: ˈiːtʃ tˈuːdᵻmˈɛnʃənəl slˈaɪs ʌvðə kwˈiəɹi ænd ðə kˈiː ɪz ɹoʊtˈeɪɾᵻd baɪ ɐn ˈæŋɡəl pɹəpˈɔːɹʃənəl tʊ ɪts pəzˈɪʃən./
 
-> R i is the rotation for position i. Rotate the query by R i, and the key by R j. Their dot product equals the dot product of the unrotated query, with the key rotated by R of j minus i alone. Only the difference of the positions, the offset, survives.
+> R sub i is the rotation for position i. R sub i q, dot R sub j k, equals q dot R sub j minus i, k. Only the offset, j minus i, survives.
 
-/ˈɑːɹ ˈaɪ ɪz ðə ɹoʊtˈeɪʃən fɔːɹ pəzˈɪʃən ˈaɪ. ɹoʊtˈeɪt ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ. ðɛɹ dˈɑːt pɹˈɑːdʌkt ˈiːkwəlz ðə dˈɑːt pɹˈɑːdʌkt ʌvðɪ ʌnɹoʊtˈeɪɾᵻd kwˈiəɹi, wɪððə kˈiː ɹoʊtˈeɪɾᵻd baɪ ˈɑːɹ ʌv dʒˈeɪ mˈaɪnəs ˈaɪ ɐlˈoʊn. ˈoʊnli ðə dˈɪfɹəns ʌvðə pəzˈɪʃənz, ðɪ ˈɔfsɛt, sɚvˈaɪvz./
+/ˈɑːɹ sˈʌb ˈaɪ ɪz ðə ɹoʊtˈeɪʃən fɔːɹ pəzˈɪʃən ˈaɪ. ˈɑːɹ sˈʌb ˈaɪ kjˈuː, dˈɑːt ˈɑːɹ sˈʌb dʒˈeɪ kˈeɪ, ˈiːkwəlz kjˈuː dˈɑːt ˈɑːɹ sˈʌb dʒˈeɪ mˈaɪnəs ˈaɪ, kˈeɪ. ˈoʊnli ðɪ ˈɔfsɛt, dʒˈeɪ mˈaɪnəs ˈaɪ, sɚvˈaɪvz./
 
 > Keep that identity in mind. It is a statement about transport, and we will come back to it.
 

@@ -94,13 +94,13 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /sˌoʊ tʃˈeɪndʒ ɪz dɪstˌɪŋɡwɪʃəbˈɪlᵻɾi ˈɔːɹdɚd ɪn tˈaɪm, ænd əbzˈɜːvɪŋ mˈiːnz ɐ fˈɪzɪkəl dˈɪfɹəns, nˌɑːɾə kˈɑːnʃəs əbzˈɜːvɚ./
 
-> Everything is carried by one object, the carrier. It is a biquaternion: a two by two complex matrix, which is the same algebra as the Clifford algebra of three-dimensional space. Its basis is the identity, e zero, and three quaternion units, e one to e three, each minus i times a Pauli matrix.
+> Everything is carried by one object, the carrier. It is a biquaternion: a two by two complex matrix, which is the same algebra as the Clifford algebra of three-dimensional space. Its basis is e sub zero, the identity, and three quaternion units, e sub one, e sub two and e sub three. Each e sub j equals minus i sigma sub j, with sigma sub j a Pauli matrix.
 
-/ˈɛvɹɪθˌɪŋ ɪz kˈæɹid baɪ wˈʌn ˈɑːbdʒɛkt, ðə kˈæɹiɚ. ɪɾ ˈɪz ɐ bˌaɪkwətˈɜːniən: ɐ tˈuː baɪ tˈuː kˈɑːmplɛks mˈeɪtɹɪks, wˌɪtʃ ɪz ðə sˈeɪm ˈældʒᵻbɹə æz ðə klˈɪfɚd ˈældʒᵻbɹə ʌv θɹˈiːdᵻmˈɛnʃənəl spˈeɪs. ɪts bˈeɪsɪs ɪz ðɪ aɪdˈɛntᵻɾi, ˈiː zˈiəɹoʊ, ænd θɹˈiː kwətˈɜːniən jˈuːnɪts, ˈiː wˈʌn tʊ ˈiː θɹˈiː, ˈiːtʃ mˈaɪnəs ˈaɪ tˈaɪmz ɐ pˈaʊli mˈeɪtɹɪks./
+/ˈɛvɹɪθˌɪŋ ɪz kˈæɹid baɪ wˈʌn ˈɑːbdʒɛkt, ðə kˈæɹiɚ. ɪɾ ˈɪz ɐ bˌaɪkwətˈɜːniən: ɐ tˈuː baɪ tˈuː kˈɑːmplɛks mˈeɪtɹɪks, wˌɪtʃ ɪz ðə sˈeɪm ˈældʒᵻbɹə æz ðə klˈɪfɚd ˈældʒᵻbɹə ʌv θɹˈiːdᵻmˈɛnʃənəl spˈeɪs. ɪts bˈeɪsɪs ɪz ˈiː sˈʌb zˈiəɹoʊ, ðɪ aɪdˈɛntᵻɾi, ænd θɹˈiː kwətˈɜːniən jˈuːnɪts, ˈiː sˈʌb wˌʌn, ˈiː sˈʌb tˈuː ænd ˈiː sˈʌb θɹˈiː. ˈiːtʃ ˈiː sˈʌb dʒˈeɪ ˈiːkwəlz mˈaɪnəs ˈaɪ sˈɪɡmə sˈʌb dʒˈeɪ, wɪð sˈɪɡmə sˈʌb dʒˈeɪ ɐ pˈaʊli mˈeɪtɹɪks./
 
-> At each event, x, the source current, J of x, is a sum of four complex components, Z zero to Z three, each times its basis element, e zero to e three. Each component mixes a decaying part, e to the minus H over tau, with weight A, and an oscillating part, e to the i S over h bar, with weight B, and the two weights, A and B, add up to one.
+> At each event x, the source current is J of x equals the sum, over ay from zero to three, of Z sub ay of x, times e sub ay. Z sub ay equals A sub ay e to the minus H sub ay over tau sub E, plus B sub ay e to the i S sub ay over h bar effective, with A sub ay plus B sub ay equal to one.
 
-/æɾ ˈiːtʃ ᵻvˈɛnt, ˈɛks, ðə sˈɔːɹs kˈɜːɹənt, dʒˈeɪ ʌv ˈɛks, ɪz ɐ sˈʌm ʌv fˈɔːɹ kˈɑːmplɛks kəmpˈoʊnənts, zˈiː zˈiəɹoʊ tə zˈiː θɹˈiː, ˈiːtʃ tˈaɪmz ɪts bˈeɪsɪs ˈɛlɪmənt, ˈiː zˈiəɹoʊ tʊ ˈiː θɹˈiː. ˈiːtʃ kəmpˈoʊnənt mˈɪksᵻz ɐ dᵻkˈeɪɪŋ pˈɑːɹt, ˈiː tə ðə mˈaɪnəs ˈeɪtʃ ˌoʊvɚ tˈaʊ, wɪð wˈeɪt ˈeɪ, ænd ɐn ˈɑːsɪlˌeɪɾɪŋ pˈɑːɹt, ˈiː tə ðɪ ˈaɪ ˈɛs ˌoʊvɚɹ ˈeɪtʃ bˈɑːɹ, wɪð wˈeɪt bˈiː, ænd ðə tˈuː wˈeɪts, ɐ ænd bˈiː, ˈæd ˈʌp tə wˌʌn./
+/æɾ ˈiːtʃ ᵻvˈɛnt ˈɛks, ðə sˈɔːɹs kˈɜːɹənt ɪz dʒˈeɪ ʌv ˈɛks ˈiːkwəlz ðə sˈʌm, ˈoʊvɚ ˈeɪ fɹʌm zˈiəɹoʊ tə θɹˈiː, ʌv zˈiː sˈʌb ˈeɪ ʌv ˈɛks, tˈaɪmz ˈiː sˈʌb ˈeɪ. zˈiː sˈʌb ˈeɪ ˈiːkwəlz ɐ sˈʌb ˈeɪ ˈiː tə ðə mˈaɪnəs ˈeɪtʃ sˈʌb ˈeɪ ˌoʊvɚ tˈaʊ sˈʌb ˈiː, plˈʌs bˈiː sˈʌb ˈeɪ ˈiː tə ðɪ ˈaɪ ˈɛs sˈʌb ˈeɪ ˌoʊvɚɹ ˈeɪtʃ bˈɑːɹ ɪfˈɛktɪv, wɪð ɐ sˈʌb ˈeɪ plˈʌs bˈiː sˈʌb ˈeɪ ˈiːkwəl tə wˌʌn./
 
 > The causal accumulation law, C A L, says what arrives at an event, T of x. It is alpha times the present source, J of x, minus, one minus alpha, times an integral over the causal past of x: every past carrier, J of x prime, weighed by a history kernel in proper time, coupled across slots, transported through spacetime to the present, and acted on in its internal channel.
 
@@ -142,9 +142,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ænd ðə sˈɪmətɹiz ʌvðɪ ˈældʒᵻbɹə lˈɛt juː pɹˌiːkəmpjˈuːt, wɪð smˈɔːlɚ vˈɛktɚz./
 
-> Now set standard attention beside it. The output, y i, is a sum over every token j up to i. Each term is a value, W V times x j, weighted by soft max over j of the dot product of the query, W Q times x i, with the key, W K times x j, scaled by one over the square root of d.
+> Now set standard attention beside it. y sub i equals the sum, over j up to i, of soft max over j of: one over the square root of d, times the dot product of W sub Q x sub i with W sub K x sub j; all times W sub V x sub j.
 
-/nˈaʊ sˈɛt stˈændɚd ɐtˈɛnʃən bᵻsˈaɪd ɪt. ðɪ ˈaʊtpʊt, wˈaɪ ˈaɪ, ɪz ɐ sˈʌm ˌoʊvɚɹ ˈɛvɹi tˈoʊkən dʒˈeɪ ˌʌp tʊ ˈaɪ. ˈiːtʃ tˈɜːm ɪz ɐ vˈæljuː, dˈʌbəljˌuː vˈiː tˈaɪmz ˈɛks dʒˈeɪ, wˈeɪɾᵻd baɪ sˈɔft mˈæks ˌoʊvɚ dʒˈeɪ ʌvðə dˈɑːt pɹˈɑːdʌkt ʌvðə kwˈiəɹi, dˈʌbəljˌuː kjˈuː tˈaɪmz ˈɛks ˈaɪ, wɪððə kˈiː, dˈʌbəljˌuː kˈeɪ tˈaɪmz ˈɛks dʒˈeɪ, skˈeɪld baɪ wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌv dˈiː./
+/nˈaʊ sˈɛt stˈændɚd ɐtˈɛnʃən bᵻsˌaɪd ɪt wˈaɪ sˈʌb ˈaɪ ˈiːkwəlz ðə sˈʌm, ˌoʊvɚ dʒˈeɪ ˌʌp tʊ ˈaɪ, ʌv sˈɔft mˈæks ˌoʊvɚ dʒˈeɪ ʌv: wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌv dˈiː, tˈaɪmz ðə dˈɑːt pɹˈɑːdʌkt ʌv dˈʌbəljˌuː sˈʌb kjˈuː ˈɛks sˈʌb ˈaɪ wɪð dˈʌbəljˌuː sˈʌb kˈeɪ ˈɛks sˈʌb dʒˈeɪ; ˈɔːl tˈaɪmz dˈʌbəljˌuː sˈʌb vˈiː ˈɛks sˈʌb dʒˈeɪ./
 
 > The token index and its mask become an event and its causal past.
 

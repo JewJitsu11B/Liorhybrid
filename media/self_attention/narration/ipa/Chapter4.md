@@ -110,17 +110,17 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /vˈɛktɚz skwˈɛɹ tə plˈʌs wˌʌn. baɪvˈɛktɚz skwˈɛɹ tə mˈaɪnəs wˌʌn, æz ɐ kwˈɔːɹɾɚ tˈɜːn twˈaɪs ɪz ɐ hˈæf tˈɜːn./
 
-> So the carrier's basis elements, e j, minus i times sigma j, are bivectors, not vectors: e one is minus sigma two sigma three, and so on round the cycle. They square to minus one, e one times e two is e three, and they multiply like the quaternions.
+> So the carrier's basis elements, e sub j equals minus i sigma sub j, are bivectors, not vectors: e sub one equals minus sigma sub two sigma sub three, and so on round the cycle. Each e sub j squared is minus one, and e sub one e sub two equals e sub three: they multiply like the quaternions.
 
-/sˌoʊ ðə kˈæɹiɚz bˈeɪsɪs ˈɛlɪmənts, ˈiː dʒˈeɪ, mˈaɪnəs ˈaɪ tˈaɪmz sˈɪɡmə dʒˈeɪ, ɑːɹ bˈaɪvɛktɚz, nˌɑːt vˈɛktɚz: ˈiː wˈʌn ɪz mˈaɪnəs sˈɪɡmə tˈuː sˈɪɡmə θɹˈiː, ænd sˌoʊ ˌɔn ɹˈaʊnd ðə sˈaɪkəl. ðeɪ skwˈɛɹ tə mˈaɪnəs wˌʌn, ˈiː wˈʌn tˈaɪmz ˈiː tˈuː ɪz ˈiː θɹˈiː, ænd ðeɪ mˌʌltɪplˈaɪ lˈaɪk ðə kwətˈɜːniənz./
+/sˌoʊ ðə kˈæɹiɚz bˈeɪsɪs ˈɛlɪmənts, ˈiː sˈʌb dʒˈeɪ ˈiːkwəlz mˈaɪnəs ˈaɪ sˈɪɡmə sˈʌb dʒˈeɪ, ɑːɹ bˈaɪvɛktɚz, nˌɑːt vˈɛktɚz: ˈiː sˈʌb wˈʌn ˈiːkwəlz mˈaɪnəs sˈɪɡmə sˈʌb tˈuː sˈɪɡmə sˈʌb θɹˈiː, ænd sˌoʊ ˌɔn ɹˈaʊnd ðə sˈaɪkəl. ˈiːtʃ ˈiː sˈʌb dʒˈeɪ skwˈɛɹd ɪz mˈaɪnəs wˌʌn, ænd ˈiː sˈʌb wˈʌn ˈiː sˈʌb tˈuː ˈiːkwəlz ˈiː sˈʌb θɹˈiː: ðeɪ mˌʌltɪplˈaɪ lˈaɪk ðə kwətˈɜːniənz./
 
-> Now write the current, J, as a sum, over ay from zero to three, of Z ay times e ay, where each complex coefficient, Z ay, is x ay plus i times y ay.
+> Now write the current: J equals the sum, over ay from zero to three, of Z sub ay e sub ay, with Z sub ay equal to x sub ay plus i y sub ay.
 
-/nˈaʊ ɹˈaɪt ðə kˈɜːɹənt, dʒˈeɪ, æz ɐ sˈʌm, ˈoʊvɚ ˈeɪ fɹʌm zˈiəɹoʊ tə θɹˈiː, ʌv zˈiː ˈeɪ tˈaɪmz ˈiː ˈeɪ, wˌɛɹ ˈiːtʃ kˈɑːmplɛks kˌoʊɪfˈɪʃənt, zˈiː ˈeɪ, ɪz ˈɛks ˈeɪ plˈʌs ˈaɪ tˈaɪmz wˈaɪ ˈeɪ./
+/nˈaʊ ɹˈaɪt ðə kˈɜːɹənt: dʒˈeɪ ˈiːkwəlz ðə sˈʌm, ˈoʊvɚ ˈeɪ fɹʌm zˈiəɹoʊ tə θɹˈiː, ʌv zˈiː sˈʌb ˈeɪ ˈiː sˈʌb ˈeɪ, wɪð zˈiː sˈʌb ˈeɪ ˈiːkwəl tʊ ˈɛks sˈʌb ˈeɪ plˈʌs ˈaɪ wˈaɪ sˈʌb ˈeɪ./
 
-> Then J sorts itself by grade: J equals x zero, plus y j times sigma j, plus x j times e j, plus y zero times sigma one sigma two sigma three. The real part of Z zero is the scalar. The imaginary parts of Z one to Z three are a vector, because minus i times i sigma is sigma. The real parts of Z one to Z three are a bivector. And the imaginary part of Z zero is the pseudoscalar.
+> Then J sorts itself by grade: J equals x sub zero, plus y sub j sigma sub j, plus x sub j e sub j, plus y sub zero sigma sub one sigma sub two sigma sub three. The real part of Z sub zero is the scalar. The imaginary parts of Z sub j are a vector, because minus i times i sigma sub j is sigma sub j. The real parts of Z sub j are a bivector. And the imaginary part of Z sub zero is the pseudoscalar.
 
-/ðˈɛn dʒˈeɪ sˈɔːɹts ɪtsˈɛlf baɪ ɡɹˈeɪd: dʒˈeɪ ˈiːkwəlz ˈɛks zˈiəɹoʊ, plˈʌs wˈaɪ dʒˈeɪ tˈaɪmz sˈɪɡmə dʒˈeɪ, plˈʌs ˈɛks dʒˈeɪ tˈaɪmz ˈiː dʒˈeɪ, plˈʌs wˈaɪ zˈiəɹoʊ tˈaɪmz sˈɪɡmə wˈʌn sˈɪɡmə tˈuː sˈɪɡmə θɹˈiː. ðə ɹˈiːəl pˈɑːɹt ʌv zˈiː zˈiəɹoʊ ɪz ðə skˈeɪlɚ. ðɪ ɪmˈædʒɪnˌɛɹi pˈɑːɹts ʌv zˈiː wˈʌn tə zˈiː θɹˈiː ɑːɹ ɐ vˈɛktɚ, bɪkˈʌz mˈaɪnəs ˈaɪ tˈaɪmz ˈaɪ sˈɪɡmə ɪz sˈɪɡmə. ðə ɹˈiːəl pˈɑːɹts ʌv zˈiː wˈʌn tə zˈiː θɹˈiː ɑːɹ ɐ bˈaɪvɛktɚ. ænd ðɪ ɪmˈædʒɪnˌɛɹi pˈɑːɹt ʌv zˈiː zˈiəɹoʊ ɪz ðə sˌuːdoʊskˈeɪlɚ./
+/ðˈɛn dʒˈeɪ sˈɔːɹts ɪtsˈɛlf baɪ ɡɹˈeɪd: dʒˈeɪ ˈiːkwəlz ˈɛks sˈʌb zˈiəɹoʊ, plˈʌs wˈaɪ sˈʌb dʒˈeɪ sˈɪɡmə sˈʌb dʒˈeɪ, plˈʌs ˈɛks sˈʌb dʒˈeɪ ˈiː sˈʌb dʒˈeɪ, plˈʌs wˈaɪ sˈʌb zˈiəɹoʊ sˈɪɡmə sˈʌb wˈʌn sˈɪɡmə sˈʌb tˈuː sˈɪɡmə sˈʌb θɹˈiː. ðə ɹˈiːəl pˈɑːɹt ʌv zˈiː sˈʌb zˈiəɹoʊ ɪz ðə skˈeɪlɚ. ðɪ ɪmˈædʒɪnˌɛɹi pˈɑːɹts ʌv zˈiː sˈʌb dʒˈeɪ ɑːɹ ɐ vˈɛktɚ, bɪkˈʌz mˈaɪnəs ˈaɪ tˈaɪmz ˈaɪ sˈɪɡmə sˈʌb dʒˈeɪ ɪz sˈɪɡmə sˈʌb dʒˈeɪ. ðə ɹˈiːəl pˈɑːɹts ʌv zˈiː sˈʌb dʒˈeɪ ɑːɹ ɐ bˈaɪvɛktɚ. ænd ðɪ ɪmˈædʒɪnˌɛɹi pˈɑːɹt ʌv zˈiː sˈʌb zˈiəɹoʊ ɪz ðə sˌuːdoʊskˈeɪlɚ./
 
 > Grades are why a dot product loses information. The product of two vectors, ay and b, written ay b, is ay dot b, a scalar, plus ay wedge b, a bivector: the plane they span and which way round, equal to i times the cross product of ay and b, dotted into sigma.
 
@@ -138,9 +138,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə dˈæɡɚ hɐz ɐ ɡɹˈeɪd mˈiːnɪŋ tˈuː. ɪt ɹᵻvˈɜːsᵻz ðɪ ˈɔːɹdɚɹ ʌv pɹˈɑːdʌkts, sˌoʊ ɪt lˈiːvz ðə skˈeɪlɚ ænd ðə vˈɛktɚz ɐlˈoʊn ænd flˈɪps ðə sˈaɪn ʌv ðə bˈaɪvɛktɚz ænd ðə sˌuːdoʊskˈeɪlɚ./
 
-> And the closure, J J dagger, equals its own dagger. So it has no bivector and no pseudoscalar: only grade zero and grade one. J J dagger equals t, plus x sigma one, plus y sigma two, plus z sigma three: four real numbers, a spacetime vector.
+> And the closure, J J dagger, equals its own dagger. So it has no bivector and no pseudoscalar: only grade zero and grade one. J J dagger equals t, plus x sigma sub one, plus y sigma sub two, plus z sigma sub three: four real numbers, a spacetime vector.
 
-/ænd ðə klˈoʊʒɚ, dʒˈeɪ dʒˈeɪ dˈæɡɚ, ˈiːkwəlz ɪts ˈoʊn dˈæɡɚ. sˌoʊ ɪt hɐz nˈoʊ bˈaɪvɛktɚ ænd nˈoʊ sˌuːdoʊskˈeɪlɚ: ˈoʊnli ɡɹˈeɪd zˈiəɹoʊ ænd ɡɹˈeɪd wˌʌn. dʒˈeɪ dʒˈeɪ dˈæɡɚɹ ˈiːkwəlz tˈiː, plˈʌs ˈɛks sˈɪɡmə wˌʌn, plˈʌs wˈaɪ sˈɪɡmə tˈuː, plˈʌs zˈiː sˈɪɡmə θɹˈiː: fˈɔːɹ ɹˈiːəl nˈʌmbɚz, ɐ spˈeɪstaɪm vˈɛktɚ./
+/ænd ðə klˈoʊʒɚ, dʒˈeɪ dʒˈeɪ dˈæɡɚ, ˈiːkwəlz ɪts ˈoʊn dˈæɡɚ. sˌoʊ ɪt hɐz nˈoʊ bˈaɪvɛktɚ ænd nˈoʊ sˌuːdoʊskˈeɪlɚ: ˈoʊnli ɡɹˈeɪd zˈiəɹoʊ ænd ɡɹˈeɪd wˌʌn. dʒˈeɪ dʒˈeɪ dˈæɡɚɹ ˈiːkwəlz tˈiː, plˈʌs ˈɛks sˈɪɡmə sˈʌb wˌʌn, plˈʌs wˈaɪ sˈɪɡmə sˈʌb tˈuː, plˈʌs zˈiː sˈɪɡmə sˈʌb θɹˈiː: fˈɔːɹ ɹˈiːəl nˈʌmbɚz, ɐ spˈeɪstaɪm vˈɛktɚ./
 
 > Each readout reads grades. Born takes the trace: twice the scalar, t. Lorentz takes the determinant: t squared minus x squared minus y squared minus z squared, the light cone, built from grades zero and one.
 

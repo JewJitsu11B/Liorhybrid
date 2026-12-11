@@ -90,9 +90,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ɐ lˈaɪn hɐz nˈoʊ lˈuːps ðæt kænˈɑːt biː ʃɹˈʌŋk, ænd ðə kənˈɛkʃən hɐz nˈoʊ kˈɜːvətʃɚ, sˌoʊ ˈɛvɹi lˈuːp bɹˈɪŋz ðə vˈɛktɚ bˈæk ʌntʃˈeɪndʒd./
 
-> That is why only the offset survives: rotating the query by R i, and the key by R j, scores the same as rotating only the key, by R of j minus i. The route between two positions leaves no trace.
+> That is why only the offset survives: R sub i q, dot R sub j k, equals q dot R sub j minus i, k. The route between two positions leaves no trace.
 
-/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz: ɹoʊtˈeɪɾɪŋ ðə kwˈiəɹi baɪ ˈɑːɹ ˈaɪ, ænd ðə kˈiː baɪ ˈɑːɹ dʒˈeɪ, skˈɔːɹz ðə sˈeɪm æz ɹoʊtˈeɪɾɪŋ ˈoʊnli ðə kˈiː, baɪ ˈɑːɹ ʌv dʒˈeɪ mˈaɪnəs ˈaɪ. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
+/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz: ˈɑːɹ sˈʌb ˈaɪ kjˈuː, dˈɑːt ˈɑːɹ sˈʌb dʒˈeɪ kˈeɪ, ˈiːkwəlz kjˈuː dˈɑːt ˈɑːɹ sˈʌb dʒˈeɪ mˈaɪnəs ˈaɪ, kˈeɪ. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
 
 > In the lift, the past is not a line. It is the causal past of an event, x, written J minus of x: every event that can send a signal to x.
 
@@ -106,9 +106,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /tˈuː ɹˈaʊts fɹʌmðə sˈeɪm pˈæst ᵻvˈɛnt kæn dˌɪsɐɡɹˈiː./
 
-> Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, plus one half, times the imaginary unit i, times the field strength, F mu nu, times the small area, delta sigma mu nu, summed over mu and nu. The sum counts the area in both orientations, which is why it carries a half.
+> Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, plus one half i F sub mu nu, delta sigma super mu nu, summed over mu and nu. The sum counts the area in both orientations, which is why it carries a half.
 
-/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ. ðə kˈæɹiɚ kˈʌmz bˈæk mˌʌltɪplˈaɪd baɪ wˌʌn, plˈʌs wˈʌn hˈæf, tˈaɪmz ðɪ ɪmˈædʒɪnˌɛɹi jˈuːnɪt ˈaɪ, tˈaɪmz ðə fˈiːld stɹˈɛŋθ, ˈɛf mˈuː nˈuː, tˈaɪmz ðə smˈɔːl ˈɛɹiə, dˈɛltə sˈɪɡmə mˈuː nˈuː, sˈʌmd ˌoʊvɚ mˈuː ænd nˈuː. ðə sˈʌm kˈaʊnts ðɪ ˈɛɹiə ɪn bˈoʊθ ˌɔːɹiəntˈeɪʃənz, wˌɪtʃ ɪz wˌaɪ ɪt kˈæɹiz ɐ hˈæf./
+/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ. ðə kˈæɹiɚ kˈʌmz bˈæk mˌʌltɪplˈaɪd baɪ wˌʌn, plˈʌs wˈʌn hˈæf ˈaɪ ˈɛf sˈʌb mˈuː nˈuː, dˈɛltə sˈɪɡmə sˈuːpɚ mˈuː nˈuː, sˈʌmd ˌoʊvɚ mˈuː ænd nˈuː. ðə sˈʌm kˈaʊnts ðɪ ˈɛɹiə ɪn bˈoʊθ ˌɔːɹiəntˈeɪʃənz, wˌɪtʃ ɪz wˌaɪ ɪt kˈæɹiz ɐ hˈæf./
 
 > Around a loop that cannot be shrunk, a difference can survive with no field on the path at all. That is the Aharonov Bohm effect.
 

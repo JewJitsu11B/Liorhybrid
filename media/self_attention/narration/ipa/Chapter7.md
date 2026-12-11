@@ -82,9 +82,9 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Chapter7
 
-> In attention, the nonlinearity is soft max: each weight, w i j, is e to the power of its score, s i j, divided by the sum, over j prime across the row, of e to the s i j prime. It works, but it is a choice: sigmoid, rel you, and linear attention are all in use.
+> In attention, the nonlinearity is soft max: w sub i j equals e to the s sub i j, over the sum, over j prime, of e to the s sub i j prime. It works, but it is a choice: sigmoid, rel you, and linear attention are all in use.
 
-/ɪn ɐtˈɛnʃən, ðə nˌɑːnlɪniˈæɹᵻɾi ɪz sˈɔft mˈæks: ˈiːtʃ wˈeɪt, dˈʌbəljˌuː ˈaɪ dʒˈeɪ, ɪz ˈiː tə ðə pˈaʊɚɹ ʌv ɪts skˈɔːɹ, ˈɛs ˈaɪ dʒˈeɪ, dᵻvˈaɪdᵻd baɪ ðə sˈʌm, ˌoʊvɚ dʒˈeɪ pɹˈaɪm əkɹˌɑːs ðə ɹˈoʊ, ʌv ˈiː tə ðɪ ˈɛs ˈaɪ dʒˈeɪ pɹˈaɪm. ɪt wˈɜːks, bˌʌt ɪɾ ɪz ɐ tʃˈɔɪs: sˈɪɡmɔɪd, ɹˈɛl juː, ænd lˈɪniɚ ɐtˈɛnʃən ɑːɹ ˈɔːl ɪn jˈuːs./
+/ɪn ɐtˈɛnʃən, ðə nˌɑːnlɪniˈæɹᵻɾi ɪz sˈɔft mˈæks: dˈʌbəljˌuː sˈʌb ˈaɪ dʒˈeɪ ˈiːkwəlz ˈiː tə ðɪ ˈɛs sˈʌb ˈaɪ dʒˈeɪ, ˌoʊvɚ ðə sˈʌm, ˌoʊvɚ dʒˈeɪ pɹˈaɪm, ʌv ˈiː tə ðɪ ˈɛs sˈʌb ˈaɪ dʒˈeɪ pɹˈaɪm. ɪt wˈɜːks, bˌʌt ɪɾ ɪz ɐ tʃˈɔɪs: sˈɪɡmɔɪd, ɹˈɛl juː, ænd lˈɪniɚ ɐtˈɛnʃən ɑːɹ ˈɔːl ɪn jˈuːs./
 
 > Here it is forced. Let the group K, S L two C times U two, act on the carrier, J, by G times J times U dagger, and on a Hermitian matrix, X, by G times X times G dagger. The linear maps from carriers to Hermitian matrices that respect this action: there are none, only zero. The quadratic ones form a single line: every one is a multiple of c of J, equals J times J dagger, the carrier times its own conjugate transpose. That is the closure.
 
