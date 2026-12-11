@@ -80,7 +80,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | PhysLean | /fˈɪz lˈiːn/ |
 | hexagram | /hˈɛksəɡɹˌæm/ |
 
-## Chapter6
+## Chapter7
 
 > Back to rotary encoding. Moving along the positions rotates the vector step by step: transport along a line, and the steps commute.
 
