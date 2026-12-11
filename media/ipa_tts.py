@@ -26,9 +26,9 @@ import numpy as np
 from jaxtyping import Int16
 from numpy import ndarray
 
-SYNTH_VERSION = 2              # bump when synthesis changes, so cached cue audio is regenerated
+SYNTH_VERSION = 3              # bump when synthesis changes, so cached cue audio is regenerated
 RATE = 0.8                      # speaking rate relative to the voice's default (20% slower)
-MIN_SEC_PER_PHONE = 0.050         # per non-space IPA char at length_scale 1; below this the voice has collapsed
+MIN_SEC_PER_PHONE = 0.039       # per non-space IPA char at length_scale 1: normal ~0.045, collapsed ~0.028
 CLAUSE_GAP = 0.12               # seconds of pause inserted where a collapsed sentence is split at a comma
 SENTENCE_GAP = 0.3              # seconds of silence between sentences inside one utterance
 MASTER_AF = ("highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11,"
@@ -215,7 +215,7 @@ class Narrator:
         """
         audio = self._synth_raw(ipa)
         n = len(ipa.replace(" ", "")) or 1
-        if len(audio) / self.sample_rate / n >= MIN_SEC_PER_PHONE / RATE or " " not in ipa.strip():
+        if len(audio) / self.sample_rate / n >= MIN_SEC_PER_PHONE / RATE or ipa.strip().count(" ") < 5:
             return audio
         text = ipa.strip()
         cuts = [m.end() for m in re.finditer(r"[,;:]\s+", text)]

@@ -416,7 +416,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 > Here D I R is twenty seven, plus one over the square root of two, plus one fourteenth, minus one over one hundred thirty three times sixty one.
 
-/hˈɪɹ dˈiː aɪ ˈɑːɹ ɪz twˈɛnti sˈɛvən, plˈʌs wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌv tˈuː, plˈʌs wˈʌn fˈɔːɹtiːnθ, mˈaɪnəs wˈʌn ˌoʊvɚ wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː tˈaɪmz sˈɪksti wˌʌn./
+/hˈɪɹ dˈiː, ˈaɪ, ˈɑːɹ, ɪz twˈɛnti sˈɛvən, plˈʌs wˈʌn ˌoʊvɚ ðə skwˈɛɹ ɹˈuːt ʌv tˈuː, plˈʌs wˈʌn fˈɔːɹtiːnθ, mˈaɪnəs wˈʌn ˌoʊvɚ wˈʌn hˈʌndɹɪd θˈɜːɾi θɹˈiː tˈaɪmz sˈɪksti wˌʌn./
 
 > That gives one hundred thirty seven point zero three six, and the full digits on screen agree with the measured value within its uncertainty.
 
