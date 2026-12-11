@@ -31,8 +31,9 @@ CHAPTERS: list[tuple[str, str, str]] = [
     ("ch3", "scenes/ch3_restrictions.py", "Chapter3"),
     ("ch4", "scenes/ch4_grades.py", "Chapter4"),
     ("ch5", "scenes/ch5_sylvester.py", "Chapter5"),
-    ("ch6", "scenes/ch6_holonomy.py", "Chapter6"),
-    ("ch7", "scenes/ch7_forced.py", "Chapter7"),
+    ("ch6", "scenes/ch6_bloch.py", "Chapter6"),
+    ("ch7", "scenes/ch7_holonomy.py", "Chapter7"),
+    ("ch8", "scenes/ch8_forced.py", "Chapter8"),
 ]
 
 

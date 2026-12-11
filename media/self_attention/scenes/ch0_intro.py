@@ -50,8 +50,9 @@ ROADMAP = [
     ("3", "what the dot product throws away"),
     ("4", "grades: what a multivector carries"),
     ("5", "Sylvester's law and the light cone"),
-    ("6", "holonomy: memory in the transport"),
-    ("7", "the forced nonlinearity"),
+    ("6", "the Bloch ball, and how it transforms"),
+    ("7", "holonomy: memory in the transport"),
+    ("8", "the forced nonlinearity"),
 ]
 
 
@@ -276,8 +277,8 @@ class Chapter0(NarratedScene):
             self.play(FadeIn(th), run_time=b.t(0.15))
             self.play(LaggedStart(*[FadeIn(x) for x in tests], lag_ratio=0.25), run_time=b.t(0.7))
         with self.say("The chapters take it apart in order: attention as it stands, the map of architectures, what the "
-                      "dot product throws away, grades, Sylvester's law and the light cone, holonomy, and the forced "
-                      "nonlinearity.") as b:
+                      "dot product throws away, grades, Sylvester's law and the light cone, the Bloch ball, holonomy, "
+                      "and the forced nonlinearity.") as b:
             self.play(FadeIn(rh), run_time=b.t(0.1))
             self.play(LaggedStart(*[FadeIn(x) for x in road], lag_ratio=0.2), run_time=b.t(0.8))
         self.play(FadeOut(VGroup(tests, th, road, rh)), run_time=0.6)

@@ -182,6 +182,6 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 /ðə stɹˈʌktʃɚɹ ɪz tˈɛstᵻd ɐɡˈɛnst fˈaɪv pˈiːsᵻz ʌv fˈɪzɪks: əhˈɑːɹənˌɔːf bˈoʊm tɹˈænspɔːɹt, bˈɔːɹn mˈɛʒɚmənt, bˈɛl kˌɔɹɪlˈeɪʃən, lˈɔːɹɛnts kˈɔːzəl dʒiˈɑːmətɹi, ænd stɹˈɔŋ sˌiːpˈiː ɪnhˈɛɹɪtəns./
 
-> The chapters take it apart in order: attention as it stands, the map of architectures, what the dot product throws away, grades, Sylvester's law and the light cone, holonomy, and the forced nonlinearity.
+> The chapters take it apart in order: attention as it stands, the map of architectures, what the dot product throws away, grades, Sylvester's law and the light cone, the Bloch ball, holonomy, and the forced nonlinearity.
 
-/ðə tʃˈæptɚz tˈeɪk ɪɾ ɐpˈɑːɹt ɪn ˈɔːɹdɚ: ɐtˈɛnʃən æz ɪt stˈændz, ðə mˈæp ʌv ˈɑːɹkɪtˌɛktʃɚz, wˌʌt ðə dˈɑːt pɹˈɑːdʌkt θɹˈoʊz ɐwˈeɪ, ɡɹˈeɪdz, sɪlvˈɛstɚz lˈɔː ænd ðə lˈaɪt kˈoʊn, hoʊlˈɑːnəmi, ænd ðə fˈɔːɹst nˌɑːnlɪniˈæɹᵻɾi./
+/ðə tʃˈæptɚz tˈeɪk ɪɾ ɐpˈɑːɹt ɪn ˈɔːɹdɚ: ɐtˈɛnʃən æz ɪt stˈændz, ðə mˈæp ʌv ˈɑːɹkɪtˌɛktʃɚz, wˌʌt ðə dˈɑːt pɹˈɑːdʌkt θɹˈoʊz ɐwˈeɪ, ɡɹˈeɪdz, sɪlvˈɛstɚz lˈɔː ænd ðə lˈaɪt kˈoʊn, ðə blˈɑːk bˈɔːl, hoʊlˈɑːnəmi, ænd ðə fˈɔːɹst nˌɑːnlɪniˈæɹᵻɾi./

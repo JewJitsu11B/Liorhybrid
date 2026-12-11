@@ -82,58 +82,70 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 
 ## Chapter6
 
-> Back to rotary encoding. Moving along the positions rotates the vector step by step: transport along a line, and the steps commute.
+> Chapter five ended on the light cone. The closure, J J dagger, is t plus x dot sigma, and t squared, minus the length of x squared, equals the absolute value of the determinant of J, squared, which is never negative. So every closure sits inside the future cone.
 
-/bˈæk tə ɹˈoʊɾɚɹi ɛŋkˈoʊdɪŋ. mˈuːvɪŋ ɐlˈɔŋ ðə pəzˈɪʃənz ɹoʊtˈeɪts ðə vˈɛktɚ stˈɛp baɪ stˈɛp: tɹˈænspɔːɹt ɐlˈɔŋ ɐ lˈaɪn, ænd ðə stˈɛps kəmjˈuːt./
+/tʃˈæptɚ fˈaɪv ˈɛndᵻd ɔnðə lˈaɪt kˈoʊn. ðə klˈoʊʒɚ, dʒˈeɪ dʒˈeɪ dˈæɡɚ, ɪz tˈiː plˈʌs ˈɛks dˈɑːt sˈɪɡmə, ænd tˈiː skwˈɛɹd, mˈaɪnəs ðə lˈɛŋθ ʌv ˈɛks skwˈɛɹd, ˈiːkwəlz ðɪ ˈæbsəlˌuːt vˈæljuː ʌvðə dɪtˈɜːmɪnənt ʌv dʒˈeɪ, skwˈɛɹd, wˌɪtʃ ɪz nˈɛvɚ nˈɛɡətˌɪv. sˌoʊ ˈɛvɹi klˈoʊʒɚ sˈɪts ɪnsˈaɪd ðə fjˈuːtʃɚ kˈoʊn./
 
-> A line has no loops that cannot be shrunk, and the connection has no curvature, so every loop brings the vector back unchanged.
+> Divide out the overall scale. What is left is rho hat, equal to one half of: one, plus v dot sigma, with v equal to x over t. Slicing the cone at t equal to one gives every direction of v with length at most one: a ball.
 
-/ɐ lˈaɪn hɐz nˈoʊ lˈuːps ðæt kænˈɑːt biː ʃɹˈʌŋk, ænd ðə kənˈɛkʃən hɐz nˈoʊ kˈɜːvətʃɚ, sˌoʊ ˈɛvɹi lˈuːp bɹˈɪŋz ðə vˈɛktɚ bˈæk ʌntʃˈeɪndʒd./
+/dᵻvˈaɪd ˈaʊt ðɪ ˌoʊvɚɹˈɔːl skˈeɪl. wˌʌt ɪz lˈɛft ɪz ɹˈoʊ hˈæt, ˈiːkwəl tə wˈʌn hˈæf ʌv: wˌʌn, plˈʌs vˈiː dˈɑːt sˈɪɡmə, wɪð vˈiː ˈiːkwəl tʊ ˈɛks ˌoʊvɚ tˈiː. slˈaɪsɪŋ ðə kˈoʊn æt tˈiː ˈiːkwəl tə wˈʌn ɡˈɪvz ˈɛvɹi dᵻɹˈɛkʃən ʌv vˈiː wɪð lˈɛŋθ æt mˈoʊst wˌʌn: ɐ bˈɔːl./
 
-> That is why only the offset survives: R sub i q, dot R sub j k, equals q dot R sub j minus i, k. The route between two positions leaves no trace.
+> The radius is purity. The trace of rho hat squared equals one half of: one, plus the length of v squared. And the determinant equals one quarter of: one, minus the length of v squared.
 
-/ðæt ɪz wˌaɪ ˈoʊnli ðɪ ˈɔfsɛt sɚvˈaɪvz: ˈɑːɹ sˈʌb ˈaɪ kjˈuː, dˈɑːt ˈɑːɹ sˈʌb dʒˈeɪ kˈeɪ, ˈiːkwəlz kjˈuː dˈɑːt ˈɑːɹ sˈʌb dʒˈeɪ mˈaɪnəs ˈaɪ, kˈeɪ. ðə ɹˈaʊt bᵻtwˌiːn tˈuː pəzˈɪʃənz lˈiːvz nˈoʊ tɹˈeɪs./
+/ðə ɹˈeɪdɪəs ɪz pjˈʊɹɹᵻɾi. ðə tɹˈeɪs ʌv ɹˈoʊ hˈæt skwˈɛɹd ˈiːkwəlz wˈʌn hˈæf ʌv: wˌʌn, plˈʌs ðə lˈɛŋθ ʌv vˈiː skwˈɛɹd. ænd ðə dɪtˈɜːmɪnənt ˈiːkwəlz wˈʌn kwˈɔːɹɾɚɹ ʌv: wˌʌn, mˈaɪnəs ðə lˈɛŋθ ʌv vˈiː skwˈɛɹd./
 
-> In the lift, the past is not a line. It is the causal past of an event, x, written J minus of x: every event that can send a signal to x.
+> On the surface the determinant is zero: the state is pure, rank one, a null direction. Inside, it is mixed and timelike. The center is maximally mixed. The Bloch radius is the velocity of the closure.
 
-/ɪnðə lˈɪft, ðə pˈæst ɪz nˌɑːɾə lˈaɪn. ɪɾ ɪz ðə kˈɔːzəl pˈæst əvən ᵻvˈɛnt, ˈɛks, ɹˈɪtən dʒˈeɪ mˈaɪnəs ʌv ˈɛks: ˈɛvɹi ᵻvˈɛnt ðæt kæn sˈɛnd ɐ sˈɪɡnəl tʊ ˈɛks./
+/ɔnðə sˈɜːfɪs ðə dɪtˈɜːmɪnənt ɪz zˈiəɹoʊ: ðə stˈeɪt ɪz pjˈʊɹ, ɹˈæŋk wˌʌn, ɐ nˈʌl dᵻɹˈɛkʃən. ɪnsˈaɪd, ɪɾ ɪz mˈɪkst ænd tˈaɪmlaɪk. ðə sˈɛntɚɹ ɪz mˈæksɪməli mˈɪkst. ðə blˈɑːk ɹˈeɪdɪəs ɪz ðə vəlˈɑːsᵻɾi ʌvðə klˈoʊʒɚ./
 
-> A carrier at a past event, x prime, is brought to the present event, x, by a transport, P of x and x prime, along a causal path.
+> Look at the surface. A pure closure is psi times psi dagger, for a single two component psi, which we can write as one, and z. So the surface is the Riemann sphere of the complex number z.
 
-/ɐ kˈæɹiɚɹ æɾə pˈæst ᵻvˈɛnt, ˈɛks pɹˈaɪm, ɪz bɹˈɔːt tə ðə pɹˈɛzənt ᵻvˈɛnt, ˈɛks, baɪ ɐ tɹˈænspɔːɹt, pˈiː ʌv ˈɛks ænd ˈɛks pɹˈaɪm, ɐlˈɔŋ ɐ kˈɔːzəl pˈæθ./
+/lˈʊk æt ðə sˈɜːfɪs. ɐ pjˈʊɹ klˈoʊʒɚɹ ɪz sˈaɪ tˈaɪmz sˈaɪ dˈæɡɚ, fɚɹə sˈɪŋɡəl tˈuː kəmpˈoʊnənt sˈaɪ, wˌɪtʃ wiː kæn ɹˈaɪt æz wˌʌn, ænd zˈiː. sˌoʊ ðə sˈɜːfɪs ɪz ðə ɹˈiːmɑːn sfˈɪɹ ʌvðə kˈɑːmplɛks nˈʌmbɚ zˈiː./
 
-> Two routes from the same past event can disagree.
+> A matrix G, with entries a, b, c and d, in S L two C, sends z to: c plus d z, over a plus b z. That is a Mobius transform. A rotation turns the sphere rigidly.
 
-/tˈuː ɹˈaʊts fɹʌmðə sˈeɪm pˈæst ᵻvˈɛnt kæn dˌɪsɐɡɹˈiː./
+/ɐ mˈeɪtɹɪks dʒˈiː, wɪð ˈɛntɹiz ˈeɪ, bˈiː, sˈiː ænd dˈiː, ɪn ˈɛs ˈɛl tˈuː sˈiː, sˈɛndz zˈiː tuː: sˈiː plˈʌs dˈiː zˈiː, ˌoʊvɚɹ ɐ plˈʌs bˈiː zˈiː. ðæt ɪz ɐ mˈoʊbɪəs tɹænsfˈɔːɹm. ɐ ɹoʊtˈeɪʃən tˈɜːnz ðə sfˈɪɹ ɹˈɪdʒɪdli./
 
-> Around a small loop, the disagreement is curvature. The carrier comes back multiplied by one, plus one half i F sub mu nu, delta sigma super mu nu, summed over mu and nu. The sum counts the area in both orientations, which is why it carries a half.
+> A boost does not. It crowds the points toward one pole, but every point stays on the sphere.
 
-/ɚɹˈaʊnd ɐ smˈɔːl lˈuːp, ðə dˌɪsɐɡɹˈiːmənt ɪz kˈɜːvətʃɚ. ðə kˈæɹiɚ kˈʌmz bˈæk mˌʌltɪplˈaɪd baɪ wˌʌn, plˈʌs wˈʌn hˈæf ˈaɪ ˈɛf sˈʌb mˈuː nˈuː, dˈɛltə sˈɪɡmə sˈuːpɚ mˈuː nˈuː, sˈʌmd ˌoʊvɚ mˈuː ænd nˈuː. ðə sˈʌm kˈaʊnts ðɪ ˈɛɹiə ɪn bˈoʊθ ˌɔːɹiəntˈeɪʃənz, wˌɪtʃ ɪz wˌaɪ ɪt kˈæɹiz ɐ hˈæf./
+/ɐ bˈuːst dʌznˈɑːt. ɪt kɹˈaʊdz ðə pˈɔɪnts təwˈɔːɹd wˈʌn pˈoʊl, bˌʌt ˈɛvɹi pˈɔɪnt stˈeɪz ɔnðə sfˈɪɹ./
 
-> Around a loop that cannot be shrunk, a difference can survive with no field on the path at all. That is the Aharonov Bohm effect.
+> Pure stays pure under the whole Lorentz group.
 
-/ɚɹˈaʊnd ɐ lˈuːp ðæt kænˈɑːt biː ʃɹˈʌŋk, ɐ dˈɪfɹəns kæn sɚvˈaɪv wɪð nˈoʊ fˈiːld ɔnðə pˈæθ æɾ ˈɔːl. ðæt ˈɪz ðɪ əhˈɑːɹənˌɔːf bˈoʊm ɪfˈɛkt./
+/pjˈʊɹ stˈeɪz pjˈʊɹ ˌʌndɚ ðə hˈoʊl lˈɔːɹɛnts ɡɹˈuːp./
 
-> Two paths around a flux tube interfere. The brightness at the screen is four times the cosine squared of half the flux: it swings between four and zero as the flux grows, though no field touches either path.
+> Now look inside, on a slice through the ball. A rotation turns every point rigidly and keeps its purity.
 
-/tˈuː pˈæθs ɚɹˈaʊnd ɐ flˈʌks tˈuːb ˌɪntəfˈɪɹ. ðə bɹˈaɪtnəs æt ðə skɹˈiːn ɪz fˈɔːɹ tˈaɪmz ðə kˈoʊsaɪn skwˈɛɹd ʌv hˈæf ðə flˈʌks: ɪt swˈɪŋz bᵻtwˌiːn fˈɔːɹ ænd zˈiəɹoʊ æz ðə flˈʌks ɡɹˈoʊz, ðˌoʊ nˈoʊ fˈiːld tˈʌtʃᵻz ˈiːðɚ pˈæθ./
+/nˈaʊ lˈʊk ɪnsˈaɪd, ˌɔn ɐ slˈaɪs θɹuː ðə bˈɔːl. ɐ ɹoʊtˈeɪʃən tˈɜːnz ˈɛvɹi pˈɔɪnt ɹˈɪdʒɪdli ænd kˈiːps ɪts pjˈʊɹɹᵻɾi./
 
-> Write P of gamma for the transport along a path, gamma. When transports do not commute, path one and then path two differs from path two and then path one. Order matters.
+> A boost with rapidity eta is Einstein's velocity addition. v parallel prime equals: v parallel plus beta, over one plus beta v parallel. And v perpendicular prime equals v perpendicular, over gamma, times one plus beta v parallel. Here beta is the hyperbolic tangent of eta, and gamma is the hyperbolic cosine of eta.
 
-/ɹˈaɪt pˈiː ʌv ɡˈæmə fɚðə tɹˈænspɔːɹt ɐlˈɔŋ ɐ pˈæθ, ɡˈæmə. wˌɛn tɹˈænspɔːɹts duːnˌɑːt kəmjˈuːt, pˈæθ wˈʌn ænd ðˈɛn pˈæθ tˈuː dˈɪfɚz fɹʌm pˈæθ tˈuː ænd ðˈɛn pˈæθ wˌʌn. ˈɔːɹdɚ mˈæɾɚz./
+/ɐ bˈuːst wɪð ɹæpˈɪdᵻɾi ˈiːɾə ɪz ˈaɪnstaɪnz vəlˈɑːsᵻɾi ɐdˈɪʃən vˈiː pˈæɹəlˌɛl pɹˈaɪm ˈiːkwəlz: vˈiː pˈæɹəlˌɛl plˈʌs bˈeɪɾə, ˌoʊvɚ wˈʌn plˈʌs bˈeɪɾə vˈiː pˈæɹəlˌɛl. ænd vˈiː pˌɜːpəndˈɪkjʊlɚ pɹˈaɪm ˈiːkwəlz vˈiː pˌɜːpəndˈɪkjʊlɚ, ˌoʊvɚ ɡˈæmə, tˈaɪmz wˈʌn plˈʌs bˈeɪɾə vˈiː pˈæɹəlˌɛl. hˈɪɹ bˈeɪɾə ɪz ðə hˌaɪpɚbˈɑːlɪk tˈændʒənt ʌv ˈiːɾə, ænd ɡˈæmə ɪz ðə hˌaɪpɚbˈɑːlɪk kˈoʊsaɪn ʌv ˈiːɾə./
 
-> The same past events, carried in two causal orders, arrive as different carriers.
+> The center moves to v equal to beta. The maximally mixed state no longer looks maximally mixed, so purity depends on the frame. The surface stays the surface: only pure versus mixed is Lorentz invariant.
 
-/ðə sˈeɪm pˈæst ᵻvˈɛnts, kˈæɹid ɪn tˈuː kˈɔːzəl ˈɔːɹdɚz, ɚɹˈaɪv æz dˈɪfɹənt kˈæɹiɚz./
+/ðə sˈɛntɚ mˈuːvz tə vˈiː ˈiːkwəl tə bˈeɪɾə. ðə mˈæksɪməli mˈɪkst stˈeɪt nˌoʊ lˈɑːŋɡɚ lˈʊks mˈæksɪməli mˈɪkst, sˌoʊ pjˈʊɹɹᵻɾi dᵻpˈɛndz ɔnðə fɹˈeɪm. ðə sˈɜːfɪs stˈeɪz ðə sˈɜːfɪs: ˈoʊnli pjˈʊɹ vˈɜːsᵻz mˈɪkst ɪz lˈɔːɹɛnts ɪnvˈɛɹiənt./
 
-> In a state space model like Mamba, the transition matrices are diagonal, and diagonal matrices multiply entry by entry, so the diagonal of ay, times the diagonal of b, equals the diagonal of b, times the diagonal of ay: the product does not depend on the order.
+> The inside of the ball is the Klein model of hyperbolic space, and boosts are its isometries.
 
-/ɪn ɐ stˈeɪt spˈeɪs mˈɑːdəl lˈaɪk mˈæmbə, ðə tɹænsˈɪʃən mˈeɪtɹɪsˌiːz ɑːɹ daɪˈæɡənəl, ænd daɪˈæɡənəl mˈeɪtɹɪsˌiːz mˌʌltɪplˈaɪ ˈɛntɹi baɪ ˈɛntɹi, sˌoʊ ðə daɪˈæɡənəl ʌv ˈeɪ, tˈaɪmz ðə daɪˈæɡənəl ʌv bˈiː, ˈiːkwəlz ðə daɪˈæɡənəl ʌv bˈiː, tˈaɪmz ðə daɪˈæɡənəl ʌv ˈeɪ: ðə pɹˈɑːdʌkt dʌznˌɑːt dᵻpˈɛnd ɔnðɪ ˈɔːɹdɚ./
+/ðɪ ɪnsˈaɪd ʌvðə bˈɔːl ɪz ðə klˈaɪn mˈɑːdəl ʌv hˌaɪpɚbˈɑːlɪk spˈeɪs, ænd bˈuːsts ɑːɹ ɪts aɪsˈɑːmətɹiz./
 
-> So this memory records the order of events in the transport itself, not in an index.
+> The other action, J times U dagger, on the right, does nothing to the closure, because U times U dagger is one. Only G, on the left, moves the ball.
 
-/sˌoʊ ðɪs mˈɛmɚɹi ɹˈɛkɚdz ðɪ ˈɔːɹdɚɹ ʌv ᵻvˈɛnts ɪnðə tɹˈænspɔːɹt ɪtsˈɛlf, nˌɑːt ɪn ɐn ˈɪndɛks./
+/ðɪ ˈʌðɚɹ ˈækʃən, dʒˈeɪ tˈaɪmz jˈuː dˈæɡɚ, ɔnðə ɹˈaɪt, dˈʌz nˈʌθɪŋ tə ðə klˈoʊʒɚ, bɪkˈʌz jˈuː tˈaɪmz jˈuː dˈæɡɚɹ ɪz wˌʌn. ˈoʊnli dʒˈiː, ɔnðə lˈɛft, mˈuːvz ðə bˈɔːl./
 
-> And it is stateful. The closure, J times J dagger, re-enters the law as the current. Carried along a path, it becomes P times J times J dagger times P dagger, so the state is the accumulated, transported closure, not a cache of tokens.
+> Now the three readouts of the closure. Born reads the scalar part, t. Lorentz reads t squared, minus the length of x squared. Killing reads the length of x squared.
 
-/ænd ɪɾ ɪz stˈeɪtfəl. ðə klˈoʊʒɚ, dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ, ɹˌiːˈɛntɚz ðə lˈɔː æz ðə kˈɜːɹənt. kˈæɹid ɐlˈɔŋ ɐ pˈæθ, ɪt bɪkˌʌmz pˈiː tˈaɪmz dʒˈeɪ tˈaɪmz dʒˈeɪ dˈæɡɚ tˈaɪmz pˈiː dˈæɡɚ, sˌoʊ ðə stˈeɪt ɪz ðɪ ɐkjˈuːmjʊlˌeɪɾᵻd, tɹænspˈɔːɹɾᵻd klˈoʊʒɚ, nˌɑːɾə kˈæʃ ʌv tˈoʊkənz./
+/nˈaʊ ðə θɹˈiː ɹˈiːdaʊts ʌvðə klˈoʊʒɚ. bˈɔːɹn ɹˈiːdz ðə skˈeɪlɚ pˈɑːɹt, tˈiː. lˈɔːɹɛnts ɹˈiːdz tˈiː skwˈɛɹd, mˈaɪnəs ðə lˈɛŋθ ʌv ˈɛks skwˈɛɹd. kˈɪlɪŋ ɹˈiːdz ðə lˈɛŋθ ʌv ˈɛks skwˈɛɹd./
+
+> Boost the closure. t squared and the length of x squared grow together, and their difference, N, does not move. A boost trades Born for Killing, and keeps Lorentz.
+
+/bˈuːst ðə klˈoʊʒɚ tˈiː skwˈɛɹd ænd ðə lˈɛŋθ ʌv ˈɛks skwˈɛɹd ɡɹˈoʊ təɡˈɛðɚ, ænd ðɛɹ dˈɪfɹəns, ˈɛn, dʌznˌɑːt mˈuːv. ɐ bˈuːst tɹˈeɪdz bˈɔːɹn fɔːɹ kˈɪlɪŋ, ænd kˈiːps lˈɔːɹɛnts./
+
+> The dot product reads only the scalar part, and that is exactly the part a boost redefines. How much of a score is scalar is a choice of time axis.
+
+/ðə dˈɑːt pɹˈɑːdʌkt ɹˈiːdz ˈoʊnli ðə skˈeɪlɚ pˈɑːɹt, ænd ðæt ɪz ɛɡzˈæktli ðə pˈɑːɹt ɐ bˈuːst ɹˌiːdᵻfˈaɪnz. hˌaʊ mˈʌtʃ əvə skˈɔːɹ ɪz skˈeɪlɚɹ ɪz ɐ tʃˈɔɪs ʌv tˈaɪm ˈæksɪs./
+
+> Rotations are what transport does to the ball. Next: transport around a loop, and the rotation it leaves behind.
+
+/ɹoʊtˈeɪʃənz ɑːɹ wʌt tɹˈænspɔːɹt dˈʌz tə ðə bˈɔːl. nˈɛkst: tɹˈænspɔːɹt ɚɹˈaʊnd ɐ lˈuːp, ænd ðə ɹoʊtˈeɪʃən ɪt lˈiːvz bᵻhˈaɪnd./

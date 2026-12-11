@@ -1,4 +1,4 @@
-"""Exact SymPy checks for chapters 3 and 7 (what the dot product drops; the forced nonlinearity).
+"""Exact SymPy checks for chapters 3 and 8 (what the dot product drops; the forced nonlinearity).
 
 Exits non-zero on any failure. F7 and F8 solve the equivariance equations outright: for the action
 J -> G J U^dagger (G in SL(2,C), U in U(2)) on M2(C) = R^8 and X -> G X G^dagger on Herm(2) = R^4,

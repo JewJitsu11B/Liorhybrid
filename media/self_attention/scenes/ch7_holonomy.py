@@ -1,4 +1,4 @@
-"""Chapter 6. Transport, curvature and holonomy: the memory. Numbers come from lorentz_model.py;
+"""Chapter 7. Transport, curvature and holonomy: the memory. Numbers come from lorentz_model.py;
 the exact statements are checked in checks/check_holonomy.py (H1-H7). Curvature as holonomy in
 general (Ambrose-Singer) is cited, not machine-checked."""
 from __future__ import annotations
@@ -61,9 +61,9 @@ def dial(center: np.ndarray, v: np.ndarray, color: ManimColor, r: float = 0.45) 
                         stroke_width=4, max_tip_length_to_length_ratio=0.3))
 
 
-class Chapter6(NarratedScene):
+class Chapter7(NarratedScene):
     def construct(self) -> None:
-        title = label("6 · Transport, curvature and holonomy: the memory", 26, DIM).to_corner(UP + LEFT)
+        title = label("7 · Transport, curvature and holonomy: the memory", 26, DIM).to_corner(UP + LEFT)
         self.add(title)
 
         # --- RoPE as transport on a line

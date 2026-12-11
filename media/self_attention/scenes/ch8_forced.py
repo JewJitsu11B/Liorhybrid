@@ -1,4 +1,4 @@
-"""Chapter 7. The forced nonlinearity, and the summary.
+"""Chapter 8. The forced nonlinearity, and the summary.
 Exact statements: checks/check_lift.py (F7, F8, F9); Lean (CalChecks): closure_smul, chsh_local,
 chsh_tsirelson, chsh_quantum_attained."""
 from __future__ import annotations
@@ -21,9 +21,9 @@ def label(s: str, size: float = 22, color: ManimColor = FG) -> Text:
     return Text(s, font=FONT, font_size=size, color=color)
 
 
-class Chapter7(NarratedScene):
+class Chapter8(NarratedScene):
     def construct(self) -> None:
-        title = label("7 · The forced nonlinearity", 26, DIM).to_corner(UP + LEFT)
+        title = label("8 · The forced nonlinearity", 26, DIM).to_corner(UP + LEFT)
         self.add(title)
 
         sm = MathTex(r"w_{ij} = \frac{e^{s_{ij}}}{\sum_{j'} e^{s_{ij'}}}", color=FG, font_size=50).move_to((0, 1.4, 0))
