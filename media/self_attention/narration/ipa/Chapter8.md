@@ -80,7 +80,7 @@ Voice: Piper `en_US-ryan-high`, at 0.8× its default speaking rate. To change a 
 | PhysLean | /fˈɪz lˈiːn/ |
 | hexagram | /hˈɛksəɡɹˌæm/ |
 
-## Chapter7
+## Chapter8
 
 > In attention, the nonlinearity is soft max: w sub i j equals e to the s sub i j, over the sum, over j prime, of e to the s sub i j prime. It works, but it is a choice: sigmoid, rel you, and linear attention are all in use.
 
