@@ -1,1096 +1,1096 @@
 1
-00:00:00,000 --> 00:00:01,979
+00:00:00,000 --> 00:00:01,971
 Field-theoretic self-attention.
 
 2
-00:00:01,979 --> 00:00:04,448
+00:00:01,971 --> 00:00:04,430
 Before the chapters, the pieces, and why each one is there.
 
 3
-00:00:06,567 --> 00:00:08,760
+00:00:06,567 --> 00:00:08,677
 It starts from two definitions.
 
 4
-00:00:08,760 --> 00:00:11,991
+00:00:08,677 --> 00:00:11,786
 Information is the distinguishability of physical states.
 
 5
-00:00:11,991 --> 00:00:14,438
+00:00:11,786 --> 00:00:14,140
 Causality is change in physical state, including its rate of change.
 
 6
-00:00:17,933 --> 00:00:24,487
+00:00:17,533 --> 00:00:24,098
 So change is distinguishability ordered in time, and observing means a physical difference, not a conscious
 
 7
-00:00:24,487 --> 00:00:24,530
+00:00:24,098 --> 00:00:24,141
 observer.
 
 8
-00:00:25,867 --> 00:00:29,734
+00:00:25,500 --> 00:00:30,517
 Everything is carried by one object, the carrier.
 
 9
-00:00:29,734 --> 00:00:36,429
+00:00:30,517 --> 00:00:39,203
 It is a biquaternion: a two by two complex matrix, which is the same algebra as the Clifford algebra of
 
 10
-00:00:36,429 --> 00:00:37,412
+00:00:39,203 --> 00:00:40,477
 three-dimensional space.
 
 11
-00:00:37,412 --> 00:00:41,225
+00:00:40,477 --> 00:00:45,425
 Its basis is the identity, e zero, and three quaternion units, e j, each minus i times a Pauli matrix.
 
 12
-00:00:48,133 --> 00:00:58,883
+00:00:54,300 --> 00:01:04,360
 At each event x, the source current, J of x, has four complex components, one for each basis element.
 
 13
-00:00:58,883 --> 00:01:05,861
+00:01:04,360 --> 00:01:10,890
 Each component mixes a decaying part, e to the minus H over tau, with an oscillating part, e to the i S over h
 
 14
-00:01:05,861 --> 00:01:07,246
+00:01:10,890 --> 00:01:12,187
 bar, and the two weights add up to one.
 
 15
-00:01:15,567 --> 00:01:21,487
+00:01:20,033 --> 00:01:26,010
 The causal accumulation law, CAL, says what arrives at an event.
 
 16
-00:01:21,487 --> 00:01:29,588
+00:01:26,010 --> 00:01:34,190
 Alpha times the present source, minus one minus alpha times the whole causal past: every past carrier, weighed
 
 17
-00:01:29,588 --> 00:01:34,708
+00:01:34,190 --> 00:01:39,359
 by a history kernel in proper time, coupled across slots, transported through spacetime to the present, and
 
 18
-00:01:34,708 --> 00:01:35,749
+00:01:39,359 --> 00:01:40,409
 acted on in its internal channel.
 
 19
-00:01:44,933 --> 00:01:45,717
+00:01:49,700 --> 00:01:50,507
 One alpha.
 
 20
-00:01:45,717 --> 00:01:49,718
+00:01:50,507 --> 00:01:54,624
 Alpha is two theta over pi, with theta a phase angle.
 
 21
-00:01:49,718 --> 00:01:55,901
+00:01:54,624 --> 00:02:00,987
 Alpha equal to one is excluded, and Schrödinger's equation emerges as alpha approaches one from below.
 
 22
-00:01:55,901 --> 00:01:59,814
+00:02:00,987 --> 00:02:05,015
 The weight and the order of the accumulation integral are the same parameter: there is no second weight.
 
 23
-00:02:07,467 --> 00:02:14,142
+00:02:12,833 --> 00:02:19,532
 To track how a state evolves, you need a source current: in AI terms, a context-dependent query.
 
 24
-00:02:14,467 --> 00:02:20,330
+00:02:19,867 --> 00:02:25,970
 To compare states at different points, you need a transport between them: geometric attention.
 
 25
-00:02:20,667 --> 00:02:28,117
+00:02:26,300 --> 00:02:33,970
 For that comparison to respect geometry, you need parallel propagators: relative position encoding, in curved
 
 26
-00:02:28,117 --> 00:02:28,138
+00:02:33,970 --> 00:02:33,992
 space.
 
 27
-00:02:28,867 --> 00:02:33,648
+00:02:34,733 --> 00:02:39,610
 States must live in some space: an internal fibre, with its holonomy.
 
 28
-00:02:33,648 --> 00:02:34,351
+00:02:39,610 --> 00:02:40,327
 That is a latent state geometry.
 
 29
-00:02:36,200 --> 00:02:42,458
+00:02:42,200 --> 00:02:48,121
 History must fade at the right rate: a memory kernel in proper time, as in state space models.
 
 30
-00:02:42,800 --> 00:02:47,476
+00:02:48,467 --> 00:02:53,367
 Causal structure must be enforced: integrate over the past light cone.
 
 31
-00:02:47,476 --> 00:02:47,885
+00:02:53,367 --> 00:02:53,796
 That is the causal mask.
 
 32
-00:02:49,400 --> 00:02:54,265
+00:02:55,367 --> 00:03:00,452
 The integral itself is a recurrent memory: an incremental update of the state.
 
 33
-00:02:54,600 --> 00:02:58,907
+00:03:00,800 --> 00:03:05,014
 And the symmetries of the algebra let you precompute, with smaller vectors.
 
 34
-00:02:59,733 --> 00:03:02,941
+00:03:05,833 --> 00:03:09,983
 Now set standard attention beside it.
 
 35
-00:03:02,941 --> 00:03:10,218
+00:03:09,983 --> 00:03:19,397
 Each output is a softmax-weighted sum of values, over the tokens up to i, weighted by the scaled dot product
 
 36
-00:03:10,218 --> 00:03:10,712
+00:03:19,397 --> 00:03:20,036
 of a query and a key.
 
 37
-00:03:14,467 --> 00:03:18,751
+00:03:24,800 --> 00:03:29,189
 The token index and its mask become an event and its causal past.
 
 38
-00:03:19,100 --> 00:03:25,206
+00:03:29,533 --> 00:03:35,679
 The softmax sum becomes the integral over the past, with a memory kernel, and alpha weighing the present
 
 39
-00:03:25,206 --> 00:03:25,378
+00:03:35,679 --> 00:03:35,852
 against the memory.
 
 40
-00:03:26,667 --> 00:03:30,428
+00:03:37,133 --> 00:03:40,831
 Rotary position encoding becomes a transport, P.
 
 41
-00:03:30,428 --> 00:03:34,077
+00:03:40,831 --> 00:03:44,420
 Rotary encoding is the special case of a flat, abelian connection on a line.
 
 42
-00:03:36,700 --> 00:03:41,170
+00:03:47,033 --> 00:03:51,503
 The value becomes a carrier at the past event, carried to the present by P.
 
 43
-00:03:41,500 --> 00:03:43,056
+00:03:51,833 --> 00:03:53,424
 The score becomes the closure.
 
 44
-00:03:43,400 --> 00:03:48,090
+00:03:53,767 --> 00:03:58,422
 And the self in self-attention is the closure re-entering the law as the current.
 
 45
-00:03:48,433 --> 00:03:54,693
+00:03:58,767 --> 00:04:05,107
 Query and key are one type, as J and J prime are, and J prime is J dagger.
 
 46
-00:03:54,693 --> 00:03:58,759
+00:04:05,107 --> 00:04:09,226
 The lift sends Q to J, and K transpose to J prime, which is J dagger.
 
 47
-00:03:58,759 --> 00:04:03,028
+00:04:09,226 --> 00:04:13,550
 So Q K transpose goes to J J dagger: the whole product, a Hermitian matrix, not only its scalar part.
 
 48
-00:04:09,900 --> 00:04:20,246
+00:04:20,500 --> 00:04:30,796
 From that closure come three readouts: Born from the trace, Lorentz from the determinant, and Killing from the
 
 49
-00:04:20,246 --> 00:04:20,886
+00:04:30,796 --> 00:04:31,432
 Lie algebra.
 
 50
-00:04:20,886 --> 00:04:26,474
+00:04:31,432 --> 00:04:36,993
 And the closure itself is forced, not chosen: no linear map respects the symmetries, and exactly one quadratic
 
 51
-00:04:26,474 --> 00:04:27,108
+00:04:36,993 --> 00:04:37,624
 map does, up to scale.
 
 52
-00:04:34,633 --> 00:04:42,317
+00:04:45,100 --> 00:04:52,748
 The structure is tested against five pieces of physics: Aharonov–Bohm transport, Born measurement, Bell
 
 53
-00:04:42,317 --> 00:04:44,146
+00:04:52,748 --> 00:04:54,569
 correlation, Lorentz causal geometry, and strong CP inheritance.
 
 54
-00:04:47,433 --> 00:04:54,241
+00:04:57,833 --> 00:05:04,813
 The chapters take it apart in order: attention as it stands, the map of architectures, what the dot product
 
 55
-00:04:54,241 --> 00:04:57,084
+00:05:04,813 --> 00:05:07,728
 throws away, grades, Sylvester's law and the light cone, holonomy, and the forced nonlinearity.
 
 56
-00:05:01,233 --> 00:05:06,899
+00:05:11,933 --> 00:05:17,622
 A transformer reads text as a sequence of tokens, and each token becomes a vector.
 
 57
-00:05:07,233 --> 00:05:11,471
+00:05:17,967 --> 00:05:22,239
 From each vector it makes three: a query, a key, and a value.
 
 58
-00:05:11,800 --> 00:05:23,606
+00:05:22,567 --> 00:05:31,795
 Each of the three is the token's row vector x, multiplied on the right by its own learned matrix: W_Q for the
 
 59
-00:05:23,606 --> 00:05:25,425
+00:05:31,795 --> 00:05:33,216
 query q, W_K for the key k, and W_V for the value v.
 
 60
-00:05:29,567 --> 00:05:33,873
+00:05:36,533 --> 00:05:43,594
 The score of token i for token j is the dot product of query i with key j, divided by the square root of d,
 
 61
-00:05:33,873 --> 00:05:34,107
+00:05:43,594 --> 00:05:43,978
 the length of these vectors.
 
 62
-00:05:35,333 --> 00:05:41,405
+00:05:45,767 --> 00:05:51,897
 That gives a grid of scores: each row says how much one token attends to each of the others.
 
 63
-00:05:41,733 --> 00:05:48,270
+00:05:52,233 --> 00:05:58,526
 In a language model a token may only look backward, so everything above the diagonal is masked out.
 
 64
-00:05:48,600 --> 00:06:07,532
+00:05:58,867 --> 00:06:14,712
 Softmax turns each row of scores into weights that are positive and add up to one.
 
 65
-00:06:07,867 --> 00:06:17,797
+00:06:15,033 --> 00:06:21,361
 The output yᵢ for token i is a weighted sum: each value vⱼ, times its weight wᵢⱼ, added up over every token j
 
 66
-00:06:17,797 --> 00:06:18,134
+00:06:21,361 --> 00:06:21,575
 up to and including i.
 
 67
-00:06:20,633 --> 00:06:24,527
+00:06:23,467 --> 00:06:27,214
 As the text grows, the keys and values are kept in a cache.
 
 68
-00:06:24,527 --> 00:06:25,994
+00:06:27,214 --> 00:06:28,626
 The memory is a list that grows with the context.
 
 69
-00:06:28,900 --> 00:06:35,720
+00:06:31,467 --> 00:06:38,409
 Position enters through rotary encoding: each two-dimensional slice of the query and the key is rotated by an
 
 70
-00:06:35,720 --> 00:06:36,252
+00:06:38,409 --> 00:06:38,951
 angle proportional to its position.
 
 71
-00:06:38,233 --> 00:06:40,459
+00:06:40,967 --> 00:06:42,904
 Rᵢ is the rotation for position i.
 
 72
-00:06:40,459 --> 00:06:46,608
+00:06:42,904 --> 00:06:48,258
 Rotate the query by Rᵢ and the key by Rⱼ: their dot product equals the dot product of the unrotated query with
 
 73
-00:06:46,608 --> 00:06:47,493
+00:06:48,258 --> 00:06:49,029
 the key rotated by Rⱼ₋ᵢ alone.
 
 74
-00:06:47,493 --> 00:06:49,010
+00:06:49,029 --> 00:06:50,350
 Only the difference of the positions, the offset, survives.
 
 75
-00:06:53,800 --> 00:06:55,496
+00:06:54,567 --> 00:06:56,294
 Keep that identity in mind.
 
 76
-00:06:55,496 --> 00:06:58,265
+00:06:56,294 --> 00:06:59,114
 It is a statement about transport, and we will come back to it.
 
 77
-00:07:01,200 --> 00:07:04,904
+00:07:02,067 --> 00:07:05,712
 Put the architectures on one map, with four questions.
 
 78
-00:07:05,233 --> 00:07:06,391
+00:07:06,033 --> 00:07:07,193
 What is the memory?
 
 79
-00:07:06,391 --> 00:07:08,213
+00:07:07,193 --> 00:07:09,018
 What carries the past to the present?
 
 80
-00:07:08,213 --> 00:07:08,768
+00:07:09,018 --> 00:07:09,574
 What is the score?
 
 81
-00:07:08,768 --> 00:07:09,398
+00:07:09,574 --> 00:07:10,206
 And do the steps commute?
 
 82
-00:07:11,600 --> 00:07:19,619
+00:07:12,400 --> 00:07:20,578
 A transformer: the memory is the cache, the past is carried by a mask and a rotation, the score is a scalar,
 
 83
-00:07:19,619 --> 00:07:19,994
+00:07:20,578 --> 00:07:20,960
 and the rotations commute.
 
 84
-00:07:21,867 --> 00:07:28,472
+00:07:22,867 --> 00:07:29,340
 JEPA predicts the representation of a hidden or future part from the visible part, in embedding space rather
 
 85
-00:07:28,472 --> 00:07:28,584
+00:07:29,340 --> 00:07:29,450
 than in tokens.
 
 86
-00:07:29,733 --> 00:07:32,916
+00:07:30,567 --> 00:07:33,876
 Its question is what to predict, not how to remember.
 
 87
-00:07:32,916 --> 00:07:33,909
+00:07:33,876 --> 00:07:34,909
 It sits on a different axis of the map.
 
 88
-00:07:35,600 --> 00:07:47,244
+00:07:36,633 --> 00:07:48,093
 State-space models such as S4 and Mamba keep a fixed-size state and update it at every step: the new state is
 
 89
-00:07:47,244 --> 00:07:50,168
+00:07:48,093 --> 00:07:50,972
 a transition matrix times the old one, plus a term from the new input.
 
 90
-00:07:55,067 --> 00:07:58,889
+00:07:55,800 --> 00:07:59,800
 In Mamba the transition matrices are diagonal, so they commute.
 
 91
-00:07:58,889 --> 00:08:01,078
+00:07:59,800 --> 00:08:02,090
 The order in which they are multiplied cannot be seen in the product.
 
 92
-00:08:03,400 --> 00:08:10,765
+00:08:04,500 --> 00:08:11,576
 That is a real limit: under standard complexity assumptions, these state-space models cannot track the state
 
 93
-00:08:10,765 --> 00:08:11,350
+00:08:11,576 --> 00:08:12,137
 of a non-solvable group such as S₅.
 
 94
-00:08:13,500 --> 00:08:21,390
+00:08:14,200 --> 00:08:21,809
 Linear recurrences whose transitions do not commute, such as DeltaNet and RWKV-7, can track such states when
 
 95
-00:08:21,390 --> 00:08:22,332
+00:08:21,809 --> 00:08:22,717
 their eigenvalues may be negative.
 
 96
-00:08:22,332 --> 00:08:23,045
+00:08:22,717 --> 00:08:23,405
 Order becomes part of the state.
 
 97
-00:08:26,533 --> 00:08:32,118
+00:08:26,800 --> 00:08:32,965
 Clifford networks replace the dot product with the geometric product, and keep the whole multivector.
 
 98
-00:08:32,467 --> 00:08:39,541
+00:08:33,300 --> 00:08:40,813
 The Geometric Algebra Transformer, and its Lorentz version, score with an invariant inner product built into
 
 99
-00:08:39,541 --> 00:08:39,619
+00:08:40,813 --> 00:08:40,896
 the algebra.
 
 100
-00:08:40,667 --> 00:08:48,428
+00:08:41,967 --> 00:08:49,629
 LorentzNet and other Lorentz-group networks score with the Minkowski product: one plus sign and three minus
 
 101
-00:08:48,428 --> 00:08:48,451
+00:08:49,629 --> 00:08:49,652
 signs.
 
 102
-00:08:49,200 --> 00:08:54,726
+00:08:50,400 --> 00:08:55,926
 Gauge-equivariant networks carry features across a surface by parallel transport.
 
 103
-00:08:55,067 --> 00:09:02,904
+00:08:56,267 --> 00:09:04,088
 Each of these keeps one part of the structure.
 
 104
-00:09:02,904 --> 00:09:16,449
+00:09:04,088 --> 00:09:17,606
 None keeps all of it at once: a causal past, a non-abelian transport, an indefinite form, and readouts forced
 
 105
-00:09:16,449 --> 00:09:17,118
+00:09:17,606 --> 00:09:18,274
 by the algebra.
 
 106
-00:09:25,567 --> 00:09:32,487
+00:09:26,700 --> 00:09:33,550
 Dot-product attention is the scalar part of a product, read by one fixed observer, transported flatly along a
 
 107
-00:09:32,487 --> 00:09:33,000
+00:09:33,550 --> 00:09:34,058
 line, and mixed with real weights.
 
 108
-00:09:34,967 --> 00:09:37,428
+00:09:36,033 --> 00:09:38,204
 Take the five restrictions one at a time.
 
 109
-00:09:38,267 --> 00:09:39,770
+00:09:39,033 --> 00:09:40,505
 One: the transpose.
 
 110
-00:09:39,770 --> 00:09:42,541
+00:09:40,505 --> 00:09:43,220
 Jᵀ flips a matrix across its diagonal.
 
 111
-00:09:42,541 --> 00:09:47,344
+00:09:43,220 --> 00:09:47,925
 J†, the adjoint, flips it and also takes the complex conjugate of every entry.
 
 112
-00:09:47,344 --> 00:09:50,445
+00:09:47,925 --> 00:09:50,962
 Over the real numbers there is nothing to conjugate, so the two are equal.
 
 113
-00:09:50,445 --> 00:09:51,466
+00:09:50,962 --> 00:09:51,963
 Over the complex numbers they part.
 
 114
-00:09:57,900 --> 00:10:01,979
+00:09:58,267 --> 00:10:02,399
 Take J with first row 1 and i, and second row zero.
 
 115
-00:10:01,979 --> 00:10:09,372
+00:10:02,399 --> 00:10:09,889
 Times its plain transpose, the corner entry is 1 plus i squared, which is zero, and so is the whole product,
 
 116
-00:10:09,372 --> 00:10:10,133
+00:10:09,889 --> 00:10:10,660
 though J is not.
 
 117
-00:10:10,133 --> 00:10:13,176
+00:10:10,660 --> 00:10:13,743
 Times its adjoint, the corner entry is 1 plus i times minus i: two.
 
 118
-00:10:13,176 --> 00:10:17,116
+00:10:13,743 --> 00:10:17,735
 With the adjoint the trace is the sum of the squared sizes of all the entries, so it is zero only when J is
 
 119
-00:10:17,116 --> 00:10:17,244
+00:10:17,735 --> 00:10:17,865
 zero.
 
 120
-00:10:26,933 --> 00:10:29,310
+00:10:27,667 --> 00:10:29,993
 So the transpose splits in two.
 
 121
-00:10:29,310 --> 00:10:33,978
+00:10:29,993 --> 00:10:34,563
 The adjoint gives the closure, J J†, and its trace is the Born weight.
 
 122
-00:10:33,978 --> 00:10:38,732
+00:10:34,563 --> 00:10:39,218
 The adjugate gives the form: J times its adjugate is the determinant of J times the identity, and the
 
 123
-00:10:38,732 --> 00:10:39,707
+00:10:39,218 --> 00:10:40,172
 determinant is the Lorentz interval.
 
 124
-00:10:46,000 --> 00:10:49,256
+00:10:46,367 --> 00:10:49,594
 Two: the rest of the product.
 
 125
-00:10:49,256 --> 00:10:55,066
+00:10:49,594 --> 00:10:55,352
 Query and key are one type, as J and J′ are, and J′ is J†.
 
 126
-00:10:55,066 --> 00:11:03,709
+00:10:55,352 --> 00:11:03,919
 The lift sends Q to J and Kᵀ to J′ = J†, so Q Kᵀ goes to the closure J J′ = J J†: a Hermitian matrix with four
 
 127
-00:11:03,709 --> 00:11:04,452
+00:11:03,919 --> 00:11:04,655
 real components.
 
 128
-00:11:04,452 --> 00:11:06,898
+00:11:04,655 --> 00:11:07,080
 The score keeps one of them, the real part of the trace.
 
 129
-00:11:16,533 --> 00:11:25,291
+00:11:16,633 --> 00:11:25,241
 For two vectors a and b, the geometric product a b is the dot product, a number, plus the wedge, a ∧ b: the
 
 130
-00:11:25,291 --> 00:11:27,107
+00:11:25,241 --> 00:11:27,026
 plane the pair spans, with its sense of turning.
 
 131
-00:11:27,107 --> 00:11:28,370
+00:11:27,026 --> 00:11:28,268
 Attention keeps the dot and drops the wedge.
 
 132
-00:11:33,667 --> 00:11:36,441
+00:11:33,467 --> 00:11:36,241
 Every key rotated about the query scores the same.
 
 133
-00:11:37,267 --> 00:11:38,609
+00:11:37,067 --> 00:11:38,444
 Three: normalization.
 
 134
-00:11:38,609 --> 00:11:42,376
+00:11:38,444 --> 00:11:42,306
 Cosine attention divides out the scale, and forgets the Born weight.
 
 135
-00:11:42,376 --> 00:11:44,511
+00:11:42,306 --> 00:11:44,495
 Plain scaling by one over the square root of the dimension keeps it.
 
 136
-00:11:48,133 --> 00:11:49,825
+00:11:48,200 --> 00:11:49,825
 Four: the signature.
 
 137
-00:11:49,825 --> 00:11:56,790
+00:11:49,825 --> 00:11:56,517
 A positive-definite score has no null cone, so causality has to be imposed from outside, by a mask.
 
 138
-00:11:59,033 --> 00:12:00,280
+00:11:58,700 --> 00:11:59,951
 Five: phase.
 
 139
-00:12:00,280 --> 00:12:10,435
+00:11:59,951 --> 00:12:10,142
 Softmax weights add as probabilities, never as amplitudes, so the interference term between two paths cannot
 
 140
-00:12:10,435 --> 00:12:10,516
+00:12:10,142 --> 00:12:10,223
 occur.
 
 141
-00:12:13,566 --> 00:12:16,447
+00:12:13,267 --> 00:12:16,148
 An embedding is a list of numbers of one kind.
 
 142
-00:12:16,447 --> 00:12:19,359
+00:12:16,148 --> 00:12:19,060
 The carrier holds four kinds, and the kind of a number is called its grade.
 
 143
-00:12:21,466 --> 00:12:25,402
+00:12:21,167 --> 00:12:25,381
 Grade zero is the scalar, one number: a size.
 
 144
-00:12:25,733 --> 00:12:34,440
+00:12:25,700 --> 00:12:34,222
 Grade one is the vectors, sigma one, sigma two and sigma three, the Pauli matrices: a direction in space.
 
 145
-00:12:34,766 --> 00:12:42,818
+00:12:34,567 --> 00:12:42,356
 Grade two is the bivectors, products of two different vectors, such as sigma one sigma two: an oriented plane,
 
 146
-00:12:42,818 --> 00:12:43,633
+00:12:42,356 --> 00:12:43,144
 which generates a rotation in that plane.
 
 147
-00:12:46,166 --> 00:12:52,172
+00:12:45,600 --> 00:12:51,504
 Grade three is the pseudoscalar, sigma one sigma two sigma three: an oriented volume.
 
 148
-00:12:52,172 --> 00:12:55,864
+00:12:51,504 --> 00:12:55,134
 Here it equals i times the identity, so it commutes with everything and squares to minus one.
 
 149
-00:12:55,864 --> 00:12:56,195
+00:12:55,134 --> 00:12:55,459
 It is the phase.
 
 150
-00:13:00,199 --> 00:13:07,437
+00:12:59,400 --> 00:13:06,789
 One plus three plus three plus one is eight: exactly the eight real numbers in a two by two complex matrix.
 
 151
-00:13:07,437 --> 00:13:08,478
+00:13:06,789 --> 00:13:07,851
 The grades are a complete sorting of the carrier.
 
 152
-00:13:11,599 --> 00:13:13,383
+00:13:11,000 --> 00:13:12,816
 Vectors square to plus one.
 
 153
-00:13:13,383 --> 00:13:16,719
+00:13:12,816 --> 00:13:16,213
 Bivectors square to minus one, as a quarter turn twice is a half turn.
 
 154
-00:13:18,333 --> 00:13:28,576
+00:13:17,867 --> 00:13:29,861
 So the carrier's basis elements, e j, minus i times sigma j, are bivectors, not vectors: e one is minus sigma
 
 155
-00:13:28,576 --> 00:13:30,529
+00:13:29,861 --> 00:13:32,148
 two sigma three, and so on round the cycle.
 
 156
-00:13:30,529 --> 00:13:32,663
+00:13:32,148 --> 00:13:34,647
 They square to minus one and multiply like the quaternions.
 
 157
-00:13:38,499 --> 00:13:50,736
+00:13:41,433 --> 00:13:52,335
 Now write the current, J, with each complex coefficient Z a as x a plus i y a.
 
 158
-00:13:51,066 --> 00:13:54,403
+00:13:52,667 --> 00:13:56,258
 Then J sorts itself by grade.
 
 159
-00:13:54,403 --> 00:13:58,293
+00:13:56,258 --> 00:14:00,445
 The real part of Z zero is the scalar.
 
 160
-00:13:58,293 --> 00:14:06,437
+00:14:00,445 --> 00:14:09,212
 The imaginary parts of Z one to Z three are a vector, because minus i times i sigma is sigma.
 
 161
-00:14:06,437 --> 00:14:09,268
+00:14:09,212 --> 00:14:12,258
 The real parts of Z one to Z three are a bivector.
 
 162
-00:14:09,268 --> 00:14:11,698
+00:14:12,258 --> 00:14:14,874
 And the imaginary part of Z zero is the pseudoscalar.
 
 163
-00:14:22,166 --> 00:14:26,460
+00:14:26,067 --> 00:14:30,478
 Grades are why a dot product loses information.
 
 164
-00:14:26,460 --> 00:14:34,103
+00:14:30,478 --> 00:14:38,330
 The product of two vectors, a b, is a dot b, a scalar, plus a wedge b, a bivector: the plane they span and
 
 165
-00:14:34,103 --> 00:14:36,751
+00:14:38,330 --> 00:14:41,051
 which way round, equal to i times the cross product dotted into sigma.
 
 166
-00:14:42,866 --> 00:14:46,518
+00:14:47,333 --> 00:14:51,048
 Take a query and two keys at the same angle on either side of it.
 
 167
-00:14:46,518 --> 00:14:48,953
+00:14:51,048 --> 00:14:53,525
 Their dot products with the query are equal, so attention scores them the same.
 
 168
-00:14:51,299 --> 00:14:56,481
+00:14:55,900 --> 00:15:00,880
 Their bivectors have opposite signs: one turns one way, the other turns back.
 
 169
-00:14:56,481 --> 00:14:58,067
+00:15:00,880 --> 00:15:02,404
 The score keeps grade zero and throws the bivector away.
 
 170
-00:15:01,066 --> 00:15:03,216
+00:15:05,333 --> 00:15:07,516
 The dagger has a grade meaning too.
 
 171
-00:15:03,216 --> 00:15:08,401
+00:15:07,516 --> 00:15:12,781
 It reverses the order of products, so it leaves the scalar and the vectors alone and flips the sign of the
 
 172
-00:15:08,401 --> 00:15:08,983
+00:15:12,781 --> 00:15:13,372
 bivectors and the pseudoscalar.
 
 173
-00:15:11,966 --> 00:15:18,016
+00:15:16,400 --> 00:15:22,695
 And the closure, J J dagger, equals its own dagger.
 
 174
-00:15:18,016 --> 00:15:24,182
+00:15:22,695 --> 00:15:29,109
 So it has no bivector and no pseudoscalar: only grade zero and grade one.
 
 175
-00:15:24,182 --> 00:15:26,812
+00:15:29,109 --> 00:15:31,845
 Four real numbers, t, x, y and z: a spacetime vector.
 
 176
-00:15:33,299 --> 00:15:35,243
+00:15:38,567 --> 00:15:40,553
 Each readout reads grades.
 
 177
-00:15:35,243 --> 00:15:37,983
+00:15:40,553 --> 00:15:43,354
 Born takes the trace: twice the scalar, t.
 
 178
-00:15:37,983 --> 00:15:43,423
+00:15:43,354 --> 00:15:48,913
 Lorentz takes the determinant: t squared minus x squared minus y squared minus z squared, the light cone,
 
 179
-00:15:43,423 --> 00:15:44,202
+00:15:48,913 --> 00:15:49,710
 built from grades zero and one.
 
 180
-00:15:48,899 --> 00:15:56,232
+00:15:54,500 --> 00:16:01,680
 And Killing reads the generators of the transformations: the bivectors generate rotations, and i times a
 
 181
-00:15:56,232 --> 00:15:58,002
+00:16:01,680 --> 00:16:03,413
 bivector, which is a vector, generates boosts.
 
 182
-00:15:58,002 --> 00:15:59,325
+00:16:03,413 --> 00:16:04,708
 The Killing form gives them opposite signs.
 
 183
-00:15:59,325 --> 00:16:00,224
+00:16:04,708 --> 00:16:05,588
 The next chapter counts those signs.
 
 184
-00:16:05,366 --> 00:16:11,064
+00:16:10,633 --> 00:16:16,381
 So a grade is the type of a number: a size, a direction, a rotation, a phase.
 
 185
-00:16:11,064 --> 00:16:13,371
+00:16:16,381 --> 00:16:18,708
 A score that keeps only grade zero has thrown away the other three.
 
 186
-00:16:16,866 --> 00:16:24,645
+00:16:22,200 --> 00:16:29,791
 Sylvester's law of inertia: send a Hermitian matrix X to G X G†, for any invertible G.
 
 187
-00:16:24,645 --> 00:16:30,255
+00:16:29,791 --> 00:16:35,266
 That changes the basis on both sides at once, and the number of positive, negative and zero directions never
 
 188
-00:16:30,255 --> 00:16:30,449
+00:16:35,266 --> 00:16:35,455
 changes.
 
 189
-00:16:35,466 --> 00:16:37,397
+00:16:40,367 --> 00:16:42,311
 G X G† is a congruence.
 
 190
-00:16:37,397 --> 00:16:41,549
+00:16:42,311 --> 00:16:46,493
 S X S⁻¹, with the inverse on the right, is a similarity.
 
 191
-00:16:41,549 --> 00:16:43,991
+00:16:46,493 --> 00:16:48,951
 A similarity keeps the eigenvalues themselves.
 
 192
-00:16:43,991 --> 00:16:46,920
+00:16:48,951 --> 00:16:51,901
 A congruence keeps only their signs, and the signs are what matter here.
 
 193
-00:16:52,733 --> 00:17:02,920
+00:16:57,767 --> 00:17:08,040
 Every two by two Hermitian matrix is written with four real numbers: t + z and t − z on the diagonal, x − iy
 
 194
-00:17:02,920 --> 00:17:04,043
+00:17:08,040 --> 00:17:09,173
 and x + iy off it.
 
 195
-00:17:04,043 --> 00:17:09,047
+00:17:09,173 --> 00:17:14,219
 That is a point in spacetime: half the trace is the time t, and x, y and z are space.
 
 196
-00:17:09,047 --> 00:17:13,710
+00:17:14,219 --> 00:17:18,922
 Its determinant is t² minus x², y² and z²: the Minkowski interval, with one plus sign and three minus signs.
 
 197
-00:17:23,166 --> 00:17:26,182
+00:17:28,433 --> 00:17:31,359
 The matrices with determinant zero form a cone.
 
 198
-00:17:26,182 --> 00:17:30,034
+00:17:31,359 --> 00:17:35,094
 They are the pure states, the boundary of hyperbolic space, and the cone is the light cone.
 
 199
-00:17:32,366 --> 00:17:35,510
+00:17:37,367 --> 00:17:40,526
 A boost slides each point along its hyperbola.
 
 200
-00:17:35,510 --> 00:17:37,657
+00:17:40,526 --> 00:17:42,682
 The trace, which is the Born reading, changes.
 
 201
-00:17:37,657 --> 00:17:39,346
+00:17:42,682 --> 00:17:44,379
 The determinant, and with it the signature, does not.
 
 202
-00:17:42,599 --> 00:17:47,847
+00:17:47,667 --> 00:17:52,996
 So the causal structure is the same in every frame, and it can be read from the form itself.
 
 203
-00:17:48,666 --> 00:17:54,574
+00:17:53,833 --> 00:17:59,598
 The real Killing form has three negative directions and three positive ones.
 
 204
-00:17:54,574 --> 00:17:57,495
+00:17:59,598 --> 00:18:02,450
 The rotations, i times each Pauli matrix, give minus sixteen.
 
 205
-00:17:57,495 --> 00:17:59,517
+00:18:02,450 --> 00:18:04,422
 The boosts, the Pauli matrices themselves, give plus sixteen.
 
 206
-00:18:04,399 --> 00:18:06,965
+00:18:09,200 --> 00:18:11,749
 One identity ties the three together.
 
 207
-00:18:06,965 --> 00:18:13,339
+00:18:11,749 --> 00:18:18,083
 The determinant of X equals a quarter of the square of its trace, plus one eighth of the Killing form of iX
 
 208
-00:18:13,339 --> 00:18:13,763
+00:18:18,083 --> 00:18:18,504
 with itself.
 
 209
-00:18:13,763 --> 00:18:15,247
+00:18:18,504 --> 00:18:19,979
 The first term is t², from the Born reading.
 
 210
-00:18:15,247 --> 00:18:17,016
+00:18:19,979 --> 00:18:21,737
 The Killing term is minus the squared length of the space part.
 
 211
-00:18:23,466 --> 00:18:26,772
+00:18:28,167 --> 00:18:30,103
 Now look at attention honestly.
 
 212
-00:18:26,772 --> 00:18:33,799
+00:18:30,103 --> 00:18:34,218
 The score of a query against a key is x W_Q, times the transpose of x′ W_K.
 
 213
-00:18:33,799 --> 00:18:36,907
+00:18:34,218 --> 00:18:36,038
 That is x, times W_Q W_Kᵀ, times x′ transposed.
 
 214
-00:18:36,907 --> 00:18:42,409
+00:18:36,038 --> 00:18:39,260
 So the form attention applies to its inputs is the query matrix times the transpose of the key matrix.
 
 215
-00:18:50,999 --> 00:19:00,248
+00:18:44,433 --> 00:18:53,647
 In the lift, the query goes to J and the transposed key to J′, which is J†, so the score goes to J J†.
 
 216
-00:19:00,248 --> 00:19:02,656
+00:18:53,647 --> 00:18:56,046
 The form that the closure carries is the one this chapter is about.
 
 217
-00:19:06,666 --> 00:19:07,623
+00:19:00,033 --> 00:19:01,086
 Call it B.
 
 218
-00:19:07,623 --> 00:19:17,498
+00:19:01,086 --> 00:19:11,951
 Its symmetric part, half of B plus Bᵀ, is half of the two matrices side by side, times a block matrix that
 
 219
-00:19:17,498 --> 00:19:20,184
+00:19:11,951 --> 00:19:14,907
 swaps the halves, times their transpose.
 
 220
-00:19:20,184 --> 00:19:26,735
+00:19:14,907 --> 00:19:22,115
 The swap has as many negative directions as positive ones, so by Sylvester's law the symmetric part of B does
 
 221
-00:19:26,735 --> 00:19:29,864
+00:19:22,115 --> 00:19:25,558
 too: here four and four, and in a typical head sixty four and sixty four.
 
 222
-00:19:29,864 --> 00:19:31,319
+00:19:25,558 --> 00:19:27,158
 It is not positive definite, in any basis.
 
 223
-00:19:43,366 --> 00:19:46,141
+00:19:40,367 --> 00:19:43,150
 But which directions are positive is learned.
 
 224
-00:19:46,141 --> 00:19:49,787
+00:19:43,150 --> 00:19:46,806
 It changes from one training run to the next, and nothing ties it to the order of events.
 
 225
-00:19:52,466 --> 00:19:57,635
+00:19:49,500 --> 00:19:54,740
 Here, the signature is fixed by the algebra and kept by the whole Lorentz group.
 
 226
-00:19:57,635 --> 00:19:58,374
+00:19:54,740 --> 00:19:55,488
 The light cone is not a mask.
 
 227
-00:19:58,374 --> 00:19:58,831
+00:19:55,488 --> 00:19:55,951
 It is part of the form.
 
 228
-00:20:01,933 --> 00:20:03,542
+00:19:59,067 --> 00:20:00,620
 Back to rotary encoding.
 
 229
-00:20:03,542 --> 00:20:09,338
+00:20:00,620 --> 00:20:06,215
 Moving along the positions rotates the vector step by step: transport along a line, and the steps commute.
 
 230
-00:20:10,999 --> 00:20:17,631
+00:20:07,800 --> 00:20:14,259
 A line has no loops that cannot be shrunk, and the connection has no curvature, so every loop brings the
 
 231
-00:20:17,631 --> 00:20:17,876
+00:20:14,259 --> 00:20:14,497
 vector back unchanged.
 
 232
-00:20:19,366 --> 00:20:28,022
+00:20:15,967 --> 00:20:23,059
 That is why only the offset survives: rotating the query by Rᵢ and the key by Rⱼ scores the same as rotating
 
 233
-00:20:28,022 --> 00:20:28,716
+00:20:23,059 --> 00:20:23,627
 only the key, by Rⱼ₋ᵢ.
 
 234
-00:20:28,716 --> 00:20:30,042
+00:20:23,627 --> 00:20:24,714
 The route between two positions leaves no trace.
 
 235
-00:20:34,466 --> 00:20:37,283
+00:20:28,500 --> 00:20:31,174
 In the lift, the past is not a line.
 
 236
-00:20:37,283 --> 00:20:42,459
+00:20:31,174 --> 00:20:36,085
 It is the causal past of an event x, written J⁻(x): every event that can send a signal to x.
 
 237
-00:20:44,833 --> 00:20:55,119
+00:20:38,333 --> 00:20:48,341
 A carrier at a past event x′ is brought to the present event x by a transport, P(x, x′), along a causal path.
 
 238
-00:20:55,466 --> 00:20:58,299
+00:20:48,667 --> 00:20:51,500
 Two routes from the same past event can disagree.
 
 239
-00:20:59,133 --> 00:21:04,896
+00:20:52,333 --> 00:20:56,502
 Around a small loop, the disagreement is curvature.
 
 240
-00:21:04,896 --> 00:21:13,675
+00:20:56,502 --> 00:21:02,853
 The carrier comes back multiplied by one plus i times the field strength F times the area enclosed.
 
 241
-00:21:13,675 --> 00:21:18,168
+00:21:02,853 --> 00:21:06,103
 The sum on screen counts the area in both orientations, which is why it carries a half.
 
 242
-00:21:26,733 --> 00:21:32,608
+00:21:12,533 --> 00:21:18,357
 Around a loop that cannot be shrunk, a difference can survive with no field on the path at all.
 
 243
-00:21:32,608 --> 00:21:33,134
+00:21:18,357 --> 00:21:18,878
 That is the Aharonov–Bohm effect.
 
 244
-00:21:34,966 --> 00:21:37,737
+00:21:20,700 --> 00:21:23,429
 Two paths around a flux tube Φ interfere.
 
 245
-00:21:37,737 --> 00:21:43,481
+00:21:23,429 --> 00:21:29,088
 The brightness at the screen is four times the cosine squared of half the flux: it swings between four and
 
 246
-00:21:43,481 --> 00:21:45,067
+00:21:29,088 --> 00:21:30,650
 zero as the flux grows, though no field touches either path.
 
 247
-00:21:49,799 --> 00:21:52,950
+00:21:35,300 --> 00:21:38,552
 Write P(γ) for the transport along a path γ.
 
 248
-00:21:52,950 --> 00:21:58,244
+00:21:38,552 --> 00:21:44,019
 When transports do not commute, P(γ₂) P(γ₁), path one first, differs from P(γ₁) P(γ₂), path two first.
 
 249
-00:21:58,244 --> 00:21:58,508
+00:21:44,019 --> 00:21:44,291
 Order matters.
 
 250
-00:22:01,599 --> 00:22:06,975
+00:21:47,467 --> 00:21:52,865
 The same past events, carried in two causal orders, arrive as different carriers.
 
 251
-00:22:07,799 --> 00:22:18,279
+00:21:53,700 --> 00:22:04,560
 In a state space model like Mamba, the transition matrices are diagonal, and diagonal matrices multiply entry
 
 252
-00:22:18,279 --> 00:22:22,463
+00:22:04,560 --> 00:22:08,896
 by entry, so diag(a) diag(b) equals diag(b) diag(a): the product does not depend on the order.
 
 253
-00:22:27,633 --> 00:22:33,414
+00:22:14,267 --> 00:22:19,758
 So this memory records the order of events in the transport itself, not in an index.
 
 254
-00:22:34,233 --> 00:22:35,997
+00:22:20,600 --> 00:22:22,356
 And it is stateful.
 
 255
-00:22:35,997 --> 00:22:40,343
+00:22:22,356 --> 00:22:26,682
 The closure, J J†, re-enters the law as the current.
 
 256
-00:22:40,343 --> 00:22:46,959
+00:22:26,682 --> 00:22:33,268
 Carried along a path, it becomes P J J† P†, so the state is the accumulated, transported closure, not a cache
 
 257
-00:22:46,959 --> 00:22:47,218
+00:22:33,268 --> 00:22:33,526
 of tokens.
 
 258
-00:22:52,799 --> 00:23:03,248
+00:22:39,100 --> 00:22:47,761
 In attention, the nonlinearity is softmax: each weight wᵢⱼ is the exponential of its score, divided by the sum
 
 259
-00:23:03,248 --> 00:23:04,947
+00:22:47,761 --> 00:22:49,169
 of the exponentials across the row.
 
 260
-00:23:04,947 --> 00:23:08,227
+00:22:49,169 --> 00:22:51,888
 It works, but it is a choice: sigmoid, ReLU and linear attention are all in use.
 
 261
-00:23:14,999 --> 00:23:16,746
+00:22:57,633 --> 00:22:59,381
 Here it is forced.
 
 262
-00:23:16,746 --> 00:23:25,690
+00:22:59,381 --> 00:23:08,331
 Let K, SL(2,ℂ) times U(2), act on the carrier J by G J U†, and on a Hermitian matrix X by G X G†.
 
 263
-00:23:25,690 --> 00:23:32,717
+00:23:08,331 --> 00:23:15,362
 The linear maps from carriers to Hermitian matrices that respect this action: there are none, only zero.
 
 264
-00:23:32,717 --> 00:23:37,730
+00:23:15,362 --> 00:23:20,379
 The quadratic ones form a single line: every one is a multiple of c(J) = J J†, the carrier times its own
 
 265
-00:23:37,730 --> 00:23:38,418
+00:23:20,379 --> 00:23:21,068
 conjugate transpose.
 
 266
-00:23:38,418 --> 00:23:39,068
+00:23:21,068 --> 00:23:21,718
 That is the closure.
 
 267
-00:23:51,066 --> 00:23:58,390
+00:23:33,700 --> 00:23:40,810
 From the closure come three readouts: Born from its trace, Lorentz from its determinant, and Killing from κ,
 
 268
-00:23:58,390 --> 00:23:59,687
+00:23:40,810 --> 00:23:42,069
 the trace of ad times ad: the Lie bracket applied twice.
 
 269
-00:24:03,033 --> 00:24:07,874
+00:23:45,333 --> 00:23:50,307
 Real convex scores obey the classical bound of two in the CHSH test.
 
 270
-00:24:07,874 --> 00:24:10,674
+00:23:50,307 --> 00:23:53,184
 The joint closure of two carriers reaches two times the square root of two.
 
 271
-00:24:14,033 --> 00:24:21,610
+00:23:56,633 --> 00:24:04,146
 So, once more: dot-product attention is the scalar part of a product, read by one fixed observer, transported
 
 272
-00:24:21,610 --> 00:24:22,666
+00:24:04,146 --> 00:24:05,194
 flatly along a line, and mixed with real weights.
 
 273
-00:24:25,333 --> 00:24:32,515
+00:24:07,867 --> 00:24:15,154
 Lift each restriction, and what is left is a field: a causal past, a curved non-abelian transport, an
 
 274
-00:24:32,515 --> 00:24:34,415
+00:24:15,154 --> 00:24:17,081
 indefinite form with a light cone, and readouts the algebra forces.
 
