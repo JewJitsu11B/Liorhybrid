@@ -69,8 +69,8 @@ for i, o in enumerate(objs, 1):
     offs.append(len(out)); out += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
 xref = len(out)
 out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode()
-for o in offs:
-    out += f"{o:010d} 00000 n \n".encode()
+for off in offs:
+    out += f"{off:010d} 00000 n \n".encode()
 out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
 open(OUT, "wb").write(out)
 print(f"colours={len(vals)} source_colours=? rects={n} paths={len(rects)+1} bytes={len(out)}")

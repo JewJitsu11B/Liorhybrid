@@ -28,9 +28,9 @@ for s in (4, 3.37):
     ys, xs = np.nonzero(uni)
     # all device pixels whose centre lies within source pixel [x, x+1]
     bad = 0; tot = 0; worst = 0
-    for dy in np.arange(0.5, s, 1.0):
-        for dx in np.arange(0.5, s, 1.0):
-            Y = np.floor(ys * s + dy).astype(int); X = np.floor(xs * s + dx).astype(int)
+    for fy in np.arange(0.5, s, 1.0):
+        for fx in np.arange(0.5, s, 1.0):
+            Y = np.floor(ys * s + fy).astype(int); X = np.floor(xs * s + fx).astype(int)
             ok = (Y < R.shape[0]) & (X < R.shape[1])
             dd = np.abs(R[Y[ok], X[ok]] - src[ys[ok], xs[ok]]).max(-1)
             bad += int((dd > 2).sum()); tot += int(ok.sum()); worst = max(worst, int(dd.max()))
