@@ -1,0 +1,136 @@
+% Formal paper template. Requirements: docs/paper_standard/PAPER_STANDARD.md
+% Layout follows LICS/CALCO-style papers (e.g. Ghani-Hedges-Winschel-Zahn, LICS 2018).
+\documentclass[11pt]{amsart}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+% Joint numbering within sections: Definition 2.1, Lemma 2.2, ...
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{question}[theorem]{Question}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Status tags (PAPER_STANDARD.md section 5). Place right after a statement.
+\newcommand{\lean}[1]{\hfill{\small[Lean:~\texttt{#1}]}}          % statement AS WRITTEN is type-checked
+\newcommand{\computed}[1]{\hfill{\small[Computation:~\texttt{#1}]}} % exhaustive / exact symbolic; give bounds
+\newcommand{\numerical}[1]{\hfill{\small[numerical:~\texttt{#1}]}} % sampling / floating point: evidence only
+% Untagged results must be followed by a proof environment.
+
+% Notation: one symbol, one meaning. Declare every macro here and list it in the notation table.
+\newcommand{\pow}[1]{2^{#1}}      % power set (do not use P for anything else)
+\newcommand{\one}{\mathbf 1}
+\newcommand{\Iv}[1]{[#1]}         % Iverson bracket, instead of a Kronecker delta that clashes with deltas
+\emergencystretch=3em
+
+\begin{document}
+
+\title[Short running title]{Title Naming the Object Studied}
+\author{Sam Leizerman}
+\address{LIOR Research Initiative}
+\email{samleizerman@outlook.com}
+\thanks{ORCID: 0009-0000-0133-2291. Draft, \today.}
+
+\begin{abstract}
+% 1 setting with types; 2 central definition in one sentence; 3 main results; 4 instances;
+% 5 how verified. No citations, no undefined terms.
+Let $X$ be a finite set \dots
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+% Short, neutral motivation. Empirical/political premises: "taken as given".
+
+\subsection*{Contributions}
+\begin{itemize}
+  \item Definition~\ref{def:main} \dots, Lemma~\ref{lem:tfae} \dots
+\end{itemize}
+
+\subsection*{Structure of the paper}
+Section~\ref{sec:defs} \dots; Appendix~\ref{app:formal} describes the formalisation.
+
+\subsection*{Status of statements}
+Each result is either proved in the text or carries a tag: [Lean: \texttt{name}] means the statement as
+written is a type-checked Lean~4 theorem whose axioms are among \texttt{propext}, \texttt{Classical.choice},
+\texttt{Quot.sound}; [Computation: \texttt{file}] means exhaustive enumeration or exact symbolic computation
+(with the stated bounds); [numerical: \texttt{file}] is evidence only. Remarks make no mathematical claims beyond
+what they cite. Lean indices are $0$-based; the text is $1$-based.
+
+\section{Core definitions}\label{sec:defs}
+Throughout, $\pow{K}$ is the power set of $K$, ordered by inclusion.
+
+\begin{definition}[data]\label{def:data}
+Let $X$ and $K$ be finite sets and $\sigma\colon X\to\pow{K}$. \dots
+\lean{Achievable}
+\end{definition}
+
+\begin{definition}\label{def:main}
+Let $n\ge 2$. % EVERY parameter of the defined name must appear in the conditions.
+The triple $(X,K,\sigma)$ is an \emph{$n$-\dots} if (i) $|K|=n$; (ii) \dots; (iii) \dots
+\lean{IsNLemmaOf}
+\end{definition}
+
+\begin{example}\label{ex:main}
+% Concrete instance immediately after the definition.
+\end{example}
+
+\begin{lemma}\label{lem:tfae}
+The following are equivalent: (a) \dots; (b) \dots; (c) \dots
+\lean{isNLemma_iff_family}
+\end{lemma}
+\begin{proof}
+(a)$\Rightarrow$(b): \dots\quad (b)$\Rightarrow$(a): \dots
+\end{proof}
+
+\begin{remark}
+% Interpretation only.
+\end{remark}
+
+\section{Development}
+% One topic per section; fix notation at the start; state composition order and action conventions.
+
+\section{Conclusions and further work}
+% What is proved; what is assumed; what is encoding-dependent.
+\begin{question}
+% Well-posed: names its objects and morphisms; not trivially true or false; not answered above.
+\end{question}
+
+\begin{thebibliography}{GHWZ18}
+\bibitem[GHWZ18]{GHWZ18} N.~Ghani, J.~Hedges, V.~Winschel, P.~Zahn, \emph{Compositional game theory},
+  Proc.\ 33rd ACM/IEEE Symposium on Logic in Computer Science (LICS 2018), 472--481.
+\bibitem[MU21]{MU21} L.~de~Moura, S.~Ullrich, \emph{The Lean~4 theorem prover and programming language},
+  Proc.\ CADE-28 (2021), 625--635.
+\bibitem[mathlib20]{mathlib20} The mathlib Community, \emph{The Lean mathematical library}, Proc.\ CPP 2020, 367--381.
+\end{thebibliography}
+
+\appendix
+\section{Formalisation and computation}\label{app:formal}
+Protocol: Lean~4 (v4.35.0) with Mathlib; no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or added axioms;
+\texttt{\#print axioms} $\subseteq\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$ for every cited
+declaration. Python checks print \texttt{PASS}/\texttt{FAIL} counts.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+File & Cited declarations & Result \\
+\midrule
+\texttt{File.lean} & \texttt{a}, \texttt{b} & $N$ theorems; $k$ printed \\
+\texttt{check.py} & what is enumerated, with bounds & PASS $p$ / FAIL 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Not formalised.} % List every result with no Lean proof.
+
+\section{Informal summary}
+\emph{This appendix makes no claims beyond those proved above.}
+
+\end{document}
