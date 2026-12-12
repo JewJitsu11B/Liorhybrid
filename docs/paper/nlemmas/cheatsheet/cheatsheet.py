@@ -319,12 +319,14 @@ S.append(tbl([
 
 S.append(P("Appendix Oy  The Minyan Game (semi-satirical)", "h"))
 S.append(tbl([
-    ["s<sub>t</sub> = (Obj<sub>t</sub>, Res<sub>t</sub>, con<sub>t</sub>)", "state of deliberation", "Objections on record, objections already considered, and whether the agents agree (con<sub>t</sub> = 1).", "Def Oy.1"],
+    ["Ag, m; O", "agents; possible objections", "A finite nonempty set Ag of m agents (m as for players in §8; n stays the n-lemma order); O is the set objections are drawn from (finite in Ex Oy.4).", "Def Oy.1"],
+    ["s<sub>t</sub> = (Obj<sub>t</sub>, Res<sub>t</sub>, con<sub>t</sub>)", "state of deliberation", "Objections on record and already considered (both finite subsets of O), and whether the agents agree (con<sub>t</sub> = 1).", "Def Oy.1"],
     ["Con<sub>t</sub>, Exh<sub>t</sub>", "consensus; exhaustiveness", "con<sub>t</sub> = 1; every objection on record has been considered (Obj<sub>t</sub> ⊆ Res<sub>t</sub>).", "Def Oy.1"],
     ["generation axiom", "", "The record never shrinks, and every consensus is followed by a new objection not yet considered.", "Def Oy.1"],
-    ["Ag; v, Dep", "agents; verdicts, copying", "Static records: v gives each agent's verdict, Dep ⊆ Ag × Ag says who copies whom. Con, Ind, Exh are the three desiderata.", "Ex Oy.4"],
+    ["v, Dep", "verdicts, copying", "Static records: v gives each agent's verdict, Dep ⊆ Ag × Ag says who copies whom. Con, Ind, Exh are the three desiderata.", "Ex Oy.4"],
     ["minyan", "", "Realisable sets are those with at least ten members; a group is critically collectively feasible iff it has exactly ten.", "Prop Oy.5"],
     ["teiku; x<sub>∞</sub>", "'let it stand'; Elijah's alternative", "An unresolved question; an alternative satisfying every desideratum, which by Prop 2.8 resolves every n-lemma.", "Rem Oy.6"],
+    ["#{u &lt; t : Con<sub>u</sub>}", "consensus count", "Number of times before t with consensus (Lean consensusCount); |Obj<sub>t</sub>| ≥ |Obj<sub>0</sub>| + this.", "Prop Oy.2"],
 ]))
 
 S.append(P("One symbol, one meaning", "h"))

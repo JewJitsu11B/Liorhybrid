@@ -1047,7 +1047,7 @@ S.append(table([
     ["su3/Colour.lean", "scalar_mem_SU, no_singlet, det_singlet, det_singlet_ne_zero, Neutral, CritFeasible, critFeasible_classify, critFeasible_card_le, "
      "critFeasible_pair, critFeasible_const, braid, third, exch_eigen_eq, exch_pairwise_all, exch_not_nlemma, det_closure, det_diag_carrier_ne_zero_iff "
      "(Appendix C: Propositions C.2–C.5; N<sub>c</sub> is N in Lean)", "19 theorems; 15 printed"],
-    ["oy/Oy.lean", "State, Exh, Generates (definitions), not_exh_succ, card_step, card_ge, card_gt, no_eschaton, CritFeasible, minyan (Appendix Oy: Definition Oy.1, Proposition Oy.2, Corollary Oy.3, Proposition Oy.5)", "6 theorems, all printed"],
+    ["oy/Oy.lean", "State, Exh, Generates, consensusCount (definitions; consensusCount s t = #{u &lt; t : Con<sub>u</sub>}; objections are natural numbers; agents are not modelled; the text's m is n in card_gt), not_exh_succ, card_step, card_ge, card_gt, no_eschaton, CritFeasible, minyan (Appendix Oy: Definition Oy.1, Proposition Oy.2, Corollary Oy.3, Proposition Oy.5)", "6 theorems, all printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
     ["semigroup/binary_check.py", "monoid closure, J-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
     ["semigroup/continuous_check.py", "first integrals, limits, exact ordering advantage and bracket (sympy)", "PASS 42 / FAIL 0"],
@@ -1069,7 +1069,7 @@ S.append(table([
     ["su3/bloch_check.py", "Proposition 3.14: trace, ball and sphere on exact rational samples, poles, centre, apex, boost dilation (sympy)", "PASS 510 / FAIL 0"],
     ["su3/linalg_check.py", "Propositions 3.5, 3.8, 3.12(d), 3.13 and Lemma 4.4 (exact rational and sympy)", "PASS 86 / FAIL 0"],
     ["semigroup/gen_certificates.py", "rebuilds the monoids of Table 2 and re-checks every certificate condition", "PASS 20 / FAIL 0"],
-    ["oy/oy_check.py", "Appendix Oy: the minyan for |K| ≤ 14; random runs of length ≤ 6 of the generation axiom (Proposition Oy.2, Corollary Oy.3, attainment at isolated times); Example Oy.4 (exact)", "PASS 80371 / FAIL 0"],
+    ["oy/oy_check.py", "Appendix Oy: the minyan for |K| ≤ 14 (exhaustive); 4000 random runs of length ≤ 6 (numerical) of a restricted generation axiom (objections in {0, …, 9}, at most two added per step, Res monotone and inside Obj, so (a) holds by construction) (Proposition Oy.2, Corollary Oy.3, attainment at isolated times); Example Oy.4 (exact)", "PASS 80371 / FAIL 0"],
     ["src/plots.py", "basin shares of Figure 15 on a grid", "numerical"],
     ["trilemma_test.py", "B<sub>3</sub> stabilisers, encodings, Bargmann phase, SE(3), Markov illustration", "numerical (numpy/scipy)"],
 ], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts."))
@@ -1284,37 +1284,38 @@ S.append(P("Ten agents and twelve opinions is the classical joke. Read as a form
            "search itself enlarges. We isolate that mechanism in one axiom and ask what it forces. Three desiderata are in play: "
            "<i>consensus</i> (everyone agrees), <i>independence</i> (everyone keeps an independent judgment) and "
            "<i>exhaustiveness</i> (every objection on record has been considered)."))
-S.append(env("Definition", "Oy.1", "(Deliberation.) Fix n ≥ 1 agents. A <i>deliberation</i> is a sequence of states "
-             "s<sub>t</sub> = (Obj<sub>t</sub>, Res<sub>t</sub>, con<sub>t</sub>), t ∈ ℕ, where Obj<sub>t</sub> is the finite set of "
-             "objections on record, Res<sub>t</sub> the set of objections already considered, and con<sub>t</sub> ∈ {0, 1} records "
+S.append(env("Definition", "Oy.1", "(Deliberation.) Fix a finite nonempty set Ag of m agents and a set O of possible objections. A <i>deliberation</i> is a sequence of states "
+             "s<sub>t</sub> = (Obj<sub>t</sub>, Res<sub>t</sub>, con<sub>t</sub>), t ∈ ℕ, where Obj<sub>t</sub> ⊆ O is the finite set of "
+             "objections on record, Res<sub>t</sub> ⊆ O the finite set of objections already considered, and con<sub>t</sub> ∈ {0, 1} records "
              "whether the agents currently agree. Write Con<sub>t</sub> for con<sub>t</sub> = 1 and Exh<sub>t</sub> for "
              "Obj<sub>t</sub> ⊆ Res<sub>t</sub>. The deliberation obeys the <i>generation axiom</i> if, for every t, "
              "Obj<sub>t</sub> ⊆ Obj<sub>t+1</sub> (the record forgets nothing, minority opinions included), and Con<sub>t</sub> implies "
              "that some o ∈ Obj<sub>t+1</sub> ∖ Obj<sub>t</sub> has o ∉ Res<sub>t+1</sub> (every consensus is followed by a new "
-             "objection not yet considered).", tag=f"Lean: {M('State')}, {M('Exh')}, {M('Generates')} (definitions)"))
+             "objection not yet considered). The axiom does not refer to Ag: con<sub>t</sub> is a bare flag, and Ag enters only through m in Proposition Oy.2(c) and through Example Oy.4.", tag=f"Lean: {M('State')}, {M('Exh')}, {M('Generates')} (definitions; O = ℕ, agents not modelled)"))
 S.append(env("Proposition", "Oy.2", "Under the generation axiom: (a) Con<sub>t</sub> implies ¬Exh<sub>t+1</sub>. "
-             "(b) |Obj<sub>t</sub>| ≥ |Obj<sub>0</sub>| + #{u &lt; t : Con<sub>u</sub>}. (c) Once consensus has been reached more than "
-             "n − |Obj<sub>0</sub>| times, the record holds more than n opinions. The foundational hypothesis, more opinions than "
-             "agents, is therefore a theorem, not an assumption.",
-             tag=f"Lean: {M('not_exh_succ')}, {M('card_step')}, {M('card_ge')}, {M('card_gt')}; Computation: {M('oy_check.py')}"))
+             "(b) |Obj<sub>t</sub>| ≥ |Obj<sub>0</sub>| + #{u &lt; t : Con<sub>u</sub>}. (c) If #{u &lt; t : Con<sub>u</sub>} &gt; "
+             "m − |Obj<sub>0</sub>|, then |Obj<sub>t</sub>| &gt; m: the record holds more objections than there are agents. So the "
+             "joke's premise, more opinions than agents (reading opinions as objections on record), follows from the generation "
+             "axiom once consensus has recurred often enough; it need not be assumed.",
+             tag=f"Lean: {M('not_exh_succ')}, {M('card_step')}, {M('card_ge')}, {M('card_gt')}; numerical: {M('oy_check.py')} (4000 random runs of length ≤ 6)"))
 S.append(proof("(a) The new objection o lies in Obj<sub>t+1</sub> but not in Res<sub>t+1</sub>. (b) Induction on t: the record "
                "never shrinks, and after a consensus it gains an element o ∉ Obj<sub>t</sub>. (c) follows from (b)."))
 S.append(env("Corollary", "Oy.3", "(The end of days is not a time.) Under the generation axiom no two consecutive times both "
              "have consensus and exhaustiveness; in particular there is no t<sub>0</sub> with Con<sub>t</sub> and Exh<sub>t</sub> for "
-             "all t ≥ t<sub>0</sub>.", tag=f"Lean: {M('no_eschaton')}; Computation: {M('oy_check.py')}"))
+             "all t ≥ t<sub>0</sub>.", tag=f"Lean: {M('not_exh_succ')} (first clause, via the stronger Proposition Oy.2(a)), {M('no_eschaton')} (second clause); numerical: {M('oy_check.py')} (4000 random runs of length ≤ 6)"))
 S.append(proof("If Con<sub>t</sub> and Exh<sub>t</sub> and Con<sub>t+1</sub> and Exh<sub>t+1</sub>, Proposition Oy.2(a) "
                "contradicts Exh<sub>t+1</sub>."))
 S.append(P("Consensus with exhaustiveness can hold at an isolated time (oy_check.py exhibits runs in which it does); what the "
-           "axiom forbids is its persistence. The obstruction is therefore of the kind met in Section 5, where a move cannot be "
-           "undone, and not of the kind in Section 2, where a combination is never achieved. The static version is not a trilemma "
+           "axiom forbids is its persistence. The obstruction therefore concerns transitions between states; it does not say, as "
+           "an n-lemma of Section 2 does, that some combination of desiderata is held by no state. The static version is not a trilemma "
            "at all:"))
 S.append(env("Example", "Oy.4", "(Static deliberation.) Let X be the set of records (v, Dep, Obj, Res) with v : Ag → {0, 1} "
-             "the verdicts of the n agents, Dep ⊆ Ag × Ag an irreflexive relation (a copies b), and Res ⊆ Obj finite sets of "
-             "objections; let K = {Con, Ind, Exh} with Con ∈ σ(x) iff v is constant, Ind ∈ σ(x) iff Dep = ∅, and Exh ∈ σ(x) iff "
+             "the verdicts of the m agents, Dep ⊆ Ag × Ag an irreflexive relation (a copies b), and Res ⊆ Obj ⊆ O, where O is "
+             "now taken finite; let K = {Con, Ind, Exh} with Con ∈ σ(x) iff v is constant, Ind ∈ σ(x) iff Dep = ∅, and Exh ∈ σ(x) iff "
              "Res = Obj. A unanimous record without copying and with every objection considered satisfies all three, so "
              "K ∈ F<sub>σ</sub> and (X, K, σ) is not an n-lemma for any n (Proposition 2.8). Independence does not preclude agreement.",
              tag=f"Computation: {M('oy_check.py')}"))
-S.append(env("Proposition", "Oy.5", "(The minyan.) Let K be a finite set of people who count for a minyan under a community's "
+S.append(env("Proposition", "Oy.5", "(The minyan.) Let K be a finite nonempty set of people who count for a minyan under a community's "
              "rule, and let J ∈ ℛ iff |J| ≥ 10. Then (K, ℛ) is critically collectively feasible (Definition C.1) iff |K| = 10. "
              "The family ℛ is closed under adding members, unlike the zero-sum families of Proposition C.3, which are not, and "
              "unlike the achievable families of Section 2, which are closed under removing them.",
@@ -1325,14 +1326,16 @@ S.append(env("Remark", "Oy.6", "(Teiku.) When a Talmudic question is left unreso
              "stand'; a later folk etymology reads the word as an acronym for the tradition that Elijah the Tishbite will resolve "
              "questions and difficulties. In the language of this paper, Elijah adjoins an alternative x<sub>∞</sub> with "
              "σ(x<sub>∞</sub>) = K, and by Proposition 2.8 no n-lemma survives that. Corollary Oy.3 says why the adjunction is "
-             "deferred: under the generation axiom no finite stretch of time is stable, so resolution has to come from outside the "
+             "deferred: under the generation axiom consensus with exhaustiveness never holds at two consecutive times, so a "
+             "stable resolution has to come from outside the "
              "dynamics."))
 S.append(env("Remark", "Oy.7", "(Higher order, and kashrut.) Disagreement over conclusions, over premises, and over the rules "
-             "governing disagreement form a tower of formal contexts, each level supplying the desiderata of the next; whether "
-             "critical infeasibility can first appear at level k with every lower level resolved is left to the reader, and to the "
+             "governing disagreement may be modelled as a tower of formal contexts, each level supplying the desiderata of the "
+             "next; whether, in such a model, critical infeasibility can first appear at level k with every lower level resolved is "
+             "not posed here as an open question, and is left to the reader, and to the "
              "reader's grandchildren. The question whether an equilibrium is kosher is a constraint on X itself: it asks whether a "
-             "profile is admissible before any σ is evaluated. No payoff function has been specified, and none is needed: every "
-             "statement above is order-theoretic. By the generation axiom, this is not the last objection."))
+             "profile is admissible before any σ is evaluated. No payoff function has been specified, and none is needed: no "
+             "statement above involves payoffs. By the generation axiom, this is not the last objection."))
 S.append(P("<b>Coda.</b>", "epi"))
 S.append(P('Harsanyi: “We need to distinguish disagreement over conclusions from disagreement over the premises.”', "epi"))
 S.append(P('Schelling: “And disagreement over the rules governing disagreement.”', "epi"))

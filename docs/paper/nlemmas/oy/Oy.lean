@@ -47,7 +47,7 @@ theorem card_step {s : ℕ → State} (h : Generates s) (t : ℕ) :
     simpa [hc] using Finset.card_lt_card hss
   · simpa [hc] using Finset.card_le_card (h t).1
 
-/-- Proposition Oy.2(b): every consensus adds at least one opinion to the record. -/
+/-- Proposition Oy.2(b): every consensus adds at least one objection to the record. -/
 theorem card_ge {s : ℕ → State} (h : Generates s) (t : ℕ) :
     (s 0).obj.card + consensusCount s t ≤ (s t).obj.card := by
   induction t with
@@ -64,7 +64,7 @@ theorem card_ge {s : ℕ → State} (h : Generates s) (t : ℕ) :
     omega
 
 /-- Proposition Oy.2(c): after more than `n - |obj 0|` consensus events the record holds more
-than `n` opinions. -/
+than `n` objections (the text's `m`, the number of agents). -/
 theorem card_gt {s : ℕ → State} (h : Generates s) {n t : ℕ}
     (hk : n < (s 0).obj.card + consensusCount s t) : n < (s t).obj.card :=
   lt_of_lt_of_le hk (card_ge h t)

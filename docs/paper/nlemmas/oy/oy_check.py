@@ -1,11 +1,11 @@
-"""Independent checks for Appendix Oy (the Minyan Game). Exact enumeration only. Prints PASS/FAIL counts.
+"""Independent checks for Appendix Oy (the Minyan Game). Exact enumeration in parts 1 and 3; random sampling in part 2. Prints PASS/FAIL counts.
 
 1. Proposition Oy.5: with realisable sets those of at least ten members, (K, R) is critically
    collectively feasible iff |K| = 10 (all K with |K| <= 14, by enumerating subsets).
-2. Proposition Oy.2 and Corollary Oy.3: every run of length <= 6 of a nondeterministic deliberation
-   obeying the generation axiom (objections 0..9; each step may add any objections, must add a new
+2. Proposition Oy.2 and Corollary Oy.3: 4000 random runs of length <= 6 of a nondeterministic deliberation
+   obeying a restricted generation axiom (objections 0..9; each step may add at most 2 objections, must add a new
    unconsidered one after a consensus, may consider any objections on record, and may set the flag
-   freely) satisfies (a) consensus at t => not exhaustive at t+1, (b) |Obj_t| >= |Obj_0| + #consensus
+   freely; considered sets only grow, so (a) holds by construction) satisfies (a) consensus at t => not exhaustive at t+1, (b) |Obj_t| >= |Obj_0| + #consensus
    before t; and consensus with exhaustiveness is attained at some time of some run (so the pair is
    achievable at isolated times).
 3. Example Oy.4: the static record with unanimous verdicts, no dependence and every objection
