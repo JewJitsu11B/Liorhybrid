@@ -42,3 +42,5 @@ Python: run `python3 <script>`. Each script prints `PASS=n FAIL=0`.
 - §2 items 6–8 and §9 (informal material only in the Introduction or the informal appendix): the author's epigraph at the head of
   Appendix C and the Coda at its end are placed in Appendix C at the author's explicit instruction. They make no mathematical claims;
   the labelled statements of Appendix C are unaffected.
+- The same applies to the imagined dialogue that opens and closes Appendix Oy (semi-satirical), placed there at the author's
+  explicit instruction; its numbered statements are exact and labelled like those of the body.

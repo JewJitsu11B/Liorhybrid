@@ -317,6 +317,16 @@ S.append(tbl([
     ["Ψ<sub>•j</sub>; det G", "column j; squared volume", "det(ΨΨ†) = |det Ψ|² = 6|⟨ε̂|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|². Rank G is not particle number.", "Prop C.5"],
 ]))
 
+S.append(P("Appendix Oy  The Minyan Game (semi-satirical)", "h"))
+S.append(tbl([
+    ["s<sub>t</sub> = (Obj<sub>t</sub>, Res<sub>t</sub>, con<sub>t</sub>)", "state of deliberation", "Objections on record, objections already considered, and whether the agents agree (con<sub>t</sub> = 1).", "Def Oy.1"],
+    ["Con<sub>t</sub>, Exh<sub>t</sub>", "consensus; exhaustiveness", "con<sub>t</sub> = 1; every objection on record has been considered (Obj<sub>t</sub> ⊆ Res<sub>t</sub>).", "Def Oy.1"],
+    ["generation axiom", "", "The record never shrinks, and every consensus is followed by a new objection not yet considered.", "Def Oy.1"],
+    ["Ag; v, Dep", "agents; verdicts, copying", "Static records: v gives each agent's verdict, Dep ⊆ Ag × Ag says who copies whom. Con, Ind, Exh are the three desiderata.", "Ex Oy.4"],
+    ["minyan", "", "Realisable sets are those with at least ten members; a group is critically collectively feasible iff it has exactly ten.", "Prop Oy.5"],
+    ["teiku; x<sub>∞</sub>", "'let it stand'; Elijah's alternative", "An unresolved question; an alternative satisfying every desideratum, which by Prop 2.8 resolves every n-lemma.", "Rem Oy.6"],
+]))
+
 S.append(P("One symbol, one meaning", "h"))
 S.append(P("No letter names two different objects in the paper. Bound variables (indices i, j, k; strategies a, b, c; a profile a; "
            "a state o; a function value) are local to the statement that introduces them. Group and algebra names such as "

@@ -199,7 +199,7 @@ S.append(P("Section 2 defines n-lemmas and proves their basic properties; Sectio
            "trilemma and determines its symmetries. Section 4 treats partial satisfaction. Section 5 introduces moves, "
            "transformation monoids and continuous flows; Section 6 the corresponding categories. Section 7 relates the "
            "cube to exterior and Clifford algebras. Section 8 treats the two games. Section 9 concludes and lists open "
-           "questions. Appendix A describes the formalisation and computations; Appendix B is an informal summary that makes no claims beyond those in the body. Appendix C is an exploratory walkabout through quark colour, with its own labelled statements, on which nothing in the body depends."))
+           "questions. Appendix A describes the formalisation and computations; Appendix B is an informal summary that makes no claims beyond those in the body. Appendix C is an exploratory walkabout through quark colour, with its own labelled statements, on which nothing in the body depends. Appendix Oy is a semi-satirical walkabout through deliberation that generates its own objections."))
 S.append(P("A reader's guide.", "h2"))
 S.append(P("The basic datum (X, K, ⊨<sub>σ</sub>) of Definition 2.1 is nothing more than a relation between alternatives and "
            "desiderata. Readers from categorical logic may recognise it as a formal context in the sense of formal concept "
@@ -1047,6 +1047,7 @@ S.append(table([
     ["su3/Colour.lean", "scalar_mem_SU, no_singlet, det_singlet, det_singlet_ne_zero, Neutral, CritFeasible, critFeasible_classify, critFeasible_card_le, "
      "critFeasible_pair, critFeasible_const, braid, third, exch_eigen_eq, exch_pairwise_all, exch_not_nlemma, det_closure, det_diag_carrier_ne_zero_iff "
      "(Appendix C: Propositions C.2–C.5; N<sub>c</sub> is N in Lean)", "19 theorems; 15 printed"],
+    ["oy/Oy.lean", "State, Exh, Generates (definitions), not_exh_succ, card_step, card_ge, card_gt, no_eschaton, CritFeasible, minyan (Appendix Oy: Definition Oy.1, Proposition Oy.2, Corollary Oy.3, Proposition Oy.5)", "6 theorems, all printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
     ["semigroup/binary_check.py", "monoid closure, J-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
     ["semigroup/continuous_check.py", "first integrals, limits, exact ordering advantage and bracket (sympy)", "PASS 42 / FAIL 0"],
@@ -1068,6 +1069,7 @@ S.append(table([
     ["su3/bloch_check.py", "Proposition 3.14: trace, ball and sphere on exact rational samples, poles, centre, apex, boost dilation (sympy)", "PASS 510 / FAIL 0"],
     ["su3/linalg_check.py", "Propositions 3.5, 3.8, 3.12(d), 3.13 and Lemma 4.4 (exact rational and sympy)", "PASS 86 / FAIL 0"],
     ["semigroup/gen_certificates.py", "rebuilds the monoids of Table 2 and re-checks every certificate condition", "PASS 20 / FAIL 0"],
+    ["oy/oy_check.py", "Appendix Oy: the minyan for |K| ≤ 14; random runs of length ≤ 6 of the generation axiom (Proposition Oy.2, Corollary Oy.3, attainment at isolated times); Example Oy.4 (exact)", "PASS 80371 / FAIL 0"],
     ["src/plots.py", "basin shares of Figure 15 on a grid", "numerical"],
     ["trilemma_test.py", "B<sub>3</sub> stabilisers, encodings, Bargmann phase, SE(3), Markov illustration", "numerical (numpy/scipy)"],
 ], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts."))
@@ -1264,6 +1266,86 @@ S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were alread
            "(Proposition C.3). One bound is geometric, set by the dimension of the ambient space; the other is additive, set "
            "by the order of the charge group. As Remark C.6 says, we claim no common mechanism; the open question above asks "
            "for a common monoidal structure under which both bounds behave alike."))
+S.append(P("Appendix Oy  The Minyan Game: a semi-satirical eschatological walkabout", "h1"))
+S.append(P('Nash: “The Minyan Game: On the Emergence of Supernumerary Opinions in Finite Jewish Populations.”', "epi"))
+S.append(P('Harsanyi: “We begin with ten agents and twelve opinions.”', "epi"))
+S.append(P('Schelling: “Are opinions conserved?”', "epi"))
+S.append(P('Nash: “Empirically, no.”', "epi"))
+S.append(P('Harsanyi: “Then we require an endogenous opinion-generation mechanism.”', "epi"))
+S.append(P('Schelling: “Every attempt at consensus creates an opportunity for a novel objection.”', "epi"))
+S.append(P('Nash: “Excellent. Consensus itself becomes a source of perturbation.”', "epi"))
+S.append(P("— an imagined dialogue", "epia"))
+S.append(P("<i>This appendix is semi-satirical: its jokes are jokes, and its numbered statements are exact and labelled like those "
+           "of the body. Nothing in the body depends on it.</i>", "eli"))
+S.append(P("Ten agents and twelve opinions is the classical joke. Read as a formal context (Definition 2.1) it is no paradox: "
+           "holding an opinion is a relation between agents and opinions, not a function, so the number of opinions on record "
+           "may exceed the number of agents. The interesting feature is dynamic. In deliberation the strategy space is not fixed: "
+           "deliberating produces new objections, interpretations and positions, so convergence is sought over a set that the "
+           "search itself enlarges. We isolate that mechanism in one axiom and ask what it forces. Three desiderata are in play: "
+           "<i>consensus</i> (everyone agrees), <i>independence</i> (everyone keeps an independent judgment) and "
+           "<i>exhaustiveness</i> (every objection on record has been considered)."))
+S.append(env("Definition", "Oy.1", "(Deliberation.) Fix n ≥ 1 agents. A <i>deliberation</i> is a sequence of states "
+             "s<sub>t</sub> = (Obj<sub>t</sub>, Res<sub>t</sub>, con<sub>t</sub>), t ∈ ℕ, where Obj<sub>t</sub> is the finite set of "
+             "objections on record, Res<sub>t</sub> the set of objections already considered, and con<sub>t</sub> ∈ {0, 1} records "
+             "whether the agents currently agree. Write Con<sub>t</sub> for con<sub>t</sub> = 1 and Exh<sub>t</sub> for "
+             "Obj<sub>t</sub> ⊆ Res<sub>t</sub>. The deliberation obeys the <i>generation axiom</i> if, for every t, "
+             "Obj<sub>t</sub> ⊆ Obj<sub>t+1</sub> (the record forgets nothing, minority opinions included), and Con<sub>t</sub> implies "
+             "that some o ∈ Obj<sub>t+1</sub> ∖ Obj<sub>t</sub> has o ∉ Res<sub>t+1</sub> (every consensus is followed by a new "
+             "objection not yet considered).", tag=f"Lean: {M('State')}, {M('Exh')}, {M('Generates')} (definitions)"))
+S.append(env("Proposition", "Oy.2", "Under the generation axiom: (a) Con<sub>t</sub> implies ¬Exh<sub>t+1</sub>. "
+             "(b) |Obj<sub>t</sub>| ≥ |Obj<sub>0</sub>| + #{u &lt; t : Con<sub>u</sub>}. (c) Once consensus has been reached more than "
+             "n − |Obj<sub>0</sub>| times, the record holds more than n opinions. The foundational hypothesis, more opinions than "
+             "agents, is therefore a theorem, not an assumption.",
+             tag=f"Lean: {M('not_exh_succ')}, {M('card_step')}, {M('card_ge')}, {M('card_gt')}; Computation: {M('oy_check.py')}"))
+S.append(proof("(a) The new objection o lies in Obj<sub>t+1</sub> but not in Res<sub>t+1</sub>. (b) Induction on t: the record "
+               "never shrinks, and after a consensus it gains an element o ∉ Obj<sub>t</sub>. (c) follows from (b)."))
+S.append(env("Corollary", "Oy.3", "(The end of days is not a time.) Under the generation axiom no two consecutive times both "
+             "have consensus and exhaustiveness; in particular there is no t<sub>0</sub> with Con<sub>t</sub> and Exh<sub>t</sub> for "
+             "all t ≥ t<sub>0</sub>.", tag=f"Lean: {M('no_eschaton')}; Computation: {M('oy_check.py')}"))
+S.append(proof("If Con<sub>t</sub> and Exh<sub>t</sub> and Con<sub>t+1</sub> and Exh<sub>t+1</sub>, Proposition Oy.2(a) "
+               "contradicts Exh<sub>t+1</sub>."))
+S.append(P("Consensus with exhaustiveness can hold at an isolated time (oy_check.py exhibits runs in which it does); what the "
+           "axiom forbids is its persistence. The obstruction is therefore of the kind met in Section 5, where a move cannot be "
+           "undone, and not of the kind in Section 2, where a combination is never achieved. The static version is not a trilemma "
+           "at all:"))
+S.append(env("Example", "Oy.4", "(Static deliberation.) Let X be the set of records (v, Dep, Obj, Res) with v : Ag → {0, 1} "
+             "the verdicts of the n agents, Dep ⊆ Ag × Ag an irreflexive relation (a copies b), and Res ⊆ Obj finite sets of "
+             "objections; let K = {Con, Ind, Exh} with Con ∈ σ(x) iff v is constant, Ind ∈ σ(x) iff Dep = ∅, and Exh ∈ σ(x) iff "
+             "Res = Obj. A unanimous record without copying and with every objection considered satisfies all three, so "
+             "K ∈ F<sub>σ</sub> and (X, K, σ) is not an n-lemma for any n (Proposition 2.8). Independence does not preclude agreement.",
+             tag=f"Computation: {M('oy_check.py')}"))
+S.append(env("Proposition", "Oy.5", "(The minyan.) Let K be a finite set of people who count for a minyan under a community's "
+             "rule, and let J ∈ ℛ iff |J| ≥ 10. Then (K, ℛ) is critically collectively feasible (Definition C.1) iff |K| = 10. "
+             "The family ℛ is closed under adding members, unlike the zero-sum families of Proposition C.3, which are not, and "
+             "unlike the achievable families of Section 2, which are closed under removing them.",
+             tag=f"Lean: {M('minyan')}; Computation: {M('oy_check.py')} (|K| ≤ 14)"))
+S.append(proof("If |K| ≥ 11, any ten members form a nonempty proper subset in ℛ; if |K| = 10, every proper subset has fewer than "
+               "ten members; if |K| ≤ 9, K ∉ ℛ."))
+S.append(env("Remark", "Oy.6", "(Teiku.) When a Talmudic question is left unresolved the text says <i>teiku</i>, 'let it "
+             "stand'; a later folk etymology reads the word as an acronym for the tradition that Elijah the Tishbite will resolve "
+             "questions and difficulties. In the language of this paper, Elijah adjoins an alternative x<sub>∞</sub> with "
+             "σ(x<sub>∞</sub>) = K, and by Proposition 2.8 no n-lemma survives that. Corollary Oy.3 says why the adjunction is "
+             "deferred: under the generation axiom no finite stretch of time is stable, so resolution has to come from outside the "
+             "dynamics."))
+S.append(env("Remark", "Oy.7", "(Higher order, and kashrut.) Disagreement over conclusions, over premises, and over the rules "
+             "governing disagreement form a tower of formal contexts, each level supplying the desiderata of the next; whether "
+             "critical infeasibility can first appear at level k with every lower level resolved is left to the reader, and to the "
+             "reader's grandchildren. The question whether an equilibrium is kosher is a constraint on X itself: it asks whether a "
+             "profile is admissible before any σ is evaluated. No payoff function has been specified, and none is needed: every "
+             "statement above is order-theoretic. By the generation axiom, this is not the last objection."))
+S.append(P("<b>Coda.</b>", "epi"))
+S.append(P('Harsanyi: “We need to distinguish disagreement over conclusions from disagreement over the premises.”', "epi"))
+S.append(P('Schelling: “And disagreement over the rules governing disagreement.”', "epi"))
+S.append(P('Nash: “Higher-order games.”', "epi"))
+S.append(P('Harsanyi: “Potentially recursive.”', "epi"))
+S.append(P('Schelling: “What happens when two rabbis reach an equilibrium?”', "epi"))
+S.append(P('Nash: “A third disputes its existence conditions.”', "epi"))
+S.append(P('Harsanyi: “And the fourth?”', "epi"))
+S.append(P('Nash: “Accepts the proof but disputes its interpretation.”', "epi"))
+S.append(P('Schelling: “And the fifth?”', "epi"))
+S.append(P('Nash: “Asks whether the equilibrium is kosher.”', "epi"))
+S.append(P('Harsanyi: “We haven’t even specified the payoff function.”', "epi"))
+S.append(P('Nash: “Put that in Appendix Oy.”', "epi"))
 
 def footer(c, d):
     c.saveState(); c.setFont("Se", 7.5); c.setFillColor(INK2)
