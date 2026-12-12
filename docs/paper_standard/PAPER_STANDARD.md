@@ -37,7 +37,8 @@ mathematical physics) who will reject ambiguity. Model layout: Ghani–Hedges–
 4. **Conclusions and further work**: what is proved; what is assumed; **open questions**, each one well-posed (it names its objects and morphisms, is not trivially true or false, and is not already answered in the paper).
 5. **References**: author, title, venue, year, pages.
 6. **Appendix A: Formalisation and computation**: the protocol, a file table (theorems in file / theorems printed / result), the Lean ↔ text index map, and a "Not formalised" list.
-7. **Appendix B: Informal summary** (optional). Label it "makes no claims beyond the body". All informal, political or ELI15 material goes here or in the Introduction, never inside a definition or result.
+7. **Explainer boxes** (optional, encouraged): shaded boxes headed *In plain words: ‹topic›* placed right after the result they explain, labelled "informal; no claims". They connect the result to other fields (economics, computing, physics, chemistry, biology), and every analogy in them must be accurate (check facts and numbers as in §6). They never introduce a new claim, and the status legend says so.
+8. **Appendix B: Informal summary** (optional). Label it "makes no claims beyond the body". All informal, political or ELI15 material goes here or in the Introduction, never inside a definition or result.
 
 ## 3. Definitions checklist (D1): every definition must pass all of these
 
@@ -147,4 +148,5 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.
 - [ ] No process language ("the agent found"), no temporary paths (/tmp/…), no model identifiers, no "For ‹person›" headings.
+- [ ] Explainer boxes labelled informal, placed after the result they explain, analogies fact-checked.
 - [ ] Politics, motivation and ELI15 material confined to the Introduction or the informal appendix. Empirical premises stated as "taken as given".
