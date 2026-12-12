@@ -131,7 +131,9 @@ theorem psd_cong_iff_rank (G G' : Matrix n n ℂ) (hG : G.PosSemidef) (hG' : G'.
             ((1 : Matrix n n ℂ).submatrix σ id)ᴴ = (ind p).submatrix σ σ := by
           ext i j
           simp [Matrix.mul_apply, one_apply]
-        rw [key, ind, submatrix_diagonal_equiv, ind]
+        rw [key]
+        unfold ind
+        rw [submatrix_diagonal_equiv]
         congr 1
         funext i
         simp only [Function.comp_apply, hσ]
@@ -383,10 +385,10 @@ lemma rank_one_iff_of_psd (G : Matrix (Fin 2) (Fin 2) ℂ) (hG : G.PosSemidef) :
       exact ⟨by simpa using a0, by simpa using a1⟩
     · rintro ⟨h0, h1⟩
       ext i j; fin_cases i <;> fin_cases j <;> simp [ind, h0, h1]
-  rw [hzero, mul_comm h.det, mul_assoc, hd]
-  rcases hp0 : p 0 <;> rcases hp1 : p 1 <;>
-    simp [hp0, hp1, Fintype.card_subtype, Finset.filter, Fin.univ_succ, hdet, mul_comm] <;>
-    decide
+  have hcard : Fintype.card {i // p i = true} = (if p 0 then 1 else 0) + (if p 1 then 1 else 0) := by
+    rw [Fintype.card_subtype, Finset.card_filter, Fin.sum_univ_two]
+  rw [hzero, mul_comm h.det, mul_assoc, hd, hcard]
+  rcases hp0 : p 0 <;> rcases hp1 : p 1 <;> simp [hh.ne_zero]
 
 /-- Prop 3.13(a): a positive semidefinite `G` has rank one iff `ζ₀ = |ζ| > 0`, i.e.
 `ζ₀² = ζ₁² + ζ₂² + ζ₃²` and `ζ₀ > 0` (a null vector). -/
@@ -512,7 +514,6 @@ theorem boost_log_odds (α z0 z1 z2 z3 : ℝ) (hpos : 0 < (z0 + z3) * (z0 - z3))
         / (boostG α z0 z1 z2 z3 1 1).re)
       = Real.log ((z0 + z3) / (z0 - z3)) + 2 * α := by
   obtain ⟨g00, g11, -⟩ := boost_action α z0 z1 z2 z3
-  simp only at g00 g11
   rw [g00, g11, Complex.ofReal_re, Complex.ofReal_re]
   have hx : z0 + z3 ≠ 0 := fun h => by rw [h, zero_mul] at hpos; exact lt_irrefl 0 hpos
   have hy : z0 - z3 ≠ 0 := fun h => by rw [h, mul_zero] at hpos; exact lt_irrefl 0 hpos
@@ -709,14 +710,14 @@ theorem exp_neg_generator_has_neg_entry (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
   have hoffQ : ∀ i j, i ≠ j → Q i j = 0 := by
     intro i j hij
     have h0 := offdiag_zero_of_nonneg_inverse N M hN hcon hNM hMN hdiag i j hij
-    have hge := exp_ge_of_nonneg P hP i j
+    have hge : t * Q i j ≤ NormedSpace.exp P i j := by
+      have := exp_ge_of_nonneg P hP i j
+      simpa [P, Matrix.add_apply, Matrix.smul_apply, one_apply_ne hij] using this
     rw [hent] at h0
     have hexpP : NormedSpace.exp P i j = 0 := by
       rcases mul_eq_zero.mp h0 with h | h
       · exact h
       · exact absurd h he.ne'
-    simp only [Matrix.add_apply, one_apply_ne hij, zero_add, P, Matrix.smul_apply, smul_eq_mul, one_apply_ne hij,
-      smul_zero, add_zero] at hge
     rw [hexpP] at hge
     have := mul_nonneg ht.le (hoff i j hij)
     have : t * Q i j = 0 := le_antisymm hge this
