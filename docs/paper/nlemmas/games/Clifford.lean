@@ -3,7 +3,7 @@ import Mathlib
 /-!
 # Exterior and Clifford structure on the cube (Section 7)
 
-Formalisation of Definition 7.1, Proposition 7.2, Proposition 7.3 and Remark 7.5.
+Formalisation of Definition 7.1, Proposition 7.2, Proposition 7.3 and Proposition 7.5.
 
 Conventions (identical to `clifford_fermion.py`):
 * `K = {S < D < H}` is `Fin 3 = {0 < 1 < 2}`.
@@ -515,7 +515,7 @@ theorem prop73a_cliffordHom_bijective : Function.Bijective cliffordHom := by
 noncomputable def cl33Equiv : CliffordAlgebra Q33 ≃ₐ[ℝ] Matrix (Fin 8) (Fin 8) ℝ :=
   AlgEquiv.ofBijective cliffordHom prop73a_cliffordHom_bijective
 
-/-! ## Remark 7.5: the split form on `span{c_i, c_i†}` -/
+/-! ## Proposition 7.5: the split form on `span{c_i, c_i†}` -/
 
 /-- The form `B(a,b) = ½ tr(ab + ba) / 8`. -/
 noncomputable def Bf (a b : Matrix (Fin 8) (Fin 8) ℝ) : ℝ := (1 / 2) * trace (a * b + b * a) / 8
@@ -529,7 +529,7 @@ theorem gram_six : ∀ a b : Fin 6, ∑ r, ∑ s, six b r s * six a r s = if a =
 theorem gram_gen : ∀ a b : Fin 6, ∑ r, ∑ s, gen b r s * gen a r s = if a = b then 8 else 0 := by
   decide +kernel
 
-/-- Remark 7.5: the six operators `c_i, c_i†` are linearly independent. -/
+/-- Proposition 7.5: the six operators `c_i, c_i†` are linearly independent. -/
 theorem rem75_six_linIndep : LinearIndependent ℝ fun k => (toK (six k) : Matrix (Fin 8) (Fin 8) ℝ) :=
   linIndep_of_gram six 4 (by norm_num) gram_six
 
@@ -543,7 +543,7 @@ noncomputable abbrev V : Submodule ℝ (Matrix (Fin 8) (Fin 8) ℝ) :=
 theorem rem75_finrank_V : Module.finrank ℝ V = 6 := by
   rw [finrank_span_eq_card rem75_six_linIndep]; simp
 
-/-- Remark 7.5: `span{c_i, c_i†} = span{ê_i, f_i}`. -/
+/-- Proposition 7.5: `span{c_i, c_i†} = span{ê_i, f_i}`. -/
 theorem rem75_span_eq :
     V = Submodule.span ℝ (Set.range fun k => (toK (gen k) : Matrix (Fin 8) (Fin 8) ℝ)) := by
   have hs : ∀ k, (toK (six k) : Matrix (Fin 8) (Fin 8) ℝ) ∈ V := fun k =>
@@ -599,13 +599,13 @@ theorem rem75_span_eq :
     · exact hf 1 (hs 4) (hs 1)
     · exact hf 2 (hs 5) (hs 2)
 
-/-- Remark 7.5: Gram matrix of `B` on `ê, f`: `diag(1,1,1,−1,−1,−1)`. -/
+/-- Proposition 7.5: Gram matrix of `B` on `ê, f`: `diag(1,1,1,−1,−1,−1)`. -/
 theorem rem75_gram_gen (k l : Fin 6) :
     Bf (toK (gen k)) (toK (gen l)) = if k = l then w k else 0 := by
   rw [Bf, genR_anticomm, trace_smul, trace_one, Fintype.card_fin, smul_eq_mul]
   split_ifs <;> ring
 
-/-- Remark 7.5: `B(c_i, c_j†) = ½[i=j]`, `B(c_i, c_j) = B(c_i†, c_j†) = 0`. -/
+/-- Proposition 7.5: `B(c_i, c_j†) = ½[i=j]`, `B(c_i, c_j) = B(c_i†, c_j†) = 0`. -/
 theorem rem75_gram_c (i j : Fin 3) :
     Bf (toK (c i)) (toK (cdag j)) = (if i = j then 1 / 2 else 0) ∧
       Bf (toK (c i)) (toK (c j)) = 0 ∧ Bf (toK (cdag i)) (toK (cdag j)) = 0 := by
@@ -615,7 +615,7 @@ theorem rem75_gram_c (i j : Fin 3) :
   · rw [Bf, ← map_mul, ← map_mul, ← map_add, prop72a_anticomm_c]; simp
   · rw [Bf, ← map_mul, ← map_mul, ← map_add, prop72a_anticomm_cdag]; simp
 
-/-- Remark 7.5: on `span{ê, f}` (= `V`), `½{a,b}` is the scalar `B(a,b) = Σ w_k x_k y_k`. -/
+/-- Proposition 7.5: on `span{ê, f}` (= `V`), `½{a,b}` is the scalar `B(a,b) = Σ w_k x_k y_k`. -/
 theorem rem75_scalar (x y : Fin 6 → ℝ) :
     let a := ∑ k, x k • (toK (gen k) : Matrix (Fin 8) (Fin 8) ℝ)
     let b := ∑ k, y k • (toK (gen k) : Matrix (Fin 8) (Fin 8) ℝ)
@@ -649,7 +649,7 @@ noncomputable def basisV : Module.Basis (Fin 6) ℝ V :=
 theorem basisV_apply (k : Fin 6) : (basisV k : Matrix (Fin 8) (Fin 8) ℝ) = toK (gen k) := by
   simp [basisV, Module.Basis.span_apply]
 
-/-- Remark 7.5: in the basis `ê, f`, `B` is the weighted sum of squares with weights
+/-- Proposition 7.5: in the basis `ê, f`, `B` is the weighted sum of squares with weights
 `(1,1,1,−1,−1,−1)`. -/
 noncomputable def isoV : Q33.IsometryEquiv QV where
   toLinearEquiv := basisV.equivFun.symm
@@ -665,7 +665,7 @@ noncomputable def isoV : Q33.IsometryEquiv QV where
 
 theorem rem75_equivalent : QV.Equivalent Q33 := ⟨isoV.symm⟩
 
-/-- Remark 7.5 (with Sylvester's law of inertia, Mathlib's `sigPos`/`sigNeg`): the form `B`
+/-- Proposition 7.5 (with Sylvester's law of inertia, Mathlib's `sigPos`/`sigNeg`): the form `B`
 on `span{c_i, c_i†}` has signature `(3,3)`: the maximal positive-definite and negative-definite
 subspaces both have dimension 3 (so every orthogonal basis has three vectors of each sign). -/
 theorem rem75_signature : sigPos QV = 3 ∧ sigNeg QV = 3 := by
@@ -679,7 +679,7 @@ theorem rem75_signature : sigPos QV = 3 ∧ sigNeg QV = 3 := by
   · rw [QuadraticForm.sigNeg_of_equiv_weightedSumSquares rem75_equivalent, hn,
       Set.ncard_coe_finset]; rfl
 
-/-- Remark 7.5: the form is nondegenerate (trivial radical). -/
+/-- Proposition 7.5: the form is nondegenerate (trivial radical). -/
 theorem rem75_nondegenerate : Module.finrank ℝ QV.radical = 0 := by
   have h := QuadraticForm.sigPos_add_sigNeg_add_radical (Q := QV)
   rw [rem75_signature.1, rem75_signature.2, rem75_finrank_V] at h

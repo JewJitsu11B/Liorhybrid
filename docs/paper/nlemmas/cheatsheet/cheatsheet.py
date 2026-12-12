@@ -143,10 +143,10 @@ S.append(tbl([
     ["(f, τ)·v = v∘τ<super>−1</super> + f", "the action", "Reorder the coordinates of v by τ, then flip the bits marked in f (mod 2).", "Def 3.2"],
     ["|f|; bit flip", "weight", "Number of bits f flips. A bit flip is an element with |f| = 1.", "Def 3.2"],
     ["Stab(·)", "stabiliser", "The group elements that leave a set or function unchanged.", "Prop 3.3"],
-    ["V = ℂ<super>{0,1}³</super>", "", "The 8-dimensional space with one basis vector per corner of the cube.", "Rem 3.4"],
-    ["Λ<super>•</super>ℂ<super>3</super>, Λ<super>N</super>, ∧", "exterior algebra, degree N, wedge", "The algebra spanned by e<sub>Z</sub> = e<sub>i</sub> ∧ e<sub>j</sub> ∧ … for the elements i &lt; j &lt; … of Z; ∧ is antisymmetric, so e<sub>i</sub> ∧ e<sub>i</sub> = 0.", "Rem 3.4"],
-    ["1 ⊕ 3 ⊕ 3* ⊕ 1", "", "How Λ<super>•</super>ℂ<super>3</super> splits under SU(3): trivial, fundamental, dual and trivial again.", "Rem 3.4"],
-    ["Hodge star", "", "Λ<super>N</super> → Λ<super>3−N</super>: the algebra version of 'swap met and missing goals'.", "Rem 3.4"],
+    ["V = ℂ<super>{0,1}³</super>", "", "The 8-dimensional space with one basis vector per corner of the cube.", "Prop 3.4"],
+    ["Λ<super>•</super>ℂ<super>3</super>, Λ<super>N</super>, ∧", "exterior algebra, degree N, wedge", "The algebra spanned by e<sub>Z</sub> = e<sub>i</sub> ∧ e<sub>j</sub> ∧ … for the elements i &lt; j &lt; … of Z; ∧ is antisymmetric, so e<sub>i</sub> ∧ e<sub>i</sub> = 0.", "Prop 3.4"],
+    ["1 ⊕ 3 ⊕ 3* ⊕ 1", "", "How Λ<super>•</super>ℂ<super>3</super> splits under SU(3): trivial, fundamental, dual and trivial again.", "Prop 3.4"],
+    ["Hodge star", "", "Λ<super>N</super> → Λ<super>3−N</super>: the algebra version of 'swap met and missing goals'.", "Prop 3.4"],
     ["ψ", "psi", "A unit vector of amplitudes in ℝ<super>3</super> or ℂ<super>3</super>.", "Prop 3.5"],
     ["μ(ψ)", "mu, the moment map", "(|ψ<sub>1</sub>|², |ψ<sub>2</sub>|², |ψ<sub>3</sub>|²): square the amplitudes to get probabilities (Born rule).", "Prop 3.5"],
     ["S², S⁵", "2-sphere, 5-sphere", "Unit vectors in ℝ<super>3</super>, resp. ℂ<super>3</super> = ℝ<super>6</super>.", "Prop 3.5"],
@@ -154,7 +154,7 @@ S.append(tbl([
     ["maximal torus, ℂP²", "maximal torus; projective plane", "Diagonal (phase-only) SU(3) matrices; unit vectors of ℂ<super>3</super> up to an overall phase.", "Prop 3.5"],
     ["SO(3), SU(3), U(3), SE(3)", "", "Rotations of ℝ<super>3</super>; 3×3 unitary matrices of determinant 1; all 3×3 unitaries; rotations plus translations.", "Prop 3.5"],
     ["SO(3)·e<sub>1</sub>", "orbit of e<sub>1</sub>", "Every vector a rotation can carry e<sub>1</sub> to.", "Prop 3.5"],
-    ["φ", "Bargmann phase", "arg(⟨ψ,ψ′⟩⟨ψ′,ψ″⟩⟨ψ″,ψ⟩) for three unit vectors: 0 or π for real vectors, anything for complex ones.", "Rem 3.6"],
+    ["φ", "Bargmann phase", "arg(⟨ψ,ψ′⟩⟨ψ′,ψ″⟩⟨ψ″,ψ⟩) for three unit vectors: 0 or π for real vectors, anything for complex ones.", "Prop 3.6"],
 ]))
 
 S.append(P("§3.1  The SU(3) carrier closure (your J J†)", "h"))
@@ -196,7 +196,7 @@ S.append(tbl([
     ["|<b>ζ</b>| ≤ ½; |<b>ζ</b>| = ½", "Bloch ball; Bloch sphere", "The states of a dilemma (trace one, ζ<sub>0</sub> = ½): the slice of the light cone at a fixed time. Pure states form the sphere; the rows are the poles (0, 0, ±½), missing both goals is the centre, and the resolved state (the apex, trace 0) is not a state.", "Prop 3.14"],
     ["ψ<sub>1</sub>/ψ<sub>2</sub>", "Riemann-sphere coordinate", "A pure dilemma state (ψ<sub>1</sub>, ψ<sub>2</sub>) as one complex number (∞ when ψ<sub>2</sub> = 0). The boost multiplies it by e<super>α</super>, fixing the poles 0 and ∞; a general h acts on it by a Möbius transformation.", "Prop 3.14"],
     ["SO<super>+</super>(1,3); double cover", "proper orthochronous Lorentz group", "Lorentz transformations that keep the direction of time and orientation. SL(2,ℂ) → SO<super>+</super>(1,3) is onto with kernel {±1}: each Lorentz transformation comes from exactly two matrices ±h.", "Prop 3.13(b)"],
-    ["E<sub>6(−26)</sub>", "E six, minus twenty-six", "The real form of the exceptional Lie group E<sub>6</sub> that preserves the cubic determinant of 3×3 Hermitian octonionic matrices (the compact E<sub>6</sub> does not).", "Rem 3.15"],
+    ["E<sub>6(−26)</sub>", "E six, minus twenty-six", "The real form of the exceptional Lie group E<sub>6</sub> that preserves the cubic determinant of 3×3 Hermitian octonionic matrices (the compact E<sub>6</sub> does not).", "Prop 3.15"],
 ]))
 
 S.append(P("§4  Partial satisfaction", "h"))
@@ -282,10 +282,10 @@ S.append(tbl([
     ["ê<sub>K</sub> = ê<sub>1</sub>ê<sub>2</sub>ê<sub>3</sub>", "pseudoscalar", "Central in Cl(3,0), ê<sub>K</sub>² = −1; on deficit sets it is complementation Z ↦ K ∖ Z.", "Prop 7.3"],
     ["△", "symmetric difference", "Z △ {i}: add i if missing, remove it if present.", "Prop 7.2"],
     ["Rel, Set; copairing", "", "The categories of relations and of sets; the map out of a disjoint union defined piece by piece.", "§7"],
-    ["½{T, T′}; signature (3,3)", "split form", "The anticommutator as a bilinear form on the c<sub>i</sub>, c<sub>i</sub>†: three directions square to +1 (ê<sub>i</sub>), three to −1 (ē<sub>i</sub>), in every orthogonal basis (Sylvester).", "Rem 7.5"],
-    ["Spin<super>+</super>(3,3) ≅ SL(4,ℝ)", "spin group, identity component", "The connected part of the spin group of that form. It acts on the even and odd parts of Λ(ℝ<super>K</super>), 4 dimensions each.", "Rem 7.5"],
-    ["Λ²ℝ⁴; Klein correspondence", "two-forms on ℝ⁴", "A 6-dimensional space with the wedge pairing Λ² × Λ² → Λ⁴ℝ⁴ ≅ ℝ, of signature (3,3). SL(4,ℝ) preserves it, which is why SL(4,ℝ) is Spin<super>+</super>(3,3).", "Rem 7.5"],
-    ["Λ[Φ], I<sub>Φ</sub>", "exterior face ring; ideal of non-faces", "For a simplicial complex Φ: the exterior algebra with the blades of non-faces set to zero; I<sub>Φ</sub> is the ideal they span.", "Rem 7.4"],
+    ["½{T, T′}; signature (3,3)", "split form", "The anticommutator as a bilinear form on the c<sub>i</sub>, c<sub>i</sub>†: three directions square to +1 (ê<sub>i</sub>), three to −1 (ē<sub>i</sub>), in every orthogonal basis (Sylvester).", "Prop 7.5"],
+    ["Spin<super>+</super>(3,3) ≅ SL(4,ℝ)", "spin group, identity component", "The connected part of the spin group of that form. It acts on the even and odd parts of Λ(ℝ<super>K</super>), 4 dimensions each.", "Prop 7.5"],
+    ["Λ²ℝ⁴; Klein correspondence", "two-forms on ℝ⁴", "A 6-dimensional space with the wedge pairing Λ² × Λ² → Λ⁴ℝ⁴ ≅ ℝ, of signature (3,3). SL(4,ℝ) preserves it, which is why SL(4,ℝ) is Spin<super>+</super>(3,3).", "Prop 7.5"],
+    ["Λ[Φ], I<sub>Φ</sub>", "exterior face ring; ideal of non-faces", "For a simplicial complex Φ: the exterior algebra with the blades of non-faces set to zero; I<sub>Φ</sub> is the ideal they span.", "Prop 7.4"],
 ]))
 
 S.append(P("§8  Two games", "h"))
@@ -313,7 +313,7 @@ S.append(tbl([
     ["symmetric / antisymmetric constraint", "exchange parity", "A slot swap τ acts on a vector x by +1 or −1. Two swaps can share x only with equal signs; pairwise compatible ⇒ all compatible, so never an n-lemma for n ≥ 3.", "Prop C.4"],
     ["c<sub>12</sub>, c<sub>23</sub>, c<sub>13</sub>", "exchange constraints", "Constraints on the swaps (12), (23), (13) in the example after Prop C.4.", "after Prop C.4"],
     ["<b>Sys</b>; (K, ℰ)", "set systems", "Objects: a finite K and a family ℰ of its subsets; morphisms f : K → K′ with f(R) ∈ ℰ′ for every R ∈ ℰ.", "Open question, App C"],
-    ["ord(ℒ); Conv<sub>d</sub>, Zs<sub>G</sub>", "order of a class; convex and zero-sum classes", "ord is the largest |K| of a critical member of the class ℒ. Conv<sub>d</sub>: from convex acceptance sets in ℝ<super>d</super>, ord = d + 1. Zs<sub>G</sub>: zero-sum families in G, ord = D(G).", "Open question, App C"],
+    ["ord(ℒ); Conv<sub>d</sub>, Zs<sub>Υ</sub>", "order of a class; convex and zero-sum classes", "ord is the largest |K| of a critical member of the class ℒ. Conv<sub>d</sub>: from convex acceptance sets in ℝ<super>d</super>, ord = d + 1. Zs<sub>Υ</sub>: zero-sum families in a finite abelian group Υ, ord = Dav(Υ).", "Open question, App C"],
     ["Ψ<sub>•j</sub>; det G", "column j; squared volume", "det(ΨΨ†) = |det Ψ|² = 6|⟨ε̂|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|². Rank G is not particle number.", "Prop C.5"],
 ]))
 
@@ -335,7 +335,7 @@ S.append(tbl([
     ["F<sub>σ</sub>; ‖·‖<sub>F</sub>", "", "Achievable family; Frobenius norm.", "Def 2.1; Prop 3.8"],
     ["t; t<sub>*</sub>, t<sub>pre</sub>, t<sub>res</sub>", "", "Time; hitting time; durations of the two flows.", "§4–5"],
     ["ξ<sub>pre</sub>, ξ<sub>res</sub>", "", "The precondition and resolution vector fields.", "Def 5.7"],
-    ["V; V<sub>1</sub>, V<sub>2</sub>", "", "The 8-dimensional space of Rem 3.4; two quadratic spaces in Rem 7.4.", "Rem 3.4; Rem 7.4"],
+    ["V; V<sub>1</sub>, V<sub>2</sub>", "", "The 8-dimensional space of Prop 3.4; two quadratic spaces in Prop 7.4.", "Prop 3.4; Prop 7.4"],
     ["u; u<sub>ab</sub>; u<sub>i</sub>", "", "Payoff of a symmetric game; its shorthand; the payoff of player i in the m-player game (for m = 2, u<sub>1</sub> = u).", "Def 2.3; Prop 2.11; Def 8.1"],
 ], head=("Symbols", "", "Meanings", "")))
 

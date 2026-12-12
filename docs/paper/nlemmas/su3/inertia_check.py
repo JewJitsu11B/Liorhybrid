@@ -1,4 +1,4 @@
-"""Checks for Section 3.2 (inertia, light cone) and Remark 7.5 (signature (3,3)). Prints PASS/FAIL counts."""
+"""Checks for Section 3.2 (inertia, light cone) and Proposition 7.5 (signature (3,3)). Prints PASS/FAIL counts."""
 import itertools
 import numpy as np
 import sympy as sp
@@ -108,7 +108,7 @@ for _ in range(100):
     Psi = crand(3, 3); G = Psi @ Psi.conj().T
     ok(np.isclose(np.linalg.det(A @ G @ A.conj().T), np.linalg.det(G)), "SL3C det")
 
-# Remark 7.5: B(a,b) = tr(ab+ba)/16 on span{c_i, c_i^dagger} has signature (3,3); e_i, f_i orthonormal +1/-1
+# Proposition 7.5: B(a,b) = tr(ab+ba)/16 on span{c_i, c_i^dagger} has signature (3,3); e_i, f_i orthonormal +1/-1
 Z = np.diag([1.0, -1.0]); I2 = np.eye(2); s = np.array([[0.0, 1.0], [0.0, 0.0]])  # annihilation on one mode
 def kron(*m):
     out = np.eye(1)
@@ -126,7 +126,7 @@ for i in range(3):
     for j in range(3):
         ok(np.allclose(c[i] @ c[j].T + c[j].T @ c[i], (i == j) * np.eye(8)), "CAR")
 
-# Remark 7.5, Klein correspondence: SL(4,R) on Lambda^2 R^4 preserves the wedge pairing, signature (3,3), kernel +-1
+# Proposition 7.5, Klein correspondence: SL(4,R) on Lambda^2 R^4 preserves the wedge pairing, signature (3,3), kernel +-1
 import itertools, sympy as _sp
 pairs = list(itertools.combinations(range(4), 2))
 def perm_sign(t):
