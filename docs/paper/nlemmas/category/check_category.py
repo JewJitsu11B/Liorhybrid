@@ -1,12 +1,19 @@
 """Independent brute-force check of the binary category results (run: python3 -I)."""
 import itertools
 from collections import deque
+from collections.abc import Callable
+from typing import Optional
+
+State = tuple[int, ...]  # (S, D, H, g), each 0/1
+Regime = tuple[int, int]  # (one-state?, guard enforced?)
+Move = tuple[str, object, Callable[[State], State], Callable[[State], bool]]  # (name, arg, apply, defined?)
+PMap = tuple[Optional[int], ...]  # partial map on the 16 state indices (None = undefined)
 
 PASS = 0
 FAIL = 0
 
 
-def check(name, cond):
+def check(name: str, cond: bool) -> None:
     global PASS, FAIL
     if cond:
         PASS += 1
@@ -15,40 +22,57 @@ def check(name, cond):
         print("FAIL:", name)
 
 
-STATES = [tuple(t) for t in itertools.product((0, 1), repeat=4)]  # (S,D,H,g)
-PERMS = list(itertools.permutations(range(3)))
-s3 = lambda x: x[0] + x[1] + x[2]
-REGIMES = [(one, grd) for one in (0, 1) for grd in (0, 1)]  # one-state?, guard enforced?
+STATES: list[State] = [tuple(t) for t in itertools.product((0, 1), repeat=4)]  # (S,D,H,g)
+PERMS: list[tuple[int, ...]] = list(itertools.permutations(range(3)))
 
 
-def act(p, x):  # new coord j = old coord p^{-1}(j); any faithful convention works
-    c = [None] * 3
+def s3(x: State) -> int:
+    return x[0] + x[1] + x[2]
+
+
+REGIMES: list[Regime] = [(one, grd) for one in (0, 1) for grd in (0, 1)]  # one-state?, guard enforced?
+
+
+def act(p: tuple[int, ...], x: State) -> State:  # new coord j = old coord p^{-1}(j); any faithful convention works
+    c: list[Optional[int]] = [None] * 3
     for i in range(3):
         c[p[i]] = x[i]
-    return (c[0], c[1], c[2], x[3])
+    c0, c1, c2 = c
+    assert c0 is not None and c1 is not None and c2 is not None  # p is a permutation of range(3)
+    return (c0, c1, c2, x[3])
 
 
-def moves(r):
+def always(x: State) -> bool:
+    return True
+
+
+def moves(r: Regime) -> list[Move]:
     one, grd = r
-    ms = []
+    ms: list[Move] = []
     for i in range(3):
-        ms.append(("clr", i, lambda x, i=i: tuple(0 if j == i else x[j] for j in range(3)) + (x[3],), lambda x: True))
+        def clr(x: State, i: int = i) -> State:
+            return tuple(0 if j == i else x[j] for j in range(3)) + (x[3],)
+        ms.append(("clr", i, clr, always))
     for i in range(3):
-        def app(x, i=i):
+        def app(x: State, i: int = i) -> State:
             return tuple(1 if j == i else x[j] for j in range(3)) + (x[3],)
-        def ok(x, i=i, app=app):
+        def ok(x: State, i: int = i, app: Callable[[State], State] = app) -> bool:
             y = app(x)
             return (not grd or x[3] == 0) and (not one or s3(y) <= 2)
         ms.append(("set", i, app, ok))
-    ms.append(("P", None, lambda x: x[:3] + (0,), lambda x: True))
+    def proj(x: State) -> State:
+        return x[:3] + (0,)
+    ms.append(("P", None, proj, always))
     for p in PERMS:
-        ms.append(("perm", p, lambda x, p=p: act(p, x), lambda x: True))
+        def perm(x: State, p: tuple[int, ...] = p) -> State:
+            return act(p, x)
+        ms.append(("perm", p, perm, always))
     return ms
 
 
-def reach_sets(r):
+def reach_sets(r: Regime) -> dict[State, set[State]]:
     ms = moves(r)
-    R = {}
+    R: dict[State, set[State]] = {}
     for x in STATES:
         seen = {x}
         dq = deque([x])
@@ -64,7 +88,7 @@ def reach_sets(r):
     return R
 
 
-def spec(r, x, y):  # identical formula to the Lean `spec`
+def spec(r: Regime, x: State, y: State) -> bool:  # identical formula to the Lean `spec`
     one, grd = r
     if grd:
         base = (y[3] == 0) or (x[3] == 1 and y[3] == 1 and s3(y) <= s3(x))
@@ -73,8 +97,12 @@ def spec(r, x, y):  # identical formula to the Lean `spec`
     return x == y or (base and ((not one) or s3(y) <= 2 or s3(x) == 3))
 
 
-REACH = {r: reach_sets(r) for r in REGIMES}
-le = lambda r, x, y: y in REACH[r][x]
+REACH: dict[Regime, dict[State, set[State]]] = {r: reach_sets(r) for r in REGIMES}
+
+
+def le(r: Regime, x: State, y: State) -> bool:
+    return y in REACH[r][x]
+
 
 # 1. reachability = spec (cross-check of Lean reach_iff)
 for r in REGIMES:
@@ -82,8 +110,16 @@ for r in REGIMES:
         for y in STATES:
             check(f"spec {r} {x} {y}", le(r, x, y) == spec(r, x, y))
 
-rows = lambda g: [(0, 1, 1, g), (1, 0, 1, g), (1, 1, 0, g)]
-top = lambda g: (1, 1, 1, g)
+
+
+def rows(g: int) -> list[State]:
+    return [(0, 1, 1, g), (1, 0, 1, g), (1, 1, 0, g)]
+
+
+def top(g: int) -> State:
+    return (1, 1, 1, g)
+
+
 # 2a
 for grd in (0, 1):
     for g in (0, 1):
@@ -97,12 +133,12 @@ for x in rows(1):
 
 
 # thin core
-def iso(r, x, y):
+def iso(r: Regime, x: State, y: State) -> bool:
     return le(r, x, y) and le(r, y, x)
 
 
-def classes(r):
-    cl = []
+def classes(r: Regime) -> list[list[State]]:
+    cl: list[list[State]] = []
     for x in STATES:
         for c in cl:
             if iso(r, x, c[0]):
@@ -113,7 +149,7 @@ def classes(r):
     return cl
 
 
-THIN_CLASSES = {r: len(classes(r)) for r in REGIMES}
+THIN_CLASSES: dict[Regime, int] = {r: len(classes(r)) for r in REGIMES}
 for x in STATES:
     for y in STATES:
         check("thin core two unguarded", iso((0, 0), x, y) == (x[3] == y[3]))
@@ -125,19 +161,22 @@ for g in (0, 1):
     check("top iso row unguarded", iso((0, 0), top(g), (1, 1, 0, g)))
 
 # action category: monoid of partial maps generated by the moves
-IDX = {x: k for k, x in enumerate(STATES)}
+IDX: dict[State, int] = {x: k for k, x in enumerate(STATES)}
 
 
-def gen_monoid(r):
-    gens = []
-    names = []
+def gen_monoid(r: Regime) -> tuple[set[PMap], list[PMap], list[tuple[str, object]],
+                                   Callable[[PMap, PMap], PMap], PMap]:
+    gens: list[PMap] = []
+    names: list[tuple[str, object]] = []
     for (n, a, app, ok) in moves(r):
         gens.append(tuple(IDX[app(x)] if ok(x) else None for x in STATES))
         names.append((n, a))
-    ident = tuple(range(16))
-    comp = lambda f, g: tuple(None if f[k] is None else g[f[k]] for k in range(16))  # f then g
-    M = {ident}
-    dq = deque([ident])
+    ident: PMap = tuple(range(16))
+
+    def comp(f: PMap, g: PMap) -> PMap:  # f then g
+        return tuple(None if fk is None else g[fk] for fk in f)
+    M: set[PMap] = {ident}
+    dq: deque[PMap] = deque([ident])
     while dq:
         f = dq.popleft()
         for g in gens:
@@ -148,12 +187,12 @@ def gen_monoid(r):
     return M, gens, names, comp, ident
 
 
-MON = {}
+MON: dict[Regime, tuple[set[PMap], list[PMap], list[tuple[str, object]], Callable[[PMap, PMap], PMap], PMap]] = {}
 for r in REGIMES:
     M, gens, names, comp, ident = gen_monoid(r)
     MON[r] = (M, gens, names, comp, ident)
     units = [f for f in M if any(comp(f, g) == ident and comp(g, f) == ident for g in M)]
-    permmaps = {tuple(IDX[act(p, x)] for x in STATES) for p in PERMS}
+    permmaps: set[PMap] = {tuple(IDX[act(p, x)] for x in STATES) for p in PERMS}
     check(f"units are S3 {r}", set(units) == permmaps and len(units) == 6)
     # number of invertible morphisms in the action category = sum_x #units = 96
     check("core size", sum(1 for x in range(16) for f in units if f[x] is not None) == 96)
@@ -169,8 +208,10 @@ for r in REGIMES:
     Pg = gens[names.index(("P", None))]
     check("P idempotent, not id", comp(Pg, Pg) == Pg and Pg != ident)
     # factorisation of P_x through P_x not unique (for x with g=1)
-    x = IDX[(0, 0, 0, 1)]
-    hs = [h for h in M if h[Pg[x]] is not None and comp(Pg, h) == comp(Pg, Pg) and h[Pg[x]] == Pg[x]]
+    x_idx = IDX[(0, 0, 0, 1)]
+    px = Pg[x_idx]
+    assert px is not None  # P is total
+    hs = [h for h in M if h[px] is not None and comp(Pg, h) == comp(Pg, Pg) and h[px] == px]
     check("non-unique factorisation through P", len(hs) >= 2)
     print(f"regime one={r[0]} grd={r[1]}: |M|={len(M)}, thin iso classes={THIN_CLASSES[r]}, "
           f"#P-factorisations of P_x={len(hs)}")
@@ -188,7 +229,7 @@ for grd in (0, 1):
             if h not in pairs:
                 pairs.add(h)
                 dq.append(h)
-    firsts = {}
+    firsts: dict[PMap, PMap] = {}
     clash = 0
     for f1, f2 in pairs:
         if f1 in firsts and firsts[f1] != f2:
@@ -198,39 +239,45 @@ for grd in (0, 1):
     check("inclusion not a monoid hom", clash > 0)
 
 # N functoriality on edges / reachability
-N = lambda x: 3 - s3(x)
+
+
+def N(x: State) -> int:
+    return 3 - s3(x)
+
+
 for r in REGIMES:
-    for (n, a, app, ok) in moves(r):
+    for (mn, ma, app, ok) in moves(r):
         for x in STATES:
             if ok(x):
                 y = app(x)
-                if n == "set":
+                if mn == "set":
                     check("N set", N(y) <= N(x))
-                if n == "clr":
+                if mn == "clr":
                     check("N clr", N(y) >= N(x))
-                if n in ("P", "perm"):
+                if mn in ("P", "perm"):
                     check("N P/perm", N(y) == N(x))
     mono = all(N(x) <= N(y) for x in STATES for y in REACH[r][x])
     anti = all(N(x) >= N(y) for x in STATES for y in REACH[r][x])
     check("N neither monotone nor antitone", not mono and not anti)
 
 # inclusion One -> Two (thin), adjoints by the universal-property criterion
-FEAS = [x for x in STATES if s3(x) <= 2]
+FEAS: list[State] = [x for x in STATES if s3(x) <= 2]
 for grd in (0, 1):
-    one, two = (1, grd), (0, grd)
-    full = all(le(one, x, y) == le(two, x, y) for x in FEAS for y in FEAS)
+    one_r, two_r = (1, grd), (0, grd)
+    full = all(le(one_r, x, y) == le(two_r, x, y) for x in FEAS for y in FEAS)
     check("incl full+faithful (order embedding)", full)
     # left adjoint exists iff for every x in Two, {y in One : x <=2 y} has a least element
-    left = all(any(le(two, x, l) and all(le(one, l, y) for y in FEAS if le(two, x, y)) for l in FEAS) for x in STATES)
-    right = all(any(le(two, rr, x) and all(le(one, y, rr) for y in FEAS if le(two, y, x)) for rr in FEAS) for x in STATES)
-    ess = all(any(iso(two, z, x) for z in FEAS) for x in STATES)
+    left = all(any(le(two_r, x, l) and all(le(one_r, l, y) for y in FEAS if le(two_r, x, y)) for l in FEAS) for x in STATES)
+    right = all(any(le(two_r, rr, x) and all(le(one_r, y, rr) for y in FEAS if le(two_r, y, x)) for rr in FEAS) for x in STATES)
+    ess = all(any(iso(two_r, z, x) for z in FEAS) for x in STATES)
     print(f"grd={grd}: incl full={full}, left adjoint={left}, right adjoint={right}, ess.surj={ess}")
     check("left adjoint exists", left)
     check("right adjoint iff unguarded", right == (grd == 0))
     check("equivalence iff unguarded", ess == (grd == 0))
     # Lean's explicit projF satisfies the Galois connection
-    projF = lambda x: x if s3(x) <= 2 else (1, 1, 0, x[3])
-    check("projF gc", all(le(one, projF(x), y) == le(two, x, y) for x in STATES for y in FEAS))
+    def projF(x: State) -> State:
+        return x if s3(x) <= 2 else (1, 1, 0, x[3])
+    check("projF gc", all(le(one_r, projF(x), y) == le(two_r, x, y) for x in STATES for y in FEAS))
 
 # P as reflector onto g=0, all regimes; cosieve
 for r in REGIMES:
@@ -244,17 +291,17 @@ for one in (0, 1):
     ms = moves(r)
     bad = 0
     count = 0
-    frontier = [((x,), ()) for x in STATES if x[3] == 1]
-    for _ in range(5):
-        new = []
+    frontier: list[tuple[tuple[State, ...], tuple[str, ...]]] = [((x,), ()) for x in STATES if x[3] == 1]
+    for _round in range(5):
+        new: list[tuple[tuple[State, ...], tuple[str, ...]]] = []
         for (path, labels) in frontier:
             u = path[-1]
-            for (n, a, app, ok) in ms:
-                if n == "perm" and a != (1, 0, 2):  # restrict perms to one transposition to bound size
+            for (mn, ma, app, ok) in ms:
+                if mn == "perm" and ma != (1, 0, 2):  # restrict perms to one transposition to bound size
                     continue
                 if ok(u):
                     v = app(u)
-                    np_, nl = path + (v,), labels + (n,)
+                    np_, nl = path + (v,), labels + (mn,)
                     new.append((np_, nl))
                     if v[3] == 0:
                         count += 1

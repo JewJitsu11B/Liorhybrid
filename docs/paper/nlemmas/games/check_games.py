@@ -1,13 +1,21 @@
 from fractions import Fraction as Fr
 import itertools, sympy as sp
+from typing import Optional, Union, overload
+
+Num = Union[int, sp.Expr]  # payoffs are integers, or sympy expressions in symbolic levels
 ok=0; bad=0
-def chk(name, cond):
+def chk(name: str, cond: bool) -> None:
     global ok, bad
     print(("PASS " if cond else "FAIL ")+name); ok+=cond; bad+=(not cond)
 # Trilemma (weakest link): H=1,B=2,S=3
-pi=lambda you,m: 3*m-2*you+1
-T={(y,o):pi(y,min(y,o)) for y in (1,2,3) for o in (1,2,3)}
-poster={(1,1):2,(1,2):2,(1,3):2,(2,1):0,(2,2):3,(2,3):3,(3,1):-2,(3,2):1,(3,3):4}
+@overload
+def pi(you: int, m: int) -> int: ...
+@overload
+def pi(you: Num, m: Num) -> Num: ...
+def pi(you: Num, m: Num) -> Num:
+    return 3*m-2*you+1
+T: dict[tuple[int, int], int]={(y,o):pi(y,min(y,o)) for y in (1,2,3) for o in (1,2,3)}
+poster: dict[tuple[int, int], int]={(1,1):2,(1,2):2,(1,3):2,(2,1):0,(2,2):3,(2,3):3,(3,1):-2,(3,2):1,(3,3):4}
 chk("table matches formula", T==poster)
 ne=[(a,b) for a in (1,2,3) for b in (1,2,3) if T[a,b]>=max(T[x,b] for x in (1,2,3)) and T[b,a]>=max(T[x,a] for x in (1,2,3))]
 chk("pure NE = diagonal", ne==[(1,1),(2,2),(3,3)])
@@ -41,7 +49,7 @@ chk("dilemma != Hare/Stag restriction of trilemma", sub!={(1,1):1,(1,3):2,(3,1):
 
 # --- added after audit: exact population minimum and derivation of the n-player threshold ---
 Am=sp.Matrix(3,3,lambda i,j: pi(i+1,min(i+1,j+1)))
-best=None
+best: Optional[tuple[sp.Expr, tuple[sp.Expr, ...]]]=None
 for k in (1,2,3):
     for S in itertools.combinations(range(3),k):
         xs=sp.symbols('x0:%d'%k); lam=sp.Symbol('lam')
@@ -54,6 +62,7 @@ for k in (1,2,3):
             if all(v>=0 for v in vals):
                 fv=sp.nsimplify(f.subs(so))
                 if best is None or fv<best[0]: best=(fv,tuple(x.subs(so)))
+assert best is not None
 chk(f"exact min of xᵀAx on the simplex = {best[0]} at {best[1]} (KKT over all faces)", best[0]==sp.Rational(4,3) and best[1]==(sp.Rational(2,3),0,sp.Rational(1,3)))
 p_,L_=sp.symbols('p L',positive=True)
 for m in range(1,7):

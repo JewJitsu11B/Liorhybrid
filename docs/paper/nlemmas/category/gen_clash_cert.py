@@ -14,20 +14,40 @@ Run: python3 -I gen_clash_cert.py
 import itertools
 import os
 import sys
+from typing import Optional, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEMI = os.path.join(HERE, "..", "semigroup")
 sys.dont_write_bytecode = True
 sys.path.insert(0, SEMI)
-import gen_certificates as gc  # noqa: E402
+import gen_certificates as gc  # noqa: E402  # pyright: ignore[reportMissingImports]  # found via the sys.path entry inserted above
 
-STATES = [tuple(t) for t in itertools.product((0, 1), repeat=4)]  # index 8S+4D+2H+g
+State = tuple[int, ...]  # (S, D, H, g), each 0/1
+Table = tuple[int, ...]  # a self-map of a finite point set, as its value table
+
+
+class Cert(TypedDict):
+    """certificate data for one generated monoid (the dict built by `build`)."""
+    npts: int
+    B: int
+    N: int
+    L: list[Table]
+    codes: list[int]
+    par: list[int]
+    pg: list[int]
+    dep: list[int]
+    R: list[list[int]]
+    gcodes: list[int]
+    i0: int
+
+
+STATES: list[State] = [tuple(t) for t in itertools.product((0, 1), repeat=4)]  # index 8S+4D+2H+g
 assert all(8 * s[0] + 4 * s[1] + 2 * s[2] + s[3] == k for k, s in enumerate(STATES))
-GENS = ["clr0", "clr1", "clr2", "set0", "set1", "set2", "P", "t01", "t12"]
+GENS: list[str] = ["clr0", "clr1", "clr2", "set0", "set1", "set2", "P", "t01", "t12"]
 NONE = 16
 
 
-def step(one, grd, a, s):
+def step(one: bool, grd: int, a: str, s: State) -> Optional[State]:
     x = list(s)
     if a.startswith("clr"):
         x[int(a[3])] = 0
@@ -49,15 +69,15 @@ def step(one, grd, a, s):
     raise ValueError(a)
 
 
-def gen17(one, grd, a):
-    out = []
+def gen17(one: bool, grd: int, a: str) -> Table:
+    out: list[int] = []
     for s in STATES:
         t = step(one, grd, a, s)
         out.append(NONE if t is None else STATES.index(t))
     return tuple(out) + (NONE,)
 
 
-def build(gens, B):
+def build(gens: list[Table], B: int) -> Cert:
     L0, par0, pg0, dep0 = gc.enumerate_monoid(gens)
     codes0 = [gc.code_of(f, B) for f in L0]
     order = sorted(range(len(L0)), key=lambda i: codes0[i])
@@ -65,14 +85,14 @@ def build(gens, B):
     L = [L0[o] for o in order]
     index = {f: i for i, f in enumerate(L)}
     N = len(L)
-    return dict(npts=len(gens[0]), B=B, N=N, L=L, codes=[codes0[o] for o in order],
+    return Cert(npts=len(gens[0]), B=B, N=N, L=L, codes=[codes0[o] for o in order],
                 par=[pos[par0[o]] for o in order], pg=[pg0[o] for o in order],
                 dep=[dep0[o] for o in order],
                 R=[[index[gc.comp(L[i], g)] for g in gens] for i in range(N)],
                 gcodes=[gc.code_of(g, B) for g in gens], i0=index[tuple(range(len(gens[0])))])
 
 
-def section(p, D, title):
+def section(p: str, D: Cert, title: str) -> str:
     n, B, N = D["npts"], D["B"], D["N"]
     w = gc.bits(N - 1)
     lay = gc.Layout()
@@ -81,7 +101,7 @@ def section(p, D, title):
     lay.add("par", w)
     lay.add("pg", 4)
     lay.add("R", w, 9)
-    recs = []
+    recs: list[int] = []
     for i in range(N):
         r = 0
         for f, v in dict(code=D["codes"][i], dep=D["dep"][i], par=D["par"][i], pg=D["pg"][i]).items():
@@ -111,7 +131,7 @@ def {p}T : Tab where
     return s
 
 
-def core_moncert():
+def core_moncert() -> str:
     src = open(os.path.join(SEMI, "MonoidCertCore.lean"), encoding="utf-8").read().split("\n")
     a = src.index("noncomputable section")
     b = src.index("end MonCert")
@@ -261,10 +281,10 @@ theorem card_E_eq (γ : Bool) : Nat.card (E γ) = Nat.card (ES γ) := by
 '''
 
 
-def main():
+def main() -> None:
     out = HEADER + core_moncert() + SETUP
-    tail = []
-    expect = {}
+    tail: list[str] = []
+    expect: dict[str, tuple[int, int]] = {}
     for grd, nm in ((0, "Ign"), (1, "Enf")):
         g1 = [gen17(True, grd, a) for a in GENS]
         g2 = [gen17(False, grd, a) for a in GENS]
