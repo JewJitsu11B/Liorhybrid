@@ -35,7 +35,9 @@ theorem L1hollow_eq : L1hollow = !![2, 1, -1; 1, 2, 1; -1, 1, 2] := by
 
 theorem L1full_eq : L1full = 3 • (1 : Matrix (Fin 3) (Fin 3) ℚ) := by
   ext i j; fin_cases i <;> fin_cases j <;>
-    simp [L1full, d1, d2, Matrix.mul_apply, Fin.sum_univ_succ, Matrix.one_apply] <;> norm_num
+    simp only [L1full, Matrix.add_apply, Matrix.mul_apply, Fin.sum_univ_succ, Fin.sum_univ_zero,
+      Matrix.transpose_apply, Matrix.smul_apply] <;>
+    simp [d1, d2] <;> norm_num
 
 /-- the circulation is the column of `∂₂`. -/
 theorem circ_eq_d2 : circ = fun i => d2 i 0 := by
@@ -73,7 +75,7 @@ theorem L1full_injective : Function.Injective (Matrix.toLin' L1full) := by
   rw [Matrix.toLin'_apply, Matrix.toLin'_apply, L1full_eq] at h
   funext i
   have := congrFun h i
-  simp [Matrix.smul_mulVec, Matrix.one_mulVec] at this
+  simp at this
   exact this
 
 theorem ker_L1full : LinearMap.ker (Matrix.toLin' L1full) = ⊥ :=

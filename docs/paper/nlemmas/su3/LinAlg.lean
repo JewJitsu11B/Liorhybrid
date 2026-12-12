@@ -259,6 +259,182 @@ theorem SO3_orbit_e1_meets_simplex (g : specialOrthogonalGroup (Fin 3) ℝ)
     simpa [mulVec_single, sq] using this
   exact linear_encoding_basis _ hsph hg.1 hg.2
 
+/-! ## Proposition 3.8 -/
+
+section Prop38
+
+variable {l : ℕ}
+
+/-- Prop 3.8(a): `G = ΨΨ†` is positive semidefinite, `rank G = rank Ψ`, and `G` is unchanged by
+`Ψ ↦ Ψ h'` for `h' ∈ U(ℓ)`. -/
+theorem closure_props (Ψ : Matrix (Fin 3) (Fin l) ℂ) :
+    (Ψ * Ψᴴ).PosSemidef ∧ (Ψ * Ψᴴ).rank = Ψ.rank ∧
+      ∀ h' ∈ unitaryGroup (Fin l) ℂ, (Ψ * h') * (Ψ * h')ᴴ = Ψ * Ψᴴ := by
+  refine ⟨posSemidef_self_mul_conjTranspose Ψ, rank_self_mul_conjTranspose Ψ, fun h' hh => ?_⟩
+  rw [mem_unitaryGroup_iff] at hh
+  rw [conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc h', ← star_eq_conjTranspose h', hh,
+    Matrix.one_mul]
+
+/-- A unitary matrix as a unit of the matrix ring. -/
+def unitOf {n : Type*} [Fintype n] [DecidableEq n] (h : Matrix n n ℂ) (hh : h ∈ unitaryGroup n ℂ) :
+    (Matrix n n ℂ)ˣ :=
+  ⟨h, hᴴ, by simpa [star_eq_conjTranspose] using (mem_unitaryGroup_iff.mp hh),
+    by simpa [star_eq_conjTranspose] using (mem_unitaryGroup_iff'.mp hh)⟩
+
+/-- Prop 3.8(c): the action `G ↦ hGh†` of `h ∈ U(3)` (in particular `h ∈ SU(3)`) preserves the
+characteristic polynomial, i.e. the spectrum with multiplicities, and the trace. -/
+theorem unitary_conj_charpoly (h : Matrix (Fin 3) (Fin 3) ℂ) (hh : h ∈ unitaryGroup (Fin 3) ℂ)
+    (G : Matrix (Fin 3) (Fin 3) ℂ) :
+    (h * G * hᴴ).charpoly = G.charpoly ∧ (h * G * hᴴ).trace = G.trace := by
+  refine ⟨?_, ?_⟩
+  · have h1 : ((unitOf h hh : (Matrix (Fin 3) (Fin 3) ℂ)ˣ) : Matrix (Fin 3) (Fin 3) ℂ) = h := rfl
+    have hu : h * hᴴ = 1 := by simpa [star_eq_conjTranspose] using mem_unitaryGroup_iff.mp hh
+    have := charpoly_units_conj (unitOf h hh) G
+    rw [h1, Matrix.inv_eq_right_inv hu] at this
+    exact this
+  rw [trace_mul_cycle, ← star_eq_conjTranspose, mem_unitaryGroup_iff'.mp hh, Matrix.one_mul]
+
+/-- Prop 3.8(c): the action of `SU(3)` does not preserve the Born weights: for the closure
+`G = diag(1,0,0)` (of the carrier `e₁`, trace 1) and `h = rotC ∈ SU(3)`, `(hGh†)₁₁ = 1/2 ≠ 1 = G₁₁`. -/
+theorem SU3_moves_born_weights :
+    ∃ h ∈ specialUnitaryGroup (Fin 3) ℂ, ∃ G : Matrix (Fin 3) (Fin 3) ℂ,
+      G.PosSemidef ∧ G.trace = 1 ∧ (h * G * hᴴ) 0 0 ≠ G 0 0 := by
+  refine ⟨rotC, rotC_mem_SU3, (diagonal ![(1 : ℂ), 0, 0] : Matrix (Fin 3) (Fin 3) ℂ), ?_, ?_, ?_⟩
+  · rw [posSemidef_diagonal_iff]; intro i; fin_cases i <;> simp
+  · simp [trace, Fin.sum_univ_three]
+  · have : (rotC * (diagonal ![(1 : ℂ), 0, 0] : Matrix (Fin 3) (Fin 3) ℂ) * rotCᴴ) 0 0
+        = (s : ℂ) * s := by
+      simp [rotC, rotR, Matrix.mul_apply, Fin.sum_univ_three, Complex.conj_ofReal]
+    rw [this, s_sqC]
+    norm_num
+
+/-- Prop 3.8(c), Weyl group: for every permutation `σ`, the permutation matrix `P_σ` times the
+phase `sign σ` lies in `SU(3)`, and conjugating by it permutes the Born weights (the diagonal). -/
+theorem weyl_in_SU3 (σ : Equiv.Perm (Fin 3)) :
+    ((Equiv.Perm.sign σ : ℤ) : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ).submatrix σ id
+        ∈ specialUnitaryGroup (Fin 3) ℂ ∧
+      ∀ G : Matrix (Fin 3) (Fin 3) ℂ, ∀ i,
+        ((((Equiv.Perm.sign σ : ℤ) : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ).submatrix σ id) * G *
+          (((Equiv.Perm.sign σ : ℤ) : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ).submatrix σ id)ᴴ) i i
+          = G (σ i) (σ i) := by
+  have hs : ((Equiv.Perm.sign σ : ℤ) : ℂ) * ((Equiv.Perm.sign σ : ℤ) : ℂ) = 1 := by
+    rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h <;> simp [h]
+  have hsc : star ((Equiv.Perm.sign σ : ℤ) : ℂ) = ((Equiv.Perm.sign σ : ℤ) : ℂ) := by
+    rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h <;> simp [h]
+  have key : ∀ G : Matrix (Fin 3) (Fin 3) ℂ,
+      ((1 : Matrix (Fin 3) (Fin 3) ℂ).submatrix σ id) * G *
+        ((1 : Matrix (Fin 3) (Fin 3) ℂ).submatrix σ id)ᴴ = G.submatrix σ σ := by
+    intro G
+    ext i j
+    simp [Matrix.mul_apply, one_apply]
+  refine ⟨⟨?_, ?_⟩, fun G i => ?_⟩
+  · rw [SetLike.mem_coe, mem_unitaryGroup_iff, star_eq_conjTranspose]
+    simp only [conjTranspose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, hsc, hs, one_smul]
+    simpa using key 1
+  · show Matrix.det (_ : Matrix (Fin 3) (Fin 3) ℂ) = 1
+    rw [det_smul, det_permute, det_one, Fintype.card_fin]
+    rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h <;> simp [h] <;> norm_num
+  · simp only [conjTranspose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, hsc, hs, one_smul]
+    rw [key]
+    rfl
+
+/-- The diagonal element `diag(1, i, −i) ∈ SU(3)`. -/
+def dSU : Matrix (Fin 3) (Fin 3) ℂ := diagonal ![1, Complex.I, -Complex.I]
+
+/-- The cyclic permutation matrix, an element of `SU(3)`. -/
+def pSU : Matrix (Fin 3) (Fin 3) ℂ := !![0, 0, 1; 1, 0, 0; 0, 1, 0]
+
+theorem dSU_mem : dSU ∈ specialUnitaryGroup (Fin 3) ℂ := by
+  refine ⟨?_, ?_⟩
+  · rw [SetLike.mem_coe, mem_unitaryGroup_iff]
+    ext i j
+    fin_cases i <;> fin_cases j <;> simp [dSU, star_eq_conjTranspose]
+  · simp [dSU, det_diagonal, Fin.prod_univ_three]
+
+theorem pSU_mem : pSU ∈ specialUnitaryGroup (Fin 3) ℂ := by
+  refine ⟨?_, ?_⟩
+  · rw [SetLike.mem_coe, mem_unitaryGroup_iff]
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [pSU, star_eq_conjTranspose, Matrix.mul_apply, Fin.sum_univ_three]
+  · simp [pSU, det_fin_three]
+
+lemma eq_zero_of_mul_comm_ne {a b x : ℂ} (hab : a ≠ b) (h : a * x = x * b) : x = 0 := by
+  have : (a - b) * x = 0 := by linear_combination h
+  rcases mul_eq_zero.mp this with h1 | h1
+  · exact absurd (sub_eq_zero.mp h1) hab
+  · exact h1
+
+/-- Prop 3.8(d), first step: a `3×3` complex matrix commuting with every element of `SU(3)` is
+scalar. (Proof by commuting with `diag(1, i, −i)` and the cyclic permutation; no Schur's lemma.) -/
+theorem commutes_SU3_scalar (X : Matrix (Fin 3) (Fin 3) ℂ)
+    (hX : ∀ h ∈ specialUnitaryGroup (Fin 3) ℂ, h * X = X * h) : ∃ c : ℂ, X = c • 1 := by
+  have e1 := hX dSU dSU_mem
+  have e2 := hX pSU pSU_mem
+  have hne : ∀ i j : Fin 3, i ≠ j →
+      (![1, Complex.I, -Complex.I] : Fin 3 → ℂ) i ≠ (![1, Complex.I, -Complex.I] : Fin 3 → ℂ) j := by
+    intro i j hij
+    fin_cases i <;> fin_cases j <;> simp [Complex.ext_iff] at hij ⊢ <;> norm_num
+  have hD : ∀ i j, (![1, Complex.I, -Complex.I] : Fin 3 → ℂ) i * X i j
+      = X i j * (![1, Complex.I, -Complex.I] : Fin 3 → ℂ) j := by
+    intro i j
+    have := congrFun (congrFun e1 i) j
+    simpa [dSU, diagonal_mul, mul_diagonal] using this
+  have hoff : ∀ i j, i ≠ j → X i j = 0 := fun i j hij => eq_zero_of_mul_comm_ne (hne i j hij) (hD i j)
+  have p10 := congrFun (congrFun e2 1) 0
+  have p02 := congrFun (congrFun e2 0) 2
+  simp [pSU, Matrix.mul_apply, Fin.sum_univ_three] at p10 p02
+  refine ⟨X 0 0, ?_⟩
+  ext i j
+  by_cases hij : i = j
+  · subst hij
+    fin_cases i <;> simp_all
+  · rw [hoff i j hij]
+    simp [one_apply, hij]
+
+/-- Prop 3.8(d): a state `ω` (positive semidefinite, `tr ω = 1`) is fixed by `SU(3)`
+(`hωh† = ω` for all `h ∈ SU(3)`) iff `ω = I/3`. -/
+theorem SU3_fixed_state_iff (ω : Matrix (Fin 3) (Fin 3) ℂ) (htr : ω.trace = 1) :
+    (∀ h ∈ specialUnitaryGroup (Fin 3) ℂ, h * ω * hᴴ = ω) ↔ ω = (1 / 3 : ℂ) • 1 := by
+  constructor
+  · intro hfix
+    obtain ⟨c, hc⟩ := commutes_SU3_scalar ω fun h hh => by
+      have e := hfix h hh
+      have hu : hᴴ * h = 1 := by
+        simpa [star_eq_conjTranspose] using mem_unitaryGroup_iff'.mp hh.1
+      calc h * ω = h * ω * (hᴴ * h) := by rw [hu, Matrix.mul_one]
+        _ = (h * ω * hᴴ) * h := by simp only [Matrix.mul_assoc]
+        _ = ω * h := by rw [e]
+    have : c = 1 / 3 := by
+      rw [hc] at htr
+      simp [trace_smul] at htr
+      linear_combination htr / 3
+    rw [hc, this]
+  · rintro rfl h hh
+    have hu : h * hᴴ = 1 := by
+      simpa [star_eq_conjTranspose] using mem_unitaryGroup_iff.mp hh.1
+    rw [Matrix.mul_smul, Matrix.mul_one, Matrix.smul_mul, hu]
+
+/-- Prop 3.8(d): `I/3` is a state (PSD, trace 1) with Born weights `(1/3, 1/3, 1/3)`. -/
+theorem third_identity_state :
+    ((1 / 3 : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ)).PosSemidef ∧
+      ((1 / 3 : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ)).trace = 1 ∧
+      ∀ i, ((1 / 3 : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) i i = 1 / 3 := by
+  refine ⟨?_, ?_, fun i => by simp⟩
+  · exact PosSemidef.one.smul (by rw [Complex.le_def]; norm_num)
+  · simp [trace_smul]
+
+/-- Prop 3.8(e): `tr(ΨΨ†) = Σ |Ψᵢⱼ|²` (squared Frobenius norm), and it vanishes iff `Ψ = 0`. -/
+theorem closure_trace (Ψ : Matrix (Fin 3) (Fin l) ℂ) :
+    (Ψ * Ψᴴ).trace = ((∑ i, ∑ j, ‖Ψ i j‖ ^ 2 : ℝ) : ℂ) ∧ ((Ψ * Ψᴴ).trace = 0 ↔ Ψ = 0) := by
+  refine ⟨?_, trace_mul_conjTranspose_self_eq_zero_iff⟩
+  simp only [trace, diag_apply, Matrix.mul_apply, conjTranspose_apply, RCLike.star_def,
+    Complex.mul_conj']
+  push_cast
+  rfl
+
+end Prop38
+
 end LinAlg
 
 #print axioms LinAlg.mu_image_sphereC
@@ -273,3 +449,13 @@ end LinAlg
 #print axioms LinAlg.no_equivariant_action_SU3
 #print axioms LinAlg.linear_encoding_basis
 #print axioms LinAlg.SO3_orbit_e1_meets_simplex
+#print axioms LinAlg.closure_props
+#print axioms LinAlg.unitary_conj_charpoly
+#print axioms LinAlg.SU3_moves_born_weights
+#print axioms LinAlg.weyl_in_SU3
+#print axioms LinAlg.dSU_mem
+#print axioms LinAlg.pSU_mem
+#print axioms LinAlg.commutes_SU3_scalar
+#print axioms LinAlg.SU3_fixed_state_iff
+#print axioms LinAlg.third_identity_state
+#print axioms LinAlg.closure_trace
