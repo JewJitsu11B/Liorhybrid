@@ -925,3 +925,80 @@ end LinAlg2
 #print axioms LinAlg2.exp_generator_stochastic
 #print axioms LinAlg2.exp_generator_semigroup
 #print axioms LinAlg2.exp_generator_no_stochastic_inverse
+
+/-! ### The Bloch ball as the trace-one slice of the light cone (Remark after Prop 3.13) -/
+namespace LinAlg2
+
+/-- `tr G(ζ) = 2ζ₀`, so trace one means `ζ₀ = ½`. -/
+theorem herm2_trace (z0 z1 z2 z3 : ℝ) : (herm2 z0 z1 z2 z3).trace = ((2 * z0 : ℝ) : ℂ) := by
+  simp [herm2, Matrix.trace_fin_two]; ring
+
+/-- Trace-one slice of the future light cone: the Bloch ball `|ζ| ≤ ½`. -/
+theorem bloch_ball (z1 z2 z3 : ℝ) :
+    (herm2 (1 / 2) z1 z2 z3).PosSemidef ↔ z1 ^ 2 + z2 ^ 2 + z3 ^ 2 ≤ 1 / 4 := by
+  rw [herm2_posSemidef_iff]; norm_num
+
+/-- Its pure (rank-one) states are the Bloch sphere `|ζ| = ½`. -/
+theorem bloch_sphere (z1 z2 z3 : ℝ) (h : (herm2 (1 / 2) z1 z2 z3).PosSemidef) :
+    (herm2 (1 / 2) z1 z2 z3).rank = 1 ↔ z1 ^ 2 + z2 ^ 2 + z3 ^ 2 = 1 / 4 := by
+  rw [herm2_rank_one_iff _ _ _ _ h]
+  constructor
+  · rintro ⟨h1, -⟩; norm_num at h1; linarith
+  · intro h1; constructor
+    · norm_num; linarith
+    · norm_num
+
+/-- The dilemma row `diag(1,0)` is the north pole `ζ = (0,0,½)`. -/
+theorem bloch_north : herm2 (1 / 2) 0 0 (1 / 2) = !![1, 0; 0, 0] := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [herm2] <;> push_cast <;> ring
+
+/-- The dilemma row `diag(0,1)` is the south pole `ζ = (0,0,−½)`. -/
+theorem bloch_south : herm2 (1 / 2) 0 0 (-(1 / 2)) = !![0, 0; 0, 1] := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [herm2] <;> push_cast <;> ring
+
+/-- Missing both goals, `G = I`, normalises to `I/2`, the centre `ζ = 0`. -/
+theorem bloch_centre : herm2 (1 / 2) 0 0 0 = (1 / 2 : ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [herm2, Matrix.one_apply]
+
+/-- The apex: a positive semidefinite closure of trace zero is `0`, so it has no normalised state. -/
+theorem apex_of_trace_zero (z1 z2 z3 : ℝ) (h : (herm2 0 z1 z2 z3).PosSemidef) :
+    herm2 0 z1 z2 z3 = 0 := by
+  rw [herm2_posSemidef_iff] at h
+  have hs : z1 ^ 2 + z2 ^ 2 + z3 ^ 2 ≤ 0 := by simpa using h.2
+  have e1 : z1 ^ 2 = 0 := by nlinarith [sq_nonneg z1, sq_nonneg z2, sq_nonneg z3]
+  have e2 : z2 ^ 2 = 0 := by nlinarith [sq_nonneg z1, sq_nonneg z2, sq_nonneg z3]
+  have e3 : z3 ^ 2 = 0 := by nlinarith [sq_nonneg z1, sq_nonneg z2, sq_nonneg z3]
+  rw [herm2_eq_zero_iff]
+  exact ⟨rfl, by simpa using e1, by simpa using e2, by simpa using e3⟩
+
+/-- The boost on amplitude vectors. -/
+theorem boost_mulVec (α : ℝ) (a b : ℂ) :
+    boost α *ᵥ ![a, b] = ![(Real.exp (α / 2) : ℂ) * a, (Real.exp (-(α / 2)) : ℂ) * b] := by
+  ext i; fin_cases i <;> simp [boost, mulVec_diagonal]
+
+/-- It fixes both poles (the two dilemma rows) as points of the sphere. -/
+theorem boost_fixes_poles (α : ℝ) :
+    boost α *ᵥ ![1, 0] = (Real.exp (α / 2) : ℂ) • ![1, 0] ∧
+    boost α *ᵥ ![0, 1] = (Real.exp (-(α / 2)) : ℂ) • ![0, 1] := by
+  refine ⟨?_, ?_⟩ <;> rw [boost_mulVec] <;> ext i <;> fin_cases i <;> simp
+
+/-- In the stereographic coordinate `w = a/b` of the Riemann sphere the boost is the dilation
+`w ↦ e^α w` (a Möbius transformation fixing `0` and `∞`). -/
+theorem boost_dilation (α : ℝ) (a b : ℂ) :
+    ((Real.exp (α / 2) : ℂ) * a) / ((Real.exp (-(α / 2)) : ℂ) * b) = (Real.exp α : ℂ) * (a / b) := by
+  rw [mul_div_mul_comm, ← Complex.ofReal_div, ← Real.exp_sub]
+  have : α / 2 - -(α / 2) = α := by ring
+  rw [this]
+
+end LinAlg2
+
+#print axioms LinAlg2.herm2_trace
+#print axioms LinAlg2.bloch_ball
+#print axioms LinAlg2.bloch_sphere
+#print axioms LinAlg2.bloch_north
+#print axioms LinAlg2.bloch_south
+#print axioms LinAlg2.bloch_centre
+#print axioms LinAlg2.apex_of_trace_zero
+#print axioms LinAlg2.boost_mulVec
+#print axioms LinAlg2.boost_fixes_poles
+#print axioms LinAlg2.boost_dilation

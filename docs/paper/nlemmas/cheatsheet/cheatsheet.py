@@ -187,8 +187,10 @@ S.append(tbl([
     ["ζ<sub>0</sub>; <b>ζ</b> = (ζ<sub>1</sub>, ζ<sub>2</sub>, ζ<sub>3</sub>)", "time; space", "Coordinates of a 2×2 Hermitian matrix in the basis {identity, Pauli matrices}; det G = ζ<sub>0</sub>² − |<b>ζ</b>|² is the Minkowski interval.", "Prop 3.9, 3.13"],
     ["light cone; null; timelike", "", "Semidefinite closures fill the cone ζ<sub>0</sub> ≥ |<b>ζ</b>|. Rank one = on its surface (null, like light): a dilemma row. Rank two = inside (timelike). 0 = the tip: resolved.", "Prop 3.13"],
     ["α", "alpha, rapidity", "Size of the boost diag(e<super>α/2</super>, e<super>−α/2</super>); it adds 2α to the log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the two Born weights (when both are nonzero) and leaves G<sub>12</sub> alone.", "Prop 3.13"],
+    ["|<b>ζ</b>| ≤ ½; |<b>ζ</b>| = ½", "Bloch ball; Bloch sphere", "The states of a dilemma (trace one, ζ<sub>0</sub> = ½): the slice of the light cone at a fixed time. Pure states form the sphere; the rows are the poles (0, 0, ±½), missing both goals is the centre, and the resolved state (the apex, trace 0) is not a state.", "Prop 3.14"],
+    ["ψ<sub>1</sub>/ψ<sub>2</sub>", "Riemann-sphere coordinate", "A pure dilemma state (ψ<sub>1</sub>, ψ<sub>2</sub>) as one complex number (∞ when ψ<sub>2</sub> = 0). The boost multiplies it by e<super>α</super>, fixing the poles 0 and ∞; a general h acts on it by a Möbius transformation.", "Prop 3.14"],
     ["SO<super>+</super>(1,3); double cover", "proper orthochronous Lorentz group", "Lorentz transformations that keep the direction of time and orientation. SL(2,ℂ) → SO<super>+</super>(1,3) is onto with kernel {±1}: each Lorentz transformation comes from exactly two matrices ±h.", "Prop 3.13(b)"],
-    ["E<sub>6(−26)</sub>", "E six, minus twenty-six", "The real form of the exceptional Lie group E<sub>6</sub> that preserves the cubic determinant of 3×3 Hermitian octonionic matrices (the compact E<sub>6</sub> does not).", "Rem 3.14"],
+    ["E<sub>6(−26)</sub>", "E six, minus twenty-six", "The real form of the exceptional Lie group E<sub>6</sub> that preserves the cubic determinant of 3×3 Hermitian octonionic matrices (the compact E<sub>6</sub> does not).", "Rem 3.15"],
 ]))
 
 S.append(P("§4  Partial satisfaction", "h"))
@@ -325,6 +327,7 @@ S.append(tbl([
     ["G3, toSym, card_isometries, stabSub_equiv_S3", "", "B<sub>3</sub> as a group; its embedding in the permutations of the cube; the 48 Hamming isometries; the stabiliser ≅ S<sub>3</sub>.", "Symmetry.lean"],
     ["μ (mu), muP, face2, herm2 ζ", "", "The moment map; the same map on ℂP²; the face Σv = 2; the 2×2 Hermitian matrix with coordinates ζ.", "LinAlg.lean, LinAlg2.lean"],
     ["Cong, dcong, born", "", "Congruence G ↦ hGh†; congruence by a diagonal h; Born weights diag(ω).", "LinAlg2.lean"],
+    ["bloch_ball, bloch_sphere, bloch_north, bloch_south, bloch_centre, apex_of_trace_zero, boost_dilation", "", "Prop 3.14: ball and sphere at ζ<sub>0</sub> = ½, poles, centre, the apex has no state, the boost multiplies ψ<sub>1</sub>/ψ<sub>2</sub> by e<super>α</super>.", "LinAlg2.lean"],
     ["paper_double_cover, toRestrictedPaper", "", "Prop 3.13(b): SL(2,ℂ) onto SO<super>+</super>(1,3) on the paper's ζ, kernel {±1}. Uses Physlib (PhysLean).", "LorentzCover.lean"],
     ["Stoch n, unitsEquivS3", "", "The monoid of n×n stochastic matrices; its unit group ≅ S<sub>3</sub> for n = 3 (Lemma 4.4).", "StochUnits.lean"],
     ["Ω r, genMap, genMapP, M r, MP r, Jsetoid, Kset", "", "Table 2: states, total and partial moves, the monoids M<sub>r</sub> and M<sub>r</sub><super>⊥</super>, the relation 𝒥, the minimal ideal. Counts are proved by kernel-checked certificates.", "MonoidCertCore.lean, MonoidCounts_*.lean"],

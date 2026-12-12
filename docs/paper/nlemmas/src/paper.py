@@ -159,7 +159,7 @@ S += li([
     "For the poster's trilemma encoded on {0,1}<super>3</super>: its symmetry group within the hyperoctahedral group "
     "is S<sub>3</sub> (Proposition 3.3), and continuous encodings via SO(3) or SU(3) require an extra moment-map "
     "step under which neither group acts on the target (Proposition 3.5). Lifted to a carrier closure ΨΨ†, SU(3) acts, "
-    "but on the observable Born weights only its Weyl group S<sub>3</sub> survives (Proposition 3.8). Under all invertible congruences, Sylvester's law of inertia makes the deficit number the positive index of inertia of the closure (Proposition 3.12); for dilemmas the closures fill the Minkowski light cone, with the rows null and boosts acting on Born weights as shifts of log-odds (Proposition 3.13).",
+    "but on the observable Born weights only its Weyl group S<sub>3</sub> survives (Proposition 3.8). Under all invertible congruences, Sylvester's law of inertia makes the deficit number the positive index of inertia of the closure (Proposition 3.12); for dilemmas the closures fill the Minkowski light cone, with the rows null and boosts acting on Born weights as shifts of log-odds (Proposition 3.13); the trace-one slice is the Bloch ball, with the two rows at its poles and the resolved state outside it (Proposition 3.14).",
     "Three readings of partial satisfaction, with their maximal elements and max-min values (Proposition 4.2), and "
     "the fact that the only stochastic matrices with stochastic inverse are permutations (Lemma 4.4).",
     "Transformation monoids of irreversible moves with unit group S<sub>3</sub> (Theorem 5.4), an exact formula for "
@@ -413,7 +413,30 @@ S.append(proof("(a) Expanding gives the determinant. The eigenvalues are ζ<sub>
                "semidefiniteness as in Proposition 3.12(b). (c) G<sub>11</sub> = ζ<sub>0</sub> + ζ<sub>3</sub> becomes e<super>α</super>(ζ<sub>0</sub> + ζ<sub>3</sub>) "
                "and G<sub>22</sub> = ζ<sub>0</sub> − ζ<sub>3</sub> becomes e<super>−α</super>(ζ<sub>0</sub> − ζ<sub>3</sub>), which is the boost of rapidity α "
                "in light-cone coordinates, while (hGh†)<sub>12</sub> = e<super>α/2</super>e<super>−α/2</super>G<sub>12</sub> = G<sub>12</sub>, so ζ<sub>1</sub> and ζ<sub>2</sub> are unchanged; the ratio G<sub>11</sub>/G<sub>22</sub> is multiplied by e<super>2α</super>."))
-S.append(env("Remark", "3.14", "Proposition 3.12 identifies the deficit number with the positive index of inertia of the "
+S.append(env("Proposition", "3.14", "(Bloch ball; |K| = 2.) (a) tr G = 2ζ<sub>0</sub>, so the states ω = G/tr G are the closures with "
+             "ζ<sub>0</sub> = ½, the slice ζ<sub>0</sub> = ½ of the cone of Proposition 3.13. Such a G is positive semidefinite iff |<b>ζ</b>| ≤ ½ "
+             "(the Bloch ball; the usual Bloch vector is 2<b>ζ</b>), and then has rank one iff |<b>ζ</b>| = ½ (the Bloch sphere of pure states). "
+             "(b) The dilemma rows, with closures diag(1,0) and diag(0,1), are the poles <b>ζ</b> = (0, 0, ±½). The vertex with N = 2 has "
+             "closure G = I, whose state I/2 is the centre <b>ζ</b> = 0. A positive semidefinite closure with ζ<sub>0</sub> = 0 is 0, so the "
+             "two-state closure, the apex of the cone, has no state. (c) The boost h of Proposition 3.13(c) sends amplitudes (ψ<sub>1</sub>, ψ<sub>2</sub>) ∈ ℂ<super>2</super> "
+             "to (e<super>α/2</super>ψ<sub>1</sub>, e<super>−α/2</super>ψ<sub>2</sub>). It fixes both poles, and it multiplies the ratio ψ<sub>1</sub>/ψ<sub>2</sub> "
+             "by e<super>α</super>.",
+             tag=f"Lean: {M('herm2_trace')}, {M('bloch_ball')}, {M('bloch_sphere')}, {M('bloch_north')}, {M('bloch_south')}, {M('bloch_centre')}, "
+                 f"{M('apex_of_trace_zero')}, {M('boost_mulVec')}, {M('boost_fixes_poles')}, {M('boost_dilation')}; {M('bloch_check.py')}"))
+S.append(proof("(a) The diagonal entries sum to 2ζ<sub>0</sub>; put ζ<sub>0</sub> = ½ in Proposition 3.13(a). (b) Substitute; for ζ<sub>0</sub> = 0 "
+               "Proposition 3.13(a) gives |<b>ζ</b>| ≤ 0. (c) h is diagonal, and (e<super>α/2</super>ψ<sub>1</sub>)/(e<super>−α/2</super>ψ<sub>2</sub>) = e<super>α</super>ψ<sub>1</sub>/ψ<sub>2</sub>."))
+S.append(P("More generally, an invertible h = (h<sub>jk</sub>) sends the ratio ψ<sub>1</sub>/ψ<sub>2</sub> (∞ when ψ<sub>2</sub> = 0) to "
+           "(h<sub>11</sub>ψ<sub>1</sub> + h<sub>12</sub>ψ<sub>2</sub>)/(h<sub>21</sub>ψ<sub>1</sub> + h<sub>22</sub>ψ<sub>2</sub>), a Möbius transformation of the ratio. Under congruence, SL(2,ℂ) therefore moves pure "
+           "dilemma states around the Bloch sphere, viewed as the Riemann sphere, by Möbius transformations. The boost of "
+           "Proposition 3.13(c) is the one that fixes the two rows."))
+S.append(eli("the Bloch ball",
+  "Fix the total size of the deficit and the light cone of Proposition 3.13 becomes a solid ball, the Bloch ball of quantum "
+  "computing. Its surface holds the 'pure' states. The dilemma's two rows, each missing one goal, sit at the north and south "
+  "poles, and the state missing both goals sits at the centre. The resolved state, with nothing missing, has no size to fix, "
+  "so it is not in the ball at all. A boost slides every other point along its meridian towards a pole. In relativity this "
+  "is how a moving observer sees the sky: the directions of incoming light rays form a sphere, and a Lorentz boost moves them "
+  "around it in the same way."))
+S.append(env("Remark", "3.15", "Proposition 3.12 identifies the deficit number with the positive index of inertia of the "
              "closure. A resolution step set<sub>i</sub> with v<sub>i</sub> = 0 lowers N, so by Proposition 3.12(b) it is not induced by any "
              "invertible congruence on closures and needs a non-invertible map, such as a coordinate projection. This parallels Theorem 5.4, where the only invertible moves are the relabellings, "
              "although the two statements concern different models. Unlike SU(3), GL(3,ℂ) does not preserve tr G, so the size of "
@@ -821,8 +844,9 @@ S.append(table([
      "SU3_fixed_state_iff, closure_trace (Propositions 3.5, 3.8)", "39 theorems; 30 printed"],
     ["su3/LinAlg2.lean", "psd_cong_iff_rank, psd_cong_normal_form, dcong_born, dcong_born_zero_iff, face_transitive, herm2_exists_unique, "
      "herm2_posSemidef_iff, herm2_rank_one_iff, dilemma_light_cone, SL2_cong, boost_action, boost_log_odds, stochastic_inv_nonneg_perm, "
-     "exp_neg_generator_has_neg_entry, exp_generator_stochastic, exp_generator_semigroup, exp_generator_no_stochastic_inverse "
-     "(Propositions 3.12, 3.13, Lemma 4.4; any finite size)", "40 theorems; 36 printed"],
+     "exp_neg_generator_has_neg_entry, exp_generator_stochastic, exp_generator_semigroup, exp_generator_no_stochastic_inverse, "
+     "herm2_trace, bloch_ball, bloch_sphere, bloch_north, bloch_south, bloch_centre, apex_of_trace_zero, boost_mulVec, boost_fixes_poles, "
+     "boost_dilation (Propositions 3.12, 3.13, 3.14, Lemma 4.4; any finite size)", "50 theorems; 46 printed"],
     ["su3/LorentzCover.lean", "paper_double_cover, congr_herm2, SL2C_double_cover, image_proper_orthochronous (Proposition 3.13(b), "
      "with Physlib's toRestrictedLorentzGroup, transported to the coordinates ζ)", "10 theorems; 9 printed"],
     ["su3/StochUnits.lean", "isUnit_iff_perm, unitsEquiv, unitsEquivS3, card_units_S3 (Lemma 4.4, unit group)", "11 theorems; 8 printed"],
@@ -851,6 +875,7 @@ S.append(table([
     ["games/check_games.py", "payoff tables, thresholds, exact minimum 4/3 (KKT), m-player expectation for m ≤ 7", "PASS 30 / FAIL 0"],
     ["games/clifford_fermion.py", "Proposition 7.2–7.3 (CAR in full, Cl(3,3) relations, spans, non-membership, ê<sub>K</sub>)", "PASS 22 / FAIL 0"],
     ["games/clifford_exact.py, clifford2_exact.py", "the same, in exact integer and sympy arithmetic; Pauli lift, preimages, quaternion basis", "PASS 14 / FAIL 0; PASS 7 / FAIL 0"],
+    ["su3/bloch_check.py", "Proposition 3.14: trace, ball and sphere on exact rational samples, poles, centre, apex, boost dilation (sympy)", "PASS 510 / FAIL 0"],
     ["su3/linalg_check.py", "Propositions 3.5, 3.8, 3.12(d), 3.13 and Lemma 4.4 (exact rational and sympy)", "PASS 86 / FAIL 0"],
     ["semigroup/gen_certificates.py", "rebuilds the monoids of Table 2 and re-checks every certificate condition", "PASS 20 / FAIL 0"],
     ["trilemma_test.py", "B<sub>3</sub> stabilisers, encodings, Bargmann phase, SE(3), Markov illustration", "numerical (numpy/scipy)"],
@@ -860,7 +885,7 @@ S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the B
            "hodge_check.py for 2 ≤ n ≤ 6; Mathlib has no simplicial homology); the inertia triple in Proposition 3.12(a), derived in the text from the formalised positive semidefiniteness and rank; the symplectic notion of moment polytope in Proposition 3.5 "
            "(the map ℂP² → Δ² itself is formalised); the identification of permutation matrices with the Weyl group of SU(3) in "
            "Proposition 3.8(c) (the matrices and their action are formalised); the explicit sign matrices of Proposition 7.2 for |K| ≠ 3; "
-           "the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.14; the figures. "
+           "the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.15; the general Möbius action in the paragraph after Proposition 3.14 (only the boost is formalised); the figures. "
            "Lean definitions copied between files (docs/ is not a Lake library) are textually identical to their originals.", "cap"))
 
 # ============================================================ Appendix B
