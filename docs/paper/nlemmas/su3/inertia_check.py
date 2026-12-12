@@ -126,4 +126,28 @@ for i in range(3):
     for j in range(3):
         ok(np.allclose(c[i] @ c[j].T + c[j].T @ c[i], (i == j) * np.eye(8)), "CAR")
 
+# Remark 7.5, Klein correspondence: SL(4,R) on Lambda^2 R^4 preserves the wedge pairing, signature (3,3), kernel +-1
+import itertools, sympy as _sp
+pairs = list(itertools.combinations(range(4), 2))
+def perm_sign(t):
+    t = list(t); sgn = 1
+    for a in range(len(t)):
+        for b in range(a + 1, len(t)):
+            if t[a] > t[b]: sgn = -sgn
+    return sgn
+Wq = _sp.Matrix(6, 6, lambda a, b: 0 if len(set(pairs[a] + pairs[b])) < 4 else perm_sign(pairs[a] + pairs[b]))
+ev = Wq.eigenvals()
+ok((sum(m for e, m in ev.items() if e > 0), sum(m for e, m in ev.items() if e < 0)) == (3, 3), "wedge pairing signature (3,3)")
+def lam2(g):
+    return _sp.Matrix(6, 6, lambda a, b: g[pairs[a][0], pairs[b][0]] * g[pairs[a][1], pairs[b][1]]
+                      - g[pairs[a][0], pairs[b][1]] * g[pairs[a][1], pairs[b][0]])
+rng2 = np.random.default_rng(7)
+for _ in range(20):
+    g = _sp.Matrix(4, 4, lambda i, j: _sp.Integer(int(rng2.integers(-3, 4))))
+    if g.det() == 0: continue
+    g = g * _sp.diag(1, 1, 1, _sp.Rational(1, 1) / g.det())  # det g = 1
+    L = lam2(g)
+    ok(_sp.simplify(L.T * Wq * L - Wq) == _sp.zeros(6, 6), "SL(4) preserves wedge pairing")
+ok(lam2(-_sp.eye(4)) == _sp.eye(6), "-1 acts trivially on Lambda^2")
+
 print(f"PASS={P} FAIL={F}")
