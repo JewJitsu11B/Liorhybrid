@@ -74,17 +74,30 @@ theorem prop72b_ehat_eq_Lmul : ∀ i : Fin 3, ehat i = Lmul i := by decide
 theorem prop72b_ehat_sq : ∀ i : Fin 3, ehat i * ehat i = 1 := by decide
 
 /-- Prop 7.2(b): the support of `ê_i` is the bit flip `Z ↦ Z △ {i}`, with entries `±1`. -/
-theorem prop72b_ehat_support : ∀ (i : Fin 3) (r s : Fin 8),
+theorem prop72b_ehat_support_aux : ∀ (i : Fin 3) (p : Fin 8 × Fin 8),
+    (ehat i p.1 p.2 ≠ 0 ↔ sub p.1 = symmDiff (sub p.2) {i}) ∧
+      (ehat i p.1 p.2 = 0 ∨ ehat i p.1 p.2 = 1 ∨ ehat i p.1 p.2 = -1) := by decide
+
+/-- Prop 7.2(b): the support of `ê_i` is the bit flip `Z ↦ Z △ {i}`, with entries `±1`. -/
+theorem prop72b_ehat_support (i : Fin 3) (r s : Fin 8) :
     (ehat i r s ≠ 0 ↔ sub r = symmDiff (sub s) {i}) ∧
-      (ehat i r s = 0 ∨ ehat i r s = 1 ∨ ehat i r s = -1) := by decide
+      (ehat i r s = 0 ∨ ehat i r s = 1 ∨ ehat i r s = -1) := prop72b_ehat_support_aux i (r, s)
 
 /-- Prop 7.2(c): the support of `c_i†` is the partial map `Z ↦ Z ∪ {i}` (defined iff `i ∉ Z`). -/
-theorem prop72c_cdag_support : ∀ (i : Fin 3) (r s : Fin 8),
-    cdag i r s ≠ 0 ↔ (i ∉ sub s ∧ sub r = sub s ∪ {i}) := by decide
+theorem prop72c_cdag_support_aux : ∀ (i : Fin 3) (p : Fin 8 × Fin 8),
+    cdag i p.1 p.2 ≠ 0 ↔ (i ∉ sub p.2 ∧ sub p.1 = sub p.2 ∪ {i}) := by decide
+
+/-- Prop 7.2(c): the support of `c_i†` is the partial map `Z ↦ Z ∪ {i}` (defined iff `i ∉ Z`). -/
+theorem prop72c_cdag_support (i : Fin 3) (r s : Fin 8) :
+    cdag i r s ≠ 0 ↔ (i ∉ sub s ∧ sub r = sub s ∪ {i}) := prop72c_cdag_support_aux i (r, s)
 
 /-- Prop 7.2(c): the support of `c_i` is the partial map `Z ↦ Z ∖ {i}` (defined iff `i ∈ Z`). -/
-theorem prop72c_c_support : ∀ (i : Fin 3) (r s : Fin 8),
-    c i r s ≠ 0 ↔ (i ∈ sub s ∧ sub r = sub s \ {i}) := by decide
+theorem prop72c_c_support_aux : ∀ (i : Fin 3) (p : Fin 8 × Fin 8),
+    c i p.1 p.2 ≠ 0 ↔ (i ∈ sub p.2 ∧ sub p.1 = sub p.2 \ {i}) := by decide
+
+/-- Prop 7.2(c): the support of `c_i` is the partial map `Z ↦ Z ∖ {i}` (defined iff `i ∈ Z`). -/
+theorem prop72c_c_support (i : Fin 3) (r s : Fin 8) :
+    c i r s ≠ 0 ↔ (i ∈ sub s ∧ sub r = sub s \ {i}) := prop72c_c_support_aux i (r, s)
 
 /-- Prop 7.2(c): domains — `c_i†` is defined exactly on `{Z : i ∉ Z}`, `c_i` exactly on
 `{Z : i ∈ Z}`; these are complementary. -/
@@ -93,15 +106,27 @@ theorem prop72c_domains : ∀ (i : Fin 3) (s : Fin 8),
       ((∃ r, cdag i r s ≠ 0) ↔ ¬ ∃ r, c i r s ≠ 0) := by decide
 
 /-- Prop 7.2(c): images — `im c_i† = {W : i ∈ W}`, `im c_i = {W : i ∉ W}`; complementary. -/
-theorem prop72c_images : ∀ (i : Fin 3) (r : Fin 8),
+theorem prop72c_images_aux : ∀ (q : Fin 3 × Fin 8),
+    ((∃ s, cdag q.1 q.2 s ≠ 0) ↔ q.1 ∈ sub q.2) ∧ ((∃ s, c q.1 q.2 s ≠ 0) ↔ q.1 ∉ sub q.2) ∧
+      ((∃ s, cdag q.1 q.2 s ≠ 0) ↔ ¬ ∃ s, c q.1 q.2 s ≠ 0) := by decide
+
+/-- Prop 7.2(c): images — `im c_i† = {W : i ∈ W}`, `im c_i = {W : i ∉ W}`; complementary. -/
+theorem prop72c_images (i : Fin 3) (r : Fin 8) :
     ((∃ s, cdag i r s ≠ 0) ↔ i ∈ sub r) ∧ ((∃ s, c i r s ≠ 0) ↔ i ∉ sub r) ∧
-      ((∃ s, cdag i r s ≠ 0) ↔ ¬ ∃ s, c i r s ≠ 0) := by decide
+      ((∃ s, cdag i r s ≠ 0) ↔ ¬ ∃ s, c i r s ≠ 0) := prop72c_images_aux (i, r)
 
 /-- Remark after Prop 7.2: the support of the flip `ê_i` is the disjoint union (join) of the
 supports of `c_i†` and `c_i`. -/
-theorem prop72bc_flip_is_join : ∀ (i : Fin 3) (r s : Fin 8),
-    (ehat i r s ≠ 0 ↔ (cdag i r s ≠ 0 ∨ c i r s ≠ 0)) ∧ ¬ (cdag i r s ≠ 0 ∧ c i r s ≠ 0) := by
+theorem prop72bc_flip_is_join_aux : ∀ (i : Fin 3) (p : Fin 8 × Fin 8),
+    (ehat i p.1 p.2 ≠ 0 ↔ (cdag i p.1 p.2 ≠ 0 ∨ c i p.1 p.2 ≠ 0)) ∧
+      ¬ (cdag i p.1 p.2 ≠ 0 ∧ c i p.1 p.2 ≠ 0) := by
   decide
+
+/-- Remark after Prop 7.2: the support of the flip `ê_i` is the disjoint union (join) of the
+supports of `c_i†` and `c_i`. -/
+theorem prop72bc_flip_is_join (i : Fin 3) (r s : Fin 8) :
+    (ehat i r s ≠ 0 ↔ (cdag i r s ≠ 0 ∨ c i r s ≠ 0)) ∧ ¬ (cdag i r s ≠ 0 ∧ c i r s ≠ 0) :=
+  prop72bc_flip_is_join_aux i (r, s)
 
 /-- Prop 7.2(d): `ν_i` is idempotent. -/
 theorem prop72d_nu_idem : ∀ i : Fin 3, nu i * nu i = nu i := by decide
@@ -150,7 +175,7 @@ theorem frob_mat (d e : SP) : ∑ r, ∑ s, mat d r s * mat e r s = gramD d e :=
   refine Finset.sum_congr rfl fun s _ => ?_
   simp only [mat, of_apply, ite_mul, zero_mul, mul_ite, mul_zero]
   rw [Finset.sum_ite_eq']
-  simp only [Finset.mem_univ, if_true]
+  simp only [Finset.mem_univ, ite_true]
   split_ifs <;> simp_all
 
 def flip : Fin 3 → Fin 8 → Fin 8 :=
@@ -229,9 +254,9 @@ def toK : Matrix (Fin 8) (Fin 8) ℤ →+* Matrix (Fin 8) (Fin 8) K := (Int.cast
 def frobK (X : Matrix (Fin 8) (Fin 8) ℤ) : Matrix (Fin 8) (Fin 8) K →ₗ[K] K where
   toFun M := ∑ r, ∑ s, (X r s : K) * M r s
   map_add' M N := by
-    simp only [add_apply, mul_add, Finset.sum_add_distrib]
+    simp only [Matrix.add_apply, mul_add, Finset.sum_add_distrib]
   map_smul' a M := by
-    simp only [smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
+    simp only [Matrix.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
     refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => by ring
 
 theorem frobK_toK (X M : Matrix (Fin 8) (Fin 8) ℤ) :
@@ -248,7 +273,7 @@ theorem linIndep_of_gram {ι : Type*} [Fintype ι] [DecidableEq ι] (v : ι → 
   have := congrArg (frobK (K := K) (v b)) hg
   simp only [map_sum, map_smul, frobK_toK, h, map_zero, smul_eq_mul] at this
   rw [Finset.sum_eq_single b] at this
-  · simp only [if_true] at this
+  · simp only [ite_true] at this
     rcases mul_eq_zero.mp this with h0 | h0
     · exact h0
     · exact absurd (by exact_mod_cast h0) hd
@@ -317,9 +342,15 @@ def pseudo : Matrix (Fin 8) (Fin 8) ℤ := ehat 0 * ehat 1 * ehat 2
 
 theorem prop73c_commute : ∀ i : Fin 3, pseudo * ehat i = ehat i * pseudo := by decide
 theorem prop73c_sq : pseudo * pseudo = -1 := by decide
-theorem prop73c_support : ∀ r s : Fin 8,
-    (pseudo r s ≠ 0 ↔ sub r = (sub s)ᶜ) ∧ (pseudo r s = 0 ∨ pseudo r s = 1 ∨ pseudo r s = -1) := by
+theorem prop73c_support_aux : ∀ p : Fin 8 × Fin 8,
+    (pseudo p.1 p.2 ≠ 0 ↔ sub p.1 = (sub p.2)ᶜ) ∧
+      (pseudo p.1 p.2 = 0 ∨ pseudo p.1 p.2 = 1 ∨ pseudo p.1 p.2 = -1) := by
   decide
+
+/-- Prop 7.3(c): the support of `I` is the complement `Z ↦ K ∖ Z`, entries `±1`. -/
+theorem prop73c_support (r s : Fin 8) :
+    (pseudo r s ≠ 0 ↔ sub r = (sub s)ᶜ) ∧ (pseudo r s = 0 ∨ pseudo r s = 1 ∨ pseudo r s = -1) :=
+  prop73c_support_aux (r, s)
 
 /-- Prop 7.3(c): `I` is central in the algebra generated by the `ê_i`. -/
 theorem prop73c_central (x : Matrix (Fin 8) (Fin 8) K)
@@ -380,12 +411,13 @@ theorem anticomm_sum {R A : Type*} [CommRing R] [Ring A] [Algebra R A] (g : Fin 
       (∑ k, a k • g k) * (∑ l, b l • g l) = ∑ k, ∑ l, (a k * b l) • (g k * g l) := by
     intro a b
     simp only [Finset.sum_mul, Finset.mul_sum, smul_mul_smul_comm]
+    exact Finset.sum_comm
   have swap : (∑ l, y l • g l) * (∑ k, x k • g k) = ∑ k, ∑ l, (x k * y l) • (g l * g k) := by
     rw [expand y x, Finset.sum_comm]
     simp_rw [mul_comm (y _) (x _)]
   rw [expand x y, swap, ← Finset.sum_add_distrib]
   simp_rw [← Finset.sum_add_distrib, ← smul_add, h, smul_smul, mul_ite, mul_zero, ite_smul,
-    zero_smul, Finset.sum_ite_eq, Finset.mem_univ, if_true, ← Finset.sum_smul, Finset.mul_sum]
+    zero_smul, Finset.sum_ite_eq, Finset.mem_univ, ite_true, ← Finset.sum_smul, Finset.mul_sum]
   congr 1
   exact Finset.sum_congr rfl fun k _ => by ring
 
@@ -460,7 +492,7 @@ theorem cliffordHom_surjective : Function.Surjective cliffordHom := by
       Subalgebra.toSubmodule cliffordHom.range := by
     rw [Submodule.span_le]
     rintro _ ⟨a, rfl⟩
-    rw [P, map_mul]
+    rw [show P a = eProd a.1 * fProd a.2 from rfl, map_mul]
     exact Subalgebra.mul_mem _ (hE a.1) (hF a.2)
   rw [prop73a_span_eq_top] at this
   intro x _
@@ -528,17 +560,23 @@ theorem rem75_span_eq :
       norm_num
     simp only [SetLike.mem_coe]
     fin_cases k
-    · rw [show six 0 = c 0 from rfl, (key 0).1]
+    · change toK (c 0) ∈ _
+      rw [(key 0).1]
       exact Submodule.smul_mem _ _ (Submodule.sub_mem _ (hg 0) (hg 3))
-    · rw [show six 1 = c 1 from rfl, (key 1).1]
+    · change toK (c 1) ∈ _
+      rw [(key 1).1]
       exact Submodule.smul_mem _ _ (Submodule.sub_mem _ (hg 1) (hg 4))
-    · rw [show six 2 = c 2 from rfl, (key 2).1]
+    · change toK (c 2) ∈ _
+      rw [(key 2).1]
       exact Submodule.smul_mem _ _ (Submodule.sub_mem _ (hg 2) (hg 5))
-    · rw [show six 3 = cdag 0 from rfl, (key 0).2]
+    · change toK (cdag 0) ∈ _
+      rw [(key 0).2]
       exact Submodule.smul_mem _ _ (Submodule.add_mem _ (hg 0) (hg 3))
-    · rw [show six 4 = cdag 1 from rfl, (key 1).2]
+    · change toK (cdag 1) ∈ _
+      rw [(key 1).2]
       exact Submodule.smul_mem _ _ (Submodule.add_mem _ (hg 1) (hg 4))
-    · rw [show six 5 = cdag 2 from rfl, (key 2).2]
+    · change toK (cdag 2) ∈ _
+      rw [(key 2).2]
       exact Submodule.smul_mem _ _ (Submodule.add_mem _ (hg 2) (hg 5))
   · rw [Submodule.span_le]
     rintro _ ⟨k, rfl⟩
