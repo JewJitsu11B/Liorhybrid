@@ -219,7 +219,8 @@ S.append(P("Lemma 2.5(c) counts satisfaction <i>sets</i>, not alternatives: seve
 S.append(P("Topologically, ∂Δ<sub>K</sub> is a triangulated (n − 2)-sphere. For n ≥ 3 its only nonzero reduced Betti number is "
            "β<sub>n−2</sub> = 1, so by the discrete Hodge theorem the Hodge Laplacian of F<sub>σ</sub> in degree n − 2 has a one-dimensional "
            "kernel; for a trilemma it is spanned by the circulation around the hollow triangle. (For n = 2, F<sub>σ</sub> is two points.) "
-           "A fully satisfying alternative fills the simplex, which is contractible, and the kernel disappears. Hollow simplices are "
+           "A fully satisfying alternative fills the simplex, which is contractible, and the kernel in degree n − 2 disappears "
+           "(for n = 2, in reduced homology). Hollow simplices are "
            "the basic example in higher-order network science of an interaction present on every proper subset of a group but "
            "absent for the whole group, and Hodge Laplacians are a standard tool for detecting such structure [1], [2]; see "
            "[3] for simplicial and other higher-order structures in machine learning. "
@@ -361,12 +362,13 @@ S.append(env("Definition", "3.11", "For a Hermitian matrix G, In(G) = (In<sub>+<
              "and zero eigenvalues with multiplicity. For v ∈ {0,1}<super>K</super> the <i>diagonal carrier</i> of v is "
              "Ψ<sub>v</sub> = diag(δ(v)), with closure G<sub>v</sub> = diag(δ(v)).", tag=f"Lean: {M('encode')}"))
 S.append(env("Proposition", "3.12", "(Inertia; |K| = 3.) (a) G<sub>v</sub> is positive semidefinite and In(G<sub>v</sub>) = (N(v), 0, 3 − N(v)). "
-             "(b) For every h ∈ GL(3,ℂ), hG<sub>v</sub>h† is positive semidefinite of rank N(v). Hence N is a congruence invariant, "
+             "(b) For every h ∈ GL(3,ℂ) and every positive semidefinite G, hGh† is positive semidefinite of the same rank; in "
+             "particular hG<sub>v</sub>h† has rank N(v). Hence N is a congruence invariant, "
              "and no congruence sends a vertex with N ≥ 1 to the two-state closure G<sub>(1,1,1)</sub> = 0. (c) Two positive semidefinite "
              "matrices are congruent iff they have equal rank. So the GL(3,ℂ)-orbits on the positive semidefinite cone are its four "
              "rank strata, and G<sub>v</sub>, G<sub>v′</sub> are congruent iff N(v) = N(v′): the orbits reproduce the layers 1 + 3 + 3 + 1 "
-             "of Figure 1. (d) Congruence by a positive diagonal h = diag(h<sub>1</sub>, h<sub>2</sub>, h<sub>3</sub>) sends Born weights "
-             "p<sub>i</sub> to h<sub>i</sub>²p<sub>i</sub> / Σ<sub>j</sub> h<sub>j</sub>²p<sub>j</sub>; it preserves which weights are zero and acts transitively on each "
+             "of Figure 1. (d) Congruence by a positive diagonal h = diag(h<sub>1</sub>, h<sub>2</sub>, h<sub>3</sub>) sends the Born weights "
+             "of a closure G ≠ 0 from p<sub>i</sub> to h<sub>i</sub>²p<sub>i</sub> / Σ<sub>j</sub> h<sub>j</sub>²p<sub>j</sub>; it preserves which weights are zero and acts transitively on each "
              "open face of Δ².",
              tag=f"Lean: {M('encode_posSemidef')}, {M('encode_rank')}, {M('congr_rank')}, {M('congr_posSemidef')}, "
                  f"{M('N_congr_invariant')}, {M('no_congr_to_zero')}, {M('diag_congr_apply')}; (c), (d): {M('inertia_check.py')} and the proof below"))
@@ -379,16 +381,16 @@ S.append(proof("(a) The diagonal entries are the eigenvalues. (b) For ψ ∈ ℂ
                "zero set, h<sub>i</sub> = (q<sub>i</sub>/p<sub>i</sub>)<super>1/2</super> where p<sub>i</sub> &gt; 0 and h<sub>i</sub> = 1 elsewhere sends p to q."))
 S.append(env("Proposition", "3.13", "(Light cone; |K| = 2.) Write G ∈ Herm(2) as G = [[ζ<sub>0</sub> + ζ<sub>3</sub>, ζ<sub>1</sub> − iζ<sub>2</sub>], "
              "[ζ<sub>1</sub> + iζ<sub>2</sub>, ζ<sub>0</sub> − ζ<sub>3</sub>]] with ζ = (ζ<sub>1</sub>, ζ<sub>2</sub>, ζ<sub>3</sub>) ∈ ℝ<super>3</super>. "
-             "(a) det G = ζ<sub>0</sub>² − |ζ|². G is positive semidefinite iff ζ<sub>0</sub> ≥ |ζ| (the closed future light cone), it has "
-             "rank one iff ζ<sub>0</sub> = |ζ| &gt; 0 (a null vector), and G = 0 is the apex. For the diagonal closures of a dilemma, "
+             "(a) det G = ζ<sub>0</sub>² − |ζ|². G is positive semidefinite iff ζ<sub>0</sub> ≥ |ζ| (the closed future light cone), a positive "
+             "semidefinite G has rank one iff ζ<sub>0</sub> = |ζ| &gt; 0 (a null vector), and G = 0 is the apex. For the diagonal closures of a dilemma, "
              "N = 2 is timelike, N = 1 is null and N = 0 is the apex. (b) Congruence by h ∈ SL(2,ℂ) preserves det G and the cone; this "
              "is the action of SL(2,ℂ) on Minkowski space through its double cover of the proper orthochronous Lorentz group [6]; Baez [7] treats 2×2 Hermitian matrices over each normed "
              "division algebra as Minkowski spacetime in this way. "
-             "(c) h = diag(e<super>α/2</super>, e<super>−α/2</super>) acts as the boost of rapidity α along ζ<sub>3</sub>, and adds 2α to the "
-             "log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the Born weights.",
+             "(c) h = diag(e<super>α/2</super>, e<super>−α/2</super>) acts as the boost of rapidity α along ζ<sub>3</sub>, and, when G<sub>11</sub>G<sub>22</sub> &gt; 0, adds "
+             "2α to the log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the Born weights.",
              tag=f"Lean: {M('herm2_det')}, {M('diag_congr_apply')}; {M('inertia_check.py')} (sympy and numerical)"))
-S.append(proof("(a) Expanding gives the determinant. The eigenvalues are ζ<sub>0</sub> ± |ζ|, so both are ≥ 0 iff ζ<sub>0</sub> ≥ |ζ|, "
-               "and exactly one vanishes iff ζ<sub>0</sub> = |ζ| &gt; 0. (b) det(hGh†) = |det h|² det G = det G, and congruence preserves "
+S.append(proof("(a) Expanding gives the determinant. The eigenvalues are ζ<sub>0</sub> ± |ζ|, so both are ≥ 0 iff ζ<sub>0</sub> ≥ |ζ|; "
+               "given ζ<sub>0</sub> ≥ |ζ|, exactly one vanishes iff ζ<sub>0</sub> = |ζ| &gt; 0. (b) det(hGh†) = |det h|² det G = det G, and congruence preserves "
                "semidefiniteness as in Proposition 3.12(b). (c) G<sub>11</sub> = ζ<sub>0</sub> + ζ<sub>3</sub> becomes e<super>α</super>(ζ<sub>0</sub> + ζ<sub>3</sub>) "
                "and G<sub>22</sub> = ζ<sub>0</sub> − ζ<sub>3</sub> becomes e<super>−α</super>(ζ<sub>0</sub> − ζ<sub>3</sub>), which is the boost of rapidity α "
                "in light-cone coordinates; the ratio G<sub>11</sub>/G<sub>22</sub> is multiplied by e<super>2α</super>."))
@@ -397,9 +399,10 @@ S.append(env("Remark", "3.14", "Proposition 3.12 identifies the deficit number w
              "such as a coordinate projection. This parallels Theorem 5.4, where the only invertible moves are the relabellings, "
              "although the two statements concern different models. Unlike SU(3), GL(3,ℂ) does not preserve tr G, so the size of "
              "the deficit is not a congruence invariant; only its rank is. For |K| = 3 the determinant on Herm(3) is a homogeneous "
-             "cubic (Proposition 3.9), so the light cone of Proposition 3.13 has no direct analogue; congruence by SL(3,ℂ) "
+             "cubic (Proposition 3.9), so the light cone of Proposition 3.13 has no quadratic (Lorentzian) analogue: the boundary of "
+             "the positive semidefinite cone of Herm(3) lies in the cubic hypersurface det G = 0; congruence by SL(3,ℂ) "
              "preserves this cubic, since det(hGh†) = |det h|² det G. Over the octonions the corresponding cubic is the "
-             "determinant of the exceptional Jordan algebra of 3×3 Hermitian octonionic matrices, preserved by E<sub>6</sub> [7]."))
+             "determinant of the exceptional Jordan algebra of 3×3 Hermitian octonionic matrices, preserved by the real form E<sub>6(−26)</sub> [7]."))
 S.append(eli("light cones and odds",
   "For two goals, the possible closures fill a cone shaped exactly like the light cone of special relativity. A dilemma's "
   "rows, each missing one goal, sit on the surface like light rays; a state missing both goals sits inside, like a massive "
@@ -639,10 +642,11 @@ S.append(env("Remark", "7.4", "The partition of 2<super>K</super> by N = |Z| mat
 
 S.append(env("Remark", "7.5", "(Signature.) On the real span of the c<sub>i</sub> and c<sub>i</sub>† (i ∈ K), the anticommutator gives a "
              "symmetric bilinear form (a, b) ↦ ½{a, b}, scalar-valued by Proposition 7.2(a): ½{c<sub>i</sub>, c<sub>j</sub>†} = ½[i = j] and "
-             "½{c<sub>i</sub>, c<sub>j</sub>} = ½{c<sub>i</sub>†, c<sub>j</sub>†} = 0, which is the split (hyperbolic) form. The ê<sub>i</sub> and f<sub>i</sub> are an "
+             "½{c<sub>i</sub>, c<sub>j</sub>} = ½{c<sub>i</sub>†, c<sub>j</sub>†} = 0. The six operators are linearly independent (their supports are "
+             "disjoint), so this is the nondegenerate split (hyperbolic) form on a 6-dimensional space. The ê<sub>i</sub> and f<sub>i</sub> are an "
              "orthogonal basis for it with ê<sub>i</sub>² = 1 and f<sub>i</sub>² = −1, so by Sylvester's law of inertia every orthogonal basis "
-             "has three vectors of each sign; this is why the algebra they generate is Cl(3,3) (Proposition 7.3(a)). The group "
-             "Spin(3,3) ≅ SL(4,ℝ) [6] acts on Λ(ℝ<super>K</super>) = Λ<super>even</super> ⊕ Λ<super>odd</super> (4 + 4) through its two half-spin "
+             "has three vectors of each sign; this is why the algebra they generate is Cl(3,3) (Proposition 7.3(a)). The identity "
+             "component Spin<super>+</super>(3,3) ≅ SL(4,ℝ) [6] acts on Λ(ℝ<super>K</super>) = Λ<super>even</super> ⊕ Λ<super>odd</super> (4 + 4) through its two half-spin "
              "representations; we do not use this.", tag=f"Computation: {M('inertia_check.py')} (signature), {M('clifford_fermion.py')}"))
 
 # ============================================================ 8 games
@@ -711,7 +715,9 @@ S.append(P("Open questions.", "h2"))
 S += li([
     "<b>Q1.</b> View finite symmetric games as closed open games [12]. Is there a symmetric monoidal category [13] of "
     "triples (X, K, σ), with the tensor product of Definition 2.9, through which (A, u) ↦ (A, {eff, safe}, σ<sub>u</sub>) is "
-    "functorial and sends the parallel product of open games to that tensor product? If not, which of eff and safe fails?",
+    "functorial? Equality with the tensor product is impossible, since a game's triple has |K| = 2 and a tensor product of two "
+    "has |K| = 4; the question is whether the parallel product of open games is related to the tensor product by a comparison "
+    "map along the codiagonal {eff, safe} ⊔ {eff, safe} → {eff, safe} (a lax monoidal structure), and if not, which of eff and safe fails.",
     "<b>Q2.</b> Proposition 2.8 says that resolution changes the data. Which notion of morphism between triples (X, K, σ) "
     "(for example, maps of X compatible with σ, or refinements of K) makes 'resolution' a universal construction, such as "
     "a free completion adding a top element to σ(X)?",
