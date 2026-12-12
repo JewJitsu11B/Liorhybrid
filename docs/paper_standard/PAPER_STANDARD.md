@@ -168,6 +168,35 @@ How to run it:
   object or statement agrees with PhysLean's, under the same rules as other Lean files. A convention mismatch (signature,
   normalisation, sign) is a finding and is reported precisely, with both conventions.
 
+**Falsification and certified numerics.** The standard salvo checks that code and proofs are well-formed; these tools try
+to break the claims and to certify the numbers. Run each one wherever its trigger applies, and record in Appendix A
+which claims it covered and, for a tool that does not apply, why.
+
+| Tool | Gap addressed | Trigger in a paper |
+|---|---|---|
+| Z3 | Satisfiability, logical consistency, countermodels | every finite existence or non-existence claim, every claimed obstruction or impossibility, every conjecture (search for small countermodels) |
+| Hypothesis | Property-based testing, automatic counterexample search | every claim quantified over a family (all n, all set systems, all runs, all matrices of a kind) |
+| python-flint / Arb | Rigorous numerics with certified error bounds | every number or inequality obtained in floating point that the text states as a value or a sign |
+| SageMath | Independent algebra, group theory, topology, number theory | every group order, representation decomposition, homology group, invariant or count (as a second implementation) |
+| Cadabra | Tensor algebra, index symmetries, field-theoretic identities | every identity with tensor indices or declared index symmetries |
+| Pint | Physical units, dimensional homogeneity | every formula with physical dimensions |
+| CrossHair | Symbolic execution, contract checking | helper functions with stated pre/postconditions in the check scripts |
+| mutmut | Mutation testing: do the checks detect errors? | every check script: a check that still passes after its computation is mutated is vacuous |
+
+What each result may support (§5 tags):
+- Z3 over a finite domain with the bound named (UNSAT, or a SAT model checked independently) supports `[Computation: …]`.
+  Over an unbounded domain it is a search and supports only "no countermodel found up to …". Lean stays the authority for
+  `[Lean: …]`; a Z3 result never replaces a Lean proof.
+- Hypothesis is sampling. It supports `[numerical: …]` at most, never `[Computation: …]`. Every counterexample it finds
+  is kept as a regression test (`@example`). Its value is falsification: a failing example is a finding.
+- Arb ball arithmetic in which every step is certified supports `[Computation: …]` for the enclosed value. High-precision
+  floating point (mpmath, numpy float128) is not certification and stays `[numerical: …]`. Monte Carlo estimates stay
+  numerical, whatever the precision.
+- SageMath, Cadabra and Pint results are second implementations: they confirm a value computed elsewhere, and a
+  disagreement is a blocking finding until resolved.
+- mutmut reports a mutation score per script. Every surviving mutant is either killed by a new check or justified
+  (an equivalent mutant) in the release notes.
+
 **Figures**
 - Generated from the same formulas as the text. Axis labels and titles use the paper's notation.
 - Captions define every symbol, say pure vs mixed, and label grid/sample estimates as estimates.
@@ -194,6 +223,7 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] All numbers re-derived (§6).
 - [ ] All Lean files re-run clean; axiom sets standard; counts reported honestly (§7).
 - [ ] All Python checks re-run: PASS = total, FAIL = 0.
+- [ ] Falsification and certified numerics (§7): Z3, Hypothesis, Arb, SageMath, Cadabra, Pint, CrossHair and mutmut run wherever their trigger applies; findings resolved; non-applicable tools recorded with the reason.
 - [ ] The standard salvo (§7) passes: mypy and Pyright 0 errors; every script clean under beartype; jaxtyping on all array code; SymPy for exact identities; PhysLean bridge for every physics claim it covers, or "no counterpart" recorded.
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.

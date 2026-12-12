@@ -29,6 +29,21 @@ Author block: Sam Leizerman · LIOR Research Initiative · samleizerman@outlook.
 - Adding types must leave each script's output byte-identical to a saved baseline. Use private seeded RNGs, never the global one.
 - No blanket ignores or `Any`; a targeted ignore names its code and its reason. If a tool does not apply, record why.
 
+## Falsification and certified numerics (details in PAPER_STANDARD.md §7)
+| Tool | Run it on |
+|---|---|
+| Z3 | finite existence / non-existence / impossibility claims; small countermodels to conjectures |
+| Hypothesis | claims quantified over a family; keep every counterexample as an `@example` |
+| python-flint / Arb | every floating-point number or sign stated in the text (certified enclosures) |
+| SageMath | group orders, representations, homology, invariants, counts (second implementation) |
+| Cadabra | tensor-index identities |
+| Pint | formulas with physical units |
+| CrossHair | contracts on check-script helpers |
+| mutmut | every check script; surviving mutants are killed or justified |
+
+- Tags: Z3 on a named finite bound and Arb certified enclosures may support Computation; Hypothesis and high-precision
+  floats only numerical; Lean remains the authority for Lean tags. A disagreement between implementations is blocking.
+
 ## Bibliography
 - Every paper has a `.bib` file (IEEE numeric order of first citation), even when the PDF is not built by LaTeX.
 - `python3 docs/paper_standard/check_refs.py <paper>/references.bib` must report FAIL 0.
