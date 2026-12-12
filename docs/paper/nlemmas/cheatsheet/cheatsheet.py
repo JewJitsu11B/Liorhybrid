@@ -160,6 +160,22 @@ S.append(tbl([
     ["Bloch ball", "", "For 2×2 (qubit) states the allowed ζ fill a round ball; for 3×3 they do not.", "Prop 3.9"],
 ]))
 
+S.append(P("§3.2  Inertia and the light cone", "h"))
+S.append(tbl([
+    ["h ∈ GL(3,ℂ)", "general linear group", "Any invertible 3×3 complex matrix, acting by Ψ ↦ hΨ. Not unitary, so it can stretch as well as rotate.", "§3.2"],
+    ["G ↦ hGh†", "congruence", "How such an h changes a closure. Unlike conjugation by a unitary, it can change the trace and eigenvalues.", "§3.2"],
+    ["In(G) = (In<sub>+</sub>, In<sub>−</sub>, In<sub>0</sub>)", "inertia", "How many eigenvalues of G are positive, negative, zero.", "Def 3.11"],
+    ["Sylvester's law of inertia", "", "Congruence never changes In(G). Here In<sub>+</sub> is the deficit number N: deficits can be mixed and stretched, never removed.", "Prop 3.12"],
+    ["Ψ<sub>v</sub>, G<sub>v</sub> = diag(δ(v))", "diagonal carrier, its closure", "The cube corner v written as a diagonal matrix with a 1 for each missing goal.", "Def 3.11"],
+    ["rank strata", "", "The sets of semidefinite matrices of rank 0, 1, 2, 3: exactly the orbits of congruence; they match N = 0, 1, 2, 3.", "Prop 3.12"],
+    ["SL(2,ℂ)", "", "2×2 complex matrices of determinant 1. Acting by congruence on Herm(2) it is the Lorentz group (twice covered).", "Prop 3.13"],
+    ["ζ<sub>0</sub>; ζ<sub>1</sub>, ζ<sub>2</sub>, ζ<sub>3</sub>", "time; space", "Coordinates of a 2×2 Hermitian matrix; det G = ζ<sub>0</sub>² − |ζ|² is the Minkowski interval.", "Prop 3.13"],
+    ["light cone; null; timelike", "", "Semidefinite closures fill the cone ζ<sub>0</sub> ≥ |ζ|. Rank one = on its surface (null, like light): a dilemma row. Rank two = inside (timelike). 0 = the tip: resolved.", "Prop 3.13"],
+    ["α", "alpha, rapidity", "Size of the boost diag(e<super>α/2</super>, e<super>−α/2</super>); it adds 2α to the log-odds of the two Born weights.", "Prop 3.13"],
+    ["E<sub>6</sub>", "E six", "The exceptional Lie group that preserves the cubic determinant of 3×3 Hermitian octonionic matrices.", "Rem 3.14"],
+    ["β<sub>k</sub>; Hodge Laplacian", "Betti number", "Number of k-dimensional holes; the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma has exactly one hole, in degree n − 2.", "after Lemma 2.5"],
+]))
+
 S.append(P("§4  Partial satisfaction", "h"))
 S.append(tbl([
     ["z ∈ [0,1]<super>3</super>", "degrees of satisfaction", "z<sub>i</sub> = how far goal i is met, from 0 (not at all) to 1 (fully).", "§4"],
@@ -241,6 +257,8 @@ S.append(tbl([
     ["I = ê<sub>1</sub>ê<sub>2</sub>ê<sub>3</sub>", "pseudoscalar", "Central, I² = −1; on deficit sets it is complementation Z ↦ K ∖ Z.", "Prop 7.3"],
     ["△", "symmetric difference", "Z △ {i}: add i if missing, remove it if present.", "Prop 7.2"],
     ["Rel, Set; copairing", "", "The categories of relations and of sets; the map out of a disjoint union defined piece by piece.", "§7"],
+    ["½{a, b}; signature (3,3)", "split form", "The anticommutator as a bilinear form on the c<sub>i</sub>, c<sub>i</sub>†: three directions square to +1 (ê<sub>i</sub>), three to −1 (f<sub>i</sub>), in every orthogonal basis (Sylvester).", "Rem 7.5"],
+    ["Spin(3,3) ≅ SL(4,ℝ)", "", "The spin group of that form; it acts on the even and odd parts of Λ(ℝ<super>K</super>), 4 dimensions each.", "Rem 7.5"],
     ["Λ[F], I<sub>σ</sub>", "exterior face ring; its ideal", "Λ(ℝ<super>K</super>) with the non-achievable blades set to zero; I<sub>σ</sub> is the ideal they span.", "Rem 7.4"],
 ]))
 
@@ -271,6 +289,7 @@ S.append(tbl([
     ["Δ", "", "Simplex Δ<sub>K</sub>, triangle Δ² (§2–3); ordering advantage Δ<sub>i</sub> (Prop 5.9).", ""],
     ["∂", "", "Boundary ∂Δ<sub>K</sub> (§2); partial-map monoid M<super>∂</super> (§5); partial derivative ∂/∂z<sub>i</sub> (Prop 5.9).", ""],
     ["d, s", "", "d: simplex coordinate (Prop 3.5), payoff gap (Prop 2.11), coordinate in (s, d, 1) (Prop 4.2). s: regime (§5), coordinate in (s, d, 1).", ""],
+    ["h", "", "Group element in SU(3), U(ℓ) (as h′) or GL(3,ℂ) (§3.1–3.2); also a bound variable in Green's relation f ∼ h (§5).", ""],
     ["k, t", "", "k: exterior degree Λ<super>k</super> (Rem 3.4), level (Prop 8.4). t: diagonal unitary (Prop 3.5), translation (Rem 3.6), time (§4–5).", ""],
 ], head=("Letter", "", "Meanings", "")))
 
