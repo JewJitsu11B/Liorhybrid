@@ -1250,6 +1250,19 @@ S.append(P("<b>Open question.</b> Let <b>Sys</b> have objects (K, ℰ) with K fi
            "ord(ℒ ⊠ ℬ) ≥ ord(ℒ) + ord(ℬ) − 1 for all classes ℒ, ℬ that have critical members? The tensor product of Definition 2.9 is not one: by "
            "Proposition 2.10(a), for X, X′ ≠ ∅ the minimal non-achievable sets of σ ⊗ σ′ are those of σ and of σ′, so it creates no larger "
            "critical object."))
+S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were already on the table. Section 3 puts an SU(3) "
+           "representation in front of the reader, and an SU(3) representation invites the question of its colour singlets. "
+           "The singlet criterion runs through the centre ℤ/N<sub>c</sub>, so the size of a minimal neutral cluster is a "
+           "zero-sum problem, and the Davenport constant D(ℤ/N<sub>c</sub>) = N<sub>c</sub> arrives on its own. Leaving it "
+           "there would have meant ignoring a perfectly good theorem. What results is a complement to the main paper rather "
+           "than a digression. Critical infeasibility (Definition 2.2) asks how many constraints can fail jointly while every "
+           "proper subfamily succeeds; critical collective feasibility (Definition C.1) asks how many constituents can succeed "
+           "jointly while every nonempty proper subcluster fails. Each question has a sharp bound of its own kind. Helly's "
+           "theorem gives n ≤ dim E + 1 for convex constraints, attained by n half-spaces in ℝ<super>n−1</super> "
+           "(Theorem 2.16); the Davenport constant gives |K| ≤ N<sub>c</sub>, attained by N<sub>c</sub> quarks "
+           "(Proposition C.3). One bound is geometric, set by the dimension of the ambient space; the other is additive, set "
+           "by the order of the charge group. As Remark C.6 says, we claim no common mechanism; the open question above asks "
+           "for a common monoidal structure under which both bounds behave alike."))
 
 def footer(c, d):
     c.saveState(); c.setFont("Se", 7.5); c.setFillColor(INK2)
