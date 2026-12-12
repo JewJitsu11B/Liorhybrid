@@ -44,6 +44,11 @@ mathematical physics) who will reject ambiguity. Model layout: Ghani–Hedges–
    - Book: Author, *Title in Title Case*, ed. (Series, vol. n). City, State/Country: Publisher, Year.
    - Add a DOI wherever one exists. Abbreviate journal names as IEEE does (Invent. Math., Z. Phys., Amer. Econ. Rev.).
    - Run `check_refs.py` on the `.bib` and `.tex` files. It must report FAIL 0: every cited key exists, every entry has its type's required fields, and it prints the numbering in order of first citation.
+   - Every paper has a `.bib` file, whatever builds the PDF. A paper not built by LaTeX (e.g. reportlab) keeps its
+     `references.bib` next to the source, in printed order, and a checker confirms the two agree: same number of entries,
+     same order, matching year, DOI and title, citations [n] first appearing in the order 1, 2, 3, …, and every entry
+     cited. For the n-lemmas paper this is `tools/check_bib.py`; it must report FAIL 0, and `check_refs.py` must report
+     FAIL 0 on the `.bib`. Adding, removing or reordering a reference changes the `.bib` and the printed list together.
 6. **Appendix A: Formalisation and computation**: the protocol, a file table (theorems in file / theorems printed / result), the Lean ↔ text index map, and a "Not formalised" list.
 7. **Explainer boxes** (optional, encouraged): shaded boxes headed *In plain words: ‹topic›* placed right after the result they explain, labelled "informal; no claims". They connect the result to other fields (economics, computing, physics, chemistry, biology), and every analogy in them must be accurate (check facts and numbers as in §6). They never introduce a new claim, and the status legend says so.
 8. **Appendix B: Informal summary** (optional). Label it "makes no claims beyond the body". All informal, political or ELI15 material goes here or in the Introduction, never inside a definition or result.
@@ -192,7 +197,7 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] The standard salvo (§7) passes: mypy and Pyright 0 errors; every script clean under beartype; jaxtyping on all array code; SymPy for exact identities; PhysLean bridge for every physics claim it covers, or "no counterpart" recorded.
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.
-- [ ] Citations in IEEE numeric form (§2 item 5): `check_refs.py` reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.
+- [ ] Citations in IEEE numeric form (§2 item 5): a `.bib` file exists; `check_refs.py` reports FAIL 0 on it; for non-LaTeX builds the `.bib`-vs-printed-list checker reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.
 - [ ] No process language ("the agent found"), no temporary paths (/tmp/…), no model identifiers, no "For ‹person›" headings.
 - [ ] Explainer boxes labelled informal, placed after the result they explain, analogies fact-checked.
 - [ ] Politics, motivation and ELI15 material confined to the Introduction or the informal appendix. Empirical premises stated as "taken as given".

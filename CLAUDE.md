@@ -29,6 +29,12 @@ Author block: Sam Leizerman · LIOR Research Initiative · samleizerman@outlook.
 - Adding types must leave each script's output byte-identical to a saved baseline. Use private seeded RNGs, never the global one.
 - No blanket ignores or `Any`; a targeted ignore names its code and its reason. If a tool does not apply, record why.
 
+## Bibliography
+- Every paper has a `.bib` file (IEEE numeric order of first citation), even when the PDF is not built by LaTeX.
+- `python3 docs/paper_standard/check_refs.py <paper>/references.bib` must report FAIL 0.
+- For a reportlab paper, the `.bib` and the printed list must agree: for n-lemmas run
+  `python3 tools/check_bib.py` from `docs/paper/nlemmas` (FAIL 0). Change both together when references change.
+
 ## Review requests
 "Review" or "audit" means checking mathematical rigor and correctness against the standard. It never
 means copy-editing or style advice; do copy-editing only when explicitly asked.
