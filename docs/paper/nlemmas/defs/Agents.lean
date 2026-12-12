@@ -12,10 +12,10 @@ verbatim from `NLemma.lean` (docs/ is not a Lake library).
   agents, each constraining only its relation to the next one, is an n-lemma iff the twists sum
   to `1` in `ZMod 2` (Proposition 2.13).
 * `achievable_iff_nerve`: `J` is achievable iff the acceptance sets of the members of `J` meet
-  (Lemma 2.14).
+  (Lemma 2.15).
 * `helly_nlemma_bound`: with convex acceptance sets in a finite-dimensional real vector space `E`,
-  an n-lemma has `n ≤ finrank E + 1` (Theorem 2.15(a)); `halfσ_isNLemmaOf`, `halfσ_convex`,
-  `finrank_halfspace`: the bound is attained in `Fin d → ℝ` with `n = d + 1` (Theorem 2.15(b)).
+  an n-lemma has `n ≤ finrank E + 1` (Theorem 2.16(a)); `halfσ_isNLemmaOf`, `halfσ_convex`,
+  `finrank_halfspace`: the bound is attained in `Fin d → ℝ` with `n = d + 1` (Theorem 2.16(b)).
 -/
 
 open Finset
@@ -174,14 +174,14 @@ end Ring
 /-! ## The nerve and Helly's bound -/
 
 omit [Fintype X] [Fintype D] [DecidableEq D] in
-/-- Lemma 2.14: `J` is achievable iff the acceptance sets `{x | i ∈ σ x}`, `i ∈ J`, meet. -/
+/-- Lemma 2.15: `J` is achievable iff the acceptance sets `{x | i ∈ σ x}`, `i ∈ J`, meet. -/
 theorem achievable_iff_nerve (σ : X → Finset D) (J : Finset D) :
     Achievable σ J ↔ (⋂ i ∈ J, {x | i ∈ σ x}).Nonempty := by
   constructor
   · rintro ⟨x, hx⟩; exact ⟨x, Set.mem_iInter₂.2 fun i hi => hx hi⟩
   · rintro ⟨x, hx⟩; exact ⟨x, fun i hi => Set.mem_iInter₂.1 hx i hi⟩
 
-/-- Theorem 2.15(a): with convex acceptance sets in a finite-dimensional real vector space,
+/-- Theorem 2.16(a): with convex acceptance sets in a finite-dimensional real vector space,
     an n-lemma has at most `finrank E + 1` desiderata. -/
 theorem helly_nlemma_bound {E : Type} [AddCommGroup E] [Module ℝ E] [FiniteDimensional ℝ E]
     (σ : E → Finset D) (hconv : ∀ i, Convex ℝ {x | i ∈ σ x}) (h : IsNLemma σ) :

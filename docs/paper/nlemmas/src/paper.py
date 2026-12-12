@@ -154,7 +154,7 @@ S += li([
     "Proposition 2.10 (the tensor product of an n-lemma with any triple whose desiderata set is nonempty is not critically "
     "infeasible; in particular an n-lemma ⊗ n′-lemma is never an (n+n′)-lemma).",
     "Section 2.1, n agents: an n-lemma agrees with a fully satisfiable situation on every group of fewer than n "
-    "agents, so its achievable family is not the clique complex of any graph (Proposition 2.12); a ring of n agents, "
+    "agents (Proposition 2.12), so for n ≥ 3 its achievable family is not the clique complex of any graph; a ring of n agents, "
     "each constraining only its relation to the next, is an n-lemma iff its twists have odd sum, which is a frustrated "
     "plaquette (Proposition 2.13); and when outcomes form a real vector space E and each agent accepts a convex set, "
     "Helly's theorem gives n ≤ dim E + 1, with equality attained (Theorem 2.16).",
@@ -188,7 +188,8 @@ S.append(P("The basic datum (X, K, ⊨<sub>σ</sub>) of Definition 2.1 is nothin
            "achievable exactly when its extent, the set of alternatives satisfying every member of J, is nonempty. "
            "Definition 2.2 asks only about the shape of the achievable family, which is a simplicial complex on K: an "
            "n-lemma is the case in which that complex is the boundary of a simplex, a sphere of dimension n − 2. "
-           "Section 2 is the only part of the paper about general n. From Section 3 on we fix the poster's trilemma and ask, "
+           "Section 2 is the main part of the paper about general n; elsewhere, Proposition 3.13 concerns dilemmas and "
+           "the operator identities of Proposition 7.2 hold for every finite K. Otherwise, from Section 3 on we fix the poster's trilemma and ask, "
            "one structure at a time, whether the data force that structure or whether it has to be added: symmetry "
            "groups (Section 3), degrees of satisfaction (Section 4), one-way moves and their monoids and categories "
            "(Sections 5 and 6), and the algebra carried by the cube of deficit sets (Section 7). After Section 2 and "
@@ -348,8 +349,8 @@ S.append(env("Lemma", "2.15", "For i ∈ K let Acc<sub>i</sub> = {x ∈ X : i �
              "F<sub>σ</sub> is the nerve of the family (Acc<sub>i</sub>)<sub>i∈K</sub>, and by Lemma 2.5 (X, K, σ) is an "
              "n-lemma iff any n − 1 of the acceptance sets have a common point but all n do not.",
              tag=f"Lean: {M('achievable_iff_nerve')}"))
-S.append(P("Definitions 2.1 and 2.2 never use that X is finite (nor does their Lean form), and for Theorem 2.16 we drop "
-           "that assumption."))
+S.append(P("Definitions 2.1 and 2.2, the implication (a) ⇒ (b) of Lemma 2.5, Proposition 2.12 and Lemma 2.15 never use "
+           "that X is finite, and their Lean forms do not assume it; for Theorem 2.16 we drop that assumption."))
 S.append(env("Theorem", "2.16", "(Helly's bound.) Let E be a finite-dimensional real vector space, take X = E, and suppose "
              "every Acc<sub>i</sub> is convex. (a) If (E, K, σ) is an n-lemma, then n ≤ dim E + 1. (b) The bound is "
              "attained: for n ≥ 2, the n convex sets Acc<sub>i</sub> = {x ∈ ℝ<super>n−1</super> : x<sub>i</sub> ≥ 1} "
@@ -367,13 +368,16 @@ S.append(proof("(a) Helly's theorem [10] states that if finitely many convex sub
 S.append(P("Theorem 2.16 is a statement about compromise. If outcomes can be mixed, and an agent who accepts two outcomes "
            "accepts every mixture of them, then an n-agent n-lemma needs at least n − 1 independent directions in which to "
            "compromise. On a single left–right axis, where acceptance sets are intervals, the only n-lemmas are dilemmas: "
-           "three intervals that meet pairwise have a common point. Conversely, an n-lemma among n agents whose outcomes "
-           "form a space of dimension at most n − 2 must involve an acceptance set that is not convex. The ring of "
-           "Proposition 2.13 and Remark 2.14 shows the mechanism, and in Section 4 the reading of partial satisfaction "
-           "that preserves the poster's slogan is likewise the one that is not convex (Proposition 4.2(c))."))
+           "three intervals that meet pairwise have a common point. Equivalently (the contrapositive), an n-lemma among n agents "
+           "whose outcomes form a space of dimension at most n − 2 must involve an acceptance set that is not convex. "
+           "Convexity is essential here: without it there is no bound even on a line (Q4 in Section 9). Two analogies, not "
+           "consequences of Theorem 2.16: in Remark 2.14 the convex relaxation of the ring is resolved by a common point, and "
+           "in Section 4 the reading of partial satisfaction that preserves the poster's slogan is the one whose feasible set "
+           "is not convex (Proposition 4.2(c))."))
 S.append(eli('many agents, one impossibility', "Three friends choosing a restaurant: any two of them can agree on somewhere, but all three cannot. Proposition 2.12 says you cannot detect this by asking pairs, because every pair is happy. Proposition 2.13 is a party puzzle: seat people round a table, each wanting to wear a different colour from the person on their right, with only two colours available. With an even number of people it works; with an odd number it fails, yet it works as soon as any one person stops caring. Physicists call this frustration. Helly's theorem adds the geometric side: if choices can be blended and everyone's acceptable blends form a region without dents, then a three-way deadlock needs at least two independent issues to disagree about; on a single left–right scale, if every two people can agree, all three can."))
 S.append(P("3  The cube encoding and its symmetries", "h1"))
-S.append(P("Sections 3 to 7 study a single trilemma, the poster's, and ask in turn which familiar mathematical "
+S.append(P("Sections 3 to 7 mainly study a single trilemma, the poster's (Proposition 3.13 on dilemmas and Proposition 7.2 "
+           "for every finite K are the exceptions), and ask in turn which familiar mathematical "
            "structures it carries. The method is the same each time: state the structure, then check whether the "
            "poster's data force it or whether it has to be added by hand. This section begins with symmetry. Within the "
            "hyperoctahedral group of the cube, the symmetries that preserve the poster's rows are exactly the six "
@@ -712,7 +716,8 @@ S.append(P("A monoid of moves forgets where a move starts. A category keeps that
            "route: the sequence of moves it uses (<b>Path</b>), only whether a route exists (<b>Reach</b>), or the composite "
            "map it realises (<b>Act</b>). Comparing the one-state and two-state systems then becomes a question about one "
            "functor, the inclusion ι between categories of reachable states, and adjoints give a precise sense to the claim "
-           "that the two-state system contains something the one-state system cannot reach (Theorem 6.3)."))
+           "that, when the precondition is enforced, the two-state system contains something the one-state system cannot "
+           "reach; when it is ignored, the inclusion is an equivalence (Theorem 6.3)."))
 S.append(env("Definition", "6.1", "Fix a regime r. The objects of each category below are the 16 states of Ω. "
              "(a) The <i>free category</i> <b>Path</b><sub>r</sub> is the path category of the quiver with one arrow from o to "
              "the image of o under each move defined at o, including all six τ ∈ S<sub>3</sub>. (b) The <i>thin category</i> <b>Reach</b><sub>r</sub> "
@@ -773,8 +778,8 @@ S.append(P("The cube {0,1}<super>K</super> is also the basis of the exterior alg
            "Z corresponding to the basis vector e<sub>Z</sub>. This section uses that identification to write moves as "
            "linear operators: adding a desideratum to the deficit set, or removing it, becomes, up to sign, a creation or "
            "an annihilation operator, and the invertible bit flip becomes their sum. Those sums generate a Clifford algebra "
-           "(Proposition 7.3). The point for this paper is structural: the reversible symmetries of the cube are built from "
-           "irreversible, nilpotent pieces (Proposition 7.2)."))
+           "(Proposition 7.3). The point for this paper is structural: the bit flips, which are reversible symmetries of the "
+           "cube, are built from irreversible, nilpotent pieces (Proposition 7.2)."))
 S.append(P("Let K be finite and totally ordered (here S &lt; D &lt; H). The exterior algebra Λ(ℝ<super>K</super>) has basis "
            "e<sub>Z</sub>, Z ⊆ K, so its basis is the cube of deficit sets. We write [i = j] for the Kronecker symbol."))
 S.append(env("Definition", "7.1", "For i ∈ K let c<sub>i</sub><super>†</super> = e<sub>i</sub> ∧ (·) and c<sub>i</sub> = e<sub>i</sub> ⌋ (·) "
@@ -906,9 +911,7 @@ S.append(P("Definition 2.2 makes 'n-lemma' a property of a satisfaction map: the
            "when v<sub>i</sub> = 0."))
 S.append(P("Open questions.", "h2"))
 S += li([
-    "Theorem 2.16 bounds n-lemmas with convex acceptance sets. Which bound replaces n ≤ dim E + 1 when acceptance sets "
-    "are only assumed to be, for instance, unions of at most two convex sets, or to have vanishing homology as in "
-    "topological versions of Helly's theorem [10]?",
+
     "<b>Q1.</b> View finite symmetric games as closed open games [20]. Is there a symmetric monoidal category [21] of "
     "triples (X, K, σ), with the tensor product of Definition 2.9, through which (A, u) ↦ (A, {eff, safe}, σ<sub>u</sub>) is "
     "functorial? Equality with the tensor product is impossible, since a game's triple has |K| = 2 and a tensor product of two "
@@ -919,6 +922,13 @@ S += li([
     "a free completion adding a top element to σ(X)?",
     "<b>Q3.</b> Is there a three-element set K of predicates on symmetric games, invariant under positive affine changes "
     "of payoff, for which the weakest-link game is a 3-lemma? By Proposition 8.3(b) such a K cannot contain both eff and safe.",
+    "<b>Q4.</b> Without convexity Theorem 2.16 has no analogue. In E = ℝ let Acc<sub>1</sub> = [1.6, ∞), "
+    "Acc<sub>k</sub> = (−∞, k − 0.6] ∪ [k + 0.6, ∞) for 1 &lt; k &lt; n, and Acc<sub>n</sub> = (−∞, n − 0.6]. Their "
+    "complements are open intervals that cover ℝ in a chain, each meeting only its neighbours, so all n acceptance sets "
+    "have no common point, while dropping any one agent leaves a common point. This is an n-lemma in ℝ for every n ≥ 2, "
+    "with each acceptance set a union of at most two convex sets [Computation: agents_check.py, n ≤ 8]. Which conditions "
+    "between convexity and none restore a bound in terms of dim E, for example a bound on the number of convex pieces of "
+    "every intersection of acceptance sets? Topological versions of Helly's theorem [10] are the natural starting point.",
 ])
 
 # ============================================================ references
@@ -1016,7 +1026,7 @@ S.append(table([
     ["su3/inertia_check.py", "inertia of diagonal closures and its congruence invariance, rank strata, positive diagonal "
      "action on faces, light cone, SL(2,ℂ), boosts and log-odds, Herm(3) cubic, signature (3,3), Klein correspondence (wedge pairing)", "PASS 1844 / FAIL 0"],
     ["defs/agents_check.py", "Proposition 2.13 for n ≤ 7 and all twists; blindness and the clique complex; the nerve on random data; "
-     "Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ)", "PASS 6269 / FAIL 0"],
+     "Proposition 2.12 on random n-lemmas against random resolved data; Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ); the interval-chain n-lemmas of Q4 for n ≤ 8", "PASS 6918 / FAIL 0"],
     ["hodge_check.py", "Betti numbers and Hodge Laplacian kernels of ∂Δ<sub>K</sub> and Δ<sub>K</sub> for n ≤ 6; the harmonic circulation of the trilemma (exact)", "PASS 12 / FAIL 0"],
     ["partial_check.py", "val(𝒞), val(𝒰), val(ℳ); maximal elements of ℳ (grid)", "PASS 4 / FAIL 0"],
     ["games/check_games.py", "payoff tables, thresholds, exact minimum 4/3 (KKT), m-player expectation for m ≤ 7", "PASS 30 / FAIL 0"],

@@ -1,7 +1,7 @@
 """Independent exact checks for Section 2.1 (n-agent n-lemmas).
 
-Ring (Prop 2.13), lower-order blindness and the flag complex (Prop 2.12), the nerve (Lemma 2.14),
-Helly's bound and its sharpness (Theorem 2.15). Exact arithmetic only (integers, Fractions,
+Ring (Prop 2.13), lower-order blindness and the flag complex (Prop 2.12), the nerve (Lemma 2.15),
+Helly's bound and its sharpness (Theorem 2.16), and the interval-chain n-lemmas of Q4. Exact arithmetic only (integers, Fractions,
 Fourier-Motzkin elimination). Prints PASS/FAIL counts.
 """
 from fractions import Fraction as Fr
@@ -42,7 +42,7 @@ for n in range(2, 8):
             if n >= 3:  # flag complex of the 1-skeleton is the full simplex, which contains K
                 check(all(frozenset(p) in F for p in combinations(K, 2)) and full not in F, f"not flag n={n}")
 
-# ---- Nerve (Lemma 2.14) on random data, including J = empty and X = empty
+# ---- Nerve (Lemma 2.15) on random data, including J = empty and X = empty
 rng = random.Random(20261212)
 for trial in range(400):
     nK = rng.randint(1, 4); nX = rng.randint(0, 5); K = list(range(nK)); X = list(range(nX))
@@ -70,7 +70,7 @@ def feasible(cons, nv):
 
 def sat(a, b, x): return sum(Fr(p) * q for p, q in zip(a, x)) <= b
 
-# ---- Sharpness (Theorem 2.15(b)): d + 1 half-spaces in R^d
+# ---- Sharpness (Theorem 2.16(b)): d + 1 half-spaces in R^d
 for d in range(1, 7):
     H = [([(-1 if k == j else 0) for k in range(d)], -1) for j in range(d)]  # x_j >= 1
     H.append(([1] * d, d - 1))                                              # sum <= d - 1
@@ -86,7 +86,7 @@ for d in range(1, 7):
     if d <= 4:
         check(not feasible(H, d), f"half d={d} FM infeasible")
 
-# ---- Helly's bound (Theorem 2.15(a)) on random half-space families in R^1 and R^2
+# ---- Helly's bound (Theorem 2.16(a)) on random half-space families in R^1 and R^2
 nontriv = {1: 0, 2: 0}; found_sharp = {1: 0, 2: 0}
 for dim in (1, 2):
     for trial in range(3000):
@@ -101,5 +101,36 @@ for dim in (1, 2):
             nontriv[dim] += 1
             check(allf, f"Helly dim={dim} n={n}")
 check(found_sharp[1] > 0 and found_sharp[2] > 0, "random n-lemmas with n = dim + 1 occur")
+
+# ---- Blindness (Proposition 2.12) on random n-lemmas against random resolved data
+for trial in range(300):
+    n = rng.randint(2, 5); K = list(range(n)); full = frozenset(K)
+    # random n-lemma: every coatom attained, plus random proper subsets
+    S = [full - {i} for i in K] + [frozenset(i for i in K if rng.random() < 0.5) - {rng.choice(K)} for _ in range(rng.randint(0, 4))]
+    S2 = [frozenset(i for i in K if rng.random() < 0.5) for _ in range(rng.randint(0, 4))] + [full]
+    rng.shuffle(S2)
+    F1 = family(range(len(S)), K, lambda x: set(S[x])); F2 = family(range(len(S2)), K, lambda x: set(S2[x]))
+    check(is_nlemma(range(len(S)), K, lambda x: set(S[x])), f"random n-lemma {trial}")
+    check(all((frozenset(J) in F1) == (frozenset(J) in F2) for r in range(n) for J in combinations(K, r)), f"blind random {trial}")
+
+# ---- Q4: complements of an interval chain covering R give an n-lemma in R for every n
+def acc_chain(n):
+    """Acceptance sets as lists of closed pieces (lo, hi), None = infinite."""
+    A = [[(Fr(16, 10), None)]]
+    for k in range(2, n):
+        A.append([(None, k - Fr(6, 10)), (k + Fr(6, 10), None)])
+    A.append([(None, n - Fr(6, 10))])
+    return A
+def inside(x, pieces):
+    return any((lo is None or lo <= x) and (hi is None or x <= hi) for lo, hi in pieces)
+def common_point(fam):
+    cands = {Fr(0)} | {e for P in fam for lo, hi in P for e in (lo, hi) if e is not None}
+    return any(all(inside(x, P) for P in fam) for x in cands)
+for n in range(2, 9):
+    A = acc_chain(n)
+    check(len(A) == n and all(len(P) <= 2 for P in A), f"chain shape n={n}")
+    check(not common_point(A), f"chain all n={n}")
+    for j in range(n):
+        check(common_point([A[i] for i in range(n) if i != j]), f"chain drop {j} n={n}")
 print("Helly hypothesis met (n >= dim+2):", nontriv, " random sharp n-lemmas found:", found_sharp)
 print(f"PASS {PASS} / FAIL {FAIL}")
