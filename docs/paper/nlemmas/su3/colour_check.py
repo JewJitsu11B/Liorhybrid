@@ -64,8 +64,8 @@ for N in range(2, 6):
 check(singlets(3, 6, 0) == 5, "SU(3) fund^6 has 5 singlets")
 # C.3: quarks and antiquarks, singlet iff a = b mod N
 for N in (2, 3, 4):
-    for a in range(0, 8 - N + 1 if N > 2 else 7):
-        for b in range(0, 8 - N + 1 if N > 2 else 7):
+    for a in range(0, 8):
+        for b in range(0, 8):
             if a + b > 7: continue
             m = singlets(N, a, b)
             check((m > 0) == ((a - b) % N == 0), f"SU({N}) {a} quarks {b} antiquarks: {m}")

@@ -7,7 +7,7 @@ import Mathlib
   SU(N) there is no nonzero invariant k-linear form unless `N ∣ k`; at `k = N` the determinant is
   one (Proposition C.2).
 * `CritFeasible`, `critFeasible_classify`, `critFeasible_card_le`, `critFeasible_pair`,
-  `critFeasible_all_one`, `critFeasible_all_neg_one`: minimal neutral clusters of charges `±1` in
+  `critFeasible_const`: minimal neutral clusters of charges `±1` in
   `ZMod N` are a pair `{1, -1}`, or `N` copies of `1`, or `N` copies of `-1` (Proposition C.3).
 * `exch_eigen_eq`, `exch_pairwise_all`, `exch_not_nlemma`: two exact exchange-parity constraints
   for distinct transpositions of three slots are compatible only with equal signs, and pairwise

@@ -304,13 +304,13 @@ S.append(P("Appendix C  A walkabout through colour (exploratory)", "h"))
 S.append(tbl([
     ["N<sub>c</sub>", "number of colours", "N<sub>c</sub> ≥ 2; SU(N<sub>c</sub>) acts on ℂ<super>N<sub>c</sub></super>. Quark colour has N<sub>c</sub> = 3. (Not N, which is the deficit number.)", "App C"],
     ["<b>N</b><sub>c</sub>, <b>N</b><sub>c</sub>*; <b>3</b>, <b>8</b>, …", "fundamental, its dual; irreps by dimension", "A quark carries <b>N</b><sub>c</sub>, an antiquark <b>N</b><sub>c</sub>*. <b>3</b> ⊗ <b>3</b> ⊗ <b>3</b> = <b>1</b> ⊕ <b>8</b> ⊕ <b>8</b> ⊕ <b>10</b>.", "Prop C.2"],
-    ["ε, ⟨ε|", "Levi-Civita symbol; the singlet", "ε<sub>ijk</sub> = sign of the permutation (i, j, k); ⟨ε| = (1/√6) Σ ε<sub>ijk</sub>⟨ijk|, the colour-neutral three-quark state.", "Prop C.2, C.5"],
+    ["ε; ε̂", "Levi-Civita symbol; the singlet", "ε<sub>ijk</sub> = sign of the permutation (i, j, k); ε̂ = ε/√6, the normalised colour-neutral three-quark state.", "Prop C.2, C.5"],
     ["ℛ", "script R, realisable sets", "Any family of subsets of K, not necessarily closed under taking subsets.", "Def C.1"],
     ["critically collectively feasible", "", "K ∈ ℛ but no nonempty proper subset is: the whole succeeds, every part fails. The mirror image of an n-lemma.", "Def C.1"],
     ["ch(i); k<sub>+</sub>, k<sub>−</sub>", "centre charge; numbers of quarks and antiquarks", "ch = 1 for a quark, −1 for an antiquark, in ℤ/N<sub>c</sub>. A singlet exists iff k<sub>+</sub> ≡ k<sub>−</sub> mod N<sub>c</sub>. Minimal neutral clusters: a quark–antiquark pair, N<sub>c</sub> quarks, N<sub>c</sub> antiquarks.", "Prop C.3"],
     ["Davenport constant", "", "Longest minimal zero-sum sequence in a group; for ℤ/N<sub>c</sub> it is N<sub>c</sub>. The colour counterpart of Helly's bound.", "after Prop C.3, Rem C.6"],
-    ["symmetric / antisymmetric constraint", "exchange parity", "A slot swap τ acts on ψ by +1 or −1. Two swaps can share ψ only with equal signs; pairwise compatible ⇒ all compatible, so never an n-lemma for n ≥ 3.", "Prop C.4"],
-    ["Ψ<sub>•j</sub>; det G", "column j; squared volume", "det(ΨΨ†) = |det Ψ|² = 6|⟨ε|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|². Rank G is not particle number.", "Prop C.5"],
+    ["symmetric / antisymmetric constraint", "exchange parity", "A slot swap τ acts on a vector x by +1 or −1. Two swaps can share x only with equal signs; pairwise compatible ⇒ all compatible, so never an n-lemma for n ≥ 3.", "Prop C.4"],
+    ["Ψ<sub>•j</sub>; det G", "column j; squared volume", "det(ΨΨ†) = |det Ψ|² = 6|⟨ε̂|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|². Rank G is not particle number.", "Prop C.5"],
 ]))
 
 S.append(P("One symbol, one meaning", "h"))
