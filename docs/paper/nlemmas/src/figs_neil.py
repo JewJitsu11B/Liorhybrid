@@ -24,7 +24,7 @@ def op(i,kind):
     return M
 # Fig: 8x8 matrices for i = S
 fig,axs=plt.subplots(1,3,figsize=(9.4,3.4))
-for ax,(M,t,col) in zip(axs,[(op(0,"cd"),"c_S† = e_S ∧ ·   (sacrifice S)",ORANGE),(op(0,"c"),"c_S = e_S ⌋ ·   (resolve S)",BLUE),(op(0,"e"),"e_S = c_S† + c_S   (geometric)",AQUA)]):
+for ax,(M,t,col) in zip(axs,[(op(0,"cd"),"c_S† = e_S ∧ ·   (sacrifice S)",ORANGE),(op(0,"c"),"c_S = e_S ⌋ ·   (resolve S)",BLUE),(op(0,"e"),"ê_S = c_S† + c_S   (geometric)",AQUA)]):
     ax.set_xlim(-0.5,7.5); ax.set_ylim(7.5,-0.5); ax.set_aspect("equal")
     for k in range(9):
         ax.axhline(k-0.5,color="#eeeeee",lw=0.6); ax.axvline(k-0.5,color="#eeeeee",lw=0.6)
@@ -63,6 +63,6 @@ ax.plot([],[],color=ORANGE,lw=2,label="c_S†: sacrifice S (defined iff S ∉ Z)
 ax.plot([],[],color=BLUE,lw=2,label="c_S: resolve S (defined iff S ∈ Z)")
 ax.legend(loc="upper left",fontsize=7.5,frameon=False,bbox_to_anchor=(-0.02,1.08))
 ax.set_xlim(-2.4,4.6); ax.set_ylim(-0.6,4.3); ax.axis("off")
-ax.set_title("Deficit lattice: e_S = copairing of c_S† and c_S over {Z ∌ S} ⊔ {Z ∋ S}",fontsize=9,fontweight="bold",color=INK,y=1.06)
+ax.set_title("Deficit lattice: ê_S = copairing of c_S† and c_S over {Z ∌ S} ⊔ {Z ∋ S}",fontsize=9,fontweight="bold",color=INK,y=1.06)
 fig.savefig(f"{OUT}/n_hasse.png",bbox_inches="tight",facecolor="white"); plt.close(fig)
 print("ok")

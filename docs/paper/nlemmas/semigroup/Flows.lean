@@ -247,7 +247,7 @@ lemma hasFDerivAt_xiRfree (κ : ℝ) (p : E) :
   · exact ((hasFDerivAt_apply (𝕜 := ℝ) (2 : Fin 4) p).const_sub 1).const_mul κ
   · exact ((hasFDerivAt_apply (𝕜 := ℝ) (3 : Fin 4) p).const_sub 1).const_mul κ
 
-/-- **Prop 5.9, Lie bracket.** `[ξ_P, ξ_R] = βκθ Σ y_i ∂_{z_i}` (guard enforced). -/
+/-- **Prop 5.9, Lie bracket.** `[ξ_pre, ξ_res] = βκθ(0, y₁, y₂, y₃)` in coordinates `(θ, z₁, z₂, z₃)` (guard enforced). -/
 theorem lieBracket_P_R (κ β : ℝ) (p : E) :
     VectorField.lieBracket ℝ (xiP β) (xiR κ) p =
       ![0, β * κ * p 0 * (1 - p 1), β * κ * p 0 * (1 - p 2), β * κ * p 0 * (1 - p 3)] := by
