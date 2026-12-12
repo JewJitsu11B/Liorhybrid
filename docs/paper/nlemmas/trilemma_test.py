@@ -140,3 +140,67 @@ print(f"translation by (1,0,0) maps row 1 to (1,1,1) : {key(start + [1,0,0]) == 
 # P7: mixed: H binary threshold (no partial crimes), S,D partial, convex budget
 print("Mixed (H binary, S and D partial, budget S+D+H <= 2):")
 print(f"  with H=1: S+D <= 1, best guaranteed max(min(S,D)) = 1/2;  (1,1,1) feasible? {inC(np.ones(3))}")
+
+# ---------------------------------------------------------------- checks of the values the paper cites
+import sys
+from fractions import Fraction
+from scipy.optimize import linprog
+
+ok_n: int = 0
+bad_n: int = 0
+
+
+def chk(name: str, cond: Truth) -> None:
+    global ok_n, bad_n
+    c_ = bool(cond)
+    print(("PASS " if c_ else "FAIL ") + name)
+    ok_n += c_
+    bad_n += not c_
+
+
+def best_level(A_ub: list[list[float]], b_ub: list[float], fixed: dict[int, float]) -> float:
+    """max t subject to x_i >= t, 0 <= x <= 1, A_ub x <= b_ub, x_i = fixed[i]; variables (x0, x1, x2, t)."""
+    A = [row + [0.0] for row in A_ub] + [[-(1.0 if j == i else 0.0) for j in range(3)] + [1.0] for i in range(3)]
+    b = b_ub + [0.0, 0.0, 0.0]
+    bounds = [(fixed[i], fixed[i]) if i in fixed else (0.0, 1.0) for i in range(3)] + [(None, None)]
+    res = linprog([0, 0, 0, -1.0], A_ub=A, b_ub=b, bounds=bounds, method="highs")
+    assert res.status == 0
+    return float(-res.fun)
+
+
+perms_only = {(p, (0, 0, 0)) for p in itertools.permutations(range(3))}
+chk("|B3| = 48", len(B3) == 48)
+chk("stabiliser of the poster rows = the 6 coordinate permutations (no bit flips)", set(stabF) == perms_only)
+chk("stabiliser of the deficit number N = the same 6 permutations", set(stabN) == perms_only)
+chk("stabiliser of 'N >= 1' = the same 6 permutations", set(stabB) == perms_only)
+chk("18 elements send some row to (1,1,1), and every one contains a bit flip", len(resolvers) == 18 and all(any(g[1]) for g in resolvers))
+chk("no set/clear move is invertible on the cube", not any(inj.values()))
+chk("the non-commuting pairs are exactly (set_i, clr_i)", noncomm == [("set0", "clr0"), ("set1", "clr1"), ("set2", "clr2")])
+chk("extension C: (1,1,1) infeasible, barycenter (2/3,2/3,2/3) feasible", (not inC(np.ones(3))) and inC(bary))
+chk("extension U: (1,1,1) and the barycenter infeasible", (not inU(np.ones(3))) and (not inU(bary)))
+chk("extension C: best guaranteed level max min(S,D,H) = 2/3 (LP)", abs(best_level([[1.0, 1.0, 1.0]], [2.0], {}) - 2 / 3) < 1e-9)
+chk("extension U: best guaranteed level = 0 (LP with each coordinate forced to 0)",
+    max(abs(best_level([], [], {i: 0.0})) for i in range(3)) < 1e-9)
+chk("mixed, H = 1: best guaranteed max min(S,D) = 1/2 (LP)", abs(best_level([[1.0, 1.0, 1.0]], [2.0], {2: 1.0}) - 1 / 2) < 1e-9)
+chk("polytope C has exactly 6 affine symmetries", count == 6)
+chk("Markov flow exp(+tQ) is stochastic", bool(np.all(fwd >= -1e-12)) and bool(np.allclose(fwd.sum(0), 1)))
+chk("its inverse exp(-tQ) has a negative entry", bwd.min() < -1e-12)
+chk("SO(3), linear encoding: every sampled orbit point leaves the simplex", lin_out == K)
+chk("SO(3) d = δ² and SU(3) d = |δ|² stay in the simplex", all(bool(np.all(d >= 0)) and bool(np.allclose(d.sum(1), 1)) for d in (dq_so, dq_su)))
+chk("Bargmann phase of real triples lies in {0, π}", bool(np.all(np.minimum(np.abs(br), np.abs(np.pi - np.abs(br))) < 1e-6)))
+chk("Bargmann phase of complex triples takes many values (> 100 distinct to 2 d.p.)", len(set(np.round(bc, 2))) > 100)
+
+
+def stay_prob(s: Fraction) -> Fraction:
+    """P(s + x in [0,1]) for x uniform on [-1,1]: length of [-s, 1-s] ∩ [-1, 1], divided by 2."""
+    lo, hi = max(-s, Fraction(-1)), min(1 - s, Fraction(1))
+    return max(hi - lo, Fraction(0)) / 2
+
+
+leave = 1 - stay_prob(Fraction(0)) * stay_prob(Fraction(1)) * stay_prob(Fraction(1))
+chk("SE(3): exactly 7/8 of translations in [-1,1]^3 move rho_1 = (0,1,1) out of the cube (exact)", leave == Fraction(7, 8))
+mc = float(np.mean([not np.all((start + x >= 0) & (start + x <= 1)) for x in t]))
+chk("SE(3): Monte Carlo share within 4 standard errors of 7/8", abs(mc - 7 / 8) < 4 * (7 / 8 * 1 / 8 / K) ** 0.5)
+chk("translation by (1,0,0) maps row 1 to (1,1,1)", key(start + [1, 0, 0]) == TOP)
+print(f"PASS {ok_n} / FAIL {bad_n}")
+sys.exit(1 if bad_n else 0)

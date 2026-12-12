@@ -281,7 +281,18 @@ theorem card_E_eq (γ : Bool) : Nat.card (E γ) = Nat.card (ES γ) := by
 '''
 
 
+PAPER_ORDERS: dict[int, int] = {0: 381, 1: 391}   # Table of Section 6: one-state orders, guard ignored / enforced
+
+
 def main() -> None:
+    ok = bad = 0
+
+    def chk(name: str, cond: bool) -> None:
+        nonlocal ok, bad
+        print(("PASS " if cond else "FAIL ") + name)
+        ok += cond
+        bad += not cond
+
     out = HEADER + core_moncert() + SETUP
     tail: list[str] = []
     expect: dict[str, tuple[int, int]] = {}
@@ -292,7 +303,8 @@ def main() -> None:
         D1 = build(g1, 32)
         DE = build(gp, 64)
         print(f"grd={grd}: |M1|={D1['N']} |E|={DE['N']} diff={DE['N'] - D1['N']}")
-        assert DE["N"] - D1["N"] == 87
+        chk(f"grd={grd}: |Pair| - |M1| = 87 (Proposition 6.5)", DE["N"] - D1["N"] == 87)
+        chk(f"grd={grd}: |M1| = {PAPER_ORDERS[grd]} (one-state order in the Section 6 table)", D1["N"] == PAPER_ORDERS[grd])
         expect[nm] = (D1["N"], DE["N"])
         out += f"/-! ### Guard {'ignored' if grd == 0 else 'enforced'}: certificate data -/\n\n"
         out += section(f"m{nm}", D1, f"certificate for `M̃(1,{'false' if grd == 0 else 'true'})∂`")
@@ -353,9 +365,16 @@ end ClashCount
 #print axioms ClashCount.card_E_Enf
 #print axioms ClashCount.card_E_sub_card_MP
 """
-    with open(os.path.join(HERE, "ClashCount.lean"), "w", encoding="utf-8") as fh:
+    path = os.path.join(HERE, "ClashCount.lean")
+    with open(path, encoding="utf-8") as fh:
+        before = fh.read()
+    chk("regenerated ClashCount.lean is identical to the committed file", out == before)
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(out)
     print("written", expect)
+    print(f"PASS {ok} / FAIL {bad}")
+    if bad:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
