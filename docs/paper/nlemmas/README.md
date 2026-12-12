@@ -45,5 +45,5 @@ Python: run `python3 <script>`. Each script prints `PASS=n FAIL=0`.
 - The same applies to the imagined dialogue that opens and closes Appendix Oy (semi-satirical), placed there at the author's
   explicit instruction; its numbered statements are exact and labelled like those of the body.
 - Page 42 ("Don't panic. Grab a towel.") is added after Appendix Oy at the author's explicit instruction. It makes no
-  mathematical claim. The phrase is attributed to D. Adams [26]; the thumbs-up is an original drawing (class Thumb in
-  src/paper.py), not the book's artwork.
+  mathematical claim. The phrase is attributed to D. Adams [26]. It is set in Comic Neue
+  (src/fonts/, SIL Open Font License 1.1, licence in src/fonts/OFL.txt).

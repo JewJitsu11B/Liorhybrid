@@ -1351,36 +1351,16 @@ S.append(P('Nash: “Asks whether the equilibrium is kosher.”', "epi"))
 S.append(P('Harsanyi: “We haven’t even specified the payoff function.”', "epi"))
 S.append(P('Nash: “Put that in Appendix Oy.”', "epi"))
 
-from reportlab.platypus import Flowable as _Flowable
-class Thumb(_Flowable):
-    """An original thumbs-up hand, drawn with plain paths."""
-    def __init__(self, w=1.3 * inch, h=1.7 * inch): super().__init__(); self.width, self.height = w, h
-    def draw(self):
-        c = self.canv; c.saveState(); c.setStrokeColor(INK); c.setLineWidth(1.6); c.setFillColor(colors.HexColor("#f3d9b1"))
-        u = self.width / 10.0
-        c.translate(0.6 * u, 0.0); c.rotate(8)                                        # slight tilt
-        p = c.beginPath()                                                              # thumb, flush with the left edge
-        p.moveTo(1.6 * u, 5.0 * u); p.lineTo(1.6 * u, 10.2 * u)
-        p.curveTo(1.6 * u, 11.6 * u, 4.0 * u, 11.6 * u, 4.0 * u, 10.2 * u)
-        p.lineTo(4.2 * u, 7.0 * u); p.lineTo(5.2 * u, 6.2 * u); p.close()
-        c.drawPath(p, stroke=1, fill=1)
-        c.roundRect(1.6 * u, 0.4 * u, 4.4 * u, 6.0 * u, 1.0 * u, stroke=1, fill=1)      # palm
-        for k in range(4):                                                             # four curled fingers, stacked
-            c.roundRect(4.2 * u, 0.4 * u + k * 1.45 * u, 3.6 * u, 1.45 * u, 0.7 * u, stroke=1, fill=1)
-        c.setFillColor(colors.HexColor("#1f6f43")); c.setStrokeColor(colors.HexColor("#1f6f43"))
-        c.roundRect(0.2 * u, 0.4 * u, 1.4 * u, 6.0 * u, 0.4 * u, stroke=1, fill=1)      # cuff
-        c.restoreState()
-
-st["dp"] = ParagraphStyle("dp", fontName="SeB", fontSize=34, leading=40, alignment=TA_CENTER, textColor=INK)
-st["dp2"] = ParagraphStyle("dp2", fontName="Se", fontSize=16, leading=20, alignment=TA_CENTER, textColor=INK)
+pdfmetrics.registerFont(TTFont("Comic", os.path.join(D, "fonts", "ComicNeue-Regular.ttf")))
+pdfmetrics.registerFont(TTFont("ComicB", os.path.join(D, "fonts", "ComicNeue-Bold.ttf")))
+st["dp"] = ParagraphStyle("dp", fontName="ComicB", fontSize=34, leading=40, alignment=TA_CENTER, textColor=INK)
+st["dp2"] = ParagraphStyle("dp2", fontName="Comic", fontSize=16, leading=20, alignment=TA_CENTER, textColor=INK)
 st["dp3"] = ParagraphStyle("dp3", fontName="Se", fontSize=9.5, leading=12, alignment=TA_CENTER, textColor=INK2)
 S.append(PageBreak())
 S.append(Spacer(1, 2.2 * inch))
-S.append(P("<font size=34><b>DON’T PANIC</b></font>", "dp"))
+S.append(P("DON’T PANIC", "dp"))
 S.append(Spacer(1, 0.25 * inch))
-S.append(P("<font size=16>Grab a towel.</font>", "dp2"))
-S.append(Spacer(1, 0.45 * inch))
-S.append(Table([[Thumb()]], colWidths=[1.6 * inch], style=[("ALIGN", (0, 0), (-1, -1), "CENTER")]))
+S.append(P("Grab a towel.", "dp2"))
 S.append(Spacer(1, 0.45 * inch))
 S.append(P("After D. Adams [26].", "dp3"))
 
