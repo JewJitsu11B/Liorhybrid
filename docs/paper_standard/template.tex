@@ -103,17 +103,14 @@ The following are equivalent: (a) \dots; (b) \dots; (c) \dots
 % Well-posed: names its objects and morphisms; not trivially true or false; not answered above.
 \end{question}
 
-\begin{thebibliography}{GHWZ18}
-\bibitem[GHWZ18]{GHWZ18} N.~Ghani, J.~Hedges, V.~Winschel, P.~Zahn, \emph{Compositional game theory},
-  Proc.\ 33rd ACM/IEEE Symposium on Logic in Computer Science (LICS 2018), 472--481.
-\bibitem[MU21]{MU21} L.~de~Moura, S.~Ullrich, \emph{The Lean~4 theorem prover and programming language},
-  Proc.\ CADE-28 (2021), 625--635.
-\bibitem[mathlib20]{mathlib20} The mathlib Community, \emph{The Lean mathematical library}, Proc.\ CPP 2020, 367--381.
-\end{thebibliography}
+% AMS alphabetic citations (PAPER_STANDARD.md, Section 2 item 5). Labels are generated, never hand-written;
+% verify with check_labels.py.
+\bibliographystyle{amsalpha}
+\bibliography{references}
 
 \appendix
 \section{Formalisation and computation}\label{app:formal}
-Protocol: Lean~4 (v4.35.0) with Mathlib; no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or added axioms;
+Protocol: Lean~4 (v4.35.0) \cite{dMU21} with Mathlib \cite{mC20}; no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or added axioms;
 \texttt{\#print axioms} $\subseteq\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$ for every cited
 declaration. Python checks print \texttt{PASS}/\texttt{FAIL} counts.
 
