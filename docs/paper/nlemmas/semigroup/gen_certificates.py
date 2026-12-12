@@ -291,12 +291,6 @@ class Layout:
         self.fields[name] = (self.off, w)
         self.off += w * count
 
-    def get(self, rec, name, k=None):
-        o, w = self.fields[name]
-        if k is not None:
-            o += w * k
-        return rec + (f" >>> {o}" if o else "") , (1 << w) - 1
-
 
 def acc(pfx, lay, name, arg="i", k=None):
     o, w = lay.fields[name]
