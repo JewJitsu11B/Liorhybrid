@@ -13,13 +13,17 @@ PASS = 0
 FAIL = 0
 
 
-def check(name: str, cond: bool) -> None:
+SEEN: set[tuple[str, str]] = set()  # (check family, its parameters), for the loop-coverage checks at the end
+
+
+def check(name: str, cond: bool, params: str = "") -> None:
     global PASS, FAIL
+    SEEN.add((name, params))
     if cond:
         PASS += 1
     else:
         FAIL += 1
-        print("FAIL:", name)
+        print("FAIL:", name, params)
 
 
 STATES: list[State] = [tuple(t) for t in itertools.product((0, 1), repeat=4)]  # (S,D,H,g)
@@ -101,6 +105,7 @@ REACH: dict[Regime, dict[State, set[State]]] = {r: reach_sets(r) for r in REGIME
 
 
 def le(r: Regime, x: State, y: State) -> bool:
+    assert r in REACH and x in REACH[r] and y in REACH[r], f"le: unknown regime or state {r} {x} {y}"
     return y in REACH[r][x]
 
 
@@ -125,11 +130,11 @@ for grd in (0, 1):
     for g in (0, 1):
         for x in rows(g):
             for gp in (0, 1):
-                check("one-state empty", not le((1, grd), x, top(gp)))
-            check("two-state nonempty", le((0, grd), x, top(0)))
-            check("guarded top1 unreachable", not le((0, 1), x, top(1)))
+                check("one-state empty", not le((1, grd), x, top(gp)), f"grd={grd} x={x} top={top(gp)}")
+            check("two-state nonempty", le((0, grd), x, top(0)), f"grd={grd} x={x}")
+            check("guarded top1 unreachable", not le((0, 1), x, top(1)), f"grd={grd} x={x}")
 for x in rows(1):
-    check("unguarded top1 reachable from active rows", le((0, 0), x, top(1)))
+    check("unguarded top1 reachable from active rows", le((0, 0), x, top(1)), f"x={x}")
 
 
 # thin core
@@ -156,7 +161,7 @@ for x in STATES:
         check("thin core two guarded", iso((0, 1), x, y) == (x[3] == y[3] and (x[3] == 0 or s3(x) == s3(y))))
         for grd in (0, 1):
             exp = x == y or (s3(x) <= 2 and s3(y) <= 2 and x[3] == y[3] and (grd == 0 or x[3] == 0 or s3(x) == s3(y)))
-            check("thin core one", iso((1, grd), x, y) == exp)
+            check("thin core one", iso((1, grd), x, y) == exp, f"grd={grd} x={x} y={y}")
 for g in (0, 1):
     check("top iso row unguarded", iso((0, 0), top(g), (1, 1, 0, g)))
 
@@ -193,26 +198,28 @@ for r in REGIMES:
     MON[r] = (M, gens, names, comp, ident)
     units = [f for f in M if any(comp(f, g) == ident and comp(g, f) == ident for g in M)]
     permmaps: set[PMap] = {tuple(IDX[act(p, x)] for x in STATES) for p in PERMS}
-    check(f"units are S3 {r}", set(units) == permmaps and len(units) == 6)
+    check("units are S3", set(units) == permmaps and len(units) == 6, f"r={r}")
     # number of invertible morphisms in the action category = sum_x #units = 96
-    check("core size", sum(1 for x in range(16) for f in units if f[x] is not None) == 96)
+    check("core size", sum(1 for x in range(16) for f in units if f[x] is not None) == 96, f"r={r}")
     # Hom(row, top0) in action category
     for g in (0, 1):
         for x in rows(g):
             n = sum(1 for f in M if f[IDX[x]] == IDX[top(0)])
-            check(f"action hom row->top {r}", (n == 0) == (r[0] == 1))
+            check("action hom row->top", (n == 0) == (r[0] == 1), f"r={r} x={x}")
     # sacrifice not invariant: clr0;set0 == set0
     clr0 = gens[names.index(("clr", 0))]
     set0 = gens[names.index(("set", 0))]
-    check("clr0;set0 = set0", comp(clr0, set0) == set0)
+    check("clr0;set0 = set0", comp(clr0, set0) == set0, f"r={r}")
     Pg = gens[names.index(("P", None))]
-    check("P idempotent, not id", comp(Pg, Pg) == Pg and Pg != ident)
+    check("P idempotent, not id", comp(Pg, Pg) == Pg and Pg != ident, f"r={r}")
     # factorisation of P_x through P_x not unique (for x with g=1)
     x_idx = IDX[(0, 0, 0, 1)]
     px = Pg[x_idx]
     assert px is not None  # P is total
     hs = [h for h in M if h[px] is not None and comp(Pg, h) == comp(Pg, Pg) and h[px] == px]
-    check("non-unique factorisation through P", len(hs) >= 2)
+    # Prop 6.6: exactly the two distinct elements id and pre satisfy pre_x;h = pre_x (with h fixing P(x))
+    check("non-unique factorisation through P: the factorisations are exactly {id, pre}",
+          STATES[x_idx][3] == 1 and px != x_idx and len(hs) == 2 and set(hs) == {ident, Pg} and ident != Pg, f"r={r}")
     print(f"regime one={r[0]} grd={r[1]}: |M|={len(M)}, thin iso classes={THIN_CLASSES[r]}, "
           f"#P-factorisations of P_x={len(hs)}")
 
@@ -236,7 +243,13 @@ for grd in (0, 1):
             clash += 1
         firsts.setdefault(f1, f2)
     print(f"grd={grd}: generator-preserving M_one -> M_two well defined? {clash == 0} (clashes={clash})")
-    check("inclusion not a monoid hom", clash > 0)
+    check("inclusion not a monoid hom", clash > 0, f"grd={grd}")
+    # clash counts pairs (f1, f2) whose first component was already seen with another f2; since distinct pairs
+    # with equal f1 differ in f2, this is |Pair| - |{f1}|, the excess |Pair_gamma| - |M~(1,gamma)| = 87 of Prop 6.5
+    check("Pair_gamma projects onto M~(1,gamma)",
+          {f1 for f1, _ in pairs} == MON[(1, grd)][0], f"grd={grd}")
+    check("clash count = |Pair| - |M_one| = 87 (Prop 6.5)",
+          clash == len(pairs) - len({f1 for f1, _ in pairs}) and clash == 87, f"grd={grd}")
 
 # N functoriality on edges / reachability
 
@@ -258,32 +271,52 @@ for r in REGIMES:
                     check("N P/perm", N(y) == N(x))
     mono = all(N(x) <= N(y) for x in STATES for y in REACH[r][x])
     anti = all(N(x) >= N(y) for x in STATES for y in REACH[r][x])
-    check("N neither monotone nor antitone", not mono and not anti)
+    # explicit witnesses: set_0 lowers N, clr_0 raises it, both available in every regime at g = 0
+    lo, hi = (1, 0, 0, 0), (0, 0, 0, 0)
+    check("N not monotone", not mono and le(r, hi, lo) and N(lo) < N(hi), f"r={r}")
+    check("N not antitone", not anti and le(r, lo, hi) and N(hi) > N(lo), f"r={r}")
 
 # inclusion One -> Two (thin), adjoints by the universal-property criterion
 FEAS: list[State] = [x for x in STATES if s3(x) <= 2]
 for grd in (0, 1):
     one_r, two_r = (1, grd), (0, grd)
     full = all(le(one_r, x, y) == le(two_r, x, y) for x in FEAS for y in FEAS)
-    check("incl full+faithful (order embedding)", full)
+    check("incl full+faithful (order embedding)", full, f"grd={grd}")
     # left adjoint exists iff for every x in Two, {y in One : x <=2 y} has a least element
     left = all(any(le(two_r, x, l) and all(le(one_r, l, y) for y in FEAS if le(two_r, x, y)) for l in FEAS) for x in STATES)
     right = all(any(le(two_r, rr, x) and all(le(one_r, y, rr) for y in FEAS if le(two_r, y, x)) for rr in FEAS) for x in STATES)
     ess = all(any(iso(two_r, z, x) for z in FEAS) for x in STATES)
     print(f"grd={grd}: incl full={full}, left adjoint={left}, right adjoint={right}, ess.surj={ess}")
-    check("left adjoint exists", left)
-    check("right adjoint iff unguarded", right == (grd == 0))
-    check("equivalence iff unguarded", ess == (grd == 0))
+    check("left adjoint exists", left, f"grd={grd}")
+    check("right adjoint iff unguarded", right == (grd == 0), f"grd={grd}")
+    check("equivalence iff unguarded", ess == (grd == 0), f"grd={grd}")
     # Lean's explicit projF satisfies the Galois connection
     def projF(x: State) -> State:
         return x if s3(x) <= 2 else (1, 1, 0, x[3])
-    check("projF gc", all(le(one_r, projF(x), y) == le(two_r, x, y) for x in STATES for y in FEAS))
+    check("projF gc", all(le(one_r, projF(x), y) == le(two_r, x, y) for x in STATES for y in FEAS), f"grd={grd}")
+    # Theorem 6.3: projF lands in One (the 14 states of Omega_1), is the identity there, and sends (1,1,1,g) to (1,1,0,g)
+    check("projF maps into One, is the identity on FEAS, (1,1,1,g) -> (1,1,0,g)",
+          len(FEAS) == 14 and all(projF(x) in FEAS for x in STATES) and all(projF(x) == x for x in FEAS)
+          and all(projF(top(g)) == (1, 1, 0, g) for g in (0, 1)), f"grd={grd}")
+    # right adjoint: x has one iff some rr in One has (y <=_2 x iff y <=_1 rr for all y in One)
+    no_right = [x for x in STATES
+                if not any(all(le(two_r, y, x) == le(one_r, y, rr) for y in FEAS) for rr in FEAS)]
+    if grd == 0:
+        # explicit right adjoint: projF itself (Reach(2,ignored) has (1,1,1,g) = (1,1,0,g) up to iso)
+        check("unguarded: projF is also an explicit right adjoint (y <=_2 x iff y <=_1 projF(x))",
+              no_right == [] and all(le(two_r, y, x) == le(one_r, y, projF(x)) for x in STATES for y in FEAS), f"grd={grd}")
+    else:
+        # the obstruction is exactly (1,1,1,1): no one-state object reaches it, and it is the only object without a
+        # right-adjoint value and the only object not isomorphic to a one-state object
+        check("guarded: the right adjoint fails exactly at (1,1,1,1), which no one-state object reaches",
+              no_right == [top(1)] and not any(le(two_r, y, top(1)) for y in FEAS)
+              and [x for x in STATES if not any(iso(two_r, z, x) for z in FEAS)] == [top(1)], f"grd={grd}")
 
 # P as reflector onto g=0, all regimes; cosieve
 for r in REGIMES:
     C0 = [y for y in STATES if y[3] == 0]
-    check("P reflector", all(le(r, x[:3] + (0,), y) == le(r, x, y) for x in STATES for y in C0))
-    check("g=0 up-closed", all(y[3] == 0 for x in STATES if x[3] == 0 for y in REACH[r][x]))
+    check("P reflector", all(le(r, x[:3] + (0,), y) == le(r, x, y) for x in STATES for y in C0), f"r={r}")
+    check("g=0 up-closed", all(y[3] == 0 for x in STATES if x[3] == 0 for y in REACH[r][x]), f"r={r}")
 
 # guarded: every path from g=1 to g=0 has its set-steps after the unique P (enumerate paths up to length 6)
 for one in (0, 1):
@@ -309,12 +342,42 @@ for one in (0, 1):
                         if len(k) != 1 or any(t == "set" for t in nl[:k[0]]):
                             bad += 1
         frontier = new
-    check(f"factor through P (paths) one={one}", bad == 0 and count > 0)
+    check("factor through P (paths)", bad == 0 and count > 0, f"one={one}")
     print(f"one={one} guarded: {count} paths g=1 -> g=0 enumerated, violations={bad}")
 
 # free category: every object has a non-identity loop -> infinite hom-sets
 for r in REGIMES:
     ms = moves(r)
-    check("loops everywhere", all(any(ok(x) and app(x) == x for (_, _, app, ok) in ms) for x in STATES))
+    check("loops everywhere", all(any(ok(x) and app(x) == x for (_, _, app, ok) in ms) for x in STATES), f"r={r}")
+
+# loop coverage: every family ran on exactly its full parameter set (a dropped or duplicated loop value fails here)
+ALL_ROWS: list[State] = rows(0) + rows(1)
+EXPECTED_COVER: dict[str, set[str]] = {
+    "one-state empty": {f"grd={grd} x={x} top={top(gp)}" for grd in (0, 1) for x in ALL_ROWS for gp in (0, 1)},
+    "two-state nonempty": {f"grd={grd} x={x}" for grd in (0, 1) for x in ALL_ROWS},
+    "guarded top1 unreachable": {f"grd={grd} x={x}" for grd in (0, 1) for x in ALL_ROWS},
+    "unguarded top1 reachable from active rows": {f"x={x}" for x in rows(1)},
+    "thin core one": {f"grd={grd} x={x} y={y}" for grd in (0, 1) for x in STATES for y in STATES},
+    "units are S3": {f"r={r}" for r in [(o, g) for o in (0, 1) for g in (0, 1)]},
+    "non-unique factorisation through P: the factorisations are exactly {id, pre}": {f"r={(o, g)}" for o in (0, 1) for g in (0, 1)},
+    "N not monotone": {f"r={(o, g)}" for o in (0, 1) for g in (0, 1)},
+    "N not antitone": {f"r={(o, g)}" for o in (0, 1) for g in (0, 1)},
+    "P reflector": {f"r={(o, g)}" for o in (0, 1) for g in (0, 1)},
+    "loops everywhere": {f"r={(o, g)}" for o in (0, 1) for g in (0, 1)},
+    "inclusion not a monoid hom": {"grd=0", "grd=1"},
+    "Pair_gamma projects onto M~(1,gamma)": {"grd=0", "grd=1"},
+    "clash count = |Pair| - |M_one| = 87 (Prop 6.5)": {"grd=0", "grd=1"},
+    "incl full+faithful (order embedding)": {"grd=0", "grd=1"},
+    "left adjoint exists": {"grd=0", "grd=1"},
+    "right adjoint iff unguarded": {"grd=0", "grd=1"},
+    "projF gc": {"grd=0", "grd=1"},
+    "projF maps into One, is the identity on FEAS, (1,1,1,g) -> (1,1,0,g)": {"grd=0", "grd=1"},
+    "unguarded: projF is also an explicit right adjoint (y <=_2 x iff y <=_1 projF(x))": {"grd=0"},
+    "guarded: the right adjoint fails exactly at (1,1,1,1), which no one-state object reaches": {"grd=1"},
+    "factor through P (paths)": {"one=0", "one=1"},
+}
+for fam, want in EXPECTED_COVER.items():
+    check("loop coverage", {pp for (nn, pp) in SEEN if nn == fam} == want, fam)
 
 print(f"PASS={PASS} FAIL={FAIL}")
+raise SystemExit(1 if FAIL else 0)

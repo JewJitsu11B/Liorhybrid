@@ -51,10 +51,17 @@ check(G(h, 0, 0, h) == sp.Matrix([[1, 0], [0, 0]]), "north pole = diag(1,0)")
 check(G(h, 0, 0, -h) == sp.Matrix([[0, 0], [0, 1]]), "south pole = diag(0,1)")
 check(G(h, 0, 0, 0) == sp.eye(2) / 2, "centre = I/2")
 check(G(1, 0, 0, 0) / G(1, 0, 0, 0).trace() == sp.eye(2) / 2, "G = I (N = 2) normalises to I/2")
-for _ in range(50):
-    a, b, c = (rnd.choice(qs) for _ in range(3))
+apex_pts: list[tuple[sp.Expr | int, ...]] = [tuple(rnd.choice(qs) for _ in range(3)) for _ in range(50)]
+apex_pts.append((0, 0, 0))  # the apex itself is always evaluated (random draws rarely hit it)
+for (a, b, c) in apex_pts:
     N = G(0, a, b, c)
     check(psd(N) == (a == b == c == 0), f"apex: trace-0 PSD only at 0, {(a, b, c)}")
+# the apex itself: (0,0,0,0) is PSD, is the zero matrix and has trace 0 (so G/tr G is undefined: no state)
+apex = G(0, 0, 0, 0)
+check(psd(apex) and apex == sp.zeros(2) and apex.trace() == 0, "apex (0,0,0,0): PSD, G = 0, tr G = 0")
+# and symbolically: at z0 = 0 the eigenvalues are ±|z|, so PSD forces |z| = 0
+lam = sp.Symbol("lam")
+check(sp.expand(G(0, z1, z2, z3).charpoly("lam").as_expr() - (lam**2 - r**2)) == 0, "z0 = 0: char. poly lam^2 - |z|^2, eigenvalues ±|z|")
 
 # boost: fixes poles, dilation on w = a/b, and agrees with congruence on pure states
 al = sp.symbols("alpha", real=True)
@@ -71,3 +78,4 @@ check(sp.simplify(lhs - rhs) == sp.zeros(2), "congruence of a pure closure = clo
 
 print(f"points inside ball {n_in}, on sphere {n_on}")
 print(f"PASS {PASS} / FAIL {FAIL}")
+raise SystemExit(1 if FAIL else 0)

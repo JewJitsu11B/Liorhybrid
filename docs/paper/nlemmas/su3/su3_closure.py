@@ -17,6 +17,14 @@ xs=sp.symbols('x1:9',real=True)
 M=t*I3+sum((xs[a]*L[a] for a in range(8)),sp.zeros(3))
 d3=sp.Poly(sp.expand(M.det()),t,*xs)
 chk("Herm(3): det is a homogeneous CUBIC (no Minkowski metric)", d3.is_homogeneous and d3.total_degree()==3)
+# the Gell-Mann list itself: Hermitian, traceless, tr(λa λb) = 2δab (so (t; x) are coordinates of Herm(3))
+chk("Gell-Mann: each λa Hermitian", all(La.H==La for La in L))
+chk("Gell-Mann: each λa traceless", all(sp.simplify(La.trace())==0 for La in L))
+chk("Gell-Mann: tr(λa λb) = 2δab (64 pairs)", all(sp.simplify((L[a2]*L[b2]).trace()-(2 if a2==b2 else 0))==0 for a2 in range(8) for b2 in range(8)))
+# pin the cubic: det(tI + Σxλ) = t³ − t·Σx² + det(Σxλ), and the t-free part det(Σxλ) is a nonzero cubic in x
+X8: sp.Matrix=M-t*I3; c3=sp.expand(X8.det())
+chk("Herm(3): det(tI+Σxλ) = t³ − t·Σx² + det(Σxλ)", sp.expand(M.det()-(t**3-t*sum(xa**2 for xa in xs)+c3))==0)
+chk("Herm(3): det(Σxλ) is a nonzero homogeneous cubic in x", c3!=0 and sp.Poly(c3,*xs).is_homogeneous and sp.Poly(c3,*xs).total_degree()==3)
 # Bloch body is not a ball: unit Bloch vector along +λ8 is not a state
 def rho(n: list[int]) -> sp.Matrix: return (I3+sp.sqrt(3)*sum((n[a]*L[a] for a in range(8)),sp.zeros(3)))/3
 e8=[0]*7+[1]; e8m=[0]*7+[-1]
@@ -33,6 +41,9 @@ chk("rank-1 closure: weights sum to 1", sp.simplify(sp.sympify(sum(w)-1))==0)
 th=sp.symbols('theta',real=True)
 dp=sp.Matrix([1,sp.exp(sp.I*th),0])/sp.sqrt(2); Cp=dp*dp.H
 chk("relative phase invisible on diagonal, visible off-diagonal", Cp[0,0]==sp.Rational(1,2) and sp.simplify(Cp[0,1]-sp.exp(-sp.I*th)/2)==0)
+CpExp=sp.Matrix([[sp.Rational(1,2),sp.exp(-sp.I*th)/2,0],[sp.exp(sp.I*th)/2,sp.Rational(1,2),0],[0,0,0]])
+chk("Cp = dp dp† entrywise (third component 0, diagonal (½,½,0) independent of θ)", sp.simplify(Cp-CpExp)==sp.zeros(3))
+chk("Cp has rank 1 and trace 1", Cp.rank(simplify=True)==1 and sp.simplify(Cp.trace())==1)
 # numeric invariances
 rng=np.random.default_rng(1)
 J=rng.normal(size=(3,2))+1j*rng.normal(size=(3,2)); X=J@J.conj().T
@@ -59,3 +70,4 @@ v=rng.normal(size=3)+1j*rng.normal(size=3); R1=np.outer(v,v.conj()); R1/=np.trac
 chk("purity tr ρ² = 1/3 at I/3 and = 1 for rank-one closure",
     np.isclose(np.trace((np.eye(3)/3)@(np.eye(3)/3)),1/3) and np.isclose(np.trace(R1@R1).real,1))
 print(f"PASS={ok} FAIL={bad}")
+raise SystemExit(1 if bad else 0)

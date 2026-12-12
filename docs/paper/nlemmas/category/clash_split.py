@@ -21,6 +21,7 @@ def comp(f: PMap, g: PMap) -> PMap: return tuple(-1 if x<0 else g[x] for x in f)
 ok=bad=0
 def chk(n: str, c: bool) -> None:
     global ok,bad; ok+=bool(c); bad+=not c; print("PASS" if c else "FAIL", n)
+covered: set[tuple[str, int]]=set()  # (check, guard) instances actually run
 for grd in (0,1):
     G1=gens(1,grd);G2=gens(0,grd)
     e: PMap=tuple(range(16));seen: set[tuple[PMap, PMap]]={(e,e)};fr: list[tuple[PMap, PMap]]=[(e,e)]
@@ -39,4 +40,7 @@ for grd in (0,1):
     chk(f"guard={grd}: excess |Pair| - |M1| = 87", len(seen)-len(M1)==87)
     chk(f"guard={grd}: 15 excess elements over the empty map", c.get(empty,0)-1==15)
     chk(f"guard={grd}: 72 excess elements over nonempty maps", excess_nonempty==72)
+    covered|={("excess87",grd),("empty15",grd),("nonempty72",grd)}
+chk("loop coverage: all three counts checked for guard=0 and guard=1", covered=={(n,g) for n in ("excess87","empty15","nonempty72") for g in (0,1)})
 print(f"PASS {ok} / FAIL {bad}")
+raise SystemExit(1 if bad else 0)

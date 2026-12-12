@@ -84,4 +84,8 @@ def perm_op(pi: tuple[int, ...]) -> Op:
     for s in subs: M[idx[frozenset(pi[a] for a in s)],idx[s]]=1
     return M
 chk("every coordinate permutation (unsigned, on the subset basis) commutes with N", all(np.allclose(perm_op(pi)@Nop,Nop@perm_op(pi)) for pi in itertools.permutations(range(3))))
+chk("each perm_op(π) is orthogonal (M Mᵀ = I) with 0/1 entries, one 1 per column (6 perms)",
+    all(np.allclose(perm_op(pi)@perm_op(pi).T,I8) and set(np.unique(perm_op(pi)).tolist())=={0.0,1.0} and np.allclose(perm_op(pi).sum(axis=0),1)
+        for pi in itertools.permutations(range(3))))
 print(f"PASS={ok} FAIL={bad}")
+raise SystemExit(1 if bad else 0)

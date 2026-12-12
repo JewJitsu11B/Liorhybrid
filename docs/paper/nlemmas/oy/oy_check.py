@@ -8,6 +8,8 @@
    freely; considered sets only grow, so (a) holds by construction) satisfies (a) consensus at t => not exhaustive at t+1, (b) |Obj_t| >= |Obj_0| + #consensus
    before t; and consensus with exhaustiveness is attained at some time of some run (so the pair is
    achievable at isolated times).
+   The generation axiom is enforced, not assumed: on all 54 states with Obj ⊆ {0,1,2} the option filter is checked to
+   return exactly the restricted successors satisfying the axiom of Definition Oy.1, and to remove some at Con states.
 3. Example Oy.4: the static record with unanimous verdicts, no dependence and every objection
    considered satisfies Con, Ind and Exh, so {Con, Ind, Exh} is achievable.
 """
@@ -35,7 +37,8 @@ for k in range(0, 15):
 
 # 2. deliberation runs
 rng = random.Random(1)  # private stream (same sequence as random.seed(1)); runtime type checkers may draw from the global one
-attained = False
+n_attained = 0  # number of (run, time) pairs with Con_t and Exh_t
+N_ATTAINED_SEED1 = 1998  # exact count for rng = random.Random(1) and the 4000 runs below (printed by this script)
 def step_options(obj: frozenset[int], res: frozenset[int], con: bool) -> list[Delib]:
     """All successor states allowed by the generation axiom (bounded universe 0..9, add at most 2)."""
     universe = range(10)
@@ -72,12 +75,48 @@ for trial in range(4000):
     for t in range(len(hist)):
         cnt = sum(1 for u in range(t) if hist[u][2])
         chk("(b) count bound", len(hist[t][0]) >= len(hist[0][0]) + cnt)
-        if hist[t][2] and hist[t][0] <= hist[t][1]: attained = True
+        if hist[t][2] and hist[t][0] <= hist[t][1]: n_attained += 1
     for t in range(len(hist) - 1):
         def both(x: Delib) -> bool:
             return x[2] and x[0] <= x[1]
         chk("Cor: no two consecutive Con&Exh", not (both(hist[t]) and both(hist[t + 1])))
-chk("Con & Exh attained at an isolated time", attained)
+print(f"Con & Exh attained at {n_attained} (run, time) pairs")
+chk("Con & Exh attained at an isolated time (count > 0)", n_attained > 0)
+chk("Con & Exh attainment count pinned for seed 1", n_attained == N_ATTAINED_SEED1)
+
+# 2'. the generator enforces the axiom (it is not assumed): on every state with Obj ⊆ {0,1,2}, Res ⊆ Obj, both flags,
+# step_options is exactly the set of restricted successors (Obj grows by <= 2 inside 0..9, Res ⊆ Res' ⊆ Obj', any flag)
+# that satisfy the generation axiom of Definition Oy.1, and for Con states the axiom removes some successors
+def axiom(s0: Delib, s1: Delib) -> bool:
+    (o0, r0, c0), (o1, r1, _) = s0, s1
+    return o0 <= o1 and (not c0 or any(o not in r1 for o in o1 - o0))
+def restricted(s0: Delib) -> set[Delib]:
+    o0, r0, _ = s0
+    out: set[Delib] = set()
+    for k in range(3):
+        for a in itertools.combinations([o for o in range(10) if o not in o0], k):
+            o1 = o0 | frozenset(a)
+            rest = sorted(o1 - r0)
+            for m in range(len(rest) + 1):
+                for e in itertools.combinations(rest, m):
+                    for f in (False, True):
+                        out.add((o1, r0 | frozenset(e), f))
+    return out
+n_states = n_removed = 0
+for k in range(4):
+    for ob in itertools.combinations(range(3), k):
+        for m in range(k + 1):
+            for rs in itertools.combinations(ob, m):
+                for cf in (False, True):
+                    st: Delib = (frozenset(ob), frozenset(rs), cf)
+                    allr = restricted(st); allowed = {x for x in allr if axiom(st, x)}
+                    opts_set = set(step_options(*st))
+                    chk(f"generator = axiom-filtered successors at {st}", opts_set == allowed)
+                    if cf:
+                        chk(f"axiom removes successors at Con state {st}", len(allr - allowed) > 0 and not (opts_set & (allr - allowed)))
+                        n_removed += len(allr - allowed)
+                    n_states += 1
+chk("generator/axiom check ran on all 54 small states", n_states == 54 and n_removed > 0)
 
 # 3. static example
 agents = range(10)
@@ -86,3 +125,4 @@ chk("Example Oy.4: Con", len(set(v.values())) == 1)
 chk("Example Oy.4: Ind", not dep)
 chk("Example Oy.4: Exh", obj_ex <= res_ex)
 print(f"PASS {ok} / FAIL {bad}")
+raise SystemExit(1 if bad else 0)

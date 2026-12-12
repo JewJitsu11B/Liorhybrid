@@ -202,5 +202,26 @@ s_, t_ = sp.symbols("s t", positive=True)
 Q = sp.Matrix([[-1, 1, 0], [1, -1, 0], [0, 0, 0]])
 chk("4.4 semigroup law exp(sQ)exp(tQ)=exp((s+t)Q)",
     sp.simplify((s_ * Q).exp() * (t_ * Q).exp() - ((s_ + t_) * Q).exp()) == sp.zeros(3))
+# Q must be a nonzero Markov generator in the paper's convention (Lemma 4.4: off-diagonal >= 0, COLUMNS sum to 0)
+chk("4.4 Q is a generator: Q != 0, off-diagonal entries >= 0",
+    Q != sp.zeros(3) and all(entry(Q, i, j) >= 0 for i in range(3) for j in range(3) if i != j))
+chk("4.4 Q is a generator: column sums 1^T Q = 0", sp.ones(1, 3) * Q == sp.zeros(1, 3))
+# pin exp(tQ): E(t) below is derived by hand (Q has eigenvalues 0, 0, -2); it is the unique solution of
+# E' = QE, E(0) = I, which is checked directly, and it is compared with sympy's matrix exponential
+em = sp.exp(-2 * t_)
+E = sp.Matrix([[(1 + em) / 2, (1 - em) / 2, 0], [(1 - em) / 2, (1 + em) / 2, 0], [0, 0, 1]])
+chk("4.4 E(t) solves E' = QE, E(0) = I", sp.simplify(E.diff(t_) - Q * E) == sp.zeros(3) and E.subs(t_, 0) == sp.eye(3))
+chk("4.4 exp(tQ) = E(t) (sympy matrix exponential agrees)", sp.simplify((t_ * Q).exp() - E) == sp.zeros(3))
+# sign facts in terms of w = e^{2t} - 1, which is > 0 exactly when t > 0
+w_ = sp.Symbol("w", positive=True)
+Ew = E.subs(sp.exp(-2 * t_), 1 / (1 + w_))
+chk("4.4 exp(tQ) stochastic: column sums 1, entries >= 0 for t > 0",
+    sp.simplify(sp.ones(1, 3) * E - sp.ones(1, 3)) == sp.zeros(1, 3) and all(sp.simplify(x).is_nonnegative is True for x in entries(Ew)))
+Einv = E.subs(t_, -t_)
+neg01 = sp.simplify(entry(Einv, 0, 1).subs(sp.exp(2 * t_), 1 + w_))
+chk("4.4 exp(-tQ) = E(-t) inverts E(t) and has the negative entry (1 - e^{2t})/2 = -w/2 < 0 for t > 0",
+    sp.simplify(Einv * E - sp.eye(3)) == sp.zeros(3) and sp.simplify(entry(Einv, 0, 1) - (1 - sp.exp(2 * t_)) / 2) == 0
+    and neg01 == -w_ / 2 and neg01.is_negative is True)
 
 print(f"PASS={P} FAIL={F}")
+raise SystemExit(1 if F else 0)
