@@ -582,6 +582,36 @@ theorem IsSol.fixed {κ : ℝ} {Γ : ℝ → ℝ} {y : Fin 3 → ℝ → ℝ} (h
   have := h.deriv i s hs.1
   rwa [F_zero s (hz s)] at this
 
+
+/-! ## Bridge to the face model of `Flows.lean`
+
+`yOfZ`, `ySumZ` and `ModelIIFace` below are verbatim copies of `Flows.yOf`, `Flows.ySum` and
+`Flows.ModelIIFace` (the two files are compiled standalone and cannot import each other). -/
+
+def yOfZ (z : Fin 3 → ℝ → ℝ) (i : Fin 3) (t : ℝ) : ℝ := 1 - z i t
+def ySumZ (z : Fin 3 → ℝ → ℝ) (t : ℝ) : ℝ := yOfZ z 0 t + yOfZ z 1 t + yOfZ z 2 t
+
+/-- copy of `Flows.ModelIIFace`. -/
+def ModelIIFace (κ : ℝ) (Γ : ℝ → ℝ) (z : Fin 3 → ℝ → ℝ) : Prop :=
+  (∀ i, ContinuousOn (z i) (Ici 0)) ∧
+  ∀ i t, 0 ≤ t → HasDerivWithinAt (z i) (κ * Γ t * (yOfZ z i t - ySumZ z t / 3)) (Ici t) t
+
+/-- **Bridge.** A Model II solution starting on the face (`Σy(0) = 1`) with `κΓ ≥ 0` satisfies the
+face dynamics in `z = 1 − y` coordinates on `[0,∞)`; so the face theorems
+(`Flows.modelII_face_solution`, `Flows.modelII_face_tendsto`) apply to genuine Model II
+solutions. -/
+theorem IsSol.face_dynamics {κ : ℝ} {Γ : ℝ → ℝ} {y : Fin 3 → ℝ → ℝ} (h : IsSol κ Γ y)
+    (h0 : Ssum y 0 = 1) (hΓ : ∀ t, 0 ≤ κ * Γ t) :
+    ModelIIFace κ Γ (fun i t => 1 - y i t) := by
+  have hface := h.stays_on_face h0.ge hΓ 0 le_rfl h0
+  refine ⟨fun i => continuousOn_const.sub (h.cont i), fun i t ht => ?_⟩
+  have hd := (h.deriv i t ht).const_sub 1
+  rw [F_face κ Γ t (vec y t) (hface t ht) (hΓ t)] at hd
+  refine hd.congr_deriv ?_
+  have hS : y 0 t + y 1 t + y 2 t = 1 := hface t ht
+  simp only [yOfZ, ySumZ, vec]
+  linear_combination (κ * Γ t / 3) * hS
+
 end FlowsModelII
 
 #print axioms FlowsModelII.projCone_mem
@@ -611,3 +641,4 @@ end FlowsModelII
 #print axioms FlowsModelII.IsSol.mem_box
 #print axioms FlowsModelII.F_zero
 #print axioms FlowsModelII.IsSol.fixed
+#print axioms FlowsModelII.IsSol.face_dynamics
