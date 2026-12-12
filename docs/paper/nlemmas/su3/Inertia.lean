@@ -65,12 +65,21 @@ theorem herm2_det (t x y z : ℝ) :
   rw [Complex.I_sq]
   ring
 
-/-- Prop 3.13(c): a diagonal congruence rescales each diagonal entry. -/
-theorem diag_congr_apply {n : Type*} [Fintype n] [DecidableEq n] (a : n → ℝ)
-    (G : Matrix n n ℝ) (i : n) :
-    (diagonal a * G * diagonal a) i i = a i ^ 2 * G i i := by
-  simp [mul_apply, diagonal, Finset.sum_ite_eq', pow_two]
+/-- Props 3.12(d), 3.13(c): congruence of a complex matrix by a real diagonal matrix rescales entry (i, j) by a i * a j. -/
+theorem diag_congr_entry {n : Type*} [Fintype n] [DecidableEq n] (a : n → ℝ)
+    (G : Matrix n n ℂ) (i j : n) :
+    (diagonal (fun k => (a k : ℂ)) * G * (diagonal (fun k => (a k : ℂ)))ᴴ) i j
+      = (a i : ℂ) * (a j : ℂ) * G i j := by
+  rw [diagonal_conjTranspose, mul_diagonal, diagonal_mul]
+  simp [Complex.conj_ofReal]
   ring
+
+/-- On the diagonal (Born weights before normalisation): (hGh†)ᵢᵢ = aᵢ² Gᵢᵢ. -/
+theorem diag_congr_apply {n : Type*} [Fintype n] [DecidableEq n] (a : n → ℝ)
+    (G : Matrix n n ℂ) (i : n) :
+    (diagonal (fun k => (a k : ℂ)) * G * (diagonal (fun k => (a k : ℂ)))ᴴ) i i
+      = ((a i ^ 2 : ℝ) : ℂ) * G i i := by
+  rw [diag_congr_entry]; push_cast; ring
 
 end Inertia
 
@@ -81,4 +90,5 @@ end Inertia
 #print axioms Inertia.N_congr_invariant
 #print axioms Inertia.no_congr_to_zero
 #print axioms Inertia.herm2_det
+#print axioms Inertia.diag_congr_entry
 #print axioms Inertia.diag_congr_apply
