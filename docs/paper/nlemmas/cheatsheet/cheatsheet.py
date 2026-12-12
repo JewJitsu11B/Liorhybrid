@@ -167,13 +167,16 @@ S.append(tbl([
     ["In(G) = (In<sub>+</sub>, In<sub>−</sub>, In<sub>0</sub>)", "inertia", "How many eigenvalues of G are positive, negative, zero.", "Def 3.11"],
     ["Sylvester's law of inertia", "", "Congruence never changes In(G). Here In<sub>+</sub> is the deficit number N: deficits can be mixed and stretched, never removed.", "Prop 3.12"],
     ["Ψ<sub>v</sub>, G<sub>v</sub> = diag(δ(v))", "diagonal carrier, its closure", "The cube corner v written as a diagonal matrix with a 1 for each missing goal.", "Def 3.11"],
-    ["rank strata", "", "The sets of semidefinite matrices of rank 0, 1, 2, 3: exactly the orbits of congruence; they match N = 0, 1, 2, 3.", "Prop 3.12"],
+    ["rank strata", "", "The sets of semidefinite matrices of rank 0, 1, 2, 3: exactly the orbits of congruence. The corner closure G<sub>v</sub> lies in the stratum of rank N(v).", "Prop 3.12"],
+    ["h = diag(h<sub>1</sub>, h<sub>2</sub>, h<sub>3</sub>); ω, ω′", "positive diagonal; two Born-weight vectors", "Reweighting: ω<sub>i</sub> ↦ h<sub>i</sub>²ω<sub>i</sub>/Σ<sub>j</sub>h<sub>j</sub>²ω<sub>j</sub>. Zero weights stay zero, and any ω can be moved to any ω′ with the same zeros.", "Prop 3.12(d)"],
+    ["|K| = 2: Δ¹, SU(2), Herm(2)", "the dilemma case", "For two goals the triangle Δ² becomes the segment Δ¹, SU(3) becomes SU(2), and closures are 2×2 Hermitian matrices Herm(2).", "§3.2"],
     ["SL(2,ℂ)", "", "2×2 complex matrices of determinant 1. Acting by congruence on Herm(2) it is the Lorentz group (twice covered).", "Prop 3.13"],
     ["ζ<sub>0</sub>; ζ<sub>1</sub>, ζ<sub>2</sub>, ζ<sub>3</sub>", "time; space", "Coordinates of a 2×2 Hermitian matrix; det G = ζ<sub>0</sub>² − |ζ|² is the Minkowski interval.", "Prop 3.13"],
     ["light cone; null; timelike", "", "Semidefinite closures fill the cone ζ<sub>0</sub> ≥ |ζ|. Rank one = on its surface (null, like light): a dilemma row. Rank two = inside (timelike). 0 = the tip: resolved.", "Prop 3.13"],
-    ["α", "alpha, rapidity", "Size of the boost diag(e<super>α/2</super>, e<super>−α/2</super>); it adds 2α to the log-odds of the two Born weights.", "Prop 3.13"],
-    ["E<sub>6</sub>", "E six", "The exceptional Lie group that preserves the cubic determinant of 3×3 Hermitian octonionic matrices.", "Rem 3.14"],
-    ["β<sub>k</sub>; Hodge Laplacian", "Betti number", "Number of k-dimensional holes; the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma has exactly one hole, in degree n − 2.", "after Lemma 2.5"],
+    ["α", "alpha, rapidity", "Size of the boost diag(e<super>α/2</super>, e<super>−α/2</super>); it adds 2α to the log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the two Born weights (when both are nonzero) and leaves G<sub>12</sub> alone.", "Prop 3.13"],
+    ["SO<super>+</super>(1,3); double cover", "proper orthochronous Lorentz group", "Lorentz transformations that keep the direction of time and orientation. SL(2,ℂ) → SO<super>+</super>(1,3) is onto with kernel {±1}: each Lorentz transformation comes from exactly two matrices ±h.", "Prop 3.13(b)"],
+    ["E<sub>6(−26)</sub>", "E six, minus twenty-six", "The real form of the exceptional Lie group E<sub>6</sub> that preserves the cubic determinant of 3×3 Hermitian octonionic matrices (the compact E<sub>6</sub> does not).", "Rem 3.14"],
+    ["β<sub>k</sub>; Hodge Laplacian", "Betti number", "Number of k-dimensional holes. By the discrete Hodge theorem (Eckmann [1]) the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma (n ≥ 3) has exactly one hole, in degree n − 2; for a trilemma it is the circulation around the triangle. For n = 2 use reduced homology.", "after Lemma 2.5"],
 ]))
 
 S.append(P("§4  Partial satisfaction", "h"))
@@ -258,7 +261,8 @@ S.append(tbl([
     ["△", "symmetric difference", "Z △ {i}: add i if missing, remove it if present.", "Prop 7.2"],
     ["Rel, Set; copairing", "", "The categories of relations and of sets; the map out of a disjoint union defined piece by piece.", "§7"],
     ["½{a, b}; signature (3,3)", "split form", "The anticommutator as a bilinear form on the c<sub>i</sub>, c<sub>i</sub>†: three directions square to +1 (ê<sub>i</sub>), three to −1 (f<sub>i</sub>), in every orthogonal basis (Sylvester).", "Rem 7.5"],
-    ["Spin(3,3) ≅ SL(4,ℝ)", "", "The spin group of that form; it acts on the even and odd parts of Λ(ℝ<super>K</super>), 4 dimensions each.", "Rem 7.5"],
+    ["Spin<super>+</super>(3,3) ≅ SL(4,ℝ)", "spin group, identity component", "The connected part of the spin group of that form. It acts on the even and odd parts of Λ(ℝ<super>K</super>), 4 dimensions each.", "Rem 7.5"],
+    ["Λ²ℝ⁴; Klein correspondence", "two-forms on ℝ⁴", "A 6-dimensional space with the pairing (a, b) ↦ a ∧ b ∈ Λ⁴ℝ⁴ ≅ ℝ, of signature (3,3). SL(4,ℝ) preserves it, which is why SL(4,ℝ) is Spin<super>+</super>(3,3).", "Rem 7.5"],
     ["Λ[F], I<sub>σ</sub>", "exterior face ring; its ideal", "Λ(ℝ<super>K</super>) with the non-achievable blades set to zero; I<sub>σ</sub> is the ideal they span.", "Rem 7.4"],
 ]))
 
@@ -289,7 +293,10 @@ S.append(tbl([
     ["Δ", "", "Simplex Δ<sub>K</sub>, triangle Δ² (§2–3); ordering advantage Δ<sub>i</sub> (Prop 5.9).", ""],
     ["∂", "", "Boundary ∂Δ<sub>K</sub> (§2); partial-map monoid M<super>∂</super> (§5); partial derivative ∂/∂z<sub>i</sub> (Prop 5.9).", ""],
     ["d, s", "", "d: simplex coordinate (Prop 3.5), payoff gap (Prop 2.11), coordinate in (s, d, 1) (Prop 4.2). s: regime (§5), coordinate in (s, d, 1).", ""],
-    ["h", "", "Group element in SU(3), U(ℓ) (as h′) or GL(3,ℂ) (§3.1–3.2); also a bound variable in Green's relation f ∼ h (§5).", ""],
+    ["h", "", "Group element in SU(3), U(ℓ) (as h′), GL(3,ℂ) or SL(2,ℂ) (§3.1–3.2); also a bound variable in Green's relation f ∼ h (§5).", ""],
+    ["β", "", "Betti number β<sub>k</sub> (after Lemma 2.5, always with a subscript); precondition rate β (§5.1, no subscript).", ""],
+    ["ζ", "", "Bloch vector ζ ∈ ℝ⁸ (Prop 3.9); Minkowski coordinates ζ<sub>0</sub> and ζ ∈ ℝ³ (Prop 3.13). The 2×2 coordinates are the same Pauli coordinates.", ""],
+    ["q", "", "Belief that the partner plays a (Prop 2.11), dissent probability (Fig 16). Not used for Born weights, which are ω, ω′.", ""],
     ["k, t", "", "k: exterior degree Λ<super>k</super> (Rem 3.4), level (Prop 8.4). t: diagonal unitary (Prop 3.5), translation (Rem 3.6), time (§4–5).", ""],
 ], head=("Letter", "", "Meanings", "")))
 
@@ -300,6 +307,7 @@ S.append(tbl([
     ["Move, step, P, t01, t12", "", "Def 5.2. Lean writes P for pre, and t01, t12 for the swaps (12), (23); indices start at 0.", "Trilemma.lean, Binary.lean"],
     ["Pset, Qset", "", "The readings C and U of Def 4.1.", "Partial.lean"],
     ["rank_one_diag, weyl_permutes_diag, rhoPlus8_not_psd", "", "Prop 3.8(b), (c), Prop 3.9. 'rho' in the Lean name is the state ω.", "SU3Closure.lean"],
+    ["encode, congr_rank, N_congr_invariant, herm2_det, diag_congr_entry", "", "Def 3.11 (G<sub>v</sub>, for |K| = 3), Prop 3.12(a), (b), Prop 3.13(a), (c). diag_congr_entry: (hGh†)<sub>ij</sub> = h<sub>i</sub>h<sub>j</sub>G<sub>ij</sub> for real diagonal h.", "Inertia.lean"],
 ], head=("Lean name", "", "Paper object", "File")))
 
 def foot(c, d):
