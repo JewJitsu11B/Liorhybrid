@@ -1,6 +1,6 @@
 """One-sheet crash course: the One-State Trilemma, the source current in quaternions, and SU(3).
 
-Builds a 24 x 18 inch vector PDF:
+Builds a 24 x 36 inch vector PDF:
   1. a crash course in four columns (matplotlib text and mathtext, fonts embedded as outlines-capable Type 42);
   2. the phenomenon / mathematical-structure table, transposed (python), with a row locating each entry
      in the paper "Critical Infeasibility";
@@ -20,16 +20,23 @@ import matplotlib
 matplotlib.use("pdf")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.font_manager import FontProperties  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
+from matplotlib.textpath import TextToPath  # noqa: E402
 from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle  # noqa: E402
 from pypdf import PdfReader, PdfWriter, Transformation  # noqa: E402
 
-W, H = 24.0, 18.0                      # inches, landscape
+W, H = 24.0, 36.0                      # inches, portrait (double height)
+F = 1.8                                # type scale relative to the 24 x 18 layout
 DIAG_W_PX, DIAG_H_PX = 1536, 595       # the source diagram; the vector PDF uses 1 pt per source pixel
 TEAL, INK, DIM, ROSE, GOLD = "#00b9a0", "#16161d", "#4a4a5a", "#c0392b", "#b8860b"
 HEAD_BG, ROW_BG = "#dff5f1", "#f7f7fa"
-DIAG_W = 21.6                          # inches; height follows the source aspect
-TAB_TOP = 0.45 + DIAG_W * DIAG_H_PX / DIAG_W_PX + 1.85
-COL_BOT = TAB_TOP + 0.25
+DIAG_W = 23.0                          # inches; height follows the source aspect
+DIAG_Y = 0.7                           # inches from the bottom edge
+TF = 1.3                               # table type scale
+LAB_W = 3.75
+BAND = 2.7
+MF = 1.8                               # equation scale
 
 matplotlib.rcParams.update({"pdf.fonttype": 42, "font.family": "DejaVu Sans", "mathtext.fontset": "cm"})
 
@@ -44,8 +51,8 @@ SOURCE_TABLE = [
     ("Observable information", "Invariants and symmetry quotients"),
     ("Endogenous complexity", "Dynamically expanding problem spaces"),
 ]
-WHERE = ["Def. 2.2, Lemma 2.5", "Def. C.1, Prop. C.3", "Prop. 2.13 (ring, Z/2)", "Prop. 2.12 (non-clique)",
-         "Props. 2.8, 2.10", "Thm. 5.4 (units = S3)", "Thm. 6.3, Prop. 6.5", "Props. 3.3, 3.8, 3.12",
+WHERE = ["Def. 2.2, Lemma\u00a02.5", "Def. C.1, Prop.\u00a0C.3", "Prop. 2.13 (ring,\u00a0Z/2)", "Prop. 2.12 (non-clique)",
+         "Props. 2.8, 2.10", "Thm. 5.4 (units\u00a0=\u00a0S3)", "Thm. 6.3, Prop. 6.5", "Props. 3.3, 3.8, 3.12",
          "Prop. 2.8; open Q2"]
 
 
@@ -112,10 +119,37 @@ COLUMNS: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 
 
-def wrap(text: str, width: int) -> list[str]:
+FIT: list[tuple[Text, tuple[float, float, float, float]]] = []   # (text, box x0 x1 y0 y1 in inches)
+
+
+def check_fit(fig: Figure) -> None:
+    """Every crash-course and table text must lie inside its box; fail the build otherwise."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    r = FigureCanvasAgg(fig).get_renderer()
+    bad = []
+    for t, (x0, x1, y0, y1) in FIT:
+        bb = t.get_window_extent(r).transformed(fig.dpi_scale_trans.inverted())
+        if bb.x0 < x0 or bb.x1 > x1 or bb.y0 < y0 or bb.y1 > y1:
+            bad.append((t.get_text()[:40], round(bb.x0 - x0, 2), round(x1 - bb.x1, 2), round(bb.y0 - y0, 2), round(y1 - bb.y1, 2)))
+    for b in bad:
+        print("OVERFLOW", b)
+    assert not bad, f"{len(bad)} texts overflow their boxes"
+
+
+_T2P = TextToPath()
+
+
+def text_w(text: str, size: float, bold: bool = False) -> float:
+    """Width in inches of plain text set in the sheet's font."""
+    fp = FontProperties(family="DejaVu Sans", size=size, weight="bold" if bold else "normal")
+    return _T2P.get_text_width_height_descent(text, fp, ismath=False)[0] / 72
+
+
+def wrap(text: str, width: float, size: float, bold: bool = False) -> list[str]:
+    """Greedy wrap to a measured width in inches."""
     out, cur = [], ""
     for w in text.split():
-        if cur and len(cur) + 1 + len(w) > width:
+        if cur and text_w(cur + " " + w, size, bold) > width:
             out.append(cur)
             cur = w
         else:
@@ -125,6 +159,15 @@ def wrap(text: str, width: int) -> list[str]:
     return out
 
 
+TABLE = transpose(list(SOURCE_TABLE)) + [WHERE]
+CW = (W - 1.0 - LAB_W) / len(SOURCE_TABLE)
+TABLE_LINES = [[wrap(cell, CW - 0.22, (12 if r < 2 else 10.5) * TF, r == 0) for cell in row]
+               for r, row in enumerate(TABLE)]
+ROW_H = [0.22 * TF * max(len(c) for c in row) + 0.3 for row in TABLE_LINES]
+TAB_TOP = DIAG_Y + DIAG_W * DIAG_H_PX / DIAG_W_PX + 0.4 + sum(ROW_H)
+COL_BOT = TAB_TOP + 0.45
+
+
 def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
     ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
     ax.set_xlim(0, W)
@@ -132,70 +175,78 @@ def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
     ax.axis("off")
 
     # --- title band
-    ax.add_patch(Rectangle((0, H - 1.05), W, 1.05, color=TEAL, lw=0))
-    ax.text(0.5, H - 0.47, "Critical Infeasibility: the One-State Trilemma, its source current, and SU(3)",
-            fontsize=34, weight="bold", color="white", va="center")
-    ax.text(0.5, H - 0.88, "A one-sheet crash course, with the cascade it sits under", fontsize=18,
-            color="white", va="center", style="italic")
+    ax.add_patch(Rectangle((0, H - BAND), W, BAND, color=TEAL, lw=0))
+    ax.text(0.5, H - 0.62, "Critical Infeasibility: the One-State Trilemma,",
+            fontsize=34 * 1.45, weight="bold", color="white", va="center")
+    ax.text(0.5, H - 1.42, "its source current, and SU(3)",
+            fontsize=34 * 1.45, weight="bold", color="white", va="center")
+    ax.text(0.5, H - 2.2, "A one-sheet crash course, with the cascade it sits under", fontsize=18 * 1.45,
+            color="white", va="center", ha="left", style="italic")
 
     # --- crash course: four columns
-    top, gap = H - 1.35, 0.35
-    colw = (W - 1.0 - 3 * gap) / 4
+    top0, gap = H - BAND - 0.45, 0.4
+    colw = (W - 1.0 - gap) / 2
+    boxh = (top0 - COL_BOT - gap) / 2
     for c, (head, items) in enumerate(COLUMNS):
-        x0 = 0.5 + c * (colw + gap)
-        ax.add_patch(FancyBboxPatch((x0, COL_BOT), colw, top - COL_BOT, boxstyle="round,pad=0.02,rounding_size=0.12",
+        x0 = 0.5 + (c % 2) * (colw + gap)
+        top = top0 - (c // 2) * (boxh + gap)
+        bot = top - boxh
+        ax.add_patch(FancyBboxPatch((x0, bot), colw, boxh, boxstyle="round,pad=0.02,rounding_size=0.12",
                                     fc=ROW_BG, ec=TEAL, lw=2))
-        ax.text(x0 + 0.18, top - 0.32, head, fontsize=16.5, weight="bold", color=TEAL, va="center")
-        y = top - 0.82
+        cbox = (x0 + 0.08, x0 + colw - 0.08, bot + 0.08, top - 0.02)
+        FIT.append((ax.text(x0 + 0.18, top - 0.32 * F, head, fontsize=16.5 * F * 0.92, weight="bold", color=TEAL, va="center"), cbox))
+        y = top - 0.82 * F
         for kind, s in items:
             if kind == "t":
-                for line in wrap(s, 56):
-                    ax.text(x0 + 0.2, y, line, fontsize=12.3, color=INK, va="center")
-                    y -= 0.215
-                y -= 0.07
+                for line in wrap(s, colw - 0.45, 12.3 * F):
+                    FIT.append((ax.text(x0 + 0.2, y, line, fontsize=12.3 * F, color=INK, va="center"), cbox))
+                    y -= 0.215 * F
+                y -= 0.07 * F
             elif kind == "m":
-                ax.text(x0 + colw / 2, y - 0.04, s, fontsize=15.5, color=INK, va="center", ha="center")
-                y -= 0.46
+                FIT.append((ax.text(x0 + colw / 2, y - 0.04 * F, s, fontsize=15.5 * MF, color=INK, va="center", ha="center"), cbox))
+                y -= 0.46 * F
             else:                                    # an equation with the hollow triangle beside it
-                ax.text(x0 + colw * 0.36, y - 0.1, s, fontsize=15.5, color=INK, va="center", ha="center")
-                cx, cy, r = x0 + colw - 0.95, y - 0.2, 0.27
+                FIT.append((ax.text(x0 + colw * 0.36, y - 0.1 * F, s, fontsize=15.5 * MF, color=INK, va="center", ha="center"), cbox))
+                cx, cy, r = x0 + colw - 0.95 * F, y - 0.2 * F, 0.27 * F
                 pts = [(cx, cy + r), (cx - 0.87 * r, cy - 0.5 * r), (cx + 0.87 * r, cy - 0.5 * r)]
                 ax.add_patch(Polygon(pts, closed=True, fill=False, ec=ROSE, lw=2.5))
                 for (px, py), lab in zip(pts, "SDH"):
-                    ax.plot(px, py, "o", color=ROSE, ms=7)
-                    ax.text(px + {"S": 0.0, "D": -0.17, "H": 0.17}[lab], py + (0.17 if lab == "S" else -0.12),
-                            lab, fontsize=12, weight="bold", color=ROSE, ha="center", va="center")
-                ax.text(cx + 0.45, cy, "hollow", fontsize=10.5, color=DIM, ha="left", va="center")
-                y -= 0.62
+                    ax.plot(px, py, "o", color=ROSE, ms=7 * F)
+                    ax.text(px + {"S": 0.0, "D": -0.17, "H": 0.17}[lab] * F, py + (0.17 if lab == "S" else -0.12) * F,
+                            lab, fontsize=12 * F, weight="bold", color=ROSE, ha="center", va="center")
+                ax.text(cx + 0.45 * F, cy, "hollow", fontsize=10.5 * F, color=DIM, ha="left", va="center")
+                y -= 0.62 * F
+        print(f"box {c + 1}: {y - bot:.2f} in spare")
 
     # --- transposed table, atop the diagram
-    t = transpose([(p, s) for p, s in SOURCE_TABLE]) + [WHERE]
+    t = TABLE
     labels = ["Phenomenon", "Mathematical structure", "In the paper"]
-    tx0, ty_top, lab_w = 0.5, TAB_TOP, 2.75
-    cw = (W - 1.0 - lab_w) / len(SOURCE_TABLE)
-    row_h = [0.74, 0.58, 0.42]
+    tx0, ty_top, lab_w = 0.5, TAB_TOP, LAB_W
+    cw = CW
+    row_h = ROW_H
     y = ty_top
     for r, (lab, row) in enumerate(zip(labels, t)):
         hgt = row_h[r]
         fc = TEAL if r == 0 else (HEAD_BG if r == 1 else "white")
         tc = "white" if r == 0 else INK
         ax.add_patch(Rectangle((tx0, y - hgt), lab_w, hgt, fc=TEAL, ec="white", lw=1.5))
-        ax.text(tx0 + 0.12, y - hgt / 2, lab, fontsize=13.5, weight="bold", color="white", va="center")
+        FIT.append((ax.text(tx0 + 0.12, y - hgt / 2, lab, fontsize=13.5 * TF, weight="bold", color="white", va="center"),
+                    (tx0, tx0 + lab_w, y - hgt, y)))
         for k, cell in enumerate(row):
             x = tx0 + lab_w + k * cw
             ax.add_patch(Rectangle((x, y - hgt), cw, hgt, fc=fc, ec="#9fdcd2", lw=1.2))
-            lines = wrap(cell, (17 if r == 0 else 22) if r < 2 else 27)
+            lines = TABLE_LINES[r][k]
             for li, line in enumerate(lines):
-                ax.text(x + cw / 2, y - hgt / 2 + (len(lines) - 1) * 0.11 - li * 0.22, line,
-                        fontsize=12 if r < 2 else 10.5, color=tc, ha="center", va="center",
-                        weight="bold" if r == 0 else "normal", style="italic" if r == 2 else "normal")
+                FIT.append((ax.text(x + cw / 2, y - hgt / 2 + (len(lines) - 1) * 0.11 * TF - li * 0.22 * TF, line,
+                        fontsize=(12 if r < 2 else 10.5) * TF, color=tc, ha="center", va="center",
+                        weight="bold" if r == 0 else "normal", style="italic" if r == 2 else "normal"), (x + 0.04, x + cw - 0.04, y - hgt + 0.03, y - 0.03)))
         y -= hgt
 
     # --- frame for the diagram
     dx, dy, dw, dh = diag_box
     ax.add_patch(Rectangle((dx - 0.04, dy - 0.04), dw + 0.08, dh + 0.08, fill=False, ec=TEAL, lw=2))
-    ax.text(W - 0.5, 0.22, "Exact checks: canonicalization/python/check_trilemma_quaternion.py (T1–T16); "
-            "paper results cited by number.", fontsize=11, color=DIM, ha="right", va="center")
+    ax.text(W - 0.5, 0.33, "Exact checks: canonicalization/python/check_trilemma_quaternion.py (T1–T16); "
+            "paper results cited by number.", fontsize=11 * 1.5, color=DIM, ha="right", va="center")
 
 
 def main() -> None:
@@ -204,9 +255,10 @@ def main() -> None:
     dh = dw * DIAG_H_PX / DIAG_W_PX
     px = dw * 72 / DIAG_W_PX                  # points per source pixel on the sheet
     dx = round((W - dw) / 2 * 72 / px) * px / 72   # whole source pixels from the page edge, so a
-    dy = round(0.45 * 72 / px) * px / 72            # render at 72/px dpi lands on the source grid
+    dy = round(DIAG_Y * 72 / px) * px / 72            # render at 72/px dpi lands on the source grid
     fig = plt.figure(figsize=(W, H))
     draw(fig, (dx, dy, dw, dh))
+    check_fit(fig)
     base = out.with_name(out.stem + "_base.pdf")
     fig.savefig(base)
     plt.close(fig)
