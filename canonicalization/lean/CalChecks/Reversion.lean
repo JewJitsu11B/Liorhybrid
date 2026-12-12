@@ -18,9 +18,13 @@ Everything is stated in the real algebra; no inner-product space is used.
      has `(0,0)` entry `cosh t`, so the group `{B : B rev B = 1}` that leaves the closure
      `J ↦ J rev J` unchanged is not bounded.
 5. Any quadratic form. If `B rev B = 1`, then `(J B) rev (J B) = J rev J`.
+6. PhysLean. The Cl(1,2) generators and its reversion, written with PhysLean's
+   `PauliMatrix.pauliMatrix`, and the PhysLean Pauli matrices are self-adjoint, as part 2
+   requires for the Cl(3,0) generators.
 -/
 import Mathlib
 import CalChecks.Extras
+import Physlib.Relativity.PauliMatrices.Basic
 
 open Matrix Complex
 open scoped ComplexOrder
@@ -282,6 +286,37 @@ theorem boost12_unbounded (R : ℝ) : ∃ t : ℝ, R < ‖cl12ToM2 (boost12 t) 0
   have h1 := Real.add_one_le_exp (2 * |R| + 2)
   have h2 := Real.exp_pos (-(2 * |R| + 2))
   linarith [le_abs_self R, abs_nonneg R]
+
+/-! ## 6. In PhysLean's Pauli matrices -/
+
+theorem σx_physlib : σx = PauliMatrix.pauliMatrix (Sum.inr 0) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [σx, PauliMatrix.pauliMatrix]
+theorem σy_physlib : σy = PauliMatrix.pauliMatrix (Sum.inr 1) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [σy, PauliMatrix.pauliMatrix]
+theorem σz_physlib : σz = PauliMatrix.pauliMatrix (Sum.inr 2) := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [σz, PauliMatrix.pauliMatrix]
+
+/-- The Cl(1,2) generators are `σ₁, iσ₂, iσ₃` in PhysLean's Pauli matrices. -/
+theorem cl12_generators_physlib :
+    cl12ToM2 (e12 0) = PauliMatrix.pauliMatrix (Sum.inr 0) ∧
+    cl12ToM2 (e12 1) = I • PauliMatrix.pauliMatrix (Sum.inr 1) ∧
+    cl12ToM2 (e12 2) = I • PauliMatrix.pauliMatrix (Sum.inr 2) := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+  · rw [e12, cl12ToM2_ι, gen12_eq]
+    ext i j; fin_cases i <;> fin_cases j <;> simp [PauliMatrix.pauliMatrix, Pi.single_apply]
+
+/-- Cl(1,2) reversion is `X ↦ σ₁ X† σ₁`, with PhysLean's `σ₁`. -/
+theorem cl12_reverse_physlib (q : CliffordAlgebra Q12) :
+    cl12ToM2 (CliffordAlgebra.reverse q)
+      = PauliMatrix.pauliMatrix (Sum.inr 0) * (cl12ToM2 q)ᴴ * PauliMatrix.pauliMatrix (Sum.inr 0) := by
+  rw [← σx_physlib]; exact cl12_reverse q
+
+/-- PhysLean's Pauli matrices are fixed by conjugate transpose and square to `+1`. That is
+exactly what part 2 asks of generators whose reversion is conjugate transpose. -/
+theorem physlib_pauli_dagger_sq (i : Fin 3) :
+    (PauliMatrix.pauliMatrix (Sum.inr i))ᴴ = PauliMatrix.pauliMatrix (Sum.inr i) ∧
+    PauliMatrix.pauliMatrix (Sum.inr i) * PauliMatrix.pauliMatrix (Sum.inr i) = 1 :=
+  ⟨PauliMatrix.pauliMatrix_selfAdjoint _, PauliMatrix.pauliMatrix_mul_self _⟩
 
 end
 
