@@ -97,7 +97,7 @@ structure GenFunctor (r₁ r₂ : Regime) where
 
 lemma word_cons (r : Regime) (a : Gen) (w : List Gen) : word r (a :: w) = seq (gen r a) (word r w) := rfl
 lemma word_single (r : Regime) (a : Gen) : word r [a] = gen r a := by
-  funext s; simp [word, seq]; cases gen r a s <;> rfl
+  funext s; simp [word, seq]
 
 lemma inM_gen (r : Regime) (a : Gen) : InM r (gen r a) := ⟨[a], word_single r a⟩
 lemma inM_word (r : Regime) (w : List Gen) : InM r (word r w) := ⟨w, rfl⟩
@@ -112,7 +112,7 @@ lemma F_word3 {r₁ r₂ : Regime} (Φ : GenFunctor r₁ r₂) (a b c : Gen) (x 
         (by simp [seq, h2, h3]),
       Φ.map_gen y b (by simp [h2]), Φ.map_gen z c (by simp [h3]), word_cons, word_single]
   rw [word_cons, Φ.map_comp x y _ _ (inM_gen _ _) (inM_word _ _) h1
-      (by simp [seq, word, h1, h2, h3]), Φ.map_gen x a (by simp [h1]), hbc, word_cons]
+      (by simp [seq, word, h1, h2, h3]), Φ.map_gen x a (by simp [h1]), hbc]; rfl
 
 /-- **Proposition 6.5.** For either guard setting there is no identity-on-objects functor
 `A(1,γ) → A(2,γ)` sending each generator to the generator of the same name. -/
