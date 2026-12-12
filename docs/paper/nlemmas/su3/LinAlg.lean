@@ -193,10 +193,12 @@ theorem no_equivariant_map_SU3 :
   rintro ⟨f, hf⟩
   have ha : waC ∈ sphereC := by
     show ∑ i, ‖waC i‖ ^ 2 = 1
-    simpa [waC, Complex.norm_real, sq_abs] using (wa_mem : ∑ i, wa i ^ 2 = 1)
+    have h : ∑ i, wa i ^ 2 = 1 := wa_mem
+    simpa [waC, Complex.norm_real, sq_abs] using h
   have hb : wbC ∈ sphereC := by
     show ∑ i, ‖wbC i‖ ^ 2 = 1
-    simpa [wbC, Complex.norm_real, sq_abs] using (wb_mem : ∑ i, wb i ^ 2 = 1)
+    have h : ∑ i, wb i ^ 2 = 1 := wb_mem
+    simpa [wbC, Complex.norm_real, sq_abs] using h
   have hab : mu waC = mu wbC := by
     funext i; fin_cases i <;> simp [mu, waC, wbC, wa, wb]
   have hRa : rotC *ᵥ waC = fun i => ((rotR *ᵥ wa) i : ℂ) := by
@@ -220,7 +222,7 @@ theorem no_equivariant_action_SU3 :
 /-- Prop 3.5(iv): if `ψ ∈ S²`, `ψ ≥ 0` and `Σψ = 1`, then `ψ` is a standard basis vector. -/
 theorem linear_encoding_basis (ψ : Fin 3 → ℝ) (hψ : ψ ∈ sphereR) (h0 : ∀ i, 0 ≤ ψ i)
     (h1 : ∑ i, ψ i = 1) : ∃ k, ψ = Pi.single k 1 := by
-  simp only [sphereR, Set.mem_setOf_eq, Fin.sum_univ_three] at hψ
+  simp only [sphereR, Set.mem_ofPred_eq, Fin.sum_univ_three] at hψ
   rw [Fin.sum_univ_three] at h1
   have a0 := h0 0; have a1 := h0 1; have a2 := h0 2
   -- Σ ψᵢ(1 − ψᵢ) = 0 with each term ≥ 0
