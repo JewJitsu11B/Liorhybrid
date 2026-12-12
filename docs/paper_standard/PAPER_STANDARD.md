@@ -183,6 +183,18 @@ which claims it covered and, for a tool that does not apply, why.
 | CrossHair | Symbolic execution, contract checking | helper functions with stated pre/postconditions in the check scripts |
 | mutmut | Mutation testing: do the checks detect errors? | every check script: a check that still passes after its computation is mutated is vacuous |
 
+How to install and run them:
+- `pip install z3-solver hypothesis python-flint mutmut` (versions used for the n-lemmas paper: z3 5.5, Hypothesis 6.173,
+  python-flint 0.9).
+- SageMath (with GAP) from conda-forge: install Miniforge from its GitHub release, then
+  `/opt/miniforge/bin/mamba create -y -n sage -c conda-forge sage python=3.12` (SageMath 10.10). Run scripts with the
+  environment's bin directory first on PATH, `PATH=/opt/miniforge/envs/sage/bin:$PATH sage <script>.py`; without it Sage
+  cannot find GAP.
+- Scripts live in `<paper>/falsify/<tool>/` (z3, hypothesis, arb, sage). Each prints `PASS n / FAIL m`, exits 0 iff
+  FAIL 0, and passes the standard salvo like every other script.
+- Mutation testing writes mutants into the code, so it runs on a scratch copy of the paper directory, never on the
+  repository while other work is in progress.
+
 What each result may support (§5 tags):
 - Z3 over a finite domain with the bound named (UNSAT, or a SAT model checked independently) supports `[Computation: …]`.
   Over an unbounded domain it is a search and supports only "no countermodel found up to …". Lean stays the authority for

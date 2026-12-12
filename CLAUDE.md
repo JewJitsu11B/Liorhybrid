@@ -41,6 +41,10 @@ Author block: Sam Leizerman · LIOR Research Initiative · samleizerman@outlook.
 | CrossHair | contracts on check-script helpers |
 | mutmut | every check script; surviving mutants are killed or justified |
 
+- Install: `pip install z3-solver hypothesis python-flint mutmut`; SageMath via Miniforge +
+  `mamba create -n sage -c conda-forge sage python=3.12`; run with `PATH=/opt/miniforge/envs/sage/bin:$PATH sage <script>.py`
+  (GAP is not found otherwise).
+- Scripts go in `<paper>/falsify/<tool>/`, print PASS/FAIL, and pass the standard salvo. Run mutmut on a scratch copy.
 - Tags: Z3 on a named finite bound and Arb certified enclosures may support Computation; Hypothesis and high-precision
   floats only numerical; Lean remains the authority for Lean tags. A disagreement between implementations is blocking.
 
