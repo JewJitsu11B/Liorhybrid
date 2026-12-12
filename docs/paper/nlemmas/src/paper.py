@@ -53,10 +53,13 @@ st = {
     "li": ParagraphStyle("li", fontSize=9.6, leading=13.4, alignment=TA_JUSTIFY, spaceAfter=2, leftIndent=16, bulletIndent=4, **base),
     "cap": ParagraphStyle("c", fontName="Se", fontSize=8.3, leading=11, textColor=INK2, alignment=TA_JUSTIFY, spaceAfter=9),
     "cell": ParagraphStyle("cell", fontName="Se", fontSize=8.2, leading=10.4, textColor=INK),
+    "cells": ParagraphStyle("cells", fontName="Se", fontSize=7.4, leading=9.2, textColor=INK),
     "cellb": ParagraphStyle("cellb", fontName="SeB", fontSize=8.2, leading=10.4, textColor=INK),
+    "cellbs": ParagraphStyle("cellbs", fontName="SeB", fontSize=7.4, leading=9.2, textColor=INK),
     "ref": ParagraphStyle("ref", fontSize=8.8, leading=11.8, leftIndent=22, firstLineIndent=-22, spaceAfter=3, **base),
     "elib": ParagraphStyle("elib", fontName="Sa", fontSize=8.6, leading=11.8, textColor=INK, spaceAfter=2),
     "epi": ParagraphStyle("epi", fontName="SeI", fontSize=9, leading=12.6, alignment=TA_JUSTIFY, leftIndent=110, spaceAfter=4, textColor=INK2),
+    "epioy": ParagraphStyle("epioy", fontName="SeI", fontSize=9, leading=12.6, alignment=TA_JUSTIFY, leftIndent=110, spaceAfter=2, textColor=INK2),
     "epia": ParagraphStyle("epia", fontName="Se", fontSize=8.6, leading=12, alignment=TA_RIGHT, spaceAfter=10, textColor=INK2),
     "eli": ParagraphStyle("e", fontName="Se", fontSize=9.4, leading=13, alignment=TA_JUSTIFY, spaceAfter=6, textColor=INK),
 }
@@ -102,15 +105,20 @@ def fig(name, width=W, cap=""):
     return KeepTogether([Image(f"{FIG}/{name}.png", width=width, height=h),
                          P(f"<b>Figure {FIGN[0]}.</b> {cap}", "cap")])
 TABN = [0]
-def table(rows, widths, cap=None, pad=2.5):
+def table(rows, widths, cap=None, pad=2.5, small=False, split=False):
     TABN[0] += 1
-    data = [[Paragraph(fx(str(c)), st["cellb" if i == 0 else "cell"]) for c in r] for i, r in enumerate(rows)]
+    cs = ("cellbs", "cells") if small else ("cellb", "cell")
+    data = [[Paragraph(fx(str(c)), st[cs[0] if i == 0 else cs[1]]) for c in r] for i, r in enumerate(rows)]
     t = Table(data, colWidths=widths, repeatRows=1)
     t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.8, INK), ("LINEBELOW", (0, 0), (-1, 0), 0.5, INK),
                            ("LINEBELOW", (0, -1), (-1, -1), 0.8, INK), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                            ("TOPPADDING", (0, 0), (-1, -1), pad), ("BOTTOMPADDING", (0, 0), (-1, -1), pad)]))
     out = []
     if cap: out.append(P(f"<b>Table {TABN[0]}.</b> {cap}", "cap"))
+    if split:  # long table: may break across pages; the caption stays with the first rows
+        out.insert(0, CondPageBreak(1.2 * inch))
+        out.append(t); out.append(Spacer(1, 8))
+        return out
     out.append(t); out.append(Spacer(1, 8))
     return KeepTogether(out)
 
@@ -423,7 +431,7 @@ S.append(env("Definition", "3.2", "The hyperoctahedral group B<sub>3</sub> = (�
 S.append(env("Proposition", "3.3", "Let R = {ρ<sub>1</sub>, ρ<sub>2</sub>, ρ<sub>3</sub>}. Within B<sub>3</sub>, "
              "Stab(R) = Stab(N) = Stab({N ≥ 1}) = S<sub>3</sub> (the elements with f = 0). Exactly 18 elements of "
              "B<sub>3</sub> map some row to (1,1,1), and each has a flip part of weight 1. In the full symmetric group "
-             "of the 8 vertices, Stab(R) has order 3!·5! = 720.", tag=f"Lean: {M('stab_R_iff')}, {M('stab_N_iff')}, {M('stab_NGE1_iff')}, {M('mem_stabSub_iff_stab')}, {M('stabSub_equiv_S3')}, {M('card_resolvers')}, {M('resolver_wt_one')}, {M('card_stabRPerm')}; numerical: {M('trilemma_test.py')}"))
+             "of the 8 vertices, Stab(R) has order 3!·5! = 720.", tag=f"Lean: {M('stab_R_iff')}, {M('stab_N_iff')}, {M('stab_NGE1_iff')}, {M('mem_stabSub_iff_stab')}, {M('stabSub_equiv_S3')}, {M('card_resolvers')}, {M('resolver_wt_one')}, {M('card_stabRPerm')}; Computation: {M('trilemma_exact.py')} (exhaustive), {M('trilemma_test.py')}"))
 S.append(proof("Each element of B<sub>3</sub> sends exactly one vertex to (1,1,1), and each vertex is sent there by "
                "|Stab(1,1,1)| = 6 elements; three rows give 18. If (f, τ)·ρ<sub>i</sub> = ρ<sub>i</sub>∘τ<super>−1</super> + f = (1,1,1), then, since "
                "ρ<sub>i</sub>∘τ<super>−1</super> is again a row and differs from (1,1,1) in one coordinate, f has weight 1. Permutations preserve R, N and {N ≥ 1}. "
@@ -530,7 +538,7 @@ S.append(env("Proposition", "3.12", "(Inertia; |K| = 3.) (a) G<sub>v</sub> is po
              "of a closure G ≠ 0 from ω<sub>ii</sub> to h<sub>i</sub>²ω<sub>ii</sub> / Σ<sub>j</sub> h<sub>j</sub>²ω<sub>jj</sub>; it preserves which weights are zero and acts transitively on each "
              "open face of Δ².",
              tag=f"Lean: {M('encode_posSemidef')}, {M('encode_rank')}, {M('congr_rank')}, {M('congr_posSemidef')}, "
-                 f"{M('N_congr_invariant')}, {M('no_congr_to_zero')}, {M('psd_cong_iff_rank')}, {M('psd_cong_normal_form')}, {M('dcong_born')}, {M('dcong_born_zero_iff')}, {M('face_transitive')}; {M('inertia_check.py')}"))
+                 f"{M('N_congr_invariant')}, {M('no_congr_to_zero')}, {M('psd_cong_iff_rank')}, {M('psd_cong_normal_form')}, {M('dcong_born')}, {M('dcong_born_zero_iff')}, {M('face_transitive')}; Computation: {M('inertia_exact.py')} (exact characteristic polynomials, Arb root isolation); {M('inertia_check.py')}"))
 S.append(proof("(a) The diagonal entries are the eigenvalues. (b) For ψ ∈ ℂ<super>3</super>, ψ†hGh†ψ = (h†ψ)†G(h†ψ) ≥ 0, and "
                "multiplying by invertible matrices does not change rank. For a positive semidefinite matrix In<sub>−</sub> = 0 and "
                "In<sub>+</sub> = rank; this is Sylvester's law of inertia in the semidefinite case. (c) If G is positive semidefinite of "
@@ -548,7 +556,7 @@ S.append(env("Proposition", "3.13", "(Light cone; |K| = 2.) Write G ∈ Herm(2) 
              "(c) h = diag(e<super>α/2</super>, e<super>−α/2</super>) acts as the boost of rapidity α along ζ<sub>3</sub>, and, when G<sub>11</sub>G<sub>22</sub> &gt; 0, adds "
              "2α to the log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the Born weights.",
              tag=f"Lean: {M('herm2_exists_unique')}, {M('herm2_det')}, {M('herm2_posSemidef_iff')}, {M('herm2_rank_one_iff')}, {M('dilemma_light_cone')}, "
-                 f"{M('SL2_cong')}, {M('paper_double_cover')} (with Physlib [14]), {M('boost_action')}, {M('boost_log_odds')}; {M('inertia_check.py')}, {M('linalg_check.py')}"))
+                 f"{M('SL2_cong')}, {M('paper_double_cover')} (with Physlib [14]), {M('boost_action')}, {M('boost_log_odds')}; Computation: {M('inertia_exact.py')}, {M('linalg_check.py')}; {M('inertia_check.py')}"))
 S.append(proof("(a) Expanding gives the determinant. The eigenvalues are ζ<sub>0</sub> ± |<b>ζ</b>|, so both are ≥ 0 iff ζ<sub>0</sub> ≥ |<b>ζ</b>|; "
                "given ζ<sub>0</sub> ≥ |<b>ζ</b>|, exactly one vanishes iff ζ<sub>0</sub> = |<b>ζ</b>| &gt; 0. (b) det(hGh†) = |det h|² det G = det G, and congruence preserves "
                "semidefiniteness as in Proposition 3.12(b). (c) G<sub>11</sub> = ζ<sub>0</sub> + ζ<sub>3</sub> becomes e<super>α</super>(ζ<sub>0</sub> + ζ<sub>3</sub>) "
@@ -584,7 +592,7 @@ S.append(env("Proposition", "3.15", "Proposition 3.12 identifies the deficit num
              "the deficit is not a congruence invariant; only its rank is. For |K| = 3 the determinant on Herm(3) is a homogeneous "
              "cubic (Proposition 3.9), and the positive semidefinite cone of Herm(3) is not linearly isomorphic to a Lorentz cone: it has 4-dimensional faces {G ≥ 0 : range G ⊆ L}, dim L = 2, each a copy of the positive semidefinite cone of Herm(2), whereas every proper nonzero face of a Lorentz cone is a ray. The boundary of "
              "the positive semidefinite cone of Herm(3) lies in the cubic hypersurface det G = 0, which congruence by SL(3,ℂ) "
-             "preserves because det(hGh†) = |det h|² det G (checked in inertia_check.py). Over the octonions the corresponding cubic is the "
+             "preserves because det(hGh†) = |det h|² det G (checked exactly in inertia_exact.py). Over the octonions the corresponding cubic is the "
              "determinant of the exceptional Jordan algebra of 3×3 Hermitian octonionic matrices, preserved by the real form E<sub>6(−26)</sub> [13]."))
 S.append(proof('The first statements follow from Proposition 3.12(b) and det(hGh†) = |det h|² det G. The faces of the positive semidefinite cone are the sets {G ≥ 0 : range G ⊆ L} for subspaces L; for dim L = 2 they are linearly isomorphic to the positive semidefinite cone of Herm(2), of dimension 4. A Lorentz cone is strictly convex, so its proper nonzero faces are rays, and linear isomorphisms preserve faces and their dimensions.'))
 S.append(eli("light cones and odds",
@@ -621,8 +629,8 @@ S.append(env("Proposition", "4.2", "(a) <b>U</b> ⊊ <b>C</b>, and <b>C</b> and 
              "in <b>U</b>; <b>U</b> is not convex. (d) val(<b>C</b>) = ⅔, val(<b>U</b>) = 0, val(ℳ) = ½ (attained at (½, ½, 1)). (e) (1,1,1) lies in "
              "none of <b>C</b>, <b>U</b>, ℳ.",
              tag=f"Lean (a–c): {M('P_down')}, {M('Q_down')}, {M('bary_not_in_Q')}, {M('join_iff')}, {M('P_maximal_iff')}, {M('bary_maximal')}, {M('Q_maximal_iff')}, "
-                 f"{M('join_P_not_Q')}, {M('Q_not_convex')}; (b) for ℳ, (d), (e) and <b>U</b> ⊆ <b>C</b>: proof below; numerical: "
-                 f"{M('partial_check.py')}"))
+                 f"{M('join_P_not_Q')}, {M('Q_not_convex')}; (b) for ℳ, (d), (e) and <b>U</b> ⊆ <b>C</b>: proof below; Computation: "
+                 f"{M('partial_exact.py')} (exact LP optima with dual certificates); numerical: {M('partial_check.py')}"))
 S.append(proof("If min<sub>i</sub> z<sub>i</sub> = 0 then z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2, so <b>U</b> ⊆ <b>C</b>; (1,1,1) has coordinate sum 3 &gt; 2 and minimum 1, which gives (e). For ℳ: if z<sub>3</sub> = 1 then z<sub>1</sub>+z<sub>2</sub> ≤ 1, with maximal points on z<sub>1</sub>+z<sub>2</sub> = 1; "
                "if z<sub>3</sub> = 0 the unique maximal point is (1,1,0), which is incomparable with every point having "
                "z<sub>3</sub> = 1 and z<sub>1</sub> + z<sub>2</sub> = 1. val: on <b>C</b>, 3·min<sub>i</sub> z<sub>i</sub> ≤ z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2 gives ⅔, "
@@ -707,7 +715,7 @@ S.append(env("Definition", "5.7", "A continuous state is (z, θ) ∈ [0,1]<super
              "precondition field is ξ<sub>pre</sub>: θ′ = −βθ. The resolution field in two-state is ξ<sub>res</sub>: "
              "z<sub>i</sub>′ = κΓy<sub>i</sub>. In one-state, <i>Model I</i> is z<sub>i</sub>′ = κΓy<sub>i</sub>(2 − Σz) and "
              "<i>Model II</i> is the projection of κΓy onto the tangent cone of {Σz ≤ 2}. Deficit shares are "
-             "η<sub>i</sub> = y<sub>i</sub>/Σy.", tag=f"{M('continuous_check.py')}"))
+             "η<sub>i</sub> = y<sub>i</sub>/Σy.", tag=f"Computation: {M('flows_arb.py')} (closed forms checked exactly); numerical: {M('continuous_check.py')}"))
 S.append(env("Proposition", "5.8", "Let Γ ≥ 0 be continuous on [0,∞) (in (b) extend it to t &lt; 0 by Γ(0); only t ≥ 0 enters). (a) In Model I, if y<sub>j</sub>(0) ≠ 0 then "
              "y<sub>j</sub> never vanishes and the ratios y<sub>i</sub>/y<sub>j</sub> are first integrals, so, since Σy(0) ≥ y<sub>j</sub>(0) &gt; 0 for y(0) ∈ [0,1]<super>3</super>, the shares η are defined and constant along trajectories. "
              "(b) In Model II, suppose Σz(0) ≤ 2 and κ∫<sub>0</sub><super>t</super>Γ → ∞. "
@@ -715,7 +723,7 @@ S.append(env("Proposition", "5.8", "Let Γ ≥ 0 be continuous on [0,∞) (in (b
              "κ∫<sub>0</sub><super>t<sub>*</sub></super>Γ = log Σy(0), the trajectory stays on the face Σz = 2 from then on, and η(t) → (⅓, ⅓, ⅓) as t → ∞. "
              "(c) If the guard is enforced, θ ≡ 1 and ξ<sub>pre</sub> is not run, every state is fixed in both models.",
              tag=f"Lean: {MI1}, {MI2}, {M('projT_min')}, {M('Ysol_isSol')}, {M('IsSol.eq_Ysol')}, "
-                 f"{M('IsSol.mem_box')}, {M('exists_first_hit')}, {M('IsSol.hitting')}, {M('IsSol.shares_before')}, {M('IsSol.stays_on_face')}, {M('IsSol.shares_tendsto')}, {M('modelI_fixed')}, {M('IsSol.fixed')}; {M('continuous_check.py')}"))
+                 f"{M('IsSol.mem_box')}, {M('exists_first_hit')}, {M('IsSol.hitting')}, {M('IsSol.shares_before')}, {M('IsSol.stays_on_face')}, {M('IsSol.shares_tendsto')}, {M('modelI_fixed')}, {M('IsSol.fixed')}; Computation: {M('flows_arb.py')}; numerical: {M('continuous_check.py')}"))
 S.append(fig("f_flows", W, "Deficit shares under Model I (left) and Model II (right) for six starts; gray: start, orange: limit."))
 S.append(env("Proposition", "5.9", "(Two-state, guard enforced; initial guard level θ<sub>0</sub>, initial deficits y<sub>i</sub>(0).) "
              "Let z<super>pre;res</super> result from flowing ξ<sub>pre</sub> for time t<sub>pre</sub> and then ξ<sub>res</sub> for time "
@@ -725,7 +733,7 @@ S.append(env("Proposition", "5.9", "(Two-state, guard enforced; initial guard le
              "The Lie bracket is [ξ<sub>pre</sub>, ξ<sub>res</sub>] = βκθ(0, y<sub>1</sub>, y<sub>2</sub>, y<sub>3</sub>) in the coordinates (θ, z<sub>1</sub>, z<sub>2</sub>, z<sub>3</sub>), with [X, Y] = DY·X − DX·Y (Mathlib's VectorField.lieBracket), "
              "which vanishes when the guard is ignored. Write adv<sub>i</sub> for this difference.",
              tag=f"Lean: {M('PR_of_solutions')}, {M('RP_of_solutions')}, {M('delta_formula')}, {M('delta_nonneg')}, {M('delta_eq_zero_iff')}, "
-                 f"{M('delta_isBigO')}, {M('lieBracket_P_R')}, {M('lieBracket_P_Rfree')}; {M('continuous_check.py')} (sympy)"))
+                 f"{M('delta_isBigO')}, {M('lieBracket_P_R')}, {M('lieBracket_P_Rfree')}; Computation: {M('flows_arb.py')} (closed forms, Arb signs); {M('continuous_check.py')}"))
 S.append(proof("With the guard enforced, y′ = −κ(1 − θ)y and θ′ = −βθ are linear. Running ξ<sub>pre</sub> first gives θ = "
                "θ<sub>0</sub>e<super>−βt<sub>pre</sub></super> and then y<sub>i</sub> = y<sub>i</sub>(0)exp(−κ(1 − θ<sub>0</sub>e<super>−βt<sub>pre</sub></super>)t<sub>res</sub>); "
                "the reverse gives y<sub>i</sub>(0)exp(−κ(1 − θ<sub>0</sub>)t<sub>res</sub>), and ξ<sub>pre</sub> does not change y. Subtract."))
@@ -870,7 +878,7 @@ S.append(env("Proposition", "7.5", "(Signature.) On the real span of the c<sub>i
              "is the identity component SO<super>+</super>(3,3) by connectedness and dimension 15, and on the maximal compact subgroups "
              "SO(4) = (SU(2) × SU(2))/±1 → SO(3) × SO(3) the cover is nontrivial on each factor, which singles out the spin cover). It acts on Λ(ℝ<super>K</super>) = Λ<super>even</super> ⊕ Λ<super>odd</super> (4 + 4) through its two half-spin "
              "representations; we do not use this.", tag=f"Lean (the form): {M('rem75_six_linIndep')}, {M('rem75_scalar')}, {M('rem75_gram_c')}, {M('rem75_signature')}, {M('rem75_nondegenerate')}; "
-                 f"Computation: {M('inertia_check.py')} checks only that SL(4,ℝ) preserves the wedge pairing and that it has signature (3,3); the isomorphism is standard and not checked here"))
+                 f"Computation: {M('inertia_exact.py')} and {M('inertia_check.py')} check only that SL(4,ℝ) preserves the wedge pairing and that it has signature (3,3); the isomorphism is standard and not checked here"))
 
 # ============================================================ 8 games
 S.append(proof("The form and its Gram matrix are computed in the statement; Sylvester's law of inertia gives the signature. The isomorphism with SL(4,ℝ) is the standard Klein correspondence sketched in parentheses, which we do not use."))
@@ -887,6 +895,8 @@ S.append(table([
     ["row \\ column", "Hare", "Boar", "Stag"],
     ["Hare", "2", "2", "2"], ["Boar", "0", "3", "3"], ["Stag", "−2", "1", "4"]],
     [1.1 * inch, 0.8 * inch, 0.8 * inch, 0.8 * inch], "Weakest-link payoffs, m = 2 (row player)."))
+S.append(fig("1_payoff_landscape", W, "The payoff table of Table 4 drawn as bars and as a heatmap; boxed: the three pure Nash "
+             "equilibria. There are also mixed equilibria, for example the pairwise ⅔ mixtures."))
 S.append(eli('the weakest link', 'In a team project the slowest member often sets the pace. Here each player picks an effort level, and everyone is paid by the lowest effort chosen, minus the cost of their own effort. Choosing high effort is only worthwhile if you trust everyone else to match it. Laboratory experiments with this game (Van Huyck, Battalio and Beil) found that large groups tend to slide towards the lowest effort.'))
 S.append(env("Definition", "8.2", "(Conformity game.) The symmetric 2×2 game on {Dissent, Conform} with row payoffs "
              "u(Dissent, Dissent) = 4, u(Dissent, Conform) = −3, u(Conform, Dissent) = 2, u(Conform, Conform) = 1.",
@@ -914,11 +924,10 @@ S.append(env("Remark", "8.6", "Independence is what produces the exponent: perfe
              "conformity game Proposition 2.11 gives the threshold (1 − (−3))/((4 − 2) + (1 − (−3))) = ⅔ on the "
              "probability that the partner dissents (Lean: " + M("conformity_threshold") + ")."))
 S.append(eli('why big teams need more trust', "If each of your m − 1 partners independently matches your step up with probability p, all of them do so with probability p<super>m−1</super>, which shrinks fast as the team grows. To keep that above ⅔, each partner must be more reliable the larger the team: 82% for three players and 98% for twenty. This is the arithmetic behind 'a chain is only as strong as its weakest link'. It assumes the partners act independently; partners who coordinate change the answer."))
-S.append(fig("1_payoff_landscape", W, "The payoff table of Table 4 drawn as bars and as a heatmap; boxed: the three pure Nash "
-             "equilibria. There are also mixed equilibria, for example the pairwise ⅔ mixtures."))
 S.append(fig("2_strategy_simplex", W, "Left: population mean payoff under random pairwise matching with the payoffs of Table 4, as a function of the "
              "population mix, with exact minimum 4/3 at (⅔ Hare, 0, ⅓ Stag) (KKT computation in " + M("check_games.py") + "). Right: replicator dynamics; on a grid "
-             "estimate, 53%, 34% and 13% of the simplex flow to all-Hare, all-Boar and all-Stag [numerical: plots.py]."))
+             "estimate, 53%, 34% and 13% of the simplex flow to all-Hare, all-Boar and all-Stag [Computation, for the grid: " + M("games_arb.py") + " (validated integration); "
+             "the true basin areas are only bracketed, Hare 51.2–54.7%, Boar 32.3–35.8%, Stag 13.0–16.4%: " + M("basins_cells_arb.py") + "]."))
 S.append(KeepTogether([Table([[Image(f"{FIG}/3_dilemma_expected_utility.png", width=W / 2 - 4, height=(W / 2 - 4) * 0.53),
                                Image(f"{FIG}/4_trust_threshold.png", width=W / 2 - 4, height=(W / 2 - 4) * 0.51)]],
                              colWidths=[W / 2, W / 2]),
@@ -988,7 +997,7 @@ for r in [
     S.append(P(r, "ref"))
 
 # ============================================================ Appendix A
-S.append(PageBreak())
+S.append(CondPageBreak(3 * inch))
 S.append(P("Appendix A  Formalisation and computation", "h1"))
 S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [22], [23], and for LorentzCover.lean and the physlean/ bridge files the Physlib library (PhysLean, formerly HepLean) [14]; "
            "no sorry, no native_decide, no added axioms; finite counts are proved by certificates checked in the kernel with decide, "
@@ -999,7 +1008,7 @@ S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [22], [23], and for LorentzC
            "Independent Python checks use exhaustive enumeration or sympy. Lean indices are 0-based: Lean "
            f"{M('Fin 3')} index i is the text's coordinate i + 1, and {M('t01')}, {M('t12')} are the transpositions (12), (23). "
            f"Lean writes {M('P')} for pre and {M('Pset')}, {M('Qset')} for <b>C</b>, <b>U</b>. Paths are relative to the working folder."))
-S.append(table([
+S.extend(table([
     ["File", "Contents (cited declarations)", "Result"],
     ["defs/NLemma.lean", "Achievable, IsNLemma, IsNLemmaOf; isNLemma_iff_family, isNLemma_iff_coatoms, under_coatom, coatom_attained, "
      "deficit_nonempty, deficit_eq_singleton, resolved_of_top, poster_card, poster_trilemma, two_state_resolves, conformity_is_dilemma, "
@@ -1037,6 +1046,8 @@ S.append(table([
      "(Proposition 7.3(b): Cl(3,0) ≅ M<sub>2</sub>(ℂ) is Physlib's ofCliffordAlgebra, same sign convention)", "11 theorems; 6 printed"],
     ["physlean/BridgeQuantumInfo.lean", "qubit_MState_iff_bloch_ball, pure_normalize_eq_closure_state, uniform_eq_third, prop39_states "
      "(Propositions 3.8, 3.9, 3.14 against Physlib's QuantumInfo density matrices)", "4 theorems; 4 printed"],
+    ["falsify/sage/ (6 scripts)", "SageMath 10.10 + GAP as a second implementation: B<sub>3</sub> and the stabilisers, SU(3) products and singlets (N ≤ 5), Dav(ℤ/N) for N ≤ 30, hollow-simplex homology for n ≤ 10, the monoid orders, idempotents and J-classes of Table 2, the 87 clashes, Cl(3,0) and Cl(3,3) (exact)", "PASS 501 / FAIL 0"],
+    ["falsify/hypothesis/", "Hypothesis property tests: Section 2 (Definition 2.1 to Theorem 2.16), Appendix C, Lemma 4.4, and Appendix Oy under the full generation axiom (Res may shrink or leave Obj); no counterexample (numerical)", "PASS 35 / FAIL 0"],
     ["physlean/physlean_check.py", "the bridged identities re-derived with sympy; cone and Bloch-ball equivalences on 9<super>4</super> and 7<super>3</super> rational grids", "PASS 29 / FAIL 0"],
     ["su3/StochUnits.lean", "isUnit_iff_perm, unitsEquiv, unitsEquivS3, card_units_S3 (Lemma 4.4, unit group)", "11 theorems; 8 printed"],
     ["semigroup/MonoidCertCore.lean, MonoidCounts_*.lean", "for each regime r: card_M, card_idempotents, card_Jclasses, minimal_ideal, "
@@ -1061,8 +1072,10 @@ S.append(table([
     ["oy/Oy.lean", "State, Exh, Generates, consensusCount (definitions; consensusCount s t = #{u &lt; t : Con<sub>u</sub>}; objections are natural numbers; agents are not modelled; the text's m is n in card_gt), not_exh_succ, card_step, card_ge, card_gt, no_eschaton, CritFeasible, minyan (Appendix Oy: Definition Oy.1, Proposition Oy.2, Corollary Oy.3, Proposition Oy.5)", "6 theorems, all printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
     ["semigroup/binary_check.py", "monoid closure, J-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
-    ["semigroup/continuous_check.py", "first integrals, limits, exact ordering advantage and bracket (sympy)", "PASS 42 / FAIL 0"],
-    ["category/check_category.py, clash.py", "hom-sets, cores, adjunction conditions, the 87 clashes", "PASS 2941 / FAIL 0"],
+    ["semigroup/continuous_check.py", "first integrals and limits by floating-point Euler integration; ordering advantage and bracket (sympy)", "numerical; PASS 42 / FAIL 0"],
+    ["category/check_category.py", "hom-sets, cores, adjunction conditions, the 87 clashes", "PASS 2941 / FAIL 0"],
+    ["category/clash.py", "Proposition 6.5: the example clr<sub>1</sub>;set<sub>1</sub>;set<sub>2</sub> = set<sub>1</sub>;set<sub>2</sub>;clr<sub>3</sub>, one-state yes, two-state no, both guard settings (exact)", "PASS 5 / FAIL 0"],
+    ["category/gen_clash_cert.py", "Proposition 6.5: |Pair<sub>γ</sub>| − |M̃<sub>(1,γ)</sub><super>⊥</super>| = 87 and the orders 381, 391; regenerates ClashCount.lean and checks it is unchanged", "PASS 5 / FAIL 0"],
     ["category/clash_split.py", "the 87 excess elements after Proposition 6.5: 15 over the empty partial map, 72 over nonempty maps (exact)", "PASS 6 / FAIL 0"],
     ["su3/su3_closure.py", "Herm(2) vs Herm(3) determinants, the +λ<sub>8</sub> non-state, rank-one weights, U(ℓ) invariance, SU(3) spectra, Weyl S<sub>3</sub>, I/3, purity", "PASS 14 / FAIL 0"],
     ["su3/inertia_check.py", "inertia of diagonal closures and its congruence invariance, rank strata, positive diagonal "
@@ -1074,6 +1087,7 @@ S.append(table([
      "det G = 6|⟨ε̂|·⟩|², Cauchy–Binet, diagonal carriers (exact)", "PASS 22606 / FAIL 0"],
     ["hodge_check.py", "Betti numbers and Hodge Laplacian kernels of ∂Δ<sub>K</sub> and Δ<sub>K</sub> for n ≤ 6; the harmonic circulation of the trilemma (exact)", "PASS 12 / FAIL 0"],
     ["partial_check.py", "val(<b>C</b>), val(<b>U</b>), val(ℳ); maximal elements of ℳ (floating-point LP, 1/20 grid)", "numerical; PASS 4 / FAIL 0"],
+    ["falsify/arb/ (6 scripts)", "exact or Arb-certified: LP optima with dual certificates (Proposition 4.2); inertia by exact characteristic polynomials (Propositions 3.12, 3.13, 3.15, 7.5); B<sub>3</sub> (Proposition 3.3); SE(3) 7/8; Markov figure values; 82% and 98% (Section 8); closed-form flows (Propositions 5.8–5.10); the Figure 15 grid shares (validated integration) and brackets for the true basin areas", "PASS 2746 / FAIL 0"],
     ["games/check_games.py", "payoff tables, thresholds, exact minimum 4/3 (KKT), m-player expectation for m ≤ 7", "PASS 30 / FAIL 0"],
     ["games/clifford_fermion.py", "Proposition 7.2–7.3 (CAR in full, Cl(3,3) relations, spans, non-membership, ê<sub>K</sub>)", "PASS 22 / FAIL 0"],
     ["games/clifford_exact.py, clifford2_exact.py", "the same, in exact integer and sympy arithmetic; Pauli lift, preimages, quaternion basis", "PASS 14 / FAIL 0; PASS 7 / FAIL 0"],
@@ -1081,9 +1095,9 @@ S.append(table([
     ["su3/linalg_check.py", "Propositions 3.5, 3.8, 3.12(d), 3.13 and Lemma 4.4 (exact rational and sympy)", "PASS 86 / FAIL 0"],
     ["semigroup/gen_certificates.py", "rebuilds the monoids of Table 2 and re-checks every certificate condition", "PASS 20 / FAIL 0"],
     ["oy/oy_check.py", "Appendix Oy: the minyan for |K| ≤ 14 (exhaustive); 4000 random runs of length ≤ 6 (numerical) of a restricted generation axiom (objections in {0, …, 9}, at most two added per step, Res monotone and inside Obj, so (a) holds by construction) (Proposition Oy.2, Corollary Oy.3, attainment at isolated times); Example Oy.4 (exact)", "PASS 80371 / FAIL 0"],
-    ["src/plots.py", "basin shares of Figure 15 on a grid", "numerical"],
-    ["trilemma_test.py", "B<sub>3</sub> stabilisers, encodings, Bargmann phase, SE(3), Markov illustration", "numerical (numpy/scipy)"],
-], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts.", pad=1.5))
+    ["src/plots.py", "basin shares of Figure 15 on a grid (certified in games_arb.py)", "numerical"],
+    ["trilemma_test.py", "B<sub>3</sub> stabilisers (exact); best guaranteed levels 2/3, 0, 1/2 (LP); SE(3) share 7/8 (exact, Monte Carlo agrees); encodings, Bargmann phase, Markov illustration (numerical, numpy/scipy)", "PASS 22 / FAIL 0"],
+], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts.", split=True))
 S.append(P("<b>Cross-check against Physlib.</b> The bridge files restate the paper's definitions and prove that they agree with Physlib's: "
            "the coordinates ζ are Physlib's contravariant Pauli-basis coordinates, the signature is (+, −, −, −) in both, and the Gell-Mann matrices, "
            "their normalisation tr(λ<sub>a</sub>λ<sub>b</sub>) = 2δ<sub>ab</sub> and the sign convention of Cl(3,0) agree. One convention differs: "
@@ -1101,7 +1115,7 @@ S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the B
            "Lean definitions copied between files (docs/ is not a Lake library) are textually identical to their originals.", "cap"))
 
 # ============================================================ Appendix B
-S.append(CondPageBreak(2.5 * inch))
+S.append(CondPageBreak(1.5 * inch))
 S.append(P("Appendix B  Informal summary", "h1"))
 S.append(P("<i>This appendix restates the paper in plain words. It makes no claims beyond those proved above; "
            "section numbers point to the precise statements.</i>", "eli"))
@@ -1130,7 +1144,7 @@ for t in [
     S.append(P(t, "eli"))
 
 # ============================================================ Appendix C
-S.append(CondPageBreak(3 * inch))
+S.append(CondPageBreak(1.5 * inch))
 S.append(P("Appendix C  A mathematical walkabout: colour", "h1"))
 S.append(P('“It was right there! How could I not?”', "epi"))
 S.append(P('Look, if respect for physical reality is a non-negotiable requirement of my mathematical modeling choices, and SU(3) appears in the course of an investigation that already recovered SU(2) and Lorentzian geometry, what am I supposed to do? Politely avert my eyes? Pretend I didn’t see the Gell-Mann matrices lurking in the bushes?', "epi"))
@@ -1286,13 +1300,13 @@ S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were alread
            "by the order of the charge group. As Remark C.6 says, we claim no common mechanism; the open question above asks "
            "for a common monoidal structure under which both bounds behave alike."))
 S.append(P("Appendix Oy  The Minyan Game: a semi-satirical eschatological walkabout", "h1"))
-S.append(P('Nash: “The Minyan Game: On the Emergence of Supernumerary Opinions in Finite Jewish Populations.”', "epi"))
-S.append(P('Harsanyi: “We begin with ten agents and twelve opinions.”', "epi"))
-S.append(P('Schelling: “Are opinions conserved?”', "epi"))
-S.append(P('Nash: “Empirically, no.”', "epi"))
-S.append(P('Harsanyi: “Then we require an endogenous opinion-generation mechanism.”', "epi"))
-S.append(P('Schelling: “Every attempt at consensus creates an opportunity for a novel objection.”', "epi"))
-S.append(P('Nash: “Excellent. Consensus itself becomes a source of perturbation.”', "epi"))
+S.append(P('Nash: “The Minyan Game: On the Emergence of Supernumerary Opinions in Finite Jewish Populations.”', "epioy"))
+S.append(P('Harsanyi: “We begin with ten agents and twelve opinions.”', "epioy"))
+S.append(P('Schelling: “Are opinions conserved?”', "epioy"))
+S.append(P('Nash: “Empirically, no.”', "epioy"))
+S.append(P('Harsanyi: “Then we require an endogenous opinion-generation mechanism.”', "epioy"))
+S.append(P('Schelling: “Every attempt at consensus creates an opportunity for a novel objection.”', "epioy"))
+S.append(P('Nash: “Excellent. Consensus itself becomes a source of perturbation.”', "epioy"))
 S.append(P("— an imagined dialogue", "epia"))
 S.append(P("<i>This appendix is semi-satirical: its jokes are jokes, and its numbered statements are exact and labelled like those "
            "of the body. Nothing in the body depends on it.</i>", "eli"))
@@ -1355,19 +1369,19 @@ S.append(env("Remark", "Oy.7", "(Higher order, and kashrut.) Disagreement over c
              "reader's grandchildren. The question whether an equilibrium is kosher is a constraint on X itself: it asks whether a "
              "profile is admissible before any σ is evaluated. No payoff function has been specified, and none is needed: no "
              "statement above involves payoffs. By the generation axiom, this is not the last objection."))
-S.append(P("<b>Coda.</b>", "epi"))
-S.append(P('Harsanyi: “We need to distinguish disagreement over conclusions from disagreement over the premises.”', "epi"))
-S.append(P('Schelling: “And disagreement over the rules governing disagreement.”', "epi"))
-S.append(P('Nash: “Higher-order games.”', "epi"))
-S.append(P('Harsanyi: “Potentially recursive.”', "epi"))
-S.append(P('Schelling: “What happens when two rabbis reach an equilibrium?”', "epi"))
-S.append(P('Nash: “A third disputes its existence conditions.”', "epi"))
-S.append(P('Harsanyi: “And the fourth?”', "epi"))
-S.append(P('Nash: “Accepts the proof but disputes its interpretation.”', "epi"))
-S.append(P('Schelling: “And the fifth?”', "epi"))
-S.append(P('Nash: “Asks whether the equilibrium is kosher.”', "epi"))
-S.append(P('Harsanyi: “We haven’t even specified the payoff function.”', "epi"))
-S.append(P('Nash: “Put that in Appendix Oy.”', "epi"))
+S.append(P("<b>Coda.</b>", "epioy"))
+S.append(P('Harsanyi: “We need to distinguish disagreement over conclusions from disagreement over the premises.”', "epioy"))
+S.append(P('Schelling: “And disagreement over the rules governing disagreement.”', "epioy"))
+S.append(P('Nash: “Higher-order games.”', "epioy"))
+S.append(P('Harsanyi: “Potentially recursive.”', "epioy"))
+S.append(P('Schelling: “What happens when two rabbis reach an equilibrium?”', "epioy"))
+S.append(P('Nash: “A third disputes its existence conditions.”', "epioy"))
+S.append(P('Harsanyi: “And the fourth?”', "epioy"))
+S.append(P('Nash: “Accepts the proof but disputes its interpretation.”', "epioy"))
+S.append(P('Schelling: “And the fifth?”', "epioy"))
+S.append(P('Nash: “Asks whether the equilibrium is kosher.”', "epioy"))
+S.append(P('Harsanyi: “We haven’t even specified the payoff function.”', "epioy"))
+S.append(P('Nash: “Put that in Appendix Oy.”', "epioy"))
 
 pdfmetrics.registerFont(TTFont("Comic", os.path.join(D, "fonts", "ComicNeue-Regular.ttf")))
 pdfmetrics.registerFont(TTFont("ComicB", os.path.join(D, "fonts", "ComicNeue-Bold.ttf")))
