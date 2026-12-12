@@ -1,0 +1,4 @@
+(True, False): clr0/set0 clr0/set1 clr0/set2 clr0/t01 clr1/set0 clr1/set1 clr1/set2 clr1/t01 clr1/t12 clr2/set0 clr2/set1 clr2/set2 clr2/t12 set0/set1 set0/set2 set0/t01 set1/set2 set1/t01 set1/t12 set2/t12 t01/t12
+(True, True): clr0/set0 clr0/set1 clr0/set2 clr0/t01 clr1/set0 clr1/set1 clr1/set2 clr1/t01 clr1/t12 clr2/set0 clr2/set1 clr2/set2 clr2/t12 set0/set1 set0/set2 set0/t01 set1/set2 set1/t01 set1/t12 set2/t12 P/set0 P/set1 P/set2 t01/t12
+(False, False): clr0/set0 clr0/t01 clr1/set1 clr1/t01 clr1/t12 clr2/set2 clr2/t12 set0/t01 set1/t01 set1/t12 set2/t12 t01/t12
+(False, True): clr0/set0 clr0/t01 clr1/set1 clr1/t01 clr1/t12 clr2/set2 clr2/t12 set0/t01 set1/t01 set1/t12 set2/t12 P/set0 P/set1 P/set2 t01/t12

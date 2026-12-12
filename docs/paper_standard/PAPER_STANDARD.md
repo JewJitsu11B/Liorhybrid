@@ -35,12 +35,15 @@ mathematical physics) who will reject ambiguity. Model layout: Ghani–Hedges–
 2. **Core definitions** (the section the reader checks first): data → definitions → examples right after each definition → first lemmas with proofs.
 3. **Development sections**: one topic per section; each opens by fixing its notation.
 4. **Conclusions and further work**: what is proved; what is assumed; **open questions**, each one well-posed (it names its objects and morphisms, is not trivially true or false, and is not already answered in the paper).
-5. **References**: AMS alphabetic style (`\bibliographystyle{amsalpha}` with a `.bib` file; start from `references.bib`).
-   - Labels are the ones `alpha`/`amsalpha` generate, never written by hand: one author gives the first three letters of the surname plus a two-digit year ([How95]), and a surname of several words gives one initial per word ([ML98] for Mac Lane). Two to four authors give one initial per author, with particles kept in lower case ([LM89], [GHWZ18], [dMU21] for de Moura–Ullrich, [VHBB90] for Van Huyck et al.). Five or more give three initials and a "+" ([ABC+20]). A corporate author follows the same rules (`The mathlib Community` gives [mC20]).
-   - Entries are sorted by label, case ignored.
-   - Entry form: initials and surname, all authors (comma-separated, "and" before the last); *title* in italics and sentence case; journal abbreviated as in MathSciNet; **volume** in bold; (year); no.; pages. Proceedings take the full proceedings title, the publisher with its city, the year and "pp.". Books take the series and volume, publisher, city and year. Add a DOI where one exists.
-   - A pinpoint goes inside the brackets: [LM89, Ch. I §1].
-   - Check the labels with `check_labels.py`, which must print PASS for every entry.
+5. **References**: IEEE numeric style (`\bibliographystyle{IEEEtran}` with `\usepackage{cite}` and a `.bib` file; start from `references.bib`).
+   - Citations are numbers in square brackets, [1], [2], …, numbered in order of first citation. The list is printed in that order, not alphabetically.
+   - Several sources: [8], [9]; a range: [1]–[3]. A pinpoint goes inside the bracket: [5, Ch. I, Sec. 4], [2, p. 45].
+   - A number is not a noun on its own: write "Lawson and Michelsohn [5] use…", not "[5] uses…".
+   - Entry form, journal article: initials and surname for every author ("and" before the last); "Title in sentence case," *Journal Abbrev.*, vol. x, no. y, pp. a–b, Year, doi: ….
+   - Conference paper: …, "Title," in *Proc. Name of Conference (ACRONYM)*, City, Country, Year, pp. a–b, doi: ….
+   - Book: Author, *Title in Title Case*, ed. (Series, vol. n). City, State/Country: Publisher, Year.
+   - Add a DOI wherever one exists. Abbreviate journal names as IEEE does (Invent. Math., Z. Phys., Amer. Econ. Rev.).
+   - Run `check_refs.py` on the `.bib` and `.tex` files. It must report FAIL 0: every cited key exists, every entry has its type's required fields, and it prints the numbering in order of first citation.
 6. **Appendix A: Formalisation and computation**: the protocol, a file table (theorems in file / theorems printed / result), the Lean ↔ text index map, and a "Not formalised" list.
 7. **Explainer boxes** (optional, encouraged): shaded boxes headed *In plain words: ‹topic›* placed right after the result they explain, labelled "informal; no claims". They connect the result to other fields (economics, computing, physics, chemistry, biology), and every analogy in them must be accurate (check facts and numbers as in §6). They never introduce a new claim, and the status legend says so.
 8. **Appendix B: Informal summary** (optional). Label it "makes no claims beyond the body". All informal, political or ELI15 material goes here or in the Introduction, never inside a definition or result.
@@ -152,7 +155,7 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] All Python checks re-run: PASS = total, FAIL = 0.
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.
-- [ ] Citations in amsalpha form (§2 item 5): `check_labels.py` reports FAIL 0, every cited key is in the `.bib` file, and every printed entry is cited in the text.
+- [ ] Citations in IEEE numeric form (§2 item 5): `check_refs.py` reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.
 - [ ] No process language ("the agent found"), no temporary paths (/tmp/…), no model identifiers, no "For ‹person›" headings.
 - [ ] Explainer boxes labelled informal, placed after the result they explain, analogies fact-checked.
 - [ ] Politics, motivation and ELI15 material confined to the Introduction or the informal appendix. Empirical premises stated as "taken as given".

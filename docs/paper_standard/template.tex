@@ -4,6 +4,7 @@
 \usepackage[margin=1.1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
+\usepackage{cite}  % IEEE: sorts and compresses [1], [2] -> [1, 2]; ranges [1]--[3]
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 
 % Joint numbering within sections: Definition 2.1, Lemma 2.2, ...
@@ -103,14 +104,14 @@ The following are equivalent: (a) \dots; (b) \dots; (c) \dots
 % Well-posed: names its objects and morphisms; not trivially true or false; not answered above.
 \end{question}
 
-% AMS alphabetic citations (PAPER_STANDARD.md, Section 2 item 5). Labels are generated, never hand-written;
-% verify with check_labels.py.
-\bibliographystyle{amsalpha}
+% IEEE numeric citations (PAPER_STANDARD.md, Section 2 item 5), numbered in order of first citation.
+% Pinpoint: \cite[Ch.~I, Sec.~4]{lawson1989spin}. Verify with check_refs.py.
+\bibliographystyle{IEEEtran}
 \bibliography{references}
 
 \appendix
 \section{Formalisation and computation}\label{app:formal}
-Protocol: Lean~4 (v4.35.0) \cite{dMU21} with Mathlib \cite{mC20}; no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or added axioms;
+Protocol: Lean~4 (v4.35.0) \cite{demoura2021lean4} with Mathlib \cite{mathlib2020}; no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or added axioms;
 \texttt{\#print axioms} $\subseteq\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$ for every cited
 declaration. Python checks print \texttt{PASS}/\texttt{FAIL} counts.
 
