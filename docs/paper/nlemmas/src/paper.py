@@ -61,7 +61,7 @@ st = {
 W = letter[0] - 1.6 * inch
 SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩⊥⊨⋂⋯")
 pdfmetrics.registerFont(TTFont("Ma", "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"))
-MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫")  # script and fraktur letters (FreeSerif)
+MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫ℛ")  # script and fraktur letters (FreeSerif)
 def fx(t):
     return "".join(f'<font name="Sa">{c}</font>' if c in SANS_ONLY else
                    f'<font name="Ma">{c}</font>' if c in MATH_ONLY else c for c in t)
@@ -197,7 +197,7 @@ S.append(P("Section 2 defines n-lemmas and proves their basic properties; Sectio
            "trilemma and determines its symmetries. Section 4 treats partial satisfaction. Section 5 introduces moves, "
            "transformation monoids and continuous flows; Section 6 the corresponding categories. Section 7 relates the "
            "cube to exterior and Clifford algebras. Section 8 treats the two games. Section 9 concludes and lists open "
-           "questions. Appendix A describes the formalisation and computations; Appendix B is an informal summary "
+           "questions. Appendix A describes the formalisation and computations; Appendix B is an informal summary; Appendix C is an exploratory walkabout through quark colour, kept separate from the main results "
            "that makes no claims beyond those in the body."))
 S.append(P("A reader's guide.", "h2"))
 S.append(P("The basic datum (X, K, ⊨<sub>σ</sub>) of Definition 2.1 is nothing more than a relation between alternatives and "
@@ -803,8 +803,8 @@ S.append(P("Let K be finite and totally ordered (here S &lt; D &lt; H). The exte
 S.append(env("Definition", "7.1", "For i ∈ K let c<sub>i</sub><super>†</super> = e<sub>i</sub> ∧ (·) and c<sub>i</sub> = e<sub>i</sub> ⌋ (·) "
              "(left contraction) on Λ(ℝ<super>K</super>). Put ê<sub>i</sub> = c<sub>i</sub><super>†</super> + c<sub>i</sub>, "
              "ē<sub>i</sub> = c<sub>i</sub><super>†</super> − c<sub>i</sub> and ν<sub>i</sub> = c<sub>i</sub><super>†</super>c<sub>i</sub>. "
-             "On blades, e<sub>i</sub> ∧ e<sub>Z</sub> = ε e<sub>Z∪{i}</sub> if i ∉ Z (else 0) and e<sub>i</sub> ⌋ e<sub>Z</sub> = "
-             "ε e<sub>Z∖{i}</sub> if i ∈ Z (else 0), where ε = (−1)<super>#{j ∈ Z : j &lt; i}</super>."))
+             "On blades, e<sub>i</sub> ∧ e<sub>Z</sub> = sgn(i, Z) e<sub>Z∪{i}</sub> if i ∉ Z (else 0) and e<sub>i</sub> ⌋ e<sub>Z</sub> = "
+             "sgn(i, Z) e<sub>Z∖{i}</sub> if i ∈ Z (else 0), where sgn(i, Z) = (−1)<super>#{j ∈ Z : j &lt; i}</super>."))
 S.append(env("Proposition", "7.2", "(For |K| = 3; (a) holds for every finite K.) (a) {c<sub>i</sub>, c<sub>j</sub>} = {c<sub>i</sub><super>†</super>, c<sub>j</sub><super>†</super>} = 0 and "
              "{c<sub>i</sub>, c<sub>j</sub><super>†</super>} = [i = j], with c<sub>i</sub><super>†</super> the transpose of "
              "c<sub>i</sub> in the blade basis [17]. (b) ê<sub>i</sub> is left Clifford multiplication by e<sub>i</sub>, "
@@ -823,7 +823,7 @@ S.append(P("Read on supports, (b) and (c) say that the invertible move (a flip) 
            "guard and budget. (In deficit terms set<sub>i</sub> removes i from Z; clr<sub>i</sub> adds it.)"))
 S.append(eli('fermions and switches', "In chemistry each electron orbital is either empty or occupied, and the Pauli exclusion principle forbids double occupation. Physicists describe this with creation and annihilation operators, c† and c: c† fills an empty orbital and gives zero on a full one, and c empties a full one. Here an 'orbital' is a missing desideratum. The flip that toggles a switch is c† + c: a reversible move built out of two one-way moves."))
 S.append(fig("n_matrices", W, "c<sub>S</sub><super>†</super>, c<sub>S</sub> and ê<sub>S</sub> as 8×8 matrices on the blade basis. "
-             "For i = S all signs are +1 since S is first in the order; for D and H the signs ε appear."))
+             "For i = S all signs are +1 since S is first in the order; for D and H the signs sgn(i, Z) appear."))
 S.append(fig("n_hasse", 4.3 * inch, "The deficit lattice 2<super>K</super> graded by N. ê<sub>S</sub> is the copairing of c<sub>S</sub><super>†</super> "
              "and c<sub>S</sub>. The node with N = 0 is the two-state vertex; the one-state sector is N ≥ 1."))
 S.append(env("Proposition", "7.3", "Here Cl(n<sub>+</sub>, n<sub>−</sub>) denotes the Clifford algebra with n<sub>+</sub> generators squaring to +1 and n<sub>−</sub> to −1 "
@@ -975,6 +975,8 @@ for r in [
     "[21] J. C. Baez and M. Stay, “Physics, topology, logic and computation: A Rosetta Stone,” in <i>New Structures for Physics</i>, B. Coecke, Ed. (Lecture Notes in Physics, vol. 813). Berlin, Germany: Springer, 2010, pp. 95–172, doi: 10.1007/978-3-642-12821-9_2.",
     "[22] L. de Moura and S. Ullrich, “The Lean 4 theorem prover and programming language,” in <i>Automated Deduction – CADE 28</i> (Lecture Notes in Computer Science, vol. 12699). Cham, Switzerland: Springer, 2021, pp. 625–635, doi: 10.1007/978-3-030-79876-5_37.",
     "[23] The mathlib Community, “The Lean mathematical library,” in <i>Proc. 9th ACM SIGPLAN Int. Conf. Certified Programs and Proofs (CPP)</i>, New Orleans, LA, USA, 2020, pp. 367–381, doi: 10.1145/3372885.3373824.",
+    "[24] H. Georgi, <i>Lie Algebras in Particle Physics: From Isospin to Unified Theories</i>, 2nd ed. Boca Raton, FL, USA: CRC Press, 2018 (reissue of the 1999 edition), doi: 10.1201/9780429499210.",
+    "[25] A. Geroldinger and F. Halter-Koch, <i>Non-Unique Factorizations: Algebraic, Combinatorial and Analytic Theory</i>. Boca Raton, FL, USA: Chapman and Hall/CRC, 2006, doi: 10.1201/9781420003208.",
 ]:
     S.append(P(r, "ref"))
 
@@ -1036,6 +1038,9 @@ S.append(table([
     ["defs/Agents.lean", "achievable_of_ne_univ, achievable_of_card_lt, lower_order_blind, ringσ, ringSol_spec, ring_achievable_univ_iff, "
      "ring_isNLemma_iff, ring_isNLemmaOf, achievable_iff_nerve, helly_nlemma_bound (via Mathlib's Convex.helly_theorem′), halfσ, halfσ_convex, "
      "finrank_halfspace, halfσ_isNLemmaOf (Propositions 2.12, 2.13, Lemma 2.15, Theorem 2.16)", "16 theorems; 12 printed"],
+    ["su3/Colour.lean", "scalar_mem_SU, no_singlet, det_singlet, det_singlet_ne_zero, Neutral, CritFeasible, critFeasible_classify, critFeasible_card_le, "
+     "critFeasible_pair, critFeasible_const, braid, third, exch_eigen_eq, exch_pairwise_all, exch_not_nlemma, det_closure, det_diag_carrier_ne_zero_iff "
+     "(Appendix C: Propositions C.2–C.5; N<sub>c</sub> is N in Lean)", "19 theorems; 15 printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
     ["semigroup/binary_check.py", "monoid closure, 𝒥-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
     ["semigroup/continuous_check.py", "first integrals, limits, exact ordering advantage and bracket (sympy)", "PASS 42 / FAIL 0"],
@@ -1045,6 +1050,9 @@ S.append(table([
      "action on faces, light cone, SL(2,ℂ), boosts and log-odds, Herm(3) cubic, signature (3,3), Klein correspondence (wedge pairing)", "PASS 1844 / FAIL 0"],
     ["defs/agents_check.py", "Proposition 2.13 for n ≤ 7 and all twists; blindness and the clique complex; the nerve on random data; "
      "Proposition 2.12 on random n-lemmas against random resolved data; Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ); the interval-chain n-lemmas of Q4 for n ≤ 8", "PASS 6918 / FAIL 0"],
+    ["su3/colour_check.py", "Appendix C: singlet multiplicities by Weyl integration (fundamentals for N<sub>c</sub> ≤ 5; quarks and antiquarks for N<sub>c</sub> ≤ 4, at most 7 constituents); "
+     "minimal neutral clusters and the centre criterion; joint exchange eigenspaces in (ℂ<super>N<sub>c</sub></super>)<super>⊗3</super>, N<sub>c</sub> = 2, 3, 4; "
+     "det G = 6|⟨ε|·⟩|², Cauchy–Binet, diagonal carriers (exact)", "PASS 22586 / FAIL 0"],
     ["hodge_check.py", "Betti numbers and Hodge Laplacian kernels of ∂Δ<sub>K</sub> and Δ<sub>K</sub> for n ≤ 6; the harmonic circulation of the trilemma (exact)", "PASS 12 / FAIL 0"],
     ["partial_check.py", "val(𝒞), val(𝒰), val(ℳ); maximal elements of ℳ (grid)", "PASS 4 / FAIL 0"],
     ["games/check_games.py", "payoff tables, thresholds, exact minimum 4/3 (KKT), m-player expectation for m ≤ 7", "PASS 30 / FAIL 0"],
@@ -1060,7 +1068,7 @@ S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the B
            "hodge_check.py for 2 ≤ n ≤ 6; Mathlib has no simplicial homology); the inertia triple in Proposition 3.12(a), derived in the text from the formalised positive semidefiniteness and rank; the symplectic notion of moment polytope in Proposition 3.5 "
            "(the map ℂP² → Δ² itself is formalised); the identification of permutation matrices with the Weyl group of SU(3) in "
            "Proposition 3.8(c) (the matrices and their action are formalised); the explicit sign matrices of Proposition 7.2 for |K| ≠ 3; "
-           "the clique-complex consequence after Proposition 2.12, the spin reformulation after Proposition 2.13 and Remark 2.14 (all proved in the text); the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.15; the general Möbius action in the paragraph after Proposition 3.14 (only the boost is formalised); the figures. "
+           "the clique-complex consequence after Proposition 2.12, the spin reformulation after Proposition 2.13 and Remark 2.14 (all proved in the text); the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.15; in Appendix C, the dual (tensor) statement of Proposition C.2, C.3(a), C.4(c) and C.5(b), (c) (proved in the text and computed), and Remarks C.6, C.7; the general Möbius action in the paragraph after Proposition 3.14 (only the boost is formalised); the figures. "
            "Lean definitions copied between files (docs/ is not a Lake library) are textually identical to their originals.", "cap"))
 
 # ============================================================ Appendix B
@@ -1092,6 +1100,124 @@ for t in [
     "a dilemma, not a trilemma. With more players, moving up pays only if you trust each partner more (§8).",
 ]:
     S.append(P(t, "eli"))
+
+# ============================================================ Appendix C
+S.append(CondPageBreak(3 * inch))
+S.append(P("Appendix C  A mathematical walkabout: colour", "h1"))
+S.append(P("<i>This appendix is exploratory and separate from the main results: nothing in the body depends on it, and "
+           "nothing in it is a claim about quantum chromodynamics. Whether a colour singlet exists is a question of "
+           "representation theory, not of confinement or dynamics. The statements are nevertheless exact and are labelled "
+           "like those of the body.</i>", "eli"))
+S.append(P("Section 3 carries the trilemma on ℂ<super>3</super> with SU(3) acting, which invites a comparison with quark "
+           "colour, where SU(3) acts on the fundamental representation <b>3</b> = ℂ<super>3</super>. Two dictionaries are in "
+           "play, and we keep them apart. In Proposition C.5 the rows of a carrier play the part of colour directions. In "
+           "Definition C.1 to Proposition C.4 the set K is a set of constituents (quarks, antiquarks or tensor slots), and "
+           "this second dictionary leads to a notion complementary to an n-lemma. We write N<sub>c</sub> ≥ 2 for the number "
+           "of colours, <b>N</b><sub>c</sub> = ℂ<super>N<sub>c</sub></super> for the fundamental representation of "
+           "SU(N<sub>c</sub>), <b>N</b><sub>c</sub>* for its dual, and ε for the Levi-Civita symbol."))
+S.append(env("Definition", "C.1", "Let K be a finite nonempty set and ℛ ⊆ 2<super>K</super> any family, the <i>realisable</i> "
+             "sets; ℛ need not be closed under taking subsets. (K, ℛ) is <i>critically collectively feasible</i> if K ∈ ℛ and "
+             "no nonempty proper subset of K lies in ℛ.", tag=f"Lean: {M('CritFeasible')}, for ℛ given by zero sums"))
+S.append(P("Compare Definition 2.2. In an n-lemma the whole fails while every proper subset succeeds, and the achievable "
+           "family is closed under taking subsets. Here the whole succeeds while every nonempty proper subset fails. When "
+           "|K| ≥ 2 no family closed under taking subsets can do this, since K ∈ ℛ would put every subset in ℛ; so "
+           "Definition C.1 lies outside Definition 2.1. The first notion describes an irreducible collective obstruction, the "
+           "second an irreducible collective realisation."))
+S.append(env("Proposition", "C.2", "(Fundamentals.) (a) If N<sub>c</sub> ∤ k, every SU(N<sub>c</sub>)-invariant k-linear form "
+             "on ℂ<super>N<sub>c</sub></super> is zero. (b) The determinant of N<sub>c</sub> vectors is SU(N<sub>c</sub>)-invariant "
+             "and nonzero. Dually, <b>N</b><sub>c</sub><super>⊗k</super> contains a nonzero invariant vector iff N<sub>c</sub> ∣ k, "
+             "and for k = N<sub>c</sub> the invariants form the line spanned by ε, which is Λ<super>N<sub>c</sub></super>ℂ<super>N<sub>c</sub></super>.",
+             tag=f"Lean (a), (b): {M('scalar_mem_SU')}, {M('no_singlet')}, {M('det_singlet')}, {M('det_singlet_ne_zero')}; "
+                 f"the dual statement: {M('colour_check.py')} (Weyl integration, N<sub>c</sub> ≤ 5, k ≤ 2N<sub>c</sub>)"))
+S.append(proof("(a) The scalar matrix e<super>2πi/N<sub>c</sub></super>·1 is unitary with determinant 1, so it lies in "
+               "SU(N<sub>c</sub>); a k-linear form invariant under it is multiplied by e<super>2πik/N<sub>c</sub></super> ≠ 1, so "
+               "it vanishes. (b) det(gM) = det g · det M = det M for g ∈ SU(N<sub>c</sub>), and the determinant of the standard "
+               "basis is 1."))
+S.append(P("Take K to be k quarks and let J ∈ ℛ iff the tensor product of the members of J contains a singlet. For "
+           "k = N<sub>c</sub>, Proposition C.2 says that (K, ℛ) is critically collectively feasible. For N<sub>c</sub> = 3 this is "
+           "the baryon: <b>3</b> ⊗ <b>3</b> ⊗ <b>3</b> = <b>1</b> ⊕ <b>8</b> ⊕ <b>8</b> ⊕ <b>10</b>, with singlet "
+           "ε<sub>ijk</sub>/√6, while <b>3</b> and <b>3</b> ⊗ <b>3</b> = <b>6</b> ⊕ <b>3</b>* contain none [24]."))
+S.append(env("Proposition", "C.3", "(Quarks and antiquarks.) (a) The tensor product of k<sub>+</sub> copies of "
+             "<b>N</b><sub>c</sub> and k<sub>−</sub> copies of <b>N</b><sub>c</sub>* contains a singlet iff k<sub>+</sub> ≡ "
+             "k<sub>−</sub> (mod N<sub>c</sub>). (b) Give each constituent its centre charge ch, 1 for a quark and −1 for an "
+             "antiquark, in ℤ/N<sub>c</sub>, and let J ∈ ℛ iff Σ<sub>i∈J</sub> ch(i) = 0. Then (K, ℛ) is critically "
+             "collectively feasible iff K is a quark–antiquark pair, N<sub>c</sub> quarks, or N<sub>c</sub> antiquarks. In "
+             "particular |K| ≤ N<sub>c</sub>.",
+             tag=f"(a): proof below and {M('colour_check.py')} (N<sub>c</sub> ≤ 4, at most 7 constituents); "
+                 f"(b): Lean {M('critFeasible_classify')}, {M('critFeasible_card_le')}, {M('critFeasible_pair')}, {M('critFeasible_const')}"))
+S.append(proof("(a) The scalar matrix e<super>2πi/N<sub>c</sub></super>·1 acts on the product by "
+               "e<super>2πi(k<sub>+</sub>−k<sub>−</sub>)/N<sub>c</sub></super>, so a singlet forces k<sub>+</sub> ≡ k<sub>−</sub>. "
+               "Conversely, pair min(k<sub>+</sub>, k<sub>−</sub>) quarks with antiquarks by the invariant pairing of "
+               "<b>N</b><sub>c</sub> with its dual, and group the remaining |k<sub>+</sub> − k<sub>−</sub>| constituents of one "
+               "kind, a multiple of N<sub>c</sub>, into determinants; the tensor product of these invariants is a nonzero "
+               "invariant. (b) If both charges occur, a quark–antiquark pair inside K is neutral, so minimality forces K to be "
+               "that pair. If all charges equal 1 (or all equal −1), J is neutral iff N<sub>c</sub> divides |J|, and minimality "
+               "forces |K| = N<sub>c</sub>. The converse is the same computation."))
+S.append(P("By (a), ℛ in (b) is exactly the family of constituent sets that admit a colour singlet, so the minimal "
+           "colour-neutral clusters of quarks and antiquarks are a quark–antiquark pair, N<sub>c</sub> quarks and "
+           "N<sub>c</sub> antiquarks; for N<sub>c</sub> = 3 these are the quark contents of mesons, baryons and "
+           "antibaryons. Clusters such as two quarks with two antiquarks (the content of a tetraquark) are neutral but not "
+           "minimal, since they contain a neutral quark–antiquark pair. This is a statement about representation theory only: it neither predicts nor excludes any hadron. "
+           "For charges anywhere in ℤ/N<sub>c</sub>, a minimal zero-sum sequence has length at most the Davenport constant of "
+           "ℤ/N<sub>c</sub>, which is N<sub>c</sub> [25], attained by N<sub>c</sub> equal charges 1. For constituents in "
+           "other representations the centre charge is still necessary for a singlet but no longer sufficient (the adjoint "
+           "<b>8</b> has centre charge 0 and no singlet), so that bound concerns zero-sum charge sequences, not singlets."))
+S.append(env("Proposition", "C.4", "(Exchange parity.) Let S<sub>3</sub> act linearly on a complex vector space, for instance "
+             "on <b>N</b><sub>c</sub><super>⊗3</super> by permuting the tensor slots. A <i>constraint</i> asks a transposition τ "
+             "to act on a nonzero vector ψ by +1 (symmetric) or by −1 (antisymmetric). (a) Constraints on two distinct "
+             "transpositions can hold for the same ψ only if both are symmetric or both antisymmetric. (b) If every two "
+             "constraints of a family hold for a common ψ, then all of them do; hence no family of such constraints is an "
+             "n-lemma with n ≥ 3. (c) On <b>N</b><sub>c</sub><super>⊗3</super>, two constraints on distinct transpositions hold "
+             "together iff both are symmetric, or both are antisymmetric and N<sub>c</sub> ≥ 3.",
+             tag=f"Lean (a), (b), any representation: {M('braid')}, {M('third')}, {M('exch_eigen_eq')}, {M('exch_pairwise_all')}, "
+                 f"{M('exch_not_nlemma')}; (c): {M('colour_check.py')} (N<sub>c</sub> = 2, 3, 4, exact)"))
+S.append(proof("(a) Distinct transpositions τ, τ′ of three slots satisfy ττ′τ = τ′ττ′. Applied to ψ, the left side "
+               "multiplies ψ by the sign of τ twice and the sign of τ′ once, the right side the other way round; since signs "
+               "square to 1, the two signs agree. (b) By (a), and because one operator has one eigenvalue on ψ, all constraints "
+               "of a pairwise-compatible family carry the same sign. If they all concern one transposition, any witness of a "
+               "pair works. Otherwise a witness ψ of two constraints on τ ≠ τ′ is an eigenvector, with that sign, of τ, τ′ and "
+               "ττ′τ, which are all three transpositions. (c) A common eigenvector of two distinct transpositions with the same "
+               "sign spans the trivial or the sign representation of S<sub>3</sub>; the first occurs in every "
+               "<b>N</b><sub>c</sub><super>⊗3</super> (e<sub>1</sub>⊗e<sub>1</sub>⊗e<sub>1</sub>), the second iff "
+               "Λ<super>3</super>ℂ<super>N<sub>c</sub></super> ≠ 0, i.e. N<sub>c</sub> ≥ 3."))
+S.append(P("Proposition C.4(b) holds in every representation; which pairs are compatible, (c), depends on the "
+           "representation. For example, on <b>3</b><super>⊗3</super> take A: (12) antisymmetric, B: (23) antisymmetric, "
+           "C: (13) symmetric. The achievable family is {∅, {A}, {B}, {C}, {A, B}}: A and B together force the singlet ε, and "
+           "C conflicts with each of them. It is not a trilemma, as (b) requires."))
+S.append(env("Proposition", "C.5", "(The determinant bridge.) (a) For square Ψ, det(ΨΨ†) = |det Ψ|<super>2</super>. "
+             "(b) For Ψ ∈ ℂ<super>3×3</super> with columns Ψ<sub>•1</sub>, Ψ<sub>•2</sub>, Ψ<sub>•3</sub>, det Ψ = "
+             "ε<sub>ijk</sub>Ψ<sub>i1</sub>Ψ<sub>j2</sub>Ψ<sub>k3</sub>; so with the normalised singlet ⟨ε| = (1/√6) "
+             "Σ ε<sub>ijk</sub>⟨ijk|, det G = 6 |⟨ε|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|<super>2</super>. (c) For "
+             "Ψ ∈ ℂ<super>3×ℓ</super> with ℓ ≥ 3, det G is the sum of |det Ψ<sub>C</sub>|<super>2</super> over the "
+             "3-element sets C of columns (Cauchy–Binet), that is, 6 times the sum of the squared singlet overlaps of all "
+             "triples of columns. (d) For the diagonal carriers of Definition 3.11, det G<sub>v</sub> ≠ 0 iff v = (0,0,0).",
+             tag=f"Lean (a), (d): {M('det_closure')}, {M('det_diag_carrier_ne_zero_iff')}; (b), (c): {M('colour_check.py')} (exact, Gaussian-rational carriers)"))
+S.append(proof("(a) det(ΨΨ†) = det Ψ · det Ψ† = det Ψ · conj(det Ψ). (b) The first identity is the Leibniz formula, and "
+               "⟨ε|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩ = det Ψ/√6. (c) is the Cauchy–Binet formula for ΨΨ†. "
+               "(d) G<sub>v</sub> = diag(δ(v)) has determinant Π<sub>i</sub> δ<sub>i</sub>(v)."))
+S.append(P("Rank, determinant and contraction measure different things here: rank G is the dimension of the occupied carrier "
+           "subspace (the deficit number on diagonal carriers, Proposition 3.12), det G its squared volume, and "
+           "⟨ε|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩ the singlet amplitude of a product of three colour vectors. In this "
+           "dictionary a trilemma row, of rank 1, is one occupied colour direction, not one quark: carrier rank and particle "
+           "number are different quantities. Among diagonal carriers, only the fully deficient vertex v = (0,0,0) has a "
+           "nonzero singlet overlap."))
+S.append(env("Remark", "C.6", "(Two bounds.) Theorem 2.16 and Proposition C.3 bound the order of two kinds of criticality "
+             "by different means: convex geometry gives n ≤ dim E + 1 for minimal infeasibility (Helly), and additive "
+             "combinatorics gives n ≤ N<sub>c</sub> for minimal neutrality (the Davenport constant). Both bounds are attained. "
+             "The ring of Proposition 2.13 shares an algebraic pattern with the colour criterion, the composition of "
+             "group-valued quantities into a global invariant: the ring is an n-lemma iff its ℤ/2 holonomy Σ υ<sub>i</sub> is "
+             "nonzero, and a cluster is neutral iff its ℤ/N<sub>c</sub> centre charge is zero. One invariant detects an "
+             "obstruction to consistency, the other the possibility of an invariant state; a holonomy and a centre charge are "
+             "different things, and we claim no common mechanism, and no equivalence between the two bounds."))
+S.append(env("Remark", "C.7", "(Scope.) The dictionaries of this appendix are formal. Colour states are gauge-internal and "
+             "are not alternatives anyone chooses; the singlet criterion says which states are invariant, not which are "
+             "realised; and confinement, the physical reason that only singlets occur as free states, is a dynamical property "
+             "of QCD that nothing here addresses."))
+S.append(P("<b>Open question.</b> Critical infeasibility lives in families closed under taking subsets (simplicial "
+           "complexes), critical collective feasibility in arbitrary set systems. Is there a categorical setting, for example "
+           "a category of set systems whose morphisms need not preserve closure under subsets, in which both notions are "
+           "natural, with the tensor product of Definition 2.9 and disjoint union of constituents as monoidal structures, and "
+           "in which Theorem 2.16 and Proposition C.3 appear as instances of one kind of bound?"))
 
 def footer(c, d):
     c.saveState(); c.setFont("Se", 7.5); c.setFillColor(INK2)

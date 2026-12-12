@@ -27,7 +27,7 @@ registerFontFamily("Se", normal="Se", bold="SeB", italic="SeI", boldItalic="SeB"
 registerFontFamily("Sa", normal="Sa", bold="SaB", italic="Sa", boldItalic="SaB")
 SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩↪∼⊥⊨")
 pdfmetrics.registerFont(TTFont("Ma", "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"))
-MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫")
+MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫ℛ")
 fx = lambda t: "".join(f'<font name="Sa">{c}</font>' if c in SANS_ONLY else
                        f'<font name="Ma">{c}</font>' if c in MATH_ONLY else c for c in t)
 
@@ -271,7 +271,7 @@ S.append(tbl([
     ["Λ(ℝ<super>K</super>), e<sub>Z</sub>", "exterior algebra; blade", "Basis vector e<sub>Z</sub> for each deficit set Z ⊆ K: the cube again, as 8 basis vectors.", "§7"],
     ["c<sub>i</sub>† = e<sub>i</sub> ∧ (·)", "creation", "Adds i to Z (with a sign), or gives 0 if i ∈ Z already. Fermion language: fill orbital i.", "Def 7.1"],
     ["c<sub>i</sub> = e<sub>i</sub> ⌋ (·)", "annihilation, left contraction", "Removes i from Z (with a sign), or gives 0 if i ∉ Z.", "Def 7.1"],
-    ["ε", "epsilon, the sign", "(−1)<super>#{j ∈ Z : j &lt; i}</super>: the sign for moving e<sub>i</sub> past the smaller indices.", "Def 7.1"],
+    ["sgn(i, Z)", "the sign", "(−1)<super>#{j ∈ Z : j &lt; i}</super>: the sign for moving e<sub>i</sub> past the smaller indices.", "Def 7.1"],
     ["{T, T′}", "anticommutator", "TT′ + T′T.", "Prop 7.2"],
     ["ê<sub>i</sub> = c<sub>i</sub>† + c<sub>i</sub>", "e-hat, the flip", "Toggles i in Z; ê<sub>i</sub>² = 1. A reversible move made of two one-way moves.", "Def 7.1"],
     ["ē<sub>i</sub> = c<sub>i</sub>† − c<sub>i</sub>", "e-bar", "The other combination; ē<sub>i</sub>² = −1.", "Def 7.1"],
@@ -300,6 +300,19 @@ S.append(tbl([
     ["7q − 3, q + 1", "expected payoffs", "Of Dissent and of Conform, against a partner who dissents with probability q.", "Fig 16"],
 ]))
 
+S.append(P("Appendix C  A walkabout through colour (exploratory)", "h"))
+S.append(tbl([
+    ["N<sub>c</sub>", "number of colours", "N<sub>c</sub> ≥ 2; SU(N<sub>c</sub>) acts on ℂ<super>N<sub>c</sub></super>. Quark colour has N<sub>c</sub> = 3. (Not N, which is the deficit number.)", "App C"],
+    ["<b>N</b><sub>c</sub>, <b>N</b><sub>c</sub>*; <b>3</b>, <b>8</b>, …", "fundamental, its dual; irreps by dimension", "A quark carries <b>N</b><sub>c</sub>, an antiquark <b>N</b><sub>c</sub>*. <b>3</b> ⊗ <b>3</b> ⊗ <b>3</b> = <b>1</b> ⊕ <b>8</b> ⊕ <b>8</b> ⊕ <b>10</b>.", "Prop C.2"],
+    ["ε, ⟨ε|", "Levi-Civita symbol; the singlet", "ε<sub>ijk</sub> = sign of the permutation (i, j, k); ⟨ε| = (1/√6) Σ ε<sub>ijk</sub>⟨ijk|, the colour-neutral three-quark state.", "Prop C.2, C.5"],
+    ["ℛ", "script R, realisable sets", "Any family of subsets of K, not necessarily closed under taking subsets.", "Def C.1"],
+    ["critically collectively feasible", "", "K ∈ ℛ but no nonempty proper subset is: the whole succeeds, every part fails. The mirror image of an n-lemma.", "Def C.1"],
+    ["ch(i); k<sub>+</sub>, k<sub>−</sub>", "centre charge; numbers of quarks and antiquarks", "ch = 1 for a quark, −1 for an antiquark, in ℤ/N<sub>c</sub>. A singlet exists iff k<sub>+</sub> ≡ k<sub>−</sub> mod N<sub>c</sub>. Minimal neutral clusters: a quark–antiquark pair, N<sub>c</sub> quarks, N<sub>c</sub> antiquarks.", "Prop C.3"],
+    ["Davenport constant", "", "Longest minimal zero-sum sequence in a group; for ℤ/N<sub>c</sub> it is N<sub>c</sub>. The colour counterpart of Helly's bound.", "after Prop C.3, Rem C.6"],
+    ["symmetric / antisymmetric constraint", "exchange parity", "A slot swap τ acts on ψ by +1 or −1. Two swaps can share ψ only with equal signs; pairwise compatible ⇒ all compatible, so never an n-lemma for n ≥ 3.", "Prop C.4"],
+    ["Ψ<sub>•j</sub>; det G", "column j; squared volume", "det(ΨΨ†) = |det Ψ|² = 6|⟨ε|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|². Rank G is not particle number.", "Prop C.5"],
+]))
+
 S.append(P("One symbol, one meaning", "h"))
 S.append(P("No letter names two different objects in the paper. Bound variables (indices i, j, k; strategies a, b, c; a profile a; "
            "a state o; a function value) are local to the statement that introduces them. Group and algebra names such as "
@@ -325,6 +338,7 @@ S.append(tbl([
 S.append(P("Lean names you will see in tags", "h"))
 S.append(tbl([
     ["Achievable, IsNLemmaOf n σ", "", "Def 2.1, Def 2.2. In Lean the desiderata are called D, not K.", "NLemma.lean"],
+    ["no_singlet, det_singlet, CritFeasible, critFeasible_classify, exch_pairwise_all, exch_not_nlemma, det_closure", "", "Prop C.2, Def C.1, Prop C.3(b), Prop C.4, Prop C.5(a). Lean writes N for N<sub>c</sub>.", "Colour.lean"],
     ["lower_order_blind, ringσ, ring_isNLemma_iff, achievable_iff_nerve, helly_nlemma_bound, halfσ_isNLemmaOf", "", "Prop 2.12, Prop 2.13 (ringσ υ is σ; agents are Fin n, bits ZMod 2), Lemma 2.15 ({x | i ∈ σ x} is Acc<sub>i</sub>), Thm 2.16 (halfσ d: agents Option (Fin d), none is the sum constraint; n = d + 1).", "Agents.lean"],
     ["σGame, uConf, pay, T", "", "Def 2.3, Def 8.2, Def 8.1 (pay is u<sub>i</sub>; T is the Lean name of Table 4, unrelated to t).", "Games.lean"],
     ["Gen, step, P, t01, t12", "", "Def 5.2. Lean writes P for pre, and t01, t12 for the swaps (12), (23); indices start at 0. Lean multiplies maps right to left (the opposite of the paper's w;w′), which changes none of the counts.", "Trilemma.lean, Binary.lean"],
