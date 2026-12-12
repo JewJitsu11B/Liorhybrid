@@ -60,7 +60,7 @@ theorem psd_cong_ind (G : Matrix n n ℂ) (hG : G.PosSemidef) : ∃ p : n → Bo
   set U : Matrix n n ℂ := (hA.eigenvectorUnitary : Matrix n n ℂ) with hUdef
   have hspec : G = U * diagonal (fun i => ((hA.eigenvalues i : ℝ) : ℂ)) * star U := by
     have := hA.spectral_theorem
-    rw [conjStarAlgAut_apply] at this
+    rw [Unitary.conjStarAlgAut_apply] at this
     exact this
   have hUU : U * star U = 1 := Unitary.mul_star_self_of_mem hA.eigenvectorUnitary.2
   let p : n → Bool := fun i => decide (0 < hA.eigenvalues i)
@@ -84,7 +84,7 @@ theorem psd_cong_ind (G : Matrix n n ℂ) (hG : G.PosSemidef) : ∃ p : n → Bo
       funext i
       simp only [sq, p, Pi.star_apply]
       by_cases h : 0 < hA.eigenvalues i
-      · simp only [h, if_true, decide_true, mul_one, RCLike.star_def, Complex.conj_ofReal]
+      · simp only [h, ite_true, decide_true, mul_one, RCLike.star_def, Complex.conj_ofReal]
         rw [← Complex.ofReal_mul, Real.mul_self_sqrt h.le]
       · have h0 : hA.eigenvalues i = 0 := le_antisymm (not_lt.mp h) (hG.eigenvalues_nonneg i)
         simp [h, h0]
@@ -103,7 +103,9 @@ theorem psd_cong_iff_rank (G G' : Matrix n n ℂ) (hG : G.PosSemidef) (hG' : G'.
     have c1 : Fintype.card {i // p i = true} = Fintype.card {i // p' i = true} := by
       obtain ⟨a, ha, ea⟩ := hp
       obtain ⟨b, hb, eb⟩ := hp'
-      rw [← ind_rank, ← ind_rank, ← congr_rank a _ ha, ← congr_rank b _ hb, ← ea, ← eb, hr]
+      have r1 : G.rank = (ind p).rank := by rw [ea]; exact congr_rank a _ ha
+      have r2 : G'.rank = (ind p').rank := by rw [eb]; exact congr_rank b _ hb
+      rw [← ind_rank, ← ind_rank, ← r1, ← r2, hr]
     have c2 : Fintype.card {i // ¬ p i = true} = Fintype.card {i // ¬ p' i = true} := by
       rw [Fintype.card_subtype_compl, Fintype.card_subtype_compl, c1]
     let σ : Equiv.Perm n := Equiv.subtypeCongr (Fintype.equivOfCardEq c1.symm)
@@ -112,11 +114,11 @@ theorem psd_cong_iff_rank (G G' : Matrix n n ℂ) (hG : G.PosSemidef) (hG' : G'.
       intro i
       by_cases h : p' i = true
       · have := (Fintype.equivOfCardEq c1.symm ⟨i, h⟩).2
-        simp only [σ, Equiv.subtypeCongr, Equiv.trans_apply, Equiv.sumCompl_symm_apply_of_pos h,
+        simp only [σ, Equiv.subtypeCongr, Equiv.trans_apply, Equiv.sumCompl_symm_apply_of_pos (p := fun x => p' x = true) h,
           Equiv.sumCongr_apply, Sum.map_inl, Equiv.sumCompl_apply_inl]
         rw [this, h]
       · have := (Fintype.equivOfCardEq c2.symm ⟨i, h⟩).2
-        simp only [σ, Equiv.subtypeCongr, Equiv.trans_apply, Equiv.sumCompl_symm_apply_of_neg h,
+        simp only [σ, Equiv.subtypeCongr, Equiv.trans_apply, Equiv.sumCompl_symm_apply_of_neg (p := fun x => p' x = true) h,
           Equiv.sumCongr_apply, Sum.map_inr, Equiv.sumCompl_apply_inr]
         simp only [Bool.not_eq_true] at this h
         rw [this, h]
@@ -125,13 +127,14 @@ theorem psd_cong_iff_rank (G G' : Matrix n n ℂ) (hG : G.PosSemidef) (hG' : G'.
       refine ⟨(1 : Matrix n n ℂ).submatrix σ id, ?_, ?_⟩
       · rw [det_permute, det_one, mul_one]
         rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h <;> simp [h]
-      · ext i j
-        simp only [ind, Matrix.mul_apply, submatrix_apply, id, one_apply, conjTranspose_apply,
-          diagonal_apply]
-        simp [hσ, Finset.sum_ite_eq, Finset.sum_ite_eq', eq_comm]
-        by_cases hij : i = j
-        · subst hij; simp
-        · simp [hij, (σ.injective.ne hij)]
+      · have key : ((1 : Matrix n n ℂ).submatrix σ id) * ind p *
+            ((1 : Matrix n n ℂ).submatrix σ id)ᴴ = (ind p).submatrix σ σ := by
+          ext i j
+          simp [Matrix.mul_apply, one_apply]
+        rw [key, ind, submatrix_diagonal_equiv, ind]
+        congr 1
+        funext i
+        simp only [Function.comp_apply, hσ]
     exact cong_trans (cong_trans (cong_symm hp) hpp) hp'
 
 /-- Prop 3.12(c), normal form (`n = 3`): a positive semidefinite `G` of rank `r` is congruent to
@@ -225,14 +228,15 @@ theorem dcong_born_zero_iff (a : n → ℝ) (ha : ∀ i, 0 < a i) (G : Matrix n 
     simp only [dcong_diag_re]
     obtain ⟨k, hk⟩ : ∃ k, 0 < (G k k).re := by
       by_contra hcon
-      push_neg at hcon
+      push Not at hcon
       have : ∑ j, (G j j).re ≤ 0 := Finset.sum_nonpos fun j _ => hcon j
       linarith
     calc 0 < a k ^ 2 * (G k k).re := mul_pos (pow_pos (ha k) 2) hk
       _ ≤ ∑ j, a j ^ 2 * (G j j).re :=
         Finset.single_le_sum (f := fun j => a j ^ 2 * (G j j).re)
           (fun j _ => mul_nonneg (sq_nonneg _) (diag_re_nonneg G hG j)) (Finset.mem_univ k)
-  simp only [born, div_eq_zero_iff, hT.ne', hT'.ne', or_false, dcong_diag_re, mul_eq_zero,
+  have hT'' : ∑ x, a x ^ 2 * (G x x).re ≠ 0 := by simpa only [dcong_diag_re] using hT'.ne'
+  simp only [born, div_eq_zero_iff, hT.ne', hT'', or_false, dcong_diag_re, mul_eq_zero,
     pow_eq_zero_iff two_ne_zero, (ha i).ne', false_or]
 
 /-- Prop 3.12(d): the action `ω ↦ a²ω/Σa²ω` of positive diagonal congruence is transitive on each
@@ -245,12 +249,12 @@ theorem face_transitive (ω ω' : n → ℝ) (hω : ω ∈ simplex n) (hω' : ω
     intro i
     by_cases h : ω i = 0
     · simp [a, h, (hz i).mp h]
-    · simp only [a, h, if_false]
+    · simp only [a, h, ite_false]
       rw [Real.sq_sqrt (div_nonneg (hω'.1 i) (hω.1 i)), div_mul_cancel₀ _ h]
   refine ⟨a, fun i => ?_, fun i => ?_⟩
   · by_cases h : ω i = 0
     · simp [a, h]
-    · simp only [a, h, if_false]
+    · simp only [a, h, ite_false]
       apply Real.sqrt_pos.mpr
       have h' : ω' i ≠ 0 := fun h'' => h ((hz i).mpr h'')
       exact div_pos (lt_of_le_of_ne (hω'.1 i) (Ne.symm h')) (lt_of_le_of_ne (hω.1 i) (Ne.symm h))
@@ -367,7 +371,7 @@ lemma rank_one_iff_of_psd (G : Matrix (Fin 2) (Fin 2) ℂ) (hG : G.PosSemidef) :
       rw [← this, ← Matrix.mul_assoc, ← Matrix.mul_assoc, nonsing_inv_mul _ hh, Matrix.one_mul,
         Matrix.mul_assoc, mul_nonsing_inv _ ((isUnit_iff_isUnit_det _).mp hu'), Matrix.mul_one]
     · intro e; rw [e]; simp
-  rw [hz]
+  rw [Ne, hz]
   have hd : (ind p).det = (if p 0 then 1 else 0) * (if p 1 then 1 else 0) := by
     simp [ind, det_diagonal, Fin.prod_univ_two]
   have hzero : ind p = 0 ↔ p 0 = false ∧ p 1 = false := by
@@ -432,17 +436,25 @@ theorem SL2_cong (h : SpecialLinearGroup (Fin 2) ℂ) (G : Matrix (Fin 2) (Fin 2
     ((h : Matrix (Fin 2) (Fin 2) ℂ) * G * (h : Matrix (Fin 2) (Fin 2) ℂ)ᴴ).det = G.det ∧
       (G.PosSemidef → ((h : Matrix (Fin 2) (Fin 2) ℂ) * G * (h : Matrix (Fin 2) (Fin 2) ℂ)ᴴ).PosSemidef) := by
   refine ⟨?_, fun hG => hG.mul_mul_conjTranspose_same _⟩
-  rw [det_mul, det_mul, det_conjTranspose, SpecialLinearGroup.det_coe, star_one, one_mul, mul_one]
+  rw [det_mul, det_mul, det_conjTranspose, Matrix.SpecialLinearGroup.det_coe, star_one, one_mul,
+    mul_one]
 
 /-- Prop 3.13(b): congruence by `SL(2,ℂ)` maps `Herm(2)` into itself (so it acts on the
 coordinates `ζ`). -/
 theorem SL2_cong_hermitian (h : SpecialLinearGroup (Fin 2) ℂ) (z0 z1 z2 z3 : ℝ) :
     ((h : Matrix (Fin 2) (Fin 2) ℂ) * herm2 z0 z1 z2 z3 * (h : Matrix (Fin 2) (Fin 2) ℂ)ᴴ).IsHermitian :=
-  (herm2_isHermitian z0 z1 z2 z3).mul_mul_conjTranspose_same _ |>.symm |>.symm
+  by
+    unfold IsHermitian
+    rw [conjTranspose_mul, conjTranspose_mul, conjTranspose_conjTranspose, herm2_isHermitian,
+      Matrix.mul_assoc]
 
 /-- The boost `h = diag(e^{α/2}, e^{−α/2})`. -/
 noncomputable def boost (α : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
   diagonal fun k => ((![Real.exp (α / 2), Real.exp (-(α / 2))] k : ℝ) : ℂ)
+
+/-- The boosted closure `hGh†`. -/
+noncomputable def boostG (α z0 z1 z2 z3 : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
+  boost α * herm2 z0 z1 z2 z3 * (boost α)ᴴ
 
 theorem boost_det (α : ℝ) : (boost α).det = 1 := by
   rw [boost, det_diagonal, Fin.prod_univ_two]
@@ -453,7 +465,7 @@ theorem boost_det (α : ℝ) : (boost α).det = 1 := by
 `G₂₂ ↦ e^{−α} G₂₂`, leaves `G₁₂`, `G₂₁` unchanged, and acts on `ζ` as the boost of rapidity `α`
 along `ζ₃`: `(ζ₀, ζ₃) ↦ (ζ₀ cosh α + ζ₃ sinh α, ζ₀ sinh α + ζ₃ cosh α)`. -/
 theorem boost_action (α z0 z1 z2 z3 : ℝ) :
-    let G' := boost α * herm2 z0 z1 z2 z3 * (boost α)ᴴ
+    let G' := boostG α z0 z1 z2 z3
     G' 0 0 = ((Real.exp α * (z0 + z3) : ℝ) : ℂ) ∧
     G' 1 1 = ((Real.exp (-α) * (z0 - z3) : ℝ) : ℂ) ∧
     G' 0 1 = herm2 z0 z1 z2 z3 0 1 ∧ G' 1 0 = herm2 z0 z1 z2 z3 1 0 ∧
@@ -462,7 +474,7 @@ theorem boost_action (α z0 z1 z2 z3 : ℝ) :
   have hent : ∀ i j, G' i j = (((![Real.exp (α / 2), Real.exp (-(α / 2))] i) *
       (![Real.exp (α / 2), Real.exp (-(α / 2))] j) : ℝ) : ℂ) * herm2 z0 z1 z2 z3 i j := by
     intro i j
-    simp only [G', boost]
+    simp only [G', boostG, boost]
     rw [diag_congr_entry]; push_cast; ring
   have e00 : Real.exp (α / 2) * Real.exp (α / 2) = Real.exp α := by rw [← Real.exp_add]; ring_nf
   have e11 : Real.exp (-(α / 2)) * Real.exp (-(α / 2)) = Real.exp (-α) := by
@@ -493,11 +505,11 @@ theorem boost_action (α z0 z1 z2 z3 : ℝ) :
 
 /-- Prop 3.13(c): when `G₁₁ G₂₂ > 0`, the boost adds `2α` to the log-odds `log(G₁₁/G₂₂)`. -/
 theorem boost_log_odds (α z0 z1 z2 z3 : ℝ) (hpos : 0 < (z0 + z3) * (z0 - z3)) :
-    Real.log ((boost α * herm2 z0 z1 z2 z3 * (boost α)ᴴ) 0 0).re
-        - Real.log ((boost α * herm2 z0 z1 z2 z3 * (boost α)ᴴ) 1 1).re
+    Real.log (boostG α z0 z1 z2 z3 0 0).re
+        - Real.log (boostG α z0 z1 z2 z3 1 1).re
       = Real.log (z0 + z3) - Real.log (z0 - z3) + 2 * α ∧
-    Real.log (((boost α * herm2 z0 z1 z2 z3 * (boost α)ᴴ) 0 0).re
-        / ((boost α * herm2 z0 z1 z2 z3 * (boost α)ᴴ) 1 1).re)
+    Real.log ((boostG α z0 z1 z2 z3 0 0).re
+        / (boostG α z0 z1 z2 z3 1 1).re)
       = Real.log ((z0 + z3) / (z0 - z3)) + 2 * α := by
   obtain ⟨g00, g11, -⟩ := boost_action α z0 z1 z2 z3
   simp only at g00 g11
@@ -544,7 +556,7 @@ theorem stochastic_inv_nonneg_perm (B : Matrix n n ℝ) (hB : ∀ i j, 0 ≤ B i
   have hex : ∀ k, ∃ i, 0 < B i k := by
     intro k
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     have : ∑ i, B i k ≤ 0 := Finset.sum_nonpos fun i _ => hcon i
     linarith [hcol k]
   choose f hf using hex
@@ -552,7 +564,7 @@ theorem stochastic_inv_nonneg_perm (B : Matrix n n ℝ) (hB : ∀ i j, 0 ≤ B i
   have hrow : ∀ k, ∃ i, C k i ≠ 0 := by
     intro k
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     have h := congrFun (congrFun hCB k) k
     rw [Matrix.mul_apply, one_apply_eq] at h
     simp [hcon] at h
@@ -564,7 +576,7 @@ theorem stochastic_inv_nonneg_perm (B : Matrix n n ℝ) (hB : ∀ i j, 0 ≤ B i
     apply hj
     by_cases hji : j = i
     · subst hji
-      exact inv_support B C hB hinv hBC (Ne.symm hne) (hf k)
+      exact inv_support B C hB hinv hBC hne (hf k)
     · exact inv_support B C hB hinv hBC hji hik
   have hzero : ∀ i k, i ≠ f k → B i k = 0 := fun i k h =>
     le_antisymm (not_lt.mp fun hp => h (huniq i k hp)) (hB i k)
@@ -604,7 +616,7 @@ lemma offdiag_zero_of_nonneg_inverse (N M : Matrix n n ℝ) (hN : ∀ i j, 0 ≤
     intro l
     by_cases hli : l = i
     · subst hli
-      exact inv_support N M hN hM hNM (Ne.symm hij) (hdiag j)
+      exact inv_support N M hN hM hNM hij (hdiag j)
     · exact inv_support N M hN hM hNM hli hpos
   have h := congrFun (congrFun hMN j) j
   rw [Matrix.mul_apply, one_apply_eq] at h
@@ -616,7 +628,7 @@ open scoped Matrix.Norms.Operator
 
 /-- Entrywise lower bound `exp P ≥ I + P` and nonnegativity for an entrywise nonnegative `P`. -/
 lemma exp_ge_of_nonneg (P : Matrix n n ℝ) (hP : ∀ i j, 0 ≤ P i j) (i j : n) :
-    (1 + P) i j ≤ NormedSpace.exp P i j := by
+    (1 + P : Matrix n n ℝ) i j ≤ NormedSpace.exp P i j := by
   have hpow : ∀ k : ℕ, ∀ i j, 0 ≤ (P ^ k) i j := by
     intro k
     induction k with
@@ -630,13 +642,16 @@ lemma exp_ge_of_nonneg (P : Matrix n n ℝ) (hP : ∀ i j, 0 ≤ P i j) (i j : n
   have hsij : Summable fun k : ℕ => ((k.factorial : ℝ)⁻¹ • P ^ k) i j :=
     Pi.summable.mp (Pi.summable.mp hs i) j
   rw [NormedSpace.exp_eq_tsum ℝ]
-  show (1 + P) i j ≤ (∑' k : ℕ, ((k.factorial : ℝ)⁻¹ • P ^ k)) i j
-  rw [Pi.tsum_apply hs, Pi.tsum_apply (Pi.summable.mp hs i)]
+  have hsum : HasSum (fun k : ℕ => ((k.factorial : ℝ)⁻¹ • P ^ k) i j)
+      ((∑' k : ℕ, ((k.factorial : ℝ)⁻¹ • P ^ k)) i j) :=
+    Pi.hasSum.mp (Pi.hasSum.mp hs.hasSum i) j
+  show (1 + P : Matrix n n ℝ) i j ≤ (∑' k : ℕ, ((k.factorial : ℝ)⁻¹ • P ^ k)) i j
+  rw [← hsum.tsum_eq]
   have hnn : ∀ k : ℕ, 0 ≤ ((k.factorial : ℝ)⁻¹ • P ^ k) i j := fun k => by
-    rw [smul_apply, smul_eq_mul]; exact mul_nonneg (by positivity) (hpow k i j)
+    rw [Matrix.smul_apply, smul_eq_mul]; exact mul_nonneg (by positivity) (hpow k i j)
   have := hsij.sum_le_tsum (Finset.range 2) (fun k _ => hnn k)
   refine le_trans (le_of_eq ?_) this
-  simp [Finset.sum_range_succ, add_apply]
+  simp [Finset.sum_range_succ, Matrix.add_apply]
 
 /-- Lemma 4.4, consequence: if `Q ≠ 0` is a Markov generator (off-diagonal entries `≥ 0`, columns
 summing to `0`) and `t > 0`, then `exp(−tQ)` has a negative entry. -/
@@ -644,7 +659,7 @@ theorem exp_neg_generator_has_neg_entry (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
     (hoff : ∀ i j, i ≠ j → 0 ≤ Q i j) (hcol : ∀ j, ∑ i, Q i j = 0) (t : ℝ) (ht : 0 < t) :
     ∃ i j, NormedSpace.exp (-t • Q) i j < 0 := by
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   set c : ℝ := ∑ i, |Q i i|
   have hc : ∀ i, 0 ≤ Q i i + c := fun i => by
     have : |Q i i| ≤ c := Finset.single_le_sum (f := fun i => |Q i i|) (fun _ _ => abs_nonneg _)
@@ -653,14 +668,14 @@ theorem exp_neg_generator_has_neg_entry (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
   set P : Matrix n n ℝ := t • (Q + c • 1)
   have hP : ∀ i j, 0 ≤ P i j := by
     intro i j
-    simp only [P, smul_apply, add_apply, smul_eq_mul, one_apply]
+    simp only [P, Matrix.smul_apply, Matrix.add_apply, smul_eq_mul, one_apply]
     by_cases h : i = j
     · subst h; simp; exact mul_nonneg ht.le (hc i)
     · simp [h]; exact mul_nonneg ht.le (hoff i j h)
   -- exp(tQ) = exp(P) · exp(−tc I), and exp(−tc I) = e^{−tc} I
   have hsplit : t • Q = P + diagonal (fun _ => -(t * c)) := by
     ext i j
-    simp only [P, smul_apply, add_apply, smul_eq_mul, one_apply, diagonal_apply]
+    simp only [P, Matrix.smul_apply, Matrix.add_apply, smul_eq_mul, one_apply, diagonal_apply]
     split_ifs <;> ring
   have hexp : NormedSpace.exp (t • Q) = NormedSpace.exp P * diagonal (fun _ => Real.exp (-(t * c))) := by
     rw [hsplit, Matrix.exp_add_of_commute]
@@ -680,12 +695,12 @@ theorem exp_neg_generator_has_neg_entry (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
   have hN : ∀ i j, 0 ≤ N i j := fun i j => by
     rw [hent]
     exact mul_nonneg (le_trans (by
-      simp only [add_apply, one_apply]; split_ifs <;> linarith [hP i j]) (exp_ge_of_nonneg P hP i j))
+      simp only [Matrix.add_apply, one_apply]; split_ifs <;> linarith [hP i j]) (exp_ge_of_nonneg P hP i j))
       he.le
   have hdiag : ∀ i, 0 < N i i := fun i => by
     rw [hent]
     refine mul_pos (lt_of_lt_of_le ?_ (exp_ge_of_nonneg P hP i i)) he
-    simp only [add_apply, one_apply_eq]; linarith [hP i i]
+    simp only [Matrix.add_apply, one_apply_eq]; linarith [hP i i]
   have hM_eq : M = N⁻¹ := by
     simp only [M, N, neg_smul]; exact Matrix.exp_neg _
   have hNu : IsUnit N.det := (isUnit_iff_isUnit_det N).mp (Matrix.isUnit_exp _)
@@ -700,7 +715,7 @@ theorem exp_neg_generator_has_neg_entry (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
       rcases mul_eq_zero.mp h0 with h | h
       · exact h
       · exact absurd h he.ne'
-    simp only [add_apply, one_apply_ne hij, zero_add, P, smul_apply, smul_eq_mul, one_apply_ne hij,
+    simp only [Matrix.add_apply, one_apply_ne hij, zero_add, P, Matrix.smul_apply, smul_eq_mul, one_apply_ne hij,
       smul_zero, add_zero] at hge
     rw [hexpP] at hge
     have := mul_nonneg ht.le (hoff i j hij)
