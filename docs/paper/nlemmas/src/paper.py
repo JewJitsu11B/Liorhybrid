@@ -484,7 +484,7 @@ S.append(env("Proposition", "3.8", "(a) G is positive semidefinite, rank G = ran
              "representative of the Weyl group S<sub>3</sub> of SU(3), permutes them. Moreover, h ∈ U(3) induces a map on Born weights (diag(hωh†) depends only on diag(ω) for all states ω) iff h is monomial; the induced maps are then the permutations of Δ², and the monomial elements of SU(3) form the normaliser of the diagonal torus, so the group acting on Born weights is the Weyl group S<sub>3</sub>. (d) The only SU(3)-fixed state is I/3, whose "
              "Born weights are the barycentre (⅓, ⅓, ⅓). (e) tr G = ‖Ψ‖<sub>F</sub>² (the Frobenius norm) vanishes iff Ψ = 0.",
              tag=f"Lean: {M('closure_props')}, {M('rank_one_diag')}, {M('rank_one_trace')}, {M('unitary_conj_charpoly')}, {M('SU3_moves_born_weights')}, "
-                 f"{M('weyl_in_SU3_paper')}, {M('SU3_fixed_state_iff')}, {M('closure_trace')}; {M('su3_closure.py')}, {M('linalg_check.py')}"))
+                 f"{M('weyl_in_SU3_paper')}, {M('SU3_fixed_state_iff')}, {M('closure_trace')}; the monomial characterisation in (c): proof below; {M('su3_closure.py')}, {M('linalg_check.py')}"))
 S.append(proof("(a) For ψ ∈ ℂ<super>3</super>, ψ†ΨΨ†ψ = ‖Ψ†ψ‖² ≥ 0; ker ΨΨ† = ker Ψ†; (Ψh′)(Ψh′)† = Ψh′h′†Ψ† = ΨΨ†. (b) is the diagonal and trace of ψψ†. "
                "(c) hGh† is similar to G; the permutation statement is the identity (P<sub>τ</sub>ωP<sub>τ</sub><super>†</super>)<sub>ii</sub> = "
                "ω<sub>τ<super>−1</super>(i)τ<super>−1</super>(i)</sub>, and a permutation matrix times a suitable scalar phase lies in SU(3). For the converse, (hωh†)<sub>ii</sub> = Σ<sub>j,k</sub> h<sub>ij</sub>h̄<sub>ik</sub>ω<sub>jk</sub>; for j ≠ k and small ε, I/3 + ε(E<sub>jk</sub> + E<sub>kj</sub>) and I/3 + εi(E<sub>jk</sub> − E<sub>kj</sub>) are states with Born weights (⅓, ⅓, ⅓), which forces 2Re and 2Im of h<sub>ij</sub>h̄<sub>ik</sub> to vanish, so each row of h has one nonzero entry; diagonal phases fix the weights. "
@@ -1073,7 +1073,7 @@ S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the B
            "and the kernel computations for n ≠ 3 (these rest on the cited discrete Hodge theorem and on "
            "hodge_check.py for 2 ≤ n ≤ 6; Mathlib has no simplicial homology); the inertia triple in Proposition 3.12(a), derived in the text from the formalised positive semidefiniteness and rank; the symplectic notion of moment polytope in Proposition 3.5 "
            "(the map ℂP² → Δ² itself is formalised); the identification of permutation matrices with the Weyl group of SU(3) in "
-           "Proposition 3.8(c) (the matrices and their action are formalised); the explicit sign matrices of Proposition 7.2 for |K| ≠ 3; "
+           "Proposition 3.8(c) (the matrices and their action are formalised), and the converse that only monomial h induce maps on Born weights; the explicit sign matrices of Proposition 7.2 for |K| ≠ 3; "
            "the clique-complex consequence after Proposition 2.12, the spin reformulation after Proposition 2.13 and Remark 2.14 (all proved in the text); the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.15; in Appendix C, Proposition C.2(c), C.3(a), C.4(c) and C.5(b), (c) (proved in the text and computed), and Remarks C.6, C.7; the general Möbius action in the paragraph after Proposition 3.14 (only the boost is formalised); the figures. "
            "Lean definitions copied between files (docs/ is not a Lake library) are textually identical to their originals.", "cap"))
 
@@ -1247,8 +1247,8 @@ S.append(P("<b>Open question.</b> Let <b>Sys</b> have objects (K, ℰ) with K fi
            "(Theorem 2.16) and ord(Zs<sub>G</sub>) is the Davenport constant D(G) [25]; both satisfy ord ≥ ord + ord′ − 1 "
            "under ℝ<super>d</super> × ℝ<super>d′</super> and G ⊕ H. Is there a monoidal product ⊠ on <b>Sys</b> with "
            "Conv<sub>d</sub> ⊠ Conv<sub>d′</sub> ⊆ Conv<sub>d+d′</sub> and Zs<sub>G</sub> ⊠ Zs<sub>H</sub> ⊆ Zs<sub>G⊕H</sub> such that "
-           "ord(ℒ ⊠ ℬ) ≥ ord(ℒ) + ord(ℬ) − 1 for all classes ℒ, ℬ? The tensor product of Definition 2.9 is not one: by "
-           "Proposition 2.10(a) the minimal non-achievable sets of σ ⊗ σ′ are those of σ and of σ′, so it creates no larger "
+           "ord(ℒ ⊠ ℬ) ≥ ord(ℒ) + ord(ℬ) − 1 for all classes ℒ, ℬ that have critical members? The tensor product of Definition 2.9 is not one: by "
+           "Proposition 2.10(a), for X, X′ ≠ ∅ the minimal non-achievable sets of σ ⊗ σ′ are those of σ and of σ′, so it creates no larger "
            "critical object."))
 S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were already on the table. Section 3 puts an SU(3) "
            "representation in front of the reader, and an SU(3) representation invites the question of its colour singlets. "

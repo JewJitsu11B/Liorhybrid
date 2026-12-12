@@ -1,7 +1,7 @@
 """Independent exact checks for Section 2.1 (n-agent n-lemmas).
 
 Ring (Prop 2.13), lower-order blindness and the flag complex (Prop 2.12), the nerve (Lemma 2.15),
-Helly's bound and its sharpness (Theorem 2.16), and the interval-chain n-lemmas of Q4. Exact arithmetic only (integers, Fractions,
+Helly's bound and its sharpness (Theorem 2.16), and the interval-chain n-lemmas of Example 2.17. Exact arithmetic only (integers, Fractions,
 Fourier-Motzkin elimination). Prints PASS/FAIL counts.
 """
 from fractions import Fraction as Fr
@@ -113,7 +113,7 @@ for trial in range(300):
     check(is_nlemma(range(len(S)), K, lambda x: set(S[x])), f"random n-lemma {trial}")
     check(all((frozenset(J) in F1) == (frozenset(J) in F2) for r in range(n) for J in combinations(K, r)), f"blind random {trial}")
 
-# ---- Q4: complements of an interval chain covering R give an n-lemma in R for every n
+# ---- Example 2.17: complements of an interval chain covering R give an n-lemma in R for every n
 def acc_chain(n):
     """Acceptance sets as lists of closed pieces (lo, hi), None = infinite."""
     A = [[(Fr(16, 10), None)]]
