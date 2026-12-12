@@ -270,7 +270,7 @@ def emit_table(pfx, records, W):
         names.append(nm)
         out.append(f"def {nm} : ℕ := 0x{v:x}")
     out.append(f"def {pfx}tree : BT := {lean_tree(names)}")
-    out.append(f"def {pfx}rec (i : ℕ) : ℕ := ({pfx}tree.get (i / {CHUNK}) >>> ({W} * (i % {CHUNK}))) &&& {(1 << W) - 1}")
+    out.append(f"def {pfx}rec (i : ℕ) : ℕ :=\n  Nat.land (Nat.shiftRight ({pfx}tree.get (Nat.div i {CHUNK})) (Nat.mul {W} (Nat.mod i {CHUNK}))) {(1 << W) - 1}")
     return "\n".join(out) + "\n"
 
 
@@ -301,9 +301,8 @@ class Layout:
 def acc(pfx, lay, name, arg="i", k=None):
     o, w = lay.fields[name]
     if k is None:
-        sh = f" >>> {o}" if o else ""
-        return f"({pfx}rec {arg}{sh}) &&& {(1 << w) - 1}"
-    return f"({pfx}rec {arg} >>> ({o} + {w} * {k})) &&& {(1 << w) - 1}"
+        return f"Nat.land (Nat.shiftRight ({pfx}rec {arg}) {o}) {(1 << w) - 1}"
+    return f"Nat.land (Nat.shiftRight ({pfx}rec {arg}) (Nat.add {o} (Nat.mul {w} {k}))) {(1 << w) - 1}"
 
 
 def total_section(name, D, J):
@@ -356,8 +355,8 @@ def T : JTab where
   Lf i k := {acc(p, lay, 'Lf', k='k')}
   K := {K}
   cl i := {acc(p, lay, 'cl')}
-  rep k := (treps >>> ({w} * k)) &&& {(1 << w) - 1}
-  down k := (tdowns >>> ({K} * k)) &&& {(1 << K) - 1}
+  rep k := Nat.land (Nat.shiftRight treps (Nat.mul {w} k)) {(1 << w) - 1}
+  down k := Nat.land (Nat.shiftRight tdowns (Nat.mul {K} k)) {(1 << K) - 1}
   ws i := {acc(p, lay, 'ws')}
   wt i := {acc(p, lay, 'wt')}
   us i := {acc(p, lay, 'us')}
@@ -453,28 +452,28 @@ abbrev r : Regime := {r}
 
 """)
     out.append(tsec)
-    out.append(f"def cidx (v : ℕ) : ℕ := (0x{cidx:x} >>> (16 * v)) &&& 65535\n\n")
+    out.append(f"def cidx (v : ℕ) : ℕ := Nat.land (Nat.shiftRight 0x{cidx:x} (Nat.mul 16 v)) 65535\n\n")
     out.append(psec)
     I, J_, K, C, P = exp
     out.append(f"""/-! ### Kernel checks -/
 
-theorem T_OK : T.OK (nOf r) 16 = true := by decide +kernel
-theorem T_OKJ : T.OKJ (nOf r) 16 = true := by decide +kernel
-theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 16 (T.gc k)) (genMap r (genOf k))) = true := by
+theorem T_OK : T.OK (nOf r) 4 = true := by decide +kernel
+theorem T_OKJ : T.OKJ (nOf r) 4 = true := by decide +kernel
+theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 4 (T.gc k)) (genMap r (genOf k))) = true := by
   decide +kernel
-theorem T_idem : countLt T.N (fun i => compB (nOf r) 16 (T.code i) (T.code i) (T.code i)) = {J_} := by
+theorem T_idem : countLt T.N (fun i => compB (nOf r) 4 (T.code i) (T.code i) (T.code i)) = {J_} := by
   decide +kernel
 theorem T_const : allLt (nOf r) (fun v => !(Nat.beq (v % 2) 0) ||
-    (Nat.blt (cidx v) T.N && isConstB (nOf r) 16 (T.code (cidx v)) v)) = true := by
+    (Nat.blt (cidx v) T.N && isConstB (nOf r) 4 (T.code (cidx v)) v)) = true := by
   decide +kernel
-theorem TP_OK : TP.OK (nOf r + 1) 32 = true := by decide +kernel
+theorem TP_OK : TP.OK (nOf r + 1) 5 = true := by decide +kernel
 theorem TP_gens_pt :
-    allLt TP.m (fun k => agree (dec (eP r) 32 (TP.gc k)) (genMapP r (genOf k))) = true := by
+    allLt TP.m (fun k => agree (dec (eP r) 5 (TP.gc k)) (genMapP r (genOf k))) = true := by
   decide +kernel
 
-theorem T_gens : ∀ k < T.m, dec (eΩ r) 16 (T.gc k) = genMap r (genOf k) :=
+theorem T_gens : ∀ k < T.m, dec (eΩ r) 4 (T.gc k) = genMap r (genOf k) :=
   fun k hk => agree_eq (allLt_iff.1 T_gens_pt k hk)
-theorem TP_gens : ∀ k < TP.m, dec (eP r) 32 (TP.gc k) = genMapP r (genOf k) :=
+theorem TP_gens : ∀ k < TP.m, dec (eP r) 5 (TP.gc k) = genMapP r (genOf k) :=
   fun k hk => agree_eq (allLt_iff.1 TP_gens_pt k hk)
 
 theorem M_eq : M r = Submonoid.closure (genSet T.m (fun k => genMap r (genOf k))) := by

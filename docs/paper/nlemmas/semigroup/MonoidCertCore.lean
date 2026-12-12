@@ -14,7 +14,7 @@ Contents.
   the monoids `M r` (total maps, blocked `set` = identity) and `MP r` (partial maps, blocked
   `set` = undefined) of Definition 5.3, Green's `J`-relation, and the minimal-ideal argument.
 * `MonCert.*` : a self-map of a finite type `α ≃ Fin n` is encoded by a natural number whose
-  base-`B` digits are the images of `0, …, n-1` (`dec`). A certificate (`Tab`, `JTab`) lists
+  base-`2^B` digits are the images of `0, …, n-1` (`dec`). A certificate (`Tab`, `JTab`) lists
   the codes of the monoid elements together with parent pointers, multiplication tables,
   `J`-class labels and witnesses; Boolean checkers (`Tab.OK`, `JTab.OK`) are evaluated by the
   kernel (`decide +kernel`, GMP-accelerated `Nat` arithmetic, loops by `Nat.rec`), and the
@@ -75,11 +75,17 @@ theorem card_fin_subtype (N : ℕ) (p : ℕ → Bool) :
 
 /-! ## Codes of self-maps -/
 
-/-- Digit `x` of `c` in base `B`. -/
-def fld (B c x : ℕ) : ℕ := c / B ^ x % B
+/-- Digit `x` of `c` in base `2 ^ B` (written with the raw `Nat` primitives, which the kernel
+evaluates by GMP without unfolding instances). -/
+def fld (B c x : ℕ) : ℕ := Nat.land (Nat.shiftRight c (Nat.mul B x)) (Nat.sub (Nat.pow 2 B) 1)
 
-/-- `c` encodes a self-map of `Fin n`: all `n` digits are `< n`, and `c < B ^ n`. -/
-def validB (n B c : ℕ) : Bool := allLt n (fun x => Nat.blt (fld B c x) n) && Nat.blt c (B ^ n)
+theorem fld_eq (B c x : ℕ) : fld B c x = c / (2 ^ B) ^ x % 2 ^ B := by
+  show (c >>> (B * x)) &&& (2 ^ B - 1) = _
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow, ← Nat.pow_mul]
+
+/-- `c` encodes a self-map of `Fin n`: all `n` digits are `< n`, and `c < 2 ^ (B * n)`. -/
+def validB (n B c : ℕ) : Bool :=
+  allLt n (fun x => Nat.blt (fld B c x) n) && Nat.blt c (Nat.pow 2 (Nat.mul B n))
 /-- `c3 = c2 ∘ c1` pointwise. -/
 def compB (n B c3 c2 c1 : ℕ) : Bool :=
   allLt n (fun x => Nat.beq (fld B c3 x) (fld B c2 (fld B c1 x)))
@@ -111,8 +117,9 @@ theorem valid_lt {c : ℕ} (h : validB n B c = true) {x : ℕ} (hx : x < n) : fl
   simp only [validB, Bool.and_eq_true] at h
   simpa using allLt_iff.1 h.1 x hx
 
-theorem valid_bound {c : ℕ} (h : validB n B c = true) : c < B ^ n := by
+theorem valid_bound {c : ℕ} (h : validB n B c = true) : c < (2 ^ B) ^ n := by
   simp only [validB, Bool.and_eq_true] at h
+  rw [← Nat.pow_mul]
   simpa using h.2
 
 theorem dec_apply {c : ℕ} (h : validB n B c = true) (a : α) :
@@ -177,12 +184,12 @@ theorem dec_fld {c d : ℕ} (hc : validB n B c = true) (hd : validB n B d = true
   exact congrArg Fin.val this
 
 theorem mod_eq_of_digits {c d : ℕ} : ∀ n : ℕ, (∀ x < n, fld B c x = fld B d x) →
-    c % B ^ n = d % B ^ n
+    c % (2 ^ B) ^ n = d % (2 ^ B) ^ n
   | 0, _ => by simp [Nat.mod_one]
   | n + 1, h => by
     rw [Nat.mod_pow_succ, Nat.mod_pow_succ, mod_eq_of_digits n (fun x hx => h x (by omega))]
     have := h n (by omega)
-    simp only [fld] at this
+    rw [fld_eq, fld_eq] at this
     rw [this]
 
 theorem dec_inj {c d : ℕ} (hc : validB n B c = true) (hd : validB n B d = true)
@@ -647,7 +654,7 @@ inductive BT
 /-- chunk `k` (low bit of `k` chooses the branch) -/
 def BT.get : BT → ℕ → ℕ
   | .leaf v, _ => v
-  | .node l r, k => bif Nat.beq (k % 2) 0 then l.get (k / 2) else r.get (k / 2)
+  | .node l r, k => bif Nat.beq (Nat.mod k 2) 0 then l.get (Nat.div k 2) else r.get (Nat.div k 2)
 
 end MonCert
 

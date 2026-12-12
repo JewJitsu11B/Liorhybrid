@@ -15,7 +15,7 @@ Contents.
   the monoids `M r` (total maps, blocked `set` = identity) and `MP r` (partial maps, blocked
   `set` = undefined) of Definition 5.3, Green's `J`-relation, and the minimal-ideal argument.
 * `MonCert.*` : a self-map of a finite type `α ≃ Fin n` is encoded by a natural number whose
-  base-`B` digits are the images of `0, …, n-1` (`dec`). A certificate (`Tab`, `JTab`) lists
+  base-`2^B` digits are the images of `0, …, n-1` (`dec`). A certificate (`Tab`, `JTab`) lists
   the codes of the monoid elements together with parent pointers, multiplication tables,
   `J`-class labels and witnesses; Boolean checkers (`Tab.OK`, `JTab.OK`) are evaluated by the
   kernel (`decide +kernel`, GMP-accelerated `Nat` arithmetic, loops by `Nat.rec`), and the
@@ -76,11 +76,17 @@ theorem card_fin_subtype (N : ℕ) (p : ℕ → Bool) :
 
 /-! ## Codes of self-maps -/
 
-/-- Digit `x` of `c` in base `B`. -/
-def fld (B c x : ℕ) : ℕ := c / B ^ x % B
+/-- Digit `x` of `c` in base `2 ^ B` (written with the raw `Nat` primitives, which the kernel
+evaluates by GMP without unfolding instances). -/
+def fld (B c x : ℕ) : ℕ := Nat.land (Nat.shiftRight c (Nat.mul B x)) (Nat.sub (Nat.pow 2 B) 1)
 
-/-- `c` encodes a self-map of `Fin n`: all `n` digits are `< n`, and `c < B ^ n`. -/
-def validB (n B c : ℕ) : Bool := allLt n (fun x => Nat.blt (fld B c x) n) && Nat.blt c (B ^ n)
+theorem fld_eq (B c x : ℕ) : fld B c x = c / (2 ^ B) ^ x % 2 ^ B := by
+  show (c >>> (B * x)) &&& (2 ^ B - 1) = _
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow, ← Nat.pow_mul]
+
+/-- `c` encodes a self-map of `Fin n`: all `n` digits are `< n`, and `c < 2 ^ (B * n)`. -/
+def validB (n B c : ℕ) : Bool :=
+  allLt n (fun x => Nat.blt (fld B c x) n) && Nat.blt c (Nat.pow 2 (Nat.mul B n))
 /-- `c3 = c2 ∘ c1` pointwise. -/
 def compB (n B c3 c2 c1 : ℕ) : Bool :=
   allLt n (fun x => Nat.beq (fld B c3 x) (fld B c2 (fld B c1 x)))
@@ -112,8 +118,9 @@ theorem valid_lt {c : ℕ} (h : validB n B c = true) {x : ℕ} (hx : x < n) : fl
   simp only [validB, Bool.and_eq_true] at h
   simpa using allLt_iff.1 h.1 x hx
 
-theorem valid_bound {c : ℕ} (h : validB n B c = true) : c < B ^ n := by
+theorem valid_bound {c : ℕ} (h : validB n B c = true) : c < (2 ^ B) ^ n := by
   simp only [validB, Bool.and_eq_true] at h
+  rw [← Nat.pow_mul]
   simpa using h.2
 
 theorem dec_apply {c : ℕ} (h : validB n B c = true) (a : α) :
@@ -178,12 +185,12 @@ theorem dec_fld {c d : ℕ} (hc : validB n B c = true) (hd : validB n B d = true
   exact congrArg Fin.val this
 
 theorem mod_eq_of_digits {c d : ℕ} : ∀ n : ℕ, (∀ x < n, fld B c x = fld B d x) →
-    c % B ^ n = d % B ^ n
+    c % (2 ^ B) ^ n = d % (2 ^ B) ^ n
   | 0, _ => by simp [Nat.mod_one]
   | n + 1, h => by
     rw [Nat.mod_pow_succ, Nat.mod_pow_succ, mod_eq_of_digits n (fun x hx => h x (by omega))]
     have := h n (by omega)
-    simp only [fld] at this
+    rw [fld_eq, fld_eq] at this
     rw [this]
 
 theorem dec_inj {c d : ℕ} (hc : validB n B c = true) (hd : validB n B d = true)
@@ -648,7 +655,7 @@ inductive BT
 /-- chunk `k` (low bit of `k` chooses the branch) -/
 def BT.get : BT → ℕ → ℕ
   | .leaf v, _ => v
-  | .node l r, k => bif Nat.beq (k % 2) 0 then l.get (k / 2) else r.get (k / 2)
+  | .node l r, k => bif Nat.beq (Nat.mod k 2) 0 then l.get (Nat.div k 2) else r.get (Nat.div k 2)
 
 end MonCert
 
@@ -924,7 +931,8 @@ def tleaf67 : ℕ := 0x81e0d207c3c375513df64378810fe28c3e87ee860f3ec87f0fe1fc2d5
 def tleaf68 : ℕ := 0x8600d21cc3c389d0fdfe44d89f14228c4f87ce5e23bfc89f13e27c4b5c25c9e23b6e6e6e5d6e5d6e4300690c61e1c4f870fee2744d8a113a28ba9731119fdc4e89d13a252e22e2f119b737372eaeb7372180348650f0e26c377f513626c5089b135cab9988afea26c4d89b12571970788a9b9b9b9757575750bc1cc2f8547132173f989512e264518a3131ca4447f314228c4c898b7cb7bc444dcdcdc98dcdcdc8600e61cc2a38950b5fc44989713228c4b858e4e21bf889f14625c4b5be5b9e21aee6e6e4c6e4c6e4300730c6151c4b84efde2544989912a28b03725109fbc4e8a312a252df2daf109773737262637372180398650a8e24c267ed12624c4c8931256fb91882fda26c518931256f96c78827b9b9b9313131310bc1a42f87671220fbf588d11e244518a3121c84507eb12224448888b68baac444dcdcdc76dcdcdc8600d21cc3b388d079fa44588f12228c47832e3e27bf488f11e23c435b25d9621aee6e6e3b6e3b6e4300690c61d9c4782efce2344589111a28a4d71d139f9c4688d11a212d82eeb1097737371d9db7372180348650ece22c167e511622c4888b11513b8d89afca22c4588b1056b97858827b9b9b8ecececed0bc1cc2f852711206bf188510e224518a3111c644c7e312222451888b58ba24233dcdcdc54dcdcdc8600e61cc293885031f844188711228c43810e2e25bf088f10e28c435aa5d1214a6e6e6e2a6e2a6e4300730c6149c4380cfbe2144188910a289a8715129f7c46885146212d42e89089373737151537372180398650a4e20c057dd10620c44883104ba389892fba22c418a31056997448405b9b9b8a8a8a8a90381a40e8786eae283ed8711021fc51881145d041f7db1022044085cbb0b42c2e4dcbadcdcdcdcdc
 def tleaf69 : ℕ := 0x21783485f0f0a28c517fd14628c518a314628b958a2ffa28c518a31456f974484c7b9b9b9b9b9b9b90bc1a42f8787142203fd89d13e284518a3141cb4487fb14228450898b80b9bc485dcdcdcbadcdcdc
 def ttree : BT := (.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf0) (.leaf tleaf64))) (.leaf tleaf32))) ((.node (.leaf tleaf16) (.leaf tleaf48))))) ((.node ((.node (.leaf tleaf8) (.leaf tleaf40))) ((.node (.leaf tleaf24) (.leaf tleaf56))))))) ((.node ((.node ((.node ((.node (.leaf tleaf4) (.leaf tleaf68))) (.leaf tleaf36))) ((.node (.leaf tleaf20) (.leaf tleaf52))))) ((.node ((.node (.leaf tleaf12) (.leaf tleaf44))) ((.node (.leaf tleaf28) (.leaf tleaf60))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf2) (.leaf tleaf66))) (.leaf tleaf34))) ((.node (.leaf tleaf18) (.leaf tleaf50))))) ((.node ((.node (.leaf tleaf10) (.leaf tleaf42))) ((.node (.leaf tleaf26) (.leaf tleaf58))))))) ((.node ((.node ((.node (.leaf tleaf6) (.leaf tleaf38))) ((.node (.leaf tleaf22) (.leaf tleaf54))))) ((.node ((.node (.leaf tleaf14) (.leaf tleaf46))) ((.node (.leaf tleaf30) (.leaf tleaf62))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf1) (.leaf tleaf65))) (.leaf tleaf33))) ((.node (.leaf tleaf17) (.leaf tleaf49))))) ((.node ((.node (.leaf tleaf9) (.leaf tleaf41))) ((.node (.leaf tleaf25) (.leaf tleaf57))))))) ((.node ((.node ((.node ((.node (.leaf tleaf5) (.leaf tleaf69))) (.leaf tleaf37))) ((.node (.leaf tleaf21) (.leaf tleaf53))))) ((.node ((.node (.leaf tleaf13) (.leaf tleaf45))) ((.node (.leaf tleaf29) (.leaf tleaf61))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf3) (.leaf tleaf67))) (.leaf tleaf35))) ((.node (.leaf tleaf19) (.leaf tleaf51))))) ((.node ((.node (.leaf tleaf11) (.leaf tleaf43))) ((.node (.leaf tleaf27) (.leaf tleaf59))))))) ((.node ((.node ((.node (.leaf tleaf7) (.leaf tleaf39))) ((.node (.leaf tleaf23) (.leaf tleaf55))))) ((.node ((.node (.leaf tleaf15) (.leaf tleaf47))) ((.node (.leaf tleaf31) (.leaf tleaf63))))))))))))
-def trec (i : ℕ) : ℕ := (ttree.get (i / 16) >>> (321 * (i % 16))) &&& 4271974071841820164790043412339104229205409044713305539894083215644439451561281100045924173873151
+def trec (i : ℕ) : ℕ :=
+  Nat.land (Nat.shiftRight (ttree.get (Nat.div i 16)) (Nat.mul 321 (Nat.mod i 16))) 4271974071841820164790043412339104229205409044713305539894083215644439451561281100045924173873151
 def tgc : ℕ → ℕ
   | 0 => 23698944329789968
   | 1 => 42989359297737232
@@ -944,23 +952,23 @@ def T : JTab where
   N := 1106
   m := 9
   i0 := 1071
-  code i := (trec i) &&& 72057594037927935
-  dep i := (trec i >>> 56) &&& 15
-  par i := (trec i >>> 60) &&& 2047
-  pg i := (trec i >>> 71) &&& 15
-  R i k := (trec i >>> (75 + 11 * k)) &&& 2047
+  code i := Nat.land (Nat.shiftRight (trec i) 0) 72057594037927935
+  dep i := Nat.land (Nat.shiftRight (trec i) 56) 15
+  par i := Nat.land (Nat.shiftRight (trec i) 60) 2047
+  pg i := Nat.land (Nat.shiftRight (trec i) 71) 15
+  R i k := Nat.land (Nat.shiftRight (trec i) (Nat.add 75 (Nat.mul 11 k))) 2047
   gc := tgc
-  Lf i k := (trec i >>> (174 + 11 * k)) &&& 2047
+  Lf i k := Nat.land (Nat.shiftRight (trec i) (Nat.add 174 (Nat.mul 11 k))) 2047
   K := 10
-  cl i := (trec i >>> 273) &&& 15
-  rep k := (treps >>> (11 * k)) &&& 2047
-  down k := (tdowns >>> (10 * k)) &&& 1023
-  ws i := (trec i >>> 277) &&& 2047
-  wt i := (trec i >>> 288) &&& 2047
-  us i := (trec i >>> 299) &&& 2047
-  ut i := (trec i >>> 310) &&& 2047
+  cl i := Nat.land (Nat.shiftRight (trec i) 273) 15
+  rep k := Nat.land (Nat.shiftRight treps (Nat.mul 11 k)) 2047
+  down k := Nat.land (Nat.shiftRight tdowns (Nat.mul 10 k)) 1023
+  ws i := Nat.land (Nat.shiftRight (trec i) 277) 2047
+  wt i := Nat.land (Nat.shiftRight (trec i) 288) 2047
+  us i := Nat.land (Nat.shiftRight (trec i) 299) 2047
+  ut i := Nat.land (Nat.shiftRight (trec i) 310) 2047
 
-def cidx (v : ℕ) : ℕ := (0x3fe0000034200000286000001d40000011b0000005600000000 >>> (16 * v)) &&& 65535
+def cidx (v : ℕ) : ℕ := Nat.land (Nat.shiftRight 0x3fe0000034200000286000001d40000011b0000005600000000 (Nat.mul 16 v)) 65535
 
 /-! ### Partial maps: certificate data -/
 
@@ -989,7 +997,8 @@ def pleaf21 : ℕ := 0xb6512b35fbe57ea55f941d71b9ce5a96a5a96a5a96ab550eb15fbdd7a
 def pleaf22 : ℕ := 0xb7dbedd71b9ddedf6fb795c639ce739ce0802008020b75badd70b95dadd6eb735beb9ce739ce0000000000b0db6cf7cb6db6db559dc585b9ce6b1ac739ce6b1acafdb2cd7cb65b2d9529bc57e39ce6b1ac6b1ac6b1acb05a6cb79b6daed5539b3da5b9ce6b1ac5a96a4a128af5a2c979b65aad5529abda239ce6b1ac4a1284a128aedaec775b4db6d1509c457539ce6b1ac398e6290a4ae5aac575b45b2d14f9bc571b9ce6b1ac290a4290a4add9ecf7cb3d9ecf4e9a456e39ce6318c739ce6318cacd9acd7cb359acd4b984566b9ce6318c6318c6318cad58ecb78b3d96c94c97bd8e39ce6318c5294a42108ac58ac978b3592c94b973d8ab9ce6318c4210842108abd96c774b1d9ec54998c55db9ce6318c318c621084ab592c574b159ac54898455a39ce6318c2108421084b6d1eb761be586ab6196ac2d39ce5a96a739ce5a96ab5d1ab561bdd82a95e94bd1a39ce5a96a6b1ac4a128
 def pleaf23 : ℕ := 0xbe5f2f97cbe5f2f97cbe2c55b9ce739ce739ce739cebcdeef57cbddeef777b99dce39ce739ce6b1ac6b1acbc5eaf57cbd5eaf576b935eeb9ce739ce6318c6318cbddd6f179be5e6ef79b8bdd5b9ce739ce5a96a5a96abd5d2f178be5e2ed78b83dd239ce739ce5294a5294abbdceed79bdddeef77b7bdce39ce739ce4a1284a128bb5caed78bd5daed76b73dcab9ce739ce4210842108bade6e975badf2e771baac4539ce739ce398e6398e6ba5e2e974ba5f2e570ba35d5b9ce739ce318c6318c6b8ddee575b9deee76fb995d5b9ce739ce290a4290a4b85dae574b95eae56eb935ce39ce739ce2108421084b9dc6e171bade6df71b88dd5b9ce739ce1886218862b95c2e170ba5e2dd70b835c639ce739ce1084210842
 def ptree : BT := (.node ((.node ((.node ((.node ((.node (.leaf pleaf0) (.leaf pleaf16))) (.leaf pleaf8))) ((.node ((.node (.leaf pleaf4) (.leaf pleaf20))) (.leaf pleaf12))))) ((.node ((.node ((.node (.leaf pleaf2) (.leaf pleaf18))) (.leaf pleaf10))) ((.node ((.node (.leaf pleaf6) (.leaf pleaf22))) (.leaf pleaf14))))))) ((.node ((.node ((.node ((.node (.leaf pleaf1) (.leaf pleaf17))) (.leaf pleaf9))) ((.node ((.node (.leaf pleaf5) (.leaf pleaf21))) (.leaf pleaf13))))) ((.node ((.node ((.node (.leaf pleaf3) (.leaf pleaf19))) (.leaf pleaf11))) ((.node ((.node (.leaf pleaf7) (.leaf pleaf23))) (.leaf pleaf15))))))))
-def prec (i : ℕ) : ℕ := (ptree.get (i / 16) >>> (172 * (i % 16))) &&& 5986310706507378352962293074805895248510699696029695
+def prec (i : ℕ) : ℕ :=
+  Nat.land (Nat.shiftRight (ptree.get (Nat.div i 16)) (Nat.mul 172 (Nat.mod i 16))) 5986310706507378352962293074805895248510699696029695
 def pgc : ℕ → ℕ
   | 0 => 16717472190421656504352
   | 1 => 16869955356734364157984
@@ -1007,32 +1016,32 @@ def TP : Tab where
   N := 381
   m := 9
   i0 := 266
-  code i := (prec i) &&& 37778931862957161709567
-  dep i := (prec i >>> 75) &&& 7
-  par i := (prec i >>> 78) &&& 511
-  pg i := (prec i >>> 87) &&& 15
-  R i k := (prec i >>> (91 + 9 * k)) &&& 511
+  code i := Nat.land (Nat.shiftRight (prec i) 0) 37778931862957161709567
+  dep i := Nat.land (Nat.shiftRight (prec i) 75) 7
+  par i := Nat.land (Nat.shiftRight (prec i) 78) 511
+  pg i := Nat.land (Nat.shiftRight (prec i) 87) 15
+  R i k := Nat.land (Nat.shiftRight (prec i) (Nat.add 91 (Nat.mul 9 k))) 511
   gc := pgc
 
 /-! ### Kernel checks -/
 
-theorem T_OK : T.OK (nOf r) 16 = true := by decide +kernel
-theorem T_OKJ : T.OKJ (nOf r) 16 = true := by decide +kernel
-theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 16 (T.gc k)) (genMap r (genOf k))) = true := by
+theorem T_OK : T.OK (nOf r) 4 = true := by decide +kernel
+theorem T_OKJ : T.OKJ (nOf r) 4 = true := by decide +kernel
+theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 4 (T.gc k)) (genMap r (genOf k))) = true := by
   decide +kernel
-theorem T_idem : countLt T.N (fun i => compB (nOf r) 16 (T.code i) (T.code i) (T.code i)) = 202 := by
+theorem T_idem : countLt T.N (fun i => compB (nOf r) 4 (T.code i) (T.code i) (T.code i)) = 202 := by
   decide +kernel
 theorem T_const : allLt (nOf r) (fun v => !(Nat.beq (v % 2) 0) ||
-    (Nat.blt (cidx v) T.N && isConstB (nOf r) 16 (T.code (cidx v)) v)) = true := by
+    (Nat.blt (cidx v) T.N && isConstB (nOf r) 4 (T.code (cidx v)) v)) = true := by
   decide +kernel
-theorem TP_OK : TP.OK (nOf r + 1) 32 = true := by decide +kernel
+theorem TP_OK : TP.OK (nOf r + 1) 5 = true := by decide +kernel
 theorem TP_gens_pt :
-    allLt TP.m (fun k => agree (dec (eP r) 32 (TP.gc k)) (genMapP r (genOf k))) = true := by
+    allLt TP.m (fun k => agree (dec (eP r) 5 (TP.gc k)) (genMapP r (genOf k))) = true := by
   decide +kernel
 
-theorem T_gens : ∀ k < T.m, dec (eΩ r) 16 (T.gc k) = genMap r (genOf k) :=
+theorem T_gens : ∀ k < T.m, dec (eΩ r) 4 (T.gc k) = genMap r (genOf k) :=
   fun k hk => agree_eq (allLt_iff.1 T_gens_pt k hk)
-theorem TP_gens : ∀ k < TP.m, dec (eP r) 32 (TP.gc k) = genMapP r (genOf k) :=
+theorem TP_gens : ∀ k < TP.m, dec (eP r) 5 (TP.gc k) = genMapP r (genOf k) :=
   fun k hk => agree_eq (allLt_iff.1 TP_gens_pt k hk)
 
 theorem M_eq : M r = Submonoid.closure (genSet T.m (fun k => genMap r (genOf k))) := by
