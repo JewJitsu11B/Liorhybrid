@@ -304,10 +304,21 @@ S.append(P("Lean names you will see in tags", "h"))
 S.append(tbl([
     ["Achievable, IsNLemmaOf n σ", "", "Def 2.1, Def 2.2. In Lean the desiderata are called D, not K.", "NLemma.lean"],
     ["σGame, uConf, pay, T", "", "Def 2.3, Def 8.2, Def 8.1.", "Games.lean"],
-    ["Move, step, P, t01, t12", "", "Def 5.2. Lean writes P for pre, and t01, t12 for the swaps (12), (23); indices start at 0.", "Trilemma.lean, Binary.lean"],
+    ["Gen, step, P, t01, t12", "", "Def 5.2. Lean writes P for pre, and t01, t12 for the swaps (12), (23); indices start at 0. Lean multiplies maps right to left (the opposite of the paper's a;b), which changes none of the counts.", "Trilemma.lean, Binary.lean"],
     ["Pset, Qset", "", "The readings C and U of Def 4.1.", "Partial.lean"],
     ["rank_one_diag, weyl_permutes_diag, rhoPlus8_not_psd", "", "Prop 3.8(b), (c), Prop 3.9. 'rho' in the Lean name is the state ω.", "SU3Closure.lean"],
     ["encode, congr_rank, N_congr_invariant, herm2_det, diag_congr_entry", "", "Def 3.11 (G<sub>v</sub>, for |K| = 3), Prop 3.12(a), (b), Prop 3.13(a), (c). diag_congr_entry: (hGh†)<sub>ij</sub> = h<sub>i</sub>h<sub>j</sub>G<sub>ij</sub> for real diagonal h.", "Inertia.lean"],
+    ["G3, toSym, card_isometries, stabSub_equiv_S3", "", "B<sub>3</sub> as a group; its embedding in the permutations of the cube; the 48 Hamming isometries; the stabiliser ≅ S<sub>3</sub>.", "Symmetry.lean"],
+    ["μ (mu), muP, face2, herm2 ζ", "", "The moment map; the same map on ℂP²; the face Σv = 2; the 2×2 Hermitian matrix with coordinates ζ.", "LinAlg.lean, LinAlg2.lean"],
+    ["Cong, dcong, born", "", "Congruence G ↦ hGh†; congruence by a diagonal h; Born weights ω.", "LinAlg2.lean"],
+    ["paper_double_cover, toRestrictedPaper", "", "Prop 3.13(b): SL(2,ℂ) onto SO<super>+</super>(1,3) on the paper's ζ, kernel {±1}. Uses Physlib (PhysLean).", "LorentzCover.lean"],
+    ["Stoch n, unitsEquivS3", "", "The monoid of n×n stochastic matrices; its unit group ≅ S<sub>3</sub> for n = 3 (Lemma 4.4).", "StochUnits.lean"],
+    ["Ω r, genMap, genMapP, M r, MP r, Jsetoid, Kset", "", "Table 2: states, total and partial moves, the monoids M<sub>r</sub> and M<sub>r</sub><super>∂</super>, the J-relation, the minimal ideal. Counts are proved by kernel-checked certificates.", "MonoidCertCore.lean, MonoidCounts_*.lean"],
+    ["thetaP, yR, Δ (delta), ξ fields", "", "Prop 5.9: the closed-form flows, the ordering advantage, the Lie bracket.", "Flows.lean"],
+    ["F, projT, tcone, IsSol, Ysol, T", "", "Prop 5.8, Model II: the projected field, the tangent cone, a solution, the explicit solution, the first hitting time of the face.", "FlowsModelII.lean"],
+    ["GenFunctor, E γ", "", "Prop 6.5: a would-be same-name functor (shown impossible); the submonoid of same-name pairs, |E| − |M̃| = 87.", "Clash.lean, ClashCount.lean"],
+    ["cdag, c, ehat, f, nu, Lmul, Q33, Q30, lmul30, pseudo", "", "Section 7: c<sub>i</sub>†, c<sub>i</sub>, ê<sub>i</sub>, f<sub>i</sub>, ν<sub>i</sub> as 8×8 matrices; left Clifford multiplication; the forms of Cl(3,3) and Cl(3,0); Cl(3,0) → M<sub>8</sub>(ℝ); the pseudoscalar I.", "Clifford.lean, Clifford2.lean"],
+    ["L1hollow, L1full, circ", "", "Hodge Laplacians of the hollow and filled triangle; the circulation.", "Hodge.lean"],
 ], head=("Lean name", "", "Paper object", "File")))
 
 def foot(c, d):
