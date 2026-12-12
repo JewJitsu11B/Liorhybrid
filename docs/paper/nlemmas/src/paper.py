@@ -9,6 +9,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Image, Tab
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib import colors
 from reportlab.lib.units import inch
+from reportlab.platypus.tableofcontents import TableOfContents
+import re as _re
 from reportlab.lib.enums import TA_JUSTIFY, TA_CENTER
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -138,6 +140,14 @@ S.append(P("<b>Abstract.</b> Let X be a set of alternatives, K a set of n ≥ 2 
            "two-state system only through a precondition. (v) On the exterior algebra Λ(ℝ<super>K</super>) the invertible "
            "bit flips are sums of two nilpotent, one-way operators. Definitions and most results are formalised in Lean 4 "
            "with Mathlib; the remainder are proved in the text or computed, and each statement is labelled accordingly.", "abs"))
+
+# ============================================================ table of contents
+S.append(CondPageBreak(3.4 * inch))
+S.append(P("Contents", "h2"))
+TOC = TableOfContents(dotsMinLevel=0)
+TOC.levelStyles = [ParagraphStyle("toc1", fontName="SeB", fontSize=9.4, leading=12.5, leftIndent=0, firstLineIndent=0, textColor=INK),
+                   ParagraphStyle("toc2", fontName="Se", fontSize=8.9, leading=11.6, leftIndent=18, firstLineIndent=0, textColor=INK)]
+S.append(TOC)
 
 # ============================================================ 1 Introduction
 S.append(P("1  Introduction", "h1"))
@@ -1088,7 +1098,20 @@ def footer(c, d):
     c.drawCentredString(letter[0] / 2, 0.5 * inch, str(d.page)); c.restoreState()
 
 out = os.path.join(D, "..", "nlemmas_paper.pdf")
-SimpleDocTemplate(out, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.75 * inch,
-                  bottomMargin=0.8 * inch, title="Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma", author="Sam Leizerman").build(
+class TocDoc(SimpleDocTemplate):
+    """Numbered section headings (h1, and h2 beginning with a digit) go to the clickable contents and the PDF outline."""
+    def afterFlowable(self, f):
+        if not isinstance(f, Paragraph) or f.style.name not in ("h1", "h2"): return
+        text = f.getPlainText().strip()
+        if f.style.name == "h2" and not _re.match(r"\d", text): return
+        if text in ("Contents",): return
+        level = 0 if f.style.name == "h1" else 1
+        key = "sec%s" % self.seq.nextf("toc")
+        self.canv.bookmarkPage(key)
+        self.canv.addOutlineEntry(text, key, level=level, closed=level == 0)
+        self.notify("TOCEntry", (level, text, self.page, key))
+
+TocDoc(out, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.75 * inch,
+                  bottomMargin=0.8 * inch, title="Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma", author="Sam Leizerman").multiBuild(
     S, onFirstPage=footer, onLaterPages=footer)
 print(out, "italic font:", ITAL)
