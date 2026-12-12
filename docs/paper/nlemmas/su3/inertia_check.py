@@ -1,13 +1,16 @@
 """Checks for Section 3.2 (inertia, light cone) and Proposition 7.5 (signature (3,3)). Prints PASS/FAIL counts."""
 import itertools
+from collections.abc import Sequence
 import numpy as np
 import sympy as sp
+from jaxtyping import Complex, Float
 
 rng = np.random.default_rng(0)
-P = F = 0
+P: int = 0
+F: int = 0
 
 
-def ok(cond, label):
+def ok(cond: bool | np.bool_, label: str) -> None:
     global P, F
     if cond:
         P += 1
@@ -16,12 +19,12 @@ def ok(cond, label):
         print("FAIL", label)
 
 
-def inertia(G, tol=1e-9):
+def inertia(G: Complex[np.ndarray, "n n"], tol: float = 1e-9) -> tuple[int, int, int]:
     w = np.linalg.eigvalsh(G)
     return (int((w > tol).sum()), int((w < -tol).sum()), int((abs(w) <= tol).sum()))
 
 
-def crand(*s):
+def crand(*s: int) -> Complex[np.ndarray, "*dims"]:
     return rng.normal(size=s) + 1j * rng.normal(size=s)
 
 
@@ -89,7 +92,8 @@ for _ in range(100):
     B = np.diag([np.exp(eta / 2), np.exp(-eta / 2)])
     Psi = crand(2, 3); G = Psi @ Psi.conj().T
     G2 = B @ G @ B.T
-    lo = lambda M: np.log(M[0, 0].real / M[1, 1].real)
+    def lo(M: Complex[np.ndarray, "2 2"]) -> float:
+        return np.log(M[0, 0].real / M[1, 1].real)
     ok(np.isclose(lo(G2) - lo(G), 2 * eta), "log-odds")
     # and it is a Lorentz boost of rapidity eta along the z axis
     t1, z1 = (G[0, 0] + G[1, 1]).real / 2, (G[0, 0] - G[1, 1]).real / 2
@@ -110,7 +114,7 @@ for _ in range(100):
 
 # Proposition 7.5: B(a,b) = tr(ab+ba)/16 on span{c_i, c_i^dagger} has signature (3,3); e_i, f_i orthonormal +1/-1
 Z = np.diag([1.0, -1.0]); I2 = np.eye(2); s = np.array([[0.0, 1.0], [0.0, 0.0]])  # annihilation on one mode
-def kron(*m):
+def kron(*m: Float[np.ndarray, "2 2"]) -> Float[np.ndarray, "n n"]:
     out = np.eye(1)
     for k in m:
         out = np.kron(out, k)
@@ -129,7 +133,7 @@ for i in range(3):
 # Proposition 7.5, Klein correspondence: SL(4,R) on Lambda^2 R^4 preserves the wedge pairing, signature (3,3), kernel +-1
 import itertools, sympy as _sp
 pairs = list(itertools.combinations(range(4), 2))
-def perm_sign(t):
+def perm_sign(t: Sequence[int]) -> int:
     t = list(t); sgn = 1
     for a in range(len(t)):
         for b in range(a + 1, len(t)):
@@ -137,10 +141,15 @@ def perm_sign(t):
     return sgn
 Wq = _sp.Matrix(6, 6, lambda a, b: 0 if len(set(pairs[a] + pairs[b])) < 4 else perm_sign(pairs[a] + pairs[b]))
 ev = Wq.eigenvals()
+assert isinstance(ev, dict)
 ok((sum(m for e, m in ev.items() if e > 0), sum(m for e, m in ev.items() if e < 0)) == (3, 3), "wedge pairing signature (3,3)")
-def lam2(g):
-    return _sp.Matrix(6, 6, lambda a, b: g[pairs[a][0], pairs[b][0]] * g[pairs[a][1], pairs[b][1]]
-                      - g[pairs[a][0], pairs[b][1]] * g[pairs[a][1], pairs[b][0]])
+def lam2(g: _sp.Matrix) -> _sp.Matrix:
+    def ent(i: int, j: int) -> _sp.Expr:  # the scalar entry g[i, j]
+        x = g[i, j]
+        assert isinstance(x, _sp.Expr)
+        return x
+    return _sp.Matrix(6, 6, lambda a, b: ent(pairs[a][0], pairs[b][0]) * ent(pairs[a][1], pairs[b][1])
+                      - ent(pairs[a][0], pairs[b][1]) * ent(pairs[a][1], pairs[b][0]))
 rng2 = np.random.default_rng(7)
 for _ in range(20):
     g = _sp.Matrix(4, 4, lambda i, j: _sp.Integer(int(rng2.integers(-3, 4))))

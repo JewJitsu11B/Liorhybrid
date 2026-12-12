@@ -13,7 +13,8 @@ path = os.path.abspath(sys.argv[1]); d, name = os.path.split(path); mod = os.pat
 sys.path.insert(0, d); sys.argv = sys.argv[1:]
 beartype_package(mod, conf=BeartypeConf())
 m = importlib.import_module(mod)
-assert getattr(m, "__file__", None) and os.path.samefile(m.__file__, path), "imported the wrong module"
+mfile = m.__file__
+assert mfile is not None and os.path.samefile(mfile, path), "imported the wrong module"
 if "__main__" in open(path, encoding="utf-8").read():
     assert callable(getattr(m, "main", None)), "guarded script must define main()"
     m.main()

@@ -3,10 +3,11 @@
 import itertools
 import sympy as sp
 
-P = F = 0
+P: int = 0
+F: int = 0
 
 
-def ok(c, label):
+def ok(c: bool, label: str) -> None:
     global P, F
     if c:
         P += 1
@@ -15,15 +16,15 @@ def ok(c, label):
         print("FAIL", label)
 
 
-def faces(n, full):
+def faces(n: int, full: bool) -> dict[int, list[tuple[int, ...]]]:
     K = range(n)
     top = n if full else n - 1
     return {k: [c for c in itertools.combinations(K, k + 1)] for k in range(top)}
 
 
-def boundary(Fk, Fk1):
+def boundary(Fk: list[tuple[int, ...]], Fk1: list[tuple[int, ...]]) -> sp.Matrix:
     """Matrix of d: C_{k+1} -> C_k with the usual alternating signs."""
-    idx = {f: i for i, f in enumerate(Fk)}
+    idx: dict[tuple[int, ...], int] = {f: i for i, f in enumerate(Fk)}
     M = sp.zeros(len(Fk), len(Fk1))
     for j, s in enumerate(Fk1):
         for r in range(len(s)):
@@ -31,10 +32,10 @@ def boundary(Fk, Fk1):
     return M
 
 
-def betti_and_harmonic(n, full):
+def betti_and_harmonic(n: int, full: bool) -> dict[int, tuple[int, sp.Matrix, sp.Matrix, sp.Matrix]]:
     Fs = faces(n, full)
     top = max(Fs)
-    out = {}
+    out: dict[int, tuple[int, sp.Matrix, sp.Matrix, sp.Matrix]] = {}
     for k in range(top + 1):
         d_k = boundary(Fs[k - 1], Fs[k]) if k >= 1 else sp.zeros(0, len(Fs[0]))
         d_k1 = boundary(Fs[k], Fs[k + 1]) if k + 1 <= top else sp.zeros(len(Fs[k]), 0)
@@ -63,5 +64,5 @@ _, L1, d1, d2 = h[1]
 edges = faces(3, False)[1]                 # (0,1), (0,2), (1,2)
 circ = sp.Matrix([1, -1, 1])               # 0->1->2->0 in the oriented edge basis
 ok(L1 * circ == sp.zeros(3, 1), "circulation is harmonic")
-ok(L1.nullspace() and sp.Matrix.hstack(*L1.nullspace(), circ).rank() == 1, "harmonic space spanned by circulation")
+ok(bool(L1.nullspace()) and sp.Matrix.hstack(*L1.nullspace(), circ).rank() == 1, "harmonic space spanned by circulation")
 print(f"PASS={P} FAIL={F}")

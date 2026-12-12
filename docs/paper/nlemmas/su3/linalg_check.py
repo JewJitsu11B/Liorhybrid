@@ -5,11 +5,37 @@ import itertools
 import random
 
 import sympy as sp
+from sympy.combinatorics import Permutation
+from sympy.logic.boolalg import Boolean
 
-P = F = 0
+P: int = 0
+F: int = 0
 
 
-def chk(name, cond):
+def mdet(M: sp.MatrixBase) -> sp.Expr:
+    """det M, checked to be a scalar expression"""
+    d = M.det()
+    assert isinstance(d, sp.Expr)
+    return d
+
+
+def entry(M: sp.MatrixBase, i: int, j: int) -> sp.Expr:
+    """the scalar entry M[i, j]"""
+    x = M[i, j]
+    assert isinstance(x, sp.Expr)
+    return x
+
+
+def entries(M: sp.MatrixBase) -> list[sp.Expr]:
+    """the entries of M in row-major order (the order of iteration over M)"""
+    out: list[sp.Expr] = []
+    for x in M.flat():
+        assert isinstance(x, sp.Expr)
+        out.append(x)
+    return out
+
+
+def chk(name: str, cond: bool | Boolean) -> None:
     global P, F
     print(("PASS " if cond else "FAIL ") + name)
     if cond:
@@ -26,9 +52,10 @@ I3 = sp.eye(3)
 R = sp.Matrix([[s, s, 0], [s, -s, 0], [0, 0, -1]])
 a = sp.Matrix([s, s, 0])
 b = sp.Matrix([s, -s, 0])
-mu = lambda v: [sp.simplify(sp.Abs(x) ** 2) for x in v]
+def mu(v: sp.Matrix) -> list[sp.Expr]:
+    return [sp.simplify(sp.Abs(x) ** 2) for x in v]
 chk("3.5 R in SO(3): R R^T = I", sp.simplify(R * R.T - I3) == sp.zeros(3))
-chk("3.5 R in SO(3): det R = 1", sp.simplify(R.det()) == 1)
+chk("3.5 R in SO(3): det R = 1", sp.simplify(mdet(R)) == 1)
 chk("3.5 a, b unit", sp.simplify(a.dot(a)) == 1 and sp.simplify(b.dot(b)) == 1)
 chk("3.5 mu(a) = mu(b)", mu(a) == mu(b))
 chk("3.5 R a = e1", sp.simplify(R * a) == sp.Matrix([1, 0, 0]))
@@ -49,7 +76,7 @@ for perm in itertools.permutations(range(3)):
     Pm = sp.zeros(3)
     for i in range(3):
         Pm[i, perm[i]] = 1          # (1).submatrix σ id : row i = e_{σ i}
-    sg = sp.combinatorics.Permutation(list(perm)).signature()
+    sg = Permutation(list(perm)).signature()
     W = sg * Pm
     g = sp.Matrix(3, 3, lambda i, j: sp.Symbol(f"g{i}{j}"))
     ok = (W * W.H == I3) and W.det() == 1 and all(
@@ -62,8 +89,8 @@ Pc = sp.Matrix([[0, 0, 1], [1, 0, 0], [0, 1, 0]])
 chk("3.8(d) diag(1,i,-i) in SU(3)", sp.simplify(D * D.H) == I3 and sp.simplify(D.det()) == 1)
 chk("3.8(d) cyclic permutation in SU(3)", Pc * Pc.H == I3 and Pc.det() == 1)
 X = sp.Matrix(3, 3, lambda i, j: sp.Symbol(f"x{i}{j}"))
-eqs = list(D * X - X * D) + list(Pc * X - X * Pc)
-sol = sp.solve(eqs, list(X), dict=True)[0]
+eqs = (D * X - X * D).flat() + (Pc * X - X * Pc).flat()
+sol = sp.solve(eqs, X.flat(), dict=True)[0]
 Xs = X.subs(sol)
 chk("3.8(d) commutant of {D, P} is scalar", sp.simplify(Xs - Xs[0, 0] * I3) == sp.zeros(3))
 
@@ -71,7 +98,7 @@ chk("3.8(d) commutant of {D, P} is scalar", sp.simplify(Xs - Xs[0, 0] * I3) == s
 random.seed(1)
 for trial in range(30):
     zero = random.choice([[], [0], [1], [2], [0, 1], [1, 2], [0, 2]])
-    def rnd():
+    def rnd() -> list[sp.Expr]:
         v = [0 if i in zero else sp.Rational(random.randint(1, 9)) for i in range(3)]
         t = sum(v)
         return [x / t for x in v]
@@ -87,20 +114,20 @@ for perm in itertools.permutations(range(3)):
     for j in range(3):
         B[perm[j], j] = 1
     chk(f"4.4 permutation {perm} is stochastic with nonneg inverse",
-        all(x >= 0 for x in B.inv()) and all(sum(B[:, j]) == 1 for j in range(3)))
+        all(x >= 0 for x in entries(B.inv())) and all(sum(B.col(j)) == 1 for j in range(3)))
 bad = 0
 for trial in range(200):
     B = sp.Matrix(3, 3, lambda i, j: sp.Rational(random.randint(0, 4)))
     for j in range(3):
-        c = sum(B[:, j])
+        c = sum(B.col(j))
         if c == 0:
             B[j, j] = 1
             c = 1
-        B[:, j] = B[:, j] / c
+        B[:, j] = B.col(j) / c
     if B.det() == 0:
         continue
     isperm = all(x in (0, 1) for x in B)
-    nonneg_inv = all(x >= 0 for x in B.inv())
+    nonneg_inv = all(x >= 0 for x in entries(B.inv()))
     if nonneg_inv and not isperm:
         bad += 1
 chk("4.4 random rational stochastic B: nonneg inverse only for permutations (200 samples)", bad == 0)
@@ -109,26 +136,26 @@ gens = [sp.Matrix([[-1, 1, 0], [1, -1, 0], [0, 0, 0]]),
         sp.Matrix([[-1, 0, 0], [1, 0, 0], [0, 0, 0]]),
         sp.Matrix([[-2, 1, 0], [1, -1, 1], [1, 0, -1]])]
 for k, Q in enumerate(gens):
-    assert all(sum(Q[:, j]) == 0 for j in range(3))
+    assert all(sum(Q.col(j)) == 0 for j in range(3))
     E = sp.simplify((-t * Q).exp())
     # some entry is negative at t = 1/2, 1, 3 (exact evaluation)
     neg = all(any(sp.N(x.subs(t, tv), 50) < 0 for x in E) for tv in (sp.Rational(1, 2), 1, 3))
-    cols = all(sp.simplify(sum(E[:, j]) - 1) == 0 for j in range(3))
+    cols = all(sp.simplify(sp.sympify(sum(E.col(j)) - 1)) == 0 for j in range(3))
     chk(f"4.4 exp(-tQ) for generator {k}: column sums 1 and a negative entry", neg and cols)
 
 # ---- audit additions ----
 # Prop 3.5: 1 - mu maps the simplex onto the face sum v = 2 (exact rational samples)
 for trial in range(10):
-    w = [sp.Rational(random.randint(0, 9)) for _ in range(3)]
-    if sum(w) == 0:
-        w[0] = 1
-    d = [x / sum(w) for x in w]
+    wq: list[sp.Expr | int] = [sp.Rational(random.randint(0, 9)) for _ in range(3)]
+    if sum(wq) == 0:
+        wq[0] = 1
+    d = [x / sum(wq) for x in wq]
     v = [1 - x for x in d]
     chk(f"3.5 1-mu lands in face, trial {trial}", sum(v) == 2 and all(0 <= x <= 1 for x in v))
 # Prop 3.5: projective invariance of |psi_i|^2/||psi||^2 (symbolic lambda)
 lam = sp.symbols("lam", nonzero=True)
 psi = sp.Matrix([1 + 2 * sp.I, sp.Rational(1, 3), -sp.I])
-nrm = lambda u: [sp.simplify(sp.Abs(x) ** 2 / sum(sp.Abs(y) ** 2 for y in u)) for x in u]
+def nrm(u: sp.Matrix) -> list[sp.Expr]: return [sp.simplify(sp.Abs(x) ** 2 / sum(sp.Abs(y) ** 2 for y in u)) for x in u]
 chk("3.5 muP invariant under psi -> lam*psi", nrm(lam * psi) == nrm(psi))
 # Prop 3.8(c), paper convention (P_pi)_{pi(j), j} = 1
 for perm in itertools.permutations(range(3)):
@@ -136,23 +163,23 @@ for perm in itertools.permutations(range(3)):
     for j in range(3):
         Pm[perm[j], j] = 1
     inv = [perm.index(i) for i in range(3)]
-    sg = sp.combinatorics.Permutation(list(perm)).signature()
+    sg = Permutation(list(perm)).signature()
     g = sp.Matrix(3, 3, lambda i, j: sp.Symbol(f"g{i}{j}"))
     W = sg * Pm
     ok = W * W.H == I3 and W.det() == 1 and all(
         sp.expand((Pm * g * Pm.H)[i, i] - g[inv[i], inv[i]]) == 0 for i in range(3))
     chk(f"3.8(c) paper convention, pi={perm}", ok)
 # Prop 3.13(a) dilemma clause
-def herm2(z0, z1, z2, z3):
+def herm2(z0: sp.Expr | int, z1: sp.Expr | int, z2: sp.Expr | int, z3: sp.Expr | int) -> sp.Matrix:
     return sp.Matrix([[z0 + z3, z1 - sp.I * z2], [z1 + sp.I * z2, z0 - z3]])
-for v in itertools.product([0, 1], repeat=2):
-    dlt = [1 - x for x in v]
+for vtx in itertools.product([0, 1], repeat=2):
+    dlt = [1 - x for x in vtx]
     N = sum(dlt)
     z = [sp.Rational(dlt[0] + dlt[1], 2), 0, 0, sp.Rational(dlt[0] - dlt[1], 2)]
     sq = sp.sqrt(z[1] ** 2 + z[2] ** 2 + z[3] ** 2)
     good = herm2(*z) == sp.diag(*dlt) and (
         (N == 2 and sq < z[0]) or (N == 1 and sq == z[0] and z[0] > 0) or (N == 0 and all(x == 0 for x in z)))
-    chk(f"3.13(a) dilemma vertex {v}, N={N}", good)
+    chk(f"3.13(a) dilemma vertex {vtx}, N={N}", good)
 # Prop 3.13(b): M herm2(zeta) M^H = herm2(Lambda' zeta), Lambda' = eta Lambda eta proper orthochronous
 sig = [sp.eye(2), sp.Matrix([[0, 1], [1, 0]]), sp.Matrix([[0, -sp.I], [sp.I, 0]]), sp.Matrix([[1, 0], [0, -1]])]
 eta = sp.diag(1, -1, -1, -1)
@@ -161,15 +188,15 @@ for trial in range(5):
     if a == 0:
         a = 1
     M = sp.Matrix([[a, b], [c, (1 + b * c) / a]])
-    assert sp.simplify(M.det()) == 1
+    assert sp.simplify(mdet(M)) == 1
     # coordinates in the paper basis: zeta_mu = tr(sigma_mu G)/2
     Lp = sp.Matrix(4, 4, lambda m, n: sp.simplify(sp.re(sp.expand((sig[m] * M * sig[n] * M.H).trace() / 2))))
     zeta = sp.Matrix(sp.symbols("w0:4", real=True))
-    lhs = M * herm2(*zeta) * M.H
+    lhs = M * herm2(*entries(zeta)) * M.H
     rhs = herm2(*(Lp * zeta))
     lorentz = sp.simplify(Lp.T * eta * Lp - eta) == sp.zeros(4)
     chk(f"3.13(b) M G(zeta) M^H = G(Lambda' zeta), Lambda' Lorentz, det 1, Lambda'_00 >= 1, trial {trial}",
-        sp.simplify(sp.expand(lhs - rhs)) == sp.zeros(2) and lorentz and sp.simplify(Lp.det()) == 1 and Lp[0, 0] >= 1)
+        sp.simplify(sp.expand(lhs - rhs)) == sp.zeros(2) and lorentz and sp.simplify(mdet(Lp)) == 1 and entry(Lp, 0, 0) >= 1)
 # Lemma 4.4 last clause: exp(sQ) exp(tQ) = exp((s+t)Q)
 s_, t_ = sp.symbols("s t", positive=True)
 Q = sp.Matrix([[-1, 1, 0], [1, -1, 0], [0, 0, 0]])

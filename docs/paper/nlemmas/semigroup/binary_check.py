@@ -4,22 +4,46 @@ Run: python3 -I binary_check.py
 """
 import itertools, os, sys
 from collections import defaultdict
+from collections.abc import Callable, Sequence
+from typing import Literal, TypedDict, overload
 
-ALL = [tuple(b) for b in itertools.product((0, 1), repeat=4)]
-GENS = ["clr0", "clr1", "clr2", "set0", "set1", "set2", "P", "t01", "t12"]
-REGIMES = [(one, guard) for one in (True, False) for guard in (False, True)]
-PASS = FAIL = 0
+State = tuple[int, ...]                # (S, D, H, g), each 0 or 1
+Regime = tuple[bool, bool]             # (one-state budget, guard enforced)
+Map = tuple[int | None, ...]           # map on state indices; None = undefined (partial)
 
-def check(cond, msg):
+
+class Info(TypedDict):
+    size: int
+    idempotents: int
+    units: int
+    Jclasses: int
+    minimal_count: int
+    minimal_size: int
+    minimal_ranks: list[int]
+    minimal_images: list[tuple[State, ...]]
+    Jsizes: list[int]
+
+
+ALL: list[State] = [tuple(b) for b in itertools.product((0, 1), repeat=4)]
+GENS: list[str] = ["clr0", "clr1", "clr2", "set0", "set1", "set2", "P", "t01", "t12"]
+REGIMES: list[Regime] = [(one, guard) for one in (True, False) for guard in (False, True)]
+PASS: int = 0
+FAIL: int = 0
+
+def check(cond: bool, msg: str) -> None:
     global PASS, FAIL
     if cond: PASS += 1
     else:
         FAIL += 1; print("FAIL:", msg)
 
-def feasible(s, one):  # one-state budget
+def feasible(s: State, one: bool) -> bool:  # one-state budget
     return (not one) or (s[0] + s[1] + s[2] <= 2)
 
-def step(regime, a, s, partial=False):
+@overload
+def step(regime: Regime, a: str, s: State, partial: Literal[False] = False) -> State: ...
+@overload
+def step(regime: Regime, a: str, s: State, partial: bool) -> State | None: ...
+def step(regime: Regime, a: str, s: State, partial: bool = False) -> State | None:
     one, guard = regime
     x = list(s)
     if a.startswith("clr"):
@@ -34,25 +58,25 @@ def step(regime, a, s, partial=False):
     if a == "t12": x[1], x[2] = x[2], x[1]; return tuple(x)
     raise ValueError(a)
 
-def states(regime):
+def states(regime: Regime) -> list[State]:
     return [s for s in ALL if feasible(s, regime[0])]
 
-def gen_maps(regime, partial=False, gens=GENS):
+def gen_maps(regime: Regime, partial: bool = False, gens: Sequence[str] = GENS) -> tuple[list[State], dict[str, Map]]:
     St = states(regime); idx = {s: k for k, s in enumerate(St)}
-    out = {}
+    out: dict[str, Map] = {}
     for a in gens:
-        out[a] = tuple(None if step(regime, a, s, partial) is None else idx[step(regime, a, s, partial)] for s in St)
+        out[a] = tuple(None if (t := step(regime, a, s, partial)) is None else idx[t] for s in St)
     return St, out
 
-def compose(f, h):  # apply f then h
-    return tuple(None if f[k] is None else h[f[k]] for k in range(len(f)))
+def compose(f: Map, h: Map) -> Map:  # apply f then h
+    return tuple(None if x is None else h[x] for x in f)
 
-def monoid(regime, partial=False, gens=GENS):
+def monoid(regime: Regime, partial: bool = False, gens: Sequence[str] = GENS) -> tuple[list[State], dict[str, Map], set[Map]]:
     St, G = gen_maps(regime, partial, gens)
-    e = tuple(range(len(St)))
-    M = {e}; frontier = [e]
+    e: Map = tuple(range(len(St)))
+    M: set[Map] = {e}; frontier: list[Map] = [e]
     while frontier:
-        nf = []
+        nf: list[Map] = []
         for f in frontier:
             for a in gens:
                 h = compose(f, G[a])
@@ -60,16 +84,17 @@ def monoid(regime, partial=False, gens=GENS):
         frontier = nf
     return St, G, M
 
-def scc(nodes, succ):
-    idx = {}; low = {}; on = set(); st = []; comps = []; c = [0]
+def scc(nodes: list[Map], succ: Callable[[Map], list[Map]]) -> list[frozenset[Map]]:
+    idx: dict[Map, int] = {}; low: dict[Map, int] = {}; on: set[Map] = set(); st: list[Map] = []
+    comps: list[frozenset[Map]] = []; c: list[int] = [0]
     sys.setrecursionlimit(100000)
-    def dfs(v):
+    def dfs(v: Map) -> None:
         idx[v] = low[v] = c[0]; c[0] += 1; st.append(v); on.add(v)
         for w in succ(v):
             if w not in idx: dfs(w); low[v] = min(low[v], low[w])
             elif w in on: low[v] = min(low[v], idx[w])
         if low[v] == idx[v]:
-            comp = []
+            comp: list[Map] = []
             while True:
                 w = st.pop(); on.discard(w); comp.append(w)
                 if w == v: break
@@ -78,31 +103,32 @@ def scc(nodes, succ):
         if v not in idx: dfs(v)
     return comps
 
-def analyse(regime, partial=False, gens=GENS, verbose=True):
+def analyse(regime: Regime, partial: bool = False, gens: Sequence[str] = GENS, verbose: bool = True) -> tuple[list[State], dict[str, Map], set[Map], Info]:
     St, G, M = monoid(regime, partial, gens)
     idem = [f for f in M if compose(f, f) == f]
     units = [f for f in M if None not in f and len(set(f)) == len(f)]
-    succ = lambda f: [compose(f, G[a]) for a in gens] + [compose(G[a], f) for a in gens]
+    def succ(f: Map) -> list[Map]:
+        return [compose(f, G[a]) for a in gens] + [compose(G[a], f) for a in gens]
     J = scc(list(M), succ)
     jof = {f: k for k, comp in enumerate(J) for f in comp}
     # minimal ideal = J-class from which no other J-class is reachable
     minimal = [k for k, comp in enumerate(J)
                if all(jof[g] == k for f in comp for g in succ(f))]
-    ranks = defaultdict(int)
+    ranks: defaultdict[int, int] = defaultdict(int)
     for comp in J:
         ranks[len({x for x in next(iter(comp)) if x is not None})] += 1
     mi = J[minimal[0]]
-    info = dict(size=len(M), idempotents=len(idem), units=len(units), Jclasses=len(J),
+    info = Info(size=len(M), idempotents=len(idem), units=len(units), Jclasses=len(J),
                 minimal_count=len(minimal), minimal_size=len(mi),
                 minimal_ranks=sorted({len({x for x in f if x is not None}) for f in mi}),
                 minimal_images=sorted({tuple(sorted({St[x] for x in f if x is not None})) for f in mi}),
                 Jsizes=sorted(len(c) for c in J))
     return St, G, M, info
 
-def reach(regime, start):
+def reach(regime: Regime, start: State) -> set[State]:
     seen = {start}; fr = [start]
     while fr:
-        nf = []
+        nf: list[State] = []
         for s in fr:
             for a in GENS:
                 t = step(regime, a, s)
@@ -110,15 +136,14 @@ def reach(regime, start):
         fr = nf
     return seen
 
-def main():
+def main() -> None:
     names = {(True, False): "one-state/guard-ignored", (True, True): "one-state/guard-enforced",
              (False, False): "two-state/guard-ignored", (False, True): "two-state/guard-enforced"}
-    results = {}
+    results: dict[Regime, dict[tuple[str, str], bool]] = {}
     for r in REGIMES:
         St, G, M, info = analyse(r)
         _, _, _, infop = analyse(r, partial=True)
         _, _, _, info_noperm = analyse(r, gens=GENS[:7])
-        results[r] = info
         print(f"== {names[r]}  |states|={len(St)}")
         print("  total maps   :", {k: v for k, v in info.items() if k not in ('Jsizes', 'minimal_images')})
         print("  minimal ideal images:", info['minimal_images'])
@@ -130,25 +155,26 @@ def main():
         check(infop['units'] == 6, f"partial units {r}")
         check(info_noperm['units'] == 1, f"no-perm units trivial {r}")
         # reachability of (1,1,1,*)
-        tgt = lambda s: s[:3] == (1, 1, 1)
+        def tgt(s: State) -> bool:
+            return s[:3] == (1, 1, 1)
         any_reach = any(any(tgt(t) for t in reach(r, s)) for s in St if not tgt(s))
         check(any_reach == (not r[0]), f"reachability {r}")
         if not r[0]:
             # from every state, (1,1,1) reachable
             check(all(any(tgt(t) for t in reach(r, s)) for s in St), f"global reach {r}")
         # commutation table
-        tab = {}
+        tab: dict[tuple[str, str], bool] = {}
         for a in GENS:
             for b in GENS:
                 tab[(a, b)] = all(step(r, b, step(r, a, s)) == step(r, a, step(r, b, s)) for s in St)
-        results[r]['comm'] = tab
+        results[r] = tab
         nc = sorted({tuple(sorted((a, b))) for (a, b), v in tab.items() if not v and a != b})
         print("  non-commuting unordered pairs:", nc)
         # partial-map commutation agrees?
-        tabp = {}
+        tabp: dict[tuple[str, str], bool] = {}
         for a in GENS:
             for b in GENS:
-                def run(w, s):
+                def run(w: list[str], s: State | None) -> State | None:
                     for c in w:
                         if s is None: return None
                         s = step(r, c, s, partial=True)
@@ -163,7 +189,7 @@ def main():
     for L in range(0, 7):
         for w in itertools.product(GENS, repeat=L):
             for s in starts:
-                t = s; firstP = None; firstEff = None
+                t = s; firstP: int | None = None; firstEff: int | None = None
                 for k, a in enumerate(w):
                     t2 = step(r, a, t)
                     if a == "P" and firstP is None: firstP = k
@@ -175,7 +201,7 @@ def main():
     check(bad == 0, "P-before-effective-set")
     print(f"P-first check: {total} (word,start) pairs up to length 6, violations={bad}")
     # minimal reaching word length in two-state+guard from (0,0,0,1)
-    s0 = (0, 0, 0, 1); best = None
+    s0: State = (0, 0, 0, 1); best: tuple[int, tuple[str, ...]] | None = None
     for L in range(0, 6):
         for w in itertools.product(GENS, repeat=L):
             t = s0
@@ -187,7 +213,7 @@ def main():
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comm_table.txt"), "w") as fh:
         for rr in REGIMES:
             fh.write(f"{rr}: " + " ".join(f"{a}/{b}" for a in GENS for b in GENS
-                                          if a < b and not results[rr]['comm'][(a, b)]) + "\n")
+                                          if a < b and not results[rr][(a, b)]) + "\n")
     print(f"PASS={PASS} FAIL={FAIL}")
 
 if __name__ == "__main__":

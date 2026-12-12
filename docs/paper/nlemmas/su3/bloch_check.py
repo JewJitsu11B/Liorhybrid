@@ -6,16 +6,17 @@ acts on w = a/b as w -> e^alpha w.  Prints PASS/FAIL counts."""
 import random
 import sympy as sp
 
-PASS = FAIL = 0
-def check(cond, msg):
+PASS: int = 0
+FAIL: int = 0
+def check(cond: bool, msg: str) -> None:
     global PASS, FAIL
     if cond: PASS += 1
     else: FAIL += 1; print("FAIL:", msg)
 
 I = sp.I
-def G(z0, z1, z2, z3):
+def G(z0: sp.Expr | int, z1: sp.Expr | int, z2: sp.Expr | int, z3: sp.Expr | int) -> sp.Matrix:
     return sp.Matrix([[z0 + z3, z1 - I * z2], [z1 + I * z2, z0 - z3]])
-def psd(M):
+def psd(M: sp.Matrix) -> bool:
     return all(sp.re(ev) >= 0 for ev in M.eigenvals())
 
 # symbolic: trace and eigenvalues z0 ± |z|

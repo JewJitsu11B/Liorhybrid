@@ -1,7 +1,8 @@
 import itertools, numpy as np, sympy as sp
 from scipy.stats import unitary_group
-ok=bad=0
-def chk(n,c):
+ok: int = 0
+bad: int = 0
+def chk(n: str, c: bool | np.bool_) -> None:
     global ok,bad; print(("PASS " if c else "FAIL ")+n); ok+=bool(c); bad+=(not c)
 I2,I3=sp.eye(2),sp.eye(3)
 s1=sp.Matrix([[0,1],[1,0]]); s2=sp.Matrix([[0,-sp.I],[sp.I,0]]); s3=sp.Matrix([[1,0],[0,-1]])
@@ -17,7 +18,7 @@ M=t*I3+sum((xs[a]*L[a] for a in range(8)),sp.zeros(3))
 d3=sp.Poly(sp.expand(M.det()),t,*xs)
 chk("Herm(3): det is a homogeneous CUBIC (no Minkowski metric)", d3.is_homogeneous and d3.total_degree()==3)
 # Bloch body is not a ball: unit Bloch vector along +λ8 is not a state
-rho=lambda n: (I3+sp.sqrt(3)*sum((n[a]*L[a] for a in range(8)),sp.zeros(3)))/3
+def rho(n: list[int]) -> sp.Matrix: return (I3+sp.sqrt(3)*sum((n[a]*L[a] for a in range(8)),sp.zeros(3)))/3
 e8=[0]*7+[1]; e8m=[0]*7+[-1]
 chk("unit n = +λ8 gives eigenvalue −1/3 (not a state)", min(rho(e8).eigenvals())==sp.Rational(-1,3))
 chk("unit n = −λ8 gives a pure state diag(0,0,1)", rho(e8m)==sp.diag(0,0,1))
@@ -27,7 +28,7 @@ d=sp.Matrix([a[i]+sp.I*b[i] for i in range(3)])
 C=d*d.H; tr=sp.simplify(C.trace())
 w=[sp.simplify(C[i,i]/tr) for i in range(3)]
 chk("rank-1 closure: p_i = |δ_i|²/‖δ‖² (the moment map; simplex)", all(sp.simplify(w[i]-(a[i]**2+b[i]**2)/sum(a[k]**2+b[k]**2 for k in range(3)))==0 for i in range(3)))
-chk("rank-1 closure: weights sum to 1", sp.simplify(sum(w)-1)==0)
+chk("rank-1 closure: weights sum to 1", sp.simplify(sp.sympify(sum(w)-1))==0)
 # off-diagonal coherences carry relative phase; diagonal E_m are blind to them
 th=sp.symbols('theta',real=True)
 dp=sp.Matrix([1,sp.exp(sp.I*th),0])/sp.sqrt(2); Cp=dp*dp.H

@@ -11,23 +11,58 @@ Run: python3 -I gen_certificates.py [regime ...]   (regimes: oneIgn oneEnf twoIg
 import os
 import sys
 from collections import deque
+from collections.abc import Sequence
+from typing import Literal, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import binary_check as bc  # noqa: E402
 
-GENS = bc.GENS
-REG = {"oneIgn": (True, False), "oneEnf": (True, True), "twoIgn": (False, False), "twoEnf": (False, True)}
-LEAN_R = {"oneIgn": "⟨true, false⟩", "oneEnf": "⟨true, true⟩", "twoIgn": "⟨false, false⟩", "twoEnf": "⟨false, true⟩"}
-EXPECT = {  # Table 2: |M|, idempotents, J-classes, |minimal ideal|, |M^∂|
+Pt = tuple[int, ...]   # a map on points 0..n-1 (for partial maps, point n = ⊥)
+
+
+class MonoidData(TypedDict):
+    St: list[bc.State]
+    gens: list[Pt]
+    npts: int
+    B: int
+    L: list[Pt]
+    codes: list[int]
+    par: list[int]
+    pg: list[int]
+    dep: list[int]
+    R: list[list[int]]
+    Lf: list[list[int]]
+    gcodes: list[int]
+    N: int
+    i0: int
+    index: dict[Pt, int]
+
+
+class JData(TypedDict):
+    K: int
+    cl: list[int]
+    rep: list[int]
+    ws: list[int]
+    wt: list[int]
+    us: list[int]
+    ut: list[int]
+    down: list[int]
+
+
+GENS: list[str] = bc.GENS
+REG: dict[str, bc.Regime] = {"oneIgn": (True, False), "oneEnf": (True, True), "twoIgn": (False, False), "twoEnf": (False, True)}
+LEAN_R: dict[str, str] = {"oneIgn": "⟨true, false⟩", "oneEnf": "⟨true, true⟩", "twoIgn": "⟨false, false⟩", "twoEnf": "⟨false, true⟩"}
+EXPECT: dict[str, tuple[int, int, int, int, int]] = {  # Table 2: |M|, idempotents, J-classes, |minimal ideal|, |M^∂|
     "oneIgn": (1106, 202, 10, 7, 381), "oneEnf": (17063, 1480, 59, 7, 391),
     "twoIgn": (172, 54, 8, 8, 172), "twoEnf": (725, 91, 30, 8, 200)}
-CHUNK = 16
-PASS = FAIL = 0
+CHUNK: int = 16
+PASS: int = 0
+FAIL: int = 0
 
 
-def check(c, msg):
+def check(c: bool, msg: str) -> None:
     global PASS, FAIL
     if c:
         PASS += 1
@@ -36,39 +71,49 @@ def check(c, msg):
         print("FAIL:", msg)
 
 
-def bits(x):
+def bits(x: int) -> int:
     return max(1, int(x).bit_length())
 
 
-def gen_tuples(regime, partial):
+def total_map(f: bc.Map) -> Pt:
+    """a total map (no ⊥ entries) as a tuple of ints"""
+    out: list[int] = []
+    for v in f:
+        assert v is not None
+        out.append(v)
+    return tuple(out)
+
+
+def gen_tuples(regime: bc.Regime, partial: bool) -> tuple[list[bc.State], list[Pt]]:
     """generator maps as tuples on points 0..n-1 (and n = ⊥ for partial)"""
     St, G = bc.gen_maps(regime, partial)
     n = len(St)
     # state order of binary_check = 8S+4D+2H+g restricted to feasible states
     for k, s in enumerate(St):
         assert 8 * s[0] + 4 * s[1] + 2 * s[2] + s[3] == k
-    out = []
+    out: list[Pt] = []
     for a in GENS:
         f = G[a]
+        assert len(f) == n
         if partial:
-            out.append(tuple(n if f[x] is None else f[x] for x in range(n)) + (n,))
+            out.append(tuple(n if v is None else v for v in f) + (n,))
         else:
-            out.append(tuple(f))
+            out.append(total_map(f))
     return St, out
 
 
-def comp(f, h):  # apply f then h  (= h ∘ f, Mathlib product h * f)
+def comp(f: Pt, h: Pt) -> Pt:  # apply f then h  (= h ∘ f, Mathlib product h * f)
     return tuple(h[x] for x in f)
 
 
-def enumerate_monoid(gens):
+def enumerate_monoid(gens: Sequence[Pt]) -> tuple[list[Pt], list[int], list[int], list[int]]:
     npts = len(gens[0])
     e = tuple(range(npts))
-    idx = {e: 0}
-    L = [e]
-    par = [0]
-    pg = [0]
-    dep = [0]
+    idx: dict[Pt, int] = {e: 0}
+    L: list[Pt] = [e]
+    par: list[int] = [0]
+    pg: list[int] = [0]
+    dep: list[int] = [0]
     q = deque([e])
     while q:
         f = q.popleft()
@@ -84,11 +129,11 @@ def enumerate_monoid(gens):
     return L, par, pg, dep
 
 
-def code_of(f, B):
+def code_of(f: Pt, B: int) -> int:
     return sum(v * B ** x for x, v in enumerate(f))
 
 
-def build(regime, partial):
+def build(regime: bc.Regime, partial: bool) -> MonoidData:
     St, gens = gen_tuples(regime, partial)
     npts = len(gens[0])
     B = 32 if partial else 16
@@ -106,40 +151,51 @@ def build(regime, partial):
     R = [[index[comp(L[i], g)] for g in gens] for i in range(N)]        # g * L[i]
     Lf = [[index[comp(g, L[i])] for g in gens] for i in range(N)]       # L[i] * g
     gcodes = [code_of(g, B) for g in gens]
-    return dict(St=St, gens=gens, npts=npts, B=B, L=L, codes=codes, par=par, pg=pg, dep=dep,
+    return MonoidData(St=St, gens=gens, npts=npts, B=B, L=L, codes=codes, par=par, pg=pg, dep=dep,
                 R=R, Lf=Lf, gcodes=gcodes, N=N, i0=index[tuple(range(npts))], index=index)
 
 
-def jclasses(D):
+def unopt(xs: list[int | None]) -> list[int]:
+    """the list with every entry checked to be set"""
+    out: list[int] = []
+    for x in xs:
+        assert x is not None
+        out.append(x)
+    return out
+
+
+def jclasses(D: MonoidData) -> JData:
     """J-classes (SCCs of the two-sided Cayley graph), reps, witnesses, down-sets."""
     N, R, Lf, L, index = D["N"], D["R"], D["Lf"], D["L"], D["index"]
     m = len(D["gens"])
     succ = [list(set(R[i] + Lf[i])) for i in range(N)]
     # iterative Tarjan
     sys.setrecursionlimit(10000)
-    idxc = [None] * N; low = [0] * N; on = [False] * N; st = []; comps = []; c = 0
+    idxc: list[int | None] = [None] * N; low = [0] * N; on = [False] * N; st: list[int] = []
+    comps: list[list[int]] = []; c = 0
     for v0 in range(N):
         if idxc[v0] is not None:
             continue
-        work = [(v0, 0)]
+        work: list[tuple[int, int]] = [(v0, 0)]
         idxc[v0] = low[v0] = c; c += 1; st.append(v0); on[v0] = True
         while work:
             v, pi = work[-1]
             if pi < len(succ[v]):
                 work[-1] = (v, pi + 1)
                 w = succ[v][pi]
-                if idxc[w] is None:
+                iw = idxc[w]
+                if iw is None:
                     idxc[w] = low[w] = c; c += 1; st.append(w); on[w] = True
                     work.append((w, 0))
                 elif on[w]:
-                    low[v] = min(low[v], idxc[w])
+                    low[v] = min(low[v], iw)
             else:
                 work.pop()
                 if work:
                     u = work[-1][0]
                     low[u] = min(low[u], low[v])
                 if low[v] == idxc[v]:
-                    comp_ = []
+                    comp_: list[int] = []
                     while True:
                         w = st.pop(); on[w] = False; comp_.append(w)
                         if w == v:
@@ -154,8 +210,9 @@ def jclasses(D):
     rep = [cc[0] for cc in comps]
     i0 = D["i0"]
     # witnesses  i = ws * rep * wt  and  rep = us * i * ut  (Mathlib products)
-    ws = [None] * N; wt = [None] * N; us = [None] * N; ut = [None] * N
-    pred = [[] for _ in range(N)]
+    ws: list[int | None] = [None] * N; wt: list[int | None] = [None] * N
+    us: list[int | None] = [None] * N; ut: list[int | None] = [None] * N
+    pred: list[list[tuple[int, str, int]]] = [[] for _ in range(N)]
     for h in range(N):
         for k in range(m):
             pred[R[h][k]].append((h, "L", k))   # R[h][k] = g_k * h
@@ -166,32 +223,36 @@ def jclasses(D):
         q = deque([r])
         while q:
             y = q.popleft()
+            wsy, wty = ws[y], wt[y]
+            assert wsy is not None and wty is not None
             for kk in range(m):
                 z = R[y][kk]          # z = g * y = (g*ws) * r * wt
                 if cl[z] == k and ws[z] is None:
-                    ws[z], wt[z] = R[ws[y]][kk], wt[y]; q.append(z)
+                    ws[z], wt[z] = R[wsy][kk], wty; q.append(z)
                 z = Lf[y][kk]         # z = y * g = ws * r * (wt*g)
                 if cl[z] == k and ws[z] is None:
-                    ws[z], wt[z] = ws[y], Lf[wt[y]][kk]; q.append(z)
+                    ws[z], wt[z] = wsy, Lf[wty][kk]; q.append(z)
         us[r], ut[r] = i0, i0
         q = deque([r])
         while q:
             y = q.popleft()
+            usy, uty = us[y], ut[y]
+            assert usy is not None and uty is not None
             for (h, side, kk) in pred[y]:
                 if cl[h] != k or us[h] is not None:
                     continue
                 if side == "L":   # y = g*h, r = us_y * g * h * ut_y
-                    us[h], ut[h] = Lf[us[y]][kk], ut[y]
+                    us[h], ut[h] = Lf[usy][kk], uty
                 else:             # y = h*g, r = us_y * h * g * ut_y
-                    us[h], ut[h] = us[y], R[ut[y]][kk]
+                    us[h], ut[h] = usy, R[uty][kk]
                 q.append(h)
     assert all(x is not None for x in ws + wt + us + ut)
     # down sets on classes
-    csucc = [set() for _ in range(K)]
+    csucc: list[set[int]] = [set() for _ in range(K)]
     for i in range(N):
         for j in succ[i]:
             csucc[cl[i]].add(cl[j])
-    down = []
+    down: list[int] = []
     for k in range(K):
         seen = {k}; stack = [k]
         while stack:
@@ -200,20 +261,27 @@ def jclasses(D):
                 if b not in seen:
                     seen.add(b); stack.append(b)
         down.append(sum(1 << b for b in seen))
-    return dict(K=K, cl=cl, rep=rep, ws=ws, wt=wt, us=us, ut=ut, down=down)
+    return JData(K=K, cl=cl, rep=rep, ws=unopt(ws), wt=unopt(wt), us=unopt(us), ut=unopt(ut), down=down)
 
 
-def fld(B, c, x):
+def fld(B: int, c: int, x: int) -> int:
     return c // B ** x % B
 
 
-def verify(D, J, n):
+def verify(D: MonoidData, J: JData | None, n: int) -> None:
     """mirror of the Lean checkers"""
     B, N, codes, m = D["B"], D["N"], D["codes"], len(D["gens"])
     gc = D["gcodes"]
-    valid = lambda c: all(fld(B, c, x) < n for x in range(n)) and c < B ** n
-    compok = lambda c3, c2, c1: all(fld(B, c3, x) == fld(B, c2, fld(B, c1, x)) for x in range(n))
-    comp3 = lambda c, c1, c2, c3: all(fld(B, c, x) == fld(B, c1, fld(B, c2, fld(B, c3, x))) for x in range(n))
+
+    def valid(c: int) -> bool:
+        return all(fld(B, c, x) < n for x in range(n)) and c < B ** n
+
+    def compok(c3: int, c2: int, c1: int) -> bool:
+        return all(fld(B, c3, x) == fld(B, c2, fld(B, c1, x)) for x in range(n))
+
+    def comp3(c: int, c1: int, c2: int, c3: int) -> bool:
+        return all(fld(B, c, x) == fld(B, c1, fld(B, c2, fld(B, c3, x))) for x in range(n))
+
     ok = all(valid(g) for g in gc) and all(fld(B, codes[D["i0"]], x) == x for x in range(n))
     for i in range(N):
         c = codes[i]
@@ -251,16 +319,16 @@ def verify(D, J, n):
     check(ok, "JTab check")
 
 
-def lean_tree(names):
+def lean_tree(names: list[str]) -> str:
     if len(names) == 1:
         return f".leaf {names[0]}"
     return f"(.node ({lean_tree(names[0::2])}) ({lean_tree(names[1::2])}))"
 
 
-def emit_table(pfx, records, W):
+def emit_table(pfx: str, records: list[int], W: int) -> str:
     """records -> leaf defs + tree + record accessor; returns Lean text"""
-    out = []
-    names = []
+    out: list[str] = []
+    names: list[str] = []
     for ci in range(0, len(records), CHUNK):
         v = 0
         for j, rec in enumerate(records[ci:ci + CHUNK]):
@@ -274,7 +342,7 @@ def emit_table(pfx, records, W):
     return "\n".join(out) + "\n"
 
 
-def gc_def(name, gcodes):
+def gc_def(name: str, gcodes: list[int]) -> str:
     s = f"def {name} : ℕ → ℕ\n"
     for k, c in enumerate(gcodes):
         s += f"  | {k} => {c}\n"
@@ -283,23 +351,23 @@ def gc_def(name, gcodes):
 
 
 class Layout:
-    def __init__(self):
-        self.off = 0
-        self.fields = {}
+    def __init__(self) -> None:
+        self.off: int = 0
+        self.fields: dict[str, tuple[int, int]] = {}
 
-    def add(self, name, w, count=1):
+    def add(self, name: str, w: int, count: int = 1) -> None:
         self.fields[name] = (self.off, w)
         self.off += w * count
 
 
-def acc(pfx, lay, name, arg="i", k=None):
+def acc(pfx: str, lay: Layout, name: str, arg: str = "i", k: str | None = None) -> str:
     o, w = lay.fields[name]
     if k is None:
         return f"Nat.land (Nat.shiftRight ({pfx}rec {arg}) {o}) {(1 << w) - 1}"
     return f"Nat.land (Nat.shiftRight ({pfx}rec {arg}) (Nat.add {o} (Nat.mul {w} {k}))) {(1 << w) - 1}"
 
 
-def total_section(name, D, J):
+def total_section(name: str, D: MonoidData, J: JData) -> tuple[str, int]:
     n, B, N = D["npts"], D["B"], D["N"]
     w = bits(N - 1)
     lay = Layout()
@@ -313,7 +381,7 @@ def total_section(name, D, J):
     for f in ("ws", "wt", "us", "ut"):
         lay.add(f, w)
     W = lay.off
-    recs = []
+    recs: list[int] = []
     for i in range(N):
         vals = dict(code=D["codes"][i], dep=D["dep"][i], par=D["par"][i], pg=D["pg"][i],
                     cl=J["cl"][i], ws=J["ws"][i], wt=J["wt"][i], us=J["us"][i], ut=J["ut"][i])
@@ -322,10 +390,11 @@ def total_section(name, D, J):
             o, fw = lay.fields[f]
             assert v < 1 << fw
             r |= v << o
-        for f in ("R", "Lf"):
-            o, fw = lay.fields[f]
+        tables: tuple[Literal["R"], Literal["Lf"]] = ("R", "Lf")
+        for tf in tables:
+            o, fw = lay.fields[tf]
             for k in range(9):
-                r |= D[f][i][k] << (o + fw * k)
+                r |= D[tf][i][k] << (o + fw * k)
         recs.append(r)
     K = J["K"]
     reps = sum(v << (w * k) for k, v in enumerate(J["rep"]))
@@ -360,7 +429,7 @@ def T : JTab where
     return s, W
 
 
-def partial_section(D):
+def partial_section(D: MonoidData) -> tuple[str, int]:
     n, B, N = D["npts"], D["B"], D["N"]
     w = bits(N - 1)
     lay = Layout()
@@ -370,7 +439,7 @@ def partial_section(D):
     lay.add("pg", 4)
     lay.add("R", w, 9)
     W = lay.off
-    recs = []
+    recs: list[int] = []
     for i in range(N):
         r = 0
         for f, v in dict(code=D["codes"][i], dep=D["dep"][i], par=D["par"][i], pg=D["pg"][i]).items():
@@ -402,15 +471,15 @@ def TP : Tab where
     return s, W
 
 
-PIECE = 1500
+PIECE: int = 1500
 
 
-def pieces(N, L, name, p):
+def pieces(N: int, L: int, name: str, p: str) -> str:
     """split the kernel loop `allLt N p` into theorems over ranges of length ≤ L
     (independent theorems are checked in parallel)"""
     if N <= L:
         return f"theorem {name} : allLt {N} ({p}) = true := by decide +kernel\n"
-    out = []
+    out: list[str] = []
     starts = list(range(0, N, L))
     for j, a in enumerate(starts):
         b = min(L, N - a)
@@ -424,14 +493,14 @@ def pieces(N, L, name, p):
     return "\n".join(out) + "\n"
 
 
-def core_text():
+def core_text() -> str:
     src = open(os.path.join(HERE, "MonoidCertCore.lean"), encoding="utf-8").read()
     lines = src.split("\n")
     assert lines[0] == "import Mathlib"
     return "\n".join(lines[1:])
 
 
-def emit(rname):
+def emit(rname: str) -> None:
     regime = REG[rname]
     exp = EXPECT[rname]
     D = build(regime, False)
@@ -441,7 +510,7 @@ def emit(rname):
     DP = build(regime, True)
     verify(DP, None, DP["npts"])
     idem = sum(1 for f in D["L"] if comp(f, f) == f)
-    consts = {}
+    consts: dict[int, int] = {}
     for i, f in enumerate(D["L"]):
         if len(set(f)) == 1:
             consts[f[0]] = i
@@ -453,7 +522,7 @@ def emit(rname):
     r = LEAN_R[rname]
     tsec, WT = total_section(rname, D, J)
     psec, WP = partial_section(DP)
-    out = []
+    out: list[str] = []
     out.append("import Mathlib\n")
     out.append(f"-- GENERATED by gen_certificates.py ({rname}); do not edit by hand.\n")
     out.append(core_text())
@@ -585,7 +654,7 @@ end Trilemma.{rname}
           f"({os.path.getsize(path)} bytes)")
 
 
-def main():
+def main() -> None:
     names = sys.argv[1:] or list(REG)
     for nm in names:
         emit(nm)
