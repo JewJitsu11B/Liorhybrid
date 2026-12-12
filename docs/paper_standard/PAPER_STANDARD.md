@@ -127,6 +127,42 @@ Rules:
 - Every script prints `PASS=… FAIL=…` and exits cleanly. Exact arithmetic (Fraction/sympy) where claims are exact.
 - Re-run copies in a scratch folder so the originals' output files are not overwritten.
 
+**The standard salvo.** Every proof and every script passes all of these tools wherever they apply. When a tool does not
+apply, say so in Appendix A ("no numpy arrays", "no PhysLean counterpart"); never skip it silently.
+
+| Tool | Verification responsibility | Applies to |
+|---|---|---|
+| mypy | Static type consistency | every Python script |
+| Pyright | Independent static type analysis | every Python script |
+| beartype | Runtime type enforcement | every Python script |
+| jaxtyping | Tensor shapes and numerical dtypes | every function taking or returning numpy/torch arrays |
+| SymPy | Exact symbolic algebra and identities | every exact identity, eigenvalue, group order, dimension |
+| Lean 4 + Mathlib + PhysLean | Machine-checked proofs; formalised physics | every formal claim; PhysLean for every physics claim it has a counterpart for |
+
+The salvo covers three kinds of validity. Computational validity: code, types and runtime behaviour (mypy, Pyright,
+beartype, jaxtyping). Mathematical validity: formal derivations and identities (Lean + Mathlib, SymPy). Physical validity:
+consistency with established physics (PhysLean, plus the §6 representation checks).
+
+How to run it:
+- mypy: `mypy --ignore-missing-imports --follow-imports=silent <file>`; Pyright: `pyright <file>`. Both report 0 errors.
+  Scope them to the paper's files, so errors in imported repository code are not counted against the paper.
+- Annotate every function's parameters and return type, so beartype has something to enforce. No blanket
+  `# type: ignore`, no `Any` escape hatches. A targeted ignore names its error code and gives its reason in a comment,
+  and every one is listed in the release notes.
+- beartype: run each script through `tools/bt_run.py` (see `docs/paper/nlemmas/tools/`). It imports the script through
+  `beartype.claw`, so every annotation is checked on every call. A script with an `if __name__ == "__main__":` guard
+  exposes `main()`. Before trusting the runner, check that it rejects a deliberately wrong type.
+- jaxtyping: annotate shapes and dtypes (`Float[np.ndarray, "3 3"]`); they are enforced through the same beartype hook.
+- Adding types must not change what a script computes. Save each script's output before typing; afterwards the plain
+  output and the beartype output are both byte-identical to that baseline. Generated files (certificates, Lean files
+  written by a generator) are byte-identical too, or are re-checked.
+- Random sampling uses a private generator (`random.Random(seed)`, `np.random.default_rng(seed)`), never the global
+  one: beartype samples from the global generator, which would otherwise shift the runs.
+- PhysLean: for each physics claim (light cone, Lorentz group, Pauli, Gell-Mann or gamma matrices, gauge groups, the Lie
+  bracket convention), check whether PhysLean has the matching definition. If it does, a bridge theorem proves the paper's
+  object or statement agrees with PhysLean's, under the same rules as other Lean files. A convention mismatch (signature,
+  normalisation, sign) is a finding and is reported precisely, with both conventions.
+
 **Figures**
 - Generated from the same formulas as the text. Axis labels and titles use the paper's notation.
 - Captions define every symbol, say pure vs mixed, and label grid/sample estimates as estimates.
@@ -153,6 +189,7 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] All numbers re-derived (§6).
 - [ ] All Lean files re-run clean; axiom sets standard; counts reported honestly (§7).
 - [ ] All Python checks re-run: PASS = total, FAIL = 0.
+- [ ] The standard salvo (§7) passes: mypy and Pyright 0 errors; every script clean under beartype; jaxtyping on all array code; SymPy for exact identities; PhysLean bridge for every physics claim it covers, or "no counterpart" recorded.
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.
 - [ ] Citations in IEEE numeric form (§2 item 5): `check_refs.py` reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.

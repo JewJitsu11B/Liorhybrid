@@ -14,6 +14,21 @@ Author block: Sam Leizerman · LIOR Research Initiative · samleizerman@outlook.
 - `#print axioms` for every cited theorem, and the result is ⊆ {propext, Classical.choice, Quot.sound}.
 - Back each formal claim with an independent Python check (exact arithmetic or sympy) that prints PASS/FAIL counts.
 
+## Standard salvo (all proofs and code must pass; details in PAPER_STANDARD.md §7)
+| Tool | Responsibility |
+|---|---|
+| mypy | Static type consistency: `mypy --ignore-missing-imports --follow-imports=silent <file>`, 0 errors |
+| Pyright | Independent static type analysis: `pyright <file>`, 0 errors |
+| beartype | Runtime type enforcement: run scripts via `tools/bt_run.py` (beartype.claw); every function fully annotated |
+| jaxtyping | Tensor shapes and dtypes on every numpy/torch array argument and return |
+| SymPy | Exact symbolic algebra and identities |
+| Lean 4 + Mathlib + PhysLean | Machine-checked proofs; PhysLean bridge theorems for physics claims it covers |
+
+- Computational validity (code, types, runtime), mathematical validity (derivations, identities), physical validity
+  (consistency with established physics).
+- Adding types must leave each script's output byte-identical to a saved baseline. Use private seeded RNGs, never the global one.
+- No blanket ignores or `Any`; a targeted ignore names its code and its reason. If a tool does not apply, record why.
+
 ## Review requests
 "Review" or "audit" means checking mathematical rigor and correctness against the standard. It never
 means copy-editing or style advice; do copy-editing only when explicitly asked.
