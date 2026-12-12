@@ -631,6 +631,13 @@ theorem JTab.card_J :
 
 end JThms
 
+/-- `f` and `g` agree everywhere (decided over a finite type) -/
+def agree {α : Type*} [Fintype α] [DecidableEq α] (f g : α → α) : Bool := decide (∀ a, f a = g a)
+
+theorem agree_eq {α : Type*} [Fintype α] [DecidableEq α] {f g : Function.End α}
+    (h : agree f g = true) : f = g :=
+  funext (of_decide_eq_true h)
+
 /-! ## Data storage: a balanced tree of `Nat` chunks -/
 
 inductive BT

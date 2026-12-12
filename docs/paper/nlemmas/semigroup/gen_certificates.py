@@ -460,7 +460,7 @@ abbrev r : Regime := {r}
 
 theorem T_OK : T.OK (nOf r) 16 = true := by decide +kernel
 theorem T_OKJ : T.OKJ (nOf r) 16 = true := by decide +kernel
-theorem T_gens_pt : ∀ k < T.m, ∀ a : Ω r, dec (eΩ r) 16 (T.gc k) a = genMap r (genOf k) a := by
+theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 16 (T.gc k)) (genMap r (genOf k))) = true := by
   decide +kernel
 theorem T_idem : countLt T.N (fun i => compB (nOf r) 16 (T.code i) (T.code i) (T.code i)) = {J_} := by
   decide +kernel
@@ -468,14 +468,14 @@ theorem T_const : allLt (nOf r) (fun v => !(Nat.beq (v % 2) 0) ||
     (Nat.blt (cidx v) T.N && isConstB (nOf r) 16 (T.code (cidx v)) v)) = true := by
   decide +kernel
 theorem TP_OK : TP.OK (nOf r + 1) 32 = true := by decide +kernel
-theorem TP_gens_pt : ∀ k < TP.m, ∀ a : Option (Ω r),
-    dec (eP r) 32 (TP.gc k) a = genMapP r (genOf k) a := by
+theorem TP_gens_pt :
+    allLt TP.m (fun k => agree (dec (eP r) 32 (TP.gc k)) (genMapP r (genOf k))) = true := by
   decide +kernel
 
 theorem T_gens : ∀ k < T.m, dec (eΩ r) 16 (T.gc k) = genMap r (genOf k) :=
-  fun k hk => funext (T_gens_pt k hk)
+  fun k hk => agree_eq (allLt_iff.1 T_gens_pt k hk)
 theorem TP_gens : ∀ k < TP.m, dec (eP r) 32 (TP.gc k) = genMapP r (genOf k) :=
-  fun k hk => funext (TP_gens_pt k hk)
+  fun k hk => agree_eq (allLt_iff.1 TP_gens_pt k hk)
 
 theorem M_eq : M r = Submonoid.closure (genSet T.m (fun k => genMap r (genOf k))) := by
   rw [show T.m = 9 from rfl, genSet_eq]
