@@ -563,6 +563,25 @@ theorem IsSol.mem_box {κ : ℝ} {Γ : ℝ → ℝ} {y : Fin 3 → ℝ → ℝ} 
   rw [heq i t ht]
   exact ⟨hb, by constructor <;> linarith [hb.1, hb.2]⟩
 
+
+/-! ## Prop 5.8, last clause for Model II -/
+
+lemma F_zero {κ : ℝ} {Γ : ℝ → ℝ} (t : ℝ) (hz : κ * Γ t = 0) (y : V) : F κ Γ t y = 0 := by
+  have hw : (fun i => -(κ * Γ t) * y i) = 0 := by funext i; simp [hz]
+  rw [F, hw]
+  unfold projT projCone
+  split_ifs <;> simp_all [sum3]
+
+/-- **Fixed states.** If `κΓ ≡ 0` (e.g. guard enforced, `θ ≡ 1`, `ξ_P` not run), every solution
+of Model II is constant. -/
+theorem IsSol.fixed {κ : ℝ} {Γ : ℝ → ℝ} {y : Fin 3 → ℝ → ℝ} (h : IsSol κ Γ y)
+    (hz : ∀ t, κ * Γ t = 0) : ∀ i t, 0 ≤ t → y i t = y i 0 := by
+  intro i t ht
+  refine constant_of_has_deriv_right_zero ((h.cont i).mono Icc_subset_Ici_self) (fun s hs => ?_)
+    t ⟨ht, le_rfl⟩
+  have := h.deriv i s hs.1
+  rwa [F_zero s (hz s)] at this
+
 end FlowsModelII
 
 #print axioms FlowsModelII.projCone_mem
@@ -590,3 +609,5 @@ end FlowsModelII
 #print axioms FlowsModelII.K_monotone
 #print axioms FlowsModelII.Ysol_mem_box
 #print axioms FlowsModelII.IsSol.mem_box
+#print axioms FlowsModelII.F_zero
+#print axioms FlowsModelII.IsSol.fixed

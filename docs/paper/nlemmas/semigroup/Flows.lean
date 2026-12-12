@@ -527,6 +527,53 @@ theorem delta_isBigO (κ β θ y : ℝ) (hβ : 0 ≤ β) :
   rw [hn, Real.norm_eq_abs]
   exact h
 
+
+/-! ## Prop 5.8: audit additions -/
+
+/-- **Prop 5.8, last clause (face-only Model II).** With `Γ ≡ 0` every state is fixed. -/
+theorem modelIIFace_fixed {κ : ℝ} {z : Fin 3 → ℝ → ℝ} (h : ModelIIFace κ (fun _ => 0) z)
+    (i : Fin 3) : ∀ t, 0 ≤ t → z i t = z i 0 :=
+  eq_of_rightDeriv_zero (h.1 i) (fun t ht => by simpa using h.2 i t ht)
+
+/-- Exponential form of Model I: all deficits are multiplied by the same factor
+`exp (A t − A 0)` (requires `Γ` continuous on `[0,∞)`). -/
+theorem ModelI.exp_form {κ : ℝ} {Γ : ℝ → ℝ} {z : Fin 3 → ℝ → ℝ} (h : ModelI κ Γ z)
+    (hΓ : ContinuousOn Γ (Ici 0)) :
+    ∃ A : ℝ → ℝ, ∀ i t, 0 ≤ t → yOf z i t = yOf z i 0 * exp (A t - A 0) := by
+  have hc : ContinuousOn (fun t => κ * Γ t * (2 - (z 0 t + z 1 t + z 2 t))) (Ici 0) :=
+    (continuousOn_const.mul hΓ).mul (continuousOn_const.sub (((h.1 0).add (h.1 1)).add (h.1 2)))
+  set c' : ℝ → ℝ := fun t =>
+    κ * Γ (max t 0) * (2 - (z 0 (max t 0) + z 1 (max t 0) + z 2 (max t 0))) with hc'
+  have hc'c : Continuous c' :=
+    hc.comp_continuous (continuous_id.max continuous_const) (fun t => le_max_right t 0)
+  refine ⟨fun t => -∫ s in (0)..t, c' s, fun i t ht => ?_⟩
+  refine linODE_unique (a := fun t => -c' t) (u := yOf z i)
+    (fun t => (hc'c.integral_hasStrictDerivAt 0 t).hasDerivAt.neg)
+    ((continuousOn_const).sub (h.1 i)) (fun t ht => ?_) t ht
+  refine (h.y_deriv i t ht).congr_deriv ?_
+  simp only [hc', max_eq_left ht]
+
+/-- **Prop 5.8, Model I, ratios** assuming only `y_j(0) ≠ 0` (and `Γ` continuous on `[0,∞)`):
+`y_j` never vanishes and `y_i / y_j` is constant. -/
+theorem modelI_ratio_const' {κ : ℝ} {Γ : ℝ → ℝ} {z : Fin 3 → ℝ → ℝ} (h : ModelI κ Γ z)
+    (hΓ : ContinuousOn Γ (Ici 0)) (i j : Fin 3) (hj : yOf z j 0 ≠ 0) :
+    ∀ t, 0 ≤ t → yOf z j t ≠ 0 ∧ yOf z i t / yOf z j t = yOf z i 0 / yOf z j 0 := by
+  obtain ⟨A, hA⟩ := h.exp_form hΓ
+  intro t ht
+  rw [hA i t ht, hA j t ht]
+  exact ⟨mul_ne_zero hj (exp_pos _).ne', mul_div_mul_right _ _ (exp_pos _).ne'⟩
+
+/-- **Prop 5.8, Model I, shares** assuming only `Σy(0) ≠ 0` (and `Γ` continuous on `[0,∞)`). -/
+theorem modelI_share_const' {κ : ℝ} {Γ : ℝ → ℝ} {z : Fin 3 → ℝ → ℝ} (h : ModelI κ Γ z)
+    (hΓ : ContinuousOn Γ (Ici 0)) (i : Fin 3) (hS : ySum z 0 ≠ 0) :
+    ∀ t, 0 ≤ t → ySum z t ≠ 0 ∧ yOf z i t / ySum z t = yOf z i 0 / ySum z 0 := by
+  obtain ⟨A, hA⟩ := h.exp_form hΓ
+  intro t ht
+  have e : ySum z t = ySum z 0 * exp (A t - A 0) := by
+    simp only [ySum]; rw [hA 0 t ht, hA 1 t ht, hA 2 t ht]; ring
+  rw [e, hA i t ht]
+  exact ⟨mul_ne_zero hS (exp_pos _).ne', mul_div_mul_right _ _ (exp_pos _).ne'⟩
+
 end Flows
 
 #print axioms Flows.linODE_unique
@@ -552,3 +599,7 @@ end Flows
 #print axioms Flows.delta_second_order_local
 #print axioms Flows.delta_second_order_bound
 #print axioms Flows.delta_isBigO
+#print axioms Flows.modelIIFace_fixed
+#print axioms Flows.ModelI.exp_form
+#print axioms Flows.modelI_ratio_const'
+#print axioms Flows.modelI_share_const'

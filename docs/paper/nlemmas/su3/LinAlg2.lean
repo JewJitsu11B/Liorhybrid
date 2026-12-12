@@ -344,6 +344,63 @@ theorem herm2_posSemidef_iff (z0 z1 z2 z3 : ℝ) :
     have := (abs_le_of_sq_le_sq' hcs hN0).1
     linarith
 
+/-- Prop 3.13: every Hermitian `2×2` complex matrix is `herm2 ζ` for a unique real `ζ`. -/
+theorem herm2_exists_unique (G : Matrix (Fin 2) (Fin 2) ℂ) (hG : G.IsHermitian) :
+    ∃! z : Fin 4 → ℝ, G = herm2 (z 0) (z 1) (z 2) (z 3) := by
+  have h00 := congrFun (congrFun hG 0) 0
+  have h11 := congrFun (congrFun hG 1) 1
+  have h01 := congrFun (congrFun hG 0) 1
+  simp only [conjTranspose_apply, RCLike.star_def] at h00 h11 h01
+  have i00 : (G 0 0).im = 0 := by
+    have := congrArg Complex.im h00; simp at this; linarith
+  have i11 : (G 1 1).im = 0 := by
+    have := congrArg Complex.im h11; simp at this; linarith
+  have r01 : (G 0 1).re = (G 1 0).re := by have := congrArg Complex.re h01; simpa using this.symm
+  have m01 : (G 0 1).im = -(G 1 0).im := by have := congrArg Complex.im h01; simp at this; linarith
+  refine ⟨![((G 0 0).re + (G 1 1).re) / 2, (G 1 0).re, (G 1 0).im, ((G 0 0).re - (G 1 1).re) / 2],
+    ?_, ?_⟩
+  · ext i j
+    fin_cases i <;> fin_cases j <;> simp [herm2, Complex.ext_iff] <;>
+      first | (constructor <;> linarith) | (refine ⟨?_, ?_⟩ <;> linarith) | linarith | skip
+  · intro z hz
+    rw [hz] at i00
+    have e00 := congrArg (fun M => M 0 0) hz
+    have e11 := congrArg (fun M => M 1 1) hz
+    have e10 := congrArg (fun M => M 1 0) hz
+    simp [herm2, Complex.ext_iff] at e00 e11 e10
+    funext k
+    fin_cases k <;> simp <;> linarith [e00, e11, e10.1, e10.2]
+
+/-- Diagonal closure of a dilemma vertex `v ∈ {0,1}²`: `G_v = diag(1 − v)` (`v i = true` ↦ 0). -/
+noncomputable def Gv (v : Fin 2 → Bool) : Matrix (Fin 2) (Fin 2) ℂ :=
+  diagonal fun i => if v i then 0 else 1
+
+/-- Deficit number of a dilemma vertex. -/
+def Nv (v : Fin 2 → Bool) : ℕ := (Finset.univ.filter fun i => v i = false).card
+
+/-- Prop 3.13(a), dilemma clause: `G_v = herm2 ζ` with `ζ` timelike (`ζ₀ > |ζ|`) when `N(v) = 2`,
+null (`ζ₀ = |ζ| > 0`) when `N(v) = 1`, and `ζ = 0` when `N(v) = 0`. -/
+theorem dilemma_light_cone (v : Fin 2 → Bool) :
+    ∃ z0 z1 z2 z3 : ℝ, Gv v = herm2 z0 z1 z2 z3 ∧
+      (Nv v = 2 → Real.sqrt (z1 ^ 2 + z2 ^ 2 + z3 ^ 2) < z0) ∧
+      (Nv v = 1 → Real.sqrt (z1 ^ 2 + z2 ^ 2 + z3 ^ 2) = z0 ∧ 0 < z0) ∧
+      (Nv v = 0 → z0 = 0 ∧ z1 = 0 ∧ z2 = 0 ∧ z3 = 0) := by
+  have hN : Nv v = (if v 0 then 0 else 1) + (if v 1 then 0 else 1) := by
+    unfold Nv
+    rw [Finset.card_filter, Fin.sum_univ_two]
+    rcases v 0 <;> rcases v 1 <;> rfl
+  let d0 : ℝ := if v 0 then 0 else 1
+  let d1 : ℝ := if v 1 then 0 else 1
+  refine ⟨(d0 + d1) / 2, 0, 0, (d0 - d1) / 2, ?_, ?_⟩
+  · ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp only [Gv, herm2, d0, d1, diagonal_apply] <;>
+      rcases h0 : v 0 <;> rcases h1 : v 1 <;> simp [h0, h1] <;> norm_num
+  · rw [hN]
+    simp only [d0, d1]
+    rcases v 0 <;> rcases v 1 <;> simp <;> norm_num [Real.sqrt_sq_eq_abs, abs_of_pos] <;>
+      first | (rw [abs_of_pos (by norm_num)]; norm_num) | skip
+
 theorem herm2_eq_zero_iff (z0 z1 z2 z3 : ℝ) :
     herm2 z0 z1 z2 z3 = 0 ↔ z0 = 0 ∧ z1 = 0 ∧ z2 = 0 ∧ z3 = 0 := by
   constructor
@@ -733,6 +790,100 @@ theorem exp_neg_generator_has_neg_entry (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
     simpa using this
   · simpa using hoffQ i j hij
 
+/-- `exp(tQ) ≥ 0` entrywise for a matrix with nonnegative off-diagonal entries and `t ≥ 0`. -/
+lemma exp_generator_nonneg (Q : Matrix n n ℝ) (hoff : ∀ i j, i ≠ j → 0 ≤ Q i j) (t : ℝ)
+    (ht : 0 ≤ t) (i j : n) : 0 ≤ NormedSpace.exp (t • Q) i j := by
+  set c : ℝ := ∑ i, |Q i i|
+  have hc : ∀ i, 0 ≤ Q i i + c := fun i => by
+    have : |Q i i| ≤ c := Finset.single_le_sum (f := fun i => |Q i i|) (fun _ _ => abs_nonneg _)
+      (Finset.mem_univ i)
+    linarith [neg_abs_le (Q i i)]
+  set P : Matrix n n ℝ := t • (Q + c • 1)
+  have hP : ∀ i j, 0 ≤ P i j := by
+    intro i j
+    simp only [P, Matrix.smul_apply, Matrix.add_apply, smul_eq_mul, one_apply]
+    by_cases h : i = j
+    · subst h; simp; exact mul_nonneg ht (hc i)
+    · simp [h]; exact mul_nonneg ht (hoff i j h)
+  have hsplit : t • Q = P + diagonal (fun _ => -(t * c)) := by
+    ext i j
+    simp only [P, Matrix.smul_apply, Matrix.add_apply, smul_eq_mul, one_apply, diagonal_apply]
+    split_ifs <;> ring
+  have hexp : NormedSpace.exp (t • Q) =
+      NormedSpace.exp P * diagonal (fun _ => Real.exp (-(t * c))) := by
+    rw [hsplit, Matrix.exp_add_of_commute]
+    · rw [Matrix.exp_diagonal]
+      congr 1
+      ext i j
+      simp [diagonal_apply, Real.exp_eq_exp_ℝ]
+    · have : diagonal (fun _ : n => -(t * c)) = (-(t * c)) • (1 : Matrix n n ℝ) := by
+        ext i j; simp [diagonal_apply, one_apply]
+      rw [this]
+      exact (Commute.one_right P).smul_right _
+  rw [hexp, mul_diagonal]
+  refine mul_nonneg (le_trans ?_ (exp_ge_of_nonneg P hP i j)) (Real.exp_pos _).le
+  simp only [Matrix.add_apply, one_apply]; split_ifs <;> linarith [hP i j]
+
+/-- Column sums of `exp A` are `1` when the columns of `A` sum to `0`. -/
+lemma exp_colsum (A : Matrix n n ℝ) (hcol : ∀ j, ∑ i, A i j = 0) (j : n) :
+    ∑ i, NormedSpace.exp A i j = 1 := by
+  have hpow : ∀ k : ℕ, ∀ j, ∑ i, (A ^ (k + 1)) i j = 0 := by
+    intro k j
+    rw [pow_succ']
+    simp only [Matrix.mul_apply]
+    rw [Finset.sum_comm]
+    simp [← Finset.sum_mul, hcol]
+  have hs : Summable fun k : ℕ => ((k.factorial : ℝ)⁻¹ • A ^ k) :=
+    NormedSpace.expSeries_summable' (𝕂 := ℝ) A
+  have hsum : ∀ i, HasSum (fun k : ℕ => ((k.factorial : ℝ)⁻¹ • A ^ k) i j)
+      ((∑' k : ℕ, ((k.factorial : ℝ)⁻¹ • A ^ k)) i j) := fun i =>
+    Pi.hasSum.mp (Pi.hasSum.mp hs.hasSum i) j
+  rw [NormedSpace.exp_eq_tsum ℝ]
+  have htot : HasSum (fun k : ℕ => ∑ i, ((k.factorial : ℝ)⁻¹ • A ^ k) i j)
+      (∑ i, (∑' k : ℕ, ((k.factorial : ℝ)⁻¹ • A ^ k)) i j) :=
+    hasSum_sum fun i _ => hsum i
+  have hval : (fun k : ℕ => ∑ i, ((k.factorial : ℝ)⁻¹ • A ^ k) i j) =
+      fun k => if k = 0 then 1 else 0 := by
+    funext k
+    rcases k with _ | k
+    · simp [one_apply]
+    · simp only [Matrix.smul_apply, smul_eq_mul, ← Finset.mul_sum, hpow k j, mul_zero]
+      simp
+  rw [hval] at htot
+  exact (htot.unique (hasSum_ite_eq 0 1)).symm ▸ rfl
+
+/-- Lemma 4.4, last clause: for a Markov generator `Q` and `t ≥ 0`, `exp(tQ)` is stochastic
+(entries `≥ 0`, columns summing to `1`). -/
+theorem exp_generator_stochastic (Q : Matrix n n ℝ) (hoff : ∀ i j, i ≠ j → 0 ≤ Q i j)
+    (hcol : ∀ j, ∑ i, Q i j = 0) (t : ℝ) (ht : 0 ≤ t) :
+    (∀ i j, 0 ≤ NormedSpace.exp (t • Q) i j) ∧ ∀ j, ∑ i, NormedSpace.exp (t • Q) i j = 1 :=
+  ⟨exp_generator_nonneg Q hoff t ht, exp_colsum (t • Q) (fun j => by
+    simp [Matrix.smul_apply, ← Finset.mul_sum, hcol])⟩
+
+/-- Lemma 4.4, last clause: the family `{exp(tQ)}_{t ≥ 0}` is closed under multiplication
+(`exp(sQ) exp(tQ) = exp((s+t)Q)`) and contains `exp(0·Q) = 1`. -/
+theorem exp_generator_semigroup (Q : Matrix n n ℝ) (s t : ℝ) :
+    NormedSpace.exp (s • Q) * NormedSpace.exp (t • Q) = NormedSpace.exp ((s + t) • Q) ∧
+      NormedSpace.exp ((0 : ℝ) • Q) = 1 := by
+  refine ⟨?_, by simp⟩
+  rw [add_smul, Matrix.exp_add_of_commute]
+  exact ((Commute.refl Q).smul_left s).smul_right t
+
+/-- Lemma 4.4, last clause: for a Markov generator `Q ≠ 0` and `t > 0`, `exp(tQ)` has no
+stochastic inverse (indeed no entrywise nonnegative left inverse), so `{exp(tQ)}_{t≥0}` is a
+semigroup and not a group of stochastic matrices. -/
+theorem exp_generator_no_stochastic_inverse (Q : Matrix n n ℝ) (hQ : Q ≠ 0)
+    (hoff : ∀ i j, i ≠ j → 0 ≤ Q i j) (hcol : ∀ j, ∑ i, Q i j = 0) (t : ℝ) (ht : 0 < t) :
+    ¬ ∃ B : Matrix n n ℝ, (∀ i j, 0 ≤ B i j) ∧ (∀ j, ∑ i, B i j = 1) ∧
+      B * NormedSpace.exp (t • Q) = 1 := by
+  rintro ⟨B, hB, -, hinv⟩
+  obtain ⟨i, j, hneg⟩ := exp_neg_generator_has_neg_entry Q hQ hoff hcol t ht
+  have hBeq : B = NormedSpace.exp (-t • Q) := by
+    rw [neg_smul, Matrix.exp_neg]
+    exact (Matrix.inv_eq_left_inv hinv).symm
+  rw [← hBeq] at hneg
+  exact absurd (hB i j) (not_le.mpr hneg)
+
 end MatrixExp
 
 end Stochastic
@@ -755,6 +906,8 @@ end LinAlg2
 #print axioms LinAlg2.herm2_det
 #print axioms LinAlg2.herm2_isHermitian
 #print axioms LinAlg2.herm2_posSemidef_iff
+#print axioms LinAlg2.herm2_exists_unique
+#print axioms LinAlg2.dilemma_light_cone
 #print axioms LinAlg2.herm2_eq_zero_iff
 #print axioms LinAlg2.rank_one_iff_of_psd
 #print axioms LinAlg2.herm2_rank_one_iff
@@ -768,3 +921,8 @@ end LinAlg2
 #print axioms LinAlg2.offdiag_zero_of_nonneg_inverse
 #print axioms LinAlg2.exp_ge_of_nonneg
 #print axioms LinAlg2.exp_neg_generator_has_neg_entry
+#print axioms LinAlg2.exp_generator_nonneg
+#print axioms LinAlg2.exp_colsum
+#print axioms LinAlg2.exp_generator_stochastic
+#print axioms LinAlg2.exp_generator_semigroup
+#print axioms LinAlg2.exp_generator_no_stochastic_inverse

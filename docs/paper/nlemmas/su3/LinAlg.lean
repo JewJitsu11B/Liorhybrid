@@ -259,6 +259,105 @@ theorem SO3_orbit_e1_meets_simplex (g : specialOrthogonalGroup (Fin 3) ℝ)
     simpa [mulVec_single, sq] using this
   exact linear_encoding_basis _ hsph hg.1 hg.2
 
+/-! ### Prop 3.5, remaining sentences -/
+
+/-- The face `{v ∈ [0,1]³ : v₁ + v₂ + v₃ = 2}` of the cube. -/
+def face2 : Set (Fin 3 → ℝ) := {v | (∀ i, 0 ≤ v i ∧ v i ≤ 1) ∧ ∑ i, v i = 2}
+
+/-- Prop 3.5: `v = 1 − μ` maps `Δ²` bijectively onto the face `Σv = 2` of `[0,1]³`. -/
+theorem one_sub_bijOn_face : Set.BijOn (fun d : Fin 3 → ℝ => 1 - d) simplex face2 := by
+  refine ⟨?_, ?_, ?_⟩
+  · rintro d ⟨h0, h1⟩
+    refine ⟨fun i => ⟨?_, ?_⟩, ?_⟩
+    · have : d i ≤ ∑ j, d j :=
+        Finset.single_le_sum (f := d) (fun j _ => h0 j) (Finset.mem_univ i)
+      simp only [Pi.sub_apply, Pi.one_apply]; linarith
+    · simp only [Pi.sub_apply, Pi.one_apply]; linarith [h0 i]
+    · simp only [Pi.sub_apply, Pi.one_apply, Finset.sum_sub_distrib, h1]
+      simp [Fin.sum_univ_three]; norm_num
+  · intro d _ d' _ h
+    simpa using h
+  · rintro v ⟨hv, h2⟩
+    refine ⟨1 - v, ⟨fun i => ?_, ?_⟩, by simp⟩
+    · simp only [Pi.sub_apply, Pi.one_apply]; linarith [(hv i).2]
+    · simp only [Pi.sub_apply, Pi.one_apply, Finset.sum_sub_distrib, h2]
+      simp [Fin.sum_univ_three]; norm_num
+
+/-- Corollary: `ψ ↦ 1 − μ(ψ)` maps `S⁵` onto that face. -/
+theorem one_sub_mu_image : (fun ψ => 1 - mu ψ) '' sphereC = face2 := by
+  rw [show (fun ψ => 1 - mu ψ) = (fun d : Fin 3 → ℝ => 1 - d) ∘ mu from rfl, Set.image_comp,
+    mu_image_sphereC]
+  exact one_sub_bijOn_face.image_eq
+
+/-- The normalised moment map on nonzero vectors, `ψ ↦ (|ψᵢ|² / ‖ψ‖²)ᵢ`. -/
+noncomputable def muN (ψ : Fin 3 → ℂ) : Fin 3 → ℝ := fun i => ‖ψ i‖ ^ 2 / ∑ j, ‖ψ j‖ ^ 2
+
+lemma normsq_sum_pos {ψ : Fin 3 → ℂ} (hψ : ψ ≠ 0) : 0 < ∑ j, ‖ψ j‖ ^ 2 := by
+  obtain ⟨k, hk⟩ : ∃ k, ψ k ≠ 0 := by
+    by_contra h; push Not at h; exact hψ (funext h)
+  calc 0 < ‖ψ k‖ ^ 2 := by positivity
+    _ ≤ ∑ j, ‖ψ j‖ ^ 2 :=
+      Finset.single_le_sum (f := fun j => ‖ψ j‖ ^ 2) (fun j _ => by positivity) (Finset.mem_univ k)
+
+lemma muN_smul (t : ℂ) (ψ : Fin 3 → ℂ) (ht : t ≠ 0) : muN (t • ψ) = muN ψ := by
+  funext i
+  simp only [muN, Pi.smul_apply, smul_eq_mul, norm_mul, mul_pow]
+  rw [← Finset.mul_sum, mul_div_mul_left _ _ (by positivity)]
+
+/-- Prop 3.5, moment-map sentence (concrete form): `[ψ] ↦ (|ψᵢ|²/‖ψ‖²)` is well defined on
+`ℂP² = ℙ ℂ ℂ³` (invariant under `ψ ↦ λψ`, `λ ≠ 0`). -/
+noncomputable def muP : Projectivization ℂ (Fin 3 → ℂ) → (Fin 3 → ℝ) :=
+  Projectivization.lift (fun v => muN v.1) (by
+    rintro ⟨a, ha⟩ ⟨b, hb⟩ t (rfl : a = t • b)
+    have ht : t ≠ 0 := by rintro rfl; exact ha (zero_smul _ _)
+    exact muN_smul t b ht)
+
+theorem muP_mk (ψ : Fin 3 → ℂ) (hψ : ψ ≠ 0) :
+    muP (Projectivization.mk ℂ ψ hψ) = fun i => ‖ψ i‖ ^ 2 / ∑ j, ‖ψ j‖ ^ 2 := rfl
+
+/-- Prop 3.5: the map on `ℂP²` is invariant under the diagonal torus `ψ ↦ tψ`, `|tᵢ| = 1`. -/
+theorem muP_torus_invariant (t : Fin 3 → ℂ) (ht : ∀ i, ‖t i‖ = 1) (ψ : Fin 3 → ℂ) (hψ : ψ ≠ 0)
+    (htψ : t * ψ ≠ 0) :
+    muP (Projectivization.mk ℂ (t * ψ) htψ) = muP (Projectivization.mk ℂ ψ hψ) := by
+  rw [muP_mk, muP_mk]
+  funext i
+  simp [norm_mul, ht]
+
+/-- The torus action never sends a nonzero vector to zero. -/
+lemma torus_mul_ne_zero (t : Fin 3 → ℂ) (ht : ∀ i, ‖t i‖ = 1) (ψ : Fin 3 → ℂ) (hψ : ψ ≠ 0) :
+    t * ψ ≠ 0 := by
+  intro h
+  apply hψ
+  funext i
+  have := congrFun h i
+  simp only [Pi.mul_apply, Pi.zero_apply, mul_eq_zero] at this
+  rcases this with h1 | h1
+  · have := ht i; rw [h1, norm_zero] at this; exact absurd this zero_ne_one
+  · exact h1
+
+/-- Prop 3.5: the image of `ℂP²` under this map is exactly `Δ²`. -/
+theorem muP_range : Set.range muP = simplex := by
+  ext d
+  constructor
+  · rintro ⟨x, rfl⟩
+    induction x using Projectivization.ind with
+    | h ψ hψ =>
+      rw [muP_mk]
+      have hp := normsq_sum_pos hψ
+      refine ⟨fun i => div_nonneg (by positivity) hp.le, ?_⟩
+      rw [← Finset.sum_div, div_self hp.ne']
+  · rintro hd
+    obtain ⟨ψ, hψ, rfl⟩ := (mu_image_sphereC ▸ hd : d ∈ mu '' sphereC)
+    have hne : ψ ≠ 0 := by
+      rintro rfl
+      have : ∑ i, ‖(0 : Fin 3 → ℂ) i‖ ^ 2 = 1 := hψ
+      simp at this
+    refine ⟨Projectivization.mk ℂ ψ hne, ?_⟩
+    rw [muP_mk]
+    have : ∑ j, ‖ψ j‖ ^ 2 = 1 := hψ
+    rw [this]
+    funext i; simp [mu]
+
 /-! ## Proposition 3.8 -/
 
 section Prop38
@@ -337,6 +436,29 @@ theorem weyl_in_SU3 (σ : Equiv.Perm (Fin 3)) :
   · simp only [conjTranspose_smul, Matrix.smul_mul, Matrix.mul_smul, smul_smul, hsc, hs, one_smul]
     rw [key]
     rfl
+
+/-- Prop 3.8(c), Weyl group, in the paper's convention `(P_π)_{π(j), j} = 1`:
+`sign(π)·P_π ∈ SU(3)` and `(P_π G P_π†)ᵢᵢ = G_{π⁻¹ i, π⁻¹ i}`. -/
+theorem weyl_in_SU3_paper (π : Equiv.Perm (Fin 3)) :
+    let Pπ : Matrix (Fin 3) (Fin 3) ℂ := Matrix.of fun i j => if i = π j then 1 else 0
+    ((Equiv.Perm.sign π : ℤ) : ℂ) • Pπ ∈ specialUnitaryGroup (Fin 3) ℂ ∧
+      ∀ G : Matrix (Fin 3) (Fin 3) ℂ, ∀ i,
+        (Pπ * G * Pπᴴ) i i = G (π.symm i) (π.symm i) ∧
+        ((((Equiv.Perm.sign π : ℤ) : ℂ) • Pπ) * G * (((Equiv.Perm.sign π : ℤ) : ℂ) • Pπ)ᴴ) i i
+          = G (π.symm i) (π.symm i) := by
+  intro Pπ
+  have hP : Pπ = (1 : Matrix (Fin 3) (Fin 3) ℂ).submatrix π.symm id := by
+    ext i j
+    simp only [Pπ, of_apply, submatrix_apply, id, one_apply]
+    congr 1
+    exact propext ⟨fun h => by rw [h, Equiv.symm_apply_apply], fun h => by rw [← h,
+      Equiv.apply_symm_apply]⟩
+  have hsign : ((Equiv.Perm.sign π : ℤ) : ℂ) = ((Equiv.Perm.sign π.symm : ℤ) : ℂ) := by
+    rw [Equiv.Perm.sign_symm]
+  obtain ⟨hmem, hdiag⟩ := weyl_in_SU3 π.symm
+  refine ⟨by rw [hP, hsign]; exact hmem, fun G i => ⟨?_, by rw [hP, hsign]; exact hdiag G i⟩⟩
+  rw [hP]
+  simp [Matrix.mul_apply, one_apply]
 
 /-- The diagonal element `diag(1, i, −i) ∈ SU(3)`. -/
 def dSU : Matrix (Fin 3) (Fin 3) ℂ := diagonal ![1, Complex.I, -Complex.I]
@@ -449,6 +571,14 @@ end LinAlg
 #print axioms LinAlg.no_equivariant_action_SU3
 #print axioms LinAlg.linear_encoding_basis
 #print axioms LinAlg.SO3_orbit_e1_meets_simplex
+#print axioms LinAlg.one_sub_bijOn_face
+#print axioms LinAlg.one_sub_mu_image
+#print axioms LinAlg.muN_smul
+#print axioms LinAlg.muP_mk
+#print axioms LinAlg.muP_torus_invariant
+#print axioms LinAlg.torus_mul_ne_zero
+#print axioms LinAlg.muP_range
+#print axioms LinAlg.weyl_in_SU3_paper
 #print axioms LinAlg.closure_props
 #print axioms LinAlg.unitary_conj_charpoly
 #print axioms LinAlg.SU3_moves_born_weights
