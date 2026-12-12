@@ -398,8 +398,7 @@ theorem dilemma_light_cone (v : Fin 2 → Bool) :
       rcases h0 : v 0 <;> rcases h1 : v 1 <;> simp [h0, h1] <;> norm_num
   · rw [hN]
     simp only [d0, d1]
-    rcases v 0 <;> rcases v 1 <;> simp <;> norm_num [Real.sqrt_sq_eq_abs, abs_of_pos] <;>
-      first | (rw [abs_of_pos (by norm_num)]; norm_num) | skip
+    rcases v 0 <;> rcases v 1 <;> simp <;> norm_num [Real.sqrt_sq_eq_abs, abs_of_pos]
 
 theorem herm2_eq_zero_iff (z0 z1 z2 z3 : ℝ) :
     herm2 z0 z1 z2 z3 = 0 ↔ z0 = 0 ∧ z1 = 0 ∧ z2 = 0 ∧ z3 = 0 := by

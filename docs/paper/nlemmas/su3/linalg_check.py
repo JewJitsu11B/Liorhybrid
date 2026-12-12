@@ -116,4 +116,64 @@ for k, Q in enumerate(gens):
     cols = all(sp.simplify(sum(E[:, j]) - 1) == 0 for j in range(3))
     chk(f"4.4 exp(-tQ) for generator {k}: column sums 1 and a negative entry", neg and cols)
 
+# ---- audit additions ----
+# Prop 3.5: 1 - mu maps the simplex onto the face sum v = 2 (exact rational samples)
+for trial in range(10):
+    w = [sp.Rational(random.randint(0, 9)) for _ in range(3)]
+    if sum(w) == 0:
+        w[0] = 1
+    d = [x / sum(w) for x in w]
+    v = [1 - x for x in d]
+    chk(f"3.5 1-mu lands in face, trial {trial}", sum(v) == 2 and all(0 <= x <= 1 for x in v))
+# Prop 3.5: projective invariance of |psi_i|^2/||psi||^2 (symbolic lambda)
+lam = sp.symbols("lam", nonzero=True)
+psi = sp.Matrix([1 + 2 * sp.I, sp.Rational(1, 3), -sp.I])
+nrm = lambda u: [sp.simplify(sp.Abs(x) ** 2 / sum(sp.Abs(y) ** 2 for y in u)) for x in u]
+chk("3.5 muP invariant under psi -> lam*psi", nrm(lam * psi) == nrm(psi))
+# Prop 3.8(c), paper convention (P_pi)_{pi(j), j} = 1
+for perm in itertools.permutations(range(3)):
+    Pm = sp.zeros(3)
+    for j in range(3):
+        Pm[perm[j], j] = 1
+    inv = [perm.index(i) for i in range(3)]
+    sg = sp.combinatorics.Permutation(list(perm)).signature()
+    g = sp.Matrix(3, 3, lambda i, j: sp.Symbol(f"g{i}{j}"))
+    W = sg * Pm
+    ok = W * W.H == I3 and W.det() == 1 and all(
+        sp.expand((Pm * g * Pm.H)[i, i] - g[inv[i], inv[i]]) == 0 for i in range(3))
+    chk(f"3.8(c) paper convention, pi={perm}", ok)
+# Prop 3.13(a) dilemma clause
+def herm2(z0, z1, z2, z3):
+    return sp.Matrix([[z0 + z3, z1 - sp.I * z2], [z1 + sp.I * z2, z0 - z3]])
+for v in itertools.product([0, 1], repeat=2):
+    dlt = [1 - x for x in v]
+    N = sum(dlt)
+    z = [sp.Rational(dlt[0] + dlt[1], 2), 0, 0, sp.Rational(dlt[0] - dlt[1], 2)]
+    sq = sp.sqrt(z[1] ** 2 + z[2] ** 2 + z[3] ** 2)
+    good = herm2(*z) == sp.diag(*dlt) and (
+        (N == 2 and sq < z[0]) or (N == 1 and sq == z[0] and z[0] > 0) or (N == 0 and all(x == 0 for x in z)))
+    chk(f"3.13(a) dilemma vertex {v}, N={N}", good)
+# Prop 3.13(b): M herm2(zeta) M^H = herm2(Lambda' zeta), Lambda' = eta Lambda eta proper orthochronous
+sig = [sp.eye(2), sp.Matrix([[0, 1], [1, 0]]), sp.Matrix([[0, -sp.I], [sp.I, 0]]), sp.Matrix([[1, 0], [0, -1]])]
+eta = sp.diag(1, -1, -1, -1)
+for trial in range(5):
+    a, b, c = [sp.Rational(random.randint(-5, 5), random.randint(1, 4)) + sp.I * sp.Rational(random.randint(-5, 5), random.randint(1, 4)) for _ in range(3)]
+    if a == 0:
+        a = 1
+    M = sp.Matrix([[a, b], [c, (1 + b * c) / a]])
+    assert sp.simplify(M.det()) == 1
+    # coordinates in the paper basis: zeta_mu = tr(sigma_mu G)/2
+    Lp = sp.Matrix(4, 4, lambda m, n: sp.simplify(sp.re(sp.expand((sig[m] * M * sig[n] * M.H).trace() / 2))))
+    zeta = sp.Matrix(sp.symbols("w0:4", real=True))
+    lhs = M * herm2(*zeta) * M.H
+    rhs = herm2(*(Lp * zeta))
+    lorentz = sp.simplify(Lp.T * eta * Lp - eta) == sp.zeros(4)
+    chk(f"3.13(b) M G(zeta) M^H = G(Lambda' zeta), Lambda' Lorentz, det 1, Lambda'_00 >= 1, trial {trial}",
+        sp.simplify(sp.expand(lhs - rhs)) == sp.zeros(2) and lorentz and sp.simplify(Lp.det()) == 1 and Lp[0, 0] >= 1)
+# Lemma 4.4 last clause: exp(sQ) exp(tQ) = exp((s+t)Q)
+s_, t_ = sp.symbols("s t", positive=True)
+Q = sp.Matrix([[-1, 1, 0], [1, -1, 0], [0, 0, 0]])
+chk("4.4 semigroup law exp(sQ)exp(tQ)=exp((s+t)Q)",
+    sp.simplify((s_ * Q).exp() * (t_ * Q).exp() - ((s_ + t_) * Q).exp()) == sp.zeros(3))
+
 print(f"PASS={P} FAIL={F}")
