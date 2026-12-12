@@ -27,7 +27,7 @@ registerFontFamily("Se", normal="Se", bold="SeB", italic="SeI", boldItalic="SeB"
 registerFontFamily("Sa", normal="Sa", bold="SaB", italic="Sa", boldItalic="SaB")
 SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩↪∼⊥⊨")
 pdfmetrics.registerFont(TTFont("Ma", "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"))
-MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫ℛ")
+MATH_ONLY = set("ℳℛℰℒℬ")
 fx = lambda t: "".join(f'<font name="Sa">{c}</font>' if c in SANS_ONLY else
                        f'<font name="Ma">{c}</font>' if c in MATH_ONLY else c for c in t)
 
@@ -121,6 +121,7 @@ S.append(tbl([
     ["clique complex", "", "The largest simplicial complex with a given graph as its edges. For n ≥ 3 an n-lemma's F<sub>σ</sub> is never one: all pairs are compatible but K is not.", "after Prop 2.12"],
     ["ℤ/n, x<sub>i</sub>, υ<sub>i</sub>", "ring; bit; upsilon i (twist)", "Agents sit on a ring; agent i picks a bit x<sub>i</sub> and wants x<sub>i+1</sub> = x<sub>i</sub> + υ<sub>i</sub> (match if υ<sub>i</sub> = 0, differ if 1). An n-lemma iff Συ<sub>i</sub> = 1 (odd number of 'differ' agents): a frustrated plaquette.", "Prop 2.13"],
     ["Acc<sub>i</sub>", "acceptance set", "{x ∈ X : i ∈ σ(x)}, the outcomes agent i accepts. J is achievable iff the Acc<sub>i</sub>, i ∈ J, meet: F<sub>σ</sub> is their nerve.", "Lemma 2.15"],
+    ["Acc<sub>i</sub> chain", "Example 2.17", "Interval acceptance sets on ℝ forming an n-lemma for every n: without convexity there is no Helly bound.", "Ex 2.17"],
     ["E, dim E", "outcome space, its dimension", "A finite-dimensional real vector space of outcomes (X = E). With convex Acc<sub>i</sub>, Helly's theorem forces n ≤ dim E + 1; n half-spaces in ℝ<super>n−1</super> attain it.", "Thm 2.16"],
 ]))
 
@@ -202,10 +203,10 @@ S.append(P("§4  Partial satisfaction", "h"))
 S.append(tbl([
     ["z ∈ [0,1]<super>3</super>", "degrees of satisfaction", "z<sub>i</sub> = how far goal i is met, from 0 (not at all) to 1 (fully).", "§4"],
     ["z ∨ z′", "join", "Componentwise maximum.", "Def 4.1"],
-    ["𝒞", "budget reading", "{z : z<sub>1</sub> + z<sub>2</sub> + z<sub>3</sub> ≤ 2}: a fixed total to share out.", "Def 4.1"],
-    ["𝒰", "sacrifice reading", "{z : min<sub>i</sub> z<sub>i</sub> = 0}: some goal must be given up completely.", "Def 4.1"],
+    ["<b>C</b>", "budget reading", "{z : z<sub>1</sub> + z<sub>2</sub> + z<sub>3</sub> ≤ 2}: a fixed total to share out.", "Def 4.1"],
+    ["<b>U</b>", "sacrifice reading", "{z : min<sub>i</sub> z<sub>i</sub> = 0}: some goal must be given up completely.", "Def 4.1"],
     ["ℳ", "mixed reading", "z<sub>1</sub>, z<sub>2</sub> partial, H all-or-nothing, total ≤ 2.", "Def 4.1"],
-    ["val(𝒴)", "value", "sup<sub>z∈𝒴</sub> min<sub>i</sub> z<sub>i</sub> for 𝒴 ⊆ [0,1]<super>3</super>: the best level you can guarantee to every goal at once. 𝒞: ⅔, 𝒰: 0, ℳ: ½.", "Def 4.1"],
+    ["val(<b>Y</b>)", "value", "sup<sub>z∈<b>Y</b></sub> min<sub>i</sub> z<sub>i</sub> for <b>Y</b> ⊆ [0,1]<super>3</super>: the best level you can guarantee to every goal at once. <b>C</b>: ⅔, <b>U</b>: 0, ℳ: ½.", "Def 4.1"],
     ["sup", "supremum", "Least upper bound (the maximum, when it is attained).", "Def 4.1"],
     ["maximal element", "", "A point of the set that no other point of the set beats in every coordinate.", "Prop 4.2"],
     ["W", "stochastic matrix", "Entries ≥ 0, each column sums to 1: it moves probability around.", "Lemma 4.4"],
@@ -227,7 +228,7 @@ S.append(tbl([
     ["M<sub>r</sub>", "total-map monoid", "All composites of moves, with a blocked set<sub>i</sub> doing nothing.", "Def 5.3"],
     ["M<sub>r</sub><super>⊥</super>", "partial-map monoid", "The same, with a blocked set<sub>i</sub> undefined.", "Def 5.3"],
     ["M̃<sub>r</sub><super>⊥</super>", "M-tilde", "The partial-map monoid acting on all 16 states (used in §6).", "Def 6.1"],
-    ["𝒥", "Green's relation", "In a monoid M, w 𝒥 w′ iff MwM = Mw′M: each can be built from the other by composing on both sides.", "Def 5.3"],
+    ["J", "Green's relation", "In a monoid M, w J w′ iff MwM = Mw′M: each can be built from the other by composing on both sides.", "Def 5.3"],
     ["idempotent; minimal ideal", "", "A move w with w;w = w; the smallest set of moves closed under composing with anything on either side.", "Table 2"],
 ]))
 
@@ -284,7 +285,7 @@ S.append(tbl([
     ["½{T, T′}; signature (3,3)", "split form", "The anticommutator as a bilinear form on the c<sub>i</sub>, c<sub>i</sub>†: three directions square to +1 (ê<sub>i</sub>), three to −1 (ē<sub>i</sub>), in every orthogonal basis (Sylvester).", "Rem 7.5"],
     ["Spin<super>+</super>(3,3) ≅ SL(4,ℝ)", "spin group, identity component", "The connected part of the spin group of that form. It acts on the even and odd parts of Λ(ℝ<super>K</super>), 4 dimensions each.", "Rem 7.5"],
     ["Λ²ℝ⁴; Klein correspondence", "two-forms on ℝ⁴", "A 6-dimensional space with the wedge pairing Λ² × Λ² → Λ⁴ℝ⁴ ≅ ℝ, of signature (3,3). SL(4,ℝ) preserves it, which is why SL(4,ℝ) is Spin<super>+</super>(3,3).", "Rem 7.5"],
-    ["Λ[Φ], 𝔫<sub>Φ</sub>", "exterior face ring; ideal of non-faces", "For a simplicial complex Φ: the exterior algebra with the blades of non-faces set to zero; 𝔫<sub>Φ</sub> is the ideal they span.", "Rem 7.4"],
+    ["Λ[Φ], I<sub>Φ</sub>", "exterior face ring; ideal of non-faces", "For a simplicial complex Φ: the exterior algebra with the blades of non-faces set to zero; I<sub>Φ</sub> is the ideal they span.", "Rem 7.4"],
 ]))
 
 S.append(P("§8  Two games", "h"))
@@ -310,6 +311,9 @@ S.append(tbl([
     ["ch(i); k<sub>+</sub>, k<sub>−</sub>", "centre charge; numbers of quarks and antiquarks", "ch = 1 for a quark, −1 for an antiquark, in ℤ/N<sub>c</sub>. A singlet exists iff k<sub>+</sub> ≡ k<sub>−</sub> mod N<sub>c</sub>. Minimal neutral clusters: a quark–antiquark pair, N<sub>c</sub> quarks, N<sub>c</sub> antiquarks.", "Prop C.3"],
     ["Davenport constant", "", "Longest minimal zero-sum sequence in a group; for ℤ/N<sub>c</sub> it is N<sub>c</sub>. The colour counterpart of Helly's bound.", "after Prop C.3, Rem C.6"],
     ["symmetric / antisymmetric constraint", "exchange parity", "A slot swap τ acts on a vector x by +1 or −1. Two swaps can share x only with equal signs; pairwise compatible ⇒ all compatible, so never an n-lemma for n ≥ 3.", "Prop C.4"],
+    ["c<sub>12</sub>, c<sub>23</sub>, c<sub>13</sub>", "exchange constraints", "Constraints on the swaps (12), (23), (13) in the example after Prop C.4.", "after Prop C.4"],
+    ["<b>Sys</b>; (K, ℰ)", "set systems", "Objects: a finite K and a family ℰ of its subsets; morphisms f : K → K′ with f(R) ∈ ℰ′ for every R ∈ ℰ.", "Open question, App C"],
+    ["ord(ℒ); Conv<sub>d</sub>, Zs<sub>G</sub>", "order of a class; convex and zero-sum classes", "ord is the largest |K| of a critical member of the class ℒ. Conv<sub>d</sub>: from convex acceptance sets in ℝ<super>d</super>, ord = d + 1. Zs<sub>G</sub>: zero-sum families in G, ord = D(G).", "Open question, App C"],
     ["Ψ<sub>•j</sub>; det G", "column j; squared volume", "det(ΨΨ†) = |det Ψ|² = 6|⟨ε̂|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|². Rank G is not particle number.", "Prop C.5"],
 ]))
 
@@ -342,7 +346,7 @@ S.append(tbl([
     ["lower_order_blind, ringσ, ring_isNLemma_iff, achievable_iff_nerve, helly_nlemma_bound, halfσ_isNLemmaOf", "", "Prop 2.12, Prop 2.13 (ringσ υ is σ; agents are Fin n, bits ZMod 2), Lemma 2.15 ({x | i ∈ σ x} is Acc<sub>i</sub>), Thm 2.16 (halfσ d: agents Option (Fin d), none is the sum constraint; n = d + 1).", "Agents.lean"],
     ["σGame, uConf, pay, T", "", "Def 2.3, Def 8.2, Def 8.1 (pay is u<sub>i</sub>; T is the Lean name of Table 4, unrelated to t).", "Games.lean"],
     ["Gen, step, P, t01, t12", "", "Def 5.2. Lean writes P for pre, and t01, t12 for the swaps (12), (23); indices start at 0. Lean multiplies maps right to left (the opposite of the paper's w;w′), which changes none of the counts.", "Trilemma.lean, Binary.lean"],
-    ["Pset, Qset", "", "The readings 𝒞 and 𝒰 of Def 4.1.", "Partial.lean"],
+    ["Pset, Qset", "", "The readings <b>C</b> and <b>U</b> of Def 4.1.", "Partial.lean"],
     ["rank_one_diag, weyl_permutes_diag, rhoPlus8_not_psd", "", "Prop 3.8(b), (c), Prop 3.9. 'rho' in the Lean name is the state ω.", "SU3Closure.lean"],
     ["encode, congr_rank, N_congr_invariant, herm2_det, diag_congr_entry", "", "Def 3.11 (G<sub>v</sub>, for |K| = 3), Prop 3.12(a), (b), Prop 3.13(a), (c). diag_congr_entry: (hGh†)<sub>ij</sub> = h<sub>i</sub>h<sub>j</sub>G<sub>ij</sub> for real diagonal h.", "Inertia.lean"],
     ["G3, toSym, card_isometries, stabSub_equiv_S3", "", "B<sub>3</sub> as a group; its embedding in the permutations of the cube; the 48 Hamming isometries; the stabiliser ≅ S<sub>3</sub>.", "Symmetry.lean"],
@@ -351,7 +355,7 @@ S.append(tbl([
     ["bloch_ball, bloch_sphere, bloch_north, bloch_south, bloch_centre, apex_of_trace_zero, boost_dilation", "", "Prop 3.14: ball and sphere at ζ<sub>0</sub> = ½, poles, centre, the apex has no state, the boost multiplies ψ<sub>1</sub>/ψ<sub>2</sub> by e<super>α</super>.", "LinAlg2.lean"],
     ["paper_double_cover, toRestrictedPaper", "", "Prop 3.13(b): SL(2,ℂ) onto SO<super>+</super>(1,3) on the paper's ζ, kernel {±1}. Uses Physlib (PhysLean).", "LorentzCover.lean"],
     ["Stoch n, unitsEquivS3", "", "The monoid of n×n stochastic matrices; its unit group ≅ S<sub>3</sub> for n = 3 (Lemma 4.4).", "StochUnits.lean"],
-    ["Ω r, genMap, genMapP, M r, MP r, Jsetoid, Kset", "", "Table 2: states, total and partial moves, the monoids M<sub>r</sub> and M<sub>r</sub><super>⊥</super>, the relation 𝒥, the minimal ideal. Counts are proved by kernel-checked certificates.", "MonoidCertCore.lean, MonoidCounts_*.lean"],
+    ["Ω r, genMap, genMapP, M r, MP r, Jsetoid, Kset", "", "Table 2: states, total and partial moves, the monoids M<sub>r</sub> and M<sub>r</sub><super>⊥</super>, the relation J, the minimal ideal. Counts are proved by kernel-checked certificates.", "MonoidCertCore.lean, MonoidCounts_*.lean"],
     ["thetaP, yR, delta, ξ fields", "", "Prop 5.9: the closed-form flows, the ordering advantage adv<sub>i</sub>, the Lie bracket.", "Flows.lean"],
     ["F, projT, tcone, IsSol, Ysol, T", "", "Prop 5.8, Model II: the projected field, the tangent cone, a solution, the explicit solution, the first hitting time t<sub>*</sub> of the face.", "FlowsModelII.lean"],
     ["GenFunctor, E γ", "", "Prop 6.5: a would-be same-name functor (shown impossible); the submonoid Pair<sub>γ</sub> of same-name pairs, |Pair<sub>γ</sub>| − |M̃| = 87.", "Clash.lean, ClashCount.lean"],

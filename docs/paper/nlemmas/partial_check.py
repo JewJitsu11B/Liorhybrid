@@ -1,4 +1,4 @@
-"""Exact max-min values and maximal elements of the readings C, U, M (sympy/scipy)."""
+"""Numerical check (floating-point LP and a 1/20 grid) of the max-min values and maximal elements of the readings C, U, M; the proofs are in the text."""
 import itertools, numpy as np
 from scipy.optimize import linprog
 ok=bad=0

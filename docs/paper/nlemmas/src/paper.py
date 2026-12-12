@@ -61,7 +61,7 @@ st = {
 W = letter[0] - 1.6 * inch
 SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩⊥⊨⋂⋯")
 pdfmetrics.registerFont(TTFont("Ma", "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"))
-MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫ℛ𝔱")  # script and fraktur letters (FreeSerif)
+MATH_ONLY = set("ℳℛℰℒℬ")  # script and fraktur letters (FreeSerif)
 def fx(t):
     return "".join(f'<font name="Sa">{c}</font>' if c in SANS_ONLY else
                    f'<font name="Ma">{c}</font>' if c in MATH_ONLY else c for c in t)
@@ -126,19 +126,19 @@ S.append(P("<b>Abstract.</b> Let X be a set of alternatives, K a set of n ≥ 2 
            "with a fully satisfiable situation on every group of fewer than n agents, so for n ≥ 3 its achievable family is "
            "not the clique complex of any graph. It can nevertheless arise from pairwise constraints: a ring of agents, each "
            "constraining only its relation to the next, is an n-lemma exactly when the ring is frustrated in the spin-glass "
-           "sense. When outcomes form a real vector space E and each agent accepts a convex set, Helly's theorem gives "
-           "n ≤ dim E + 1, and the bound is attained; without convexity no bound holds, even on a line. Our running instance "
+           "sense. When outcomes form a finite-dimensional real vector space E and each agent accepts a convex set, Helly's theorem gives "
+           "n ≤ dim E + 1, attained whenever dim E ≥ 1; without convexity no bound holds, even on a line. Our running instance "
            "is a political trilemma with three alternatives, whose factual premises we take as given; two symmetric games "
            "whose efficient and maximin strategies differ supply dilemmas of a second kind. For the trilemma we compare five "
            "kinds of structure on the Boolean cube {0,1}<super>3</super> of satisfaction vectors. (i) Its exact symmetry group "
-           "is S<sub>3</sub>; SO(3) and SU(3) act only after an encoding that the data do not supply, and on a carrier "
-           "closure SU(3) acts but only its Weyl group S<sub>3</sub> survives on the observable weights. (ii) Under all "
-           "invertible congruences the deficit number is the positive index of inertia of the closure; for dilemmas the "
-           "closures fill the Minkowski light cone, whose trace-one slice is the Bloch ball. (iii) Partial satisfaction admits "
+           "is S<sub>3</sub>; SO(3) and SU(3) act only after an encoding that the data do not supply, and on Hermitian "
+           "lifts ΨΨ† SU(3) acts, but only its Weyl group S<sub>3</sub> preserves the diagonal (Born) weights. (ii) Under all "
+           "invertible congruences the number of unsatisfied desiderata is the positive index of inertia of the lift; for dilemmas the "
+           "lifts fill the Minkowski light cone, whose trace-one slice is the Bloch ball. (iii) Partial satisfaction admits "
            "inequivalent readings with different maximal elements. (iv) Irreversible moves generate transformation monoids "
            "whose group of units is S<sub>3</sub>, and the categories of reachable states separate the one-state from the "
-           "two-state system only through a precondition. (v) On the exterior algebra Λ(ℝ<super>K</super>) the invertible "
-           "bit flips are sums of two nilpotent, one-way operators. Definitions and most results are formalised in Lean 4 "
+           "two-state system only through whether one move must precede the others. (v) On the exterior algebra Λ(ℝ<super>K</super>) the invertible "
+           "bit flips are sums of two nilpotent, one-way operators. The definitions and every result tagged [Lean] (listed in Appendix A) are formalised in Lean 4 "
            "with Mathlib; the remainder are proved in the text or computed, and each statement is labelled accordingly.", "abs"))
 
 # ============================================================ table of contents
@@ -169,20 +169,20 @@ S.append(P("Contributions.", "h2"))
 S += li([
     "Definition 2.2 of an n-lemma, in which n is a parameter, together with Lemma 2.5 (three equivalent forms), "
     "Corollary 2.6 (deficits), Proposition 2.8 (adding a fully satisfying alternative destroys the n-lemma) and "
-    "Proposition 2.10 (the tensor product of an n-lemma with any triple whose desiderata set is nonempty is not critically "
+    "Proposition 2.10 (the tensor product of a triple whose desiderata set is nonempty with a critically infeasible triple, such as an n-lemma, is not critically "
     "infeasible; in particular an n-lemma ⊗ n′-lemma is never an (n+n′)-lemma).",
     "Section 2.1, n agents: an n-lemma agrees with a fully satisfiable situation on every group of fewer than n "
     "agents (Proposition 2.12), so for n ≥ 3 its achievable family is not the clique complex of any graph; a ring of n agents, "
     "each constraining only its relation to the next, is an n-lemma iff its twists have odd sum, which is a frustrated "
     "plaquette (Proposition 2.13); and when outcomes form a real vector space E and each agent accepts a convex set, "
-    "Helly's theorem gives n ≤ dim E + 1, with equality attained (Theorem 2.16).",
+    "Helly's theorem gives n ≤ dim E + 1, with equality attained for every dim E ≥ 1 (Theorem 2.16).",
     "Definition 2.3 of a strategic dilemma for finite symmetric two-player games, and the classification of the "
     "conformity game and the weakest-link game as 2-lemmas (Proposition 8.3). The weakest-link game has three "
     "strategies but is not a trilemma.",
     "For the poster's trilemma encoded on {0,1}<super>3</super>: its symmetry group within the hyperoctahedral group "
     "is S<sub>3</sub> (Proposition 3.3), and continuous encodings via SO(3) or SU(3) require an extra moment-map "
     "step under which neither group acts on the target (Proposition 3.5). Lifted to a carrier closure ΨΨ†, SU(3) acts, "
-    "but on the observable Born weights only its Weyl group S<sub>3</sub> survives (Proposition 3.8). Under all invertible congruences, Sylvester's law of inertia makes the deficit number the positive index of inertia of the closure (Proposition 3.12); for dilemmas the closures fill the Minkowski light cone, with the rows null and boosts acting on Born weights as shifts of log-odds (Proposition 3.13); the trace-one slice is the Bloch ball, with the two rows at its poles and the resolved state outside it (Proposition 3.14).",
+    "but on the observable Born weights only its Weyl group S<sub>3</sub> survives (Proposition 3.8). Under all invertible congruences, Sylvester's law of inertia makes the deficit number the positive index of inertia of the closure (Proposition 3.12); for dilemmas the closures fill the Minkowski light cone, with the rows null and boosts acting on Born weights as shifts of log-odds (Proposition 3.13); the trace-one slice is the Bloch ball, with the two rows at its poles and the resolved two-state closure, the apex G = 0 of the cone, has no state (Proposition 3.14).",
     "Three readings of partial satisfaction, with their maximal elements and max-min values (Proposition 4.2), and "
     "the fact that the only stochastic matrices with stochastic inverse are permutations (Lemma 4.4).",
     "Transformation monoids of irreversible moves with unit group S<sub>3</sub> (Theorem 5.4), an exact formula for "
@@ -246,7 +246,7 @@ S.append(P("The problem the data pose is: <i>decide whether K ∈ F<sub>σ</sub>
 S.append(env("Definition", "2.3", "A <i>finite symmetric two-player game</i> is a finite nonempty set A of strategies "
              "with a payoff function u : A × A → ℤ; the row player playing a against b receives u(a, b), the column "
              "player receives u(b, a). Put K = {eff, safe} and define σ<sub>u</sub> : A → 2<super>K</super> by: "
-             "eff ∈ σ<sub>u</sub>(a) iff u(c, a) ≤ u(a, a) for all c ∈ A (so (a, a) is a Nash equilibrium) and "
+             "eff ∈ σ<sub>u</sub>(a) iff u(c, a) ≤ u(a, a) for all c ∈ A (so (a, a) is a symmetric pure-strategy Nash equilibrium) and "
              "u(a, a) ≥ u(b, b) for every b with the same property; safe ∈ σ<sub>u</sub>(a) iff "
              "min<sub>b</sub> u(a, b) ≥ min<sub>b</sub> u(c, b) for all c ∈ A (a is a pure maximin strategy). "
              "The game is a <i>strategic dilemma</i> if (A, K, σ<sub>u</sub>) is a 2-lemma.", "strategic dilemma",
@@ -255,13 +255,13 @@ S.append(env("Definition", "2.3", "A <i>finite symmetric two-player game</i> is 
 S.append(env("Example", "2.4", "(The poster.) K = {S, D, H} and X = {minority rule, non-democracy, expulsion} with "
              "σ(minority rule) = {D, H}, σ(non-democracy) = {S, H}, σ(expulsion) = {S, D}. This is a 3-lemma. "
              "Adjoining a fourth alternative, two states, with σ(two states) = K, gives data that are not an n-lemma.",
-             tag=f"Lean: {M('poster_trilemma')}, {M('two_state_resolves')}"))
+             tag=f"Lean: {M('poster_trilemma')}, {M('two_state_resolves')} (n = 3), {M('resolved_of_top')} (every n)"))
 
 S.append(env("Lemma", "2.5", "For finite X, K with |K| ≥ 1 the following are equivalent: "
              "(a) critical infeasibility; (b) F<sub>σ</sub> = 2<super>K</super> ∖ {K}, i.e. F<sub>σ</sub>, viewed as an abstract "
              "simplicial complex on vertex set K, is the boundary ∂Δ<sub>K</sub> of the full simplex; (c) σ(x) ≠ K for "
              "every x, and every coatom K ∖ {i} equals σ(x) for some x. In particular, under (a) the ⊆-maximal "
-             "elements of σ(X) are exactly the n coatoms K ∖ {i}.",
+             "elements of σ(X) are exactly the |K| coatoms K ∖ {i}, i ∈ K.",
              tag=f"Lean: {M('isNLemma_iff_family')}, {M('isNLemma_iff_coatoms')}, {M('under_coatom')}, {M('coatom_attained')}"))
 S.append(proof("(a)⇒(b): K ∉ F<sub>σ</sub> by (ii). If J ≠ K pick i ∉ J; then J ⊆ K ∖ {i} ∈ F<sub>σ</sub>, and "
                "F<sub>σ</sub> is down-closed. (b)⇒(a) is immediate. (a)⇒(c): by (iii), K ∖ {i} ⊆ σ(x) for some x, "
@@ -287,7 +287,7 @@ S.append(env("Corollary", "2.6", "In an n-lemma every alternative has a nonempty
              "each i ∈ K some alternative has deficit exactly {i}.",
              tag=f"Lean: {M('deficit_nonempty')}, {M('deficit_eq_singleton')}"))
 S.append(env("Remark", "2.7", "Section 3 encodes σ(x) as a vector in {0,1}<super>K</super>; Corollary 2.6 then says "
-             "that every alternative has deficit number N ≥ 1 and that each of the three basis deficits occurs."))
+             "that the vector v of every alternative has deficit number N(v) = |K| − Σ<sub>i</sub> v<sub>i</sub> ≥ 1, and that each of the |K| vectors with exactly one zero coordinate occurs."))
 S.append(env("Proposition", "2.8", "If σ(x) = K for some x ∈ X, then (X, K, σ) is not an n-lemma for any n.",
              tag=f"Lean: {M('resolved_of_top')}"))
 S.append(P("Proposition 2.8 is the negation of condition (ii), recorded because of its reading: an n-lemma cannot be "
@@ -326,9 +326,9 @@ S.append(env("Proposition", "2.12", "Let (X, K, σ) be an n-lemma and (X′, K, 
 S.append(proof("If J ≠ K then J ∈ F<sub>σ</sub> by Lemma 2.5(b), and J ⊆ K ∈ F<sub>σ′</sub>, so J ∈ F<sub>σ′</sub>."))
 S.append(P("So no statistic that looks only at groups of fewer than n agents can tell an n-lemma from a situation in "
            "which everyone can be satisfied: the pairwise compatibility graph, the list of achievable triples, and so on "
-           "up to order n − 1, all coincide. For n ≥ 3 the compatibility graph of an n-lemma is the complete graph on K. "
-           "Its clique complex, the largest simplicial complex with that graph as its edges, is the full simplex "
-           "Δ<sub>K</sub>, which contains K; hence F<sub>σ</sub> is not the clique complex of any graph. A model that "
+           "up to order n − 1, all coincide. If F<sub>σ</sub> were the clique complex of a graph G, then G would be the 1-skeleton of F<sub>σ</sub>. "
+           "For n ≥ 3 that is the complete graph on K, since every singleton and every pair lies in F<sub>σ</sub>; its clique complex is "
+           "Δ<sub>K</sub> ∋ K ∉ F<sub>σ</sub>. Hence for n ≥ 3, F<sub>σ</sub> is not the clique complex of any graph (for n = 2 it is that of the edgeless graph). A model that "
            "records pairwise interactions and fills in every clique cannot represent an n-lemma. This is the gap between "
            "a graph and a hypergraph or simplicial complex that the higher-order network literature addresses [7], "
            "[8]; in its language an n-lemma is a hollow (n − 1)-simplex, a group interaction missing from a group all "
@@ -346,7 +346,7 @@ S.append(proof("If x satisfies every agent, summing x<sub>i+1</sub> = x<sub>i</s
                "agents 0, …, n − 2 by construction, and agent n − 1 because x<sub>0</sub> = 0 = x<sub>n−1</sub> + "
                "υ<sub>n−1</sub>. If Σ υ<sub>i</sub> = 1, replacing υ<sub>j</sub> by υ<sub>j</sub> + 1 gives twists with sum 0; "
                "an outcome that satisfies every agent for the new twists satisfies every agent other than j for the old ones. "
-               "So K ∉ F<sub>σ</sub> and K ∖ {j} ∈ F<sub>σ</sub> for every j."))
+               "So K ∉ F<sub>σ</sub> and K ∖ {j} ∈ F<sub>σ</sub> for every j. Conversely, an n-lemma has K ∉ F<sub>σ</sub>, so Σ υ<sub>i</sub> ≠ 0 by the first part, i.e. Σ υ<sub>i</sub> = 1."))
 S.append(P("Every constraint in Proposition 2.13 involves two agents, yet by Proposition 2.12 the obstruction is invisible "
            "to every group of n − 1 of them. In physical language, write each bit as a sign (−1)<super>x<sub>i</sub></super> ∈ "
            "{±1}: agent i is satisfied iff (−1)<super>x<sub>i</sub></super>(−1)<super>x<sub>i+1</sub></super> = (−1)<super>υ<sub>i</sub></super>, and "
@@ -374,9 +374,9 @@ S.append(env("Theorem", "2.16", "(Helly's bound.) Let E be a finite-dimensional 
              "(1 ≤ i ≤ n − 1) and Acc<sub>n</sub> = {x : x<sub>1</sub> + ⋯ + x<sub>n−1</sub> ≤ n − 2} form an n-lemma in "
              "E = ℝ<super>n−1</super>.",
              tag=f"Lean: {M('helly_nlemma_bound')} (from Mathlib's {M('Convex.helly_theorem′')}); {M('halfσ_isNLemmaOf')}, "
-                 f"{M('halfσ_convex')}, {M('finrank_halfspace')} (Lean's dimension parameter is n − 1); {M('agents_check.py')} (exact, random half-planes)"))
-S.append(proof("(a) Helly's theorem [10] states that if finitely many convex subsets of E are such that every dim E + 1 "
-               "of them have a common point, then all of them do. Suppose n ≥ dim E + 2. Every subfamily of at most dim E + 1 "
+                 f"{M('halfσ_convex')}, {M('finrank_halfspace')} (Lean's dimension parameter is n − 1); numerical: {M('agents_check.py')} (exact arithmetic on random half-line and half-plane families; evidence only)"))
+S.append(proof("(a) Helly's theorem [10] states that if finitely many convex subsets of E are such that every subfamily of at most dim E + 1 "
+               "of them has a common point, then all of them do. Suppose n ≥ dim E + 2. Every subfamily of at most dim E + 1 "
                "acceptance sets omits some agent, so it has a common point by Proposition 2.12 and Lemma 2.15. By Helly's "
                "theorem all n acceptance sets meet, so K ∈ F<sub>σ</sub>, contradicting (ii). (b) The point (1, …, 1) "
                "satisfies agents 1, …, n − 1; the point with x<sub>j</sub> = 0 and all other coordinates 1 satisfies every "
@@ -387,10 +387,17 @@ S.append(P("Theorem 2.16 is a statement about compromise. If outcomes can be mix
            "compromise. On a single left–right axis, where acceptance sets are intervals, the only n-lemmas are dilemmas: "
            "three intervals that meet pairwise have a common point. Equivalently (the contrapositive), an n-lemma among n agents "
            "whose outcomes form a space of dimension at most n − 2 must involve an acceptance set that is not convex. "
-           "Convexity is essential here: without it there is no bound even on a line (Q4 in Section 9). Two analogies, not "
+           "Convexity is essential here: without it there is no bound even on a line (Example 2.17). Two analogies, not "
            "consequences of Theorem 2.16: in Remark 2.14 the convex relaxation of the ring is resolved by a common point, and "
            "in Section 4 the reading of partial satisfaction that preserves the poster's slogan is the one whose feasible set "
            "is not convex (Proposition 4.2(c))."))
+S.append(env("Example", "2.17", "(No bound without convexity.) Let n ≥ 2, E = ℝ, Acc<sub>1</sub> = [1.6, ∞), "
+             "Acc<sub>k</sub> = (−∞, k − 0.6] ∪ [k + 0.6, ∞) for 1 &lt; k &lt; n, and Acc<sub>n</sub> = (−∞, n − 0.6]. Then "
+             "(ℝ, K, σ) is an n-lemma, each Acc<sub>i</sub> being a union of at most two intervals.",
+             tag=f"Computation: {M('agents_check.py')}, n ≤ 8"))
+S.append(proof("The complements (−∞, 1.6), (k − 0.6, k + 0.6) for 1 &lt; k &lt; n, and (n − 0.6, ∞) are open intervals, "
+               "and consecutive ones overlap, so together they cover ℝ; hence the Acc<sub>i</sub> have no common point. The "
+               "point j lies only in the j-th complement, so j ∈ Acc<sub>i</sub> for every i ≠ j."))
 S.append(eli('many agents, one impossibility', "Three friends choosing a restaurant: any two of them can agree on somewhere, but all three cannot. Proposition 2.12 says you cannot detect this by asking pairs, because every pair is happy. Proposition 2.13 is a party puzzle: seat people round a table, each wanting to wear a different colour from the person on their right, with only two colours available. With an even number of people it works; with an odd number it fails, yet it works as soon as any one person stops caring. Physicists call this frustration. Helly's theorem adds the geometric side: if choices can be blended and everyone's acceptable blends form a region without dents, then a three-way deadlock needs at least two independent issues to disagree about; on a single left–right scale, if every two people can agree, all three can."))
 S.append(P("3  The cube encoding and its symmetries", "h1"))
 S.append(P("Sections 3 to 7 mainly study a single trilemma, the poster's (Proposition 3.13 on dilemmas and Proposition 7.2 "
@@ -440,7 +447,7 @@ S.append(env("Proposition", "3.5", "Let μ(ψ) = (|ψ<sub>1</sub>|², |ψ<sub>2<
              "spheres S² ⊂ ℝ³ and S⁵ ⊂ ℂ³ onto the simplex Δ² of nonnegative vectors in ℝ<super>3</super> with coordinate sum 1; "
              "μ(ψ) = μ(ψ′) iff each coordinate of ψ′ is the corresponding coordinate of ψ times a complex number of modulus 1 "
              "(times ±1 on S²). Δ² is the moment polytope of the "
-             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [11], after identifying 𝔱* with the plane Σd<sub>i</sub> = 1 by an affine map, and subtraction from (1,1,1) identifies it with the triangle "
+             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [11], after identifying the dual of the Lie algebra of the torus with the plane Σd<sub>i</sub> = 1 by an affine map, and subtraction from (1,1,1) identifies it with the triangle "
              "v<sub>1</sub>+v<sub>2</sub>+v<sub>3</sub> = 2. Neither SO(3) nor SU(3) acts on Δ² compatibly with μ. "
              "Under the linear encoding ψ ↦ ψ instead, the orbit SO(3)·e<sub>1</sub> meets Δ² only in "
              "{e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>}.", tag=f"Lean: {M('mu_image_sphereC')}, {M('muR_image_sphereR')}, {M('mu_eq_iff')}, {M('muR_eq_iff')}, {M('muP_range')}, {M('muP_torus_invariant')}, {M('one_sub_bijOn_face')}, {M('no_equivariant_action_SO3')}, {M('no_equivariant_action_SU3')}, {M('SO3_orbit_e1_meets_simplex')}; the symplectic notion of moment polytope is from [11]; {M('linalg_check.py')}"))
@@ -494,7 +501,7 @@ S.append(fig("m_gellmann", W, "The eight Gell-Mann matrices: six off-diagonal ge
 S.append(env("Remark", "3.10", "Proposition 3.8 locates the trilemma inside the SU(3) picture without assuming more than the "
              "data give. SU(3) acts on carriers and closures; on the Born weights, which are what the poster's table records, "
              "only the Weyl group S<sub>3</sub> acts (Proposition 3.8(c)), and that is the symmetry group of Proposition 3.3. The SU(3)-fixed "
-             "state I/3 has Born weights (⅓, ⅓, ⅓), which subtraction from (1,1,1) (Proposition 3.5) sends to the barycentre (⅔, ⅔, ⅔), the symmetric compromise of reading 𝒞 in Section 4. Since SU(3) preserves tr G, it moves "
+             "state I/3 has Born weights (⅓, ⅓, ⅓), which subtraction from (1,1,1) (Proposition 3.5) sends to the barycentre (⅔, ⅔, ⅔), the symmetric compromise of reading <b>C</b> in Section 4. Since SU(3) preserves tr G, it moves "
              "the deficit around without reducing it; making the total deficit vanish requires Ψ → 0, which no group element does."))
 S.append(eli("quantum version of the trilemma",
   "In quantum mechanics a source Ψ produces a state ΨΨ†, and the probabilities you can observe sit on its diagonal "
@@ -569,7 +576,7 @@ S.append(eli("the Bloch ball",
   "is how a moving observer sees the sky: the directions of incoming light rays form a sphere, and a Lorentz boost moves them "
   "around it in the same way."))
 S.append(env("Remark", "3.15", "Proposition 3.12 identifies the deficit number with the positive index of inertia of the "
-             "closure. A resolution step set<sub>i</sub> (Definition 5.2) with v<sub>i</sub> = 0 lowers N, so by Proposition 3.12(b) it is not induced by any "
+             "closure. A resolution step set<sub>i</sub> (Definition 5.2) with v<sub>i</sub> = 0 that is not blocked lowers N, so by Proposition 3.12(b) it is not induced by any "
              "invertible congruence on closures and needs a non-invertible map, such as a coordinate projection. This parallels Theorem 5.4, where the only invertible moves are the relabellings, "
              "although the two statements concern different models. Unlike SU(3), GL(3,ℂ) does not preserve tr G, so the size of "
              "the deficit is not a congruence invariant; only its rank is. For |K| = 3 the determinant on Herm(3) is a homogeneous "
@@ -600,28 +607,28 @@ S.append(P("4  Partial satisfaction", "h1"))
 S.append(P("Allow each desideratum to be satisfied to a degree z<sub>i</sub> ∈ [0,1]. The binary data do not determine "
            "what the one-state constraint becomes. We compare three readings."))
 S.append(env("Definition", "4.1", "Order [0,1]<super>3</super> componentwise, with join z ∨ z′ the componentwise maximum. Let "
-             "𝒞 = {z : z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2} (<i>budget</i> reading); 𝒰 = {z : min<sub>i</sub> "
+             "<b>C</b> = {z : z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2} (<i>budget</i> reading); <b>U</b> = {z : min<sub>i</sub> "
              "z<sub>i</sub> = 0} (<i>sacrifice</i> reading); ℳ = {z ∈ [0,1]² × {0,1} : z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> "
-             "≤ 2} (<i>mixed</i> reading: H stays binary). For 𝒴 ⊆ [0,1]<super>3</super> write val(𝒴) = sup<sub>z∈𝒴</sub> min<sub>i</sub> z<sub>i</sub>.",
-             tag=f"Lean: {M('Pset')} = 𝒞, {M('Qset')} = 𝒰"))
-S.append(env("Proposition", "4.2", "(a) 𝒰 ⊊ 𝒞, and 𝒞 and 𝒰 are down-closed; hence z, z′ have an upper bound in 𝒴 ∈ {𝒞, 𝒰} "
-             "iff z ∨ z′ ∈ 𝒴. (b) The maximal elements of 𝒞 are the points with z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> = 2, "
-             "including the barycentre (⅔, ⅔, ⅔); those of 𝒰 are exactly ρ<sub>1</sub>, ρ<sub>2</sub>, ρ<sub>3</sub>; those "
-             "of ℳ are {z : z<sub>1</sub> + z<sub>2</sub> = 1, z<sub>3</sub> = 1} ∪ {(1,1,0)}. (c) (½, ½, 0) and (0, ½, ½) have a join in 𝒞 but no upper bound "
-             "in 𝒰; 𝒰 is not convex. (d) val(𝒞) = ⅔, val(𝒰) = 0, val(ℳ) = ½ (attained at (½, ½, 1)). (e) (1,1,1) lies in "
-             "none of 𝒞, 𝒰, ℳ.",
+             "≤ 2} (<i>mixed</i> reading: H stays binary). For <b>Y</b> ⊆ [0,1]<super>3</super> write val(<b>Y</b>) = sup<sub>z∈<b>Y</b></sub> min<sub>i</sub> z<sub>i</sub>.",
+             tag=f"Lean: {M('Pset')} = <b>C</b>, {M('Qset')} = <b>U</b>"))
+S.append(env("Proposition", "4.2", "(a) <b>U</b> ⊊ <b>C</b>, and <b>C</b> and <b>U</b> are down-closed; hence z, z′ have an upper bound in <b>Y</b> ∈ {<b>C</b>, <b>U</b>} "
+             "iff z ∨ z′ ∈ <b>Y</b>. (b) The maximal elements of <b>C</b> are the points with z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> = 2, "
+             "including the barycentre (⅔, ⅔, ⅔); those of <b>U</b> are exactly ρ<sub>1</sub>, ρ<sub>2</sub>, ρ<sub>3</sub>; those "
+             "of ℳ are {z : z<sub>1</sub> + z<sub>2</sub> = 1, z<sub>3</sub> = 1} ∪ {(1,1,0)}. (c) (½, ½, 0) and (0, ½, ½) have a join in <b>C</b> but no upper bound "
+             "in <b>U</b>; <b>U</b> is not convex. (d) val(<b>C</b>) = ⅔, val(<b>U</b>) = 0, val(ℳ) = ½ (attained at (½, ½, 1)). (e) (1,1,1) lies in "
+             "none of <b>C</b>, <b>U</b>, ℳ.",
              tag=f"Lean (a–c): {M('P_down')}, {M('Q_down')}, {M('bary_not_in_Q')}, {M('join_iff')}, {M('P_maximal_iff')}, {M('bary_maximal')}, {M('Q_maximal_iff')}, "
-                 f"{M('join_P_not_Q')}, {M('Q_not_convex')}; (b) for ℳ, (d), (e) and 𝒰 ⊆ 𝒞: proof below; numerical: "
+                 f"{M('join_P_not_Q')}, {M('Q_not_convex')}; (b) for ℳ, (d), (e) and <b>U</b> ⊆ <b>C</b>: proof below; numerical: "
                  f"{M('partial_check.py')}"))
-S.append(proof("If min<sub>i</sub> z<sub>i</sub> = 0 then z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2, so 𝒰 ⊆ 𝒞; (1,1,1) has coordinate sum 3 &gt; 2 and minimum 1, which gives (e). For ℳ: if z<sub>3</sub> = 1 then z<sub>1</sub>+z<sub>2</sub> ≤ 1, with maximal points on z<sub>1</sub>+z<sub>2</sub> = 1; "
+S.append(proof("If min<sub>i</sub> z<sub>i</sub> = 0 then z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2, so <b>U</b> ⊆ <b>C</b>; (1,1,1) has coordinate sum 3 &gt; 2 and minimum 1, which gives (e). For ℳ: if z<sub>3</sub> = 1 then z<sub>1</sub>+z<sub>2</sub> ≤ 1, with maximal points on z<sub>1</sub>+z<sub>2</sub> = 1; "
                "if z<sub>3</sub> = 0 the unique maximal point is (1,1,0), which is incomparable with every point having "
-               "z<sub>3</sub> = 1 and z<sub>1</sub> + z<sub>2</sub> = 1. val: on 𝒞, 3·min<sub>i</sub> z<sub>i</sub> ≤ z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2 gives ⅔, "
+               "z<sub>3</sub> = 1 and z<sub>1</sub> + z<sub>2</sub> = 1. val: on <b>C</b>, 3·min<sub>i</sub> z<sub>i</sub> ≤ z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2 gives ⅔, "
                "attained at the barycentre; on ℳ with z<sub>3</sub> = 1, 2·min(z<sub>1</sub>, z<sub>2</sub>) ≤ z<sub>1</sub>+z<sub>2</sub> ≤ 1, and with "
                "z<sub>3</sub> = 0 the minimum is 0."))
-S.append(fig("f_extensions", W, "Left: the slice z<sub>H</sub> = 1 of 𝒞 (shaded) and of 𝒰 (axes). Right: val of each reading."))
-S.append(eli('budget versus triage', 'Splitting a fixed budget among three departments lets everyone get two-thirds of what they wanted (reading 𝒞). Triage, where someone must get nothing, does not (reading 𝒰). Both readings agree when everything is all-or-nothing and disagree as soon as partial success counts. Which one models a given situation depends on whether each goal has a threshold below which it is simply lost.'))
+S.append(fig("f_extensions", W, "Left: the slice z<sub>H</sub> = 1 of <b>C</b> (shaded) and of <b>U</b> (axes). Right: val of each reading."))
+S.append(eli('budget versus triage', 'Splitting a fixed budget among three departments lets everyone get two-thirds of what they wanted (reading <b>C</b>). Triage, where someone must get nothing, does not (reading <b>U</b>). Both readings agree when everything is all-or-nothing and disagree as soon as partial success counts. Which one models a given situation depends on whether each goal has a threshold below which it is simply lost.'))
 S.append(env("Remark", "4.3", "The poster's slogan that every one-state path sacrifices at least one desideratum is the "
-             "reading 𝒰. Under 𝒞 the barycentre is a maximal, symmetric compromise. The data do not decide between "
+             "reading <b>U</b>. Under <b>C</b> the barycentre is a maximal, symmetric compromise. The data do not decide between "
              "the readings; that depends on whether each desideratum has a threshold below which it counts as lost."))
 S.append(env("Lemma", "4.4", "If W ≥ 0 is a column-stochastic 3×3 matrix and W<super>−1</super> ≥ 0, then W is a permutation "
              "matrix. Consequently, if Q ≠ 0 is a Markov generator (off-diagonal entries ≥ 0, columns summing to 0) and "
@@ -652,16 +659,16 @@ S.append(env("Definition", "5.2", "The <i>moves</i> on Ω<sub>s</sub> are: clr<s
              "(sacrifice i); pre(v, g) = (v, 0) (meet the precondition); τ(v, g) = (v∘τ<super>−1</super>, g) for τ ∈ S<sub>3</sub>, "
              "generated by (12) and (23); and set<sub>i</sub>(v, g) = (v[i ↦ 1], g) (resolve i) provided (γ = ignored or "
              "g = 0) and the result lies in Ω<sub>s</sub>. Otherwise set<sub>i</sub> is <i>blocked</i>. Words compose left to "
-             "right: (w;w′)(o) = w′(w(o)).", tag=f"Lean: {M('Gen')}, {M('step')}; Lean writes {M('P')} for pre and {M('t01')}, {M('t12')}, and multiplies maps right to left, so its M<sub>r</sub> is the opposite monoid, which has the same order, idempotents and 𝒥-classes"))
+             "right: (w;w′)(o) = w′(w(o)).", tag=f"Lean: {M('Gen')}, {M('step')}; Lean writes {M('P')} for pre and {M('t01')}, {M('t12')}, and multiplies maps right to left, so its M<sub>r</sub> is the opposite monoid, which has the same order, idempotents and J-classes"))
 S.append(env("Definition", "5.3", "M<sub>r</sub> is the monoid of total self-maps of Ω<sub>s</sub> generated by the moves, a "
              "blocked set<sub>i</sub> acting as the identity; M<sub>r</sub><super>⊥</super> is the monoid of partial self-maps, "
-             "a blocked set<sub>i</sub> being undefined. In a monoid M, Green's relation 𝒥 is w 𝒥 w′ iff MwM = Mw′M [15], with 𝒥-classes its classes; the "
-             "<i>minimal ideal</i> is the least nonempty two-sided ideal, a single 𝒥-class.", tag=f"Lean: {M('step_feas')} (Ω<sub>s</sub> is invariant), {M('minimal_ideal_single_J')}, {M('Kset_Jclass')}"))
+             "a blocked set<sub>i</sub> being undefined. In a monoid M, Green's relation J is w J w′ iff MwM = Mw′M [15], with J-classes its classes; the "
+             "<i>minimal ideal</i> is the least nonempty two-sided ideal, a single J-class.", tag=f"Lean: {M('step_feas')} (Ω<sub>s</sub> is invariant), {M('minimal_ideal_single_J')}, {M('Kset_Jclass')}"))
 S.append(eli('one-way moves', "A group assumes every move can be undone. Many real moves cannot: an egg cannot be unscrambled, an irreversible chemical reaction does not run backwards, and erasing a computer's memory destroys information (Landauer's principle ties this to heat). Collections of moves that can be composed but not always undone are monoids. Theorem 5.4 says that the only undoable moves here are the 6 relabellings."))
-S.append(env("Theorem", "5.4", "In every regime, a word acts injectively on Ω<sub>s</sub> iff it acts as some τ ∈ S<sub>3</sub>; "
+S.append(env("Theorem", "5.4", "In every regime, a word acts on Ω<sub>s</sub> as a total injective map iff it acts as some τ ∈ S<sub>3</sub>; "
              "all six permutations occur and act faithfully. Hence the group of units of M<sub>r</sub> is S<sub>3</sub>.",
              tag=f"Lean: {M('injective_word_is_perm_word')}, {M('units_eq_S3')}, {M('S3_realised')}, {M('act_faithful')} "
-                 f"(Trilemma.lean, total maps); partial maps: {M('binary_check.py')}"))
+                 f"(Trilemma.lean, total maps); partial maps, units only: {M('binary_check.py')}"))
 S.append(env("Proposition", "5.5", "(a) In one-state regimes (1,1,1,g) ∉ Ω<sub>1</sub>; in two-state regimes (1,1,1,0) is "
              "reached from every state by pre;set<sub>1</sub>;set<sub>2</sub>;set<sub>3</sub>. (b) Only pre changes g. "
              "(c) With the guard enforced, along any word starting at a state with g = 1, set<sub>i</sub> acts as the identity "
@@ -680,7 +687,7 @@ S.append(eli('order matters', 'Socks then shoes is not shoes then socks. In the 
 S.append(P("So in the total-map encoding the order of resolution decides which row is reached; this effect depends on "
            "the identity-on-blocked convention and disappears for partial maps."))
 S.append(table([
-    ["Regime r", "|M<sub>r</sub>|", "idempotents", "𝒥-classes", "minimal ideal", "|M<sub>r</sub><super>⊥</super>|"],
+    ["Regime r", "|M<sub>r</sub>|", "idempotents", "J-classes", "minimal ideal", "|M<sub>r</sub><super>⊥</super>|"],
     ["one-state, ignored", "1106", "202", "10", "7 constants onto feasible g = 0 states", "381"],
     ["one-state, enforced", "17063", "1480", "59", "the same 7", "391"],
     ["two-state, ignored", "172", "54", "8", "8 constants onto g = 0 states, incl. (1,1,1,0)", "172"],
@@ -699,7 +706,7 @@ S.append(env("Definition", "5.7", "A continuous state is (z, θ) ∈ [0,1]<super
              "<i>Model II</i> is the projection of κΓy onto the tangent cone of {Σz ≤ 2}. Deficit shares are "
              "η<sub>i</sub> = y<sub>i</sub>/Σy.", tag=f"{M('continuous_check.py')}"))
 S.append(env("Proposition", "5.8", "Let Γ ≥ 0 be continuous on [0,∞) (in (b) extend it to t &lt; 0 by Γ(0); only t ≥ 0 enters). (a) In Model I, if y<sub>j</sub>(0) ≠ 0 then "
-             "y<sub>j</sub> never vanishes and the ratios y<sub>i</sub>/y<sub>j</sub> are first integrals, so the shares η are constant along trajectories. "
+             "y<sub>j</sub> never vanishes and the ratios y<sub>i</sub>/y<sub>j</sub> are first integrals, so, since Σy(0) ≥ y<sub>j</sub>(0) &gt; 0 for y(0) ∈ [0,1]<super>3</super>, the shares η are defined and constant along trajectories. "
              "(b) In Model II, suppose Σz(0) ≤ 2 and κ∫<sub>0</sub><super>t</super>Γ → ∞. "
              "A solution (a continuous y on [0,∞) whose right derivative equals the projected field at every t ≥ 0; in general it has a corner where it reaches the face and is not differentiable there) exists, is unique and stays in [0,1]<super>3</super> when it starts there; η is constant until the first time t<sub>*</sub> with "
              "κ∫<sub>0</sub><super>t<sub>*</sub></super>Γ = log Σy(0), the trajectory stays on the face Σz = 2 from then on, and η(t) → (⅓, ⅓, ⅓) as t → ∞. "
@@ -712,7 +719,7 @@ S.append(env("Proposition", "5.9", "(Two-state, guard enforced; initial guard le
              "t<sub>res</sub>, and z<super>res;pre</super> from the reverse order. Then z<sub>i</sub><super>pre;res</super> − z<sub>i</sub><super>res;pre</super> = "
              "y<sub>i</sub>(0)[exp(−κ(1 − θ<sub>0</sub>)t<sub>res</sub>) − exp(−κ(1 − θ<sub>0</sub>e<super>−βt<sub>pre</sub></super>)t<sub>res</sub>)] ≥ 0, with equality iff θ<sub>0</sub>y<sub>i</sub>(0)t<sub>pre</sub>t<sub>res</sub> = 0, "
              "and the difference is κβθ<sub>0</sub>y<sub>i</sub>(0)t<sub>pre</sub>t<sub>res</sub> plus a remainder that is O(‖(t<sub>pre</sub>, t<sub>res</sub>)‖³) as (t<sub>pre</sub>, t<sub>res</sub>) → 0. "
-             "The Lie bracket is [ξ<sub>pre</sub>, ξ<sub>res</sub>] = βκθ(0, y<sub>1</sub>, y<sub>2</sub>, y<sub>3</sub>) in the coordinates (θ, z<sub>1</sub>, z<sub>2</sub>, z<sub>3</sub>), "
+             "The Lie bracket is [ξ<sub>pre</sub>, ξ<sub>res</sub>] = βκθ(0, y<sub>1</sub>, y<sub>2</sub>, y<sub>3</sub>) in the coordinates (θ, z<sub>1</sub>, z<sub>2</sub>, z<sub>3</sub>), with [X, Y] = DY·X − DX·Y (Mathlib's VectorField.lieBracket), "
              "which vanishes when the guard is ignored. Write adv<sub>i</sub> for this difference.",
              tag=f"Lean: {M('PR_of_solutions')}, {M('RP_of_solutions')}, {M('delta_formula')}, {M('delta_nonneg')}, {M('delta_eq_zero_iff')}, "
                  f"{M('delta_isBigO')}, {M('lieBracket_P_R')}, {M('lieBracket_P_Rfree')}; {M('continuous_check.py')} (sympy)"))
@@ -724,7 +731,7 @@ S.append(fig("f_order", W, "Left: the advantage adv<sub>i</sub> of Proposition 5
              "t<sub>pre</sub> at t<sub>res</sub> = 2 for three initial guard levels."))
 S.append(env("Remark", "5.10", "Flows of Lipschitz fields are injective, so Model I and two-state flows lose no information "
              "in finite time; they are irreversible only in that their image shrinks. Model II is not Lipschitz and merges "
-             "states in finite time; for example a point with z<sub>1</sub> = z<sub>2</sub> = z<sub>3</sub> &lt; ⅔ reaches the face at time ln(3(1 − z<sub>1</sub>))/κ when Γ ≡ 1."))
+             "states in finite time: when Γ ≡ 1, every point with z<sub>1</sub> = z<sub>2</sub> = z<sub>3</sub> &lt; ⅔ reaches the face at (⅔, ⅔, ⅔) at time ln(3(1 − z<sub>1</sub>))/κ (Proposition 5.8(b)); on the face the field is z′ = κ(y − (Σy/3)(1,1,1)), which vanishes there, so all these points coincide from the latest of these times on."))
 
 # ============================================================ 6 categories
 S.append(P("6  Categories of moves", "h1"))
@@ -768,7 +775,7 @@ S.append(env("Proposition", "6.5", "No identity-on-objects functor <b>Act</b><su
              "M̃<sub>(2,γ)</sub><super>⊥</super>.", tag=f"Lean: {M('no_gen_functor')}, {M('eq_one_state')}, {M('ne_two_state')}, {M('card_E_sub_card_MP')}; {M('clash.py')}, {M('check_category.py')}"))
 S.append(P("In the computation, let Pair<sub>γ</sub> ⊆ M̃<sub>(1,γ)</sub><super>⊥</super> × M̃<sub>(2,γ)</sub><super>⊥</super> be the submonoid "
            "generated by pairs of same-name generators; Pair<sub>γ</sub> projects onto M̃<sub>(1,γ)</sub><super>⊥</super>, and "
-           "|Pair<sub>γ</sub>| − |M̃<sub>(1,γ)</sub><super>⊥</super>| = 87 for both guard settings. A functor would require this to be 0."))
+           "|Pair<sub>γ</sub>| − |M̃<sub>(1,γ)</sub><super>⊥</super>| = 87 for both guard settings. A monoid homomorphism M̃<sub>(1,γ)</sub><super>⊥</super> → M̃<sub>(2,γ)</sub><super>⊥</super> fixing the generators would require this to be 0. A functor is constrained only by elements defined at some state: 15 of the 87 lie over the empty partial map, which is no morphism of <b>Act</b><sub>(1,γ)</sub>, and the other 72 lie over nonempty elements, so some nonempty element has two images, which already rules out the functor [Computation: clash_split.py]."))
 S.append(env("Proposition", "6.6", "The full subcategory on {g = 0} is reflective in <b>Reach</b><sub>r</sub>, with unit given by pre. "
              "It is not reflective in <b>Act</b><sub>r</sub> with unit pre<sub>o</sub>: for g(o) = 1 every w with g(w(o)) = 0 has the "
              "form w<sub>1</sub>;pre;w<sub>2</sub>, so w;pre = w. Taking w = pre<sub>o</sub>, both id and pre (distinct) satisfy pre<sub>o</sub>;w̄ = pre<sub>o</sub>, "
@@ -783,7 +790,7 @@ S.append(table([
     ["(1,1,1,g) ≅ (1,1,0,g) in <b>Reach</b><sub>r</sub>", "yes", "only for g = 0", "no", "no"],
 ], [1.7 * inch] + [(W - 1.7 * inch) / 4] * 4,
     f"Summary of the category models [Lean: {M('thin_core_two_unguarded')}, {M('thin_core_two_guarded')}, "
-    f"{M('thin_core_one')}, {M('top_iso_row_unguarded')}]. The one-state counts include the singleton classes (1,1,1,g)."))
+    f"{M('thin_core_one')}, {M('top_iso_row_unguarded')}, {M('hom_row_top_empty_one')}, {M('hom_row_top_nonempty_two')}, {M('hom_row_topActive_empty_guarded')}, {M('hom_row_topActive_unguarded')}]. The one-state counts include the singleton classes (1,1,1,g)."))
 S.append(P("Theorem 6.3 and Proposition 6.5 together locate the difference between the two systems. On the thin categories, which "
            "record only reachability, the two-state system adds nothing up to equivalence unless the precondition is "
            "enforced. On the action categories, which record which composite moves are equal, the budget already "
@@ -841,10 +848,10 @@ S.append(env("Remark", "7.4", "The partition of 2<super>K</super> by N = |Z| mat
              "through the vector-space isomorphism Λ(ℝ<super>K</super>) ≅ Cl(3,0), a decomposition of Cl(3,0) that is not an "
              "algebra grading (Cl(3,0) is only ℤ/2-graded and ℤ-filtered). Neither ∪ nor △ is additive in N; △ preserves "
              "N mod 2. For finite-dimensional quadratic spaces Cl(V<sub>1</sub> ⊕ V<sub>2</sub>) ≅ Cl(V<sub>1</sub>) ⊗̂ Cl(V<sub>2</sub>) as ℤ/2-graded algebras "
-             "[12, Ch. I, Sec. 1], and with zero form Λ(V<sub>1</sub> ⊕ V<sub>2</sub>) ≅ ΛV<sub>1</sub> ⊗̂ ΛV<sub>2</sub>. This is the algebraic shadow of Proposition 2.10: "
-             "the exterior face ring Λ[Φ] = Λ/𝔫<sub>Φ</sub> of a simplicial complex Φ, where 𝔫<sub>Φ</sub> = (e<sub>Z</sub> : Z ∉ Φ) is the ideal of non-faces, satisfies "
+             "[18, Ch. I, Sec. 1], and with zero form Λ(V<sub>1</sub> ⊕ V<sub>2</sub>) ≅ ΛV<sub>1</sub> ⊗̂ ΛV<sub>2</sub>. This is the algebraic shadow of Proposition 2.10: "
+             "the exterior face ring Λ[Φ] = Λ/I<sub>Φ</sub> of a simplicial complex Φ, where I<sub>Φ</sub> = (e<sub>Z</sub> : Z ∉ Φ) is the ideal of non-faces, satisfies "
              "Λ[F<sub>σ</sub> ∗ F<sub>σ′</sub>] ≅ Λ[F<sub>σ</sub>] ⊗̂ Λ[F<sub>σ′</sub>], because the non-faces of the join are the Z ⊔ Z′ with "
-             "Z ∉ F<sub>σ</sub> or Z′ ∉ F<sub>σ′</sub>, so the ideal corresponds to 𝔫<sub>F<sub>σ</sub></sub> ⊗̂ Λ + Λ ⊗̂ 𝔫<sub>F<sub>σ′</sub></sub> (each ideal is "
+             "Z ∉ F<sub>σ</sub> or Z′ ∉ F<sub>σ′</sub>, so the ideal corresponds to I<sub>F<sub>σ</sub></sub> ⊗̂ Λ + Λ ⊗̂ I<sub>F<sub>σ′</sub></sub> (each ideal is "
              "spanned by its non-face blades, since non-faces are up-closed)."))
 
 S.append(env("Remark", "7.5", "(Signature.) On the real span of the c<sub>i</sub> and c<sub>i</sub>† (i ∈ K), the anticommutator gives a "
@@ -858,7 +865,7 @@ S.append(env("Remark", "7.5", "(Signature.) On the real span of the c<sub>i</sub
              "is the identity component SO<super>+</super>(3,3) by connectedness and dimension 15, and on the maximal compact subgroups "
              "SO(4) = (SU(2) × SU(2))/±1 → SO(3) × SO(3) the cover is nontrivial on each factor, which singles out the spin cover). It acts on Λ(ℝ<super>K</super>) = Λ<super>even</super> ⊕ Λ<super>odd</super> (4 + 4) through its two half-spin "
              "representations; we do not use this.", tag=f"Lean (the form): {M('rem75_six_linIndep')}, {M('rem75_scalar')}, {M('rem75_gram_c')}, {M('rem75_signature')}, {M('rem75_nondegenerate')}; "
-                 f"Computation (Spin<super>+</super>(3,3)): {M('inertia_check.py')} (wedge pairing)"))
+                 f"Computation: {M('inertia_check.py')} checks only that SL(4,ℝ) preserves the wedge pairing and that it has signature (3,3); the isomorphism is standard and not checked here"))
 
 # ============================================================ 8 games
 S.append(P("8  Two games", "h1"))
@@ -883,7 +890,7 @@ S.append(env("Proposition", "8.3", "(a) The conformity game is a strategic dilem
              "(c) Its pure Nash equilibria are exactly the diagonal profiles; Hare's payoff is constant (2); "
              "(L, min) is a commutative idempotent monoid with unit Stag and absorbing element Hare. (d) The conformity "
              "game is not a weakest-link game (a conformer's payoff depends on the partner), and is not equal, even up to "
-             "positive affine transformation, to the {Hare, Stag} restriction (positive affine maps preserve the constancy of Hare's payoff).",
+             "positive affine transformation, to the {Hare, Stag} restriction (positive affine maps preserve the constancy of Hare's payoff, and neither strategy here has constant payoff: 2 ≠ 1 (Lean) and 4 ≠ −3 (by hand)).",
              tag=f"Lean: {M('conformity_is_dilemma')}, {M('conformity_roles')}, {M('weakest_link_is_dilemma')}, "
                  f"{M('boar_satisfies_neither')}, {M('pureNE_iff')}, {M('hare_constant')}, {M('min_band')}, "
                  f"{M('not_weakest_link')}"))
@@ -905,7 +912,7 @@ S.append(fig("1_payoff_landscape", W, "The payoff table of Table 4 drawn as bars
              "equilibria. There are also mixed equilibria, for example the pairwise ⅔ mixtures."))
 S.append(fig("2_strategy_simplex", W, "Left: population mean payoff under random pairwise matching with the payoffs of Table 4, as a function of the "
              "population mix, with exact minimum 4/3 at (⅔ Hare, 0, ⅓ Stag) (KKT computation in " + M("check_games.py") + "). Right: replicator dynamics; on a grid "
-             "estimate, 53%, 34% and 13% of the simplex flow to all-Hare, all-Boar and all-Stag."))
+             "estimate, 53%, 34% and 13% of the simplex flow to all-Hare, all-Boar and all-Stag [numerical: plots.py]."))
 S.append(KeepTogether([Table([[Image(f"{FIG}/3_dilemma_expected_utility.png", width=W / 2 - 4, height=(W / 2 - 4) * 0.53),
                                Image(f"{FIG}/4_trust_threshold.png", width=W / 2 - 4, height=(W / 2 - 4) * 0.51)]],
                              colWidths=[W / 2, W / 2]),
@@ -925,7 +932,7 @@ S.append(P("Definition 2.2 makes 'n-lemma' a property of a satisfaction map: the
            "differs from the one-state system only through the precondition, but on composite moves the budget already "
            "separates them (Theorem 6.3 and Proposition 6.5). Transport of the deficit is the invertible core, the S<sub>3</sub> "
            "action groupoid. Resolution is a set<sub>i</sub> step: it is not invertible, and it lowers N by 1 exactly "
-           "when v<sub>i</sub> = 0."))
+           "when v<sub>i</sub> = 0 and set<sub>i</sub> is not blocked."))
 S.append(P("Open questions.", "h2"))
 S += li([
 
@@ -939,11 +946,7 @@ S += li([
     "a free completion adding a top element to σ(X)?",
     "<b>Q3.</b> Is there a three-element set K of predicates on symmetric games, invariant under positive affine changes "
     "of payoff, for which the weakest-link game is a 3-lemma? By Proposition 8.3(b) such a K cannot contain both eff and safe.",
-    "<b>Q4.</b> Without convexity Theorem 2.16 has no analogue. In E = ℝ let Acc<sub>1</sub> = [1.6, ∞), "
-    "Acc<sub>k</sub> = (−∞, k − 0.6] ∪ [k + 0.6, ∞) for 1 &lt; k &lt; n, and Acc<sub>n</sub> = (−∞, n − 0.6]. Their "
-    "complements are open intervals that cover ℝ in a chain, each meeting only its neighbours, so all n acceptance sets "
-    "have no common point, while dropping any one agent leaves a common point. This is an n-lemma in ℝ for every n ≥ 2, "
-    "with each acceptance set a union of at most two convex sets [Computation: agents_check.py, n ≤ 8]. Which conditions "
+    "<b>Q4.</b> Without convexity Theorem 2.16 has no analogue (Example 2.17). Which conditions "
     "between convexity and none restore a bound in terms of dim E, for example a bound on the number of convex pieces of "
     "every intersection of acceptance sets? Topological versions of Helly's theorem [10] are the natural starting point.",
 ])
@@ -985,12 +988,12 @@ S.append(P("Appendix A  Formalisation and computation", "h1"))
 S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [22], [23], and for LorentzCover.lean the Physlib library (PhysLean, formerly HepLean) [14]; "
            "no sorry, no native_decide, no added axioms; finite counts are proved by certificates checked in the kernel with decide, "
            "and each soundness theorem turns the certificate into a statement about the monoid itself (Nat.card of the submonoid closure, of its idempotents, "
-           "of its 𝒥-quotient). Every "
+           "of its J-quotient). Every "
            "listed theorem has #print axioms contained in {propext, Classical.choice, Quot.sound} (some use fewer); definitions "
            "(Achievable, IsNLemmaOf, tensor, encode, σGame, Gen, step, Th, pay, T, uConf, Dilemma.U, N_res_functor, N_sac_functor) are cited for reference. "
            "Independent Python checks use exhaustive enumeration or sympy. Lean indices are 0-based: Lean "
            f"{M('Fin 3')} index i is the text's coordinate i + 1, and {M('t01')}, {M('t12')} are the transpositions (12), (23). "
-           f"Lean writes {M('P')} for pre and {M('Pset')}, {M('Qset')} for 𝒞, 𝒰. Paths are relative to the working folder."))
+           f"Lean writes {M('P')} for pre and {M('Pset')}, {M('Qset')} for <b>C</b>, <b>U</b>. Paths are relative to the working folder."))
 S.append(table([
     ["File", "Contents (cited declarations)", "Result"],
     ["defs/NLemma.lean", "Achievable, IsNLemma, IsNLemmaOf; isNLemma_iff_family, isNLemma_iff_coatoms, under_coatom, coatom_attained, "
@@ -1023,7 +1026,7 @@ S.append(table([
     ["su3/StochUnits.lean", "isUnit_iff_perm, unitsEquiv, unitsEquivS3, card_units_S3 (Lemma 4.4, unit group)", "11 theorems; 8 printed"],
     ["semigroup/MonoidCertCore.lean, MonoidCounts_*.lean", "for each regime r: card_M, card_idempotents, card_Jclasses, minimal_ideal, "
      "minimal_ideal_single_J, card_MP, MPk_iso (the Option encoding is a monoid isomorphism from the partial maps) (Table 2), "
-     "by kernel-checked certificates generated by gen_certificates.py", "4 × 8 regime theorems and the general lemmas, all printed"],
+     "by kernel-checked certificates generated by gen_certificates.py", "MonoidCertCore: 79 theorems, none printed; MonoidCounts_*: 127/103/103/103 theorems, 14 printed in each (8 regime theorems and Kset_J, Kset_Jclass, card_MPk_eq, MPk_equiv, genMapP_eq, PMap.toEnd_injective)"],
     ["semigroup/Flows.lean", "thetaP/yR solutions and P_unique, R_unique, PR_of_solutions, RP_of_solutions, delta_formula, delta_nonneg, "
      "delta_eq_zero_iff, delta_isBigO, delta_second_order_bound, lieBracket_P_R, lieBracket_P_Rfree, modelI_ratio_const′, "
      "modelI_share_const′, modelI_fixed (Propositions 5.8(a), (c), 5.9)", "40 theorems; 27 printed"],
@@ -1041,25 +1044,27 @@ S.append(table([
      "critFeasible_pair, critFeasible_const, braid, third, exch_eigen_eq, exch_pairwise_all, exch_not_nlemma, det_closure, det_diag_carrier_ne_zero_iff "
      "(Appendix C: Propositions C.2–C.5; N<sub>c</sub> is N in Lean)", "19 theorems; 15 printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
-    ["semigroup/binary_check.py", "monoid closure, 𝒥-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
+    ["semigroup/binary_check.py", "monoid closure, J-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
     ["semigroup/continuous_check.py", "first integrals, limits, exact ordering advantage and bracket (sympy)", "PASS 42 / FAIL 0"],
     ["category/check_category.py, clash.py", "hom-sets, cores, adjunction conditions, the 87 clashes", "PASS 2941 / FAIL 0"],
+    ["category/clash_split.py", "the 87 excess elements after Proposition 6.5: 15 over the empty partial map, 72 over nonempty maps (exact)", "PASS 6 / FAIL 0"],
     ["su3/su3_closure.py", "Herm(2) vs Herm(3) determinants, the +λ<sub>8</sub> non-state, rank-one weights, U(ℓ) invariance, SU(3) spectra, Weyl S<sub>3</sub>, I/3, purity", "PASS 14 / FAIL 0"],
     ["su3/inertia_check.py", "inertia of diagonal closures and its congruence invariance, rank strata, positive diagonal "
      "action on faces, light cone, SL(2,ℂ), boosts and log-odds, Herm(3) cubic, signature (3,3), Klein correspondence (wedge pairing)", "PASS 1844 / FAIL 0"],
     ["defs/agents_check.py", "Proposition 2.13 for n ≤ 7 and all twists; blindness and the clique complex; the nerve on random data; "
-     "Proposition 2.12 on random n-lemmas against random resolved data; Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ); the interval-chain n-lemmas of Q4 for n ≤ 8", "PASS 6918 / FAIL 0"],
+     "Proposition 2.12 on random n-lemmas against random resolved data; Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ); the interval-chain n-lemmas of Example 2.17 for n ≤ 8", "PASS 6918 / FAIL 0"],
     ["su3/colour_check.py", "Appendix C: singlet multiplicities by Weyl integration (fundamentals for N<sub>c</sub> ≤ 5; quarks and antiquarks for N<sub>c</sub> ≤ 4, at most 7 constituents); "
      "minimal neutral clusters and the centre criterion; joint exchange eigenspaces in (ℂ<super>N<sub>c</sub></super>)<super>⊗3</super>, N<sub>c</sub> = 2, 3, 4; "
      "det G = 6|⟨ε̂|·⟩|², Cauchy–Binet, diagonal carriers (exact)", "PASS 22606 / FAIL 0"],
     ["hodge_check.py", "Betti numbers and Hodge Laplacian kernels of ∂Δ<sub>K</sub> and Δ<sub>K</sub> for n ≤ 6; the harmonic circulation of the trilemma (exact)", "PASS 12 / FAIL 0"],
-    ["partial_check.py", "val(𝒞), val(𝒰), val(ℳ); maximal elements of ℳ (grid)", "PASS 4 / FAIL 0"],
+    ["partial_check.py", "val(<b>C</b>), val(<b>U</b>), val(ℳ); maximal elements of ℳ (floating-point LP, 1/20 grid)", "numerical; PASS 4 / FAIL 0"],
     ["games/check_games.py", "payoff tables, thresholds, exact minimum 4/3 (KKT), m-player expectation for m ≤ 7", "PASS 30 / FAIL 0"],
     ["games/clifford_fermion.py", "Proposition 7.2–7.3 (CAR in full, Cl(3,3) relations, spans, non-membership, ê<sub>K</sub>)", "PASS 22 / FAIL 0"],
     ["games/clifford_exact.py, clifford2_exact.py", "the same, in exact integer and sympy arithmetic; Pauli lift, preimages, quaternion basis", "PASS 14 / FAIL 0; PASS 7 / FAIL 0"],
     ["su3/bloch_check.py", "Proposition 3.14: trace, ball and sphere on exact rational samples, poles, centre, apex, boost dilation (sympy)", "PASS 510 / FAIL 0"],
     ["su3/linalg_check.py", "Propositions 3.5, 3.8, 3.12(d), 3.13 and Lemma 4.4 (exact rational and sympy)", "PASS 86 / FAIL 0"],
     ["semigroup/gen_certificates.py", "rebuilds the monoids of Table 2 and re-checks every certificate condition", "PASS 20 / FAIL 0"],
+    ["src/plots.py", "basin shares of Figure 15 on a grid", "numerical"],
     ["trilemma_test.py", "B<sub>3</sub> stabilisers, encodings, Bargmann phase, SE(3), Markov illustration", "numerical (numpy/scipy)"],
 ], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts."))
 S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the Betti numbers and the Hodge-theorem identification for all n, "
@@ -1096,7 +1101,7 @@ for t in [
     "<b>Flips are made of one-way steps.</b> Flipping a switch back and forth is reversible, but it is the sum of two "
     "one-way steps, 'turn on if off' and 'turn off if on', and the algebra of switch patterns makes this exact (§7).",
     "<b>Games.</b> The weakest-link game has three choices but only two goals (best outcome, safest outcome), so it is "
-    "a dilemma, not a trilemma. With more players, moving up pays only if you trust each partner more (§8).",
+    "a dilemma, not a trilemma. With more players, moving up pays only if you trust each partner more, when partners move independently (§8).",
 ]:
     S.append(P(t, "eli"))
 
@@ -1129,7 +1134,7 @@ S.append(env("Proposition", "C.2", "(Fundamentals.) (a) If N<sub>c</sub> ∤ k<s
              tag=f"Lean (a), (b): {M('scalar_mem_SU')}, {M('no_singlet')}, {M('det_singlet')}, {M('det_singlet_ne_zero')}; "
                  f"(c): proof below and {M('colour_check.py')} (Weyl integration, N<sub>c</sub> ≤ 5, k<sub>+</sub> ≤ 2N<sub>c</sub>)"))
 S.append(proof("(a) The scalar matrix e<super>2πi/N<sub>c</sub></super>·1 is unitary with determinant 1, so it lies in "
-               "SU(N<sub>c</sub>); a k-linear form invariant under it is multiplied by e<super>2πik/N<sub>c</sub></super> ≠ 1, so "
+               "SU(N<sub>c</sub>); a k<sub>+</sub>-linear form f invariant under it satisfies f = e<super>2πik<sub>+</sub>/N<sub>c</sub></super>f with e<super>2πik<sub>+</sub>/N<sub>c</sub></super> ≠ 1, so "
                "it vanishes. (b) det(gM) = det g · det M = det M for g ∈ SU(N<sub>c</sub>), and the determinant of the standard "
                "basis is 1. (c) The same scalar matrix multiplies <b>N</b><sub>c</sub><super>⊗k<sub>+</sub></super> by "
                "e<super>2πik<sub>+</sub>/N<sub>c</sub></super>, so an invariant needs N<sub>c</sub> ∣ k<sub>+</sub>; conversely "
@@ -1168,12 +1173,12 @@ S.append(P("By (a), ℛ in (b) is exactly the family of constituent sets that ad
            "ℤ/N<sub>c</sub>, which is N<sub>c</sub> [25], attained by N<sub>c</sub> equal charges 1. For constituents in "
            "other irreducible representations (on which the centre acts by scalars) the centre charge is still necessary for a singlet but no longer sufficient (the adjoint "
            "<b>8</b> has centre charge 0 and no singlet), so that bound concerns zero-sum charge sequences, not singlets."))
-S.append(env("Proposition", "C.4", "(Exchange parity.) Let S<sub>3</sub> act linearly on a complex vector space, for instance "
+S.append(env("Proposition", "C.4", "(Exchange parity.) Let S<sub>3</sub> act linearly on a complex vector space V, for instance "
              "on <b>N</b><sub>c</sub><super>⊗3</super> by permuting the tensor slots. A <i>constraint</i> asks a transposition τ "
              "(an element of S<sub>3</sub>, as in Section 3, now permuting slots) to act on a nonzero vector x by +1 (symmetric) or by −1 (antisymmetric). (a) Constraints on two distinct "
              "transpositions can hold for the same x only if both are symmetric or both antisymmetric. (b) If a family has at least two "
-             "constraints and every two of them hold for a common x, then all of them do; hence no family of such constraints is an "
-             "n-lemma with n ≥ 3. (c) On <b>N</b><sub>c</sub><super>⊗3</super>, two constraints on distinct transpositions hold "
+             "constraints and every two of them hold for a common x, then all of them do; hence, for a finite set K of such constraints, with X = V ∖ {0} and k ∈ σ(x) iff x satisfies k, "
+             "(X, K, σ) is not an n-lemma for any n ≥ 3 (X is infinite; finiteness is not used, as before Theorem 2.16). (c) On <b>N</b><sub>c</sub><super>⊗3</super>, two constraints on distinct transpositions hold "
              "together iff both are symmetric, or both are antisymmetric and N<sub>c</sub> ≥ 3.",
              tag=f"Lean (a), (b), any representation: {M('braid')}, {M('third')}, {M('exch_eigen_eq')}, {M('exch_pairwise_all')}, "
                  f"{M('exch_not_nlemma')}; (c): {M('colour_check.py')} (N<sub>c</sub> = 2, 3, 4, exact)"))
@@ -1187,12 +1192,12 @@ S.append(proof("(a) Distinct transpositions τ, τ′ of three slots satisfy τ�
                "<b>N</b><sub>c</sub><super>⊗3</super> (e<sub>1</sub>⊗e<sub>1</sub>⊗e<sub>1</sub>), the second iff "
                "Λ<super>3</super>ℂ<super>N<sub>c</sub></super> ≠ 0, i.e. N<sub>c</sub> ≥ 3."))
 S.append(P("Proposition C.4(b) holds in every representation; which pairs are compatible, (c), depends on the "
-           "representation. For example, on <b>3</b><super>⊗3</super> take A: (12) antisymmetric, B: (23) antisymmetric, "
-           "C: (13) symmetric. The achievable family is {∅, {A}, {B}, {C}, {A, B}}: A and B together force the singlet ε, and "
-           "C conflicts with each of them. It is not a trilemma, as (b) requires."))
+           "representation. For example, on <b>3</b><super>⊗3</super> take c<sub>12</sub>: (12) antisymmetric, c<sub>23</sub>: (23) antisymmetric, "
+           "c<sub>13</sub>: (13) symmetric. The achievable family is {∅, {c<sub>12</sub>}, {c<sub>23</sub>}, {c<sub>13</sub>}, {c<sub>12</sub>, c<sub>23</sub>}}: c<sub>12</sub> and c<sub>23</sub> together force the singlet ε, and "
+           "c<sub>13</sub> conflicts with each of them. It is not a trilemma, as (b) requires."))
 S.append(env("Proposition", "C.5", "(The determinant bridge.) (a) For square Ψ, det(ΨΨ†) = |det Ψ|<super>2</super>. "
              "(b) For Ψ ∈ ℂ<super>3×3</super> with columns Ψ<sub>•1</sub>, Ψ<sub>•2</sub>, Ψ<sub>•3</sub>, det Ψ = "
-             "ε<sub>ijk</sub>Ψ<sub>i1</sub>Ψ<sub>j2</sub>Ψ<sub>k3</sub>; so with the normalised singlet ε̂ = ε/√6, "
+             "Σ<sub>i,j,k</sub> ε<sub>ijk</sub>Ψ<sub>i1</sub>Ψ<sub>j2</sub>Ψ<sub>k3</sub>; so, with G = ΨΨ†, with the normalised singlet ε̂ = ε/√6, "
              "det G = 6 |⟨ε̂|Ψ<sub>•1</sub>⊗Ψ<sub>•2</sub>⊗Ψ<sub>•3</sub>⟩|<super>2</super>. (c) For "
              "Ψ ∈ ℂ<super>3×ℓ</super> with ℓ ≥ 3, det G is the sum of |det Ψ<sub>C</sub>|<super>2</super> over the "
              "3-element sets C of columns (Cauchy–Binet), that is, 6 times the sum of the squared singlet overlaps of all "
@@ -1219,11 +1224,19 @@ S.append(env("Remark", "C.7", "(Scope.) The dictionaries of this appendix are fo
              "are not alternatives anyone chooses; the singlet criterion says which states are invariant, not which are "
              "realised; and confinement, the hypothesis that only singlets occur as free states, is a dynamical question about "
              "QCD (not proved for QCD) that nothing here addresses."))
-S.append(P("<b>Open question.</b> Critical infeasibility lives in families closed under taking subsets (simplicial "
-           "complexes), critical collective feasibility in arbitrary set systems. Is there a categorical setting, for example "
-           "a category of set systems whose morphisms need not preserve closure under subsets, in which both notions are "
-           "natural, with the tensor product of Definition 2.9 and disjoint union of constituents as monoidal structures, and "
-           "in which Theorem 2.16 and Proposition C.3 appear as instances of one kind of bound?"))
+S.append(P("<b>Open question.</b> Let <b>Sys</b> have objects (K, ℰ) with K finite and ℰ ⊆ 2<super>K</super>, and "
+           "morphisms f : K → K′ with f(R) ∈ ℰ′ for all R ∈ ℰ. Call (K, ℰ) <i>critical</i> if K ∈ ℰ and no nonempty proper "
+           "subset of K lies in ℰ. For X ≠ ∅, (X, K, σ) is critically infeasible iff (K, 2<super>K</super> ∖ F<sub>σ</sub>) is "
+           "critical, and Definition C.1 is criticality of (K, ℛ). For a class ℒ of objects let ord(ℒ) be the supremum of |K| "
+           "over its critical members. Let Conv<sub>d</sub> (d ≥ 1) be the class of objects (K, 2<super>K</super> ∖ F<sub>σ</sub>) "
+           "arising from convex acceptance sets in ℝ<super>d</super>, and Zs<sub>G</sub> the class of objects "
+           "(K, {J : Σ<sub>i∈J</sub> g(i) = 0}) for maps g : K → G into a finite abelian group G. Then ord(Conv<sub>d</sub>) = d + 1 "
+           "(Theorem 2.16) and ord(Zs<sub>G</sub>) is the Davenport constant D(G) [25]; both satisfy ord ≥ ord + ord′ − 1 "
+           "under ℝ<super>d</super> × ℝ<super>d′</super> and G ⊕ H. Is there a monoidal product ⊠ on <b>Sys</b> with "
+           "Conv<sub>d</sub> ⊠ Conv<sub>d′</sub> ⊆ Conv<sub>d+d′</sub> and Zs<sub>G</sub> ⊠ Zs<sub>H</sub> ⊆ Zs<sub>G⊕H</sub> such that "
+           "ord(ℒ ⊠ ℬ) ≥ ord(ℒ) + ord(ℬ) − 1 for all classes ℒ, ℬ? The tensor product of Definition 2.9 is not one: by "
+           "Proposition 2.10(a) the minimal non-achievable sets of σ ⊗ σ′ are those of σ and of σ′, so it creates no larger "
+           "critical object."))
 S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were already on the table. Section 3 puts an SU(3) "
            "representation in front of the reader, and an SU(3) representation invites the question of its colour singlets. "
            "The singlet criterion runs through the centre ℤ/N<sub>c</sub>, so the size of a minimal neutral cluster is a "
@@ -1236,7 +1249,7 @@ S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were alread
            "(Theorem 2.16); the Davenport constant gives |K| ≤ N<sub>c</sub>, attained by N<sub>c</sub> quarks "
            "(Proposition C.3). One bound is geometric, set by the dimension of the ambient space; the other is additive, set "
            "by the order of the charge group. As Remark C.6 says, we claim no common mechanism; the open question above asks "
-           "whether there is one."))
+           "for a common monoidal structure under which both bounds behave alike."))
 
 def footer(c, d):
     c.saveState(); c.setFont("Se", 7.5); c.setFillColor(INK2)
