@@ -86,7 +86,7 @@ S.append(tbl([
     ["iff, ∀, ∃", "if and only if; for all; there exists", "Standard logic.", "throughout"],
     ["[i = j]", "Kronecker symbol", "1 if i = j, else 0.", "§7"],
     ["ℕ ℤ ℚ ℝ ℂ ℍ", "naturals … quaternions", "Natural, integer, rational, real and complex numbers; quaternions.", "throughout"],
-    ["ℤ/2", "integers mod 2", "{0, 1} with 1 + 1 = 0: the arithmetic of flipping a bit.", "Def 3.2"],
+    ["ℤ/2", "integers mod 2", "{0, 1} with 1 + 1 = 0: the arithmetic of flipping a bit.", "Prop 2.13, Def 3.2"],
     ["[0,1], {0,1}", "interval; two-element set", "All numbers from 0 to 1; just the two values 0 and 1.", "throughout"],
     ["G†, tr, det, rank, ker", "dagger, trace, determinant, …", "Conjugate transpose; sum of the diagonal; determinant; dimension of the image; vectors sent to 0.", "§3.1"],
     ["‖ψ‖, ⟨ψ, ψ′⟩, arg", "norm, inner product, argument", "Length of a vector; complex dot product; angle of a complex number.", "§3"],
@@ -107,7 +107,7 @@ S.append(tbl([
     ["critical infeasibility", "", "(ii) K ∉ F<sub>σ</sub>: nothing gets everything; (iii) K ∖ {i} ∈ F<sub>σ</sub> for each i: dropping any one goal makes it possible.", "Def 2.2"],
     ["n-lemma", "", "|K| = n plus critical infeasibility. Dilemma = 2-lemma, trilemma = 3-lemma.", "Def 2.2"],
     ["Δ<sub>K</sub>, ∂Δ<sub>K</sub>", "simplex, its boundary", "The solid simplex whose faces are all subsets of K; ∂ removes the top face K. An n-lemma is exactly F<sub>σ</sub> = ∂Δ<sub>K</sub>: a hollow triangle for n = 3.", "Lemma 2.5"],
-    ["β̃<sub>k</sub>; Hodge Laplacian", "reduced Betti number", "Number of k-dimensional holes (reduced). By the discrete Hodge theorem (Eckmann [1]) the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma (n ≥ 3) has exactly one hole, in degree n − 2; for a trilemma it is the circulation around the triangle. For n = 2 use reduced homology.", "after Lemma 2.5"],
+    ["β̃<sub>k</sub>; Hodge Laplacian", "reduced Betti number", "Number of k-dimensional holes (reduced). By the discrete Hodge theorem (Eckmann [3]) the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma (n ≥ 3) has exactly one hole, in degree n − 2; for a trilemma it is the circulation around the triangle. For n = 2 use reduced homology.", "after Lemma 2.5"],
     ["coatom K ∖ {i}", "", "A maximal proper subset: 'everything but i'.", "Lemma 2.5"],
     ["K ∖ σ(x)", "the deficit of x", "What option x fails to deliver.", "Cor 2.6"],
     ["σ ⊗ σ′", "tensor product", "Two problems side by side: options are pairs (x, x′), satisfied goals σ(x) ⊔ σ′(x′).", "Def 2.9"],
@@ -117,6 +117,11 @@ S.append(tbl([
     ["safe", "safe (maximin)", "a has the best worst case: min<sub>b</sub> u(a, b) is as large as possible.", "Def 2.3"],
     ["σ<sub>u</sub>", "the game's satisfaction map", "Which of {eff, safe} each strategy has. A strategic dilemma: no strategy has both, and each property is held by some strategy.", "Def 2.3"],
     ["u<sub>ab</sub>, d, q", "shorthand; gap; belief", "u<sub>ab</sub> = u(a, b), and likewise u<sub>aa</sub>, u<sub>ba</sub>, u<sub>bb</sub>; d = (u<sub>aa</sub> − u<sub>ba</sub>) + (u<sub>bb</sub> − u<sub>ab</sub>); q = probability the partner plays a. Playing a beats b iff q > (u<sub>bb</sub> − u<sub>ab</sub>)/d.", "Prop 2.11"],
+    ["agents", "§2.1 reading", "Each desideratum i ∈ K belongs to an agent; i ∈ σ(x) means agent i accepts outcome x. Same n, K, X, σ as above (X may be infinite in Thm 2.16).", "§2.1"],
+    ["clique complex", "", "The largest simplicial complex with a given graph as its edges. For n ≥ 3 an n-lemma's F<sub>σ</sub> is never one: all pairs are compatible but K is not.", "after Prop 2.12"],
+    ["ℤ/n, x<sub>i</sub>, υ<sub>i</sub>", "ring; bit; upsilon i (twist)", "Agents sit on a ring; agent i picks a bit x<sub>i</sub> and wants x<sub>i+1</sub> = x<sub>i</sub> + υ<sub>i</sub> (match if υ<sub>i</sub> = 0, differ if 1). An n-lemma iff Συ<sub>i</sub> = 1 (odd number of 'differ' agents): a frustrated plaquette.", "Prop 2.13"],
+    ["Acc<sub>i</sub>", "acceptance set", "{x ∈ X : i ∈ σ(x)}, the outcomes agent i accepts. J is achievable iff the Acc<sub>i</sub>, i ∈ J, meet: F<sub>σ</sub> is their nerve.", "Lemma 2.15"],
+    ["E, dim E", "outcome space, its dimension", "A finite-dimensional real vector space of outcomes (X = E). With convex Acc<sub>i</sub>, Helly's theorem forces n ≤ dim E + 1; n half-spaces in ℝ<super>n−1</super> attain it.", "Thm 2.16"],
 ]))
 
 S.append(P("§3  The cube and its symmetries", "h"))
@@ -307,6 +312,7 @@ S.append(tbl([
     ["ψ; Ψ", "", "Unit vector of amplitudes; carrier matrix.", "Prop 3.5; Def 3.7"],
     ["ω; Ω, Ω<sub>s</sub>", "", "State (density matrix); the sets of discrete states.", "Def 3.7; Def 5.1"],
     ["σ; Σ", "", "Satisfaction map; summation.", "Def 2.1"],
+    ["Acc<sub>i</sub>; <b>Act</b><sub>r</sub>", "", "Acceptance set of agent i; the action category.", "Lemma 2.15; Def 6.1"],
     ["ζ<sub>0</sub>; <b>ζ</b>", "", "Time and space coordinates of a 2×2 Hermitian matrix.", "Prop 3.13"],
     ["M<sub>r</sub>, M<sub>r</sub><super>⊥</super>, M̃<sub>r</sub><super>⊥</super>; ℳ", "", "Total-map, partial-map and all-16-state monoids; the mixed reading.", "Def 5.3, 6.1; Def 4.1"],
     ["F<sub>σ</sub>; ‖·‖<sub>F</sub>", "", "Achievable family; Frobenius norm.", "Def 2.1; Prop 3.8"],
@@ -319,6 +325,7 @@ S.append(tbl([
 S.append(P("Lean names you will see in tags", "h"))
 S.append(tbl([
     ["Achievable, IsNLemmaOf n σ", "", "Def 2.1, Def 2.2. In Lean the desiderata are called D, not K.", "NLemma.lean"],
+    ["lower_order_blind, ringσ, ring_isNLemma_iff, achievable_iff_nerve, helly_nlemma_bound, halfσ_isNLemmaOf", "", "Prop 2.12, Prop 2.13 (ringσ υ is σ; agents are Fin n, bits ZMod 2), Lemma 2.15 ({x | i ∈ σ x} is Acc<sub>i</sub>), Thm 2.16 (halfσ d: agents Option (Fin d), none is the sum constraint; n = d + 1).", "Agents.lean"],
     ["σGame, uConf, pay, T", "", "Def 2.3, Def 8.2, Def 8.1 (pay is u<sub>i</sub>; T is the Lean name of Table 4, unrelated to t).", "Games.lean"],
     ["Gen, step, P, t01, t12", "", "Def 5.2. Lean writes P for pre, and t01, t12 for the swaps (12), (23); indices start at 0. Lean multiplies maps right to left (the opposite of the paper's w;w′), which changes none of the counts.", "Trilemma.lean, Binary.lean"],
     ["Pset, Qset", "", "The readings 𝒞 and 𝒰 of Def 4.1.", "Partial.lean"],

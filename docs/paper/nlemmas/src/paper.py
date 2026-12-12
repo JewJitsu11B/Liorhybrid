@@ -57,7 +57,7 @@ st = {
     "eli": ParagraphStyle("e", fontName="Se", fontSize=9.4, leading=13, alignment=TA_JUSTIFY, spaceAfter=6, textColor=INK),
 }
 W = letter[0] - 1.6 * inch
-SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩⊥⊨")
+SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩⊥⊨⋂⋯")
 pdfmetrics.registerFont(TTFont("Ma", "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"))
 MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫")  # script and fraktur letters (FreeSerif)
 def fx(t):
@@ -119,7 +119,7 @@ S.append(P("<b>Abstract.</b> Let X be a finite set of alternatives, K a set of n
            "σ : X → 2<super>K</super> a satisfaction map. We call (X, K, σ) an <i>n-lemma</i> when no alternative satisfies all "
            "of K but every (n−1)-element subset of K is satisfied by some alternative; equivalently, the family of "
            "achievable sets is the boundary ∂Δ<sub>K</sub> of the simplex on K. We prove the elementary theory "
-           "(characterisations, deficits, the effect of adding alternatives, tensor products) and give three "
+           "(characterisations, deficits, the effect of adding alternatives, tensor products) and an n-agent reading, in which an n-lemma is a genuinely n-body obstruction and, for convex preferences, Helly's theorem bounds n and give three "
            "instances: a three-alternative political trilemma, whose factual premises we take as given, and two "
            "symmetric games whose efficient and maximin strategies differ. For the trilemma we then compare four "
            "kinds of structure on the Boolean cube {0,1}<super>3</super> of satisfaction vectors. (i) Its exact "
@@ -153,6 +153,11 @@ S += li([
     "Corollary 2.6 (deficits), Proposition 2.8 (adding a fully satisfying alternative destroys the n-lemma) and "
     "Proposition 2.10 (the tensor product of an n-lemma with any triple whose desiderata set is nonempty is not critically "
     "infeasible; in particular an n-lemma ⊗ n′-lemma is never an (n+n′)-lemma).",
+    "Section 2.1, n agents: an n-lemma agrees with a fully satisfiable situation on every group of fewer than n "
+    "agents, so its achievable family is not the clique complex of any graph (Proposition 2.12); a ring of n agents, "
+    "each constraining only its relation to the next, is an n-lemma iff its twists have odd sum, which is a frustrated "
+    "plaquette (Proposition 2.13); and when outcomes form a real vector space E and each agent accepts a convex set, "
+    "Helly's theorem gives n ≤ dim E + 1, with equality attained (Theorem 2.16).",
     "Definition 2.3 of a strategic dilemma for finite symmetric two-player games, and the classification of the "
     "conformity game and the weakest-link game as 2-lemmas (Proposition 8.3). The weakest-link game has three "
     "strategies but is not a trilemma.",
@@ -170,12 +175,26 @@ S += li([
     "invertible bit flip as the sum of two nilpotent one-way operators (Proposition 7.2).",
 ])
 S.append(P("Structure of the paper.", "h2"))
-S.append(P("Section 2 defines n-lemmas and proves their basic properties. Section 3 fixes the cube encoding of the "
+S.append(P("Section 2 defines n-lemmas and proves their basic properties; Section 2.1 reads the desiderata as agents. Section 3 fixes the cube encoding of the "
            "trilemma and determines its symmetries. Section 4 treats partial satisfaction. Section 5 introduces moves, "
            "transformation monoids and continuous flows; Section 6 the corresponding categories. Section 7 relates the "
            "cube to exterior and Clifford algebras. Section 8 treats the two games. Section 9 concludes and lists open "
            "questions. Appendix A describes the formalisation and computations; Appendix B is an informal summary "
            "that makes no claims beyond those in the body."))
+S.append(P("A reader's guide.", "h2"))
+S.append(P("The basic datum (X, K, ⊨<sub>σ</sub>) of Definition 2.1 is nothing more than a relation between alternatives and "
+           "desiderata. Readers from categorical logic may recognise it as a formal context in the sense of formal concept "
+           "analysis [1] or as an object of the Chu construction over the two-element set [2]; a set J of desiderata is "
+           "achievable exactly when its extent, the set of alternatives satisfying every member of J, is nonempty. "
+           "Definition 2.2 asks only about the shape of the achievable family, which is a simplicial complex on K: an "
+           "n-lemma is the case in which that complex is the boundary of a simplex, a sphere of dimension n − 2. "
+           "Section 2 is the only part of the paper about general n. From Section 3 on we fix the poster's trilemma and ask, "
+           "one structure at a time, whether the data force that structure or whether it has to be added: symmetry "
+           "groups (Section 3), degrees of satisfaction (Section 4), one-way moves and their monoids and categories "
+           "(Sections 5 and 6), and the algebra carried by the cube of deficit sets (Section 7). After Section 2 and "
+           "Definition 3.1, the blocks Section 3, Section 4, Sections 5–6 and Section 7 can be read in any order, apart from "
+           "explicit cross-references. Section 8 is a second family of examples, in which the desiderata are solution "
+           "concepts of a game rather than political goals."))
 S.append(P("Status of statements.", "h2"))
 S.append(P(f"Each result carries a bracketed tag. [Lean: {M('name')}] means the statement, as written, is a "
            "type-checked Lean 4 theorem using only the axioms propext, Classical.choice and Quot.sound. "
@@ -186,6 +205,11 @@ S.append(P(f"Each result carries a bracketed tag. [Lean: {M('name')}] means the 
 
 # ============================================================ 2 n-lemmas
 S.append(P("2  n-Lemmas", "h1"))
+S.append(P("This section isolates what dilemmas, trilemmas and their relatives have in common, shows that it is the "
+           "same as a simple shape of the achievable family (Lemma 2.5), and records how that shape behaves under the "
+           "obvious operations: adding an alternative (Proposition 2.8) and putting two problems side by side "
+           "(Proposition 2.10). Section 2.1 then asks what an n-lemma looks like when each desideratum belongs to a "
+           "different agent."))
 S.append(P("Throughout, 2<super>K</super> is the power set of K, ordered by inclusion."))
 S.append(env("Definition", "2.1", "Let X and K be finite sets and σ : X → 2<super>K</super>. (Equivalently, a relation "
              "⊨<sub>σ</sub> ⊆ X × K with x ⊨<sub>σ</sub> i iff i ∈ σ(x).) We call X the <i>alternatives</i>, K the "
@@ -232,14 +256,14 @@ S.append(P("Lemma 2.5(c) counts satisfaction <i>sets</i>, not alternatives: seve
            "that requires a weighting or priority rule outside (X, K, σ)."))
 S.append(P("Topologically, for an n-lemma F<sub>σ</sub> = ∂Δ<sub>K</sub> (Lemma 2.5, (a) ⇒ (b)), the boundary of the (n − 1)-simplex, which is a "
            "triangulated (n − 2)-sphere. For n ≥ 3 its only nonzero reduced Betti number is "
-           "β̃<sub>n−2</sub> = 1, so by the discrete Hodge theorem [1] the kernel of the Hodge Laplacian of F<sub>σ</sub> in degree n − 2 "
+           "β̃<sub>n−2</sub> = 1, so by the discrete Hodge theorem [3] the kernel of the Hodge Laplacian of F<sub>σ</sub> in degree n − 2 "
            "is isomorphic to its real homology there and is one-dimensional; for a trilemma it is spanned by the circulation around the hollow triangle. "
            "A fully satisfying alternative fills the simplex, which is contractible, and for n ≥ 3 the kernel in degree n − 2 becomes 0. "
            "(For n = 2, F<sub>σ</sub> is two points; the same statements hold in reduced homology, where the unreduced degree-0 kernel "
            "drops from dimension 2 to 1.) In the higher-order network literature, a hollow simplex models "
            "an interaction present on every proper subset of a group but absent for the whole group, and Hodge Laplacians are used to "
-           "detect such structure [2], [3]; see "
-           "[4] for simplicial and other higher-order structures in machine learning. "
+           "detect such structure [4], [5]; see "
+           "[6] for simplicial and other higher-order structures in machine learning. "
            f"<font color='#555555'>[Lean, n = 3 over ℚ: {M('ker_L1hollow')}, {M('finrank_ker_L1hollow')}, {M('ker_L1full')}; Computation: {M('hodge_check.py')} (exact, 2 ≤ n ≤ 6); the general case rests on the two facts cited]</font>"))
 S.append(env("Corollary", "2.6", "In an n-lemma every alternative has a nonempty <i>deficit</i> K ∖ σ(x), and for "
              "each i ∈ K some alternative has deficit exactly {i}.",
@@ -269,7 +293,93 @@ S.append(env("Proposition", "2.11", "Let a, b be two strategies of a symmetric g
 
 # ============================================================ 3 cube
 S.append(eli('games as dilemmas', "In many two-player games one strategy gives the best outcome if everyone cooperates, and another protects you if they do not. Rousseau's stag hunt is the classic case: hunting the stag together feeds everyone, while hunting hare alone is safe but meagre. Definition 2.3 makes 'best' and 'safe' two desiderata, and a dilemma means no single strategy is both. Proposition 2.11 is the tipping point familiar from epidemiology and marketing: cooperating pays once you believe enough others will cooperate too."))
+S.append(P("2.1  Agents and higher-order interactions", "h2"))
+S.append(P("Suppose each desideratum belongs to a different agent: K is a set of n agents, X a set of joint outcomes, and "
+           "i ∈ σ(x) means that agent i accepts the outcome x. An n-lemma is then a situation in which any n − 1 of the "
+           "agents can be satisfied together but all n cannot. Two questions are natural. The first comes from the study of "
+           "higher-order interactions in networks [4], [5], [7], [8]: is the obstruction a genuine n-agent effect, or is it "
+           "assembled from smaller ones? The second is geometric: if outcomes can be mixed and every agent accepts a convex "
+           "set of outcomes, how many agents can an n-lemma involve? Propositions 2.12 and 2.13 answer the first question "
+           "and Theorem 2.16 the second."))
+S.append(env("Proposition", "2.12", "Let (X, K, σ) be an n-lemma and (X′, K, σ′) any data with K ∈ F<sub>σ′</sub>. Then for "
+             "every J ≠ K, J ∈ F<sub>σ</sub> iff J ∈ F<sub>σ′</sub>. In particular every set of fewer than n agents is "
+             "achievable in an n-lemma.",
+             tag=f"Lean: {M('lower_order_blind')}, {M('achievable_of_ne_univ')}, {M('achievable_of_card_lt')}"))
+S.append(proof("If J ≠ K then J ∈ F<sub>σ</sub> by Lemma 2.5(b), and J ⊆ K ∈ F<sub>σ′</sub>, so J ∈ F<sub>σ′</sub>."))
+S.append(P("So no statistic that looks only at groups of fewer than n agents can tell an n-lemma from a situation in "
+           "which everyone can be satisfied: the pairwise compatibility graph, the list of achievable triples, and so on "
+           "up to order n − 1, all coincide. For n ≥ 3 the compatibility graph of an n-lemma is the complete graph on K. "
+           "Its clique complex, the largest simplicial complex with that graph as its edges, is the full simplex "
+           "Δ<sub>K</sub>, which contains K; hence F<sub>σ</sub> is not the clique complex of any graph. A model that "
+           "records pairwise interactions and fills in every clique cannot represent an n-lemma. This is the gap between "
+           "a graph and a hypergraph or simplicial complex that the higher-order network literature addresses [7], "
+           "[8]; in its language an n-lemma is a hollow (n − 1)-simplex, a group interaction missing from a group all "
+           "of whose proper subgroups interact."))
+S.append(env("Proposition", "2.13", "(Frustrated ring.) Let n ≥ 2 and index the agents by ℤ/n. Let X = "
+             "(ℤ/2)<super>ℤ/n</super>, so that each agent i chooses a bit x<sub>i</sub>; fix twists υ ∈ "
+             "(ℤ/2)<super>ℤ/n</super>, and let i ∈ σ(x) iff x<sub>i+1</sub> = x<sub>i</sub> + υ<sub>i</sub>. Thus agent i "
+             "wants to match its successor if υ<sub>i</sub> = 0 and to differ from it if υ<sub>i</sub> = 1. Then K ∈ "
+             "F<sub>σ</sub> iff Σ<sub>i</sub> υ<sub>i</sub> = 0, and (X, K, σ) is an n-lemma iff Σ<sub>i</sub> "
+             "υ<sub>i</sub> = 1.",
+             tag=f"Lean: {M('ring_achievable_univ_iff')}, {M('ring_isNLemma_iff')}, {M('ring_isNLemmaOf')}; {M('agents_check.py')} (n ≤ 7, all υ)"))
+S.append(proof("If x satisfies every agent, summing x<sub>i+1</sub> = x<sub>i</sub> + υ<sub>i</sub> over i gives "
+               "Σ x<sub>i</sub> = Σ x<sub>i</sub> + Σ υ<sub>i</sub>, so Σ υ<sub>i</sub> = 0. Conversely, if Σ υ<sub>i</sub> = 0, "
+               "label the agents 0, …, n − 1; the partial sums x<sub>k</sub> = Σ<sub>0≤i&lt;k</sub> υ<sub>i</sub> satisfy "
+               "agents 0, …, n − 2 by construction, and agent n − 1 because x<sub>0</sub> = 0 = x<sub>n−1</sub> + "
+               "υ<sub>n−1</sub>. If Σ υ<sub>i</sub> = 1, replacing υ<sub>j</sub> by υ<sub>j</sub> + 1 gives twists with sum 0; "
+               "an outcome that satisfies every agent for the new twists satisfies every agent other than j for the old ones. "
+               "So K ∉ F<sub>σ</sub> and K ∖ {j} ∈ F<sub>σ</sub> for every j."))
+S.append(P("Every constraint in Proposition 2.13 involves two agents, yet by Proposition 2.12 the obstruction is invisible "
+           "to every group of n − 1 of them. In physical language, write each bit as a sign (−1)<super>x<sub>i</sub></super> ∈ "
+           "{±1}: agent i is satisfied iff (−1)<super>x<sub>i</sub></super>(−1)<super>x<sub>i+1</sub></super> = (−1)<super>υ<sub>i</sub></super>, and "
+           "Σ υ<sub>i</sub> = 1 says that the product of the couplings around the ring is −1. This is a frustrated plaquette "
+           "in the sense of spin-glass theory [9]: a ring of Ising bonds that no spin configuration satisfies, although "
+           "any n − 1 of the bonds can be satisfied together. The case υ<sub>i</sub> = 1 for all i, in which every agent wants "
+           "to differ from its successor, is two-colouring the n-cycle, and is an n-lemma exactly when n is odd. Higher-order "
+           "obstructions can therefore arise from purely pairwise couplings; see [8] for the general distinction between "
+           "higher-order structure and higher-order dynamics."))
+S.append(env("Remark", "2.14", "Let each agent choose a real number x<sub>i</sub> instead of a bit, so X = ℝ<super>ℤ/n</super>, and read "
+             "the same constraint as x<sub>i+1</sub> = (−1)<super>υ<sub>i</sub></super>x<sub>i</sub>. Every acceptance "
+             "set is then a linear subspace, and x = 0 satisfies all agents. In sign form, the frustration of Proposition 2.13 "
+             "lives in the restriction to x<sub>i</sub> = ±1, which is not convex. Theorem 2.16 below says how far convexity alone "
+             "limits n-lemmas."))
+S.append(env("Lemma", "2.15", "For i ∈ K let Acc<sub>i</sub> = {x ∈ X : i ∈ σ(x)}, the set of outcomes agent i accepts. "
+             "Then J ∈ F<sub>σ</sub> iff ⋂<sub>i∈J</sub> Acc<sub>i</sub> ≠ ∅, the empty intersection being X. So "
+             "F<sub>σ</sub> is the nerve of the family (Acc<sub>i</sub>)<sub>i∈K</sub>, and by Lemma 2.5 (X, K, σ) is an "
+             "n-lemma iff any n − 1 of the acceptance sets have a common point but all n do not.",
+             tag=f"Lean: {M('achievable_iff_nerve')}"))
+S.append(P("Definitions 2.1 and 2.2 never use that X is finite (nor does their Lean form), and for Theorem 2.16 we drop "
+           "that assumption."))
+S.append(env("Theorem", "2.16", "(Helly's bound.) Let E be a finite-dimensional real vector space, take X = E, and suppose "
+             "every Acc<sub>i</sub> is convex. (a) If (E, K, σ) is an n-lemma, then n ≤ dim E + 1. (b) The bound is "
+             "attained: for n ≥ 2, the n convex sets Acc<sub>i</sub> = {x ∈ ℝ<super>n−1</super> : x<sub>i</sub> ≥ 1} "
+             "(1 ≤ i ≤ n − 1) and Acc<sub>n</sub> = {x : x<sub>1</sub> + ⋯ + x<sub>n−1</sub> ≤ n − 2} form an n-lemma in "
+             "E = ℝ<super>n−1</super>.",
+             tag=f"Lean: {M('helly_nlemma_bound')} (from Mathlib's {M('Convex.helly_theorem′')}); {M('halfσ_isNLemmaOf')}, "
+                 f"{M('halfσ_convex')}, {M('finrank_halfspace')} (Lean's dimension parameter is n − 1); {M('agents_check.py')} (exact, random half-planes)"))
+S.append(proof("(a) Helly's theorem [10] states that if finitely many convex subsets of E are such that every dim E + 1 "
+               "of them have a common point, then all of them do. Suppose n ≥ dim E + 2. Every subfamily of at most dim E + 1 "
+               "acceptance sets omits some agent, so it has a common point by Proposition 2.12 and Lemma 2.15. By Helly's "
+               "theorem all n acceptance sets meet, so K ∈ F<sub>σ</sub>, contradicting (ii). (b) The point (1, …, 1) "
+               "satisfies agents 1, …, n − 1; the point with x<sub>j</sub> = 0 and all other coordinates 1 satisfies every "
+               "agent except j; and a point satisfying all n agents would have x<sub>1</sub> + ⋯ + x<sub>n−1</sub> ≥ n − 1 "
+               "&gt; n − 2."))
+S.append(P("Theorem 2.16 is a statement about compromise. If outcomes can be mixed, and an agent who accepts two outcomes "
+           "accepts every mixture of them, then an n-agent n-lemma needs at least n − 1 independent directions in which to "
+           "compromise. On a single left–right axis, where acceptance sets are intervals, the only n-lemmas are dilemmas: "
+           "three intervals that meet pairwise have a common point. Conversely, an n-lemma among n agents whose outcomes "
+           "form a space of dimension at most n − 2 must involve an acceptance set that is not convex. The ring of "
+           "Proposition 2.13 and Remark 2.14 shows the mechanism, and in Section 4 the reading of partial satisfaction "
+           "that preserves the poster's slogan is likewise the one that is not convex (Proposition 4.2(c))."))
+S.append(eli('many agents, one impossibility', "Three friends choosing a restaurant: any two of them can agree on somewhere, but all three cannot. Proposition 2.12 says you cannot detect this by asking pairs, because every pair is happy. Proposition 2.13 is a party puzzle: seat people round a table, each wanting to wear a different colour from the person on their right, with only two colours available. With an even number of people it works; with an odd number it fails, yet it works as soon as any one person stops caring. Physicists call this frustration. Helly's theorem adds the geometric side: if choices can be blended and everyone's acceptable blends form a region without dents, then a three-way deadlock needs at least two independent issues to disagree about; on a single left–right scale, if every two people can agree, all three can."))
 S.append(P("3  The cube encoding and its symmetries", "h1"))
+S.append(P("Sections 3 to 7 study a single trilemma, the poster's, and ask in turn which familiar mathematical "
+           "structures it carries. The method is the same each time: state the structure, then check whether the "
+           "poster's data force it or whether it has to be added by hand. This section begins with symmetry. Within the "
+           "hyperoctahedral group of the cube, the symmetries that preserve the poster's rows are exactly the six "
+           "relabellings of the desiderata (Proposition 3.3). Continuous groups enter only through an encoding that the data "
+           "do not contain, and Sections 3.1 and 3.2 make precise where they enter and what of them survives on observable "
+           "quantities."))
 S.append(P("From here until Section 7, K = {S, D, H}, identified with {1, 2, 3} in that order."))
 S.append(env("Definition", "3.1", "The <i>satisfaction vector</i> of x is v(x) ∈ {0,1}<super>3</super>, v<sub>i</sub> = 1 "
              "iff i ∈ σ(x). For v ∈ {0,1}<super>3</super> write δ(v) = (1,1,1) − v for the <i>deficit vector</i>, "
@@ -309,10 +419,10 @@ S.append(env("Proposition", "3.5", "Let μ(ψ) = (|ψ<sub>1</sub>|², |ψ<sub>2<
              "spheres S² ⊂ ℝ³ and S⁵ ⊂ ℂ³ onto the simplex Δ² of nonnegative vectors in ℝ<super>3</super> with coordinate sum 1; "
              "μ(ψ) = μ(ψ′) iff each coordinate of ψ′ is the corresponding coordinate of ψ times a complex number of modulus 1 "
              "(times ±1 on S²). Δ² is the moment polytope of the "
-             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [5], and subtraction from (1,1,1) identifies it with the triangle "
+             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [11], and subtraction from (1,1,1) identifies it with the triangle "
              "v<sub>1</sub>+v<sub>2</sub>+v<sub>3</sub> = 2. Neither SO(3) nor SU(3) acts on Δ² compatibly with μ. "
              "Under the linear encoding ψ ↦ ψ instead, the orbit SO(3)·e<sub>1</sub> meets Δ² only in "
-             "{e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>}.", tag=f"Lean: {M('mu_image_sphereC')}, {M('muR_image_sphereR')}, {M('mu_eq_iff')}, {M('muR_eq_iff')}, {M('muP_range')}, {M('muP_torus_invariant')}, {M('one_sub_bijOn_face')}, {M('no_equivariant_action_SO3')}, {M('no_equivariant_action_SU3')}, {M('SO3_orbit_e1_meets_simplex')}; the symplectic notion of moment polytope is from [5]; {M('linalg_check.py')}"))
+             "{e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>}.", tag=f"Lean: {M('mu_image_sphereC')}, {M('muR_image_sphereR')}, {M('mu_eq_iff')}, {M('muR_eq_iff')}, {M('muP_range')}, {M('muP_torus_invariant')}, {M('one_sub_bijOn_face')}, {M('no_equivariant_action_SO3')}, {M('no_equivariant_action_SU3')}, {M('SO3_orbit_e1_meets_simplex')}; the symplectic notion of moment polytope is from [11]; {M('linalg_check.py')}"))
 S.append(proof("Surjectivity and the fibres of μ are immediate. (1,1,0)/√2 and (1,−1,0)/√2 have the same image under μ, "
                "but a rotation sends them to e<sub>1</sub> and e<sub>2</sub>, so no action on Δ² makes μ equivariant. "
                "For the linear statement: if ψ ∈ S² with ψ ≥ 0 and Σψ<sub>i</sub> = 1 = Σψ<sub>i</sub>², then "
@@ -332,7 +442,7 @@ S.append(P("3.1  The SU(3) carrier closure", "h2"))
 S.append(P("Proposition 3.5 shows that SU(3) cannot act on the triangle of deficit weights directly. The natural place for "
            "it to act is one level up, on a <i>carrier</i> whose closure produces the weights, as in the Born rule: outcome i "
            "has probability tr(Π<sub>i</sub>ΨΨ†)/tr(ΨΨ†), where Π<sub>i</sub> = e<sub>i</sub>e<sub>i</sub><super>†</super> projects onto the i-th coordinate. For a type-theoretic account of quantum states, measurement and the "
-           "Born rule, see Sati and Schreiber [6]."))
+           "Born rule, see Sati and Schreiber [12]."))
 S.append(env("Definition", "3.7", "A <i>carrier</i> is a matrix Ψ ∈ ℂ<super>3×ℓ</super>, ℓ ≥ 1, with rows indexed by K = {S, D, H}. "
              "Its <i>closure</i> is G = ΨΨ† ∈ Herm(3), and for Ψ ≠ 0 its <i>state</i> is ω = G/tr G, with <i>Born weights</i> "
              "diag(ω) = (ω<sub>11</sub>, ω<sub>22</sub>, ω<sub>33</sub>) ∈ Δ². The group SU(3) acts on carriers by Ψ ↦ hΨ, hence on closures by "
@@ -402,12 +512,12 @@ S.append(env("Proposition", "3.13", "(Light cone; |K| = 2.) Write G ∈ Herm(2) 
              "(a) det G = ζ<sub>0</sub>² − |<b>ζ</b>|². G is positive semidefinite iff ζ<sub>0</sub> ≥ |<b>ζ</b>| (the closed future light cone), a positive "
              "semidefinite G has rank one iff ζ<sub>0</sub> = |<b>ζ</b>| &gt; 0 (a null vector), and G = 0 is the apex. For the diagonal closures of a dilemma, "
              "N = 2 is timelike, N = 1 is null and N = 0 is the apex. (b) Congruence by h ∈ SL(2,ℂ) preserves det G and the cone; this "
-             "is the action of SL(2,ℂ) on Minkowski space through its double cover of the proper orthochronous Lorentz group, as in Baez [7], who treats 2×2 Hermitian matrices over each normed "
+             "is the action of SL(2,ℂ) on Minkowski space through its double cover of the proper orthochronous Lorentz group, as in Baez [13], who treats 2×2 Hermitian matrices over each normed "
              "division algebra as Minkowski spacetime in this way. "
              "(c) h = diag(e<super>α/2</super>, e<super>−α/2</super>) acts as the boost of rapidity α along ζ<sub>3</sub>, and, when G<sub>11</sub>G<sub>22</sub> &gt; 0, adds "
              "2α to the log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the Born weights.",
              tag=f"Lean: {M('herm2_exists_unique')}, {M('herm2_det')}, {M('herm2_posSemidef_iff')}, {M('herm2_rank_one_iff')}, {M('dilemma_light_cone')}, "
-                 f"{M('SL2_cong')}, {M('paper_double_cover')} (with Physlib [8]), {M('boost_action')}, {M('boost_log_odds')}; {M('inertia_check.py')}, {M('linalg_check.py')}"))
+                 f"{M('SL2_cong')}, {M('paper_double_cover')} (with Physlib [14]), {M('boost_action')}, {M('boost_log_odds')}; {M('inertia_check.py')}, {M('linalg_check.py')}"))
 S.append(proof("(a) Expanding gives the determinant. The eigenvalues are ζ<sub>0</sub> ± |<b>ζ</b>|, so both are ≥ 0 iff ζ<sub>0</sub> ≥ |<b>ζ</b>|; "
                "given ζ<sub>0</sub> ≥ |<b>ζ</b>|, exactly one vanishes iff ζ<sub>0</sub> = |<b>ζ</b>| &gt; 0. (b) det(hGh†) = |det h|² det G = det G, and congruence preserves "
                "semidefiniteness as in Proposition 3.12(b). (c) G<sub>11</sub> = ζ<sub>0</sub> + ζ<sub>3</sub> becomes e<super>α</super>(ζ<sub>0</sub> + ζ<sub>3</sub>) "
@@ -444,7 +554,7 @@ S.append(env("Remark", "3.15", "Proposition 3.12 identifies the deficit number w
              "cubic (Proposition 3.9), so the light cone of Proposition 3.13 has no quadratic (Lorentzian) analogue: the boundary of "
              "the positive semidefinite cone of Herm(3) lies in the cubic hypersurface det G = 0, which congruence by SL(3,ℂ) "
              "preserves because det(hGh†) = |det h|² det G (checked in inertia_check.py). Over the octonions the corresponding cubic is the "
-             "determinant of the exceptional Jordan algebra of 3×3 Hermitian octonionic matrices, preserved by the real form E<sub>6(−26)</sub> [7]."))
+             "determinant of the exceptional Jordan algebra of 3×3 Hermitian octonionic matrices, preserved by the real form E<sub>6(−26)</sub> [13]."))
 S.append(eli("light cones and odds",
   "For two goals, the possible closures fill a cone shaped exactly like the light cone of special relativity. A dilemma's "
   "rows, each missing one goal, sit on the surface like light rays; a state missing both goals sits inside, like a massive "
@@ -506,6 +616,13 @@ S.append(fig("m_markov", W, "A random Markov generator Q, exp(0.5Q) (stochastic)
 
 # ============================================================ 5 monoids
 S.append(P("5  Moves and transformation monoids", "h1"))
+S.append(P("Sections 2 to 4 are static: they describe which combinations of desiderata are possible. Here we add "
+           "dynamics. A state records which desiderata currently hold and whether the poster's precondition is in force; "
+           "a move changes the state, and most moves cannot be undone. Composites of moves therefore form a monoid rather "
+           "than a group, and the natural questions are monoid-theoretic: which composites are invertible (Theorem 5.4), "
+           "whether the order of moves matters (Proposition 5.6), and how the monoids of the one-state and two-state "
+           "regimes differ (Table 2). Section 5.1 replaces the discrete moves by flows and computes the advantage of "
+           "meeting the precondition first (Proposition 5.9)."))
 S.append(env("Definition", "5.1", "A <i>state</i> is (v, g) ∈ Ω = {0,1}<super>3</super> × {0,1}, where g = 1 records that the "
              "poster's precondition (an ongoing violation that must be stopped first) is in force. Let "
              "Ω<sub>1</sub> = {(v, g) : N(v) ≥ 1} (14 states) and Ω<sub>2</sub> = Ω (16 states). A <i>regime</i> is "
@@ -517,7 +634,7 @@ S.append(env("Definition", "5.2", "The <i>moves</i> on Ω<sub>s</sub> are: clr<s
              "right: (w;w′)(o) = w′(w(o)).", tag=f"Lean: {M('Gen')}, {M('step')}; Lean writes {M('P')} for pre and {M('t01')}, {M('t12')}, and multiplies maps right to left, so its M<sub>r</sub> is the opposite monoid, which has the same order, idempotents and 𝒥-classes"))
 S.append(env("Definition", "5.3", "M<sub>r</sub> is the monoid of total self-maps of Ω<sub>s</sub> generated by the moves, a "
              "blocked set<sub>i</sub> acting as the identity; M<sub>r</sub><super>⊥</super> is the monoid of partial self-maps, "
-             "a blocked set<sub>i</sub> being undefined. In a monoid M, Green's relation 𝒥 is w 𝒥 w′ iff MwM = Mw′M [9], with 𝒥-classes its classes; the "
+             "a blocked set<sub>i</sub> being undefined. In a monoid M, Green's relation 𝒥 is w 𝒥 w′ iff MwM = Mw′M [15], with 𝒥-classes its classes; the "
              "<i>minimal ideal</i> is the least nonempty two-sided ideal, a single 𝒥-class.", tag=f"Lean: {M('step_feas')} (Ω<sub>s</sub> is invariant), {M('minimal_ideal_single_J')}, {M('Kset_Jclass')}"))
 S.append(eli('one-way moves', "A group assumes every move can be undone. Many real moves cannot: an egg cannot be unscrambled, an irreversible chemical reaction does not run backwards, and erasing a computer's memory destroys information (Landauer's principle ties this to heat). Collections of moves that can be composed but not always undone are monoids. Theorem 5.4 says that the only undoable moves here are the 6 relabellings."))
 S.append(env("Theorem", "5.4", "In every regime, a word acts injectively on Ω<sub>s</sub> iff it acts as some τ ∈ S<sub>3</sub>; "
@@ -590,6 +707,12 @@ S.append(env("Remark", "5.10", "Flows of Lipschitz fields are injective, so Mode
 
 # ============================================================ 6 categories
 S.append(P("6  Categories of moves", "h1"))
+S.append(P("A monoid of moves forgets where a move starts. A category keeps that information: its objects are states and "
+           "its morphisms are routes between them. We use three categories that remember different amounts about a "
+           "route: the sequence of moves it uses (<b>Path</b>), only whether a route exists (<b>Reach</b>), or the composite "
+           "map it realises (<b>Act</b>). Comparing the one-state and two-state systems then becomes a question about one "
+           "functor, the inclusion ι between categories of reachable states, and adjoints give a precise sense to the claim "
+           "that the two-state system contains something the one-state system cannot reach (Theorem 6.3)."))
 S.append(env("Definition", "6.1", "Fix a regime r. The objects of each category below are the 16 states of Ω. "
              "(a) The <i>free category</i> <b>Path</b><sub>r</sub> is the path category of the quiver with one arrow from o to "
              "the image of o under each move defined at o, including all six τ ∈ S<sub>3</sub>. (b) The <i>thin category</i> <b>Reach</b><sub>r</sub> "
@@ -600,7 +723,7 @@ S.append(env("Definition", "6.1", "Fix a regime r. The objects of each category 
              "self-maps of Ω they generate. For s = 2, M̃<sub>r</sub><super>⊥</super> = M<sub>r</sub><super>⊥</super>; for s = 1, "
              "restriction to Ω<sub>1</sub> is an isomorphism onto M<sub>r</sub><super>⊥</super> (equal orders, Table 2). In one-state "
              "regimes no state of Ω<sub>1</sub> has an arrow to (1,1,1,g). Morphisms are written w.",
-             tag=f"Lean: {M('Paths (Obj r)')}, {M('Th')}, {M('reach_iff')}; <b>Act</b><sub>r</sub> is built at monoid level only; categories of elements as in [10]"))
+             tag=f"Lean: {M('Paths (Obj r)')}, {M('Th')}, {M('reach_iff')}; <b>Act</b><sub>r</sub> is built at monoid level only; categories of elements as in [16]"))
 S.append(eli('maps of routes', 'A category here is a map: states are towns and moves are roads. The thin category only records whether you can get from one town to another. The action category also records which journeys count as the same journey. The core, made of the roads you can always drive back along, is just the 6 relabellings again.'))
 S.append(env("Theorem", "6.2", "An element of M̃<sub>r</sub><super>⊥</super> is invertible iff it acts as some τ ∈ S<sub>3</sub>, "
              "and S<sub>3</sub> acts faithfully. Hence the core (maximal subgroupoid) of <b>Act</b><sub>r</sub> is the action "
@@ -646,6 +769,12 @@ S.append(P("Theorem 6.3 and Proposition 6.5 together locate the difference betwe
 
 # ============================================================ 7 Clifford
 S.append(P("7  Exterior and Clifford structure", "h1"))
+S.append(P("The cube {0,1}<super>K</super> is also the basis of the exterior algebra Λ(ℝ<super>K</super>), a deficit set "
+           "Z corresponding to the basis vector e<sub>Z</sub>. This section uses that identification to write moves as "
+           "linear operators: adding a desideratum to the deficit set, or removing it, becomes, up to sign, a creation or "
+           "an annihilation operator, and the invertible bit flip becomes their sum. Those sums generate a Clifford algebra "
+           "(Proposition 7.3). The point for this paper is structural: the reversible symmetries of the cube are built from "
+           "irreversible, nilpotent pieces (Proposition 7.2)."))
 S.append(P("Let K be finite and totally ordered (here S &lt; D &lt; H). The exterior algebra Λ(ℝ<super>K</super>) has basis "
            "e<sub>Z</sub>, Z ⊆ K, so its basis is the cube of deficit sets. We write [i = j] for the Kronecker symbol."))
 S.append(env("Definition", "7.1", "For i ∈ K let c<sub>i</sub><super>†</super> = e<sub>i</sub> ∧ (·) and c<sub>i</sub> = e<sub>i</sub> ⌋ (·) "
@@ -655,7 +784,7 @@ S.append(env("Definition", "7.1", "For i ∈ K let c<sub>i</sub><super>†</supe
              "ε e<sub>Z∖{i}</sub> if i ∈ Z (else 0), where ε = (−1)<super>#{j ∈ Z : j &lt; i}</super>."))
 S.append(env("Proposition", "7.2", "(For |K| = 3; (a) holds for every finite K.) (a) {c<sub>i</sub>, c<sub>j</sub>} = {c<sub>i</sub><super>†</super>, c<sub>j</sub><super>†</super>} = 0 and "
              "{c<sub>i</sub>, c<sub>j</sub><super>†</super>} = [i = j], with c<sub>i</sub><super>†</super> the transpose of "
-             "c<sub>i</sub> in the blade basis [11]. (b) ê<sub>i</sub> is left Clifford multiplication by e<sub>i</sub>, "
+             "c<sub>i</sub> in the blade basis [17]. (b) ê<sub>i</sub> is left Clifford multiplication by e<sub>i</sub>, "
              "ê<sub>i</sub>² = 1, and its support is the bit flip Z ↦ Z △ {i}. (c) The supports of c<sub>i</sub><super>†</super> "
              "and c<sub>i</sub> are the partial maps Z ↦ Z ∪ {i} (i ∉ Z) and Z ↦ Z ∖ {i} (i ∈ Z); these have complementary "
              "domains and complementary images. (d) ν<sub>i</sub> is idempotent and Σ<sub>i</sub>ν<sub>i</sub> acts on e<sub>Z</sub> as "
@@ -675,7 +804,7 @@ S.append(fig("n_matrices", W, "c<sub>S</sub><super>†</super>, c<sub>S</sub> an
 S.append(fig("n_hasse", 4.3 * inch, "The deficit lattice 2<super>K</super> graded by N. ê<sub>S</sub> is the copairing of c<sub>S</sub><super>†</super> "
              "and c<sub>S</sub>. The node with N = 0 is the two-state vertex; the one-state sector is N ≥ 1."))
 S.append(env("Proposition", "7.3", "Here Cl(n<sub>+</sub>, n<sub>−</sub>) denotes the Clifford algebra with n<sub>+</sub> generators squaring to +1 and n<sub>−</sub> to −1 "
-             "(Lawson and Michelsohn [12] use the opposite sign convention, so our Cl(3,0) is their Cl<sub>0,3</sub>). "
+             "(Lawson and Michelsohn [18] use the opposite sign convention, so our Cl(3,0) is their Cl<sub>0,3</sub>). "
              "(a) ê<sub>i</sub>ê<sub>j</sub> + ê<sub>j</sub>ê<sub>i</sub> = 2[i = j], ē<sub>i</sub>ē<sub>j</sub> + ē<sub>j</sub>ē<sub>i</sub> = −2[i = j] "
              "and ê<sub>i</sub>ē<sub>j</sub> + ē<sub>j</sub>ê<sub>i</sub> = 0, so ê, ē define Cl(3,3) → End(Λℝ<super>3</super>) = "
              "Mat<sub>8</sub>(ℝ); its image has dimension 64, so it is an isomorphism, consistent with Cl(3,3) ≅ Mat<sub>8</sub>(ℝ). "
@@ -711,7 +840,11 @@ S.append(env("Remark", "7.5", "(Signature.) On the real span of the c<sub>i</sub
 
 # ============================================================ 8 games
 S.append(P("8  Two games", "h1"))
-S.append(env("Definition", "8.1", "(Weakest-link game [13].) Fix m ≥ 2 players and strategies L = {Hare &lt; Boar &lt; Stag}, "
+S.append(P("In the poster the desiderata are political goals. In this section they are solution concepts of a game, as "
+           "in Definition 2.3: 'efficient' (the best symmetric equilibrium) and 'safe' (maximin), and a game is a strategic "
+           "dilemma when no strategy is both. We treat the two further posters of the introduction, show that both games "
+           "are dilemmas, and show that the weakest-link game, although it has three strategies, is not a trilemma."))
+S.append(env("Definition", "8.1", "(Weakest-link game [19].) Fix m ≥ 2 players and strategies L = {Hare &lt; Boar &lt; Stag}, "
              "identified with {1, 2, 3}. At a profile a = (a<sub>1</sub>, …, a<sub>m</sub>) ∈ L<super>m</super> player i receives "
              "u<sub>i</sub>(a) = 3·min<sub>j</sub> a<sub>j</sub> − 2a<sub>i</sub> + 1. The solution concept is pure Nash equilibrium. For m = 2 the row "
              "player's payoffs are given in Table 4.", tag=f"Lean: {M('pay')}, {M('T')}, {M('table')}"))
@@ -773,7 +906,10 @@ S.append(P("Definition 2.2 makes 'n-lemma' a property of a satisfaction map: the
            "when v<sub>i</sub> = 0."))
 S.append(P("Open questions.", "h2"))
 S += li([
-    "<b>Q1.</b> View finite symmetric games as closed open games [14]. Is there a symmetric monoidal category [15] of "
+    "Theorem 2.16 bounds n-lemmas with convex acceptance sets. Which bound replaces n ≤ dim E + 1 when acceptance sets "
+    "are only assumed to be, for instance, unions of at most two convex sets, or to have vanishing homology as in "
+    "topological versions of Helly's theorem [10]?",
+    "<b>Q1.</b> View finite symmetric games as closed open games [20]. Is there a symmetric monoidal category [21] of "
     "triples (X, K, σ), with the tensor product of Definition 2.9, through which (A, u) ↦ (A, {eff, safe}, σ<sub>u</sub>) is "
     "functorial? Equality with the tensor product is impossible, since a game's triple has |K| = 2 and a tensor product of two "
     "has |K| = 4; for symmetric two-player games (A, u), (A′, u′), take the product (A × A′, u ⊕ u′), played componentwise with payoffs added, which is again a symmetric two-player game; the question is whether this product is related to the tensor product by a comparison "
@@ -788,30 +924,36 @@ S += li([
 # ============================================================ references
 S.append(P("References", "h1"))
 for r in [
-    "[1] B. Eckmann, “Harmonische Funktionen und Randwertaufgaben in einem Komplex,” <i>Comment. Math. Helv.</i>, vol. 17, no. 1, pp. 240–255, 1944, doi: 10.1007/BF02566245.",
-    "[2] S. Krishnagopal and G. Bianconi, “Spectral detection of simplicial communities via Hodge Laplacians,” <i>Phys. Rev. E</i>, vol. 104, no. 6, Art. no. 064303, 2021, doi: 10.1103/PhysRevE.104.064303.",
-    "[3] S. Krishnagopal and G. Bianconi, “Topology and dynamics of higher-order multiplex networks,” <i>Chaos Solitons Fractals</i>, vol. 177, Art. no. 114296, 2023, doi: 10.1016/j.chaos.2023.114296.",
-    "[4] M. Papillon et al., “Beyond Euclid: An illustrated guide to modern machine learning with geometric, topological, and algebraic structures,” <i>Mach. Learn.: Sci. Technol.</i>, vol. 6, no. 3, Art. no. 031002, 2025, doi: 10.1088/2632-2153/adf375.",
-    "[5] F. Kirwan, “Convexity properties of the moment mapping, III,” <i>Invent. Math.</i>, vol. 77, no. 3, pp. 547–552, 1984, doi: 10.1007/BF01388838.",
-    "[6] H. Sati and U. Schreiber, “The quantum monadology,” <i>Quantum Stud.: Math. Found.</i>, vol. 12, no. 3, Art. no. 25, 2025, doi: 10.1007/s40509-025-00368-5.",
-    "[7] J. C. Baez, “The octonions,” <i>Bull. Amer. Math. Soc. (N.S.)</i>, vol. 39, no. 2, pp. 145–205, 2002, doi: 10.1090/S0273-0979-01-00934-X.",
-    "[8] J. Tooby-Smith, “HepLean: Digitalising high energy physics,” <i>Comput. Phys. Commun.</i>, vol. 308, Art. no. 109457, 2025, doi: 10.1016/j.cpc.2024.109457.",
-    "[9] J. M. Howie, <i>Fundamentals of Semigroup Theory</i> (London Mathematical Society Monographs, New Series, vol. 12). Oxford, U.K.: Clarendon Press, 1995.",
-    "[10] S. Mac Lane, <i>Categories for the Working Mathematician</i>, 2nd ed. (Graduate Texts in Mathematics, vol. 5). New York, NY, USA: Springer, 1998, doi: 10.1007/978-1-4757-4721-8.",
-    "[11] P. Jordan and E. Wigner, “Über das Paulische Äquivalenzverbot,” <i>Z. Phys.</i>, vol. 47, pp. 631–651, 1928, doi: 10.1007/BF01331938.",
-    "[12] H. B. Lawson, Jr. and M.-L. Michelsohn, <i>Spin Geometry</i> (Princeton Mathematical Series, vol. 38). Princeton, NJ, USA: Princeton Univ. Press, 1989.",
-    "[13] J. B. Van Huyck, R. C. Battalio, and R. O. Beil, “Tacit coordination games, strategic uncertainty, and coordination failure,” <i>Amer. Econ. Rev.</i>, vol. 80, no. 1, pp. 234–248, 1990.",
-    "[14] N. Ghani, J. Hedges, V. Winschel, and P. Zahn, “Compositional game theory,” in <i>Proc. 33rd Annu. ACM/IEEE Symp. Logic in Computer Science (LICS)</i>, Oxford, U.K., 2018, pp. 472–481, doi: 10.1145/3209108.3209165.",
-    "[15] J. C. Baez and M. Stay, “Physics, topology, logic and computation: A Rosetta Stone,” in <i>New Structures for Physics</i>, B. Coecke, Ed. (Lecture Notes in Physics, vol. 813). Berlin, Germany: Springer, 2010, pp. 95–172, doi: 10.1007/978-3-642-12821-9_2.",
-    "[16] L. de Moura and S. Ullrich, “The Lean 4 theorem prover and programming language,” in <i>Automated Deduction – CADE 28</i> (Lecture Notes in Computer Science, vol. 12699). Cham, Switzerland: Springer, 2021, pp. 625–635, doi: 10.1007/978-3-030-79876-5_37.",
-    "[17] The mathlib Community, “The Lean mathematical library,” in <i>Proc. 9th ACM SIGPLAN Int. Conf. Certified Programs and Proofs (CPP)</i>, New Orleans, LA, USA, 2020, pp. 367–381, doi: 10.1145/3372885.3373824.",
+    "[1] B. Ganter and R. Wille, <i>Formal Concept Analysis: Mathematical Foundations</i>. Berlin, Germany: Springer, 1999, doi: 10.1007/978-3-642-59830-2.",
+    "[2] M. Barr, <i>*-Autonomous Categories</i> (Lecture Notes in Mathematics, vol. 752). Berlin, Germany: Springer, 1979, doi: 10.1007/BFb0064579.",
+    "[3] B. Eckmann, “Harmonische Funktionen und Randwertaufgaben in einem Komplex,” <i>Comment. Math. Helv.</i>, vol. 17, no. 1, pp. 240–255, 1944, doi: 10.1007/BF02566245.",
+    "[4] S. Krishnagopal and G. Bianconi, “Spectral detection of simplicial communities via Hodge Laplacians,” <i>Phys. Rev. E</i>, vol. 104, no. 6, Art. no. 064303, 2021, doi: 10.1103/PhysRevE.104.064303.",
+    "[5] S. Krishnagopal and G. Bianconi, “Topology and dynamics of higher-order multiplex networks,” <i>Chaos Solitons Fractals</i>, vol. 177, Art. no. 114296, 2023, doi: 10.1016/j.chaos.2023.114296.",
+    "[6] M. Papillon et al., “Beyond Euclid: An illustrated guide to modern machine learning with geometric, topological, and algebraic structures,” <i>Mach. Learn.: Sci. Technol.</i>, vol. 6, no. 3, Art. no. 031002, 2025, doi: 10.1088/2632-2153/adf375.",
+    "[7] F. Battiston, G. Cencetti, I. Iacopini, V. Latora, M. Lucas, A. Patania, J.-G. Young, and G. Petri, “Networks beyond pairwise interactions: Structure and dynamics,” <i>Phys. Rep.</i>, vol. 874, pp. 1–92, 2020, doi: 10.1016/j.physrep.2020.05.004.",
+    "[8] C. Bick, E. Gross, H. A. Harrington, and M. T. Schaub, “What are higher-order networks?,” <i>SIAM Rev.</i>, vol. 65, no. 3, pp. 686–731, 2023, doi: 10.1137/21M1414024.",
+    "[9] G. Toulouse, “Theory of the frustration effect in spin glasses: I,” in <i>Spin Glass Theory and Beyond</i>, M. Mézard, G. Parisi, and M. A. Virasoro, Eds. (World Scientific Lecture Notes in Physics, vol. 9). Singapore: World Scientific, 1987, pp. 99–103, doi: 10.1142/9789812799371_0009. Reprinted from <i>Commun. Phys.</i>, vol. 2, p. 115, 1977.",
+    "[10] L. Danzer, B. Grünbaum, and V. Klee, “Helly's theorem and its relatives,” in <i>Convexity</i> (Proc. Symp. Pure Math., vol. 7). Providence, RI, USA: Amer. Math. Soc., 1963, pp. 101–180, doi: 10.1090/pspum/007/0157289.",
+    "[11] F. Kirwan, “Convexity properties of the moment mapping, III,” <i>Invent. Math.</i>, vol. 77, no. 3, pp. 547–552, 1984, doi: 10.1007/BF01388838.",
+    "[12] H. Sati and U. Schreiber, “The quantum monadology,” <i>Quantum Stud.: Math. Found.</i>, vol. 12, no. 3, Art. no. 25, 2025, doi: 10.1007/s40509-025-00368-5.",
+    "[13] J. C. Baez, “The octonions,” <i>Bull. Amer. Math. Soc. (N.S.)</i>, vol. 39, no. 2, pp. 145–205, 2002, doi: 10.1090/S0273-0979-01-00934-X.",
+    "[14] J. Tooby-Smith, “HepLean: Digitalising high energy physics,” <i>Comput. Phys. Commun.</i>, vol. 308, Art. no. 109457, 2025, doi: 10.1016/j.cpc.2024.109457.",
+    "[15] J. M. Howie, <i>Fundamentals of Semigroup Theory</i> (London Mathematical Society Monographs, New Series, vol. 12). Oxford, U.K.: Clarendon Press, 1995.",
+    "[16] S. Mac Lane, <i>Categories for the Working Mathematician</i>, 2nd ed. (Graduate Texts in Mathematics, vol. 5). New York, NY, USA: Springer, 1998, doi: 10.1007/978-1-4757-4721-8.",
+    "[17] P. Jordan and E. Wigner, “Über das Paulische Äquivalenzverbot,” <i>Z. Phys.</i>, vol. 47, pp. 631–651, 1928, doi: 10.1007/BF01331938.",
+    "[18] H. B. Lawson, Jr. and M.-L. Michelsohn, <i>Spin Geometry</i> (Princeton Mathematical Series, vol. 38). Princeton, NJ, USA: Princeton Univ. Press, 1989.",
+    "[19] J. B. Van Huyck, R. C. Battalio, and R. O. Beil, “Tacit coordination games, strategic uncertainty, and coordination failure,” <i>Amer. Econ. Rev.</i>, vol. 80, no. 1, pp. 234–248, 1990.",
+    "[20] N. Ghani, J. Hedges, V. Winschel, and P. Zahn, “Compositional game theory,” in <i>Proc. 33rd Annu. ACM/IEEE Symp. Logic in Computer Science (LICS)</i>, Oxford, U.K., 2018, pp. 472–481, doi: 10.1145/3209108.3209165.",
+    "[21] J. C. Baez and M. Stay, “Physics, topology, logic and computation: A Rosetta Stone,” in <i>New Structures for Physics</i>, B. Coecke, Ed. (Lecture Notes in Physics, vol. 813). Berlin, Germany: Springer, 2010, pp. 95–172, doi: 10.1007/978-3-642-12821-9_2.",
+    "[22] L. de Moura and S. Ullrich, “The Lean 4 theorem prover and programming language,” in <i>Automated Deduction – CADE 28</i> (Lecture Notes in Computer Science, vol. 12699). Cham, Switzerland: Springer, 2021, pp. 625–635, doi: 10.1007/978-3-030-79876-5_37.",
+    "[23] The mathlib Community, “The Lean mathematical library,” in <i>Proc. 9th ACM SIGPLAN Int. Conf. Certified Programs and Proofs (CPP)</i>, New Orleans, LA, USA, 2020, pp. 367–381, doi: 10.1145/3372885.3373824.",
 ]:
     S.append(P(r, "ref"))
 
 # ============================================================ Appendix A
 S.append(PageBreak())
 S.append(P("Appendix A  Formalisation and computation", "h1"))
-S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [16], [17], and for LorentzCover.lean the Physlib library (PhysLean, formerly HepLean) [8]; "
+S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [22], [23], and for LorentzCover.lean the Physlib library (PhysLean, formerly HepLean) [14]; "
            "no sorry, no native_decide, no added axioms; finite counts are proved by certificates checked in the kernel with decide, "
            "and each soundness theorem turns the certificate into a statement about the monoid itself (Nat.card of the submonoid closure, of its idempotents, "
            "of its 𝒥-quotient). Every "
@@ -863,6 +1005,9 @@ S.append(table([
     ["games/Clifford.lean, Clifford2.lean", "prop72*, CARn_* (any finite K), prop73a_cliffordHom_bijective (Cl(3,3) ≅ Mat<sub>8</sub>(ℝ)), "
      "prop73b_cl30Hom_bijective (Cl(3,0) ≅ Mat<sub>2</sub>(ℂ)), tensorHom_bijective (≅ ℂ ⊗ ℍ), prop73b_range_eq_span, prop73b_c_not_mem_range, "
      "prop73c_pseudo_mem_center, rem75_* (Propositions 7.2, 7.3, Remark 7.5)", "128 theorems; 63 printed"],
+    ["defs/Agents.lean", "achievable_of_ne_univ, achievable_of_card_lt, lower_order_blind, ringσ, ringSol_spec, ring_achievable_univ_iff, "
+     "ring_isNLemma_iff, ring_isNLemmaOf, achievable_iff_nerve, helly_nlemma_bound (via Mathlib's Convex.helly_theorem′), halfσ, halfσ_convex, "
+     "finrank_halfspace, halfσ_isNLemmaOf (Propositions 2.12, 2.13, Lemma 2.15, Theorem 2.16)", "16 theorems; 12 printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
     ["semigroup/binary_check.py", "monoid closure, 𝒥-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
     ["semigroup/continuous_check.py", "first integrals, limits, exact ordering advantage and bracket (sympy)", "PASS 42 / FAIL 0"],
@@ -870,6 +1015,8 @@ S.append(table([
     ["su3/su3_closure.py", "Herm(2) vs Herm(3) determinants, the +λ<sub>8</sub> non-state, rank-one weights, U(ℓ) invariance, SU(3) spectra, Weyl S<sub>3</sub>, I/3, purity", "PASS 14 / FAIL 0"],
     ["su3/inertia_check.py", "inertia of diagonal closures and its congruence invariance, rank strata, positive diagonal "
      "action on faces, light cone, SL(2,ℂ), boosts and log-odds, Herm(3) cubic, signature (3,3), Klein correspondence (wedge pairing)", "PASS 1844 / FAIL 0"],
+    ["defs/agents_check.py", "Proposition 2.13 for n ≤ 7 and all twists; blindness and the clique complex; the nerve on random data; "
+     "Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ)", "PASS 6269 / FAIL 0"],
     ["hodge_check.py", "Betti numbers and Hodge Laplacian kernels of ∂Δ<sub>K</sub> and Δ<sub>K</sub> for n ≤ 6; the harmonic circulation of the trilemma (exact)", "PASS 12 / FAIL 0"],
     ["partial_check.py", "val(𝒞), val(𝒰), val(ℳ); maximal elements of ℳ (grid)", "PASS 4 / FAIL 0"],
     ["games/check_games.py", "payoff tables, thresholds, exact minimum 4/3 (KKT), m-player expectation for m ≤ 7", "PASS 30 / FAIL 0"],
@@ -885,7 +1032,7 @@ S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the B
            "hodge_check.py for 2 ≤ n ≤ 6; Mathlib has no simplicial homology); the inertia triple in Proposition 3.12(a), derived in the text from the formalised positive semidefiniteness and rank; the symplectic notion of moment polytope in Proposition 3.5 "
            "(the map ℂP² → Δ² itself is formalised); the identification of permutation matrices with the Weyl group of SU(3) in "
            "Proposition 3.8(c) (the matrices and their action are formalised); the explicit sign matrices of Proposition 7.2 for |K| ≠ 3; "
-           "the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.15; the general Möbius action in the paragraph after Proposition 3.14 (only the boost is formalised); the figures. "
+           "the clique-complex consequence after Proposition 2.12, the spin reformulation after Proposition 2.13 and Remark 2.14 (all proved in the text); the aside on Spin<super>+</super>(3,3) ≅ SL(4,ℝ) and half-spin representations in Remark 7.5; Remark 3.15; the general Möbius action in the paragraph after Proposition 3.14 (only the boost is formalised); the figures. "
            "Lean definitions copied between files (docs/ is not a Lake library) are textually identical to their originals.", "cap"))
 
 # ============================================================ Appendix B
