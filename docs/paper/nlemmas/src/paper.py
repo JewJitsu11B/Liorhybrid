@@ -61,7 +61,7 @@ st = {
 W = letter[0] - 1.6 * inch
 SANS_ONLY = set("ℓℂℍℕℚℝℤ↦⇒∀∃∅∈∉∋∌∎∖∗∘∧∨∪≅⊂⊃⊆⊊⊔⊕⊗⋊⌋△⟨⟩⊥⊨⋂⋯")
 pdfmetrics.registerFont(TTFont("Ma", "/usr/share/fonts/truetype/freefont/FreeSerif.ttf"))
-MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫ℛ")  # script and fraktur letters (FreeSerif)
+MATH_ONLY = set("𝒞𝒰ℳ𝒴𝒥𝔫ℛ𝔱")  # script and fraktur letters (FreeSerif)
 def fx(t):
     return "".join(f'<font name="Sa">{c}</font>' if c in SANS_ONLY else
                    f'<font name="Ma">{c}</font>' if c in MATH_ONLY else c for c in t)
@@ -410,7 +410,7 @@ S.append(env("Definition", "3.1", "The <i>satisfaction vector</i> of x is v(x) �
 S.append(fig("f_cube", 3.9 * inch, "The cube {0,1}<super>3</super> graded by N: 1 + 3 + 3 + 1 vertices with N = 0, 1, 2, 3. "
              "The triangle is the set of points of [0,1]<super>3</super> with coordinate sum 2, spanned by the rows ρ<sub>i</sub>; the star is (1,1,1)."))
 S.append(env("Definition", "3.2", "The hyperoctahedral group B<sub>3</sub> = (ℤ/2)<super>3</super> ⋊ S<sub>3</sub> acts on "
-             "{0,1}<super>3</super> by (f, τ)·v = v∘τ<super>−1</super> + f (mod 2). These are exactly the 48 isometries "
+             "{0,1}<super>3</super> by (f, τ)·v = v∘τ<super>−1</super> + f (mod 2), with product (f, τ)(g, σ) = (f + g∘τ<super>−1</super>, τσ). These are exactly the 48 isometries "
              "of the Hamming cube. A <i>bit flip</i> is an element (f, id) with |f| = 1. For a subset or function on the "
              "cube, 'stabiliser' means setwise stabiliser, respectively the elements leaving the function invariant.", tag=f"Lean: {M('card_G3')}, {M('toSym_injective')}, {M('isIso_iff_mem_range')}, {M('card_isometries')}"))
 S.append(env("Proposition", "3.3", "Let R = {ρ<sub>1</sub>, ρ<sub>2</sub>, ρ<sub>3</sub>}. Within B<sub>3</sub>, "
@@ -433,14 +433,14 @@ S.append(env("Remark", "3.4", "(Linearisation.) Let V = ℂ<super>{0,1}³</super
              "V ≅ Λ<super>•</super>ℂ<super>3</super> taking the vertices with deficit number N onto Λ<super>N</super>ℂ<super>3</super>. "
              "As SU(3)-representations Λ<super>•</super>ℂ<super>3</super> ≅ <b>1</b> ⊕ <b>3</b> ⊕ <b>3</b>* ⊕ <b>1</b> "
              "(under U(3) the last two are <b>3</b>* ⊗ det and det). SU(3) acts on V, not on the eight vertices, and "
-             "the isomorphism is not S<sub>3</sub>-equivariant: on Λ<super>2</super> and Λ<super>3</super> permutations "
-             "acquire the sign of the permutation. Complementation v ↦ (1,1,1) − v corresponds to e<sub>Z</sub> ↦ ±e<sub>K∖Z</sub>, "
+             "the isomorphism is not S<sub>3</sub>-equivariant: on Λ<super>3</super> a permutation τ acts by sgn τ, and on "
+             "Λ<super>2</super> by a signed permutation of the e<sub>i</sub>∧e<sub>j</sub> (e.g. (123) sends e<sub>1</sub>∧e<sub>3</sub> to −e<sub>1</sub>∧e<sub>2</sub>). As S<sub>3</sub>-modules the layers N = 2 and N = 3 of V are triv ⊕ std and triv, while Λ<super>2</super>ℂ<super>3</super> ≅ std ⊕ sgn and Λ<super>3</super>ℂ<super>3</super> ≅ sgn, so no grade-preserving S<sub>3</sub>-equivariant isomorphism exists. Complementation v ↦ (1,1,1) − v corresponds to e<sub>Z</sub> ↦ ±e<sub>K∖Z</sub>, "
              "the Hodge star Λ<super>N</super> → Λ<super>3−N</super>."))
 S.append(env("Proposition", "3.5", "Let μ(ψ) = (|ψ<sub>1</sub>|², |ψ<sub>2</sub>|², |ψ<sub>3</sub>|²). Then μ maps the unit "
              "spheres S² ⊂ ℝ³ and S⁵ ⊂ ℂ³ onto the simplex Δ² of nonnegative vectors in ℝ<super>3</super> with coordinate sum 1; "
              "μ(ψ) = μ(ψ′) iff each coordinate of ψ′ is the corresponding coordinate of ψ times a complex number of modulus 1 "
              "(times ±1 on S²). Δ² is the moment polytope of the "
-             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [11], and subtraction from (1,1,1) identifies it with the triangle "
+             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [11], after identifying 𝔱* with the plane Σd<sub>i</sub> = 1 by an affine map, and subtraction from (1,1,1) identifies it with the triangle "
              "v<sub>1</sub>+v<sub>2</sub>+v<sub>3</sub> = 2. Neither SO(3) nor SU(3) acts on Δ² compatibly with μ. "
              "Under the linear encoding ψ ↦ ψ instead, the orbit SO(3)·e<sub>1</sub> meets Δ² only in "
              "{e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>}.", tag=f"Lean: {M('mu_image_sphereC')}, {M('muR_image_sphereR')}, {M('mu_eq_iff')}, {M('muR_eq_iff')}, {M('muP_range')}, {M('muP_torus_invariant')}, {M('one_sub_bijOn_face')}, {M('no_equivariant_action_SO3')}, {M('no_equivariant_action_SU3')}, {M('SO3_orbit_e1_meets_simplex')}; the symplectic notion of moment polytope is from [11]; {M('linalg_check.py')}"))
@@ -453,14 +453,14 @@ S.append(fig("f_encodings", W, "Left: under the linear encoding a random rotatio
              "Middle and right: μ(SO(3)·e<sub>1</sub>) and μ(SU(3)·e<sub>1</sub>) both fill Δ², so μ-values alone do not "
              "distinguish the two groups (both are transitive on their spheres)."))
 S.append(env("Remark", "3.6", "One invariant that does separate real from complex states is the three-point Bargmann "
-             "phase φ = arg(⟨ψ,ψ′⟩⟨ψ′,ψ″⟩⟨ψ″,ψ⟩) of three unit vectors, which takes only the values 0 and π on real states (Figure 5). Using it "
+             "phase φ = arg(⟨ψ,ψ′⟩⟨ψ′,ψ″⟩⟨ψ″,ψ⟩) of three unit vectors for which this product is nonzero; it takes only the values 0 and π on real states (Figure 5). Using it "
              "would require comparing configurations coherently; nothing in the data supplies such an observable. "
              "Likewise SE(3) acts on ℝ³ ⊃ [0,1]³; if a translation vector is drawn uniformly from [−1,1]³, the translate of "
              "ρ<sub>1</sub> stays in the cube iff the vector's first coordinate lies in [0,1] and its other two in [−1,0], "
              "so exactly 7/8 of these translations move ρ<sub>1</sub> out of the cube."))
 S.append(fig("f_phase", W, "Bargmann phase φ for triples of random real (left) and complex (right) unit vectors."))
 S.append(P("3.1  The SU(3) carrier closure", "h2"))
-S.append(P("Proposition 3.5 shows that SU(3) cannot act on the triangle of deficit weights directly. The natural place for "
+S.append(P("Proposition 3.5 shows that SU(3) cannot act on the triangle of deficit weights directly, compatibly with μ. The natural place for "
            "it to act is one level up, on a <i>carrier</i> whose closure produces the weights, as in the Born rule: outcome i "
            "has probability tr(Π<sub>i</sub>ΨΨ†)/tr(ΨΨ†), where Π<sub>i</sub> = e<sub>i</sub>e<sub>i</sub><super>†</super> projects onto the i-th coordinate. For a type-theoretic account of quantum states, measurement and the "
            "Born rule, see Sati and Schreiber [12]."))
@@ -469,16 +469,16 @@ S.append(env("Definition", "3.7", "A <i>carrier</i> is a matrix Ψ ∈ ℂ<super
              "diag(ω) = (ω<sub>11</sub>, ω<sub>22</sub>, ω<sub>33</sub>) ∈ Δ². The group SU(3) acts on carriers by Ψ ↦ hΨ, hence on closures by "
              "G ↦ hGh†."))
 S.append(env("Proposition", "3.8", "(a) G is positive semidefinite, rank G = rank Ψ, and G is unchanged by Ψ ↦ Ψh′ for h′ ∈ U(ℓ). "
-             "(b) For ℓ = 1, Ψ = ψ ∈ ℂ<super>3</super>: G<sub>ii</sub> = |ψ<sub>i</sub>|² and tr G = ‖ψ‖², so diag(ω) = μ(ψ/‖ψ‖); the Born "
+             "(b) For ℓ = 1, Ψ = ψ ∈ ℂ<super>3</super> ∖ {0}: G<sub>ii</sub> = |ψ<sub>i</sub>|² and tr G = ‖ψ‖², so diag(ω) = μ(ψ/‖ψ‖); the Born "
              "weights of a rank-one closure are the moment map of Proposition 3.5. (c) The action of SU(3) preserves the spectrum "
              "of G (and so tr G, the total squared deficit) but not the Born weights; conjugation by a permutation matrix, a "
-             "representative of the Weyl group S<sub>3</sub> of SU(3), permutes them. (d) The only SU(3)-fixed state is I/3, whose "
+             "representative of the Weyl group S<sub>3</sub> of SU(3), permutes them. Moreover, h ∈ U(3) induces a map on Born weights (diag(hωh†) depends only on diag(ω) for all states ω) iff h is monomial; the induced maps are then the permutations of Δ², and the monomial elements of SU(3) form the normaliser of the diagonal torus, so the group acting on Born weights is the Weyl group S<sub>3</sub>. (d) The only SU(3)-fixed state is I/3, whose "
              "Born weights are the barycentre (⅓, ⅓, ⅓). (e) tr G = ‖Ψ‖<sub>F</sub>² (the Frobenius norm) vanishes iff Ψ = 0.",
              tag=f"Lean: {M('closure_props')}, {M('rank_one_diag')}, {M('rank_one_trace')}, {M('unitary_conj_charpoly')}, {M('SU3_moves_born_weights')}, "
                  f"{M('weyl_in_SU3_paper')}, {M('SU3_fixed_state_iff')}, {M('closure_trace')}; {M('su3_closure.py')}, {M('linalg_check.py')}"))
 S.append(proof("(a) For ψ ∈ ℂ<super>3</super>, ψ†ΨΨ†ψ = ‖Ψ†ψ‖² ≥ 0; ker ΨΨ† = ker Ψ†; (Ψh′)(Ψh′)† = Ψh′h′†Ψ† = ΨΨ†. (b) is the diagonal and trace of ψψ†. "
                "(c) hGh† is similar to G; the permutation statement is the identity (P<sub>τ</sub>ωP<sub>τ</sub><super>†</super>)<sub>ii</sub> = "
-               "ω<sub>τ<super>−1</super>(i)τ<super>−1</super>(i)</sub>, and a permutation matrix times a suitable scalar phase lies in SU(3). "
+               "ω<sub>τ<super>−1</super>(i)τ<super>−1</super>(i)</sub>, and a permutation matrix times a suitable scalar phase lies in SU(3). For the converse, (hωh†)<sub>ii</sub> = Σ<sub>j,k</sub> h<sub>ij</sub>h̄<sub>ik</sub>ω<sub>jk</sub>; for j ≠ k and small ε, I/3 + ε(E<sub>jk</sub> + E<sub>kj</sub>) and I/3 + εi(E<sub>jk</sub> − E<sub>kj</sub>) are states with Born weights (⅓, ⅓, ⅓), which forces 2Re and 2Im of h<sub>ij</sub>h̄<sub>ik</sub> to vanish, so each row of h has one nonzero entry; diagonal phases fix the weights. "
                "(d) A state fixed by SU(3) commutes with SU(3), which acts irreducibly on ℂ<super>3</super>, so by Schur's lemma it is "
                "scalar; tr ω = 1 gives I/3. (e) tr ΨΨ† = Σ|Ψ<sub>ij</sub>|²."))
 S.append(env("Proposition", "3.9", "The qutrit state space is not a ball. Let λ<sub>1</sub>, …, λ<sub>8</sub> be the Gell-Mann matrices. The trace-one Hermitian "
@@ -487,13 +487,14 @@ S.append(env("Proposition", "3.9", "The qutrit state space is not a ball. Let λ
              "In contrast, a 2×2 Hermitian matrix with coordinates (ζ<sub>0</sub>; ζ<sub>1</sub>, ζ<sub>2</sub>, ζ<sub>3</sub>) in the basis "
              "{identity, Pauli matrices} has determinant ζ<sub>0</sub>² − ζ<sub>1</sub>² − ζ<sub>2</sub>² − ζ<sub>3</sub>², a Minkowski quadratic form, "
              "and the states form the Bloch ball; on Herm(3) the determinant is a homogeneous cubic.",
-             tag=f"Lean: {M('rhoPlus8_not_psd')}; {M('su3_closure.py')} (sympy)"))
+             tag=f"Lean: {M('rhoPlus8_not_psd')} (non-positivity only), {M('SU3_fixed_state_iff')}; {M('su3_closure.py')} (sympy)"))
+S.append(proof("Let D be the set of states, a bounded convex subset of the trace-one hyperplane. A bounded set has at most one centre of symmetry: if the reflections in c and c′ both preserve D, their composite is translation by 2(c′ − c), so c = c′. Conjugation by h ∈ SU(3) is an affine bijection of the hyperplane mapping D onto D, so if D had a centre c then h·c would be a centre too, and h·c = c for all h. Also c ∈ D, as the midpoint of x and its reflection. By Proposition 3.8(d), c = I/3. But the reflection of the state diag(0,0,1) in I/3 is diag(⅔,⅔,−⅓) ∉ D. So D is not centrally symmetric, hence not a ball for any norm."))
 S.append(fig("m_gellmann", W, "The eight Gell-Mann matrices: six off-diagonal generators mix pairs of deficits, two diagonal "
              "generators change relative weights and phases."))
 S.append(env("Remark", "3.10", "Proposition 3.8 locates the trilemma inside the SU(3) picture without assuming more than the "
              "data give. SU(3) acts on carriers and closures; on the Born weights, which are what the poster's table records, "
-             "only the Weyl group S<sub>3</sub> acts, and that is the symmetry group of Proposition 3.3. The SU(3)-invariant "
-             "point is the barycentre, the symmetric compromise of reading 𝒞 in Section 4. Since SU(3) preserves tr G, it moves "
+             "only the Weyl group S<sub>3</sub> acts (Proposition 3.8(c)), and that is the symmetry group of Proposition 3.3. The SU(3)-fixed "
+             "state I/3 has Born weights (⅓, ⅓, ⅓), which subtraction from (1,1,1) (Proposition 3.5) sends to the barycentre (⅔, ⅔, ⅔), the symmetric compromise of reading 𝒞 in Section 4. Since SU(3) preserves tr G, it moves "
              "the deficit around without reducing it; making the total deficit vanish requires Ψ → 0, which no group element does."))
 S.append(eli("quantum version of the trilemma",
   "In quantum mechanics a source Ψ produces a state ΨΨ†, and the probabilities you can observe sit on its diagonal "
@@ -545,7 +546,7 @@ S.append(proof("(a) Expanding gives the determinant. The eigenvalues are ζ<sub>
                "and G<sub>22</sub> = ζ<sub>0</sub> − ζ<sub>3</sub> becomes e<super>−α</super>(ζ<sub>0</sub> − ζ<sub>3</sub>), which is the boost of rapidity α "
                "in light-cone coordinates, while (hGh†)<sub>12</sub> = e<super>α/2</super>e<super>−α/2</super>G<sub>12</sub> = G<sub>12</sub>, so ζ<sub>1</sub> and ζ<sub>2</sub> are unchanged; the ratio G<sub>11</sub>/G<sub>22</sub> is multiplied by e<super>2α</super>."))
 S.append(env("Proposition", "3.14", "(Bloch ball; |K| = 2.) (a) tr G = 2ζ<sub>0</sub>, so the states ω = G/tr G are the closures with "
-             "ζ<sub>0</sub> = ½, the slice ζ<sub>0</sub> = ½ of the cone of Proposition 3.13. Such a G is positive semidefinite iff |<b>ζ</b>| ≤ ½ "
+             "ζ<sub>0</sub> = ½, the slice ζ<sub>0</sub> = ½ of the cone of Proposition 3.13. A Hermitian G with ζ<sub>0</sub> = ½ is positive semidefinite iff |<b>ζ</b>| ≤ ½ "
              "(the Bloch ball; the usual Bloch vector is 2<b>ζ</b>), and then has rank one iff |<b>ζ</b>| = ½ (the Bloch sphere of pure states). "
              "(b) The dilemma rows, with closures diag(1,0) and diag(0,1), are the poles <b>ζ</b> = (0, 0, ±½). The vertex with N = 2 has "
              "closure G = I, whose state I/2 is the centre <b>ζ</b> = 0. A positive semidefinite closure with ζ<sub>0</sub> = 0 is 0, so the "
@@ -558,8 +559,8 @@ S.append(proof("(a) The diagonal entries sum to 2ζ<sub>0</sub>; put ζ<sub>0</s
                "Proposition 3.13(a) gives |<b>ζ</b>| ≤ 0. (c) h is diagonal, and (e<super>α/2</super>ψ<sub>1</sub>)/(e<super>−α/2</super>ψ<sub>2</sub>) = e<super>α</super>ψ<sub>1</sub>/ψ<sub>2</sub>."))
 S.append(P("More generally, an invertible h = (h<sub>jk</sub>) sends the ratio ψ<sub>1</sub>/ψ<sub>2</sub> (∞ when ψ<sub>2</sub> = 0) to "
            "(h<sub>11</sub>ψ<sub>1</sub> + h<sub>12</sub>ψ<sub>2</sub>)/(h<sub>21</sub>ψ<sub>1</sub> + h<sub>22</sub>ψ<sub>2</sub>), a Möbius transformation of the ratio. Under congruence, SL(2,ℂ) therefore moves pure "
-           "dilemma states around the Bloch sphere, viewed as the Riemann sphere, by Möbius transformations. The boost of "
-           "Proposition 3.13(c) is the one that fixes the two rows."))
+           "dilemma states around the Bloch sphere, viewed as the Riemann sphere, by Möbius transformations. The h ∈ SL(2,ℂ) whose "
+           "Möbius maps fix both rows (ratios ∞ and 0) are exactly h = diag(λ, λ<super>−1</super>), λ ∈ ℂ<super>×</super>, acting by w ↦ λ²w (fixing ∞ forces h<sub>21</sub> = 0 and fixing 0 forces h<sub>12</sub> = 0); the boosts of Proposition 3.13(c) are the case λ = e<super>α/2</super> &gt; 0, and |λ| = 1 gives the rotations about the ζ<sub>3</sub>-axis."))
 S.append(eli("the Bloch ball",
   "Fix the total size of the deficit and the light cone of Proposition 3.13 becomes a solid ball, the Bloch ball of quantum "
   "computing. Its surface holds the 'pure' states. The dilemma's two rows, each missing one goal, sit at the north and south "
@@ -568,18 +569,18 @@ S.append(eli("the Bloch ball",
   "is how a moving observer sees the sky: the directions of incoming light rays form a sphere, and a Lorentz boost moves them "
   "around it in the same way."))
 S.append(env("Remark", "3.15", "Proposition 3.12 identifies the deficit number with the positive index of inertia of the "
-             "closure. A resolution step set<sub>i</sub> with v<sub>i</sub> = 0 lowers N, so by Proposition 3.12(b) it is not induced by any "
+             "closure. A resolution step set<sub>i</sub> (Definition 5.2) with v<sub>i</sub> = 0 lowers N, so by Proposition 3.12(b) it is not induced by any "
              "invertible congruence on closures and needs a non-invertible map, such as a coordinate projection. This parallels Theorem 5.4, where the only invertible moves are the relabellings, "
              "although the two statements concern different models. Unlike SU(3), GL(3,ℂ) does not preserve tr G, so the size of "
              "the deficit is not a congruence invariant; only its rank is. For |K| = 3 the determinant on Herm(3) is a homogeneous "
-             "cubic (Proposition 3.9), so the light cone of Proposition 3.13 has no quadratic (Lorentzian) analogue: the boundary of "
+             "cubic (Proposition 3.9), and the positive semidefinite cone of Herm(3) is not linearly isomorphic to a Lorentz cone: it has 4-dimensional faces {G ≥ 0 : range G ⊆ L}, dim L = 2, each a copy of the positive semidefinite cone of Herm(2), whereas every proper nonzero face of a Lorentz cone is a ray. The boundary of "
              "the positive semidefinite cone of Herm(3) lies in the cubic hypersurface det G = 0, which congruence by SL(3,ℂ) "
              "preserves because det(hGh†) = |det h|² det G (checked in inertia_check.py). Over the octonions the corresponding cubic is the "
              "determinant of the exceptional Jordan algebra of 3×3 Hermitian octonionic matrices, preserved by the real form E<sub>6(−26)</sub> [13]."))
 S.append(eli("light cones and odds",
   "For two goals, the possible closures fill a cone shaped exactly like the light cone of special relativity. A dilemma's "
   "rows, each missing one goal, sit on the surface like light rays; a state missing both goals sits inside, like a massive "
-  "particle; and the resolved state is the tip. Re-weighting the two deficits is a Lorentz boost, and on the observable "
+  "particle; and the resolved state is the tip. Re-weighting the two deficits is, up to an overall scale, a Lorentz boost, and on the observable "
   "probabilities the boost multiplies the odds by a fixed factor, the same arithmetic as a Bayesian update by a "
   "likelihood ratio. Sylvester's law of inertia says that no invertible change of coordinates changes how many "
   "independent deficits there are: they can be stretched and mixed, but none can be made to disappear."))
@@ -587,8 +588,8 @@ S.append(table([
     ["Group", "Acts on", "Assumption needed beyond the data", "Result"],
     ["S<sub>3</sub>", "{0,1}<super>3</super>", "none", "stabiliser of R in B<sub>3</sub> (Prop. 3.3)"],
     ["B<sub>3</sub>", "{0,1}<super>3</super>", "single-coordinate flips are admissible moves", "18 elements reach (1,1,1); all contain a flip"],
-    ["SO(3)", "S² ⊂ ℝ³", "deficits combine through μ", "no action on Δ² (Prop. 3.5)"],
-    ["SU(3)", "S⁵ ⊂ ℂ³; carriers Ψ, closures ΨΨ†", "μ, plus complex amplitudes", "no action on Δ²; on Born weights only the Weyl group S<sub>3</sub> (Prop. 3.8)"],
+    ["SO(3)", "S² ⊂ ℝ³", "deficits combine through μ", "no action on Δ² making μ equivariant (Prop. 3.5)"],
+    ["SU(3)", "S⁵ ⊂ ℂ³; carriers Ψ, closures ΨΨ†", "μ, plus complex amplitudes", "no action on Δ² making μ equivariant; on Born weights only the Weyl group S<sub>3</sub> (Prop. 3.8)"],
     ["GL(3,ℂ)", "closures G, by congruence", "complex amplitudes, non-unitary rescaling", "orbits on the semidefinite cone are the rank strata; G<sub>v</sub> lies in stratum N(v) (Prop. 3.12(c))"],
     ["SL(2,ℂ)", "Herm(2), for |K| = 2", "as for GL(3,ℂ)", "Lorentz action; dilemma rows are null, resolution is the apex (Prop. 3.13)"],
     ["SE(3)", "ℝ³", "translations of satisfaction vectors", "7/8 of translations by vectors in [−1,1]³ move ρ<sub>1</sub> out of the cube"],
@@ -610,9 +611,9 @@ S.append(env("Proposition", "4.2", "(a) 𝒰 ⊊ 𝒞, and 𝒞 and 𝒰 are dow
              "in 𝒰; 𝒰 is not convex. (d) val(𝒞) = ⅔, val(𝒰) = 0, val(ℳ) = ½ (attained at (½, ½, 1)). (e) (1,1,1) lies in "
              "none of 𝒞, 𝒰, ℳ.",
              tag=f"Lean (a–c): {M('P_down')}, {M('Q_down')}, {M('bary_not_in_Q')}, {M('join_iff')}, {M('P_maximal_iff')}, {M('bary_maximal')}, {M('Q_maximal_iff')}, "
-                 f"{M('join_P_not_Q')}, {M('Q_not_convex')}; (b) for ℳ and (d): proof below and "
+                 f"{M('join_P_not_Q')}, {M('Q_not_convex')}; (b) for ℳ, (d), (e) and 𝒰 ⊆ 𝒞: proof below; numerical: "
                  f"{M('partial_check.py')}"))
-S.append(proof("For ℳ: if z<sub>3</sub> = 1 then z<sub>1</sub>+z<sub>2</sub> ≤ 1, with maximal points on z<sub>1</sub>+z<sub>2</sub> = 1; "
+S.append(proof("If min<sub>i</sub> z<sub>i</sub> = 0 then z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2, so 𝒰 ⊆ 𝒞; (1,1,1) has coordinate sum 3 &gt; 2 and minimum 1, which gives (e). For ℳ: if z<sub>3</sub> = 1 then z<sub>1</sub>+z<sub>2</sub> ≤ 1, with maximal points on z<sub>1</sub>+z<sub>2</sub> = 1; "
                "if z<sub>3</sub> = 0 the unique maximal point is (1,1,0), which is incomparable with every point having "
                "z<sub>3</sub> = 1 and z<sub>1</sub> + z<sub>2</sub> = 1. val: on 𝒞, 3·min<sub>i</sub> z<sub>i</sub> ≤ z<sub>1</sub>+z<sub>2</sub>+z<sub>3</sub> ≤ 2 gives ⅔, "
                "attained at the barycentre; on ℳ with z<sub>3</sub> = 1, 2·min(z<sub>1</sub>, z<sub>2</sub>) ≤ z<sub>1</sub>+z<sub>2</sub> ≤ 1, and with "
@@ -628,10 +629,9 @@ S.append(env("Lemma", "4.4", "If W ≥ 0 is a column-stochastic 3×3 matrix and 
              "unit group of the monoid of stochastic matrices is S<sub>3</sub>.", tag=f"Lean (any finite size): {M('stochastic_inv_nonneg_perm')}, {M('exp_neg_generator_has_neg_entry')}, {M('exp_generator_stochastic')}, {M('exp_generator_semigroup')}, {M('exp_generator_no_stochastic_inverse')}, {M('unitsEquivS3')}; illustrated in {M('trilemma_test.py')}"))
 S.append(proof("If W<sub>ik</sub> &gt; 0 then Σ<sub>l</sub> W<sub>il</sub>(W<super>−1</super>)<sub>lj</sub> = 0 for j ≠ i, a sum of "
                "nonnegative terms, forces row k of W<super>−1</super> to vanish off column i; row k is nonzero, so each column of W "
-               "has exactly one nonzero entry, W is monomial, and column sums 1 make it a permutation. Since <b>1</b>ᵀQ = 0, exp(−tQ) has column sums 1, so "
-               "it is stochastic iff nonnegative; then exp(tQ) is a permutation. Put c<sub>Q</sub> = max<sub>i</sub> |Q<sub>ii</sub>|, so that Q + c<sub>Q</sub>I ≥ 0; then "
-               "exp(tQ) ≥ e<super>−c<sub>Q</sub>t</super>(I + t(Q + c<sub>Q</sub>I)) entrywise, so the diagonal is positive and the permutation "
-               "is I; hence the off-diagonal entries of Q vanish and Q = 0."))
+               "has exactly one nonzero entry, W is monomial, and column sums 1 make it a permutation. Put c<sub>Q</sub> = max<sub>i</sub> |Q<sub>ii</sub>|, so that Q + c<sub>Q</sub>I ≥ 0; then "
+               "exp(tQ) ≥ e<super>−c<sub>Q</sub>t</super>(I + t(Q + c<sub>Q</sub>I)) entrywise, and since <b>1</b>ᵀQ = 0, exp(tQ) is stochastic with positive diagonal. Also exp(−tQ) has column sums 1, so "
+               "it is stochastic iff nonnegative; in that case it is a stochastic inverse of exp(tQ), which by the first part is a permutation with positive diagonal, i.e. I; hence the off-diagonal entries of Q vanish and Q = 0."))
 S.append(eli('why mixing cannot be undone', 'A drop of ink spreads through water but never gathers itself back together. Lemma 4.4 is the matrix version of this: a process that only ever moves probability around, and never makes it negative, can be run backwards in the same way only if it was a pure relabelling. Everything else is a one-way street, which is the second law of thermodynamics in miniature.'))
 S.append(fig("m_markov", W, "A random Markov generator Q, exp(0.5Q) (stochastic) and exp(−0.5Q) (negative entries highlighted)."))
 
@@ -1224,6 +1224,19 @@ S.append(P("<b>Open question.</b> Critical infeasibility lives in families close
            "a category of set systems whose morphisms need not preserve closure under subsets, in which both notions are "
            "natural, with the tensor product of Definition 2.9 and disjoint union of constituents as monoidal structures, and "
            "in which Theorem 2.16 and Proposition C.3 appear as instances of one kind of bound?"))
+S.append(P("<b>Coda.</b> This appendix was not planned; the theorems were already on the table. Section 3 puts an SU(3) "
+           "representation in front of the reader, and an SU(3) representation invites the question of its colour singlets. "
+           "The singlet criterion runs through the centre ℤ/N<sub>c</sub>, so the size of a minimal neutral cluster is a "
+           "zero-sum problem, and the Davenport constant D(ℤ/N<sub>c</sub>) = N<sub>c</sub> arrives on its own. Leaving it "
+           "there would have meant ignoring a perfectly good theorem. What results is a complement to the main paper rather "
+           "than a digression. Critical infeasibility (Definition 2.2) asks how many constraints can fail jointly while every "
+           "proper subfamily succeeds; critical collective feasibility (Definition C.1) asks how many constituents can succeed "
+           "jointly while every nonempty proper subcluster fails. Each question has a sharp bound of its own kind. Helly's "
+           "theorem gives n ≤ dim E + 1 for convex constraints, attained by n half-spaces in ℝ<super>n−1</super> "
+           "(Theorem 2.16); the Davenport constant gives |K| ≤ N<sub>c</sub>, attained by N<sub>c</sub> quarks "
+           "(Proposition C.3). One bound is geometric, set by the dimension of the ambient space; the other is additive, set "
+           "by the order of the charge group. As Remark C.6 says, we claim no common mechanism; the open question above asks "
+           "whether there is one."))
 
 def footer(c, d):
     c.saveState(); c.setFont("Se", 7.5); c.setFillColor(INK2)
