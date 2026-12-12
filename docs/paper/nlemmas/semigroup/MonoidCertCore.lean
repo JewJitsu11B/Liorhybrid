@@ -634,7 +634,7 @@ end JThms
 /-- `f` and `g` agree everywhere (decided over a finite type) -/
 def agree {α : Type*} [Fintype α] [DecidableEq α] (f g : α → α) : Bool := decide (∀ a, f a = g a)
 
-theorem agree_eq {α : Type*} [Fintype α] [DecidableEq α] {f g : Function.End α}
+theorem agree_eq {α : Type*} [Fintype α] [DecidableEq α] {f g : α → α}
     (h : agree f g = true) : f = g :=
   funext (of_decide_eq_true h)
 
