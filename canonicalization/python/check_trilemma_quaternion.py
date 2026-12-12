@@ -126,5 +126,30 @@ check("T15", "det Psi = sqrt(6) <eps_hat | Psi_1 (x) Psi_2 (x) Psi_3>, so det G 
 check("T16", "diagonal carriers: det G_v != 0 iff v = (0,0,0), the only vertex with a singlet overlap",
       [v for v in cube if sp.diag(*[1 - c for c in v]).det() != 0] == [(0, 0, 0)])
 
+# --- the source current's channels: decay and phase branches, purity (Clifford edition, purity row)
+xs = sp.symbols("x0:4", real=True)
+ys = sp.symbols("y0:4", real=True)
+Zs = [xs[a] + I * ys[a] for a in range(4)]
+tt = sum(sp.expand(z * sp.conjugate(z)) for z in Zs)
+NJ = sp.expand(sum(z**2 for z in Zs))
+lag = 4 * sum(sp.im(sp.expand(Zs[a] * sp.conjugate(Zs[b]))) ** 2 for a in range(4) for b in range(a + 1, 4))
+check("T17", "Lagrange: (sum |Z_a|^2)^2 - |sum Z_a^2|^2 = 4 sum_{a<b} (Im Z_a conj Z_b)^2, so "
+      "v^2 = 1 - |sum Z_a^2|^2 / t^2 = 4 sum_{a<b} (Im Z_a conj Z_b)^2 / t^2", sp.expand(tt**2 - NJ * sp.conjugate(NJ) - lag) == 0)
+Jz = sp.Matrix(sum((Zs[a] * e[a] for a in range(4)), Z2))
+Cz = (Jz * Jz.H).applyfunc(sp.expand)
+xv = [sp.expand((Cz * sg).trace() / 2) for sg in sig]
+check("T18", "v = |x| / t is the Bloch radius of the closure J J^dagger = t + x.sigma: |x|^2 = t^2 - |sum Z_a^2|^2",
+      sp.expand(sum(c**2 for c in xv) - (tt**2 - NJ * sp.conjugate(NJ))) == 0)
+Jr = sp.Matrix(sum((xs[a] * e[a] for a in range(4)), Z2))
+check("T19", "Boltzmann branch alone (real Z_a): J J^dagger = (sum Z_a^2) 1, so x = 0 and v = 0, maximally mixed",
+      sp.expand(Jr * Jr.H - sum(c**2 for c in xs) * one2) == Z2)
+Jn = e[0] + sp.exp(I * sp.pi / 2) * e[1]          # B_0 = B_1 = 1, S_1 - S_0 = pi/2 (hbar_eff = 1)
+Cn = (Jn * Jn.H).applyfunc(sp.simplify)
+check("T20", "phase branch: sum Z_a^2 = 0 (here Z = (1, i, 0, 0)) gives a null J, rank-1 closure, v = 1",
+      sp.simplify(1 + sp.exp(I * sp.pi / 2) ** 2) == 0 and Cn.rank() == 1 and sp.simplify(Cn.trace()) == 4)
+alpha = sp.Integer(2)
+check("T21", "at alpha = 2 the fractional phase is theta = alpha pi / 2 = pi and e^{i theta} = -1, flipping the phase branch",
+      sp.exp(I * alpha * sp.pi / 2) == -1)
+
 print(("ALL PASS" if bad == 0 else f"{bad} FAILED"), flush=True)
 sys.exit(1 if bad else 0)

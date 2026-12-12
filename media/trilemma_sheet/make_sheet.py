@@ -6,7 +6,7 @@ Builds a 24 x 36 inch vector PDF:
      in the paper "Critical Infeasibility";
   3. the cascade diagram, placed from a vector PDF (diagram_vector.pdf, no raster images) with pypdf.
 Every mathematical statement on the sheet is either cited to the paper by number or checked exactly in
-canonicalization/python/check_trilemma_quaternion.py (T1-T16).
+canonicalization/python/check_trilemma_quaternion.py (T1-T21).
 
 Usage: python make_sheet.py DIAGRAM_VECTOR_PDF OUT_PDF
 """
@@ -27,7 +27,7 @@ from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle  # noqa: E402
 from pypdf import PdfReader, PdfWriter, Transformation  # noqa: E402
 
 W, H = 24.0, 36.0                      # inches, portrait (double height)
-F = 1.8                                # type scale relative to the 24 x 18 layout
+F = 1.45                                # type scale relative to the 24 x 18 layout
 DIAG_W_PX, DIAG_H_PX = 1536, 595       # the source diagram; the vector PDF uses 1 pt per source pixel
 TEAL, INK, DIM, ROSE, GOLD = "#00b9a0", "#16161d", "#4a4a5a", "#c0392b", "#b8860b"
 HEAD_BG, ROW_BG = "#dff5f1", "#f7f7fa"
@@ -35,8 +35,10 @@ DIAG_W = 23.0                          # inches; height follows the source aspec
 DIAG_Y = 0.7                           # inches from the bottom edge
 TF = 1.3                               # table type scale
 LAB_W = 3.75
-BAND = 2.7
-MF = 1.8                               # equation scale
+BAND = 2.45
+MF = 1.5                               # equation scale
+ROW_SHIFT = 0.45                       # inches moved from the first grid row to the second
+SC_H = 5.3                             # height of the source-current panel, inches
 
 matplotlib.rcParams.update({"pdf.fonttype": 42, "font.family": "DejaVu Sans", "mathtext.fontset": "cm"})
 
@@ -119,6 +121,32 @@ COLUMNS: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 
 
+SOURCE_HEAD = "5 · The source current J(x): two branches per channel"
+SOURCE_COLS: list[list[tuple[str, str]]] = [
+    [
+        ("t", "The carrier every other panel uses: four complex channels on the quaternion units $e_a$, each "
+              "mixing a decay branch and a phase branch."),
+        ("M", r"$J(x)=\sum_{a=0}^{3}Z_a(x)\,e_a$"),
+        ("m", r"$Z_a=A_a\,e^{-H_a/\tau_E}+B_a\,e^{iS_a/\hbar_{\mathrm{eff}}},\qquad A_a+B_a=1$"),
+        ("t", "$H_a$: cost of channel $a$;  $\\tau_E$: thermal width;  $S_a$: action;  $\\hbar_{\\mathrm{eff}}$: "
+              "phase scale. At $\\alpha = 2$ the fractional phase $\\theta = \\alpha\\pi/2$ is a half turn, "
+              "$e^{i\\pi} = -1$, and the phase branch flips sign:"),
+        ("m", r"$Z_a=A_a\,e^{-H_a/\tau_E}-B_a\,e^{iS_a/\hbar_{\mathrm{eff}}}$"),
+    ],
+    [
+        ("t", "Two readouts, the Born weight and the norm. Their ratio fixes the purity $v$, the radius in the "
+              "Bloch ball:"),
+        ("m", r"$t=\sum_a|Z_a|^2,\qquad \det J=\sum_a Z_a^2$"),
+        ("M", r"$v^2=1-\dfrac{|\Sigma_a Z_a^2|^2}{(\Sigma_a|Z_a|^2)^2}"
+              r"=\dfrac{4\,\Sigma_{a<b}(\mathrm{Im}\,Z_a\bar Z_b)^2}{(\Sigma_a|Z_a|^2)^2}$"),
+        ("t", "Purity is phase alignment between the channels. Decay branch alone ($A_a = 1$, real $Z_a$): "
+              "$v = 0$, maximally mixed, for every $H_a$. Phase branch alone ($\\tau_E \\to 0$): $v = 1$ exactly "
+              "when $\\Sigma_a B_a^2 e^{2iS_a/\\hbar_{\\mathrm{eff}}} = 0$, a null $J$ on the light cone. On each edge "
+              "of the trilemma $\\Psi = E_{ij}J$, so every dilemma's closure lives in this ball."),
+    ],
+]
+
+
 FIT: list[tuple[Text, tuple[float, float, float, float]]] = []   # (text, box x0 x1 y0 y1 in inches)
 
 
@@ -142,12 +170,14 @@ _T2P = TextToPath()
 def text_w(text: str, size: float, bold: bool = False) -> float:
     """Width in inches of plain text set in the sheet's font."""
     fp = FontProperties(family="DejaVu Sans", size=size, weight="bold" if bold else "normal")
-    return _T2P.get_text_width_height_descent(text, fp, ismath=False)[0] / 72
+    return _T2P.get_text_width_height_descent(text, fp, ismath="$" in text)[0] / 72
 
 
 def wrap(text: str, width: float, size: float, bold: bool = False) -> list[str]:
     """Greedy wrap to a measured width in inches."""
     out, cur = [], ""
+    parts = text.split("$")                 # mathtext ignores spaces, so drop them inside $...$
+    text = "$".join(p.replace(" ", "") if k % 2 else p for k, p in enumerate(parts))
     for w in text.split():
         if cur and text_w(cur + " " + w, size, bold) > width:
             out.append(cur)
@@ -164,8 +194,8 @@ CW = (W - 1.0 - LAB_W) / len(SOURCE_TABLE)
 TABLE_LINES = [[wrap(cell, CW - 0.22, (12 if r < 2 else 10.5) * TF, r == 0) for cell in row]
                for r, row in enumerate(TABLE)]
 ROW_H = [0.22 * TF * max(len(c) for c in row) + 0.3 for row in TABLE_LINES]
-TAB_TOP = DIAG_Y + DIAG_W * DIAG_H_PX / DIAG_W_PX + 0.4 + sum(ROW_H)
-COL_BOT = TAB_TOP + 0.45
+TAB_TOP = DIAG_Y + DIAG_W * DIAG_H_PX / DIAG_W_PX + 0.3 + sum(ROW_H)
+COL_BOT = TAB_TOP + 0.35
 
 
 def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
@@ -176,26 +206,16 @@ def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
 
     # --- title band
     ax.add_patch(Rectangle((0, H - BAND), W, BAND, color=TEAL, lw=0))
-    ax.text(0.5, H - 0.62, "Critical Infeasibility: the One-State Trilemma,",
+    ax.text(0.5, H - 0.57, "Critical Infeasibility: the One-State Trilemma,",
             fontsize=34 * 1.45, weight="bold", color="white", va="center")
-    ax.text(0.5, H - 1.42, "its source current, and SU(3)",
+    ax.text(0.5, H - 1.3, "its source current, and SU(3)",
             fontsize=34 * 1.45, weight="bold", color="white", va="center")
-    ax.text(0.5, H - 2.2, "A one-sheet crash course, with the cascade it sits under", fontsize=18 * 1.45,
+    ax.text(0.5, H - 2.0, "A one-sheet crash course, with the cascade it sits under", fontsize=18 * 1.45,
             color="white", va="center", ha="left", style="italic")
 
-    # --- crash course: four columns
-    top0, gap = H - BAND - 0.45, 0.4
-    colw = (W - 1.0 - gap) / 2
-    boxh = (top0 - COL_BOT - gap) / 2
-    for c, (head, items) in enumerate(COLUMNS):
-        x0 = 0.5 + (c % 2) * (colw + gap)
-        top = top0 - (c // 2) * (boxh + gap)
-        bot = top - boxh
-        ax.add_patch(FancyBboxPatch((x0, bot), colw, boxh, boxstyle="round,pad=0.02,rounding_size=0.12",
-                                    fc=ROW_BG, ec=TEAL, lw=2))
-        cbox = (x0 + 0.08, x0 + colw - 0.08, bot + 0.08, top - 0.02)
-        FIT.append((ax.text(x0 + 0.18, top - 0.32 * F, head, fontsize=16.5 * F * 0.92, weight="bold", color=TEAL, va="center"), cbox))
-        y = top - 0.82 * F
+    def items_at(x0: float, colw: float, y: float, items: list[tuple[str, str]],
+                 cbox: tuple[float, float, float, float]) -> float:
+        """Set a list of text / math items in a column from height y down; return the next free y."""
         for kind, s in items:
             if kind == "t":
                 for line in wrap(s, colw - 0.45, 12.3 * F):
@@ -203,10 +223,17 @@ def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
                     y -= 0.215 * F
                 y -= 0.07 * F
             elif kind == "m":
-                FIT.append((ax.text(x0 + colw / 2, y - 0.04 * F, s, fontsize=15.5 * MF, color=INK, va="center", ha="center"), cbox))
+                FIT.append((ax.text(x0 + colw / 2, y - 0.04 * F, s, fontsize=15.5 * MF, color=INK, va="center",
+                                    ha="center"), cbox))
                 y -= 0.46 * F
+            elif kind == "M":                        # a display line with limits or fractions
+                y -= 0.22 * F
+                FIT.append((ax.text(x0 + colw / 2, y - 0.04 * F, s, fontsize=15.5 * MF, color=INK, va="center",
+                                    ha="center"), cbox))
+                y -= 0.7 * F
             else:                                    # an equation with the hollow triangle beside it
-                FIT.append((ax.text(x0 + colw * 0.36, y - 0.1 * F, s, fontsize=15.5 * MF, color=INK, va="center", ha="center"), cbox))
+                FIT.append((ax.text(x0 + colw * 0.36, y - 0.1 * F, s, fontsize=15.5 * MF, color=INK, va="center",
+                                    ha="center"), cbox))
                 cx, cy, r = x0 + colw - 0.95 * F, y - 0.2 * F, 0.27 * F
                 pts = [(cx, cy + r), (cx - 0.87 * r, cy - 0.5 * r), (cx + 0.87 * r, cy - 0.5 * r)]
                 ax.add_patch(Polygon(pts, closed=True, fill=False, ec=ROSE, lw=2.5))
@@ -216,7 +243,32 @@ def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
                             lab, fontsize=12 * F, weight="bold", color=ROSE, ha="center", va="center")
                 ax.text(cx + 0.45 * F, cy, "hollow", fontsize=10.5 * F, color=DIM, ha="left", va="center")
                 y -= 0.62 * F
-        print(f"box {c + 1}: {y - bot:.2f} in spare")
+        return y
+
+    def panel(x0: float, top: float, w: float, h: float, head: str) -> tuple[float, float, float, float]:
+        ax.add_patch(FancyBboxPatch((x0, top - h), w, h, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                    fc=ROW_BG, ec=TEAL, lw=2))
+        cbox = (x0 + 0.08, x0 + w - 0.08, top - h + 0.08, top - 0.02)
+        FIT.append((ax.text(x0 + 0.18, top - 0.32 * F, head, fontsize=16.5 * F * 0.92, weight="bold", color=TEAL,
+                            va="center"), cbox))
+        return cbox
+
+    # --- crash course: a 2 x 2 grid, then the source current across the full width
+    top0, gap = H - BAND - 0.35, 0.3
+    colw = (W - 1.0 - gap) / 2
+    sc_top = COL_BOT + SC_H
+    hs = [(top0 - sc_top - 2 * gap) / 2 - ROW_SHIFT, (top0 - sc_top - 2 * gap) / 2 + ROW_SHIFT]
+    for c, (head, items) in enumerate(COLUMNS):
+        x0 = 0.5 + (c % 2) * (colw + gap)
+        top = top0 - (c // 2) * (hs[0] + gap)
+        boxh = hs[c // 2]
+        cbox = panel(x0, top, colw, boxh, head)
+        y = items_at(x0, colw, top - 0.82 * F, items, cbox)
+        print(f"box {c + 1}: {y - (top - boxh):.2f} in spare")
+    cbox = panel(0.5, sc_top, W - 1.0, SC_H, SOURCE_HEAD)
+    for k, items in enumerate(SOURCE_COLS):
+        y = items_at(0.5 + k * (colw + gap), colw, sc_top - 0.82 * F, items, cbox)
+        print(f"box 5{'ab'[k]}: {y - COL_BOT:.2f} in spare")
 
     # --- transposed table, atop the diagram
     t = TABLE
@@ -245,7 +297,7 @@ def draw(fig: Figure, diag_box: tuple[float, float, float, float]) -> None:
     # --- frame for the diagram
     dx, dy, dw, dh = diag_box
     ax.add_patch(Rectangle((dx - 0.04, dy - 0.04), dw + 0.08, dh + 0.08, fill=False, ec=TEAL, lw=2))
-    ax.text(W - 0.5, 0.33, "Exact checks: canonicalization/python/check_trilemma_quaternion.py (T1–T16); "
+    ax.text(W - 0.5, 0.33, "Exact checks: canonicalization/python/check_trilemma_quaternion.py (T1–T21); "
             "paper results cited by number.", fontsize=11 * 1.5, color=DIM, ha="right", va="center")
 
 
