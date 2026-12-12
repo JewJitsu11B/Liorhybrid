@@ -515,6 +515,54 @@ theorem IsSol.eq_Ysol {κ : ℝ} {Γ : ℝ → ℝ} {y : Fin 3 → ℝ → ℝ} 
     rw [Ysol_after _ _ _ _ _ _ htT, ← hy0 i, ← hyT]
     linarith
 
+
+/-! ## Box invariance -/
+
+lemma K_monotone {κ : ℝ} {Γ : ℝ → ℝ} (hΓc : Continuous Γ) (hΓ : ∀ t, 0 ≤ κ * Γ t) :
+    Monotone (K κ Γ) :=
+  monotone_of_deriv_nonneg (fun t => (K_hasDerivAt κ hΓc t).differentiableAt)
+    (fun t => by rw [(K_hasDerivAt κ hΓc t).deriv]; exact hΓ t)
+
+/-- The explicit solution stays in the box `[0,1]³` when `y₀` does. -/
+theorem Ysol_mem_box {κ : ℝ} {Γ : ℝ → ℝ} (hΓc : Continuous Γ) (hΓ : ∀ t, 0 ≤ κ * Γ t)
+    (y0 : V) (hbox : ∀ i, 0 ≤ y0 i ∧ y0 i ≤ 1) (T : ℝ) (hT0 : 0 ≤ T) :
+    ∀ i t, 0 ≤ t → 0 ≤ Ysol κ Γ y0 T i t ∧ Ysol κ Γ y0 T i t ≤ 1 := by
+  have hmono := K_monotone hΓc hΓ
+  have hK0 : ∀ t, 0 ≤ t → 0 ≤ K κ Γ t := fun t ht => K_zero κ Γ ▸ hmono ht
+  intro i t ht
+  obtain ⟨hy0, hy1⟩ := hbox i
+  rcases le_total t T with htT | htT
+  · rw [Ysol_before _ _ _ _ _ _ htT]
+    have e0 : 0 < exp (-K κ Γ t) := exp_pos _
+    have e1 : exp (-K κ Γ t) ≤ 1 := exp_le_one_iff.2 (by linarith [hK0 t ht])
+    constructor
+    · positivity
+    · nlinarith
+  · rw [Ysol_after _ _ _ _ _ _ htT]
+    have a0 : 0 < exp (-K κ Γ T) := exp_pos _
+    have a1 : exp (-K κ Γ T) ≤ 1 := exp_le_one_iff.2 (by linarith [hK0 T hT0])
+    have f0 : 0 < exp (-(K κ Γ t - K κ Γ T)) := exp_pos _
+    have f1 : exp (-(K κ Γ t - K κ Γ T)) ≤ 1 := exp_le_one_iff.2 (by linarith [hmono htT])
+    have ha0 : 0 ≤ y0 i * exp (-K κ Γ T) := by positivity
+    have ha1 : y0 i * exp (-K κ Γ T) ≤ 1 := by nlinarith
+    constructor <;> nlinarith
+
+/-- **Box invariance.** If `y(0) ∈ [0,1]³` with `Σy(0) ≥ 1`, `κΓ ≥ 0` and `K → ∞`, every solution
+stays in `[0,1]³` for all `t ≥ 0` (equivalently `z = 1 − y ∈ [0,1]³`). -/
+theorem IsSol.mem_box {κ : ℝ} {Γ : ℝ → ℝ} {y : Fin 3 → ℝ → ℝ} (h : IsSol κ Γ y)
+    (hΓc : Continuous Γ) (hΓ : ∀ t, 0 ≤ κ * Γ t) (hK : Tendsto (K κ Γ) atTop atTop)
+    (hbox : ∀ i, 0 ≤ y i 0 ∧ y i 0 ≤ 1) (h0 : 1 ≤ Ssum y 0) :
+    ∀ i t, 0 ≤ t → (0 ≤ y i t ∧ y i t ≤ 1) ∧ (0 ≤ 1 - y i t ∧ 1 - y i t ≤ 1) := by
+  set y0 : V := vec y 0
+  have hs : sum3 y0 = Ssum y 0 := rfl
+  obtain ⟨T, hT0, hKT, hbefore⟩ :=
+    exists_first_hit hΓc hK (log (sum3 y0)) (log_nonneg (by rw [hs]; exact h0))
+  have heq := h.eq_Ysol hΓc hΓ hK y0 (fun i => rfl) (by rw [hs]; exact h0) T hT0 hKT hbefore
+  intro i t ht
+  have hb := Ysol_mem_box hΓc hΓ y0 hbox T hT0 i t ht
+  rw [heq i t ht]
+  exact ⟨hb, by constructor <;> linarith [hb.1, hb.2]⟩
+
 end FlowsModelII
 
 #print axioms FlowsModelII.projCone_mem
@@ -539,3 +587,6 @@ end FlowsModelII
 #print axioms FlowsModelII.exists_first_hit
 #print axioms FlowsModelII.Ysol_isSol
 #print axioms FlowsModelII.IsSol.eq_Ysol
+#print axioms FlowsModelII.K_monotone
+#print axioms FlowsModelII.Ysol_mem_box
+#print axioms FlowsModelII.IsSol.mem_box

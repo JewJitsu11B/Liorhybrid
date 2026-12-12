@@ -378,6 +378,155 @@ theorem modelII_face_tendsto {κ : ℝ} (hκ : 0 < κ) {Γ : ℝ → ℝ} (hΓ :
   filter_upwards [eventually_ge_atTop 0] with t ht
   rw [hS t ht, div_one, ← hy i t ht]; ring
 
+
+/-! ## Proposition 5.9: second-order expansion `Δ = κβθ₀ y t_P t_R + O(3)` -/
+
+/-- `Δ = y e^{−a}(1 − e^{−b})` with `a = κ(1−θ₀)t_R`, `b = κθ₀ t_R (1 − e^{−βt_P})`. -/
+lemma delta_eq_exp (κ β θ y u v : ℝ) :
+    zPR κ β θ y u v - zRP κ θ y v =
+      y * (exp (-(κ * (1 - θ) * v)) * (1 - exp (-(κ * θ * v * (1 - exp (-β * u)))))) := by
+  rw [delta_formula]
+  have e1 : -κ * (1 - θ * exp (-β * u)) * v =
+      -(κ * (1 - θ) * v) + -(κ * θ * v * (1 - exp (-β * u))) := by ring
+  have e2 : -κ * (1 - θ) * v = -(κ * (1 - θ) * v) := by ring
+  rw [e1, e2, exp_add]; ring
+
+/-- **Explicit local remainder bound.** If `|t_P|, |t_R| ≤ r` with `r ≤ 1`, `βr ≤ 1`,
+`|κ(1−θ₀)| r ≤ 1` and `2|κθ₀|βr ≤ 1`, then
+`|Δ − κβθ₀ y t_P t_R| ≤ |y| (8|κ(1−θ₀)||κθ₀|β + 4(|κθ₀|β)² + |κθ₀|β²) r³`. -/
+theorem delta_second_order_local (κ β θ y u v r : ℝ) (hβ : 0 ≤ β) (hu : |u| ≤ r) (hv : |v| ≤ r)
+    (hr : r ≤ 1) (h1 : β * r ≤ 1) (h2 : |κ * (1 - θ)| * r ≤ 1) (h3 : 2 * |κ * θ| * β * r ≤ 1) :
+    |zPR κ β θ y u v - zRP κ θ y v - κ * β * θ * y * u * v| ≤
+      |y| * (8 * |κ * (1 - θ)| * |κ * θ| * β + 4 * (|κ * θ| * β) ^ 2 + |κ * θ| * β ^ 2) * r ^ 3 := by
+  have hr0 : 0 ≤ r := (abs_nonneg u).trans hu
+  set A := |κ * (1 - θ)| with hA
+  set B := |κ * θ| with hB
+  have hA0 : 0 ≤ A := abs_nonneg _
+  have hB0 : 0 ≤ B := abs_nonneg _
+  -- the inner exponential
+  have hβu : |-β * u| ≤ 1 := by
+    rw [abs_mul, abs_neg, abs_of_nonneg hβ]
+    calc β * |u| ≤ β * r := mul_le_mul_of_nonneg_left hu hβ
+      _ ≤ 1 := h1
+  have hβu' : |-β * u| ≤ β * r := by
+    rw [abs_mul, abs_neg, abs_of_nonneg hβ]; exact mul_le_mul_of_nonneg_left hu hβ
+  have hW : |(1 - exp (-β * u)) - β * u| ≤ (β * r) ^ 2 := by
+    have h := Real.abs_exp_sub_one_sub_id_le hβu
+    have e : (1 - exp (-β * u)) - β * u = -(exp (-β * u) - 1 - (-β * u)) := by ring
+    rw [e, abs_neg]
+    refine h.trans ?_
+    rw [← sq_abs]
+    exact pow_le_pow_left₀ (abs_nonneg _) hβu' 2
+  have hp : |1 - exp (-β * u)| ≤ 2 * (β * r) := by
+    rw [abs_sub_comm]
+    exact (Real.abs_exp_sub_one_le hβu).trans (by linarith)
+  -- a and b
+  have ha : |κ * (1 - θ) * v| ≤ A * r := by
+    rw [abs_mul]; exact mul_le_mul_of_nonneg_left hv hA0
+  have hb : |κ * θ * v * (1 - exp (-β * u))| ≤ 2 * B * β * r ^ 2 := by
+    rw [abs_mul, abs_mul]
+    calc B * |v| * |1 - exp (-β * u)| ≤ B * r * (2 * (β * r)) := by
+          apply mul_le_mul (mul_le_mul_of_nonneg_left hv hB0) hp (abs_nonneg _) (by positivity)
+      _ = 2 * B * β * r ^ 2 := by ring
+  have hb1 : 2 * B * β * r ^ 2 ≤ 1 := by
+    have : 2 * B * β * r ^ 2 = (2 * B * β * r) * r := by ring
+    rw [this]; nlinarith
+  have ha1 : |-(κ * (1 - θ) * v)| ≤ 1 := by rw [abs_neg]; linarith
+  have hb1' : |-(κ * θ * v * (1 - exp (-β * u)))| ≤ 1 := by rw [abs_neg]; linarith
+  set b := κ * θ * v * (1 - exp (-β * u)) with hbdef
+  have hX : |exp (-(κ * (1 - θ) * v)) - 1| ≤ 2 * (A * r) :=
+    (Real.abs_exp_sub_one_le ha1).trans (by rw [abs_neg]; linarith)
+  have hY : |1 - exp (-b)| ≤ 2 * (2 * B * β * r ^ 2) := by
+    rw [abs_sub_comm]; exact (Real.abs_exp_sub_one_le hb1').trans (by rw [abs_neg]; linarith)
+  have hZ : |(1 - exp (-b)) - b| ≤ (2 * B * β * r ^ 2) ^ 2 := by
+    have h := Real.abs_exp_sub_one_sub_id_le hb1'
+    have e : (1 - exp (-b)) - b = -(exp (-b) - 1 - (-b)) := by ring
+    rw [e, abs_neg]
+    refine h.trans ?_
+    rw [← sq_abs, abs_neg]
+    exact pow_le_pow_left₀ (abs_nonneg _) hb 2
+  -- decomposition
+  have key : zPR κ β θ y u v - zRP κ θ y v - κ * β * θ * y * u * v =
+      y * ((exp (-(κ * (1 - θ) * v)) - 1) * (1 - exp (-b)) + ((1 - exp (-b)) - b) +
+        κ * θ * v * ((1 - exp (-β * u)) - β * u)) := by
+    rw [delta_eq_exp, hbdef]; ring
+  rw [key, abs_mul, show |y| * (8 * A * B * β + 4 * (B * β) ^ 2 + B * β ^ 2) * r ^ 3 =
+    |y| * ((8 * A * B * β + 4 * (B * β) ^ 2 + B * β ^ 2) * r ^ 3) by ring]
+  apply mul_le_mul_of_nonneg_left _ (abs_nonneg y)
+  have hT1 : |(exp (-(κ * (1 - θ) * v)) - 1) * (1 - exp (-b))| ≤
+      2 * (A * r) * (2 * (2 * B * β * r ^ 2)) := by
+    rw [abs_mul]; exact mul_le_mul hX hY (abs_nonneg _) (by positivity)
+  have hT3 : |κ * θ * v * ((1 - exp (-β * u)) - β * u)| ≤ B * r * (β * r) ^ 2 := by
+    rw [abs_mul, abs_mul]
+    exact mul_le_mul (mul_le_mul_of_nonneg_left hv hB0) hW (abs_nonneg _) (by positivity)
+  have hr4 : r ^ 4 ≤ r ^ 3 := pow_le_pow_of_le_one hr0 hr (by norm_num)
+  calc _ ≤ |(exp (-(κ * (1 - θ) * v)) - 1) * (1 - exp (-b))| + |(1 - exp (-b)) - b| +
+        |κ * θ * v * ((1 - exp (-β * u)) - β * u)| := abs_add_three _ _ _
+    _ ≤ 2 * (A * r) * (2 * (2 * B * β * r ^ 2)) + (2 * B * β * r ^ 2) ^ 2 + B * r * (β * r) ^ 2 := by
+        linarith
+    _ = 8 * A * B * β * r ^ 3 + 4 * (B * β) ^ 2 * r ^ 4 + B * β ^ 2 * r ^ 3 := by ring
+    _ ≤ 8 * A * B * β * r ^ 3 + 4 * (B * β) ^ 2 * r ^ 3 + B * β ^ 2 * r ^ 3 := by
+        have : 0 ≤ 4 * (B * β) ^ 2 := by positivity
+        nlinarith
+    _ = (8 * A * B * β + 4 * (B * β) ^ 2 + B * β ^ 2) * r ^ 3 := by ring
+
+lemma mul_le_one_of_le_inv' {c r : ℝ} (hc : 0 ≤ c) (hr0 : 0 ≤ r) (h : r ≤ 1 / (c + 1)) :
+    c * r ≤ 1 := by
+  rw [le_div_iff₀ (by linarith)] at h; nlinarith
+
+/-- the radius of validity used below. -/
+noncomputable def δ₀ (κ β θ : ℝ) : ℝ :=
+  min 1 (min (1 / (β + 1)) (min (1 / (|κ * (1 - θ)| + 1)) (1 / (2 * |κ * θ| * β + 1))))
+
+/-- the constant used below. -/
+noncomputable def C₀ (κ β θ y : ℝ) : ℝ :=
+  |y| * (8 * |κ * (1 - θ)| * |κ * θ| * β + 4 * (|κ * θ| * β) ^ 2 + |κ * θ| * β ^ 2)
+
+lemma δ₀_pos (κ β θ : ℝ) (hβ : 0 ≤ β) : 0 < δ₀ κ β θ := by
+  unfold δ₀
+  have : 0 ≤ 2 * |κ * θ| * β := by positivity
+  refine lt_min one_pos (lt_min ?_ (lt_min ?_ ?_)) <;> apply div_pos one_pos <;> positivity
+
+lemma conds_of_le_δ₀ {κ β θ r : ℝ} (hβ : 0 ≤ β) (hr0 : 0 ≤ r) (hr : r ≤ δ₀ κ β θ) :
+    r ≤ 1 ∧ β * r ≤ 1 ∧ |κ * (1 - θ)| * r ≤ 1 ∧ 2 * |κ * θ| * β * r ≤ 1 := by
+  unfold δ₀ at hr
+  simp only [le_min_iff] at hr
+  obtain ⟨h1, h2, h3, h4⟩ := hr
+  exact ⟨h1, mul_le_one_of_le_inv' hβ hr0 h2, mul_le_one_of_le_inv' (abs_nonneg _) hr0 h3,
+    mul_le_one_of_le_inv' (by positivity) hr0 h4⟩
+
+/-- **Prop 5.9, `O(3)` (explicit form).** For `|t_P|, |t_R| ≤ δ₀` (an explicit radius depending
+only on `κ, β, θ₀`), `|Δ − κβθ₀ y t_P t_R| ≤ C₀ (|t_P| + |t_R|)³`. -/
+theorem delta_second_order_bound (κ β θ y : ℝ) (hβ : 0 ≤ β) (u v : ℝ)
+    (hu : |u| ≤ δ₀ κ β θ) (hv : |v| ≤ δ₀ κ β θ) :
+    |zPR κ β θ y u v - zRP κ θ y v - κ * β * θ * y * u * v| ≤ C₀ κ β θ y * (|u| + |v|) ^ 3 := by
+  set r := max |u| |v|
+  have hr0 : 0 ≤ r := (abs_nonneg u).trans (le_max_left _ _)
+  obtain ⟨c1, c2, c3, c4⟩ := conds_of_le_δ₀ hβ hr0 (max_le hu hv)
+  have h := delta_second_order_local κ β θ y u v r hβ (le_max_left _ _) (le_max_right _ _)
+    c1 c2 c3 c4
+  refine h.trans ?_
+  unfold C₀
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  exact pow_le_pow_left₀ hr0 (max_le (by linarith [abs_nonneg v]) (by linarith [abs_nonneg u])) 3
+
+/-- **Prop 5.9, `O(3)` (asymptotic form).** `Δ − κβθ₀ y t_P t_R = O(‖(t_P, t_R)‖³)` as
+`(t_P, t_R) → (0, 0)` (sup norm on `ℝ × ℝ`). -/
+theorem delta_isBigO (κ β θ y : ℝ) (hβ : 0 ≤ β) :
+    (fun p : ℝ × ℝ => zPR κ β θ y p.1 p.2 - zRP κ θ y p.2 - κ * β * θ * y * p.1 * p.2)
+      =O[𝓝 0] (fun p : ℝ × ℝ => ‖p‖ ^ 3) := by
+  refine Asymptotics.IsBigO.of_bound (C₀ κ β θ y) ?_
+  filter_upwards [Metric.closedBall_mem_nhds (0 : ℝ × ℝ) (δ₀_pos κ β θ hβ)] with p hp
+  rw [Metric.mem_closedBall, dist_zero_right] at hp
+  have hr0 : 0 ≤ ‖p‖ := norm_nonneg _
+  obtain ⟨c1, c2, c3, c4⟩ := conds_of_le_δ₀ hβ hr0 hp
+  have hu : |p.1| ≤ ‖p‖ := by rw [← Real.norm_eq_abs]; exact norm_fst_le p
+  have hv : |p.2| ≤ ‖p‖ := by rw [← Real.norm_eq_abs]; exact norm_snd_le p
+  have h := delta_second_order_local κ β θ y p.1 p.2 ‖p‖ hβ hu hv c1 c2 c3 c4
+  have hn : ‖‖p‖ ^ 3‖ = ‖p‖ ^ 3 := by rw [norm_pow, norm_norm]
+  rw [hn, Real.norm_eq_abs]
+  exact h
+
 end Flows
 
 #print axioms Flows.linODE_unique
@@ -399,3 +548,7 @@ end Flows
 #print axioms Flows.twoState_fixed
 #print axioms Flows.modelII_face_solution
 #print axioms Flows.modelII_face_tendsto
+#print axioms Flows.delta_eq_exp
+#print axioms Flows.delta_second_order_local
+#print axioms Flows.delta_second_order_bound
+#print axioms Flows.delta_isBigO
