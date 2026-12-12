@@ -102,13 +102,13 @@ def fig(name, width=W, cap=""):
     return KeepTogether([Image(f"{FIG}/{name}.png", width=width, height=h),
                          P(f"<b>Figure {FIGN[0]}.</b> {cap}", "cap")])
 TABN = [0]
-def table(rows, widths, cap=None):
+def table(rows, widths, cap=None, pad=2.5):
     TABN[0] += 1
     data = [[Paragraph(fx(str(c)), st["cellb" if i == 0 else "cell"]) for c in r] for i, r in enumerate(rows)]
     t = Table(data, colWidths=widths, repeatRows=1)
     t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.8, INK), ("LINEBELOW", (0, 0), (-1, 0), 0.5, INK),
                            ("LINEBELOW", (0, -1), (-1, -1), 0.8, INK), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                           ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]))
+                           ("TOPPADDING", (0, 0), (-1, -1), pad), ("BOTTOMPADDING", (0, 0), (-1, -1), pad)]))
     out = []
     if cap: out.append(P(f"<b>Table {TABN[0]}.</b> {cap}", "cap"))
     out.append(t); out.append(Spacer(1, 8))
@@ -990,7 +990,7 @@ for r in [
 # ============================================================ Appendix A
 S.append(PageBreak())
 S.append(P("Appendix A  Formalisation and computation", "h1"))
-S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [22], [23], and for LorentzCover.lean the Physlib library (PhysLean, formerly HepLean) [14]; "
+S.append(P("Protocol: Lean 4 (v4.35.0) with Mathlib [22], [23], and for LorentzCover.lean and the physlean/ bridge files the Physlib library (PhysLean, formerly HepLean) [14]; "
            "no sorry, no native_decide, no added axioms; finite counts are proved by certificates checked in the kernel with decide, "
            "and each soundness theorem turns the certificate into a statement about the monoid itself (Nat.card of the submonoid closure, of its idempotents, "
            "of its J-quotient). Every "
@@ -1028,6 +1028,16 @@ S.append(table([
      "boost_dilation (Propositions 3.12, 3.13, 3.14, Lemma 4.4; any finite size)", "50 theorems; 46 printed"],
     ["su3/LorentzCover.lean", "paper_double_cover, congr_herm2, SL2C_double_cover, image_proper_orthochronous (Proposition 3.13(b), "
      "with Physlib's toRestrictedLorentzGroup, transported to the coordinates ζ)", "10 theorems; 9 printed"],
+    ["physlean/BridgeLightCone.lean", "H_eq_sum_pauliMatrix, pauliBasis_repr_H, H_det, H_posSemidef_iff_causallyFollows, H_posDef_iff_interiorFutureLightCone, "
+     "H_null_iff_futureLightConeBoundary, bloch_ball_spatialPart, paperBoost_eq_SL2C_boostAxis, boost_convention (Propositions 3.13(a),(c) and 3.14 "
+     "against Physlib's Pauli basis, Minkowski product and causal cones)", "19 theorems; 16 printed"],
+    ["physlean/BridgeGellMann.lean", "physlean_gellMann_eq_paper, paperL_trace_mul, prop39_physlean_lambda8, rhoPlus8_not_psd_C (Proposition 3.9: "
+     "the Gell-Mann matrices equal Physlib's under a relabelling, with the same normalisation)", "8 theorems; 6 printed"],
+    ["physlean/BridgeClifford.lean", "Q30_eq_physlean_form, physlean_ofCliffordAlgebra_eq_paper, cl30Hom_surjective, cl30Hom_injective "
+     "(Proposition 7.3(b): Cl(3,0) ≅ M<sub>2</sub>(ℂ) is Physlib's ofCliffordAlgebra, same sign convention)", "11 theorems; 6 printed"],
+    ["physlean/BridgeQuantumInfo.lean", "qubit_MState_iff_bloch_ball, pure_normalize_eq_closure_state, uniform_eq_third, prop39_states "
+     "(Propositions 3.8, 3.9, 3.14 against Physlib's QuantumInfo density matrices)", "4 theorems; 4 printed"],
+    ["physlean/physlean_check.py", "the bridged identities re-derived with sympy; cone and Bloch-ball equivalences on 9<super>4</super> and 7<super>3</super> rational grids", "PASS 29 / FAIL 0"],
     ["su3/StochUnits.lean", "isUnit_iff_perm, unitsEquiv, unitsEquivS3, card_units_S3 (Lemma 4.4, unit group)", "11 theorems; 8 printed"],
     ["semigroup/MonoidCertCore.lean, MonoidCounts_*.lean", "for each regime r: card_M, card_idempotents, card_Jclasses, minimal_ideal, "
      "minimal_ideal_single_J, card_MP, MPk_iso (the Option encoding is a monoid isomorphism from the partial maps) (Table 2), "
@@ -1073,7 +1083,15 @@ S.append(table([
     ["oy/oy_check.py", "Appendix Oy: the minyan for |K| ≤ 14 (exhaustive); 4000 random runs of length ≤ 6 (numerical) of a restricted generation axiom (objections in {0, …, 9}, at most two added per step, Res monotone and inside Obj, so (a) holds by construction) (Proposition Oy.2, Corollary Oy.3, attainment at isolated times); Example Oy.4 (exact)", "PASS 80371 / FAIL 0"],
     ["src/plots.py", "basin shares of Figure 15 on a grid", "numerical"],
     ["trilemma_test.py", "B<sub>3</sub> stabilisers, encodings, Bargmann phase, SE(3), Markov illustration", "numerical (numpy/scipy)"],
-], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts."))
+], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts.", pad=1.5))
+S.append(P("<b>Cross-check against Physlib.</b> The bridge files restate the paper's definitions and prove that they agree with Physlib's: "
+           "the coordinates ζ are Physlib's contravariant Pauli-basis coordinates, the signature is (+, −, −, −) in both, and the Gell-Mann matrices, "
+           "their normalisation tr(λ<sub>a</sub>λ<sub>b</sub>) = 2δ<sub>ab</sub> and the sign convention of Cl(3,0) agree. One convention differs: "
+           "Physlib's SL(2, ℂ) → Lorentz map acts on covariant coordinates, so the matrix that moves ζ in Proposition 3.13(c) is ηΛη, not Physlib's Λ "
+           "(boost_convention; LorentzCover.lean uses ηΛη). Physlib's Lie bracket on su(N) is i(ab − ba); the paper brackets no su(3) elements. "
+           "Physlib has no counterpart for the frustration of Section 2, the vector-field bracket of Section 5, the operators of Proposition 7.2, "
+           "Cl(3,3) and Spin<super>+</super>(3,3) in Propositions 7.3(a) and 7.5, the SU(3) group statements of Propositions 3.3, 3.5 and 3.8(c), "
+           "Appendix C, the stochastic matrices of Section 4 or the games, so those are not cross-checked."))
 S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the Betti numbers and the Hodge-theorem identification for all n, "
            "and the kernel computations for n ≠ 3 (these rest on the cited discrete Hodge theorem and on "
            "hodge_check.py for 2 ≤ n ≤ 6; Mathlib has no simplicial homology); the inertia triple in Proposition 3.12(a), derived in the text from the formalised positive semidefiniteness and rank; the symplectic notion of moment polytope in Proposition 3.5 "
@@ -1083,7 +1101,7 @@ S.append(P("<b>Not formalised.</b> In the Hodge paragraph after Lemma 2.5, the B
            "Lean definitions copied between files (docs/ is not a Lake library) are textually identical to their originals.", "cap"))
 
 # ============================================================ Appendix B
-S.append(CondPageBreak(3 * inch))
+S.append(CondPageBreak(2.5 * inch))
 S.append(P("Appendix B  Informal summary", "h1"))
 S.append(P("<i>This appendix restates the paper in plain words. It makes no claims beyond those proved above; "
            "section numbers point to the precise statements.</i>", "eli"))
