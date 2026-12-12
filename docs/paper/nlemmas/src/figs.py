@@ -215,7 +215,7 @@ Dl = y * np.exp(-k * S) * (np.exp(k * g * S) - np.exp(k * g * S * np.exp(-p * T)
 fig, axs = plt.subplots(1, 2, figsize=(8.6, 3.1))
 im = axs[0].imshow(Dl, origin="lower", extent=[0, 4, 0, 4], cmap="Blues", aspect="auto")
 axs[0].set_xlabel("resolution time t_res"); axs[0].set_ylabel("precondition time t_pre"); axs[0].grid(False)
-axs[0].set_title("adv_i(t_pre, t_res), κ = β = θ₀ = y_i = 1")
+axs[0].set_title("adv_i(t_pre, t_res), κ = β = θ₀ = y_i(0) = 1")
 fig.colorbar(im, ax=axs[0], label="adv_i")
 for gg, col in [(1.0, BLUE), (0.5, ORANGE), (0.0, AQUA)]:
     tt = np.linspace(0, 4, 200)

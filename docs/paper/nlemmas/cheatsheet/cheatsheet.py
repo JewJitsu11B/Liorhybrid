@@ -8,6 +8,16 @@ from reportlab.lib.units import inch
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
+# reportlab writes ToUnicode entries for characters above U+FFFF as 5 hex digits; the PDF spec needs UTF-16 (surrogate pairs)
+import reportlab.pdfbase.ttfonts as _ttf
+_orig_cmap = _ttf.makeToUnicodeCMap
+def _cmap_utf16(fontname, subset):
+    s = _orig_cmap(fontname, subset)
+    for i, v in enumerate(subset):
+        if v > 0xFFFF:
+            s = s.replace("<%02X> <%04X>" % (i, v), "<%02X> <%s>" % (i, chr(v).encode("utf-16-be").hex().upper()))
+    return s
+_ttf.makeToUnicodeCMap = _cmap_utf16
 
 F = "/usr/share/fonts/truetype/dejavu/"
 for n, f in [("Se", "DejaVuSerif.ttf"), ("SeB", "DejaVuSerif-Bold.ttf"), ("Sa", "DejaVuSans.ttf"), ("SaB", "DejaVuSans-Bold.ttf"), ("Mo", "DejaVuSansMono.ttf")]:
@@ -97,6 +107,7 @@ S.append(tbl([
     ["critical infeasibility", "", "(ii) K ∉ F<sub>σ</sub>: nothing gets everything; (iii) K ∖ {i} ∈ F<sub>σ</sub> for each i: dropping any one goal makes it possible.", "Def 2.2"],
     ["n-lemma", "", "|K| = n plus critical infeasibility. Dilemma = 2-lemma, trilemma = 3-lemma.", "Def 2.2"],
     ["Δ<sub>K</sub>, ∂Δ<sub>K</sub>", "simplex, its boundary", "The solid simplex whose faces are all subsets of K; ∂ removes the top face K. An n-lemma is exactly F<sub>σ</sub> = ∂Δ<sub>K</sub>: a hollow triangle for n = 3.", "Lemma 2.5"],
+    ["β̃<sub>k</sub>; Hodge Laplacian", "reduced Betti number", "Number of k-dimensional holes (reduced). By the discrete Hodge theorem (Eckmann [1]) the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma (n ≥ 3) has exactly one hole, in degree n − 2; for a trilemma it is the circulation around the triangle. For n = 2 use reduced homology.", "after Lemma 2.5"],
     ["coatom K ∖ {i}", "", "A maximal proper subset: 'everything but i'.", "Lemma 2.5"],
     ["K ∖ σ(x)", "the deficit of x", "What option x fails to deliver.", "Cor 2.6"],
     ["σ ⊗ σ′", "tensor product", "Two problems side by side: options are pairs (x, x′), satisfied goals σ(x) ⊔ σ′(x′).", "Def 2.9"],
@@ -119,7 +130,7 @@ S.append(tbl([
     ["R", "the rows", "{ρ<sub>1</sub>, ρ<sub>2</sub>, ρ<sub>3</sub>}.", "Prop 3.3"],
     ["(1,1,1)", "the two-state vertex", "Every goal met.", "Def 3.1"],
     ["e<sub>i</sub>", "e i", "The i-th standard basis vector; δ(ρ<sub>i</sub>) = e<sub>i</sub>.", "Def 3.1"],
-    ["S<sub>3</sub>; τ; id", "S three; a permutation", "The 6 ways to reorder 3 things (the symmetries of a triangle); id leaves everything in place.", "Prop 3.3"],
+    ["S<sub>3</sub>; τ; id", "S three; a permutation", "The 6 ways to reorder 3 things (the symmetries of a triangle); id leaves everything in place.", "Def 3.2"],
     ["(12), (23)", "cycle notation", "Swap positions 1 and 2; swap 2 and 3. They generate S<sub>3</sub>.", "Def 5.2"],
     ["P<sub>τ</sub>", "permutation matrix", "(P<sub>τ</sub>)<sub>τ(j), j</sub> = 1, all other entries 0.", "Fig 2"],
     ["B<sub>3</sub> = (ℤ/2)<super>3</super> ⋊ S<sub>3</sub>", "hyperoctahedral group", "The 48 symmetries of the cube: flip some bits and reorder coordinates. ⋊ (semidirect) means reordering also reorders which bits get flipped.", "Def 3.2"],
@@ -178,7 +189,6 @@ S.append(tbl([
     ["α", "alpha, rapidity", "Size of the boost diag(e<super>α/2</super>, e<super>−α/2</super>); it adds 2α to the log-odds log(G<sub>11</sub>/G<sub>22</sub>) of the two Born weights (when both are nonzero) and leaves G<sub>12</sub> alone.", "Prop 3.13"],
     ["SO<super>+</super>(1,3); double cover", "proper orthochronous Lorentz group", "Lorentz transformations that keep the direction of time and orientation. SL(2,ℂ) → SO<super>+</super>(1,3) is onto with kernel {±1}: each Lorentz transformation comes from exactly two matrices ±h.", "Prop 3.13(b)"],
     ["E<sub>6(−26)</sub>", "E six, minus twenty-six", "The real form of the exceptional Lie group E<sub>6</sub> that preserves the cubic determinant of 3×3 Hermitian octonionic matrices (the compact E<sub>6</sub> does not).", "Rem 3.14"],
-    ["β̃<sub>k</sub>; Hodge Laplacian", "reduced Betti number", "Number of k-dimensional holes (reduced). By the discrete Hodge theorem (Eckmann [1]) the Hodge Laplacian's kernel in degree k has that dimension. An n-lemma (n ≥ 3) has exactly one hole, in degree n − 2; for a trilemma it is the circulation around the triangle. For n = 2 use reduced homology.", "after Lemma 2.5"],
 ]))
 
 S.append(P("§4  Partial satisfaction", "h"))
@@ -225,6 +235,7 @@ S.append(tbl([
     ["η<sub>i</sub> = y<sub>i</sub>/Σy", "eta, deficit shares", "Fraction of the total deficit that sits on goal i.", "Def 5.7"],
     ["t<sub>*</sub>", "hitting time", "Model II: the first time the trajectory reaches the face Σz = 2.", "Prop 5.8"],
     ["t<sub>pre</sub>, t<sub>res</sub>", "durations", "How long each flow is run.", "Prop 5.9"],
+    ["y<sub>i</sub>(0), θ<sub>0</sub>", "initial values", "Initial deficits and initial guard level; y<sub>i</sub> alone is the deficit at the current time.", "Prop 5.8, 5.9"],
     ["z<super>pre;res</super>, z<super>res;pre</super>", "", "Outcome of 'precondition flow, then resolution flow' and of the reverse order.", "Prop 5.9"],
     ["adv<sub>i</sub>", "ordering advantage", "z<sub>i</sub><super>pre;res</super> − z<sub>i</sub><super>res;pre</super>: what you gain on goal i by lifting the precondition first.", "Prop 5.9"],
     ["[ξ<sub>pre</sub>, ξ<sub>res</sub>]", "Lie bracket", "The infinitesimal failure of the two flows to commute; here βκθ(0, y<sub>1</sub>, y<sub>2</sub>, y<sub>3</sub>) in the coordinates (θ, z).", "Prop 5.9"],
@@ -283,7 +294,7 @@ S.append(tbl([
 ]))
 
 S.append(P("One symbol, one meaning", "h"))
-S.append(P("No letter names two different objects in the paper. Bound variables (indices i, j, k; strategies a, b, c; "
+S.append(P("No letter names two different objects in the paper. Bound variables (indices i, j, k; strategies a, b, c; a profile a; "
            "a state o; a function value) are local to the statement that introduces them. Group and algebra names such as "
            "S<sub>3</sub>, U(3), SO(3), Cl(3,3), Mat<sub>8</sub>(ℝ) and E<sub>6(−26)</sub> are fixed names, not variables. "
            "Where two symbols share a base letter, a decoration tells them apart, as listed below."))

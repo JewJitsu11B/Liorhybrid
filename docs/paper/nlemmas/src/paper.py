@@ -14,6 +14,16 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from PIL import Image as PILImage
+# reportlab writes ToUnicode entries for characters above U+FFFF as 5 hex digits; the PDF spec needs UTF-16 (surrogate pairs)
+import reportlab.pdfbase.ttfonts as _ttf
+_orig_cmap = _ttf.makeToUnicodeCMap
+def _cmap_utf16(fontname, subset):
+    s = _orig_cmap(fontname, subset)
+    for i, v in enumerate(subset):
+        if v > 0xFFFF:
+            s = s.replace("<%02X> <%04X>" % (i, v), "<%02X> <%s>" % (i, chr(v).encode("utf-16-be").hex().upper()))
+    return s
+_ttf.makeToUnicodeCMap = _cmap_utf16
 
 D = os.path.dirname(os.path.abspath(__file__)); FIG = os.path.join(D, "figs")
 F = "/usr/share/fonts/truetype/dejavu/"; LIB = "/usr/share/fonts/truetype/liberation/"
@@ -267,7 +277,7 @@ S.append(env("Definition", "3.1", "The <i>satisfaction vector</i> of x is v(x) �
              "for the <i>deficit number</i>. The poster's rows are ρ<sub>1</sub> = (0,1,1), ρ<sub>2</sub> = (1,0,1), "
              "ρ<sub>3</sub> = (1,1,0), with δ(ρ<sub>i</sub>) = e<sub>i</sub>; the two-state vertex is (1,1,1)."))
 S.append(fig("f_cube", 3.9 * inch, "The cube {0,1}<super>3</super> graded by N: 1 + 3 + 3 + 1 vertices with N = 0, 1, 2, 3. "
-             "The triangle is the face v<sub>1</sub>+v<sub>2</sub>+v<sub>3</sub> = 2 spanned by the rows ρ<sub>i</sub>; the star is (1,1,1)."))
+             "The triangle is the set of points of [0,1]<super>3</super> with coordinate sum 2, spanned by the rows ρ<sub>i</sub>; the star is (1,1,1)."))
 S.append(env("Definition", "3.2", "The hyperoctahedral group B<sub>3</sub> = (ℤ/2)<super>3</super> ⋊ S<sub>3</sub> acts on "
              "{0,1}<super>3</super> by (f, τ)·v = v∘τ<super>−1</super> + f (mod 2). These are exactly the 48 isometries "
              "of the Hamming cube. A <i>bit flip</i> is an element (f, id) with |f| = 1. For a subset or function on the "
@@ -299,7 +309,7 @@ S.append(env("Proposition", "3.5", "Let μ(ψ) = (|ψ<sub>1</sub>|², |ψ<sub>2<
              "spheres S² ⊂ ℝ³ and S⁵ ⊂ ℂ³ onto the simplex Δ² of nonnegative vectors in ℝ<super>3</super> with coordinate sum 1; "
              "μ(ψ) = μ(ψ′) iff each coordinate of ψ′ is the corresponding coordinate of ψ times a complex number of modulus 1 "
              "(times ±1 on S²). Δ² is the moment polytope of the "
-             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [5], and v = (1,1,1) − μ identifies it with the face "
+             "maximal torus of diagonal matrices in SU(3) acting on ℂP² [5], and subtraction from (1,1,1) identifies it with the triangle "
              "v<sub>1</sub>+v<sub>2</sub>+v<sub>3</sub> = 2. Neither SO(3) nor SU(3) acts on Δ² compatibly with μ. "
              "Under the linear encoding ψ ↦ ψ instead, the orbit SO(3)·e<sub>1</sub> meets Δ² only in "
              "{e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>}.", tag=f"Lean: {M('mu_image_sphereC')}, {M('muR_image_sphereR')}, {M('mu_eq_iff')}, {M('muR_eq_iff')}, {M('muP_range')}, {M('muP_torus_invariant')}, {M('one_sub_bijOn_face')}, {M('no_equivariant_action_SO3')}, {M('no_equivariant_action_SU3')}, {M('SO3_orbit_e1_meets_simplex')}; the symplectic notion of moment polytope is from [5]; {M('linalg_check.py')}"))
@@ -465,8 +475,8 @@ S.append(env("Lemma", "4.4", "If W ≥ 0 is a column-stochastic 3×3 matrix and 
 S.append(proof("If W<sub>ik</sub> &gt; 0 then Σ<sub>l</sub> W<sub>il</sub>(W<super>−1</super>)<sub>lj</sub> = 0 for j ≠ i, a sum of "
                "nonnegative terms, forces row k of W<super>−1</super> to vanish off column i; row k is nonzero, so each column of W "
                "has exactly one nonzero entry, W is monomial, and column sums 1 make it a permutation. Since <b>1</b>ᵀQ = 0, exp(−tQ) has column sums 1, so "
-               "it is stochastic iff nonnegative; then exp(tQ) is a permutation. Choose c<sub>0</sub> with Q + c<sub>0</sub>I ≥ 0; then "
-               "exp(tQ) ≥ e<super>−c<sub>0</sub>t</super>(I + t(Q + c<sub>0</sub>I)) entrywise, so the diagonal is positive and the permutation "
+               "it is stochastic iff nonnegative; then exp(tQ) is a permutation. Put c<sub>Q</sub> = max<sub>i</sub> |Q<sub>ii</sub>|, so that Q + c<sub>Q</sub>I ≥ 0; then "
+               "exp(tQ) ≥ e<super>−c<sub>Q</sub>t</super>(I + t(Q + c<sub>Q</sub>I)) entrywise, so the diagonal is positive and the permutation "
                "is I; hence the off-diagonal entries of Q vanish and Q = 0."))
 S.append(eli('why mixing cannot be undone', 'A drop of ink spreads through water but never gathers itself back together. Lemma 4.4 is the matrix version of this: a process that only ever moves probability around, and never makes it negative, can be run backwards in the same way only if it was a pure relabelling. Everything else is a one-way street, which is the second law of thermodynamics in miniature.'))
 S.append(fig("m_markov", W, "A random Markov generator Q, exp(0.5Q) (stochastic) and exp(−0.5Q) (negative entries highlighted)."))
@@ -536,24 +546,24 @@ S.append(env("Proposition", "5.8", "Let Γ ≥ 0 be continuous on [0,∞) (in (b
              tag=f"Lean: {MI1}, {MI2}, {M('projT_min')}, {M('Ysol_isSol')}, {M('IsSol.eq_Ysol')}, "
                  f"{M('IsSol.mem_box')}, {M('exists_first_hit')}, {M('IsSol.hitting')}, {M('IsSol.shares_before')}, {M('IsSol.stays_on_face')}, {M('IsSol.shares_tendsto')}, {M('modelI_fixed')}, {M('IsSol.fixed')}; {M('continuous_check.py')}"))
 S.append(fig("f_flows", W, "Deficit shares under Model I (left) and Model II (right) for six starts; gray: start, orange: limit."))
-S.append(env("Proposition", "5.9", "(Two-state, guard enforced; initial guard level θ<sub>0</sub>, initial deficits y<sub>i</sub>.) "
+S.append(env("Proposition", "5.9", "(Two-state, guard enforced; initial guard level θ<sub>0</sub>, initial deficits y<sub>i</sub>(0).) "
              "Let z<super>pre;res</super> result from flowing ξ<sub>pre</sub> for time t<sub>pre</sub> and then ξ<sub>res</sub> for time "
              "t<sub>res</sub>, and z<super>res;pre</super> from the reverse order. Then z<sub>i</sub><super>pre;res</super> − z<sub>i</sub><super>res;pre</super> = "
-             "y<sub>i</sub>[exp(−κ(1 − θ<sub>0</sub>)t<sub>res</sub>) − exp(−κ(1 − θ<sub>0</sub>e<super>−βt<sub>pre</sub></super>)t<sub>res</sub>)] ≥ 0, with equality iff θ<sub>0</sub>y<sub>i</sub>t<sub>pre</sub>t<sub>res</sub> = 0, "
-             "and the difference is κβθ<sub>0</sub>y<sub>i</sub>t<sub>pre</sub>t<sub>res</sub> plus terms of total degree at least 3 in (t<sub>pre</sub>, t<sub>res</sub>). "
+             "y<sub>i</sub>(0)[exp(−κ(1 − θ<sub>0</sub>)t<sub>res</sub>) − exp(−κ(1 − θ<sub>0</sub>e<super>−βt<sub>pre</sub></super>)t<sub>res</sub>)] ≥ 0, with equality iff θ<sub>0</sub>y<sub>i</sub>(0)t<sub>pre</sub>t<sub>res</sub> = 0, "
+             "and the difference is κβθ<sub>0</sub>y<sub>i</sub>(0)t<sub>pre</sub>t<sub>res</sub> plus a remainder that is O(‖(t<sub>pre</sub>, t<sub>res</sub>)‖³) as (t<sub>pre</sub>, t<sub>res</sub>) → 0. "
              "The Lie bracket is [ξ<sub>pre</sub>, ξ<sub>res</sub>] = βκθ(0, y<sub>1</sub>, y<sub>2</sub>, y<sub>3</sub>) in the coordinates (θ, z<sub>1</sub>, z<sub>2</sub>, z<sub>3</sub>), "
              "which vanishes when the guard is ignored. Write adv<sub>i</sub> for this difference.",
              tag=f"Lean: {M('PR_of_solutions')}, {M('RP_of_solutions')}, {M('delta_formula')}, {M('delta_nonneg')}, {M('delta_eq_zero_iff')}, "
                  f"{M('delta_isBigO')}, {M('lieBracket_P_R')}, {M('lieBracket_P_Rfree')}; {M('continuous_check.py')} (sympy)"))
 S.append(proof("With the guard enforced, y′ = −κ(1 − θ)y and θ′ = −βθ are linear. Running ξ<sub>pre</sub> first gives θ = "
-               "θ<sub>0</sub>e<super>−βt<sub>pre</sub></super> and then y = y<sub>i</sub>exp(−κ(1 − θ<sub>0</sub>e<super>−βt<sub>pre</sub></super>)t<sub>res</sub>); "
-               "the reverse gives y<sub>i</sub>exp(−κ(1 − θ<sub>0</sub>)t<sub>res</sub>), and ξ<sub>pre</sub> does not change y. Subtract."))
+               "θ<sub>0</sub>e<super>−βt<sub>pre</sub></super> and then y<sub>i</sub> = y<sub>i</sub>(0)exp(−κ(1 − θ<sub>0</sub>e<super>−βt<sub>pre</sub></super>)t<sub>res</sub>); "
+               "the reverse gives y<sub>i</sub>(0)exp(−κ(1 − θ<sub>0</sub>)t<sub>res</sub>), and ξ<sub>pre</sub> does not change y. Subtract."))
 S.append(eli('measuring the head start', "Two processes run one after the other: lifting the precondition (rate β) and restoring desiderata (rate κ). The formula says how much further you get by lifting the precondition first. The gain is zero if there was nothing to lift, and it grows with both durations, roughly in proportion to their product at first. The Lie bracket is the physicist's measure of how much two motions fail to commute, as with rotating a book about two different axes."))
-S.append(fig("f_order", W, "Left: the advantage adv<sub>i</sub> of Proposition 5.9 for κ = β = θ<sub>0</sub> = y<sub>i</sub> = 1. Right: adv<sub>i</sub> against "
+S.append(fig("f_order", W, "Left: the advantage adv<sub>i</sub> of Proposition 5.9 for κ = β = θ<sub>0</sub> = y<sub>i</sub>(0) = 1. Right: adv<sub>i</sub> against "
              "t<sub>pre</sub> at t<sub>res</sub> = 2 for three initial guard levels."))
 S.append(env("Remark", "5.10", "Flows of Lipschitz fields are injective, so Model I and two-state flows lose no information "
              "in finite time; they are irreversible only in that their image shrinks. Model II is not Lipschitz and merges "
-             "states in finite time; for example (z<sub>0</sub>, z<sub>0</sub>, z<sub>0</sub>) with z<sub>0</sub> &lt; ⅔ reaches the face at time ln(3(1 − z<sub>0</sub>))/κ when Γ ≡ 1."))
+             "states in finite time; for example a point with z<sub>1</sub> = z<sub>2</sub> = z<sub>3</sub> &lt; ⅔ reaches the face at time ln(3(1 − z<sub>1</sub>))/κ when Γ ≡ 1."))
 
 # ============================================================ 6 categories
 S.append(P("6  Categories of moves", "h1"))
