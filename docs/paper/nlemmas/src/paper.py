@@ -56,7 +56,7 @@ st = {
     "cellb": ParagraphStyle("cellb", fontName="SeB", fontSize=8.2, leading=10.4, textColor=INK),
     "ref": ParagraphStyle("ref", fontSize=8.8, leading=11.8, leftIndent=22, firstLineIndent=-22, spaceAfter=3, **base),
     "elib": ParagraphStyle("elib", fontName="Sa", fontSize=8.6, leading=11.8, textColor=INK, spaceAfter=2),
-    "epi": ParagraphStyle("epi", fontName="SeI", fontSize=9, leading=12.6, alignment=TA_JUSTIFY, leftIndent=110, spaceAfter=2, textColor=INK2),
+    "epi": ParagraphStyle("epi", fontName="SeI", fontSize=9, leading=12.6, alignment=TA_JUSTIFY, leftIndent=110, spaceAfter=4, textColor=INK2),
     "epia": ParagraphStyle("epia", fontName="Se", fontSize=8.6, leading=12, alignment=TA_RIGHT, spaceAfter=10, textColor=INK2),
     "eli": ParagraphStyle("e", fontName="Se", fontSize=9.4, leading=13, alignment=TA_JUSTIFY, spaceAfter=6, textColor=INK),
 }
@@ -1110,10 +1110,16 @@ for t in [
 # ============================================================ Appendix C
 S.append(CondPageBreak(3 * inch))
 S.append(P("Appendix C  A mathematical walkabout: colour", "h1"))
-S.append(P("It was right there! How could I not? Better to explore the caves of the mathematical troll now than pay the "
-           "epistemic troll toll later. A Procrustean bed with a proof attached is still a Procrustean bed. Reality possesses "
-           "supreme epistemic authority, irrespective of the departmental jurisdiction under which it has the temerity to "
-           "manifest itself.", "epi"))
+S.append(P('“It was right there! How could I not?”', "epi"))
+S.append(P('Look, if respect for physical reality is a non-negotiable requirement of my mathematical modeling choices, and SU(3) appears in the course of an investigation that already recovered SU(2) and Lorentzian geometry, what am I supposed to do? Politely avert my eyes? Pretend I didn’t see the Gell-Mann matrices lurking in the bushes?', "epi"))
+S.append(P('What am I, an economist?', "epi"))
+S.append(P('So naturally, I went on a mathematical walkabout. Better to explore the caves of the mathematical troll now than pay the epistemic troll toll later. One ought to establish which invariants survive, which structures are intrinsic, which are artifacts of representation, and where the physical correspondence breaks down before building anything of consequence atop them.', "epi"))
+S.append(P('Besides, if there is a structural obstruction lurking somewhere in the algebra, I would much rather encounter it recreationally than professionally.', "epi"))
+S.append(P('Enter the Dayman, slayer of the Nightman, champion of the Sun, master of Lie groups and friendship for everyone.', "epi"))
+S.append(P('Anyway, I went looking for colour and came back with Davenport’s constant and a complementary theory of collective criticality.', "epi"))
+S.append(P('These things happen.', "epi"))
+S.append(P('Some call it interdisciplinary trespass. I call it checking the foundations before pouring the concrete.', "epi"))
+S.append(P('A Procrustean bed with a proof attached is still a Procrustean bed. Reality possesses supreme epistemic authority, irrespective of the departmental jurisdiction under which it has the temerity to manifest itself.', "epi"))
 S.append(P("— Sam Leizerman", "epia"))
 S.append(P("<i>This appendix is exploratory and separate from the main results: nothing in the body depends on it, and "
            "nothing in it is a claim about quantum chromodynamics. Whether a colour singlet exists is a question of "
