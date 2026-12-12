@@ -10,7 +10,11 @@ Here everything is stated for the abstract algebra `CliffordAlgebra Q30`, where
 * `cl30Equiv : CliffordAlgebra Q30 ≃ₐ[ℝ] Matrix (Fin 2) (Fin 2) ℂ`, sending `e_k` to the Pauli
   matrix `σ_k`.
 * `m2TensorEquiv : ℂ ⊗[ℝ] ℍ[ℝ] ≃ₐ[ℝ] Matrix (Fin 2) (Fin 2) ℂ`.
-* `cl30_pseudo_mem_center`, `cl30_pseudo_sq`: `e₁e₂e₃` is central with square `−1`.
+* `prop73c_pseudo_mem_center`, `prop73c_pseudo_sq`: `e₁e₂e₃` is central with square `−1`.
+* `lmul30 : CliffordAlgebra Q30 →ₐ[ℝ] Matrix (Fin 8) (Fin 8) ℝ`, `e_k ↦ ê_k` (left multiplication
+  on `Λ(ℝ³)`, matrices of `Clifford.lean`, copied in namespace `Cube`): injective, range = span of
+  the 8 products `ê_S`, containing no `c_i`, `c_i†`.
+* `CARn_*`: Prop 7.2(a) for every `n`, in Mathlib's exterior algebra.
 -/
 
 open Matrix
@@ -234,6 +238,331 @@ theorem prop73c_pseudo_sq : pseudo * pseudo = -1 := by
   rw [map_mul, cl30Hom_pseudo, map_neg, map_one, smul_mul_smul_comm, one_mul,
     Complex.I_mul_I, neg_one_smul]
 
+
+/-! ## Prop 7.3(b),(c) for the left-multiplication representation on `Λ(ℝ³)`
+
+The following block is copied verbatim from `Clifford.lean` (namespace `CliffordCube`), so that
+this file is self-contained; the matrices `cdag`, `c`, `ehat`, `eProd` are the same. -/
+
+namespace Cube
+
+def sub : Fin 8 → Finset (Fin 3) := ![∅, {0}, {1}, {2}, {0, 1}, {0, 2}, {1, 2}, {0, 1, 2}]
+
+theorem sub_bijective : Function.Bijective sub := by
+  refine (Fintype.bijective_iff_injective_and_card sub).2 ⟨by decide, by decide⟩
+
+/-- The sign `ε = (-1)^{#{z ∈ Z : z < i}}`. -/
+def eps (k : Fin 8) (i : Fin 3) : ℤ := (-1) ^ ((sub k).filter (· < i)).card
+
+/-- Creation `c_i† = e_i ∧ ·`: `e_i ∧ e_Z = ε e_{Z ∪ {i}}` if `i ∉ Z`, else `0`. -/
+def cdag (i : Fin 3) : Matrix (Fin 8) (Fin 8) ℤ :=
+  Matrix.of fun r s => if i ∉ sub s ∧ sub r = insert i (sub s) then eps s i else 0
+
+/-- Annihilation `c_i = e_i ⌋ ·`: `e_i ⌋ e_Z = ε e_{Z ∖ {i}}` if `i ∈ Z`, else `0`. -/
+def c (i : Fin 3) : Matrix (Fin 8) (Fin 8) ℤ :=
+  Matrix.of fun r s => if i ∈ sub s ∧ sub r = (sub s).erase i then eps s i else 0
+
+def ehat (i : Fin 3) : Matrix (Fin 8) (Fin 8) ℤ := cdag i + c i
+def f (i : Fin 3) : Matrix (Fin 8) (Fin 8) ℤ := cdag i - c i
+def nu (i : Fin 3) : Matrix (Fin 8) (Fin 8) ℤ := cdag i * c i
+abbrev SP := (Fin 8 → Fin 8) × (Fin 8 → ℤ)
+
+def mat (d : SP) : Matrix (Fin 8) (Fin 8) ℤ := Matrix.of fun r s => if r = d.1 s then d.2 s else 0
+def SP.mul (d e : SP) : SP := (d.1 ∘ e.1, fun s => d.2 (e.1 s) * e.2 s)
+def SP.one : SP := (id, fun _ => 1)
+
+theorem mat_mul (d e : SP) : mat d * mat e = mat (d.mul e) := by
+  ext r s
+  simp only [mat, mul_apply, of_apply, SP.mul, Function.comp]
+  rw [Finset.sum_eq_single (e.1 s)]
+  · split_ifs <;> simp_all
+  · intro b _ hb; simp [hb]
+  · simp
+
+/-- Frobenius pairing of two signed permutation matrices. -/
+def gramD (d e : SP) : ℤ := ∑ s, if d.1 s = e.1 s then d.2 s * e.2 s else 0
+
+theorem frob_mat (d e : SP) : ∑ r, ∑ s, mat d r s * mat e r s = gramD d e := by
+  rw [Finset.sum_comm]
+  unfold gramD
+  refine Finset.sum_congr rfl fun s _ => ?_
+  simp only [mat, of_apply, ite_mul, zero_mul, mul_ite, mul_zero]
+  rw [Finset.sum_ite_eq']
+  simp only [Finset.mem_univ, ite_true]
+  split_ifs <;> simp_all
+
+def flip : Fin 3 → Fin 8 → Fin 8 :=
+  ![![1, 0, 4, 5, 2, 3, 7, 6], ![2, 4, 0, 6, 1, 7, 3, 5], ![3, 5, 6, 0, 7, 1, 2, 4]]
+
+theorem flip_spec : ∀ (i : Fin 3) (s : Fin 8), sub (flip i s) = symmDiff (sub s) {i} := by
+  decide
+
+def eD (i : Fin 3) : SP := (flip i, fun s => eps s i)
+def fD (i : Fin 3) : SP := (flip i, fun s => if i ∈ sub s then -eps s i else eps s i)
+
+theorem ehat_eq_mat : ∀ i, ehat i = mat (eD i) := by decide
+theorem f_eq_mat : ∀ i, f i = mat (fD i) := by decide
+
+/-- `ê_S` for `S = sub k`: ordered product of the `ê_i`, `i ∈ S` increasing. -/
+def eProd : Fin 8 → Matrix (Fin 8) (Fin 8) ℤ :=
+  ![1, ehat 0, ehat 1, ehat 2, ehat 0 * ehat 1, ehat 0 * ehat 2, ehat 1 * ehat 2,
+    ehat 0 * ehat 1 * ehat 2]
+theorem eProd_ordered : ∀ S : Fin 8,
+    eProd S = (((List.finRange 3).filter fun i => decide (i ∈ sub S)).map ehat).prod := by
+  decide +kernel
+def eProdD : Fin 8 → SP := ![SP.one, eD 0, eD 1, eD 2, (eD 0).mul (eD 1), (eD 0).mul (eD 2),
+  (eD 1).mul (eD 2), ((eD 0).mul (eD 1)).mul (eD 2)]
+theorem eProd_eq_mat : ∀ S, eProd S = mat (eProdD S) := by decide +kernel
+
+theorem gram_eProdD : ∀ a b : Fin 8, gramD (eProdD b) (eProdD a) = if a = b then 8 else 0 := by
+  decide +kernel
+
+theorem gram_eProd (a b : Fin 8) :
+    ∑ r, ∑ s, eProd b r s * eProd a r s = if a = b then 8 else 0 := by
+  rw [eProd_eq_mat, eProd_eq_mat, frob_mat, gram_eProdD]
+
+section Field
+
+variable {K : Type*} [Field K] [CharZero K]
+
+/-- The integer matrices viewed over `K`. -/
+def toK : Matrix (Fin 8) (Fin 8) ℤ →+* Matrix (Fin 8) (Fin 8) K := (Int.castRingHom K).mapMatrix
+
+omit [CharZero K] in
+@[simp] theorem toK_apply (M : Matrix (Fin 8) (Fin 8) ℤ) (r s : Fin 8) :
+    (toK M : Matrix (Fin 8) (Fin 8) K) r s = (M r s : K) := rfl
+
+/-- The linear functional `M ↦ Σ_{r,s} X_{rs} M_{rs}` (Frobenius pairing with `X`). -/
+def frobK (X : Matrix (Fin 8) (Fin 8) ℤ) : Matrix (Fin 8) (Fin 8) K →ₗ[K] K where
+  toFun M := ∑ r, ∑ s, (X r s : K) * M r s
+  map_add' M N := by
+    simp only [Matrix.add_apply, mul_add, Finset.sum_add_distrib]
+  map_smul' a M := by
+    simp only [Matrix.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => by ring
+
+omit [CharZero K] in
+theorem frobK_toK (X M : Matrix (Fin 8) (Fin 8) ℤ) :
+    frobK X (toK M : Matrix (Fin 8) (Fin 8) K) = ((∑ r, ∑ s, X r s * M r s : ℤ) : K) := by
+  simp [frobK]
+
+/-- Orthogonal families of integer matrices (for the Frobenius pairing) are linearly
+independent over any field of characteristic zero. -/
+theorem linIndep_of_gram {ι : Type*} [Fintype ι] [DecidableEq ι] (v : ι → Matrix (Fin 8) (Fin 8) ℤ)
+    (d : ℤ) (hd : d ≠ 0) (h : ∀ a b, ∑ r, ∑ s, v b r s * v a r s = if a = b then d else 0) :
+    LinearIndependent K fun a => (toK (v a) : Matrix (Fin 8) (Fin 8) K) := by
+  rw [Fintype.linearIndependent_iff]
+  intro g hg b
+  have := congrArg (frobK (K := K) (v b)) hg
+  simp only [map_sum, map_smul, frobK_toK, h, map_zero, smul_eq_mul] at this
+  rw [Finset.sum_eq_single b] at this
+  · simp only [ite_true] at this
+    rcases mul_eq_zero.mp this with h0 | h0
+    · exact h0
+    · exact absurd (by exact_mod_cast h0) hd
+  · intro a _ hab; simp [hab]
+  · simp
+
+/-- Prop 7.3(b): the 8 products `ê_S` are linearly independent. -/
+theorem prop73b_linIndep : LinearIndependent K fun S => (toK (eProd S) : Matrix (Fin 8) (Fin 8) K) :=
+  linIndep_of_gram eProd 8 (by norm_num) gram_eProd
+
+/-- Prop 7.3(b): left multiplication by `Cl(3,0)` spans an 8-dimensional subspace. -/
+theorem prop73b_finrank :
+    Module.finrank K (Submodule.span K
+      (Set.range fun S => (toK (eProd S) : Matrix (Fin 8) (Fin 8) K))) = 8 := by
+  rw [finrank_span_eq_card prop73b_linIndep]; simp
+
+theorem frob_f_eProd : ∀ (i : Fin 3) (S : Fin 8), ∑ r, ∑ s, f i r s * eProd S r s = 0 := by
+  decide +kernel
+
+theorem frob_f_c : ∀ i : Fin 3, ∑ r, ∑ s, f i r s * c i r s = -4 := by decide
+theorem frob_f_cdag : ∀ i : Fin 3, ∑ r, ∑ s, f i r s * cdag i r s = 4 := by decide
+
+/-- Prop 7.3(b): the span of the `ê_S` contains no `c_i` and no `c_i†`; the witness is the
+functional `frobK (f i)`, which vanishes on the span but not on `c_i`, `c_i†`. -/
+theorem prop73b_not_mem (i : Fin 3) :
+    (toK (c i) : Matrix (Fin 8) (Fin 8) K) ∉
+        Submodule.span K (Set.range fun S => (toK (eProd S) : Matrix (Fin 8) (Fin 8) K)) ∧
+      (toK (cdag i) : Matrix (Fin 8) (Fin 8) K) ∉
+        Submodule.span K (Set.range fun S => (toK (eProd S) : Matrix (Fin 8) (Fin 8) K)) := by
+  have hle : Submodule.span K (Set.range fun S => (toK (eProd S) : Matrix (Fin 8) (Fin 8) K)) ≤
+      LinearMap.ker (frobK (f i)) := by
+    rw [Submodule.span_le]
+    rintro _ ⟨S, rfl⟩
+    simp only [SetLike.mem_coe, LinearMap.mem_ker, frobK_toK, frob_f_eProd, Int.cast_zero]
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · have := hle h
+    rw [LinearMap.mem_ker, frobK_toK, frob_f_c] at this
+    norm_num at this
+  · have := hle h
+    rw [LinearMap.mem_ker, frobK_toK, frob_f_cdag] at this
+    norm_num at this
+
+end Field
+
+theorem ehat_anticomm : ∀ k l : Fin 3,
+    ehat k * ehat l + ehat l * ehat k = if k = l then (2 : ℤ) • (1 : Matrix (Fin 8) (Fin 8) ℤ)
+      else 0 := by decide
+
+end Cube
+
+open _root_.CliffordCube2.Cube in
+theorem ehatR_anticomm (k l : Fin 3) :
+    (toK (ehat k) : Matrix (Fin 8) (Fin 8) ℝ) * toK (ehat l) + toK (ehat l) * toK (ehat k) =
+      (if k = l then 2 * (1 : ℝ) else 0) • (1 : Matrix (Fin 8) (Fin 8) ℝ) := by
+  rw [← map_mul, ← map_mul, ← map_add, ehat_anticomm]
+  split_ifs
+  · rw [map_zsmul, map_one, ← Int.cast_smul_eq_zsmul ℝ]; norm_num
+  · simp
+
+/-- `v ↦ Σ v_k ê_k` on `Λ(ℝ³) ≅ ℝ⁸`. -/
+noncomputable def lmulMap : (Fin 3 → ℝ) →ₗ[ℝ] Matrix (Fin 8) (Fin 8) ℝ :=
+  ∑ k, (LinearMap.proj k).smulRight (Cube.toK (Cube.ehat k))
+
+theorem lmulMap_apply (v : Fin 3 → ℝ) :
+    lmulMap v = ∑ k, v k • (Cube.toK (Cube.ehat k) : Matrix (Fin 8) (Fin 8) ℝ) := by
+  simp [lmulMap]
+
+theorem lmulMap_sq (v : Fin 3 → ℝ) : lmulMap v * lmulMap v = algebraMap ℝ _ (Q30 v) := by
+  have h := anticomm_sum (fun k => (Cube.toK (Cube.ehat k) : Matrix (Fin 8) (Fin 8) ℝ))
+    (fun _ => (1 : ℝ)) ehatR_anticomm v v
+  rw [← lmulMap_apply, ← two_mul] at h
+  rw [Algebra.algebraMap_eq_smul_one, Q30, QuadraticMap.weightedSumSquares_apply]
+  have h2 : (2 : ℝ) • (lmulMap v * lmulMap v) =
+      (2 : ℝ) • ((∑ k, (1 : ℝ) • (v k * v k)) • (1 : Matrix (Fin 8) (Fin 8) ℝ)) := by
+    rw [two_smul, ← two_mul, h, smul_smul]
+    congr 1
+    simp only [smul_eq_mul]
+    congr 1
+    exact Finset.sum_congr rfl fun k _ => by ring
+  exact smul_right_injective _ two_ne_zero h2
+
+/-- Left multiplication by `Cl(3,0)` on `Λ(ℝ³)`: the algebra map `e_k ↦ ê_k`. -/
+noncomputable def lmul30 : CliffordAlgebra Q30 →ₐ[ℝ] Matrix (Fin 8) (Fin 8) ℝ :=
+  CliffordAlgebra.lift Q30 ⟨lmulMap, lmulMap_sq⟩
+
+theorem lmul30_e (k : Fin 3) : lmul30 (e k) = Cube.toK (Cube.ehat k) := by
+  rw [e, lmul30, CliffordAlgebra.lift_ι_apply]
+  show lmulMap (Pi.single k 1) = _
+  rw [lmulMap_apply, Finset.sum_eq_single k]
+  · simp
+  · intro b _ hb; simp [hb]
+  · simp
+
+/-- The ordered word `e_S = Π_{i ∈ S, increasing} e_i` in `Cl(3,0)`, `S = Cube.sub k`. -/
+noncomputable def eWord (S : Fin 8) : CliffordAlgebra Q30 :=
+  (((List.finRange 3).filter fun i => decide (i ∈ Cube.sub S)).map e).prod
+
+theorem lmul30_eWord (S : Fin 8) : lmul30 (eWord S) = Cube.toK (Cube.eProd S) := by
+  rw [eWord, map_list_prod, List.map_map, Cube.eProd_ordered S, map_list_prod, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro i _
+  exact lmul30_e i
+
+instance : Module.Finite ℝ (CliffordAlgebra Q30) := Module.finite_of_finrank_eq_succ finrank_cl30
+
+/-- The span of the 8 products `ê_S`. -/
+noncomputable abbrev spanE : Submodule ℝ (Matrix (Fin 8) (Fin 8) ℝ) :=
+  Submodule.span ℝ (Set.range fun S => (Cube.toK (Cube.eProd S) : Matrix (Fin 8) (Fin 8) ℝ))
+
+theorem spanE_le_range : spanE ≤ LinearMap.range lmul30.toLinearMap := by
+  rw [Submodule.span_le]
+  rintro _ ⟨S, rfl⟩
+  exact ⟨eWord S, lmul30_eWord S⟩
+
+/-- Prop 7.3(b): the range of `Cl(3,0)` acting by left multiplication on `Λ(ℝ³)` is exactly the
+span of the 8 products `ê_S`. -/
+theorem prop73b_range_eq_span : LinearMap.range lmul30.toLinearMap = spanE := by
+  symm
+  apply Submodule.eq_of_le_of_finrank_le spanE_le_range
+  rw [Cube.prop73b_finrank]
+  exact (LinearMap.finrank_range_le _).trans finrank_cl30.le
+
+/-- Prop 7.3(b): the range has dimension 8. -/
+theorem prop73b_range_finrank : Module.finrank ℝ (LinearMap.range lmul30.toLinearMap) = 8 := by
+  rw [prop73b_range_eq_span, Cube.prop73b_finrank]
+
+/-- Prop 7.3(b): left multiplication `Cl(3,0) → End(Λ(ℝ³))` is injective. -/
+theorem prop73b_lmul30_injective : Function.Injective lmul30 := by
+  have h := LinearMap.finrank_range_add_finrank_ker lmul30.toLinearMap
+  rw [prop73b_range_finrank, finrank_cl30] at h
+  have hk : LinearMap.ker lmul30.toLinearMap = ⊥ :=
+    Submodule.finrank_eq_zero.mp (by omega)
+  exact LinearMap.ker_eq_bot.mp hk
+
+/-- Prop 7.3(b): no `c_i` and no `c_i†` lies in the image of `Cl(3,0)`. -/
+theorem prop73b_c_not_mem_range (i : Fin 3) :
+    (Cube.toK (Cube.c i) : Matrix (Fin 8) (Fin 8) ℝ) ∉ lmul30.range ∧
+      (Cube.toK (Cube.cdag i) : Matrix (Fin 8) (Fin 8) ℝ) ∉ lmul30.range := by
+  have hmem : ∀ y, y ∈ lmul30.range → y ∈ spanE := fun y hy => by
+    rw [← prop73b_range_eq_span]
+    obtain ⟨x, rfl⟩ := hy
+    exact ⟨x, rfl⟩
+  exact ⟨fun h => (Cube.prop73b_not_mem i).1 (hmem _ h),
+    fun h => (Cube.prop73b_not_mem i).2 (hmem _ h)⟩
+
+/-- Prop 7.3(c) in the representation: `lmul30 I` commutes with every element of the image of
+`Cl(3,0)`. -/
+theorem prop73c_central_image (y : Matrix (Fin 8) (Fin 8) ℝ) (hy : y ∈ lmul30.range) :
+    lmul30 pseudo * y = y * lmul30 pseudo := by
+  obtain ⟨x, rfl⟩ := hy
+  show lmul30 pseudo * lmul30 x = lmul30 x * lmul30 pseudo
+  rw [← map_mul, ← map_mul, Subalgebra.mem_center_iff.mp prop73c_pseudo_mem_center x]
+
+/-- `lmul30 I = ê₁ê₂ê₃` and `(lmul30 I)² = −1`. -/
+theorem lmul30_pseudo : lmul30 pseudo = Cube.toK (Cube.ehat 0 * Cube.ehat 1 * Cube.ehat 2) ∧
+    lmul30 pseudo * lmul30 pseudo = -1 := by
+  refine ⟨?_, ?_⟩
+  · rw [pseudo, map_mul, map_mul, lmul30_e, lmul30_e, lmul30_e, map_mul, map_mul]
+  · rw [← map_mul, prop73c_pseudo_sq, map_neg, map_one]
+
+/-! ## Prop 7.2(a) for every finite `K = Fin n`, in Mathlib's exterior algebra
+
+`ExteriorAlgebra R M` is `CliffordAlgebra (0 : QuadraticForm R M)`. Creation `c_i† = e_i ∧ ·` is
+left multiplication by `ι e_i`; annihilation `c_i = e_i ⌋ ·` is `CliffordAlgebra.contractLeft`
+against the coordinate functional `x ↦ x_i`. -/
+
+section CARn
+
+variable (R : Type*) [CommRing R] (n : ℕ)
+
+/-- `c_i† = e_i ∧ ·` on `Λ(Rⁿ)`. -/
+noncomputable def cre (i : Fin n) :
+    Module.End R (CliffordAlgebra (0 : QuadraticForm R (Fin n → R))) :=
+  LinearMap.mulLeft R (CliffordAlgebra.ι (0 : QuadraticForm R (Fin n → R)) (Pi.single i 1))
+
+/-- `c_i = e_i ⌋ ·` on `Λ(Rⁿ)`. -/
+noncomputable def ann (i : Fin n) :
+    Module.End R (CliffordAlgebra (0 : QuadraticForm R (Fin n → R))) :=
+  CliffordAlgebra.contractLeft (LinearMap.proj i)
+
+/-- Prop 7.2(a), general `n`: `{c_i, c_j} = 0`. -/
+theorem CARn_ann (i j : Fin n) : ann R n i * ann R n j + ann R n j * ann R n i = 0 := by
+  refine LinearMap.ext fun x => ?_
+  simp only [ann, LinearMap.add_apply, Module.End.mul_apply, LinearMap.zero_apply]
+  rw [CliffordAlgebra.contractLeft_comm, neg_add_cancel]
+
+/-- Prop 7.2(a), general `n`: `{c_i†, c_j†} = 0`. -/
+theorem CARn_cre (i j : Fin n) : cre R n i * cre R n j + cre R n j * cre R n i = 0 := by
+  refine LinearMap.ext fun x => ?_
+  simp only [cre, LinearMap.add_apply, Module.End.mul_apply, LinearMap.mulLeft_apply,
+    LinearMap.zero_apply, ← mul_assoc, ← add_mul, CliffordAlgebra.ι_mul_ι_add_swap]
+  simp [QuadraticMap.polar]
+
+/-- Prop 7.2(a), general `n`: `{c_i, c_j†} = [i = j]`. -/
+theorem CARn_mixed (i j : Fin n) :
+    ann R n i * cre R n j + cre R n j * ann R n i = if i = j then 1 else 0 := by
+  refine LinearMap.ext fun x => ?_
+  simp only [ann, cre, LinearMap.add_apply, Module.End.mul_apply, LinearMap.mulLeft_apply,
+    CliffordAlgebra.contractLeft_ι_mul, LinearMap.proj_apply, sub_add_cancel]
+  split_ifs with h
+  · subst h; simp
+  · simp [Ne.symm h]
+
+end CARn
+
 end CliffordCube2
 
 #print axioms CliffordCube2.σ_anticomm
@@ -248,3 +577,14 @@ end CliffordCube2
 #print axioms CliffordCube2.tensorHom_bijective
 #print axioms CliffordCube2.prop73c_pseudo_mem_center
 #print axioms CliffordCube2.prop73c_pseudo_sq
+#print axioms CliffordCube2.lmul30_e
+#print axioms CliffordCube2.lmul30_eWord
+#print axioms CliffordCube2.prop73b_range_eq_span
+#print axioms CliffordCube2.prop73b_range_finrank
+#print axioms CliffordCube2.prop73b_lmul30_injective
+#print axioms CliffordCube2.prop73b_c_not_mem_range
+#print axioms CliffordCube2.prop73c_central_image
+#print axioms CliffordCube2.lmul30_pseudo
+#print axioms CliffordCube2.CARn_ann
+#print axioms CliffordCube2.CARn_cre
+#print axioms CliffordCube2.CARn_mixed
