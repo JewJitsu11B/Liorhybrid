@@ -46,6 +46,15 @@ theorem allLt_iff {N : ℕ} {p : ℕ → Bool} : allLt N p = true ↔ ∀ k < N,
     · intro h
       exact ⟨h N (Nat.lt_succ_self N), fun k hk => h k (Nat.lt_succ_of_lt hk)⟩
 
+theorem allLt_add {a b : ℕ} {p : ℕ → Bool} (h1 : allLt a p = true)
+    (h2 : allLt b (fun k => p (a + k)) = true) : allLt (a + b) p = true := by
+  rw [allLt_iff] at *
+  intro k hk
+  by_cases hka : k < a
+  · exact h1 k hka
+  · have := h2 (k - a) (by omega)
+    rwa [Nat.add_sub_cancel' (by omega)] at this
+
 /-- Kernel loop: number of `k < N` satisfying `p`. -/
 def countLt (N : ℕ) (p : ℕ → Bool) : ℕ :=
   Nat.rec (motive := fun _ => ℕ) 0 (fun k acc => acc + cond (p k) 1 0) N
@@ -239,6 +248,12 @@ def Tab.elemOK (n B : ℕ) (T : Tab) (i : ℕ) : Bool :=
 def Tab.OK (n B : ℕ) (T : Tab) : Bool :=
   allLt T.m (fun k => validB n B (T.gc k)) && Nat.blt T.i0 T.N && isIdB n B (T.code T.i0) &&
   allLt T.N (T.elemOK n B)
+
+theorem Tab.OK_of {n B : ℕ} {T : Tab}
+    (h : allLt T.m (fun k => validB n B (T.gc k)) = true ∧ Nat.blt T.i0 T.N = true ∧
+      isIdB n B (T.code T.i0) = true)
+    (h4 : allLt T.N (T.elemOK n B) = true) : T.OK n B = true := by
+  simp only [Tab.OK, h.1, h.2.1, h.2.2, h4, Bool.and_self]
 
 section TabThms
 variable {α : Type*} {n : ℕ} {e : α ≃ Fin n} {B : ℕ} {T : Tab}
@@ -440,6 +455,10 @@ def JTab.classOK (T : JTab) (k : ℕ) : Bool :=
 /-- The `J`-part of the check (the `Tab` part is checked separately). -/
 def JTab.OKJ (n B : ℕ) (T : JTab) : Bool :=
   allLt T.N (T.elemOK n B) && allLt T.K T.classOK
+
+theorem JTab.OKJ_of {n B : ℕ} {T : JTab} (h1 : allLt T.N (T.elemOK n B) = true)
+    (h2 : allLt T.K T.classOK = true) : T.OKJ n B = true := by
+  simp only [JTab.OKJ, h1, h2, Bool.and_self]
 
 section JThms
 variable {α : Type*} {n : ℕ} {e : α ≃ Fin n} {B : ℕ} {T : JTab}

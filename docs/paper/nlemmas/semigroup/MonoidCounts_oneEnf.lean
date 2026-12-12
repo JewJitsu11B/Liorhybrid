@@ -15,7 +15,7 @@ Contents.
   the monoids `M r` (total maps, blocked `set` = identity) and `MP r` (partial maps, blocked
   `set` = undefined) of Definition 5.3, Green's `J`-relation, and the minimal-ideal argument.
 * `MonCert.*` : a self-map of a finite type `α ≃ Fin n` is encoded by a natural number whose
-  base-`B` digits are the images of `0, …, n-1` (`dec`). A certificate (`Tab`, `JTab`) lists
+  base-`2^B` digits are the images of `0, …, n-1` (`dec`). A certificate (`Tab`, `JTab`) lists
   the codes of the monoid elements together with parent pointers, multiplication tables,
   `J`-class labels and witnesses; Boolean checkers (`Tab.OK`, `JTab.OK`) are evaluated by the
   kernel (`decide +kernel`, GMP-accelerated `Nat` arithmetic, loops by `Nat.rec`), and the
@@ -47,6 +47,15 @@ theorem allLt_iff {N : ℕ} {p : ℕ → Bool} : allLt N p = true ↔ ∀ k < N,
     · intro h
       exact ⟨h N (Nat.lt_succ_self N), fun k hk => h k (Nat.lt_succ_of_lt hk)⟩
 
+theorem allLt_add {a b : ℕ} {p : ℕ → Bool} (h1 : allLt a p = true)
+    (h2 : allLt b (fun k => p (a + k)) = true) : allLt (a + b) p = true := by
+  rw [allLt_iff] at *
+  intro k hk
+  by_cases hka : k < a
+  · exact h1 k hka
+  · have := h2 (k - a) (by omega)
+    rwa [Nat.add_sub_cancel' (by omega)] at this
+
 /-- Kernel loop: number of `k < N` satisfying `p`. -/
 def countLt (N : ℕ) (p : ℕ → Bool) : ℕ :=
   Nat.rec (motive := fun _ => ℕ) 0 (fun k acc => acc + cond (p k) 1 0) N
@@ -76,11 +85,17 @@ theorem card_fin_subtype (N : ℕ) (p : ℕ → Bool) :
 
 /-! ## Codes of self-maps -/
 
-/-- Digit `x` of `c` in base `B`. -/
-def fld (B c x : ℕ) : ℕ := c / B ^ x % B
+/-- Digit `x` of `c` in base `2 ^ B` (written with the raw `Nat` primitives, which the kernel
+evaluates by GMP without unfolding instances). -/
+def fld (B c x : ℕ) : ℕ := Nat.land (Nat.shiftRight c (Nat.mul B x)) (Nat.sub (Nat.pow 2 B) 1)
 
-/-- `c` encodes a self-map of `Fin n`: all `n` digits are `< n`, and `c < B ^ n`. -/
-def validB (n B c : ℕ) : Bool := allLt n (fun x => Nat.blt (fld B c x) n) && Nat.blt c (B ^ n)
+theorem fld_eq (B c x : ℕ) : fld B c x = c / (2 ^ B) ^ x % 2 ^ B := by
+  show (c >>> (B * x)) &&& (2 ^ B - 1) = _
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow, ← Nat.pow_mul]
+
+/-- `c` encodes a self-map of `Fin n`: all `n` digits are `< n`, and `c < 2 ^ (B * n)`. -/
+def validB (n B c : ℕ) : Bool :=
+  allLt n (fun x => Nat.blt (fld B c x) n) && Nat.blt c (Nat.pow 2 (Nat.mul B n))
 /-- `c3 = c2 ∘ c1` pointwise. -/
 def compB (n B c3 c2 c1 : ℕ) : Bool :=
   allLt n (fun x => Nat.beq (fld B c3 x) (fld B c2 (fld B c1 x)))
@@ -112,8 +127,9 @@ theorem valid_lt {c : ℕ} (h : validB n B c = true) {x : ℕ} (hx : x < n) : fl
   simp only [validB, Bool.and_eq_true] at h
   simpa using allLt_iff.1 h.1 x hx
 
-theorem valid_bound {c : ℕ} (h : validB n B c = true) : c < B ^ n := by
+theorem valid_bound {c : ℕ} (h : validB n B c = true) : c < (2 ^ B) ^ n := by
   simp only [validB, Bool.and_eq_true] at h
+  rw [← Nat.pow_mul]
   simpa using h.2
 
 theorem dec_apply {c : ℕ} (h : validB n B c = true) (a : α) :
@@ -178,12 +194,12 @@ theorem dec_fld {c d : ℕ} (hc : validB n B c = true) (hd : validB n B d = true
   exact congrArg Fin.val this
 
 theorem mod_eq_of_digits {c d : ℕ} : ∀ n : ℕ, (∀ x < n, fld B c x = fld B d x) →
-    c % B ^ n = d % B ^ n
+    c % (2 ^ B) ^ n = d % (2 ^ B) ^ n
   | 0, _ => by simp [Nat.mod_one]
   | n + 1, h => by
     rw [Nat.mod_pow_succ, Nat.mod_pow_succ, mod_eq_of_digits n (fun x hx => h x (by omega))]
     have := h n (by omega)
-    simp only [fld] at this
+    rw [fld_eq, fld_eq] at this
     rw [this]
 
 theorem dec_inj {c d : ℕ} (hc : validB n B c = true) (hd : validB n B d = true)
@@ -233,6 +249,12 @@ def Tab.elemOK (n B : ℕ) (T : Tab) (i : ℕ) : Bool :=
 def Tab.OK (n B : ℕ) (T : Tab) : Bool :=
   allLt T.m (fun k => validB n B (T.gc k)) && Nat.blt T.i0 T.N && isIdB n B (T.code T.i0) &&
   allLt T.N (T.elemOK n B)
+
+theorem Tab.OK_of {n B : ℕ} {T : Tab}
+    (h : allLt T.m (fun k => validB n B (T.gc k)) = true ∧ Nat.blt T.i0 T.N = true ∧
+      isIdB n B (T.code T.i0) = true)
+    (h4 : allLt T.N (T.elemOK n B) = true) : T.OK n B = true := by
+  simp only [Tab.OK, h.1, h.2.1, h.2.2, h4, Bool.and_self]
 
 section TabThms
 variable {α : Type*} {n : ℕ} {e : α ≃ Fin n} {B : ℕ} {T : Tab}
@@ -434,6 +456,10 @@ def JTab.classOK (T : JTab) (k : ℕ) : Bool :=
 /-- The `J`-part of the check (the `Tab` part is checked separately). -/
 def JTab.OKJ (n B : ℕ) (T : JTab) : Bool :=
   allLt T.N (T.elemOK n B) && allLt T.K T.classOK
+
+theorem JTab.OKJ_of {n B : ℕ} {T : JTab} (h1 : allLt T.N (T.elemOK n B) = true)
+    (h2 : allLt T.K T.classOK = true) : T.OKJ n B = true := by
+  simp only [JTab.OKJ, h1, h2, Bool.and_self]
 
 section JThms
 variable {α : Type*} {n : ℕ} {e : α ≃ Fin n} {B : ℕ} {T : JTab}
@@ -648,7 +674,7 @@ inductive BT
 /-- chunk `k` (low bit of `k` chooses the branch) -/
 def BT.get : BT → ℕ → ℕ
   | .leaf v, _ => v
-  | .node l r, k => bif Nat.beq (k % 2) 0 then l.get (k / 2) else r.get (k / 2)
+  | .node l r, k => bif Nat.beq (Nat.mod k 2) 0 then l.get (Nat.div k 2) else r.get (Nat.div k 2)
 
 end MonCert
 
@@ -1921,7 +1947,8 @@ def tleaf1064 : ℕ := 0x4e409c01390ba40c98db426381b50a2a147c2918530c844f083a5d8
 def tleaf1065 : ℕ := 0x747f09d1394c274e5d35427680e50a7e15242a28512c69cf13ba6e84ed019214fc2a0854309f98949d9f5853a1dcba9a76563212853a9c7e14ea71fe5d34c27a80c70a86152c29e8504c49cf56ba6984eb018a15142a6853d0a058931d9d3853a1dcba98765c3a1884e89ca613a3a3fe1d34427480c30a7e151c29e84fcc48ceceba6884e9018614fc2a3853d09f98919d9d0853a0dcba9876543210747e9c7d394a71fd191e427384a90a7214e429c8538c8a0f543a5c84e7009e14e429c85390a7187f1d7a485043dc9c9c5c5c1c1c4e449c013903a40cd91dc26a840d0a6614d429b8538c8a0f53ba5b84e5009a14dc29b85370a5d87c9d7b5852e4dc9c9c565c1c1c4e409c01391ba40cd91cc26984070a6214d429b8538c878f44ba5a84e3009614d429a85350a5987c1d7c5852c5dc9c9c565c161c4e429c01393ba40cd91d426583f50a6614c429b8532c8a0f123a5984e1009214cc29985330a5587b9d7d5852a5dc9c9c56561c1c4e3e9c0138fba40cd91c426483ef0a6214c429b8530c870f083a5884df008e14c429885310a5187b1d7e585283dc9c9c565616164e449ca53903a3fcd91bc25f83cf0a5614b42978538c8a0f51ba5784dd007a14dc29785390a5d87a9d7a485023dc9c9c545c1c1c4e409ca5391ba3fcd91ac25e83c90a5214b42978538c868f40ba5684db007614d429685390a5987a1d7a4850a4dc9c9c545c141c4e429ca5393ba3fcd91b425a83b70a5614a4297852ac8a0ecd3a5584d9006214cc29585390a558799d7a485004dc9c9c54541c1c4e3e9ca538fba3fcd91a425983b10a5214a42978528c860ebd3a5484d7005e14c429485390a518791d7a484fc2dc9c9c54541414748c9b85395a720cd8dd427281ef0a3a149c2928538c85cf543a6084d50046149c29385270a218851d76585104dc9a9c5c5c1c1c74809b85396a720cd8dcc27181e90a36149c2928538c854f4f3a6184d30042149429285250a1d8859d755850e5dc9a9c5c5c1a1c74809b853913a40c98dc426881c50a2e14842918538c854f4eba5f84cf003e148c29185230a198849d775850c4dc9a9c565c1a1c4e409c013962720c98dbc26781bf0a2a14842918538c848f44ba5e84d1003a148429085210a158841d785850a4dc9a9c565c161c
 def tleaf1066 : ℕ := 0x853a9c7e14ea71fe9d38c27d81c50a86152c2a68538c8ccf59ba6d84f901ba15342a6854d0a198931da14853c2dcba9c765c3a1c84e89ca613a3a3fe9d38427c81bf0a82152c2a68538c8c0f563a6c84fb01b6152c2a5854b0a158929da2385462dcba9c765c361c4e52e9a1d1fba68e9d37c27981b50a8215242a68530c8bcf15ba6b84f701b215242a485490a118921da3585462dcba9c765636164e52e9a213a3a3fe5d37427581ad0a82151c2a68528c8b8ed23a6a84f501ae15242a3854b0a118919da24853a1dcba9c7654361474d0e8fdd342729e9d36c27b80fd0a86152c2a2851ac6bcf583a7184f3019e15142a285450a058959d9e5853c2dcba9a765c3a1a747f09d1394c274e9d36427880f10a8615242a28516c6bcf17ba7084ef019a150c2a185430a018951d9f3853e2dcba9a76563a1a4e3f0a7538fc29de9d35c27780eb0a8215242a28514c6acf15ba6f84f1019615042a0854109fd8949da04853e2dcba9a76563616
 def ttree : BT := (.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf0) (.leaf tleaf1024))) (.leaf tleaf512))) ((.node (.leaf tleaf256) (.leaf tleaf768))))) ((.node ((.node (.leaf tleaf128) (.leaf tleaf640))) ((.node (.leaf tleaf384) (.leaf tleaf896))))))) ((.node ((.node ((.node (.leaf tleaf64) (.leaf tleaf576))) ((.node (.leaf tleaf320) (.leaf tleaf832))))) ((.node ((.node (.leaf tleaf192) (.leaf tleaf704))) ((.node (.leaf tleaf448) (.leaf tleaf960))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf32) (.leaf tleaf1056))) (.leaf tleaf544))) ((.node (.leaf tleaf288) (.leaf tleaf800))))) ((.node ((.node (.leaf tleaf160) (.leaf tleaf672))) ((.node (.leaf tleaf416) (.leaf tleaf928))))))) ((.node ((.node ((.node (.leaf tleaf96) (.leaf tleaf608))) ((.node (.leaf tleaf352) (.leaf tleaf864))))) ((.node ((.node (.leaf tleaf224) (.leaf tleaf736))) ((.node (.leaf tleaf480) (.leaf tleaf992))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf16) (.leaf tleaf1040))) (.leaf tleaf528))) ((.node (.leaf tleaf272) (.leaf tleaf784))))) ((.node ((.node (.leaf tleaf144) (.leaf tleaf656))) ((.node (.leaf tleaf400) (.leaf tleaf912))))))) ((.node ((.node ((.node (.leaf tleaf80) (.leaf tleaf592))) ((.node (.leaf tleaf336) (.leaf tleaf848))))) ((.node ((.node (.leaf tleaf208) (.leaf tleaf720))) ((.node (.leaf tleaf464) (.leaf tleaf976))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf48) (.leaf tleaf560))) ((.node (.leaf tleaf304) (.leaf tleaf816))))) ((.node ((.node (.leaf tleaf176) (.leaf tleaf688))) ((.node (.leaf tleaf432) (.leaf tleaf944))))))) ((.node ((.node ((.node (.leaf tleaf112) (.leaf tleaf624))) ((.node (.leaf tleaf368) (.leaf tleaf880))))) ((.node ((.node (.leaf tleaf240) (.leaf tleaf752))) ((.node (.leaf tleaf496) (.leaf tleaf1008))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf8) (.leaf tleaf1032))) (.leaf tleaf520))) ((.node (.leaf tleaf264) (.leaf tleaf776))))) ((.node ((.node (.leaf tleaf136) (.leaf tleaf648))) ((.node (.leaf tleaf392) (.leaf tleaf904))))))) ((.node ((.node ((.node (.leaf tleaf72) (.leaf tleaf584))) ((.node (.leaf tleaf328) (.leaf tleaf840))))) ((.node ((.node (.leaf tleaf200) (.leaf tleaf712))) ((.node (.leaf tleaf456) (.leaf tleaf968))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf40) (.leaf tleaf1064))) (.leaf tleaf552))) ((.node (.leaf tleaf296) (.leaf tleaf808))))) ((.node ((.node (.leaf tleaf168) (.leaf tleaf680))) ((.node (.leaf tleaf424) (.leaf tleaf936))))))) ((.node ((.node ((.node (.leaf tleaf104) (.leaf tleaf616))) ((.node (.leaf tleaf360) (.leaf tleaf872))))) ((.node ((.node (.leaf tleaf232) (.leaf tleaf744))) ((.node (.leaf tleaf488) (.leaf tleaf1000))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf24) (.leaf tleaf1048))) (.leaf tleaf536))) ((.node (.leaf tleaf280) (.leaf tleaf792))))) ((.node ((.node (.leaf tleaf152) (.leaf tleaf664))) ((.node (.leaf tleaf408) (.leaf tleaf920))))))) ((.node ((.node ((.node (.leaf tleaf88) (.leaf tleaf600))) ((.node (.leaf tleaf344) (.leaf tleaf856))))) ((.node ((.node (.leaf tleaf216) (.leaf tleaf728))) ((.node (.leaf tleaf472) (.leaf tleaf984))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf56) (.leaf tleaf568))) ((.node (.leaf tleaf312) (.leaf tleaf824))))) ((.node ((.node (.leaf tleaf184) (.leaf tleaf696))) ((.node (.leaf tleaf440) (.leaf tleaf952))))))) ((.node ((.node ((.node (.leaf tleaf120) (.leaf tleaf632))) ((.node (.leaf tleaf376) (.leaf tleaf888))))) ((.node ((.node (.leaf tleaf248) (.leaf tleaf760))) ((.node (.leaf tleaf504) (.leaf tleaf1016))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf4) (.leaf tleaf1028))) (.leaf tleaf516))) ((.node (.leaf tleaf260) (.leaf tleaf772))))) ((.node ((.node (.leaf tleaf132) (.leaf tleaf644))) ((.node (.leaf tleaf388) (.leaf tleaf900))))))) ((.node ((.node ((.node (.leaf tleaf68) (.leaf tleaf580))) ((.node (.leaf tleaf324) (.leaf tleaf836))))) ((.node ((.node (.leaf tleaf196) (.leaf tleaf708))) ((.node (.leaf tleaf452) (.leaf tleaf964))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf36) (.leaf tleaf1060))) (.leaf tleaf548))) ((.node (.leaf tleaf292) (.leaf tleaf804))))) ((.node ((.node (.leaf tleaf164) (.leaf tleaf676))) ((.node (.leaf tleaf420) (.leaf tleaf932))))))) ((.node ((.node ((.node (.leaf tleaf100) (.leaf tleaf612))) ((.node (.leaf tleaf356) (.leaf tleaf868))))) ((.node ((.node (.leaf tleaf228) (.leaf tleaf740))) ((.node (.leaf tleaf484) (.leaf tleaf996))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf20) (.leaf tleaf1044))) (.leaf tleaf532))) ((.node (.leaf tleaf276) (.leaf tleaf788))))) ((.node ((.node (.leaf tleaf148) (.leaf tleaf660))) ((.node (.leaf tleaf404) (.leaf tleaf916))))))) ((.node ((.node ((.node (.leaf tleaf84) (.leaf tleaf596))) ((.node (.leaf tleaf340) (.leaf tleaf852))))) ((.node ((.node (.leaf tleaf212) (.leaf tleaf724))) ((.node (.leaf tleaf468) (.leaf tleaf980))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf52) (.leaf tleaf564))) ((.node (.leaf tleaf308) (.leaf tleaf820))))) ((.node ((.node (.leaf tleaf180) (.leaf tleaf692))) ((.node (.leaf tleaf436) (.leaf tleaf948))))))) ((.node ((.node ((.node (.leaf tleaf116) (.leaf tleaf628))) ((.node (.leaf tleaf372) (.leaf tleaf884))))) ((.node ((.node (.leaf tleaf244) (.leaf tleaf756))) ((.node (.leaf tleaf500) (.leaf tleaf1012))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf12) (.leaf tleaf1036))) (.leaf tleaf524))) ((.node (.leaf tleaf268) (.leaf tleaf780))))) ((.node ((.node (.leaf tleaf140) (.leaf tleaf652))) ((.node (.leaf tleaf396) (.leaf tleaf908))))))) ((.node ((.node ((.node (.leaf tleaf76) (.leaf tleaf588))) ((.node (.leaf tleaf332) (.leaf tleaf844))))) ((.node ((.node (.leaf tleaf204) (.leaf tleaf716))) ((.node (.leaf tleaf460) (.leaf tleaf972))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf44) (.leaf tleaf556))) ((.node (.leaf tleaf300) (.leaf tleaf812))))) ((.node ((.node (.leaf tleaf172) (.leaf tleaf684))) ((.node (.leaf tleaf428) (.leaf tleaf940))))))) ((.node ((.node ((.node (.leaf tleaf108) (.leaf tleaf620))) ((.node (.leaf tleaf364) (.leaf tleaf876))))) ((.node ((.node (.leaf tleaf236) (.leaf tleaf748))) ((.node (.leaf tleaf492) (.leaf tleaf1004))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf28) (.leaf tleaf1052))) (.leaf tleaf540))) ((.node (.leaf tleaf284) (.leaf tleaf796))))) ((.node ((.node (.leaf tleaf156) (.leaf tleaf668))) ((.node (.leaf tleaf412) (.leaf tleaf924))))))) ((.node ((.node ((.node (.leaf tleaf92) (.leaf tleaf604))) ((.node (.leaf tleaf348) (.leaf tleaf860))))) ((.node ((.node (.leaf tleaf220) (.leaf tleaf732))) ((.node (.leaf tleaf476) (.leaf tleaf988))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf60) (.leaf tleaf572))) ((.node (.leaf tleaf316) (.leaf tleaf828))))) ((.node ((.node (.leaf tleaf188) (.leaf tleaf700))) ((.node (.leaf tleaf444) (.leaf tleaf956))))))) ((.node ((.node ((.node (.leaf tleaf124) (.leaf tleaf636))) ((.node (.leaf tleaf380) (.leaf tleaf892))))) ((.node ((.node (.leaf tleaf252) (.leaf tleaf764))) ((.node (.leaf tleaf508) (.leaf tleaf1020))))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf2) (.leaf tleaf1026))) (.leaf tleaf514))) ((.node (.leaf tleaf258) (.leaf tleaf770))))) ((.node ((.node (.leaf tleaf130) (.leaf tleaf642))) ((.node (.leaf tleaf386) (.leaf tleaf898))))))) ((.node ((.node ((.node (.leaf tleaf66) (.leaf tleaf578))) ((.node (.leaf tleaf322) (.leaf tleaf834))))) ((.node ((.node (.leaf tleaf194) (.leaf tleaf706))) ((.node (.leaf tleaf450) (.leaf tleaf962))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf34) (.leaf tleaf1058))) (.leaf tleaf546))) ((.node (.leaf tleaf290) (.leaf tleaf802))))) ((.node ((.node (.leaf tleaf162) (.leaf tleaf674))) ((.node (.leaf tleaf418) (.leaf tleaf930))))))) ((.node ((.node ((.node (.leaf tleaf98) (.leaf tleaf610))) ((.node (.leaf tleaf354) (.leaf tleaf866))))) ((.node ((.node (.leaf tleaf226) (.leaf tleaf738))) ((.node (.leaf tleaf482) (.leaf tleaf994))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf18) (.leaf tleaf1042))) (.leaf tleaf530))) ((.node (.leaf tleaf274) (.leaf tleaf786))))) ((.node ((.node (.leaf tleaf146) (.leaf tleaf658))) ((.node (.leaf tleaf402) (.leaf tleaf914))))))) ((.node ((.node ((.node (.leaf tleaf82) (.leaf tleaf594))) ((.node (.leaf tleaf338) (.leaf tleaf850))))) ((.node ((.node (.leaf tleaf210) (.leaf tleaf722))) ((.node (.leaf tleaf466) (.leaf tleaf978))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf50) (.leaf tleaf562))) ((.node (.leaf tleaf306) (.leaf tleaf818))))) ((.node ((.node (.leaf tleaf178) (.leaf tleaf690))) ((.node (.leaf tleaf434) (.leaf tleaf946))))))) ((.node ((.node ((.node (.leaf tleaf114) (.leaf tleaf626))) ((.node (.leaf tleaf370) (.leaf tleaf882))))) ((.node ((.node (.leaf tleaf242) (.leaf tleaf754))) ((.node (.leaf tleaf498) (.leaf tleaf1010))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf10) (.leaf tleaf1034))) (.leaf tleaf522))) ((.node (.leaf tleaf266) (.leaf tleaf778))))) ((.node ((.node (.leaf tleaf138) (.leaf tleaf650))) ((.node (.leaf tleaf394) (.leaf tleaf906))))))) ((.node ((.node ((.node (.leaf tleaf74) (.leaf tleaf586))) ((.node (.leaf tleaf330) (.leaf tleaf842))))) ((.node ((.node (.leaf tleaf202) (.leaf tleaf714))) ((.node (.leaf tleaf458) (.leaf tleaf970))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf42) (.leaf tleaf1066))) (.leaf tleaf554))) ((.node (.leaf tleaf298) (.leaf tleaf810))))) ((.node ((.node (.leaf tleaf170) (.leaf tleaf682))) ((.node (.leaf tleaf426) (.leaf tleaf938))))))) ((.node ((.node ((.node (.leaf tleaf106) (.leaf tleaf618))) ((.node (.leaf tleaf362) (.leaf tleaf874))))) ((.node ((.node (.leaf tleaf234) (.leaf tleaf746))) ((.node (.leaf tleaf490) (.leaf tleaf1002))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf26) (.leaf tleaf1050))) (.leaf tleaf538))) ((.node (.leaf tleaf282) (.leaf tleaf794))))) ((.node ((.node (.leaf tleaf154) (.leaf tleaf666))) ((.node (.leaf tleaf410) (.leaf tleaf922))))))) ((.node ((.node ((.node (.leaf tleaf90) (.leaf tleaf602))) ((.node (.leaf tleaf346) (.leaf tleaf858))))) ((.node ((.node (.leaf tleaf218) (.leaf tleaf730))) ((.node (.leaf tleaf474) (.leaf tleaf986))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf58) (.leaf tleaf570))) ((.node (.leaf tleaf314) (.leaf tleaf826))))) ((.node ((.node (.leaf tleaf186) (.leaf tleaf698))) ((.node (.leaf tleaf442) (.leaf tleaf954))))))) ((.node ((.node ((.node (.leaf tleaf122) (.leaf tleaf634))) ((.node (.leaf tleaf378) (.leaf tleaf890))))) ((.node ((.node (.leaf tleaf250) (.leaf tleaf762))) ((.node (.leaf tleaf506) (.leaf tleaf1018))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf6) (.leaf tleaf1030))) (.leaf tleaf518))) ((.node (.leaf tleaf262) (.leaf tleaf774))))) ((.node ((.node (.leaf tleaf134) (.leaf tleaf646))) ((.node (.leaf tleaf390) (.leaf tleaf902))))))) ((.node ((.node ((.node (.leaf tleaf70) (.leaf tleaf582))) ((.node (.leaf tleaf326) (.leaf tleaf838))))) ((.node ((.node (.leaf tleaf198) (.leaf tleaf710))) ((.node (.leaf tleaf454) (.leaf tleaf966))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf38) (.leaf tleaf1062))) (.leaf tleaf550))) ((.node (.leaf tleaf294) (.leaf tleaf806))))) ((.node ((.node (.leaf tleaf166) (.leaf tleaf678))) ((.node (.leaf tleaf422) (.leaf tleaf934))))))) ((.node ((.node ((.node (.leaf tleaf102) (.leaf tleaf614))) ((.node (.leaf tleaf358) (.leaf tleaf870))))) ((.node ((.node (.leaf tleaf230) (.leaf tleaf742))) ((.node (.leaf tleaf486) (.leaf tleaf998))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf22) (.leaf tleaf1046))) (.leaf tleaf534))) ((.node (.leaf tleaf278) (.leaf tleaf790))))) ((.node ((.node (.leaf tleaf150) (.leaf tleaf662))) ((.node (.leaf tleaf406) (.leaf tleaf918))))))) ((.node ((.node ((.node (.leaf tleaf86) (.leaf tleaf598))) ((.node (.leaf tleaf342) (.leaf tleaf854))))) ((.node ((.node (.leaf tleaf214) (.leaf tleaf726))) ((.node (.leaf tleaf470) (.leaf tleaf982))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf54) (.leaf tleaf566))) ((.node (.leaf tleaf310) (.leaf tleaf822))))) ((.node ((.node (.leaf tleaf182) (.leaf tleaf694))) ((.node (.leaf tleaf438) (.leaf tleaf950))))))) ((.node ((.node ((.node (.leaf tleaf118) (.leaf tleaf630))) ((.node (.leaf tleaf374) (.leaf tleaf886))))) ((.node ((.node (.leaf tleaf246) (.leaf tleaf758))) ((.node (.leaf tleaf502) (.leaf tleaf1014))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf14) (.leaf tleaf1038))) (.leaf tleaf526))) ((.node (.leaf tleaf270) (.leaf tleaf782))))) ((.node ((.node (.leaf tleaf142) (.leaf tleaf654))) ((.node (.leaf tleaf398) (.leaf tleaf910))))))) ((.node ((.node ((.node (.leaf tleaf78) (.leaf tleaf590))) ((.node (.leaf tleaf334) (.leaf tleaf846))))) ((.node ((.node (.leaf tleaf206) (.leaf tleaf718))) ((.node (.leaf tleaf462) (.leaf tleaf974))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf46) (.leaf tleaf558))) ((.node (.leaf tleaf302) (.leaf tleaf814))))) ((.node ((.node (.leaf tleaf174) (.leaf tleaf686))) ((.node (.leaf tleaf430) (.leaf tleaf942))))))) ((.node ((.node ((.node (.leaf tleaf110) (.leaf tleaf622))) ((.node (.leaf tleaf366) (.leaf tleaf878))))) ((.node ((.node (.leaf tleaf238) (.leaf tleaf750))) ((.node (.leaf tleaf494) (.leaf tleaf1006))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf30) (.leaf tleaf1054))) (.leaf tleaf542))) ((.node (.leaf tleaf286) (.leaf tleaf798))))) ((.node ((.node (.leaf tleaf158) (.leaf tleaf670))) ((.node (.leaf tleaf414) (.leaf tleaf926))))))) ((.node ((.node ((.node (.leaf tleaf94) (.leaf tleaf606))) ((.node (.leaf tleaf350) (.leaf tleaf862))))) ((.node ((.node (.leaf tleaf222) (.leaf tleaf734))) ((.node (.leaf tleaf478) (.leaf tleaf990))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf62) (.leaf tleaf574))) ((.node (.leaf tleaf318) (.leaf tleaf830))))) ((.node ((.node (.leaf tleaf190) (.leaf tleaf702))) ((.node (.leaf tleaf446) (.leaf tleaf958))))))) ((.node ((.node ((.node (.leaf tleaf126) (.leaf tleaf638))) ((.node (.leaf tleaf382) (.leaf tleaf894))))) ((.node ((.node (.leaf tleaf254) (.leaf tleaf766))) ((.node (.leaf tleaf510) (.leaf tleaf1022))))))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf1) (.leaf tleaf1025))) (.leaf tleaf513))) ((.node (.leaf tleaf257) (.leaf tleaf769))))) ((.node ((.node (.leaf tleaf129) (.leaf tleaf641))) ((.node (.leaf tleaf385) (.leaf tleaf897))))))) ((.node ((.node ((.node (.leaf tleaf65) (.leaf tleaf577))) ((.node (.leaf tleaf321) (.leaf tleaf833))))) ((.node ((.node (.leaf tleaf193) (.leaf tleaf705))) ((.node (.leaf tleaf449) (.leaf tleaf961))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf33) (.leaf tleaf1057))) (.leaf tleaf545))) ((.node (.leaf tleaf289) (.leaf tleaf801))))) ((.node ((.node (.leaf tleaf161) (.leaf tleaf673))) ((.node (.leaf tleaf417) (.leaf tleaf929))))))) ((.node ((.node ((.node (.leaf tleaf97) (.leaf tleaf609))) ((.node (.leaf tleaf353) (.leaf tleaf865))))) ((.node ((.node (.leaf tleaf225) (.leaf tleaf737))) ((.node (.leaf tleaf481) (.leaf tleaf993))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf17) (.leaf tleaf1041))) (.leaf tleaf529))) ((.node (.leaf tleaf273) (.leaf tleaf785))))) ((.node ((.node (.leaf tleaf145) (.leaf tleaf657))) ((.node (.leaf tleaf401) (.leaf tleaf913))))))) ((.node ((.node ((.node (.leaf tleaf81) (.leaf tleaf593))) ((.node (.leaf tleaf337) (.leaf tleaf849))))) ((.node ((.node (.leaf tleaf209) (.leaf tleaf721))) ((.node (.leaf tleaf465) (.leaf tleaf977))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf49) (.leaf tleaf561))) ((.node (.leaf tleaf305) (.leaf tleaf817))))) ((.node ((.node (.leaf tleaf177) (.leaf tleaf689))) ((.node (.leaf tleaf433) (.leaf tleaf945))))))) ((.node ((.node ((.node (.leaf tleaf113) (.leaf tleaf625))) ((.node (.leaf tleaf369) (.leaf tleaf881))))) ((.node ((.node (.leaf tleaf241) (.leaf tleaf753))) ((.node (.leaf tleaf497) (.leaf tleaf1009))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf9) (.leaf tleaf1033))) (.leaf tleaf521))) ((.node (.leaf tleaf265) (.leaf tleaf777))))) ((.node ((.node (.leaf tleaf137) (.leaf tleaf649))) ((.node (.leaf tleaf393) (.leaf tleaf905))))))) ((.node ((.node ((.node (.leaf tleaf73) (.leaf tleaf585))) ((.node (.leaf tleaf329) (.leaf tleaf841))))) ((.node ((.node (.leaf tleaf201) (.leaf tleaf713))) ((.node (.leaf tleaf457) (.leaf tleaf969))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf41) (.leaf tleaf1065))) (.leaf tleaf553))) ((.node (.leaf tleaf297) (.leaf tleaf809))))) ((.node ((.node (.leaf tleaf169) (.leaf tleaf681))) ((.node (.leaf tleaf425) (.leaf tleaf937))))))) ((.node ((.node ((.node (.leaf tleaf105) (.leaf tleaf617))) ((.node (.leaf tleaf361) (.leaf tleaf873))))) ((.node ((.node (.leaf tleaf233) (.leaf tleaf745))) ((.node (.leaf tleaf489) (.leaf tleaf1001))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf25) (.leaf tleaf1049))) (.leaf tleaf537))) ((.node (.leaf tleaf281) (.leaf tleaf793))))) ((.node ((.node (.leaf tleaf153) (.leaf tleaf665))) ((.node (.leaf tleaf409) (.leaf tleaf921))))))) ((.node ((.node ((.node (.leaf tleaf89) (.leaf tleaf601))) ((.node (.leaf tleaf345) (.leaf tleaf857))))) ((.node ((.node (.leaf tleaf217) (.leaf tleaf729))) ((.node (.leaf tleaf473) (.leaf tleaf985))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf57) (.leaf tleaf569))) ((.node (.leaf tleaf313) (.leaf tleaf825))))) ((.node ((.node (.leaf tleaf185) (.leaf tleaf697))) ((.node (.leaf tleaf441) (.leaf tleaf953))))))) ((.node ((.node ((.node (.leaf tleaf121) (.leaf tleaf633))) ((.node (.leaf tleaf377) (.leaf tleaf889))))) ((.node ((.node (.leaf tleaf249) (.leaf tleaf761))) ((.node (.leaf tleaf505) (.leaf tleaf1017))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf5) (.leaf tleaf1029))) (.leaf tleaf517))) ((.node (.leaf tleaf261) (.leaf tleaf773))))) ((.node ((.node (.leaf tleaf133) (.leaf tleaf645))) ((.node (.leaf tleaf389) (.leaf tleaf901))))))) ((.node ((.node ((.node (.leaf tleaf69) (.leaf tleaf581))) ((.node (.leaf tleaf325) (.leaf tleaf837))))) ((.node ((.node (.leaf tleaf197) (.leaf tleaf709))) ((.node (.leaf tleaf453) (.leaf tleaf965))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf37) (.leaf tleaf1061))) (.leaf tleaf549))) ((.node (.leaf tleaf293) (.leaf tleaf805))))) ((.node ((.node (.leaf tleaf165) (.leaf tleaf677))) ((.node (.leaf tleaf421) (.leaf tleaf933))))))) ((.node ((.node ((.node (.leaf tleaf101) (.leaf tleaf613))) ((.node (.leaf tleaf357) (.leaf tleaf869))))) ((.node ((.node (.leaf tleaf229) (.leaf tleaf741))) ((.node (.leaf tleaf485) (.leaf tleaf997))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf21) (.leaf tleaf1045))) (.leaf tleaf533))) ((.node (.leaf tleaf277) (.leaf tleaf789))))) ((.node ((.node (.leaf tleaf149) (.leaf tleaf661))) ((.node (.leaf tleaf405) (.leaf tleaf917))))))) ((.node ((.node ((.node (.leaf tleaf85) (.leaf tleaf597))) ((.node (.leaf tleaf341) (.leaf tleaf853))))) ((.node ((.node (.leaf tleaf213) (.leaf tleaf725))) ((.node (.leaf tleaf469) (.leaf tleaf981))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf53) (.leaf tleaf565))) ((.node (.leaf tleaf309) (.leaf tleaf821))))) ((.node ((.node (.leaf tleaf181) (.leaf tleaf693))) ((.node (.leaf tleaf437) (.leaf tleaf949))))))) ((.node ((.node ((.node (.leaf tleaf117) (.leaf tleaf629))) ((.node (.leaf tleaf373) (.leaf tleaf885))))) ((.node ((.node (.leaf tleaf245) (.leaf tleaf757))) ((.node (.leaf tleaf501) (.leaf tleaf1013))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf13) (.leaf tleaf1037))) (.leaf tleaf525))) ((.node (.leaf tleaf269) (.leaf tleaf781))))) ((.node ((.node (.leaf tleaf141) (.leaf tleaf653))) ((.node (.leaf tleaf397) (.leaf tleaf909))))))) ((.node ((.node ((.node (.leaf tleaf77) (.leaf tleaf589))) ((.node (.leaf tleaf333) (.leaf tleaf845))))) ((.node ((.node (.leaf tleaf205) (.leaf tleaf717))) ((.node (.leaf tleaf461) (.leaf tleaf973))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf45) (.leaf tleaf557))) ((.node (.leaf tleaf301) (.leaf tleaf813))))) ((.node ((.node (.leaf tleaf173) (.leaf tleaf685))) ((.node (.leaf tleaf429) (.leaf tleaf941))))))) ((.node ((.node ((.node (.leaf tleaf109) (.leaf tleaf621))) ((.node (.leaf tleaf365) (.leaf tleaf877))))) ((.node ((.node (.leaf tleaf237) (.leaf tleaf749))) ((.node (.leaf tleaf493) (.leaf tleaf1005))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf29) (.leaf tleaf1053))) (.leaf tleaf541))) ((.node (.leaf tleaf285) (.leaf tleaf797))))) ((.node ((.node (.leaf tleaf157) (.leaf tleaf669))) ((.node (.leaf tleaf413) (.leaf tleaf925))))))) ((.node ((.node ((.node (.leaf tleaf93) (.leaf tleaf605))) ((.node (.leaf tleaf349) (.leaf tleaf861))))) ((.node ((.node (.leaf tleaf221) (.leaf tleaf733))) ((.node (.leaf tleaf477) (.leaf tleaf989))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf61) (.leaf tleaf573))) ((.node (.leaf tleaf317) (.leaf tleaf829))))) ((.node ((.node (.leaf tleaf189) (.leaf tleaf701))) ((.node (.leaf tleaf445) (.leaf tleaf957))))))) ((.node ((.node ((.node (.leaf tleaf125) (.leaf tleaf637))) ((.node (.leaf tleaf381) (.leaf tleaf893))))) ((.node ((.node (.leaf tleaf253) (.leaf tleaf765))) ((.node (.leaf tleaf509) (.leaf tleaf1021))))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf3) (.leaf tleaf1027))) (.leaf tleaf515))) ((.node (.leaf tleaf259) (.leaf tleaf771))))) ((.node ((.node (.leaf tleaf131) (.leaf tleaf643))) ((.node (.leaf tleaf387) (.leaf tleaf899))))))) ((.node ((.node ((.node (.leaf tleaf67) (.leaf tleaf579))) ((.node (.leaf tleaf323) (.leaf tleaf835))))) ((.node ((.node (.leaf tleaf195) (.leaf tleaf707))) ((.node (.leaf tleaf451) (.leaf tleaf963))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf35) (.leaf tleaf1059))) (.leaf tleaf547))) ((.node (.leaf tleaf291) (.leaf tleaf803))))) ((.node ((.node (.leaf tleaf163) (.leaf tleaf675))) ((.node (.leaf tleaf419) (.leaf tleaf931))))))) ((.node ((.node ((.node (.leaf tleaf99) (.leaf tleaf611))) ((.node (.leaf tleaf355) (.leaf tleaf867))))) ((.node ((.node (.leaf tleaf227) (.leaf tleaf739))) ((.node (.leaf tleaf483) (.leaf tleaf995))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf19) (.leaf tleaf1043))) (.leaf tleaf531))) ((.node (.leaf tleaf275) (.leaf tleaf787))))) ((.node ((.node (.leaf tleaf147) (.leaf tleaf659))) ((.node (.leaf tleaf403) (.leaf tleaf915))))))) ((.node ((.node ((.node (.leaf tleaf83) (.leaf tleaf595))) ((.node (.leaf tleaf339) (.leaf tleaf851))))) ((.node ((.node (.leaf tleaf211) (.leaf tleaf723))) ((.node (.leaf tleaf467) (.leaf tleaf979))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf51) (.leaf tleaf563))) ((.node (.leaf tleaf307) (.leaf tleaf819))))) ((.node ((.node (.leaf tleaf179) (.leaf tleaf691))) ((.node (.leaf tleaf435) (.leaf tleaf947))))))) ((.node ((.node ((.node (.leaf tleaf115) (.leaf tleaf627))) ((.node (.leaf tleaf371) (.leaf tleaf883))))) ((.node ((.node (.leaf tleaf243) (.leaf tleaf755))) ((.node (.leaf tleaf499) (.leaf tleaf1011))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf11) (.leaf tleaf1035))) (.leaf tleaf523))) ((.node (.leaf tleaf267) (.leaf tleaf779))))) ((.node ((.node (.leaf tleaf139) (.leaf tleaf651))) ((.node (.leaf tleaf395) (.leaf tleaf907))))))) ((.node ((.node ((.node (.leaf tleaf75) (.leaf tleaf587))) ((.node (.leaf tleaf331) (.leaf tleaf843))))) ((.node ((.node (.leaf tleaf203) (.leaf tleaf715))) ((.node (.leaf tleaf459) (.leaf tleaf971))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf43) (.leaf tleaf555))) ((.node (.leaf tleaf299) (.leaf tleaf811))))) ((.node ((.node (.leaf tleaf171) (.leaf tleaf683))) ((.node (.leaf tleaf427) (.leaf tleaf939))))))) ((.node ((.node ((.node (.leaf tleaf107) (.leaf tleaf619))) ((.node (.leaf tleaf363) (.leaf tleaf875))))) ((.node ((.node (.leaf tleaf235) (.leaf tleaf747))) ((.node (.leaf tleaf491) (.leaf tleaf1003))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf27) (.leaf tleaf1051))) (.leaf tleaf539))) ((.node (.leaf tleaf283) (.leaf tleaf795))))) ((.node ((.node (.leaf tleaf155) (.leaf tleaf667))) ((.node (.leaf tleaf411) (.leaf tleaf923))))))) ((.node ((.node ((.node (.leaf tleaf91) (.leaf tleaf603))) ((.node (.leaf tleaf347) (.leaf tleaf859))))) ((.node ((.node (.leaf tleaf219) (.leaf tleaf731))) ((.node (.leaf tleaf475) (.leaf tleaf987))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf59) (.leaf tleaf571))) ((.node (.leaf tleaf315) (.leaf tleaf827))))) ((.node ((.node (.leaf tleaf187) (.leaf tleaf699))) ((.node (.leaf tleaf443) (.leaf tleaf955))))))) ((.node ((.node ((.node (.leaf tleaf123) (.leaf tleaf635))) ((.node (.leaf tleaf379) (.leaf tleaf891))))) ((.node ((.node (.leaf tleaf251) (.leaf tleaf763))) ((.node (.leaf tleaf507) (.leaf tleaf1019))))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf7) (.leaf tleaf1031))) (.leaf tleaf519))) ((.node (.leaf tleaf263) (.leaf tleaf775))))) ((.node ((.node (.leaf tleaf135) (.leaf tleaf647))) ((.node (.leaf tleaf391) (.leaf tleaf903))))))) ((.node ((.node ((.node (.leaf tleaf71) (.leaf tleaf583))) ((.node (.leaf tleaf327) (.leaf tleaf839))))) ((.node ((.node (.leaf tleaf199) (.leaf tleaf711))) ((.node (.leaf tleaf455) (.leaf tleaf967))))))))) ((.node ((.node ((.node ((.node ((.node (.leaf tleaf39) (.leaf tleaf1063))) (.leaf tleaf551))) ((.node (.leaf tleaf295) (.leaf tleaf807))))) ((.node ((.node (.leaf tleaf167) (.leaf tleaf679))) ((.node (.leaf tleaf423) (.leaf tleaf935))))))) ((.node ((.node ((.node (.leaf tleaf103) (.leaf tleaf615))) ((.node (.leaf tleaf359) (.leaf tleaf871))))) ((.node ((.node (.leaf tleaf231) (.leaf tleaf743))) ((.node (.leaf tleaf487) (.leaf tleaf999))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf23) (.leaf tleaf1047))) (.leaf tleaf535))) ((.node (.leaf tleaf279) (.leaf tleaf791))))) ((.node ((.node (.leaf tleaf151) (.leaf tleaf663))) ((.node (.leaf tleaf407) (.leaf tleaf919))))))) ((.node ((.node ((.node (.leaf tleaf87) (.leaf tleaf599))) ((.node (.leaf tleaf343) (.leaf tleaf855))))) ((.node ((.node (.leaf tleaf215) (.leaf tleaf727))) ((.node (.leaf tleaf471) (.leaf tleaf983))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf55) (.leaf tleaf567))) ((.node (.leaf tleaf311) (.leaf tleaf823))))) ((.node ((.node (.leaf tleaf183) (.leaf tleaf695))) ((.node (.leaf tleaf439) (.leaf tleaf951))))))) ((.node ((.node ((.node (.leaf tleaf119) (.leaf tleaf631))) ((.node (.leaf tleaf375) (.leaf tleaf887))))) ((.node ((.node (.leaf tleaf247) (.leaf tleaf759))) ((.node (.leaf tleaf503) (.leaf tleaf1015))))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf15) (.leaf tleaf1039))) (.leaf tleaf527))) ((.node (.leaf tleaf271) (.leaf tleaf783))))) ((.node ((.node (.leaf tleaf143) (.leaf tleaf655))) ((.node (.leaf tleaf399) (.leaf tleaf911))))))) ((.node ((.node ((.node (.leaf tleaf79) (.leaf tleaf591))) ((.node (.leaf tleaf335) (.leaf tleaf847))))) ((.node ((.node (.leaf tleaf207) (.leaf tleaf719))) ((.node (.leaf tleaf463) (.leaf tleaf975))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf47) (.leaf tleaf559))) ((.node (.leaf tleaf303) (.leaf tleaf815))))) ((.node ((.node (.leaf tleaf175) (.leaf tleaf687))) ((.node (.leaf tleaf431) (.leaf tleaf943))))))) ((.node ((.node ((.node (.leaf tleaf111) (.leaf tleaf623))) ((.node (.leaf tleaf367) (.leaf tleaf879))))) ((.node ((.node (.leaf tleaf239) (.leaf tleaf751))) ((.node (.leaf tleaf495) (.leaf tleaf1007))))))))))) ((.node ((.node ((.node ((.node ((.node ((.node (.leaf tleaf31) (.leaf tleaf1055))) (.leaf tleaf543))) ((.node (.leaf tleaf287) (.leaf tleaf799))))) ((.node ((.node (.leaf tleaf159) (.leaf tleaf671))) ((.node (.leaf tleaf415) (.leaf tleaf927))))))) ((.node ((.node ((.node (.leaf tleaf95) (.leaf tleaf607))) ((.node (.leaf tleaf351) (.leaf tleaf863))))) ((.node ((.node (.leaf tleaf223) (.leaf tleaf735))) ((.node (.leaf tleaf479) (.leaf tleaf991))))))))) ((.node ((.node ((.node ((.node (.leaf tleaf63) (.leaf tleaf575))) ((.node (.leaf tleaf319) (.leaf tleaf831))))) ((.node ((.node (.leaf tleaf191) (.leaf tleaf703))) ((.node (.leaf tleaf447) (.leaf tleaf959))))))) ((.node ((.node ((.node (.leaf tleaf127) (.leaf tleaf639))) ((.node (.leaf tleaf383) (.leaf tleaf895))))) ((.node ((.node (.leaf tleaf255) (.leaf tleaf767))) ((.node (.leaf tleaf511) (.leaf tleaf1023))))))))))))))))))))
-def trec (i : ℕ) : ℕ := (ttree.get (i / 16) >>> (416 * (i % 16))) &&& 169230328010303641331690318856389386196071598838855992136870091590247882556495704531248437872567112920983350278405979725889535
+def trec (i : ℕ) : ℕ :=
+  Nat.land (Nat.shiftRight (ttree.get (Nat.div i 16)) (Nat.mul 416 (Nat.mod i 16))) 169230328010303641331690318856389386196071598838855992136870091590247882556495704531248437872567112920983350278405979725889535
 def tgc : ℕ → ℕ
   | 0 => 23698944329789968
   | 1 => 42989359297737232
@@ -1941,23 +1968,23 @@ def T : JTab where
   N := 17063
   m := 9
   i0 := 17053
-  code i := (trec i) &&& 72057594037927935
-  dep i := (trec i >>> 56) &&& 31
-  par i := (trec i >>> 61) &&& 32767
-  pg i := (trec i >>> 76) &&& 15
-  R i k := (trec i >>> (80 + 15 * k)) &&& 32767
+  code i := Nat.land (Nat.shiftRight (trec i) 0) 72057594037927935
+  dep i := Nat.land (Nat.shiftRight (trec i) 56) 31
+  par i := Nat.land (Nat.shiftRight (trec i) 61) 32767
+  pg i := Nat.land (Nat.shiftRight (trec i) 76) 15
+  R i k := Nat.land (Nat.shiftRight (trec i) (Nat.add 80 (Nat.mul 15 k))) 32767
   gc := tgc
-  Lf i k := (trec i >>> (215 + 15 * k)) &&& 32767
+  Lf i k := Nat.land (Nat.shiftRight (trec i) (Nat.add 215 (Nat.mul 15 k))) 32767
   K := 59
-  cl i := (trec i >>> 350) &&& 63
-  rep k := (treps >>> (15 * k)) &&& 32767
-  down k := (tdowns >>> (59 * k)) &&& 576460752303423487
-  ws i := (trec i >>> 356) &&& 32767
-  wt i := (trec i >>> 371) &&& 32767
-  us i := (trec i >>> 386) &&& 32767
-  ut i := (trec i >>> 401) &&& 32767
+  cl i := Nat.land (Nat.shiftRight (trec i) 350) 63
+  rep k := Nat.land (Nat.shiftRight treps (Nat.mul 15 k)) 32767
+  down k := Nat.land (Nat.shiftRight tdowns (Nat.mul 59 k)) 576460752303423487
+  ws i := Nat.land (Nat.shiftRight (trec i) 356) 32767
+  wt i := Nat.land (Nat.shiftRight (trec i) 371) 32767
+  us i := Nat.land (Nat.shiftRight (trec i) 386) 32767
+  ut i := Nat.land (Nat.shiftRight (trec i) 401) 32767
 
-def cidx (v : ℕ) : ℕ := (0x42540000380a00002bae000022b600001686000009d200000000 >>> (16 * v)) &&& 65535
+def cidx (v : ℕ) : ℕ := Nat.land (Nat.shiftRight 0x42540000380a00002bae000022b600001686000009d200000000 (Nat.mul 16 v)) 65535
 
 /-! ### Partial maps: certificate data -/
 
@@ -1987,7 +2014,8 @@ def pleaf22 : ℕ := 0xbb586df6fc35bed16fa91db1b9ce729ca729ca729caba582dd6fc2dba
 def pleaf23 : ℕ := 0xbfdfeff80c0e0eff7fbf960239ce739ce701c0701c0bedfafd86bf5fafd7cbd1deab9ce739ce6318c6318cbf5eefb7dc35f6f97dbcbdee39ce739ce5294a5294abe5eaf97dbf5f2f97cbc3deab9ce739ce4210842108bddf6f77bbde1af579bdaa91b9ce739ce318c6318c6bcdf2f57bbd5faf578bd15ee39ce739ce2108421084bd5e6f379bddf6f179bc8dee39ce739ce1084210842bc5e2f179bd5f2f178bc15e6b9ce739ce0000000000b8ddeef86bbddeef6baf45c5b9ce731cc739ce731ccb7ddaed86bb5daed68ad45be39ce731cc731cc731ccb85ceeb84bbdd6e969acbdcdb9ce731cc729ca721c8b75cae984bb5d2e968ac3dca39ce731cc721c8721c8b6dd6e782b9ddee566adc5b539ce731cc719c6711c4b65d2e582b95dae565ad45b1b9ce731cc711c4711c4bbd92e371c35c6d771abac5539ce729ca739ce729cabad8ee171c2dc2d56ea9bd8e39ce729ca731cc721c8
 def pleaf24 : ℕ := 0xc361b0d86c361b0d86c32c7db9ce739ce739ce739cec26170b86c2e170b83c09e0639ce739ce731cc731ccc2e0b0984c36130784c03e09b9ce739ce729ca729cac1e070784c2e0f0783bfbe0639ce739ce721c8721c8c16130582c161b0380c12c6d39ce739ce719c6719c6c060f0382c0e17037fc09609b9ce739ce711c4711c4c0e030180c1612ff80c00e09b9ce739ce709c2709c2
 def ptree : BT := (.node ((.node ((.node ((.node ((.node (.leaf pleaf0) (.leaf pleaf16))) ((.node (.leaf pleaf8) (.leaf pleaf24))))) ((.node ((.node (.leaf pleaf4) (.leaf pleaf20))) (.leaf pleaf12))))) ((.node ((.node ((.node (.leaf pleaf2) (.leaf pleaf18))) (.leaf pleaf10))) ((.node ((.node (.leaf pleaf6) (.leaf pleaf22))) (.leaf pleaf14))))))) ((.node ((.node ((.node ((.node (.leaf pleaf1) (.leaf pleaf17))) (.leaf pleaf9))) ((.node ((.node (.leaf pleaf5) (.leaf pleaf21))) (.leaf pleaf13))))) ((.node ((.node ((.node (.leaf pleaf3) (.leaf pleaf19))) (.leaf pleaf11))) ((.node ((.node (.leaf pleaf7) (.leaf pleaf23))) (.leaf pleaf15))))))))
-def prec (i : ℕ) : ℕ := (ptree.get (i / 16) >>> (172 * (i % 16))) &&& 5986310706507378352962293074805895248510699696029695
+def prec (i : ℕ) : ℕ :=
+  Nat.land (Nat.shiftRight (ptree.get (Nat.div i 16)) (Nat.mul 172 (Nat.mod i 16))) 5986310706507378352962293074805895248510699696029695
 def pgc : ℕ → ℕ
   | 0 => 16717472190421656504352
   | 1 => 16869955356734364157984
@@ -2005,32 +2033,91 @@ def TP : Tab where
   N := 391
   m := 9
   i0 := 172
-  code i := (prec i) &&& 37778931862957161709567
-  dep i := (prec i >>> 75) &&& 7
-  par i := (prec i >>> 78) &&& 511
-  pg i := (prec i >>> 87) &&& 15
-  R i k := (prec i >>> (91 + 9 * k)) &&& 511
+  code i := Nat.land (Nat.shiftRight (prec i) 0) 37778931862957161709567
+  dep i := Nat.land (Nat.shiftRight (prec i) 75) 7
+  par i := Nat.land (Nat.shiftRight (prec i) 78) 511
+  pg i := Nat.land (Nat.shiftRight (prec i) 87) 15
+  R i k := Nat.land (Nat.shiftRight (prec i) (Nat.add 91 (Nat.mul 9 k))) 511
   gc := pgc
 
 /-! ### Kernel checks -/
 
-theorem T_OK : T.OK (nOf r) 16 = true := by decide +kernel
-theorem T_OKJ : T.OKJ (nOf r) 16 = true := by decide +kernel
-theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 16 (T.gc k)) (genMap r (genOf k))) = true := by
+theorem T_el_0 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (0 + k)) = true := by decide +kernel
+theorem T_el_1 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (1500 + k)) = true := by decide +kernel
+theorem T_el_2 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (3000 + k)) = true := by decide +kernel
+theorem T_el_3 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (4500 + k)) = true := by decide +kernel
+theorem T_el_4 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (6000 + k)) = true := by decide +kernel
+theorem T_el_5 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (7500 + k)) = true := by decide +kernel
+theorem T_el_6 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (9000 + k)) = true := by decide +kernel
+theorem T_el_7 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (10500 + k)) = true := by decide +kernel
+theorem T_el_8 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (12000 + k)) = true := by decide +kernel
+theorem T_el_9 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (13500 + k)) = true := by decide +kernel
+theorem T_el_10 : allLt 1500 (fun k => T.toTab.elemOK (nOf r) 4 (15000 + k)) = true := by decide +kernel
+theorem T_el_11 : allLt 563 (fun k => T.toTab.elemOK (nOf r) 4 (16500 + k)) = true := by decide +kernel
+theorem T_el : allLt 17063 (T.toTab.elemOK (nOf r) 4) = true := by
+  have h0 : allLt 0 (T.toTab.elemOK (nOf r) 4) = true := rfl
+  have h1 : allLt 1500 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 0) (b := 1500) h0 T_el_0
+  have h2 : allLt 3000 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 1500) (b := 1500) h1 T_el_1
+  have h3 : allLt 4500 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 3000) (b := 1500) h2 T_el_2
+  have h4 : allLt 6000 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 4500) (b := 1500) h3 T_el_3
+  have h5 : allLt 7500 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 6000) (b := 1500) h4 T_el_4
+  have h6 : allLt 9000 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 7500) (b := 1500) h5 T_el_5
+  have h7 : allLt 10500 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 9000) (b := 1500) h6 T_el_6
+  have h8 : allLt 12000 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 10500) (b := 1500) h7 T_el_7
+  have h9 : allLt 13500 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 12000) (b := 1500) h8 T_el_8
+  have h10 : allLt 15000 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 13500) (b := 1500) h9 T_el_9
+  have h11 : allLt 16500 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 15000) (b := 1500) h10 T_el_10
+  have h12 : allLt 17063 (T.toTab.elemOK (nOf r) 4) = true := allLt_add (a := 16500) (b := 563) h11 T_el_11
+  exact h12
+
+theorem T_jel_0 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (0 + k)) = true := by decide +kernel
+theorem T_jel_1 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (1500 + k)) = true := by decide +kernel
+theorem T_jel_2 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (3000 + k)) = true := by decide +kernel
+theorem T_jel_3 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (4500 + k)) = true := by decide +kernel
+theorem T_jel_4 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (6000 + k)) = true := by decide +kernel
+theorem T_jel_5 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (7500 + k)) = true := by decide +kernel
+theorem T_jel_6 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (9000 + k)) = true := by decide +kernel
+theorem T_jel_7 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (10500 + k)) = true := by decide +kernel
+theorem T_jel_8 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (12000 + k)) = true := by decide +kernel
+theorem T_jel_9 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (13500 + k)) = true := by decide +kernel
+theorem T_jel_10 : allLt 1500 (fun k => T.elemOK (nOf r) 4 (15000 + k)) = true := by decide +kernel
+theorem T_jel_11 : allLt 563 (fun k => T.elemOK (nOf r) 4 (16500 + k)) = true := by decide +kernel
+theorem T_jel : allLt 17063 (T.elemOK (nOf r) 4) = true := by
+  have h0 : allLt 0 (T.elemOK (nOf r) 4) = true := rfl
+  have h1 : allLt 1500 (T.elemOK (nOf r) 4) = true := allLt_add (a := 0) (b := 1500) h0 T_jel_0
+  have h2 : allLt 3000 (T.elemOK (nOf r) 4) = true := allLt_add (a := 1500) (b := 1500) h1 T_jel_1
+  have h3 : allLt 4500 (T.elemOK (nOf r) 4) = true := allLt_add (a := 3000) (b := 1500) h2 T_jel_2
+  have h4 : allLt 6000 (T.elemOK (nOf r) 4) = true := allLt_add (a := 4500) (b := 1500) h3 T_jel_3
+  have h5 : allLt 7500 (T.elemOK (nOf r) 4) = true := allLt_add (a := 6000) (b := 1500) h4 T_jel_4
+  have h6 : allLt 9000 (T.elemOK (nOf r) 4) = true := allLt_add (a := 7500) (b := 1500) h5 T_jel_5
+  have h7 : allLt 10500 (T.elemOK (nOf r) 4) = true := allLt_add (a := 9000) (b := 1500) h6 T_jel_6
+  have h8 : allLt 12000 (T.elemOK (nOf r) 4) = true := allLt_add (a := 10500) (b := 1500) h7 T_jel_7
+  have h9 : allLt 13500 (T.elemOK (nOf r) 4) = true := allLt_add (a := 12000) (b := 1500) h8 T_jel_8
+  have h10 : allLt 15000 (T.elemOK (nOf r) 4) = true := allLt_add (a := 13500) (b := 1500) h9 T_jel_9
+  have h11 : allLt 16500 (T.elemOK (nOf r) 4) = true := allLt_add (a := 15000) (b := 1500) h10 T_jel_10
+  have h12 : allLt 17063 (T.elemOK (nOf r) 4) = true := allLt_add (a := 16500) (b := 563) h11 T_jel_11
+  exact h12
+
+theorem T_head : allLt T.m (fun k => validB (nOf r) 4 (T.gc k)) = true ∧ Nat.blt T.i0 T.N = true ∧
+    isIdB (nOf r) 4 (T.code T.i0) = true := by decide +kernel
+theorem T_cls : allLt T.K T.classOK = true := by decide +kernel
+theorem T_OK : T.OK (nOf r) 4 = true := Tab.OK_of T_head T_el
+theorem T_OKJ : T.OKJ (nOf r) 4 = true := JTab.OKJ_of T_jel T_cls
+theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 4 (T.gc k)) (genMap r (genOf k))) = true := by
   decide +kernel
-theorem T_idem : countLt T.N (fun i => compB (nOf r) 16 (T.code i) (T.code i) (T.code i)) = 1480 := by
+theorem T_idem : countLt T.N (fun i => compB (nOf r) 4 (T.code i) (T.code i) (T.code i)) = 1480 := by
   decide +kernel
 theorem T_const : allLt (nOf r) (fun v => !(Nat.beq (v % 2) 0) ||
-    (Nat.blt (cidx v) T.N && isConstB (nOf r) 16 (T.code (cidx v)) v)) = true := by
+    (Nat.blt (cidx v) T.N && isConstB (nOf r) 4 (T.code (cidx v)) v)) = true := by
   decide +kernel
-theorem TP_OK : TP.OK (nOf r + 1) 32 = true := by decide +kernel
+theorem TP_OK : TP.OK (nOf r + 1) 5 = true := by decide +kernel
 theorem TP_gens_pt :
-    allLt TP.m (fun k => agree (dec (eP r) 32 (TP.gc k)) (genMapP r (genOf k))) = true := by
+    allLt TP.m (fun k => agree (dec (eP r) 5 (TP.gc k)) (genMapP r (genOf k))) = true := by
   decide +kernel
 
-theorem T_gens : ∀ k < T.m, dec (eΩ r) 16 (T.gc k) = genMap r (genOf k) :=
+theorem T_gens : ∀ k < T.m, dec (eΩ r) 4 (T.gc k) = genMap r (genOf k) :=
   fun k hk => agree_eq (allLt_iff.1 T_gens_pt k hk)
-theorem TP_gens : ∀ k < TP.m, dec (eP r) 32 (TP.gc k) = genMapP r (genOf k) :=
+theorem TP_gens : ∀ k < TP.m, dec (eP r) 5 (TP.gc k) = genMapP r (genOf k) :=
   fun k hk => agree_eq (allLt_iff.1 TP_gens_pt k hk)
 
 theorem M_eq : M r = Submonoid.closure (genSet T.m (fun k => genMap r (genOf k))) := by

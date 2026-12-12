@@ -408,6 +408,28 @@ def TP : Tab where
     return s, W
 
 
+PIECE = 1500
+
+
+def pieces(N, L, name, p):
+    """split the kernel loop `allLt N p` into theorems over ranges of length ≤ L
+    (independent theorems are checked in parallel)"""
+    if N <= L:
+        return f"theorem {name} : allLt {N} ({p}) = true := by decide +kernel\n"
+    out = []
+    starts = list(range(0, N, L))
+    for j, a in enumerate(starts):
+        b = min(L, N - a)
+        out.append(f"theorem {name}_{j} : allLt {b} (fun k => {p} ({a} + k)) = true := by decide +kernel")
+    out.append(f"theorem {name} : allLt {N} ({p}) = true := by")
+    out.append(f"  have h0 : allLt 0 ({p}) = true := rfl")
+    for j, a in enumerate(starts):
+        b = min(L, N - a)
+        out.append(f"  have h{j + 1} : allLt {a + b} ({p}) = true := allLt_add (a := {a}) (b := {b}) h{j} {name}_{j}")
+    out.append(f"  exact h{len(starts)}")
+    return "\n".join(out) + "\n"
+
+
 def core_text():
     src = open(os.path.join(HERE, "MonoidCertCore.lean"), encoding="utf-8").read()
     lines = src.split("\n")
@@ -455,10 +477,16 @@ abbrev r : Regime := {r}
     out.append(f"def cidx (v : ℕ) : ℕ := Nat.land (Nat.shiftRight 0x{cidx:x} (Nat.mul 16 v)) 65535\n\n")
     out.append(psec)
     I, J_, K, C, P = exp
+    N = D["N"]
     out.append(f"""/-! ### Kernel checks -/
 
-theorem T_OK : T.OK (nOf r) 4 = true := by decide +kernel
-theorem T_OKJ : T.OKJ (nOf r) 4 = true := by decide +kernel
+{pieces(N, PIECE, "T_el", "T.toTab.elemOK (nOf r) 4")}
+{pieces(N, PIECE, "T_jel", "T.elemOK (nOf r) 4")}
+theorem T_head : allLt T.m (fun k => validB (nOf r) 4 (T.gc k)) = true ∧ Nat.blt T.i0 T.N = true ∧
+    isIdB (nOf r) 4 (T.code T.i0) = true := by decide +kernel
+theorem T_cls : allLt T.K T.classOK = true := by decide +kernel
+theorem T_OK : T.OK (nOf r) 4 = true := Tab.OK_of T_head T_el
+theorem T_OKJ : T.OKJ (nOf r) 4 = true := JTab.OKJ_of T_jel T_cls
 theorem T_gens_pt : allLt T.m (fun k => agree (dec (eΩ r) 4 (T.gc k)) (genMap r (genOf k))) = true := by
   decide +kernel
 theorem T_idem : countLt T.N (fun i => compB (nOf r) 4 (T.code i) (T.code i) (T.code i)) = {J_} := by
