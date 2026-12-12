@@ -765,6 +765,11 @@ def eΩ (r : Regime) : Ω r ≃ Fin (nOf r) where
 def eP (r : Regime) : Option (Ω r) ≃ Fin (nOf r + 1) :=
   (Equiv.optionCongr (eΩ r)).trans finSuccEquivLast.symm
 
+theorem stIdx_g : ∀ s : St, s.g = false → stIdx s % 2 = 0 := by decide
+
+theorem g_idx (r : Regime) (c : Ω r) (hc : c.1.g = false) : (eΩ r c).1 % 2 = 0 :=
+  stIdx_g c.1 hc
+
 /-! ### Minimal ideal -/
 
 /-- two-sided ideal of a monoid -/
