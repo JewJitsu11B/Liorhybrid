@@ -1,4 +1,4 @@
-"""Symbol cheat sheet for 'Critical Infeasibility: n-Lemmas and the One-State Trilemma'."""
+"""Symbol cheat sheet for 'Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma'."""
 import os
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
@@ -57,7 +57,7 @@ def tbl(rows, head=("Symbol", "Say it as", "What it means", "Where")):
 
 S = []
 S.append(P("Symbol cheat sheet", "title"))
-S.append(P("For <i>Critical Infeasibility: n-Lemmas and the One-State Trilemma</i> (S. Leizerman, draft of December 12, 2026). "
+S.append(P("For <i>Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma</i> (S. Leizerman, draft of December 12, 2026). "
            "Symbols are grouped by the section that introduces them. 'What it means' gives the definition and, where it helps, "
            "what it amounts to in plain terms. 'Where' gives the first place the symbol is defined.", "sub"))
 
@@ -347,7 +347,7 @@ S.append(tbl([
 
 def foot(c, d):
     c.saveState(); c.setFont("Se", 7.5); c.setFillColor(INK2)
-    c.drawString(0.5 * inch, 0.35 * inch, "Symbol cheat sheet · Critical Infeasibility: n-Lemmas and the One-State Trilemma")
+    c.drawString(0.5 * inch, 0.35 * inch, "Symbol cheat sheet · Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma")
     c.drawRightString(PAGE[0] - 0.5 * inch, 0.35 * inch, str(d.page)); c.restoreState()
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "symbol_cheatsheet.pdf")

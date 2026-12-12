@@ -112,24 +112,32 @@ def table(rows, widths, cap=None):
 
 S = []
 # ============================================================ front matter
-S += [P("Critical Infeasibility:<br/>n-Lemmas and the One-State Trilemma", "title"),
+S += [P("Critical Infeasibility:<br/>n-Lemmas, Higher-Order Obstructions<br/>and the One-State Trilemma", "title"),
       P("Sam Leizerman<br/>LIOR Research Initiative<br/>samleizerman@outlook.com · ORCID 0009-0000-0133-2291", "auth"),
       P("Draft, December 12, 2026. Machine-checked statements are cited by their Lean 4 declaration names (Appendix A).", "auth")]
-S.append(P("<b>Abstract.</b> Let X be a finite set of alternatives, K a set of n ≥ 2 desiderata and "
-           "σ : X → 2<super>K</super> a satisfaction map. We call (X, K, σ) an <i>n-lemma</i> when no alternative satisfies all "
-           "of K but every (n−1)-element subset of K is satisfied by some alternative; equivalently, the family of "
-           "achievable sets is the boundary ∂Δ<sub>K</sub> of the simplex on K. We prove the elementary theory "
-           "(characterisations, deficits, the effect of adding alternatives, tensor products) and an n-agent reading, in which an n-lemma is a genuinely n-body obstruction and, for convex preferences, Helly's theorem bounds n and give three "
-           "instances: a three-alternative political trilemma, whose factual premises we take as given, and two "
-           "symmetric games whose efficient and maximin strategies differ. For the trilemma we then compare four "
-           "kinds of structure on the Boolean cube {0,1}<super>3</super> of satisfaction vectors. (i) Its exact "
-           "symmetry group is S<sub>3</sub>; continuous groups such as SO(3) and SU(3) act only after an additional "
-           "encoding that the data do not supply. (ii) Partial satisfaction admits inequivalent readings with different "
-           "maximal elements. (iii) Irreversible moves generate transformation monoids whose group of units is "
-           "S<sub>3</sub>. (iv) The categories of reachable states separate 'resolving' from 'embedding' only "
-           "through a precondition. On the exterior algebra Λ(ℝ<super>K</super>) the invertible bit flips are "
-           "sums of two nilpotent, one-way operators. Definitions and most results are formalised in Lean 4 with "
-           "Mathlib; the remainder are proved in the text or computed, and each statement is labelled accordingly.", "abs"))
+S.append(P("<b>Abstract.</b> Let X be a set of alternatives, K a set of n ≥ 2 desiderata and σ : X → 2<super>K</super> "
+           "a satisfaction map. We call (X, K, σ) an <i>n-lemma</i> when no alternative satisfies all of K but every "
+           "(n−1)-element subset of K is satisfied by some alternative; equivalently, the family of achievable sets is the "
+           "boundary ∂Δ<sub>K</sub> of the simplex on K, a hollow simplex. We prove the elementary theory: characterisations, "
+           "deficits, the effect of adding alternatives, and tensor products, under which an n-lemma and an n′-lemma never "
+           "form an (n+n′)-lemma. Reading the desiderata as agents, an n-lemma is a genuinely n-body obstruction: it agrees "
+           "with a fully satisfiable situation on every group of fewer than n agents, so for n ≥ 3 its achievable family is "
+           "not the clique complex of any graph. It can nevertheless arise from pairwise constraints: a ring of agents, each "
+           "constraining only its relation to the next, is an n-lemma exactly when the ring is frustrated in the spin-glass "
+           "sense. When outcomes form a real vector space E and each agent accepts a convex set, Helly's theorem gives "
+           "n ≤ dim E + 1, and the bound is attained; without convexity no bound holds, even on a line. Our running instance "
+           "is a political trilemma with three alternatives, whose factual premises we take as given; two symmetric games "
+           "whose efficient and maximin strategies differ supply dilemmas of a second kind. For the trilemma we compare five "
+           "kinds of structure on the Boolean cube {0,1}<super>3</super> of satisfaction vectors. (i) Its exact symmetry group "
+           "is S<sub>3</sub>; SO(3) and SU(3) act only after an encoding that the data do not supply, and on a carrier "
+           "closure SU(3) acts but only its Weyl group S<sub>3</sub> survives on the observable weights. (ii) Under all "
+           "invertible congruences the deficit number is the positive index of inertia of the closure; for dilemmas the "
+           "closures fill the Minkowski light cone, whose trace-one slice is the Bloch ball. (iii) Partial satisfaction admits "
+           "inequivalent readings with different maximal elements. (iv) Irreversible moves generate transformation monoids "
+           "whose group of units is S<sub>3</sub>, and the categories of reachable states separate the one-state from the "
+           "two-state system only through a precondition. (v) On the exterior algebra Λ(ℝ<super>K</super>) the invertible "
+           "bit flips are sums of two nilpotent, one-way operators. Definitions and most results are formalised in Lean 4 "
+           "with Mathlib; the remainder are proved in the text or computed, and each statement is labelled accordingly.", "abs"))
 
 # ============================================================ 1 Introduction
 S.append(P("1  Introduction", "h1"))
@@ -1081,6 +1089,6 @@ def footer(c, d):
 
 out = os.path.join(D, "..", "nlemmas_paper.pdf")
 SimpleDocTemplate(out, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.75 * inch,
-                  bottomMargin=0.8 * inch, title="Critical Infeasibility: n-Lemmas and the One-State Trilemma", author="Sam Leizerman").build(
+                  bottomMargin=0.8 * inch, title="Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma", author="Sam Leizerman").build(
     S, onFirstPage=footer, onLaterPages=footer)
 print(out, "italic font:", ITAL)

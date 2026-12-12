@@ -1,4 +1,4 @@
-# Critical Infeasibility: n-Lemmas and the One-State Trilemma
+# Critical Infeasibility: n-Lemmas, Higher-Order Obstructions and the One-State Trilemma
 
 Sam Leizerman · LIOR Research Initiative · ORCID 0009-0000-0133-2291
 
