@@ -1,0 +1,696 @@
+% Strong CP as a Property of the Algebraic Medium. Version 17.
+% Requirements: docs/paper_standard/PAPER_STANDARD.md. Built from docs/paper_standard/template.tex.
+\documentclass[11pt]{amsart}
+\usepackage[margin=1.05in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,tabularx,array}
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
+  pdftitle={Strong CP as a Property of the Algebraic Medium},pdfauthor={Sam Leizerman}]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{premise}{Premise}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{question}[theorem]{Question}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\lean}[1]{\hfill{\small[Lean:~\texttt{#1}]}}
+\newcommand{\computed}[1]{\hfill{\small[Computation:~\texttt{#1}]}}
+\newcommand{\numerical}[1]{\hfill{\small[numerical:~\texttt{#1}]}}
+\newcommand{\premisetag}{\hfill{\small[Premise]}}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\Iv}[1]{[#1]}
+\newcommand{\Oct}{\mathbb O}
+\newcommand{\ImO}{\operatorname{Im}\Oct}
+\newcommand{\Cl}{\mathrm{Cl}}
+\newcommand{\tQCD}{\theta_{\mathrm{QCD}}}
+\newcommand{\tbar}{\bar\theta}
+\newcommand{\JCKM}{J_{\mathrm{CKM}}}
+\newcommand{\dKM}{\delta_{\mathrm{KM}}}
+\newcommand{\gtwo}{\mathfrak g_2}
+\newcommand{\Fm}{\mathcal F}
+\emergencystretch=3em
+
+\begin{document}
+
+\title[Strong CP as a property of the algebraic medium]{Strong CP as a Property of the Algebraic Medium:\\
+$\tbar=0$ from the Ordering of the Exceptional Chain}
+\author{Sam Leizerman}
+\address{LIOR Research Initiative}
+\email{samleizerman@outlook.com}
+\thanks{ORCID: 0009-0000-0133-2291. Draft, \today. Version~17; supersedes version~16.1.}
+
+\begin{abstract}
+Let the medium be the ordered chain $G_2\subset F_4\subset E_6\subset E_7\subset E_8$, continued through
+$E_8\times E_8$ and the real Clifford algebras $\Cl(1,7)\subset\Cl(1,8)\subset\Cl(1,9)$, with
+$G_2=\operatorname{Aut}(\Oct)$ compact. A constant is \emph{read} at a rung when it is fixed by the structures
+present there, and the strong CP parameter is $\tbar=\tQCD+\arg\det(M_uM_d)$. We prove that the real forms of
+the chain are forced, $G_2\subset F_4^{(-20)}\subset E_6^{(-14)}\subset E_7^{(-5)}\subset E_8^{(8)}$, and that
+$E_8^{(8)}=\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$ with the second summand a real Weyl spinor; that the
+$\theta$-term density needs a four-dimensional orientation; that, under five stated premises on the order and
+values of the medium, $\tQCD=0$ and $\arg\det(M_uM_d)=0$, so $\tbar=0$, while the commutator invariant carrying
+the CKM phase is untouched. The mass-sector statements are type-checked in Lean~4, the algebraic and
+numerical statements are checked by two scripts, and the premises are stated as premises.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+Quantum chromodynamics admits a CP-violating term $\tQCD\,(g^2/32\pi^2)\operatorname{Tr}G\wedge G$ in its action.
+A chiral redefinition of the quark fields moves phase between this term and the quark mass matrices, so the
+measurable combination is
+\begin{equation}\label{eq:thetabar}
+\tbar=\tQCD+\arg\det(M_uM_d).
+\end{equation}
+The neutron electric dipole moment is proportional to $\tbar$; the measured value
+$d_n=(0.0\pm1.1_{\mathrm{stat}}\pm0.2_{\mathrm{sys}})\times10^{-26}\,e\,\mathrm{cm}$ \cite{abel2020measurement}
+bounds $|\tbar|$ below roughly $10^{-10}$, while CP is violated in the weak interactions through the phase of
+the CKM matrix \cite{pdg2026review}. The two terms of \eqref{eq:thetabar} come from different sectors of the
+Standard Model, and nothing in the Standard Model relates them.
+
+The framework this paper belongs to has three layers. The \emph{law} (the Causal Accumulation Law) governs
+dynamics and is not used here. The \emph{medium} is the set of algebras in which the law operates: the division
+algebras, the exceptional chain and the Clifford sequence. The \emph{constants} are values read from the medium.
+The framework treats the Big Bang and the Standard Model as a projection of an ordered algebraic structure; that
+view is taken as given here and enters only through the premises of Section~\ref{sec:medium}.
+
+\subsection*{Contributions}
+\begin{itemize}
+\item Definition~\ref{def:chain} fixes the chain with its maps. Proposition~\ref{prop:realforms} proves that its
+  real forms are forced, and Proposition~\ref{prop:spinor} realises $E_8^{(8)}$ on $\Cl(1,7)$ as
+  $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$, with the second summand a real Weyl spinor.
+  Remark~\ref{rem:noG2} shows that no $G_2$-equivariant placement exists.
+\item Lemmas~\ref{lem:contractions} and~\ref{lem:dual} locate the $\theta$-term: it needs the four-dimensional
+  orientation and nothing in the colour algebra; Lemma~\ref{lem:colour} gives the colour algebra at $G_2$.
+\item Theorem~\ref{thm:gluon}: under Premises~\ref{pr:read}, \ref{pr:order}, \ref{pr:orient} and~\ref{pr:preserve},
+  $\tQCD=0$ in the quark basis fixed by Premise~\ref{pr:static}.
+\item Theorem~\ref{thm:mass}: under Premise~\ref{pr:static}, $\arg\det(M_uM_d)=0$ in every common basis;
+  Lemma~\ref{lem:ckm}: the CP-odd invariant $\det[M_u,M_d]$ is unaffected.
+\item Corollary~\ref{cor:strongcp}: $\tbar=0$ under Premises~\ref{pr:read}--\ref{pr:preserve}.
+\end{itemize}
+
+\subsection*{Structure of the paper}
+Section~\ref{sec:defs} gives the chain, its real forms, its spinor realisation and the core definitions.
+Section~\ref{sec:medium} states the ordering and the five premises. Section~\ref{sec:gluon} treats $\tQCD$,
+Section~\ref{sec:mass} the mass phase and the CKM invariant, Section~\ref{sec:result} the result and its test, and
+Section~\ref{sec:concl} what is proved, what is assumed and the open questions. Appendix~\ref{app:formal} lists the
+formal and computational checks, Appendix~\ref{app:chain} the readings and constraints of the chain, and
+Appendix~\ref{app:bundles} background on connections for a companion note.
+
+\subsection*{Status of statements}
+Each result is proved in the text or carries a tag. [Lean: \texttt{name}] means the statement as written is a
+type-checked Lean~4 theorem \cite{demoura2021lean4,mathlib2020} whose axioms are among \texttt{propext},
+\texttt{Classical.choice}, \texttt{Quot.sound}; where Lean proves less, the tag says what. [Computation:
+\texttt{file}] means exact symbolic or integer computation. [numerical: \texttt{file}] means floating-point or
+sampled evidence. [Premise] marks an assumption about the medium; premises are not derived. Remarks add no
+mathematical claim beyond what they cite. The two scripts are \texttt{strong\_cp\_checks.py} (checks A--F) and
+\texttt{strong\_cp\_realforms.py} (checks R).
+
+\section{The chain and core definitions}\label{sec:defs}
+\subsection{Notation}
+Throughout, $\Oct$ is the real octonion algebra, $\ImO\cong\mathbb R^7$ its imaginary part, and
+$\varphi\in\Lambda^3(\ImO)^*$ the associative three-form, $\varphi(x,y,z)=\langle x,yz\rangle$. For $p,q\ge0$,
+$\Cl(p,q)$ is the real Clifford algebra on $p$ generators squaring to $+1$ and $q$ squaring to $-1$
+(the sign convention of \cite[Ch.~I]{lawson1989spin} is the opposite one). A superscript in parentheses denotes
+a real form by its signature (dimension of the noncompact part minus that of the compact part), as in
+$E_8^{(8)}$; $G_2$ without superscript is the compact group $\operatorname{Aut}(\Oct)$. Table~\ref{tab:notation}
+lists the symbols.
+
+\begin{table}[ht]
+\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Symbol & Meaning & First use\\
+\midrule
+$\tQCD$, $\tbar$ & gluon vacuum angle; $\tbar=\tQCD+\arg\det(M_uM_d)$, both in $\mathbb R/2\pi\mathbb Z$ & \S\ref{sec:intro}\\
+$G_{\mu\nu}$, $\tilde G^{\mu\nu}$ & gluon field strength ($\mathfrak{su}(3)$-valued 2-form), $\tilde G^{\mu\nu}=\tfrac12\varepsilon^{\mu\nu\rho\sigma}G_{\rho\sigma}$ & \S\ref{sec:intro}\\
+$F_{\mu\nu}$; $E$, $B$ & one colour component $a$ of $G_{\mu\nu}$; its electric and magnetic parts in $\mathbb R^3$ & \S\ref{sec:defs}\\
+$\Fm$ & $E_j\sigma_j+iB_j\sigma_j\in M_2(\mathbb C)$, $\sigma_j$ the Pauli matrices & \S\ref{sec:gluon}\\
+$\varepsilon^{\mu\nu\rho\sigma}$; $\epsilon_{jkl}$ & Levi-Civita symbol on $\mathbb R^{1,3}$, $\varepsilon^{0123}=+1$; on $\mathbb R^3$, $\epsilon_{123}=+1$ & \S\ref{sec:defs}\\
+$\Iv{j=k}$ & Iverson bracket (1 if $j=k$, else 0) & \S\ref{sec:gluon}\\
+$c$ & contraction $\Lambda^2(\ImO)\to\ImO$ with $\varphi$ & \S\ref{sec:gluon}\\
+$\gtwo$ & $\operatorname{Der}(\Oct)$, the Lie algebra of $G_2$ & \S\ref{sec:defs}\\
+$M_u$, $M_d$; $D_u$, $D_d$ & quark mass matrices; diagonal matrices of the mass readings & \S\ref{sec:intro}\\
+$V$; $\JCKM$; $\dKM$ & CKM matrix; $\JCKM=\operatorname{Im}(V_{12}V_{23}\overline{V_{13}}\,\overline{V_{22}})$; KM phase & \S\ref{sec:mass}\\
+$L_i$, $R_i$; $\omega$ & left and twisted right Clifford multiplication; volume element & \S\ref{sec:defs}\\
+\bottomrule
+\end{tabularx}
+\caption{Notation. Indices are 1-based in the text.}\label{tab:notation}
+\end{table}
+
+\subsection{The chain}
+\begin{definition}[Chain]\label{def:chain}
+The \emph{chain} is the finite sequence of objects and maps
+\[
+G_2\subset F_4\subset E_6\subset E_7\subset E_8\ \xrightarrow{\ \Delta\ }\ E_8\times E_8\ \xrightarrow{\ \rho\ }\ \Cl(1,8)\subset\Cl(1,9),
+\]
+where (i) the first four maps are inclusions of Lie algebras in the real forms of
+Proposition~\ref{prop:realforms}; (ii) $\Delta$ is the diagonal; (iii) $\rho$ is the spinor realisation of
+Proposition~\ref{prop:spinor} on each of the two summands of $\Cl(1,8)=\Cl(1,7)\oplus\Cl(1,7)$
+(Lemma~\ref{lem:split}); (iv) $\Cl(1,8)\subset\Cl(1,9)$ adjoins one generator squaring to $-1$.
+The objects are the \emph{rungs}. Rung $X$ is \emph{earlier} than rung $Y$ if $X$ precedes $Y$ in this sequence.
+The octonions $\Oct$ precede the chain: $\Oct\to G_2$ is the passage to the automorphism group, not an inclusion.
+\end{definition}
+
+\begin{proposition}[Real forms are forced]\label{prop:realforms}
+Let $G_2=\operatorname{Aut}(\Oct)$ be compact and let the top Lie rung be $E_8^{(8)}$. Then the chain of real
+Lie algebras $\gtwo\subset\mathfrak f_4\subset\mathfrak e_6\subset\mathfrak e_7\subset\mathfrak e_8^{(8)}$ exists, and
+its real forms are uniquely $\mathfrak f_4^{(-20)}$, $\mathfrak e_6^{(-14)}$, $\mathfrak e_7^{(-5)}$.
+\computed{strong\_cp\_realforms.py, R1--R20}
+\end{proposition}
+\begin{proof}
+\emph{Exclusion.} A real form $\mathfrak m$ can lie in a real form $\mathfrak l$ only if a maximal compact subalgebra
+of $\mathfrak m$ embeds in one of $\mathfrak l$. The maximal compact subalgebra of $\mathfrak e_8^{(8)}$ is
+$\mathfrak{so}(16)$, so a compact simple subalgebra must have a faithful real representation of dimension at most
+16. This excludes the compact $\mathfrak f_4,\mathfrak e_6,\mathfrak e_7$ (smallest irreducible representations
+26, 27, 56) and the forms $\mathfrak e_6^{(-26)}$ (maximal compact $\mathfrak f_4$) and $\mathfrak e_7^{(-25)}$
+(maximal compact $\mathfrak e_6\oplus\mathfrak u(1)$). Next, $\mathfrak f_4^{(4)}$ has maximal compact
+$\mathfrak{sp}(3)\oplus\mathfrak{su}(2)$, whose simple factors act on $\mathbb C^6$ and $\mathbb C^2$; compact
+$\gtwo$ has no nontrivial representation of dimension below 7, so $\gtwo\not\subset\mathfrak f_4^{(4)}$, leaving
+$\mathfrak f_4^{(-20)}$. Its maximal compact $\mathfrak{so}(9)$ has no nontrivial complex representation of dimension
+below 9, so it does not embed in the maximal compacts $\mathfrak{sp}(4)$ of $\mathfrak e_6^{(6)}$ (acting on
+$\mathbb C^8$) or $\mathfrak{su}(6)\oplus\mathfrak{su}(2)$ of $\mathfrak e_6^{(2)}$, leaving $\mathfrak e_6^{(-14)}$.
+Its maximal compact contains $\mathfrak{so}(10)$, which does not embed in $\mathfrak{su}(8)$, the maximal compact
+of $\mathfrak e_7^{(7)}$, leaving $\mathfrak e_7^{(-5)}$.
+
+\emph{Existence.} Inner involutions of $\mathfrak e_8^{\mathbb C}$ are $\exp(i\pi\operatorname{ad}h)$ with $h$ in the
+coweight lattice modulo 2 (256 classes); on a regular subalgebra with root system $\Phi'$ the fixed subalgebra has
+dimension $\operatorname{rank}+\#\{\alpha\in\Phi':\alpha(h)\in2\mathbb Z\}$. Enumerating the 256 classes for a
+regular chain $\mathfrak e_6\subset\mathfrak e_7\subset\mathfrak e_8$ gives 27 classes with fixed dimensions
+$(120,69,46)$, that is $\mathfrak e_6^{(-14)}\subset\mathfrak e_7^{(-5)}\subset\mathfrak e_8^{(8)}$. Taking
+$\mathfrak f_4$ as the fixed algebra of the diagram automorphism of $\mathfrak e_6$, a diagram-stable inner
+involution with fixed dimensions $(46,36)$ exists, giving $\mathfrak f_4^{(-20)}\subset\mathfrak e_6^{(-14)}$.
+Finally $\gtwo\subset\mathfrak{so}(7)\subset\mathfrak{so}(9)$, the maximal compact of $\mathfrak f_4^{(-20)}$.
+The enumerations are checks R1--R14, the exclusions R15--R20.
+\end{proof}
+
+\begin{remark}
+The existence part realises $\mathfrak e_6\subset\mathfrak e_7\subset\mathfrak e_8$ under one involution and
+$\mathfrak f_4\subset\mathfrak e_6$ under a second one; that a single involution of $\mathfrak e_8$ realises the whole
+chain is not checked here (Question~\ref{q:single}).
+\end{remark}
+
+\subsection{The spinor realisation}
+\begin{lemma}[Splitting]\label{lem:split}
+In $\Cl(1,8)$ the volume element $\omega$ is central and $\omega^2=+1$, so $e_\pm=\tfrac12(1\pm\omega)$ are central
+idempotents with $\Cl(1,8)=e_+\Cl(1,8)\oplus e_-\Cl(1,8)$, each summand isomorphic to $\Cl(1,7)\cong M_{16}(\mathbb R)$,
+and products across the summands vanish.
+\computed{strong\_cp\_checks.py, E7, E8}
+\end{lemma}
+\begin{proof}
+For $n=9$ generators $\omega$ anticommutes past each generator an even number of times, so it is central;
+$\omega^2=(-1)^{n(n-1)/2}(-1)^{q}=(-1)^{36}(-1)^8=+1$. Each summand is isomorphic to the even part
+$\Cl^{\mathrm{even}}(1,8)\cong\Cl(1,7)$, and $e_+e_-=0$. The isomorphism types follow from the classification
+of real Clifford algebras by $p-q\bmod 8$ (check E7).
+\end{proof}
+
+\begin{proposition}[Spinor realisation of $E_8^{(8)}$]\label{prop:spinor}
+Let $e_1,\dots,e_8$ generate $\Cl(1,7)$, with $e_1^2=+1$ and $e_k^2=-1$ for $k\ge2$, and let $\alpha$ be the grade
+involution. On the $256$-dimensional real space $\Cl(1,7)$ put $L_i(x)=e_ix$ and $R_i(x)=\alpha(x)e_i$. Then:
+(i) the sixteen operators $L_i,R_i$ anticommute pairwise, eight square to $+1$ and eight to $-1$, so they generate
+$\Cl(8,8)\cong M_{256}(\mathbb R)$ acting on $\Cl(1,7)$;
+(ii) the chirality operator $\Gamma=L_1\cdots L_8R_1\cdots R_8$ satisfies $\Gamma^2=1$ and equals $\pm$ the grade
+parity, so its eigenspaces are $\Cl^{\mathrm{even}}(1,7)$ and $\Cl^{\mathrm{odd}}(1,7)$, each of dimension 128;
+(iii) the $120$ products $\tfrac12 G_aG_b$ ($G\in\{L_i,R_i\}$) span a Lie algebra isomorphic to $\mathfrak{so}(8,8)$
+preserving each eigenspace, and $\Cl^{\mathrm{even}}(1,7)$ is irreducible over $\mathbb R$ under it;
+(iv) $\Cl^{\mathrm{even}}(1,7)$ carries a unique (up to scale) invariant symmetric bilinear form $B$, and
+\[
+[\psi,\chi]=\textstyle\sum_{a<b}\big(\chi^{\mathsf T}B\,T_{ab}\,\psi\big)\,T_{ab}/\operatorname{tr}(T_{ab}^2),\qquad T_{ab}=\tfrac12G_aG_b,
+\]
+together with the action of $\mathfrak{so}(8,8)$, makes $\mathfrak{so}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$ a Lie algebra
+of dimension $248$.
+\computed{strong\_cp\_checks.py, D1--D8, D10}
+\end{proposition}
+\begin{proof}[Status of (iv)]
+The invariant form, its uniqueness and the equivariance of the bracket are exact (D8, D9). The Jacobi identity
+on three spinors is checked in floating point on random triples, with relative residual below $10^{-15}$
+[numerical: \texttt{strong\_cp\_checks.py}, D9]. The algebra so obtained is the split form $E_8^{(8)}$, by
+comparison with the standard construction $\mathfrak e_8=\mathfrak{so}(16)\oplus\Delta^+_{16}$
+\cite{baez2002octonions} in the signature $(8,8)$.
+\end{proof}
+
+Thus $E_8^{(8)}$ sits under $\Cl(1,7)$ in the following sense: its 128 is the subspace $\Cl^{\mathrm{even}}(1,7)$
+and its 120 acts on $\Cl(1,7)$ by Clifford multiplication. Dimensions: $\dim\Cl(1,7)=2^8=248+8$ and
+$\dim\Cl(1,8)=2^9=496+16$.
+
+\begin{remark}[No $G_2$-equivariant placement]\label{rem:noG2}
+No action of $G_2$ on $\Cl(1,7)$ by algebra automorphisms makes $\mathfrak e_8$ a $G_2$-invariant subspace with an
+8-dimensional invariant complement. Indeed every such action is conjugation through a 16-dimensional
+representation $W$, so $\Cl(1,7)\cong W\otimes W$ has Dynkin index $32\operatorname{ind}W$ with
+$\operatorname{ind}W\in\{0,1,2,4\}$ (index of the 7-dimensional representation $=1$); the complement ($8\cdot\mathbf 1$
+or $\mathbf1\oplus\mathbf7$) has index 0 or 1; and $\mathfrak e_8$ restricted to a $G_2$ of Dynkin index $j$ has index
+$30j$ with $j$ a positive integer \cite{dynkin1957semisimple}. The equation $32\operatorname{ind}W-c=30j$ has no
+solution. \computed{strong\_cp\_checks.py, D11}
+\end{remark}
+
+\subsection{Readings and contractions}
+\begin{definition}[Reading]\label{def:reading}
+Let $X$ be a rung. A real number $\kappa$ is \emph{read at $X$} if it is the coefficient of a term formed from the
+structures of $X$ and of the rungs earlier than $X$, and from no others.
+\end{definition}
+
+\begin{definition}[Metric and dual contractions]\label{def:contractions}
+Let $F_{\mu\nu}$ be an antisymmetric tensor on $\mathbb R^{1,3}$ with metric $\eta=\operatorname{diag}(1,-1,-1,-1)$.
+The \emph{metric contraction} is $F_{\mu\nu}F^{\mu\nu}$ and the \emph{dual contraction} is
+$\varepsilon^{\mu\nu\rho\sigma}F_{\mu\nu}F_{\rho\sigma}$. As a 4-form the second is $F\wedge F$; turning a 4-form on a
+four-dimensional manifold into a number (a density or an integral) requires an orientation of that four-dimensional
+manifold.
+\end{definition}
+
+\begin{definition}[Static reading]\label{def:static}
+A reading is \emph{static} if it is a value of the algebras themselves: a real number attached to a rung that no map
+of the chain changes.
+\end{definition}
+
+\begin{definition}[The problem]\label{def:problem}
+Given the chain, the premises of Section~\ref{sec:medium} and the Standard Model definition \eqref{eq:thetabar},
+decide the value of $\tbar$ and whether the CP-odd invariant $\det[M_u,M_d]$ vanishes.
+\end{definition}
+
+\section{The medium and its ordering}\label{sec:medium}
+The transitions of the chain carry phase contributions with a character (Table~\ref{tab:order}). Two different
+quantities are called \emph{winding} in this paper: the chain phases of Table~\ref{tab:order}, one per step, and the
+instanton number of Remark~\ref{rem:winding}; they are kept apart.
+
+\begin{table}[ht]
+\small
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\toprule
+Step & Phase & Character & What becomes available\\
+\midrule
+$G_2$ (first rung) & & & colour: $SU(3)_c$ as the stabiliser of an imaginary unit; orientation of $\ImO$ from $\varphi$; initial value 0\\
+$G_2\to F_4^{(-20)}$ & $1\pi$ & Hodge & the first Hodge-type step\\
+$F_4^{(-20)}\to E_6^{(-14)}$ & $2\pi$ & tensor & \\
+$E_6^{(-14)}\to E_7^{(-5)}$ & $4\pi$ & spinor & \\
+$E_7^{(-5)}\to E_8^{(8)}$ & $4\pi$ & spinor & $248=120\oplus128$ \\
+$E_8^{(8)}\to E_8^{(8)}\times E_8^{(8)}$ & $4\pi$ & spinor & \\
+$E_8\times E_8\to\Cl(1,8)$ & $4\pi$ & spinor & each 128 realised as $\Cl^{\mathrm{even}}(1,7)$ in one summand (Prop.~\ref{prop:spinor}, Lemma~\ref{lem:split})\\
+$\Cl(1,8)\to\Cl(1,9)$ & $1\pi$ & Hodge & the closing step; four-dimensional orientation and $\varepsilon$\\
+\midrule
+Total & $20\pi$ & & \\
+\bottomrule
+\end{tabularx}
+\caption{Order in which structures become available. The phases and characters are part of the medium as given;
+they are not derived here.}\label{tab:order}
+\end{table}
+
+\begin{premise}[Where $\tQCD$ is read]\label{pr:read}
+$\tQCD$ is read at the rung $G_2$. \premisetag
+\end{premise}
+
+\begin{premise}[Availability from order]\label{pr:order}
+A constant read at a rung $X$ uses only the structures of $X$ and of rungs earlier than $X$. \premisetag
+\end{premise}
+
+\begin{premise}[Orientation at $G_2$]\label{pr:orient}
+The only orientation present at the rung $G_2$ is that of $\ImO$ determined by $\varphi$. An orientation of a
+four-dimensional manifold, and with it $\varepsilon^{\mu\nu\rho\sigma}$, first becomes available at the closing step
+$\Cl(1,8)\to\Cl(1,9)$. No Lorentzian metric on a four-dimensional manifold is present at $G_2$; the norm of $\Oct$
+present there is positive definite on $\mathbb R^8$. \premisetag
+\end{premise}
+
+\begin{premise}[Static readings]\label{pr:static}
+The quark masses are static readings, real and positive, with no separate tree-level value and no radiative part.
+Mixing between the up-type and down-type readings is a unitary change of basis $V$, and no further unitary acts on
+one sector alone; in particular the quark basis is fixed up to a common unitary change of basis. \premisetag
+\end{premise}
+
+\begin{premise}[Preservation]\label{pr:preserve}
+Every map of the chain carries a reading made at an earlier rung to the same value. \premisetag
+\end{premise}
+
+Premises~\ref{pr:read}, \ref{pr:order}, \ref{pr:orient} and~\ref{pr:preserve} concern the order of the medium,
+Premise~\ref{pr:static} its values. None mentions $\tbar$.
+
+\section{The gluon angle}\label{sec:gluon}
+\begin{lemma}[The two contractions]\label{lem:contractions}
+Let $E,B\in\mathbb R^3$, $\Fm=E_j\sigma_j+iB_j\sigma_j$, and $F_{0j}=E_j$, $F_{jk}=-\epsilon_{jkl}B_l$. Then
+\[
+\Fm^2=(|E|^2-|B|^2)\one+2i\,(E\cdot B)\one,\qquad F_{\mu\nu}F^{\mu\nu}=-2(|E|^2-|B|^2),\qquad
+\varepsilon^{\mu\nu\rho\sigma}F_{\mu\nu}F_{\rho\sigma}=-8\,E\cdot B,
+\]
+with $\varepsilon^{0123}=+1$; with $\varepsilon_{0123}=+1$ the last value is $+8\,E\cdot B$. Hence
+$\operatorname{Re}\tfrac12\operatorname{tr}\Fm^2=-\tfrac12F_{\mu\nu}F^{\mu\nu}$ and
+$\operatorname{Im}\tfrac12\operatorname{tr}\Fm^2=-\tfrac14\varepsilon^{\mu\nu\rho\sigma}F_{\mu\nu}F_{\rho\sigma}$.
+\lean{Fmat\_sq, metric\_contraction, dual\_contraction, dual\_contraction\_lower, lemma1\_link}
+\end{lemma}
+\begin{proof}
+$\sigma_j\sigma_k=\Iv{j=k}\one+i\epsilon_{jkl}\sigma_l$ gives $(E\cdot\sigma)^2=|E|^2\one$, $(iB\cdot\sigma)^2=-|B|^2\one$
+and $i\{E\cdot\sigma,B\cdot\sigma\}=2i(E\cdot B)\one$. The index identities are direct sums over the components
+(checks B1--B3).
+\end{proof}
+
+\begin{lemma}[The dual contraction needs $\varepsilon$]\label{lem:dual}
+The totally antisymmetric part of $F_{\mu\nu}F_{\rho\sigma}$ is a multiple of $\varepsilon$, with coefficient
+proportional to $E\cdot B$. Every contraction of it with a symmetric bilinear form vanishes; its contraction with
+$\varepsilon$ is $-8E\cdot B$.
+\lean{totally\_antisymmetric\_eq\_smul\_levi, altFF\_every\_metric\_contraction, altFF\_dual\_contraction}
+\end{lemma}
+\begin{proof}
+Totally antisymmetric 4-tensors on $\mathbb R^4$ form a one-dimensional space spanned by $\varepsilon$; contracting
+two antisymmetric slots with a symmetric form gives zero (checks B4--B6).
+\end{proof}
+
+The metric and the $\theta$-term use the same colour component and the same colour trace; they differ only in the
+spacetime factor. The first needs the metric, the second the four-dimensional orientation. A statement about the
+colour algebra alone therefore does not decide the $\theta$-term.
+
+\begin{lemma}[Colour at $G_2$]\label{lem:colour}
+The contraction $c:\Lambda^2(\ImO)\to\ImO$ with $\varphi$ is surjective with kernel of dimension 14. The kernel
+annihilates $\varphi$, is closed under the commutator and equals $\operatorname{Der}(\Oct)=\gtwo$. The stabiliser in
+$\gtwo$ of an imaginary unit has dimension 8 and is isomorphic to $\mathfrak{su}(3)$; it has a complement of
+dimension 6, whose complexification is $\mathbf3\oplus\bar{\mathbf3}$.
+\lean{finrank\_range\_c, finrank\_ker\_c, isDer\_iff\_mem\_g2, g2\_lie\_mem, finrank\_g2\_eq\_stab\_add\_m, stab\_iso\_su3}
+\end{lemma}
+\begin{proof}
+The rank and kernel are A1--A2. The kernel annihilates $\varphi$ (A3), hence consists of derivations of the cross
+product; derivations form a space of dimension 14 (A4); so $\ker c=\operatorname{Der}=\gtwo$. Closure is A5, the
+stabiliser A6. The Lean statements give the same facts, with the isomorphism $\operatorname{stab}\cong\mathfrak{su}(3)$
+as Lie algebras.
+\end{proof}
+
+\begin{theorem}[The gluon angle vanishes]\label{thm:gluon}
+Under Premises~\ref{pr:read}, \ref{pr:order}, \ref{pr:orient} and~\ref{pr:preserve}, $\tQCD=0$, in the quark basis
+fixed by Premise~\ref{pr:static}.
+\end{theorem}
+\begin{proof}
+By Lemmas~\ref{lem:contractions} and~\ref{lem:dual} and Definition~\ref{def:contractions}, the term multiplied by
+$\tQCD$ is the dual contraction, and forming it as a number requires the orientation of a four-dimensional manifold.
+By Premise~\ref{pr:read}, $\tQCD$ is read at $G_2$; by Premise~\ref{pr:order} the reading uses only structures of
+$G_2$ and of earlier rungs; by Premise~\ref{pr:orient} the only orientation there is that of the seven-dimensional
+$\ImO$, and the four-dimensional orientation arrives at the closing step. So the dual contraction is not among the
+terms formed at $G_2$, and by Definition~\ref{def:reading} its coefficient read at $G_2$ is $0$. By
+Premise~\ref{pr:preserve} every later map carries this value unchanged, so it is still $0$ once the dual contraction
+exists. Because $\tQCD$ alone changes under chiral rotations of the quark fields (\S\ref{sec:intro}), the statement
+refers to the basis of Premise~\ref{pr:static}, in which no such rotation is available.
+\end{proof}
+
+\begin{remark}[Orientation fixes sign, not value]
+The orientation of $\ImO$ fixes the sign convention for angles read at $G_2$ but not the value of a coefficient; the
+value of $\tQCD$ is fixed by Definition~\ref{def:reading} and Premises~\ref{pr:orient}, \ref{pr:preserve}.
+\end{remark}
+
+\begin{remark}
+In the Standard Model $\tQCD$ is a free parameter because both contractions are available at once. Here they are
+not. The value $\tQCD=\pi$, which also conserves CP, does not arise, because at $G_2$ there is no term of which $\pi$
+could be the coefficient.
+\end{remark}
+
+\begin{remark}[Winding]\label{rem:winding}
+The chain phases of Table~\ref{tab:order} count steps of the chain; they are not instanton numbers. The instanton
+number $n=\frac1{8\pi^2}\int\operatorname{Tr}G\wedge G$ (with $\operatorname{Tr}(T^aT^b)=\frac12\Iv{a=b}$) is defined on
+an oriented closed four-manifold, so by Premise~\ref{pr:orient} the sectors labelled by $n$ exist only from the
+closing step on. The initial character $\chi_0(n)=1$ for all $n\in\mathbb Z$ is compatible with every later sector.
+\end{remark}
+
+\section{The quark-mass phase and the CKM invariant}\label{sec:mass}
+\begin{theorem}[The mass phase vanishes]\label{thm:mass}
+Assume Premise~\ref{pr:static}. Let $D_u=\operatorname{diag}(m_u,m_c,m_t)$ and $D_d=\operatorname{diag}(m_d,m_s,m_b)$
+with all entries positive, $V$ unitary, and in the basis of the up-type readings
+\begin{equation}\label{eq:basis}
+M_u=D_u,\qquad M_d=VD_dV^{\dagger}.
+\end{equation}
+Then $\det(M_uM_d)=m_um_cm_tm_dm_sm_b>0$ and $\arg\det(M_uM_d)=0$; the same holds after any common unitary change of
+basis $M\mapsto QMQ^\dagger$.
+\lean{theorem2\_arg\_det\_zero, theorem2\_three, theorem2\_every\_basis}
+\end{theorem}
+\begin{proof}
+$\det(VD_dV^\dagger)=\det D_d\,|\det V|^2=\det D_d$, and $\det(QMQ^\dagger)=\det M$ for unitary $Q$ (checks C1, C2).
+\end{proof}
+
+\begin{remark}[By construction]
+Theorem~\ref{thm:mass} holds by construction: Premise~\ref{pr:static} sets both mass matrices Hermitian and positive
+definite in a common basis, and excludes the independent rotation $M_d\mapsto M_dR$. The content is in the premise.
+\end{remark}
+
+\begin{lemma}[The CKM invariant survives]\label{lem:ckm}
+For $M_u,M_d$ as in \eqref{eq:basis} and every unitary $V$,
+\begin{equation}\label{eq:jarlskog}
+\det[M_u,M_d]=2i\,\JCKM\,(m_u-m_c)(m_c-m_t)(m_t-m_u)(m_d-m_s)(m_s-m_b)(m_b-m_d),
+\end{equation}
+with $\JCKM=\operatorname{Im}(V_{12}V_{23}\overline{V_{13}}\,\overline{V_{22}})$. It is nonzero if and only if the
+up-type masses are distinct, the down-type masses are distinct and $\JCKM\ne0$. With $M_d=V^\dagger D_dV$ instead,
+the sign of \eqref{eq:jarlskog} reverses. Equation~\eqref{eq:jarlskog} is due to Jarlskog \cite{jarlskog1985commutator}.
+\lean{lemma4\_jarlskog, jarlskog\_eq\_pdg, corollary1 (second part)}
+\end{lemma}
+\begin{proof}
+The Lean proof is for every unitary $V$; checks C3--C5 confirm it independently, exactly (C4, C5) and on 300 random
+unitaries (C3).
+\end{proof}
+
+\begin{remark}[What Premise~\ref{pr:static} excludes]\label{rem:rotation}
+In the Standard Model the right-handed fields can be rotated separately, $M_d\mapsto M_dR$ with $R$ unitary. This
+leaves the masses and the mixing unchanged and shifts $\arg\det M_d$ by $\arg\det R$
+\lean{remark5\_rotation}
+(check C6). Premise~\ref{pr:static} removes this freedom: a mass is a value read from the medium, and mixing relates
+one set of readings to the other.
+\end{remark}
+
+\begin{example}[Check against data]\label{ex:data}
+With the PDG 2026 values \cite{pdg2026review} $m_u=2.16$\,MeV, $m_d=4.70$\,MeV, $m_s=92.9$\,MeV,
+$m_c=1.2729$\,GeV, $m_b=4.186$\,GeV, $m_t=172.60$\,GeV and the global-fit parameters $s_{12}=0.22517$,
+$s_{23}=0.04189$, $s_{13}=0.003763$, $\dKM=1.154$\,rad in the standard parametrisation, \eqref{eq:basis} gives
+\[
+M_d=\begin{pmatrix}0.00923 & 0.01960-0.00060i & 0.00555-0.01436i\\ 0.01960+0.00060i & 0.09562 & 0.17146+0.00007i\\
+0.00555+0.01436i & 0.17146-0.00007i & 4.17875\end{pmatrix}\text{GeV},
+\]
+with eigenvalues $m_d,m_s,m_b$, $\arg\det(M_uM_d)=0$, $\JCKM=3.16\times10^{-5}$ (the review quotes
+$3.16\times10^{-5}$) and $\det[M_u,M_d]=3.584\,i$\,GeV$^6$.
+\numerical{strong\_cp\_checks.py, C7, C8}
+The construction is exact for any inputs; the values do not affect Theorem~\ref{thm:mass}.
+\end{example}
+
+\section{Result}\label{sec:result}
+\begin{corollary}[Strong CP]\label{cor:strongcp}
+Under Premises~\ref{pr:read}--\ref{pr:preserve}, $\tbar=\tQCD+\arg\det(M_uM_d)=0+0=0$ in $\mathbb R/2\pi\mathbb Z$.
+With the empirical input $\JCKM\ne0$ and distinct masses \cite{pdg2026review}, $\det[M_u,M_d]\ne0$.
+\lean{corollary1 (with $\tQCD=0$ as hypothesis)}
+\end{corollary}
+\begin{proof}
+Theorem~\ref{thm:gluon}, Theorem~\ref{thm:mass} and Lemma~\ref{lem:ckm}.
+\end{proof}
+
+\begin{table}[ht]
+\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Statement & Content & Status\\
+\midrule
+Prop.~\ref{prop:realforms} & real forms $F_4^{(-20)},E_6^{(-14)},E_7^{(-5)}$ forced & computation\\
+Prop.~\ref{prop:spinor} & $E_8^{(8)}=\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$ & computation; Jacobi numerical\\
+Premises 1--5 & order, orientation, static readings, preservation & premise\\
+Lemmas~\ref{lem:contractions}--\ref{lem:colour} & the two contractions; $\varepsilon$ needed; $\ker c=\gtwo$ & Lean\\
+Theorem~\ref{thm:gluon} & $\tQCD=0$ & proved from Premises 1, 2, 3, 5\\
+Theorem~\ref{thm:mass} & $\arg\det(M_uM_d)=0$ & Lean; by construction from Premise 4\\
+Lemma~\ref{lem:ckm} & $\det[M_u,M_d]$ formula & Lean; due to \cite{jarlskog1985commutator}\\
+Corollary~\ref{cor:strongcp} & $\tbar=0$; $\det[M_u,M_d]\ne0$ given $\JCKM\ne0$ & from the above; $\JCKM\ne0$ empirical\\
+\bottomrule
+\end{tabularx}
+\caption{Status of each statement.}\label{tab:status}
+\end{table}
+
+\subsection*{Condition on the mixing sector}
+Premise~\ref{pr:static} requires mixing to enter as a change of basis between the up-type and down-type readings.
+The mixing angles are not derived here; any derivation of them must have this form for Theorem~\ref{thm:mass} to
+apply.
+
+\subsection*{Test}
+Corollary~\ref{cor:strongcp} concerns $\tbar$ as read, without radiative corrections. Within the Standard Model the
+CKM phase feeds back into $\tbar$ only at high loop order, far below the present bound \cite{ellis1979strong}; that
+contribution is not addressed here. A neutron electric dipole moment attributable to $\tbar$ at an accessible level
+would contradict Corollary~\ref{cor:strongcp}. No axion is required.
+
+\subsection*{Relation to other approaches}
+Parity-based solutions make the quark mass matrices Hermitian by imposing a left-right symmetry on the Lagrangian
+\cite{babu1990solution,kuchimanchi2025parity}. Theorem~\ref{thm:mass} obtains a positive determinant from
+Premise~\ref{pr:static} instead. The Peccei--Quinn mechanism makes $\tbar$ dynamical and relaxes it to zero;
+Theorem~\ref{thm:gluon} instead removes the term at the rung where its coefficient is read.
+
+\section{Conclusions and further work}\label{sec:concl}
+\emph{Proved:} the real forms of the chain (Proposition~\ref{prop:realforms}); the spinor realisation of $E_8^{(8)}$
+(Proposition~\ref{prop:spinor}, Jacobi numerically); the impossibility of a $G_2$-equivariant placement
+(Remark~\ref{rem:noG2}); Lemmas~\ref{lem:contractions}--\ref{lem:ckm} and Theorem~\ref{thm:mass}.
+\emph{Assumed:} Premises~\ref{pr:read}--\ref{pr:preserve}, the phases of Table~\ref{tab:order}, and $\JCKM\ne0$.
+Theorem~\ref{thm:gluon} is exactly as strong as Premises~\ref{pr:orient} and~\ref{pr:preserve}.
+
+\begin{question}\label{q:single}
+Is there one involution $\theta$ of $\mathfrak e_8^{\mathbb C}$ with real form $\mathfrak e_8^{(8)}$ that preserves the
+chain $\gtwo\subset\mathfrak f_4\subset\mathfrak e_6\subset\mathfrak e_7\subset\mathfrak e_8$ and restricts to
+$\mathfrak f_4^{(-20)},\mathfrak e_6^{(-14)},\mathfrak e_7^{(-5)}$ and the compact $\gtwo$?
+\end{question}
+
+\begin{question}
+Let $\mathcal C$ be the chain of Definition~\ref{def:chain} viewed as a category with one morphism for each map. Is
+there a functor $\mathcal C\to\mathbf{Set}$ assigning to each rung its set of available terms such that
+Premise~\ref{pr:preserve} follows from functoriality and Premise~\ref{pr:orient} from the value at $G_2$?
+\end{question}
+
+\begin{question}
+Under Premise~\ref{pr:static}, is the radiative contribution of $\JCKM$ to $\tbar$ zero, or is it the Standard Model
+value of \cite{ellis1979strong}?
+\end{question}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\section{Formalisation and computation}\label{app:formal}
+Protocol: Lean~4 (v4.35.0) with Mathlib, run as \texttt{lake env lean} from \texttt{canonicalization/lean}; no
+\texttt{sorry}, \texttt{admit}, \texttt{native\_decide} or added axioms; \texttt{\#print axioms} for every theorem in each
+file, each result $\subseteq\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$. Python scripts print
+\texttt{PASS}/\texttt{FAIL} counts and use exact arithmetic where the claim is exact.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X>{\raggedright\arraybackslash}p{0.2\linewidth}@{}}
+\toprule
+File & Covers & Result\\
+\midrule
+\texttt{CalChecks/StrongCP/Gluon.lean} & Lemmas~\ref{lem:contractions}, \ref{lem:dual}; $\theta$ in field equations & 35 public theorems (and 5 private helpers), each printed; 0 warnings\\
+\texttt{CalChecks/StrongCP/G2.lean} & Lemma~\ref{lem:colour} & 77 theorems, each printed; 0 warnings\\
+\texttt{CalChecks/StrongCP/Masses.lean} & Thm.~\ref{thm:mass}, Lemma~\ref{lem:ckm}, Remark~\ref{rem:rotation}, Cor.~\ref{cor:strongcp} & 28 theorems, each printed; 0 warnings\\
+\texttt{strong\_cp\_checks.py} & A1--A6, B1--B6, C1--C8, D1--D11, E1--E9, F1--F5 & PASS 46 / FAIL 0\\
+\texttt{strong\_cp\_realforms.py} & R1--R20 (Prop.~\ref{prop:realforms}) & PASS 20 / FAIL 0\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent\textbf{Lean $\leftrightarrow$ text.} Lean indices are 0-based: \texttt{Fin 3} index $0,1,2$ is text index
+$1,2,3$; Lean's $\JCKM$ form is $\operatorname{Im}(V_{01}V_{12}\overline{V_{02}}\,\overline{V_{11}})$.
+\texttt{eps 0 1 2 3 = 1} is $\varepsilon^{0123}=+1$.
+
+\noindent\textbf{Not formalised.} Premises~\ref{pr:read}--\ref{pr:preserve}; Theorem~\ref{thm:gluon} (Lean has
+\texttt{corollary1} with $\tQCD=0$ as hypothesis); Propositions~\ref{prop:realforms}, \ref{prop:spinor},
+Lemma~\ref{lem:split} and Remark~\ref{rem:noG2} (computation only); Appendices~\ref{app:chain} and~\ref{app:bundles}.
+
+\section{The exceptional chain at a high level}\label{app:chain}
+This appendix records the readings and constraints of the chain. The sections above do not depend on it. The
+values in \S\ref{app:sheet} are numerical observations; their derivation from the chain is not given here.
+
+The bosonic sector passes through $\mathbb H$, $\mathbb HP^2$, $\Oct$ and $\Oct P^2$ on its way to $F_4$; leptons
+and the coupling constants pass through $G_2$; the two paths meet at $F_4$. Strong CP does not involve these paths.
+On the author's proposal, weak-sector CP violation emerges as the causal expansion and its breaking events propagate
+through the algebras; this proposal is not derived here.
+
+\subsection{The fine-structure readings}\label{app:sheet}
+\emph{Types.} Geometric: a projection, angle, spacetime or manifold. Spectral: a dimension of, or an average over, a
+representation or algebra. Mixed: a spectral count carrying a geometric piece.
+
+\emph{Thomson limit.}
+\[
+\alpha^{-1}_{\mathrm{EM}}(0)=133+4+\frac1{D_{\mathrm{IR}}},\qquad D_{\mathrm{IR}}=27+\frac1{\sqrt2}+\frac1{14}-\frac1{133\cdot61},
+\]
+so $D_{\mathrm{IR}}=27.778412\ldots$ and $\alpha^{-1}(0)=137.035999177945\ldots$, which is $0.045$ standard
+uncertainties from the CODATA 2022 value $137.035\,999\,177(21)$ \cite{mohr2025codata}. \computed{E1, E2}
+
+\emph{Electroweak scale.}
+$\alpha^{-1}_{\mathrm{EM}}(M_Z)=128-\frac1{14}-\frac1{14000}=127.9285$, which is $0.19$ standard uncertainties
+below the $\overline{\mathrm{MS}}$ value $\hat\alpha^{(5)}(M_Z)^{-1}=127.930\pm0.008$ of PDG 2024
+\cite{pdg2024review}, the last edition to quote it. \computed{E3}
+
+\begin{table}[ht]
+\small
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Term & Identification, type & Origin\\
+\midrule
+133 & $\dim E_7$, spectral & under $\mathrm{Spin}(12)\times SU(2)$: $133=66+3+2\cdot32$\\
+4 & spacetime, geometric & stage for the 133 gauge dimensions, from $\mathbb H$\\
+27 & $\dim\mathfrak h_3(\Oct)$, geometric & $3\times3$ Hermitian octonionic matrices; automorphism group $F_4$\\
+$1/\sqrt2$ & $\cos45^\circ$, geometric & angle between the short root $e_1-e_2$ of $G_2$ and $e_1$ \computed{E6}\\
+$1/14$ & $1/\dim G_2$, spectral & average over the 14 generators of $G_2$\\
+$-1/(133\cdot61)$ & inter-rung weight, mixed & $61=56+4+1$\\
+128 & $\dim\Cl^{\mathrm{even}}(1,7)$, spectral & the Weyl half of Proposition~\ref{prop:spinor}\\
+$1/14000$ & $1/(\dim G_2\,\ell^3)$, mixed & $\ell=3+7=10$\\
+\bottomrule
+\end{tabularx}
+\caption{Terms of the fine-structure readings.}\label{tab:terms}
+\end{table}
+
+\subsection{Windings and constraints}
+\begin{table}[ht]
+\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Rung & Dim. & Real form & Phase initiated & Character & Bott / reality / chirality\\
+\midrule
+$G_2$ & 14 & compact & $1\pi$ & Hodge & real $\mathbf 7$\\
+$F_4$ & 52 & $F_4^{(-20)}$ & $2\pi$ & tensor & $52=14+5\cdot7+3$\\
+$E_6$ & 78 & $E_6^{(-14)}$ & $4\pi$ & spinor & $\mathbf{27}$ complex; $78=52+26$\\
+$E_7$ & 133 & $E_7^{(-5)}$ & $4\pi$ & spinor & $\mathbf{56}$ pseudoreal; $133=78+1+27+\overline{27}$\\
+$E_8$ & 248 & $E_8^{(8)}$ & $4\pi$ & spinor & $\Cl(1,7)\cong M_{16}(\mathbb R)$; $\mathbf{128}$ real Weyl\\
+$E_8\times E_8$ & 496 & & $4\pi$ & spinor & one real Weyl $\mathbf{128}$ per summand of $\Cl(1,8)$\\
+$\Cl(1,8)$ & 512 & & $1\pi$ & Hodge & $M_{16}(\mathbb R)^{\oplus2}$; $\omega^2=+1$ central\\
+$\Cl(1,9)$ & 1024 & & & & $M_{32}(\mathbb R)$; $\omega^2=+1$\\
+\midrule
+Total & & & $20\pi$ & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent The phase of a rung is that of the step it initiates (Table~\ref{tab:order}). Bott periodicity:
+$\Cl(p,q+8)\cong\Cl(p,q)\otimes M_{16}(\mathbb R)$, and $\Cl(1,1)\cong M_2(\mathbb R)$, so
+$\Cl(1,9)\cong M_{32}(\mathbb R)$ of dimension $2^{10}=1024$; $\Cl(1,0)\cong\mathbb R^{\oplus2}$. $\Cl(1,8)$ has two
+inequivalent irreducible real modules, each of dimension 16. The volume element squares to $-1$ in $\Cl(1,7)$ and to
+$+1$ in $\Cl(1,8)$ and $\Cl(1,9)$ (checks E7--E9). Branchings: $248=(133,1)+(1,3)+(56,2)$ under
+$E_7\times SU(2)$ and $248=120+128$ under $\mathrm{Spin}(16)$ (E5).
+
+\emph{The Higgs coset.} $\dim E_7-\dim E_6=55$. The reading $m_H=v\cdot\frac{28}{55}-\frac{14\sqrt2}{100}$, with
+$28=\frac12\cdot56$, $14=\dim G_2$ and $100=(3+7)^2$, gives $125.150$\,GeV for $v=246.22$\,GeV \computed{E4},
+against $125.13\pm0.11$\,GeV \cite{pdg2026review}.
+
+\section{Fibre bundles, connections and holonomy}\label{app:bundles}
+\emph{Background for a companion note; not used in Sections~\ref{sec:intro}--\ref{sec:concl}.} Everything here is
+standard \cite{kobayashi1963foundations,nakahara2003geometry,baez1994gauge}.
+
+\subsection{Bundles and connections}
+Let $P\to M$ be a principal $U(1)$-bundle with local trivialisations on open sets $U_i$ and transition functions
+$g_{ij}:U_i\cap U_j\to U(1)$. A connection is given by real one-forms $A_i$ on $U_i$ with $A_j=A_i-i\,g_{ij}^{-1}dg_{ij}$
+on overlaps. A gauge transformation is a map $g:M\to U(1)$, acting by $A\mapsto A-i\,g^{-1}dg$; locally
+$g=e^{i\lambda}$ and $A\mapsto A+d\lambda$. The curvature $\Omega=dA$ is gauge invariant.
+
+\subsection{Parallel transport}
+For a piecewise smooth path $\gamma$ from $x'$ to $x$, $W_\gamma(x,x')=\exp\big(i\int_\gamma A\big)$ solves
+$\frac{d}{ds}W=iA(\dot\gamma)W$, $W(0)=1$. Because $U(1)$ is abelian no path ordering is needed; $W_\gamma$ still depends
+on $\gamma$ in general. Under $g=e^{i\lambda}$, $W_\gamma\mapsto e^{i\lambda(x)}W_\gamma e^{-i\lambda(x')}$. If $\Omega=0$ on a
+simply connected region, two paths with the same endpoints differ by a loop bounding a disc there, so $W$ depends only
+on the endpoints.
+
+\subsection{Holonomy and Stokes}
+For a loop $\gamma$ at $x$, $\operatorname{hol}(\gamma)=\exp(i\oint_\gamma A)$ is gauge invariant. For a compact oriented
+surface $S$ on which $A$ is smooth, $\oint_{\partial S}A=\int_S\Omega$.
+
+\subsection{Ambrose--Singer}
+The Lie algebra of the holonomy group at $x$ is spanned by the parallel transports to $x$ of the values of $\Omega$ at
+points reachable by horizontal curves \cite[Ch.~II]{kobayashi1963foundations}. For $U(1)$: the infinitesimal holonomy
+is determined by the curvature, but the discrete part is not; for a flat connection on a connected $M$ the holonomy
+group is the image of a homomorphism $\pi_1(M)\to U(1)$.
+
+\subsection{Worked example: the flux tube}
+On $M=\mathbb R^2\setminus\{0\}$ let $A=\frac{\Phi}{2\pi}\frac{x\,dy-y\,dx}{x^2+y^2}$. Since $d(x\,dy-y\,dx)=2\,dx\wedge dy$
+and $d(r^{-2})=-2r^{-4}(x\,dx+y\,dy)$, $dA=0$ for $r>0$ \computed{F1, F3}. On the circle $r=R$, $\oint A=\Phi$ \computed{F2},
+and $m$ turns give $\operatorname{hol}=e^{im\Phi}$. As a distribution on $\mathbb R^2$ the curvature is $\Phi$ times the
+unit point mass at the origin, matching the loop integral by Stokes. For $\Phi\in2\pi\mathbb Z$ the connection is gauge
+equivalent to $0$ through the $U(1)$-valued map $e^{i\Phi\vartheta/2\pi}$ ($\vartheta$ the polar angle), which is single
+valued although its logarithm is not.
+
+\subsection{Two paths}
+Let $\Psi_1,\Psi_2$ be $2\times2$ complex matrices carried to $x$ along two paths whose combined loop has $\oint A=\Delta$,
+and $N(\Psi)=\Psi\Psi^\dagger$. Then $N(\Psi_1+e^{i\Delta}\Psi_2)=N(\Psi_1)+N(\Psi_2)+e^{-i\Delta}\Psi_1\Psi_2^\dagger+e^{i\Delta}\Psi_2\Psi_1^\dagger$.
+For $\Psi_1=\Psi_2=\Psi$ this is $4\cos^2(\Delta/2)N(\Psi)$, so $\operatorname{tr}N$ scales by $4\cos^2(\Delta/2)$ and
+$\det N$ by $16\cos^4(\Delta/2)$ \computed{F4, F5}. For $\cos(\Delta/2)\ne0$ the ratio $2\sqrt{\det N}/\operatorname{tr}N$ is
+unchanged; at $\Delta\in\pi+2\pi\mathbb Z$, $N=0$ and the ratio is undefined.
+
+\subsection{Scope}
+Not established here: (i) for a non-abelian transport with holonomy in $SO^+(1,3)$ the line integral is path ordered and
+the Ambrose--Singer statement for it is not checked; (ii) the gauge field of the flux tube is a fixed background, not a
+solution of an equation of motion; (iii) the dynamics that would determine $A$ are deferred.
+
+\end{document}
