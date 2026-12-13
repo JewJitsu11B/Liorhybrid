@@ -15,7 +15,7 @@ from itertools import combinations, product
 
 import z3
 
-from zcommon import Tally, bval, conj, disj, distinct, find, finish, iff, imp, neg, prove, refute
+from zcommon import Tally, bval, conj, disj, distinct, find, finish, iff, imp, is_unsat, neg, prove, refute
 
 Mat = list[list[z3.BoolRef]]
 
@@ -166,10 +166,18 @@ def main() -> None:
                      find(t, f"control: Prop 2.13 even twist with K achievable, n={n}", [neg(par)] + sat) is not None]),
                 f"control: Prop 2.13 both parities occur, n={n}")
         coat_ok = 0
+        nonvac = 0
         for j in range(n):
-            coat_ok += refute(t, f"Prop 2.13 sum odd -> K minus {{{j}}} achievable, n={n}",
-                              [par, z3.ForAll(xb, neg(conj([sat[i] for i in range(n) if i != j])))])
-        t.check(coat_ok == n, f"Prop 2.13 n-lemma iff sum odd (from R1 and R2_j), n={n}")
+            rest = [sat[i] for i in range(n) if i != j]
+            q = z3.ForAll(xb, neg(conj(rest)))
+            assert isinstance(q, z3.QuantifierRef)
+            coat_ok += refute(t, f"Prop 2.13 sum odd -> K minus {{{j}}} achievable, n={n}", [par, q])
+            # non-vacuity of R2_j: q quantifies all n x-variables over a non-constant body, `rest` is exactly the
+            # n - 1 constraints other than sat_j, and for an odd twist they are jointly satisfiable but not with sat_j
+            nonvac += all([q.is_forall(), q.num_vars() == n, not z3.is_false(q.body()),
+                           not z3.is_true(q.body()), len(rest) == n - 1, all(not r.eq(sat[j]) for r in rest),
+                           is_unsat([par] + rest) is False, is_unsat([par] + rest + [sat[j]]) is True])
+        t.check(all([coat_ok == n, nonvac == n]), f"Prop 2.13 n-lemma iff sum odd (from R1 and R2_j), n={n}")
     # independent plain-Python enumeration, n <= 10
     for n in range(2, 11):
         X = list(product((0, 1), repeat=n))

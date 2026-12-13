@@ -17,7 +17,9 @@ Paper locations (docs/paper/nlemmas/src/paper.py):
                         {sigma_i, sigma_j} = 2 delta_ij, sigma_1 sigma_2 sigma_3 = i 1 (cl30Hom_pseudo), and the 8 Clifford
                         monomials are R-linearly independent in M_2(C) (Cl(3,0) = M_2(C), dimension 8).
 Negative controls: wrong signs (Lawson-Michelsohn convention, e-^2 = +1, e^_K commuting with e-_j, sigma_123 = -i),
-missing CAR term, and centrality in dimension 4.
+missing CAR term, and centrality in dimension 4; each one checks the exact nonzero residual of the wrong claim.
+Harness: cdbcommon.harness (Tally self-test, exit status of a failing run in a child process); the number of passing
+checks is pinned (EXPECTED_PASSES).
 Run: python3 cadabra_clifford.py (or through tools/bt_run.py).
 """
 from __future__ import annotations
@@ -27,12 +29,13 @@ import itertools
 import sympy
 
 import cadabra2 as cdb
-from cdbcommon import Tally, components, entry, exit_with, is_zero_form
+from cdbcommon import Tally, components, entry, exit_with, harness, is_zero_form, scalar
 
 __cdbkernel__: cdb.Kernel = cdb.create_scope()
 
 K: tuple[int, ...] = (1, 2, 3)
 Blade = tuple[int, ...]
+EXPECTED_PASSES: int = 194   # passing checks of a correct run; any other count is one more FAIL
 
 
 # ---------------------------------------------------------------- abstract gamma-matrix algebra
@@ -43,7 +46,6 @@ def new_gamma_scope(dim: int) -> None:
     cdb.Indices(cdb.Ex(names), cdb.Ex("name=vector, position=independent"))
     cdb.Integer(cdb.Ex(names), cdb.Ex(f"1..{dim}"))
     cdb.Metric(cdb.Ex(r"\eta_{i j}"), cdb.Ex(""))
-    cdb.KroneckerDelta(cdb.Ex(r"\delta{#}"), cdb.Ex(""))
     cdb.GammaMatrix(cdb.Ex(r"\Gamma{#}"), cdb.Ex(r"metric=\eta"))
 
 
@@ -62,19 +64,21 @@ def check_abstract_gamma(t: Tally) -> None:
         ac = gamma_reduce(r"\Gamma_{i} \Gamma_{j} + \Gamma_{j} \Gamma_{i} - 2 \eta_{i j}")
         t.check(is_zero_form(ac), f"7.3(a): Gamma_i Gamma_j + Gamma_j Gamma_i = 2 eta_ij (dim {dim}); got {ac.input_form()}")
         bad = gamma_reduce(r"\Gamma_{i} \Gamma_{j} + \Gamma_{j} \Gamma_{i} + 2 \eta_{i j}")
-        t.check(not is_zero_form(bad), f"negative control: the opposite sign -2 eta_ij must fail (dim {dim})")
+        t.check(bad.input_form() == r"4\eta_{i j}", f"negative control: the opposite sign -2 eta_ij leaves 4 eta_ij (dim {dim}); got {bad.input_form()}")
     new_gamma_scope(3)
     sq = gamma_reduce(r"\Gamma_{i j k} \Gamma_{i j k}")
     cdb.evaluate(sq, cdb.Ex(r"{\eta_{1 1} = 1, \eta_{2 2} = 1, \eta_{3 3} = 1}"), simplify=False)
-    val = components(sq).get((), sympy.Integer(0))
+    val = scalar(components(sq))
     # Gamma_{ijk} Gamma_{ijk} = 3! Gamma_123 Gamma_123 for orthonormal eta, so the value -6 means Gamma_123^2 = -1
-    t.check(val == -6, f"7.3(c): in Cl(3,0), Gamma_ijk Gamma_ijk = -6, i.e. e^_K^2 = -1; got {val}")
-    t.check(val != 6, "negative control: e^_K^2 = +1 must fail")
+    want = -6
+    t.check(val == want, f"7.3(c): in Cl(3,0), Gamma_ijk Gamma_ijk = -6, i.e. e^_K^2 = -1; got {val}")
+    t.check(val != -want, "negative control: e^_K^2 = +1 must fail")
     cen = gamma_reduce(r"\Gamma_{i j k} \Gamma_{l} - \Gamma_{l} \Gamma_{i j k}")
     t.check(is_zero_form(cen), f"7.3(c): Gamma_ijk commutes with Gamma_l in dimension 3 (central); got {cen.input_form()}")
     new_gamma_scope(4)
     cen4 = gamma_reduce(r"\Gamma_{i j k} \Gamma_{l} - \Gamma_{l} \Gamma_{i j k}")
-    t.check(not is_zero_form(cen4), "negative control: a rank-3 product is not central in dimension 4")
+    t.check(cen4.input_form() == r"2\Gamma_{i j k l}",
+            f"negative control: in dimension 4, [Gamma_ijk, Gamma_l] = 2 Gamma_ijkl is not zero; got {cen4.input_form()}")
 
 
 # ---------------------------------------------------------------- explicit 8 x 8 operators of Definition 7.1
@@ -123,7 +127,9 @@ def op(name: str, i: int, a: str, b: str) -> str:
         return f"Ca{i}_{{{a} {b}}}"
     if name == "eh":
         return f"(Cd{i}_{{{a} {b}}} + Ca{i}_{{{a} {b}}})"
-    return f"(Cd{i}_{{{a} {b}}} - Ca{i}_{{{a} {b}}})"
+    if name == "eb":
+        return f"(Cd{i}_{{{a} {b}}} - Ca{i}_{{{a} {b}}})"
+    raise ValueError(name)
 
 
 def prod(ops: list[tuple[str, int]], first: str = "A", last: str = "H") -> str:
@@ -164,26 +170,28 @@ def check_explicit(t: Tally) -> None:
         t.check(not ev(anticomm(("ca", i), ("ca", j))), f"7.2(a): {{c_{i}, c_{j}}} = 0")
         t.check(not ev(anticomm(("cd", i), ("cd", j))), f"7.2(a): {{c_{i}^dag, c_{j}^dag}} = 0")
         t.check(not ev(f"{anticomm(('ca', i), ('cd', j))} - {d} {ident}"), f"7.2(a): {{c_{i}, c_{j}^dag}} = [i = j]")
-    t.check(bool(ev(anticomm(("ca", 1), ("cd", 1)))), "negative control: {c_1, c_1^dag} = 0 must fail")
+    diag8 = {(k, k): sympy.Integer(1) for k in range(1, 9)}
+    t.check(ev(anticomm(("ca", 1), ("cd", 1))) == diag8, "negative control: {c_1, c_1^dag} = 0 must fail (it is the identity)")
     # 7.3(a): Cl(3,3) relations
     for i, j in itertools.product(K, K):
         d = 1 if i == j else 0
         t.check(not ev(f"{anticomm(('eh', i), ('eh', j))} - {2 * d} {ident}"), f"7.3(a): {{e^_{i}, e^_{j}}} = 2[i = j]")
         t.check(not ev(f"{anticomm(('eb', i), ('eb', j))} + {2 * d} {ident}"), f"7.3(a): {{e-_{i}, e-_{j}}} = -2[i = j]")
         t.check(not ev(anticomm(("eh", i), ("eb", j))), f"7.3(a): {{e^_{i}, e-_{j}}} = 0")
-    t.check(bool(ev(f"{prod([('eb', 1), ('eb', 1)])} - {ident}")), "negative control: e-_1^2 = +1 must fail")
+    t.check(ev(f"{prod([('eb', 1), ('eb', 1)])} - {ident}") == {(k, k): sympy.Integer(-2) for k in range(1, 9)},
+            "negative control: e-_1^2 = +1 must fail (residual -2)")
     # 7.2(b): support of e^_i is the bit flip
     for i in K:
         m = matrix_of(op("eh", i, "A", "H"))
-        flip_ok = all(
-            (abs(entry(m, r, c)) == 1) == (set(BLADES[r]) == set(BLADES[c]) ^ {i}) and entry(m, r, c) in (0, 1, -1)
-            for r in range(8) for c in range(8))
-        t.check(flip_ok, f"7.2(b): the support of e^_{i} is Z -> Z /\\ {{{i}}} with entries +-1")
+        t.check(all((entry(m, r, c) != 0) == (set(BLADES[r]) == set(BLADES[c]) ^ {i}) for r in range(8) for c in range(8)),
+                f"7.2(b): the support of e^_{i} is Z -> Z /\\ {{{i}}}")
+        t.check(all(entry(m, r, c) in (0, 1, -1) for r in range(8) for c in range(8)), f"7.2(b): the entries of e^_{i} are 0, +-1")
     # 7.2(d): nu_i = c_i^dag c_i idempotent and sum nu_i = N
     for i in K:
         nu = prod([("cd", i), ("ca", i)])
         t.check(not ev(f"{prod([('cd', i), ('ca', i), ('cd', i), ('ca', i)])} - {nu}"), f"7.2(d): nu_{i} is idempotent")
-        t.check(bool(ev(f"{nu} - {ident}")), f"negative control: nu_{i} is not the identity")
+        t.check(ev(f"{nu} - {ident}") == {(bidx(z), bidx(z)): -1 for z in BLADES if i not in z},
+                f"negative control: nu_{i} is not the identity (it misses the e_Z with {i} not in Z)")
     total = " + ".join(prod([("cd", i), ("ca", i)]) for i in K)
     t.check(not ev(f"{total} - Nop_{{A H}}"), "7.2(d): sum_i nu_i acts on e_Z as |Z| = N")
     # 7.3(b): c_i = (e^_i - e-_i)/2 ; span of left multiplication by Cl(3,0)
@@ -200,20 +208,21 @@ def check_explicit(t: Tally) -> None:
         for i in K:
             extra = sympy.Matrix.hstack(span, matrix_of(op(name, i, "A", "H")).reshape(64, 1))
             t.check(extra.rank() == 9, f"7.3(b): {'c' if name == 'ca' else 'c^dag'}_{i} is not in the Cl(3,0) span")
-    t.check(sympy.Matrix.hstack(span, matrix_of(op("eh", 1, "A", "H")).reshape(64, 1)).rank() == 8,
-            "negative control: e^_1 does lie in the Cl(3,0) span")
+    with_eh1 = sympy.Matrix.hstack(span, matrix_of(op("eh", 1, "A", "H")).reshape(64, 1))
+    t.check(with_eh1.shape == (64, 9), "negative control: e^_1 appended as a ninth column")
+    t.check(with_eh1.rank() == 8, "negative control: e^_1 does lie in the Cl(3,0) span")
     # 7.3(c) and the paragraph after it: the pseudoscalar e^_K
     ek = [("eh", 1), ("eh", 2), ("eh", 3)]
     t.check(not ev(f"{prod(ek + ek)} + {ident}"), "7.3(c): e^_K^2 = -1")
     for j in K:
         t.check(not ev(f"{prod(ek + [('eh', j)])} - {prod([('eh', j)] + ek)}"), f"7.3(c): e^_K commutes with e^_{j}")
         t.check(not ev(f"{prod(ek + [('eb', j)])} + {prod([('eb', j)] + ek)}"), f"after 7.3: e^_K anticommutes with e-_{j}")
-    t.check(bool(ev(f"{prod(ek + [('eb', 1)])} - {prod([('eb', 1)] + ek)}")), "negative control: e^_K commutes with e-_1 must fail")
+    t.check(matrix_of(f"{prod(ek + [('eb', 1)])} - {prod([('eb', 1)] + ek)}") == 2 * matrix_of(prod(ek + [('eb', 1)])),
+            "negative control: e^_K commutes with e-_1 must fail ([e^_K, e-_1] = 2 e^_K e-_1)")
     mk = matrix_of(prod(ek))
-    comp_ok = all(
-        (mk[r, c] != 0) == (set(BLADES[r]) == set(K) - set(BLADES[c])) and mk[r, c] in (0, 1, -1)
-        for r in range(8) for c in range(8))
-    t.check(comp_ok, "7.3(c): the support of e^_K is the complement Z -> K \\ Z, entries +-1")
+    t.check(all((entry(mk, r, c) != 0) == (set(BLADES[r]) == set(K) - set(BLADES[c])) for r in range(8) for c in range(8)),
+            "7.3(c): the support of e^_K is the complement Z -> K \\ Z")
+    t.check(all(entry(mk, r, c) in (0, 1, -1) for r in range(8) for c in range(8)), "7.3(c): the entries of e^_K are 0, +-1")
     # 7.5: the form 1/2{T, T'} on span(c_i, c_i^dag)
     basis = [("ca", i) for i in K] + [("cd", i) for i in K]
     vecs = sympy.Matrix.hstack(*[matrix_of(op(n, i, "A", "H")).reshape(64, 1) for n, i in basis])
@@ -229,15 +238,15 @@ def check_explicit(t: Tally) -> None:
     expected = sympy.Matrix(sympy.BlockMatrix([[sympy.zeros(3), half * sympy.eye(3)], [half * sympy.eye(3), sympy.zeros(3)]]))
     t.check(gram == expected, f"7.5: Gram matrix of 1/2{{,}} on (c, c^dag) is [[0, I/2], [I/2, 0]]; got {gram.tolist()}")
     ev_ = gram.eigenvals()
-    sig = (sum(m for e, m in ev_.items() if e > 0), sum(m for e, m in ev_.items() if e < 0))
-    t.check(sig == (3, 3) and gram.det() != 0, f"7.5: the form is nondegenerate with signature (3, 3); got {sig}")
+    t.check(ev_ == {half: 3, -half: 3}, f"7.5: the form has eigenvalues +-1/2 (three each), so signature (3, 3); got {ev_}")
+    t.check(gram.det() == -sympy.Rational(1, 64), f"7.5: the form is nondegenerate, det = -1/64; got {gram.det()}")
     eb_basis = [("eh", i) for i in K] + [("eb", i) for i in K]
     gram2 = sympy.zeros(6, 6)
     for r, x in enumerate(eb_basis):
         for c, y in enumerate(eb_basis):
             gram2[r, c] = matrix_of(f"1/2 {prod([x, y])} + 1/2 {prod([y, x])}")[0, 0]
     t.check(gram2 == sympy.diag(1, 1, 1, -1, -1, -1), "7.5: e^_i, e-_i are orthogonal with squares +1, -1")
-    t.check(gram2 != sympy.eye(6), "negative control: the form is not positive definite")
+    t.check(gram2.trace() == 0, "negative control: the form is not positive definite (trace 0 in an orthogonal basis)")
 
 
 # ---------------------------------------------------------------- Pauli matrices: the Physlib Cl(3,0) bridge
@@ -248,6 +257,11 @@ PAULI: str = "{" + ", ".join([
 ]) + "}"
 
 
+# the same matrices, as sympy matrices, for the independent product check
+SIGMA: list[sympy.Matrix] = [sympy.Matrix([[0, 1], [1, 0]]), sympy.Matrix([[0, -sympy.I], [sympy.I, 0]]),
+                             sympy.Matrix([[1, 0], [0, -1]])]
+
+
 def new_pauli_scope() -> None:
     global __cdbkernel__
     __cdbkernel__ = cdb.create_scope()
@@ -255,7 +269,7 @@ def new_pauli_scope() -> None:
     cdb.Indices(cdb.Ex(names), cdb.Ex("name=spinor, position=independent"))
     cdb.Integer(cdb.Ex(names), cdb.Ex("1..2"))
     cdb.KroneckerDelta(cdb.Ex(r"\delta{#}"), cdb.Ex(""))
-    cdb.ImaginaryI(cdb.Ex("I"), cdb.Ex(""))
+    # no ImaginaryI property: with simplify=False Cadabra keeps I symbolic, and components() reads it as sympy.I
 
 
 def pev(s: str) -> dict[tuple[int, ...], sympy.Expr]:
@@ -268,12 +282,15 @@ def check_pauli(t: Tally) -> None:
     new_pauli_scope()
     for i, j in itertools.product(K, K):
         d = 2 if i == j else 0
-        res = pev(rf"S{i}_{{A B}} S{j}_{{B C}} + S{j}_{{A B}} S{i}_{{B C}} - {d} \delta_{{A C}}")
-        t.check(not res, f"Physlib Cl(3,0): {{sigma_{i}, sigma_{j}}} = 2 delta_ij; residual {res}")
-    t.check(bool(pev(r"S1_{A B} S1_{B C} + \delta_{A C}")), "negative control: sigma_1^2 = -1 (Lawson-Michelsohn sign) must fail")
+        res: dict[tuple[int, ...], sympy.Expr] = pev(rf"S{i}_{{A B}} S{j}_{{B C}} + S{j}_{{A B}} S{i}_{{B C}} - {d} \delta_{{A C}}")
+        t.check(res == {}, f"Physlib Cl(3,0): {{sigma_{i}, sigma_{j}}} = 2 delta_ij; residual {res}")
+    two, two_i = sympy.Integer(2), 2 * sympy.I
+    t.check(pev(r"S1_{A B} S1_{B C} + \delta_{A C}") == {(1, 1): two, (2, 2): two},
+            "negative control: sigma_1^2 = -1 (Lawson-Michelsohn sign) must fail (residual 2)")
     triple = r"S1_{A B} S2_{B C} S3_{C D}"
-    t.check(not pev(rf"{triple} - I \delta_{{A D}}"), "Physlib Cl(3,0): sigma_1 sigma_2 sigma_3 = i 1 (cl30Hom_pseudo)")
-    t.check(bool(pev(rf"{triple} + I \delta_{{A D}}")), "negative control: sigma_1 sigma_2 sigma_3 = -i 1 must fail")
+    t.check(pev(rf"{triple} - I \delta_{{A D}}") == {}, "Physlib Cl(3,0): sigma_1 sigma_2 sigma_3 = i 1 (cl30Hom_pseudo)")
+    t.check(pev(rf"{triple} + I \delta_{{A D}}") == {(1, 1): two_i, (2, 2): two_i},
+            "negative control: sigma_1 sigma_2 sigma_3 = -i 1 must fail (residual 2i)")
     t.check(not pev(r"S1_{A B} S2_{B C} S3_{C D} S1_{D E} S2_{E F} S3_{F G} + \delta_{A G}"),
             "Physlib Cl(3,0): (sigma_1 sigma_2 sigma_3)^2 = -1")
     for j in K:
@@ -288,17 +305,25 @@ def check_pauli(t: Tally) -> None:
             expr = " ".join(f"S{v}_{{{names[q]} {names[q + 1]}}}" for q, v in enumerate(sub)) if sub else r"\delta_{A B}"
             comps = pev(expr)
             entries = [comps.get((r, c), sympy.Integer(0)) for r in (1, 2) for c in (1, 2)]
-            t.check(all(e in (0, 1, -1, sympy.I, -sympy.I) for e in entries) and any(e != 0 for e in entries),
-                    f"sigma_{sub} is a nonzero matrix with entries in {{0, +-1, +-i}}")
+            direct = sympy.eye(2)
+            for v in sub:
+                direct = direct * SIGMA[v - 1]
+            t.check(entries == [entry(direct, r, c) for r in range(2) for c in range(2)],
+                    f"sigma_{sub} from Cadabra equals the product of the Pauli matrices; got {entries}")
             cols.append(sympy.Matrix([part for e in entries for part in (sympy.re(e), sympy.im(e))]))
+    t.check(len(cols) == 8, f"Physlib Cl(3,0): 8 monomials sigma_S, S a subset of K; got {len(cols)}")
     real_span = sympy.Matrix.hstack(*cols)
     t.check(real_span.rank() == 8, f"Physlib Cl(3,0): the 8 monomials span M_2(C) over R (rank {real_span.rank()})")
-    t.check(sympy.Matrix.hstack(*cols[:4]).rank() == 4 and sympy.Matrix.hstack(*cols[:4], cols[0] * 2).rank() == 4,
-            "negative control: a repeated monomial adds no dimension")
+    first4 = sympy.Matrix.hstack(*cols[:4])
+    t.check(first4.rank() == 4, "Physlib Cl(3,0): 1, sigma_1, sigma_2, sigma_3 are R-independent")
+    repeated = sympy.Matrix.hstack(*cols[:4], cols[0] * 2)
+    t.check(repeated.shape == (8, 5), "negative control: a fifth column, twice the monomial 1")
+    t.check(repeated.rank() == 4, "negative control: a repeated monomial adds no dimension")
 
 
 def main() -> None:
-    t = Tally("cadabra_clifford")
+    t = Tally("cadabra_clifford", EXPECTED_PASSES)
+    harness(t)
     check_abstract_gamma(t)
     check_explicit(t)
     check_pauli(t)

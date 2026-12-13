@@ -13,6 +13,10 @@ Paper locations (docs/paper/nlemmas/src/paper.py):
   Prop. C.4(c) and the     on N_c^{(x)3}: exchange constraints on two distinct transpositions are compatible iff both are
   paragraph after it       symmetric, or both antisymmetric and N_c >= 3; (12)- and (23)-antisymmetry force total antisymmetry.
 Negative controls: wrong constants and wrong signs must be reported as not holding.
+The component checks (det, C.5) run in scopes without the EpsilonTensor property, so the explicit eps component rules are
+what Cadabra uses (with the property declared, `evaluate` generates the components itself and ignores the rules).
+Harness: cdbcommon.harness (Tally self-test, exit status of a failing run in a child process); the number of passing
+checks is pinned (EXPECTED_PASSES).
 Run: python3 cadabra_epsilon.py (or through tools/bt_run.py).
 """
 from __future__ import annotations
@@ -23,22 +27,24 @@ import math
 import sympy
 
 import cadabra2 as cdb
-from cdbcommon import Tally, components, det, exit_with, is_zero_form
+from cdbcommon import Tally, components, det, exit_with, harness, is_zero_form, scalar
 
 __cdbkernel__: cdb.Kernel = cdb.create_scope()
 
+EXPECTED_PASSES: int = 183   # passing checks of a correct run; any other count is one more FAIL
 LETTERS: list[str] = ["a", "b", "c", "d", "e", "f", "g", "h", "p", "q", "r", "s"]
 
 
-def new_scope(dim: int, position: str) -> None:
-    """Fresh Cadabra kernel with index names a..s ranging over 1..dim."""
+def new_scope(dim: int, position: str, eps_property: bool = True) -> None:
+    """Fresh Cadabra kernel with index names a..s ranging over 1..dim; delta and (if `eps_property`) eps declared."""
     global __cdbkernel__
     __cdbkernel__ = cdb.create_scope()
     idx = cdb.Ex("{" + ",".join(LETTERS) + "}")
     cdb.Indices(idx, cdb.Ex(f"name=colour, position={position}"))
     cdb.Integer(cdb.Ex("{" + ",".join(LETTERS) + "}"), cdb.Ex(f"1..{dim}"))
     cdb.KroneckerDelta(cdb.Ex(r"\delta{#}"), cdb.Ex(""))
-    cdb.EpsilonTensor(cdb.Ex(r"\epsilon{#}"), cdb.Ex(r"delta=\delta"))
+    if eps_property:
+        cdb.EpsilonTensor(cdb.Ex(r"\epsilon{#}"), cdb.Ex(r"delta=\delta"))
 
 
 def eps_pipeline(s: str) -> cdb.Ex:
@@ -111,7 +117,7 @@ def check_abstract(t: Tally) -> None:
         full = eps_pipeline(rf"\epsilon^{{{idx(lo)}}} \epsilon_{{{idx(lo)}}} - {nf}")
         t.check(is_zero_form(full), f"C.2: eps.eps = {n}! (N = {n}); got {full.input_form()}")
         bad = eps_pipeline(rf"\epsilon^{{{idx(lo)}}} \epsilon_{{{idx(lo)}}} - {nf + 1}")
-        t.check(not is_zero_form(bad), f"negative control: eps.eps = {n}! + 1 must fail (N = {n})")
+        t.check(bad.input_form() == "-1", f"negative control: eps.eps = {n}! + 1 must fail, residual -1 (N = {n}); got {bad.input_form()}")
         part = eps_pipeline(rf"\epsilon^{{{idx(lo)}}} \epsilon_{{{up[0]} {idx(lo[1:])}}} - {math.factorial(n - 1)} \delta^{{{lo[0]}}}_{{{up[0]}}}")
         t.check(is_zero_form(part), f"eps^(a c..) eps_(b c..) = (N-1)! delta (N = {n}); got {part.input_form()}")
         # (ii) antisymmetry under every permutation, via the canonicaliser
@@ -178,7 +184,9 @@ def check_invariants(t: Tally) -> None:
         t.check(len(ns) == 1, f"C.2(c): invariants of torus + signed permutations have dimension 1 (N = {n}); got {len(ns)}")
         if len(ns) == 1:
             v = ns[0]
-            t.check(sympy.Matrix.hstack(v, eps_vec).rank() == 1, f"C.2(c): the invariant line is spanned by eps (N = {n})")
+            k0 = keys.index(tuple(range(n)))  # eps_{1 2 .. N} = 1
+            t.check(v[k0] != 0, f"C.2(c): the invariant vector has a nonzero eps_(1..N) component (N = {n})")
+            t.check(v == v[k0] * eps_vec, f"C.2(c): the invariant line is spanned by eps (N = {n})")
         # negative control: with unsigned permutation matrices (det = -1 for odd pi, not in SU(N)) eps is not invariant
         ns_u = invariant_space(n, signed=False)
         spanned = len(ns_u) > 0 and sympy.Matrix.hstack(*ns_u, eps_vec).rank() == len(ns_u)
@@ -188,7 +196,7 @@ def check_invariants(t: Tally) -> None:
 # ---------------------------------------------------------------- eps M^N = det M eps
 def check_det(t: Tally) -> None:
     for n in (2, 3, 4):
-        new_scope(n, "independent")
+        new_scope(n, "independent", eps_property=False)
         lo, up = LETTERS[:n], LETTERS[n:2 * n]
         m = sym_matrix("m", n, n)
         det_m = cadabra_str(det(m))
@@ -204,30 +212,31 @@ def check_det(t: Tally) -> None:
 
 # ---------------------------------------------------------------- Proposition C.5(b), (c)
 def check_c5(t: Tally) -> None:
-    new_scope(3, "independent")
+    new_scope(3, "independent", eps_property=False)
     psi = sym_matrix("x", 3, 3)
     rules = rule_set(eps_rules(3) + matrix_rules("P", "x", 3, 3))
     leib = evaluated(r"\epsilon_{a b c} P_{a 1} P_{b 2} P_{c 3}", rules)
-    t.check(sympy.expand(leib.get((), sympy.Integer(0)) - det(psi)) == 0, "C.5(b): Leibniz det Psi = eps_ijk Psi_i1 Psi_j2 Psi_k3")
-    t.check(sympy.expand(leib.get((), sympy.Integer(0)) + det(psi)) != 0, "negative control: det Psi = -eps.Psi^3 must fail")
+    t.check(sympy.expand(scalar(leib) - det(psi)) == 0, "C.5(b): Leibniz det Psi = eps_ijk Psi_i1 Psi_j2 Psi_k3")
+    t.check(sympy.expand(scalar(leib) + det(psi)) == sympy.expand(2 * det(psi)),
+            "negative control: det Psi = -eps.Psi^3 must fail (residual 2 det Psi)")
     # the normalised singlet: <eps^|eps^> = 1 and <eps^|Psi.1 Psi.2 Psi.3> = det Psi / sqrt 6 (eps^ = eps/sqrt 6 is real)
     norm = evaluated(r"1/6 \epsilon_{a b c} \epsilon_{a b c}", rules)
-    t.check(norm.get(()) == 1, f"C.5(b) / after C.2: <eps^|eps^> = 1; got {norm}")
-    amp = leib.get((), sympy.Integer(0)) / sympy.sqrt(6)
+    t.check(scalar(norm) == 1, f"C.5(b) / after C.2: <eps^|eps^> = 1; got {norm}")
+    amp = scalar(leib) / sympy.sqrt(6)
     t.check(sympy.expand(6 * amp**2 - det(psi) ** 2) == 0, "C.5(b): 6 <eps^|Psi..>^2 = (det Psi)^2 (real Psi; |.|^2 analogue)")
     # (c) Cauchy-Binet in index form, ell = 4 and 5: (1/6) eps eps (Psi B)(Psi B)(Psi B) = sum_C det Psi_C det B_C
     for ell in (4, 5):
-        new_scope(3, "independent")
+        new_scope(3, "independent", eps_property=False)
         cdb.Indices(cdb.Ex("{i,j,k}"), cdb.Ex("name=column, position=independent"))
         cdb.Integer(cdb.Ex("{i,j,k}"), cdb.Ex(f"1..{ell}"))
         ps, bs = sym_matrix("x", 3, ell), sym_matrix("y", ell, 3)
         rules = rule_set(eps_rules(3) + matrix_rules("P", "x", 3, ell) + matrix_rules("B", "y", ell, 3))
         cb = evaluated(r"1/6 \epsilon_{a b c} \epsilon_{d e f} P_{a i} B_{i d} P_{b j} B_{j e} P_{c k} B_{k f}", rules)
-        val = cb.get((), sympy.Integer(0))
+        val = scalar(cb)
         minors = sum((det(ps.extract([0, 1, 2], list(cs))) * det(bs.extract(list(cs), [0, 1, 2])) for cs in itertools.combinations(range(ell), 3)), sympy.Integer(0))
         t.check(sympy.expand(val - minors) == 0, f"C.5(c): Cauchy-Binet in eps form (ell = {ell})")
         t.check(sympy.expand(val - det(ps * bs)) == 0, f"C.5(c): (1/6) eps eps (Psi B)^3 = det(Psi B) (ell = {ell})")
-        t.check(sympy.expand(val - minors - 1) != 0, f"negative control: Cauchy-Binet + 1 must fail (ell = {ell})")
+        t.check(sympy.expand(val - minors - 1) == -1, f"negative control: Cauchy-Binet + 1 must fail, residual -1 (ell = {ell})")
 
 
 # ---------------------------------------------------------------- Proposition C.4(c)
@@ -268,18 +277,21 @@ def check_c4(t: Tally) -> None:
                 d = common_dim(nc, [(ta, sa), (tb, sb)])
                 expect = math.comb(nc + 2, 3) if sa == sb == 1 else (math.comb(nc, 3) if sa == sb == -1 else 0)
                 compatible = sa == sb and (sa == 1 or nc >= 3)
-                t.check(d == expect and (d > 0) == compatible,
+                t.check(d == expect,
                         f"C.4(c): N_c = {nc}, transpositions {ta},{tb}, signs {sa},{sb}: common space dim {d}, expected {expect}")
+                t.check((d > 0) == compatible,
+                        f"C.4(c): N_c = {nc}, transpositions {ta},{tb}, signs {sa},{sb} compatible iff equal signs, and N_c >= 3 if both -1")
     # the example after C.4 on 3 (x) 3 (x) 3: c12, c23 antisymmetric, c13 symmetric
     t.check(common_dim(3, [(t12, -1), (t23, -1)]) == 1, "after C.4: {c12, c23} achievable (the singlet line)")
     t.check(common_dim(3, [(t12, -1), (t23, -1), (t13, 1)]) == 0, "after C.4: {c12, c23, c13} not achievable")
     t.check(common_dim(3, [(t12, -1), (t13, 1)]) == 0, "after C.4: c12 and c13 conflict")
     t.check(common_dim(3, [(t23, -1), (t13, 1)]) == 0, "after C.4: c23 and c13 conflict")
-    t.check(common_dim(3, [(t12, -1), (t13, -1)]) != 0, "negative control: c12, c13 both antisymmetric are compatible on 3^(x)3")
+    t.check(common_dim(3, [(t12, -1), (t13, -1)]) == 1, "negative control: c12, c13 both antisymmetric are compatible on 3^(x)3 (the singlet line)")
 
 
 def main() -> None:
-    t = Tally("cadabra_epsilon")
+    t = Tally("cadabra_epsilon", EXPECTED_PASSES)
+    harness(t)
     check_abstract(t)
     check_invariants(t)
     check_det(t)

@@ -168,7 +168,14 @@ def main() -> None:
                         f"Ex 2.17 python coatom {j + 1}, n={n}")
             pj = pacc217(n, Fr(j + 1))  # the proof's witness: the point j lies only in the j-th complement
             zj = [z3.is_true(z3.simplify(e)) for e in acc217(n, Q(j + 1, 1))]
-            t.check(all([zj == pj, all(pj[i] for i in range(n) if i != j), not pj[j]]),
+            # the endpoints j + 1 -/+ 3/5 (8/5 for Acc_1, n - 3/5 for Acc_n) are pinned: closed, and the two
+            # encodings agree there
+            bnd = [Fr(5 * (j + 1) - 3, 5), Fr(5 * (j + 1) + 3, 5)]
+            zb = [[z3.is_true(z3.simplify(e)) for e in acc217(n, Q(v.numerator, v.denominator))] for v in bnd]
+            pb = [pacc217(n, v) for v in bnd]
+            mid_closed = pb[0][j] and pb[1][j] if 0 < j < n - 1 else True
+            closed = all([pacc217(n, Fr(8, 5))[0], pacc217(n, Fr(5 * n - 3, 5))[n - 1], mid_closed])
+            t.check(all([zj == pj, all(pj[i] for i in range(n) if i != j), not pj[j], zb == pb, closed]),
                     f"Ex 2.17 proof witness {j + 1}, n={n} (Z3 and Python encodings agree on it)")
         # each Acc_i is a union of at most two intervals (by construction); 1 < k < n gives exactly two
     finish(t, 871)
