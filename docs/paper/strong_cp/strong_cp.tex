@@ -8,7 +8,8 @@
 \usepackage{booktabs,tabularx,array}
 \usepackage{cite}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
-  pdftitle={Strong CP as a Property of the Algebraic Medium},pdfauthor={Sam Leizerman}]{hyperref}
+  pdftitle={Strong CP as a Property of the Algebraic Medium},pdfauthor={Sam Leizerman},
+  pdfkeywords={Lean 4, Mathlib, SymPy, NumPy, mpmath, PDG API, strong CP, exceptional Lie algebras, Clifford algebras}]{hyperref}
 
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -46,7 +47,10 @@ $\tbar=0$ from the Ordering of the Exceptional Chain}
 \author{Sam Leizerman}
 \address{LIOR Research Initiative}
 \email{samleizerman@outlook.com}
-\thanks{ORCID: 0009-0000-0133-2291. Draft, \today. Version~17; supersedes version~16.1.}
+\dedicatory{\upshape LIOR Research Initiative\\
+Email: \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com}\quad
+ORCID: \href{https://orcid.org/0009-0000-0133-2291}{0009-0000-0133-2291}}
+\thanks{Draft, \today. Version~17; supersedes version~16.1.}
 
 \begin{abstract}
 Let the medium be the ordered chain $G_2\subset F_4\subset E_6\subset E_7\subset E_8$, continued through
@@ -57,8 +61,14 @@ the chain are forced, $G_2\subset F_4^{(-20)}\subset E_6^{(-14)}\subset E_7^{(-5
 $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$, with the second summand a real Weyl spinor of $\Cl(8,8)$ acting
 on $\Cl(1,7)$, is a Lie algebra isomorphic to $E_8^{(8)}$; that the $\theta$-term is the dual contraction; that, under five stated premises on the order and
 values of the medium, $\tQCD=0$ and $\arg\det(M_uM_d)=0$, so $\tbar=0$, while the commutator invariant carrying
-the CKM phase is untouched. The mass-sector statements are type-checked in Lean~4, the algebraic and
-numerical statements are checked by two scripts, and the premises are stated as premises.
+the CKM phase is untouched. The characters and phases of the chain, $20\pi$ in total, are forced by the same real forms through Bott
+periodicity, Weyl chirality and Majorana reality. The mass-sector and colour statements are type-checked in Lean~4,
+the algebraic and numerical statements are checked by three scripts, and the premises are stated as premises.
+
+\smallskip
+\noindent\textbf{Verification tools.} Lean~4 (v4.35.0) with Mathlib; Python~3.13 with SymPy~1.14, NumPy~2.5 and
+mpmath~1.3; exact integer and rational arithmetic on root systems, Cartan matrices and Clifford algebras; PDG
+Python API (edition 2026) for data inputs; Crossref for reference metadata.
 \end{abstract}
 
 \maketitle
@@ -368,7 +378,9 @@ $\Cl(1,8)\to\Cl(1,9)$, which supplies $\omega$ and $\varepsilon$); otherwise \em
 $\mathfrak p$ of the real form of $X$ (for $E_8\times E_8$, of each factor) is a Weyl spinor of its maximal compact
 subalgebra, and \emph{tensor} if it is not. The \emph{phase} of a step is $\pi$, $2\pi$ or $4\pi$ for the characters
 Hodge, tensor, spinor: an orientation is a sign $e^{i\pi}=-1$, a tensor returns to itself after a rotation by $2\pi$,
-and a spinor only after $4\pi$, since $\mathrm{Spin}(n)\to SO(n)$ is a double cover.
+and a spinor only after $4\pi$, since $\mathrm{Spin}(n)\to SO(n)$ is a double cover and the rotation by $2\pi$ acts on
+spinors as $-1$ \cite[Ch.~I]{lawson1989spin}. The tensor and spinor periods are standard; the identification of the
+orientation sign with the phase $\pi$ is the one used here.
 \end{definition}
 
 \begin{proposition}[The windings are forced]\label{prop:windings}
