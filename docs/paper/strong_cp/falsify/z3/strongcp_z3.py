@@ -145,8 +145,10 @@ def main() -> None:
     check(s8 == {(8, 0, 0), (1, 1, 0)} and {y + 4 * z for _, y, z in s8} == {0, 1}, f"Z2 8-dim complements: {sorted(s8)}, indices {{0, 1}}")
     # ---------------------------------------------------------------- Z3: Dynkin index equation
     i, cc, j = ints("i c j")
+    dom_ic = [disj([B(i == 0), B(i == 1), B(i == 2), B(i == 4)]), disj([B(cc == 0), B(cc == 1)])]
+    assert solutions(dom_ic, [i, cc]) == {(x_, y_) for x_ in (0, 1, 2, 4) for y_ in (0, 1)}
     prove("Z3 32 i - c = 30 j (i in {0,1,2,4}, c in {0,1}, j >= 0) forces i = c = j = 0",
-          [disj([B(i == 0), B(i == 1), B(i == 2), B(i == 4)]), disj([B(cc == 0), B(cc == 1)]), B(j >= 0), B(32 * i - cc == 30 * j)],
+          dom_ic + [B(j >= 0), B(32 * i - cc == 30 * j)],
           conj([B(i == 0), B(cc == 0), B(j == 0)]), sols=([i, cc, j], {(0, 0, 0)}))
     # also with every index the 16-dim reps allow and the complement's: the same equation over the solution sets
     allowed = [(32 * (y + 4 * z), y2 + 4 * z2) for _, y, z in s16 for _, y2, z2 in s8]
@@ -165,8 +167,8 @@ def main() -> None:
         return disj([conj([B(n >= 1), B(A(n * n) + A(2 * n) == dim)]), conj([B(n >= 2), B(A(2 * n * n) + n == dim)]),
                      conj([B(n >= 4), B(A(2 * n * n) - n == dim)])])
 
-    prove("Z4 no A_n, B_n, C_n, D_n (n <= 400) has dimension 124", [B(n <= 400)], B(z3.Not(fam(124))))
-    prove("Z4 no A_n, B_n, C_n, D_n (n <= 400) has dimension 248", [B(n <= 400)], B(z3.Not(fam(248))))
+    for dim in (124, 248):
+        prove(f"Z4 no A_n, B_n, C_n, D_n (n <= 400) has dimension {dim}", [B(n <= 400)], B(z3.Not(fam(dim))))
     exc = {t.lower(): _w.minimal[t][2] for t in ("G2", "F4", "E6", "E7", "E8")}   # from the Cartan matrices
     classical = {d for d in range(1, 61) if sat([B(n <= 400), fam(d)])}
     check(124 not in exc.values() and [k for k, v in exc.items() if v == 248] == ["e8"]
@@ -207,7 +209,7 @@ def main() -> None:
                 out.append(B(A(z3.Sum(*terms)) == 0) if terms else B(z3.BoolVal(True)))
         return out
     claims = contractions(g)
-    assert len(claims) == 6 * 16
+    assert len(claims) == 6 * 16 and len({c.sexpr() for c in claims if not z3.is_true(c)}) == 12   # 12 distinct sums
     prove("Z6 every contraction of eps with a symmetric g (all slot pairs, all free indices) vanishes", [], conj(claims),
           control=conj(contractions(bf)))
     # ---------------------------------------------------------------- Z7: characters and phases

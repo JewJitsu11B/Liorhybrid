@@ -11,3 +11,11 @@ strongcp_cadabra.py 106 only the sign of sgn is read (sgn > 0), and 2 has the si
 strongcp_cadabra.py 107 the characters of "txyz" are distinct, so rindex = index; with "XXtxyzXX" every index shifts by 2 and only their order is used
 strongcp_cadabra.py 108 u = 4 has no v > u in range(4): the extra iteration does nothing
 strongcp_cadabra.py 109 range(u+1) counts the pairs v <= u instead of v > u; v = u never counts, so the count is the number of non-inversions, 6 - inversions, which has the parity of the inversions
+strongcp_pint.py 37 the jaxtyping dimension names "XX3 3XX" are symbolic; the array passed is 3 x 3 either way
+strongcp_pint.py 91 astype(None) gives float64; V @ Dd @ V^dag is complex either way (V is complex), with the same values
+strongcp_pint.py 93 astype(None) gives float64 for the real diagonal Mu; every product with Md is complex either way, with the same values
+strongcp_pint.py 118 z0 = 0.0450192...: rounded to 3 or 4 decimals it equals 0.045 (0.0450)
+strongcp_pint.py 121 the rejection is dimensional: v (GeV) minus a bare number is rejected whatever the numbers are, so every numeric mutant of the lambda is rejected too
+strongcp_pint.py 125 U6 is the identity A_theta (2 pi R) = Phi, which holds for every flux Phi and radius R
+strongcp_pint.py 79 the entries are complex (they contain e = exp(i d)), so NumPy infers dtype complex without the argument
+killing_exact.py 134 sa, s, sb are signs (+1 or -1), so s / sb = s * sb; the float value 1.0 or -1.0 compares equal to the integer sign wherever it is used
