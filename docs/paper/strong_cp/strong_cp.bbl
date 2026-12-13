@@ -105,4 +105,40 @@ K.~S. Babu and R.~N. Mohapatra, ``Solution to the strong {CP} problem without
 R.~Kuchimanchi, ``Parity solves the strong {CP} problem,'' arXiv:2506.01911,
   2025.
 
+\bibitem{mohr2025codata}
+\BIBentryALTinterwordspacing
+P.~J. Mohr, D.~B. Newell, B.~N. Taylor, and E.~Tiesinga, ``{CODATA} recommended
+  values of the fundamental physical constants: 2022,'' \emph{Rev. Mod. Phys.},
+  vol.~97, no.~2, p. 025002, 2025. [Online]. Available:
+  \url{https://doi.org/10.1103/RevModPhys.97.025002}
+\BIBentrySTDinterwordspacing
+
+\bibitem{pdg2024review}
+\BIBentryALTinterwordspacing
+S.~Navas \emph{et~al.}, ``Review of particle physics,'' \emph{Phys. Rev. D},
+  vol. 110, no.~3, p. 030001, 2024. [Online]. Available:
+  \url{https://doi.org/10.1103/PhysRevD.110.030001}
+\BIBentrySTDinterwordspacing
+
+\bibitem{slansky1981group}
+\BIBentryALTinterwordspacing
+R.~Slansky, ``Group theory for unified model building,'' \emph{Phys. Rep.},
+  vol.~79, no.~1, pp. 1--128, 1981. [Online]. Available:
+  \url{https://doi.org/10.1016/0370-1573(81)90092-2}
+\BIBentrySTDinterwordspacing
+
+\bibitem{kobayashi1963foundations}
+S.~Kobayashi and K.~Nomizu, \emph{Foundations of Differential Geometry}.\hskip
+  1em plus 0.5em minus 0.4em\relax New York, NY, USA: Interscience (Wiley),
+  1963, vol.~I.
+
+\bibitem{nakahara2003geometry}
+M.~Nakahara, \emph{Geometry, Topology and Physics}, 2nd~ed.\hskip 1em plus
+  0.5em minus 0.4em\relax Bristol, U.K.: Institute of Physics Publishing, 2003.
+
+\bibitem{baez1994gauge}
+J.~Baez and J.~P. Muniain, \emph{Gauge Fields, Knots and Gravity}, ser. Series
+  on Knots and Everything.\hskip 1em plus 0.5em minus 0.4em\relax Singapore:
+  World Scientific, 1994, vol.~4.
+
 \end{thebibliography}

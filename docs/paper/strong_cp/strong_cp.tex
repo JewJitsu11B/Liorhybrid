@@ -748,7 +748,7 @@ SageMath & root counts, dimensions, minimal representations, Frobenius--Schur in
 Cadabra2 & Lemma~\ref{lem:dual} ($\varepsilon$ and totally antisymmetric tensors against symmetric $g$, canonicaliser); Lemma~\ref{lem:contractions} (both contractions, both $\varepsilon$ conventions, $\mathrm{Alt}(FF)$) & PASS 7 / FAIL 0 (T1--T7)\\
 Pint & Theorem~\ref{thm:mass}, Lemma~\ref{lem:ckm}, Example~\ref{ex:data} (GeV, GeV$^6$), App.~\ref{app:sheet} (dimensionless), $m_H$, App.~\ref{app:bundles} (flux) & PASS 6 / FAIL 0 (U1--U6); finding: unit of the $m_H$ constant, now stated\\
 CrossHair & PEP~316 contracts on \texttt{verdict}, \texttt{cl0}, \texttt{spin\_reality}, \texttt{admissible}, \texttt{su2}, \texttt{u1}, \texttt{ip}, \texttt{split} (windings); \texttt{blade\_mul}, \texttt{anti} (checks). The four CrossHair does not confirm are evaluated on every input of their finite domains by \texttt{falsify/crosshair/strongcp\_contracts.py}: all $256^2$ blade pairs of $\Cl(1,7)$, all 69\,904 pairs of Pauli strings of length 1--4, all $240^2$ pairs of $E_8$ roots, and $E_8,E_7,E_6,F_4$ & 11 contract clauses confirmed over all paths; 9 not confirmed and no counterexample; PASS 4 / FAIL 0 (X1--X4), 0 violations\\
-mutmut & mutmut's operators on the whole module of every script (module-level code included), \texttt{tools/mutate.py}; all mutants of the fast scripts, seeded samples of the slow ones; Table~\ref{tab:mutation} & MUTMUT_RESULT\\
+mutmut & mutmut's operators on the whole module of every script (module-level code included), \texttt{tools/mutate.py}; all mutants of the fast scripts, seeded samples of the slow ones; Table~\ref{tab:mutation} & 5845 mutants, 82.9\% killed (90.7\% with output changes); every silent survivor classified or justified\\
 \bottomrule
 \end{tabularx}
 \caption{The test battery.}\label{tab:battery}
@@ -770,10 +770,22 @@ vacuously, the check was strengthened and the script mutated again (Table~\ref{t
 \toprule
 Script & Mutants & Killed & Output & Silent & Score\\
 \midrule
-MUTATION_ROWS
+\texttt{strong\_cp\_windings.py} & 1324 & 1128 & 115 & 81 & 85.2\%\\
+\texttt{strong\_cp\_realforms.py} & 997 & 736 & 169 & 92 & 73.8\%\\
+\texttt{strong\_cp\_checks.py} (sample 6 of 3408) & 6 & 5 & 1 & 0 & 83.3\%\\
+\texttt{strongcp\_z3.py} & 1216 & 1007 & 62 & 147 & 82.8\%\\
+\texttt{strongcp\_arb.py} & 770 & 664 & 37 & 69 & 86.2\%\\
+\texttt{killing\_exact.py} (sample 12 of 561) & 12 & 10 & 0 & 2 & 83.3\%\\
+\texttt{strongcp\_pint.py} & 648 & 546 & 22 & 80 & 84.3\%\\
+\texttt{strongcp\_cadabra.py} & 388 & 326 & 29 & 33 & 84.0\%\\
+\texttt{strongcp\_contracts.py} & 404 & 355 & 14 & 35 & 87.9\%\\
+\texttt{strongcp\_sage.py} (sample 60 of 764) & 60 & 51 & 7 & 2 & 85.0\%\\
+\texttt{strongcp\_props.py} (sample 20 of 366) & 20 & 17 & 1 & 2 & 85.0\%\\
+\midrule
+Total & 5845 & 4845 & 457 & 543 & 82.9\%\\
 \bottomrule
 \end{tabularx}
-\caption{Mutation testing (score: killed or timed out, as a share of all mutants; samples are seeded).}\label{tab:mutation}
+\caption{Mutation testing. Killed includes timed-out mutants; score is killed as a share of all mutants; samples are seeded (seed 1).}\label{tab:mutation}
 \end{table}
 
 \noindent\textbf{Lean $\leftrightarrow$ text.} Lean indices are 0-based: \texttt{Fin 3} index $0,1,2$ is text index
