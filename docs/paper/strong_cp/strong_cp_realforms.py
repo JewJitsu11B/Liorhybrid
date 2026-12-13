@@ -141,6 +141,11 @@ minirr={"so9":mindim(B4),"so10":mindim(D5),**minrep}
 # the computed dimensions are the standard ones (Slansky, Tables; Knapp App. C)
 assert minirr=={"so9":9,"so10":10,"g2":7,"f4":26,"e6":27,"e7":56}
 assert fundims(B4)==[9,36,84,16] and fundims(D5)==[10,45,120,16,16]   # the B4, D5 Cartan matrices themselves (vector, spinors)
+def cartan_ok(A: list[list[int]], det: int) -> bool:   # generalized Cartan matrix of finite type with the stated determinant
+    n=len(A)
+    return (all(A[i][i]==2 for i in range(n)) and all(A[i][j]<=0 and (A[i][j]==0)==(A[j][i]==0) for i in range(n) for j in range(n) if i!=j)
+            and round(float(np.linalg.det(np.array(A,dtype=float))))==det)
+assert cartan_ok(B4,2) and cartan_ok(D5,4)   # det B_n = 2, det D_n = 4
 chk("F4(4) (max compact sp(3)+su(2), complex reps of dim 6 and 2) cannot contain compact G2", minirr["g2"]>6,"arithmetic on cited facts")
 chk("E6(6) (max compact sp(4), C^8) and E6(2) (su(6)+su(2)) cannot contain F4(-20) (so(9) needs dim >= 9)", minirr["so9"]>8 and minirr["so9"]>6,"arithmetic on cited facts")
 chk("E6(-26) (max compact f4) and compact E6 cannot sit in E8(8) (f4, e6 need > 16)", minirr["f4"]>16 and minirr["e6"]>16,"arithmetic on cited facts")
