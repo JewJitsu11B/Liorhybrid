@@ -29,7 +29,7 @@ SAGE_BIN = "/opt/miniforge/envs/sage/bin"
 STD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 HELPERS = {"falsify/hypothesis/nl_core.py", "falsify/hypothesis/props_sec2.py", "falsify/hypothesis/props_oy.py",
            "falsify/hypothesis/props_appc.py", "falsify/z3/zcommon.py",
-           "falsify/cadabra/cdbcommon.py"}
+           "falsify/cadabra/cdbcommon.py", "falsify/crosshair/helpers.py"}
 PASSLINE = re.compile(r"PASS\s*[=:]?\s*(\d+)\s*/?\s*,?\s*FAIL\s*[=:]?\s*(\d+)")
 
 
