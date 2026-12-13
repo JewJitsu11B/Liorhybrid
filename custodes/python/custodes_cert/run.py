@@ -75,7 +75,9 @@ def run_cert(cert: dict, timeout: int = 3600) -> dict:
     errors = [ln for ln in log.splitlines() if ": error" in ln]
     if r.returncode != 0 or errors:
         out["verdict"] = "REJECT" if any(m in log for m in REJECT_MARKERS) else "ERROR"
-        out["reason"] = "\n".join(log.splitlines()[:12])
+        out["returncode"] = r.returncode
+        head = "\n".join(log.splitlines()[:12])
+        out["reason"] = head or f"lean exited with code {r.returncode} and no output (killed? {r.returncode in (-9, 137)})"
         return out
     m = re.search(r"'" + re.escape(result) + r"' depends on axioms: \[([^\]]*)\]", log)
     if m:
