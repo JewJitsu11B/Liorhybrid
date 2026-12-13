@@ -150,6 +150,9 @@ S.append(P("<b>Abstract.</b> Let X be a set of alternatives, K a set of n ≥ 2 
            "two-state system only through whether one move must precede the others. (v) On the exterior algebra Λ(ℝ<super>K</super>) the invertible "
            "bit flips are sums of two nilpotent, one-way operators. The definitions and results tagged [Lean] (listed in Appendix A) are formalised in Lean 4 "
            "with Mathlib (Proposition 3.13(b) also uses Physlib); the remainder are proved in the text or computed, and each statement is labelled accordingly.", "abs"))
+S.append(P("<b>Verification tools.</b> Lean 4 v4.35.0 with Mathlib v4.35.0 and Physlib (rev 8c87bdf); SymPy 1.14.0; "
+           "mypy 2.3.1; Pyright 1.1.414; beartype 0.23.1; jaxtyping 0.3.11; Z3 5.5.0.0; Hypothesis 6.173.2; "
+           "python-flint (Arb) 0.9.0; SageMath 10.10; Cadabra 2.6.1; Pint 0.26.2; CrossHair 0.0.118; mutmut 3.10.0.", "abs"))
 
 # ============================================================ table of contents
 S.append(CondPageBreak(3.4 * inch))
