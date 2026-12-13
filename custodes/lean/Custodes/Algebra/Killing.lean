@@ -6,6 +6,7 @@ Killing forms of gl(n), computable, with a bridge to Mathlib's `killingForm`.
 `killingForm K (Matrix (Fin n) (Fin n) K)`, the object `CalChecks/ThreeWay.lean` uses.
 `kill_closed` gives κ(X, Y) = 2n·tr(XY) − 2·tr X·tr Y.
 -/
+import Mathlib.Algebra.Lie.TraceForm
 import Custodes.Algebra.Pauli
 
 namespace Custodes.Killing

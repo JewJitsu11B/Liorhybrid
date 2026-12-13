@@ -13,6 +13,7 @@ Bridges:
 * `cliffordLift`: Mathlib's `CliffordAlgebra` of Σ vᵢ² over ℚ maps into the same M₂(ℚ(i)), agreeing
   with `toM2` on generators (`cliffordLift_ι`).
 -/
+import Mathlib.LinearAlgebra.CliffordAlgebra.Basic
 import Custodes.Algebra.Pauli
 
 namespace Custodes.Cl3

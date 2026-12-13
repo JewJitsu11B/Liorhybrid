@@ -50,11 +50,26 @@ def lean_cmd() -> list[str]:
     return ["lake", "env", "lean"]
 
 
-def run_cert(cert: dict, timeout: int = 3600) -> dict:
+def auto_band(cert: dict, budget: int = 4096) -> int | None:
+    """Row-band width keeping each band's product work (width·n²) under `budget`; None = single shot."""
+    try:
+        data = cert["data"]
+        n = len(data.get("A") or data.get("L") or [])
+    except Exception:
+        return None
+    if n * n * n <= budget * 4:
+        return None
+    return max(1, budget // max(1, n * n))
+
+
+def run_cert(cert: dict, timeout: int = 3600, band_rows: int | None = -1) -> dict:
     out = {"verdict": "ERROR", "spec_id": cert.get("spec_id") if isinstance(cert, dict) else None,
            "cert_sha256": cert.get("sha256") if isinstance(cert, dict) else None}
+    if band_rows == -1:
+        band_rows = auto_band(cert) if isinstance(cert, dict) else None
+    out["band_rows"] = band_rows
     try:
-        src, result = emit.emit(cert)
+        src, result = emit.emit(cert, band_rows)
     except (schema.SchemaError, KeyError, TypeError, ValueError, ZeroDivisionError) as e:
         out["reason"] = f"schema: {e}"
         return out

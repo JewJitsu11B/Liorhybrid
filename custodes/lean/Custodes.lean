@@ -3,6 +3,7 @@ import Custodes.Scalar.QI
 import Custodes.Matrix.Basic
 import Custodes.Matrix.Transport
 import Custodes.Matrix.Rank
+import Custodes.Matrix.Band
 import Custodes.Algebra.Pauli
 import Custodes.Algebra.Cl3
 import Custodes.Algebra.Octonion

@@ -3,7 +3,11 @@ Matrix certificate checkers over any field with decidable equality (ℚ, ℚ(i),
 soundness theorems. Checkers are Booleans meant for `decide +kernel`; each soundness theorem turns
 `check … = true` into a statement about Mathlib's `Matrix`.
 -/
-import Mathlib
+import Mathlib.LinearAlgebra.Matrix.Block
+import Mathlib.LinearAlgebra.Matrix.Hermitian
+import Mathlib.LinearAlgebra.Matrix.InvariantBasisNumber
+import Mathlib.LinearAlgebra.UnitaryGroup
+import Mathlib.RingTheory.FiniteType
 
 namespace Custodes.Cert
 

@@ -6,7 +6,9 @@ certificate about complex matrices (M₂(ℂ), Pauli, SL(2,ℂ), U(2), su(2), su
 therefore checked over `QI` and transported to ℂ along `QI.toC`, which is an injective
 star-ring homomorphism (`QI.toCHom`, `QI.toC_injective`, `QI.toC_star`).
 -/
-import Mathlib
+import Mathlib.Algebra.Algebra.Rat
+import Mathlib.Algebra.Order.Archimedean.Real.Basic
+import Mathlib.Basic.Complex.Basic
 
 namespace Custodes
 

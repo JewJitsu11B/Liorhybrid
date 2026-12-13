@@ -4,6 +4,7 @@ M₂(ℂ), the Pauli matrices and the carrier, over ℚ(i), in the conventions o
 carrier(Z) = Z₀·1 + Z₁e₁ + Z₂e₂ + Z₃e₃. Biquaternions ℍ[ℚ(i)] map onto M₂ by i, j, k ↦ e₁, e₂, e₃.
 Everything transports to ℂ along `QI.toC` (`Custodes.Cert.toCM`).
 -/
+import Mathlib.Algebra.Quaternion
 import Custodes.Matrix.Transport
 
 namespace Custodes.Pauli

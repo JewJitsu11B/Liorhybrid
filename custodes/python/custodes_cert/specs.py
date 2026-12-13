@@ -37,6 +37,7 @@ def mtype(r, c, K):
 class Spec:
     spec_id: str
     field: str
+    band = None   # optional: callable(d, width) -> body text, for banded proofs
 
     def decode(self, data: dict) -> dict: ...
     def lean_defs(self, d: dict) -> list[str]: ...
@@ -49,6 +50,21 @@ class Spec:
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\ntheorem cert : {self.check} = true := by decide +kernel\n\n"
                 f"theorem result : {self.statement.format(**fmt)} :=\n  {self.sound} cert\n")
+
+
+def band_proof(left: str, right: str, target: str, rows: int, width: int) -> str:
+    """Band theorems for `mulRows left right target lo hi`, chained into `bands : … 0 rows`."""
+    width = max(1, width)
+    cuts = list(range(0, rows, width)) + [rows]
+    lines = []
+    for k in range(len(cuts) - 1):
+        lines.append(f"theorem band{k} : mulRows {left} {right} {target} {cuts[k]} {cuts[k+1]} = true := by\n"
+                     f"  decide +kernel")
+    term = f"band{len(cuts) - 2}"
+    for k in range(len(cuts) - 3, -1, -1):
+        term = f"mulRows_trans band{k} ({term})"
+    lines.append(f"theorem bands : mulRows {left} {right} {target} 0 {rows} = true :=\n  {term}")
+    return "\n\n".join(lines)
 
 
 def _sq(data, key, dec, n=None):
@@ -78,6 +94,12 @@ class QUniqueSolve(Spec):
                 f"def x : Fin {m} → ℚ := {lvec(d['x'], lq)}",
                 f"def b : Fin {n} → ℚ := {lvec(d['b'], lq)}"]
 
+    def banded(self, d, width):
+        defs = "\n".join(self.lean_defs(d))
+        return (f"{defs}\n\n{band_proof('B', 'A', '1', d['m'], width)}\n\n"
+                f"theorem sol : checkSol A x b = true := by decide +kernel\n\n"
+                f"theorem result : {self.statement} :=\n  uniqueSol_of_bands (le_refl _) bands sol\n")
+
     @staticmethod
     def produce(A, b):
         B = exact.inverse(exact.QR, A)
@@ -100,6 +122,11 @@ class QInverse(Spec):
         n = d["n"]
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def B : {mtype(n, n, 'ℚ')} := {lmat(d['B'], lq, n)}"]
+
+    def banded(self, d, width):
+        defs = "\n".join(self.lean_defs(d))
+        return (f"{defs}\n\n{band_proof('A', 'B', '1', d['n'], width)}\n\n"
+                f"theorem result : {self.statement} :=\n  inv_of_bands (le_refl _) bands\n")
 
     @staticmethod
     def produce(A):
@@ -125,6 +152,12 @@ class QDet(Spec):
                 f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
                 f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, n)}",
                 f"def d : ℚ := {lq(d['d'])}"]
+
+    def banded(self, d, width):
+        defs = "\n".join(self.lean_defs(d))
+        return (f"{defs}\n\n{band_proof('L', 'U', 'A', d['n'], width)}\n\n"
+                f"theorem shape : shapeLU L U d = true := by decide +kernel\n\n"
+                f"theorem result : {self.statement} :=\n  det_of_bands (le_refl _) bands shape\n")
 
     @staticmethod
     def produce(A):

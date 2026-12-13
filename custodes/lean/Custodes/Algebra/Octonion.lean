@@ -7,7 +7,7 @@ multiplicativity of the norm N(a, b) = N(a) + N(b). Over ℚ, decided by the ker
 not associative, and exactly 7 of the 35 triples of distinct imaginary units associate (the lines
 of the Fano plane), which is the 7/35 = 1/5 of `ProofHierarchy.Octonions.deficiency_ratio`.
 -/
-import Mathlib
+import Mathlib.Algebra.Quaternion
 
 namespace Custodes
 

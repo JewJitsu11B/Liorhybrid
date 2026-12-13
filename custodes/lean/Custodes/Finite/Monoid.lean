@@ -1,4 +1,5 @@
-import Mathlib
+import Mathlib.Algebra.Group.End
+import Mathlib.Data.Fintype.Prod
 
 /-! # Finite monoids from Cayley tables, and faithful transformation representations
 

@@ -3,7 +3,7 @@ Exact linear-algebra certificate checkers over ℚ, with soundness theorems.
 Checkers are meant to be run with `decide +kernel`, so acceptance is a kernel-checked proof
 and adds no axioms beyond propext, Classical.choice, Quot.sound.
 -/
-import Mathlib
+import Mathlib.Data.Matrix.Basic
 
 namespace Custodes.LinAlg
 

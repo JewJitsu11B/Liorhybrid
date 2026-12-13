@@ -1,3 +1,5 @@
+import Mathlib.LinearAlgebra.Matrix.ToLin
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Custodes.Matrix.Basic
 
 /-! # Kernel-dimension (nullity / rank) certificates, and Hodge Betti numbers

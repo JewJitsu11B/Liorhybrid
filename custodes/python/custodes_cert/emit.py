@@ -19,8 +19,10 @@ namespace CustodesRun.C{short}
 """
 
 
-def emit(cert: dict) -> tuple[str, str]:
-    """Validate and render; returns (lean_source, fully-qualified name of `result`)."""
+def emit(cert: dict, band_rows: int | None = None) -> tuple[str, str]:
+    """Validate and render; returns (lean_source, fully-qualified name of `result`).
+    `band_rows`: split the O(n³) product check into row bands of this width (proof structure only;
+    the data and the `result` statement are unchanged). Ignored by specs without a banded form."""
     schema.validate(cert)
     sp = specs.get(cert["spec_id"])
     if cert["field"] != sp.field:
@@ -28,5 +30,6 @@ def emit(cert: dict) -> tuple[str, str]:
     d = sp.decode(cert["data"])
     short = cert["sha256"][:16]
     src = HEADER.format(schema=cert["schema"], spec_id=sp.spec_id, sha=cert["sha256"], short=short)
-    src += sp.body(d) + f"\nend CustodesRun.C{short}\n"
+    body = sp.banded(d, band_rows) if band_rows and hasattr(sp, "banded") else sp.body(d)
+    src += body + f"\nend CustodesRun.C{short}\n"
     return src, f"CustodesRun.C{short}.result"

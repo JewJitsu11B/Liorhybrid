@@ -3,6 +3,8 @@ Transport of certificates checked over exact fields to the fields the mathematic
 ℚ(i) → ℂ along `QI.toC`, and ℚ → ℝ along the cast. Includes positive definiteness from an
 LDL† certificate.
 -/
+import Mathlib.Analysis.Complex.Basic
+import Mathlib.LinearAlgebra.Matrix.PosDef
 import Custodes.Scalar.QI
 import Custodes.Matrix.Basic
 
