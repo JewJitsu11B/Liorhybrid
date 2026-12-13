@@ -4,13 +4,13 @@ Every check targets a statement as printed in the paper; the check ids are the o
 Exact arithmetic (sympy, Fraction) where the statement is exact; mpmath at 40 digits elsewhere.
 Prints PASS/FAIL per check and the totals; exits 1 on any FAIL.
 
-  A1-A6  Lemma 3            (octonion contraction, g2 = Der, stabiliser)
-  B1-B6  Lemmas 1, 2        (the two contractions, totally antisymmetric part)
-  C1-C8  Theorem 2, Lemma 4, Remark 5, data check (PDG 2026 inputs)
-  D1-D10 Proposition 3      (E8(8) = spin(8,8) + Cl^even(1,7): Bott, Weyl, Majorana, Jacobi)
-  D11    Remark 6           (no G2-equivariant placement: Dynkin index)
-  E1-E9  Appendix A         (fine-structure readings, Higgs, branchings, Clifford table)
-  F1-F5  Appendix B         (flux tube, two paths)
+  A1-A6  Lemma 4.3          (octonion contraction, g2 = Der, stabiliser)
+  B1-B6  Lemmas 4.1, 4.2    (the two contractions, totally antisymmetric part)
+  C1-C8  Theorem 5.1, Lemma 5.3, Remark 5.4, Example 5.5 (PDG 2026 inputs)
+  D1-D10 Proposition 2.5    (E8(8) = spin(8,8) + Cl^even(1,7): Bott, Weyl, Majorana, exact Jacobi, Killing signature)
+  D11    Proposition 2.6    (no G2-equivariant placement: Dynkin index arithmetic)
+  E1-E9  Appendix B; E7-E9 also Lemma 2.4 (readings, Higgs, branchings, Clifford algebras)
+  F1-F5  Appendix C         (flux tube, two paths)
 Run: python3 strong_cp_checks.py   (about 5 minutes; D-block dominates)
 """
 import itertools
@@ -32,7 +32,7 @@ def chk(cid, name, ok, note=""):
     print(f"{'PASS' if ok else 'FAIL'} {cid} {name}" + (f"  [{note}]" if note else ""))
 
 
-# ======================================================================= B: Lemmas 1, 2
+# ======================================================================= B: Lemmas 4.1, 4.2
 E = sp.symbols("E1:4", real=True)
 Bv = sp.symbols("B1:4", real=True)
 pauli = [sp.Matrix([[0, 1], [1, 0]]), sp.Matrix([[0, -sp.I], [sp.I, 0]]), sp.Matrix([[1, 0], [0, -1]])]
@@ -65,7 +65,7 @@ alt = sp.expand(sum(sp.LeviCivita(a, b, c, d) * Fl[a, b] * Fl[c, d] for a, b, c,
 chk("B6", "totally antisymmetric part of F (x) F has one component, proportional to E.B",
     sp.simplify(epsFF / EB) == -8 and alt != 0)
 
-# ======================================================================= A: Lemma 3
+# ======================================================================= A: Lemma 4.3
 triples = [(1, 2, 3), (1, 4, 5), (1, 7, 6), (2, 4, 6), (2, 5, 7), (3, 4, 7), (3, 6, 5)]
 phi = {}
 for (i, j, k) in triples:
@@ -105,7 +105,7 @@ yv = sp.symbols("y0:14"); Mg = tomat(K * sp.Matrix(yv))
 St = sp.Matrix([[sp.diff(Mg[r, 0], yy) for yy in yv] for r in range(7)])
 chk("A6", "stabiliser of e1 in g2 has dim 8, complement 6", 14 - St.rank() == 8)
 
-# ======================================================================= C: Theorem 2, Lemma 4, data
+# ======================================================================= C: Theorem 5.1, Lemma 5.3, Example 5.5
 dag = lambda M: M.transpose_conj()
 
 
@@ -130,23 +130,23 @@ for _ in range(300):
     J = mp.im(V[0, 1] * V[1, 2] * mp.conj(V[0, 2]) * mp.conj(V[1, 1]))
     rhs = 2j * J * (mu[0] - mu[1]) * (mu[1] - mu[2]) * (mu[2] - mu[0]) * (md[0] - md[1]) * (md[1] - md[2]) * (md[2] - md[0])
     okL4 &= abs(mp.det(Mu * Md - Md * Mu) - rhs) < mp.mpf(10) ** -25 * (1 + abs(rhs))
-chk("C1", "Theorem 2: det(MuMd) = product of masses > 0 (300 random positive readings, unitary V)", okT2)
-chk("C2", "Theorem 2: unchanged by a common unitary change of basis Q", okQ)
-chk("C3", "Lemma 4, eq.(4) for 300 random unitary V, J = Im(V12 V23 conj V13 conj V22)", okL4)
+chk("C1", "Theorem 5.1: det(MuMd) = product of masses > 0 (300 random positive readings, unitary V)", okT2)
+chk("C2", "Theorem 5.1: unchanged by a common unitary change of basis Q", okQ)
+chk("C3", "Lemma 5.3, Jarlskog formula, for 300 random unitary V, J = Im(V12 V23 conj V13 conj V22)", okL4)
 Hs = sp.Matrix([[1, 2 + sp.I, 3 * sp.I], [2 - sp.I, -1, 1 + sp.I], [-3 * sp.I, 1 - sp.I, 2]])
 Vx = sp.simplify((sp.eye(3) - sp.I * Hs) * (sp.eye(3) + sp.I * Hs).inv())
 a1, a2, a3, b1, b2, b3 = sp.symbols("a1 a2 a3 b1 b2 b3", positive=True)
 Mux = sp.diag(a1, a2, a3); Mdx = Vx * sp.diag(b1, b2, b3) * Vx.H
 Jx = sp.im(sp.expand(Vx[0, 1] * Vx[1, 2] * sp.conjugate(Vx[0, 2]) * sp.conjugate(Vx[1, 1])))
 diff = sp.expand((Mux * Mdx - Mdx * Mux).det() - 2 * sp.I * Jx * (a1 - a2) * (a2 - a3) * (a3 - a1) * (b1 - b2) * (b2 - b3) * (b3 - b1))
-chk("C4", "Lemma 4, eq.(4) exactly, symbolic masses, exact rational unitary V", sp.simplify(diff) == 0)
+chk("C4", "Lemma 5.3, Jarlskog formula, exactly, symbolic masses, exact rational unitary V", sp.simplify(diff) == 0)
 MdT = Vx.H * sp.diag(b1, b2, b3) * Vx
 diffT = sp.expand((Mux * MdT - MdT * Mux).det() + 2 * sp.I * Jx * (a1 - a2) * (a2 - a3) * (a3 - a1) * (b1 - b2) * (b2 - b3) * (b3 - b1))
 chk("C5", "convention: with Md = V^dag Dd V the sign of eq.(4) reverses", sp.simplify(diffT) == 0)
-# Remark 5: a separate right rotation R shifts arg det by arg det R, leaves masses (singular values) and V
+# Remark 5.4: a separate right rotation R shifts arg det by arg det R, leaves masses (singular values) and V
 Rr = mp.diag([mp.exp(0.3j), 1, 1]); Md0 = V * mp.diag(md) * dag(V)
 sv0 = sorted(mp.svd_c(Md0, compute_uv=False)); sv1 = sorted(mp.svd_c(Md0 * Rr, compute_uv=False))
-chk("C6", "Remark 5: Md -> Md R keeps singular values, shifts arg det Md by arg det R",
+chk("C6", "Remark 5.4: Md -> Md R keeps singular values, shifts arg det Md by arg det R",
     max(abs(x - y) for x, y in zip(sv0, sv1)) < 1e-30 and abs(mp.arg(mp.det(Md0 * Rr)) - mp.arg(mp.det(Md0)) - 0.3) < 1e-30)
 # data check: PDG 2026 (pdg API, edition 2026) inputs
 mu_, mc_, mt_ = mp.mpf("0.00216"), mp.mpf("1.2729"), mp.mpf("172.60")
@@ -176,7 +176,7 @@ chk("C8", "data check: V unitary, |V_us| = s12 c13, |V_cb| = s23 c13, |V_ub| = s
     mp.mnorm(VV - mp.eye(3), 1) < 1e-30 and abs(absV[0][1] - s12 * c13) < 1e-30 and abs(absV[1][2] - s23 * c13) < 1e-30
     and abs(absV[0][2] - s13) < 1e-30)
 
-# ======================================================================= D: Proposition 3, Remark 6
+# ======================================================================= D: Propositions 2.5, 2.6
 sig = [1] + [-1] * 7; N = 8; D = 1 << N
 
 
@@ -215,7 +215,15 @@ ok = all(np.allclose(x @ x, s * I) for x, s in zip(G, sq)) and all(
     np.allclose(G[a] @ G[b] + G[b] @ G[a], 0) for a in range(16) for b in range(a + 1, 16))
 chk("D1", "Bott: L_i, R_i are 16 anticommuting generators, 8 square +1 and 8 square -1 (Cl(8,8) on Cl(1,7))",
     ok and sq.count(1) == 8 and sq.count(-1) == 8)
-chk("D2", "Bott: Cl(1,7) = M16(R) (dimension 2^8 = 16^2) and Cl(8,8) = M256(R) (2^16 = 256^2)", 2**8 == 16**2 and 2**16 == 256**2)
+monos = []
+for sub in range(D):
+    M = I.copy()
+    for i in range(N):
+        if (sub >> i) & 1: M = M @ G[i]
+    monos.append(M.flatten())
+chk("D2", "the 256 monomials in L_1..L_8 are linearly independent: Cl(1,7) acts faithfully on itself",
+    np.linalg.matrix_rank(np.array(monos)) == 256)
+del monos
 Gam = I.copy()
 for x in G: Gam = Gam @ x
 par = np.diag([(-1.0) ** gr for gr in grade])
@@ -286,19 +294,61 @@ for _ in range(5):
     p1, p2, p3 = rng.normal(size=(3, n))
     Jc = br(p1, p2) @ p3 + br(p2, p3) @ p1 + br(p3, p1) @ p2
     worst = max(worst, np.linalg.norm(Jc) / np.linalg.norm(br(p1, p2) @ p3))
-t = T[5]; p, q = rng.normal(size=(2, n))
-equiv = np.allclose(t @ br(p, q) - br(p, q) @ t, br(t @ p, q) + br(p, t @ q), atol=1e-9 * np.linalg.norm(br(p, q)))
-chk("D9", "Jacobi: [psi,chi] = sum (chi^T B T_ab psi) X^ab satisfies Jacobi on (S,S,S) and (L,S,S); bracket nonzero",
-    worst < 1e-9 and equiv and np.allclose(br(p1, p2), -br(p2, p1)) and np.linalg.norm(br(p1, p2)) > 1e-6,
-    f"numerical, 5 random triples, max relative residual {worst:.1e}")
-chk("D10", "dimension: dim spin(8,8) + dim Cl^even(1,7) = 120 + 128 = 248 = dim E8", 120 + 128 == 248)
-# Remark 6: Dynkin index. G2 on Cl(1,7) = End(V), dim V = 16: ind(V(x)V) = 32 ind V; ind V in {0,1,2,4}
+# ---- exact version: 2T_ab and B are signed permutation matrices, so the bracket tensor is an integer tensor
+T2 = [np.rint(2 * t).astype(np.int64) for t in T]; Bi = np.rint(Bf).astype(np.int64)
+spm = all((np.abs(t2).sum(0) == 1).all() and (np.abs(t2).sum(1) == 1).all() for t2 in T2) and set(np.unique(Bi)) <= {-1, 0, 1}
+sgn = [int(np.sign(c)) for c in tr]; trok = all(abs(abs(c) - n / 4) < 1e-9 for c in tr)
+# K[k,i,j,l] = 128 * ([e_i, e_j] e_l)_k = sum_ab s_ab (B 2T_ab)[j,i] (2T_ab)[k,l]
+ks = []; vs = []
+for t2, sg in zip(T2, sgn):
+    BT = Bi @ t2
+    j_, i_ = np.nonzero(BT); k_, l_ = np.nonzero(t2)
+    a = BT[j_, i_]; b = t2[k_, l_]
+    key = (k_[None, :] << 21) | (i_[:, None] << 14) | (j_[:, None] << 7) | l_[None, :]
+    ks.append(key.ravel()); vs.append((sg * a[:, None] * b[None, :]).ravel())
+ks = np.concatenate(ks); vs = np.concatenate(vs)
+def agg(keys, vals):
+    u, inv = np.unique(keys, return_inverse=True); w = np.zeros(len(u), np.int64); np.add.at(w, inv, vals); return u[w != 0], w[w != 0]
+Kk, Kv = agg(ks, vs); del ks, vs
+kk, ii, jj, ll = Kk >> 21, (Kk >> 14) & 127, (Kk >> 7) & 127, Kk & 127
+enc = lambda k, i, j, l: (k << 21) | (i << 14) | (j << 7) | l
+# Jacobi on (S,S,S): K(i,j,l) + K(j,l,i) + K(l,i,j) = 0 for all basis triples
+Ju, _ = agg(np.concatenate([Kk, enc(kk, ll, ii, jj), enc(kk, jj, ll, ii)]), np.concatenate([Kv, Kv, Kv]))
+jac_exact = len(Ju) == 0
+# Jacobi on (L,S,S) = equivariance, for each of the 120 generators T_c (signed permutation pi, signs sig)
+eq_exact = True
+for t2 in T2:
+    pi = np.argmax(np.abs(t2), axis=0); sig = t2[pi, np.arange(n)]; pinv = np.argsort(pi); sinv = sig[pinv]
+    keys = np.concatenate([enc(pi[kk], ii, jj, ll), enc(kk, ii, jj, pinv[ll]), enc(kk, pinv[ii], jj, ll), enc(kk, ii, pinv[jj], ll)])
+    vals = np.concatenate([sig[kk] * Kv, -sinv[ll] * Kv, -sinv[ii] * Kv, -sinv[jj] * Kv])
+    if len(agg(keys, vals)[0]): eq_exact = False; break
+chk("D9", "Jacobi: [psi,chi] = sum (chi^T B T_ab psi) X^ab/tr(T_ab^2) satisfies Jacobi on (S,S,S) and (L,S,S) exactly",
+    spm and trok and jac_exact and eq_exact and len(Kk) > 0 and worst < 1e-9,
+    f"integer tensor, all basis triples and all 120 generators; float cross-check residual {worst:.1e}")
+# Killing form of the 248-dimensional algebra L = so(8,8) + S
+TT = np.array([t.flatten() for t in T]); TTp = np.linalg.pinv(TT.T)
+coefTT = np.array([[TTp @ ((T[a] @ T[b] - T[b] @ T[a]).flatten()) for b in range(120)] for a in range(120)])  # [a,b,:]
+adL = np.zeros((248, 248, 248))
+for a in range(120):
+    adL[a][:120, :120] = coefTT[a].T; adL[a][120:, 120:] = T[a]
+BT_all = np.array([Bf @ t for t in T])  # (120, n, n): [e_i, e_j] coefficient on X_ab = (B T_ab)[j,i]/tr_ab
+for i in range(n):
+    adL[120 + i][120:, :120] = -np.array([T[b][:, i] for b in range(120)]).T
+    adL[120 + i][:120, 120:] = (BT_all[:, :, i] / tr[:, None])
+kill = np.einsum("xij,yji->xy", adL, adL); evk = np.linalg.eigvalsh((kill + kill.T) / 2)
+negk, posk = int((evk < -1e-6).sum()), int((evk > 1e-6).sum())
+bev = np.linalg.eigvalsh(Bf)
+chk("D10", "Killing form of so(8,8)+Cl^even(1,7) is nondegenerate with 120 negative, 128 positive eigenvalues (signature 8)",
+    negk == 120 and posk == 128 and int((bev > 0).sum()) == 64 and int((bev < 0).sum()) == 64,
+    f"numerical; B has signature (64,64); min |eigenvalue| {np.min(np.abs(evk)):.3g}")
+del adL
+# Proposition 2.6: Dynkin index. G2 on Cl(1,7) = End(V), dim V = 16: ind(V(x)V) = 32 ind V; ind V in {0,1,2,4}
 # (16-dim G2-reps: 16*1, 7+9*1, 2*7+2*1, 14+2*1). Complement of dim 8: 8*1 or 1+7, index 0 or 1.
 # E8 restricted to G2 has index 30 j (j = Dynkin index of G2 in E8, a positive integer). Need 32 i - c = 30 j.
-sols = [(i_, c_) for i_ in (0, 1, 2, 4) for c_ in (0, 1) if (32 * i_ - c_) > 0 and (32 * i_ - c_) % 30 == 0]
-chk("D11", "no G2 acting on Cl(1,7) by automorphisms places E8 equivariantly with an 8-dim complement (index)", sols == [])
+sols = [(i_, c_, (32 * i_ - c_) // 30) for i_ in (0, 1, 2, 4) for c_ in (0, 1) if (32 * i_ - c_) >= 0 and (32 * i_ - c_) % 30 == 0]
+chk("D11", "32 i - c = 30 j with i in {0,1,2,4}, c in {0,1}, j >= 0 has only the trivial solution i = c = j = 0", sols == [(0, 0, 0)])
 
-# ======================================================================= E: Appendix A
+# ======================================================================= E: Appendix B, Lemma 2.4
 DIR = 27 + 1 / mp.sqrt(2) + mp.mpf(1) / 14 - mp.mpf(1) / (133 * 61)
 a0 = 137 + 1 / DIR
 chk("E1", "D_IR = 27.778412..., alpha^-1(0) = 137.035999177945...", mp.nstr(DIR, 9).startswith("27.778412")
@@ -311,28 +361,97 @@ chk("E3", "alpha^-1(MZ) = 128 - 1/14 - 1/14000 = 127.9285 exactly; 0.19 sigma be
     aZ == Fraction(1790999, 14000) and abs(zZ + mp.mpf("0.1875")) < 1e-9, mp.nstr(zZ, 4))
 mH = mp.mpf("246.22") * 28 / 55 - 14 * mp.sqrt(2) / 100
 chk("E4", "m_H = v 28/55 - 14 sqrt2/100 = 125.150 GeV for v = 246.22 GeV", abs(mH - mp.mpf("125.150")) < 5e-4, mp.nstr(mH, 8))
-chk("E5", "branchings: 133=66+3+2*32, 248=120+128, 248=133+3+2*56, 133=78+1+27+27, 78=52+26, 52=14+5*7+3",
-    66 + 3 + 64 == 133 and 120 + 128 == 248 and 133 + 3 + 112 == 248 and 78 + 1 + 54 == 133 and 52 + 26 == 78 and 14 + 35 + 3 == 52)
-shortr = sp.Matrix([1, -1, 0]); longr = sp.Matrix([2, -1, -1])
-proj = (shortr.dot(sp.Matrix([1, 0, 0]))) / shortr.norm()
-chk("E6", "e1 - e2 is a SHORT root of G2 (norm sqrt2 vs sqrt6); its direction makes angle 45 deg with e1",
-    shortr.norm() < longr.norm() and sp.simplify(proj - 1 / sp.sqrt(2)) == 0)
+rts = []
+for i_, j_ in itertools.combinations(range(8), 2):
+    for si, sj in itertools.product([2, -2], repeat=2):
+        v = [0] * 8; v[i_] = si; v[j_] = sj; rts.append(v)
+for sg in itertools.product([1, -1], repeat=8):
+    if sg.count(-1) % 2 == 0: rts.append(list(sg))
+rts = np.array(rts)  # doubled coordinates, integer; (a.b)/4 is the inner product
+ip = lambda a, b: int(a @ b) // 4
+spin16 = int((np.abs(rts) == 2).any(1).sum()) + 8; half = int((np.abs(rts) == 1).all(1).sum())
+th8 = rts[np.lexsort(rts.T[::-1])][-1]
+c0 = sum(1 for a in rts if ip(a, th8) == 0); c1 = sum(1 for a in rts if abs(ip(a, th8)) == 1); c2 = sum(1 for a in rts if abs(ip(a, th8)) == 2)
+E7r = [a for a in rts if ip(a, th8) == 0]; be = E7r[0]
+d0 = sum(1 for a in E7r if ip(a, be) == 0); d1 = sum(1 for a in E7r if abs(ip(a, be)) == 1)
+r2_ = next(b for b in rts if ip(b, th8) == -1)
+e0 = sum(1 for a in E7r if ip(a, r2_) == 0); ep = sum(1 for a in E7r if ip(a, r2_) == 1); em = sum(1 for a in E7r if ip(a, r2_) == -1)
+chk("E5", "from the E8 roots: 248=120+128 (Spin(16)); 248=(133,1)+(1,3)+(56,2); 133=66+3+(32,2); 133=78+1+27+27bar",
+    len(rts) == 240 and spin16 == 120 and half == 128 and (c0, c1, c2) == (126, 112, 2) and (d0, d1) == (60, 64)
+    and (e0, ep, em) == (72, 27, 27), "78=52+26 and 52=(14,1)+(7,5)+(1,3) are cited, not computed")
+shortr = sp.Matrix([1, -1, 0]); longr = sp.Matrix([2, -1, -1]); e1v = sp.Matrix([1, 0, 0])
+proj = (shortr.dot(e1v)) / shortr.norm()
+chk("E6", "e1 - e2 is a SHORT root of G2 (norm sqrt2 vs sqrt6); angle 45 deg with the axis e1 of R^3, which is not in the root plane",
+    shortr.norm() < longr.norm() and sp.simplify(proj - 1 / sp.sqrt(2)) == 0 and e1v.dot(sp.Matrix([1, 1, 1])) != 0)
 
 
-def clif(p, q):  # p generators square +1, q square -1
-    k = (p - q) % 8; n_ = p + q
-    return {0: f"M{2**(n_//2)}(R)", 2: f"M{2**(n_//2)}(R)", 1: f"M{2**((n_-1)//2)}(R)^2",
-            3: f"M{2**((n_-1)//2)}(C)", 7: f"M{2**((n_-1)//2)}(C)", 4: f"M{2**((n_-2)//2)}(H)",
-            6: f"M{2**((n_-2)//2)}(H)", 5: f"M{2**((n_-3)//2)}(H)^2"}[k]
+P2 = {"I": np.eye(2), "X": np.array([[0., 1], [1, 0]]), "Z": np.array([[1., 0], [0, -1]]), "E": np.array([[0., -1], [1, 0]])}
 
 
-chk("E7", "Cl(1,7)=M16(R), Cl(1,8)=M16(R)^2, Cl(1,9)=M32(R), Cl(1,1)=M2(R), Cl(1,0)=R^2 (p = #(+1))",
-    [clif(1, 7), clif(1, 8), clif(1, 9), clif(1, 1), clif(1, 0)] == ["M16(R)", "M16(R)^2", "M32(R)", "M2(R)", "M1(R)^2"])
-w2 = lambda p, q: (-1) ** ((p + q) * (p + q - 1) // 2) * (-1) ** q
-chk("E8", "volume element squares to +1 in Cl(1,8) and Cl(1,9), -1 in Cl(1,7)", w2(1, 8) == 1 and w2(1, 9) == 1 and w2(1, 7) == -1)
-chk("E9", "irreducible real Cl(1,8)-modules: two, each of dimension 16", clif(1, 8) == "M16(R)^2")
+def pstr(m):  # all real Pauli strings of length m: a basis of M_{2^m}(R)
+    out = []
+    for w in itertools.product("IXZE", repeat=m):
+        M = np.eye(1)
+        for c in w: M = np.kron(M, P2[c])
+        out.append((w, M))
+    return out
 
-# ======================================================================= F: Appendix B
+
+def anti(u, v):  # Pauli strings anticommute iff they differ non-trivially in an odd number of slots
+    return sum(1 for a, b in zip(u, v) if a != "I" and b != "I" and a != b) % 2 == 1
+
+
+def find_gens(p, q, m):
+    cand = [(w, M) for w, M in pstr(m) if any(c != "I" for c in w)]
+    pos = [c for c in cand if c[0].count("E") % 2 == 0]; neg = [c for c in cand if c[0].count("E") % 2 == 1]
+    def bt(chosen, need_p, need_q):
+        if need_p == 0 and need_q == 0: return chosen
+        pool = pos if need_p else neg
+        for c in pool:
+            if c in chosen or not all(anti(c[0], d[0]) for d in chosen): continue
+            if chosen and need_p == 0 and pool.index(c) < max((pool.index(d) for d in chosen if d in pool), default=-1): continue
+            r = bt(chosen + [c], need_p - (1 if need_p else 0), need_q - (0 if need_p else 1))
+            if r: return r
+        return None
+    return bt([], p, q)
+
+
+def clif_span(gens, dim):
+    mon = []
+    for sub in range(1 << len(gens)):
+        M = np.eye(dim)
+        for i, (_, g) in enumerate(gens):
+            if (sub >> i) & 1: M = M @ g
+        mon.append(M)
+    return mon
+
+
+def is_cl(gens, p):
+    return all(np.allclose(g @ g, (1 if k < p else -1) * np.eye(len(g))) for k, (_, g) in enumerate(gens)) and all(
+        np.allclose(a @ b + b @ a, 0) for (_, a), (_, b) in itertools.combinations(gens, 2))
+
+
+g17 = find_gens(1, 7, 4); m17 = clif_span(g17, 16)
+g19 = find_gens(1, 9, 5); m19 = clif_span(g19, 32)
+g18 = find_gens(1, 8, 4); m18 = clif_span(g18, 16); om18 = m18[-1]
+g11 = find_gens(1, 1, 1); m11 = clif_span(g11, 2)
+rk = lambda ms: np.linalg.matrix_rank(np.array([M.flatten() for M in ms]))
+ok17 = g17 is not None and is_cl(g17, 1) and rk(m17) == 256
+ok19 = g19 is not None and is_cl(g19, 1) and rk(m19) == 1024
+ok18 = g18 is not None and is_cl(g18, 1) and rk(m18) == 256 and (np.allclose(om18, np.eye(16)) or np.allclose(om18, -np.eye(16)))
+ok11 = g11 is not None and is_cl(g11, 1) and rk(m11) == 4
+chk("E7", "explicit real generators: Cl(1,7) onto M16(R) (256 independent monomials), Cl(1,9) onto M32(R) (1024), "
+    "Cl(1,8) onto M16(R) with omega = +-1, Cl(1,1) onto M2(R); dimensions force isomorphisms, Cl(1,8) = M16(R)^2",
+    ok17 and ok19 and ok18 and ok11)
+om17, om19 = m17[-1], m19[-1]
+chk("E8", "volume element: omega^2 = -1 in Cl(1,7), +1 in Cl(1,8) and Cl(1,9); central in Cl(1,8)",
+    np.allclose(om17 @ om17, -np.eye(16)) and np.allclose(om19 @ om19, np.eye(32)) and np.allclose(om18 @ om18, np.eye(16))
+    and all(np.allclose(om18 @ g, g @ om18) for _, g in g18))
+neg18 = [(w, -g) for w, g in g18]; omn = clif_span(neg18, 16)[-1]
+chk("E9", "Cl(1,8) has two inequivalent irreducible real modules of dimension 16 (omega = +1 and omega = -1)",
+    np.allclose(omn, -om18) and rk(clif_span(neg18, 16)) == 256)
+
+# ======================================================================= F: Appendix C
 x, y = sp.symbols("x y", real=True); Phi = sp.Symbol("Phi", real=True)
 th = sp.Symbol("theta"); Rr_ = sp.Symbol("R", positive=True)
 Ax = Phi / (2 * sp.pi) * (-y) / (x**2 + y**2); Ay = Phi / (2 * sp.pi) * x / (x**2 + y**2)

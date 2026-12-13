@@ -1,11 +1,10 @@
 /-
 # Strong CP, Section 5: the quark-mass phase and the CKM phase
 
-Lean checks for "Strong CP as a Property of the Algebraic Medium", Section 5
-(Theorem 2, Lemma 4, Remark 5), Section 6 (Corollary 1, algebraic part) and the
-anomaly bookkeeping `θ̄ = θ + arg det M`.  These replace the numerical checks C1-C9 of
-`strong_cp_medium_checks.py` by exact statements quantified over all masses and all
-unitary matrices.
+Lean checks for "Strong CP as a Property of the Algebraic Medium" (v17), Section 5
+(Theorem 5.1, Lemma 5.3, Remark 5.4), Section 6 (Corollary 6.1, algebraic part) and the
+anomaly bookkeeping `θ̄ = θ + arg det M`.  Exact statements quantified over all masses and all
+unitary matrices; the independent Python checks are C1-C6 of `docs/paper/strong_cp/strong_cp_checks.py`.
 
 Conventions:
 * `Vᴴ` is the conjugate transpose; a unitary matrix is an element of

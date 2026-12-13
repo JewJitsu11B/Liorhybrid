@@ -22,62 +22,110 @@
 \BIBdecl
 
 \bibitem{abel2020measurement}
+\BIBentryALTinterwordspacing
 C.~Abel \emph{et~al.}, ``Measurement of the permanent electric dipole moment of
   the neutron,'' \emph{Phys. Rev. Lett.}, vol. 124, no.~8, p. 081803, 2020.
+  [Online]. Available: \url{https://doi.org/10.1103/PhysRevLett.124.081803}
+\BIBentrySTDinterwordspacing
 
 \bibitem{pdg2026review}
+\BIBentryALTinterwordspacing
 F.~Takahashi \emph{et~al.}, ``Review of particle physics,'' \emph{Int. J. Mod.
-  Phys. A}, vol.~41, no.~22, p. 2630011, 2026.
+  Phys. A}, vol.~41, no.~22, p. 2630011, 2026. [Online]. Available:
+  \url{https://doi.org/10.1142/S0217751X26300115}
+\BIBentrySTDinterwordspacing
 
 \bibitem{demoura2021lean4}
+\BIBentryALTinterwordspacing
 L.~de~Moura and S.~Ullrich, ``The {L}ean 4 theorem prover and programming
   language,'' in \emph{Automated Deduction -- {CADE} 28}, ser. Lecture Notes in
   Computer Science, vol. 12699.\hskip 1em plus 0.5em minus 0.4em\relax Cham,
-  Switzerland: Springer, 2021, pp. 625--635.
+  Switzerland: Springer, 2021, pp. 625--635. [Online]. Available:
+  \url{https://doi.org/10.1007/978-3-030-79876-5_37}
+\BIBentrySTDinterwordspacing
 
 \bibitem{mathlib2020}
+\BIBentryALTinterwordspacing
 {The mathlib Community}, ``The {L}ean mathematical library,'' in \emph{Proc.
   9th {ACM SIGPLAN} Int. Conf. Certified Programs and Proofs ({CPP})}, 2020,
-  pp. 367--381.
+  pp. 367--381. [Online]. Available:
+  \url{https://doi.org/10.1145/3372885.3373824}
+\BIBentrySTDinterwordspacing
 
 \bibitem{lawson1989spin}
 H.~B. Lawson, Jr. and M.-L. Michelsohn, \emph{Spin Geometry}, ser. Princeton
   Mathematical Series.\hskip 1em plus 0.5em minus 0.4em\relax Princeton, NJ,
   USA: Princeton Univ. Press, 1989, vol.~38.
 
+\bibitem{knapp1996lie}
+\BIBentryALTinterwordspacing
+A.~W. Knapp, \emph{Lie Groups Beyond an Introduction}, ser. Progress in
+  Mathematics.\hskip 1em plus 0.5em minus 0.4em\relax Boston, MA, USA:
+  Birkh{\"a}user, 1996, vol. 140. [Online]. Available:
+  \url{https://doi.org/10.1007/978-1-4757-2453-0}
+\BIBentrySTDinterwordspacing
+
 \bibitem{baez2002octonions}
+\BIBentryALTinterwordspacing
 J.~C. Baez, ``The octonions,'' \emph{Bull. Amer. Math. Soc. (N.S.)}, vol.~39,
-  no.~2, pp. 145--205, 2002.
+  no.~2, pp. 145--205, 2002. [Online]. Available:
+  \url{https://doi.org/10.1090/S0273-0979-01-00934-X}
+\BIBentrySTDinterwordspacing
 
 \bibitem{dynkin1957semisimple}
+\BIBentryALTinterwordspacing
 E.~B. Dynkin, ``Semisimple subalgebras of semisimple {L}ie algebras,''
-  \emph{Amer. Math. Soc. Transl. Ser. 2}, vol.~6, pp. 111--244, 1957.
+  \emph{Amer. Math. Soc. Transl. Ser. 2}, vol.~6, pp. 111--244, 1957. [Online].
+  Available: \url{https://doi.org/10.1090/trans2/006/02}
+\BIBentrySTDinterwordspacing
 
 \bibitem{jarlskog1985commutator}
+\BIBentryALTinterwordspacing
 C.~Jarlskog, ``Commutator of the quark mass matrices in the standard
   electroweak model and a measure of maximal {CP} nonconservation,''
-  \emph{Phys. Rev. Lett.}, vol.~55, no.~10, pp. 1039--1042, 1985.
+  \emph{Phys. Rev. Lett.}, vol.~55, no.~10, pp. 1039--1042, 1985. [Online].
+  Available: \url{https://doi.org/10.1103/PhysRevLett.55.1039}
+\BIBentrySTDinterwordspacing
 
 \bibitem{ellis1979strong}
+\BIBentryALTinterwordspacing
 J.~Ellis and M.~K. Gaillard, ``Strong and weak {CP} violation,'' \emph{Nucl.
-  Phys. B}, vol. 150, pp. 141--162, 1979.
+  Phys. B}, vol. 150, pp. 141--162, 1979. [Online]. Available:
+  \url{https://doi.org/10.1016/0550-3213(79)90297-9}
+\BIBentrySTDinterwordspacing
 
 \bibitem{babu1990solution}
+\BIBentryALTinterwordspacing
 K.~S. Babu and R.~N. Mohapatra, ``Solution to the strong {CP} problem without
   an axion,'' \emph{Phys. Rev. D}, vol.~41, no.~4, pp. 1286--1291, 1990.
+  [Online]. Available: \url{https://doi.org/10.1103/PhysRevD.41.1286}
+\BIBentrySTDinterwordspacing
 
 \bibitem{kuchimanchi2025parity}
 R.~Kuchimanchi, ``Parity solves the strong {CP} problem,'' arXiv:2506.01911,
   2025.
 
 \bibitem{mohr2025codata}
+\BIBentryALTinterwordspacing
 P.~J. Mohr, D.~B. Newell, B.~N. Taylor, and E.~Tiesinga, ``{CODATA} recommended
   values of the fundamental physical constants: 2022,'' \emph{Rev. Mod. Phys.},
-  vol.~97, no.~2, p. 025002, 2025.
+  vol.~97, no.~2, p. 025002, 2025. [Online]. Available:
+  \url{https://doi.org/10.1103/RevModPhys.97.025002}
+\BIBentrySTDinterwordspacing
 
 \bibitem{pdg2024review}
+\BIBentryALTinterwordspacing
 S.~Navas \emph{et~al.}, ``Review of particle physics,'' \emph{Phys. Rev. D},
-  vol. 110, no.~3, p. 030001, 2024.
+  vol. 110, no.~3, p. 030001, 2024. [Online]. Available:
+  \url{https://doi.org/10.1103/PhysRevD.110.030001}
+\BIBentrySTDinterwordspacing
+
+\bibitem{slansky1981group}
+\BIBentryALTinterwordspacing
+R.~Slansky, ``Group theory for unified model building,'' \emph{Phys. Rep.},
+  vol.~79, no.~1, pp. 1--128, 1981. [Online]. Available:
+  \url{https://doi.org/10.1016/0370-1573(81)90092-2}
+\BIBentrySTDinterwordspacing
 
 \bibitem{kobayashi1963foundations}
 S.~Kobayashi and K.~Nomizu, \emph{Foundations of Differential Geometry}.\hskip

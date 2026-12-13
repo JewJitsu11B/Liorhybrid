@@ -1,4 +1,7 @@
-"""Real forms of the chain inside E8(8)  (Proposition 2.6 of the paper; checks R1-R14 in order of output).
+"""Real forms of the chain inside E8(8)  (Proposition 2.2 of the paper; checks R1-R20 as printed).
+R1-R11: exact enumerations on the E8 root system (existence).  R12-R19: arithmetic on cited facts
+(maximal compact subalgebras, smallest representations; Knapp, Appendix C) used by the exclusion
+argument, which is proved in the text.  R20: conclusion.
 Self-contained; exact integer arithmetic on the E8 root system. Run: python3 strong_cp_realforms.py
 Inner involutions of e8: theta_h = exp(i pi ad h), h in coweight lattice mod 2 (E8 lattice / 2*E8 lattice: 256 classes).
 On a regular subalgebra with root subsystem Phi', theta_h restricts to theta_h; dim k = rank + #{a in Phi' : a(h) even}.
@@ -7,8 +10,14 @@ E7: 133 compact, 79 E7(-25), 69 E7(-5), 63 E7(7).  E6 (inner): 78 compact, 46 E6
 import itertools, numpy as np
 from collections import Counter
 R={"PASS":0,"FAIL":0}
-def chk(n,ok,note=""):
-    R["PASS" if ok else "FAIL"]+=1; print(("PASS " if ok else "FAIL ")+n+(f"  [{note}]" if note else ""))
+_ID=[0]; _DEFER=[]
+def chk(n,ok,note="",defer=False):
+    if defer: _DEFER.append((n,ok,note)); return
+    _ID[0]+=1; R["PASS" if ok else "FAIL"]+=1
+    print(("PASS " if ok else "FAIL ")+f"R{_ID[0]} "+n+(f"  [{note}]" if note else ""))
+def flush():
+    for n,ok,note in _DEFER: chk(n,ok,note+("; " if note else "")+"arithmetic on cited facts")
+    _DEFER.clear()
 # E8 roots in R^8 (even coordinate system)
 roots=[]
 for i,j in itertools.combinations(range(8),2):
@@ -45,8 +54,8 @@ chk("in E8(8) (inner, regular chain) E6 is never compact", all(k[2]!="E6c" for k
 # maximal-compact obstruction (necessary condition for a real form to sit in E8(8), max compact so(16)):
 # min faithful rep dims of compact algebras: g2 7, f4 26, e6 27, e7 56, so(9) 9 (spinor 16), sp(3) 6 (H^3 = R^12)
 minrep={"g2":7,"f4":26,"e6":27,"e7":56}
-chk("compact G2 fits in so(16) (7 <= 16)", minrep["g2"]<=16)
-chk("compact F4, E6, E7 do not fit in so(16) (26, 27, 56 > 16)", all(minrep[x]>16 for x in ("f4","e6","e7")))
+chk("compact G2 fits in so(16) (7 <= 16)", minrep["g2"]<=16,defer=True)
+chk("compact F4, E6, E7 do not fit in so(16) (26, 27, 56 > 16)", all(minrep[x]>16 for x in ("f4","e6","e7")),defer=True)
 
 # ---------------- F4 = e6^sigma (sigma = diagram automorphism), and G2 inside F4 ----------------
 E6r=roots[E6]
@@ -82,20 +91,22 @@ for v in itertools.product([0,1],repeat=6):
 for key,v in sorted(pairs.items(),key=str): print("   ",key,v)
 chk("F4(-20) c E6(-14) occurs (sigma-stable inner involution)", ("E6(-14)","F4(-20)") in pairs)
 # G2 compact inside F4(-20): G2 c Spin(7) c Spin(9) = maximal compact of F4(-20); Spin(9) c SO(16) via its 16-dim spinor
-chk("compact G2 c so(7) c so(9) = max compact of F4(-20) (dims 14 <= 21 <= 36)", 14<=21<=36)
+chk("compact G2 c so(7) c so(9) = max compact of F4(-20) (dims 14 <= 21 <= 36)", 14<=21<=36,defer=True)
 
+flush()
 # ---------------- uniqueness: every real form of F4, E6, E7 accounted for ----------------
 # A real form L can contain a real form M only if max-compact(M) embeds in max-compact(L); a compact simple k embeds
 # in su(n) / sp(n) / so(n) only through a faithful complex rep of dim <= n (resp. quaternionic 2n, real n).
 # Smallest nontrivial complex irreps: so(9): 9, so(10): 10, g2: 7, f4: 26, e6: 27, e7: 56.
 minirr={"so9":9,"so10":10,"g2":7,"f4":26,"e6":27,"e7":56}
-chk("F4(4) (max compact sp(3)+su(2), complex reps of dim 6 and 2) cannot contain compact G2", minirr["g2"]>6)
-chk("E6(6) (max compact sp(4), C^8) and E6(2) (su(6)+su(2)) cannot contain F4(-20) (so(9) needs dim >= 9)", minirr["so9"]>8 and minirr["so9"]>6)
-chk("E6(-26) (max compact f4) and compact E6 cannot sit in E8(8) (f4, e6 need > 16)", minirr["f4"]>16 and minirr["e6"]>16)
-chk("E7(7) (max compact su(8), C^8) cannot contain E6(-14) (so(10) needs dim >= 10)", minirr["so10"]>8)
-chk("E7(-25) (max compact e6+u(1)) and compact E7 cannot sit in E8(8) (e6, e7 need > 16)", minirr["e6"]>16 and minirr["e7"]>16)
+chk("F4(4) (max compact sp(3)+su(2), complex reps of dim 6 and 2) cannot contain compact G2", minirr["g2"]>6,"arithmetic on cited facts")
+chk("E6(6) (max compact sp(4), C^8) and E6(2) (su(6)+su(2)) cannot contain F4(-20) (so(9) needs dim >= 9)", minirr["so9"]>8 and minirr["so9"]>6,"arithmetic on cited facts")
+chk("E6(-26) (max compact f4) and compact E6 cannot sit in E8(8) (f4, e6 need > 16)", minirr["f4"]>16 and minirr["e6"]>16,"arithmetic on cited facts")
+chk("E7(7) (max compact su(8), C^8) cannot contain E6(-14) (so(10) needs dim >= 10)", minirr["so10"]>8,"arithmetic on cited facts")
+chk("E7(-25) (max compact e6+u(1)) and compact E7 cannot sit in E8(8) (e6, e7 need > 16)", minirr["e6"]>16 and minirr["e7"]>16,"arithmetic on cited facts")
+_ID[0]=_ID[0]  # exclusions below are arithmetic on cited facts
 chk("hence the chain is G2(compact) c F4(-20) c E6(-14) c E7(-5) c E8(8), each inclusion realised above",
-    ("E8(8)","E7(-5)","E6(-14)") in seen and ("E6(-14)","F4(-20)") in pairs)
+    ("E8(8)","E7(-5)","E6(-14)") in seen and ("E6(-14)","F4(-20)") in pairs, "with the exclusion argument of the text")
 print(f"\nPASS={R['PASS']} FAIL={R['FAIL']}")
 import sys
 sys.exit(1 if R['FAIL'] else 0)
