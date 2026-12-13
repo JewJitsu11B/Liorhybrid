@@ -49,3 +49,9 @@ strong_cp_realforms.py 109 rcond=None is numpy's default; coefficients are exact
 strong_cp_realforms.py 112 sigma copies integer coefficients; float zeros give equal tuples
 strong_cp_realforms.py 129 after the all-string assert the keys are tuples of strings, which sort the same with or without key=str
 strong_cp_realforms.py 133 arithmetic on cited dimensions (14, 21, 36); the label states the cited facts and the comparison is a literal
+strongcp_contracts.py 51 the source files are ASCII; utf-8, UTF-8 and the locale default decode them identically
+strongcp_contracts.py 66 every function checked has a docstring, so the fallback is never used; "XXXX" holds no pre:/post: line either
+strongcp_contracts.py 117 the precondition 0 <= a, b < 256 filters the extra inputs, so the same 65536 pairs are checked
+strongcp_contracts.py 123 (4^m - 1) 4^m is even, so / 2 equals // 2 exactly; the m = 0 term is (1 - 1) 1 / 2 = 0
+strongcp_contracts.py 127 the paper directory holds the only strong_cp_windings module, at either path position
+strongcp_contracts.py 128 redirect_stdout(None) also discards the imported module's output
