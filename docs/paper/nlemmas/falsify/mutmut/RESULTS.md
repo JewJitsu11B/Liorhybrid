@@ -30,10 +30,69 @@ independent formula). Open: gen_certificates.verify() has no negative control (t
 the Lean kernel); 144 gen_certificates mutants only change generated Lean files and were not compiled.
 
 ## falsify/z3
-zcommon, nlemma_z3 and oy_z3: all mutants; helly_z3 60, appc_z3 40, games_z3 40 (seed 20261213).
-1399 run; 360 survived; re-run under beartype 290 survived. After the fixes (negative-control self-test in
-zcommon, pinned check counts, failing missing witnesses, corrupted-witness controls) 236 of the 290 are killed;
-the other 54 are 28 label/string mutants and 26 equivalent mutants.
+Rerun under beartype with bytecode disabled, on the sources after the earlier fixes (negative-control self-test in
+zcommon, pinned check counts, failing missing witnesses, corrupted-witness controls). All mutants of zcommon (1501,
+judged by nlemma_z3 and oy_z3), nlemma_z3 (817) and oy_z3 (796); samples of helly_z3 (60), games_z3 (40) and appc_z3
+(40), seed 20261213. 3254 run; 464 survive. Of these, 296 are label-only, 162 are equivalent and 6 exposed three real
+gaps, now fixed:
+- nlemma_z3, Proposition 2.13 R2_j. The refutation could be made vacuous: a ForAll body of None becomes
+  ForAll(x, False), and `!= j` → `== j` still gives a true statement. A non-vacuity condition is now folded into
+  the existing check: the quantifier and its body, the n − 1 remaining constraints, and that they are satisfiable
+  without sat_j and unsatisfiable with it.
+- helly_z3, Example 2.17. The interval endpoints were not pinned: `<=` → `<` and 3/5 → 4/5 survived. The Z3 and
+  Python encodings must now agree at the endpoints j + 1 ± 3/5, and the endpoints must be closed.
+- appc_z3, the tensor bound. `(1, 2)` → `(2, 2)` dropped the |X| = 1 cases, and the PASS pin did not see it
+  because duplicate cases keep the count. The exact case set (60 cases) is now checked; PASS 214 → 215.
+
+All six mutants fail on the fixed sources, and output is otherwise unchanged. The equivalent classes are:
+- negative or positive controls replaced by another instance of the same polarity;
+- z3 timeouts and the case-insensitive "timeout" parameter name;
+- branches reached only after a FAIL;
+- `range(0, n)` → `range(n)`;
+- the ring orientation `i + 1` → `i - 1` and `x + v` → `x - v` (mod 2) in Proposition 2.13;
+- bounds that only grow, such as `m * mp > 6` → `> 7`;
+- `//` → `/` on an exact multiple;
+- extra empty combinations;
+- `if __name__ == "__main__"` under the harness, which calls main() itself; a plain run prints no PASS line.
+
+## falsify/pint
+All mutants were run, under beartype, with bytecode disabled. lightcone_pint: 4672 mutants, 530 survive;
+flows_pint: 2861 mutants, 287 survive. Every survivor is label-only (check messages: lightcone 404, flows 121)
+or equivalent (negative-control values or dimensions replaced by other values that are still wrong, and
+equivalent unit spellings). The hardening also corrected the proton rest-energy constant
+(93827208816/100000 keV); the paper does not state this value.
+
+## falsify/cadabra
+Bytecode disabled; all mutants of cdbcommon, cadabra_exterior and cadabra_clifford, and a 60-mutant sample of
+cadabra_epsilon (seed 20261213). The baseline run left 31 of 75 (cdbcommon), 140 of 937 (exterior), 186 of 1166
+(clifford) and 13 of 60 (epsilon) alive. Real gaps fixed:
+- unexercised bookkeeping and exit status; now covered by a harness self-test and child-process exit tests;
+- negative controls (Def. 7.1, Gamma, Klein, Plücker, det-2) that did not bite; they now check exact residuals;
+- unpinned ranges and case counts; the PASS totals and the loop case counts are now pinned;
+- `and` conjunctions, now split into separate checks;
+- the Hodge pair loop, which a mutant could empty;
+- an EpsilonTensor property that masked the explicit eps rules.
+
+On the final sources: cdbcommon 76 of 410, exterior 111 of 1180, clifford 113 of 1284 and epsilon 3 of 60
+survive. Every one is label-only (177) or equivalent (126). The equivalent classes are:
+- Cadabra option arguments that `components()` ignores;
+- sympy shape spellings;
+- comparisons whose equality case cannot occur;
+- fallbacks reached only after a FAIL;
+- ranges that add no subsets;
+- equally valid instances;
+- unused names;
+- child-process options.
+
+PASS counts: exterior 340, clifford 194, epsilon 183.
+
+## Stale bytecode
+The mutation harnesses that import a mutant through importlib under beartype (falsify/z3, falsify/cadabra and
+falsify/pint) wrote `.pyc` files. A mutant of the same size written within the same second as the previous one
+then reused the previous mutant's bytecode. This gives false survivors and false kills. Those three sets were
+rerun with bytecode disabled (`PYTHONDONTWRITEBYTECODE=1`, or `sys.dont_write_bytecode`), and the numbers above
+are from those reruns. The fast- and slow-script tables were produced by a harness that compiles the mutated
+source and executes it in memory, so they are not affected.
 
 ## Not yet done
 Full-spectrum testing (every mutant of every script) is planned on larger hardware.

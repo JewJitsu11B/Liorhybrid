@@ -171,9 +171,11 @@ def main() -> None:
 
     # ---- open question, last claim: for X, X' != {}, the minimal non-achievable sets of sigma (x) sigma' are
     # those of sigma and of sigma'.  |X|, |X'| <= 2, |K|, |K'| <= 3.
+    tensor_cases: set[tuple[int, int, int, int]] = set()
     for m, mp, k, kp in product((1, 2), (1, 2), range(0, 4), range(0, 4)):
         if k + kp > 5:
             continue
+        tensor_cases.add((m, mp, k, kp))
         s = [[z3.Bool(f"tm{m}{mp}{k}{kp}a{x}_{i}") for i in range(k)] for x in range(m)]
         sp = [[z3.Bool(f"tm{m}{mp}{k}{kp}b{x}_{i}") for i in range(kp)] for x in range(mp)]
         st = [s[x] + sp[y] for x in range(m) for y in range(mp)]
@@ -188,6 +190,10 @@ def main() -> None:
                         conj([z3.BoolVal(len(left) == 0), minimal_nonach(sp, right)])])
             parts.append(iff(minimal_nonach(st, J), rhs))
         prove(t, f"OQ: minimal non-achievable sets of the tensor, |X|={m} |X'|={mp} |K|={k} |K'|={kp}", conj(parts))
+    # the bound is covered exactly: |X|, |X'| in {1, 2}, |K|, |K'| in 0..3 with |K| + |K'| <= 5 (60 cases)
+    t.check(tensor_cases == {(a, b, c, d) for a in (1, 2) for b in (1, 2) for c in range(4) for d in range(4)
+                             if c + d <= 5} and len(tensor_cases) == 60,
+            "OQ: tensor cases cover |X|, |X'| <= 2, |K|, |K'| <= 3, |K| + |K'| <= 5")
 
     # ---- open question: two natural candidate products on K u K' and why each fails (finite countermodels)
     # "and"-product  E (x) E' = {R u R' : R in E and R' in E'}.  For zero-sum families it is, by definition of the
@@ -210,7 +216,7 @@ def main() -> None:
         for b2 in range(2, 6):
             t.check(a + b2 - 1 == (a - 1) + (b2 - 1) + 1 and a + b2 > (a - 1) + (b2 - 1) + 1,
                     f"OQ: |P_{a} box P_{b2}| forced to {a + b2 - 1}; |K u K'| = {a + b2} too big")
-    finish(t, 212)
+    finish(t, 213)
 
 
 if __name__ == "__main__":
