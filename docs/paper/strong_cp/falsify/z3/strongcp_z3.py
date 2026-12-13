@@ -194,8 +194,8 @@ def main() -> None:
     g = {(p, q): A(z3.Real(f"g_{min(p, q)}{max(p, q)}")) for p in range(4) for q in range(4)}  # symmetric by construction
     eps = {idx: (1 if _perm_sign(idx) > 0 else -1) if len(set(idx)) == 4 else 0 for idx in itertools.product(range(4), repeat=4)}
     # the antisymmetry relations are exactly right: with T_0123 = 1 they force T = eps (so Alt^4 is 1-dimensional, not 0)
-    assert sat(anti + [B(T[(0, 1, 2, 3)] == 1)])
-    assert not sat(anti + [B(T[(0, 1, 2, 3)] == 1), B(z3.Not(conj([B(T[idx] == eps[idx]) for idx in T])))])
+    unit = anti + [B(T[(0, 1, 2, 3)] == 1)]
+    assert sat(unit) and not sat(unit + [B(z3.Not(conj([B(T[idx] == eps[idx]) for idx in T])))])
     # control: an antisymmetric form, for which the same contractions do not all vanish
     bf = {(p, q): A(A(z3.Real(f"b_{min(p, q)}{max(p, q)}")) * (1 if p < q else -1 if p > q else 0))
           for p in range(4) for q in range(4)}

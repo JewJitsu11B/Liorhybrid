@@ -58,3 +58,29 @@ strongcp_contracts.py 128 redirect_stdout(None) also discards the imported modul
 strong_cp_realforms.py 75 unreachable default: every dimension that occurs is a key of k8, k7, k6 (asserted next: all labels are strings), so get(d, default) never returns its default
 strong_cp_realforms.py 128 unreachable default: every dimension that occurs is a key of k6f, kf4 (asserted next: all labels are strings), so get(d, default) never returns its default
 strong_cp_realforms.py 147 numpy.linalg.det converts an integer array to float itself, so dtype=float, dtype=None and no dtype give the same determinant
+strongcp_z3.py 33 the paper directory holds the only strong_cp_realforms and strong_cp_windings modules, at either path position
+strongcp_z3.py 34 redirect_stdout(None) also discards the imported modules' output
+strongcp_z3.py 106 every query here returns in well under a second, so the timeout (or an ignored misspelled option) is never reached
+strongcp_z3.py 127 every variable in xs occurs in the hypotheses, so the model assigns it and model completion is never used
+strongcp_z3.py 144 c >= 1 already exceeds 8 with coefficient 14 or 15, so both give the same solution set
+strongcp_z3.py 145 every 8-dimensional solution has z = 0, so y + 4z, y - 4z and y + 5z agree on it
+strongcp_z3.py 150 non-vacuity extra (solution set) or an equivalent equation: removing sols leaves a true UNSAT claim true; 32i + c and 33i - c = 30j also force i = c = j = 0 on the domain
+strongcp_z3.py 151 32i + c = 30j and 33i - c = 30j also have only i = c = j = 0 on i in {0,1,2,4}, c in {0,1}; the claim stays true
+strongcp_z3.py 154 every 8-dimensional solution has z2 = 0, so y2 + 4z2, y2 - 4z2 and y2 + 5z2 agree on it
+strongcp_z3.py 156 the p values are {0,32,64,128} and q in {0,1} (asserted above): p = q, p + q = 0 mod 30 and p - q = 0 mod 30 each hold only at (0,0)
+strongcp_z3.py 174 0 and 61 are not classical dimensions (no n >= 1 solves n^2+2n, 2n^2+n or 2n^2-n = 0 or 61), and 1 is not either
+strongcp_z3.py 175 neither 124 nor 125 is an exceptional dimension; the literal is a cited value
+strongcp_z3.py 181 monotonicity holds on every subrange of 1..401, and each of fA(400), fB(400), fD(400), fX(401) alone exceeds 248
+strongcp_z3.py 184 the separator only changes the unknowns' names; the 256 names stay distinct (asserted next)
+strongcp_z3.py 194 extra keys of g with an index 4 are never read (contractions read indices 0..3)
+strongcp_z3.py 195 extra keys of eps with an index 4 are never read (slots hold indices 0..3)
+strongcp_z3.py 200 the control only needs an antisymmetric form whose contractions do not all vanish; rescaling one triangle, dividing by the sign, or a diagonal (never read: eps vanishes for u = v) keeps that
+strongcp_z3.py 201 extra keys of bf with an index 4 are never read (contractions read indices 0..3)
+strongcp_z3.py 206 rest takes the first two indices outside {s1, s2}; with range(5) these are still the two remaining indices in 0..3
+strongcp_z3.py 210 every slot is overwritten on the next line, so the initial values are never read
+strongcp_z3.py 219 non-vacuity extra (control): removing it leaves a true UNSAT claim true
+strongcp_z3.py 232 orient holds only True values, so a missing key read as False or None is the same falsy value
+strongcp_z3.py 239 dead branch: the previous check requires len(sols) == 1, so the fallback value is never used on a passing run
+strongcp_z3.py 248 non-vacuity extra (solution set): removing sols leaves a true UNSAT claim true
+strongcp_z3.py 269 only the sign of sgn is read (sgn > 0), and 2 and 1 flip to -2 and -1 together
+strongcp_z3.py 272 for length 4 the count of non-inversions (q < p) is 6 minus the count of inversions; 6 is even, so the parity is the same
