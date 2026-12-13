@@ -142,6 +142,94 @@ theorem diagonal_in_strip (θG θD a : ℝ) (hG : 0 < θG) (hD : 0 < θD) :
     a - a < θG ∧ -θD < a - a := by
   constructor <;> simp <;> linarith
 
+/-! ## Section 7: exclusion as a collective action problem -/
+
+/-- Proposition 7.2(a) (prop:classify): for `δ < -(P - S)` cooperation is strictly dominant for the
+burdened player. -/
+theorem burden_C_dominant (R S T P δ : ℝ) (hRT : T < R) (hSP : S < P) (h : δ < -(P - S)) :
+    T < R - δ ∧ P < S - δ := ⟨by linarith, by linarith⟩
+
+/-- Proposition 7.2(b) (prop:classify): for `-(P - S) < δ < R - T` the burdened player's inequalities of a
+coordination problem hold: `(C,C)` and `(D,D)` are strict for player 1, and player 1 strictly prefers
+`(C,C)` to `(D,D)`. -/
+theorem burden_coordination (R S T P δ : ℝ) (hTP : P ≤ T) (hlo : -(P - S) < δ) (hhi : δ < R - T) :
+    T < R - δ ∧ S - δ < P ∧ P < R - δ := ⟨by linarith, by linarith, by linarith⟩
+
+/-- Proposition 7.2(c) (prop:classify): for `R - T < δ < R - P`, `D` is strictly dominant for the burdened
+player and the burdened player strictly prefers `(C,C)` to `(D,D)`. -/
+theorem burden_dilemma (R S T P δ : ℝ) (hRT : T < R) (hSP : S < P) (hlo : R - T < δ) (hhi : δ < R - P) :
+    R - δ < T ∧ S - δ < P ∧ P < R - δ := ⟨by linarith, by linarith, by linarith⟩
+
+/-- Proposition 7.2(d) (prop:classify): the joint payoff of `(C,C)` exceeds that of `(D,D)` iff
+`δ < 2 (R - P)`. -/
+theorem burden_joint_surplus (R P δ : ℝ) : 2 * P < (R - δ) + R ↔ δ < 2 * (R - P) := by
+  constructor <;> intro h <;> linarith
+
+/-- Proposition 7.2(e) (prop:classify): the dilemma window `(R - T, R - P)` is nonempty iff `P < T`. -/
+theorem dilemma_window_nonempty_iff (R T P : ℝ) :
+    (∃ δ : ℝ, R - T < δ ∧ δ < R - P) ↔ P < T := by
+  constructor
+  · rintro ⟨δ, h1, h2⟩; linarith
+  · intro h; exact ⟨(R - T + (R - P)) / 2, by linarith, by linarith⟩
+
+/-- Theorem 7.5(a) (thm:collective). Names: `a` is the paper's provision point `h`, `b` the member gain `g`,
+`x` a contribution `c_j`, `s` the others' total. With `a > 0`, no member gains by
+contributing `y ≥ 0` alone (payoff relative to `P`: `b·[a ≤ y] - y`) iff `b ≤ a`. -/
+theorem zero_profile_ne_iff (a b : ℝ) (ha : 0 < a) :
+    (∀ y : ℝ, 0 ≤ y → (if a ≤ y then b else 0) - y ≤ 0) ↔ b ≤ a := by
+  constructor
+  · intro h
+    have := h a ha.le
+    simpa using this
+  · intro hb y hy
+    split_ifs with hay
+    · linarith
+    · linarith
+
+/-- Theorem 7.5(b) (thm:collective): a member contributing `x ≥ 0` when the others contribute `s`, with
+`s + x = a`, has no profitable deviation `y ≥ 0` iff `x ≤ b` (for `b > 0`; `x ≥ 0` is not needed). -/
+theorem exact_profile_ne_iff (a b x s : ℝ) (hb : 0 < b) (hsum : s + x = a) :
+    (∀ y : ℝ, 0 ≤ y → (if a ≤ s + y then b else 0) - y ≤ b - x) ↔ x ≤ b := by
+  constructor
+  · intro h
+    have h0 := h 0 le_rfl
+    by_cases hs : a ≤ s
+    · linarith
+    · simp only [add_zero, hs, ite_false] at h0; linarith
+  · intro hxb y hy
+    split_ifs with hay
+    · linarith
+    · linarith
+
+/-- Theorem 7.5(c) (thm:collective): below the provision point, a member with `x > 0` gains by
+contributing `0`. -/
+theorem undershoot_not_ne (a b x s : ℝ) (hx : 0 < x) (h : s + x < a) :
+    (if a ≤ s + x then b else 0) - x < (if a ≤ s + 0 then b else 0) - 0 := by
+  have h1 : ¬ a ≤ s + x := not_le.mpr h
+  have h2 : ¬ a ≤ s + 0 := by intro h'; linarith
+  simp only [h1, h2, ite_false]; linarith
+
+/-- Theorem 7.5(c) (thm:collective): above the provision point, a member with `x > 0` has a profitable
+deviation `y ≥ 0`. -/
+theorem overshoot_not_ne (a b x s : ℝ) (hx : 0 < x) (h : a < s + x) :
+    ∃ y : ℝ, 0 ≤ y ∧ (if a ≤ s + x then b else 0) - x < (if a ≤ s + y then b else 0) - y := by
+  refine ⟨max 0 (a - s), le_max_left _ _, ?_⟩
+  have h1 : a ≤ s + x := h.le
+  have h2 : a ≤ s + max 0 (a - s) := by
+    have := le_max_right 0 (a - s); linarith
+  simp only [h1, h2, ite_true]
+  have : max 0 (a - s) < x := max_lt hx (by linarith)
+  linarith
+
+/-- Theorem 7.5(d) (thm:collective): the equal split `a / n` leaves each member strictly above `P` iff
+`a < n (R - P)`. -/
+theorem equal_split_improves_iff (R P a : ℝ) (n : ℕ) (hn : 0 < n) :
+    P < R - a / n ↔ a < n * (R - P) := by
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  rw [lt_sub_iff_add_lt, ← lt_sub_iff_add_lt', div_lt_iff₀ hn']
+  constructor <;> intro h <;> linarith
+
+
 end InstitutionalGames
 
 #print axioms InstitutionalGames.uniform_cost_preserves_comparison
@@ -161,3 +249,13 @@ end InstitutionalGames
 #print axioms InstitutionalGames.accommodation_rule_forced
 #print axioms InstitutionalGames.masking_strip_denied
 #print axioms InstitutionalGames.diagonal_in_strip
+#print axioms InstitutionalGames.burden_C_dominant
+#print axioms InstitutionalGames.burden_coordination
+#print axioms InstitutionalGames.burden_dilemma
+#print axioms InstitutionalGames.burden_joint_surplus
+#print axioms InstitutionalGames.dilemma_window_nonempty_iff
+#print axioms InstitutionalGames.zero_profile_ne_iff
+#print axioms InstitutionalGames.exact_profile_ne_iff
+#print axioms InstitutionalGames.undershoot_not_ne
+#print axioms InstitutionalGames.overshoot_not_ne
+#print axioms InstitutionalGames.equal_split_improves_iff

@@ -148,6 +148,10 @@ def test_runtime_type_enforcement() -> None:
         lambda: g.uniform(bad, Q(1)),
         lambda: g.uniform(base, f),  # type: ignore[arg-type]
         lambda: g.d_strictly_dominant(bad),
+        lambda: g._strict_ne(bad, base, 0, 0),
+        lambda: g.classify_burden(R0, S0, T0, P0, f),  # type: ignore[arg-type]
+        lambda: g.member_payoff(R0, P0, Q(6), [Q(1)], f),  # type: ignore[arg-type]
+        lambda: g.contribution_ne(R0, P0, f, [Q(1)]),  # type: ignore[arg-type]
         lambda: g.pure_equilibria(bad, base),
         lambda: g.threshold(R0, S0, T0, P0, f),  # type: ignore[arg-type]
         lambda: g.coop_is_best_response(R0, S0, T0, P0, Q(0), f),  # type: ignore[arg-type]
@@ -270,6 +274,96 @@ def test_cycle_example() -> None:
     assert (a1[2], a2[2]) == (0, 1)
 
 
+# ---------------------------------------------------------------- Section 7
+def _predicted_class(R: Q, S: Q, T: Q, P: Q, d: Q) -> str:
+    """Proposition 7.2 as stated in the paper."""
+    if d < -(P - S):
+        return "C dominant"
+    if -(P - S) < d < R - T:
+        return "coordination"
+    if R - T < d < R - P:
+        return "dilemma"
+    if d > R - T and d >= R - P:
+        return "exclusion"
+    return "boundary"
+
+
+@settings(max_examples=_n(3000))
+@given(stag(), st.data())
+def test_classification(rstp: tuple[Q, Q, Q, Q], data: st.DataObject) -> None:
+    """Proposition 7.2 (prop:classify), with the boundaries drawn on purpose."""
+    R, S, T, P = rstp
+    pts = [-(P - S), R - T, R - P, 2 * (R - P)]
+    eps = st.fractions(min_value=-1, max_value=1, max_denominator=12)
+    d = data.draw(st.one_of(rat, st.sampled_from(pts), st.builds(lambda p, e: p + e, st.sampled_from(pts), eps)))
+    kind = g.classify_burden(R, S, T, P, d)
+    assert kind == _predicted_class(R, S, T, P, d)
+    t1, t2 = g.taxed(g.stage_table(*rstp), d), g.stage_table(*rstp)
+    if kind == "dilemma":
+        assert g.pure_equilibria(t1, t2) == ["DD"] and R - d > P
+    if kind == "coordination":
+        assert g.pure_equilibria(t1, t2) == ["CC", "DD"] and R - d > P
+    if kind == "C dominant":
+        assert g.pure_equilibria(t1, t2) == ["CC"]
+
+
+def test_classification_example() -> None:
+    """Example 7.6 (ex:collective): the classes at (5,-2,3,2)."""
+    got = [g.classify_burden(R0, S0, T0, P0, Q(v)) for v in (-5, -4, -1, 2, Q(5, 2), 3, 8)]
+    assert got == ["C dominant", "boundary", "coordination", "boundary", "dilemma", "exclusion", "exclusion"]
+
+
+def _theorem_ne(x: list[Q], a: Q, b: Q) -> bool:
+    """Theorem 7.5(a)-(c) (thm:collective)."""
+    tot = sum(x, Q(0))
+    if tot == 0:
+        return a >= b
+    if tot == a:
+        return all(v <= b for v in x)
+    return False
+
+
+@settings(max_examples=_n(3000))
+@given(stag(), st.integers(min_value=1, max_value=4), st.data())
+def test_contribution_equilibria(rstp: tuple[Q, Q, Q, Q], n: int, data: st.DataObject) -> None:
+    """Theorem 7.5: the equilibria are exactly the zero profile (iff a >= b) and the exact profiles
+    with every x_j <= b; a random deviation never beats an equilibrium."""
+    R, _, _, P = rstp
+    b = R - P
+    a = data.draw(st.one_of(st.fractions(min_value=Q(1, 12), max_value=20, max_denominator=12), st.just(b)))
+    w = data.draw(st.lists(st.fractions(min_value=0, max_value=10, max_denominator=6), min_size=n, max_size=n))
+    mode = data.draw(st.sampled_from(["zero", "exact", "free"]))
+    if mode == "zero" or sum(w, Q(0)) == 0:
+        x = [Q(0)] * n
+    elif mode == "exact":
+        x = [a * v / sum(w, Q(0)) for v in w]
+    else:
+        x = list(w)
+    ne = g.contribution_ne(R, P, a, x)
+    assert ne == _theorem_ne(x, a, b)
+    if ne:
+        j = data.draw(st.integers(min_value=0, max_value=n - 1))
+        y = data.draw(st.fractions(min_value=0, max_value=30, max_denominator=12))
+        dev = list(x)
+        dev[j] = y
+        assert g.member_payoff(R, P, a, dev, j) <= g.member_payoff(R, P, a, x, j)
+    assert (R - a / n > P) == (a < n * b)
+
+
+def test_contribution_boundaries() -> None:
+    """Ties: a = b makes the zero profile an equilibrium; x_j = b is allowed, b + 1/100 is not."""
+    b = R0 - P0
+    assert g.contribution_ne(R0, P0, b, [Q(0), Q(0)])
+    assert not g.contribution_ne(R0, P0, b - Q(1, 100), [Q(0), Q(0)])
+    assert g.contribution_ne(R0, P0, Q(6), [b, Q(6) - b])
+    assert not g.contribution_ne(R0, P0, Q(6), [b + Q(1, 100), Q(6) - b - Q(1, 100)])
+    assert not g.contribution_ne(R0, P0, Q(6), [Q(2), Q(2), Q(1)])  # undershoot
+    assert not g.contribution_ne(R0, P0, Q(6), [Q(2), Q(2), Q(3)])  # overshoot
+    assert not g.contribution_ne(R0, P0, Q(2), [Q(3, 4), Q(3, 4), Q(3, 4)])  # overshoot, gap h - s < 1
+    assert g.member_payoff(R0, P0, Q(6), [Q(2), Q(2), Q(2)], 0) == R0 - 2
+    assert g.member_payoff(R0, P0, Q(6), [Q(2), Q(2), Q(1)], 0) == P0 - 2
+
+
 # ---------------------------------------------------------------- Z3 (prove by refuting negation)
 def _real(name: str) -> z3.ArithRef:
     """A Z3 real variable, typed as an arithmetic term."""
@@ -305,6 +399,16 @@ def test_z3_claims() -> None:
     # Prop 3.2 (prop:ruin) ruin: W - n(kappa-P) <= 0 at n = ceil(W/(kappa-P)), checked at the instance
     n: z3.ArithRef = z3.Int("n")
     assert _unsat(n == 10, z3.Not(z3.And(20 - n * 2 <= 0, 20 - (n - 1) * 2 > 0)))
+    # Proposition 7.2 (prop:classify) (a)-(c), (e); Theorem 7.5 (thm:collective) (a), (b)
+    assert _unsat(stagh, d < -(P - S), z3.Not(z3.And(T < R - d, P < S - d)))
+    assert _unsat(stagh, -(P - S) < d, d < R - T, z3.Not(z3.And(T < R - d, S - d < P, P < R - d)))
+    assert _unsat(stagh, R - T < d, d < R - P, z3.Not(z3.And(R - d < T, S - d < P, P < R - d)))
+    assert _unsat(stagh, T == P, R - T < d, d < R - P)
+    A, B, y, xx, sm = (_real(v) for v in ("A", "B", "y", "xx", "sm"))
+    assert _unsat(A > 0, B <= A, y >= 0, z3.If(A <= y, B, 0) - y > 0)
+    assert _unsat(A > 0, B > A, z3.Not(z3.If(A <= A, B, 0) - A > 0))
+    assert _unsat(B > 0, sm + xx == A, xx <= B, y >= 0, z3.If(A <= sm + y, B, 0) - y > B - xx)
+    assert _unsat(B > 0, sm + xx == A, xx > B, z3.Not(z3.If(A <= sm, B, 0) > B - xx))
 
 
 # ---------------------------------------------------------------- Arb certified enclosures

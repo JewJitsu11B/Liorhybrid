@@ -59,7 +59,11 @@ cost on cooperation borne by one participant only. The central object is the \em
 $\Gamma_\delta$, in which player~1 alone pays $\delta\ge 0$ whenever player~1 cooperates. We prove that
 defection is strictly dominant for the burdened player if and only if $\delta>R-T$, in which case mutual
 defection is the unique Nash equilibrium (pure or mixed), and that for $\delta\le R-T$ the belief in the
-other's cooperation that the burdened player needs rises linearly in $\delta$. A uniform cost leaves
+other's cooperation that the burdened player needs rises linearly in $\delta$. For
+$R-T<\delta<R-P$ the burden turns the stag hunt from a coordination problem into a social dilemma, and an
+accommodation paid for by $N$ members of an institution is a threshold public good: for
+$R-T+(R-P)\le\delta<R-T+N(R-P)$, exclusion and an accommodation that every member strictly prefers are
+both Nash equilibria. A uniform cost leaves
 every best response unchanged but can make the equilibrium that is played exhaust a finite resource.
 For a sender who meets a sequence of receivers, each of whom plays once and sees only the sender's
 current state, we show that the sender's expected legibility under a linear learning rule decays as
@@ -179,13 +183,18 @@ on them only through whether $\delta$ exceeds $R+v-T$.
   \item Proposition~\ref{prop:residual}, Proposition~\ref{prop:robust}, Example~\ref{ex:cycle} and
   Theorem~\ref{thm:accommodation}: path dependence in finite-memory best-response dynamics; the
   temporary-accommodation dichotomy at $\delta=R-T$.
+  \item Proposition~\ref{prop:classify} and Theorem~\ref{thm:collective}: the burden moves
+  $\Gamma_\delta$ from a coordination problem to a social dilemma for $R-T<\delta<R-P$; an accommodation
+  funded by $N$ members is a threshold public good whose zero-contribution equilibrium coexists with a
+  Pareto-better one on an interval of burdens of length $(N-1)(R-P)$.
 \end{itemize}
 
 \subsection*{Structure of the paper}
 Section~\ref{sec:defs} fixes the games and cost schedules. Section~\ref{sec:costs} treats cost
 incidence. Section~\ref{sec:observation} treats one-shot receivers and a repeated sender.
 Section~\ref{sec:masking} treats masking. Section~\ref{sec:dynamics} treats memory, retraction and
-temporary accommodation. Section~\ref{sec:conclusion} lists what is proved, what is assumed, and open
+temporary accommodation. Section~\ref{sec:collective} treats exclusion as a collective action
+problem. Section~\ref{sec:conclusion} lists what is proved, what is assumed, and open
 questions. Appendix~\ref{app:formal} describes the formalisation and the computations.
 
 \subsection*{Status of statements}
@@ -218,6 +227,8 @@ $\theta_G,\theta_D$ & eligibility thresholds for the ability and disability serv
 $\mathcal B$ & masking strip (Theorem~\ref{thm:masking}) \\
 $m,\ w_j,\ b_i(t)$ & memory length, memory weights, belief of player $i$ at round $t$ \\
 $K,\ \varepsilon_t,\ \Omega_t$ & set of rounds carrying a false report, residual belief gap, weight sum \\
+$N,\ c_j,\ A$ & members of an institution, contributions, accommodation $\sum_j c_j$ \\
+$h,\ g$ & provision point $\delta-(R-T)$, member gain $R-P$ (Definition~\ref{def:contribution}) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -723,6 +734,182 @@ without accommodation (part (c)).}\label{fig:dynamics}
 \end{figure}
 
 
+\section{Exclusion as a collective action problem}\label{sec:collective}
+
+The stag hunt is a coordination problem: mutual cooperation is an equilibrium, and a failure to reach it
+is a failure of assurance, not of incentives \cite{skyrms2004stag}. In a social dilemma in
+the sense of Dawes \cite{dawes1980social}, defection is dominant for every player and every player
+prefers mutual cooperation to mutual defection; Kollock \cite{kollock1998social} uses the term for a
+wider class that includes assurance games. Definition~\ref{def:dilemma} uses a condition between the
+two: mutual defection is the unique equilibrium and is Pareto-dominated by mutual cooperation. It is
+weaker than Dawes's: in the case used below defection is dominant for player~1 only. This section shows that the burden $\delta$ moves
+$\Gamma_\delta$ from the first class into the second, and that an accommodation paid for by the members of
+an institution is a public good with the structure studied in
+\cite{olson1965logic,palfrey1984participation,bagnoli1989provision}.
+
+\begin{definition}[coordination problem, social dilemma]\label{def:dilemma}
+Let $G$ be a two-player game with action sets $\{\C,\D\}$ and payoff functions $u_1,u_2$. $G$ is a
+\emph{coordination problem} if $(\C,\C)$ and $(\D,\D)$ are strict Nash equilibria and
+$u_i(\C,\C)>u_i(\D,\D)$ for $i=1,2$. $G$ is a \emph{social dilemma} if $(\D,\D)$ is its unique Nash
+equilibrium, pure or mixed, and $u_i(\C,\C)>u_i(\D,\D)$ for $i=1,2$.
+\end{definition}
+
+\begin{proposition}[classification of the burdened stag hunt]\label{prop:classify}
+Let $\delta\in\mathbb R$.
+\begin{enumerate}
+\item[(a)] If $\delta<-(P-S)$, then $\C$ is strictly dominant for player~1 and $(\C,\C)$ is the unique
+Nash equilibrium of $\Gamma_\delta$, so $\Gamma_\delta$ is neither a coordination problem nor a
+social dilemma.
+\item[(b)] If $-(P-S)<\delta<R-T$, then $\Gamma_\delta$ is a coordination problem.
+\item[(c)] If $R-T<\delta<R-P$, then $\Gamma_\delta$ is a social dilemma.
+\item[(d)] If $\delta>R-T$ and $\delta\ge R-P$, then $(\D,\D)$ is the unique Nash equilibrium and
+$u_1(\C,\C)\le u_1(\D,\D)$, so $\Gamma_\delta$ is neither. The joint payoff $u_1+u_2$ is larger at
+$(\C,\C)$ than at $(\D,\D)$ iff $\delta<2(R-P)$.
+\item[(e)] The interval in (c) is nonempty iff $T>P$.
+\end{enumerate}
+At the two remaining points, $\delta=-(P-S)$ and $\delta=R-T$, $\Gamma_\delta$ is neither a coordination
+problem nor a social dilemma.
+\leanp{burden\_C\_dominant, burden\_coordination, burden\_dilemma, burden\_joint\_surplus, dilemma\_window\_nonempty\_iff}
+\end{proposition}
+\begin{proof}
+Player~2's payoffs are those of $\Gamma$ in every case, so $u_2(\C,\C)=R>P=u_2(\D,\D)$, and player~2's
+inequalities $R>T$ and $P>S$ make $\C$ the unique best response to $\C$ and $\D$ the unique best response
+to $\D$. Player~1 compares $R-\delta$ with $T$ against $\C$, and $S-\delta$ with $P$ against $\D$.
+
+(a) $\delta<-(P-S)<0<R-T$ gives $R-\delta>T$ and $S-\delta>P$, so $\C$ is strictly dominant for player~1.
+Player~1 plays $\C$ with probability $1$ in every Nash equilibrium, and player~2's unique best response is
+$\C$; since $(\D,\D)$ is not an equilibrium, $\Gamma_\delta$ is neither.
+
+(b) $\delta<R-T$ gives $R-\delta>T$ and $\delta>-(P-S)$ gives $P>S-\delta$, so both $(\C,\C)$ and
+$(\D,\D)$ are strict. Moreover $R-\delta>T\ge P$.
+
+(c) $\delta>R-T>0$, so $(\D,\D)$ is the unique Nash equilibrium by Proposition~\ref{prop:burden}(a), and
+$\delta<R-P$ gives $u_1(\C,\C)=R-\delta>P=u_1(\D,\D)$.
+
+(d) Uniqueness is Proposition~\ref{prop:burden}(a), and $\delta\ge R-P$ gives $R-\delta\le P$. The joint
+payoffs are $2R-\delta$ and $2P$.
+
+(e) $R-T<R-P$ iff $P<T$.
+
+At $\delta=-(P-S)$ player~1 is indifferent against $\D$, so $(\D,\D)$ is not strict, and $(\C,\C)$ is an
+equilibrium, so $(\D,\D)$ is not the unique one. At $\delta=R-T$ the equilibria are those of
+Proposition~\ref{prop:burden}(e): $(\C,\C)$ is an equilibrium that is not strict. Since $R-T>0>-(P-S)$,
+cases (a)--(d) and these two points cover $\mathbb R$.
+\end{proof}
+
+\begin{remark}
+In case (c) the burdened player prefers mutual cooperation, player~2's payoffs are unchanged, and
+$q_1(\delta)>1$, because $P-S+\delta>M$ iff $\delta>R-T$ (Proposition~\ref{prop:burden}(b)): no belief about player~2 makes $\C$ a best response for
+player~1. A remedy that works by raising player~1's belief, such as assurance or a signal from player~2,
+can address the coordination failure of case (b) and does not apply in case (c). In case (d) $\C$
+costs player~1 at every belief. When $\delta<2(R-P)$, $(\C,\C)$ still has the larger joint payoff, but
+that is not enough: a payment $y$ from player~2 to player~1 for cooperating makes $\C$ a best response
+against $\C$ iff $y\ge\delta-(R-T)$, and leaves player~2 better off than at $(\D,\D)$ iff $y<R-P$; both
+hold for some $y$ iff $\delta<(R-T)+(R-P)$. This is the threshold $h<g$ of the case $N=1$ of Theorem~\ref{thm:collective}, where the
+contribution is paid before play rather than on cooperation. The rest of the section asks who pays
+for such a change when an institution has many members.
+\end{remark}
+
+\begin{definition}[contribution game]\label{def:contribution}
+Fix $\Gamma(R,S,T,P)$, a burden $\delta>R-T$ and an integer $N\ge1$. An institution has members
+$j=1,\dots,N$, and each member plays the stag hunt with the burdened participant, who is player~1 in each
+game. Before play the members choose contributions $c_j\ge0$ simultaneously; the accommodation
+$A:=\sum_j c_j$ lowers the participant's burden in every game from $\delta$ to $\delta-A$. Write
+\[
+h:=\delta-(R-T)>0,\qquad g:=R-P>0 .
+\]
+If $A<h$, every game is played at $(\D,\D)$; if $A\ge h$, every game is played at $(\C,\C)$. Member $j$'s
+payoff is $u_j(c)=R-c_j$ if $A\ge h$ and $u_j(c)=P-c_j$ if $A<h$.
+\end{definition}
+
+If $A<h$ then $\delta-A>R-T$, and $(\D,\D)$ is the unique equilibrium of every game by
+Proposition~\ref{prop:burden}(a). If $A\ge h$ then $R-(\delta-A)\ge T$ and $R>T$, so $(\C,\C)$ is a Nash
+equilibrium of every game, but not the only one. That it is then played is an assumption:
+
+\begin{itemize}
+\item[(S)] When $(\C,\C)$ is a Nash equilibrium of $\Gamma_{\delta-A}$, it is the outcome.
+\end{itemize}
+
+\noindent At $A=h$ the participant is indifferent between $\C$ and $\D$ against $\C$, and (S) breaks the
+tie towards $\C$, as Definition~\ref{def:fmbr} does.
+
+\begin{theorem}[accommodation as a threshold public good]\label{thm:collective}
+In the contribution game of Definition~\ref{def:contribution}, under (S):
+\begin{enumerate}
+\item[(a)] The zero profile $c=0$ is a Nash equilibrium iff $h\ge g$.
+\item[(b)] A profile with $\sum_j c_j=h$ is a Nash equilibrium iff $c_j\le g$ for every $j$. Such a profile
+exists iff $h\le Ng$; when it does, the equal split $c_j=h/N$ is one.
+\item[(c)] No profile with $0<\sum_j c_j<h$ or $\sum_j c_j>h$ is a Nash equilibrium. Hence (a) and (b)
+list every pure Nash equilibrium.
+\item[(d)] In the equal split every member receives $R-h/N$, which exceeds $P$, every member's payoff
+in the zero profile, iff $h<Ng$. The participant receives $T\ge P$ in each game.
+\item[(e)] For $R-T+(R-P)\le\delta<R-T+N(R-P)$ the zero profile and the equal split are both Nash
+equilibria, and every member strictly prefers the equal split. This interval has length $(N-1)(R-P)$ and
+is empty for $N=1$.
+\end{enumerate}
+\leanp{zero\_profile\_ne\_iff, exact\_profile\_ne\_iff, undershoot\_not\_ne, overshoot\_not\_ne, equal\_split\_improves\_iff}
+\end{theorem}
+\begin{proof}
+Fix $j$ and write $s:=\sum_{i\ne j}c_i$. Against $s$, member $j$'s payoff from a contribution $y\ge0$ is
+$R-y$ if $s+y\ge h$ and $P-y$ if $s+y<h$.
+
+(a) With $s=0$, a contribution $y<h$ gives $P-y\le P$, and $y\ge h$ gives $R-y\le R-h$. So no member
+gains by deviating from $0$ iff $R-h\le P$, that is $h\ge g$.
+
+(b) Here $s=h-c_j$. A contribution $y\ge c_j$ keeps $A\ge h$ and gives $R-y\le R-c_j$; a contribution
+$y<c_j$ gives $P-y\le P$, with equality at $y=0$. So member $j$ has no profitable deviation iff
+$R-c_j\ge P$, that is $c_j\le g$. If every $c_j\le g$ then $h=\sum_j c_j\le Ng$; conversely, if $h\le Ng$
+then $h/N\le g$.
+
+(c) If $0<\sum_j c_j<h$, a member with $c_j>0$ who contributes $0$ instead still faces $A<h$ and gains
+$c_j$. If $\sum_j c_j>h$, a member with $c_j>0$ who contributes $y:=\max(0,h-s)$ instead keeps $A\ge h$,
+and $y<c_j$ because $s+c_j>h$; the member gains $c_j-y>0$.
+
+(d) $R-h/N>P$ iff $h<Ng$. At $A=h$ the participant's burden is $R-T$, so the participant's payoff at
+$(\C,\C)$ is $R-(R-T)=T$.
+
+(e) The stated range is $g\le h<Ng$. By (a) the zero profile is an equilibrium; since $h/N<g$, the equal
+split is an equilibrium by (b) and strictly preferred by every member by (d).
+\end{proof}
+
+\begin{example}\label{ex:collective}
+At $(R,S,T,P)=(5,-2,3,2)$, $R-T=2$ and $R-P=3$: $\Gamma_\delta$ is a coordination problem for
+$-4<\delta<2$ and a social dilemma for $2<\delta<3$ (Proposition~\ref{prop:classify}). Take $\delta=8$, so
+$h=6$ and $g=3$. With $N=1$ the zero profile is the only Nash equilibrium. With $N=2$ the split $(3,3)$ is
+a Nash equilibrium and gives each member $R-3=2=P$, no strict gain. With $N=3$ the zero profile and the
+split $(2,2,2)$ are both Nash equilibria, and the split gives each member $3>2$. The zero profile and the equal
+split are both Nash equilibria iff $5\le\delta\le 2+3N$, and the split is strictly better for every member
+iff $\delta<2+3N$. \computed{check\_institutional\_games.py}
+\end{example}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_collective.pdf}
+\caption{Left: player~1's payoff at $(\C,\C)$, $R-\delta$ (solid), and at $(\D,\D)$, $P$ (dashed), in
+$\Gamma_\delta$ at $(R,S,T,P)=(5,-2,3,2)$; the dotted line is $T$. Bands: $\C$ strictly dominant for
+player~1 ($\delta<-4$), coordination problem (grey, $-4<\delta<2$), social dilemma (tinted, $2<\delta<3$),
+exclusion with no gain to player~1 from $(\C,\C)$ ($\delta\ge3$) (Proposition~\ref{prop:classify}). Right:
+for $N$ members (Definition~\ref{def:contribution}), the burdens $\delta$ at which the zero profile and
+the equal split are both Nash equilibria and the split is strictly better for every member,
+$R-T+(R-P)\le\delta<R-T+N(R-P)$ (bars; dashed top: the excluded bound); between the dotted line
+($\delta=R-T$) and the solid line only profiles with $A=h$ are equilibria, and above the bars no accommodation makes every member strictly better
+off (Theorem~\ref{thm:collective}). The dot is Example~\ref{ex:collective}. Classes and bars are computed
+from \texttt{igames.py} in exact arithmetic.}\label{fig:collective}
+\end{figure}
+
+\begin{remark}
+Theorem~\ref{thm:collective} concerns a variant, with continuous contributions and no refunds, of the
+provision-point public-good games of \cite{palfrey1984participation} (binary contributions at a fixed
+cost) and \cite{bagnoli1989provision} (continuous contributions with a refund rule), with the provision point $h$ fixed by the threshold
+of Proposition~\ref{prop:burden}(a). It does not show Olson's claim \cite{olson1965logic} that larger
+groups provide collective goods less often. It shows that the per-member cost $h/N$ of the equal split
+tends to $0$ as $N$ grows while, whenever $h\ge R-P$, the zero profile stays an equilibrium for every $N$
+(Figure~\ref{fig:collective}). Under premise (P1) the cost falls on the participant, each member gains
+$R-P$ from the participant's inclusion, and when $h\ge R-P$ no member gains by paying for it alone.
+Refinements of Nash equilibrium and refund rules, studied in \cite{bagnoli1989provision}, can select
+efficient provision; this section uses Nash equilibrium in pure strategies, without refunds.
+\end{remark}
+
 \section{Conclusions and further work}\label{sec:conclusion}
 
 \emph{Proved.} The threshold $R-T$ governs a cooperation tax (Proposition~\ref{prop:tax}), a burden on
@@ -734,14 +921,19 @@ acceptance rate below one drive the expected legibility of a repeated sender to 
 (Corollary~\ref{cor:gap}). A scalar summary $a-d$ forces an unbounded set of 2e types to receive neither
 service (Theorem~\ref{thm:masking}). A retracted false report leaves a strictly positive belief residual,
 which vanishes for nonincreasing weights and persists for geometrically increasing ones
-(Proposition~\ref{prop:residual}).
+(Proposition~\ref{prop:residual}). For $R-T<\delta<R-P$ the burdened stag hunt is a social dilemma
+(Proposition~\ref{prop:classify}), and an accommodation funded by $N$ members has both a
+zero-contribution equilibrium and a Pareto-better one for $R-T+(R-P)\le\delta<R-T+N(R-P)$
+(Theorem~\ref{thm:collective}).
 
 \emph{Assumed.} Premises (P1)--(P3); the linear operator update of Definition~\ref{def:sender}; the
 finite-memory best response of Definition~\ref{def:fmbr}, with ties broken towards $\C$ (this tie rule is
-used in Theorem~\ref{thm:accommodation}(a) at $\delta=R-T$).
+used in Theorem~\ref{thm:accommodation}(a) at $\delta=R-T$); the selection rule (S) of
+Section~\ref{sec:collective}.
 
 \emph{Encoding-dependent.} Example~\ref{ex:cycle} depends on $m=1$ and simultaneous moves.
-Proposition~\ref{prop:robust} gives a sufficient condition only.
+Proposition~\ref{prop:robust} gives a sufficient condition only. Theorem~\ref{thm:collective}
+concerns pure-strategy Nash equilibria of a contribution game without refunds, under (S).
 
 \begin{question}
 In Definition~\ref{def:fmbr} with unweighted memory, $\delta=0$, and both players at $\C$ for
@@ -754,6 +946,12 @@ $m\ge1$, and for which $k\ge k^*(m)$ does the pair return to $(\C,\C)$ eventuall
 In Theorem~\ref{thm:accommodation}(a), what is the least accommodation length $k_{\min}(m,\delta,w)$ for
 which both players play $\C$ in every round after some finite round, as a function of the weights $w$?
 The theorem gives $k_{\min}\le 2m$.
+\end{question}
+
+\begin{question}
+In the contribution game of Definition~\ref{def:contribution} with $g<h<Ng$, for which $(N,h/g)$ does a
+symmetric mixed equilibrium supported on $\{0,h/N\}$ exist, and how does the probability that $A\ge h$ in
+it depend on $N$?
 \end{question}
 
 
@@ -773,11 +971,11 @@ $\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$. The Python
 \toprule
 File & Content & Result \\
 \midrule
-\texttt{InstitutionalGames.lean} & Table~\ref{tab:index} & 17 theorems in file; 17 printed \\
-\texttt{check\_institutional\_games.py} & Ex.~\ref{ex:four}, \ref{ex:cycle}; Prop.~\ref{prop:ruin}, \ref{prop:burden}(e), \ref{prop:residual}, \ref{prop:robust}; Thm.~\ref{thm:accommodation}(a)--(c) & PASS 1144 / FAIL 0 \\
-\texttt{test\_battery.py} & Table~\ref{tab:battery} & 21 passed \\
-\texttt{sage\_equilibria.py} & Ex.~\ref{ex:four} & PASS 19 / FAIL 0 \\
-\texttt{make\_figures.py} & Figures~\ref{fig:ruin}--\ref{fig:dynamics} & draws every curve from \texttt{igames.py} in exact arithmetic \\
+\texttt{InstitutionalGames.lean} & Table~\ref{tab:index} & 27 theorems in file; 27 printed \\
+\texttt{check\_institutional\_games.py} & Ex.~\ref{ex:four}, \ref{ex:cycle}; Prop.~\ref{prop:ruin}, \ref{prop:burden}(e), \ref{prop:residual}, \ref{prop:robust}; Thm.~\ref{thm:accommodation}(a)--(c); Prop.~\ref{prop:classify}; Thm.~\ref{thm:collective}; Ex.~\ref{ex:collective} & PASS 7730 / FAIL 0 \\
+\texttt{test\_battery.py} & Table~\ref{tab:battery} & 25 passed \\
+\texttt{sage\_equilibria.py} & Ex.~\ref{ex:four}; Prop.~\ref{prop:classify} at four burdens & PASS 24 / FAIL 0 \\
+\texttt{make\_figures.py} & Figures~\ref{fig:ruin}--\ref{fig:collective} & draws every curve from \texttt{igames.py} in exact arithmetic \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -788,7 +986,7 @@ files are in \texttt{docs/paper/institutional\_exclusion}.
 \noindent\textbf{Verification battery.} Every tool of the standard battery was run, in its
 full tier, by the script \texttt{run\_battery.sh} in \texttt{docs/paper\_standard}; Table~\ref{tab:battery} gives one row
 per tool. \texttt{igames.py} is a typed implementation of the definitions of
-Sections~\ref{sec:defs}--\ref{sec:dynamics}; \texttt{test\_battery.py} tests it.
+Sections~\ref{sec:defs}--\ref{sec:collective}; \texttt{test\_battery.py} tests it.
 
 \begin{table}[ht]
 \caption{Verification battery.}\label{tab:battery}
@@ -802,13 +1000,13 @@ Pyright & independent static types & 0 errors \\
 beartype & runtime types of every function in \texttt{igames.py} & enforced; ill-typed calls rejected (tested) \\
 jaxtyping & $2\times2$ shape of every payoff table & enforced; ill-shaped calls rejected (tested) \\
 SymPy & Lemma~\ref{lem:step}; limit in Prop.~\ref{prop:residual}(c) & identities reduce to $0$ \\
-Lean~4 + Mathlib & Table~\ref{tab:index} & 17 theorems; standard axioms \\
-Hypothesis & Props.~\ref{prop:uniform}, \ref{prop:tax}, \ref{prop:burden}(a)--(c), \ref{prop:decay}, \ref{prop:robust}; Thms.~\ref{thm:masking}, \ref{thm:accommodation}; random exact rationals & no counterexample; 300--3000 examples per property \\
-Z3 & Props.~\ref{prop:tax}, \ref{prop:burden}(b)(c), \ref{prop:ruin} instance; Lemma~\ref{lem:step}; Thm.~\ref{thm:masking}; Cor.~\ref{cor:diag}: negation of each & \texttt{unsat} for every claim \\
+Lean~4 + Mathlib & Table~\ref{tab:index} & 27 theorems; standard axioms \\
+Hypothesis & Props.~\ref{prop:uniform}, \ref{prop:tax}, \ref{prop:burden}(a)--(c), \ref{prop:decay}, \ref{prop:robust}; Thms.~\ref{thm:masking}, \ref{thm:accommodation}; Prop.~\ref{prop:classify} with boundaries; Thm.~\ref{thm:collective}; random exact rationals & no counterexample; 300--3000 examples per property \\
+Z3 & Props.~\ref{prop:tax}, \ref{prop:burden}(b)(c), \ref{prop:ruin} instance; Lemma~\ref{lem:step}; Thm.~\ref{thm:masking}; Cor.~\ref{cor:diag}; Prop.~\ref{prop:classify}(a)--(c),(e); Thm.~\ref{thm:collective}(a),(b): negation of each & \texttt{unsat} for every claim \\
 python-flint / Arb & Prop.~\ref{prop:residual}(c) at $\rho=2$, $K=\{3,4,7\}$, $t\in\{50,100,200\}$ & certified $|\varepsilon_t-L|<2^{-(t-10)}$ \\
-SageMath & pure and mixed equilibria of the four games of Ex.~\ref{ex:four} & PASS 19 / FAIL 0 \\
+SageMath & pure and mixed equilibria of the four games of Ex.~\ref{ex:four} and of $\Gamma_\delta$, $\delta\in\{-5,-1,5/2,4\}$ & PASS 24 / FAIL 0 \\
 CrossHair & pre/postconditions of \texttt{igames.py} & no counterexample \\
-mutmut (2.5) & mutants of \texttt{igames.py} under \texttt{test\_battery.py} & 168 of 170 killed; the 2 survivors are equivalent (a falsy default; a decorator whose checks the callees repeat) \\
+mutmut (2.5) & mutants of \texttt{igames.py} under \texttt{test\_battery.py} & 216 of 224 killed; the 8 survivors are equivalent: a falsy default; three decorators whose checks the callees repeat; four comparisons whose strict and weak forms agree under $R>T\ge P>S$ \\
 Pint & --- & N/A: all quantities dimensionless \\
 Cadabra & --- & N/A: no tensors \\
 PhysLean & --- & N/A: no physics is formalised \\
@@ -834,6 +1032,8 @@ Lemma~\ref{lem:shift} & \texttt{projection\_shift\_invariant} \\
 Prop.~\ref{prop:forced} & \texttt{gifted\_rule\_forced}, \texttt{accommodation\_rule\_forced} \\
 Thm.~\ref{thm:masking} & \texttt{masking\_strip\_denied} \\
 Cor.~\ref{cor:diag} & \texttt{diagonal\_in\_strip} \\
+Prop.~\ref{prop:classify} & \texttt{burden\_C\_dominant}, \texttt{burden\_coordination}, \texttt{burden\_dilemma}, \texttt{burden\_joint\_surplus}, \texttt{dilemma\_window\_nonempty\_iff} \\
+Thm.~\ref{thm:collective} & \texttt{zero\_profile\_ne\_iff}, \texttt{exact\_profile\_ne\_iff}, \texttt{undershoot\_not\_ne}, \texttt{overshoot\_not\_ne}, \texttt{equal\_split\_improves\_iff} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -846,8 +1046,11 @@ Lemma~\ref{lem:step}: the polynomial identity only. Prop.~\ref{prop:decay}: the 
 $e_{n+1}=\lambda e_n$, its limit and $\lambda\in[0,1)$ (not the tower property, Markov's inequality or the
 case $r=1$). Thm.~\ref{thm:masking}: falsity of $\pi_G,\pi_D$ on the strip only. Cor.~\ref{cor:gap}: $\lambda_1<\lambda_2$ and
 $(\lambda_1/\lambda_2)^t\to0$ only (not the identity $\E[x^{(1)}_t]/\E[x^{(2)}_t]=(\lambda_1/\lambda_2)^t$, which uses
-Prop.~\ref{prop:decay}). Cor.~\ref{cor:diag}: $-\theta_D<0<\theta_G$ only. Prop.~\ref{prop:burden}(d),(e) are not formalised. The rest of each of these
-results is proved in the text.
+Prop.~\ref{prop:decay}). Cor.~\ref{cor:diag}: $-\theta_D<0<\theta_G$ only. Prop.~\ref{prop:burden}(d),(e) are not formalised. Prop.~\ref{prop:classify}: player~1's payoff
+inequalities in (a)--(c), the joint-payoff equivalence in (d) and (e); not the equilibrium statements,
+which use Prop.~\ref{prop:burden}(a). Thm.~\ref{thm:collective}: for one member against the others' total
+$s$, the deviation inequalities behind (a), (b) and (c) and the equivalence in (d); not the quantification
+over all members and profiles. The rest of each of these results is proved in the text.
 
 \noindent\textbf{Not formalised.} Proposition~\ref{prop:ruin},
 Proposition~\ref{prop:residual}, Proposition~\ref{prop:robust}, Example~\ref{ex:cycle} and

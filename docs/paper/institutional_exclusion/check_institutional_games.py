@@ -220,4 +220,98 @@ for m in range(1, 9):
         a1, a2 = run(m, q1, q, [0] * m, [0] * m, 60)
         check(not any(a1) and not any(a2), f"no accommodation stays DD m={m} delta={delta}")
 
+# Proposition 7.2 (prop:classify): classification of the burdened game, from mixed-strategy best responses
+def ne_set_kind(Rg: F, Sg: F, Tg: F, Pg: F, d: F) -> str:
+    """Classify Gamma_delta from its payoff tables alone (independent of igames.py)."""
+    u1 = [[Rg - d, Sg - d], [Tg, Pg]]  # player 1, [own][other]
+    u2 = [[Rg, Sg], [Tg, Pg]]
+    cdom = u1[0][0] > u1[1][0] and u1[0][1] > u1[1][1]
+    ddom = u1[1][0] > u1[0][0] and u1[1][1] > u1[0][1]
+    strict_cc = u1[0][0] > u1[1][0] and u2[0][0] > u2[1][0]
+    strict_dd = u1[1][1] > u1[0][1] and u2[1][1] > u2[0][1]
+    pareto = u1[0][0] > u1[1][1] and u2[0][0] > u2[1][1]
+    if cdom:
+        return "C dominant"
+    if ddom:
+        return "dilemma" if pareto else "exclusion"
+    if strict_cc and strict_dd and pareto:
+        return "coordination"
+    return "boundary"
+
+
+def predicted(Rg: F, Sg: F, Tg: F, Pg: F, d: F) -> str:
+    """Proposition 7.2 as stated."""
+    if d < -(Pg - Sg):
+        return "C dominant"
+    if -(Pg - Sg) < d < Rg - Tg:
+        return "coordination"
+    if Rg - Tg < d < Rg - Pg:
+        return "dilemma"
+    if d > Rg - Tg and d >= Rg - Pg:
+        return "exclusion"
+    return "boundary"
+
+
+games = [(F(5), F(-2), F(3), F(2)), (F(4), F(0), F(3), F(3)), (F(7), F(1), F(2), F(3, 2)), (F(3), F(-1), F(1), F(0))]
+for (Rg, Sg, Tg, Pg) in games:
+    for k in range(-80, 121):
+        d = F(k, 8)
+        check(ne_set_kind(Rg, Sg, Tg, Pg, d) == predicted(Rg, Sg, Tg, Pg, d), f"classify {(Rg, Sg, Tg, Pg)} d={d}")
+        if Rg - Tg < d < Rg - Pg:  # (c): unique NE (D,D): no mixed equilibrium either (D strictly dominant)
+            check((Pg - Sg + d) / (Rg - Sg - Tg + Pg) > 1, "dilemma: q1 > 1")
+    check((Tg > Pg) == any(Rg - Tg < F(k, 64) < Rg - Pg for k in range(-640, 641)), "window nonempty iff T > P")
+    for k in range(-80, 121):
+        d = F(k, 8)
+        check((2 * Pg < (Rg - d) + Rg) == (d < 2 * (Rg - Pg)), "joint surplus")
+check(predicted(R, S, T, P, F(5, 2)) == "dilemma" and predicted(R, S, T, P, F(-1)) == "coordination", "Ex 7.6 classes")
+
+# Theorem 7.5 (thm:collective): Nash equilibria of the contribution game, brute force over a deviation grid
+def mpay(x: list[F], j: int, a: F, b: F) -> F:
+    """Member payoff minus P."""
+    return (b if sum(x) >= a else F(0)) - x[j]
+
+
+def brute_ne(x: list[F], a: F, b: F) -> bool:
+    """No member gains by any deviation in a grid that contains every exact candidate."""
+    grid = sorted({F(k, 4) for k in range(0, 4 * 12 + 1)} | {max(F(0), a - (sum(x) - x[j])) for j in range(len(x))})
+    for j in range(len(x)):
+        for y in grid:
+            dev = list(x)
+            dev[j] = y
+            if mpay(dev, j, a, b) > mpay(x, j, a, b):
+                return False
+    return True
+
+
+def theorem_ne(x: list[F], a: F, b: F) -> bool:
+    """Theorem 7.5(a)-(c): zero profile iff a >= b; exact profiles iff every x_j <= b; nothing else."""
+    tot = sum(x)
+    if tot == 0:
+        return a >= b
+    if tot == a:
+        return all(v <= b for v in x)
+    return False
+
+
+b = R - P  # 3
+vals = [F(k, 2) for k in range(0, 9)]
+for n in (1, 2, 3):
+    for a in (F(1), F(2), F(3), F(9, 2), F(6), F(8)):
+        for x in product(vals, repeat=n):
+            xs = list(x)
+            check(brute_ne(xs, a, b) == theorem_ne(xs, a, b), f"contribution NE n={n} a={a} x={xs}")
+        # (b): an exact profile with every x_j <= b exists iff a <= n b; (d) equal split improves iff a < n b
+        exists = any(sum(x) == a and all(v <= b for v in x) for x in product([F(k, 4) for k in range(0, 4 * 4 + 1)], repeat=n))
+        check(exists == (a <= n * b), f"exact NE exists n={n} a={a}")
+        check((R - a / n > P) == (a < n * b), f"equal split n={n} a={a}")
+
+# Example 7.6: delta = 8 at (5,-2,3,2): a* = 6, b = 3
+a_star = F(8) - (R - T)
+check(a_star == 6 and b == 3, "Ex 7.6 a*, b")
+check(theorem_ne([F(0)] * 3, a_star, b) and brute_ne([F(0)] * 3, a_star, b), "Ex 7.6 zero NE n=3")
+check(brute_ne([F(2)] * 3, a_star, b) and R - F(2) == 3, "Ex 7.6 equal split n=3, payoff 3")
+check(not any(brute_ne([v], a_star, b) for v in vals if v > 0), "Ex 7.6 n=1: only the zero profile")
+check(brute_ne([F(3), F(3)], a_star, b) and R - 3 == P, "Ex 7.6 n=2: split NE at payoff P")
+check(R - (F(8) - a_star) == T, "participant payoff T at provision")
+
 print(f"PASS={PASS} FAIL={FAIL}")

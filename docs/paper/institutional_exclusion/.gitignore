@@ -8,3 +8,4 @@ __pycache__/
 BATTERY_REPORT.txt
 .hypothesis/
 .mypy_cache/
+.mutmut-cache

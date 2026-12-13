@@ -235,6 +235,71 @@ def fig_residual() -> None:
     _save(fig, "fig_residual.pdf")
 
 
+def fig_collective() -> None:
+    """Classes of Gamma_delta (Proposition 7.2) and equilibria of the contribution game (Theorem 7.5)."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.4, 2.7), gridspec_kw={"width_ratios": [1.15, 1]})
+    # left: player 1's payoffs at (C,C) and (D,D), bands by class computed from the payoff tables
+    deltas = [Q(n, 8) for n in range(-48, 65)]
+    kinds = [g.classify_burden(R0, S0, T0, P0, d) for d in deltas]
+    tint = {"dilemma": "#fde3d6", "coordination": SHADE}
+    start = 0
+    for i in range(1, len(deltas) + 1):
+        if i == len(deltas) or kinds[i] != kinds[start]:
+            if kinds[start] in tint:
+                h = Q(1, 16)  # half a grid step: the class boundaries -(P-S), R-T, R-P are grid points
+                ax1.axvspan(float(deltas[start] - h), float(deltas[i - 1] + h), color=tint[kinds[start]], zorder=0, lw=0)
+            start = i
+    xs = [float(d) for d in deltas]
+    ax1.plot(xs, [float(R0 - d) for d in deltas], color=BLUE, linestyle="-")
+    ax1.axhline(float(P0), color=ORANGE, linestyle="--")
+    ax1.axhline(float(T0), color=INK2, linewidth=0.8, linestyle=(0, (2, 2)))
+    ax1.annotate(r"$u_1(\mathsf{C},\mathsf{C})=R-\delta$", (-2.6, float(R0) + 2.6), xytext=(6, 4),
+                 textcoords="offset points", color=INK, fontsize=8)
+    ax1.annotate(r"$u_1(\mathsf{D},\mathsf{D})=P$", (5.2, float(P0)), xytext=(0, -9),
+                 textcoords="offset points", color=INK, fontsize=8)
+    ax1.annotate(r"$T$", (7.6, float(T0)), xytext=(0, 2), textcoords="offset points", color=INK2, fontsize=8)
+    for x0, y0, lab in ((-5.0, -3.3, "C dom."), (-1.0, -3.3, "coordination"), (2.5, 12.3, "dilemma"),
+                        (5.5, -3.3, "exclusion")):
+        ax1.text(x0, y0, lab, ha="center", fontsize=7.5, color=INK)
+    ax1.set_xlim(-6, 8)
+    ax1.set_ylim(-4, 13.2)
+    ax1.set_xlabel(r"burden $\delta$")
+    ax1.set_ylabel("payoff of player 1")
+    # right: for each n, the burdens at which exclusion and accommodation are both equilibria
+    ns = list(range(1, 11))
+    lo, hi = [], []
+    for n in ns:
+        both = [d for d in (Q(k, 4) for k in range(9, 4 * 34)) if
+                g.contribution_ne(R0, P0, d - (R0 - T0), [Q(0)] * n)
+                and g.contribution_ne(R0, P0, d - (R0 - T0), [(d - (R0 - T0)) / n] * n)
+                and R0 - (d - (R0 - T0)) / n > P0]
+        lo.append(float(min(both)) if both else float("nan"))
+        hi.append(float(max(both) + Q(1, 4)) if both else float("nan"))  # grid step 1/4; bound excluded
+    edges = [n - 0.5 for n in ns] + [ns[-1] + 0.5]
+    for n, a, b in zip(ns, lo, hi):
+        if a == a:  # not nan
+            ax2.fill_between([n - 0.4, n + 0.4], [a, a], [b, b], color="#fde3d6", lw=0)
+            ax2.plot([n - 0.4, n + 0.4], [b, b], color=ORANGE, linestyle="--", lw=1.2)
+    ax2.axhline(float(R0 - T0 + (R0 - P0)), color=BLUE, lw=1.2)
+    ax2.axhline(float(R0 - T0), color=INK2, lw=0.8, linestyle=(0, (2, 2)))
+    ax2.plot([3], [8], "o", color=INK, markersize=3.5)
+    ax2.annotate("Ex. 7.6", (3, 8), xytext=(-4, 4), textcoords="offset points", ha="right", fontsize=7.5, color=INK)
+    ax2.text(6.0, 3.5, "only accommodation", ha="center", fontsize=7.5, color=INK)
+    ax2.text(7.3, 13.5, "both; exclusion\nPareto-dominated", ha="center", fontsize=7.5, color=INK)
+    ax2.text(3.2, 24.0, "no Pareto-improving\naccommodation", ha="center", fontsize=7.5, color=INK)
+    ax2.annotate(r"$\delta=R-T+N(R-P)$", (10.4, hi[-1]), xytext=(0, 3), textcoords="offset points",
+                 ha="right", fontsize=7.5, color=INK)
+    ax2.set_xlim(edges[0], edges[-1])
+    ax2.set_ylim(1, 34)
+    ax2.set_xticks(ns)
+    ax2.set_xlabel("members $N$")
+    ax2.set_ylabel(r"burden $\delta$")
+    for ax in (ax1, ax2):
+        ax.set_axisbelow(True)
+    fig.tight_layout(w_pad=1.5)
+    _save(fig, "fig_collective.pdf")
+
+
 def main() -> None:
     fig_threshold()
     fig_ruin()
@@ -242,6 +307,7 @@ def main() -> None:
     fig_masking()
     fig_dynamics()
     fig_residual()
+    fig_collective()
 
 
 if __name__ == "__main__":

@@ -162,3 +162,56 @@ def run_dynamics(
         a2.append(1 if b2 >= q2 else 0)
         o1.append(0 if false_report(t) else a2[-1])
     return a1, a2
+
+
+@jaxtyped(typechecker=beartype)
+def _strict_ne(t1: Table, t2: Table, a1: int, a2: int) -> bool:
+    """(a1, a2) is a strict pure Nash equilibrium; t_i indexed [own][other]."""
+    return bool(t1[a1, a2] > t1[1 - a1, a2] and t2[a2, a1] > t2[1 - a2, a1])
+
+
+@beartype
+def classify_burden(R: Q, S: Q, T: Q, P: Q, delta: Q) -> str:
+    """Class of the burdened stag hunt (Proposition 7.2), computed from the payoff tables.
+
+    pre: R > T >= P > S
+    post: __return__ in ("C dominant", "coordination", "dilemma", "exclusion", "boundary")
+    """
+    t2 = stage_table(R, S, T, P)
+    t1 = taxed(t2, delta)
+    c_dom = bool(t1[0, 0] > t1[1, 0] and t1[0, 1] > t1[1, 1])
+    pareto = bool(t1[0, 0] > t1[1, 1] and t2[0, 0] > t2[1, 1])  # (C,C) over (D,D) for both
+    if c_dom:
+        return "C dominant"
+    if d_strictly_dominant(t1):
+        return "dilemma" if pareto else "exclusion"
+    if _strict_ne(t1, t2, 0, 0) and _strict_ne(t1, t2, 1, 1) and pareto:
+        return "coordination"
+    return "boundary"
+
+
+@beartype
+def member_payoff(R: Q, P: Q, a_star: Q, x: Sequence[Q], j: int) -> Q:
+    """Member j's payoff in the contribution game (Definition 7.4): R - x_j if sum(x) >= a_star, else P - x_j."""
+    return (R if sum(x, Q(0)) >= a_star else P) - x[j]
+
+
+@beartype
+def contribution_ne(R: Q, P: Q, a_star: Q, x: Sequence[Q]) -> bool:
+    """Nash equilibrium of the contribution game.
+
+    Against the others' total s, member j's payoff is P - y for y < a_star - s and R - y for
+    y >= a_star - s, so the best deviations are y = 0 and y = max(0, a_star - s); both are compared.
+
+    pre: a_star > 0 and R > P and all(v >= 0 for v in x)
+    """
+    total = sum(x, Q(0))
+    for j in range(len(x)):
+        s = total - x[j]
+        here = member_payoff(R, P, a_star, x, j)
+        for y in (Q(0), max(Q(0), a_star - s)):
+            dev = list(x)
+            dev[j] = y
+            if member_payoff(R, P, a_star, dev, j) > here:
+                return False
+    return True
