@@ -12,7 +12,8 @@ inputs the script checks. A survivor that fits no class is printed as OTHER and 
             which exits 0 like exit_code(0) when no check fails
   THRESHOLD a number compared with <, <=, >, >= moved (a tolerance loosened, a bound shifted by 1) without crossing
             the checked value; a wrong value is caught by the value's own mutants
-  SPELLING  the same value written differently: 1e-40 / 1E-40, a None default (Pint: None = dimensionless),
+  SPELLING  the same value written differently: 1e-40 / 1E-40, a None default (Pint: None = dimensionless), the start
+            of a sum (Fr(0), sp.Integer(0) against Python's 0),
             an unused dataclass default, a type alias
   JUSTIFIED an OTHER survivor whose source line has a written justification in the --justify file
             (lines "<script basename> <line> <reason>"; the reason applies to every silent survivor on that line)
@@ -32,6 +33,8 @@ SURV = re.compile(r"SURVIVED \[(silent|output)\] #(\d+) line (\d+)\n   - (.*)\n 
 def classify(before: str, after: str, selftest_lines: set[int], line: int) -> str:
     if line in selftest_lines or "self-test" in before:
         return "SELFTEST"
+    if selftest_lines and re.match(r"^(PASSES|FAILS): list\[int\] = \[0\]$", before.strip()):
+        return "SELFTEST"     # the self-test sets both counters and resets them to 0 before the first check
     if "sys.exit(None)" in after:
         return "FAILPATH"
     if any(k in before for k in ("bad.append", "certified ", ".join(bad)", "FAIL", "falsifying")):
@@ -52,6 +55,9 @@ def classify(before: str, after: str, selftest_lines: set[int], line: int) -> st
     cmp_r = re.compile(r"(<=|>=|<|>) *(" + num + ")|(" + num + r") *(<=|>=|<|>)")
     if cmp_r.sub("CMP", before) == cmp_r.sub("CMP", after) and before != after:
         return "THRESHOLD"
+    for zero in ("Fr(0)", "sp.Integer(0)"):    # sum(..., zero) -> sum(...): the default start 0 is the same zero
+        if zero in before and after == before.replace(", " + zero + ")", ", )", 1):
+            return "SPELLING"
     if after == before.replace('"dimensionless"', "None", 1):
         return "SPELLING"
     if a.lower() == b.lower() and re.search(r"\d[eE]-?\d", before):

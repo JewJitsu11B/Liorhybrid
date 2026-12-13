@@ -22,10 +22,18 @@ Prints PASS n / FAIL m; exit 0 iff FAIL 0.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import itertools
+import os
 import sys
 
 import z3
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+with contextlib.redirect_stdout(io.StringIO()):   # dimensions computed from the Cartan matrices (their output suppressed)
+    import strong_cp_realforms as _rf
+    import strong_cp_windings as _w
 
 PASSES: list[int] = [0]
 FAILS: list[int] = [0]
@@ -50,6 +58,8 @@ def selftest() -> None:
     assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
     PASSES[0], FAILS[0] = 0, 0
     assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+    (x,) = ints("selftest_x")
+    assert sat([B(x == 1)]) and not sat([B(x == 1), B(x == 2)])
 
 
 def check(ok: bool, label: str) -> None:
@@ -73,15 +83,25 @@ def ints(names: str) -> list[z3.ArithRef]:
 
 
 def conj(xs: list[z3.BoolRef]) -> z3.BoolRef:
-    return B(z3.And(*xs)) if xs else B(z3.BoolVal(True))
+    assert xs, "empty conjunction"
+    return B(z3.And(*xs))
 
 
 def disj(xs: list[z3.BoolRef]) -> z3.BoolRef:
-    return B(z3.Or(*xs)) if xs else B(z3.BoolVal(False))
+    assert xs, "empty disjunction"
+    return B(z3.Or(*xs))
 
 
-def prove(label: str, hyps: list[z3.BoolRef], claim: z3.BoolRef) -> None:
-    """PASS iff hyps AND NOT claim is UNSAT."""
+def sat(fs: list[z3.BoolRef]) -> bool:
+    s = z3.Solver()
+    s.add(*fs)
+    return s.check() == z3.sat
+
+
+def prove(label: str, hyps: list[z3.BoolRef], claim: z3.BoolRef, control: z3.BoolRef | None = None,
+          sols: tuple[list[z3.ArithRef], set[tuple[int, ...]]] | None = None) -> None:
+    """PASS iff hyps AND NOT claim is UNSAT, and the proof is not vacuous: the hypotheses are satisfiable; a control
+    claim (if given) is refuted under the same hypotheses; the hypotheses have exactly the stated solutions (if given)."""
     s = z3.Solver()
     s.set("timeout", 60000)
     s.add(*hyps)
@@ -89,7 +109,10 @@ def prove(label: str, hyps: list[z3.BoolRef], claim: z3.BoolRef) -> None:
     r = s.check()
     if r == z3.sat:
         print("   countermodel:", s.model())
-    check(r == z3.unsat, f"{label}  [{r}]")
+    live = sat(hyps) and (control is None or sat(hyps + [B(z3.Not(control))]))
+    if sols is not None:
+        live = live and solutions(hyps, sols[0]) == sols[1]
+    check(r == z3.unsat and live, f"{label}  [{r}]")
 
 
 def solutions(hyps: list[z3.BoolRef], xs: list[z3.ArithRef]) -> set[tuple[int, ...]]:
@@ -124,7 +147,7 @@ def main() -> None:
     i, cc, j = ints("i c j")
     prove("Z3 32 i - c = 30 j (i in {0,1,2,4}, c in {0,1}, j >= 0) forces i = c = j = 0",
           [disj([B(i == 0), B(i == 1), B(i == 2), B(i == 4)]), disj([B(cc == 0), B(cc == 1)]), B(j >= 0), B(32 * i - cc == 30 * j)],
-          conj([B(i == 0), B(cc == 0), B(j == 0)]))
+          conj([B(i == 0), B(cc == 0), B(j == 0)]), sols=([i, cc, j], {(0, 0, 0)}))
     # also with every index the 16-dim reps allow and the complement's: the same equation over the solution sets
     allowed = [(32 * (y + 4 * z), y2 + 4 * z2) for _, y, z in s16 for _, y2, z2 in s8]
     check(all((p_ - q_) % 30 != 0 or (p_, q_) == (0, 0) for p_, q_ in allowed),
@@ -132,16 +155,27 @@ def main() -> None:
     # ---------------------------------------------------------------- Z4: dimensions of simple Lie algebras
     (n,) = ints("n")
 
+    def fA(k: int) -> int: return k * k + 2 * k        # A_k: dim sl(k+1)
+
+    def fB(k: int) -> int: return k * (2 * k + 1)      # B_k, C_k
+
+    def fD(k: int) -> int: return k * (2 * k - 1)      # D_k
+
     def fam(dim: int) -> z3.BoolRef:  # A_n: n^2 + 2n;  B_n, C_n: n(2n+1);  D_n: n(2n-1)
         return disj([conj([B(n >= 1), B(A(n * n) + A(2 * n) == dim)]), conj([B(n >= 2), B(A(2 * n * n) + n == dim)]),
                      conj([B(n >= 4), B(A(2 * n * n) - n == dim)])])
 
     prove("Z4 no A_n, B_n, C_n, D_n (n <= 400) has dimension 124", [B(n <= 400)], B(z3.Not(fam(124))))
     prove("Z4 no A_n, B_n, C_n, D_n (n <= 400) has dimension 248", [B(n <= 400)], B(z3.Not(fam(248))))
-    exc = {"g2": 14, "f4": 52, "e6": 78, "e7": 133, "e8": 248}
-    check(124 not in exc.values() and [k for k, v in exc.items() if v == 248] == ["e8"], "Z4 exceptional dimensions: 124 absent; 248 only e8")
-    check(all(k * k + 2 * k < (k + 1) ** 2 + 2 * (k + 1) and k * (2 * k + 1) < (k + 1) * (2 * k + 3) and k * (2 * k - 1) < (k + 1) * (2 * k + 1)
-              for k in range(1, 401)) and 400 * 400 > 248, "Z4 each family is increasing, and n = 400 already exceeds 248: the bound covers all n")
+    exc = {t.lower(): _w.minimal[t][2] for t in ("G2", "F4", "E6", "E7", "E8")}   # from the Cartan matrices
+    classical = {d for d in range(1, 61) if sat([B(n <= 400), fam(d)])}
+    check(124 not in exc.values() and [k for k, v in exc.items() if v == 248] == ["e8"]
+          and exc == {"g2": 14, "f4": 52, "e6": 78, "e7": 133, "e8": 248}
+          and classical == {3, 8, 10, 15, 21, 24, 28, 35, 36, 45, 48, 55},
+          "Z4 exceptional dimensions: 124 absent; 248 only e8 (the family formulas give the classical dimensions <= 60)")
+    check(all(fA(k + 1) - fA(k) == 2 * k + 3 and fB(k + 1) - fB(k) == 4 * k + 3 and fD(k + 1) - fD(k) == 4 * k + 1
+              for k in range(1, 401)) and min(fA(400), fB(400), fD(400)) > 248,
+          "Z4 each family is increasing, and n = 400 already exceeds 248: the bound covers all n")
     # ---------------------------------------------------------------- Z5, Z6: totally antisymmetric 4-tensors
     T = {idx: A(z3.Real("T_" + "".join(map(str, idx)))) for idx in itertools.product(range(4), repeat=4)}
     anti: list[z3.BoolRef] = []
@@ -154,23 +188,33 @@ def main() -> None:
           anti + [B(T[(0, 1, 2, 3)] == 0)], conj([B(t == 0) for t in T.values()]))
     g = {(p, q): A(z3.Real(f"g_{min(p, q)}{max(p, q)}")) for p in range(4) for q in range(4)}  # symmetric by construction
     eps = {idx: (1 if _perm_sign(idx) > 0 else -1) if len(set(idx)) == 4 else 0 for idx in itertools.product(range(4), repeat=4)}
-    claims: list[z3.BoolRef] = []
-    for s1, s2 in itertools.combinations(range(4), 2):
-        rest = [k for k in range(4) if k not in (s1, s2)]
-        for x, y in itertools.product(range(4), repeat=2):
-            terms: list[z3.ArithRef] = []
-            for u, v in itertools.product(range(4), repeat=2):
-                slot = [0, 0, 0, 0]
-                slot[s1], slot[s2], slot[rest[0]], slot[rest[1]] = u, v, x, y
-                e = eps[tuple(slot)]
-                if e:
-                    terms.append(A(e * g[(u, v)]))
-            claims.append(B(A(z3.Sum(*terms)) == 0) if terms else B(z3.BoolVal(True)))
-    prove("Z6 every contraction of eps with a symmetric g (all slot pairs, all free indices) vanishes", [], conj(claims))
+    # control: an antisymmetric form, for which the same contractions do not all vanish
+    bf = {(p, q): A(A(z3.Real(f"b_{min(p, q)}{max(p, q)}")) * (1 if p < q else -1 if p > q else 0))
+          for p in range(4) for q in range(4)}
+
+    def contractions(form: dict[tuple[int, int], z3.ArithRef]) -> list[z3.BoolRef]:
+        out: list[z3.BoolRef] = []
+        for s1, s2 in itertools.combinations(range(4), 2):
+            rest = [k for k in range(4) if k not in (s1, s2)]
+            for x, y in itertools.product(range(4), repeat=2):
+                terms: list[z3.ArithRef] = []
+                for u, v in itertools.product(range(4), repeat=2):
+                    slot = [0, 0, 0, 0]
+                    slot[s1], slot[s2], slot[rest[0]], slot[rest[1]] = u, v, x, y
+                    e = eps[tuple(slot)]
+                    if e:
+                        terms.append(A(e * form[(u, v)]))
+                out.append(B(A(z3.Sum(*terms)) == 0) if terms else B(z3.BoolVal(True)))
+        return out
+    claims = contractions(g)
+    assert len(claims) == 6 * 16
+    prove("Z6 every contraction of eps with a symmetric g (all slot pairs, all free indices) vanishes", [], conj(claims),
+          control=conj(contractions(bf)))
     # ---------------------------------------------------------------- Z7: characters and phases
     initiators = ["G2", "F4", "E6", "E7", "E8", "E8xE8", "Cl18"]
     orient = {"G2": True, "Cl18": True}
     nso = {"F4": 9, "E6": 10, "E7": 12, "E8": 16, "E8xE8": 16}
+    assert set(nso) <= set(initiators) and set(orient) <= set(initiators)
     HODGE, TENSOR, SPINOR = 0, 1, 2
     phase = {HODGE: 1, TENSOR: 2, SPINOR: 4}
     ch = [A(z3.Int(f"ch_{x}")) for x in initiators]
@@ -192,14 +236,19 @@ def main() -> None:
     cl0 = {0: "R", 1: "C", 2: "H", 3: "H+H", 4: "H", 5: "C", 6: "R", 7: "R+R"}
     red = {"R": "real", "R+R": "real", "C": "complex", "H": "quaternionic", "H+H": "quaternionic"}
     m8, nn = ints("m8 nn")
+    ns = [nso[x] for x in ("F4", "E6", "E7", "E8")]
     prove("Z8 (n - 1) mod 8 for n = 9, 10, 12, 16 is 0, 1, 3, 7",
-          [disj([B(nn == 9), B(nn == 10), B(nn == 12), B(nn == 16)]), B(m8 == A(nn - 1) % 8)],
-          disj([conj([B(nn == k), B(m8 == (k - 1) % 8)]) for k in (9, 10, 12, 16)]))
-    check([red[cl0[(k - 1) % 8]] for k in (9, 10, 12, 16)] == ["real", "complex", "quaternionic", "real"],
+          [disj([B(nn == k) for k in ns]), B(m8 == A(nn - 1) % 8)],
+          disj([conj([B(nn == k), B(m8 == (k - 1) % 8)]) for k in ns]),
+          sols=([nn, m8], {(9, 0), (10, 1), (12, 3), (16, 7)}))
+    bott_table = ["real", "complex", "quaternionic", "quaternionic", "quaternionic", "complex", "real", "real"]
+    check([red[cl0[(k - 1) % 8]] for k in ns] == ["real", "complex", "quaternionic", "real"]
+          and [red[cl0[(k - 1) % 8]] for k in range(1, 17)] == bott_table * 2,
           "Z8 Bott: spinors of Spin(9), Spin(10), Spin(12), Spin(16) are real, complex, quaternionic, real")
     # ---------------------------------------------------------------- Z9: Prop. 2.2 exclusion arithmetic
     mr = {k: A(z3.Int("min_" + k)) for k in ("g2", "so9", "so10", "f4", "e6", "e7")}
-    known = {"g2": 7, "so9": 9, "so10": 10, "f4": 26, "e6": 27, "e7": 56}
+    known = {k: _rf.minirr[k] for k in mr}   # Weyl dimension formula, via strong_cp_realforms.py
+    assert known == {"g2": 7, "so9": 9, "so10": 10, "f4": 26, "e6": 27, "e7": 56}
     vals = [B(mr[k] == known[k]) for k in mr]
     prove("Z9 the exclusion inequalities of Prop. 2.2 hold (7 > 6; 9 > 8; 26, 27 > 16; 10 > 8; 27, 56 > 16; 7 <= 16)", vals,
           conj([B(mr["g2"] > 6), B(mr["so9"] > 8), B(mr["f4"] > 16), B(mr["e6"] > 16), B(mr["so10"] > 8), B(mr["e7"] > 16), B(mr["g2"] <= 16)]))

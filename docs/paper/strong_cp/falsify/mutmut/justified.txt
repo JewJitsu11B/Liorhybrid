@@ -1,0 +1,13 @@
+# Written justifications for silent mutation survivors (tools/mutclass.py --justify). Format: <script> <line> <reason>.
+# A reason covers every silent survivor on that source line. Lines refer to the committed version of each script.
+strongcp_arb.py 112 acb(None, x) is acb(0, x): None is python-flint's default real part
+strongcp_arb.py 113 acb(None, x) is acb(0, x): None is python-flint's default real part
+strongcp_arb.py 130 entries printed "0" are the diagonal of the Hermitian M_d, whose imaginary part is exactly 0; both branches accept it, and the strict branch is the one the unmutated script takes
+strongcp_cadabra.py 67 the name and type label of the index set are arbitrary; any label gives the same canonicalisation
+strongcp_cadabra.py 92 rhsonly defaults to False (None and False are equivalent); the expression is not an equation, so rhsonly (evaluate only a right-hand side) has no effect
+strongcp_cadabra.py 97 rhsonly as at line 92; Cadabra's evaluate takes epsilon from EpsilonTensor, so the component rule only restates the value it uses and a misspelt rule is ignored
+strongcp_cadabra.py 101 as line 97
+strongcp_cadabra.py 106 only the sign of sgn is read (sgn > 0), and 2 has the sign of 1
+strongcp_cadabra.py 107 the characters of "txyz" are distinct, so rindex = index; with "XXtxyzXX" every index shifts by 2 and only their order is used
+strongcp_cadabra.py 108 u = 4 has no v > u in range(4): the extra iteration does nothing
+strongcp_cadabra.py 109 range(u+1) counts the pairs v <= u instead of v > u; v = u never counts, so the count is the number of non-inversions, 6 - inversions, which has the parity of the inversions
