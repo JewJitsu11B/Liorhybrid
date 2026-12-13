@@ -5,7 +5,7 @@ run at module level. This driver takes mutmut's own mutation list (mutmut.mutati
 the same operators `mutmut run` uses, including module-level nodes), writes each mutant as a complete copy of the
 script into a scratch directory, runs it, and classifies it:
 
-  killed    exit status != 0 (a check FAILed, or the mutant crashed), or the run timed out
+  killed    exit status != 0 (a check FAILed, or the mutant crashed, e.g. on the 4 GiB memory cap), or the run timed out
   survived  exit status 0: every check still PASSes although the computation was changed. A survivor is
             further split by comparing its standard output with the unmutated script's:
               output  the printed text differs (a label, a printed value or a count changed; the paper cites the
@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import resource
 import shutil
 import subprocess
 import sys
@@ -51,6 +52,13 @@ def render(module: cst.Module, original: cst.CSTNode, mutated: cst.CSTNode) -> s
     return new.code
 
 
+MEM_LIMIT = 4 * 1024**3   # address-space cap per mutant: a mutant that blows up fails with MemoryError (killed)
+
+
+def _cap_memory() -> None:
+    resource.setrlimit(resource.RLIMIT_AS, (MEM_LIMIT, MEM_LIMIT))
+
+
 def run_one(idx: int, code: str, line: int, before: str, script: str, src_dir: str, scratch: str, python: str,
             timeout: int) -> Outcome:
     top = os.path.join(scratch, f"m{idx}")
@@ -61,7 +69,8 @@ def run_one(idx: int, code: str, line: int, before: str, script: str, src_dir: s
         fh.write(code)
     after = code.splitlines()[line - 1] if 0 < line <= len(code.splitlines()) else ""
     try:
-        r = subprocess.run([python, os.path.basename(script)], cwd=d, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run([python, os.path.basename(script)], cwd=d, capture_output=True, text=True, timeout=timeout,
+                           preexec_fn=_cap_memory)
         status = "survived" if r.returncode == 0 else "killed"
         out = r.stdout
     except subprocess.TimeoutExpired:

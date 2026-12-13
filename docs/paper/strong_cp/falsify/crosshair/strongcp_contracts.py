@@ -101,6 +101,13 @@ def selftest() -> None:
     assert contracts(half) == (["x >= 0"], ["__return__ * 2 == x"])
     assert violations(half, {}, ["x"], [(k,) for k in range(-3, 6)]) == (6, 3)   # 1, 3, 5 violate; -3..-1 skipped
 
+    def tight(x: int) -> int:
+        """pre:x >= 1
+        post:__return__ == x
+        """
+        return x
+    assert contracts(tight) == (["x >= 1"], ["__return__ == x"])   # PEP 316 allows no space after the keyword
+
 
 def main() -> None:
     selftest()
@@ -112,19 +119,20 @@ def main() -> None:
     strings = [w for m in range(1, 5) for w in itertools.product("IXZE", repeat=m)]
     pairs = [(u, v) for u in strings for v in strings if len(u) == len(v)]
     n, bad = violations(an, cx, ["u", "v"], pairs)
-    check(n == len(pairs) == 4**2 + 16**2 + 64**2 + 256**2 and bad == 0,
-          f"X2 anti: contracts hold on all {n} pairs of Pauli strings of length 1-4 ({bad} violations)")
+    nanti = sum(1 for u, v in pairs if an(u, v))
+    expect = sum((4**m - 1) * 4**m // 2 for m in range(1, 5))   # each non-identity string anticommutes with half of all strings
+    check(n == len(pairs) == 4**2 + 16**2 + 64**2 + 256**2 and bad == 0 and nanti == expect,
+          f"X2 anti: contracts hold on all {n} pairs of Pauli strings of length 1-4 ({bad} violations); "
+          f"{nanti} anticommuting pairs = sum (4^m - 1) 4^m / 2")
     sys.path.insert(0, ROOT)
     with contextlib.redirect_stdout(io.StringIO()):
         import strong_cp_windings as w   # runs the windings checks silently; its exit is behind a main() guard
     wns: dict[str, object] = dict(vars(w))
     n, bad = violations(w.ip, wns, ["a", "b"], itertools.product(w.E8, repeat=2))
     check(n == 240 * 240 and bad == 0, f"X3 ip: contracts hold on all {n} pairs of E8 roots ({bad} violations)")
-    tot = 0; badt = 0
-    for R in (w.E8, w.E7, w.E6, w.F4):
-        n, bad = violations(w.split, wns, ["R"], [(R,)])
-        tot += n; badt += bad
-    check(tot == 4 and badt == 0, f"X4 split: contracts hold on E8, E7, E6, F4 ({badt} violations)")
+    res = [violations(w.split, wns, ["R"], [(R,)]) for R in (w.E8, w.E7, w.E6, w.F4)]
+    badt = sum(b for _, b in res)
+    check(res == [(1, 0)] * 4, f"X4 split: contracts hold on E8, E7, E6, F4 ({badt} violations)")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
     sys.exit(exit_code(FAILS[0]))
 

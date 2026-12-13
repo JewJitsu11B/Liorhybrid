@@ -19,3 +19,19 @@ strongcp_pint.py 121 the rejection is dimensional: v (GeV) minus a bare number i
 strongcp_pint.py 125 U6 is the identity A_theta (2 pi R) = Phi, which holds for every flux Phi and radius R
 strongcp_pint.py 79 the entries are complex (they contain e = exp(i d)), so NumPy infers dtype complex without the argument
 killing_exact.py 134 sa, s, sb are signs (+1 or -1), so s / sb = s * sb; the float value 1.0 or -1.0 compares equal to the integer sign wherever it is used
+strong_cp_windings.py 50 num is divisible by den (asserted on the line above), so num / den is the same integer as a float and the reflected tuple compares and hashes equal
+strong_cp_windings.py 56 closure under the reflections s_a (checked in the same conjunction) contains closure under negation, since s_a(a) = -a; the negation test is redundant, so weakening it changes nothing
+strong_cp_windings.py 66 with 8 coordinates, an even number of -1 is an even number of +1; the odd-parity half-integer vectors with the integer roots form the other E8 lattice in this frame, an isomorphic root system that passes every check
+strong_cp_windings.py 75 inner products of E8 roots are integers, so the doubled-coordinate sum is divisible by 4 and / 4 equals // 4
+strong_cp_windings.py 130 kfull is overwritten for E6, E7, E8 and never read for F4
+strong_cp_windings.py 131 droots is stored but never read
+strong_cp_windings.py 137 the F4 rung's extra is never read (its kdim is computed directly), and kfull/droots are not compared for F4
+strong_cp_windings.py 142 extra is only read through kdim, computed on the same line from the loop variable; droots is never read
+strong_cp_windings.py 183 on E6 roots (orthogonal to e7 + e8 and to e1 - e7) a7 = -a6 and a1 = a6, so a1 + a6 - a7, a1 + a6 + a7, a1 - a6 - a7 and a1 + a7 - a7 are 3a6, a6, a6, a6: proportional, the same u(1) up to scale
+strong_cp_windings.py 261 the symmetrised form is fixed up to an overall scale; seeding another node or another value rescales it, and the Weyl dimension formula is invariant under rescaling
+strong_cp_windings.py 275 ipr is used only as bb = ipr(b, b), and bb divides both cor(lambda + rho) and cor(rho) for the same root b, so it cancels in their ratio: any nonzero value of ipr(b, b) gives the same dimension
+strong_cp_windings.py 281 as line 275: bb multiplies both cor(lambda + rho) and cor(rho) for the same root and cancels in their ratio
+strong_cp_windings.py 287 v = [2]*n is 2 rho, also strictly dominant: the reflection word to the antidominant chamber, hence w0, is the same
+strong_cp_windings.py 345 the G2 rung is decided by orientation (checked first in admissible), so weyl["G2"] is never read
+strong_cp_windings.py 357 orientation.get(x) and orientation.get(x, None) are falsy exactly when the default False is
+strong_cp_windings.py 358 for an unoriented rung the last line already returns False for "Hodge" ("Hodge" is neither "spinor" nor "tensor"); the line is redundant, kept to mirror Definition 3.1
