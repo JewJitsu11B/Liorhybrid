@@ -15,7 +15,7 @@ from itertools import combinations, product
 
 import z3
 
-from zcommon import Tally, conj, disj, finish, iff, imp, neg, prove, refute
+from zcommon import Tally, bval, conj, disj, distinct, find, finish, iff, imp, neg, prove, refute
 
 Mat = list[list[z3.BoolRef]]
 
@@ -56,14 +56,23 @@ def concrete(sig: list[set[int]], k: int, prefix: str) -> tuple[Mat, list[z3.Boo
 def main() -> None:
     t = Tally("nlemma_z3: Section 2")
 
+    # encoding controls: mat gives m*k distinct variables; py_is_nlemma rejects non-n-lemmas
+    mc = [v for row in mat("ctl", 3, 4) for v in row]
+    t.check(all([distinct(mc), len(mc) == 12]), "control: mat has m*k distinct variables")
+    t.check(all([py_is_nlemma([{1}, {0}], 2), not py_is_nlemma([{1}, {0}, {0, 1}], 2),
+                 not py_is_nlemma([{1}], 2), not py_is_nlemma([{1, 2}, {0, 2}], 3),
+                 not py_is_nlemma([{1, 2}, {0, 2}, {0, 1}], 4), not py_is_nlemma([], 1)]),
+            "control: py_is_nlemma accepts an n-lemma and rejects corrupted families")
+
     # ---- Example 2.4: the poster (S=0, D=1, H=2); minority rule {D,H}, non-democracy {S,H}, expulsion {S,D}
     poster = [{1, 2}, {0, 2}, {0, 1}]
-    s, fix = concrete(poster, 3, "poster")
-    prove(t, "Ex 2.4 poster is a 3-lemma", imp(conj(fix), is_nlemma(s, 3)))
-    t.check(py_is_nlemma(poster, 3), "Ex 2.4 python")
-    s2, fix2 = concrete(poster + [{0, 1, 2}], 3, "two")
-    prove(t, "Ex 2.4 adjoining two states (sigma = K) gives no n-lemma", imp(conj(fix2), neg(is_nlemma(s2, 3))))
-    t.check(not py_is_nlemma(poster + [{0, 1, 2}], 3), "Ex 2.4 two-state python")
+    k3 = 3
+    s, fix = concrete(poster, k3, "poster")
+    prove(t, "Ex 2.4 poster is a 3-lemma", imp(conj(fix), is_nlemma(s, k3)))
+    t.check(py_is_nlemma(poster, k3), "Ex 2.4 python")
+    s2, fix2 = concrete(poster + [set(range(k3))], k3, "two")
+    prove(t, "Ex 2.4 adjoining two states (sigma = K) gives no n-lemma", imp(conj(fix2), neg(is_nlemma(s2, k3))))
+    t.check(not py_is_nlemma(poster + [set(range(k3))], k3), "Ex 2.4 two-state python")
 
     # ---- Lemma 2.5, Corollary 2.6, Proposition 2.8 for all sigma with |X| <= 5, 1 <= |K| <= 5
     for m in range(0, 6):
@@ -110,14 +119,23 @@ def main() -> None:
                   imp(conj([is_nlemma(s, n), ach(sp, K)]),
                       conj([iff(ach(s, J), ach(sp, J)) for J in subsets(n) if len(J) < n])))
     # ---- Proposition 2.12 (b): for 3 <= n <= 7 no graph has clique complex equal to the boundary of the simplex
-    for n in range(3, 8):
+    # (n = 2 is a positive control of the same encoding: the edgeless graph on 2 vertices realises it)
+    for n in range(2, 8):
         edge: dict[tuple[int, int], z3.BoolRef] = {(i, j): z3.Bool(f"G{n}_{i}_{j}")
                                                    for i in range(n) for j in range(i + 1, n)}
+        t.check(all([len(edge) == n * (n - 1) // 2, distinct(list(edge.values()))]), f"Prop 2.12(b) edge variables n={n}")
 
         def in_clique(J: tuple[int, ...]) -> z3.BoolRef:
             return conj([edge[(i, j)] for i, j in combinations(J, 2)])
         boundary = conj([iff(in_clique(J), z3.BoolVal(len(J) < n)) for J in subsets(n)])
-        prove(t, f"Prop 2.12(b) n={n}: no graph realises the hollow simplex", neg(boundary))
+        if n == 2:
+            mb = find(t, "control: Prop 2.12(b) encoding, n=2 realised by the edgeless graph", [boundary])
+            if mb is None:
+                t.check(False, "control: n=2 witness is the edgeless graph: no witness")
+            else:
+                t.check(not bval(mb, edge[(0, 1)]), "control: n=2 witness is the edgeless graph")
+        else:
+            prove(t, f"Prop 2.12(b) n={n}: no graph realises the hollow simplex", neg(boundary))
 
     # ---- Proposition 2.13: frustrated ring, 2 <= n <= 16, all twists v (universally quantified), Boolean encoding.
     # agent i satisfied iff x_{i+1} = x_i + v_i (mod 2).  The iff "n-lemma <-> sum odd" is split into prenex
@@ -128,6 +146,7 @@ def main() -> None:
     for n in range(2, 17):
         vb = [z3.Bool(f"rv{n}_{i}") for i in range(n)]
         xb = [z3.Bool(f"rx{n}_{i}") for i in range(n)]
+        t.check(all([len(vb) == n, distinct(vb + xb)]), f"Prop 2.13 ring variables n={n}")
         sat: list[z3.BoolRef] = []
         for i in range(n):
             e = xb[(i + 1) % n] == z3.Xor(xb[i], vb[i])
@@ -140,7 +159,12 @@ def main() -> None:
             par = q
         # negation of R1, both directions: (odd and some x satisfies all) / (even and no x satisfies all)
         refute(t, f"Prop 2.13 sum odd -> K not achievable, n={n}", [par] + sat)
-        refute(t, f"Prop 2.13 sum even -> K achievable, n={n}", [neg(par), z3.ForAll(xb, neg(conj(sat)))])
+        no_x = z3.ForAll(xb, neg(conj(sat)))
+        refute(t, f"Prop 2.13 sum even -> K achievable, n={n}", [neg(par), no_x])
+        # controls of the same encoding: an odd twist does leave K unachievable, an even one admits a solution
+        t.check(all([find(t, f"control: Prop 2.13 odd twist with K unachievable, n={n}", [par, no_x]) is not None,
+                     find(t, f"control: Prop 2.13 even twist with K achievable, n={n}", [neg(par)] + sat) is not None]),
+                f"control: Prop 2.13 both parities occur, n={n}")
         coat_ok = 0
         for j in range(n):
             coat_ok += refute(t, f"Prop 2.13 sum odd -> K minus {{{j}}} achievable, n={n}",
@@ -149,13 +173,17 @@ def main() -> None:
     # independent plain-Python enumeration, n <= 10
     for n in range(2, 11):
         X = list(product((0, 1), repeat=n))
-        ok = True
+        agree = 0
+        lemmas = 0
         for ups in product((0, 1), repeat=n):
             sig = [{i for i in range(n) if xx[(i + 1) % n] == (xx[i] + ups[i]) % 2} for xx in X]
-            ok = ok and (py_is_nlemma(sig, n) == (sum(ups) % 2 == 1))
-        t.check(ok, f"Prop 2.13 python enumeration n={n}")
+            isl = py_is_nlemma(sig, n)
+            agree += isl == (sum(ups) % 2 == 1)
+            lemmas += isl
+        t.check(all([agree == 2 ** n, lemmas == 2 ** (n - 1), len(X) == 2 ** n]),
+                f"Prop 2.13 python enumeration n={n}")
 
-    finish(t)
+    finish(t, 744)
 
 
 if __name__ == "__main__":

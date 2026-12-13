@@ -66,17 +66,23 @@ def py_minimal(G: Grp, seq: list[tuple[int, ...]]) -> bool:
     return L > 0 and zero(tuple(range(L))) and not any(zero(J) for J in subsets(L) if 0 < len(J) < L)
 
 
+def py_glue_ok(G12: Grp, glued: list[tuple[int, ...]], a1: int, a2: int) -> bool:
+    """The glued sequence is a minimal zero-sum sequence of length a1 + a2 - 1 in G12."""
+    return py_minimal(G12, glued) and len(glued) == a1 + a2 - 1
+
+
 def davenport(t: Tally, G: Grp, expect: int, extra: int) -> bool:  # noqa: C901
     """Prove a minimal zero-sum sequence of length `expect` exists (witness re-checked in Python) and none of
     length expect+1 .. expect+extra exists."""
     g, dom = zs_vars(G, expect, f"D{G}_{expect}_")
     m = find(t, f"Davenport witness length {expect} in Z/{G}", dom + minimal_zero_sum(G, g, expect), 300000)
-    ok = m is not None
-    if m is not None:
+    if m is None:
+        t.check(False, f"Davenport witness python {G}: no witness")
+        ok = False
+    else:
         seq = [tuple(ival(m, g[i][c]) for c in range(len(G))) for i in range(expect)]
-        okp = py_minimal(G, seq)
-        t.check(okp, f"Davenport witness python {G}: {seq}")
-        ok = ok and okp
+        ok = all([len(seq) == expect, py_minimal(G, seq)])
+        t.check(ok, f"Davenport witness python {G}: {seq}")
     for L in range(expect + 1, expect + extra + 1):
         g2, dom2 = zs_vars(G, L, f"E{G}_{L}_")
         ok = refute(t, f"no minimal zero-sum sequence of length {L} in Z/{G}", dom2 + minimal_zero_sum(G, g2, L),
@@ -86,6 +92,15 @@ def davenport(t: Tally, G: Grp, expect: int, extra: int) -> bool:  # noqa: C901
 
 def main() -> None:
     t = Tally("appc_z3: Appendix C and its open question")
+
+    # ---- controls of the Python verifiers
+    t.check(all([py_minimal((3,), [(1,), (1,), (1,)]), py_minimal((2, 2), [(1, 0), (0, 1), (1, 1)]),
+                 not py_minimal((3,), [(1,), (1,)]),                      # not zero-sum
+                 not py_minimal((2, 2), [(0, 0), (1, 0), (1, 0)]),        # proper zero-sum subsequence
+                 not py_minimal((2,), [])]), "control: py_minimal")
+    t.check(all([py_glue_ok((2, 2), [(1, 0), (0, 1), (1, 1)], 2, 2),
+                 not py_glue_ok((2, 2), [(0, 0), (1, 0), (1, 0)], 2, 2),  # right length, not minimal
+                 not py_glue_ok((2, 2), [(1, 0), (1, 0)], 2, 2)]), "control: py_glue_ok")  # minimal, wrong length
 
     # ---- open question, first claim: for X != {}, critical infeasibility <-> (K, 2^K \ F_sigma) Sys-critical
     for m in range(1, 5):
@@ -152,7 +167,7 @@ def main() -> None:
         glued += [(s[0], 0) for s in S1[:-1]]
         glued += [(0, s[0]) for s in S2[:-1]]
         glued.append((S1[-1][0], S2[-1][0]))
-        t.check(py_minimal(G12, glued) and len(glued) == a1 + a2 - 1, f"OQ: Davenport gluing in {G12}")
+        t.check(py_glue_ok(G12, glued, a1, a2), f"OQ: Davenport gluing in {G12}")
 
     # ---- open question, last claim: for X, X' != {}, the minimal non-achievable sets of sigma (x) sigma' are
     # those of sigma and of sigma'.  |X|, |X'| <= 2, |K|, |K'| <= 3.
@@ -195,7 +210,7 @@ def main() -> None:
         for b2 in range(2, 6):
             t.check(a + b2 - 1 == (a - 1) + (b2 - 1) + 1 and a + b2 > (a - 1) + (b2 - 1) + 1,
                     f"OQ: |P_{a} box P_{b2}| forced to {a + b2 - 1}; |K u K'| = {a + b2} too big")
-    finish(t)
+    finish(t, 212)
 
 
 if __name__ == "__main__":

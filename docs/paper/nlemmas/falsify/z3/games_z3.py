@@ -16,7 +16,7 @@ from itertools import product
 
 import z3
 
-from zcommon import A, B, Q, Tally, conj, disj, finish, iff, imp, intvars, neg, prove, reals, rsum
+from zcommon import A, B, Q, Tally, conj, disj, distinct, finish, iff, imp, intvars, is_unsat, neg, prove, reals, rsum
 
 Pay = list[list[z3.ArithRef]]
 
@@ -73,6 +73,11 @@ def wl(a: int, b: int) -> int:
     return 3 * min(a, b) - 2 * a + 1
 
 
+def lvl(v: z3.ArithRef) -> z3.BoolRef:
+    """v is a level: Hare = 1 <= v <= 3 = Stag."""
+    return conj([B(v >= 1), B(v <= 3)])
+
+
 def py_sigma(u: list[list[int]], x: int) -> set[str]:
     n = len(u)
     ne = [all(u[z][y] <= u[y][y] for z in range(n)) for y in range(n)]
@@ -83,6 +88,14 @@ def py_sigma(u: list[list[int]], x: int) -> set[str]:
 
 def main() -> None:
     t = Tally("games_z3: Def 2.3, Prop 2.11, Section 8, Q1 probe")
+
+    # ---- controls: py_sigma on a game with sigma(0) = {eff, safe}, sigma(1) = {safe}; the level domain is {1, 2, 3}
+    t.check(all([py_sigma([[1, 0], [0, 0]], 0) == {"eff", "safe"}, py_sigma([[1, 0], [0, 0]], 1) == {"safe"},
+                 py_sigma([[0, 0], [1, 1]], 0) == set(), py_sigma([[0]], 0) == {"eff", "safe"}]),
+            "control: py_sigma")
+    lv = A(z3.Int("lvl_ctl"))
+    t.check(all(is_unsat([lvl(lv), B(lv == c)]) is (c not in (1, 2, 3)) for c in range(-1, 6)),
+            "control: level domain is {1, 2, 3}")
 
     # ---- Definition 2.3: Lean's forall-exists-forall Safe equals the text's maximin form; all integer payoffs, |A| <= 3
     for n in (1, 2, 3):
@@ -113,11 +126,14 @@ def main() -> None:
     # also, beyond the paper's claim, for m-player weakest link with 2 <= m <= 5.
     for m in range(2, 6):
         prof = [A(z3.Int(f"pr{m}_{i}")) for i in range(m)]
-        dom = conj([conj([B(p >= 1), B(p <= 3)]) for p in prof])
+        dom = conj([lvl(p) for p in prof])
 
         def pay_i(i: int, ai: z3.ArithRef, others: list[z3.ArithRef]) -> z3.ArithRef:
             mn = zmin([ai] + others)
             return A(A(A(3 * mn) - A(2 * ai)) + 1)
+        prove(t, f"control: Prop 8.3(c) encoded payoff = Def 8.1 (wl) when the others agree, m={m}",
+              conj([B(pay_i(0, A(z3.IntVal(a1)), [A(z3.IntVal(b1))] * (m - 1)) == wl(a1, b1))
+                    for a1 in (1, 2, 3) for b1 in (1, 2, 3)]))
         ne_parts: list[z3.BoolRef] = []
         for i in range(m):
             oth = [prof[j] for j in range(m) if j != i]
@@ -126,9 +142,9 @@ def main() -> None:
         prove(t, f"Prop 8.3(c) pure NE iff all players equal, m={m}", imp(dom, iff(conj(ne_parts), diag)))
     hare = A(z3.Int("hare_o"))
     prove(t, "Prop 8.3(c) Hare's payoff is constant 2",
-          imp(conj([B(hare >= 1), B(hare <= 3)]), B(A(A(3 * zmin([A(z3.IntVal(1)), hare])) - 1) == 2)))
+          imp(lvl(hare), B(A(A(3 * zmin([A(z3.IntVal(1)), hare])) - 1) == 2)))
     a, b, c = intvars("ma mb mc")
-    dom3 = conj([conj([B(v >= 1), B(v <= 3)]) for v in (a, b, c)])
+    dom3 = conj([lvl(v) for v in (a, b, c)])
     prove(t, "Prop 8.3(c) (L, min) commutative idempotent monoid, unit Stag, absorbing Hare",
           imp(dom3, conj([B(zmin([a, b]) == zmin([b, a])), B(zmin([a, a]) == a),
                           B(zmin([zmin([a, b]), c]) == zmin([a, zmin([b, c])])),
@@ -138,7 +154,8 @@ def main() -> None:
     # strategies turns the conformity game into the {Hare, Stag} restriction (over the reals).
     prove(t, "Prop 8.3(d) u(Conform, Dissent) != u(Conform, Conform)", B(uc[1][0] != uc[1][1]))
     al, be = reals("alpha beta")
-    hs = [[2, 2], [-2, 4]]  # {Hare, Stag} restriction of Table 4
+    hs = [[table4[i][j] for j in (0, 2)] for i in (0, 2)]  # {Hare, Stag} restriction of Table 4
+    t.check(hs == [[wl(a1, b1) for b1 in (1, 3)] for a1 in (1, 3)], "Hare/Stag restriction from u = 3 min - 2a + 1")
     for perm in ((0, 1), (1, 0)):
         eqs = conj([B(z3.RealVal(conf[i][j]) == al * hs[perm[i]][perm[j]] + be) for i in range(2) for j in range(2)])
         prove(t, f"Prop 8.3(d) not a positive affine image of Hare/Stag, bijection {perm}", imp(B(al > 0), neg(eqs)))
@@ -187,13 +204,13 @@ def main() -> None:
     # ---- Proposition 8.4: payoffs of staying / moving up derived from Def 8.1, all profiles of others, 2 <= m <= 7
     for m in range(2, 8):
         for k in (1, 2):
-            ok = True
+            good = 0
             for others in product((k, k + 1), repeat=m - 1):
                 stay = 3 * min((k,) + others) - 2 * k + 1
                 move = 3 * min((k + 1,) + others) - 2 * (k + 1) + 1
                 allup = all(o == k + 1 for o in others)
-                ok = ok and stay == k + 1 and move == (k + 2 if allup else k - 1)
-            t.check(ok, f"Prop 8.4 payoffs m={m} k={k}")
+                good += all([stay == k + 1, move == (k + 2 if allup else k - 1)])
+            t.check(good == 2 ** (m - 1), f"Prop 8.4 payoffs m={m} k={k} (all 2^(m-1) profiles of the others)")
     chi = A(z3.Real("chi"))
     for k in (1, 2):
         prove(t, f"Prop 8.4 move up strictly better iff chi > 2/3, k={k}",
@@ -245,6 +262,8 @@ def main() -> None:
     for n1, n2 in ((1, 2), (2, 2), (3, 2)):
         u1 = [[A(z3.Int(f"g1_{n1}{n2}_{i}_{j}")) for j in range(n1)] for i in range(n1)]
         u2 = [[A(z3.Int(f"g2_{n1}{n2}_{i}_{j}")) for j in range(n2)] for i in range(n2)]
+        t.check(all([distinct([e for r in u1 + u2 for e in r]), len(u1) == n1, len(u2) == n2]),
+                f"Q1 probe variables |A|={n1} |A'|={n2}")
         pairs = [(i, j) for i in range(n1) for j in range(n2)]
         up: Pay = []
         for (i, j) in pairs:
@@ -262,7 +281,7 @@ def main() -> None:
     t.check(py_sigma(conf, 0) | py_sigma(conf, 1) == {"eff", "safe"} and py_sigma(cc, 1) == set(),
             "Q1 probe: union-reading counterexample conformity x conformity at (Dissent, Conform)")
 
-    finish(t)
+    finish(t, 85)
 
 
 if __name__ == "__main__":

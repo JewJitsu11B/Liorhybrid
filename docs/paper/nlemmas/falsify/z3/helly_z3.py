@@ -21,7 +21,7 @@ from fractions import Fraction as Fr
 
 import z3
 
-from zcommon import A, B, Q, Tally, conj, disj, find, finish, imp, neg, prove, refute, rsum, rval
+from zcommon import A, B, Q, Tally, conj, disj, distinct, find, finish, imp, neg, prove, refute, rsum, rval
 
 
 def farkas(d: int, n: int, normalise: bool, tag: str) -> tuple[list[z3.BoolRef], list[list[z3.ArithRef]],
@@ -49,8 +49,37 @@ def frac(m: z3.ModelRef, e: z3.ArithRef) -> Fr:
     return Fr(a, b)
 
 
+def py_farkas(P: list[list[Fr]], Y: list[list[Fr]], Z: list[Fr]) -> bool:
+    """Exact check of (F): sum_i y_i = 0, y_i . p_j + z_i >= 0 (j != i), sum_i z_i < 0."""
+    n, d = len(P), len(P[0])
+    okc = all(sum((Y[i][c] for i in range(n)), Fr(0)) == 0 for c in range(d))
+    okc = okc and all(sum((Y[i][c] * P[j][c] for c in range(d)), Fr(0)) + Z[i] >= 0
+                      for i in range(n) for j in range(n) if j != i)
+    return okc and sum(Z, Fr(0)) < 0
+
+
+def acc216b(v: list[z3.ArithRef], n: int) -> list[z3.BoolRef]:
+    """Theorem 2.16(b): Acc_i = {x_i >= 1} (i < n), Acc_n = {sum x <= n - 2} in R^{n-1}."""
+    return [B(v[c] >= 1) for c in range(len(v))] + [B(rsum(v) <= n - 2)]
+
+
+def pacc216b(X: list[Fr], n: int) -> list[bool]:
+    return [X[c] >= 1 for c in range(len(X))] + [sum(X, Fr(0)) <= n - 2]
+
+
 def main() -> None:
     t = Tally("helly_z3: Theorem 2.16, Example 2.17")
+
+    # ---- controls of the Python verifiers (d = 1, n = 2: p = (0, 1), y = (1, -1), z = (-1, 0) is a certificate)
+    P0, Y0, Z0 = [[Fr(0)], [Fr(1)]], [[Fr(1)], [Fr(-1)]], [Fr(-1), Fr(0)]
+    t.check(all([py_farkas(P0, Y0, Z0),
+                 not py_farkas(P0, [[Fr(1)], [Fr(0)]], Z0),            # sum y != 0
+                 not py_farkas(P0, [[Fr(0)], [Fr(0)]], Z0),            # y_0 . p_1 + z_0 < 0
+                 not py_farkas(P0, Y0, [Fr(0), Fr(0)]),                # sum z = 0
+                 not py_farkas(P0, [[Fr(-1)], [Fr(1)]], [Fr(1), Fr(-2)])]),  # y_1 . p_0 + z_1 < 0
+            "control: py_farkas")
+    t.check(all([pacc216b([Fr(1), Fr(1)], 3) == [True, True, False], pacc216b([Fr(0), Fr(1)], 3) == [False, True, True],
+                 pacc216b([Fr(1), Fr(0)], 3) == [True, False, True]]), "control: pacc216b")
 
     # ---- Theorem 2.16(a) on the bound: d = 1, n = 3..6 ; d = 2, n = 4, 5 (and the degenerate subcases d' < d)
     targets = [(1, 3), (1, 4), (1, 5), (1, 6), (2, 4), (2, 5)]
@@ -65,40 +94,41 @@ def main() -> None:
         t.check(ok, f"Thm 2.16(a): no {n}-lemma of convex sets in R^{d}")
 
     # ---- sharpness in the hull form: for n = d + 1 the system (F) is SAT; certificate re-checked exactly
-    for d in (1, 2, 3):
+    for d in range(1, 4):
         n = d + 1
         cs, p, y, z = farkas(d, n, True, f"S{d}_")
         m = find(t, f"Thm 2.16 hull family with n = d + 1 = {n}", cs)
         if m is None:
-            continue
-        P = [[frac(m, p[j][c]) for c in range(d)] for j in range(n)]
-        Y = [[frac(m, y[i][c]) for c in range(d)] for i in range(n)]
-        Z = [frac(m, z[i]) for i in range(n)]
-        okc = all(sum((Y[i][c] for i in range(n)), Fr(0)) == 0 for c in range(d))
-        okc = okc and all(sum((Y[i][c] * P[j][c] for c in range(d)), Fr(0)) + Z[i] >= 0
-                          for i in range(n) for j in range(n) if j != i)
-        okc = okc and sum(Z, Fr(0)) < 0
-        t.check(okc, f"Thm 2.16 python: exact Farkas certificate of an empty hull intersection, d={d}, n={n}")
+            t.check(False, f"Thm 2.16 python: Farkas certificate, d={d}, n={n}: no witness")
+        else:
+            P = [[frac(m, p[j][c]) for c in range(d)] for j in range(n)]
+            Y = [[frac(m, y[i][c]) for c in range(d)] for i in range(n)]
+            Z = [frac(m, z[i]) for i in range(n)]
+            t.check(all([len(P) == n, len(P[0]) == d, py_farkas(P, Y, Z)]),
+                    f"Thm 2.16 python: exact Farkas certificate of an empty hull intersection, d={d}, n={n}")
 
     # ---- Theorem 2.16(b): Acc_i = {x_i >= 1} (i < n), Acc_n = {sum x <= n - 2} in R^{n-1}; n = 2..14
     for n in range(2, 15):
         d = n - 1
         x = [A(z3.Real(f"hb{n}_{c}")) for c in range(d)]
-        acc = [B(x[c] >= 1) for c in range(d)] + [B(rsum(x) <= n - 2)]
+        acc = acc216b(x, n)
         prove(t, f"Thm 2.16(b) all n sets have no common point, n={n}", neg(conj(acc)))
         for j in range(n):
             m = find(t, f"Thm 2.16(b) coatom {j}, n={n}", [acc[i] for i in range(n) if i != j])
             if m is None:
-                continue
-            X = [frac(m, x[c]) for c in range(d)]
-            pacc = [X[c] >= 1 for c in range(d)] + [sum(X, Fr(0)) <= n - 2]
-            t.check(all(pacc[i] for i in range(n) if i != j), f"Thm 2.16(b) python coatom {j}, n={n}")
+                t.check(False, f"Thm 2.16(b) python coatom {j}, n={n}: no witness")
+            else:
+                X = [frac(m, x[c]) for c in range(d)]
+                pacc = pacc216b(X, n)
+                t.check(all([len(acc) == n, len(pacc) == n, all(pacc[i] for i in range(n) if i != j)]),
+                        f"Thm 2.16(b) python coatom {j}, n={n}")
             # the proof's explicit witness: (1,...,1) for j = n; x_j = 0, others 1 otherwise
             W = [Fr(1)] * d
             if j < d:
                 W[j] = Fr(0)
-            pw = [W[c] >= 1 for c in range(d)] + [sum(W, Fr(0)) <= n - 2]
-            t.check(all(pw[i] for i in range(n) if i != j) and not pw[j],
+            pw = pacc216b(W, n)
+            zw = [z3.is_true(z3.simplify(e)) for e in acc216b([Q(w.numerator, w.denominator) for w in W], n)]
+            t.check(all([len(pw) == n, zw == pw, all(pw[i] for i in range(n) if i != j), not pw[j]]),
                     f"Thm 2.16(b) proof witness misses exactly agent {j}, n={n}")
     # convexity of the half-spaces (nonlinear: t x + (1 - t) y), n = 2..5
     for n in range(2, 6):
@@ -106,11 +136,10 @@ def main() -> None:
         xa = [A(z3.Real(f"cx{n}_{c}")) for c in range(d)]
         xb = [A(z3.Real(f"cy{n}_{c}")) for c in range(d)]
         lam = A(z3.Real(f"cl{n}"))
+        t.check(all([len(xa) == n - 1, len(xb) == n - 1, distinct(xa + xb + [lam])]),
+                f"Thm 2.16(b) convexity variables n={n}")
         mix = [A(A(lam * xa[c]) + A(A(1 - lam) * xb[c])) for c in range(d)]
-
-        def accs(v: list[z3.ArithRef]) -> list[z3.BoolRef]:
-            return [B(v[c] >= 1) for c in range(d)] + [B(rsum(v) <= n - 2)]
-        aa, ab, am = accs(xa), accs(xb), accs(mix)
+        aa, ab, am = acc216b(xa, n), acc216b(xb, n), acc216b(mix, n)
         prove(t, f"Thm 2.16(b) each Acc_i convex, n={n}",
               imp(conj([B(lam >= 0), B(lam <= 1)]), conj([imp(conj([aa[i], ab[i]]), am[i]) for i in range(n)])))
 
@@ -132,14 +161,17 @@ def main() -> None:
         for j in range(n):
             m = find(t, f"Ex 2.17 coatom {j + 1}, n={n}", [acc[i] for i in range(n) if i != j])
             if m is None:
-                continue
-            v = frac(m, xv)
-            pv = pacc217(n, v)
-            t.check(all(pv[i] for i in range(n) if i != j), f"Ex 2.17 python coatom {j + 1}, n={n}")
+                t.check(False, f"Ex 2.17 python coatom {j + 1}, n={n}: no witness")
+            else:
+                pv = pacc217(n, frac(m, xv))
+                t.check(all([len(pv) == n, len(acc) == n, all(pv[i] for i in range(n) if i != j)]),
+                        f"Ex 2.17 python coatom {j + 1}, n={n}")
             pj = pacc217(n, Fr(j + 1))  # the proof's witness: the point j lies only in the j-th complement
-            t.check(all(pj[i] for i in range(n) if i != j) and not pj[j], f"Ex 2.17 proof witness {j + 1}, n={n}")
+            zj = [z3.is_true(z3.simplify(e)) for e in acc217(n, Q(j + 1, 1))]
+            t.check(all([zj == pj, all(pj[i] for i in range(n) if i != j), not pj[j]]),
+                    f"Ex 2.17 proof witness {j + 1}, n={n} (Z3 and Python encodings agree on it)")
         # each Acc_i is a union of at most two intervals (by construction); 1 < k < n gives exactly two
-    finish(t)
+    finish(t, 871)
 
 
 if __name__ == "__main__":
