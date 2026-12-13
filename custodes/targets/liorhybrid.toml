@@ -3,6 +3,7 @@
 name = "liorhybrid"
 root = "../.."
 scan_exclude = [".lake", "custodes", ".git"]
+gates = ["G1", "G2", "G4", "G6", "G7"]
 
 [lean]
 mode = "project"

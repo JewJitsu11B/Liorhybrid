@@ -66,7 +66,12 @@ def gate() -> int:
                 rep.fail(f"unbuilt: {p.relative_to(t.root)} is in library dir but module {m} "
                          f"is not imported by its library root")
         standalone = glob_files(t.root, lean.get("standalone", []))
-        known = set(mods.values()) | set(standalone)
+        # templates: metaprogram fragments spliced into generated files; declared, never built alone
+        templates = set(glob_files(t.root, lean.get("templates", [])))
+        if templates:
+            rep.note(f"declared templates (not built standalone): "
+                     f"{sorted(str(p.relative_to(t.root)) for p in templates)}")
+        known = set(mods.values()) | set(standalone) | templates
         for p in all_lean_files(t):
             if p not in known:
                 rep.fail(f"orphan: {p.relative_to(t.root)} belongs to no library and is not "

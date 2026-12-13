@@ -1,0 +1,3 @@
+pass
+m.json: ACCEPT
+corruptions: 5/5 caught as expected

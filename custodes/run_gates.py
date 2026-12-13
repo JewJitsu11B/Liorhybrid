@@ -6,11 +6,12 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 GATES = [("G1", "g1_tokens.py"), ("G2", "g2_axioms.py"), ("G4", "g4_registry.py"),
-         ("G6", "g6_python.py"), ("G7", "g7_pins.py")]
+         ("G5", "g5_certs.py"), ("G6", "g6_python.py"), ("G7", "g7_pins.py")]
 
 
 def run(label: str, cmd: list[str]) -> tuple[str, int, float, str]:
@@ -23,10 +24,15 @@ def run(label: str, cmd: list[str]) -> tuple[str, int, float, str]:
 
 
 def main() -> int:
-    targets = sys.argv[1:] or [str(HERE / "targets" / "liorhybrid.toml")]
+    targets = sys.argv[1:] or [str(HERE / "targets" / "liorhybrid.toml"), str(HERE / "targets" / "custodes.toml")]
     rows = [run("G8 (gates on gates)", [sys.executable, str(HERE / "gates" / "g8_meta.py")])]
     for t in targets:
+        # a target declares the gates that apply to it; the rest are SKIP, which is not PASS
+        declared = tomllib.loads(Path(t).read_text()).get("gates", [g for g, _ in GATES])
         for gid, script in GATES:
+            if gid not in declared:
+                rows.append((f"{gid} on {Path(t).stem}", 0, 0.0, "SKIP"))
+                continue
             rows.append(run(f"{gid} on {Path(t).stem}", [sys.executable, str(HERE / "gates" / script), "--target", t]))
     print("\n=== custodes summary ===")
     for label, code, secs, verdict in rows:

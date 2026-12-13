@@ -1,0 +1,28 @@
+# Target: custodes itself — its Lean certificate library, its Python checks and its certificates.
+name = "custodes"
+root = ".."
+# gates/fixtures holds planted violations (tested by G8); .work holds generated files (G5 checks them)
+scan_exclude = [".lake", ".git", ".work", "fixtures"]
+# Gates that apply to this target; others are reported SKIP (never PASS).
+gates = ["G1", "G2", "G5", "G6", "G7"]
+
+[lean]
+mode = "project"
+project = "lean"
+toolchain = "leanprover/lean4:v4.35.0"
+libs = [{ name = "Custodes", srcDir = "lean" }]
+# metaprogram fragments that common.py splices into generated audit files
+templates = ["gates/*_body.lean"]
+
+[python]
+dir = "python"
+checks = ["check_*.py"]
+timeout_s = 900
+
+[python.requires]
+sympy = "1.14.0"
+python-flint = "0.9.0"
+
+[certs]
+dirs = ["python/examples"]
+mutate = true

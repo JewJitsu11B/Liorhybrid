@@ -161,6 +161,10 @@ reviewable.
 - G5 corruption suite; Hypothesis generates random systems, both singular and nonsingular.
 - Benchmark the kernel's cost against n and denominator size (32×32 Hilbert: about 2 s over a 6 s baseline import; find the limits at n = 64 and 128).
 - **Exit:** 100 % of corruptions are rejected; every accepted certificate passes G2 and G3; documented size limits.
+- **Status (2026-12-13):** done except G3 (independent replay not built yet), the Hypothesis generator, a
+  singular-system spec and pivoted LU. Also added: ℚ(i) → ℂ transport, rank/nullity, and the target's algebras
+  (Pauli/biquaternions, Cl(3,0), octonions, Killing forms of gl(2)/su(2)/su(3), Lorentz/SL(2,ℂ)/U(2)/SU(2),
+  Kronecker/partial trace, Hodge Betti numbers, finite monoids). See `docs/P1_REPORT.md`.
 
 ### P2: IR v0 with Lean semantics (about 4 weeks)
 - Lean `inductive Expr` (ℚ constants, variables, `+ − ×`, `pow ℕ`, matrices), `eval : Env → Expr → ℚ`, and a

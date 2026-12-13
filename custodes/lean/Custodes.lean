@@ -1,1 +1,13 @@
 import Custodes.LinAlg
+import Custodes.Scalar.QI
+import Custodes.Matrix.Basic
+import Custodes.Matrix.Transport
+import Custodes.Matrix.Rank
+import Custodes.Algebra.Pauli
+import Custodes.Algebra.Cl3
+import Custodes.Algebra.Octonion
+import Custodes.Algebra.Killing
+import Custodes.Algebra.Lorentz
+import Custodes.Algebra.Kronecker
+import Custodes.Algebra.Hodge
+import Custodes.Finite.Monoid

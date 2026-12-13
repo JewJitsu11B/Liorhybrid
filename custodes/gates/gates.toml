@@ -32,3 +32,8 @@ script = "g8_meta.py"
 fixtures = "fixtures/g8"
 arg = "--gates"
 case_file = "gates.toml"
+
+[[gate]]
+id = "G5"
+script = "g5_certs.py"
+fixtures = "fixtures/g5"
