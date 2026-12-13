@@ -20,7 +20,9 @@ if [ "$MODE" = edit ]; then
 else
   cmd=$(echo "$input" | jq -r '.tool_input.command // empty')
   echo "$cmd" | grep -qE '(^|[;&| ])git( -C [^ ]+)? commit' || exit 0
-  dirs=$(cd "$ROOT" && git diff --cached --name-only | while read -r p; do papers_for "$p"; done | sort -u)
+  # staged, unstaged and untracked changes: the command may stage files itself ("git add ... && git commit")
+  dirs=$(cd "$ROOT" && { git diff --cached --name-only; git diff --name-only; git ls-files -o --exclude-standard; } \
+    | while read -r p; do papers_for "$p"; done | sort -u)
 fi
 [ -z "$dirs" ] && exit 0
 rc=0
