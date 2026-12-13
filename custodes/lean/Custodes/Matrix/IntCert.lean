@@ -103,4 +103,47 @@ theorem inv_of_intZ {n : ℕ} {Az Bt : List (List ℤ)} {dA dB : ℕ}
     exact this
   exact ⟨hAB, mul_eq_one_comm.mp hAB, inv_eq_right_inv hAB, isUnit_det_of_right_inverse hAB⟩
 
+/-! ### Unique solution: `A x = b` and `A B = 1` -/
+
+/-- The rational vector `v / d`. -/
+def ratVec {n : ℕ} (v : List ℤ) (d : ℕ) : Fin n → ℚ := fun k => (v.getD k 0 : ℚ) / d
+
+/-- A vector as a column (one-element rows). -/
+def colL (v : List ℤ) : List (List ℤ) := v.map fun z => [z]
+
+lemma colL_getD (v : List ℤ) (i : ℕ) : ((colL v).getD i []).getD 0 0 = v.getD i 0 := by
+  simp only [colL, List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases v[i]? <;> simp
+
+def checkSolZ (n : ℕ) (Az Bt : List (List ℤ)) (xz bz : List ℤ) (dA dB dx db : ℕ) : Bool :=
+  checkInvZ n Az Bt dA dB && (dx != 0 && db != 0) && wf [xz] 1 n && wf (colL bz) n 1 &&
+    decide (mulL (scaleL db Az) [xz] = scaleL ((dA : ℤ) * dx) (colL bz))
+
+theorem uniqueSol_of_intZ {n : ℕ} {Az Bt : List (List ℤ)} {xz bz : List ℤ} {dA dB dx db : ℕ}
+    (h : checkSolZ n Az Bt xz bz dA dB dx db = true) :
+    let A : Matrix (Fin n) (Fin n) ℚ := ratMat Az dA
+    let x : Fin n → ℚ := ratVec xz dx
+    let b : Fin n → ℚ := ratVec bz db
+    A *ᵥ x = b ∧ ∀ y, A *ᵥ y = b → y = x := by
+  intro A x b
+  simp only [checkSolZ, Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨hinv, hx0, hb0⟩, hwx⟩, hwb⟩, hmul⟩ := h
+  have hwA : wf Az n n = true := by
+    simp only [checkInvZ, Bool.and_eq_true] at hinv; exact hinv.1.1.1.2
+  have hA0 : dA ≠ 0 := by
+    simp only [checkInvZ, Bool.and_eq_true, bne_iff_ne, ne_eq] at hinv; exact hinv.1.1.1.1.1
+  have hM := ratMat_mul (n := n) (p := n) (m := 1) hA0 hx0 hb0 hwA hwx hmul
+  have hAx : A *ᵥ x = b := by
+    funext i
+    have e := congrFun (congrFun hM i) 0
+    simp only [Matrix.mul_apply, Matrix.transpose_apply] at e
+    simp only [Matrix.mulVec, dotProduct, A, x, b, ratVec]
+    convert e using 2
+    · simp [ratMat, toMat]
+    · simp only [ratMat, toMat, Matrix.map_apply, Matrix.of_apply, colL_getD, Fin.val_zero]
+  have hBA : (ratMat Bt dB : Matrix (Fin n) (Fin n) ℚ)ᵀ * A = 1 := (inv_of_intZ hinv).2.1
+  refine ⟨hAx, fun y hy => ?_⟩
+  have := congrArg ((ratMat Bt dB : Matrix (Fin n) (Fin n) ℚ)ᵀ *ᵥ ·) (hy.trans hAx.symm)
+  simpa [mulVec_mulVec, hBA] using this
+
 end Custodes.Cert

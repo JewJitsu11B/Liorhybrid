@@ -115,6 +115,25 @@ class QUniqueSolve(Spec):
                 f"def x : Fin {m} → ℚ := {lvec(d['x'], lq)}",
                 f"def b : Fin {n} → ℚ := {lvec(d['b'], lq)}"]
 
+    def intlist(self, d):
+        n, m = d["n"], d["m"]
+        if n != m:
+            return self.body(d)          # the integer path covers square systems
+        Az, dA = clear_den(d["A"])
+        Bt = [list(c) for c in zip(*d["B"])] if n else []
+        Bz, dB = clear_den(Bt)
+        (xz,), dx = clear_den([d["x"]])
+        (bz,), db = clear_den([d["b"]])
+        lines = zrows("Az", Az) + zrows("Bt", Bz)
+        lines += [f"def xz : List ℤ := [" + ", ".join(zlit(v) for v in xz) + "]",
+                  f"def bz : List ℤ := [" + ", ".join(zlit(v) for v in bz) + "]",
+                  f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
+                  f"def x : Fin {n} → ℚ := ratVec xz {dx}",
+                  f"def b : Fin {n} → ℚ := ratVec bz {db}",
+                  f"theorem cert : checkSolZ {n} Az Bt xz bz {dA} {dB} {dx} {db} = true := by decide +kernel",
+                  f"theorem result : {self.statement} :=\n  uniqueSol_of_intZ cert"]
+        return "\n\n".join(lines) + "\n"
+
     def banded(self, d, width):
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\n{band_proof('B', 'A', '1', d['m'], width)}\n\n"
