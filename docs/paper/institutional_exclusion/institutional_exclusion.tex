@@ -20,6 +20,7 @@
 \newtheorem{remark}[theorem]{Remark}
 
 \newcommand{\lean}[1]{\hfill{\small[Lean:~\texttt{#1}]}}
+\newcommand{\leanp}[1]{\par\hfill{\small[Lean, partial (Appendix~\ref{app:formal}):~\texttt{#1}]}}
 \newcommand{\computed}[1]{\hfill{\small[Computation:~\texttt{#1}]}}
 \newcommand{\C}{\mathsf{C}}
 \newcommand{\D}{\mathsf{D}}
@@ -49,12 +50,14 @@ every best response unchanged but can make the equilibrium that is played exhaus
 For a sender who meets a sequence of receivers, each of whom plays once and sees only the sender's
 current state, we show that the sender's expected legibility under a linear learning rule decays as
 $\lambda^t$ with $\lambda=1-\eta(1-r)$, so that a lower acceptance rate $r$ separates two senders of
-equal initial ability exponentially in the number of interactions, with no receiver using the sender's
-type. For participants described by an ability $a$ and a disability-related cost $d$, we prove that any
-pair of eligibility rules depending only on $a-d$ and correct on all single-exceptional types denies
+equal initial ability exponentially in the number of interactions, although each receiver's decision
+depends only on the current message. For participants described by an ability $a$ and a disability-related cost $d$, we prove that any
+pair of eligibility rules depending only on $a-d$ and correct on all on-axis types denies
 both services to every type in an unbounded strip that contains all types $(a,a)$. For best-response
-dynamics with finite memory we prove that a temporary accommodation has a permanent effect if
-$\delta\le R-T$ and no permanent effect if $\delta>R-T$, and we give the exact residual that a retracted
+dynamics with finite memory we prove that, from mutual defection, an accommodation of length $k\ge2m$
+is followed by mutual cooperation in every round from $m$ rounds after its start if $\delta\le R-T$,
+whereas without it mutual defection persists when $-(P-S)<\delta\le R-T$; if $\delta>R-T$, both players
+defect in every round from $m$ rounds after any finite accommodation ends. We give the exact residual that a retracted
 false report leaves in a weighted-memory belief. The instances are the four games $\Gamma$, the
 uniform-cost game, the cooperation-tax game and $\Gamma_3$ at $(R,S,T,P)=(5,-2,3,2)$. The algebraic and
 limit statements are type-checked in Lean~4 with Mathlib; the dynamic statements are proved in the
@@ -90,9 +93,60 @@ them, by exact arguments, inside the simplest game that models voluntary joint w
 None of the results uses intent: in every model below the institution's rules make no reference to a
 participant's group, and every exclusion result follows from the distribution of costs, from what is
 observed, or from the history that is carried. This places the paper next to statistical
-discrimination \cite{phelps1972statistical} and self-confirming stereotypes \cite{coate1993will}, and
+discrimination \cite{phelps1972statistical,fang2011theories} and self-confirming stereotypes \cite{coate1993will}, and
 next to games whose payoffs feed back into the resources of the players
 \cite{tilman2020evolutionary,weitz2016oscillating}.
+
+\subsection*{Empirical motivation}
+The premises are taken from the following literature; the paper does not test or extend it.
+
+\emph{Identification (P3).} Assouline, Foley Nicpon and Whiteman \cite{assouline2010cognitive} describe
+gifted students with a disorder of written expression who were overlooked for services because their
+average achievement was not ``failure'' enough, while the same average achievement masked their high
+measured ability. Maddocks \cite{maddocks2018gifted} applied proposed identification criteria to a
+nationally representative sample and found that commonly used intraindividual-discrepancy criteria flag
+most potentially gifted students as potentially learning disabled, and concluded that these criteria
+should not be used on their own. Section~\ref{sec:masking} models identification as a pair of rules that see only a scalar
+summary of ability and disability.
+
+\emph{Participant-specific costs (P1).} In a qualitative study of $92$ autistic adults, Hull et al.\
+\cite{hull2017putting} describe camouflaging as a combination of masking and compensation whose
+reported consequences include exhaustion; Raymaker et al.\ \cite{raymaker2020having} describe autistic
+burnout, with chronic exhaustion as a primary characteristic. These are costs that the participant bears
+while taking part. Section~\ref{sec:costs} models such a cost as the parameter $\delta$.
+
+\emph{Reception (P2).} Typically developing observers formed less favourable first impressions of
+autistic adults than of typically developing adults from brief samples \cite{sasson2017neurotypical};
+the impressions were more favourable when the diagnosis was accurately disclosed
+\cite{sasson2019first}. Autistic observers shared the pattern of trait ratings, but it did not lower
+their interest in further interaction with autistic adults as it did for typically developing observers
+\cite{debrabander2019first}. Morrison et al.\ \cite{morrison2020outcomes} compare real-world
+conversations in autistic, typically developing and mixed pairs. Section~\ref{sec:observation} models
+the outcome of such an encounter as an acceptance probability $r$ that is lower for one group of senders.
+
+\emph{Outcomes.} In a nationally representative survey, $34.7\%$ of youth with an autism spectrum
+disorder had attended college and $55.1\%$ had held paid employment in the first six years after high
+school \cite{shattuck2012postsecondary}. In a cohort of $66$ young adults with an autism spectrum
+disorder, those without an intellectual disability were three times more likely to have no daytime
+activities than those with one, which the authors read as a service system that does not accommodate
+the former \cite{taylor2011employment}. In a field experiment with $6016$ applications to accounting
+positions, cover letters that disclosed a spinal cord injury or Asperger's syndrome received $26\%$ fewer
+expressions of employer interest \cite{ameri2018disability}.
+
+\emph{Strength-based, problem-driven learning.} The educational literature on 2e learners recommends
+building on strengths rather than remediating weaknesses first. Baum, Cooper and Neu
+\cite{baum2001dual} propose a \emph{dual differentiation} that develops talents and teaches compensation
+strategies together; Baum, Renzulli and H\'ebert \cite{baum1995reversing} treat creative productivity on
+real problems as a systematic intervention for underachievement in gifted students; Baum, Schader and
+H\'ebert \cite{baum2014through} study a cohort in a strengths-based, talent-focused school and identify
+five factors underlying the students' growth; Reis, Neu and McGuire \cite{reis1997compensation} study
+twelve high-ability students with learning disabilities who succeeded at university through compensation
+strategies and environmental modifications, after school experiences in which their talents were rarely
+addressed. These are case studies and programme descriptions; we know of no controlled trial that
+compares strength-based with remediation-first teaching for 2e learners. In the model we represent a
+joint task built around a participant's strength as raising the payoff of mutual cooperation from $R$ to
+$R+v$, and an accommodation as lowering $\delta$; Corollary~\ref{cor:ability} shows that dominance of defection depends
+on them only through whether $\delta$ exceeds $R+v-T$.
 
 \subsection*{Contributions}
 \begin{itemize}
@@ -107,7 +161,7 @@ next to games whose payoffs feed back into the resources of the players
   legibility of a sender is $\lambda^t x_0$, and a lower acceptance rate produces an exponentially
   growing gap.
   \item Theorem~\ref{thm:masking}: an eligibility pair that observes only $a-d$ and is correct on
-  single-exceptional types denies both services on an unbounded strip of 2e types.
+  on-axis types denies both services on an unbounded strip of 2e types.
   \item Proposition~\ref{prop:residual}, Proposition~\ref{prop:robust}, Example~\ref{ex:cycle} and
   Theorem~\ref{thm:accommodation}: path dependence in finite-memory best-response dynamics; the
   temporary-accommodation dichotomy at $\delta=R-T$.
@@ -123,7 +177,8 @@ questions. Appendix~\ref{app:formal} describes the formalisation and the computa
 \subsection*{Status of statements}
 Each result is either proved in the text or carries a tag: [Lean: \texttt{name}] means the statement as
 written is a type-checked Lean~4 theorem whose axioms are among \texttt{propext},
-\texttt{Classical.choice}, \texttt{Quot.sound}; [Computation: \texttt{file}] means exact enumeration with
+\texttt{Classical.choice}, \texttt{Quot.sound}; [Lean, partial: \texttt{name}] means that only the part
+named in Appendix~\ref{app:formal} is such a theorem and the rest is proved in the text; [Computation: \texttt{file}] means exact enumeration with
 rational arithmetic, with the stated bounds. A result carrying both a proof and a tag has the tag as an
 independent check. Remarks make no mathematical claims beyond what they cite. Premises (P1)--(P3) are
 taken as given and are not results of this paper. All indices are $1$-based.
@@ -145,8 +200,9 @@ $W_i(n)$ & resource of player $i$ after $n$ rounds \\
 $x_t,\eta,r,\lambda$ & sender legibility, learning rate, acceptance rate, $1-\eta(1-r)$ \\
 $a,d,s$ & ability, disability-related cost, observed summary $s=a-d$ \\
 $\theta_G,\theta_D$ & eligibility thresholds for the ability and disability services \\
+$\mathcal B$ & masking strip (Theorem~\ref{thm:masking}) \\
 $m,\ w_j,\ b_i(t)$ & memory length, memory weights, belief of player $i$ at round $t$ \\
-$K,\ \varepsilon_t$ & set of rounds carrying a false report, residual belief gap \\
+$K,\ \varepsilon_t,\ \Omega_t$ & set of rounds carrying a false report, residual belief gap, weight sum \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -161,7 +217,7 @@ action and the second the other player's. Write $M:=R-S-T+P$; then $M=(R-T)+(P-S
 \end{definition}
 
 \begin{definition}[cost schedules]\label{def:schedules}
-Let $\kappa,\tau,\delta\ge 0$. From $\Gamma=\Gamma(R,S,T,P)$ define three games with the same action sets.
+Let $\kappa,\tau\ge0$ and $\delta\in\mathbb R$. From $\Gamma=\Gamma(R,S,T,P)$ define three games with the same action sets.
 \begin{enumerate}
 \item[(i)] \emph{Uniform cost} $\Gamma^{\mathrm{u}}_\kappa$: each player's payoff is $u-\kappa$ in every cell.
 \item[(ii)] \emph{Cooperation tax} $\Gamma^{\mathrm{c}}_\tau$: each player's payoff is $u-\tau$ in every cell
@@ -211,10 +267,10 @@ player $i$ is never ruined.
 \section{Cost incidence}\label{sec:costs}
 
 \begin{proposition}[uniform cost]\label{prop:uniform}
-For every $\kappa\in\mathbb R$, every player and every action of the other player, a payoff comparison
+For every $\kappa\ge0$, every player and every action of the other player, a payoff comparison
 between two actions has the same outcome in $\Gamma^{\mathrm{u}}_\kappa$ and in $\Gamma$. Hence the two games
 have the same best responses and the same Nash equilibria, pure and mixed.
-\lean{uniform\_cost\_preserves\_comparison}
+\leanp{uniform\_cost\_preserves\_comparison}
 \end{proposition}
 \begin{proof}
 $x-\kappa\le y-\kappa\iff x\le y$. Expected payoffs against a mixed strategy are also shifted by $\kappa$,
@@ -251,7 +307,7 @@ Proposition~\ref{prop:ruin} shows to be ruinous under a uniform cost.
 Let $\tau\ge0$. In $\Gamma^{\mathrm{c}}_\tau$, $\D$ is strictly dominant for each player iff $\tau>R-T$. If
 $\tau>R-T$, then $(\D,\D)$ is the unique Nash equilibrium, pure or mixed. If $\tau<R-T$, then
 $\Gamma^{\mathrm{c}}_\tau=\Gamma(R-\tau,S-\tau,T,P)$ is again a stag hunt.
-\lean{coopTax\_D\_strictly\_dominant\_iff}
+\leanp{coopTax\_D\_strictly\_dominant\_iff}
 \end{proposition}
 \begin{proof}
 $\D$ is strictly dominant iff $T>R-\tau$ and $P>S-\tau$. The second inequality holds for all
@@ -264,7 +320,7 @@ $R-\tau>T\ge P>S-\tau$.
 Let $\delta\ge0$ and $q\in[0,1]$, and let player~2 play $\C$ with probability $q$ in $\Gamma_\delta$.
 \begin{enumerate}
 \item[(a)] $\D$ is strictly dominant for player~1 iff $\delta>R-T$. In that case $(\D,\D)$ is the unique
-Nash equilibrium, pure or mixed. \lean{asym\_D\_strictly\_dominant\_iff}
+Nash equilibrium, pure or mixed. \leanp{asym\_D\_strictly\_dominant\_iff}
 \item[(b)] $\C$ is a best response of player~1 iff $q\ge q_1(\delta):=(P-S+\delta)/M$.
 \par\hfill{\small[Lean:~\texttt{asym\_coop\_best\_response\_iff}]}
 \item[(c)] $q_1(\delta)<1$ iff $\delta<R-T$, and $q_1$ is strictly increasing in $\delta$.
@@ -272,7 +328,10 @@ Nash equilibrium, pure or mixed. \lean{asym\_D\_strictly\_dominant\_iff}
 \item[(d)] If $\delta<R-T$, $\Gamma_\delta$ has exactly three Nash equilibria: the strict pure equilibria
 $(\C,\C)$ and $(\D,\D)$, and one mixed equilibrium in which player~2 plays $\C$ with probability
 $q_1(\delta)$ and player~1 plays $\C$ with probability $q_2:=(P-S)/M$.
+\item[(e)] If $\delta=R-T$, the Nash equilibria are $(\D,\D)$ and the profiles in which player~2 plays
+$\C$ and player~1 plays $\C$ with probability $p\in[q_2,1]$; none of the latter is strict.
 \end{enumerate}
+Parts (b) and (c), with their proofs, hold for every $\delta\in\mathbb R$.
 \end{proposition}
 \begin{proof}
 (a) Player~1's payoffs are $\Gamma^{\mathrm{c}}_\delta$'s, so the dominance statement is
@@ -291,6 +350,12 @@ mixes, the other player must be indifferent; by (b) this forces player~2's proba
 $q_1(\delta)\in(0,1)$ and player~1's to be $q_2\in(0,1)$, and that profile is an equilibrium. A profile in
 which exactly one player mixes is impossible, because the mixing player's indifference requires the
 other player's probability to be $q_1(\delta)$ or $q_2$, both strictly between $0$ and $1$.
+
+(e) Player~1's expected payoff from $\C$ minus that from $\D$ is $q(R-\delta-T)+(1-q)(S-\delta-P)=-(1-q)M$.
+If $q<1$ then player~1's unique best response is $\D$, so $p=0$, and player~2's unique best response is
+$\D$ because $P>S$; this gives $(\D,\D)$. If $q=1$, player~1 is indifferent, and $\C$ is a best response
+of player~2 iff $p\ge q_2$ by (b) with $\delta=0$. In these profiles player~1 is indifferent, so none is
+strict.
 \end{proof}
 
 \begin{example}
@@ -337,12 +402,13 @@ only, and not on $t$ or on $x_0,\dots,x_{t-1}$.
 Both branches map $[0,1]$ into $[0,1]$. The rule encodes, as a modelling choice, that an accepted
 message raises and a rejected message lowers the sender's next probability of producing a legible one;
 compare mastery experiences \cite{bandura1977self} and rejection sensitivity \cite{downey1996implications}.
-The acceptance rate $r$ does not depend on the sender's type.
+The model does not specify why $r$ differs between sender groups in (P2); given $r$, the update rule is
+the same for every sender.
 \end{remark}
 
 \begin{lemma}[one step]\label{lem:step}
 In Definition~\ref{def:sender}, $\E[x_{t+1}\mid x_t]=\lambda x_t$ with $\lambda:=1-\eta(1-r)$.
-\lean{legibility\_one\_step}
+\leanp{legibility\_one\_step}
 \end{lemma}
 \begin{proof}
 Acceptance has conditional probability $rx_t$, so
@@ -351,9 +417,10 @@ $\E[x_{t+1}\mid x_t]=rx_t\bigl(x_t+\eta(1-x_t)\bigr)+(1-rx_t)(1-\eta)x_t=(1-\eta
 
 \begin{proposition}[decay of legibility]\label{prop:decay}
 $\E[x_t]=\lambda^t x_0$ for all $t\ge0$. If $r<1$ then $0\le\lambda<1$, $\E[x_t]\to0$, and
-$\Pr(x_t\ge\varepsilon)\le\lambda^t x_0/\varepsilon\to0$ for every $\varepsilon>0$. If $r=1$ then
+$\Pr(x_t\ge\gamma)\le\lambda^t x_0/\gamma\to0$ for every $\gamma>0$. If $r=1$ then
 $\E[x_t]=x_0$ for all $t$.
-\par\hfill{\small[Lean:~\texttt{geometric\_closed\_form}, \texttt{geometric\_tendsto\_zero}, \texttt{legibility\_factor\_mem}]}
+\par\hfill{\small[Lean, partial (Appendix~\ref{app:formal}):~\texttt{geometric\_closed\_form}, \texttt{geometric\_tendsto\_zero},
+\texttt{legibility\_factor\_mem}]}
 \end{proposition}
 \begin{proof}
 By Lemma~\ref{lem:step} and the tower property, $\E[x_{t+1}]=\lambda\E[x_t]$; induction gives the closed
@@ -364,7 +431,8 @@ applies because $x_t\ge0$. If $r=1$ then $\lambda=1$.
 \begin{corollary}[exponential gap]\label{cor:gap}
 Let two senders have the same $x_0>0$ and $\eta$, and acceptance rates $r_1<r_2$, with $r_1<1$. Then
 $\lambda_1<\lambda_2$ and $\E[x^{(1)}_t]/\E[x^{(2)}_t]=(\lambda_1/\lambda_2)^t\to0$.
-\par\hfill{\small[Lean:~\texttt{legibility\_factor\_strictMono}, \texttt{ratio\_tendsto\_zero}]}
+\par\hfill{\small[Lean, partial (Appendix~\ref{app:formal}):~\texttt{legibility\_factor\_strictMono},
+\texttt{ratio\_tendsto\_zero}]}
 \end{corollary}
 \begin{proof}
 $\lambda$ is strictly increasing in $r$ because $\eta>0$; $\lambda_2>\lambda_1\ge0$, so the ratio is
@@ -377,10 +445,11 @@ mean $\lambda^tx_0$. Two senders $(x_0,t)$ and $(x_0',t')$ with $\lambda^tx_0=\l
 same expected legibility, so a receiver who does not observe $t$ cannot separate initial ability from
 the number of earlier interactions. Under premise (P2), Corollary~\ref{cor:gap} makes the neurodivergent
 sender's expected legibility an exponentially small fraction of that of a neurotypical sender with the
-same initial ability, although no receiver uses the sender's type. A receiver who reads the low current
-legibility as a low type reproduces the self-confirming mechanism of Coate and Loury
-\cite{coate1993will}. The same lemma applies with roles exchanged: a receiver who meets many senders once
-each, and whose state is updated by Definition~\ref{def:sender}, faces the same decay.
+same initial ability, although each receiver's decision depends only on the current message
+(Definition~\ref{def:sender}). A receiver who reads the low current
+legibility as a low type makes the dispositional inference described as the correspondence bias
+\cite{gilbert1995correspondence}, and reproduces the self-confirming mechanism of Coate and Loury
+\cite{coate1993will}.
 \end{remark}
 
 \section{Masking under a scalar summary}\label{sec:masking}
@@ -391,7 +460,8 @@ institution observes only the \emph{summary} $s(a,d):=a-d$. Fix thresholds $\the
 \emph{intended rules} are: a type is eligible for the ability service iff $a\ge\theta_G$, and for the
 disability service iff $d\ge\theta_D$. An \emph{$s$-measurable eligibility pair} is a pair of maps
 $\pi_G,\pi_D:\mathbb R\to\{\text{true},\text{false}\}$, applied to $s(a,d)$. The type $(a,d)$ is
-\emph{single-exceptional} if $a=0$ or $d=0$, and \emph{twice-exceptional} if $a\ge\theta_G$ and
+\emph{on an axis} if $a=0$ or $d=0$ (this includes types eligible for neither
+service, e.g.\ $(0,0)$ and $(a,0)$ with $a<\theta_G$), and \emph{twice-exceptional} if $a\ge\theta_G$ and
 $d\ge\theta_D$.
 \end{definition}
 
@@ -403,12 +473,12 @@ For every map $\pi$ on $\mathbb R$ and all $a,d,k$: $\pi(s(a+k,d+k))=\pi(s(a,d))
 $(a+k)-(d+k)=a-d$.
 \end{proof}
 
-\begin{proposition}[the rules forced by single-exceptional types]\label{prop:forced}
+\begin{proposition}[the rules forced by on-axis types]\label{prop:forced}
 Let $(\pi_G,\pi_D)$ be an $s$-measurable eligibility pair.
 \begin{enumerate}
-\item[(a)] If $\pi_G$ agrees with the intended ability rule on every single-exceptional type, then
+\item[(a)] If $\pi_G$ agrees with the intended ability rule on every on-axis type, then
 $\pi_G(s)\iff s\ge\theta_G$ for every $s\in\mathbb R$. \lean{gifted\_rule\_forced}
-\item[(b)] If $\pi_D$ agrees with the intended disability rule on every single-exceptional type, then
+\item[(b)] If $\pi_D$ agrees with the intended disability rule on every on-axis type, then
 $\pi_D(s)\iff s\le-\theta_D$ for every $s\in\mathbb R$. \lean{accommodation\_rule\_forced}
 \end{enumerate}
 \end{proposition}
@@ -422,35 +492,42 @@ $d=0<\theta_D$, so $\pi_D(s)$ is false, as is $s\le-\theta_D$.
 \begin{theorem}[masking]\label{thm:masking}
 Let $(\pi_G,\pi_D)$ satisfy the hypotheses of Proposition~\ref{prop:forced}. Every type in the strip
 \[
-\Sigma:=\{(a,d)\in[0,\infty)^2:\ -\theta_D<a-d<\theta_G\}
+\mathcal B:=\{(a,d)\in[0,\infty)^2:\ -\theta_D<a-d<\theta_G\}
 \]
-receives neither service. The twice-exceptional types in $\Sigma$, namely those with $a\ge\theta_G$,
+receives neither service. The twice-exceptional types in $\mathcal B$, namely those with $a\ge\theta_G$,
 $d\ge\theta_D$ and $-\theta_D<a-d<\theta_G$, are eligible for both services by the intended rules, and
 this set is unbounded.
-\lean{masking\_strip\_denied}
+\leanp{masking\_strip\_denied}
 \end{theorem}
 \begin{proof}
 By Proposition~\ref{prop:forced}, $\pi_G(a-d)$ is false because $a-d<\theta_G$, and $\pi_D(a-d)$ is false
-because $a-d>-\theta_D$. Unboundedness: by Corollary~\ref{cor:diag}, $(a,a)$ is in the set for every
-$a\ge\max(\theta_G,\theta_D)$.
+because $a-d>-\theta_D$. Unboundedness: for every $a\ge\max(\theta_G,\theta_D)$ the type $(a,a)$ has $a\ge\theta_G$,
+$d=a\ge\theta_D$ and $a-a=0\in(-\theta_D,\theta_G)$.
 \end{proof}
 
 \begin{corollary}\label{cor:diag}
-For every $a\ge\max(\theta_G,\theta_D)$ the type $(a,a)$ is twice-exceptional, lies in $\Sigma$, and
+For every $a\ge\max(\theta_G,\theta_D)$ the type $(a,a)$ is twice-exceptional, lies in $\mathcal B$, and
 receives neither service.
-\lean{diagonal\_in\_strip}
+\leanp{diagonal\_in\_strip}
 \end{corollary}
 \begin{proof}
 $a-a=0\in(-\theta_D,\theta_G)$ since both thresholds are positive; apply Theorem~\ref{thm:masking}.
 \end{proof}
 
+\begin{example}
+Correctness on all on-axis types is needed in Theorem~\ref{thm:masking}, including types eligible for
+neither service. The pair $\pi_G(s)\iff s>-\theta_D$, $\pi_D(s)\iff s<\theta_G$ agrees with the intended
+rules on every type with $a\ge\theta_G$, $d=0$ (then $s\ge\theta_G$) and on every type with $a=0$,
+$d\ge\theta_D$ (then $s\le-\theta_D$), and it grants both services to every $(a,a)$.
+\end{example}
+
 \begin{remark}
 Premise (P3) is the assumption that the institution observes $s$ and not $(a,d)$. Under it,
 Theorem~\ref{thm:masking} holds for every pair of thresholds and for any $s$-measurable rules that are
-correct on single-exceptional types, so it is not removed by tuning thresholds: by Lemma~\ref{lem:shift}
+correct on all on-axis types, so it is not removed by tuning thresholds: by Lemma~\ref{lem:shift}
 the error is a property of the observation, not of the rule. Observing the pair $(a,d)$ removes it. The
 statement of Theorem~\ref{thm:masking} concerns services only; it makes no claim about how often types in
-$\Sigma$ occur.
+$\mathcal B$ occur.
 \end{remark}
 
 \section{Memory, retraction and temporary accommodation}\label{sec:dynamics}
@@ -478,29 +555,30 @@ the dominant action; when $\delta(t)\le-(P-S)$, $q_1\le0$ and player~1 plays $\C
 
 \begin{proposition}[retraction leaves a residual]\label{prop:residual}
 Let $w:\{1,2,\dots\}\to(0,\infty)$ and, for $t\ge2$, let a belief over the whole past be
-$\beta(t)=\sum_{j=1}^{t-1}w_j\,o(t-j)\,/\,W_t$ with $W_t:=\sum_{j=1}^{t-1}w_j$. Let two observation
+$\beta(t)=\sum_{j=1}^{t-1}w_j\,o(t-j)\,/\,\Omega_t$ with $\Omega_t:=\sum_{j=1}^{t-1}w_j$. Let two observation
 sequences agree except on a finite nonempty set $K$ of rounds, where one shows $0$ and the other $1$.
-Then the belief gap is $\varepsilon_t=\sum_{s\in K,\,s<t}w_{t-s}/W_t$, and
+Then the belief gap is $\varepsilon_t=\sum_{u\in K,\,u<t}w_{t-u}/\Omega_t$, and
 \begin{enumerate}
 \item[(a)] $\varepsilon_t>0$ for every $t>\min K$;
 \item[(b)] if $w$ is nonincreasing, $\varepsilon_t\to0$;
-\item[(c)] if $w_j=\rho^j$ with $\rho>1$, $\varepsilon_t\to(\rho-1)\sum_{s\in K}\rho^{-s}>0$.
+\item[(c)] if $w_j=\rho^j$ with $\rho>1$, $\varepsilon_t\to(\rho-1)\sum_{u\in K}\rho^{-u}>0$.
 \end{enumerate}
 \end{proposition}
 \begin{proof}
-The two beliefs differ only in the terms $j=t-s$, $s\in K$, each contributing $w_{t-s}/W_t$; this gives
-$\varepsilon_t$ and (a). (b) Let $c=\lim_j w_j\ge0$. If $c>0$ then $W_t\ge(t-1)c\to\infty$ and the
-numerator is at most $|K|\,w_1$. If $c=0$, the numerator tends to $0$ and $W_t\ge w_1>0$.
-(c) $W_t=\rho(\rho^{t-1}-1)/(\rho-1)$, so $\rho^{t-s}/W_t\to(\rho-1)\rho^{-s}$ for each $s\in K$.
-\computed{check\_institutional\_games.py}
+The two beliefs differ only in the terms $j=t-u$, $u\in K$, each contributing $w_{t-u}/\Omega_t$; this gives
+$\varepsilon_t$ and (a). (b) Let $c=\lim_j w_j\ge0$. If $c>0$ then $\Omega_t\ge(t-1)c\to\infty$ and the
+numerator is at most $|K|\,w_1$. If $c=0$, the numerator tends to $0$ and $\Omega_t\ge w_1>0$.
+(c) $\Omega_t=\rho(\rho^{t-1}-1)/(\rho-1)$, so $\rho^{t-u}/\Omega_t\to(\rho-1)\rho^{-u}$ for each $u\in K$.
+\par\hfill{\small[Computation:~\texttt{check\_institutional\_games.py}: (c) exactly for $\rho\in\{\tfrac32,2,3\}$,
+$K=\{3,4,7\}$; (b) evidence only, three weight sequences, $t<400$; (a) not checked]}
 \end{proof}
 
 \begin{remark}
 Proposition~\ref{prop:residual} concerns beliefs, not actions: a retraction leaves the internal state
 different from that of the twin history at every finite time, while actions are unaffected as long as no
-threshold is crossed. Whether the gap vanishes depends on whether the memory overweights recent rounds
-(b) or old rounds (c). Compare the continued influence of corrected misinformation
-\cite{johnson1994sources,lewandowsky2012misinformation}; for weighted-attraction learning with
+threshold is crossed. The gap vanishes for nonincreasing weights (b) and persists for $w_j=\rho^j$, $\rho>1$
+(c); increasing weights alone do not make it persist: for $w_j=j$, $\varepsilon_t\le2|K|/t\to0$. Compare the continued influence of corrected misinformation
+\cite{johnson1994sources,lewandowsky2012misinformation,ecker2022psychological}; for weighted-attraction learning with
 discounting see \cite{camerer1999experience}.
 \end{remark}
 
@@ -513,7 +591,8 @@ $k\le m\,(1-q_1(\delta))$, then both players play $\C$ in every round.
 Induction on $t$. Suppose both played $\C$ in every round before $t>m$. Then $b_2(t)=1\ge q_2$. At most
 $k$ of player~1's last $m$ observations are false reports and the rest equal $1$, so
 $b_1(t)\ge(m-k)/m\ge q_1(\delta)$.
-\computed{check\_institutional\_games.py, $m\le8$, $k\le 3m+1$}
+\par\hfill{\small[Computation:~\texttt{check\_institutional\_games.py}, unweighted, $\delta=0$, $t_0=m+1$,
+$3\le m\le8$, $1\le k\le m/3$, $60$ rounds]}
 \end{proof}
 
 \begin{example}[one false report with one-round memory]\label{ex:cycle}
@@ -533,6 +612,8 @@ $t_0\le t<t_0+k$ (the accommodation) and $\delta(t)=\delta$ otherwise. There is 
 $\C$ in every round $t\ge t_0+m$.
 \item[(b)] If $\delta>R-T$, then for every initial history player~1 plays $\D$ in every round $t\ge t_0+k$
 and player~2 plays $\D$ in every round $t\ge t_0+k+m$.
+\item[(c)] Without an accommodation: if $-(P-S)<\delta\le R-T$, $\delta(t)=\delta$ for every $t$, and
+$\alpha_1(t)=\alpha_2(t)=\D$ for $t\le m$, then both players play $\D$ in every round.
 \end{enumerate}
 \end{theorem}
 \begin{proof}
@@ -544,14 +625,19 @@ equality allowed at $\delta=R-T$). Induction on $t\ge t_0+k$ with the same argum
 in every later round.
 (b) For $t\ge t_0+k$, $q_1(\delta)>1\ge b_1(t)$, so player~1 plays $\D$. For $t\ge t_0+k+m$ the window of
 player~2 lies in rounds where player~1 played $\D$, so $b_2(t)=0<q_2$.
-\computed{check\_institutional\_games.py, $m\le8$, $k\le3m+1$, $\delta\in\{0,1,\tfrac32,2,\tfrac52,3,4\}$}
+(c) If both played $\D$ in rounds $t-m,\dots,t-1$, then $b_1(t)=b_2(t)=0$, and $0<q_1(\delta)$ because
+$\delta>-(P-S)$, and $0<q_2$; so both play $\D$ in round $t$. Induction on $t>m$.
+\par\hfill{\small[Computation:~\texttt{check\_institutional\_games.py}, unweighted, initial $(\D,\D)$, $t_0=m+1$,
+$q_1=-1$ during the accommodation, $m\le8$, $k\le3m+1$, $\delta\in\{0,1,\tfrac32,2,\tfrac52,3,4\}$, $80$ rounds;
+(a) on the last $20$ rounds, (b) and (c) exactly. Hypothesis (\texttt{test\_battery.py}): integer weights in
+$[1,9]$, $m\le6$, $\delta\in[-1,5]$, $t_0\le m+4$, initial $(\D,\D)$, every round of the horizon]}
 \end{proof}
 
 \begin{remark}
-Theorem~\ref{thm:accommodation} is the dynamic form of Proposition~\ref{prop:burden}(a). If the residual
-cost $\delta$ keeps mutual cooperation an equilibrium, an accommodation of finite length $2m$ moves the
-pair to $(\C,\C)$ for good, which is lock-in by historical events in the sense of Arthur
-\cite{arthur1989competing}. If it does not, every finite accommodation is undone $m$ rounds after it
+Theorem~\ref{thm:accommodation} is the dynamic form of Proposition~\ref{prop:burden}(a). If $-(P-S)<\delta\le R-T$, the
+pair stays at $(\D,\D)$ without an accommodation (part (c)), and an accommodation of length
+$2m$ moves it to $(\C,\C)$ for good, which is lock-in by historical events in the sense of Arthur
+\cite{arthur1989competing}. If $\delta>R-T$, by (b) every finite accommodation is undone $m$ rounds after it
 ends, so an accommodation with a permanent effect must itself be permanent.
 \end{remark}
 
@@ -588,12 +674,6 @@ which both players play $\C$ in every round after some finite round, as a functi
 The theorem gives $k_{\min}\le 2m$.
 \end{question}
 
-\begin{question}
-In Definition~\ref{def:sender}, let the receiver's acceptance rate depend on the summary of
-Section~\ref{sec:masking}, $r=r(s)$ with $r$ nondecreasing. For a sender of type $(a,d)$ with $x_0$
-fixed, is $\E[x_t]$ a function of $s=a-d$ alone, and does the strip $\Sigma$ of Theorem~\ref{thm:masking}
-then also bound the set of types whose expected legibility decays fastest?
-\end{question}
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
@@ -607,18 +687,52 @@ $\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$. The Python
 \texttt{fractions.Fraction} and SymPy, and prints \texttt{PASS}/\texttt{FAIL} counts.
 
 \begin{center}\small
-\begin{tabular}{@{}lll@{}}
+\begin{tabular}{@{}p{0.33\textwidth}p{0.38\textwidth}p{0.21\textwidth}@{}}
 \toprule
 File & Content & Result \\
 \midrule
 \texttt{InstitutionalGames.lean} & index map below & 17 theorems in file; 17 printed \\
-\texttt{check\_institutional\_games.py} & Ex.~\ref{ex:four}, \ref{ex:cycle}; Prop.~\ref{prop:ruin}, \ref{prop:residual}, \ref{prop:robust}; Thm.~\ref{thm:accommodation} & PASS 1090 / FAIL 0 \\
+\texttt{check\_institutional\_games.py} & Ex.~\ref{ex:four}, \ref{ex:cycle}; Prop.~\ref{prop:ruin}, \ref{prop:burden}(e), \ref{prop:residual}, \ref{prop:robust}; Thm.~\ref{thm:accommodation}(a)--(c) & PASS 1144 / FAIL 0 \\
+\texttt{test\_battery.py} & Table~\ref{tab:battery} & 21 passed \\
+\texttt{sage\_equilibria.py} & Ex.~\ref{ex:four} & PASS 19 / FAIL 0 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent The Lean file is \texttt{canonicalization/lean/CalChecks/InstitutionalGames.lean}; the Python
-check is in \texttt{docs/paper/institutional\_exclusion}.
+files are in \texttt{docs/paper/institutional\_exclusion}.
+
+\noindent\textbf{Verification battery.} Every tool of the standard battery was run, in its
+full tier, by the script \texttt{run\_battery.sh} in \texttt{docs/paper\_standard}; Table~\ref{tab:battery} gives one row
+per tool. \texttt{igames.py} is a typed implementation of the definitions of
+Sections~\ref{sec:defs}--\ref{sec:dynamics}; \texttt{test\_battery.py} tests it.
+
+\begin{table}[ht]
+\caption{Verification battery.}\label{tab:battery}
+\begin{center}\small
+\begin{tabular}{@{}p{0.22\textwidth}p{0.42\textwidth}p{0.28\textwidth}@{}}
+\toprule
+Tool & What it checks here & Result \\
+\midrule
+mypy (\texttt{--strict}) & static types of all Python files & 0 errors \\
+Pyright & independent static types & 0 errors \\
+beartype & runtime types of every function in \texttt{igames.py} & enforced; ill-typed calls rejected (tested) \\
+jaxtyping & $2\times2$ shape of every payoff table & enforced; ill-shaped calls rejected (tested) \\
+SymPy & Lemma~\ref{lem:step}; limit in Prop.~\ref{prop:residual}(c) & identities reduce to $0$ \\
+Lean~4 + Mathlib & index map above & 17 theorems; standard axioms \\
+Hypothesis & Props.~\ref{prop:uniform}, \ref{prop:tax}, \ref{prop:burden}(a)--(c), \ref{prop:decay}, \ref{prop:robust}; Thms.~\ref{thm:masking}, \ref{thm:accommodation}; random exact rationals & no counterexample; 300--3000 examples per property \\
+Z3 & Props.~\ref{prop:tax}, \ref{prop:burden}(b)(c), \ref{prop:ruin} instance; Lemma~\ref{lem:step}; Thm.~\ref{thm:masking}; Cor.~\ref{cor:diag}: negation of each & \texttt{unsat} for every claim \\
+python-flint / Arb & Prop.~\ref{prop:residual}(c) at $\rho=2$, $K=\{3,4,7\}$, $t\in\{50,100,200\}$ & certified $|\varepsilon_t-L|<2^{-(t-10)}$ \\
+SageMath & pure and mixed equilibria of the four games of Ex.~\ref{ex:four} & PASS 19 / FAIL 0 \\
+CrossHair & pre/postconditions of \texttt{igames.py} & no counterexample \\
+mutmut (2.5) & mutants of \texttt{igames.py} under \texttt{test\_battery.py} & 168 of 170 killed; the 2 survivors are equivalent (a falsy default; a decorator whose checks the callees repeat) \\
+Pint & --- & N/A: all quantities dimensionless \\
+Cadabra & --- & N/A: no tensors \\
+PhysLean & --- & N/A: no physics is formalised \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \sloppy
 \noindent\textbf{Index map (text $\to$ Lean).} Prop.~\ref{prop:uniform}: \texttt{uniform\_cost\_preserves\_comparison}.
@@ -632,15 +746,22 @@ Prop.~\ref{prop:decay}: \texttt{geometric\_closed\_form}, \texttt{geometric\_ten
 Prop.~\ref{prop:forced}: \texttt{gifted\_rule\_forced}, \texttt{accommodation\_rule\_forced}.
 Thm.~\ref{thm:masking}: \texttt{masking\_strip\_denied}. Cor.~\ref{cor:diag}: \texttt{diagonal\_in\_strip}.
 
-\noindent\textbf{What the Lean statements cover.} The equilibrium-uniqueness parts of
-Propositions~\ref{prop:tax} and~\ref{prop:burden}(a), Proposition~\ref{prop:burden}(d), the probabilistic
-parts of Lemma~\ref{lem:step} and Proposition~\ref{prop:decay} (conditional expectation, tower property,
-Markov's inequality) are proved in the text only; Lean checks the algebra and the limits they reduce to.
+\noindent\textbf{What the Lean statements cover.} Prop.~\ref{prop:uniform}: the comparison
+$x-\kappa\le y-\kappa\iff x\le y$ only. Prop.~\ref{prop:tax}: the dominance equivalence only (not
+uniqueness, not that $\Gamma^{\mathrm c}_\tau$ is a stag hunt). Prop.~\ref{prop:burden}(a): dominance only.
+Lemma~\ref{lem:step}: the polynomial identity only. Prop.~\ref{prop:decay}: the recursion
+$e_{n+1}=\lambda e_n$, its limit and $\lambda\in[0,1)$ (not the tower property, Markov's inequality or the
+case $r=1$). Thm.~\ref{thm:masking}: falsity of $\pi_G,\pi_D$ on the strip only. Cor.~\ref{cor:gap}: $\lambda_1<\lambda_2$ and
+$(\lambda_1/\lambda_2)^t\to0$ only (not the identity $\E[x^{(1)}_t]/\E[x^{(2)}_t]=(\lambda_1/\lambda_2)^t$, which uses
+Prop.~\ref{prop:decay}). Cor.~\ref{cor:diag}: $-\theta_D<0<\theta_G$ only. Prop.~\ref{prop:burden}(d),(e) are not formalised. The rest of each of these
+results is proved in the text.
 
-\noindent\textbf{Not formalised.} Proposition~\ref{prop:ruin}, Corollary~\ref{cor:ability},
+\noindent\textbf{Not formalised.} Proposition~\ref{prop:ruin},
 Proposition~\ref{prop:residual}, Proposition~\ref{prop:robust}, Example~\ref{ex:cycle} and
 Theorem~\ref{thm:accommodation}: proved in the text; the Python check verifies them exactly within the
 stated bounds (for Proposition~\ref{prop:residual}(b), on three weight sequences up to $t=400$, which is
-evidence only).
+evidence only). Corollary~\ref{cor:ability} is Proposition~\ref{prop:burden}(a) applied to
+$\Gamma(R+v,S,T,P)$ and is checked only through the Hypothesis test of Proposition~\ref{prop:burden}(a)
+over random stag hunts.
 
 \end{document}

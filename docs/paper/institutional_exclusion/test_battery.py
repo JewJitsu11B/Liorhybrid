@@ -56,7 +56,7 @@ def test_example_tables() -> None:
 # paper's strict/weak inequalities matter. Added after mutation testing showed the property
 # tests above never hit exact ties.
 def test_cost_schedules_entrywise() -> None:
-    """Definitions 3.1-3.2: tax only on C cells; uniform cost on every cell."""
+    """Definition 2.2 (def:schedules): tax only on C cells; uniform cost on every cell."""
     base = g.stage_table(R0, S0, T0, P0)
     tau, kappa = Q(7, 3), Q(4)
     assert g.taxed(base, tau).tolist() == [[R0 - tau, S0 - tau], [T0, P0]]
@@ -79,7 +79,7 @@ def test_equilibria_with_ties() -> None:
 
 
 def test_best_response_at_threshold() -> None:
-    """Proposition 3.6(b): at q = q1(delta) the burdened player is indifferent, so C is a weak best response."""
+    """Proposition 3.6(b) (prop:burden): at q = q1(delta) the burdened player is indifferent, so C is a weak best response."""
     for delta in (Q(0), Q(1), Q(3, 2)):
         q = g.threshold(R0, S0, T0, P0, delta)
         assert g.coop_is_best_response(R0, S0, T0, P0, delta, q)
@@ -94,7 +94,7 @@ def test_rule_boundaries() -> None:
 
 
 def test_ruin_round_values() -> None:
-    """Proposition 3.3: ruin round, including the instance W0 = 20, kappa - P = 2."""
+    """Proposition 3.2 (prop:ruin): ruin round, including the instance W0 = 20, kappa - P = 2."""
     assert g.ruin_round(Q(20), Q(-2)) == 10
     assert g.ruin_round(Q(1), Q(-1)) == 1
     assert g.ruin_round(Q(5, 2), Q(-1)) == 3
@@ -287,13 +287,13 @@ def test_z3_claims() -> None:
     R, S, T, P, k, q, d, a, tg, td, x, eta, r = (_real(v) for v in "R S T P k q d a tg td x eta r".split())
     stagh = z3.And(R > T, T >= P, P > S)
     M = R - S - T + P
-    # Prop 3.5 / 3.6(a)
+    # Prop 3.5 (prop:tax) / 3.6(a)
     assert _unsat(stagh, k >= 0, z3.Not((z3.And(R - k < T, S - k < P)) == (k > R - T)))
     # Prop 3.6(b): C best response iff q*M >= P - S + d
     assert _unsat(stagh, z3.Not((q * (R - d) + (1 - q) * (S - d) >= q * T + (1 - q) * P) == (q * M >= P - S + d)))
     # Prop 3.6(c)
     assert _unsat(stagh, z3.Not((P - S + d < M) == (d < R - T)))
-    # Lemma 4.2 (polynomial identity)
+    # Lemma 4.3 (lem:step, polynomial identity)
     assert _unsat(z3.Not((r * x) * (x + eta * (1 - x)) + (1 - r * x) * ((1 - eta) * x) == (1 - eta * (1 - r)) * x))
     # lambda in [0,1)
     assert _unsat(eta > 0, eta <= 1, r >= 0, r < 1, z3.Not(z3.And(1 - eta * (1 - r) >= 0, 1 - eta * (1 - r) < 1)))
@@ -302,7 +302,7 @@ def test_z3_claims() -> None:
     assert _unsat(tg > 0, td > 0, a >= 0, d >= 0, -td < s, s < tg, z3.Or(s >= tg, s <= -td))
     # Corollary 5.5
     assert _unsat(tg > 0, td > 0, z3.Not(z3.And(-td < a - a, a - a < tg)))
-    # Prop 3.3 ruin: W - n(kappa-P) <= 0 at n = ceil(W/(kappa-P)), checked at the instance
+    # Prop 3.2 (prop:ruin) ruin: W - n(kappa-P) <= 0 at n = ceil(W/(kappa-P)), checked at the instance
     n: z3.ArithRef = z3.Int("n")
     assert _unsat(n == 10, z3.Not(z3.And(20 - n * 2 <= 0, 20 - (n - 1) * 2 > 0)))
 

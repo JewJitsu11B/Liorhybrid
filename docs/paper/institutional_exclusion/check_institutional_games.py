@@ -24,7 +24,7 @@ def check(cond: bool, msg: str) -> None:
         print("FAIL:", msg)
 
 
-R, S, T, P = F(5), F(-2), F(3), F(2)  # Example 2.2
+R, S, T, P = F(5), F(-2), F(3), F(2)  # Example 2.3 (ex:four)
 
 
 def pure_ne(u1: Table, u2: Table) -> list[str]:
@@ -46,7 +46,7 @@ def game(kappa_u: F = F(0), kappa_c: F = F(0), delta: F = F(0)) -> tuple[Table, 
     return u1, u2
 
 
-# Example 2.2 tables (G1..G4)
+# Example 2.3 (ex:four) tables (G1..G4)
 def tb(rows: list[list[int]]) -> Table:
     """Integer table as exact rationals."""
     return [[F(x) for x in row] for row in rows]
@@ -66,7 +66,7 @@ check(g4[0] == [[2, -5], [3, 2]] and g4[1] == [[5, 3], [-2, 2]], "G4 tables")
 check(pure_ne(*g4) == ["DD"], "G4 equilibria")
 check(sum(x[0][0] for x in [g4[0]]) + g4[1][0][0] == 7 and 2 * P == 4, "G4 welfare 7 vs 4")
 
-# Proposition 3.3 and 3.4 thresholds on an exact grid of costs
+# Propositions 3.5 (prop:tax) and 3.6 (prop:burden) thresholds on an exact grid of costs
 D = R - S - T + P
 for kc in [F(n, 4) for n in range(0, 25)]:
     u1, u2 = game(kappa_c=kc)
@@ -83,10 +83,20 @@ for kc in [F(n, 4) for n in range(0, 25)]:
     check((qk < 1) == (kc < R - T), f"threshold<1 at delta={kc}")
 check((P - S) / D == F(2, 3), "base threshold 2/3")
 
+# Proposition 3.6(e) (prop:burden): at delta = R - T, payoff(C) - payoff(D) for player 1 equals -(1 - q) M
+qs, Rs, Ss, Ts, Ps = sp.symbols("q R S T P", real=True)
+dlt = Rs - Ts
+diff = qs * (Rs - dlt) + (1 - qs) * (Ss - dlt) - (qs * Ts + (1 - qs) * Ps)
+check(sp.expand(diff + (1 - qs) * (Rs - Ss - Ts + Ps)) == 0, "Prop 3.6(e) identity")
+for p_ in [F(n, 12) for n in range(13)]:
+    # q = 1: player 2's C is a best response iff p >= q2 (exact grid)
+    c2 = p_ * R + (1 - p_) * S >= p_ * T + (1 - p_) * P
+    check(c2 == (p_ >= (P - S) / D), f"Prop 3.6(e) player 2 at p={p_}")
+
 # Risk dominance of DD in the base game: (P-S)^2 > (R-T)^2
 check((P - S) ** 2 > (R - T) ** 2, "DD risk dominant")
 
-# Proposition 3.5: ruin round under uniform cost kappa=4 at DD, W0 = 20
+# Proposition 3.2 (prop:ruin): ruin round under uniform cost kappa=4 at DD, W0 = 20
 W0, kap = F(20), F(4)
 w, n = W0, 0
 while w > 0:
@@ -98,7 +108,7 @@ for _ in range(1000):
     w += R - kap
 check(w > W0, "CC accumulates under kappa=4")
 
-# Lemma 4.2 and Proposition 4.3, symbolic
+# Lemma 4.3 (lem:step) and Proposition 4.4 (prop:decay), symbolic
 x, eta, r = sp.symbols("x eta r", real=True)
 step = (r * x) * (x + eta * (1 - x)) + (1 - r * x) * ((1 - eta) * x)
 check(sp.simplify(step - (1 - eta * (1 - r)) * x) == 0, "one-step identity")
@@ -117,7 +127,7 @@ for (eta_v, r_v, x0) in [(F(1, 3), F(1, 2), F(3, 4)), (F(1, 5), F(4, 5), F(1, 2)
         ex = sum((xv * pr for xv, pr in dist.items()), F(0))
         check(ex == lam ** t * x0, f"E x_t closed form t={t} eta={eta_v} r={r_v}")
 
-# Proposition 6.2: retraction residual
+# Proposition 6.2 (prop:residual): retraction residual
 # arbitrary positive weights: residual > 0; geometric weights rho>1: limit (rho-1) sum rho^{-s}
 rho, t = sp.symbols("rho t", positive=True)
 Kset = [3, 4, 7]
@@ -167,7 +177,7 @@ def run(
 
 
 q = F(2, 3)
-# Proposition 6.4 (robustness): CC history, rumor of length k at rounds [t0, t0+k): stays CC iff k <= m(1-q)
+# Proposition 6.4 (prop:robust): CC history, rumor of length k at rounds [t0, t0+k): stays CC iff k <= m(1-q)
 for m in range(1, 9):
     for k in range(1, 3 * m + 2):
         t0 = m
@@ -178,13 +188,13 @@ for m in range(1, 9):
         stays = all(a1) and all(a2)
         if k <= m * (1 - q):
             check(stays, f"robust m={m} k={k}")
-# Example 6.5: m = 1, one round of rumor -> permanent alternation
+# Example 6.5 (ex:cycle): m = 1, one round of rumor -> permanent alternation
 a1, a2 = run(1, q, q, [1], [1], 40, obs1=lambda t, a: 0 if t == 1 else a)
 check(a1[1] == 1 and a2[1] == 1, "m=1 round 1 CC")
 check(all(a1[t] != a2[t] for t in range(2, 41)), "m=1 permanent miscoordination")
 check(all(a1[t] != a1[t + 1] for t in range(2, 40)), "m=1 alternation")
 
-# Theorem 6.6 (temporary accommodation): start DD, subsidy [t0, t0+k) makes C weakly dominant for 1
+# Theorem 6.6 (thm:accommodation): start DD, subsidy [t0, t0+k) makes C weakly dominant for 1
 for m in range(1, 9):
     for delta in [F(0), F(1), F(3, 2), F(2), F(5, 2), F(3), F(4)]:
         q1 = (P - S + delta) / D
@@ -202,5 +212,12 @@ for m in range(1, 9):
             if delta > R - T:
                 # exact onset: DD from round t0+k+m on
                 check(not any(a1[t0 + k:]) and not any(a2[t0 + k + m:]), f"DD onset m={m} k={k}")
+
+# Theorem 6.6(c): without accommodation, -(P-S) < delta <= R-T keeps (D,D) forever from a (D,D) start
+for m in range(1, 9):
+    for delta in [F(-3), F(-1), F(0), F(1), F(2)]:
+        q1 = (P - S + delta) / D
+        a1, a2 = run(m, q1, q, [0] * m, [0] * m, 60)
+        check(not any(a1) and not any(a2), f"no accommodation stays DD m={m} delta={delta}")
 
 print(f"PASS={PASS} FAIL={FAIL}")
