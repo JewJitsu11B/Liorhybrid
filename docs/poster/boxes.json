@@ -1,0 +1,218 @@
+[
+ {
+  "patch": "S1",
+  "text": "where e₀ = √(2/n) Iₙ and eₐ = iλₐ (generalized Gell-Mann), so tr Xₙ = 2Σ|Zₐ|².",
+  "x0": 63,
+  "y0": 543,
+  "x1": 687.4734497070312,
+  "y1": 563.40625
+ },
+ {
+  "patch": "S1",
+  "text": "With Aₐ ∈ [0,1] and Hₐ ≥ 0, Zₐ fills exactly the closed unit disk.",
+  "x0": 63,
+  "y0": 570,
+  "x1": 568.7718505859375,
+  "y1": 590.40625
+ },
+ {
+  "patch": "S2",
+  "text": "Invariants of unitary conjugation",
+  "x0": 997.759765625,
+  "y0": 875,
+  "x1": 1254.630859375,
+  "y1": 893.40625
+ },
+ {
+  "patch": "S2",
+  "text": "at fixed n; embeddings need not",
+  "x0": 1006.2902221679688,
+  "y0": 893,
+  "x1": 1245.319091796875,
+  "y1": 911.40625
+ },
+ {
+  "patch": "S2",
+  "text": "preserve det.",
+  "x0": 1078.4925537109375,
+  "y0": 911,
+  "x1": 1173.2105712890625,
+  "y1": 929.40625
+ },
+ {
+  "patch": "S3",
+  "text": "su(n) as a vector space (real dimensions):",
+  "x0": 535,
+  "y0": 1265,
+  "x1": 845.708740234375,
+  "y1": 1283.40625
+ },
+ {
+  "patch": "S4a",
+  "text": "Closure space Herm(2): 4 real dim.",
+  "x0": 914,
+  "y0": 1110,
+  "x1": 1164.635009765625,
+  "y1": 1128.296875
+ },
+ {
+  "patch": "S4b",
+  "text": "= e₂(X₂);",
+  "x0": 1114,
+  "y0": 1169,
+  "x1": 1189.688232421875,
+  "y1": 1189.203125
+ },
+ {
+  "patch": "S4c",
+  "text": "Herm₊(2) = closed future cone.",
+  "x0": 919,
+  "y0": 1198,
+  "x1": 1174.24072265625,
+  "y1": 1217.796875
+ },
+ {
+  "patch": "S5b",
+  "text": "•Closure space Herm(n): n² real dim.",
+  "x0": 896,
+  "y0": 1281,
+  "x1": 1153.98779296875,
+  "y1": 1298
+ },
+ {
+  "patch": "S5b",
+  "text": "•Determinant is degree n, and det ≠ e₂.",
+  "x0": 896,
+  "y0": 1298,
+  "x1": 1153.98779296875,
+  "y1": 1315
+ },
+ {
+  "patch": "S5b",
+  "text": "•e₂ = (n−1)/(2n)(tr X)² + κ(iX₀, iX₀)/(4n), X₀ = X − (tr X/n)Iₙ, κ the Killing form: still Lorentzian, signature (1, n²−1).",
+  "x0": 896,
+  "y0": 1315,
+  "x1": 1153.98779296875,
+  "y1": 1366
+ },
+ {
+  "patch": "S5b",
+  "text": "•Herm₊(n) is a proper subcone of the future cone of e₂; spectra {λ₁,…,λₙ}.",
+  "x0": 896,
+  "y0": 1366,
+  "x1": 1153.98779296875,
+  "y1": 1400
+ },
+ {
+  "patch": "S6",
+  "text": "Product carriers: unentangled",
+  "x0": 298.9273376464844,
+  "y0": 1757,
+  "x1": 522.6195068359375,
+  "y1": 1776
+ },
+ {
+  "patch": "S6",
+  "text": "across n | m. Entangled carriers",
+  "x0": 293.09375,
+  "y0": 1781,
+  "x1": 528.78125,
+  "y1": 1800
+ },
+ {
+  "patch": "S6",
+  "text": "are the non-products.",
+  "x0": 331.35626220703125,
+  "y0": 1805,
+  "x1": 490.76873779296875,
+  "y1": 1824
+ },
+ {
+  "patch": "S10",
+  "text": "e.g., U(n) gauge; tr and e₂ under J ↦ J ⊕ 0.",
+  "x0": 622,
+  "y0": 1612,
+  "x1": 969.9037475585938,
+  "y1": 1632.203125
+ },
+ {
+  "patch": "S7",
+  "text": "e.g., det = e₂ and Herm₊ = e₂-cone at n > 2:",
+  "x0": 622,
+  "y0": 1678,
+  "x1": 874.1804809570312,
+  "y1": 1691.796875
+ },
+ {
+  "patch": "S7",
+  "text": "SL(n,ℂ) no longer acts by e₂-isometries.",
+  "x0": 622,
+  "y0": 1692,
+  "x1": 853.0726318359375,
+  "y1": 1705.796875
+ },
+ {
+  "patch": "S8a",
+  "text": "The biquaternionic case",
+  "x0": 1047.5177001953125,
+  "y0": 1531,
+  "x1": 1260.560302734375,
+  "y1": 1552.90625
+ },
+ {
+  "patch": "S8a",
+  "text": "(n = 2) is distinguished by",
+  "x0": 1039.1619873046875,
+  "y0": 1560,
+  "x1": 1269.322509765625,
+  "y1": 1581.90625
+ },
+ {
+  "patch": "S8a",
+  "text": "det = e₂: its Lorentzian cone",
+  "x0": 1030.31005859375,
+  "y0": 1589,
+  "x1": 1277.6900634765625,
+  "y1": 1610.90625
+ },
+ {
+  "patch": "S8a",
+  "text": "is the SL(2,ℂ) one. It sits",
+  "x0": 1047.059814453125,
+  "y0": 1618,
+  "x1": 1261.221435546875,
+  "y1": 1639.90625
+ },
+ {
+  "patch": "S8a",
+  "text": "inside a broader family:",
+  "x0": 1047.991455078125,
+  "y0": 1646,
+  "x1": 1260.336669921875,
+  "y1": 1667.90625
+ },
+ {
+  "patch": "S8b",
+  "text": "Mₙ(ℂ) ↪ Mₙ₊ₖ(ℂ), J ↦ J ⊕ 0",
+  "x0": 1028.5621337890625,
+  "y0": 1689,
+  "x1": 1277.9222412109375,
+  "y1": 1710.40625
+ },
+ {
+  "patch": "S8c",
+  "text": "non-unital",
+  "x0": 1124.5,
+  "y0": 1724,
+  "x1": 1181,
+  "y1": 1736
+ },
+ {
+  "patch": "S9",
+  "text": "v2 · checked in Lean 4 + Mathlib (ClosureMn.lean, 41 theorems, no sorry) and sympy (67/67)",
+  "x0": 406.5,
+  "y0": 1893,
+  "x1": 913.5,
+  "y1": 1905.203125
+ }
+]
