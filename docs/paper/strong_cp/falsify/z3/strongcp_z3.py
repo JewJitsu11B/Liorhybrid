@@ -140,7 +140,7 @@ def main() -> None:
     dom = [B(a >= 0), B(b >= 0), B(c >= 0)]
     s16 = solutions(dom + [B(a + A(7 * b) + A(14 * c) == 16)], [a, b, c])
     check(s16 == {(16, 0, 0), (9, 1, 0), (2, 2, 0), (2, 0, 1)}, f"Z1 16-dim G2 reps: {sorted(s16)}")
-    check({0 * x + 1 * y + 4 * z for x, y, z in s16} == {0, 1, 2, 4}, "Z1 their Dynkin indices are {0, 1, 2, 4}")
+    check({y + 4 * z for _, y, z in s16} == {0, 1, 2, 4}, "Z1 their Dynkin indices are {0, 1, 2, 4}")
     s8 = solutions(dom + [B(a + A(7 * b) + A(14 * c) == 8)], [a, b, c])
     check(s8 == {(8, 0, 0), (1, 1, 0)} and {y + 4 * z for _, y, z in s8} == {0, 1}, f"Z2 8-dim complements: {sorted(s8)}, indices {{0, 1}}")
     # ---------------------------------------------------------------- Z3: Dynkin index equation
@@ -152,6 +152,7 @@ def main() -> None:
           conj([B(i == 0), B(cc == 0), B(j == 0)]), sols=([i, cc, j], {(0, 0, 0)}))
     # also with every index the 16-dim reps allow and the complement's: the same equation over the solution sets
     allowed = [(32 * (y + 4 * z), y2 + 4 * z2) for _, y, z in s16 for _, y2, z2 in s8]
+    assert {p_ for p_, _ in allowed} == {0, 32, 64, 128} and {q_ for _, q_ in allowed} == {0, 1}   # 32 x {0,1,2,4}; {0,1}
     check(all((p_ - q_) % 30 != 0 or (p_, q_) == (0, 0) for p_, q_ in allowed),
           "Z3 cross-check: over the Z1 x Z2 solution sets only the trivial pair satisfies 32 ind V - ind C = 0 mod 30")
     # ---------------------------------------------------------------- Z4: dimensions of simple Lie algebras
@@ -173,13 +174,15 @@ def main() -> None:
     classical = {d for d in range(1, 61) if sat([B(n <= 400), fam(d)])}
     check(124 not in exc.values() and [k for k, v in exc.items() if v == 248] == ["e8"]
           and exc == {"g2": 14, "f4": 52, "e6": 78, "e7": 133, "e8": 248}
-          and classical == {3, 8, 10, 15, 21, 24, 28, 35, 36, 45, 48, 55},
+          and classical == {3, 8, 10, 15, 21, 24, 28, 35, 36, 45, 48, 55}
+          and [solutions([B(n <= 400), fam(d)], [n]) for d in (8, 10, 28)] == [{(2,)}, {(2,)}, {(4,)}],   # A2, B2/C2, D4
           "Z4 exceptional dimensions: 124 absent; 248 only e8 (the family formulas give the classical dimensions <= 60)")
     check(all(fA(k + 1) - fA(k) == 2 * k + 3 and fB(k + 1) - fB(k) == 4 * k + 3 and fD(k + 1) - fD(k) == 4 * k + 1
               for k in range(1, 401)) and min(fA(400), fB(400), fD(400)) > 248,
           "Z4 each family is increasing, and n = 400 already exceeds 248: the bound covers all n")
     # ---------------------------------------------------------------- Z5, Z6: totally antisymmetric 4-tensors
     T = {idx: A(z3.Real("T_" + "".join(map(str, idx)))) for idx in itertools.product(range(4), repeat=4)}
+    assert len({t.sexpr() for t in T.values()}) == 4**4   # 256 distinct unknowns
     anti: list[z3.BoolRef] = []
     for idx in T:
         for p in range(3):
@@ -190,6 +193,9 @@ def main() -> None:
           anti + [B(T[(0, 1, 2, 3)] == 0)], conj([B(t == 0) for t in T.values()]))
     g = {(p, q): A(z3.Real(f"g_{min(p, q)}{max(p, q)}")) for p in range(4) for q in range(4)}  # symmetric by construction
     eps = {idx: (1 if _perm_sign(idx) > 0 else -1) if len(set(idx)) == 4 else 0 for idx in itertools.product(range(4), repeat=4)}
+    # the antisymmetry relations are exactly right: with T_0123 = 1 they force T = eps (so Alt^4 is 1-dimensional, not 0)
+    assert sat(anti + [B(T[(0, 1, 2, 3)] == 1)])
+    assert not sat(anti + [B(T[(0, 1, 2, 3)] == 1), B(z3.Not(conj([B(T[idx] == eps[idx]) for idx in T])))])
     # control: an antisymmetric form, for which the same contractions do not all vanish
     bf = {(p, q): A(A(z3.Real(f"b_{min(p, q)}{max(p, q)}")) * (1 if p < q else -1 if p > q else 0))
           for p in range(4) for q in range(4)}
