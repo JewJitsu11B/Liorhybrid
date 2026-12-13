@@ -419,7 +419,7 @@ For the second statement, irreducible spinors of $\mathrm{Spin}(n)$ are modules 
 $\Cl^{\mathrm{even}}(0,n)\cong\Cl(0,n-1)$, whose type by $(n-1)\bmod 8$ (Bott) is real, complex, quaternionic, real
 for $n=9,10,12,16$ (Majorana for $n=16$) \cite[Ch.~I]{lawson1989spin}; the Frobenius--Schur types of the
 representations $\mathbf{26}$, $\mathbf{27}$, $\mathbf{56}$, $\mathbf{248}$, computed from the Cartan matrices through
-the longest Weyl element and $\langle\lambda,2\rho^\vee\rangle$, are the same (W10--W14). The agreement is checked case by
+the longest Weyl element and $\langle\lambda,2\rho^\vee\rangle$, are the same (W10--W14; W10 also checks the spinor reality of $\mathrm{Spin}(n)$ for all $n\le16$ against the standard table, and W12 the dimensions of all fundamental representations). The agreement is checked case by
 case; in each case the spinor of $\mathfrak p$ occurs once in the smallest representation
 ($\mathbf{26}\supset\mathbf{16}$, $\mathbf{27}\supset\mathbf{16}$, $\mathbf{56}\supset(\mathbf{32},\mathbf1)$,
 $\mathbf{248}\supset\mathbf{128}$), and for $E_8$ it is automatic, the adjoint representation being real.
@@ -716,7 +716,7 @@ File & Covers & Result\\
 \texttt{strong\_cp\_checks.py} & A1--A6, B1--B6, C1--C8, D1--D12, E1--E9, F1--F5; exact (sympy, fractions or integers): A, B, C4, C5, D9, D11, D12, E3, E5, F; the rest floating point & PASS 47 / FAIL 0\\
 \texttt{strong\_cp\_realforms.py} & R1--R11 enumerations (Prop.~\ref{prop:realforms}); R12--R19 arithmetic on cited facts; R20 conclusion & PASS 20 / FAIL 0\\
 \texttt{strong\_cp\_windings.py} & W1--W16 (Prop.~\ref{prop:windings}); exact (integers, fractions) & PASS 16 / FAIL 0\\
-\texttt{CalChecks/StrongCP/PhysLeanBridge.lean} & Lemmas~\ref{lem:contractions}, \ref{lem:ckm}: Pauli matrices, $\eta$, $\JCKM$ agree with PhysLean & 4 theorems, each printed; 0 warnings\\
+\texttt{CalChecks/StrongCP/\allowbreak PhysLeanBridge.lean} & Lemmas~\ref{lem:contractions}, \ref{lem:ckm}: Pauli matrices, $\eta$, $\JCKM$ agree with PhysLean & 4 theorems, each printed; 0 warnings\\
 \bottomrule
 \end{tabularx}
 \caption{Formal and computational checks.}\label{tab:checks}
@@ -724,8 +724,10 @@ File & Covers & Result\\
 
 \noindent\textbf{Test battery.} Every script and proof was run through the fourteen tools of the abstract wherever
 they apply; Table~\ref{tab:battery} records what each tool covered and its result. The Z3, Hypothesis, Arb, SageMath,
-Cadabra2 and Pint scripts are in \texttt{falsify/}; each prints \texttt{PASS}/\texttt{FAIL} counts and passes the first
-four tools like the other scripts.
+Cadabra2, Pint and CrossHair scripts are in \texttt{falsify/}; each prints \texttt{PASS}/\texttt{FAIL} counts and passes the first
+four tools like the other scripts. Every script unit-tests its own harness before its checks: a false check must be
+counted and printed as \texttt{FAIL} and must make the exit status nonzero, and the Arb rounding helpers are tested on
+both sides of each rounding edge.
 
 \begin{table}[ht]
 \small
@@ -733,9 +735,9 @@ four tools like the other scripts.
 \toprule
 Tool & Applied to & Result\\
 \midrule
-mypy & all 10 Python scripts & 0 errors\\
-Pyright & all 10 Python scripts & 0 errors\\
-beartype & all 10 scripts, every function annotated, run through \texttt{tools/bt\_run.py}; output byte-identical to the untyped baseline & all pass; caught 4 wrong annotations, all fixed\\
+mypy & all 11 Python scripts and \texttt{tools/mutate.py} & 0 errors\\
+Pyright & all 11 Python scripts and \texttt{tools/mutate.py} & 0 errors\\
+beartype & all 11 scripts, every function annotated, run through \texttt{tools/bt\_run.py}; output byte-identical to the untyped baseline & all pass; caught 4 wrong annotations, all fixed\\
 jaxtyping & every NumPy array argument and return (shapes, dtypes) & enforced through beartype\\
 SymPy & exact identities: A, B, C4, C5, E6, F; Hypothesis H1--H7 & exact\\
 Lean~4 + Mathlib + PhysLean & Table~\ref{tab:checks}; PhysLean bridge for the Pauli matrices, the Minkowski metric and the Jarlskog invariant; no PhysLean counterpart for $\varepsilon$, $G_2$, the real forms or $\Cl(1,7)$ & 144 theorems, axioms standard\\
@@ -745,7 +747,7 @@ python-flint / Arb & every printed floating-point value: App.~\ref{app:sheet} ($
 SageMath & root counts, dimensions, minimal representations, Frobenius--Schur indicators, all branchings of Prop.~\ref{prop:windings} and App.~\ref{app:chain}, spinor reality, $G_2$ representations and index ratio, $\Cl(1,7),\Cl(1,8),\Cl(1,9)$ & PASS 20 / FAIL 0 (S1--S8)\\
 Cadabra2 & Lemma~\ref{lem:dual} ($\varepsilon$ and totally antisymmetric tensors against symmetric $g$, canonicaliser); Lemma~\ref{lem:contractions} (both contractions, both $\varepsilon$ conventions, $\mathrm{Alt}(FF)$) & PASS 7 / FAIL 0 (T1--T7)\\
 Pint & Theorem~\ref{thm:mass}, Lemma~\ref{lem:ckm}, Example~\ref{ex:data} (GeV, GeV$^6$), App.~\ref{app:sheet} (dimensionless), $m_H$, App.~\ref{app:bundles} (flux) & PASS 6 / FAIL 0 (U1--U6); finding: unit of the $m_H$ constant, now stated\\
-CrossHair & contracts on \texttt{cl0}, \texttt{spin\_reality}, \texttt{admissible}, \texttt{su2}, \texttt{u1}, \texttt{ip}, \texttt{split} (windings); \texttt{blade\_mul}, \texttt{anti} (checks) & CROSSHAIR_RESULT\\
+CrossHair & PEP~316 contracts on \texttt{verdict}, \texttt{cl0}, \texttt{spin\_reality}, \texttt{admissible}, \texttt{su2}, \texttt{u1}, \texttt{ip}, \texttt{split} (windings); \texttt{blade\_mul}, \texttt{anti} (checks). The four CrossHair does not confirm are evaluated on every input of their finite domains by \texttt{falsify/crosshair/strongcp\_contracts.py}: all $256^2$ blade pairs of $\Cl(1,7)$, all 69\,904 pairs of Pauli strings of length 1--4, all $240^2$ pairs of $E_8$ roots, and $E_8,E_7,E_6,F_4$ & 11 contract clauses confirmed over all paths; 9 not confirmed and no counterexample; PASS 4 / FAIL 0 (X1--X4), 0 violations\\
 mutmut & mutmut's operators on the whole module of every script (module-level code included), \texttt{tools/mutate.py} & MUTMUT_RESULT\\
 \bottomrule
 \end{tabularx}

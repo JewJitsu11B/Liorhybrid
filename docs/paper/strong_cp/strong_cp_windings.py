@@ -170,7 +170,8 @@ def su2(a: Root) -> int:
 
 
 k7 = split(E7)[0]
-e7ok = (all(su2(a) == 0 for a in k7 if set(i for i, x in enumerate(a) if x) <= set(rungs["E7"].S))
+so12 = [a for a in k7 if set(i for i, x in enumerate(a) if x) <= set(rungs["E7"].S)]
+e7ok = (len(so12) == 60 and all(su2(a) == 0 for a in so12)
         and {su2(a) for a in rungs["E7"].p} == {2, -2}
         and all(len({sum(1 for i in rungs["E7"].S if a[i] < 0) % 2 for a in rungs["E7"].p if su2(a) == s}) == 1
                 and len([a for a in rungs["E7"].p if su2(a) == s]) == 32 for s in {su2(a) for a in rungs["E7"].p}))

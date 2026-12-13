@@ -93,9 +93,11 @@ def main() -> None:
     Mu = Q(np.diag([x.magnitude for x in up]).astype(complex), "GeV")
     check(Md.dimensionality == UR.GeV.dimensionality and abs(Md.magnitude[2, 2].real - 4.17875) < 5e-6,
           f"U1 M_d in GeV; (M_d)_33 = {Md.magnitude[2, 2].real:.5f} GeV")
-    detp = Q(np.linalg.det((Mu @ Md).magnitude), "GeV**6")
+    MM: Qty = Mu @ Md
+    detp = Q(np.linalg.det(MM.magnitude), str(MM.units**3))     # unit of a 3x3 determinant: (unit of entries)^3
     prod: Qty = up[0] * up[1] * up[2] * dn[0] * dn[1] * dn[2]
-    check(prod.dimensionality == (UR.GeV**6).dimensionality and abs(detp.magnitude - prod.to("GeV**6").magnitude) < 1e-15,
+    check(prod.dimensionality == detp.dimensionality == (UR.GeV**6).dimensionality
+          and abs(detp.to("GeV**6").magnitude - prod.to("GeV**6").magnitude) < 1e-15,
           f"U2 det(Mu Md) = prod masses = {prod.to('GeV**6'):.6e}")
     comm: Qty = Mu @ Md - Md @ Mu
     detc = Q(np.linalg.det(comm.magnitude), str(comm.units**3))

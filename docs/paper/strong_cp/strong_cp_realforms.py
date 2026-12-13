@@ -2,11 +2,14 @@
 R1-R11: exact enumerations on the E8 root system (existence).  R12-R19: arithmetic on cited facts
 (maximal compact subalgebras, smallest representations; Knapp, Appendix C) used by the exclusion
 argument, which is proved in the text.  R20: conclusion.
-Self-contained; exact integer arithmetic on the E8 root system. Run: python3 strong_cp_realforms.py
+Exact integer arithmetic on the E8 root system; the smallest-representation dimensions are computed with the Weyl
+dimension formula of strong_cp_windings.py (imported, its own output suppressed). Run: python3 strong_cp_realforms.py
 Inner involutions of e8: theta_h = exp(i pi ad h), h in coweight lattice mod 2 (E8 lattice / 2*E8 lattice: 256 classes).
 On a regular subalgebra with root subsystem Phi', theta_h restricts to theta_h; dim k = rank + #{a in Phi' : a(h) even}.
 Real form from dim k (inner forms only): E8: 248 compact, 136 E8(-24) [e7+su2], 120 E8(8) [so16].
 E7: 133 compact, 79 E7(-25), 69 E7(-5), 63 E7(7).  E6 (inner): 78 compact, 46 E6(-14), 38 E6(2)."""
+import contextlib
+import io
 import itertools
 import sys
 from collections import Counter
@@ -47,12 +50,17 @@ roots=np.array(roots_l); chk("240 E8 roots", len(roots)==240)
 # simple roots (Bourbaki-like for this lattice)
 simple=np.array([[0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,0.5],[1,1,0,0,0,0,0,0],[-1,1,0,0,0,0,0,0],[0,-1,1,0,0,0,0,0],
                  [0,0,-1,1,0,0,0,0],[0,0,0,-1,1,0,0,0],[0,0,0,0,-1,1,0,0],[0,0,0,0,0,-1,1,0]])
-Cm=simple@simple.T; chk("Cartan matrix is E8 (det 1, diag 2)", round(np.linalg.det(Cm))==1 and all(Cm.diagonal()==2))
-# fundamental coweights w_i: simple_j . w_i = delta; h = sum c_i w_i, c in {0,1}^8 covers coweight lattice mod 2
-W=np.linalg.inv(simple.T).T   # rows w_i with simple @ w_i = e_i
+Cm=simple@simple.T
+# Bourbaki E8: chain 1-3-4-5-6-7-8 with 2 attached to 4 (0-based: 0-2-3-4-5-6-7, 1-3)
+CB=2*np.eye(8)
+for i_,j_ in ((0,2),(2,3),(3,4),(4,5),(5,6),(6,7),(1,3)): CB[i_,j_]=CB[j_,i_]=-1
 def coef(a: FVec) -> IVec:   # root in simple-root coordinates
     return np.rint(np.linalg.solve(simple.T,a)).astype(int)
 RC=np.array([coef(a) for a in roots])
+chk("Cartan matrix is E8 (det 1, diag 2)", round(np.linalg.det(Cm))==1 and all(Cm.diagonal()==2)
+    and np.array_equal(Cm,CB) and bool(np.allclose(RC@simple,roots))
+    and all(bool((c>=0).all() or (c<=0).all()) for c in RC))
+# h = sum c_i w_i (w_i fundamental coweights, simple_j . w_i = delta), c in {0,1}^8, covers the coweight lattice mod 2
 # regular chain: E7 = roots orthogonal to a fixed root r1; E6 = roots orthogonal to r1 and r2 (r1,r2 orthogonal-chain)
 hi=roots[np.argmax(roots@np.arange(1,9))]
 E7=[k for k,a in enumerate(roots) if abs(a@hi)<1e-9]
@@ -67,12 +75,19 @@ for c in itertools.product([0,1],repeat=8):
     seen[(k8.get(d8,d8),k7.get(d7,d7),k6.get(d6,d6))]+=1
 for key,cnt in sorted(seen.items(),key=str): print("   ",key,cnt)
 forms8=[k for k in seen if k[0]=="E8(8)"]
+assert forms8 and ("E8c","E7c","E6c") in seen   # the labels tested below occur (h = 0 gives the compact forms)
 chk("E6(-14) c E7(-5) c E8(8) occurs (inner involution, regular chain)", ("E8(8)","E7(-5)","E6(-14)") in seen)
 chk("in E8(8) (inner, regular chain) E7 is never compact or E7(-25)", all(k[1] in ("E7(7)","E7(-5)") for k in forms8))
 chk("in E8(8) (inner, regular chain) E6 is never compact", all(k[2]!="E6c" for k in forms8))
 # maximal-compact obstruction (necessary condition for a real form to sit in E8(8), max compact so(16)):
 # min faithful rep dims of compact algebras: g2 7, f4 26, e6 27, e7 56, so(9) 9 (spinor 16), sp(3) 6 (H^3 = R^12)
-minrep={"g2":7,"f4":26,"e6":27,"e7":56}
+with contextlib.redirect_stdout(io.StringIO()):
+    import strong_cp_windings as _w
+def mindim(A: list[list[int]]) -> int:   # smallest fundamental representation (Weyl dimension formula)
+    return min(int(_w.weyl_dim(A,[int(i==k) for i in range(len(A))])[0]) for k in range(len(A)))
+B4=[[2,-1,0,0],[-1,2,-1,0],[0,-1,2,-2],[0,0,-1,2]]
+D5=[[2,-1,0,0,0],[-1,2,-1,0,0],[0,-1,2,-1,-1],[0,0,-1,2,0],[0,0,-1,0,2]]
+minrep={x:mindim(_w.cartan(x.upper())) for x in ("g2","f4","e6","e7")}
 chk("compact G2 fits in so(16) (7 <= 16)", minrep["g2"]<=16,defer=True)
 chk("compact F4, E6, E7 do not fit in so(16) (26, 27, 56 > 16)", all(minrep[x]>16 for x in ("f4","e6","e7")),defer=True)
 
@@ -118,7 +133,7 @@ flush()
 # A real form L can contain a real form M only if max-compact(M) embeds in max-compact(L); a compact simple k embeds
 # in su(n) / sp(n) / so(n) only through a faithful complex rep of dim <= n (resp. quaternionic 2n, real n).
 # Smallest nontrivial complex irreps: so(9): 9, so(10): 10, g2: 7, f4: 26, e6: 27, e7: 56.
-minirr={"so9":9,"so10":10,"g2":7,"f4":26,"e6":27,"e7":56}
+minirr={"so9":mindim(B4),"so10":mindim(D5),**minrep}
 chk("F4(4) (max compact sp(3)+su(2), complex reps of dim 6 and 2) cannot contain compact G2", minirr["g2"]>6,"arithmetic on cited facts")
 chk("E6(6) (max compact sp(4), C^8) and E6(2) (su(6)+su(2)) cannot contain F4(-20) (so(9) needs dim >= 9)", minirr["so9"]>8 and minirr["so9"]>6,"arithmetic on cited facts")
 chk("E6(-26) (max compact f4) and compact E6 cannot sit in E8(8) (f4, e6 need > 16)", minirr["f4"]>16 and minirr["e6"]>16,"arithmetic on cited facts")

@@ -14,7 +14,7 @@ script into a scratch directory, runs it, and classifies it:
                       check or justified as equivalent
 
 Usage: python3 tools/mutate.py <script.py> [--python EXE] [--sample N] [--seed S] [--timeout SEC] [--jobs J]
-       [--scratch DIR]
+       [--scratch DIR] [--root DIR]
 --sample N tests a seeded random sample of N mutants (default: all). Prints every survivor with its location and
 the mutated source line, then `MUTANTS n KILLED k SURVIVED s TIMEOUT t SCORE p%`. Always run on a scratch copy
 (the default scratch directory is a fresh temporary directory; the script itself is never modified).
@@ -53,8 +53,9 @@ def render(module: cst.Module, original: cst.CSTNode, mutated: cst.CSTNode) -> s
 
 def run_one(idx: int, code: str, line: int, before: str, script: str, src_dir: str, scratch: str, python: str,
             timeout: int) -> Outcome:
-    d = os.path.join(scratch, f"m{idx}")
-    shutil.copytree(src_dir, d, ignore=shutil.ignore_patterns("mutants", "__pycache__", ".mypy_cache", ".hypothesis", ".git", "*.pdf", "*.aux", "*.log"))
+    top = os.path.join(scratch, f"m{idx}")
+    d = os.path.join(top, os.path.relpath(os.path.dirname(script), src_dir))
+    shutil.copytree(src_dir, top, ignore=shutil.ignore_patterns("mutants", "__pycache__", ".mypy_cache", ".hypothesis", ".git", "*.pdf", "*.aux", "*.log"))
     target = os.path.join(d, os.path.basename(script))
     with open(target, "w", encoding="utf-8") as fh:
         fh.write(code)
@@ -65,7 +66,7 @@ def run_one(idx: int, code: str, line: int, before: str, script: str, src_dir: s
         out = r.stdout
     except subprocess.TimeoutExpired:
         status = "timeout"; out = ""
-    shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(top, ignore_errors=True)
     return Outcome(idx, line, status, before.strip(), after.strip(), out)
 
 
@@ -78,9 +79,10 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--scratch", default="")
+    ap.add_argument("--root", default="", help="directory to copy for each mutant (default: the script's own)")
     a = ap.parse_args()
     script = os.path.abspath(a.script)
-    src_dir = os.path.dirname(script)
+    src_dir = os.path.abspath(a.root) if a.root else os.path.dirname(script)
     code = open(script, encoding="utf-8").read()
     scratch = a.scratch or tempfile.mkdtemp(prefix="mut_")
     with open(os.path.join(scratch, "setup.cfg"), "w", encoding="utf-8") as fh:  # mutmut reads its config from cwd
