@@ -2,11 +2,19 @@
 \documentclass[11pt]{amsart}
 \usepackage[margin=1.1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
-\usepackage{booktabs}
+\usepackage{booktabs,array,needspace,graphicx}
 \usepackage{cite}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
   pdftitle={Cost Incidence, Observation Asymmetry and Masking in Institutional Stag Hunts},
-  pdfauthor={Sam Leizerman}]{hyperref}
+  pdfauthor={Sam Leizerman},
+  pdfsubject={Game theory; disability; twice-exceptional learners},
+  pdfkeywords={stag hunt, cost incidence, statistical discrimination, masking, twice-exceptional, neurodivergence, Lean 4}]{hyperref}
+\makeatletter
+\g@addto@macro\@setauthors{\par\vspace{2pt}{\centering\small\normalfont
+  LIOR Research Initiative\\
+  \href{mailto:samleizerman@outlook.com}{\texttt{samleizerman@outlook.com}}\\
+  ORCID: \href{https://orcid.org/0009-0000-0133-2291}{0009-0000-0133-2291}\par}}
+\makeatother
 
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -27,6 +35,8 @@
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Iv}[1]{[#1]}
 \emergencystretch=3em
+\raggedbottom
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 \begin{document}
 
@@ -34,7 +44,11 @@
 \author{Sam Leizerman}
 \address{LIOR Research Initiative}
 \email{samleizerman@outlook.com}
-\thanks{ORCID: 0009-0000-0133-2291. Draft, 13 December 2026. Supersedes the draft
+\urladdr{https://orcid.org/0009-0000-0133-2291}
+\subjclass[2020]{Primary 91A05, 91A10; Secondary 91A26, 91A80}
+\keywords{stag hunt, cost incidence, statistical discrimination, masking, twice-exceptional, neurodivergence, disability, formal verification}
+\date{13 December 2026}
+\thanks{Supersedes the draft
 \emph{Geometric memory and non-Markovian game theory} (10 December 2026); the matrix-valued carrier
 simulations of that draft are not part of this paper.}
 
@@ -183,6 +197,7 @@ rational arithmetic, with the stated bounds. A result carrying both a proof and 
 independent check. Remarks make no mathematical claims beyond what they cite. Premises (P1)--(P3) are
 taken as given and are not results of this paper. All indices are $1$-based.
 
+\needspace{16\baselineskip}
 \subsection*{Notation}
 \begin{center}\small
 \begin{tabular}{@{}ll@{}}
@@ -293,6 +308,16 @@ In $\Gamma^{\mathrm{u}}_4$ of Example~\ref{ex:four} with $W=20$, mutual defectio
 round $10$. \computed{check\_institutional\_games.py}
 \end{example}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_ruin.pdf}
+\caption{Resource $W_i(n)$ of each player in $\Gamma^{\mathrm{u}}_4$ at $(R,S,T,P)=(5,-2,3,2)$ with $W_i(0)=20$, when
+$(\C,\C)$ is played in every round ($W_i(n)=20+n(R-\kappa)$) and when $(\D,\D)$ is ($W_i(n)=20-n(\kappa-P)$),
+$\kappa=4$. Both profiles are strict Nash equilibria; $(\D,\D)$ ruins both players at round
+$\lceil 20/2\rceil=10$ (Proposition~\ref{prop:ruin}).}\label{fig:ruin}
+\end{figure}
+
+
 \begin{remark}
 Proposition~\ref{prop:ruin} separates strategic stability (no profitable unilateral deviation) from
 ecological viability (Definition~\ref{def:resource}); compare the game--environment feedback models of
@@ -300,7 +325,7 @@ ecological viability (Definition~\ref{def:resource}); compare the game--environm
 equilibrium in the sense of Harsanyi and Selten \cite{harsanyi1988general} exactly when $(P-S)^2>(R-T)^2$,
 which holds at $(5,-2,3,2)$ ($16>4$); stochastic learning selects it in the long run
 \cite{kandori1993learning}. Hence the equilibrium favoured by these selection criteria is the one that
-Proposition~\ref{prop:ruin} shows to be ruinous under a uniform cost.
+Proposition~\ref{prop:ruin} shows to be ruinous under a uniform cost (Figure~\ref{fig:ruin}).
 \end{remark}
 
 \begin{proposition}[cooperation tax]\label{prop:tax}
@@ -374,12 +399,23 @@ $\delta>R+v-T$.
 Apply Proposition~\ref{prop:burden}(a) to $\Gamma(R+v,S,T,P)$, which is a stag hunt since $R+v>T$.
 \end{proof}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_threshold.pdf}
+\caption{Belief $q_1(\delta)=(P-S+\delta)/(M+v)$ in the other's cooperation that the burdened player needs in
+$\Gamma_\delta$ built on $\Gamma(R+v,S,T,P)$, at $(R,S,T,P)=(5,-2,3,2)$ and $v\in\{0,1,2\}$
+(Proposition~\ref{prop:burden}(b),(c) and Corollary~\ref{cor:ability}). Dots mark $\delta=R+v-T$, where
+$q_1(\delta)=1$; in the shaded region $q_1(\delta)>1$ and $\D$ is strictly dominant for player~1. The
+dotted line is player~2's threshold $q_2=(P-S)/M=2/3$ at $v=0$. Exact values.}\label{fig:threshold}
+\end{figure}
+
+
 \begin{remark}
 Under premise (P1), $\delta$ is the participant-specific cost. Proposition~\ref{prop:burden}(a) changes
 only payoffs: the burdened player's preferences over outcomes, information and rationality are those of
 player~2. Corollary~\ref{cor:ability} says that a larger contribution $v$ from a 2e participant raises
 the cost that can be carried, but does not remove the threshold. The two remedies inside the model are
-to lower $\delta$ below $R+v-T$ or to raise $R+v$ above $T+\delta$.
+to lower $\delta$ below $R+v-T$ or to raise $R+v$ above $T+\delta$ (Figure~\ref{fig:threshold}).
 \end{remark}
 
 \section{One-shot receivers, a repeated sender}\label{sec:observation}
@@ -439,6 +475,16 @@ $\lambda$ is strictly increasing in $r$ because $\eta>0$; $\lambda_2>\lambda_1\g
 defined, and it lies in $[0,1)$.
 \end{proof}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_legibility.pdf}
+\caption{Expected legibility $\E[x_t]=\lambda^t x_0$ with $\lambda=1-\eta(1-r)$, for $\eta=1/5$, $x_0=4/5$ and acceptance
+rates $r\in\{0.9,0.6,0.3\}$ (Proposition~\ref{prop:decay}, Corollary~\ref{cor:gap}); logarithmic vertical
+axis. Open circles: $\E[x_t]$ for $t\le10$ computed exactly by enumerating every accept/reject path of the
+chain of Definition~\ref{def:sender}; they lie on the closed form.}\label{fig:legibility}
+\end{figure}
+
+
 \begin{remark}[identification]\label{rem:identification}
 A Markovian receiver at step $t+1$ faces a message whose probability of being legible is $x_t$, with
 mean $\lambda^tx_0$. Two senders $(x_0,t)$ and $(x_0',t')$ with $\lambda^tx_0=\lambda^{t'}x_0'$ have the
@@ -446,7 +492,7 @@ same expected legibility, so a receiver who does not observe $t$ cannot separate
 the number of earlier interactions. Under premise (P2), Corollary~\ref{cor:gap} makes the neurodivergent
 sender's expected legibility an exponentially small fraction of that of a neurotypical sender with the
 same initial ability, although each receiver's decision depends only on the current message
-(Definition~\ref{def:sender}). A receiver who reads the low current
+(Definition~\ref{def:sender}; Figure~\ref{fig:legibility}). A receiver who reads the low current
 legibility as a low type makes the dispositional inference described as the correspondence bias
 \cite{gilbert1995correspondence}, and reproduces the self-confirming mechanism of Coate and Loury
 \cite{coate1993will}.
@@ -514,6 +560,18 @@ receives neither service.
 $a-a=0\in(-\theta_D,\theta_G)$ since both thresholds are positive; apply Theorem~\ref{thm:masking}.
 \end{proof}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{fig_masking.pdf}
+\caption{Types $(a,d)$ for $\theta_G=2$, $\theta_D=3/2$. Under the forced rules of Proposition~\ref{prop:forced} the
+ability service goes to the types on or below the solid line $a-d=\theta_G$ and the disability service to
+the types on or above the dashed line $a-d=-\theta_D$; the shaded strip $\mathcal B$ between them receives
+neither (Theorem~\ref{thm:masking}). Hatched: the twice-exceptional types $a\ge\theta_G$, $d\ge\theta_D$,
+eligible for both services under the intended rules. Their part inside $\mathcal B$ contains the diagonal
+$(a,a)$ (dotted) for $a\ge\max(\theta_G,\theta_D)$ and is unbounded (Corollary~\ref{cor:diag}).}\label{fig:masking}
+\end{figure}
+
+
 \begin{example}
 Correctness on all on-axis types is needed in Theorem~\ref{thm:masking}, including types eligible for
 neither service. The pair $\pi_G(s)\iff s>-\theta_D$, $\pi_D(s)\iff s<\theta_G$ agrees with the intended
@@ -525,7 +583,7 @@ $d\ge\theta_D$ (then $s\le-\theta_D$), and it grants both services to every $(a,
 Premise (P3) is the assumption that the institution observes $s$ and not $(a,d)$. Under it,
 Theorem~\ref{thm:masking} holds for every pair of thresholds and for any $s$-measurable rules that are
 correct on all on-axis types, so it is not removed by tuning thresholds: by Lemma~\ref{lem:shift}
-the error is a property of the observation, not of the rule. Observing the pair $(a,d)$ removes it. The
+the error is a property of the observation, not of the rule. Observing the pair $(a,d)$ removes it. Figure~\ref{fig:masking} shows the strip. The
 statement of Theorem~\ref{thm:masking} concerns services only; it makes no claim about how often types in
 $\mathcal B$ occur.
 \end{remark}
@@ -573,14 +631,24 @@ numerator is at most $|K|\,w_1$. If $c=0$, the numerator tends to $0$ and $\Omeg
 $K=\{3,4,7\}$; (b) evidence only, three weight sequences, $t<400$; (a) not checked]}
 \end{proof}
 
-\begin{remark}
+\begin{remark}\label{rem:residual}
 Proposition~\ref{prop:residual} concerns beliefs, not actions: a retraction leaves the internal state
 different from that of the twin history at every finite time, while actions are unaffected as long as no
 threshold is crossed. The gap vanishes for nonincreasing weights (b) and persists for $w_j=\rho^j$, $\rho>1$
-(c); increasing weights alone do not make it persist: for $w_j=j$, $\varepsilon_t\le2|K|/t\to0$. Compare the continued influence of corrected misinformation
+(c); increasing weights alone do not make it persist: for $w_j=j$, $\varepsilon_t\le2|K|/t\to0$. Figure~\ref{fig:residual} shows the three cases. Compare the continued influence of corrected misinformation
 \cite{johnson1994sources,lewandowsky2012misinformation,ecker2022psychological}; for weighted-attraction learning with
 discounting see \cite{camerer1999experience}.
 \end{remark}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_residual.pdf}
+\caption{Belief gap $\varepsilon_t=\sum_{u\in K,\,u<t}w_{t-u}/\Omega_t$ for $K=\{3,4,7\}$
+(Proposition~\ref{prop:residual}), computed exactly. For $w_j=\rho^j$, $\rho=3/2$, it tends to
+$(\rho-1)\sum_{u\in K}\rho^{-u}>0$ (dashed line, part (c)); for constant weights (part (b)) and for $w_j=j$
+(Remark~\ref{rem:residual}) it tends to $0$.}\label{fig:residual}
+\end{figure}
+
 
 \begin{proposition}[memory protects an established outcome]\label{prop:robust}
 In the unweighted case with $\delta(t)=\delta\le R-T$ for all $t$, let $\alpha_1(t)=\alpha_2(t)=\C$ for
@@ -638,8 +706,22 @@ Theorem~\ref{thm:accommodation} is the dynamic form of Proposition~\ref{prop:bur
 pair stays at $(\D,\D)$ without an accommodation (part (c)), and an accommodation of length
 $2m$ moves it to $(\C,\C)$ for good, which is lock-in by historical events in the sense of Arthur
 \cite{arthur1989competing}. If $\delta>R-T$, by (b) every finite accommodation is undone $m$ rounds after it
-ends, so an accommodation with a permanent effect must itself be permanent.
+ends, so an accommodation with a permanent effect must itself be permanent. Figure~\ref{fig:dynamics}
+shows both cases and Example~\ref{ex:cycle}.
 \end{remark}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_dynamics.pdf}
+\caption{Actions under finite-memory best response (Definition~\ref{def:fmbr}) at $(R,S,T,P)=(5,-2,3,2)$ with
+unweighted memory; filled cell: $\C$, open cell: $\D$; shaded columns: accommodation rounds, in which
+$q_1(\delta(t))=-1$. First panel: Example~\ref{ex:cycle} ($m=1$, $\delta=0$, false report in round~$2$). Other
+panels: $m=3$, $(\D,\D)$ in rounds $1$--$3$, and an accommodation in rounds $4$--$9$ ($t_0=4$, $k=6=2m$) with
+$\delta=1\le R-T=2$ (Theorem~\ref{thm:accommodation}(a): both cooperate from round $t_0+m=7$) or $\delta=3$
+(part (b): player~1 defects from round $t_0+k=10$, player~2 from round $t_0+k+m=13$); last panel: $\delta=1$
+without accommodation (part (c)).}\label{fig:dynamics}
+\end{figure}
+
 
 \section{Conclusions and further work}\label{sec:conclusion}
 
@@ -687,14 +769,15 @@ $\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$. The Python
 \texttt{fractions.Fraction} and SymPy, and prints \texttt{PASS}/\texttt{FAIL} counts.
 
 \begin{center}\small
-\begin{tabular}{@{}p{0.33\textwidth}p{0.38\textwidth}p{0.21\textwidth}@{}}
+\begin{tabular}{@{}L{0.33\textwidth}L{0.38\textwidth}L{0.21\textwidth}@{}}
 \toprule
 File & Content & Result \\
 \midrule
-\texttt{InstitutionalGames.lean} & index map below & 17 theorems in file; 17 printed \\
+\texttt{InstitutionalGames.lean} & Table~\ref{tab:index} & 17 theorems in file; 17 printed \\
 \texttt{check\_institutional\_games.py} & Ex.~\ref{ex:four}, \ref{ex:cycle}; Prop.~\ref{prop:ruin}, \ref{prop:burden}(e), \ref{prop:residual}, \ref{prop:robust}; Thm.~\ref{thm:accommodation}(a)--(c) & PASS 1144 / FAIL 0 \\
 \texttt{test\_battery.py} & Table~\ref{tab:battery} & 21 passed \\
 \texttt{sage\_equilibria.py} & Ex.~\ref{ex:four} & PASS 19 / FAIL 0 \\
+\texttt{make\_figures.py} & Figures~\ref{fig:ruin}--\ref{fig:dynamics} & draws every curve from \texttt{igames.py} in exact arithmetic \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -710,7 +793,7 @@ Sections~\ref{sec:defs}--\ref{sec:dynamics}; \texttt{test\_battery.py} tests it.
 \begin{table}[ht]
 \caption{Verification battery.}\label{tab:battery}
 \begin{center}\small
-\begin{tabular}{@{}p{0.22\textwidth}p{0.42\textwidth}p{0.28\textwidth}@{}}
+\begin{tabular}{@{}L{0.2\textwidth}L{0.42\textwidth}L{0.3\textwidth}@{}}
 \toprule
 Tool & What it checks here & Result \\
 \midrule
@@ -719,7 +802,7 @@ Pyright & independent static types & 0 errors \\
 beartype & runtime types of every function in \texttt{igames.py} & enforced; ill-typed calls rejected (tested) \\
 jaxtyping & $2\times2$ shape of every payoff table & enforced; ill-shaped calls rejected (tested) \\
 SymPy & Lemma~\ref{lem:step}; limit in Prop.~\ref{prop:residual}(c) & identities reduce to $0$ \\
-Lean~4 + Mathlib & index map above & 17 theorems; standard axioms \\
+Lean~4 + Mathlib & Table~\ref{tab:index} & 17 theorems; standard axioms \\
 Hypothesis & Props.~\ref{prop:uniform}, \ref{prop:tax}, \ref{prop:burden}(a)--(c), \ref{prop:decay}, \ref{prop:robust}; Thms.~\ref{thm:masking}, \ref{thm:accommodation}; random exact rationals & no counterexample; 300--3000 examples per property \\
 Z3 & Props.~\ref{prop:tax}, \ref{prop:burden}(b)(c), \ref{prop:ruin} instance; Lemma~\ref{lem:step}; Thm.~\ref{thm:masking}; Cor.~\ref{cor:diag}: negation of each & \texttt{unsat} for every claim \\
 python-flint / Arb & Prop.~\ref{prop:residual}(c) at $\rho=2$, $K=\{3,4,7\}$, $t\in\{50,100,200\}$ & certified $|\varepsilon_t-L|<2^{-(t-10)}$ \\
@@ -734,17 +817,27 @@ PhysLean & --- & N/A: no physics is formalised \\
 \end{center}
 \end{table}
 
-\sloppy
-\noindent\textbf{Index map (text $\to$ Lean).} Prop.~\ref{prop:uniform}: \texttt{uniform\_cost\_preserves\_comparison}.
-Prop.~\ref{prop:tax}: \texttt{coopTax\_D\_strictly\_dominant\_iff} (the dominance equivalence).
-Prop.~\ref{prop:burden}(a)--(c): \texttt{asym\_D\_strictly\_dominant\_iff}, \texttt{asym\_coop\_best\_response\_iff},
-\texttt{asym\_threshold\_lt\_one\_iff}, \texttt{asym\_threshold\_mono}.
-Lemma~\ref{lem:step}: \texttt{legibility\_one\_step} (the algebraic identity for the conditional expectation).
-Prop.~\ref{prop:decay}: \texttt{geometric\_closed\_form}, \texttt{geometric\_tendsto\_zero}, \texttt{legibility\_factor\_mem}
-(the deterministic recursion and its limit). Cor.~\ref{cor:gap}: \texttt{legibility\_factor\_strictMono},
-\texttt{ratio\_tendsto\_zero}. Lemma~\ref{lem:shift}: \texttt{projection\_shift\_invariant}.
-Prop.~\ref{prop:forced}: \texttt{gifted\_rule\_forced}, \texttt{accommodation\_rule\_forced}.
-Thm.~\ref{thm:masking}: \texttt{masking\_strip\_denied}. Cor.~\ref{cor:diag}: \texttt{diagonal\_in\_strip}.
+\begin{table}[ht]
+\caption{Index map (text $\to$ Lean).}\label{tab:index}
+\begin{center}\small
+\begin{tabular}{@{}L{0.26\textwidth}L{0.68\textwidth}@{}}
+\toprule
+Result & Lean declarations \\
+\midrule
+Prop.~\ref{prop:uniform} & \texttt{uniform\_cost\_preserves\_comparison} \\
+Prop.~\ref{prop:tax} & \texttt{coopTax\_D\_strictly\_dominant\_iff} \\
+Prop.~\ref{prop:burden}(a)--(c) & \texttt{asym\_D\_strictly\_dominant\_iff}, \texttt{asym\_coop\_best\_response\_iff}, \texttt{asym\_threshold\_lt\_one\_iff}, \texttt{asym\_threshold\_mono} \\
+Lemma~\ref{lem:step} & \texttt{legibility\_one\_step} \\
+Prop.~\ref{prop:decay} & \texttt{geometric\_closed\_form}, \texttt{geometric\_tendsto\_zero}, \texttt{legibility\_factor\_mem} \\
+Cor.~\ref{cor:gap} & \texttt{legibility\_factor\_strictMono}, \texttt{ratio\_tendsto\_zero} \\
+Lemma~\ref{lem:shift} & \texttt{projection\_shift\_invariant} \\
+Prop.~\ref{prop:forced} & \texttt{gifted\_rule\_forced}, \texttt{accommodation\_rule\_forced} \\
+Thm.~\ref{thm:masking} & \texttt{masking\_strip\_denied} \\
+Cor.~\ref{cor:diag} & \texttt{diagonal\_in\_strip} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \noindent\textbf{What the Lean statements cover.} Prop.~\ref{prop:uniform}: the comparison
 $x-\kappa\le y-\kappa\iff x\le y$ only. Prop.~\ref{prop:tax}: the dominance equivalence only (not
