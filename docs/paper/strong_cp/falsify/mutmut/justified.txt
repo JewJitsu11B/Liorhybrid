@@ -57,3 +57,4 @@ strongcp_contracts.py 127 the paper directory holds the only strong_cp_windings 
 strongcp_contracts.py 128 redirect_stdout(None) also discards the imported module's output
 strong_cp_realforms.py 75 unreachable default: every dimension that occurs is a key of k8, k7, k6 (asserted next: all labels are strings), so get(d, default) never returns its default
 strong_cp_realforms.py 128 unreachable default: every dimension that occurs is a key of k6f, kf4 (asserted next: all labels are strings), so get(d, default) never returns its default
+strong_cp_realforms.py 147 numpy.linalg.det converts an integer array to float itself, so dtype=float, dtype=None and no dtype give the same determinant
