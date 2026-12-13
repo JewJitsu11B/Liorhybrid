@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-GATES = [("G1", "g1_tokens.py"), ("G2", "g2_axioms.py"), ("G4", "g4_registry.py"),
+GATES = [("G1", "g1_tokens.py"), ("G2", "g2_axioms.py"), ("G3", "g3_replay.py"), ("G4", "g4_registry.py"),
          ("G5", "g5_certs.py"), ("G6", "g6_python.py"), ("G7", "g7_pins.py")]
 
 

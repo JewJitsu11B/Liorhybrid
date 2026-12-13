@@ -4,11 +4,12 @@
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
-Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place.
+Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place. Every
+accepted proof, with its closure, is replayed by Lean's kernel and the independent kernel nanoda (G3).
 Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REPORT.md), [`docs/P1_REPORT.md`](docs/P1_REPORT.md).
 
 ```
-python3 custodes/run_gates.py      # G8 first, then each target's declared gates (G1 G2 G4 G5 G6 G7)
+python3 custodes/run_gates.py      # G8 first, then each target's declared gates (G1–G7)
 (cd custodes/python && python3 -m custodes_cert.run examples/det.json)   # one certificate → ACCEPT/REJECT/ERROR
 ```
 

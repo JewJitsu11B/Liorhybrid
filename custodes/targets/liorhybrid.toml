@@ -3,7 +3,7 @@
 name = "liorhybrid"
 root = "../.."
 scan_exclude = [".lake", "custodes", ".git"]
-gates = ["G1", "G2", "G4", "G6", "G7"]
+gates = ["G1", "G2", "G3", "G4", "G6", "G7"]
 
 [lean]
 mode = "project"
@@ -32,3 +32,9 @@ registry = "../registry/liorhybrid.toml"   # relative to this file
 [pairing]
 # custodes' own Lean project must use the same Mathlib commit as the target
 custodes_lean = "custodes/lean"
+
+[replay]
+# G3: every declaration of the libraries and of the standalone files, with its closure, replayed by
+# Lean's kernel (leanchecker) and an independent kernel (nanoda)
+library = true
+files = ["docs/paper/nlemmas/**/*.lean"]

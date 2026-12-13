@@ -23,7 +23,7 @@ The trusted computing base (TCB), stated in full, is the target state:
 
 | Trusted | Why it cannot be removed | Mitigation |
 |---|---|---|
-| Lean 4 kernel (v4.35.0) | it checks the proof terms | replay with an independent kernel (G3) |
+| Lean 4 kernel (v4.35.0) | it checks the proof terms | replay of every closure by `leanchecker` and by the independent kernel nanoda (G3); both read the same lean4export output, so the exporter is shared |
 | Axioms `propext`, `Classical.choice`, `Quot.sound` | Mathlib's foundations | automated axiom audit (G2) |
 | The *statement* of each cited theorem/specification | no checker can establish that a statement means what the paper says | statement registry and drift detection (G4); adjudicator reads Lean statements (PAPER_STANDARD §8) |
 | The physical model | mathematics cannot verify a model against nature | assumption ledger (§2.6) |
@@ -161,8 +161,9 @@ reviewable.
 - G5 corruption suite; Hypothesis generates random systems, both singular and nonsingular.
 - Benchmark the kernel's cost against n and denominator size (32×32 Hilbert: about 2 s over a 6 s baseline import; find the limits at n = 64 and 128).
 - **Exit:** 100 % of corruptions are rejected; every accepted certificate passes G2 and G3; documented size limits.
-- **Status (2026-12-13):** done except G3 (independent replay not built yet), the Hypothesis generator, a
-  singular-system spec and pivoted LU. Also added: ℚ(i) → ℂ transport, rank/nullity, and the target's algebras
+- **Status (2026-12-13):** done except the Hypothesis generator, a singular-system spec and pivoted LU.
+  G3 replays the library and every certificate with `leanchecker` and nanoda. Size limits are measured:
+  det, inverse and unique-solve ACCEPT at n = 128 in under 5.3 GB. Also added: ℚ(i) → ℂ transport, rank/nullity, and the target's algebras
   (Pauli/biquaternions, Cl(3,0), octonions, Killing forms of gl(2)/su(2)/su(3), Lorentz/SL(2,ℂ)/U(2)/SU(2),
   Kronecker/partial trace, Hodge Betti numbers, finite monoids). See `docs/P1_REPORT.md`.
 
@@ -240,7 +241,7 @@ guards are kept apart from what they guard: a target cannot edit the gates that 
 
 - **Kernel cost**: denominators grow (Hilbert, Gaussian elimination); P1 benchmarks must establish where kernel
   mode stops being practical. Fallbacks: modular or fraction-free certificates, or splitting one certificate into many.
-- **Independent kernels**: the maturity of nanoda_lib and lean4lean on Mathlib-scale exports is unverified here. If neither is ready, G3 is `lean4checker` only, and the TCB table says so.
+- **Independent kernels**: nanoda (bundled `nanoda_bin` 0.4.19) checks Mathlib-scale closures here; the custodes library closure has 27 683 declarations. The bundled `lean4lean` cannot read this toolchain's `.olean` files ("incompatible header"), so it is not used. nanoda does not accept unsafe or partial definitions, so G3 leaves them out of the roots and lists them; no safe constant can refer to them.
 - **Diagnostics**: Lean prints "failed to reduce" both for a false certificate and for a stuck evaluation
   (Appendix A). That is sound (both are REJECT), but diagnostics need a separate `#eval` of the checker.
 - **Physlib churn**: pin, and update deliberately with G4 diffs.

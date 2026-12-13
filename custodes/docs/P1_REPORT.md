@@ -14,6 +14,8 @@ A Python computation becomes a result only through this chain:
 3. **Kernel.** `theorem cert : check … = true := by decide +kernel`, then
    `theorem result : <Mathlib statement> := <soundness theorem> cert`.
 4. **Audit.** `#print axioms result` must be within {propext, Classical.choice, Quot.sound}.
+   G3 then replays `result` and its whole dependency closure with Lean's kernel and an independent kernel
+   (below).
 5. **Verdict.** `ACCEPT` (exit 0), `REJECT` (1: the kernel refused), or `ERROR` (2: anything else). Only
    `ACCEPT` is a result. The verdict records the certificate and Lean-file hashes, toolchain, manifest hash, git
    HEAD and library versions.
@@ -80,6 +82,69 @@ Custodes is now a gate target of its own (`targets/custodes.toml`), with these r
 - **G7** PASS (python-flint and sympy pinned).
 - **G4** SKIP: there are no papers. `run_gates.py` prints SKIP, never PASS.
 
+## G3: independent replay
+
+The toolchain (v4.35.0) ships `leanexport` (lean4export 3.1.0), `leanchecker` and `nanoda_bin` 0.4.19.
+nanoda is a separate implementation of the Lean 4 type checker, written in Rust. It shares no code with
+Lean's C++ kernel. The bundled `lean4lean` binary is not usable: it reports "incompatible header" on every
+`.olean` of this toolchain.
+
+For each unit, G3 does the following.
+
+1. **Export.** The driver `gates/replay/ExportModules.lean` exports every constant the unit defines,
+   together with its full dependency closure down to the axioms. Unlike `leanexport`'s default it includes
+   internal and private names, which the default skips.
+   - The units are: the library modules; each certificate, compiled from the emitted file to an `.olean`;
+     and the standalone files.
+   - Unsafe and partial constants, such as the compiler's `_unsafe_rec` auxiliaries, are left out and
+     listed in the gate output. The kernel never lets a safe constant refer to them.
+2. **Python scan of the export.**
+   - Every root must be present in the export.
+   - The axioms in the closure must be ⊆ {propext, Classical.choice, Quot.sound}.
+3. **`leanchecker --from-export`.** Lean's kernel replays the export into an empty environment. This
+   catches declarations that never went through the kernel, e.g. through `debug.skipKernelTC`.
+4. **`nanoda_bin`.** The independent kernel checks the same export, with the same three axioms permitted
+   and the Nat/String literal extensions on.
+   - It must report "no typechecker errors".
+   - The number of declarations it checked must equal the number in the export.
+
+| Fixture (`gates/fixtures/g3`) | Expected | What catches it |
+|---|---|---|
+| `pass_decide`: `decide`, `rfl` on 2²⁰⁰, a private theorem, a `partial def` | PASS | its `_unsafe_rec` is reported as skipped |
+| `fail_env_hack`: `bad : 1 = 2` added with `debug.skipKernelTC`, used by `result` | REJECT | leanchecker and nanoda (G2 cannot see this: no axiom is involved) |
+| `fail_custom_axiom` | REJECT | export axiom scan, nanoda |
+| `fail_native_decide` | REJECT | export axiom scan (`result._native.native_decide.ax_1_1`), nanoda |
+| `fail_tampered_export`: one literal of a `decide` statement changed in the export | REJECT | leanchecker and nanoda |
+| `fail_missing_module`: a declared file is absent | REJECT | the gate (fail-closed) |
+
+Results on the custodes target, 772 s in total with a 5.0 GB peak:
+
+| Unit | Roots | Closure (declarations) | Axioms in closure | leanchecker / nanoda |
+|---|---|---|---|---|
+| library, 17 modules | 670 (+3 `_unsafe_rec` skipped) | 27 683 | standard 3 | accept / accept |
+| 9 certificates in `python/examples` | 4–26 each | 2 390–22 288 | standard 3 | accept / accept |
+
+Results on the liorhybrid target, 4141 s in total with a 10.5 GB peak:
+
+| Unit | Roots | Closure (declarations) | Axioms in closure | leanchecker / nanoda |
+|---|---|---|---|---|
+| libraries `CalChecks`, `ProofHierarchy` (19 modules) | 1005 | 69 922 | standard 3 | accept / accept |
+| 24 standalone files in `docs/paper/nlemmas`, 7 batches | 5 577 in total (+10 `_unsafe_rec` skipped) | 5 310–64 653 per batch | standard 3 | accept / accept |
+
+The standalone files compile independently, and several define the same names (each `semigroup/MonoidCounts_*`
+carries its own copy of `MonCert`). G3 reads each `.olean`'s own names (`replay/ModuleNames.lean`) and
+groups the files first-fit into batches with no shared names. Each batch is exported once, so a batch
+imports Mathlib once.
+
+**What G3 still trusts.**
+- Both kernels read the same export. A bug in lean4export, or in the `.olean` reader it uses, that changed a
+  declaration consistently would be seen by both. The check that every root is present guards only
+  against omission.
+- With the Nat extension on, `Nat` literal arithmetic is nanoda's own implementation, separate from Lean's
+  GMP path. A shared arithmetic error would have to occur in both.
+- G3 checks proofs, not statements. Whether a statement means what the paper says is still G4 and the
+  adjudicator's job.
+
 ## Kernel cost (random integer matrices, entries in [−9, 9]; full run = emit + `lake env lean` + audit)
 
 | n | spec | kernel run | cert size | max digits num / den |
@@ -143,8 +208,6 @@ now set by time, not memory; n = 128 is about 5–7.5 minutes per certificate.
 
 ## Limits and open items
 
-- **G3 (independent replay)** is not built. The plan's exit criterion asks that every accepted certificate also pass
-  an independent kernel (`lean4checker`). Today the evidence is one kernel plus the G2-style axiom audit.
 - **LU without pivoting.** The `Q.det` producer refuses a matrix with a zero leading pivot (ERROR, fail-closed);
   the benchmark resamples. A permuted certificate (`PA = LU` with the sign of P computed in the kernel) is next.
 - **Singular systems.** Lean has `checkKernel` (x ≠ 0, Ax = 0 ⇒ det A = 0) and `checkNullity`. There is

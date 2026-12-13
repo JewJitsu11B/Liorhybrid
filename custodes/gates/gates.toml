@@ -37,3 +37,8 @@ case_file = "gates.toml"
 id = "G5"
 script = "g5_certs.py"
 fixtures = "fixtures/g5"
+
+[[gate]]
+id = "G3"
+script = "g3_replay.py"
+fixtures = "fixtures/g3"

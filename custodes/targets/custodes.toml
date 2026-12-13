@@ -4,15 +4,16 @@ root = ".."
 # gates/fixtures holds planted violations (tested by G8); .work holds generated files (G5 checks them)
 scan_exclude = [".lake", ".git", ".work", "fixtures"]
 # Gates that apply to this target; others are reported SKIP (never PASS).
-gates = ["G1", "G2", "G5", "G6", "G7"]
+gates = ["G1", "G2", "G3", "G5", "G6", "G7"]
 
 [lean]
 mode = "project"
 project = "lean"
 toolchain = "leanprover/lean4:v4.35.0"
 libs = [{ name = "Custodes", srcDir = "lean" }]
-# metaprogram fragments that common.py splices into generated audit files
-templates = ["gates/*_body.lean"]
+# metaprograms the gates run, not part of any library: audit fragments that common.py splices into
+# generated files, and the G3 replay drivers (run with `lean --run`)
+templates = ["gates/*_body.lean", "gates/replay/*.lean"]
 
 [python]
 dir = "python"
@@ -26,3 +27,9 @@ python-flint = "0.9.0"
 [certs]
 dirs = ["python/examples"]
 mutate = true
+
+[replay]
+# G3: the library's declarations and every certificate, each with its closure, replayed by Lean's
+# kernel (leanchecker) and an independent kernel (nanoda)
+library = true
+certs = true
