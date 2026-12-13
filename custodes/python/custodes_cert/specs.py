@@ -88,6 +88,15 @@ def zrows(name: str, rows) -> list[str]:
     return out
 
 
+def rows_mul(n, X, Yt, k):
+    """Row-split proof of `mulL (scaleL 1 X) Yt = scaleL k (idL n)`: one kernel check per row."""
+    out = [f"theorem row_{i} : rowMul {Yt} 1 ({k}) {X}_{i} (idRow {n} {i}) = true := by decide +kernel"
+           for i in range(n)]
+    chain = "".join(f"(.cons row_{i} " for i in range(n)) + ".nil" + ")" * n
+    out.append(f"theorem rows : RowsMul {Yt} 1 ({k}) {X} (idL {n}) := {chain}")
+    return out
+
+
 def _sq(data, key, dec, n=None):
     M = dec_mat(data.get(key), dec, n, n)
     n = len(M)
@@ -130,8 +139,11 @@ class QUniqueSolve(Spec):
                   f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
                   f"def x : Fin {n} → ℚ := ratVec xz {dx}",
                   f"def b : Fin {n} → ℚ := ratVec bz {db}",
-                  f"theorem cert : checkSolZ {n} Az Bt xz bz {dA} {dB} {dx} {db} = true := by decide +kernel",
-                  f"theorem result : {self.statement} :=\n  uniqueSol_of_intZ cert"]
+                  f"theorem rest : checkInvRest {n} Az Bt {dA} {dB} = true := by decide +kernel",
+                  f"theorem tail : checkSolTail {n} Az xz bz {dA} {dx} {db} = true := by decide +kernel"]
+        lines += rows_mul(n, "Az", "Bt", dA * dB)
+        lines += [f"theorem result : {self.statement} :=\n"
+                  f"  uniqueSol_of_intZ (checkSolZ_of (checkInvZ_of_rows rest rows) tail)"]
         return "\n\n".join(lines) + "\n"
 
     def banded(self, d, width):
@@ -171,8 +183,9 @@ class QInverse(Spec):
         lines = zrows("Az", Az) + zrows("Bt", Bz)
         lines += [f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
                   f"def B : Matrix (Fin {n}) (Fin {n}) ℚ := (ratMat Bt {dB} : Matrix (Fin {n}) (Fin {n}) ℚ)ᵀ",
-                  f"theorem cert : checkInvZ {n} Az Bt {dA} {dB} = true := by decide +kernel",
-                  f"theorem result : {self.statement} :=\n  inv_of_intZ cert"]
+                  f"theorem rest : checkInvRest {n} Az Bt {dA} {dB} = true := by decide +kernel"]
+        lines += rows_mul(n, "Az", "Bt", dA * dB)
+        lines += [f"theorem result : {self.statement} :=\n  inv_of_intZ (checkInvZ_of_rows rest rows)"]
         return "\n\n".join(lines) + "\n"
 
     def banded(self, d, width):
@@ -206,17 +219,40 @@ class QDet(Spec):
                 f"def d : ℚ := {lq(d['d'])}"]
 
     def intlist(self, d):
+        """Elimination certificate M A = U with M = L⁻¹, rows over their own denominators."""
+        from math import lcm
         n = d["n"]
-        Az, dA = clear_den(d["A"])
-        Lz, dL = clear_den(d["L"])
-        Ut = [list(c) for c in zip(*d["U"])] if n else []
-        Uz, dU = clear_den(Ut)
+        L, U = d["L"], d["U"]
+        # M = L⁻¹ by forward substitution (L unit lower); exact
+        M = [[F(0)] * n for _ in range(n)]
+        for i in range(n):
+            M[i][i] = F(1)
+            for j in range(i):
+                M[i][j] = -sum((L[i][k] * M[k][j] for k in range(j, i)), F(0))
+        def rowclear(R):
+            rows, ds = [], []
+            for r in R:
+                dr = 1
+                for x in r:
+                    dr = lcm(dr, x.denominator)
+                rows.append([int(x * dr) for x in r]); ds.append(dr)
+            return rows, ds
+        Mz, mu = rowclear(M)
+        Uz, nu = rowclear(U)
+        At = [list(c) for c in zip(*d["A"])] if n else []
+        Atz, dA = clear_den(At)
         dz, dd = d["d"].numerator, d["d"].denominator
-        lines = zrows("Az", Az) + zrows("Lz", Lz) + zrows("Ut", Uz)
-        lines += [f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
+        lines = zrows("At", Atz) + zrows("Mz", Mz) + zrows("Uz", Uz)
+        lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
+                  f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := (ratMat At {dA} : Matrix (Fin {n}) (Fin {n}) ℚ)ᵀ",
                   f"def d : ℚ := ({dz} : ℤ) / ({dd} : ℕ)",
-                  f"theorem cert : checkDetZ {n} Az Lz Ut {dA} {dL} {dU} ({dz}) {dd} = true := by decide +kernel",
-                  f"theorem result : {self.statement} :=\n  det_of_intLU cert"]
+                  f"theorem rest : checkDetElimRest {n} At Mz Uz {dA} mu nu ({dz}) {dd} = true := by decide +kernel"]
+        # one kernel check per row of M·Aᵀ = U, so the kernel cache holds one row at a time
+        lines += [f"theorem row_{i} : rowEq At {dA} Mz_{i} {mu[i]} {nu[i]} Uz_{i} = true := by decide +kernel"
+                  for i in range(n)]
+        chain = "".join(f"(.cons row_{i} " for i in range(n)) + ".nil" + ")" * n
+        lines += [f"theorem rows : RowsOK At {dA} Mz mu nu Uz := {chain}",
+                  f"theorem result : {self.statement} :=\n  det_of_elimRows rest rows"]
         return "\n\n".join(lines) + "\n"
 
     def banded(self, d, width):

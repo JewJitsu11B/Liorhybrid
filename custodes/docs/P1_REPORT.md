@@ -90,19 +90,56 @@ Custodes is now a gate target of its own (`targets/custodes.toml`), with these r
 | 32 | unique_solve / det / inverse | 56.6 / 56.4 / 50.8 s | 90 / 38 / 88 kB | 41 / 40 |
 | 40 | det | 87 s, peak RSS 13.1 GB | 69.5 kB | 54 / 52 |
 | 48 | det, unique_solve | **killed for memory** (13.5 GB peak, exit 137, after 110–140 s); runner verdict ERROR | 115 / 317 kB | 67 / 66 |
-| 64, 128 | — | not attempted after n = 48 | 265 kB–6.6 MB | 91 / 90 (64), 202 / 200 (128) |
+| 64, 128 | — | not attempted on this engine; see Scaling below | 265 kB–6.6 MB | 91 / 90 (64), 202 / 200 (128) |
 
-Peak resident memory of `lake env lean` on the Q.det certificate is 7.3 GB at n = 16, 11.0 GB at n = 32 and
-13.1 GB at n = 40. About 7 GB of that is the baseline of importing Mathlib through `Custodes`. On this 15 GB
-machine **the size limit of a single-shot certificate is n ≈ 40**. Every larger attempt failed closed (ERROR,
-never ACCEPT).
-Next: import only the needed modules, not all of Mathlib, to cut the baseline. Split the check into
-row-block theorems (`A = L*U` checked one row band per declaration), so the kernel never holds one
-n³-sized reduction. Then re-measure n = 64 and 128.
+The table above is the first engine: `Matrix (Fin n) (Fin n) ℚ` literals checked by one `decide` over
+`Finset.sum`. Its peak resident memory on Q.det was 7.3 GB at n = 16, 11.0 GB at n = 32 and 13.1 GB at n = 40.
+About 7 GB of that was the baseline of `import Mathlib`. On this 15 GB machine its single-shot limit was
+n ≈ 40. Every larger attempt failed closed (ERROR, never ACCEPT).
 
-About 5 s of every run is loading `Custodes` + Mathlib. Above that, cost grows roughly as n³ in kernel
-multiplications times the bignum cost of ~n-digit entries. Denominators grow linearly in n (Hadamard bound:
-digits ≈ n·log₁₀(9√n)). At n = 128 a unique-solve certificate is 6.6 MB of JSON with 200-digit entries.
+### Scaling (all runs: random integer matrices, entries in [−9, 9]; time = emit + `lake env lean` + axiom audit; memory = peak RSS of the Lean process)
+
+Three changes, in order:
+
+1. **Narrow imports.** Every `Custodes` module imports only the Mathlib modules it uses (found with
+   `#min_imports`, then checked by building). The `import Custodes` baseline fell from 6.6 GB to 2.85 GB
+   and the build from 9061 to 2471 jobs. Matrix engine, n = 32 det: 61.5 s / 7.2 GB, down from 11.0 GB.
+2. **Row bands** (`Matrix/Band.lean`). `mulRows A B C lo hi` checks rows `lo ≤ i < hi` of `A*B = C`;
+   `mulRows_trans` chains bands. Matrix engine, n = 48 det with 4-row bands: ACCEPT, 732.6 s, 8.36 GB.
+   Previously it was killed at 13.5 GB.
+3. **Integer-list engine** (`Matrix/IntList.lean`, `Matrix/IntCert.lean`), now the default for Q.det,
+   Q.inverse and square Q.unique_solve.
+   - Data are `List (List ℤ)` with one `def` per row. Kernel arithmetic is GMP on `ℤ` literals, through
+     structural recursion (`dotL`, `mulL`).
+   - Bridge theorems (`mulL_toMat`, `ratMat_mul`) carry the checked list identity to a `Matrix … ℚ`
+     statement.
+   - The determinant certificate is an elimination certificate: `M·A = U` with `M = L⁻¹` unit lower and
+     `U` upper. Each row of `M` and of `U` is stored over its own denominator, so `det A = ∏ Uᵢᵢ`
+     (`det_of_elim`).
+   - Row `i` of `M` and of `U` divides the leading minor `Δᵢ₋₁`, so entries stay at Hadamard size:
+     202 digits at n = 128. A common denominator per matrix (lcm of the minors) ran to thousands of digits.
+   - The product identity is split into one kernel declaration per row (`RowsOK` / `RowsMul`, with
+     `det_of_elimRows` and `checkInvZ_of_rows`). The kernel cache holds one row of n² products at a time,
+     and the row proofs are assembled propositionally, with no kernel evaluation.
+
+| n | spec | integer list, one `decide` | integer list, one declaration per row |
+|---|---|---|---|
+| 32 | det | 10.3 s / 3.38 GB | 9.2 s / 3.03 GB |
+| 48 | det | 24.9 s / 4.39 GB | — |
+| 64 | det | 43.3 s / 6.42 GB | 43.4 s / 3.51 GB |
+| 64 | inverse | 60.3 s / 8.57 GB | 56.9 s / 3.38 GB |
+| 64 | unique_solve | — | 58.9 s / 3.39 GB |
+| 96 | det | 108.9 s / 10.73 GB | — |
+| 128 | det | **killed for memory** (13.63 GB, exit 137), runner verdict ERROR | **321.1 s / 5.22 GB, ACCEPT** |
+| 128 | inverse | — | **444.4 s / 4.70 GB, ACCEPT** |
+| 128 | unique_solve | — | **438.3 s / 4.70 GB, ACCEPT** |
+
+Every ACCEPT above printed `[propext, Classical.choice, Quot.sound]`.
+
+With rows split out, memory grows slowly: 3.0 → 3.5 → 5.2 GB from n = 32 to 128, against the 2.85 GB
+baseline. Time grows roughly as n³ times the bignum cost of the entries. The n = 128 Q.det certificate is
+2.19 MB of JSON, and the generated n = 128 unique-solve Lean file is 3.76 MB. On this machine the limit is
+now set by time, not memory; n = 128 is about 5–7.5 minutes per certificate.
 
 ## Limits and open items
 
