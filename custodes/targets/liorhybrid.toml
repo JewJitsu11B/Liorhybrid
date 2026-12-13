@@ -1,0 +1,33 @@
+# Target: the Liorhybrid repository that hosts custodes for now.
+# Paths are relative to `root`, which is relative to this file.
+name = "liorhybrid"
+root = "../.."
+scan_exclude = [".lake", "custodes", ".git"]
+
+[lean]
+mode = "project"
+project = "canonicalization/lean"
+toolchain = "leanprover/lean4:v4.35.0"
+libs = [
+  { name = "CalChecks", srcDir = "canonicalization/lean" },
+  { name = "ProofHierarchy", srcDir = "lean4" },
+]
+# Files compiled one at a time (each imports only Mathlib), audited in the project's Lake env.
+standalone = ["docs/paper/nlemmas/**/*.lean"]
+
+[python]
+dir = "canonicalization/python"
+checks = ["check_*.py"]
+timeout_s = 900
+
+[python.requires]
+sympy = "1.14.0"
+mpmath = "1.3.0"
+
+[papers]
+tex = ["canonicalization/*.tex", "docs/paper/*.tex"]
+registry = "../registry/liorhybrid.toml"   # relative to this file
+
+[pairing]
+# custodes' own Lean project must use the same Mathlib commit as the target
+custodes_lean = "custodes/lean"

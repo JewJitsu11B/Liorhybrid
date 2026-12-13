@@ -1,0 +1,6 @@
+name = "fx"
+root = "."
+[lean]
+mode = "project"
+project = "proj"
+libs = [ { name = "Fix", srcDir = "proj" } ]

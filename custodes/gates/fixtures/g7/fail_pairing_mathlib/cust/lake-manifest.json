@@ -1,0 +1,20 @@
+{
+ "version": "1.1.0",
+ "packagesDir": ".lake/packages",
+ "packages": [
+  {
+   "url": "https://example.invalid/mathlib",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "1111111111111111111111111111111111111111",
+   "name": "mathlib",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "v4.35.0",
+   "inherited": false,
+   "configFile": "lakefile.toml"
+  }
+ ],
+ "name": "fx",
+ "lakeDir": ".lake"
+}

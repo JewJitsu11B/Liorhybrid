@@ -4,7 +4,11 @@
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
-Status: plan only. See [`docs/PLAN.md`](docs/PLAN.md).
+Status: Phase 0 (custodes bootstrap) in place. Plan: [`docs/PLAN.md`](docs/PLAN.md).
+
+```
+python3 custodes/run_gates.py      # G8 first, then G1 G2 G4 G6 G7 on each target
+```
 
 ## Repository status
 
