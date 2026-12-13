@@ -64,7 +64,9 @@ numerical statements are checked by two scripts, and the premises are stated as 
 \maketitle
 
 \section{Introduction}\label{sec:intro}
-Quantum chromodynamics admits a CP-violating term $\tQCD\,(g^2/32\pi^2)\operatorname{Tr}G\wedge G$ in its action.
+Quantum chromodynamics admits a CP-violating term $\tQCD\,(g^2/8\pi^2)\operatorname{Tr}G\wedge G
+=\tQCD\,(g^2/32\pi^2)\,G^a_{\mu\nu}\tilde G^{a\,\mu\nu}\,d^4x$ in its action, with $G=\tfrac12G_{\mu\nu}dx^\mu\wedge dx^\nu$,
+$G_{\mu\nu}=G^a_{\mu\nu}T^a$ and $\operatorname{Tr}(T^aT^b)=\tfrac12\Iv{a=b}$.
 A chiral redefinition of the quark fields moves phase between this term and the quark mass matrices, so the
 measurable combination is
 \begin{equation}\label{eq:thetabar}
@@ -88,10 +90,11 @@ view is taken as given here and enters only through the premises of Section~\ref
   real forms are forced, and Proposition~\ref{prop:spinor} realises $E_8^{(8)}$ on $\Cl(1,7)$ as
   $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$, with the second summand a real Weyl spinor.
   Remark~\ref{rem:noG2} shows that no $G_2$-equivariant placement exists.
-\item Lemmas~\ref{lem:contractions} and~\ref{lem:dual} locate the $\theta$-term: it needs the four-dimensional
-  orientation and nothing in the colour algebra; Lemma~\ref{lem:colour} gives the colour algebra at $G_2$.
-\item Theorem~\ref{thm:gluon}: under Premises~\ref{pr:read}, \ref{pr:order}, \ref{pr:orient} and~\ref{pr:preserve},
-  $\tQCD=0$ in the quark basis fixed by Premise~\ref{pr:static}.
+\item Lemmas~\ref{lem:contractions} and~\ref{lem:dual} identify the $\theta$-term as the dual contraction, which
+  differs from the metric contraction only in its spacetime factor; Lemma~\ref{lem:colour} gives the colour algebra
+  at $G_2$.
+\item Theorem~\ref{thm:gluon}: under Premises~\ref{pr:read}--\ref{pr:preserve}, $\tQCD=0$ in the quark basis fixed
+  by Premise~\ref{pr:static}.
 \item Theorem~\ref{thm:mass}: under Premise~\ref{pr:static}, $\arg\det(M_uM_d)=0$ in every common basis;
   Lemma~\ref{lem:ckm}: the CP-odd invariant $\det[M_u,M_d]$ is unaffected.
 \item Corollary~\ref{cor:strongcp}: $\tbar=0$ under Premises~\ref{pr:read}--\ref{pr:preserve}.
@@ -253,8 +256,9 @@ solution. \computed{strong\_cp\_checks.py, D11}
 
 \subsection{Readings and contractions}
 \begin{definition}[Reading]\label{def:reading}
-Let $X$ be a rung. A real number $\kappa$ is \emph{read at $X$} if it is the coefficient of a term formed from the
-structures of $X$ and of the rungs earlier than $X$, and from no others.
+Let $X$ be a rung and $T$ a term. The coefficient of $T$ \emph{read at $X$} is the coefficient with which $T$
+occurs among the terms formed from the structures of $X$ and of the rungs earlier than $X$, if $T$ can be formed
+from them; if $T$ cannot be formed from them, the coefficient of $T$ read at $X$ is $0$ (a \emph{null reading}).
 \end{definition}
 
 \begin{definition}[Metric and dual contractions]\label{def:contractions}
@@ -303,7 +307,8 @@ they are not derived here.}\label{tab:order}
 \end{table}
 
 \begin{premise}[Where $\tQCD$ is read]\label{pr:read}
-$\tQCD$ is read at the rung $G_2$. \premisetag
+$\tQCD$, the coefficient of the dual contraction, is read at the rung $G_2$ and at no other rung, and the value
+read there is its value in the quark basis fixed by Premise~\ref{pr:static}. \premisetag
 \end{premise}
 
 \begin{premise}[Availability from order]\label{pr:order}
@@ -378,24 +383,25 @@ as Lie algebras.
 \end{proof}
 
 \begin{theorem}[The gluon angle vanishes]\label{thm:gluon}
-Under Premises~\ref{pr:read}, \ref{pr:order}, \ref{pr:orient} and~\ref{pr:preserve}, $\tQCD=0$, in the quark basis
-fixed by Premise~\ref{pr:static}.
+Under Premises~\ref{pr:read}--\ref{pr:preserve}, $\tQCD=0$, in the quark basis fixed by Premise~\ref{pr:static}.
 \end{theorem}
 \begin{proof}
-By Lemmas~\ref{lem:contractions} and~\ref{lem:dual} and Definition~\ref{def:contractions}, the term multiplied by
-$\tQCD$ is the dual contraction, and forming it as a number requires the orientation of a four-dimensional manifold.
-By Premise~\ref{pr:read}, $\tQCD$ is read at $G_2$; by Premise~\ref{pr:order} the reading uses only structures of
-$G_2$ and of earlier rungs; by Premise~\ref{pr:orient} the only orientation there is that of the seven-dimensional
-$\ImO$, and the four-dimensional orientation arrives at the closing step. So the dual contraction is not among the
-terms formed at $G_2$, and by Definition~\ref{def:reading} its coefficient read at $G_2$ is $0$. By
-Premise~\ref{pr:preserve} every later map carries this value unchanged, so it is still $0$ once the dual contraction
-exists. Because $\tQCD$ alone changes under chiral rotations of the quark fields (\S\ref{sec:intro}), the statement
-refers to the basis of Premise~\ref{pr:static}, in which no such rotation is available.
+By Lemmas~\ref{lem:contractions} and~\ref{lem:dual}, the term multiplied by $\tQCD$ is the dual contraction. By
+Definition~\ref{def:contractions}, forming it as a number requires an orientation of a four-dimensional manifold.
+By Premise~\ref{pr:order} a reading at $G_2$ uses only structures of $G_2$ (no rung is earlier), and by
+Premise~\ref{pr:orient} no orientation of a four-dimensional manifold is among them. So the dual contraction cannot
+be formed at $G_2$, and by Definition~\ref{def:reading} its coefficient read at $G_2$ is $0$. This step rests on
+Premise~\ref{pr:orient}, not on the lemmas: pointwise, $E\cdot B$ needs only an orientation of a three-dimensional
+space and a time direction, and Premise~\ref{pr:orient} is what excludes the four-dimensional structure at $G_2$.
+By Premise~\ref{pr:read} there is no other reading of $\tQCD$, and by Premise~\ref{pr:preserve} every later map
+carries the value $0$ unchanged, so it is still $0$ once the dual contraction exists. By Premise~\ref{pr:read} this is
+the value in the basis of Premise~\ref{pr:static}; that basis is fixed up to a common unitary $M\mapsto QMQ^\dagger$,
+which acts on left- and right-handed fields alike, has no anomaly and leaves $\tQCD$ unchanged.
 \end{proof}
 
 \begin{remark}[Orientation fixes sign, not value]
 The orientation of $\ImO$ fixes the sign convention for angles read at $G_2$ but not the value of a coefficient; the
-value of $\tQCD$ is fixed by Definition~\ref{def:reading} and Premises~\ref{pr:orient}, \ref{pr:preserve}.
+value of $\tQCD$ is fixed by Definition~\ref{def:reading} and Premises~\ref{pr:read}, \ref{pr:orient}, \ref{pr:preserve}.
 \end{remark}
 
 \begin{remark}
@@ -406,7 +412,8 @@ could be the coefficient.
 
 \begin{remark}[Winding]\label{rem:winding}
 The chain phases of Table~\ref{tab:order} count steps of the chain; they are not instanton numbers. The instanton
-number $n=\frac1{8\pi^2}\int\operatorname{Tr}G\wedge G$ (with $\operatorname{Tr}(T^aT^b)=\frac12\Iv{a=b}$) is defined on
+number $n=\frac{g^2}{8\pi^2}\int\operatorname{Tr}G\wedge G$ (normalisation of \S\ref{sec:intro}, so that the
+$\theta$-term is $\tQCD\,n$) is defined on
 an oriented closed four-manifold, so by Premise~\ref{pr:orient} the sectors labelled by $n$ exist only from the
 closing step on. The initial character $\chi_0(n)=1$ for all $n\in\mathbb Z$ is compatible with every later sector.
 \end{remark}
@@ -488,7 +495,7 @@ Prop.~\ref{prop:realforms} & real forms $F_4^{(-20)},E_6^{(-14)},E_7^{(-5)}$ for
 Prop.~\ref{prop:spinor} & $E_8^{(8)}=\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$ & computation; Jacobi numerical\\
 Premises 1--5 & order, orientation, static readings, preservation & premise\\
 Lemmas~\ref{lem:contractions}--\ref{lem:colour} & the two contractions; $\varepsilon$ needed; $\ker c=\gtwo$ & Lean\\
-Theorem~\ref{thm:gluon} & $\tQCD=0$ & proved from Premises 1, 2, 3, 5\\
+Theorem~\ref{thm:gluon} & $\tQCD=0$ & proved from Premises 1--5 and Def.~\ref{def:reading}\\
 Theorem~\ref{thm:mass} & $\arg\det(M_uM_d)=0$ & Lean; by construction from Premise 4\\
 Lemma~\ref{lem:ckm} & $\det[M_u,M_d]$ formula & Lean; due to \cite{jarlskog1985commutator}\\
 Corollary~\ref{cor:strongcp} & $\tbar=0$; $\det[M_u,M_d]\ne0$ given $\JCKM\ne0$ & from the above; $\JCKM\ne0$ empirical\\
@@ -505,8 +512,10 @@ apply.
 \subsection*{Test}
 Corollary~\ref{cor:strongcp} concerns $\tbar$ as read, without radiative corrections. Within the Standard Model the
 CKM phase feeds back into $\tbar$ only at high loop order, far below the present bound \cite{ellis1979strong}; that
-contribution is not addressed here. A neutron electric dipole moment attributable to $\tbar$ at an accessible level
-would contradict Corollary~\ref{cor:strongcp}. No axion is required.
+contribution is not addressed here (Question~\ref{q:radiative}). An observed neutron electric dipole moment
+contradicts Corollary~\ref{cor:strongcp} only once it is attributed to $\tbar$, that is, once the CKM-induced
+contribution and any contribution from physics beyond the Standard Model are shown not to account for it. No axion is
+required.
 
 \subsection*{Relation to other approaches}
 Parity-based solutions make the quark mass matrices Hermitian by imposing a left-right symmetry on the Lagrangian
@@ -519,7 +528,8 @@ Theorem~\ref{thm:gluon} instead removes the term at the rung where its coefficie
 (Proposition~\ref{prop:spinor}, Jacobi numerically); the impossibility of a $G_2$-equivariant placement
 (Remark~\ref{rem:noG2}); Lemmas~\ref{lem:contractions}--\ref{lem:ckm} and Theorem~\ref{thm:mass}.
 \emph{Assumed:} Premises~\ref{pr:read}--\ref{pr:preserve}, the phases of Table~\ref{tab:order}, and $\JCKM\ne0$.
-Theorem~\ref{thm:gluon} is exactly as strong as Premises~\ref{pr:orient} and~\ref{pr:preserve}.
+Theorem~\ref{thm:gluon} is exactly as strong as Premises~\ref{pr:read}--\ref{pr:orient}, \ref{pr:preserve} and the
+null-reading clause of Definition~\ref{def:reading}; the last two carry the content.
 
 \begin{question}\label{q:single}
 Is there one involution $\theta$ of $\mathfrak e_8^{\mathbb C}$ with real form $\mathfrak e_8^{(8)}$ that preserves the
@@ -533,7 +543,7 @@ there a functor $\mathcal C\to\mathbf{Set}$ assigning to each rung its set of av
 Premise~\ref{pr:preserve} follows from functoriality and Premise~\ref{pr:orient} from the value at $G_2$?
 \end{question}
 
-\begin{question}
+\begin{question}\label{q:radiative}
 Under Premise~\ref{pr:static}, is the radiative contribution of $\JCKM$ to $\tbar$ zero, or is it the Standard Model
 value of \cite{ellis1979strong}?
 \end{question}
@@ -594,7 +604,7 @@ uncertainties from the CODATA 2022 value $137.035\,999\,177(21)$ \cite{mohr2025c
 \emph{Electroweak scale.}
 $\alpha^{-1}_{\mathrm{EM}}(M_Z)=128-\frac1{14}-\frac1{14000}=127.9285$, which is $0.19$ standard uncertainties
 below the $\overline{\mathrm{MS}}$ value $\hat\alpha^{(5)}(M_Z)^{-1}=127.930\pm0.008$ of PDG 2024
-\cite{pdg2024review}, the last edition to quote it. \computed{E3}
+\cite{pdg2024review}. \computed{E3}
 
 \begin{table}[ht]
 \small
@@ -678,7 +688,7 @@ On $M=\mathbb R^2\setminus\{0\}$ let $A=\frac{\Phi}{2\pi}\frac{x\,dy-y\,dx}{x^2+
 and $d(r^{-2})=-2r^{-4}(x\,dx+y\,dy)$, $dA=0$ for $r>0$ \computed{F1, F3}. On the circle $r=R$, $\oint A=\Phi$ \computed{F2},
 and $m$ turns give $\operatorname{hol}=e^{im\Phi}$. As a distribution on $\mathbb R^2$ the curvature is $\Phi$ times the
 unit point mass at the origin, matching the loop integral by Stokes. For $\Phi\in2\pi\mathbb Z$ the connection is gauge
-equivalent to $0$ through the $U(1)$-valued map $e^{i\Phi\vartheta/2\pi}$ ($\vartheta$ the polar angle), which is single
+equivalent to $0$ through the $U(1)$-valued map $e^{-i\Phi\vartheta/2\pi}$ ($\vartheta$ the polar angle), which is single
 valued although its logarithm is not.
 
 \subsection{Two paths}
