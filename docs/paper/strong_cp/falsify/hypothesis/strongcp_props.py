@@ -37,15 +37,49 @@ rat = st.fractions(min_value=-20, max_value=20, max_denominator=12)
 posrat = st.fractions(min_value=Fr(1, 100), max_value=50, max_denominator=100)
 
 
-def run(label: str, test: Callable[[], None]) -> None:
+def tally(ok: bool) -> str:
+    if ok:
+        PASSES[0] += 1
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def selftest() -> None:
+    """Unit test of the harness (silent): a false check is counted and reported as FAIL, and fails the run."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+    assert failure(lambda: None) is None
+    err = failure(_failing)
+    assert isinstance(err, AssertionError) and str(err) == "falsified"
+
+
+def _failing() -> None:
+    raise AssertionError("falsified")
+
+
+def failure(test: Callable[[], None]) -> AssertionError | None:
+    """The AssertionError the test raises (Hypothesis re-raises the falsifying example's), or None."""
     try:
         test()
-    except AssertionError as e:  # Hypothesis re-raises the falsifying example's AssertionError
-        FAILS[0] += 1
-        print("FAIL", label, e)
-        return
-    PASSES[0] += 1
-    print("PASS", label)
+    except AssertionError as e:
+        return e
+    return None
+
+
+def run(label: str, test: Callable[[], None]) -> None:
+    err = failure(test)
+    if err is None:
+        print(tally(True), label)
+    else:
+        print(tally(False), label, err)
 
 
 def S(x: Fr) -> sp.Expr:
@@ -221,6 +255,7 @@ def h7(js: list[Fr], t: Fr) -> None:
 
 
 def main() -> None:
+    selftest()
     for label, test in [("H1 Lemma 4.1: F^2, F F, eps F F for all rational E, B", h1),
                         ("H2 Lemma 4.2: Alt(F F) = c eps, every g-contraction vanishes, eps-contraction -8 E.B", h2),
                         ("H3 Theorem 5.1: det(Mu Md) = prod masses > 0, basis independent (exact unitary V, Q)", h3),
@@ -230,7 +265,7 @@ def main() -> None:
                         ("H7 Appendix C: two-path identity N(J + e^{iD}J) = 4 cos^2(D/2) N(J)", h7)]:
         run(label, test)
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 if __name__ == "__main__":

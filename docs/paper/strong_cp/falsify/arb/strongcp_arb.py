@@ -26,13 +26,20 @@ PASSES: list[int] = [0]
 FAILS: list[int] = [0]
 
 
-def check(ok: bool, label: str) -> None:
+def tally(ok: bool) -> str:
     if ok:
         PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def check(ok: bool, label: str) -> None:
+    print(tally(ok), label)
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
 
 
 def q(s: str) -> arb:
@@ -58,7 +65,29 @@ def _s(f: Fr) -> str:
     return f"{f.numerator}/{f.denominator}"
 
 
+def selftest() -> None:
+    """Unit tests of the harness and of the two certified comparison helpers, on boundary cases (silent)."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+    # inside: closed below, open above, certified
+    assert inside(q("1"), "1", "2") and inside(q("3/2"), "1", "2")
+    assert not inside(q("2"), "1", "2") and not inside(q("1/2"), "1", "2") and not inside(q("5/2"), "1", "2")
+    assert not inside(q("1") + arb(0, q("1e-30")), "1", "2")      # a ball straddling the edge is not certified inside
+    # rounds_to: [p - u/2, p + u/2) with u one unit in the last printed decimal
+    # (exact ties are tested at dyadic points, where an Arb ball is exact; elsewhere just inside / outside the edges)
+    assert rounds_to(q("0.04451"), "0.045") and rounds_to(q("0.04549"), "0.045")
+    assert not rounds_to(q("0.04551"), "0.045") and not rounds_to(q("0.04449"), "0.045")
+    assert rounds_to(q("2.5"), "3") and not rounds_to(q("3.5"), "3") and not rounds_to(q("2.49"), "3")
+    assert rounds_to(q("-0.000604"), "-0.00060") and not rounds_to(q("-0.000594"), "-0.00060")
+    assert not rounds_to(q("-0.000606"), "-0.00060")
+    assert rounds_to(q("0.1875"), "0.19") and not rounds_to(q("0.1875"), "0.18")
+
+
 def main() -> None:
+    selftest()
     ctx.prec = 200
     # A1, A2, A3
     DIR = 27 + 1 / arb(2).sqrt() + q("1") / 14 - q("1") / (133 * 61)
@@ -122,7 +151,7 @@ def main() -> None:
           "A8 the characteristic polynomial of M_d is (x - m_d)(x - m_s)(x - m_b) to 1e-50: eigenvalues m_d, m_s, m_b")
     print(f"python-flint, Arb precision {ctx.prec} bits")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 if __name__ == "__main__":

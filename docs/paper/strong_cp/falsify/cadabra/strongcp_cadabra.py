@@ -29,13 +29,29 @@ E2MB2 = r"(Ex1**2 + Ex2**2 + Ex3**2 - Bx1**2 - Bx2**2 - Bx3**2)"
 EDOTB = r"(Ex1 Bx1 + Ex2 Bx2 + Ex3 Bx3)"
 
 
-def check(ok: bool, label: str) -> None:
+def tally(ok: bool) -> str:
     if ok:
         PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def selftest() -> None:
+    """Unit test of the harness (silent): a false check is counted and reported as FAIL, and fails the run."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+
+
+def check(ok: bool, label: str) -> None:
+    print(tally(ok), label)
 
 
 def ex(s: str) -> Any:
@@ -47,6 +63,7 @@ def is_zero(e: Any) -> bool:
 
 
 def main() -> None:
+    selftest()
     cdb.Indices(ex(r"{\mu,\nu,\rho,\sigma,\alpha,\beta}"), ex(r"vector"))
     cdb.EpsilonTensor(ex(r"\epsilon^{\mu\nu\rho\sigma}"))
     cdb.Symmetric(ex(r"S_{\mu\nu}"))
@@ -101,7 +118,7 @@ def main() -> None:
     check(is_zero(alt), f"T7 Alt(F F)_0123 + E.B/3 = {alt}")
     print("Cadabra2 (python module) 2.4.5.4")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 if __name__ == "__main__":

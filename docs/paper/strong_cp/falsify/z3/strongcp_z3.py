@@ -31,13 +31,29 @@ PASSES: list[int] = [0]
 FAILS: list[int] = [0]
 
 
-def check(ok: bool, label: str) -> None:
+def tally(ok: bool) -> str:
     if ok:
         PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def selftest() -> None:
+    """Unit test of the harness (silent): a false check is counted and reported as FAIL, and fails the run."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+
+
+def check(ok: bool, label: str) -> None:
+    print(tally(ok), label)
 
 
 def B(x: object) -> z3.BoolRef:
@@ -95,6 +111,7 @@ def solutions(hyps: list[z3.BoolRef], xs: list[z3.ArithRef]) -> set[tuple[int, .
 
 
 def main() -> None:
+    selftest()
     # ---------------------------------------------------------------- Z1, Z2: G2 representations of dim 16 and 8
     a, b, c = ints("a b c")  # multiplicities of 1, 7, 14 (27 and larger do not fit)
     dom = [B(a >= 0), B(b >= 0), B(c >= 0)]
@@ -188,7 +205,7 @@ def main() -> None:
           conj([B(mr["g2"] > 6), B(mr["so9"] > 8), B(mr["f4"] > 16), B(mr["e6"] > 16), B(mr["so10"] > 8), B(mr["e7"] > 16), B(mr["g2"] <= 16)]))
     print(f"z3 {z3.get_version_string()}")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 def _perm_sign(idx: tuple[int, ...]) -> int:

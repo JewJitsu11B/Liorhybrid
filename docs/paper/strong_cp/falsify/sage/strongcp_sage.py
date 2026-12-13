@@ -29,13 +29,29 @@ PASSES: list[int] = [0]
 FAILS: list[int] = [0]
 
 
-def check(ok: bool, label: str) -> None:
+def tally(ok: bool) -> str:
     if ok:
         PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def selftest() -> None:
+    """Unit test of the harness (silent): a false check is counted and reported as FAIL, and fails the run."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+
+
+def check(ok: bool, label: str) -> None:
+    print(tally(ok), label)
 
 
 def ring(ct: str) -> Any:
@@ -71,6 +87,7 @@ def degrees(chi: Any) -> list[int]:
 
 
 def main() -> None:
+    selftest()
     types = ["G2", "F4", "E6", "E7", "E8"]
     nroots = [len(RootSystem(t).ambient_space().roots()) for t in types]
     ranks = [int(t[1]) for t in types]
@@ -155,7 +172,7 @@ def main() -> None:
     check([r[2] for r in res] == [False, True, False], f"S8 omega central: {[r[2] for r in res]} (only Cl(1,8), odd dimension)")
     print(f"SageMath {version}")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 if __name__ == "__main__":

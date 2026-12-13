@@ -1,1 +1,4 @@
 *.blg
+.mypy_cache/
+.hypothesis/
+__pycache__/

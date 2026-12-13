@@ -9,7 +9,7 @@
 \usepackage{cite}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
   pdftitle={Strong CP as a Property of the Algebraic Medium},pdfauthor={Sam Leizerman},
-  pdfkeywords={Lean 4 v4.35.0, Mathlib v4.35.0, Python 3.13.18, SymPy 1.14.0, NumPy 2.5.3, mpmath 1.3.0, PDG API 2026.0, strong CP, exceptional Lie algebras, Clifford algebras}]{hyperref}
+  pdfkeywords={mypy 2.3.1, Pyright 1.1.414, beartype 0.23.1, jaxtyping 0.3.11, SymPy 1.14.0, Lean 4 v4.35.0, Mathlib, PhysLean, Hypothesis 6.173.2, Z3 5.5.0, python-flint 0.9.0, SageMath 10.10, Cadabra2 2.4.5.4, Pint 0.26.2, CrossHair 0.0.118, mutmut 3.10.0, strong CP, exceptional Lie algebras, Clifford algebras}]{hyperref}
 
 \newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
@@ -64,20 +64,16 @@ values of the medium, $\tQCD=0$ and $\arg\det(M_uM_d)=0$, so $\tbar=0$, while th
 the CKM phase is untouched. From the same real forms, Weyl chirality assigns the characters and phases of the chain, $20\pi$ in total, and
 Bott periodicity and Majorana reality match the reality of each spinor to that of the rung's smallest
 representation. The mass-sector and colour statements are type-checked in Lean~4,
-the algebraic and numerical statements are checked by three scripts, and the premises are stated as premises.
+the algebraic and numerical statements are checked by three scripts and by the test battery below, and the premises are
+stated as premises.
 
 \smallskip
-\noindent\textbf{Verification tools.} Lean~4 v4.35.0; Mathlib v4.35.0 (commit \texttt{56a0058}); Python~3.13.18;
-SymPy~1.14.0; NumPy~2.5.3; mpmath~1.3.0; PDG Python API~2026.0 (data edition 2026); Crossref REST API (reference
-metadata); pdf\TeX~1.40.25 and Bib\TeX~0.99d (TeX Live 2023). Exact integer and rational arithmetic is used on root
-systems, Cartan matrices and Clifford algebras.
-
-\smallskip
-\noindent\textbf{Test battery.} (1) front matter; (2) section order; (3) definitions (D1); (4) notation and text
-layer (D2); (5) claim status and fidelity (D3, D4); (6) numbers re-derived (D5); (7) Lean re-run and axiom audit;
-(8) Python checks re-run; (9) three-person peer audit and final audit; (10) cross-references and numbering;
-(11) IEEE citations (\texttt{check\_refs}); (12) no process language, paths or model identifiers; (13) explainer
-boxes; (14) informal material confined.
+\noindent\textbf{Test battery.} (1) mypy~2.3.1; (2) Pyright~1.1.414; (3) beartype~0.23.1; (4) jaxtyping~0.3.11;
+(5) SymPy~1.14.0; (6) Lean~4 v4.35.0 with Mathlib (v4.35.0, commit \texttt{56a0058}) and PhysLean (Physlib, commit
+\texttt{8c87bdf}); (7) Hypothesis~6.173.2; (8) Z3~5.5.0; (9) python-flint~0.9.0 (FLINT/Arb~3.6.0); (10) SageMath~10.10;
+(11) Cadabra2~2.4.5.4; (12) Pint~0.26.2; (13) CrossHair~0.0.118; (14) mutmut~3.10.0. Also used: Python~3.13.18
+(3.12 for Cadabra2 and SageMath), NumPy~2.5.3, mpmath~1.3.0, PDG Python API~2026.0, Crossref REST API, pdf\TeX~1.40.25,
+Bib\TeX~0.99d.
 \end{abstract}
 
 \maketitle
@@ -136,7 +132,9 @@ type-checked Lean~4 theorem \cite{demoura2021lean4,mathlib2020} whose axioms are
 \texttt{file}] means exact symbolic or integer computation. [numerical: \texttt{file}] means floating-point or
 sampled evidence. [Premise] marks an assumption about the medium; premises are not derived. Remarks add no
 mathematical claim beyond what they cite. The three scripts are \texttt{strong\_cp\_checks.py} (checks A--F),
-\texttt{strong\_cp\_realforms.py} (checks R) and \texttt{strong\_cp\_windings.py} (checks W).
+\texttt{strong\_cp\_realforms.py} (checks R) and \texttt{strong\_cp\_windings.py} (checks W); the falsification and
+certification scripts under \texttt{falsify/} carry the check prefixes Z (Z3), H (Hypothesis), A and K (Arb), S
+(SageMath), T (Cadabra2) and U (Pint) (Appendix~\ref{app:formal}).
 
 \section{The chain and core definitions}\label{sec:defs}
 \subsection{Notation}
@@ -269,7 +267,7 @@ preserving each eigenspace, and $\Cl^{\mathrm{even}}(1,7)$ is irreducible over $
 together with the action of $\mathfrak{so}(8,8)$, makes $\mathfrak{so}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$ a Lie algebra
 of dimension $248$;
 (v) this Lie algebra is simple and isomorphic to $\mathfrak e_8^{(8)}$.
-\hfill{\small[Computation: \texttt{strong\_cp\_checks.py}, D1--D9, D12; numerical: D10]}
+\hfill{\small[Computation: \texttt{strong\_cp\_checks.py}, D1--D9, D12; \texttt{killing\_exact.py}, K1--K6]}
 \end{proposition}
 \begin{proof}
 (i)--(iv) are checks D1, D3, D5--D9; that quadratic products of anticommuting generators of $\Cl(8,8)$ span
@@ -284,7 +282,10 @@ algebra is simple. A real simple Lie algebra either has simple complexification 
 viewed as real, in which case its complex dimension is 124. No complex simple Lie algebra has dimension 124, and the
 only one of dimension 248 is $\mathfrak e_8^{\mathbb C}$: the dimensions $n^2-1$, $n(n-1)/2$, $n(2n+1)$ never equal 124 or
 248, and the exceptional ones are 14, 52, 78, 133, 248 (D12). So the complexification is $\mathfrak e_8^{\mathbb C}$. Its Killing form is
-nondegenerate with 120 negative and 128 positive eigenvalues [numerical: \texttt{strong\_cp\_checks.py}, D10], so a
+nondegenerate with 120 negative and 128 positive eigenvalues [Computation: \texttt{killing\_exact.py}, K5: the
+structure constants are exact rationals, the Killing form scaled by $64^2$ is an integer matrix, and the signs of its
+eigenvalues are counted exactly from its characteristic polynomial by Descartes' rule, which is exact because all
+roots are real; D10 is the floating-point cross-check], so a
 maximal compact subalgebra has dimension 120 and the real form is $\mathfrak e_8^{(8)}$
 \cite[App.~C]{knapp1996lie}. This agrees with the standard construction $\mathfrak e_8=\mathfrak{so}(16)\oplus\Delta^+_{16}$
 in the compact case \cite{baez2002octonions}.
@@ -629,7 +630,7 @@ Statement & Content & Status\\
 \midrule
 Prop.~\ref{prop:realforms} & real forms $F_4^{(-20)},E_6^{(-14)},E_7^{(-5)}$ forced & existence computed; exclusion proved\\
 Lemma~\ref{lem:split} & $\Cl(1,8)=\Cl(1,7)\oplus\Cl(1,7)$ & proved; computation\\
-Prop.~\ref{prop:spinor} & $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)\cong E_8^{(8)}$ & computation (Jacobi exact); Killing signature numerical\\
+Prop.~\ref{prop:spinor} & $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)\cong E_8^{(8)}$ & computation (Jacobi and Killing signature exact)\\
 Prop.~\ref{prop:noG2} & no $G_2$-equivariant placement & proved; index arithmetic computed\\
 Prop.~\ref{prop:windings} & characters and phases from Def.~\ref{def:character}; total $20\pi$ & computation\\
 Premises 1--5 & order, orientation, static readings, preservation & premise\\
@@ -667,7 +668,7 @@ Theorem~\ref{thm:gluon} instead removes the term at the rung where its coefficie
 \section{Conclusions and further work}\label{sec:concl}
 \emph{Proved:} the real forms of the chain (Proposition~\ref{prop:realforms}) and, from them and Definition~\ref{def:character},
 its characters and phases (Proposition~\ref{prop:windings}); the spinor realisation of $E_8^{(8)}$
-(Proposition~\ref{prop:spinor}, Killing signature numerically); the impossibility of a $G_2$-equivariant placement
+(Proposition~\ref{prop:spinor}); the impossibility of a $G_2$-equivariant placement
 (Proposition~\ref{prop:noG2}); Lemmas~\ref{lem:contractions}, \ref{lem:dual}, \ref{lem:colour} and~\ref{lem:ckm};
 Theorem~\ref{thm:mass}; Theorem~\ref{thm:gluon} from the premises.
 \emph{Assumed:} Premises~\ref{pr:read}--\ref{pr:preserve}, the definition of character and phase
@@ -715,9 +716,40 @@ File & Covers & Result\\
 \texttt{strong\_cp\_checks.py} & A1--A6, B1--B6, C1--C8, D1--D12, E1--E9, F1--F5; exact (sympy, fractions or integers): A, B, C4, C5, D9, D11, D12, E3, E5, F; the rest floating point & PASS 47 / FAIL 0\\
 \texttt{strong\_cp\_realforms.py} & R1--R11 enumerations (Prop.~\ref{prop:realforms}); R12--R19 arithmetic on cited facts; R20 conclusion & PASS 20 / FAIL 0\\
 \texttt{strong\_cp\_windings.py} & W1--W16 (Prop.~\ref{prop:windings}); exact (integers, fractions) & PASS 16 / FAIL 0\\
+\texttt{CalChecks/StrongCP/PhysLeanBridge.lean} & Lemmas~\ref{lem:contractions}, \ref{lem:ckm}: Pauli matrices, $\eta$, $\JCKM$ agree with PhysLean & 4 theorems, each printed; 0 warnings\\
 \bottomrule
 \end{tabularx}
 \caption{Formal and computational checks.}\label{tab:checks}
+\end{table}
+
+\noindent\textbf{Test battery.} Every script and proof was run through the fourteen tools of the abstract wherever
+they apply; Table~\ref{tab:battery} records what each tool covered and its result. The Z3, Hypothesis, Arb, SageMath,
+Cadabra2 and Pint scripts are in \texttt{falsify/}; each prints \texttt{PASS}/\texttt{FAIL} counts and passes the first
+four tools like the other scripts.
+
+\begin{table}[ht]
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}X>{\raggedright\arraybackslash}p{0.22\linewidth}@{}}
+\toprule
+Tool & Applied to & Result\\
+\midrule
+mypy & all 10 Python scripts & 0 errors\\
+Pyright & all 10 Python scripts & 0 errors\\
+beartype & all 10 scripts, every function annotated, run through \texttt{tools/bt\_run.py}; output byte-identical to the untyped baseline & all pass; caught 4 wrong annotations, all fixed\\
+jaxtyping & every NumPy array argument and return (shapes, dtypes) & enforced through beartype\\
+SymPy & exact identities: A, B, C4, C5, E6, F; Hypothesis H1--H7 & exact\\
+Lean~4 + Mathlib + PhysLean & Table~\ref{tab:checks}; PhysLean bridge for the Pauli matrices, the Minkowski metric and the Jarlskog invariant; no PhysLean counterpart for $\varepsilon$, $G_2$, the real forms or $\Cl(1,7)$ & 144 theorems, axioms standard\\
+Z3 & Prop.~\ref{prop:noG2} (G$_2$ representations of dimension 16 and 8, index equation), Prop.~\ref{prop:spinor}(v) (no simple algebra of dimension 124; bound $n\le400$ with monotonicity), Lemma~\ref{lem:dual} ($\dim\mathrm{Alt}^4=1$; $g$-contractions vanish), Def.~\ref{def:character} and Prop.~\ref{prop:windings} (unique assignment, $20\pi$), Bott table, Prop.~\ref{prop:realforms} exclusion inequalities & PASS 17 / FAIL 0 (Z1--Z9)\\
+Hypothesis & Lemmas~\ref{lem:contractions}, \ref{lem:dual}, \ref{lem:ckm}, Theorem~\ref{thm:mass}, Remark~\ref{rem:rotation}, App.~\ref{app:bundles}; exact rational inputs, exactly unitary $V$ (Cayley transform), 60 examples each & PASS 7 / FAIL 0 (H1--H7); no counterexample\\
+python-flint / Arb & every printed floating-point value: App.~\ref{app:sheet} ($D_{\mathrm{IR}}$, $\alpha^{-1}$, distances, $m_H$), Example~\ref{ex:data} (all entries of $M_d$, $\JCKM$, $\det[M_u,M_d]$, $\arg\det$, eigenvalues); exact Killing signature of Prop.~\ref{prop:spinor} & PASS 10 / FAIL 0 (A1--A8); PASS 7 / FAIL 0 (K1--K6)\\
+SageMath & root counts, dimensions, minimal representations, Frobenius--Schur indicators, all branchings of Prop.~\ref{prop:windings} and App.~\ref{app:chain}, spinor reality, $G_2$ representations and index ratio, $\Cl(1,7),\Cl(1,8),\Cl(1,9)$ & PASS 20 / FAIL 0 (S1--S8)\\
+Cadabra2 & Lemma~\ref{lem:dual} ($\varepsilon$ and totally antisymmetric tensors against symmetric $g$, canonicaliser); Lemma~\ref{lem:contractions} (both contractions, both $\varepsilon$ conventions, $\mathrm{Alt}(FF)$) & PASS 7 / FAIL 0 (T1--T7)\\
+Pint & Theorem~\ref{thm:mass}, Lemma~\ref{lem:ckm}, Example~\ref{ex:data} (GeV, GeV$^6$), App.~\ref{app:sheet} (dimensionless), $m_H$, App.~\ref{app:bundles} (flux) & PASS 6 / FAIL 0 (U1--U6); finding: unit of the $m_H$ constant, now stated\\
+CrossHair & contracts on \texttt{cl0}, \texttt{spin\_reality}, \texttt{admissible}, \texttt{su2}, \texttt{u1}, \texttt{ip}, \texttt{split} (windings); \texttt{blade\_mul}, \texttt{anti} (checks) & CROSSHAIR_RESULT\\
+mutmut & mutmut's operators on the whole module of every script (module-level code included), \texttt{tools/mutate.py} & MUTMUT_RESULT\\
+\bottomrule
+\end{tabularx}
+\caption{The test battery.}\label{tab:battery}
 \end{table}
 
 \noindent\textbf{Lean $\leftrightarrow$ text.} Lean indices are 0-based: \texttt{Fin 3} index $0,1,2$ is text index
@@ -801,12 +833,14 @@ inequivalent irreducible real modules, each of dimension 16. The volume element 
 $+1$ in $\Cl(1,8)$ and $\Cl(1,9)$ (checks E7--E9, with explicit real matrices). Branchings: $248=(133,1)+(1,3)+(56,2)$
 under $E_7\times SU(2)$, $248=120+128$ under $\mathrm{Spin}(16)$, $133=(66,1)+(1,3)+(32,2)$ under
 $\mathrm{Spin}(12)\times SU(2)$ and $133=78+1+27+\overline{27}$ under $E_6\times U(1)$ agree with the root counts of
-$E_8$ computed in E5, the irreducibility of the pieces being taken from \cite{slansky1981group}; $78=52+26$ under $F_4$ and $52=(14,1)+(7,5)+(1,3)$ under the maximal $G_2\times SU(2)\subset F_4$ are
-taken from \cite{slansky1981group}.
+$E_8$ computed in E5, and their decompositions into irreducibles agree with \cite{slansky1981group} and are recomputed
+with SageMath (S4, S6); $78=52+26$ under $F_4$ and $52=(14,1)+(7,5)+(1,3)$ under the maximal $G_2\times SU(2)\subset F_4$
+are taken from \cite{slansky1981group} and recomputed with SageMath (S6).
 
-\emph{The Higgs coset.} $\dim E_7-\dim E_6=55$. The reading $m_H=v\cdot\frac{28}{55}-\frac{14\sqrt2}{100}$, with
+\emph{The Higgs coset.} $\dim E_7-\dim E_6=55$. The reading $m_H=v\cdot\frac{28}{55}-\frac{14\sqrt2}{100}\,\mathrm{GeV}$, with
 $28=\frac12\cdot56$, $14=\dim G_2$ and $100=(3+7)^2$, gives $125.150$\,GeV for $v=246.22$\,GeV \computed{E4},
-against $125.13\pm0.11$\,GeV \cite{pdg2026review}.
+against $125.13\pm0.11$\,GeV \cite{pdg2026review}. The second term is a number of GeV, not a multiple of $v$, so the
+reading depends on the choice of unit (Pint check U5).
 
 \section{Fibre bundles, connections and holonomy}\label{app:bundles}
 \emph{Background for a companion note; not used in Sections~\ref{sec:intro}--\ref{sec:concl}.} Everything here is

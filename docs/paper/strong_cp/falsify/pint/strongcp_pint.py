@@ -20,6 +20,7 @@ import sys
 import numpy as np
 import pint
 from jaxtyping import Complex
+from collections.abc import Callable
 
 UR = pint.UnitRegistry()
 Qty = pint.Quantity
@@ -36,13 +37,40 @@ FAILS: list[int] = [0]
 CMat = Complex[np.ndarray, "3 3"]
 
 
-def check(ok: bool | np.bool_, label: str) -> None:
+def tally(ok: bool | np.bool_) -> str:
     if ok:
         PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def check(ok: bool | np.bool_, label: str) -> None:
+    print(tally(ok), label)
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def rejects(f: Callable[[], object]) -> bool:
+    """True iff evaluating f raises a Pint DimensionalityError."""
+    try:
+        f()
+    except pint.DimensionalityError:
+        return True
+    return False
+
+
+def selftest() -> None:
+    """Unit tests of the harness and of rejects() (silent)."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+    g = Q(1.0, "GeV")
+    assert rejects(lambda: g - 1.0) and not rejects(lambda: g - Q(1.0, "MeV")) and not rejects(lambda: g / 2)
 
 
 def ckm(s12: float, s23: float, s13: float, d: float) -> CMat:
@@ -54,6 +82,7 @@ def ckm(s12: float, s23: float, s13: float, d: float) -> CMat:
 
 
 def main() -> None:
+    selftest()
     mu, md, ms = Q(2.16, "MeV"), Q(4.70, "MeV"), Q(92.9, "MeV")
     mc, mb, mt = Q(1.2729, "GeV"), Q(4.186, "GeV"), Q(172.60, "GeV")
     up = [x.to("GeV") for x in (mu, mc, mt)]
@@ -82,13 +111,12 @@ def main() -> None:
     aZ: Qty = Q(128, "dimensionless") - Q(1 / 14, "dimensionless") - Q(1 / 14000, "dimensionless")
     z0: Qty = (a0 - Q(137.035999177, "dimensionless")) / Q(21e-9, "dimensionless")
     zZ: Qty = (aZ - Q(127.930, "dimensionless")) / Q(0.008, "dimensionless")
-    check(all(x.dimensionless for x in (a0, aZ, z0, zZ)), "U4 alpha^-1 readings and their distances are dimensionless")
+    check(all(x.dimensionless for x in (a0, aZ, z0, zZ))
+          and abs(a0.magnitude - 137.035999177945) < 1e-11 and abs(aZ.magnitude - 127.9285) < 1e-11
+          and round(z0.magnitude, 3) == 0.045 and abs(zZ.magnitude + 0.1875) < 1e-9,
+          "U4 alpha^-1 readings and their distances are dimensionless; values 137.035999177945, 127.9285, 0.045, -0.1875")
     v = Q(246.22, "GeV")
-    rejected = False
-    try:
-        _ = v * 28 / 55 - 14 * math.sqrt(2) / 100
-    except pint.DimensionalityError:
-        rejected = True
+    rejected = rejects(lambda: v * 28 / 55 - 14 * math.sqrt(2) / 100)
     mH: Qty = v * 28 / 55 - Q(14 * math.sqrt(2) / 100, "GeV")
     check(rejected and mH.dimensionality == UR.GeV.dimensionality and abs(mH.to("GeV").magnitude - 125.150) < 5e-4,
           f"U5 m_H: a bare 14 sqrt2/100 subtracted from v 28/55 is rejected; with GeV, m_H = {mH.to('GeV'):.3f}")
@@ -99,7 +127,7 @@ def main() -> None:
           "U6 flux tube: A has units Wb/m; the loop integral over r = R is Phi")
     print(f"pint {pint.__version__}")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 if __name__ == "__main__":

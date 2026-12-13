@@ -24,9 +24,37 @@ TOT: dict[str, int] = {"PASS": 0, "FAIL": 0}
 NID: list[int] = [0]
 
 
+def verdict(ok: bool) -> str:
+    """pre: True
+    post: __return__ == ("PASS" if ok else "FAIL")
+    """
+    return "PASS" if ok else "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+assert (verdict(True), verdict(False), exit_code(0), exit_code(1), exit_code(3)) == ("PASS", "FAIL", 0, 1, 1)  # harness self-test
+
+
 def chk(name: str, ok: bool, note: str = "") -> None:
-    NID[0] += 1; TOT["PASS" if ok else "FAIL"] += 1
-    print(f"{'PASS' if ok else 'FAIL'} W{NID[0]} {name}" + (f"  [{note}]" if note else ""))
+    v = verdict(ok); NID[0] += 1; TOT[v] += 1
+    print(f"{v} W{NID[0]} {name}" + (f"  [{note}]" if note else ""))
+
+
+def reflect(a: Root, b: Root) -> Root:
+    """s_b(a) = a - 2 (a,b)/(b,b) b, in doubled coordinates (exact integers)"""
+    num = 2 * sum(x * y for x, y in zip(a, b)); den = sum(y * y for y in b)
+    assert num % den == 0
+    return tuple(x - (num // den) * y for x, y in zip(a, b))
+
+
+def is_root_system(R: list[Root]) -> bool:
+    """distinct, nonzero, closed under negation and under every reflection s_b (b in R)"""
+    S = set(R)
+    return (len(S) == len(R) and all(any(a) for a in R) and all(tuple(-x for x in a) in S for a in R)
+            and all(reflect(a, b) in S for a in R for b in R))
 
 
 # ---------------------------------------------------------------- E8 roots, doubled coordinates (integers)
@@ -51,8 +79,10 @@ theta = (0, 0, 0, 0, 0, 0, 2, 2)          # e7 + e8
 r2 = (2, 0, 0, 0, 0, 0, -2, 0)            # e1 - e7, <r2, theta> = -1
 E7 = [a for a in E8 if ip(a, theta) == 0]
 E6 = [a for a in E7 if ip(a, r2) == 0]
-chk("root systems: |E8| = 240, |E7| = 126, |E6| = 72 (E6 = roots orthogonal to theta and r2)",
-    len(E8) == 240 and len(E7) == 126 and len(E6) == 72 and theta in E8 and r2 in E8 and ip(theta, r2) == -1)
+chk("root systems: |E8| = 240, |E7| = 126, |E6| = 72 (E6 = roots orthogonal to theta and r2); each closed under reflections",
+    len(E8) == 240 and len(E7) == 126 and len(E6) == 72 and theta in E8 and r2 in E8 and ip(theta, r2) == -1
+    and is_root_system(E8) and is_root_system(E7) and is_root_system(E6)
+    and all(sum(x * x for x in a) == 8 for a in E8))
 
 
 def split(R: list[Root]) -> tuple[list[Root], list[Root]]:
@@ -86,7 +116,9 @@ for i in range(4):
     for s in (2, -2):
         v = [0] * 4; v[i] = s; F4.append(tuple(v))
 for sg in itertools.product([1, -1], repeat=4): F4.append(sg)
-chk("F4: 48 roots", len(F4) == 48)
+chk("F4: 48 distinct roots, closed under reflections; 24 long (norm 2), 24 short (norm 1)",
+    len(F4) == 48 and is_root_system(F4)
+    and sorted(sum(x * x for x in a) for a in F4) == [4] * 24 + [8] * 24)
 
 @dataclass
 class Rung:
@@ -137,9 +169,12 @@ def su2(a: Root) -> int:
     return a[6] - a[7]
 
 
-e7ok = all(len({sum(1 for i in rungs["E7"].S if a[i] < 0) % 2 for a in rungs["E7"].p if su2(a) == s}) == 1
-           and len([a for a in rungs["E7"].p if su2(a) == s]) == 32 for s in (2, -2))
-chk("E7: p = (32,2): for each su(2) weight, 32 weights of one Spin(12) chirality (Weyl)", e7ok)
+k7 = split(E7)[0]
+e7ok = (all(su2(a) == 0 for a in k7 if set(i for i, x in enumerate(a) if x) <= set(rungs["E7"].S))
+        and {su2(a) for a in rungs["E7"].p} == {2, -2}
+        and all(len({sum(1 for i in rungs["E7"].S if a[i] < 0) % 2 for a in rungs["E7"].p if su2(a) == s}) == 1
+                and len([a for a in rungs["E7"].p if su2(a) == s]) == 32 for s in {su2(a) for a in rungs["E7"].p}))
+chk("E7: p = (32,2): su(2) commutes with so(12); for each su(2) weight, 32 weights of one Spin(12) chirality (Weyl)", e7ok)
 def u1(a: Root) -> int:   # a u(1) direction orthogonal to the so(10)
     """pre: len(a) == 8
     post: __return__ == -u1(tuple(-x for x in a))
@@ -147,10 +182,11 @@ def u1(a: Root) -> int:   # a u(1) direction orthogonal to the so(10)
     return a[0] + a[6] - a[7]
 
 
-e6ok = len({u1(a) for a in rungs["E6"].p}) == 2 and all(
+k6 = split(E6)[0]
+e6ok = all(u1(a) == 0 for a in k6) and len({u1(a) for a in rungs["E6"].p}) == 2 and all(
     len({sum(1 for i in rungs["E6"].S if a[i] < 0) % 2 for a in rungs["E6"].p if u1(a) == q}) == 1
     and len([a for a in rungs["E6"].p if u1(a) == q]) == 16 for q in {u1(a) for a in rungs["E6"].p})
-chk("E6: p = 16_q + 16bar_-q: each u(1) charge carries 16 weights of one Spin(10) chirality (Weyl)", e6ok)
+chk("E6: p = 16_q + 16bar_-q: u(1) centralises so(10); each u(1) charge carries 16 weights of one Spin(10) chirality (Weyl)", e6ok)
 chk("F4: p = 16 = the full spinor of Spin(9) (n odd: no chirality, both parities occur)",
     len(set(proj["F4"])) == 16 and par["F4"] == {0, 1})
 
@@ -178,9 +214,12 @@ def spin_reality(n: int) -> str:  # irreducible spinors of Spin(n) are modules o
 
 
 bott = {x: spin_reality(rungs[x].n) for x in ("F4", "E6", "E7", "E8")}
+# the standard table of spinor reality of Spin(n), n = 1..8 (Lawson-Michelsohn, Table I.4.3 / Thm I.5.12 read for Spin)
+BOTT_TABLE = ["real", "complex", "quaternionic", "quaternionic", "quaternionic", "complex", "real", "real"]
 chk("Bott: spinors of Spin(9), Spin(10), Spin(12), Spin(16) are real, complex, quaternionic, real (Majorana)",
-    [bott[x] for x in ("F4", "E6", "E7", "E8")] == ["real", "complex", "quaternionic", "real"],
-    "Cl(0,n-1) type by (n-1) mod 8")
+    [bott[x] for x in ("F4", "E6", "E7", "E8")] == ["real", "complex", "quaternionic", "real"]
+    and [spin_reality(m) for m in range(1, 17)] == BOTT_TABLE * 2,
+    "Cl(0,n-1) type by (n-1) mod 8; full clock n = 1..16 checked")
 
 
 # ---------------------------------------------------------------- Frobenius-Schur of the minimal representations
@@ -268,20 +307,29 @@ def sp_inv(A: list[list[int]]) -> list[list[Fr]]:
 
 
 minimal: dict[str, tuple[int, str, int]] = {}
+fund: dict[str, list[int]] = {}
 for typ in ("G2", "F4", "E6", "E7", "E8"):
     A = cartan(typ); n = len(A)
     best: tuple[Fr, list[int]] | None = None
+    fd: list[int] = []
     for kk in range(n):
         lam = [int(i == kk) for i in range(n)]
         dm, _npos = weyl_dim(A, lam)
+        assert dm.denominator == 1
+        fd.append(int(dm))
         if best is None or dm < best[0]: best = (dm, lam)
+    fund[typ] = sorted(fd)
     assert best is not None
     npos = len(pos_roots(A))
     minimal[typ] = (int(best[0]), fs_type(A, best[1]), 2 * npos + n)
 chk("algebra dimensions from the Cartan matrices: 14, 52, 78, 133, 248",
     [minimal[t][2] for t in ("G2", "F4", "E6", "E7", "E8")] == [14, 52, 78, 133, 248])
+FUND = {"G2": [7, 14], "F4": [26, 52, 273, 1274], "E6": [27, 27, 78, 351, 351, 2925],
+        "E7": [56, 133, 912, 1539, 8645, 27664, 365750],
+        "E8": [248, 3875, 30380, 147250, 2450240, 6696000, 146325270, 6899079264]}
 chk("minimal representations (Weyl dimension formula): 7, 26, 27, 56, 248",
-    [minimal[t][0] for t in ("G2", "F4", "E6", "E7", "E8")] == [7, 26, 27, 56, 248])
+    [minimal[t][0] for t in ("G2", "F4", "E6", "E7", "E8")] == [7, 26, 27, 56, 248] and fund == FUND,
+    "all fundamental representations checked against the standard tables")
 chk("Frobenius-Schur: 7 real, 26 real, 27 complex, 56 quaternionic (pseudoreal), 248 real",
     [minimal[t][1] for t in ("G2", "F4", "E6", "E7", "E8")] == ["real", "real", "complex", "quaternionic", "real"])
 chk("joint constraint: the Bott reality of the spinor in p equals the reality of the rung's minimal representation",
@@ -317,11 +365,10 @@ chk("it is Hodge, tensor, spinor, spinor, spinor, spinor, Hodge: phases 1,2,4,4,
     got == ("Hodge", "tensor", "spinor", "spinor", "spinor", "spinor", "Hodge") and sum(phase[c] for c in got) == 20)
 for s_, c in zip(steps, got): print(f"     {s_:18s} {c:7s} {phase[c]} pi")
 
-print(f"\nPASS={TOT['PASS']} FAIL={TOT['FAIL']}")
-
 
 def main() -> None:
-    sys.exit(1 if TOT["FAIL"] else 0)
+    print(f"\nPASS={TOT['PASS']} FAIL={TOT['FAIL']}")
+    sys.exit(exit_code(TOT["FAIL"]))
 
 
 if __name__ == "__main__":

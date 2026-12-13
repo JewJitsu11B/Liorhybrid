@@ -32,13 +32,29 @@ PASSES: list[int] = [0]
 FAILS: list[int] = [0]
 
 
-def check(ok: bool, label: str) -> None:
+def tally(ok: bool) -> str:
     if ok:
         PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        return "PASS"
+    FAILS[0] += 1
+    return "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def selftest() -> None:
+    """Unit test of the harness (silent): a false check is counted and reported as FAIL, and fails the run."""
+    PASSES[0], FAILS[0] = 7, 5
+    assert tally(False) == "FAIL" and (PASSES[0], FAILS[0]) == (7, 6)
+    assert tally(True) == "PASS" and (PASSES[0], FAILS[0]) == (8, 6)
+    PASSES[0], FAILS[0] = 0, 0
+    assert (exit_code(0), exit_code(1), exit_code(3)) == (0, 1, 1)
+
+
+def check(ok: bool, label: str) -> None:
+    print(tally(ok), label)
 
 
 def blade_mul(a: int, b: int) -> tuple[int, int]:
@@ -142,6 +158,7 @@ def signature(K: IMat) -> tuple[int, int, int]:
 
 
 def main() -> None:
+    selftest()
     G = [lop(i) for i in range(N)] + [rop(i) for i in range(N)]
     ev = np.where(GRADE % 2 == 0)[0]
     n = len(ev)
@@ -190,7 +207,7 @@ def main() -> None:
     p2, n2, z2 = signature(Kso)
     check(z2 == 0 and (p2, n2) == (64, 56), f"K6 control, so(8,8) alone: {p2} positive, {n2} negative")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 if __name__ == "__main__":

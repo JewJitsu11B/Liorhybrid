@@ -34,9 +34,20 @@ mp.mp.dps = 40
 TOT: dict[str, int] = {"PASS": 0, "FAIL": 0}
 
 
+def verdict(ok: bool | np.bool_) -> str:
+    return "PASS" if ok else "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+assert (verdict(True), verdict(False), exit_code(0), exit_code(1), exit_code(3)) == ("PASS", "FAIL", 0, 1, 1)  # harness self-test
+
+
 def chk(cid: str, name: str, ok: bool | np.bool_, note: str = "") -> None:
-    TOT["PASS" if ok else "FAIL"] += 1
-    print(f"{'PASS' if ok else 'FAIL'} {cid} {name}" + (f"  [{note}]" if note else ""))
+    v = verdict(ok); TOT[v] += 1
+    print(f"{v} {cid} {name}" + (f"  [{note}]" if note else ""))
 
 
 # ======================================================================= B: Lemmas 4.1, 4.2
@@ -524,11 +535,11 @@ chk("F4", "two paths: N(J + e^{iD} J) = 4 cos^2(D/2) N(J)",
 chk("F5", "2x2: det scales by 16 cos^4(D/2), trace by 4 cos^2(D/2); ratio 2 sqrt(det)/tr invariant for cos(D/2) != 0",
     sp.simplify((4 * sp.cos(Dl / 2) ** 2) ** 2 - 16 * sp.cos(Dl / 2) ** 4) == 0)
 
-print(f"\nPASS={TOT['PASS']} FAIL={TOT['FAIL']}")
 
 
 def main() -> None:
-    sys.exit(1 if TOT["FAIL"] else 0)
+    print(f"\nPASS={TOT['PASS']} FAIL={TOT['FAIL']}")
+    sys.exit(exit_code(TOT["FAIL"]))
 
 
 if __name__ == "__main__":

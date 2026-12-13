@@ -18,10 +18,21 @@ FVec = Float[np.ndarray, "k"]
 IVec = Int[np.ndarray, "k"]
 R: dict[str, int] = {"PASS":0,"FAIL":0}
 _ID: list[int] = [0]; _DEFER: list[tuple[str, bool, str]] = []
+def verdict(ok: bool | np.bool_) -> str:
+    return "PASS" if ok else "FAIL"
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+assert (verdict(True), verdict(False), exit_code(0), exit_code(1), exit_code(3)) == ("PASS", "FAIL", 0, 1, 1)  # harness self-test
+
+
 def chk(n: str, ok: bool | np.bool_, note: str = "", defer: bool = False) -> None:
     if defer: _DEFER.append((n,bool(ok),note)); return
-    _ID[0]+=1; R["PASS" if ok else "FAIL"]+=1
-    print(("PASS " if ok else "FAIL ")+f"R{_ID[0]} "+n+(f"  [{note}]" if note else ""))
+    v = verdict(ok); _ID[0]+=1; R[v]+=1
+    print(v+" "+f"R{_ID[0]} "+n+(f"  [{note}]" if note else ""))
 def flush() -> None:
     for n,ok,note in _DEFER: chk(n,ok,note+("; " if note else "")+"arithmetic on cited facts")
     _DEFER.clear()
@@ -116,11 +127,11 @@ chk("E7(-25) (max compact e6+u(1)) and compact E7 cannot sit in E8(8) (e6, e7 ne
 _ID[0]=_ID[0]  # exclusions below are arithmetic on cited facts
 chk("hence the chain is G2(compact) c F4(-20) c E6(-14) c E7(-5) c E8(8), each inclusion realised above",
     ("E8(8)","E7(-5)","E6(-14)") in seen and ("E6(-14)","F4(-20)") in pairs, "with the exclusion argument of the text")
-print(f"\nPASS={R['PASS']} FAIL={R['FAIL']}")
 
 
 def main() -> None:
-    sys.exit(1 if R['FAIL'] else 0)
+    print(f"\nPASS={R['PASS']} FAIL={R['FAIL']}")
+    sys.exit(exit_code(R['FAIL']))
 
 
 if __name__ == "__main__":

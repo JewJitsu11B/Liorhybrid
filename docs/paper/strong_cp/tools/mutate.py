@@ -6,7 +6,12 @@ the same operators `mutmut run` uses, including module-level nodes), writes each
 script into a scratch directory, runs it, and classifies it:
 
   killed    exit status != 0 (a check FAILed, or the mutant crashed), or the run timed out
-  survived  exit status 0: every check still PASSes although the computation was changed
+  survived  exit status 0: every check still PASSes although the computation was changed. A survivor is
+            further split by comparing its standard output with the unmutated script's:
+              output  the printed text differs (a label, a printed value or a count changed; the paper cites the
+                      printed lines, so the mutant is caught by the byte-identical output rule)
+              silent  the printed text is byte-identical: the mutant is invisible, and must be killed by a stronger
+                      check or justified as equivalent
 
 Usage: python3 tools/mutate.py <script.py> [--python EXE] [--sample N] [--seed S] [--timeout SEC] [--jobs J]
        [--scratch DIR]
@@ -37,6 +42,7 @@ class Outcome:
     status: str        # killed / survived / timeout
     before: str
     after: str
+    stdout: str = ""
 
 
 def render(module: cst.Module, original: cst.CSTNode, mutated: cst.CSTNode) -> str:
@@ -48,7 +54,7 @@ def render(module: cst.Module, original: cst.CSTNode, mutated: cst.CSTNode) -> s
 def run_one(idx: int, code: str, line: int, before: str, script: str, src_dir: str, scratch: str, python: str,
             timeout: int) -> Outcome:
     d = os.path.join(scratch, f"m{idx}")
-    shutil.copytree(src_dir, d, ignore=shutil.ignore_patterns("mutants", "__pycache__", "*.pdf", "*.aux", "*.log"))
+    shutil.copytree(src_dir, d, ignore=shutil.ignore_patterns("mutants", "__pycache__", ".mypy_cache", ".hypothesis", ".git", "*.pdf", "*.aux", "*.log"))
     target = os.path.join(d, os.path.basename(script))
     with open(target, "w", encoding="utf-8") as fh:
         fh.write(code)
@@ -56,10 +62,11 @@ def run_one(idx: int, code: str, line: int, before: str, script: str, src_dir: s
     try:
         r = subprocess.run([python, os.path.basename(script)], cwd=d, capture_output=True, text=True, timeout=timeout)
         status = "survived" if r.returncode == 0 else "killed"
+        out = r.stdout
     except subprocess.TimeoutExpired:
-        status = "timeout"
+        status = "timeout"; out = ""
     shutil.rmtree(d, ignore_errors=True)
-    return Outcome(idx, line, status, before.strip(), after.strip())
+    return Outcome(idx, line, status, before.strip(), after.strip(), out)
 
 
 def main() -> None:
@@ -96,8 +103,10 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         outs = list(ex.map(lambda j: run_one(j[0], j[1], j[2], j[3], script, src_dir, scratch, a.python, a.timeout), jobs))
     surv = [o for o in outs if o.status == "survived"]
+    silent = [o for o in surv if o.stdout == base.stdout]
     for o in surv:
-        print(f"SURVIVED #{o.idx} line {o.line}\n   - {o.before}\n   + {o.after}")
+        kind = "silent" if o.stdout == base.stdout else "output"
+        print(f"SURVIVED [{kind}] #{o.idx} line {o.line}\n   - {o.before}\n   + {o.after}")
     k = sum(1 for o in outs if o.status == "killed")
     t = sum(1 for o in outs if o.status == "timeout")
     n = len(outs)
@@ -105,6 +114,9 @@ def main() -> None:
     print(f"{os.path.basename(script)}: of {len(mutations)} mutants tested {n}"
           + (f" (seeded sample, seed {a.seed})" if a.sample and a.sample < len(mutations) else " (all)"))
     print(f"MUTANTS {n} KILLED {k} SURVIVED {len(surv)} TIMEOUT {t} SCORE {score:.1f}%")
+    so = 100.0 * (n - len(silent)) / n if n else 100.0
+    print(f"SURVIVORS: OUTPUT {len(surv) - len(silent)} SILENT {len(silent)}"
+          f"  (score counting output changes as caught: {so:.1f}%)")
 
 
 if __name__ == "__main__":
