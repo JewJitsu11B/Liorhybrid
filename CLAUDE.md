@@ -44,6 +44,9 @@ Author block: Sam Leizerman · LIOR Research Initiative · samleizerman@outlook.
 - Install: `pip install z3-solver hypothesis python-flint mutmut`; SageMath via Miniforge +
   `mamba create -n sage -c conda-forge sage python=3.12`; run with `PATH=/opt/miniforge/envs/sage/bin:$PATH sage <script>.py`
   (GAP is not found otherwise).
+- Run every tool of both tables on every paper without being asked. Install it if it is missing. A tool counts as
+  "not applicable" only after the paper has been searched for its trigger and none was found; record the reason. A tool
+  that was not run is never reported as not applicable, and is never listed as a verification.
 - Scripts go in `<paper>/falsify/<tool>/`, print PASS/FAIL, and pass the standard salvo. Run mutmut on a scratch copy.
 - Tags: Z3 on a named finite bound and Arb certified enclosures may support Computation; Hypothesis and high-precision
   floats only numerical; Lean remains the authority for Lean tags. A disagreement between implementations is blocking.
