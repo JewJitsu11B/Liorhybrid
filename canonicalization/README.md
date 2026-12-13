@@ -52,6 +52,8 @@ python python/check_entanglement.py
 | `check_radius.py` | T4-T7: the relation solved for the radius, `|x|^2 = (tr X)^2/4 - det X = -(1/8) kappa(iX, iX)`; rank one, where the Born and Killing readouts coincide; conjugation keeps all three readouts; congruence keeps only the determinant, a boost trading trace for Killing form, while SU(2) keeps all three. Each in matrix form and in Cl(3,0) without matrices. Sympy only |
 | `threeway/` | Eight independent tests of that relation: exact, 50-digit numeric, mutation, pure-Python rational, step-by-step and symmetry arguments |
 | `check_biquaternion.py` | Q1-Q9: biquaternions, complex 2x2 matrices and Cl(3,0) built independently and compared: the three are one algebra; the involutions, norm, trace, units and grades correspond |
+| `check_closure_mn.py` | M1-M10 at n = 2, 3, 4, 55 of 55: the closure `J J†` in M_n(C). Naturality, `det = |det J|^2`, Hermitian split, Killing form of gl(n), `e2 = (n-1)/(2n)(tr X)^2 + kappa(iX0,iX0)/(4n)`, `e2 = det` only at n = 2, `e2` Lorentzian of signature (1, n^2-1), closures in its future cone (a proper subcone for n >= 3), partial trace, I- and G-concurrence separating at n >= 3, SL(n) congruence fixing det but not `e2` for n >= 3 |
+| `check_closure_poster.py` | P1-P12, 12 of 12: enlargements `J (+) 0` (non-unital; keeps tr and `e2`, kills det), `J (x) 1` (tr x m, det^m), `J (x) K` (product carrier), direct-sum `e2` cross term, Born weights of the basis `{1, i lambda_a}` (unequal unless `e0 = sqrt(2/n) 1`), and the image of the component law `Z = A e^{-H/tau} + (1-A) e^{iS/hbar}` |
 | `check_entanglement.py` | E1-E9: Schmidt weights and concurrence of one carrier, in matrix form and in Cl(3,0) without matrices: closure as partial trace, eigenvalues `(1 +- v)/2`, `C = 2|det J|/tr = sqrt(1 - v^2)`, purity `= 1 - C^2/2`, invariance under unitaries, boosts adding rapidities, product carriers |
 
 ## Lean files
@@ -72,6 +74,7 @@ python python/check_entanglement.py
 | `CliffordPhyslib.lean` | PhysLean's own Cl(3,0) (`PauliMatrix.ofCliffordAlgebra`): same quadratic form, same map to the Pauli matrices |
 | `Biquaternion.lean` | 29 theorems. `C (x) H = H[C] = M2(C) = Cl(3,0)` as algebra isomorphisms; the map `H[C] -> M2(C)` is the carrier itself. Quaternion conjugate is adjugate is Clifford conjugate; coefficient conjugate is grade involution; both together are dagger and reversion; quaternion norm is det is `N`; `i, j, k` are the unit bivectors; the complex unit is the pseudoscalar; which coefficient part lands in which grade |
 | `Naturality.lean` | 11 theorems. The commuting squares in Mathlib's category-theory types: the closure `c(J) = J J†` as a `NatTrans` between `GL(2,C)`-sets (`closureNat`) and as a morphism in `Action (Type) GL(2,C)` (`closureAction`); trace, det and the Killing quadratic as `NatTrans` into the constant functor, for `U(2)`, `SL(2,C)` and `GL(2,C)` under Ad |
+| `ClosureMn.lean` | 35 theorems, general n (any finite index type) unless stated. Naturality and gauge of `c(J) = J J†`; `det c(J) = det J conj(det J)`; Mathlib's `killingForm` on gl(n,C) equals `2n tr(AB) - 2 trA trB` (`toMatrix_ad`, `killing_eq_kappa`); the `e2` readout relation (`e2_readout`); `e2 = det` at n = 2 and not at n = 3; `e2` positive on 1, orthogonal to traceless, negative on traceless Hermitian; every closure in the closed future cone of `e2` (`clo_future`); the n = 3 null and timelike non-semidefinite matrices; direct sums, the non-unital embedding `J (+) 0`, Kronecker products, `J (x) 1`; the component law reaches exactly the closed unit disk for `A in [0,1]` and all of C for real `A` (`law_bound`, `law_unit_disk`, `law_surj`). Ends with its own `#print axioms` lines |
 | `Entanglement.lean` | 13 theorems. The carrier as a vector in `C^2 (x) C^2`: the closure is the partial trace over the column factor; the eigenvalues of the normalized closure are the Schmidt weights `(1 +- v)/2`; concurrence `C = 2 sqrt(p+ p-)`; purity `= 1 - C^2/2`; unitaries on either factor fix `C`; `C = |det J| / t`; a boost along the axis adds rapidities; the closure of a product carrier is the product of closures; the same in `Cl(3,0)`. Builds on `conc_sq`, `conc_eq_sqrt`, `conc_sech`, `schmidt_weights` of `SchrodingerEdge.lean` |
 
 ## Conventions the Clifford checks pin down
@@ -190,3 +193,15 @@ origin identified; it is not derived.
 Not proved: the symbol formula itself; the retarded Green function and the descent to 3+1; the
 Bessel resummations; the lattice limit of the checkerboard; the near-2 theorem; the step from one
 Fourier mode to L2. All of these are checked symbolically or numerically only.
+
+## Errata: the component law (December 2026)
+
+Two statements made while checking the M_n(C) poster were wrong and were corrected by the checks
+before anything was published:
+
+1. "With only `A + B = 1`, `A < 0` reaches every `|z| > 1`." False as stated. The parameter that
+   reaches `z` is `A = (1 - |z|^2) / (2 (1 - Re z))`; for `|z| > 1` it is negative when `Re z < 1`
+   and greater than 1 (so `B < 0`) when `Re z > 1`. Correct: points with `|z| > 1` need `A` outside
+   `[0, 1]`. (`check_closure_poster.py` P11 first failed on exactly this.)
+2. "`H = 0` reaches every `z`." False on the line `Re z = 1`, `z != 1`, where `|z - A|^2 - (1 - A)^2 = y^2 > 0`
+   for every real `A`. There `e^{-H/tau} = 1/2`, `A = -t` with `(3/4) t^2 + t = y^2` works (`law_surj`, P12).
