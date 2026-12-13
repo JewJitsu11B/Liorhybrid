@@ -56,13 +56,14 @@ ORCID: \href{https://orcid.org/0009-0000-0133-2291}{0009-0000-0133-2291}}
 Let the medium be the ordered chain $G_2\subset F_4\subset E_6\subset E_7\subset E_8$, continued through
 $E_8\times E_8$ and the real Clifford algebras $\Cl(1,8)\subset\Cl(1,9)$, with each $E_8$ realised on one summand
 $\Cl(1,7)$ of $\Cl(1,8)$ and $G_2=\operatorname{Aut}(\Oct)$ compact. A constant is \emph{read} at a rung when it is fixed by the structures
-present there, and the strong CP parameter is $\tbar=\tQCD+\arg\det(M_uM_d)$. We prove that the real forms of
-the chain are forced, $G_2\subset F_4^{(-20)}\subset E_6^{(-14)}\subset E_7^{(-5)}\subset E_8^{(8)}$, and that
+present there, and the strong CP parameter is $\tbar=\tQCD+\arg\det(M_uM_d)$. We prove that, with $E_8^{(8)}$ at
+the top, the real forms of the chain are forced, $G_2\subset F_4^{(-20)}\subset E_6^{(-14)}\subset E_7^{(-5)}\subset E_8^{(8)}$, and that
 $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$, with the second summand a real Weyl spinor of $\Cl(8,8)$ acting
 on $\Cl(1,7)$, is a Lie algebra isomorphic to $E_8^{(8)}$; that the $\theta$-term is the dual contraction; that, under five stated premises on the order and
 values of the medium, $\tQCD=0$ and $\arg\det(M_uM_d)=0$, so $\tbar=0$, while the commutator invariant carrying
-the CKM phase is untouched. The characters and phases of the chain, $20\pi$ in total, are forced by the same real forms through Bott
-periodicity, Weyl chirality and Majorana reality. The mass-sector and colour statements are type-checked in Lean~4,
+the CKM phase is untouched. From the same real forms, Weyl chirality assigns the characters and phases of the chain, $20\pi$ in total, and
+Bott periodicity and Majorana reality match the reality of each spinor to that of the rung's smallest
+representation. The mass-sector and colour statements are type-checked in Lean~4,
 the algebraic and numerical statements are checked by three scripts, and the premises are stated as premises.
 
 \smallskip
@@ -108,8 +109,8 @@ view is taken as given here and enters only through the premises of Section~\ref
   real forms are forced, and Proposition~\ref{prop:spinor} realises $E_8^{(8)}$ on $\Cl(1,7)$ as
   $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$, with the second summand a real Weyl spinor.
   Proposition~\ref{prop:noG2} shows that no $G_2$-equivariant placement of $\mathfrak e_8$ in $\Cl(1,7)$ exists.
-  Proposition~\ref{prop:windings} derives the phases of the chain, $20\pi$ in total, from the same real forms by
-  Bott periodicity, Weyl chirality and Majorana reality.
+  Proposition~\ref{prop:windings} assigns the phases of the chain, $20\pi$ in total, from the same real forms by
+  Weyl chirality, and matches the Bott and Majorana reality of each spinor to the rung's smallest representation.
 \item Lemmas~\ref{lem:contractions} and~\ref{lem:dual} identify the $\theta$-term as the dual contraction, which
   differs from the metric contraction only in its spacetime factor; Lemma~\ref{lem:colour} gives the colour algebra
   at $G_2$.
@@ -375,31 +376,35 @@ $\Cl(1,8)\to\Cl(1,9)$ & $1\pi$ & Hodge & the closing step; four-dimensional orie
 Total & $20\pi$ & & \\
 \bottomrule
 \end{tabularx}
-\caption{Order in which structures become available. The characters and phases are forced by
-Proposition~\ref{prop:windings}.}\label{tab:order}
+\caption{Order in which structures become available. The characters and phases are assigned by
+Definition~\ref{def:character} and Proposition~\ref{prop:windings}.}\label{tab:order}
 \end{table}
 
 \begin{definition}[Character and phase of a step]\label{def:character}
 A step of the chain is labelled by the rung $X$ that initiates it. Its \emph{character} is: \emph{Hodge} if the step
-supplies an orientation (the step initiated at $G_2$, where $\varphi$ orients $\ImO$, and the closing step
-$\Cl(1,8)\to\Cl(1,9)$, which supplies $\omega$ and $\varepsilon$); otherwise \emph{spinor} if the noncompact part
-$\mathfrak p$ of the real form of $X$ (for $E_8\times E_8$, of each factor) is a Weyl spinor of its maximal compact
-subalgebra, and \emph{tensor} if it is not. The \emph{phase} of a step is $\pi$, $2\pi$ or $4\pi$ for the characters
-Hodge, tensor, spinor: an orientation is a sign $e^{i\pi}=-1$, a tensor returns to itself after a rotation by $2\pi$,
-and a spinor only after $4\pi$, since $\mathrm{Spin}(n)\to SO(n)$ is a double cover and the rotation by $2\pi$ acts on
-spinors as $-1$ \cite[Ch.~I]{lawson1989spin}. The tensor and spinor periods are standard; the identification of the
-orientation sign with the phase $\pi$ is the one used here.
+is one of the two orientation steps: the step initiated at $G_2$, where $\varphi$ orients $\ImO$, and the closing step
+$\Cl(1,8)\to\Cl(1,9)$, which supplies $\varepsilon$ on four dimensions (this is a list, fixed here; the volume elements of
+$\Cl(1,7)$ and $\Cl(1,8)$ are not counted as orientation steps). Otherwise it is \emph{spinor} if the noncompact part
+$\mathfrak p$ of the real form of $X$ (for $E_8\times E_8$, the real form $E_8^{(8)}\times E_8^{(8)}$, factor by factor)
+contains a Weyl (chiral) spinor of the $\mathfrak{so}(n)$ factor of its maximal compact subalgebra, and \emph{tensor}
+if it does not. The \emph{phase} of a step is $\pi$, $2\pi$ or $4\pi$ for the characters Hodge, tensor, spinor. A
+tensor returns to itself after a rotation by $2\pi$ and a spinor only after $4\pi$, since $\mathrm{Spin}(n)\to SO(n)$ is a
+double cover and the rotation by $2\pi$ acts on spinors as $-1$ \cite[Ch.~I]{lawson1989spin}; these periods are
+standard. Two choices are made here: the orientation sign $e^{i\pi}=-1$ is given the phase $\pi$, and the spinor
+character requires chirality, so a non-chiral spinor (the $\mathbf{16}$ of $\mathrm{Spin}(9)$ at $F_4$, on which the
+rotation by $2\pi$ also acts as $-1$) is counted as tensor. With the period alone as criterion, the step initiated at
+$F_4$ would be $4\pi$ and the total $22\pi$ (Question~\ref{q:f4}).
 \end{definition}
 
-\begin{proposition}[The windings are forced]\label{prop:windings}
-On the chain of Proposition~\ref{prop:realforms}, Definition~\ref{def:character} gives exactly one assignment of
-characters, the one in Table~\ref{tab:order}, with phases $1\pi,2\pi,4\pi,4\pi,4\pi,4\pi,1\pi$ and total $20\pi$.
+\begin{proposition}[The windings from the real forms]\label{prop:windings}
+On the chain of Proposition~\ref{prop:realforms}, Definition~\ref{def:character} assigns the characters of
+Table~\ref{tab:order}, with phases $1\pi,2\pi,4\pi,4\pi,4\pi,4\pi,1\pi$ and total $20\pi$.
 Moreover, at each rung $F_4,E_6,E_7,E_8$ the reality of the spinor in $\mathfrak p$ given by Bott periodicity equals
 the reality of the rung's smallest representation: real, complex, quaternionic, real.
 \computed{strong\_cp\_windings.py, W1--W16}
 \end{proposition}
 \begin{proof}
-The maximal compact subalgebras of the forced real forms are $\mathfrak{so}(9)$, $\mathfrak{so}(10)\oplus\mathfrak u(1)$,
+The maximal compact subalgebras of the real forms of Proposition~\ref{prop:realforms} are $\mathfrak{so}(9)$, $\mathfrak{so}(10)\oplus\mathfrak u(1)$,
 $\mathfrak{so}(12)\oplus\mathfrak{su}(2)$, $\mathfrak{so}(16)$, and the noncompact parts are, as representations of
 them, the spinor $\mathbf{16}$ of $\mathrm{Spin}(9)$, $\mathbf{16}_q\oplus\overline{\mathbf{16}}_{-q}$ of
 $\mathrm{Spin}(10)\times U(1)$, $(\mathbf{32},\mathbf2)$ of $\mathrm{Spin}(12)\times SU(2)$ and $\mathbf{128}$ of
@@ -408,21 +413,24 @@ $\mathrm{Spin}(10)$, $\mathrm{Spin}(12)$, $\mathrm{Spin}(16)$ has one chirality,
 contains both parities. A Weyl spinor exists only for even $n$ (Weyl), so the steps initiated at $E_6,E_7,E_8$ are
 spinor and the step initiated at $F_4$ is tensor; each factor of $E_8\times E_8$ carries its own real Weyl
 $\mathbf{128}$, so the step it initiates is spinor; the steps initiated at $G_2$ and $\Cl(1,8)$ are Hodge by
-definition. An enumeration of all $3^7$ assignments confirms that no other satisfies the definition (W15, W16).
+definition. Definition~\ref{def:character} decides each step separately, so the assignment is determined by it;
+W15 and W16 evaluate the definition on all $3^7$ candidate assignments as a consistency check.
 For the second statement, irreducible spinors of $\mathrm{Spin}(n)$ are modules over
 $\Cl^{\mathrm{even}}(0,n)\cong\Cl(0,n-1)$, whose type by $(n-1)\bmod 8$ (Bott) is real, complex, quaternionic, real
 for $n=9,10,12,16$ (Majorana for $n=16$) \cite[Ch.~I]{lawson1989spin}; the Frobenius--Schur types of the
 representations $\mathbf{26}$, $\mathbf{27}$, $\mathbf{56}$, $\mathbf{248}$, computed from the Cartan matrices through
-the longest Weyl element and $\langle\lambda,2\rho^\vee\rangle$, are the same (W10--W14).
+the longest Weyl element and $\langle\lambda,2\rho^\vee\rangle$, are the same (W10--W14). The agreement is checked case by
+case; in each case the spinor of $\mathfrak p$ occurs once in the smallest representation
+($\mathbf{26}\supset\mathbf{16}$, $\mathbf{27}\supset\mathbf{16}$, $\mathbf{56}\supset(\mathbf{32},\mathbf1)$,
+$\mathbf{248}\supset\mathbf{128}$), and for $E_8$ it is automatic, the adjoint representation being real.
 \end{proof}
 
 \begin{remark}
 The noncompact parts in this proof are the tangent spaces of the symmetric spaces $F_4^{(-20)}/\mathrm{Spin}(9)$ (the
 octonionic projective plane), $E_6^{(-14)}/\mathrm{Spin}(10)\times U(1)$, $E_7^{(-5)}/\mathrm{Spin}(12)\times SU(2)$ and
-$E_8^{(8)}/\mathrm{Spin}(16)$. The forced real forms of Proposition~\ref{prop:realforms} and the forced windings are
-therefore one joint constraint: the real forms decide which spinor appears at each rung, and the parity of $n$
-decides its character. The lifting of the 128 into $\Cl(1,7)$ in Proposition~\ref{prop:spinor} is the realisation of
-the last of these spinors.
+$E_8^{(8)}/\mathrm{Spin}(16)$. In the proof, the real forms of Proposition~\ref{prop:realforms} decide which spinor
+appears at each rung, and the parity of $n$ decides its character. The $\mathbf{128}$ realised in $\Cl(1,7)$ in
+Proposition~\ref{prop:spinor} is the last of these spinors.
 \end{remark}
 
 \begin{premise}[Where $\tQCD$ is read]\label{pr:read}
@@ -624,7 +632,7 @@ Prop.~\ref{prop:realforms} & real forms $F_4^{(-20)},E_6^{(-14)},E_7^{(-5)}$ for
 Lemma~\ref{lem:split} & $\Cl(1,8)=\Cl(1,7)\oplus\Cl(1,7)$ & proved; computation\\
 Prop.~\ref{prop:spinor} & $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)\cong E_8^{(8)}$ & computation (Jacobi exact); Killing signature numerical\\
 Prop.~\ref{prop:noG2} & no $G_2$-equivariant placement & proved; index arithmetic computed\\
-Prop.~\ref{prop:windings} & characters and phases forced; total $20\pi$ & computation\\
+Prop.~\ref{prop:windings} & characters and phases from Def.~\ref{def:character}; total $20\pi$ & computation\\
 Premises 1--5 & order, orientation, static readings, preservation & premise\\
 Lemmas~\ref{lem:contractions}--\ref{lem:colour} & the two contractions; $\varepsilon$ needed; $\ker c=\gtwo$ & Lean\\
 Theorem~\ref{thm:gluon} & $\tQCD=0$ & proved from Premises 1--5 and Def.~\ref{def:reading}\\
@@ -658,8 +666,8 @@ Premise~\ref{pr:static} instead. The Peccei--Quinn mechanism makes $\tbar$ dynam
 Theorem~\ref{thm:gluon} instead removes the term at the rung where its coefficient is read.
 
 \section{Conclusions and further work}\label{sec:concl}
-\emph{Proved:} the real forms of the chain (Proposition~\ref{prop:realforms}) and, from them, its characters and
-phases (Proposition~\ref{prop:windings}); the spinor realisation of $E_8^{(8)}$
+\emph{Proved:} the real forms of the chain (Proposition~\ref{prop:realforms}) and, from them and Definition~\ref{def:character},
+its characters and phases (Proposition~\ref{prop:windings}); the spinor realisation of $E_8^{(8)}$
 (Proposition~\ref{prop:spinor}, Killing signature numerically); the impossibility of a $G_2$-equivariant placement
 (Proposition~\ref{prop:noG2}); Lemmas~\ref{lem:contractions}, \ref{lem:dual}, \ref{lem:colour} and~\ref{lem:ckm};
 Theorem~\ref{thm:mass}; Theorem~\ref{thm:gluon} from the premises.
@@ -673,6 +681,11 @@ value $0$ on the null-reading clause and Premise~\ref{pr:preserve}.
 Is there one involution $\tau$ of $\mathfrak e_8^{\mathbb C}$ with real form $\mathfrak e_8^{(8)}$ that preserves the
 chain $\gtwo\subset\mathfrak f_4\subset\mathfrak e_6\subset\mathfrak e_7\subset\mathfrak e_8$ and restricts to
 $\mathfrak f_4^{(-20)},\mathfrak e_6^{(-14)},\mathfrak e_7^{(-5)}$ and the compact $\gtwo$?
+\end{question}
+
+\begin{question}\label{q:f4}
+Is there a criterion, other than chirality, that separates the step initiated at $F_4$ (a non-chiral spinor in
+$\mathfrak p$) from the spinor steps, or should that step carry $4\pi$, for a total of $22\pi$?
 \end{question}
 
 \begin{question}
@@ -774,11 +787,11 @@ $1/14000$ & $1/(\dim G_2\,\ell^3)$, mixed & $\ell=3+7=10$\\
 Rung & Dim. & Real form & Phase initiated & Character & Bott / reality / chirality\\
 \midrule
 $G_2$ & 14 & compact & $1\pi$ & Hodge & real $\mathbf 7$\\
-$F_4$ & 52 & $F_4^{(-20)}$ & $2\pi$ & tensor & $52=(14,1)+(7,5)+(1,3)$\\
+$F_4$ & 52 & $F_4^{(-20)}$ & $2\pi$ & tensor & $\mathfrak p=\mathbf{16}$ of $\mathrm{Spin}(9)$, real, non-chiral\\
 $E_6$ & 78 & $E_6^{(-14)}$ & $4\pi$ & spinor & $\mathbf{27}$ complex; $78=52+26$\\
 $E_7$ & 133 & $E_7^{(-5)}$ & $4\pi$ & spinor & $\mathbf{56}$ pseudoreal; $133=78+1+27+\overline{27}$\\
 $E_8$ & 248 & $E_8^{(8)}$ & $4\pi$ & spinor & $\Cl(1,7)\cong M_{16}(\mathbb R)$; $\mathbf{128}$ real Weyl\\
-$E_8\times E_8$ & 496 & & $4\pi$ & spinor & one real Weyl $\mathbf{128}$ per summand of $\Cl(1,8)$\\
+$E_8\times E_8$ & 496 & $E_8^{(8)}\times E_8^{(8)}$ & $4\pi$ & spinor & one real Weyl $\mathbf{128}$ per summand of $\Cl(1,8)$\\
 $\Cl(1,8)$ & 512 & & $1\pi$ & Hodge & $M_{16}(\mathbb R)^{\oplus2}$; $\omega^2=+1$ central\\
 $\Cl(1,9)$ & 1024 & & & & $M_{32}(\mathbb R)$; $\omega^2=+1$\\
 \midrule

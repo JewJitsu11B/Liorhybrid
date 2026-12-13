@@ -242,7 +242,7 @@ def admissible(x, ch):
 
 
 sols = [chars for chars in itertools.product(phase, repeat=7) if all(admissible(x, c) for x, c in zip(initiator, chars))]
-chk("exactly one assignment of characters satisfies the constraints (3^7 = 2187 enumerated)", len(sols) == 1)
+chk("the definition, evaluated on all 3^7 = 2187 candidate assignments, admits one (consistency check; the definition decides each step separately)", len(sols) == 1)
 got = sols[0] if sols else None
 chk("it is Hodge, tensor, spinor, spinor, spinor, spinor, Hodge: phases 1,2,4,4,4,4,1 pi, total 20 pi",
     got == ("Hodge", "tensor", "spinor", "spinor", "spinor", "spinor", "Hodge") and sum(phase[c] for c in got) == 20)
