@@ -88,7 +88,7 @@ Custodes is now a gate target of its own (`targets/custodes.toml`), with these r
 | 8 | unique_solve / det / inverse | 6.4 / 6.1 / 6.1 s | 2.0 / 1.3 / 1.8 kB | 9 / 9 |
 | 16 | unique_solve / det / inverse | 11.9 / 12.0 / 11.4 s | 11.3 / 6.0 / 10.6 kB | 17 / 18 |
 | 32 | unique_solve / det / inverse | 56.6 / 56.4 / 50.8 s | 90 / 38 / 88 kB | 41 / 40 |
-| 40 | det | 87 s, peak RSS 13.1 GB | 66 kB | ≈ 55 / 52 |
+| 40 | det | 87 s, peak RSS 13.1 GB | 69.5 kB | 54 / 52 |
 | 48 | det, unique_solve | **killed for memory** (13.5 GB peak, exit 137, after 110–140 s); runner verdict ERROR | 115 / 317 kB | 67 / 66 |
 | 64, 128 | — | not attempted after n = 48 | 265 kB–6.6 MB | 91 / 90 (64), 202 / 200 (128) |
 
