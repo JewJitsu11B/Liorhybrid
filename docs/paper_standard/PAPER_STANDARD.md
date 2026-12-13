@@ -235,7 +235,7 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] All numbers re-derived (§6).
 - [ ] All Lean files re-run clean; axiom sets standard; counts reported honestly (§7).
 - [ ] All Python checks re-run: PASS = total, FAIL = 0.
-- [ ] Falsification and certified numerics (§7): Z3, Hypothesis, Arb, SageMath, Cadabra, Pint, CrossHair and mutmut run wherever their trigger applies; findings resolved; non-applicable tools recorded with the reason (a tool counts as not applicable only after the paper was searched for its trigger; one that was not run is never listed as a verification). Install missing tools and run them without waiting to be asked.
+- [ ] Falsification and certified numerics (§7): Z3, Hypothesis, Arb, SageMath, Cadabra, Pint, CrossHair and mutmut run wherever their trigger applies; findings resolved; non-applicable tools recorded with the reason (a tool counts as not applicable only after the paper was searched for its trigger; one that was not run is never listed as a verification). Install missing tools and run them without waiting to be asked. `docs/paper_standard/verify_gate.py` checks this mechanically (a Stop hook runs it): a current `verify_stamp.json` from a full `tools/run_all.py` pass, `falsify/<tool>/` for each falsification tool or a `falsify/NOT_APPLICABLE.md` reason, and `falsify/mutmut/RESULTS.md`.
 - [ ] The standard salvo (§7) passes: mypy and Pyright 0 errors; every script clean under beartype; jaxtyping on all array code; SymPy for exact identities; PhysLean bridge for every physics claim it covers, or "no counterpart" recorded.
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.

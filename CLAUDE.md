@@ -48,6 +48,10 @@ Author block: Sam Leizerman · LIOR Research Initiative · samleizerman@outlook.
   "not applicable" only after the paper has been searched for its trigger and none was found; record the reason. A tool
   that was not run is never reported as not applicable, and is never listed as a verification.
 - Scripts go in `<paper>/falsify/<tool>/`, print PASS/FAIL, and pass the standard salvo. Run mutmut on a scratch copy.
+- A Stop hook (`.claude/settings.json`) runs `docs/paper_standard/verify_gate.py`. It blocks stopping until every paper
+  directory has a `verify_stamp.json` from a fully passing `tools/run_all.py` that matches the current sources, a
+  `falsify/<tool>/` script for each falsification tool (or a `- tool: reason` line in `falsify/NOT_APPLICABLE.md`),
+  and `falsify/mutmut/RESULTS.md`. Run `python3 docs/paper_standard/verify_gate.py` to see what is missing.
 - Tags: Z3 on a named finite bound and Arb certified enclosures may support Computation; Hypothesis and high-precision
   floats only numerical; Lean remains the authority for Lean tags. A disagreement between implementations is blocking.
 

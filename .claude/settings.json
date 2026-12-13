@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/docs/paper_standard/verify_gate.py\" --hook",
+            "timeout": 60,
+            "statusMessage": "Checking paper verification gate"
+          }
+        ]
+      }
+    ]
+  }
+}

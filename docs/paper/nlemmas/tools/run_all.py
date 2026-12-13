@@ -10,7 +10,7 @@ Jobs:
   - the SageMath scripts under the Sage interpreter (skipped, and reported, if Sage is not installed);
   - the bibliography checks (check_bib.py, check_refs.py).
 Lean jobs use a lot of memory, so at most --lean-jobs of them run at once; everything else fills the remaining slots.
-Exit 0 iff every job passes.
+Exit 0 iff every job passes; then verify_stamp.json records the pass for docs/paper_standard/verify_gate.py.
 """
 import argparse
 import os
@@ -157,6 +157,10 @@ def main() -> None:
         print(f"\n--- FAILED: {r.job.name}\n{r.tail}")
     print(f"\n{len(results) - len(bad)} of {len(results)} jobs passed in {time.time() - t0:.0f}s")
     print(f"PASS {len(results) - len(bad)} / FAIL {len(bad)}")
+    if not bad:  # record the full pass for the verification gate (docs/paper_standard/verify_gate.py)
+        subprocess.run([sys.executable, os.path.join(REPO, "docs", "paper_standard", "verify_gate.py"),
+                        "--stamp", ROOT, str(len(results))], check=True)
+        print(f"wrote {os.path.join(ROOT, 'verify_stamp.json')}")
     sys.exit(1 if bad else 0)
 
 
