@@ -23,12 +23,18 @@ from fractions import Fraction
 import mpmath as mp
 import numpy as np
 import sympy as sp
+from jaxtyping import Float, Int
+from mpmath.ctx_mp_python import _mpf
+from mpmath.matrices.matrices import _matrix
+
+FMat = Float[np.ndarray, "m m"]  # real square matrix
+IArr = Int[np.ndarray, "k"]      # 1-d integer array
 
 mp.mp.dps = 40
-TOT = {"PASS": 0, "FAIL": 0}
+TOT: dict[str, int] = {"PASS": 0, "FAIL": 0}
 
 
-def chk(cid, name, ok, note=""):
+def chk(cid: str, name: str, ok: bool | np.bool_, note: str = "") -> None:
     TOT["PASS" if ok else "FAIL"] += 1
     print(f"{'PASS' if ok else 'FAIL'} {cid} {name}" + (f"  [{note}]" if note else ""))
 
@@ -68,38 +74,50 @@ chk("B6", "totally antisymmetric part of F (x) F has one component, proportional
 
 # ======================================================================= A: Lemma 4.3
 triples = [(1, 2, 3), (1, 4, 5), (1, 7, 6), (2, 4, 6), (2, 5, 7), (3, 4, 7), (3, 6, 5)]
-phi = {}
+phi: dict[tuple[int, int, int], int] = {}
 for (i, j, k) in triples:
-    for p, sgn in [((i, j, k), 1), ((j, k, i), 1), ((k, i, j), 1), ((j, i, k), -1), ((i, k, j), -1), ((k, j, i), -1)]:
-        phi[tuple(x - 1 for x in p)] = sgn
-P3 = lambda i, j, k: phi.get((i, j, k), 0)
+    for p, sg0 in [((i, j, k), 1), ((j, k, i), 1), ((k, i, j), 1), ((j, i, k), -1), ((i, k, j), -1), ((k, j, i), -1)]:
+        phi[(p[0] - 1, p[1] - 1, p[2] - 1)] = sg0
+def P3(i: int, j: int, k: int) -> int:
+    return phi.get((i, j, k), 0)
+
+
 pairs = [(i, j) for i in range(7) for j in range(i + 1, 7)]
-C = sp.Matrix(7, 21, lambda k, a: P3(pairs[a][0], pairs[a][1], k))
+C = sp.Matrix([[P3(pairs[a][0], pairs[a][1], k) for a in range(21)] for k in range(7)])
 chk("A1", "rank c = 7", C.rank() == 7)
 ker = C.nullspace()
 chk("A2", "dim ker c = 14", len(ker) == 14)
 
 
-def tomat(v):
+def tomat(v: sp.MatrixBase) -> sp.MatrixBase:
     M = sp.zeros(7)
     for a, (i, j) in enumerate(pairs):
         M[i, j] = v[a]; M[j, i] = -v[a]
     return M
 
 
-def ann_phi(M):
+def ann_phi(M: sp.MatrixBase) -> bool:
     return all(sum(M[l, i] * P3(l, j, k) + M[l, j] * P3(i, l, k) + M[l, k] * P3(i, j, l) for l in range(7)) == 0
                for i in range(7) for j in range(7) for k in range(7))
 
 
 chk("A3", "ker c annihilates phi (ker c is contained in Der(Im O, x))", all(ann_phi(tomat(v)) for v in ker))
-d = sp.symbols("d0:49"); Dm = sp.Matrix(7, 7, d)
-eqs = [sum(Dm[k, l] * P3(i, j, l) for l in range(7)) - sum(Dm[l, i] * P3(l, j, k) + Dm[l, j] * P3(i, l, k) for l in range(7))
+d = sp.symbols("d0:49")
+
+
+def Dm(r: int, c: int) -> sp.Symbol:
+    return d[7 * r + c]
+
+
+eqs = [sum(Dm(k, l) * P3(i, j, l) for l in range(7)) - sum(Dm(l, i) * P3(l, j, k) + Dm(l, j) * P3(i, l, k) for l in range(7))
        for i in range(7) for j in range(7) for k in range(7)]
 Aeq = sp.Matrix([[sp.diff(e, x) for x in d] for e in eqs])
 chk("A4", "dim Der(Im O, x) = 14, hence ker c = Der = g2", 49 - Aeq.rank() == 14)
 K = sp.Matrix.hstack(*ker)
-tovec = lambda M: sp.Matrix([M[i, j] for (i, j) in pairs])
+def tovec(M: sp.MatrixBase) -> sp.MatrixBase:
+    return sp.Matrix([M[i, j] for (i, j) in pairs])
+
+
 closed = all(sp.Matrix.hstack(K, tovec(tomat(u) * tomat(v) - tomat(v) * tomat(u))).rank() == 14 for u in ker for v in ker)
 chk("A5", "ker c closed under the commutator", closed)
 yv = sp.symbols("y0:14"); Mg = tomat(K * sp.Matrix(yv))
@@ -107,10 +125,11 @@ St = sp.Matrix([[sp.diff(Mg[r, 0], yy) for yy in yv] for r in range(7)])
 chk("A6", "stabiliser of e1 in g2 has dim 8, complement 6", 14 - St.rank() == 8)
 
 # ======================================================================= C: Theorem 5.1, Lemma 5.3, Example 5.5
-dag = lambda M: M.transpose_conj()
+def dag(M: _matrix) -> _matrix:
+    return M.transpose_conj()
 
 
-def rand_unitary(n=3):
+def rand_unitary(n: int = 3) -> _matrix:
     Z = mp.matrix(n, n)
     for i in range(n):
         for j in range(n):
@@ -119,6 +138,7 @@ def rand_unitary(n=3):
     return Q
 
 
+V: _matrix = mp.eye(3); md: list[_mpf] = []  # set in the loop below; used again in C6
 random.seed(1)
 okT2 = okQ = okL4 = True
 for _ in range(300):
@@ -181,7 +201,14 @@ chk("C8", "data check: V unitary, |V_us| = s12 c13, |V_cb| = s23 c13, |V_ub| = s
 sig = [1] + [-1] * 7; N = 8; D = 1 << N
 
 
-def blade_mul(a, b):
+def blade_mul(a: int, b: int) -> tuple[int, int]:
+    """Product of basis blades of Cl(1,7) (bitmasks): sign and blade.
+
+    pre: 0 <= a < 256 and 0 <= b < 256
+    post: __return__[1] == a ^ b
+    post: __return__[0] in (1, -1)
+    post: (a & b) != 0 or a == 0 or b == 0 or __return__[0] * blade_mul(b, a)[0] == (1 if (bin(a).count("1") * bin(b).count("1")) % 2 == 0 else -1)
+    """
     s = 1; x = a >> 1
     while x:
         if bin(x & b).count("1") % 2: s = -s
@@ -195,14 +222,14 @@ grade = np.array([bin(b).count("1") for b in range(D)])
 alpha = np.diag([(-1.0) ** gr for gr in grade])
 
 
-def Lop(i):
+def Lop(i: int) -> FMat:
     M = np.zeros((D, D))
     for b in range(D):
         s, c = blade_mul(1 << i, b); M[c, b] = s
     return M
 
 
-def Rop(i):
+def Rop(i: int) -> FMat:
     M = np.zeros((D, D))
     for b in range(D):
         s, c = blade_mul(b, 1 << i); M[c, b] = s
@@ -243,10 +270,10 @@ T = [(b / 2)[np.ix_(ev, ev)] for b in biv]
 
 
 class UF:
-    def __init__(self, m):
+    def __init__(self, m: int) -> None:
         self.p = list(range(m)); self.r = [1] * m
 
-    def find(self, x):
+    def find(self, x: int) -> int:
         path = []
         while self.p[x] != x:
             path.append(x); x = self.p[x]
@@ -255,11 +282,11 @@ class UF:
             s *= self.r[y]; self.r[y] = s; self.p[y] = x
         return x
 
-    def sign(self, x):
+    def sign(self, x: int) -> int:
         self.find(x); return self.r[x] if self.p[x] != x else 1
 
 
-def solve_signed(rels, m):
+def solve_signed(rels: list[tuple[int, int, int]], m: int) -> tuple[list[int], UF]:
     """rels: (a, b, s) meaning X[a] = s X[b]. Returns the free orbits and the union-find."""
     uf = UF(m); bad = set()
     for a, b, s in rels:
@@ -276,20 +303,23 @@ perm = []
 for t in T:
     Pp = np.argmax(np.abs(t), axis=0); Ss = np.sign(t[Pp, np.arange(n)]); perm.append((Pp, Ss))
 # commutant (Schur): C[P(i),P(j)] = S_i S_j C[i,j]
-rels = [(Pp[i] * n + Pp[j], i * n + j, int(Ss[i] * Ss[j])) for Pp, Ss in perm for i in range(n) for j in range(n)]
-free, _ = solve_signed(rels, n * n)
+rels = [(int(Pp[i] * n + Pp[j]), i * n + j, int(Ss[i] * Ss[j])) for Pp, Ss in perm for i in range(n) for j in range(n)]
+free, _uf0 = solve_signed(rels, n * n)
 chk("D7", "Majorana-Weyl: Cl^even(1,7) is irreducible over R under spin(8,8) (commutant has dimension 1)", len(free) == 1)
 # invariant bilinear form: S_i B[P(i),j] + S_j B[i,P(j)] = 0
-rels = [(Pp[i] * n + j, i * n + Pp[j], int(-Ss[i] * Ss[j])) for Pp, Ss in perm for i in range(n) for j in range(n)]
+rels = [(int(Pp[i] * n + j), int(i * n + Pp[j]), int(-Ss[i] * Ss[j])) for Pp, Ss in perm for i in range(n) for j in range(n)]
 free, uf = solve_signed(rels, n * n)
-Bf = np.zeros(n * n)
-for x in range(n * n):
-    if free and uf.find(x) == free[0]: Bf[x] = uf.sign(x)
-Bf = Bf.reshape(n, n)
+Bflat = np.zeros(n * n)
+for xi in range(n * n):
+    if free and uf.find(xi) == free[0]: Bflat[xi] = uf.sign(xi)
+Bf = Bflat.reshape(n, n)
 chk("D8", "the spin(8,8)-invariant bilinear form on Cl^even is unique up to scale, symmetric, nondegenerate",
     len(free) == 1 and np.allclose(Bf, Bf.T) and abs(np.linalg.det(Bf)) > 0.5 and all(np.allclose(t.T @ Bf + Bf @ t, 0) for t in T))
 tr = np.array([np.trace(t @ t) for t in T]); X = [t / c for t, c in zip(T, tr)]
-br = lambda p, q: sum((q @ Bf @ t @ p) * x for t, x in zip(T, X))
+def br(p: Float[np.ndarray, "m"], q: Float[np.ndarray, "m"]) -> FMat:
+    return sum(((q @ Bf @ t @ p) * x for t, x in zip(T, X)), np.zeros((n, n)))
+
+
 rng = np.random.default_rng(7); worst = 0.0
 for _ in range(5):
     p1, p2, p3 = rng.normal(size=(3, n))
@@ -300,7 +330,7 @@ T2 = [np.rint(2 * t).astype(np.int64) for t in T]; Bi = np.rint(Bf).astype(np.in
 spm = all((np.abs(t2).sum(0) == 1).all() and (np.abs(t2).sum(1) == 1).all() for t2 in T2) and set(np.unique(Bi)) <= {-1, 0, 1}
 sgn = [int(np.sign(c)) for c in tr]; trok = all(abs(abs(c) - n / 4) < 1e-9 for c in tr)
 # K[k,i,j,l] = 128 * ([e_i, e_j] e_l)_k = sum_ab s_ab (B 2T_ab)[j,i] (2T_ab)[k,l]
-def build_K(sgn):
+def build_K(sgn: list[int]) -> tuple[IArr, IArr]:
   ks = []; vs = []
   for t2, sg in zip(T2, sgn):
     BT = Bi @ t2
@@ -310,25 +340,28 @@ def build_K(sgn):
     ks.append(key.ravel()); vs.append((sg * a[:, None] * b[None, :]).ravel())
   return np.concatenate(ks), np.concatenate(vs)
 ks, vs = build_K(sgn)
-def agg(keys, vals):
+def agg(keys: IArr, vals: IArr) -> tuple[IArr, IArr]:
     u, inv = np.unique(keys, return_inverse=True); w = np.zeros(len(u), np.int64); np.add.at(w, inv, vals); return u[w != 0], w[w != 0]
 Kk, Kv = agg(ks, vs); del ks, vs
 kk, ii, jj, ll = Kk >> 21, (Kk >> 14) & 127, (Kk >> 7) & 127, Kk & 127
-enc = lambda k, i, j, l: (k << 21) | (i << 14) | (j << 7) | l
+def enc(k: IArr, i: IArr, j: IArr, l: IArr) -> IArr:
+    return (k << 21) | (i << 14) | (j << 7) | l
+
+
 # Jacobi on (S,S,S): K(i,j,l) + K(j,l,i) + K(l,i,j) = 0 for all basis triples
-def jacobi_zero(Kk, Kv):
+def jacobi_zero(Kk: IArr, Kv: IArr) -> bool:
     kk, ii, jj, ll = Kk >> 21, (Kk >> 14) & 127, (Kk >> 7) & 127, Kk & 127
     Ju, _ = agg(np.concatenate([Kk, enc(kk, ll, ii, jj), enc(kk, jj, ll, ii)]), np.concatenate([Kv, Kv, Kv]))
     return len(Ju) == 0
 jac_exact = jacobi_zero(Kk, Kv)
-sgn_bad = list(sgn); sgn_bad[3] = -sgn_bad[3]
+sgn_bad: list[int] = list(sgn); sgn_bad[3] = -sgn_bad[3]
 control_fails = not jacobi_zero(*agg(*build_K(sgn_bad)))
 # Jacobi on (L,S,S) = equivariance, for each of the 120 generators T_c (signed permutation pi, signs sig)
 eq_exact = True
 for t2 in T2:
-    pi = np.argmax(np.abs(t2), axis=0); sig = t2[pi, np.arange(n)]; pinv = np.argsort(pi); sinv = sig[pinv]
+    pi = np.argmax(np.abs(t2), axis=0); sgc = t2[pi, np.arange(n)]; pinv = np.argsort(pi); sinv = sgc[pinv]
     keys = np.concatenate([enc(pi[kk], ii, jj, ll), enc(kk, ii, jj, pinv[ll]), enc(kk, pinv[ii], jj, ll), enc(kk, ii, pinv[jj], ll)])
-    vals = np.concatenate([sig[kk] * Kv, -sinv[ll] * Kv, -sinv[ii] * Kv, -sinv[jj] * Kv])
+    vals = np.concatenate([sgc[kk] * Kv, -sinv[ll] * Kv, -sinv[ii] * Kv, -sinv[jj] * Kv])
     if len(agg(keys, vals)[0]): eq_exact = False; break
 chk("D9", "Jacobi: [psi,chi] = sum (chi^T B T_ab psi) X^ab/tr(T_ab^2) satisfies Jacobi on (S,S,S) and (L,S,S) exactly",
     spm and trok and jac_exact and eq_exact and len(Kk) > 0 and worst < 1e-9 and control_fails,
@@ -363,24 +396,27 @@ chk("D12", "no complex simple Lie algebra of dimension 124; the only one of dime
 # ======================================================================= E: Appendix B, Lemma 2.4
 DIR = 27 + 1 / mp.sqrt(2) + mp.mpf(1) / 14 - mp.mpf(1) / (133 * 61)
 a0 = 137 + 1 / DIR
-chk("E1", "D_IR = 27.778412..., alpha^-1(0) = 137.035999177945...", mp.nstr(DIR, 9).startswith("27.778412")
+chk("E1", "D_IR = 27.778412..., alpha^-1(0) = 137.035999177945...", str(mp.nstr(DIR, 9)).startswith("27.778412")
     and abs(a0 - mp.mpf("137.035999177945")) < 1e-12)
 z0 = (a0 - mp.mpf("137.035999177")) / mp.mpf("21e-9")
-chk("E2", "distance to CODATA 2022 137.035999177(21) is 0.045 standard uncertainties", abs(z0 - mp.mpf("0.045")) < 5e-4, mp.nstr(z0, 3))
+chk("E2", "distance to CODATA 2022 137.035999177(21) is 0.045 standard uncertainties", abs(z0 - mp.mpf("0.045")) < 5e-4, str(mp.nstr(z0, 3)))
 aZ = Fraction(128) - Fraction(1, 14) - Fraction(1, 14000)
 zZ = (mp.mpf(aZ.numerator) / aZ.denominator - mp.mpf("127.930")) / mp.mpf("0.008")
 chk("E3", "alpha^-1(MZ) = 128 - 1/14 - 1/14000 = 127.9285 exactly; 0.19 sigma below PDG 2024 127.930(8)",
-    aZ == Fraction(1790999, 14000) and abs(zZ + mp.mpf("0.1875")) < 1e-9, mp.nstr(zZ, 4))
+    aZ == Fraction(1790999, 14000) and abs(zZ + mp.mpf("0.1875")) < 1e-9, str(mp.nstr(zZ, 4)))
 mH = mp.mpf("246.22") * 28 / 55 - 14 * mp.sqrt(2) / 100
-chk("E4", "m_H = v 28/55 - 14 sqrt2/100 = 125.150 GeV for v = 246.22 GeV", abs(mH - mp.mpf("125.150")) < 5e-4, mp.nstr(mH, 8))
-rts = []
+chk("E4", "m_H = v 28/55 - 14 sqrt2/100 = 125.150 GeV for v = 246.22 GeV", abs(mH - mp.mpf("125.150")) < 5e-4, str(mp.nstr(mH, 8)))
+rts_l: list[list[int]] = []
 for i_, j_ in itertools.combinations(range(8), 2):
     for si, sj in itertools.product([2, -2], repeat=2):
-        v = [0] * 8; v[i_] = si; v[j_] = sj; rts.append(v)
+        v = [0] * 8; v[i_] = si; v[j_] = sj; rts_l.append(v)
 for sg in itertools.product([1, -1], repeat=8):
-    if sg.count(-1) % 2 == 0: rts.append(list(sg))
-rts = np.array(rts)  # doubled coordinates, integer; (a.b)/4 is the inner product
-ip = lambda a, b: int(a @ b) // 4
+    if sg.count(-1) % 2 == 0: rts_l.append(list(sg))
+rts = np.array(rts_l)  # doubled coordinates, integer; (a.b)/4 is the inner product
+def ip(a: IArr, b: IArr) -> int:
+    return int(a @ b) // 4
+
+
 spin16 = int((np.abs(rts) == 2).any(1).sum()) + 8; half = int((np.abs(rts) == 1).all(1).sum())
 th8 = rts[np.lexsort(rts.T[::-1])][-1]
 c0 = sum(1 for a in rts if ip(a, th8) == 0); c1 = sum(1 for a in rts if abs(ip(a, th8)) == 1); c2 = sum(1 for a in rts if abs(ip(a, th8)) == 2)
@@ -394,13 +430,13 @@ chk("E5", "from the E8 roots: 248=120+128 (Spin(16)); 248=(133,1)+(1,3)+(56,2); 
 shortr = sp.Matrix([1, -1, 0]); longr = sp.Matrix([2, -1, -1]); e1v = sp.Matrix([1, 0, 0])
 proj = (shortr.dot(e1v)) / shortr.norm()
 chk("E6", "e1 - e2 is a SHORT root of G2 (norm sqrt2 vs sqrt6); angle 45 deg with the axis e1 of R^3, which is not in the root plane",
-    shortr.norm() < longr.norm() and sp.simplify(proj - 1 / sp.sqrt(2)) == 0 and e1v.dot(sp.Matrix([1, 1, 1])) != 0)
+    bool(shortr.norm() < longr.norm()) and sp.simplify(proj - 1 / sp.sqrt(2)) == 0 and e1v.dot(sp.Matrix([1, 1, 1])) != 0)
 
 
 P2 = {"I": np.eye(2), "X": np.array([[0., 1], [1, 0]]), "Z": np.array([[1., 0], [0, -1]]), "E": np.array([[0., -1], [1, 0]])}
 
 
-def pstr(m):  # all real Pauli strings of length m: a basis of M_{2^m}(R)
+def pstr(m: int) -> list[tuple[tuple[str, ...], FMat]]:  # all real Pauli strings of length m: a basis of M_{2^m}(R)
     out = []
     for w in itertools.product("IXZE", repeat=m):
         M = np.eye(1)
@@ -409,14 +445,21 @@ def pstr(m):  # all real Pauli strings of length m: a basis of M_{2^m}(R)
     return out
 
 
-def anti(u, v):  # Pauli strings anticommute iff they differ non-trivially in an odd number of slots
+def anti(u: tuple[str, ...], v: tuple[str, ...]) -> bool:  # Pauli strings anticommute iff they differ non-trivially in an odd number of slots
+    """pre: len(u) == len(v)
+    post: __return__ == anti(v, u)
+    post: not anti(u, u)
+    """
     return sum(1 for a, b in zip(u, v) if a != "I" and b != "I" and a != b) % 2 == 1
 
 
-def find_gens(p, q, m):
+Gen = tuple[tuple[str, ...], FMat]
+
+
+def find_gens(p: int, q: int, m: int) -> list[Gen] | None:
     cand = [(w, M) for w, M in pstr(m) if any(c != "I" for c in w)]
     pos = [c for c in cand if c[0].count("E") % 2 == 0]; neg = [c for c in cand if c[0].count("E") % 2 == 1]
-    def bt(chosen, need_p, need_q):
+    def bt(chosen: list[Gen], need_p: int, need_q: int) -> list[Gen] | None:
         if need_p == 0 and need_q == 0: return chosen
         pool = pos if need_p else neg
         for c in pool:
@@ -428,7 +471,7 @@ def find_gens(p, q, m):
     return bt([], p, q)
 
 
-def clif_span(gens, dim):
+def clif_span(gens: list[Gen], dim: int) -> list[FMat]:
     mon = []
     for sub in range(1 << len(gens)):
         M = np.eye(dim)
@@ -438,16 +481,19 @@ def clif_span(gens, dim):
     return mon
 
 
-def is_cl(gens, p):
+def is_cl(gens: list[Gen], p: int) -> bool:
     return all(np.allclose(g @ g, (1 if k < p else -1) * np.eye(len(g))) for k, (_, g) in enumerate(gens)) and all(
         np.allclose(a @ b + b @ a, 0) for (_, a), (_, b) in itertools.combinations(gens, 2))
 
 
-g17 = find_gens(1, 7, 4); m17 = clif_span(g17, 16)
-g19 = find_gens(1, 9, 5); m19 = clif_span(g19, 32)
-g18 = find_gens(1, 8, 4); m18 = clif_span(g18, 16); om18 = m18[-1]
-g11 = find_gens(1, 1, 1); m11 = clif_span(g11, 2)
-rk = lambda ms: np.linalg.matrix_rank(np.array([M.flatten() for M in ms]))
+g17 = find_gens(1, 7, 4); assert g17 is not None; m17 = clif_span(g17, 16)
+g19 = find_gens(1, 9, 5); assert g19 is not None; m19 = clif_span(g19, 32)
+g18 = find_gens(1, 8, 4); assert g18 is not None; m18 = clif_span(g18, 16); om18 = m18[-1]
+g11 = find_gens(1, 1, 1); assert g11 is not None; m11 = clif_span(g11, 2)
+def rk(ms: list[FMat]) -> int:
+    return int(np.linalg.matrix_rank(np.array([M.flatten() for M in ms])))
+
+
 ok17 = g17 is not None and is_cl(g17, 1) and rk(m17) == 256
 ok19 = g19 is not None and is_cl(g19, 1) and rk(m19) == 1024
 ok18 = g18 is not None and is_cl(g18, 1) and rk(m18) == 256 and (np.allclose(om18, np.eye(16)) or np.allclose(om18, -np.eye(16)))
@@ -479,4 +525,11 @@ chk("F5", "2x2: det scales by 16 cos^4(D/2), trace by 4 cos^2(D/2); ratio 2 sqrt
     sp.simplify((4 * sp.cos(Dl / 2) ** 2) ** 2 - 16 * sp.cos(Dl / 2) ** 4) == 0)
 
 print(f"\nPASS={TOT['PASS']} FAIL={TOT['FAIL']}")
-sys.exit(1 if TOT["FAIL"] else 0)
+
+
+def main() -> None:
+    sys.exit(1 if TOT["FAIL"] else 0)
+
+
+if __name__ == "__main__":
+    main()

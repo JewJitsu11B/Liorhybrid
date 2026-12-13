@@ -7,32 +7,40 @@ Inner involutions of e8: theta_h = exp(i pi ad h), h in coweight lattice mod 2 (
 On a regular subalgebra with root subsystem Phi', theta_h restricts to theta_h; dim k = rank + #{a in Phi' : a(h) even}.
 Real form from dim k (inner forms only): E8: 248 compact, 136 E8(-24) [e7+su2], 120 E8(8) [so16].
 E7: 133 compact, 79 E7(-25), 69 E7(-5), 63 E7(7).  E6 (inner): 78 compact, 46 E6(-14), 38 E6(2)."""
-import itertools, numpy as np
+import itertools
+import sys
 from collections import Counter
-R={"PASS":0,"FAIL":0}
-_ID=[0]; _DEFER=[]
-def chk(n,ok,note="",defer=False):
-    if defer: _DEFER.append((n,ok,note)); return
+
+import numpy as np
+from jaxtyping import Float, Int
+
+FVec = Float[np.ndarray, "k"]
+IVec = Int[np.ndarray, "k"]
+R: dict[str, int] = {"PASS":0,"FAIL":0}
+_ID: list[int] = [0]; _DEFER: list[tuple[str, bool, str]] = []
+def chk(n: str, ok: bool | np.bool_, note: str = "", defer: bool = False) -> None:
+    if defer: _DEFER.append((n,bool(ok),note)); return
     _ID[0]+=1; R["PASS" if ok else "FAIL"]+=1
     print(("PASS " if ok else "FAIL ")+f"R{_ID[0]} "+n+(f"  [{note}]" if note else ""))
-def flush():
+def flush() -> None:
     for n,ok,note in _DEFER: chk(n,ok,note+("; " if note else "")+"arithmetic on cited facts")
     _DEFER.clear()
 # E8 roots in R^8 (even coordinate system)
-roots=[]
+roots_l: list[tuple[float, ...]] = []
 for i,j in itertools.combinations(range(8),2):
     for si,sj in itertools.product([1,-1],repeat=2):
-        v=[0]*8; v[i]=si; v[j]=sj; roots.append(tuple(v))
+        v=[0]*8; v[i]=si; v[j]=sj; roots_l.append(tuple(float(x) for x in v))
 for s in itertools.product([0.5,-0.5],repeat=8):
-    if sum(1 for x in s if x<0)%2==0: roots.append(s)
-roots=np.array(roots); chk("240 E8 roots", len(roots)==240)
+    if sum(1 for x in s if x<0)%2==0: roots_l.append(s)
+roots=np.array(roots_l); chk("240 E8 roots", len(roots)==240)
 # simple roots (Bourbaki-like for this lattice)
 simple=np.array([[0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,0.5],[1,1,0,0,0,0,0,0],[-1,1,0,0,0,0,0,0],[0,-1,1,0,0,0,0,0],
                  [0,0,-1,1,0,0,0,0],[0,0,0,-1,1,0,0,0],[0,0,0,0,-1,1,0,0],[0,0,0,0,0,-1,1,0]])
 Cm=simple@simple.T; chk("Cartan matrix is E8 (det 1, diag 2)", round(np.linalg.det(Cm))==1 and all(Cm.diagonal()==2))
 # fundamental coweights w_i: simple_j . w_i = delta; h = sum c_i w_i, c in {0,1}^8 covers coweight lattice mod 2
 W=np.linalg.inv(simple.T).T   # rows w_i with simple @ w_i = e_i
-coef=lambda a: np.rint(np.linalg.solve(simple.T,a)).astype(int)   # root in simple-root coordinates
+def coef(a: FVec) -> IVec:   # root in simple-root coordinates
+    return np.rint(np.linalg.solve(simple.T,a)).astype(int)
 RC=np.array([coef(a) for a in roots])
 # regular chain: E7 = roots orthogonal to a fixed root r1; E6 = roots orthogonal to r1 and r2 (r1,r2 orthogonal-chain)
 hi=roots[np.argmax(roots@np.arange(1,9))]
@@ -41,12 +49,12 @@ r2=next(b for b in roots if abs(b@hi+1)<1e-9)   # A2 = {hi, r2}, hi.r2 = -1
 E6=[k for k in E7 if abs(roots[k]@r2)<1e-9]
 chk("regular subsystems: |E7 roots| = 126, |E6 roots| = 72", len(E7)==126 and len(E6)==72)
 k8={248:"E8c",136:"E8(-24)",120:"E8(8)"}; k7={133:"E7c",79:"E7(-25)",69:"E7(-5)",63:"E7(7)"}; k6={78:"E6c",46:"E6(-14)",38:"E6(2)"}
-seen=Counter()
+seen: Counter[tuple[str | int, str | int, str | int]] = Counter()
 for c in itertools.product([0,1],repeat=8):
     par=(RC@np.array(c))%2          # alpha(h) for h = sum c_i w_i
     d8=8+int((par==0).sum()); d7=7+int((par[E7]==0).sum()); d6=6+int((par[E6]==0).sum())
     seen[(k8.get(d8,d8),k7.get(d7,d7),k6.get(d6,d6))]+=1
-for key,v in sorted(seen.items(),key=str): print("   ",key,v)
+for key,cnt in sorted(seen.items(),key=str): print("   ",key,cnt)
 forms8=[k for k in seen if k[0]=="E8(8)"]
 chk("E6(-14) c E7(-5) c E8(8) occurs (inner involution, regular chain)", ("E8(8)","E7(-5)","E6(-14)") in seen)
 chk("in E8(8) (inner, regular chain) E7 is never compact or E7(-25)", all(k[1] in ("E7(7)","E7(-5)") for k in forms8))
@@ -61,16 +69,17 @@ chk("compact F4, E6, E7 do not fit in so(16) (26, 27, 56 > 16)", all(minrep[x]>1
 E6r=roots[E6]
 f=np.random.default_rng(3).normal(size=8)
 pos=[a for a in E6r if a@f>0]
-def is_simple(a): return not any(np.allclose(a-b,c) for b in pos for c in pos)
+def is_simple(a: FVec) -> bool: return not any(np.allclose(a-b,c) for b in pos for c in pos)
 S6=np.array([a for a in pos if is_simple(a)]); chk("E6: 36 positive roots, 6 simple", len(pos)==36 and len(S6)==6)
 C6=np.rint(S6@S6.T).astype(int)
 # find nontrivial Dynkin-diagram automorphism (permutation preserving C6)
 perms=[p for p in itertools.permutations(range(6)) if all(C6[p[i],p[j]]==C6[i,j] for i in range(6) for j in range(6))]
 chk("E6 diagram has exactly one nontrivial automorphism", len(perms)==2)
 p=[q for q in perms if list(q)!=list(range(6))][0]
-co6=lambda a: np.rint(np.linalg.lstsq(S6.T,a,rcond=None)[0]).astype(int)
+def co6(a: FVec) -> IVec:
+    return np.rint(np.linalg.lstsq(S6.T,a,rcond=None)[0]).astype(int)
 E6c=[co6(a) for a in E6r]
-def sigma(c):
+def sigma(c: IVec) -> IVec:
     out=np.zeros(6,int)
     for i in range(6): out[p[i]]=c[i]
     return out
@@ -80,15 +89,15 @@ orbits={frozenset([tuple(c),tuple(sigma(c))]) for c in E6c}
 chk("F4 = e6^sigma: 48 root-space orbits, dim 4 + 48 = 52", len(orbits)==48)
 # sigma-invariant coweights of E6 mod 2: h with alpha_i(h) = alpha_{p(i)}(h); parametrise by values on simple roots
 k6f={78:"E6c",46:"E6(-14)",38:"E6(2)"}; kf4={52:"F4c",36:"F4(-20)",24:"F4(4)"}
-pairs=Counter()
-for v in itertools.product([0,1],repeat=6):
-    v=np.array(v)
-    if any(v[i]!=v[p[i]] for i in range(6)): continue
-    par=[int(np.array(c)@v)%2 for c in E6c]
-    d6=6+sum(1 for x in par if x==0)
-    df4=4+sum(1 for o in orbits if (np.array(list(o)[0])@v)%2==0)
+pairs: Counter[tuple[str | int, str | int]] = Counter()
+for vt in itertools.product([0,1],repeat=6):
+    va=np.array(vt)
+    if any(va[i]!=va[p[i]] for i in range(6)): continue
+    parl=[int(np.array(c)@va)%2 for c in E6c]
+    d6=6+sum(1 for x in parl if x==0)
+    df4=4+sum(1 for o in orbits if (np.array(list(o)[0])@va)%2==0)
     pairs[(k6f.get(d6,d6),kf4.get(df4,df4))]+=1
-for key,v in sorted(pairs.items(),key=str): print("   ",key,v)
+for key2,cnt in sorted(pairs.items(),key=str): print("   ",key2,cnt)
 chk("F4(-20) c E6(-14) occurs (sigma-stable inner involution)", ("E6(-14)","F4(-20)") in pairs)
 # G2 compact inside F4(-20): G2 c Spin(7) c Spin(9) = maximal compact of F4(-20); Spin(9) c SO(16) via its 16-dim spinor
 chk("compact G2 c so(7) c so(9) = max compact of F4(-20) (dims 14 <= 21 <= 36)", 14<=21<=36,defer=True)
@@ -108,5 +117,11 @@ _ID[0]=_ID[0]  # exclusions below are arithmetic on cited facts
 chk("hence the chain is G2(compact) c F4(-20) c E6(-14) c E7(-5) c E8(8), each inclusion realised above",
     ("E8(8)","E7(-5)","E6(-14)") in seen and ("E6(-14)","F4(-20)") in pairs, "with the exclusion argument of the text")
 print(f"\nPASS={R['PASS']} FAIL={R['FAIL']}")
-import sys
-sys.exit(1 if R['FAIL'] else 0)
+
+
+def main() -> None:
+    sys.exit(1 if R['FAIL'] else 0)
+
+
+if __name__ == "__main__":
+    main()
