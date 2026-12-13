@@ -62,14 +62,15 @@ def auto_band(cert: dict, budget: int = 4096) -> int | None:
     return max(1, budget // max(1, n * n))
 
 
-def run_cert(cert: dict, timeout: int = 3600, band_rows: int | None = -1) -> dict:
+def run_cert(cert: dict, timeout: int = 3600, band_rows: int | None = -1, engine: str = "auto") -> dict:
     out = {"verdict": "ERROR", "spec_id": cert.get("spec_id") if isinstance(cert, dict) else None,
            "cert_sha256": cert.get("sha256") if isinstance(cert, dict) else None}
     if band_rows == -1:
         band_rows = auto_band(cert) if isinstance(cert, dict) else None
     out["band_rows"] = band_rows
+    out["engine"] = engine
     try:
-        src, result = emit.emit(cert, band_rows)
+        src, result = emit.emit(cert, band_rows, engine)
     except (schema.SchemaError, KeyError, TypeError, ValueError, ZeroDivisionError) as e:
         out["reason"] = f"schema: {e}"
         return out

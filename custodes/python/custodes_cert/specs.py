@@ -67,6 +67,27 @@ def band_proof(left: str, right: str, target: str, rows: int, width: int) -> str
     return "\n\n".join(lines)
 
 
+# ---------- integer-list engine ----------
+def clear_den(M):
+    """Rational matrix → (integer rows, common positive denominator)."""
+    from math import lcm
+    d = 1
+    for r in M:
+        for x in r:
+            d = lcm(d, x.denominator)
+    return [[int(x * d) for x in r] for r in M], d
+
+
+def zlit(v: int) -> str:
+    return f"(.ofNat {v})" if v >= 0 else f"(.negSucc {-v - 1})"
+
+
+def zrows(name: str, rows) -> list[str]:
+    out = [f"def {name}_{i} : List ℤ := [" + ", ".join(zlit(v) for v in r) + "]" for i, r in enumerate(rows)]
+    out.append(f"def {name} : List (List ℤ) := [" + ", ".join(f"{name}_{i}" for i in range(len(rows))) + "]")
+    return out
+
+
 def _sq(data, key, dec, n=None):
     M = dec_mat(data.get(key), dec, n, n)
     n = len(M)
@@ -123,6 +144,18 @@ class QInverse(Spec):
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def B : {mtype(n, n, 'ℚ')} := {lmat(d['B'], lq, n)}"]
 
+    def intlist(self, d):
+        n = d["n"]
+        Az, dA = clear_den(d["A"])
+        Bt = [list(c) for c in zip(*d["B"])] if n else []
+        Bz, dB = clear_den(Bt)
+        lines = zrows("Az", Az) + zrows("Bt", Bz)
+        lines += [f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
+                  f"def B : Matrix (Fin {n}) (Fin {n}) ℚ := (ratMat Bt {dB} : Matrix (Fin {n}) (Fin {n}) ℚ)ᵀ",
+                  f"theorem cert : checkInvZ {n} Az Bt {dA} {dB} = true := by decide +kernel",
+                  f"theorem result : {self.statement} :=\n  inv_of_intZ cert"]
+        return "\n\n".join(lines) + "\n"
+
     def banded(self, d, width):
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\n{band_proof('A', 'B', '1', d['n'], width)}\n\n"
@@ -152,6 +185,20 @@ class QDet(Spec):
                 f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
                 f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, n)}",
                 f"def d : ℚ := {lq(d['d'])}"]
+
+    def intlist(self, d):
+        n = d["n"]
+        Az, dA = clear_den(d["A"])
+        Lz, dL = clear_den(d["L"])
+        Ut = [list(c) for c in zip(*d["U"])] if n else []
+        Uz, dU = clear_den(Ut)
+        dz, dd = d["d"].numerator, d["d"].denominator
+        lines = zrows("Az", Az) + zrows("Lz", Lz) + zrows("Ut", Uz)
+        lines += [f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
+                  f"def d : ℚ := ({dz} : ℤ) / ({dd} : ℕ)",
+                  f"theorem cert : checkDetZ {n} Az Lz Ut {dA} {dL} {dU} ({dz}) {dd} = true := by decide +kernel",
+                  f"theorem result : {self.statement} :=\n  det_of_intLU cert"]
+        return "\n\n".join(lines) + "\n"
 
     def banded(self, d, width):
         defs = "\n".join(self.lean_defs(d))

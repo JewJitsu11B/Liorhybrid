@@ -4,6 +4,8 @@ import Custodes.Matrix.Basic
 import Custodes.Matrix.Transport
 import Custodes.Matrix.Rank
 import Custodes.Matrix.Band
+import Custodes.Matrix.IntList
+import Custodes.Matrix.IntCert
 import Custodes.Algebra.Pauli
 import Custodes.Algebra.Cl3
 import Custodes.Algebra.Octonion
