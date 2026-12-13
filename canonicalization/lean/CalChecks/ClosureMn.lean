@@ -298,6 +298,79 @@ theorem kron_one_trace_det (J : Matrix n n ℂ) :
   rw [h1]
   refine ⟨by rw [trace_kronecker, trace_one]; ring, by rw [det_kronecker]; simp⟩
 
+
+/-! ## Closing the gaps of the poster audit -/
+
+/-- `e₂` of a Hermitian matrix in terms of its eigenvalues. -/
+theorem e2_eigen (X : Matrix n n ℂ) (hH : X.IsHermitian) :
+    e2 X = (((∑ i, hH.eigenvalues i) ^ 2 - ∑ i, hH.eigenvalues i ^ 2) / 2 : ℝ) := by
+  rw [e2, hH.trace_eq_sum_eigenvalues, trace_sq_eigen X hH]; push_cast; rfl
+
+/-- At `n = 2` the closed future cone of `e₂` is exactly `Herm₊(2)`. -/
+theorem two_cone_eq (X : Matrix (Fin 2) (Fin 2) ℂ) (hH : X.IsHermitian)
+    (he : 0 ≤ (e2 X).re) (ht : 0 ≤ (trace X).re) : X.PosSemidef := by
+  rw [hH.posSemidef_iff_eigenvalues_nonneg]
+  have h1 := e2_eigen X hH
+  have h2 := hH.trace_eq_sum_eigenvalues
+  set a := hH.eigenvalues 0
+  set b := hH.eigenvalues 1
+  have hab : 0 ≤ a * b := by
+    rw [h1, Complex.ofReal_re] at he; simp only [Fin.sum_univ_two] at he; nlinarith
+  have hs : 0 ≤ a + b := by
+    rw [h2] at ht; simpa [Fin.sum_univ_two] using ht
+  have ha : 0 ≤ a := by nlinarith
+  have hb : 0 ≤ b := by nlinarith
+  intro i; fin_cases i
+  · exact ha
+  · exact hb
+
+/-- For every `n = 3 + k`: a future-pointing null matrix that is not semidefinite, so
+`Herm₊(n)` is a proper subcone of the future cone of `e₂`. -/
+theorem null_not_psd_general (k : Type*) [Fintype k] [DecidableEq k] :
+    let N : Matrix (Fin 3 ⊕ k) (Fin 3 ⊕ k) ℂ := fromBlocks (diagonal ![2, 2, -1]) 0 0 0
+    e2 N = 0 ∧ trace N = 3 ∧ ¬ N.PosSemidef := by
+  intro N
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [N]; rw [e2_fromBlocks]
+    simp [e2, trace, diagonal_mul_diagonal, Fin.sum_univ_three]; norm_num
+  · simp [N, trace, Fintype.sum_sum_type, Fin.sum_univ_three]; norm_num
+  · intro hN
+    have := hN.diag_nonneg (i := Sum.inl 2)
+    simp [N] at this
+    norm_num [Complex.le_def] at this
+
+/-- `SL(3,ℂ)` congruence is not an `e₂`-isometry: `g = diag(2, 1/2, 1)`, `det g = 1`,
+sends the null future `diag(2,2,-1)` to `e₂ = -9/2`. `Herm₊` itself stays invariant (`clo_left`). -/
+theorem three_sl_not_isometry :
+    let g : Matrix (Fin 3) (Fin 3) ℂ := diagonal ![2, 1 / 2, 1]
+    let N : Matrix (Fin 3) (Fin 3) ℂ := diagonal ![2, 2, -1]
+    g.det = 1 ∧ e2 N = 0 ∧ e2 (g * N * gᴴ) = -9 / 2 := by
+  intro g N
+  refine ⟨?_, ?_, ?_⟩
+  · norm_num [g, det_diagonal, Fin.prod_univ_three]
+  · simp [N, e2, trace, diagonal_mul_diagonal, Fin.sum_univ_three]; norm_num
+  · simp [g, N, e2, trace, diagonal_conjTranspose, diagonal_mul_diagonal, Fin.sum_univ_three, map_ofNat]
+    norm_num
+
+/-- `e₂` splits along `Herm(n) = ℝ·1 ⊕ Herm₀(n)`: with `e2_one` (positive for `n ≥ 2`) and
+`e2_traceless_neg` this is the signature `(1, n² - 1)`. -/
+theorem e2_split (a : ℂ) (Y : Matrix n n ℂ) (hY : trace Y = 0) :
+    e2 (a • 1 + Y) = a ^ 2 * e2 (1 : Matrix n n ℂ) + e2 Y := by
+  simp [e2, trace_add, trace_smul, trace_one, hY, Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul,
+    Matrix.mul_smul, smul_smul]
+  ring
+
+/-- `J ↦ J ⊕ 0` is a `*`-homomorphism `Mₙ(ℂ) → M_{n+k}(ℂ)`. -/
+theorem embed_star_hom (J K : Matrix n n ℂ) (c : ℂ) :
+    fromBlocks (J * K) 0 0 (0 : Matrix m m ℂ) =
+      fromBlocks J 0 0 (0 : Matrix m m ℂ) * fromBlocks K 0 0 (0 : Matrix m m ℂ) ∧
+    fromBlocks (J + K) 0 0 (0 : Matrix m m ℂ) =
+      fromBlocks J 0 0 (0 : Matrix m m ℂ) + fromBlocks K 0 0 (0 : Matrix m m ℂ) ∧
+    fromBlocks (c • J) 0 0 (0 : Matrix m m ℂ) = c • fromBlocks J 0 0 (0 : Matrix m m ℂ) ∧
+    fromBlocks Jᴴ 0 0 (0 : Matrix m m ℂ) = (fromBlocks J 0 0 (0 : Matrix m m ℂ))ᴴ := by
+  refine ⟨by simp [fromBlocks_multiply], by simp [fromBlocks_add], by simp [fromBlocks_smul],
+    by simp [fromBlocks_conjTranspose]⟩
+
 /-! ## The component law `Z = A e^{-H/τ} + B e^{iS/ħ}`, `A + B = 1`
 
 Write `r = e^{-H/τ} ∈ (0,1]` (for `H ≥ 0`) and `w = e^{iS/ħ}`, `‖w‖ = 1`. -/
@@ -436,4 +509,10 @@ theorem law_surj (z : ℂ) :
 #print axioms law_of_norm
 #print axioms law_unit_disk
 #print axioms law_surj
+#print axioms e2_eigen
+#print axioms two_cone_eq
+#print axioms null_not_psd_general
+#print axioms three_sl_not_isometry
+#print axioms e2_split
+#print axioms embed_star_hom
 end ClosureMn
