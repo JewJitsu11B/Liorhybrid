@@ -154,6 +154,13 @@ def main() -> None:
         check(info['units'] == 6, f"units S3 {r}")
         check(infop['units'] == 6, f"partial units {r}")
         check(info_noperm['units'] == 1, f"no-perm units trivial {r}")
+        # Table 2 (|M_r|, idempotents, J-classes, |minimal ideal|, |M_r^partial|) and |Omega_s| (Definition 5.1)
+        TABLE2 = {(True, False): (1106, 202, 10, 7, 381), (True, True): (17063, 1480, 59, 7, 391),
+                  (False, False): (172, 54, 8, 8, 172), (False, True): (725, 91, 30, 8, 200)}
+        check((info['size'], info['idempotents'], info['Jclasses'], info['minimal_size'], infop['size']) == TABLE2[r], f"Table 2 row {r}")
+        check(info['minimal_count'] == 1 and info['minimal_ranks'] == [1], f"minimal ideal = one J-class of constants {r}")
+        check(info['minimal_images'] == [(s_,) for s_ in St if s_[3] == 0], f"minimal ideal = constants onto the g = 0 states {r}")
+        check(len(St) == (14 if r[0] else 16), f"|Omega_s| {r}")
         # reachability of (1,1,1,*)
         def tgt(s: State) -> bool:
             return s[:3] == (1, 1, 1)
@@ -182,8 +189,16 @@ def main() -> None:
                 tabp[(a, b)] = all(run([a, b], s) == run([b, a], s) for s in St)
         diff = sorted({tuple(sorted(k)) for k in tab if tab[k] != tabp[k]})
         print("  pairs whose commutation changes under partial-map encoding:", diff)
+        # Proposition 5.6: (a) pre and set_i commute iff the guard is ignored; (b) one-state total maps:
+        # set_i, set_j (i != j) do not commute, but as partial maps they do
+        sets = ["set0", "set1", "set2"]
+        check(all(tab[("P", s_)] == (not r[1]) for s_ in sets), f"Prop 5.6(a) {r}")
+        check(all(tab[(a_, b_)] == (not r[0]) and tabp[(a_, b_)] for a_ in sets for b_ in sets if a_ != b_), f"Prop 5.6(b) {r}")
+        check(diff == ([("set0", "set1"), ("set0", "set2"), ("set1", "set2")] if r[0] else []), f"partial/total commutation differ exactly on set pairs {r}")
+    check(sorted(results) == [(False, False), (False, True), (True, False), (True, True)], "all four regimes (s, guard) analysed")
     # P-before-resolve in two-state+guard, bounded exhaustive word check
     r = (False, True)
+    nreach = 0
     starts = [s for s in ALL if s[3] == 1 and s[:3] != (1, 1, 1)]
     bad = 0; total = 0
     for L in range(0, 7):
@@ -197,8 +212,11 @@ def main() -> None:
                     t = t2
                 total += 1
                 if t[:3] == (1, 1, 1):
+                    nreach += 1
                     if firstP is None or firstEff is None or firstP > firstEff: bad += 1
     check(bad == 0, "P-before-effective-set")
+    check(total == 4185097, "4,185,097 (word, start) pairs (Proposition 5.5 tag)")
+    check(nreach > 0, "reaching pairs counted (positive control for the P-first check)")
     print(f"P-first check: {total} (word,start) pairs up to length 6, violations={bad}")
     # minimal reaching word length in two-state+guard from (0,0,0,1)
     s0: State = (0, 0, 0, 1); best: tuple[int, tuple[str, ...]] | None = None
@@ -209,6 +227,7 @@ def main() -> None:
             if t[:3] == (1, 1, 1): best = (L, w); break
         if best: break
     print("shortest word (0,0,0,1)->(1,1,1,*):", best)
+    check(best == (4, ("P", "set0", "set1", "set2")), "Prop 5.5(a): pre;set1;set2;set3 is a shortest reaching word")
     # emit commutation table for Lean cross-check
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "comm_table.txt"), "w") as fh:
         for rr in REGIMES:

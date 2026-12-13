@@ -39,6 +39,7 @@ check(all(sp.simplify(br[i] - p*k*g*y[i]) == 0 for i in range(3)) and br[3] == 0
       "[X_P,X_R] = p k g (1-x_i) d/dx_i (nonzero iff g>0 and x_i<1)")
 Bfree = field([k*yi for yi in y], 0)
 check(all(sp.simplify(c) == 0 for c in lie(A, Bfree)), "guard ignored: [X_P,X_R]=0 (flows commute)")
+check(all(sp.simplify(Bfree[i] - XR_two[i].subs(g, 0)) == 0 for i in range(3)), "guard-ignored field = k y_i (Gamma = 1)")
 
 # ---------------- exact: Lyapunov / monotonicity
 V = sum(y) + g
@@ -68,6 +69,9 @@ d_diff = sp.simplify(-(vB2[0] - vB2[1]))           # d(y0-y1)/dt = -(x0' - x1')
 check(sp.simplify(d_diff + k*G*(y[0] - y[1])) == 0,
       "B2 on face: d(y_i-y_j)/dt = -k(1-g)(y_i-y_j) -> barycenter for ALL starts")
 check(sp.simplify(sp.sympify(sum(vB2))) == 0, "B2 projected field is tangent to the face")
+check(sp.simplify(d_diff + k*(1 - g)*(y[0] - y[1])) == 0 and
+      all(sp.simplify(vB2[i] - (XR_two[i] - sum(XR_two)/3)) == 0 for i in range(3)),
+      "B2 field = tangential part of the two-state resolution field k(1-g)y (Definition 5.7)")
 y0 = sp.Symbol('y0', positive=True)
 tstar = sp.solve(sp.Eq(y0*sp.exp(-k*t), sp.Rational(1, 3)), t)
 check(len(tstar) == 1 and sp.simplify(tstar[0] - sp.log(3*y0)/k) == 0, "B2: (a,a,a) reaches barycenter in finite time ln(3(1-a))/k -> time-t map non-injective")
@@ -113,6 +117,11 @@ for z0 in starts:
     check(np.allclose(zb[:3], 1 - y0v/y0v.sum(), atol=1e-5), f"B1 limit = 1 - y0/sum(y0): {np.round(zb[:3],4)}")
     zp = integrate(z0, 'B2', True, True, 60)
     check(np.allclose(zp[:3], 2/3, atol=1e-4), f"B2 limit = barycenter: {np.round(zp[:3],4)}")
+# Prop 5.8(b): in Model II the shares eta = y/sum(y) are constant until the face sum x = 2 is reached
+for zq0 in (np.array([0.5, 0.6, 0.7, 1.0]), np.array([0.1, 0.4, 0.2, 0.5])):
+    zq = integrate(zq0, 'B2', True, True, 0.5)
+    ya, yb = 1 - zq0[:3], 1 - zq[:3]
+    check(zq[:3].sum() < 2 - 1e-3 and np.allclose(ya/ya.sum(), yb/yb.sum(), atol=1e-9), "B2: shares constant before the face is hit")
 # ordering numerics vs exact formula
 z0 = np.array([0.2, 0.3, 0.1, 0.9]); T1 = T2 = 1.0
 def flowP(z: Vec4, T: float) -> Vec4: return np.concatenate([z[:3], [z[3]*np.exp(-T)]])

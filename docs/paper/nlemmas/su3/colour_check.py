@@ -77,6 +77,7 @@ for N in (2, 3, 4):
             check((m > 0) == ((a - b) % N == 0), f"SU({N}) {a} quarks {b} antiquarks: {m}")
 # 3x3x3 = 1 + 8 + 8 + 10: dimension and singlet count
 check(27 == 1 + 8 + 8 + 10 and singlets(3, 3, 0) == 1, "3x3x3 decomposition dims")
+check(singlets(3, 3, 3) == 1**2 + 2**2 + 1**2 and 1 * 1 + 2 * 8 + 1 * 10 == 27, "3x3x3 = 1 + 2*8 + 10: dim End_SU(3) = sum of squared multiplicities")
 # minimal neutral clusters by brute force on charges +-1 in Z/N
 for N in range(2, 7):
     for n in range(1, 2 * N + 2):
@@ -115,10 +116,13 @@ for N in (2, 3, 4):
         if c1[0] != c2[0]:
             check((dims[(c1, c2)] > 0) == (c1[1] == c2[1] and (c1[1] == 1 or N >= 3)), f"pair N={N} {c1} {c2}")
     # pairwise compatible => all compatible, for every constraint set of size >= 3; hence no n-lemma
+    npw = 0
     for J, v in dims.items():
         if len(J) >= 3:
             pw = all(dims[p] > 0 for p in combinations(J, 2))
             check((not pw) or v > 0, f"Helly number 2, N={N}, {J}")
+            npw += bool(pw)
+    check(npw > 0, f"Helly check is not vacuous: some constraint sets of size >= 3 are pairwise compatible, N={N}")
     if N == 3:
         A, B, C = ((0, 1), -1), ((1, 2), -1), ((0, 2), 1)
         fam = {frozenset(J) for r in range(4) for J in combinations((A, B, C), r) if dims[tuple(sorted(J, key=cons.index))] > 0}

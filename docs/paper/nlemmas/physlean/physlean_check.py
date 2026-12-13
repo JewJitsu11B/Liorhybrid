@@ -53,11 +53,13 @@ chk("H_eq_sum_pauliMatrix: G(z) = sum z_mu sigma_mu", sp.simplify(G - sum((z[m] 
 chk("pauliBasis_repr_H: contravariant coords = z", contra(G) == list(z))
 chk("pauliBasis'_repr_H: covariant coords = eta z", cov(G) == list(eta * sp.Matrix(z)))
 chk("H_det: det G = <z,z>_m = z0^2 - |z|^2", sp.expand(G.det() - (z[0]**2 - z[1]**2 - z[2]**2 - z[3]**2)) == 0)
+chk("eta is the Minkowski form of det: det G = z^T eta z, signature (+,-,-,-)", sp.expand(G.det() - (sp.Matrix(z).T * eta * sp.Matrix(z))[0, 0]) == 0)
 chk("H_trace: tr G = 2 z0", sp.simplify(G.trace() - 2 * z[0]) == 0)
 
 # PSD <-> closed future cone, PD <-> open cone, null boundary: exhaustive over a rational grid
 grid = [sp.Rational(k, 2) for k in range(-4, 5)]
 okc = okd = okn = True
+n4 = n4psd = n4null = 0
 for v in itertools.product(grid, repeat=4):
     A = H(v)
     evd = A.eigenvals()
@@ -71,19 +73,24 @@ for v in itertools.product(grid, repeat=4):
     boundary = m == 0 and v[0] >= 0                                # futureLightConeBoundary 0
     okc &= (psd == follows)
     okd &= (pd == interior)
+    n4 += 1; n4psd += psd; n4null += (m == 0)
     if psd:
         okn &= ((A.det() == 0 and A != sp.zeros(2)) == (boundary and any(x != 0 for x in v)))
 chk("H_posSemidef_iff_causallyFollows (9^4 rational grid)", okc)
 chk("H_posDef_iff_interiorFutureLightCone (9^4 rational grid)", okd)
 chk("H_null_iff_futureLightConeBoundary (9^4 rational grid)", okn)
+chk("light-cone grid has 9^4 points with PSD, non-PSD and null cases", n4 == 9**4 and 0 < n4psd < 9**4 and n4null > 1)
 
 # Bloch ball: z0 = 1/2, PSD <-> |z| <= 1/2
 okb = True
+nb = nin = 0
 for v in itertools.product([sp.Rational(k, 4) for k in range(-3, 4)], repeat=3):
     A = H((sp.Rational(1, 2),) + v)
     psd = all(sp.re(e) >= 0 for e in A.eigenvals())
     okb &= (psd == (v[0]**2 + v[1]**2 + v[2]**2 <= sp.Rational(1, 4)))
+    nb += 1; nin += psd
 chk("bloch_ball_spatialPart (7^3 grid)", okb)
+chk("Bloch grid has 7^3 points on both sides of the sphere", nb == 343 and 0 < nin < 343)
 
 # Boost convention: PhysLean toLorentzGroup M = matrix of A -> M A M^dag in pauliBasis'
 a = sp.symbols('alpha', real=True)

@@ -62,7 +62,8 @@ def clrb(i: int) -> Callable[[Bits], Bits]:
     return f
 ops: dict[str, Callable[[Bits], Bits]] = {f"set{i}": setb(i) for i in range(3)} | {f"clr{i}": clrb(i) for i in range(3)}
 pts: list[Bits] = [key(v) for v in cube]
-inj = {n: len({f(v) for v in pts}) == 8 for n, f in ops.items()}
+def is_inj(f: Callable[[Bits], Bits]) -> bool: return len({f(v) for v in pts}) == 8
+inj = {n: is_inj(f) for n, f in ops.items()}
 noncomm = [(a, b) for a, b in itertools.combinations(ops, 2)
            if any(ops[a](ops[b](v)) != ops[b](ops[a](v)) for v in pts)]
 print(f"any set/clear move invertible?              : {any(inj.values())}")
@@ -108,8 +109,8 @@ print(f"its inverse exp(-tQ): entries >= 0? {np.all(bwd >= -1e-12)}  "
 # P4: which encodings keep SO(3)/SU(3) orbits inside the simplex?
 e1: Complex[np.ndarray, "3"] = np.array([1, 0, 0], complex)
 K = 20000
-lin_out = sum(not (np.all((R @ np.real(e1)) >= -1e-12) and np.isclose((R @ np.real(e1)).sum(), 1))
-              for R in special_ortho_group.rvs(3, size=K, random_state=1))
+def in_simplex(v: Float[np.ndarray, "3"]) -> bool: return bool(np.all(v >= -1e-12) and np.isclose(v.sum(), 1))
+lin_out = sum(not in_simplex(R @ np.real(e1)) for R in special_ortho_group.rvs(3, size=K, random_state=1))
 dq_so: Float[np.ndarray, "n 3"] = np.array([(R @ np.real(e1)) ** 2 for R in special_ortho_group.rvs(3, size=K, random_state=2)])
 dq_su: Float[np.ndarray, "n 3"] = np.array([np.abs(U @ e1) ** 2 for U in unitary_group.rvs(3, size=K, random_state=3)])
 print(f"SO(3), linear encoding d=δ   : {lin_out / K:.1%} of orbit leaves the simplex")
@@ -175,9 +176,18 @@ chk("stabiliser of the deficit number N = the same 6 permutations", set(stabN) =
 chk("stabiliser of 'N >= 1' = the same 6 permutations", set(stabB) == perms_only)
 chk("18 elements send some row to (1,1,1), and every one contains a bit flip", len(resolvers) == 18 and all(any(g[1]) for g in resolvers))
 chk("no set/clear move is invertible on the cube", not any(inj.values()))
+def act_of(g: B3El) -> Callable[[Bits], Bits]:
+    def h(v: Bits) -> Bits: return act(g, v)
+    return h
+chk("the injectivity test accepts the B3 elements (positive control)", all(is_inj(act_of(g)) for g in B3))
+chk("every set/clear move maps the cube into itself", all(f(v) in set(pts) for f in ops.values() for v in pts))
+chk("B3 acts on the cube {0,1}^3", all(act(g, key(v)) in set(map(key, cube)) for g in B3 for v in cube))
 chk("the non-commuting pairs are exactly (set_i, clr_i)", noncomm == [("set0", "clr0"), ("set1", "clr1"), ("set2", "clr2")])
 chk("extension C: (1,1,1) infeasible, barycenter (2/3,2/3,2/3) feasible", (not inC(np.ones(3))) and inC(bary))
 chk("extension U: (1,1,1) and the barycenter infeasible", (not inU(np.ones(3))) and (not inU(bary)))
+chk("extensions C and U contain the poster rows; U contains (0,0,0) (positive controls)",
+    all(inC(np.array(v, float)) and inU(np.array(v, float)) for v in F) and bool(inU(np.zeros(3))))
+chk("extensions C and U: points outside [0,1]^3 are infeasible", not any(f(np.array(p_)) for f in (inC, inU) for p_ in ([1.5, 0, 0], [-0.5, 1, 1])))
 chk("extension C: best guaranteed level max min(S,D,H) = 2/3 (LP)", abs(best_level([[1.0, 1.0, 1.0]], [2.0], {}) - 2 / 3) < 1e-9)
 chk("extension U: best guaranteed level = 0 (LP with each coordinate forced to 0)",
     max(abs(best_level([], [], {i: 0.0})) for i in range(3)) < 1e-9)
@@ -185,7 +195,12 @@ chk("mixed, H = 1: best guaranteed max min(S,D) = 1/2 (LP)", abs(best_level([[1.
 chk("polytope C has exactly 6 affine symmetries", count == 6)
 chk("Markov flow exp(+tQ) is stochastic", bool(np.all(fwd >= -1e-12)) and bool(np.allclose(fwd.sum(0), 1)))
 chk("its inverse exp(-tQ) has a negative entry", bwd.min() < -1e-12)
+chk("exp(-tQ) is the inverse of exp(+tQ)", bool(np.allclose(fwd @ bwd, np.eye(3))))
+chk("Bargmann invariant is gauge invariant (rephasing one state leaves it unchanged)",
+    all(abs(np.exp(1j * barg(*[np.exp(0.7j * (j == s)) * c[3 * i + j] for j in range(3)])) - np.exp(1j * bc[i])) < 1e-9
+        for i in range(50) for s in range(3)))
 chk("SO(3), linear encoding: every sampled orbit point leaves the simplex", lin_out == K)
+chk("simplex test: e1 is inside, -e1, (1,1,0)/sqrt2, (3/2,-1/2,0) are outside (controls)", in_simplex(np.real(e1)) and not in_simplex(-np.real(e1)) and not in_simplex(np.array([1.0, 1.0, 0.0]) / np.sqrt(2)) and not in_simplex(np.array([1.5, -0.5, 0.0])))
 chk("SO(3) d = δ² and SU(3) d = |δ|² stay in the simplex", all(bool(np.all(d >= 0)) and bool(np.allclose(d.sum(1), 1)) for d in (dq_so, dq_su)))
 chk("Bargmann phase of real triples lies in {0, π}", bool(np.all(np.minimum(np.abs(br), np.abs(np.pi - np.abs(br))) < 1e-6)))
 chk("Bargmann phase of complex triples takes many values (> 100 distinct to 2 d.p.)", len(set(np.round(bc, 2))) > 100)

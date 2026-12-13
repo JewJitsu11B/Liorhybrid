@@ -82,7 +82,7 @@ for _ in range(100):
 # Prop 3.13(b): SL(2,C) congruence preserves det and the cone
 for _ in range(100):
     A = crand(2, 2); A /= np.sqrt(np.linalg.det(A))
-    Psi = crand(2, 2); G = Psi @ Psi.conj().T
+    Psi = crand(2, 1 + _ % 2); G = Psi @ Psi.conj().T   # rank 1 (null boundary) and rank 2 (interior)
     G2 = A @ G @ A.conj().T
     ok(np.isclose(np.linalg.det(G2), np.linalg.det(G)) and inertia(G2)[1] == 0, "SL2C")
 
@@ -106,6 +106,7 @@ H3 = sp.Matrix([[a[0], a[3] + sp.I * a[4], a[5] + sp.I * a[6]],
                 [a[3] - sp.I * a[4], a[1], a[7] + sp.I * a[8]],
                 [a[5] - sp.I * a[6], a[7] - sp.I * a[8], a[2]]])
 d3 = sp.expand(H3.det())
+ok(H3 == H3.H and H3.reshape(9, 1).jacobian(a).rank() == 9, "H3 parametrises Herm(3) (Hermitian, 9 real parameters)")
 ok(sp.Poly(d3, *a).is_homogeneous and sp.Poly(d3, *a).total_degree() == 3, "cubic")
 for _ in range(100):
     A = crand(3, 3); A /= np.linalg.det(A) ** (1 / 3)
@@ -123,6 +124,9 @@ c = [kron(s, I2, I2), kron(Z, s, I2), kron(Z, Z, s)]  # Jordan-Wigner
 ops = c + [m.T for m in c]
 Bm = np.array([[np.trace(p @ q + q @ p) / 16 for q in ops] for p in ops])
 w = np.linalg.eigvalsh(Bm)
+Ue = np.hstack([np.eye(3), np.eye(3)]); Uf = np.hstack([-np.eye(3), np.eye(3)])   # e_i = c_i + c_i^T, f_i = c_i^T - c_i in the basis ops
+ok(np.allclose(Ue @ Bm @ Ue.T, np.eye(3)) and np.allclose(Uf @ Bm @ Uf.T, -np.eye(3)) and np.allclose(Ue @ Bm @ Uf.T, 0),
+   "e_i, f_i orthonormal for B with signs +1, -1")
 ok((int((w > 1e-12).sum()), int((w < -1e-12).sum())) == (3, 3), "signature (3,3)")
 for i in range(3):
     e = c[i].T + c[i]; f = c[i].T - c[i]

@@ -1049,7 +1049,7 @@ S.extend(table([
     ["falsify/sage/ (6 scripts)", "SageMath 10.10 + GAP as a second implementation: B<sub>3</sub> and the stabilisers, SU(3) products and singlets (N ≤ 5), Dav(ℤ/N) for N ≤ 30, hollow-simplex homology for n ≤ 10, the monoid orders, idempotents and J-classes of Table 2, the 87 clashes, Cl(3,0) and Cl(3,3) (exact)", "PASS 501 / FAIL 0"],
     ["falsify/hypothesis/", "Hypothesis property tests: Section 2 (Definition 2.1 to Theorem 2.16), Appendix C, Lemma 4.4, and Appendix Oy under the full generation axiom (Res may shrink or leave Obj); no counterexample (numerical)", "PASS 35 / FAIL 0"],
     ["falsify/z3/ (5 scripts)", "Z3, each claim negated and refuted on a named finite bound: Section 2 (Lemma 2.5 to Example 2.17; Theorem 2.16(a) for d = 1, n ≤ 6 and d = 2, n ≤ 5), Section 8, Appendix C (Proposition C.3(b), D(ℤ/N) = N for N ≤ 7), Appendix Oy; no countermodel found", "PASS 2154 / FAIL 0"],
-    ["physlean/physlean_check.py", "the bridged identities re-derived with sympy; cone and Bloch-ball equivalences on 9<super>4</super> and 7<super>3</super> rational grids", "PASS 29 / FAIL 0"],
+    ["physlean/physlean_check.py", "the bridged identities re-derived with sympy; cone and Bloch-ball equivalences on 9<super>4</super> and 7<super>3</super> rational grids", "PASS 32 / FAIL 0"],
     ["su3/StochUnits.lean", "isUnit_iff_perm, unitsEquiv, unitsEquivS3, card_units_S3 (Lemma 4.4, unit group)", "11 theorems; 8 printed"],
     ["semigroup/MonoidCertCore.lean, MonoidCounts_*.lean", "for each regime r: card_M, card_idempotents, card_Jclasses, minimal_ideal, "
      "minimal_ideal_single_J, card_MP, MPk_iso (the Option encoding is a monoid isomorphism from the partial maps) (Table 2), "
@@ -1072,20 +1072,20 @@ S.extend(table([
      "(Appendix C: Propositions C.2–C.5; N<sub>c</sub> is N in Lean)", "19 theorems; 15 printed"],
     ["oy/Oy.lean", "State, Exh, Generates, consensusCount (definitions; consensusCount s t = #{u &lt; t : Con<sub>u</sub>}; objections are natural numbers; agents are not modelled; the text's m is n in card_gt), not_exh_succ, card_step, card_ge, card_gt, no_eschaton, CritFeasible, minyan (Appendix Oy: Definition Oy.1, Proposition Oy.2, Corollary Oy.3, Proposition Oy.5)", "6 theorems, all printed"],
     ["Hodge.lean", "ker_L1hollow, finrank_ker_L1hollow, ker_L1full (the paragraph after Lemma 2.5, n = 3, over ℚ)", "9 theorems, all printed"],
-    ["semigroup/binary_check.py", "monoid closure, J-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 19 / FAIL 0"],
-    ["semigroup/continuous_check.py", "first integrals and limits by floating-point Euler integration; ordering advantage and bracket (sympy)", "numerical; PASS 42 / FAIL 0"],
+    ["semigroup/binary_check.py", "monoid closure, J-classes, units of partial maps, words of length ≤ 6 (4,185,097 pairs)", "PASS 51 / FAIL 0"],
+    ["semigroup/continuous_check.py", "first integrals and limits by floating-point Euler integration; ordering advantage and bracket (sympy)", "numerical; PASS 46 / FAIL 0"],
     ["category/check_category.py", "hom-sets, cores, adjunction conditions, the 87 clashes", "PASS 2975 / FAIL 0"],
     ["category/clash.py", "Proposition 6.5: the example clr<sub>1</sub>;set<sub>1</sub>;set<sub>2</sub> = set<sub>1</sub>;set<sub>2</sub>;clr<sub>3</sub>, one-state yes, two-state no, both guard settings (exact)", "PASS 5 / FAIL 0"],
     ["category/gen_clash_cert.py", "Proposition 6.5: |Pair<sub>γ</sub>| − |M̃<sub>(1,γ)</sub><super>⊥</super>| = 87 and the orders 381, 391; regenerates ClashCount.lean and checks it is unchanged", "PASS 5 / FAIL 0"],
     ["category/clash_split.py", "the 87 excess elements after Proposition 6.5: 15 over the empty partial map, 72 over nonempty maps (exact)", "PASS 7 / FAIL 0"],
     ["su3/su3_closure.py", "Herm(2) vs Herm(3) determinants, the +λ<sub>8</sub> non-state, rank-one weights, U(ℓ) invariance, SU(3) spectra, Weyl S<sub>3</sub>, I/3, purity", "PASS 21 / FAIL 0"],
     ["su3/inertia_check.py", "inertia of diagonal closures and its congruence invariance, rank strata, positive diagonal "
-     "action on faces, light cone, SL(2,ℂ), boosts and log-odds, Herm(3) cubic, signature (3,3), Klein correspondence (wedge pairing)", "PASS 1844 / FAIL 0"],
+     "action on faces, light cone, SL(2,ℂ), boosts and log-odds, Herm(3) cubic, signature (3,3), Klein correspondence (wedge pairing)", "PASS 1846 / FAIL 0"],
     ["defs/agents_check.py", "Proposition 2.13 for n ≤ 7 and all twists; blindness and the clique complex; the nerve on random data; "
      "Proposition 2.12 on random n-lemmas against random resolved data; Theorem 2.16(b) for n ≤ 7 with infeasibility certificates; Helly's bound on random half-line and half-plane families (Fourier–Motzkin over ℚ); the interval-chain n-lemmas of Example 2.17 for n ≤ 8", "PASS 6918 / FAIL 0"],
     ["su3/colour_check.py", "Appendix C: singlet multiplicities by Weyl integration (fundamentals for N<sub>c</sub> ≤ 5; quarks and antiquarks for N<sub>c</sub> ≤ 4, at most 7 constituents); "
      "minimal neutral clusters and the centre criterion; joint exchange eigenspaces in (ℂ<super>N<sub>c</sub></super>)<super>⊗3</super>, N<sub>c</sub> = 2, 3, 4; "
-     "det G = 6|⟨ε̂|·⟩|², Cauchy–Binet, diagonal carriers (exact)", "PASS 22606 / FAIL 0"],
+     "det G = 6|⟨ε̂|·⟩|², Cauchy–Binet, diagonal carriers (exact)", "PASS 22610 / FAIL 0"],
     ["hodge_check.py", "Betti numbers and Hodge Laplacian kernels of ∂Δ<sub>K</sub> and Δ<sub>K</sub> for n ≤ 6; the harmonic circulation of the trilemma (exact)", "PASS 12 / FAIL 0"],
     ["partial_check.py", "val(<b>C</b>), val(<b>U</b>), val(ℳ); maximal elements of ℳ (floating-point LP, 1/20 grid)", "numerical; PASS 7 / FAIL 0"],
     ["falsify/arb/ (6 scripts)", "exact or Arb-certified: LP optima with dual certificates (Proposition 4.2); inertia by exact characteristic polynomials (Propositions 3.12, 3.13, 3.15, 7.5); B<sub>3</sub> (Proposition 3.3); SE(3) 7/8; Markov figure values; 82% and 98% (Section 8); closed-form flows (Propositions 5.8–5.10); the Figure 15 grid shares (validated integration) and brackets for the true basin areas", "PASS 2746 / FAIL 0"],
@@ -1097,7 +1097,7 @@ S.extend(table([
     ["semigroup/gen_certificates.py", "rebuilds the monoids of Table 2 and re-checks every certificate condition", "PASS 20 / FAIL 0"],
     ["oy/oy_check.py", "Appendix Oy: the minyan for |K| ≤ 14 (exhaustive); 4000 random runs of length ≤ 6 (numerical) of a restricted generation axiom (objections in {0, …, 9}, at most two added per step, Res monotone and inside Obj, so (a) holds by construction; on all 54 states with objections in {0, 1, 2} the generator is checked to equal the successors the axiom allows) (Proposition Oy.2, Corollary Oy.3, attainment at isolated times); Example Oy.4 (exact)", "PASS 80454 / FAIL 0"],
     ["src/plots.py", "basin shares of Figure 15 on a grid (certified in games_arb.py)", "numerical"],
-    ["trilemma_test.py", "B<sub>3</sub> stabilisers (exact); best guaranteed levels 2/3, 0, 1/2 (LP); SE(3) share 7/8 (exact, Monte Carlo agrees); encodings, Bargmann phase, Markov illustration (numerical, numpy/scipy)", "PASS 22 / FAIL 0"],
+    ["trilemma_test.py", "B<sub>3</sub> stabilisers (exact); best guaranteed levels 2/3, 0, 1/2 (LP); SE(3) share 7/8 (exact, Monte Carlo agrees); encodings, Bargmann phase, Markov illustration (numerical, numpy/scipy)", "PASS 30 / FAIL 0"],
 ], [1.45 * inch, W - 2.65 * inch, 1.2 * inch], "Formal and computational artefacts.", split=True))
 S.append(P("<b>Cross-check against Physlib.</b> The bridge files restate the paper's definitions and prove that they agree with Physlib's: "
            "the coordinates ζ are Physlib's contravariant Pauli-basis coordinates, the signature is (+, −, −, −) in both, and the Gell-Mann matrices, "
