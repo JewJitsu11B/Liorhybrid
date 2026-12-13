@@ -90,6 +90,8 @@ view is taken as given here and enters only through the premises of Section~\ref
   real forms are forced, and Proposition~\ref{prop:spinor} realises $E_8^{(8)}$ on $\Cl(1,7)$ as
   $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$, with the second summand a real Weyl spinor.
   Proposition~\ref{prop:noG2} shows that no $G_2$-equivariant placement of $\mathfrak e_8$ in $\Cl(1,7)$ exists.
+  Proposition~\ref{prop:windings} derives the phases of the chain, $20\pi$ in total, from the same real forms by
+  Bott periodicity, Weyl chirality and Majorana reality.
 \item Lemmas~\ref{lem:contractions} and~\ref{lem:dual} identify the $\theta$-term as the dual contraction, which
   differs from the metric contraction only in its spacetime factor; Lemma~\ref{lem:colour} gives the colour algebra
   at $G_2$.
@@ -114,8 +116,8 @@ type-checked Lean~4 theorem \cite{demoura2021lean4,mathlib2020} whose axioms are
 \texttt{Classical.choice}, \texttt{Quot.sound}; where Lean proves less, the tag says what. [Computation:
 \texttt{file}] means exact symbolic or integer computation. [numerical: \texttt{file}] means floating-point or
 sampled evidence. [Premise] marks an assumption about the medium; premises are not derived. Remarks add no
-mathematical claim beyond what they cite. The two scripts are \texttt{strong\_cp\_checks.py} (checks A--F) and
-\texttt{strong\_cp\_realforms.py} (checks R).
+mathematical claim beyond what they cite. The three scripts are \texttt{strong\_cp\_checks.py} (checks A--F),
+\texttt{strong\_cp\_realforms.py} (checks R) and \texttt{strong\_cp\_windings.py} (checks W).
 
 \section{The chain and core definitions}\label{sec:defs}
 \subsection{Notation}
@@ -355,9 +357,53 @@ $\Cl(1,8)\to\Cl(1,9)$ & $1\pi$ & Hodge & the closing step; four-dimensional orie
 Total & $20\pi$ & & \\
 \bottomrule
 \end{tabularx}
-\caption{Order in which structures become available. The phases and characters are part of the medium as given;
-they are not derived here.}\label{tab:order}
+\caption{Order in which structures become available. The characters and phases are forced by
+Proposition~\ref{prop:windings}.}\label{tab:order}
 \end{table}
+
+\begin{definition}[Character and phase of a step]\label{def:character}
+A step of the chain is labelled by the rung $X$ that initiates it. Its \emph{character} is: \emph{Hodge} if the step
+supplies an orientation (the step initiated at $G_2$, where $\varphi$ orients $\ImO$, and the closing step
+$\Cl(1,8)\to\Cl(1,9)$, which supplies $\omega$ and $\varepsilon$); otherwise \emph{spinor} if the noncompact part
+$\mathfrak p$ of the real form of $X$ (for $E_8\times E_8$, of each factor) is a Weyl spinor of its maximal compact
+subalgebra, and \emph{tensor} if it is not. The \emph{phase} of a step is $\pi$, $2\pi$ or $4\pi$ for the characters
+Hodge, tensor, spinor: an orientation is a sign $e^{i\pi}=-1$, a tensor returns to itself after a rotation by $2\pi$,
+and a spinor only after $4\pi$, since $\mathrm{Spin}(n)\to SO(n)$ is a double cover.
+\end{definition}
+
+\begin{proposition}[The windings are forced]\label{prop:windings}
+On the chain of Proposition~\ref{prop:realforms}, Definition~\ref{def:character} gives exactly one assignment of
+characters, the one in Table~\ref{tab:order}, with phases $1\pi,2\pi,4\pi,4\pi,4\pi,4\pi,1\pi$ and total $20\pi$.
+Moreover, at each rung $F_4,E_6,E_7,E_8$ the reality of the spinor in $\mathfrak p$ given by Bott periodicity equals
+the reality of the rung's smallest representation: real, complex, quaternionic, real.
+\computed{strong\_cp\_windings.py, W1--W16}
+\end{proposition}
+\begin{proof}
+The maximal compact subalgebras of the forced real forms are $\mathfrak{so}(9)$, $\mathfrak{so}(10)\oplus\mathfrak u(1)$,
+$\mathfrak{so}(12)\oplus\mathfrak{su}(2)$, $\mathfrak{so}(16)$, and the noncompact parts are, as representations of
+them, the spinor $\mathbf{16}$ of $\mathrm{Spin}(9)$, $\mathbf{16}_q\oplus\overline{\mathbf{16}}_{-q}$ of
+$\mathrm{Spin}(10)\times U(1)$, $(\mathbf{32},\mathbf2)$ of $\mathrm{Spin}(12)\times SU(2)$ and $\mathbf{128}$ of
+$\mathrm{Spin}(16)$; W3--W9 read these off root-system models, including that each summand for
+$\mathrm{Spin}(10)$, $\mathrm{Spin}(12)$, $\mathrm{Spin}(16)$ has one chirality, while the $\mathbf{16}$ of $\mathrm{Spin}(9)$
+contains both parities. A Weyl spinor exists only for even $n$ (Weyl), so the steps initiated at $E_6,E_7,E_8$ are
+spinor and the step initiated at $F_4$ is tensor; each factor of $E_8\times E_8$ carries its own real Weyl
+$\mathbf{128}$, so the step it initiates is spinor; the steps initiated at $G_2$ and $\Cl(1,8)$ are Hodge by
+definition. An enumeration of all $3^7$ assignments confirms that no other satisfies the definition (W15, W16).
+For the second statement, irreducible spinors of $\mathrm{Spin}(n)$ are modules over
+$\Cl^{\mathrm{even}}(0,n)\cong\Cl(0,n-1)$, whose type by $(n-1)\bmod 8$ (Bott) is real, complex, quaternionic, real
+for $n=9,10,12,16$ (Majorana for $n=16$) \cite[Ch.~I]{lawson1989spin}; the Frobenius--Schur types of the
+representations $\mathbf{26}$, $\mathbf{27}$, $\mathbf{56}$, $\mathbf{248}$, computed from the Cartan matrices through
+the longest Weyl element and $\langle\lambda,2\rho^\vee\rangle$, are the same (W10--W14).
+\end{proof}
+
+\begin{remark}
+The noncompact parts in this proof are the tangent spaces of the symmetric spaces $F_4^{(-20)}/\mathrm{Spin}(9)$ (the
+octonionic projective plane), $E_6^{(-14)}/\mathrm{Spin}(10)\times U(1)$, $E_7^{(-5)}/\mathrm{Spin}(12)\times SU(2)$ and
+$E_8^{(8)}/\mathrm{Spin}(16)$. The forced real forms of Proposition~\ref{prop:realforms} and the forced windings are
+therefore one joint constraint: the real forms decide which spinor appears at each rung, and the parity of $n$
+decides its character. The lifting of the 128 into $\Cl(1,7)$ in Proposition~\ref{prop:spinor} is the realisation of
+the last of these spinors.
+\end{remark}
 
 \begin{premise}[Where $\tQCD$ is read]\label{pr:read}
 $\tQCD$, the coefficient of the dual contraction, is read at the rung $G_2$ and at no other rung, and the value
@@ -558,6 +604,7 @@ Prop.~\ref{prop:realforms} & real forms $F_4^{(-20)},E_6^{(-14)},E_7^{(-5)}$ for
 Lemma~\ref{lem:split} & $\Cl(1,8)=\Cl(1,7)\oplus\Cl(1,7)$ & proved; computation\\
 Prop.~\ref{prop:spinor} & $\mathfrak{spin}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)\cong E_8^{(8)}$ & computation (Jacobi exact); Killing signature numerical\\
 Prop.~\ref{prop:noG2} & no $G_2$-equivariant placement & proved; index arithmetic computed\\
+Prop.~\ref{prop:windings} & characters and phases forced; total $20\pi$ & computation\\
 Premises 1--5 & order, orientation, static readings, preservation & premise\\
 Lemmas~\ref{lem:contractions}--\ref{lem:colour} & the two contractions; $\varepsilon$ needed; $\ker c=\gtwo$ & Lean\\
 Theorem~\ref{thm:gluon} & $\tQCD=0$ & proved from Premises 1--5 and Def.~\ref{def:reading}\\
@@ -591,11 +638,13 @@ Premise~\ref{pr:static} instead. The Peccei--Quinn mechanism makes $\tbar$ dynam
 Theorem~\ref{thm:gluon} instead removes the term at the rung where its coefficient is read.
 
 \section{Conclusions and further work}\label{sec:concl}
-\emph{Proved:} the real forms of the chain (Proposition~\ref{prop:realforms}); the spinor realisation of $E_8^{(8)}$
+\emph{Proved:} the real forms of the chain (Proposition~\ref{prop:realforms}) and, from them, its characters and
+phases (Proposition~\ref{prop:windings}); the spinor realisation of $E_8^{(8)}$
 (Proposition~\ref{prop:spinor}, Killing signature numerically); the impossibility of a $G_2$-equivariant placement
 (Proposition~\ref{prop:noG2}); Lemmas~\ref{lem:contractions}, \ref{lem:dual}, \ref{lem:colour} and~\ref{lem:ckm};
 Theorem~\ref{thm:mass}; Theorem~\ref{thm:gluon} from the premises.
-\emph{Assumed:} Premises~\ref{pr:read}--\ref{pr:preserve}, the phases of Table~\ref{tab:order}, and $\JCKM\ne0$.
+\emph{Assumed:} Premises~\ref{pr:read}--\ref{pr:preserve}, the definition of character and phase
+(Definition~\ref{def:character}), and $\JCKM\ne0$.
 Theorem~\ref{thm:gluon} is exactly as strong as Premises~\ref{pr:read}--\ref{pr:preserve} and the null-reading clause
 of Definition~\ref{def:reading}; the exclusion of the dual contraction at $G_2$ rests on Premise~\ref{pr:orient}, and the
 value $0$ on the null-reading clause and Premise~\ref{pr:preserve}.
@@ -638,6 +687,7 @@ File & Covers & Result\\
 \texttt{CalChecks/StrongCP/Masses.lean} & Thm.~\ref{thm:mass}, Lemma~\ref{lem:ckm}, Remark~\ref{rem:rotation}, Cor.~\ref{cor:strongcp} & 28 theorems, each printed; 0 warnings\\
 \texttt{strong\_cp\_checks.py} & A1--A6, B1--B6, C1--C8, D1--D12, E1--E9, F1--F5; exact (sympy, fractions or integers): A, B, C4, C5, D9, D11, D12, E3, E5, F; the rest floating point & PASS 47 / FAIL 0\\
 \texttt{strong\_cp\_realforms.py} & R1--R11 enumerations (Prop.~\ref{prop:realforms}); R12--R19 arithmetic on cited facts; R20 conclusion & PASS 20 / FAIL 0\\
+\texttt{strong\_cp\_windings.py} & W1--W16 (Prop.~\ref{prop:windings}); exact (integers, fractions) & PASS 16 / FAIL 0\\
 \bottomrule
 \end{tabularx}
 \caption{Formal and computational checks.}\label{tab:checks}
@@ -649,7 +699,7 @@ $1,2,3$; Lean's $\JCKM$ form is $\operatorname{Im}(V_{01}V_{12}\overline{V_{02}}
 
 \noindent\textbf{Not formalised.} Premises~\ref{pr:read}--\ref{pr:preserve}; Theorem~\ref{thm:gluon} (Lean has
 \texttt{corollary1} with $\tQCD=0$ as hypothesis); Propositions~\ref{prop:realforms}, \ref{prop:spinor},
-Lemma~\ref{lem:split} and Proposition~\ref{prop:noG2} (proved in the text, with computation); Appendices~\ref{app:chain} and~\ref{app:bundles}.
+Lemma~\ref{lem:split}, Propositions~\ref{prop:noG2} and~\ref{prop:windings} (proved in the text, with computation); Appendices~\ref{app:chain} and~\ref{app:bundles}.
 
 \section{The exceptional chain at a high level}\label{app:chain}
 This appendix records the readings and constraints of the chain. Its readings and the proposal below are
