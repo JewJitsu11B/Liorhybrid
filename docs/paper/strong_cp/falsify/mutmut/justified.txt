@@ -35,3 +35,17 @@ strong_cp_windings.py 287 v = [2]*n is 2 rho, also strictly dominant: the reflec
 strong_cp_windings.py 345 the G2 rung is decided by orientation (checked first in admissible), so weyl["G2"] is never read
 strong_cp_windings.py 357 orientation.get(x) and orientation.get(x, None) are falsy exactly when the default False is
 strong_cp_windings.py 358 for an unoriented rung the last line already returns False for "Hodge" ("Hodge" is neither "spinor" nor "tensor"); the line is redundant, kept to mirror Definition 3.1
+strong_cp_realforms.py 20 the jaxtyping dimension name is a label; any single name gives the same 1-d shape constraint
+strong_cp_realforms.py 21 the jaxtyping dimension name is a label; any single name gives the same 1-d shape constraint
+strong_cp_realforms.py 40 dead branch: no deferred check carries a note, so the separator text is never emitted
+strong_cp_realforms.py 58 coefficients are exact integers after rint; float or int dtype gives equal values, tuples and comparisons
+strong_cp_realforms.py 65 any root gives the same regular chain: the Weyl group is transitive on the E8 roots (argmax(None) picks root 0)
+strong_cp_realforms.py 67 r2 with hi.r2 = +1 is -(a root with hi.r2 = -1); the orthogonal complement, hence E6, is the same
+strong_cp_realforms.py 76 after the all-string assert the keys are tuples of strings, which sort the same with or without key=str
+strong_cp_realforms.py 85 redirect_stdout(None) also discards the imported module's output
+strong_cp_realforms.py 99 the positive system only needs a generic f; any seed (or entropy) gives 36 positive and 6 simple roots and the same diagram
+strong_cp_realforms.py 103 Gram entries are exact integers after rint; float or int dtype compares equal
+strong_cp_realforms.py 109 rcond=None is numpy's default; coefficients are exact integers after rint, so float dtype compares equal
+strong_cp_realforms.py 112 sigma copies integer coefficients; float zeros give equal tuples
+strong_cp_realforms.py 129 after the all-string assert the keys are tuples of strings, which sort the same with or without key=str
+strong_cp_realforms.py 133 arithmetic on cited dimensions (14, 21, 36); the label states the cited facts and the comparison is a literal

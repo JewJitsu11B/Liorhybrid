@@ -74,6 +74,7 @@ for c in itertools.product([0,1],repeat=8):
     d8=8+int((par==0).sum()); d7=7+int((par[E7]==0).sum()); d6=6+int((par[E6]==0).sum())
     seen[(k8.get(d8,d8),k7.get(d7,d7),k6.get(d6,d6))]+=1
 for key,cnt in sorted(seen.items(),key=str): print("   ",key,cnt)
+assert all(isinstance(x,str) for k in seen for x in k)   # every involution gives a listed real form (dimension of k known)
 forms8=[k for k in seen if k[0]=="E8(8)"]
 assert forms8 and (k8[248],k7[133],k6[78]) in seen   # the labels tested below occur (h = 0 gives the compact forms)
 chk("E6(-14) c E7(-5) c E8(8) occurs (inner involution, regular chain)", ("E8(8)","E7(-5)","E6(-14)") in seen)
@@ -83,8 +84,10 @@ chk("in E8(8) (inner, regular chain) E6 is never compact", all(k[2]!=k6[78] for 
 # min faithful rep dims of compact algebras: g2 7, f4 26, e6 27, e7 56, so(9) 9 (spinor 16), sp(3) 6 (H^3 = R^12)
 with contextlib.redirect_stdout(io.StringIO()):
     import strong_cp_windings as _w
-def mindim(A: list[list[int]]) -> int:   # smallest fundamental representation (Weyl dimension formula)
-    return min(int(_w.weyl_dim(A,[int(i==k) for i in range(len(A))])[0]) for k in range(len(A)))
+def fundims(A: list[list[int]]) -> list[int]:   # fundamental representations (Weyl dimension formula)
+    return [int(_w.weyl_dim(A,[int(i==k) for i in range(len(A))])[0]) for k in range(len(A))]
+def mindim(A: list[list[int]]) -> int:   # smallest fundamental representation
+    return min(fundims(A))
 B4=[[2,-1,0,0],[-1,2,-1,0],[0,-1,2,-2],[0,0,-1,2]]
 D5=[[2,-1,0,0,0],[-1,2,-1,0,0],[0,-1,2,-1,-1],[0,0,-1,2,0],[0,0,-1,0,2]]
 minrep={x:mindim(_w.cartan(x.upper())) for x in ("g2","f4","e6","e7")}
@@ -124,6 +127,7 @@ for vt in itertools.product([0,1],repeat=6):
     df4=4+sum(1 for o in orbits if (np.array(list(o)[0])@va)%2==0)
     pairs[(k6f.get(d6,d6),kf4.get(df4,df4))]+=1
 for key2,cnt in sorted(pairs.items(),key=str): print("   ",key2,cnt)
+assert all(isinstance(x,str) for k in pairs for x in k)   # every sigma-stable involution gives listed real forms of E6 and F4
 chk("F4(-20) c E6(-14) occurs (sigma-stable inner involution)", ("E6(-14)","F4(-20)") in pairs)
 # G2 compact inside F4(-20): G2 c Spin(7) c Spin(9) = maximal compact of F4(-20); Spin(9) c SO(16) via its 16-dim spinor
 chk("compact G2 c so(7) c so(9) = max compact of F4(-20) (dims 14 <= 21 <= 36)", 14<=21<=36,defer=True)
@@ -136,6 +140,7 @@ flush()
 minirr={"so9":mindim(B4),"so10":mindim(D5),**minrep}
 # the computed dimensions are the standard ones (Slansky, Tables; Knapp App. C)
 assert minirr=={"so9":9,"so10":10,"g2":7,"f4":26,"e6":27,"e7":56}
+assert fundims(B4)==[9,36,84,16] and fundims(D5)==[10,45,120,16,16]   # the B4, D5 Cartan matrices themselves (vector, spinors)
 chk("F4(4) (max compact sp(3)+su(2), complex reps of dim 6 and 2) cannot contain compact G2", minirr["g2"]>6,"arithmetic on cited facts")
 chk("E6(6) (max compact sp(4), C^8) and E6(2) (su(6)+su(2)) cannot contain F4(-20) (so(9) needs dim >= 9)", minirr["so9"]>8 and minirr["so9"]>6,"arithmetic on cited facts")
 chk("E6(-26) (max compact f4) and compact E6 cannot sit in E8(8) (f4, e6 need > 16)", minirr["f4"]>16 and minirr["e6"]>16,"arithmetic on cited facts")
