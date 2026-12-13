@@ -88,7 +88,17 @@ Custodes is now a gate target of its own (`targets/custodes.toml`), with these r
 | 8 | unique_solve / det / inverse | 6.4 / 6.1 / 6.1 s | 2.0 / 1.3 / 1.8 kB | 9 / 9 |
 | 16 | unique_solve / det / inverse | 11.9 / 12.0 / 11.4 s | 11.3 / 6.0 / 10.6 kB | 17 / 18 |
 | 32 | unique_solve / det / inverse | 56.6 / 56.4 / 50.8 s | 90 / 38 / 88 kB | 41 / 40 |
-| 48, 64 | det, unique_solve | (run in progress; recorded in a follow-up commit) | 115–759 kB | 67 / 66 (n=48), 91 / 90 (n=64) |
+| 40 | det | 87 s, peak RSS 13.1 GB | 66 kB | ≈ 55 / 52 |
+| 48 | det, unique_solve | **killed for memory** (13.5 GB peak, exit 137, after 110–140 s); runner verdict ERROR | 115 / 317 kB | 67 / 66 |
+| 64, 128 | — | not attempted after n = 48 | 265 kB–6.6 MB | 91 / 90 (64), 202 / 200 (128) |
+
+Peak resident memory of `lake env lean` on the Q.det certificate is 7.3 GB at n = 16, 11.0 GB at n = 32 and
+13.1 GB at n = 40. About 7 GB of that is the baseline of importing Mathlib through `Custodes`. On this 15 GB
+machine **the size limit of a single-shot certificate is n ≈ 40**. Every larger attempt failed closed (ERROR,
+never ACCEPT).
+Next: import only the needed modules, not all of Mathlib, to cut the baseline. Split the check into
+row-block theorems (`A = L*U` checked one row band per declaration), so the kernel never holds one
+n³-sized reduction. Then re-measure n = 64 and 128.
 
 About 5 s of every run is loading `Custodes` + Mathlib. Above that, cost grows roughly as n³ in kernel
 multiplications times the bignum cost of ~n-digit entries. Denominators grow linearly in n (Hadamard bound:
