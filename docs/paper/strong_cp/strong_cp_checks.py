@@ -9,6 +9,7 @@ Prints PASS/FAIL per check and the totals; exits 1 on any FAIL.
   C1-C8  Theorem 5.1, Lemma 5.3, Remark 5.4, Example 5.5 (PDG 2026 inputs)
   D1-D10 Proposition 2.5    (E8(8) = spin(8,8) + Cl^even(1,7): Bott, Weyl, Majorana, exact Jacobi, Killing signature)
   D11    Proposition 2.6    (no G2-equivariant placement: Dynkin index arithmetic)
+  D12    Proposition 2.5(v) (dimensions of complex simple Lie algebras)
   E1-E9  Appendix B; E7-E9 also Lemma 2.4 (readings, Higgs, branchings, Clifford algebras)
   F1-F5  Appendix C         (flux tube, two paths)
 Run: python3 strong_cp_checks.py   (about 5 minutes; D-block dominates)
@@ -299,22 +300,29 @@ T2 = [np.rint(2 * t).astype(np.int64) for t in T]; Bi = np.rint(Bf).astype(np.in
 spm = all((np.abs(t2).sum(0) == 1).all() and (np.abs(t2).sum(1) == 1).all() for t2 in T2) and set(np.unique(Bi)) <= {-1, 0, 1}
 sgn = [int(np.sign(c)) for c in tr]; trok = all(abs(abs(c) - n / 4) < 1e-9 for c in tr)
 # K[k,i,j,l] = 128 * ([e_i, e_j] e_l)_k = sum_ab s_ab (B 2T_ab)[j,i] (2T_ab)[k,l]
-ks = []; vs = []
-for t2, sg in zip(T2, sgn):
+def build_K(sgn):
+  ks = []; vs = []
+  for t2, sg in zip(T2, sgn):
     BT = Bi @ t2
     j_, i_ = np.nonzero(BT); k_, l_ = np.nonzero(t2)
     a = BT[j_, i_]; b = t2[k_, l_]
     key = (k_[None, :] << 21) | (i_[:, None] << 14) | (j_[:, None] << 7) | l_[None, :]
     ks.append(key.ravel()); vs.append((sg * a[:, None] * b[None, :]).ravel())
-ks = np.concatenate(ks); vs = np.concatenate(vs)
+  return np.concatenate(ks), np.concatenate(vs)
+ks, vs = build_K(sgn)
 def agg(keys, vals):
     u, inv = np.unique(keys, return_inverse=True); w = np.zeros(len(u), np.int64); np.add.at(w, inv, vals); return u[w != 0], w[w != 0]
 Kk, Kv = agg(ks, vs); del ks, vs
 kk, ii, jj, ll = Kk >> 21, (Kk >> 14) & 127, (Kk >> 7) & 127, Kk & 127
 enc = lambda k, i, j, l: (k << 21) | (i << 14) | (j << 7) | l
 # Jacobi on (S,S,S): K(i,j,l) + K(j,l,i) + K(l,i,j) = 0 for all basis triples
-Ju, _ = agg(np.concatenate([Kk, enc(kk, ll, ii, jj), enc(kk, jj, ll, ii)]), np.concatenate([Kv, Kv, Kv]))
-jac_exact = len(Ju) == 0
+def jacobi_zero(Kk, Kv):
+    kk, ii, jj, ll = Kk >> 21, (Kk >> 14) & 127, (Kk >> 7) & 127, Kk & 127
+    Ju, _ = agg(np.concatenate([Kk, enc(kk, ll, ii, jj), enc(kk, jj, ll, ii)]), np.concatenate([Kv, Kv, Kv]))
+    return len(Ju) == 0
+jac_exact = jacobi_zero(Kk, Kv)
+sgn_bad = list(sgn); sgn_bad[3] = -sgn_bad[3]
+control_fails = not jacobi_zero(*agg(*build_K(sgn_bad)))
 # Jacobi on (L,S,S) = equivariance, for each of the 120 generators T_c (signed permutation pi, signs sig)
 eq_exact = True
 for t2 in T2:
@@ -323,8 +331,8 @@ for t2 in T2:
     vals = np.concatenate([sig[kk] * Kv, -sinv[ll] * Kv, -sinv[ii] * Kv, -sinv[jj] * Kv])
     if len(agg(keys, vals)[0]): eq_exact = False; break
 chk("D9", "Jacobi: [psi,chi] = sum (chi^T B T_ab psi) X^ab/tr(T_ab^2) satisfies Jacobi on (S,S,S) and (L,S,S) exactly",
-    spm and trok and jac_exact and eq_exact and len(Kk) > 0 and worst < 1e-9,
-    f"integer tensor, all basis triples and all 120 generators; float cross-check residual {worst:.1e}")
+    spm and trok and jac_exact and eq_exact and len(Kk) > 0 and worst < 1e-9 and control_fails,
+    f"integer tensor, all basis triples and all 120 generators; control with one sign reversed fails: {control_fails}; float cross-check residual {worst:.1e}")
 # Killing form of the 248-dimensional algebra L = so(8,8) + S
 TT = np.array([t.flatten() for t in T]); TTp = np.linalg.pinv(TT.T)
 coefTT = np.array([[TTp @ ((T[a] @ T[b] - T[b] @ T[a]).flatten()) for b in range(120)] for a in range(120)])  # [a,b,:]
@@ -347,6 +355,10 @@ del adL
 # E8 restricted to G2 has index 30 j (j = Dynkin index of G2 in E8, a positive integer). Need 32 i - c = 30 j.
 sols = [(i_, c_, (32 * i_ - c_) // 30) for i_ in (0, 1, 2, 4) for c_ in (0, 1) if (32 * i_ - c_) >= 0 and (32 * i_ - c_) % 30 == 0]
 chk("D11", "32 i - c = 30 j with i in {0,1,2,4}, c in {0,1}, j >= 0 has only the trivial solution i = c = j = 0", sols == [(0, 0, 0)])
+dims_cl = {n_ * n_ - 1 for n_ in range(2, 40)} | {n_ * (n_ - 1) // 2 for n_ in range(5, 60)} | {n_ * (2 * n_ + 1) for n_ in range(2, 30)}
+dims_ex = {14, 52, 78, 133, 248}
+chk("D12", "no complex simple Lie algebra of dimension 124; the only one of dimension 248 is e8",
+    124 not in dims_cl | dims_ex and 248 not in dims_cl and 248 in dims_ex)
 
 # ======================================================================= E: Appendix B, Lemma 2.4
 DIR = 27 + 1 / mp.sqrt(2) + mp.mpf(1) / 14 - mp.mpf(1) / (133 * 61)

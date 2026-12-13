@@ -122,7 +122,7 @@ mathematical claim beyond what they cite. The two scripts are \texttt{strong\_cp
 Throughout, $\Oct$ is the real octonion algebra, $\ImO\cong\mathbb R^7$ its imaginary part, and
 $\varphi\in\Lambda^3(\ImO)^*$ the associative three-form, $\varphi(x,y,z)=\langle x,yz\rangle$. For $p,q\ge0$,
 $\Cl(p,q)$ is the real Clifford algebra on $p$ generators squaring to $+1$ and $q$ squaring to $-1$
-(the sign convention of \cite[Ch.~I]{lawson1989spin} is the opposite one). A superscript in parentheses denotes
+(Lawson and Michelsohn \cite[Ch.~I]{lawson1989spin} use the opposite sign convention). A superscript in parentheses denotes
 a real form by its signature (dimension of the noncompact part minus that of the compact part), as in
 $E_8^{(8)}$; $G_2$ without superscript is the compact group $\operatorname{Aut}(\Oct)$. Table~\ref{tab:notation}
 lists the symbols.
@@ -160,8 +160,9 @@ where (i) the first four maps are inclusions of Lie algebras in the real forms o
 Proposition~\ref{prop:realforms}; (ii) $\mathrm{diag}$ is the diagonal; (iii) $\rho$ is the spinor realisation of
 Proposition~\ref{prop:spinor} on each of the two summands of $\Cl(1,8)=\Cl(1,7)\oplus\Cl(1,7)$
 (Lemma~\ref{lem:split}): in each factor, $\mathfrak{spin}(8,8)$ acts on the corresponding summand by the operators
-$\tfrac12G_aG_b$ of Proposition~\ref{prop:spinor}, and the 128 is the even subspace of that summand. So $\rho$ is a
-representation of $E_8^{(8)}\times E_8^{(8)}$ on the vector space $\Cl(1,8)$ for the $\mathfrak{spin}(8,8)$ part,
+$\tfrac12Y_aY_b$ of Proposition~\ref{prop:spinor}, and the 128 is the image of $\Cl^{\mathrm{even}}(1,7)$ under the
+isomorphism of Lemma~\ref{lem:split}. So $\rho$ is a representation of $\mathfrak{spin}(8,8)\times\mathfrak{spin}(8,8)$ on
+the vector space $\Cl(1,8)$,
 together with a linear identification of each 128 with a subspace of $\Cl(1,8)$; it is not a Lie algebra
 homomorphism into $\Cl(1,8)$, and none exists, since the smallest nontrivial representation of $\mathfrak e_8$ has
 dimension 248; (iv) $\Cl(1,8)\subset\Cl(1,9)$ adjoins one generator squaring to $-1$.
@@ -178,7 +179,7 @@ its real forms are uniquely $\mathfrak f_4^{(-20)}$, $\mathfrak e_6^{(-14)}$, $\
 \begin{proof}
 \emph{Exclusion} (proved here from the tables of real forms and maximal compact subalgebras in
 \cite[App.~C]{knapp1996lie}, and the smallest dimensions of irreducible representations; R12--R19 repeat the
-arithmetic). If a real form $\mathfrak m$ lies in a real form $\mathfrak l$, a maximal compact subalgebra of
+arithmetic of the exclusion and of $\gtwo\subset\mathfrak{so}(9)$). If a real form $\mathfrak m$ lies in a real form $\mathfrak l$, a maximal compact subalgebra of
 $\mathfrak m$ is a compact subalgebra of $\mathfrak l$ and so lies in a maximal compact subalgebra of $\mathfrak l$
 \cite[Ch.~VI]{knapp1996lie}. The real forms are: for $\mathfrak f_4$ the compact one, $\mathfrak f_4^{(4)}$ and
 $\mathfrak f_4^{(-20)}$; for $\mathfrak e_6$ the compact one, $\mathfrak e_6^{(6)}$, $\mathfrak e_6^{(2)}$,
@@ -223,7 +224,8 @@ and products across the summands vanish.
 \begin{proof}
 With nine generators, $\omega$ is moved past a generator with eight sign changes, so it is central;
 $\omega^2=(-1)^{9\cdot8/2}(-1)^{8}=+1$. Each summand is isomorphic to $\Cl^{\mathrm{even}}(1,8)$ (via
-$x\mapsto x+\omega x$ restricted to even $x$), which is isomorphic to $\Cl(1,7)$ via $v_i\mapsto v_iv_9$; and
+$x\mapsto e_\pm x$ restricted to even $x$, an algebra map because $e_\pm$ is a central idempotent), which is isomorphic
+to $\Cl(1,7)$ via $v_i\mapsto v_iv_9$; and
 $e_+e_-=0$. The isomorphism $\Cl(1,7)\cong M_{16}(\mathbb R)$ is checked with explicit real $16\times16$ generators
 whose $256$ monomials are linearly independent, and $\omega^2$ and centrality with the same matrices
 [Computation: \texttt{strong\_cp\_checks.py}, E7, E8].
@@ -236,25 +238,31 @@ grade involution. On the $256$-dimensional real space $\Cl(1,7)$ put $L_i(x)=v_i
 $\Cl(8,8)\cong M_{256}(\mathbb R)$ acting on $\Cl(1,7)$;
 (ii) the chirality operator $\Gamma=L_1\cdots L_8R_1\cdots R_8$ satisfies $\Gamma^2=1$ and equals $\pm$ the grade
 parity, so its eigenspaces are $\Cl^{\mathrm{even}}(1,7)$ and $\Cl^{\mathrm{odd}}(1,7)$, each of dimension 128;
-(iii) the $120$ products $\tfrac12 G_aG_b$ ($G\in\{L_i,R_i\}$) span a Lie algebra isomorphic to $\mathfrak{so}(8,8)$
+(iii) the $120$ products $\tfrac12 Y_aY_b$ ($Y_1,\dots,Y_{16}$ the operators $L_i,R_i$) span a Lie algebra isomorphic to
+$\mathfrak{so}(8,8)$
 preserving each eigenspace, and $\Cl^{\mathrm{even}}(1,7)$ is irreducible over $\mathbb R$ under it;
 (iv) $\Cl^{\mathrm{even}}(1,7)$ carries a unique (up to scale) invariant symmetric bilinear form $B$, and
 \[
-[\psi,\chi]=\textstyle\sum_{a<b}\big(\chi^{\mathsf T}B\,T_{ab}\,\psi\big)\,T_{ab}/\operatorname{tr}(T_{ab}^2),\qquad T_{ab}=\tfrac12G_aG_b,
+[\psi,\chi]=\textstyle\sum_{a<b}\big(\chi^{\mathsf T}B\,T_{ab}\,\psi\big)\,T_{ab}/\operatorname{tr}(T_{ab}^2),\qquad T_{ab}=\tfrac12Y_aY_b,
 \]
 together with the action of $\mathfrak{so}(8,8)$, makes $\mathfrak{so}(8,8)\oplus\Cl^{\mathrm{even}}(1,7)$ a Lie algebra
 of dimension $248$;
 (v) this Lie algebra is simple and isomorphic to $\mathfrak e_8^{(8)}$.
-\computed{strong\_cp\_checks.py, D1--D9}
+\hfill{\small[Computation: \texttt{strong\_cp\_checks.py}, D1--D9, D12; numerical: D10]}
 \end{proposition}
 \begin{proof}
-(i)--(iv) are checks D1, D3, D5--D9. All the matrices involved are signed permutation matrices up to the factor
-$\tfrac12$, so D9 checks the Jacobi identity on all basis triples of spinors and the equivariance of the bracket under
-all 120 generators in exact integer arithmetic; a deliberately altered bracket fails it. For (v): every ideal is an
+(i)--(iv) are checks D1, D3, D5--D9; that quadratic products of anticommuting generators of $\Cl(8,8)$ span
+$\mathfrak{so}(8,8)$ is standard \cite[Ch.~I]{lawson1989spin}, and D6 confirms dimension 120 and Killing signature
+$(56,64)$. All the matrices involved are signed permutation matrices up to the factor $\tfrac12$, so D9 checks the
+Jacobi identity on all basis triples of spinors and the equivariance of the bracket under all 120 generators in
+exact integer arithmetic; with the sign of one term of the bracket reversed, the same check fails (D9, control).
+For (v): every ideal is an
 $\mathfrak{so}(8,8)$-submodule, hence a sum of the two irreducible summands; $\mathfrak{so}(8,8)$ alone is not an ideal
 because it acts nontrivially on the spinors, and the spinors alone are not, because their bracket is nonzero. So the
-algebra is simple. No complex simple Lie algebra has real dimension 248 (the complex simple dimensions near it are
-not 124), so its complexification is simple of dimension 248, hence $\mathfrak e_8^{\mathbb C}$. Its Killing form is
+algebra is simple. A real simple Lie algebra either has simple complexification or is a complex simple Lie algebra
+viewed as real, in which case its complex dimension is 124. No complex simple Lie algebra has dimension 124, and the
+only one of dimension 248 is $\mathfrak e_8^{\mathbb C}$: the dimensions $n^2-1$, $n(n-1)/2$, $n(2n+1)$ never equal 124 or
+248, and the exceptional ones are 14, 52, 78, 133, 248 (D12). So the complexification is $\mathfrak e_8^{\mathbb C}$. Its Killing form is
 nondegenerate with 120 negative and 128 positive eigenvalues [numerical: \texttt{strong\_cp\_checks.py}, D10], so a
 maximal compact subalgebra has dimension 120 and the real form is $\mathfrak e_8^{(8)}$
 \cite[App.~C]{knapp1996lie}. This agrees with the standard construction $\mathfrak e_8=\mathfrak{so}(16)\oplus\Delta^+_{16}$
@@ -262,7 +270,7 @@ in the compact case \cite{baez2002octonions}.
 \end{proof}
 
 In this sense $E_8^{(8)}$ is realised on $\Cl(1,7)$: its 128 is the subspace $\Cl^{\mathrm{even}}(1,7)$, and its 120
-acts on $\Cl(1,7)$ by the operators $\tfrac12G_aG_b$, which lie in $\operatorname{End}(\Cl(1,7))\cong M_{256}(\mathbb R)$, not
+acts on $\Cl(1,7)$ by the operators $\tfrac12Y_aY_b$, which lie in $\operatorname{End}(\Cl(1,7))\cong M_{256}(\mathbb R)$, not
 in $\Cl(1,7)$. The equalities $\dim\Cl(1,7)=2^8=248+8$ and $\dim\Cl(1,8)=2^9=496+16$ are dimension counts; by
 Proposition~\ref{prop:noG2} there is no $G_2$-equivariant splitting of $\Cl(1,7)$ realising the first.
 
@@ -273,15 +281,15 @@ $\mathfrak e_8$ on which $\gtwo$ acts by derivations.
 \end{proposition}
 \begin{proof}
 Normalise the Dynkin index by $\operatorname{ind}\mathbf7=1$, so $\operatorname{ind}\mathbf{14}=4$ \cite{dynkin1957semisimple}.
-Since $\Cl(1,7)\cong M_{16}(\mathbb R)$, every derivation is inner (Skolem--Noether), so the action is a Lie algebra
+Since $\Cl(1,7)\cong M_{16}(\mathbb R)$ is central simple, every derivation is inner, so the action is a Lie algebra
 homomorphism $\gtwo\to\mathfrak{sl}(16,\mathbb R)$, a $16$-dimensional representation $W$, and $\Cl(1,7)\cong W\otimes W^*$
 as a $\gtwo$-module has index $32\operatorname{ind}W$. The $16$-dimensional real representations of $\gtwo$ are
 $16\cdot\mathbf1$, $\mathbf7\oplus9\cdot\mathbf1$, $2\cdot\mathbf7\oplus2\cdot\mathbf1$ and $\mathbf{14}\oplus2\cdot\mathbf1$,
-with indices $0,1,2,4$. The complement $C$ is $8\cdot\mathbf1$ or $\mathbf7\oplus\mathbf1$, with index $c\in\{0,1\}$. On
+with indices $0,1,2,4$. The complement $C$ is $8\cdot\mathbf1$ or $\mathbf7\oplus\mathbf1$, with index $d\in\{0,1\}$. On
 $U$, $\gtwo$ acts through a homomorphism $\gtwo\to\operatorname{Der}(\mathfrak e_8)=\mathfrak e_8$, so the index of $U$
 is $30k$ with $k\ge0$ the Dynkin index of that homomorphism ($60=2h^\vee$ in the normalisation where the vector
-representation of $\mathfrak{sl}_n$ has index 1). Additivity gives $32\operatorname{ind}W-c=30k$, whose only solution
-in these ranges is $\operatorname{ind}W=c=k=0$ [Computation: \texttt{strong\_cp\_checks.py}, D11], that is $W$
+representation of $\mathfrak{sl}_n$ has index 1). Additivity gives $32\operatorname{ind}W-d=30k$, whose only solution
+in these ranges is $\operatorname{ind}W=d=k=0$ [Computation: \texttt{strong\_cp\_checks.py}, D11], that is $W$
 trivial and the action trivial.
 \end{proof}
 
@@ -299,9 +307,11 @@ from them; if $T$ cannot be formed from them, the coefficient of $T$ read at $X$
 \end{definition}
 
 \begin{example}
-A coefficient is read at one rung, and the null-reading clause applies only there. The gauge coupling is not read
-at $G_2$ (its readings are in Appendix~\ref{app:chain}), so the fact that the metric contraction cannot be formed at
-$G_2$ (Premise~\ref{pr:orient} below) gives no reading of the gauge kinetic term there.
+By Premise~\ref{pr:order} below, each constant is read at one rung only, and the null-reading clause applies only
+there. The gauge coupling is a static reading (Definition~\ref{def:static}), not the coefficient of a term read by
+Definition~\ref{def:reading}, so the fact that the metric contraction cannot be formed at $G_2$
+(Premise~\ref{pr:orient}) does not make the gauge kinetic term vanish. The coefficient $\tQCD$, by contrast, is the
+coefficient of a term (Premise~\ref{pr:read}).
 \end{example}
 
 \begin{definition}[Metric and dual contractions]\label{def:contractions}
@@ -355,7 +365,8 @@ read there is its value in the quark basis fixed by Premise~\ref{pr:static}. \pr
 \end{premise}
 
 \begin{premise}[Availability from order]\label{pr:order}
-A constant read at a rung $X$ uses only the structures of $X$ and of rungs earlier than $X$. \premisetag
+Each constant has exactly one rung at which it is read, its \emph{reading rung}, and is read nowhere else. A constant
+read at a rung $X$ uses only the structures of $X$ and of rungs earlier than $X$. \premisetag
 \end{premise}
 
 \begin{premise}[Orientation at $G_2$]\label{pr:orient}
@@ -453,7 +464,7 @@ which acts on left- and right-handed fields alike, has no anomaly and leaves $\t
 
 \begin{remark}[Orientation fixes sign, not value]
 The orientation of $\ImO$ fixes the sign convention for angles read at $G_2$ but not the value of a coefficient; the
-value of $\tQCD$ is fixed by Definition~\ref{def:reading} and Premises~\ref{pr:read}, \ref{pr:orient}, \ref{pr:preserve}.
+value of $\tQCD$ is fixed by Definition~\ref{def:reading} and Premises~\ref{pr:read}--\ref{pr:preserve}.
 \end{remark}
 
 \begin{remark}
@@ -585,8 +596,9 @@ Theorem~\ref{thm:gluon} instead removes the term at the rung where its coefficie
 (Proposition~\ref{prop:noG2}); Lemmas~\ref{lem:contractions}, \ref{lem:dual}, \ref{lem:colour} and~\ref{lem:ckm};
 Theorem~\ref{thm:mass}; Theorem~\ref{thm:gluon} from the premises.
 \emph{Assumed:} Premises~\ref{pr:read}--\ref{pr:preserve}, the phases of Table~\ref{tab:order}, and $\JCKM\ne0$.
-Theorem~\ref{thm:gluon} is exactly as strong as Premises~\ref{pr:read}--\ref{pr:orient}, \ref{pr:preserve} and the
-null-reading clause of Definition~\ref{def:reading}; the last two carry the content.
+Theorem~\ref{thm:gluon} is exactly as strong as Premises~\ref{pr:read}--\ref{pr:preserve} and the null-reading clause
+of Definition~\ref{def:reading}; the exclusion of the dual contraction at $G_2$ rests on Premise~\ref{pr:orient}, and the
+value $0$ on the null-reading clause and Premise~\ref{pr:preserve}.
 
 \begin{question}[simultaneous realisation]\label{q:single}
 Is there one involution $\tau$ of $\mathfrak e_8^{\mathbb C}$ with real form $\mathfrak e_8^{(8)}$ that preserves the
@@ -624,7 +636,7 @@ File & Covers & Result\\
 \texttt{CalChecks/StrongCP/Gluon.lean} & Lemmas~\ref{lem:contractions}, \ref{lem:dual}; $\theta$ in field equations & 35 public theorems (and 5 private helpers), each printed; 0 warnings\\
 \texttt{CalChecks/StrongCP/G2.lean} & Lemma~\ref{lem:colour} & 77 theorems, each printed; 0 warnings\\
 \texttt{CalChecks/StrongCP/Masses.lean} & Thm.~\ref{thm:mass}, Lemma~\ref{lem:ckm}, Remark~\ref{rem:rotation}, Cor.~\ref{cor:strongcp} & 28 theorems, each printed; 0 warnings\\
-\texttt{strong\_cp\_checks.py} & A1--A6, B1--B6, C1--C8, D1--D11, E1--E9, F1--F5; exact (sympy, fractions or integers): A, B, C4, C5, D9, D11, E3, E5, F; the rest floating point & PASS 46 / FAIL 0\\
+\texttt{strong\_cp\_checks.py} & A1--A6, B1--B6, C1--C8, D1--D12, E1--E9, F1--F5; exact (sympy, fractions or integers): A, B, C4, C5, D9, D11, D12, E3, E5, F; the rest floating point & PASS 47 / FAIL 0\\
 \texttt{strong\_cp\_realforms.py} & R1--R11 enumerations (Prop.~\ref{prop:realforms}); R12--R19 arithmetic on cited facts; R20 conclusion & PASS 20 / FAIL 0\\
 \bottomrule
 \end{tabularx}
@@ -640,8 +652,8 @@ $1,2,3$; Lean's $\JCKM$ form is $\operatorname{Im}(V_{01}V_{12}\overline{V_{02}}
 Lemma~\ref{lem:split} and Proposition~\ref{prop:noG2} (proved in the text, with computation); Appendices~\ref{app:chain} and~\ref{app:bundles}.
 
 \section{The exceptional chain at a high level}\label{app:chain}
-This appendix records the readings and constraints of the chain. It makes no claims beyond the body, and the
-sections above do not depend on it. The values in \S\ref{app:sheet} are numerical observations; their derivation
+This appendix records the readings and constraints of the chain. Its readings and the proposal below are
+observations and proposals, not results; the sections above do not depend on it. The values in \S\ref{app:sheet} are numerical observations; their derivation
 from the chain is not given here.
 
 The bosonic sector passes through $\mathbb H$, $\mathbb HP^2$, $\Oct$ and $\Oct P^2$ on its way to $F_4$; leptons
@@ -674,7 +686,7 @@ Term & Identification, type & Origin\\
 133 & $\dim E_7$, spectral & under $\mathrm{Spin}(12)\times SU(2)$: $133=66+3+2\cdot32$\\
 4 & spacetime, geometric & stage for the 133 gauge dimensions, from $\mathbb H$\\
 27 & $\dim\mathfrak h_3(\Oct)$, geometric & $3\times3$ Hermitian octonionic matrices; automorphism group $F_4$\\
-$1/\sqrt2$ & $\cos45^\circ$, geometric & angle in $\mathbb R^3$ between the short root $e_1-e_2$ of $G_2$ and the axis $e_1$, which is not in the root plane \computed{E6}\\
+$1/\sqrt2$ & $\cos45^\circ$, geometric & angle in $\mathbb R^3$ between the short root $\epsilon_1-\epsilon_2$ of $G_2$ and the axis $\epsilon_1$, which is not in the root plane \computed{E6}\\
 $1/14$ & $1/\dim G_2$, spectral & average over the 14 generators of $G_2$\\
 $-1/(133\cdot61)$ & inter-rung weight, mixed & $61=56+4+1$\\
 128 & $\dim\Cl^{\mathrm{even}}(1,7)$, spectral & the Weyl half of Proposition~\ref{prop:spinor}\\
@@ -711,8 +723,8 @@ $\Cl(1,9)\cong M_{32}(\mathbb R)$ of dimension $2^{10}=1024$; $\Cl(1,0)\cong\mat
 inequivalent irreducible real modules, each of dimension 16. The volume element squares to $-1$ in $\Cl(1,7)$ and to
 $+1$ in $\Cl(1,8)$ and $\Cl(1,9)$ (checks E7--E9, with explicit real matrices). Branchings: $248=(133,1)+(1,3)+(56,2)$
 under $E_7\times SU(2)$, $248=120+128$ under $\mathrm{Spin}(16)$, $133=(66,1)+(1,3)+(32,2)$ under
-$\mathrm{Spin}(12)\times SU(2)$ and $133=78+1+27+\overline{27}$ under $E_6\times U(1)$ are computed from the $E_8$ root
-system (E5); $78=52+26$ under $F_4$ and $52=(14,1)+(7,5)+(1,3)$ under the maximal $G_2\times SU(2)\subset F_4$ are
+$\mathrm{Spin}(12)\times SU(2)$ and $133=78+1+27+\overline{27}$ under $E_6\times U(1)$ agree with the root counts of
+$E_8$ computed in E5, the irreducibility of the pieces being taken from \cite{slansky1981group}; $78=52+26$ under $F_4$ and $52=(14,1)+(7,5)+(1,3)$ under the maximal $G_2\times SU(2)\subset F_4$ are
 taken from \cite{slansky1981group}.
 
 \emph{The Higgs coset.} $\dim E_7-\dim E_6=55$. The reading $m_H=v\cdot\frac{28}{55}-\frac{14\sqrt2}{100}$, with
