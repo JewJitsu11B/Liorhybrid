@@ -127,6 +127,51 @@ Rules:
 - Every script prints `PASS=… FAIL=…` and exits cleanly. Exact arithmetic (Fraction/sympy) where claims are exact.
 - Re-run copies in a scratch folder so the originals' output files are not overwritten.
 
+**Full verification battery (mandatory; Lean alone is never sufficient)**
+
+Run every categorically applicable tool below on every paper. Appendix A carries a battery table with
+one row per tool: what it checked, the command, and the result (PASS/FAIL counts, mutation score, or
+"N/A: reason"). A tool counts as applicable whenever the paper has an object of its kind: Python code
+(mypy, Pyright, beartype, CrossHair, mutmut), arrays (jaxtyping), algebraic identities (SymPy, SageMath),
+decidable arithmetic or logical claims (Z3), universally quantified claims over a sampleable domain
+(Hypothesis), floating-point or limit claims (python-flint/Arb), groups or representations (SageMath/GAP),
+tensors (Cadabra), physical quantities (Pint).
+
+| Tool | Role | Pass criterion |
+|---|---|---|
+| mypy `--strict` | static types | 0 errors |
+| Pyright (strict) | independent static types | 0 errors |
+| beartype | runtime type enforcement on every check function | the checks run with `@beartype` and pass |
+| jaxtyping | array shapes and dtypes | shape-annotated functions pass under beartype |
+| SymPy | exact algebra | every identity simplifies to 0 |
+| Lean 4 + Mathlib + PhysLean | machine-checked proofs | rules above |
+| Hypothesis | property-based tests of each stated result | no counterexample; state the sample count |
+| Z3 | each decidable claim proved by `unsat` of its negation | `unsat` for every claim |
+| python-flint / Arb | certified intervals for numerical and limit claims | every interval lies inside the claimed bound |
+| SageMath | independent computer algebra / group theory | agrees with SymPy/Lean |
+| Cadabra | tensor identities and index symmetries | identities reduce to 0 |
+| Pint | units and dimensional consistency | no dimensionality error |
+| CrossHair | symbolic execution against pre/postconditions | no counterexample within the stated time budget |
+| mutmut | mutation testing of the check scripts | report killed/total; investigate each survivor |
+
+**Supporting tools (always run; not battery rows).** `docs/paper_standard/run_battery.sh <paper_dir>`
+runs these alongside the battery and writes `BATTERY_REPORT.txt`; the cloud environment's setup script
+installs them.
+
+| Tool | Role | Pass criterion |
+|---|---|---|
+| TeX Live (latex-recommended/extra, science, fonts-recommended, bibtex-extra, publishers) | LaTeX distribution; `publishers` supplies IEEEtran | the paper builds |
+| latexmk / pdflatex / bibtex | build the PDF and bibliography | exit 0; no undefined references or citations |
+| `check_refs.py` | bibliography and DOI check | FAIL 0 |
+| glyph check | no missing or replacement glyphs in the PDF | 0 bad glyphs |
+| poppler-utils (pdftotext, pdfinfo, pdftoppm) | inspect the built PDF | used by the glyph check and visual review |
+| pytest | runs the Hypothesis, Z3 and Arb tests | all tests pass |
+| `check_*.py` scripts | exact-arithmetic checks of each claim | print PASS/FAIL counts with FAIL=0 |
+| Miniforge / mamba | hosts SageMath in its own environment (`/opt/miniforge/envs/sage`) | `sage` runs |
+
+The battery establishes internal mathematical validity within the formalised scope. It never establishes
+empirical validity; empirical premises are stated as "taken as given".
+
 **Figures**
 - Generated from the same formulas as the text. Axis labels and titles use the paper's notation.
 - Captions define every symbol, say pure vs mixed, and label grid/sample estimates as estimates.
@@ -153,6 +198,7 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] All numbers re-derived (§6).
 - [ ] All Lean files re-run clean; axiom sets standard; counts reported honestly (§7).
 - [ ] All Python checks re-run: PASS = total, FAIL = 0.
+- [ ] Full verification battery run (§7); Appendix A battery table has a row for every tool (result or "N/A: reason").
 - [ ] Peer audit and final audit done (§8); every confirmed item applied.
 - [ ] Cross-references, figure and table numbers sequential and correct.
 - [ ] Citations in IEEE numeric form (§2 item 5): `check_refs.py` reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.

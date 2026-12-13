@@ -1,0 +1,3 @@
+Pint: payoffs, probabilities and beliefs are dimensionless; no physical quantities
+Cadabra: no tensors or index expressions
+PhysLean: no formalised physics; the results are game theory and real arithmetic
