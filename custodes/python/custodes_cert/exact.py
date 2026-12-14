@@ -92,6 +92,33 @@ def lu(R, A):
     return L, U, d
 
 
+def plu(R, A):
+    """LU with row swaps: P A = L U, L unit lower. When the pivot in column c is zero, the first row
+    below with a nonzero entry is swapped in. Returns (swaps, L, U, det A); `swaps` lists the
+    nontrivial row swaps (c, r) in the order made. Raises only if A is singular."""
+    n = len(A)
+    L, U = ident(R, n), [list(r) for r in A]
+    swaps = []
+    for c in range(n):
+        if U[c][c] == R.zero:
+            r = next((r for r in range(c + 1, n) if U[r][c] != R.zero), None)
+            if r is None:
+                raise ZeroDivisionError(f"singular: no pivot in column {c}")
+            U[c], U[r] = U[r], U[c]
+            for j in range(c):                      # the multipliers already made move with the rows
+                L[c][j], L[r][j] = L[r][j], L[c][j]
+            swaps.append((c, r))
+        iv = R.inv(U[c][c])
+        for r in range(c + 1, n):
+            f = R.mul(U[r][c], iv)
+            L[r][c] = f
+            U[r] = [R.sub(x, R.mul(f, y)) for x, y in zip(U[r], U[c])]
+    d = R.one if len(swaps) % 2 == 0 else R.sub(R.zero, R.one)
+    for i in range(n):
+        d = R.mul(d, U[i][i])
+    return swaps, L, U, d
+
+
 def ldl(R, A):
     """A = L diag(d) L†, L unit lower (A Hermitian). Raises on a zero pivot."""
     n = len(A)
@@ -109,6 +136,44 @@ def ldl(R, A):
                 t = R.sub(t, R.mul(R.mul(L[i][k], d[k]), R.conj(L[j][k])))
             L[i][j] = R.mul(t, R.inv(s))
     return L, d
+
+
+def kernel_vector(A):
+    """A nonzero x with A x = 0 for a singular square ℚ matrix (None if A is nonsingular). The vector
+    is scaled to coprime integers, so the certificate stays small."""
+    from math import gcd, lcm
+    n = len(A)
+    M = [list(r) for r in A]
+    pivots, row = [], 0
+    for c in range(n):
+        p = next((r for r in range(row, n) if M[r][c] != 0), None)
+        if p is None:
+            continue
+        M[row], M[p] = M[p], M[row]
+        iv = 1 / M[row][c]
+        M[row] = [iv * x for x in M[row]]
+        for r in range(n):
+            if r != row and M[r][c] != 0:
+                f = M[r][c]
+                M[r] = [x - f * y for x, y in zip(M[r], M[row])]
+        pivots.append(c)
+        row += 1
+    free = [c for c in range(n) if c not in pivots]
+    if not free:
+        return None
+    f = free[0]
+    x = [F(0)] * n
+    x[f] = F(1)
+    for i, pc in enumerate(pivots):
+        x[pc] = -M[i][f]
+    den = 1
+    for v in x:
+        den = lcm(den, v.denominator)
+    z = [int(v * den) for v in x]
+    g = 0
+    for v in z:
+        g = gcd(g, v)
+    return [F(v // g) for v in z]
 
 
 def nullity_witness(A):

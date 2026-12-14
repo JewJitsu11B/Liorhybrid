@@ -23,10 +23,12 @@ timeout_s = 900
 [python.requires]
 sympy = "1.14.0"
 python-flint = "0.9.0"
+hypothesis = "6.173.2"
 
 [certs]
 dirs = ["python/examples"]
 mutate = true
+generate = { seed = 1, count = 8 }
 
 [replay]
 # G3: the library's declarations and every certificate, each with its closure, replayed by Lean's

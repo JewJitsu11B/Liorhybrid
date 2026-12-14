@@ -199,6 +199,23 @@ class QInverse(Spec):
         return {"A": [[enc_q(v) for v in r] for r in A], "B": [[enc_q(v) for v in r] for r in B]}
 
 
+def _swaps(data, n):
+    """Optional row swaps of a pivoted LU: a nonempty list of [i, j] with 0 ≤ i < j < n. Absent means
+    none; an empty list is non-canonical and refused."""
+    if "swaps" not in data:
+        return []
+    sw = data["swaps"]
+    if not isinstance(sw, list) or not sw:
+        raise SchemaError("swaps must be a nonempty list (omit the key for no swaps)")
+    out = []
+    for p in sw:
+        if (not isinstance(p, list) or len(p) != 2 or not all(type(x) is int for x in p)
+                or not 0 <= p[0] < p[1] < n):
+            raise SchemaError(f"bad swap {p!r}: need [i, j] with 0 <= i < j < n")
+        out.append((p[0], p[1]))
+    return out
+
+
 class QDet(Spec):
     spec_id, field = "Q.det", "Q"
     check = "checkLU A L U d"
@@ -209,9 +226,11 @@ class QDet(Spec):
         A = _sq(data, "A", dec_q)
         n = len(A)
         return {"A": A, "L": _sq(data, "L", dec_q, n), "U": _sq(data, "U", dec_q, n),
-                "d": dec_q(data.get("d")), "n": n}
+                "d": dec_q(data.get("d")), "n": n, "swaps": _swaps(data, n)}
 
     def lean_defs(self, d):
+        if d["swaps"]:
+            raise SchemaError("a pivoted Q.det certificate (swaps) needs the intlist engine")
         n = d["n"]
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
@@ -242,6 +261,9 @@ class QDet(Spec):
         At = [list(c) for c in zip(*d["A"])] if n else []
         Atz, dA = clear_den(At)
         dz, dd = d["d"].numerator, d["d"].denominator
+        sw = d["swaps"]
+        if sw:
+            return self._intlist_piv(d, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw)
         lines = zrows("At", Atz) + zrows("Mz", Mz) + zrows("Uz", Uz)
         lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
                   f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := (ratMat At {dA} : Matrix (Fin {n}) (Fin {n}) ℚ)ᵀ",
@@ -255,7 +277,38 @@ class QDet(Spec):
                   f"theorem result : {self.statement} :=\n  det_of_elimRows rest rows"]
         return "\n\n".join(lines) + "\n"
 
+    def _intlist_piv(self, d, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw):
+        """P A = L U: the kernel rebuilds the row order from the swaps, checks AtP against At, and runs
+        the row-split elimination check on AtP against the numerator (-1)^k dz."""
+        pi = list(range(n))
+        for i, j in sw:
+            pi[i], pi[j] = pi[j], pi[i]
+        AtP = [[c[k] for k in pi] for c in Atz]
+        lines = zrows("At", Atz) + zrows("AtP", AtP) + zrows("Mz", Mz) + zrows("Uz", Uz)
+        swl = "[" + ", ".join(f"({i}, {j})" for i, j in sw) + "]"
+        lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
+                  f"def sw : List (ℕ × ℕ) := {swl}",
+                  f"def pi : List ℕ := {pi}",
+                  f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := (ratMat At {dA} : Matrix (Fin {n}) (Fin {n}) ℚ)ᵀ",
+                  f"def d : ℚ := ({dz} : ℤ) / ({dd} : ℕ)",
+                  f"theorem piok : checkPiOK {n} sw pi = true := by decide +kernel"]
+        # the permuted rows, one kernel check per row (as for the elimination rows)
+        lines += [f"theorem prow_{j} : rowPerm pi At_{j} AtP_{j} = true := by decide +kernel" for j in range(n)]
+        pchain = "".join(f"(.cons prow_{j} " for j in range(n)) + ".nil" + ")" * n
+        lines += [f"theorem prows : PermRows pi At AtP := {pchain}",
+                  f"theorem piv : checkDetPiv {n} At AtP sw = true := checkDetPiv_of_rows piok prows",
+                  f"theorem rest : checkDetElimRest {n} AtP Mz Uz {dA} mu nu ((-1) ^ nSwap sw * ({dz})) {dd} = true"
+                  f" := by decide +kernel"]
+        lines += [f"theorem row_{i} : rowEq AtP {dA} Mz_{i} {mu[i]} {nu[i]} Uz_{i} = true := by decide +kernel"
+                  for i in range(n)]
+        chain = "".join(f"(.cons row_{i} " for i in range(n)) + ".nil" + ")" * n
+        lines += [f"theorem rows : RowsOK AtP {dA} Mz mu nu Uz := {chain}",
+                  f"theorem result : {self.statement} :=\n  det_of_elimPiv piv rest rows"]
+        return "\n\n".join(lines) + "\n"
+
     def banded(self, d, width):
+        if d["swaps"]:
+            raise SchemaError("a pivoted Q.det certificate (swaps) needs the intlist engine")
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\n{band_proof('L', 'U', 'A', d['n'], width)}\n\n"
                 f"theorem shape : shapeLU L U d = true := by decide +kernel\n\n"
@@ -263,9 +316,12 @@ class QDet(Spec):
 
     @staticmethod
     def produce(A):
-        L, U, d = exact.lu(exact.QR, A)
+        sw, L, U, d = exact.plu(exact.QR, A)
         e = lambda M: [[enc_q(v) for v in r] for r in M]
-        return {"A": e(A), "L": e(L), "U": e(U), "d": enc_q(d)}
+        out = {"A": e(A), "L": e(L), "U": e(U), "d": enc_q(d)}
+        if sw:
+            out["swaps"] = [[i, j] for i, j in sw]
+        return out
 
 
 class QPosDef(Spec):
@@ -418,8 +474,45 @@ class FinMonoid(Spec):
         return {"T": T, "e": e}
 
 
+class QSingular(Spec):
+    """A square ℚ matrix is singular: a nonzero kernel vector x with A x = 0, hence det A = 0."""
+    spec_id, field = "Q.singular", "Q"
+    check = "checkKernel A x"
+    sound = "checkKernel_sound"
+    statement = "x ≠ 0 ∧ A *ᵥ x = 0 ∧ A.det = 0"
+
+    def decode(self, data):
+        A = _sq(data, "A", dec_q)
+        return {"A": A, "x": dec_vec(data.get("x"), dec_q, len(A)), "n": len(A)}
+
+    def lean_defs(self, d):
+        n = d["n"]
+        return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
+                f"def x : Fin {n} → ℚ := {lvec(d['x'], lq)}"]
+
+    def intlist(self, d):
+        n = d["n"]
+        Az, dA = clear_den(d["A"])
+        (xz,), dx = clear_den([d["x"]])
+        lines = zrows("Az", Az)
+        lines += [f"def xz : List ℤ := [" + ", ".join(zlit(v) for v in xz) + "]",
+                  f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := ratMat Az {dA}",
+                  f"def x : Fin {n} → ℚ := ratVec xz {dx}",
+                  f"theorem cert : checkKerZ {n} Az xz {dA} {dx} = true := by decide +kernel",
+                  f"theorem result : {self.statement} :=\n  singular_of_intZ cert"]
+        return "\n\n".join(lines) + "\n"
+
+    @staticmethod
+    def produce(A):
+        x = exact.kernel_vector(A)
+        if x is None:
+            raise ValueError("matrix is nonsingular: no kernel vector")
+        e = lambda M: [[enc_q(v) for v in r] for r in M]
+        return {"A": e(A), "x": [enc_q(v) for v in x]}
+
+
 SPECS = {s.spec_id: s for s in (QUniqueSolve(), QInverse(), QDet(), QPosDef(), QNullity(),
-                                 QIUnitary(), QIPosDef(), QISpin(), FinMonoid())}
+                                 QIUnitary(), QIPosDef(), QISpin(), FinMonoid(), QSingular())}
 
 
 def get(spec_id: str) -> Spec:

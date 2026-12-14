@@ -161,9 +161,10 @@ reviewable.
 - G5 corruption suite; Hypothesis generates random systems, both singular and nonsingular.
 - Benchmark the kernel's cost against n and denominator size (32×32 Hilbert: about 2 s over a 6 s baseline import; find the limits at n = 64 and 128).
 - **Exit:** 100 % of corruptions are rejected; every accepted certificate passes G2 and G3; documented size limits.
-- **Status (2026-12-13):** done except the Hypothesis generator, a singular-system spec and pivoted LU.
+- **Status (2026-12-14):** done. Pivoted LU (`P A = L U`, swaps checked in the kernel), `Q.singular`, and the
+  generator for singular and nonsingular systems (Hypothesis property checks; seeded certificates in G5) are in.
   G3 replays the library and every certificate with `leanchecker` and nanoda. Size limits are measured:
-  det, inverse and unique-solve ACCEPT at n = 128 in under 5.3 GB. Also added: ℚ(i) → ℂ transport, rank/nullity, and the target's algebras
+  det, inverse and unique-solve ACCEPT at n = 128 in under 5.3 GB, and pivoted det in 5.7 GB. Also added: ℚ(i) → ℂ transport, rank/nullity, and the target's algebras
   (Pauli/biquaternions, Cl(3,0), octonions, Killing forms of gl(2)/su(2)/su(3), Lorentz/SL(2,ℂ)/U(2)/SU(2),
   Kronecker/partial trace, Hodge Betti numbers, finite monoids). See `docs/P1_REPORT.md`.
 

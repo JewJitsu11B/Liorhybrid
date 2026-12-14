@@ -3,7 +3,8 @@
 no code with custodes_cert. Each spec's *claim* is re-derived by a different route:
   unique_solve  A x = b and rank A = #cols (sympy rank)
   inverse       A B = 1 and B = A.inv()
-  det           d = A.det(method="bareiss")
+  det           d = A.det(method="bareiss") (pivoted certificates too: the claim is about A)
+  singular      x != 0, A x = 0, and det A = 0 by Bareiss
   posdef        all leading principal minors > 0 (Sylvester), A symmetric/Hermitian
   nullity       len(A.nullspace()) = k and rank = r
   unitary       A A^H = 1
@@ -59,6 +60,11 @@ def check(path):
         A, B = mat(d["A"], q), mat(d["B"], q)
         ok(f"{tag}: AB=1", A * B == sp.eye(A.rows))
         ok(f"{tag}: B=A^-1", B == A.inv())
+    elif s == "Q.singular":
+        A, x = mat(d["A"], q), sp.Matrix([q(v) for v in d["x"]])
+        ok(f"{tag}: x != 0", any(v != 0 for v in x))
+        ok(f"{tag}: Ax = 0", A * x == sp.zeros(A.rows, 1))
+        ok(f"{tag}: det A = 0 (Bareiss)", A.det(method="bareiss") == 0)
     elif s == "Q.det":
         ok(f"{tag}: det", mat(d["A"], q).det(method="bareiss") == q(d["d"]))
     elif s in ("Q.posdef", "QI.posdef"):

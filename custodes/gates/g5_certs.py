@@ -4,6 +4,8 @@ Target section:
     [certs]
     dirs = ["python/examples"]   # relative to root; every *.json in them is a certificate
     mutate = true                # run the corruption suite on each accepted certificate
+    generate = { seed = 1, count = 8 }   # also: seeded random systems (custodes_cert.gen), cycling
+                                         # pivoted det / singular / inverse / unique_solve
 
 1. Every certificate must be ACCEPTed by the kernel runner (custodes_cert.run): decide +kernel on
    the emitted file, `result` audited to {propext, Classical.choice, Quot.sound}.
@@ -26,7 +28,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import CUSTODES, GateError, Report, load_target, main_wrapper  # noqa: E402
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import run as crun, schema  # noqa: E402
+from custodes_cert import gen, run as crun, schema, specs  # noqa: E402
+
+GEN_CYCLE = [("Q.det", "nonsingular_pivot"), ("Q.singular", "singular"),
+             ("Q.inverse", "nonsingular"), ("Q.unique_solve", "nonsingular")]
+
+
+def generated(seed: int, count: int):
+    """Seeded random certificates: (name, cert)."""
+    import random
+    out = []
+    for i in range(count):
+        spec_id, kind = GEN_CYCLE[i % len(GEN_CYCLE)]
+        rng = random.Random(seed * 1_000_003 + i)
+        n = 3 + i % 4
+        A = gen.rand_matrix(rng, n, kind)
+        args = (A, gen.rand_vector(rng, n)) if spec_id == "Q.unique_solve" else (A,)
+        out.append((f"gen{i}-{spec_id}-n{n}", specs.produce(spec_id, *args)))
+    return out
 
 # Which data keys hold result / witness / input, per spec.
 ROLES = {
@@ -39,6 +58,7 @@ ROLES = {
     "QI.posdef": {"witness": "L", "result": "dv", "input": "A"},
     "QI.spin": {"result": "L", "input": "M"},
     "Fin.monoid": {"input": "T"},
+    "Q.singular": {"witness": "x", "input": "A"},
 }
 
 
@@ -78,7 +98,21 @@ def value_mutations(cert):
     out = []
     for role, key in ROLES.get(cert["spec_id"], {}).items():
         c = copy.deepcopy(cert)
-        if cert["spec_id"] == "Fin.monoid":
+        if cert["spec_id"] == "Q.singular" and role == "input":
+            # change A[0][j] where x[j] != 0: then (A x)[0] = x[j] != 0, so the claim is false. (A
+            # change in a column x does not touch leaves A x = 0: a still-true certificate.)
+            x = [schema.dec_q(v) for v in c["data"]["x"]]
+            j = next(k for k, v in enumerate(x) if v != 0)
+            c["data"]["A"][0][j] = _bump(c["data"]["A"][0][j])
+        elif cert["spec_id"] == "Q.singular" and role == "witness":
+            # x[j] + 1 changes A x by column j of A: pick a nonzero column, so A x' != 0. (If A = 0,
+            # every nonzero x is a correct witness; only x = 0, below, is a false one.)
+            A = [[schema.dec_q(v) for v in r] for r in c["data"]["A"]]
+            j = next((k for k in range(len(A)) if any(r[k] != 0 for r in A)), None)
+            if j is None:
+                continue
+            c["data"]["x"][j] = _bump(c["data"]["x"][j])
+        elif cert["spec_id"] == "Fin.monoid":
             e, T = c["data"]["e"], c["data"]["T"]
             n = len(T)
             j = 1 % n
@@ -89,6 +123,25 @@ def value_mutations(cert):
                 continue
             c["data"][key] = _set(c["data"][key], p, _bump)
         out.append((f"{role}:{key}", reseal(c)))
+    if cert["spec_id"] == "Q.singular":         # the zero vector satisfies A x = 0 for every A
+        c = copy.deepcopy(cert)
+        c["data"]["x"] = ["0"] * len(c["data"]["x"])
+        out.append(("witness:x-zero", reseal(c)))
+    sw = cert["data"].get("swaps")
+    if cert["spec_id"] == "Q.det" and sw:
+        n = len(cert["data"]["A"])
+        c = copy.deepcopy(cert)                 # drop the last row swap
+        if len(sw) > 1:
+            c["data"]["swaps"] = sw[:-1]
+        else:
+            del c["data"]["swaps"]
+        out.append(("witness:swaps-dropped", reseal(c)))
+        i, j = sw[-1]
+        alt = next((k for k in range(i + 1, n) if k != j), None)
+        if alt is not None:                     # the last swap moved to another row
+            c = copy.deepcopy(cert)
+            c["data"]["swaps"] = sw[:-1] + [[i, alt]]
+            out.append(("witness:swaps-redirected", reseal(c)))
     return out
 
 
@@ -131,7 +184,8 @@ def gate() -> int:
         raise GateError("target has no [certs] section")
     files = sorted(p for d in cfg.get("dirs", []) for p in (t.root / d).glob("*.json"))
     rep = Report("G5")
-    if not files:
+    g = cfg.get("generate")
+    if not files and not g:
         rep.fail("no certificates found; nothing was checked")
         return rep.finish()
     certs = []
@@ -141,7 +195,13 @@ def gate() -> int:
         except Exception as e:
             rep.fail(f"{f.name}: unreadable JSON ({e})")
 
-    jobs = [("base", f.name, c, "ACCEPT") for f, c in certs]
+    named = [(f.name, c) for f, c in certs]
+    if g:
+        try:
+            named += generated(int(g["seed"]), int(g["count"]))
+        except Exception as e:
+            raise GateError(f"generating certificates failed: {type(e).__name__}: {e}") from e
+    jobs = [("base", name, c, "ACCEPT") for name, c in named]
     with ThreadPoolExecutor(max_workers=4) as ex:
         base = list(ex.map(lambda j: (j, crun.run_cert(j[2])), jobs))
     accepted = []

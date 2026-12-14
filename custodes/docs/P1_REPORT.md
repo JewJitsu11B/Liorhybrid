@@ -47,16 +47,39 @@ different route: sympy matrices, `sympy.algebras.Quaternion`, ad-matrices *and* 
 |---|---|---|
 | `Q.unique_solve` | A, B, x, b | `A *ᵥ x = b ∧ ∀ y, A *ᵥ y = b → y = x` |
 | `Q.inverse` | A, B | `A * B = 1 ∧ B * A = 1 ∧ A⁻¹ = B ∧ IsUnit A.det` |
-| `Q.det` | A, L, U, d | `A.det = d` |
+| `Q.det` | A, L, U, d, optional swaps (pivoted: `P A = L U`) | `A.det = d` |
 | `Q.posdef` | A, L, d | `(A.map (Rat.cast : ℚ → ℝ)).PosDef` |
 | `Q.nullity` | A, N, P, Q, R, k, r | `finrank ℚ (ker (toLin' A)) = k ∧ finrank ℚ (range (toLin' A)) = r` |
 | `QI.unitary` | A | `toCM A ∈ unitaryGroup (Fin n) ℂ` |
 | `QI.posdef` | A, L, d | `(toCM A).PosDef` |
 | `QI.spin` | M, Λ | `det M = 1`, `M herm(x) M† = herm(Λx)` for every x, Λ proper orthochronous Lorentz over ℝ |
 | `Fin.monoid` | T, e | associativity and two-sided unit of the table |
+| `Q.singular` | A, x | `x ≠ 0 ∧ A *ᵥ x = 0 ∧ A.det = 0` |
 
-All 9 example certificates (`python/examples/`) are ACCEPTed. `check_certs.py` re-derives each claim in sympy
-without sharing code with the producers: **PASS=17 FAIL=0**.
+All 11 example certificates (`python/examples/`) are ACCEPTed. `check_certs.py` re-derives each claim in sympy
+without sharing code with the producers: **PASS=21 FAIL=0**.
+
+**Pivoting** (`Matrix/Pivot.lean`).
+- The producer records the row swaps made at zero pivots.
+- The kernel rebuilds the row order from the swaps (`piL`, list operations), checks the emitted permuted
+  matrix row by row against it (`PermRows`), and runs the row-split elimination check on `P A`.
+- The permutation is the product of the swaps as `Equiv.swap`s, so it is a permutation by construction.
+  Its sign is `(-1)^k` by `sign_mul`/`sign_swap`, and `det_permute` gives `det A = dz/dd`
+  (`det_of_elimPiv`).
+- The matrix-path engines do not take swaps: a pivoted certificate sent to them is an ERROR.
+- `examples/det_pivot.json` has 3 swaps (odd sign).
+
+**Singularity** (`singular_of_intZ`). The certificate is an integer kernel vector, checked with one n×1
+list product. The matrix-path version is `checkKernel_sound`.
+
+**Generated systems.**
+- `custodes_cert/gen.py` makes random square systems over ℚ: nonsingular, nonsingular with
+  `A[0][0] = 0` (forcing a swap), and singular (a rational combination of the other rows, inserted at a
+  random row; n = 1: the zero matrix).
+- `check_generated.py` (Hypothesis, derandomized, 300 examples, n = 1–6) checks every producer's claims in
+  sympy: **PASS=2483 FAIL=0**. A planted producer bug (L's multipliers not moved on a swap) gives 43 FAILs.
+- G5 also sends 8 seeded generated certificates (pivoted det, singular, inverse, unique solve; n = 3–6)
+  through the kernel and the corruption suite.
 
 ## G5: acceptance and corruption suite
 
@@ -67,8 +90,16 @@ For each accepted certificate, G5 checks two kinds of corruption:
 - **Structural corruptions.** These must be refused before the kernel: stale hash, schema version, unknown
   spec_id, relabelled spec_id, non-canonical rational `2/4`, float, dropped row.
 
-On `targets/custodes.toml`: **9/9 ACCEPT; 81/81 corruptions caught as expected** (21 value corruptions,
-all rejected by the kernel; 60 structural). G8 now also supervises G5 with 7 planted fixtures (wrong result,
+On `targets/custodes.toml`: **19/19 ACCEPT; 185/185 corruptions caught as expected** (55 value corruptions,
+all REJECTed by the kernel; 130 structural). That is 11 examples plus 8 seeded generated certificates.
+- Pivoted `Q.det` adds two value corruptions: the last swap dropped, and the last swap redirected to
+  another row.
+- `Q.singular` adds the zero witness `x = 0`, which satisfies `A x = 0` for every A.
+- Its input and witness corruptions are aimed so that they falsify the claim: `A[0][j]` is changed with
+  `x[j] ≠ 0`, and `x[j]` is changed with column j of A nonzero.
+- A first, unaimed version changed `A[0][0]` of a generated certificate with `x[0] = 0`. That left
+  `A x = 0` true, the kernel correctly ACCEPTed it, and G5 flagged it. The fault was the corruption, not the
+  checker. G8 now also supervises G5 with 7 planted fixtures (wrong result,
 stale hash, float, unknown spec, malformed JSON, no certificates, valid + corruptions).
 G8 total: **58/58** fixtures.
 
@@ -117,12 +148,12 @@ For each unit, G3 does the following.
 | `fail_tampered_export`: one literal of a `decide` statement changed in the export | REJECT | leanchecker and nanoda |
 | `fail_missing_module`: a declared file is absent | REJECT | the gate (fail-closed) |
 
-Results on the custodes target, 772 s in total with a 5.0 GB peak:
+Results on the custodes target, 817 s in total (2026-12-14 run):
 
 | Unit | Roots | Closure (declarations) | Axioms in closure | leanchecker / nanoda |
 |---|---|---|---|---|
-| library, 17 modules | 670 (+3 `_unsafe_rec` skipped) | 27 683 | standard 3 | accept / accept |
-| 9 certificates in `python/examples` | 4–26 each | 2 390–22 288 | standard 3 | accept / accept |
+| library, 18 modules | 721 (+3 `_unsafe_rec` skipped) | 27 770 | standard 3 | accept / accept |
+| 11 certificates in `python/examples` | 4–58 each | 2 390–22 288 | standard 3 | accept / accept |
 
 Results on the liorhybrid target, 4141 s in total with a 10.5 GB peak:
 
@@ -198,6 +229,8 @@ Three changes, in order:
 | 128 | det | **killed for memory** (13.63 GB, exit 137), runner verdict ERROR | **321.1 s / 5.22 GB, ACCEPT** |
 | 128 | inverse | — | **444.4 s / 4.70 GB, ACCEPT** |
 | 128 | unique_solve | — | **438.3 s / 4.70 GB, ACCEPT** |
+| 64 | det, pivoted (1 swap) | permutation in one `decide`: 45.1 s / 4.68 GB | — |
+| 128 | det, pivoted (1 swap) | permutation in one `decide`: 330.0 s / **13.52 GB** | **341.4 s / 5.70 GB, ACCEPT** |
 
 Every ACCEPT above printed `[propext, Classical.choice, Quot.sound]`.
 
@@ -208,11 +241,6 @@ now set by time, not memory; n = 128 is about 5–7.5 minutes per certificate.
 
 ## Limits and open items
 
-- **LU without pivoting.** The `Q.det` producer refuses a matrix with a zero leading pivot (ERROR, fail-closed);
-  the benchmark resamples. A permuted certificate (`PA = LU` with the sign of P computed in the kernel) is next.
-- **Singular systems.** Lean has `checkKernel` (x ≠ 0, Ax = 0 ⇒ det A = 0) and `checkNullity`. There is
-  no `Q.singular` spec yet, and the Hypothesis generator for singular and nonsingular systems from the plan is
-  not written.
 - **Cl(3,0) injectivity over ℚ.** `toM2` is injective on the blade model. That Mathlib's
   `CliffordAlgebra Q3Q → M₂` is injective over ℚ is not proved here; CalChecks proves it over ℝ.
 - **A wrong witness can show up as "failed to reduce" rather than "false".** The runner classifies both as
@@ -226,7 +254,8 @@ now set by time, not memory; n = 128 is about 5–7.5 minutes per certificate.
 ```
 cd custodes/lean && lake build                         # library
 python3 custodes/python/check_algebra.py               # PASS=296 FAIL=0
-python3 custodes/python/check_certs.py                 # PASS=17 FAIL=0
+python3 custodes/python/check_certs.py                 # PASS=21 FAIL=0
+python3 custodes/python/check_generated.py             # PASS=2483 FAIL=0
 python3 -m custodes_cert.run python/examples/X.json    # from custodes/python
 python3 custodes/run_gates.py                          # G8, then both targets
 ```
