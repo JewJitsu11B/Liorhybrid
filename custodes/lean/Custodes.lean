@@ -14,4 +14,6 @@ import Custodes.Algebra.Killing
 import Custodes.Algebra.Lorentz
 import Custodes.Algebra.Kronecker
 import Custodes.Algebra.Hodge
+import Custodes.Algebra.Gluing
+import Custodes.Algebra.GluingExamples
 import Custodes.Finite.Monoid
