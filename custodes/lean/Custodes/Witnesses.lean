@@ -1,5 +1,7 @@
 import Custodes.Algebra.GluingExamples
 import Custodes.Matrix.Smith
+import Custodes.Algebra.Refine
+import Custodes.Algebra.Marginal
 
 /-! # Satisfiability witnesses for cited theorems
 
@@ -7,7 +9,7 @@ Gate G4 requires, for every theorem a paper cites, a theorem `<name>_sat` statin
 hypotheses hold together (the conclusion dropped). Each witness here is realized by a certificate
 the explainer itself uses, so it also shows the hypotheses are met by the paper's own examples. -/
 
-open Matrix Custodes.Gluing Custodes.Gluing.Examples Custodes.Cert
+open Matrix Custodes.Gluing Custodes.Gluing.Examples Custodes.Cert Custodes.Marginal
 
 /-- Realized by the octahedral sphere: any complex with `δ₁ δ₀ = 0`. -/
 theorem Custodes.Gluing.glue_iff_H1_sat :
@@ -44,3 +46,30 @@ theorem Custodes.Cert.checkSmith_sound_sat :
     ∃ (m n : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) (U Uinv : Matrix (Fin m) (Fin m) ℤ)
       (V Vinv : Matrix (Fin n) (Fin n) ℤ) (d : List ℤ), checkSmith A U Uinv V Vinv d = true :=
   ⟨2, 3, rp2δ1, rp2U, rp2Uinv, rp2V, rp2Vinv, rp2d, rp2_smith⟩
+
+/-- Realized by the identity refinement of the circle: `φ = ψ = 1`, zero homotopies. -/
+theorem Custodes.Gluing.H1map_bijective_htpy_sat :
+    ∃ (K : Type) (_ : Field K) (n0 n1 n2 m0 m1 m2 : ℕ) (d0 : Matrix (Fin n1) (Fin n0) K)
+      (d1 : Matrix (Fin n2) (Fin n1) K) (e0 : Matrix (Fin m1) (Fin m0) K)
+      (e1 : Matrix (Fin m2) (Fin m1) K) (φ0 : Matrix (Fin m0) (Fin n0) K)
+      (φ1 : Matrix (Fin m1) (Fin n1) K) (φ2 : Matrix (Fin m2) (Fin n2) K),
+      e0 * φ0 = φ1 * d0 ∧ e1 * φ1 = φ2 * d1 ∧
+      ∃ (ψ0 : Matrix (Fin n0) (Fin m0) K) (ψ1 : Matrix (Fin n1) (Fin m1) K)
+        (_ψ2 : Matrix (Fin n2) (Fin m2) K) (H : Matrix (Fin n0) (Fin n1) K)
+        (G : Matrix (Fin n1) (Fin n2) K) (H' : Matrix (Fin m0) (Fin m1) K)
+        (G' : Matrix (Fin m1) (Fin m2) K),
+        ψ1 * e0 = d0 * ψ0 ∧ d1 * ψ1 = _ψ2 * e1 ∧ ψ1 * φ1 = 1 + d0 * H + G * d1 ∧
+          φ1 * ψ1 = 1 + e0 * H' + G' * e1 :=
+  ⟨ℚ, inferInstance, 3, 3, 0, 3, 3, 0, circle_d0, circle_d1, circle_d0, circle_d1, 1, 1, 1,
+    by simp, by simp, 1, 1, 1, 0, 0, 0, 0, by simp, by simp, by simp, by simp⟩
+
+/-- Realized by the CHSH functional on the PR box. -/
+theorem Custodes.Marginal.no_glue_of_farkas_sat :
+    ∃ (r c : ℕ) (M : Matrix (Fin r) (Fin c) ℚ) (p y : Fin r → ℚ), checkFarkas M p y = true :=
+  ⟨16, 16, margMat 16 16 chshCtx, pr_p, chsh_y, pr_farkas⟩
+
+/-- Realized by the path cover `XY, YZ`. -/
+theorem Custodes.Marginal.glues_of_check_sat :
+    ∃ (r c : ℕ) (M : Matrix (Fin r) (Fin c) ℚ) (p : Fin r → ℚ) (q : Fin c → ℚ),
+      checkGlobal M p q = true :=
+  ⟨8, 8, margMat 8 8 pathCtx, path_p, path_q, path_global⟩

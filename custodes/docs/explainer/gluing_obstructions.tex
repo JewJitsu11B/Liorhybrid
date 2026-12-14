@@ -3,7 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
 \usepackage{newunicodechar}
-\newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}
+\newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
 \setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
 \setlist{nosep,leftmargin=1.4em}
@@ -16,7 +16,7 @@
 \pagestyle{empty}
 {\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
 {\itshape How a proof-carrying verification stack handles the local-to-global problem in Lean~4}\\[3pt]
-{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 2)}
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 3)}
 
 \sect{The question and the short answer}
 \emph{When continuous physical or topological constraints become discrete dependent types, how do you stop a global gluing obstruction from slipping past lemmas that are each checked locally?}
@@ -62,6 +62,28 @@ The registry turns ``the local pieces glue'' from a sentence into a cited declar
 
 \textbf{Torsion} (\code{Smith.lean}): ranks over $\mathbb{Q}$ cannot see torsion, so integer cohomology uses a Smith normal form certificate, two-sided integer inverses $U,V$ with $UAV=\operatorname{diag}(d)$. \lean{checkSmith_sound} proves $\mathbb{Z}^m/\operatorname{range}A \cong \prod_i \mathbb{Z}/d_i \times \mathbb{Z}^{m-r}$. For ℝP$^2$ (two-triangle $\Delta$-complex), \lean{rp2_H2_torsion} gives $H^2(\mathbb{RP}^2;\mathbb{Z})\cong\mathbb{Z}/2$, invisible to every rational rank, and $H^1 = 0$ integrally. SymPy re-check: 2030 PASS, 0 FAIL.
 
+
+\sect{Is a finite cover enough? Resolution}
+A certificate is a statement about one finite complex. The continuous question is about a space, so the answer must not depend on how finely we cut it. For a \emph{good} cover (every nonempty finite intersection contractible) the nerve already computes the cohomology of the space (Leray's theorem), and refining a good cover changes nothing. Discrete to continuous is then a resolution question: once the cover is good, finer is not more accurate, only bigger. We certify the step that can be checked by computation, that a specific refinement induces an isomorphism.
+
+\lean{H1map_bijective_htpy}: let $\varphi$ be a cochain map from the complex of $X$ to that of a refinement $X'$, and $\psi$ a map back. If $\psi_1\varphi_1 = 1 + d_0H + Gd_1$ and $\varphi_1\psi_1 = 1 + e_0H' + G'e_1$ (cochain homotopies), the induced map $\check H^1(X)\to\check H^1(X')$ is a bijection. Equal dimensions alone would give only an abstract isomorphism; this is a statement about the map that refinement actually induces. For barycentric subdivision, $\varphi$ is the pull-back along the vertex map $\sigma\mapsto\min\sigma$; Python solves for $\psi$ and the homotopies over $\mathbb{Z}$, and Lean checks the integer matrix identities by evaluation (\code{RefineZ.lean}, rows checked one at a time). \lean{torus_refine} certifies the subdivision of the 7-vertex torus (42 vertices, 126 edges, 84 triangles), \lean{torus_sd_agrees} identifies its base complex with the one used above, and \lean{sphere_refine} does the same for the octahedral sphere (26/72/48). Circle and disk are certified too. An exact re-check (SymPy, 108 checks) reads the matrices back out of the Lean files and recomputes the equations, both dimensions of $\check H^1$ and the Euler characteristics; a one-entry corruption fails it.
+
+\emph{Limits.} We certify these particular refinements, not Leray's theorem itself; that is the comparison theorem in the table below. Two kinds of space have no finite answer at all. If $X=\bigcup_k X_k$ is an infinite union of finite stages, Milnor's sequence $0\to\varprojlim^1 H^{0}(X_k)\to H^1(X)\to\varprojlim H^1(X_k)\to0$ adds a term that no single stage sees. If $X$ is an inverse limit of finite stages (a solenoid, other self-similar sets), $\check H^1(X)$ is the direct limit of the stages, which need not be finitely generated: $\mathbb{Z}[1/2]$ for the dyadic solenoid. These recurrent cases are outside the present certificates.
+
+\sect{Sphere and torus: what the numbers mean}
+The sphere has $\check H^1 = 0$: every consistent family of local discrepancies is removable, because every loop on $S^2$ contracts. This does not make the sphere trivial. Its obstruction sits one degree up: $H^2(S^2;\mathbb{Z})\cong\mathbb{Z}$ classifies $U(1)$ bundles, and the generator is the Dirac monopole, whose charge is the obstruction to a global gauge. A degree-1 certificate is blind to it, so a claim about monopoles needs the $C^1\to C^2\to C^3$ version of the same machinery.
+
+The torus has $\check H^1\cong\mathbb{Q}^2$, one class for each independent loop. This is the situation of every lattice model with periodic boundary conditions. A flat connection that is a pure gauge on every patch can still carry two holonomies (the Wilson loops around the two cycles); they are gauge invariant, so no sequence of local gauge fixes removes them. Integrally, $H^1(T^2;\mathbb{Z})\cong\mathbb{Z}^2$ classifies the large gauge transformations, maps $T^2\to U(1)$ that wind around a cycle. A proof that fixes a gauge patch by patch and then asserts a global gauge has made exactly the unstated claim of the first section; \lean{torus_obstructed} is a certified instance where it fails.
+
+\sect{The same question for probabilities}
+The pattern is not special to cohomology. Give a probability table for each \emph{context} (each set of variables observed together), with agreeing marginals on overlaps. Does one joint distribution reproduce them all? This is the marginal problem, and its sheaf-theoretic reading is contextuality [AB11]. Vorob'ev [Vor62] showed that every consistent family glues exactly when the cover of contexts is acyclic. On a cyclic cover the answer is a linear program, and both outcomes have certificates: a global table $q\ge0$ with $Mq=p$ (\lean{glues_of_check}), or a Farkas witness $y$ with $y^{\top}M\ge0$ and $y\cdot p<0$ (\lean{no_glue_of_farkas}), a test that every global distribution passes and the data fail.
+\begin{itemize}
+\item \emph{Specker's triangle} [Spe60] (contexts $XY$, $YZ$, $XZ$): $X=Y$ and $Y=Z$ with certainty, $X\ne Z$ with certainty, each value with probability $1/2$. Every pair is a valid distribution; no joint one exists (\lean{tri_no_glue}).
+\item The same data on the acyclic cover $XY$, $YZ$ glues: $X=Y=Z$, uniform (\lean{path_glues}).
+\item The \emph{PR box} [PR94] (contexts $a_ib_j$): no-signalling, CHSH value $4$, while every joint distribution scores at most $2$ (\lean{pr_no_glue}). Quantum mechanics reaches $2\sqrt2$, also with no joint distribution.
+\end{itemize}
+An exact re-check (358 checks) repeats each certificate, cross-checks against a linear-programming solver, and glues 200 random consistent families on the acyclic cover $XY$, $YZ$, as Vorob'ev predicts. The lesson is the same as for $\check H^1$: local consistency is not global existence, and when it fails there is a finite witness the kernel can check.
+
 \sect{What is still trusted}
 A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
 
@@ -69,7 +91,8 @@ A certificate closes the gap only as far as its statement reaches. The remaining
 \begin{tabularx}{\linewidth}{@{}p{2.6cm}XX@{}}
 \toprule
 \textbf{Trusted item} & \textbf{Why it matters} & \textbf{How it can be discharged}\\\midrule
-Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology; nerve lemma; convergence of the discretization) is a separate theorem. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
+Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology, Leray) is a separate theorem. Refinement invariance is certified for the subdivisions shown; Leray's theorem itself is not formalized. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
+Recurrent spaces & Infinite unions and self-similar limits have no finite answer ($\varprojlim^1$ terms, non-finitely-generated limits). & Certify each stage and the connecting maps; state the limit as an assumption.\\
 Input data & A certificate checks the computation, not where its inputs came from. Numbers drawn from \code{randn} with a fixed seed certify perfectly. & Ledger the provenance; screen deposited values against known generator streams.\\
 Nonabelian gluing & Nonabelian $H^1$ (principal bundles, gauge transitions) is not a vector space; rank certificates do not apply directly. & Linearize where a theorem allows it, or certify a specific trivialization as a witness.\\
 Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement, so any later change forces fresh review.\\
@@ -90,4 +113,6 @@ None of this is proprietary: it is an arrangement of open-source tools, pinned t
 \href{https://github.com/HypothesisWorks/hypothesis}{Hypothesis} 6.173.2 (property tests).
 
 \textbf{In one line:} you cannot stop an obstruction from existing, but you can stop it from going unstated. Make the global claim a cited declaration, reduce the obstruction to an exact certified invariant, and write down the comparison theorem it depends on.
+
+{\small\textbf{References.} [AB11] S.~Abramsky, A.~Brandenburger, The sheaf-theoretic structure of non-locality and contextuality, \emph{New J.\ Phys.} 13 (2011) 113036. [PR94] S.~Popescu, D.~Rohrlich, Quantum nonlocality as an axiom, \emph{Found.\ Phys.} 24 (1994) 379--385. [Spe60] E.~Specker, Die Logik nicht gleichzeitig entscheidbarer Aussagen, \emph{Dialectica} 14 (1960) 239--246. [Vor62] N.~N.~Vorob'ev, Consistent families of measures and their extensions, \emph{Theory Probab.\ Appl.} 7 (1962) 147--163.\par}
 \end{document}
