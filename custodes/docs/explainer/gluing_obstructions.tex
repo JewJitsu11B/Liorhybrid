@@ -3,7 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
 \usepackage{newunicodechar,cite}
-\usepackage{tikz,caption}\usetikzlibrary{arrows.meta}\captionsetup{font=small,labelfont=bf,skip=3pt}
+\usepackage{tikz,caption,tcolorbox}\usetikzlibrary{arrows.meta}\captionsetup{font=small,labelfont=bf,skip=3pt}
 \input{glyphtounicode}\pdfgentounicode=1
 \newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black,citecolor=black,pdftitle={Keeping global obstructions out of local proofs},pdfauthor={Sam Leizerman}]{hyperref}
@@ -17,8 +17,100 @@
 \begin{document}
 \pagestyle{empty}
 {\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
-{\itshape How a proof-carrying verification stack handles the local-to-global problem in Lean~4}\\[3pt]
-{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 5; supersedes rev.\ 4)}
+{\itshape Summary and technical report: how the proof-carrying verification stack custodes handles the local-to-global problem in Lean~4}\\[3pt]
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 6, draft; supersedes rev.\ 5)}
+
+
+\sect{Bottom line up front}
+{\small\itshape Pages 1--3 are an informal summary for readers outside formal methods. They make no claims beyond the technical report that starts on page~\pageref{sec:tech}.}
+\begin{tcolorbox}[colback=black!4,colframe=black!45,boxrule=0.5pt,arc=1pt,left=5pt,right=5pt,top=3pt,bottom=3pt]
+\begin{itemize}[leftmargin=1.1em]
+\item \textbf{The problem.} A computer proof checker confirms exactly the statement it is given, nothing more. The costly errors sit in claims nobody gave it, above all ``the local pieces fit together into a whole''. As AI systems write more proofs and code, checking a proof becomes cheap; the open question is whether the checked statement is the intended one.
+\item \textbf{What custodes does.} It ties every claim in a paper to one named, machine-checked statement; freezes that statement once a person has reviewed it; refuses statements that hold only because their assumptions can never be met; re-checks everything with two independent proof checkers and exact arithmetic; and blocks release on any failure.
+\item \textbf{What it has shown.} Worked cases in topology, probability and gauge theory (including the Standard Model gauge group), where local agreement does or does not add up to a global answer: 54 cited Lean theorems, using only Lean's three standard axioms, and 3,804 independent re-checks in other tools (exact, apart from a floating-point cross-check of the probability tables), none failing. Where the pieces cannot be fitted together, a finite witness says why, and the computer checks it.
+\item \textbf{What it does not do.} It does not decide whether a statement means what its author intended. It makes that human judgment small, explicit and durable. Everything still trusted is listed in one table (page~\pageref{sec:trust}).
+\item \textbf{Availability.} Built from open-source tools at pinned versions; the source, the certificates and a command-line tool for automated pipelines are public.
+\end{itemize}
+\end{tcolorbox}
+
+\sect{The problem in plain words}
+Picture the impossible staircase of Lionel and Roger Penrose, the one M.~C.~Escher drew in \emph{Ascending and Descending}. Any one flight, looked at alone, is an ordinary staircase going up. Follow the flights all the way round and you are back where you started, so no single assignment of heights fits the whole drawing. Roger Penrose showed that this impossibility is a cohomology class \cite{Pen92}: every overlap is consistent, yet no consistent whole exists. It is the same kind of object as the obstruction studied below.
+
+A proof checker shown one flight at a time never complains, because no flight is wrong. The error is in the sentence ``so the staircase exists'', and that sentence was never handed to the checker. Custodes makes such sentences mandatory: each global claim must be a formal statement the checker verifies. If the obstruction is real, the statement cannot be proved and the claim is flagged. If it is absent, the proof comes with a finite certificate the checker verifies by computation, with no rounding.
+
+\textbf{How to read the technical part.} A name in typewriter type (e.g.\ \lean{sphere_glues}) is a Lean declaration that the kernel checked and the release gates track. ``Re-check'' means an independent exact computation in another tool. ``Background'' marks standard mathematics or physics that is relied on but not certified here.
+
+\sect{Why it matters}
+\begin{itemize}
+\item \textbf{AI-written proofs and code.} A proof checker makes a machine-written proof trustworthy only as far as its statement is. Custodes reduces what a person must read to the statement, rejects vacuous statements automatically, and forces a fresh review whenever the statement or any project definition it depends on changes. The answer to ``how do you know it is the specification you intended?'' is not ``we know''; it is ``we know exactly what a person had to check, and it cannot drift afterwards''.
+\item \textbf{Physics and simulation.} Lattice models with periodic boundary conditions live on a torus. There, fixing the gauge one patch at a time can leave quantities (holonomies) that no local step removes. The report certifies cases where comparing the two basic loops of the torus is not enough to tell two field configurations apart, and carries the same tests over to the Standard Model gauge group and its quotients by subgroups of $\mathbb{Z}_6$.
+\item \textbf{Combining data.} Tables from separate studies can agree on every shared variable and still have no single population behind them. Relational databases have the same dichotomy for tables of records: pairwise-consistent tables always combine consistently exactly when the schema is acyclic \cite{BFMY83}. For probability tables, custodes produces a checkable witness either way: a joint table that reproduces all of them, or a test that every joint table passes and the data fail.
+\item \textbf{Review and audit.} Each claim, the statement checked for it, the versions of every tool and each remaining assumption are on record. A referee or auditor can rerun the verdict rather than take it on trust.
+\end{itemize}
+
+\sect{What has been demonstrated}
+{\small
+\begin{tabularx}{\linewidth}{@{}p{2.5cm}Xp{3.3cm}@{}}
+\toprule
+\textbf{Area} & \textbf{Result, in plain words} & \textbf{Evidence}\\\midrule
+Gluing on surfaces & On a sphere every consistent family of local corrections glues; on a torus an explicit family provably cannot. & Lean theorems; 1,121 exact re-checks\\
+Hidden defects & A defect invisible to every computation with fractions (the $\mathbb{Z}/2$ in the cohomology of the projective plane) is certified with integer arithmetic. & Lean theorems; 2,030 re-checks\\
+Resolution & For the refinements shown, cutting the torus and the sphere more finely does not change the answer. & Lean theorems; 108 re-checks\\
+Probability tables & Pairwise-consistent tables with no joint distribution: Specker's triangle, and the PR box (score 4 where every joint distribution scores at most 2). & Lean theorems; 358 re-checks\\
+Gauge fields & Field configurations that agree on both basic loops of a torus are still inequivalent (S$_3$, SU(2), SU(3)); obstruction and inequivalence for the Standard Model group, also modulo $\mathbb{Z}_6$, $\mathbb{Z}_3$, $\mathbb{Z}_2$. & Lean theorems, 20 of them in the Physlib cross-check project; 187 re-checks\\\bottomrule
+\end{tabularx}}
+
+\sect{What sets it apart}
+\begin{itemize}
+\item \textbf{Fail closed.} Every gate answers accept, reject or error, and anything but accept blocks release. An unclear outcome is never read as a pass.
+\item \textbf{Claims are pinned.} A paper's claims cite declarations by name; each cited statement is fingerprinted together with the project definitions it depends on, so a silent change of meaning fails the pipeline.
+\item \textbf{No empty truths.} A theorem whose assumptions can never hold is true of nothing. Custodes requires a checked example showing the assumptions can be met.
+\item \textbf{Independent checking.} Lean's kernel, re-run in a fresh process, and nanoda, a separately written checker, both re-check the exported theorems; re-checks in SymPy and Cadabra2 recompute the numbers by other routes.
+\item \textbf{Search is untrusted.} Python (and, in the command-line tool, Rust) finds candidate answers; the kernel accepts or rejects them. A wrong answer is rejected, never trusted.
+\item \textbf{The checks are tested.} Each gate comes with inputs it must reject, and a meta-gate fails if any of them is accepted.
+\item \textbf{Stated limits.} What remains trusted is listed in a ledger, with how each item could be discharged.
+\end{itemize}
+
+\sect{Using it}
+A command-line tool, \code{custodes}, runs in any automated pipeline. \code{custodes cert validate} checks a certificate's format and checksum; \code{custodes cert check} has the Lean kernel check it and reports the checked declaration and its axioms; \code{custodes gate G1}\ldots\code{G8} runs the release gates. Every command exits 0 to accept, 1 to reject and 2 on error, and can print one JSON record per run. Validation needs nothing else installed; kernel checking needs Lean and Python~3.
+
+\sect{Next steps}
+\begin{itemize}
+\item Remove the Python step from kernel checking, so that the command-line tool and Lean suffice.
+\item Obstructions one degree higher (for example the monopole charge on the sphere), with the same certificates one step up the complex.
+\item Formalise the comparison theorem that links the finite certificates to the continuous spaces (the first row of the ledger).
+\item A standalone, licensed release; pilot use with groups that formalise physics or check machine-written proofs and want release gates around them.
+\end{itemize}
+\sect{Questions a careful reader will ask}
+\textbf{Isn't a proof checker enough?} It checks that a proof proves its statement. It cannot see a statement that was never written, a statement weakened by an extra assumption, or one whose assumptions can never hold. Those are the three ways an obstruction slips through (page~\pageref{sec:tech}), and the gates are aimed at them.
+
+\textbf{Why not just compute numerically?} Floating point cannot certify that a quantity is exactly zero, and a tolerance can hide a small nonzero value. The certificates here are exact: whole numbers and fractions, checked by the kernel. Some defects (the projective-plane torsion above) are invisible to any computation with fractions and need integer arithmetic.
+
+\textbf{Can an AI game it?} It can propose anything. A wrong proof is rejected by the kernel; a statement with impossible assumptions is rejected by the vacuity check; a quiet change to a reviewed statement or to a definition it uses fails the pipeline. What remains is a statement that reads plausibly but means something else. That is why a person still reads each cited statement once, and why the ledger lists it as trusted.
+
+\textbf{Who checks the checker?} A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Tool versions are pinned. The base that remains (the kernel, three standard axioms, the hardware) is named in the ledger.
+
+\textbf{What does it cost to adopt?} The tools are free and open source. A project describes itself in one configuration file and runs the gates in its pipeline; the same gates also run on a separate Lean project in this repository (121 cited statements). In our test environment one certificate check took about five minutes of wall-clock time, and the independent replay of the 18,682 declarations behind the Physlib cross-check took under two minutes.
+
+\textbf{Is it only for topology?} No. The pattern is local consistency versus global existence, and the probability tables above show it outside geometry. The gates themselves apply to any Lean~4 project.
+
+\sect{Glossary}
+{\small
+\begin{tabularx}{\linewidth}{@{}p{3.1cm}X@{}}
+\toprule
+Lean, kernel & Lean~4 is a proof assistant; its kernel is the small core that checks every proof. Mathlib and Physlib are open libraries of mathematics and physics written in Lean.\\
+Certificate & Data (here, exact matrices or vectors) from which the kernel can verify a claim by direct computation, without trusting the program that found it.\\
+Cover, overlap & A space cut into pieces that overlap; local data live on the pieces, and the overlaps are where neighbouring pieces must agree.\\
+Obstruction, cohomology & The precise reason locally consistent data cannot be assembled into a global object. Cohomology measures it; ``$\check H^1=0$'' means there is none in degree one.\\
+Gauge, holonomy, Wilson loop & A gauge is a local choice of reference frame. Holonomy is the net change accumulated around a closed loop; its trace, the Wilson loop, is the same in every gauge, so a difference in Wilson loops proves two configurations are genuinely different.\\
+Vacuous statement & ``If $A$ then $B$'' where $A$ can never hold: provable, and says nothing.\\
+Fail closed & Any outcome other than an explicit accept blocks release.\\\bottomrule
+\end{tabularx}}
+
+Contact: \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com}.
+
+\clearpage
+\phantomsection\label{sec:tech}{\LARGE\bfseries Technical report}\par\vspace{2pt}
 
 \sect{The question and the short answer}
 \emph{When continuous physical or topological constraints become discrete dependent types, how do you stop a global gluing obstruction from slipping past lemmas that are each checked locally?}
@@ -105,7 +197,7 @@ For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ chan
 \end{figure}
 Exact re-checks (176 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$, background), and SU($n$) and U(1) in plain fraction arithmetic (the $\mathbb{Z}_6$ invariances in sympy). Cadabra2 independently re-derives the gauge covariance of holonomy in index notation and recomputes, from the Lean files, the unitarity of every SU(2)/SU(3) matrix and the Wilson loops (11 checks). SU($n$)-bundles over a 2-complex are topologically trivial (background), so SU($n$) results concern flat structures; smooth connections, curvature and the instanton number ($c_2\in H^4$) are not covered.
 
-\sect{What is still trusted}
+\sect{What is still trusted}\phantomsection\label{sec:trust}
 A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
 
 {\small
