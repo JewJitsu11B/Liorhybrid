@@ -18,7 +18,7 @@
 \pagestyle{empty}
 {\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
 {\itshape Summary and technical report: how the proof-carrying verification stack custodes handles the local-to-global problem in Lean~4}\\[3pt]
-{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ Draft, 14 December 2026 (rev.\ 6; supersedes rev.\ 5)}
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 6; supersedes rev.\ 5)}
 
 
 \sect{Bottom line up front}
@@ -63,7 +63,7 @@ Gauge fields & Flat configurations on a 9-vertex torus that agree around each ba
 \sect{What sets it apart}
 \begin{itemize}
 \item \textbf{Fail closed.} Every gate a project declares answers accept, reject or error, and anything but accept blocks release; undeclared gates are reported as skipped. An unclear outcome is never read as a pass.
-\item \textbf{Claims are pinned.} A paper's claims cite declarations by name; each cited statement is fingerprinted together with the project definitions it depends on, so a change of meaning fails the pipeline unless the registry (or, for Mathlib and Physlib, the version pin) is updated in the same commit, where a reviewer sees it.
+\item \textbf{Claims are pinned.} A paper's claims cite declarations by name; each cited statement is fingerprinted together with the project definitions it depends on, so a change of meaning fails the pipeline unless the registry (or, for Lean core, Mathlib and Physlib, the version pin) is updated in the same commit, where a reviewer sees it.
 \item \textbf{No empty truths.} A theorem whose assumptions can never hold is true of nothing. Custodes requires a checked example showing the assumptions can be met.
 \item \textbf{Independent checking.} Lean's kernel, re-run in a fresh process, and nanoda, a separately written checker, both re-check the exported theorems; re-checks in SymPy and Cadabra2 recompute the numbers by other routes.
 \item \textbf{Search is untrusted.} Python finds candidate answers (the Rust libraries carry them only as unchecked candidates); the kernel accepts or rejects them. A wrong answer is rejected, never trusted.
@@ -88,9 +88,9 @@ A command-line tool, \code{custodes}, runs in any automated pipeline. \code{cust
 
 \textbf{Can an AI game it?} It can propose anything. A wrong proof is rejected by the kernel; a statement with impossible assumptions is rejected by the vacuity check; a change to a cited statement or to a project definition it uses fails the pipeline unless the registry is updated in the same commit, which puts the change in front of a reviewer; library definitions are fixed by version pins. What remains is a statement that reads plausibly but means something else. That is why a person still reads each cited statement once, and why the ledger lists it as trusted.
 
-\textbf{Who checks the checker?} A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~8. What remains trusted (the kernel, three standard axioms, the hardware, the gate programs and the exporter) is named in the ledger.
+\textbf{Who checks the checker?} A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~8. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs and the exporter) is named in the ledger, with the other trusted items.
 
-\textbf{What does it cost to adopt?} The tools are free and open source. A project describes itself in one configuration file and runs the gates in its pipeline; all gates except the certificate gate G5 also run on a separate Lean project in this repository (121 cited statements; missing satisfiability witnesses there are still reported as warnings). On our test machine a recorded certificate check takes from about 6 seconds (4$\times$4 matrices) to 5--7.5 minutes (128$\times$128), and the independent replay of the 18,682 declarations behind the Physlib cross-check took under two minutes, after a one-time build.
+\textbf{What does it cost to adopt?} The tools are free and open source. A project describes itself in one configuration file and runs the gates in its pipeline; the project gates except the certificate gate G5 (G1--G4, G6, G7) also run on a separate Lean project in this repository (121 cited statements; missing satisfiability witnesses there are still reported as warnings). On our test machine recorded certificate checks took about 6 seconds for 4$\times$4 matrices and, with the current engine, 5--7.5 minutes for 128$\times$128; and the independent replay of the 18,682 declarations behind the Physlib cross-check took under two minutes, after a one-time build.
 
 \textbf{Is it only for topology?} No. The pattern is local consistency versus global existence, and the probability tables above show it outside geometry. The gates are not specific to topology; they have been run on three Lean~4 projects at Lean v4.35.0.
 
@@ -203,7 +203,7 @@ A certificate closes the gap only as far as its statement reaches. The remaining
 {\small
 \begin{tabularx}{\linewidth}{@{}p{2.6cm}XX@{}}
 \toprule
-\textbf{Trusted item}\label{sec:trust} & \textbf{Why it matters} & \textbf{How it can be discharged}\\\midrule
+\textbf{Trusted item}\phantomsection\label{sec:trust} & \textbf{Why it matters} & \textbf{How it can be discharged}\\\midrule
 Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology, Leray; $\Delta$-complex $=$ singular) is a separate theorem. Refinement invariance is certified for the subdivisions shown; Leray's theorem itself is not formalized. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
 Recurrent spaces & Infinite unions and self-similar limits have no finite answer ($\varprojlim^1$ terms, non-finitely-generated limits). & Certify each stage and the connecting maps; state the limit as an assumption.\\
 Input data & A certificate checks the computation, not where its inputs came from. Seeded \code{randn} numbers certify perfectly; so would wrong subdivision matrices $e_i,\varphi$. & Ledger the provenance; screen deposited values against known generator streams.\\
@@ -217,7 +217,7 @@ The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers
 The goal is not zero trust. The goal is that every remaining trust is named, small, and checkable by someone else.
 
 \sect{Open tools this rests on}
-None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions (except where noted) so anyone can rerun it and get the same verdict. Source, certificates, gates, the command-line tool and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/8ab564b621aac6c5e42c95569bd972d981faec9d/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, commit \code{8ab564b621aa} (its copy of this paper differs from this one only in this sentence).
+None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions (except where noted) so anyone can rerun it and get the same verdict. Source, certificates, gates, the command-line tool and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/claude/gracious-newton-zfvqlr/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, branch \code{claude/gracious-newton-zfvqlr}.
 \href{https://github.com/leanprover/lean4}{Lean~4} v4.35.0 (kernel);
 \href{https://github.com/leanprover-community/mathlib4}{Mathlib} 56a0058 (linear algebra, \code{finrank}, permutations);
 \href{https://github.com/leanprover/lean4export}{lean4export} 3.1.0 and \code{leanchecker} (export and re-check);
