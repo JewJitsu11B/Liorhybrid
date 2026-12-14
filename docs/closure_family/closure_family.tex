@@ -1,0 +1,586 @@
+% Requirements: docs/paper_standard/PAPER_STANDARD.md
+\documentclass[11pt]{amsart}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
+  pdftitle={The closure J J-dagger on M_n(C): what survives beyond n = 2},
+  pdfauthor={Sam Leizerman}]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{question}[theorem]{Question}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\lean}[1]{\hfill{\small[Lean:~\texttt{#1}]}}
+\newcommand{\computed}[1]{\hfill{\small[Computation:~\texttt{#1}]}}
+\newcommand{\numerical}[1]{\hfill{\small[numerical:~\texttt{#1}]}}
+
+% Notation (one symbol, one meaning; see the table in Section 2)
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\M}[1]{M_{#1}(\C)}
+\newcommand{\Herm}{\mathrm{Herm}}
+\newcommand{\Hp}{\mathrm{Herm}_{+}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\rk}{\operatorname{rank}}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\Iv}[1]{[#1]}
+\newcommand{\cl}{c}
+\newcommand{\Fc}{\mathbf{F}}
+\newcommand{\Fp}{\mathbf{F}^{+}}
+\newcommand{\mult}{\operatorname{mult}}
+\emergencystretch=3em
+
+\tcbset{plainbox/.style={colback=gray!8,colframe=gray!55,boxrule=0.4pt,arc=1pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,coltitle=black,
+  colbacktitle=gray!20}}
+\newenvironment{plain}[1]{\begin{tcolorbox}[plainbox,title={In plain words: #1 \hfill
+  \normalfont\itshape informal; no claims}]\small}{\end{tcolorbox}}
+
+\begin{document}
+
+\title[The closure $JJ^\dagger$ on $\M n$]{The closure $J\mapsto JJ^\dagger$ on $\M n$:\\
+what survives beyond $n=2$}
+\author{Sam Leizerman}
+\address{LIOR Research Initiative}
+\email{samleizerman@outlook.com}
+\thanks{ORCID: 0009-0000-0133-2291. Draft, \today. Supersedes the claims of the poster
+``The Categorical Current Hypothesis'' (version~1) where they differ.}
+
+\begin{abstract}
+Let $n\ge1$, let $J\in\M n$ be a complex $n\times n$ matrix (the carrier), and let its closure be the positive
+semidefinite matrix $\cl(J)=JJ^\dagger$. We determine which properties of the closure that hold for
+$n=2$ persist for general $n$. The closure is natural for every $*$-homomorphism, is invariant exactly under
+right multiplication by unitaries, and is, up to a real scalar, the only quadratic map with these symmetries
+(a consequence of the first fundamental theorem of invariant theory; the defining equations are also solved exactly for $n=3,4$). The second elementary symmetric polynomial $e_2$ satisfies
+$e_2(X)=\tfrac{n-1}{2n}(\tr X)^2+\tfrac1{4n}\kappa(iX_0,iX_0)$ for every $X\in\M n$, where $\kappa$ is the Killing form
+and $X_0$ the traceless part. The form $e_2$ is Lorentzian of signature $(1,n^2-1)$ on Hermitian matrices for every
+$n\ge2$, but it equals the determinant only when $n=2$. Positive semidefinite matrices fill the whole future cone of
+$e_2$ when $n=2$ and a proper subcone when $n\ge3$. Along injective $*$-homomorphisms between matrix algebras, the
+invariants preserved by every morphism are exactly the functions of the nonzero spectrum with multiplicities
+taken up to a common factor; trace, determinant, $e_2$, rank and purity are not among them. Finally, a
+proposed component law for the entries of $J$ is not preserved by the gauge, by unital tensor embeddings or by
+changes of basis. The results are verified in Lean~4 with Mathlib (95 theorems in three files) and by exact
+symbolic computation.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+The canonicalization papers of this project study a carrier $J\in\M2\cong\C\otimes\mathbb H$ and its closure
+$JJ^\dagger$, whose determinant is the Minkowski interval and whose trace is a Born-rule total. A poster proposed to
+use the same construction for every $n$, with $J=\sum_a Z_a b_a$ built from complex components $Z_a$ that obey a fixed
+``component law''. This paper tests that proposal. Each claim is either proved, checked by exact computation, or shown
+to fail by an explicit counterexample.
+
+\subsection*{Contributions}
+\begin{itemize}
+\item Naturality, gauge invariance and uniqueness of the closure (Propositions~\ref{prop:nat}, \ref{prop:det},
+  Theorem~\ref{thm:fft}, Proposition~\ref{prop:unique}).
+\item The $e_2$ readout relation for all $n$ with Mathlib's Killing form (Theorem~\ref{thm:readout}); $e_2=\det$ only
+  at $n=2$ (Proposition~\ref{prop:e2det}).
+\item The signature $(1,n^2-1)$ of $e_2$ and the comparison of cones (Theorems~\ref{thm:signature},
+  \ref{thm:cones}); congruence by $SL(n,\C)$ is not an $e_2$-isometry for $n=3$ (Proposition~\ref{prop:slnot}).
+\item The natural invariants along injective $*$-homomorphisms (Theorem~\ref{thm:natural}); the original conjecture
+  that they are the functions of the eigenvalue \emph{set} is false (Example~\ref{ex:112}).
+\item The component law: its range (Proposition~\ref{prop:lawrange}) and its failure to be gauge-, tensor- or
+  basis-compatible (Theorem~\ref{thm:lawfails}); compatibility with $J\mapsto J\oplus0$
+  (Proposition~\ref{prop:lawsum}).
+\item Corrections to earlier statements (Section~\ref{sec:errata}).
+\end{itemize}
+
+\subsection*{Structure of the paper}
+Section~\ref{sec:defs} fixes the data and notation. Section~\ref{sec:closure} treats the closure,
+Section~\ref{sec:geometry} the readouts and cones, Section~\ref{sec:natural} enlargements and natural invariants,
+Section~\ref{sec:law} the component law. Section~\ref{sec:errata} lists corrections; Section~\ref{sec:concl}
+concludes. Appendix~\ref{app:formal} describes the formalisation; Appendix~\ref{app:informal} is an informal summary.
+
+\subsection*{Status of statements}
+Each result is either proved in the text (ending with $\square$) or carries a tag. [Lean: \texttt{name}] means the
+statement as written is a type-checked Lean~4 theorem whose axioms are among \texttt{propext},
+\texttt{Classical.choice}, \texttt{Quot.sound}; where Lean proves less, the tag says what it proves.
+[Computation: \texttt{file}] means exact symbolic or rational computation within the stated bounds. Remarks make no
+claims beyond what they cite. Shaded boxes headed \emph{In plain words} are informal, make no claims, and only restate
+the result before them. Lean indices are $0$-based; the text is $1$-based.
+
+\section{Core definitions}\label{sec:defs}
+
+Throughout, $n\ge1$ is an integer, $\M n$ is the algebra of complex $n\times n$ matrices, $A^\dagger$ is the conjugate
+transpose, $\Herm(n)=\{X:X^\dagger=X\}$ (a real vector space of dimension $n^2$), and
+$\Hp(n)=\{X\in\Herm(n): v^\dagger Xv\ge0\ \text{for every}\ v\in\C^n\}$. $U(n)$ is the unitary group.
+
+\begin{definition}[carrier and closure]\label{def:closure}
+A \emph{carrier} is a matrix $J\in\M n$. Its \emph{closure} is $\cl(J)=JJ^\dagger\in\M n$.
+\lean{ClosureMn.clo}
+\end{definition}
+
+\begin{example}
+For $n=1$, $\cl(z)=|z|^2$. For $J=\mathrm{diag}(1,0)$, $\cl(J)=\mathrm{diag}(1,0)$.
+\end{example}
+
+\begin{definition}[readouts]\label{def:readouts}
+For $X\in\M n$ let $e_2(X)=\tfrac12\bigl((\tr X)^2-\tr(X^2)\bigr)$, and for $n\ge1$ let
+$X_0=X-\tfrac{\tr X}{n}\one_n$ be its traceless part. For $A,B\in\M n$ let
+$\kappa(A,B)=\tr(\mathrm{ad}_A\circ\mathrm{ad}_B)$, the Killing form of the complex Lie algebra $\mathfrak{gl}(n,\C)$,
+where $\mathrm{ad}_A(Y)=AY-YA$.
+\lean{ClosureMn.e2, ClosureMn.tl}
+\end{definition}
+
+For Hermitian $X$ with eigenvalues $\lambda_1,\dots,\lambda_n$ one has
+\[e_2(X)=\sum_{i<j}\lambda_i\lambda_j.\]
+\lean{ClosureMn.e2\_eigen}
+
+\begin{definition}[coordinate basis and components]\label{def:basis}
+Let $n\ge2$ and let $\Lambda_1,\dots,\Lambda_{n^2-1}$ be the generalized Gell-Mann matrices: for $1\le j<k\le n$ the
+symmetric $E_{jk}+E_{kj}$ and antisymmetric $-iE_{jk}+iE_{kj}$, and for $1\le l\le n-1$ the diagonal
+$\sqrt{2/(l(l+1))}\,\mathrm{diag}(1,\dots,1,-l,0,\dots,0)$ with $l$ ones. Put $b_0=\sqrt{2/n}\,\one_n$ and
+$b_a=i\Lambda_a$ for $1\le a\le n^2-1$. The \emph{components} of $J\in\M n$ are $Z_a(J)=\tfrac12\tr(b_a^\dagger J)$.
+\computed{check\_component\_law.py G1, n = 2..5}
+\end{definition}
+
+The family $(b_a)$ satisfies $\tr(b_a^\dagger b_c)=2\Iv{a=c}$ and $J=\sum_a Z_a(J)\,b_a$ (checked exactly for
+$2\le n\le5$; in general it follows from $\tr(\Lambda_a\Lambda_c)=2\Iv{a=c}$ and $\tr\Lambda_a=0$).
+
+\begin{definition}[component law]\label{def:law}
+Fix $\tau_E>0$ and $\hbar_{\mathrm{eff}}>0$. A complex number $Z$ \emph{obeys the law with parameters} $(A,H,S)\in\R^3$ if
+$Z=A\,e^{-H/\tau_E}+(1-A)\,e^{iS/\hbar_{\mathrm{eff}}}$. The \emph{law region} is
+$L_n=\{J\in\M n: |Z_a(J)|\le1\ \text{for every}\ a\}$.
+\end{definition}
+
+Proposition~\ref{prop:lawrange} shows that $L_n$ is exactly the set of carriers whose components all obey the law with
+some $A\in[0,1]$ and $H\ge0$.
+
+\begin{definition}[categories and natural invariants]\label{def:cat}
+$\Fc$ is the category whose objects are the algebras $\M n$, $n\ge1$, and whose morphisms $\varphi:\M n\to\M m$ are the
+$*$-homomorphisms ($\C$-linear, $\varphi(AB)=\varphi(A)\varphi(B)$, $\varphi(A^\dagger)=\varphi(A)^\dagger$; not
+necessarily unital; the zero map is allowed). $\Fp\subset\Fc$ has the same objects and only the injective morphisms.
+Let $\mathcal M$ be $\Fc$ or $\Fp$ and $S$ a set. A \emph{natural invariant along} $\mathcal M$ is a family
+$f=(f_n)_{n\ge1}$, $f_n:\Hp(n)\to S$, with $f_m(\varphi(X))=f_n(X)$ for every morphism $\varphi:\M n\to\M m$ of
+$\mathcal M$ and every $X\in\Hp(n)$.
+\lean{NaturalInvariants.IsStarHom, Natural}
+\end{definition}
+
+Every morphism maps $\Hp(n)$ into $\Hp(m)$: write $X=B^\dagger B$; then $\varphi(X)=\varphi(B)^\dagger\varphi(B)$
+\lean{IsStarHom.posSemidef}
+So $n\mapsto\Hp(n)$, $\varphi\mapsto\varphi|_{\Hp}$ is a functor $\mathcal M\to\mathbf{Set}$, and a natural invariant is exactly a natural
+transformation from it to the constant functor with value $S$ \cite[Sec.~I.4]{maclane1998categories}. Unwinding the
+definition, $f$ is natural if and only if it is constant on each connected component of the graph with vertices $(n,X)$
+and an edge from $(n,X)$ to $(m,\varphi(X))$ for each morphism $\varphi$.
+
+\begin{definition}[spectral data]\label{def:spectral}
+For $X\in\Hp(n)$ and $\lambda>0$ let $\mult_\lambda(X)$ be the multiplicity of $\lambda$ as an eigenvalue of $X$, and
+$\sigma^+(X)=\{\lambda>0:\mult_\lambda(X)>0\}$. If $X\ne0$, let $g=\gcd\{\mult_\lambda(X):\lambda\in\sigma^+(X)\}$ and
+define the \emph{reduced nonzero spectrum} $\rho(X)$ as the function $\lambda\mapsto\mult_\lambda(X)/g$ on
+$\sigma^+(X)$; let $\rho(0)=\varnothing$.
+\end{definition}
+
+\begin{example}
+$\rho(\mathrm{diag}(1,1,2))=\{1\mapsto2,\ 2\mapsto1\}$ and $\rho(\mathrm{diag}(1,2,2))=\{1\mapsto1,\ 2\mapsto2\}$; both
+have $\sigma^+=\{1,2\}$. Also $\rho(\mathrm{diag}(3,3,0))=\{3\mapsto1\}$.
+\end{example}
+
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\ \midrule
+$n,m$ & matrix sizes (never a number of agents) \\
+$k$ & multiplicity factor in $X\mapsto X\otimes\one_k$; $z$: number of zero rows in $X\oplus0_z$ \\
+$J$, $X$ & carrier; Hermitian matrix (usually a closure) \\
+$\cl(J)=JJ^\dagger$ & closure \\
+$e_2$, $\kappa$, $X_0$ & second elementary symmetric polynomial; Killing form of $\mathfrak{gl}(n,\C)$; traceless part \\
+$\Lambda_a$, $b_a$, $Z_a$ & Gell-Mann matrices; coordinate basis; components \\
+$\lambda$ & an eigenvalue (never a Gell-Mann matrix) \\
+$\mult_\lambda$, $\sigma^+$, $\rho$ & multiplicity; nonzero eigenvalue set; reduced nonzero spectrum \\
+$L_n$ & law region \\
+$\Fc$, $\Fp$ & all / injective $*$-homomorphisms between matrix algebras \\
+$\Iv{P}$ & $1$ if $P$ holds, else $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The closure}\label{sec:closure}
+
+\begin{proposition}[naturality and gauge]\label{prop:nat}
+For $g,J\in\M n$ and $U\in U(n)$: $\cl(gJ)=g\,\cl(J)\,g^\dagger$ and $\cl(JU)=\cl(J)$. For every $*$-homomorphism
+$\varphi$, $\cl(\varphi(J))=\varphi(\cl(J))$.
+\lean{clo\_left, clo\_right\_unitary}
+\end{proposition}
+\begin{proof}
+The first two are in Lean. For the third, $\varphi(J)\varphi(J)^\dagger=\varphi(J)\varphi(J^\dagger)=\varphi(JJ^\dagger)$.
+\end{proof}
+
+\begin{proposition}\label{prop:det}
+$\cl(J)\in\Hp(n)$, and $\det\cl(J)=|\det J|^2$. If $J=Y_1+iY_2$ with $Y_1,Y_2\in\Herm(n)$, then
+$\cl(J)=Y_1^2+Y_2^2-i[Y_1,Y_2]$.
+\lean{clo\_posSemidef, det\_clo, clo\_herm\_split}
+\end{proposition}
+
+\begin{plain}{the closure}
+Read the rows of $J$ as $n$ arrows in $\C^n$. The entries of $JJ^\dagger$ are the inner products of these arrows:
+their lengths and the angles between them. Turning all arrows by the same rotation $U$ changes $J$ but not these
+lengths and angles, which is why $\cl(JU)=\cl(J)$.
+\end{plain}
+
+\begin{theorem}[invariants of the right action]\label{thm:fft}
+Let $n\in\{2,3\}$ and $d\in\{1,2,3\}$. A polynomial in the entries of $J$ and $\bar J$ of bidegree $(d,d)$ is invariant
+under $J\mapsto JU$ for all $U\in U(n)$ if and only if it is a polynomial of degree $d$ in the entries of $JJ^\dagger$.
+The space of such polynomials has dimension $\binom{n^2+d-1}{d}$.
+\computed{check\_fft\_unitary.py F1--F6}
+\end{theorem}
+
+The computation compares the kernel of the infinitesimal right action with the span of the degree-$d$ monomials in
+$JJ^\dagger$ and checks containment; equal dimensions alone would not suffice, since the left action gives kernels of
+the same dimension. For all $n$ and $d$ the statement is the first fundamental theorem of invariant theory for
+$U(n)$ \cite[Ch.~II]{weyl1946classical}; it is not formalised here.
+
+\begin{proposition}[uniqueness]\label{prop:unique}
+Let $Q:\M n\to\Herm(n)$ be a real quadratic form in $(J,\bar J)$ of bidegree $(1,1)$ with $Q(gJ)=gQ(J)g^\dagger$ for
+every $g\in GL(n,\C)$ and $Q(JU)=Q(J)$ for every $U\in U(n)$. Then $Q=r\,\cl$ for some $r\in\R$.
+\end{proposition}
+\begin{proof}
+By the case $d=1$ of the first fundamental theorem, $Q(J)=L(JJ^\dagger)$ for a linear map $L$, which extends
+$\C$-linearly to $\M n$ because $\Hp(n)$ spans $\M n$ over $\C$. Equivariance gives $L(gXg^\dagger)=gL(X)g^\dagger$ for
+$X\in\Hp(n)$, hence for all $X$. The representation $X\mapsto gXg^\dagger$ of $GL(n,\C)$ on
+$\M n\cong\C^n\otimes\overline{\C^n}$ is irreducible, so $L$ is a scalar by Schur's lemma
+\cite[Lemma~1.7]{fulton1991representation}; it is real because $Q$ takes Hermitian values.
+\end{proof}
+The solution space of the equivariance equations was also computed exactly for $n=3,4$: it is $\R\cdot\mathrm{id}$
+\computed{check\_fft\_unitary.py F7--F9}
+
+\begin{plain}{why $JJ^\dagger$ and nothing else}
+Theorem~\ref{thm:fft} says the closure keeps everything about $J$ that the rotations $J\mapsto JU$ do not scramble.
+Proposition~\ref{prop:unique} says that among quadratic recipes with the same symmetries, $JJ^\dagger$ is the only one,
+up to a scale factor. The choice of closure is forced, not a convention.
+\end{plain}
+
+\section{Readouts, signature and cones}\label{sec:geometry}
+
+\begin{proposition}[Killing form]\label{prop:killing}
+For $A,B\in\M n$, Mathlib's Killing form of $\mathfrak{gl}(n,\C)$ equals $2n\tr(AB)-2\tr A\tr B$.
+\lean{killing\_eq\_kappa, kappa\_eq}
+\end{proposition}
+
+\begin{theorem}[readout relation]\label{thm:readout}
+For every $X\in\M n$,
+\[ e_2(X)=\frac{n-1}{2n}(\tr X)^2+\frac1{4n}\,\kappa(iX_0,iX_0). \]
+\lean{e2\_readout}
+\end{theorem}
+For $n=2$ the coefficients are $\tfrac14$ and $\tfrac18$, which is the three-readout relation of the $M_2(\C)$
+papers. Because $iX_0$ is traceless, the Killing form of $\mathfrak{sl}(n,\C)$ gives the same value.
+
+\begin{proposition}\label{prop:e2det}
+$e_2=\det$ on $\M 2$. For $n\ne2$, $e_2$ and $\det$ are different functions on $\Herm(n)$.
+\lean{e2\_eq\_det\_two}
+\end{proposition}
+\begin{proof}
+For $n\ne2$ take $X=t\one_n$ with $t\in\R$: $e_2(X)=\tfrac{n(n-1)}2t^2$ and $\det X=t^n$. These are different polynomials
+in $t$ when $n\ne2$. (Lean checks the instance $n=3$, $t=2$: $e_2=12$, $\det=8$; \texttt{e2\_ne\_det\_three}.)
+\end{proof}
+
+\begin{plain}{the readout relation}
+$e_2$ adds up the products of all pairs of eigenvalues, a total of pairwise terms. A $2\times2$ matrix has only one
+pair, so the total is the product of its two eigenvalues, which is the determinant. For larger matrices there are many
+pairs, and the determinant (the product of all eigenvalues) is a different quantity. The relation says this pairwise
+total is always built from two readouts: the trace, and the Killing form of the traceless part.
+\end{plain}
+
+\begin{theorem}[signature]\label{thm:signature}
+For $n\ge2$ the real quadratic form $e_2$ on $\Herm(n)$ has signature $(1,n^2-1)$.
+\end{theorem}
+\begin{proof}
+$\Herm(n)=\R\one_n\oplus\Herm_0(n)$ with $\Herm_0(n)$ the traceless Hermitian matrices, of dimension $n^2-1$. For real
+$a$ and $Y\in\Herm_0(n)$, $e_2(a\one_n+Y)=a^2e_2(\one_n)+e_2(Y)$ \lean{e2\_split} so the two summands are
+$e_2$-orthogonal. $e_2(\one_n)=n(n-1)/2>0$ \lean{e2\_one} and $e_2(Y)<0$ for $Y\ne0$ \lean{e2\_traceless\_neg}
+Hence $e_2$ is positive on a line and negative definite on its complement of dimension $n^2-1$.
+\end{proof}
+
+The \emph{future cone} of $e_2$ is $\mathcal C_n=\{X\in\Herm(n): e_2(X)\ge0,\ \tr X\ge0\}$.
+
+\begin{theorem}[cones]\label{thm:cones}
+(a) For every $n$ and $J$, $\cl(J)\in\mathcal C_n$; hence $\Hp(n)\subseteq\mathcal C_n$.
+\lean{clo\_future, e2\_psd\_nonneg}
+(b) $\Hp(2)=\mathcal C_2$.
+\lean{two\_cone\_eq}
+(c) For $n\ge3$, $\Hp(n)\subsetneq\mathcal C_n$: the matrix $\mathrm{diag}(2,2,-1,0,\dots,0)$ has $e_2=0$, trace $3$,
+and is not positive semidefinite.
+\lean{null\_not\_psd\_general}
+\end{theorem}
+For (c) the Lean theorem is stated for index type $\mathrm{Fin}\,3\oplus K$ with $K$ any finite type, which covers
+every $n\ge3$. Rank-one closures lie on the boundary $e_2=0$ \lean{e2\_rankOne}
+
+\begin{plain}{light cones}
+For $2\times2$ Hermitian matrices, $e_2=\det$ is exactly the interval $t^2-|\mathbf x|^2$ of special relativity, and
+the positive semidefinite matrices are exactly the future light cone. For larger matrices $e_2$ still has the shape of
+a light-cone form (one plus sign, $n^2-1$ minus signs), but the positive semidefinite matrices fill only part of its
+future cone: some ``future-pointing'' matrices have a negative eigenvalue.
+\end{plain}
+
+\begin{proposition}\label{prop:slnot}
+Congruence $X\mapsto gXg^\dagger$ with $g\in GL(n,\C)$ maps $\Hp(n)$ onto itself and multiplies $\det$ by $|\det g|^2$.
+For $n=3$ it does not preserve $e_2$: $g=\mathrm{diag}(2,\tfrac12,1)$ has $\det g=1$ and maps
+$N=\mathrm{diag}(2,2,-1)$, with $e_2(N)=0$, to a matrix with $e_2=-\tfrac92$.
+\lean{three\_sl\_not\_isometry}
+\end{proposition}
+\begin{proof}
+The first two statements follow from Proposition~\ref{prop:nat} and $\det(gXg^\dagger)=|\det g|^2\det X$.
+\end{proof}
+
+\begin{remark}
+So for $n\ge3$ two things are lost relative to $n=2$: the equality $\Hp(n)=\mathcal C_n$, and the action of
+$SL(n,\C)$ by $e_2$-isometries. The cone $\Hp(n)$ itself remains invariant under $SL(n,\C)$ for every $n$.
+\end{remark}
+
+\section{Enlargements and natural invariants}\label{sec:natural}
+
+\begin{proposition}[direct sums and tensor products]\label{prop:enlarge}
+For $J\in\M n$, $K\in\M m$: $\cl(J\oplus K)=\cl(J)\oplus\cl(K)$ and $\cl(J\otimes K)=\cl(J)\otimes\cl(K)$. The map
+$J\mapsto J\oplus0_m$ is a $*$-homomorphism; it keeps $\tr\cl$ and $e_2(\cl)$, sends $\det\cl$ to $0$ when $m\ge1$, and is
+not unital. The map $J\mapsto J\otimes\one_m$ multiplies $\tr\cl$ by $m$ and raises $\det\cl$ to the power $m$. Also
+$e_2(X\oplus Y)=e_2(X)+e_2(Y)+\tr X\tr Y$.
+\lean{clo\_fromBlocks, clo\_kronecker, embed\_star\_hom, embed\_trace\_e2, embed\_det\_nonunital, kron\_one\_trace\_det, e2\_fromBlocks}
+\end{proposition}
+
+\begin{proposition}[the zero map]\label{prop:collapse}
+Every natural invariant along $\Fc$ is constant: $f_n(X)=f_1(0)$.
+\lean{natural\_all\_const}
+\end{proposition}
+\begin{proof}
+The zero map $\M n\to\M1$ is a morphism of $\Fc$ and sends every $X$ to $0$.
+\end{proof}
+
+\begin{lemma}[multiplicities]\label{lem:mult}
+Let $\varphi:\M n\to\M m$ be an injective $*$-homomorphism. There is an integer $k\ge1$ such that
+$\mult_\lambda(\varphi(X))=k\,\mult_\lambda(X)$ for every $X\in\Hp(n)$ and every $\lambda>0$.
+\end{lemma}
+\begin{proof}
+(i) $\varphi$ maps projections to projections and orthogonal projections to orthogonal ones, and $\varphi(p)\ne0$ for
+$p\ne0$ by injectivity. (ii) If $p=uu^\dagger$ and $p'=u'u'^\dagger$ for unit vectors $u,u'$, put $w=u'u^\dagger$; then
+$w^\dagger w=p$, $ww^\dagger=p'$, so $\varphi(p)=\varphi(w)^\dagger\varphi(w)$ and $\varphi(p')=\varphi(w)\varphi(w)^\dagger$
+have the same rank $k\ge1$. (iii) A projection of rank $r$ is a sum of $r$ orthogonal rank-one projections, so its
+image has rank $rk$. (iv) Write $X=\sum_{\lambda\in\sigma^+(X)}\lambda P_\lambda$ (spectral decomposition). Then
+$\varphi(X)=\sum\lambda\varphi(P_\lambda)+0\cdot(\one_m-\sum\varphi(P_\lambda))$ is a spectral decomposition with
+$\rk\varphi(P_\lambda)=k\,\mult_\lambda(X)$.
+\end{proof}
+Lean proves the lemma for the standard morphisms $X\mapsto U(X\otimes\one_k\oplus0)U^\dagger$, with multiplicities read
+as root multiplicities of the characteristic polynomial (\texttt{mult\_standard}, using
+$\mathrm{charpoly}(X\otimes\one_k)=\mathrm{charpoly}(X)^k$, \texttt{charpoly\_kron\_one}). Every injective
+$*$-homomorphism has this form \cite[Ch.~III]{davidson1996cstar}; that structure theorem is not formalised.
+
+\begin{theorem}[natural invariants]\label{thm:natural}
+A family $f$ is a natural invariant along $\Fp$ if and only if $f_n(X)=F(\rho(X))$ for some function $F$.
+\end{theorem}
+\begin{proof}
+($\Leftarrow$) Lemma~\ref{lem:mult} multiplies all nonzero multiplicities by one $k$, which leaves $\rho$ unchanged.
+($\Rightarrow$) Let $\rho(X)=\rho(Y)\ne\varnothing$ with $X\in\Hp(n)$, $Y\in\Hp(n')$, and write
+$\rho=\{\lambda_i\mapsto d_i\}_{i\le r}$. Put $D=\mathrm{diag}(\lambda_1\one_{d_1},\dots,\lambda_r\one_{d_r})\in\Hp(d)$,
+$d=\sum d_i$. Then $X=U(D\otimes\one_g\oplus0_z)U^\dagger$ for some $g\ge1$, $z\ge0$ and $U\in U(n)$ (spectral theorem,
+and $\mathrm{diag}(a_1,\dots,a_d)\otimes\one_g$ repeats each $a_i$ $g$ times in place; \texttt{diag\_kron\_one}). So
+$X=\psi_X(D)$ for an injective $*$-homomorphism $\psi_X$, likewise $Y=\psi_Y(D)$, and naturality gives
+$f_n(X)=f_d(D)=f_{n'}(Y)$. If $\rho(X)=\varnothing$ then $X=0$, and $c\mapsto c\one_n$ connects all zeros.
+\end{proof}
+
+\begin{example}[the set conjecture fails]\label{ex:112}
+$X=\mathrm{diag}(1,1,2)$ and $Y=\mathrm{diag}(1,2,2)$ have $\sigma^+(X)=\sigma^+(Y)=\{1,2\}$. The invariant
+$\tr X/\rk X$ (the mean nonzero eigenvalue) is a function of $\rho$, hence natural along $\Fp$, and takes the values
+$4/3$ and $5/3$. Lean separates $X$ and $Y$ by the invariant $\mult_1=2\mult_2$, which is preserved by every standard
+morphism.
+\lean{X1\_support, Y1\_support, Q\_standard, Q\_X1, Q\_Y1}
+\end{example}
+
+\begin{example}[readouts that are not natural]\label{ex:witness}
+For $X=\mathrm{diag}(1,2)$ and the morphism $X\mapsto X\otimes\one_2$: trace $3\mapsto6$, $e_2$ $2\mapsto13$,
+rank $2\mapsto4$, purity $\tr X^2/(\tr X)^2$ $5/9\mapsto5/18$, determinant $2\mapsto4$; and $\det$ $2\mapsto0$ under
+$X\mapsto X\oplus0_1$.
+\lean{trace\_witness, e2\_witness, rank\_witness, purity\_witness, det\_witness\_kron, det\_witness\_directSum}
+\end{example}
+
+\begin{plain}{natural readouts}
+Think of a matrix as a class of students, with eigenvalues as their grades. The two basic enlargements are copying
+every student $k$ times ($X\otimes\one_k$) and adding absent students who score nothing ($X\oplus0$). A readout is
+natural if no enlargement changes it. The total of all grades (the trace) is not natural: copying doubles it. The
+average grade of those present ($\tr X/\rk X$) is natural. What survives every enlargement is the grade distribution
+in proportions; that is Theorem~\ref{thm:natural}. The two classes in Example~\ref{ex:112} have the same set of grades
+$\{1,2\}$ but different proportions, so some natural readout tells them apart.
+\end{plain}
+
+\begin{remark}
+If the objects are enlarged to all finite-dimensional C$^*$-algebras, including the commutative ones $\C^r$, the
+natural invariants along injective morphisms become exactly the functions of $\sigma^+$: the pair $(1,2)\in\C^2$ maps
+to both matrices of Example~\ref{ex:112}. The proof is in the accompanying note \texttt{natural\_invariants.md}; it is
+not formalised.
+\end{remark}
+
+\section{The component law}\label{sec:law}
+
+\begin{proposition}[Born weights]\label{prop:born}
+For $n\ge2$ and $J\in\M n$, $\tr\cl(J)=2\sum_a|Z_a(J)|^2$.
+\end{proposition}
+\begin{proof}
+$\tr(JJ^\dagger)=\sum_{a,c}Z_a\overline{Z_c}\tr(b_ab_c^\dagger)=2\sum_a|Z_a|^2$ by $\tr(b_c^\dagger b_a)=2\Iv{a=c}$.
+\end{proof}
+With $b_0=\one_n$ instead of $\sqrt{2/n}\,\one_n$, the weight of $|Z_0|^2$ would be $n$ instead of $2$; for $n=3$:
+$\tr\cl=3|Z_0|^2+2\sum_{a\ge1}|Z_a|^2$ \computed{check\_closure\_poster.py P8}
+
+\begin{proposition}[range of the law]\label{prop:lawrange}
+(a) If $A\in[0,1]$, $H\ge0$ and $S\in\R$, then $|A e^{-H/\tau_E}+(1-A)e^{iS/\hbar_{\mathrm{eff}}}|\le1$.
+(b) Every $Z$ with $|Z|\le1$ obeys the law with some $A\in[0,1]$, $H=0$ and some $S$.
+(c) Every $Z\in\C$ obeys the law with some $A\in\R$, $H\ge0$ and some $S$; on the line $\mathrm{Re}\,Z=1$, $Z\ne1$, this
+requires $H>0$.
+\lean{law\_bound, law\_unit\_disk, law\_surj}
+\end{proposition}
+Lean states (a)--(c) with $r=e^{-H/\tau_E}$ and $w=e^{iS/\hbar_{\mathrm{eff}}}$ as the variables ($r\in(0,1]$ or $[0,1]$,
+$|w|=1$); the substitution itself is not formalised. In (b), $A=(1-|Z|^2)/(2(1-\mathrm{Re}\,Z))$ for $Z\ne1$. For
+$|Z|>1$ this $A$ is negative if $\mathrm{Re}\,Z<1$ and larger than $1$ if $\mathrm{Re}\,Z>1$. That $H=0$ fails on the
+line in (c) is the identity $|Z-A|^2-(1-A)^2=(\mathrm{Im}\,Z)^2$ for $\mathrm{Re}\,Z=1$
+\computed{check\_closure\_poster.py P9--P12}
+
+\begin{theorem}[the law is not invariant]\label{thm:lawfails}
+(a) Gauge: $J=\one_2+i\sigma_x+i\sigma_y+i\sigma_z$ has $Z_a(J)=1$ for all $a$, so $J\in L_2$; $W=J/2$ is unitary, and
+$JW^\dagger$ has $Z_0=2$, so $JW^\dagger\notin L_2$. For $n=3$ and the cyclic shift $P$, $J=2P\in L_3$ and
+$JP^\dagger$ has $|Z_0|=\sqrt6$.
+\lean{gauge\_breaks}
+(b) Tensor: $b_0\in L_n$ has $Z_0=1$, and $b_0\otimes\one_m$ has $Z_0=\sqrt m$ in $\M{nm}$.
+\lean{tensor\_breaks}
+(c) Basis: $J=b_1+b_2+b_3\in L_2$, and $g=\tfrac13(-2-2i\sigma_x-i\sigma_y)\in SU(2)$ gives $Z_2(gJg^\dagger)=\tfrac{13}9$.
+\lean{adjoint\_breaks}
+\end{theorem}
+The Lean theorems state (a) as $Z_0(JJ^\dagger)=4$ with $JJ^\dagger=4\cdot\one$ (so $JW^\dagger=JJ^\dagger/2$), (b) for
+$n=m=2$, and (c) for $G=3g$ with $Z_2(GJG^\dagger)=13$ and $GG^\dagger=9\cdot\one$, $\det G=9$. The $n=3$ case of (a) and
+(b) for $(n,m)\in\{(2,3),(3,2)\}$ are \computed{check\_component\_law.py G2, G5}
+
+\begin{proposition}[direct sums preserve the law]\label{prop:lawsum}
+For $n\ge2$, $k\ge1$ and $J\in L_n$: $J\oplus0_k\in L_{n+k}$.
+\end{proposition}
+\begin{proof}
+The Gell-Mann matrices of $\M n$, padded by zeros, are Gell-Mann matrices of $\M{n+k}$ (the diagonal ones are nested).
+So every $Z_a$ with $a\ge1$ is unchanged. The identity part $Z_0b_0$ becomes $Z_0\sqrt{2/n}(\one_n\oplus0_k)$, whose
+components are $Z_0\sqrt{n/(n+k)}$ on $b_0'$ and $Z_0\sqrt{n/(l(l+1))}$ on the new diagonal generators,
+$l=n,\dots,n+k-1$, up to a phase; all other components vanish. Each modulus is at most $|Z_0|\le1$.
+\end{proof}
+The component formulas were checked symbolically for the pairs\\ $(n,k)\in\{(2,1),(2,2),(3,1),(3,2),(4,1)\}$, including
+\[\frac n{n+k}+\sum_{l=n}^{n+k-1}\frac n{l(l+1)}=1.\]
+\computed{check\_component\_law.py G4}
+
+\begin{plain}{why the law depends on the frame}
+The law caps each coordinate at $1$. Rotating the axes keeps the length of a vector but can pile it onto one axis: the
+vector $(1,1)$ has both coordinates equal to $1$, and after a $45^\circ$ rotation it becomes $(\sqrt2,0)$. The gauge
+$J\mapsto JU$, the copying map $J\mapsto J\otimes\one_m$ and a change of basis all act like such rotations or
+rescalings of the coordinates. So ``every component obeys the law'' is a statement about a chosen frame, not about the
+carrier itself. Padding with zeros is the exception, because the standard basis is nested.
+\end{plain}
+
+\begin{remark}
+The total $\sum_a|Z_a|^2$ is gauge invariant (Proposition~\ref{prop:born}); the individual bounds $|Z_a|\le1$ are not.
+The law is therefore a gauge-fixing condition, not a categorical one.
+\end{remark}
+
+\section{Corrections to earlier statements}\label{sec:errata}
+
+The following earlier statements are false or overstated; the correct versions are the results cited.
+\begin{enumerate}
+\item Poster v1, ``Lorentzian light-cone geometry is lost at $n>2$'': $e_2$ stays Lorentzian
+  (Theorem~\ref{thm:signature}); what is lost is $\Hp(n)=\mathcal C_n$ and $e_2$-isometry of $SL(n,\C)$
+  (Theorem~\ref{thm:cones}, Proposition~\ref{prop:slnot}).
+\item Poster v1, ``readouts that do not depend on representation'': trace, $\det$ and $e_2$ are not natural
+  (Example~\ref{ex:witness}).
+\item Poster v1, $M_2(\C)\subset M_3(\C)\subset\cdots$: such inclusions are non-unital (Proposition~\ref{prop:enlarge});
+  a unital $*$-homomorphism $\M n\to\M m$ requires $n\mid m$.
+\item Poster v1, ``tensor products entangle'': $J\otimes K$ is a product carrier; its entries factor
+  (\texttt{kronecker\_entries}).
+\item Poster v1, $b_0=\one_n$: the Born weights are then unequal (Proposition~\ref{prop:born}).
+\item Poster v2, ``the $SL(n,\C)$-invariant cone is lost'': $\Hp(n)$ remains $SL(n,\C)$-invariant; the correct statement
+  is Proposition~\ref{prop:slnot}. Corrected before release.
+\item Earlier analysis: ``with $A$ unrestricted, $A<0$ reaches every $|Z|>1$'' is false; see the discussion after
+  Proposition~\ref{prop:lawrange}. ``$H=0$ reaches every $Z$'' is false on the line $\mathrm{Re}\,Z=1$.
+\item Test plan predictions: the law was predicted to fail under $J\mapsto J\oplus0$; it holds
+  (Proposition~\ref{prop:lawsum}). The natural invariants were conjectured to be the functions of $\sigma^+$; this is
+  false along $\Fp$ (Example~\ref{ex:112}) and vacuous along $\Fc$ (Proposition~\ref{prop:collapse}).
+\end{enumerate}
+
+\section{Conclusions and further work}\label{sec:concl}
+
+Proved: the closure is natural, gauge invariant and essentially unique; the readout relation holds for all $n$; $e_2$
+is Lorentzian for all $n\ge2$ and coincides with $\det$ and with the positive cone only at $n=2$; the natural invariants
+along injective maps are the functions of $\rho$. Checked by exact computation within stated bounds: the invariant
+counts of Theorem~\ref{thm:fft} and the uniqueness equations for $n\le4$. Shown to fail: the invariance of the
+component law. The identification of $n$ with a number of agents is not addressed: no representation of agents is
+fixed here.
+
+\begin{question}
+For $n\ge4$, is the stabiliser $\{g\in GL(n,\C): e_2(gXg^\dagger)=e_2(X)\ \forall X\in\Herm(n)\}$ equal to $U(n)$? (For
+$n=3$ this was found by exact solution of the polynomial system; it is not stated above as a result.)
+\end{question}
+
+\begin{question}
+Describe the image $\cl(L_n)=\{JJ^\dagger: J\in L_n\}\subseteq\Hp(n)$. It is gauge invariant and contained in
+$\{X\in\Hp(n):\tr X\le2n^2\}$ by Proposition~\ref{prop:born}. Is it equal to that set?
+\end{question}
+
+\begin{question}
+Fix an evolution law for $J$ (for example $\partial_tJ=-i[H_0,J]$ with $H_0\in\Herm(n)$). Which natural invariants of
+Theorem~\ref{thm:natural} does the induced flow on $\cl(J)$ conserve?
+\end{question}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\section{Formalisation and computation}\label{app:formal}
+Protocol: Lean~4 (v4.35.0) \cite{demoura2021lean4} with Mathlib \cite{mathlib2020}, run from
+\texttt{canonicalization/lean} with \texttt{lake env lean}; no \texttt{sorry}, \texttt{admit},
+\texttt{native\_decide} or added axioms; \texttt{\#print axioms} $\subseteq\{\texttt{propext},\texttt{Classical.choice},
+\texttt{Quot.sound}\}$ for every theorem in the files below. Python checks use exact arithmetic (sympy, Gaussian
+rationals) and print \texttt{PASS}/\texttt{FAIL} counts. All runs below were repeated for this paper.
+
+\begin{center}\small
+\begin{tabular}{@{}lp{6.3cm}l@{}}
+\toprule
+File & Content & Result \\ \midrule
+\texttt{ClosureMn.lean} & Sections 3--5 (general $n$ unless stated) & 41 theorems; 41 printed \\
+\texttt{NaturalInvariants.lean} & Section 5 & 47 theorems; 47 printed \\
+\texttt{ComponentLaw.lean} & Theorem~\ref{thm:lawfails} & 7 theorems; 7 printed \\
+\texttt{check\_closure\_mn.py} & closure identities, $n=2,3,4$ & PASS 55 / FAIL 0 \\
+\texttt{check\_closure\_poster.py} & enlargements, Born weights, law range & PASS 12 / FAIL 0 \\
+\texttt{check\_fft\_unitary.py} & Theorem~\ref{thm:fft}, Proposition~\ref{prop:unique} & PASS 33 / FAIL 0 \\
+\texttt{check\_natural\_invariants.py} & Section 5, random standard morphisms & PASS 564 / FAIL 0 \\
+\texttt{check\_component\_law.py} & Section 6 & PASS 7 / FAIL 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Lean $\leftrightarrow$ text.} \texttt{clo} is $\cl$; \texttt{e2} is $e_2$; \texttt{tl} is
+$X\mapsto X_0$; \texttt{kappa} is the trace form of the coordinate matrices of $\mathrm{ad}$, equal to Mathlib's
+\texttt{killingForm} by \texttt{killing\_eq\_kappa}; \texttt{fromBlocks J 0 0 0} is $J\oplus0$; Mathlib's Kronecker product of \texttt{J} and \texttt{K} is
+$J\otimes K$ with pairs $(i,a)$ as indices; \texttt{mult X c} is the root multiplicity of $c$ in the characteristic
+polynomial. In \texttt{NaturalInvariants.lean} objects are indexed by $n\in\mathbb N$, so $n=0$ is included.
+
+\noindent\textbf{Not formalised.} The first fundamental theorem beyond the computed range (Theorem~\ref{thm:fft});
+Proposition~\ref{prop:unique} (computed for $n=3,4$); Lemma~\ref{lem:mult} for an arbitrary injective morphism (Lean:
+standard form only) and the identification of root multiplicity with eigenvalue multiplicity; the spectral step of
+Theorem~\ref{thm:natural} (Lean: diagonal form); the remark on C$^*$-algebras; Proposition~\ref{prop:born};
+Proposition~\ref{prop:lawsum}; the substitution $r=e^{-H/\tau_E}$, $w=e^{iS/\hbar_{\mathrm{eff}}}$ in
+Proposition~\ref{prop:lawrange}; the $n=3$ case of Theorem~\ref{thm:lawfails}(a).
+
+\section{Informal summary}\label{app:informal}
+\emph{This appendix makes no claims beyond those proved above.}
+
+The poster asked whether a construction that works for $2\times2$ complex matrices works for every size. The answer is
+mixed. The core operation, $J\mapsto JJ^\dagger$, carries over intact: it is forced by its symmetries and behaves well
+under every way of putting a small matrix inside a larger one. The special geometry of the $2\times2$ case carries over
+only in part: a light-cone form exists for every size, but it coincides with the determinant and with the set of
+positive matrices only for $2\times2$. Readouts that the poster called representation-independent, such as trace and
+determinant, change when a matrix is copied or padded; what does not change is the distribution of nonzero eigenvalues
+in proportions. The proposed law for individual components holds only in a chosen frame: rotating the frame, copying
+the matrix or changing the basis can break it, although padding with zeros cannot.
+
+\end{document}

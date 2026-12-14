@@ -17,3 +17,4 @@ import CalChecks.Naturality
 import CalChecks.Entanglement
 import CalChecks.ClosureMn
 import CalChecks.ComponentLaw
+import CalChecks.NaturalInvariants
