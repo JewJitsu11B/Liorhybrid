@@ -128,4 +128,17 @@ theorem Custodes.NonAbelian.trivial_of_simplyConnected_sat :
   ⟨6, octahedron, octahedron_cert, octahedron_simply_connected, DihedralGroup 3, inferInstance,
     fun _ _ => 1, fun _ _ => mul_one 1⟩
 
+/-- Realized by the S₃ circle bundle and the identity gauge. -/
+theorem Custodes.NonAbelian.cohom_of_check_sat :
+    ∃ (G : Type) (_ : Group G) (n : ℕ) (_ : DecidableEq G) (N : Nerve n)
+      (g g' : Fin n → Fin n → G) (h : Fin n → G), checkCohom N g g' h = true :=
+  ⟨DihedralGroup 3, inferInstance, 3, inferInstance, circle, circle_g, circle_g, fun _ => 1,
+    by decide +kernel⟩
+
+/-- Realized by the trivial SU(2) bundle on the torus and the identity gauge. -/
+theorem Custodes.NonAbelian.Lie.trivial_of_checkQ_sat :
+    ∃ (n m : ℕ) (N : Nerve m) (gq : Fin m → Fin m → Matrix (Fin n) (Fin n) QI)
+      (hq : Fin m → Matrix (Fin n) (Fin n) QI), checkTrivialQ N gq hq = true :=
+  ⟨2, 9, torus, fun _ _ => 1, fun _ => 1, by decide +kernel⟩
+
 end NonAbelianWitnesses

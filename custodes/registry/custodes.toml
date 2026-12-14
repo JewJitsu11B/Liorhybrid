@@ -33,6 +33,14 @@ pp_sha256 = "b9b5f8deb618ab5bac0d870eede1abfbdd899dd14f057f22862f297828fa9d58"
 statement = "Custodes.NonAbelian.IsTrivial Custodes.NonAbelian.Examples.circle fun i j =>\n  Custodes.NonAbelian.Examples.sgn (Custodes.NonAbelian.Examples.circle_g i j)"
 
 [[entry]]
+tag = "cohom_of_check"
+decl = "Custodes.NonAbelian.cohom_of_check"
+module = "Custodes.Algebra.NonAbelian"
+expr_hash = "464174087"
+pp_sha256 = "1374098efdaa2a5d1f3b482008fd71dbe6a5fc9641f563a9191a4bff78173dd6"
+statement = "∀ {G : Type u_1} [inst : Group G] {n : ℕ} [inst_1 : DecidableEq G] {N : Custodes.NonAbelian.Nerve n}\n  {g g' : Fin n → Fin n → G} {h : Fin n → G},\n  Custodes.NonAbelian.checkCohom N g g' h = true → Custodes.NonAbelian.Cohom N g g'"
+
+[[entry]]
 tag = "finrank_H1_of_check"
 decl = "Custodes.Gluing.finrank_H1_of_check"
 module = "Custodes.Algebra.Gluing"
@@ -105,12 +113,12 @@ pp_sha256 = "ce72e373493c21de37cb31344730c8ed213d2300bec8f9939c04e9c54d143acc"
 statement = "∀ {K : Type u_1} [inst : Field K] [inst_1 : DecidableEq K] {n0 n1 n2 : ℕ} {d0 : Matrix (Fin n1) (Fin n0) K}\n  {d1 : Matrix (Fin n2) (Fin n1) K} {y c : Fin n1 → K},\n  Custodes.Gluing.checkObstruction d0 d1 y c = true → d1.mulVec c = 0 ∧ ¬∃ t, d0.mulVec t = c"
 
 [[entry]]
-tag = "octahedron_every_bundle_trivial"
-decl = "Custodes.NonAbelian.SphereExamples.octahedron_every_bundle_trivial"
+tag = "octahedron_simply_connected"
+decl = "Custodes.NonAbelian.SphereExamples.octahedron_simply_connected"
 module = "Custodes.Algebra.NonAbelianSphere"
-expr_hash = "944845595"
-pp_sha256 = "944cad3d238fe12ec199f4b7d5e9282a3d7e3ef0d8115d453d56476ee4568685"
-statement = "∀ (G : Type) [inst : Group G] (g : Fin 6 → Fin 6 → G),\n  Custodes.NonAbelian.IsCocycle Custodes.NonAbelian.SphereExamples.octahedron g →\n    Custodes.NonAbelian.IsTrivial Custodes.NonAbelian.SphereExamples.octahedron g"
+expr_hash = "85571855"
+pp_sha256 = "b72b9c1d9e839b50141dd1345e64782ab8408c55382dfee764ce0d58b1dc0e3b"
+statement = "Custodes.NonAbelian.checkSC Custodes.NonAbelian.SphereExamples.octahedron\n    Custodes.NonAbelian.SphereExamples.octahedron_cert =\n  true"
 
 [[entry]]
 tag = "path_glues"
@@ -177,6 +185,14 @@ pp_sha256 = "48382678533927369ddad4942acb214313682a3370b07966d6c38f61d3f58724"
 statement = "(Custodes.NonAbelian.Lie.holQ Custodes.NonAbelian.Lie.Examples.su2_g1 0\n        Custodes.NonAbelian.Lie.Examples.torus_xy).trace =\n    { re := -14 / 25, im := 0 } ∧\n  (Custodes.NonAbelian.Lie.holQ Custodes.NonAbelian.Lie.Examples.su2_g2 0\n        Custodes.NonAbelian.Lie.Examples.torus_xy).trace =\n    { re := 2, im := 0 }"
 
 [[entry]]
+tag = "su2_y_conj"
+decl = "Custodes.NonAbelian.Lie.Examples.su2_y_conj"
+module = "Custodes.Algebra.NonAbelianLieExamples"
+expr_hash = "313991681"
+pp_sha256 = "ce3a4250fa40adac64071b71c12cc0a32fa84dee36252d44e321b86c35aca3e9"
+statement = "∃ u,\n  u *\n        Custodes.NonAbelian.hol (Custodes.NonAbelian.Lie.liftC Custodes.NonAbelian.Lie.Examples.su2_g1) 0\n          Custodes.NonAbelian.Examples.torus_y *\n      u⁻¹ =\n    Custodes.NonAbelian.hol (Custodes.NonAbelian.Lie.liftC Custodes.NonAbelian.Lie.Examples.su2_g2) 0\n      Custodes.NonAbelian.Examples.torus_y"
+
+[[entry]]
 tag = "su3_inequiv"
 decl = "Custodes.NonAbelian.Lie.Examples.su3_inequiv"
 module = "Custodes.Algebra.NonAbelianLieExamples"
@@ -231,6 +247,14 @@ module = "Custodes.Algebra.Marginal"
 expr_hash = "3457420550"
 pp_sha256 = "9677fbe5ea3f3abe216e157502f964dba3c5dd5d26a3e8915ba49cd2b1019569"
 statement = "¬∃ q,\n    (∀ (j : Fin 8), 0 ≤ q j) ∧\n      (Custodes.Marginal.margMat 12 8 Custodes.Marginal.triCtx).mulVec q = Custodes.Marginal.tri_p"
+
+[[entry]]
+tag = "trivial_of_checkQ"
+decl = "Custodes.NonAbelian.Lie.trivial_of_checkQ"
+module = "Custodes.Algebra.NonAbelianLie"
+expr_hash = "1684315195"
+pp_sha256 = "dda8f5ba85e8360dcf0bf155db946050d7a2a85ae2ac57e4ae052befae1fc7e9"
+statement = "∀ {n m : ℕ} {N : Custodes.NonAbelian.Nerve m} {gq : Fin m → Fin m → Matrix (Fin n) (Fin n) Custodes.QI}\n  {hq : Fin m → Matrix (Fin n) (Fin n) Custodes.QI},\n  Custodes.NonAbelian.Lie.checkTrivialQ N gq hq = true →\n    Custodes.NonAbelian.IsTrivial N (Custodes.NonAbelian.Lie.liftC gq)"
 
 [[entry]]
 tag = "trivial_of_simplyConnected"

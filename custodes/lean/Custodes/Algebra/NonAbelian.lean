@@ -9,8 +9,8 @@ they differ by a gauge change `h i ∈ G` on the open sets: `g' i j = h i * g i 
 `H¹(cover; G)` is the set of classes. It is a pointed set, not a group and not a vector space:
 there is no rank and no dimension count, so the certificates of `Gluing.lean` do not apply.
 
-What survives is holonomy. Along an edge path the product of transition functions transforms by
-conjugation at its end points (`hol_gauge`); around a closed loop it is gauge invariant up to
+What survives is holonomy. Along an edge path from `a` to `b` the product of transition functions
+becomes `h a * hol * (h b)⁻¹` (`hol_gauge`); around a closed loop it is gauge invariant up to
 conjugacy. This gives three certificates, each a finite check:
 * `cohom_of_check`: an explicit gauge change `h` shows two cochains equivalent (or one trivial);
 * `not_trivial_of_hol`: a closed loop with holonomy `≠ 1` shows a cochain is not trivial;

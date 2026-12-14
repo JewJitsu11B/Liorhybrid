@@ -1,0 +1,13 @@
+# Target: physcheck, the Physlib (PhysLean) cross-check of the nonabelian gluing certificates.
+# A separate Lake project (it depends on Physlib, which the custodes library must not), so it is
+# excluded from the custodes target and gated here.
+name = "physcheck"
+root = "../physcheck"
+scan_exclude = [".lake", ".git"]
+gates = ["G1", "G2"]
+
+[lean]
+mode = "project"
+project = "."
+toolchain = "leanprover/lean4:v4.35.0"
+libs = [{ name = "PhysCheck", srcDir = "." }]

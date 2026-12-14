@@ -1,0 +1,20 @@
+# Cross-check: custodes' nonabelian gluing certificates restated in Physlib (PhysLean)'s
+# Standard Model gauge group. Separate project so the custodes library itself does not depend
+# on Physlib. Physlib pin: 8c87bdf (same Mathlib 56a0058 as custodes).
+name = "PhysCheck"
+defaultTargets = ["PhysCheck"]
+
+[[require]]
+name = "mathlib"
+path = "../lean/.lake/packages/mathlib"
+
+[[require]]
+name = "Custodes"
+path = "../lean"
+
+[[require]]
+name = "Physlib"
+path = "../../canonicalization/lean/.lake/packages/Physlib"
+
+[[lean_lib]]
+name = "PhysCheck"
