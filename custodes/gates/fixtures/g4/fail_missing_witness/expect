@@ -1,0 +1,3 @@
+fail
+my_add_pos has 3 binder(s) but no satisfiability witness
+theorem my_add_pos_sat : ∃ (a : ℕ) (b : ℕ), 0 < a

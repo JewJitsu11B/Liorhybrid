@@ -28,6 +28,9 @@ mpmath = "1.3.0"
 [papers]
 tex = ["canonicalization/*.tex", "docs/paper/*.tex"]
 registry = "../registry/liorhybrid.toml"   # relative to this file
+# Staged rollout of the satisfiability-witness check: missing `_sat` witnesses are reported, not
+# failed, until they are written. A wrong witness or a disallowed axiom still fails.
+vacuity = "warn"
 
 [pairing]
 # custodes' own Lean project must use the same Mathlib commit as the target

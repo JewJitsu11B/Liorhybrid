@@ -6,6 +6,15 @@ declaration and two fingerprints of its statement: the kernel Expr hash (catches
 pretty-printer hides, such as implicit arguments) and sha256 of the pretty-printed statement (for
 review). CI fails when a cited statement changes, disappears, becomes ambiguous, or is vacuous
 (conclusion `True`), unless the registry is updated in the same commit (`--seed`, then review the diff).
+
+Satisfiable hypotheses: a cited declaration with at least one binder must come with a witness that
+its hypotheses can be met, so that `∀ x, P x → Q x` with unsatisfiable `P` is not accepted. The
+resolver builds sat(d), the existential closure of d's binders (data/instance binders become `∃`,
+Prop binders become `∧`-conjuncts, a Prop binder that later binders depend on becomes `∃ h : P`; see
+resolve_body.lean), and the target must contain a constant named `<d>_sat` (same namespace as d,
+last component suffixed `_sat`) whose type is definitionally equal to sat(d) and whose axioms are
+within {propext, Classical.choice, Quot.sound}. Missing witness, wrong type or bad axioms -> FAIL;
+declarations without binders are exempt.
 """
 from __future__ import annotations
 
@@ -19,8 +28,8 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (CUSTODES, GATES, GateError, Report, glob_files, load_target,  # noqa: E402
-                    main_wrapper, run)
+from common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, glob_files,  # noqa: E402
+                    load_target, main_wrapper, run)
 
 TAG = re.compile(r"\\lean\{([^{}]+)\}(\$\\([a-zA-Z]+)\$)?")
 # A Greek letter typeset in math mode right after the tag is part of the name:
@@ -90,6 +99,33 @@ def pick(matches: list[dict]):
     return pool[0], ""
 
 
+def check_witness(rep: Report, tag: str, loc: str, m: dict, warn_missing: bool = False) -> None:
+    """Hypotheses must be jointly satisfiable. resolve_body.lean builds sat(d), the existential
+    closure of d's binders (data/instance binders -> ∃, Prop binders -> conjuncts), and checks the
+    witness `<d>_sat` against it with isDefEq. Declarations with no binders are exempt; propositions
+    with no hypothesis conjunct over Nonempty types are discharged by a kernel-checked term ("auto").
+    With `[papers] vacuity = "warn"` in the target, a MISSING witness is reported as a note instead of
+    a failure (a staged rollout); a wrong witness or a disallowed axiom always fails."""
+    st = m.get("witness_status")
+    if st is None:
+        raise GateError(f"resolver gave no witness status for {m['name']}")
+    if st in ("exempt", "auto"):
+        return
+    head = f"\\lean{{{tag}}} at {loc}: {m['name']} has {m['binders']} binder(s)"
+    if st == "missing":
+        (rep.note if warn_missing else rep.fail)(f"{head} but no satisfiability witness; add\n"
+                 f"        theorem {m['witness']} : {m['sat']}")
+    elif st == "type_mismatch":
+        rep.fail(f"{head}; witness {m['witness']} has the wrong type\n"
+                 f"        expected: {m['sat']}\n        found:    {m['witness_type']}")
+    elif st == "ok":
+        bad = sorted(set(m["witness_axioms"]) - ALLOWED_AXIOMS)
+        if bad:
+            rep.fail(f"{head}; witness {m['witness']} depends on disallowed axioms: {', '.join(bad)}")
+    else:
+        raise GateError(f"unknown witness status {st!r} for {m['name']}")
+
+
 def fingerprint(m: dict) -> dict:
     return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"],
             "pp_sha256": hashlib.sha256(m["pp"].encode()).hexdigest(), "statement": m["pp"]}
@@ -120,6 +156,9 @@ def gate() -> int:
     pcfg = t.cfg.get("papers")
     if not pcfg:
         raise GateError("target has no [papers] section")
+    vac_mode = pcfg.get("vacuity", "fail")
+    if vac_mode not in ("fail", "warn"):
+        raise GateError(f"[papers] vacuity must be \"fail\" or \"warn\", got {vac_mode!r}")
     papers = glob_files(t.root, pcfg["tex"])
     tags = paper_tags(t, papers)
     reg_path = t.rel_to_cfg(pcfg["registry"])
@@ -135,6 +174,7 @@ def gate() -> int:
             rep.fail(f"\\lean{{{tag}}} at {locs[0]}: {why}"); continue
         if m["vacuous"]:
             rep.fail(f"\\lean{{{tag}}} at {locs[0]}: cites a vacuous statement {m['name']} : {m['pp']}")
+        check_witness(rep, tag, locs[0], m, warn_missing=vac_mode == "warn")
         if not m["in_target"]:
             rep.note(f"\\lean{{{tag}}} resolves outside the target: {m['name']} ({m['module']})")
         current[tag] = fingerprint(m)

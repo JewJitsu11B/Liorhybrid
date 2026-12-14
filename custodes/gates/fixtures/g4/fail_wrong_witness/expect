@@ -1,0 +1,3 @@
+fail
+witness my_add_pos_sat has the wrong type
+expected: ∃ (a : ℕ) (b : ℕ), 0 < a

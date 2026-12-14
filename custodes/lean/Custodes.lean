@@ -18,3 +18,4 @@ import Custodes.Algebra.Hodge
 import Custodes.Algebra.Gluing
 import Custodes.Algebra.GluingExamples
 import Custodes.Finite.Monoid
+import Custodes.Witnesses

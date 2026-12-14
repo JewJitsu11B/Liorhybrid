@@ -2,17 +2,21 @@
 \usepackage[margin=0.7in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
+\usepackage{newunicodechar}
+\newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
 \setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
 \setlist{nosep,leftmargin=1.4em}
 \renewcommand{\arraystretch}{1.15}
 \newcommand{\sect}[1]{\par\vspace{5pt}{\large\bfseries #1}\par\vspace{1pt}}
 \newcommand{\code}[1]{\texttt{\small #1}}
+% \lean{name} cites a Lean declaration; gate G4 resolves and fingerprints every tag in this file.
+\newcommand{\lean}[1]{\texttt{\small\detokenize{#1}}}
 \begin{document}
 \pagestyle{empty}
 {\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
 {\itshape How a proof-carrying verification stack handles the local-to-global problem in Lean~4}\\[3pt]
-{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026}
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 2)}
 
 \sect{The question and the short answer}
 \emph{When continuous physical or topological constraints become discrete dependent types, how do you stop a global gluing obstruction from slipping past lemmas that are each checked locally?}
@@ -41,21 +45,22 @@ The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every
 G1 tokens & No \code{sorry}, \code{admit}, \code{native\_decide} or \code{unsafe} anywhere in the source.\\
 G2 axioms + coverage & A Lean metaprogram walks every declaration with \code{collectAxioms}: axioms $\subseteq$ \{\code{propext}, \code{Classical.choice}, \code{Quot.sound}\}; no \code{axiom}, \code{partial}, \code{implemented\_by}, \code{extern}. Every \code{.lean} file must be built, so no lemma sits in an unchecked orphan file.\\
 G3 replay & The exported environment is re-checked by two kernels independent of the one that elaborated it.\\
-G4 registry & Every \code{\textbackslash lean\{name\}} tag in the paper resolves to exactly one declaration, fingerprinted by kernel \code{Expr} hash and sha256 of the printed type. A changed, missing, ambiguous or trivially vacuous (conclusion \code{True}) cited statement fails CI unless re-reviewed in the same commit.\\\bottomrule
+G4 registry & Every \code{\textbackslash lean\{name\}} tag resolves to exactly one declaration, fingerprinted by kernel \code{Expr} hash and sha256 of the printed type. A changed, missing or ambiguous cited statement fails CI unless re-reviewed in the same commit.\\
+G4 satisfiability & For a cited \code{d :\ ∀ (x$_1$ :\ T$_1$) … , C}, the gate builds \code{sat(d)}: data binders become $\exists$, hypotheses become conjuncts, the conclusion is dropped. A theorem \code{d\_sat :\ sat(d)} must exist, match by \code{isDefEq}, and use only the three standard axioms. Hypothesis-free cases over inhabited types are discharged by a kernel-checked term.\\\bottomrule
 \end{tabularx}
 
-The registry turns ``the local pieces glue'' from a sentence into a cited declaration the kernel must check. If the obstruction class is nonzero, that declaration cannot be proved and the claim stays red. The gates do not decide whether the cited declaration really is the global claim (a reviewer reads the fingerprinted statement), nor whether its hypotheses are satisfiable: today's vacuity test catches only a conclusion of \code{True}. Requiring a checked witness that satisfies every hypothesis is the planned next step.
+The registry turns ``the local pieces glue'' from a sentence into a cited declaration the kernel must check. If the obstruction class is nonzero, that declaration cannot be proved and the claim stays red. The satisfiability check closes the vacuous case: \code{∀ n, n < 2 → 3 < n → n = 7} is provable, but \code{∃ n, n < 2 ∧ 3 < n} is not, so its citation is rejected; so is a theorem over \code{(x :\ Empty)}. What no gate decides is whether the cited declaration really is the paper's claim: a reviewer reads the fingerprinted statement.
 
 \sect{Making the obstruction computable}
 \begin{enumerate}
 \item \textbf{Discretize the cover.} The nerve of a finite good cover gives a finite cochain complex $C^0\to C^1\to C^2$ with integer or rational matrices; for a flat bundle, rational transition matrices enter the coboundaries.
-\item \textbf{Reduce $H^1$ to a rank.} Over $\mathbb{Q}$, $\dim H^1 = \dim\ker L_1$ for the Hodge Laplacian
-$L_1 = \partial_1^{\top}\partial_1 + \partial_2\,\partial_2^{\top}$, with $\ker L_1 = \ker\partial_1\cap\ker\partial_2^{\top}$.
-``The local sections glue'' becomes ``this matrix has nullity 0''.
-\item \textbf{Certify the rank exactly.} Python finds a witness; Lean only checks it. \code{checkNullity A N P Q R} verifies $AN=0$, $PN=I$, $R(AQ)=I$ and $k+r=n$ by \code{decide +kernel}; rank--nullity then gives $\dim\ker A = k$ exactly (\code{checkNullity\_sound}). No floating point, no tolerance.
+\item \textbf{State the gluing theorem.} With $\check H^1 := \ker\delta_1 \big/ \operatorname{range}\delta_0$ defined as a quotient in Lean, \lean{glue_iff_H1} proves: every cocycle (discrepancies consistent on all triple overlaps) is a coboundary (removable by local corrections) iff $\dim\check H^1 = 0$. \lean{finrank_H1_of_check} gives $\dim\check H^1 = \dim\ker\delta_1 - \operatorname{rank}\delta_0$ from certificates.
+\item \textbf{Certify the rank exactly.} Python finds a witness; Lean only checks it. \code{checkKer A N P Q R} verifies $AN=0$, $PN=I$, $R(AQ)=I$ and $k+r=n$ by \code{decide +kernel}; rank--nullity then gives $\dim\ker A = k$ and $\operatorname{rank}A = r$ exactly (\code{checkKer\_sound}). No floating point, no tolerance.
 \item \textbf{Replay independently.} G3 exports the environment and re-checks it with \code{leanchecker} and nanoda, a separate kernel in Rust. A SymPy script repeats each rank computation in exact arithmetic and prints PASS/FAIL counts.
 \end{enumerate}
-\textbf{Worked case} (\code{Custodes/Algebra/Hodge.lean}): a triangle of three edges. Hollow, the certificate gives $\dim\ker L_1 = 1$, spanned by the circulation $(1,-1,1)$: the cocycle that cannot be glued away. Filled with a 2-cell, it gives $0$, so every cocycle is a coboundary. A wrong range witness is rejected, also as a kernel-checked theorem. The same engine certifies determinants, inverses, solves and kernel vectors up to $n=128$; integer rows are checked one at a time, keeping the kernel near 5\,GB at $n=128$.
+\textbf{Worked cases} (open-star covers of triangulations, \code{GluingExamples.lean}): circle (3 sets, $\dim\check H^1 = 1$), disk (0), octahedral sphere (6 sets, 12 overlaps, 8 triple overlaps; 0), 7-vertex torus (7, 21, 14; 2). On the sphere every consistent discrepancy glues (\lean{sphere_glues}); on the torus an explicit cocycle provably cannot (\lean{torus_obstructed}), certified by a dual circulation $y$ with $y^{\top}\delta_0 = 0$, $y\cdot c \ne 0$ (\lean{obstructed_of_check}). Doubling one witness matrix makes each certificate fail, also as a kernel theorem. SymPy re-check: 1121 PASS, 0 FAIL.
+
+\textbf{Torsion} (\code{Smith.lean}): ranks over $\mathbb{Q}$ cannot see torsion, so integer cohomology uses a Smith normal form certificate, two-sided integer inverses $U,V$ with $UAV=\operatorname{diag}(d)$. \lean{checkSmith_sound} proves $\mathbb{Z}^m/\operatorname{range}A \cong \prod_i \mathbb{Z}/d_i \times \mathbb{Z}^{m-r}$. For ℝP$^2$ (two-triangle $\Delta$-complex), \lean{rp2_H2_torsion} gives $H^2(\mathbb{RP}^2;\mathbb{Z})\cong\mathbb{Z}/2$, invisible to every rational rank, and $H^1 = 0$ integrally. SymPy re-check: 2030 PASS, 0 FAIL.
 
 \sect{What is still trusted}
 A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
@@ -65,10 +70,10 @@ A certificate closes the gap only as far as its statement reaches. The remaining
 \toprule
 \textbf{Trusted item} & \textbf{Why it matters} & \textbf{How it can be discharged}\\\midrule
 Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology; nerve lemma; convergence of the discretization) is a separate theorem. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
-Discrete Hodge step & $\dim\ker L_1 = \dim H_1$ is finite-dimensional linear algebra but not yet a Lean theorem in this repo; the certified fact is the nullity of $L_1$. & Prove $\ker L_1 \cong \ker\partial_1/\operatorname{im}\partial_2$ over $\mathbb{Q}$. Routine; next on the list.\\
-Torsion & Ranks over $\mathbb{Q}$ cannot see torsion: $H^2(\mathbb{RP}^2;\mathbb{Z})=\mathbb{Z}/2$ is invisible to every rational rank, yet can obstruct a lift. & Certify over $\mathbb{Z}$ with a Smith normal form witness (unimodular $U,V$ with $UAV$ diagonal).\\
+Input data & A certificate checks the computation, not where its inputs came from. Numbers drawn from \code{randn} with a fixed seed certify perfectly. & Ledger the provenance; screen deposited values against known generator streams.\\
 Nonabelian gluing & Nonabelian $H^1$ (principal bundles, gauge transitions) is not a vector space; rank certificates do not apply directly. & Linearize where a theorem allows it, or certify a specific trivialization as a witness.\\
 Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement, so any later change forces fresh review.\\
+Uniqueness of $d$ & The Smith certificate fixes the group; it does not prove that any two certificates give the same $d$. & Not needed for the isomorphism; provable from the structure theorem.\\
 The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``two independent kernels both accept''.\\\bottomrule
 \end{tabularx}}
 
