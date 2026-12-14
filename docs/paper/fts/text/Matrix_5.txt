@@ -1,0 +1,1211 @@
+                    What in the Holγ Bloch Ball, Batman?!
+       Or, Field Theoretic Self-Attention: A Canonicalization of Born, Lorentz, and Killing
+                    Matrix edition written entirely in M2 (C), the complex 2 × 2 matrices
+           Companion to On Information Physics: From State Distinguishability to Causal Accumulation
+
+ What this edition is. The same content as the Clifford and Category editions, written in the complex
+ matrices M2 (C), with the Pauli matrices σj , σj σk + σk σj = 2δjk . M2 (C) ∼     = Cℓ(3, 0) as real algebras, and
+ every line below is the Clifford line read through the dictionary; the Category edition writes the same lines as
+ objects and arrows, and this edition is its coordinate presentation. The “Group class” notes say which group
+ each step commutes with; the Category edition’s “Category class” notes say the same thing as naturality and
+ universal properties. This version carries every item of the Category edition into matrix language, and the
+ Category edition carries every item of this one into categorical language, so every item is carried both ways.
+ Items new to the Matrix edition are marked [added]; claims that were false as printed in the previous Matrix
+ edition are marked [corrected], and for each the library holds the corrected statement and a Lean counterexample
+ to the printed one. Clifford generators appear in one row and one diagram only.
+
+
+Clifford edition                      Matrix edition                  Category edition
+Cℓ3 , grades 0–3 (dims 1, 3, 3, 1)    M2 (C), 8 real dimensions       object V of [BK, Set] with J 7→ GJU † ; underlying ob-
+                                                                      ject of RepR (S) under congruence q 7→ GqG†
+                                                                                       ∼
+I = σx σy σz , central, I 2 = −1      i1                              iso i· : Herm(2) −
+                                                                                       → iHerm(2) in RepR (S)
+reversion q̃ (flips grades 2, 3)      q†                              the dagger of FdHilb, an involutive identity-on-objects
+                                                                      contravariant functor
+                                                                                                               ∼
+Clifford conjugate q̄ (flips grades   adj q                           on Herm: musical iso ♭ : Herm(2) −       → Herm(2)∗
+1, 2)                                                                 of the Minkowski form, ⟨X, Y ⟩ = 21 tr(X adj Y )
+                                                                      [Lean cat_adj_contragredient,   flatEquiv,   cat_mink_symm,
+                                                                      cat_mink_self]
+⟨q⟩0 + ⟨q⟩3 ; scalar part ⟨q⟩0        1
+                                      2
+                                        tr q; 12 Re tr q              Born pairing with an observer u: ⟨X, u⟩, u ∈ H3 ; natural
+                                                                      only in the slice over H3
+norm q q̄ in the centre               det q, q adj q = (det q)1       natural transformation Herm(2) ⇒ R in [BS, Set]; lin-
+                                                                      early, Sym2 Herm → 1 in RepR (S)
+paravectors, grades 0 ⊕ 1             Herm(2)                         first biproduct summand of V ∼     = Herm ⊕ iHerm in
+                                                                      RepR (S)
+grades 3 ⊕ 2; bivectors               u(2); su(2)                     second summand iHerm(2)
+units Cℓ×       +
+        3 ; Spin (1, 3)               GL(2, C); SL(2, C)              units of the algebra; the group acting naturally on every
+                                                                      Lorentz-side object
+unitary elements; rotors; eIφ         U (2); SU (2); U (1)            gauge group (automorphisms of fibres of c); observer
+                                                                      stabilizer; holonomy target: the centre, target BU (1) of
+                                                                      holonomy
+closure J J˜                          JJ †                            coequalizer of the right U (2) action; in CPM, (id ⊗
+                                                                      ⊤) |J⟩⟩⟨⟨J|
+paravectors with ⟨q⟩0 > |⟨q⟩1 |,      Bloch ball P(Herm(2)+ )         P(Herm+ ) = (Herm+ \ 0)/R>0 , the closed Klein
+mod R>0                                                               model of H3 [Lean kleinEquiv, cat_kleinQ_bijective,
+                                                                      cat_null_ray_CP1]
+Cℓ(3, 0)                              M2 (C) ∼
+                                             = Cℓ(3, 0)               an object isomorphic to M2 (C) in the groupoid of
+                                                                      real algebras; two isomorphisms, I 7→ ±i, differing by
+                                                                      Gal(C/R) [Lean cat_iso_Ips, cat_second_iso]
+
+
+For z = x + iy ∈ C write Re z = x, Im z = y, |z|2 = z z̄. H = spanR {1, e1 , e2 , e3 } is the real subalgebra of
+quaternions; H3 (blackboard H with a 3) is hyperbolic 3-space. [sympy D1–D18]
+
+
+
+
+                                                                  1
+Definitions and symbols
+What and why. Every term the rows use is fixed here once, so that each row can be read on its own. Each is
+also defined again in the text where it first appears.
+• Carrier. The element J = a Za ea ∈ M2 (C) the law acts on: four complex channels, each mixing a decay
+                                P
+   branch and a phase branch.
+• Closure. The map c(J) = JJ † , from the carrier to the positive Hermitian matrices. Every readout is a function
+  of the closure.
+• Observer. A point u of H3 = {u ∈ Herm(2) : det u = 1, tr u > 0}, a unit future timelike vector. The rest
+  observer is u = 1.
+• Effect. A real-linear functional E : Herm(2) → R that is non-negative on the positive cone, written X 7→
+  tr(EX) with E Hermitian and positive. A detector is a family of effects summing to one observer.
+• Readouts. Born: X 7→ ⟨X, u⟩ (at u = 1, 21 tr X). Lorentz: det X. Killing: κ(A, A) on the generator slice.
+• Bloch ball. P(Herm(2)+ ) = (Herm(2)+ \ 0)/R>0 , the positive cone up to scale: the closed Klein model of H3 ,
+  with the pure states on its boundary.
+• Gauge group. The right U (2) action J 7→ JU , exactly what the closure cannot see.
+                          R
+                        i   A
+• Holonomy. The phase e γ a U (1) connection assigns to a path γ, multiplicative under concatenation of
+  paths.
+• Category-edition vocabulary. The Category column of the dictionary and the Category-class terms carried
+  into this edition use the following. S = SL(2, C), K = S × U (2). For a group G, BG is the one-object category
+  with arrows G; a G-space is a functor BG → Set (or → Top), an equivariant map is a natural transformation,
+  and [BG, Set] is the category of G-spaces. RepR (G) ⊂ [BG, VectR ] is finite-dimensional real representations.
+  For H ≤ G, ResG  H : [BG, Set] → [BH, Set] is restriction, and
+
+                                           [BG, Set] (G/H) ≃ [BH, Set]
+                                                     
+
+
+  (the slice over the homogeneous space G/H is the category of H-spaces). H3 = S/SU (2) is hyperbolic 3-
+  space, the space of unit future timelike vectors, the observers. FdHilb is the dagger compact category of
+  finite-dimensional Hilbert spaces; CPM(FdHilb) is Selinger’s completely-positive construction, with discard ⊤
+  (partial trace). V is M2 (C) as an object of [BK, Set], J 7→ GJU † .
+
+ Symbol              Meaning                                          Type                        First use
+ M2 (C)              complex 2 × 2 matrices                           real algebra, dim 8         title
+ σj                  Pauli matrices                                   elements of Herm(2)         intro
+ Herm(2), iHerm(2)   Hermitian, anti-Hermitian matrices               real vector spaces, dim 4   dictionary
+ H                   real quaternions spanR {1, ej }                  real subalgebra of M2 (C)   dictionary
+ S, K                S = SL(2, C); K = S × U (2) acting by            groups                      dictionary
+                     J 7→ GJU †
+ V                   the carrier space M2 (C) with J 7→ GJU †         object of [BK, Set]         dictionary
+ BG                  one-object category with arrows G                category                    dictionary
+ [BG, Set],          G-spaces (functors BG → Set or Top); arrows      categories                  dictionary
+ [BG, Top]           are equivariant maps
+ RepR (G)            finite-dimensional real representations of G     full subcategory of         dictionary
+                                                                      [BG, VectR ]
+ FdHilb              finite-dimensional Hilbert spaces, with dagger   dagger compact category     dictionary
+                     †
+ CPM(FdHilb)         completely-positive construction (Selinger)      category                    dictionary
+ ⊤                   discard (partial trace)                          arrow of CPM(FdHilb)        dictionary
+ ♭                   musical isomorphism X 7→ adj X of the            linear iso                  dictionary
+                     Minkowski form                                   Herm(2) → Herm(2)∗
+
+
+                                                          2
+Symbol            Meaning                                            Type                           First use
+     2    2
+Sym , Λ           symmetric and exterior square                      functors on representations    dictionary
+BU (1)            one-object category of U (1), target of            category                       dictionary
+                  holonomy
+Gal(C/R)          complex conjugation                                group of order 2               dictionary
+H3                observers, unit future timelike vectors            subset of Herm(2);             Definitions
+                                                                     SL(2, C)/SU (2)
+u                 an observer                                        point of H3                    Definitions
+ResG
+   H              restriction to H ≤ G                               functor                        Definitions
+                                                                     [BG, Set] → [BH, Set]
+[BG, Set]/(G/H)   slice over G/H, ≃ [BH, Set]; “slice over H3 ”      category                       Definitions
+                  fixes an observer
+Em                detector effect                                    positive functional on         Origin
+                                                                     Herm(2)
+M/x               slice of the causal poset (M, ≤) over x, that is   category (down-set)            Lift
+                  J − (x)
+J                 carrier, source current                            element of M2 (C)              Carrier
+ea                channel units, e0 = 1, ej = −iσj                   elements of M2 (C)             Carrier
+Za                channel amplitude                                  complex number                 Carrier
+Aa , Ba           decay and phase branch weights, Aa + Ba = 1        real numbers                   Carrier
+Ha , τE           channel cost; thermal width of the cost            real; positive real            Carrier
+                  channel
+Sa , ℏeff         channel action; phase scale                        real; positive real            Carrier
+α                 interpolation weight and fractional order          [0, 1) ∪ (1, 2]                CAL
+θ                 phase angle, θ = απ/2                              real number                    CAL
+k(τ ; x, x′ )     memory kernel                                      function of proper time        CAL
+Π                 slot coupling (bitensor transport)                 endomorphism of the fibre      CAL
+P                 spacetime and internal transport                   linear map between fibres      CAL
+Φa b              internal channel action                            matrix on channel index        CAL
+J − (x)           causal past of the event x                         down-set of the causal order   CAL
+c(J) = JJ †       closure                                            element of Herm(2)+            Born rule
+µ, ∆              product (J, K) 7→ JK; diagonal J 7→ (J, J)         bilinear map; map of sets      Born rule
+ϱ̂                normalized closure                                 point of P(Herm(2)+ ) = ∼ H3   Born rule
+                                                                                   3
+v                 Bloch vector                                       vector in R , |v| ≤ 1          Born rule
+X = t1 + x · σ    Hermitian matrix as spacetime vector               element of Herm(2)             Lorentz
+det, adj          determinant (Minkowski form); adjugate             quadratic form; linear map     Lorentz
+⟨X, Y ⟩           Minkowski pairing 12 tr(X adj Y )                  symmetric bilinear form        Lorentz
+dH3               hyperbolic distance                                non-negative real              Lorentz
+γ, η              Lorentz factor, rapidity, γ = cosh η               real numbers                   Lorentz
+H, A              Hermitian and anti-Hermitian parts                 real-linear projections        Lorentz; Killing
+                                                                     vectors of C2 ⊗ C2
+                  P
+|∪⟩, |J⟩⟩            k
+                       |k⟩|k⟩, unnormalized; (J ⊗ 1)|∪⟩                                             Entanglement
+p±                Schmidt weights                                    numbers in [0, 1]              Entanglement
+C                 concurrence                                        number in [0, 1]               Entanglement
+κ                 Killing form                                       symmetric bilinear form        Killing
+Nat(ResSU (2)     SU (2)-natural functions on Herm(2)                commutative ring               Killing
+Herm, R)
+A (one-form)      U (1) connection                                   real one-form                  Gauge
+P(X)              path category of X                                 category                       Gauge
+Π1 (X)            fundamental groupoid of X                          groupoid                       Gauge
+Φ                 flux through the tube                              real number                    Gauge
+holA              holonomy of A                                      element of U (1); functor      Gauge
+                                                                     P(X) → BU (1)
+w, χΦ             winding number; character m 7→ eimΦ                integer; hom. Z → U (1)        Gauge
+
+
+
+                                                        3
+ Symbol                  Meaning                                       Type                            First use
+ Ω                       loops that avoid the axis                     set of loops                    AB diagram
+ φ                       cliffordToM2, I 7→ i                          real-algebra iso                AB diagram
+                                                                      Cℓ(3, 0) → M2 (C)
+                                        0 1
+ ε                       spinor form    −1 0                           SL(2, C)-invariant bilinear     Lift; Bell
+                                                                       form
+ Iα                      fractional integral of order α                linear operator                 Necessity chain
+ Gint                    internal gauge group on the channel index     group (not yet fixed)           Necessity chain
+
+
+Prior work. Herm(2) with det as the Minkowski form is the matrix form of the algebra of physical space
+of W. E. Baylis (Electrodynamics: A Modern Geometric Approach, 1999); the spacetime version is D. Hestenes,
+Space-Time Algebra (1966). The closure JJ † has the form of the current ΨΨ† used there. Dagger compact
+categories, the CPM construction and discarding: Abramsky–Coecke (2004), Selinger (2007), Coecke–Kissinger
+(2017). Essential uniqueness of purification: Chiribella, D’Ariano and Perinotti (2010). Celestial sphere and
+Möbius action: Penrose and Rindler. Flat bundles as functors on the fundamental groupoid: standard.
+
+
+Origin
+What and why. The two definitions below are the only physical input; everything after them is kinematics built
+on them. They are stated first because Definition 1 decides what counts as a measurement: a real-valued linear
+function of the state. Which symmetry that function must respect turns out to matter, and the Group class note
+says where the definition holds and where it fails.
+CAL is not a theory of quantum gravity. It is an information-physics engine for non-Markovian reality, built to lift
+self-attention to a field-theoretic form from first principles of cognition, causality and intelligence. Its derivations
+of known physics are unit tests: a law of causal memory that cannot recover established physics has no business
+modeling minds or societies.
+Definition 1 (Information). Information := distinguishability of physical states.
+Remark 1 (Difference and observation). To distinguish physical states is to observe a difference between
+them. Change is a difference between states along an ordered evolution; thus change is temporally ordered
+distinguishability. Observation here denotes physical distinguishability, not a required conscious observer.
+Definition 2 (Causality). Causality := change in physical state, including its rate of change.
+Group class. Definition 1 is a separation condition: two states are distinct exactly when some effect, a real-
+linear functional Herm(2) → R, tells them apart. The functionals X 7→ tr(EX) with E ∈ Herm(2) are all
+of Herm(2)∗ , and they separate Herm(2) (tomographic completeness): R is a cogenerator for the states. The
+separation needs the functionals themselves, not only the SL(2, C)-invariant ones: the only linear functional on
+Herm(2) invariant under X 7→ GXG† for all G ∈ SL(2, C) is zero, and it separates nothing. [corrected] [Lean
+cat_def1_separates, cat_def1_invariant_zero, cat_def1_printed_false]
+
+
+
+
+Motivation: nonlinear dynamics from linear kinematics
+What and why. This section asks which maps from the carrier to the Hermitian slice are allowed before any law
+of motion is chosen. The answer fixes the closure: no linear map survives the symmetry, and exactly one quadratic
+map does, up to scale. The closure JJ † is therefore forced, not chosen, and every Born, Lorentz and Killing row
+below is a readout of it.
+The kinematics is linear: one carrier, with linear group actions. The Born rule, the Lorentz signature and the
+Killing form are obtained below kinematically, as quadratic readouts of the carrier and its closure, fixed before any
+equation of motion is written.
+Group class. Let K = SL(2, C) × U (2) act on M2 (C) by J 7→ GJU † and on Herm(2) by X 7→ GXG† (with U
+
+
+                                                                  4
+acting trivially). The real-linear maps M2 (C) → Herm(2) that commute with this action are only the zero map;
+the real quadratic maps that commute with it are the multiples of c(J) = JJ † . The first is Schur’s lemma: under
+left multiplication by SL(2, C), M2 (C) is two copies of the spinor ( 12 , 0), while Herm(2) is the vector ( 12 , 12 ), distinct
+irreducibles. The squaring is forced. In RepR (K), with V = M2 (C):
+                 HomRepR (K) (V, Herm) = 0,           HomRepR (K) (Sym2R V, Herm) = R · c,           c(J) = JJ † .
+[Lean   cat_hom_V_herm_zero,   cat_sym2_hom_herm,   cat_sym2_closure_equivariant,   cat_hom_left_herm_zero,   cat_left_not_iso_herm,
+cat_herm_irreducible] [sympy N1–N3]
+
+CAL as printed is linear in J; its dynamics become nonlinear only where the closure re-enters the law as the
+context-dependent current, the self in self-attention, and where it enters (J, k or Π) is deferred. Admissible
+dynamics must respect the positive cone, the signature of the Hermitian slice and the invariant forms, so the
+kinematics is fixed first.
+
+
+The lift from standard self-attention [added]
+What and why. The title promises a field-theoretic form of self-attention. This section gives the dictionary from
+the standard mechanism to CAL term by term, and then what the standard mechanism gives up by scoring with
+a dot product on a flat, positive-definite space instead of with the matrix product on a curved bundle.
+Standard self-attention on tokens xi ∈ Rd is
+                                       X                               
+                                  yi =     softmaxj √1d ⟨WQ xi , WK xj ⟩ WV xj .
+                                              j≤i
+
+
+
+ Standard attention                         Lifted (CAL)
+ token index i; causal mask j ≤ i           event x; causal past J − (x), the events below x in the causal order (the slice M/x
+                                            of the causal poset)
+ sum over j with softmax weights            integral over J − (x) with memory kernel k(τ ; x, x′ ); α weighs the present source
+                                            against the memory
+ positional encoding; RoPE,                 transport P (x, x′ ), a connection; RoPE is the case of a flat abelian connection
+ ⟨Ri q, Rj k⟩ = ⟨q, Rj−i k⟩                 on a line
+ value vj ∈ Rd                              carrier J(x′ ) ∈ M2 (C) ∼= Cℓ(3, 0), carried to x by P
+ score ⟨q, k⟩ ∈ R                           the closure JJ † : the whole product, a Hermitian matrix, not only its scalar part
+ “self”                                     the closure re-entering the law as the context-dependent current
+
+What a dot product keeps. At one observer u = 1 the Born readout 21 tr is a Euclidean pairing. Scaled
+dot-product attention is therefore this paper’s structure with five restrictions: one observer fixed, real entries (so
+the transpose can stand in for the adjoint), the scalar part of the product kept, transport flat, weights real and
+convex. Each restriction removes something the rows below use.
+• The transpose, promoted to the adjoint. Attention scores with QK T . Over R the transpose is the ad-
+  joint, so nothing distinguishes them; over C they part, and the closure must use J † = J¯T . With the plain
+  transpose: (i) tr(JJ T ) is not a norm, since it vanishes on nonzero J, while tr(JJ † ) = 0 only at J = 0;
+  (ii) JJ T need not be Hermitian, so it leaves the Hermitian slice and with it the Minkowski vectors: under
+  X 7→ GXGT the symmetric matrices carry Sym2 C2 = (1, 0), a complex three-dimensional representation
+  with no real signature, not the four-vector ( 21 , 12 ); (iii) the phase is no longer gauge: eiθ J gives e2iθ JJ T ,
+  while c(eiθ J) = c(J), so the U (1) the Aharonov–Bohm rows rely on would be visible locally; (iv) the trans-
+  pose does not commute with a unitary change of basis, (U JU † )T ̸= U J T U † in general, and needs a cho-
+  sen real structure, while † needs none (it is the dagger of FdHilb). The transpose has one invariant form:
+  taken against the SL(2, C)-invariant spinor form ε it is the adjugate, εJ T ε−1 = adj J, Clifford conjugation,
+  which gives the Minkowski form. So the real transpose splits in two on complexification: † for the clo-
+  sure (Born) and adj for the form (Lorentz). [Lean trace_mul_transpose_not_definite, trace_mul_conjTranspose_eq_zero_iff,
+   transpose_closure_not_hermitian, transpose_closure_sees_phase, conjTranspose_closure_phase_blind, transpose_not_unitary_natural,
+   conjTranspose_unitary_natural, eps_transpose_eq_adjugate]; the identification of Sym C as (1, 0) is standard.
+                                                                                         2 2
+
+
+
+                                                                 5
+• The rest of the product. JK † has eight real components; the score keeps one, Re tr JK † . For two vectors
+  ab = a · b + a ∧ b, and the wedge, the plane of the pair and the sense of turning from one to the other, is dropped:
+  every k obtained by rotating about q scores the same.
+• The weight. Normalized (cosine) attention divides√out R>0 ; that is the map ϱ̂, which keeps the point of the
+  Bloch ball and forgets tr, the Born weight. Plain 1/ d scaling keeps it.
+• The signature. A positive-definite score has no null cone. Here det on Herm(2) has signature (1, 3); its null
+  cone is the pure states, ∂H3 , and purity is a hyperbolic distance from the observer. Causality then has to be
+  imposed by an external mask rather than read from the form. The Lorentz form is not the Clifford metric of
+  Cℓ(3, 0), which is Euclidean: it is the determinant, the reduced norm, a property of the product.
+• Boosts, hence the observer. The symmetry of a Euclidean dot product is the compact O(d); the carrier’s is
+  the non-compact SL(2, C). Only with boosts does the frame-dependent readout (⟨X, u⟩, invariant under SU (2))
+  separate from the invariant one (det, invariant under SL(2, C)). The real Killing form has signature (3, 3); a
+  compact model keeps only the definite rotation part.
+• Phase and interference. A real score has no central unit squaring to −1, so a U (1) phase has nowhere to
+  sit; here it is i1 (Clifford: I). Softmax weights add as probabilities, never as amplitudes, so the cross term
+  2 Re e−i∆ tr J1 J2† of the two-path row cannot occur.
+                     
+
+• Curvature and holonomy. Transport around a loop returns a vector changed by the holonomy,
+                                                                                        H and that
+                                                                                              R
+                                                                                                                                             i     A      i   F
+   holonomy has two sources. Around a contractible loop it is curvature: for an abelian connection e γ = e Σ
+   over any surface Σ the loop bounds, and for a non-abelian one a small loop gives 1 + 2i Fµν δσ µν to first order in
+   the enclosed area δσ µν . Around a non-contractible loop a flat connection can still have holonomy, fixed by the
+   loop’s class in π1 : that is Aharonov–Bohm, F = 0 on every path and a phase all the same. RoPE has neither:
+   positions form a line, which is simply connected, and the connection is flat, so every loop has trivial holonomy
+   and the encoding depends on positions only through j − i. A curved bundle makes the comparison of a past
+   state with the present depend on the route as well as the endpoints; a dot product of fixed embeddings cannot.
+• Where the nonlinearity comes from. In attention the softmax supplies it by choice. Here it is forced: no
+  equivariant linear map M2 (C) → Herm(2) exists and exactly one quadratic one does, the closure.
+• The correlation bound. Real, copyable scalar scores mixed convexly compose cartesianly, and bound CHSH
+  by 2; the spinor
+               √ form ε and its dual, the cap and cup of the compact structure, which the closure of two carriers
+  uses, reach 2 2.
+In short, dot-product attention is the scalar part of the product, read by one fixed observer, transported flatly
+along a line, mixed with real weights. [Lean cat_hom_V_herm_zero, cat_sym2_hom_herm, cat_rhohat_dilation, cat_null_ray_CP1,
+cat_concU_sech,    cat_born_natural,         cat_H3_stabilizer,        cat_lorentz_surjective,       cat_killingForm_real_signature_all,         born_two_paths,
+relative_phase, hol, cat_hol_iso_iff, flux_tube_general, cat_flux_hol_factors, chsh_local, chsh_tsirelson_attained]; the RoPE iden-
+tity is standard; curvature as the holonomy of contractible loops (Stokes, Ambrose–Singer) is cited, not machine-
+checked.
+
+
+The Causal Accumulation Law (On Information Physics, Eq. 61)
+What and why. This is the law whose kinematics the paper checks. Each factor of the integrand is named, so
+that later rows can say which factor they test. Lean checks the causal order, the causal past, holonomy and gauge
+change; reading the integral as a weighted sum over the causal past is a reading, not a theorem, and is marked as
+such.
+
+                                                      Z
+            ρσ (x) = α J         ρσ (x) −(1 − α)                k(τ ; x, x′ ) Πµν     (x, x′ )
+      µνa                  µνa                                                     γδ
+  T
+                    |       {z       }                J − (x)   | {z } | ρσ|ζβ    {z        }
+                    present source                              history kernel           slot coupling
+                                                                          γ′                 ′                                     ′   ′ ′
+                                  × P ζ ′ (x, x ) P β ′ (x, x ) Pγ (x, x ) Pδ δ (x, x′ ) × Φa b (x) P b c′ (x, x′ ) J ζ β c γ ′ δ′ (x′ ) d4 x′ .
+                                         ζ        ′       β        ′                 ′
+                                    |                        {z                       }    |        {z           }
+                                               spacetime transport of the past to x                      internal channel action
+
+
+
+                                                                                 6
+Group class. Read factor by factor (a reading; the dynamics are deferred):
+• the causal order ≤ on events is a partial order, and J − (x) = {x′ ≤ x} is the set of events below x: the causal
+  attention mask is restriction to that set; as a poset the causal order is a category, and J − (x) is its slice M/x;
+• spacetime transport P and internal transport P b c′ assign a linear map to each path, multiplicatively under
+  concatenation; they depend only on the endpoints exactly when the connection is flat; as functors from the path
+  category they factor through the poset only for a flat connection, otherwise through the path groupoid. On
+  forward-directed causal paths no nonempty path closes, so “every loop has trivial holonomy” holds for every
+  connection and says nothing; flatness there means that parallel causal paths agree. Path dependence shows up
+  as two forward routes with the same endpoints, and the interference phase hol(γ1 ) hol(γ2 )−1 is formed in the
+  group U (1), not by running a path backwards [added] [Lean causal_loop_eq_nil, causal_loops_trivial, cat_factors_thin_iff,
+  cat_hol_thin_imp_loops, cat_hol_loops_not_imp_thin];
+
+• the memory term is the k-weighted integral of x′ 7→ (Π ◦ P )(x, x′ )J(x′ ) over J − (x), a weighted sum (a weighted
+  colimit in the linear (integral) sense), landing in the fibre at x;
+• the present source αJ(x) and the memory term are two vectors in the same fibre, added there.
+[Lean Event (its PartialOrder), causalPastEquivOver, hol, gaugeIso, cat_hol_iso_iff]; the weighted-sum reading is a reading.
+
+One α. α = 2θ/π ∈ [0, 1)∪(1, 2], with θ the phase angle; α = 1 is excluded, and Schrödinger’s equation emerges as
+α → 1− . The interpolation weight (α and −(1 − α)) and the order of the accumulation integral are one parameter:
+there is no second weight.
+
+
+Carrier
+What and why. This fixes the object everything acts on: four complex channels, each mixing a decay branch
+and a phase branch. Because the channel units are orthonormal, 21 tr(JJ † ) is the sum of the channel weights; the
+Born and purity rows read exactly this sum.
+                        3
+                        X
+                   J=          Za ea ∈ M2 (C),     Za = Aa e−Ha /τE + Ba eiSa /ℏeff ∈ C,      Aa + Ba = 1.
+                        a=0
+
+Channels and multiplication
+a   ea               lies in     e†a   Hermitian axis     under SU (2)                   ·   1   e1      e2    e3
+0   1                R1          e0    1 (time)           singlet 1                     1    1   e1      e2    e3
+1   −iσx = σz σy     su(2)       −e1   ie1 = σx           adjoint 3                     e1 e1    −1      e3   −e2
+2   −iσy = σx σz     su(2)       −e2   ie2 = σy           adjoint 3                     e2 e2 −e3        −1    e1
+3   −iσz = σy σx     su(2)       −e3   ie3 = σz           adjoint 3                     e3 e3    e2     −e1    −1
+                                                                                  Row times column: ej ek = −δjk + ϵjkl el .
+Group class. The channel units are the identity and the three anti-Hermitian traceless units; the coefficients Za
+are complex, so J fills all of M2 (C). The units are an orthonormal basis for 12PRe tr(JK † ), so M2 (C) ∼ = C4 as a
+Hilbert space and the channels are an orthogonal decomposition: 2 tr(JJ ) = a |Za | is the squared norm, and
+                                                                   1      †              2
+
+the channels add in quadrature and multiply as quaternions.
+                                                         P Under SU (2) conjugation the index splits 1 ⊕ 3 (e0
+singlet, ej adjoint). The complex bilinear form det J = a Za2 is the reduced norm of the C-algebra M2 (C) and
+fixes purity (pure exactly when it vanishes). Multiplication by i, iej = σj , carries the three su(2) channels onto
+the spatial axes of the Hermitian slice, with e0 as time; it is the isomorphism i· : iHerm(2) → Herm(2). Each
+channel carries its own decay weight Aa e−Ha /τE and phase weight Ba eiSa /ℏeff ; the phase is a U (1) rotation. [Lean
+e1_e2, trace_carrier_mul_conjTranspose, det_carrier] [sympy Q1, B1, B2, D7, D8]
+
+
+
+
+Born rule (α = 2, k = δ(τ − τ0 ), P → 1)                                                    Born rule paper, Thm. 6.1
+
+What and why. In the simplest limit of the law, the closure, the normalization and the probabilities are derived
+one display at a time. Each display forces one Born postulate (non-negativity, normalization, additivity), and its
+
+
+                                                                 7
+Group class note names the property that does the forcing: invariance under the gauge group, division by scale,
+pairing with an observer. None of the three postulates is assumed.
+
+                                                     T α=2, δ = 2J(x) + J(x′ )
+
+Group class. Linear in J, so it stays in the carrier M2 (C) = M2 (C)P+ ⊕ M2 (C)P− , P± = 21 (1 ± σz ): the two
+columns, each a copy of the spinor ( 12 , 0) under left multiplication by SL(2, C). With P → 1 the transport is the
+identity. It is a morphism V ⊕ V → V in RepR (K). [Lean cal_alpha_two] [sympy B0, D16]
+The source term alone tells us nothing physical; what is read is its closure. The first display builds it, the next
+two turn it into a probability.
+
+                               c : M2 (C) −→ Herm(2)+ ,            c(J) = JJ † = µ ◦ (id × †) ◦ ∆(J)
+
+                                    (forces Born postulate; non-negativity from the signature)
+Group class. Invariant under right multiplication by U (2), J 7→ JU ; covariant under left GL(2, C) by congruence,
+c(GJ) = G c(J) G† for every G. Universal property: every function of J invariant under J 7→ JU is a function of
+JJ † , in a unique way, and continuously if the function is continuous: the closure identifies M2 (C)/U (2) with the
+positive cone, as sets and as spaces. [added] That is, the right U (2) action has c as its coequalizer in [BS, Top]:
+                                                         act      c
+                                             U (2) × V ⇒ V −→ Herm+ ∼
+                                                                    = V /U (2),
+                                                          pr
+
+and every U (2)-invariant arrow out of V factors uniquely through c. The closure is Hermitian, so it is t1 + x · σ;
+its image is the positive cone t ≥ |x|. Over the interior, GL(2, C)/U (2), c is a principal U (2)-bundle, trivial-
+ized by polar decomposition GL(2, C) ∼         = PosDef × U (2) [added] [Lean polarHomeomorph, cat_polar_fst, cat_polar_decomp,
+cat_polar_equivariant, cat_closure_onto_posDef]; the boundary is rank one.      The nonlinearity is all in the diagonal
+J 7→ (J, J † ) (the cartesian diagonal ∆ of Set, which Vect does not have) followed by a bilinear product; linearly,
+c is the quadratic map of the Motivation. That c(K) = c(J) implies K = JU holds for every J, rank one in-
+cluded, by polar decomposition. [added] [Lean born_right_unitary, born_left_congruence, born_posSemidef, cat_closure_universal,
+cat_closure_isCoequalizer,     cat_closure_isCoequalizer_top,    cat_closure_natural,    cat_closure_range,    cat_right_action_free_U2,
+cat_orbit_homeomorph, cat_closure_fibre] [sympy B3–B7, D3, D9]
+
+The closure still carries an overall size. Dividing it out leaves a point of the Bloch ball, which is where the
+hyperbolic geometry enters.
+                                                                                    JJ †
+                             ϱ̂ : Herm(2)+ \ 0 −→ P(Herm(2)+ ),            ϱ̂ =             = 12 (1 + v · σ)
+                                                                                  tr(JJ † )
+
+                                                        (forces normalization)
+Group class. Division by the dilations R>0 , which commute with congruence, so ϱ̂ commutes with SL(2, C) (a
+quotient in [BS, Top]). The Bloch vector v is the traceless Hermitian part. The target P(Herm(2)+ ) is the closed
+Klein model of H3 : interior points are mixed states, the boundary P(null cone) ∼               = CP1 is the pure states, and
+                                                                     ∼
+SL(2, C) acts by hyperbolic isometries through P SL(2, C) = SO (1, 3). [added] [Lean cat_klein_H3, cat_kleinQ_bijective,
+                                                                            +
+
+kleinEquiv, cat_rhohat_dilation, cat_null_ray_CP1, cat_dH_invariant, cat_lorentz_surjective] The picture of the Bloch ball as the
+Euclidean unit ball |v| ≤ 1 centred at 12 1 requires an observer: it holds for the rest observer u = 1 (the slice over
+H3 , after ResSSU (2) ), where SU (2) acts on v as SO(3) rotations, v · σ 7→ R(v · σ)R† (singlet 1⊕ adjoint 3), and
+boosts do not preserve the trace. [Lean su2_acts_by_rotation, boost_changes_trace] [sympy L16, L17, D11]
+At α = 2 the phase is a half turn, and the phase branch enters each channel with a sign.
+                                                                              
+                                Za = Aa e−Ha /τE − Ba eiSa /ℏeff    θ = απ
+                                                                         2 = π
+
+Group class. eiθ is a character of U (1) = {eiφ }; at θ = π it restricts to the sign character of Z2 = {±1}. In
+the Category edition’s terms, eiθ is a functor BU (1) → BU (1) that is the identity, restricted at θ = π along
+BZ2 → BU (1). [Lean half_turn, sign_character]
+                                                 X                             2
+                                     2 tr(JJ ) =
+                                             †
+                                     1
+                                                   Aa e−Ha /τE − Ba eiSa /ℏeff
+                                                          a
+
+
+                                                                      8
+Group class. 12 Re tr(JK † ) is the Euclidean (Hilbert–Schmidt) inner product on the eight real dimensions of
+M2 (C), invariant under J 7→ U JV † for unitary U, V , that is, a natural transformation V × V ⇒ R for U (2) × U (2).
+On the index Pa, two elements of SUP (2), J 7→ pJq † , act by real rotations through (SU (2) × SU (2))/Z2 ∼
+                                                                                                          = SO(4),
+keeping both a |Za | and det J = a Za2 . [Lean hs_invariant, so4Equiv, sumSq_left] [sympy B1, B8–B12, D8]
+                     2
+
+Last, the probabilities: a detector is a family of effects summing to one observer, and the weights are its pairings
+with the closure.
+                                                 tr(Em JJ † )    tr(Em JJ † )
+                                         pm = P                =
+                                                  n tr(En JJ )     tr(JJ † )
+                                                             †
+
+                                                         (forces additivity)
+Group class. Effects Em are real-linear functionals on Herm(2) that are non-negative on the positive cone,
+written as Hermitian matrices in the positive cone. [corrected] The pairing tr(Eϱ) of Herm(2) with its dual (the
+evaluation, or counit, ev : Herm(2)
+                                  P ⊗ Herm(2) → 1 in RepR (S)) is invariant under ϱ 7→ GϱG , E 7→ G EG
+                                     ∗                                                                †          −†     −1
+
+(contragredient). The condition n En = 1 names one vector of the dual, that is, one observer, and survives only
+for G in that observer’s stabilizer: at u = 1, the unitary G. So the pm are invariant under U (2) and not under
+boosts: they are natural only in the slice over H3 . [Lean born_kinematic, born_additive, povm_pairing, cat_effect_pairing,
+cat_effect_sum_iff_unitary, cat_born_natural] [sympy B13, B14, D5]
+
+
+
+
+Lorentz signature                                                                          Born rule paper, Lemma 4.2
+
+What and why. The same Hermitian slice that carries the Born weight also carries the Minkowski form, det.
+This section shows that both come from one projection H, and separates them: the Lorentz readout is invariant
+under all of SL(2, C), while the Born readout needs an observer u ∈ H3 . That difference is why purity depends
+on the frame and the signature does not.
+                                                                H
+                            H(q) = 12 (q + q † ),     M2 (C) −−→ Herm(2) = spanR {1, σx , σy , σz }
+
+Group class. Under congruence M2 (C) = Herm(2) ⊕ iHerm(2) is two copies of the real ( 21 , 12 ), a biproduct in
+RepR (S); H is the projector onto the first, idempotent and commuting with q 7→ GqG† , so an SL(2, C) intertwiner.
+[Lean H_idem, H_intertwines, exists_herm, A_eq_I_smul_H] [sympy L1–L3, L5, L6, D6]
+
+The Hermitian slice is four real dimensions, and its coordinates are a time and a space part.
+
+                                        X = t1 + x · σ,         x · σ = xσx + yσy + zσz
+
+Group class. A Hermitian matrix is a spacetime vector: the real vector representation ( 21 , 12 ), X 7→ GXG† . The
+kernel of SL(2, C) → GL(Herm(2)) is {±1}, and the image is all of SO+ (1, 3), so SO+ (1, 3) ∼       = SL(2, C)/Z2 ,
+that is, the functor BS → BGL(Herm(2)) factors through B(S/Z2 ) ∼        = BSO+ (1, 3) (onto: a Lean theo-
+rem, through PhysLean’s map, shown to be this congruence). [added] [Lean spinor_kernel, cat_lorentz_surjective,
+cat_physlib_map_is_congruence, spinorQuotientEquiv] [sympy L6, L9]
+
+The determinant of this matrix is the Minkowski interval; nothing beyond the algebra is needed to get the signature.
+
+(det X)1 = X adj X = (t + x · σ)(t − x · σ),              det X = t2 − x2 − y 2 − z 2 = ⟨X, X⟩,       ⟨X, Y ⟩ = 21 tr(X adj Y )
+
+Group class. det(GXG† ) = | det G|2 det X: invariant for SL(2, C), a conformal factor for GL(2, C). So det
+is a natural transformation Herm(2) ⇒ R in [BS, Set] (R trivial), and for GL(2, C) it is natural into the one-
+dimensional representation R| det |2 . The adjugate transforms contragrediently, adj(GXG† ) = G−† (adj X)G−1
+for G ∈ SL(2, C), so X 7→ adj X is the isomorphism ♭ of Herm(2) with its dual given by the Minkowski
+form, and ⟨X, Y ⟩ = 12 tr(X adj Y ) is that form, symmetric and non-degenerate. [added] [Lean cat_adj_contragredient,
+cat_mink_invariant, flatEquiv, cat_mink_symm, cat_mink_self, cat_mink_nondegenerate] Isometry group SO (1, 3). [Lean det_herm,
+                                                                                                      +
+
+det_congruence] [sympy L7, L8, D4, D9, D10]
+
+                                 Pauli matrices 7−→ generators σj :            M2 (C) ∼
+                                                                                      = Cℓ(3, 0)
+
+Group class. The one row with Clifford generators: an isomorphism of real algebras (in the groupoid of real
+algebras), dimension 8, carrying q † to reversion, the adjugate to Clifford conjugation, det to the norm and Re tr to
+
+
+                                                                     9
+twice the scalar part. There are two such isomorphisms, I 7→ i and I 7→ −i, differing by complex conjugation, the
+generator of Gal(C/R); see the remark on invariance below. [added] In quaternion notation, h = i1 and hi = σx .
+[Lean cliffordToM2_injective, cliffordToM2_surjective, paravector_norm, cat_iso_Ips, cat_second_iso, cat_mink_clifford] [sympy L10–
+L12, D2–D5]
+
+Putting Born and Lorentz together: purity of the normalized state is a distance in H3 , measured from the observer.
+
+                           ϱ̂ = 12 (1 + v · σ) :      tr ϱ̂2 = 1 − 2 det ϱ̂ = 21 (1 + v 2 ),      v = x/t
+
+Group class. Purity, by squaring 21 (1 + v · σ) with (v · σ)2 = v 2 1. In the Klein model: let [X] be the state’s
+                                             √
+point and u ∈ H3 the observer. With X̂ = X/ det X,
+                                                                                                  1
+                 cosh dH3 ([X], u) = ⟨X̂, u⟩ = γ,         |v| = tanh dH3 ,        1 − tr ϱ̂2 =        = 12 sech2 dH3 .
+                                                                                                 2γ 2
+[added] [Lean cat_cosh_dH, cat_purity_gamma, cat_purity_tanh, cat_purity_sech, cat_mink_H3_eq_one_iff] Purity is a function of two
+points, state and observer; dH3 is invariant on pairs under all of SL(2, C). [Lean cat_dH_invariant] Fixing the observer
+at u = 1 (ResSU (2) ), where 12 tr X = t is a time component, gives the statement: purity is SU (2)-invariant and
+boost-dependent. The Bloch radius is the velocity of the closure four-vector. Only the stratum, interior (time-
+like, mixed) or boundary (null, pure), is SL(2, C)-invariant without an observer; the time axis v = 0, ϱ̂ = 21 1,
+is the state coinciding with the observer, d = 0; the cone apex is zero. [Lean purity_unit_trace, purity_velocity,
+purity_boost_dependent]; for every observer: [Lean cat_obs_frame_exists, cat_obs_purity, cat_obs_vel_indep, cat_born_stab_iff,
+cat_observers_disagree, cat_observers_agree_stratum, cat_cone_congr_iff, cat_boundary_congr, cat_null_ray_transitive] [sympy L13–L15,
+D11]
+
+
+                                  Born weight ≡ signature selector: one projection H
+
+Group class. One intertwiner H and two functions of its image: ⟨−, u⟩ ◦ H (Born, invariant under the stabilizer
+of u, at u = 1 the trace and U (2); natural in the slice over H3 ) and det ◦ H (Lorentz, invariant under SL(2, C)).
+[Lean cat_born_natural, cat_born_not_natural_state, cat_mink_invariant]
+
+
+
+
+Purity from the channels
+What and why. This section writes the purity v directly in terms of the channel amplitudes Za . It connects
+the geometric reading (distance from the observer in H3 ) to the carrier’s parameters, and shows which branch can
+reach a pure state: only the phase branch does.
+                                                  P 22                         2
+                                   | det J|2                   4 a<b Im Za Z̄b
+                                                                P
+                                                    a Za
+                             v =1−
+                              2
+                                             =1− P         =
+                                           † 2            2 2              2 2
+                                   2 tr JJ
+                                   1
+                                                                  P         
+                                                   a |Za |          a |Za |
+
+Group class. det is multiplicative (a monoidal natural transformation       for matrix multiplication)      and det J † =
+det J, so det c(J) = | det J| ; then the purity row with 2 tr(JJ ) = a |Za | , det J = a Za , and |w|2 − Re(w2 ) =
+                             2                           1      †            2
+                                                                    P                    P 2
+2(Im w)2 . Invariant under the two-sided SO(4) action on the channel index and a global phase Za 7→ eiφ Za , and
+homogeneous of degree 0, so it depends only on the point of the Bloch ball (it factors through P): v measures only
+the relative phase misalignment of the four channels. [Lean purity_channels, vsq_lagrange, vsq_rotation] [sympy P1–P3, P6,
+D8]
+
+Two limits show where in the ball the channels can put the state. With no phase branch the state sits at the
+observer;
+                                                                     X 
+          Aa = 1 : Za = e−Ha /τE ∈ R ⇒ J ∈ H,       JJ † = J adj J =     Za2 1,    ϱ̂ = 12 1, v = 0
+                                                                                         a
+
+Group class. Real Za put J in the real quaternions, where the conjugate transpose and the adjugate coincide, so
+the closure equals the determinant and lands on the ray of the observer u = 1: the state’s point is the observer’s
+
+
+                                                                 10
+point, dH3 = 0. The Boltzmann branch alone gives the maximally mixed closure, for every choice of Ha . [Lean
+born_real_channels, vsq_real, cat_real_channels_observer, cat_real_channels_dagger_adj] [sympy P4, D15]
+
+with no decay branch it can reach the boundary, the pure states.
+                                                                                        X
+                      τE → 0 (Ha > 0) :        Za → Ba eiSa /ℏeff ,       v = 1 ⇐⇒           Ba2 e2iSa /ℏeff = 0
+                                                                                         a
+
+
+       P 2 Only the phase branch reaches the boundary ∂H = CP , the light cone. Purity is a phase condition:
+                                                             3      1
+Group class.
+det J = a Za = 0, that is, J has rank one and lies in a single minimal left ideal, a point of the celestial sphere.
+[Lean boltzmann_limit, vsq_eq_one_iff, cat_pure_iff_det, cat_null_ray] [sympy P5]
+
+Scope. These hold at fixed parameters. Scaling every Za by one factor leaves v unchanged; v → 0 when the
+real branch dominates every channel, or when a single channel dominates the sum. Adding the real branch
+does not lower v monotonically in general, since a positive real offset can widen the angle between two channels.
+How v evolves along a worldline needs equations of motion for Za , which are not yet written. [Lean cat_vsq_scale,
+cat_vsq_single_channel_bound, cat_vsq_single_channel_tendsto, cat_vsq_real_branch_tendsto, cat_vsq_not_monotone]
+
+
+
+
+Entanglement of the carrier:                                    Schmidt weights and concurrence
+Schrödinger edge paper
+
+What and why. Here the carrier is read as a two-factor state, and the closure becomes the partial trace over
+the gauge factor. The result is that the concurrence of the two factors is the hyperbolic secant of the distance
+between the state and the observer: entanglement and time dilation are the same number. The same structure is
+used again in the Bell section.
+
+                   |J⟩⟩ = (J ⊗ 1)|∪⟩ ∈ C2 ⊗ C2 ,          c(J) = JJ † = trright |J⟩⟩⟨⟨J| = (id ⊗ ⊤) |J⟩⟩⟨⟨J|
+
+Group class. Bending J : C2 → C2 with the unnormalized maximally entangled vector |∪⟩ = k |k⟩|k⟩ makes it
+                                                                                                              P
+a vector of C2 ⊗ C2 (map–state duality of the compact structure of FdHilb): rows are the factor on which SL(2, C)
+acts, columns the factor on which the right unitaries act. The closure is the reduced state of the row factor, the
+partial trace over the column factor (discarding the column factor in CPM(FdHilb)). Right-U (2) invariance is the
+statement that discarding a factor forgets any unitary applied to it first, and “c(K) = c(J) iff K = JU ” is essential
+uniqueness of purification. In the Category edition’s terms, right-U (2) invariance is the causality axiom ⊤ ◦ U = ⊤.
+The eigenvalues p± = 21 (1 ± v) of ϱ̂ are the Schmidt weights of J, with p+ + p− = 1 and p+ p− = det X/(tr X)2 .
+Born by trace and Lorentz by determinant are the elementary symmetric functions e1 , e2 of the Schmidt weights of
+one carrier. [Lean closure_partial_trace, charpoly_fin_two, schmidt_sum_prod, cat_cup_vec, cat_closure_partial_trace, cat_causality,
+cat_closure_gauge_via_causality, cat_closure_fibre, cat_schmidt_eigen] [sympy E1, E2]
+
+The two Schmidt weights give a single number for how entangled the two factors are, and it turns out to be a
+hyperbolic quantity.
+                   2| det J|    √          p         1                                                             e±η
+             C=              = 2  p + p− =  1 − v 2 = = sech η = sech dH3 ([c(J)], u),                    p± =
+                    tr JJ †                          γ                                                           2 cosh η
+
+             (forces the reading: the entanglement of a carrier’s two factors is the time dilation of its closure)
+Group class. C is a function of the pair (state, observer), invariant under SL(2, C) acting on both. [added] [Lean
+cat_concU_sech, cat_concU_natural, cat_concU_closure] Rotations, SU (2), are local unitaries and leave C fixed, as does any
+unitary on the column factor. Boosts, the Hermitian positive elements of SL(2, C), are local filterings (SLOCC)
+on the row factor and move the state’s point along a geodesic of H3 , so collinear boosts add rapidities: η is
+geodesic length, and the Schmidt weights are the Doppler factors e±η . C = 1: state at the observer, J a mul-
+tiple of a unitary, maximally entangled. C = 0: state on ∂H3 , J of rank one, a product. [Lean cat_conc_one_iff,
+cat_conc_zero_iff_det, cat_det_zero_iff_rank, cat_conc_zero_iff_product, cat_rank_one_left_ideal] tr ϱ̂ = 1 − 2 C . [Lean conc_sq,
+                                                                                                       2      1 2
+
+conc_eq_sqrt, conc_sech, schmidt_weights, conc_schmidt, purity_conc, conc_left_unitary, conc_right_unitary, boost_adds_rapidity,
+conc_clifford, cat_boost_distance, cat_boost_distance_add, cat_boost_moves_conc] [sympy E3–E5, E7, E9]
+
+  J 7→ GJ, G ∈ SL(2, C) :         X 7→ GXG† ,       | det J| fixed,    t = ⟨X, u⟩ not;        {det X = 0}/R>0 ∼
+                                                                                                              = CP1 = ∂H3
+
+                                                                 11
+Group class. The invariant density is | det J|; the density in the frame of u is ⟨X, u⟩, and it changes under boosts,
+so C is the invariant density over the frame density. The null closures, the pure states of the row factor, form the
+celestial sphere CP1 , on which SL(2, C) acts by Möbius transformations, the boundary action of the isometries
+of H3 (now a Lean theorem). [added] [Lean cat_mobius_finite, cat_mobius_infinity] The Lorentz group here acts on the
+carrier’s closure. [Lean lorentz_invariant_density, conc_density, cat_null_ray_CP1] [sympy E6]
+Finally, two carriers side by side: the readout must not mix them unless they interact.
+                                                                         †       †
+                                             (JA ⊗ JB )(JA ⊗ JB )† = JA JA ⊗ JB JB
+
+                                             (forces the readout to survive composition)
+Group class. The closure commutes with the Kronecker product: c is a strict monoidal natural transformation
+for ⊗. The Born weight tr is multiplicative on ⊗ (it is the categorical trace of FdHilb); det is not: det(X ⊗ Y ) =
+(det X)2 (det Y )2 for 2 × 2 factors. [added] Product carriers give product closures, hence product statistics under the
+Born pairing. The concurrence of one carrier is entanglement between its own row and column factors; entanglement
+between two carriers is the joint closure of the Bell box below. [Lean closure_kronecker, cat_closure_kronecker_general,
+cat_closure_unit, cat_trace_kronecker, cat_det_kronecker, cat_det_kronecker_not_mul] [sympy E8]
+
+
+
+
+Generator slice u(2) and its Killing form                                                  On Information Physics, Eq. 49
+
+What and why. This section takes the anti-Hermitian half of the carrier, the generators, and its invariant form.
+Schur’s lemma makes det and the Killing form one form up to scale on su(2), which gives the third readout. It
+ends with the identity that puts all three on one line: Lorentz = Born2 − Killing.
+                                                        A
+                   A(q) = 21 (q − q † ),       M2 (C) −−→ iHerm(2) = spanR {i1, e1 , e2 , e3 } = u(1) ⊕ su(2)
+
+Group class. Complementary projector, H + A = 1 (the complementary biproduct projection); also commutes
+with q 7→ GqG† , so it is an SL(2, C) intertwiner onto iHerm(2). Centre ⊕ traceless part = u(1) ⊕ su(2) = u(2), the
+anti-Hermitian matrices, which generate U (2). Under SU (2) conjugation this is 1 ⊕ 3 (i1 is central, su(2) turns
+as a vector). [Lean A_antiHermitian, A_intertwines, exists_gen, conj_splits_one_three] [sympy L2, L4, D6, K1]
+The generator slice has its own determinant, with the opposite sign.
+
+                   A = y 0 (i1) + y j ej ,   ej = −iσj ,      (det A)1 = A adj A,          det A = −(y 0 )2 + |⃗y |2
+
+Group class. Signature (−, +, +, +). A = iX with X Hermitian gives det(iX) = i2 det X = − det X: multipli-
+cation by i carries the state slice onto the generator slice, and the sign flip of the Minkowski form is i2 = −1. As
+natural transformations Herm(2) ⇒ R this is the square det ◦(i·) = − det. The ej are the imaginary quaternion
+units, ej ek = −δjk + ϵjkl el . [Lean e1_e2, det_gen, det_I_smul, cat_det_I_smul] [sympy Q1, D7, K2, K3, D12]
+The Lie algebra has its own canonical form, the Killing form; the next two rows show it is the same determinant.
+
+                                 κ(A, B) = tr(adA adB ) = 4 tr(A′ B ′ ),       A′ = A − 21 (tr A)1
+
+Group class. Killing form of M2 (C) under the commutator, as a complex Lie algebra (gl(2)); invariant under
+Ad and all Lie-algebra automorphisms. Only the traceless part enters: the centre u(1) is in its kernel, so κ is
+degenerate on the generator slice. [Lean killingForm_gl2, killing_ad_invariant, killing_centre, cat_killingForm_centre] [sympy
+K4, K5, K7, D13]
+                                       det A = |⃗y |2 = − 21 tr A2 = − 18 κ(A, A)     (y 0 = 0)
+Group class. On su(2): κ = 4 tr(AB) is negative definite (compact real form). The SU (2)-invariant symmetric
+bilinear forms on the adjoint 3 form a one-dimensional space (Schur; su(2) simple), so det and κ are the same
+form up to scale. In RepR (SU (2)): Hom(Sym2 3, 1) is one-dimensional. [Lean det_su2_killing, invariant_form_unique,
+cat_invariant_forms_one_dim, cat_su2_det_eq, cat_su2_neg_half_trace_sq, cat_su2_killing, cat_killing_traceless_part] [sympy K6, K8,
+D13]
+
+Rotations and boosts together form the Lorentz algebra, and the Killing form now sees both, with opposite signs.
+
+                                                                   = so(1, 3) ∼
+                                       su(2) ⊕ i su(2) = sl(2, C)R ∼          = Λ2 Herm(2)
+
+                                                                 12
+Group class. The real Killing form 8 Re tr(AB) has signature (3, 3) and is SL(2, C)-invariant: rota-
+tions are su(2) (κ < 0) and boosts are the traceless Hermitian matrices (κ > 0). The plane of vec-
+tors u, v (matrices U, V ) is A = 41 (U adj V − V adj U ); this wedge map Λ2 Herm(2) → sl(2, C)R is an
+SL(2, C)-equivariant isomorphism (an isomorphism in RepR (S)), Λ2 ( 12 , 12 ) = (1, 0) ⊕ (0, 1), carrying the
+Gram determinant to the Killing norm, − det h = 14 κ(A, A), h the Gram matrix. [added] The norm is
+Schild’s integrand; its root is Nambu–Goto’s, and buys reparametrization invariance. The root is real ex-
+actly when − det h ≥ 0: positive on timelike (boost-like) planes and 0 on null planes, so not on boost-
+like planes alone. [corrected] [Lean cat_root_real_iff, cat_plane_timelike_iff, cat_plane_null_iff, cat_plane_spacelike_iff,
+cat_w4_null_plane_counterexample,   cat_w4_printed_false] [Lean killingForm_real,   killingForm_real_rotation,   killingForm_real_boost,
+cat_killingForm_real_signature_all,   cat_killingForm_real_ad_invariant,   wedgeEquiv,    cat_wedge_bijective,   cat_wedge_equivariant,
+cat_gram_killing, cat_wedge_boostlike_of_pos] [sympy K9, K10, D14, W1–W4, S1–S8]
+
+All three readouts on one line:
+
+                        det X (Lorentz) = 14 (tr X)2 (Born) + 81 κ(iX, iX) (Killing)               (X = X † )
+
+Group class. Three readouts of one carrier: tr is invariant under U (2), det under SL(2, C), κ under Ad. The
+SU (2)-invariant quadratics on the slice 1 ⊕ 3 span two dimensions (one from each summand, none from the cross
+term), so the constants are forced. In the Category edition’s terms this is an identity in the commutative ring
+Nat(ResSU (2) Herm, R) of SU (2)-natural functions, whose quadratic part Hom(Sym2 (1 ⊕ 3), 1) is two-dimensional
+(Sym2 1, Sym2 3; none from 1 ⊗ 3). Hence the traceless part x · σ has |x|2 = 41 (tr X)2 − det X = − 18 κ(iX, iX):
+Killing reads the Bloch radius, equal to Born at rank one. For every observer the same identity reads
+det X = ⟨X, u⟩2 − |X⊥u |2 , Lorentz = Born2 − Killing, with |X⊥u |2 ≥ 0. [added] A boost changes the observer
+(u 7→ GuG† ), keeps det and trades ⟨X, u⟩ for κ: the split is a choice of time axis, an object of H3 . [Lean threeway_su2,
+cat_su2_invariantForms_eq_span, cat_su2_invariantForms_finrank, cat_slice_form, cat_slice_perp_nonneg, cat_su2_adjoint_forms_eq_span,
+cat_su2_adjoint_forms_finrank] [sympy T1–T7]
+
+
+
+
+Gauge, transport and flux: the path to Aharonov–Bohm                                                               the one-form A
+is a background input
+
+What and why. Whatever the closure cannot see forms a gauge group. This section derives that group, the
+connection it requires, and its holonomy around a flux tube. Aharonov–Bohm is the test: a phase invisible on
+every path shows up in the interference of two paths, through the loop they enclose. Lean checks the holonomy,
+the gauge change and the quantization of the loop integral for every closed C 1 loop.
+
+                  c(JU ) = c(J) (U U † = 1),           c(K) = c(J) ⇐⇒ K = JU,                 G(eiθ J) = eiθ (GJ)
+
+           (forces a gauge group: exactly what the closure cannot see, with one direction that is a Lorentz scalar)
+Group class. U (2) acts on the right, freely and transitively on each fibre of the closure over the open cone, and
+commutes with SL(2, C) on the left; every readout is a function of the closure, so none sees it. It is the group
+whose coequalizer is c. The fibre statement holds for every J, rank one included, not only for invertible J. [added]
+Its centre is U (1), generated by i1, which the Killing form drops (it is in the kernel of κ ◦ ad): the phase is invisible
+to Killing and belongs to the Born channel. The su(2) part of the fibre is not treated. [Lean closure_right_unitary,
+closure_fibre, phase_central, center_ad_zero, cat_closure_fibre, cat_right_action_free_U2] [sympy AB1, AB2]
+
+A phase that can differ from point to point needs a rule for comparing points: a connection.
+                                                                 Rs
+                                                               i    A
+       DA = d − iA : DA+dθ (e J) = e DA J,
+                                 iθ      iθ
+                                                     J(s) = e 0 J(0) ⇒ DA J = 0,          c(eiφ J) = c(J)
+
+                                    (forces a connection, and forces one path to show nothing)
+                                                                                                           R
+                                                                                                         i   A
+Group class. A connection on the trivial U (1) bundle assigns to each path γ the phase holA (γ) = e γ , the
+law’s P (x, x′ ) restricted to the centre; this is a functor holA : P(X) → BU (1) from the path category. The line
+integral is additive under concatenation of paths, unchanged by reparametrization, and shifted by θ(end) − θ(start)
+under a gauge change A 7→ A + dθ; so the gauge change multiplies each holonomy by eiθ(end) e−iθ(start) , and
+
+
+                                                                  13
+F = dA is unchanged. [added] [Lean lineInt, holC, cat_lineInt_concat, cat_holC_concat, cat_lineInt_reparam, cat_lineInt_gauge,
+cat_holC_loop_gauge] A gauge change A 7→ A + dθ is a natural isomorphism holA ⇒ holA+dθ with components e                     .
+                                                                                                                        iθ(x)
+
+A single transported carrier has the same closure whatever A is, because the closure forgets U (1) ⊂ U (2). In
+Lean the derivative is along one path parameter, entry by entry; the holonomy is stated on the paths of a quiver
+and, through the line integral, for continuous paths in any real normed space. [Lean covariant_gauge, transport_solves,
+closure_transport, hol, cat_hol_unique, gaugeIso, cat_gaugeIso_app, cat_hol_iso_iff] [sympy AB3–AB5]
+
+One path shows nothing. Two paths do, because their difference is a loop.
+                                                                                                        I
+                       tr c J1 + e J2 = tr c(J1 ) + tr c(J2 ) + 2 Re e
+                                   i∆                                        −i∆
+                                                                                   tr J1 J2† ,   ∆=
+                                                                                           
+                                                                                                            A
+
+                             (forces a loop: the cross terms carry the holonomy and nothing else)
+Group class. One carrier arriving by two paths with common endpoints: the two paths compose to a loop, and
+only its holonomy enters (its image under holA , an endomorphism of the one object of BU (1)). A gauge change
+conjugates the loop’s holonomy, which in the abelian U (1) changes nothing: the readout is a class function of
+the holonomy. The cross term is the Hilbert–Schmidt pairing. [Lean closure_two_paths, born_two_paths, relative_phase,
+cat_loop_invariant, cat_hol_loop_gauge, cat_U1_conj_trivial] [sympy AB6]
+
+The standard example is a thin flux tube: no field on any path, and still a phase around the tube.
+
+      Φ tr(N X dX) n=e3 Φ x dy − y dx
+                                                                         I
+ A=                   =                  ,     dA  = 0 (n × x =
+                                                              ̸ 0),         A = mΦ,      eiΦ = 1 ⇐⇒ Φ ∈ 2πZ
+      2π 2i |n × x|2      2π x2 + y 2
+
+                      (forces topology: no field on the paths and a phase all the same, read modulo 2π)
+Group class. The tube is an axis n, N = n · σ, X = x · σ. The numerator is the volume spanned by axis, position
+and step, tr(N X dX) = 2i n · (x × dx), the dual of their wedge, over the squared area |n × x|2 ; the field F = dA is
+a two-form supported on the axis, dual to the flux along n. A is closed and not exact off the axis, so the holonomy
+depends on a loop only through its class in π1 (R3 \ axis) = Z (holA factors through the fundamental groupoid
+Π1 (R3 \ axis)): it is the character χΦ : m 7→ eimΦ , m the winding number. The loop integral of a one-form uses
+no metric, so no coframe enters. For every closed C 1 loop off the axis the loop integral is an integer multiple of
+Φ: a Lean theorem, with no assumption on the shape of the loop. Stokes’ theorem is not machine-checked. [Lean
+flux_closed, flux_pullback, flux_tube_holonomy, flux_tube_general, flux_triple, flux_periodic, flux_invisible_iff, chi, cat_chi_hom,
+chiFunctor, cat_flux_hol_factors, cat_flux_hol_circle] [sympy AB7, AB8, AB10, AB12]
+
+For two equal carriers the flux changes only the overall weight.
+
+           J1 = J2 = J :         tr c 7→ 4 cos2 Φ2 tr c(J),      det c 7→ 16 cos4 Φ2 det c(J),         C 7→ C (Φ ̸= π)
+
+                           (forces the fringe shift: the flux moves the weight, not the Bloch vector)
+Group class. The flux dilates the closure by |1 + eiΦ |2 , which the normalization divides out (P coequalizes
+dilations, so C factors through P). tr is homogeneous of degree 1, det of degree 2, C of degree 0: Born
+scales by the factor, Lorentz by its square, and the scale-free ratio, the concurrence, stays where it was. At
+Φ = π equal carriers cancel: the closure is 0 and C = 0, so C 7→ C holds exactly for eiΦ ̸= −1. [corrected]
+[Lean cat_conc_flux_phase, cat_conc_flux_phase_mod, cat_flux_pi_closure_zero] [Lean closure_equal_carriers, born_flux, lorentz_flux,
+conc_flux_blind, cat_closure_dilation, cat_trace_degree, cat_det_degree, cat_conc_degree, cat_flux_pi_cancel] [sympy AB9, AB11]
+
+
+
+
+                                                                14
+The path to Aharonov–Bohm as one diagram
+What and why. The previous section’s rows, drawn as one commuting diagram in the Matrix and the Clifford
+edition. The dashed arrow is the algebra isomorphism that carries one panel onto the other: one diagram, two
+coordinate systems.
+                                                                            H                                                                                H
+    Matrix edition: χΦ (m) = eimΦ , holA = ei                                   A
+                                                                                          Clifford edition: χΦ (m) = eImΦ , holA = eI                            A
+
+                        holA = holA+dθ                                                                          holA = holA+dθ
+
+
+                       w                       χΦ                                                             w                      χΦ
+         Ω                             Z                  U (1)                                  Ω                         Z                    U (1)
+
+                                                                J1 +ei∆ J2                                                                          J1 +eI∆ J2
+                     2⟨−,u⟩                         c                                                     2⟨(−)ū⟩0                       c
+     R (Born)                      Herm(2)               M2 (C)                 ·U          R (Born)                  grades 0 ⊕ 1                Cℓ3       ·U
+
+
+                                                                     φ (cliffordToM2), I 7→ i, ∼
+                                                                                               =
+
+
+Ω is the loops that avoid the axis and w their winding number, the map onto π1 = Z (the quotient Ω → π1 = Z
+of the fundamental groupoid). The top cell commutes: for the flux tube the holonomy of a loop is the character
+χΦ of its winding number, so it sees the loop only through m, the field nowhere on it, and is the same for
+A and A + dθ (the gauge natural isomorphism acts trivially on it). The rest is the measurement: the phase
+ei∆ enters the two-path sum, the closure forgets the gauge loop ·U , and the      Born arrow, which at the observer
+u = 1 is tr (Clifford: 2⟨·⟩0 ), reads tr c(J1 ) + tr c(J2 ) + 2 Re e−i∆ tr J1 J2† . The dashed arrow φ is the algebra
+isomorphism; it carries every node and arrow     of the right panel onto the left one. The top cell is a Lean theorem
+for every closed C 1 loop off the axis: 2π
+                                         1
+                                             (x dy − y dx)/(x2 + y 2 ) is an integer, so w is defined and the holonomy
+                                           H
+
+is χΦ (w); m turns of a circle, an ellipse and a loop that misses the axis are worked cases. That w depends
+only on the homotopy class of the loop (so that hol factors through Π1 ) is cited. [Lean loop_integral_quantized,
+flux_tube_general, flux_pullback, flux_winding, flux_tube_holonomy, born_two_paths, closure_right_unitary, cliffordToM2_injective,
+cliffordToM2_surjective, cat_flux_hol_factors, winding_spec, cat_winding_circle, cat_iso_Ips] [sympy AB1, AB6, AB7]
+
+
+
+
+The three readouts and their ratio as one diagram
+What and why. The same treatment for Born, Lorentz and Killing. The diagram shows which arrows commute
+with all of SL(2, C) and which only with the stabilizer of an observer, and that the concurrence C is the ratio of
+two readouts rather than a fourth one.
+
+                Matrix edition: c(J) = JJ † p                                                         Clifford edition: c(J) = J J˜ p
+                                     −1
+                    1
+ left column: ϱ̂ = [ 2 (1 + v · σ)], C = γu ◦ c =                        1 − |v|2         left column: ϱ̂ = [ 12 (1 + v)], C = γu−1 ◦ c =               1 − |v|2
+                 G·                        G(·)G†                                                     G·                    G(·)G̃
+
+                                   c                    2⟨−,u⟩                                                       c                2⟨(−)ū⟩0
+   ·U         M2 (C)                       Herm(2)                  R (Born)                ·U       Cℓ3                   gr 0 ⊕ 1                R (Born)
+                           ·/ tr                              det                                          ·/2⟨·⟩0                            N
+                ϱ̂                                                                                   ϱ̂
+                                               i·                                                                               I·
+
+             H3 (Bloch)                                          R (Lorentz)                     H3 (Bloch)                                       R (Lorentz)
+
+                                        −1                                                                                 −1
+     sech d(−,u)                       γu                                 −1               sech d(−,u)                    γu                            −1
+
+                                                        det                                                                               N
+               [0, 1]                        u(2)                   R (Killing)                      [0, 1]                gr 3 ⊕ 2               R (Killing)
+
+
+                                                              − 18 κ(A,A)                                                                     − 18 κ(A,A)
+                                            su(2)                                                                          grade 2
+
+                                                                                               ∼
+                                                                     φ (cliffordToM2), I 7→ i, =
+
+
+                                                                                     15
+Left and right are one diagram, joined by the dashed isomorphism φ; every cell commutes. The closure lands
+in the positive cone of the Hermitian slice, H ◦ c = c, so Born and Lorentz read one object. The left column
+is the concurrence through the Bloch ball, the division by scale ϱ̂ into                    ∼ 3
+                                                                         p P(Herm(2)+ ) = H (the        quotient by
+dilations, ϱ̂ = P ◦ c): ϱ̂(J) = [JJ ], and C(J) = sech dH3 ([c(J)], u) = 1 − |v| = 2| det J|/ tr JJ † = γu−1 (JJ † );
+                                   †                                             2
+
+so C 2 + |v|2 = 1, the three-readout identity divided by 41 (tr X)2 , and C is the scale-free ratio of the readouts,
+                                      √              √
+not a fourth one. Here γu−1 (X) = 2 det X/ tr X = 1 − v 2 = sech η at u = 1, defined
+                                                                                   √        on the nonzero positive
+semidefinite cone, where c lands for J ̸= 0, and zero on null closures: the ratio Lorentz/Born. The loops are
+G ∈ SL(2, C): c and det commute with them, 2⟨−, u⟩ and γu−1 only with the stabilizer SU (2) of u; so a boost
+moves C and a rotation does not. The arrow γu−1 is drawn as an arc, the orbit of a boost; the observer’s own
+point is rest, C = 1, the ideal boundary the null closures, C = 0. At u = 1 the Born arrow is tr (Clifford:
+2⟨·⟩0 ). The loop ·U is the gauge action of U (2) on the right: c forgets it, and its centre is the phase of the
+Aharonov–Bohm rows. The square is det(iX) = − det X, the sign flip of the Minkowski form. The triangle is
+det A = − 18 κ(A, A) on su(2). So Lorentz and Killing are one determinant, restricted to Herm(2) and to su(2);
+Born is the only readout that needs an observer, an object of H3 . Because c, det and κ(A, A) are not linear, the
+diagram lives among spaces with group actions, not among representations (in [BS, Top] and its slice over H3 ,
+not in Rep(S)); c(GJ) = G c(J) G† is the commuting square of the closure. [Lean det_I_smul, det_su2_killing, conc_sq,
+conc_eq_sqrt, conc_sech, born_left_congruence, det_congruence_SL, boost_changes_trace, closure_right_unitary, cliffordToM2_injective,
+cliffordToM2_surjective, cat_concU_sech, kleinEquiv, cat_born_natural, cat_H3_stabilizer] [sympy K3, K6, D12, D13, E3, E6, E10, AB1]
+
+Remark (the coframe, as a choice of observer at each point). The purity row leaves a loose thread. The
+determinant of the closure is SL(2, C)-invariant, yet its trace needs an observer u ∈ H3 , and purity is dH3 between
+the state and u. On a curved background u must be supplied at every point: a field of observers, a section of
+the associated bundle F ×SO+ (1,3) H3 , which is the same as reducing the frame bundle’s structure group from
+SO+ (1, 3) to SO(3). That is the job a coframe does in general relativity: the soldering ea µ σa turns dxµ into the
+same Hermitian slice used here, and its timelike leg e0 is the observer. Two observers at one event are two points
+u, u′ of H3 ; they agree on the stratum (pure: ∂H3 ; mixed: interior) and disagree on dH3 , because each normalizes
+by their own time. Now let the closure be the memory term of CAL, J(x′ ) carried to x by P ζ ζ ′ . Transport moves
+the state’s point; an observer at each end decides how much reads as certain. Whether that observer field is an
+extra input or something the accumulated history itself selects is open. It sits with the transport choices the
+Legend defers; a thought experiment only. [Lean cat_H3_transitive, cat_H3_stabilizer] (the fibre H3 = SL(2, C)/SU (2));
+bundles not machine-checked.
+Remark (category theory, carried out). The Group class notes were written as algebra and representation
+theory and turned out to be category theory; the Category edition writes them that way. Each step commutes
+with a group action. The linear steps (H, A, i·, the pairing with effects) are intertwiners, and Schur’s lemma is
+a statement about them; the quadratic ones (c, det, κ) are maps out of symmetric squares; the normalization is
+division by R>0 ; Born commutes only with the stabilizer of an observer (it is natural only in the slice over H3 ).
+“Canonical” in the subtitle means natural: no basis is chosen, and where a frame is chosen it is an observer, named
+explicitly. The closure is the diagonal J 7→ (J, J † ) followed by a bilinear product; its nonlinearity is all in the
+diagonal.
+Yoneda and Definition 1. By the Yoneda lemma an object is determined up to isomorphism by how everything
+maps into it (Hom(−, X)), and dually by how it maps out (Hom(X, −)). Definition 1 asks for more economy: states
+are told apart by real-valued linear functions alone. That is tomographic completeness (a separator/cogenerator
+condition), true for Herm(2) with all linear functionals (the only SL(2, C)-invariant one is zero) but a fact about this
+setting, not a consequence of Yoneda. [added] [corrected] [Lean cat_def1_separates, cat_def1_invariant_zero, cat_def1_printed_false]
+States are maps in, readouts maps out, and the Born pairing composes them. This is a reading of the definitions,
+not a theorem about CAL.
+The invariance of the invariant. The carrier has three presentations, C⊗H, M2 (C) and Cℓ(3, 0), isomorphic as
+real algebras. Among the isomorphisms             is complex conjugation: the two choices I 7→ ±i differ by it, and it sends
+the complex readout det J = a Za2 to its conjugate (the groupoid of these isomorphisms contains Gal(C/R)).
+                                      P
+[added] [Lean cat_iso_Ips, cat_second_iso, cat_conj_det, cat_dict_det_ne, cat_conj_killingC_ne] The readouts carried to themselves
+by every real-algebra isomorphism are the real ones: tr and det on Herm(2), Re tr, | det J|, and the real Killing
+form. [Lean cat_aut_real_readouts] v and C also use the dagger, so they are carried to themselves by the isomorphisms
+that carry reversion to † (the ∗-isomorphisms; both choices I 7→ ±i are), and not by every algebra isomorphism:
+conjugation by a non-unitary matrix moves both. [corrected] [Lean cat_conj_conc, cat_conj_vel, cat_conc_not_aut_invariant,
+
+
+                                                                 16
+cat_vel_not_aut_invariant] The complex readouts are carried to themselves by the C-linear isomorphisms (all inner,
+by Skolem–Noether), that is, once I 7→ i is fixed. [Lean carrier_coordsOf, cliffordToM2_injective, cliffordToM2_surjective,
+cat_aut_trace_det, cat_fix_I_clinear, cat_skolem_noether, cat_aut_classify] [sympy D2–D7]
+
+
+
+
+Why Bell is violated
+What and why. This section locates the Bell violation. A local answer sheet is a table of copyable, deterministic
+±1 values and is bounded
+                    √     by 2; the closure of two carriers uses the invariant spinor form ε, which has no such
+table, and reaches 2 2. The structure that gives the Born rule is the structure that breaks the classical bound.
+CHSH: S = E(a, b) − E(a, b′ ) + E(a′ , b) + E(a′ , b′ ). A fixed ±1 answer sheet gives
+
+                                             S = A(B − B ′ ) + A′ (B + B ′ ) = ±2,
+                                                                    P3
+so |S| ≤ 2. Two carriers give the joint closure ϱ = 41 1 ⊗ 1 + j=1 ej ⊗ ej in M2 (C) ⊗C M2 (C), a sum over the
+                                                                                
+
+three su(2) channels. For unit vectors a, b, E(a, b) = tr (a · σ ⊗ b · σ)ϱ = −a · b = − cos θab . The cosine, not
+                                                                              
+                                                                    √
+the local line −(1 − 2θ/π), lets |S| reach |b + b′ | + |b − b′ | = 2 2 when b ⊥ b′ . Each marginal alone is a fair coin.
+Group class. The SL(2, C)-invariant bilinear forms on C2 ⊗ C2 are the multiples of ε: GεGT =P                ε for det G = 1,
+and ε is the only invariant up to scale, making C2 isomorphic to its own dual. 2|ε⟩⟨ε| =                       a ea ⊗ ea . In
+Rep(S) this reads HomRep(S) (C2 ⊗ C2 , C) = C ε: ε is the unique cap, and 2|ε⟩⟨ε| is its cup–cap. A local an-
+swer sheet, and any convex mixture of answer sheets, bounds |S| ≤ 2 (it is a correlation that factors through a
+cartesian category: copyable, deterministic
+                                √               ±1 values); the joint closure (the cup of a non-cartesian compact
+category) reaches Tsirelson’s 2 2, which is sharp: the maximum over unit settings, attained exactly at the
+stated configuration. [added] [Lean cat_chsh_isGreatest, cat_chsh_sharp_attained, cat_tsirelson_sharp_eq_iff] [Lean chsh_local,
+bell_correlation, chsh_tsirelson, eps_sl2_invariant, eps_unique_invariant, bell_joint_closure, correlation_neg_dot, eps_selfdual,
+cap_unique, compact_snake, chsh_local_mixture, bell_no_local_model, chsh_tsirelson_attained, jointClosure_marginals] [sympy C1–C6,
+D17]
+
+
+
+
+Legend
+What and why. The symbols in one place, together with the one uniqueness result that fixes α = 2. The
+paragraph on uniqueness also says exactly what is proved there (a compatibility result) and what is not yet (the
+forward lemma).
+JJ † : Born quadratic, reciprocal at α = 2. J: the observed present source current. J † : the J(x′ ) of the earlier
+step, the memory (integrated past causal impulses) carried into the present, where the two interact. It works as a
+Bayesian update: J † is the prior, J the new observation, and the trace normalizes their product. Notation note:
+the concept is settled; the notation is provisional. How the propagator and the gauge bundle enter is not yet fixed,
+so writing this pairing as JJ † may be in error and will be updated once that is worked out. Transport note: the
+actual choices on how transport is handled are deferred until the author has properly learned it.
+Uniqueness. On the normalized image Jλ = 1 + λRn (λ ∈ C, |λ| = 1, Rn = n · σ with n a unit vector, so
+Rn† = Rn , Rn2 = 1, tr Rn = 0), Jλ Jλ† = 2 + (λ + λ̄)Rn and αJλ = α + αλRn , so αJ = JJ † forces α = 2 and λ = ±1,
+and J/2 = 21 (1 ± Rn ) is a rank-one projector with p = p† = p2 (a dagger idempotent): a sharp effect, a point
+of ∂H3 . [added] [Lean uniq_alpha_dotσ, uniq_projector, cat_dagger_projector, cat_dagger_projector_boundary] [sympy U1–U4] Lemma
+disclosure: the forward lemma is not yet written: that the α = 2 integration carries the present source current,
+through the normalization map, to 1 − Rn . Until it is, 2J = JJ † is a compatibility result, unique at α = 2, not a
+forward derivation from CAL; the identity admits both λ = ±1, and only the half turn eiπ = −1 selects λ = −1.
+Aa e−Ha /τE , Ba eiSa /ℏeff : decay and phase exponentials of Za . θ = απ/2: fractional phase, and eiπ = −1 at α = 2,
+so Za = Aa e−Ha /τE − Ba eiSa /ℏeff . PEm : detector effect, a positive functional on Herm(2) (an arrow Herm → R of
+Vect
+P R     in the positive   dual  cone),   m Em = 1 = u. The bottom of the Born rule is the total over all outcomes;
+   n nE  =  1 and  the  linear  trace make it tr(JJ † ). Za : carrier component. τE : thermal width of the cost channel.
+ℏeff : phase scale.
+
+
+                                                                17
+The necessity chain                                              each element is forced by a modeling requirement
+
+What and why. Each row starts from a modeling requirement, names the structure that meets it, and says which
+group it commutes with and what checks it. The table is there to show that nothing in the law is decorative: every
+element answers one requirement. Rows not machine-checked say so and say why.
+
+ Requirement                 Structure / Element                  AI analogy               Role
+
+ Track state evolution        J(x) (source current)               Transformer-like     Context-dependent current/query
+ Group class. J ∈ M2 (C) = C ⊗ H (centre times quaternions); left action J 7→ GJ of SL(2, C): the two columns,
+ each ( 12 , 0); Hermitian slice X 7→ GXG† : vector ( 21 , 12 ) of SO+ (1, 3). As a whole, an object V of [BK, Set]. [Lean
+ carrier_coordsOf, left_action_columns] [sympy L3, D16]
+
+ Compare states at              Πµν ρσ|ζβ γδ (x, x′ ) (bitensor        Geometric             Transport between states/positions
+ different points               transport)                             attention
+ Group class. Endomorphisms of Vx , V the rank-(2, 2) tensor representation of SO+ (1, 3), built from products of
+ Hermitian matrices; ( 12 , 12 )⊗2 = (0, 0) ⊕ (1, 0) ⊕ (0, 1) ⊕ (1, 1), and the antisymmetric part is Λ2 Herm(2) ∼
+                                                                                                                 = sl(2, C)R . [Lean
+ weights_vector_sq, char_vector_sym, wedgeEquiv] [sympy R1–R3]
+
+ Comparison must           P ζ ζ ′ (x, x′ ) (parallel        Relative positional      Parallel transport in curved space
+ respect geometry          propagators)                      encoding
+ Group class. A linear map per path, multiplicative under concatenation, path-independent only for a flat connection
+ (a functor from the path category, through the path groupoid unless flat); holonomy in the frame-bundle structure group
+ SO+ (1, 3) acting on the Hermitian slice, spinor lift in SL(2, C). [not machine-checked: deferred with the dynamics; the U (1)
+ case: hol, gaugeIso]
+
+ States must live in      Φa b (x), P b c′ (x, x′ ) (fiber     Latent state             Internal degrees of freedom
+ some space               holonomy)                            geometry
+ Group class. Internal gauge group Gint on the channel index a = 0, . . . , 3 (group not yet fixed; a functor to BGint );
+ under SU (2) conjugation a splits 1 ⊕ 3 (e0 singlet, ej adjoint). [Lean conj_splits_one_three] [sympy R5, R6]
+
+ History must fade            k(τ ; x, x′ ) (memory kernel,       SSM-like                Memory kernel, history propagation
+ appropriately                proper time)
+ Group class. Lorentz scalar (depends on proper time τ ); convolution in τ is diagonalized by the characters esτ of (R, +),
+ s ∈ C, so I α esτ = s−α esτ with I α the fractional integral, not the identity matrix (lower limit −∞, Re s > 0). The orders
+ compose, I α I β = I α+β , so α 7→ I α is a semigroup homomorphism from (R≥0 , +), that is, a functor B(R≥0 , +) → End.
+ [added] [Lean frac_integral_exp, cat_fracInt_semigroup_char, fracFunctor, liouvFunctor, cat_liouvFunctor_map] [sympy R7]
+
+ Causal structure must       J − (x) (past light cone           Causal attention        Restrict to admissible past
+ be enforced                 integration)                       mask
+ Group class. The causal order is a partial order and J − (x) the events below x (the slice M/x of the poset (M, ≤)); the
+ cone det X ≥ 0, tr X ≤ 0 is preserved by the orthochronous group SO+ (1, 3). Causal automorphisms of Minkowski space
+ are Poincaré ⋊ dilations (Zeeman): the inclusion of translations, Lorentz maps and dilations among them is checked,
+ equality is cited. [added] [Lean Event (its PartialOrder), cat_causal_le_trans, causalPastEquivOver, translateIso, lorentzIso,
+ dilationIso]
+
+                             Integration over J − (x)         Recurrent /             Incremental state update
+                                                              continuous memory
+ Group class. Invariant measure d4 x′ on an invariant domain: the integral is an intertwiner, covariant integrand in,
+ covariant field at x out (a weighted colimit over M/x into the fibre at x, as a reading). [not machine-checked: belongs to the
+ dynamics]
+
+                           Symmetry and precompute            Structured models       Smaller vectors, exploit invariants
+ Group class. Isotypic decomposition and Schur’s lemma: an equivariant map between irreducibles is zero or in-
+ vertible, and the equivariant self-maps of an irreducible form a division algebra, so equivariant maps act blockwise
+ on irreducibles, summand by summand, cutting free parameters (semisimplicity: Weyl, cited; RepR is semisimple
+ and equivariant maps are block-scalar). [Lean cat_schur_bijective_or_zero, cat_schur_end_divisionRing, invariant_form_unique,
+ cat_hom_V_herm_zero] [sympy K8]
+
+
+
+
+                                                                 18
+Machine verification
+What and why. This section says what a tag certifies, so that a reader can check any row without trusting the
+prose around it.
+How to read a tag. A tag [Lean name] names a theorem in the library. Its statement is the row’s claim with the
+quantifiers written out: for every G ∈ SL(2, C), every J (rank one included), every observer u, unless the row itself
+restricts them. Lean accepts a theorem only after checking every step of its proof against the definitions, and the
+build rejects a file containing an unproved step. So a tag certifies that the row, as stated, follows from the definitions
+with no hidden hypothesis. It does not certify the reading attached to a row; readings are marked as readings. A
+sympy label names a symbolic computation in the test suite that checks the same identity in coordinates. Two tags
+on one row mean the matrix statement and its categorical restatement are separate theorems: the first shows the
+identity holds, the second that it holds for the reason the Group class note gives (naturality, a universal property,
+Schur), which is what makes it basis-free. Corrections. Where a printed claim was false, the library holds the
+corrected statement and a Lean counterexample to the printed one, so that the correction is itself checked.
+Every Lean tag and sympy label above names the theorem that checks that row; tags shared with the
+Clifford and Category editions are the same theorems, and the matrix statements carry over to Cℓ(3, 0)
+through the isomorphism and the dictionary, both Lean theorems (dict_N). Lean 4.35.0 with Mathlib
+v4.35.0 and PhysLean: library CalChecks, 1029 theorems and lemmas in source, of which 589 are the Cate-
+gory modules CalChecks/Category/{Closure, Hyperbolic, Galois, Monoidal, Wedge, Holonomy, Bell,
+Necessity, Observers, PlanesReps, HolonomyPaths, Common, Transpose, CausalPaths}.lean;              lake
+build CalChecks succeeds and every module compiles; no sorry, admit or native_decide; every theorem
+depends only on [propext, Classical.choice, Quot.sound]. The Bell invariance package, formerly a separate
+Lean 4.14 project, is ported into the library (Category/Bell.lean). Sympy: D1–D18 pass, and a matrix-free
+suite reruns every sympy label, 104 of 104; matrix edition 67 of 67 exact; N1–N3, W1–W4, S1–S8, T1–T7 in
+sympy (T1 also in Lean); E1–E10 in sympy and in Lean; AB1–AB12 in sympy and, but for AB8 and AB11, in
+Lean.
+Items marked [added] are new to the Matrix edition and are Lean theorems: the lift from standard self-attention;
+the adjugate as the contragredient, ⟨X, Y ⟩ = 21 tr(X adj Y ) and the isomorphism of Herm(2) with its dual; the
+Klein model P(Herm(2)+ ) ∼    = H3 and purity as dH3 ; C = sech dH3 and its SL(2, C)-invariance on pairs (state,
+observer); c(K) = c(J) ⇐⇒ K = JU for every J, rank one included; the universal property of the closure, as
+sets and as spaces (the coequalizer property of c, in Set and in Top), and polar decomposition; the surjection
+SL(2, C) → SO+ (1, 3) (cited before, now through PhysLean); the Möbius action on the celestial sphere; the two
+isomorphisms I 7→ ±i and complex conjugation sending det J to det J; the wedge isomorphism; the slice form
+of the three-way identity for every observer; e1 , e2 of the Schmidt weights; causal paths and parallel routes; the
+semigroup property of I α ; the sharp Tsirelson bound. Items marked [corrected] were false as printed: the separation
+of states by effects needs all linear functionals, not only the SL(2, C)-invariant ones; v and C are carried to
+themselves by the isomorphisms that respect the dagger, not by every algebra isomorphism; the Nambu–Goto root
+is real on null planes too, not on boost-like planes only; C 7→ C under the flux fails at Φ = π; effects are functionals
+in the positive dual cone. Lean proves each corrected statement and a counterexample to the printed one. The
+claim-by-claim list is canonicalization/category/CLAIMS.md. Source: github.com/JewJitsu11B/Liorhybrid,
+folder canonicalization.
+Not machine-checked: Zeeman’s theorem (cited; the inclusion of Poincaré and dilations among causal auto-
+morphisms is checked); that the winding number depends only on the homotopy class (cited); Stokes’ theorem;
+Clebsch–Gordan as a decomposition (characters and weights checked); the complex Killing form in Clifford form
+(sympy only); minimal left ideals beyond D16 and E1; the frame-bundle and spinor-bundle transport and the
+observer field, the coframe section (deferred with the dynamics); the weighted-sum (weighted-colimit) reading of
+the integral (a reading); the time-dilation reading of C (a reading); the dynamics (deferred); the forward lemma;
+Prior work, Scope and the remarks (readings).
+
+
+
+
+                                                           19
+
