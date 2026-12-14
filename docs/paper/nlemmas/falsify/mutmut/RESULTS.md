@@ -86,6 +86,34 @@ survive. Every one is label-only (177) or equivalent (126). The equivalent class
 
 PASS counts: exterior 340, clifford 194, epsilon 183.
 
+## falsify/crosshair
+Mutants of helpers.py (633), nl_contracts.py (1104) and nl_controls.py (242), judged first by the concrete runs of
+`nl_contracts.main()` and `nl_controls.main()`, then by CrossHair itself (`run_crosshair.analyse`, same flags and
+time limits) on the survivors in `c_*`, `n_*` and contract-used `spec_*` functions: a seeded sample of 185 of 248
+before hardening, all 18 after.
+
+Real gaps found and fixed:
+- helpers.py: a type-guard `and`→`or` made every guard vacuous; `load_defs` could run extra assignments, lose
+  its missing-name error, or load from the wrong module. Now checked (wrong-signature rejection, LookupError,
+  pinned namespace keys, `__module__`).
+- nl_contracts.py: 178 mutants in `spec_*` functions were never executed concretely, and CrossHair does not
+  finish several posts (it survived 24 of 26 sampled `spec_oy_successors` mutants). `main()` now evaluates every
+  `pre`/`post` line of every contract on 6,603 inputs (exhaustive where small, else seeded), with a pinned count
+  and digest, plus hand-computed values for every `spec_*`. The Proposition 8.3 payoffs are now pinned to
+  Definition 8.2 and Table 4. Conjunctions split into separate facts.
+- nl_controls.py: the `n_ring_even` body could change while the control stayed false; each control's body is
+  now compared with the true statement on the contract's inputs, and its failure count is pinned.
+- run_crosshair.py: `smoke()` checked only the return code; it now requires the exact PASS line and empty stderr.
+
+Final survivors (fresh mutation run on the hardened sources): helpers 60/633, nl_contracts 234, nl_controls 42.
+None is a gap: they are message-only, killed by `run_crosshair.py`'s side-effect or smoke checks, or equivalent:
+`sys.path` index, type aliases used only in annotations (mypy rejects these), UTF-8 mode, diagnostics on the
+failure path, Python 3.13 AST defaults, failure-only counters, test inputs whose fact still holds, symmetries
+(b ↦ −b, ring orientation, −υ ≡ υ mod 2), bound slack (mask widths, ranges), unreachable code, and inputs outside
+a contract's precondition. All 18 symbolic candidates after hardening survive CrossHair and are in these classes.
+
+PASS counts: nl_contracts 137, nl_controls 27, run_crosshair 28 (19 contracts, 5 controls, 4 harness checks).
+
 ## Stale bytecode
 The mutation harnesses that import a mutant through importlib under beartype (falsify/z3, falsify/cadabra and
 falsify/pint) wrote `.pyc` files. A mutant of the same size written within the same second as the previous one
