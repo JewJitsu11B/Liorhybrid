@@ -4,7 +4,7 @@
 name = "physcheck"
 root = "../physcheck"
 scan_exclude = [".lake", ".git"]
-gates = ["G1", "G2", "G4", "G7"]
+gates = ["G1", "G2", "G3", "G4", "G7"]
 
 [lean]
 mode = "project"
@@ -25,3 +25,8 @@ registry = "../registry/physcheck.toml"   # relative to this file
 # Mathlib and Custodes are path requirements into custodes' own Lean project; G7 checks its pins
 # and that shared packages agree.
 custodes_lean = "../lean"
+
+[replay]
+# G3: every PhysCheck declaration, with its closure (Physlib, Mathlib, Custodes), replayed by Lean's
+# kernel (leanchecker) and an independent kernel (nanoda)
+library = true
