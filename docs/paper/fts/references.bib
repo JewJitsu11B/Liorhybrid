@@ -1,0 +1,275 @@
+% Bibliography for "What in the Hol-gamma Bloch Ball, Batman?! Or, Field Theoretic Self-Attention: A Canonicalization
+% of Born, Lorentz, and Killing" -- one file for both editions:
+%   pdf/FieldTheoretic_SelfAttention_Born_Lorentz_Killing_Matrix_5.pdf   (Matrix edition, 19 pp.)
+%   pdf/FieldTheoretic_SelfAttention_Born_Lorentz_Killing_Category_3.pdf (Category edition, 18 pp.)
+%
+% Neither PDF has a printed reference list. Citations are inline: the "Prior work" paragraph (Matrix p. 4,
+% Category pp. 3-4) cites seven works by author and year (Penrose-Rindler without a year), the notation block cites
+% Selinger's CPM construction, and the text names further results by their authors. The two editions cite the same
+% works in the same order of first mention, so one numbering serves both. Entries are in IEEE order of first
+% citation; the comment before each gives its number, the kind of citation and the place of first mention
+% (M = Matrix edition page, C = Category edition page).
+%   "cited"  : author and year printed in the PDF.
+%   "named"  : the work's result or object is named in the text (e.g. "RoPE", "Aharonov-Bohm", "Tsirelson's 2 sqrt 2")
+%              without a bibliographic reference; listed so that the .bib covers every attributed result.
+%   "companion": the author's own companion manuscripts named in the PDFs; not publicly available, no year printed.
+% Standard theorems named in passing (Schur, Yoneda, Stokes, Skolem-Noether, Weyl's complete reducibility,
+% Clebsch-Gordan, Moebius) are textbook material and are not listed.
+% Metadata (authors, title, venue, volume, pages, year) of every entry with a DOI was checked against
+% api.crossref.org on 2026-12-14; the Baylis monograph has no DOI in Crossref (ISBN given instead).
+
+% [1] companion; title line (M1, C1); also "On Information Physics, Eq. 61" (M6, C6) and "Eq. 49" (M12, C11)
+@unpublished{leizerman_information_physics,
+  author = {Leizerman, Sam},
+  title  = {On Information Physics: From State Distinguishability to Causal Accumulation},
+  note   = {Companion manuscript, LIOR Research Initiative; no publication data printed in either edition},
+  year   = {n.d.}
+}
+
+% [2] cited; "Selinger's completely-positive construction" (M2, C1); "Selinger (2007)" in Prior work
+@article{selinger2007dagger,
+  author  = {Selinger, Peter},
+  title   = {Dagger Compact Closed Categories and Completely Positive Maps},
+  journal = {Electron. Notes Theor. Comput. Sci.},
+  volume  = {170},
+  pages   = {139--163},
+  year    = {2007},
+  doi     = {10.1016/j.entcs.2006.12.018}
+}
+
+% [3] cited; Prior work (M4, C3): "W. E. Baylis (Electrodynamics: A Modern Geometric Approach, 1999)"
+@book{baylis1999electrodynamics,
+  author    = {Baylis, William E.},
+  title     = {Electrodynamics: A Modern Geometric Approach},
+  series    = {Progress in Mathematical Physics},
+  volume    = {17},
+  publisher = {Birkh{\"a}user},
+  address   = {Boston, MA, USA},
+  year      = {1999},
+  isbn      = {978-0-8176-4025-5}
+}
+
+% [4] cited; Prior work (M4, C4): "D. Hestenes, Space-Time Algebra (1966)"
+@book{hestenes1966spacetime,
+  author    = {Hestenes, David},
+  title     = {Space-Time Algebra},
+  publisher = {Gordon and Breach},
+  address   = {New York, NY, USA},
+  year      = {1966},
+  note      = {2nd ed., Birkh{\"a}user/Springer, 2015, doi:10.1007/978-3-319-18413-5}
+}
+
+% [5] cited; Prior work (M4, C4): "Abramsky-Coecke (2004)"
+@inproceedings{abramsky2004categorical,
+  author    = {Abramsky, Samson and Coecke, Bob},
+  title     = {A Categorical Semantics of Quantum Protocols},
+  booktitle = {Proc. 19th Annu. IEEE Symp. Logic in Computer Science (LICS)},
+  pages     = {415--425},
+  year      = {2004},
+  doi       = {10.1109/LICS.2004.1319636}
+}
+
+% [6] cited; Prior work (M4, C4): "Coecke-Kissinger (2017)"
+@book{coecke2017picturing,
+  author    = {Coecke, Bob and Kissinger, Aleks},
+  title     = {Picturing Quantum Processes: A First Course in Quantum Theory and Diagrammatic Reasoning},
+  publisher = {Cambridge University Press},
+  address   = {Cambridge, U.K.},
+  year      = {2017},
+  doi       = {10.1017/9781316219317}
+}
+
+% [7] cited; Prior work (M4, C4): "Chiribella, D'Ariano and Perinotti (2010)"
+@article{chiribella2010purification,
+  author  = {Chiribella, Giulio and D'Ariano, Giacomo Mauro and Perinotti, Paolo},
+  title   = {Probabilistic Theories with Purification},
+  journal = {Phys. Rev. A},
+  volume  = {81},
+  number  = {6},
+  pages   = {062348},
+  year    = {2010},
+  doi     = {10.1103/PhysRevA.81.062348}
+}
+
+% [8] cited without year; Prior work (M4, C4): "Celestial sphere and Moebius action: Penrose and Rindler"
+@book{penrose1984spinors,
+  author    = {Penrose, Roger and Rindler, Wolfgang},
+  title     = {Spinors and Space-Time, Vol. 1: Two-Spinor Calculus and Relativistic Fields},
+  publisher = {Cambridge University Press},
+  address   = {Cambridge, U.K.},
+  year      = {1984},
+  doi       = {10.1017/CBO9780511564048}
+}
+
+% [9] named; "Standard self-attention" formula, Lift section (M5, C5); no attribution printed
+@inproceedings{vaswani2017attention,
+  author    = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and Jones, Llion and
+               Gomez, Aidan N. and Kaiser, {\L}ukasz and Polosukhin, Illia},
+  title     = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems 30 (NIPS 2017)},
+  pages     = {5998--6008},
+  year      = {2017}
+}
+
+% [10] named; "RoPE, <R_i q, R_j k> = <q, R_{j-i} k>" (M5, C5); "the RoPE identity is standard"
+@article{su2024roformer,
+  author  = {Su, Jianlin and Ahmed, Murtadha and Lu, Yu and Pan, Shengfeng and Bo, Wen and Liu, Yunfeng},
+  title   = {{RoFormer}: Enhanced Transformer with Rotary Position Embedding},
+  journal = {Neurocomputing},
+  volume  = {568},
+  pages   = {127063},
+  year    = {2024},
+  doi     = {10.1016/j.neucom.2023.127063}
+}
+
+% [11] named; "the Aharonov-Bohm rows" (M5, C5) and the Aharonov-Bohm section (M13, C12)
+@article{aharonov1959significance,
+  author  = {Aharonov, Yakir and Bohm, David},
+  title   = {Significance of Electromagnetic Potentials in the Quantum Theory},
+  journal = {Phys. Rev.},
+  volume  = {115},
+  number  = {3},
+  pages   = {485--491},
+  year    = {1959},
+  doi     = {10.1103/PhysRev.115.485}
+}
+
+% [12] named; "bound CHSH by 2" (M6, C6); CHSH expression in the Bell section (M17, C16)
+@article{clauser1969proposed,
+  author  = {Clauser, John F. and Horne, Michael A. and Shimony, Abner and Holt, Richard A.},
+  title   = {Proposed Experiment to Test Local Hidden-Variable Theories},
+  journal = {Phys. Rev. Lett.},
+  volume  = {23},
+  number  = {15},
+  pages   = {880--884},
+  year    = {1969},
+  doi     = {10.1103/PhysRevLett.23.880}
+}
+
+% [13] named; "reach 2 sqrt 2" (M6, C6), "Tsirelson's 2 sqrt 2, which is sharp" (M17, C16)
+@article{cirelson1980quantum,
+  author  = {Cirel'son, Boris S.},
+  title   = {Quantum Generalizations of {B}ell's Inequality},
+  journal = {Lett. Math. Phys.},
+  volume  = {4},
+  number  = {2},
+  pages   = {93--100},
+  year    = {1980},
+  doi     = {10.1007/BF00417500}
+}
+
+% [14] named; "curvature as the holonomy of contractible loops (Stokes, Ambrose-Singer) is cited" (M6, C6)
+@article{ambrose1953holonomy,
+  author  = {Ambrose, Warren and Singer, Isadore M.},
+  title   = {A Theorem on Holonomy},
+  journal = {Trans. Amer. Math. Soc.},
+  volume  = {75},
+  number  = {3},
+  pages   = {428--443},
+  year    = {1953},
+  doi     = {10.1090/S0002-9947-1953-0063739-1}
+}
+
+% [15] companion; "Born rule paper, Thm. 6.1" (M7, C7) and "Born rule paper, Lemma 4.2" (M9, C8)
+@unpublished{leizerman_born_rule,
+  author = {Leizerman, Sam},
+  title  = {The Born rule paper (title not printed in either edition)},
+  note   = {Companion manuscript cited for Thm. 6.1 and Lemma 4.2; no bibliographic data printed},
+  year   = {n.d.}
+}
+
+% [16] named; "PhysLean's map" (M9, C9); "Lean 4.35.0 with Mathlib v4.35.0 and PhysLean" (M19, C18)
+@article{toobysmith2025heplean,
+  author  = {Tooby-Smith, Joseph},
+  title   = {{HepLean}: Digitalising High Energy Physics},
+  journal = {Comput. Phys. Commun.},
+  volume  = {308},
+  pages   = {109457},
+  year    = {2025},
+  doi     = {10.1016/j.cpc.2024.109457},
+  note    = {The library is now distributed as PhysLean}
+}
+
+% [17] companion; "Schroedinger edge paper" (M11, C10)
+@unpublished{leizerman_schrodinger_edge,
+  author = {Leizerman, Sam},
+  title  = {The {S}chr{\"o}dinger edge paper (title not printed in either edition)},
+  note   = {Companion manuscript; no bibliographic data printed},
+  year   = {n.d.}
+}
+
+% [18] named; "Schild's integrand" (M13, C12)
+@article{schild1977classical,
+  author  = {Schild, Alfred},
+  title   = {Classical Null Strings},
+  journal = {Phys. Rev. D},
+  volume  = {16},
+  number  = {6},
+  pages   = {1722--1726},
+  year    = {1977},
+  doi     = {10.1103/PhysRevD.16.1722}
+}
+
+% [19] named; "its root is Nambu-Goto's" (M13, C12)
+@incollection{nambu1970duality,
+  author    = {Nambu, Yoichiro},
+  title     = {Duality and Hadrodynamics},
+  booktitle = {Broken Symmetry: Selected Papers of {Y}. {N}ambu},
+  editor    = {Eguchi, T. and Nishijima, K.},
+  series    = {World Scientific Series in 20th Century Physics},
+  volume    = {13},
+  publisher = {World Scientific},
+  address   = {Singapore},
+  pages     = {280--301},
+  year      = {1995},
+  doi       = {10.1142/9789812795823_0026},
+  note      = {Lecture notes for the Copenhagen Symposium, 1970}
+}
+
+% [20] named with [19]; "Nambu-Goto" (M13, C12)
+@article{goto1971relativistic,
+  author  = {Got{\=o}, Tetsuo},
+  title   = {Relativistic Quantum Mechanics of One-Dimensional Mechanical Continuum and Subsidiary Condition of
+             Dual Resonance Model},
+  journal = {Prog. Theor. Phys.},
+  volume  = {46},
+  number  = {5},
+  pages   = {1560--1569},
+  year    = {1971},
+  doi     = {10.1143/PTP.46.1560}
+}
+
+% [21] named; "Causal automorphisms of Minkowski space are Poincare x| dilations (Zeeman)" (M18, C17)
+@article{zeeman1964causality,
+  author  = {Zeeman, E. C.},
+  title   = {Causality Implies the {L}orentz Group},
+  journal = {J. Math. Phys.},
+  volume  = {5},
+  number  = {4},
+  pages   = {490--493},
+  year    = {1964},
+  doi     = {10.1063/1.1704140}
+}
+
+% [22] named; "Lean 4.35.0" (M19, C18)
+@inproceedings{demoura2021lean4,
+  author    = {de Moura, Leonardo and Ullrich, Sebastian},
+  title     = {The {L}ean 4 Theorem Prover and Programming Language},
+  booktitle = {Automated Deduction -- CADE 28},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {12699},
+  publisher = {Springer},
+  pages     = {625--635},
+  year      = {2021},
+  doi       = {10.1007/978-3-030-79876-5_37}
+}
+
+% [23] named; "Mathlib v4.35.0" (M19, C18)
+@inproceedings{mathlib2020,
+  author    = {{The mathlib Community}},
+  title     = {The {L}ean Mathematical Library},
+  booktitle = {Proc. 9th ACM SIGPLAN Int. Conf. Certified Programs and Proofs (CPP)},
+  pages     = {367--381},
+  year      = {2020},
+  doi       = {10.1145/3372885.3373824}
+}
