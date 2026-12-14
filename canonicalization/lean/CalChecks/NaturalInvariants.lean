@@ -37,6 +37,8 @@ open scoped Kronecker ComplexOrder MatrixOrder
 
 namespace NaturalInvariants
 
+set_option linter.unusedSectionVars false
+
 variable {n m k : Type*} [Fintype n] [DecidableEq n] [Fintype m] [DecidableEq m]
   [Fintype k] [DecidableEq k]
 
@@ -81,7 +83,9 @@ theorem kron_one_isStarHom :
     IsStarHom (fun X : Matrix n n ℂ => X ⊗ₖ (1 : Matrix k k ℂ)) where
   map_add A B := add_kronecker A B 1
   map_smul c A := smul_kronecker c A 1
-  map_mul A B := by simp [mul_kronecker_mul]
+  map_mul A B := by
+    show (A * B) ⊗ₖ (1 : Matrix k k ℂ) = (A ⊗ₖ 1) * (B ⊗ₖ 1)
+    rw [← mul_kronecker_mul, Matrix.one_mul]
   map_star A := by simp [conjTranspose_kronecker]
 
 /-- `X ↦ X ⊕ 0` is a `*`-homomorphism (reuses `ClosureMn.embed_star_hom`). -/
@@ -96,7 +100,7 @@ theorem directSum_isStarHom :
 theorem conj_isStarHom (U : Matrix m m ℂ) (hU : U ∈ unitaryGroup m ℂ) :
     IsStarHom (fun X : Matrix m m ℂ => U * X * Uᴴ) where
   map_add A B := by simp [Matrix.mul_add, Matrix.add_mul]
-  map_smul c A := by simp [Matrix.mul_smul, Matrix.smul_mul]
+  map_smul c A := by simp
   map_mul A B := by
     have h : Uᴴ * U = 1 := by
       have := (mem_unitaryGroup_iff').1 hU; rwa [star_eq_conjTranspose] at this
@@ -107,8 +111,8 @@ theorem conj_isStarHom (U : Matrix m m ℂ) (hU : U ∈ unitaryGroup m ℂ) :
 
 /-- Relabelling the basis (a permutation conjugation) is a `*`-homomorphism. -/
 theorem reindex_isStarHom (e : n ≃ m) : IsStarHom (fun X : Matrix n n ℂ => reindex e e X) where
-  map_add A B := by simp
-  map_smul c A := by simp
+  map_add A B := by ext; simp
+  map_smul c A := by ext; simp
   map_mul A B := by simp [reindex_apply, submatrix_mul_equiv]
   map_star A := by simp [reindex_apply, conjTranspose_submatrix]
 
@@ -133,7 +137,11 @@ theorem conj_injective (U : Matrix m m ℂ) (hU : U ∈ unitaryGroup m ℂ) :
   have h1 : Uᴴ * U = 1 := by
     have := (mem_unitaryGroup_iff').1 hU; rwa [star_eq_conjTranspose] at this
   have h2 : Uᴴ * (U * A * Uᴴ) * U = Uᴴ * (U * B * Uᴴ) * U := by simp only at h; rw [h]
-  simpa [← Matrix.mul_assoc, h1, Matrix.mul_assoc, h1] using h2
+  have e : ∀ C : Matrix m m ℂ, Uᴴ * (U * C * Uᴴ) * U = C := by
+    intro C
+    calc Uᴴ * (U * C * Uᴴ) * U = (Uᴴ * U) * C * (Uᴴ * U) := by simp only [Matrix.mul_assoc]
+      _ = C := by rw [h1, Matrix.one_mul, Matrix.mul_one]
+  rwa [e, e] at h2
 
 /-! ## Naturality and the zero-morphism collapse -/
 
@@ -179,38 +187,38 @@ theorem nonzero_natural_injective : Natural (fun _ X => X ≠ 0) InjStarHom := b
 multiplicity). -/
 noncomputable def mult (X : Matrix n n ℂ) (c : ℂ) : ℕ := (charpoly X).roots.count c
 
-theorem charmatrix_kron_one (X : Matrix n n ℂ) :
-    charmatrix (X ⊗ₖ (1 : Matrix k k ℂ)) = charmatrix X ⊗ₖ (1 : Matrix k k ℂ[X]) := by
+theorem charmatrix_kron_one (M : Matrix n n ℂ) :
+    charmatrix (M ⊗ₖ (1 : Matrix k k ℂ)) = charmatrix M ⊗ₖ (1 : Matrix k k ℂ[X]) := by
   ext ⟨i, a⟩ ⟨j, b⟩
-  simp only [charmatrix_apply, kroneckerMap_apply, diagonal_apply, one_apply, Sub.sub]
+  simp only [charmatrix_apply, kroneckerMap_apply, diagonal_apply, one_apply]
   by_cases hij : i = j <;> by_cases hab : a = b <;> simp [hij, hab]
 
-theorem charpoly_kron_one (X : Matrix n n ℂ) :
-    charpoly (X ⊗ₖ (1 : Matrix k k ℂ)) = (charpoly X) ^ Fintype.card k := by
+theorem charpoly_kron_one (M : Matrix n n ℂ) :
+    charpoly (M ⊗ₖ (1 : Matrix k k ℂ)) = (charpoly M) ^ Fintype.card k := by
   rw [charpoly, charmatrix_kron_one, det_kronecker, det_one, one_pow, mul_one, charpoly]
 
 /-- `⊗ 1ₖ` multiplies every multiplicity by `card k`. -/
-theorem mult_kron_one (X : Matrix n n ℂ) (c : ℂ) :
-    mult (X ⊗ₖ (1 : Matrix k k ℂ)) c = Fintype.card k * mult X c := by
+theorem mult_kron_one (M : Matrix n n ℂ) (c : ℂ) :
+    mult (M ⊗ₖ (1 : Matrix k k ℂ)) c = Fintype.card k * mult M c := by
   rw [mult, charpoly_kron_one, roots_pow, Multiset.count_nsmul, mult]
 
 /-- `⊕ 0` keeps every nonzero multiplicity. -/
-theorem mult_directSum (X : Matrix n n ℂ) {c : ℂ} (hc : c ≠ 0) :
-    mult (fromBlocks X 0 0 (0 : Matrix m m ℂ)) c = mult X c := by
-  have hne : charpoly X * (X : ℂ[X]) ^ Fintype.card m ≠ 0 :=
-    ((charpoly_monic X).mul ((monic_X).pow _)).ne_zero
+theorem mult_directSum (M : Matrix n n ℂ) {c : ℂ} (hc : c ≠ 0) :
+    mult (fromBlocks M 0 0 (0 : Matrix m m ℂ)) c = mult M c := by
+  have hne : charpoly M * (Polynomial.X : ℂ[X]) ^ Fintype.card m ≠ 0 :=
+    ((charpoly_monic M).mul ((monic_X).pow _)).ne_zero
   rw [mult, charpoly_fromBlocks_zero₁₂, charpoly_zero, roots_mul hne, roots_X_pow,
-    Multiset.count_add, Multiset.count_nsmul, Multiset.count_singleton, if_neg hc, mul_zero,
-    add_zero, mult]
+    Multiset.count_add, Multiset.count_nsmul, mult]
+  simp [hc]
 
-theorem mult_conj (U : Matrix m m ℂ) (hU : U ∈ unitaryGroup m ℂ) (X : Matrix m m ℂ) (c : ℂ) :
-    mult (U * X * Uᴴ) c = mult X c := by
+theorem mult_conj (U : Matrix m m ℂ) (hU : U ∈ unitaryGroup m ℂ) (M : Matrix m m ℂ) (c : ℂ) :
+    mult (U * M * Uᴴ) c = mult M c := by
   have h : Uᴴ * U = 1 := by
     have := (mem_unitaryGroup_iff').1 hU; rwa [star_eq_conjTranspose] at this
   rw [mult, charpoly_mul_comm, ← Matrix.mul_assoc, h, Matrix.one_mul, mult]
 
-theorem mult_reindex (e : n ≃ m) (X : Matrix n n ℂ) (c : ℂ) :
-    mult (reindex e e X) c = mult X c := by
+theorem mult_reindex (e : n ≃ m) (M : Matrix n n ℂ) (c : ℂ) :
+    mult (reindex e e M) c = mult M c := by
   rw [mult, charpoly_reindex, mult]
 
 /-- The standard morphism `X ↦ U (X ⊗ 1ₖ ⊕ 0) Uᴴ` is a `*`-homomorphism, injective when `k` is
@@ -250,13 +258,15 @@ theorem support_standard [Nonempty k] (U : Matrix (n × k ⊕ m) (n × k ⊕ m) 
 /-! ## Counterexample to conjecture (a): `{1,1,2}` versus `{1,2,2}` -/
 
 theorem mult_diagonal (d : n → ℂ) (c : ℂ) :
-    mult (diagonal d) c = (Finset.univ.filter fun i => d i = c).card := by
+    mult (diagonal d) c = (Finset.univ.val.map d).count c := by
   rw [mult, charpoly_diagonal]
-  have : (∏ i, (X - C (d i)) : ℂ[X]) = ((Finset.univ.val.map d).map fun a => X - C a).prod := by
+  have : (∏ i, (Polynomial.X - C (d i)) : ℂ[X]) =
+      ((Finset.univ.val.map d).map fun a => Polynomial.X - C a).prod := by
     rw [Multiset.map_map]; rfl
-  rw [this, roots_multiset_prod_X_sub_C, Multiset.count_map, Finset.card, Finset.filter_val]
-  congr 1
-  exact Multiset.filter_congr (fun _ _ => eq_comm)
+  rw [this, roots_multiset_prod_X_sub_C]
+
+theorem map_fin3 (d : Fin 3 → ℂ) : (Finset.univ.val.map d) = ({d 0, d 1, d 2} : Multiset ℂ) := by
+  rw [Fin.univ_val_map]; rfl
 
 /-- `X₁ = diag(1,1,2)`. -/
 noncomputable def X1 : Matrix (Fin 3) (Fin 3) ℂ := diagonal ![1, 1, 2]
@@ -268,27 +278,30 @@ theorem X1_psd : X1.PosSemidef := by
 theorem Y1_psd : Y1.PosSemidef := by
   rw [Y1, posSemidef_diagonal_iff]; intro i; fin_cases i <;> simp
 
-private lemma card3 (d : Fin 3 → ℂ) (c : ℂ) :
-    (Finset.univ.filter fun i => d i = c).card =
-      (if d 0 = c then 1 else 0) + (if d 1 = c then 1 else 0) + (if d 2 = c then 1 else 0) := by
-  rw [Finset.card_filter, Fin.sum_univ_three]
+theorem mult_X1 : mult X1 1 = 2 ∧ mult X1 2 = 1 ∧ ∀ c : ℂ, c ≠ 1 → c ≠ 2 → mult X1 c = 0 := by
+  simp only [X1, mult_diagonal, map_fin3]
+  refine ⟨by simp, by simp, fun c h1 h2 => by simp [h1, h2]⟩
 
-theorem mult_X1 (c : ℂ) : mult X1 c =
-    (if (1 : ℂ) = c then 2 else 0) + (if (2 : ℂ) = c then 1 else 0) := by
-  rw [X1, mult_diagonal, card3]; simp; split_ifs <;> simp
-
-theorem mult_Y1 (c : ℂ) : mult Y1 c =
-    (if (1 : ℂ) = c then 1 else 0) + (if (2 : ℂ) = c then 2 else 0) := by
-  rw [Y1, mult_diagonal, card3]; simp; split_ifs <;> simp; ring
+theorem mult_Y1 : mult Y1 1 = 1 ∧ mult Y1 2 = 2 ∧ ∀ c : ℂ, c ≠ 1 → c ≠ 2 → mult Y1 c = 0 := by
+  simp only [Y1, mult_diagonal, map_fin3]
+  refine ⟨by simp, by simp, fun c h1 h2 => by simp [h1, h2]⟩
 
 /-- Same set of nonzero eigenvalues, `{1, 2}`. -/
 theorem X1_support (c : ℂ) : 0 < mult X1 c ↔ c = 1 ∨ c = 2 := by
-  rw [mult_X1]; by_cases h1 : (1 : ℂ) = c <;> by_cases h2 : (2 : ℂ) = c <;> simp [h1, h2] <;>
-    first | (subst h1; norm_num at h2) | tauto | (constructor <;> intro h <;> simp_all [eq_comm])
+  obtain ⟨h1, h2, h0⟩ := mult_X1
+  by_cases e1 : c = 1
+  · subst e1; simp [h1]
+  by_cases e2 : c = 2
+  · subst e2; simp [h2]
+  simp [h0 c e1 e2, e1, e2]
 
 theorem Y1_support (c : ℂ) : 0 < mult Y1 c ↔ c = 1 ∨ c = 2 := by
-  rw [mult_Y1]; by_cases h1 : (1 : ℂ) = c <;> by_cases h2 : (2 : ℂ) = c <;> simp [h1, h2] <;>
-    first | (subst h1; norm_num at h2) | tauto | (constructor <;> intro h <;> simp_all [eq_comm])
+  obtain ⟨h1, h2, h0⟩ := mult_Y1
+  by_cases e1 : c = 1
+  · subst e1; simp [h1]
+  by_cases e2 : c = 2
+  · subst e2; simp [h2]
+  simp [h0 c e1 e2, e1, e2]
 
 /-- The invariant `Q X : mult X 1 = 2 · mult X 2` (multiplicity ratio). -/
 def Q (X : Matrix n n ℂ) : Prop := mult X 1 = 2 * mult X 2
@@ -307,8 +320,8 @@ theorem Q_standard [Nonempty k] (U : Matrix (n × k ⊕ m) (n × k ⊕ m) ℂ)
   · intro h; rw [h]; ring
 
 /-- `Q` separates `X₁` and `Y₁`. -/
-theorem Q_X1 : Q X1 := by unfold Q; rw [mult_X1, mult_X1]; norm_num
-theorem Q_Y1 : ¬ Q Y1 := by unfold Q; rw [mult_Y1, mult_Y1]; norm_num
+theorem Q_X1 : Q X1 := by unfold Q; rw [mult_X1.1, mult_X1.2.1]
+theorem Q_Y1 : ¬ Q Y1 := by unfold Q; rw [mult_Y1.1, mult_Y1.2.1]; norm_num
 
 /-! ## The zigzag lemma (diagonal form) -/
 
@@ -320,7 +333,7 @@ theorem diag_kron_one (d : n → ℂ) :
 /-- `diag(d) ⊕ 0 = diag(d, 0, …, 0)`. -/
 theorem diag_directSum (d : n → ℂ) :
     fromBlocks (diagonal d) 0 0 (0 : Matrix m m ℂ) = diagonal (Sum.elim d 0) := by
-  rw [← diagonal_zero, fromBlocks_diagonal]
+  rw [← diagonal_zero, fromBlocks_diagonal]; rfl
 
 /-- Explicit span for `{1,1,2,2}`: `diag(1,2) ⊗ 1₂ = diag(1,1,2,2)` (index order `(i,a)`), so
 `diag(1,2) ∈ Pos(2)` maps onto `diag(1,1,2,2) ∈ Pos(4)`. -/
@@ -420,6 +433,7 @@ end NaturalInvariants
 #print axioms NaturalInvariants.mult_standard
 #print axioms NaturalInvariants.support_standard
 #print axioms NaturalInvariants.mult_diagonal
+#print axioms NaturalInvariants.map_fin3
 #print axioms NaturalInvariants.X1_psd
 #print axioms NaturalInvariants.Y1_psd
 #print axioms NaturalInvariants.mult_X1

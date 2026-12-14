@@ -24,12 +24,12 @@ Exit code 0 iff every check passes.
 """
 import random
 import sys
-from fractions import Fraction
 
 import sympy as sp
+from sympy import QQ_I
+from sympy.polys.matrices import DomainMatrix
 
 random.seed(20261214)
-I = sp.I
 t = sp.symbols("t")
 PASS = 0
 FAIL = 0
@@ -44,77 +44,126 @@ def check(name, cond):
         print("FAIL:", name)
 
 
+# ---- exact matrices over Q(i) (sympy DomainMatrix over QQ_I)
+def q(x, y=0):
+    return QQ_I(sp.Rational(x), sp.Rational(y))
+
+
+ZERO = q(0)
+ONE = q(1)
+
+
+def conj(a):
+    return QQ_I(a.x, -a.y)
+
+
+def mat(rows):
+    n, m = len(rows), len(rows[0]) if rows else 0
+    return DomainMatrix([[x if isinstance(x, type(ONE)) else q(x) for x in r] for r in rows], (n, m), QQ_I)
+
+
+def eye(n):
+    return mat([[ONE if i == j else ZERO for j in range(n)] for i in range(n)])
+
+
+def zeros(n):
+    return mat([[ZERO] * n for _ in range(n)])
+
+
+def diag(*d):
+    n = len(d)
+    return mat([[q(d[i]) if i == j else ZERO for j in range(n)] for i in range(n)])
+
+
 def dag(A):
-    return A.conjugate().T
-
-
-def simp(A):
-    return A.applyfunc(lambda z: sp.nsimplify(sp.expand(z)) if z != 0 else z)
+    L = A.to_list()
+    r, c = A.shape
+    return mat([[conj(L[i][j]) for i in range(r)] for j in range(c)])
 
 
 def is_zero(A):
-    return all(sp.simplify(sp.expand(z)) == 0 for z in A)
+    return all(x == ZERO for row in A.to_list() for x in row)
 
 
-def rand_gauss_rat(lo=-3, hi=3, den=(1, 2, 3)):
-    return sp.Rational(random.randint(lo, hi), random.choice(den)) + I * sp.Rational(
-        random.randint(lo, hi), random.choice(den))
+def eq(A, B):
+    return A.shape == B.shape and is_zero(A - B)
 
 
-def rand_herm(n):
-    H = sp.zeros(n, n)
-    for i in range(n):
-        H[i, i] = sp.Rational(random.randint(-3, 3), random.choice((1, 2, 3)))
-        for j in range(i + 1, n):
-            z = rand_gauss_rat()
-            H[i, j] = z
-            H[j, i] = sp.conjugate(z)
-    return H
+def scal(c, A):
+    return mat([[c * x for x in row] for row in A.to_list()])
 
 
-def cayley(n):
-    """Exact unitary (1 - iH)(1 + iH)^{-1}."""
-    H = rand_herm(n)
-    Id = sp.eye(n)
-    return ((Id - I * H) * (Id + I * H).inv()).applyfunc(sp.expand)
-
-
-def perm_phase(n):
-    p = list(range(n))
-    random.shuffle(p)
-    phases = [1, -1, I, -I]
-    P = sp.zeros(n, n)
-    for i in range(n):
-        P[p[i], i] = random.choice(phases)
-    return P
-
-
-def rand_unitary(n):
-    return (cayley(n) * perm_phase(n)).applyfunc(sp.expand)
+def trace(A):
+    L = A.to_list()
+    return sum((L[i][i] for i in range(A.shape[0])), ZERO)
 
 
 def kron_one(X, k):
-    return sp.kronecker_product(X, sp.eye(k))
+    L = X.to_list()
+    n = X.shape[0]
+    N = n * k
+    return mat([[L[i // k][j // k] if (i % k) == (j % k) else ZERO for j in range(N)] for i in range(N)])
 
 
 def plus_zero(X, z):
     if z == 0:
         return X
-    return sp.diag(X, sp.zeros(z, z))
+    L = X.to_list()
+    n = X.shape[0]
+    N = n + z
+    return mat([[L[i][j] if (i < n and j < n) else ZERO for j in range(N)] for i in range(N)])
+
+
+def rand_gauss_rat(lo=-3, hi=3, den=(1, 2, 3)):
+    return q(sp.Rational(random.randint(lo, hi), random.choice(den)),
+             sp.Rational(random.randint(lo, hi), random.choice(den)))
+
+
+def rand_herm(n):
+    H = [[ZERO] * n for _ in range(n)]
+    for i in range(n):
+        H[i][i] = q(sp.Rational(random.randint(-3, 3), random.choice((1, 2, 3))))
+        for j in range(i + 1, n):
+            z = rand_gauss_rat()
+            H[i][j] = z
+            H[j][i] = conj(z)
+    return mat(H)
+
+
+def cayley(n):
+    """Exact unitary (1 - iH)(1 + iH)^{-1}, H Hermitian with Gaussian-rational entries."""
+    H = rand_herm(n)
+    iH = scal(QQ_I(0, 1), H)
+    return (eye(n) - iH) * (eye(n) + iH).inv()
+
+
+def perm_phase(n):
+    p = list(range(n))
+    random.shuffle(p)
+    phases = [q(1), q(-1), q(0, 1), q(0, -1)]
+    P = [[ZERO] * n for _ in range(n)]
+    for i in range(n):
+        P[p[i]][i] = random.choice(phases)
+    return mat(P)
+
+
+def rand_unitary(n):
+    return cayley(n) * perm_phase(n)
 
 
 def phi(X, k, z, V):
-    return (V * plus_zero(kron_one(X, k), z) * dag(V)).applyfunc(sp.expand)
+    return V * plus_zero(kron_one(X, k), z) * dag(V)
 
 
 def spectrum(X):
-    """Exact eigenvalues with multiplicities from the characteristic polynomial."""
-    p = sp.Poly(sp.expand((t * sp.eye(X.shape[0]) - X).det(method="berkowitz")), t)
-    coeffs = [sp.nsimplify(sp.simplify(c)) for c in p.all_coeffs()]
-    p = sp.Poly(coeffs, t)
+    """Exact eigenvalues with multiplicities: the characteristic polynomial has rational
+    coefficients (X Hermitian over Q(i)) and is factored over Q by sympy."""
+    cs = X.charpoly()
+    assert all(c.y == 0 for c in cs), "charpoly not real"
+    p = sp.Poly([sp.Rational(c.x) for c in cs], t)
     r = sp.roots(p)
     assert sum(r.values()) == X.shape[0], "charpoly did not split over Q"
-    return {sp.nsimplify(k): v for k, v in r.items()}
+    return dict(r)
 
 
 def nonzero_set(spec):
@@ -135,20 +184,28 @@ def reduced(spec):
     return tuple(sorted((l, v // g) for l, v in m.items()))
 
 
+def real(a):
+    assert a.y == 0
+    return sp.Rational(a.x)
+
+
 def e2(X):
-    return sp.expand((X.trace() ** 2 - (X * X).trace()) / 2)
+    return real((trace(X) ** 2 - trace(X * X)) / q(2))
+
+
+def rank(X):
+    return X.rank()
 
 
 def mean_nonzero(X):
-    r = X.rank(simplify=True)
-    return sp.nsimplify(sp.simplify(X.trace() / r)) if r else None
+    r = rank(X)
+    return real(trace(X)) / r if r else None
 
 
 def psd_from(diag_entries):
     n = len(diag_entries)
     W = rand_unitary(n)
-    D = sp.diag(*[sp.Rational(d) for d in diag_entries])
-    return (W * D * dag(W)).applyfunc(sp.expand), W
+    return W * diag(*diag_entries) * dag(W), W
 
 
 # ---------------------------------------------------------------- A, B: random morphisms
@@ -162,19 +219,23 @@ cases = [
     ([1, 2, 3], 1, 0),
     (["7/3", 1], 2, 2),
 ]
+for _ in range(30):  # random cases: eigenvalue lists with repeats and zeros
+    n = random.randint(1, 4)
+    pool = [0, 1, 2, sp.Rational(1, 2), sp.Rational(5, 3)]
+    cases.append(([random.choice(pool) for _ in range(n)], random.randint(1, 3), random.randint(0, 2)))
 for entries, k, z in cases:
     n = len(entries)
     X, W = psd_from(entries)
     m = k * n + z
     V = rand_unitary(m)
-    check(f"W unitary {entries}", is_zero(dag(W) * W - sp.eye(n)))
-    check(f"V unitary m={m}", is_zero(dag(V) * V - sp.eye(m)))
+    check(f"W unitary {entries}", is_zero(dag(W) * W - eye(n)))
+    check(f"V unitary m={m}", is_zero(dag(V) * V - eye(m)))
     # *-hom on random (non-Hermitian) inputs
-    A = sp.Matrix(n, n, lambda i, j: rand_gauss_rat())
-    B = sp.Matrix(n, n, lambda i, j: rand_gauss_rat())
+    A = mat([[rand_gauss_rat() for _ in range(n)] for _ in range(n)])
+    B = mat([[rand_gauss_rat() for _ in range(n)] for _ in range(n)])
     c = rand_gauss_rat()
     check("phi additive", is_zero(phi(A + B, k, z, V) - phi(A, k, z, V) - phi(B, k, z, V)))
-    check("phi linear", is_zero(phi(c * A, k, z, V) - c * phi(A, k, z, V)))
+    check("phi linear", is_zero(phi(scal(c, A), k, z, V) - scal(c, phi(A, k, z, V))))
     check("phi multiplicative", is_zero(phi(A * B, k, z, V) - phi(A, k, z, V) * phi(B, k, z, V)))
     check("phi star", is_zero(phi(dag(A), k, z, V) - dag(phi(A, k, z, V))))
     check("phi injective on this X (phi(X) != 0 iff X != 0)",
@@ -199,28 +260,35 @@ for entries, k, z in cases:
           all(l >= 0 for l in sY) and is_zero(Y - dag(Y)))
 
 # ---------------------------------------------------------------- C: witnesses
-X0 = sp.diag(1, 2)
+X0 = diag(1, 2)
 X0k = kron_one(X0, 2)
 X0z = plus_zero(X0, 1)
-check("tr witness: tr X0 = 3, tr(X0 ⊗ 1_2) = 6", X0.trace() == 3 and X0k.trace() == 6)
-check("det witness (plus zero): 2 -> 0", X0.det() == 2 and X0z.det() == 0)
-check("det witness (⊗1_2): 2 -> 4", X0k.det() == 4)
+tr = lambda M: real(trace(M))
+det = lambda M: real(M.det())
+check("tr witness: tr X0 = 3, tr(X0 ⊗ 1_2) = 6", tr(X0) == 3 and tr(X0k) == 6)
+check("det witness (plus zero): 2 -> 0", det(X0) == 2 and det(X0z) == 0)
+check("det witness (⊗1_2): 2 -> 4", det(X0k) == 4)
 check("e2 witness (⊗1_2): 2 -> 13", e2(X0) == 2 and e2(X0k) == 13)
-check("rank witness (⊗1_2): 2 -> 4", X0.rank() == 2 and X0k.rank() == 4)
-pur = lambda M: sp.Rational((M * M).trace(), M.trace() ** 2)
+check("rank witness (⊗1_2): 2 -> 4", rank(X0) == 2 and rank(X0k) == 4)
+pur = lambda M: tr(M * M) / tr(M) ** 2
 check("purity witness (⊗1_2): 5/9 -> 5/18", pur(X0) == sp.Rational(5, 9) and pur(X0k) == sp.Rational(5, 18))
 check("purity NOT changed by plus zero", pur(X0z) == pur(X0))
 check("tr, e2, rank NOT changed by plus zero",
-      X0z.trace() == X0.trace() and e2(X0z) == e2(X0) and X0z.rank() == X0.rank())
-# the same witnesses after a random unitary (generic morphism, not just the bare generator)
+      tr(X0z) == tr(X0) and e2(X0z) == e2(X0) and rank(X0z) == rank(X0))
+# the same witnesses after a random unitary (a generic morphism, not just the bare generator)
 V4 = rand_unitary(4)
 Z = phi(X0, 2, 0, V4)
-check("witnesses survive unitary dressing: tr 6, det 4, e2 13",
-      sp.simplify(Z.trace()) == 6 and sp.simplify(Z.det()) == 4 and sp.simplify(e2(Z)) == 13)
+check("witnesses survive unitary dressing: tr 6, det 4, e2 13, rank 4, purity 5/18",
+      tr(Z) == 6 and det(Z) == 4 and e2(Z) == 13 and rank(Z) == 4 and pur(Z) == sp.Rational(5, 18))
+# natural ones are unchanged along the same morphisms
+check("opnorm, tr/rank, rank*purity unchanged along ⊗1_2 and ⊕0",
+      max(spectrum(Z)) == max(spectrum(X0)) == max(spectrum(X0z)) == 2
+      and mean_nonzero(Z) == mean_nonzero(X0) == mean_nonzero(X0z)
+      and rank(Z) * pur(Z) == rank(X0) * pur(X0) == rank(X0z) * pur(X0z))
 
 # ---------------------------------------------------------------- D: {1,1,2} vs {1,2,2}
-X1 = sp.diag(1, 1, 2)
-Y1 = sp.diag(1, 2, 2)
+X1 = diag(1, 1, 2)
+Y1 = diag(1, 2, 2)
 check("same set of nonzero eigenvalues {1,2}", nonzero_set(spectrum(X1)) == nonzero_set(spectrum(Y1)) == frozenset({1, 2}))
 check("tr/rank separates them: 4/3 vs 5/3",
       mean_nonzero(X1) == sp.Rational(4, 3) and mean_nonzero(Y1) == sp.Rational(5, 3))
@@ -259,7 +327,7 @@ check("X1⊗1_2 and Y1⊗1_2: same nonzero set, different multiplicities",
 
 # ---------------------------------------------------------------- E: explicit span psi(D) = X
 for entries, g, z in [([1, 2], 2, 0), ([1, 2], 2, 1), ([1, 1, 2], 1, 2), (["1/2", 3, 3], 3, 1)]:
-    D = sp.diag(*[sp.Rational(d) for d in sorted(entries, key=lambda s: sp.Rational(s))])
+    D = diag(*sorted(entries, key=lambda s: sp.Rational(s)))
     # X with multiplicities g * (multiplicities of D), plus z zeros, dressed by a unitary U
     n = g * D.shape[0] + z
     U = rand_unitary(n)
@@ -269,24 +337,29 @@ for entries, g, z in [([1, 2], 2, 0), ([1, 2], 2, 1), ([1, 1, 2], 1, 2), (["1/2"
     target_diag += [0] * z
     # D ⊗ 1_g is already diag(d_1 x g, d_2 x g, ...) because D is sorted: no permutation needed
     check(f"D⊗1_g ⊕ 0 equals the grouped diagonal {entries} g={g}",
-          plus_zero(kron_one(D, g), z) == sp.diag(*target_diag))
-    X = (U * sp.diag(*target_diag) * dag(U)).applyfunc(sp.expand)
+          eq(plus_zero(kron_one(D, g), z), diag(*target_diag)))
+    X = U * diag(*target_diag) * dag(U)
     check("psi(D) = X for psi = U(·⊗1_g ⊕ 0)U^†", is_zero(phi(D, g, z, U) - X))
     check("reduced(X) = reduced(D)", reduced(spectrum(X)) == reduced(spectrum(D)))
 # the span connecting {1,1,2,2} (in M_4) and {1,2,0} (in M_3) through D = diag(1,2) in M_2
-D = sp.diag(1, 2)
+D = diag(1, 2)
 A4 = phi(D, 2, 0, rand_unitary(4))
 B3 = phi(D, 1, 1, rand_unitary(3))
 check("span: diag(1,2) -> {1,1,2,2} and -> {1,2,0}",
       spectrum(A4) == {1: 2, 2: 2} and spectrum(B3) == {0: 1, 1: 1, 2: 1})
 
 # ---------------------------------------------------------------- F: zero morphism collapse
-Xa = sp.diag(1, 2)
-zero_map = lambda M: sp.zeros(1, 1)
+Xa = diag(1, 2)
+A = mat([[rand_gauss_rat() for _ in range(2)] for _ in range(2)])
+B = mat([[rand_gauss_rat() for _ in range(2)] for _ in range(2)])
+zero_map = lambda M: zeros(1)
 check("zero map is a *-hom on samples",
-      zero_map(Xa * Xa) == zero_map(Xa) * zero_map(Xa) and zero_map(dag(Xa)) == dag(zero_map(Xa)))
+      eq(zero_map(A * B), zero_map(A) * zero_map(B)) and eq(zero_map(dag(A)), dag(zero_map(A)))
+      and eq(zero_map(A + B), zero_map(A) + zero_map(B)))
 check("operator norm not natural along the zero map: 2 -> 0",
       max(spectrum(Xa)) == 2 and max(spectrum(zero_map(Xa))) == 0)
+check("zero map sends diag(1,2) and diag(5) to the same point (forces f(diag(1,2)) = f(diag(5)))",
+      eq(zero_map(Xa), zero_map(diag(5))))
 
 print(f"PASS {PASS}  FAIL {FAIL}")
 sys.exit(0 if FAIL == 0 else 1)
