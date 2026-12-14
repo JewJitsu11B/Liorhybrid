@@ -435,3 +435,5 @@ end PhysCheck
 #print axioms PhysCheck.sm_Z6_separated
 #print axioms PhysCheck.z6_is_quotient
 #print axioms PhysCheck.sm_quot_separated
+#print axioms PhysCheck.hyper_hol
+#print axioms PhysCheck.hyper_flat

@@ -1,4 +1,4 @@
-"""Independent check (plain Fractions; no Lean, no sympy) of the U(1) hypercharge data and the
+"""Independent check (plain Fractions, and sympy for the ℤ₆ invariances; no Lean) of the U(1) hypercharge data and the
 Standard-Model statements in physcheck/PhysCheck.lean.
 
 Reads the torus nerve and loops from NonAbelianLieExamples / NonAbelianExamples and the tables
