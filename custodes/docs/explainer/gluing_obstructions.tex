@@ -1,14 +1,14 @@
 \documentclass[10pt,letterpaper]{article}
-\usepackage[margin=0.5in]{geometry}
+\usepackage[margin=0.7in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
 \usepackage{newunicodechar}
 \newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
-\setlength{\parindent}{0pt}\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
 \setlist{nosep,leftmargin=1.4em}
 \renewcommand{\arraystretch}{1.15}
-\newcommand{\sect}[1]{\par\vspace{2pt}{\large\bfseries #1}\par\vspace{1pt}}
+\newcommand{\sect}[1]{\par\vspace{5pt}{\large\bfseries #1}\par\vspace{1pt}}
 \newcommand{\code}[1]{\texttt{\small #1}}
 % \lean{name} cites a Lean declaration; gate G4 resolves and fingerprints every tag in this file.
 \newcommand{\lean}[1]{\texttt{\small\detokenize{#1}}}
@@ -84,14 +84,15 @@ The pattern is not special to cohomology. Give a probability table for each \emp
 \end{itemize}
 A re-check (358 checks) repeats each certificate exactly; numerically (floating-point LP) it cross-checks feasibility and glues 200 random one-parameter families on $XY$, $YZ$, consistent with Vorob'ev. The lesson is the same as for $\check H^1$: local consistency is not global existence, and when it fails there is a finite witness the kernel can check.
 
-\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3)}
+\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3) and the Standard Model}
 For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ change under a gauge $h_i$ as $g_{ij}\mapsto h_i\,g_{ij}\,h_j^{-1}$. The classes form a pointed set, so the linear certificates above do not apply. What survives is holonomy: by \lean{hol_gauge}, for any group, the holonomy of a path from $a$ to $b$ becomes $h_a\,\mathrm{hol}\,h_b^{-1}$. An explicit gauge proves triviality; a closed loop with holonomy $\ne1$ proves an obstruction (\lean{not_trivial_of_hol}); for finite $G$, the absence of a \emph{simultaneous} conjugator of several loop holonomies proves inequivalence (\lean{not_cohom_of_check}); for $G=\mathrm{SU}(n,\mathbb{C})$, different Wilson loops (holonomy traces) around a closed loop exclude every $\mathrm{SU}(n,\mathbb{C})$-valued gauge (\lean{not_cohom_of_trace}).
 \begin{itemize}
 \item \emph{Abelianizing loses obstructions.} On the circle, an S$_3$ bundle whose sign shadow in $\mathbb{Z}/2$ is trivial (\lean{circle_sign_trivial}) is itself obstructed (\lean{NonAbelian.Examples.circle_obstructed}).
 \item \emph{Invariants of the generating cycles are not enough.} On the 3$\times$3 torus, two flat bundles with conjugate holonomies around each cycle $x,y$ at vertex 0 (e.g.\ \lean{su2_y_conj}) are inequivalent in S$_3$ (\lean{torus_inequiv}), SU(2) (\lean{su2_inequiv}) and SU(3) (\lean{su3_inequiv}). In SU(2) the Wilson loops around the diagonal cycle are $-14/25$ and $2$ (\lean{su2_wilson}).
 \item \emph{Simple connectivity.} A spanning tree plus an ordered list of triangle closures is a finite certificate that, for every group $G$, every flat $G$-bundle is trivial (\lean{trivial_of_simplyConnected}); it passes on the octahedral sphere (\lean{octahedron_simply_connected}) and no such certificate passes on the torus (\lean{torus_no_certificate}).
+\item \emph{The Standard Model group.} Physlib (PhysLean) defines $G_{\mathrm{SM}}=\mathrm{SU}(3)\times\mathrm{SU}(2)\times\mathrm{U}(1)$, and its SU(3) factor is, by definition, the group used above (\lean{PhysCheck.su3_is_physlib_factor}). The SU(3) and SU(2) torus bundles together with a U(1) hypercharge bundle form a flat $G_{\mathrm{SM}}$ bundle (\lean{PhysCheck.sm_flat}) that admits no global gauge (\lean{PhysCheck.sm_obstructed}). Equivalence in $G_{\mathrm{SM}}$ is equivalence in each factor (\lean{PhysCheck.sm_cohom_iff}). Bundles that differ only in colour are inequivalent (\lean{PhysCheck.sm_colour_inequiv}), and so are bundles that differ only in hypercharge: U(1) is abelian, so a loop holonomy is itself gauge invariant, and around $y$ it is $(5+12i)/13$ for one and $(5-12i)/13$ for the other (\lean{PhysCheck.sm_hyper_inequiv}). These theorems are stated in Physlib's own definitions, in a separate Lean project, so the certificate library does not depend on Physlib. They concern the unquotiented product; the physical group is its quotient by $\mathbb{Z}_6$ (or a subgroup), which is not covered.
 \end{itemize}
-Exact re-checks (148 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$, background), and SU($n$) in plain fraction arithmetic. SU($n$)-bundles over a 2-complex are topologically trivial (background), so SU($n$) results concern flat structures; smooth connections, curvature and the instanton number ($c_2\in H^4$) are not covered.
+Exact re-checks (168 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$, background), and SU($n$) and U(1) in plain fraction arithmetic. Cadabra2 independently re-derives the gauge covariance of holonomy in index notation and recomputes, from the Lean files, the unitarity of every SU(2)/SU(3) matrix and the Wilson loops (11 checks). SU($n$)-bundles over a 2-complex are topologically trivial (background), so SU($n$) results concern flat structures; smooth connections, curvature and the instanton number ($c_2\in H^4$) are not covered.
 
 \sect{What is still trusted}
 A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
@@ -103,7 +104,7 @@ A certificate closes the gap only as far as its statement reaches. The remaining
 Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology, Leray; $\Delta$-complex $=$ singular) is a separate theorem. Refinement invariance is certified for the subdivisions shown; Leray's theorem itself is not formalized. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
 Recurrent spaces & Infinite unions and self-similar limits have no finite answer ($\varprojlim^1$ terms, non-finitely-generated limits). & Certify each stage and the connecting maps; state the limit as an assumption.\\
 Input data & A certificate checks the computation, not where its inputs came from. Seeded \code{randn} numbers certify perfectly; so would wrong subdivision matrices $e_i,\varphi$. & Ledger the provenance; screen deposited values against known generator streams.\\
-Nonabelian gluing & Certified for flat bundles on a nerve. No certified theorem turns equal Wilson loops into equivalence; continuum connections are not covered. & A gauge certifies equivalence (\lean{cohom_of_check}; SU($n$): triviality only, \lean{trivial_of_checkQ}); for SU($n$), finitely many word traces decide it (Procesi; background, not certified).\\
+Nonabelian gluing & Certified for flat bundles on a nerve. No certified theorem turns equal Wilson loops into equivalence; continuum connections and the $\mathbb{Z}_6$ quotient of the Standard Model group are not covered. & A gauge certifies equivalence (\lean{cohom_of_check}; SU($n$): triviality only, \lean{trivial_of_checkQ}); for SU($n$), finitely many word traces decide it (Procesi; background, not certified).\\
 Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement, so any later change forces fresh review.\\
 Uniqueness of $d$ & The Smith certificate fixes the group; it does not prove that any two certificates give the same $d$. & Not needed for the isomorphism; provable from the structure theorem.\\
 The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``two independent kernels both accept''.\\\bottomrule

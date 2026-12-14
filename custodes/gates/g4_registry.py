@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import json
 import re
 import sys
@@ -56,7 +57,38 @@ def paper_tags(t, papers: list[Path]) -> dict[str, list[str]]:
                     tag += GREEK[m.group(3)]
                 if tag == "#1":
                     continue                      # the macro definition itself
-                out.setdefault(tag, []).append(f"{p.relative_to(t.root)}:{i}")
+                out.setdefault(tag, []).append(f"{os.path.relpath(p, t.root)}:{i}")
+    return out
+
+
+def split_tags(t, pcfg: dict, papers: list[Path], tags: dict[str, list[str]], rep: Report):
+    """A paper may cite declarations of more than one target (e.g. a Lake project that depends on a
+    library the main target must not build). Each tag is gated by exactly one target:
+    * `only_prefix = "P."`: this target checks only tags starting with `P.`;
+    * `delegate = [{ prefix = "P.", target = "x.toml" }]`: tags starting with `P.` are checked by the
+      named target, which must exist, declare `only_prefix = "P."` and cover these same papers.
+    Fails closed: a delegate that does not take the tags back is a FAIL, not a skip."""
+    only = pcfg.get("only_prefix")
+    if only is not None:
+        return {k: v for k, v in tags.items() if k.startswith(only)}
+    out = dict(tags)
+    for d in pcfg.get("delegate", []):
+        pre, dpath = d["prefix"], t.rel_to_cfg(d["target"])
+        mine = sorted(k for k in tags if k.startswith(pre))
+        if not dpath.exists():
+            rep.fail(f"delegate target {dpath} for prefix {pre!r} does not exist"); continue
+        dt = load_target(str(dpath))
+        dp = dt.cfg.get("papers", {})
+        if dp.get("only_prefix") != pre:
+            rep.fail(f"delegate target {dpath.name} does not declare only_prefix = {pre!r}"); continue
+        dpapers = {p.resolve() for p in glob_files(dt.root, dp.get("tex", []))}
+        missing = [p for p in papers if p.resolve() not in dpapers]
+        if missing:
+            rep.fail(f"delegate target {dpath.name} does not cover {', '.join(map(str, missing))}"); continue
+        for k in mine:
+            out.pop(k)
+        rep.note(f"{len(mine)} tags with prefix {pre!r} delegated to target {dt.cfg.get('name')}: "
+                 + ", ".join(mine))
     return out
 
 
@@ -161,6 +193,7 @@ def gate() -> int:
         raise GateError(f"[papers] vacuity must be \"fail\" or \"warn\", got {vac_mode!r}")
     papers = glob_files(t.root, pcfg["tex"])
     tags = paper_tags(t, papers)
+    tags = split_tags(t, pcfg, papers, tags, rep)
     reg_path = t.rel_to_cfg(pcfg["registry"])
     results = resolve(t, list(tags)) if tags else []
     by_tag: dict[str, list[dict]] = {}

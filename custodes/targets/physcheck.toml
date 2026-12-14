@@ -4,10 +4,17 @@
 name = "physcheck"
 root = "../physcheck"
 scan_exclude = [".lake", ".git"]
-gates = ["G1", "G2"]
+gates = ["G1", "G2", "G4"]
 
 [lean]
 mode = "project"
 project = "."
 toolchain = "leanprover/lean4:v4.35.0"
 libs = [{ name = "PhysCheck", srcDir = "." }]
+
+[papers]
+# The explainer's Standard-Model claims cite PhysCheck declarations; the custodes target delegates
+# the `PhysCheck.` tags here (see its [papers] delegate) and this target checks only those.
+tex = ["../docs/explainer/*.tex"]
+only_prefix = "PhysCheck."
+registry = "../registry/physcheck.toml"   # relative to this file
