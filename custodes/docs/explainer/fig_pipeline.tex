@@ -1,0 +1,21 @@
+% Pipeline of the verification stack (components and gates as defined in the text).
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  box/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,minimum height=8.5mm},
+  trusted/.style={box,fill=black!6},
+  untrusted/.style={box,dashed}]
+\node[untrusted] (py)   at (0,0)    {Python\\finds a witness\\\textit{(untrusted)}};
+\node[box]       (cert) at (2.75,0) {certificate\\exact $\mathbb{Z}$, $\mathbb{Q}$, $\mathbb{Q}(i)$\\data};
+\node[trusted]   (lean) at (5.9,0)  {Lean kernel:\\checker $=$ \code{true}\\$\Rightarrow$ statement};
+\node[trusted]   (g3)   at (9.25,0) {G3: \code{leanchecker}\\and nanoda\\re-check};
+\node[box]       (re)   at (2.75,-1.55) {SymPy / Cadabra2\\exact re-check\\(PASS/FAIL)};
+\node[box]       (tex)  at (2.75,1.6) {paper claim\\\code{\textbackslash lean\{tag\}}};
+\node[trusted]   (g4)   at (5.9,1.6) {G4: resolve, fingerprint,\\satisfiability witness};
+\node[trusted]   (g12)  at (7.6,-1.55) {G1 tokens, G2 axioms:\\every declaration};
+\draw[->] (py) -- (cert);
+\draw[->] (cert) -- (lean);
+\draw[->] (lean) -- (g3);
+\draw[->] (cert) -- (re);
+\draw[->] (tex) -- (g4);
+\draw[->] (g4) -- node[right]{\scriptsize the cited declaration} (lean);
+\draw[->,black!60] (g12) -- (lean.south);
+\end{tikzpicture}
