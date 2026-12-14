@@ -28,5 +28,6 @@ import Custodes.Algebra.NonAbelian
 import Custodes.Algebra.NonAbelianExamples
 import Custodes.Algebra.NonAbelianLie
 import Custodes.Algebra.NonAbelianLieExamples
+import Custodes.Algebra.NonAbelianSphere
 import Custodes.Finite.Monoid
 import Custodes.Witnesses
