@@ -54,7 +54,7 @@ python python/check_entanglement.py
 | `check_biquaternion.py` | Q1-Q9: biquaternions, complex 2x2 matrices and Cl(3,0) built independently and compared: the three are one algebra; the involutions, norm, trace, units and grades correspond |
 | `check_closure_mn.py` | M1-M10 at n = 2, 3, 4, 55 of 55: the closure `J J†` in M_n(C). Naturality, `det = |det J|^2`, Hermitian split, Killing form of gl(n), `e2 = (n-1)/(2n)(tr X)^2 + kappa(iX0,iX0)/(4n)`, `e2 = det` only at n = 2, `e2` Lorentzian of signature (1, n^2-1), closures in its future cone (a proper subcone for n >= 3), partial trace, I- and G-concurrence separating at n >= 3, SL(n) congruence fixing det but not `e2` for n >= 3 |
 | `check_closure_poster.py` | P1-P12, 12 of 12: enlargements `J (+) 0` (non-unital; keeps tr and `e2`, kills det), `J (x) 1` (tr x m, det^m), `J (x) K` (product carrier), direct-sum `e2` cross term, Born weights of the basis `{1, i lambda_a}` (unequal unless `e0 = sqrt(2/n) 1`), and the image of the component law `Z = A e^{-H/tau} + (1-A) e^{iS/hbar}` |
-| `check_component_law.py` | G1-G6, 7 of 7: the component-law region `L = {|Z_a| <= 1}` is not preserved by the gauge `J -> JU`, by `J (x) 1_m`, or by an adjoint basis change; it is preserved by `J (+) 0` with nested Gell-Mann bases |
+| `check_component_law.py` | G1-G7, 8 of 8: the component-law region `L = {|Z_a| <= 1}` is not preserved by the gauge `J -> JU`, by `J (x) 1_m`, or by an adjoint basis change; it is preserved by `J (+) 0` with nested Gell-Mann bases; G7: with `H > 0`, `A < 0` reaches every `|z| > 1` |
 | `check_fft_unitary.py` | F1-F9, 33 of 33: right-U(n) invariants of bidegree (d,d) are exactly the polynomials in `G = J J†` (n = 2, 3; d <= 3); the closure is the unique GL-equivariant, right-U(n)-invariant quadratic map up to a real scalar (n = 3, 4) |
 | `check_natural_invariants.py` | 564 of 564: natural invariants along injective *-homs are functions of the normalized nonzero spectral measure; witnesses that tr, det, e2, rank and purity are not natural; the zero map collapses naturality |
 | `check_entanglement.py` | E1-E9: Schmidt weights and concurrence of one carrier, in matrix form and in Cl(3,0) without matrices: closure as partial trace, eigenvalues `(1 +- v)/2`, `C = 2|det J|/tr = sqrt(1 - v^2)`, purity `= 1 - C^2/2`, invariance under unitaries, boosts adding rapidities, product carriers |
@@ -204,9 +204,12 @@ Fourier mode to L2. All of these are checked symbolically or numerically only.
 Two statements made while checking the M_n(C) poster were wrong and were corrected by the checks
 before anything was published:
 
-1. "With only `A + B = 1`, `A < 0` reaches every `|z| > 1`." False as stated. The parameter that
-   reaches `z` is `A = (1 - |z|^2) / (2 (1 - Re z))`; for `|z| > 1` it is negative when `Re z < 1`
-   and greater than 1 (so `B < 0`) when `Re z > 1`. Correct: points with `|z| > 1` need `A` outside
-   `[0, 1]`. (`check_closure_poster.py` P11 first failed on exactly this.)
+1. "With only `A + B = 1`, `A < 0` reaches every `|z| > 1`." True when `H > 0` is allowed, false
+   with `H = 0`. (This entry first called the statement false outright; the closure-family paper's
+   peer audit caught that.) With `H = 0` the parameter that reaches `z` is
+   `A = (1 - |z|^2) / (2 (1 - Re z))`; for `|z| > 1` it is negative when `Re z < 1` and greater than 1
+   (so `B < 0`) when `Re z > 1`. With `H > 0`: put `s = (|z| - 1)/4`, `t = |z + s| - 1 > s`, `A = -t`,
+   `e^{-H/tau} = s/t`, `w = (z + s)/(1 + t)`; then `A e^{-H/tau} + (1 - A) w = z` (`check_component_law.py` G7).
+   Conversely `A < 0` forces `|z| >= 1`. (`check_closure_poster.py` P11 first failed on the `H = 0` case.)
 2. "`H = 0` reaches every `z`." False on the line `Re z = 1`, `z != 1`, where `|z - A|^2 - (1 - A)^2 = y^2 > 0`
    for every real `A`. There `e^{-H/tau} = 1/2`, `A = -t` with `(3/4) t^2 + t = y^2` works (`law_surj`, P12).

@@ -16,6 +16,7 @@ G5  T7.3 tensor, FAILS: J = e_0 in L_n, J (x) 1_m = sqrt(m) e_0' has Z_0 = sqrt(
 G6  T7.4 adjoint basis change, FAILS: n = 2, J = sum_{a=1..3} e_a (in L_2), a rational g in SU(2) with
     some |Z_a(g J g^dag)| > 1
 
+G7  with H > 0, A < 0 reaches every |Z| > 1 (exact construction); with H = 0 and Re Z > 1, A > 1 is forced
 Exit code 0 iff every check passes (a 'FAILS' item passes when the failure is exhibited exactly)."""
 import itertools
 import random
@@ -166,6 +167,25 @@ for a, b, c_, d in itertools.product(range(-3, 4), repeat=4):
         break
 check("G6", found is not None and all(absq(z) <= 1 for z in coeffs(J, B2)),
       "J = e_1+e_2+e_3 in L_2; g = (%s) in SU(2) gives Z(gJg^dag) = %s" % (found[:4], found[4]) if found else "none")
+
+# G7: with H > 0 allowed, A < 0 reaches every |Z| > 1 (exact construction); with H = 0, Re Z >= 1 is unreachable by A < 0
+ok7 = True
+for Z in [sp.Integer(2), 1 + sp.I, sp.Rational(3, 2) + sp.I / 3, sp.Integer(-2), 3 * sp.I, 1 + sp.I / 10,
+          sp.Rational(11, 10), sp.Rational(-7, 5) + 2 * sp.I]:
+    s_ = (sp.Abs(Z) - 1) / 4
+    t = sp.Abs(Z + s_) - 1
+    A = -t
+    r = s_ / t
+    w = (Z + s_) / (1 + t)
+    ok7 &= bool(sp.simplify(t - s_) > 0) and bool(sp.simplify(r) > 0) and bool(sp.simplify(r - 1) < 0)
+    ok7 &= sp.simplify(sp.Abs(w) - 1) == 0 and sp.simplify(sp.expand_complex(A * r + (1 - A) * w - Z)) == 0
+    if sp.re(Z) >= 1 and Z != 1:  # H = 0 (r = 1): Z = A + (1 - A) w forces A = (1-|Z|^2)/(2(1-Re Z)) or no solution
+        if sp.re(Z) == 1:
+            ok7 &= True  # no real A at all on this line (P12)
+        else:
+            A0 = (1 - sp.Abs(Z) ** 2) / (2 * (1 - sp.re(Z)))
+            ok7 &= bool(sp.simplify(A0 - 1) > 0)
+check("G7", ok7, "A<0 with r=e^{-H/tau}<1 reaches |Z|>1 (8 exact points incl. Re Z>=1); with H=0 and Re Z>1 the forced A exceeds 1")
 
 print("\nPASS %d / FAIL %d" % (sum(RES), len(RES) - sum(RES)))
 sys.exit(0 if all(RES) else 1)

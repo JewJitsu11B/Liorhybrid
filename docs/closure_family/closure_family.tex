@@ -111,7 +111,7 @@ statement as written is a type-checked Lean~4 theorem whose axioms are among \te
 \texttt{Classical.choice}, \texttt{Quot.sound}; where Lean proves less, the tag says what it proves.
 [Computation: \texttt{file}] means exact symbolic or rational computation within the stated bounds. Remarks make no
 claims beyond what they cite. Shaded boxes headed \emph{In plain words} are informal, make no claims, and only restate
-the result before them. Lean indices are $0$-based; the text is $1$-based.
+the result before them. Matrix entries are indexed from $0$ in Lean and from $1$ in the text; component labels $a=0,\dots,n^2-1$ agree.
 
 \section{Core definitions}\label{sec:defs}
 
@@ -137,13 +137,14 @@ where $\mathrm{ad}_A(Y)=AY-YA$.
 \end{definition}
 
 For Hermitian $X$ with eigenvalues $\lambda_1,\dots,\lambda_n$ one has
-\[e_2(X)=\sum_{i<j}\lambda_i\lambda_j.\]
+\[e_2(X)=\tfrac12\Bigl(\bigl(\textstyle\sum_i\lambda_i\bigr)^2-\sum_i\lambda_i^2\Bigr)=\sum_{i<j}\lambda_i\lambda_j\]
+(Lean proves the first equality).
 \lean{ClosureMn.e2\_eigen}
 
 \begin{definition}[coordinate basis and components]\label{def:basis}
 Let $n\ge2$ and let $\Lambda_1,\dots,\Lambda_{n^2-1}$ be the generalized Gell-Mann matrices: for $1\le j<k\le n$ the
 symmetric $E_{jk}+E_{kj}$ and antisymmetric $-iE_{jk}+iE_{kj}$, and for $1\le l\le n-1$ the diagonal
-$\sqrt{2/(l(l+1))}\,\mathrm{diag}(1,\dots,1,-l,0,\dots,0)$ with $l$ ones. Put $b_0=\sqrt{2/n}\,\one_n$ and
+$\sqrt{2/(l(l+1))}\,\mathrm{diag}(1,\dots,1,-l,0,\dots,0)$ with $l$ ones. They are numbered in the order listed (pairs $(j,k)$ lexicographically, symmetric before antisymmetric, then $l=1,\dots,n-1$); for $n=2$, $(\Lambda_1,\Lambda_2,\Lambda_3)=(\sigma_x,\sigma_y,\sigma_z)$, matching \texttt{ComponentLaw.e}. Put $b_0=\sqrt{2/n}\,\one_n$ and
 $b_a=i\Lambda_a$ for $1\le a\le n^2-1$. The \emph{components} of $J\in\M n$ are $Z_a(J)=\tfrac12\tr(b_a^\dagger J)$.
 \computed{check\_component\_law.py G1, n = 2..5}
 \end{definition}
@@ -211,12 +212,12 @@ $\Iv{P}$ & $1$ if $P$ holds, else $0$ \\
 \section{The closure}\label{sec:closure}
 
 \begin{proposition}[naturality and gauge]\label{prop:nat}
-For $g,J\in\M n$ and $U\in U(n)$: $\cl(gJ)=g\,\cl(J)\,g^\dagger$ and $\cl(JU)=\cl(J)$. For every $*$-homomorphism
+For $g,J\in\M n$ and $U\in U(n)$: $\cl(gJ)=g\,\cl(J)\,g^\dagger$ and $\cl(JU)=\cl(J)$; conversely, if $M\in\M n$ and $\cl(JM)=\cl(J)$ for every $J$, then $M\in U(n)$. For every $*$-homomorphism
 $\varphi$, $\cl(\varphi(J))=\varphi(\cl(J))$.
 \lean{clo\_left, clo\_right\_unitary}
 \end{proposition}
 \begin{proof}
-The first two are in Lean. For the third, $\varphi(J)\varphi(J)^\dagger=\varphi(J)\varphi(J^\dagger)=\varphi(JJ^\dagger)$.
+The first two are in Lean. For the converse take $J=\one_n$: $MM^\dagger=\one_n$. For the third, $\varphi(J)\varphi(J)^\dagger=\varphi(J)\varphi(J^\dagger)=\varphi(JJ^\dagger)$.
 \end{proof}
 
 \begin{proposition}\label{prop:det}
@@ -327,8 +328,8 @@ future cone: some ``future-pointing'' matrices have a negative eigenvalue.
 
 \begin{proposition}\label{prop:slnot}
 Congruence $X\mapsto gXg^\dagger$ with $g\in GL(n,\C)$ maps $\Hp(n)$ onto itself and multiplies $\det$ by $|\det g|^2$.
-For $n=3$ it does not preserve $e_2$: $g=\mathrm{diag}(2,\tfrac12,1)$ has $\det g=1$ and maps
-$N=\mathrm{diag}(2,2,-1)$, with $e_2(N)=0$, to a matrix with $e_2=-\tfrac92$.
+For $n\ge3$ it does not preserve $e_2$: $g=\mathrm{diag}(2,\tfrac12,1,\dots,1)$ has $\det g=1$ and maps
+$N=\mathrm{diag}(2,2,-1,0,\dots,0)$, with $e_2(N)=0$, to $\mathrm{diag}(8,\tfrac12,-1,0,\dots,0)$, with $e_2=4-8-\tfrac12=-\tfrac92$ (Lean: the case $n=3$).
 \lean{three\_sl\_not\_isometry}
 \end{proposition}
 \begin{proof}
@@ -391,8 +392,8 @@ $f_n(X)=f_d(D)=f_{n'}(Y)$. If $\rho(X)=\varnothing$ then $X=0$, and $c\mapsto c\
 
 \begin{example}[the set conjecture fails]\label{ex:112}
 $X=\mathrm{diag}(1,1,2)$ and $Y=\mathrm{diag}(1,2,2)$ have $\sigma^+(X)=\sigma^+(Y)=\{1,2\}$. The invariant
-$\tr X/\rk X$ (the mean nonzero eigenvalue) is a function of $\rho$, hence natural along $\Fp$, and takes the values
-$4/3$ and $5/3$. Lean separates $X$ and $Y$ by the invariant $\mult_1=2\mult_2$, which is preserved by every standard
+$\tr X/\rk X$ (the mean nonzero eigenvalue, set to $0$ at $X=0$) is a function of $\rho$, hence natural along $\Fp$, and takes the values
+$4/3$ and $5/3$. Lean separates $X$ and $Y$ by the invariant $\mult_1=2\mult_2$, which is preserved by every injective ($k\ge1$) standard
 morphism.
 \lean{X1\_support, Y1\_support, Q\_standard, Q\_X1, Q\_Y1}
 \end{example}
@@ -439,23 +440,23 @@ requires $H>0$.
 \lean{law\_bound, law\_unit\_disk, law\_surj}
 \end{proposition}
 Lean states (a)--(c) with $r=e^{-H/\tau_E}$ and $w=e^{iS/\hbar_{\mathrm{eff}}}$ as the variables ($r\in(0,1]$ or $[0,1]$,
-$|w|=1$); the substitution itself is not formalised. In (b), $A=(1-|Z|^2)/(2(1-\mathrm{Re}\,Z))$ for $Z\ne1$. For
+$|w|=1$); the substitution itself is not formalised. With $H=0$ (as in (b)), $A=(1-|Z|^2)/(2(1-\mathrm{Re}\,Z))$ for $Z\ne1$. For
 $|Z|>1$ this $A$ is negative if $\mathrm{Re}\,Z<1$ and larger than $1$ if $\mathrm{Re}\,Z>1$. That $H=0$ fails on the
 line in (c) is the identity $|Z-A|^2-(1-A)^2=(\mathrm{Im}\,Z)^2$ for $\mathrm{Re}\,Z=1$
-\computed{check\_closure\_poster.py P9--P12}
+\computed{check\_closure\_poster.py P10--P12}
 
 \begin{theorem}[the law is not invariant]\label{thm:lawfails}
 (a) Gauge: $J=\one_2+i\sigma_x+i\sigma_y+i\sigma_z$ has $Z_a(J)=1$ for all $a$, so $J\in L_2$; $W=J/2$ is unitary, and
 $JW^\dagger$ has $Z_0=2$, so $JW^\dagger\notin L_2$. For $n=3$ and the cyclic shift $P$, $J=2P\in L_3$ and
 $JP^\dagger$ has $|Z_0|=\sqrt6$.
 \lean{gauge\_breaks}
-(b) Tensor: $b_0\in L_n$ has $Z_0=1$, and $b_0\otimes\one_m$ has $Z_0=\sqrt m$ in $\M{nm}$.
+(b) Tensor: $b_0\in L_n$ has $Z_0=1$, and $b_0\otimes\one_m$ has $Z_0=\sqrt m$ in $\M{nm}$, so $b_0\otimes\one_m\notin L_{nm}$ for $m\ge2$.
 \lean{tensor\_breaks}
 (c) Basis: $J=b_1+b_2+b_3\in L_2$, and $g=\tfrac13(-2-2i\sigma_x-i\sigma_y)\in SU(2)$ gives $Z_2(gJg^\dagger)=\tfrac{13}9$.
 \lean{adjoint\_breaks}
 \end{theorem}
 The Lean theorems state (a) as $Z_0(JJ^\dagger)=4$ with $JJ^\dagger=4\cdot\one$ (so $JW^\dagger=JJ^\dagger/2$), (b) for
-$n=m=2$, and (c) for $G=3g$ with $Z_2(GJG^\dagger)=13$ and $GG^\dagger=9\cdot\one$, $\det G=9$. The $n=3$ case of (a) and
+$n=m=2$ only as the arithmetic $\tfrac{\sqrt2}2\tr(\one_2\otimes\one_2)/2=\sqrt2$ with $b_0'=\tfrac{\sqrt2}2\one_4$, and (c) for $G=3g$ with $Z_2(GJG^\dagger)=13$ and $GG^\dagger=9\cdot\one$, $\det G=9$. The $n=3$ case of (a) and
 (b) for $(n,m)\in\{(2,3),(3,2)\}$ are \computed{check\_component\_law.py G2, G5}
 
 \begin{proposition}[direct sums preserve the law]\label{prop:lawsum}
@@ -500,17 +501,21 @@ The following earlier statements are false or overstated; the correct versions a
 \item Poster v1, $b_0=\one_n$: the Born weights are then unequal (Proposition~\ref{prop:born}).
 \item Poster v2, ``the $SL(n,\C)$-invariant cone is lost'': $\Hp(n)$ remains $SL(n,\C)$-invariant; the correct statement
   is Proposition~\ref{prop:slnot}. Corrected before release.
-\item Earlier analysis: ``with $A$ unrestricted, $A<0$ reaches every $|Z|>1$'' is false; see the discussion after
-  Proposition~\ref{prop:lawrange}. ``$H=0$ reaches every $Z$'' is false on the line $\mathrm{Re}\,Z=1$.
+\item Earlier analysis: ``with $A$ unrestricted, $A<0$ reaches every $|Z|>1$'' was itself first corrected here to
+  ``false''; that correction was wrong. The statement is true but needs $H>0$ when $\mathrm{Re}\,Z\ge1$: for $|Z|>1$ put
+  $s=(|Z|-1)/4$, $t=|Z+s|-1>s$, $A=-t$, $r=s/t\in(0,1)$, $w=(Z+s)/(1+t)$; then $|w|=1$ and $Ar+(1-A)w=Z$. Conversely
+  $A<0$, $r\le1$ give $|Z|\ge1-A(1-r)\ge1$. With $H=0$, $A<0$ reaches exactly $Z=1$ and the $|Z|>1$ with
+  $\mathrm{Re}\,Z<1$; see the discussion after Proposition~\ref{prop:lawrange}. ``$H=0$ reaches every $Z$'' is false
+  on the line $\mathrm{Re}\,Z=1$. Neither statement is formalised \computed{check\_component\_law.py G7}.
 \item Test plan predictions: the law was predicted to fail under $J\mapsto J\oplus0$; it holds
   (Proposition~\ref{prop:lawsum}). The natural invariants were conjectured to be the functions of $\sigma^+$; this is
-  false along $\Fp$ (Example~\ref{ex:112}) and vacuous along $\Fc$ (Proposition~\ref{prop:collapse}).
+  false along $\Fp$ (Example~\ref{ex:112}) and also false along $\Fc$, where only constants are natural (Proposition~\ref{prop:collapse}); e.g.\ $X\ne0$ is a function of $\sigma^+$ but is not natural (\texttt{nonzero\_not\_natural\_all}).
 \end{enumerate}
 
 \section{Conclusions and further work}\label{sec:concl}
 
 Proved: the closure is natural, gauge invariant and essentially unique; the readout relation holds for all $n$; $e_2$
-is Lorentzian for all $n\ge2$ and coincides with $\det$ and with the positive cone only at $n=2$; the natural invariants
+is Lorentzian for all $n\ge2$ and, among $n\ge2$, coincides with $\det$ and with the positive cone only at $n=2$ (at $n=1$, $e_2\equiv0$ and $\mathcal C_1=\Hp(1)$); the natural invariants
 along injective maps are the functions of $\rho$. Checked by exact computation within stated bounds: the invariant
 counts of Theorem~\ref{thm:fft} and the uniqueness equations for $n\le4$. Shown to fail: the invariance of the
 component law. The identification of $n$ with a number of agents is not addressed: no representation of agents is
@@ -522,7 +527,7 @@ $n=3$ this was found by exact solution of the polynomial system; it is not state
 \end{question}
 
 \begin{question}
-Describe the image $\cl(L_n)=\{JJ^\dagger: J\in L_n\}\subseteq\Hp(n)$. It is gauge invariant and contained in
+Describe the image $\cl(L_n)=\{JJ^\dagger: J\in L_n\}\subseteq\Hp(n)$. It equals $\cl(L_nU(n))$ because $\cl(JU)=\cl(J)$, although $L_n$ itself is not gauge invariant (Theorem~\ref{thm:lawfails}); it is contained in
 $\{X\in\Hp(n):\tr X\le2n^2\}$ by Proposition~\ref{prop:born}. Is it equal to that set?
 \end{question}
 
@@ -553,7 +558,7 @@ File & Content & Result \\ \midrule
 \texttt{check\_closure\_poster.py} & enlargements, Born weights, law range & PASS 12 / FAIL 0 \\
 \texttt{check\_fft\_unitary.py} & Theorem~\ref{thm:fft}, Proposition~\ref{prop:unique} & PASS 33 / FAIL 0 \\
 \texttt{check\_natural\_invariants.py} & Section 5, random standard morphisms & PASS 564 / FAIL 0 \\
-\texttt{check\_component\_law.py} & Section 6 & PASS 7 / FAIL 0 \\
+\texttt{check\_component\_law.py} & Section 6 & PASS 8 / FAIL 0 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -578,7 +583,7 @@ The poster asked whether a construction that works for $2\times2$ complex matric
 mixed. The core operation, $J\mapsto JJ^\dagger$, carries over intact: it is forced by its symmetries and behaves well
 under every way of putting a small matrix inside a larger one. The special geometry of the $2\times2$ case carries over
 only in part: a light-cone form exists for every size, but it coincides with the determinant and with the set of
-positive matrices only for $2\times2$. Readouts that the poster called representation-independent, such as trace and
+positive matrices, among sizes $2$ and larger, only for $2\times2$. Readouts that the poster called representation-independent, such as trace and
 determinant, change when a matrix is copied or padded; what does not change is the distribution of nonzero eigenvalues
 in proportions. The proposed law for individual components holds only in a chosen frame: rotating the frame, copying
 the matrix or changing the basis can break it, although padding with zeros cannot.
