@@ -1,0 +1,88 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.7in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\setlist{nosep,leftmargin=1.4em}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\sect}[1]{\par\vspace{5pt}{\large\bfseries #1}\par\vspace{1pt}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\begin{document}
+\pagestyle{empty}
+{\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
+{\itshape How a proof-carrying verification stack handles the local-to-global problem in Lean~4}\\[3pt]
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026}
+
+\sect{The question and the short answer}
+\emph{When continuous physical or topological constraints become discrete dependent types, how do you stop a global gluing obstruction from slipping past lemmas that are each checked locally?}
+
+A kernel-checked proof cannot leak an obstruction. The Lean kernel checks exactly the statement written, no more and no less. An obstruction escapes only through the gap between the local lemmas that were proved and the global claim that was never stated. The defense has three parts: (1)~force every global claim to exist as a formal statement; (2)~turn the obstruction into a finite invariant that can be certified exactly; (3)~write down, in plain terms, everything that is still trusted.
+
+\sect{Where an obstruction can hide: proofs vs.\ statements}
+Take a cover $\{U_i\}$ of $X$, with a local section $s_i$ proved on each $U_i$ and agreement proved on each overlap. Every lemma is true and kernel-checked, yet a global section need not exist. The pairwise differences form a \v{C}ech 1-cocycle, and its class is the obstruction:
+\[
+\bigl[\,(s_i - s_j)|_{U_{ij}}\,\bigr] \in \check{H}^1(\{U_i\};\mathcal{F}).
+\]
+No proof went wrong; the failure sits in what was never asserted, that this class vanishes. In practice:
+\begin{itemize}
+\item \textbf{Missing statement.} The paper says ``hence a global solution exists''; only the local lemmas exist in Lean.
+\item \textbf{Weakened statement.} The global theorem is formalized with a hypothesis that silently trivializes the cover (contractible overlaps, a single chart, a fixed gauge).
+\item \textbf{Vacuous statement.} The hypotheses cannot all hold together, so the theorem is true of nothing.
+\end{itemize}
+All three are failures of statement fidelity, not of proof checking. A stronger kernel would catch none of them.
+
+\sect{Closing the statement gap}
+The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every claim in a paper as untrusted until it maps to a checked declaration. Python computes; Lean decides. Every gate fails closed: exit 0 accepts, 1 rejects, 2 is an error, and anything but 0 blocks release.
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Gate} & \textbf{What it enforces}\\\midrule
+G1 tokens & No \code{sorry}, \code{admit}, \code{native\_decide} or \code{unsafe} anywhere in the source.\\
+G2 axioms + coverage & A Lean metaprogram walks every declaration with \code{collectAxioms}: axioms $\subseteq$ \{\code{propext}, \code{Classical.choice}, \code{Quot.sound}\}; no \code{axiom}, \code{partial}, \code{implemented\_by}, \code{extern}. Every \code{.lean} file must be built, so no lemma sits in an unchecked orphan file.\\
+G3 replay & The exported environment is re-checked by two kernels independent of the one that elaborated it.\\
+G4 registry & Every \code{\textbackslash lean\{name\}} tag in the paper resolves to exactly one declaration, fingerprinted by kernel \code{Expr} hash and sha256 of the printed type. A changed, missing, ambiguous or trivially vacuous (conclusion \code{True}) cited statement fails CI unless re-reviewed in the same commit.\\\bottomrule
+\end{tabularx}
+
+The registry turns ``the local pieces glue'' from a sentence into a cited declaration the kernel must check. If the obstruction class is nonzero, that declaration cannot be proved and the claim stays red. The gates do not decide whether the cited declaration really is the global claim (a reviewer reads the fingerprinted statement), nor whether its hypotheses are satisfiable: today's vacuity test catches only a conclusion of \code{True}. Requiring a checked witness that satisfies every hypothesis is the planned next step.
+
+\sect{Making the obstruction computable}
+\begin{enumerate}
+\item \textbf{Discretize the cover.} The nerve of a finite good cover gives a finite cochain complex $C^0\to C^1\to C^2$ with integer or rational matrices; for a flat bundle, rational transition matrices enter the coboundaries.
+\item \textbf{Reduce $H^1$ to a rank.} Over $\mathbb{Q}$, $\dim H^1 = \dim\ker L_1$ for the Hodge Laplacian
+$L_1 = \partial_1^{\top}\partial_1 + \partial_2\,\partial_2^{\top}$, with $\ker L_1 = \ker\partial_1\cap\ker\partial_2^{\top}$.
+``The local sections glue'' becomes ``this matrix has nullity 0''.
+\item \textbf{Certify the rank exactly.} Python finds a witness; Lean only checks it. \code{checkNullity A N P Q R} verifies $AN=0$, $PN=I$, $R(AQ)=I$ and $k+r=n$ by \code{decide +kernel}; rank--nullity then gives $\dim\ker A = k$ exactly (\code{checkNullity\_sound}). No floating point, no tolerance.
+\item \textbf{Replay independently.} G3 exports the environment and re-checks it with \code{leanchecker} and nanoda, a separate kernel in Rust. A SymPy script repeats each rank computation in exact arithmetic and prints PASS/FAIL counts.
+\end{enumerate}
+\textbf{Worked case} (\code{Custodes/Algebra/Hodge.lean}): a triangle of three edges. Hollow, the certificate gives $\dim\ker L_1 = 1$, spanned by the circulation $(1,-1,1)$: the cocycle that cannot be glued away. Filled with a 2-cell, it gives $0$, so every cocycle is a coboundary. A wrong range witness is rejected, also as a kernel-checked theorem. The same engine certifies determinants, inverses, solves and kernel vectors up to $n=128$; integer rows are checked one at a time, keeping the kernel near 5\,GB at $n=128$.
+
+\sect{What is still trusted}
+A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}p{2.6cm}XX@{}}
+\toprule
+\textbf{Trusted item} & \textbf{Why it matters} & \textbf{How it can be discharged}\\\midrule
+Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology; nerve lemma; convergence of the discretization) is a separate theorem. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
+Discrete Hodge step & $\dim\ker L_1 = \dim H_1$ is finite-dimensional linear algebra but not yet a Lean theorem in this repo; the certified fact is the nullity of $L_1$. & Prove $\ker L_1 \cong \ker\partial_1/\operatorname{im}\partial_2$ over $\mathbb{Q}$. Routine; next on the list.\\
+Torsion & Ranks over $\mathbb{Q}$ cannot see torsion: $H^2(\mathbb{RP}^2;\mathbb{Z})=\mathbb{Z}/2$ is invisible to every rational rank, yet can obstruct a lift. & Certify over $\mathbb{Z}$ with a Smith normal form witness (unimodular $U,V$ with $UAV$ diagonal).\\
+Nonabelian gluing & Nonabelian $H^1$ (principal bundles, gauge transitions) is not a vector space; rank certificates do not apply directly. & Linearize where a theorem allows it, or certify a specific trivialization as a witness.\\
+Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement, so any later change forces fresh review.\\
+The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``two independent kernels both accept''.\\\bottomrule
+\end{tabularx}}
+
+The goal is not zero trust. The goal is that every remaining trust is named, small, and checkable by someone else.
+
+\sect{Open tools this rests on}
+None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions so anyone can rerun it and get the same verdict.
+\href{https://github.com/leanprover/lean4}{Lean~4} v4.35.0 (kernel);
+\href{https://github.com/leanprover-community/mathlib4}{Mathlib} 56a0058 (linear algebra, \code{finrank}, permutations);
+\href{https://github.com/leanprover/lean4export}{lean4export} 3.1.0 and \code{leanchecker} (export and re-check);
+\href{https://github.com/ammkrn/nanoda_lib}{nanoda} 0.4.19 (independent Rust checker);
+\href{https://github.com/sympy/sympy}{SymPy} 1.14.0 (exact re-check);
+\href{https://github.com/flintlib/python-flint}{python-flint} 0.9.0 (exact witness production);
+\href{https://github.com/HypothesisWorks/hypothesis}{Hypothesis} 6.173.2 (property tests).
+
+\textbf{In one line:} you cannot stop an obstruction from existing, but you can stop it from going unstated. Make the global claim a cited declaration, reduce the obstruction to an exact certified invariant, and write down the comparison theorem it depends on.
+\end{document}
