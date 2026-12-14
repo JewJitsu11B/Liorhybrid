@@ -17,5 +17,12 @@ import Custodes.Algebra.Kronecker
 import Custodes.Algebra.Hodge
 import Custodes.Algebra.Gluing
 import Custodes.Algebra.GluingExamples
+import Custodes.Algebra.Refine
+import Custodes.Algebra.RefineZ
+import Custodes.Algebra.RefineCircle
+import Custodes.Algebra.RefineDisk
+import Custodes.Algebra.RefineSphere
+import Custodes.Algebra.RefineTorus
+import Custodes.Algebra.Marginal
 import Custodes.Finite.Monoid
 import Custodes.Witnesses

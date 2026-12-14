@@ -18,7 +18,11 @@ from pathlib import Path
 
 import sympy as sp
 
-LEAN = Path(__file__).resolve().parents[1] / "lean/Custodes/Algebra/GluingExamples.lean"
+import os
+# Under G6 the check runs from a copy of python/; the gate passes the target root (read-only).
+_ROOT = Path(os.environ["CUSTODES_TARGET_ROOT"]) if "CUSTODES_TARGET_ROOT" in os.environ \
+    else Path(__file__).resolve().parents[1]
+LEAN = _ROOT / "lean/Custodes/Algebra/GluingExamples.lean"
 KNOWN = {  # space: (b1 over Q, Euler characteristic)
     "circle": (1, 0), "disk": (0, 1), "sphere": (0, 2), "torus": (2, 0)}
 
@@ -108,7 +112,7 @@ def main() -> int:
                     good = all(ker_ok(d1, W2["N1"], W2["P1"], W2["Q1"], W2["R1"])) and \
                         all(ker_ok(d0, W2["N0"], W2["P0"], W2["Q0"], W2["R0"]))
                     ok(f"{s}: corrupt {t}[{i},{j}] rejected", not good)
-    print(f"check_gluing: {npass} PASS, {nfail} FAIL")
+    print(f"PASS={npass} FAIL={nfail}")
     return 1 if nfail else 0
 
 

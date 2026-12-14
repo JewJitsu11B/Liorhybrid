@@ -6,6 +6,7 @@ An unrecognised summary is a failure: the gate cannot tell success from silence.
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -62,8 +63,11 @@ def gate() -> int:
         for s in scripts:
             name = s.name
             try:
+                # CUSTODES_TARGET_ROOT lets a check read (never write) target artifacts it
+                # re-verifies, e.g. matrices in a generated Lean file
+                env = dict(os.environ, CUSTODES_TARGET_ROOT=str(t.root))
                 r = subprocess.run([sys.executable, name], cwd=work, capture_output=True,
-                                   text=True, timeout=timeout)
+                                   text=True, timeout=timeout, env=env)
             except subprocess.TimeoutExpired:
                 rep.fail(f"{name}: timeout after {timeout}s"); continue
             out = r.stdout + r.stderr
