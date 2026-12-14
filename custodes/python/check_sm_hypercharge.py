@@ -135,7 +135,7 @@ ok("ℤ₆: det conditions hold and z^6, tr^3 are invariant under all six elemen
 # planted: the invariant must NOT separate a Wilson loop from its centre-shifted copy ω·t1
 w3 = sympy.exp(2 * sympy.pi * sympy.I / 3)
 t1s = sympy.Rational(t1[0]) + sympy.I * sympy.Rational(t1[1])
-ok("planted: tr^3 does not separate t1 from ω·t1 (so the separation of t1, t2 is not an artifact)",
+ok("planted: tr^3 cannot tell t1 from its centre shift ω·t1 (the invariant is blind to ℤ₃, as it must be)",
    sympy.simplify(sympy.expand((w3 * t1s) ** 3 - t1s ** 3)) == 0 and sympy.simplify(w3 * t1s - t1s) != 0)
 # planted: a non-invariant (z^5) is NOT preserved by the generator
 a = sympy.exp(2 * sympy.pi * sympy.I / 6)

@@ -353,6 +353,23 @@ both pairs stay inequivalent. -/
 theorem sm_Z2_separated : Separated gaugeGroupℤ₂SubGroup := sm_quot_separated gaugeGroupℤ₂SubGroup_le_gaugeGroupℤ₆SubGroup
 theorem sm_Z3_separated : Separated gaugeGroupℤ₃SubGroup := sm_quot_separated gaugeGroupℤ₃SubGroup_le_gaugeGroupℤ₆SubGroup
 theorem sm_Z6_separated : Separated gaugeGroupℤ₆SubGroup := sm_quot_separated (le_refl gaugeGroupℤ₆SubGroup)
+
+/-! ## Satisfiability witnesses (G4): the cited hypotheses can be met -/
+
+/-- Realized by the Standard Model torus bundle, equivalent to itself modulo `ℤ₆`, and the loop `y`. -/
+theorem hol_quot_sat : ∃ (G : Type) (_ : Group G) (K : Subgroup G) (_ : K.Normal) (n : ℕ) (N : Nerve n)
+    (g g' : Fin n → Fin n → G),
+    Cohom N (fun i j => QuotientGroup.mk' K (g i j)) (fun i j => QuotientGroup.mk' K (g' i j)) ∧
+      ∃ (a : Fin n) (p : List (Fin n × Bool)), onEdges N a p = true ∧ endpt a p = a :=
+  ⟨GaugeGroupI, inferInstance, gaugeGroupℤ₆SubGroup, inferInstance, 9, torus,
+    sm su3_g1 su2_g1 hyperA, sm su3_g1 su2_g1 hyperA, ⟨fun _ => 1, fun _ _ => by simp⟩,
+    0, torus_y, by decide +kernel, by decide +kernel⟩
+
+/-- Realized by `Γ = ℤ₆` itself. -/
+theorem sm_quot_separated_sat :
+    ∃ (Γ : Subgroup GaugeGroupI), Γ.Normal ∧ Γ ≤ gaugeGroupℤ₆SubGroup :=
+  ⟨gaugeGroupℤ₆SubGroup, inferInstance, le_refl _⟩
+
 end PhysCheck
 
 #print axioms PhysCheck.colour_inequiv
@@ -373,3 +390,5 @@ end PhysCheck
 #print axioms PhysCheck.sm_Z2_separated
 #print axioms PhysCheck.sm_Z3_separated
 #print axioms PhysCheck.sm_Z6_separated
+#print axioms PhysCheck.z6_is_quotient
+#print axioms PhysCheck.sm_quot_separated
