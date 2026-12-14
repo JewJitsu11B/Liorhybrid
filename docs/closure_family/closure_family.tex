@@ -464,7 +464,7 @@ For $n\ge2$, $k\ge1$ and $J\in L_n$: $J\oplus0_k\in L_{n+k}$.
 \end{proposition}
 \begin{proof}
 The Gell-Mann matrices of $\M n$, padded by zeros, are Gell-Mann matrices of $\M{n+k}$ (the diagonal ones are nested).
-So every $Z_a$ with $a\ge1$ is unchanged. The identity part $Z_0b_0$ becomes $Z_0\sqrt{2/n}(\one_n\oplus0_k)$, whose
+So the component of $J\oplus0_k$ on each padded generator equals the corresponding $Z_a(J)$, $a\ge1$ (the index may change). The identity part $Z_0b_0$ becomes $Z_0\sqrt{2/n}(\one_n\oplus0_k)$, whose
 components are $Z_0\sqrt{n/(n+k)}$ on $b_0'$ and $Z_0\sqrt{n/(l(l+1))}$ on the new diagonal generators,
 $l=n,\dots,n+k-1$, up to a phase; all other components vanish. Each modulus is at most $|Z_0|\le1$.
 \end{proof}
@@ -500,9 +500,8 @@ The following earlier statements are false or overstated; the correct versions a
   (\texttt{kronecker\_entries}).
 \item Poster v1, $b_0=\one_n$: the Born weights are then unequal (Proposition~\ref{prop:born}).
 \item Poster v2, ``the $SL(n,\C)$-invariant cone is lost'': $\Hp(n)$ remains $SL(n,\C)$-invariant; the correct statement
-  is Proposition~\ref{prop:slnot}. Corrected before release.
-\item Earlier analysis: ``with $A$ unrestricted, $A<0$ reaches every $|Z|>1$'' was itself first corrected here to
-  ``false''; that correction was wrong. The statement is true but needs $H>0$ when $\mathrm{Re}\,Z\ge1$: for $|Z|>1$ put
+  is Proposition~\ref{prop:slnot}.
+\item Earlier analysis: ``with $A$ unrestricted, $A<0$ reaches every $|Z|>1$'': true, but it needs $H>0$ when $\mathrm{Re}\,Z\ge1$: for $|Z|>1$ put
   $s=(|Z|-1)/4$, $t=|Z+s|-1>s$, $A=-t$, $r=s/t\in(0,1)$, $w=(Z+s)/(1+t)$; then $|w|=1$ and $Ar+(1-A)w=Z$. Conversely
   $A<0$, $r\le1$ give $|Z|\ge1-A(1-r)\ge1$. With $H=0$, $A<0$ reaches exactly $Z=1$ and the $|Z|>1$ with
   $\mathrm{Re}\,Z<1$; see the discussion after Proposition~\ref{prop:lawrange}. ``$H=0$ reaches every $Z$'' is false
@@ -517,7 +516,7 @@ The following earlier statements are false or overstated; the correct versions a
 Proved: the closure is natural, gauge invariant and essentially unique; the readout relation holds for all $n$; $e_2$
 is Lorentzian for all $n\ge2$ and, among $n\ge2$, coincides with $\det$ and with the positive cone only at $n=2$ (at $n=1$, $e_2\equiv0$ and $\mathcal C_1=\Hp(1)$); the natural invariants
 along injective maps are the functions of $\rho$. Checked by exact computation within stated bounds: the invariant
-counts of Theorem~\ref{thm:fft} and the uniqueness equations for $n\le4$. Shown to fail: the invariance of the
+counts of Theorem~\ref{thm:fft} and the uniqueness equations for $n=3,4$. Shown to fail: the invariance of the
 component law. The identification of $n$ with a number of agents is not addressed: no representation of agents is
 fixed here.
 
