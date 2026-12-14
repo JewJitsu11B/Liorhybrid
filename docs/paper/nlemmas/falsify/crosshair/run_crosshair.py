@@ -9,7 +9,8 @@ Each `c_*` / `n_*` function is analysed in its own `crosshair check --analysis_k
                   meet the preconditions (a vacuous run is a FAIL);
   control  `n_*`: PASS iff CrossHair exits 1 and reports a counterexample ("false when calling ...") to it.
 Also checked: loading the helpers (helpers.py) in a plain interpreter prints nothing and leaves the global random
-state unchanged, and both modules' concrete smoke runs (main()) pass.
+state unchanged, and both modules' concrete smoke runs (main()) exit 0 and print exactly their pinned
+`PASS n / FAIL 0` line.
 Prints PASS/FAIL per item and `PASS n / FAIL m`; exit status 0 iff FAIL is 0.
 """
 from __future__ import annotations
@@ -97,9 +98,15 @@ def side_effect_check() -> tuple[bool, str]:
     return r.returncode == 0 and r.stdout.strip() == "'' True True", (r.stdout + r.stderr).strip()
 
 
+SMOKE_OUTPUT = {"nl_contracts": "PASS 137 / FAIL 0\n", "nl_controls": "PASS 27 / FAIL 0\n"}  # pinned fact counts
+
+
 def smoke(module: str) -> tuple[bool, str]:
+    """Run module.main() as a script: exit 0 and stdout exactly the pinned `PASS n / FAIL 0` line, nothing else."""
     r = subprocess.run([sys.executable, module + ".py"], cwd=HERE, capture_output=True, text=True, check=False)
-    return r.returncode == 0, (r.stdout + r.stderr).strip().splitlines()[-1]
+    lines = (r.stdout + r.stderr).strip().splitlines()
+    return (r.returncode == 0 and r.stdout == SMOKE_OUTPUT[module] and r.stderr == "",
+            lines[-1] if lines else f"no output, exit {r.returncode}")
 
 
 def main() -> None:

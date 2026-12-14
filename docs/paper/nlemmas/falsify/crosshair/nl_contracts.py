@@ -9,7 +9,11 @@ that meet its preconditions (so no precondition is vacuous) and checks that load
 """
 from __future__ import annotations
 
+import hashlib
+import inspect
+import random
 import sys
+from collections.abc import Callable, Sequence
 from fractions import Fraction
 from itertools import combinations, product
 
@@ -79,7 +83,10 @@ def spec_dilemma(sig: list[set[str]]) -> bool:
             and any("safe" in s for s in sig))
 
 
+State4 = tuple[int, ...]
 G9 = tuple[int, int, int, int, int, int, int, int, int]  # payoff entries u(a, b) = e[3a + b], a, b < 3
+CONF_U: tuple[tuple[int, int], tuple[int, int]] = ((4, -3), (2, 1))  # Definition 8.2, rows Dissent, Conform
+WL_LEVELS: tuple[int, int, int] = (1, 2, 3)  # Definition 8.1: Hare < Boar < Stag identified with 1, 2, 3
 
 
 def spec_game(n: int, e: G9) -> list[list[int]]:
@@ -271,8 +278,8 @@ def c_prop83(a: int, b: int) -> tuple[list[set[str]], list[set[str]]]:
     post: __return__ == ([{"eff"}, {"safe"}], [{"safe"}, set(), {"eff"}])
     post: spec_dilemma(__return__[0]) and spec_dilemma(__return__[1])
     """
-    conf = spec_affine([[4, -3], [2, 1]], a, b)
-    weak = spec_affine([[h.wl(p, q) for q in (1, 2, 3)] for p in (1, 2, 3)], a, b)
+    conf = spec_affine([list(row) for row in CONF_U], a, b)
+    weak = spec_affine([[h.wl(p, q) for q in WL_LEVELS] for p in WL_LEVELS], a, b)
     return [h.py_sigma(conf, x) for x in range(2)], [h.py_sigma(weak, x) for x in range(3)]
 
 
@@ -426,11 +433,147 @@ def c_category_preorder(one: int, grd: int, a: int, b: int, c: int) -> tuple[boo
 CONTRACTS: list[str] = [name for name in list(globals()) if name.startswith("c_")]
 
 
+# ----------------------------------------------------------------------------- concrete evaluation of the contracts
+
+Args = tuple[object, ...]
+Fn = Callable[..., object]
+
+
+def conditions(fn: Fn, kind: str) -> list[str]:
+    """The `pre:` or `post:` expressions of fn's docstring, in order."""
+    return [ln.strip()[len(kind) + 1:].strip() for ln in (fn.__doc__ or "").splitlines()
+            if ln.strip().startswith(kind + ":")]
+
+
+def canon(v: object) -> str:
+    """Order-independent text of a return value or argument (sets sorted), for the pinned digests."""
+    if isinstance(v, (set, frozenset)):
+        return "{" + ",".join(sorted(canon(e) for e in v)) + "}"
+    if isinstance(v, list):
+        return "[" + ",".join(canon(e) for e in v) + "]"
+    if isinstance(v, tuple):
+        return "(" + ",".join(canon(e) for e in v) + ")"
+    return repr(v)
+
+
+def evaluate(fn: Fn, args: Args) -> tuple[list[bool], list[bool], object]:
+    """Call fn(*args) and evaluate every pre and post line of its docstring there, as CrossHair's PEP 316 reading does."""
+    names = list(inspect.signature(fn).parameters)
+    env: dict[str, object] = dict(globals())
+    env.update(zip(names, args))
+    pre = [eval(c, env) is True for c in conditions(fn, "pre")]  # noqa: S307 - the expressions are this file's own docstrings
+    ret = fn(*args)
+    env["__return__"] = ret
+    post = [eval(c, env) is True for c in conditions(fn, "post")]  # noqa: S307
+    return pre, post, ret
+
+
+def run_cases(fn: Fn, cases: Sequence[Args]) -> tuple[int, int, int, int, str]:
+    """(inputs, pre and post lines evaluated, inputs violating a pre line, inputs violating a post line, digest of all
+    inputs and returns)."""
+    lines = bad_pre = bad_post = 0
+    dig = hashlib.sha256()
+    for args in cases:
+        pre, post, ret = evaluate(fn, args)
+        lines += len(pre) + len(post)
+        bad_pre += not all(pre)
+        bad_post += not all(post)
+        dig.update((canon(args) + "->" + canon(ret) + "\n").encode())
+    return len(cases), lines, bad_pre, bad_post, dig.hexdigest()[:16]
+
+
+def selftest_identity(k: int) -> int:
+    """Test object for the evaluator (not a contract): the post line is false for every k != 0.
+
+    pre: k >= 0
+    post: __return__ == 0
+    """
+    return k
+
+
+def lists(alphabet: Sequence[int], max_len: int) -> list[list[int]]:
+    return [list(t) for n in range(max_len + 1) for t in product(alphabet, repeat=n)]
+
+
+def domains(rng: random.Random) -> dict[str, Sequence[Args]]:
+    """Concrete inputs inside each contract's preconditions: exhaustive where small, else drawn from rng."""
+    sec2: list[Args] = [(ms, k) for k in (1, 2, 3) for ms in lists(range(1 << k), 3)]
+    sec2 += [([rng.randrange(8) for _ in range(4)], 3) for _ in range(60)]
+    games: list[tuple[int, G9]] = [(2, (a, b, 0, c, d, 0, 0, 0, 0)) for a, b, c, d in product((-1, 0, 1), repeat=4)]
+    for _ in range(120):
+        v = [rng.randint(-4, 4) for _ in range(9)]
+        games.append((rng.choice((2, 3)), (v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])))
+    stag: G9 = (2, 2, 2, 0, 3, 3, -2, 1, 4)  # Table 4
+    games += [(2, (4, -3, 0, 2, 1, 0, 0, 0, 0)), (3, stag)]
+    oy = [(o, r, c) for o in range(8) for r in range(8) if r & ~o == 0 for c in (False, True)]
+    farkas: list[Args] = [tuple([0, 0, 1, 0, 0, 1, 1, 1, -1, 0, 0, -1, -1, 0, 0, t0, t1, t2])
+                          for t0, t1, t2 in product(range(4), repeat=3)]
+    farkas += [tuple([rng.randint(-2, 2) for _ in range(15)] + [rng.randint(0, 3) for _ in range(3)]) for _ in range(150)]
+    return {
+        "c_lemma25_py": sec2, "c_lemma25_core": sec2, "c_cor26": sec2,
+        "c_prop28": [(ms, k, n) for k in (0, 1, 2, 3) for ms in lists(range(1 << k), 3) if ((1 << k) - 1) in ms
+                     for n in range(-1, 6)],
+        "c_prop213_ring": [(n, t) for n in (2, 3, 4) for t in range(1 << n)],
+        "c_def23_sigma": [(n, e, x) for n, e in games for x in range(n)],
+        "c_sec8_affine": [(n, e, x, rng.randint(1, 5), rng.randint(-6, 6)) for n, e in games for x in range(n)],
+        "c_def23_dilemma": [(n, e) for n, e in games],
+        "c_prop83": [(a, b) for a in range(1, 8) for b in range(-9, 10)],
+        "c_propC3b": [(nc, [q == 1 for q in qs]) for nc in (2, 3, 4) for qs in lists((0, 1), 5) if qs],
+        "c_davenport_cyclic": [(nn, s) for nn in (2, 3, 4) for s in lists(range(nn), 4) if s]
+        + [(4, [rng.randrange(4) for _ in range(5)]) for _ in range(40)],
+        "c_helly216b_noK": [(n, [rng.randint(-8, 8) for _ in range(n - 1)], rng.randint(1, 4)) for n in (2, 3, 4, 5)
+                            for _ in range(60)] + [(3, [1, 1], 2), (2, [0], 1)],
+        "c_helly216b_coatoms": [(n, j) for n in range(2, 9) for j in range(n)],
+        "c_farkas_sound": farkas,
+        "c_oy5_witness": [(k,) for k in range(1, 41)],
+        "c_oy5_crit": [(k,) for k in range(1, 61)],
+        "c_oy2_step": [(o, r, c) for o, r, c in oy],
+        "c_oy2_run": [(o, r, c, [rng.randrange(40) for _ in range(rng.randint(0, 3))]) for o, r, c in oy for _ in range(3)],
+        "c_category_preorder": [(one, grd, a, b, rng.randrange(16)) for one in (0, 1) for grd in (0, 1)
+                                for a in range(16) for b in range(16)],
+    }
+
+
+# (number of inputs, digest of inputs and returns), recorded from the passing run; the post lines are checked anyway.
+PINNED: dict[str, tuple[int, str]] = {
+    "c_lemma25_py": (745, "8c5d48c78bf35fcb"),
+    "c_lemma25_core": (745, "8c5d48c78bf35fcb"),
+    "c_cor26": (745, "8c5d48c78bf35fcb"),
+    "c_prop28": (1708, "76e6a92f4d5efc7f"),
+    "c_prop213_ring": (28, "440a140e4e4065f1"),
+    "c_def23_sigma": (474, "0d3eb22d430f6407"),
+    "c_sec8_affine": (474, "db7857238789c5db"),
+    "c_def23_dilemma": (203, "c3d0e03e4a4a7eeb"),
+    "c_prop83": (133, "390c7ddaa68820d8"),
+    "c_propC3b": (186, "b9cae0e4f7199d88"),
+    "c_davenport_cyclic": (530, "232685f6e2eeac6a"),
+    "c_helly216b_noK": (242, "bb0817d1a3ef3c32"),
+    "c_helly216b_coatoms": (35, "979064a3810f85b0"),
+    "c_farkas_sound": (214, "4484b42efb17b451"),
+    "c_oy5_witness": (40, "3cd0302f91c0c03e"),
+    "c_oy5_crit": (60, "bd2f120029a46d57"),
+    "c_oy2_step": (54, "d35741fb078d00e4"),
+    "c_oy2_run": (162, "0bba1182a54cc230"),
+    "c_category_preorder": (1024, "6ef6ce1a4ec3f989"),
+
+}
+
+
 # ----------------------------------------------------------------------------- concrete smoke run
 
 
+def classes(rel: Callable[[State4, State4], bool]) -> int:
+    """Number of classes of an equivalence relation on {0,1}^4 (-1 if rel is not an equivalence relation)."""
+    st = list(product((0, 1), repeat=4))
+    if not all(rel(x, x) and all(rel(x, y) == rel(y, x) for y in st) for x in st):
+        return -1
+    if not all(rel(x, z) for x in st for y in st for z in st if rel(x, y) and rel(y, z)):
+        return -1
+    return len({frozenset(y for y in st if rel(x, y)) for x in st})
+
+
 def main() -> None:
-    """Evaluate each contract once on concrete inputs meeting its preconditions; check the postconditions by hand."""
+    """Spec values by hand, loader checks, then every pre and post line of every contract on concrete inputs."""
     ok = bad = 0
 
     def chk(name: str, cond: bool) -> None:
@@ -441,37 +584,94 @@ def main() -> None:
             print("FAIL", name)
 
     chk("loading the helpers printed nothing", h.IMPORT_STDOUT == "")
+    # --- loader and type guards (helpers.py)
+    chk("type guard rejects a helper of another signature (crit as wl)", not h.is_wl(h.crit))
+    chk("type guard rejects a helper of another signature (wl as crit)", not h.is_crit(h.wl))
+    chk("loaded defs keep their source provenance", h.crit.__module__ == "srcload_oy_check")
+    chk("load_defs runs only imports and the named definitions",
+        sorted(h.load_defs("category/check_category.py", ["State", "Regime", "s3", "spec"])) ==
+        ["Callable", "Optional", "Regime", "State", "__builtins__", "__name__", "deque", "itertools", "s3", "spec"])
+    try:
+        h.load_defs("category/check_category.py", ["spec", "no_such_definition"])
+        missing_raises = False
+    except LookupError:
+        missing_raises = True
+    chk("load_defs raises LookupError for a missing definition", missing_raises)
+    # --- the paper's games (Definition 8.2, Table 4)
+    chk("conformity game is Definition 8.2", [list(r) for r in CONF_U] == [[4, -3], [2, 1]])
+    chk("weakest-link payoffs are Table 4", [[h.wl(p, q) for q in WL_LEVELS] for p in WL_LEVELS] == [[2, 2, 2], [0, 3, 3], [-2, 1, 4]])
+    # --- independent specifications, by hand
     tri = [0b110, 0b101, 0b011]
-    chk("c_lemma25_py on the 3-lemma", c_lemma25_py(tri, 3) and spec_cond_c(tri, 3))
-    chk("c_lemma25_py on a non-n-lemma", not c_lemma25_py([0b111], 3))
-    chk("c_lemma25_core on the 3-lemma", c_lemma25_core(tri, 3))
-    chk("c_cor26 on the 3-lemma", c_cor26(tri, 3) and spec_deficits_ok(tri, 3))
-    chk("c_prop28 with σ(x) = K", not c_prop28(tri + [0b111], 3, 3))
-    chk("c_prop213_ring odd twist", c_prop213_ring(3, 0b001) == (True, False))
-    chk("c_prop213_ring even twist", c_prop213_ring(4, 0b0011) == (False, True))
-    conf: G9 = (4, -3, 0, 2, 1, 0, 0, 0, 0)
-    chk("c_def23_sigma conformity Dissent", c_def23_sigma(2, conf, 0) == {"eff"} == spec_sigma_def23(spec_game(2, conf), 0))
-    chk("c_sec8_affine conformity Conform", c_sec8_affine(2, conf, 1, 3, -2) == {"safe"})
-    chk("c_def23_dilemma conformity", c_def23_dilemma(2, conf))
-    chk("c_prop83 at a = 1, b = 0", c_prop83(1, 0) == ([{"eff"}, {"safe"}], [{"safe"}, set(), {"eff"}]))
-    chk("c_propC3b three quarks in Z/3", c_propC3b(3, [True, True, True]))
-    chk("c_propC3b quark-antiquark pair", c_propC3b(4, [True, False]))
-    chk("c_davenport_cyclic (1, 1, 1) in Z/3", c_davenport_cyclic(3, [1, 1, 1]))
-    chk("c_helly216b_noK", c_helly216b_noK(3, [1, 1], 1) == [True, True, False])
-    chk("c_helly216b_coatoms", c_helly216b_coatoms(4, 1) == [True, False, True, True])
-    # triangle (0,0), (1,0), (0,1) with certificate y = ((1,1), (-1,0), (0,-1)), z = (-1, 0, 0): (F) holds
-    chk("c_farkas_sound on a valid certificate", c_farkas_sound(0, 0, 1, 0, 0, 1, 1, 1, -1, 0, 0, -1, -1, 0, 0, 1, 1, 1)
-        and h.py_farkas([[Fraction(0), Fraction(0)], [Fraction(1), Fraction(0)], [Fraction(0), Fraction(1)]],
-                        [[Fraction(1), Fraction(1)], [Fraction(-1), Fraction(0)], [Fraction(0), Fraction(-1)]],
-                        [Fraction(-1), Fraction(0), Fraction(0)]))
-    chk("c_oy5_witness k = 10", c_oy5_witness(10) and not c_oy5_witness(11))
-    chk("c_oy5_crit k = 10", c_oy5_crit(10) and not c_oy5_crit(9))
-    st = c_oy2_step(0b11, 0b01, True)
-    chk("c_oy2_step Con state: options exist and none is exhaustive", len(st) > 0 and not any(spec_exh(s) for s in st))
-    run = c_oy2_run(0b11, 0b01, True, [5, 7, 11])
-    chk("c_oy2_run produces a run of length 4", len(run) == 4)
-    chk("c_category_preorder", c_category_preorder(0, 1, 0b0111, 0b0011, 0b1000)[0])
-    chk("every contract is exercised above", len(CONTRACTS) == 19)
+    chk("spec_rows", spec_rows([0b101, 0], 3) == [{0, 2}, set()])
+    chk("spec_ach yes", spec_ach([0b110], 0b010))
+    chk("spec_ach no", not spec_ach([0b110], 0b011))
+    chk("spec_family of the 3-lemma is the boundary", spec_family(tri, 3) == set(range(7)))
+    chk("spec_family of one point", spec_family([0b01], 2) == {0, 1})
+    chk("spec_boundary", spec_boundary(2) == {0, 1, 2})
+    chk("spec_coatoms", spec_coatoms(3) == {0b110, 0b101, 0b011})
+    chk("spec_cond_c on the 3-lemma", spec_cond_c(tri, 3))
+    chk("spec_cond_c without a coatom", not spec_cond_c(tri[:2], 3))
+    chk("spec_cond_c with K achieved", not spec_cond_c(tri + [0b111], 3))
+    chk("spec_maximal", spec_maximal([0b110, 0b100, 0b011]) == {0b110, 0b011})
+    chk("spec_deficits_ok on the 3-lemma", spec_deficits_ok(tri, 3))
+    chk("spec_deficits_ok with a non-singleton deficit", spec_deficits_ok(tri + [0b001], 3))
+    chk("spec_deficits_ok without a coatom", not spec_deficits_ok(tri[:2], 3))
+    chk("spec_deficits_ok with an empty deficit", not spec_deficits_ok(tri + [0b111], 3))
+    wlg = spec_game(3, (2, 2, 2, 0, 3, 3, -2, 1, 4))
+    chk("spec_sigma_def23 weakest link (Prop 8.3(b))", [spec_sigma_def23(wlg, x) for x in range(3)] == [{"safe"}, set(), {"eff"}])
+    chk("spec_sigma_def23 conformity (Prop 8.3(a))",
+        [spec_sigma_def23([[4, -3], [2, 1]], x) for x in range(2)] == [{"eff"}, {"safe"}])
+    chk("spec_sigma_def23 eff and safe", spec_sigma_def23([[1, 0], [0, 0]], 0) == {"eff", "safe"})
+    chk("spec_sigma_def23 neither", spec_sigma_def23([[0, 0], [1, 1]], 0) == set())
+    chk("spec_dilemma yes", spec_dilemma([{"eff"}, {"safe"}]))
+    chk("spec_dilemma: a strategy with both", not spec_dilemma([{"eff", "safe"}, {"safe"}]))
+    chk("spec_dilemma: no safe strategy", not spec_dilemma([{"eff"}, set()]))
+    chk("spec_dilemma: no eff strategy", not spec_dilemma([set(), {"safe"}]))
+    chk("spec_game 3x3", spec_game(3, (1, 2, 3, 4, 5, 6, 7, 8, 9)) == [[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+    chk("spec_game 2x2", spec_game(2, (1, 2, 3, 4, 5, 6, 7, 8, 9)) == [[1, 2], [4, 5]])
+    chk("spec_affine", spec_affine([[1, -2]], 3, 4) == [[7, -2]])
+    chk("spec_popcount", [spec_popcount(v) for v in (0, 1, 0b1011)] == [0, 1, 3])
+    e: frozenset[int] = frozenset()
+    chk("spec_oy_axiom: no consensus, nothing new", spec_oy_axiom((e, e, False), (e, e, True)))
+    chk("spec_oy_axiom: consensus needs a new objection", not spec_oy_axiom((e, e, True), (e, e, False)))
+    chk("spec_oy_axiom: new unresolved objection", spec_oy_axiom((e, e, True), (frozenset({1}), e, False)))
+    chk("spec_oy_axiom: new objection already resolved", not spec_oy_axiom((e, e, True), (frozenset({1}), frozenset({1}), False)))
+    chk("spec_oy_axiom: objections never shrink", not spec_oy_axiom((frozenset({1}), e, False), (e, e, False)))
+    chk("spec_exh yes", spec_exh((frozenset({1}), frozenset({1}), False)))
+    chk("spec_exh no", not spec_exh((frozenset({1, 2}), frozenset({1}), True)))
+    chk("spec_mask_set inverts the bit mask", all(sum(1 << i for i in spec_mask_set(m, 4)) == m for m in range(16)))
+    chk("spec_mask_set truncates to the width", spec_mask_set(0b10110, 4) == {1, 2})
+    # Obj' = 0, 1 or 2 new objections out of 10 (1 + 10 + 45), Res' any subset of Obj', 2 flags; after a consensus
+    # some new objection stays unresolved: 2 * (10 * 1 + 45 * 3)
+    chk("spec_oy_successors count without consensus", len(spec_oy_successors(0, 0, False)) == 2 * (1 + 10 * 2 + 45 * 4))
+    chk("spec_oy_successors count after consensus", len(spec_oy_successors(0, 0, True)) == 2 * (10 * 1 + 45 * 3))
+    chk("spec_state is a bijection onto {0,1}^4", sorted(spec_state(b) for b in range(16)) == sorted(product((0, 1), repeat=4)))
+    chk("spec_state bit order (S, D, H, g)", spec_state(0b1001) == (1, 0, 0, 1))
+    for r, n_cls in (((0, 0), 2), ((0, 1), 5), ((1, 0), 4), ((1, 1), 6)):  # paper, table of the category models
+        def rel(x: State4, y: State4, r: tuple[int, int] = r) -> bool:
+            return spec_thin_core(r, x, y)
+        chk(f"spec_thin_core{r}: {n_cls} isomorphism classes", classes(rel) == n_cls)
+    chk("spec_hull_point2", spec_hull_point2([(0, 0), (3, 0), (0, 3)], [0, 1, 2]) == (Fraction(1), Fraction(2)))
+    # --- every contract, concretely
+    table: dict[str, Fn] = {n: f for n, f in globals().items() if n.startswith("c_") and callable(f)}
+    chk("every contract has concrete inputs", sorted(table) == sorted(CONTRACTS))
+    chk("19 contracts", len(CONTRACTS) == 19)
+    doms = domains(random.Random(20261214))
+    chk("domains cover exactly the contracts", sorted(doms) == sorted(CONTRACTS))
+    # the evaluator and the class counter on objects with known answers
+    chk("evaluator counts lines and violations", run_cases(selftest_identity, [(0,), (2,), (-1,), (5,)])[:4] == (4, 8, 1, 3))
+    chk("classes rejects a relation that is not reflexive", classes(lambda x, y: False) == -1)
+    chk("classes rejects a relation that is not symmetric", classes(lambda x, y: x <= y) == -1)
+    chk("classes rejects a relation that is not transitive", classes(lambda x, y: abs(sum(x) - sum(y)) <= 1) == -1)
+    chk("classes of equality", classes(lambda x, y: x == y) == 16)
+    for name in CONTRACTS:
+        fn = table[name]
+        n, lines, bad_pre, bad_post, dig = run_cases(fn, doms[name])
+        n_lines = len([ln for ln in (fn.__doc__ or "").splitlines() if ln.strip().startswith(("pre:", "post:"))])
+        chk(f"{name}: every pre and post line evaluated on every input", lines == n * n_lines > 0)
+        chk(f"{name}: every input meets the pre lines", bad_pre == 0)
+        chk(f"{name}: every post line holds", bad_post == 0)
+        chk(f"{name}: {n} inputs, digest {dig} as pinned", PINNED.get(name) == (n, dig))
     print(f"PASS {ok} / FAIL {bad}")
     sys.exit(0 if bad == 0 else 1)
 
