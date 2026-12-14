@@ -28,7 +28,7 @@ LEAN_DIR = os.path.join(REPO, "canonicalization", "lean")
 SAGE_BIN = "/opt/miniforge/envs/sage/bin"
 STD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 # modules imported by check scripts, not run on their own
-HELPER_RE = re.compile(r"(^|/)(_[^/]*|[^/]*(common|helpers|_core)\.py)$")
+HELPER_RE = re.compile(r"(^|/)(_[^/]*|props_[^/]*|[^/]*(common|helpers|_core)\.py)$")
 PASSLINE = re.compile(r"PASS\s*[=:]?\s*(\d+)\s*/?\s*,?\s*FAIL\s*[=:]?\s*(\d+)")
 
 
