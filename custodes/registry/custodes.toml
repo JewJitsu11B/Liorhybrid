@@ -73,6 +73,14 @@ pp_sha256 = "c976cb3de2f6ab74379988bac88206166d63ddc18e0d68ed00c76030fa67347b"
 statement = "¬∃ q,\n    (∀ (j : Fin 16), 0 ≤ q j) ∧\n      (Custodes.Marginal.margMat 16 16 Custodes.Marginal.chshCtx).mulVec q = Custodes.Marginal.pr_p"
 
 [[entry]]
+tag = "rp2_H1_zero"
+decl = "Custodes.Cert.rp2_H1_zero"
+module = "Custodes.Matrix.Smith"
+expr_hash = "2456758654"
+pp_sha256 = "de1aed181de8ae1a41c3896485422e73d9b9f4d49a4bd790be39f19d3215f047"
+statement = "(Matrix.toLin' Custodes.Cert.rp2δ1).ker = (Matrix.toLin' Custodes.Cert.rp2δ0).range"
+
+[[entry]]
 tag = "rp2_H2_torsion"
 decl = "Custodes.Cert.rp2_H2_torsion"
 module = "Custodes.Matrix.Smith"
