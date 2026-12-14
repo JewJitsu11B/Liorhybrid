@@ -8,6 +8,9 @@ hyperA, hyperB from PhysCheck.lean, then checks:
   * the holonomies stated in `hyper_hol` (around x and y at vertex 0);
   * `sm_hyper_inequiv`'s reason: U(1) is abelian, so a closed-loop holonomy is a gauge invariant,
     and the y-holonomies of hyperA and hyperB differ (while x agrees);
+  * the ℤ₆ quotient (smZ6_*): the generator (α² I₃, ᾱ³ I₂, α) multiplies the y-holonomy by α and the
+    colour Wilson loop by α², so z⁶ and tr³ are ℤ₆ invariants (checked with sympy over all six α);
+    z⁶ ≠ 1, z_A⁶ ≠ z_B⁶, and the cubes of the two SU(3) Wilson loops (read from su3_wilson) differ;
   * planted: a corrupted entry breaks flatness, and a wrong stated holonomy is rejected.
 Prints PASS/FAIL counts; exits 1 on any FAIL.
 """
@@ -99,6 +102,44 @@ bad[e] = mul(bad[e], (F(3, 5), F(4, 5)))
 ok("planted: corrupted hyperA entry breaks flatness", not flat(bad))
 wrong = (st[("A", "y")][0], -st[("A", "y")][1])
 ok("planted: wrong stated holonomy rejected", hol(A, 0, loops["torus_y"])[0] != wrong)
+
+# ---- ℤ₆ quotient ----------------------------------------------------------------------------
+import sympy  # noqa: E402
+
+
+def pw(x, k):
+    r = (F(1), F(0))
+    for _ in range(k):
+        r = mul(r, x)
+    return r
+
+
+one = (F(1), F(0))
+ok("smZ6_obstructed: (hyperA y-holonomy)^6 != 1", pw(hA_y, 6) != one)
+ok("smZ6_hyper_inequiv: (hyperA y-hol)^6 != (hyperB y-hol)^6", pw(hA_y, 6) != pw(hB_y, 6))
+lie = read("lean/Custodes/Algebra/NonAbelianLieExamples.lean")
+w = re.search(rf"theorem su3_wilson : \(holQ su3_g1 0 torus_xy\)\.trace = {Q} ∧\s*"
+              rf"\(holQ su3_g2 0 torus_xy\)\.trace = {Q}", lie)
+t1, t2 = (F(w.group(1)), F(w.group(2))), (F(w.group(3)), F(w.group(4)))
+ok("smZ6_colour_inequiv: (Wilson g1)^3 != (Wilson g2)^3", pw(t1, 3) != pw(t2, 3))
+X, T = sympy.symbols("X T")
+inv_ok = True
+for k in range(6):
+    a = sympy.exp(2 * sympy.pi * sympy.I * k / 6)
+    c3, c2, c1 = a ** 2, sympy.conjugate(a) ** 3, a      # Physlib's ℤ₆ element (α² I₃, ᾱ³ I₂, α)
+    inv_ok &= sympy.simplify(c3 ** 3 - 1) == 0           # det(α² I₃) = 1: lies in SU(3)
+    inv_ok &= sympy.simplify(c2 ** 2 - 1) == 0           # det(ᾱ³ I₂) = 1: lies in SU(2)
+    inv_ok &= sympy.simplify(sympy.expand((c1 * X) ** 6) - X ** 6) == 0     # hypercharge z ↦ αz
+    inv_ok &= sympy.simplify(sympy.expand((c3 * T) ** 3) - T ** 3) == 0     # Wilson tr ↦ α² tr
+ok("ℤ₆: det conditions hold and z^6, tr^3 are invariant under all six elements (sympy)", inv_ok)
+# planted: the invariant must NOT separate a Wilson loop from its centre-shifted copy ω·t1
+w3 = sympy.exp(2 * sympy.pi * sympy.I / 3)
+t1s = sympy.Rational(t1[0]) + sympy.I * sympy.Rational(t1[1])
+ok("planted: tr^3 does not separate t1 from ω·t1 (so the separation of t1, t2 is not an artifact)",
+   sympy.simplify(sympy.expand((w3 * t1s) ** 3 - t1s ** 3)) == 0 and sympy.simplify(w3 * t1s - t1s) != 0)
+# planted: a non-invariant (z^5) is NOT preserved by the generator
+a = sympy.exp(2 * sympy.pi * sympy.I / 6)
+ok("planted: z^5 is not a ℤ₆ invariant", sympy.simplify((a * X) ** 5 - X ** 5) != 0)
 
 print(f"PASS={npass} FAIL={nfail}")
 sys.exit(1 if nfail else 0)
