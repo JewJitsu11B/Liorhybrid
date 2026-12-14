@@ -1,14 +1,14 @@
 \documentclass[10pt,letterpaper]{article}
-\usepackage[margin=0.7in]{geometry}
+\usepackage[margin=0.5in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
 \usepackage{newunicodechar}
 \newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
-\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{2pt}
 \setlist{nosep,leftmargin=1.4em}
 \renewcommand{\arraystretch}{1.15}
-\newcommand{\sect}[1]{\par\vspace{5pt}{\large\bfseries #1}\par\vspace{1pt}}
+\newcommand{\sect}[1]{\par\vspace{2pt}{\large\bfseries #1}\par\vspace{1pt}}
 \newcommand{\code}[1]{\texttt{\small #1}}
 % \lean{name} cites a Lean declaration; gate G4 resolves and fingerprints every tag in this file.
 \newcommand{\lean}[1]{\texttt{\small\detokenize{#1}}}
@@ -84,6 +84,15 @@ The pattern is not special to cohomology. Give a probability table for each \emp
 \end{itemize}
 A re-check (358 checks) repeats each certificate exactly; numerically (floating-point LP) it cross-checks feasibility and glues 200 random one-parameter families on $XY$, $YZ$, consistent with Vorob'ev. The lesson is the same as for $\check H^1$: local consistency is not global existence, and when it fails there is a finite witness the kernel can check.
 
+\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3)}
+For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ change under a gauge $h_i$ as $g_{ij}\mapsto h_i\,g_{ij}\,h_j^{-1}$. The classes form a pointed set with no rank, so the linear certificates above do not apply. What survives is holonomy: \lean{hol_gauge} proves, for any group, that the product of transition functions along an edge path transforms by conjugation at its two end points. Four certificates follow. An explicit gauge proves triviality; a closed loop with holonomy $\ne1$ proves an obstruction (\lean{not_trivial_of_hol}); for finite $G$, the absence of a \emph{simultaneous} conjugator of several loop holonomies proves inequivalence (\lean{not_cohom_of_check}); for $G=\mathrm{SU}(n,\mathbb{C})$, different Wilson loops (holonomy traces) around a closed loop exclude every complex gauge (\lean{not_cohom_of_trace}), with all data exact over $\mathbb{Q}(i)$.
+\begin{itemize}
+\item \emph{Abelianizing loses obstructions.} On the circle, an S$_3$ bundle whose sign shadow in $\mathbb{Z}/2$ is trivial (\lean{circle_sign_trivial}) is itself obstructed (\lean{NonAbelian.Examples.circle_obstructed}).
+\item \emph{Loop-by-loop invariants are not enough.} On the 3$\times$3 torus, two flat bundles whose holonomies around each cycle separately are conjugate, so that every single-cycle Wilson loop agrees, are inequivalent in S$_3$ (\lean{torus_inequiv}), SU(2) (\lean{su2_inequiv}) and SU(3) (\lean{su3_inequiv}). In SU(2) the Wilson loops around the diagonal cycle are $-14/25$ and $2$ (\lean{su2_wilson}).
+\item \emph{Simple connectivity.} A spanning tree plus an ordered list of triangle closures is a finite certificate that, for every group $G$, every flat $G$-bundle is trivial (\lean{trivial_of_simplyConnected}); it passes on the octahedral sphere (\lean{octahedron_every_bundle_trivial}) and no such certificate passes on the torus (\lean{torus_no_certificate}).
+\end{itemize}
+Exact re-checks (148 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$), and SU($n$) in plain fraction arithmetic. These are flat bundles on a nerve; smooth connections, curvature and the degree-2 data of instantons are not covered.
+
 \sect{What is still trusted}
 A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
 
@@ -94,7 +103,7 @@ A certificate closes the gap only as far as its statement reaches. The remaining
 Comparison theorem & The certificate proves a fact about a matrix. That the matrix computes the continuous obstruction (\v{C}ech of a good cover $=$ sheaf cohomology, Leray; $\Delta$-complex $=$ singular) is a separate theorem. Refinement invariance is certified for the subdivisions shown; Leray's theorem itself is not formalized. & Formalize it in Mathlib terms, or enter it in the assumption ledger beside every claim that uses it.\\
 Recurrent spaces & Infinite unions and self-similar limits have no finite answer ($\varprojlim^1$ terms, non-finitely-generated limits). & Certify each stage and the connecting maps; state the limit as an assumption.\\
 Input data & A certificate checks the computation, not where its inputs came from. Seeded \code{randn} numbers certify perfectly; so would wrong subdivision matrices $e_i,\varphi$. & Ledger the provenance; screen deposited values against known generator streams.\\
-Nonabelian gluing & Nonabelian $H^1$ (principal bundles, gauge transitions) is not a vector space; rank certificates do not apply directly. & Linearize where a theorem allows it, or certify a specific trivialization as a witness.\\
+Nonabelian gluing & Certified for flat bundles on a nerve: finite groups by search, SU($n$) by Wilson loops. Equal Wilson loops do not certify equivalence, and continuum connections are not covered. & An explicit gauge certifies equivalence; deciding it in general needs the full character variety.\\
 Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement, so any later change forces fresh review.\\
 Uniqueness of $d$ & The Smith certificate fixes the group; it does not prove that any two certificates give the same $d$. & Not needed for the isomorphism; provable from the structure theorem.\\
 The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``two independent kernels both accept''.\\\bottomrule
@@ -114,5 +123,5 @@ None of this is proprietary: it is an arrangement of open-source tools, pinned t
 
 \textbf{In one line:} you cannot stop an obstruction from existing, but you can stop it from going unstated. Make the global claim a cited declaration, reduce the obstruction to an exact certified invariant, and write down the comparison theorem it depends on.
 
-{\small\textbf{References.} [AB11] S.~Abramsky, A.~Brandenburger, The sheaf-theoretic structure of non-locality and contextuality, \emph{New J.\ Phys.} 13 (2011) 113036. [PR94] S.~Popescu, D.~Rohrlich, Quantum nonlocality as an axiom, \emph{Found.\ Phys.} 24 (1994) 379--385. [Spe60] E.~Specker, Die Logik nicht gleichzeitig entscheidbarer Aussagen, \emph{Dialectica} 14 (1960) 239--246. [Tsi80] B.~S.~Cirel'son, Quantum generalizations of Bell's inequality, \emph{Lett.\ Math.\ Phys.} 4 (1980) 93--100. [Vor62] N.~N.~Vorob'ev, Consistent families of measures and their extensions, \emph{Theory Probab.\ Appl.} 7 (1962) 147--163.\par}
+{\footnotesize\textbf{References.} [AB11] S.~Abramsky, A.~Brandenburger, The sheaf-theoretic structure of non-locality and contextuality, \emph{New J.\ Phys.} 13 (2011) 113036. [PR94] S.~Popescu, D.~Rohrlich, Quantum nonlocality as an axiom, \emph{Found.\ Phys.} 24 (1994) 379--385. [Spe60] E.~Specker, Die Logik nicht gleichzeitig entscheidbarer Aussagen, \emph{Dialectica} 14 (1960) 239--246. [Tsi80] B.~S.~Cirel'son, Quantum generalizations of Bell's inequality, \emph{Lett.\ Math.\ Phys.} 4 (1980) 93--100. [Vor62] N.~N.~Vorob'ev, Consistent families of measures and their extensions, \emph{Theory Probab.\ Appl.} 7 (1962) 147--163.\par}
 \end{document}

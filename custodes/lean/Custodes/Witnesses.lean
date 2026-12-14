@@ -2,6 +2,8 @@ import Custodes.Algebra.GluingExamples
 import Custodes.Matrix.Smith
 import Custodes.Algebra.Refine
 import Custodes.Algebra.Marginal
+import Custodes.Algebra.NonAbelianLieExamples
+import Custodes.Algebra.NonAbelianSphere
 
 /-! # Satisfiability witnesses for cited theorems
 
@@ -73,3 +75,57 @@ theorem Custodes.Marginal.glues_of_check_sat :
     ∃ (r c : ℕ) (M : Matrix (Fin r) (Fin c) ℚ) (p : Fin r → ℚ) (q : Fin c → ℚ),
       checkGlobal M p q = true :=
   ⟨8, 8, margMat 8 8 pathCtx, path_p, path_q, path_global⟩
+
+/-! ### Nonabelian gluing -/
+
+section NonAbelianWitnesses
+open Custodes.NonAbelian Custodes.NonAbelian.Examples Custodes.NonAbelian.Lie
+  Custodes.NonAbelian.Lie.Examples Custodes.NonAbelian.SphereExamples DihedralGroup
+
+/-- Realized by the S₃ circle bundle, its own gauge `h = 1`, around the loop. -/
+theorem Custodes.NonAbelian.hol_gauge_sat :
+    ∃ (G : Type) (_ : Group G) (n : ℕ) (N : Nerve n) (g g' : Fin n → Fin n → G) (h : Fin n → G),
+      (∀ e ∈ N.edges, g' e.1 e.2 = h e.1 * g e.1 e.2 * (h e.2)⁻¹) ∧
+        ∃ (a : Fin n) (p : List (Fin n × Bool)), onEdges N a p = true :=
+  ⟨DihedralGroup 3, inferInstance, 3, circle, circle_g, circle_g, fun _ => 1, by simp,
+    0, circle_loop, by decide +kernel⟩
+
+/-- Realized by the S₃ torus bundles `torus_g1`, `torus_g2`. -/
+theorem Custodes.NonAbelian.not_cohom_of_check_sat :
+    ∃ (G : Type) (_ : Group G) (n : ℕ) (_ : Fintype G) (_ : DecidableEq G) (N : Nerve n)
+      (g g' : Fin n → Fin n → G) (a : Fin n) (ps : List (List (Fin n × Bool))),
+      checkNotCohom N g g' a ps = true :=
+  ⟨DihedralGroup 3, inferInstance, 9, inferInstance, inferInstance, torus, torus_g1, torus_g2, 0,
+    [torus_x, torus_y], by decide +kernel⟩
+
+/-- Realized by the S₃ circle bundle. -/
+theorem Custodes.NonAbelian.not_trivial_of_hol_sat :
+    ∃ (G : Type) (_ : Group G) (n : ℕ) (N : Nerve n) (g : Fin n → Fin n → G) (a : Fin n)
+      (p : List (Fin n × Bool)), onEdges N a p = true ∧ endpt a p = a ∧ hol g a p ≠ 1 :=
+  ⟨DihedralGroup 3, inferInstance, 3, circle, circle_g, 0, circle_loop, by decide +kernel,
+    by decide +kernel, by rw [circle_hol]; decide +kernel⟩
+
+/-- Realized by the SU(2) torus bundles and the diagonal Wilson loop. -/
+theorem Custodes.NonAbelian.Lie.not_cohom_of_trace_sat :
+    ∃ (n m : ℕ) (N : Nerve m) (gq gq' : Fin m → Fin m → Matrix (Fin n) (Fin n) QI) (a : Fin m)
+      (p : List (Fin m × Bool)), onEdges N a p = true ∧ endpt a p = a ∧ pathSU gq a p = true ∧
+        pathSU gq' a p = true ∧ (holQ gq a p).trace ≠ (holQ gq' a p).trace :=
+  ⟨2, 9, torus, su2_g1, su2_g2, 0, torus_xy, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, by rw [su2_wilson.1, su2_wilson.2]; decide +kernel⟩
+
+/-- The trivial S₃ bundle is a cocycle on the octahedron. -/
+theorem Custodes.NonAbelian.SphereExamples.octahedron_every_bundle_trivial_sat :
+    ∃ (G : Type) (_ : Group G) (g : Fin 6 → Fin 6 → G), IsCocycle octahedron g :=
+  ⟨DihedralGroup 3, inferInstance, fun _ _ => 1, fun _ _ => mul_one 1⟩
+
+theorem Custodes.NonAbelian.SphereExamples.torus_no_certificate_sat : ∃ (_ : SCCert 9), True :=
+  ⟨torus_candidate, trivial⟩
+
+/-- Realized by the octahedron's certificate. -/
+theorem Custodes.NonAbelian.trivial_of_simplyConnected_sat :
+    ∃ (n : ℕ) (N : Nerve n) (C : SCCert n), checkSC N C = true ∧
+      ∃ (G : Type) (_ : Group G) (g : Fin n → Fin n → G), IsCocycle N g :=
+  ⟨6, octahedron, octahedron_cert, octahedron_simply_connected, DihedralGroup 3, inferInstance,
+    fun _ _ => 1, fun _ _ => mul_one 1⟩
+
+end NonAbelianWitnesses
