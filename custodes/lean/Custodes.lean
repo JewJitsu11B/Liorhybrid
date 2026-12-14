@@ -24,5 +24,7 @@ import Custodes.Algebra.RefineDisk
 import Custodes.Algebra.RefineSphere
 import Custodes.Algebra.RefineTorus
 import Custodes.Algebra.Marginal
+import Custodes.Algebra.NonAbelian
+import Custodes.Algebra.NonAbelianExamples
 import Custodes.Finite.Monoid
 import Custodes.Witnesses
