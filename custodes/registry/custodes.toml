@@ -208,6 +208,15 @@ pp_sha256 = "48382678533927369ddad4942acb214313682a3370b07966d6c38f61d3f58724"
 statement = "(Custodes.NonAbelian.Lie.holQ Custodes.NonAbelian.Lie.Examples.su2_g1 0\n        Custodes.NonAbelian.Lie.Examples.torus_xy).trace =\n    { re := -14 / 25, im := 0 } ∧\n  (Custodes.NonAbelian.Lie.holQ Custodes.NonAbelian.Lie.Examples.su2_g2 0\n        Custodes.NonAbelian.Lie.Examples.torus_xy).trace =\n    { re := 2, im := 0 }"
 
 [[entry]]
+tag = "su2_x_conj"
+decl = "Custodes.NonAbelian.Lie.Examples.su2_x_conj"
+module = "Custodes.Algebra.NonAbelianLieExamples"
+expr_hash = "183330269"
+deps_hash = "17535869469844021841"
+pp_sha256 = "49ea9bdc0c20e64c320a71a36296e806a7cba1b93fd268ac7dcea4acd55610cb"
+statement = "∃ u,\n  u *\n        Custodes.NonAbelian.hol (Custodes.NonAbelian.Lie.liftC Custodes.NonAbelian.Lie.Examples.su2_g1) 0\n          Custodes.NonAbelian.Examples.torus_x *\n      u⁻¹ =\n    Custodes.NonAbelian.hol (Custodes.NonAbelian.Lie.liftC Custodes.NonAbelian.Lie.Examples.su2_g2) 0\n      Custodes.NonAbelian.Examples.torus_x"
+
+[[entry]]
 tag = "su2_y_conj"
 decl = "Custodes.NonAbelian.Lie.Examples.su2_y_conj"
 module = "Custodes.Algebra.NonAbelianLieExamples"

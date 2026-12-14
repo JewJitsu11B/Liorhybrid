@@ -3,6 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
 \usepackage{newunicodechar,cite}
+\usepackage{tikz,caption}\usetikzlibrary{arrows.meta}\captionsetup{font=small,labelfont=bf,skip=3pt}
 \input{glyphtounicode}\pdfgentounicode=1
 \newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black,citecolor=black,pdftitle={Keeping global obstructions out of local proofs},pdfauthor={Sam Leizerman}]{hyperref}
@@ -17,7 +18,7 @@
 \pagestyle{empty}
 {\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
 {\itshape How a proof-carrying verification stack handles the local-to-global problem in Lean~4}\\[3pt]
-{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 4; supersedes rev.\ 3)}
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026 (rev.\ 5, draft; supersedes rev.\ 4)}
 
 \sect{The question and the short answer}
 \emph{When continuous physical or topological constraints become discrete dependent types, how do you stop a global gluing obstruction from slipping past lemmas that are each checked locally?}
@@ -38,7 +39,7 @@ No proof went wrong; the failure sits in what was never asserted, that this clas
 All three are failures of statement fidelity, not of proof checking. A stronger kernel would catch none of them.
 
 \sect{Closing the statement gap}
-The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every claim in a paper as untrusted until it maps to a checked declaration. Python computes; Lean decides. Every gate fails closed: exit 0 accepts, 1 rejects, 2 is an error, and anything but 0 blocks release.
+The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every claim in a paper as untrusted until it maps to a checked declaration. Python computes; Lean decides (Fig.~\ref{fig:pipeline}). Every gate fails closed: exit 0 accepts, 1 rejects, 2 is an error, and anything but 0 blocks release.
 
 \begin{tabularx}{\linewidth}{@{}lX@{}}
 \toprule
@@ -46,9 +47,14 @@ The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every
 G1 tokens & No \code{sorry}, \code{admit}, \code{native\_decide} or \code{unsafe} anywhere in the source.\\
 G2 axioms + coverage & A Lean metaprogram walks every declaration with \code{collectAxioms}: axioms $\subseteq$ \{\code{propext}, \code{Classical.choice}, \code{Quot.sound}\}; no \code{axiom}, \code{partial}, \code{implemented\_by}, \code{extern}. Every \code{.lean} file must be built, so no lemma sits in an unchecked orphan file.\\
 G3 replay & The exported environment is re-checked by two kernels independent of the one that elaborated it.\\
-G4 registry & Every \code{\textbackslash lean\{name\}} tag resolves to exactly one declaration, fingerprinted by kernel \code{Expr} hash and sha256 of the printed type. A changed, missing or ambiguous cited statement fails CI unless re-reviewed in the same commit.\\
+G4 registry & Every \code{\textbackslash lean\{name\}} tag resolves to exactly one declaration, fingerprinted by kernel \code{Expr} hash, a hash of every definition in the project that the statement unfolds to, and sha256 of the printed type. A changed, missing or ambiguous cited statement fails CI unless re-reviewed in the same commit.\\
 G4 satisfiability & For a cited \code{d :\ ∀ (x$_1$ :\ T$_1$) … , C}, the gate builds \code{sat(d)}: data binders become $\exists$, hypotheses become conjuncts, the conclusion is dropped. A theorem \code{d\_sat :\ sat(d)} must exist, match by \code{isDefEq}, and use only the three standard axioms. Hypothesis-free cases over inhabited types are discharged by a kernel-checked term.\\\bottomrule
 \end{tabularx}
+
+\begin{figure}[h]
+\centering\input{fig_pipeline.tex}
+\caption{The stack. Dashed: untrusted; shaded: trusted checks. A wrong witness from Python is rejected by the kernel; G4 ties each paper claim to the declaration the kernel checked.}\label{fig:pipeline}
+\end{figure}
 
 The registry turns ``the local pieces glue'' from a sentence into a cited declaration the kernel must check. If the obstruction class is nonzero, that declaration cannot be proved and the claim stays red. The satisfiability check closes the vacuous case: \code{∀ n, n < 2 → 3 < n → n = 7} is provable, but \code{∃ n, n < 2 ∧ 3 < n} is not, so its citation is rejected; so is a theorem over \code{(x :\ Empty)}. What no gate decides is whether the cited declaration really is the paper's claim: a reviewer reads the fingerprinted statement.
 
@@ -89,10 +95,14 @@ A re-check (358 checks) repeats each certificate exactly; numerically (floating-
 For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ change under a gauge $h_i$ as $g_{ij}\mapsto h_i\,g_{ij}\,h_j^{-1}$. The classes form a pointed set, so the linear certificates above do not apply. What survives is holonomy: by \lean{hol_gauge}, for any group, the holonomy of a path from $a$ to $b$ becomes $h_a\,\mathrm{hol}\,h_b^{-1}$. An explicit gauge proves triviality; a closed loop with holonomy $\ne1$ proves an obstruction (\lean{not_trivial_of_hol}); for finite $G$, the absence of a \emph{simultaneous} conjugator of several loop holonomies proves inequivalence (\lean{not_cohom_of_check}); for $G=\mathrm{SU}(n,\mathbb{C})$, different Wilson loops (holonomy traces) around a closed loop exclude every $\mathrm{SU}(n,\mathbb{C})$-valued gauge (\lean{not_cohom_of_trace}).
 \begin{itemize}
 \item \emph{Abelianizing loses obstructions.} On the circle, an S$_3$ bundle whose sign shadow in $\mathbb{Z}/2$ is trivial (\lean{circle_sign_trivial}) is itself obstructed (\lean{NonAbelian.Examples.circle_obstructed}).
-\item \emph{Invariants of the generating cycles are not enough.} On the 3$\times$3 torus, two flat bundles with conjugate holonomies around each cycle $x,y$ at vertex 0 (e.g.\ \lean{su2_y_conj}) are inequivalent in S$_3$ (\lean{torus_inequiv}), SU(2) (\lean{su2_inequiv}) and SU(3) (\lean{su3_inequiv}). In SU(2) the Wilson loops around the diagonal cycle are $-14/25$ and $2$ (\lean{su2_wilson}).
+\item \emph{Invariants of the generating cycles are not enough.} On the 3$\times$3 torus, two flat bundles with conjugate holonomies around each cycle $x,y$ at vertex 0 (e.g.\ \lean{su2_y_conj}) are inequivalent in S$_3$ (\lean{torus_inequiv}), SU(2) (\lean{su2_inequiv}) and SU(3) (\lean{su3_inequiv}). In SU(2) the Wilson loops around the diagonal cycle are $-14/25$ and $2$ (\lean{su2_wilson}; Fig.~\ref{fig:torus}).
 \item \emph{Simple connectivity.} A spanning tree plus an ordered list of triangle closures is a finite certificate that, for every group $G$, every flat $G$-bundle is trivial (\lean{trivial_of_simplyConnected}); it passes on the octahedral sphere (\lean{octahedron_simply_connected}) and no such certificate passes on the torus (\lean{torus_no_certificate}).
 \item \emph{The Standard Model group.} Physlib (PhysLean) defines $G_{\mathrm{SM}}=\mathrm{SU}(3)\times\mathrm{SU}(2)\times\mathrm{U}(1)$, and it is, by definition, the product of the SU(3), SU(2) used above and U(1) $=$ the unit complex numbers (\lean{PhysCheck.physlib_gauge_group}). The first SU(3) and SU(2) torus bundles together with a U(1) hypercharge bundle form a flat $G_{\mathrm{SM}}$ bundle (\lean{PhysCheck.sm_flat}; the other bundles below are flat factorwise, \lean{PhysCheck.colour_flat}, \lean{PhysCheck.weak_flat}, \lean{PhysCheck.hyper_flat}) that admits no global gauge (\lean{PhysCheck.sm_obstructed}). For bundles built in this way from $\mathbb{Q}(i)$ data on the torus, equivalence in $G_{\mathrm{SM}}$ is equivalence in each of the three factors (\lean{PhysCheck.sm_cohom_iff}). Bundles that differ only in colour are inequivalent (\lean{PhysCheck.sm_colour_inequiv}), as are bundles that differ only in the weak sector (\lean{PhysCheck.sm_weak_inequiv}) and bundles that differ only in hypercharge: U(1) is abelian, so a loop holonomy is itself gauge invariant, and around $y$ it is $(5+12i)/13$ for one and $(5-12i)/13$ for the other (\lean{PhysCheck.hyper_hol}, \lean{PhysCheck.sm_hyper_inequiv}). The global form of the Standard Model group is $G_{\mathrm{SM}}/\Gamma$ for some $\Gamma\subseteq\mathbb{Z}_6$, which the known matter content does not fix; Physlib's $\mathbb{Z}_6$ consists of the central elements $(\alpha^2 I_3,\bar\alpha^3 I_2,\alpha)$, $\alpha^6=1$ (Physlib's definition), and the smallest global form is literally the quotient by it (\lean{PhysCheck.z6_is_quotient}). The quotient is not a product, but equivalence in it changes a closed-loop holonomy only by conjugation and an element of $\mathbb{Z}_6$ (\lean{PhysCheck.hol_quot}), which multiplies the hypercharge holonomy by some $\alpha$, the colour Wilson loop by $\alpha^2$ and the weak Wilson loop by $\bar\alpha^3=\pm1$, so their sixth, third and second powers are invariants. With them the bundle stays obstructed (\lean{PhysCheck.smZ6_obstructed}) and all three pairs stay inequivalent (\lean{PhysCheck.smZ6_colour_inequiv}, \lean{PhysCheck.smZ6_weak_inequiv}, \lean{PhysCheck.smZ6_hyper_inequiv}) modulo $\mathbb{Z}_6$, hence modulo every $\Gamma\subseteq\mathbb{Z}_6$ (central, so normal; Lean takes normality as a hypothesis) (\lean{PhysCheck.sm_quot_separated}; $\Gamma=1$ is the case above), including $\mathbb{Z}_2$ (\lean{PhysCheck.sm_Z2_separated}) and $\mathbb{Z}_3$ (\lean{PhysCheck.sm_Z3_separated}). All of this is stated over Physlib's own group definitions (nerve, cocycle, equivalence and holonomy are the custodes ones), in a separate Lean project, so the certificate library does not depend on Physlib.
 \end{itemize}
+\begin{figure}[h]
+\centering\input{fig_torus.tex}
+\caption{The 3$\times$3 torus nerve (opposite sides identified; vertex $v$ in column $v \bmod 3$, row $\lfloor v/3\rfloor$) and the Wilson loops of the SU(2) bundles $g_1,g_2$. They agree on the generating cycles $x,y$ (conjugate holonomies, \lean{su2_x_conj}, \lean{su2_y_conj}) and differ on the diagonal (\lean{su2_wilson}), so the bundles are inequivalent (\lean{su2_inequiv}). All values are computed exactly from the Lean data; \code{check\_explainer\_figs.py} fails if the figure and the data disagree.}\label{fig:torus}
+\end{figure}
 Exact re-checks (176 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$, background), and SU($n$) and U(1) in plain fraction arithmetic (the $\mathbb{Z}_6$ invariances in sympy). Cadabra2 independently re-derives the gauge covariance of holonomy in index notation and recomputes, from the Lean files, the unitarity of every SU(2)/SU(3) matrix and the Wilson loops (11 checks). SU($n$)-bundles over a 2-complex are topologically trivial (background), so SU($n$) results concern flat structures; smooth connections, curvature and the instanton number ($c_2\in H^4$) are not covered.
 
 \sect{What is still trusted}
@@ -114,7 +124,7 @@ The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers
 The goal is not zero trust. The goal is that every remaining trust is named, small, and checkable by someone else.
 
 \sect{Open tools this rests on}
-None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions so anyone can rerun it and get the same verdict.
+None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions so anyone can rerun it and get the same verdict. Source, certificates and gates: \href{https://github.com/jewjitsu11b/liorhybrid/tree/47da249908a0/custodes}{github.com/jewjitsu11b/liorhybrid}, directory \code{custodes/}, commit \code{47da249908a0}.
 \href{https://github.com/leanprover/lean4}{Lean~4} v4.35.0 (kernel);
 \href{https://github.com/leanprover-community/mathlib4}{Mathlib} 56a0058 (linear algebra, \code{finrank}, permutations);
 \href{https://github.com/leanprover/lean4export}{lean4export} 3.1.0 and \code{leanchecker} (export and re-check);
