@@ -39,21 +39,21 @@ No proof went wrong; the failure sits in what was never asserted, that this clas
 All three are failures of statement fidelity, not of proof checking. A stronger kernel would catch none of them.
 
 \sect{Closing the statement gap}
-The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every claim in a paper as untrusted until it maps to a checked declaration. Python computes; Lean decides (Fig.~\ref{fig:pipeline}). Every gate fails closed: exit 0 accepts, 1 rejects, 2 is an error, and anything but 0 blocks release.
+The stack (``custodes'', from \emph{quis custodiet ipsos custodes}) treats every claim in a paper as untrusted until it maps to a checked declaration. Python finds witnesses; the Lean kernel decides each statement, and the gates decide release (Fig.~\ref{fig:pipeline}). Every gate fails closed: exit 0 accepts, 1 rejects, 2 is an error, and anything but 0 blocks release.
 
 \begin{tabularx}{\linewidth}{@{}lX@{}}
 \toprule
 \textbf{Gate} & \textbf{What it enforces}\\\midrule
 G1 tokens & No \code{sorry}, \code{admit}, \code{native\_decide} or \code{unsafe} anywhere in the source.\\
 G2 axioms + coverage & A Lean metaprogram walks every declaration with \code{collectAxioms}: axioms $\subseteq$ \{\code{propext}, \code{Classical.choice}, \code{Quot.sound}\}; no \code{axiom}, \code{partial}, \code{implemented\_by}, \code{extern}. Every \code{.lean} file must be built, so no lemma sits in an unchecked orphan file.\\
-G3 replay & The exported environment is re-checked by two kernels independent of the one that elaborated it.\\
-G4 registry & Every \code{\textbackslash lean\{name\}} tag resolves to exactly one declaration, fingerprinted by kernel \code{Expr} hash, a hash of every definition in the project that the statement unfolds to, and sha256 of the printed type. A changed, missing or ambiguous cited statement fails CI unless re-reviewed in the same commit.\\
+G3 replay & The exported environment is re-checked in a fresh process by the reference kernel (\code{leanchecker}) and by nanoda, an independently implemented kernel.\\
+G4 registry & Every \code{\textbackslash lean\{name\}} tag resolves to exactly one declaration, fingerprinted three ways: the structural (non-cryptographic) \code{Expr} hash of its type; a hash of the declarations of the project's own libraries that the type reaches transitively (types and definition bodies, and the constructors of inductive types; Mathlib and Physlib are fixed by their version pins instead); and sha256 of the printed type. A changed, missing or ambiguous cited statement fails CI unless re-reviewed in the same commit.\\
 G4 satisfiability & For a cited \code{d :\ ∀ (x$_1$ :\ T$_1$) … , C}, the gate builds \code{sat(d)}: data binders become $\exists$, hypotheses become conjuncts, the conclusion is dropped. A theorem \code{d\_sat :\ sat(d)} must exist, match by \code{isDefEq}, and use only the three standard axioms. Hypothesis-free cases over inhabited types are discharged by a kernel-checked term.\\\bottomrule
 \end{tabularx}
 
 \begin{figure}[h]
 \centering\input{fig_pipeline.tex}
-\caption{The stack. Dashed: untrusted; shaded: trusted checks. A wrong witness from Python is rejected by the kernel; G4 ties each paper claim to the declaration the kernel checked.}\label{fig:pipeline}
+\caption{The stack. Dashed: untrusted; its output is checked downstream. Shaded: checks that must themselves be trusted: the Lean kernel, G3's two re-checkers, and the gate drivers (Python scripts for G1 and G4, Lean metaprograms for G2 and G4's resolver). Unshaded: data, the paper, and an independent exact re-check. A wrong witness from Python is rejected by the kernel; G4 ties each \code{\textbackslash lean} tag to one fingerprinted declaration the kernel checked; whether that declaration is the paper's claim is judged by a person.}\label{fig:pipeline}
 \end{figure}
 
 The registry turns ``the local pieces glue'' from a sentence into a cited declaration the kernel must check. If the obstruction class is nonzero, that declaration cannot be proved and the claim stays red. The satisfiability check closes the vacuous case: \code{∀ n, n < 2 → 3 < n → n = 7} is provable, but \code{∃ n, n < 2 ∧ 3 < n} is not, so its citation is rejected; so is a theorem over \code{(x :\ Empty)}. What no gate decides is whether the cited declaration really is the paper's claim: a reviewer reads the fingerprinted statement.
@@ -101,7 +101,7 @@ For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ chan
 \end{itemize}
 \begin{figure}[h]
 \centering\input{fig_torus.tex}
-\caption{The 3$\times$3 torus nerve (opposite sides identified; vertex $v$ in column $v \bmod 3$, row $\lfloor v/3\rfloor$) and the Wilson loops of the SU(2) bundles $g_1,g_2$. They agree on the generating cycles $x,y$ (conjugate holonomies, \lean{su2_x_conj}, \lean{su2_y_conj}) and differ on the diagonal (\lean{su2_wilson}), so the bundles are inequivalent (\lean{su2_inequiv}). All values are computed exactly from the Lean data; \code{check\_explainer\_figs.py} fails if the figure and the data disagree.}\label{fig:torus}
+\caption{The 3$\times$3 torus nerve (opposite sides identified; vertex $v$ in column $v \bmod 3$, row $\lfloor v/3\rfloor$) and the Wilson loops of the SU(2) bundles $g_1,g_2$. They agree on the cycles $x,y$ (which generate $\pi_1(T^2)$; background) (conjugate holonomies, \lean{su2_x_conj}, \lean{su2_y_conj}) and differ on the diagonal (\lean{su2_wilson}), so the bundles are inequivalent (\lean{su2_inequiv}). The diagonal values are those stated by \lean{su2_wilson}; the $x,y$ values are computed exactly in Python from the Lean matrices (certified only: the holonomies are conjugate). \code{check\_explainer\_figs.py} regenerates the figure from the Lean sources and fails if the committed figure differs, or if its diagonal differs from \lean{su2_wilson}.}\label{fig:torus}
 \end{figure}
 Exact re-checks (176 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$, background), and SU($n$) and U(1) in plain fraction arithmetic (the $\mathbb{Z}_6$ invariances in sympy). Cadabra2 independently re-derives the gauge covariance of holonomy in index notation and recomputes, from the Lean files, the unitarity of every SU(2)/SU(3) matrix and the Wilson loops (11 checks). SU($n$)-bundles over a 2-complex are topologically trivial (background), so SU($n$) results concern flat structures; smooth connections, curvature and the instanton number ($c_2\in H^4$) are not covered.
 
@@ -116,20 +116,22 @@ Comparison theorem & The certificate proves a fact about a matrix. That the matr
 Recurrent spaces & Infinite unions and self-similar limits have no finite answer ($\varprojlim^1$ terms, non-finitely-generated limits). & Certify each stage and the connecting maps; state the limit as an assumption.\\
 Input data & A certificate checks the computation, not where its inputs came from. Seeded \code{randn} numbers certify perfectly; so would wrong subdivision matrices $e_i,\varphi$. & Ledger the provenance; screen deposited values against known generator streams.\\
 Nonabelian gluing & Certified for flat bundles on a nerve. No certified theorem turns equal Wilson loops into equivalence; continuum connections are not covered. & A gauge certifies equivalence (\lean{cohom_of_check}; SU($n$): triviality only, \lean{trivial_of_checkQ}); for SU($n$), finitely many word traces decide it (Procesi; background, not certified).\\
-Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement, so any later change forces fresh review.\\
+Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement and the project definitions and inductive types it reaches, so a later change to any of them forces fresh review; Mathlib and Physlib are fixed by version pins.\\
 Uniqueness of $d$ & The Smith certificate fixes the group; it does not prove that any two certificates give the same $d$. & Not needed for the isomorphism; provable from the structure theorem.\\
-The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``two independent kernels both accept''.\\\bottomrule
+The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``the reference kernel, re-run in a fresh process, and an independently implemented kernel both accept''.\\\bottomrule
 \end{tabularx}}
 
 The goal is not zero trust. The goal is that every remaining trust is named, small, and checkable by someone else.
 
 \sect{Open tools this rests on}
-None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions so anyone can rerun it and get the same verdict. Source, certificates and gates: \href{https://github.com/jewjitsu11b/liorhybrid/tree/47da249908a0/custodes}{github.com/jewjitsu11b/liorhybrid}, directory \code{custodes/}, commit \code{47da249908a0}.
+None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions so anyone can rerun it and get the same verdict. Source, certificates, gates and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/explainer-rev5/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, git tag \code{explainer-rev5}.
 \href{https://github.com/leanprover/lean4}{Lean~4} v4.35.0 (kernel);
 \href{https://github.com/leanprover-community/mathlib4}{Mathlib} 56a0058 (linear algebra, \code{finrank}, permutations);
 \href{https://github.com/leanprover/lean4export}{lean4export} 3.1.0 and \code{leanchecker} (export and re-check);
 \href{https://github.com/ammkrn/nanoda_lib}{nanoda} 0.4.19 (independent Rust checker);
+\href{https://github.com/HEPLean/PhysLean}{Physlib (PhysLean)} 8c87bdf (Standard Model gauge group, cross-check project);
 \href{https://github.com/sympy/sympy}{SymPy} 1.14.0 (exact re-check);
+\href{https://github.com/kpeeters/cadabra2}{Cadabra2} 2.4.5 (independent index-notation re-check; tested version, not gate-enforced);
 \href{https://github.com/flintlib/python-flint}{python-flint} 0.9.0 (exact witness production);
 \href{https://github.com/HypothesisWorks/hypothesis}{Hypothesis} 6.173.2 (property tests).
 

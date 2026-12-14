@@ -5,11 +5,14 @@
 - every manifest package is pinned to a 40-hex commit, and a direct requirement's manifest
   inputRev equals the lakefile rev (else `lake update` would move it);
 - when paired with custodes' Lean project, shared packages are at the same commit on both sides;
+- a `path` requirement is allowed only into the paired custodes project (whose own pins this gate
+  checks), never elsewhere;
 - declared Python packages are installed at exactly the declared versions.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tomllib
@@ -23,7 +26,8 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 TAG = re.compile(r"^v\d+(\.\d+)*(-rc\d+)?$")
 
 
-def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | None) -> dict:
+def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | None,
+                        path_ok: Path | None = None) -> dict:
     tc = proj / "lean-toolchain"
     if not tc.exists():
         rep.fail(f"{label}: no lean-toolchain"); return {}
@@ -40,6 +44,11 @@ def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | No
     man = {p["name"]: p for p in json.loads(mf.read_text())["packages"]}
     for req in cfg.get("require", []):
         name, rev = req.get("name"), req.get("rev")
+        if "path" in req:
+            tgt = Path(os.path.normpath(proj.resolve() / req["path"]))   # lexical: .lake may be a symlink
+            if path_ok is None or not (tgt == path_ok or path_ok in tgt.parents):
+                rep.fail(f"{label}: require {name} is a path outside the paired custodes project")
+            continue
         if not rev:
             rep.fail(f"{label}: require {name} has no rev"); continue
         if not (SHA.match(rev) or TAG.match(rev)):
@@ -52,9 +61,11 @@ def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | No
         if SHA.match(rev) and m.get("rev") != rev:
             rep.fail(f"{label}: {name} manifest rev {m.get('rev')} != pinned {rev}")
     for name, m in man.items():
+        if m.get("type") == "path":
+            continue   # checked above: only into the paired project, whose pins are checked
         if not SHA.match(m.get("rev", "")):
             rep.fail(f"{label}: manifest package {name} not pinned to a commit ({m.get('rev')!r})")
-    return {n: m["rev"] for n, m in man.items()}
+    return {n: m["rev"] for n, m in man.items() if m.get("type") != "path"}
 
 
 def gate() -> int:
@@ -64,8 +75,9 @@ def gate() -> int:
     if "project" not in lean:
         raise GateError("target has no lean.project")
     tc = lean.get("toolchain")
-    revs = lean_project_checks(rep, t.root / lean["project"], "target", tc)
     pair = t.cfg.get("pairing", {}).get("custodes_lean")
+    revs = lean_project_checks(rep, t.root / lean["project"], "target", tc,
+                               (t.root / pair).resolve() if pair else None)
     if pair:
         crevs = lean_project_checks(rep, t.root / pair, "custodes", tc)
         for n in sorted(set(revs) & set(crevs)):

@@ -105,11 +105,18 @@ def resolve(t, tags: list[str]) -> list[dict]:
             raise GateError("lake build failed")
         head = "import Lean\n" + "".join(f"import {n}\n" for n in libs)
         roots = "[" + ", ".join(f"`{n}" for n in libs) + "]"
+        # Libraries whose declarations enter deps_hash; defaults to the target's own libs. A target
+        # built on another project's library (physcheck on Custodes) lists it so that changes to
+        # those definitions also change the fingerprint. `roots` (what counts as in-target) is not
+        # affected.
+        hroots = "[" + ", ".join(f"`{n}" for n in lean.get("hash_roots", libs)) + "]"
     else:
         cwd = CUSTODES / "lean"
         head = "import Lean\n" + "\n".join((t.root / f).read_text(encoding="utf-8") for f in lean["files"]) + "\n\n"
         roots = "[]"
-    src = head + body.replace("{{TAGS}}", tag_list).replace("{{ROOTS}}", roots)
+        hroots = "[]"
+    src = (head + body.replace("{{TAGS}}", tag_list).replace("{{HASH_ROOTS}}", hroots)
+           .replace("{{ROOTS}}", roots))
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "CustodesResolve.lean"
         f.write_text(src, encoding="utf-8")

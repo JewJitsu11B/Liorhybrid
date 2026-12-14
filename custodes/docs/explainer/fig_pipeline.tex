@@ -10,7 +10,7 @@
 \node[box]       (re)   at (2.75,-1.55) {SymPy / Cadabra2\\exact re-check\\(PASS/FAIL)};
 \node[box]       (tex)  at (2.75,1.6) {paper claim\\\code{\textbackslash lean\{tag\}}};
 \node[trusted]   (g4)   at (5.9,1.6) {G4: resolve, fingerprint,\\satisfiability witness};
-\node[trusted]   (g12)  at (7.6,-1.55) {G1 tokens, G2 axioms:\\every declaration};
+\node[trusted]   (g12)  at (7.6,-1.55) {G1: tokens, every file\\G2: axioms, every declaration};
 \draw[->] (py) -- (cert);
 \draw[->] (cert) -- (lean);
 \draw[->] (lean) -- (g3);

@@ -4,13 +4,15 @@
 name = "physcheck"
 root = "../physcheck"
 scan_exclude = [".lake", ".git"]
-gates = ["G1", "G2", "G4"]
+gates = ["G1", "G2", "G4", "G7"]
 
 [lean]
 mode = "project"
 project = "."
 toolchain = "leanprover/lean4:v4.35.0"
 libs = [{ name = "PhysCheck", srcDir = "." }]
+# deps_hash also covers the Custodes definitions PhysCheck statements are built on.
+hash_roots = ["PhysCheck", "Custodes"]
 
 [papers]
 # The explainer's Standard-Model claims cite PhysCheck declarations; the custodes target delegates
@@ -18,3 +20,8 @@ libs = [{ name = "PhysCheck", srcDir = "." }]
 tex = ["../docs/explainer/*.tex"]
 only_prefix = "PhysCheck."
 registry = "../registry/physcheck.toml"   # relative to this file
+
+[pairing]
+# Mathlib and Custodes are path requirements into custodes' own Lean project; G7 checks its pins
+# and that shared packages agree.
+custodes_lean = "../lean"

@@ -22,6 +22,7 @@ open Lean Elab Command Meta in
   let env ← getEnv
   let tags : List String := {{TAGS}}
   let roots : List Name := {{ROOTS}}
+  let hashRoots : List Name := {{HASH_ROOTS}}
   let mods := env.header.moduleNames
   let lastOf (s : String) : String := (s.splitOn ".").getLast!
   let lastSet : Std.HashSet String := tags.foldl (fun acc t => acc.insert (lastOf t)) {}
@@ -117,9 +118,11 @@ open Lean Elab Command Meta in
       -- Definitions the statement unfolds to. `ci.type.hash` sees `Separated Γ`, not what
       -- `Separated` means; so hash every target constant the statement reaches (transitively,
       -- through definition bodies; for theorems only their types), so that changing a cited
-      -- statement's meaning through a local definition also changes its fingerprint.
+      -- statement's meaning through a local definition also changes its fingerprint. Inductive
+      -- types contribute their constructor list, and each constructor is then hashed by type, so a
+      -- changed constructor (or structure field) changes the fingerprint too.
       let inT (c : Name) : Bool := match env.getModuleIdxFor? c with
-        | some i => roots.any (·.isPrefixOf mods[i.toNat]!)
+        | some i => hashRoots.any (·.isPrefixOf mods[i.toNat]!)
         | none => true
       let mut seen : Std.HashSet Name := {}
       let mut work : List Name := ci.type.getUsedConstants.toList
@@ -140,6 +143,9 @@ open Lean Elab Command Meta in
           | some (.opaqueInfo d) =>
             deps := deps.push s!"{c}:{d.type.hash}:{d.value.hash}"
             work := d.value.getUsedConstants.toList ++ d.type.getUsedConstants.toList ++ work
+          | some (.inductInfo d) =>
+            deps := deps.push s!"{c}:{d.type.hash}:{d.ctors}"
+            work := d.ctors ++ d.type.getUsedConstants.toList ++ work
           | some ci' =>
             deps := deps.push s!"{c}:{ci'.type.hash}"
             work := ci'.type.getUsedConstants.toList ++ work
