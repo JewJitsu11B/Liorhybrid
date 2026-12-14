@@ -1,0 +1,18 @@
+[package]
+name = "custodes-cli"
+description = "custodes: certificate validation, Lean-kernel checking and release gates, with CI-friendly exit codes (0 accept, 1 reject, 2 error)."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "custodes"
+path = "src/main.rs"
+
+[dependencies]
+custodes-core = { path = "../custodes-core" }
+custodes-cert = { path = "../custodes-cert" }
+custodes-check = { path = "../custodes-check" }
+serde_json.workspace = true

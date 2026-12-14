@@ -1,0 +1,15 @@
+[package]
+name = "custodes-cert"
+description = "The custodes.cert/1 certificate format: canonical JSON, sha256, exact scalar encodings. Byte-compatible with the Python producer."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+custodes-core = { path = "../custodes-core" }
+num-bigint.workspace = true
+num-traits.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
