@@ -162,6 +162,13 @@ Results on the liorhybrid target, 4141 s in total with a 10.5 GB peak:
 | libraries `CalChecks`, `ProofHierarchy` (19 modules) | 1005 | 69 922 | standard 3 | accept / accept |
 | 24 standalone files in `docs/paper/nlemmas`, 7 batches | 5 577 in total (+10 `_unsafe_rec` skipped) | 5 310–64 653 per batch | standard 3 | accept / accept |
 
+Results on the physcheck target (the Physlib cross-check), 77 s wall in total (2026-12-14 run, tree of
+commit 89db08e, 15 GB cloud container, after a one-time build):
+
+| Unit | Roots | Closure (declarations) | Axioms in closure | leanchecker / nanoda |
+|---|---|---|---|---|
+| library `PhysCheck` (1 module) | 118 (+2 `_unsafe_rec` skipped) | 18 682 | standard 3 | accept / accept |
+
 The standalone files compile independently, and several define the same names (each `semigroup/MonoidCounts_*`
 carries its own copy of `MonCert`). G3 reads each `.olean`'s own names (`replay/ModuleNames.lean`) and
 groups the files first-fit into batches with no shared names. Each batch is exported once, so a batch
