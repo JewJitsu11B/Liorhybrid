@@ -2,9 +2,10 @@
 
 Every `\\lean{name}` in the target's papers must resolve to exactly one declaration (a target
 declaration wins over an outside one, e.g. Mathlib). The registry records, per tag, the resolved
-declaration and two fingerprints of its statement: the kernel Expr hash (catches changes the
-pretty-printer hides, such as implicit arguments) and sha256 of the pretty-printed statement (for
-review). CI fails when a cited statement changes, disappears, becomes ambiguous, or is vacuous
+declaration and three fingerprints of its statement: the kernel Expr hash (catches changes the
+pretty-printer hides, such as implicit arguments), a hash of every target definition the statement
+unfolds to (catches a change of meaning behind an unchanged name, e.g. a local `def Separated`), and
+sha256 of the pretty-printed statement (for review). CI fails when a cited statement changes, disappears, becomes ambiguous, or is vacuous
 (conclusion `True`), unless the registry is updated in the same commit (`--seed`, then review the diff).
 
 Satisfiable hypotheses: a cited declaration with at least one binder must come with a witness that
@@ -159,7 +160,7 @@ def check_witness(rep: Report, tag: str, loc: str, m: dict, warn_missing: bool =
 
 
 def fingerprint(m: dict) -> dict:
-    return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"],
+    return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"], "deps_hash": m["deps_hash"],
             "pp_sha256": hashlib.sha256(m["pp"].encode()).hexdigest(), "statement": m["pp"]}
 
 
@@ -172,7 +173,7 @@ def write_registry(path: Path, entries: dict[str, dict]) -> None:
     for tag in sorted(entries):
         e = entries[tag]
         lines += ["[[entry]]", f"tag = {toml_str(tag)}"]
-        lines += [f"{k} = {toml_str(e[k])}" for k in ("decl", "module", "expr_hash", "pp_sha256", "statement")]
+        lines += [f"{k} = {toml_str(e[k])}" for k in ("decl", "module", "expr_hash", "deps_hash", "pp_sha256", "statement")]
         lines.append("")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -227,6 +228,11 @@ def gate() -> int:
             rep.fail(f"\\lean{{{tag}}}: cited but not in registry"); continue
         if old["decl"] != cur["decl"]:
             rep.fail(f"\\lean{{{tag}}}: now resolves to {cur['decl']}, registry says {old['decl']}")
+        if "deps_hash" not in old:
+            rep.fail(f"\\lean{{{tag}}}: registry entry has no deps_hash (older format); re-seed and review")
+        elif old["deps_hash"] != cur["deps_hash"]:
+            rep.fail(f"\\lean{{{tag}}}: a target definition that {cur['decl']} unfolds to changed "
+                     "(statement text unchanged); review its meaning, then re-seed")
         if old["expr_hash"] != cur["expr_hash"] or old["pp_sha256"] != cur["pp_sha256"]:
             rep.fail(f"\\lean{{{tag}}}: statement of {cur['decl']} changed\n"
                      f"        registry: {old['statement']}\n        now:      {cur['statement']}")

@@ -172,6 +172,11 @@ theorem sm_obstructed : ¬ IsTrivial torus (sm su3_g1 su2_g1 hyperA) := by
 theorem sm_colour_inequiv : ¬ Cohom torus (sm su3_g1 su2_g1 hyperA) (sm su3_g2 su2_g1 hyperA) :=
   fun h => su3_inequiv (cohom_map GaugeGroupI.toSU3 h)
 
+/-- **Differ only in the weak sector:** inequivalent, although colour and hypercharge sectors are
+identical. -/
+theorem sm_weak_inequiv : ¬ Cohom torus (sm su3_g1 su2_g1 hyperA) (sm su3_g1 su2_g2 hyperA) :=
+  fun h => su2_inequiv (cohom_map GaugeGroupI.toSU2 h)
+
 /-- **Differ only in hypercharge:** inequivalent (the U(1) holonomy around `y` differs), although
 colour and weak sectors are identical. -/
 theorem sm_hyper_inequiv : ¬ Cohom torus (sm su3_g1 su2_g1 hyperA) (sm su3_g1 su2_g1 hyperB) := by
@@ -258,6 +263,17 @@ theorem toC_pow6 (q : Custodes.QI) : (Custodes.QI.toC q) ^ 6 = Custodes.QI.toC (
 theorem toC_pow3 (q : Custodes.QI) : (Custodes.QI.toC q) ^ 3 = Custodes.QI.toC (q*q*q) := by
   simp only [Custodes.QI.toC_mul]; ring
 
+theorem toC_pow2 (q : Custodes.QI) : (Custodes.QI.toC q) ^ 2 = Custodes.QI.toC (q*q) := by
+  simp only [Custodes.QI.toC_mul]; ring
+
+/-- Every element of the `ℤ₆` subgroup acts on the weak sector by `±1`: its SU(2) part is `ᾱ³ I₂`. -/
+theorem su2_of_mem {c : GaugeGroupI} (hc : c ∈ gaugeGroupℤ₆SubGroup) :
+    ∃ s : ℂ, s ^ 2 = 1 ∧ ((GaugeGroupI.toSU2 c : SU 2) : Matrix (Fin 2) (Fin 2) ℂ) = s • 1 := by
+  obtain ⟨α, rfl⟩ := (mem_gaugeGroupℤ₆SubGroup_iff c).mp hc
+  refine ⟨star ((α : ℂˣ) : ℂ) ^ 3, ?_, gaugeGroupℤ₆SU2OfRoot_eq_mul_id α⟩
+  calc (star ((α : ℂˣ) : ℂ) ^ 3) ^ 2 = star (((α : ℂˣ) : ℂ) ^ 6) := by rw [star_pow]; ring
+    _ = 1 := by rw [root6, star_one]
+
 /-- **Obstructed in the physical group.** Even modulo `ℤ₆`, no global gauge trivializes the bundle:
 the sixth power of the hypercharge holonomy around `y`, a `ℤ₆` invariant, is not `1`. -/
 theorem smZ6_obstructed : ¬ IsTrivial torus (smZ6 su3_g1 su2_g1 hyperA) := by
@@ -316,6 +332,29 @@ theorem smZ6_colour_inequiv :
   have := Custodes.QI.toC_injective h3
   revert this; decide +kernel
 
+/-- **Weak sector, in the physical group.** Bundles that differ only in the weak SU(2) sector stay
+inequivalent modulo `ℤ₆`: the centre multiplies an SU(2) holonomy by `±1`, so the square of the
+Wilson loop is a `ℤ₆` invariant, and it differs (`(-14/25)² ≠ 2²`). -/
+theorem smZ6_weak_inequiv :
+    ¬ Cohom torus (smZ6 su3_g1 su2_g1 hyperA) (smZ6 su3_g1 su2_g2 hyperA) := by
+  intro h
+  obtain ⟨k, c, hcK, he⟩ := hol_quot (K := gaugeGroupℤ₆SubGroup) h (a := 0) (p := torus_xy)
+    (by decide +kernel) (by decide +kernel)
+  have hu := congrArg (fun x => ((GaugeGroupI.toSU2 x : SU 2) : Matrix (Fin 2) (Fin 2) ℂ).trace) he
+  simp only [map_mul, map_inv, ← hol_map] at hu
+  obtain ⟨s, hs2, hs⟩ := su2_of_mem hcK
+  rw [Submonoid.coe_mul, hs, Matrix.mul_smul, Matrix.mul_one, Matrix.trace_smul, trace_conj,
+    smul_eq_mul] at hu
+  change ((hol (liftC su2_g2) 0 torus_xy : SU 2) : Matrix (Fin 2) (Fin 2) ℂ).trace =
+    s * ((hol (liftC su2_g1) 0 torus_xy : SU 2) : Matrix (Fin 2) (Fin 2) ℂ).trace at hu
+  rw [hol_lift _ _ (by decide +kernel), hol_lift _ _ (by decide +kernel), Custodes.Cert.toCM_trace,
+    Custodes.Cert.toCM_trace, su2_wilson.1, su2_wilson.2] at hu
+  have h2 : (Custodes.QI.toC ⟨2, 0⟩) ^ 2 = (Custodes.QI.toC ⟨-14/25, 0⟩) ^ 2 := by
+    rw [hu]; linear_combination (Custodes.QI.toC ⟨-14/25, 0⟩) ^ 2 * hs2
+  rw [toC_pow2, toC_pow2] at h2
+  have := Custodes.QI.toC_injective h2
+  revert this; decide +kernel
+
 /-! ## Every global form `GaugeGroupI ⧸ Γ`, `Γ ≤ ℤ₆` -/
 
 /-- Equivalence modulo a smaller normal subgroup implies equivalence modulo a larger one. -/
@@ -327,19 +366,21 @@ theorem cohom_quot_mono {G : Type*} [Group G] {K L : Subgroup G} [K.Normal] [L.N
   simp only [QuotientGroup.mk'_apply, QuotientGroup.map_mk, MonoidHom.id_apply] at this ⊢
   exact this
 
-/-- The three separations (obstructed; colour pair and hypercharge pair inequivalent) for the bundle
+/-- The four separations (obstructed; colour, weak and hypercharge pairs inequivalent) for the bundle
 pushed to `GaugeGroupI ⧸ Γ`. -/
 def Separated (Γ : Subgroup GaugeGroupI) [Γ.Normal] : Prop :=
     ¬ Cohom torus (fun _ _ => (1 : GaugeGroupI ⧸ Γ)) (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g1 hyperA i j)) ∧
     ¬ Cohom torus (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g1 hyperA i j))
         (fun i j => QuotientGroup.mk' Γ (sm su3_g2 su2_g1 hyperA i j)) ∧
     ¬ Cohom torus (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g1 hyperA i j))
+        (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g2 hyperA i j)) ∧
+    ¬ Cohom torus (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g1 hyperA i j))
         (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g1 hyperB i j))
 
 theorem sm_quot_separated {Γ : Subgroup GaugeGroupI} [Γ.Normal] (hΓ : Γ ≤ gaugeGroupℤ₆SubGroup) :
     Separated Γ := by
   refine ⟨fun h => smZ6_obstructed ?_, fun h => smZ6_colour_inequiv (cohom_quot_mono hΓ h),
-    fun h => smZ6_hyper_inequiv (cohom_quot_mono hΓ h)⟩
+    fun h => smZ6_weak_inequiv (cohom_quot_mono hΓ h), fun h => smZ6_hyper_inequiv (cohom_quot_mono hΓ h)⟩
   have h' : Cohom torus (fun i j => QuotientGroup.mk' Γ ((fun _ _ => (1 : GaugeGroupI)) i j))
       (fun i j => QuotientGroup.mk' Γ (sm su3_g1 su2_g1 hyperA i j)) := by
     simp only [map_one]; exact h
@@ -349,7 +390,7 @@ theorem sm_quot_separated {Γ : Subgroup GaugeGroupI} [Γ.Normal] (hΓ : Γ ≤ 
 
 /-- **Every global form.** The Standard Model group is `GaugeGroupI ⧸ Γ` for some `Γ ≤ ℤ₆`; for each
 of Physlib's `Γ = ℤ₂, ℤ₃, ℤ₆` (and `Γ = 1`, see `sm_obstructed` etc.) the bundle is obstructed and
-both pairs stay inequivalent. -/
+the colour, weak and hypercharge pairs stay inequivalent. -/
 theorem sm_Z2_separated : Separated gaugeGroupℤ₂SubGroup := sm_quot_separated gaugeGroupℤ₂SubGroup_le_gaugeGroupℤ₆SubGroup
 theorem sm_Z3_separated : Separated gaugeGroupℤ₃SubGroup := sm_quot_separated gaugeGroupℤ₃SubGroup_le_gaugeGroupℤ₆SubGroup
 theorem sm_Z6_separated : Separated gaugeGroupℤ₆SubGroup := sm_quot_separated (le_refl gaugeGroupℤ₆SubGroup)
@@ -386,6 +427,8 @@ end PhysCheck
 #print axioms PhysCheck.smZ6_obstructed
 #print axioms PhysCheck.smZ6_hyper_inequiv
 #print axioms PhysCheck.smZ6_colour_inequiv
+#print axioms PhysCheck.smZ6_weak_inequiv
+#print axioms PhysCheck.sm_weak_inequiv
 #print axioms PhysCheck.hol_quot
 #print axioms PhysCheck.sm_Z2_separated
 #print axioms PhysCheck.sm_Z3_separated

@@ -10,7 +10,8 @@ hyperA, hyperB from PhysCheck.lean, then checks:
     and the y-holonomies of hyperA and hyperB differ (while x agrees);
   * the ℤ₆ quotient (smZ6_*): the generator (α² I₃, ᾱ³ I₂, α) multiplies the y-holonomy by α and the
     colour Wilson loop by α², so z⁶ and tr³ are ℤ₆ invariants (checked with sympy over all six α);
-    z⁶ ≠ 1, z_A⁶ ≠ z_B⁶, and the cubes of the two SU(3) Wilson loops (read from su3_wilson) differ;
+    z⁶ ≠ 1, z_A⁶ ≠ z_B⁶, the cubes of the two SU(3) Wilson loops (su3_wilson) differ, and (weak
+    sector: ᾱ³ = ±1) the squares of the two SU(2) Wilson loops (su2_wilson) differ;
   * planted: a corrupted entry breaks flatness, and a wrong stated holonomy is rejected.
 Prints PASS/FAIL counts; exits 1 on any FAIL.
 """
@@ -122,6 +123,10 @@ w = re.search(rf"theorem su3_wilson : \(holQ su3_g1 0 torus_xy\)\.trace = {Q} �
               rf"\(holQ su3_g2 0 torus_xy\)\.trace = {Q}", lie)
 t1, t2 = (F(w.group(1)), F(w.group(2))), (F(w.group(3)), F(w.group(4)))
 ok("smZ6_colour_inequiv: (Wilson g1)^3 != (Wilson g2)^3", pw(t1, 3) != pw(t2, 3))
+w2 = re.search(rf"theorem su2_wilson : \(holQ su2_g1 0 torus_xy\)\.trace = {Q} ∧\s*"
+               rf"\(holQ su2_g2 0 torus_xy\)\.trace = {Q}", lie)
+u1, u2 = (F(w2.group(1)), F(w2.group(2))), (F(w2.group(3)), F(w2.group(4)))
+ok("smZ6_weak_inequiv: (SU(2) Wilson g1)^2 != (SU(2) Wilson g2)^2", pw(u1, 2) != pw(u2, 2))
 X, T = sympy.symbols("X T")
 inv_ok = True
 for k in range(6):
@@ -131,12 +136,18 @@ for k in range(6):
     inv_ok &= sympy.simplify(c2 ** 2 - 1) == 0           # det(ᾱ³ I₂) = 1: lies in SU(2)
     inv_ok &= sympy.simplify(sympy.expand((c1 * X) ** 6) - X ** 6) == 0     # hypercharge z ↦ αz
     inv_ok &= sympy.simplify(sympy.expand((c3 * T) ** 3) - T ** 3) == 0     # Wilson tr ↦ α² tr
-ok("ℤ₆: det conditions hold and z^6, tr^3 are invariant under all six elements (sympy)", inv_ok)
+    inv_ok &= sympy.simplify(sympy.expand((c2 * T) ** 2) - T ** 2) == 0     # weak tr ↦ ᾱ³ tr = ±tr
+ok("ℤ₆: det conditions hold and z^6, tr_3^3, tr_2^2 are invariant under all six elements (sympy)", inv_ok)
 # planted: the invariant must NOT separate a Wilson loop from its centre-shifted copy ω·t1
 w3 = sympy.exp(2 * sympy.pi * sympy.I / 3)
 t1s = sympy.Rational(t1[0]) + sympy.I * sympy.Rational(t1[1])
 ok("planted: tr^3 cannot tell t1 from its centre shift ω·t1 (the invariant is blind to ℤ₃, as it must be)",
    sympy.simplify(sympy.expand((w3 * t1s) ** 3 - t1s ** 3)) == 0 and sympy.simplify(w3 * t1s - t1s) != 0)
+# planted: the weak invariant must not separate u1 from -u1, and the plain trace is not invariant
+u1s = sympy.Rational(u1[0]) + sympy.I * sympy.Rational(u1[1])
+c2m = sympy.conjugate(sympy.exp(2 * sympy.pi * sympy.I / 6)) ** 3                 # = -1
+ok("planted: tr_2^2 cannot tell u1 from -u1, while tr_2 itself is not ℤ₆ invariant",
+   sympy.simplify((c2m * u1s) ** 2 - u1s ** 2) == 0 and sympy.simplify(c2m * u1s - u1s) != 0)
 # planted: a non-invariant (z^5) is NOT preserved by the generator
 a = sympy.exp(2 * sympy.pi * sympy.I / 6)
 ok("planted: z^5 is not a ℤ₆ invariant", sympy.simplify((a * X) ** 5 - X ** 5) != 0)

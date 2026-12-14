@@ -1,0 +1,8 @@
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[papers]
+tex = ["*.tex"]
+registry = "registry.toml"

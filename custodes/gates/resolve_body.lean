@@ -114,9 +114,42 @@ open Lean Elab Command Meta in
             pure (isProp && v, toString (← ppExpr ci.type), nb, satPP,
               if ok then "ok" else "type_mismatch", wpp)
       let wax : Array Name ← if wst == "ok" then collectAxioms wname else pure #[]
+      -- Definitions the statement unfolds to. `ci.type.hash` sees `Separated Γ`, not what
+      -- `Separated` means; so hash every target constant the statement reaches (transitively,
+      -- through definition bodies; for theorems only their types), so that changing a cited
+      -- statement's meaning through a local definition also changes its fingerprint.
+      let inT (c : Name) : Bool := match env.getModuleIdxFor? c with
+        | some i => roots.any (·.isPrefixOf mods[i.toNat]!)
+        | none => true
+      let mut seen : Std.HashSet Name := {}
+      let mut work : List Name := ci.type.getUsedConstants.toList
+      let mut deps : Array String := #[]
+      let mut fuel : Nat := 1000000
+      while fuel > 0 do
+        fuel := fuel - 1
+        match work with
+        | [] => break
+        | c :: rest =>
+          work := rest
+          if seen.contains c || !inT c then continue
+          seen := seen.insert c
+          match env.find? c with
+          | some (.defnInfo d) =>
+            deps := deps.push s!"{c}:{d.type.hash}:{d.value.hash}"
+            work := d.value.getUsedConstants.toList ++ d.type.getUsedConstants.toList ++ work
+          | some (.opaqueInfo d) =>
+            deps := deps.push s!"{c}:{d.type.hash}:{d.value.hash}"
+            work := d.value.getUsedConstants.toList ++ d.type.getUsedConstants.toList ++ work
+          | some ci' =>
+            deps := deps.push s!"{c}:{ci'.type.hash}"
+            work := ci'.type.getUsedConstants.toList ++ work
+          | none => pure ()
+      if fuel == 0 then throwError s!"G4: dependency closure of {n} did not terminate"
+      let depsHash := toString (hash (deps.qsort (· < ·)).toList)
       let j := Json.mkObj [("tag", toJson t), ("name", toJson n), ("module", toJson m),
         ("in_target", toJson (roots.any (·.isPrefixOf m) || m == `_main)),
         ("vacuous", toJson vac), ("hash", toJson (toString ci.type.hash)), ("pp", toJson pp),
+        ("deps_hash", toJson depsHash), ("deps", toJson deps.size),
         ("binders", toJson nb), ("sat", toJson satPP), ("witness", toJson wname),
         ("witness_status", toJson wst), ("witness_type", toJson wpp),
         ("witness_axioms", toJson (wax.map (·.toString)))]
