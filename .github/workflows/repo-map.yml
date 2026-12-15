@@ -14,5 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: custodes" --check
-      - run: python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --check
+      - run: |
+          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: custodes" --check
+      - run: |
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --check
