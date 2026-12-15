@@ -33,8 +33,10 @@ Prints PASS n / FAIL m; exit status 0 iff FAIL is 0.
 """
 from __future__ import annotations
 
+import io
 import sys
 from collections.abc import Callable
+from typing import TextIO
 from fractions import Fraction
 
 import pint
@@ -44,27 +46,85 @@ from pint.facets.plain import PlainQuantity as Qty
 UREG = pint.UnitRegistry(non_int_type=Fraction)  # pyright: ignore[reportArgumentType]  # stub says type[float]; Fraction is supported at runtime
 UREG.define("ampl = [amplitude]")           # the carrier's amplitude unit, left abstract
 ctx.prec = 200
+EXPECTED_CHECKS: int = 58   # checks before finish()'s count check, its self-test included
+PI_TOL: Fraction = Fraction(1, 10 ** 12)   # float precision of Phi/2 against pi
 PASSES: list[int] = [0]
 FAILS: list[int] = [0]
 
 
-def check(cond: bool, label: str) -> None:
+def record(cond: bool, label: str, tally: list[int], out: io.TextIOBase | TextIO) -> None:
+    """Count one claim in tally = [passes, fails] and print its PASS/FAIL line to out."""
     if cond:
-        PASSES[0] += 1
-        print("PASS", label)
+        tally[0] += 1
+        print("PASS", label, file=out)
     else:
-        FAILS[0] += 1
-        print("FAIL", label)
+        tally[1] += 1
+        print("FAIL", label, file=out)
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def harness_selftest() -> bool:
+    """The bookkeeping on a scratch tally: two passes, two fails, the printed lines, the exit codes."""
+    t = [0, 0]
+    buf = io.StringIO()
+    for c, lab in ((True, "a"), (False, "b"), (True, "c"), (False, "d")):
+        record(c, lab, t, buf)
+    return ([t, buf.getvalue(), [exit_code(0), exit_code(1), exit_code(3)]]
+            == [[2, 2], "PASS a\nFAIL b\nPASS c\nFAIL d\n", [0, 1, 1]])
+
+
+def check(cond: bool, label: str) -> None:
+    t = [PASSES[0], FAILS[0]]
+    record(cond, label, t, sys.stdout)
+    PASSES[0], FAILS[0] = t
+
+
+def finish(expected: int) -> None:
+    """Last two checks: the harness self-test and the pinned number of checks; then the summary and exit status."""
+    check(harness_selftest(), "harness self-test (counting, PASS/FAIL lines, exit codes)")
+    check(PASSES[0] + FAILS[0] == expected, f"{expected} checks were run")
+    print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
+    sys.exit(exit_code(FAILS[0]))
+
+
+def control(cond_of_wrong_claim: bool, label: str) -> None:
+    check(not cond_of_wrong_claim, "negative control rejected: " + label)
+
+
+def raises_dim(thunk: Callable[[], object]) -> bool:
+    """thunk() raises pint.DimensionalityError."""
+    try:
+        thunk()
+    except pint.DimensionalityError:
+        return True
+    return False
 
 
 def rejects(thunk: Callable[[], object], label: str) -> None:
     """Negative control: the dimensionally wrong expression must raise pint.DimensionalityError."""
-    try:
-        thunk()
-    except pint.DimensionalityError:
-        check(True, "negative control rejected: " + label)
-        return
-    check(False, "negative control NOT rejected: " + label)
+    check(raises_dim(thunk), "negative control rejected: " + label)
+
+
+def tight_contains(b: arb, x: arb) -> bool:
+    """b is a finite ball of radius < 1e-30 that contains x (an infinite ball contains everything)."""
+    return bool(b.is_finite() and b.rad() < arb(10) ** -30 and b.contains(x))
+
+
+def in_window(x: arb, lo: str, hi: str) -> bool:
+    return bool(x > arb(lo)) and bool(x < arb(hi))
+
+
+def phase(theta: arb) -> acb:
+    """e^{i theta}."""
+    return acb(0, theta).exp()
+
+
+def near_pi(x: Fraction, tol: Fraction) -> bool:
+    """|x - pi| < tol, certified with Arb."""
+    return bool(abs(ab(x) - arb.pi()) < ab(tol))
 
 
 def q(x: Fraction | int, unit: str) -> Qty:
@@ -89,6 +149,12 @@ def ab(x: Fraction) -> arb:
     return arb(x.numerator) / arb(x.denominator)
 
 
+def harness_controls() -> None:
+    control(tight_contains(arb(1, arb(10) ** -20), arb(1)), "a ball of radius 1e-20 is tight (< 1e-30)")
+    check(not raises_dim(lambda: q(1, "m") + q(2, "m")), "negative control rejected: a homogeneous sum counted as a dimension error")
+    check(raises_dim(lambda: frac(q(1, "m"))), "a length is not dimensionless (raises_dim detects it)")
+
+
 def u1_carrier() -> None:
     kB = const("boltzmann_constant")
     hbar = const("hbar")
@@ -96,16 +162,21 @@ def u1_carrier() -> None:
     T = q(300, "K")
     tauE: Qty = (kB * T).to("eV")
     r = frac(H / tauE)
-    check(has_dim(tauE, "[energy]") and r > 0, "U1: tau_E = k_B T is an energy and H_a/tau_E is dimensionless")
+    check(has_dim(tauE, "[energy]"), "U1: tau_E = k_B T is an energy and H_a/tau_E is dimensionless [1/2]")
+    check(r > 0, "U1: tau_E = k_B T is an energy and H_a/tau_E is dimensionless [2/2]")
     boltz = (-ab(r)).exp()
-    check(bool(boltz > arb("0.02089") and boltz < arb("0.02090")), "U1: e^{-H/tau_E} at H = 0.1 eV, T = 300 K lies in (0.02089, 0.02090) (Arb)")
+    check(r == Fraction("1.602176634e-20") / (Fraction("1.380649e-23") * 300), "U1: H/tau_E = 0.1 eV/(k_B 300 K) exactly (SI-exact constants)")
+    check(in_window(boltz, "0.02089", "0.02090"), "U1: e^{-H/tau_E} at H = 0.1 eV, T = 300 K lies in (0.02089, 0.02090) (Arb)")
+    control(in_window(boltz - arb("0.00001"), "0.02089", "0.02090"), "e^{-H/tau_E} - 1e-5 lies in the same window")
+    control(in_window(boltz + arb("0.00001"), "0.02089", "0.02090"), "e^{-H/tau_E} + 1e-5 lies in the same window")
     S: Qty = q(Fraction(3, 2), "J*s") * Fraction(1, 10 ** 34)
     ph = frac(S / hbar)
     check(ph > 0, "U1: S_a/hbar_eff is dimensionless (S an action, hbar_eff = hbar)")
     A, B = q(Fraction(2, 5), "dimensionless"), q(Fraction(3, 5), "dimensionless")
     Z = ab(frac(A)) * boltz + ab(frac(B))                                                   # magnitudes only; Z_a is a pure number
-    check(frac(A + B) == 1 and isinstance(Z, arb), "U1: A_a + B_a = 1 and Z_a are dimensionless")
-    check(acb(0, arb.pi()).exp().real.contains(arb(-1)), "U1: e^{i theta} at theta = alpha pi/2 = pi is the dimensionless -1")
+    check(frac(A + B) == 1, "U1: A_a + B_a = 1 and Z_a are dimensionless [1/2]")
+    check(isinstance(Z, arb), "U1: A_a + B_a = 1 and Z_a are dimensionless [2/2]")
+    check(tight_contains(phase(arb.pi()).real, arb(-1)), "U1: e^{i theta} at theta = alpha pi/2 = pi is the dimensionless -1")
     rejects(lambda: frac(H / T), "H/T with T in kelvin as an exponent")
     rejects(lambda: frac(q(1, "J") / hbar), "S/hbar with S in joules")
 
@@ -117,7 +188,8 @@ def u2_born() -> None:
     c11: Qty = J[1][0] * J[1][0] + J[1][1] * J[1][1]
     trc: Qty = c00 + c11
     detJ: Qty = J[0][0] * J[1][1] - J[0][1] * J[1][0]
-    check(has_dim(trc, "[amplitude]**2") and has_dim(detJ, "[amplitude]**2"), "U2: tr c(J) and det J carry [amplitude]^2")
+    check(has_dim(trc, "[amplitude]**2"), "U2: tr c(J) and det J carry [amplitude]^2 [1/2]")
+    check(has_dim(detJ, "[amplitude]**2"), "U2: tr c(J) and det J carry [amplitude]^2 [2/2]")
     check(frac(c00 / trc) == Fraction(5, 14), "U2: rho_hat = c/tr c is dimensionless")
     E = q(Fraction(1, 3), "dimensionless")
     p = frac(E * c00 / trc)
@@ -139,11 +211,12 @@ def u3_lorentz() -> None:
     check(v == Fraction(3, 5), "U3: v = x/(c t) is dimensionless (= 3/5)")
     sq = ab(frac(det / q(1, "m**2"))).sqrt()
     g = ab(frac(ct / q(1, "m"))) / sq
-    check(g.contains(ab(Fraction(5, 4))), "U3: gamma = <X/sqrt det X, 1> = c t / sqrt(det X) = 5/4 (dimensionless, Arb)")
+    check(tight_contains(g, ab(Fraction(5, 4))), "U3: gamma = <X/sqrt det X, 1> = c t / sqrt(det X) = 5/4 (dimensionless, Arb)")
     eta = ab(v).atanh()
-    check(eta.cosh().contains(ab(Fraction(5, 4))) and (1 / eta.cosh()).contains(ab(Fraction(4, 5))),
-          "U3: eta = artanh(v/c) dimensionless, cosh eta = gamma, C = sech eta = 4/5")
-    check(eta.exp().contains(arb(2)) and (-eta).exp().contains(ab(Fraction(1, 2))), "U3: the Doppler factors e^{+-eta} = 2, 1/2 are pure numbers")
+    check(tight_contains(eta.cosh(), ab(Fraction(5, 4))), "U3: eta = artanh(v/c) dimensionless, cosh eta = gamma, C = sech eta = 4/5 [1/2]")
+    check(tight_contains(1 / eta.cosh(), ab(Fraction(4, 5))), "U3: eta = artanh(v/c) dimensionless, cosh eta = gamma, C = sech eta = 4/5 [2/2]")
+    check(tight_contains(eta.exp(), arb(2)), "U3: the Doppler factors e^{+-eta} = 2, 1/2 are pure numbers [1/2]")
+    check(tight_contains((-eta).exp(), ab(Fraction(1, 2))), "U3: the Doppler factors e^{+-eta} = 2, 1/2 are pure numbers [2/2]")
     v1, v2 = q(Fraction(3, 5), "speed_of_light"), q(Fraction(5, 13), "speed_of_light")
     vsum: Qty = (v1 + v2) / (1 + v1 * v2 / (c * c))
     check(frac(vsum / c) == Fraction(4, 5), "U3: relativistic sum 3/5 c (+) 5/13 c = 4/5 c; rapidities add (dimensionless)")
@@ -161,18 +234,21 @@ def u4_flux() -> None:
     PhiB: Qty = (h / e).to("Wb")
     Phi = frac(e * PhiB / hbar)
     pi_ = Fraction(Phi) / 2
-    check(has_dim(PhiB, "[magnetic_flux]") and abs(float(pi_) - 3.141592653589793) < 1e-12,
-          "U4: Phi = q Phi_B/hbar is dimensionless and equals 2 pi for the flux quantum h/e (to float precision; exact SI constants)")
-    check(acb(0, 2 * arb.pi()).exp().real.contains(arb(1)), "U4: e^{i Phi} = 1 at Phi = 2 pi: flux quantization")
+    check(has_dim(PhiB, "[magnetic_flux]"), "U4: Phi = q Phi_B/hbar is dimensionless and equals 2 pi for the flux quantum h/e (to float precision; exact SI constants) [1/2]")
+    check(near_pi(pi_, PI_TOL), "U4: Phi = q Phi_B/hbar is dimensionless and equals 2 pi for the flux quantum h/e (to float precision; exact SI constants) [2/2]")
+    check(tight_contains(phase(2 * arb.pi()).real, arb(1)), "U4: e^{i Phi} = 1 at Phi = 2 pi: flux quantization")
+    control(near_pi(pi_ + Fraction(1, 10 ** 9), PI_TOL), "Phi/2 + 1e-9 is within 1e-12 of pi")
+    control(tight_contains(phase(arb.pi()).real, arb(1)), "e^{i pi} = 1")
     xx, yy = q(3, "m"), q(4, "m")
     Ax: Qty = -yy / (xx * xx + yy * yy) * Fraction(1, 2)                       # Phi/(2 pi) = 1/2 (dimensionless) times 1/m
     Ay: Qty = xx / (xx * xx + yy * yy) * Fraction(1, 2)
-    check(has_dim(Ax, "1/[length]") and has_dim(Ay, "1/[length]"), "U4: A = (Phi/2pi)(x dy - y dx)/(x^2+y^2) has components in 1/m")
+    check(has_dim(Ax, "1/[length]"), "U4: A = (Phi/2pi)(x dy - y dx)/(x^2+y^2) has components in 1/m [1/2]")
+    check(has_dim(Ay, "1/[length]"), "U4: A = (Phi/2pi)(x dy - y dx)/(x^2+y^2) has components in 1/m [2/2]")
     dx = q(Fraction(1, 100), "m")
     check(has_dim(Ax * dx + Ay * dx, "[]"), "U4: A.dx is dimensionless, so oint A = m Phi and e^{-i Delta} are pure")
     ds = q(1, "m")
-    check(has_dim(q(1, "ampl") / ds, "[amplitude]/[length]") and has_dim(Ax * q(1, "ampl"), "[amplitude]/[length]"),
-          "U4: D_A J = dJ/ds - i A J is homogeneous (both terms [J]/m)")
+    check(has_dim(q(1, "ampl") / ds, "[amplitude]/[length]"), "U4: D_A J = dJ/ds - i A J is homogeneous (both terms [J]/m) [1/2]")
+    check(has_dim(Ax * q(1, "ampl"), "[amplitude]/[length]"), "U4: D_A J = dJ/ds - i A J is homogeneous (both terms [J]/m) [2/2]")
     F: Qty = Ax / ds
     check(has_dim(F, "1/[length]**2"), "U4: F = dA has dimension 1/length^2")
     rejects(lambda: frac(PhiB), "e^{i Phi} with Phi_B in webers (missing q/hbar)")
@@ -186,8 +262,8 @@ def u5_cal() -> None:
     check(has_dim(alpha_J(J) + mem, "[amplitude]"), "U5: with [k] = 1/[d^4 x'] the law alpha J - (1 - alpha) int k J d^4x' is homogeneous")
     delta_tau = q(1, "1/s")                                                  # delta(tau - tau_0)
     mem_tau: Qty = delta_tau * J * d4x
-    check(not has_dim(mem_tau, "[amplitude]") and has_dim(mem_tau, "[amplitude]*[length]**4/[time]"),
-          "U5 FINDING: with k = delta(tau - tau_0) as printed, the memory term carries [J] m^4/s, not [J]")
+    check(not has_dim(mem_tau, "[amplitude]"), "U5 FINDING: with k = delta(tau - tau_0) as printed, the memory term carries [J] m^4/s, not [J] [1/2]")
+    check(has_dim(mem_tau, "[amplitude]*[length]**4/[time]"), "U5 FINDING: with k = delta(tau - tau_0) as printed, the memory term carries [J] m^4/s, not [J] [2/2]")
     delta4 = q(1, "1/m**4")
     check(has_dim(delta4 * J * d4x, "[amplitude]"), "U5: a four-dimensional delta^4(x' - x'_0) [1/m^4] gives J(x'_0) with the units of J")
     rejects(lambda: 2 * J + mem_tau, "2 J(x) + int delta(tau - tau_0) J d^4x' (as printed)")
@@ -199,8 +275,8 @@ def u5_cal() -> None:
     check(has_dim(s_ * tau, "[]"), "U5: s tau in e^{s tau} is dimensionless")
     IJ: Qty = J * q(1, "s") ** al
     prod: Qty = s_ ** (-Fraction(1, 2)) * s_ ** (-Fraction(1, 3))
-    check(bool(prod.dimensionality == (s_ ** (-Fraction(5, 6))).dimensionality) and dict(prod.dimensionality) == {"[time]": Fraction(5, 6)},
-          "U5: s^{-alpha} s^{-beta} = s^{-(alpha+beta)} is homogeneous (semigroup law)")
+    check(bool(prod.dimensionality == (s_ ** (-Fraction(5, 6))).dimensionality), "U5: s^{-alpha} s^{-beta} = s^{-(alpha+beta)} is homogeneous (semigroup law) [1/2]")
+    check(dict(prod.dimensionality) == {"[time]": Fraction(5, 6)}, "U5: s^{-alpha} s^{-beta} = s^{-(alpha+beta)} is homogeneous (semigroup law) [2/2]")
     check(not has_dim(IJ, "[amplitude]"), "U5 FINDING: I^alpha J carries [J] s^alpha; alpha J + (1 - alpha) I^alpha J needs a time scale tau_0")
     rejects(lambda: J + IJ, "J + I^{1/2} J without a time scale")
     tau0 = q(1, "s")
@@ -212,14 +288,14 @@ def alpha_J(J: Qty) -> Qty:
 
 
 def main() -> None:
+    harness_controls()
     u1_carrier()
     u2_born()
     u3_lorentz()
     u4_flux()
     u5_cal()
     print(f"pint {pint.__version__}, python-flint Arb (prec {ctx.prec} bits)")
-    print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    finish(EXPECTED_CHECKS)
 
 
 if __name__ == "__main__":

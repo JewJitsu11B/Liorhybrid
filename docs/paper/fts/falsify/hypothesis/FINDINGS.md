@@ -3,8 +3,8 @@
 Run: `cd docs/paper/fts/falsify/hypothesis && PYTHONDONTWRITEBYTECODE=1 python3 run_all.py`
 (beartype: `python3 docs/paper/fts/tools/bt_run.py docs/paper/fts/falsify/hypothesis/run_all.py`).
 
-Result: `PASS 50 / FAIL 0`, which is 44 properties plus 6 negative controls that are correctly falsified. 30 coverage
-keys are required and every one is hit. The property and control counts are pinned (44 + 6).
+Result: `PASS 50 / FAIL 0`, which is 44 properties plus 6 negative controls that are correctly falsified. 32 coverage
+keys are required (one added by the mutation pass: a path of two or more edges) and every one is hit. The property and control counts are pinned (44 + 6), and so is the tally (passed + failed = 50).
 
 Method:
 - All arithmetic is exact over Q(i) (class `C`: Fraction real and imaginary parts). No floats and no numpy, so

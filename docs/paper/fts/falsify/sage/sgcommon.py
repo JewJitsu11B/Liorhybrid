@@ -39,26 +39,52 @@ else:
 
 
 class Tally:
-    """PASS/FAIL counter for one script."""
+    """PASS/FAIL counter for one script; `expected` is the pinned number of checks before finish()'s count check."""
 
-    def __init__(self) -> None:
+    def __init__(self, expected: int) -> None:
         self.passed: int = 0
         self.failed: int = 0
+        self.expected: int = expected
 
-    def check(self, cond: bool, msg: str) -> None:
+    def record(self, cond: bool, msg: str) -> str:
+        """Count one claim; return the line to print ("" for a pass)."""
         if cond:
             self.passed += 1
-        else:
-            self.failed += 1
-            print("FAIL:", msg)
+            return ""
+        self.failed += 1
+        return "FAIL: " + msg
+
+    def check(self, cond: bool, msg: str) -> None:
+        line = self.record(cond, msg)
+        if line:
+            print(line)
 
     def control(self, cond: bool, msg: str) -> None:
         """Negative control: `cond` is the perturbed claim, which the check must reject (cond must be False)."""
         self.check(not cond, "negative control not rejected: " + msg)
 
     def finish(self) -> None:
+        self.check(harness_selftest(), "harness self-test (counting, FAIL lines, exit codes)")
+        self.check(self.passed + self.failed == self.expected, f"{self.expected} checks were run")
         print(f"PASS {self.passed} / FAIL {self.failed}")
-        sys.exit(0 if self.failed == 0 else 1)
+        sys.exit(exit_code(self.failed))
+
+
+def exit_code(failed: int) -> int:
+    return 0 if failed == 0 else 1
+
+
+def all_true(results: list[bool]) -> bool:
+    """A non-empty list of per-case results, every one True."""
+    return len(results) > 0 and all(results)
+
+
+def harness_selftest() -> bool:
+    s = Tally(0)
+    lines = [s.record(c, m) for c, m in ((True, "a"), (False, "b"), (True, "c"), (False, "d"))]
+    return ([s.passed, s.failed, lines, [exit_code(0), exit_code(1), exit_code(3)],
+             [all_true([True, True]), all_true([True, False]), all_true([])]]
+            == [2, 2, ["", "FAIL: b", "", "FAIL: d"], [0, 1, 1], [True, False, False]])
 
 
 # Gaussian rationals QQ(i): every exact complex number the scripts need, with complex conjugation.

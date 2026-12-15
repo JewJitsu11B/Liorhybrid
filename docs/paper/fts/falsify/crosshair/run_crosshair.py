@@ -99,7 +99,7 @@ def side_effect_check() -> tuple[bool, str]:
     return r.returncode == 0 and r.stdout.strip() == "'' True True", (r.stdout + r.stderr).strip()
 
 
-SMOKE_OUTPUT = {"fts_contracts": "PASS 162 / FAIL 0\n", "fts_controls": "PASS 37 / FAIL 0\n"}  # pinned fact counts
+SMOKE_OUTPUT = {"fts_contracts": "PASS 164 / FAIL 0\n", "fts_controls": "PASS 37 / FAIL 0\n"}  # pinned fact counts
 
 
 def smoke(module: str) -> tuple[bool, str]:

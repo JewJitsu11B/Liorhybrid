@@ -23,7 +23,7 @@ from sage.all import QQ, LieAlgebra, PolynomialRing, lie_algebras, matrix  # pyr
 
 from sgcommon import I_, KI, SageObj, Tally, adj2, dag, im_, mat, one2, pauli, re_, re_poly, signature
 
-T = Tally()
+T = Tally(55)   # pinned: checks before finish()'s count check, its self-test included
 SIG: list[SageObj] = pauli()
 E: list[SageObj] = [-I_ * s for s in SIG]            # e_j = -i sigma_j (su(2) channel units)
 SL_BASIS: list[SageObj] = E + SIG                     # rotations e_1..e_3, boosts sigma_1..sigma_3
@@ -109,7 +109,8 @@ def killing_blocks() -> None:
     # --- u(2): radical of the real Killing form is the centre i1
     u2 = [I_ * one2()] + E
     ku = matrix(QQ, 4, 4, [re_(4 * tr((a - tr(a) / 2 * one2()) * (b - tr(b) / 2 * one2()))) for a in u2 for b in u2])
-    T.check(ku.rank() == 3 and ku.column(0) == 0, "kappa on u(2) degenerate, radical = span(i1) (centre)")
+    T.check(ku.rank() == 3, "kappa on u(2) degenerate, radical = span(i1) (centre) [1/2]")
+    T.check(ku.column(0) == 0, "kappa on u(2) degenerate, radical = span(i1) (centre) [2/2]")
     T.check(signature(ku) == (0, 3, 1), "kappa on u(2): signature (0,3) plus a 1-dim radical")
 
     # --- sl(2,C)_R: Sage Killing of the real 6-dim Lie algebra vs 8 Re tr(AB); signature (3,3)
@@ -175,8 +176,9 @@ def symbolic_blocks() -> None:
     T.check((I_ * X).det() == -X.det(), "det(iX) = -det X")
     A0 = y1 * e[0] + y2 * e[1] + y3 * e[2]
     kap = 4 * (A0 * A0).trace()  # gl(2) Killing on traceless A0 (checked against Sage above)
-    T.check(A0.det() == y1**2 + y2**2 + y3**2 and A0.det() == -(A0 * A0).trace() / 2 and A0.det() == -kap / 8,
-            "su(2): det A = |y|^2 = -1/2 tr A^2 = -1/8 kappa(A,A)")
+    T.check(A0.det() == y1**2 + y2**2 + y3**2, "su(2): det A = |y|^2 = -1/2 tr A^2 = -1/8 kappa(A,A) [1/3]")
+    T.check(A0.det() == -(A0 * A0).trace() / 2, "su(2): det A = |y|^2 = -1/2 tr A^2 = -1/8 kappa(A,A) [2/3]")
+    T.check(A0.det() == -kap / 8, "su(2): det A = |y|^2 = -1/2 tr A^2 = -1/8 kappa(A,A) [3/3]")
     T.control(A0.det() == -kap / 4, "det A = -1/4 kappa(A,A)")
     # three readouts with Sage's gl(2) Killing matrix applied to iX
     kg = lie_algebras.gl(QQ, 2).killing_form_matrix().change_ring(r)
@@ -186,8 +188,8 @@ def symbolic_blocks() -> None:
     kiX = v * kg * v
     T.check(X.det() == X.trace() ** 2 / 4 + kiX / 8, "det X = 1/4 (tr X)^2 + 1/8 kappa(iX,iX) (Sage gl(2) Killing)")
     T.control(X.det() == X.trace() ** 2 / 4 + kiX / 4, "three-way identity with 1/4 kappa")
-    T.check(x**2 + y**2 + z**2 == X.trace() ** 2 / 4 - X.det() and x**2 + y**2 + z**2 == -kiX / 8,
-            "|x|^2 = 1/4 (tr X)^2 - det X = -1/8 kappa(iX,iX)")
+    T.check(x**2 + y**2 + z**2 == X.trace() ** 2 / 4 - X.det(), "|x|^2 = 1/4 (tr X)^2 - det X = -1/8 kappa(iX,iX) [1/2]")
+    T.check(x**2 + y**2 + z**2 == -kiX / 8, "|x|^2 = 1/4 (tr X)^2 - det X = -1/8 kappa(iX,iX) [2/2]")
 
 
 def wedge_blocks() -> None:
@@ -197,6 +199,8 @@ def wedge_blocks() -> None:
     s = [matrix(r, m) for m in SIG]
     U = g[0] * one + g[1] * s[0] + g[2] * s[1] + g[3] * s[2]
     V = g[4] * one + g[5] * s[0] + g[6] * s[1] + g[7] * s[2]
+    T.check([(U * m).trace() / 2 for m in [one] + s] + [(V * m).trace() / 2 for m in [one] + s] == list(g),
+            "the ansatz U, V is the general pair of Hermitian coordinates (t0..z0, t1..z1)")
 
     def mk(a: SageObj, b: SageObj) -> SageObj:
         return (a * b.adjugate()).trace() / 2
@@ -236,9 +240,13 @@ def wedge_blocks() -> None:
     tl = gram_det_and_kappa(one_k, SIG[0])
     nl = gram_det_and_kappa(one_k + SIG[0], SIG[1])
     sp = gram_det_and_kappa(SIG[0], SIG[1])
-    T.check(tl[0] > 0 and tl[1] > 0, "timelike plane span(1, sigma_x): -det h > 0, kappa > 0 (boost-like)")
-    T.check(nl[0] == 0 and nl[1] == 0 and nl[2], "null plane span(1+sigma_x, sigma_y): -det h = 0, A != 0 nilpotent")
-    T.check(sp[0] < 0 and sp[1] < 0, "spacelike plane span(sigma_x, sigma_y): -det h < 0 (root not real), rotation")
+    T.check(tl[0] > 0, "timelike plane span(1, sigma_x): -det h > 0, kappa > 0 (boost-like) [1/2]")
+    T.check(tl[1] > 0, "timelike plane span(1, sigma_x): -det h > 0, kappa > 0 (boost-like) [2/2]")
+    T.check(nl[0] == 0, "null plane span(1+sigma_x, sigma_y): -det h = 0, A != 0 nilpotent [1/3]")
+    T.check(nl[1] == 0, "null plane span(1+sigma_x, sigma_y): -det h = 0, A != 0 nilpotent [2/3]")
+    T.check(nl[2], "null plane span(1+sigma_x, sigma_y): -det h = 0, A != 0 nilpotent [3/3]")
+    T.check(sp[0] < 0, "spacelike plane span(sigma_x, sigma_y): -det h < 0 (root not real), rotation [1/2]")
+    T.check(sp[1] < 0, "spacelike plane span(sigma_x, sigma_y): -det h < 0 (root not real), rotation [2/2]")
     # printed (pre-correction) claim: root real only on boost-like (kappa > 0) planes. The null plane refutes it.
     T.control(not (nl[0] >= 0 and not nl[1] > 0), "'root real only on boost-like planes' (null plane is a counterexample)")
 

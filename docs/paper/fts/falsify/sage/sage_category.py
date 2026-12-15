@@ -29,9 +29,9 @@ from sage.all import (  # pyright: ignore[reportMissingImports]  # sage ships no
     QQ, QQbar, PolynomialRing, SymmetricGroup, libgap, matrix, vector,
 )
 
-from sgcommon import I_, KI, SageObj, Tally, conj_poly, dag, mat, one2, pauli
+from sgcommon import I_, KI, SageObj, Tally, all_true, conj_poly, dag, mat, one2, pauli, re_poly
 
-T = Tally()
+T = Tally(70)   # pinned: checks before finish()'s count check, its self-test included
 SIG: list[SageObj] = pauli()
 E: list[SageObj] = [-I_ * s for s in SIG]
 
@@ -151,31 +151,31 @@ def slice_case(gg: SageObj, hh: SageObj, label: str, brute: bool) -> None:
     hset = frozenset(hsub)
     base, cosets = coset_space(g, hset)
     e_pt = [i for i, c in enumerate(cosets) if 0 in c][0]
-    ok_act = base.is_action()
+    ok_act: list[bool] = [base.is_action()]
     k_subs = [frozenset(g.idx[gg(e)] for e in k) for k in hh.conjugacy_classes_subgroups()]
     ysets = [coset_space(h, frozenset(h.idx[e] for e in k))[0] for k in hh.conjugacy_classes_subgroups()]
-    ok_round_y = True
-    ok_round_x = True
-    ok_hom = True
-    ok_adj = True
+    ok_round_y: list[bool] = []
+    ok_round_x: list[bool] = []
+    ok_hom: list[bool] = []
+    ok_adj: list[bool] = []
     for y in ysets + [disjoint(ysets[0], ysets[-1])]:
         ind, reps, proj = induce(g, hsub, y)
-        ok_act = ok_act and ind.is_action() and y.is_action()
+        ok_act += [ind.is_action(), y.is_action()]
         # projection equivariant
-        ok_act = ok_act and all(proj[ind.act[a][c]] == base.act[a][proj[c]] for a in range(g.n) for c in range(ind.size))
+        ok_act += [all(proj[ind.act[a][c]] == base.act[a][proj[c]] for a in range(g.n) for c in range(ind.size))]
         f0, pts = fibre(ind, proj, e_pt, h, hsub)
         # y -> [1, y] is an H-isomorphism Y -> fibre
         to_f = [pts.index(ind_class(ind, reps, 0, yy, g, hsub, y)) for yy in range(y.size)]
-        ok_round_y = ok_round_y and sorted(to_f) == list(range(f0.size)) and len(to_f) == f0.size and all(
-            to_f[y.act[k][yy]] == f0.act[k][to_f[yy]] for k in range(h.n) for yy in range(y.size))
+        ok_round_y += [sorted(to_f) == list(range(f0.size)), len(to_f) == f0.size, all(
+            to_f[y.act[k][yy]] == f0.act[k][to_f[yy]] for k in range(h.n) for yy in range(y.size))]
         # adjunction counts Hom_G(Ind Y, X) = Hom_H(Y, Res X) for X = G/K, K <= H
         for k in k_subs[:3]:
             xk, _ = coset_space(g, k)
             lhs = count_maps_orbits(ind, xk, None)
             rhs = count_maps_orbits(y, restrict(xk, h, hsub), None)
-            ok_adj = ok_adj and lhs == rhs
+            ok_adj += [lhs == rhs]
             if brute:
-                ok_adj = ok_adj and lhs == count_maps_brute(ind, xk, None) and rhs == count_maps_brute(y, restrict(xk, h, hsub), None)
+                ok_adj += [lhs == count_maps_brute(ind, xk, None), rhs == count_maps_brute(y, restrict(xk, h, hsub), None)]
     # G-sets over G/H: X = G/K (K <= H) with gK -> gH, and X = G/H x G/L with projection; fibre then induce
     xs: list[tuple[GSet, list[int]]] = []
     for k in k_subs:
@@ -187,28 +187,28 @@ def slice_case(gg: SageObj, hh: SageObj, label: str, brute: bool) -> None:
         act = [[pairs.index((base.act[a][i], xl.act[a][j])) for (i, j) in pairs] for a in range(g.n)]
         xs.append((GSet(g, act), [i for (i, j) in pairs]))
     for x, p in xs:
-        ok_act = ok_act and x.is_action() and all(p[x.act[a][i]] == base.act[a][p[i]] for a in range(g.n) for i in range(x.size))
+        ok_act += [x.is_action(), all(p[x.act[a][i]] == base.act[a][p[i]] for a in range(g.n) for i in range(x.size))]
         f0, pts = fibre(x, p, e_pt, h, hsub)
         ind, reps, proj = induce(g, hsub, f0)
         # [g, x0] -> g.x0 is a G-bijection over G/H
         phi = [x.act[reps[c][0]][pts[reps[c][1]]] for c in range(ind.size)]
-        ok_round_x = ok_round_x and sorted(phi) == list(range(x.size)) and all(
-            phi[ind.act[a][c]] == x.act[a][phi[c]] for a in range(g.n) for c in range(ind.size)) and all(
-            p[phi[c]] == proj[c] for c in range(ind.size))
+        ok_round_x += [sorted(phi) == list(range(x.size)), all(
+            phi[ind.act[a][c]] == x.act[a][phi[c]] for a in range(g.n) for c in range(ind.size)), all(
+            p[phi[c]] == proj[c] for c in range(ind.size))]
     # hom-sets over G/H vs H-maps of fibres
     for (x, p), (xp, pp) in itertools.product(xs[:4], repeat=2):
         over = count_maps_orbits(x, xp, (p, pp))
         fx, _ = fibre(x, p, e_pt, h, hsub)
         fxp, _ = fibre(xp, pp, e_pt, h, hsub)
         hm = count_maps_orbits(fx, fxp, None)
-        ok_hom = ok_hom and over == hm
+        ok_hom += [over == hm]
         if brute and x.size <= 6 and xp.size <= 6:
-            ok_hom = ok_hom and over == count_maps_brute(x, xp, (p, pp)) and hm == count_maps_brute(fx, fxp, None)
-    T.check(ok_act, f"{label}: all constructed sets are actions and all projections are equivariant")
-    T.check(ok_round_y, f"{label}: fibre(G x_H Y) = Y as H-sets, for every transitive Y and a disjoint union")
-    T.check(ok_round_x, f"{label}: G x_H fibre(X) = X over G/H (explicit equivariant bijection)")
-    T.check(ok_hom, f"{label}: maps over G/H = H-maps between fibres (counts)")
-    T.check(ok_adj, f"{label}: Hom_G(G x_H Y, X) = Hom_H(Y, Res X) (counts)")
+            ok_hom += [over == count_maps_brute(x, xp, (p, pp)), hm == count_maps_brute(fx, fxp, None)]
+    T.check(all_true(ok_act), f"{label}: all constructed sets are actions and all projections are equivariant")
+    T.check(all_true(ok_round_y), f"{label}: fibre(G x_H Y) = Y as H-sets, for every transitive Y and a disjoint union")
+    T.check(all_true(ok_round_x), f"{label}: G x_H fibre(X) = X over G/H (explicit equivariant bijection)")
+    T.check(all_true(ok_hom), f"{label}: maps over G/H = H-maps between fibres (counts)")
+    T.check(all_true(ok_adj), f"{label}: Hom_G(G x_H Y, X) = Hom_H(Y, Res X) (counts)")
 
 
 def ind_class(ind: GSet, reps: list[tuple[int, int]], a: int, yy: int, g: FinGroup, hsub: list[int], y: GSet) -> int:
@@ -249,7 +249,7 @@ def frobenius_blocks() -> None:
             hh = libgap.SylowSubgroup(g, 2)
         tg = g.CharacterTable()
         th = hh.CharacterTable()
-        ok = True
+        ok: list[bool] = []
         diff = False
         idx = int(g.Size()) // int(hh.Size())
         for psi in th.Irr():
@@ -257,9 +257,9 @@ def frobenius_blocks() -> None:
             for chi in tg.Irr():
                 lhs = libgap.ScalarProduct(tg, ind, chi)
                 rhs = libgap.ScalarProduct(th, psi, libgap.RestrictedClassFunction(chi, hh))
-                ok = ok and lhs == rhs
+                ok += [lhs == rhs]
                 diff = diff or lhs != rhs * idx
-        T.check(ok, f"{gname}: <Ind psi, chi>_G = <psi, Res chi>_H for all irreducible psi, chi")
+        T.check(all_true(ok), f"{gname}: <Ind psi, chi>_G = <psi, Res chi>_H for all irreducible psi, chi")
         T.check(diff, f"{gname}: negative control (reciprocity with a spurious factor [G:H]) rejected")
         triv = th.Irr()[0]
         T.check(libgap.InducedClassFunction(triv, g) == libgap.PermutationCharacter(g, hh), f"{gname}: Ind 1 = permutation character of G/H")
@@ -307,11 +307,14 @@ def fdhilb_blocks() -> None:
         idn = matrix.identity(KI, n)
         s1 = kron(dag(c), idn) * kron(idn, c)
         s2 = kron(idn, dag(c)) * kron(c, idn)
-        T.check(s1 == idn and s2 == idn, f"snake equations for cup/cap on C^{n}")
+        T.check(s1 == idn, f"snake equations for cup/cap on C^{n} [1/2]")
+        T.check(s2 == idn, f"snake equations for cup/cap on C^{n} [2/2]")
         T.control(kron(2 * dag(c), idn) * kron(idn, c) == idn, f"snake with a rescaled cap on C^{n}")
     r = PolynomialRing(KI, "a,b,c,d,p,q,s,t")
     v = r.gens()
     j = matrix(r, [[v[0] + I_ * v[4], v[1] + I_ * v[5]], [v[2] + I_ * v[6], v[3] + I_ * v[7]]])
+    T.check([re_poly(z) for z in j.list()] + [re_poly(-I_ * z) for z in j.list()] == list(v),
+            "the ansatz J is the general complex 2x2 matrix (real parts a..d, imaginary parts p..t)")
     jd = matrix(r, [[conj_poly(j[cc, rr]) for cc in range(2)] for rr in range(2)])
     cupr = matrix(r, cup(2))
     jj = kron(j, matrix.identity(r, 2)) * cupr
@@ -337,30 +340,34 @@ def fdhilb_blocks() -> None:
     # dagger: contravariant, involutive, monoidal (samples)
     a1 = mat([[1, I_], [2, 3 - I_]])
     b1 = mat([[I_, 0], [1, 1 + I_]])
-    T.check(dag(a1 * b1) == dag(b1) * dag(a1) and dag(dag(a1)) == a1 and dag(kron(a1, b1)) == kron(dag(a1), dag(b1)),
-            "dagger: (AB)^dag = B^dag A^dag, involutive, (A (x) B)^dag = A^dag (x) B^dag")
+    T.check(dag(a1 * b1) == dag(b1) * dag(a1), "dagger: (AB)^dag = B^dag A^dag, involutive, (A (x) B)^dag = A^dag (x) B^dag [1/3]")
+    T.check(dag(dag(a1)) == a1, "dagger: (AB)^dag = B^dag A^dag, involutive, (A (x) B)^dag = A^dag (x) B^dag [2/3]")
+    T.check(dag(kron(a1, b1)) == kron(dag(a1), dag(b1)), "dagger: (AB)^dag = B^dag A^dag, involutive, (A (x) B)^dag = A^dag (x) B^dag [3/3]")
     # Choi matrices
     for nm in ("ptrace", "discard", "congruence"):
         dim = 4 if nm == "ptrace" else 2
         ch = choi(nm, dim)
-        T.check(ch == dag(ch) and min(ch.change_ring(QQbar).eigenvalues()) >= 0, f"Choi matrix of {nm} is positive semidefinite (CP)")
+        T.check(ch == dag(ch), f"Choi matrix of {nm} is positive semidefinite (CP) [1/2]")
+        T.check(min(ch.change_ring(QQbar).eigenvalues()) >= 0, f"Choi matrix of {nm} is positive semidefinite (CP) [2/2]")
     cht = choi("transpose", 2)
     T.control(min(cht.change_ring(QQbar).eigenvalues()) >= 0, "transpose map is completely positive")
     # essential uniqueness of purification
     jinv = mat([[1, 2], [I_, 3]])
     u = mat([[QQ(3) / 5, 4 * I_ / 5], [4 * I_ / 5, QQ(3) / 5]])
     k = jinv * u
-    T.check(u * dag(u) == one2() and k * dag(k) == jinv * dag(jinv) and jinv.inverse() * k == u and
-            (jinv.inverse() * k) * dag(jinv.inverse() * k) == one2(), "rank 2: c(K) = c(J) gives K = J U with U = J^-1 K unitary")
+    T.check(u * dag(u) == one2(), "rank 2: c(K) = c(J) gives K = J U with U = J^-1 K unitary [1/4]")
+    T.check(k * dag(k) == jinv * dag(jinv), "rank 2: c(K) = c(J) gives K = J U with U = J^-1 K unitary [2/4]")
+    T.check(jinv.inverse() * k == u, "rank 2: c(K) = c(J) gives K = J U with U = J^-1 K unitary [3/4]")
+    T.check((jinv.inverse() * k) * dag(jinv.inverse() * k) == one2(), "rank 2: c(K) = c(J) gives K = J U with U = J^-1 K unitary [4/4]")
     vv = vector(KI, [1, 1 + I_])
-    ok1 = True
+    ok1: list[bool] = []
     for w2 in ([QQ(3) / 5, 4 * I_ / 5], [I_, QQ(0)], [QQ(5) / 13, QQ(12) / 13]):
         wv = vector(KI, w2)
         jr = vv.column() * vector(KI, [1, 0]).row()
         kr = vv.column() * wv.conjugate().row()
         ucomp = mat([[wv[0].conjugate(), wv[1].conjugate()], [-wv[1], wv[0]]])
-        ok1 = ok1 and kr * dag(kr) == jr * dag(jr) and jr * ucomp == kr and ucomp * dag(ucomp) == one2()
-    T.check(ok1, "rank 1: c(K) = c(J) and K = J U with an explicit unitary U (3 cases)")
+        ok1 += [kr * dag(kr) == jr * dag(jr), jr * ucomp == kr, ucomp * dag(ucomp) == one2()]
+    T.check(all_true(ok1), "rank 1: c(K) = c(J) and K = J U with an explicit unitary U (3 cases)")
     kbad = vv.column() * vector(KI, [1, 1]).row()
     T.control(kbad * dag(kbad) == vv.column() * vector(KI, [1, 0]).row() * dag(vv.column() * vector(KI, [1, 0]).row()),
               "a non-unitarily related K with the same closure")
@@ -398,7 +405,9 @@ def bell_blocks() -> None:
     eps = vector(KI, [0, 1, -1, 0])
     epsep = eps.column() * eps.conjugate().row()
     T.check(2 * epsep == kron(one, one) + sum((kron(e, e) for e in E), matrix(KI, 4, 4)), "2|eps><eps| = sum_a e_a (x) e_a")
-    T.check(rho == epsep / 2 and rho.trace() == 1 and rho * rho == rho, "rho is the singlet projector (trace 1, pure)")
+    T.check(rho == epsep / 2, "rho is the singlet projector (trace 1, pure) [1/3]")
+    T.check(rho.trace() == 1, "rho is the singlet projector (trace 1, pure) [2/3]")
+    T.check(rho * rho == rho, "rho is the singlet projector (trace 1, pure) [3/3]")
     T.check(partial_trace_right(rho, 2, 2) == one / 2, "marginal is 1/2 1 (fair coin)")
     r = PolynomialRing(KI, "a1,a2,a3,b1,b2,b3")
     a = r.gens()[:3]
@@ -412,7 +421,8 @@ def bell_blocks() -> None:
     vals = []
     for A, A2, B, B2 in itertools.product((1, -1), repeat=4):
         vals.append(A * B - A * B2 + A2 * B + A2 * B2)
-    T.check(sorted(set(vals)) == [-2, 2] and len(vals) == 16, "all 16 deterministic answer sheets give S = +-2")
+    T.check(sorted(set(vals)) == [-2, 2], "all 16 deterministic answer sheets give S = +-2 [1/2]")
+    T.check(len(vals) == 16, "all 16 deterministic answer sheets give S = +-2 [2/2]")
     # Tsirelson at a = z, a' = x, b = (z + x)/sqrt2, b' = (x - z)/sqrt2
     s2 = QQbar(2).sqrt()
 
@@ -423,7 +433,8 @@ def bell_blocks() -> None:
     bb = [1 / s2, QQbar(0), 1 / s2]
     bp = [1 / s2, QQbar(0), -1 / s2]
     sval = e_(az, bb) - e_(az, bp) + e_(ax, bb) + e_(ax, bp)
-    T.check(abs(sval) == 2 * s2 and sum(p * q for p, q in zip(bb, bp)) == 0, "|S| = 2 sqrt 2 attained with b perp b'")
+    T.check(abs(sval) == 2 * s2, "|S| = 2 sqrt 2 attained with b perp b' [1/2]")
+    T.check(sum(p * q for p, q in zip(bb, bp)) == 0, "|S| = 2 sqrt 2 attained with b perp b' [2/2]")
     rr = PolynomialRing(QQ, "b1,b2,b3,c1,c2,c3")
     bv = rr.gens()[:3]
     cv = rr.gens()[3:]

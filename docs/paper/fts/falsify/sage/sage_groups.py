@@ -24,7 +24,7 @@ from sage.all import (  # pyright: ignore[reportMissingImports]  # sage ships no
 
 from sgcommon import I_, KI, SageObj, Tally, conj_poly, dag, im_, mat, one2, pauli, re_, re_poly, ssum
 
-T = Tally()
+T = Tally(52)   # pinned: checks before finish()'s count check, its self-test included
 SIG: list[SageObj] = pauli()
 E: list[SageObj] = [-I_ * s for s in SIG]
 SL_BASIS: list[SageObj] = E + SIG
@@ -60,8 +60,8 @@ def kernel_and_stabiliser() -> None:
     ker = rq.ideal(eqs)
     pts = ker.variety()
     sols = sorted(tuple(int(p[v]) for v in rq.gens()) for p in pts)
-    T.check(ker.dimension() == 0 and sols == [(-1, 0, 0, 0, 0, 0, -1, 0), (1, 0, 0, 0, 0, 0, 1, 0)],
-            "kernel of SL(2,C) -> GL(Herm) is {+1, -1} (Groebner; variety over QQ)")
+    T.check(ker.dimension() == 0, "kernel of SL(2,C) -> GL(Herm) is {+1, -1} (Groebner; variety over QQ) [1/2]")
+    T.check(sols == [(-1, 0, 0, 0, 0, 0, -1, 0), (1, 0, 0, 0, 0, 0, 1, 0)], "kernel of SL(2,C) -> GL(Herm) is {+1, -1} (Groebner; variety over QQ) [2/2]")
     T.check(ker.radical().vector_space_dimension() == 2, "the kernel variety has exactly 2 points over QQbar")
     T.control(len(pts) == 1, "kernel trivial (SL(2,C) -> SO+(1,3) injective)")
     # stabiliser of u = 1: G G^dagger = 1, det G = 1  <=>  G in SU(2)
@@ -79,8 +79,8 @@ def lie_stabilisers() -> None:
     T.check(stab_dim(one2()) == 3, "Lie stabiliser of u = 1 has dim 3; orbit dim 6 - 3 = 3 = dim H3")
     imgs = [herm_coords(a + dag(a)) for a in SL_BASIS]
     kern = matrix(QQ, imgs).left_kernel()
-    T.check(kern.dimension() == 3 and all(vv[3:] == vector(QQ, [0, 0, 0]) for vv in kern.basis()),
-            "the stabiliser of u = 1 is su(2) = span(e_j) (A + A^dagger = 0)")
+    T.check(kern.dimension() == 3, "the stabiliser of u = 1 is su(2) = span(e_j) (A + A^dagger = 0) [1/2]")
+    T.check(all(vv[3:] == vector(QQ, [0, 0, 0]) for vv in kern.basis()), "the stabiliser of u = 1 is su(2) = span(e_j) (A + A^dagger = 0) [2/2]")
     T.check(stab_dim(mat([[2, 1], [1, 1]])) == 3, "stabiliser of another observer u (det u = 1) has dim 3")
     # null ray R E11: A E11 + E11 A^dagger in R E11
     e11 = mat([[1, 0], [0, 0]])
@@ -121,11 +121,14 @@ def moebius_and_null() -> None:
     g = matrix(fr, [[a, b], [c, d]])
     psi = vector(fr, [z, 1])
     gp = g * psi
-    T.check(g.det() == 1 and gp[0] / gp[1] == (a * z + b) / (c * z + d), "G acts on CP^1 by z -> (az+b)/(cz+d)")
+    T.check(g.det() == 1, "G acts on CP^1 by z -> (az+b)/(cz+d) [1/2]")
+    T.check(gp[0] / gp[1] == (a * z + b) / (c * z + d), "G acts on CP^1 by z -> (az+b)/(cz+d) [2/2]")
     # rank-one positive matrices are psi psi^dagger: det 0, trace > 0
     psi0 = vector(KI, [1 + I_, 2])
     x = psi0.column() * psi0.conjugate().row()
-    T.check(x.det() == 0 and x.rank() == 1 and re_(x.trace()) > 0, "psi psi^dagger is a null future vector of rank one")
+    T.check(x.det() == 0, "psi psi^dagger is a null future vector of rank one [1/3]")
+    T.check(x.rank() == 1, "psi psi^dagger is a null future vector of rank one [2/3]")
+    T.check(re_(x.trace()) > 0, "psi psi^dagger is a null future vector of rank one [3/3]")
 
 
 def so4_from_2O() -> None:
@@ -145,7 +148,8 @@ def so4_from_2O() -> None:
                     group.append(y)
                     nxt.append(y)
         frontier = nxt
-    T.check(len(group) == 48 and all(x.reduced_norm() == 1 for x in group), "binary octahedral group 2O: 48 unit quaternions")
+    T.check(len(group) == 48, "binary octahedral group 2O: 48 unit quaternions [1/2]")
+    T.check(all(x.reduced_norm() == 1 for x in group), "binary octahedral group 2O: 48 unit quaternions [2/2]")
     basis = [h(1), qi, qj, qk]
 
     def rot(p: SageObj, q: SageObj) -> SageObj:
@@ -163,11 +167,14 @@ def so4_from_2O() -> None:
         if m == ident:
             kernel += 1
     T.check(orth, "x -> p x q-bar is in SO(4) for all (p, q) in 2O x 2O")
-    T.check(kernel == 2 and len(images) == 48 * 48 // 2, "image of 2O x 2O has 1152 elements, kernel {(1,1),(-1,-1)}")
+    T.check(kernel == 2, "image of 2O x 2O has 1152 elements, kernel {(1,1),(-1,-1)} [1/2]")
+    T.check(len(images) == 48 * 48 // 2, "image of 2O x 2O has 1152 elements, kernel {(1,1),(-1,-1)} [2/2]")
     T.control(len(images) == 48 * 48, "(SU(2) x SU(2)) -> SO(4) injective")
     # the channel units e_a multiply as the quaternion units: e_j e_k = -delta + eps e_l, e1 e2 = e3
-    T.check(E[0] * E[1] == E[2] and E[1] * E[2] == E[0] and E[2] * E[0] == E[1] and all(x * x == -one2() for x in E),
-            "e_j e_k = -delta_jk + eps_jkl e_l (e1 e2 = e3): span_R(1, e_j) is the quaternions")
+    T.check(E[0] * E[1] == E[2], "e_j e_k = -delta_jk + eps_jkl e_l (e1 e2 = e3): span_R(1, e_j) is the quaternions [1/4]")
+    T.check(E[1] * E[2] == E[0], "e_j e_k = -delta_jk + eps_jkl e_l (e1 e2 = e3): span_R(1, e_j) is the quaternions [2/4]")
+    T.check(E[2] * E[0] == E[1], "e_j e_k = -delta_jk + eps_jkl e_l (e1 e2 = e3): span_R(1, e_j) is the quaternions [3/4]")
+    T.check(all(x * x == -one2() for x in E), "e_j e_k = -delta_jk + eps_jkl e_l (e1 e2 = e3): span_R(1, e_j) is the quaternions [4/4]")
     # det J = sum Z_a^2, 1/2 tr J J^dagger = sum |Z_a|^2 (real coordinates of complex Z_a)
     r = PolynomialRing(KI, "x0,x1,x2,x3,w0,w1,w2,w3")
     g = r.gens()
@@ -199,7 +206,8 @@ def isometries() -> None:
         m = lin(nm)
         preserves = m.transpose() * eta * m == eta
         so_plus = m.det() == 1 and m[0, 0] > 0
-        T.check(preserves and not so_plus, f"X -> {nm}(X) preserves det on Herm but is not in SO+(1,3)")
+        T.check(preserves, f"X -> {nm}(X) preserves det on Herm but is not in SO+(1,3) [1/2]")
+        T.check(not so_plus, f"X -> {nm}(X) preserves det on Herm but is not in SO+(1,3) [2/2]")
         comps.add((int(m.det()), bool(m[0, 0] > 0)))
     comps.add((1, True))
     T.check(len(comps) == 4, "isometries of (Herm, det) meet all 4 components of O(1,3)")
@@ -216,13 +224,16 @@ def isometries() -> None:
 
 def galois_and_topology() -> None:
     auts = KI.automorphisms()
-    T.check(len(auts) == 2 and any(phi(I_) == -I_ for phi in auts), "Gal(QQ(i)/QQ) has order 2, generated by i -> -i")
+    T.check(len(auts) == 2, "Gal(QQ(i)/QQ) has order 2, generated by i -> -i [1/2]")
+    T.check(any(phi(I_) == -I_ for phi in auts), "Gal(QQ(i)/QQ) has order 2, generated by i -> -i [2/2]")
     cubes = [((i, i + 1), (j, j + 1), (0, 1)) for i in range(3) for j in range(3) if (i, j) != (1, 1)]
     cc = CubicalComplex(cubes)
     hom = cc.homology()
-    T.check(hom[1].invariants() == (0,) and hom[2].order() == 1, "H_1(R^3 minus axis) = Z, H_2 = 0 (cubical model)")
+    T.check(hom[1].invariants() == (0,), "H_1(R^3 minus axis) = Z, H_2 = 0 (cubical model) [1/2]")
+    T.check(hom[2].order() == 1, "H_1(R^3 minus axis) = Z, H_2 = 0 (cubical model) [2/2]")
     pi1 = cc._simplicial_().fundamental_group()
-    T.check(pi1.ngens() == 1 and len(pi1.relations()) == 0, "pi_1(R^3 minus axis) = Z (free on one generator)")
+    T.check(pi1.ngens() == 1, "pi_1(R^3 minus axis) = Z (free on one generator) [1/2]")
+    T.check(len(pi1.relations()) == 0, "pi_1(R^3 minus axis) = Z (free on one generator) [2/2]")
     full = CubicalComplex([((i, i + 1), (j, j + 1), (0, 1)) for i in range(3) for j in range(3)])
     T.control(full.homology()[1].invariants() == (0,), "H_1 = Z without the hole")
 

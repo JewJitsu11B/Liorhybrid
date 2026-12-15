@@ -951,6 +951,15 @@ COVER: dict[str, Callable[[object], bool]] = {
 # ----------------------------------------------------------------------------- concrete smoke run
 
 
+def _rejected(thunk: Callable[[], object]) -> bool:
+    """thunk() raises helpers.HelperTypeError."""
+    try:
+        thunk()
+    except h.HelperTypeError:
+        return True
+    return False
+
+
 def main() -> None:
     """Spec values by hand, loader checks, then every pre and post line of every contract on concrete inputs."""
     ok = bad = 0
@@ -967,6 +976,8 @@ def main() -> None:
     chk("type guard rejects a helper of another signature (det as adj)", not h.is_mat1(h.det, "M"))
     chk("type guard rejects a parameter-name mismatch (mink with A, B)", not h.is_scal2(h.mink, "A", "B"))
     chk("type guard rejects a non-callable", not h.is_printed(h.ALLOWED))
+    chk("data guard rejects a list of 2x2 matrices of the wrong length", _rejected(lambda: h._mats([h.ONE] * 3, 4, "probe")))
+    chk("data guard rejects a list holding a 3x3 matrix", _rejected(lambda: h._mats([h.ONE] * 3 + [sp.eye(3)], 4, "probe")))
     chk("loaded helpers keep their source modules", (h.kappa_r.__module__, h.alpha_J.__module__, h.audit.__module__)
         == ("check_matrix_sec3", "fts_pint", "check_axioms"))
     chk("check_axioms constants as used by the specs",

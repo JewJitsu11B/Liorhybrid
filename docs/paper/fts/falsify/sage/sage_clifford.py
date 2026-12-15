@@ -24,7 +24,7 @@ from sage.all import QQ, CliffordAlgebra, DiagonalQuadraticForm, PolynomialRing,
 
 from sgcommon import I_, KI, SageObj, Tally, adj2, conj_poly, dag, mat, one2, pauli, re_, realify, ssum
 
-T = Tally()
+T = Tally(47)   # pinned: checks before finish()'s count check, its self-test included
 SIG: list[SageObj] = pauli()
 CL: SageObj = CliffordAlgebra(DiagonalQuadraticForm(QQ, [1, 1, 1]))
 GENS: list[SageObj] = list(CL.gens())
@@ -85,7 +85,8 @@ def structure() -> None:
     T.check(matrix(QQ, [realify(phi(b, SIG)) for b in basis]).rank() == 8, "phi is bijective onto M2(C) (real rank 8)")
     T.control(is_hom([SIG[0], SIG[1], SIG[1]]), "e_j -> (s_x, s_y, s_y) is a homomorphism")
     pseudo = GENS[0] * GENS[1] * GENS[2]
-    T.check(all(pseudo * b == b * pseudo for b in basis) and pseudo * pseudo == -CL.one(), "I = e1 e2 e3 central, I^2 = -1")
+    T.check(all(pseudo * b == b * pseudo for b in basis), "I = e1 e2 e3 central, I^2 = -1 [1/2]")
+    T.check(pseudo * pseudo == -CL.one(), "I = e1 e2 e3 central, I^2 = -1 [2/2]")
     T.check(phi(pseudo, SIG) == I_ * one2(), "phi(I) = i 1")
     rev_ok = all(phi(b.transpose(), SIG) == dag(phi(b, SIG)) for b in basis)
     T.check(rev_ok, "reversion -> dagger")
@@ -113,10 +114,13 @@ def structure() -> None:
     herm = all(dag(phi(b, SIG)) == phi(b, SIG) for k, b in zip(CL.basis().keys(), basis) if len(blade(k)) <= 1)
     antiherm = all(dag(phi(b, SIG)) == -phi(b, SIG) for k, b in zip(CL.basis().keys(), basis) if len(blade(k)) >= 2)
     su2 = all(phi(b, SIG).trace() == 0 for k, b in zip(CL.basis().keys(), basis) if len(blade(k)) == 2)
-    T.check(herm and antiherm and su2, "paravectors -> Herm(2); grades 2+3 -> u(2); bivectors -> su(2)")
+    T.check(herm, "paravectors -> Herm(2); grades 2+3 -> u(2); bivectors -> su(2) [1/3]")
+    T.check(antiherm, "paravectors -> Herm(2); grades 2+3 -> u(2); bivectors -> su(2) [2/3]")
+    T.check(su2, "paravectors -> Herm(2); grades 2+3 -> u(2); bivectors -> su(2) [3/3]")
     e = [-I_ * s for s in SIG]
-    T.check(e[0] == SIG[2] * SIG[1] and e[1] == SIG[0] * SIG[2] and e[2] == SIG[1] * SIG[0],
-            "channel units: e1 = s_z s_y, e2 = s_x s_z, e3 = s_y s_x")
+    T.check(e[0] == SIG[2] * SIG[1], "channel units: e1 = s_z s_y, e2 = s_x s_z, e3 = s_y s_x [1/3]")
+    T.check(e[1] == SIG[0] * SIG[2], "channel units: e1 = s_z s_y, e2 = s_x s_z, e3 = s_y s_x [2/3]")
+    T.check(e[2] == SIG[1] * SIG[0], "channel units: e1 = s_z s_y, e2 = s_x s_z, e3 = s_y s_x [3/3]")
     T.check(all(I_ * e[j] == SIG[j] for j in range(3)), "i e_j = sigma_j (h i = sigma_x with h = i 1)")
     t, x1, x2, x3 = r.gen(0), r.gen(1), r.gen(2), r.gen(3)
     pv = t * clr.one() + x1 * clr.gens()[0] + x2 * clr.gens()[1] + x3 * clr.gens()[2]
@@ -148,13 +152,14 @@ def isomorphisms() -> None:
     pseudo = GENS[0] * GENS[1] * GENS[2]
     T.check(phi(pseudo, conj_imgs) == -I_ * one2(), "second isomorphism sends I -> -i")
     j = mat([[1 + I_, 2], [I_, 3]])  # det J = 3 + i is not real
-    T.check(j.apply_map(conj_entry).det() == j.det().conjugate() and j.det() != j.det().conjugate(),
-            "complex conjugation sends det J to its conjugate (complex readout not invariant)")
+    T.check(j.apply_map(conj_entry).det() == j.det().conjugate(), "complex conjugation sends det J to its conjugate (complex readout not invariant) [1/2]")
+    T.check(j.det() != j.det().conjugate(), "complex conjugation sends det J to its conjugate (complex readout not invariant) [2/2]")
     # a third isomorphism: inner automorphism by a non-unitary G after phi; I -> +i, but differs from phi
     g = mat([[1, 1], [0, 1]])
     inner_imgs = [g * s * g.inverse() for s in SIG]
-    T.check(is_hom(inner_imgs) and phi(pseudo, inner_imgs) == I_ * one2() and inner_imgs != SIG,
-            "G phi G^-1 (G non-unitary) is a third real-algebra isomorphism with I -> +i")
+    T.check(is_hom(inner_imgs), "G phi G^-1 (G non-unitary) is a third real-algebra isomorphism with I -> +i [1/3]")
+    T.check(phi(pseudo, inner_imgs) == I_ * one2(), "G phi G^-1 (G non-unitary) is a third real-algebra isomorphism with I -> +i [2/3]")
+    T.check(inner_imgs != SIG, "G phi G^-1 (G non-unitary) is a third real-algebra isomorphism with I -> +i [3/3]")
     T.check(not all(phi(b.transpose(), inner_imgs) == dag(phi(b, inner_imgs)) for b in [CL.basis()[k] for k in CL.basis().keys()]),
             "the third isomorphism does not carry reversion to dagger (not a *-isomorphism)")
     # invariance of readouts
@@ -166,8 +171,8 @@ def isomorphisms() -> None:
     T.check(ok_real, "Re tr and det (hence |det|) preserved by inner automorphisms")
     T.check(all(conc_sq(u * x * dag(u)) == conc_sq(x) and conc_sq(x.apply_map(conj_entry)) == conc_sq(x) for x in samples[:2]),
             "C preserved by *-automorphisms (unitary inner, conjugation)")
-    T.check(conc_sq(g * j * g.inverse()) != conc_sq(j) and vel_sq(g * j * g.inverse()) != vel_sq(j),
-            "C and |v| moved by an inner automorphism by a non-unitary matrix")
+    T.check(conc_sq(g * j * g.inverse()) != conc_sq(j), "C and |v| moved by an inner automorphism by a non-unitary matrix [1/2]")
+    T.check(vel_sq(g * j * g.inverse()) != vel_sq(j), "C and |v| moved by an inner automorphism by a non-unitary matrix [2/2]")
     T.control(conc_sq(g * j * g.inverse()) == conc_sq(j), "C invariant under every algebra automorphism")
 
 
@@ -181,9 +186,11 @@ def bloch_condition() -> None:
     t = re_(pure.trace() / 2)
     xs = [re_((pure * s).trace() / 2) for s in SIG]
     psd = pure.charpoly().roots(KI)
-    T.check(all(ev >= 0 for ev, _ in [(re_(rt), m) for rt, m in psd]) and pure != 0, "1/2 (1 + sigma_z) lies in Herm+ \\ 0")
+    T.check(all(ev >= 0 for ev, _ in [(re_(rt), m) for rt, m in psd]), "1/2 (1 + sigma_z) lies in Herm+ \\ 0 [1/2]")
+    T.check(pure != 0, "1/2 (1 + sigma_z) lies in Herm+ \\ 0 [2/2]")
     T.check(not (t * t > sum(x * x for x in xs)), "but its paravector has <q>_0 = |<q>_1|: the strict condition excludes it")
-    T.check(t * t >= sum(x * x for x in xs) and t > 0, "the non-strict condition <q>_0 >= |<q>_1|, q != 0 includes it")
+    T.check(t * t >= sum(x * x for x in xs), "the non-strict condition <q>_0 >= |<q>_1|, q != 0 includes it [1/2]")
+    T.check(t > 0, "the non-strict condition <q>_0 >= |<q>_1|, q != 0 includes it [2/2]")
 
 
 def main() -> None:

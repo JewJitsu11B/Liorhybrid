@@ -1,6 +1,6 @@
 # falsify/pint — dimensional analysis (pint 0.26.2, exact Fraction registry; Arb for transcendental values)
 
-Script: `fts_pint.py` — **PASS 39 / FAIL 0** (exit 0). Salvo: mypy 0 errors, pyright 0 errors (one targeted
+Script: `fts_pint.py` — **PASS 59 / FAIL 0** (after the mutation pass, falsify/mutmut/RESULTS.md) (exit 0). Salvo: mypy 0 errors, pyright 0 errors (one targeted
 `# pyright: ignore[reportArgumentType]` on `UnitRegistry(non_int_type=Fraction)`: the stub says `type[float]`,
 Fraction is supported at runtime — same as the n-lemmas pint scripts), `tools/bt_run.py` rc 0 with byte-identical
 stdout. No numpy arrays (jaxtyping does not apply).

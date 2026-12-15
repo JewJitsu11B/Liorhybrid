@@ -1,6 +1,6 @@
 # falsify/arb — certified enclosures (python-flint 0.9 / Arb, 200 bits)
 
-Script: `fts_arb.py` — **PASS 36 / FAIL 0** (exit 0). Salvo: mypy 0 errors, pyright 0 errors, `tools/bt_run.py`
+Script: `fts_arb.py` — **PASS 82 / FAIL 0** (after the mutation pass, falsify/mutmut/RESULTS.md) (exit 0). Salvo: mypy 0 errors, pyright 0 errors, `tools/bt_run.py`
 rc 0 with byte-identical stdout. No numpy arrays (jaxtyping does not apply).
 
 ## Trigger search

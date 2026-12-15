@@ -38,6 +38,7 @@ ALLOWED: frozenset[str] = frozenset({"propext", "Classical.choice", "Quot.sound"
 NOT_CITATIONS: frozenset[str] = frozenset({"H3", "S", "c"})
 EXTRA_PRINTS: frozenset[str] = frozenset({"CalChecks.Category.instPartialOrderEvent"})
 UNKNOWN = "CalChecks.NoSuchDeclaration_negative_control"
+EXPECTED_CHECKS: int = 11   # checks before the count check, the self-test included
 
 TOKEN = re.compile(r"[A-Za-z_][\w'.]*")
 DECL = re.compile(
@@ -56,12 +57,27 @@ class Tally:
     notes: list[str] = field(default_factory=list)
 
     def check(self, ok: bool, label: str) -> None:
+        print(self.record(ok, label))
+
+    def record(self, ok: bool, label: str) -> str:
+        """Count one claim; return its PASS/FAIL line."""
         if ok:
             self.passed += 1
-            print(f"PASS {label}")
-        else:
-            self.failed += 1
-            print(f"FAIL {label}")
+            return f"PASS {label}"
+        self.failed += 1
+        return f"FAIL {label}"
+
+
+def exit_code(failed: int) -> int:
+    return 1 if failed else 0
+
+
+def tally_selftest() -> bool:
+    """The bookkeeping on a scratch Tally: two passes, two fails, the lines, the exit codes."""
+    s = Tally()
+    lines = [s.record(c, lab) for c, lab in ((True, "a"), (False, "b"), (True, "c"), (False, "d"))]
+    return ([s.passed, s.failed, lines, [exit_code(0), exit_code(1), exit_code(3)]]
+            == [2, 2, ["PASS a", "FAIL b", "PASS c", "FAIL d"], [0, 1, 1]])
 
 
 def library_short_names() -> set[str]:
@@ -178,20 +194,26 @@ def main() -> None:
             fh.write(src + f"#print axioms {UNKNOWN}\n")
         rc2, out2 = run_lean(bad)
     ok2, probs2 = audit(printed + [UNKNOWN], rc2, out2)
-    t.check(not ok2 and any(UNKNOWN in p for p in probs2) and rc2 != 0,
-            "negative control: unknown name is detected (Lean error, no report)")
+    t.check(not ok2, "negative control: unknown name is detected [1/3]")
+    t.check([p for p in probs2 if UNKNOWN in p] == [f"{UNKNOWN}: reported 0 times"], "negative control: the unknown name has no report [2/3]")
+    t.check(rc2 != 0, "negative control: Lean exits with an error on the unknown name [3/3]")
     # negative controls 2-4 (synthetic output): sorryAx, duplicate report, missing report
     first = printed[0]
     dirty = out.replace(f"'{first}' depends on axioms: [", f"'{first}' depends on axioms: [sorryAx, ", 1)
-    t.check(not audit(printed, 0, dirty)[0], "negative control: a sorryAx dependency is rejected")
+    t.check(audit(printed, 0, dirty) == (False, [f"{first}: axioms {sorted(rep[first][0] | {'sorryAx'})}"]),
+            "negative control: a sorryAx dependency is rejected (exactly that problem)")
     dup = out + f"\n'{first}' depends on axioms: [propext]\n"
-    t.check(not audit(printed, 0, dup)[0], "negative control: a duplicated report is rejected")
-    t.check(not audit(printed + ["CalChecks.Missing"], 0, out)[0], "negative control: a missing report is rejected")
+    t.check(audit(printed, 0, dup) == (False, [f"{first}: reported 2 times"]), "negative control: a duplicated report is rejected (exactly that problem)")
+    t.check(audit(printed + ["CalChecks.Missing"], 0, out) == (False, ["CalChecks.Missing: reported 0 times"]),
+            "negative control: a missing report is rejected (exactly that problem)")
     # negative control 5: dropping a #print line breaks coverage
-    t.check(not coverage(cited, printed[1:])[0], "negative control: a dropped #print line is detected")
+    t.check(coverage(cited, printed[1:]) == (False, [f"{printed[0].split('.')[-1]}: 0 #print lines"]),
+            "negative control: a dropped #print line is detected (exactly that problem)")
 
+    t.check(tally_selftest(), "harness self-test (counting, PASS/FAIL lines, exit codes)")
+    t.check(t.passed + t.failed == EXPECTED_CHECKS, f"{EXPECTED_CHECKS} checks were run")
     print(f"PASS {t.passed} / FAIL {t.failed}")
-    sys.exit(1 if t.failed else 0)
+    sys.exit(exit_code(t.failed))
 
 
 if __name__ == "__main__":

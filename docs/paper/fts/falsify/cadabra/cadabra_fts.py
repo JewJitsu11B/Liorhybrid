@@ -47,7 +47,7 @@ from cdbcommon import Tally, components, exit_with, harness, is_zero_form
 
 __cdbkernel__: cdb.Kernel = cdb.create_scope()
 
-EXPECTED_PASSES: int = 85   # passing checks of a correct run; any other count is one more FAIL
+EXPECTED_PASSES: int = 86   # passing checks of a correct run; any other count is one more FAIL
 
 SPACE = "i,j,k,l,m,n"
 SPIN = "a,b,c,d,e,f"
@@ -361,7 +361,8 @@ def check_wedge(t: Tally) -> None:
     sub = {u[3]: 1, u[2]: 1, u[0]: 0, u[1]: 0, v[0]: 1, v[1]: 0, v[2]: 0, v[3]: 0}
     a, b = sympy.symbols("a b", real=True)
     q = sympy.expand((a ** 2 * uu + 2 * a * b * uv + b ** 2 * vv).subs(sub))
-    t.check(mdeth.subs(sub) == 0 and q == -b ** 2, f"W4 null plane: -det h = {mdeth.subs(sub)}, q(a, b) = {q}")
+    t.check(mdeth.subs(sub) == 0, f"W4 null plane: -det h = {mdeth.subs(sub)}, q(a, b) = {q} [1/2]")
+    t.check(q == -b ** 2, f"W4 null plane: -det h = {mdeth.subs(sub)}, q(a, b) = {q} [2/2]")
 
 
 def main() -> None:

@@ -156,6 +156,8 @@ def holonomy_functor(q: tuple[int, list[Edge]], data: st.DataObject) -> None:
     n, edges = q
     s = data.draw(st.integers(0, n - 1))
     p1 = walk(edges, s, data.draw(st.lists(st.integers(0, 7), max_size=5)))
+    if len(p1) >= 2:
+        cover("holonomy_functor: path of two or more edges")
     mid = endpoint(edges, s, p1)
     p2 = walk(edges, mid, data.draw(st.lists(st.integers(0, 7), max_size=5)))
     assert hol(edges, []) == ONE

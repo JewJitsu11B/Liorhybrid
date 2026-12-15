@@ -28,6 +28,8 @@ from fts_common import (C22, EU, ETA, I, ONE, SIG, SIG4, SX, SY, SZ, MatLike, ad
                         dag, det, finish, generic, herm, kron, lorentz_matrix, meq, mink, msum, ndag, psd_sqrt,
                         rand_c22, rand_sl2_exact, rand_unitary, szero, tr, entry, block, minv, esum)
 
+EXPECTED_CHECKS: int = 165   # checks before finish()'s count check, its three self-tests included
+
 RNG_SEED: int = 20261214
 
 
@@ -37,6 +39,15 @@ def su2_exact(p: int, q: int, r: int, s: int, n: int) -> sp.Matrix:
     a = sp.Rational(p, n) + I * sp.Rational(q, n)
     b = sp.Rational(r, n) + I * sp.Rational(s, n)
     return sp.Matrix([[a, -sp.conjugate(b)], [b, sp.conjugate(a)]])
+
+
+def not_timelike(Y: MatLike) -> bool:
+    """<Y, Y> <= 0 (spacelike or null)."""
+    return bool(mink(Y, Y) <= 0)
+
+
+def num_close(a: float, b: float) -> bool:
+    return bool(abs(a - b) < 1e-9)
 
 
 def is_psd2(X: MatLike) -> bool:
@@ -83,8 +94,9 @@ def fibre_unitary(J: C22, K: C22) -> C22:
 
 def sec_born() -> None:
     P = [(ONE + SZ) / 2, (ONE - SZ) / 2]
-    check(meq(P[0] + P[1], ONE) and meq(P[0] * P[0], P[0]) and meq(P[0] * P[1], sp.zeros(2, 2)),
-          "B: P+- = (1 +- sigma_z)/2 are complementary idempotents: M2(C) = M2(C)P+ + M2(C)P- (the two columns)")
+    check(meq(P[0] + P[1], ONE), "B: P+- = (1 +- sigma_z)/2 are complementary idempotents: M2(C) = M2(C)P+ + M2(C)P- (the two columns) [1/3]")
+    check(meq(P[0] * P[0], P[0]), "B: P+- = (1 +- sigma_z)/2 are complementary idempotents: M2(C) = M2(C)P+ + M2(C)P- (the two columns) [2/3]")
+    check(meq(P[0] * P[1], sp.zeros(2, 2)), "B: P+- = (1 +- sigma_z)/2 are complementary idempotents: M2(C) = M2(C)P+ + M2(C)P- (the two columns) [3/3]")
     J, G = generic("j"), generic("g")
     check(meq(as_mat(G * J) * P[0], G * as_mat(J * P[0])), "B: left multiplication preserves each column summand")
     a, b = cvar("ua"), cvar("ub")
@@ -101,29 +113,32 @@ def sec_born() -> None:
     control(szero(det(c) - sp.expand(det(J) ** 2)), "det c(J) = (det J)^2")
     rng = np.random.default_rng(RNG_SEED)
     # image = the cone: every PSD X is c(sqrt X); fibre: c(K) = c(J) => K = J U, any rank
-    ok_img, ok_fib, ok_fib1, ok_polar = True, True, True, True
+    ok_img: list[bool] = []
+    ok_fib: list[bool] = []
+    ok_fib1: list[bool] = []
+    ok_polar: list[bool] = []
     for _ in range(200):
         K = rand_c22(rng)
         X = K @ ndag(K)
         R = psd_sqrt(X)
-        ok_img &= close(R @ ndag(R), X)
+        ok_img.append(close(R @ ndag(R), X))
         Jc: C22 = np.linalg.cholesky(X).astype(complex)               # another square root of X
         Uf = fibre_unitary(Jc, K)
-        ok_fib &= close(Uf @ ndag(Uf), np.eye(2, dtype=complex)) and close(Jc @ Uf, K)
+        ok_fib += [close(Uf @ ndag(Uf), np.eye(2, dtype=complex)), close(Jc @ Uf, K)]
         xi = rng.normal(size=2) + 1j * rng.normal(size=2)
         psi = rng.normal(size=2) + 1j * rng.normal(size=2)
         phi = rand_unitary(rng) @ psi                                   # |phi| = |psi|
         J1: C22 = np.outer(xi, psi.conj())
         K1: C22 = np.outer(xi, phi.conj())
         U1 = fibre_unitary(J1, K1)
-        ok_fib1 &= close(J1 @ ndag(J1), K1 @ ndag(K1)) and close(U1 @ ndag(U1), np.eye(2, dtype=complex)) and close(J1 @ U1, K1)
+        ok_fib1 += [close(J1 @ ndag(J1), K1 @ ndag(K1)), close(U1 @ ndag(U1), np.eye(2, dtype=complex)), close(J1 @ U1, K1)]
         Pp = psd_sqrt(K @ ndag(K))
         Up: C22 = np.linalg.solve(Pp, K)
-        ok_polar &= close(Up @ ndag(Up), np.eye(2, dtype=complex)) and close(Pp @ Up, K)
-    check(ok_img, "B: every PSD X is a closure (X = c(sqrt X)); 200 seeded instances")
-    check(ok_fib, "B: c(K) = c(J) => K = J U with U unitary (rank 2, J the Cholesky root); 200 seeded instances")
-    check(ok_fib1, "B: the same for rank one J = xi psi^+, K = xi phi^+, |phi| = |psi|; 200 seeded instances")
-    check(ok_polar, "B: polar decomposition G = P U, P = sqrt(G G^+) > 0, U unitary; 200 seeded instances")
+        ok_polar += [close(Up @ ndag(Up), np.eye(2, dtype=complex)), close(Pp @ Up, K)]
+    check(ok_img == [True] * 200, "B: every PSD X is a closure (X = c(sqrt X)); 200 seeded instances")
+    check(ok_fib == [True] * 400, "B: c(K) = c(J) => K = J U with U unitary (rank 2, J the Cholesky root); 200 seeded instances")
+    check(ok_fib1 == [True] * 600, "B: the same for rank one J = xi psi^+, K = xi phi^+, |phi| = |psi|; 200 seeded instances")
+    check(ok_polar == [True] * 400, "B: polar decomposition G = P U, P = sqrt(G G^+) > 0, U unitary; 200 seeded instances")
     Jbad: C22 = np.array([[1, 0], [0, 1]], dtype=complex)
     Kbad: C22 = np.array([[1, 0], [0, 2]], dtype=complex)
     control(close(Jbad @ ndag(Jbad), Kbad @ ndag(Kbad)), "closures of 1 and diag(1,2) agree")
@@ -143,24 +158,29 @@ def sec_born() -> None:
     N = xi * dag(xi)
     n = [sp.simplify(hc / hcoords(N)[0]) for hc in hcoords(N)[1:]]
     mod2 = sp.expand(zz * sp.conjugate(zz))
-    check(szero(det(N)) and all(szero(sp.simplify(n[k] - e)) for k, e in
-                                enumerate([2 * sp.re(zz) / (mod2 + 1), -2 * sp.im(zz) / (mod2 + 1), (mod2 - 1) / (mod2 + 1)])),
-          "B: null ray of xi = (z, 1) has det 0 and Bloch vector (2 Re z, -2 Im z, |z|^2 - 1)/(|z|^2 + 1): stereographic, a bijection CP^1 -> S^2")
+    check(szero(det(N)), "B: null ray of xi = (z, 1) has det 0 and Bloch vector (2 Re z, -2 Im z, |z|^2 - 1)/(|z|^2 + 1): stereographic, a bijection CP^1 -> S^2 [1/2]")
+    check(all(szero(sp.simplify(n[k] - e)) for k, e in
+                                enumerate([2 * sp.re(zz) / (mod2 + 1), -2 * sp.im(zz) / (mod2 + 1), (mod2 - 1) / (mod2 + 1)])), "B: null ray of xi = (z, 1) has det 0 and Bloch vector (2 Re z, -2 Im z, |z|^2 - 1)/(|z|^2 + 1): stereographic, a bijection CP^1 -> S^2 [2/2]")
     check(szero(sp.simplify(esum([e ** 2 for e in n]) - 1)), "B: pure states lie on the unit sphere |v| = 1")
     # SU(2) acts on v by SO(3) rotations; boosts change the trace
     for (p, q, r, s, m) in [(1, 2, 2, 4, 5), (2, 3, 6, 0, 7), (1, 4, 8, 0, 9)]:
         Ru = su2_exact(p, q, r, s, m)
         L = lorentz_matrix(Ru)
         Rb = block(L, 1, 4, 1, 4)
-        check(meq(Ru * dag(Ru), ONE) and szero(det(Ru) - 1) and entry(L, 0, 0) == 1 and all(entry(L, 0, k) == 0 and entry(L, k, 0) == 0 for k in (1, 2, 3))
-              and meq(Rb.T * Rb, sp.eye(3)) and szero(sp.expand(Rb.det()) - 1),
-              f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix")
+        check(meq(Ru * dag(Ru), ONE), f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [1/6]")
+        check(szero(det(Ru) - 1), f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [2/6]")
+        check(entry(L, 0, 0) == 1, f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [3/6]")
+        check(all(entry(L, 0, k) == 0 for k in (1, 2, 3)), f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [4/6]")
+        check(all(entry(L, k, 0) == 0 for k in (1, 2, 3)), f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [4b/6]")
+        check(meq(Rb.T * Rb, sp.eye(3)), f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [5/6]")
+        check(szero(sp.expand(Rb.det()) - 1), f"B: SU(2) element {p, q, r, s}/{m} fixes t and rotates v by an SO(3) matrix [6/6]")
     Bst = sp.diag(2, sp.Rational(1, 2))
     check(tr(Bst * ONE * dag(Bst)) != 2, "B: the boost diag(2, 1/2) does not preserve the trace (tr = 17/4 at X = 1)")
     # half turn, sign character
     th = sp.symbols("theta", real=True)
-    check(sp.exp(I * sp.pi) == -1 and sp.exp(I * 0) == 1 and sp.exp(2 * I * sp.pi) == 1,
-          "B: e^{i theta} at theta = 0, pi restricts to the sign character of Z_2 (and e^{2 pi i} = 1)")
+    check(sp.exp(I * sp.pi) == -1, "B: e^{i theta} at theta = 0, pi restricts to the sign character of Z_2 (and e^{2 pi i} = 1) [1/3]")
+    check(sp.exp(I * 0) == 1, "B: e^{i theta} at theta = 0, pi restricts to the sign character of Z_2 (and e^{2 pi i} = 1) [2/3]")
+    check(sp.exp(2 * I * sp.pi) == 1, "B: e^{i theta} at theta = 0, pi restricts to the sign character of Z_2 (and e^{2 pi i} = 1) [3/3]")
     control(sp.exp(I * th).subs(th, sp.pi / 2) == -1, "e^{i pi/2} = -1")
     # Hilbert-Schmidt and SO(4)
     K2 = generic("k")
@@ -179,19 +199,25 @@ def sec_born() -> None:
         cols.append([sp.expand((dag(EU[m]) * Jk).trace() / 2) for m in range(4)])
     Rm = sp.Matrix(4, 4, lambda m, k: cols[k][m])
     real = all(sp.im(e) == 0 for e in Rm)
-    check(real and meq(Rm.T * Rm, sp.eye(4)) and szero(sp.expand(Rm.det()) - 1),
-          "B: J -> p J q^+ acts on the channel index by a real SO(4) matrix")
-    check(szero(sp.Add(*[sp.expand(w * sp.conjugate(w)) for w in Znew]) - sp.Add(*[sp.expand(w * sp.conjugate(w)) for w in Zs]))
-          and szero(sp.Add(*[w ** 2 for w in Znew]) - sp.Add(*[w ** 2 for w in Zs])),
-          "B: the SO(4) action keeps sum |Z_a|^2 and det J = sum Z_a^2")
+    check(real, "B: J -> p J q^+ acts on the channel index by a real SO(4) matrix [1/3]")
+    check(meq(Rm.T * Rm, sp.eye(4)), "B: J -> p J q^+ acts on the channel index by a real SO(4) matrix [2/3]")
+    check(szero(sp.expand(Rm.det()) - 1), "B: J -> p J q^+ acts on the channel index by a real SO(4) matrix [3/3]")
+    check(szero(sp.Add(*[sp.expand(w * sp.conjugate(w)) for w in Znew]) - sp.Add(*[sp.expand(w * sp.conjugate(w)) for w in Zs])), "B: the SO(4) action keeps sum |Z_a|^2 and det J = sum Z_a^2 [1/2]")
+    check(szero(sp.Add(*[w ** 2 for w in Znew]) - sp.Add(*[w ** 2 for w in Zs])), "B: the SO(4) action keeps sum |Z_a|^2 and det J = sum Z_a^2 [2/2]")
     # Born probabilities
     E1 = herm(sp.Rational(1, 2), sp.Rational(1, 4), 0, sp.Rational(1, 3))
     E2 = as_mat(ONE - E1)
     rho = herm(5, 1, 2, -3)
-    check(is_psd2(E1) and is_psd2(E2) and meq(E1 + E2, ONE), "B: {E1, E2} is a detector (PSD effects summing to 1)")
+    check(is_psd2(herm(sp.Rational(1, 4), 0, 0, 0)), "B: the PSD test accepts (1/4) 1 (trace 1/2)")
+    control(is_psd2(herm(1, 2, 0, 0)), "(1; 2, 0, 0) (det < 0) is PSD")
+    control(is_psd2(herm(-1, 0, 0, 0)), "-1 (tr < 0, det > 0) is PSD")
+    check(is_psd2(E1), "B: {E1, E2} is a detector (PSD effects summing to 1) [1/3]")
+    check(is_psd2(E2), "B: {E1, E2} is a detector (PSD effects summing to 1) [2/3]")
+    check(meq(E1 + E2, ONE), "B: {E1, E2} is a detector (PSD effects summing to 1) [3/3]")
     pm = [tr(E * rho) / (tr(E1 * rho) + tr(E2 * rho)) for E in (E1, E2)]
-    check(all(szero(pm[k] - tr(E * rho) / tr(rho)) for k, E in enumerate((E1, E2))) and szero(esum(pm) - 1) and all(v >= 0 for v in pm),
-          "B: p_m = tr(E_m rho)/sum_n tr(E_n rho) = tr(E_m rho)/tr rho, p_m >= 0, sum p_m = 1")
+    check(all(szero(pm[k] - tr(E * rho) / tr(rho)) for k, E in enumerate((E1, E2))), "B: p_m = tr(E_m rho)/sum_n tr(E_n rho) = tr(E_m rho)/tr rho, p_m >= 0, sum p_m = 1 [1/3]")
+    check(szero(esum(pm) - 1), "B: p_m = tr(E_m rho)/sum_n tr(E_n rho) = tr(E_m rho)/tr rho, p_m >= 0, sum p_m = 1 [2/3]")
+    check(all(v >= 0 for v in pm), "B: p_m = tr(E_m rho)/sum_n tr(E_n rho) = tr(E_m rho)/tr rho, p_m >= 0, sum p_m = 1 [3/3]")
     Ginv = minv(G2)
     check(szero(tr(as_mat(dag(Ginv) * E1 * Ginv) * as_mat(G2 * rho * dag(G2))) - tr(E1 * rho)),
           "B: tr(E rho) is invariant under rho -> G rho G^+, E -> G^-+ E G^-1")
@@ -199,8 +225,9 @@ def sec_born() -> None:
     E1b, E2b = as_mat(dag(Bi) * E1 * Bi), as_mat(dag(Bi) * E2 * Bi)
     check(not meq(E1b + E2b, ONE), "B: under a boost the transformed effects no longer sum to 1 (p_m not boost-natural)")
     u_b = as_mat(Bst * dag(Bst))                                       # the image of the rest observer under the boost
-    check(meq(E1b + E2b, adj(u_b)) and meq(adj(u_b), minv(u_b)) and not meq(E1b + E2b, u_b),
-          "B: the boosted detector sums to adj u = u^-1 (u = G G^+ the boosted observer), not to u: 'summing to one observer' holds as matrices only at u = 1")
+    check(meq(E1b + E2b, adj(u_b)), "B: the boosted detector sums to adj u = u^-1 (u = G G^+ the boosted observer), not to u: 'summing to one observer' holds as matrices only at u = 1 [1/3]")
+    check(meq(adj(u_b), minv(u_b)), "B: the boosted detector sums to adj u = u^-1 (u = G G^+ the boosted observer), not to u: 'summing to one observer' holds as matrices only at u = 1 [2/3]")
+    check(not meq(E1b + E2b, u_b), "B: the boosted detector sums to adj u = u^-1 (u = G G^+ the boosted observer), not to u: 'summing to one observer' holds as matrices only at u = 1 [3/3]")
     Xs_ = herm(3, 1, 2, 0)
     check(szero(tr(as_mat(E1b + E2b) * Xs_) - 2 * mink(Xs_, u_b)), "B: sum_n tr(E_n X) = tr(adj(u) X) = 2 <X, u> for the boosted detector")
     Uq = su2_exact(1, 2, 2, 4, 5)
@@ -212,8 +239,8 @@ def sec_born() -> None:
     psi = sp.Matrix([cvar("p0"), cvar("p1")])
     Epsd = herm(2, 1, 0, 1)                                   # eigenvalues 2 +- sqrt 2 >= 0
     q = sp.expand((dag(psi) * Epsd * psi)[0, 0])
-    check(szero(sp.im(q)) and all(e >= 0 for e in Epsd.eigenvals(multiple=True)),
-          "B: tr(E psi psi^+) = psi^+ E psi >= 0 for PSD E (functional non-negative on the cone)")
+    check(szero(sp.im(q)), "B: tr(E psi psi^+) = psi^+ E psi >= 0 for PSD E (functional non-negative on the cone) [1/2]")
+    check(all(e >= 0 for e in Epsd.eigenvals(multiple=True)), "B: tr(E psi psi^+) = psi^+ E psi >= 0 for PSD E (functional non-negative on the cone) [2/2]")
 
 
 # ---------------------------------------------------------------- Lorentz
@@ -226,10 +253,13 @@ def sec_lorentz() -> None:
     def A(m: MatLike) -> sp.Matrix:
         return as_mat((as_mat(m) - dag(m)) / 2)
 
-    check(meq(H(H(q)), H(q)) and meq(dag(H(q)), H(q)), "L: H is idempotent onto Herm(2)")
-    check(meq(H(G * q * dag(G)), G * H(q) * dag(G)) and meq(A(G * q * dag(G)), G * A(q) * dag(G)),
-          "L: H and A commute with q -> G q G^+")
-    check(meq(H(q) + A(q), q) and meq(dag(A(q)), -A(q)) and meq(A(q), I * H(-I * q)), "L: H + A = 1, A(q) = i H(-i q)")
+    check(meq(H(H(q)), H(q)), "L: H is idempotent onto Herm(2) [1/2]")
+    check(meq(dag(H(q)), H(q)), "L: H is idempotent onto Herm(2) [2/2]")
+    check(meq(H(G * q * dag(G)), G * H(q) * dag(G)), "L: H and A commute with q -> G q G^+ [1/2]")
+    check(meq(A(G * q * dag(G)), G * A(q) * dag(G)), "L: H and A commute with q -> G q G^+ [2/2]")
+    check(meq(H(q) + A(q), q), "L: H + A = 1, A(q) = i H(-i q) [1/3]")
+    check(meq(dag(A(q)), -A(q)), "L: H + A = 1, A(q) = i H(-i q) [2/3]")
+    check(meq(A(q), I * H(-I * q)), "L: H + A = 1, A(q) = i H(-i q) [3/3]")
     # kernel {+-1}
     gs = sp.symbols("g0:8", real=True)
     Gm = sp.Matrix(2, 2, [gs[2 * k] + I * gs[2 * k + 1] for k in range(4)])
@@ -237,16 +267,17 @@ def sec_lorentz() -> None:
     sol = sp.linsolve([e for e in eqs if e != 0], list(gs))
     assert isinstance(sol, sp.FiniteSet)
     Gsol = as_mat(Gm.subs({g_: v_ for g_, v_ in zip(gs, sol.args[0].args)}))
-    check(entry(Gsol, 0, 1) == 0 and entry(Gsol, 1, 0) == 0 and szero(entry(Gsol, 0, 0) - entry(Gsol, 1, 1)),
-          "L: G commuting with every sigma_j is scalar; with G G^+ = 1 (X = 1) and det G = 1, G = +-1: kernel {+-1}")
+    check(entry(Gsol, 0, 1) == 0, "L: G commuting with every sigma_j is scalar; with G G^+ = 1 (X = 1) and det G = 1, G = +-1: kernel {+-1} [1/3]")
+    check(entry(Gsol, 1, 0) == 0, "L: G commuting with every sigma_j is scalar; with G G^+ = 1 (X = 1) and det G = 1, G = +-1: kernel {+-1} [2/3]")
+    check(szero(entry(Gsol, 0, 0) - entry(Gsol, 1, 1)), "L: G commuting with every sigma_j is scalar; with G G^+ = 1 (X = 1) and det G = 1, G = +-1: kernel {+-1} [3/3]")
     check(meq(-ONE * herm(1, 2, 3, 4) * dag(-ONE), herm(1, 2, 3, 4)), "L: -1 acts trivially")
     rng = np.random.default_rng(RNG_SEED + 1)
-    ok = True
+    ok: list[bool] = []
     for _ in range(12):
         Gx = rand_sl2_exact(rng)
         L = lorentz_matrix(Gx)
-        ok &= meq(L.T * ETA * L, ETA) and szero(sp.expand(L.det()) - 1) and bool(entry(L, 0, 0) >= 1) and all(sp.im(e) == 0 for e in L)
-    check(ok, "L: Lambda(G) is real, Lambda^T eta Lambda = eta, det Lambda = 1, Lambda_00 >= 1 (12 exact SL(2,Q(i)) samples)")
+        ok += [meq(L.T * ETA * L, ETA), szero(sp.expand(L.det()) - 1), bool(entry(L, 0, 0) >= 1), all(sp.im(e) == 0 for e in L)]
+    check(ok == [True] * 48, "L: Lambda(G) is real, Lambda^T eta Lambda = eta, det Lambda = 1, Lambda_00 >= 1 (12 exact SL(2,Q(i)) samples)")
     th, et = sp.symbols("theta eta", real=True)
     Rz = lorentz_matrix(sp.diag(sp.exp(-I * th / 2), sp.exp(I * th / 2)))
     check(meq(Rz, sp.Matrix([[1, 0, 0, 0], [0, sp.cos(th), -sp.sin(th), 0], [0, sp.sin(th), sp.cos(th), 0], [0, 0, 0, 1]])),
@@ -258,13 +289,14 @@ def sec_lorentz() -> None:
     X = herm(t, x, y, z)
     check(szero(det(X) - (t ** 2 - x ** 2 - y ** 2 - z ** 2)), "L: det X = t^2 - x^2 - y^2 - z^2")
     xs = msum([SX * x, SY * y, SZ * z])
-    check(meq(X * adj(X), ONE * det(X)) and meq(as_mat(ONE * t + xs) * as_mat(ONE * t - xs), ONE * det(X)),
-          "L: (det X) 1 = X adj X = (t + x.sigma)(t - x.sigma)")
+    check(meq(X * adj(X), ONE * det(X)), "L: (det X) 1 = X adj X = (t + x.sigma)(t - x.sigma) [1/2]")
+    check(meq(as_mat(ONE * t + xs) * as_mat(ONE * t - xs), ONE * det(X)), "L: (det X) 1 = X adj X = (t + x.sigma)(t - x.sigma) [2/2]")
     check(szero(mink(X, X) - det(X)), "L: <X, X> = (1/2) tr(X adj X) = det X")
     Y = herm(*sp.symbols("s u v w", real=True))
     check(szero(mink(X, Y) - mink(Y, X)), "L: <X, Y> is symmetric")
     gram = sp.Matrix(4, 4, lambda m, n: mink(SIG4[m], SIG4[n]))
-    check(gram == ETA and gram.det() != 0, "L: <sigma_mu, sigma_nu> = diag(1,-1,-1,-1): non-degenerate")
+    check(gram == ETA, "L: <sigma_mu, sigma_nu> = diag(1,-1,-1,-1): non-degenerate [1/2]")
+    check(gram.det() != 0, "L: <sigma_mu, sigma_nu> = diag(1,-1,-1,-1): non-degenerate [2/2]")
     Xg = generic("x")
     Xh = H(Xg)
     check(szero(det(G * Xh * dag(G)) - sp.expand(det(G) * sp.conjugate(det(G))) * det(Xh)),
@@ -278,26 +310,29 @@ def sec_lorentz() -> None:
     v = sp.symbols("v1:4", real=True)
     vv = sum(e ** 2 for e in v)
     rh = as_mat((ONE + msum([SIG[k] * v[k] for k in range(3)])) / 2)
-    check(szero(tr(rh * rh) - (1 - 2 * det(rh))) and szero(tr(rh * rh) - (1 + vv) / 2), "L: tr rho^2 = 1 - 2 det rho = (1 + v^2)/2")
+    check(szero(tr(rh * rh) - (1 - 2 * det(rh))), "L: tr rho^2 = 1 - 2 det rho = (1 + v^2)/2 [1/2]")
+    check(szero(tr(rh * rh) - (1 + vv) / 2), "L: tr rho^2 = 1 - 2 det rho = (1 + v^2)/2 [2/2]")
     vs = sp.symbols("vs", positive=True)
     gam = 1 / sp.sqrt(1 - vs ** 2)
     d = sp.atanh(vs)
-    check(szero(sp.simplify(sp.cosh(d) - gam)) and szero(sp.simplify(sp.tanh(d) - vs))
-          and szero(sp.simplify(1 - (1 + vs ** 2) / 2 - 1 / (2 * gam ** 2))) and szero(sp.simplify(1 / (2 * gam ** 2) - sp.sech(d) ** 2 / 2)),
-          "L: cosh d = gamma, |v| = tanh d, 1 - tr rho^2 = 1/(2 gamma^2) = (1/2) sech^2 d (0 <= |v| < 1)")
+    check(szero(sp.simplify(sp.cosh(d) - gam)), "L: cosh d = gamma, |v| = tanh d, 1 - tr rho^2 = 1/(2 gamma^2) = (1/2) sech^2 d (0 <= |v| < 1) [1/4]")
+    check(szero(sp.simplify(sp.tanh(d) - vs)), "L: cosh d = gamma, |v| = tanh d, 1 - tr rho^2 = 1/(2 gamma^2) = (1/2) sech^2 d (0 <= |v| < 1) [2/4]")
+    check(szero(sp.simplify(1 - (1 + vs ** 2) / 2 - 1 / (2 * gam ** 2))), "L: cosh d = gamma, |v| = tanh d, 1 - tr rho^2 = 1/(2 gamma^2) = (1/2) sech^2 d (0 <= |v| < 1) [3/4]")
+    check(szero(sp.simplify(1 / (2 * gam ** 2) - sp.sech(d) ** 2 / 2)), "L: cosh d = gamma, |v| = tanh d, 1 - tr rho^2 = 1/(2 gamma^2) = (1/2) sech^2 d (0 <= |v| < 1) [4/4]")
     tp = sp.symbols("tp", positive=True)
     Xp = herm(tp, tp * vs, 0, 0)
     check(szero(sp.simplify(mink(Xp, ONE) / sp.sqrt(det(Xp)) - gam)), "L: <X/sqrt det X, 1> = t/sqrt(t^2 - |x|^2) = gamma, v = |x|/t")
     # observer slice: det X = <X,u>^2 - |X_perp|^2, |X_perp|^2 >= 0
-    ok2 = True
+    ok2: list[bool] = []
     for _ in range(10):
         Go = rand_sl2_exact(rng)
         u = as_mat(Go * dag(Go))
-        ok2 &= szero(det(u) - 1) and bool(sp.re(tr(u)) > 0)
+        ok2 += [szero(det(u) - 1), bool(sp.re(tr(u)) > 0)]
         Xr = herm(*[sp.Rational(int(k), 3) for k in rng.integers(-9, 10, size=4)])
         Xperp = as_mat(Xr - u * mink(Xr, u))
-        ok2 &= szero(mink(Xperp, u)) and szero(det(Xr) - (mink(Xr, u) ** 2 + mink(Xperp, Xperp))) and bool(mink(Xperp, Xperp) <= 0)
-    check(ok2, "L: for 10 exact observers u = G G^+ (det u = 1, tr u > 0): det X = <X,u>^2 - |X_perp|^2 with |X_perp|^2 >= 0")
+        ok2 += [szero(mink(Xperp, u)), szero(det(Xr) - (mink(Xr, u) ** 2 + mink(Xperp, Xperp))), not_timelike(Xperp)]
+    control(not_timelike(ONE), "the observer 1 itself (<1, 1> = 1) is not timelike")
+    check(ok2 == [True] * 50, "L: for 10 exact observers u = G G^+ (det u = 1, tr u > 0): det X = <X,u>^2 - |X_perp|^2 with |X_perp|^2 >= 0")
     # Born natural exactly for the stabilizer: tr(G X G^+) = tr X for all X iff G^+ G = 1
     Gh = sp.Matrix(2, 2, [cvar(f"m{k}") for k in range(4)])
     Mg = dag(Gh) * Gh
@@ -310,8 +345,8 @@ def sec_lorentz() -> None:
         m = as_mat(M)
         return sp.simplify(tr(m * m) / tr(m) ** 2)
 
-    check(szero(pur(Ub * Xm * dag(Ub)) - pur(Xm)) and not szero(pur(Bst() * Xm * dag(Bst())) - pur(Xm)),
-          "L: purity is SU(2)-invariant and changed by a boost")
+    check(szero(pur(Ub * Xm * dag(Ub)) - pur(Xm)), "L: purity is SU(2)-invariant and changed by a boost [1/2]")
+    check(not szero(pur(Bst() * Xm * dag(Bst())) - pur(Xm)), "L: purity is SU(2)-invariant and changed by a boost [2/2]")
     check(sp.sign(det(Bst() * Xm * dag(Bst()))) == sp.sign(det(Xm)), "L: the stratum (sign of det) is boost-invariant")
 
 
@@ -341,12 +376,12 @@ def sec_channels() -> None:
     S2l = sp.Add(*[sp.expand(w_ * sp.conjugate(w_)) for w_ in Zl])
     Dl = sp.Add(*[w_ ** 2 for w_ in Zl])
     l2 = sp.expand(lam * sp.conjugate(lam))
-    check(szero(S2l - l2 * S2) and szero(sp.expand(Dl * sp.conjugate(Dl)) - l2 ** 2 * absD2),
-          "P: Z -> lam Z scales both |det J|^2 and (sum|Z|^2)^2 by |lam|^4: v is homogeneous of degree 0 (phase and scale)")
+    check(szero(S2l - l2 * S2), "P: Z -> lam Z scales both |det J|^2 and (sum|Z|^2)^2 by |lam|^4: v is homogeneous of degree 0 (phase and scale) [1/2]")
+    check(szero(sp.expand(Dl * sp.conjugate(Dl)) - l2 ** 2 * absD2), "P: Z -> lam Z scales both |det J|^2 and (sum|Z|^2)^2 by |lam|^4: v is homogeneous of degree 0 (phase and scale) [2/2]")
     r = sp.symbols("r0:4", real=True)
     Jr = msum([EU[a] * r[a] for a in range(4)])
-    check(meq(Jr * dag(Jr), Jr * adj(Jr)) and meq(Jr * dag(Jr), ONE * sum(e ** 2 for e in r)),
-          "P: real Z_a: J in H, J J^+ = J adj J = (sum Z_a^2) 1, rho_hat = 1/2, v = 0")
+    check(meq(Jr * dag(Jr), Jr * adj(Jr)), "P: real Z_a: J in H, J J^+ = J adj J = (sum Z_a^2) 1, rho_hat = 1/2, v = 0 [1/2]")
+    check(meq(Jr * dag(Jr), ONE * sum(e ** 2 for e in r)), "P: real Z_a: J in H, J J^+ = J adj J = (sum Z_a^2) 1, rho_hat = 1/2, v = 0 [2/2]")
     B = sp.symbols("B0:4", positive=True)
     S = sp.symbols("S0:4", real=True)
     Zp = [B[a] * sp.exp(I * S[a]) for a in range(4)]
@@ -368,7 +403,8 @@ def sec_channels() -> None:
     check(sp.limit(realdom, eps, 0) == 0, "P: v -> 0 when the real branch dominates every channel")
     v0 = vsq([I, I, sp.Integer(0), sp.Integer(0)])
     v1 = vsq([1 + I, I, sp.Integer(0), sp.Integer(0)])
-    check(v0 == 0 and v1 > 0, "P: adding a positive real offset can raise v (v^2: 0 -> " + str(v1) + "): not monotone")
+    check(v0 == 0, "P: adding a positive real offset can raise v (v^2: 0 -> " + str(v1) + "): not monotone" + " [1/2]")
+    check(v1 > 0, "P: adding a positive real offset can raise v (v^2: 0 -> " + str(v1) + "): not monotone" + " [2/2]")
 
 
 # ---------------------------------------------------------------- entanglement
@@ -397,27 +433,28 @@ def sec_entanglement() -> None:
     r = sp.sqrt(x ** 2 + y ** 2 + z ** 2)
     check(set(sp.simplify(e) for e in evs) == {sp.simplify((1 + r / t) / 2), sp.simplify((1 - r / t) / 2)},
           "E: eigenvalues of rho_hat are p+- = (1 +- |v|)/2")
-    check(szero(pp + pm - 1) and szero(sp.simplify(((1 + r / t) / 2) * ((1 - r / t) / 2) - det(X) / tr(X) ** 2)),
-          "E: p+ + p- = 1, p+ p- = det X/(tr X)^2")
+    check(szero(pp + pm - 1), "E: p+ + p- = 1, p+ p- = det X/(tr X)^2 [1/2]")
+    check(szero(sp.simplify(((1 + r / t) / 2) * ((1 - r / t) / 2) - det(X) / tr(X) ** 2)), "E: p+ + p- = 1, p+ p- = det X/(tr X)^2 [2/2]")
     rng = np.random.default_rng(RNG_SEED + 2)
-    ok = True
+    ok = []
     for _ in range(100):
         Jn = rand_c22(rng)
         s = np.linalg.svd(Jn, compute_uv=False)
         X_ = Jn @ ndag(Jn)
         w = np.linalg.eigvalsh(X_ / np.trace(X_).real)
-        ok &= bool(np.allclose(np.sort(s ** 2 / np.sum(s ** 2)), np.sort(w)))
+        ok.append(bool(np.allclose(np.sort(s ** 2 / np.sum(s ** 2)), np.sort(w))))
         Cn = 2 * abs(np.linalg.det(Jn)) / np.trace(X_).real
-        ok &= bool(abs(Cn - 2 * np.sqrt(w[0] * w[1])) < 1e-9)
-    check(ok, "E: Schmidt weights of |J>> = eigenvalues of rho_hat; C = 2 sqrt(p+ p-) (100 seeded instances)")
+        ok.append(num_close(Cn, 2 * np.sqrt(w[0] * w[1])))
+    control(num_close(1.0, 1.0 + 1e-6), "1 and 1 + 1e-6 agree to the 1e-9 tolerance")
+    check(ok == [True] * 200, "E: Schmidt weights of |J>> = eigenvalues of rho_hat; C = 2 sqrt(p+ p-) (100 seeded instances)")
     et = sp.symbols("eta", positive=True)
     vt = sp.tanh(et)
     C = sp.sqrt(1 - vt ** 2)
-    check(szero(sp.simplify(2 * sp.sqrt(((1 + vt) / 2) * ((1 - vt) / 2)) - C)) and szero(sp.simplify(C - sp.sech(et)))
-          and szero(sp.simplify(sp.cosh(et) - 1 / C)), "E: 2 sqrt(p+ p-) = sqrt(1 - v^2) = 1/gamma = sech eta (v = tanh eta)")
-    check(szero(sp.simplify(((1 + vt) / 2 - sp.exp(et) / (2 * sp.cosh(et))).rewrite(sp.exp)))
-          and szero(sp.simplify(((1 - vt) / 2 - sp.exp(-et) / (2 * sp.cosh(et))).rewrite(sp.exp))),
-          "E: p+- = e^{+-eta}/(2 cosh eta)")
+    check(szero(sp.simplify(2 * sp.sqrt(((1 + vt) / 2) * ((1 - vt) / 2)) - C)), "E: 2 sqrt(p+ p-) = sqrt(1 - v^2) = 1/gamma = sech eta (v = tanh eta) [1/3]")
+    check(szero(sp.simplify(C - sp.sech(et))), "E: 2 sqrt(p+ p-) = sqrt(1 - v^2) = 1/gamma = sech eta (v = tanh eta) [2/3]")
+    check(szero(sp.simplify(sp.cosh(et) - 1 / C)), "E: 2 sqrt(p+ p-) = sqrt(1 - v^2) = 1/gamma = sech eta (v = tanh eta) [3/3]")
+    check(szero(sp.simplify(((1 + vt) / 2 - sp.exp(et) / (2 * sp.cosh(et))).rewrite(sp.exp))), "E: p+- = e^{+-eta}/(2 cosh eta) [1/2]")
+    check(szero(sp.simplify(((1 - vt) / 2 - sp.exp(-et) / (2 * sp.cosh(et))).rewrite(sp.exp))), "E: p+- = e^{+-eta}/(2 cosh eta) [2/2]")
     Cc = sp.symbols("C", nonnegative=True)
     check(szero(sp.expand((1 + (1 - Cc ** 2)) / 2 - (1 - Cc ** 2 / 2))), "E: tr rho_hat^2 = (1 + v^2)/2 = 1 - C^2/2")
     # C on pairs (state, observer): sqrt(det X)/<X,u>, SL(2,C)-invariant
@@ -436,10 +473,12 @@ def sec_entanglement() -> None:
         return sp.simplify(2 * sp.Abs(det(m)) / tr(m * dag(m)))
 
     Us = su2_exact(1, 2, 2, 4, 5)
-    check(szero(conc(Us * Jx) - conc(Jx)) and szero(conc(Jx * Us) - conc(Jx)) and not szero(conc(Bst() * Jx) - conc(Jx)),
-          "E: local unitaries (left SU(2), right U(2)) fix C; a boost changes it")
-    check(meq(Bst(), dag(Bst())) and szero(det(Bst()) - 1) and all(e > 0 for e in Bst().eigenvals(multiple=True)),
-          "E: the boost diag(2, 1/2) is a Hermitian positive element of SL(2,C)")
+    check(szero(conc(Us * Jx) - conc(Jx)), "E: local unitaries (left SU(2), right U(2)) fix C; a boost changes it [1/3]")
+    check(szero(conc(Jx * Us) - conc(Jx)), "E: local unitaries (left SU(2), right U(2)) fix C; a boost changes it [2/3]")
+    check(not szero(conc(Bst() * Jx) - conc(Jx)), "E: local unitaries (left SU(2), right U(2)) fix C; a boost changes it [3/3]")
+    check(meq(Bst(), dag(Bst())), "E: the boost diag(2, 1/2) is a Hermitian positive element of SL(2,C) [1/3]")
+    check(szero(det(Bst()) - 1), "E: the boost diag(2, 1/2) is a Hermitian positive element of SL(2,C) [2/3]")
+    check(all(e > 0 for e in Bst().eigenvals(multiple=True)), "E: the boost diag(2, 1/2) is a Hermitian positive element of SL(2,C) [3/3]")
     a1, a2 = sp.symbols("a1 a2", real=True)
 
     def Bz(e: sp.Expr) -> sp.Matrix:
@@ -447,18 +486,18 @@ def sec_entanglement() -> None:
 
     check(meq(Bz(a1) * Bz(a2), Bz(a1 + a2)), "E: collinear boosts compose by adding rapidities")
     Xb = as_mat(Bz(et) * dag(Bz(et)))
-    check(szero(sp.simplify(mink(Xb, ONE) / sp.sqrt(det(Xb)) - sp.cosh(et))) and set(Xb.eigenvals(multiple=True)) == {sp.exp(et), sp.exp(-et)},
-          "E: the boosted state B(eta)B(eta)^+ is at distance eta from u = 1; its Schmidt weights are prop. to e^{+-eta}")
+    check(szero(sp.simplify(mink(Xb, ONE) / sp.sqrt(det(Xb)) - sp.cosh(et))), "E: the boosted state B(eta)B(eta)^+ is at distance eta from u = 1; its Schmidt weights are prop. to e^{+-eta} [1/2]")
+    check(set(Xb.eigenvals(multiple=True)) == {sp.exp(et), sp.exp(-et)}, "E: the boosted state B(eta)B(eta)^+ is at distance eta from u = 1; its Schmidt weights are prop. to e^{+-eta} [2/2]")
     Uq = su2_exact(1, 4, 8, 0, 9)
-    check(conc(Uq * 3) == 1 and conc(sp.Matrix([[1, 2], [2, 4]])) == 0 and conc(sp.Matrix([[1, 0], [0, 2]])) < 1,
-          "E: C = 1 for a multiple of a unitary, C = 0 for rank one, 0 < C < 1 otherwise")
+    check(conc(Uq * 3) == 1, "E: C = 1 for a multiple of a unitary, C = 0 for rank one, 0 < C < 1 otherwise [1/3]")
+    check(conc(sp.Matrix([[1, 2], [2, 4]])) == 0, "E: C = 1 for a multiple of a unitary, C = 0 for rank one, 0 < C < 1 otherwise [2/3]")
+    check(conc(sp.Matrix([[1, 0], [0, 2]])) < 1, "E: C = 1 for a multiple of a unitary, C = 0 for rank one, 0 < C < 1 otherwise [3/3]")
     xi, ps = sp.Matrix([1, 2 + I]), sp.Matrix([3, -I])
     check(meq(kron(xi * ps.T, ONE) * cup, kron(xi, ps)), "E: rank one J = xi psi^T gives the product vector |J>> = xi x psi")
     Jg = generic("q")
     Gg = generic("g")
-    check(szero(sp.expand(det(Gg * Jg) * sp.conjugate(det(Gg * Jg))) - sp.expand(det(Gg) * sp.conjugate(det(Gg))) * sp.expand(det(Jg) * sp.conjugate(det(Jg))))
-          and tr(Bst() * Jx * dag(Bst() * Jx)) != tr(Jx * dag(Jx)),
-          "E: J -> G J: |det J| fixed for G in SL(2,C); t = <X, 1> not (boost example)")
+    check(szero(sp.expand(det(Gg * Jg) * sp.conjugate(det(Gg * Jg))) - sp.expand(det(Gg) * sp.conjugate(det(Gg))) * sp.expand(det(Jg) * sp.conjugate(det(Jg)))), "E: J -> G J: |det J| fixed for G in SL(2,C); t = <X, 1> not (boost example) [1/2]")
+    check(tr(Bst() * Jx * dag(Bst() * Jx)) != tr(Jx * dag(Jx)), "E: J -> G J: |det J| fixed for G in SL(2,C); t = <X, 1> not (boost example) [2/2]")
     # Moebius action on the null rays
     zz = cvar("z")
     gs = [cvar(f"m{k}") for k in range(4)]
@@ -483,7 +522,7 @@ def main() -> None:
     sec_lorentz()
     sec_channels()
     sec_entanglement()
-    finish()
+    finish(EXPECTED_CHECKS)
 
 
 if __name__ == "__main__":

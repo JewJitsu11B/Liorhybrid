@@ -35,6 +35,8 @@ import sympy as sp
 from fts_common import (EPS, EU, I, ONE, SIG, SIG4, SX, SY, SZ, MatLike, adj, as_mat, check, control, cvar, dag, det,
                         entry, esum, finish, generic, herm, kron, meq, mink, minv, msum, mzero, rand_sl2_exact, szero, tr)
 
+EXPECTED_CHECKS: int = 123   # checks before finish()'s count check, its three self-tests included
+
 RNG_SEED: int = 31415
 
 GL_BASIS: list[sp.Matrix] = [sp.Matrix(2, 2, [1 if k == m else 0 for k in range(4)]) for m in range(4)]
@@ -86,29 +88,30 @@ def sec_killing() -> None:
     y = sp.symbols("y0:4", real=True)
     Ay = as_mat(ONE * (I * y[0]) + msum([EU[j] * y[j] for j in (1, 2, 3)]))
     sp_ = [I * ONE] + [as_mat(EU[j]) for j in (1, 2, 3)]
-    check(meq(dag(Aq), -Aq)
-          and sp.Matrix([[c for x_ in B for c in (sp.re(x_), sp.im(x_))] for B in sp_]).rank() == 4,
-          "K: A(q) is anti-Hermitian; iHerm(2) = span_R{i1, e1, e2, e3} (rank 4) = u(1) + su(2)")
-    check(meq(Ay * adj(Ay), ONE * det(Ay)) and szero(det(Ay) - (-y[0] ** 2 + y[1] ** 2 + y[2] ** 2 + y[3] ** 2)),
-          "K: (det A) 1 = A adj A, det A = -(y0)^2 + |y|^2 (signature (-,+,+,+))")
+    check(meq(dag(Aq), -Aq), "K: A(q) is anti-Hermitian; iHerm(2) = span_R{i1, e1, e2, e3} (rank 4) = u(1) + su(2) [1/2]")
+    check(sp.Matrix([[c for x_ in B for c in (sp.re(x_), sp.im(x_))] for B in sp_]).rank() == 4, "K: A(q) is anti-Hermitian; iHerm(2) = span_R{i1, e1, e2, e3} (rank 4) = u(1) + su(2) [2/2]")
+    check(meq(Ay * adj(Ay), ONE * det(Ay)), "K: (det A) 1 = A adj A, det A = -(y0)^2 + |y|^2 (signature (-,+,+,+)) [1/2]")
+    check(szero(det(Ay) - (-y[0] ** 2 + y[1] ** 2 + y[2] ** 2 + y[3] ** 2)), "K: (det A) 1 = A adj A, det A = -(y0)^2 + |y|^2 (signature (-,+,+,+)) [2/2]")
     X = herm(*sp.symbols("t x1 x2 x3", real=True))
     check(szero(det(I * X) + det(X)), "K: det(iX) = -det X")
     A, B = generic("a"), generic("b")
     Ap = as_mat(A - ONE * (tr(A) / 2))
     Bp = as_mat(B - ONE * (tr(B) / 2))
     kab = kappa_c(A, B)
-    check(szero(kab - 4 * tr(Ap * Bp)) and szero(kab - (4 * tr(A * B) - 2 * tr(A) * tr(B))),
-          "K: tr(ad_A ad_B) = 4 tr(A'B') = 4 tr(AB) - 2 tr A tr B on gl(2,C)")
+    check(szero(kab - 4 * tr(Ap * Bp)), "K: tr(ad_A ad_B) = 4 tr(A'B') = 4 tr(AB) - 2 tr A tr B on gl(2,C) [1/2]")
+    check(szero(kab - (4 * tr(A * B) - 2 * tr(A) * tr(B))), "K: tr(ad_A ad_B) = 4 tr(A'B') = 4 tr(AB) - 2 tr A tr B on gl(2,C) [2/2]")
     control(szero(kab - 4 * tr(A * B)), "kappa = 4 tr(AB) on all of gl(2) (the trace term matters off sl(2))")
     rng = np.random.default_rng(RNG_SEED)
     g = rand_sl2_exact(rng)
     gi = minv(g)
     check(szero(kappa_c(g * A * gi, g * B * gi) - kab), "K: kappa is Ad-invariant")
-    check(szero(kappa_c(ONE, B)) and szero(kappa_c(I * ONE, B)), "K: the centre (i1) is in the kernel of kappa")
+    check(szero(kappa_c(ONE, B)), "K: the centre (i1) is in the kernel of kappa [1/2]")
+    check(szero(kappa_c(I * ONE, B)), "K: the centre (i1) is in the kernel of kappa [2/2]")
     A0 = as_mat(Ay.subs(y[0], 0))
     yy = y[1] ** 2 + y[2] ** 2 + y[3] ** 2
-    check(szero(det(A0) - yy) and szero(-tr(A0 * A0) / 2 - yy) and szero(-kappa_c(A0, A0) / 8 - yy),
-          "K: det A = |y|^2 = -(1/2) tr A^2 = -(1/8) kappa(A,A) on su(2) (y0 = 0)")
+    check(szero(det(A0) - yy), "K: det A = |y|^2 = -(1/2) tr A^2 = -(1/8) kappa(A,A) on su(2) (y0 = 0) [1/3]")
+    check(szero(-tr(A0 * A0) / 2 - yy), "K: det A = |y|^2 = -(1/2) tr A^2 = -(1/8) kappa(A,A) on su(2) (y0 = 0) [2/3]")
+    check(szero(-kappa_c(A0, A0) / 8 - yy), "K: det A = |y|^2 = -(1/2) tr A^2 = -(1/8) kappa(A,A) on su(2) (y0 = 0) [3/3]")
     gram_su2 = sp.Matrix(3, 3, lambda r, c: kappa_c(EU[r + 1], EU[c + 1]))
     check(gram_su2 == -8 * sp.eye(3), "K: kappa = 4 tr(AB) on su(2) has Gram -8 I: negative definite")
     # invariant symmetric bilinear forms on su(2) (adjoint) and SU(2)-invariant quadratics on Herm = 1 + 3
@@ -119,6 +122,10 @@ def sec_killing() -> None:
         cols = [[sp.expand(-(EU[k] * (EU[j] * EU[i] - EU[i] * EU[j])).trace() / 2) for k in (1, 2, 3)] for i in (1, 2, 3)]
         return sp.Matrix(3, 3, lambda r, c: cols[c][r])
 
+    check(Bm == Bm.T, "K: the bilinear-form ansatz is symmetric")
+    check(Bm.free_symbols == set(bs), "K: the ansatz is the general symmetric 3x3 form (6 free coefficients)")
+    check({j: ad3(j) == sp.Matrix(3, 3, lambda r, c: 2 * sp.LeviCivita(j, c + 1, r + 1)) for j in (1, 2, 3)} == {1: True, 2: True, 3: True},
+          "K: ad(e_j) e_c = [e_j, e_c] = 2 eps_jcr e_r (the adjoint matrices)")
     eqs = [e for j in (1, 2, 3) for e in (ad3(j).T * Bm + Bm * ad3(j))]
     sol = sp.linsolve(eqs, list(bs))
     assert isinstance(sol, sp.FiniteSet)
@@ -132,6 +139,8 @@ def sec_killing() -> None:
         cols = [[sp.expand((S2 * (xi * S1 - S1 * xi)).trace() / 2) for S2 in SIG4] for S1 in SIG4]
         return sp.Matrix(4, 4, lambda r, c: cols[c][r])
 
+    check(C4 == C4.T, "K: the quadratic-form ansatz on Herm(2) is symmetric")
+    check(C4.free_symbols == set(cs), "K: the ansatz is the general symmetric 4x4 form (10 free coefficients)")
     eqs4 = [e for j in (1, 2, 3) for e in (act4(j).T * C4 + C4 * act4(j))]
     sol4 = sp.linsolve(eqs4, list(cs))
     assert isinstance(sol4, sp.FiniteSet)
@@ -172,7 +181,8 @@ def sec_wedge() -> None:
     kr = sp.expand(8 * sp.re(tr(W * W)))
     check(szero(lhs - kr / 4), "W: -det h = (1/4) kappa_R(A,A) with the real Killing form 8 Re tr(A^2)")
     kc = sp.expand(4 * tr(W * W))
-    check(szero(sp.im(kc)) and szero(lhs - kc / 2), "W: on wedges kappa_C(A,A) = 4 tr A^2 is real and -det h = (1/2) kappa_C(A,A)")
+    check(szero(sp.im(kc)), "W: on wedges kappa_C(A,A) = 4 tr A^2 is real and -det h = (1/2) kappa_C(A,A) [1/2]")
+    check(szero(lhs - kc / 2), "W: on wedges kappa_C(A,A) = 4 tr A^2 is real and -det h = (1/2) kappa_C(A,A) [2/2]")
     control(szero(lhs - kc / 4), "-det h = (1/4) kappa_C(A,A) with the complex Killing form kappa = 4 tr of the previous display")
     cases = [(ONE, SX, "timelike"), (as_mat(ONE + SX), SY, "null"), (SX, SY, "spacelike")]
     sg = [sp.sign(-gram_det(a, b)) for a, b, _ in cases]
@@ -187,11 +197,12 @@ def sec_threeway() -> None:
     X = herm(t, x1, x2, x3)
     k = kappa_c(I * X, I * X)
     check(szero(det(X) - (tr(X) ** 2 / 4 + k / 8)), "T: det X = (1/4)(tr X)^2 + (1/8) kappa(iX, iX)")
-    check(szero((x1 ** 2 + x2 ** 2 + x3 ** 2) - (tr(X) ** 2 / 4 - det(X))) and szero((x1 ** 2 + x2 ** 2 + x3 ** 2) + k / 8),
-          "T: |x|^2 = (1/4)(tr X)^2 - det X = -(1/8) kappa(iX, iX)")
+    check(szero((x1 ** 2 + x2 ** 2 + x3 ** 2) - (tr(X) ** 2 / 4 - det(X))), "T: |x|^2 = (1/4)(tr X)^2 - det X = -(1/8) kappa(iX, iX) [1/2]")
+    check(szero((x1 ** 2 + x2 ** 2 + x3 ** 2) + k / 8), "T: |x|^2 = (1/4)(tr X)^2 - det X = -(1/8) kappa(iX, iX) [2/2]")
     control(szero(det(X) - (tr(X) ** 2 / 4 - k / 8)), "det X = Born^2 - (1/8) kappa (wrong sign)")
     Xn = herm(1, sp.Rational(3, 5), 0, sp.Rational(4, 5))
-    check(szero(det(Xn)) and szero(-kappa_c(I * Xn, I * Xn) / 8 - tr(Xn) ** 2 / 4), "T: at rank one (det X = 0) Killing = Born^2")
+    check(szero(det(Xn)), "T: at rank one (det X = 0) Killing = Born^2 [1/2]")
+    check(szero(-kappa_c(I * Xn, I * Xn) / 8 - tr(Xn) ** 2 / 4), "T: at rank one (det X = 0) Killing = Born^2 [2/2]")
 
 
 def sec_gauge() -> None:
@@ -205,8 +216,9 @@ def sec_gauge() -> None:
     sol = sp.linsolve([e for e in eqs if e != 0], list(ms))
     assert isinstance(sol, sp.FiniteSet)
     Msol = as_mat(M.subs({a: b for a, b in zip(ms, sol.args[0].args)}))
-    check(entry(Msol, 0, 1) == 0 and entry(Msol, 1, 0) == 0 and szero(entry(Msol, 0, 0) - entry(Msol, 1, 1)),
-          "G: the centre of M2(C) is C 1; in U(2) it is U(1) generated by i1")
+    check(entry(Msol, 0, 1) == 0, "G: the centre of M2(C) is C 1; in U(2) it is U(1) generated by i1 [1/3]")
+    check(entry(Msol, 1, 0) == 0, "G: the centre of M2(C) is C 1; in U(2) it is U(1) generated by i1 [2/3]")
+    check(szero(entry(Msol, 0, 0) - entry(Msol, 1, 1)), "G: the centre of M2(C) is C 1; in U(2) it is U(1) generated by i1 [3/3]")
     check(mzero(ad_matrix(I * ONE)), "G: ad_{i1} = 0, so i1 is in the kernel of kappa o ad")
     s = sp.symbols("s", real=True)
     f = [sp.Function(f"J{k}")(s) for k in range(4)]
@@ -262,8 +274,8 @@ def sec_gauge() -> None:
     check(szero(tr(dot_sig(n) * dot_sig(xv) * dot_sig(dx)) - 2 * I * sp.expand(n.dot(xv.cross(dx)))),
           "G: tr(N X dX) = 2 i n.(x x dx)")
     e3 = sp.Matrix([0, 0, 1])
-    check(szero(sp.expand(e3.dot(xv.cross(dx))) - (entry(xv, 0, 0) * entry(dx, 1, 0) - entry(xv, 1, 0) * entry(dx, 0, 0))) and szero(sp.expand(e3.cross(xv).dot(e3.cross(xv))) - entry(xv, 0, 0) ** 2 - entry(xv, 1, 0) ** 2),
-          "G: for n = e3 the numerator is x dy - y dx and |n x x|^2 = x^2 + y^2")
+    check(szero(sp.expand(e3.dot(xv.cross(dx))) - (entry(xv, 0, 0) * entry(dx, 1, 0) - entry(xv, 1, 0) * entry(dx, 0, 0))), "G: for n = e3 the numerator is x dy - y dx and |n x x|^2 = x^2 + y^2 [1/2]")
+    check(szero(sp.expand(e3.cross(xv).dot(e3.cross(xv))) - entry(xv, 0, 0) ** 2 - entry(xv, 1, 0) ** 2), "G: for n = e3 the numerator is x dy - y dx and |n x x|^2 = x^2 + y^2 [2/2]")
     Phi = sp.symbols("Phi", real=True)
     ax_, ay_ = -Phi / (2 * sp.pi) * yy / (xx ** 2 + yy ** 2), Phi / (2 * sp.pi) * xx / (xx ** 2 + yy ** 2)
     check(szero(sp.simplify(sp.diff(ay_, xx) - sp.diff(ax_, yy))), "G: dA = 0 off the axis")
@@ -271,7 +283,7 @@ def sec_gauge() -> None:
     for m_ in (1, 2, -1, 3):
         val = lint(2 * sp.cos(m_ * tt), 2 * sp.sin(m_ * tt), 0, 2 * sp.pi, tt, ax_, ay_)
         check(szero(val - m_ * Phi), f"G: the {m_}-turn circle gives oint A = {m_} Phi")
-    a_, b_ = sp.Integer(3), sp.Integer(1)
+    a_, b_ = sp.Integer(3), sp.Integer(2)                              # b != 1, so powers of b are seen
     integrand = sp.simplify((a_ * b_) / (a_ ** 2 * sp.cos(tt) ** 2 + b_ ** 2 * sp.sin(tt) ** 2))
     px, py = a_ * sp.cos(tt), b_ * sp.sin(tt)
     pull = (ax_.subs({xx: px, yy: py}) * sp.diff(px, tt) + ay_.subs({xx: px, yy: py}) * sp.diff(py, tt)) * 2 * sp.pi / Phi
@@ -281,9 +293,8 @@ def sec_gauge() -> None:
     check(szero(sp.simplify(4 * quarter * Phi / (2 * sp.pi)) - Phi), "G: the ellipse (3 cos t, sin t) gives oint A = Phi")
     # e^{i Phi} = 1 iff cos Phi = 1 (then sin Phi = 0); sympy's solveset of exp(i Phi) - 1 over the reals returns only {0}
     sols = sp.solveset(sp.cos(Phi) - 1, Phi, sp.S.Reals)
-    check(all(sols.contains(2 * sp.pi * k) == sp.true for k in range(-3, 4))
-          and all(sols.contains(v) == sp.false for v in (sp.pi, sp.Integer(1), 3 * sp.pi, sp.pi / 2)),
-          "G: e^{i Phi} = 1 iff Phi in 2 pi Z")
+    check(all(sols.contains(2 * sp.pi * k) == sp.true for k in range(-3, 4)), "G: e^{i Phi} = 1 iff Phi in 2 pi Z [1/2]")
+    check(all(sols.contains(v) == sp.false for v in (sp.pi, sp.Integer(1), 3 * sp.pi, sp.pi / 2)), "G: e^{i Phi} = 1 iff Phi in 2 pi Z [2/2]")
     mm, nn = sp.symbols("mm nn", integer=True)
     check(szero(sp.exp(I * (mm + nn) * Phi) - sp.exp(I * mm * Phi) * sp.exp(I * nn * Phi)), "G: chi_Phi(m) = e^{i m Phi} is a homomorphism Z -> U(1)")
     # equal carriers
@@ -314,7 +325,8 @@ def sec_bell() -> None:
     e0, e1 = sp.Matrix([1, 0]), sp.Matrix([0, 1])
     rho = as_mat(msum([kron(EU[a], EU[a]) for a in range(4)], 4) / 4)
     eps_v = kron(e0, e1) - kron(e1, e0)
-    check(meq(rho, eps_v * dag(eps_v) / 2) and szero(tr(rho) - 1), "C: rho = (1/4)(1 x 1 + sum e_j x e_j) = the singlet |eps><eps|/2, trace 1")
+    check(meq(rho, eps_v * dag(eps_v) / 2), "C: rho = (1/4)(1 x 1 + sum e_j x e_j) = the singlet |eps><eps|/2, trace 1 [1/2]")
+    check(szero(tr(rho) - 1), "C: rho = (1/4)(1 x 1 + sum e_j x e_j) = the singlet |eps><eps|/2, trace 1 [2/2]")
     check(meq(eps_v * dag(eps_v) * 2, msum([kron(EU[a], EU[a]) for a in range(4)], 4)), "C: 2 |eps><eps| = sum_a e_a x e_a")
     a = sp.Matrix(sp.symbols("a1:4", real=True))
     b = sp.Matrix(sp.symbols("b1:4", real=True))
@@ -324,7 +336,8 @@ def sec_bell() -> None:
 
     Eab = tr(kron(ds(a), ds(b)) * rho)
     check(szero(Eab + a.dot(b)), "C: E(a,b) = tr((a.sigma x b.sigma) rho) = -a.b")
-    check(szero(tr(kron(ds(a), ONE) * rho)) and szero(tr(kron(ONE, ds(b)) * rho)), "C: each marginal is a fair coin (zero mean)")
+    check(szero(tr(kron(ds(a), ONE) * rho)), "C: each marginal is a fair coin (zero mean) [1/2]")
+    check(szero(tr(kron(ONE, ds(b)) * rho)), "C: each marginal is a fair coin (zero mean) [2/2]")
     G = generic("g")
     check(meq(G * EPS * G.T, EPS * det(G)), "C: G eps G^T = (det G) eps, = eps on SL(2,C)")
     bs = [cvar(f"be{k}") for k in range(4)]
@@ -335,15 +348,15 @@ def sec_bell() -> None:
     sol = sp.linsolve([e for e in eqs if e != 0], rv)
     assert isinstance(sol, sp.FiniteSet)
     Bsol = as_mat(Bm.subs({r: v for r, v in zip(rv, sol.args[0].args)}))
-    check(entry(Bsol, 0, 0) == 0 and entry(Bsol, 1, 1) == 0 and szero(entry(Bsol, 0, 1) + entry(Bsol, 1, 0)),
-          "C: the SL(2,C)-invariant bilinear forms on C^2 are the multiples of eps (complex dimension 1)")
+    check(entry(Bsol, 0, 0) == 0, "C: the SL(2,C)-invariant bilinear forms on C^2 are the multiples of eps (complex dimension 1) [1/3]")
+    check(entry(Bsol, 1, 1) == 0, "C: the SL(2,C)-invariant bilinear forms on C^2 are the multiples of eps (complex dimension 1) [2/3]")
+    check(szero(entry(Bsol, 0, 1) + entry(Bsol, 1, 0)), "C: the SL(2,C)-invariant bilinear forms on C^2 are the multiples of eps (complex dimension 1) [3/3]")
     vals = {A0 * (B0 - B1) + A1 * (B0 + B1) for A0, A1, B0, B1 in itertools.product((1, -1), repeat=4)}
     check(vals == {2, -2}, "C: every deterministic +-1 answer sheet gives S = A(B - B') + A'(B + B') = +-2, so |S| <= 2 for mixtures")
     cth = sp.symbols("c", real=True)
     f2 = sp.expand((sp.sqrt(2 - 2 * cth) + sp.sqrt(2 + 2 * cth)) ** 2)
-    check(szero(f2 - (4 + 2 * sp.sqrt(2 - 2 * cth) * sp.sqrt(2 + 2 * cth))) and
-          szero(sp.expand((2 - 2 * cth) * (2 + 2 * cth)) - (4 - 4 * cth ** 2)),
-          "C: (|b - b'| + |b + b'|)^2 = 4 + 2 sqrt(4 - 4 c^2) <= 8 for unit b, b' with c = b.b'")
+    check(szero(f2 - (4 + 2 * sp.sqrt(2 - 2 * cth) * sp.sqrt(2 + 2 * cth))), "C: (|b - b'| + |b + b'|)^2 = 4 + 2 sqrt(4 - 4 c^2) <= 8 for unit b, b' with c = b.b' [1/2]")
+    check(szero(sp.expand((2 - 2 * cth) * (2 + 2 * cth)) - (4 - 4 * cth ** 2)), "C: (|b - b'| + |b + b'|)^2 = 4 + 2 sqrt(4 - 4 c^2) <= 8 for unit b, b' with c = b.b' [2/2]")
     sol_c = sp.solve(sp.Eq(4 + 2 * sp.sqrt(4 - 4 * cth ** 2), 8), cth)
     check(sol_c == [0], "C: the bound 2 sqrt 2 is attained iff b . b' = 0 (sharp)")
     bb, bp = sp.Matrix([1, 0, 0]), sp.Matrix([0, 1, 0])
@@ -353,7 +366,9 @@ def sec_bell() -> None:
         return sp.expand(-u.dot(v))
 
     S = Ecor(av, bb) - Ecor(av, bp) + Ecor(ap, bb) + Ecor(ap, bp)
-    check(szero(S - 2 * sp.sqrt(2)) and szero(av.dot(av) - 1) and szero(ap.dot(ap) - 1), "C: S = 2 sqrt 2 at b = e1, b' = e2, a = (b' - b)/sqrt 2, a' = -(b + b')/sqrt 2")
+    check(szero(S - 2 * sp.sqrt(2)), "C: S = 2 sqrt 2 at b = e1, b' = e2, a = (b' - b)/sqrt 2, a' = -(b + b')/sqrt 2 [1/3]")
+    check(szero(av.dot(av) - 1), "C: S = 2 sqrt 2 at b = e1, b' = e2, a = (b' - b)/sqrt 2, a' = -(b + b')/sqrt 2 [2/3]")
+    check(szero(ap.dot(ap) - 1), "C: S = 2 sqrt 2 at b = e1, b' = e2, a = (b' - b)/sqrt 2, a' = -(b + b')/sqrt 2 [3/3]")
     S_from_rho = (tr(kron(ds(av), ds(bb)) * rho) - tr(kron(ds(av), ds(bp)) * rho) + tr(kron(ds(ap), ds(bb)) * rho)
                   + tr(kron(ds(ap), ds(bp)) * rho))
     check(szero(sp.simplify(S_from_rho - 2 * sp.sqrt(2))), "C: the same S computed from the joint closure rho is 2 sqrt 2")
@@ -374,7 +389,9 @@ def sec_uniqueness() -> None:
     R = msum([SIG[k] * entry(n, k, 0) for k in range(3)])
     nn = sp.expand(n.dot(n))
     R2 = as_mat(R * R)
-    check(meq(R2, ONE * nn) and meq(dag(R), R) and szero(tr(R)), "U: R_n^+ = R_n, R_n^2 = |n|^2 1 (= 1 for unit n), tr R_n = 0")
+    check(meq(R2, ONE * nn), "U: R_n^+ = R_n, R_n^2 = |n|^2 1 (= 1 for unit n), tr R_n = 0 [1/3]")
+    check(meq(dag(R), R), "U: R_n^+ = R_n, R_n^2 = |n|^2 1 (= 1 for unit n), tr R_n = 0 [2/3]")
+    check(szero(tr(R)), "U: R_n^+ = R_n, R_n^2 = |n|^2 1 (= 1 for unit n), tr R_n = 0 [3/3]")
     lam = p + I * q
     Jl = as_mat(ONE + R * lam)
     lhs = as_mat(Jl * dag(Jl))
@@ -387,8 +404,10 @@ def sec_uniqueness() -> None:
     for sgn in (1, -1):
         Pm = as_mat((ONE + R * sgn) / 2).subs(list(zip(nsyms, [sp.Rational(3, 5), sp.Integer(0), sp.Rational(4, 5)])))
         Pm = as_mat(Pm)
-        check(meq(Pm * Pm, Pm) and meq(dag(Pm), Pm) and szero(det(Pm)) and szero(tr(Pm) - 1),
-              f"U: J/2 = (1 {'+' if sgn > 0 else '-'} R_n)/2 is a rank-one dagger idempotent (a point of the boundary)")
+        check(meq(Pm * Pm, Pm), f"U: J/2 = (1 {'+' if sgn > 0 else '-'} R_n)/2 is a rank-one dagger idempotent (a point of the boundary) [1/4]")
+        check(meq(dag(Pm), Pm), f"U: J/2 = (1 {'+' if sgn > 0 else '-'} R_n)/2 is a rank-one dagger idempotent (a point of the boundary) [2/4]")
+        check(szero(det(Pm)), f"U: J/2 = (1 {'+' if sgn > 0 else '-'} R_n)/2 is a rank-one dagger idempotent (a point of the boundary) [3/4]")
+        check(szero(tr(Pm) - 1), f"U: J/2 = (1 {'+' if sgn > 0 else '-'} R_n)/2 is a rank-one dagger idempotent (a point of the boundary) [4/4]")
 
 
 def sec_necessity() -> None:
@@ -422,16 +441,18 @@ def sec_necessity() -> None:
           "N: Beta integral, hence I^alpha I^beta = I^(alpha + beta) on the Riemann-Liouville kernels")
     check(szero(s ** (-al) * s ** (-be) - s ** (-(al + be))), "N: on characters: s^-alpha s^-beta = s^-(alpha + beta)")
     rng = np.random.default_rng(RNG_SEED + 2)
-    ok = True
+    ok: list[bool] = []
     for _ in range(10):
         g = rand_sl2_exact(rng)
         Xp = herm(-5, 1, 2, -3)                                  # past cone: det > 0, tr < 0
         Y = as_mat(g * Xp * dag(g))
-        ok &= bool(det(Y) >= 0 and sp.re(tr(Y)) <= 0)
-    check(ok and bool(det(herm(-5, 1, 2, -3)) > 0), "N: the past cone det X >= 0, tr X <= 0 is preserved by SL(2,C) (10 exact samples)")
+        ok += [bool(det(Y) >= 0), bool(sp.re(tr(Y)) <= 0)]
+    check(ok == [True] * 20, "N: the past cone det X >= 0, tr X <= 0 is preserved by SL(2,C) (10 exact samples) [1/2]")
+    check(bool(det(herm(-5, 1, 2, -3)) > 0), "N: the past cone det X >= 0, tr X <= 0 is preserved by SL(2,C) (10 exact samples) [2/2]")
     lam_ = sp.Rational(5, 2)
     Xf = herm(3, 1, 1, 1)
-    check(det(Xf * lam_) == lam_ ** 2 * det(Xf) and tr(Xf * lam_) == lam_ * tr(Xf), "N: dilations by lam > 0 preserve the cone and its time direction")
+    check(det(Xf * lam_) == lam_ ** 2 * det(Xf), "N: dilations by lam > 0 preserve the cone and its time direction [1/2]")
+    check(tr(Xf * lam_) == lam_ * tr(Xf), "N: dilations by lam > 0 preserve the cone and its time direction [2/2]")
     # Schur: commutants
     cs = sp.symbols("k0:9", real=True)
     Km = sp.Matrix(3, 3, cs)
@@ -440,6 +461,8 @@ def sec_necessity() -> None:
         cols = [[sp.expand(-(EU[k] * (EU[j] * EU[i] - EU[i] * EU[j])).trace() / 2) for k in (1, 2, 3)] for i in (1, 2, 3)]
         return sp.Matrix(3, 3, lambda r, c: cols[c][r])
 
+    check({j: ad3(j) == sp.Matrix(3, 3, lambda r, c: 2 * sp.LeviCivita(j, c + 1, r + 1)) for j in (1, 2, 3)} == {1: True, 2: True, 3: True},
+          "N: ad(e_j) e_c = 2 eps_jcr e_r (the adjoint matrices used for Schur)")
     sol = sp.linsolve([e for j in (1, 2, 3) for e in (ad3(j) * Km - Km * ad3(j))], list(cs))
     assert isinstance(sol, sp.FiniteSet)
     check(len(set().union(*[sp.sympify(v).free_symbols for v in sol.args[0].args])) == 1, "N: End_{su(2)}(3) = R (Schur)")
@@ -462,8 +485,8 @@ def sec_necessity() -> None:
     fs = sorted(set().union(*[sp.sympify(v).free_symbols for v in vec]), key=str)
     Qs = as_mat(Q.subs({k: v for k, v in zip(ks, vec)}))
     Jm = left_real(I * ONE)
-    check(len(fs) == 2 and meq(Qs, sp.eye(4) * Qs[0, 0] + Jm * Qs[1, 0]),
-          "N: End_{SL(2,C)} of the spinor (1/2,0) as a real rep = R 1 + R i = C, a division algebra (Schur)")
+    check(len(fs) == 2, "N: End_{SL(2,C)} of the spinor (1/2,0) as a real rep = R 1 + R i = C, a division algebra (Schur) [1/2]")
+    check(meq(Qs, sp.eye(4) * Qs[0, 0] + Jm * Qs[1, 0]), "N: End_{SL(2,C)} of the spinor (1/2,0) as a real rep = R 1 + R i = C, a division algebra (Schur) [2/2]")
 
 
 def main() -> None:
@@ -474,7 +497,7 @@ def main() -> None:
     sec_bell()
     sec_uniqueness()
     sec_necessity()
-    finish()
+    finish(EXPECTED_CHECKS)
 
 
 if __name__ == "__main__":

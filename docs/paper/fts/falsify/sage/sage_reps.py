@@ -25,7 +25,7 @@ from sage.all import QQ, WeylCharacterRing, libgap, matrix  # pyright: ignore[re
 
 from sgcommon import I_, SageObj, Tally, dag, mat, one2, pauli, re_, realify
 
-T = Tally()
+T = Tally(49)   # pinned: checks before finish()'s count check, its self-test included
 SIG: list[SageObj] = pauli()
 E: list[SageObj] = [-I_ * s for s in SIG]
 SL_BASIS: list[SageObj] = E + SIG
@@ -136,7 +136,8 @@ def motivation_blocks() -> None:
             bmu[mu][p, q] = hc[mu]
     from sage.all import vector  # pyright: ignore[reportMissingImports]  # sage ships no stubs
     cvec = vector(QQ, sym_coords(bmu, 8))
-    T.check(cvec != 0 and op * cvec == 0, "c(J) = J J^dagger spans Hom_K(Sym^2 V, Herm)")
+    T.check(cvec != 0, "c(J) = J J^dagger spans Hom_K(Sym^2 V, Herm) [1/2]")
+    T.check(op * cvec == 0, "c(J) = J J^dagger spans Hom_K(Sym^2 V, Herm) [2/2]")
     # negative control: the transpose closure J J^T is not in it (not even Hermitian-valued; use its Hermitian part)
     bt = [matrix(QQ, 8, 8) for _ in range(4)]
     for p, q in itertools.product(range(8), repeat=2):
@@ -196,7 +197,8 @@ def spinor_blocks() -> None:
     b = ker.basis()[0]
     bm = matrix(QQ, 2, 2, list(b)).transpose()
     eps = matrix(QQ, [[0, 1], [-1, 0]])
-    T.check(bm == bm[0, 1] * eps and bm[0, 1] != 0, "the invariant bilinear form is a multiple of eps = [[0,1],[-1,0]]")
+    T.check(bm == bm[0, 1] * eps, "the invariant bilinear form is a multiple of eps = [[0,1],[-1,0]] [1/2]")
+    T.check(bm[0, 1] != 0, "the invariant bilinear form is a multiple of eps = [[0,1],[-1,0]] [2/2]")
     T.check(bm.transpose() == -bm, "eps is antisymmetric (no invariant symmetric form on C^2)")
     T.check(all(x * eps.inverse() + eps.inverse() * x.transpose() == 0 for x in sl2), "the cup eps^-1 is invariant: (x (x) 1 + 1 (x) x) cup = 0")
     # Sym^2 C^2 under X -> A X + X A^T
@@ -236,10 +238,10 @@ def character_blocks() -> None:
     degs = [int(chi.DegreeOfCharacter()) for chi in irr]
     inds = [int(x) for x in ind]
     T.check(int(g.Size()) == 120, "|SL(2,5)| = |2I| = 120")
-    T.check(all(inds[k] == -1 for k in range(len(degs)) if degs[k] == 2) and degs.count(2) == 2,
-            "both 2-dim irreps of 2I are quaternionic (FS -1)")
-    T.check(all(inds[k] == 1 for k in range(len(degs)) if degs[k] == 3) and degs.count(3) == 2,
-            "both 3-dim irreps of 2I are real (FS +1)")
+    T.check(all(inds[k] == -1 for k in range(len(degs)) if degs[k] == 2), "both 2-dim irreps of 2I are quaternionic (FS -1) [1/2]")
+    T.check(degs.count(2) == 2, "both 2-dim irreps of 2I are quaternionic (FS -1) [2/2]")
+    T.check(all(inds[k] == 1 for k in range(len(degs)) if degs[k] == 3), "both 3-dim irreps of 2I are real (FS +1) [1/2]")
+    T.check(degs.count(3) == 2, "both 3-dim irreps of 2I are real (FS +1) [2/2]")
     # the 2-dim irreps square to 1 + 3: Sym^2(2) = 3, Lambda^2(2) = 1 (invariant antisymmetric form = eps)
     two = [chi for chi in irr if int(chi.DegreeOfCharacter()) == 2][0]
     sym2 = libgap.Symmetrizations(tbl, [two], 2)

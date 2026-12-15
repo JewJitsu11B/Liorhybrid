@@ -23,6 +23,7 @@ EXPECTED: int = 44
 EXPECTED_CONTROLS: int = 6
 # non-vacuous cases that must be exercised (counterexamples to printed claims and the nontrivial branches)
 REQUIRED_COVERAGE: tuple[str, ...] = (
+    "holonomy_functor: path of two or more edges",
     "closure_fibre_iff: same fibre", "closure_fibre_iff: other fibre", "closure_fibre_rank_one",
     "euclid_ball_needs_observer: boost moves trace", "effect_pairing: unitary G", "effect_pairing: non-unitary G",
     "effects_positive_dual_cone: E >= 0", "effects_positive_dual_cone: E not >= 0, witness found",
@@ -65,9 +66,15 @@ def main() -> None:
             passed += 1
         else:
             failed += 1
-    if len(props) != EXPECTED or len(props_controls.CONTROLS) != EXPECTED_CONTROLS:
+    if len(props) != EXPECTED:
         failed += 1
-        print(f"FAIL  property count: expected {EXPECTED} + {EXPECTED_CONTROLS}, found {len(props)} + {len(props_controls.CONTROLS)}")
+        print(f"FAIL  property count: expected {EXPECTED}, found {len(props)}")
+    if len(props_controls.CONTROLS) != EXPECTED_CONTROLS:
+        failed += 1
+        print(f"FAIL  control count: expected {EXPECTED_CONTROLS}, found {len(props_controls.CONTROLS)}")
+    if passed + failed != EXPECTED + EXPECTED_CONTROLS:
+        failed += 1
+        print(f"FAIL  tally: {passed} passed + {failed - 1} failed != {EXPECTED + EXPECTED_CONTROLS} properties and controls")
     print("\nCoverage of non-vacuous cases (counts over all generated examples):")
     for key, cnt in sorted(fts_core.COVERAGE.items()):
         print(f"  {cnt:7d}  {key}")

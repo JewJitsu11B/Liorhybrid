@@ -7,12 +7,13 @@ repository's canonicalization/python code: every identity is re-derived from the
 """
 from __future__ import annotations
 
+import io
 import sys
-from typing import TypeAlias
+from typing import TextIO, TypeAlias
 
 import numpy as np
 import sympy as sp
-from jaxtyping import Complex, Float
+from jaxtyping import Complex
 from sympy.logic.boolalg import Boolean
 
 
@@ -20,33 +21,63 @@ from sympy.logic.boolalg import Boolean
 # Matrix helpers therefore accept MatLike and convert with as_mat, which raises TypeError on a non-matrix at runtime.
 MatLike: TypeAlias = sp.MatrixBase | sp.Expr | sp.Basic | int
 C22 = Complex[np.ndarray, "2 2"]
-C44 = Complex[np.ndarray, "4 4"]
-R44 = Float[np.ndarray, "4 4"]
-R4 = Float[np.ndarray, "4"]
 
 PASSES: list[int] = [0]
 FAILS: list[int] = [0]
 
 
+def record(cond: bool | Boolean, label: str, tally: list[int], out: io.TextIOBase | TextIO) -> None:
+    """Count one claim in tally = [passes, fails] and print its PASS/FAIL line to out."""
+    if bool(cond):
+        tally[0] += 1
+        print("PASS", label, file=out)
+    else:
+        tally[1] += 1
+        print("FAIL", label, file=out)
+
+
+def exit_code(fails: int) -> int:
+    return 0 if fails == 0 else 1
+
+
+def harness_selftest() -> bool:
+    """The bookkeeping on a scratch tally: two passes (one a sympy Boolean), two fails, the printed lines, the exit codes,
+    and the negative-control test (a true wrong claim is not rejected)."""
+    t = [0, 0]
+    buf = io.StringIO()
+    record(True, "a", t, buf)
+    record(False, "b", t, buf)
+    record(sp.true, "c", t, buf)
+    record(sp.false, "d", t, buf)
+    return ([t, buf.getvalue(), [exit_code(0), exit_code(1), exit_code(3)], [rejected(True), rejected(False), rejected(sp.true)]]
+            == [[2, 2], "PASS a\nFAIL b\nPASS c\nFAIL d\n", [0, 1, 1], [False, True, False]])
+
+
 def check(cond: bool | Boolean, label: str) -> None:
     """Record one claim; a FAIL line names the printed claim that did not survive. A sympy Boolean (BooleanTrue /
     BooleanFalse from an exact comparison) is accepted; an undecided Relational raises TypeError in bool()."""
-    if bool(cond):
-        PASSES[0] += 1
-        print("PASS", label)
-    else:
-        FAILS[0] += 1
-        print("FAIL", label)
+    t = [PASSES[0], FAILS[0]]
+    record(cond, label, t, sys.stdout)
+    PASSES[0], FAILS[0] = t
+
+
+def rejected(cond_of_wrong_claim: bool | Boolean) -> bool:
+    return not bool(cond_of_wrong_claim)
 
 
 def control(cond_of_wrong_claim: bool | Boolean, label: str) -> None:
     """Negative control: a deliberately perturbed claim must be rejected by the same test (cond must be False)."""
-    check(not bool(cond_of_wrong_claim), "negative control rejected: " + label)
+    check(rejected(cond_of_wrong_claim), "negative control rejected: " + label)
 
 
-def finish() -> None:
+def finish(expected: int) -> None:
+    """Last four checks: the harness, mzero and close self-tests, and the number of checks run (pinned by the script). Then the summary."""
+    check(harness_selftest(), "harness self-test (counting, PASS/FAIL lines, exit codes)")
+    check(mzero_selftest(), "exact zero test self-test (mzero / meq on known zero and non-zero matrices)")
+    check(close_selftest(), "numerical comparison self-test (close: tolerance 1e-9)")
+    check(PASSES[0] + FAILS[0] == expected, f"{expected} checks were run")
     print(f"PASS {PASSES[0]} / FAIL {FAILS[0]}")
-    sys.exit(0 if FAILS[0] == 0 else 1)
+    sys.exit(exit_code(FAILS[0]))
 
 
 def as_mat(M: MatLike) -> sp.Matrix:
@@ -65,11 +96,6 @@ SIG: list[sp.Matrix] = [SX, SY, SZ]
 SIG4: list[sp.Matrix] = [ONE, SX, SY, SZ]
 EU: list[sp.Matrix] = [ONE, as_mat(SX * (-I)), as_mat(SY * (-I)), as_mat(SZ * (-I))]          # channel units e_0 = 1, e_j = -i sigma_j
 EPS: sp.Matrix = sp.Matrix([[0, 1], [-1, 0]])                   # spinor form epsilon
-Z22: sp.Matrix = sp.zeros(2, 2)
-
-
-def ex(e: sp.Expr) -> sp.Expr:
-    return sp.expand(e)
 
 
 def entry(M: MatLike, i: int, j: int) -> sp.Expr:
@@ -104,6 +130,23 @@ def mzero(M: MatLike) -> bool:
     xs = [entry(m, i, j) for i in range(m.rows) for j in range(m.cols)]
     return all(sp.expand(x) == 0 or sp.simplify(sp.expand(x)) == 0 or sp.simplify(x) == 0
                or sp.simplify(sp.expand(x.rewrite(sp.exp))) == 0 for x in xs)
+
+
+def mzero_selftest() -> bool:
+    """mzero on known cases: 1 and x are not 0; 0 is; sin^2 + cos^2 - 1 needs simplify; cos x - (e^{ix} + e^{-ix})/2
+    is 0; and every fallback of mzero rejects the entry 1 (a test against a fallback that accepts a non-zero entry)."""
+    x = sp.symbols("x", real=True)
+    return ([mzero(ONE), mzero(sp.Matrix([[x]])), mzero(sp.zeros(2, 2)),
+             mzero(sp.Matrix([[sp.sin(x) ** 2 + sp.cos(x) ** 2 - 1]])),
+             mzero(sp.Matrix([[sp.cos(x) - (sp.exp(I * x) + sp.exp(-I * x)) / 2]])), meq(ONE, SX), meq(ONE, sp.eye(3))]
+            == [False, False, True, True, True, False, False])
+
+
+def close_selftest() -> bool:
+    """close on known cases: equal matrices, a 1e-12 perturbation (inside the 1e-9 tolerance) and 1e-6 (outside)."""
+    e = np.eye(2, dtype=complex)
+    d = np.array([[0, 1], [0, 0]], dtype=complex)
+    return [close(e, e), close(e, e + 1e-12 * d), close(e, e + 1e-6 * d), close(e, e + 1e-6j * d)] == [True, True, False, False]
 
 
 def meq(A: MatLike, B: MatLike) -> bool:
@@ -166,10 +209,6 @@ def gauss_rat(rng: np.random.Generator, lo: int = -5, hi: int = 6) -> sp.Expr:
     return sp.Rational(a, 1 + abs(c)) + I * sp.Rational(b, 1 + abs(d))
 
 
-def rand_exact(rng: np.random.Generator) -> sp.Matrix:
-    return sp.Matrix(2, 2, [gauss_rat(rng) for _ in range(4)])
-
-
 def rand_sl2_exact(rng: np.random.Generator) -> sp.Matrix:
     """Exact element of SL(2, Q(i)): [[a, b], [c, (1 + b c)/a]] with a != 0."""
     a = sp.Integer(0)
@@ -189,11 +228,6 @@ ETA: sp.Matrix = sp.diag(1, -1, -1, -1)
 
 
 # ---------- numerics (random instances only) ----------
-def np_pauli() -> list[C22]:
-    return [np.eye(2, dtype=complex), np.array([[0, 1], [1, 0]], dtype=complex),
-            np.array([[0, -1j], [1j, 0]], dtype=complex), np.array([[1, 0], [0, -1]], dtype=complex)]
-
-
 def rand_c22(rng: np.random.Generator) -> C22:
     out: C22 = rng.normal(size=(2, 2)) + 1j * rng.normal(size=(2, 2))
     return out

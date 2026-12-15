@@ -3,7 +3,7 @@
 Run: `cd docs/paper/fts/falsify/cadabra && PYTHONDONTWRITEBYTECODE=1 python3 cadabra_fts.py`, with the cadabra2 2.6.1
 python module loaded through `cdbcommon.py`, as in nlemmas. It takes about 1.5 s.
 
-Result: `PASS 85 / FAIL 0`. The count is pinned (EXPECTED_PASSES = 85), and a different count is itself a FAIL.
+Result: `PASS 86 / FAIL 0`. The count is pinned (EXPECTED_PASSES = 86; 85 before the W4 conjunction was split into two checks by the mutation pass), and a different count is itself a FAIL.
 
 Method:
 - Index types:
