@@ -279,4 +279,88 @@ theorem expect_bounds_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A
     (f : A → ENNReal) (g : X → ENNReal), Admissible M i f g ∧ ∃ (_ : Finset X) (_ : X → ENNReal), True :=
   ⟨_, _, pointLawvere, _, _, _, pt_admissible, ∅, fun _ => 0, trivial⟩
 
+theorem exists_admissible_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), True :=
+  ⟨_, _, pointLawvere, fun _ : PUnit.{v+1} => PUnit.unit, fun _ => 0, trivial⟩
+
+theorem determined_at_observed_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), Consistent M i f ∧ ∃ (_ : A), True :=
+  ⟨_, _, pointLawvere, _, _, pt_consistent, PUnit.unit, trivial⟩
+
+theorem diagnose_inconsistent_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal) (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, fun _ : PUnit.{v+1} => PUnit.unit, fun _ => 0, PUnit.unit, 0, trivial⟩
+
+theorem diagnose_accept_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal) (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, fun _ : PUnit.{v+1} => PUnit.unit, fun _ => 0, PUnit.unit, 0, trivial⟩
+
+theorem diagnose_reject_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal) (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, fun _ : PUnit.{v+1} => PUnit.unit, fun _ => 0, PUnit.unit, 0, trivial⟩
+
+theorem diagnose_ambiguous_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal) (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, fun _ : PUnit.{v+1} => PUnit.unit, fun _ => 0, PUnit.unit, 0, trivial⟩
+
+theorem narrow_sat.{w} : ∃ (X : Type u) (A : Type v) (_ : Lawvere X) (i : A → X) (A' : Type w)
+    (i' : A' → X) (f : A → ENNReal) (f' : A' → ENNReal) (j : A → A'),
+    (∀ a, i' (j a) = i a) ∧ (∀ a, f' (j a) = f a) ∧ ∃ (_ : X), True :=
+  ⟨_, PUnit.{v+1}, pointLawvere, fun _ => PUnit.unit, PUnit.{w+1}, fun _ => PUnit.unit,
+    fun _ => 0, fun _ => 0, fun _ => PUnit.unit, fun _ => rfl, fun _ => rfl, PUnit.unit, trivial⟩
+
+theorem dissonance_two_local_sat.{w, z} : ∃ (X : Type u) (_ : Lawvere X) (K : Type w)
+    (B : K → Type z) (_ : ∀ k, B k → X) (_ : ∀ k, B k → ENNReal), True :=
+  ⟨_, pointLawvere, PUnit.{w+1}, fun _ => PUnit.{z+1}, fun _ _ => PUnit.unit, fun _ _ => 0, trivial⟩
+
+/-! A certified preference needs two separated points: the discrete Lawvere space on
+`ULift Bool` (distance `0` on the diagonal, `⊤` elsewhere), observed at both points with values
+`1` at `true` and `0` at `false`; `true` is then certainly better than `false`. -/
+
+/-- The discrete Lawvere space on `ULift Bool`. -/
+def boolLawvere : Lawvere (ULift.{u} Bool) :=
+  ⟨fun x y => if x = y then 0 else ⊤, fun _ => if_pos rfl, fun x y z => by
+    by_cases h₁ : x = y <;> by_cases h₂ : y = z <;> simp [h₁, h₂]⟩
+
+/-- Observation map of the two-point data. -/
+def boolObs : ULift.{v} Bool → ULift.{u} Bool := fun a => ⟨a.down⟩
+
+/-- Values `1` at `true`, `0` at `false`; `bit b` gives the reversed data when `b = false`. -/
+def boolVal (b : Bool) : ULift.{v} Bool → ENNReal := fun a => if a.down = b then 1 else 0
+
+theorem bool_certBetter (b : Bool) :
+    CertBetter boolLawvere.{u} (boolObs : ULift.{v} Bool → ULift.{u} Bool) (boolVal b) ⟨b⟩ ⟨!b⟩ := by
+  unfold CertBetter U L
+  have h₁ : ⨅ a, boolVal b a + boolLawvere.d (boolObs a) ⟨!b⟩ ≤ 0 := by
+    refine (iInf_le _ (⟨!b⟩ : ULift Bool)).trans ?_
+    cases b <;> simp [boolVal, boolLawvere, boolObs]
+  have h₂ : (1 : ENNReal) ≤ ⨆ a, boolVal b a - boolLawvere.d ⟨b⟩ (boolObs a) := by
+    refine le_trans ?_ (le_iSup _ (⟨b⟩ : ULift Bool))
+    simp [boolVal, boolLawvere, boolObs]
+  exact h₁.trans_lt (zero_lt_one.trans_le h₂)
+
+theorem bool_admissible (b : Bool) :
+    Admissible boolLawvere.{u} (boolObs : ULift.{u} Bool → ULift.{u} Bool) (boolVal b) (boolVal b) := by
+  refine ⟨fun x y => ?_, fun _ => rfl⟩
+  by_cases h : y = x
+  · subst h; exact le_self_add
+  · simp [boolLawvere, h]
+
+theorem certBetter_sound_sat : ∃ (X : Type u) (A : Type u) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal) (g : X → ENNReal) (p q : X), CertBetter M i f p q ∧ Admissible M i f g :=
+  ⟨_, _, boolLawvere, boolObs, boolVal true, boolVal true, _, _, bool_certBetter true,
+    bool_admissible true⟩
+
+theorem certBetter_persists_sat.{w} : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (A' : Type w) (i' : A' → X) (f : A → ENNReal) (f' : A' → ENNReal) (j : A → A'),
+    (∀ a, i' (j a) = i a) ∧ (∀ a, f' (j a) = f a) ∧ ∃ (p q : X), CertBetter M i f p q :=
+  ⟨_, _, boolLawvere, boolObs, ULift.{w} Bool, boolObs, boolVal true, boolVal true,
+    fun a => ⟨a.down⟩, fun _ => rfl, fun _ => rfl, _, _, bool_certBetter true⟩
+
+theorem dilemma_sat.{w} : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X) (B : Type w)
+    (N : Lawvere X) (k : B → X) (f : A → ENNReal) (e : B → ENNReal) (p q : X),
+    CertBetter M i f p q ∧ CertBetter N k e q p :=
+  ⟨_, _, boolLawvere, boolObs, ULift.{w} Bool, boolLawvere, boolObs, boolVal true, boolVal false,
+    ⟨true⟩, ⟨false⟩, bool_certBetter true, bool_certBetter false⟩
+
 end Custodes.Inference

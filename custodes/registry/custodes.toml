@@ -37,6 +37,24 @@ pp_sha256 = "6a8867a15bc3f5947afe1a8b1a5d0a434ba7beda101766f390006f3a9b234929"
 statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f →\n    ∀ (x : X) (τ : ENNReal),\n      Custodes.Inference.decide (Custodes.Inference.L M i f x) (Custodes.Inference.U M i f x) τ =\n          Custodes.Inference.Verdict.accept ↔\n        ∀ (g : X → ENNReal), Custodes.Inference.Admissible M i f g → τ < g x"
 
 [[entry]]
+tag = "certBetter_persists"
+decl = "Custodes.Inference.certBetter_persists"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "329856472"
+deps_hash = "6164206368090394067"
+pp_sha256 = "476c95fc4c44c838051076d3613960ceef272da5a321f94cc3d1aaf87b39880b"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {A' : Type u_3} {i' : A' → X}\n  {f : A → ENNReal} {f' : A' → ENNReal} (j : A → A'),\n  (∀ (a : A), i' (j a) = i a) →\n    (∀ (a : A), f' (j a) = f a) →\n      ∀ {p q : X}, Custodes.Inference.CertBetter M i f p q → Custodes.Inference.CertBetter M i' f' p q"
+
+[[entry]]
+tag = "certBetter_sound"
+decl = "Custodes.Inference.certBetter_sound"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "732233896"
+deps_hash = "2707829364086745502"
+pp_sha256 = "ca5eb836694930f8c5674d9b51e4902d381e810dbd88b197ebd938e8bbb74260"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal} {g : X → ENNReal}\n  {p q : X}, Custodes.Inference.CertBetter M i f p q → Custodes.Inference.Admissible M i f g → g q < g p"
+
+[[entry]]
 tag = "checkSmith_sound"
 decl = "Custodes.Cert.checkSmith_sound"
 module = "Custodes.Matrix.Smith"
@@ -62,6 +80,78 @@ expr_hash = "464174087"
 deps_hash = "2127168263691752389"
 pp_sha256 = "1374098efdaa2a5d1f3b482008fd71dbe6a5fc9641f563a9191a4bff78173dd6"
 statement = "∀ {G : Type u_1} [inst : Group G] {n : ℕ} [inst_1 : DecidableEq G] {N : Custodes.NonAbelian.Nerve n}\n  {g g' : Fin n → Fin n → G} {h : Fin n → G},\n  Custodes.NonAbelian.checkCohom N g g' h = true → Custodes.NonAbelian.Cohom N g g'"
+
+[[entry]]
+tag = "determined_at_observed"
+decl = "Custodes.Inference.determined_at_observed"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "231220643"
+deps_hash = "7295156989265767884"
+pp_sha256 = "b540827f7aacb9992e8ac8291c13193f76503b61f0b6ea35f5e11be49289d729"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f →\n    ∀ (a : A), Custodes.Inference.L M i f (i a) = f a ∧ Custodes.Inference.U M i f (i a) = f a"
+
+[[entry]]
+tag = "diagnose_accept_iff"
+decl = "Custodes.Inference.diagnose_accept_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1198844917"
+deps_hash = "702168509639996502"
+pp_sha256 = "95b93d0cd7e3b150b3dde37dc314c5d9a4a7d56b5a64a3a50c9dc74d1fa85661"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal) (x : X) (τ : ENNReal),\n  Custodes.Inference.diagnose M i f x τ = Custodes.Inference.Diagnosis.accept ↔\n    (∃ g, Custodes.Inference.Admissible M i f g) ∧ ∀ (g : X → ENNReal), Custodes.Inference.Admissible M i f g → τ < g x"
+
+[[entry]]
+tag = "diagnose_ambiguous_iff"
+decl = "Custodes.Inference.diagnose_ambiguous_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1992487994"
+deps_hash = "702168509639996502"
+pp_sha256 = "37d72e64a859ecb735b7c897c84bb3b593aa4deca96b3032e218a0b7537ee6e7"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal) (x : X) (τ : ENNReal),\n  Custodes.Inference.diagnose M i f x τ = Custodes.Inference.Diagnosis.ambiguous ↔\n    (∃ g, Custodes.Inference.Admissible M i f g ∧ g x ≤ τ) ∧ ∃ g, Custodes.Inference.Admissible M i f g ∧ τ ≤ g x"
+
+[[entry]]
+tag = "diagnose_inconsistent_iff"
+decl = "Custodes.Inference.diagnose_inconsistent_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "559592457"
+deps_hash = "702168509639996502"
+pp_sha256 = "a81eb058cc46f9b2c4be88c6f0a83c6a5a4b59f7e4200d8225b14ac623e8d150"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal) (x : X) (τ : ENNReal),\n  Custodes.Inference.diagnose M i f x τ = Custodes.Inference.Diagnosis.inconsistent ↔\n    ¬∃ g, Custodes.Inference.Admissible M i f g"
+
+[[entry]]
+tag = "diagnose_reject_iff"
+decl = "Custodes.Inference.diagnose_reject_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1599556292"
+deps_hash = "702168509639996502"
+pp_sha256 = "1e50e95ad6f71e55786d499ca98361aadf750ebe07696a5f472ff0cfdb0587ba"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal) (x : X) (τ : ENNReal),\n  Custodes.Inference.diagnose M i f x τ = Custodes.Inference.Diagnosis.reject ↔\n    (∃ g, Custodes.Inference.Admissible M i f g) ∧ ∀ (g : X → ENNReal), Custodes.Inference.Admissible M i f g → g x < τ"
+
+[[entry]]
+tag = "dilemma"
+decl = "Custodes.Inference.dilemma"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1299176515"
+deps_hash = "2707829364086745502"
+pp_sha256 = "dfb0c7cefede18f9df7e3e74fd409ad47b3e7b3357e02b62fdc66412a1b87597"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {B : Type u_3}\n  {N : Custodes.Inference.Lawvere X} {k : B → X} {f : A → ENNReal} {e : B → ENNReal} {p q : X},\n  Custodes.Inference.CertBetter M i f p q →\n    Custodes.Inference.CertBetter N k e q p →\n      (∀ (g₁ g₂ : X → ENNReal),\n          Custodes.Inference.Admissible M i f g₁ → Custodes.Inference.Admissible N k e g₂ → g₁ q < g₁ p ∧ g₂ p < g₂ q) ∧\n        ∀ {A' : Type u_4} {B' : Type u_5} {i' : A' → X} {k' : B' → X} {f' : A' → ENNReal} {e' : B' → ENNReal}\n          (j₁ : A → A') (j₂ : B → B'),\n          (∀ (a : A), i' (j₁ a) = i a) →\n            (∀ (a : A), f' (j₁ a) = f a) →\n              (∀ (b : B), k' (j₂ b) = k b) →\n                (∀ (b : B), e' (j₂ b) = e b) →\n                  Custodes.Inference.CertBetter M i' f' p q ∧ Custodes.Inference.CertBetter N k' e' q p"
+
+[[entry]]
+tag = "dissonance_two_local"
+decl = "Custodes.Inference.dissonance_two_local"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "981406247"
+deps_hash = "215950668086004051"
+pp_sha256 = "609974c693077897631b3c974ba72a26f7ab92562a7887dfc839e0ba01157a32"
+statement = "∀ {X : Type u_1} {M : Custodes.Inference.Lawvere X} {K : Type u_3} {B : K → Type u_4} (j : (k : K) → B k → X)\n  (h : (k : K) → B k → ENNReal),\n  (∃ g, Custodes.Inference.Admissible M (fun p => j p.fst p.snd) (fun p => h p.fst p.snd) g) ↔\n    ∀ (k l : K) (a : B k) (b : B l), h k a ≤ h l b + M.d (j l b) (j k a)"
+
+[[entry]]
+tag = "exists_admissible_iff"
+decl = "Custodes.Inference.exists_admissible_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "65923600"
+deps_hash = "3524495379257902209"
+pp_sha256 = "36ed22862ff6e707d0fa78145a68b6b6a26dad8cb9e3bbf03daa4a794f2f8a30"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal),\n  (∃ g, Custodes.Inference.Admissible M i f g) ↔ Custodes.Inference.Consistent M i f"
 
 [[entry]]
 tag = "expect_bounds"
@@ -152,6 +242,15 @@ expr_hash = "274327463"
 deps_hash = "11525389857142116375"
 pp_sha256 = "5fb00cc7287bcdd11d150d791f6c2d8b746564eca00109b9301eae7e0d2542b0"
 statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f f' : A → ENNReal} {ε : ENNReal},\n  (∀ (a : A), f a ≤ f' a + ε) → ∀ (x : X), Custodes.Inference.L M i f x ≤ Custodes.Inference.L M i f' x + ε"
+
+[[entry]]
+tag = "narrow"
+decl = "Custodes.Inference.narrow"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "2268398282"
+deps_hash = "926608598144652554"
+pp_sha256 = "61347626bb8f70c975ec8aa5599b80b85658652c90c1e8fa39b719ddde177d61"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {A' : Type u_3} {i' : A' → X}\n  {f : A → ENNReal} {f' : A' → ENNReal} (j : A → A'),\n  (∀ (a : A), i' (j a) = i a) →\n    (∀ (a : A), f' (j a) = f a) →\n      ∀ (x : X),\n        Custodes.Inference.L M i f x ≤ Custodes.Inference.L M i' f' x ∧\n          Custodes.Inference.U M i' f' x ≤ Custodes.Inference.U M i f x"
 
 [[entry]]
 tag = "nerve_openStar_iff"

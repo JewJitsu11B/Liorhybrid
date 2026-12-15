@@ -251,4 +251,141 @@ theorem expect_bounds {f g} (hg : Admissible M i f g) (s : Finset X) (p : X → 
   ⟨Finset.sum_le_sum fun m _ => by gcongr; exact lower_bound hg m,
    Finset.sum_le_sum fun m _ => by gcongr; exact upper_bound hg m⟩
 
+/-! ### Why there is no verdict: conditions with certificates
+
+Abstention is a decision; the conditions below are its possible reasons, each with its own remedy.
+*Ambiguity* (several admissible worlds) is resolved by more data; *inconsistency* (no admissible
+world) needs a revised hypothesis; *dissonance* (sources each coherent, jointly not) needs a revised
+representation or a rejected source; a *dilemma* (objectives that rank two actions oppositely in every
+admissible world) is not resolved by any amount of further data. -/
+
+/-- **Inconsistency is a checked condition.** Admissible worlds exist iff the data are consistent;
+a violating pair `f a > f b + d (i b) (i a)` certifies that none does. -/
+theorem exists_admissible_iff (f : A → ℝ≥0∞) : (∃ g, Admissible M i f g) ↔ Consistent M i f := by
+  constructor
+  · rintro ⟨g, hg⟩ a b
+    rw [← hg.2 a, ← hg.2 b]
+    exact hg.1 _ _
+  · exact fun hf => ⟨_, upper_admissible hf⟩
+
+/-- **More data can only narrow the bounds.** If the observations `(i, f)` are among the observations
+`(i', f')` (through `j`), the new interval lies inside the old one. No consistency is assumed. -/
+theorem narrow {A' : Type*} {i' : A' → X} {f : A → ℝ≥0∞} {f' : A' → ℝ≥0∞} (j : A → A')
+    (hi : ∀ a, i' (j a) = i a) (hf : ∀ a, f' (j a) = f a) (x : X) :
+    L M i f x ≤ L M i' f' x ∧ U M i' f' x ≤ U M i f x := by
+  constructor
+  · refine iSup_le fun a => ?_
+    rw [← hf a, ← hi a]
+    exact le_iSup (fun b => f' b - M.d x (i' b)) (j a)
+  · refine le_iInf fun a => ?_
+    rw [← hf a, ← hi a]
+    exact iInf_le (fun b => f' b + M.d (i' b) x) (j a)
+
+/-- **Ambiguity at an observed point vanishes.** On consistent data, at an observed point the two
+bounds meet at the observed value. -/
+theorem determined_at_observed {f} (hf : Consistent M i f) (a : A) :
+    L M i f (i a) = f a ∧ U M i f (i a) = f a :=
+  ⟨(lower_admissible hf).2 a, (upper_admissible hf).2 a⟩
+
+/-- Verdicts with their reason. -/
+inductive Diagnosis | accept | reject | ambiguous | inconsistent
+  deriving DecidableEq
+
+/-- Inconsistent data get no verdict; otherwise the decision rule, with abstention reported as
+ambiguity. -/
+noncomputable def diagnose (M : Lawvere X) (i : A → X) (f : A → ℝ≥0∞) (x : X) (τ : ℝ≥0∞) :
+    Diagnosis := by
+  classical
+  exact if Consistent M i f then
+      (match decide (L M i f x) (U M i f x) τ with
+        | .accept => .accept | .reject => .reject | .abstain => .ambiguous)
+    else .inconsistent
+
+theorem diagnose_inconsistent_iff (f : A → ℝ≥0∞) (x : X) (τ : ℝ≥0∞) :
+    diagnose M i f x τ = .inconsistent ↔ ¬ ∃ g, Admissible M i f g := by
+  classical
+  rw [exists_admissible_iff]
+  unfold diagnose
+  by_cases hf : Consistent M i f
+  · rw [if_pos hf]
+    cases decide (L M i f x) (U M i f x) τ <;> simp [hf]
+  · rw [if_neg hf]
+    simp [hf]
+
+/-- **Accept is never vacuous.** It requires an admissible world and holds in all of them. -/
+theorem diagnose_accept_iff (f : A → ℝ≥0∞) (x : X) (τ : ℝ≥0∞) :
+    diagnose M i f x τ = .accept ↔
+      (∃ g, Admissible M i f g) ∧ ∀ g, Admissible M i f g → τ < g x := by
+  classical
+  rw [exists_admissible_iff]
+  unfold diagnose
+  by_cases hf : Consistent M i f
+  · rw [if_pos hf, ← accept_iff hf x τ]
+    cases decide (L M i f x) (U M i f x) τ <;> simp [hf]
+  · rw [if_neg hf]
+    simp [hf]
+
+theorem diagnose_reject_iff (f : A → ℝ≥0∞) (x : X) (τ : ℝ≥0∞) :
+    diagnose M i f x τ = .reject ↔
+      (∃ g, Admissible M i f g) ∧ ∀ g, Admissible M i f g → g x < τ := by
+  classical
+  rw [exists_admissible_iff]
+  unfold diagnose
+  by_cases hf : Consistent M i f
+  · rw [if_pos hf, ← reject_iff hf x τ]
+    cases decide (L M i f x) (U M i f x) τ <;> simp [hf]
+  · rw [if_neg hf]
+    simp [hf]
+
+/-- **Ambiguity** is exactly two admissible worlds on opposite sides of the threshold. -/
+theorem diagnose_ambiguous_iff (f : A → ℝ≥0∞) (x : X) (τ : ℝ≥0∞) :
+    diagnose M i f x τ = .ambiguous ↔
+      (∃ g, Admissible M i f g ∧ g x ≤ τ) ∧ (∃ g, Admissible M i f g ∧ τ ≤ g x) := by
+  classical
+  unfold diagnose
+  by_cases hf : Consistent M i f
+  · rw [if_pos hf, ← abstain_iff hf x τ]
+    cases decide (L M i f x) (U M i f x) τ <;> simp
+  · rw [if_neg hf]
+    simp only [reduceCtorEq, false_iff, not_and]
+    rintro ⟨g, hg, -⟩ -
+    exact hf ((exists_admissible_iff f).1 ⟨g, hg⟩)
+
+/-- **Dissonance between sources is two-local.** Sources `k` report values `h k` at points `j k`.
+A global admissible world exists iff every two sources are jointly consistent. Contrast the
+cohomological cases (torus, Specker's triangle), where every pair glues and the whole does not. -/
+theorem dissonance_two_local {K : Type*} {B : K → Type*} (j : ∀ k, B k → X) (h : ∀ k, B k → ℝ≥0∞) :
+    (∃ g, Admissible M (fun p : (Σ k, B k) => j p.1 p.2) (fun p => h p.1 p.2) g) ↔
+      ∀ k l (a : B k) (b : B l), h k a ≤ h l b + M.d (j l b) (j k a) := by
+  rw [exists_admissible_iff]
+  exact ⟨fun hc k l a b => hc ⟨k, a⟩ ⟨l, b⟩, fun hc p q => hc p.1 q.1 p.2 q.2⟩
+
+/-- Action `p` beats action `q` on an objective (larger is better) in every admissible world. -/
+def CertBetter (M : Lawvere X) (i : A → X) (f : A → ℝ≥0∞) (p q : X) : Prop :=
+  U M i f q < L M i f p
+
+theorem certBetter_sound {f g} {p q : X} (h : CertBetter M i f p q) (hg : Admissible M i f g) :
+    g q < g p :=
+  (upper_bound hg q).trans_lt (h.trans_le (lower_bound hg p))
+
+/-- A certified preference survives any further observations. -/
+theorem certBetter_persists {A' : Type*} {i' : A' → X} {f : A → ℝ≥0∞} {f' : A' → ℝ≥0∞}
+    (j : A → A') (hi : ∀ a, i' (j a) = i a) (hf : ∀ a, f' (j a) = f a) {p q : X}
+    (h : CertBetter M i f p q) : CertBetter M i' f' p q :=
+  ((narrow j hi hf q).2.trans_lt h).trans_le (narrow j hi hf p).1
+
+/-- **A certified dilemma is sound and is not resolved by more data.** If objective 1 certainly
+prefers `p` to `q` and objective 2 certainly prefers `q` to `p`, then in every pair of admissible
+worlds neither action is at least as good on both objectives, and this persists when both
+objectives receive further observations. -/
+theorem dilemma {B : Type*} {N : Lawvere X} {k : B → X} {f : A → ℝ≥0∞} {e : B → ℝ≥0∞} {p q : X}
+    (h₁ : CertBetter M i f p q) (h₂ : CertBetter N k e q p) :
+    (∀ g₁ g₂, Admissible M i f g₁ → Admissible N k e g₂ → g₁ q < g₁ p ∧ g₂ p < g₂ q) ∧
+    (∀ {A' B' : Type*} {i' : A' → X} {k' : B' → X} {f' : A' → ℝ≥0∞} {e' : B' → ℝ≥0∞}
+      (j₁ : A → A') (j₂ : B → B'), (∀ a, i' (j₁ a) = i a) → (∀ a, f' (j₁ a) = f a) →
+      (∀ b, k' (j₂ b) = k b) → (∀ b, e' (j₂ b) = e b) →
+      CertBetter M i' f' p q ∧ CertBetter N k' e' q p) :=
+  ⟨fun _ _ hg₁ hg₂ => ⟨certBetter_sound h₁ hg₁, certBetter_sound h₂ hg₂⟩,
+   fun j₁ j₂ hi hf hk he => ⟨certBetter_persists j₁ hi hf h₁, certBetter_persists j₂ hk he h₂⟩⟩
+
 end Custodes.Inference
