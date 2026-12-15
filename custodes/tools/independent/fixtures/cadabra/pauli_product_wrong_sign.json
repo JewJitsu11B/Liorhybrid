@@ -1,0 +1,3 @@
+{"id": "cadabra_pauli_product_wrong_sign", "claim": "pauli_product", "count": 1,
+ "replace": ["- I E^{a b c} S^{c}_{r t}", "+ I E^{a b c} S^{c}_{r t}"],
+ "describe": "wrong sign: sigma_a sigma_b = delta_ab 1 - i eps_abc sigma_c instead of + i"}

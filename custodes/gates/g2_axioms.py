@@ -14,13 +14,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (ALLOWED_AXIOMS, GateError, Report, all_lean_files, glob_files,  # noqa: E402
-                    lib_modules, load_target, main_wrapper, run_audit, run_audit_file,
-                    target_arg)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
+                          glob_files, lib_modules, load_target, main_wrapper, run_audit,
+                          run_audit_file, target_arg)
 
 
-def check_decls(rep: Report, decls: list[dict], where: str) -> None:
+def check_decls(rep: Report, decls: list[Table], where: str) -> None:
     for d in decls:
         bad = set(d["axioms"]) - ALLOWED_AXIOMS
         if bad:
@@ -34,7 +34,7 @@ def check_decls(rep: Report, decls: list[dict], where: str) -> None:
             rep.note(f"VACUOUS {where}: {d['name']} : {d['pp']}")
 
 
-def audit_ok(rep: Report, res: dict, where: str) -> bool:
+def audit_ok(rep: Report, res: Table, where: str) -> bool:
     if res["lean_errors"] or not res["ended"] or res["returncode"] != 0:
         rep.fail(f"{where}: Lean did not complete the audit cleanly "
                  f"(rc={res['returncode']}, errors={len(res['lean_errors'])}): "
@@ -47,7 +47,7 @@ def gate() -> int:
     t = load_target(target_arg())
     rep = Report("G2")
     lean = t.lean()
-    mode = lean.get("mode", "project")
+    mode: str = lean.get("mode", "project")
     total_decls = total_thms = 0
 
     res = run_audit(t)
@@ -60,12 +60,12 @@ def gate() -> int:
     if mode == "project":
         proj = t.root / lean["project"]
         mods = lib_modules(t)
-        seen = set(res["modules"])
+        seen: set[str] = set(res["modules"])
         for m, p in mods.items():
             if m not in seen:
                 rep.fail(f"unbuilt: {p.relative_to(t.root)} is in library dir but module {m} "
                          f"is not imported by its library root")
-        standalone = glob_files(t.root, lean.get("standalone", []))
+        standalone: list[Path] = glob_files(t.root, lean.get("standalone", []))
         # templates: metaprogram fragments spliced into generated files; declared, never built alone
         templates = set(glob_files(t.root, lean.get("templates", [])))
         if templates:
@@ -77,7 +77,7 @@ def gate() -> int:
                 rep.fail(f"orphan: {p.relative_to(t.root)} belongs to no library and is not "
                          f"declared standalone; it is never built")
 
-        def one(p: Path):
+        def one(p: Path) -> tuple[Path, Table | None, GateError | None]:
             try:
                 return p, run_audit_file([p], proj), None
             except GateError as e:
@@ -85,7 +85,7 @@ def gate() -> int:
         with ThreadPoolExecutor(max_workers=4) as ex:
             for p, r, err in ex.map(one, standalone):
                 w = str(p.relative_to(t.root))
-                if err is not None:
+                if err is not None or r is None:   # one() gives exactly one of r and err
                     rep.fail(f"{w}: {err}")
                     continue
                 if audit_ok(rep, r, w):

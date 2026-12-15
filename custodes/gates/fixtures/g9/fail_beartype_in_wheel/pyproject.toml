@@ -1,0 +1,7 @@
+[project]
+name = "x"
+dependencies = []
+
+[tool.maturin]
+python-source = "python"
+module-name = "custodes_cert"

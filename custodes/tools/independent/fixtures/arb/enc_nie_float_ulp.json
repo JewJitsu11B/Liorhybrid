@@ -1,0 +1,2 @@
+{"id": "arb_nie_float_off_by_one_ulp", "tool": "arb_enclosures", "kind": "nie_float_off_by_ulp", "index": 0,
+ "expect": "a conversion one ulp away from the correctly rounded double is outside the half-ulp ball"}

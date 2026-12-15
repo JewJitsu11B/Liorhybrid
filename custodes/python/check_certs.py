@@ -13,35 +13,42 @@ no code with custodes_cert. Each spec's *claim* is re-derived by a different rou
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0."""
 import json
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import TypeVar
 
 import sympy as sp
+from sympy.logic.boolalg import Boolean
 
 I = sp.I
-PASS = FAIL = 0
+T = TypeVar("T")   # a JSON matrix entry: "p/q" for Q, ["re", "im"] for QI
+npass = nfail = 0
 
 
-def q(s):
+def q(s: str) -> sp.Expr:
     assert isinstance(s, str) and "." not in s
     return sp.Rational(s)
 
 
-def qi(v):
+def qi(v: Sequence[str]) -> sp.Expr:
     return q(v[0]) + I * q(v[1])
 
 
-def mat(rows, f, ncols=None):
+def mat(rows: Sequence[Sequence[T]], f: Callable[[T], sp.Expr], ncols: int | None = None) -> sp.Matrix:
     if not rows:
         return sp.zeros(0, ncols or 0)
-    return sp.Matrix([[f(x) for x in r] for r in rows]) if rows[0] else sp.zeros(len(rows), 0)
+    if not rows[0]:
+        return sp.zeros(len(rows), 0)
+    entries: list[list[sp.Expr]] = [[f(x) for x in r] for r in rows]
+    return sp.Matrix(entries)
 
 
-def ok(name, cond):
-    global PASS, FAIL
+def ok(name: str, cond: bool | Boolean) -> None:
+    global npass, nfail
     if cond:
-        PASS += 1
+        npass += 1
     else:
-        FAIL += 1
+        nfail += 1
         print(f"FAIL {name}")
 
 
@@ -49,36 +56,36 @@ SIG = [sp.eye(2), sp.Matrix([[0, 1], [1, 0]]), sp.Matrix([[0, -I], [I, 0]]), sp.
 ETA = sp.diag(1, -1, -1, -1)
 
 
-def check(path):
+def check(path: str) -> None:
     c = json.loads(Path(path).read_text())
     s, d, tag = c["spec_id"], c["data"], Path(path).stem
     if s == "Q.unique_solve":
-        A, x, b = mat(d["A"], q), sp.Matrix([q(v) for v in d["x"]]), sp.Matrix([q(v) for v in d["b"]])
-        ok(f"{tag}: Ax=b", A * x == b)
-        ok(f"{tag}: unique (full column rank)", A.rank() == A.cols)
+        Am, x, b = mat(d["A"], q), sp.Matrix([q(v) for v in d["x"]]), sp.Matrix([q(v) for v in d["b"]])
+        ok(f"{tag}: Ax=b", Am * x == b)
+        ok(f"{tag}: unique (full column rank)", Am.rank() == Am.cols)
     elif s == "Q.inverse":
-        A, B = mat(d["A"], q), mat(d["B"], q)
-        ok(f"{tag}: AB=1", A * B == sp.eye(A.rows))
-        ok(f"{tag}: B=A^-1", B == A.inv())
+        Am, B = mat(d["A"], q), mat(d["B"], q)
+        ok(f"{tag}: AB=1", Am * B == sp.eye(Am.rows))
+        ok(f"{tag}: B=A^-1", B == Am.inv())
     elif s == "Q.singular":
-        A, x = mat(d["A"], q), sp.Matrix([q(v) for v in d["x"]])
+        Am, x = mat(d["A"], q), sp.Matrix([q(v) for v in d["x"]])
         ok(f"{tag}: x != 0", any(v != 0 for v in x))
-        ok(f"{tag}: Ax = 0", A * x == sp.zeros(A.rows, 1))
-        ok(f"{tag}: det A = 0 (Bareiss)", A.det(method="bareiss") == 0)
+        ok(f"{tag}: Ax = 0", Am * x == sp.zeros(Am.rows, 1))
+        ok(f"{tag}: det A = 0 (Bareiss)", Am.det(method="bareiss") == 0)
     elif s == "Q.det":
         ok(f"{tag}: det", mat(d["A"], q).det(method="bareiss") == q(d["d"]))
     elif s in ("Q.posdef", "QI.posdef"):
-        A = mat(d["A"], q if s == "Q.posdef" else qi)
-        ok(f"{tag}: Hermitian", A == A.H)
-        minors = [sp.simplify(A[:k, :k].det()) for k in range(1, A.rows + 1)]
+        Am = mat(d["A"], q if s == "Q.posdef" else qi)
+        ok(f"{tag}: Hermitian", Am == Am.H)
+        minors = [sp.simplify(Am[:k, :k].det()) for k in range(1, Am.rows + 1)]
         ok(f"{tag}: Sylvester", all(m.is_real and m > 0 for m in minors))
     elif s == "Q.nullity":
-        A = mat(d["A"], q)
-        ok(f"{tag}: nullity", len(A.nullspace()) == d["k"])
-        ok(f"{tag}: rank", A.rank() == d["r"])
+        Am = mat(d["A"], q)
+        ok(f"{tag}: nullity", len(Am.nullspace()) == d["k"])
+        ok(f"{tag}: rank", Am.rank() == d["r"])
     elif s == "QI.unitary":
-        A = mat(d["A"], qi)
-        ok(f"{tag}: unitary", sp.simplify(A * A.H - sp.eye(A.rows)) == sp.zeros(A.rows))
+        Am = mat(d["A"], qi)
+        ok(f"{tag}: unitary", sp.simplify(Am * Am.H - sp.eye(Am.rows)) == sp.zeros(Am.rows))
     elif s == "QI.spin":
         M, L = mat(d["M"], qi), mat(d["L"], q)
         ok(f"{tag}: det M = 1", sp.simplify(M.det()) == 1)
@@ -94,8 +101,13 @@ def check(path):
         ok(f"{tag}: known spec {s}", False)
 
 
-paths = sys.argv[1:] or sorted(str(p) for p in (Path(__file__).parent / "examples").glob("*.json"))
-for p in paths:
-    check(p)
-print(f"PASS={PASS} FAIL={FAIL}")
-sys.exit(0 if FAIL == 0 else 1)
+def main() -> None:
+    paths = sys.argv[1:] or sorted(str(p) for p in (Path(__file__).parent / "examples").glob("*.json"))
+    for p in paths:
+        check(p)
+    print(f"PASS={npass} FAIL={nfail}")
+    sys.exit(0 if nfail == 0 else 1)
+
+
+if __name__ == "__main__":
+    main()

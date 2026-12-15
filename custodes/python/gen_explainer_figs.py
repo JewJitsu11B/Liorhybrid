@@ -12,78 +12,93 @@ check_explainer_figs.py regenerates the figure and fails if the committed file d
 """
 import os
 import re
+from collections.abc import Iterable
 from fractions import Fraction as F
 
 ROOT = os.environ.get("CUSTODES_TARGET_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 Q = r"⟨(-?\d+(?:/\d+)?), (-?\d+(?:/\d+)?)⟩"
 
+C = tuple[F, F]                      # Gaussian rational re + i im
+CMat = list[list[C]]
+Pt = tuple[int, int]
+Loop = list[tuple[int, bool]]
 
-def read(rel):
-    return open(os.path.join(ROOT, rel), encoding="utf-8").read()
+
+def read(rel: str) -> str:
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        return fh.read()
 
 
-def nerve():
+def _search(pattern: str, text: str, flags: int = 0) -> re.Match[str]:
+    m = re.search(pattern, text, flags)
+    if m is None:
+        raise ValueError(f"pattern not found in the Lean source: {pattern}")
+    return m
+
+
+def nerve() -> tuple[list[tuple[int, int]], list[tuple[int, int, int]], dict[str, Loop]]:
     ex = read("lean/Custodes/Algebra/NonAbelianExamples.lean")
-    m = re.search(r"def torus : Nerve 9 := ⟨\[(.*?)\], \[(.*?)\]⟩", ex)
-    edges = [tuple(map(int, e)) for e in re.findall(r"\((\d+), (\d+)\)", m.group(1))]
-    tris = [tuple(map(int, t)) for t in re.findall(r"\((\d+), (\d+), (\d+)\)", m.group(2))]
+    m = _search(r"def torus : Nerve 9 := ⟨\[(.*?)\], \[(.*?)\]⟩", ex)
+    edges = [(int(a), int(b)) for a, b in re.findall(r"\((\d+), (\d+)\)", m.group(1))]
+    tris = [(int(a), int(b), int(c)) for a, b, c in re.findall(r"\((\d+), (\d+), (\d+)\)", m.group(2))]
     lie = read("lean/Custodes/Algebra/NonAbelianLieExamples.lean")
-    loops = {}
+    loops: dict[str, Loop] = {}
     for name, src in (("torus_x", ex), ("torus_y", ex), ("torus_xy", lie)):
-        body = re.search(rf"def {name} : List \(Fin 9 × Bool\) := \[(.*?)\]", src).group(1)
+        body = _search(rf"def {name} : List \(Fin 9 × Bool\) := \[(.*?)\]", src).group(1)
         loops[name] = [(int(b), f == "true") for b, f in re.findall(r"\((\d+), (true|false)\)", body)]
     return edges, tris, loops
 
 
-def table(name):
+def table(name: str) -> dict[tuple[int, int], CMat]:
     lie = read("lean/Custodes/Algebra/NonAbelianLieExamples.lean")
-    body = re.search(rf"def {name}_tbl : .*?:=\n  \[(.*?)\]\n\n", lie, re.S).group(1)
-    out = {}
+    body = _search(rf"def {name}_tbl : .*?:=\n  \[(.*?)\]\n\n", lie, re.S).group(1)
+    out: dict[tuple[int, int], CMat] = {}
     for u, w, b in re.findall(r"\(\((\d+), (\d+)\), !!\[(.*?)\]\)", body, re.S):
-        out[(int(u), int(w))] = [[(F(a), F(c)) for a, c in re.findall(Q, row)] for row in b.split(";")]
+        out[(int(u), int(w))] = [[(F(a), F(c)) for a, c in re.findall(Q, row)] for row in str(b).split(";")]
     return out
 
 
-def cmul(x, y):
+def cmul(x: C, y: C) -> C:
     return (x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0])
 
 
-def cadd(x, y):
+def cadd(x: C, y: C) -> C:
     return (x[0] + y[0], x[1] + y[1])
 
 
-def mmul(A, B):
+def mmul(A: CMat, B: CMat) -> CMat:
     n = len(A)
     return [[sum_c(cmul(A[i][k], B[k][j]) for k in range(n)) for j in range(n)] for i in range(n)]
 
 
-def sum_c(it):
+def sum_c(it: Iterable[C]) -> C:
     r = (F(0), F(0))
     for v in it:
         r = cadd(r, v)
     return r
 
 
-def eye(n):
+def eye(n: int) -> CMat:
     return [[(F(1), F(0)) if i == j else (F(0), F(0)) for j in range(n)] for i in range(n)]
 
 
-def herm(A):
+def herm(A: CMat) -> CMat:
     n = len(A)
     return [[(A[j][i][0], -A[j][i][1]) for j in range(n)] for i in range(n)]
 
 
-def wilson(tbl, loop, n=2):
-    g = lambda a, b: tbl.get((a, b), eye(n))  # noqa: E731  (Lean: lookup ... getD 1)
-    H, a = eye(n), 0
+def wilson(tbl: dict[tuple[int, int], CMat], loop: Loop, n: int = 2) -> C:
+    def g(a: int, b: int) -> CMat:
+        return tbl.get((a, b), eye(n))  # Lean: lookup ... getD 1
+    hol, a = eye(n), 0
     for b, f in loop:
-        H = mmul(H, g(a, b) if f else herm(g(b, a)))
+        hol = mmul(hol, g(a, b) if f else herm(g(b, a)))
         a = b
     assert a == 0, "loop must close at vertex 0"
-    return sum_c(H[i][i] for i in range(n))
+    return sum_c(hol[i][i] for i in range(n))
 
 
-def fmt(z):
+def fmt(z: C) -> str:
     re_, im_ = z
     assert im_ == 0, "SU(2) Wilson loops here are real"
     if re_.denominator == 1:
@@ -92,11 +107,11 @@ def fmt(z):
     return f"${sign}{abs(re_.numerator)}/{re_.denominator}$"
 
 
-def pos(v):
+def pos(v: int) -> Pt:
     return (v % 3, v // 3)
 
 
-def unwrap(tri):
+def unwrap(tri: tuple[int, ...]) -> list[Pt]:
     """Place a triangle's vertices as a connected unit triangle inside the square [0,3]^2."""
     a = pos(tri[0])
     pts = [a]
@@ -113,9 +128,10 @@ def unwrap(tri):
     raise ValueError(f"cannot place triangle {tri}")
 
 
-def loop_path(loop):
+def loop_path(loop: Loop) -> list[Pt]:
     """Unwrapped polyline of a closed loop starting at vertex 0 = (0,0)."""
-    p, pts = (0, 0), [(0, 0)]
+    p: Pt = (0, 0)
+    pts: list[Pt] = [(0, 0)]
     for b, _ in loop:
         c, r = pos(b)
         p = min(((c + 3 * i, r + 3 * j) for i in (-1, 0, 1, 2) for j in (-1, 0, 1, 2)),
@@ -124,16 +140,17 @@ def loop_path(loop):
     return pts
 
 
-def main():
+def main() -> None:
     edges, tris, loops = nerve()
     g1, g2 = table("su2_g1"), table("su2_g2")
     rows = [(name, lab, wilson(g1, loops[name]), wilson(g2, loops[name]))
             for name, lab in (("torus_x", "$x$"), ("torus_y", "$y$"), ("torus_xy", "diagonal"))]
-    seg = set()
+    seg: set[tuple[Pt, Pt]] = set()
     for t in tris:
         p = unwrap(t)
         for i in range(3):
-            seg.add(tuple(sorted((p[i], p[(i + 1) % 3]))))
+            lo, hi = sorted((p[i], p[(i + 1) % 3]))
+            seg.add((lo, hi))
     S = 1.0  # cm per lattice step
     out = ["% Generated by python/gen_explainer_figs.py from the Lean data; do not edit.",
            f"% nerve: 9 vertices, {len(edges)} edges, {len(tris)} triangles; loops and Wilson loops computed exactly.",

@@ -1,0 +1,17 @@
+schema = "custodes.steps/1"
+
+[tool.sage]
+pin = "10.10"
+
+[[step]]
+id = "sage_certs"
+group = "Independent systems"
+title = "fixture"
+command = ["{python}", "tools/independent/sage.py", "--result", "{result}"]
+needs = ["python", "sage"]
+est_s = 1
+interpreter = "venv"
+
+[step.scope]
+paths = ["src/*.py"]
+exclude = ["src/skip_*.py"]

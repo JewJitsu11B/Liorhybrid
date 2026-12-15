@@ -16,8 +16,14 @@ from itertools import product
 
 N3 = 3
 
+El = tuple[str, int]                     # ("r", k) rotation or ("sr", k) reflection in D₃
+Edge = tuple[int, int]
+Tri = tuple[int, int, int]
+Loop = list[tuple[int, bool]]            # (next vertex, edge traversed forwards)
+Cocycle = dict[Edge, El]
 
-def mul(a, b):
+
+def mul(a: El, b: El) -> El:
     (s, i), (t, j) = a, b
     if s == "r" and t == "r":
         return ("r", (i + j) % N3)
@@ -28,51 +34,55 @@ def mul(a, b):
     return ("r", (j - i) % N3)
 
 
-ONE = ("r", 0)
+ONE: El = ("r", 0)
 
 
-def inv(a):
+def inv(a: El) -> El:
     return ("r", (-a[1]) % N3) if a[0] == "r" else a
 
 
-def power(a, k):
+def power(a: El, k: int) -> El:
     out = ONE
     for _ in range(abs(k)):
         out = mul(out, a if k > 0 else inv(a))
     return out
 
 
-def lean_el(a):
+def lean_el(a: El) -> str:
     return f"{a[0]} {a[1]}"
 
 
 # ---- spaces -------------------------------------------------------------------------------------
-CIRCLE_E = [(0, 1), (1, 2), (0, 2)]
-CIRCLE_T: list[tuple[int, int, int]] = []
+CIRCLE_E: list[Edge] = [(0, 1), (1, 2), (0, 2)]
+CIRCLE_T: list[Tri] = []
 
 
-def torus():
-    v = lambda x, y: 3 * (x % 3) + (y % 3)
-    E, T = set(), set()
+def torus() -> tuple[list[Edge], list[Tri]]:
+    def v(x: int, y: int) -> int:
+        return 3 * (x % 3) + (y % 3)
+    edge_set: set[Edge] = set()
+    tri_set: set[Tri] = set()
     for x, y in product(range(3), repeat=2):
         for dx, dy in [(1, 0), (0, 1), (1, 1)]:
-            E.add(tuple(sorted((v(x, y), v(x + dx, y + dy)))))
+            p, q = sorted((v(x, y), v(x + dx, y + dy)))
+            edge_set.add((p, q))
         for tri in [(v(x, y), v(x + 1, y), v(x + 1, y + 1)), (v(x, y), v(x, y + 1), v(x + 1, y + 1))]:
-            T.add(tuple(sorted(tri)))
-    E, T = sorted(E), sorted(T)
-    assert (len(E), len(T)) == (27, 18)
-    for i, j, k in T:
-        assert {(i, j), (j, k), (i, k)} <= set(E)
-    return E, T
+            a, b, c = sorted(tri)
+            tri_set.add((a, b, c))
+    edges, tris = sorted(edge_set), sorted(tri_set)
+    assert (len(edges), len(tris)) == (27, 18)
+    for i, j, k in tris:
+        assert {(i, j), (j, k), (i, k)} <= set(edges)
+    return edges, tris
 
 
 TORUS_E, TORUS_T = torus()
 
 
-def flat_torus(a, b):
+def flat_torus(a: El, b: El) -> Cocycle:
     """Cocycle with holonomy a around x and b around y (a, b must commute)."""
     assert mul(a, b) == mul(b, a)
-    g = {}
+    g: Cocycle = {}
     for u, w in TORUS_E:
         xu, yu, xw, yw = u // 3, u % 3, w // 3, w % 3
         for dx, dy in [(1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (-1, -1)]:
@@ -87,7 +97,7 @@ def flat_torus(a, b):
     return g
 
 
-def hol(g, a, path):
+def hol(g: Cocycle, a: int, path: Loop) -> El:
     out = ONE
     for b, f in path:
         out = mul(out, g[(a, b)] if f else inv(g[(b, a)]))
@@ -95,18 +105,19 @@ def hol(g, a, path):
     return out
 
 
-LOOP_X = [(3, True), (6, True), (0, False)]          # (0,0) → (1,0) → (2,0) → (0,0)
-LOOP_Y = [(1, True), (2, True), (0, False)]          # (0,0) → (0,1) → (0,2) → (0,0)
-LOOP_C = [(1, True), (2, True), (0, False)]          # around the circle
+LOOP_X: Loop = [(3, True), (6, True), (0, False)]    # (0,0) → (1,0) → (2,0) → (0,0)
+LOOP_Y: Loop = [(1, True), (2, True), (0, False)]    # (0,0) → (0,1) → (0,2) → (0,0)
+LOOP_C: Loop = [(1, True), (2, True), (0, False)]    # around the circle
 
-R1, R2 = ("r", 1), ("r", 2)
+R1: El = ("r", 1)
+R2: El = ("r", 2)
 G1 = flat_torus(R1, R1)
 G2 = flat_torus(R1, R2)
 assert hol(G1, 0, LOOP_X) == R1 and hol(G1, 0, LOOP_Y) == R1
 assert hol(G2, 0, LOOP_X) == R1 and hol(G2, 0, LOOP_Y) == R2
-GC = {(0, 1): ("sr", 0), (1, 2): ("sr", 1), (0, 2): ONE}
+GC: Cocycle = {(0, 1): ("sr", 0), (1, 2): ("sr", 1), (0, 2): ONE}
 assert hol(GC, 0, LOOP_C) == R1
-ELEMS = [("r", k) for k in range(3)] + [("sr", k) for k in range(3)]
+ELEMS: list[El] = [("r", k) for k in range(3)] + [("sr", k) for k in range(3)]
 # no single c conjugates (r1, r1) to (r1, r2)
 assert not any(mul(mul(c, R1), inv(c)) == R1 and mul(mul(c, R1), inv(c)) == R2 for c in ELEMS)
 
@@ -115,19 +126,22 @@ H3 = [ELEMS[(5 * i + 1) % 6] for i in range(9)]
 G3 = {(u, w): mul(H3[u], inv(H3[w])) for u, w in TORUS_E}
 
 
-def lean_table(name, n, g):
+def lean_table(name: str, n: int, g: Cocycle) -> str:
     body = ", ".join(f"(({u}, {w}), {lean_el(x)})" for (u, w), x in sorted(g.items()))
     return (f"def {name}_tbl : List ((Fin {n} × Fin {n}) × DihedralGroup 3) := [{body}]\n\n"
             f"def {name} (i j : Fin {n}) : DihedralGroup 3 := (({name}_tbl.lookup (i, j))).getD 1\n")
 
 
-def lean_path(p):
+def lean_path(p: Loop) -> str:
     return "[" + ", ".join(f"({b}, {'true' if f else 'false'})" for b, f in p) + "]"
 
 
-def main():
-    E = lambda L: "[" + ", ".join(f"({a}, {b})" for a, b in L) + "]"
-    T = lambda L: "[" + ", ".join(f"({a}, {b}, {c})" for a, b, c in L) + "]"
+def main() -> None:
+    def E(L: list[Edge]) -> str:
+        return "[" + ", ".join(f"({a}, {b})" for a, b in L) + "]"
+
+    def T(L: list[Tri]) -> str:
+        return "[" + ", ".join(f"({a}, {b}, {c})" for a, b, c in L) + "]"
     h3 = "![" + ", ".join(lean_el(x) for x in H3) + "]"
     print(f'''import Custodes.Algebra.NonAbelian
 import Mathlib.GroupTheory.SpecificGroups.Dihedral

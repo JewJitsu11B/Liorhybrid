@@ -30,7 +30,8 @@ custodiet cert validate FILE  the form: sha256, then the data against its spec (
                               shapes, triangularity); no Lean needed
 custodiet cert recheck FILE   independent exact re-check in Rust (advisory, never a certification)
 custodiet cert check FILE     the Lean kernel checks it; prints the checked declaration and its axioms
-custodiet gate GN [ARGS...]   run release gate G1..G8, e.g. custodiet gate G4 --target targets/custodes.toml
+custodiet gate GN [ARGS...]   run release gate GN (the checkout's gates/gN_*.py) with the same Python as
+                              selftest, e.g. custodiet gate G4 --target targets/custodes.toml
 custodiet example torus       SU(2) Wilson loops on the 3x3 torus, computed from the Lean data
 ```
 

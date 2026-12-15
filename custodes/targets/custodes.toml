@@ -45,6 +45,8 @@ jaxtyping = "0.3.11"
 z3-solver = "5.5.0.0"
 pint = "0.26.2"
 mutmut = "3.10.0"
+crosshair-tool = "0.0.118"
+scipy-stubs = "1.18.1.1"
 
 [certs]
 dirs = ["python/examples"]

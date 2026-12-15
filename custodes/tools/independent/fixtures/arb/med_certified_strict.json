@@ -1,0 +1,2 @@
+{"id": "arb_med_certified_equals_sharp", "tool": "mediation_exact", "kind": "override_certified", "check": "strict", "nie": ["47/40", "67/20"],
+ "expect": "a certified interval equal to the sharp one fails the 'not sharp' check"}

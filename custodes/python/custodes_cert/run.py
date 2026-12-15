@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import emit, schema
 
@@ -52,11 +53,13 @@ def _git_head() -> str | None:
     return r.stdout.strip() or None
 
 
-def provenance() -> dict:
-    vers = {}
+# The verdict and provenance records are JSON objects with mixed value types (printed by json.dumps).
+def provenance() -> dict[str, Any]:
+    vers: dict[str, str | None] = {}
     for mod in ("flint", "sympy"):
         try:
-            vers[mod] = __import__(mod).__version__
+            v: str = __import__(mod).__version__   # __import__ returns Any: an optional third-party module
+            vers[mod] = v
         except Exception:
             vers[mod] = None
     return {"toolchain": (LEAN_DIR / "lean-toolchain").read_text().strip(),
@@ -71,7 +74,7 @@ def lean_cmd() -> list[str]:
     return ["lake", "env", "lean"]
 
 
-def auto_band(cert: dict, budget: int = 4096) -> int | None:
+def auto_band(cert: schema.Cert, budget: int = 4096) -> int | None:
     """Row-band width keeping each band's product work (width·n²) under `budget`; None = single shot."""
     try:
         data = cert["data"]
@@ -83,11 +86,14 @@ def auto_band(cert: dict, budget: int = 4096) -> int | None:
     return max(1, budget // max(1, n * n))
 
 
-def run_cert(cert: dict, timeout: int = 3600, band_rows: int | None = -1, engine: str = "auto") -> dict:
-    out = {"verdict": "ERROR", "spec_id": cert.get("spec_id") if isinstance(cert, dict) else None,
-           "cert_sha256": cert.get("sha256") if isinstance(cert, dict) else None}
+def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
+             engine: str = "auto") -> dict[str, Any]:
+    # `cert` is parsed JSON and may not be an object at all (main passes whatever the file holds)
+    c: schema.Cert | None = cert if schema.is_obj(cert) else None
+    out: dict[str, Any] = {"verdict": "ERROR", "spec_id": c.get("spec_id") if c is not None else None,
+                           "cert_sha256": c.get("sha256") if c is not None else None}
     if band_rows == -1:
-        band_rows = auto_band(cert) if isinstance(cert, dict) else None
+        band_rows = auto_band(c) if c is not None else None
     out["band_rows"] = band_rows
     out["engine"] = engine
     try:
@@ -95,9 +101,10 @@ def run_cert(cert: dict, timeout: int = 3600, band_rows: int | None = -1, engine
     except (schema.SchemaError, KeyError, TypeError, ValueError, ZeroDivisionError) as e:
         out["reason"] = f"schema: {e}"
         return out
+    assert c is not None  # emit refuses anything that is not an object
     src += f"\n#print axioms {result}\n"
     WORK.mkdir(parents=True, exist_ok=True)
-    f = WORK / f"{cert['sha256'][:16]}.lean"
+    f = WORK / f"{c['sha256'][:16]}.lean"
     f.write_text(src)
     out["lean_file"] = str(f.relative_to(CUSTODES))
     out["lean_sha256"] = hashlib.sha256(src.encode()).hexdigest()
@@ -116,6 +123,7 @@ def run_cert(cert: dict, timeout: int = 3600, band_rows: int | None = -1, engine
         head = "\n".join(log.splitlines()[:12])
         out["reason"] = head or f"lean exited with code {r.returncode} and no output (killed? {r.returncode in (-9, 137)})"
         return out
+    axioms: set[str]
     m = re.search(r"'" + re.escape(result) + r"' depends on axioms: \[([^\]]*)\]", log)
     if m:
         axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
@@ -144,7 +152,8 @@ def main(argv: list[str]) -> int:
         return 2
     v = run_cert(cert)
     print(json.dumps(v, indent=1, ensure_ascii=False))
-    return EXIT[v["verdict"]]
+    code: int = EXIT[v["verdict"]]
+    return code
 
 
 if __name__ == "__main__":

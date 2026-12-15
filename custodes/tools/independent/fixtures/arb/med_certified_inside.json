@@ -1,0 +1,2 @@
+{"id": "arb_med_certified_excludes_sharp", "tool": "mediation_exact", "kind": "override_certified", "check": "inside", "nie": ["6/5", "273/80"],
+ "expect": "a certified interval whose lower end (1.2) is above the exact sharp lower end is refused"}

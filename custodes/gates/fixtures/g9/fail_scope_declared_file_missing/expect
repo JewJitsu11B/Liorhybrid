@@ -1,0 +1,2 @@
+fail
+scope_missing src/missing.py: declared path matches no file in the tree

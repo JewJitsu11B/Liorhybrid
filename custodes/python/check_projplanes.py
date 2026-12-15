@@ -17,46 +17,52 @@ import itertools
 import json
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(os.environ.get("CUSTODES_TARGET_ROOT", Path(__file__).resolve().parent.parent))
-PASS = FAIL = 0
+npass = nfail = 0
+
+Simplex = tuple[int, ...]           # sorted vertex tuple
+SparseRow = dict[int, int]          # {column: entry}
+IntMat = list[list[int]]
 
 
-def ok(cond, msg):
-    global PASS, FAIL
+def ok(cond: bool, msg: str) -> None:
+    global npass, nfail
     if cond:
-        PASS += 1
+        npass += 1
     else:
-        FAIL += 1
+        nfail += 1
         print("FAIL:", msg)
 
 
 # ---------- simplicial machinery (own implementation) ----------
-def all_faces(facets, k):
+def all_faces(facets: Sequence[Simplex], k: int) -> list[Simplex]:
     return sorted({c for f in facets for c in itertools.combinations(sorted(f), k + 1)})
 
 
-def boundary_sparse(hi, lo_index):
+def boundary_sparse(hi: list[Simplex], lo_index: dict[Simplex, int]) -> list[SparseRow]:
     """∂: rows = hi simplices, entries {lo index: sign}."""
-    rows = []
+    rows: list[SparseRow] = []
     for t in hi:
         rows.append({lo_index[t[:i] + t[i + 1:]]: (-1) ** i for i in range(len(t))})
     return rows
 
 
-def unit_eliminate(rows, ncols):
+def unit_eliminate(rows: list[SparseRow], ncols: int) -> tuple[int, bool]:
     """Eliminate a sparse integer matrix (list of dict rows) with ±1 pivots.
     Returns (rank, complete) where complete means the matrix was reduced to zero."""
     rows = [dict(r) for r in rows if r]
-    cols = {}
+    cols: dict[int, set[int]] = {}
     for i, r in enumerate(rows):
         for c in r:
             cols.setdefault(c, set()).add(i)
     alive = set(range(len(rows)))
     rank = 0
     while True:
-        best = None
+        best: tuple[int, int] | None = None
         for i in sorted(alive, key=lambda i: len(rows[i])):
             for c, v in rows[i].items():
                 if abs(v) == 1:
@@ -94,7 +100,8 @@ def unit_eliminate(rows, ncols):
     return rank, complete
 
 
-def integral_homology(facets, dim):
+def integral_homology(facets: Sequence[Simplex], dim: int) \
+        -> tuple[list[list[Simplex]], list[dict[Simplex, int]], list[int], bool]:
     S = [all_faces(facets, k) for k in range(dim + 1)]
     idx = [{s: i for i, s in enumerate(Sk)} for Sk in S]
     ranks = [0] * (dim + 2)
@@ -107,23 +114,23 @@ def integral_homology(facets, dim):
     return S, idx, betti, free
 
 
-def link(facets, v):
+def link(facets: Sequence[Simplex], v: int) -> list[Simplex]:
     return [tuple(u for u in f if u != v) for f in facets if v in f]
 
 
-def is_pseudomanifold(facets, dim):
-    cnt = {}
+def is_pseudomanifold(facets: Sequence[Simplex], dim: int) -> bool:
+    cnt: dict[Simplex, int] = {}
     for f in facets:
         for r in itertools.combinations(sorted(f), dim):
             cnt[r] = cnt.get(r, 0) + 1
     return all(c == 2 for c in cnt.values())
 
 
-def connected(facets):
+def connected(facets: Sequence[Simplex]) -> bool:
     verts = sorted({v for f in facets for v in f})
     parent = {v: v for v in verts}
 
-    def find(v):
+    def find(v: int) -> int:
         while parent[v] != v:
             v = parent[v]
         return v
@@ -133,17 +140,22 @@ def connected(facets):
     return len({find(v) for v in verts}) == 1
 
 
-def cup_pair(x, idxk, F, top, k):
+def cup_pair(x: dict[Simplex, int], idxk: dict[Simplex, int] | None, F: list[int], top: list[Simplex],
+             k: int) -> int:
     """⟨x ⌣ x, F⟩, Alexander–Whitney front k-face times back k-face, F on vertex-ordered top simplices."""
     return sum(c * x.get(top[i][:k + 1], 0) * x.get(top[i][k:], 0) for i, c in enumerate(F) if c)
 
 
 # ---------- ℂP² from the Lean file ----------
-def parse_lean(paths):
+def parse_lean(paths: list[Path]) -> tuple[dict[str, list[int]], dict[str, IntMat], dict[str, list[Simplex]]]:
     text = "\n".join(p.read_text() for p in paths)
-    lit = lambda s: [int(m.group(2)) if m.group(1) == "ofNat" else -int(m.group(2)) - 1
-                     for m in re.finditer(r"\(\.(ofNat|negSucc) (\d+)\)", s)]
-    zrows, zmats, nats = {}, {}, {}
+
+    def lit(s: str) -> list[int]:
+        return [int(m.group(2)) if m.group(1) == "ofNat" else -int(m.group(2)) - 1
+                for m in re.finditer(r"\(\.(ofNat|negSucc) (\d+)\)", s)]
+    zrows: dict[str, list[int]] = {}
+    zmats: dict[str, IntMat] = {}
+    nats: dict[str, list[Simplex]] = {}
     for m in re.finditer(r"^def (\w+) : List ℤ := (\[.*\])$", text, re.M):
         zrows[m.group(1)] = lit(m.group(2))
     for m in re.finditer(r"^def (\w+) : List \(List ℤ\) := \[(.*)\]$", text, re.M):
@@ -154,13 +166,13 @@ def parse_lean(paths):
     return zrows, zmats, nats
 
 
-def mat(rows, nrows, ncols):
+def mat(rows: IntMat, nrows: int, ncols: int) -> IntMat:
     M = [list(r) for r in rows]
     assert len(M) == nrows and all(len(r) == ncols for r in M), (len(M), nrows, ncols)
     return M
 
 
-def mm(A, B, n, k, m):
+def mm(A: IntMat, B: IntMat, n: int, k: int, m: int) -> IntMat:
     out = [[0] * m for _ in range(n)]
     for i in range(n):
         Ai = A[i]
@@ -175,11 +187,11 @@ def mm(A, B, n, k, m):
     return out
 
 
-def T(M, nrows, ncols):
+def T(M: IntMat, nrows: int, ncols: int) -> IntMat:
     return [[M[i][j] for i in range(nrows)] for j in range(ncols)]
 
 
-def check_cp2():
+def check_cp2() -> None:
     base = ROOT / "lean/Custodes/Topology"
     zrows, zmats, nats = parse_lean([base / "CP2.lean"] + sorted((base / "CP2").glob("*.lean")))
     facets = nats["facets"]
@@ -195,7 +207,7 @@ def check_cp2():
         _, _, b, free = integral_homology(link(facets, v), 3)
         ok(b == [1, 0, 0, 1] and free, f"CP2 link({v}) is a homology 3-sphere: {b}")
     # coboundaries δ_k : C^k → C^{k+1}, rows (k+1)-simplices
-    d = []
+    d: list[IntMat] = []
     for k in range(4):
         idx = {s: i for i, s in enumerate(S[k])}
         D = [[0] * n[k] for _ in range(n[k + 1])]
@@ -211,15 +223,15 @@ def check_cp2():
     for k in range(5):
         m = n[k + 1] if k < 4 else 0
         p = n[k - 1] if k > 0 else 0
-        A = d[k] if k < 4 else []
-        B = d[k - 1] if k > 0 else [[] for _ in range(n[k])]
+        A: IntMat = d[k] if k < 4 else []
+        B: IntMat = d[k - 1] if k > 0 else [[] for _ in range(n[k])]
         R = mat(zmats[f"R{k}"], n[k], m)
         L = T(mat(zmats[f"L{k}t"], n[k], p), n[k], p)  # p × n
         RA = mm(R, A, n[k], m, n[k]) if m else [[0] * n[k] for _ in range(n[k])]
         BL = mm(B, L, n[k], p, n[k]) if p else [[0] * n[k] for _ in range(n[k])]
         if k in (0, 2, 4):
-            r, z, x = zrows[f"r{k}"], zrows[f"z{k}"], zrows[f"x{k}"]
-            lhs_ok = all(RA[i][j] == (i == j) + BL[i][j] + r[i] * z[j] for i in range(n[k]) for j in range(n[k]))
+            rk, z, x = zrows[f"r{k}"], zrows[f"z{k}"], zrows[f"x{k}"]
+            lhs_ok = all(RA[i][j] == (i == j) + BL[i][j] + rk[i] * z[j] for i in range(n[k]) for j in range(n[k]))
             ok(lhs_ok, f"CP2 H{k}: R·A = 1 + B·L + r zᵀ")
             ok(all(sum(z[i] * B[i][j] for i in range(n[k])) == 0 for j in range(p)), f"CP2 z{k} is a cycle")
             ok(all(sum(A[i][j] * x[j] for j in range(n[k])) == 0 for i in range(m)), f"CP2 x{k} is a cocycle")
@@ -238,24 +250,24 @@ def check_cp2():
     ok(b == [1, 0, 1, 0, 1] and free, f"CP2 integral homology free with Betti {b}")
 
 
-def check_hp2():
-    data = json.loads((ROOT / "python/data/hp2_cert.json").read_text())
-    facets = [tuple(sorted(f)) for f in data["facets"]]
+def check_hp2() -> None:
+    data: dict[str, Any] = json.loads((ROOT / "python/data/hp2_cert.json").read_text())  # JSON: untyped
+    facets: list[Simplex] = [tuple(sorted(f)) for f in data["facets"]]
     ok(len(facets) == 490 and len(set(facets)) == 490, "HP2: 490 distinct facets")
-    S, idx, betti, free = integral_homology(facets, 8)
+    S, _, betti, free = integral_homology(facets, 8)
     fv = [len(s) for s in S]
     ok(fv == [15, 105, 455, 1365, 3003, 4515, 4230, 2205, 490] == data["f_vector"], f"HP2 f-vector {fv}")
     ok(sum((-1) ** k * v for k, v in enumerate(fv)) == 3, "HP2 Euler characteristic 3")
     ok(is_pseudomanifold(facets, 8) and connected(facets), "HP2 connected pseudomanifold")
     ok(betti == [1, 0, 0, 0, 1, 0, 0, 0, 1] and free, f"HP2 integral homology free with Betti {betti}")
-    x4 = {tuple(s): v for s, v in data["x4"]}
-    z4 = {tuple(s): v for s, v in data["z4"]}
-    F = {tuple(s): v for s, v in data["F"]}
+    x4: dict[Simplex, int] = {tuple(s): v for s, v in data["x4"]}
+    z4: dict[Simplex, int] = {tuple(s): v for s, v in data["z4"]}
+    F: dict[Simplex, int] = {tuple(s): v for s, v in data["F"]}
     # x4 cocycle: (δx)(t) = Σ_i (-1)^i x(t \ t_i) = 0 on every 5-simplex
     ok(all(sum((-1) ** i * x4.get(t[:i] + t[i + 1:], 0) for i in range(6)) == 0 for t in S[5]), "HP2 δx4 = 0")
     # z4 and F cycles
-    def boundary_zero(c, k):
-        acc = {}
+    def boundary_zero(c: dict[Simplex, int], k: int) -> bool:
+        acc: dict[Simplex, int] = {}
         for t, v in c.items():
             for i in range(k + 1):
                 f = t[:i] + t[i + 1:]
@@ -274,7 +286,12 @@ def check_hp2():
         ok(b == [1, 0, 0, 0, 0, 0, 0, 1] and fr, f"HP2 link({v}) is a homology 7-sphere: {b}")
 
 
-check_cp2()
-check_hp2()
-print(f"PASS={PASS} FAIL={FAIL}")
-raise SystemExit(1 if FAIL else 0)
+def main() -> None:
+    check_cp2()
+    check_hp2()
+    print(f"PASS={npass} FAIL={nfail}")
+    raise SystemExit(1 if nfail else 0)
+
+
+if __name__ == "__main__":
+    main()

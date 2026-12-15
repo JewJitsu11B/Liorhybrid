@@ -1,0 +1,276 @@
+"""Tests of custodes_cert.runner (docs/plans/RUNNER_API.md) on tiny fake registries in tmp dirs.
+
+Each fake checkout is a folder with its own steps.toml whose steps are one-line Python commands, so the
+tests take seconds and never run the real (slow) steps. The G9 tests use the real gates/g9_scope.py."""
+from __future__ import annotations
+
+import json
+import sys
+import threading
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "python"))
+from custodes_cert import runner  # noqa: E402
+
+G9 = REPO / "gates" / "g9_scope.py"
+HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
+       'setup = "bash tools/setup_env.sh"\n\n'
+
+
+def step(sid: str, code: str, needs: str = '["python"]', extra: str = "", group: str = "Re-checks") -> str:
+    cmd = json.dumps(["{python}", "-c", code])
+    return (f'[[step]]\nid = "{sid}"\ngroup = "{group}"\ntitle = "{sid}"\ndescription = "test step {sid}"\n'
+            f"command = {cmd}\nneeds = {needs}\nest_s = 1\ninterpreter = \"venv\"\n{extra}\n")
+
+
+def checkout(tmp: Path, body: str) -> Path:
+    root = tmp / "co"
+    root.mkdir()
+    (root / "steps.toml").write_text(HEAD + body, encoding="utf-8")
+    return root
+
+
+def go(root: Path, *args: str) -> int:
+    return runner.main(["--ci", "--root", str(root), "--report-dir", str(root / "rep"), *args])
+
+
+def obj(v: object) -> dict[str, object]:
+    assert isinstance(v, dict)
+    return {str(k): x for k, x in cast("dict[object, object]", v).items()}
+
+
+def objs(v: object) -> list[dict[str, object]]:
+    assert isinstance(v, list)
+    return [obj(x) for x in cast("list[object]", v)]
+
+
+def report(root: Path) -> dict[str, object]:
+    raw: object = json.loads((root / "rep" / "report.json").read_text(encoding="utf-8"))
+    return obj(raw)
+
+
+def statuses(root: Path) -> dict[str, str]:
+    return {str(s["step"]): str(s["status"]) for s in objs(report(root)["steps"])}
+
+
+# ------------------------------------------------------------------------------------------ exit codes
+
+def test_unknown_step_id_exits_2(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass"))
+    assert go(root, "--steps", "a,nope") == 2
+    assert not (root / "rep" / "report.json").exists()
+
+
+def test_unknown_config_key_or_step_exits_2(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass"))
+    cfg = root / "custodiet.toml"
+    cfg.write_text("[run]\nversion = 1\nsteps = [\"a\"]\nspeed = 11\n", encoding="utf-8")
+    assert go(root, "--config", str(cfg)) == 2
+    cfg.write_text("[run]\nversion = 1\nsteps = [\"zzz\"]\n", encoding="utf-8")
+    assert go(root, "--config", str(cfg)) == 2
+    cfg.write_text("[run]\nversion = 2\n", encoding="utf-8")
+    assert go(root, "--config", str(cfg)) == 2
+
+
+def test_all_pass_exits_0_and_says_gates_not_tested(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "print('ok a')") + step("b", "print('ok b')"))
+    assert go(root) == 0
+    assert statuses(root) == {"a": "PASS", "b": "PASS"}
+    rep = report(root)
+    assert rep["schema"] == "custodes.runreport/1" and rep["exit_code"] == 0
+    assert rep["gates_tested"] is False and rep["typing_mode"] == "strict"
+    md = (root / "rep" / "report.md").read_text(encoding="utf-8")
+    assert "gates themselves were not tested" in md and "Typing mode: strict" in md
+
+
+def test_failing_step_exits_1(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("good", "pass") + step("bad", "raise SystemExit(1)"))
+    assert go(root) == 1
+    assert statuses(root) == {"good": "PASS", "bad": "FAIL"}
+
+
+def test_crashing_step_is_error_not_pass(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("crash", "raise SystemExit(7)"))
+    assert go(root) == 1
+    assert statuses(root) == {"crash": "ERROR"}
+
+
+def test_missing_tool_is_skip_with_setup_and_exits_3(tmp_path: Path) -> None:
+    body = ('[tool.ghost]\npin = "1"\nversion_cmd = ["custodes-no-such-tool-xyz", "--version"]\n'
+            'setup = "apt-get install ghost"\n\n' + step("a", "pass") + step("g", "pass", '["python", "ghost"]'))
+    root = checkout(tmp_path, body)
+    assert go(root) == 3
+    assert statuses(root) == {"a": "PASS", "g": "SKIP"}
+    g = next(s for s in objs(report(root)["steps"]) if s["step"] == "g")
+    assert "ghost" in str(g["summary"]) and "apt-get install ghost" in str(g["summary"])
+    assert "PASSED WITH SKIPS" in str(report(root)["bottom_line"])
+
+
+# ------------------------------------------------------------------------------ environment, ordering
+
+def test_placeholders_and_single_thread_blas(tmp_path: Path) -> None:
+    code = ("import os, sys; print('ROOT={root}'); print('TARGET={target}'); "
+            "print('BLAS=' + ','.join(os.environ[v] for v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', "
+            "'MKL_NUM_THREADS')))")
+    root = checkout(tmp_path, step("env", code))
+    assert go(root) == 0
+    log = (root / "rep" / "logs" / "env.log").read_text(encoding="utf-8")
+    assert f"ROOT={root.resolve()}" in log
+    assert f"TARGET={root.resolve() / 'targets' / 'custodes.toml'}" in log
+    assert "BLAS=1,1,1" in log
+
+
+def test_run_first_step_listed_last_starts_first(tmp_path: Path) -> None:
+    body = (step("a", "print('a')") + step("b", "print('b')") + step("c", "print('c')")
+            + step("late", "import time; time.sleep(0.5)", extra="run_first = true"))
+    root = checkout(tmp_path, body)
+    reg = runner.load_registry(root)
+    assert [s.id for s in reg.steps] == ["a", "b", "c", "late"]   # display order = file order
+    order: list[tuple[str, str]] = []
+    lock = threading.Lock()
+
+    def on_event(ev: runner.Event) -> None:
+        if ev.get("kind") in ("start", "end"):
+            with lock:
+                order.append((str(ev.get("kind")), str(ev.get("step"))))
+
+    rep = runner.run(reg, runner.RunConfig(jobs=4, report_dir=root / "rep"), root, on_event=on_event)
+    assert rep.exit_code == 0
+    assert order[:2] == [("start", "late"), ("end", "late")], order
+    assert [o.step for o in rep.outcomes] == ["a", "b", "c", "late"]
+
+
+def test_jobs_capped_at_12(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass"))
+    runner.run(runner.load_registry(root), runner.RunConfig(jobs=50, report_dir=root / "rep"), root)
+    cfg = report(root)["config"]
+    assert isinstance(cfg, dict) and cfg["jobs"] == 12
+
+
+def test_timeout_and_cancel_are_errors(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("slow", "import time; time.sleep(60)"))
+    reg = runner.load_registry(root)
+    rep = runner.run(reg, runner.RunConfig(timeout_s=1, report_dir=root / "rep"), root)
+    assert rep.exit_code == 1 and rep.outcomes[0].status == "ERROR" and "timed out" in rep.outcomes[0].summary
+    cancel = threading.Event()
+
+    def on_event(ev: runner.Event) -> None:
+        if ev.get("kind") == "start":
+            cancel.set()
+
+    rep = runner.run(reg, runner.RunConfig(report_dir=root / "rep"), root, on_event=on_event, cancel=cancel)
+    assert rep.outcomes[0].status == "ERROR" and "cancelled" in rep.outcomes[0].summary
+    assert rep.outcomes[0].elapsed_s < 30
+
+
+def test_no_waivers_requires_strict(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass"))
+    assert go(root, "--no-waivers", "--no-strict") == 2
+
+
+def test_no_strict_is_passed_to_strict_steps_and_reported(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("tc", "import sys; print('ARGS', sys.argv[1:])", extra="strict = true"))
+    assert go(root, "--no-strict") == 0
+    assert "--no-strict" in (root / "rep" / "logs" / "tc.log").read_text(encoding="utf-8")
+    assert report(root)["typing_mode"] == "default"
+    assert "weaker than the release standard" in (root / "rep" / "report.md").read_text(encoding="utf-8")
+
+
+def test_config_round_trip_keeps_other_tables(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass") + step("b", "pass"))
+    cfg_path = root / "custodiet.toml"
+    cfg_path.write_text("[hooks]\nhook_required = false\n\n[run]\nversion = 1\njobs = 2\n", encoding="utf-8")
+    runner.save_config(cfg_path, runner.RunConfig(steps=["b"], jobs=3, strict_types=False))
+    text = cfg_path.read_text(encoding="utf-8")
+    assert "[hooks]" in text and text.count("[run]") == 1
+    cfg = runner.load_config(cfg_path)
+    assert cfg.steps == ["b"] and cfg.jobs == 3 and cfg.strict_types is False
+
+
+# --------------------------------------------------------------------------------------- tool steps + G9
+
+def tool_checkout(tmp: Path, extra_file: bool) -> Path:
+    """A checkout with one tool step whose scope is data/in.txt. With extra_file the tool reports one file
+    outside its declared scope, which G9 must refuse (scope_extra)."""
+    files = '{"data/in.txt": h("data/in.txt")' + (', "data/out.txt": h("data/out.txt")' if extra_file else "") + "}"
+    code = ("import hashlib, json, sys; h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest(); "
+            "json.dump({'tool': 'faketool', 'version': '1.0', 'command': sys.argv, "
+            f"'scope_actual': {{'files': {files}}}, 'coverage': {{'checked': 1, 'in_scope': 1}}, "
+            "'result': {'pass': 1, 'fail': 0, 'exit': 0}, 'faults': [], 'gil_off': True}, "
+            "open(sys.argv[1], 'w'))")
+    g9 = json.dumps(["{python}", str(G9), "--cert", "{cert}"])
+    body = ('[tool.faketool]\npin = "1.0"\nversion_cmd = ["{python}", "-c", "print(1.0)"]\nsetup = "none"\n\n'
+            '[[step]]\nid = "fake"\ngroup = "Independent systems"\ntitle = "fake tool"\ndescription = "d"\n'
+            f'command = {json.dumps(["{python}", "-c", code, "{result}"])}\nneeds = ["python", "faketool"]\n'
+            'est_s = 1\ninterpreter = "venv"\nscope = { paths = ["data/in.txt"] }\n\n'
+            '[[step]]\nid = "g9"\ngroup = "Proof checks"\ntitle = "G9"\ndescription = "d"\n'
+            f'command = {g9}\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\n')
+    root = checkout(tmp, body)
+    (root / "data").mkdir()
+    (root / "data" / "in.txt").write_text("in\n", encoding="utf-8")
+    (root / "data" / "out.txt").write_text("out\n", encoding="utf-8")
+    return root
+
+
+def test_tool_step_in_scope_is_certified_and_passes_g9(tmp_path: Path) -> None:
+    root = tool_checkout(tmp_path, extra_file=False)
+    lines: list[str] = []
+    rep = runner.run(runner.load_registry(root), runner.RunConfig(report_dir=root / "rep"), root,
+                     on_event=lambda ev: lines.append(str(ev.get("text"))) if ev.get("kind") == "g9" else None)
+    assert {o.step: o.status for o in rep.outcomes} == {"fake": "PASS", "g9": "PASS"}, rep.outcomes
+    cert_path = rep.outcomes[0].toolcert
+    assert cert_path is not None and cert_path.is_file()
+    cert: object = json.loads(cert_path.read_text(encoding="utf-8"))
+    assert isinstance(cert, dict) and cert["schema"] == "custodes.toolcert/1" and cert["pin"] == "1.0"
+    assert any("GATE G9 PASS" in x for x in lines), lines
+
+
+def test_g9_refused_toolcert_fails_its_step(tmp_path: Path) -> None:
+    root = tool_checkout(tmp_path, extra_file=True)
+    rep = runner.run(runner.load_registry(root), runner.RunConfig(report_dir=root / "rep"), root)
+    st = {o.step: o for o in rep.outcomes}
+    assert st["fake"].status == "FAIL" and "G9 refused" in st["fake"].summary
+    assert "scope_extra" in st["fake"].summary
+    assert st["g9"].status == "FAIL" and rep.exit_code == 1
+
+
+def test_g9_step_without_certificates_is_skip_never_pass(tmp_path: Path) -> None:
+    root = tool_checkout(tmp_path, extra_file=False)
+    assert go(root, "--steps", "g9") == 3
+    assert statuses(root) == {"g9": "SKIP"}
+
+
+def test_no_checkout_is_a_clear_error(tmp_path: Path) -> None:
+    with pytest.raises(runner.CheckoutError, match="needs a checkout"):
+        runner.find_root(tmp_path)
+    assert runner.main(["--ci", "--root", str(tmp_path)]) == 2
+
+
+def test_override_is_waived_listed_at_top_and_refused_by_no_waivers(tmp_path: Path) -> None:
+    import datetime as dt
+    import hashlib
+
+    from custodes_cert import overrides
+    root = tool_checkout(tmp_path, extra_file=True)
+    today = dt.date.today()
+    bound = hashlib.sha256((root / "data" / "out.txt").read_bytes()).hexdigest()
+    overrides.create(root, overrides.Override("fake", "scope_extra", "data/out.txt", "generated file", "test",
+                                              today, today + dt.timedelta(days=30), bound))
+    reg = runner.load_registry(root)
+    rep = runner.run(reg, runner.RunConfig(steps=["fake"], report_dir=root / "rep"), root)
+    assert rep.exit_code == 0 and rep.outcomes[0].status == "WAIVED", rep.outcomes
+    assert [(w["rule"], w["item"]) for w in rep.waivers] == [("scope_extra", "data/out.txt")]
+    md = (root / "rep" / "report.md").read_text(encoding="utf-8").splitlines()
+    assert md[2].startswith("**Bottom line:") and md[4].startswith("**Waivers: 1") and "generated file" in md[5]
+    applied = [x for x in overrides.read_log(root)[0] if x.get("event") == "applied"]
+    assert len(applied) == 1
+    cert_path = rep.outcomes[0].toolcert
+    assert cert_path is not None
+    cert = obj(json.loads(cert_path.read_text(encoding="utf-8")))
+    assert [(w["rule"], w["item"]) for w in objs(cert["waivers"])] == [("scope_extra", "data/out.txt")]
+    rep = runner.run(reg, runner.RunConfig(steps=["fake"], no_waivers=True, report_dir=root / "rep"), root)
+    assert rep.exit_code == 1 and rep.outcomes[0].status == "FAIL"

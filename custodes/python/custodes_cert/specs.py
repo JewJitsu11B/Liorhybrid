@@ -3,10 +3,17 @@ and the Mathlib statement of `result`. Only the data varies; it is emitted as li
 kernel checks exactly the numbers in the certificate (binding by construction)."""
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from fractions import Fraction as F
+from typing import Generic, TypedDict, TypeGuard, TypeVar
 
 from . import exact, schema
-from .schema import SchemaError, dec_mat, dec_q, dec_qi, dec_vec, enc_q, enc_qi
+from .schema import GI, Cert, QMat, SchemaError, dec_mat, is_list, dec_q, dec_qi, dec_vec, enc_q, enc_qi
+
+T = TypeVar("T")
+GMat = list[list[GI]]
+Data = Mapping[str, object]   # a certificate's `data` object, entries not yet checked
+Produced = dict[str, object]  # a certificate's `data` object as a producer writes it
 
 
 # ---------- Lean literals ----------
@@ -15,48 +22,81 @@ def lq(x: F) -> str:
     return f"({s} : ℚ)" if x < 0 else s
 
 
-def lqi(z) -> str:
+def lqi(z: GI) -> str:
     return f"QI.mk ({enc_q(z[0])}) ({enc_q(z[1])})"
 
 
-def lvec(v, lit) -> str:
+def lvec(v: Sequence[T], lit: Callable[[T], str]) -> str:
     return "![" + ", ".join(lit(x) for x in v) + "]"
 
 
-def lmat(M, lit, cols: int) -> str:
+def lmat(M: Sequence[Sequence[T]], lit: Callable[[T], str], cols: int) -> str:
     if not M:
         return "Matrix.of ![]"
     return "Matrix.of ![" + ", ".join(lvec(r, lit) if r else "![]" for r in M) + "]"
 
 
-def mtype(r, c, K):
+def mtype(r: int, c: int, K: str) -> str:
     return f"Matrix (Fin {r}) (Fin {c}) {K}"
 
 
 # ---------- spec definitions ----------
 class Spec:
+    """What the registry exposes: the spec's identity and the whole rendering step."""
     spec_id: str
     field: str
     band = None   # optional: callable(d, width) -> body text, for banded proofs
-
-    def decode(self, data: dict) -> dict: ...
-    def lean_defs(self, d: dict) -> list[str]: ...
     check: str
     sound: str
     statement: str  # may use {k}, {r}, {n}
 
-    def body(self, d: dict) -> str:
+    def render(self, data: Data, band_rows: int | None, engine: str) -> str:
+        """Decode `data` and return the Lean body for `engine` ("auto", "intlist" or "matrix")."""
+        raise NotImplementedError
+
+
+D = TypeVar("D", bound=Mapping[str, object])
+
+
+class TypedSpec(Spec, Generic[D]):
+    """A spec whose decoded data has the type D. `intlist` and `banded` return None where the spec
+    has no such engine."""
+
+    def decode(self, data: Data) -> D:
+        raise NotImplementedError
+
+    def lean_defs(self, d: D) -> list[str]:
+        raise NotImplementedError
+
+    def intlist(self, d: D) -> str | None:
+        return None
+
+    def banded(self, d: D, width: int) -> str | None:
+        return None
+
+    def body(self, d: D) -> str:
         fmt = {k: v for k, v in d.items() if isinstance(v, int)}
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\ntheorem cert : {self.check} = true := by decide +kernel\n\n"
                 f"theorem result : {self.statement.format(**fmt)} :=\n  {self.sound} cert\n")
+
+    def render(self, data: Data, band_rows: int | None, engine: str) -> str:
+        # engine: "intlist" (O(n³) work on List ℤ; default where available), "matrix" (decide on Matrix),
+        # with optional row bands. The data and the `result` statement are the same for every engine.
+        d = self.decode(data)
+        body = self.intlist(d) if engine in ("auto", "intlist") else None
+        if body is None and band_rows:
+            body = self.banded(d, band_rows)
+        if body is None:
+            body = self.body(d)
+        return body
 
 
 def band_proof(left: str, right: str, target: str, rows: int, width: int) -> str:
     """Band theorems for `mulRows left right target lo hi`, chained into `bands : … 0 rows`."""
     width = max(1, width)
     cuts = list(range(0, rows, width)) + [rows]
-    lines = []
+    lines: list[str] = []
     for k in range(len(cuts) - 1):
         lines.append(f"theorem band{k} : mulRows {left} {right} {target} {cuts[k]} {cuts[k+1]} = true := by\n"
                      f"  decide +kernel")
@@ -68,7 +108,7 @@ def band_proof(left: str, right: str, target: str, rows: int, width: int) -> str
 
 
 # ---------- integer-list engine ----------
-def clear_den(M):
+def clear_den(M: Sequence[Sequence[F]]) -> tuple[list[list[int]], int]:
     """Rational matrix → (integer rows, common positive denominator)."""
     from math import lcm
     d = 1
@@ -82,13 +122,13 @@ def zlit(v: int) -> str:
     return f"(.ofNat {v})" if v >= 0 else f"(.negSucc {-v - 1})"
 
 
-def zrows(name: str, rows) -> list[str]:
+def zrows(name: str, rows: Sequence[Sequence[int]]) -> list[str]:
     out = [f"def {name}_{i} : List ℤ := [" + ", ".join(zlit(v) for v in r) + "]" for i, r in enumerate(rows)]
     out.append(f"def {name} : List (List ℤ) := [" + ", ".join(f"{name}_{i}" for i in range(len(rows))) + "]")
     return out
 
 
-def rows_mul(n, X, Yt, k):
+def rows_mul(n: int, X: str, Yt: str, k: int) -> list[str]:
     """Row-split proof of `mulL (scaleL 1 X) Yt = scaleL k (idL n)`: one kernel check per row."""
     out = [f"theorem row_{i} : rowMul {Yt} 1 ({k}) {X}_{i} (idRow {n} {i}) = true := by decide +kernel"
            for i in range(n)]
@@ -97,7 +137,11 @@ def rows_mul(n, X, Yt, k):
     return out
 
 
-def _sq(data, key, dec, n=None):
+def _enc_mat(M: Sequence[Sequence[F]]) -> list[list[str]]:
+    return [[enc_q(v) for v in r] for r in M]
+
+
+def _sq(data: Data, key: str, dec: Callable[[object], T], n: int | None = None) -> list[list[T]]:
     M = dec_mat(data.get(key), dec, n, n)
     n = len(M)
     if any(len(r) != n for r in M):
@@ -105,26 +149,35 @@ def _sq(data, key, dec, n=None):
     return M
 
 
-class QUniqueSolve(Spec):
+class QUniqueSolveD(TypedDict):
+    A: QMat
+    B: QMat
+    x: list[F]
+    b: list[F]
+    n: int
+    m: int
+
+
+class QUniqueSolve(TypedSpec[QUniqueSolveD]):
     spec_id, field = "Q.unique_solve", "Q"
     check = "checkUniqueSol A B x b"
     sound = "checkUniqueSol_sound"
     statement = "A *ᵥ x = b ∧ ∀ y, A *ᵥ y = b → y = x"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QUniqueSolveD:
         A = dec_mat(data.get("A"), dec_q)
         n, m = len(A), len(A[0]) if A else 0
         return {"A": A, "B": dec_mat(data.get("B"), dec_q, m, n), "x": dec_vec(data.get("x"), dec_q, m),
                 "b": dec_vec(data.get("b"), dec_q, n), "n": n, "m": m}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QUniqueSolveD) -> list[str]:
         n, m = d["n"], d["m"]
         return [f"def A : {mtype(n, m, 'ℚ')} := {lmat(d['A'], lq, m)}",
                 f"def B : {mtype(m, n, 'ℚ')} := {lmat(d['B'], lq, n)}",
                 f"def x : Fin {m} → ℚ := {lvec(d['x'], lq)}",
                 f"def b : Fin {n} → ℚ := {lvec(d['b'], lq)}"]
 
-    def intlist(self, d):
+    def intlist(self, d: QUniqueSolveD) -> str:
         n, m = d["n"], d["m"]
         if n != m:
             return self.body(d)          # the integer path covers square systems
@@ -146,36 +199,42 @@ class QUniqueSolve(Spec):
                   f"  uniqueSol_of_intZ (checkSolZ_of (checkInvZ_of_rows rest rows) tail)"]
         return "\n\n".join(lines) + "\n"
 
-    def banded(self, d, width):
+    def banded(self, d: QUniqueSolveD, width: int) -> str:
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\n{band_proof('B', 'A', '1', d['m'], width)}\n\n"
                 f"theorem sol : checkSol A x b = true := by decide +kernel\n\n"
                 f"theorem result : {self.statement} :=\n  uniqueSol_of_bands (le_refl _) bands sol\n")
 
     @staticmethod
-    def produce(A, b):
+    def produce(A: QMat, b: list[F]) -> Produced:
         B = exact.inverse(exact.QR, A)
         x = [sum((B[i][j] * b[j] for j in range(len(b))), F(0)) for i in range(len(B))]
         return {"A": [[enc_q(v) for v in r] for r in A], "B": [[enc_q(v) for v in r] for r in B],
                 "x": [enc_q(v) for v in x], "b": [enc_q(v) for v in b]}
 
 
-class QInverse(Spec):
+class QInverseD(TypedDict):
+    A: QMat
+    B: QMat
+    n: int
+
+
+class QInverse(TypedSpec[QInverseD]):
     spec_id, field = "Q.inverse", "Q"
     check = "checkInv A B"
     sound = "checkInv_sound"
     statement = "A * B = 1 ∧ B * A = 1 ∧ A⁻¹ = B ∧ IsUnit A.det"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QInverseD:
         A = _sq(data, "A", dec_q)
         return {"A": A, "B": _sq(data, "B", dec_q, len(A)), "n": len(A)}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QInverseD) -> list[str]:
         n = d["n"]
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def B : {mtype(n, n, 'ℚ')} := {lmat(d['B'], lq, n)}"]
 
-    def intlist(self, d):
+    def intlist(self, d: QInverseD) -> str:
         n = d["n"]
         Az, dA = clear_den(d["A"])
         Bt = [list(c) for c in zip(*d["B"])] if n else []
@@ -188,47 +247,59 @@ class QInverse(Spec):
         lines += [f"theorem result : {self.statement} :=\n  inv_of_intZ (checkInvZ_of_rows rest rows)"]
         return "\n\n".join(lines) + "\n"
 
-    def banded(self, d, width):
+    def banded(self, d: QInverseD, width: int) -> str:
         defs = "\n".join(self.lean_defs(d))
         return (f"{defs}\n\n{band_proof('A', 'B', '1', d['n'], width)}\n\n"
                 f"theorem result : {self.statement} :=\n  inv_of_bands (le_refl _) bands\n")
 
     @staticmethod
-    def produce(A):
+    def produce(A: QMat) -> Produced:
         B = exact.inverse(exact.QR, A)
         return {"A": [[enc_q(v) for v in r] for r in A], "B": [[enc_q(v) for v in r] for r in B]}
 
 
-def _swaps(data, n):
+def _int_pair(p: object) -> TypeGuard[list[int]]:
+    return is_list(p) and len(p) == 2 and all(type(x) is int for x in p)
+
+
+def _swaps(data: Data, n: int) -> list[tuple[int, int]]:
     """Optional row swaps of a pivoted LU: a nonempty list of [i, j] with 0 ≤ i < j < n. Absent means
     none; an empty list is non-canonical and refused."""
     if "swaps" not in data:
         return []
     sw = data["swaps"]
-    if not isinstance(sw, list) or not sw:
+    if not is_list(sw) or not sw:
         raise SchemaError("swaps must be a nonempty list (omit the key for no swaps)")
-    out = []
+    out: list[tuple[int, int]] = []
     for p in sw:
-        if (not isinstance(p, list) or len(p) != 2 or not all(type(x) is int for x in p)
-                or not 0 <= p[0] < p[1] < n):
+        if not _int_pair(p) or not 0 <= p[0] < p[1] < n:
             raise SchemaError(f"bad swap {p!r}: need [i, j] with 0 <= i < j < n")
         out.append((p[0], p[1]))
     return out
 
 
-class QDet(Spec):
+class QDetD(TypedDict):
+    A: QMat
+    L: QMat
+    U: QMat
+    d: F
+    n: int
+    swaps: list[tuple[int, int]]
+
+
+class QDet(TypedSpec[QDetD]):
     spec_id, field = "Q.det", "Q"
     check = "checkLU A L U d"
     sound = "checkLU_sound"
     statement = "A.det = d"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QDetD:
         A = _sq(data, "A", dec_q)
         n = len(A)
         return {"A": A, "L": _sq(data, "L", dec_q, n), "U": _sq(data, "U", dec_q, n),
                 "d": dec_q(data.get("d")), "n": n, "swaps": _swaps(data, n)}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QDetD) -> list[str]:
         if d["swaps"]:
             raise SchemaError("a pivoted Q.det certificate (swaps) needs the intlist engine")
         n = d["n"]
@@ -237,7 +308,7 @@ class QDet(Spec):
                 f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, n)}",
                 f"def d : ℚ := {lq(d['d'])}"]
 
-    def intlist(self, d):
+    def intlist(self, d: QDetD) -> str:
         """Elimination certificate M A = U with M = L⁻¹, rows over their own denominators."""
         from math import lcm
         n = d["n"]
@@ -248,8 +319,9 @@ class QDet(Spec):
             M[i][i] = F(1)
             for j in range(i):
                 M[i][j] = -sum((L[i][k] * M[k][j] for k in range(j, i)), F(0))
-        def rowclear(R):
-            rows, ds = [], []
+        def rowclear(R: QMat) -> tuple[list[list[int]], list[int]]:
+            rows: list[list[int]] = []
+            ds: list[int] = []
             for r in R:
                 dr = 1
                 for x in r:
@@ -277,7 +349,8 @@ class QDet(Spec):
                   f"theorem result : {self.statement} :=\n  det_of_elimRows rest rows"]
         return "\n\n".join(lines) + "\n"
 
-    def _intlist_piv(self, d, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw):
+    def _intlist_piv(self, d: QDetD, n: int, Atz: list[list[int]], dA: int, Mz: list[list[int]], mu: list[int],
+                     Uz: list[list[int]], nu: list[int], dz: int, dd: int, sw: list[tuple[int, int]]) -> str:
         """P A = L U: the kernel rebuilds the row order from the swaps, checks AtP against At, and runs
         the row-split elimination check on AtP against the numerator (-1)^k dz."""
         pi = list(range(n))
@@ -306,7 +379,7 @@ class QDet(Spec):
                   f"theorem result : {self.statement} :=\n  det_of_elimPiv piv rest rows"]
         return "\n\n".join(lines) + "\n"
 
-    def banded(self, d, width):
+    def banded(self, d: QDetD, width: int) -> str:
         if d["swaps"]:
             raise SchemaError("a pivoted Q.det certificate (swaps) needs the intlist engine")
         defs = "\n".join(self.lean_defs(d))
@@ -315,47 +388,65 @@ class QDet(Spec):
                 f"theorem result : {self.statement} :=\n  det_of_bands (le_refl _) bands shape\n")
 
     @staticmethod
-    def produce(A):
+    def produce(A: QMat) -> Produced:
         sw, L, U, d = exact.plu(exact.QR, A)
-        e = lambda M: [[enc_q(v) for v in r] for r in M]
-        out = {"A": e(A), "L": e(L), "U": e(U), "d": enc_q(d)}
+        e = _enc_mat
+        out: Produced = {"A": e(A), "L": e(L), "U": e(U), "d": enc_q(d)}
         if sw:
             out["swaps"] = [[i, j] for i, j in sw]
         return out
 
 
-class QPosDef(Spec):
+class QPosDefD(TypedDict):
+    A: QMat
+    L: QMat
+    dv: list[F]
+    n: int
+
+
+class QPosDef(TypedSpec[QPosDefD]):
     spec_id, field = "Q.posdef", "Q"
     check = "checkLDL_Q A L dv"
     sound = "posDef_R"
     statement = "(A.map (Rat.cast : ℚ → ℝ)).PosDef"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QPosDefD:
         A = _sq(data, "A", dec_q)
         n = len(A)
         return {"A": A, "L": _sq(data, "L", dec_q, n), "dv": dec_vec(data.get("dv"), dec_q, n), "n": n}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QPosDefD) -> list[str]:
         n = d["n"]
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
                 f"def dv : Fin {n} → ℚ := {lvec(d['dv'], lq)}"]
 
     @staticmethod
-    def produce(A):
+    def produce(A: QMat) -> Produced:
         L, dv = exact.ldl(exact.QR, A)
         return {"A": [[enc_q(v) for v in r] for r in A], "L": [[enc_q(v) for v in r] for r in L],
                 "dv": [enc_q(v) for v in dv]}
 
 
-class QNullity(Spec):
+class QNullityD(TypedDict):
+    A: QMat
+    N: QMat
+    P: QMat
+    Qm: QMat
+    R: QMat
+    n: int
+    k: int
+    r: int
+
+
+class QNullity(TypedSpec[QNullityD]):
     spec_id, field = "Q.nullity", "Q"
     check = "checkNullity A N P Qm R"
     sound = "checkNullity_sound"
     statement = ("Module.finrank ℚ (LinearMap.ker (toLin' A)) = {k} ∧ "
                  "Module.finrank ℚ (LinearMap.range (toLin' A)) = {r}")
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QNullityD:
         A = _sq(data, "A", dec_q)
         n = len(A)
         k, r = data.get("k"), data.get("r")
@@ -365,7 +456,7 @@ class QNullity(Spec):
                 "Qm": dec_mat(data.get("Q"), dec_q, n, r), "R": dec_mat(data.get("R"), dec_q, r, n),
                 "n": n, "k": k, "r": r}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QNullityD) -> list[str]:
         n, k, r = d["n"], d["k"], d["r"]
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def N : {mtype(n, k, 'ℚ')} := {lmat(d['N'], lq, k)}",
@@ -374,56 +465,73 @@ class QNullity(Spec):
                 f"def R : {mtype(r, n, 'ℚ')} := {lmat(d['R'], lq, n)}"]
 
     @staticmethod
-    def produce(A):
+    def produce(A: QMat) -> Produced:
         N, P, Q, R, k, r = exact.nullity_witness(A)
-        e = lambda M: [[enc_q(v) for v in row] for row in M]
+        e = _enc_mat
         return {"A": e(A), "N": e(N), "P": e(P), "Q": e(Q), "R": e(R), "k": k, "r": r}
 
 
-class QIUnitary(Spec):
+class QIUnitaryD(TypedDict):
+    A: GMat
+    n: int
+
+
+class QIUnitary(TypedSpec[QIUnitaryD]):
     spec_id, field = "QI.unitary", "QI"
     check = "checkUnitary A"
     sound = "unitary_C"
     statement = "toCM A ∈ unitaryGroup (Fin {n}) ℂ"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QIUnitaryD:
         A = _sq(data, "A", dec_qi)
         return {"A": A, "n": len(A)}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QIUnitaryD) -> list[str]:
         n = d["n"]
         return [f"def A : {mtype(n, n, 'QI')} := {lmat(d['A'], lqi, n)}"]
 
     @staticmethod
-    def produce(A):
+    def produce(A: GMat) -> Produced:
         return {"A": [[enc_qi(v) for v in r] for r in A]}
 
 
-class QIPosDef(Spec):
+class QIPosDefD(TypedDict):
+    A: GMat
+    L: GMat
+    dv: list[GI]
+    n: int
+
+
+class QIPosDef(TypedSpec[QIPosDefD]):
     spec_id, field = "QI.posdef", "QI"
     check = "checkLDL_QI A L dv"
     sound = "posDef_C"
     statement = "(toCM A).PosDef"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QIPosDefD:
         A = _sq(data, "A", dec_qi)
         n = len(A)
         return {"A": A, "L": _sq(data, "L", dec_qi, n), "dv": dec_vec(data.get("dv"), dec_qi, n), "n": n}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QIPosDefD) -> list[str]:
         n = d["n"]
         return [f"def A : {mtype(n, n, 'QI')} := {lmat(d['A'], lqi, n)}",
                 f"def L : {mtype(n, n, 'QI')} := {lmat(d['L'], lqi, n)}",
                 f"def dv : Fin {n} → QI := {lvec(d['dv'], lqi)}"]
 
     @staticmethod
-    def produce(A):
+    def produce(A: GMat) -> Produced:
         L, dv = exact.ldl(exact.GR, A)
         return {"A": [[enc_qi(v) for v in r] for r in A], "L": [[enc_qi(v) for v in r] for r in L],
                 "dv": [enc_qi(v) for v in dv]}
 
 
-class QISpin(Spec):
+class QISpinD(TypedDict):
+    M: GMat
+    Λ: QMat
+
+
+class QISpin(TypedSpec[QISpinD]):
     spec_id, field = "QI.spin", "QI"
     check = "Custodes.Lorentz.checkSpin M Λ"
     sound = "Custodes.Lorentz.checkSpin_sound"
@@ -432,65 +540,83 @@ class QISpin(Spec):
                  "(Custodes.Lorentz.toR Λ)ᵀ * Custodes.Lorentz.ηR * Custodes.Lorentz.toR Λ = "
                  "Custodes.Lorentz.ηR ∧ 0 < Custodes.Lorentz.toR Λ 0 0 ∧ (Custodes.Lorentz.toR Λ).det = 1")
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QISpinD:
         return {"M": _sq(data, "M", dec_qi, 2), "Λ": _sq(data, "L", dec_q, 4)}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QISpinD) -> list[str]:
         return [f"def M : {mtype(2, 2, 'QI')} := {lmat(d['M'], lqi, 2)}",
                 f"def Λ : {mtype(4, 4, 'ℚ')} := {lmat(d['Λ'], lq, 4)}"]
 
     @staticmethod
-    def produce(M):
+    def produce(M: GMat) -> Produced:
         Lam = exact.lorentz_of(M)
         return {"M": [[enc_qi(v) for v in r] for r in M], "L": [[enc_q(v) for v in r] for r in Lam]}
 
 
-class FinMonoid(Spec):
+class FinMonoidD(TypedDict):
+    T: list[list[int]]
+    e: int
+    n: int
+
+
+def _table_row(row: object, n: int) -> TypeGuard[list[int]]:
+    return is_list(row) and len(row) == n and all(isinstance(v, int) and 0 <= v < n for v in row)
+
+
+class FinMonoid(TypedSpec[FinMonoidD]):
     spec_id, field = "Fin.monoid", "Fin"
     check = "Custodes.Finite.checkMonoid T e"
     sound = "Custodes.Finite.checkMonoid_sound"
     statement = "(∀ a b c, T (T a b) c = T a (T b c)) ∧ ∀ a, T e a = a ∧ T a e = a"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> FinMonoidD:
         T = data.get("T")
-        if not isinstance(T, list) or not T:
+        if not is_list(T) or not T:
             raise SchemaError("T must be a non-empty table")
         n = len(T)
+        table: list[list[int]] = []
         for row in T:
-            if not (isinstance(row, list) and len(row) == n and all(isinstance(v, int) and 0 <= v < n for v in row)):
+            if not _table_row(row, n):
                 raise SchemaError("T must be an n×n table of integers in [0, n)")
+            table.append(row)
         e = data.get("e")
         if not (isinstance(e, int) and 0 <= e < n):
             raise SchemaError("e out of range")
-        return {"T": T, "e": e, "n": n}
+        return {"T": table, "e": e, "n": n}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: FinMonoidD) -> list[str]:
         n = d["n"]
         rows = ", ".join("![" + ", ".join(str(v) for v in r) + "]" for r in d["T"])
         return [f"def T : Fin {n} → Fin {n} → Fin {n} := ![{rows}]", f"def e : Fin {n} := {d['e']}"]
 
     @staticmethod
-    def produce(T, e):
+    def produce(T: list[list[int]], e: int) -> Produced:
         return {"T": T, "e": e}
 
 
-class QSingular(Spec):
+class QSingularD(TypedDict):
+    A: QMat
+    x: list[F]
+    n: int
+
+
+class QSingular(TypedSpec[QSingularD]):
     """A square ℚ matrix is singular: a nonzero kernel vector x with A x = 0, hence det A = 0."""
     spec_id, field = "Q.singular", "Q"
     check = "checkKernel A x"
     sound = "checkKernel_sound"
     statement = "x ≠ 0 ∧ A *ᵥ x = 0 ∧ A.det = 0"
 
-    def decode(self, data):
+    def decode(self, data: Data) -> QSingularD:
         A = _sq(data, "A", dec_q)
         return {"A": A, "x": dec_vec(data.get("x"), dec_q, len(A)), "n": len(A)}
 
-    def lean_defs(self, d):
+    def lean_defs(self, d: QSingularD) -> list[str]:
         n = d["n"]
         return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
                 f"def x : Fin {n} → ℚ := {lvec(d['x'], lq)}"]
 
-    def intlist(self, d):
+    def intlist(self, d: QSingularD) -> str:
         n = d["n"]
         Az, dA = clear_den(d["A"])
         (xz,), dx = clear_den([d["x"]])
@@ -503,15 +629,15 @@ class QSingular(Spec):
         return "\n\n".join(lines) + "\n"
 
     @staticmethod
-    def produce(A):
+    def produce(A: QMat) -> Produced:
         x = exact.kernel_vector(A)
         if x is None:
             raise ValueError("matrix is nonsingular: no kernel vector")
-        e = lambda M: [[enc_q(v) for v in r] for r in M]
+        e = _enc_mat
         return {"A": e(A), "x": [enc_q(v) for v in x]}
 
 
-SPECS = {s.spec_id: s for s in (QUniqueSolve(), QInverse(), QDet(), QPosDef(), QNullity(),
+SPECS: dict[str, Spec] = {s.spec_id: s for s in (QUniqueSolve(), QInverse(), QDet(), QPosDef(), QNullity(),
                                  QIUnitary(), QIPosDef(), QISpin(), FinMonoid(), QSingular())}
 
 
@@ -521,6 +647,14 @@ def get(spec_id: str) -> Spec:
     return SPECS[spec_id]
 
 
-def produce(spec_id: str, *args) -> dict:
+# each spec's producer, by spec_id; the argument types differ per spec (see each `produce`)
+PRODUCERS: dict[str, Callable[..., Produced]] = {
+    "Q.unique_solve": QUniqueSolve.produce, "Q.inverse": QInverse.produce, "Q.det": QDet.produce,
+    "Q.posdef": QPosDef.produce, "Q.nullity": QNullity.produce, "QI.unitary": QIUnitary.produce,
+    "QI.posdef": QIPosDef.produce, "QI.spin": QISpin.produce, "Fin.monoid": FinMonoid.produce,
+    "Q.singular": QSingular.produce}
+
+
+def produce(spec_id: str, *args: object) -> Cert:
     s = get(spec_id)
-    return schema.make(spec_id, s.field, s.produce(*args))
+    return schema.make(spec_id, s.field, PRODUCERS[spec_id](*args))

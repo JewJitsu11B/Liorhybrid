@@ -49,18 +49,30 @@ def parse(path: Path) -> dict[str, list[list[int]]]:
         m2 = re.match(r"def (\w+) : List \(List ℤ\) := \[(.*)\]$", line)
         if m2:
             counts[m2.group(1)] = len([x for x in m2.group(2).split(",") if x.strip()])
-    out = {}
+    out: dict[str, list[list[int]]] = {}
     for name, n in counts.items():
         r = rows.get(name, {})
         out[name] = [r[i] for i in range(n)]
     return out
 
 
-def mat(L, r, c):
+def rows_are(L: list[list[int]], r: int, c: int, what: str) -> None:
+    """Shape check for a nested list (jaxtyping cannot check lists or sympy matrices): exactly r rows of
+    exactly c entries. Without it, uneven rows holding r*c entries in total are silently reshaped."""
+    if c == 0:
+        if any(L):
+            raise ValueError(f"{what}: expected {r}x0, got non-empty rows")
+        return
+    if len(L) != r or any(len(row) != c for row in L):
+        raise ValueError(f"{what}: expected {r}x{c}, got {len(L)} rows of lengths {sorted({len(x) for x in L})}")
+
+
+def mat(L: list[list[int]], r: int, c: int) -> sp.Matrix:
+    rows_are(L, r, c, "boundary matrix")
     return sp.Matrix(r, c, [x for row in L for x in row]) if r and c else sp.zeros(r, c)
 
 
-def rank(M):
+def rank(M: sp.Matrix) -> int:
     return M.rank() if M.rows and M.cols else 0
 
 
@@ -71,8 +83,12 @@ def main() -> int:
         D = parse(f)
         p = f"{s}_sd"
         dims = re.search(r"X has (\d+)/(\d+)/(\d+) cells, X' has (\d+)/(\d+)/(\d+)", f.read_text())
+        if dims is None:
+            raise ValueError(f"{f}: cell counts not found")
         n0, n1, n2, m0, m1, m2 = map(int, dims.groups())
-        g = lambda k, r, c: mat(D[f"{p}_{k}"], r, c)
+
+        def g(k: str, r: int, c: int) -> sp.Matrix:
+            return mat(D[f"{p}_{k}"], r, c)
         d0, d1 = g("d0", n1, n0), g("d1", n2, n1)
         e0, e1 = g("e0", m1, m0), g("e1", m2, m1)
         φ0 = g("φ0t", n0, m0).T; φ1 = g("φ1", m1, n1); φ2 = g("φ2", m2, n2)
@@ -96,7 +112,7 @@ def main() -> int:
         img = sp.Matrix.hstack(e0, *[φ1 * z for z in Z]) if Z else e0
         ok(f"{s}: φ* is an isomorphism (rank [e0 | φ1 Z] - rank e0 = {b1})", rank(img) - rank(e0) == b1)
         if m2:
-            for t in range(20):
+            for _ in range(20):
                 i, j = rng.randrange(m1), rng.randrange(m2)
                 K = K1.copy(); K[i, j] += 1
                 ok(f"{s}: corrupt K1[{i},{j}] rejected", φ1 * ψ1 != sp.eye(m1) + e0 * K0 + K * e1)

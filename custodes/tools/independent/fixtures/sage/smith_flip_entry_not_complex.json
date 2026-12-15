@@ -1,0 +1,2 @@
+{"id": "sage_smith_flip_entry_not_complex", "target": "smith_chain", "op": "flip_entry", "matrix": "2", "row": 0, "col": 0,
+ "describe": "bd2[a,U] of the Smith Delta-complex sign-flipped (-1 to +1); then bd1 bd2 != 0"}

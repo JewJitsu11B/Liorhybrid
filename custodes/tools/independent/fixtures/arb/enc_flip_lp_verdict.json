@@ -1,0 +1,2 @@
+{"id": "arb_flip_marginal_lp_verdict", "tool": "arb_enclosures", "kind": "flip_lp_verdict", "which": "infeasible", "index": 0,
+ "expect": "a float feasibility verdict that disagrees with the exact certificate is refused"}

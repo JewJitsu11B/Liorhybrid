@@ -1,0 +1,3 @@
+{"id": "arb_not_sharp_label_wrong", "tool": "arb_enclosures", "kind": "override_nie", "check": "not_sharp",
+ "nie": ["sharp_lo", "sharp_hi"],
+ "expect": "if the certified interval equalled the sharp one, the 'not sharp' label is refused"}

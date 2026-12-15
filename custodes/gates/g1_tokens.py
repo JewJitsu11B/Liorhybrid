@@ -10,8 +10,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import Report, all_lean_files, load_target, main_wrapper, target_arg  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import Report, all_lean_files, load_target, main_wrapper, target_arg  # noqa: E402
 
 FORBIDDEN = {
     "sorry": r"\bsorry\b",
@@ -29,7 +29,8 @@ FORBIDDEN = {
 
 def strip_comments_and_strings(src: str) -> str:
     """Replace comments (nested /- -/, --) and string/char literals with spaces, keeping newlines."""
-    out, i, n, depth = [], 0, len(src), 0
+    out: list[str] = []
+    i, n, depth = 0, len(src), 0
     while i < n:
         c2 = src[i:i + 2]
         if depth > 0:

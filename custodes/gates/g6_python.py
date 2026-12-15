@@ -14,8 +14,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GateError, Report, load_target, main_wrapper, target_arg  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import GateError, Report, Table, load_target, main_wrapper, target_arg  # noqa: E402
 
 # (regex, kind). Groups give passed/failed/total; the PAPER_STANDARD format is first.
 SUMMARIES = [
@@ -26,9 +26,9 @@ SUMMARIES = [
 INDIVIDUAL_FAIL = re.compile(r"\bFAIL\b(?!\s*=\s*0\b)")
 
 
-def parse_summary(out: str):
+def parse_summary(out: str) -> tuple[int, int, int, str, int] | None:
     """Return (passed, failed, total, kind) from the LAST recognised summary line, or None."""
-    found = None
+    found: tuple[int, int, int, str, int] | None = None
     for line in out.splitlines():
         for rx, kind in SUMMARIES:
             m = rx.match(line)
@@ -48,15 +48,16 @@ def parse_summary(out: str):
 def gate() -> int:
     t = load_target(target_arg())
     rep = Report("G6")
-    py = t.cfg.get("python")
+    py: Table | None = t.cfg.get("python")
     if not py:
         raise GateError("target has no [python] section")
     src = t.root / py["dir"]
     timeout = int(py.get("timeout_s", 900))
-    scripts = sorted({p for pat in py["checks"] for p in src.glob(pat)})
+    checks: list[str] = py["checks"]
+    scripts = sorted({p for pat in checks for p in src.glob(pat)})
     if not scripts:
         rep.fail(f"no scripts match {py['checks']} in {py['dir']}")
-    nonstandard = []
+    nonstandard: list[str] = []
     with tempfile.TemporaryDirectory() as td:
         work = Path(td) / "py"
         shutil.copytree(src, work)            # never write into the originals

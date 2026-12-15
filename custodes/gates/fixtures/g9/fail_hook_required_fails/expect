@@ -1,0 +1,4 @@
+fail
+hook: hook failed on applied scope_extra src/skip_gen.py
+exit 3: hook down
+(hook_required = true)

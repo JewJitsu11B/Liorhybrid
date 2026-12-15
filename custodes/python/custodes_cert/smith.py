@@ -6,12 +6,16 @@ witness format of `Custodes.Cert.checkSmith` (lean/Custodes/Matrix/Smith.lean); 
 trusted, the Lean kernel re-checks the products."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 
-def eye(n):
+IMat = list[list[int]]
+
+
+def eye(n: int) -> IMat:
     return [[int(i == j) for j in range(n)] for i in range(n)]
 
 
-def matmul(A, B, inner=None):
+def matmul(A: Sequence[Sequence[int]], B: Sequence[Sequence[int]], inner: int | None = None) -> IMat:
     if not A:
         return []
     k = len(B) if inner is None else inner
@@ -19,11 +23,11 @@ def matmul(A, B, inner=None):
     return [[sum(A[i][t] * B[t][j] for t in range(k)) for j in range(p)] for i in range(len(A))]
 
 
-def diag(d, m, n):
+def diag(d: Sequence[int], m: int, n: int) -> IMat:
     return [[d[i] if i == j and i < len(d) else 0 for j in range(n)] for i in range(m)]
 
 
-def smith(A):
+def smith(A: Sequence[Sequence[int]]) -> tuple[IMat, IMat, IMat, IMat, list[int]]:
     """Return (U, Uinv, V, Vinv, d) for the integer m×n matrix A (list of rows)."""
     m = len(A)
     n = len(A[0]) if m else 0
@@ -31,13 +35,13 @@ def smith(A):
     U, Ui, V, Vi = eye(m), eye(m), eye(n), eye(n)
 
     # elementary operations, each applied to M and recorded in the transforms
-    def rswap(i, j):
+    def rswap(i: int, j: int) -> None:
         M[i], M[j] = M[j], M[i]
         U[i], U[j] = U[j], U[i]
         for r in Ui:                      # Ui <- Ui E^-1 : swap columns
             r[i], r[j] = r[j], r[i]
 
-    def radd(i, j, k):                    # row_i += k row_j
+    def radd(i: int, j: int, k: int) -> None:                    # row_i += k row_j
         if k == 0:
             return
         M[i] = [a + k * b for a, b in zip(M[i], M[j])]
@@ -45,20 +49,20 @@ def smith(A):
         for r in Ui:                      # Ui <- Ui E^-1 : col_j -= k col_i
             r[j] -= k * r[i]
 
-    def rneg(i):
+    def rneg(i: int) -> None:
         M[i] = [-a for a in M[i]]
         U[i] = [-a for a in U[i]]
         for r in Ui:
             r[i] = -r[i]
 
-    def cswap(i, j):
+    def cswap(i: int, j: int) -> None:
         for r in M:
             r[i], r[j] = r[j], r[i]
         for r in V:
             r[i], r[j] = r[j], r[i]
         Vi[i], Vi[j] = Vi[j], Vi[i]       # Vi <- F^-1 Vi : swap rows
 
-    def cadd(i, j, k):                    # col_i += k col_j
+    def cadd(i: int, j: int, k: int) -> None:                    # col_i += k col_j
         if k == 0:
             return
         for r in M:
@@ -67,7 +71,7 @@ def smith(A):
             r[i] += k * r[j]
         Vi[j] = [a - k * b for a, b in zip(Vi[j], Vi[i])]   # row_j -= k row_i
 
-    d = []
+    d: list[int] = []
     t = 0
     while t < min(m, n):
         nz = [(abs(M[i][j]), i, j) for i in range(t, m) for j in range(t, n) if M[i][j] != 0]

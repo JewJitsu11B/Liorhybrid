@@ -1,0 +1,1 @@
+{"schema": "custodes.cert/1", "spec_id": "Q.unique_solve", "field": "Q", "data": {"A": [["1","2"],["2","4"]], "B": [["1","0"],["0","1"]], "x": ["1","1"], "b": ["3","6"]}, "sha256": "planted"}

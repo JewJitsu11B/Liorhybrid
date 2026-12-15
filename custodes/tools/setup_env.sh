@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Permanent environment for the full Custodiet Scientiam checks: every gate (G1 to G8), every Python
+# Permanent environment for the full Custodiet Scientiam checks: every gate, every Python
 # re-check, the Cadabra2 confirmation, the Physlib cross-check, and `custodiet selftest --advanced`.
 # Idempotent: rerun it any time; finished steps are skipped.
 #
@@ -48,7 +48,9 @@ PY
 
 step "custodiet command, built from this checkout into the venv"
 if ! "$VENV/bin/custodiet" --help >/dev/null 2>&1 || [ "${REBUILD:-0}" = 1 ]; then
-  command -v cargo >/dev/null || { echo "needs a Rust toolchain (https://rustup.rs)"; exit 2; }
+  command -v rustup >/dev/null || { echo "needs rustup (https://rustup.rs)"; exit 2; }
+  # rust-toolchain.toml pins 1.100.1 with clippy and rustfmt; this installs exactly that (idempotent).
+  rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
   "$VENV/bin/python" -m pip install -q "maturin>=1.9,<2"
   VIRTUAL_ENV="$VENV" CARGO_BUILD_JOBS=12 "$VENV/bin/maturin" develop --release -q
 fi
@@ -69,6 +71,9 @@ if command -v cadabra2 >/dev/null || python3.12 -c "import cadabra2" 2>/dev/null
 else
   echo "cadabra2 missing: run   sudo apt-get install -y cadabra2 libgmpxx4ldbl   then rerun this script"
 fi
+
+step "SageMath (micromamba, pinned lockfile; for the independent homology check)"
+bash tools/sage/install.sh || echo "SageMath env not installed; the sage step will be greyed out"
 
 step "done"
 echo "activate with: source $VENV/bin/activate"

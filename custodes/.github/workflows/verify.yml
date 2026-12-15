@@ -1,0 +1,85 @@
+# Full verification on a GitHub runner: the pinned environment from tools/setup_env.sh, then
+# `custodiet run --ci` over the steps of steps.toml that fit a hosted runner (4 cores, 16 GB, 6 h).
+# Replaces ci/verify.yml (stale: Python 3.13, a canonicalization/ path). Lives in the standalone mirror,
+# where custodes/ is the repository root.
+#
+# Selected (config written below, [run] of custodiet.toml):
+#   g8 (runs first: the gates are tested before their verdicts count), g1, g2, g4, g5, g6, g7, g9,
+#   selftest, pytest_scripts, clippy, z3, arb_mediation_exact, arb_enclosures, mypy, pyright.
+# Not selected, and why:
+#   g3                 independent kernel replay, about 2600 s on a 12-thread workstation; on 4 cores it
+#                      would dominate the 6 h job limit. Run it locally or in the release workflow.
+#   selftest_advanced  about 3000 s with 24 threads; not feasible on a 4-core runner.
+#   sage_homology      needs the micromamba SageMath environment (several GB, tools/sage/install.sh);
+#                      if that install fails on the runner the step is SKIP and the run exits 3.
+# mypy and pyright run strict. They fail until the typing work of wave 2 is finished; that is the
+# correct signal, not a reason to drop them.
+name: verify
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      CUSTODES_VENV: ${{ github.workspace }}/../venv-custodes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free-threaded Python 3.14 (python3.14t) from deadsnakes
+        run: |
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update
+          sudo apt-get install -y python3.14-nogil python3.14-venv python3.14-dev python3.14-tk-nogil
+          python3.14t -VV
+
+      - name: elan (Lean toolchain manager)
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lean builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            lean/.lake
+            physcheck/.lake
+          key: lean-${{ hashFiles('lean/lean-toolchain', 'lean/lake-manifest.json', 'physcheck/lake-manifest.json') }}
+
+      - name: Environment (tools/setup_env.sh)
+        run: bash tools/setup_env.sh
+
+      - name: Run config
+        run: |
+          cat > custodiet-ci.toml <<'EOF'
+          [run]
+          version = 1
+          steps = ["g8", "g1", "g2", "g4", "g5", "g6", "g7", "g9", "selftest", "pytest_scripts", "clippy", "z3", "arb_mediation_exact", "arb_enclosures", "mypy", "pyright"]
+          jobs = 4
+          timeout_s = 3600
+          report_dir = "custodiet-report"
+          strict_types = true
+          no_waivers = false
+          target = "targets/custodes.toml"
+          EOF
+
+      - name: custodiet run --ci
+        run: |
+          "$CUSTODES_VENV/bin/custodiet" run --ci --config custodiet-ci.toml
+
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: custodiet-report
+          path: custodiet-report/

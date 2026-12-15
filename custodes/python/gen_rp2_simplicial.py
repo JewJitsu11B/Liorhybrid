@@ -11,14 +11,18 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from custodes_cert.smith import smith, matmul  # noqa: E402
+from custodes_cert.smith import IMat, smith  # noqa: E402
 
 TRIS = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5), (0, 1, 5),
         (1, 2, 4), (2, 3, 5), (1, 3, 4), (2, 4, 5), (1, 3, 5)]
 NV = 6
 
+Tris = list[tuple[int, ...]]
+Edges = list[tuple[int, int]]
+Cert = tuple[Tris, Edges, IMat, IMat, IMat, IMat, IMat, IMat, list[int], IMat]
 
-def complex_data():
+
+def complex_data() -> tuple[Tris, Edges, IMat, IMat]:
     tris = sorted(tuple(sorted(t)) for t in TRIS)
     edges = sorted({e for t in tris for e in itertools.combinations(t, 2)})
     eidx = {e: i for i, e in enumerate(edges)}
@@ -34,9 +38,9 @@ def complex_data():
     return tris, edges, d0, d1
 
 
-def solve_int(A, b):
+def solve_int(A: IMat, b: list[int]) -> list[int] | None:
     """Integer x with A x = b (via Smith of A), or None."""
-    U, Ui, V, Vi, d = smith(A)
+    U, _, V, _, d = smith(A)
     ub = [sum(U[i][k] * b[k] for k in range(len(b))) for i in range(len(U))]
     if any(ub[i] for i in range(len(d), len(ub))):
         return None
@@ -46,7 +50,7 @@ def solve_int(A, b):
     return [sum(V[i][k] * y[k] for k in range(len(y))) for i in range(len(V))]
 
 
-def certificate():
+def certificate() -> Cert:
     tris, edges, d0, d1 = complex_data()
     U, Ui, V, Vi, d = smith(d1)
     n, r = len(edges), len(d)
@@ -59,12 +63,12 @@ def certificate():
     return tris, edges, d0, d1, U, Ui, V, Vi, d, W
 
 
-def lean_mat(name, A, m, n):
+def lean_mat(name: str, A: IMat, m: int, n: int) -> str:
     rows = "; ".join(", ".join(str(x) for x in r) for r in A)
     return f"def {name} : Matrix (Fin {m}) (Fin {n}) ℤ := !![{rows}]\n"
 
 
-def main():
+def main() -> None:
     tris, edges, d0, d1, U, Ui, V, Vi, d, W = certificate()
     ne, nt = len(edges), len(tris)
     out = Path(__file__).resolve().parent.parent / "lean/Custodes/Matrix/RP2Simplicial.lean"

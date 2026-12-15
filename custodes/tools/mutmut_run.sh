@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Mutation testing of python/custodes_cert and gates/ with mutmut ([tool.mutmut] in pyproject.toml).
+#
+# Usage: tools/mutmut_run.sh [--fresh] [--jobs N] [--stage DIR] [--plant-delete FILE:LINE] [MUTANT_GLOB ...]
+#
+# mutmut names a mutant after its file path relative to the folder it runs in, and the tests import
+# `custodes_cert.*` and `gates.*`. So the run happens in a staged tree, never in the checkout:
+#     STAGE/custodes_cert   <- python/custodes_cert   (mutated)
+#     STAGE/gates           <- gates/                 (mutated, fixtures copied but never mutated)
+#     STAGE/tests           <- tests/
+#     STAGE/pyproject.toml, STAGE/steps.toml
+# There is deliberately no STAGE/python: the tests put REPO/python first on sys.path, and an unmutated
+# copy there would shadow every mutant. mutmut then writes STAGE/mutants/ (its own copy plus results).
+#
+# MUTANT_GLOB limits the run to some mutants, e.g. 'custodes_cert.schema.*' (module by module).
+# --fresh deletes STAGE/mutants first (needed after a source change; test-only changes are incremental).
+# --plant-delete FILE:LINE deletes the one line equal to LINE from the staged copy of FILE (the planted fault
+# of tools/mutmut_step.py: a deleted assertion must let a mutant survive). Refused unless it matches once.
+# Out of scope by construction: python/check_*.py and every other randomized script (never staged).
+#
+# Heavy: runs under systemd-run with MemoryMax=40G, at most JOBS (default 4) mutant workers.
+# Prints the wall time and the peak RSS of the scope; the full mutant table goes to STAGE/results.txt.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PY="${CUSTODES_PY:-$HOME/.venvs/custodes/bin/python}"
+STAGE="${MUTMUT_STAGE:-$HOME/.cache/custodes-mutmut/stage}"
+JOBS=4
+FRESH=0
+GLOBS=()
+PLANT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --fresh) FRESH=1; shift ;;
+    --jobs) JOBS="$2"; shift 2 ;;
+    --stage) STAGE="$2"; shift 2 ;;
+    --plant-delete) PLANT="$2"; shift 2 ;;
+    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) GLOBS+=("$1"); shift ;;
+  esac
+done
+
+mkdir -p "$STAGE"
+if [ "$FRESH" = 1 ]; then rm -rf "$STAGE/mutants"; fi
+rsync -a --delete --exclude __pycache__ "$ROOT/python/custodes_cert/" "$STAGE/custodes_cert/"
+rsync -a --delete --exclude __pycache__ "$ROOT/gates/" "$STAGE/gates/"
+# Only the suites that exercise custodes_cert and gates in-process are staged. The others test the python/
+# scripts (test_scripts, test_shapes_*) or other tools' steps (beartype, crosshair, ...) and need files that
+# are deliberately not staged; they could not kill a mutant here anyway.
+STAGED_TESTS=(conftest.py test_runner.py test_gui.py 'test_mut_*.py')
+rm -rf "$STAGE/tests"; mkdir -p "$STAGE/tests"
+for t in "${STAGED_TESTS[@]}"; do
+  for f in "$ROOT"/tests/$t; do [ -f "$f" ] && cp -p "$f" "$STAGE/tests/"; done
+done
+[ -f "$ROOT/tests/__init__.py" ] && cp -p "$ROOT/tests/__init__.py" "$STAGE/tests/"
+cp "$ROOT/pyproject.toml" "$ROOT/steps.toml" "$STAGE/"
+rm -rf "$STAGE/python"
+if [ -n "$PLANT" ]; then
+  pf="${PLANT%%:*}"; pl="${PLANT#*:}"
+  n=$(grep -cxF -- "$pl" "$STAGE/$pf" || true)
+  if [ "$n" != 1 ]; then echo "plant-delete: line found $n times in $pf (need exactly 1)" >&2; exit 2; fi
+  grep -vxF -- "$pl" "$STAGE/$pf" > "$STAGE/$pf.tmp"; mv "$STAGE/$pf.tmp" "$STAGE/$pf"
+  echo "planted: deleted one line from $pf"
+fi
+# test_gui's one real step (G1) reads targets/custodes.toml, whose root ".." then resolves to the real
+# checkout (read-only Lean scan). A symlink, not a copy: the target spans the 7.6 GB lean/ tree.
+mkdir -p "$STAGE/mutants/tools"
+ln -sfn "$ROOT/targets" "$STAGE/mutants/targets"
+# tests/conftest.py loads tools/beartype_step.py by path. The claw itself is off for mutation testing: a mutant
+# must be killed by a test's assertion, and the claw would also wrap every one of the ~15k mutant functions.
+cp "$ROOT/tools/beartype_step.py" "$STAGE/mutants/tools/"
+export CUSTODES_BEARTYPE_CLAW=0
+
+cd "$STAGE"
+"$PY" -c 'import sys, mutmut.__main__, libcst, coverage, setproctitle; assert not sys._is_gil_enabled(), "GIL on"'
+
+start=$(date +%s.%N)
+rc=0
+# 3 threads for BLAS-style libraries inside each worker would oversubscribe: pin them to 1.
+systemd-run --user --scope -q -p MemoryMax=40G --unit="custodes-mutmut-$$" -- \
+  env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 \
+  /usr/bin/time -f 'peak_rss_kb=%M' -o "$STAGE/time.txt" \
+  "$PY" -m mutmut run --max-children "$JOBS" "${GLOBS[@]}" || rc=$?
+end=$(date +%s.%N)
+"$PY" -m mutmut results --all true > "$STAGE/results.txt" 2>&1 || true
+echo "wall_s=$(echo "$end - $start" | bc) $(cat "$STAGE/time.txt" 2>/dev/null | tail -1) rc=$rc"
+grep -c ': survived' "$STAGE/results.txt" | sed 's/^/survived=/' || true
+exit "$rc"

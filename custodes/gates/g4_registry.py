@@ -26,12 +26,11 @@ import json
 import re
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, glob_files,  # noqa: E402
-                    load_target, main_wrapper, run)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Table, Target,  # noqa: E402
+                          glob_files, load_target, main_wrapper, run, toml_loads)
 
 TAG = re.compile(r"\\lean\{([^{}]+)\}(\$\\([a-zA-Z]+)\$)?")
 # A Greek letter typeset in math mode right after the tag is part of the name:
@@ -43,7 +42,7 @@ GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "
          "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω"}
 
 
-def paper_tags(t, papers: list[Path]) -> dict[str, list[str]]:
+def paper_tags(t: Target, papers: list[Path]) -> dict[str, list[str]]:
     """tag -> list of 'paper:line' locations."""
     out: dict[str, list[str]] = {}
     for p in papers:
@@ -62,24 +61,27 @@ def paper_tags(t, papers: list[Path]) -> dict[str, list[str]]:
     return out
 
 
-def split_tags(t, pcfg: dict, papers: list[Path], tags: dict[str, list[str]], rep: Report):
+def split_tags(t: Target, pcfg: Table, papers: list[Path], tags: dict[str, list[str]],
+               rep: Report) -> dict[str, list[str]]:
     """A paper may cite declarations of more than one target (e.g. a Lake project that depends on a
     library the main target must not build). Each tag is gated by exactly one target:
     * `only_prefix = "P."`: this target checks only tags starting with `P.`;
     * `delegate = [{ prefix = "P.", target = "x.toml" }]`: tags starting with `P.` are checked by the
       named target, which must exist, declare `only_prefix = "P."` and cover these same papers.
     Fails closed: a delegate that does not take the tags back is a FAIL, not a skip."""
-    only = pcfg.get("only_prefix")
+    only: str | None = pcfg.get("only_prefix")
     if only is not None:
         return {k: v for k, v in tags.items() if k.startswith(only)}
     out = dict(tags)
-    for d in pcfg.get("delegate", []):
-        pre, dpath = d["prefix"], t.rel_to_cfg(d["target"])
+    delegates: list[Table] = pcfg.get("delegate", [])
+    for d in delegates:
+        pre: str = d["prefix"]
+        dpath = t.rel_to_cfg(d["target"])
         mine = sorted(k for k in tags if k.startswith(pre))
         if not dpath.exists():
             rep.fail(f"delegate target {dpath} for prefix {pre!r} does not exist"); continue
         dt = load_target(str(dpath))
-        dp = dt.cfg.get("papers", {})
+        dp: Table = dt.cfg.get("papers", {})
         if dp.get("only_prefix") != pre:
             rep.fail(f"delegate target {dpath.name} does not declare only_prefix = {pre!r}"); continue
         dpapers = {p.resolve() for p in glob_files(dt.root, dp.get("tex", []))}
@@ -93,12 +95,13 @@ def split_tags(t, pcfg: dict, papers: list[Path], tags: dict[str, list[str]], re
     return out
 
 
-def resolve(t, tags: list[str]) -> list[dict]:
+def resolve(t: Target, tags: list[str]) -> list[Table]:
     lean = t.lean()
     body = (GATES / "resolve_body.lean").read_text()
     tag_list = "[" + ", ".join(json.dumps(x) for x in sorted(tags)) + "]"
     if lean.get("mode", "project") == "project":
-        libs = [lib["name"] for lib in lean.get("libs", [])]
+        lib_list: list[Table] = lean.get("libs", [])
+        libs: list[str] = [lib["name"] for lib in lib_list]
         cwd = t.root / lean["project"]
         b = run(["lake", "build", *libs], cwd, 3600)
         if b.returncode != 0:
@@ -109,10 +112,12 @@ def resolve(t, tags: list[str]) -> list[dict]:
         # built on another project's library (physcheck on Custodes) lists it so that changes to
         # those definitions also change the fingerprint. `roots` (what counts as in-target) is not
         # affected.
-        hroots = "[" + ", ".join(f"`{n}" for n in lean.get("hash_roots", libs)) + "]"
+        hash_roots: list[str] = lean.get("hash_roots", libs)
+        hroots = "[" + ", ".join(f"`{n}" for n in hash_roots) + "]"
     else:
         cwd = CUSTODES / "lean"
-        head = "import Lean\n" + "\n".join((t.root / f).read_text(encoding="utf-8") for f in lean["files"]) + "\n\n"
+        files: list[str] = lean["files"]
+        head = "import Lean\n" + "\n".join((t.root / f).read_text(encoding="utf-8") for f in files) + "\n\n"
         roots = "[]"
         hroots = "[]"
     src = (head + body.replace("{{TAGS}}", tag_list).replace("{{HASH_ROOTS}}", hroots)
@@ -127,7 +132,7 @@ def resolve(t, tags: list[str]) -> list[dict]:
     return [json.loads(l.split("\t", 1)[1]) for l in out.splitlines() if l.startswith("CUSTODES\t")]
 
 
-def pick(matches: list[dict]):
+def pick(matches: list[Table]) -> tuple[Table | None, str]:
     """Unique match, preferring declarations inside the target. Returns (entry|None, reason)."""
     real = [m for m in matches if m.get("name")]
     if not real:
@@ -139,7 +144,7 @@ def pick(matches: list[dict]):
     return pool[0], ""
 
 
-def check_witness(rep: Report, tag: str, loc: str, m: dict, warn_missing: bool = False) -> None:
+def check_witness(rep: Report, tag: str, loc: str, m: Table, warn_missing: bool = False) -> None:
     """Hypotheses must be jointly satisfiable. resolve_body.lean builds sat(d), the existential
     closure of d's binders (data/instance binders -> ∃, Prop binders -> conjuncts), and checks the
     witness `<d>_sat` against it with isDefEq. Declarations with no binders are exempt; propositions
@@ -166,7 +171,7 @@ def check_witness(rep: Report, tag: str, loc: str, m: dict, warn_missing: bool =
         raise GateError(f"unknown witness status {st!r} for {m['name']}")
 
 
-def fingerprint(m: dict) -> dict:
+def fingerprint(m: Table) -> dict[str, str]:
     return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"], "deps_hash": m["deps_hash"],
             "pp_sha256": hashlib.sha256(m["pp"].encode()).hexdigest(), "statement": m["pp"]}
 
@@ -175,7 +180,7 @@ def toml_str(s: str) -> str:
     return json.dumps(s, ensure_ascii=False)      # JSON string escapes are valid TOML basic strings
 
 
-def write_registry(path: Path, entries: dict[str, dict]) -> None:
+def write_registry(path: Path, entries: dict[str, dict[str, str]]) -> None:
     lines = ["# custodes G4 statement registry. Generated by g4_registry.py --seed; review diffs.", ""]
     for tag in sorted(entries):
         e = entries[tag]
@@ -204,11 +209,11 @@ def gate() -> int:
     tags = split_tags(t, pcfg, papers, tags, rep)
     reg_path = t.rel_to_cfg(pcfg["registry"])
     results = resolve(t, list(tags)) if tags else []
-    by_tag: dict[str, list[dict]] = {}
-    for m in results:
-        by_tag.setdefault(m["tag"], []).append(m)
+    by_tag: dict[str, list[Table]] = {}
+    for res in results:
+        by_tag.setdefault(res["tag"], []).append(res)
 
-    current: dict[str, dict] = {}
+    current: dict[str, dict[str, str]] = {}
     for tag, locs in sorted(tags.items()):
         m, why = pick(by_tag.get(tag, []))
         if m is None:
@@ -228,7 +233,7 @@ def gate() -> int:
     if not reg_path.exists():
         rep.fail(f"registry {reg_path} missing; run with --seed and review")
         return rep.finish()
-    reg = {e["tag"]: e for e in tomllib.loads(reg_path.read_text(encoding="utf-8")).get("entry", [])}
+    reg: dict[str, Table] = {e["tag"]: e for e in toml_loads(reg_path.read_text(encoding="utf-8")).get("entry", [])}
     for tag, cur in current.items():
         old = reg.get(tag)
         if old is None:

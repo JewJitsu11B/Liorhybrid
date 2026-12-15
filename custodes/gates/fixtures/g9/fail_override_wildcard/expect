@@ -1,0 +1,3 @@
+fail
+refused: item 'src/skip_*.py' is a wildcard
+scope_extra src/skip_gen.py: processed but not declared (scope creep)

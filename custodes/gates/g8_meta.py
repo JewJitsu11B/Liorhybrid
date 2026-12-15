@@ -10,15 +10,17 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
-import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GATES, Report, main_wrapper  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import GATES, Report, Table, main_wrapper, toml_loads  # noqa: E402
+
+# (case directory, its expected kind or None, the exit code or None, problems)
+CaseResult = tuple[Path, str | None, int | None, list[str]]
 
 
-def run_case(script: Path, arg: str, case: Path, case_file: str):
+def run_case(script: Path, arg: str, case: Path, case_file: str) -> CaseResult:
     exp = (case / "expect").read_text().splitlines() if (case / "expect").exists() else []
     if not exp or exp[0] not in ("fail", "pass"):
         return case, None, None, ["bad or missing `expect` file"]
@@ -29,7 +31,7 @@ def run_case(script: Path, arg: str, case: Path, case_file: str):
         out, code = r.stdout + r.stderr, r.returncode
     except subprocess.TimeoutExpired:
         return case, exp[0], None, ["timeout"]
-    problems = []
+    problems: list[str] = []
     if code != want_code:
         problems.append(f"exit code {code}, expected {want_code}; tail: {out.strip()[-400:]!r}")
     for line in exp[1:]:
@@ -38,17 +40,25 @@ def run_case(script: Path, arg: str, case: Path, case_file: str):
     return case, exp[0], code, problems
 
 
+# (gate id, gate script, its case argument, case directory, case file)
+Job = tuple[str, Path, str, Path, str]
+
+
+def run_job(j: Job) -> tuple[str, Path, str | None, int | None, list[str]]:
+    return (j[0], *run_case(j[1], j[2], j[3], j[4]))
+
+
 def gate() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gates", default=str(GATES / "gates.toml"))
     a = ap.parse_args()
     gfile = Path(a.gates).resolve()
     rep = Report("G8")
-    cfg = tomllib.loads(gfile.read_text())
-    gates = cfg.get("gate", [])
+    cfg = toml_loads(gfile.read_text())
+    gates: list[Table] = cfg.get("gate", [])
     if not gates:
         rep.fail(f"{gfile.name} lists no gates")
-    jobs = []
+    jobs: list[Job] = []
     for g in gates:
         script = (gfile.parent / g["script"]).resolve()
         fdir = (gfile.parent / g["fixtures"]).resolve()
@@ -64,9 +74,9 @@ def gate() -> int:
         for c in cases:
             jobs.append((g["id"], script, g.get("arg", "--target"), c, g.get("case_file", "target.toml")))
     with ThreadPoolExecutor(max_workers=4) as ex:
-        results = list(ex.map(lambda j: (j[0], *run_case(j[1], j[2], j[3], j[4])), jobs))
+        results = list(ex.map(run_job, jobs))
     counts: dict[str, list[int]] = {}
-    for gid, case, kind, code, problems in results:
+    for gid, case, _kind, _code, problems in results:
         c = counts.setdefault(gid, [0, 0])
         c[0] += 1
         if problems:

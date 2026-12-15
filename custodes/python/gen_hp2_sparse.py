@@ -7,21 +7,51 @@ a few GB: the cocycle condition is checked chunk by chunk (HP2/Cocycle<i>.lean),
 chunk by chunk with the chunk values recorded here and re-added in HP2.lean."""
 import json
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "lean/Custodes/Topology/HP2"
 CH, PER_FILE = 7, 7
-d = json.loads((ROOT / "python/data/hp2_cert.json").read_text())
-F = d["F"]
-assert [list(s) for s, _ in F] == [list(f) for f in d["facets"]]
-x = {tuple(s): v for s, v in d["x4"]}
+
+Chain = list[tuple[list[int], int]]      # (simplex as a vertex list, coefficient)
 
 
-def z(v):
+def _ints(v: object) -> list[int]:
+    assert isinstance(v, list)
+    out: list[int] = []
+    for a in cast(list[object], v):
+        assert isinstance(a, int)
+        out.append(a)
+    return out
+
+
+def _chain(v: object) -> Chain:
+    """A JSON chain `[[simplex, coefficient], ...]`, checked for shape."""
+    assert isinstance(v, list)
+    out: Chain = []
+    for e in cast(list[object], v):
+        assert isinstance(e, list) and len(cast(list[object], e)) == 2
+        s, c = cast(list[object], e)
+        assert isinstance(c, int)
+        out.append((_ints(s), c))
+    return out
+
+
+_raw: object = json.loads((ROOT / "python/data/hp2_cert.json").read_text())
+assert isinstance(_raw, dict)
+d = cast(dict[str, object], _raw)
+F = _chain(d["F"])
+X4, Z4 = _chain(d["x4"]), _chain(d["z4"])
+assert isinstance(d["facets"], list)
+assert [list(s) for s, _ in F] == [_ints(f) for f in cast(list[object], d["facets"])]
+x = {tuple(s): v for s, v in X4}
+
+
+def z(v: int) -> str:
     return f"(.ofNat {v})" if v >= 0 else f"(.negSucc {-v - 1})"
 
 
-def chain(c):
+def chain(c: Chain) -> str:
     return "[\n  " + ",\n  ".join(f"([{', '.join(map(str, s))}], {z(v)})" for s, v in c) + "]"
 
 
@@ -37,13 +67,13 @@ for i, c in enumerate(chunks):
 data.append("/-- The fundamental cycle: `±1` on each of the 490 facets. -/")
 data.append("def F : Chain :=\n  " + " ++\n  ".join(f"F{i}" for i in range(n)) + "\n")
 data.append("/-- The facets. -/\ndef K : List (List ℕ) := F.map Prod.fst\n")
-data.append(f"/-- The degree-4 cocycle. -/\ndef x4 : Chain := {chain(d['x4'])}\n")
-data.append(f"/-- A 4-cycle with `⟨x4, z4⟩ = 1`. -/\ndef z4 : Chain := {chain(d['z4'])}\n")
+data.append(f"/-- The degree-4 cocycle. -/\ndef x4 : Chain := {chain(X4)}\n")
+data.append(f"/-- A 4-cycle with `⟨x4, z4⟩ = 1`. -/\ndef z4 : Chain := {chain(Z4)}\n")
 data.append("end Custodes.HP2\n")
 (OUT / "Data.lean").write_text("\n".join(data))
 
 
-def cup(c):
+def cup(c: Chain) -> int:
     return sum(v * x.get(tuple(s[:5]), 0) * x.get(tuple(s[4:]), 0) for s, v in c)
 
 

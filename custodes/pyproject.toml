@@ -44,3 +44,44 @@ manifest-path = "rust/custodes-cli/Cargo.toml"
 python-source = "python"
 module-name = "custodes_cert"   # the Python package shipped next to the binary: python/custodes_cert
 strip = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+markers = ["slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')"]
+
+# Strict typing is the default (docs/plans/ALL_GREEN_PLAN.md). The runner's "Strict type checking" toggle
+# runs both checkers in their default modes instead, and every report says which mode ran.
+# python_version 3.10: the shipped package supports 3.10+, so no newer syntax may creep in.
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+files = ["python", "gates", "tools", "tests"]
+mypy_path = "stubs:python"
+# planted-fault fixtures are deliberately broken code: never type-checked
+exclude = ["/fixtures/", "/__pycache__/", "/_build/"]
+
+[tool.pyright]
+include = ["python", "gates", "tools", "tests"]
+exclude = ["**/__pycache__", "**/.lake", "rust/target", "**/fixtures", "**/_build"]
+typeCheckingMode = "strict"
+pythonVersion = "3.10"
+stubPath = "stubs"
+extraPaths = ["gates", "python", "tools", "tools/independent"]
+
+# Mutation testing (tools/mutmut_run.sh, step `mutmut`). mutmut reads this table inside the staged tree that
+# tools/mutmut_run.sh builds (custodes_cert/ and gates/ at its top level, so mutant names match the tests'
+# imports), never in the checkout itself. Only the deterministic code is mutated: the shipped package and the
+# gates; planted-fault fixtures and the randomized python/check_*.py scripts are out of scope (never staged).
+# Survivors are killed by tests/test_mut_*.py or listed with a reason in tools/mutmut_equivalent.toml.
+[tool.mutmut]
+source_paths = ["custodes_cert", "gates"]
+do_not_mutate = ["gates/fixtures/*", "gates/replay/*", "*/__pycache__/*"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q", "-m", "not slow"]
+# the staged tests/ holds only the suites that exercise custodes_cert and gates (tools/mutmut_run.sh, STAGED_TESTS)
+pytest_add_cli_args_test_selection = ["tests"]
+also_copy = ["steps.toml"]   # the tests read the real registry
+process_isolation = "fork"
+use_git_change_detection = false

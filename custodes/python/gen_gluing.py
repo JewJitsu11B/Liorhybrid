@@ -18,19 +18,37 @@ Usage: python3 gen_gluing.py > ../lean/Custodes/Algebra/GluingExamples.lean
 """
 from __future__ import annotations
 
-import itertools
+import importlib
 import sys
+from collections.abc import Iterable, Sequence
 from fractions import Fraction as F
+from typing import Any
 
-import sympy as sp
+# sympy ships neither inline types (py.typed) nor stubs, so its objects are Any at this boundary.
+sp: Any = importlib.import_module("sympy")
+
+Edge = tuple[int, int]
+Tri = tuple[int, int, int]
+QMat = list[list[F]]
+Complex = tuple[list[Edge], list[Tri], QMat, QMat]
 
 
-def complex_(vertices: int, triangles: list[tuple[int, int, int]], extra_edges=()):
-    tris = sorted(tuple(sorted(t)) for t in triangles)
-    edges = set(tuple(sorted(e)) for e in extra_edges)
+def _edge(e: Sequence[int]) -> Edge:
+    a, b = sorted(e)
+    return (a, b)
+
+
+def _tri(t: Sequence[int]) -> Tri:
+    a, b, c = sorted(t)
+    return (a, b, c)
+
+
+def complex_(vertices: int, triangles: Iterable[Sequence[int]], extra_edges: Iterable[Sequence[int]] = ()) -> Complex:
+    tris = sorted(_tri(t) for t in triangles)
+    edge_set = set(_edge(e) for e in extra_edges)
     for a, b, c in tris:
-        edges |= {(a, b), (a, c), (b, c)}
-    edges = sorted(edges)
+        edge_set |= {(a, b), (a, c), (b, c)}
+    edges = sorted(edge_set)
     eidx = {e: i for i, e in enumerate(edges)}
     d0 = [[F(0)] * vertices for _ in edges]
     for r, (i, j) in enumerate(edges):
@@ -44,12 +62,13 @@ def complex_(vertices: int, triangles: list[tuple[int, int, int]], extra_edges=(
     return edges, tris, d0, d1
 
 
-def rref(A):
+def rref(A: QMat) -> tuple[QMat, list[int]]:
     """Exact RREF of a list-of-lists of Fractions; returns (R, pivot_cols)."""
     M = [row[:] for row in A]
     m = len(M)
     n = len(M[0]) if m else 0
-    piv, r = [], 0
+    piv: list[int] = []
+    r = 0
     for c in range(n):
         p = next((i for i in range(r, m) if M[i][c] != 0), None)
         if p is None:
@@ -66,27 +85,27 @@ def rref(A):
     return M, piv
 
 
-def Q_(A):
+def Q_(A: QMat) -> Any:  # a sympy Matrix (untyped library)
     return sp.Matrix([[sp.Rational(x.numerator, x.denominator) for x in row] for row in A])
 
 
-def matmul(A, B):
+def matmul(A: QMat, B: QMat) -> QMat:
     return [[sum((A[i][k] * B[k][j] for k in range(len(B))), F(0)) for j in range(len(B[0]))]
             for i in range(len(A))]
 
 
-def transpose(A, ncols=None):
+def transpose(A: QMat, ncols: int | None = None) -> QMat:
     if not A:
         return [[] for _ in range(ncols or 0)]
     return [list(c) for c in zip(*A)]
 
 
-def nullity_cert(A, n):
+def nullity_cert(A: QMat, n: int) -> tuple[QMat, QMat, QMat, QMat]:
     """A: m x n. Returns (N n x k, P k x n, Q n x r, R r x m) with A N = 0, P N = 1, R (A Q) = 1."""
     m = len(A)
     if m == 0:
-        N = [[F(int(i == j)) for j in range(n)] for i in range(n)]
-        return N, [row[:] for row in N], [[] for _ in range(n)], []
+        ident = [[F(int(i == j)) for j in range(n)] for i in range(n)]
+        return ident, [row[:] for row in ident], [[] for _ in range(n)], []
     R_, piv = rref(A)
     free = [c for c in range(n) if c not in piv]
     N = [[F(0)] * len(free) for _ in range(n)]
@@ -108,7 +127,7 @@ def nullity_cert(A, n):
     return N, P, Q, Rm
 
 
-def dual_witness(d0, d1, n1):
+def dual_witness(d0: QMat, d1: QMat, n1: int) -> tuple[list[F], list[F]] | None:
     """y with y^T d0 = 0 and a cocycle c (d1 c = 0) with y.c != 0, or None if H^1 = 0."""
     lefts = Q_(d0).T.nullspace()                     # y with d0^T y = 0
     cocycles = Q_(d1).nullspace() if d1 else [sp.eye(n1)[:, i] for i in range(n1)]
@@ -126,27 +145,28 @@ def lean_q(x: F) -> str:
     return f"({s})" if x < 0 else s
 
 
-def lean_mat(A, rows, cols) -> str:
+def lean_mat(A: QMat, rows: int, cols: int) -> str:
     if rows == 0 or cols == 0:
         return f"(0 : Matrix (Fin {rows}) (Fin {cols}) ℚ)"
     body = "; ".join(", ".join(lean_q(x) for x in row) for row in A)
     return f"(!![{body}] : Matrix (Fin {rows}) (Fin {cols}) ℚ)"
 
 
-def lean_vec(v) -> str:
+def lean_vec(v: list[F]) -> str:
     return "![" + ", ".join(lean_q(x) for x in v) + "]"
 
 
-def torus7():
+def torus7() -> list[Tri]:
     # Moebius/Csaszar 7-vertex torus: triangles {i, i+1, i+3} and {i, i+2, i+3} mod 7.
-    tris = set()
+    tris: set[Tri] = set()
     for i in range(7):
-        tris.add(tuple(sorted((i, (i + 1) % 7, (i + 3) % 7))))
-        tris.add(tuple(sorted((i, (i + 2) % 7, (i + 3) % 7))))
+        tris.add(_tri((i, (i + 1) % 7, (i + 3) % 7)))
+        tris.add(_tri((i, (i + 2) % 7, (i + 3) % 7)))
     return sorted(tris)
 
 
-SPACES = {
+Space = tuple[int, list[Tri], list[Edge], str]   # vertices, triangles, extra edges, doc
+SPACES: dict[str, Space] = {
     # name: (vertices, triangles, extra edges, doc)
     "circle": (3, [], [(0, 1), (0, 2), (1, 2)], "hollow triangle ≃ S¹: three sets, cyclic overlaps, no triple overlap"),
     "disk": (3, [(0, 1, 2)], [], "filled triangle ≃ D²: three sets with a common triple overlap"),
@@ -200,6 +220,7 @@ def emit() -> str:
                     f"    ∃ t : Fin {n0} → ℚ, {name}_d0 *ᵥ t = c :=",
                     f"  (glue_iff_H1 (checkChain_sound {name}_chain)).2 {name}_betti1 c hc", ""]
         else:
+            assert wit is not None, f"{name}: dim H1 = {k - r} > 0 but no dual witness found"
             y, c = wit
             out += [f"/-- The circulation `y` annihilates every coboundary but pairs nonzero with the cocycle `c`. -/",
                     f"def {name}_y : Fin {n1} → ℚ := {lean_vec(y)}",

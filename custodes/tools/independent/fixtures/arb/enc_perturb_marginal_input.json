@@ -1,0 +1,2 @@
+{"id": "arb_marginal_float_input_inexact", "tool": "arb_enclosures", "kind": "perturb_marginal_input", "index": 0, "delta": "1e-12",
+ "expect": "an LP input that is not the exact Fraction is refused (radius must be 0)"}

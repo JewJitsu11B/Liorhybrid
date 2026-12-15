@@ -1,9 +1,9 @@
-// `custodiet` command line (alias `custodes`). Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
-// 0 must block a release. `--json` prints one JSON object per command for CI logs.
+// `custodiet` command line (alias `custodes`). Exit codes everywhere: 0 accept/pass, 1 reject, 2 error; `run` adds
+// 3 (passed, but something was skipped). Anything but 0 must block a release. `--json` prints one JSON object per command for CI logs.
 use custodes_cert::Certificate;
 use custodes_check::{leansrc, Candidate, Checker, ExactRecheck, LeanKernel, Recheck, RecheckOutcome};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{exit, Command};
 
 const USAGE: &str = "\
@@ -25,13 +25,22 @@ usage: custodiet [--root DIR] [--json] <command>
   cert recheck FILE       validate, then an independent exact re-check in Rust (advisory)
   cert check FILE         validate, then have the Lean kernel check it (needs elan and the
                           repository's Lean project); prints the checked declaration and its axioms
-  gate GN [ARGS...]       run release gate GN (G1..G8) of the checkout, e.g.
+  gate GN [ARGS...]       run release gate GN of the checkout (the script gates/gN_*.py; every
+                          gate the checkout has), with the same Python as selftest, e.g.
                           custodiet gate G4 --target targets/custodes.toml
+  run [OPTIONS]           run the steps of the checkout's steps.toml (gates, re-checks, independent
+                          systems, code quality, self-tests) and write report.md and report.json:
+                            custodiet run --ci [--config custodiet.toml] [--steps a,b] [--jobs N]
+                                          [--no-strict] [--no-waivers] [--report-dir DIR] [--list]
+                          exit 0 all passed, 1 a step failed, 2 setup or config error,
+                          3 passed but something was skipped (skipped is never passed)
+  gui                     the desktop window over the same steps: checkboxes, live status, report,
+                          'Save as CI config' (needs Tk)
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
 
 The checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
 current directory for a folder holding gates/ and lean/.
-exit: 0 accept, 1 reject, 2 error";
+exit: 0 accept, 1 reject, 2 error (run: 3 passed with skips)";
 
 struct Opts {
     root: Option<PathBuf>,
@@ -69,8 +78,10 @@ fn main() {
         ["cert", "check", f] => cert_check(&o, f),
         ["gate", g, rest @ ..] => gate(&o, g, rest),
         ["example", "torus"] => example_torus(&o),
-        ["selftest", rest @ ..] => py_module(&o, "custodes_cert.selftest", rest, true),
-        ["pyenv", rest @ ..] => py_module(&o, "custodes_cert.pyenv", rest, false),
+        ["selftest", rest @ ..] => py_module(&o, "custodes_cert.selftest", rest, PyArgs::ExeAndRoot, 2),
+        ["pyenv", rest @ ..] => py_module(&o, "custodes_cert.pyenv", rest, PyArgs::None, 2),
+        ["run", rest @ ..] => py_module(&o, "custodes_cert.runner", rest, PyArgs::Root, 3),
+        ["gui", rest @ ..] => py_module(&o, "custodes_cert.gui", rest, PyArgs::Root, 2),
         _ => {
             eprintln!("{USAGE}");
             2
@@ -118,7 +129,12 @@ fn load(f: &str) -> Result<Certificate, String> {
 
 fn cert_validate(o: &Opts, f: &str) -> i32 {
     match load(f) {
-        Ok(c) => report(o, "PASS", json!({"file": f, "spec_id": c.spec_id, "sha256": c.sha256}), &format!("{f}: {} {}", c.spec_id, c.sha256)),
+        Ok(c) => report(
+            o,
+            "PASS",
+            json!({"file": f, "spec_id": c.spec_id, "sha256": c.sha256}),
+            &format!("{f}: {} {}", c.spec_id, c.sha256),
+        ),
         // A malformed certificate is never a result: ERROR, not REJECT.
         Err(e) => report(o, "ERROR", json!({"file": f, "reason": e}), &format!("{f}: {e}")),
     }
@@ -130,9 +146,18 @@ fn cert_recheck(o: &Opts, f: &str) -> i32 {
         Err(e) => return report(o, "ERROR", json!({"file": f, "reason": e}), &format!("{f}: {e}")),
     };
     match ExactRecheck.recheck(&c) {
-        RecheckOutcome::Agrees => report(o, "PASS", json!({"file": f, "spec_id": c.spec_id, "advisory": true}), &format!("{f}: {} agrees (advisory; not a certification)", c.spec_id)),
-        RecheckOutcome::Disagrees(m) => report(o, "FAIL", json!({"file": f, "spec_id": c.spec_id, "reason": m}), &format!("{f}: {m}")),
-        RecheckOutcome::Unsupported(m) => report(o, "ERROR", json!({"file": f, "spec_id": c.spec_id, "reason": m}), &format!("{f}: {m}")),
+        RecheckOutcome::Agrees => report(
+            o,
+            "PASS",
+            json!({"file": f, "spec_id": c.spec_id, "advisory": true}),
+            &format!("{f}: {} agrees (advisory; not a certification)", c.spec_id),
+        ),
+        RecheckOutcome::Disagrees(m) => {
+            report(o, "FAIL", json!({"file": f, "spec_id": c.spec_id, "reason": m}), &format!("{f}: {m}"))
+        }
+        RecheckOutcome::Unsupported(m) => {
+            report(o, "ERROR", json!({"file": f, "spec_id": c.spec_id, "reason": m}), &format!("{f}: {m}"))
+        }
     }
 }
 
@@ -148,8 +173,12 @@ fn cert_check(o: &Opts, f: &str) -> i32 {
     match LeanKernel::new(r).check(Candidate(c)) {
         Ok(cert) => {
             let rc = cert.receipt();
-            report(o, "ACCEPT", json!({"file": f, "sha256": rc.cert_sha256, "lean_decl": rc.lean_decl, "axioms": rc.axioms}),
-                &format!("{f}: kernel checked {} (axioms: {})", rc.lean_decl, rc.axioms.join(", ")))
+            report(
+                o,
+                "ACCEPT",
+                json!({"file": f, "sha256": rc.cert_sha256, "lean_decl": rc.lean_decl, "axioms": rc.axioms}),
+                &format!("{f}: kernel checked {} (axioms: {})", rc.lean_decl, rc.axioms.join(", ")),
+            )
         }
         Err(e) => {
             let v = if e.exit_code() == 1 { "REJECT" } else { "ERROR" };
@@ -158,21 +187,27 @@ fn cert_check(o: &Opts, f: &str) -> i32 {
     }
 }
 
-fn gate(o: &Opts, g: &str, rest: &[&str]) -> i32 {
-    let script = match g {
-        "G1" => "g1_tokens.py",
-        "G2" => "g2_axioms.py",
-        "G3" => "g3_replay.py",
-        "G4" => "g4_registry.py",
-        "G5" => "g5_certs.py",
-        "G6" => "g6_python.py",
-        "G7" => "g7_pins.py",
-        "G8" => "g8_meta.py",
-        _ => {
-            eprintln!("unknown gate {g}; expected G1..G8");
-            return 2;
+/// The release gates of a checkout: `GN` is the one script `gates/gN_*.py`. Read from the checkout rather
+/// than listed here, so a gate added there needs no change to this program. Sorted by number.
+fn gate_scripts(r: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let dir = r.join("gates");
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut found: Vec<(u32, String, PathBuf)> = Vec::new();
+    for ent in entries.flatten() {
+        let name = ent.file_name().to_string_lossy().into_owned();
+        let Some(stem) = name.strip_prefix('g').and_then(|s| s.strip_suffix(".py")) else { continue };
+        let Some((num, _)) = stem.split_once('_') else { continue };
+        if num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
         }
-    };
+        let Ok(n) = num.parse::<u32>() else { continue };
+        found.push((n, format!("G{n}"), ent.path()));
+    }
+    found.sort();
+    Ok(found.into_iter().map(|(_, id, p)| (id, p)).collect())
+}
+
+fn gate(o: &Opts, g: &str, rest: &[&str]) -> i32 {
     let r = match root(o) {
         Ok(r) => r,
         Err(e) => {
@@ -180,13 +215,44 @@ fn gate(o: &Opts, g: &str, rest: &[&str]) -> i32 {
             return 2;
         }
     };
+    let gates = match gate_scripts(&r) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    let mut hits = gates.iter().filter(|(id, _)| id.eq_ignore_ascii_case(g));
+    let script = match (hits.next(), hits.next()) {
+        (Some((_, p)), None) => p.clone(),
+        (Some((_, a)), Some((_, b))) => {
+            eprintln!("gate {g} is ambiguous: {} and {}", a.display(), b.display());
+            return 2;
+        }
+        (None, _) => {
+            let ids: Vec<&str> = gates.iter().map(|(id, _)| id.as_str()).collect();
+            eprintln!("unknown gate {g}; this checkout has {}", ids.join(", "));
+            return 2;
+        }
+    };
+    // The same Python as `selftest` and `pyenv`: the one this command was installed into, so the gates see
+    // the pinned environment (G7 checks exactly those pins), not whatever `python3` is first on PATH.
+    let py = match find_python("custodes_cert") {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!(
+                "{e}; run `python gates/{}` with the Python you installed custodiet-scientiam into",
+                script.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+            );
+            return 2;
+        }
+    };
     // Relative --target paths are taken from the caller's directory, as with the Python gates.
-    let st = Command::new("python3").arg(r.join("gates").join(script)).args(rest).status();
-    match st {
+    match Command::new(&py).arg(&script).args(rest).status() {
         // Gate exit codes already follow 0/1/2; anything else (a crash, a signal) is an error.
         Ok(s) => s.code().filter(|c| (0..=2).contains(c)).unwrap_or(2),
         Err(e) => {
-            eprintln!("cannot run python3: {e}");
+            eprintln!("cannot run {}: {e}", py.display());
             2
         }
     }
@@ -221,13 +287,11 @@ fn example_torus(o: &Opts) -> i32 {
     }
 }
 
-
-/// `custodiet selftest` / `custodiet pyenv`: run `python -m MODULE` with the Python this command was
-/// installed into (the one next to the executable in a venv or a Python install), else python3/python.
-fn py_module(o: &Opts, module: &str, rest: &[&str], pass_exe: bool) -> i32 {
-    let exe = std::env::current_exe().ok();
+/// The Python this command was installed into (the one next to the executable in a venv or a Python
+/// install), else python3/python from PATH: the first candidate that can `import MODULE`.
+fn find_python(module: &str) -> Result<PathBuf, String> {
     let mut cands: Vec<PathBuf> = Vec::new();
-    if let Some(dir) = exe.as_ref().and_then(|e| e.parent()) {
+    if let Some(dir) = std::env::current_exe().ok().as_ref().and_then(|e| e.parent()) {
         for d in [dir.to_path_buf(), dir.join("..")] {
             for n in ["python", "python3", "python.exe", "python3.exe"] {
                 cands.push(d.join(n));
@@ -237,31 +301,85 @@ fn py_module(o: &Opts, module: &str, rest: &[&str], pass_exe: bool) -> i32 {
     cands.push("python3".into());
     cands.push("python".into());
     let mut tried = Vec::new();
-    for py in cands.iter().filter(|p| p.components().count() == 1 || p.is_file()) {
-        let ok = Command::new(py).args(["-c", &format!("import {module}")]).output().is_ok_and(|x| x.status.success());
+    for py in cands.into_iter().filter(|p| p.components().count() == 1 || p.is_file()) {
+        let ok = Command::new(&py).args(["-c", &format!("import {module}")]).output().is_ok_and(|x| x.status.success());
         tried.push(py.display().to_string());
-        if !ok {
-            continue;
+        if ok {
+            return Ok(py);
         }
-        let mut c = Command::new(py);
-        c.args(["-m", module]);
-        if pass_exe {
-            if let Some(e) = &exe {
-                c.arg("--exe").arg(e);
-            }
-            if let Some(r) = &o.root {
-                c.arg("--root").arg(r);
-            }
-        }
-        c.args(rest);
-        return match c.status() {
-            Ok(s) => s.code().filter(|c| (0..=2).contains(c)).unwrap_or(2),
-            Err(e) => {
-                eprintln!("cannot run {}: {e}", py.display());
-                2
-            }
-        };
     }
-    eprintln!("no Python with the custodes_cert package found (tried {}); run `python -m {module}` with the Python you installed custodiet-scientiam into", tried.join(", "));
-    2
+    Err(format!("no Python with the {module} package found (tried {})", tried.join(", ")))
+}
+
+/// What `py_module` passes on besides the user's arguments.
+#[derive(Clone, Copy, PartialEq)]
+enum PyArgs {
+    None,
+    Root,
+    ExeAndRoot,
+}
+
+/// `custodiet selftest|pyenv|run|gui`: run `python -m MODULE` with the Python from `find_python`. Exit codes
+/// 0..=max_code pass through; anything else (a crash, a signal) is an error, 2.
+fn py_module(o: &Opts, module: &str, rest: &[&str], pass: PyArgs, max_code: i32) -> i32 {
+    let py = match find_python("custodes_cert") {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}; run `python -m {module}` with the Python you installed custodiet-scientiam into");
+            return 2;
+        }
+    };
+    let mut c = Command::new(&py);
+    c.args(["-m", module]);
+    if pass == PyArgs::ExeAndRoot {
+        if let Ok(e) = std::env::current_exe() {
+            c.arg("--exe").arg(e);
+        }
+    }
+    if pass != PyArgs::None {
+        if let Some(r) = &o.root {
+            c.arg("--root").arg(r);
+        }
+    }
+    c.args(rest);
+    exit_code(c.status().map(|s| s.code()), max_code, &py)
+}
+
+fn exit_code(status: std::io::Result<Option<i32>>, max_code: i32, py: &Path) -> i32 {
+    match status {
+        Ok(code) => code.filter(|c| (0..=max_code).contains(c)).unwrap_or(2),
+        Err(e) => {
+            eprintln!("cannot run {}: {e}", py.display());
+            2
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{exit_code, gate_scripts};
+    use std::path::Path;
+
+    #[test]
+    fn run_keeps_exit_3_and_others_cap_at_2() {
+        let py = Path::new("python3");
+        assert_eq!(exit_code(Ok(Some(3)), 3, py), 3);
+        assert_eq!(exit_code(Ok(Some(1)), 3, py), 1);
+        assert_eq!(exit_code(Ok(Some(3)), 2, py), 2);
+        assert_eq!(exit_code(Ok(Some(9)), 3, py), 2);
+        assert_eq!(exit_code(Ok(None), 3, py), 2);
+    }
+
+    #[test]
+    fn gates_come_from_the_checkout() {
+        let d = std::env::temp_dir().join(format!("custodiet-gates-{}", std::process::id()));
+        let g = d.join("gates");
+        std::fs::create_dir_all(&g).unwrap();
+        for f in ["g1_tokens.py", "g10_new.py", "g9_toolcert.py", "common.py", "g_x.py", "gx_y.py", "g2_a.txt"] {
+            std::fs::write(g.join(f), "").unwrap();
+        }
+        let ids: Vec<String> = gate_scripts(&d).unwrap().into_iter().map(|(id, _)| id).collect();
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(ids, ["G1", "G9", "G10"]);
+    }
 }

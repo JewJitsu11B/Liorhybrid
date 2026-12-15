@@ -51,12 +51,7 @@ impl<G: Group> Cochain<G> {
     }
     /// Triangles where `g(a,b)·g(b,c) ≠ g(a,c)` (Lean: `IsCocycle` holds iff this is empty).
     pub fn cocycle_failures(&self, nerve: &Nerve) -> Vec<(usize, usize, usize)> {
-        nerve
-            .tris
-            .iter()
-            .copied()
-            .filter(|&(a, b, c)| self.get(a, b).mul(self.get(b, c)) != *self.get(a, c))
-            .collect()
+        nerve.tris.iter().copied().filter(|&(a, b, c)| self.get(a, b).mul(self.get(b, c)) != *self.get(a, c)).collect()
     }
     /// Holonomy from `start` along `path` (Lean: `hol`): the ordered product of the steps,
     /// `g(a,b)` forward and `g(b,a)⁻¹` backward.

@@ -15,19 +15,18 @@ import json
 import os
 import re
 import sys
-import tomllib
 from importlib import metadata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import GateError, Report, load_target, main_wrapper, target_arg  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import GateError, Report, Table, load_target, main_wrapper, target_arg, toml_loads  # noqa: E402
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 TAG = re.compile(r"^v\d+(\.\d+)*(-rc\d+)?$")
 
 
 def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | None,
-                        path_ok: Path | None = None) -> dict:
+                        path_ok: Path | None = None) -> dict[str, str]:
     tc = proj / "lean-toolchain"
     if not tc.exists():
         rep.fail(f"{label}: no lean-toolchain"); return {}
@@ -37,13 +36,15 @@ def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | No
     lf = proj / "lakefile.toml"
     if not lf.exists():
         rep.fail(f"{label}: no lakefile.toml (lakefile.lean is not auditable here)"); return {}
-    cfg = tomllib.loads(lf.read_text())
+    cfg = toml_loads(lf.read_text())
     mf = proj / "lake-manifest.json"
     if not mf.exists():
         rep.fail(f"{label}: no lake-manifest.json"); return {}
-    man = {p["name"]: p for p in json.loads(mf.read_text())["packages"]}
-    for req in cfg.get("require", []):
-        name, rev = req.get("name"), req.get("rev")
+    man: dict[str, Table] = {p["name"]: p for p in json.loads(mf.read_text())["packages"]}
+    requires: list[Table] = cfg.get("require", [])
+    for req in requires:
+        name: str | None = req.get("name")
+        rev: str | None = req.get("rev")
         if "path" in req:
             tgt = Path(os.path.normpath(proj.resolve() / req["path"]))   # lexical: .lake may be a symlink
             if path_ok is None or not (tgt == path_ok or path_ok in tgt.parents):
@@ -53,7 +54,7 @@ def lean_project_checks(rep: Report, proj: Path, label: str, toolchain: str | No
             rep.fail(f"{label}: require {name} has no rev"); continue
         if not (SHA.match(rev) or TAG.match(rev)):
             rep.fail(f"{label}: require {name} rev {rev!r} is not a commit or version tag")
-        m = man.get(name)
+        m = man.get(name) if name is not None else None
         if m is None:
             rep.fail(f"{label}: require {name} missing from manifest"); continue
         if m.get("inputRev") != rev:
@@ -74,8 +75,8 @@ def gate() -> int:
     lean = t.lean()
     if "project" not in lean:
         raise GateError("target has no lean.project")
-    tc = lean.get("toolchain")
-    pair = t.cfg.get("pairing", {}).get("custodes_lean")
+    tc: str | None = lean.get("toolchain")
+    pair: str | None = t.cfg.get("pairing", {}).get("custodes_lean")
     revs = lean_project_checks(rep, t.root / lean["project"], "target", tc,
                                (t.root / pair).resolve() if pair else None)
     if pair:
@@ -85,7 +86,8 @@ def gate() -> int:
                 rep.fail(f"pairing: {n} at {revs[n][:10]} in target but {crevs[n][:10]} in custodes")
         if "mathlib" not in crevs:
             rep.fail("pairing: custodes Lean project does not resolve mathlib")
-    for pkg, want in t.cfg.get("python", {}).get("requires", {}).items():
+    pins: dict[str, str] = t.cfg.get("python", {}).get("requires", {})
+    for pkg, want in pins.items():
         try:
             have = metadata.version(pkg)
         except metadata.PackageNotFoundError:

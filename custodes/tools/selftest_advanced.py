@@ -27,9 +27,54 @@ import sys
 import sysconfig
 import tempfile
 import time
-import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any, TypedDict
+
+if sys.version_info >= (3, 11):
+    from tomllib import loads as toml_loads
+else:
+    # The checkers run at python_version 3.10 (the shipped package's floor), where tomllib does not
+    # exist; this tool runs only on the 3.14t venv (main checks that first).
+    def toml_loads(s: str, /) -> dict[str, Any]:
+        raise RuntimeError(f"tools/selftest_advanced.py needs Python 3.11+ (tomllib) for {len(s)} bytes of TOML")
+
+# Parsed TOML and JSON (claims.toml, results files): the stdlib gives dict[str, Any] for these.
+Table = dict[str, Any]
+
+
+# One run of a re-check script (functional form: "pass" is a keyword).
+ScriptResult = TypedDict("ScriptResult", {"rc": int, "pass": int | None, "fail": int | None, "secs": float,
+                                          "tail": str})
+
+
+class _ClaimBase(TypedDict):
+    kind: str
+    id: str
+    stated: int | str | None
+    got: int | str | None
+    ok: bool | None          # None: not checkable
+    why: str
+
+
+class Claim(_ClaimBase, total=False):
+    """One claim of the paper: the value it states against the value recomputed (A side)."""
+    scripts: list[str]
+    parts: list[str]
+
+
+class _MutantBase(TypedDict):
+    id: str
+    layer: str
+    caught: bool
+    why: str
+    secs: float
+
+
+class Mutant(_MutantBase, total=False):
+    """One planted fault and whether it was caught for its stated reason (B side)."""
+    note: str | None
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SUMMARY = re.compile(r"PASS=(\d+)\s+FAIL=(\d+)")
@@ -41,17 +86,22 @@ def num(s: str) -> int:
     return int(s.replace(",", "").replace("{", "").replace("}", ""))
 
 
-def sh(cmd, cwd=None, env=None, timeout=3600):
+def sh(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None,
+       timeout: float = 3600) -> tuple[int, str, float]:
     t0 = time.time()
     try:
         r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
         out, rc = r.stdout + r.stderr, r.returncode
     except subprocess.TimeoutExpired as e:
-        out, rc = f"TIMEOUT after {timeout}s\n{(e.stdout or '')}", 124
+        # run() hands back the partial output as bytes even in text mode on POSIX (str on Windows): decode
+        # it, never print b'...'. `output` is the same attribute as `stdout`, typed str | bytes | None.
+        partial = e.output or b""
+        partial_text = partial.decode(errors="replace") if isinstance(partial, bytes) else partial
+        out, rc = f"TIMEOUT after {timeout}s\n{partial_text}", 124
     return rc, out, time.time() - t0
 
 
-def env_with(**kw):
+def env_with(**kw: object) -> dict[str, str]:
     e = dict(os.environ)
     venv = Path(sys.executable).parent
     e["PATH"] = f"{venv}:{Path.home()}/.elan/bin:{e.get('PATH', '')}"  # gates and scripts use this Python
@@ -61,8 +111,8 @@ def env_with(**kw):
 
 # ------------------------------------------------------------------ checkout snapshot
 
-def snapshot(root: Path) -> dict:
-    h = {}
+def snapshot(root: Path) -> dict[str, str]:
+    h: dict[str, str] = {}
     for dp, dns, fns in os.walk(root):
         dns[:] = [d for d in dns if d not in SNAPSHOT_SKIP and not d.startswith("custodiet-selftest")]
         for f in fns:
@@ -100,7 +150,7 @@ def overlay(root: Path, full: bool) -> Path:
     return o
 
 
-def apply_edit(path: Path, find: str, replace: str, first: bool):
+def apply_edit(path: Path, find: str, replace: str, first: bool) -> None:
     s = path.read_text(encoding="utf-8")
     n = s.count(find)
     if n == 0 or (n > 1 and not first):
@@ -110,11 +160,11 @@ def apply_edit(path: Path, find: str, replace: str, first: bool):
 
 # ------------------------------------------------------------------ A side
 
-def scripts_of(root: Path):
+def scripts_of(root: Path) -> list[str]:
     return sorted(p.stem for p in (root / "python").glob("check_*.py"))
 
 
-def run_script(root: Path, name: str, troot: Path | None = None, timeout=1800):
+def run_script(root: Path, name: str, troot: Path | None = None, timeout: float = 1800) -> ScriptResult:
     if name == "cadabra":
         rc, out, dt = sh(["bash", str(root / "cadabra" / "run.sh")], cwd=root, env=env_with(PIP_NO_INDEX=1), timeout=timeout)
     else:
@@ -125,21 +175,22 @@ def run_script(root: Path, name: str, troot: Path | None = None, timeout=1800):
     return {"rc": rc, "pass": p, "fail": f, "secs": round(dt, 2), "tail": out[-1500:]}
 
 
-def paper_value(tex: str, pattern: str, occurrence: int = 1):
+def paper_value(tex: str, pattern: str, occurrence: int = 1) -> tuple[int | None, str | None]:
     ms = list(re.finditer(pattern, tex))
     if len(ms) < occurrence:
         return None, f"pattern not found in the paper (occurrence {occurrence}): {pattern}"
     return num(ms[occurrence - 1].group(1)), None
 
 
-def compare_claims(tex: str, man: dict, results: dict):
+def compare_claims(tex: str, man: Table, results: dict[str, ScriptResult]) -> list[Claim]:
     """Every count and total: the number the paper states against the number recomputed."""
-    out, counts = [], {}
+    out: list[Claim] = []
+    counts: dict[str, int | None] = {}
     for c in man["count"]:
         stated, err = paper_value(tex, c["pattern"], c.get("occurrence", 1))
         rs = [results.get(s) for s in c["scripts"]]
         bad = [s for s, r in zip(c["scripts"], rs) if not r or r["pass"] is None or r["fail"] != 0 or r["rc"] != 0]
-        got = None if bad else sum(r["pass"] for r in rs)
+        got = None if bad else sum(r["pass"] for r in rs if r is not None and r["pass"] is not None)
         counts[c["id"]] = got
         ok = err is None and not bad and stated == got
         why = err or (f"script(s) {bad} did not finish with FAIL=0" if bad else
@@ -149,7 +200,7 @@ def compare_claims(tex: str, man: dict, results: dict):
     for t in man["total"]:
         stated, err = paper_value(tex, t["pattern"], t.get("occurrence", 1))
         parts = [counts.get(p) for p in t["parts"]]
-        got = None if None in parts else sum(parts)
+        got = None if None in parts else sum(p for p in parts if p is not None)
         ok = err is None and got is not None and stated == got
         why = err or ("a component is missing" if got is None else
                       ("" if ok else f"paper says {stated:,}, components {t['parts']} sum to {got:,}"))
@@ -158,10 +209,10 @@ def compare_claims(tex: str, man: dict, results: dict):
     return out
 
 
-def partition_check(root: Path, man: dict):
-    used = [s for c in man["count"] for s in c["scripts"] if s != "cadabra"]
-    skip = list(man.get("not_in_total", {}))
-    problems = []
+def partition_check(root: Path, man: Table) -> list[str]:
+    used: list[str] = [s for c in man["count"] for s in c["scripts"] if s != "cadabra"]
+    skip: list[str] = list(man.get("not_in_total", {}))
+    problems: list[str] = []
     for s in scripts_of(root):
         k = used.count(s) + skip.count(s)
         if k != 1:
@@ -171,37 +222,42 @@ def partition_check(root: Path, man: dict):
     return problems
 
 
-def version_claims(root: Path, tex: str):
-    rows = []
+def version_claims(root: Path, tex: str) -> list[Claim]:
+    rows: list[Claim] = []
 
-    def row(what, stated, actual, note=""):
+    def row(what: str, stated: str | None, actual: str | None, note: str = "") -> None:
         ok = stated is not None and actual is not None and str(actual).startswith(str(stated))
         rows.append({"kind": "version", "id": what, "stated": stated, "got": actual, "ok": ok,
                      "why": "" if ok else (note or f"paper says {stated}, found {actual}")})
 
-    def stated(p):
+    def stated(p: str) -> str | None:
         m = re.search(p, tex)
         return m.group(1) if m else None
 
-    tc = lambda p: (root / p).read_text().strip().split(":")[-1] if (root / p).exists() else None
+    def tc(p: str) -> str | None:
+        return (root / p).read_text().strip().split(":")[-1] if (root / p).exists() else None
     row("Lean (cited projects)", stated(r"Lean~4\}? v([\d.]+) \(kernel\)"), (tc("lean/lean-toolchain") or "")[1:])
-    projects = []
+    projects: list[Path] = []
     for tf in sorted((root / "targets").glob("*.toml")):
-        tt = tomllib.loads(tf.read_text())
-        proj = (tt.get("lean") or {}).get("project")
+        tt = toml_loads(tf.read_text())
+        lean_cfg: Table = tt.get("lean") or {}
+        proj: str | None = lean_cfg.get("project")
         if proj:
             d = (tf.parent / tt.get("root", ".") / proj).resolve()
             if (d / "lean-toolchain").exists() and d not in projects:
                 projects.append(d)
     vers = {(d / "lean-toolchain").read_text().strip().split(":")[-1] for d in projects}
-    projects = [str(d.relative_to(root.parent)) if d.is_relative_to(root.parent) else str(d) for d in projects]
+    shown = [str(d.relative_to(root.parent)) if d.is_relative_to(root.parent) else str(d) for d in projects]
     rows.append({"kind": "version", "id": "three Lean 4 projects at one version", "stated": "3 at v4.35.0",
-                 "got": f"{len(projects)} at {sorted(vers)}", "ok": len(projects) == 3 and vers == {"v4.35.0"},
-                 "why": "" if len(projects) == 3 and vers == {"v4.35.0"} else f"found {projects} at {sorted(vers)}"})
-    man = lambda f, n: next((p.get("rev", "") for p in json.load(open(root / f))["packages"] if p["name"] == n), None)
+                 "got": f"{len(shown)} at {sorted(vers)}", "ok": len(shown) == 3 and vers == {"v4.35.0"},
+                 "why": "" if len(shown) == 3 and vers == {"v4.35.0"} else f"found {shown} at {sorted(vers)}"})
+
+    def man(f: str, n: str) -> str | None:
+        packages: list[Table] = json.load(open(root / f))["packages"]
+        return next((p.get("rev", "") for p in packages if p["name"] == n), None)
     row("Mathlib", stated(r"Mathlib\} ([0-9a-f]{7})"), man("lean/lake-manifest.json", "mathlib"))
     row("Physlib", stated(r"Physlib \(PhysLean\)\} ([0-9a-f]{7})"), man("physcheck/lake-manifest.json", "Physlib"))
-    deps = [p["name"] for p in json.load(open(root / "lean/lake-manifest.json"))["packages"]]
+    deps: list[str] = [p["name"] for p in json.load(open(root / "lean/lake-manifest.json"))["packages"]]
     rows.append({"kind": "version", "id": "certificate library does not depend on Physlib", "stated": "no Physlib",
                  "got": ", ".join(deps), "ok": "Physlib" not in deps, "why": "" if "Physlib" not in deps else "lean/ depends on Physlib"})
     from importlib.metadata import version as pv
@@ -226,7 +282,7 @@ def version_claims(root: Path, tex: str):
     return rows
 
 
-def gate_findings():
+def gate_findings() -> list[Claim]:
     """Statements about what a gate enforces that a gate test can show: things not yet enforced."""
     g3 = "G3" in (ROOT / "gates" / "gates.toml").read_text()
     return [{"kind": "gate", "id": "G8 supervises G3", "stated": "G8 tests the gates on planted faults",
@@ -239,7 +295,7 @@ def gate_findings():
 
 # ------------------------------------------------------------------ B side
 
-def b_script(root, m, baseline):
+def b_script(root: Path, m: Table, baseline: dict[str, ScriptResult]) -> Mutant:
     o = overlay(root, full=False)
     try:
         apply_edit(o / m["file"], m["find"], m["replace"], m.get("first", False))
@@ -248,7 +304,8 @@ def b_script(root, m, baseline):
         return {"id": m["id"], "layer": m["layer"], "caught": False, "why": f"manifest error: {e}", "secs": 0}
     finally:
         shutil.rmtree(o.parent, ignore_errors=True)
-    base = (baseline.get(m["run"]) or {}).get("pass")
+    prev = baseline.get(m["run"])
+    base = prev["pass"] if prev else None
     drift = r["fail"] == 0 and r["pass"] is not None and base is not None and r["pass"] != base
     caught = (r["fail"] is not None and r["fail"] >= 1 and r["rc"] != 0) or drift
     if drift:
@@ -267,7 +324,7 @@ KERNEL_WRONG_REASON = re.compile(r"unexpected token|unknown identifier|unknown c
                                  r"already been declared|object file .* does not exist|unknown module")
 
 
-def lean_file(root, text, name):
+def lean_file(root: Path, text: str, name: str) -> tuple[int, str, float]:
     d = Path(tempfile.mkdtemp(prefix="custodiet-adv-k-"))
     f = d / f"{name}.lean"
     f.write_text(text, encoding="utf-8")
@@ -277,7 +334,7 @@ def lean_file(root, text, name):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def b_kernel(root, m):
+def b_kernel(root: Path, m: Table) -> Mutant:
     src = (root / m["file"]).read_text(encoding="utf-8")
     n = src.count(m["find"])
     if n == 0 or (n > 1 and not m.get("first")):
@@ -296,7 +353,7 @@ def b_kernel(root, m):
     return {"id": m["id"], "layer": "kernel", "caught": caught, "why": why, "secs": round(cdt + dt, 1)}
 
 
-def b_paper(root, m, tex, man, results):
+def b_paper(root: Path, m: Table, tex: str, man: Table, results: dict[str, ScriptResult]) -> Mutant:
     t2 = tex.replace(m["find"], m["replace"], 1) if tex.count(m["find"]) >= 1 else None
     if t2 is None:
         return {"id": m["id"], "layer": "paper", "caught": False, "why": "fault site not in the paper", "secs": 0}
@@ -306,7 +363,7 @@ def b_paper(root, m, tex, man, results):
             "why": f"the comparison flagged {m['expect']}" if caught else f"not flagged (flagged: {flagged})"}
 
 
-def b_paper_g4(root, m):
+def b_paper_g4(root: Path, m: Table) -> Mutant:
     o = overlay(root, full=True)
     try:
         apply_edit(o / m["file"], m["find"], m["replace"], m.get("first", False))
@@ -326,9 +383,9 @@ def gate_block(gates_toml: str, gid: str) -> str:
     raise KeyError(gid)
 
 
-def gate_sabotages(root: Path):
+def gate_sabotages(root: Path) -> list[dict[str, str]]:
     g1 = (root / "gates" / "g1_tokens.py").read_text()
-    out = []
+    out: list[dict[str, str]] = []
     for tok, rx in re.findall(r'^\s*"(\w+)": (r"[^"]+"),$', g1, re.M):
         if (root / "gates" / "fixtures" / "g1" / f"fail_{tok}").is_dir():
             out.append({"id": f"gate_G1_drop_{tok}", "gate": "G1", "file": "gates/g1_tokens.py",
@@ -349,7 +406,7 @@ def gate_sabotages(root: Path):
     return out
 
 
-def b_gate(root, s):
+def b_gate(root: Path, s: dict[str, str]) -> Mutant:
     o = overlay(root, full=True)
     try:
         f = o / s["file"]
@@ -369,7 +426,7 @@ def b_gate(root, s):
                     f"G8 exit {rc}; it did not name {s['expect']}: {out.strip()[-240:]}")}
 
 
-def b_case_partial(root):
+def b_case_partial(root: Path) -> Mutant:
     """The paper's gate table says G2 rejects `partial`. G8 has no fixture for it; this case is that fixture."""
     case = root / "tools" / "fixtures" / "g2_fail_partial"
     rc, out, dt = sh([sys.executable, str(root / "gates" / "g2_axioms.py"), "--target", str(case / "target.toml")],
@@ -384,9 +441,10 @@ def b_case_partial(root):
 
 # ------------------------------------------------------------------ report
 
-def report(res: dict, outdir: Path) -> Path:
-    L = []
-    claims, muts = res["claims"], res["mutants"]
+def report(res: Table, outdir: Path) -> Path:
+    L: list[str] = []
+    claims: list[Claim] = res["claims"]
+    muts: list[Mutant] = res["mutants"]
     failed = [c for c in claims if c["ok"] is False]
     missed = [m for m in muts if not m["caught"]]
     L.append(f"# Advanced self-test: {res['paper']}\n")
@@ -402,9 +460,11 @@ def report(res: dict, outdir: Path) -> Path:
             L.append(f"| setup | | {p} |")
         L.append("")
     L.append("## A: the paper's claims, recomputed\n\n| kind | claim | paper | recomputed | result |\n|---|---|---|---|---|")
+
+    def f(v: int | str | None) -> str:
+        return f"{v:,}" if isinstance(v, int) else (v if v is not None else "-")
     for c in claims:
         st = "held" if c["ok"] else ("not checkable" if c["ok"] is None else "FAILED")
-        f = lambda v: f"{v:,}" if isinstance(v, int) else (v if v is not None else "-")
         L.append(f"| {c['kind']} | {c['id']} | {f(c['stated'])} | {f(c['got'])} | {st}{': ' + c['why'] if c['why'] and c['ok'] is not True else ''} |")
     L.append(f"\nLean tags in the paper: {res['tags']} (checked by G4 on the real targets).\n")
     L.append("## Gates on the real targets\n")
@@ -416,7 +476,7 @@ def report(res: dict, outdir: Path) -> Path:
     for k, r in sorted(res["scripts"].items()):
         L.append(f"| {k} | {r['pass']} | {r['fail']} | {r['rc']} | {r['secs']} |")
     notes = [f"- {c['id']}: {c['why']}" for c in claims if c["ok"] is None] + \
-            [f"- {m['id']}: {m['note']}" for m in muts if m.get("note")]
+            [f"- {m['id']}: {m.get('note')}" for m in muts if m.get("note")]
     if notes:
         L.append("\n## Findings (no verdict, for the author)\n\n" + "\n".join(notes))
     L.append("\n## Not tested, by design\n")
@@ -432,8 +492,8 @@ def report(res: dict, outdir: Path) -> Path:
     return p
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--root", type=Path, default=ROOT)
     ap.add_argument("--jobs", type=int, default=min(24, os.cpu_count() or 1))
     ap.add_argument("--out", type=Path, default=Path.cwd())
@@ -441,12 +501,18 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-kernel", action="store_true", help="skip the Lean kernel mutants")
     ap.add_argument("--only", help="comma-separated mutant layers to run (script,code,kernel,paper,gate)")
     a = ap.parse_args(argv)
-    root, t0 = a.root.resolve(), time.time()
-    a.out.mkdir(parents=True, exist_ok=True)
-    problems, skipped = [], []
+    root: Path = a.root.resolve()
+    t0 = time.time()
+    outdir: Path = a.out
+    jobs: int = a.jobs
+    outdir.mkdir(parents=True, exist_ok=True)
+    problems: list[str] = []
+    skipped: list[str] = []
 
     # preflight
-    if not (sys.version_info[:2] >= (3, 14) and sysconfig.get_config_var("Py_GIL_DISABLED")):
+    # a plain bool, so the checkers (python_version 3.10) do not fold the test and skip the rest of main
+    new_enough = sys.version_info[:2] >= (3, 14)
+    if not (new_enough and sysconfig.get_config_var("Py_GIL_DISABLED")):
         print("setup error: run with the 3.14t venv (bash tools/setup_env.sh; source ~/.venvs/custodes/bin/activate)")
         return 2
     for need in ("lean/.lake/build", "physcheck/.lake/build", "docs/explainer/claims.toml"):
@@ -455,19 +521,21 @@ def main(argv=None) -> int:
             return 2
     if shutil.which("cadabra2") is None:
         skipped.append("Cadabra2 not installed: the 11 Cadabra checks")
-    man = tomllib.loads((root / "docs/explainer/claims.toml").read_text())
+    man = toml_loads((root / "docs/explainer/claims.toml").read_text())
     tex = (root / man["paper"]).read_text(encoding="utf-8")
-    sys.path.insert(0, str(root / "gates"))
-    from g4_registry import TAG  # the gate's own tag parser
+    sys.path.insert(0, str(root))   # the checkout root, for gates.g4_registry
+    from gates.g4_registry import TAG  # the gate's own tag parser
     body = "\n".join(l for l in tex.splitlines() if not l.lstrip().startswith("%"))
     tags = len({m.group(1) for m in TAG.finditer(body)})
     before = snapshot(root)
-    print(f"advanced self-test: {man['paper']}, {tags} Lean tags, jobs={a.jobs}", flush=True)
+    print(f"advanced self-test: {man['paper']}, {tags} Lean tags, jobs={jobs}", flush=True)
 
     # A: scripts
     names = scripts_of(root) + (["cadabra"] if shutil.which("cadabra2") else [])
-    with ThreadPoolExecutor(a.jobs) as ex:
-        results = dict(zip(names, ex.map(lambda n: run_script(root, n), names)))
+    def run_one(n: str) -> ScriptResult:
+        return run_script(root, n)
+    with ThreadPoolExecutor(jobs) as ex:
+        results = dict(zip(names, ex.map(run_one, names)))
     print(f"  re-check scripts: {sum(r['fail'] == 0 and r['rc'] == 0 for r in results.values())}/{len(results)} clean", flush=True)
     claims = compare_claims(tex, man, results) + version_claims(root, tex) + gate_findings()
     problems += partition_check(root, man)
@@ -477,7 +545,7 @@ def main(argv=None) -> int:
     if a.skip_gates:
         skipped.append("gate run on the real targets (--skip-gates)")
     else:
-        summaries = []
+        summaries: list[str] = []
         for tgt, desc in (("custodes", "the paper's certificate library"), ("physcheck", "the Physlib cross-check"),
                           ("liorhybrid", "the host repository's separate Lean project (mentioned in the paper)")):
             rc, out, dt = sh([sys.executable, str(root / "run_gates.py"), str(root / "targets" / f"{tgt}.toml")],
@@ -495,11 +563,27 @@ def main(argv=None) -> int:
 
     # B side
     want = set(a.only.split(",")) if a.only else None
-    sel = lambda layer: want is None or layer in want
-    muts = []
-    light = [m for m in man["mutant"] if m["layer"] in ("script", "code") and sel(m["layer"])]
-    with ThreadPoolExecutor(a.jobs) as ex:
-        muts += list(ex.map(lambda m: b_script(root, m, results), light))
+    mutants: list[Table] = man["mutant"]
+
+    def sel(layer: str) -> bool:
+        return want is None or layer in want
+
+    def script_one(m: Table) -> Mutant:
+        return b_script(root, m, results)
+
+    def kernel_one(m: Table) -> Mutant:
+        return b_kernel(root, m)
+
+    def paper_g4_one(m: Table) -> Mutant:
+        return b_paper_g4(root, m)
+
+    def gate_one(s: dict[str, str]) -> Mutant:
+        return b_gate(root, s)
+
+    muts: list[Mutant] = []
+    light = [m for m in mutants if m["layer"] in ("script", "code") and sel(m["layer"])]
+    with ThreadPoolExecutor(jobs) as ex:
+        muts += list(ex.map(script_one, light))
     muts += [b_paper(root, m, tex, man, results) for m in man["mutant"] if m["layer"] == "paper" and sel("paper")]
     print(f"  data/code/paper faults: {sum(m['caught'] for m in muts)}/{len(muts)} caught", flush=True)
     if a.skip_kernel or not sel("kernel"):
@@ -507,7 +591,7 @@ def main(argv=None) -> int:
     else:
         kern = [m for m in man["mutant"] if m["layer"] == "kernel"]
         with ThreadPoolExecutor(3) as ex:                    # memory: about 3 GB each
-            muts += list(ex.map(lambda m: b_kernel(root, m), [m for m in kern if not m.get("heavy")]))
+            muts += list(ex.map(kernel_one, [m for m in kern if not m.get("heavy")]))
         for m in kern:                                       # heavy ones alone (HP2: about 9 GB)
             if m.get("heavy"):
                 muts.append(b_kernel(root, m))
@@ -519,8 +603,8 @@ def main(argv=None) -> int:
         pg = [m for m in man["mutant"] if m["layer"] == "paper_g4"]
         sab = gate_sabotages(root)
         with ThreadPoolExecutor(4) as ex:
-            muts += list(ex.map(lambda m: b_paper_g4(root, m), pg))
-            muts += list(ex.map(lambda s: b_gate(root, s), sab))
+            muts += list(ex.map(paper_g4_one, pg))
+            muts += list(ex.map(gate_one, sab))
         muts.append(b_case_partial(root))
         print(f"  gate faults: {sum(m['caught'] for m in muts if m['layer'] in ('gate',))} caught", flush=True)
 
@@ -544,7 +628,7 @@ def main(argv=None) -> int:
         verdict, code = "ADVANCED SELFTEST PASS", 0
         bl = (f"Every checkable claim of the paper held ({len(claims)}), and every planted fault ({len(muts)}) was "
               "caught for its stated reason. The checkout was not changed.")
-    res = {"paper": man["paper"], "verdict": verdict, "bottom_line": bl, "secs": time.time() - t0, "jobs": a.jobs,
+    res: Table = {"paper": man["paper"], "verdict": verdict, "bottom_line": bl, "secs": time.time() - t0, "jobs": a.jobs,
            "tags": tags, "claims": claims, "mutants": muts, "scripts": results, "gates_summary": gates_summary,
            "problems": problems, "skipped": skipped, "snapshot": snap}
     p = report(res, a.out)

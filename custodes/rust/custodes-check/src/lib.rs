@@ -10,8 +10,8 @@
 //! Whether a certified statement is the one you meant is not decided here or anywhere in code: a
 //! person reads the statement (custodes' gate G4 pins it once reviewed).
 
-pub mod leansrc;
 mod lean;
+pub mod leansrc;
 mod recheck;
 
 pub use lean::LeanKernel;

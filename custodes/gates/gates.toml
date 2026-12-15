@@ -42,3 +42,10 @@ fixtures = "fixtures/g5"
 id = "G3"
 script = "g3_replay.py"
 fixtures = "fixtures/g3"
+
+[[gate]]
+id = "G9"
+script = "g9_scope.py"
+fixtures = "fixtures/g9"
+arg = "--cert"
+case_file = "toolcert.json"

@@ -8,6 +8,11 @@ Every number in the output is read from the results file; nothing is typed by ha
 import json
 import sys
 from collections import Counter
+from typing import Any
+
+# The results file is JSON written by selftest_advanced.py: json gives Any for its values.
+Results = dict[str, Any]
+Row = dict[str, Any]   # one claim or one mutant of the results
 
 LAYER = {"script": "Lean data read by a re-check", "code": "a re-check's own code",
          "kernel": "a Lean module (the kernel must refuse)", "paper": "the paper itself",
@@ -22,9 +27,9 @@ def tex(s: str) -> str:
     return "".join(ESC.get(ch, ch) for ch in str(s))
 
 
-def why(c):
+def why(c: Row) -> str:
     """A readable reason: for a gate claim, the gates that failed and the first reason only."""
-    w = c["why"]
+    w: str = c["why"]
     if c["kind"] == "gate" and "First reasons:" in w:
         gates, reasons = w.split("First reasons:", 1)
         uniq = sorted({g.strip() for g in gates.replace("ERROR G3: export of;", "").split(";") if g.strip()})
@@ -33,8 +38,9 @@ def why(c):
     return w
 
 
-def tables(r):
-    claims, muts = r["claims"], r["mutants"]
+def tables(r: Results) -> tuple[str, str]:
+    claims: list[Row] = r["claims"]
+    muts: list[Row] = r["mutants"]
     ck = Counter(c["kind"] for c in claims)
     held = Counter(c["kind"] for c in claims if c["ok"] is True)
     nc = Counter(c["kind"] for c in claims if c["ok"] is None)
@@ -53,24 +59,24 @@ def tables(r):
     return "\n".join(a), "\n".join(b)
 
 
-def problems(r):
+def problems(r: Results) -> list[str]:
     out = [f"{tex(c['id'])}: {tex(why(c))}" for c in r["claims"] if c["ok"] is False]
     out += [f"{tex(m['id'])} ({tex(m['layer'])}): {tex(m['why'])}" for m in r["mutants"] if not m["caught"]]
     out += [tex(p) for p in r["problems"]]
     return out
 
 
-def findings(r):
+def findings(r: Results) -> list[str]:
     out = [f"{tex(c['id'])}: {tex(c['why'])}" for c in r["claims"] if c["ok"] is None]
     out += [f"{tex(m['id'])}: {tex(m['note'])}" for m in r["mutants"] if m.get("note")]
     return out
 
 
-def items(xs):
+def items(xs: list[str]) -> str:
     return ("\\begin{itemize}\n" + "\n".join(f"\\item {x}" for x in xs) + "\n\\end{itemize}") if xs else "None."
 
 
-def paper_section(r):
+def paper_section(r: Results) -> str:
     ta, tb = tables(r)
     nm, ncau = len(r["mutants"]), sum(m["caught"] for m in r["mutants"])
     nclaim = len(r["claims"])
@@ -99,7 +105,7 @@ Not tested, by design: statement fidelity (the ledger's trusted row), the cited 
 NO = r"\textbf{NO}"
 
 
-def report_section(r):
+def report_section(r: Results) -> str:
     ta, tb = tables(r)
     rows = "\n".join(f"{tex(m['layer'])} & {tex(m['id'])} & {'yes' if m['caught'] else NO}\\\\"
                      for m in r["mutants"])
@@ -128,7 +134,7 @@ layer & planted fault & caught\\\midrule\endhead
 
 
 if __name__ == "__main__":
-    res = json.load(open(sys.argv[1]))
+    res: Results = json.load(open(sys.argv[1]))
     open(sys.argv[2], "w").write(paper_section(res))
     open(sys.argv[3], "w").write(report_section(res))
     print("wrote", sys.argv[2], sys.argv[3])

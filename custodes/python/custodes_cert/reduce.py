@@ -5,23 +5,30 @@ Gaussian elimination over ℤ), which is a chain homotopy equivalence; rep[c] re
 surviving cell in the original basis. If no unit entries remain and the residual differential is
 zero, the (co)homology is free on the surviving cells. Nothing here is trusted: the certificates it
 helps produce are re-checked by the Lean kernel and by independent scripts."""
+from __future__ import annotations
+
 import itertools
+from collections.abc import Mapping, Sequence
+
+Simplex = tuple[int, ...]
+Cell = tuple[int, Simplex]              # (dimension, simplex)
+Diff = dict[Cell, dict[Cell, int]]      # differential: cell -> {cell: coefficient}
 
 
-def faces(facets):
+def faces(facets: Sequence[Sequence[int]]) -> list[list[Simplex]]:
     """All faces, by dimension, as sorted tuples."""
     d = len(facets[0]) - 1
-    S = [set() for _ in range(d + 1)]
-    for f in facets:
-        f = tuple(sorted(f))
+    S: list[set[Simplex]] = [set() for _ in range(d + 1)]
+    for facet in facets:
+        f = tuple(sorted(facet))
         for k in range(1, d + 2):
             for c in itertools.combinations(f, k):
                 S[k - 1].add(c)
     return [sorted(s) for s in S]
 
-def coboundary(fs):
+def coboundary(fs: Sequence[Sequence[Simplex]]) -> Diff:
     """cob[(k, σ)] = {(k+1, τ): sign}: δσ* = Σ_τ [σ:τ] τ*, with [σ:τ] = (-1)^i, σ = τ minus τ[i]."""
-    out = {}
+    out: Diff = {}
     for k, S in enumerate(fs):
         for s in S:
             out[(k, s)] = {}
@@ -32,19 +39,19 @@ def coboundary(fs):
                 out[(k-1, s)][(k, t)] = (-1) ** i
     return out
 
-def transpose(out):
-    inn = {c: {} for c in out}
+def transpose(out: Mapping[Cell, Mapping[Cell, int]]) -> Diff:
+    inn: Diff = {c: {} for c in out}
     for c, row in out.items():
         for d, v in row.items():
             inn[d][c] = v
     return inn
 
-def reduce_complex(out):
+def reduce_complex(diff: Mapping[Cell, Mapping[Cell, int]]) -> tuple[set[Cell], Diff, Diff]:
     """out[c] = {d: coef} is the differential (any direction). Returns surviving cells, their
     remaining differential, and rep[c] = representative in the original basis (sparse dict)."""
-    out = {c: dict(r) for c, r in out.items()}
+    out: Diff = {c: dict(r) for c, r in diff.items()}
     inn = transpose(out)
-    rep = {c: {c: 1} for c in out}
+    rep: Diff = {c: {c: 1} for c in out}
     alive = set(out)
     changed = True
     while changed:
@@ -55,7 +62,7 @@ def reduce_complex(out):
             cands = [b for b, v in out[a].items() if v in (1, -1)]
             if not cands:
                 continue
-            b = min(cands, key=lambda b: len(inn[b]))
+            b = min(cands, key=lambda bb: len(inn[bb]))
             eps = out[a][b]
             arow = {d: v for d, v in out[a].items() if d != b}
             for c, cb in list(inn[b].items()):
@@ -85,7 +92,7 @@ def reduce_complex(out):
             changed = True
     return alive, {c: out[c] for c in alive}, rep
 
-def cup_on(x, F, k):
+def cup_on(x: Mapping[Simplex, int], F: Mapping[Simplex, int], k: int) -> int:
     """⟨x ∪ x, F⟩ for a k-cochain x (dict on k-simplices) and a 2k-chain F (dict on 2k-simplices)."""
     return sum(cf * x.get(f[:k+1], 0) * x.get(f[k:], 0) for f, cf in F.items())
 

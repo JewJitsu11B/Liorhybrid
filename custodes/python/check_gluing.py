@@ -47,13 +47,16 @@ def parse_q(tok: str) -> sp.Rational:
 
 
 def parse_defs(src: str) -> dict[str, sp.Matrix]:
-    out = {}
+    out: dict[str, sp.Matrix] = {}
     for m in re.finditer(r"def (\w+) : Matrix \(Fin (\d+)\) \(Fin (\d+)\) ℚ := (.*)", src):
         name, r, c, body = m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)
         if body.startswith("(0 :"):
             out[name] = sp.zeros(r, c)
             continue
-        inner = re.match(r"\(!!\[(.*)\] :", body).group(1)
+        mm = re.match(r"\(!!\[(.*)\] :", body)
+        if mm is None:
+            raise ValueError(f"{name}: matrix literal not recognised: {body[:60]!r}")
+        inner = mm.group(1)
         rows = [[parse_q(x) for x in row.split(",")] for row in inner.split(";")]
         M = sp.Matrix(rows)
         assert M.shape == (r, c), (name, M.shape, (r, c))
@@ -63,7 +66,7 @@ def parse_defs(src: str) -> dict[str, sp.Matrix]:
     return out
 
 
-def ker_ok(A, N, P, Q, R) -> list[bool]:
+def ker_ok(A: sp.Matrix, N: sp.Matrix, P: sp.Matrix, Q: sp.Matrix, R: sp.Matrix) -> list[bool]:
     k, r, n = N.shape[1], Q.shape[1], A.shape[1]
     conds = [A * N == sp.zeros(A.shape[0], k), P * N == sp.eye(k), k + r == n]
     AQ = A * Q
@@ -81,10 +84,10 @@ def main() -> int:
         ok(f"{s}: chain d1 d0 = 0", d1 * d0 == sp.zeros(F, V))
         ok(f"{s}: Euler V-E+F = {chi}", V - E + F == chi)
         W = {t: D[f"{s}_{t}"] for t in ("N1", "P1", "Q1", "R1", "N0", "P0", "Q0", "R0")}
-        for i, c in enumerate(ker_ok(d1, W["N1"], W["P1"], W["Q1"], W["R1"])):
-            ok(f"{s}: ker cert d1 cond {i}", c)
-        for i, c in enumerate(ker_ok(d0, W["N0"], W["P0"], W["Q0"], W["R0"])):
-            ok(f"{s}: ker cert d0 cond {i}", c)
+        for i, cond in enumerate(ker_ok(d1, W["N1"], W["P1"], W["Q1"], W["R1"])):
+            ok(f"{s}: ker cert d1 cond {i}", cond)
+        for i, cond in enumerate(ker_ok(d0, W["N0"], W["P0"], W["Q0"], W["R0"])):
+            ok(f"{s}: ker cert d0 cond {i}", cond)
         k, r = W["N1"].shape[1], W["Q0"].shape[1]
         ok(f"{s}: sympy dim ker d1 = {k}", len(d1.nullspace()) == k if F else k == E)
         ok(f"{s}: sympy rank d0 = {r}", d0.rank() == r)
@@ -94,8 +97,8 @@ def main() -> int:
             for trial in range(50):
                 c = sum((rng.randint(-9, 9) * v for v in cocycles), sp.zeros(E, 1))
                 sol, params = d0.gauss_jordan_solve(c)
-                t = sol.subs({p: 0 for p in params})
-                ok(f"{s}: random cocycle {trial} glues", d0 * t == c)
+                tsol = sol.subs({p: 0 for p in params})
+                ok(f"{s}: random cocycle {trial} glues", d0 * tsol == c)
         else:
             y, c = D[f"{s}_y"], D[f"{s}_c"]
             ok(f"{s}: c is a cocycle", (d1 * c == sp.zeros(F, 1)) if F else True)

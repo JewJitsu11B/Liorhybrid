@@ -9,3 +9,4 @@ __pycache__/
 .venv/  # obsolete; the venv is ~/.venvs/custodes (3.14t)
 cadabra/.py312/
 custodiet-selftest-*
+.custodiet/override_hook_sample.log

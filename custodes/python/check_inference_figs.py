@@ -8,35 +8,38 @@ Without arguments the script regenerates both figures and fails if the committed
 """
 import os
 import sys
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from fractions import Fraction as Fr
 from pathlib import Path
+from typing import TypeVar
 
 ROOT = Path(os.environ.get("CUSTODES_TARGET_ROOT", Path(__file__).resolve().parent.parent))
 OUT = ROOT / "docs/explainer"
-PASS = FAIL = 0
+X = TypeVar("X", bound=Hashable)   # a point of the space: Fraction (Kan band) or int hours (mediation)
+npass = nfail = 0
 
 
-def ok(cond, msg):
-    global PASS, FAIL
+def ok(cond: bool, msg: str) -> None:
+    global npass, nfail
     if cond:
-        PASS += 1
+        npass += 1
     else:
-        FAIL += 1
+        nfail += 1
         print("FAIL:", msg)
 
 
-def num(q):
+def num(q: Fr | int) -> str:
     q = Fr(q)
     return str(q.numerator) if q.denominator == 1 else f"{float(q):.4g}"
 
 
-def envelopes(obs, d, grid):
+def envelopes(obs: Mapping[X, Fr], d: Callable[[X, X], Fr], grid: Iterable[X]) -> tuple[dict[X, Fr], dict[X, Fr]]:
     U = {x: min(v + d(a, x) for a, v in obs.items()) for x in grid}
     L = {x: max(max(v - d(x, a) for a, v in obs.items()), Fr(0)) for x in grid}
     return L, U
 
 
-def breakpoints(f, xs):
+def breakpoints(f: Mapping[Fr, Fr], xs: Sequence[Fr]) -> list[tuple[Fr, Fr]]:
     """Exact piecewise-linear function given on a fine rational grid: keep only the kinks."""
     pts = [(x, f[x]) for x in xs]
     keep = [pts[0]]
@@ -48,19 +51,21 @@ def breakpoints(f, xs):
     return keep
 
 
-def path(pts):
+def path(pts: Sequence[tuple[Fr | int, Fr]]) -> str:
     return " -- ".join(f"({num(x)},{num(y)})" for x, y in pts)
 
 
 # ---------- Figure: Kan band, f(0)=1, f(6)=3, d = |s - t| ----------
-def fig_kan():
+def fig_kan() -> str:
     obs = {Fr(0): Fr(1), Fr(6): Fr(3)}
-    d = lambda s, t: abs(s - t)
+
+    def d(s: Fr, t: Fr) -> Fr:
+        return abs(s - t)
     xs = [Fr(k, 4) for k in range(0, 25)]
     L, U = envelopes(obs, d, xs)
-    ok((L[Fr(3)], U[Fr(3)]) == (0, 4), "band: L(3) = 0, U(3) = 4")
-    ok((L[Fr(5)], U[Fr(5)]) == (2, 4), "band: L(5) = 2, U(5) = 4 (accept at tau = 1.5)")
-    ok((L[Fr(1)], U[Fr(1)]) == (0, 2), "band: L(1) = 0, U(1) = 2 (abstain at tau = 1.5)")
+    ok((L[Fr(3)], U[Fr(3)]) == (Fr(0), Fr(4)), "band: L(3) = 0, U(3) = 4")
+    ok((L[Fr(5)], U[Fr(5)]) == (Fr(2), Fr(4)), "band: L(5) = 2, U(5) = 4 (accept at tau = 1.5)")
+    ok((L[Fr(1)], U[Fr(1)]) == (Fr(0), Fr(2)), "band: L(1) = 0, U(1) = 2 (abstain at tau = 1.5)")
     ok(all(abs(U[a] - U[b]) <= abs(a - b) and abs(L[a] - L[b]) <= abs(a - b) for a in xs for b in xs),
        "band: both envelopes 1-Lipschitz")
     u, l = breakpoints(U, xs), breakpoints(L, xs)
@@ -90,14 +95,19 @@ P0 = {0: Fr(3, 10), 1: Fr(2, 10), 2: Fr(2, 10), 3: Fr(15, 100), 4: Fr(1, 10), 5:
 P1 = {4: Fr(1, 10), 5: Fr(15, 100), 6: Fr(2, 10), 7: Fr(2, 10), 8: Fr(15, 100), 9: Fr(1, 10), 10: Fr(1, 10)}
 
 
-def fig_mediation():
-    d = lambda m, n: max(n - m, 0) + Fr(1, 4) * max(m - n, 0)
+def fig_mediation() -> str:
+    def d(m: int, n: int) -> Fr:
+        return max(n - m, 0) + Fr(1, 4) * max(m - n, 0)
     grid = list(range(11))
     L, U = envelopes(OBS, d, grid)
-    E = lambda P, g: sum(P[m] * g[m] for m in P)
+
+    def E(P: Mapping[int, Fr], g: Mapping[int, Fr]) -> Fr | int:
+        return sum(P[m] * g[m] for m in P)
     lo, hi = E(P1, L) - E(P0, U), E(P1, U) - E(P0, L)
     ok((lo, hi) == (Fr(89, 80), Fr(273, 80)), f"mediation: NIE interval {lo}, {hi}")
-    verdict = lambda t: "accept" if t < lo else "reject" if hi < t else "abstain"
+
+    def verdict(t: Fr) -> str:
+        return "accept" if t < lo else "reject" if hi < t else "abstain"
     taus = [Fr(0), Fr(1, 2), Fr(1), Fr(2)]
     ok([verdict(t) for t in taus] == ["accept", "accept", "accept", "abstain"], "mediation: verdicts")
     band = path([(m, U[m]) for m in grid] + [(m, L[m]) for m in reversed(grid)])
@@ -131,14 +141,19 @@ def fig_mediation():
 """
 
 
-figs = {"fig_kan.tex": fig_kan(), "fig_mediation.tex": fig_mediation()}
-if "--write" in sys.argv:
-    for name, text in figs.items():
-        (OUT / name).write_text(text)
-        print("wrote", OUT / name)
-else:
-    for name, text in figs.items():
-        f = OUT / name
-        ok(f.exists() and f.read_text() == text, f"{name} matches the regenerated figure")
-print(f"PASS={PASS} FAIL={FAIL}")
-raise SystemExit(1 if FAIL else 0)
+def main() -> None:
+    figs = {"fig_kan.tex": fig_kan(), "fig_mediation.tex": fig_mediation()}
+    if "--write" in sys.argv:
+        for name, text in figs.items():
+            (OUT / name).write_text(text)
+            print("wrote", OUT / name)
+    else:
+        for name, text in figs.items():
+            f = OUT / name
+            ok(f.exists() and f.read_text() == text, f"{name} matches the regenerated figure")
+    print(f"PASS={npass} FAIL={nfail}")
+    raise SystemExit(1 if nfail else 0)
+
+
+if __name__ == "__main__":
+    main()

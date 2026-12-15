@@ -1,0 +1,78 @@
+# Runner API (frozen for wave 2; U7 implements it, U8 builds the GUI on it)
+
+Module `custodes_cert.runner` (shipped package: stdlib only, Python 3.10 syntax; it needs a checkout to do
+anything, and says so clearly when there is none).
+
+```python
+@dataclass(frozen=True)
+class Step:            # one [[step]] of steps.toml, all keys as typed fields
+    id: str; group: str; title: str; description: str; command: list[str]; needs: list[str]
+    est_s: int; interpreter: str; fixtures: str | None; scope: dict[str, list[str]] | None; strict: bool
+    run_first: bool    # default False; G8 has it: executed before all other selected steps
+# Display order (GUI, --list, reports) is the order of steps.toml, where gates are G1..G9 in number order.
+# Execution order: run_first steps first (to completion), then the rest in file order, up to `jobs` at once.
+
+@dataclass(frozen=True)
+class Tool:            # one [tool.<id>]
+    id: str; pin: str; version_cmd: list[str]; setup: str
+
+@dataclass(frozen=True)
+class Registry:
+    steps: list[Step]; tools: dict[str, Tool]
+
+@dataclass(frozen=True)
+class ToolStatus:
+    available: bool; version: str | None; reason: str; setup: str
+
+@dataclass
+class RunConfig:       # custodiet.toml, table [run], version = 1
+    steps: list[str] | Literal["all"] = "all"
+    jobs: int = 4                  # never above 12
+    timeout_s: int = 3600
+    report_dir: Path = Path("custodiet-report")
+    strict_types: bool = True
+    no_waivers: bool = False
+    target: str = "targets/custodes.toml"
+
+class Event(TypedDict, total=False):
+    kind: Literal["start", "line", "end", "g9", "done"]
+    step: str
+    status: Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
+    text: str
+    elapsed_s: float
+
+@dataclass
+class StepOutcome:
+    step: str; status: str; elapsed_s: float; exit_code: int | None; summary: str
+    toolcert: Path | None; waivers: list[dict[str, str]]
+
+@dataclass
+class RunReport:
+    outcomes: list[StepOutcome]; exit_code: int; report_md: Path; report_json: Path
+    strict_types: bool; waivers: list[dict[str, str]]
+
+def find_root(start: Path | None = None) -> Path: ...
+def load_registry(root: Path) -> Registry: ...
+def tool_status(reg: Registry, root: Path) -> dict[str, ToolStatus]: ...
+def load_config(path: Path) -> RunConfig: ...          # unknown keys or unknown step ids: ConfigError
+def save_config(path: Path, cfg: RunConfig) -> None: ... # the GUI's "Save as CI config"
+def run(reg: Registry, cfg: RunConfig, root: Path, *,
+        on_event: Callable[[Event], None] | None = None,
+        cancel: threading.Event | None = None) -> RunReport: ...
+```
+
+Rules:
+- Steps run as subprocesses, at most `jobs` at once, each with OMP/OPENBLAS/MKL_NUM_THREADS=1.
+- A step whose `needs` are missing is SKIP with the reason, never PASS.
+- Tool steps get `{result}`; the runner turns the result JSON into a `custodes.toolcert/1` with
+  `toolcert.build(...)` (passing `log_head=overrides.log_head(root)`), writes it to the report dir, then runs
+  G9 on it (`--no-waivers` when set). A G9 failure fails that step; waivers show as WAIVED.
+- `on_event` may be called from worker threads; the GUI must only enqueue in it.
+- Exit codes: 0 all passed, 1 a step failed, 2 setup or config error, 3 passed but something was skipped.
+- A run without G8 says in the report that the gates themselves were not tested.
+- Reports: `report.md` and `report.json` (schema `custodes.runreport/1`) in `report_dir`, waivers listed at the
+  top next to the bottom line, strict or default typing mode stated.
+
+CLI: `python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
+[--no-waivers] [--report-dir DIR] [--list]`; Rust: `custodiet run ...` and `custodiet gui` forward to
+`custodes_cert.runner` and `custodes_cert.gui`.

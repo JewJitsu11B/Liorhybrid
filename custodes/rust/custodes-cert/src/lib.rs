@@ -230,7 +230,9 @@ pub fn dec_mat_qi(v: &Value) -> Result<Mat, SchemaError> {
     let rows = v.as_array().ok_or_else(|| SchemaError("matrix must be a list of rows".into()))?;
     let rows = rows
         .iter()
-        .map(|r| r.as_array().ok_or_else(|| SchemaError("matrix row is not a list".into()))?.iter().map(dec_qi).collect())
+        .map(|r| {
+            r.as_array().ok_or_else(|| SchemaError("matrix row is not a list".into()))?.iter().map(dec_qi).collect()
+        })
         .collect::<Result<Vec<Vec<QI>>, _>>()?;
     Mat::from_rows(rows).map_err(|e| SchemaError(format!("matrix shape: {e:?}")))
 }

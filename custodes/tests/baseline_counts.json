@@ -1,0 +1,181 @@
+{
+ "_about": "Baseline of every python/check_*.py, recorded by worker U1 on 2026-12-15 at git HEAD b4ab181adeeeb7891beb09049e453a0a2840bc2d before any __main__ guard was added. Each script was run as gates/g6_python.py runs it: interpreter ~/.venvs/custodes/bin/python, cwd = a fresh copy of python/, env CUSTODES_TARGET_ROOT = repo root. 'summary' is the last line G6's SUMMARIES regexes recognise; the sha256 values are of the raw stdout and stderr bytes. Recorded twice; both runs identical. Updated 2026-12-15 by the integrator for check_generated.py only: PASS=2483 -> 2598, because the property test now rejects the impossible (n=1, nonsingular_pivot) inputs explicitly (assume) instead of letting each one exhaust Hypothesis's random buffer, which changes which 300 examples are drawn.",
+ "scripts": {
+  "check_algebra.py": {
+   "returncode": 0,
+   "summary": "PASS=296 FAIL=0",
+   "stdout_sha256": "00533130ee1262d7f44e2a6fc4bbdc5169cc19008dbd552a4e888aa8e4556af1",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 16,
+   "wall_s": 0.8
+  },
+  "check_certs.py": {
+   "returncode": 0,
+   "summary": "PASS=21 FAIL=0",
+   "stdout_sha256": "144c3027b681c95200d578eaa17d0c8ceabb9e3b328f6dabe8739de5ed7d4eac",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.3
+  },
+  "check_explainer_figs.py": {
+   "returncode": 0,
+   "summary": "PASS=8 FAIL=0",
+   "stdout_sha256": "7b6969f5ab643ee5027cb2343576f84c017e6b3d01ef034ed1c88c7b1c4fb1c1",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 356,
+   "wall_s": 0.02
+  },
+  "check_generated.py": {
+   "returncode": 0,
+   "summary": "PASS=2598 FAIL=0",
+   "stdout_sha256": "6bc38dfd5bdbfcfcb956abdfb038de59128d2c742b7f8b92d70762448965e667",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 17,
+   "wall_s": 2.32
+  },
+  "check_gluing.py": {
+   "returncode": 0,
+   "summary": "PASS=1121 FAIL=0",
+   "stdout_sha256": "be6e0fc511b3f51ff046dec2d7f62d59765cafaec8c8ed7d0c331d648022f619",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 17,
+   "wall_s": 0.5
+  },
+  "check_goodness.py": {
+   "returncode": 0,
+   "summary": "PASS=47 FAIL=0",
+   "stdout_sha256": "242b84f293d6bf98aed359d9c7d640bd04fc985895bf6319e23e2bf76809a651",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.53
+  },
+  "check_hp2_sparse.py": {
+   "returncode": 0,
+   "summary": "PASS=4598 FAIL=0",
+   "stdout_sha256": "972f17ce019c6c0b5920e3dd5c882668a4272e456dd43af6d573491b57736637",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 17,
+   "wall_s": 0.06
+  },
+  "check_hurwitz.py": {
+   "returncode": 0,
+   "summary": "PASS=6206 FAIL=0",
+   "stdout_sha256": "cbcd2ea6e36e07ed69bca728cc0e3edc28e50da840d952a66545083ed61da88b",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 17,
+   "wall_s": 0.27
+  },
+  "check_inference_figs.py": {
+   "returncode": 0,
+   "summary": "PASS=8 FAIL=0",
+   "stdout_sha256": "06fd68a1b4070a04013bc6af29ee8a4a2688c04ffc3fd786791fe81522422797",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 14,
+   "wall_s": 0.02
+  },
+  "check_kan_bounds.py": {
+   "returncode": 0,
+   "summary": "PASS=255831 FAIL=0",
+   "stdout_sha256": "49d6097e4418c2bbf256c1d50933acf655476bf94a8ae82675312c432f2791ae",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 212,
+   "wall_s": 0.92
+  },
+  "check_marginal.py": {
+   "returncode": 0,
+   "summary": "PASS=358 FAIL=0",
+   "stdout_sha256": "311bc5047c1d6b0ee266e2c4228f454e5e7106e6bfb907bd8bece57c0d377739",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 16,
+   "wall_s": 0.73
+  },
+  "check_mediation_example.py": {
+   "returncode": 0,
+   "summary": "PASS=2016 FAIL=0",
+   "stdout_sha256": "f8f9ffdaa3c414de664ee3072f4967212c38c16ec8ce1621d67629cf32baaaa3",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 707,
+   "wall_s": 0.69
+  },
+  "check_nonabelian.py": {
+   "returncode": 0,
+   "summary": "PASS=64 FAIL=0",
+   "stdout_sha256": "d88da493b1e31103aea584de21272c9ba3f06ec5926e42cc5bc21c151c8160f6",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.3
+  },
+  "check_nonabelian_lie.py": {
+   "returncode": 0,
+   "summary": "PASS=60 FAIL=0",
+   "stdout_sha256": "f36c0db91d3103fdc6ad2e1e072e97377d4f2a79bcdddaf9fc27b206c5c79803",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.07
+  },
+  "check_nonabelian_sphere.py": {
+   "returncode": 0,
+   "summary": "PASS=24 FAIL=0",
+   "stdout_sha256": "e90b13efa2c92e3bfc6acd36874f409f6b86bcf1abc37f740b42f7b2f331ee09",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 1.68
+  },
+  "check_posters.py": {
+   "returncode": 0,
+   "summary": "PASS=238 FAIL=0",
+   "stdout_sha256": "86c7732ec6daeb9ee49522889aee93df6944fc6aa3e8086b0f6c8b5cf9ac2a3e",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 1079,
+   "wall_s": 2.77
+  },
+  "check_projplanes.py": {
+   "returncode": 0,
+   "summary": "PASS=74 FAIL=0",
+   "stdout_sha256": "5a80b1152d2cc7ecee02b1aa866319c397971b40d070ffae58dcf2af3ddb85f6",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 3.54
+  },
+  "check_refine.py": {
+   "returncode": 0,
+   "summary": "PASS=108 FAIL=0",
+   "stdout_sha256": "3fc74457d0d69dd3a8f7ddeebf624edf89028147ec005fc16739ac25b5890250",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 16,
+   "wall_s": 0.82
+  },
+  "check_rp2_simplicial.py": {
+   "returncode": 0,
+   "summary": "PASS=38 FAIL=0",
+   "stdout_sha256": "72c926d2b4e7432fc9c3e5bbe0fe8511b5d9d889ad396fb8631a80b5f2914d6d",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.38
+  },
+  "check_sm_hypercharge.py": {
+   "returncode": 0,
+   "summary": "PASS=28 FAIL=0",
+   "stdout_sha256": "735145bc02a0bb1715c8ff69392b1ba79f6c3fe26b5ea33cbe80b600638721b9",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 1479,
+   "wall_s": 0.44
+  },
+  "check_smith.py": {
+   "returncode": 0,
+   "summary": "PASS=2030 FAIL=0",
+   "stdout_sha256": "d58ca36dfc625c1c2cc94518e8833272fcaf3974ee292fdf35cc514633196999",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 17,
+   "wall_s": 0.46
+  },
+  "check_verdicts.py": {
+   "returncode": 0,
+   "summary": "PASS=101692 FAIL=0",
+   "stdout_sha256": "3358aacfc41fdda054e95302ed607e0c5ed8f3d5a72cc106e17bad183fca1994",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 142,
+   "wall_s": 2.83
+  }
+ }
+}

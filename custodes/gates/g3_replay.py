@@ -24,16 +24,18 @@ never a pass. A [replay] section that selects nothing is a REJECT."""
 from __future__ import annotations
 
 import json
-import os
 import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, lib_modules,  # noqa: E402
-                    load_target, main_wrapper, run)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Table,  # noqa: E402
+                          lib_modules, load_target, main_wrapper, run)
 
-_TOOLS: dict[tuple, str] = {}
+# A Lean name as lean4export spells it: its components, strings and numbers, outermost first.
+Name = tuple[str | int, ...]
+
+_TOOLS: dict[tuple[str, str], str] = {}
 
 
 def tool(host: Path, name: str) -> str:
@@ -64,19 +66,19 @@ def export_modules(host: Path, modules: list[str], extra_path: Path | None, out:
         raise GateError(f"export of {modules} failed (rc {r.returncode}): {(r.stderr + tail)[-1500:]}")
 
 
-def scan_export(path: Path) -> dict:
+def scan_export(path: Path) -> dict[str, list[Name]]:
     """Names, declarations and axioms of a lean4export (format 3.x) file."""
-    names: dict[int, tuple] = {0: ()}
-    decls: list[tuple] = []
-    axioms: list[tuple] = []
+    names: dict[int, Name] = {0: ()}
+    decls: list[Name] = []
+    axioms: list[Name] = []
     with open(path, encoding="utf-8") as f:
-        meta = json.loads(next(f))
-        ver = meta.get("meta", {}).get("format", {}).get("version", "")
+        meta: Table = json.loads(next(f))
+        ver: str = meta.get("meta", {}).get("format", {}).get("version", "")
         if not ver.startswith("3."):
             raise GateError(f"unsupported export format {ver!r}")
         for line in f:
             if line.startswith('{"in"'):
-                o = json.loads(line)
+                o: Table = json.loads(line)
                 if "str" in o:
                     names[o["in"]] = names[o["str"]["pre"]] + (o["str"]["str"],)
                 else:
@@ -96,12 +98,12 @@ def scan_export(path: Path) -> dict:
     return {"decls": decls, "axioms": axioms}
 
 
-def dotted(n: tuple) -> str:
+def dotted(n: Name) -> str:
     return ".".join(str(c) for c in n)
 
 
 def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
-                 tamper: dict | None, host: Path) -> None:
+                 tamper: Table | None, host: Path) -> None:
     if tamper:
         src = export.read_text(encoding="utf-8")
         pat = f'"natVal":"{tamper["from"]}"'
@@ -154,7 +156,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
                  f"{sorted(dotted(a) for a in info['axioms'])}; leanchecker and nanoda accept")
 
 
-def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) -> list[list]:
+def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) -> list[list[tuple[str, Path]]]:
     """Group independently compiled files into batches whose defined names are disjoint (files that
     define the same name cannot be imported together). First fit, in file order."""
     helper = GATES / "replay" / "ModuleNames.lean"
@@ -163,7 +165,7 @@ def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) 
     lines = [l for l in r.stdout.splitlines() if l.strip()]
     if r.returncode != 0 or len(lines) != len(file_mods):
         raise GateError(f"reading module names failed: {(r.stdout + r.stderr)[-800:]}")
-    batches: list[tuple[set, list]] = []
+    batches: list[tuple[set[Name], list[tuple[str, Path]]]] = []
     for (mod, p), line in zip(file_mods, lines):
         names = {tuple(n) for n in json.loads(line)}
         for taken, members in batches:

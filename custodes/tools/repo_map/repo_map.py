@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from typing import Literal
 
 MAP_MD, MAP_PDF = "REPO_MAP.md", "REPO_MAP.pdf"
 MAX_DEPTH = 4          # directory levels shown before collapsing
@@ -32,9 +33,12 @@ SKIP_DIR_PREFIX = (".venv", "venv")
 SKIP_FILE_RE = re.compile(r"(:Zone\.Identifier|\.pyc|\.aux|\.log|\.out|\.toc|\.bbl|\.blg|\.synctex\.gz|~)$")
 SELF_FILES = {MAP_MD, MAP_PDF}
 
+RowKind = Literal["file", "dir", "more"]
+Row = tuple[RowKind, int, str, str]  # (kind, depth, label, description)
+
 
 # ---------------------------------------------------------------- file listing
-def list_git(root):
+def list_git(root: str) -> list[str]:
     # Inside a git hook GIT_DIR is set, and git then takes the current directory as the top of the
     # work tree, so a subfolder would list the whole repository. Drop GIT_DIR/GIT_WORK_TREE and let git
     # discover the repository from `root`; GIT_INDEX_FILE is kept, so a pre-commit hook still sees the
@@ -45,8 +49,8 @@ def list_git(root):
     return sorted(p for p in out.decode("utf-8", "replace").split("\0") if p)
 
 
-def list_fs(root):
-    files = []
+def list_fs(root: str) -> list[str]:
+    files: list[str] = []
     for dp, dns, fns in os.walk(root):
         dns[:] = sorted(d for d in dns if d not in SKIP_DIRS and not d.startswith(SKIP_DIR_PREFIX))
         for f in fns:
@@ -60,13 +64,13 @@ def list_fs(root):
 
 
 # ---------------------------------------------------------------- descriptions
-def _clean(s, limit=110):
+def _clean(s: str, limit: int = 110) -> str:
     s = re.sub(r"\s+", " ", s).strip().strip("#").strip()
     s = re.sub(r"[*_`]{1,2}", "", s)
     return s if len(s) <= limit else s[: limit - 3].rstrip() + "..."
 
 
-def describe(path):
+def describe(path: str) -> str:
     """One-line description read from the file, or '' if none is found."""
     try:
         if os.path.getsize(path) > 2_000_000:
@@ -112,7 +116,7 @@ def describe(path):
     return ""
 
 
-def dir_description(root, d, files_in_dir):
+def dir_description(root: str, d: str, files_in_dir: set[str]) -> str:
     for name in ("README.md", "README.rst", "README.txt", "README"):
         if name in files_in_dir:
             return describe(os.path.join(root, d, name))
@@ -123,11 +127,14 @@ def dir_description(root, d, files_in_dir):
 class Node:
     __slots__ = ("name", "dirs", "files", "count")
 
-    def __init__(self, name):
-        self.name, self.dirs, self.files, self.count = name, {}, [], 0
+    def __init__(self, name: str) -> None:
+        self.name: str = name
+        self.dirs: dict[str, Node] = {}
+        self.files: list[str] = []
+        self.count: int = 0
 
 
-def build_tree(paths):
+def build_tree(paths: list[str]) -> Node:
     top = Node("")
     for p in paths:
         parts = p.split("/")
@@ -140,11 +147,11 @@ def build_tree(paths):
     return top
 
 
-def render(root, tree, title, mode):
+def render(root: str, tree: Node, title: str, mode: str) -> tuple[list[Row], str]:
     """Return a list of (kind, depth, label, description) rows plus the Markdown text."""
-    rows = []
+    rows: list[Row] = []
 
-    def emit(node, rel, depth):
+    def emit(node: Node, rel: str, depth: int) -> None:
         files = [f for f in sorted(node.files) if not (depth == 0 and f in SELF_FILES)]
         shown = files[:MAX_FILES]
         for f in shown:
@@ -177,16 +184,16 @@ def render(root, tree, title, mode):
     return rows, "\n".join(md)
 
 
-def _files(n):
+def _files(n: int) -> str:
     return f"{n} file" if n == 1 else f"{n} files"
 
 
-def _join(a, b):
+def _join(a: str, b: str) -> str:
     return f"{a} ({b})" if a else b
 
 
 # ---------------------------------------------------------------- PDF
-def _tex(s):
+def _tex(s: str) -> str:
     s = "".join(ch if 32 <= ord(ch) < 127 else "?" for ch in s)  # pdflatex: ASCII only; names keep their shape
     rep = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
            "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
@@ -194,8 +201,8 @@ def _tex(s):
     return "".join(rep.get(ch, ch) for ch in s)
 
 
-def write_pdf(rows, title, mode, total, out_path):
-    body = []
+def write_pdf(rows: list[Row], title: str, mode: str, total: int, out_path: str) -> None:
+    body: list[str] = []
     for kind, depth, label, desc in rows:
         indent = f"{depth * 1.1:.1f}em"
         if kind == "dir":
@@ -232,27 +239,33 @@ def write_pdf(rows, title, mode, total, out_path):
 
 
 # ---------------------------------------------------------------- main
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def main() -> int:
+    # __doc__ is None under `python -OO`; the bare .split crashed there before argument parsing.
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("root")
     ap.add_argument("--mode", choices=("git", "fs"))
     ap.add_argument("--title")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--no-pdf", action="store_true")
     a = ap.parse_args()
-    root = os.path.abspath(a.root)
-    mode = a.mode or ("git" if subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root,
+    root_arg: str = a.root
+    mode_arg: str | None = a.mode
+    title_arg: str | None = a.title
+    check: bool = a.check
+    no_pdf: bool = a.no_pdf
+    root = os.path.abspath(root_arg)
+    mode = mode_arg or ("git" if subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root,
                                                capture_output=True).returncode == 0 else "fs")
     paths = list_git(root) if mode == "git" else list_fs(root)
     paths = [p for p in paths if p not in SELF_FILES]
-    title = a.title or f"Repository map: {os.path.basename(root)}"
+    title = title_arg or f"Repository map: {os.path.basename(root)}"
     tree = build_tree(paths)
     rows, md = render(root, tree, title, mode)
     md_path, pdf_path = os.path.join(root, MAP_MD), os.path.join(root, MAP_PDF)
     old = open(md_path, encoding="utf-8").read() if os.path.exists(md_path) else None
-    if a.check:
+    if check:
         if old != md:
-            print(f"repo_map: {MAP_MD} is stale; run tools/repo_map/repo_map.py {a.root}", file=sys.stderr)
+            print(f"repo_map: {MAP_MD} is stale; run tools/repo_map/repo_map.py {root_arg}", file=sys.stderr)
             return 1
         print(f"repo_map: {MAP_MD} is current")
         return 0
@@ -260,7 +273,7 @@ def main():
     if changed:
         with open(md_path, "w", encoding="utf-8") as fh:
             fh.write(md)
-    if not a.no_pdf and (changed or not os.path.exists(pdf_path)):
+    if not no_pdf and (changed or not os.path.exists(pdf_path)):
         write_pdf(rows, title, mode, tree.count, pdf_path)
     print(f"repo_map: {'updated' if changed else 'unchanged'} ({tree.count} files, {mode} mode)")
     return 0

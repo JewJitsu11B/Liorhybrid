@@ -1,0 +1,137 @@
+# Planted faults for tools/independent/z3_certs.py. Each corrupts the CLAIM (not only a witness).
+# expect = "disagree": Z3 must decide that the stated claim is false.
+# expect = "refuse":   the input must be refused before Z3 with a named reason.
+# kind: cert (custodes.cert/1 JSON), system (marginal LP JSON), lean (a Marginal.lean copy; item = theorem).
+# repo_path = true: file is relative to the repo root, otherwise to this directory.
+# Every out-of-scope certificate in python/examples is added automatically as a "refuse" fault.
+
+[[fault]]
+id = "z3_us_wrong_solution"
+kind = "cert"
+file = "us_wrong_solution.json"
+expect = "disagree"
+why = "unique_solve with x[2] changed from -1 to 0: the stated x does not solve A x = b"
+
+[[fault]]
+id = "z3_us_not_unique"
+kind = "cert"
+file = "us_not_unique.json"
+expect = "disagree"
+why = "singular A, x does solve A x = b, but a second solution exists: uniqueness is false"
+
+[[fault]]
+id = "z3_us_wrong_rhs"
+kind = "cert"
+file = "us_unique_but_wrong_rhs.json"
+expect = "disagree"
+why = "A = I, so the solution is unique, but x = (1/2, 1) while b = (1/3, 1)"
+
+[[fault]]
+id = "z3_pd_indefinite"
+kind = "cert"
+file = "pd_indefinite.json"
+expect = "disagree"
+why = "symmetric A = [[1,2],[2,1]] has eigenvalue -1: not positive definite"
+
+[[fault]]
+id = "z3_pd_semidefinite"
+kind = "cert"
+file = "pd_semidefinite.json"
+expect = "disagree"
+why = "positive SEMIdefinite only (x = (1,-1,0) gives 0): strictness must be decided"
+
+[[fault]]
+id = "z3_pd_nonsymmetric"
+kind = "cert"
+file = "pd_nonsymmetric.json"
+expect = "disagree"
+why = "x^T A x > 0 for all x != 0 but A is not symmetric: Mathlib PosDef requires Hermitian"
+
+[[fault]]
+id = "z3_pd_tridiag_perturbed"
+kind = "cert"
+file = "pd_tridiag_perturbed.json"
+expect = "disagree"
+why = "the genuine posdef.json with A[2][2] changed from 2 to 1/2 (det -1/2), witness left as is"
+
+[[fault]]
+id = "z3_qi_pd_indefinite"
+kind = "cert"
+file = "qi_pd_indefinite.json"
+expect = "disagree"
+why = "Hermitian [[1, 2i], [-2i, 1]] has eigenvalue -1"
+
+[[fault]]
+id = "z3_qi_pd_not_hermitian"
+kind = "cert"
+file = "qi_pd_not_hermitian.json"
+expect = "disagree"
+why = "posdef_qi.json with A[0][1] = i = A[1][0]: not Hermitian"
+
+[[fault]]
+id = "z3_farkas_path_feasible"
+kind = "system"
+file = "farkas_path_claimed_infeasible.json"
+expect = "disagree"
+why = "the acyclic path model (it glues) claimed infeasible"
+
+[[fault]]
+id = "z3_farkas_triangle_consistent"
+kind = "system"
+file = "farkas_triangle_consistent_claimed_infeasible.json"
+expect = "disagree"
+why = "the triangle cover with X = Y = Z (it glues) claimed infeasible"
+
+[[fault]]
+id = "z3_glue_pr_box"
+kind = "system"
+file = "glue_pr_box_claimed_feasible.json"
+expect = "disagree"
+why = "the PR box (no global distribution) claimed to glue: the reverse direction"
+
+[[fault]]
+id = "z3_farkas_planted_lean"
+kind = "lean"
+file = "Marginal_planted.lean.txt"
+item = "tri_farkas"
+expect = "disagree"
+why = "Marginal.lean with tri_p replaced by a consistent model while tri_farkas still claims no gluing"
+
+[[fault]]
+id = "z3_refuse_float"
+kind = "cert"
+file = "us_float.json"
+expect = "refuse"
+why = "a JSON float in an otherwise in-scope certificate: no floats anywhere"
+
+[[fault]]
+id = "g5_fixture_stale_hash_x_wrong"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_stale_hash/certs/stale.json"
+expect = "disagree"
+why = "G5 fixture: x[0] changed to 0; Z3 decides the claim false regardless of the hash"
+
+[[fault]]
+id = "g5_fixture_wrong_result"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_wrong_result_kernel_rejects/certs/bad.json"
+expect = "disagree"
+why = "G5 fixture: x[0] changed to 3 and re-sealed; the kernel rejects it, so must Z3"
+
+[[fault]]
+id = "g5_fixture_float"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_float/certs/fl.json"
+expect = "refuse"
+why = "G5 fixture: b[0] is the JSON float 8.0"
+
+[[fault]]
+id = "g5_fixture_unknown_spec"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_unknown_spec/certs/un.json"
+expect = "refuse"
+why = "G5 fixture: spec_id Q.magic is out of scope"

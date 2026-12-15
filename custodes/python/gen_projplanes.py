@@ -16,12 +16,16 @@ The splittings come from a Smith form of δ_k (stacked with zᵀ) and an integer
 basis through δ_{k-1}. The cup square is the Alexander–Whitney product on vertex-ordered simplices."""
 import json
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from custodes_cert.smith import smith  # noqa: E402
-from custodes_cert.reduce import coboundary, faces, reduce_complex, transpose, cup_on  # noqa: E402
+from custodes_cert.smith import IMat, smith  # noqa: E402
+from custodes_cert.reduce import Simplex, coboundary, faces, reduce_complex, transpose, cup_on  # noqa: E402
+
+Cochain = dict[Simplex, int]
+Gens = dict[int, tuple[Cochain, Cochain]]     # degree -> (cocycle x, cycle z) with <x, z> = 1
 
 CP2_9 = [[1, 2, 4, 5, 6], [2, 3, 5, 6, 4], [3, 1, 6, 4, 5], [1, 2, 4, 5, 9], [2, 3, 5, 6, 7],
          [3, 1, 6, 4, 8], [2, 3, 6, 4, 9], [3, 1, 4, 5, 7], [1, 2, 5, 6, 8], [3, 1, 5, 6, 9],
@@ -32,7 +36,7 @@ CP2_9 = [[1, 2, 4, 5, 6], [2, 3, 5, 6, 4], [3, 1, 6, 4, 5], [1, 2, 4, 5, 9], [2,
          [8, 9, 3, 1, 6], [9, 7, 1, 2, 4], [7, 8, 2, 3, 5], [9, 7, 2, 3, 6], [7, 8, 3, 1, 4],
          [8, 9, 1, 2, 5]]
 
-HP2_GENS = [[(1, 2, 3, 4, 5), (6, 7, 8, 9, 10), (11, 12, 13, 14, 15)],
+HP2_GENS: list[list[tuple[int, ...]]] = [[(1, 2, 3, 4, 5), (6, 7, 8, 9, 10), (11, 12, 13, 14, 15)],
             [(1, 6, 11), (2, 15, 14), (3, 13, 8), (4, 7, 5), (9, 12, 10)]]
 HP2_START = [(1, 2, 3, 6, 8, 11, 13, 14, 15), (1, 3, 6, 8, 9, 10, 11, 12, 13),
              (1, 2, 6, 9, 10, 11, 12, 14, 15), (1, 2, 3, 4, 7, 9, 12, 14, 15),
@@ -43,7 +47,7 @@ HP2_START = [(1, 2, 3, 6, 8, 11, 13, 14, 15), (1, 3, 6, 8, 9, 10, 11, 12, 13),
              (3, 4, 6, 7, 11, 12, 13, 14, 15), (3, 4, 6, 7, 10, 12, 13, 14, 15)]
 
 
-def perm(cycles, n=15):
+def perm(cycles: Sequence[Sequence[int]], n: int = 15) -> tuple[int, ...]:
     p = list(range(n + 1))
     for c in cycles:
         for i, a in enumerate(c):
@@ -51,9 +55,10 @@ def perm(cycles, n=15):
     return tuple(p)
 
 
-def hp2_facets():
+def hp2_facets() -> list[Simplex]:
     gens = [perm(c) for c in HP2_GENS]
-    G, todo = {tuple(range(16))}, [tuple(range(16))]
+    G: set[tuple[int, ...]] = {tuple(range(16))}
+    todo: list[tuple[int, ...]] = [tuple(range(16))]
     while todo:
         g = todo.pop()
         for h in gens:
@@ -65,11 +70,11 @@ def hp2_facets():
     return sorted({tuple(sorted(g[i] - 1 for i in t)) for t in HP2_START for g in G})
 
 
-def cp2_facets():
+def cp2_facets() -> list[Simplex]:
     return sorted(tuple(sorted(v - 1 for v in f)) for f in CP2_9)
 
 
-def dense_cob(lo, hi):
+def dense_cob(lo: Sequence[Simplex], hi: Sequence[Simplex]) -> IMat:
     """δ: rows hi ((k+1)-simplices), columns lo (k-simplices)."""
     idx = {s: i for i, s in enumerate(lo)}
     M = [[0] * len(lo) for _ in hi]
@@ -79,21 +84,21 @@ def dense_cob(lo, hi):
     return M
 
 
-def mm(A, B):
+def mm(A: IMat, B: IMat) -> IMat:
     if not A:
         return []
     p = len(B[0]) if B else 0
     return [[sum(a * B[t][j] for t, a in enumerate(row) if a) for j in range(p)] for row in A]
 
 
-def tr(M, ncols=None):
+def tr(M: IMat, ncols: int | None = None) -> IMat:
     if not M:
         return [[] for _ in range(ncols or 0)]
     return [list(c) for c in zip(*M)]
 
 
-def solve_int(A, b):
-    U, Ui, V, Vi, d = smith(A)
+def solve_int(A: IMat, b: list[int]) -> list[int]:
+    U, _, V, _, d = smith(A)
     ub = [sum(U[i][k] * b[k] for k in range(len(b))) for i in range(len(U))]
     assert all(ub[i] == 0 for i in range(len(d), len(ub)))
     assert all(ub[i] % d[i] == 0 for i in range(len(d)))
@@ -101,10 +106,10 @@ def solve_int(A, b):
     return [sum(V[i][k] * y[k] for k in range(len(y))) for i in range(len(V))]
 
 
-def split(A, B, n, p, z=None):
+def split(A: IMat, B: IMat, n: int, p: int, z: list[int] | None = None) -> tuple[IMat, IMat, list[int] | None]:
     """R, L, r with R A = 1 + B L (+ r zᵀ). A: m×n (rows may be 0), B: n×p (cols may be 0)."""
     M = [list(r) for r in A] + ([list(z)] if z is not None else [])
-    U, Ui, V, Vi, d = smith(M)
+    U, _, V, Vi, d = smith(M)
     assert all(x == 1 for x in d), d
     r = len(d)
     W = [[0] * n for _ in range(p)]
@@ -122,12 +127,12 @@ def split(A, B, n, p, z=None):
     BL = mm(B, L) if p else [[0] * n for _ in range(n)]
     for i in range(n):
         for j in range(n):
-            rhs = (i == j) + BL[i][j] + (rv[i] * z[j] if z is not None else 0)
+            rhs = (i == j) + BL[i][j] + (rv[i] * z[j] if rv is not None and z is not None else 0)
             assert RA[i][j] == rhs, (i, j)
     return R, L, rv
 
 
-def certificate(facets, k_gen):
+def certificate(facets: Sequence[Simplex], k_gen: int) -> tuple[list[list[Simplex]], Gens, int]:
     """Cohomology certificate data for a 2k-dimensional complex with H* = ℤ in degrees 0, k, 2k."""
     fs = faces(facets)
     top = len(fs) - 1
@@ -138,7 +143,7 @@ def certificate(facets, k_gen):
     assert all(not rem2[c] for c in alive2)
     degs = sorted(c[0] for c in alive)
     assert degs == [0, k_gen, 2 * k_gen] == sorted(c[0] for c in alive2), degs
-    gens = {}
+    gens: Gens = {}
     for deg in degs:
         x = {c[1]: v for c, v in rep[[c for c in alive if c[0] == deg][0]].items()}
         z = {c[1]: v for c, v in rep2[[c for c in alive2 if c[0] == deg][0]].items()}
@@ -153,39 +158,41 @@ def certificate(facets, k_gen):
     return fs, gens, cup
 
 
-def zlit(v):
+def zlit(v: int) -> str:
     return f"(.ofNat {v})" if v >= 0 else f"(.negSucc {-v - 1})"
 
 
 class Emitter:
     """Large lists as one definition per row, integers as constructors (cheap to elaborate)."""
 
-    def __init__(self, out):
+    def __init__(self, out: list[str]) -> None:
         self.out = out
 
-    def zrow(self, v):
+    def zrow(self, v: Sequence[int]) -> str:
         return "[" + ", ".join(zlit(a) for a in v) + "]"
 
-    def zmat(self, name, M):
-        rows = []
+    def zmat(self, name: str, M: IMat) -> None:
+        rows: list[str] = []
         for i, r in enumerate(M):
             self.out.append(f"def {name}_{i} : List ℤ := {self.zrow(r)}\n")
             rows.append(f"{name}_{i}")
         self.out.append(f"def {name} : List (List ℤ) := [{', '.join(rows)}]\n")
 
-    def zvec(self, name, v):
+    def zvec(self, name: str, v: Sequence[int]) -> None:
         self.out.append(f"def {name} : List ℤ := {self.zrow(v)}\n")
 
-    def simps(self, name, S):
+    def simps(self, name: str, S: Sequence[Simplex]) -> None:
         self.out.append(f"def {name} : List (List ℕ) := [{', '.join('[' + ', '.join(map(str, t)) + ']' for t in S)}]\n")
 
 
-def split_check(w, k, n, m, p, Al, At, Bl, Bt, ring):
+def split_check(w: Callable[[str], None], k: int, n: int, m: int, p: int, Al: str, At: str, Bl: str, Bt: str,
+                ring: bool) -> None:
     """Emit the degree-k certificate as row-split kernel checks (bounded memory per evaluation)."""
-    rn = lambda name, cnt: [f"{name}_{i}" for i in range(cnt)]
+    def rn(name: str, cnt: int) -> list[str]:
+        return [f"{name}_{i}" for i in range(cnt)]
     pre = f"c{k}"
 
-    def rows_all(tag, pred, rows):
+    def rows_all(tag: str, pred: str, rows: list[str]) -> None:
         for i, r in enumerate(rows):
             w(f"theorem {pre}_{tag}_{i} : allIdxRow ({pred} {i}) 0 {r} = true := by decide +kernel\n")
         term = "(RowsAll.nil _)"
@@ -193,7 +200,7 @@ def split_check(w, k, n, m, p, Al, At, Bl, Bt, ring):
             term = f"(RowsAll.cons {pre}_{tag}_{i} {term})"
         w(f"theorem {pre}_{tag} : RowsAll ({pred}) 0 [{', '.join(rows)}] := {term}\n\n")
 
-    def rows_prod(tag, bt, arows, crows):
+    def rows_prod(tag: str, bt: str, arows: list[str], crows: list[str]) -> None:
         for i, (a, c) in enumerate(zip(arows, crows)):
             w(f"theorem {pre}_{tag}_{i} : rowProd {bt} {a} {c} = true := by decide +kernel\n")
         term = "RowsProd.nil"
@@ -201,7 +208,7 @@ def split_check(w, k, n, m, p, Al, At, Bl, Bt, ring):
             term = f"(RowsProd.cons {pre}_{tag}_{i} {term})"
         w(f"theorem {pre}_{tag} : RowsProd {bt} [{', '.join(arows)}] [{', '.join(crows)}] := {term}\n\n")
 
-    hs = []
+    hs: list[str] = []
     # transposes
     if m:
         rows_all("tA", f"transPred {At}", rn(Al, m))
@@ -248,7 +255,7 @@ def split_check(w, k, n, m, p, Al, At, Bl, Bt, ring):
           f"(zerosL {m} {p}) = true := by\n  rw [checkExactZ, {', '.join(hs)}]; decide +kernel\n")
 
 
-def emit_cp2():
+def emit_cp2() -> None:
     facets = cp2_facets()
     fs, gens, cup = certificate(facets, 2)
     assert cup in (1, -1)
@@ -256,7 +263,7 @@ def emit_cp2():
     d = [dense_cob(fs[k], fs[k + 1]) for k in range(4)]
     vec = {deg: [g[0].get(s, 0) for s in fs[deg]] for deg, g in gens.items()}
     cyc = {deg: [g[1].get(s, 0) for s in fs[deg]] for deg, g in gens.items()}
-    out = []
+    out: list[str] = []
     w = out.append
     w('''import Custodes.Matrix.CohomZList
 
@@ -303,27 +310,24 @@ set_option maxRecDepth 1000000
     base = HERE.parent / "lean/Custodes/Topology"
     (base / "CP2").mkdir(exist_ok=True)
     (base / "CP2/Data.lean").write_text("".join(out))
-    head = lambda imp, doc: (f"import {imp}\n\n/-! {doc} GENERATED by `python/gen_projplanes.py`. -/\n\n"
-                             "namespace Custodes.CP2\n\nopen Matrix Custodes.Cert Custodes.Gluing\n\n"
-                             "set_option maxRecDepth 1000000\n\n")
+    def head(imp: str, doc: str) -> str:
+        return (f"import {imp}\n\n/-! {doc} GENERATED by `python/gen_projplanes.py`. -/\n\n"
+                "namespace Custodes.CP2\n\nopen Matrix Custodes.Cert Custodes.Gluing\n\n"
+                "set_option maxRecDepth 1000000\n\n")
     # degree certificates, one module each (one kernel process per degree keeps memory bounded)
     for k in range(5):
         out.clear()
         w(head("Custodes.Topology.CP2.Data", f"Degree-{k} cohomology certificate for the 9-vertex ℂP²."))
-        A = d[k] if k < 4 else []
-        B = d[k - 1] if k > 0 else [[] for _ in range(n[0])]
+        A: IMat = d[k] if k < 4 else []
+        B: IMat = d[k - 1] if k > 0 else [[] for _ in range(n[0])]
         m = n[k + 1] if k < 4 else 0
         p = n[k - 1] if k > 0 else 0
         At = f"d{k}t" if k < 4 else "(List.replicate " + str(n[k]) + " [])"
         Al = f"d{k}" if k < 4 else "[]"
         Bl = f"d{k - 1}" if k > 0 else "(List.replicate " + str(n[0]) + " [])"
         Bt = f"d{k - 1}t" if k > 0 else "[]"
-        if k in gens:
-            z = cyc[k]
-            x = vec[k]
-            R, L, r = split(A, B, n[k], p, z)
-        else:
-            R, L, r = split(A, B, n[k], p)
+        zx = (cyc[k], vec[k]) if k in gens else None       # (cycle z, cocycle x) in a ring degree
+        R, L, r = split(A, B, n[k], p, zx[0] if zx is not None else None)
         Lt = tr(L, n[k])
         P = mm(R, A) if m else [[0] * n[k] for _ in range(n[k])]
         Q = mm(B, L) if p else [[0] * n[k] for _ in range(n[k])]
@@ -331,7 +335,9 @@ set_option maxRecDepth 1000000
         E.zmat(f"L{k}t", Lt)
         E.zmat(f"P{k}", P)
         E.zmat(f"Q{k}", Q)
-        if k in gens:
+        if zx is not None:
+            z, x = zx
+            assert r is not None                           # split returns r exactly when z is given
             S = [[r[i] * z[j] for j in range(n[k])] for i in range(n[k])]
             E.zmat(f"S{k}m", S)
             E.zvec(f"r{k}", r)
@@ -398,12 +404,12 @@ end Custodes.CP2
     print(f"wrote {path}: f = {n}, cup = {cup}, |supp z2| = {sum(1 for v in cyc[2] if v)}")
 
 
-def emit_hp2():
+def emit_hp2() -> None:
     facets = hp2_facets()
     fs, gens, cup = certificate(facets, 4)
     x, z = gens[4]
     F = gens[8][1]
-    data = {"source": "Brehm-Kuehnel 15-vertex HP^2 (SageMath QuaternionicProjectivePlane), vertices 0-14",
+    data: dict[str, object] = {"source": "Brehm-Kuehnel 15-vertex HP^2 (SageMath QuaternionicProjectivePlane), vertices 0-14",
             "facets": [list(f) for f in facets],
             "x4": [[list(s), v] for s, v in sorted(x.items())],
             "z4": [[list(s), v] for s, v in sorted(z.items())],

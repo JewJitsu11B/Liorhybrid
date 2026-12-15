@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 
 SPECIAL = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
            "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\^{}", "<": r"\textless{}", ">": r"\textgreater{}"}
@@ -18,19 +19,21 @@ UNI = {"ℚ": r"$\mathbb{Q}$", "∀": r"$\forall$", "≤": r"$\le$", "≥": r"$\
        "“": "``", "”": "''", "’": "'", "‘": "`", "…": "...", "é": r"\'e"}
 
 
-def esc(s):
+def esc(s: str) -> str:
     out = "".join(SPECIAL.get(c, c) for c in s)
     for a, b in UNI.items():
         out = out.replace(a, b)
     return out
 
 
-def esc_tt(s):
+def esc_tt(s: str) -> str:
     return esc(s).replace("'", r"\textquotesingle{}").replace("-", "-{}")
 
 
-def inline(tokens):
-    out = []
+def inline(tokens: list[Token] | None) -> str:
+    if tokens is None:   # an inline token always has children; fail as iterating None would
+        raise TypeError("inline token without children")
+    out: list[str] = []
     for t in tokens:
         if t.type == "text":
             out.append(esc(t.content))
@@ -43,7 +46,7 @@ def inline(tokens):
         elif t.type in ("strong_close", "em_close", "link_close"):
             out.append("}")
         elif t.type == "link_open":
-            href = t.attrs.get("href", "")
+            href = str(t.attrs.get("href", ""))   # attrs values are str | int | float; href is a str
             out.append(r"\href{" + href.replace("#", r"\#").replace("%", r"\%") + "}{")
         elif t.type in ("softbreak",):
             out.append(" ")
@@ -52,12 +55,14 @@ def inline(tokens):
     return "".join(out)
 
 
-def convert(md, title):
+def convert(md: str, title: str) -> str:
     toks = MarkdownIt("commonmark").enable("table").parse(md)
-    out, i = [], 0
-    lists = []
+    out: list[str] = []
+    i = 0
+    lists: list[str] = []
     first_h1 = True
-    row, rows, aligns = [], [], None
+    row: list[str] = []
+    rows: list[list[str]] = []
     while i < len(toks):
         t = toks[i]
         if t.type == "heading_open":
@@ -87,7 +92,7 @@ def convert(md, title):
         elif t.type == "hr":
             out.append(r"\medskip\noindent\rule{\linewidth}{0.4pt}\medskip" + "\n")
         elif t.type == "table_open":
-            rows, aligns = [], None
+            rows = []
         elif t.type == "tr_open":
             row = []
         elif t.type in ("th_open", "td_open"):
@@ -122,7 +127,7 @@ def convert(md, title):
 """ + body + "\n\\end{document}\n"
 
 
-def main():
+def main() -> None:
     src, dst, title = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     tex = convert(src.read_text(encoding="utf-8"), title)
     with tempfile.TemporaryDirectory() as d:

@@ -1,0 +1,2 @@
+{"id": "arb_med_corrupt_dual_multiplier", "tool": "mediation_exact", "kind": "corrupt_dual", "side": "lo", "index": null, "delta": "1/7",
+ "expect": "verify_certificate refuses: objectives no longer equal (and/or a dual row turns infeasible)"}

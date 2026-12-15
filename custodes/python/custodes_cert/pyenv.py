@@ -20,6 +20,7 @@ interactive terminal it only prints advice.
 from __future__ import annotations
 
 import argparse
+import importlib
 import os
 import platform
 import shutil
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import sysconfig
 from pathlib import Path
+from typing import TypedDict
 
 WANT = (3, 14)
 
@@ -36,41 +38,53 @@ def free_threaded_build() -> bool:
 
 
 def gil_enabled() -> bool:
-    f = getattr(sys, "_is_gil_enabled", None)
-    return True if f is None else f()
+    f = getattr(sys, "_is_gil_enabled", None)   # 3.13+ only; getattr gives Any
+    if f is None:
+        return True
+    on: bool = f()
+    return on
 
 
 def has_flint() -> bool:
     try:
-        import flint  # noqa: F401
+        importlib.import_module("flint")   # imported for the check only, not used here
         return True
     except ImportError:
         return False
 
 
-def status() -> dict:
+class Status(TypedDict):
+    version: str
+    free_threaded: bool
+    gil_enabled_now: bool
+    flint: bool
+    executable: str
+    verdict: str
+    advice: str
+
+
+def status() -> Status:
     ft = free_threaded_build()
     v = sys.version_info[:2]
     flint = has_flint()
-    s = {"version": platform.python_version(), "free_threaded": ft, "gil_enabled_now": gil_enabled(),
-         "flint": flint, "executable": sys.executable}
     if not ft:
-        s["verdict"], s["advice"] = "recommend", (
+        verdict, advice = "recommend", (
             "everything works, but Python code runs on one core at a time. Python 3.14t "
             "(free-threaded) runs exact arithmetic on several cores and is recommended.")
     elif v >= WANT:
         if gil_enabled():
-            s["verdict"], s["advice"] = "warn", (
+            verdict, advice = "warn", (
                 "Python 3.14t, but the GIL has been switched back on by an extension module that is not "
                 "free-threading safe; check `pip list` against the pinned versions.")
         else:
-            s["verdict"], s["advice"] = "ok", "GIL off: multithreaded exact arithmetic works."
+            verdict, advice = "ok", "GIL off: multithreaded exact arithmetic works."
     else:
-        s["verdict"], s["advice"] = "upgrade", (
+        verdict, advice = "upgrade", (
             "custodiet and python-flint work here with the GIL " + ("ON" if gil_enabled() else "off")
             + ", but the pinned numpy 2.5.3, scipy 1.18.1 and hypothesis 6.173.2 publish no 3.13t wheels, "
             "so the full checks need 3.14t. Upgrading to 3.14t is recommended.")
-    return s
+    return {"version": platform.python_version(), "free_threaded": ft, "gil_enabled_now": gil_enabled(),
+            "flint": flint, "executable": sys.executable, "verdict": verdict, "advice": advice}
 
 
 def find_314t() -> list[str] | None:
@@ -164,8 +178,8 @@ def check(interactive: bool | None = None, assume_yes: bool = False, venv: Path 
     return upgrade(venv)
 
 
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="custodiet pyenv", description=__doc__.split("\n\n")[0])
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="custodiet pyenv", description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--yes", action="store_true", help="set up the 3.14t environment without asking")
     ap.add_argument("--venv", type=Path, help="where to create it (default ~/.venvs/custodiet-314t)")
     a = ap.parse_args(argv)

@@ -1,0 +1,176 @@
+# Equivalent mutants: mutations no test can kill because the mutated program behaves identically.
+# Read by tools/mutmut_step.py. An entry counts only while the mutant still survives AND `mutmut show <id>`
+# still shows exactly `diff` (whitespace-normalised); otherwise the step reports the entry as stale and fails.
+# Every entry was checked against the current source; the reason says why the behaviour cannot differ.
+# Add an entry only with that argument written down. Never add one to make a number go up.
+
+# ---------------------------------------------------------------- python/custodes_cert/schema.py
+
+[[mutant]]
+id = "custodes_cert.schema.x_canonical__mutmut_4"
+diff = """
+-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
++    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=None)
+"""
+reason = """The stdlib json module reads ensure_ascii only by truthiness (json/__init__.py `and ensure_ascii`,
+json/encoder.py `if self.ensure_ascii:` twice; checked in /usr/lib/python3.14/json), and None is falsy
+like False, so the same encoder is chosen."""
+
+# ---------------------------------------------------------------- python/custodes_cert/gen.py
+# _det is private (no caller outside gen.py) and its one caller only tests `_det(A) != 0`. Elimination
+# returns F(0) as soon as a column has no pivot, so on every path that reaches the end all pivots
+# M[c][c] are nonzero, and each mutant below changes a nonzero result into another nonzero result.
+
+[[mutant]]
+id = "custodes_cert.gen.x__det__mutmut_5"
+diff = """
+-    n, d = len(M), F(1)
++    n, d = len(M), F(2)
+"""
+reason = "Starts the product at 2 instead of 1: the result is doubled, nonzero exactly when the original is."
+
+[[mutant]]
+id = "custodes_cert.gen.x__det__mutmut_23"
+diff = """
+-            d = -d
++            d = +d
+"""
+reason = "Drops the sign flip of a row swap: only the sign changes, and the caller compares with 0."
+
+[[mutant]]
+id = "custodes_cert.gen.x__det__mutmut_24"
+diff = """
+-        d *= M[c][c]
++        d = M[c][c]
+"""
+reason = """Keeps only the last pivot instead of the product. Reaching the end means every column had a nonzero
+pivot, so the last pivot is nonzero; a missing pivot still returns F(0) early. Same zero test."""
+
+[[mutant]]
+id = "custodes_cert.gen.x__det__mutmut_25"
+diff = """
+-        d *= M[c][c]
++        d /= M[c][c]
+"""
+reason = """Divides by each pivot instead of multiplying: the result is the reciprocal of the determinant up to
+sign, defined because every pivot divided by is nonzero, and nonzero exactly when the original is."""
+
+[[mutant]]
+id = "custodes_cert.gen.x_rand_matrix__mutmut_43"
+diff = """
+-        dep = [sum((c * r[j] for c, r in zip(coef, rows)), F(0)) for j in range(n)]
++        dep = [sum((c * r[j] for c, r in zip(coef, rows)), ) for j in range(n)]
+"""
+reason = """Starts the sum at int 0 instead of F(0). The line runs only for kind singular with n >= 2 (n == 1
+returns earlier), so there are n - 1 >= 1 Fraction terms and 0 + Fraction is the same Fraction."""
+
+# ---------------------------------------------------------------- python/custodes_cert/reduce.py
+
+[[mutant]]
+id = "custodes_cert.reduce.x_reduce_complex__mutmut_11"
+diff = """
+-        changed = False
++        changed = None
+"""
+reason = "`changed` is read only as the `while changed:` condition, and None is falsy like False."
+
+[[mutant]]
+id = "custodes_cert.reduce.x_reduce_complex__mutmut_74"
+diff = """
+-                    inn[d].pop(x, None)
++                    inn[d].pop(x, )
+"""
+reason = """inn is kept the exact transpose of out (key d in out[c] iff key c in inn[d]): transpose() builds it,
+and every later write or pop changes out[c][d] and inn[d][c] together, so the key is always present."""
+
+[[mutant]]
+id = "custodes_cert.reduce.x_reduce_complex__mutmut_78"
+diff = """
+-                    out[y].pop(x, None)
++                    out[y].pop(x, )
+"""
+reason = """Same transpose invariant as mutmut_74: y in inn[x] implies x in out[y], so pop never misses and the
+default is never used."""
+
+# ---------------------------------------------------------------- gates/g9_scope.py
+
+[[mutant]]
+id = "gates.g9_scope.x_match__mutmut_7"
+diff = """
+-    if sys.version_info >= (3, 13):
++    if sys.version_info > (3, 13):
+"""
+reason = """sys.version_info has five fields, so (3, 13, x, level, n) > (3, 13) is true for every 3.13 release:
+the comparison differs from >= only for a version_info equal to (3, 13), which no interpreter has."""
+
+[[mutant]]
+id = "gates.g9_scope.x_shipped_files__mutmut_36"
+diff = """
+-    pkg = root / m.get("python-source", ".") / m.get("module-name", "")
++    pkg = root / m.get("python-source", ".") / m.get("module-name", "XXXX")
+"""
+reason = """The default is used only when module-name is absent, and then the return line's
+`m.get("module-name")` is falsy, so pkg is never looked at and the result is [] either way."""
+
+[[mutant]]
+id = "gates.g9_scope.x_imports_beartype__mutmut_5"
+diff = """
+-        tree = ast.parse(p.read_text(encoding="utf-8"))
++        tree = ast.parse(p.read_text(encoding="UTF-8"))
+"""
+reason = """Codec names are case-insensitive: codecs.lookup("UTF-8") and codecs.lookup("utf-8") are the same
+codec. (The None mutant of this line is killed by test_imports_beartype_reads_utf8_whatever_the_locale.)"""
+
+[[mutant]]
+id = "gates.g9_scope.x_imports_beartype__mutmut_13"
+diff = """
+-            [n.module or ""] if isinstance(n, ast.ImportFrom) else list[str]()
++            [n.module or "XXXX"] if isinstance(n, ast.ImportFrom) else list[str]()
+"""
+reason = """The fallback names a relative `from . import x`; the only test on it is == "beartype" or
+startswith("beartype."), which "" and "XXXX" both fail."""
+
+[[mutant]]
+id = "gates.g9_scope.x_gate__mutmut_103"
+diff = """
+-            rep.fail(v.line(step) + ("" if o is None else f"; override refused: rule {v.rule} cannot be overridden"))
++            rep.fail(v.line(step) + ("" if (o is None) or True else f"; override refused: rule {v.rule} cannot be overridden"))
+"""
+reason = """For a NON_OVERRIDABLE rule `o` is always None: by_key is built only from the entries ov.load
+accepts, and parse_entry (overrides.py, `if d["rule"] in NON_OVERRIDABLE: raise OverrideError`) refuses every
+entry naming such a rule. So the else branch is unreachable and forcing the "" branch changes nothing."""
+
+[[mutant]]
+id = "gates.g9_scope.x_gate__mutmut_150"
+diff = """
+-    events = [{k: v for k, v in d.items() if k != "_n"} for d in lines]
++    events = [{k: v for k, v in d.items() if k != "XX_nXX"} for d in lines]
+"""
+reason = """Only keeps read_log's "_n" line number in each event. gate() reads events only through x.get() of
+fixed keys (event, step, rule, item, bound_to, run_id, sha256, hook, hook_required), never "_n", and never
+iterates, compares or hashes a whole event, so the extra key is invisible."""
+
+[[mutant]]
+id = "gates.g9_scope.x_gate__mutmut_151"
+diff = """
+-    events = [{k: v for k, v in d.items() if k != "_n"} for d in lines]
++    events = [{k: v for k, v in d.items() if k != "_N"} for d in lines]
+"""
+reason = "Same as x_gate__mutmut_150: the kept \"_n\" key is never read from an event."
+
+[[mutant]]
+id = "gates.g9_scope.x_gate__mutmut_242"
+diff = """
+-            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", []) if not h.get("ok"))
++            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", None) if not h.get("ok"))
+"""
+reason = """The line runs only when ov.hook_failed(x) is true, i.e. any(... for h in line.get("hook", [])) found a
+failed hook, so the "hook" key is present (an absent key gives any([]) = False). The default is never used."""
+
+[[mutant]]
+id = "gates.g9_scope.x_gate__mutmut_244"
+diff = """
+-            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", []) if not h.get("ok"))
++            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", ) if not h.get("ok"))
+"""
+reason = "Same as x_gate__mutmut_242: guarded by ov.hook_failed(x), so the \"hook\" key is always present here."

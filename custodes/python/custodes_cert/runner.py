@@ -1,0 +1,975 @@
+"""The custodiet runner: runs the steps of steps.toml and writes one report (docs/plans/RUNNER_API.md).
+
+    python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
+                                   [--no-waivers] [--report-dir DIR] [--list] [--root DIR]
+
+Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
+OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
+SKIP with the reason and the setup command; SKIP is never PASS. A tool step (one whose command has
+{result}) writes a result JSON; the runner turns it into a custodes.toolcert/1 certificate, writes it to
+the report directory and runs gate G9 on it. A G9 failure fails the step; waived violations are listed
+as WAIVED at the top of the report, never as passed.
+
+Exit codes: 0 every step passed, 1 a step failed, 2 setup or configuration error, 3 every step that ran
+passed but something was skipped.
+
+This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
+checkout (a folder holding steps.toml) to do anything, and reading TOML needs Python 3.11 or newer.
+It never imports tkinter; the window lives in custodes_cert.gui."""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import datetime as _dt
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import IO, Literal, TypedDict, cast
+
+from . import toolcert
+
+REPORT_SCHEMA = "custodes.runreport/1"
+REGISTRY_SCHEMA = "custodes.steps/1"
+CONFIG_VERSION = 1
+MAX_JOBS = 12
+THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+G8_STEP = "g8"
+G9_STEP = "g9"
+PROBE_TIMEOUT_S = 120
+
+STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first")
+TOOL_KEYS = ("pin", "version_cmd", "setup")
+RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
+
+Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
+_PLACEHOLDER = re.compile(r"\{(python|root|target|result|cert)\}")
+_WAIVED = re.compile(r"^WAIVED G9: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
+                     r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
+_LOG_LOCK = threading.Lock()   # the override log is a hash chain: one appender at a time
+
+
+class RunnerError(Exception):
+    """Base of the runner's own errors; the CLI turns every one into exit code 2."""
+
+
+class ConfigError(RunnerError):
+    """steps.toml or custodiet.toml is invalid, or the selection names an unknown step."""
+
+
+class CheckoutError(RunnerError):
+    """No checkout was found."""
+
+
+# ------------------------------------------------------------------------------------------ data types
+
+@dataclass(frozen=True)
+class Step:
+    """One [[step]] of steps.toml, every key as a typed field."""
+    id: str
+    group: str
+    title: str
+    description: str
+    command: list[str]
+    needs: list[str]
+    est_s: int
+    interpreter: str
+    fixtures: str | None
+    scope: dict[str, list[str]] | None
+    strict: bool
+    run_first: bool = False
+
+    @property
+    def is_tool_step(self) -> bool:
+        return any("{result}" in a for a in self.command)
+
+
+@dataclass(frozen=True)
+class Tool:
+    """One [tool.<id>] of steps.toml."""
+    id: str
+    pin: str
+    version_cmd: list[str]
+    setup: str
+
+
+@dataclass(frozen=True)
+class Registry:
+    steps: list[Step]
+    tools: dict[str, Tool]
+
+    def step(self, step_id: str) -> Step | None:
+        return next((s for s in self.steps if s.id == step_id), None)
+
+
+@dataclass(frozen=True)
+class ToolStatus:
+    available: bool
+    version: str | None
+    reason: str
+    setup: str
+
+
+@dataclass
+class RunConfig:
+    """custodiet.toml, table [run], version = 1."""
+    steps: list[str] | Literal["all"] = "all"
+    jobs: int = 4
+    timeout_s: int = 3600
+    report_dir: Path = Path("custodiet-report")
+    strict_types: bool = True
+    no_waivers: bool = False
+    target: str = "targets/custodes.toml"
+
+
+class Event(TypedDict, total=False):
+    kind: Literal["start", "line", "end", "g9", "done"]
+    step: str
+    status: Status
+    text: str
+    elapsed_s: float
+
+
+@dataclass
+class StepOutcome:
+    step: str
+    status: str
+    elapsed_s: float
+    exit_code: int | None
+    summary: str
+    toolcert: Path | None
+    waivers: list[dict[str, str]]
+
+
+@dataclass
+class RunReport:
+    outcomes: list[StepOutcome]
+    exit_code: int
+    report_md: Path
+    report_json: Path
+    strict_types: bool
+    waivers: list[dict[str, str]]
+
+
+# ------------------------------------------------------------------------------------- checkout, TOML
+
+def find_root(start: Path | None = None) -> Path:
+    """The checkout: the nearest folder at or above `start` (default $CUSTODES_ROOT, else the current
+    directory) that holds steps.toml, or its custodes/ subfolder."""
+    if start is None:
+        env = os.environ.get("CUSTODES_ROOT")
+        start = Path(env) if env else Path.cwd()
+    start = start.resolve()
+    for d in (start, *start.parents):
+        for cand in (d, d / "custodes"):
+            if (cand / "steps.toml").is_file():
+                return cand
+    raise CheckoutError(f"no Custodiet Scientiam checkout at or above {start}. The runner needs a checkout "
+                        "(a folder holding steps.toml): run it from inside one, or set CUSTODES_ROOT.")
+
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def _toml_parse(text: str, path: Path) -> dict[str, object]:
+        try:
+            return tomllib.loads(text)
+        except tomllib.TOMLDecodeError as e:
+            raise ConfigError(f"{path} is not valid TOML: {e}") from e
+else:
+    def _toml_parse(text: str, path: Path) -> dict[str, object]:
+        raise ConfigError(f"reading {path.name} needs Python 3.11 or newer (the tomllib module); this is "
+                          f"Python {sys.version.split()[0]}. Run the runner with the checkout's 3.14t venv "
+                          "(bash tools/setup_env.sh).")
+
+
+def _load_toml(path: Path) -> dict[str, object]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise ConfigError(f"cannot read {path}: {e}") from e
+    return _toml_parse(text, path)
+
+
+def _table(v: object, what: str) -> dict[str, object]:
+    if not isinstance(v, dict):
+        raise ConfigError(f"{what} must be a table")
+    out: dict[str, object] = {}
+    for k, x in cast(dict[object, object], v).items():
+        if not isinstance(k, str):
+            raise ConfigError(f"{what} has a non-string key {k!r}")
+        out[k] = x
+    return out
+
+
+def _str(v: object, what: str) -> str:
+    if not isinstance(v, str):
+        raise ConfigError(f"{what} must be a string, not {type(v).__name__}")
+    return v
+
+
+def _str_list(v: object, what: str) -> list[str]:
+    if not isinstance(v, list):
+        raise ConfigError(f"{what} must be a list of strings")
+    return [_str(x, f"{what}[{i}]") for i, x in enumerate(cast(list[object], v))]
+
+
+def _int(v: object, what: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ConfigError(f"{what} must be an integer")
+    return v
+
+
+def _bool(v: object, what: str) -> bool:
+    if not isinstance(v, bool):
+        raise ConfigError(f"{what} must be true or false")
+    return v
+
+
+def _parse_step(raw: object, n: int) -> Step:
+    t = _table(raw, f"steps.toml step {n}")
+    sid = _str(t.get("id"), f"steps.toml step {n} id") if "id" in t else f"#{n}"
+    where = f"steps.toml step {sid!r}"
+    missing = [k for k in STEP_REQUIRED if k not in t]
+    if missing:
+        raise ConfigError(f"{where} lacks {', '.join(missing)}")
+    extra = sorted(set(t) - set(STEP_REQUIRED) - set(STEP_OPTIONAL))
+    if extra:
+        raise ConfigError(f"{where} has unknown keys {extra}")
+    scope: dict[str, list[str]] | None = None
+    if "scope" in t:
+        scope = {k: _str_list(v, f"{where} scope.{k}") for k, v in _table(t["scope"], f"{where} scope").items()}
+    command = _str_list(t["command"], f"{where} command")
+    if not command:
+        raise ConfigError(f"{where} has an empty command")
+    est = _int(t["est_s"], f"{where} est_s")
+    return Step(id=sid, group=_str(t["group"], f"{where} group"), title=_str(t["title"], f"{where} title"),
+                description=_str(t["description"], f"{where} description"), command=command,
+                needs=_str_list(t["needs"], f"{where} needs"), est_s=est,
+                interpreter=_str(t["interpreter"], f"{where} interpreter"),
+                fixtures=_str(t["fixtures"], f"{where} fixtures") if "fixtures" in t else None,
+                scope=scope, strict=_bool(t["strict"], f"{where} strict") if "strict" in t else False,
+                run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False)
+
+
+def load_registry(root: Path) -> Registry:
+    """steps.toml of the checkout, validated: known keys only, unique step ids, every need a [tool.*]."""
+    path = root / "steps.toml"
+    if not path.is_file():
+        raise CheckoutError(f"{root} has no steps.toml; the runner needs a checkout")
+    data = _load_toml(path)
+    extra = sorted(set(data) - {"schema", "tool", "step"})
+    if extra:
+        raise ConfigError(f"steps.toml has unknown top-level keys {extra}")
+    if data.get("schema") != REGISTRY_SCHEMA:
+        raise ConfigError(f"steps.toml schema is {data.get('schema')!r}, expected {REGISTRY_SCHEMA!r}")
+    tools: dict[str, Tool] = {}
+    for tid, raw in _table(data.get("tool", {}), "steps.toml [tool]").items():
+        t = _table(raw, f"steps.toml [tool.{tid}]")
+        bad = sorted(set(t) ^ set(TOOL_KEYS))
+        if bad:
+            raise ConfigError(f"steps.toml [tool.{tid}] must have exactly {list(TOOL_KEYS)}; differs in {bad}")
+        tools[tid] = Tool(id=tid, pin=_str(t["pin"], f"[tool.{tid}] pin"),
+                          version_cmd=_str_list(t["version_cmd"], f"[tool.{tid}] version_cmd"),
+                          setup=_str(t["setup"], f"[tool.{tid}] setup"))
+    raw_steps = data.get("step", [])
+    if not isinstance(raw_steps, list):
+        raise ConfigError("steps.toml `step` must be an array of tables")
+    steps = [_parse_step(r, n) for n, r in enumerate(cast(list[object], raw_steps), 1)]
+    seen: set[str] = set()
+    for s in steps:
+        if s.id in seen:
+            raise ConfigError(f"steps.toml has two steps with id {s.id!r}")
+        seen.add(s.id)
+        unknown = [x for x in s.needs if x not in tools]
+        if unknown:
+            raise ConfigError(f"steps.toml step {s.id!r} needs {unknown}, which have no [tool.*] entry")
+    return Registry(steps=steps, tools=tools)
+
+
+# --------------------------------------------------------------------------------------------- config
+
+def _check_ids(ids: Sequence[str], reg: Registry, where: str) -> None:
+    known = {s.id for s in reg.steps}
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise ConfigError(f"{where}: unknown step id(s) {', '.join(unknown)}; known: {', '.join(sorted(known))}")
+
+
+def load_config(path: Path, registry: Registry | None = None) -> RunConfig:
+    """Table [run] of a custodiet.toml (version = 1). Unknown keys or unknown step ids raise ConfigError.
+    Step ids are checked against `registry`, else against the checkout at or above the file."""
+    data = _load_toml(path)
+    if "run" not in data:
+        raise ConfigError(f"{path} has no [run] table")
+    t = _table(data["run"], f"{path} [run]")
+    extra = sorted(set(t) - set(RUN_KEYS))
+    if extra:
+        raise ConfigError(f"{path} [run] has unknown keys {extra}; allowed: {', '.join(RUN_KEYS)}")
+    if t.get("version") != CONFIG_VERSION:
+        raise ConfigError(f"{path} [run] version must be {CONFIG_VERSION}, found {t.get('version')!r}")
+    cfg = RunConfig()
+    if "steps" in t:
+        s = t["steps"]
+        cfg.steps = "all" if s == "all" else _str_list(s, f"{path} [run] steps (a list of ids, or \"all\")")
+    if "jobs" in t:
+        cfg.jobs = _int(t["jobs"], f"{path} [run] jobs")
+        if not 1 <= cfg.jobs <= MAX_JOBS:
+            raise ConfigError(f"{path} [run] jobs must be between 1 and {MAX_JOBS}, found {cfg.jobs}")
+    if "timeout_s" in t:
+        cfg.timeout_s = _int(t["timeout_s"], f"{path} [run] timeout_s")
+        if cfg.timeout_s <= 0:
+            raise ConfigError(f"{path} [run] timeout_s must be positive")
+    if "report_dir" in t:
+        cfg.report_dir = Path(_str(t["report_dir"], f"{path} [run] report_dir"))
+    if "strict_types" in t:
+        cfg.strict_types = _bool(t["strict_types"], f"{path} [run] strict_types")
+    if "no_waivers" in t:
+        cfg.no_waivers = _bool(t["no_waivers"], f"{path} [run] no_waivers")
+    if "target" in t:
+        cfg.target = _str(t["target"], f"{path} [run] target")
+    if cfg.steps != "all":
+        reg = registry if registry is not None else load_registry(find_root(path.resolve().parent))
+        _check_ids(cfg.steps, reg, f"{path} [run] steps")
+    return cfg
+
+
+def _toml_str(s: str) -> str:
+    return json.dumps(s, ensure_ascii=False)
+
+
+def save_config(path: Path, cfg: RunConfig) -> None:
+    """Write `cfg` as the [run] table of `path`, keeping every other table of the file ([hooks], ...)."""
+    steps = '"all"' if cfg.steps == "all" else "[" + ", ".join(_toml_str(s) for s in cfg.steps) + "]"
+    block = ("[run]\n"
+             f"version = {CONFIG_VERSION}\n"
+             f"steps = {steps}\n"
+             f"jobs = {cfg.jobs}\n"
+             f"timeout_s = {cfg.timeout_s}\n"
+             f"report_dir = {_toml_str(cfg.report_dir.as_posix())}\n"
+             f"strict_types = {'true' if cfg.strict_types else 'false'}\n"
+             f"no_waivers = {'true' if cfg.no_waivers else 'false'}\n"
+             f"target = {_toml_str(cfg.target)}\n")
+    kept: list[str] = []
+    if path.exists():
+        in_run = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            head = line.strip()
+            if head.startswith("[") and not head.startswith("[["):
+                in_run = head.split("#", 1)[0].strip() == "[run]"
+            elif head.startswith("[["):
+                in_run = False
+            if not in_run:
+                kept.append(line)
+    rest = "\n".join(kept).strip()
+    path.write_text(block + ("\n" + rest + "\n" if rest else ""), encoding="utf-8")
+
+
+# ------------------------------------------------------------------------------------- subprocesses
+
+def _python() -> str:
+    return os.environ.get("CUSTODES_PYTHON") or sys.executable
+
+
+def _env(root: Path) -> dict[str, str]:
+    env = dict(os.environ)
+    for v in THREAD_VARS:
+        env[v] = "1"
+    env["CUSTODES_PYTHON"] = _python()
+    env["CUSTODES_ROOT"] = str(root)
+    env["PYTHONUNBUFFERED"] = "1"
+    return env
+
+
+def _subst(argv: Sequence[str], values: Mapping[str, str], where: str) -> list[str]:
+    def one(m: re.Match[str]) -> str:
+        key = m.group(1)
+        if key not in values:
+            raise ConfigError(f"{where}: placeholder {{{key}}} has no value here")
+        return values[key]
+    return [_PLACEHOLDER.sub(one, a) for a in argv]
+
+
+def _probe_tool(tool: Tool, root: Path) -> ToolStatus:
+    try:
+        argv = _subst(tool.version_cmd, {"python": _python(), "root": str(root)}, f"[tool.{tool.id}] version_cmd")
+    except ConfigError as e:
+        return ToolStatus(False, None, str(e), tool.setup)
+    shown = " ".join(argv)
+    try:
+        r = subprocess.run(argv, cwd=root, env=_env(root), capture_output=True, text=True, errors="replace",
+                           timeout=PROBE_TIMEOUT_S, check=False)
+    except FileNotFoundError:
+        return ToolStatus(False, None, f"{tool.id} is not installed: {argv[0]} was not found", tool.setup)
+    except subprocess.TimeoutExpired:
+        return ToolStatus(False, None, f"`{shown}` did not answer within {PROBE_TIMEOUT_S} s", tool.setup)
+    except OSError as e:
+        return ToolStatus(False, None, f"`{shown}` could not run: {e}", tool.setup)
+    lines = [x.strip() for x in (r.stdout + "\n" + r.stderr).splitlines() if x.strip()]
+    if r.returncode != 0:
+        last = lines[-1] if lines else "no output"
+        return ToolStatus(False, None, f"`{shown}` exited {r.returncode}: {last[:200]}", tool.setup)
+    version = lines[0] if lines else ""
+    note = "found" if tool.pin in version else f"found {version!r}; the pin is {tool.pin!r} (G9 compares them)"
+    return ToolStatus(True, version, note, tool.setup)
+
+
+def _tool_status(reg: Registry, root: Path, ids: Sequence[str]) -> dict[str, ToolStatus]:
+    wanted = [reg.tools[i] for i in dict.fromkeys(ids) if i in reg.tools]
+    if not wanted:
+        return {}
+    def probe(t: Tool) -> ToolStatus:
+        return _probe_tool(t, root)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(wanted))) as ex:
+        found = list(ex.map(probe, wanted))
+    return {t.id: s for t, s in zip(wanted, found)}
+
+
+def tool_status(reg: Registry, root: Path) -> dict[str, ToolStatus]:
+    """Whether each [tool.*] of the registry answers its version command, with the reason and setup."""
+    return _tool_status(reg, root, list(reg.tools))
+
+
+def _kill(p: subprocess.Popen[str]) -> None:
+    if sys.platform != "win32":
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+            return
+        except (ProcessLookupError, PermissionError):
+            pass
+    try:
+        p.kill()
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------------------------------------- run
+
+@dataclass
+class _Exec:
+    exit_code: int | None
+    lines: list[str]
+    problem: str | None   # "cancelled", "timed out ...", "cannot start ..."
+
+
+@dataclass
+class _Ctx:
+    reg: Registry
+    cfg: RunConfig
+    root: Path
+    report_dir: Path
+    run_id: str
+    jobs: int
+    on_event: Callable[[Event], None] | None
+    cancel: threading.Event
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    gil_off_cache: dict[str, bool] = field(default_factory=dict[str, bool])
+
+    def emit(self, ev: Event) -> None:
+        if self.on_event is not None:
+            with self.lock:
+                self.on_event(ev)
+
+    def values(self, step: Step) -> dict[str, str]:
+        tgt = Path(self.cfg.target)
+        v = {"python": _python(), "root": str(self.root),
+             "target": str(tgt if tgt.is_absolute() else self.root / tgt)}
+        if step.is_tool_step:
+            v["result"] = str(self.report_dir / "results" / f"{step.id}.result.json")
+        return v
+
+    def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g9"]) -> _Exec:
+        log.write("$ " + " ".join(argv) + "\n")
+        try:
+            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root), stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
+                                 bufsize=1, start_new_session=sys.platform != "win32")
+        except OSError as e:
+            return _Exec(None, [], f"cannot start {argv[0]}: {e}")
+        lines: list[str] = []
+
+        def pump() -> None:
+            out = p.stdout
+            if out is None:
+                return
+            for raw in out:
+                line = raw.rstrip("\n")
+                lines.append(line)
+                log.write(line + "\n")
+                self.emit({"kind": kind, "step": step_id, "text": line})
+
+        reader = threading.Thread(target=pump, name=f"custodiet-{step_id}-out", daemon=True)
+        reader.start()
+        deadline = time.monotonic() + self.cfg.timeout_s
+        problem: str | None = None
+        rc: int | None = None
+        while True:
+            try:
+                rc = p.wait(timeout=0.2)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            if self.cancel.is_set():
+                problem = "cancelled while running"
+            elif time.monotonic() > deadline:
+                problem = f"timed out after {self.cfg.timeout_s} s"
+            if problem is not None:
+                _kill(p)
+                try:
+                    p.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    pass
+                rc = None
+                break
+        reader.join(timeout=10)
+        return _Exec(rc, lines, problem)
+
+    def gil_off(self, interpreter: str, result: Mapping[str, object]) -> bool:
+        v = result.get("gil_off")
+        if isinstance(v, bool):
+            return v
+        if interpreter != "venv":
+            return False
+        with self.lock:
+            if "venv" not in self.gil_off_cache:
+                try:
+                    r = subprocess.run([_python(), "-c", "import sys; print(int(not sys._is_gil_enabled()))"],
+                                       capture_output=True, text=True, timeout=PROBE_TIMEOUT_S, check=False)
+                    self.gil_off_cache["venv"] = r.returncode == 0 and r.stdout.strip() == "1"
+                except (OSError, subprocess.TimeoutExpired):
+                    self.gil_off_cache["venv"] = False
+            return self.gil_off_cache["venv"]
+
+
+def _status_of(ex: _Exec) -> tuple[Status, str]:
+    if ex.problem is not None:
+        return "ERROR", ex.problem
+    if ex.exit_code == 0:
+        return "PASS", ""
+    if ex.exit_code == 1:
+        return "FAIL", ""
+    return "ERROR", f"exit code {ex.exit_code}"
+
+
+def _last_line(lines: Sequence[str]) -> str:
+    for x in reversed(lines):
+        if x.strip():
+            return x.strip()[:300]
+    return "no output"
+
+
+def _g9_argv(ctx: _Ctx, cert: Path) -> list[str]:
+    g9 = ctx.reg.step(G9_STEP)
+    base = g9.command if g9 is not None else ["{python}", "gates/g9_scope.py", "--cert", "{cert}"]
+    argv = _subst(base, {"python": _python(), "root": str(ctx.root), "cert": str(cert)}, "steps.toml g9")
+    argv += ["--root", str(ctx.root)]
+    if ctx.cfg.no_waivers:
+        argv.append("--no-waivers")
+    return argv
+
+
+def _waivers_of(lines: Sequence[str]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    for line in lines:
+        m = _WAIVED.match(line)
+        if m:
+            out.append({k: m.group(k) for k in ("step", "rule", "item", "reason", "by", "expires")})
+    return out
+
+
+def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Path | None, list[dict[str, str]],
+                                                                               str | None]:
+    """Result JSON -> toolcert -> G9. Returns (toolcert path, waivers, failure reason or None)."""
+    try:
+        raw: object = json.loads(result_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return None, [], f"result JSON unreadable: {e}"
+    if not isinstance(raw, dict):
+        return None, [], "result JSON is not an object"
+    result = {str(k): v for k, v in cast(dict[object, object], raw).items()}
+    tool_id = str(result.get("tool"))
+    tool = ctx.reg.tools.get(tool_id)
+    if tool is None:
+        return None, [], f"result names tool {tool_id!r}, which has no [tool.*] pin in steps.toml"
+    cfg_raw = result.get("config")
+    config: dict[str, str] = {}
+    if isinstance(cfg_raw, dict):
+        config = {str(k): str(v) for k, v in cast(dict[object, object], cfg_raw).items()}
+    step_table: dict[str, object] = {"id": step.id, "scope": dict(step.scope) if step.scope is not None else {}}
+    gil_off = ctx.gil_off(step.interpreter, result)
+    cert_path = ctx.report_dir / "toolcerts" / f"{step.id}.toolcert.json"
+    now = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+
+    def write(waivers: list[dict[str, str]]) -> None:
+        cert = toolcert.build(step_table, result, interpreter=step.interpreter, gil_off=gil_off,
+                              waivers=waivers, pin=tool.pin, run_id=ctx.run_id, time=now,
+                              config=config, log_head=_log_head(ctx.root))
+        toolcert.write(cert_path, cert)
+
+    try:
+        write([])
+        applied = _apply_overrides(ctx, step, cert_path, log)
+        if applied:
+            write(applied)
+    except (toolcert.ToolcertError, ValueError, OSError) as e:
+        return None, [], f"cannot build the tool certificate: {e}"
+    ex = ctx.exec(step.id, _g9_argv(ctx, cert_path), log, "g9")
+    waivers = _waivers_of(ex.lines)
+    if ex.problem is not None or ex.exit_code != 0:
+        fails = [x for x in ex.lines if x.startswith("FAIL") or x.startswith("ERROR")]
+        why = ex.problem or (fails[0] if fails else _last_line(ex.lines))
+        return cert_path, waivers, f"G9 refused the tool certificate: {why}"
+    return cert_path, waivers, None
+
+
+def _log_head(root: Path) -> str | None:
+    from . import overrides
+    with _LOG_LOCK:
+        return overrides.log_head(root)
+
+
+def _apply_overrides(ctx: _Ctx, step: Step, cert_path: Path, log: IO[str]) -> list[dict[str, str]]:
+    """If overrides.toml has entries for this step: ask G9 which violations they cover, log an `applied`
+    line for each (running the user's hooks) and return the waivers for the certificate."""
+    from . import overrides
+    entries, _ = overrides.load(ctx.root / "overrides.toml")
+    mine = {o.key(): o for o in entries if o.step == step.id}
+    if not mine:
+        return []
+    argv = [a for a in _g9_argv(ctx, cert_path) if a != "--no-waivers"]
+    log.write("(probe: which overrides cover this certificate)\n")
+    probe = ctx.exec(step.id, argv, log, "line")
+    out: list[dict[str, str]] = []
+    for w in _waivers_of(probe.lines):
+        o = mine.get((w["step"], w["rule"], w["item"]))
+        if o is None:
+            continue
+        with _LOG_LOCK:
+            overrides.append_event(ctx.root, "applied", o, run_id=ctx.run_id)
+        out.append({"step": o.step, "rule": o.rule, "item": o.item, "reason": o.reason,
+                    "expires": o.expires.isoformat(), "bound_to": o.bound_to})
+    return out
+
+
+def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
+    if ctx.cancel.is_set():
+        return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
+    t0 = time.monotonic()
+    ctx.emit({"kind": "start", "step": step.id, "text": step.title})
+    argv = _subst(step.command, ctx.values(step), f"steps.toml step {step.id!r}")
+    if step.strict and not ctx.cfg.strict_types:
+        argv.append("--no-strict")
+    result_path = Path(ctx.values(step)["result"]) if step.is_tool_step else None
+    log_path = ctx.report_dir / "logs" / f"{step.id}.log"
+    with open(log_path, "w", encoding="utf-8") as log:
+        ex = ctx.exec(step.id, argv, log, "line")
+        status, why = _status_of(ex)
+        summary = why or _last_line(ex.lines)
+        cert: Path | None = None
+        waivers: list[dict[str, str]] = []
+        if result_path is not None and ex.problem is None:
+            if not result_path.is_file():
+                if status == "PASS":
+                    status = "FAIL"
+                summary = f"the step wrote no result JSON ({summary})"
+            else:
+                cert, waivers, refused = _certify(ctx, step, result_path, log)
+                if refused is not None:
+                    if status == "PASS":
+                        status = "FAIL"
+                    summary = refused if status == "FAIL" and ex.exit_code == 0 else f"{summary}; {refused}"
+                elif waivers and status == "PASS":
+                    status = "WAIVED"
+                    summary = f"{summary}; {len(waivers)} G9 violation(s) waived, not passed"
+    elapsed = time.monotonic() - t0
+    ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
+    return StepOutcome(step.id, status, round(elapsed, 3), ex.exit_code, summary, cert, waivers)
+
+
+def _run_g9_step(ctx: _Ctx, step: Step) -> StepOutcome:
+    """The registry's g9 step: G9 over every tool certificate this run wrote; SKIP when there is none."""
+    certs = sorted((ctx.report_dir / "toolcerts").glob("*.toolcert.json"))
+    if ctx.cancel.is_set():
+        return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
+    if not certs:
+        summary = "no tool run certificates in this run (select a tool step); not tested, not passed"
+        ctx.emit({"kind": "end", "step": step.id, "status": "SKIP", "text": summary, "elapsed_s": 0.0})
+        return StepOutcome(step.id, "SKIP", 0.0, None, summary, None, [])
+    t0 = time.monotonic()
+    ctx.emit({"kind": "start", "step": step.id, "text": step.title})
+    bad: list[str] = []
+    waivers: list[dict[str, str]] = []
+    code: int | None = 0
+    with open(ctx.report_dir / "logs" / f"{step.id}.log", "w", encoding="utf-8") as log:
+        for c in certs:
+            ex = ctx.exec(step.id, _g9_argv(ctx, c), log, "g9")
+            waivers += _waivers_of(ex.lines)
+            if ex.problem is not None or ex.exit_code != 0:
+                bad.append(c.name)
+                code = ex.exit_code if ex.problem is None else None
+    status: Status = "FAIL" if bad else ("WAIVED" if waivers else "PASS")
+    summary = (f"G9 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
+               else f"G9 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else ""))
+    elapsed = time.monotonic() - t0
+    ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
+    return StepOutcome(step.id, status, round(elapsed, 3), code, summary, None, waivers)
+
+
+def _prepare_report_dir(d: Path) -> None:
+    for sub, pat in (("results", "*.result.json"), ("toolcerts", "*.toolcert.json"), ("logs", "*.log")):
+        (d / sub).mkdir(parents=True, exist_ok=True)
+        for old in (d / sub).glob(pat):
+            old.unlink()
+
+
+def _run_wave(ctx: _Ctx, wave: Sequence[Step], outcomes: dict[str, StepOutcome]) -> None:
+    if not wave:
+        return
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ctx.jobs, thread_name_prefix="custodiet-step") as ex:
+        futs = {ex.submit(_run_step, ctx, s): s for s in wave}
+        for f in concurrent.futures.as_completed(futs):
+            s = futs[f]
+            try:
+                outcomes[s.id] = f.result()
+            except (RunnerError, OSError) as e:
+                outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"runner error: {e}", None, [])
+                ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
+
+
+def run(reg: Registry, cfg: RunConfig, root: Path, *,
+        on_event: Callable[[Event], None] | None = None,
+        cancel: threading.Event | None = None) -> RunReport:
+    """Run the selected steps and write report.md and report.json. Raises ConfigError for a bad selection."""
+    root = root.resolve()
+    selected = [s.id for s in reg.steps] if cfg.steps == "all" else list(dict.fromkeys(cfg.steps))
+    _check_ids(selected, reg, "step selection")
+    if not selected:
+        raise ConfigError("step selection is empty")
+    if cfg.no_waivers and not cfg.strict_types:
+        raise ConfigError("--no-waivers (a release run) requires strict type checking; drop --no-strict")
+    if cfg.timeout_s <= 0:
+        raise ConfigError("timeout_s must be positive")
+    report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
+    _prepare_report_dir(report_dir)
+    ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
+               jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
+               cancel=cancel if cancel is not None else threading.Event())
+    started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    steps = [s for s in reg.steps if s.id in selected]
+    status = _tool_status(reg, root, [n for s in steps for n in s.needs])
+    outcomes: dict[str, StepOutcome] = {}
+    runnable: list[Step] = []
+    for s in steps:
+        missing = [n for n in s.needs if not status[n].available]
+        if missing:
+            why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
+            outcomes[s.id] = StepOutcome(s.id, "SKIP", 0.0, None, why, None, [])
+            ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": why, "elapsed_s": 0.0})
+        else:
+            runnable.append(s)
+    # execution order: run_first steps (G8) to completion, then the rest in file order; g9 last
+    rest = [s for s in runnable if s.id != G9_STEP]
+    for wave in ([s for s in rest if s.run_first], [s for s in rest if not s.run_first]):
+        _run_wave(ctx, wave, outcomes)
+    g9 = next((s for s in runnable if s.id == G9_STEP), None)
+    if g9 is not None:
+        outcomes[g9.id] = _run_g9_step(ctx, g9)
+    ordered = [outcomes[s.id] for s in steps]
+    return _write_reports(ctx, ordered, started)
+
+
+# -------------------------------------------------------------------------------------------- reports
+
+def _exit_code(outcomes: Sequence[StepOutcome]) -> int:
+    if any(o.status in ("FAIL", "ERROR") for o in outcomes):
+        return 1
+    if any(o.status == "SKIP" for o in outcomes):
+        return 3
+    return 0
+
+
+def _bottom_line(outcomes: Sequence[StepOutcome], code: int) -> str:
+    n = len(outcomes)
+    bad = [o.step for o in outcomes if o.status in ("FAIL", "ERROR")]
+    skipped = [o.step for o in outcomes if o.status == "SKIP"]
+    waived = [o.step for o in outcomes if o.status == "WAIVED"]
+    extra = f"; {len(waived)} step(s) passed only with waivers ({', '.join(waived)})" if waived else ""
+    if code == 1:
+        return f"FAIL: {len(bad)} of {n} step(s) failed ({', '.join(bad)})" + \
+            (f"; {len(skipped)} skipped ({', '.join(skipped)})" if skipped else "") + extra
+    if code == 3:
+        return (f"PASSED WITH SKIPS: {n - len(skipped)} of {n} step(s) passed, {len(skipped)} skipped "
+                f"({', '.join(skipped)}); a skipped step is not a passed step") + extra
+    return f"PASS: all {n} step(s) passed" + extra
+
+
+def _typing_line(strict: bool) -> str:
+    if strict:
+        return "Typing mode: strict (mypy and Pyright in strict mode, the release standard)."
+    return ("Typing mode: DEFAULT. mypy and Pyright ran in their default modes, which is weaker than the "
+            "release standard (strict). A release run (--no-waivers) requires strict.")
+
+
+def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
+    code = _exit_code(outcomes)
+    bottom = _bottom_line(outcomes, code)
+    waivers = [w for o in outcomes for w in o.waivers]
+    gates_tested = any(o.step == G8_STEP for o in outcomes)
+    notes: list[str] = []
+    if not gates_tested:
+        notes.append("G8 was not selected: the gates themselves were not tested in this run, so no gate "
+                     "result here is backed by a test of that gate.")
+    elif next(o for o in outcomes if o.step == G8_STEP).status != "PASS":
+        notes.append("G8 did not pass: no other gate result of this run can be trusted.")
+    if ctx.cancel.is_set():
+        notes.append("The run was cancelled; steps that did not finish are ERROR or SKIP.")
+    titles = {s.id: s for s in ctx.reg.steps}
+    finished = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    rd = ctx.report_dir
+    md_path, json_path = rd / "report.md", rd / "report.json"
+
+    def rel(p: Path | None) -> str | None:
+        if p is None:
+            return None
+        try:
+            return p.relative_to(rd).as_posix()
+        except ValueError:
+            return str(p)
+
+    doc: dict[str, object] = {
+        "schema": REPORT_SCHEMA, "run_id": ctx.run_id, "started": started, "finished": finished,
+        "root": str(ctx.root), "exit_code": code, "bottom_line": bottom,
+        "typing_mode": "strict" if ctx.cfg.strict_types else "default", "strict_types": ctx.cfg.strict_types,
+        "no_waivers": ctx.cfg.no_waivers, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
+        "config": {"steps": ctx.cfg.steps, "jobs": ctx.jobs, "timeout_s": ctx.cfg.timeout_s,
+                   "target": ctx.cfg.target, "report_dir": str(rd)},
+        "steps": [{"step": o.step, "title": titles[o.step].title, "group": titles[o.step].group,
+                   "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
+                   "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers}
+                  for o in outcomes],
+    }
+    json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    md = ["# custodiet run report", "",
+          f"**Bottom line: {bottom}** (exit {code})", ""]
+    if waivers:
+        md.append(f"**Waivers: {len(waivers)} G9 violation(s) WAIVED, not passed"
+                  + (" (and refused: --no-waivers)" if ctx.cfg.no_waivers else "") + ":**")
+        md += [f"- WAIVED [{w['step']}] {w['rule']} {w['item']}: reason: {w.get('reason', 'no reason given')}; "
+               f"expires {w.get('expires', '?')}" for w in waivers]
+    else:
+        md.append("Waivers: none.")
+    md += ["", _typing_line(ctx.cfg.strict_types), ""]
+    md += [f"Note: {n}" for n in notes]
+    md += ["", f"Run {ctx.run_id}, {started} to {finished}, checkout {ctx.root}, jobs {ctx.jobs}.", "",
+           "| Step | Group | Status | Time (s) | Exit | Summary |", "| --- | --- | --- | --- | --- | --- |"]
+    for o in outcomes:
+        summ = o.summary.replace("|", "/").replace("\n", " ")
+        md.append(f"| {o.step} | {titles[o.step].group} | {o.status} | {o.elapsed_s:.1f} | "
+                  f"{'' if o.exit_code is None else o.exit_code} | {summ} |")
+    certs = [o for o in outcomes if o.toolcert is not None]
+    if certs:
+        md += ["", "Tool run certificates (custodes.toolcert/1), each checked by G9:", ""]
+        md += [f"- {o.step}: {rel(o.toolcert)}" for o in certs]
+    md += ["", "Logs: logs/<step>.log. Machine-readable: report.json (schema custodes.runreport/1).", ""]
+    md_path.write_text("\n".join(md), encoding="utf-8")
+    ctx.emit({"kind": "done", "text": bottom})
+    return RunReport(outcomes=outcomes, exit_code=code, report_md=md_path, report_json=json_path,
+                     strict_types=ctx.cfg.strict_types, waivers=waivers)
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+
+def _print_event(ev: Event) -> None:
+    kind = ev.get("kind")
+    step = ev.get("step", "")
+    if kind == "start":
+        print(f"START   {step}: {ev.get('text', '')}", flush=True)
+    elif kind == "end":
+        print(f"{ev.get('status', ''):7} {step} ({ev.get('elapsed_s', 0.0):.1f} s): {ev.get('text', '')}", flush=True)
+    elif kind == "g9":
+        print(f"  [{step}] {ev.get('text', '')}", flush=True)
+    elif kind == "done":
+        print(f"\n{ev.get('text', '')}", flush=True)
+
+
+def _list(reg: Registry, root: Path) -> int:
+    status = tool_status(reg, root)
+    for s in reg.steps:
+        missing = [n for n in s.needs if not status[n].available]
+        state = "ready" if not missing else "SKIP: " + "; ".join(
+            f"{n}: {status[n].reason} (set up: {status[n].setup})" for n in missing)
+        print(f"{s.id:22} {s.group:20} ~{s.est_s:>5} s  {state}")
+    total = sum(s.est_s for s in reg.steps)
+    print(f"{len(reg.steps)} steps, about {total} s in total if run one at a time")
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="custodiet run", description="Run the steps of steps.toml and write a "
+                                 "report. Exit: 0 all passed, 1 a step failed, 2 setup or config error, "
+                                 "3 passed but something was skipped.")
+    ap.add_argument("--ci", action="store_true", help="non-interactive mode for CI (plain progress lines)")
+    ap.add_argument("--config", help="a custodiet.toml with a [run] table (default: the checkout's, if any)")
+    ap.add_argument("--steps", help="comma-separated step ids, or `all`")
+    ap.add_argument("--jobs", type=int, help=f"steps at once (at most {MAX_JOBS})")
+    ap.add_argument("--no-strict", action="store_true", help="type checkers in default mode (weaker)")
+    ap.add_argument("--no-waivers", action="store_true", help="a waived G9 violation fails (release runs)")
+    ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
+    ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
+    ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
+    a = ap.parse_args(argv)
+    try:
+        root = find_root(Path(a.root) if a.root else None)
+        reg = load_registry(root)
+        if a.list:
+            return _list(reg, root)
+        if a.config:
+            cfg = load_config(Path(a.config), reg)
+        else:
+            default = root / "custodiet.toml"
+            has_run = default.is_file() and "run" in _load_toml(default)
+            cfg = load_config(default, reg) if has_run else RunConfig()
+        if a.steps:
+            ids = [x.strip() for x in str(a.steps).split(",") if x.strip()]
+            cfg.steps = "all" if ids == ["all"] else ids
+        if a.jobs is not None:
+            if a.jobs < 1:
+                raise ConfigError("--jobs must be at least 1")
+            if a.jobs > MAX_JOBS:
+                print(f"--jobs {a.jobs} capped at {MAX_JOBS}", file=sys.stderr)
+            cfg.jobs = min(int(a.jobs), MAX_JOBS)
+        if a.no_strict:
+            cfg.strict_types = False
+        if a.no_waivers:
+            cfg.no_waivers = True
+        if a.report_dir:
+            cfg.report_dir = Path(a.report_dir).resolve()
+        rep = run(reg, cfg, root, on_event=_print_event)
+    except RunnerError as e:
+        print(f"custodiet run: {e}", file=sys.stderr)
+        return 2
+    for o in rep.outcomes:
+        if o.status in ("FAIL", "ERROR"):
+            print(f"\n--- {o.step}: {o.status}, last lines (full log: logs/{o.step}.log)")
+            log = rep.report_md.parent / "logs" / f"{o.step}.log"
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.is_file() else []
+            print("\n".join(tail))
+    if rep.waivers:
+        print(f"\nWAIVED: {len(rep.waivers)} G9 violation(s) waived, not passed (listed at the top of the report)")
+    print(f"\nreport: {rep.report_md}\n        {rep.report_json}\nexit {rep.exit_code}")
+    return rep.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,2 @@
+fail
+scope_missing src/posdef.py: declared in scope but not processed (narrowed scope)

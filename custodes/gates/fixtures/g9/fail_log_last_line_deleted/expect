@@ -1,0 +1,3 @@
+fail
+is not in the log (lines removed after the run)
+has no `applied` line for run run-fixture-0001

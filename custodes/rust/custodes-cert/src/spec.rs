@@ -49,8 +49,13 @@ fn keys(data: &Map<String, Value>, required: &[&str], optional: &[&str]) -> Resu
 }
 
 /// A matrix of `dec` scalars. `rows`/`cols` pin the shape when given. Never ragged.
-fn mat<T>(data: &Map<String, Value>, k: &str, dec: fn(&Value) -> Result<T, SchemaError>, rows: Option<usize>,
-          cols: Option<usize>) -> Result<Vec<Vec<T>>, SchemaError> {
+fn mat<T>(
+    data: &Map<String, Value>,
+    k: &str,
+    dec: fn(&Value) -> Result<T, SchemaError>,
+    rows: Option<usize>,
+    cols: Option<usize>,
+) -> Result<Vec<Vec<T>>, SchemaError> {
     let Some(rs) = data[k].as_array() else { return err(format!("{k}: matrix must be a list of rows")) };
     if let Some(r) = rows {
         if rs.len() != r {
@@ -69,14 +74,20 @@ fn mat<T>(data: &Map<String, Value>, k: &str, dec: fn(&Value) -> Result<T, Schem
                 return err(format!("{k}: expected {c} columns, got {}", row.len()));
             }
         }
-        out.push(row.iter().map(|x| dec(x).map_err(|e| SchemaError(format!("{k}: {}", e.0)))).collect::<Result<_, _>>()?);
+        out.push(
+            row.iter().map(|x| dec(x).map_err(|e| SchemaError(format!("{k}: {}", e.0)))).collect::<Result<_, _>>()?,
+        );
     }
     Ok(out)
 }
 
 /// A square, nonempty matrix (of side `n` when given).
-fn sq<T>(data: &Map<String, Value>, k: &str, dec: fn(&Value) -> Result<T, SchemaError>, n: Option<usize>)
-         -> Result<Vec<Vec<T>>, SchemaError> {
+fn sq<T>(
+    data: &Map<String, Value>,
+    k: &str,
+    dec: fn(&Value) -> Result<T, SchemaError>,
+    n: Option<usize>,
+) -> Result<Vec<Vec<T>>, SchemaError> {
     let m = mat(data, k, dec, n, n)?;
     if m.is_empty() {
         return err(format!("{k}: empty matrix"));
@@ -87,8 +98,12 @@ fn sq<T>(data: &Map<String, Value>, k: &str, dec: fn(&Value) -> Result<T, Schema
     Ok(m)
 }
 
-fn vec_of<T>(data: &Map<String, Value>, k: &str, dec: fn(&Value) -> Result<T, SchemaError>, n: usize)
-             -> Result<Vec<T>, SchemaError> {
+fn vec_of<T>(
+    data: &Map<String, Value>,
+    k: &str,
+    dec: fn(&Value) -> Result<T, SchemaError>,
+    n: usize,
+) -> Result<Vec<T>, SchemaError> {
     let Some(v) = data[k].as_array() else { return err(format!("{k}: vector must be a list")) };
     if v.len() != n {
         return err(format!("{k}: expected length {n}, got {}", v.len()));
@@ -101,7 +116,12 @@ fn nat(data: &Map<String, Value>, k: &str) -> Result<usize, SchemaError> {
 }
 
 /// `L` unit lower triangular: ones on the diagonal, zeros above it.
-fn unit_lower<T>(k: &str, m: &[Vec<T>], is_zero: impl Fn(&T) -> bool, is_one: impl Fn(&T) -> bool) -> Result<(), SchemaError> {
+fn unit_lower<T>(
+    k: &str,
+    m: &[Vec<T>],
+    is_zero: impl Fn(&T) -> bool,
+    is_one: impl Fn(&T) -> bool,
+) -> Result<(), SchemaError> {
     for (i, r) in m.iter().enumerate() {
         if !is_one(&r[i]) {
             return err(format!("{k}[{i}][{i}] must be 1 ({k} is unit lower triangular)"));
@@ -172,7 +192,8 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
                 };
                 for p in sw {
                     let ok = p.as_array().is_some_and(|p| {
-                        p.len() == 2 && matches!((p[0].as_u64(), p[1].as_u64()), (Some(i), Some(j)) if i < j && (j as usize) < n)
+                        p.len() == 2
+                            && matches!((p[0].as_u64(), p[1].as_u64()), (Some(i), Some(j)) if i < j && (j as usize) < n)
                     });
                     if !ok {
                         return err(format!("bad swap {p}: need [i, j] with 0 <= i < j < n"));
@@ -223,10 +244,14 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
         }
         "Fin.monoid" => {
             keys(data, &["T", "e"], &[])?;
-            let Some(t) = data["T"].as_array().filter(|t| !t.is_empty()) else { return err("T must be a non-empty table") };
+            let Some(t) = data["T"].as_array().filter(|t| !t.is_empty()) else {
+                return err("T must be a non-empty table");
+            };
             let n = t.len();
             for row in t {
-                let ok = row.as_array().is_some_and(|r| r.len() == n && r.iter().all(|v| v.as_u64().is_some_and(|v| (v as usize) < n)));
+                let ok = row
+                    .as_array()
+                    .is_some_and(|r| r.len() == n && r.iter().all(|v| v.as_u64().is_some_and(|v| (v as usize) < n)));
                 if !ok {
                     return err("T must be an n x n table of integers in [0, n)");
                 }

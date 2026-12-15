@@ -1,0 +1,3 @@
+{"id": "cadabra_cl3_epsilon_symmetric", "claim": "cl3_clifford_relation", "count": 1,
+ "replace": ["AntiSymmetric", "Symmetric"],
+ "describe": "wrong index symmetry: eps_abc declared symmetric instead of antisymmetric"}

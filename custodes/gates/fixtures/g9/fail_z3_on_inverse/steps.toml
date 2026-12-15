@@ -1,0 +1,18 @@
+schema = "custodes.steps/1"
+
+[tool.z3]
+pin = "4.15.4.0"
+
+[[step]]
+id = "z3_certs"
+group = "Independent systems"
+title = "fixture"
+command = ["{python}", "tools/independent/z3.py", "--result", "{result}"]
+needs = ["python", "z3"]
+est_s = 1
+interpreter = "venv"
+
+[step.scope]
+paths = ["src/*.py"]
+exclude = ["src/skip_*.py"]
+families = ["unique_solve", "inverse"]

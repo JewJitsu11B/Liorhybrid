@@ -1,6 +1,6 @@
 //! Read data literals (nerves, paths, SU(n) tables) from the custodes Lean sources, so that Rust
 //! computes from exactly what the kernel checked rather than from a retyped copy.
-use custodes_core::{Cochain, Mat, Nerve, Step, SU, QI};
+use custodes_core::{Cochain, Mat, Nerve, Step, QI, SU};
 use regex::Regex;
 use std::collections::HashMap;
 use std::path::Path;
@@ -15,7 +15,8 @@ const LIE: &str = "lean/Custodes/Algebra/NonAbelianLieExamples.lean";
 /// The 3×3 torus nerve (`torus`).
 pub fn torus(root: &Path) -> Result<Nerve, String> {
     let ex = read(root, EX)?;
-    let m = Regex::new(r"def torus : Nerve 9 := ⟨\[(.*?)\], \[(.*?)\]⟩").unwrap().captures(&ex).ok_or("torus not found")?;
+    let m =
+        Regex::new(r"def torus : Nerve 9 := ⟨\[(.*?)\], \[(.*?)\]⟩").unwrap().captures(&ex).ok_or("torus not found")?;
     let pair = Regex::new(r"\((\d+), (\d+)\)").unwrap();
     let tri = Regex::new(r"\((\d+), (\d+), (\d+)\)").unwrap();
     let n = |s: &str| s.parse::<usize>().unwrap();
@@ -48,7 +49,9 @@ pub fn su_table(root: &Path, name: &str, n: usize) -> Result<Cochain<SU>, String
     for c in entry.captures_iter(&body[1]) {
         let rows = c[3]
             .split(';')
-            .map(|row| qi.captures_iter(row).map(|z| Ok(QI::new(rat(&z[1])?, rat(&z[2])?))).collect::<Result<Vec<_>, String>>())
+            .map(|row| {
+                qi.captures_iter(row).map(|z| Ok(QI::new(rat(&z[1])?, rat(&z[2])?))).collect::<Result<Vec<_>, String>>()
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let m = Mat::from_rows(rows).map_err(|e| format!("{name} entry: {e:?}"))?;
         let g = SU::new(m).map_err(|_| format!("{name}({}, {}) is not in SU({n})", &c[1], &c[2]))?;

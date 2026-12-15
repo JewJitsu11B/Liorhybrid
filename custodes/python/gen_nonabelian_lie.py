@@ -12,29 +12,73 @@ Usage: python3 gen_nonabelian_lie.py > ../lean/Custodes/Algebra/NonAbelianLieExa
 """
 from __future__ import annotations
 
-import sympy as sp
+import importlib
+from typing import Any, TypedDict, cast
 
-from gen_nonabelian import TORUS_E, TORUS_T, LOOP_X, LOOP_Y
+# sympy ships neither inline types (py.typed) nor stubs, so its objects are Any at this boundary.
+sp: Any = importlib.import_module("sympy")
+Mat = Any            # a sympy Matrix (or sympy scalar): untyped library object
+
+Edge = tuple[int, int]
+Tri = tuple[int, int, int]
+Loop = list[tuple[int, bool]]
+Table = dict[Edge, Mat]
+
+
+def _int_tuples(v: object, k: int) -> list[tuple[int, ...]]:
+    """`v` checked to be a list of k-tuples of ints (bools allowed, they are ints)."""
+    assert isinstance(v, list)
+    out: list[tuple[int, ...]] = []
+    for t in cast(list[object], v):
+        assert isinstance(t, tuple) and len(cast(tuple[object, ...], t)) == k
+        items = cast(tuple[object, ...], t)
+        assert all(isinstance(x, int) for x in items)
+        out.append(tuple(x for x in items if isinstance(x, int)))
+    return out
+
+
+def _edges(v: object) -> list[Edge]:
+    return [(a, b) for a, b in _int_tuples(v, 2)]
+
+
+def _tris(v: object) -> list[Tri]:
+    return [(a, b, c) for a, b, c in _int_tuples(v, 3)]
+
+
+def _loop(v: object) -> Loop:
+    return [(a, bool(f)) for a, f in _int_tuples(v, 2)]
+
+
+# The torus nerve and its loops are shared with gen_nonabelian.py. That sibling script lives on a
+# .pth path that mypy treats as an untyped installed package, so it is imported dynamically and its
+# data checked for shape here.
+_nonabelian = importlib.import_module("gen_nonabelian")
+TORUS_E = _edges(_nonabelian.TORUS_E)
+TORUS_T = _tris(_nonabelian.TORUS_T)
+LOOP_X = _loop(_nonabelian.LOOP_X)
+LOOP_Y = _loop(_nonabelian.LOOP_Y)
 
 I = sp.I
-LOOP_XY = [(4, True), (8, True), (0, False)]        # (0,0) → (1,1) → (2,2) → (0,0)
-LOOP_C = [(1, True), (2, True), (0, False)]
-CIRCLE_E = [(0, 1), (1, 2), (0, 2)]
+LOOP_XY: Loop = [(4, True), (8, True), (0, False)]  # (0,0) → (1,1) → (2,2) → (0,0)
+LOOP_C: Loop = [(1, True), (2, True), (0, False)]
+CIRCLE_E: list[Edge] = [(0, 1), (1, 2), (0, 2)]
 
 
-def dag(M):
+def dag(M: Mat) -> Mat:
     return M.H
 
 
-def is_su(M):
+def is_su(M: Mat) -> bool:
     n = M.shape[0]
-    return sp.simplify(M * dag(M) - sp.eye(n)) == sp.zeros(n) and sp.simplify(M.det() - 1) == 0
+    return bool(sp.simplify(M * dag(M) - sp.eye(n)) == sp.zeros(n) and sp.simplify(M.det() - 1) == 0)
 
 
-def flat_torus(a, b, n):
+def flat_torus(a: Mat, b: Mat, n: int) -> Table:
     assert sp.simplify(a * b - b * a) == sp.zeros(n)
-    pw = lambda M, k: sp.eye(n) if k == 0 else (M if k == 1 else dag(M))
-    g = {}
+
+    def pw(M: Mat, k: int) -> Mat:
+        return sp.eye(n) if k == 0 else (M if k == 1 else dag(M))
+    g: Table = {}
     for u, w in TORUS_E:
         xu, yu, xw, yw = u // 3, u % 3, w // 3, w % 3
         for dx, dy in [(1, 0), (0, 1), (1, 1), (-1, 0), (0, -1), (-1, -1)]:
@@ -46,7 +90,7 @@ def flat_torus(a, b, n):
     return g
 
 
-def hol(g, a, path, n):
+def hol(g: Table, a: int, path: Loop, n: int) -> Mat:
     out = sp.eye(n)
     for b, f in path:
         out = out * (g[(a, b)] if f else dag(g[(b, a)]))
@@ -54,59 +98,67 @@ def hol(g, a, path, n):
     return sp.simplify(out)
 
 
-def quat(a, b, c, d):
+def quat(a: Mat, b: Mat, c: Mat, d: Mat) -> Mat:
     return sp.Matrix([[a + b * I, c + d * I], [-c + d * I, a - b * I]])
 
 
-z = sp.Rational(3, 5) + sp.Rational(4, 5) * I
-w = sp.Rational(5, 13) + sp.Rational(12, 13) * I
-R = sp.Matrix([[sp.Rational(2, 3), -sp.Rational(2, 3), sp.Rational(1, 3)],
-               [sp.Rational(2, 3), sp.Rational(1, 3), -sp.Rational(2, 3)],
-               [sp.Rational(1, 3), sp.Rational(2, 3), sp.Rational(2, 3)]])
-GROUPS = {
-    "su2": dict(n=2, D=sp.diag(z, sp.conjugate(z)), P=sp.Matrix([[0, 1], [-1, 0]]),
+class Group(TypedDict):
+    n: int
+    D: Mat
+    P: Mat
+    circ: Mat
+    hs: list[Mat]
+
+
+z: Mat = sp.Rational(3, 5) + sp.Rational(4, 5) * I
+w: Mat = sp.Rational(5, 13) + sp.Rational(12, 13) * I
+R: Mat = sp.Matrix([[sp.Rational(2, 3), -sp.Rational(2, 3), sp.Rational(1, 3)],
+                    [sp.Rational(2, 3), sp.Rational(1, 3), -sp.Rational(2, 3)],
+                    [sp.Rational(1, 3), sp.Rational(2, 3), sp.Rational(2, 3)]])
+GROUPS: dict[str, Group] = {
+    "su2": Group(n=2, D=sp.diag(z, sp.conjugate(z)), P=sp.Matrix([[0, 1], [-1, 0]]),
                 circ=quat(*[sp.Rational(1, 2)] * 4),
                 hs=[quat(sp.Rational(3, 5), sp.Rational(4, 5), 0, 0), quat(0, sp.Rational(3, 5), 0, sp.Rational(4, 5)),
                     quat(sp.Rational(2, 3), sp.Rational(1, 3), sp.Rational(2, 3), 0), quat(*[sp.Rational(1, 2)] * 4)]),
-    "su3": dict(n=3, D=sp.diag(z, w, sp.conjugate(z * w)), P=sp.Matrix([[0, 0, 1], [1, 0, 0], [0, 1, 0]]),
+    "su3": Group(n=3, D=sp.diag(z, w, sp.conjugate(z * w)), P=sp.Matrix([[0, 0, 1], [1, 0, 0], [0, 1, 0]]),
                 circ=R,
                 hs=[R, sp.diag(z, w, sp.conjugate(z * w)), R * sp.diag(w, sp.conjugate(z), sp.conjugate(w) * z),
                     sp.diag(I, -I, 1) * R.T]),
 }
 
 
-def build(G):
+def build(G: Group) -> tuple[Table, Table, Table, list[Mat], Table, Mat, Mat]:
     n, D, P = G["n"], G["D"], G["P"]
     Dp = sp.simplify(P * D * dag(P))
-    for M in (D, P, Dp, G["circ"], *G["hs"]):
-        assert is_su(M), M
+    for m in (D, P, Dp, G["circ"], *G["hs"]):
+        assert is_su(m), m
     g1, g2 = flat_torus(D, D, n), flat_torus(D, Dp, n)
     hv = [G["hs"][(3 * v + 1) % len(G["hs"])] * (G["hs"][v % len(G["hs"])]) for v in range(9)]
-    for M in hv:
-        assert is_su(M)
-    g3 = {(u, w_): sp.simplify(hv[u] * dag(hv[w_])) for u, w_ in TORUS_E}
+    for m in hv:
+        assert is_su(m)
+    g3: Table = {(u, w_): sp.simplify(hv[u] * dag(hv[w_])) for u, w_ in TORUS_E}
     t1, t2 = hol(g1, 0, LOOP_XY, n).trace(), hol(g2, 0, LOOP_XY, n).trace()
     assert sp.simplify(t1 - t2) != 0
     # per-loop conjugacy: x by 1, y by P
     assert hol(g1, 0, LOOP_X, n) == hol(g2, 0, LOOP_X, n)
     assert sp.simplify(P * hol(g1, 0, LOOP_Y, n) - hol(g2, 0, LOOP_Y, n) * P) == sp.zeros(n)
-    gc = {(0, 1): G["circ"], (1, 2): sp.eye(n), (0, 2): sp.eye(n)}
+    gc: Table = {(0, 1): G["circ"], (1, 2): sp.eye(n), (0, 2): sp.eye(n)}
     assert hol(gc, 0, LOOP_C, n) != sp.eye(n)
     return g1, g2, g3, hv, gc, sp.simplify(t1), sp.simplify(t2)
 
 
-def qi(x):
+def qi(x: Mat) -> str:
     x = sp.expand(x)
     re, im = sp.re(x), sp.im(x)
     return f"⟨{sp.Rational(re)}, {sp.Rational(im)}⟩"
 
 
-def mat(M):
+def mat(M: Mat) -> str:
     n = M.shape[0]
     return "!![" + "; ".join(", ".join(qi(M[i, j]) for j in range(n)) for i in range(n)) + "]"
 
 
-def table(name, n, g):
+def table(name: str, n: int, g: Table) -> str:
     body = ",\n    ".join(f"(({u}, {w_}), {mat(M)})" for (u, w_), M in sorted(g.items()))
     return (f"def {name}_tbl : List ((Fin {len_v(name)} × Fin {len_v(name)}) × Matrix (Fin {n}) (Fin {n}) QI) :=\n"
             f"  [{body}]\n\n"
@@ -114,11 +166,11 @@ def table(name, n, g):
             f"  ({name}_tbl.lookup (i, j)).getD 1\n")
 
 
-def len_v(name):
+def len_v(name: str) -> int:
     return 3 if "circle" in name else 9
 
 
-def main():
+def main() -> None:
     out = ['''import Custodes.Algebra.NonAbelianLie
 import Custodes.Algebra.NonAbelianExamples
 

@@ -19,24 +19,18 @@ namespace CustodesRun.C{short}
 """
 
 
-def emit(cert: dict, band_rows: int | None = None, engine: str = "auto") -> tuple[str, str]:
+def emit(cert: object, band_rows: int | None = None, engine: str = "auto") -> tuple[str, str]:
     """Validate and render; returns (lean_source, fully-qualified name of `result`).
     `band_rows`: split the O(n³) product check into row bands of this width (proof structure only;
     the data and the `result` statement are unchanged). Ignored by specs without a banded form."""
-    schema.validate(cert)
-    sp = specs.get(cert["spec_id"])
-    if cert["field"] != sp.field:
-        raise schema.SchemaError(f"field {cert['field']!r} does not match spec {sp.spec_id}")
-    d = sp.decode(cert["data"])
-    short = cert["sha256"][:16]
-    src = HEADER.format(schema=cert["schema"], spec_id=sp.spec_id, sha=cert["sha256"], short=short)
+    c = schema.checked(cert)
+    sp = specs.get(c["spec_id"])
+    if c["field"] != sp.field:
+        raise schema.SchemaError(f"field {c['field']!r} does not match spec {sp.spec_id}")
     # engine: "intlist" (O(n³) work on List ℤ; default where available), "matrix" (decide on Matrix),
     # with optional row bands. The data and the `result` statement are the same for every engine.
-    if engine in ("auto", "intlist") and hasattr(sp, "intlist"):
-        body = sp.intlist(d)
-    elif band_rows and hasattr(sp, "banded"):
-        body = sp.banded(d, band_rows)
-    else:
-        body = sp.body(d)
+    body = sp.render(c["data"], band_rows, engine)
+    short = c["sha256"][:16]
+    src = HEADER.format(schema=c["schema"], spec_id=sp.spec_id, sha=c["sha256"], short=short)
     src += body + f"\nend CustodesRun.C{short}\n"
     return src, f"CustodesRun.C{short}.result"

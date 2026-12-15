@@ -21,11 +21,13 @@ from __future__ import annotations
 import copy
 import json
 import sys
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any, cast
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CUSTODES, GateError, Report, load_target, main_wrapper  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import CUSTODES, GateError, Report, Table, load_target, main_wrapper  # noqa: E402
 
 sys.path.insert(0, str(CUSTODES / "python"))
 from custodes_cert import gen, run as crun, schema, specs  # noqa: E402
@@ -34,16 +36,16 @@ GEN_CYCLE = [("Q.det", "nonsingular_pivot"), ("Q.singular", "singular"),
              ("Q.inverse", "nonsingular"), ("Q.unique_solve", "nonsingular")]
 
 
-def generated(seed: int, count: int):
+def generated(seed: int, count: int) -> list[tuple[str, Table]]:
     """Seeded random certificates: (name, cert)."""
     import random
-    out = []
+    out: list[tuple[str, Table]] = []
     for i in range(count):
         spec_id, kind = GEN_CYCLE[i % len(GEN_CYCLE)]
         rng = random.Random(seed * 1_000_003 + i)
         n = 3 + i % 4
         A = gen.rand_matrix(rng, n, kind)
-        args = (A, gen.rand_vector(rng, n)) if spec_id == "Q.unique_solve" else (A,)
+        args: tuple[object, ...] = (A, gen.rand_vector(rng, n)) if spec_id == "Q.unique_solve" else (A,)
         out.append((f"gen{i}-{spec_id}-n{n}", specs.produce(spec_id, *args)))
     return out
 
@@ -62,18 +64,26 @@ ROLES = {
 }
 
 
-def _bump(v):
+def _str_pair(v: object) -> bool:
+    """A Gaussian-rational scalar: a list of two strings [re, im]."""
+    if not isinstance(v, list):
+        return False
+    items = cast("list[object]", v)   # a list, checked just above; its entries are checked here
+    return len(items) == 2 and all(isinstance(s, str) for s in items)
+
+
+def _bump(v: Any) -> str | list[Any]:   # v: a JSON leaf of a certificate (json gives Any)
     """Change one scalar: a rational string, a [re, im] pair, or an int table entry."""
     if isinstance(v, str):
         return schema.enc_q(schema.dec_q(v) + 1)
-    if isinstance(v, list) and len(v) == 2 and all(isinstance(s, str) for s in v):
+    if _str_pair(v):
         return [schema.enc_q(schema.dec_q(v[0]) + 1), v[1]]
     raise TypeError
 
 
-def _first_path(val):
+def _first_path(val: Any) -> list[int] | None:   # val: a JSON value of a certificate
     """Path to the first scalar (prefer a nonzero one) in a value."""
-    if isinstance(val, (str,)) or (isinstance(val, list) and len(val) == 2 and all(isinstance(s, str) for s in val)):
+    if isinstance(val, (str,)) or _str_pair(val):
         return []
     for i, x in enumerate(val):
         p = _first_path(x)
@@ -82,20 +92,20 @@ def _first_path(val):
     return None
 
 
-def _set(obj, path, f):
+def _set(obj: Any, path: list[int], f: Callable[[Any], Any]) -> Any:   # JSON values in, JSON out
     if not path:
         return f(obj)
     obj[path[0]] = _set(obj[path[0]], path[1:], f)
     return obj
 
 
-def reseal(c):
+def reseal(c: Table) -> Table:
     c["sha256"] = schema.digest(c)
     return c
 
 
-def value_mutations(cert):
-    out = []
+def value_mutations(cert: Table) -> list[tuple[str, Table]]:
+    out: list[tuple[str, Table]] = []
     for role, key in ROLES.get(cert["spec_id"], {}).items():
         c = copy.deepcopy(cert)
         if cert["spec_id"] == "Q.singular" and role == "input":
@@ -108,10 +118,10 @@ def value_mutations(cert):
             # x[j] + 1 changes A x by column j of A: pick a nonzero column, so A x' != 0. (If A = 0,
             # every nonzero x is a correct witness; only x = 0, below, is a false one.)
             A = [[schema.dec_q(v) for v in r] for r in c["data"]["A"]]
-            j = next((k for k in range(len(A)) if any(r[k] != 0 for r in A)), None)
-            if j is None:
+            col = next((k for k in range(len(A)) if any(r[k] != 0 for r in A)), None)
+            if col is None:
                 continue
-            c["data"]["x"][j] = _bump(c["data"]["x"][j])
+            c["data"]["x"][col] = _bump(c["data"]["x"][col])
         elif cert["spec_id"] == "Fin.monoid":
             e, T = c["data"]["e"], c["data"]["T"]
             n = len(T)
@@ -145,8 +155,8 @@ def value_mutations(cert):
     return out
 
 
-def structural_mutations(cert):
-    out = []
+def structural_mutations(cert: Table) -> list[tuple[str, Table]]:
+    out: list[tuple[str, Table]] = []
     c = copy.deepcopy(cert)
     c["data"] = copy.deepcopy(value_mutations(cert)[0][1]["data"]) if value_mutations(cert) else c["data"]
     if c["data"] != cert["data"]:
@@ -173,6 +183,14 @@ def structural_mutations(cert):
     return out
 
 
+# (kind, name, certificate, expected verdict)
+Job = tuple[str, str, Table, str]
+
+
+def run_job(j: Job) -> tuple[Job, Table]:
+    return j, crun.run_cert(j[2])
+
+
 def gate() -> int:
     import argparse
     ap = argparse.ArgumentParser()
@@ -188,7 +206,7 @@ def gate() -> int:
     if not files and not g:
         rep.fail("no certificates found; nothing was checked")
         return rep.finish()
-    certs = []
+    certs: list[tuple[Path, Table]] = []
     for f in files:
         try:
             certs.append((f, json.loads(f.read_text())))
@@ -201,11 +219,11 @@ def gate() -> int:
             named += generated(int(g["seed"]), int(g["count"]))
         except Exception as e:
             raise GateError(f"generating certificates failed: {type(e).__name__}: {e}") from e
-    jobs = [("base", name, c, "ACCEPT") for name, c in named]
+    jobs: list[Job] = [("base", name, c, "ACCEPT") for name, c in named]
     with ThreadPoolExecutor(max_workers=4) as ex:
-        base = list(ex.map(lambda j: (j, crun.run_cert(j[2])), jobs))
-    accepted = []
-    for (kind, name, c, want), v in base:
+        base = list(ex.map(run_job, jobs))
+    accepted: list[tuple[str, Table]] = []
+    for (_kind, name, c, _want), v in base:
         if v["verdict"] != "ACCEPT":
             rep.fail(f"{name}: {v['verdict']} — {v.get('reason', '')[:300]}")
         else:
@@ -213,14 +231,14 @@ def gate() -> int:
             rep.note(f"{name}: ACCEPT ({c['spec_id']}, axioms {v.get('axioms')})")
 
     if cfg.get("mutate", False):
-        mjobs = []
+        mjobs: list[Job] = []
         for name, c in accepted:
             mjobs += [("value", f"{name}/{lbl}", m, "REJECT") for lbl, m in value_mutations(c)]
             mjobs += [("struct", f"{name}/{lbl}", m, "ERROR") for lbl, m in structural_mutations(c)]
         with ThreadPoolExecutor(max_workers=4) as ex:
-            res = list(ex.map(lambda j: (j, crun.run_cert(j[2])), mjobs))
+            res = list(ex.map(run_job, mjobs))
         caught = 0
-        for (kind, name, c, want), v in res:
+        for (_kind, name, c, want), v in res:
             got = v["verdict"]
             if got == "ACCEPT":
                 rep.fail(f"corruption ACCEPTED: {name}")

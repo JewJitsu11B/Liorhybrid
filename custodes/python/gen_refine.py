@@ -17,34 +17,118 @@ Usage: python3 gen_refine.py <space> > ../lean/Custodes/Algebra/Refine<Space>.le
 """
 from __future__ import annotations
 
+import importlib
 import sys
+from collections.abc import Sequence
 from fractions import Fraction as F
 from itertools import permutations
+from typing import TypedDict, cast
 
 from custodes_cert.specs import zrows
-from gen_gluing import SPACES, complex_, rref
+
+Edge = tuple[int, int]
+Tri = tuple[int, int, int]
+IMat = list[list[int]]
+QMat = list[list[F]]
 
 
-def mul(A, B):
+# ---- the gluing complexes, shared with gen_gluing.py ----------------------------------------------
+# gen_gluing.py sits on a .pth path that mypy treats as an untyped installed package, so it is
+# imported dynamically and everything taken from it is checked for shape here.
+_gluing = importlib.import_module("gen_gluing")
+
+
+def _list(v: object) -> list[object]:
+    assert isinstance(v, list)
+    return cast(list[object], v)
+
+
+def _tuple(v: object, k: int) -> tuple[object, ...]:
+    assert isinstance(v, tuple) and len(cast(tuple[object, ...], v)) == k
+    return cast(tuple[object, ...], v)
+
+
+def _int(v: object) -> int:
+    assert isinstance(v, int)
+    return v
+
+
+def _str(v: object) -> str:
+    assert isinstance(v, str)
+    return v
+
+
+def _edges(v: object) -> list[Edge]:
+    out: list[Edge] = []
+    for e in _list(v):
+        a, b = _tuple(e, 2)
+        out.append((_int(a), _int(b)))
+    return out
+
+
+def _tris(v: object) -> list[Tri]:
+    out: list[Tri] = []
+    for t in _list(v):
+        a, b, c = _tuple(t, 3)
+        out.append((_int(a), _int(b), _int(c)))
+    return out
+
+
+def _qmat(v: object) -> QMat:
+    out: QMat = []
+    for row in _list(v):
+        r: list[F] = []
+        for x in _list(row):
+            assert isinstance(x, F)
+            r.append(x)
+        out.append(r)
+    return out
+
+
+def _spaces(v: object) -> dict[str, tuple[int, list[Tri], list[Edge], str]]:
+    assert isinstance(v, dict)
+    out: dict[str, tuple[int, list[Tri], list[Edge], str]] = {}
+    for name, sp in cast(dict[object, object], v).items():
+        nv, tris, extra, doc = _tuple(sp, 4)
+        out[_str(name)] = (_int(nv), _tris(tris), _edges(extra), _str(doc))
+    return out
+
+
+SPACES = _spaces(_gluing.SPACES)
+
+
+def complex_(nv: int, tris: Sequence[Sequence[int]], extra: Sequence[Sequence[int]]
+             ) -> tuple[list[Edge], list[Tri], QMat, QMat]:
+    edges, tris_s, d0, d1 = _tuple(_gluing.complex_(nv, tris, extra), 4)
+    return _edges(edges), _tris(tris_s), _qmat(d0), _qmat(d1)
+
+
+def rref(A: QMat) -> tuple[QMat, list[int]]:
+    R, piv = _tuple(_gluing.rref(A), 2)
+    return _qmat(R), [_int(p) for p in _list(piv)]
+
+
+# ---- integer matrices ----------------------------------------------------------------------------
+def mul(A: IMat, B: IMat) -> IMat:
     if not A:
         return []
     Bt = list(zip(*B)) if B else []
     return [[sum(a * b for a, b in zip(r, c)) for c in Bt] if Bt else [] for r in A]
 
 
-def T(A, rows, cols):
+def T(A: IMat, rows: int, cols: int) -> IMat:
     return [[A[i][j] for i in range(rows)] for j in range(cols)]
 
 
-def zeros(r, c):
+def zeros(r: int, c: int) -> IMat:
     return [[0] * c for _ in range(r)]
 
 
-def eye(n):
+def eye(n: int) -> IMat:
     return [[int(i == j) for j in range(n)] for i in range(n)]
 
 
-def sign(seq):
+def sign(seq: Sequence[int]) -> int:
     s = 1
     for i in range(len(seq)):
         for j in range(i + 1, len(seq)):
@@ -53,10 +137,10 @@ def sign(seq):
     return s
 
 
-def ints(M):
-    out = []
+def ints(M: Sequence[Sequence[F | int]]) -> IMat:
+    out: IMat = []
     for row in M:
-        r = []
+        r: list[int] = []
         for x in row:
             assert F(x).denominator == 1, f"non-integer entry {x}"
             r.append(int(x))
@@ -64,22 +148,47 @@ def ints(M):
     return out
 
 
-def certificate(nv, tris, extra):
-    edges, tris_s, d0, d1 = complex_(nv, tris, extra)
-    d0, d1 = ints(d0), ints(d1)
-    simplices = [(v,) for v in range(nv)] + list(edges) + list(tris_s)
-    sidx = {s: i for i, s in enumerate(simplices)}
+class Cert(TypedDict):
+    n: tuple[int, int, int]
+    m: tuple[int, int, int]
+    d0: IMat
+    d1: IMat
+    e0: IMat
+    e1: IMat
+    phi0: IMat
+    phi1: IMat
+    phi2: IMat
+    psi0: IMat
+    psi1: IMat
+    psi2: IMat
+    K0: IMat
+    K1: IMat
+    A: IMat
+    B: IMat
+    C: IMat
+    D: IMat
+    I: IMat
+    P: IMat
+    Q: IMat
+    R: IMat
+
+
+def certificate(nv: int, tris: list[Tri], extra: list[Edge]) -> Cert:
+    edges, tris_s, d0q, d1q = complex_(nv, tris, extra)
+    d0, d1 = ints(d0q), ints(d1q)
+    simplices: list[tuple[int, ...]] = [(v,) for v in range(nv)] + list(edges) + list(tris_s)
+    sidx: dict[tuple[int, ...], int] = {s: i for i, s in enumerate(simplices)}
     e2 = [(sidx[s], sidx[t]) for t in simplices for s in simplices
           if len(s) < len(t) and set(s) < set(t)]
     t2 = [(sidx[(v,)], sidx[e], sidx[t]) for t in tris_s for e in edges if set(e) < set(t) for v in e]
     m0 = len(simplices)
-    edges2, tris2, e0, e1 = complex_(m0, t2, e2)
-    e0, e1 = ints(e0), ints(e1)
+    edges2, tris2, e0q, e1q = complex_(m0, t2, e2)
+    e0, e1 = ints(e0q), ints(e1q)
     n0, n1, n2 = nv, len(edges), len(tris_s)
     m1, m2 = len(edges2), len(tris2)
     f = [min(s) for s in simplices]
     eidx = {e: i for i, e in enumerate(edges)}
-    tidx = {t: i for i, t in enumerate(tris_s)}
+    tidx: dict[tuple[int, ...], int] = {t: i for i, t in enumerate(tris_s)}
     e2idx = {e: i for i, e in enumerate(edges2)}
     t2idx = {t: i for i, t in enumerate(tris2)}
     phi0 = [[int(f[u] == v) for v in range(n0)] for u in range(m0)]
@@ -114,11 +223,11 @@ def certificate(nv, tris, extra):
     aug = [[F(e1[j][i]) for j in range(m2)] + [F(M[r][i]) for r in range(m1)] for i in range(m1)]
     R, piv = rref(aug)
     assert all(p < m2 for p in piv), "phi psi - 1 - e0 K0 is not of the form K1 e1"
-    K1 = zeros(m1, m2)
-    for row, p in enumerate(piv):
+    K1q: list[list[F | int]] = [[0] * m2 for _ in range(m1)]
+    for row, pc in enumerate(piv):
         for r in range(m1):
-            K1[r][p] = R[row][m2 + r]
-    K1 = ints(K1)
+            K1q[r][pc] = R[row][m2 + r]
+    K1 = ints(K1q)
     A = mul(e0, phi0); B = mul(e1, phi1); C = mul(psi1, e0); D = mul(d1, psi1)
     P = mul(phi1, psi1); Q = mul(e0, K0); Rr = mul(K1, e1) if m2 else zeros(m1, m1)
     assert A == mul(phi1, d0), "phi cochain map, degree 0"
@@ -127,7 +236,7 @@ def certificate(nv, tris, extra):
     assert D == mul(psi2, e1), "psi cochain map, degree 1"
     assert mul(psi1, phi1) == eye(n1), "psi phi = 1"
     assert P == [[i + q + r for i, q, r in zip(ri, rq, rr)] for ri, rq, rr in zip(eye(m1), Q, Rr)]
-    return dict(n=(n0, n1, n2), m=(m0, m1, m2), d0=d0, d1=d1, e0=e0, e1=e1, phi0=phi0, phi1=phi1,
+    return Cert(n=(n0, n1, n2), m=(m0, m1, m2), d0=d0, d1=d1, e0=e0, e1=e1, phi0=phi0, phi1=phi1,
                 phi2=phi2, psi0=psi0, psi1=psi1, psi2=psi2, K0=K0, K1=K1,
                 A=A, B=B, C=C, D=D, I=eye(n1), P=P, Q=Q, R=Rr)
 
@@ -136,11 +245,11 @@ SPLIT_ENTRIES = 2_000   # entrywise checks on more entries than this are split b
 SPLIT = 100_000   # products larger than this (n·p·m) are checked one row per declaration
 
 
-def lst(M) -> str:
+def lst(M: IMat) -> str:
     return "[" + ", ".join("[" + ", ".join(str(x) for x in row) + "]" for row in M) + "]"
 
 
-def emit(names) -> str:
+def emit(names: list[str]) -> str:
     out = ["import Custodes.Algebra.RefineZ", "import Custodes.Algebra.GluingExamples", "",
            "/-! # Certified refinement isomorphisms: barycentric subdivision",
            "",
@@ -159,7 +268,7 @@ def emit(names) -> str:
         p = f"{name}_sd"
         L = {"d0": (c["d0"], n1, n0), "d1": (c["d1"], n2, n1), "e0": (c["e0"], m1, m0),
              "e1": (c["e1"], m2, m1), "φ1": (c["phi1"], m1, n1), "ψ1": (c["psi1"], n1, m1)}
-        defs = {}
+        defs: dict[str, IMat] = {}
         for k, (Mx, r, cc) in L.items():
             defs[k] = Mx
             defs[k + "t"] = T(Mx, r, cc)
@@ -170,7 +279,8 @@ def emit(names) -> str:
         out += [f"/-! ## {name}: X has {n0}/{n1}/{n2} cells, X' has {m0}/{m1}/{m2}. -/", ""]
         for k, v in defs.items():
             out += zrows(f"{p}_{k}", v)
-        q = lambda k: f"{p}_{k}"
+        def q(k: str) -> str:
+            return f"{p}_{k}"
         checks = [
             ("td0", f"isTransL {q('d0')} {q('d0t')} {n1} {n0}"),
             ("td1", f"isTransL {q('d1')} {q('d1t')} {n2} {n1}"),
@@ -209,20 +319,20 @@ def emit(names) -> str:
                     continue
             if parts[0] in ("isTransL", "isSum3L"):
                 if parts[0] == "isTransL":
-                    _, M_, Mt_, n_, m_ = parts
-                    pred, nrows = f"(transPred {Mt_})", int(n_)
-                    wfs = f"(wf {M_} {n_} {m_} && wf {Mt_} {m_} {n_})"
+                    _, mname, mtname, n_, m_ = parts
+                    pred, nrows = f"(transPred {mtname})", int(n_)
+                    wfs = f"(wf {mname} {n_} {m_} && wf {mtname} {m_} {n_})"
                     lemma = "isTransL_of_rows"
                 else:
-                    _, M_, Q_, R_, n_ = parts
-                    pred, nrows = f"(sumPred {Q_} {R_})", int(n_)
-                    wfs = f"wf {M_} {n_} {n_}"
+                    _, mname, qname, rname, n_ = parts
+                    pred, nrows = f"(sumPred {qname} {rname})", int(n_)
+                    wfs = f"wf {mname} {n_} {n_}"
                     lemma = "isSum3L_of_rows"
                 if nrows * nrows > SPLIT_ENTRIES:
-                    out += [f"theorem {p}_{k}_r{i} : allIdxRow ({pred} {i}) 0 {M_}_{i} = true := by decide +kernel"
+                    out += [f"theorem {p}_{k}_r{i} : allIdxRow ({pred} {i}) 0 {mname}_{i} = true := by decide +kernel"
                             for i in range(nrows)]
                     chain = "".join(f"(.cons {p}_{k}_r{i} " for i in range(nrows)) + "(.nil _)" + ")" * nrows
-                    out += [f"theorem {p}_{k}_rows : RowsAll {pred} 0 {M_} := {chain}",
+                    out += [f"theorem {p}_{k}_rows : RowsAll {pred} 0 {mname} := {chain}",
                             f"theorem {p}_{k}_wf : {wfs} = true := by decide +kernel",
                             f"theorem {p}_{k} : {stmt} = true := {lemma} {p}_{k}_wf {p}_{k}_rows"]
                     continue

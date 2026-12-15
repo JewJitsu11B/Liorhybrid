@@ -14,39 +14,41 @@ certificates through the kernel and the corruption suite.
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0."""
 import random
 import sys
+from collections.abc import Sequence
 from fractions import Fraction as F
 from pathlib import Path
+from typing import cast
 
 import sympy as sp
-from hypothesis import HealthCheck, given, settings, strategies as st
+from hypothesis import HealthCheck, assume, given, seed, settings, strategies as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from custodes_cert import emit, gen, schema, specs  # noqa: E402
 
-PASS = FAIL = 0
+npass = nfail = 0
 FAILS: list[str] = []
 
 
-def ok(name, cond):
-    global PASS, FAIL
+def ok(name: str, cond: bool) -> None:
+    global npass, nfail
     if cond:
-        PASS += 1
+        npass += 1
     else:
-        FAIL += 1
+        nfail += 1
         FAILS.append(name)
 
 
-def q(s):
+def q(s: str) -> sp.Expr:
     v = schema.dec_q(s)
     return sp.Rational(v.numerator, v.denominator)
 
 
-def smat(M):
+def smat(M: Sequence[Sequence[str | F]]) -> sp.Matrix:
     return sp.Matrix([[q(x) if isinstance(x, str) else sp.Rational(x.numerator, x.denominator) for x in r]
                       for r in M])
 
 
-def refused(spec_id, *args):
+def refused(spec_id: str, *args: object) -> bool:
     try:
         specs.produce(spec_id, *args)
     except (ZeroDivisionError, ValueError):
@@ -54,15 +56,31 @@ def refused(spec_id, *args):
     return False
 
 
-def emits(cert):
+def emits(cert: schema.Cert) -> bool:
     src, name = emit.emit(cert)
     return name.endswith(".result") and "theorem result" in src
 
 
+# Hypothesis iterates HealthCheck through an unannotated metaclass __iter__ (pyright sees the metaclass);
+# the members are checked to be HealthCheck before the cast.
+_ALL_HEALTH_CHECKS = list(HealthCheck)
+assert all(isinstance(h, HealthCheck) for h in _ALL_HEALTH_CHECKS)
+# derandomize=True alone seeds Hypothesis from a digest of prop's source text and signature, so editing
+# prop (even adding type annotations) silently changed the examples drawn (PASS=2483 became 2682). The
+# seed is pinned to the value that digest gave for the original source, keeping the same 300 examples.
+PROP_SEED = int("19590492087340603077162385095405972669086378789300602904250526373422127221600190435647072898234820"
+                "462832390553171301")
+
+
+@seed(PROP_SEED)
 @settings(max_examples=300, derandomize=True, deadline=None, database=None,
-          suppress_health_check=list(HealthCheck))
+          suppress_health_check=cast(list[HealthCheck], _ALL_HEALTH_CHECKS))
 @given(st.randoms(use_true_random=False), st.integers(1, 6), st.sampled_from(gen.KINDS))
-def prop(rng, n, kind):
+def prop(rng: random.Random, n: int, kind: str) -> None:
+    # (n, kind) pairs with no matrix at all (n = 1, nonsingular_pivot) are rejected here, explicitly.
+    # Before, rand_matrix searched forever and Hypothesis dropped the example only when its random
+    # buffer ran out, silently (all health checks are suppressed above).
+    assume(n >= gen.MIN_N[kind])
     A = gen.rand_matrix(rng, n, kind)
     S = smat(A)
     tag = f"{kind} n={n} A={[[str(x) for x in r] for r in A]}"
@@ -101,15 +119,15 @@ def prop(rng, n, kind):
     ok(f"{tag}: Q.singular refused", refused("Q.singular", A))
 
 
-def main():
+def main() -> int:
     try:
         prop()
     except Exception as e:  # a crash in a producer is a failure, never a pass
         ok(f"property run raised {type(e).__name__}: {str(e)[:300]}", False)
     for f in FAILS[:20]:
         print(f"FAIL {f}")
-    print(f"PASS={PASS} FAIL={FAIL}")
-    return 0 if FAIL == 0 and PASS > 0 else 1
+    print(f"PASS={npass} FAIL={nfail}")
+    return 0 if nfail == 0 and npass > 0 else 1
 
 
 if __name__ == "__main__":

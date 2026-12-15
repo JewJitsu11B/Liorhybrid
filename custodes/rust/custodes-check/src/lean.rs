@@ -25,7 +25,10 @@ const ALLOWED: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
 impl Checker for LeanKernel {
     fn check<T: Certifiable>(&self, c: Candidate<T>) -> Result<Certified<T>, Rejection> {
         let cert = c.0.certificate();
-        let root = self.root.canonicalize().map_err(|e| Rejection::Error(format!("custodes root {}: {e}", self.root.display())))?;
+        let root = self
+            .root
+            .canonicalize()
+            .map_err(|e| Rejection::Error(format!("custodes root {}: {e}", self.root.display())))?;
         let dir = std::env::temp_dir().join("custodes-certs");
         std::fs::create_dir_all(&dir).map_err(|e| Rejection::Error(format!("temp dir: {e}")))?;
         let file = dir.join(format!("{}.json", &cert.sha256[..16]));
@@ -37,8 +40,12 @@ impl Checker for LeanKernel {
             .current_dir(&root)
             .output()
             .map_err(|e| Rejection::Error(format!("cannot run {}: {e}", self.python)))?;
-        let rec: serde_json::Value = serde_json::from_slice(&out.stdout)
-            .map_err(|e| Rejection::Error(format!("runner output is not JSON ({e}); stderr: {}", String::from_utf8_lossy(&out.stderr))))?;
+        let rec: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| {
+            Rejection::Error(format!(
+                "runner output is not JSON ({e}); stderr: {}",
+                String::from_utf8_lossy(&out.stderr)
+            ))
+        })?;
         let verdict = rec["verdict"].as_str().unwrap_or("ERROR");
         let reason = rec["reason"].as_str().unwrap_or("").to_owned();
         match (verdict, out.status.code()) {
@@ -47,7 +54,10 @@ impl Checker for LeanKernel {
             _ => return Err(Rejection::Error(if reason.is_empty() { format!("verdict {verdict}") } else { reason })),
         }
         // Do not take the runner's word for the audit: re-check what it reports.
-        let axioms: Vec<String> = rec["axioms"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+        let axioms: Vec<String> = rec["axioms"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
+            .unwrap_or_default();
         if let Some(bad) = axioms.iter().find(|a| !ALLOWED.contains(&a.as_str())) {
             return Err(Rejection::Error(format!("non-standard axiom {bad}")));
         }
@@ -58,6 +68,9 @@ impl Checker for LeanKernel {
         if lean_decl.is_empty() {
             return Err(Rejection::Error("runner reported no checked declaration".into()));
         }
-        Ok(Certified::new(c.0, Receipt { backend: Backend::LeanKernel, cert_sha256: cert.sha256, lean_decl, axioms, record: rec }))
+        Ok(Certified::new(
+            c.0,
+            Receipt { backend: Backend::LeanKernel, cert_sha256: cert.sha256, lean_decl, axioms, record: rec },
+        ))
     }
 }

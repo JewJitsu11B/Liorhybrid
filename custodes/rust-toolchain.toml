@@ -1,0 +1,9 @@
+# Pins the Rust toolchain for the whole package. It lives at the package root (next to pyproject.toml)
+# because rustup resolves this file from the current directory upward and maturin runs from here; cargo
+# commands run inside rust/ find it by the same upward search. rustc 1.96 raises one clippy lint that
+# 1.100.1 does not, so `cargo clippy -- -D warnings` is only reproducible with the toolchain pinned.
+# `cargo install --git` ignores this file; that install path stays unpinned.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

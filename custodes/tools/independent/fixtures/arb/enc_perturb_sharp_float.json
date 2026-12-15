@@ -1,0 +1,2 @@
+{"id": "arb_perturb_sharp_lo_float", "tool": "arb_enclosures", "kind": "perturb_sharp_float", "side": "lo", "factor": "2",
+ "expect": "the HiGHS lower endpoint moved by twice its enclosure radius falls outside the enclosure"}

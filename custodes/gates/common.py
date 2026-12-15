@@ -12,9 +12,28 @@ import os
 import subprocess
 import sys
 import tempfile
-import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import IO, Any
+
+# Parsed TOML and JSON: tomllib and json return values of whatever type the file holds, so their
+# tables are dict[str, Any] (the stdlib's own annotation); gates check the shape where it matters.
+Table = dict[str, Any]
+
+if sys.version_info >= (3, 11):
+    from tomllib import TOMLDecodeError, load as toml_load, loads as toml_loads
+else:
+    # The checkers run at python_version 3.10 (the shipped package's floor), where tomllib does not
+    # exist; the gates themselves run only on the 3.14t venv. Same signatures, failing closed.
+    class TOMLDecodeError(ValueError):
+        """Stand-in for tomllib.TOMLDecodeError (Python 3.11+)."""
+
+    def toml_loads(s: str, /) -> dict[str, Any]:
+        raise GateError(f"custodes gates need Python 3.11+ (tomllib) to parse {len(s)} bytes of TOML")
+
+    def toml_load(fp: IO[bytes], /) -> dict[str, Any]:
+        return toml_loads(fp.read().decode())
 
 CUSTODES = Path(__file__).resolve().parent.parent
 GATES = CUSTODES / "gates"
@@ -30,15 +49,17 @@ class GateError(Exception):
 @dataclass
 class Target:
     path: Path                     # the target.toml
-    cfg: dict
+    cfg: Table
     root: Path
 
     @property
     def name(self) -> str:
-        return self.cfg.get("name", self.path.stem)
+        name: str = self.cfg.get("name", self.path.stem)
+        return name
 
-    def lean(self) -> dict:
-        return self.cfg.get("lean", {})
+    def lean(self) -> Table:
+        lean: Table = self.cfg.get("lean", {})
+        return lean
 
     def excluded(self, p: Path) -> bool:
         rel = p.relative_to(self.root).parts
@@ -51,7 +72,7 @@ class Target:
 def load_target(path: str | Path) -> Target:
     path = Path(path).resolve()
     with open(path, "rb") as f:
-        cfg = tomllib.load(f)
+        cfg = toml_load(f)
     root = (path.parent / cfg.get("root", ".")).resolve()
     if not root.is_dir():
         raise GateError(f"target root {root} does not exist")
@@ -61,8 +82,8 @@ def load_target(path: str | Path) -> Target:
 @dataclass
 class Report:
     gate: str
-    findings: list[str] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)
+    findings: list[str] = field(default_factory=list[str])
+    notes: list[str] = field(default_factory=list[str])
 
     def fail(self, msg: str) -> None:
         self.findings.append(msg)
@@ -80,7 +101,7 @@ class Report:
         return 0 if not self.findings else 1
 
 
-def main_wrapper(gate: str, fn) -> None:
+def main_wrapper(gate: str, fn: Callable[[], int]) -> None:
     """Run a gate function; map exceptions to exit code 2 (never PASS)."""
     try:
         code = fn()
@@ -99,7 +120,8 @@ def target_arg() -> str:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
-    return ap.parse_args().target
+    target: str = ap.parse_args().target
+    return target
 
 
 # ---------------------------------------------------------------- Lean files
@@ -111,12 +133,14 @@ def all_lean_files(t: Target) -> list[Path]:
 def lib_modules(t: Target) -> dict[str, Path]:
     """Module name -> file for every file that belongs to a declared Lean library."""
     out: dict[str, Path] = {}
-    for lib in t.lean().get("libs", []):
+    libs: list[Table] = t.lean().get("libs", [])
+    for lib in libs:
+        name: str = lib["name"]
         src = t.root / lib["srcDir"]
-        rootf = src / f"{lib['name']}.lean"
+        rootf = src / f"{name}.lean"
         if rootf.exists():
-            out[lib["name"]] = rootf
-        sub = src / lib["name"]
+            out[name] = rootf
+        sub = src / name
         if sub.is_dir():
             for p in sorted(sub.rglob("*.lean")):
                 mod = ".".join(p.relative_to(src).with_suffix("").parts)
@@ -124,13 +148,13 @@ def lib_modules(t: Target) -> dict[str, Path]:
     return out
 
 
-def lean_env() -> dict:
+def lean_env() -> dict[str, str]:
     env = dict(os.environ)
     env["PATH"] = f"{ELAN_BIN}:{env.get('PATH', '')}"
     return env
 
 
-def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess:
+def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
                               timeout=timeout, env=lean_env())
@@ -150,21 +174,23 @@ def _inputs_digest(t: Target | None, files: list[Path], extra: list[Path]) -> st
     return h.hexdigest()[:24]
 
 
-def run_audit(t: Target) -> dict:
+def run_audit(t: Target) -> Table:
     """Run the Lean audit metaprogram on the target. Returns
     {"modules": [...], "decls": [...], "mode": ...}. Cached by input digest."""
     lean = t.lean()
-    mode = lean.get("mode", "project")
+    mode: str = lean.get("mode", "project")
     body = (GATES / "audit_body.lean").read_text()
     WORK.mkdir(exist_ok=True)
     if mode == "project":
         proj = t.root / lean["project"]
-        libs = [lib["name"] for lib in lean.get("libs", [])]
+        lib_list: list[Table] = lean.get("libs", [])
+        libs: list[str] = [lib["name"] for lib in lib_list]
         files = list(lib_modules(t).values())
         digest = _inputs_digest(t, files, [proj / "lake-manifest.json", proj / "lakefile.toml", proj / "lean-toolchain"])
         cache = WORK / f"audit-{t.name}-{digest}.json"
         if cache.exists():
-            return json.loads(cache.read_text())
+            cached: Table = json.loads(cache.read_text())
+            return cached
         b = run(["lake", "build", *libs], proj, 3600)
         if b.returncode != 0:
             raise GateError("lake build failed:\n" + (b.stdout + b.stderr)[-3000:])
@@ -173,50 +199,58 @@ def run_audit(t: Target) -> dict:
         src = src.replace("{{FILEMODE}}", "false").replace("{{ROOTS}}", roots)
         cwd = proj
     elif mode == "file":
-        return run_audit_file([t.root / f for f in lean["files"]], CUSTODES / "lean")
+        files_rel: list[str] = lean["files"]
+        return run_audit_file([t.root / f for f in files_rel], CUSTODES / "lean")
     else:
         raise GateError(f"unknown lean.mode {mode!r}")
     return _run_audit_src(src, cwd, cache, mode)
 
 
-def run_audit_file(files: list[Path], host: Path) -> dict:
+def run_audit_file(files: list[Path], host: Path) -> Table:
     """File mode: audit the constants defined in `files` (concatenated) inside `host`'s Lake env."""
     body = (GATES / "audit_body.lean").read_text()
     WORK.mkdir(exist_ok=True)
     digest = _inputs_digest(None, files, [host / "lake-manifest.json", host / "lean-toolchain"])
     cache = WORK / f"audit-file-{digest}.json"
     if cache.exists():
-        return json.loads(cache.read_text())
+        cached: Table = json.loads(cache.read_text())
+        return cached
     src = "import Lean\n" + "\n".join(p.read_text(encoding="utf-8") for p in files) + "\n\n" + body
     src = src.replace("{{FILEMODE}}", "true").replace("{{ROOTS}}", "[]")
     return _run_audit_src(src, host, cache, "file")
 
 
-def _run_audit_src(src: str, cwd: Path, cache: Path, mode: str) -> dict:
+def _run_audit_src(src: str, cwd: Path, cache: Path, mode: str) -> Table:
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "CustodesAudit.lean"
         f.write_text(src, encoding="utf-8")
         r = run(["lake", "env", "lean", str(f)], cwd, 1800)
     out = r.stdout + r.stderr
-    modules, decls, ended, errors = [], [], False, []
+    modules: list[str] = []
+    decls: list[Table] = []
+    errors: list[str] = []
+    ended = False
     for line in out.splitlines():
         if line.startswith("CUSTODES\t"):
-            d = json.loads(line.split("\t", 1)[1])
-            (modules.append(d["module"]) if set(d) == {"module"} else decls.append(d))
+            d: Table = json.loads(line.split("\t", 1)[1])
+            if set(d) == {"module"}:
+                modules.append(d["module"])
+            else:
+                decls.append(d)
         elif line.strip() == "CUSTODES_END":
             ended = True
         elif ": error" in line or line.startswith("error"):
             errors.append(line)
-    result = {"mode": mode, "modules": modules, "decls": decls,
-              "lean_errors": errors, "returncode": r.returncode, "ended": ended,
-              "raw_tail": out[-3000:] if (errors or not ended) else ""}
+    result: Table = {"mode": mode, "modules": modules, "decls": decls,
+                     "lean_errors": errors, "returncode": r.returncode, "ended": ended,
+                     "raw_tail": out[-3000:] if (errors or not ended) else ""}
     if r.returncode == 0 and ended and not errors:
         cache.write_text(json.dumps(result))
     return result
 
 
 def glob_files(root: Path, patterns: list[str]) -> list[Path]:
-    out = []
+    out: list[Path] = []
     for pat in patterns:
         out += sorted(root.glob(pat))
     return out

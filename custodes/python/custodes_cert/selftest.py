@@ -29,15 +29,88 @@ import argparse
 import copy
 import datetime
 import hashlib
+import importlib
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
+from typing import Any, TypedDict, TypeGuard
+
+# A certificate and its parts as parsed JSON: json.loads returns Any (the stdlib boundary), and the
+# corruptions below deliberately break every shape, so nothing narrower holds for them.
+Cert = dict[str, Any]
+Path_ = tuple[int, ...]   # index path to a leaf inside a nested list
+
+
+class LayerOut(TypedDict):
+    exit: int
+    msg: str
+
+
+class Result(TypedDict):
+    cert: str
+    spec_id: str
+    family: str
+    label: str
+    should_accept: bool
+    why_true: str | None
+    layers: dict[str, LayerOut]   # written flat into the results JSON (see _flat)
+
+
+class EnvRow(TypedDict):
+    check: str
+    ok: bool
+    detail: str
+
+
+class _ProblemBase(TypedDict):
+    where: str
+    cert: str
+    label: str
+    expected: str
+    got: str
+    why: str
+
+
+class Problem(_ProblemBase, total=False):
+    family: str
+
+
+class LayerStats(TypedDict):
+    false_accepts: int
+    false_rejects: int
+    no_verdict: int
+    caught: int
+
+
+class KernelInfo(TypedDict):
+    ran: bool
+    why: str
+
+
+class Summary(TypedDict):
+    certificates: int
+    should_accept: int
+    should_refuse: int
+    layers: dict[str, LayerStats]
+    bottom_line: str
+    passed: bool
+    kernel: KernelInfo
+    seconds: float
+
+
+def _is_list(v: object) -> TypeGuard[list[Any]]:
+    return isinstance(v, list)
+
+
+def _is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
+    return isinstance(v, dict)
 
 CERTS = Path(__file__).resolve().parent / "selftest_certs"
 LAYERS = ("validate", "recheck", "check")
@@ -55,11 +128,11 @@ FAM_DESC = {
 
 # ---------------------------------------------------------------- corruptions
 
-def _canonical(o):
+def _canonical(o: object) -> str:
     return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def _rehash(c):
+def _rehash(c: Cert) -> Cert:
     core = {k: c[k] for k in ("schema", "spec_id", "field", "data") if k in c}
     c["sha256"] = hashlib.sha256(_canonical(core).encode()).hexdigest()
     return c
@@ -69,41 +142,41 @@ def _enc(x: Fraction) -> str:
     return str(x.numerator) if x.denominator == 1 else f"{x.numerator}/{x.denominator}"
 
 
-def _leaves(v, path=()):
-    if isinstance(v, list):
+def _leaves(v: object, path: Path_ = ()) -> Iterator[Path_]:
+    if _is_list(v):
         for i, x in enumerate(v):
             yield from _leaves(x, path + (i,))
     elif isinstance(v, (str, int)) and not isinstance(v, bool):
         yield path
 
 
-def _get(v, p):
+def _get(v: Any, p: Path_) -> Any:
     for i in p:
         v = v[i]
     return v
 
 
-def _put(v, p, x):
+def _put(v: Any, p: Path_, x: object) -> None:
     for i in p[:-1]:
         v = v[i]
     v[p[-1]] = x
 
 
-def _num(x):
+def _num(x: str | int) -> Fraction:
     return Fraction(x) if isinstance(x, str) else Fraction(int(x))
 
 
-def _back(orig, f: Fraction):
+def _back(orig: object, f: Fraction) -> str | int:
     return _enc(f) if isinstance(orig, str) else int(f)
 
 
-def variants(cert):
+def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
     """(family, label, corrupted certificate) triples. All but 'integrity' and the missing-sha256 case are rehashed."""
     data = cert["data"]
     keys = list(data)
-    out = []
+    out: list[tuple[str, str, Cert]] = []
 
-    def mk(fam, label, fn, rehashed=True):
+    def mk(fam: str, label: str, fn: Callable[[Cert], object], rehashed: bool = True) -> None:
         c = copy.deepcopy(cert)
         try:
             fn(c)
@@ -118,11 +191,17 @@ def variants(cert):
         if _canonical(c) != _canonical(cert):
             out.append((fam, label, c))
 
-    def setleaf(c, k, p, f):
+    def setleaf(c: Cert, k: str, p: Path_, f: Callable[[Any], object]) -> None:
         if p == ():
             c["data"][k] = f(c["data"][k])
         else:
             _put(c["data"][k], p, f(_get(c["data"][k], p)))
+
+    def leaf(k: str, p: Path_, f: Callable[[Any], object]) -> Callable[[Cert], object]:
+        return lambda c: setleaf(c, k, p, f)
+
+    def bind(k: str, g: Callable[[Cert, str], object]) -> Callable[[Cert], object]:
+        return lambda c: g(c, k)
 
     k0 = keys[0]
     p0 = next(_leaves(data[k0]), ())
@@ -131,7 +210,8 @@ def variants(cert):
 
     for k in keys:
         v = data[k]
-        if isinstance(v, list):
+        ps: list[Path_]
+        if _is_list(v):
             ps = list(_leaves(v))
         elif isinstance(v, (str, int)) and not isinstance(v, bool):
             ps = [()]
@@ -141,34 +221,36 @@ def variants(cert):
             continue
         first, last = ps[0], ps[-1]
         for p, where in ((first, "first"), (last, "last")):
-            mk("numeric", f"{k} {where} entry +1", lambda c, k=k, p=p: setleaf(c, k, p, lambda x: _back(x, _num(x) + 1)))
-        nz = next((p for p in ps if _num(_get(v, p) if p else v) != 0), None)
+            mk("numeric", f"{k} {where} entry +1", leaf(k, p, lambda x: _back(x, _num(x) + 1)))
+        nz = next((p for p in ps if _num(_get(v, p)) != 0), None)   # _get(v, ()) is v itself
         if nz is not None:
-            mk("numeric", f"{k} sign flip of a nonzero entry", lambda c, k=k, p=nz: setleaf(c, k, p, lambda x: _back(x, -_num(x))))
+            mk("numeric", f"{k} sign flip of a nonzero entry", leaf(k, nz, lambda x: _back(x, -_num(x))))
             if isinstance(_get(v, nz) if nz else v, str):
-                mk("numeric", f"{k} nonzero entry halved", lambda c, k=k, p=nz: setleaf(c, k, p, lambda x: _back(x, _num(x) / 2)))
+                mk("numeric", f"{k} nonzero entry halved", leaf(k, nz, lambda x: _back(x, _num(x) / 2)))
         if isinstance(_get(v, first) if first else v, str):
-            for lab, f in [("JSON number instead of string", lambda x: float(_num(x)) if _num(x).denominator > 1 else int(_num(x))),
+            types: list[tuple[str, Callable[[Any], object]]] = [("JSON number instead of string", lambda x: float(_num(x)) if _num(x).denominator > 1 else int(_num(x))),
                            ("float string '0.5'", lambda x: "0.5"), ("null", lambda x: None),
-                           ("bool true", lambda x: True), ("nested list", lambda x: [x])]:
-                mk("type", f"{k}: {lab}", lambda c, k=k, f=f: setleaf(c, k, first, f))
-            for lab, f in [("non-lowest-terms '2/4'", lambda x: "2/4"), ("'-0'", lambda x: "-0"), ("'+1'", lambda x: "+1"),
+                           ("bool true", lambda x: True), ("nested list", lambda x: [x])]
+            for lab, f in types:
+                mk("type", f"{k}: {lab}", leaf(k, first, f))
+            encs: list[tuple[str, Callable[[Any], object]]] = [("non-lowest-terms '2/4'", lambda x: "2/4"), ("'-0'", lambda x: "-0"), ("'+1'", lambda x: "+1"),
                            ("division by zero '1/0'", lambda x: "1/0"), ("leading zero '01'", lambda x: "01"),
-                           ("padded ' 1'", lambda x: " 1"), ("negative denominator '1/-2'", lambda x: "1/-2")]:
-                mk("encoding", f"{k}: {lab}", lambda c, k=k, f=f: setleaf(c, k, first, f))
-        if isinstance(v, list) and v and isinstance(v[0], list):
-            mk("shape", f"{k}: drop last row", lambda c, k=k: c["data"][k].pop())
-            mk("shape", f"{k}: drop last column", lambda c, k=k: [r.pop() for r in c["data"][k]])
-            mk("shape", f"{k}: extra row", lambda c, k=k: c["data"][k].append(copy.deepcopy(c["data"][k][-1])))
-            mk("shape", f"{k}: ragged (one row shortened)", lambda c, k=k: c["data"][k][0].pop())
-            mk("shape", f"{k}: empty", lambda c, k=k: c["data"][k].clear())
-            if len(v) > 1 and all(isinstance(r, list) and len(r) == len(v) for r in v):
-                mk("shape", f"{k}: transposed", lambda c, k=k: c["data"].__setitem__(k, [list(r) for r in zip(*c["data"][k])]))
-                mk("semantic", f"{k}: two rows swapped", lambda c, k=k: c["data"][k].__setitem__(slice(0, 2), [c["data"][k][1], c["data"][k][0]]))
-        elif isinstance(v, list) and v:
-            mk("shape", f"{k}: vector shortened", lambda c, k=k: c["data"][k].pop())
-            mk("shape", f"{k}: vector lengthened", lambda c, k=k: c["data"][k].append(copy.deepcopy(c["data"][k][-1])))
-            mk("shape", f"{k}: vector emptied", lambda c, k=k: c["data"][k].clear())
+                           ("padded ' 1'", lambda x: " 1"), ("negative denominator '1/-2'", lambda x: "1/-2")]
+            for lab, f in encs:
+                mk("encoding", f"{k}: {lab}", leaf(k, first, f))
+        if _is_list(v) and v and _is_list(v[0]):
+            mk("shape", f"{k}: drop last row", bind(k, lambda c, k: c["data"][k].pop()))
+            mk("shape", f"{k}: drop last column", bind(k, lambda c, k: [r.pop() for r in c["data"][k]]))
+            mk("shape", f"{k}: extra row", bind(k, lambda c, k: c["data"][k].append(copy.deepcopy(c["data"][k][-1]))))
+            mk("shape", f"{k}: ragged (one row shortened)", bind(k, lambda c, k: c["data"][k][0].pop()))
+            mk("shape", f"{k}: empty", bind(k, lambda c, k: c["data"][k].clear()))
+            if len(v) > 1 and all(_is_list(r) and len(r) == len(v) for r in v):
+                mk("shape", f"{k}: transposed", bind(k, lambda c, k: c["data"].__setitem__(k, [list(r) for r in zip(*c["data"][k])])))
+                mk("semantic", f"{k}: two rows swapped", bind(k, lambda c, k: c["data"][k].__setitem__(slice(0, 2), [c["data"][k][1], c["data"][k][0]])))
+        elif _is_list(v) and v:
+            mk("shape", f"{k}: vector shortened", bind(k, lambda c, k: c["data"][k].pop()))
+            mk("shape", f"{k}: vector lengthened", bind(k, lambda c, k: c["data"][k].append(copy.deepcopy(c["data"][k][-1]))))
+            mk("shape", f"{k}: vector emptied", bind(k, lambda c, k: c["data"][k].clear()))
 
     mk("schema", "schema 'custodes.cert/2'", lambda c: c.__setitem__("schema", "custodes.cert/2"))
     mk("schema", "field changed", lambda c: c.__setitem__("field", {"Q": "QI", "QI": "Q", "Fin": "Q"}[c["field"]]))
@@ -190,13 +272,13 @@ def variants(cert):
 
 # Corruptions that still state a TRUE, well-formed claim. Established by the Lean kernel (it accepts them) and
 # read by hand; see the report. They count as "should accept". Each entry: (certificate, label prefix, why).
-STILL_TRUE = [
+_STILL_TRUE_ALL: list[tuple[str, str, str | None]] = [
     ("inverse", "'A' and 'B' swapped", "B = A^-1 implies A = B^-1, so the swapped claim is also true"),
     ("singular", "A: two rows swapped", "a row swap keeps A singular and x in its kernel"),
     ("unitary", "A: two rows swapped", "a row permutation of a unitary matrix is unitary"),
     ("posdef", "A: two rows swapped", None),  # placeholder, never matches a true claim (kept out below)
 ]
-STILL_TRUE = [t for t in STILL_TRUE if t[2]]
+STILL_TRUE = [t for t in _STILL_TRUE_ALL if t[2]]
 
 # What `validate` is designed to catch on its own: anything wrong with the FORM of a certificate.
 # Wrong numbers in a well-formed certificate are the kernel's job, so validate passing them is by design.
@@ -204,7 +286,7 @@ VALIDATE_MUST_CATCH = {"integrity", "type", "encoding", "shape", "schema"}
 VALIDATE_EXEMPT = ("transposed",)  # a transposed square matrix keeps its form; only its numbers change
 
 
-def still_true(cert, label):
+def still_true(cert: str, label: str) -> str | None:
     for c, pre, why in STILL_TRUE:
         if c in ("*", cert) and label.startswith(pre):
             return why
@@ -213,7 +295,7 @@ def still_true(cert, label):
 
 # ---------------------------------------------------------------- running
 
-def _run(exe, root, layer, path):
+def _run(exe: str, root: str | None, layer: str, path: Path) -> LayerOut:
     args = [exe] + (["--root", root] if root else []) + ["--json", "cert", layer, str(path)]
     try:
         p = subprocess.run(args, capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
@@ -224,14 +306,16 @@ def _run(exe, root, layer, path):
     lines = p.stdout.strip().splitlines() or p.stderr.strip().splitlines() or [""]
     msg = lines[-1]
     try:
-        j = json.loads(msg)
-        msg = j.get("reason") or j.get("verdict") or msg
+        j: object = json.loads(msg)
+        # the last line may be any JSON value (a number, a list); only an object carries a verdict
+        if _is_obj(j):
+            msg = j.get("reason") or j.get("verdict") or msg
     except ValueError:
         pass
     return {"exit": p.returncode, "msg": str(msg)[:300]}
 
 
-def _find_root(given):
+def _find_root(given: str | None) -> Path | None:
     if given:
         return Path(given)
     if os.environ.get("CUSTODES_ROOT"):
@@ -244,7 +328,7 @@ def _find_root(given):
     return None
 
 
-def _kernel_status(root):
+def _kernel_status(root: Path | None) -> tuple[bool, str]:
     """(usable, reason)."""
     if root is None:
         return False, ("no checkout found (pass --root, set CUSTODES_ROOT, or run from inside a clone of "
@@ -259,9 +343,9 @@ def _kernel_status(root):
     return True, f"Lean project found and built at {root / 'lean'}"
 
 
-def _env_checks(exe):
-    rows = []
-    def add(name, ok, detail):
+def _env_checks(exe: str) -> list[EnvRow]:
+    rows: list[EnvRow] = []
+    def add(name: str, ok: bool, detail: str) -> None:
         rows.append({"check": name, "ok": ok, "detail": detail})
     try:
         p = subprocess.run([exe, "--help"], capture_output=True, text=True, timeout=60)
@@ -276,12 +360,12 @@ def _env_checks(exe):
     except Exception as e:  # running from a source checkout
         add("Python package metadata", True, f"not installed as a distribution ({type(e).__name__}); running from source")
     try:
-        from . import specs  # noqa: F401
+        importlib.import_module(".specs", __package__)
         add("custodes_cert imports", True, str(Path(__file__).parent))
     except Exception as e:
         add("custodes_cert imports", False, repr(e))
     try:
-        import flint  # noqa: F401
+        importlib.import_module("flint")
         add("python-flint (optional, [fast])", True, "present")
     except ImportError:
         add("python-flint (optional, [fast])", True, "not installed; exact arithmetic falls back to fractions")
@@ -293,8 +377,8 @@ def _env_checks(exe):
     return rows
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(prog="custodiet selftest", description=__doc__.split("\n\n")[0])
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="custodiet selftest", description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--exe", help="the custodiet executable to test (default: the one on PATH)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--kernel", action="store_true", help="require the Lean kernel layer (error if unavailable)")
@@ -327,43 +411,45 @@ def main(argv=None):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    cases = []
+    cases: list[tuple[str, str, str, str, Cert]] = []
     for f in sorted(CERTS.glob("*.json")):
         cert = json.loads(f.read_text(encoding="utf-8"))
         cases.append((f.stem, cert.get("spec_id", "?"), "A", "original (known correct)", cert))
         for fam, label, c in variants(cert):
             cases.append((f.stem, cert.get("spec_id", "?"), fam, label, c))
 
-    say = (lambda *x: None) if a.quiet else (lambda *x: print(*x, flush=True))
+    def say(*x: object) -> None:
+        if not a.quiet:
+            print(*x, flush=True)
     say(f"custodiet selftest: {len(cases)} certificates, layers: {', '.join(layers)}, {a.jobs} jobs")
     if not k_ok:
         say(f"  kernel layer skipped: {k_why}")
     rootarg = str(root) if (k_ok and root) else None
     t0 = datetime.datetime.now()
     with tempfile.TemporaryDirectory(prefix="custodiet-selftest-") as tmp:
-        jobs = []
+        jobs: list[tuple[str, str, str, str, Path]] = []
         for i, (name, spec, fam, label, c) in enumerate(cases):
             p = Path(tmp) / f"{name}__{i:04d}.json"
             p.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
             jobs.append((name, spec, fam, label, p))
 
-        def work(j):
+        def work(j: tuple[str, str, str, str, Path]) -> Result:
             name, spec, fam, label, p = j
             why = None if fam == "A" else still_true(name, label)
-            r = {"cert": name, "spec_id": spec, "family": fam, "label": label,
-                 "should_accept": fam == "A" or why is not None, "why_true": why}
+            r: Result = {"cert": name, "spec_id": spec, "family": fam, "label": label,
+                         "should_accept": fam == "A" or why is not None, "why_true": why, "layers": {}}
             for layer in layers:
-                r[layer] = _run(exe, rootarg, layer, p)
+                r["layers"][layer] = _run(exe, rootarg, layer, p)
             return r
 
         with ThreadPoolExecutor(max(1, a.jobs)) as ex:
             results = list(ex.map(work, jobs))
     secs = (datetime.datetime.now() - t0).total_seconds()
 
-    summary, problems, by_design = _analyse(results, layers, env)
-    summary.update({"kernel": {"ran": k_ok, "why": k_why}, "seconds": round(secs, 1)})
+    summary, problems, by_design = _analyse(results, layers, env, {"ran": k_ok, "why": k_why}, round(secs, 1))
     (out / "custodiet-selftest-results.json").write_text(
-        json.dumps({"summary": summary, "environment": env, "problems": problems, "results": results},
+        json.dumps({"summary": summary, "environment": env, "problems": problems,
+                    "results": [_flat(r) for r in results]},
                    indent=1, ensure_ascii=False), encoding="utf-8")
     rp = out / "custodiet-selftest-report.md"
     rp.write_text(_report(results, layers, summary, problems, by_design, env, exe), encoding="utf-8")
@@ -372,13 +458,20 @@ def main(argv=None):
     return 1 if problems else 0
 
 
-def _refused(r, layer):
+def _flat(r: Result) -> dict[str, object]:
+    """The result as the results JSON has it: the layer outcomes as top-level keys after the others."""
+    flat: dict[str, object] = {k: v for k, v in r.items() if k != "layers"}
+    flat.update(r["layers"])
+    return flat
+
+
+def _refused(r: Result, layer: str) -> bool:
     """A real refusal: not the recheck layer's 'no checker for this type'."""
-    x = r[layer]
+    x = r["layers"][layer]
     return x["exit"] != 0 and not (layer == "recheck" and "no Rust re-check" in x["msg"])
 
 
-def _expect(r, layer):
+def _expect(r: Result, layer: str) -> str:
     """What the layer is designed to do with this certificate: 'accept', 'refuse', or 'any'."""
     if r["should_accept"]:
         if layer == "recheck":
@@ -392,51 +485,55 @@ def _expect(r, layer):
     return "any"
 
 
-def _analyse(results, layers, env):
+def _analyse(results: list[Result], layers: Sequence[str], env: list[EnvRow], kernel: KernelInfo,
+             seconds: float) -> tuple[Summary, list[Problem], list[Result]]:
     good = [r for r in results if r["should_accept"]]
     bad = [r for r in results if not r["should_accept"]]
-    s = {"certificates": len(results), "should_accept": len(good), "should_refuse": len(bad), "layers": {}}
-    problems = []
+    stats: dict[str, LayerStats] = {}
+    problems: list[Problem] = []
     for e in env:
         if not e["ok"]:
             problems.append({"where": "install", "cert": "", "label": e["check"], "expected": "works",
                              "got": "failed", "why": e["detail"]})
     for l in layers:
-        no_verdict = [r for r in results if l == "recheck" and r[l]["exit"] == 2 and "no Rust re-check" in r[l]["msg"]]
-        s["layers"][l] = {
-            "false_accepts": sum(r[l]["exit"] == 0 for r in bad),
-            "false_rejects": sum(r[l]["exit"] != 0 and r not in no_verdict for r in good),
+        no_verdict = [r for r in results if l == "recheck" and r["layers"][l]["exit"] == 2 and "no Rust re-check" in r["layers"][l]["msg"]]
+        stats[l] = {
+            "false_accepts": sum(r["layers"][l]["exit"] == 0 for r in bad),
+            "false_rejects": sum(r["layers"][l]["exit"] != 0 and r not in no_verdict for r in good),
             "no_verdict": len(no_verdict),
-            "caught": sum(r[l]["exit"] != 0 for r in bad)}
+            "caught": sum(r["layers"][l]["exit"] != 0 for r in bad)}
         for r in results:
             want = _expect(r, l)
-            got = "accept" if r[l]["exit"] == 0 else "refuse"
+            got = "accept" if r["layers"][l]["exit"] == 0 else "refuse"
             if want != "any" and want != got:
                 problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": r["family"],
-                                 "expected": want, "got": got, "why": r[l]["msg"]})
-            if l == "recheck" and r["family"] == "A" and r[l]["exit"] == 1:
+                                 "expected": want, "got": got, "why": r["layers"][l]["msg"]})
+            if l == "recheck" and r["family"] == "A" and r["layers"][l]["exit"] == 1:
                 problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": "A",
-                                 "expected": "accept or no verdict", "got": "contradicted", "why": r[l]["msg"]})
+                                 "expected": "accept or no verdict", "got": "contradicted", "why": r["layers"][l]["msg"]})
     # By-design passes: wrong numbers in well-formed certificates that validate lets through (the kernel's job).
-    by_design = [r for r in bad if r["validate"]["exit"] == 0]
+    by_design = [r for r in bad if r["layers"]["validate"]["exit"] == 0]
     deep = "check" if "check" in layers else "validate"
-    L = s["layers"][deep]
+    L = stats[deep]
     if problems:
-        s["bottom_line"] = (f"SELFTEST FAIL: {len(problems)} result(s) did not match the design; "
+        bottom_line = (f"SELFTEST FAIL: {len(problems)} result(s) did not match the design; "
                             "the report lists where and why.")
     elif deep == "check":
-        s["bottom_line"] = (f"SELFTEST PASS: everything behaved as designed. The full check let {L['false_accepts']} of "
+        bottom_line = (f"SELFTEST PASS: everything behaved as designed. The full check let {L['false_accepts']} of "
                             f"{len(bad)} wrong certificates through and raised {L['false_rejects']} false alarms on "
                             f"{len(good)} correct ones.")
     else:
-        s["bottom_line"] = (f"SELFTEST PASS (without the Lean kernel): the install works and every malformed "
+        bottom_line = (f"SELFTEST PASS (without the Lean kernel): the install works and every malformed "
                             f"certificate was refused. {len(by_design)} well-formed certificates with wrong numbers "
                             f"passed validate, as designed; only the kernel layer can catch those, and it did not run.")
-    s["passed"] = not problems
+    s: Summary = {"certificates": len(results), "should_accept": len(good), "should_refuse": len(bad),
+                  "layers": stats, "bottom_line": bottom_line, "passed": not problems, "kernel": kernel,
+                  "seconds": seconds}
     return s, problems, by_design
 
 
-def _report(results, layers, s, problems, by_design, env, exe):
+def _report(results: list[Result], layers: Sequence[str], s: Summary, problems: list[Problem],
+            by_design: list[Result], env: list[EnvRow], exe: str) -> str:
     import platform
     ver = next((e["detail"] for e in env if e["check"] == "Python package metadata"), "")
     good, bad = s["should_accept"], s["should_refuse"]
@@ -456,7 +553,7 @@ def _report(results, layers, s, problems, by_design, env, exe):
                  "mathematics too, clone the repository, run `lake build` in its `lean/` folder, and rerun "
                  "`custodiet selftest` from inside the clone.")
     w.append(f"- Malformed certificates (bad type, encoding, shape, keys, schema, fingerprint) refused by "
-             f"`validate`: {sum(r['validate']['exit'] != 0 for r in results if _expect(r, 'validate') == 'refuse')} of "
+             f"`validate`: {sum(r['layers']['validate']['exit'] != 0 for r in results if _expect(r, 'validate') == 'refuse')} of "
              f"{sum(_expect(r, 'validate') == 'refuse' for r in results)}.")
     w.append(f"- Results that did not match the design: **{len(problems)}**.\n")
     w.append("## Where and why things went wrong\n")

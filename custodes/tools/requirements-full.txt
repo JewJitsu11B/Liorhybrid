@@ -9,7 +9,11 @@ hypothesis==6.173.2
 numpy==2.5.3
 scipy==1.18.1
 # Tools of docs/plans/ALL_GREEN_PLAN.md (all have no-GIL-safe wheels on 3.14t; measured 2026-12-15).
-# crosshair-tool==0.0.118 is added once python3.14-dev headers are installed (it builds from source).
+# crosshair-tool builds from source (needs python3.14-dev) and its tracer re-enables the GIL on import, so
+# it only ever runs in its own process. Pin exactly: unpinned, pip falls back to a broken 2022 release.
+crosshair-tool==0.0.118
+# type information for scipy (used by mypy and Pyright only; never imported at run time)
+scipy-stubs==1.18.1.1
 pytest==9.2.0
 mypy==2.4.1
 pyright==1.1.414

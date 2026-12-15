@@ -68,10 +68,7 @@ impl<'a> Sub<&'a QI> for &'a QI {
 impl<'a> Mul<&'a QI> for &'a QI {
     type Output = QI;
     fn mul(self, o: &QI) -> QI {
-        QI {
-            re: &self.re * &o.re - &self.im * &o.im,
-            im: &self.re * &o.im + &self.im * &o.re,
-        }
+        QI { re: &self.re * &o.re - &self.im * &o.im, im: &self.re * &o.im + &self.im * &o.re }
     }
 }
 impl Neg for &QI {

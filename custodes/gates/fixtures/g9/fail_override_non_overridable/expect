@@ -1,0 +1,3 @@
+fail
+refused: rule stale_hash cannot be overridden
+stale_hash src/solve.py: sha256 in the certificate does not match
