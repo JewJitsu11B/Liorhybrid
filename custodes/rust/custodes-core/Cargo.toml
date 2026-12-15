@@ -1,0 +1,13 @@
+[package]
+name = "custodes-core"
+description = "Exact arithmetic (Q, Q(i)), matrices, groups, nerves, cocycles and holonomy. Pure: no I/O. Untrusted: results here are proposals until a checker certifies them."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+num-bigint.workspace = true
+num-rational.workspace = true
+num-traits.workspace = true

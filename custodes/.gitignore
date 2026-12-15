@@ -1,0 +1,6 @@
+lean/.lake/
+__pycache__/
+*.pyc
+.hypothesis/
+.work/
+**/.lake/

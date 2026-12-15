@@ -1,0 +1,5 @@
+name = "fx"
+root = "."
+[lean]
+project = "proj"
+toolchain = "leanprover/lean4:v4.35.0"

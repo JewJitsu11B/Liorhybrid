@@ -1,0 +1,44 @@
+# The gates G8 supervises. Each gate is run on every case under its fixtures directory.
+# A case has `expect`: first line `fail` or `pass`; every further line must appear in the output.
+[[gate]]
+id = "G1"
+script = "g1_tokens.py"
+fixtures = "fixtures/g1"
+
+[[gate]]
+id = "G2"
+script = "g2_axioms.py"
+fixtures = "fixtures/g2"
+
+[[gate]]
+id = "G4"
+script = "g4_registry.py"
+fixtures = "fixtures/g4"
+
+[[gate]]
+id = "G6"
+script = "g6_python.py"
+fixtures = "fixtures/g6"
+
+[[gate]]
+id = "G7"
+script = "g7_pins.py"
+fixtures = "fixtures/g7"
+
+# G8 supervises itself: each of its cases is a gates.toml naming a dummy gate.
+[[gate]]
+id = "G8"
+script = "g8_meta.py"
+fixtures = "fixtures/g8"
+arg = "--gates"
+case_file = "gates.toml"
+
+[[gate]]
+id = "G5"
+script = "g5_certs.py"
+fixtures = "fixtures/g5"
+
+[[gate]]
+id = "G3"
+script = "g3_replay.py"
+fixtures = "fixtures/g3"

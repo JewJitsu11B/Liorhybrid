@@ -1,0 +1,15 @@
+[package]
+name = "custodes-check"
+description = "The trust boundary: untrusted Candidates in, Certified results out, minted only by a kernel-checking backend."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+custodes-core = { path = "../custodes-core" }
+custodes-cert = { path = "../custodes-cert" }
+num-traits.workspace = true
+regex.workspace = true
+serde_json.workspace = true

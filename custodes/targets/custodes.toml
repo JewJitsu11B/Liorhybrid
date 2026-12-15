@@ -1,0 +1,47 @@
+# Target: custodes itself — its Lean certificate library, its Python checks and its certificates.
+name = "custodes"
+root = ".."
+# gates/fixtures holds planted violations (tested by G8); .work holds generated files (G5 checks them)
+# physcheck is its own Lake project (depends on Physlib); gated by targets/physcheck.toml
+scan_exclude = [".lake", ".git", ".work", "fixtures", "physcheck"]
+# Gates that apply to this target; others are reported SKIP (never PASS).
+gates = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"]
+
+[lean]
+mode = "project"
+project = "lean"
+toolchain = "leanprover/lean4:v4.35.0"
+libs = [{ name = "Custodes", srcDir = "lean" }]
+# metaprograms the gates run, not part of any library: audit fragments that common.py splices into
+# generated files, and the G3 replay drivers (run with `lean --run`)
+templates = ["gates/*_body.lean", "gates/replay/*.lean"]
+
+[papers]
+# The two-page explainer cites its claims with \lean{...}; G4 resolves, fingerprints and checks them.
+tex = ["docs/explainer/*.tex"]
+registry = "../registry/custodes.toml"   # relative to this file
+# PhysCheck.* tags need Physlib, which this target does not build: checked by targets/physcheck.toml
+delegate = [{ prefix = "PhysCheck.", target = "physcheck.toml" }]
+
+[python]
+dir = "python"
+checks = ["check_*.py"]
+timeout_s = 900
+
+[python.requires]
+sympy = "1.14.0"
+python-flint = "0.9.0"
+hypothesis = "6.173.2"
+numpy = "2.5.3"
+scipy = "1.18.1"
+
+[certs]
+dirs = ["python/examples"]
+mutate = true
+generate = { seed = 1, count = 8 }
+
+[replay]
+# G3: the library's declarations and every certificate, each with its closure, replayed by Lean's
+# kernel (leanchecker) and an independent kernel (nanoda)
+library = true
+certs = true

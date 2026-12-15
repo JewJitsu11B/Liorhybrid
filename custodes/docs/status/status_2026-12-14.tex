@@ -1,0 +1,81 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\setlist{nosep,leftmargin=1.4em}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\sect}[1]{\par\vspace{6pt}{\large\bfseries #1}\par\vspace{2pt}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\ut}{\textcolor{orange!80!black}{\textbf{(under test)}}}
+\newcommand{\ok}{\textcolor{green!45!black}{\textbf{done}}}
+\newcommand{\todo}{\textcolor{red!60!black}{\textbf{not started}}}
+\begin{document}
+\pagestyle{plain}
+{\LARGE\bfseries Custodes: status report}\\[3pt]
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 14 December 2026}
+
+\sect{One-paragraph summary}
+Custodes is a proof-carrying verification stack: Python computes, Lean~4 (v4.35.0 + Mathlib) checks a certificate, and eight gates (G1--G8) fail closed. Since the last report we answered Prof.\ Vaia's question on global gluing obstructions with a two-page explainer and three of the five follow-up items (gluing theorem, vacuity gate, torsion). Two further pieces are built and checked file by file but not yet run through the whole gate suite: \emph{refinement isomorphisms} (Čech $H^1$ does not change under barycentric subdivision) and \emph{marginal-problem / contextuality certificates} (sheaf-style ``local data that cannot glue''). Items marked \ut{} have passed their standalone checks and are waiting on the full library build and gate run.
+
+\sect{Rules every item meets}
+No \code{sorry}, \code{admit}, \code{native\_decide} or added axioms. \code{\#print axioms} of every cited theorem $\subseteq$ \{\code{propext}, \code{Classical.choice}, \code{Quot.sound}\}. Every formal claim has an independent Python check in exact arithmetic that prints \code{PASS=n FAIL=m} and catches a planted bug.
+
+\sect{Vaia follow-up plan (five items)}
+\begin{tabularx}{\linewidth}{@{}p{0.3cm}p{4.1cm}X p{1.9cm}@{}}
+\toprule
+& \textbf{Item} & \textbf{What exists} & \textbf{Status}\\\midrule
+1 & End-to-end gluing theorem & \code{Gluing.lean}: $\text{glue exists}\iff$ class in $\check H^1=0$; certificates for $\dim\check H^1$, for a global section, and for an obstruction (dual vector $y$ with $y^\top\delta_0=0$, $y\cdot c\neq0$). Worked cases: circle ($b_1=1$), disk (0), sphere (0), torus (2). Python: \code{check\_gluing} PASS=1121. & \ok\\
+2 & Vacuity gate (G4 satisfiability) & Each cited theorem needs a \code{\_sat} witness that its hypotheses can hold; trivial ones discharged automatically. Fixtures 15/15. Custodes in fail mode; liorhybrid in warn mode (66 witnesses missing, 44 auto). & \ok\\
+3 & Torsion (Smith normal form over $\mathbb Z$) & \code{Smith.lean}: certified cokernel isomorphism; $H^2(\mathbb{RP}^2;\mathbb Z)\cong\mathbb Z/2$, $H^1=0$. Python: \code{check\_smith} PASS=2030. & \ok\\
+4 & Comparison theorem (nerve / discrete $\to$ continuous) & Refinement isomorphism built (next section); the general nerve theorem for finite simplicial complexes is still to do. & partial; refinement \ut\\
+5 & Nonabelian (gauge-group) gluing & Not yet started. & \todo\\
+\bottomrule
+\end{tabularx}
+
+\sect{New since the last report}
+\textbf{Refinement isomorphism certificate \ut.} For a complex $X$ and its barycentric subdivision $X'$ we certify that the pull-back $\varphi=f^*$ (with $f(\sigma)=\min\sigma$) induces a bijection $\check H^1(X)\to\check H^1(X')$. Over $\mathbb Z$ the certificate is the cochain-map equations plus a two-sided homotopy:
+\[
+\psi_1\varphi_1 = 1,\qquad \varphi_1\psi_1 = 1 + e_0K_0 + K_1e_1 ,
+\]
+which gives injectivity and surjectivity directly, with no dimension count. Lean: \code{Refine.lean}, \code{RefineZ.lean} (integer-list checker with row-splitting), one generated file per space.
+
+\begin{tabularx}{\linewidth}{@{}lllllX@{}}
+\toprule
+\textbf{Space} & \textbf{$X'$ cells} & \textbf{$b_1$} & \textbf{Lean time} & \textbf{Peak memory} & \textbf{Status}\\\midrule
+circle & small & 1 & 2 s & 2.4 GB & module built\\
+disk & small & 0 & 2 s & 2.4 GB & module built\\
+sphere & 26/72/48 & 0 & 61 s & 4.4 GB & module built\\
+torus & 42/126/84 & 2 & $\approx$300 s & 6.5 GB & standalone check passed; module build \ut\\
+\bottomrule
+\end{tabularx}
+
+Independent check \code{check\_refine.py} reads the matrices out of the Lean files (not from the generator) and verifies in exact arithmetic all cochain-map and homotopy equations, $\chi(X)=\chi(X')$, $\dim\check H^1(X)=\dim\check H^1(X')=b_1$, and that $\varphi$ sends a cocycle basis to independent classes. Result: \textbf{PASS=108 FAIL=0}. Planted bug (one entry of the sphere's $\psi_1$ changed): caught, 4 FAIL.
+
+\textbf{Marginal problem / contextuality \ut.} Same shape as gluing, with probabilities: local distributions on contexts either come from one global joint distribution (certificate: $q\ge0$, $Mq=p$) or provably do not (Farkas certificate: $y^\top M\ge0$, $y\cdot p<0$). Lean \code{Marginal.lean}: Specker triangle cannot glue, the CHSH/PR box cannot glue, and a path of contexts glues (Vorob'ev). Standalone check 2.3 s, standard axioms. Python \code{check\_marginal.py}: \textbf{PASS=358 FAIL=0} (exact checks, an LP cross-check and a random Vorob'ev test).
+
+\textbf{Gate plumbing \ut.} G6 now passes the target root to the Python checks (\code{CUSTODES\_TARGET\_ROOT}), so a check can re-read generated Lean files; \code{numpy} and \code{scipy} are pinned for G7.
+
+\sect{Gate results}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Run} & \textbf{Result}\\\midrule
+Custodes, last full run (before refinement/marginal) & G1--G8 PASS. G6: 5/5 scripts (296, 21, 2483, 1121, 2030 checks).\\
+liorhybrid G4 & PASS in warn mode (13 s).\\
+Custodes, full run with refinement + marginal & \ut{} --- runs after the library build finishes. G6 will then run 7 scripts.\\
+\bottomrule
+\end{tabularx}
+
+\sect{What is still trusted}
+The input complexes and distributions (we certify claims \emph{about} the data, not that the data model the physics); that the cover is good enough for the discrete answer to equal the continuous one (resolution: exact past a good-cover threshold; the recurrent / self-similar case carries a $\lim^1$ term not yet covered); the Lean kernel, cross-checked by G3 with an independent kernel.
+
+\sect{Next steps, in order}
+\begin{enumerate}
+\item Finish the library build, run all gates in sequence, commit and push \ut.
+\item Item 4: nerve / comparison theorem for finite simplicial complexes.
+\item Item 5: nonabelian gluing (gauge groups; $\check H^1$ as a pointed set).
+\item Write the 66 liorhybrid satisfiability witnesses and switch G4 there to fail mode.
+\item Offered, not started: a provenance gate that screens data for PRNG fingerprints (the seed-42 \code{randn} case reproduced exactly); $\lim^1$ certificates for the recurrent case.
+\end{enumerate}
+\end{document}
