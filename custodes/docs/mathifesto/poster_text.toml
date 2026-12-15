@@ -1,0 +1,92 @@
+# Every word the corrected Odyssey Mission poster will carry, region by region.
+# Source of truth for the painters: nothing is painted that is not here.
+# APPROVED by Sam, 2026-12-15 (row 7 of R2: "formalization"). Any later change needs his approval again. Wording follows the poster's original intent; garbled words are restored, and
+# facts are matched to the project (steps.toml). Lines marked GUESS are where the original is too garbled
+# to read with certainty.
+
+[R1_toolchain]
+title = "THE TOOLCHAIN: A SINGLE INTEGRATED VERIFICATION BATTERY"   # was an em dash (house style: colon)
+rows = [
+  ["mypy", "Static type consistency (strict)"],
+  ["Pyright", "Independent static type analysis (strict)"],
+  ["Beartype", "Runtime type enforcement over the test suite"],
+  ["jaxtyping", "Array shapes and numerical types"],
+  ["SymPy", "Exact symbolic algebra and identities"],
+  ["Lean 4 + Mathlib + Physlib", "Machine-checked mathematical proofs and formalized physics"],  # PhysLean is now Physlib
+  ["Hypothesis", "Property-based testing and counterexample discovery"],
+  ["pytest", "The test runner every Python check goes through"],
+  ["Z3", "Constraint satisfiability and logical consistency"],
+  ["python-flint / Arb", "Rigorous numerical computation with certified error bounds"],
+  ["SageMath", "Independent computational algebra and group theory"],
+  ["Cadabra", "Tensor algebra, index symmetries and their simplification"],
+  ["Pint", "Physical units and dimensional homogeneity"],
+  ["CrossHair", "Symbolic execution of Python against its contracts"],
+  ["Mutmut", "Mutation testing: do the tests detect planted errors?"],
+  ["Rust Clippy", "Lints on the Rust implementation, warnings as errors"],
+]
+# 16 rows (Change 2): the poster is lengthened to hold them; nothing below the band is altered.
+
+[R2_paper]
+title = "WHAT IT MEANS FOR A PAPER."
+subtitle = "Assuming comprehensive formalization and successful verification:"
+header = ["Validity dimension", "Assurance"]
+rows = [
+  ["Type consistency", "Very strong"],
+  ["Dimensional consistency of tensors", "Very strong"],
+  ["Symbolic correctness", "Very strong"],
+  ["Deductive correctness", "Exceptionally strong with formal proof"],
+  ["Reproducibility", "Strong with published verification artifacts"],
+  ["Consistency with formalized physics", "Strong within verified scope"],
+  ["Correspondence between proofs and formalization", "Verified where explicitly mapped"],  # Sam, 2026-12-15
+  ["Empirical validity", "Requires observation"],
+]
+
+[R3_assurance]
+title = "MISSION ASSURANCE"
+scope = "High confidence in internal mathematical correctness within the formalized scope."
+coverage = "Complementary detection of type, algebraic, logical, numerical, tensor, unit and implementation errors."   # "tattver" read as tensor
+strength = "Machine-checked proofs reinforced by symbolic verification, certified numerics and automated counterexample discovery."
+limits = "Mathematical verification does not independently establish empirical validity. Reality retains supreme epistemic authority."
+
+[R4_philosophy]
+title = "MISSION PHILOSOPHY"
+body = "We are flying an unrepeatable mission with eight billion souls aboard. No rescue vehicle. No backup crew. No second spacecraft."
+chant = ["FAIL LOUDLY.", "FAIL EARLY.", "FAIL OFTEN.", "FAIL SAFELY.", "SO THAT WE MAY SUCCEED."]
+
+[R5_upshot]
+body = "A single integrated verification battery providing a layered, complementary and adversarial examination of a paper's internal mathematical validity: computational, numerical, algebraic, deductive, physical and structural consistency."
+
+[R6_salvo]
+text = "THE STANDARD SALVO RUN ON ANYTHING CATEGORICALLY APPLICABLE"   # was "CATEGOCIALLY"
+equations = ["σₓσᵧ = iσ_z", "σᵢσⱼ = δᵢⱼ I + i εᵢⱼₖ σₖ", "(iγ^μ ∂_μ − m) ψ = 0"]   # set as typeset math, not this plain text
+
+[R7_header_equations]
+# check only: both already read correctly; repainted only if a glyph proves wrong at 2x
+equations = ["(iγ^μ ∂_μ − m) ψ = 0", "σᵢσⱼ = δᵢⱼ I + i εᵢⱼₖ σₖ"]
+
+[R8_banner]
+text = "WHEN FAILURE IS NOT AN OPTION, THE ABILITY TO FAIL SAFELY IS A NECESSITY."   # adds "SAFELY", as in Sam's text
+
+# Unchanged and not repainted (already correct): the title, "Rigorous mathematics to help our democracy find its
+# way home.", the three slogan banners, the neighbors quote and "Liberation through epistemic discipline.",
+# "THE UPSHOT", and "(c) Sam Leizerman 2026".
+
+# ---- R10: the verification pipeline flow chart (DRAFT, NOT YET APPROVED by Sam) ----
+# Inserted as a new full-width band between the toolchain band and the Mission assurance row; everything below
+# moves down unchanged. Facts from steps.toml and the runner. Gate names use the approved rev. 11 numbering
+# (G0..G8: old G8 -> G0, old G9 -> G8), which must land in the repo before this poster is published.
+[R10_pipeline]
+title = "THE VERIFICATION PIPELINE"
+# left to right; "lanes" run side by side after G0, each lane listing its steps
+start = ["THE PAPER", "Claims become machine-readable certificates. The producers are untrusted."]
+first = ["G0: TEST THE GATES", "Runs first. Every gate must refuse its own planted wrong certificates."]
+lanes = [
+  ["PROOF CHECKS", "Lean 4 kernel", "G1 forbidden tokens", "G2 axioms and unsafe code", "G3 independent kernel replay", "G4 every cited result exists", "G5 certificates", "G7 pinned versions"],
+  ["RE-CHECKS", "G6 exact Python re-checks", "pytest over every script", "Hypothesis, SymPy"],
+  ["INDEPENDENT SYSTEMS", "Z3", "SageMath", "python-flint / Arb", "Cadabra", "each in its own process"],
+  ["CODE QUALITY", "mypy, Pyright", "Beartype, jaxtyping, Pint", "CrossHair", "Mutmut", "Rust Clippy"],
+  ["SELF-TESTS", "wrong certificates must be refused", "true ones accepted"],
+]
+scope = ["G8: SCOPE", "Every tool proves it checked exactly what it claimed."]
+verdict = ["THE VERDICT", "PASS, FAIL, or SKIPPED. A skipped step is never a passed step. Overrides are signed into a hash-chained log."]
+referee = "Reality is the referee."
