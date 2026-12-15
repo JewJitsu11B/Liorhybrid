@@ -133,3 +133,7 @@ Nothing is committed or pushed until you say so.
   tools" (the battery is now 16).
 - Sam approved the corrections (2026-12-15, "And make corrections"): "head headfirst" -> "go headfirst";
   "fourteen complementary verification tools" -> "sixteen". Applied to prose_verbatim.md; no other wording changed.
+- Pipeline band R10 APPROVED by Sam (2026-12-15): G0 is the start, then the paper; navy arrows for the loops
+  (G0 checks itself; G0 tests G1..G8 before any paper is read; the battery checks its own code; FAIL returns
+  to the paper). Drawn by _work/PC/scripts/pc_band2.py. The G0..G8 labels match the repo only after the
+  rename in v0.1.5.

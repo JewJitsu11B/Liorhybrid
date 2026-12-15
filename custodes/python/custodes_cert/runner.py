@@ -47,7 +47,7 @@ G9_STEP = "g9"
 PROBE_TIMEOUT_S = 120
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
-STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s")
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
@@ -87,6 +87,8 @@ class Step:
     scope: dict[str, list[str]] | None
     strict: bool
     run_first: bool = False
+    exclusive: bool = False   # runs alone, after every other step, one exclusive step at a time
+    timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
 
     @property
     def is_tool_step(self) -> bool:
@@ -235,6 +237,16 @@ def _bool(v: object, what: str) -> bool:
     return v
 
 
+def _step_timeout(t: dict[str, object], where: str) -> int | None:
+    """A step's optional timeout_s: a positive whole number of seconds."""
+    if "timeout_s" not in t:
+        return None
+    v = _int(t["timeout_s"], f"{where} timeout_s")
+    if v <= 0:
+        raise ConfigError(f"{where} timeout_s must be positive")
+    return v
+
+
 def _parse_step(raw: object, n: int) -> Step:
     t = _table(raw, f"steps.toml step {n}")
     sid = _str(t.get("id"), f"steps.toml step {n} id") if "id" in t else f"#{n}"
@@ -258,7 +270,9 @@ def _parse_step(raw: object, n: int) -> Step:
                 interpreter=_str(t["interpreter"], f"{where} interpreter"),
                 fixtures=_str(t["fixtures"], f"{where} fixtures") if "fixtures" in t else None,
                 scope=scope, strict=_bool(t["strict"], f"{where} strict") if "strict" in t else False,
-                run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False)
+                run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False,
+                exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
+                timeout_s=_step_timeout(t, where))
 
 
 def load_registry(root: Path) -> Registry:
@@ -488,7 +502,8 @@ class _Ctx:
             v["result"] = str(self.report_dir / "results" / f"{step.id}.result.json")
         return v
 
-    def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g9"]) -> _Exec:
+    def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g9"],
+             timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
         try:
             p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root), stdout=subprocess.PIPE,
@@ -510,7 +525,8 @@ class _Ctx:
 
         reader = threading.Thread(target=pump, name=f"custodiet-{step_id}-out", daemon=True)
         reader.start()
-        deadline = time.monotonic() + self.cfg.timeout_s
+        limit = timeout_s if timeout_s is not None else self.cfg.timeout_s
+        deadline = time.monotonic() + limit
         problem: str | None = None
         rc: int | None = None
         while True:
@@ -522,7 +538,7 @@ class _Ctx:
             if self.cancel.is_set():
                 problem = "cancelled while running"
             elif time.monotonic() > deadline:
-                problem = f"timed out after {self.cfg.timeout_s} s"
+                problem = f"timed out after {limit} s"
             if problem is not None:
                 _kill(p)
                 try:
@@ -672,7 +688,7 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     result_path = Path(ctx.values(step)["result"]) if step.is_tool_step else None
     log_path = ctx.report_dir / "logs" / f"{step.id}.log"
     with open(log_path, "w", encoding="utf-8") as log:
-        ex = ctx.exec(step.id, argv, log, "line")
+        ex = ctx.exec(step.id, argv, log, "line", step.timeout_s)
         status, why = _status_of(ex)
         summary = why or _last_line(ex.lines)
         cert: Path | None = None
@@ -777,9 +793,13 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
             ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": why, "elapsed_s": 0.0})
         else:
             runnable.append(s)
-    # execution order: run_first steps (G8) to completion, then the rest in file order; g9 last
+    # execution order: run_first steps (G8) to completion, then the rest in file order, then each exclusive
+    # step alone (it brings its own threads; running it beside others starves both), g9 last
     rest = [s for s in runnable if s.id != G9_STEP]
-    for wave in ([s for s in rest if s.run_first], [s for s in rest if not s.run_first]):
+    waves = [[s for s in rest if s.run_first and not s.exclusive],
+             [s for s in rest if not s.run_first and not s.exclusive]]
+    waves += [[s] for s in rest if s.exclusive]
+    for wave in waves:
         _run_wave(ctx, wave, outcomes)
     g9 = next((s for s in runnable if s.id == G9_STEP), None)
     if g9 is not None:

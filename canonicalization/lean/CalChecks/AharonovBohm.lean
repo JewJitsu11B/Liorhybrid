@@ -21,6 +21,9 @@ Carrier `J ∈ M₂(ℂ)`, closure `J J†`.  The chain, label by label (sympy: 
                                equal carriers: Born `4 cos²(Φ/2)`, Lorentz its square, concurrence fixed
 * AB10 `flux_periodic`, `flux_invisible_iff`
                                the flux is read modulo `2π`, and is invisible exactly on `2π ℤ`
+* AB13 `Groupoid.holonomy`, `Groupoid.holonomy_separates_iff`, `Groupoid.gaugeIso`
+                               the same phase as a functor from the fundamental groupoid of the
+                               punctured plane to `U(1)`; gauge freedom is a natural isomorphism
 
 Along a path the carrier is taken entry by entry (`ψ : ℝ → ℂ`): the phase is central, so it acts on
 each matrix entry in the same way.
@@ -290,5 +293,208 @@ theorem flux_invisible_iff (Φ : ℝ) : exp (Φ * I) = 1 ↔ ∃ n : ℤ, Φ = n
     exact_mod_cast mul_right_cancel₀ I_ne_zero h2
   · rintro ⟨n, h⟩
     exact ⟨n, by rw [h]; push_cast; ring⟩
+
+
+/-! ### AB13: the holonomy functor on the fundamental groupoid
+
+The accessible region is the punctured plane `X = ℂ ∖ {0}` (the flux line removed). Its universal
+cover is `exp : ℂ → X`. Lifting a path through `exp` and taking the change of logarithm is
+well defined on endpoint-preserving homotopy classes (the monodromy theorem), so the phase
+`exp (i Φ Δarg / 2π)` is a functor from the fundamental groupoid `Π₁(X)` to `U(1)` regarded as a
+one-object groupoid (`SingleObj Circle`). Units as in AB7-AB10: `q/ħ = 1`, so one winding carries
+phase `Φ`.
+
+* `holonomy`            the functor: objects are points, morphisms are homotopy classes of paths,
+                        composition is concatenation, and the image is a gauge phase
+* `dlog_trans`          the change of logarithm adds under concatenation (functoriality)
+* `windingLoop_class_inj` the winding-`n` loops are pairwise non-homotopic (topology: the classes)
+* `holonomy_winding`    winding `n` is sent to `exp (i n Φ)`
+* `holonomy_separates_iff` the functor tells winding 1 from winding 0 exactly when `Φ ∉ 2π ℤ`:
+                        homotopy alone does not make the classes observable
+* `gaugeIso`, `gauged_loop` a gauge transformation `g` multiplies the phase of an open path from
+                        `x` to `y` by `g y (g x)⁻¹`; the result is naturally isomorphic to the
+                        original functor, and loops are untouched
+
+Not stated here: that the change of argument equals the line integral `∮ dθ` along a smooth loop
+(AB7 computes that integral separately).
+-/
+
+namespace Groupoid
+
+open CategoryTheory
+
+/-- The region the electron can reach: the plane with the flux line removed. -/
+abbrev Punctured := {z : ℂ // z ≠ 0}
+
+/-- The universal cover `exp : ℂ → ℂ ∖ {0}`. -/
+noncomputable def cover : ℂ → Punctured := fun z ↦ ⟨_, z.exp_ne_zero⟩
+
+theorem cover_isCoveringMap : IsCoveringMap cover := Complex.isCoveringMap_exp
+
+/-- The starting lift over `x`: its principal logarithm. -/
+noncomputable def base (x : Punctured) : cover ⁻¹' {x} :=
+  ⟨Complex.log x, Subtype.ext (Complex.exp_log x.2)⟩
+
+/-- The change of logarithm along a homotopy class of paths from `x` to `y`. -/
+noncomputable def dlog {x y : Punctured} (γ : Path.Homotopic.Quotient x y) : ℂ :=
+  (cover_isCoveringMap.monodromy γ (base x) : ℂ) - Complex.log x
+
+/-- The change of logarithm does not depend on which lift of the start is used. -/
+theorem sub_monodromy {x y : Punctured} (γ : Path.Homotopic.Quotient x y)
+    (e e' : cover ⁻¹' {x}) :
+    (cover_isCoveringMap.monodromy γ e' : ℂ) - e' =
+      (cover_isCoveringMap.monodromy γ e : ℂ) - e := by
+  have hx : Complex.exp (e' : ℂ) = Complex.exp (e : ℂ) := by
+    have h1 : cover e' = x := e'.2
+    have h2 : cover e = x := e.2
+    exact congrArg Subtype.val (h1.trans h2.symm)
+  obtain ⟨n, hn⟩ := Complex.exp_eq_exp_iff_exists_int.mp hx
+  obtain ⟨γ⟩ := γ
+  have hc : Complex.exp (n * (2 * Real.pi * I)) = 1 := Complex.exp_int_mul_two_pi_mul_I n
+  let Γ := cover_isCoveringMap.liftPath γ e (γ.source.trans e.2.symm)
+  let Γ' : C(unitInterval, ℂ) :=
+    ⟨fun t ↦ Γ t + n * (2 * Real.pi * I), Γ.continuous.add continuous_const⟩
+  have hΓ' : cover ∘ Γ' = γ := by
+    funext t
+    have h := congrFun (cover_isCoveringMap.liftPath_lifts γ e (γ.source.trans e.2.symm)) t
+    apply Subtype.ext
+    change Complex.exp (Γ t + n * (2 * Real.pi * I)) = (γ t : ℂ)
+    rw [Complex.exp_add, hc, mul_one]
+    exact congrArg Subtype.val h
+  have h0 : Γ' 0 = e' := by
+    change Γ 0 + n * (2 * Real.pi * I) = e'
+    rw [cover_isCoveringMap.liftPath_zero, hn]
+  have hm' := cover_isCoveringMap.monodromy_eq_apply_one hΓ' h0
+  have hm : (cover_isCoveringMap.monodromy (.mk γ) e : ℂ) = Γ 1 :=
+    cover_isCoveringMap.coe_monodromy_mk γ e
+  change (cover_isCoveringMap.monodromy (.mk γ) e' : ℂ) - e' =
+    (cover_isCoveringMap.monodromy (.mk γ) e : ℂ) - e
+  rw [hm', hm, hn]
+  change Γ 1 + n * (2 * Real.pi * I) - ((e : ℂ) + n * (2 * Real.pi * I)) = Γ 1 - e
+  ring
+
+/-- Functoriality: the change of logarithm adds under concatenation. -/
+theorem dlog_trans {x y z : Punctured} (γ : Path.Homotopic.Quotient x y)
+    (γ' : Path.Homotopic.Quotient y z) : dlog (γ.trans γ') = dlog γ + dlog γ' := by
+  unfold dlog
+  rw [cover_isCoveringMap.monodromy_trans_apply]
+  have := sub_monodromy γ' (base y) (cover_isCoveringMap.monodromy γ (base x))
+  have hb : ((base y : cover ⁻¹' {y}) : ℂ) = Complex.log (y : ℂ) := rfl
+  rw [hb] at this
+  linear_combination this
+
+theorem dlog_refl (x : Punctured) : dlog (Path.Homotopic.Quotient.refl x) = 0 := by
+  unfold dlog
+  rw [cover_isCoveringMap.monodromy_refl]
+  simp [base]
+
+/-- The Aharonov-Bohm holonomy as a functor `Π₁(X) ⥤ U(1)` (one-object groupoid). -/
+noncomputable def holonomy (Φ : ℝ) : FundamentalGroupoid Punctured ⥤ SingleObj Circle where
+  obj _ := SingleObj.star Circle
+  map γ := Circle.exp (Φ / (2 * Real.pi) * (dlog γ).im)
+  map_id x := by
+    change Circle.exp (Φ / (2 * Real.pi) * (dlog (Path.Homotopic.Quotient.refl x.as)).im) = 1
+    rw [dlog_refl]; simp
+  map_comp f g := by
+    rw [SingleObj.comp_as_mul, FundamentalGroupoid.comp_eq, dlog_trans, Complex.add_im, mul_add,
+      Circle.exp_add, mul_comm]
+
+/-- The point `1` of the punctured plane. -/
+def one : Punctured := ⟨1, one_ne_zero⟩
+
+/-- The loop at `1` that winds `n` times around the flux line. -/
+noncomputable def windingLoop (n : ℤ) : Path one one where
+  toFun t := cover (2 * Real.pi * I * n * (t : ℝ))
+  continuous_toFun := cover_isCoveringMap.continuous.comp (by fun_prop)
+  source' := by apply Subtype.ext; simp [cover, one]
+  target' := by
+    apply Subtype.ext
+    change Complex.exp (2 * Real.pi * I * n * ((1 : ℝ) : ℂ)) = 1
+    rw [Complex.ofReal_one, mul_one, mul_comm]
+    exact Complex.exp_int_mul_two_pi_mul_I n
+
+theorem dlog_windingLoop (n : ℤ) :
+    dlog (Path.Homotopic.Quotient.mk (windingLoop n)) = 2 * Real.pi * I * n := by
+  let Γ : C(unitInterval, ℂ) := ⟨fun t ↦ 2 * Real.pi * I * n * (t : ℝ), by fun_prop⟩
+  have hΓ : cover ∘ Γ = windingLoop n := rfl
+  have h0 : Γ 0 = base one := by
+    change 2 * Real.pi * I * n * ((0 : ℝ) : ℂ) = Complex.log 1
+    simp
+  unfold dlog
+  rw [cover_isCoveringMap.monodromy_eq_apply_one hΓ h0]
+  change 2 * Real.pi * I * n * ((1 : ℝ) : ℂ) - Complex.log 1 = _
+  simp
+
+/-- Topology fixes the classes: loops of different winding are not homotopic. -/
+theorem windingLoop_class_inj (n m : ℤ) :
+    Path.Homotopic.Quotient.mk (windingLoop n) = Path.Homotopic.Quotient.mk (windingLoop m) ↔
+      n = m := by
+  constructor
+  · intro h
+    have := congrArg dlog h
+    rw [dlog_windingLoop, dlog_windingLoop] at this
+    have hπ : (2 * Real.pi * I : ℂ) ≠ 0 := by simp [Real.pi_ne_zero, I_ne_zero]
+    exact_mod_cast mul_left_cancel₀ hπ this
+  · rintro rfl; rfl
+
+/-- The winding-`n` class carries phase `exp (i n Φ)`. -/
+theorem holonomy_winding (Φ : ℝ) (n : ℤ) :
+    (holonomy Φ).map (X := ⟨one⟩) (Y := ⟨one⟩) (Path.Homotopic.Quotient.mk (windingLoop n)) =
+      Circle.exp (n * Φ) := by
+  change Circle.exp (Φ / (2 * Real.pi) * (dlog (Path.Homotopic.Quotient.mk (windingLoop n))).im) = _
+  rw [dlog_windingLoop]
+  congr 1
+  simp
+  field_simp
+
+/-- Homotopy alone is not enough: the functor separates winding 1 from winding 0 exactly when the
+flux is not a whole number of quanta. -/
+theorem holonomy_separates_iff (Φ : ℝ) :
+    (holonomy Φ).map (X := ⟨one⟩) (Y := ⟨one⟩) (Path.Homotopic.Quotient.mk (windingLoop 1)) =
+      (holonomy Φ).map (X := ⟨one⟩) (Y := ⟨one⟩) (Path.Homotopic.Quotient.mk (windingLoop 0)) ↔
+      ∃ n : ℤ, Φ = n * (2 * Real.pi) := by
+  rw [holonomy_winding, holonomy_winding]
+  simp only [Int.cast_one, one_mul, Int.cast_zero, zero_mul, Circle.exp_zero]
+  exact Circle.exp_eq_one
+
+/-- A gauge transformation `g`: the phase of a path from `x` to `y` becomes `g y · phase · (g x)⁻¹`. -/
+noncomputable def gauged (g : Punctured → Circle) (F : FundamentalGroupoid Punctured ⥤ SingleObj Circle) :
+    FundamentalGroupoid Punctured ⥤ SingleObj Circle where
+  obj _ := SingleObj.star Circle
+  map {x y} γ := g y.as * F.map γ * (g x.as)⁻¹
+  map_id x := by
+    rw [F.map_id]
+    change g x.as * (1 : Circle) * (g x.as)⁻¹ = 1
+    rw [mul_one, mul_inv_cancel]
+  map_comp {x y z} f h := by
+    have key : ∀ a b c u v : Circle, a * (b * c) * v⁻¹ = (a * b * u⁻¹) * (u * c * v⁻¹) := by
+      intros; group
+    simp only [F.map_comp, SingleObj.comp_as_mul]
+    exact key (g z.as) (F.map h) (F.map f) (g y.as) (g x.as)
+
+/-- The gauged functor is naturally isomorphic to the original: only the iso class is physical. -/
+noncomputable def gaugeIso (g : Punctured → Circle) (F : FundamentalGroupoid Punctured ⥤ SingleObj Circle) :
+    F ≅ gauged g F :=
+  NatIso.ofComponents
+    (fun x ↦
+      { hom := (g x.as : Circle)
+        inv := ((g x.as)⁻¹ : Circle)
+        hom_inv_id := by
+          change ((g x.as)⁻¹ : Circle) * g x.as = 1
+          exact inv_mul_cancel _
+        inv_hom_id := by
+          change (g x.as : Circle) * (g x.as)⁻¹ = 1
+          exact mul_inv_cancel _ })
+    (fun {x y} f ↦ by
+      have key : ∀ a b v : Circle, a * b = (a * b * v⁻¹) * v := fun a b v ↦ by group
+      exact key (g y.as) (F.map f) (g x.as))
+
+/-- Loops are gauge invariant: the observable is the loop holonomy. -/
+theorem gauged_loop (g : Punctured → Circle) (F : FundamentalGroupoid Punctured ⥤ SingleObj Circle)
+    {x : FundamentalGroupoid Punctured} (γ : x ⟶ x) : (gauged g F).map γ = F.map γ := by
+  change g x.as * F.map γ * (g x.as)⁻¹ = F.map γ
+  rw [mul_comm (g x.as), mul_inv_cancel_right]
+
+end Groupoid
 
 end CalChecks.AB

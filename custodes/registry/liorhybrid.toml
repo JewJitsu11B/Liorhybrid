@@ -127,6 +127,15 @@ pp_sha256 = "3e6793259ebb958ea3afc999c52f15743da67772709a90bc451075c50ad280df"
 statement = "∀ (E F ρ : CalChecks.M2),\n  ((E + F) * ρ).trace / Matrix.trace ρ = (E * ρ).trace / Matrix.trace ρ + (F * ρ).trace / Matrix.trace ρ"
 
 [[entry]]
+tag = "born_flux"
+decl = "CalChecks.AB.born_flux"
+module = "CalChecks.AharonovBohm"
+expr_hash = "2639131078"
+deps_hash = "1676221665673697459"
+pp_sha256 = "947d218264cafe382b61745d5c8e8adfb2d81a411dd9996ffc294979e50d6d86"
+statement = "∀ (J : CalChecks.M2) (Φ : ℝ),\n  ((J + Complex.exp (↑Φ * Complex.I) • J) * Matrix.conjTranspose (J + Complex.exp (↑Φ * Complex.I) • J)).trace =\n    ↑(4 * Real.cos (Φ / 2) ^ 2) * (J * Matrix.conjTranspose J).trace"
+
+[[entry]]
 tag = "born_kinematic"
 decl = "CalChecks.born_kinematic"
 module = "CalChecks.Final"
@@ -172,6 +181,15 @@ pp_sha256 = "d986273c7926547cf05f709d7379eb74532aca089888f554d9e7cde12cead38d"
 statement = "∀ (J U : CalChecks.M2), U * Matrix.conjTranspose U = 1 → J * U * (J * U).conjTranspose = J * Matrix.conjTranspose J"
 
 [[entry]]
+tag = "born_two_paths"
+decl = "CalChecks.AB.born_two_paths"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1419493378"
+deps_hash = "1676221665673697459"
+pp_sha256 = "9e1159f8edc3dedff6f0988e73355054ac2af16d770d32d9b6ca437d86772a47"
+statement = "∀ (J₁ J₂ : CalChecks.M2) (w : ℂ),\n  w * star w = 1 →\n    ((J₁ + w • J₂) * Matrix.conjTranspose (J₁ + w • J₂)).trace =\n      (J₁ * Matrix.conjTranspose J₁).trace + (J₂ * Matrix.conjTranspose J₂).trace +\n        ↑(2 * (star w * (J₁ * Matrix.conjTranspose J₂).trace).re)"
+
+[[entry]]
 tag = "cal_alpha_two"
 decl = "CalChecks.cal_alpha_two"
 module = "CalChecks.Complete"
@@ -188,6 +206,15 @@ expr_hash = "462047578"
 deps_hash = "18113069029538840338"
 pp_sha256 = "b8a2f27cbd52656bc311b312e04dd111d75a9661582d9ccd5642c6f4f597dd6a"
 statement = "∀ (M : CalChecks.M2), CalChecks.carrier (CalChecks.coordsOf M) = M"
+
+[[entry]]
+tag = "center_ad_zero"
+decl = "CalChecks.AB.center_ad_zero"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3456634748"
+deps_hash = "1676221665673697459"
+pp_sha256 = "a439f5e99f74053498ddddd210fd3361092dbdddfd209a4d23ab945b7b18f005"
+statement = "∀ (B : CalChecks.M2) (w : ℂ), w • 1 * B - B * w • 1 = 0"
 
 [[entry]]
 tag = "char_vector_sym"
@@ -289,6 +316,24 @@ pp_sha256 = "a4ef245452c4d79e5908bf292fe58d134cc2cd53869ec3ea9e7bbb00bfa4e7f6"
 statement = "∀ (ω t : ℝ) (J0 : Matrix (Fin 2) (Fin 2) ℂ),\n  Complex.exp (-(Complex.I * ↑ω * ↑t)) • J0 * (Complex.exp (-(Complex.I * ↑ω * ↑t)) • J0).conjTranspose =\n    J0 * J0.conjTranspose"
 
 [[entry]]
+tag = "closure_equal_carriers"
+decl = "CalChecks.AB.closure_equal_carriers"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1160419482"
+deps_hash = "1676221665673697459"
+pp_sha256 = "5b3b88b1905543df6a6592e0a93132d5048444505e4ec56579f06328dcfa2b0f"
+statement = "∀ (J : CalChecks.M2) (w : ℂ),\n  (J + w • J) * Matrix.conjTranspose (J + w • J) = ↑(Complex.normSq (1 + w)) • (J * Matrix.conjTranspose J)"
+
+[[entry]]
+tag = "closure_fibre"
+decl = "CalChecks.AB.closure_fibre"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1776914842"
+deps_hash = "1676221665673697459"
+pp_sha256 = "f63eea1ce21dfd63cca4da827af4e75884970b85ba97c78e14a40d0fe82f5ce6"
+statement = "∀ (J K Ji : CalChecks.M2),\n  Ji * J = 1 →\n    J * Ji = 1 →\n      K * Matrix.conjTranspose K = J * Matrix.conjTranspose J → ∃ U, U * Matrix.conjTranspose U = 1 ∧ K = J * U"
+
+[[entry]]
 tag = "closure_kronecker"
 decl = "CalChecks.Ent.closure_kronecker"
 module = "CalChecks.Entanglement"
@@ -307,6 +352,24 @@ pp_sha256 = "521c1216bf62183d42443f9b873abdf3985e73b71244a4b649683130dc0b066c"
 statement = "∀ (J : CalChecks.M2) (i k : Fin 2), ∑ j, J i j * star (J k j) = (J * Matrix.conjTranspose J) i k"
 
 [[entry]]
+tag = "closure_right_unitary"
+decl = "CalChecks.AB.closure_right_unitary"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3680415725"
+deps_hash = "1676221665673697459"
+pp_sha256 = "d986273c7926547cf05f709d7379eb74532aca089888f554d9e7cde12cead38d"
+statement = "∀ (J U : CalChecks.M2), U * Matrix.conjTranspose U = 1 → J * U * (J * U).conjTranspose = J * Matrix.conjTranspose J"
+
+[[entry]]
+tag = "closure_transport"
+decl = "CalChecks.AB.closure_transport"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1241171162"
+deps_hash = "1676221665673697459"
+pp_sha256 = "e2926ecc77f2fdb3e53b6a0076cd719805a776e32e22ac5dfe5bae1f17963f06"
+statement = "∀ (J : CalChecks.M2) (φ : ℝ),\n  Complex.exp (↑φ * Complex.I) • J * Matrix.conjTranspose (Complex.exp (↑φ * Complex.I) • J) =\n    J * Matrix.conjTranspose J"
+
+[[entry]]
 tag = "closure_two_modes"
 decl = "CalChecks.AlphaTwo.closure_two_modes"
 module = "CalChecks.FeynmanAlphaTwo"
@@ -314,6 +377,15 @@ expr_hash = "2186764574"
 deps_hash = "7"
 pp_sha256 = "68bf23f383f4236c4ddb9209e0e7f3e56372600ebeaa185d08e39c12a1c438a9"
 statement = "∀ {n : Type u_1} [inst : Fintype n] (z : ℂ),\n  ‖z‖ = 1 →\n    ∀ (A B : Matrix n n ℂ),\n      (star z • A + z • B) * (star z • A + z • B).conjTranspose =\n        A * A.conjTranspose + B * B.conjTranspose + (star z * star z) • (A * B.conjTranspose) +\n          (z * z) • (B * A.conjTranspose)"
+
+[[entry]]
+tag = "closure_two_paths"
+decl = "CalChecks.AB.closure_two_paths"
+module = "CalChecks.AharonovBohm"
+expr_hash = "441110561"
+deps_hash = "1676221665673697459"
+pp_sha256 = "abff118becdc084f2ba1dd89fb80138911db9d9d7ff9338e32816a2246333a1c"
+statement = "∀ (J₁ J₂ : CalChecks.M2) (w : ℂ),\n  w * star w = 1 →\n    (J₁ + w • J₂) * Matrix.conjTranspose (J₁ + w • J₂) =\n      J₁ * Matrix.conjTranspose J₁ + J₂ * Matrix.conjTranspose J₂ + star w • (J₁ * Matrix.conjTranspose J₂) +\n        w • (J₂ * Matrix.conjTranspose J₁)"
 
 [[entry]]
 tag = "conc_clifford"
@@ -341,6 +413,15 @@ expr_hash = "2683565431"
 deps_hash = "13912647253702620536"
 pp_sha256 = "ec3215b5b842a81ca9ce972749a8d60d8afe578c461db1750ab7c48a7dcb04ab"
 statement = "∀ (J : CalChecks.M2) (t x y z : ℝ),\n  0 < t →\n    J * Matrix.conjTranspose J = CalChecks.herm t x y z → CalChecks.Edge.conc J = √(1 - (x ^ 2 + y ^ 2 + z ^ 2) / t ^ 2)"
+
+[[entry]]
+tag = "conc_flux_blind"
+decl = "CalChecks.AB.conc_flux_blind"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3836909836"
+deps_hash = "1676221665673697459"
+pp_sha256 = "0a3c83a89eb99614e3809a34364aec58cd9b3ba402493ee9d493b3f424b89091"
+statement = "∀ (J : CalChecks.M2) (w : ℂ),\n  4 * ((J + w • J) * Matrix.conjTranspose (J + w • J)).det * (J * Matrix.conjTranspose J).trace ^ 2 =\n    4 * (J * Matrix.conjTranspose J).det * ((J + w • J) * Matrix.conjTranspose (J + w • J)).trace ^ 2"
 
 [[entry]]
 tag = "conc_left_unitary"
@@ -397,6 +478,15 @@ pp_sha256 = "570b54bf464c48b0306cf3da418d336cf826ae1b4197758affe8160dbccff712"
 statement = "∀ (p : Fin 4 → ℝ) (Z : Fin 4 → ℂ),\n  (CalChecks.carrier fun k => ↑(p k)) * CalChecks.carrier Z * Matrix.conjTranspose (CalChecks.carrier fun k => ↑(p k)) =\n    CalChecks.carrier\n      ![↑(p 0 ^ 2 + p 1 ^ 2 + p 2 ^ 2 + p 3 ^ 2) * Z 0,\n        ↑(CalChecks.Rot p 0 0) * Z 1 + ↑(CalChecks.Rot p 0 1) * Z 2 + ↑(CalChecks.Rot p 0 2) * Z 3,\n        ↑(CalChecks.Rot p 1 0) * Z 1 + ↑(CalChecks.Rot p 1 1) * Z 2 + ↑(CalChecks.Rot p 1 2) * Z 3,\n        ↑(CalChecks.Rot p 2 0) * Z 1 + ↑(CalChecks.Rot p 2 1) * Z 2 + ↑(CalChecks.Rot p 2 2) * Z 3]"
 
 [[entry]]
+tag = "covariant_gauge"
+decl = "CalChecks.AB.covariant_gauge"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3113616403"
+deps_hash = "7"
+pp_sha256 = "49a6ae2aded530492e59c4b5c31ab3e28ea5d518ca093f6f0df507724086599e"
+statement = "∀ (ψ : ℝ → ℂ) (θ : ℝ → ℝ) (ψ' : ℂ) (θ' a s : ℝ),\n  HasDerivAt ψ ψ' s →\n    HasDerivAt θ θ' s →\n      ∃ d,\n        HasDerivAt (fun r => Complex.exp (↑(θ r) * Complex.I) * ψ r) d s ∧\n          d - Complex.I * ↑(a + θ') * (Complex.exp (↑(θ s) * Complex.I) * ψ s) =\n            Complex.exp (↑(θ s) * Complex.I) * (ψ' - Complex.I * ↑a * ψ s)"
+
+[[entry]]
 tag = "det_I_smul"
 decl = "CalChecks.det_I_smul"
 module = "CalChecks.Basic"
@@ -431,6 +521,15 @@ expr_hash = "856592709"
 deps_hash = "1676221665673697459"
 pp_sha256 = "7bdd27894155cadce09a948d544160b5c50fe222e5eb598d407aebd8277f1d98"
 statement = "∀ (G X : CalChecks.M2), (G * X * Matrix.conjTranspose G).det = ↑(Complex.normSq (Matrix.det G)) * Matrix.det X"
+
+[[entry]]
+tag = "det_congruence_SL"
+decl = "CalChecks.det_congruence_SL"
+module = "CalChecks.Basic"
+expr_hash = "333400107"
+deps_hash = "1676221665673697459"
+pp_sha256 = "b218bf71957b2ed489ac286b517779106cf7e29fe4b647b259f27bba35096398"
+statement = "∀ (G X : CalChecks.M2), Matrix.det G = 1 → (G * X * Matrix.conjTranspose G).det = Matrix.det X"
 
 [[entry]]
 tag = "det_gen"
@@ -548,6 +647,78 @@ expr_hash = "3588460352"
 deps_hash = "7"
 pp_sha256 = "0a08d6c6d9ad85ebce135e84508635b1eaaba6c3317bac0bb62e575dc878bd06"
 statement = "∀ (α : ℝ),\n  0 < α →\n    α < 1 →\n      ∃ φ,\n        0 < φ ∧\n          Real.cos φ = (1 + α) / 2 ∧\n            Complex.exp (↑φ * Complex.I) ^ 2 - (1 + ↑α) * Complex.exp (↑φ * Complex.I) + ↑α + (1 - ↑α) * 1 = 0 ∧\n              Complex.exp (-(↑φ * Complex.I)) ^ 2 - (1 + ↑α) * Complex.exp (-(↑φ * Complex.I)) + ↑α + (1 - ↑α) * 1 = 0 ∧\n                ‖Complex.exp (↑φ * Complex.I)‖ = 1 ∧ ‖Complex.exp (-(↑φ * Complex.I))‖ = 1"
+
+[[entry]]
+tag = "flux_closed"
+decl = "CalChecks.AB.flux_closed"
+module = "CalChecks.AharonovBohm"
+expr_hash = "422996883"
+deps_hash = "7"
+pp_sha256 = "3dfb4a4c4ef509d6b6091e87a007388300ca7f37c7c55b5155e36f4236e7fbef"
+statement = "∀ (x y : ℝ),\n  x ^ 2 + y ^ 2 ≠ 0 →\n    HasDerivAt (fun u => u / (u ^ 2 + y ^ 2)) ((y ^ 2 - x ^ 2) / (x ^ 2 + y ^ 2) ^ 2) x ∧\n      HasDerivAt (fun v => -v / (x ^ 2 + v ^ 2)) ((y ^ 2 - x ^ 2) / (x ^ 2 + y ^ 2) ^ 2) y"
+
+[[entry]]
+tag = "flux_invisible_iff"
+decl = "CalChecks.AB.flux_invisible_iff"
+module = "CalChecks.AharonovBohm"
+expr_hash = "4208208181"
+deps_hash = "7"
+pp_sha256 = "d97ea5da565542820187c7a03ea9e4bbf15fbc3d8843c3e8f1085202279152bf"
+statement = "∀ (Φ : ℝ), Complex.exp (↑Φ * Complex.I) = 1 ↔ ∃ n, Φ = ↑n * (2 * Real.pi)"
+
+[[entry]]
+tag = "flux_periodic"
+decl = "CalChecks.AB.flux_periodic"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1897544240"
+deps_hash = "7"
+pp_sha256 = "d71889cf5c76932baf97c280c7d6634ed41b80e2a08747f1ea7a395df005a8dc"
+statement = "∀ (Φ : ℝ) (n : ℤ), Complex.exp (↑(Φ + 2 * Real.pi * ↑n) * Complex.I) = Complex.exp (↑Φ * Complex.I)"
+
+[[entry]]
+tag = "flux_pullback"
+decl = "CalChecks.AB.flux_pullback"
+module = "CalChecks.AharonovBohm"
+expr_hash = "2825635803"
+deps_hash = "7"
+pp_sha256 = "fca67b6c9117ebba6d4b0cb7fe99a277fa9bd615d3e568f5b72b29891b6e16ee"
+statement = "∀ (R t : ℝ),\n  R ≠ 0 →\n    -(R * Real.sin t) / ((R * Real.cos t) ^ 2 + (R * Real.sin t) ^ 2) * -(R * Real.sin t) +\n        R * Real.cos t / ((R * Real.cos t) ^ 2 + (R * Real.sin t) ^ 2) * (R * Real.cos t) =\n      1"
+
+[[entry]]
+tag = "flux_triple"
+decl = "CalChecks.AB.flux_triple"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3619499076"
+deps_hash = "18288443177218026496"
+pp_sha256 = "53c46d046f4e97b2261ec80b06365061822e37736a5afb6dc878fef9c53faaa5"
+statement = "∀ (n₁ n₂ n₃ x₁ x₂ x₃ d₁ d₂ d₃ : ℝ),\n  (CalChecks.herm 0 n₁ n₂ n₃ * CalChecks.herm 0 x₁ x₂ x₃ * CalChecks.herm 0 d₁ d₂ d₃).trace =\n    2 * Complex.I * ↑(n₁ * (x₂ * d₃ - x₃ * d₂) - n₂ * (x₁ * d₃ - x₃ * d₁) + n₃ * (x₁ * d₂ - x₂ * d₁))"
+
+[[entry]]
+tag = "flux_tube_general"
+decl = "CalChecks.AB.flux_tube_general"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1526866111"
+deps_hash = "7"
+pp_sha256 = "e4f253f90513113cc12748150f74c7b436f84712e694038bf0061ed2f944a176"
+statement = "∀ (Φ : ℝ) (γ γ' : ℝ → ℂ),\n  (∀ (t : ℝ), HasDerivAt γ (γ' t) t) →\n    Continuous γ' →\n      (∀ (t : ℝ), γ t ≠ 0) → γ 1 = γ 0 → ∃ m, Φ / (2 * Real.pi) * (∫ (t : ℝ) in 0..1, γ' t / γ t).im = ↑m * Φ"
+
+[[entry]]
+tag = "flux_tube_holonomy"
+decl = "CalChecks.AB.flux_tube_holonomy"
+module = "CalChecks.AharonovBohm"
+expr_hash = "4169762105"
+deps_hash = "7"
+pp_sha256 = "641696b072fad87c29953cf7ff8f270479cf5143b16182e24abb8bcb8f71a5ff"
+statement = "∀ (Φ R : ℝ), R ≠ 0 → Φ / (2 * Real.pi) * (∮ (z : ℂ) in C(0, R), z⁻¹).im = Φ"
+
+[[entry]]
+tag = "flux_winding"
+decl = "CalChecks.AB.flux_winding"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3952909973"
+deps_hash = "7"
+pp_sha256 = "77bfa1c31f0109f94c589b4378688e0cc60bb72f5d20bfdd87145c13206ef504"
+statement = "∀ (Φ : ℝ) (m : ℤ), ∫ (_t : ℝ) in 0..2 * Real.pi * ↑m, Φ / (2 * Real.pi) = ↑m * Φ"
 
 [[entry]]
 tag = "frac_integral_exp"
@@ -712,6 +883,24 @@ pp_sha256 = "adc3295cd2575e5e9b8983c2d650ffae8e403819fa8ac1abca9bb3754d456077"
 statement = "∀ (G J : CalChecks.M2) (j : Fin 2), (fun i => (G * J) i j) = Matrix.mulVec G fun i => J i j"
 
 [[entry]]
+tag = "loop_integral_quantized"
+decl = "CalChecks.AB.loop_integral_quantized"
+module = "CalChecks.AharonovBohm"
+expr_hash = "3329574354"
+deps_hash = "7"
+pp_sha256 = "2b41a605c179aa1da9239e23e6f01587025ae1e972488cc49fa35fb954b358a5"
+statement = "∀ (γ γ' : ℝ → ℂ),\n  (∀ (t : ℝ), HasDerivAt γ (γ' t) t) →\n    Continuous γ' →\n      (∀ (t : ℝ), γ t ≠ 0) → γ 1 = γ 0 → ∃ m, ∫ (t : ℝ) in 0..1, γ' t / γ t = ↑m * (2 * ↑Real.pi * Complex.I)"
+
+[[entry]]
+tag = "lorentz_flux"
+decl = "CalChecks.AB.lorentz_flux"
+module = "CalChecks.AharonovBohm"
+expr_hash = "228029736"
+deps_hash = "1676221665673697459"
+pp_sha256 = "db24eeec289f162cf83208bfe90df3dc5c6fbedde5a376f17794ad3b52b27c4a"
+statement = "∀ (J : CalChecks.M2) (Φ : ℝ),\n  ((J + Complex.exp (↑Φ * Complex.I) • J) * Matrix.conjTranspose (J + Complex.exp (↑Φ * Complex.I) • J)).det =\n    ↑(4 * Real.cos (Φ / 2) ^ 2) ^ 2 * (J * Matrix.conjTranspose J).det"
+
+[[entry]]
 tag = "lorentz_invariant_density"
 decl = "CalChecks.Edge.lorentz_invariant_density"
 module = "CalChecks.SchrodingerEdge"
@@ -856,6 +1045,15 @@ pp_sha256 = "e78c8199b37d42cb3ee0a212bee69f7d03556afd03f2ed60c7fc568055e62032"
 statement = "∀ (μ X : ℝ), X ≠ 0 → |μ ^ 2 / X| < 1 → HasSum (fun n => (-μ ^ 2) ^ n * X⁻¹ ^ (n + 1)) (1 / (X + μ ^ 2))"
 
 [[entry]]
+tag = "phase_central"
+decl = "CalChecks.AB.phase_central"
+module = "CalChecks.AharonovBohm"
+expr_hash = "2359217147"
+deps_hash = "1676221665673697459"
+pp_sha256 = "35ea17fc22667dc320a1bd974489c5f390e5a91c8b39becac6beec5863518c75"
+statement = "∀ (G J : CalChecks.M2) (w : ℂ), G * w • J = w • (G * J)"
+
+[[entry]]
 tag = "povm_pairing"
 decl = "CalChecks.povm_pairing"
 module = "CalChecks.Basic"
@@ -908,6 +1106,15 @@ expr_hash = "2773672147"
 deps_hash = "18288443177218026496"
 pp_sha256 = "9c3d99c0a19c53c30d29af1d442b2a79c728302b30435ef3e7e4880d9a1e5fd2"
 statement = "∀ (t x y z : ℝ),\n  t ≠ 0 →\n    (↑(1 / (2 * t)) • CalChecks.herm t x y z * ↑(1 / (2 * t)) • CalChecks.herm t x y z).trace =\n      ↑((1 + (x ^ 2 + y ^ 2 + z ^ 2) / t ^ 2) / 2)"
+
+[[entry]]
+tag = "relative_phase"
+decl = "CalChecks.AB.relative_phase"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1974539436"
+deps_hash = "1676221665673697459"
+pp_sha256 = "103fb594066daea5d3e4e3ac5218bca6384776376f68b295fbcea053f7e98dad"
+statement = "∀ (J₁ J₂ : CalChecks.M2) (w₁ w₂ : ℂ),\n  w₁ * star w₁ = 1 →\n    (w₁ • J₁ + w₂ • J₂) * Matrix.conjTranspose (w₁ • J₁ + w₂ • J₂) =\n      (J₁ + (star w₁ * w₂) • J₂) * Matrix.conjTranspose (J₁ + (star w₁ * w₂) • J₂)"
 
 [[entry]]
 tag = "rl_two_factorial"
@@ -1016,6 +1223,15 @@ expr_hash = "1424809133"
 deps_hash = "3553678764492662333"
 pp_sha256 = "9d775cf9d375f3dcff6d728390be994f58f93893df19f270535356a08d76ae77"
 statement = "∀ (Z : Fin 4 → ℂ),\n  (CalChecks.carrier Z * Matrix.conjTranspose (CalChecks.carrier Z)).trace =\n    2 * ↑(Complex.normSq (Z 0) + Complex.normSq (Z 1) + Complex.normSq (Z 2) + Complex.normSq (Z 3))"
+
+[[entry]]
+tag = "transport_solves"
+decl = "CalChecks.AB.transport_solves"
+module = "CalChecks.AharonovBohm"
+expr_hash = "1488411626"
+deps_hash = "7"
+pp_sha256 = "a957534254e7d8943b2a40233855872f371cfeb8db2be1f2838b84f509a30b99"
+statement = "∀ (Θ : ℝ → ℝ) (a s : ℝ) (ψ₀ : ℂ),\n  HasDerivAt Θ a s →\n    HasDerivAt (fun r => Complex.exp (↑(Θ r) * Complex.I) * ψ₀)\n      (Complex.I * ↑a * (Complex.exp (↑(Θ s) * Complex.I) * ψ₀)) s"
 
 [[entry]]
 tag = "uniq_alpha_dotσ"

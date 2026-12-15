@@ -18,6 +18,8 @@
 #               ("subprocess": a separate process of the venv Python, required for CrossHair)
 #   strict      optional bool: honours the strict-types toggle (mypy, Pyright)
 #   run_first   optional bool: executed before every other selected step whatever the list order
+#   exclusive   optional bool: runs alone, after every other step (g9 still last)
+#   timeout_s   optional int: this step's own time limit in seconds (default: the run's timeout_s)
 #               (G8 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
 #               this file's order, so keep gates in number order G1..G9
 # [tool.<id>]: pin (exact version), version_cmd (argv), setup (how to install); every tool step needs a pin,
@@ -139,8 +141,8 @@ id = "selftest"
 group = "Self-tests"
 title = "Self-test"
 description = "Known-correct and corrupted certificates through every layer; reports anything that got through."
-command = ["{python}", "-m", "custodes_cert.selftest", "--quiet"]
-needs = ["python"]
+command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
+needs = ["python"]   # tests the custodiet built from this checkout (cd rust && cargo build --release)
 est_s = 120
 interpreter = "venv"
 
@@ -150,6 +152,8 @@ group = "Self-tests"
 title = "Advanced self-test (paper)"
 description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer (24 threads)."
 command = ["{python}", "tools/selftest_advanced.py"]
+exclusive = true   # 24 threads of its own: run alone, after the other steps
+timeout_s = 10800   # measured alone: about 50 min of gates on custodes plus the rest; the run default is 3600
 needs = ["python", "lean"]
 est_s = 3000
 interpreter = "venv"

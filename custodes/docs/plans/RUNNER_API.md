@@ -9,8 +9,11 @@ class Step:            # one [[step]] of steps.toml, all keys as typed fields
     id: str; group: str; title: str; description: str; command: list[str]; needs: list[str]
     est_s: int; interpreter: str; fixtures: str | None; scope: dict[str, list[str]] | None; strict: bool
     run_first: bool    # default False; G8 has it: executed before all other selected steps
+    exclusive: bool    # default False; runs alone after all other steps (except g9), one at a time
+    timeout_s: int | None   # default None: the run's timeout_s; else this step's own limit
 # Display order (GUI, --list, reports) is the order of steps.toml, where gates are G1..G9 in number order.
-# Execution order: run_first steps first (to completion), then the rest in file order, up to `jobs` at once.
+# Execution order: run_first steps first (to completion), then the rest in file order, up to `jobs` at once,
+# then each exclusive step alone (selftest_advanced: it brings 24 threads of its own), then g9.
 
 @dataclass(frozen=True)
 class Tool:            # one [tool.<id>]

@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # deadsnakes builds python3.14t for noble; must match tools/setup_env.sh
     timeout-minutes: 340
     env:
       CUSTODES_VENV: ${{ github.workspace }}/../venv-custodes

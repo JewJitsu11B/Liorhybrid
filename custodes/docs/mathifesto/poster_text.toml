@@ -71,15 +71,16 @@ text = "WHEN FAILURE IS NOT AN OPTION, THE ABILITY TO FAIL SAFELY IS A NECESSITY
 # way home.", the three slogan banners, the neighbors quote and "Liberation through epistemic discipline.",
 # "THE UPSHOT", and "(c) Sam Leizerman 2026".
 
-# ---- R10: the verification pipeline flow chart (DRAFT, NOT YET APPROVED by Sam) ----
+# ---- R10: the verification pipeline flow chart (APPROVED by Sam, 2026-12-15) ----
 # Inserted as a new full-width band between the toolchain band and the Mission assurance row; everything below
 # moves down unchanged. Facts from steps.toml and the runner. Gate names use the approved rev. 11 numbering
 # (G0..G8: old G8 -> G0, old G9 -> G8), which must land in the repo before this poster is published.
 [R10_pipeline]
+# APPROVED by Sam, 2026-12-15 ("Yes, approved"): G0 first, navy loop arrows, referee line in the title bar.
 title = "THE VERIFICATION PIPELINE"
-# left to right; "lanes" run side by side after G0, each lane listing its steps
+# left to right, G0 first (Sam, 2026-12-15: "G0 is the start"), then the paper; "lanes" run side by side
 start = ["THE PAPER", "Claims become machine-readable certificates. The producers are untrusted."]
-first = ["G0: TEST THE GATES", "Runs first. Every gate must refuse its own planted wrong certificates."]
+first = ["G0: TEST THE GATES", "The start. Every gate must refuse its own planted wrong certificates."]
 lanes = [
   ["PROOF CHECKS", "Lean 4 kernel", "G1 forbidden tokens", "G2 axioms and unsafe code", "G3 independent kernel replay", "G4 every cited result exists", "G5 certificates", "G7 pinned versions"],
   ["RE-CHECKS", "G6 exact Python re-checks", "pytest over every script", "Hypothesis, SymPy"],
@@ -90,3 +91,8 @@ lanes = [
 scope = ["G8: SCOPE", "Every tool proves it checked exactly what it claimed."]
 verdict = ["THE VERDICT", "PASS, FAIL, or SKIPPED. A skipped step is never a passed step. Overrides are signed into a hash-chained log."]
 referee = "Reality is the referee."
+# the loops (Sam, 2026-12-15: "use arrows to map the recursion and strange loop aspects"); navy arrows
+loop_self = "G0 checks itself too"   # it must catch broken gates planted for it (fixtures/g8)
+loop_gates = "G0 tests every gate, G1 to G8, before any paper is read"
+loop_battery = "The battery checks its own code: types, mutants, self-tests"
+loop_fail = "FAIL: back to the paper, to return with a better map"

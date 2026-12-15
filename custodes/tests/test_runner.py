@@ -144,6 +144,44 @@ def test_run_first_step_listed_last_starts_first(tmp_path: Path) -> None:
     assert [o.step for o in rep.outcomes] == ["a", "b", "c", "late"]
 
 
+def test_exclusive_step_runs_alone_after_the_rest(tmp_path: Path) -> None:
+    # "solo" is listed first; it must start only after every other step has ended, and nothing may
+    # start while it runs (the advanced self-test brings its own 24 threads)
+    body = (step("solo", "import time; time.sleep(0.3)", extra="exclusive = true")
+            + step("a", "import time; time.sleep(0.3)") + step("b", "import time; time.sleep(0.3)"))
+    root = checkout(tmp_path, body)
+    reg = runner.load_registry(root)
+    order: list[tuple[str, str]] = []
+    lock = threading.Lock()
+
+    def on_event(ev: runner.Event) -> None:
+        if ev.get("kind") in ("start", "end"):
+            with lock:
+                order.append((str(ev.get("kind")), str(ev.get("step"))))
+
+    rep = runner.run(reg, runner.RunConfig(jobs=4, report_dir=root / "rep"), root, on_event=on_event)
+    assert rep.exit_code == 0
+    assert order[-2:] == [("start", "solo"), ("end", "solo")], order
+    assert [o.step for o in rep.outcomes] == ["solo", "a", "b"]   # reports keep file order
+
+
+def test_step_timeout_overrides_the_run_default(tmp_path: Path) -> None:
+    # run default 1 s; "long" has its own 30 s and must finish, "short" keeps the default and must time out
+    body = (step("long", "import time; time.sleep(2)", extra="timeout_s = 30")
+            + step("short", "import time; time.sleep(2)"))
+    root = checkout(tmp_path, body)
+    rep = runner.run(runner.load_registry(root), runner.RunConfig(jobs=2, timeout_s=1, report_dir=root / "rep"), root)
+    st = {o.step: o for o in rep.outcomes}
+    assert st["long"].status == "PASS", st["long"]
+    assert st["short"].status == "ERROR" and "timed out after 1 s" in st["short"].summary, st["short"]
+
+
+def test_step_timeout_must_be_positive(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass", extra="timeout_s = 0"))
+    with pytest.raises(runner.ConfigError, match="timeout_s must be positive"):
+        runner.load_registry(root)
+
+
 def test_jobs_capped_at_12(tmp_path: Path) -> None:
     root = checkout(tmp_path, step("a", "pass"))
     runner.run(runner.load_registry(root), runner.RunConfig(jobs=50, report_dir=root / "rep"), root)
