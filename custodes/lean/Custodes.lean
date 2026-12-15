@@ -31,3 +31,4 @@ import Custodes.Algebra.NonAbelianLieExamples
 import Custodes.Algebra.NonAbelianSphere
 import Custodes.Finite.Monoid
 import Custodes.Witnesses
+import Custodes.Topology.OpenStar
