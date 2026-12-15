@@ -7,17 +7,18 @@ object per command.
 
 ## Install
 
-Prebuilt binaries (Linux, macOS, Windows) are attached to GitHub releases tagged `custodes-v*`.
+Prebuilt binaries (Linux, macOS, Windows) are attached to GitHub releases tagged `custodes-v*`, and
+`pip install custodes` installs the same binary from a prebuilt wheel (no Rust compiler needed).
 From source:
 
 ```sh
-cargo install --git https://github.com/JewJitsu11B/Liorhybrid custodes-cli   # installs `custodes`
+cargo install --git https://github.com/JewJitsu11B/custodes custodes-cli   # installs `custodes`
 ```
 
 `cert validate` and `cert recheck` need nothing else. `cert check` and `gate` drive a custodes
-checkout (the `custodes/` directory of this repository) and need
+checkout (a clone of https://github.com/JewJitsu11B/custodes) and need
 [elan](https://github.com/leanprover/elan) and Python 3 with `sympy==1.14.0`; build the Lean
-project once with `cd custodes/lean && lake exe cache get && lake build`.
+project once with `cd lean && lake exe cache get && lake build`.
 
 ## Commands
 
@@ -36,7 +37,7 @@ current directory.
 
 ```yaml
 - name: Install custodes
-  run: cargo install --locked --git https://github.com/JewJitsu11B/Liorhybrid custodes-cli
+  run: cargo install --locked --git https://github.com/JewJitsu11B/custodes custodes-cli
 - name: Validate certificates
   run: for f in certs/*.json; do custodes --json cert validate "$f"; done
 - name: Kernel-check certificates           # needs elan and the custodes Lean project built
@@ -85,5 +86,6 @@ g₁; 6/5, 6/5, 2 for g₂), and check that tampered or non-canonical inputs are
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, the code is visible but others have no right to
-reuse it; the crates are marked `publish = false`.
+PolyForm Noncommercial 1.0.0: free for noncommercial research use; commercial use is not licensed
+(terms to be determined). See [`../LICENSE.md`](../LICENSE.md). The crates are not on crates.io yet
+(`publish = false`).

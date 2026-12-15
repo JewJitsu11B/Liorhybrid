@@ -1,0 +1,46 @@
+# pip package `custodes`: the Rust `custodes` command plus the Python `custodes_cert` package, in one
+# wheel per platform (built by maturin; no Rust compiler needed to install a wheel).
+#
+# What a pip install gives you: `custodes cert validate` and `custodes cert recheck` (no Lean needed),
+# and `import custodes_cert`. Kernel checks (`custodes cert check`, `custodes gate ...`) still need a
+# custodes checkout with its Lean project and elan; point at it with --root or $CUSTODES_ROOT.
+#
+# Build locally:  pip install maturin && maturin build --release      (wheel lands in rust/target/wheels)
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "custodes"
+dynamic = ["version"]
+description = "Certificate validation, Lean-kernel checking and fail-closed release gates for machine-checked mathematics."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Sam Leizerman" }]
+keywords = ["lean4", "formal verification", "certificates", "proof checking"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# exact rational linear algebra through FLINT; custodes_cert falls back to fractions.Fraction without it
+fast = ["python-flint>=0.6"]
+
+[project.urls]
+Repository = "https://github.com/JewJitsu11B/custodes"
+License = "https://polyformproject.org/licenses/noncommercial/1.0.0"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "rust/custodes-cli/Cargo.toml"
+python-source = "python"
+module-name = "custodes_cert"   # the Python package shipped next to the binary: python/custodes_cert
+strip = true

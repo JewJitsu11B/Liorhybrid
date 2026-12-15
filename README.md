@@ -518,7 +518,8 @@ For complete mathematical derivations:
 
 ## License
 
-[To be determined]
+PolyForm Noncommercial 1.0.0: free for noncommercial research use. Commercial use is not
+licensed; commercial terms are to be determined. See [LICENSE.md](LICENSE.md).
 
 ## Contact
 

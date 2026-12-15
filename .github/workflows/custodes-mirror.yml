@@ -1,0 +1,52 @@
+# Mirror custodes/ to the standalone repository JewJitsu11B/custodes on every push to main that
+# touches it. `git subtree split` is deterministic, so the mirror's main is a pure function of this
+# repository's history and each sync is a fast-forward.
+#
+# Fails closed: no force push. If the mirror has commits that are not in this history (someone
+# committed there directly), the push is refused and this job fails; reconcile by hand.
+#
+# Credentials: an SSH deploy key with write access to JewJitsu11B/custodes only (mirror Settings >
+# Deploy keys, "custodes-mirror-sync"); its private half is this repository's Actions secret
+# CUSTODES_MIRROR_KEY. A deploy key can push the mirror's own .github/workflows, which a token
+# without the `workflow` permission cannot. To rotate: add a new deploy key, replace the secret,
+# delete the old key.
+name: custodes mirror
+
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "custodes/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custodes-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: secret present
+        env:
+          KEY: ${{ secrets.CUSTODES_MIRROR_KEY }}
+        run: '[ -n "$KEY" ] || { echo "CUSTODES_MIRROR_KEY is not set"; exit 1; }'
+      - name: split custodes/
+        run: git subtree split --prefix=custodes -b custodes-mirror
+      - name: push (fast-forward only)
+        env:
+          KEY: ${{ secrets.CUSTODES_MIRROR_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          # GitHub's published ed25519 host key (api.github.com/meta), pinned: no trust on first use
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git push git@github.com:JewJitsu11B/custodes.git custodes-mirror:main
+          rm -f ~/.ssh/mirror_key

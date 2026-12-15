@@ -5,9 +5,10 @@ members = ["custodes-core", "custodes-cert", "custodes-check", "custodes-cli"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-repository = "https://github.com/JewJitsu11B/Liorhybrid"
+repository = "https://github.com/JewJitsu11B/custodes"
 authors = ["Sam Leizerman"]
-publish = false   # no licence chosen yet; see README
+license-file = "LICENSE.md"   # byte-identical copy of ../LICENSE.md, checked in CI
+publish = false   # not on crates.io yet; see README
 
 [workspace.dependencies]
 num-bigint = "0.4"

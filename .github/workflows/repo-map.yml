@@ -1,0 +1,18 @@
+# Fails a push or pull request whose repository maps do not match the tracked files. Fix it by
+# committing with the pre-commit hook enabled (git config core.hooksPath .githooks).
+name: repo map
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: custodes" --check
+      - run: python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --check
