@@ -116,7 +116,7 @@ S0 = smith_normal_form(d0, domain=ZZ)
 f0 = [abs(S0[i, i]) for i in range(6) if S0[i, i] != 0]
 ok("H¹ = 0: rank ker δ¹ = rank δ⁰ = 5", 15 - d1.rank() == 5 and d0.rank() == 5)
 ok("H¹ = 0: coker δ⁰ torsion-free (im δ⁰ saturated)", f0 == [1] * 5)
-ok("H⁰ = ℤ: ker δ⁰ rank 1", 6 - d0.rank() == 1)
+ok("connected (H⁰ = ℤ: ker δ⁰ rank 1)", 6 - d0.rank() == 1)
 Sb = smith_normal_form(bd2, domain=ZZ)
 ok("H₁ = ℤ/2 (SNF of ∂₂)", [abs(Sb[i, i]) for i in range(10) if Sb[i, i] not in (0, 1, -1)] == [2]
    and 15 - bd1.rank() - bd2.rank() == 0)
