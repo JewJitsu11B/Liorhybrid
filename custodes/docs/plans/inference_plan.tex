@@ -6,6 +6,10 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs,tabularx,array}
 \usepackage{tikz}
+\usepackage{draftwatermark}
+\SetWatermarkText{DRAFT --- PENDING FORMAL VERIFICATION}
+\SetWatermarkScale{0.19}
+\SetWatermarkColor[gray]{0.86}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 
 \newtheorem{theorem}{Theorem}[section]
@@ -17,6 +21,7 @@
 
 \newcommand{\lean}[1]{\hfill{\small[Lean:~\texttt{#1}]}}
 \newcommand{\computed}[1]{\hfill{\small[Computation:~\texttt{#1}]}}
+\newcommand{\numerical}[1]{\hfill{\small[numerical:~\texttt{#1}]}}
 \newcommand{\Cu}{\emph{Custodes}}
 \newcommand{\Rinf}{[0,\infty]}
 \newcommand{\tsub}{\mathbin{\dot -}}
@@ -29,7 +34,7 @@
 \author{Sam Leizerman}
 \address{LIOR Research Initiative}
 \email{samleizerman@outlook.com}
-\thanks{ORCID: 0009-0000-0133-2291. Plan, \today. Not a paper: no \S8 audit has been run on it.}
+\thanks{ORCID: 0009-0000-0133-2291. Draft plan, \today, pending formal verification: the worked example is checked in Python only, and no \S8 audit has been run.}
 
 \begin{abstract}
 The plan extends \Cu{} from checking mathematics to checking inferences.
@@ -41,7 +46,7 @@ The plan extends \Cu{} from checking mathematics to checking inferences.
 \item The verdict is sound: it never wrongly accepts or rejects. It abstains only when the evidence
   genuinely allows both outcomes.
 \end{itemize}
-The mathematics is that of Kan extensions in Lawvere metric spaces. Phase~1 is done: twelve theorems in
+The mathematics is that of Kan extensions in Lawvere metric spaces. Phase~1 is done: sixteen theorems in
 Lean~4, with an independent exact check. The other phases connect it to the problem-solving framework
 (descriptive, abductive, predictive and prescriptive analysis).
 \end{abstract}
@@ -217,6 +222,23 @@ consistent, abstain implies there are admissible $g_1,g_2$ with $g_1(x)\le\tau\l
 \lean{decide\_sound, abstain\_complete}
 \end{theorem}
 
+\begin{theorem}[the verdict is the invariant conclusion]
+Let $f$ be consistent. The rule accepts if and only if \emph{every} admissible extension has
+$g(x)>\tau$. It rejects if and only if every admissible extension has $g(x)<\tau$. It abstains if
+and only if some admissible extension has $g(x)\le\tau$ and some has $g(x)\ge\tau$.
+\lean{accept\_iff, reject\_iff, abstain\_iff}
+\end{theorem}
+In plain terms: the procedure reports exactly the conclusions that hold in every world the evidence
+allows, and nothing else. One direction is soundness. The other uses tightness: $L$ is itself an
+admissible world, so if every world clears $\tau$, then $L$ does.
+
+\begin{theorem}[averages]
+For non-negative weights $p$ on a finite set $S$ of points, every admissible $g$ satisfies
+$\sum_{m\in S}p(m)L(m)\le\sum_{m\in S}p(m)g(m)\le\sum_{m\in S}p(m)U(m)$.
+\lean{expect\_bounds}
+\end{theorem}
+This is what turns pointwise bounds into bounds on expected effects (Section~\ref{sec:mediation}).
+
 All are in \texttt{custodes/lean/Custodes/Inference/KanBounds.lean}. Independently,
 \texttt{python/check\_kan\_bounds.py} re-checks every statement in exact rational arithmetic. It uses 300
 random asymmetric spaces with infinite costs, consistent data, sampled admissible extensions, noise and
@@ -257,10 +279,113 @@ In plain terms: the framework's double lines, where sample elements meet constru
 hypothesis $(X,d)$. The predictive and prescriptive boxes become the interval and the verdict. A
 recommendation leaves \Cu{} with a label saying exactly what it rests on.
 
+\section{Worked example: a mediated effect}\label{sec:mediation}
+
+The data are synthetic, chosen for illustration.
+
+\subsection*{The question}
+A tutoring programme $X$ changes how many hours a student studies each week, the \emph{mediator}
+$M\in\{0,\dots,10\}$. Study hours change the test-score gain $Y$. How much of the programme's effect
+runs \emph{through} study hours? This is the natural indirect effect,
+\[
+\mathrm{NIE}=\mathbb E[Y(0,M(1))]-\mathbb E[Y(0,M(0))].
+\]
+It compares the gain without the programme at the study hours students \emph{would} have had with it,
+against their actual hours without it.
+
+\subsection*{What the producer supplies (untrusted)}
+\begin{itemize}
+\item A mediator experiment: the expected gain $g(m)=\mathbb E[Y(0,m)]$ when study is set to $m$
+  hours. It was measured only at $g(0)=2$, $g(4)=5$ and $g(10)=6$.
+\item The distribution of study hours without the programme:
+  \begin{itemize}
+  \item $P_0$: $0$--$5$ hours, mass $0.3,0.2,0.2,0.15,0.1,0.05$.
+  \end{itemize}
+  and with it:
+  \begin{itemize}
+  \item $P_1$: $4$--$10$ hours, mass $0.1,0.15,0.2,0.2,0.15,0.1,0.1$.
+  \end{itemize}
+\item Hypothesis $H_1$, the asymmetric cost
+  $d(m,m')=1\cdot(m'-m)_+ +\tfrac14(m-m')_+$. In words: one more hour raises the expected gain by at
+  most one point, and one hour \emph{less} raises it by at most a quarter point (more study rarely
+  hurts much). Costs are not symmetric, which is why a Lawvere metric is needed.
+\item Causal assumptions, not checked by \Cu{}: sequential ignorability. It gives
+  $\mathbb E[Y(0,M(x))]=\sum_m g(m)P_x(m)$.
+\end{itemize}
+
+\subsection*{What \Cu{} computes and checks}
+$d$ satisfies the Lawvere rules, and the three measurements are consistent with $H_1$. The certified
+envelopes on the whole grid are:
+
+\medskip
+\begin{center}
+\small
+\begin{tabular}{@{}l*{11}{r}@{}}
+\toprule
+$m$ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10\\
+\midrule
+$L(m)$ & 2 & 2 & 3 & 4 & 5 & 4.75 & 4.5 & 4.25 & 4 & 5 & 6\\
+$U(m)$ & 2 & 3 & 4 & 5 & 5 & 6 & 7 & 6.75 & 6.5 & 6.25 & 6\\
+\bottomrule
+\end{tabular}
+\end{center}
+\medskip
+
+By the averaging theorem:
+\begin{itemize}
+\item $\mathbb E[Y(0,M(1))]\in[4.6625,\,6.35]$;
+\item $\mathbb E[Y(0,M(0))]\in[2.9375,\,3.55]$.
+\end{itemize}
+Hence
+\[
+\mathrm{NIE}\in\bigl[\tfrac{89}{80},\tfrac{273}{80}\bigr]=[1.1125,\,3.4125].
+\]
+\computed{check\_mediation\_example.py}
+
+\subsection*{The verdicts}
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Claim & Verdict\\
+\midrule
+the programme works partly through study hours ($\mathrm{NIE}>0$) & accept\\
+the indirect effect exceeds half a point & accept\\
+the indirect effect exceeds one point & accept\\
+the indirect effect exceeds two points & abstain\\
+\bottomrule
+\end{tabular}
+\end{center}
+In plain terms: under $H_1$, every admissible world has an indirect effect between about $1.1$ and
+$3.4$ points. ``Over one point'' therefore holds in all of them. ``Over two points'' holds in some and
+fails in others, so \Cu{} declines to say. The check also samples 400 further admissible worlds and
+confirms that none contradicts a verdict.
+
+\subsection*{The abductive loop: a hypothesis the data reject}
+Hypothesis $H_2$ instead says one more hour raises the gain by at most half a point. The data
+contradict it. Going from $0$ to $4$ hours, the gain rose from $2$ to $5$, which is $0.75$ per hour.
+\Cu{} reports $H_2$ as inconsistent, with $L>U$ at some hours, and returns no interval. The producer
+must revise. That is the rejected-hypothesis step of the framework diagram, made mechanical.
+
+\subsection*{Honest limits of this example}
+\begin{itemize}
+\item \textbf{Sound, not sharp.} The NIE interval combines the best case for one average with the
+  worst case for the other. A single world need not realise both, so the interval is valid but can be
+  wider than necessary. A linear program over all admissible worlds gives the sharp interval
+  $[1.175,\,3.350]$, inside the certified one.
+  \numerical{check\_mediation\_example.py}
+  Certifying the sharp interval exactly needs a dual certificate from the linear program, checked
+  in rational arithmetic. That is planned for phase I2.
+\item \textbf{Only the bounds are certified.} The causal assumptions, the choice of $d$ and the
+  measurements themselves are inputs. If they are wrong, the certified interval is a correct
+  consequence of wrong premises.
+\item \textbf{Python, not yet Lean.} The theorems behind the example are in Lean. The example's numbers
+  are checked by an independent exact Python script, not yet by the Lean kernel (phase I2).
+\end{itemize}
+
 \section{Phases}
 
 \begin{description}
-\item[I1. General theory (done)] The twelve theorems above, in Lean and with an independent check.
+\item[I1. General theory (done)] The sixteen theorems above, in Lean and with an independent check.
 \item[I2. Finite certificates] A list-based version over rationals, checked by the Lean kernel by
   computation (\texttt{decide +kernel}), as the cohomology certificates already are. A certificate
   carries:
@@ -284,7 +409,8 @@ recommendation leaves \Cu{} with a label saying exactly what it rests on.
   \end{itemize}
   These go into the corruption suite (G5) and into the meta-gate (G8), with known verdicts
   (accept, reject, abstain, inconsistent).
-\item[I5. Worked example] The framework end to end, on synthetic coded data:
+\item[I5. Worked example (mediation done, Section~\ref{sec:mediation})] Next, the framework end to
+  end on synthetic coded data:
   \begin{itemize}
   \item three constructs with asymmetric costs;
   \item predictions at unseen cases and triage by threshold;
@@ -295,6 +421,20 @@ recommendation leaves \Cu{} with a label saying exactly what it rests on.
 \end{description}
 
 \section{Findings on the Kan-extension poster}
+
+\begin{remark}[which envelope is ``left'']
+The direction depends on how $\Rinf$ is ordered.
+\begin{itemize}
+\item In Lawvere's convention, an arrow $a\to b$ means $a\ge b$. Colimits are infima, so
+  $\mathrm{Lan}$ is the infimum formula, the upper envelope $U$. This document and the Lean file use
+  this convention.
+\item In the ordinary numerical order, colimits are suprema. Then $\mathrm{Lan}$ is the smallest
+  monotone extension above the data, a lower envelope.
+\end{itemize}
+Each convention is consistent on its own, but ``$\mathrm{Lan}$ aggregates through suprema'' and
+``$\mathrm{Lan}$ is the upper bound'' cannot both hold.
+\end{remark}
+
 
 \begin{itemize}
 \item Panels 1, 2, 4 and 5 agree with the theorems. The naming $\mathrm{Lan}=U$ (infimum formula) and
