@@ -19,6 +19,24 @@ pp_sha256 = "ef85d1dd49733bd27f8efcccca00e3b2865eb163f089b94a5aaf8a9900c195c1"
 statement = "¬Custodes.NonAbelian.IsTrivial Custodes.NonAbelian.Examples.circle Custodes.NonAbelian.Examples.circle_g"
 
 [[entry]]
+tag = "abstain_iff"
+decl = "Custodes.Inference.abstain_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "2613303815"
+deps_hash = "15486117630524722298"
+pp_sha256 = "f49d4bff90a0f6d1e2077bad5a1ff3fed0fb1b0302bd1b374c2a7934ca6cdba2"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f →\n    ∀ (x : X) (τ : ENNReal),\n      Custodes.Inference.decide (Custodes.Inference.L M i f x) (Custodes.Inference.U M i f x) τ =\n          Custodes.Inference.Verdict.abstain ↔\n        (∃ g, Custodes.Inference.Admissible M i f g ∧ g x ≤ τ) ∧ ∃ g, Custodes.Inference.Admissible M i f g ∧ τ ≤ g x"
+
+[[entry]]
+tag = "accept_iff"
+decl = "Custodes.Inference.accept_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "3324955788"
+deps_hash = "15486117630524722298"
+pp_sha256 = "6a8867a15bc3f5947afe1a8b1a5d0a434ba7beda101766f390006f3a9b234929"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f →\n    ∀ (x : X) (τ : ENNReal),\n      Custodes.Inference.decide (Custodes.Inference.L M i f x) (Custodes.Inference.U M i f x) τ =\n          Custodes.Inference.Verdict.accept ↔\n        ∀ (g : X → ENNReal), Custodes.Inference.Admissible M i f g → τ < g x"
+
+[[entry]]
 tag = "checkSmith_sound"
 decl = "Custodes.Cert.checkSmith_sound"
 module = "Custodes.Matrix.Smith"
@@ -44,6 +62,24 @@ expr_hash = "464174087"
 deps_hash = "2127168263691752389"
 pp_sha256 = "1374098efdaa2a5d1f3b482008fd71dbe6a5fc9641f563a9191a4bff78173dd6"
 statement = "∀ {G : Type u_1} [inst : Group G] {n : ℕ} [inst_1 : DecidableEq G] {N : Custodes.NonAbelian.Nerve n}\n  {g g' : Fin n → Fin n → G} {h : Fin n → G},\n  Custodes.NonAbelian.checkCohom N g g' h = true → Custodes.NonAbelian.Cohom N g g'"
+
+[[entry]]
+tag = "expect_bounds"
+decl = "Custodes.Inference.expect_bounds"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1685612797"
+deps_hash = "9957609969066036739"
+pp_sha256 = "a6d48429210b9feffc1c2ec041b152ed1b0d64c6cfe68f6e5c47505ab51f4d9b"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal} {g : X → ENNReal},\n  Custodes.Inference.Admissible M i f g →\n    ∀ (s : Finset X) (p : X → ENNReal),\n      ∑ m ∈ s, p m * Custodes.Inference.L M i f m ≤ ∑ m ∈ s, p m * g m ∧\n        ∑ m ∈ s, p m * g m ≤ ∑ m ∈ s, p m * Custodes.Inference.U M i f m"
+
+[[entry]]
+tag = "ext_bounds"
+decl = "Custodes.Inference.ext_bounds"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "4271272905"
+deps_hash = "9957609969066036739"
+pp_sha256 = "ffc854a4679a93f369b1258f9e02ee7014431b1fe6514b38d5a67336dee34b3f"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal} {g : X → ENNReal},\n  Custodes.Inference.Admissible M i f g →\n    ∀ (x : X), Custodes.Inference.L M i f x ≤ g x ∧ g x ≤ Custodes.Inference.U M i f x"
 
 [[entry]]
 tag = "finrank_H1_of_check"
@@ -91,6 +127,33 @@ pp_sha256 = "80c3f0ef2730e73e5028b667f19954ad699c7d7f8a367083af70620805ee6a91"
 statement = "∀ {m n k : ℕ} {A : Matrix (Fin m) (Fin n) ℤ} {U Uinv : Matrix (Fin m) (Fin m) ℤ} {V Vinv : Matrix (Fin n) (Fin n) ℤ}\n  {d : List ℤ},\n  Custodes.Cert.checkSmith A U Uinv V Vinv d = true →\n    ∀ (B : Matrix (Fin n) (Fin k) ℤ) (W : Matrix (Fin k) (Fin n) ℤ),\n      (∀ (i j : Fin n), d.length ≤ ↑j → (B * W) i j = V i j) → (Matrix.toLin' A).ker ≤ (Matrix.toLin' B).range"
 
 [[entry]]
+tag = "lan_universal"
+decl = "Custodes.Inference.lan_universal"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "3122104116"
+deps_hash = "17999439305361208827"
+pp_sha256 = "981d4f3ce8759db5258195fdcf932888f082b79379e7bf742c7ba2a06db217fa"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal) {G : X → ENNReal},\n  Custodes.Inference.Nonexp M G → ((∀ (x : X), G x ≤ Custodes.Inference.U M i f x) ↔ ∀ (a : A), G (i a) ≤ f a)"
+
+[[entry]]
+tag = "lower_admissible"
+decl = "Custodes.Inference.lower_admissible"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "3909273069"
+deps_hash = "11180872637225096328"
+pp_sha256 = "e8c365240879e9c0b42a86342e04b6cd41c69728be12bf6d6e060b69de7529c9"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f → Custodes.Inference.Admissible M i f (Custodes.Inference.L M i f)"
+
+[[entry]]
+tag = "lower_stable"
+decl = "Custodes.Inference.lower_stable"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "274327463"
+deps_hash = "11525389857142116375"
+pp_sha256 = "5fb00cc7287bcdd11d150d791f6c2d8b746564eca00109b9301eae7e0d2542b0"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f f' : A → ENNReal} {ε : ENNReal},\n  (∀ (a : A), f a ≤ f' a + ε) → ∀ (x : X), Custodes.Inference.L M i f x ≤ Custodes.Inference.L M i f' x + ε"
+
+[[entry]]
 tag = "nerve_openStar_iff"
 decl = "Custodes.OpenStar.nerve_openStar_iff"
 module = "Custodes.Topology.OpenStar"
@@ -107,6 +170,15 @@ expr_hash = "1732742076"
 deps_hash = "14565049621073515439"
 pp_sha256 = "0d4d0485d98c7ba1edcd04ea815547b3ac43352accb5214f53430d5978530f67"
 statement = "∀ {r c : ℕ} {M : Matrix (Fin r) (Fin c) ℚ} {p y : Fin r → ℚ},\n  Custodes.Marginal.checkFarkas M p y = true → ¬∃ q, (∀ (j : Fin c), 0 ≤ q j) ∧ M.mulVec q = p"
+
+[[entry]]
+tag = "noisy_bounds"
+decl = "Custodes.Inference.noisy_bounds"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "3517414337"
+deps_hash = "215950668086004051"
+pp_sha256 = "6222ee2b099de11ab7236b8764821137346a116aa3039c7620df9ddbc4d01a9f"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f y : A → ENNReal} {ε : ENNReal},\n  (∀ (a : A), f a ≤ y a + ε) →\n    (∀ (a : A), y a ≤ f a + ε) →\n      ∀ {g : X → ENNReal},\n        Custodes.Inference.Admissible M i f g →\n          ∀ (x : X), ⨆ a, y a - ε - M.d x (i a) ≤ g x ∧ g x ≤ ⨅ a, y a + ε + M.d (i a) x"
 
 [[entry]]
 tag = "not_cohom_of_check"
@@ -179,6 +251,24 @@ expr_hash = "2102092319"
 deps_hash = "5956940789066477050"
 pp_sha256 = "c976cb3de2f6ab74379988bac88206166d63ddc18e0d68ed00c76030fa67347b"
 statement = "¬∃ q,\n    (∀ (j : Fin 16), 0 ≤ q j) ∧\n      (Custodes.Marginal.margMat 16 16 Custodes.Marginal.chshCtx).mulVec q = Custodes.Marginal.pr_p"
+
+[[entry]]
+tag = "ran_universal"
+decl = "Custodes.Inference.ran_universal"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1485851103"
+deps_hash = "5428394893554000251"
+pp_sha256 = "d44f4d5d285b2ae3bc3ca3ffbea066389b1b2b37094e6c5f98446f73b3099b14"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} (f : A → ENNReal) {G : X → ENNReal},\n  Custodes.Inference.Nonexp M G → ((∀ (x : X), Custodes.Inference.L M i f x ≤ G x) ↔ ∀ (a : A), f a ≤ G (i a))"
+
+[[entry]]
+tag = "reject_iff"
+decl = "Custodes.Inference.reject_iff"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "1677697678"
+deps_hash = "15486117630524722298"
+pp_sha256 = "0a677695f087b6ceb1058bce15646663738b4cf59969ef17c2bade84b2175959"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f →\n    ∀ (x : X) (τ : ENNReal),\n      Custodes.Inference.decide (Custodes.Inference.L M i f x) (Custodes.Inference.U M i f x) τ =\n          Custodes.Inference.Verdict.reject ↔\n        ∀ (g : X → ENNReal), Custodes.Inference.Admissible M i f g → g x < τ"
 
 [[entry]]
 tag = "rp2_H1_zero"
@@ -350,3 +440,21 @@ expr_hash = "1052764177"
 deps_hash = "15125427530225917403"
 pp_sha256 = "8e1b59063eae973a67915c972d4dc293e02ffe553dc0ca362c7232508caca0c1"
 statement = "∀ {n : ℕ} {N : Custodes.NonAbelian.Nerve n} {C : Custodes.NonAbelian.SCCert n},\n  Custodes.NonAbelian.checkSC N C = true →\n    ∀ (G : Type u_2) [inst : Group G] (g : Fin n → Fin n → G),\n      Custodes.NonAbelian.IsCocycle N g → Custodes.NonAbelian.IsTrivial N g"
+
+[[entry]]
+tag = "upper_admissible"
+decl = "Custodes.Inference.upper_admissible"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "3490395594"
+deps_hash = "15899652435024130052"
+pp_sha256 = "86581edef29b955f9fae88eebfa8944d20e55b4f700603a838811e35e8c6a3ef"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f : A → ENNReal},\n  Custodes.Inference.Consistent M i f → Custodes.Inference.Admissible M i f (Custodes.Inference.U M i f)"
+
+[[entry]]
+tag = "upper_stable"
+decl = "Custodes.Inference.upper_stable"
+module = "Custodes.Inference.KanBounds"
+expr_hash = "2249737215"
+deps_hash = "15743171756633123819"
+pp_sha256 = "49e1e4de5a9e3015ebf3e5d006be7c54e13fafa985b37fbf08d65315a6d3fd85"
+statement = "∀ {X : Type u_1} {A : Type u_2} {M : Custodes.Inference.Lawvere X} {i : A → X} {f f' : A → ENNReal} {ε : ENNReal},\n  (∀ (a : A), f a ≤ f' a + ε) → ∀ (x : X), Custodes.Inference.U M i f x ≤ Custodes.Inference.U M i f' x + ε"

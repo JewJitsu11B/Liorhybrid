@@ -4,8 +4,13 @@
 \usepackage{lmodern,microtype,amsmath,amssymb,booktabs,tabularx,enumitem,xcolor}
 \usepackage{newunicodechar,cite,xltabular}
 \usepackage{tikz,caption,tcolorbox}\usetikzlibrary{arrows.meta}\captionsetup{font=small,labelfont=bf,skip=3pt}
+\usepackage{eso-pic}
+\AddToShipoutPictureFG{\begin{tikzpicture}[remember picture,overlay]
+\node[rotate=54,scale=9,text=black,text opacity=0.09,font=\bfseries\sffamily] at (current page.center) {DRAFT};
+\node[rotate=54,text=black,text opacity=0.22,font=\Large\sffamily] at ([shift={(2.3cm,-1.7cm)}]current page.center) {pending formal verification};
+\end{tikzpicture}}
 \input{glyphtounicode}\pdfgentounicode=1
-\newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}
+\newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}\newunicodechar{∸}{\ensuremath{\dot-}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black,citecolor=black,pdftitle={Keeping global obstructions out of local proofs},pdfauthor={Sam Leizerman}]{hyperref}
 \setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
 \setlist{nosep,leftmargin=1.4em}
@@ -18,17 +23,18 @@
 \pagestyle{empty}
 {\LARGE\bfseries Keeping global obstructions out of local proofs}\\[2pt]
 {\itshape Summary and technical report: how the proof-carrying verification stack \textit{Custodes} handles the local-to-global problem in Lean~4}\\[3pt]
-{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 15 December 2026 (rev.\ 8; supersedes rev.\ 7)}
+{\small Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 15 December 2026 (rev.\ 9 \textbf{draft}, pending formal verification; supersedes rev.\ 8)}
 
 
 \sect{Bottom line up front}
-{\small\itshape Pages 1--3 are an informal summary for readers outside formal methods. They make no mathematical claim beyond the technical report that starts on page~\pageref{sec:tech}, apart from two cited background results \cite{Pen92,BFMY83}; statements about the software (the command-line tool, gates G5--G8, counts and timings) describe the repository at the commit cited on page~8.}
+{\small\itshape The pages before page~\pageref{sec:tech} are an informal summary for readers outside formal methods. They make no mathematical claim beyond the technical report that starts on page~\pageref{sec:tech}, apart from two cited background results \cite{Pen92,BFMY83}; statements about the software (the command-line tool, gates G5--G8, counts and timings) describe the repository at the commit cited on page~\pageref{sec:tools}. Pages \pageref{sec:infer-informal}--\pageref{sec:infer-informal-end} summarise the inference layer (technical part from page~\pageref{sec:infer}).}
 \begin{tcolorbox}[colback=black!4,colframe=black!45,boxrule=0.5pt,arc=1pt,left=5pt,right=5pt,top=3pt,bottom=3pt]
 \begin{itemize}[leftmargin=1.1em]
 \item \textbf{What \textit{Custodes} is.} A set of release gates for machine-checked mathematics. The name comes from Juvenal's question \textit{quis custodiet ipsos custodes?}, ``who will guard the guards themselves?''. Untrusted programs compute answers and write each one as a certificate; Lean's kernel checks every certificate; eight gates (G1--G8) decide whether a paper or library may be released; and the last gate, G8, tests the other seven on planted inputs with known verdicts, including inputs each must reject. The gates are themselves checked.
 \item \textbf{The problem.} A computer proof checker confirms exactly the statement it is given, nothing more. The costly errors sit in claims nobody gave it, above all ``the local pieces fit together into a whole''. As AI systems write more proofs and code, checking a proof becomes cheap; the open question is whether the checked statement is the intended one.
 \item \textbf{What \textit{Custodes} does.} It ties each cited claim in a paper to one named, machine-checked statement; records a fingerprint of that statement, so any later change must appear as a visible registry change for a person to review; refuses statements that hold only because their assumptions can never be met; re-checks every Lean proof with Lean's kernel in a fresh process and with an independently written checker, and recomputes the numbers in other tools; and exits with a failure code, which a release pipeline uses to block the release, on any failure.
-\item \textbf{What it has shown.} Worked cases in topology, probability and gauge theory (including the Standard Model gauge group), where local agreement does or does not add up to a global answer: 59 cited Lean theorems, using only Lean's three standard axioms, and 3,889 independent re-checks in other tools (exact, apart from a floating-point cross-check of the probability tables), none failing. Where the pieces cannot be fitted together, a finite witness says why, and the computer checks it.
+\item \textbf{What it has shown.} Worked cases in topology, probability and gauge theory (including the Standard Model gauge group), where local agreement does or does not add up to a global answer: 59 cited Lean theorems, using only Lean's three standard axioms, and 3,889 independent re-checks in other tools (exact, apart from a floating-point cross-check of the probability tables), none failing. The inference layer adds 12 cited Lean theorems and 257,847 exact re-checks on random and worked examples, none failing. Where the pieces cannot be fitted together, a finite witness says why, and the computer checks it.
+\item \textbf{Beyond proofs: inference.} The same discipline applies to conclusions drawn from data. Given a few measurements and one stated rule for how fast the quantity can change (allowed to be asymmetric), \textit{Custodes} returns the interval of values that every model consistent with the evidence agrees on, and a verdict against a threshold: accept, reject or \emph{abstain}. Accept and reject are never wrong under the stated rule; abstain is returned exactly when the evidence allows both outcomes. Worked example: bounds on a mediated effect.
 \item \textbf{What it does not do.} It does not decide whether a statement means what its author intended. It makes that human judgment small, explicit and durable. Everything still trusted is listed in one table (page~\pageref{sec:trust}).
 \item \textbf{Availability.} Open source, and built from open-source tools at recorded versions, most of them checked by a gate; the source, the certificates and a command-line tool for automated pipelines are public.
 \end{itemize}
@@ -54,11 +60,12 @@ A proof checker shown one flight at a time never complains, because no flight is
 \begin{tabularx}{\linewidth}{@{}p{2.5cm}Xp{3.3cm}@{}}
 \toprule
 \textbf{Area} & \textbf{Result, in plain words} & \textbf{Evidence}\\\midrule
-Gluing on surfaces & On a triangulated sphere every consistent family of local discrepancies (rational coefficients) can be removed by local corrections; on a triangulated torus an explicit family provably cannot. The link to the continuous surfaces is a trusted theorem (page~8). & Lean theorems; 1,121 exact re-checks\\
+Gluing on surfaces & On a triangulated sphere every consistent family of local discrepancies (rational coefficients) can be removed by local corrections; on a triangulated torus an explicit family provably cannot. The link to the continuous surfaces is a trusted theorem (page~\pageref{sec:trust}). & Lean theorems; 1,121 exact re-checks\\
 Hidden defects & A defect that no dimension count over the rational numbers can see (the $\mathbb{Z}/2$ in the cohomology of the projective plane) is certified with integer arithmetic. & Lean theorems; 2,068 re-checks\\
 Resolution & For the refinements shown, cutting the torus and the sphere more finely does not change the answer. & Lean theorems; 155 re-checks\\
 Probability tables & Pairwise-consistent tables with no joint distribution: Specker's triangle, and the PR box (score 4 where every joint distribution with rational weights scores at most 2). & Lean theorems; 358 re-checks\\
-Gauge fields & Flat configurations on a 9-vertex torus that agree around each basic loop taken separately are still inequivalent (S$_3$, SU(2), SU(3)); obstruction and inequivalence for the Standard Model group, also modulo $\mathbb{Z}_6$, $\mathbb{Z}_3$, $\mathbb{Z}_2$. & Lean theorems, 20 of them in the Physlib cross-check project; 187 re-checks\\\bottomrule
+Gauge fields & Flat configurations on a 9-vertex torus that agree around each basic loop taken separately are still inequivalent (S$_3$, SU(2), SU(3)); obstruction and inequivalence for the Standard Model group, also modulo $\mathbb{Z}_6$, $\mathbb{Z}_3$, $\mathbb{Z}_2$. & Lean theorems, 20 of them in the Physlib cross-check project; 187 re-checks\\
+Inference & From three measurements and a stated rule, the share of a programme's effect that runs through a mediator lies between 1.11 and 3.41 points; ``over one point'' is accepted, ``over two points'' gets an abstention; a rule the data contradict is rejected. & Lean theorems (general); 257,847 re-checks; example numbers Python only\\\bottomrule
 \end{tabularx}}
 
 \sect{What sets it apart}
@@ -73,13 +80,29 @@ Gauge fields & Flat configurations on a 9-vertex torus that agree around each ba
 \end{itemize}
 
 \sect{Using it}
-A command-line tool, \code{custodes}, runs in any automated pipeline. \code{custodes cert validate} checks a certificate's format and checksum; \code{custodes cert check} has the Lean kernel check it and reports the checked declaration and its axioms; \code{custodes gate G1}\ldots\code{G8} runs the release gates. Every command exits 0 to accept, 1 to reject and 2 on error; the certificate commands can print one JSON record per run. Validation needs nothing else installed; kernel checking needs a copy of the \textit{Custodes} repository with its Lean project built, Lean and Python~3; the gates need the tools on page~8.
+A command-line tool, \code{custodes}, runs in any automated pipeline. \code{custodes cert validate} checks a certificate's format and checksum; \code{custodes cert check} has the Lean kernel check it and reports the checked declaration and its axioms; \code{custodes gate G1}\ldots\code{G8} runs the release gates. Every command exits 0 to accept, 1 to reject and 2 on error; the certificate commands can print one JSON record per run. Validation needs nothing else installed; kernel checking needs a copy of the \textit{Custodes} repository with its Lean project built, Lean and Python~3; the gates need the tools on page~\pageref{sec:tools}.
+
+\sect{Beyond proofs: the set of answers the evidence allows}\phantomsection\label{sec:infer-informal}
+You have measured a quantity at a few places and want it somewhere you have not measured: a risk score for an unassessed case, a cost for an untried route, the effect of a programme through a pathway nobody measured directly. The usual tools return one number and a confidence statement that rests on a statistical model nobody can check mechanically. \textit{Custodes} does something more modest that can be checked. You state one rule the quantity obeys: \emph{moving from one situation to another changes it by at most the cost of the move.} Costs need not be symmetric (uphill is not downhill; one more hour of study is not one hour less). Then:
+\begin{itemize}
+\item \textbf{Interval.} Every value in a computed interval $[L,U]$ is possible and every value outside it is impossible, for every model that obeys the rule and matches the data. The two ends are themselves such models, so the interval cannot be narrowed.
+\item \textbf{Verdict.} Against a threshold $\tau$: \emph{accept} if $L>\tau$, \emph{reject} if $U<\tau$, otherwise \emph{abstain}. Accept and reject hold in every model the evidence allows; abstain means some allowed models fall on each side. Noise of size $\varepsilon$ in the readings widens the interval by at most $\varepsilon$, so a borderline accept turns into an abstention instead of silently flipping.
+\item \textbf{Revision.} If the data contradict the rule, no interval is returned: the hypothesis is rejected and must be revised.
+\end{itemize}
+\begin{figure}[h]
+\centering\input{fig_kan.tex}
+\caption{Two measurements, $f(0)=1$ and $f(6)=3$, and the rule ``a step of length $t$ changes the value by at most $t$''. Every model obeying the rule and the data lies in the shaded band, between the lower envelope $L$ and the upper envelope $U$; both are themselves such models. At $x=3$ the certified interval is $[0,4]$ (red). Against the threshold $\tau=1.5$ (dashed): at $x=5$, $L=2>\tau$, accept; at $x=1$, $L=0\le\tau\le U=2$, abstain. Generated and checked by \code{check\_inference\_figs.py}.}\label{fig:kan}
+\end{figure}
+\textbf{Example} (synthetic data). A tutoring programme changes weekly study hours, which change test-score gains. The gain was measured at 0, 4 and 10 hours only, and the rule is ``one more hour adds at most 1 point; one hour less adds at most $\tfrac14$''. The part of the programme's effect that runs through study hours then lies between 1.11 and 3.41 points. ``It is positive'' and ``it exceeds one point'' are accepted; ``it exceeds two points'' gets an abstention. A stricter rule (``at most $\tfrac12$ point per hour'') is rejected outright: the gain rose by $\tfrac34$ point per hour between 0 and 4 hours.
+
+What this does \emph{not} do: choose the rule, check the causal assumptions, or judge whether the data were coded correctly. Those are inputs, treated like any untrusted program, and listed in the ledger. In category-theoretic terms the two ends of the interval are Kan extensions, characterised, like an exterior power, by the maps they admit (page~\pageref{sec:infer}).\phantomsection\label{sec:infer-informal-end}
 
 \sect{Next steps}
 \begin{itemize}
 \item Remove the Python step from kernel checking, so that the command-line tool and Lean suffice.
 \item Obstructions one degree higher (for example the monopole charge on the sphere), with the same certificates one step up the complex.
 \item Formalise the comparison theorem that links the finite certificates to the continuous spaces (the first row of the ledger).
+\item Inference: kernel-checked finite certificates for the bounds and verdicts (as for the cohomology certificates), exact certificates for the sharpest averaged bounds (a linear-programming dual), a \code{custodes infer} command, and planted-error tests in G5 and G8.
 \item A standalone, licensed release; pilot use with groups that formalise physics or check machine-written proofs and want release gates around them.
 \end{itemize}
 \sect{Questions a careful reader will ask}
@@ -89,7 +112,7 @@ A command-line tool, \code{custodes}, runs in any automated pipeline. \code{cust
 
 \textbf{Can an AI game it?} It can propose anything. A wrong proof is rejected by the kernel; a statement with impossible assumptions is rejected by the vacuity check; a change to a cited statement or to a project definition it uses fails the pipeline unless the registry is updated in the same commit, which puts the change in front of a reviewer; library definitions are fixed by version pins. What remains is a statement that reads plausibly but means something else. That is why a person still reads each cited statement once, and why the ledger lists it as trusted.
 
-\textbf{Who checks the checker?} A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~8. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs and the exporter) is named in the ledger, with the other trusted items.
+\textbf{Who checks the checker?} A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~\pageref{sec:tools}. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs and the exporter) is named in the ledger, with the other trusted items.
 
 \textbf{What does it cost to adopt?} The tools are free and open source. A project describes itself in one configuration file and runs the gates in its pipeline; the project gates except the certificate gate G5 (G1--G4, G6, G7) also run on a separate Lean project in this repository (121 cited statements; missing satisfiability witnesses there are still reported as warnings). On our test machine recorded certificate checks took about 6 seconds for 4$\times$4 matrices and, with the current engine, 5--7.5 minutes for 128$\times$128; and the independent replay of the 18,682 declarations behind the Physlib cross-check took under two minutes, after a one-time build.
 
@@ -105,7 +128,9 @@ Cover, overlap & A space cut into pieces that overlap; local data live on the pi
 Obstruction, cohomology & The precise reason locally consistent data cannot be assembled into a global object. Cohomology measures it; ``$\check H^1=0$'' means there is none in degree one.\\
 Gauge, holonomy, Wilson loop & A gauge is a local choice of reference frame. Holonomy is the net change accumulated around a closed loop; for a group of matrices, its trace around a closed loop (the Wilson loop) is the same in every gauge, so a difference in Wilson loops proves two configurations are genuinely different.\\
 Vacuous statement & ``If $A$ then $B$'' where $A$ can never hold: provable, and says nothing.\\
-Fail closed & Any outcome other than an explicit accept blocks release.\\\bottomrule
+Fail closed & Any outcome other than an explicit accept blocks release.\\
+Abstain & A verdict of ``the evidence allows both answers'', returned only when that is so.\\
+Kan extension & The universal way to extend data from some points to a whole space; here, the tightest upper and lower bounds compatible with the data and the stated rule.\\\bottomrule
 \end{tabularx}}
 
 Contact: \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com}.
@@ -198,9 +223,32 @@ For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ chan
 \end{figure}
 Exact re-checks (176 checks) use separate models: S$_3$ as permutations (brute force: 3 classes on the circle, all 7776 S$_3$ cocycles on the octahedron trivial; 8 conjugacy classes of commuting pairs, the flat classes on the torus given $\pi_1=\mathbb{Z}^2$, background), and SU($n$) and U(1) in plain fraction arithmetic (the $\mathbb{Z}_6$ invariances in sympy). Cadabra2 independently re-derives the gauge covariance of holonomy in index notation and recomputes, from the Lean files, the unitarity of every SU(2)/SU(3) matrix and the Wilson loops (11 checks). SU($n$)-bundles over a 2-complex are topologically trivial (background), so SU($n$) results concern flat structures; smooth connections, curvature and the instanton number ($c_2\in H^4$) are not covered.
 
+\sect{Certified inference: Kan extensions in Lawvere metric spaces}\phantomsection\label{sec:infer}
+A \emph{Lawvere metric space} is a set $X$ with $d\colon X\times X\to[0,\infty]$, $d(x,x)=0$ and $d(x,z)\le d(x,y)+d(y,z)$; symmetry is not assumed and $\infty$ is allowed. Observations are $f\colon A\to[0,\infty]$ at points $i\colon A\to X$. A function $g\colon X\to[0,\infty]$ is \emph{admissible} if it is nonexpansive, $g(u)\le g(v)+d(v,u)$, and $g\circ i=f$; the data are \emph{consistent} if $f(a)\le f(b)+d(i(b),i(a))$ for all $a,b$ (\code{Admissible}, \code{Consistent} in \code{Inference/KanBounds.lean}). With truncated subtraction $u\dot-v=\max(u-v,0)$,
+\[
+U(x)=\inf_{a}\,\bigl(f(a)+d(i(a),x)\bigr),\qquad L(x)=\sup_{a}\,\bigl(f(a)\dot- d(x,i(a))\bigr).
+\]
+In Lawvere's convention ($a\to b$ iff $a\ge b$ in $[0,\infty]$, so colimits are infima) $U$ is the enriched left Kan extension of $f$ along $i$ and $L$ the right one; in the numerical order the roles swap. Proved for arbitrary $X$ and $A$, finite or not:
+\begin{itemize}
+\item \emph{Universal property.} For every nonexpansive $G$ and any data, $G\le U$ everywhere iff $G\circ i\le f$, and $L\le G$ everywhere iff $f\le G\circ i$ (\lean{lan_universal}, \lean{ran_universal}): the $[0,\infty]$-enriched form of $\mathrm{Nat}(\mathrm{Lan}_if,G)\cong\mathrm{Nat}(f,G\circ i)$, a natural transformation being an inequality. As for $\Lambda^kV$ and alternating maps, the construction is fixed by the maps it admits.
+\item \emph{Bounds, attained.} Every admissible $g$ has $L\le g\le U$ (\lean{ext_bounds}); on consistent data $U$ and $L$ are admissible (\lean{upper_admissible}, \lean{lower_admissible}), so no narrower bound holds.
+\item \emph{Stability and noise.} If $f\le f'+\varepsilon$ pointwise then $U_f\le U_{f'}+\varepsilon$ and $L_f\le L_{f'}+\varepsilon$ (\lean{upper_stable}, \lean{lower_stable}); for readings $y$ within $\varepsilon$ of $f$, $\sup_a(y_a\dot-\varepsilon\dot-d(x,i(a)))\le g(x)\le\inf_a(y_a+\varepsilon+d(i(a),x))$ (\lean{noisy_bounds}).
+\item \emph{The verdict is the invariant conclusion.} On consistent data the rule (accept if $\tau<L(x)$, reject if $U(x)<\tau$, else abstain) accepts iff every admissible $g$ has $g(x)>\tau$, rejects iff every one has $g(x)<\tau$, and abstains iff admissible $g_1,g_2$ exist with $g_1(x)\le\tau\le g_2(x)$ (\lean{accept_iff}, \lean{reject_iff}, \lean{abstain_iff}).
+\item \emph{Averages.} For non-negative weights $p$ on a finite set $S$, $\sum_S pL\le\sum_S pg\le\sum_S pU$ (\lean{expect_bounds}).
+\end{itemize}
+An exact re-check (255,831 checks) tests every statement on 300 random asymmetric spaces with infinite costs, including the universal properties on inconsistent data.
+
+\textbf{Mediation} (synthetic data; \code{check\_mediation\_example.py}, 2,016 exact checks). Mediator $M\in\{0,\dots,10\}$ (study hours), outcome response $g(m)=\mathbb E[Y(0,m)]$ observed at $g(0)=2$, $g(4)=5$, $g(10)=6$; mediator laws $P_0$ (0--5 h: $0.3,0.2,0.2,0.15,0.1,0.05$) and $P_1$ (4--10 h: $0.1,0.15,0.2,0.2,0.15,0.1,0.1$); cost $d(m,m')=(m'-m)_++\tfrac14(m-m')_+$. Under sequential ignorability (background, not checked), $\mathbb E[Y(0,M(x))]=\sum_m g(m)P_x(m)$, and \lean{expect_bounds} gives $\mathbb E[Y(0,M(1))]\in[4.6625,6.35]$, $\mathbb E[Y(0,M(0))]\in[2.9375,3.55]$, so the natural indirect effect lies in $[\tfrac{89}{80},\tfrac{273}{80}]=[1.1125,3.4125]$. Verdicts: $>0$, $>\tfrac12$, $>1$ accept; $>2$ abstain; 400 sampled admissible responses contradict none. The cost $\tfrac12(m'-m)_++\tfrac14(m-m')_+$ is rejected: $g(4)=5>g(0)+d(0,4)=4$. Limits: the interval is sound but not sharp, since one world need not attain the upper average and the lower average together; a floating-point linear program gives the sharp $[1.175,3.350]$, inside it (numerical, evidence only). The example's numbers are checked in Python, not yet by the kernel. The causal reading of the bounds rests on the identification assumptions, not on the theorems.
+
+\begin{figure}[h]
+\centering\input{fig_mediation.tex}
+\caption{The mediation example. Left: the expected gain $g(m)$ is measured at $m=0,4,10$ (dots); under the asymmetric cost every admissible response lies between $L$ and $U$ (both admissible, \lean{upper_admissible}, \lean{lower_admissible}). Right: averaging the envelopes over $P_1$ and $P_0$ (\lean{expect_bounds}) gives the certified interval for the natural indirect effect, $[\tfrac{89}{80},\tfrac{273}{80}]$, and the verdicts at four thresholds. Generated from the data and checked exactly by \code{check\_inference\_figs.py}.}\label{fig:mediation}
+\end{figure}
+
+\textbf{Where it sits in an analysis.} In a descriptive $\to$ abductive $\to$ predictive $\to$ prescriptive workflow, coding, construct choice and the cost $d$ are produced by people or programs and are untrusted; \textit{Custodes} checks the Lawvere axioms, the consistency of the data with the hypothesis, the intervals and the verdicts, and reports an inconsistent hypothesis instead of an interval. Abduction proposes; the gates dispose.
+
 \sect{What is still trusted}
 A certificate closes the gap only as far as its statement reaches. The remaining assumptions are listed, not hidden.
-\newpage
 
 {\small
 \setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}p{2.6cm}XX@{}}
@@ -213,13 +261,15 @@ Nonabelian gluing & Certified for flat bundles on a nerve. No certified theorem 
 Statement fidelity & Whether the cited Lean statement means what the paper says is a human judgment. & G4 fingerprints the statement and the project definitions and inductive types it reaches, so a later change to any of them forces fresh review; Lean core, Mathlib and Physlib are fixed by version pins.\\
 Uniqueness of $d$ & The Smith certificate fixes the group; it does not prove that any two certificates give the same $d$. & Not needed for the isomorphism; provable from the structure theorem.\\
 Gate programs and export & The Python gate drivers, the Lean metaprograms they run (G2's axiom walk, G4's resolver), the certificate renderer, and lean4export, whose output both G3 kernels read: a consistent error there would pass both. & G8 runs every gate against inputs it must reject; a second exporter would remove the shared step.\\
+Inference hypotheses & The cost $d$, the causal (identification) assumptions and the coding of observations are inputs; a certified interval is a correct consequence of possibly wrong premises. & Report the hypothesis beside every verdict; inconsistent data are rejected automatically; sensitivity by re-running with a wider $d$.\\
+Inference example & The mediation numbers are checked in exact Python arithmetic, not yet by the kernel; the sharp interval only in floating point. & Finite certificates checked by \code{decide +kernel}, and an exact linear-programming dual for sharp averaged bounds (next steps).\\
 The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers this to ``the reference kernel, re-run in a fresh process, and an independently implemented kernel both accept''.\\\bottomrule
 \end{xltabular}}
 
 The goal is not zero trust. The goal is that every remaining trust is named, small, and checkable by someone else.
 
-\sect{Open tools this rests on}
-None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions (except where noted) so anyone can rerun it and get the same verdict. Source, certificates, gates, the command-line tool and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/62c0d633b3649935aefba9a4786eef4c06bb72f4/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, commit \code{62c0d633b364} (its copy of this paper differs from this one only in this sentence).
+\sect{Open tools this rests on}\phantomsection\label{sec:tools}
+None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions (except where noted) so anyone can rerun it and get the same verdict. Source, certificates, gates, the command-line tool and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/62c0d633b3649935aefba9a4786eef4c06bb72f4/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, commit \code{62c0d633b364} for rev.~8; this draft (rev.~9) is not yet pinned to a released commit.
 \href{https://github.com/leanprover/lean4}{Lean~4} v4.35.0 (kernel);
 \href{https://github.com/leanprover-community/mathlib4}{Mathlib} 56a0058 (linear algebra, \code{finrank}, permutations);
 \href{https://github.com/leanprover/lean4export}{lean4export} 3.1.0 and \code{leanchecker} (export and re-check);

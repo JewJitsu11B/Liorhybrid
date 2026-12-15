@@ -6,6 +6,7 @@ import Custodes.Algebra.Refine
 import Custodes.Algebra.Marginal
 import Custodes.Algebra.NonAbelianLieExamples
 import Custodes.Algebra.NonAbelianSphere
+import Custodes.Inference.KanBounds
 
 /-! # Satisfiability witnesses for cited theorems
 
@@ -205,3 +206,77 @@ theorem openStar_cover_good_sat :
 
 end Custodes.OpenStar
 
+
+/-! ### Inference (`Inference/KanBounds.lean`)
+
+Realized by the one-point Lawvere space with one observation, value `0`, and `g = 0`: the
+hypotheses (a Lawvere metric, consistent data, an admissible or nonexpansive function, data within
+`ε`) can all be met together. The mediation example of the explainer is checked in Python only. -/
+
+namespace Custodes.Inference
+
+universe u v
+
+/-- The one-point Lawvere metric space. -/
+def pointLawvere : Lawvere PUnit.{u+1} := ⟨fun _ _ => 0, fun _ => rfl, fun _ _ _ => zero_le'⟩
+
+theorem pt_consistent : Consistent pointLawvere.{u} (fun _ : PUnit.{v+1} => PUnit.unit) (fun _ => 0) :=
+  fun _ _ => zero_le'
+
+theorem pt_admissible :
+    Admissible pointLawvere.{u} (fun _ : PUnit.{v+1} => PUnit.unit) (fun _ => 0) (fun _ => 0) :=
+  ⟨fun _ _ => zero_le', fun _ => rfl⟩
+
+theorem ext_bounds_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X) (f : A → ENNReal)
+    (g : X → ENNReal), Admissible M i f g ∧ ∃ (_ : X), True :=
+  ⟨_, _, pointLawvere, _, _, _, pt_admissible, PUnit.unit, trivial⟩
+
+theorem upper_admissible_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), Consistent M i f :=
+  ⟨_, _, pointLawvere, _, _, pt_consistent⟩
+
+theorem lower_admissible_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), Consistent M i f :=
+  ⟨_, _, pointLawvere, _, _, pt_consistent⟩
+
+theorem lan_universal_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (_ : A → X)
+    (_ : A → ENNReal) (G : X → ENNReal), Nonexp M G :=
+  ⟨_, PUnit.{v+1}, pointLawvere, fun _ => PUnit.unit, fun _ => 0, fun _ => 0, fun _ _ => zero_le'⟩
+
+theorem ran_universal_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (_ : A → X)
+    (_ : A → ENNReal) (G : X → ENNReal), Nonexp M G :=
+  ⟨_, PUnit.{v+1}, pointLawvere, fun _ => PUnit.unit, fun _ => 0, fun _ => 0, fun _ _ => zero_le'⟩
+
+theorem upper_stable_sat : ∃ (X : Type u) (A : Type v) (_ : Lawvere X) (_ : A → X)
+    (f f' : A → ENNReal) (ε : ENNReal), (∀ a, f a ≤ f' a + ε) ∧ ∃ (_ : X), True :=
+  ⟨_, PUnit.{v+1}, pointLawvere, fun _ => PUnit.unit, fun _ => 0, fun _ => 0, 0,
+    fun _ => zero_le', PUnit.unit, trivial⟩
+
+theorem lower_stable_sat : ∃ (X : Type u) (A : Type v) (_ : Lawvere X) (_ : A → X)
+    (f f' : A → ENNReal) (ε : ENNReal), (∀ a, f a ≤ f' a + ε) ∧ ∃ (_ : X), True :=
+  ⟨_, PUnit.{v+1}, pointLawvere, fun _ => PUnit.unit, fun _ => 0, fun _ => 0, 0,
+    fun _ => zero_le', PUnit.unit, trivial⟩
+
+theorem noisy_bounds_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f y : A → ENNReal) (ε : ENNReal), (∀ a, f a ≤ y a + ε) ∧ (∀ a, y a ≤ f a + ε) ∧
+      ∃ (g : X → ENNReal), Admissible M i f g ∧ ∃ (_ : X), True :=
+  ⟨_, _, pointLawvere, _, _, fun _ => 0, 0, fun _ => zero_le', fun _ => zero_le', _,
+    pt_admissible, PUnit.unit, trivial⟩
+
+theorem accept_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), Consistent M i f ∧ ∃ (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, _, _, pt_consistent, PUnit.unit, 0, trivial⟩
+
+theorem reject_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), Consistent M i f ∧ ∃ (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, _, _, pt_consistent, PUnit.unit, 0, trivial⟩
+
+theorem abstain_iff_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal), Consistent M i f ∧ ∃ (_ : X) (_ : ENNReal), True :=
+  ⟨_, _, pointLawvere, _, _, pt_consistent, PUnit.unit, 0, trivial⟩
+
+theorem expect_bounds_sat : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A → X)
+    (f : A → ENNReal) (g : X → ENNReal), Admissible M i f g ∧ ∃ (_ : Finset X) (_ : X → ENNReal), True :=
+  ⟨_, _, pointLawvere, _, _, _, pt_admissible, ∅, fun _ => 0, trivial⟩
+
+end Custodes.Inference
