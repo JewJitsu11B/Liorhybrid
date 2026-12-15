@@ -198,7 +198,7 @@
     - `Cargo.toml`
     - **src/**: 2 files
       - `alias.rs`: custodes: the command's name before the project became Custodiet Scientiam. Same program as
-      - `main.rs`: custodes command line. Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
+      - `main.rs`: custodiet command line (alias custodes). Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
   - **custodes-core/**: 6 files
     - `Cargo.toml`
     - **src/**: 5 files

@@ -1,4 +1,4 @@
-// `custodes` command line. Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
+// `custodiet` command line (alias `custodes`). Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
 // 0 must block a release. `--json` prints one JSON object per command for CI logs.
 use custodes_cert::Certificate;
 use custodes_check::{leansrc, Candidate, Checker, ExactRecheck, LeanKernel, Recheck, RecheckOutcome};
@@ -7,17 +7,17 @@ use std::path::PathBuf;
 use std::process::{exit, Command};
 
 const USAGE: &str = "\
-usage: custodes [--root DIR] [--json] <command>
+usage: custodiet [--root DIR] [--json] <command>
 
   cert validate FILE      schema, exact encodings and sha256 (no Lean needed)
   cert recheck FILE       validate, then an independent exact re-check in Rust (advisory)
-  cert check FILE         validate, then have the Lean kernel check it (needs elan + the custodes
-                          Lean project); prints the checked declaration and its axioms
-  gate GN [ARGS...]       run release gate GN (G1..G8) of the custodes checkout, e.g.
-                          custodes gate G4 --target targets/custodes.toml
+  cert check FILE         validate, then have the Lean kernel check it (needs elan and the
+                          repository's Lean project); prints the checked declaration and its axioms
+  gate GN [ARGS...]       run release gate GN (G1..G8) of the checkout, e.g.
+                          custodiet gate G4 --target targets/custodes.toml
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
 
-The custodes checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
+The checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
 current directory for a folder holding gates/ and lean/.
 exit: 0 accept, 1 reject, 2 error";
 
