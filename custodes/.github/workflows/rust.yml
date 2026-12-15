@@ -1,0 +1,27 @@
+# Build, lint and test the Rust crates. Live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where
+# custodes/ is the repository root; Liorhybrid runs its own copy from its root .github/.
+name: Rust
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build
+      run: cargo build --locked --all-targets
+    - name: Clippy
+      run: cargo clippy --locked --all-targets -- -D warnings
+    - name: Tests (PASS/FAIL counts; no Lean needed)
+      run: cargo test --locked -- --nocapture

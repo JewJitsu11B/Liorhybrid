@@ -13,7 +13,28 @@ from pathlib import Path
 
 from . import emit, schema
 
-CUSTODES = Path(__file__).resolve().parents[2]
+def _is_checkout(d: Path) -> bool:
+    return (d / "gates").is_dir() and (d / "lean").is_dir()
+
+
+def _find_root() -> Path:
+    """The custodes checkout: $CUSTODES_ROOT, else the source tree this file sits in, else the first
+    folder upwards from the current directory holding gates/ and lean/ (the same lookup as the
+    `custodes` CLI). A pip-installed copy has no Lean project of its own, so it needs one of these."""
+    env = os.environ.get("CUSTODES_ROOT")
+    if env:
+        return Path(env).resolve()
+    here = Path(__file__).resolve().parents[2]
+    if _is_checkout(here):
+        return here
+    cwd = Path.cwd().resolve()
+    for d in (cwd, *cwd.parents):
+        if _is_checkout(d):
+            return d
+    return here
+
+
+CUSTODES = _find_root()
 LEAN_DIR = CUSTODES / "lean"
 WORK = CUSTODES / ".work" / "certs"
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}

@@ -1,0 +1,111 @@
+# Build the `custodiet-scientiam` pip package (Rust CLI `custodiet` + custodes_cert) for Linux, macOS and Windows, smoke-test
+# every wheel, and publish to PyPI on a release tag.
+#
+# This file is live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where custodes/ is the repo root.
+# In Liorhybrid it sits under custodes/.github and GitHub does not run it.
+#
+# Publishing uses PyPI trusted publishing: no token is stored anywhere. One-time setup on pypi.org:
+# add a "pending publisher" for project `custodiet-scientiam`, owner JewJitsu11B, repo custodiet-scientiam, workflow
+# pypi.yml, environment pypi. Until then the publish job fails closed and nothing is uploaded.
+#
+# Manual runs (workflow_dispatch) build and test only; they never publish.
+
+name: pypi
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["pyproject.toml", "rust/**", "python/custodes_cert/**", "LICENSE.md", ".github/workflows/pypi.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: rust/LICENSE.md must be byte-identical to LICENSE.md
+        run: cmp LICENSE.md rust/LICENSE.md
+      - name: tag must match the Cargo version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
+          t="${GITHUB_REF_NAME#v}"
+          echo "cargo=$v tag=$t"
+          [ "$v" = "$t" ] || { echo "tag $GITHUB_REF_NAME does not match Cargo version $v"; exit 1; }
+
+  wheels:
+    needs: preflight
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: ubuntu-latest,  target: x86_64,                 manylinux: "2_28", test: true }
+          - { os: ubuntu-latest,  target: aarch64,                manylinux: "2_28", test: false }
+          - { os: macos-14,       target: aarch64-apple-darwin,   manylinux: "",     test: true }
+          - { os: macos-14,       target: x86_64-apple-darwin,    manylinux: "",     test: false }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, manylinux: "",     test: true }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: build wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'auto' }}
+          args: --release --out dist
+      - name: smoke test (installed wheel, run outside the checkout)
+        if: matrix.test
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/v"
+          if [ -x "$RUNNER_TEMP/v/Scripts/python.exe" ]; then B="$RUNNER_TEMP/v/Scripts"; else B="$RUNNER_TEMP/v/bin"; fi
+          "$B/python" -m pip install --no-index --find-links dist custodiet-scientiam
+          ex="$PWD/python/examples/unitary.json"
+          cd "$RUNNER_TEMP"
+          "$B/custodiet" --help > /dev/null
+          "$B/custodes" --help > /dev/null
+          "$B/custodiet" cert validate "$ex"
+          "$B/custodiet" cert recheck "$ex"
+          "$B/python" -c "import custodes_cert, custodes_cert.run; print('custodes_cert', custodes_cert.SCHEMA)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: [wheels, sdist]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write   # trusted publishing; no stored token
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -la dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

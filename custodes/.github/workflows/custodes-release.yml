@@ -1,0 +1,42 @@
+# Builds the `custodiet` CLI (Custodiet Scientiam) for Linux, macOS and Windows and attaches the binaries to a GitHub
+# release when a tag `v*` is pushed (e.g. v0.1.0). Live in the standalone mirror,
+# where custodes/ is the repository root. The pip wheels are built by pypi.yml from the same tag.
+name: release
+
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  exe: custodiet }
+          - { os: macos-latest,   target: aarch64-apple-darwin,      exe: custodiet }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc,    exe: custodiet.exe }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rust
+        shell: bash
+    steps:
+    - uses: actions/checkout@v4
+    - run: rustup target add ${{ matrix.target }}
+    - run: cargo test --locked
+    - run: cargo build --locked --release --target ${{ matrix.target }} -p custodes-cli
+    - name: Package
+      run: |
+        name=custodiet-scientiam-${GITHUB_REF_NAME}-${{ matrix.target }}
+        mkdir "$name" && cp target/${{ matrix.target }}/release/${{ matrix.exe }} README.md LICENSE.md "$name"/
+        tar czf "$name.tar.gz" "$name"
+        sha256sum "$name.tar.gz" > "$name.tar.gz.sha256" 2>/dev/null || shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+    - name: Upload to the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Custodiet Scientiam $GITHUB_REF_NAME" || true
+        gh release upload "$GITHUB_REF_NAME" custodiet-scientiam-*.tar.gz custodiet-scientiam-*.tar.gz.sha256 --clobber
