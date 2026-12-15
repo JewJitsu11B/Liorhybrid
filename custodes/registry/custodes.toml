@@ -19,6 +19,42 @@ pp_sha256 = "ef85d1dd49733bd27f8efcccca00e3b2865eb163f089b94a5aaf8a9900c195c1"
 statement = "¬Custodes.NonAbelian.IsTrivial Custodes.NonAbelian.Examples.circle Custodes.NonAbelian.Examples.circle_g"
 
 [[entry]]
+tag = "Oct.N_mul"
+decl = "Custodes.Oct.N_mul"
+module = "Custodes.Algebra.Octonion"
+expr_hash = "4063083959"
+deps_hash = "3762330080421475309"
+pp_sha256 = "b15476c6f27e2f536b2ea6116df6ae8ccb7a890b90a5a8a02093a164d42c72bd"
+statement = "∀ {R : Type u_1} [inst : CommRing R] (x y : Custodes.Oct R), (x * y).N = x.N * y.N"
+
+[[entry]]
+tag = "Oct.alt_left"
+decl = "Custodes.Oct.alt_left"
+module = "Custodes.Algebra.Octonion"
+expr_hash = "4162867769"
+deps_hash = "14609026900267898161"
+pp_sha256 = "645e5b6cf19baa8a6bcfd1ea5461565eca0ca61848c9c046de63d7b91876688e"
+statement = "∀ {R : Type u_1} [inst : CommRing R] (x y : Custodes.Oct R), x * x * y = x * (x * y)"
+
+[[entry]]
+tag = "Oct.hopf_sphere"
+decl = "Custodes.Oct.hopf_sphere"
+module = "Custodes.Algebra.OctHopf"
+expr_hash = "2927022900"
+deps_hash = "16441206349385443495"
+pp_sha256 = "f69f8036f695c09bdbed195c4e8bd4240c4628bfe8983c8366e5a54c7f89944d"
+statement = "∀ {R : Type u_1} [inst : CommRing R] (a b : Custodes.Oct R),\n  (a.N - b.N) ^ 2 + ({ a := 2, b := 0 } * (star a * b)).N = (a.N + b.N) ^ 2"
+
+[[entry]]
+tag = "Oct.not_associative"
+decl = "Custodes.Oct.not_associative"
+module = "Custodes.Algebra.Octonion"
+expr_hash = "2896876561"
+deps_hash = "12302581943526541541"
+pp_sha256 = "67dd1f2c61faa24f14f719084821abf7029d6b702e5d0d75add323e7858c181a"
+statement = "Custodes.Oct.unit 1 * Custodes.Oct.unit 2 * Custodes.Oct.unit 4 ≠\n  Custodes.Oct.unit 1 * (Custodes.Oct.unit 2 * Custodes.Oct.unit 4)"
+
+[[entry]]
 tag = "abstain_iff"
 decl = "Custodes.Inference.abstain_iff"
 module = "Custodes.Inference.KanBounds"
@@ -73,6 +109,15 @@ pp_sha256 = "b9b5f8deb618ab5bac0d870eede1abfbdd899dd14f057f22862f297828fa9d58"
 statement = "Custodes.NonAbelian.IsTrivial Custodes.NonAbelian.Examples.circle fun i j =>\n  Custodes.NonAbelian.Examples.sgn (Custodes.NonAbelian.Examples.circle_g i j)"
 
 [[entry]]
+tag = "cohom_equiv_int_of_check"
+decl = "Custodes.Cert.cohom_equiv_int_of_check"
+module = "Custodes.Matrix.CohomZList"
+expr_hash = "1824562333"
+deps_hash = "12269676499093805428"
+pp_sha256 = "570b59bf86ecd9c6b937479e7417de5e9c6fc14e9a9ffd4836c233c950138942"
+statement = "∀ {n m p : ℕ} {A At B Bt R Lt P Q S : List (List ℤ)} {r z x : List ℤ},\n  Custodes.Cert.checkCohomZ n m p A At B Bt R Lt P Q S r z x = true →\n    ∃ e, ∀ (y : ↥(Matrix.toLin' (Custodes.Cert.toMat A)).ker), e (Submodule.Quotient.mk y) = Custodes.Cert.vecL z ⬝ᵥ ↑y"
+
+[[entry]]
 tag = "cohom_of_check"
 decl = "Custodes.NonAbelian.cohom_of_check"
 module = "Custodes.Algebra.NonAbelian"
@@ -80,6 +125,60 @@ expr_hash = "464174087"
 deps_hash = "2127168263691752389"
 pp_sha256 = "1374098efdaa2a5d1f3b482008fd71dbe6a5fc9641f563a9191a4bff78173dd6"
 statement = "∀ {G : Type u_1} [inst : Group G] {n : ℕ} [inst_1 : DecidableEq G] {N : Custodes.NonAbelian.Nerve n}\n  {g g' : Fin n → Fin n → G} {h : Fin n → G},\n  Custodes.NonAbelian.checkCohom N g g' h = true → Custodes.NonAbelian.Cohom N g g'"
+
+[[entry]]
+tag = "cp2_H0"
+decl = "Custodes.CP2.cp2_H0"
+module = "Custodes.Topology.CP2.Deg0"
+expr_hash = "1615904737"
+deps_hash = "3023394738545197837"
+pp_sha256 = "f335a8a70f4a3bd77b5bc1ea064f575f545f23285261e1eb8385d8874dc50634"
+statement = "∃ e,\n  ∀ (y : ↥(Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d0)).ker),\n    e (Submodule.Quotient.mk y) = Custodes.Cert.vecL Custodes.CP2.z0 ⬝ᵥ ↑y"
+
+[[entry]]
+tag = "cp2_H1"
+decl = "Custodes.CP2.cp2_H1"
+module = "Custodes.Topology.CP2.Deg1"
+expr_hash = "3208891376"
+deps_hash = "3684535024158915360"
+pp_sha256 = "e491ea1fd8a2468f54a27bc745589958b5a42d9625b576aa7913b830873db92b"
+statement = "(Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d1)).ker = (Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d0)).range"
+
+[[entry]]
+tag = "cp2_H2"
+decl = "Custodes.CP2.cp2_H2"
+module = "Custodes.Topology.CP2.Deg2"
+expr_hash = "88277503"
+deps_hash = "12698453376315625266"
+pp_sha256 = "6b259ce6cf7b76c94e85fb0838c5916dee99aef3993219ac89b97bb2815b5463"
+statement = "∃ e,\n  ∀ (y : ↥(Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d2)).ker),\n    e (Submodule.Quotient.mk y) = Custodes.Cert.vecL Custodes.CP2.z2 ⬝ᵥ ↑y"
+
+[[entry]]
+tag = "cp2_H3"
+decl = "Custodes.CP2.cp2_H3"
+module = "Custodes.Topology.CP2.Deg3"
+expr_hash = "2172296236"
+deps_hash = "2556428397436401819"
+pp_sha256 = "6964e7cbb59d5a5d2aec6478636c5803da114fe7a4a642bf2ccaa63ba43a7591"
+statement = "(Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d3)).ker = (Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d2)).range"
+
+[[entry]]
+tag = "cp2_H4"
+decl = "Custodes.CP2.cp2_H4"
+module = "Custodes.Topology.CP2.Deg4"
+expr_hash = "2529740525"
+deps_hash = "10757290595623519966"
+pp_sha256 = "9a713399eb673dc53cc49b3acc7fa5aa2ae7f29ab688809c6eb674a4d8ae1eac"
+statement = "∃ e,\n  ∀ (y : ↥(Matrix.toLin' (Custodes.Cert.toMat [])).ker),\n    e (Submodule.Quotient.mk y) = Custodes.Cert.vecL Custodes.CP2.z4 ⬝ᵥ ↑y"
+
+[[entry]]
+tag = "cp2_ring"
+decl = "Custodes.CP2.cp2_ring"
+module = "Custodes.Topology.CP2"
+expr_hash = "1576896212"
+deps_hash = "16919472763548512028"
+pp_sha256 = "a098b05daab63e1485e2b9e593ef1b9a207e27f1a2669e8ec18dc2545b3414e5"
+statement = "(∃ e,\n    ∀ (y : ↥(Matrix.toLin' (Custodes.Cert.toMat Custodes.CP2.d2)).ker),\n      e (Submodule.Quotient.mk y) = Custodes.Cert.vecL Custodes.CP2.z2 ⬝ᵥ ↑y) ∧\n  (∃ e,\n      ∀ (y : ↥(Matrix.toLin' (Custodes.Cert.toMat [])).ker),\n        e (Submodule.Quotient.mk y) = Custodes.Cert.vecL Custodes.CP2.z4 ⬝ᵥ ↑y) ∧\n    (Custodes.Cert.toMat Custodes.CP2.d2).mulVec (Custodes.Cert.vecL Custodes.CP2.x2) = 0 ∧\n      Custodes.Cert.vecL Custodes.CP2.z2 ⬝ᵥ Custodes.Cert.vecL Custodes.CP2.x2 = 1 ∧\n        Custodes.Cert.vecL Custodes.CP2.z4 ⬝ᵥ Custodes.Cert.vecL Custodes.CP2.xx = -1"
 
 [[entry]]
 tag = "determined_at_observed"
@@ -206,6 +305,60 @@ expr_hash = "3529635804"
 deps_hash = "16365269043510594810"
 pp_sha256 = "0f0e7acb0014c34029a0dc500e043c3bafe94fedb5f93b0c6acb8a4a6c53d3aa"
 statement = "∀ {G : Type u_1} [inst : Group G] {n : ℕ} {N : Custodes.NonAbelian.Nerve n} {g g' : Fin n → Fin n → G} {h : Fin n → G},\n  (∀ e ∈ N.edges, g' e.1 e.2 = h e.1 * g e.1 e.2 * (h e.2)⁻¹) →\n    ∀ (a : Fin n) (p : List (Fin n × Bool)),\n      Custodes.NonAbelian.onEdges N a p = true →\n        Custodes.NonAbelian.hol g' a p = h a * Custodes.NonAbelian.hol g a p * (h (Custodes.NonAbelian.endpt a p))⁻¹"
+
+[[entry]]
+tag = "hp2_F_cycle"
+decl = "Custodes.HP2.hp2_F_cycle"
+module = "Custodes.Topology.HP2"
+expr_hash = "3112501059"
+deps_hash = "14885547389749370016"
+pp_sha256 = "723b05e5f133cc78f3083e01ec165d65c5d5e5d2b0911fe19656bbc2e55f8f15"
+statement = "∀ (τ : List ℕ), Custodes.Sparse.bnd Custodes.HP2.F τ = 0"
+
+[[entry]]
+tag = "hp2_cup"
+decl = "Custodes.HP2.hp2_cup"
+module = "Custodes.Topology.HP2"
+expr_hash = "243534542"
+deps_hash = "3724984886141943559"
+pp_sha256 = "10293202dae145068a50df0c9beb2a24b001e644701e56ea00c36f018f15a01e"
+statement = "Custodes.Sparse.cupPair Custodes.HP2.x4 Custodes.HP2.F 4 = -1"
+
+[[entry]]
+tag = "hp2_pair"
+decl = "Custodes.HP2.hp2_pair"
+module = "Custodes.Topology.HP2"
+expr_hash = "231489586"
+deps_hash = "5928654317676699385"
+pp_sha256 = "3476c127e94fd426ade41ba86066108d6360510205df6ef067b01ad05ee01670"
+statement = "Custodes.Sparse.pair Custodes.HP2.x4 Custodes.HP2.z4 = 1"
+
+[[entry]]
+tag = "hp2_ring"
+decl = "Custodes.HP2.hp2_ring"
+module = "Custodes.Topology.HP2"
+expr_hash = "3509845610"
+deps_hash = "16645715455558602349"
+pp_sha256 = "af57e51befd74af1e3fa70385f9159ac174a5619b18ff117ee1c1b697d88914c"
+statement = "(∀ (τ : List ℕ), Custodes.Sparse.bnd Custodes.HP2.F τ = 0) ∧\n  (List.all Custodes.HP2.F fun p => p.2 == 1 || p.2 == -1) = true ∧\n    Custodes.HP2.K.Nodup ∧\n      (∀ f ∈ Custodes.HP2.K, ∀ (σ : List ℕ), σ.Sublist f → σ.length = 6 → Custodes.Sparse.cob Custodes.HP2.x4 σ = 0) ∧\n        (∀ (τ : List ℕ), Custodes.Sparse.bnd Custodes.HP2.z4 τ = 0) ∧\n          Custodes.Sparse.pair Custodes.HP2.x4 Custodes.HP2.z4 = 1 ∧\n            Custodes.Sparse.cupPair Custodes.HP2.x4 Custodes.HP2.F 4 = -1"
+
+[[entry]]
+tag = "hp2_x4_cocycle"
+decl = "Custodes.HP2.hp2_x4_cocycle"
+module = "Custodes.Topology.HP2"
+expr_hash = "1680585067"
+deps_hash = "5144357010431596071"
+pp_sha256 = "1306b59f3201972f62022c025e8c002e2bdf0665d8b8c3befb9aa0bc289c16bb"
+statement = "∀ f ∈ Custodes.HP2.K, ∀ (σ : List ℕ), σ.Sublist f → σ.length = 6 → Custodes.Sparse.cob Custodes.HP2.x4 σ = 0"
+
+[[entry]]
+tag = "ker_eq_range_of_check"
+decl = "Custodes.Cert.ker_eq_range_of_check"
+module = "Custodes.Matrix.CohomZList"
+expr_hash = "3508199871"
+deps_hash = "16118124958279212238"
+pp_sha256 = "51776e12eb81d89726d481cacef03fc15c612586a48bcf9e8e078a13dd744796"
+statement = "∀ {n m p : ℕ} {A At B Bt R Lt P Q Z : List (List ℤ)},\n  Custodes.Cert.checkExactZ n m p A At B Bt R Lt P Q Z = true →\n    (Matrix.toLin' (Custodes.Cert.toMat A)).ker = (Matrix.toLin' (Custodes.Cert.toMat B)).range"
 
 [[entry]]
 tag = "ker_le_range_of_lift"
@@ -352,6 +505,15 @@ pp_sha256 = "c976cb3de2f6ab74379988bac88206166d63ddc18e0d68ed00c76030fa67347b"
 statement = "¬∃ q,\n    (∀ (j : Fin 16), 0 ≤ q j) ∧\n      (Custodes.Marginal.margMat 16 16 Custodes.Marginal.chshCtx).mulVec q = Custodes.Marginal.pr_p"
 
 [[entry]]
+tag = "quat_not_comm"
+decl = "Custodes.quat_not_comm"
+module = "Custodes.Algebra.Hurwitz"
+expr_hash = "1688785963"
+deps_hash = "7"
+pp_sha256 = "940d7bff0075a6f60b6955269e4468d7e7eb9a4df0b3d09787be1c6f3bc09234"
+statement = "{ re := 0, imI := 1, imJ := 0, imK := 0 } * { re := 0, imI := 0, imJ := 1, imK := 0 } ≠\n  { re := 0, imI := 0, imJ := 1, imK := 0 } * { re := 0, imI := 1, imJ := 0, imK := 0 }"
+
+[[entry]]
 tag = "ran_universal"
 decl = "Custodes.Inference.ran_universal"
 module = "Custodes.Inference.KanBounds"
@@ -404,6 +566,33 @@ expr_hash = "931288251"
 deps_hash = "11612590034204799403"
 pp_sha256 = "10a7adf2e427bb6c47820f8509090b6adb7b99c861ee108e10d165a22bb579f6"
 statement = "Nonempty (((Fin 10 → ℤ) ⧸ (Matrix.toLin' Custodes.Cert.rp2sδ1).range) ≃ₗ[ℤ] ZMod 2)"
+
+[[entry]]
+tag = "sed_norm_not_mul"
+decl = "Custodes.Sed.sed_norm_not_mul"
+module = "Custodes.Algebra.Hurwitz"
+expr_hash = "2824616423"
+deps_hash = "14365598729681105911"
+pp_sha256 = "2c87d98cd80b6009bc267652f32b0931bb0ccab9f153dca11dc665ba88659fa8"
+statement = "(Custodes.Sed.zdx * Custodes.Sed.zdy).N ≠ Custodes.Sed.zdx.N * Custodes.Sed.zdy.N ∧\n  Custodes.Sed.zdx.N = 2 ∧ Custodes.Sed.zdy.N = 2"
+
+[[entry]]
+tag = "sed_not_alternative"
+decl = "Custodes.Sed.sed_not_alternative"
+module = "Custodes.Algebra.Hurwitz"
+expr_hash = "3827574214"
+deps_hash = "14176616054907014030"
+pp_sha256 = "081437d9511d5c8785ed724f4fb8f1b06b4981a064e844d5a17c262aa1737152"
+statement = "Custodes.Sed.zdx * Custodes.Sed.zdx * Custodes.Sed.unit 4 ≠ Custodes.Sed.zdx * (Custodes.Sed.zdx * Custodes.Sed.unit 4)"
+
+[[entry]]
+tag = "sed_zero_divisor"
+decl = "Custodes.Sed.sed_zero_divisor"
+module = "Custodes.Algebra.Hurwitz"
+expr_hash = "1113468354"
+deps_hash = "12464253194860067574"
+pp_sha256 = "c836044531a0e7cf76e84cb698bcdf13d16d38f156d5ea6890e510e1ec0eb3dc"
+statement = "Custodes.Sed.zdx * Custodes.Sed.zdy = 0 ∧ Custodes.Sed.zdx ≠ 0 ∧ Custodes.Sed.zdy ≠ 0"
 
 [[entry]]
 tag = "sphere_glues"

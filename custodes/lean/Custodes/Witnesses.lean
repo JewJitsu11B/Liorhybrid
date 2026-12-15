@@ -7,6 +7,9 @@ import Custodes.Algebra.Marginal
 import Custodes.Algebra.NonAbelianLieExamples
 import Custodes.Algebra.NonAbelianSphere
 import Custodes.Inference.KanBounds
+import Custodes.Topology.CP2
+import Custodes.Topology.HP2
+import Custodes.Algebra.OctHopf
 
 /-! # Satisfiability witnesses for cited theorems
 
@@ -364,3 +367,42 @@ theorem dilemma_sat.{w} : ∃ (X : Type u) (A : Type v) (M : Lawvere X) (i : A �
     ⟨true⟩, ⟨false⟩, bool_certBetter true, bool_certBetter false⟩
 
 end Custodes.Inference
+
+/-! ### Cohomology rings and the Hurwitz tower
+
+The integer cohomology checks are met by the ℂP² certificates in degrees 0 and 1; the octonion
+identities over `ULift ℤ`; the ℍP² cocycle statement by a 5-face of the first facet. -/
+
+namespace Custodes.Cert
+
+theorem cohom_equiv_int_of_check_sat : ∃ (n m p : ℕ) (A At B Bt R Lt P Q S : List (List ℤ))
+    (r z x : List ℤ), checkCohomZ n m p A At B Bt R Lt P Q S r z x = true :=
+  ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, Custodes.CP2.cp2_check0⟩
+
+theorem ker_eq_range_of_check_sat : ∃ (n m p : ℕ) (A At B Bt R Lt P Q Z : List (List ℤ)),
+    checkExactZ n m p A At B Bt R Lt P Q Z = true :=
+  ⟨_, _, _, _, _, _, _, _, _, _, _, _, Custodes.CP2.cp2_check1⟩
+
+end Custodes.Cert
+
+namespace Custodes.Oct
+
+universe w
+
+theorem N_mul_sat : ∃ (R : Type w) (_ : CommRing R) (_ _ : Oct R), True :=
+  ⟨ULift.{w} ℤ, inferInstance, 0, 0, trivial⟩
+
+theorem alt_left_sat : ∃ (R : Type w) (_ : CommRing R) (_ _ : Oct R), True :=
+  ⟨ULift.{w} ℤ, inferInstance, 0, 0, trivial⟩
+
+theorem hopf_sphere_sat : ∃ (R : Type w) (_ : CommRing R) (_ _ : Oct R), True :=
+  ⟨ULift.{w} ℤ, inferInstance, 0, 0, trivial⟩
+
+end Custodes.Oct
+
+namespace Custodes.HP2
+
+theorem hp2_x4_cocycle_sat : ∃ f ∈ K, ∃ (σ : List ℕ), σ.Sublist f ∧ σ.length = 6 :=
+  ⟨[0, 1, 2, 3, 4, 5, 6, 8, 12], by decide +kernel, [0, 1, 2, 3, 4, 5], by decide, rfl⟩
+
+end Custodes.HP2

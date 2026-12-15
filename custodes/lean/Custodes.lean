@@ -38,3 +38,6 @@ import Custodes.Matrix.CohomZList
 import Custodes.Topology.CP2
 import Custodes.Algebra.Hurwitz
 import Custodes.Inference.KanBounds
+import Custodes.Matrix.Sparse
+import Custodes.Topology.HP2
+import Custodes.Algebra.OctHopf
