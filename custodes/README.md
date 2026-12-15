@@ -18,6 +18,19 @@ python3 custodes/run_gates.py      # G8 first, then each target's declared gates
 (cd custodes/python && python3 -m custodes_cert.run examples/det.json)   # one certificate → ACCEPT/REJECT/ERROR
 ```
 
+The eight gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
+
+| Gate | Name |
+|---|---|
+| G1 | Forbidden-token scan |
+| G2 | Axiom audit |
+| G3 | Independent replay |
+| G4 | Statement registry |
+| G5 | Certificate acceptance and corruption suite |
+| G6 | Python checks |
+| G7 | Reproducibility pins |
+| G8 | Meta-gate (the gates on the gates) |
+
 ## Install
 
 ```
