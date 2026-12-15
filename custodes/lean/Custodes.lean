@@ -8,6 +8,7 @@ import Custodes.Matrix.IntList
 import Custodes.Matrix.IntCert
 import Custodes.Matrix.Pivot
 import Custodes.Matrix.Smith
+import Custodes.Matrix.RP2Simplicial
 import Custodes.Algebra.Pauli
 import Custodes.Algebra.Cl3
 import Custodes.Algebra.Octonion

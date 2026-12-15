@@ -17,7 +17,8 @@ Soundness (`checkSmith_sound`): the cokernel `ℤ^m ⧸ range A` is `ℤ`-linear
 isomorphic to `(Π i < r, ℤ/dᵢ) × ℤ^(m-r)`. Also: `range A = Uinv (range D)` (`checkSmith_range`) and
 `ker A = {x | (Vinv x)ⱼ = 0 for j < r}` (`checkSmith_ker`).
 
-Worked example: `ℝP²` with the two-triangle Δ-complex, `H²(ℝP²; ℤ) ≃ ℤ/2` (`rp2_H2_torsion`) and
+Worked example: `ℝP²` with the two-triangle Δ-complex (not simplicial; see `RP2Simplicial.lean` for
+the 6-vertex simplicial model), `H²(ℝP²; ℤ) ≃ ℤ/2` (`rp2_H2_torsion`) and
 `H¹(ℝP²; ℤ) = 0` (`rp2_H1_zero`). -/
 
 namespace Custodes.Cert
