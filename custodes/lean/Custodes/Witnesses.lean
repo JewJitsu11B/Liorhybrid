@@ -1,5 +1,7 @@
 import Custodes.Algebra.GluingExamples
 import Custodes.Matrix.Smith
+import Custodes.Matrix.RP2Simplicial
+import Custodes.Topology.OpenStar
 import Custodes.Algebra.Refine
 import Custodes.Algebra.Marginal
 import Custodes.Algebra.NonAbelianLieExamples
@@ -142,3 +144,64 @@ theorem Custodes.NonAbelian.Lie.trivial_of_checkQ_sat :
   ⟨2, 9, torus, fun _ _ => 1, fun _ => 1, by decide +kernel⟩
 
 end NonAbelianWitnesses
+
+/-- Realized by the 6-vertex simplicial ℝP² certificate. -/
+theorem Custodes.Cert.ker_le_range_of_lift_sat :
+    ∃ (m n k : ℕ) (A : Matrix (Fin m) (Fin n) ℤ) (U Uinv : Matrix (Fin m) (Fin m) ℤ)
+      (V Vinv : Matrix (Fin n) (Fin n) ℤ) (d : List ℤ),
+      checkSmith A U Uinv V Vinv d = true ∧
+        ∃ (B : Matrix (Fin n) (Fin k) ℤ) (W : Matrix (Fin k) (Fin n) ℤ),
+          ∀ (i j : Fin n), d.length ≤ (j : ℕ) → (B * W) i j = V i j :=
+  ⟨10, 15, 6, rp2sδ1, rp2sU, rp2sUinv, rp2sV, rp2sVinv, rp2sd, rp2s_smith, rp2sδ0, rp2sW, rp2s_lift⟩
+
+namespace Custodes.OpenStar
+
+universe u
+
+/-- The one-point simplicial complex `{{()}}` in the zero vector space (any universe). It is not one
+of the explainer's examples: the open-star statements are universe-polymorphic, so their witness
+must live in every universe. -/
+def pointComplex : Geometry.SimplicialComplex ℝ PUnit.{u + 1} where
+  faces := {{PUnit.unit}}
+  isRelLowerSet_faces := by
+    rintro x hx
+    rw [Set.mem_singleton_iff] at hx
+    subst hx
+    refine ⟨Finset.singleton_nonempty _, fun t hts ht => Set.mem_singleton_iff.mpr ?_⟩
+    exact (Finset.subset_singleton_iff.mp hts).resolve_left ht.ne_empty
+  indep := by
+    rintro s hs
+    rw [Set.mem_singleton_iff] at hs
+    subst hs
+    exact affineIndependent_of_subsingleton ℝ _
+  inter_subset_convexHull := by
+    rintro s t hs ht
+    rw [Set.mem_singleton_iff] at hs ht
+    subst hs; subst ht
+    simp
+
+lemma pointComplex_face : ({PUnit.unit} : Finset PUnit.{u + 1}) ∈ pointComplex.{u}.faces := rfl
+
+/-- Realized by the one-point complex. -/
+theorem nerve_openStar_iff_sat :
+    ∃ (E : Type u) (_ : AddCommGroup E) (_ : Module ℝ E) (_ : Geometry.SimplicialComplex ℝ E)
+      (σ : Finset E), σ.Nonempty :=
+  ⟨PUnit, inferInstance, inferInstance, pointComplex, {PUnit.unit}, by simp⟩
+
+/-- Realized by the one-point complex: `σ = {()}` and `x = ()`. -/
+theorem openStar_cover_good_sat :
+    ∃ (E : Type u) (_ : AddCommGroup E) (_ : Module ℝ E) (_ : TopologicalSpace E),
+      ContinuousAdd E ∧ ContinuousSMul ℝ E ∧
+        ∃ (K : Geometry.SimplicialComplex ℝ E) (σ : Finset E),
+          σ.Nonempty ∧ ∃ (x : E), ∀ v ∈ σ, x ∈ openStar K {v} :=
+  ⟨PUnit, inferInstance, inferInstance, inferInstance,
+    ⟨continuous_of_const fun _ _ => Subsingleton.elim _ _⟩,
+    ⟨continuous_of_const fun _ _ => Subsingleton.elim _ _⟩,
+    pointComplex, {PUnit.unit}, by simp, PUnit.unit, fun v hv => by
+      rw [Finset.mem_singleton] at hv
+      subst hv
+      have := bary_mem_openStar (K := pointComplex.{u}) pointComplex_face
+      simpa [Subsingleton.elim (bary _) PUnit.unit] using this⟩
+
+end Custodes.OpenStar
+

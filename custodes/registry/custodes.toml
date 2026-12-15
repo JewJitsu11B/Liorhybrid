@@ -82,6 +82,24 @@ pp_sha256 = "0f0e7acb0014c34029a0dc500e043c3bafe94fedb5f93b0c6acb8a4a6c53d3aa"
 statement = "∀ {G : Type u_1} [inst : Group G] {n : ℕ} {N : Custodes.NonAbelian.Nerve n} {g g' : Fin n → Fin n → G} {h : Fin n → G},\n  (∀ e ∈ N.edges, g' e.1 e.2 = h e.1 * g e.1 e.2 * (h e.2)⁻¹) →\n    ∀ (a : Fin n) (p : List (Fin n × Bool)),\n      Custodes.NonAbelian.onEdges N a p = true →\n        Custodes.NonAbelian.hol g' a p = h a * Custodes.NonAbelian.hol g a p * (h (Custodes.NonAbelian.endpt a p))⁻¹"
 
 [[entry]]
+tag = "ker_le_range_of_lift"
+decl = "Custodes.Cert.ker_le_range_of_lift"
+module = "Custodes.Matrix.RP2Simplicial"
+expr_hash = "2805757065"
+deps_hash = "5256380852291715463"
+pp_sha256 = "80c3f0ef2730e73e5028b667f19954ad699c7d7f8a367083af70620805ee6a91"
+statement = "∀ {m n k : ℕ} {A : Matrix (Fin m) (Fin n) ℤ} {U Uinv : Matrix (Fin m) (Fin m) ℤ} {V Vinv : Matrix (Fin n) (Fin n) ℤ}\n  {d : List ℤ},\n  Custodes.Cert.checkSmith A U Uinv V Vinv d = true →\n    ∀ (B : Matrix (Fin n) (Fin k) ℤ) (W : Matrix (Fin k) (Fin n) ℤ),\n      (∀ (i j : Fin n), d.length ≤ ↑j → (B * W) i j = V i j) → (Matrix.toLin' A).ker ≤ (Matrix.toLin' B).range"
+
+[[entry]]
+tag = "nerve_openStar_iff"
+decl = "Custodes.OpenStar.nerve_openStar_iff"
+module = "Custodes.Topology.OpenStar"
+expr_hash = "804898403"
+deps_hash = "10575364053379417388"
+pp_sha256 = "2f7a1cfd74018e9b2720207baf3f93d8eff7bcd4ec91bd37c530b2917d9ee401"
+statement = "∀ {E : Type u_1} [inst : AddCommGroup E] [inst_1 : _root_.Module ℝ E] {K : Geometry.SimplicialComplex ℝ E}\n  {σ : Finset E}, σ.Nonempty → ((∃ x, ∀ v ∈ σ, x ∈ Custodes.OpenStar.openStar K {v}) ↔ σ ∈ K.faces)"
+
+[[entry]]
 tag = "no_glue_of_farkas"
 decl = "Custodes.Marginal.no_glue_of_farkas"
 module = "Custodes.Algebra.Marginal"
@@ -136,6 +154,15 @@ pp_sha256 = "b72b9c1d9e839b50141dd1345e64782ab8408c55382dfee764ce0d58b1dc0e3b"
 statement = "Custodes.NonAbelian.checkSC Custodes.NonAbelian.SphereExamples.octahedron\n    Custodes.NonAbelian.SphereExamples.octahedron_cert =\n  true"
 
 [[entry]]
+tag = "openStar_cover_good"
+decl = "Custodes.OpenStar.openStar_cover_good"
+module = "Custodes.Topology.OpenStar"
+expr_hash = "188800733"
+deps_hash = "10575364053379417388"
+pp_sha256 = "1448b76c3cffd69abfa976d2101c8e14b13fb610bdd1a1c3808febb7a2547339"
+statement = "∀ {E : Type u_1} [inst : AddCommGroup E] [inst_1 : _root_.Module ℝ E] [inst_2 : TopologicalSpace E] [ContinuousAdd E]\n  [ContinuousSMul ℝ E] {K : Geometry.SimplicialComplex ℝ E} {σ : Finset E},\n  σ.Nonempty →\n    (∃ x, ∀ v ∈ σ, x ∈ Custodes.OpenStar.openStar K {v}) →\n      σ ∈ K.faces ∧\n        {x | ∀ v ∈ σ, x ∈ Custodes.OpenStar.openStar K {v}} = Custodes.OpenStar.openStar K σ ∧\n          ContractibleSpace ↑(Custodes.OpenStar.openStar K σ)"
+
+[[entry]]
 tag = "path_glues"
 decl = "Custodes.Marginal.path_glues"
 module = "Custodes.Algebra.Marginal"
@@ -170,6 +197,24 @@ expr_hash = "1133509475"
 deps_hash = "8694812319197302244"
 pp_sha256 = "97337182cdc181495189200a35581531443d1300160bf1920df3afa80bea07b3"
 statement = "Nonempty (((Fin 2 → ℤ) ⧸ (Matrix.toLin' Custodes.Cert.rp2δ1).range) ≃ₗ[ℤ] ZMod 2)"
+
+[[entry]]
+tag = "rp2s_H1_zero"
+decl = "Custodes.Cert.rp2s_H1_zero"
+module = "Custodes.Matrix.RP2Simplicial"
+expr_hash = "215553357"
+deps_hash = "16078896637057501530"
+pp_sha256 = "bdd3bb581edd5dd6e2d28146da641380569e38307cb05e7162455018cc4d10bf"
+statement = "(Matrix.toLin' Custodes.Cert.rp2sδ1).ker = (Matrix.toLin' Custodes.Cert.rp2sδ0).range"
+
+[[entry]]
+tag = "rp2s_H2_torsion"
+decl = "Custodes.Cert.rp2s_H2_torsion"
+module = "Custodes.Matrix.RP2Simplicial"
+expr_hash = "931288251"
+deps_hash = "11612590034204799403"
+pp_sha256 = "10a7adf2e427bb6c47820f8509090b6adb7b99c861ee108e10d165a22bb579f6"
+statement = "Nonempty (((Fin 10 → ℤ) ⧸ (Matrix.toLin' Custodes.Cert.rp2sδ1).range) ≃ₗ[ℤ] ZMod 2)"
 
 [[entry]]
 tag = "sphere_glues"
