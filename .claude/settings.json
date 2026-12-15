@@ -1,0 +1,59 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 *)",
+      "Bash(python3 -m pytest *)",
+      "Bash(python3 -m mypy *)",
+      "Bash(pytest *)",
+      "Bash(mypy *)",
+      "Bash(pyright *)",
+      "Bash(crosshair *)",
+      "Bash(mutmut *)",
+      "Bash(sage *)",
+      "Bash(/opt/miniforge/envs/sage/bin/sage *)",
+      "Bash(PATH=/opt/miniforge/envs/sage/bin:$PATH sage *)",
+      "Bash(cadabra2-cli *)",
+      "Bash(lake env lean *)",
+      "Bash(PATH=$HOME/.elan/bin:$PATH lake env lean *)",
+      "Bash(latexmk *)",
+      "Bash(pdflatex *)",
+      "Bash(bibtex *)",
+      "Bash(pdftotext *)",
+      "Bash(pdfinfo *)",
+      "Bash(pdftoppm *)",
+      "Bash(bash docs/paper_standard/run_battery.sh *)",
+      "Bash(bash /home/user/Liorhybrid/docs/paper_standard/run_battery.sh *)",
+      "Bash(docs/paper_standard/run_battery.sh *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/battery_hook.sh\" edit",
+            "asyncRewake": true,
+            "timeout": 1800,
+            "statusMessage": "Running verification battery (fast tier)"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git *)",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/battery_hook.sh\" commit",
+            "timeout": 3600,
+            "statusMessage": "Running full verification battery before commit"
+          }
+        ]
+      }
+    ]
+  }
+}

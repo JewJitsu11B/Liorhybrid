@@ -1,4 +1,4 @@
-"""Entanglement of one carrier: Schmidt weights and concurrence.  Labels E1--E9, exact sympy.
+"""Entanglement of one carrier: Schmidt weights and concurrence.  Labels E1--E10, exact sympy.
 
 The carrier J in M2(C) is read as a vector |J>> in C^2 (x) C^2: rows are one factor, columns the other.
 
@@ -222,6 +222,22 @@ ideal_ok = (all(zero(S.get(bl) - Xc.get(bl)) for bl in BLADES)
             and all(zero((Pp * Pm).get(bl)) for bl in BLADES)
             and all(zero((JP + JM).get(bl) - Jc.get(bl)) for bl in BLADES))
 check("E1 Clifford", ideal_ok, "J = J P+ + J P- ; J rev(J) = sum over +- of (J P+-) rev(J P+-)")
+
+# ---------------------------------------------------------------- E10: the concurrence factors through the Bloch ball
+tt = sp.symbols('t', positive=True)
+bx, by, bz = sp.symbols('x y z', real=True)
+sgx = sp.Matrix([[0, 1], [1, 0]]); sgy = sp.Matrix([[0, -sp.I], [sp.I, 0]]); sgz = sp.Matrix([[1, 0], [0, -1]])
+XH = tt * sp.eye(2) + bx * sgx + by * sgy + bz * sgz
+vx, vy, vz = bx / tt, by / tt, bz / tt
+v2 = vx ** 2 + vy ** 2 + vz ** 2
+rho = XH / XH.trace()
+ball_ok = (mzero(rho - (sp.eye(2) + vx * sgx + vy * sgy + vz * sgz) / 2)       # X / tr X = (1 + v.sigma)/2
+           and zero(rho.trace() - 1)
+           and zero(rho.det() - (1 - v2) / 4)                                   # positive semidefinite iff |v| <= 1
+           and zero(4 * XH.det() / XH.trace() ** 2 - (1 - v2))                  # (2 sqrt(det X)/tr X)^2 = 1 - |v|^2
+           and zero(XH.det() / (XH.trace() ** 2 / 4) + v2 - 1))                 # C^2 + |v|^2 = 1
+check("E10", ball_ok,
+      "X / tr X = (1 + v.sigma)/2, v = x/t ; det = (1 - |v|^2)/4 ; gamma^{-1}(X)^2 = 1 - |v|^2 ; C^2 + |v|^2 = 1")
 
 print(f"{sum(RES)} of {len(RES)} passed")
 sys.exit(0 if all(RES) else 1)

@@ -1,6 +1,6 @@
 # LIoRHybrid: Physics-Based AI That Explains Itself
 
-A geometric deep learning architecture that uses **quantum-inspired field theory**, **LIoR memory kernel**, and **Riemannian geometry** to build AI systems where physics explains *why* they work, not just benchmarks showing *that* they work.
+A geometric deep learning architecture that uses **quantum-inspired field theory**, **LIoR memory kernel**, and **Reimannian and Lorentzian geometry** to build AI systems where physics explains *why* they work, not just benchmarks showing *that* they work.
 
 ## Overview
 
