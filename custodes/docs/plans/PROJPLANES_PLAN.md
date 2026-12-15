@@ -29,6 +29,7 @@ Measured with `ps` RSS of the `lean` process, one file at a time (never build he
 | ℍP² chunked (7 facets per declaration, 7 per file, 10 files) | ≈ 5 GB per file, ≈ 2 min per file |
 | ℍP² fundamental cycle (sort 4,410 face terms) | 5.5 GB, 26 s |
 | ℍP² `K.Nodup` (490 facets) | 8.6 GB, 40 s |
+| G3 independent replay of the whole library (62 modules, 12,789 roots, closure 40,932 declarations) incl. ℂP²/ℍP² | PASS: leanchecker and nanoda accept; 72 min, peak 6.5 GB (leanchecker) |
 | ℍP² **groups**, dense split certificates R·δ = 1 + δL (+ r zᵀ) | **not attempted**: coboundaries up to 4515 × 4230; ℂP² at 90 × 84 already needs 4.6 GB, so dense ℍP² is far outside 15 GB and probably outside 96 GB with the current `List ℤ` encoding |
 
 **Needs to be done on local hardware (the user's 96 GB machine):** the kernel certificate for the

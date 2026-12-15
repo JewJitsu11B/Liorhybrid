@@ -72,6 +72,12 @@ G4, G6, G8.
   — pending formal verification"), figures `fig_*.tex`, bibliography `references.bib`.
 - Plans and reports: `custodes/docs/PLAN.md`, `P0_REPORT.md`, `P1_REPORT.md`, `docs/plans/`.
 
+## 4a. Last verified state (2026-12-15, commit after f28c85f)
+
+All gates PASS on 15 GB: G1, G2, G3 (library replay by leanchecker and nanoda, 72 min, 6.5 GB peak),
+G4 (83 local + 20 PhysCheck tags), G5, G6 (22 scripts), G7, G8. Planted-error tests
+`python3 custodes/python/tamper_projplanes.py`: PASS=16 FAIL=0.
+
 ## 5. Open work, in priority order
 
 1. **ℍP² groups in the kernel (needs local hardware or the sparse route).** `PROJPLANES_PLAN.md` §2.
