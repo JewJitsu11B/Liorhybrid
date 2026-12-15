@@ -15,7 +15,9 @@ From source:
 cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli   # installs `custodiet` (and the alias `custodes`)
 ```
 
-`cert validate` and `cert recheck` need nothing else. `cert check` and `gate` drive a
+For the gates, set up the full environment once with `bash tools/setup_env.sh` (Python 3.14t is
+mandatory there; see the main README). `cert validate`, `cert recheck` and `selftest` need nothing else (`selftest` also needs the Python
+package from the pip install, and uses the Lean layer when it finds a built checkout). `cert check` and `gate` drive a
 checkout (a clone of https://github.com/JewJitsu11B/custodiet-scientiam) and need
 [elan](https://github.com/leanprover/elan) and Python 3 with `sympy==1.14.0`; build the Lean
 project once with `cd lean && lake exe cache get && lake build`.
@@ -23,7 +25,9 @@ project once with `cd lean && lake exe cache get && lake build`.
 ## Commands
 
 ```text
-custodiet cert validate FILE  schema, exact encodings and sha256 (no Lean needed)
+custodiet selftest            full-system A/B self-test with a plain-English report (see docs/SELFTEST.md)
+custodiet cert validate FILE  the form: sha256, then the data against its spec (keys, exact encodings,
+                              shapes, triangularity); no Lean needed
 custodiet cert recheck FILE   independent exact re-check in Rust (advisory, never a certification)
 custodiet cert check FILE     the Lean kernel checks it; prints the checked declaration and its axioms
 custodiet gate GN [ARGS...]   run release gate G1..G8, e.g. custodiet gate G4 --target targets/custodes.toml

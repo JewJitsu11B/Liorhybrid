@@ -14,6 +14,7 @@ accepted proof, with its closure, is replayed by Lean's kernel and the independe
 Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REPORT.md), [`docs/P1_REPORT.md`](docs/P1_REPORT.md).
 
 ```
+source ~/.venvs/custodes/bin/activate   # the full environment (Python 3.14t); see "Full environment" below
 python3 custodes/run_gates.py      # G8 first, then each target's declared gates (G1–G7)
 (cd custodes/python && python3 -m custodes_cert.run examples/det.json)   # one certificate → ACCEPT/REJECT/ERROR
 ```
@@ -43,7 +44,80 @@ macOS is not prebuilt yet: there pip builds from source, which needs a Rust tool
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
 instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 
+### Check your install: the self-test
+
+```
+custodiet selftest          # or: custodiet --selftest
+```
+
+Run this right after installing (pip itself cannot run anything during an install). It is a full-system
+A/B test: it takes 11 certificates known to be correct and about 750 copies of them with planted mistakes
+(wrong numbers, wrong types, sloppy encodings, wrong shapes, broken paperwork, swapped rows), most of them
+with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
+checking layer available. Under a minute later it writes `custodiet-selftest-report.md`, which says in
+plain English whether everything behaved as designed, how many wrong certificates got through and how
+many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
+automatically when you run it inside a clone with Lean built; otherwise the report says it was skipped
+and how to turn it on.
+
+What the self-test does, explained for everyone, with the exact protocol after:
+[`docs/SELFTEST.md`](docs/SELFTEST.md) ([PDF](docs/SELFTEST.pdf)).
+
+### Which Python: 3.14t recommended
+
+`custodiet` runs on any Python 3.10 or newer. Exact arithmetic on big certificates is CPU-bound, though,
+and only the free-threaded build (3.14t, no GIL) runs it on several cores at once, so 3.14t is
+recommended for everyone:
+
+| your Python | what you get |
+|---|---|
+| standard build (3.10 to 3.14) | everything works, one core at a time |
+| 3.13t | multithreaded, but the pinned numpy 2.5.3, scipy 1.18.1 and hypothesis 6.173.2 have no 3.13t builds, so the full checks cannot be installed |
+| 3.14t | everything works, multithreaded |
+
+```
+custodiet pyenv          # says which case you are in; offers to set up a 3.14t environment (asks first)
+custodiet pyenv --yes    # set it up without asking (needs python3.14t installed)
+```
+
+It never changes your current environment: it creates a new one (default `~/.venvs/custodiet-314t`) and
+tells you how to switch. `custodiet selftest` runs the same check first. Getting python3.14t itself:
+Ubuntu `sudo apt-get install python3.14-nogil` (deadsnakes PPA); Windows `py install 3.14t`; macOS the
+python.org installer with "Free-threaded Python" selected.
+
+### Full environment: gates, re-checks, advanced self-test
+
+The pip install is enough to validate certificates and run the basic self-test. Running the gates, the
+Python re-checks, the Physlib cross-check, Cadabra and the advanced self-test needs a clone and one
+setup script:
+
+```
+sudo apt-get install -y cadabra2 libgmpxx4ldbl     # once; the only step that needs sudo
+bash tools/setup_env.sh                            # from custodes/; idempotent, rerun any time
+source ~/.venvs/custodes/bin/activate              # in every new shell
+```
+
+**Python 3.14t (the free-threaded build) is mandatory** for this environment: the script refuses any
+other interpreter and fails if the GIL is switched back on after the pinned packages load. It needs
+`python3.14t` (Ubuntu: `python3.14-nogil` from the deadsnakes PPA), elan for Lean, and a Rust toolchain.
+It installs:
+
+| what | where | pinned by |
+|---|---|---|
+| sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](tools/requirements-full.txt), checked against `targets/custodes.toml` |
+| Lean 4 v4.35.0 with Mathlib, the Custodes library | `lean/.lake` | `lean/lean-toolchain`, `lean/lake-manifest.json` |
+| leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain` |
+| Physlib at commit 8c87bdf, the PhysCheck project | `physcheck/.lake` | `physcheck/lakefile.toml` |
+| Cadabra2 2.4.5 and sympy for its Python 3.12 module | system package; `cadabra/.py312` | Ubuntu 24.04 package |
+
+Heavy builds run under a 40 GB memory cap with at most 12 threads.
+
+### What a pip install covers
+
 A pip install covers `custodiet cert validate` and `custodiet cert recheck`, which need nothing else.
+`validate` checks the form of a certificate: its fingerprint, then every entry against its spec (known
+spec, exact keys, canonical exact numbers, shapes, triangular factors). It does not check the
+mathematics; that is the Lean kernel's job.
 Kernel checks (`custodiet cert check`, `custodiet gate ...`, `python -m custodes_cert.run`) also need a
 clone of this repository with its Lean project built (`cd lean && lake exe cache get && lake build`,
 via [elan](https://github.com/leanprover/elan)); point at it with `--root DIR` or `CUSTODES_ROOT`, or

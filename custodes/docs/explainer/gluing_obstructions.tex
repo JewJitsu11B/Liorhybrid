@@ -293,8 +293,10 @@ The base & The Lean kernel, the three standard axioms, the hardware. & G3 lowers
 
 The goal is not zero trust. The goal is that every remaining trust is named, small, and checkable by someone else.
 
+\input{sec_selftest.tex}
+
 \sect{Open tools this rests on}\phantomsection\label{sec:tools}
-None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions (except where noted) so anyone can rerun it and get the same verdict. Source, certificates, gates, the command-line tool and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/62c0d633b3649935aefba9a4786eef4c06bb72f4/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, commit \code{62c0d633b364} for rev.~8; this draft (rev.~9) is not yet pinned to a released commit.
+None of this is proprietary: it is an arrangement of open-source tools, pinned to exact versions (except where noted) so anyone can rerun it and get the same verdict. Source, certificates, gates, the command-line tool and this paper's registry: \href{https://github.com/JewJitsu11B/Liorhybrid/tree/62c0d633b3649935aefba9a4786eef4c06bb72f4/custodes}{github.com/JewJitsu11B/Liorhybrid}, directory \code{custodes/}, commit \code{62c0d633b364} for rev.~8; this draft (rev.~10, adds the self-test section) is not yet pinned to a released commit.
 \href{https://github.com/leanprover/lean4}{Lean~4} v4.35.0 (kernel);
 \href{https://github.com/leanprover-community/mathlib4}{Mathlib} 56a0058 (linear algebra, \code{finrank}, permutations);
 \href{https://github.com/leanprover/lean4export}{lean4export} 3.1.0 and \code{leanchecker} (export and re-check);

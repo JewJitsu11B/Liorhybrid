@@ -63,6 +63,25 @@ might just be broken. So the last gate, G8, feeds the other gates known-bad inpu
 fake proof, a hidden extra axiom, a quietly changed statement) and checks that each gate rejects
 them. A gate that has never been seen failing does not count as tested.
 
+## Try it yourself: the self-test
+
+You can watch the guards being guarded on your own computer. After installing, type:
+
+```
+custodiet selftest
+```
+
+It works like a teacher testing a new grader. It takes 11 answer sheets that are known to be perfect,
+makes about 750 copies with one planted mistake each (a wrong number, a smudged digit, a missing row, a
+page in the wrong order), and hands the whole pile to the tool without saying which is which. Most of
+the copies even get a fresh, valid seal, so the tool cannot just check the seal; it has to read the
+math.
+
+Less than a minute later you get a short report. Its first line says whether everything behaved as
+designed. Then it counts the two ways a checker can fail: letting a wrong answer through, and raising a
+false alarm on a right one. If anything went wrong, it says where and why. The full explanation is in
+[`docs/SELFTEST.md`](docs/SELFTEST.md).
+
 ## What has it actually checked?
 
 Worked examples from several fields, including:

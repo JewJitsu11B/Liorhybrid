@@ -9,8 +9,11 @@
 //! whitespace, non-ASCII written raw: the same bytes as Python's
 //! `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 //!
-//! Validation here is structural only. Whether a certificate's claim holds is decided by the Lean
-//! kernel (see `custodes-check`).
+//! Validation checks the envelope (schema, field, sha256) and then the data against its spec
+//! (`spec::check_data`: known spec, exact key set, canonical encodings, shapes, triangularity).
+//! Whether a certificate's claim holds is decided by the Lean kernel (see `custodes-check`).
+
+pub mod spec;
 
 use custodes_core::{Mat, Q, QI};
 use num_bigint::BigInt;
@@ -53,7 +56,7 @@ impl Certificate {
         c
     }
 
-    /// Parse and validate (schema, field, no floats, sha256).
+    /// Parse and validate (schema, field, no floats, sha256, then the data against its spec).
     pub fn from_json(text: &str) -> Result<Self, SchemaError> {
         let v: Value = serde_json::from_str(text).map_err(|e| SchemaError(format!("json: {e}")))?;
         let Value::Object(o) = v else { return err("certificate is not an object") };
@@ -76,6 +79,7 @@ impl Certificate {
         if c.digest() != c.sha256 {
             return err("sha256 does not match the canonical content");
         }
+        spec::check_data(&c.spec_id, &c.field, &c.data)?;
         Ok(c)
     }
 

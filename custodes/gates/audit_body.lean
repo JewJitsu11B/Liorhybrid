@@ -26,8 +26,12 @@ open Lean Elab Command Meta in
       | .ctorInfo _ => "ctor" | .recInfo _ => "rec"
     if kind == "ctor" || kind == "rec" then continue
     let axs ← collectAxioms n
+    -- A `partial def f` is stored as an opaque `f` whose body lives in the internal
+    -- helper `f._unsafe_rec` (skipped above as an internal detail), so flag the
+    -- opaque by its helper. A plain `opaque` has no such helper and is not flagged.
     let isPartial := match ci with
       | .defnInfo d => d.safety == DefinitionSafety.partial
+      | .opaqueInfo _ => (env.find? (Name.str n "_unsafe_rec")).isSome
       | _ => false
     let implBy := (Compiler.implementedByAttr.getParam? env n).isSome
     let ext := isExtern env n

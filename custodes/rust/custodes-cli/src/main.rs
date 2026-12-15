@@ -9,7 +9,19 @@ use std::process::{exit, Command};
 const USAGE: &str = "\
 usage: custodiet [--root DIR] [--json] <command>
 
-  cert validate FILE      schema, exact encodings and sha256 (no Lean needed)
+  selftest [OPTIONS]      full-system A/B test: install checks, then 11 known-correct certificates
+                          and ~750 corrupted copies through every layer available; writes a
+                          plain-English report (custodiet-selftest-report.md) saying what got
+                          through, what was refused, and where and why anything misbehaved.
+                          Same as --selftest. Run it right after installing:
+                            pip install custodiet-scientiam && custodiet selftest
+                          Options: --out DIR, --jobs N, --kernel, --no-kernel, --quiet
+                          (the Lean layer runs when a built checkout is found; see --root)
+  pyenv [--yes]           which Python is this; on 3.13t (free-threaded) explain why multithreaded
+                          exact arithmetic needs 3.14t and offer to set up a 3.14t environment
+                          (asks first; --yes skips the question). Changes nothing without a yes.
+  cert validate FILE      the form: schema, sha256, then the data against its spec (known spec,
+                          exact keys, canonical exact encodings, shapes, triangularity); no Lean needed
   cert recheck FILE       validate, then an independent exact re-check in Rust (advisory)
   cert check FILE         validate, then have the Lean kernel check it (needs elan and the
                           repository's Lean project); prints the checked declaration and its axioms
@@ -39,6 +51,10 @@ fn main() {
                 o.root = Some(PathBuf::from(args.remove(1)));
                 args.remove(0);
             }
+            Some("--selftest") => {
+                args[0] = "selftest".into();
+                break;
+            }
             Some("-h" | "--help") | None => {
                 println!("{USAGE}");
                 exit(if args.is_empty() { 2 } else { 0 });
@@ -53,6 +69,8 @@ fn main() {
         ["cert", "check", f] => cert_check(&o, f),
         ["gate", g, rest @ ..] => gate(&o, g, rest),
         ["example", "torus"] => example_torus(&o),
+        ["selftest", rest @ ..] => py_module(&o, "custodes_cert.selftest", rest, true),
+        ["pyenv", rest @ ..] => py_module(&o, "custodes_cert.pyenv", rest, false),
         _ => {
             eprintln!("{USAGE}");
             2
@@ -203,3 +221,47 @@ fn example_torus(o: &Opts) -> i32 {
     }
 }
 
+
+/// `custodiet selftest` / `custodiet pyenv`: run `python -m MODULE` with the Python this command was
+/// installed into (the one next to the executable in a venv or a Python install), else python3/python.
+fn py_module(o: &Opts, module: &str, rest: &[&str], pass_exe: bool) -> i32 {
+    let exe = std::env::current_exe().ok();
+    let mut cands: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = exe.as_ref().and_then(|e| e.parent()) {
+        for d in [dir.to_path_buf(), dir.join("..")] {
+            for n in ["python", "python3", "python.exe", "python3.exe"] {
+                cands.push(d.join(n));
+            }
+        }
+    }
+    cands.push("python3".into());
+    cands.push("python".into());
+    let mut tried = Vec::new();
+    for py in cands.iter().filter(|p| p.components().count() == 1 || p.is_file()) {
+        let ok = Command::new(py).args(["-c", &format!("import {module}")]).output().is_ok_and(|x| x.status.success());
+        tried.push(py.display().to_string());
+        if !ok {
+            continue;
+        }
+        let mut c = Command::new(py);
+        c.args(["-m", module]);
+        if pass_exe {
+            if let Some(e) = &exe {
+                c.arg("--exe").arg(e);
+            }
+            if let Some(r) = &o.root {
+                c.arg("--root").arg(r);
+            }
+        }
+        c.args(rest);
+        return match c.status() {
+            Ok(s) => s.code().filter(|c| (0..=2).contains(c)).unwrap_or(2),
+            Err(e) => {
+                eprintln!("cannot run {}: {e}", py.display());
+                2
+            }
+        };
+    }
+    eprintln!("no Python with the custodes_cert package found (tried {}); run `python -m {module}` with the Python you installed custodiet-scientiam into", tried.join(", "));
+    2
+}

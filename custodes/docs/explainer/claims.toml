@@ -1,0 +1,347 @@
+# Claim manifest for docs/explainer/gluing_obstructions.tex, read by tools/selftest_advanced.py
+# (`custodiet selftest --advanced`). Numbers are never stored here: each `pattern` locates the claim in the
+# paper and its first group is the number the paper states; the test compares it with what it recomputes.
+#
+# count:   one script's PASS count (or a sum of scripts) against the paper.
+# total:   a sum of counts the paper states as a total.
+# mutant:  a planted fault (B side). layer = script (Lean data a re-check reads), code (the re-check's own
+#          code, for scripts that read no Lean data), kernel (a Lean module compiled with `lake env lean`),
+#          paper (the paper itself), gate (a gate program, run under G8). Each must be caught for the stated
+#          reason (`expect`), in an overlay copy; originals are never touched.
+
+paper = "docs/explainer/gluing_obstructions.tex"
+
+# Scripts that are not part of any total in the paper, and why.
+not_in_total = { check_algebra = "algebra unit checks for the Rust/Python producers, not cited by the paper", check_certs = "bundled JSON certificate round-trips, covered by the basic self-test", check_generated = "generated-module consistency, not cited", check_posters = "poster figures, a different document", check_explainer_figs = "figure data of this paper; covered by the value claims through the figure files", check_inference_figs = "figure data of the inference section; same" }
+
+[[count]]
+id = "gluing"
+pattern = 'SymPy re-check: (\d[\d,]*) PASS, 0 FAIL'
+occurrence = 1
+scripts = ["check_gluing"]
+
+[[count]]
+id = "smith"
+pattern = 'SymPy re-check: (\d[\d,]*) PASS, 0 FAIL'
+occurrence = 2
+scripts = ["check_smith"]
+
+[[count]]
+id = "rp2"
+pattern = 'An exact re-check \((\d[\d,]*) checks\) recomputes'
+scripts = ["check_rp2_simplicial"]
+
+[[count]]
+id = "goodness"
+pattern = 'An exact re-check \((\d[\d,]*) checks\) confirms that circle'
+scripts = ["check_goodness"]
+
+[[count]]
+id = "refine"
+pattern = 'An exact re-check \(SymPy, (\d[\d,]*) checks\)'
+scripts = ["check_refine"]
+
+[[count]]
+id = "projplanes"
+pattern = 'projplanes\.py\} \((\d[\d,]*) checks'
+scripts = ["check_projplanes"]
+
+[[count]]
+id = "hp2"
+pattern = 'hp2\\_sparse\.py\} \((\d[\d,]*) checks'
+scripts = ["check_hp2_sparse"]
+
+[[count]]
+id = "hurwitz"
+pattern = 'hurwitz\.py\} \((\d[\d,]*) checks\)'
+scripts = ["check_hurwitz"]
+
+[[count]]
+id = "marginal"
+pattern = 'A re-check \((\d[\d,]*) checks\) repeats each certificate'
+scripts = ["check_marginal"]
+
+[[count]]
+id = "nonabelian"
+pattern = 'Exact re-checks \((\d[\d,]*) checks\) use separate models'
+scripts = ["check_nonabelian", "check_nonabelian_lie", "check_nonabelian_sphere", "check_sm_hypercharge"]
+
+[[count]]
+id = "cadabra"
+pattern = 'Wilson loops \((\d[\d,]*) checks\)'
+scripts = ["cadabra"]
+
+[[count]]
+id = "kan"
+pattern = 'An exact re-check \((\d[\d,]*) checks\) tests every statement'
+scripts = ["check_kan_bounds"]
+
+[[count]]
+id = "verdicts"
+pattern = 'py\}, (\d[\d,]*) checks\) tests these'
+scripts = ["check_verdicts"]
+
+[[count]]
+id = "mediation"
+pattern = 'mediation\\_example\.py\}, (\d[\d,]*) exact checks'
+scripts = ["check_mediation_example"]
+
+[[total]]
+id = "row_surfaces"
+pattern = 'Lean theorems; (\d[\d,]*) exact re-checks'
+parts = ["gluing"]
+
+[[total]]
+id = "row_hidden_defects"
+pattern = '; (\d[\d,]*) re-checks\\\\'
+occurrence = 1
+parts = ["smith", "rp2"]
+
+[[total]]
+id = "row_projective"
+pattern = '; (\d[\d,]*) re-checks\\\\'
+occurrence = 2
+parts = ["projplanes", "hp2", "hurwitz"]
+
+[[total]]
+id = "row_refine"
+pattern = '; (\d[\d,]*) re-checks\\\\'
+occurrence = 3
+parts = ["goodness", "refine"]
+
+[[total]]
+id = "row_marginal"
+pattern = '; (\d[\d,]*) re-checks\\\\'
+occurrence = 4
+parts = ["marginal"]
+
+[[total]]
+id = "row_nonabelian"
+pattern = '20 of them in the Physlib cross-check project; (\d[\d,]*) re-checks'
+parts = ["nonabelian", "cadabra"]
+
+[[total]]
+id = "core_total"
+pattern = '(\d[\d,]*) independent re-checks in other tools'
+parts = ["gluing", "smith", "rp2", "goodness", "refine", "projplanes", "hp2", "hurwitz", "marginal", "nonabelian", "cadabra"]
+
+[[total]]
+id = "inference_total"
+pattern = 'and (\d[\d,]*) exact re-chec'
+parts = ["kan", "verdicts", "mediation"]
+
+[[total]]
+id = "inference_row"
+pattern = '\(general\); (\d[\d,]*) re-checks'
+parts = ["kan", "verdicts", "mediation"]
+
+# ---------------------------------------------------------------- B side: planted faults
+# `first = true` replaces the first occurrence; otherwise `find` must occur exactly once.
+
+# Lean data the re-check scripts read (the scripts honour CUSTODES_TARGET_ROOT).
+[[mutant]]
+id = "data_gluing_witness"
+layer = "script"
+file = "lean/Custodes/Algebra/GluingExamples.lean"
+find = "def circle_N1 : Matrix (Fin 3) (Fin 3) ℚ := (!![1, 0, 0;"
+replace = "def circle_N1 : Matrix (Fin 3) (Fin 3) ℚ := (!![2, 0, 0;"
+run = "check_gluing"
+
+[[mutant]]
+id = "data_rp2_inverse"
+layer = "script"
+file = "lean/Custodes/Matrix/RP2Simplicial.lean"
+find = "def rp2sUinv : Matrix (Fin 10) (Fin 10) ℤ := !![1, 0,"
+replace = "def rp2sUinv : Matrix (Fin 10) (Fin 10) ℤ := !![2, 0,"
+run = "check_rp2_simplicial"
+
+[[mutant]]
+id = "data_dihedral_cocycle"
+layer = "script"
+file = "lean/Custodes/Algebra/NonAbelianExamples.lean"
+find = "[((0, 1), sr 0), ((0, 2), r 0), ((1, 2), sr 1)]"
+replace = "[((0, 1), sr 1), ((0, 2), r 0), ((1, 2), sr 1)]"
+run = "check_nonabelian"
+
+[[mutant]]
+id = "data_goodness"
+layer = "script"
+file = "lean/Custodes/Algebra/NonAbelianExamples.lean"
+find = "def torus : Nerve 9 := ⟨[(0, 1), (0, 2),"
+replace = "def torus : Nerve 9 := ⟨[(0, 1), (0, 5),"
+run = "check_goodness"
+
+[[mutant]]
+id = "data_refine_circle"
+layer = "script"
+file = "lean/Custodes/Algebra/RefineCircle.lean"
+find = "def circle_sd_d0_0 : List ℤ := [(.negSucc 0), (.ofNat 1), (.ofNat 0)]"
+replace = "def circle_sd_d0_0 : List ℤ := [(.negSucc 0), (.ofNat 2), (.ofNat 0)]"
+run = "check_refine"
+
+[[mutant]]
+id = "data_su2_unitary"
+layer = "script"
+file = "lean/Custodes/Algebra/NonAbelianLieExamples.lean"
+find = "((0, 2), !![⟨3/5, -4/5⟩"
+replace = "((0, 2), !![⟨3/5, -3/5⟩"
+first = true
+run = "check_nonabelian_lie"
+
+[[mutant]]
+id = "data_hypercharge_unit"
+layer = "script"
+file = "physcheck/PhysCheck.lean"
+find = "((0, 2), ⟨5/13, -12/13⟩)"
+first = true
+replace = "((0, 2), ⟨5/13, -11/13⟩)"
+run = "check_sm_hypercharge"
+
+[[mutant]]
+id = "data_sphere_tree"
+layer = "script"
+file = "lean/Custodes/Algebra/NonAbelianSphere.lean"
+find = "  tree := [(0, 2), (0, 3), (0, 4), (0, 5), (1, 2)]"
+replace = "  tree := [(0, 2), (0, 3), (0, 4), (0, 5), (1, 3)]"
+run = "check_nonabelian_sphere"
+
+[[mutant]]
+id = "data_cp2_cochain"
+layer = "script"
+file = "lean/Custodes/Topology/CP2/Deg2.lean"
+find = "def R2_1 : List ℤ := [(.ofNat 0), (.ofNat 0), (.negSucc 0)"
+replace = "def R2_1 : List ℤ := [(.ofNat 0), (.ofNat 0), (.negSucc 1)"
+run = "check_projplanes"
+
+[[mutant]]
+id = "data_hp2_claim"
+layer = "script"
+file = "lean/Custodes/Topology/HP2/Chunk0.lean"
+find = "theorem cup0 : cupPair x4 F0 4 = 0"
+replace = "theorem cup0 : cupPair x4 F0 4 = 1"
+run = "check_hp2_sparse"
+
+[[mutant]]
+id = "code_marginal_dot"
+layer = "code"
+file = "python/check_marginal.py"
+find = "    return sum(x * y for x, y in zip(u, v))"
+replace = "    return sum(x * y for x, y in zip(u, v)) + 1"
+run = "check_marginal"
+note = "check_marginal.py keeps its own copy of the data and does not read Marginal.lean, so a data fault cannot reach it"
+
+[[mutant]]
+id = "code_kan_admissible"
+layer = "code"
+file = "python/check_kan_bounds.py"
+find = "g[u] <= add(g[v], d[v][u])"
+replace = "g[u] <= add(g[v], d[u][v])"
+first = true
+run = "check_kan_bounds"
+
+[[mutant]]
+id = "code_verdicts_consistency"
+layer = "code"
+file = "python/check_verdicts.py"
+find = "    return all(va <= add(vb, d[pb][pa]) for pa, va in obs for pb, vb in obs)"
+replace = "    return all(va < add(vb, d[pb][pa]) for pa, va in obs for pb, vb in obs)"
+run = "check_verdicts"
+
+[[mutant]]
+id = "code_hurwitz_cayley_dickson"
+layer = "code"
+file = "python/check_hurwitz.py"
+find = "p = [s - t for s, t in zip(mul(a, c), mul(conj(d), b))]"
+replace = "p = [s + t for s, t in zip(mul(a, c), mul(conj(d), b))]"
+run = "check_hurwitz"
+
+[[mutant]]
+id = "code_mediation_nie"
+layer = "code"
+file = "python/check_mediation_example.py"
+find = "    nie = (lo1 - hi0, hi1 - lo0)"
+replace = "    nie = (lo1 - lo0, hi1 - hi0)"
+run = "check_mediation_example"
+
+[[mutant]]
+id = "kernel_gluing_witness"
+layer = "kernel"
+file = "lean/Custodes/Algebra/GluingExamples.lean"
+find = "def circle_N1 : Matrix (Fin 3) (Fin 3) ℚ := (!![1, 0, 0;"
+replace = "def circle_N1 : Matrix (Fin 3) (Fin 3) ℚ := (!![2, 0, 0;"
+
+[[mutant]]
+id = "kernel_rp2_inverse"
+layer = "kernel"
+file = "lean/Custodes/Matrix/RP2Simplicial.lean"
+find = "def rp2sUinv : Matrix (Fin 10) (Fin 10) ℤ := !![1, 0,"
+replace = "def rp2sUinv : Matrix (Fin 10) (Fin 10) ℤ := !![2, 0,"
+
+[[mutant]]
+id = "kernel_dihedral_holonomy"
+layer = "kernel"
+file = "lean/Custodes/Algebra/NonAbelianExamples.lean"
+find = "[((0, 1), sr 0), ((0, 2), r 0), ((1, 2), sr 1)]"
+replace = "[((0, 1), sr 1), ((0, 2), r 0), ((1, 2), sr 1)]"
+
+[[mutant]]
+id = "kernel_refine_circle"
+layer = "kernel"
+file = "lean/Custodes/Algebra/RefineCircle.lean"
+find = "def circle_sd_d0_0 : List ℤ := [(.negSucc 0), (.ofNat 1), (.ofNat 0)]"
+replace = "def circle_sd_d0_0 : List ℤ := [(.negSucc 0), (.ofNat 2), (.ofNat 0)]"
+
+[[mutant]]
+id = "kernel_marginal_global"
+layer = "kernel"
+file = "lean/Custodes/Algebra/Marginal.lean"
+find = "def path_q : Fin 8 → ℚ := ![1/2, 0, 0, 0, 0, 0, 0, 1/2]"
+replace = "def path_q : Fin 8 → ℚ := ![1/2, 0, 0, 0, 0, 0, 1/2, 0]"
+
+[[mutant]]
+id = "kernel_sedenion_zero_divisor"
+layer = "kernel"
+file = "lean/Custodes/Algebra/Hurwitz.lean"
+find = "def zdy : Sed ℚ := ⟨Oct.unit 4, -Oct.unit 7⟩"
+replace = "def zdy : Sed ℚ := ⟨Oct.unit 4, -Oct.unit 6⟩"
+
+[[mutant]]
+id = "kernel_cp2_pairing"
+layer = "kernel"
+file = "lean/Custodes/Topology/CP2.lean"
+find = "theorem cp2_cup : dotL z4 xx = -1"
+replace = "theorem cp2_cup : dotL z4 xx = 1"
+
+[[mutant]]
+id = "kernel_hp2_chunk"
+layer = "kernel"
+file = "lean/Custodes/Topology/HP2/Chunk0.lean"
+find = "theorem cup0 : cupPair x4 F0 4 = 0"
+replace = "theorem cup0 : cupPair x4 F0 4 = 1"
+heavy = true   # about 9 GB: run alone
+
+# Paper mutants: the comparator and G4 must notice a changed paper.
+[[mutant]]
+id = "paper_count_changed"
+layer = "paper"
+file = "docs/explainer/gluing_obstructions.tex"
+find = "SymPy re-check: 1121 PASS, 0 FAIL"
+replace = "SymPy re-check: 1122 PASS, 0 FAIL"
+expect = "count:gluing"
+
+[[mutant]]
+id = "paper_total_changed"
+layer = "paper"
+file = "docs/explainer/gluing_obstructions.tex"
+find = "14,767 independent re-checks"
+replace = "14,768 independent re-checks"
+expect = "total:core_total"
+
+[[mutant]]
+id = "paper_tag_renamed"
+layer = "paper_g4"
+file = "docs/explainer/gluing_obstructions.tex"
+find = "\\lean{H1map_bijective_htpy}"
+first = true
+replace = "\\lean{H1map_bijective_htpy_NoSuchDeclaration}"
+expect = "unresolved"
