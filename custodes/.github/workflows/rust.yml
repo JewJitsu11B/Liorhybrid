@@ -1,4 +1,4 @@
-# Build, lint and test the Rust crates. Live in the standalone mirror (JewJitsu11B/custodes), where
+# Build, lint and test the Rust crates. Live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where
 # custodes/ is the repository root; Liorhybrid runs its own copy from its root .github/.
 name: Rust
 

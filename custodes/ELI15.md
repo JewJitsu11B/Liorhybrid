@@ -1,11 +1,12 @@
-# Custodes, explained simply
+# Custodiet Scientiam, explained simply
 
 *Informal; no claims. This page explains the idea. The technical documents (`docs/PLAN.md`, the
 explainer in `docs/explainer/`) are where every claim is stated and backed.*
 
 ## The name
 
-*Quis custodiet ipsos custodes?* is Latin for "who guards the guards?". Custodes is a system for
+*Quis custodiet ipsos custodes?* is Latin for "who guards the guards?". *Custodiet scientiam* means "it will guard knowledge". Custodiet
+Scientiam (formerly custodes) is a system for
 checking that math and science results are right, and the name is the point: the checkers get
 checked too.
 
@@ -31,7 +32,7 @@ you *meant*. Three things can still go wrong:
 AI systems are starting to write a lot of proofs and code. That makes checking cheap, so these
 three gaps become the place where errors hide.
 
-## What Custodes does
+## What Custodiet Scientiam does
 
 Think of it as airport security for results, with eight checkpoints (called gates, G1 to G8).
 A result is only released if it passes every checkpoint the project turned on.
@@ -45,9 +46,9 @@ A result is only released if it passes every checkpoint the project turned on.
   and again by a completely separate checker written by different people in a different language
   (nanoda, written in Rust). For one mistake to slip through, both would have to make the same one.
 - **Every claim is pinned down.** Each claim in a paper points to one named, checked statement.
-  Custodes records a fingerprint of that statement. If anyone later changes what it says, even a
+  Custodiet Scientiam records a fingerprint of that statement. If anyone later changes what it says, even a
   little, the fingerprint no longer matches and the change shows up for a person to review.
-- **Silly truths are refused.** For each cited statement, Custodes asks for a small example showing
+- **Silly truths are refused.** For each cited statement, Custodiet Scientiam asks for a small example showing
   the assumptions can actually be met. No unicorns.
 - **Numbers are recomputed elsewhere.** Important numbers are recomputed with different tools, so
   one buggy program cannot fool everything.
@@ -57,7 +58,7 @@ A result is only released if it passes every checkpoint the project turned on.
 
 ## Guarding the guards
 
-Here is the part that gives Custodes its name. A security checkpoint that has never caught anything
+Here is the part that gives Custodiet Scientiam its motto. A security checkpoint that has never caught anything
 might just be broken. So the last gate, G8, feeds the other gates known-bad inputs on purpose (a
 fake proof, a hidden extra axiom, a quietly changed statement) and checks that each gate rejects
 them. A gate that has never been seen failing does not count as tested.
@@ -69,26 +70,26 @@ Worked examples from several fields, including:
 - **Shapes.** On a sphere, local mismatches can always be smoothed away. On a donut shape (a torus)
   some provably cannot. That is the staircase problem in real math.
 - **Hidden defects.** Some flaws in a shape are invisible to ordinary counting and only show up with
-  whole-number arithmetic. Custodes certifies one of these exactly.
+  whole-number arithmetic. Custodiet Scientiam certifies one of these exactly.
 - **Data from different studies.** Tables of data can agree on every shared column and still not
-  come from any single real population. Custodes produces checkable proof either way.
+  come from any single real population. Custodiet Scientiam produces checkable proof either way.
 - **Physics.** Force fields on a grid that wraps around (as in lattice simulations) can look
   identical around each loop taken separately and still be genuinely different. This is checked for
   the symmetry groups of the Standard Model of particle physics.
-- **Drawing conclusions from data.** Given some measurements and one clearly stated rule, Custodes
+- **Drawing conclusions from data.** Given some measurements and one clearly stated rule, Custodiet Scientiam
   works out the range of answers that every model fitting the evidence agrees on. Then it says
   "yes", "no", or "can't tell". It never says yes or no when the evidence allows both.
 
 ## What it does *not* do
 
 It cannot read minds. A person still has to decide whether the checked statement means what the
-author intended. What Custodes does is shrink that human job to the smallest possible piece, write
+author intended. What Custodiet Scientiam does is shrink that human job to the smallest possible piece, write
 down exactly what was checked and what is still trusted, and make sure nobody can quietly change it
 later.
 
 ## What you still have to trust
 
-No system can check itself all the way down. Custodes lists everything still trusted in one place:
+No system can check itself all the way down. Custodiet Scientiam lists everything still trusted in one place:
 the Lean kernel (backed up by the second checker), three standard axioms that nearly all of modern
 math uses, the wording of each statement (read by a person), and, for physics, the physical model
 itself, because math cannot test a model against nature. Everything else is checked.

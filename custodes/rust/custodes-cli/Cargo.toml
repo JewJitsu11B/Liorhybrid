@@ -1,6 +1,6 @@
 [package]
 name = "custodes-cli"
-description = "custodes: certificate validation, Lean-kernel checking and release gates, with CI-friendly exit codes (0 accept, 1 reject, 2 error)."
+description = "Custodiet Scientiam (`custodiet`): certificate validation, Lean-kernel checking and release gates, with CI-friendly exit codes (0 accept, 1 reject, 2 error)."
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
@@ -9,8 +9,13 @@ license-file.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "custodes"
+name = "custodiet"
 path = "src/main.rs"
+
+# The pre-rename command name, kept so existing scripts and CI keep working.
+[[bin]]
+name = "custodes"
+path = "src/alias.rs"
 
 [dependencies]
 custodes-core = { path = "../custodes-core" }

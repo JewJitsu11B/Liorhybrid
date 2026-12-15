@@ -7,7 +7,7 @@ set -e
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
-python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: custodes" $pdf >/dev/null
+python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
 git add custodes/REPO_MAP.md
 [ -f custodes/REPO_MAP.pdf ] && git add custodes/REPO_MAP.pdf
 python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" $pdf >/dev/null

@@ -5,7 +5,7 @@ members = ["custodes-core", "custodes-cert", "custodes-check", "custodes-cli"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-repository = "https://github.com/JewJitsu11B/custodes"
+repository = "https://github.com/JewJitsu11B/custodiet-scientiam"
 authors = ["Sam Leizerman"]
 license-file = "LICENSE.md"   # byte-identical copy of ../LICENSE.md, checked in CI
 publish = false   # not on crates.io yet; see README

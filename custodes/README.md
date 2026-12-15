@@ -1,6 +1,11 @@
-# custodes
+# Custodiet Scientiam
 
-*Quis custodiet ipsos custodes?* A verification stack and SOP for proof-carrying scientific computation.
+*Quis custodiet ipsos custodes?* A proof-carrying verification stack for scientific reasoning.
+*Custodiet scientiam*: it will guard knowledge. Formerly named custodes; that name survives in internal
+identifiers (the `custodes/` folder in Liorhybrid, the `custodes-*` crates, `import custodes_cert`,
+`CUSTODES_ROOT`), and `custodes` still works as a command alias. Brand notes: [`docs/brand/BRAND.md`](docs/brand/BRAND.md).
+
+A verification stack and SOP for proof-carrying scientific computation.
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
@@ -16,17 +21,17 @@ python3 custodes/run_gates.py      # G8 first, then each target's declared gates
 ## Install
 
 ```
-pip install custodes            # the `custodes` command + the custodes_cert Python package
-pip install "custodes[fast]"    # also python-flint, for faster exact linear algebra
+pip install custodiet-scientiam            # the `custodiet` command + the custodes_cert Python package
+pip install "custodiet-scientiam[fast]"    # also python-flint, for faster exact linear algebra
 ```
 
 Wheels are prebuilt for Linux (x86_64, aarch64), macOS (Apple silicon, Intel) and Windows (x64), so no
 Rust compiler is needed. Before the first PyPI release, or for an unreleased commit, build from source
-(needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodes"`. Rust users can
-instead run `cargo install --git https://github.com/JewJitsu11B/custodes custodes-cli`.
+(needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
+instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 
-A pip install covers `custodes cert validate` and `custodes cert recheck`, which need nothing else.
-Kernel checks (`custodes cert check`, `custodes gate ...`, `python -m custodes_cert.run`) also need a
+A pip install covers `custodiet cert validate` and `custodiet cert recheck`, which need nothing else.
+Kernel checks (`custodiet cert check`, `custodiet gate ...`, `python -m custodes_cert.run`) also need a
 clone of this repository with its Lean project built (`cd lean && lake exe cache get && lake build`,
 via [elan](https://github.com/leanprover/elan)); point at it with `--root DIR` or `CUSTODES_ROOT`, or
 run from inside it. Releases: [`.github/workflows/pypi.yml`](.github/workflows/pypi.yml).
@@ -46,7 +51,7 @@ git push <new-remote> custodes-main:main
 
 Nothing in this folder may reference a path outside it. Targets are described in `targets/*.toml`.
 
-The standalone mirror is [JewJitsu11B/custodes](https://github.com/JewJitsu11B/custodes). Liorhybrid is
+The standalone mirror is [JewJitsu11B/custodiet-scientiam](https://github.com/JewJitsu11B/custodiet-scientiam). Liorhybrid is
 the source of truth: a GitHub Action (`.github/workflows/custodes-mirror.yml` in Liorhybrid) pushes
 `git subtree split --prefix=custodes` to the mirror's `main` on every change, fast-forward only. Make
 changes in Liorhybrid, not in the mirror; a commit made directly in the mirror stops the sync.

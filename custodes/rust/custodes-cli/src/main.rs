@@ -1,5 +1,5 @@
-//! `custodes` command line. Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
-//! 0 must block a release. `--json` prints one JSON object per command for CI logs.
+// `custodes` command line. Exit codes everywhere: 0 accept/pass, 1 reject, 2 error. Anything but
+// 0 must block a release. `--json` prints one JSON object per command for CI logs.
 use custodes_cert::Certificate;
 use custodes_check::{leansrc, Candidate, Checker, ExactRecheck, LeanKernel, Recheck, RecheckOutcome};
 use serde_json::json;
@@ -88,7 +88,7 @@ fn root(o: &Opts) -> Result<PathBuf, String> {
             }
         }
         if !d.pop() {
-            return Err("no custodes checkout found; pass --root or set CUSTODES_ROOT".into());
+            return Err("no Custodiet Scientiam checkout found; pass --root or set CUSTODES_ROOT".into());
         }
     }
 }

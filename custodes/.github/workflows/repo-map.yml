@@ -1,6 +1,6 @@
 # Fails a push or pull request whose REPO_MAP.md does not match the tracked files. Fix it by
 # committing with the pre-commit hook enabled (git config core.hooksPath .githooks), or by running
-#   python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: custodes"
+#   python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam"
 name: repo map
 
 on:
@@ -16,4 +16,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: custodes" --check
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" --check

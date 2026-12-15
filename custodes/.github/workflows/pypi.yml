@@ -1,11 +1,11 @@
-# Build the `custodes` pip package (Rust CLI + custodes_cert) for Linux, macOS and Windows, smoke-test
+# Build the `custodiet-scientiam` pip package (Rust CLI `custodiet` + custodes_cert) for Linux, macOS and Windows, smoke-test
 # every wheel, and publish to PyPI on a release tag.
 #
-# This file is live in the standalone mirror (JewJitsu11B/custodes), where custodes/ is the repo root.
+# This file is live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where custodes/ is the repo root.
 # In Liorhybrid it sits under custodes/.github and GitHub does not run it.
 #
 # Publishing uses PyPI trusted publishing: no token is stored anywhere. One-time setup on pypi.org:
-# add a "pending publisher" for project `custodes`, owner JewJitsu11B, repo custodes, workflow
+# add a "pending publisher" for project `custodiet-scientiam`, owner JewJitsu11B, repo custodiet-scientiam, workflow
 # pypi.yml, environment pypi. Until then the publish job fails closed and nothing is uploaded.
 #
 # Manual runs (workflow_dispatch) build and test only; they never publish.
@@ -14,7 +14,7 @@ name: pypi
 
 on:
   push:
-    tags: ["custodes-v*", "v*"]
+    tags: ["v*"]
   pull_request:
     paths: ["pyproject.toml", "rust/**", "python/custodes_cert/**", "LICENSE.md", ".github/workflows/pypi.yml"]
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
-          t="${GITHUB_REF_NAME#custodes-}"; t="${t#v}"
+          t="${GITHUB_REF_NAME#v}"
           echo "cargo=$v tag=$t"
           [ "$v" = "$t" ] || { echo "tag $GITHUB_REF_NAME does not match Cargo version $v"; exit 1; }
 
@@ -66,12 +66,13 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/v"
           if [ -x "$RUNNER_TEMP/v/Scripts/python.exe" ]; then B="$RUNNER_TEMP/v/Scripts"; else B="$RUNNER_TEMP/v/bin"; fi
-          "$B/python" -m pip install --no-index --find-links dist custodes
+          "$B/python" -m pip install --no-index --find-links dist custodiet-scientiam
           ex="$PWD/python/examples/unitary.json"
           cd "$RUNNER_TEMP"
+          "$B/custodiet" --help > /dev/null
           "$B/custodes" --help > /dev/null
-          "$B/custodes" cert validate "$ex"
-          "$B/custodes" cert recheck "$ex"
+          "$B/custodiet" cert validate "$ex"
+          "$B/custodiet" cert recheck "$ex"
           "$B/python" -c "import custodes_cert, custodes_cert.run; print('custodes_cert', custodes_cert.SCHEMA)"
       - uses: actions/upload-artifact@v4
         with:

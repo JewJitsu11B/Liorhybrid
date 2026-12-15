@@ -10,7 +10,7 @@ Three related things live here:
 1. **LIoRHybrid**, an experimental AI design built from physics ideas.
 2. **Formal papers** (in `docs/` and `canonicalization/`) where the math behind it is checked by
    computer.
-3. **Custodes** (in `custodes/`), a system for checking the checkers. It has its own simple
+3. **Custodiet Scientiam** (in `custodes/`), a system for checking the checkers. It has its own simple
    explainer: `custodes/ELI15.md`.
 
 ## The AI idea, in plain words
