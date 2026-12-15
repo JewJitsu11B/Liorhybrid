@@ -33,3 +33,8 @@ import Custodes.Algebra.NonAbelianSphere
 import Custodes.Finite.Monoid
 import Custodes.Witnesses
 import Custodes.Topology.OpenStar
+import Custodes.Matrix.CohomZ
+import Custodes.Matrix.CohomZList
+import Custodes.Topology.CP2
+import Custodes.Algebra.Hurwitz
+import Custodes.Inference.KanBounds
