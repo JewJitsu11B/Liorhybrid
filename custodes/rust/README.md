@@ -7,7 +7,7 @@ object per command.
 
 ## Install
 
-Prebuilt binaries (Linux, macOS, Windows) are attached to GitHub releases tagged `v*` (e.g. `v0.1.0`), and
+Prebuilt binaries (Linux, Windows) are attached to GitHub releases tagged `v*` (e.g. `v0.1.0`), and
 `pip install custodiet-scientiam` installs the same binary from a prebuilt wheel (no Rust compiler needed).
 From source:
 

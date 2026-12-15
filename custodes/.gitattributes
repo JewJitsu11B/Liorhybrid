@@ -1,0 +1,5 @@
+# Check out text files with LF on every platform. On Windows, git's default CRLF conversion breaks
+# the Lean-source reader and changes the bytes that certificates hash.
+* text=auto eol=lf
+*.pdf binary
+*.png binary

@@ -40,13 +40,11 @@ jobs:
   wheels:
     needs: preflight
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest,  target: x86_64,                 manylinux: "2_28", test: true }
           - { os: ubuntu-latest,  target: aarch64,                manylinux: "2_28", test: false }
-          - { os: macos-14,       target: aarch64-apple-darwin,   manylinux: "",     test: true }
-          - { os: macos-14,       target: x86_64-apple-darwin,    manylinux: "",     test: false }
           - { os: windows-latest, target: x86_64-pc-windows-msvc, manylinux: "",     test: true }
     runs-on: ${{ matrix.os }}
     steps:

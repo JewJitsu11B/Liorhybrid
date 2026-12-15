@@ -38,8 +38,8 @@ pip install custodiet-scientiam            # the `custodiet` command + the custo
 pip install "custodiet-scientiam[fast]"    # also python-flint, for faster exact linear algebra
 ```
 
-Wheels are prebuilt for Linux (x86_64, aarch64), macOS (Apple silicon, Intel) and Windows (x64), so no
-Rust compiler is needed. Before the first PyPI release, or for an unreleased commit, build from source
+Wheels are prebuilt for Linux (x86_64, aarch64) and Windows (x64), so no Rust compiler is needed.
+macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain. Before the first PyPI release, or for an unreleased commit, build from source
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
 instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 
