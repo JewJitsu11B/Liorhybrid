@@ -15,6 +15,7 @@ import ctypes.util
 import datetime as dt
 import os
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -220,8 +221,30 @@ def root_dir(tmp_path: Path) -> Path:
     return tmp_path
 
 
+_DISPLAY_PROBE_S = 20.0
+_display_answered: bool | None = None
+
+
+def _probe_display() -> None:
+    """Open and close a Tk window in a child process first. A display that refuses the connection raises
+    TclError in tk.Tk() below and the test skips, as before. A display that accepts the connection and then
+    never answers would block tk.Tk() in this process forever; the child is killed after 20 s instead and the
+    test FAILS (never skips): the window was not tested. Probed once per session."""
+    global _display_answered
+    if _display_answered is None:
+        code = "import tkinter\nr = tkinter.Tk()\nr.update()\nr.destroy()\n"
+        try:
+            subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=_DISPLAY_PROBE_S, check=False)
+            _display_answered = True
+        except subprocess.TimeoutExpired:
+            _display_answered = False
+    if not _display_answered:
+        pytest.fail(f"display did not answer within {_DISPLAY_PROBE_S:.0f} s", pytrace=False)
+
+
 @pytest.fixture
 def guard() -> Iterator[tuple[tk.Tk, GuardedTk]]:
+    _probe_display()
     try:
         master = tk.Tk()
     except tk.TclError as e:

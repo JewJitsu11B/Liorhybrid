@@ -2,9 +2,12 @@
 """Run custodes: first G0 (the gates are tested against planted violations), then every gate on
 each target and on every target it delegates to, then G8 on every tool run certificate in the report
 directory. Exit 0 only if every declared gate PASSes; gates a target does not declare are reported as
-SKIP, and G8 is a SKIP row (never PASS) when the report directory holds no certificate.
+SKIP, and G8 is a SKIP row (never PASS) when the report directory holds no certificate. A target that
+declares no gate, or a gate id that does not exist, is a REJECT row; a run in which no gate other than G0
+passed is refused. A G8 run that passed only with waivers is a WAIVED row, never PASS.
 
-Usage: python3 custodes/run_gates.py [--report-dir DIR] [targets...]
+Usage: python3 custodes/run_gates.py [--report-dir DIR] [--no-waivers] [targets...]
+  --no-waivers  passed to G8: a waived violation fails
   --report-dir  a `custodiet run` report directory (default custodiet-report/ in the checkout); G8 runs on
                 each DIR/toolcerts/*.toolcert.json"""
 from __future__ import annotations
@@ -36,6 +39,8 @@ def run(label: str, cmd: list[str]) -> tuple[str, int, float, str]:
     out = r.stdout + r.stderr
     print(out, end="" if out.endswith("\n") else "\n")
     verdict = {0: "PASS", 1: "REJECT"}.get(r.returncode, "ERROR")
+    if verdict == "PASS" and "\nWAIVERS G8:" in "\n" + r.stdout:
+        verdict = "WAIVED"   # g8_scope.py exits 0 with waivers; the status must not be lost
     return label, r.returncode, time.time() - t0, verdict
 
 
@@ -54,13 +59,14 @@ def with_delegates(ts: list[str]) -> list[str]:
     return out
 
 
-def g8_rows(report_dir: Path) -> list[tuple[str, int, float, str]]:
+def g8_rows(report_dir: Path, no_waivers: bool = False) -> list[tuple[str, int, float, str]]:
     """G8 on each tool run certificate of a runner report directory; one SKIP row when there is none."""
     certs = sorted((report_dir / "toolcerts").glob("*.toolcert.json"))
     if not certs:
         return [(f"G8 (no toolcerts in {report_dir.name})", 0, 0.0, "SKIP")]
     return [run(f"G8 on {c.name.removesuffix('.toolcert.json')}",
-                [sys.executable, str(HERE / "gates" / "g8_scope.py"), "--cert", str(c), "--root", str(HERE)])
+                [sys.executable, str(HERE / "gates" / "g8_scope.py"), "--cert", str(c), "--root", str(HERE),
+                 *(["--no-waivers"] if no_waivers else [])])
             for c in certs]
 
 
@@ -74,6 +80,8 @@ def main() -> int:
             return 2
         report_dir = Path(args[i + 1]).resolve()
         del args[i:i + 2]
+    no_waivers = "--no-waivers" in args
+    args = [x for x in args if x != "--no-waivers"]
     targets = with_delegates(args or [str(HERE / "targets" / "liorhybrid.toml"),
                                               str(HERE / "targets" / "custodes.toml")])
     print(RENUMBER_NOTE)
@@ -81,20 +89,36 @@ def main() -> int:
     for t in targets:
         # a target declares the gates that apply to it; the rest are SKIP, which is not PASS
         declared = load_toml(Path(t)).get("gates", [g for g, _ in GATES])
+        unknown = [g for g in declared if g not in {gid for gid, _ in GATES}]
+        if unknown or not declared:
+            why = f"unknown gate id(s) {unknown}" if unknown else "declares no gates"
+            print(f"GATE CONFIG REJECT {Path(t).stem}: {why}")
+            rows.append((f"config of {Path(t).stem}", 1, 0.0, "REJECT"))
         for gid, script in GATES:
             if gid not in declared:
                 rows.append((f"{gid} on {Path(t).stem}", 0, 0.0, "SKIP"))
                 continue
             rows.append(run(f"{gid} on {Path(t).stem}", [sys.executable, str(HERE / "gates" / script), "--target", t]))
-    rows += g8_rows(report_dir)
+    rows += g8_rows(report_dir, no_waivers)
     print("\n=== custodes summary ===")
     for label, _code, secs, verdict in rows:
         print(f"{verdict:7} {label:28} {secs:7.1f}s")
     ok = all(code == 0 for _, code, _, _ in rows)
+    checked = any(v in ("PASS", "WAIVED") for *_, v in rows[1:])
+    if ok and not checked:
+        print("CUSTODES REJECT: no gate other than G0 ran; nothing was checked")
+        return 1
     skipped = sum(v == "SKIP" for *_, v in rows)
+    waived = sum(v == "WAIVED" for *_, v in rows)
     g8_note = "; G8 NOT RUN: no tool run certificates (SKIP, not PASS)" if rows[-1][3] == "SKIP" else ""
-    print(f"ALL DECLARED GATES PASS ({skipped} skipped: not declared by their target, or no certificates)"
-          f"{g8_note}" if ok else "CUSTODES REJECT")
+    if not ok:
+        print("CUSTODES REJECT")
+    elif waived:
+        print(f"PASSED WITH WAIVERS: {waived} G8 row(s) passed only because violations were waived "
+              f"(not a pass; --no-waivers refuses them); {skipped} skipped{g8_note}")
+    else:
+        print(f"ALL DECLARED GATES PASS ({skipped} skipped: not declared by their target, or no certificates)"
+              f"{g8_note}")
     return 0 if ok else 1
 
 

@@ -38,11 +38,15 @@ class RunConfig:       # custodiet.toml, table [run], version = 1
     target: str = "targets/custodes.toml"
 
 class Event(TypedDict, total=False):
-    kind: Literal["start", "line", "end", "g8", "done"]
+    kind: Literal["start", "line", "end", "g8", "build", "done"]
     step: str
     status: Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
     text: str
     elapsed_s: float
+# "build" (no step): before any step runs, the runner builds the outputs that the selected steps declare in
+# their `builds` key in steps.toml, once each: "lean" (`lake build` in lean/) and "cli" (`cargo build --locked
+# --release -p custodes-cli` in rust/). An unknown name is a config error. If a build fails, no step runs and
+# every runnable step is ERROR with the reason.
 
 @dataclass
 class StepOutcome:
@@ -72,6 +76,9 @@ Rules:
   G8 on it (`--no-waivers` when set). A G8 failure fails that step; waivers show as WAIVED.
 - `on_event` may be called from worker threads; the GUI must only enqueue in it.
 - Exit codes: 0 all passed, 1 a step failed, 2 setup or config error, 3 passed but something was skipped.
+- `--release` (command line only): the run refuses to start (exit 2) unless every gate g0 to g8 is selected,
+  and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
+  SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass.
 - A run without G0 says in the report that the gates themselves were not tested.
 - Reports: `report.md` and `report.json` (schema `custodes.runreport/1`) in `report_dir`, waivers listed at the
   top next to the bottom line, strict or default typing mode stated.

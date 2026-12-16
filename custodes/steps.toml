@@ -20,6 +20,9 @@
 #   run_first   optional bool: executed before every other selected step whatever the list order
 #   exclusive   optional bool: runs alone, after every other step (g8 still last)
 #   timeout_s   optional int: this step's own time limit in seconds (default: the run's timeout_s)
+#   builds      optional list of build outputs the step reads: "lean" (the Lean library, `lake build`) and
+#               "cli" (rust/target/release/custodiet). The runner builds them once before any step runs, so no
+#               step reads a build output while another rewrites it; a failed build runs no step.
 #               (G0 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
 #               this file's order, so keep gates in number order G0..G8
 # [tool.<id>]: pin (exact version), version_cmd (argv), setup (how to install); every tool step needs a pin,
@@ -69,6 +72,7 @@ needs = ["python", "lean"]
 est_s = 120
 fixtures = "gates/fixtures/g2"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g3"
@@ -80,6 +84,7 @@ needs = ["python", "lean"]
 est_s = 2600
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g4"
@@ -91,6 +96,7 @@ needs = ["python", "lean"]
 est_s = 60
 fixtures = "gates/fixtures/g4"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g5"
@@ -102,6 +108,7 @@ needs = ["python"]
 est_s = 60
 fixtures = "gates/fixtures/g5"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g6"
@@ -142,9 +149,10 @@ group = "Self-tests"
 title = "Self-test"
 description = "Known-correct and corrupted certificates through every layer; reports anything that got through."
 command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
-needs = ["python"]   # tests the custodiet built from this checkout (cd rust && cargo build --release)
+needs = ["python"]   # tests the custodiet built from this checkout (the runner builds it first: builds)
 est_s = 120
 interpreter = "venv"
+builds = ["lean", "cli"]
 
 [[step]]
 id = "selftest_advanced"
@@ -157,6 +165,7 @@ timeout_s = 10800   # measured alone: about 50 min of gates on custodes plus the
 needs = ["python", "lean"]
 est_s = 3000
 interpreter = "venv"
+builds = ["lean", "cli"]
 
 # ---- Wave 1 tools (docs/plans/ALL_GREEN_PLAN.md) ----
 
