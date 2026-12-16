@@ -1,9 +1,13 @@
-# Plan: a certificate API for AI agents (rev. 1, 2026-12-16)
+# Plan: a certificate API for AI agents (rev. 2, 2026-12-16)
 
 Requested by Sam, 2026-12-16: an interface through which an AI agent writing a paper or code can reach the
 certificate library, so that it builds on what is already certified and catches its own errors early instead
 of at the release gates. Nothing here is implemented. Status labels as in the other plans: everything below is
 **future work** until a phase is merged and its checks have run.
+
+Rev. 2 (Sam, 2026-12-16): decisions recorded in section 6. The index covers Mathlib and Physlib (PhysLean) as
+well as the project's own library, and an outside lemma is never trusted: it is certified on first use and the
+certificate kept (section 2d), so the library grows with use.
 
 ## 0. The problem, measured against how agents work today
 
@@ -81,7 +85,34 @@ case fails if the twin and the kernel ever disagree on a verdict.
 | `lint(paper)` | for a `.tex` or `.md` draft: every `\lean` tag resolved (G4's resolver), unknown tags, fingerprint drift against the registry, tags without a satisfiability witness, and the self-test and corpus numbers the draft states compared with `tools/doc_stats.py`'s current values; a pre-flight of G4 in seconds, not a replacement |
 | `propose(tags)` | a registry diff file for new or changed statements, for a person to review and apply |
 
-### 2d. Compose (after the composition rules exist)
+### 2d. The lemma certificate library: Mathlib and Physlib certified on use
+
+Mathlib and Physlib are already built for the self-test (Custodes requires Mathlib; the Physlib cross-check
+in `physcheck/` requires Physlib), so the API indexes them with the project's library. Indexed is not trusted.
+Zero trust applies to them as to everything else: the concern is not the libraries' authors but the
+transmission (what was fetched, built and cached on this machine), and zero trust makes no exception for
+reputation.
+
+- **Index (cheap, all of it).** Names, types and modules of every declaration in the built environment, from a
+  `lean --run` metaprogram over the imported modules (the G2 and G4 metaprograms are the model). Each entry is
+  labelled `indexed`: found, not checked.
+- **Certify on first use (one and done).** When an agent cites or builds on an outside lemma, the API replays
+  its full dependency closure in both kernels (G3's machinery: the reference kernel in a fresh process and
+  nanoda), records its statement fingerprint, the `#print axioms` result and the pins it was checked under
+  (Lean toolchain, the Mathlib or Physlib commit from `lake-manifest.json`, the hash of the exported closure),
+  and stores a lemma certificate signed with the battery key. The entry's label becomes `kernel+replay`.
+- **Reuse.** Later uses read the certificate instead of replaying, as long as every pin and hash in its key
+  still matches; a changed byte anywhere in the closure, a moved manifest commit or a new toolchain voids it and
+  the next use certifies again. Reuse is shown as `REUSED`, with the key.
+- **Growth.** The library is the set of lemmas actually used, each certified once: it grows as papers and code
+  reach for new lemmas, and the cost of checking a lemma is paid at most once per pin set.
+- **Planted faults.** A lemma certificate reused after its closure changed; one whose export was altered after
+  elaboration (the v0.1.8 attack A01, here applied to an outside library); a certificate signed with an unknown
+  key; an `indexed` entry presented as `kernel+replay`.
+
+Open point for Sam (section 6, item 5): how release runs treat these certificates.
+
+### 2e. Compose (after the composition rules exist)
 
 `compose(inputs, step)`: a later certificate that consumes earlier ones by fingerprint, enforcing the four
 rules of the composition plan (`V0.2_PLAN.md`): scope never widens, assumptions accumulate, trust is the weakest
@@ -120,16 +151,30 @@ general speed-up.
    mechanism 3 lands.
 3. **Authoring aids (M, 2 to 3 days).** `cite`, `lint`, `propose`, `produce` for F1 and F2, `decls`; the
    diagnostic twins for the F1 and F2 checkers first.
+3b. **Lemma certificate library (M, 2 to 3 days).** The index of the project's library, Mathlib and Physlib;
+   certify on first use through G3's replay; signed lemma certificates and their reuse key; the planted faults of
+   section 2d.
 4. **Measurement (S, 1 day plus runs).** The task set of section 4, before and after.
 5. **Composition (after the V0.2 composition decision).** `compose` and the dependency report.
 
-## 6. Decisions for Sam
+## 6. Decisions (Sam, 2026-12-16)
 
-1. **Placement.** Proposal: phases 1 and 2 after the v0.1.8 hardening (they need its sandbox and receipts) and
-   alongside v0.2 track C, since paper intake for the public alpha needs the same claim-to-registry matching
-   that `lint` does; phase 3 with the public alpha; phase 5 after composition.
-2. **Front end first.** Proposal: CLI and MCP together (the MCP server is a thin wrapper); or CLI only first.
-3. **Index scope.** Registry and corpus only (every entry fingerprinted and reviewed), or also every
-   declaration of the compiled library (`decls`; more useful for code, but unreviewed statements, labelled so).
-4. **Local only.** Proposal: the API runs against a local checkout and never as a hosted service; a hosted
-   kernel-check service would be a new attack surface and is out of scope for v0.2.
+1. **Placement: a point release right after v0.1.8 (its sandbox and receipts are prerequisites).** Named
+   v0.1.8.1 or v0.1.9.1 in Sam's words; the version string is open (item 6).
+2. **Front ends: CLI and MCP together.** The MCP server is a thin wrapper over the same core.
+3. **Index scope: the project's library, Mathlib and Physlib**, every declaration indexed, each outside lemma
+   certified on first use and kept (section 2d). The framework does not trust Mathlib or Physlib; it checks them.
+4. **Local only for now.** The users are individuals; a server can come later and would be planned then.
+
+## 7. Open for Sam
+
+5. **Release runs and lemma certificates.** The v0.1.8 speed track says reused verdicts never count in a release
+   run, and G3 already replays every closure in a release (about 31 minutes on 16 December 2026). Options:
+   (a) keep that rule: lemma certificates save time while writing and in ordinary batteries, a release replays
+   everything; (b) a release may reuse lemma certificates signed with the release key under identical pins,
+   which saves the replay but makes the release depend on the key and on the reuse key's completeness;
+   (c) a release replays only lemmas whose certificates are older than a set age or were signed by the battery
+   key. Proposal: (a) until the attack catalogue covers reuse, then reconsider (b).
+6. **The version string.** Cargo accepts only three-part versions and the Python package takes its version from
+   the Rust workspace (maturin), so `0.1.8.1` cannot be built as is, and PyPI refuses the `+1` local form.
+   Options in the report of 2026-12-16; to be recorded here once chosen.
