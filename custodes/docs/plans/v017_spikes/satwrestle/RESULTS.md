@@ -2,7 +2,7 @@
 
 Question: which SAT tooling should produce the unsatisfiability proofs for the Arrow certificates, judged by
 what the owned Lean RUP checker (`../Rup.lean`) has to digest. Outcome: the decisive winner is the DRAT route
-through drat-trim, 10 to 30% smaller than CaDiCaL's own LRAT on every instance. CaDiCaL and Kissat feeding
+through drat-trim, 10 to 33% smaller than CaDiCaL's own LRAT on every instance. CaDiCaL and Kissat feeding
 drat-trim are a dead heat (identical cores; under 0.1% apart, in both directions), so the solver choice stays
 with the owner's pick: CaDiCaL 3.1.1 plus drat-trim, pinned in `tools/sat/pins.toml`.
 
