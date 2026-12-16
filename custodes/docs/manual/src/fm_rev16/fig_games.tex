@@ -1,0 +1,32 @@
+% Rev. 13 figure: best-response correspondences for two textbook games in the F2 example list
+% (V0.1.6_PLAN.md). p = P(row plays its first strategy), q = P(column plays its first strategy).
+% Matching pennies: row wants to match (+1/-1), column to mismatch; unique equilibrium (1/2, 1/2).
+% Battle of the sexes: payoffs (2,1) and (1,2) on the diagonal, 0 off it; equilibria (0,0), (1,1), (2/3,1/3):
+% row is indifferent when 2q = 1 - q (q = 1/3), column when p = 2(1 - p) (p = 2/3).
+\begin{tikzpicture}[x=3.0cm,y=3.0cm,font=\scriptsize]
+\begin{scope}
+  \draw (0,0) rectangle (1,1);
+  \node[below] at (0.5,-0.08) {$q$ (column plays Heads)};
+  \node[rotate=90,above] at (-0.08,0.5) {$p$ (row plays Heads)};
+  \foreach \t in {0,0.5,1} {\node[below] at (\t,0) {\t}; \node[left] at (0,\t) {\t};}
+  \draw[blue!70!black,line width=1.6pt] (0,0) -- (0.5,0) -- (0.5,1) -- (1,1);
+  \draw[red!70!black,line width=1.6pt,dashed] (1,0) -- (1,0.5) -- (0,0.5) -- (0,1);
+  \fill[black] (0.5,0.5) circle (2.4pt) node[above right=3pt,fill=white,inner sep=1pt] {$p=q=\tfrac12$};
+  \node[font=\small\bfseries,align=center] at (0.5,1.16) {(a) matching pennies\\no pure equilibrium};
+\end{scope}
+\begin{scope}[xshift=5.0cm]
+  \draw (0,0) rectangle (1,1);
+  \node[below] at (0.5,-0.08) {$q$ (column plays Opera)};
+  \node[rotate=90,above] at (-0.08,0.5) {$p$ (row plays Opera)};
+  \foreach \t/\l in {0/0,0.3333/{\tfrac13},1/1} \node[below] at (\t,0) {$\l$};
+  \foreach \t/\l in {0/0,0.6667/{\tfrac23},1/1} \node[left] at (0,\t) {$\l$};
+  \draw[blue!70!black,line width=1.6pt] (0,0) -- (0.3333,0) -- (0.3333,1) -- (1,1);
+  \draw[red!70!black,line width=1.6pt,dashed] (0,0) -- (0,0.6667) -- (1,0.6667) -- (1,1);
+  \foreach \pt in {(0,0),(1,1),(0.3333,0.6667)} \fill[black] \pt circle (2.4pt);
+  \node[above right=3pt,fill=white,inner sep=1pt] at (0.3333,0.6667) {$p=\tfrac23,\ q=\tfrac13$};
+  \node[font=\small\bfseries,align=center] at (0.5,1.16) {(b) battle of the sexes\\three equilibria};
+\end{scope}
+\node[anchor=west,font=\scriptsize] at (2.85,0.62) {\textcolor{blue!70!black}{\rule[2pt]{14pt}{1.6pt}} row's best response};
+\node[anchor=west,font=\scriptsize] at (2.85,0.45) {\textcolor{red!70!black}{\rule[2pt]{14pt}{1.6pt}} column's best response};
+\node[anchor=west,font=\scriptsize] at (2.85,0.28) {$\bullet$ equilibrium = crossing};
+\end{tikzpicture}

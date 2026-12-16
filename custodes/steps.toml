@@ -293,7 +293,7 @@ needs = ["python", "mypy"]
 est_s = 60
 interpreter = "venv"
 strict = true
-scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
+scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py", "run_gates.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
 
 [[step]]
 id = "pyright"
@@ -305,7 +305,7 @@ needs = ["python", "pyright"]
 est_s = 90
 interpreter = "node"
 strict = true
-scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
+scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py", "run_gates.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
 
 
 [tool.cadabra]

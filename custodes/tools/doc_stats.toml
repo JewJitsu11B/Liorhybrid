@@ -1,8 +1,12 @@
 # Passages of the documents that state self-test statistics, kept current by tools/doc_stats.py.
 # pattern: a regex that must match exactly once (\s+ where the text may wrap); template: the text the
 # passage must read, filled from the last self-test run ({bundled}, {corrupted}, {total}, {should_accept},
-# {should_refuse}, {still_true}, {bundled_core}, {bundled_lp}, {bundled_games}, {seconds10}).
+# {should_refuse}, {still_true}, {bundled_core}, {bundled_lp}, {bundled_games}, {seconds10}; LaTeX spellings
+# {should_refuse_tex}, {corrupted_tex} with {,} separators; the run's date {date_short} "16 Dec", {date_med}
+# "16 Dec 2026", {date_long} "16 December 2026"). Literal braces in a template are doubled: {{ }}.
 # guard: a count that may only grow; the pattern's group `n` holds the document's current value.
+# dated: the passage states the date or the duration of a measurement; it is rewritten only when a count in the
+# same file is, so rerunning the battery on a later day, or on a busier machine, with the same counts changes nothing.
 
 [[entry]]
 id = "readme_pool"
@@ -16,12 +20,14 @@ id = "readme_time"
 file = "README.md"
 pattern = 'About\s+\d+\s+seconds\s+later'
 template = "About {seconds10} seconds later"
+dated = true
 
 [[entry]]
 id = "selftest_intro_time"
 file = "docs/SELFTEST.md"
 pattern = 'It\s+takes\s+about\s+\d+\s+seconds'
 template = "It takes about {seconds10} seconds"
+dated = true
 
 [[entry]]
 id = "selftest_sheets"
@@ -67,8 +73,153 @@ file = "docs/SELFTEST.md"
 pattern = 'runs\s+(?P<n>[\d,]+)\s+certificates\s+through\s+all\s+three\s+layers\s+in\s+about\s+\d+\s+seconds\s+with\s+12\s+jobs:\s+0\s+of\s+[\d,]+\s+wrong\s+certificates\s+through,\s+0\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
 template = "runs {total} certificates through all three layers in about {seconds10} seconds with 12 jobs: 0 of {should_refuse} wrong certificates through, 0 false alarms on {should_accept} correct ones"
 guard = "total"
+dated = true
 
 [[pdf]]
 source = "docs/SELFTEST.md"
 out = "docs/SELFTEST.pdf"
 title = "The Custodiet Scientiam self-test"
+
+# ---- the field manual (LaTeX source; a change rebuilds its PDF and Markdown edition through [[paper]] fm)
+# Not listed on purpose: the record of a named battery run in sec_checks.tex, which is history, not a current count.
+[[entry]]
+id = "fm_new_in_rev"
+file = "docs/manual/src/fm_rev16/fm_rev16.tex"
+pattern = 'F2\s+is\s+finished\s+and\s+merged\s+into\s+the\s+main\s+branch:\s+(?P<n>[\d,]+)\s+bundled\s+certificates,\s+and\s+the\s+full\s+check\s+let\s+0\s+of\s+[\d,]+\s+corrupted\s+certificates\s+through\s+with\s+0\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
+template = 'F2 is finished and merged into the main branch: {bundled} bundled certificates, and the full check let 0 of {should_refuse} corrupted certificates through with 0 false alarms on {should_accept} correct ones'
+guard = "bundled"
+
+[[entry]]
+id = "fm_bundle_total"
+file = "docs/manual/src/fm_rev16/fm_rev16.tex"
+pattern = 'are\s+bundled\s+with\s+the\s+self-test\s+\((?P<n>[\d,]+)\s+in\s+all\)'
+template = 'are bundled with the self-test ({bundled} in all)'
+guard = "bundled"
+
+[[entry]]
+id = "fm_still_true"
+file = "docs/manual/src/fm_rev16/fm_rev16.tex"
+pattern = 'the\s+kernel\s+accepts\s+[\d,]+\s+corrupted\s+copies\s+that\s+still\s+state\s+a\s+true\s+claim\s+\(of\s+the\s+[\d,]+\s+that\s+must\s+be\s+accepted,\s+[\d,]+\s+are\s+the\s+originals\)'
+template = 'the kernel accepts {still_true} corrupted copies that still state a true claim (of the {should_accept} that must be accepted, {bundled} are the originals)'
+
+# ---- the novelty review (LaTeX source; [[paper]] novelty). Poster figures use TikZ spelling, 1{,}816.
+[[entry]]
+id = "nv_cover_bundled"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '\\textbf\{(?P<n>[\d,]+)\s+bundled\s+certificates:\}\s+exact\s+linear\s+algebra'
+template = '\textbf{{{bundled} bundled certificates:}} exact linear algebra'
+guard = "bundled"
+
+[[entry]]
+id = "nv_cover_result"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '\\textbf\{Result,\s+\d+\s+\w+:\}\s+0\s+of\s+[\d,]+\s+wrong\s+certificates\s+through;\s+0\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
+template = '\textbf{{Result, {date_short}:}} 0 of {should_refuse} wrong certificates through; 0 false alarms on {should_accept} correct ones'
+dated = true
+
+[[entry]]
+id = "nv_cover_ribbon"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '3/\{0\\,/\\,(?P<n>[\d{},]+)\}/forgeries\s+through'
+template = '3/{{0\,/\,{should_refuse_tex}}}/forgeries through'
+guard = "should_refuse"
+
+[[entry]]
+id = "nv_title_strip"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '3/\{0\\,/\\,(?P<n>[\d{},]+)\}/wrong\s+certificates\s+through\s+\(self-test\)'
+template = '3/{{0\,/\,{should_refuse_tex}}}/wrong certificates through (self-test)'
+guard = "should_refuse"
+
+[[entry]]
+id = "nv_headline_date"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '\\sub\{The\s+headline\s+numbers,\s+\d+\s+\w+\s+\d{4}\}'
+template = '\sub{{The headline numbers, {date_med}}}'
+dated = true
+
+[[entry]]
+id = "nv_headline"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '\\textbf\{0\s+of\s+(?P<n>[\d,]+)\}\s+&\s+corrupted\s+certificates\s+let\s+through\s+by\s+the\s+full\s+self-test;\s+\\textbf\{0\}\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
+template = '\textbf{{0 of {should_refuse}}} & corrupted certificates let through by the full self-test; \textbf{{0}} false alarms on {should_accept} correct ones'
+guard = "should_refuse"
+
+[[entry]]
+id = "nv_ledger"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '\\textbf\{0\s+/\s+[\d{},]+\}\s+through\s+&\s+The\s+self-test:\s+[\d,]+\s+corrupted\s+copies\s+of\s+(?P<n>[\d,]+)\s+bundled\s+certificates,\s+none\s+accepted\s+wrongly;\s+[\d,]+\s+correct\s+ones,\s+no\s+false\s+alarm\.\s+[\d,]+\s+corrupted\s+copies\s+still\s+state\s+a\s+true\s+claim\s+and\s+count\s+among\s+the\s+[\d,]+\s+that\s+must\s+be\s+accepted'
+template = '\textbf{{0 / {should_refuse_tex}}} through & The self-test: {should_refuse} corrupted copies of {bundled} bundled certificates, none accepted wrongly; {should_accept} correct ones, no false alarm. {still_true} corrupted copies still state a true claim and count among the {should_accept} that must be accepted'
+guard = "bundled"
+
+[[entry]]
+id = "nv_ledger_date"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '&\s+self-test\s+log,\s+\d+\s+\w+\s+\d{4}\s+\\\\'
+template = '& self-test log, {date_med} \\'
+dated = true
+
+[[entry]]
+id = "nv_scope_bundled"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = '\\item\s+\\textbf\{(?P<n>[\d,]+)\s+bundled\s+certificates:\}\s+exact\s+rational'
+template = '\item \textbf{{{bundled} bundled certificates:}} exact rational'
+guard = "bundled"
+
+[[entry]]
+id = "nv_repro"
+file = "docs/manual/src/novelty_v0.5/novelty_review.tex"
+pattern = 'custodiet\s+selftest\s+\\hfill\s+\{\\sffamily\\color\{dusk\}\s+[\d,]+\s+forgeries,\s+[\d,]+\s+true\s+claims\}'
+template = 'custodiet selftest \hfill {{\sffamily\color{{dusk}} {should_refuse} forgeries, {should_accept} true claims}}'
+
+# Papers kept current with the self-test: their LaTeX sources live under docs/manual/src. When a stats passage
+# in a source changes, tools/tex2md.py rebuilds the PDF (in a scratch copy) and regenerates the Markdown edition.
+[[paper]]
+id = "fm"
+src = "docs/manual/src/fm_rev16"
+main = "fm_rev16.tex"
+engine = "pdflatex"
+bib = true
+pdf = "docs/manual/FM_3-21_LEAN_rev16.pdf"
+md = "docs/manual/FM_3-21_LEAN_rev16.md"
+figs = "docs/manual/md_figs"
+fig_width = "18cm"
+md_header = "<!-- Markdown edition of FM 3-21.LEAN rev. 16, generated by tools/tex2md.py from docs/manual/src/fm_rev16. The PDF is the reference edition; edit the LaTeX source, never this file. -->"
+
+[[paper]]
+id = "novelty"
+src = "docs/manual/src/novelty_v0.5"
+main = "novelty_review.tex"
+engine = "lualatex"
+pdf = "docs/manual/custodiet_novelty_review_v0.5.pdf"
+md = "docs/manual/custodiet_novelty_review_v0.5.md"
+figs = "docs/manual/md_figs"
+poster_marker = "of the case file"
+poster_dpi = 110
+glyphs = { dyes = "●", dpart = "◐", dno = "○", dunk = "?" }
+md_header = "<!-- Markdown edition of the novelty review v0.5 (case file 01), generated by tools/tex2md.py from docs/manual/src/novelty_v0.5. The poster pages are images of the PDF's pages; the PDF is the reference edition. Edit the LaTeX source, never this file. -->"
+
+# Copies in the project's top folder, kept identical to their sources (Markdown links re-pointed).
+[[mirror]]
+src = "docs/manual/FM_3-21_LEAN_rev16.pdf"
+dst = "FM_3-21_LEAN_rev16.pdf"
+
+[[mirror]]
+src = "docs/manual/FM_3-21_LEAN_rev16.md"
+dst = "FM_3-21_LEAN_rev16.md"
+
+[[mirror]]
+src = "docs/manual/custodiet_novelty_review_v0.5.pdf"
+dst = "custodiet_novelty_review_v0.5.pdf"
+
+[[mirror]]
+src = "docs/manual/custodiet_novelty_review_v0.5.md"
+dst = "custodiet_novelty_review_v0.5.md"
+
+[[mirror]]
+src = "docs/mathifesto/MATHIFESTO.pdf"
+dst = "MATHIFESTO.pdf"
+
+[[mirror]]
+src = "docs/mathifesto/MATHIFESTO.md"
+dst = "MATHIFESTO.md"
