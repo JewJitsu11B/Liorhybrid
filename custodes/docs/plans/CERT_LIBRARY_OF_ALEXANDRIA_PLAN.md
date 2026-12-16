@@ -1,4 +1,10 @@
-# Plan: a certificate API for AI agents (rev. 2, 2026-12-16)
+# Plan: the Cert Library of Alexandria, a certificate API for AI agents (rev. 3, 2026-12-16)
+
+Name (Sam, 2026-12-16): **the Cert Library of Alexandria** is the whole v0.1.10 deliverable, the API
+through which agents reach what is certified and the lemma certificates it keeps. Formerly "the certificate
+API" (`CERT_API_PLAN.md`, rev. 2). The Lean library `Custodes`, called the certificate library in the
+papers, is a different object and keeps its name. Code identifiers planned below (`custodes_cert.api`,
+`custodiet api`) are unchanged until the code exists.
 
 Requested by Sam, 2026-12-16: an interface through which an AI agent writing a paper or code can reach the
 certificate library, so that it builds on what is already certified and catches its own errors early instead
@@ -85,7 +91,7 @@ case fails if the twin and the kernel ever disagree on a verdict.
 | `lint(paper)` | for a `.tex` or `.md` draft: every `\lean` tag resolved (G4's resolver), unknown tags, fingerprint drift against the registry, tags without a satisfiability witness, and the self-test and corpus numbers the draft states compared with `tools/doc_stats.py`'s current values; a pre-flight of G4 in seconds, not a replacement |
 | `propose(tags)` | a registry diff file for new or changed statements, for a person to review and apply |
 
-### 2d. The lemma certificate library: Mathlib and Physlib certified on use
+### 2d. The Library's lemma certificates: Mathlib and Physlib certified on use
 
 Mathlib and Physlib are already built for the self-test (Custodes requires Mathlib; the Physlib cross-check
 in `physcheck/` requires Physlib), so the API indexes them with the project's library. Indexed is not trusted.
@@ -151,7 +157,7 @@ general speed-up.
    mechanism 3 lands.
 3. **Authoring aids (M, 2 to 3 days).** `cite`, `lint`, `propose`, `produce` for F1 and F2, `decls`; the
    diagnostic twins for the F1 and F2 checkers first.
-3b. **Lemma certificate library (M, 2 to 3 days).** The index of the project's library, Mathlib and Physlib;
+3b. **The Library's lemma certificates (M, 2 to 3 days).** The index of the project's library, Mathlib and Physlib;
    certify on first use through G3's replay; signed lemma certificates and their reuse key; the planted faults of
    section 2d.
 4. **Measurement (S, 1 day plus runs).** The task set of section 4, before and after.

@@ -97,7 +97,7 @@
     - `template.tex`: Title Naming the Object Studied
   - **plans/**: 27 files
     - `ALL_GREEN_PLAN.md`: All systems green: execution plan (2026-12-15)
-    - `CERT_API_PLAN.md`: Plan: a certificate API for AI agents (rev. 2, 2026-12-16)
+    - `CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md`: Plan: the Cert Library of Alexandria, a certificate API for AI agents (rev. 3, 2026-12-16)
     - `HANDOFF.md`: Handoff: picking up Custodes exactly where it stands
     - `MATHIFESTO_PLAN.md`: Plan: Odyssey Mission poster corrections and the Mathifesto
     - `PROJPLANES_PLAN.md`: Projective planes, the Hurwitz tower and what still needs more memory
