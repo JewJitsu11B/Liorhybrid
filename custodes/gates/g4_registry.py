@@ -16,6 +16,17 @@ resolve_body.lean), and the target must contain a constant named `<d>_sat` (same
 last component suffixed `_sat`) whose type is definitionally equal to sat(d) and whose axioms are
 within {propext, Classical.choice, Quot.sound}. Missing witness, wrong type or bad axioms -> FAIL;
 declarations without binders are exempt.
+
+Trusted challenge statements (v0.1.8 step 3; decision 4: the comparator is built into G4). A target
+may declare `[challenges] dir = "..."`: Lean files holding the statements only (theorems proved by
+`sorry`, plus the definitions they mention), written by the statement owner, and a lock file
+(`challenges.lock` in that folder) recording the sha256 of each challenge file and, per challenge
+theorem, a sha256 digest of its exact statement and of every definition it reaches (challenge_body.lean
+serializes them structurally). G4 elaborates the challenge files alone, in their own Lean process, and
+checks they still match the lock; then, in the solution (the target's build), every challenge name
+must be a constant with the identical statement over identical definitions, whose axioms are within
+{propext, Classical.choice, Quot.sound}. `--propose-lock` writes `challenges.lock.proposed` and never
+the lock itself: only the statement owner replaces the lock (and, from step 4, signs it).
 """
 from __future__ import annotations
 
@@ -26,6 +37,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
@@ -95,10 +107,16 @@ def split_tags(t: Target, pcfg: Table, papers: list[Path], tags: dict[str, list[
     return out
 
 
-def resolve(t: Target, tags: list[str]) -> list[Table]:
+class LeanCtx:
+    """Where and how the target's Lean environment is elaborated (built once per G4 run)."""
+    def __init__(self, cwd: Path, head: str, roots: str, hroots: str, hash_roots: list[str], own_libs: list[str],
+                 file_mode: bool) -> None:
+        self.cwd, self.head, self.roots, self.hroots = cwd, head, roots, hroots
+        self.hash_roots, self.own_libs, self.file_mode = hash_roots, own_libs, file_mode
+
+
+def lean_ctx(t: Target) -> LeanCtx:
     lean = t.lean()
-    body = (GATES / "resolve_body.lean").read_text()
-    tag_list = "[" + ", ".join(json.dumps(x) for x in sorted(tags)) + "]"
     if lean.get("mode", "project") == "project":
         lib_list: list[Table] = lean.get("libs", [])
         libs: list[str] = [lib["name"] for lib in lib_list]
@@ -114,12 +132,17 @@ def resolve(t: Target, tags: list[str]) -> list[Table]:
         # affected.
         hash_roots: list[str] = lean.get("hash_roots", libs)
         hroots = "[" + ", ".join(f"`{n}" for n in hash_roots) + "]"
-    else:
-        cwd = CUSTODES / "lean"
-        files: list[str] = lean["files"]
-        head = "import Lean\n" + "\n".join((t.root / f).read_text(encoding="utf-8") for f in files) + "\n\n"
-        roots = "[]"
-        hroots = "[]"
+        return LeanCtx(cwd, head, roots, hroots, hash_roots, libs, False)
+    cwd = CUSTODES / "lean"
+    files: list[str] = lean["files"]
+    head = "import Lean\n" + "\n".join((t.root / f).read_text(encoding="utf-8") for f in files) + "\n\n"
+    return LeanCtx(cwd, head, "[]", "[]", [], [], True)
+
+
+def resolve(c: LeanCtx, tags: list[str]) -> list[Table]:
+    body = (GATES / "resolve_body.lean").read_text()
+    tag_list = "[" + ", ".join(json.dumps(x) for x in sorted(tags)) + "]"
+    cwd, head, roots, hroots = c.cwd, c.head, c.roots, c.hroots
     src = (head + body.replace("{{TAGS}}", tag_list).replace("{{HASH_ROOTS}}", hroots)
            .replace("{{ROOTS}}", roots))
     with tempfile.TemporaryDirectory() as td:
@@ -171,6 +194,159 @@ def check_witness(rep: Report, tag: str, loc: str, m: Table, warn_missing: bool 
         raise GateError(f"unknown witness status {st!r} for {m['name']}")
 
 
+# ---------------------------------------------------------------- trusted challenge statements
+
+LOCK_HEADER = ("# custodes challenge lock: the statements a solution must prove, as the statement owner wrote them.\n"
+               "# Written by g4_registry.py --propose-lock as challenges.lock.proposed; the owner reviews it and\n"
+               "# replaces challenges.lock with it (from v0.1.8 step 4 the lock is also signed).\n")
+_IMPORT = re.compile(r"^\s*import\s+(.+)$")
+
+
+def _sha(s: str) -> str:
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def challenge_names(files: list[Path]) -> list[str]:
+    """Theorem names the challenge files state (`theorem NAME` at the start of a line, namespaces not
+    supported: a challenge names its theorem in full)."""
+    out: list[str] = []
+    for f in files:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^(?:protected\s+)?theorem\s+([^\s:({\[]+)", line)
+            if m:
+                out.append(m.group(1))
+    return out
+
+
+def run_challenge_body(cwd: Path, head: str, names: list[str], roots: list[str], main: bool) -> dict[str, Table]:
+    body = (GATES / "challenge_body.lean").read_text(encoding="utf-8")
+    src = (head + "\n" + body.replace("{{NAMES}}", "[" + ", ".join(f"`{n}" for n in names) + "]")
+           .replace("{{ROOTS}}", "[" + ", ".join(f"`{r}" for r in roots) + "]")
+           .replace("{{MAIN}}", "true" if main else "false"))
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "CustodesChallenge.lean"
+        f.write_text(src, encoding="utf-8")
+        r = run(["lake", "env", "lean", str(f)], cwd, 3600)
+    out = r.stdout + r.stderr
+    if r.returncode != 0 or "CUSTODES_CHAL_END" not in out:
+        raise GateError("challenge comparator did not complete:\n" + out[-2000:])
+    rows = [json.loads(l.split("\t", 1)[1]) for l in out.splitlines() if l.startswith("CUSTODES_CHAL\t")]
+    return {str(x["name"]): x for x in rows}
+
+
+def digest(x: Table) -> tuple[str, str, dict[str, str]]:
+    """(whole digest, statement digest, {definition: digest}) of one challenge row."""
+    # universe parameters are serialized by position; their number is part of the statement
+    stmt = _sha(json.dumps({"level_params": len(x["level_params"]), "statement": x["statement"]}, sort_keys=True))
+    defs = {str(n): _sha(s) for n, s in x["deps"]}
+    whole = _sha(json.dumps({"statement": stmt, "defs": sorted(defs.items())}, sort_keys=True))
+    return whole, stmt, defs
+
+
+def challenge_env(c: LeanCtx, files: list[Path], root: Path) -> str:
+    """The challenge files as one Lean source: their imports first, then their bodies. A challenge may
+    not import the target's own libraries (it would then take its definitions from the solution)."""
+    imports: list[str] = []
+    bodies: list[str] = []
+    for f in files:
+        lines = f.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            m = _IMPORT.match(line)
+            if m:
+                for mod in m.group(1).split():
+                    if any(mod == lib or mod.startswith(lib + ".") for lib in c.own_libs):
+                        raise GateError(f"challenge {os.path.relpath(f, root)} imports {mod}, a module of the "
+                                        "target itself; a challenge must state its definitions independently")
+                    imports.append(mod)
+            elif line.strip() and not line.lstrip().startswith("--"):
+                bodies.append("\n".join(lines[i:])); break
+    return "import Lean\n" + "".join(f"import {m}\n" for m in dict.fromkeys(imports)) + "\n" + "\n\n".join(bodies) + "\n"
+
+
+def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: bool) -> None:
+    cdir = t.rel_to_cfg(ccfg["dir"])
+    files = sorted(cdir.glob("*.lean"))
+    if not files:
+        rep.fail(f"[challenges] dir {cdir} holds no .lean challenge files"); return
+    lock_path = cdir / ccfg.get("lock", "challenges.lock")
+    names = challenge_names(files)
+    # an unnamed instance gets a name generated from the module it is in, so the same instance would be
+    # named differently in the challenge and in the solution: challenge files must name every instance
+    for f in files:
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.match(r"^\s*(?:@\[[^\]]*\]\s*)?(?:scoped\s+|local\s+)?instance\s*(?:\(priority\s*:=[^)]*\)\s*)?[:{\[(]", line):
+                rep.fail(f"challenge {f.name}:{i}: unnamed instance; name it (instance instName : ...)")
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        rep.fail("a challenge theorem is stated twice: " + ", ".join(twice)); return
+    if not names:
+        rep.fail(f"challenge files in {cdir} state no theorem"); return
+    t0 = time.monotonic()
+    chal = run_challenge_body(c.cwd, challenge_env(c, files, t.root), names, c.hash_roots, True)
+    fsha = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    if propose:
+        lines = [LOCK_HEADER, "version = 1", ""]
+        for name, h in fsha.items():
+            lines += ["[[file]]", f"path = {toml_str(name)}", f"sha256 = {toml_str(h)}", ""]
+        for n in names:
+            x = chal[n]
+            if not x["found"]:
+                raise GateError(f"challenge {n} did not elaborate")
+            whole, stmt, defs = digest(x)
+            lines += ["[[challenge]]", f"name = {toml_str(n)}", f"digest = {toml_str(whole)}",
+                      f"statement_digest = {toml_str(stmt)}", f"statement = {toml_str(str(x['pp']))}",
+                      "defs = [" + ", ".join(toml_str(f"{k} {v}") for k, v in sorted(defs.items())) + "]", ""]
+        out = lock_path.with_name(lock_path.name + ".proposed")
+        out.write_text("\n".join(lines), encoding="utf-8")
+        rep.note(f"proposed {out.name} for {len(names)} challenge(s); the statement owner reviews it and replaces "
+                 f"{lock_path.name} with it")
+        return
+    if not lock_path.is_file():
+        rep.fail(f"challenge lock {lock_path} missing; run --propose-lock and have the statement owner review it")
+        return
+    lock = toml_loads(lock_path.read_text(encoding="utf-8"))
+    rep.note(f"challenge lock {lock_path.name} is not signed yet (signing is v0.1.8 step 4)")
+    locked_files: dict[str, str] = {str(e["path"]): str(e["sha256"]) for e in lock.get("file", [])}
+    for name in sorted(set(fsha) | set(locked_files)):
+        if name not in locked_files:
+            rep.fail(f"challenge file not in the lock: {name}")
+        elif name not in fsha:
+            rep.fail(f"the lock names a challenge file that is missing: {name}")
+        elif fsha[name] != locked_files[name]:
+            rep.fail(f"challenge file changed since the lock: {name}")
+    locked: dict[str, Table] = {str(e["name"]): e for e in lock.get("challenge", [])}
+    for n in sorted(set(names) - set(locked)):
+        rep.fail(f"challenge {n} is stated in the challenge files but not in the lock")
+    for n in sorted(set(locked) - set(names)):
+        rep.fail(f"the lock names challenge {n}, which no challenge file states")
+    for n in names:
+        if n in locked and (not chal[n]["found"] or digest(chal[n])[0] != locked[n]["digest"]):
+            rep.fail(f"challenge lock does not describe the challenge files: {n}")
+    sol = run_challenge_body(c.cwd, c.head, sorted(locked), c.hash_roots, c.file_mode)
+    ok = 0
+    for n in sorted(locked):
+        e = locked[n]
+        got = sol.get(n)
+        if got is None or not got["found"]:
+            rep.fail(f"challenge not proved: {n} (no constant of that name in the solution)"); continue
+        whole, stmt, defs = digest(got)
+        if whole == e["digest"]:
+            bad = sorted(set(map(str, got["axioms"])) - ALLOWED_AXIOMS)
+            if bad:
+                rep.fail(f"challenge {n}: the proof depends on disallowed axioms: {', '.join(bad)}"); continue
+            ok += 1; continue
+        if stmt != e["statement_digest"]:
+            rep.fail(f"statement differs from challenge: {n}\n        challenge: {e['statement']}\n"
+                     f"        solution:  {got['pp']}"); continue
+        want = dict(str(d).split(" ", 1) for d in e["defs"])
+        changed = sorted(k for k in set(want) | set(defs) if want.get(k) != defs.get(k))
+        if not changed:   # statement and every definition agree with the lock's parts, the whole does not
+            rep.fail(f"challenge lock is inconsistent for {n}: its digest does not combine its own parts"); continue
+        rep.fail(f"challenge definition changed: {', '.join(changed)} (used by {n})")
+    rep.note(f"challenges: {ok} of {len(locked)} proved as stated ({time.monotonic() - t0:.1f} s, "
+             f"{len(files)} challenge file(s))")
+
+
 def fingerprint(m: Table) -> dict[str, str]:
     return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"], "deps_hash": m["deps_hash"],
             "pp_sha256": hashlib.sha256(m["pp"].encode()).hexdigest(), "statement": m["pp"]}
@@ -195,9 +371,17 @@ def gate() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
     ap.add_argument("--seed", action="store_true", help="(re)write the registry from current state")
+    ap.add_argument("--propose-lock", action="store_true",
+                    help="write challenges.lock.proposed for the statement owner to review (never the lock)")
     a = ap.parse_args()
     t = load_target(a.target)
     rep = Report("G4")
+    ccfg: Table | None = t.cfg.get("challenges")
+    if a.propose_lock:
+        if not ccfg:
+            raise GateError("target has no [challenges] section")
+        check_challenges(t, lean_ctx(t), ccfg, rep, propose=True)
+        return rep.finish()
     pcfg = t.cfg.get("papers")
     if not pcfg:
         raise GateError("target has no [papers] section")
@@ -208,7 +392,10 @@ def gate() -> int:
     tags = paper_tags(t, papers)
     tags = split_tags(t, pcfg, papers, tags, rep)
     reg_path = t.rel_to_cfg(pcfg["registry"])
-    results = resolve(t, list(tags)) if tags else []
+    ctx = lean_ctx(t) if tags or ccfg else None
+    results = resolve(ctx, list(tags)) if ctx is not None and tags else []
+    if ctx is not None and ccfg:
+        check_challenges(t, ctx, ccfg, rep, propose=False)
     by_tag: dict[str, list[Table]] = {}
     for res in results:
         by_tag.setdefault(res["tag"], []).append(res)
