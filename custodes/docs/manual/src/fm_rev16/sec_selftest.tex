@@ -1,5 +1,5 @@
 \sect{Self-test of this report}\phantomsection\label{sec:selftest}
-\textit{This section reports the self-test that certified rev.\ 12. No advanced self-test has completed on revisions 13 to 15 (one started on 16 December 2026 was stopped); it runs with release v0.1.6.}
+\textit{This section reports the self-test that certified rev.\ 12. No full advanced self-test has completed on revisions 13 to 16. On 16 December 2026 it ran with its code and kernel layers only and caught 19 of 19 planted faults (PASS WITH SKIPS, page~\pageref{sec:checks}); the full run, with the gate run and the paper faults, is part of the v0.1.6 release battery.}
 
 Every checkable claim in this report was tested against the repository by the command \code{custodiet selftest -{}-advanced}, in two directions. \textbf{A:} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{B:} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G0). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
 
