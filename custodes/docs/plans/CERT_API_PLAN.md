@@ -159,8 +159,9 @@ general speed-up.
 
 ## 6. Decisions (Sam, 2026-12-16)
 
-1. **Placement: a point release right after v0.1.8 (its sandbox and receipts are prerequisites).** Named
-   v0.1.8.1 or v0.1.9.1 in Sam's words; the version string is open (item 6).
+1. **Placement: v0.1.8.1, right after v0.1.8** (its sandbox and receipts are prerequisites). The label is for
+   internal scheduling only; the shipped version number is whatever the release tooling assigns at the time
+   (Cargo and the Python package take three-part versions).
 2. **Front ends: CLI and MCP together.** The MCP server is a thin wrapper over the same core.
 3. **Index scope: the project's library, Mathlib and Physlib**, every declaration indexed, each outside lemma
    certified on first use and kept (section 2d). The framework does not trust Mathlib or Physlib; it checks them.
@@ -175,6 +176,3 @@ general speed-up.
    which saves the replay but makes the release depend on the key and on the reuse key's completeness;
    (c) a release replays only lemmas whose certificates are older than a set age or were signed by the battery
    key. Proposal: (a) until the attack catalogue covers reuse, then reconsider (b).
-6. **The version string.** Cargo accepts only three-part versions and the Python package takes its version from
-   the Rust workspace (maturin), so `0.1.8.1` cannot be built as is, and PyPI refuses the `+1` local form.
-   Options in the report of 2026-12-16; to be recorded here once chosen.
