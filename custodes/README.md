@@ -9,8 +9,11 @@ A verification stack and SOP for proof-carrying scientific computation.
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
-Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place. Every
-accepted proof, with its closure, is replayed by Lean's kernel and the independent kernel nanoda (G3).
+Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place, plus two
+certificate families merged for v0.1.6: F1 linear programs (optimum, infeasibility, unboundedness, each with a
+witness) and F2 finite games (14 claim kinds, from Nash equilibria to interval games that abstain). Every
+accepted proof, with its closure, is replayed by Lean's `leanchecker` and the independent kernel nanoda (G3),
+side by side, and only with binaries whose sha256 matches the pins for the toolchain.
 Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REPORT.md), [`docs/P1_REPORT.md`](docs/P1_REPORT.md).
 
 ```
@@ -41,7 +44,7 @@ pip install "custodiet-scientiam[fast]"    # also python-flint, for faster exact
 ```
 
 Wheels are prebuilt for Linux (x86_64, aarch64) and Windows (x64), so no Rust compiler is needed.
-macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain. Before the first PyPI release, or for an unreleased commit, build from source
+macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain. For an unreleased commit, build from source
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
 instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 
@@ -52,10 +55,12 @@ custodiet selftest          # or: custodiet --selftest
 ```
 
 Run this right after installing (pip itself cannot run anything during an install). It is a full-system
-A/B test: it takes 11 certificates known to be correct and about 750 copies of them with planted mistakes
-(wrong numbers, wrong types, sloppy encodings, wrong shapes, broken paperwork, swapped rows), most of them
+A/B test: it takes 28 certificates known to be correct (11 claim kinds from v0.1.5, 3 linear programs, 14
+finite games) and 1,901 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
+wrong shapes, broken paperwork, swapped rows, swapped or transposed payoff tables), most of them
 with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
-checking layer available. Under a minute later it writes `custodiet-selftest-report.md`, which says in
+checking layer available. About 90 seconds later (on a 12-thread machine, Lean included) it writes
+`custodiet-selftest-report.md`, which says in
 plain English whether everything behaved as designed, how many wrong certificates got through and how
 many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
 automatically when you run it inside a clone with Lean built; otherwise the report says it was skipped
@@ -107,7 +112,7 @@ It installs:
 |---|---|---|
 | sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](tools/requirements-full.txt), checked against `targets/custodes.toml`; installed from [`tools/requirements-lock.txt`](tools/requirements-lock.txt) (every transitive package, exact version and sha256) |
 | Lean 4 v4.35.0 with Mathlib, the Custodes library | `lean/.lake` | `lean/lean-toolchain`, `lean/lake-manifest.json` |
-| leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain` |
+| leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain`; `lean`, `leanchecker` and `nanoda_bin` also by sha256 in [`gates/replay/binaries.toml`](gates/replay/binaries.toml), checked by G3 before any replay |
 | Physlib at commit 8c87bdf, the PhysCheck project | `physcheck/.lake` | `physcheck/lakefile.toml` |
 | Cadabra2 2.4.5 and sympy for its Python 3.12 module | system package; `cadabra/.py312` | Ubuntu 24.04 package |
 
