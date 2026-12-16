@@ -320,6 +320,55 @@ find = "theorem cup0 : cupPair x4 F0 4 = 0"
 replace = "theorem cup0 : cupPair x4 F0 4 = 1"
 heavy = true   # about 9 GB: run alone
 
+# F1 (linear programs) and F2 (finite games), added 2026-12-16 for v0.1.6. These families are not cited by
+# the explainer, so no count in the paper moves; each fault must still be caught for its own reason.
+
+[[mutant]]
+id = "code_lp_dot"
+layer = "code"
+file = "python/check_lp.py"
+find = "    return sum((a * b for a, b in zip(u, w, strict=True)), sp.Integer(0))"
+replace = "    return sum((a * b for a, b in zip(u, w, strict=True)), sp.Integer(1))"
+run = "check_lp"
+note = "check_lp.py re-derives optima from the corpus JSON and reads no Lean data, so a data fault cannot reach it"
+
+[[mutant]]
+id = "code_games_strict_deviation"
+layer = "code"
+file = "python/check_games.py"
+find = "        return all(self.u[self.dev(p, i, a)][i] <= self.u[p][i] for i in range(self.n) for a in range(self.s[i]))"
+replace = "        return all(self.u[self.dev(p, i, a)][i] < self.u[p][i] for i in range(self.n) for a in range(self.s[i]))"
+run = "check_games"
+note = "a deviation that ties is not profitable; demanding a strict loss refuses every true equilibrium"
+
+[[mutant]]
+id = "kernel_lp_wrong_optimum"
+layer = "kernel"
+file = "lean/Custodes/Optimization/LP.lean"
+find = "![8/5, 6/5] ![2/5, 1/5] (14/5) = true"
+replace = "![8/5, 6/5] ![2/5, 1/5] (3) = true"
+
+[[mutant]]
+id = "kernel_lp_checker_ignores_value"
+layer = "kernel"
+file = "lean/Custodes/Optimization/LP.lean"
+find = "  checkFeasible A b x && checkDualFeasible A c y && decide (c ⬝ᵥ x = v ∧ b ⬝ᵥ y = v)"
+replace = "  checkFeasible A b x && checkDualFeasible A c y"
+
+[[mutant]]
+id = "kernel_game_not_nash"
+layer = "kernel"
+file = "lean/Custodes/Games/Normal.lean"
+find = "example : checkPureNash pd dd = true"
+replace = "example : checkPureNash pd cc = true"
+
+[[mutant]]
+id = "kernel_game_checker_accepts_all"
+layer = "kernel"
+file = "lean/Custodes/Games/Normal.lean"
+find = "def checkPureNash (u : Fin N → Profile N s → ℚ) (p : Profile N s) : Bool := decide (IsPureNash u p)"
+replace = "def checkPureNash (u : Fin N → Profile N s → ℚ) (p : Profile N s) : Bool := true"
+
 # Paper mutants: the comparator and G4 must notice a changed paper.
 [[mutant]]
 id = "paper_count_changed"

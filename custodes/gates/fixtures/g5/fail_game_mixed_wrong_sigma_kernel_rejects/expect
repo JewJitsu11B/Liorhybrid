@@ -1,0 +1,3 @@
+fail
+bad.json: REJECT
+Tactic `decide`
