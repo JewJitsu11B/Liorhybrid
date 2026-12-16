@@ -8,7 +8,7 @@ pip install custodiet-scientiam
 custodiet selftest
 ```
 
-(`custodiet --selftest` does the same thing.) It takes well under a minute and writes a report,
+(`custodiet --selftest` does the same thing.) It takes about 90 seconds (12 threads, Lean included) and writes a report,
 `custodiet-selftest-report.md`, in the folder you ran it from. The report starts with one sentence that says
 whether everything worked.
 
@@ -36,16 +36,14 @@ The self-test measures both.
 
 ### How the test works: a taste test with planted mistakes
 
-Think of a teacher who wants to know whether a new grader can be trusted. The teacher takes 11 answer
-sheets known to be perfect. Then the teacher makes hundreds of copies and plants one mistake in each copy:
+Think of a teacher who wants to know whether a new grader can be trusted. The teacher takes 28 answer sheets known to be perfect. Then the teacher makes many copies and plants one mistake in each copy:
 a wrong number here, a smudged digit there, a missing line, a page stapled in the wrong order. The grader
 gets all of them, mixed together, without being told which is which.
 
-A good grader passes the 11 perfect sheets and fails every sheet with a planted mistake. Any sheet it gets
+A good grader passes the 28 perfect sheets and fails every sheet with a planted mistake. Any sheet it gets
 wrong tells you exactly where the grader is weak.
 
-The self-test does exactly this. The 11 perfect sheets are 11 correct certificates that ship inside the
-package (group **A**). The planted mistakes are about 750 damaged copies (group **B**). Comparing how the
+The self-test does exactly this. The 28 perfect sheets are 28 correct certificates that ship inside the package (group **A**). The planted mistakes are 1,901 damaged copies (group **B**). Comparing how the
 tool treats A and B is why this is called an **A/B test**.
 
 ### The kinds of planted mistakes
@@ -58,7 +56,7 @@ tool treats A and B is why this is called an **A/B test**.
 | encoding | the number is written in a sloppy or impossible way | "2/4" instead of "1/2", or "1/0" |
 | shape | rows or columns missing, extra, or uneven | a 3 by 3 table with only 2 rows |
 | schema | the paperwork is wrong | an unknown kind of claim, or a missing seal |
-| semantic | everything looks tidy, but the claim is different | two rows of a matrix swapped |
+| semantic | everything looks tidy, but the claim is different | two rows of a matrix swapped; the two players' payoff tables of a game swapped |
 
 ### The seal is not a lock
 
@@ -90,7 +88,7 @@ The tool checks a certificate in up to three layers. Each one is a deeper look.
 
 The self-test knows what each layer is **supposed** to do, and checks that it does:
 
-- The 11 correct certificates must be accepted.
+- The 28 correct certificates must be accepted.
 - Anything with the wrong **form** must be refused by `validate`.
 - Anything with the wrong **mathematics** must be refused by `check`, when `check` is available.
 
@@ -101,7 +99,8 @@ and **why** (the tool's own explanation).
 ### A few "mistakes" that are not really mistakes
 
 Some planted changes happen to leave a true statement. Swap a matrix with its inverse and they are still
-inverses of each other. Swap two rows of a "rotation" matrix and it is still a rotation. The test knows
+inverses of each other. Swap two rows of a "rotation" matrix and it is still a rotation. Swap the two
+players' payoff tables of a symmetric game and it is the same game. The test knows
 these cases and expects the tool to accept them; refusing them would be a false alarm. The report lists
 them at the end with the reason each one is still true.
 
@@ -156,9 +155,14 @@ Pip cannot run code during an install, so "on install" means running it right af
    (informational).
 2. **Kernel detection.** The Lean layer runs when a checkout is found whose `lean/` project has been built
    (`lean/.lake/build` exists) and `lake` is available. Otherwise it is skipped and the reason is recorded.
-3. **A side.** The 11 certificates in `custodes_cert/selftest_certs/` (copies of `python/examples/`), one per
-   spec id: `Q.det` (twice, one pivoted), `Q.inverse`, `Q.unique_solve`, `Q.posdef`, `Q.nullity`,
-   `Q.singular`, `QI.unitary`, `QI.posdef`, `QI.spin`, `Fin.monoid`.
+3. **A side.** The 28 certificates in `custodes_cert/selftest_certs/`, one per spec id except `Q.det`
+   (twice, one pivoted). Matrices and algebra (copies of `python/examples/`): `Q.det`, `Q.inverse`,
+   `Q.unique_solve`, `Q.posdef`, `Q.nullity`, `Q.singular`, `QI.unitary`, `QI.posdef`, `QI.spin`,
+   `Fin.monoid`. Linear programs (F1): `Q.lp_optimal`, `Q.lp_infeasible`, `Q.lp_unbounded`. Finite games
+   (F2): `Q.game_pure_nash`, `Q.game_no_pure_nash`, `Q.game_mixed_nash`, `Q.game_eps_nash`,
+   `Q.game_dominated`, `Q.game_undominated`, `Q.game_pareto_efficient`, `Q.game_pareto_dominated`,
+   `Q.game_zero_sum_value`, `Q.game_correlated`, `Q.game_not_correlated`, `Q.game_interval_accept`,
+   `Q.game_interval_reject`, `Q.game_interval_abstain`.
 4. **B side.** For each A certificate, deterministic corruptions in seven families:
    - *integrity*: one value +1, sha256 left stale.
    - *numeric*: first and last entry of each data field +1; a nonzero entry negated; a nonzero entry halved.
@@ -168,15 +172,17 @@ Pip cannot run code during an install, so "on install" means running it right af
      shortened, lengthened, emptied.
    - *schema*: schema "custodes.cert/2", field changed, unknown spec_id, a required data key removed, an
      extra data key added, the sha256 key removed.
-   - *semantic*: two rows swapped, two data fields swapped, spec_id relabelled to a related spec.
+   - *semantic*: two rows swapped, two data fields swapped, spec_id relabelled to a related spec; for games,
+     the two players' payoff tables swapped and the payoff matrix transposed.
 
    Every B except *integrity* and the missing-sha256 case has its sha256 recomputed with the public rule
    `sha256(canonical({schema, spec_id, field, data}))`.
 5. **Layers.** Each certificate is run through `custodiet --json cert validate`, `cert recheck`, and (when
    available) `cert check`. Exit 0 is accept; 1 or 2 is refuse.
 6. **Ground truth.** A certificate *should be accepted* if it is an A certificate or a B corruption that
-   still states a true, well-formed claim (the list `STILL_TRUE` in `selftest.py`: matrix and inverse
-   swapped, rows of a singular or unitary matrix swapped). Everything else *should be refused*.
+   still states a true, well-formed claim (the list `STILL_TRUE` in `selftest.py`, 85 entries, each with
+   the reason it stays true: for example matrix and inverse swapped, rows of a singular or unitary matrix
+   swapped, the payoff tables of a symmetric game swapped). Everything else *should be refused*.
 7. **Design expectations, per layer.**
    - `validate` must accept every should-accept certificate and refuse every *integrity*, *type*,
      *encoding*, *shape* (except transposed) and *schema* corruption. It is not expected to catch wrong
@@ -212,5 +218,4 @@ After the envelope (schema `custodes.cert/1`, field in Q/QI/Fin, no floats anywh
 
 ### Reference run
 
-On a Linux machine with the Lean project built, 0.1.3 runs 777 certificates through all three layers in
-under a minute with 12 jobs, with no problems: no wrong certificate accepted, no false alarm.
+On a Linux machine with the Lean project built, the main branch with F1 and F2 runs 1,929 certificates through all three layers in about 90 seconds with 12 jobs: 0 of 1,816 wrong certificates through, 0 false alarms on 113 correct ones. These numbers are kept current by `tools/doc_stats.py`, which the runner's `docstats` step runs after every self-test.

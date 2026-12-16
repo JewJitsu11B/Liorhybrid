@@ -155,6 +155,17 @@ interpreter = "venv"
 builds = ["lean", "cli"]
 
 [[step]]
+id = "docstats"
+group = "Self-tests"
+title = "Document statistics"
+description = "After the self-test, brings the self-test numbers in README.md and docs/SELFTEST.md (and its PDF) up to date from the run's own results; refuses a stale results file and any count that shrank."
+command = ["{python}", "tools/doc_stats.py", "--fix"]
+needs = ["python"]
+est_s = 15
+interpreter = "venv"
+exclusive = true   # reads the results the self-test step writes, so it runs after the other steps
+
+[[step]]
 id = "selftest_advanced"
 group = "Self-tests"
 title = "Advanced self-test (paper)"

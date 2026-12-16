@@ -1,0 +1,74 @@
+# Passages of the documents that state self-test statistics, kept current by tools/doc_stats.py.
+# pattern: a regex that must match exactly once (\s+ where the text may wrap); template: the text the
+# passage must read, filled from the last self-test run ({bundled}, {corrupted}, {total}, {should_accept},
+# {should_refuse}, {still_true}, {bundled_core}, {bundled_lp}, {bundled_games}, {seconds10}).
+# guard: a count that may only grow; the pattern's group `n` holds the document's current value.
+
+[[entry]]
+id = "readme_pool"
+file = "README.md"
+pattern = 'it\s+takes\s+(?P<n>[\d,]+)\s+certificates\s+known\s+to\s+be\s+correct\s+\([\d,]+\s+matrix\s+and\s+algebra\s+certificates,\s+[\d,]+\s+linear\s+programs,\s+[\d,]+\s+finite\s+games\)\s+and\s+[\d,]+\s+copies'
+template = "it takes {bundled} certificates known to be correct ({bundled_core} matrix and algebra certificates, {bundled_lp} linear programs, {bundled_games} finite games) and {corrupted} copies"
+guard = "bundled"
+
+[[entry]]
+id = "readme_time"
+file = "README.md"
+pattern = 'About\s+\d+\s+seconds\s+later'
+template = "About {seconds10} seconds later"
+
+[[entry]]
+id = "selftest_intro_time"
+file = "docs/SELFTEST.md"
+pattern = 'It\s+takes\s+about\s+\d+\s+seconds'
+template = "It takes about {seconds10} seconds"
+
+[[entry]]
+id = "selftest_sheets"
+file = "docs/SELFTEST.md"
+pattern = 'The\s+teacher\s+takes\s+(?P<n>[\d,]+)\s+answer\s+sheets'
+template = "The teacher takes {bundled} answer sheets"
+guard = "bundled"
+
+[[entry]]
+id = "selftest_grader"
+file = "docs/SELFTEST.md"
+pattern = 'A\s+good\s+grader\s+passes\s+the\s+[\d,]+\s+perfect\s+sheets'
+template = "A good grader passes the {bundled} perfect sheets"
+
+[[entry]]
+id = "selftest_groups"
+file = "docs/SELFTEST.md"
+pattern = 'The\s+[\d,]+\s+perfect\s+sheets\s+are\s+[\d,]+\s+correct\s+certificates\s+that\s+ship\s+inside\s+the\s+package\s+\(group\s+\*\*A\*\*\)\.\s+The\s+planted\s+mistakes\s+are\s+(?P<n>[\d,]+)\s+damaged\s+copies'
+template = "The {bundled} perfect sheets are {bundled} correct certificates that ship inside the package (group **A**). The planted mistakes are {corrupted} damaged copies"
+guard = "corrupted"
+
+[[entry]]
+id = "selftest_must_accept"
+file = "docs/SELFTEST.md"
+pattern = 'The\s+[\d,]+\s+correct\s+certificates\s+must\s+be\s+accepted'
+template = "The {bundled} correct certificates must be accepted"
+
+[[entry]]
+id = "selftest_a_side"
+file = "docs/SELFTEST.md"
+pattern = '\*\*A\s+side\.\*\*\s+The\s+[\d,]+\s+certificates\s+in'
+template = "**A side.** The {bundled} certificates in"
+
+[[entry]]
+id = "selftest_still_true"
+file = "docs/SELFTEST.md"
+pattern = '`STILL_TRUE`\s+in\s+`selftest\.py`,\s+[\d,]+\s+entries'
+template = "`STILL_TRUE` in `selftest.py`, {still_true} entries"
+
+[[entry]]
+id = "selftest_reference"
+file = "docs/SELFTEST.md"
+pattern = 'runs\s+(?P<n>[\d,]+)\s+certificates\s+through\s+all\s+three\s+layers\s+in\s+about\s+\d+\s+seconds\s+with\s+12\s+jobs:\s+0\s+of\s+[\d,]+\s+wrong\s+certificates\s+through,\s+0\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
+template = "runs {total} certificates through all three layers in about {seconds10} seconds with 12 jobs: 0 of {should_refuse} wrong certificates through, 0 false alarms on {should_accept} correct ones"
+guard = "total"
+
+[[pdf]]
+source = "docs/SELFTEST.md"
+out = "docs/SELFTEST.pdf"
+title = "The Custodiet Scientiam self-test"

@@ -1,0 +1,5 @@
+name = "fx"
+root = "."
+[certs]
+dirs = ["certs"]
+mutate = true
