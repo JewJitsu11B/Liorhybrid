@@ -1,0 +1,17 @@
+# SAT tooling pinned for F3b (Arrow by SAT). Decided 2026-12-16 after the solver contest
+# (docs/plans/v017_spikes/satwrestle/RESULTS.md). Neither tool is trusted: the Lean kernel re-checks every
+# proof step with the owned RUP checker (lean/Custodes/Social/Rup.lean, planned). The pins make a run
+# reproducible, not sound. Built from source by tools/sat/build_solvers.sh, which refuses a clone whose
+# commit differs from the one below. Binary hashes depend on the compiler, so they are recorded per machine
+# in the build log, not here.
+
+[cadical]
+repo = "https://github.com/arminbiere/cadical"
+tag = "rel-3.1.1"
+commit = "601d873c26b9061c6f35a5a39d59a18ed175010e"
+run = "cadical --binary=false -q INPUT.cnf PROOF.drat"   # DRAT out; drat-trim converts and trims
+
+[drat-trim]
+repo = "https://github.com/marijnheule/drat-trim"
+commit = "2e3b2dc0ecf938addbd779d42877b6ed69d9a985"      # no release tags upstream
+run = "drat-trim INPUT.cnf PROOF.drat -L PROOF.lrat"     # LRAT out, RUP-only on every Arrow instance tried
