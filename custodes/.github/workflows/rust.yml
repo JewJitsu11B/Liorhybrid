@@ -13,12 +13,12 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: rust
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
     # The toolchain (1.100.1 with clippy and rustfmt) comes from rust-toolchain.toml at the package root.
     - name: Format
       run: cargo fmt --check

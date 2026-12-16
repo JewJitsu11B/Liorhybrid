@@ -8,7 +8,7 @@
 # Build locally:  pip install maturin && maturin build --release      (wheel lands in rust/target/wheels)
 
 [build-system]
-requires = ["maturin>=1.9,<2"]
+requires = ["maturin==1.16.0"]  # pinned: the version the releases are built and tested with
 build-backend = "maturin"
 
 [project]

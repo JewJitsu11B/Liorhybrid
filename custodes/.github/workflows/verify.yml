@@ -40,8 +40,7 @@ jobs:
       CUSTODES_SKIP_PHYSCHECK: "1"   # only selftest_advanced uses Physlib; it is not run here
       CUSTODES_SKIP_SAGE: "1"        # only sage_homology uses SageMath; it is not run here
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Free-threaded Python 3.14 (python3.14t) from deadsnakes
         run: |
           sudo add-apt-repository -y ppa:deadsnakes/ppa
@@ -51,11 +50,15 @@ jobs:
 
       - name: elan (Lean toolchain manager)
         run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          # elan v4.5.0's installer, at a fixed commit, checked against its sha256 before it runs
+          curl -sSfL -o elan-init.sh https://raw.githubusercontent.com/leanprover/elan/36ddaff586712bd1b667caf5ee2a55137eb5a89a/elan-init.sh
+          echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  elan-init.sh" | sha256sum -c -
+          sh elan-init.sh -y --default-toolchain none
+          rm elan-init.sh
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       - name: Cache Lean builds
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.elan
@@ -86,7 +89,7 @@ jobs:
 
       - name: Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: custodiet-report
           path: custodiet-report/
