@@ -159,9 +159,9 @@ general speed-up.
 
 ## 6. Decisions (Sam, 2026-12-16)
 
-1. **Placement: v0.1.8.1, right after v0.1.8** (its sandbox and receipts are prerequisites). The label is for
-   internal scheduling only; the shipped version number is whatever the release tooling assigns at the time
-   (Cargo and the Python package take three-part versions).
+1. **Placement: v0.1.10, after v0.1.9 (semiotics corpora).** Order: v0.1.8 hardening, v0.1.9 semiotics,
+   v0.1.10 API. Its prerequisites are v0.1.8's sandbox and receipts; Sam chose to keep semiotics at v0.1.9
+   rather than renumber it, so the API follows it.
 2. **Front ends: CLI and MCP together.** The MCP server is a thin wrapper over the same core.
 3. **Index scope: the project's library, Mathlib and Physlib**, every declaration indexed, each outside lemma
    certified on first use and kept (section 2d). The framework does not trust Mathlib or Physlib; it checks them.
