@@ -8,7 +8,7 @@ Run it right after installing (pip cannot run code during the install itself):
 What it does, and reports in plain English (custodiet-selftest-report.md, bottom line first):
 
 1. Install checks: the `custodiet` command runs, the `custodes` alias exists, the Python package imports.
-2. A side: the 14 known-correct example certificates shipped inside this package.
+2. A side: the 28 known-correct example certificates shipped inside this package.
    B side: about 750 corrupted copies of them in seven families (integrity, numeric, type, encoding, shape,
    schema, semantic). Every B except the naive tamper has its sha256 recomputed, so the fingerprint cannot
    be what catches it.
@@ -113,7 +113,8 @@ def _is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(v, dict)
 
 CERTS = Path(__file__).resolve().parent / "selftest_certs"
-N_BUNDLED = 14   # 11 linear-algebra and monoid certificates, and one of each linear-programming kind (v0.1.6)
+N_BUNDLED = 28   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
+                 # each finite-game kind (v0.1.6: 14 kinds)
 LAYERS = ("validate", "recheck", "check")
 FAMS = ["integrity", "numeric", "type", "encoding", "shape", "schema", "semantic"]
 FAM_DESC = {
@@ -267,13 +268,36 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
              "Q.posdef": "Q.det", "QI.posdef": "QI.unitary", "QI.unitary": "QI.posdef", "Q.nullity": "Q.singular",
              "QI.spin": "QI.unitary", "Fin.monoid": "Q.det",
              "Q.lp_optimal": "Q.lp_unbounded", "Q.lp_unbounded": "Q.lp_optimal",
-             "Q.lp_infeasible": "Q.singular"}.get(cert["spec_id"])
+             "Q.lp_infeasible": "Q.singular",
+             "Q.game_pure_nash": "Q.game_pareto_efficient", "Q.game_pareto_efficient": "Q.game_pure_nash",
+             "Q.game_correlated": "Q.game_not_correlated", "Q.game_not_correlated": "Q.game_correlated",
+             "Q.game_interval_accept": "Q.game_interval_reject", "Q.game_interval_reject": "Q.game_interval_accept"
+             }.get(cert["spec_id"])
     if other:
         mk("semantic", f"spec_id relabelled to {other}", lambda c: c.__setitem__("spec_id", other))
     mats = [k for k in keys if isinstance(data[k], list) and data[k] and isinstance(data[k][0], list)]
     if len(mats) >= 2 and len(data[mats[0]]) == len(data[mats[1]]):
         a, b = mats[0], mats[1]
         mk("semantic", f"'{a}' and '{b}' swapped", lambda c: c["data"].update({a: c["data"][b], b: c["data"][a]}))
+    # Finite games: two corruptions that keep the certificate well formed but change the game.
+    tables = [k for k in ("u", "lo", "hi", "u_yes", "u_no") if k in data]
+    sv = data.get("s")
+    if tables and _is_list(sv) and len(sv) == 2 and all(isinstance(k, int) for k in sv):
+        m, n = int(sv[0]), int(sv[1])
+
+        def swap_players(c: Cert) -> None:
+            for k in tables:
+                c["data"][k] = [c["data"][k][1], c["data"][k][0]]
+
+        def transpose(c: Cert) -> None:
+            # the table of profile (r, col) moves to (col, r): s becomes [n, m], and each player's flat
+            # table is reshaped m x n, transposed, and flattened again
+            for k in tables:
+                c["data"][k] = [[row[r * n + col] for col in range(n) for r in range(m)] for row in c["data"][k]]
+            c["data"]["s"] = [n, m]
+
+        mk("semantic", "players' payoff tables swapped", swap_players)
+        mk("semantic", "payoff matrix transposed", transpose)
     return out
 
 
@@ -305,6 +329,89 @@ _STILL_TRUE_ALL: list[tuple[str, str, str | None]] = [
     ("lp_unbounded", "x nonzero entry halved", "x = (1,1) is also feasible (A x = (0,-1) <= b): any feasible start works"),
     ("lp_unbounded", "r last entry +1", "r = (1,2): A r = (-1,-3) <= 0 and c.r = 3 > 0, another improving ray"),
     ("lp_unbounded", "r nonzero entry halved", "r = (1/2,1): A r = (-1/2,-3/2) <= 0 and c.r = 3/2 > 0, another improving ray"),
+    # Finite games. A game claim reads only some payoffs (an equilibrium reads the payoffs at the profile and at
+    # its unilateral deviations; dominance reads one player's table), and it survives any change that keeps the
+    # relevant comparisons' signs. Each entry was accepted by the Lean kernel and re-decided TRUE by
+    # python/check_games.py (PASS=60 FAIL=0) and by Z3 (33/33 CONFIRMED), 2026-12-15.
+    # The prisoner's dilemma tables (C = 0, D = 1, profile index 2 a0 + a1): u0 = (3,0,5,1), u1 = (3,5,0,1).
+    ("game_pure_nash", "u first entry +1", "u0(C,C) is neither the payoff at (D,D) nor at a unilateral deviation from it"),
+    ("game_pure_nash", "u nonzero entry halved", "u0(C,C) is neither the payoff at (D,D) nor at a unilateral deviation from it"),
+    ("game_pure_nash", "u sign flip of a nonzero entry", "u0(C,C) is neither the payoff at (D,D) nor at a unilateral deviation from it"),
+    ("game_pure_nash", "u last entry +1", "u1(D,D) = 2 > u1(D,C) = 0: raising a payoff at the equilibrium keeps it one"),
+    ("game_pareto_efficient", "u first entry +1", "(C,C) = (4,3): every other outcome is worse for some player"),
+    ("game_pareto_efficient", "u nonzero entry halved", "(C,C) = (3/2,3): (D,D) = (1,1), (D,C) = (5,0), (C,D) = (0,5) each lose for someone"),
+    ("game_pareto_efficient", "u last entry +1", "(D,D) = (1,2) is still worse than (C,C) = (3,3) for both"),
+    ("game_pareto_efficient", "p first entry +1", "(D,C) = (5,0): no outcome gives player 0 as much, so none dominates it"),
+    ("game_pareto_efficient", "p last entry +1", "(C,D) = (0,5): no outcome gives player 1 as much, so none dominates it"),
+    ("game_pareto_dominated", "u first entry +1", "(C,C) = (4,3) still beats (D,D) = (1,1) for both"),
+    ("game_pareto_dominated", "u nonzero entry halved", "(C,C) = (3/2,3) still beats (D,D) = (1,1) for both"),
+    ("game_pareto_dominated", "u last entry +1", "(C,C) = (3,3) still beats (D,D) = (1,2) for both"),
+    ("game_dominated", "i ", "player 1's table is the mirror image: D beats C for player 1 too (5 > 3, 1 > 0)"),
+    ("game_dominated", "u first entry +1", "D still beats C for player 0: 5 > 4 and 1 > 0"),
+    ("game_dominated", "u nonzero entry halved", "D beats C for player 0 by more: 5 > 3/2 and 1 > 0"),
+    ("game_dominated", "u sign flip of a nonzero entry", "D beats C for player 0 by more: 5 > -3 and 1 > 0"),
+    ("game_dominated", "u last entry +1", "u1 does not enter player 0's dominance"),
+    ("game_undominated", "i ", "the mirror image: against the belief 'player 0 cooperates', D is player 1's best reply (5 > 3)"),
+    ("game_undominated", "u first entry +1", "against C, D still earns 5 > 4, so D is a best reply to the belief"),
+    ("game_undominated", "u nonzero entry halved", "against C, D still earns 5 > 3/2, so D is a best reply to the belief"),
+    ("game_undominated", "u sign flip of a nonzero entry", "against C, D still earns 5 > -3, so D is a best reply to the belief"),
+    ("game_undominated", "u last entry +1", "u1 does not enter player 0's dominance"),
+    # Matching pennies, u0 = (1,-1,-1,1), u1 = (-1,1,1,-1): the cycle of profitable deviations depends only on signs.
+    ("game_no_pure_nash", "u first entry +1", "u0(H,H) = 2: every payoff comparison keeps its sign, so every profile keeps a deviation"),
+    ("game_no_pure_nash", "u nonzero entry halved", "u0(H,H) = 1/2: every payoff comparison keeps its sign"),
+    ("game_no_pure_nash", "u last entry +1", "u1(T,T) = 0 < u1(T,H) = 1: player 1 still deviates at (T,T)"),
+    # Rock, paper, scissors with both at (1/2,1/4,1/4), eps = 1/4 (the least epsilon).
+    ("game_eps_nash", "eps first entry +1", "eps = 5/4 >= 1/4: a larger epsilon is a weaker claim"),
+    ("game_eps_nash", "eps last entry +1", "eps = 5/4 >= 1/4: a larger epsilon is a weaker claim"),
+    ("game_eps_nash", "u first entry +1", "the least epsilon of the changed game is still exactly 1/4"),
+    ("game_eps_nash", "u last entry +1", "the least epsilon of the changed game is still exactly 1/4"),
+    ("game_eps_nash", "u nonzero entry halved", "the least epsilon of the changed game is still exactly 1/4"),
+    ("game_eps_nash", "u sign flip of a nonzero entry", "the least epsilon of the changed game is still exactly 1/4"),
+    # Added 2026-12-16 with the swap and transpose corruptions and the six F2 kinds of that day. Each entry was
+    # accepted by the Lean kernel and re-decided TRUE by Z3 (tools/independent/z3_certs.py --cert, 34/34 CONFIRMED).
+    # In a symmetric two-player game (u1(a,b) = u0(b,a): the prisoner's dilemma, chicken, rock-paper-scissors,
+    # matching pennies up to sign) swapping the players' tables and transposing the matrix give the SAME
+    # certificate: the game with the roles exchanged, which is the original game or its mirror image.
+    ("game_eps_nash", "players' payoff tables swapped", "rock-paper-scissors with the cycle reversed: against (1/2,1/4,1/4) the pure payoffs are (0,-1/4,1/4), best gain still 1/4"),
+    ("game_eps_nash", "payoff matrix transposed", "the same certificate as the swap (symmetric game): best gain still exactly 1/4"),
+    ("game_mixed_nash", "players' payoff tables swapped", "matching pennies with the roles exchanged: against (1/2,1/2) every pure strategy pays 0, so no deviation gains"),
+    ("game_no_pure_nash", "players' payoff tables swapped", "matching pennies with the roles exchanged: the best-reply cycle runs the other way, every profile still has a deviation"),
+    ("game_pareto_efficient", "players' payoff tables swapped", "the diagonal outcomes keep their vectors: (C,C) = (3,3); (C,D) = (5,0), (D,C) = (0,5), (D,D) = (1,1) each lose for someone"),
+    ("game_pareto_efficient", "payoff matrix transposed", "the same certificate as the swap (symmetric game)"),
+    ("game_pareto_dominated", "players' payoff tables swapped", "the diagonal outcomes keep their vectors: (C,C) = (3,3) still beats (D,D) = (1,1) for both"),
+    ("game_pareto_dominated", "payoff matrix transposed", "the same certificate as the swap (symmetric game)"),
+    # Chicken (Aumann), dare = 0, chicken = 1: u0 = (0,7,2,6), u1 = (0,2,7,6).
+    # game_correlated: pi = (0,1/3,1/3,1/3). Its incentive gains are -1/3, 0, -1/3, 0 before any change.
+    ("game_correlated", "u first entry +1", "u0(dare,dare) = 1: told chicken, player 0's gain from daring is ((1-2) + (7-6))/3 = 0, not positive"),
+    ("game_correlated", "u last entry +1", "u1(chicken,chicken) = 7 only raises the payoff of obeying 'chicken': every gain stays <= 0"),
+    # game_not_correlated: pi = (1/2,0,0,1/2), the coin flip between (dare,dare) and (chicken,chicken).
+    ("game_not_correlated", "u first entry +1", "told chicken, player 0 still gains (7 - 6)/2 by daring; that comparison does not read u0(dare,dare)"),
+    ("game_not_correlated", "u last entry +1", "u1 is changed, player 0's profitable deviation (7 - 6)/2 is untouched"),
+    ("game_not_correlated", "u sign flip of a nonzero entry", "u0(dare,chicken) = -7, but told dare, player 0 now gains (2 - 0)/2 by switching to chicken"),
+    ("game_not_correlated", "u nonzero entry halved", "u0(dare,chicken) = 7/2, but told dare, player 0 gains (2 - 0)/2 by switching to chicken"),
+    ("game_not_correlated", "pi first entry +1", "pi sums to 2: not a distribution, so not a correlated equilibrium"),
+    ("game_not_correlated", "pi last entry +1", "pi sums to 2: not a distribution, so not a correlated equilibrium"),
+    ("game_not_correlated", "pi sign flip of a nonzero entry", "pi has a negative entry: not a distribution, so not a correlated equilibrium"),
+    ("game_not_correlated", "pi nonzero entry halved", "pi sums to 3/4: not a distribution, so not a correlated equilibrium"),
+    ("game_not_correlated", "players' payoff tables swapped", "chicken with the roles exchanged and pi symmetric: told dare, player 0 gains (7 - 0)/2 by switching"),
+    ("game_not_correlated", "payoff matrix transposed", "the same certificate as the swap (symmetric game)"),
+    # Interval prisoner's dilemmas (C = 0, D = 1). The abstain and accept boxes: temptation in [2,4], the rest fixed.
+    # Lowering a lo entry or raising a hi entry only widens a box.
+    ("game_interval_abstain", "lo sign flip of a nonzero entry", "lo0(C,C) = -3 widens the box: u_yes and u_no still lie in it, one with (C,C) an equilibrium, one without"),
+    ("game_interval_abstain", "lo nonzero entry halved", "lo0(C,C) = 3/2 widens the box: u_yes and u_no still lie in it"),
+    ("game_interval_abstain", "hi first entry +1", "hi0(C,C) = 4 widens the box: u_yes and u_no still lie in it"),
+    ("game_interval_abstain", "hi last entry +1", "hi1(D,D) = 2 widens the box: u_yes and u_no still lie in it"),
+    ("game_interval_accept", "lo sign flip of a nonzero entry", "(D,D) reads only (D,D), (C,D) and (D,C); lo0(C,C) is none of them"),
+    ("game_interval_accept", "lo nonzero entry halved", "(D,D) reads only (D,D), (C,D) and (D,C); lo0(C,C) is none of them"),
+    ("game_interval_accept", "hi first entry +1", "(D,D) reads only (D,D), (C,D) and (D,C); hi0(C,C) is none of them"),
+    ("game_interval_accept", "hi last entry +1", "hi1(D,D) = 2 only raises player 1's payoff at (D,D): deviating still pays 0 < 1"),
+    # The reject box: temptation in [4,5], cooperation pays 3.
+    ("game_interval_reject", "lo sign flip of a nonzero entry", "u0(C,C) in [-3,3] < 4 <= the temptation: (C,C) is never an equilibrium"),
+    ("game_interval_reject", "lo nonzero entry halved", "u0(C,C) in [3/2,3] < 4 <= the temptation: (C,C) is never an equilibrium"),
+    ("game_interval_reject", "hi first entry +1", "player 0 may now tie at 4, but player 1 still gets at most 3 at (C,C) and at least 4 by defecting"),
+    ("game_interval_reject", "hi last entry +1", "hi1(D,D) is not read at (C,C): defecting still pays at least 4 > 3"),
+    ("game_interval_reject", "p first entry +1", "at (D,C) player 1 gets 0 and gets 1 by defecting: never an equilibrium"),
+    ("game_interval_reject", "p last entry +1", "at (C,D) player 0 gets 0 and gets 1 by defecting: never an equilibrium"),
 ]
 STILL_TRUE = [t for t in _STILL_TRUE_ALL if t[2]]
 

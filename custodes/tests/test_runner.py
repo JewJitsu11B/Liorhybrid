@@ -5,6 +5,7 @@ tests take seconds and never run the real (slow) steps. The G8 tests use the rea
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -210,6 +211,21 @@ def test_no_waivers_requires_strict(tmp_path: Path) -> None:
     assert go(root, "--no-waivers", "--no-strict") == 2
 
 
+def test_release_run_refuses_unless_every_gate_is_selected(tmp_path: Path) -> None:
+    root = checkout(tmp_path, "".join(step(f"g{i}", "pass") for i in range(9)) + step("extra", "pass"))
+    assert go(root, "--release", "--steps", "g0,g1,g2,g3,g4,g5,g6,g7") == 2      # g8 missing
+    assert go(root, "--release", "--steps", "g1,g2,g3,g4,g5,g6,g7,g8,extra") == 2   # g0 missing
+    assert go(root, "--release", "--steps", "extra") == 2
+    assert go(root, "--release", "--no-strict") == 2                               # still needs strict
+    assert go(root, "--steps", "extra") == 0                                        # not a release: allowed
+    assert go(root, "--release") == 3        # selection accepted; g8 has no tool certificate to check: SKIP, refused
+    doc = obj(json.loads((root / "rep" / "report.json").read_text(encoding="utf-8")))
+    assert doc["release"] is True and doc["no_waivers"] is True
+    reg = runner.load_registry(root)
+    with pytest.raises(runner.ConfigError, match="refuses waivers"):
+        runner.run(reg, runner.RunConfig(release=True, report_dir=root / "rep2"), root)
+
+
 def test_no_strict_is_passed_to_strict_steps_and_reported(tmp_path: Path) -> None:
     root = checkout(tmp_path, step("tc", "import sys; print('ARGS', sys.argv[1:])", extra="strict = true"))
     assert go(root, "--no-strict") == 0
@@ -312,3 +328,71 @@ def test_override_is_waived_listed_at_top_and_refused_by_no_waivers(tmp_path: Pa
     assert [(w["rule"], w["item"]) for w in objs(cert["waivers"])] == [("scope_extra", "data/out.txt")]
     rep = runner.run(reg, runner.RunConfig(steps=["fake"], no_waivers=True, report_dir=root / "rep"), root)
     assert rep.exit_code == 1 and rep.outcomes[0].status == "FAIL"
+
+
+def test_user_tool_dirs_appended_once_and_only_if_present(tmp_path: Path) -> None:
+    (tmp_path / ".elan" / "bin").mkdir(parents=True)
+    elan, cargo = str(tmp_path / ".elan" / "bin"), str(tmp_path / ".cargo" / "bin")
+    got = runner.with_user_tool_dirs("/usr/bin:/bin", tmp_path)
+    assert got.split(os.pathsep) == ["/usr/bin", "/bin", elan]          # appended last; .cargo/bin absent, so skipped
+    assert runner.with_user_tool_dirs(got, tmp_path) == got            # never added twice
+    assert runner.with_user_tool_dirs(f"{elan}:/usr/bin", tmp_path).split(os.pathsep) == [elan, "/usr/bin"]
+    (tmp_path / ".cargo" / "bin").mkdir(parents=True)
+    assert runner.with_user_tool_dirs("", tmp_path).split(os.pathsep) == [elan, cargo]
+
+
+# ------------------------------------------------------------------------------ build before any step
+
+LEAN_TOOL = '[tool.lean]\npin = "1"\nversion_cmd = ["{python}", "-c", "print(1)"]\nsetup = "elan"\n\n'
+
+
+def fake_lake(tmp: Path, monkeypatch: pytest.MonkeyPatch, exit_code: int) -> Path:
+    """A `lake` on PATH that writes a marker (the time it ran) and exits with exit_code."""
+    bin_dir = tmp / "bin"
+    bin_dir.mkdir()
+    marker = tmp / "built"
+    lake = bin_dir / "lake"
+    lake.write_text(f"#!/bin/sh\necho built > {marker}\necho 'lake says no' >&2\nexit {exit_code}\n", encoding="utf-8")
+    lake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    return marker
+
+
+def lean_checkout(tmp: Path, body: str) -> Path:
+    root = checkout(tmp, LEAN_TOOL + body)
+    (root / "lean").mkdir()
+    (root / "lean" / "lakefile.lean").write_text("-- fake\n", encoding="utf-8")
+    return root
+
+
+def test_lean_library_built_before_any_step_reads_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    marker = fake_lake(tmp_path, monkeypatch, 0)
+    seen = f"import pathlib, sys; sys.exit(0 if pathlib.Path({str(marker)!r}).exists() else 1)"
+    root = lean_checkout(tmp_path, step("a", seen, '["python", "lean"]', 'builds = ["lean"]')
+                         + step("b", seen, extra='builds = ["lean"]'))
+    assert go(root) == 0
+    assert statuses(root) == {"a": "PASS", "b": "PASS"}
+
+
+def test_no_build_when_no_step_needs_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    marker = fake_lake(tmp_path, monkeypatch, 0)
+    root = lean_checkout(tmp_path, step("a", "pass", '["python", "lean"]'))   # needs lean, reads no build
+    assert go(root) == 0
+    assert not marker.exists()
+
+
+def test_unknown_build_is_a_config_error(tmp_path: Path) -> None:
+    root = checkout(tmp_path, step("a", "pass", extra='builds = ["docs"]'))
+    assert go(root) == 2
+
+
+def test_failed_build_runs_no_step_and_says_why(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_lake(tmp_path, monkeypatch, 1)
+    ran = tmp_path / "ran"
+    root = lean_checkout(tmp_path, step("a", f"open({str(ran)!r}, 'w')", '["python", "lean"]', 'builds = ["lean"]')
+                         + step("b", "pass"))
+    assert go(root) != 0
+    assert statuses(root) == {"a": "ERROR", "b": "ERROR"}
+    assert not ran.exists()
+    a = next(x for x in objs(report(root)["steps"]) if x["step"] == "a")
+    assert "build failed" in str(a["summary"]) and "exited 1" in str(a["summary"]) and "lake says no" in str(a["summary"])

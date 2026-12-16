@@ -1,0 +1,9 @@
+# provenance for zero_sum_one_fifth.json (not part of the hashed certificate)
+spec_id = "Q.game_zero_sum_value"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "the zero-sum game with payoffs [[2, -1], [-1, 1]] to player 0 has value 1/5, player 0 optimal at (2/5, 3/5)"
+scope = "value and one optimal pair, against every real mixture"
+expected = "ACCEPT"
+expected_value = "1/5"

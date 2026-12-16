@@ -152,7 +152,7 @@ Pip cannot run code during an install, so "on install" means running it right af
 ### Steps
 
 1. **Install checks.** `custodiet --help` runs and identifies itself; the `custodes` alias is installed;
-   `custodes_cert` imports; the 14 bundled certificates are present; whether python-flint is installed
+   `custodes_cert` imports; the 28 bundled certificates are present; whether python-flint is installed
    (informational).
 2. **Kernel detection.** The Lean layer runs when a checkout is found whose `lean/` project has been built
    (`lean/.lake/build` exists) and `lake` is available. Otherwise it is skipped and the reason is recorded.

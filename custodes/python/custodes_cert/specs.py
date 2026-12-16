@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from fractions import Fraction as F
 from typing import Generic, TypedDict, TypeGuard, TypeVar
 
-from . import exact, lp, schema
+from . import exact, games, lp, schema
 from .schema import GI, Cert, QMat, SchemaError, dec_mat, is_list, dec_q, dec_qi, dec_vec, enc_q, enc_qi
 
 T = TypeVar("T")
@@ -770,9 +770,566 @@ class QLpUnbounded(TypedSpec[QLpUnboundedD]):
                 "x": [enc_q(t) for t in x], "r": [enc_q(t) for t in r]}
 
 
+# ---------- F2: finite strategic games (lean/Custodes/Games/Normal.lean) ----------
+G = "Custodes.Games."
+MAX_PLAYERS = 6
+MAX_PROFILES = 4096   # the kernel evaluates sums over every profile; keep certificates small
+
+
+def _nat(v: object, what: str, lo: int, hi: int) -> int:
+    """A JSON integer (not a bool, not a string) with lo <= v < hi."""
+    if not isinstance(v, int) or isinstance(v, bool) or not lo <= v < hi:
+        raise SchemaError(f"{what} must be an integer in [{lo}, {hi}), got {v!r}")
+    return v
+
+
+def _game_core(data: Data, key: str = "u") -> tuple[list[int], QMat, int, int]:
+    """s (strategy counts, each >= 1) and the table `key` (one flat payoff table per player, one entry per
+    profile; `u`, or `lo` for an interval game)."""
+    sv = data.get("s")
+    if not is_list(sv) or not 1 <= len(sv) <= MAX_PLAYERS:
+        raise SchemaError(f"s must be a list of 1 to {MAX_PLAYERS} strategy counts")
+    s = [_nat(k, "a strategy count", 1, MAX_PROFILES + 1) for k in sv]
+    n_prof = 1
+    for k in s:
+        n_prof *= k
+    if n_prof > MAX_PROFILES:
+        raise SchemaError(f"the game has {n_prof} profiles; at most {MAX_PROFILES} are allowed")
+    u = dec_mat(data.get(key), dec_q, len(s), n_prof)
+    return s, u, len(s), n_prof
+
+
+def _profile(v: object, s: Sequence[int], what: str) -> list[int]:
+    if not is_list(v) or len(v) != len(s):
+        raise SchemaError(f"{what} must list one strategy per player")
+    return [_nat(x, f"{what}[{i}]", 0, k) for i, (x, k) in enumerate(zip(v, s))]
+
+
+def _mixed(v: object, s: Sequence[int]) -> list[list[F]]:
+    if not is_list(v) or len(v) != len(s):
+        raise SchemaError("sigma must give one probability list per player")
+    return [dec_vec(r, dec_q, k) for r, k in zip(v, s)]
+
+
+def _lnat(x: int) -> str:
+    return str(x)
+
+
+def _llist(v: Sequence[F]) -> str:
+    return "[" + ", ".join(lq(x) for x in v) + "]"
+
+
+def _game_defs(s: Sequence[int], u: QMat) -> list[str]:
+    n = len(s)
+    return [f"def s : Fin {n} → ℕ := {lvec(s, _lnat)}",
+            f"def u : Fin {n} → {G}Profile {n} s → ℚ := {G}ofTable s ![{', '.join(_llist(r) for r in u)}]"]
+
+
+def _prof_def(name: str, p: Sequence[int]) -> str:
+    return f"def {name} : {G}Profile {len(p)} s := {G}mkProfile s {lvec(p, _lnat)} (by decide)"
+
+
+def _sigma_def(n: int, sigma: Sequence[Sequence[F]]) -> str:
+    return f"def sigma : (i : Fin {n}) → Fin (s i) → ℚ := {G}mixedOfLists s ![{', '.join(_llist(r) for r in sigma)}]"
+
+
+def _player_defs(i: int, a: int, n: int) -> list[str]:
+    return [f"def i : Fin {n} := {i}", f"def a : Fin (s i) := ⟨{a}, by decide⟩"]
+
+
+def _enc_game(s: Sequence[int], u: QMat) -> Produced:
+    return {"s": list(s), "u": [[enc_q(x) for x in r] for r in u]}
+
+
+def _is_mixed(s: Sequence[int], sigma: Sequence[Sequence[F]]) -> bool:
+    return len(sigma) == len(s) and all(len(r) == k and all(x >= 0 for x in r) and sum(r) == 1
+                                        for r, k in zip(sigma, s))
+
+
+def _enc_vec(v: Sequence[F]) -> list[str]:
+    return [enc_q(x) for x in v]
+
+
+class GPureD(TypedDict):
+    s: list[int]
+    u: QMat
+    p: list[int]
+    N: int
+    P: int
+
+
+def _decode_pure(data: Data) -> GPureD:
+    s, u, n, P = _game_core(data)
+    return {"s": s, "u": u, "p": _profile(data.get("p"), s, "p"), "N": n, "P": P}
+
+
+class QGamePureNash(TypedSpec[GPureD]):
+    """The profile p is a pure Nash equilibrium: no player gains by a unilateral deviation."""
+    spec_id, field = "Q.game_pure_nash", "Q"
+    check = G + "checkPureNash u p"
+    sound = G + "pureNash_sound"
+    statement = G + "IsPureNash u p"
+
+    def decode(self, data: Data) -> GPureD:
+        return _decode_pure(data)
+
+    def lean_defs(self, d: GPureD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_prof_def("p", d["p"])]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, p: list[int] | None = None) -> Produced:
+        q = list(games.pure_nash(s, u) or ()) if p is None else list(p)
+        if not q or not games.is_pure_nash(s, u, q):
+            raise SchemaError("no pure Nash equilibrium" if p is None else f"{p} is not a pure Nash equilibrium")
+        return {**_enc_game(s, u), "p": q}
+
+
+class GGameD(TypedDict):
+    s: list[int]
+    u: QMat
+    N: int
+    P: int
+
+
+class QGameNoPureNash(TypedSpec[GGameD]):
+    """No profile is a pure Nash equilibrium (an impossibility claim; the kernel checks every profile)."""
+    spec_id, field = "Q.game_no_pure_nash", "Q"
+    check = G + "checkNoPureNash u"
+    sound = G + "noPureNash_sound"
+    statement = "∀ p : " + G + "Profile {N} s, ¬ " + G + "IsPureNash u p"
+
+    def decode(self, data: Data) -> GGameD:
+        s, u, n, P = _game_core(data)
+        return {"s": s, "u": u, "N": n, "P": P}
+
+    def lean_defs(self, d: GGameD) -> list[str]:
+        return _game_defs(d["s"], d["u"])
+
+    @staticmethod
+    def produce(s: list[int], u: QMat) -> Produced:
+        q = games.pure_nash(s, u)
+        if q is not None:
+            raise SchemaError(f"{list(q)} is a pure Nash equilibrium")
+        return _enc_game(s, u)
+
+
+class GMixedD(TypedDict):
+    s: list[int]
+    u: QMat
+    sigma: list[list[F]]
+    N: int
+    P: int
+
+
+class QGameMixedNash(TypedSpec[GMixedD]):
+    """sigma is a mixed Nash equilibrium: over the reals, no player gains by switching to any mixture."""
+    spec_id, field = "Q.game_mixed_nash", "Q"
+    check = G + "checkMixedNash u sigma"
+    sound = G + "mixedNash_sound"
+    statement = G + "IsMixedNash (" + G + "ru u) (" + G + "rσ sigma)"
+
+    def decode(self, data: Data) -> GMixedD:
+        s, u, n, P = _game_core(data)
+        return {"s": s, "u": u, "sigma": _mixed(data.get("sigma"), s), "N": n, "P": P}
+
+    def lean_defs(self, d: GMixedD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_sigma_def(d["N"], d["sigma"])]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, sigma: list[list[F]] | None = None) -> Produced:
+        """Without sigma: search (two players). With sigma (any number of players, e.g. a published
+        equilibrium): verify it is a mixed profile with no profitable pure deviation."""
+        sig = games.mixed_nash_2p(s, u) if sigma is None else sigma
+        if sig is None:
+            raise SchemaError("no mixed equilibrium found")
+        if not _is_mixed(s, sig) or games.regret(s, u, sig) != 0:
+            raise SchemaError("sigma is not a mixed Nash equilibrium")
+        return {**_enc_game(s, u), "sigma": [_enc_vec(r) for r in sig]}
+
+
+class GEpsD(TypedDict):
+    s: list[int]
+    u: QMat
+    sigma: list[list[F]]
+    eps: F
+    N: int
+    P: int
+
+
+class QGameEpsNash(TypedSpec[GEpsD]):
+    """sigma is an eps-equilibrium: no player gains more than eps by switching to any mixture."""
+    spec_id, field = "Q.game_eps_nash", "Q"
+    check = G + "checkEpsNash u sigma eps"
+    sound = G + "epsNash_sound"
+    statement = G + "IsEpsNash (" + G + "ru u) (" + G + "rσ sigma) (eps : ℝ)"
+
+    def decode(self, data: Data) -> GEpsD:
+        s, u, n, P = _game_core(data)
+        eps = dec_q(data.get("eps"))
+        if eps < 0:
+            raise SchemaError("eps must be >= 0")
+        return {"s": s, "u": u, "sigma": _mixed(data.get("sigma"), s), "eps": eps, "N": n, "P": P}
+
+    def lean_defs(self, d: GEpsD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_sigma_def(d["N"], d["sigma"]), f"def eps : ℚ := {lq(d['eps'])}"]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, sigma: list[list[F]]) -> Produced:
+        if not _is_mixed(s, sigma):
+            raise SchemaError("sigma is not a mixed profile")
+        return {**_enc_game(s, u), "sigma": [_enc_vec(r) for r in sigma], "eps": enc_q(games.regret(s, u, sigma))}
+
+
+def _player(data: Data, s: Sequence[int]) -> tuple[int, int]:
+    i = _nat(data.get("i"), "i", 0, len(s))
+    return i, _nat(data.get("a"), "a", 0, s[i])
+
+
+class GDomD(TypedDict):
+    s: list[int]
+    u: QMat
+    i: int
+    a: int
+    mu: list[F]
+    N: int
+    P: int
+
+
+class QGameDominated(TypedSpec[GDomD]):
+    """Strategy a of player i is strictly dominated: the mixture mu does strictly better against every
+    profile of the others."""
+    spec_id, field = "Q.game_dominated", "Q"
+    check = G + "checkDominated u i a mu"
+    sound = G + "dominated_sound"
+    statement = G + "IsStrictlyDominated (" + G + "ru u) i a"
+
+    def decode(self, data: Data) -> GDomD:
+        s, u, n, P = _game_core(data)
+        i, a = _player(data, s)
+        return {"s": s, "u": u, "i": i, "a": a, "mu": dec_vec(data.get("mu"), dec_q, s[i]), "N": n, "P": P}
+
+    def lean_defs(self, d: GDomD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + _player_defs(d["i"], d["a"], d["N"]) + \
+            [f"def mu : Fin (s i) → ℚ := fun b => ({_llist(d['mu'])} : List ℚ).getD b.val 0"]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, i: int, a: int) -> Produced:
+        mu = games.dominating_mixture(s, u, i, a)
+        if mu is None:
+            raise SchemaError(f"strategy {a} of player {i} is not strictly dominated")
+        return {**_enc_game(s, u), "i": i, "a": a, "mu": _enc_vec(mu)}
+
+
+class GUndomD(TypedDict):
+    s: list[int]
+    u: QMat
+    i: int
+    a: int
+    beta: list[F]
+    N: int
+    P: int
+
+
+class QGameUndominated(TypedSpec[GUndomD]):
+    """Strategy a of player i is not strictly dominated by any mixture: it is a best response to the belief
+    beta over profiles (Pearce's lemma, the LP dual of dominance)."""
+    spec_id, field = "Q.game_undominated", "Q"
+    check = G + "checkUndominated u i a beta"
+    sound = G + "undominated_sound"
+    statement = "¬ " + G + "IsStrictlyDominated (" + G + "ru u) i a"
+
+    def decode(self, data: Data) -> GUndomD:
+        s, u, n, P = _game_core(data)
+        i, a = _player(data, s)
+        return {"s": s, "u": u, "i": i, "a": a, "beta": dec_vec(data.get("beta"), dec_q, P), "N": n, "P": P}
+
+    def lean_defs(self, d: GUndomD) -> list[str]:
+        n = d["N"]
+        return _game_defs(d["s"], d["u"]) + _player_defs(d["i"], d["a"], n) + \
+            [f"def beta : {G}Profile {n} s → ℚ := {G}beliefOfList s {_llist(d['beta'])}"]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, i: int, a: int) -> Produced:
+        beta = games.best_response_belief(s, u, i, a)
+        if beta is None:
+            raise SchemaError(f"strategy {a} of player {i} is strictly dominated")
+        return {**_enc_game(s, u), "i": i, "a": a, "beta": _enc_vec(beta)}
+
+
+class QGameParetoEfficient(TypedSpec[GPureD]):
+    """No pure outcome is weakly better for every player and strictly better for one (exhaustive)."""
+    spec_id, field = "Q.game_pareto_efficient", "Q"
+    check = G + "checkParetoEfficient u p"
+    sound = G + "paretoEfficient_sound"
+    statement = G + "IsParetoEfficient u p"
+
+    def decode(self, data: Data) -> GPureD:
+        return _decode_pure(data)
+
+    def lean_defs(self, d: GPureD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_prof_def("p", d["p"])]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, p: list[int]) -> Produced:
+        q = games.pareto_dominator(s, u, p)
+        if q is not None:
+            raise SchemaError(f"{list(q)} Pareto-dominates {p}")
+        return {**_enc_game(s, u), "p": list(p)}
+
+
+class GParDomD(TypedDict):
+    s: list[int]
+    u: QMat
+    p: list[int]
+    q: list[int]
+    N: int
+    P: int
+
+
+class QGameParetoDominated(TypedSpec[GParDomD]):
+    """The outcome q is weakly better for every player, and strictly better for one, than p."""
+    spec_id, field = "Q.game_pareto_dominated", "Q"
+    check = G + "checkParetoDominated u p q"
+    sound = G + "paretoDominated_sound"
+    statement = "¬ " + G + "IsParetoEfficient u p"
+
+    def decode(self, data: Data) -> GParDomD:
+        s, u, n, P = _game_core(data)
+        return {"s": s, "u": u, "p": _profile(data.get("p"), s, "p"), "q": _profile(data.get("q"), s, "q"),
+                "N": n, "P": P}
+
+    def lean_defs(self, d: GParDomD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_prof_def("p", d["p"]), _prof_def("q", d["q"])]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, p: list[int]) -> Produced:
+        q = games.pareto_dominator(s, u, p)
+        if q is None:
+            raise SchemaError(f"{p} is Pareto efficient")
+        return {**_enc_game(s, u), "p": list(p), "q": list(q)}
+
+
+# ---------- F2, continued: correlated equilibria, zero-sum value, interval games ----------
+# (lean/Custodes/Games/Correlated.lean, ZeroSum.lean, Interval.lean)
+
+def _pi_def(n: int, pi: Sequence[F]) -> str:
+    return f"def pi : {G}Profile {n} s → ℚ := {G}beliefOfList s {_llist(pi)}"
+
+
+class GCorrD(TypedDict):
+    s: list[int]
+    u: QMat
+    pi: list[F]
+    N: int
+    P: int
+
+
+def _decode_corr(data: Data) -> GCorrD:
+    s, u, n, P = _game_core(data)
+    return {"s": s, "u": u, "pi": dec_vec(data.get("pi"), dec_q, P), "N": n, "P": P}
+
+
+class QGameCorrelated(TypedSpec[GCorrD]):
+    """pi, a distribution over profiles, is a correlated equilibrium: no player gains by deviating from a
+    recommendation drawn from pi."""
+    spec_id, field = "Q.game_correlated", "Q"
+    check = G + "checkCorrelated u pi"
+    sound = G + "correlated_sound"
+    statement = G + "IsCorrelatedEq u pi"
+
+    def decode(self, data: Data) -> GCorrD:
+        return _decode_corr(data)
+
+    def lean_defs(self, d: GCorrD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_pi_def(d["N"], d["pi"])]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, pi: list[F] | None = None) -> Produced:
+        x = games.correlated_eq(s, u) if pi is None else list(pi)
+        if not games.is_correlated(s, u, x):
+            raise SchemaError("pi is not a correlated equilibrium")
+        return {**_enc_game(s, u), "pi": _enc_vec(x)}
+
+
+class QGameNotCorrelated(TypedSpec[GCorrD]):
+    """pi is not a correlated equilibrium: it is not a distribution, or some recommendation is worth
+    deviating from (the kernel checks every incentive constraint)."""
+    spec_id, field = "Q.game_not_correlated", "Q"
+    check = G + "checkNotCorrelated u pi"
+    sound = G + "notCorrelated_sound"
+    statement = "¬ " + G + "IsCorrelatedEq u pi"
+
+    def decode(self, data: Data) -> GCorrD:
+        return _decode_corr(data)
+
+    def lean_defs(self, d: GCorrD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_pi_def(d["N"], d["pi"])]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat, pi: list[F]) -> Produced:
+        if games.is_correlated(s, u, pi):
+            raise SchemaError("pi is a correlated equilibrium")
+        return {**_enc_game(s, u), "pi": _enc_vec(pi)}
+
+
+class GValueD(TypedDict):
+    s: list[int]
+    u: QMat
+    sigma: list[list[F]]
+    v: F
+    N: int
+    P: int
+
+
+class QGameZeroSumValue(TypedSpec[GValueD]):
+    """v is the value of the two-player zero-sum game (player 1's payoff is minus player 0's) and sigma is
+    a pair of optimal strategies: player 0's mixture guarantees at least v against every real mixture of
+    player 1, and player 1's mixture holds player 0 to at most v against every real mixture of player 0."""
+    spec_id, field = "Q.game_zero_sum_value", "Q"
+    check = G + "checkZeroSumValue u sigma v"
+    sound = G + "zeroSumValue_sound"
+    statement = G + "IsValue (" + G + "ru u) (" + G + "rσ sigma) (v : ℝ)"
+
+    def decode(self, data: Data) -> GValueD:
+        s, u, n, P = _game_core(data)
+        if n != 2:
+            raise SchemaError("a zero-sum value certificate needs exactly two players")
+        return {"s": s, "u": u, "sigma": _mixed(data.get("sigma"), s), "v": dec_q(data.get("v")), "N": n, "P": P}
+
+    def lean_defs(self, d: GValueD) -> list[str]:
+        return _game_defs(d["s"], d["u"]) + [_sigma_def(d["N"], d["sigma"]), f"def v : ℚ := {lq(d['v'])}"]
+
+    @staticmethod
+    def produce(s: list[int], u: QMat) -> Produced:
+        try:
+            v, sig = games.zero_sum_value(s, u)
+        except ValueError as e:
+            raise SchemaError(str(e)) from e
+        return {**_enc_game(s, u), "sigma": [_enc_vec(r) for r in sig], "v": enc_q(v)}
+
+
+class GIntD(TypedDict):
+    s: list[int]
+    lo: QMat
+    hi: QMat
+    p: list[int]
+    N: int
+    P: int
+
+
+def _decode_interval(data: Data) -> GIntD:
+    s, lo, n, P = _game_core(data, "lo")
+    hi = dec_mat(data.get("hi"), dec_q, n, P)
+    return {"s": s, "lo": lo, "hi": hi, "p": _profile(data.get("p"), s, "p"), "N": n, "P": P}
+
+
+def _table_def(name: str, s: Sequence[int], t: QMat) -> str:
+    n = len(s)
+    return f"def {name} : Fin {n} → {G}Profile {n} s → ℚ := {G}ofTable s ![{', '.join(_llist(r) for r in t)}]"
+
+
+def _interval_defs(d: GIntD) -> list[str]:
+    return [f"def s : Fin {d['N']} → ℕ := {lvec(d['s'], _lnat)}", _table_def("lo", d["s"], d["lo"]),
+            _table_def("hi", d["s"], d["hi"]), _prof_def("p", d["p"])]
+
+
+def _enc_interval(s: Sequence[int], lo: QMat, hi: QMat, p: Sequence[int]) -> Produced:
+    return {"s": list(s), "lo": [_enc_vec(r) for r in lo], "hi": [_enc_vec(r) for r in hi], "p": list(p)}
+
+
+def _verdict(s: list[int], lo: QMat, hi: QMat, p: list[int], want: str) -> tuple[QMat | None, QMat | None]:
+    if any(a > b for rl, rh in zip(lo, hi) for a, b in zip(rl, rh)):
+        raise SchemaError("the box is empty: some lo exceeds its hi")
+    got, uy, un = games.interval_verdict(s, lo, hi, p)
+    if got != want:
+        raise SchemaError(f"the verdict for {p} is {got}, not {want}")
+    return uy, un
+
+
+class QGameIntervalAccept(TypedSpec[GIntD]):
+    """ACCEPT: the box [lo, hi] is non-empty and p is a pure equilibrium for every real payoff table in it."""
+    spec_id, field = "Q.game_interval_accept", "Q"
+    check = G + "checkIntervalAccept lo hi p"
+    sound = G + "intervalAccept_sound"
+    statement = (G + "BoxOK lo hi ∧ ∀ u : Fin {N} → " + G + "Profile {N} s → ℝ, " + G + "InBox lo hi u → "
+                 + G + "IsPureNash u p")
+
+    def decode(self, data: Data) -> GIntD:
+        return _decode_interval(data)
+
+    def lean_defs(self, d: GIntD) -> list[str]:
+        return _interval_defs(d)
+
+    @staticmethod
+    def produce(s: list[int], lo: QMat, hi: QMat, p: list[int]) -> Produced:
+        _verdict(s, lo, hi, p, "accept")
+        return _enc_interval(s, lo, hi, p)
+
+
+class QGameIntervalReject(TypedSpec[GIntD]):
+    """REJECT: the box [lo, hi] is non-empty and p is a pure equilibrium for no real payoff table in it."""
+    spec_id, field = "Q.game_interval_reject", "Q"
+    check = G + "checkIntervalReject lo hi p"
+    sound = G + "intervalReject_sound"
+    statement = (G + "BoxOK lo hi ∧ ∀ u : Fin {N} → " + G + "Profile {N} s → ℝ, " + G + "InBox lo hi u → ¬ "
+                 + G + "IsPureNash u p")
+
+    def decode(self, data: Data) -> GIntD:
+        return _decode_interval(data)
+
+    def lean_defs(self, d: GIntD) -> list[str]:
+        return _interval_defs(d)
+
+    @staticmethod
+    def produce(s: list[int], lo: QMat, hi: QMat, p: list[int]) -> Produced:
+        _verdict(s, lo, hi, p, "reject")
+        return _enc_interval(s, lo, hi, p)
+
+
+class GAbsD(TypedDict):
+    s: list[int]
+    lo: QMat
+    hi: QMat
+    p: list[int]
+    u_yes: QMat
+    u_no: QMat
+    N: int
+    P: int
+
+
+class QGameIntervalAbstain(TypedSpec[GAbsD]):
+    """ABSTAIN: u_yes and u_no both lie in the box [lo, hi]; p is a pure equilibrium under u_yes and not
+    under u_no, so the box does not decide the claim."""
+    spec_id, field = "Q.game_interval_abstain", "Q"
+    check = G + "checkIntervalAbstain lo hi p u_yes u_no"
+    sound = G + "intervalAbstain_sound"
+    statement = ("(∃ u, " + G + "InBox lo hi u ∧ " + G + "IsPureNash u p) ∧ (∃ u, " + G + "InBox lo hi u ∧ ¬ "
+                 + G + "IsPureNash u p)")
+
+    def decode(self, data: Data) -> GAbsD:
+        d = _decode_interval(data)
+        n, P = d["N"], d["P"]
+        return {**d, "u_yes": dec_mat(data.get("u_yes"), dec_q, n, P), "u_no": dec_mat(data.get("u_no"), dec_q, n, P)}
+
+    def lean_defs(self, d: GAbsD) -> list[str]:
+        return _interval_defs({"s": d["s"], "lo": d["lo"], "hi": d["hi"], "p": d["p"], "N": d["N"], "P": d["P"]}) + \
+            [_table_def("u_yes", d["s"], d["u_yes"]), _table_def("u_no", d["s"], d["u_no"])]
+
+    @staticmethod
+    def produce(s: list[int], lo: QMat, hi: QMat, p: list[int]) -> Produced:
+        uy, un = _verdict(s, lo, hi, p, "abstain")
+        assert uy is not None and un is not None
+        return {**_enc_interval(s, lo, hi, p), "u_yes": [_enc_vec(r) for r in uy], "u_no": [_enc_vec(r) for r in un]}
+
+
 SPECS: dict[str, Spec] = {s.spec_id: s for s in (QUniqueSolve(), QInverse(), QDet(), QPosDef(), QNullity(),
                                  QIUnitary(), QIPosDef(), QISpin(), FinMonoid(), QSingular(),
-                                 QLpOptimal(), QLpInfeasible(), QLpUnbounded())}
+                                 QLpOptimal(), QLpInfeasible(), QLpUnbounded(),
+                                 QGamePureNash(), QGameNoPureNash(), QGameMixedNash(), QGameEpsNash(),
+                                 QGameDominated(), QGameUndominated(), QGameParetoEfficient(),
+                                 QGameParetoDominated(), QGameCorrelated(), QGameNotCorrelated(),
+                                 QGameZeroSumValue(), QGameIntervalAccept(), QGameIntervalReject(),
+                                 QGameIntervalAbstain())}
 
 
 def get(spec_id: str) -> Spec:
@@ -787,7 +1344,15 @@ PRODUCERS: dict[str, Callable[..., Produced]] = {
     "Q.posdef": QPosDef.produce, "Q.nullity": QNullity.produce, "QI.unitary": QIUnitary.produce,
     "QI.posdef": QIPosDef.produce, "QI.spin": QISpin.produce, "Fin.monoid": FinMonoid.produce,
     "Q.singular": QSingular.produce, "Q.lp_optimal": QLpOptimal.produce,
-    "Q.lp_infeasible": QLpInfeasible.produce, "Q.lp_unbounded": QLpUnbounded.produce}
+    "Q.lp_infeasible": QLpInfeasible.produce, "Q.lp_unbounded": QLpUnbounded.produce,
+    "Q.game_pure_nash": QGamePureNash.produce, "Q.game_no_pure_nash": QGameNoPureNash.produce,
+    "Q.game_mixed_nash": QGameMixedNash.produce, "Q.game_eps_nash": QGameEpsNash.produce,
+    "Q.game_dominated": QGameDominated.produce, "Q.game_undominated": QGameUndominated.produce,
+    "Q.game_pareto_efficient": QGameParetoEfficient.produce,
+    "Q.game_pareto_dominated": QGameParetoDominated.produce, "Q.game_correlated": QGameCorrelated.produce,
+    "Q.game_not_correlated": QGameNotCorrelated.produce, "Q.game_zero_sum_value": QGameZeroSumValue.produce,
+    "Q.game_interval_accept": QGameIntervalAccept.produce, "Q.game_interval_reject": QGameIntervalReject.produce,
+    "Q.game_interval_abstain": QGameIntervalAbstain.produce}
 
 
 def produce(spec_id: str, *args: object) -> Cert:

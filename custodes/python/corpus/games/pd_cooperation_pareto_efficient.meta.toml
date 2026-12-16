@@ -1,0 +1,8 @@
+# provenance for pd_cooperation_pareto_efficient.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_efficient"
+source = "A. W. Tucker (1950 lecture) after M. Flood and M. Dresher (RAND, 1950); payoffs T=5, R=3, P=1, S=0 as in R. Axelrod, The Evolution of Cooperation, Basic Books, 1984"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "(cooperate, cooperate) is Pareto efficient among pure outcomes"
+scope = "pure outcomes only; mixed or correlated outcomes are not compared"
+expected = "ACCEPT"

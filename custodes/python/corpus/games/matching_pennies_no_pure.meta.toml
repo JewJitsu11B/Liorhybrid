@@ -1,0 +1,8 @@
+# provenance for matching_pennies_no_pure.json (not part of the hashed certificate)
+spec_id = "Q.game_no_pure_nash"
+source = "J. von Neumann and O. Morgenstern, Theory of Games and Economic Behavior, Princeton, 1944"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "matching pennies has no pure Nash equilibrium"
+scope = "an impossibility claim over all four profiles; no witness"
+expected = "ACCEPT"

@@ -1,0 +1,9 @@
+# provenance for shapley_correlated.json (not part of the hashed certificate)
+spec_id = "Q.game_correlated"
+source = "L. S. Shapley, Some topics in two-person games, in Advances in Game Theory, Annals of Mathematics Studies 52, Princeton, 1964, 1-28"
+citation_status = "constructed"
+assumptions = "the payoffs as stated, in the common normalisation (1 for a win, 0 otherwise)"
+claim = "the uniform distribution over the six profiles in which some player wins is a correlated equilibrium"
+scope = "this joint distribution; Shapley's game was chosen because its play cycles"
+expected = "ACCEPT"
+expected_value = "['1/6', '1/6', '0', '0', '1/6', '1/6', '1/6', '0', '1/6']"

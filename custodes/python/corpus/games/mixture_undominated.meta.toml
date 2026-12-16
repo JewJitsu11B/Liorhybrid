@@ -1,0 +1,8 @@
+# provenance for mixture_undominated.json (not part of the hashed certificate)
+spec_id = "Q.game_undominated"
+source = "constructed (the standard textbook illustration)"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "with the middle row raised to (2, 2), no mixture dominates it"
+scope = "the witness is a belief to which the middle row is a best response"
+expected = "ACCEPT"

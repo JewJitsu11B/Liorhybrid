@@ -1,7 +1,10 @@
 """The custodiet runner: runs the steps of steps.toml and writes one report (docs/plans/RUNNER_API.md).
 
     python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
-                                   [--no-waivers] [--report-dir DIR] [--list] [--root DIR]
+                                   [--no-waivers] [--release] [--report-dir DIR] [--list] [--root DIR]
+
+A release run (--release) refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
+and strict typing; it exits 0 only if all nine gates and every other selected step pass.
 
 Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
@@ -43,12 +46,15 @@ CONFIG_VERSION = 1
 MAX_JOBS = 12
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 G0_STEP = "g0"
+RELEASE_GATES = tuple(f"g{i}" for i in range(9))   # a release run must select every one of these
 G8_STEP = "g8"
 RENUMBER_NOTE = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8."
 PROBE_TIMEOUT_S = 120
+BUILD_TIMEOUT_S = 3600
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
-STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds")
+BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
@@ -90,6 +96,7 @@ class Step:
     run_first: bool = False
     exclusive: bool = False   # runs alone, after every other step, one exclusive step at a time
     timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
+    builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
 
     @property
     def is_tool_step(self) -> bool:
@@ -132,10 +139,11 @@ class RunConfig:
     strict_types: bool = True
     no_waivers: bool = False
     target: str = "targets/custodes.toml"
+    release: bool = False   # command line only (--release), never read from or saved to custodiet.toml
 
 
 class Event(TypedDict, total=False):
-    kind: Literal["start", "line", "end", "g8", "done"]
+    kind: Literal["start", "line", "end", "g8", "build", "done"]
     step: str
     status: Status
     text: str
@@ -273,7 +281,17 @@ def _parse_step(raw: object, n: int) -> Step:
                 scope=scope, strict=_bool(t["strict"], f"{where} strict") if "strict" in t else False,
                 run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False,
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
-                timeout_s=_step_timeout(t, where))
+                timeout_s=_step_timeout(t, where), builds=_builds(t, where))
+
+
+def _builds(t: Mapping[str, object], where: str) -> tuple[str, ...]:
+    if "builds" not in t:
+        return ()
+    got = _str_list(t["builds"], f"{where} builds")
+    bad = [b for b in got if b not in BUILDS]
+    if bad:
+        raise ConfigError(f"{where} builds: unknown build {bad[0]!r} (known: {', '.join(BUILDS)})")
+    return tuple(dict.fromkeys(got))
 
 
 def load_registry(root: Path) -> Registry:
@@ -395,8 +413,25 @@ def _python() -> str:
     return os.environ.get("CUSTODES_PYTHON") or sys.executable
 
 
+# Where elan and rustup install their tools. A shell's profile puts them on PATH; a desktop launcher, cron or a
+# non-login shell often does not, and then every Lean and Rust step would show as "not installed". They are
+# appended, so a PATH that already names a lean or cargo still wins. Nothing is trusted by this: G7 and every
+# tool probe still check the pinned version of whatever binary is found.
+USER_TOOL_DIRS = (".elan/bin", ".cargo/bin")
+
+
+def with_user_tool_dirs(path: str, home: Path) -> str:
+    parts = [p for p in path.split(os.pathsep) if p]
+    for d in USER_TOOL_DIRS:
+        full = str(home / d)
+        if full not in parts and (home / d).is_dir():
+            parts.append(full)
+    return os.pathsep.join(parts)
+
+
 def _env(root: Path) -> dict[str, str]:
     env = dict(os.environ)
+    env["PATH"] = with_user_tool_dirs(env.get("PATH", ""), Path.home())
     for v in THREAD_VARS:
         env[v] = "1"
     env["CUSTODES_PYTHON"] = _python()
@@ -763,6 +798,41 @@ def _run_wave(ctx: _Ctx, wave: Sequence[Step], outcomes: dict[str, StepOutcome])
                 ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
 
 
+def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[str], Path]]:
+    """What the selected steps declare they read (`builds` in steps.toml): the Lean library ("lean") and the
+    release CLI ("cli"). Built once, before every wave, so no step reads a build output while another step
+    rebuilds it (2026-12-16: G5 read Custodes.olean while a parallel `lake build` rewrote it, and the self-test
+    ran a day-old custodiet that did not know the newest certificate kinds)."""
+    out: list[tuple[str, list[str], Path]] = []
+    want = {b for s in steps for b in s.builds}
+    lean = root / "lean"
+    if "lean" in want and ((lean / "lakefile.lean").is_file() or (lean / "lakefile.toml").is_file()):
+        out.append(("Lean library", ["lake", "build"], lean))
+    rust = root / "rust"
+    if "cli" in want and (rust / "Cargo.toml").is_file():
+        out.append(("release CLI", ["cargo", "build", "--locked", "--release", "-p", "custodes-cli"], rust))
+    return out
+
+
+def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
+    """Run every needed build in order. Returns None, or why a build failed (then no step runs)."""
+    for what, argv, cwd in _builds_needed(ctx.root, steps):
+        ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
+        t0 = time.monotonic()
+        try:
+            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root), capture_output=True, text=True, errors="replace",
+                               timeout=BUILD_TIMEOUT_S, check=False)
+        except FileNotFoundError:
+            return f"{what}: {argv[0]} was not found"
+        except subprocess.TimeoutExpired:
+            return f"{what}: `{' '.join(argv)}` did not finish within {BUILD_TIMEOUT_S} s"
+        if r.returncode != 0:
+            tail = " | ".join((r.stdout + r.stderr).strip().splitlines()[-3:])
+            return f"{what}: `{' '.join(argv)}` exited {r.returncode}: {tail}"
+        ctx.emit({"kind": "build", "step": "", "text": f"{what}: built ({time.monotonic() - t0:.1f} s)"})
+    return None
+
+
 def run(reg: Registry, cfg: RunConfig, root: Path, *,
         on_event: Callable[[Event], None] | None = None,
         cancel: threading.Event | None = None) -> RunReport:
@@ -772,6 +842,12 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
     _check_ids(selected, reg, "step selection")
     if not selected:
         raise ConfigError("step selection is empty")
+    if cfg.release:
+        absent = [g for g in RELEASE_GATES if g not in selected]
+        if absent:
+            raise ConfigError("a release run must run every gate G0 to G8; not selected: " + ", ".join(absent))
+        if not cfg.no_waivers:
+            raise ConfigError("a release run refuses waivers; --release sets --no-waivers")
     if cfg.no_waivers and not cfg.strict_types:
         raise ConfigError("--no-waivers (a release run) requires strict type checking; drop --no-strict")
     if cfg.timeout_s <= 0:
@@ -794,6 +870,13 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
             ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": why, "elapsed_s": 0.0})
         else:
             runnable.append(s)
+    broken = _build(ctx, runnable) if runnable else None
+    if broken is not None:
+        for s in runnable:
+            outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"build failed, step not run: {broken}", None, [])
+            ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
+                      "elapsed_s": 0.0})
+        return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
     # execution order: run_first steps (G0) to completion, then the rest in file order, then each exclusive
     # step alone (it brings its own threads; running it beside others starves both), g8 last
     rest = [s for s in runnable if s.id != G8_STEP]
@@ -871,7 +954,7 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         "schema": REPORT_SCHEMA, "run_id": ctx.run_id, "started": started, "finished": finished,
         "root": str(ctx.root), "exit_code": code, "bottom_line": bottom,
         "typing_mode": "strict" if ctx.cfg.strict_types else "default", "strict_types": ctx.cfg.strict_types,
-        "no_waivers": ctx.cfg.no_waivers, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
+        "no_waivers": ctx.cfg.no_waivers, "release": ctx.cfg.release, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
         "config": {"steps": ctx.cfg.steps, "jobs": ctx.jobs, "timeout_s": ctx.cfg.timeout_s,
                    "target": ctx.cfg.target, "report_dir": str(rd)},
         "steps": [{"step": o.step, "title": titles[o.step].title, "group": titles[o.step].group,
@@ -921,6 +1004,8 @@ def _print_event(ev: Event) -> None:
         print(f"{ev.get('status', ''):7} {step} ({ev.get('elapsed_s', 0.0):.1f} s): {ev.get('text', '')}", flush=True)
     elif kind == "g8":
         print(f"  [{step}] {ev.get('text', '')}", flush=True)
+    elif kind == "build":
+        print(f"BUILD   {ev.get('text', '')}", flush=True)
     elif kind == "done":
         print(f"\n{ev.get('text', '')}", flush=True)
 
@@ -947,6 +1032,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--jobs", type=int, help=f"steps at once (at most {MAX_JOBS})")
     ap.add_argument("--no-strict", action="store_true", help="type checkers in default mode (weaker)")
     ap.add_argument("--no-waivers", action="store_true", help="a waived G8 violation fails (release runs)")
+    ap.add_argument("--release", action="store_true",
+                    help="a release run: every gate G0 to G8 must be selected; implies --no-waivers")
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
     ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
@@ -973,8 +1060,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.jobs = min(int(a.jobs), MAX_JOBS)
         if a.no_strict:
             cfg.strict_types = False
-        if a.no_waivers:
+        if a.no_waivers or a.release:
             cfg.no_waivers = True
+        if a.release:
+            cfg.release = True
         if a.report_dir:
             cfg.report_dir = Path(a.report_dir).resolve()
         rep = run(reg, cfg, root, on_event=_print_event)

@@ -1,0 +1,8 @@
+# provenance for pd_interval_defect_accept.json (not part of the hashed certificate)
+spec_id = "Q.game_interval_accept"
+source = "constructed (the prisoner's dilemma with an uncertain temptation payoff)"
+citation_status = "constructed"
+assumptions = "temptation anywhere in [2, 4]"
+claim = "(defect, defect) is a pure equilibrium for every payoff table in the box"
+scope = "ACCEPT over the whole box"
+expected = "ACCEPT"

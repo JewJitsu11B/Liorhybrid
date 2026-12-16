@@ -105,7 +105,7 @@ It installs:
 
 | what | where | pinned by |
 |---|---|---|
-| sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](tools/requirements-full.txt), checked against `targets/custodes.toml` |
+| sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](tools/requirements-full.txt), checked against `targets/custodes.toml`; installed from [`tools/requirements-lock.txt`](tools/requirements-lock.txt) (every transitive package, exact version and sha256) |
 | Lean 4 v4.35.0 with Mathlib, the Custodes library | `lean/.lake` | `lean/lean-toolchain`, `lean/lake-manifest.json` |
 | leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain` |
 | Physlib at commit 8c87bdf, the PhysCheck project | `physcheck/.lake` | `physcheck/lakefile.toml` |
@@ -126,6 +126,27 @@ run from inside it. Releases: [`.github/workflows/pypi.yml`](.github/workflows/p
 
 Licence: PolyForm Noncommercial 1.0.0, noncommercial research use only; commercial terms to be
 determined. See [`LICENSE.md`](LICENSE.md).
+
+## Roadmap
+
+Draft, as of 2026-12-16. Plans are specifications, not results; a release ships only what its battery certifies.
+
+| Release | Focus | Status | Plan |
+| --- | --- | --- | --- |
+| v0.1.5 | Gates G0-G8, 11 claim kinds, the advanced self-test | tagged | |
+| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | F1 committed, F2 in progress | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
+| v0.1.7 | F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation | planned | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
+| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | planned | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
+| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | planned | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalogue refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | planned | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+
+## Releasing
+
+Bump `version` in `rust/Cargo.toml` and push to `main`. The `pypi` workflow sees a version that has no tag yet,
+builds and smoke-tests every wheel, waits for the maintainer's approval on the `pypi` environment, publishes to
+PyPI, and only then tags the commit `v<version>` and attaches the CLI binaries to the GitHub release. A push that
+does not change the version releases nothing. Nobody creates tags by hand (pushing one still works).
 
 ## Repository status
 

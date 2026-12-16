@@ -1,0 +1,9 @@
+# provenance for matching_pennies_value.json (not part of the hashed certificate)
+spec_id = "Q.game_zero_sum_value"
+source = "J. von Neumann and O. Morgenstern, Theory of Games and Economic Behavior, Princeton, 1944"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "matching pennies has value 0, both players optimal at (1/2, 1/2)"
+scope = "value and one optimal pair, against every real mixture"
+expected = "ACCEPT"
+expected_value = "0"

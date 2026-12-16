@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Z3: a third, independent decision procedure for four claim families.
+"""Z3: a third, independent decision procedure for five claim families.
 
 What it decides (the CLAIM, never the witness):
 
@@ -26,6 +26,18 @@ What it decides (the CLAIM, never the witness):
   has c.x > M"; Z3 gets the negation (exists M bounding c.x on the whole feasible set) and decides it
   by quantifier elimination in linear real arithmetic. The witnesses (x, y, r) are never read.
 
+* Q.game_* (s, u): finite strategic games. A pure choice is a set of one-hot Booleans, so existence is a
+  real existential for Z3. Pure equilibrium: no (player, strategy) deviation gains (unsat). No pure
+  equilibrium: no profile is one (unsat). Mixed / eps equilibrium: no player gains (more than eps) by ANY
+  mixture, as real variables (QF_LRA unsat), so the pure-deviation reduction the Lean proof uses is not
+  assumed here. Dominated / undominated: some mixture strictly beats the strategy against every profile
+  of the others (sat / unsat). Pareto: some outcome dominates p (sat / unsat). Witnesses (mu, beta, q)
+  are never read; for mixed and eps the profile sigma is the claim itself. Correlated: Z3 picks one
+  incentive constraint (one-hot) whose gain is positive (unsat = equilibrium). Zero-sum value: two real
+  LPs, a guarantee of v for player 0 and a hold to v by player 1 (both sat; sigma is never read). Interval:
+  every payoff entry is a real variable in its box; accept = no table breaks the equilibrium, reject = no
+  table makes one, abstain = both kinds exist (u_yes, u_no are never read).
+
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
 
@@ -44,6 +56,7 @@ import argparse
 import functools
 import hashlib
 import importlib
+import itertools
 import json
 import operator
 import random
@@ -95,6 +108,7 @@ class Z3Arith(Protocol):
     def __le__(self, other: Z3Arith | int, /) -> Z3Bool: ...
     def __ge__(self, other: Z3Arith | int, /) -> Z3Bool: ...
     def __gt__(self, other: Z3Arith | int, /) -> Z3Bool: ...
+    def __lt__(self, other: Z3Arith | int, /) -> Z3Bool: ...
 
 
 class Z3Value(Protocol):
@@ -134,6 +148,8 @@ class Z3Module(Protocol):
     def Solver(self, ctx: Z3Context | None = None) -> Z3Solver: ...
     def ForAll(self, vs: list[Z3Arith], body: Z3Bool) -> Z3Bool: ...
     def Implies(self, a: Z3Bool, b: Z3Bool) -> Z3Bool: ...
+    def Bool(self, name: str, ctx: Z3Context) -> Z3Bool: ...
+    def If(self, c: Z3Bool, a: Z3Arith, b: Z3Arith) -> Z3Arith: ...
     def is_rational_value(self, v: Z3Value) -> bool: ...
     def is_true(self, v: Z3Value) -> bool: ...
 
@@ -159,10 +175,16 @@ FIX = Path(__file__).resolve().parent / "fixtures" / "z3"
 MARGINAL_LEAN = ROOT / "lean" / "Custodes" / "Algebra" / "Marginal.lean"
 CHECK_MARGINAL = ROOT / "python" / "check_marginal.py"
 CERT_DIRS = [ROOT / "python" / "examples", ROOT / "python" / "custodes_cert" / "selftest_certs",
-             ROOT / "python" / "corpus" / "lp"]
+             ROOT / "python" / "corpus" / "lp", ROOT / "python" / "corpus" / "games"]
 FAMILY_OF = {"Q.unique_solve": "unique_solve", "Q.posdef": "posdef", "QI.posdef": "posdef",
-             "Q.lp_optimal": "lp", "Q.lp_infeasible": "lp", "Q.lp_unbounded": "lp"}
-FAMILIES = ("unique_solve", "posdef", "farkas", "lp")
+             "Q.lp_optimal": "lp", "Q.lp_infeasible": "lp", "Q.lp_unbounded": "lp",
+             "Q.game_pure_nash": "games", "Q.game_no_pure_nash": "games", "Q.game_mixed_nash": "games",
+             "Q.game_eps_nash": "games", "Q.game_dominated": "games", "Q.game_undominated": "games",
+             "Q.game_pareto_efficient": "games", "Q.game_pareto_dominated": "games",
+             "Q.game_correlated": "games", "Q.game_not_correlated": "games", "Q.game_zero_sum_value": "games",
+             "Q.game_interval_accept": "games", "Q.game_interval_reject": "games",
+             "Q.game_interval_abstain": "games"}
+FAMILIES = ("unique_solve", "posdef", "farkas", "lp", "games")
 TIMEOUT_MS = 120_000
 MAX_THREADS = 3
 
@@ -386,6 +408,321 @@ def decide_lp_unbounded(data: object, ctx: Z3Context) -> tuple[bool, str]:
     return False, "sat: some M bounds c.x on every feasible point (or the program is infeasible)"
 
 
+# ---------------------------------------------------------------- finite games (F2)
+# Profiles are enumerated with itertools.product, player 0 most significant: the order of the payoff tables.
+# A pure choice (a profile, or a deviation) is a set of one-hot Boolean variables, so "there is a profile
+# such that ..." is a genuine existential for Z3, not a loop in Python.
+
+def _game_input(data: object) -> tuple[dict[object, object], list[int], list[tuple[int, ...]], list[list[Fraction]]]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    sl = as_list(obj.get("s"))
+    if sl is None or not sl or not all(isinstance(k, int) and not isinstance(k, bool) and k >= 1 for k in sl):
+        raise Refused("malformed_game: s must list positive strategy counts")
+    s = [int(cast("int", k)) for k in sl]
+    profs = list(itertools.product(*(range(k) for k in s)))
+    u = qmat(obj.get("u"))
+    if len(u) != len(s) or any(len(r) != len(profs) for r in u):
+        raise Refused("malformed_game: u must have one table per player, one entry per profile")
+    return obj, s, profs, u
+
+
+def _pure(obj: dict[object, object], key: str, s: list[int]) -> tuple[int, ...]:
+    p = as_list(obj.get(key))
+    if p is None or len(p) != len(s) or not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x < k
+                                                 for x, k in zip(p, s)):
+        raise Refused(f"malformed_profile: {key}")
+    return tuple(int(cast("int", x)) for x in p)
+
+
+def _onehot(name: str, k: int, ctx: Z3Context) -> tuple[list[Z3Bool], Z3Bool]:
+    v = [z3.Bool(f"{name}_{t}", ctx) for t in range(k)]
+    one = zand([zor(v, ctx)] + [z3.Not(z3.And(v[a], v[b])) for a in range(k) for b in range(a + 1, k)], ctx)
+    return v, one
+
+
+def _chosen_pay(u_i: list[Fraction], profs: list[tuple[int, ...]], pick: Callable[[tuple[int, ...]], Z3Bool],
+                ctx: Z3Context) -> Z3Arith:
+    """The payoff of the profile selected by the one-hot choice: sum over profiles of If(selected, u, 0)."""
+    return zsum([z3.If(pick(p), rv(x, ctx), rv(Fraction(0), ctx)) for p, x in zip(profs, u_i)], ctx)
+
+
+def decide_game_pure(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """p is a pure equilibrium. Negation: some (player, strategy) deviation, chosen by Z3, gains. unsat = holds."""
+    obj, s, profs, u = _game_input(data)
+    p = _pure(obj, "p", s)
+    idx = {q_: k for k, q_ in enumerate(profs)}
+    devs = [(i, a) for i in range(len(s)) for a in range(s[i])]
+    d, one = _onehot("dev", len(devs), ctx)
+    gain = zsum([z3.If(d[t], rv(u[i][idx[p[:i] + (a,) + p[i + 1:]]] - u[i][idx[p]], ctx), rv(Fraction(0), ctx))
+                 for t, (i, a) in enumerate(devs)], ctx)
+    sv = z3.Solver(ctx=ctx)
+    sv.add(one, gain > 0)
+    if check(sv) == z3.unsat:
+        return True, f"unsat: no unilateral deviation from {list(p)} gains ({len(devs)} deviations)"
+    return False, "sat: a profitable deviation exists"
+
+
+def _nash_at(c: list[list[Z3Bool]], s: list[int], profs: list[tuple[int, ...]], u: list[list[Fraction]],
+             ctx: Z3Context) -> Z3Bool:
+    """The profile chosen by the one-hot vectors c is a pure equilibrium."""
+    def sel(p: tuple[int, ...], skip: int = -1) -> Z3Bool:
+        return zand([c[j][p[j]] for j in range(len(s)) if j != skip], ctx)
+    conds: list[Z3Bool] = []
+    for i in range(len(s)):
+        here = _chosen_pay(u[i], profs, sel, ctx)
+        for a in range(s[i]):
+            there = zsum([z3.If(sel(p, i), rv(x, ctx), rv(Fraction(0), ctx)) for p, x in zip(profs, u[i]) if p[i] == a], ctx)
+            conds.append(there <= here)
+    return zand(conds, ctx)
+
+
+def decide_game_no_pure(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """No pure equilibrium exists. Z3 searches for a profile (one-hot per player) that is one. unsat = holds."""
+    _, s, profs, u = _game_input(data)
+    sv = z3.Solver(ctx=ctx)
+    c: list[list[Z3Bool]] = []
+    for i, k in enumerate(s):
+        v, one = _onehot(f"c{i}", k, ctx)
+        c.append(v)
+        sv.add(one)
+    sv.add(_nash_at(c, s, profs, u, ctx))
+    if check(sv) == z3.unsat:
+        return True, f"unsat: none of the {len(profs)} profiles is a pure equilibrium"
+    mdl = sv.model()
+    found = [next(t for t in range(k) if z3.is_true(mdl.eval(c[i][t], model_completion=True))) for i, k in enumerate(s)]
+    return False, f"sat: {found} is a pure equilibrium"
+
+
+def _mixed_in(obj: dict[object, object], s: list[int]) -> list[list[Fraction]]:
+    rows = as_list(obj.get("sigma"))
+    if rows is None or len(rows) != len(s):
+        raise Refused("malformed_profile: sigma")
+    out: list[list[Fraction]] = []
+    for r, k in zip(rows, s):
+        rl = as_list(r)
+        if rl is None or len(rl) != k:
+            raise Refused("malformed_profile: sigma row")
+        out.append([q(v) for v in rl])
+    return out
+
+
+def _decide_eps(data: object, ctx: Z3Context, eps: Fraction) -> tuple[bool, str]:
+    """sigma is a mixed profile and no player gains more than eps by switching to ANY mixture tau (real
+    variables, not only pure strategies). Negation: some player and some tau gain more. unsat = holds."""
+    obj, s, profs, u = _game_input(data)
+    sig = _mixed_in(obj, s)
+    if any(x < 0 for r in sig for x in r) or any(sum(r) != 1 for r in sig):
+        return False, "sigma is not a probability profile"
+    def weight(p: tuple[int, ...], skip: int) -> Fraction:
+        w = Fraction(1)
+        for j, x in enumerate(p):
+            if j != skip:
+                w *= sig[j][x]
+        return w
+    alts: list[Z3Bool] = []
+    for i in range(len(s)):
+        base = sum((weight(p, -1) * u[i][k] for k, p in enumerate(profs)), Fraction(0))
+        tau = [z3.Real(f"tau{i}_{a}", ctx) for a in range(s[i])]
+        dev = zsum([tau[p[i]] * rv(weight(p, i) * u[i][k], ctx) for k, p in enumerate(profs)], ctx)
+        alts.append(zand([t >= 0 for t in tau] + [zeq(zsum(tau, ctx), 1), dev > rv(base + eps, ctx)], ctx))
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zor(alts, ctx))
+    if check(sv) == z3.unsat:
+        return True, f"unsat: no mixed deviation gains more than {eps}"
+    return False, f"sat: some player gains more than {eps} by a mixed deviation"
+
+
+def decide_game_mixed(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    return _decide_eps(data, ctx, Fraction(0))
+
+
+def decide_game_eps(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    eps = q(obj.get("eps"))
+    if eps < 0:
+        raise Refused("malformed_value: eps < 0")
+    return _decide_eps(data, ctx, eps)
+
+
+def _dominance_query(data: object, ctx: Z3Context) -> tuple[Z3Solver, int, int]:
+    """sat iff some mixture mu of player i's strategies does strictly better than a against every
+    profile of the others. The witness (mu or beta) is never read."""
+    obj, s, profs, u = _game_input(data)
+    i, a = obj.get("i"), obj.get("a")
+    if not (isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(s)
+            and isinstance(a, int) and not isinstance(a, bool) and 0 <= a < s[i]):
+        raise Refused("malformed_player: i, a")
+    idx = {p: k for k, p in enumerate(profs)}
+    mu = [z3.Real(f"mu{b}", ctx) for b in range(s[i])]
+    conds: list[Z3Bool] = [m >= 0 for m in mu] + [zeq(zsum(mu, ctx), 1)]
+    for p in profs:
+        if p[i] != 0:
+            continue     # one constraint per profile of the others
+        mix = zsum([mu[b] * rv(u[i][idx[p[:i] + (b,) + p[i + 1:]]], ctx) for b in range(s[i])], ctx)
+        conds.append(mix > rv(u[i][idx[p[:i] + (a,) + p[i + 1:]]], ctx))
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zand(conds, ctx))
+    return sv, i, a
+
+
+def decide_game_dominated(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    sv, i, a = _dominance_query(data, ctx)
+    if check(sv) == z3.sat:
+        return True, f"sat: a mixture strictly dominates strategy {a} of player {i}"
+    return False, f"unsat: no mixture strictly dominates strategy {a} of player {i}"
+
+
+def decide_game_undominated(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    sv, i, a = _dominance_query(data, ctx)
+    if check(sv) == z3.unsat:
+        return True, f"unsat: no mixture strictly dominates strategy {a} of player {i}"
+    return False, f"sat: a mixture strictly dominates strategy {a} of player {i}"
+
+
+def _pareto_query(data: object, ctx: Z3Context) -> Z3Solver:
+    """sat iff some pure outcome (one-hot per player) Pareto-dominates p. The witness q is never read."""
+    obj, s, profs, u = _game_input(data)
+    p = _pure(obj, "p", s)
+    idx = {q_: k for k, q_ in enumerate(profs)}
+    sv = z3.Solver(ctx=ctx)
+    c: list[list[Z3Bool]] = []
+    for j, k in enumerate(s):
+        v, one = _onehot(f"q{j}", k, ctx)
+        c.append(v)
+        sv.add(one)
+    def sel(r: tuple[int, ...]) -> Z3Bool:
+        return zand([c[j][r[j]] for j in range(len(s))], ctx)
+    pays = [_chosen_pay(u[i], profs, sel, ctx) for i in range(len(s))]
+    sv.add(zand([rv(u[i][idx[p]], ctx) <= pays[i] for i in range(len(s))], ctx),
+           zor([pays[i] > rv(u[i][idx[p]], ctx) for i in range(len(s))], ctx))
+    return sv
+
+
+def decide_game_pareto_efficient(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    if check(_pareto_query(data, ctx)) == z3.unsat:
+        return True, "unsat: no outcome Pareto-dominates p"
+    return False, "sat: some outcome Pareto-dominates p"
+
+
+def decide_game_pareto_dominated(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    if check(_pareto_query(data, ctx)) == z3.sat:
+        return True, "sat: some outcome Pareto-dominates p"
+    return False, "unsat: p is Pareto efficient"
+
+
+def decide_game_correlated_query(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """(is pi a correlated equilibrium, reason). Negation: Z3 picks one (player, recommendation, switch)
+    triple, one-hot, whose summed gain is positive. unsat (and pi a distribution) = it is one."""
+    obj, s, profs, u = _game_input(data)
+    pl = as_list(obj.get("pi"))
+    if pl is None or len(pl) != len(profs):
+        raise Refused("malformed_profile: pi")
+    pi = [q(v) for v in pl]
+    if any(x < 0 for x in pi) or sum(pi) != 1:
+        return False, "pi is not a distribution"
+    idx = {p_: k for k, p_ in enumerate(profs)}
+    trip = [(i, a, b) for i in range(len(s)) for a in range(s[i]) for b in range(s[i]) if a != b]
+    if not trip:
+        return True, "no player has a second strategy"
+    d, one = _onehot("rec", len(trip), ctx)
+    gains: list[Z3Arith] = []
+    for t, (i, a, b) in enumerate(trip):
+        g = sum((pi[k] * (u[i][idx[p_[:i] + (b,) + p_[i + 1:]]] - u[i][k]) for k, p_ in enumerate(profs) if p_[i] == a),
+                Fraction(0))
+        gains.append(z3.If(d[t], rv(g, ctx), rv(Fraction(0), ctx)))
+    sv = z3.Solver(ctx=ctx)
+    sv.add(one, zsum(gains, ctx) > 0)
+    if check(sv) == z3.unsat:
+        return True, f"unsat: no switch from a recommendation gains ({len(trip)} incentive constraints)"
+    return False, "sat: some recommendation is worth deviating from"
+
+
+def decide_game_correlated(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    return decide_game_correlated_query(data, ctx)
+
+
+def decide_game_not_correlated(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    holds, why = decide_game_correlated_query(data, ctx)
+    return not holds, why
+
+
+def decide_game_zero_sum_value(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """v is the value, decided WITHOUT sigma: some real row mixture x keeps player 0 at least v against every
+    column, and some real column mixture y holds player 0 to at most v against every row (both sat)."""
+    obj, s, profs, u = _game_input(data)
+    if len(s) != 2:
+        raise Refused("malformed_game: a zero-sum value needs two players")
+    if any(u[1][k] != -u[0][k] for k in range(len(profs))):
+        return False, "not zero-sum"
+    v = q(obj.get("v"))
+    A = [[u[0][r * s[1] + c] for c in range(s[1])] for r in range(s[0])]
+    x = [z3.Real(f"x{r}", ctx) for r in range(s[0])]
+    y = [z3.Real(f"y{c}", ctx) for c in range(s[1])]
+    lo = z3.SolverFor("QF_LRA", ctx=ctx)
+    lo.add(zand([t >= 0 for t in x] + [zeq(zsum(x, ctx), 1)] +
+                [zsum([x[r] * rv(A[r][c], ctx) for r in range(s[0])], ctx) >= rv(v, ctx) for c in range(s[1])], ctx))
+    hi = z3.SolverFor("QF_LRA", ctx=ctx)
+    hi.add(zand([t >= 0 for t in y] + [zeq(zsum(y, ctx), 1)] +
+                [zsum([y[c] * rv(A[r][c], ctx) for c in range(s[1])], ctx) <= rv(v, ctx) for r in range(s[0])], ctx))
+    a, b = check(lo) == z3.sat, check(hi) == z3.sat
+    if a and b:
+        return True, f"sat twice: player 0 can guarantee {v} and player 1 can hold it to {v}"
+    return False, f"guarantee {'found' if a else 'missing'}, hold {'found' if b else 'missing'}"
+
+
+def _interval_query(data: object, ctx: Z3Context) -> tuple[Z3Solver, Z3Bool, Z3Bool, bool]:
+    """Real payoffs w (every entry) constrained to the box; returns (solver with the box, 'p is an
+    equilibrium of w', its negation, box non-empty). The witnesses u_yes, u_no are never read."""
+    obj, s, profs, lo = _game_input({**(as_dict(data) or {}), "u": (as_dict(data) or {}).get("lo")})
+    hi = qmat(obj.get("hi"))
+    if len(hi) != len(s) or any(len(r) != len(profs) for r in hi):
+        raise Refused("malformed_game: hi must match lo")
+    p = _pure(obj, "p", s)
+    idx = {p_: k for k, p_ in enumerate(profs)}
+    w = [[z3.Real(f"w{i}_{k}", ctx) for k in range(len(profs))] for i in range(len(s))]
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zand([rv(lo[i][k], ctx) <= w[i][k] for i in range(len(s)) for k in range(len(profs))] +
+                [w[i][k] <= rv(hi[i][k], ctx) for i in range(len(s)) for k in range(len(profs))], ctx))
+    nonempty = check(sv) == z3.sat
+    nash = zand([w[i][idx[p[:i] + (a,) + p[i + 1:]]] <= w[i][idx[p]] for i in range(len(s)) for a in range(s[i])], ctx)
+    return sv, nash, z3.Not(nash), nonempty
+
+
+def decide_game_interval_accept(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    sv, _, notnash, nonempty = _interval_query(data, ctx)
+    if not nonempty:
+        return False, "the box is empty"
+    sv.add(notnash)
+    if check(sv) == z3.unsat:
+        return True, "unsat: no payoff table in the box breaks the equilibrium"
+    return False, "sat: some payoff table in the box breaks it"
+
+
+def decide_game_interval_reject(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    sv, nash, _, nonempty = _interval_query(data, ctx)
+    if not nonempty:
+        return False, "the box is empty"
+    sv.add(nash)
+    if check(sv) == z3.unsat:
+        return True, "unsat: no payoff table in the box makes p an equilibrium"
+    return False, "sat: some payoff table in the box makes p an equilibrium"
+
+
+def decide_game_interval_abstain(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    sv, nash, _, nonempty = _interval_query(data, ctx)
+    sv2, _, notnash2, _ = _interval_query(data, ctx)
+    sv.add(nash)
+    sv2.add(notnash2)
+    a, b = check(sv) == z3.sat, check(sv2) == z3.sat
+    if nonempty and a and b:
+        return True, "sat twice: the box holds a table with p an equilibrium and one without"
+    return False, f"equilibrium table {'found' if a else 'missing'}, non-equilibrium table {'found' if b else 'missing'}"
+
+
 def leading_minors_positive(S: list[list[Fraction]]) -> bool:
     """Sylvester, exact: every leading principal minor > 0 (S symmetric). Fraction elimination."""
     n = len(S)
@@ -600,7 +937,17 @@ def cert_item(path: Path, iid: str, kind: str, expect: str = "confirm", why: str
         data = c.get("data")
         fn = {"Q.unique_solve": decide_unique_solve, "Q.posdef": decide_posdef_q,
               "QI.posdef": decide_posdef_qi, "Q.lp_optimal": decide_lp_optimal,
-              "Q.lp_infeasible": decide_lp_infeasible, "Q.lp_unbounded": decide_lp_unbounded}[spec]
+              "Q.lp_infeasible": decide_lp_infeasible, "Q.lp_unbounded": decide_lp_unbounded,
+              "Q.game_pure_nash": decide_game_pure, "Q.game_no_pure_nash": decide_game_no_pure,
+              "Q.game_mixed_nash": decide_game_mixed, "Q.game_eps_nash": decide_game_eps,
+              "Q.game_dominated": decide_game_dominated, "Q.game_undominated": decide_game_undominated,
+              "Q.game_pareto_efficient": decide_game_pareto_efficient,
+              "Q.game_pareto_dominated": decide_game_pareto_dominated,
+              "Q.game_correlated": decide_game_correlated, "Q.game_not_correlated": decide_game_not_correlated,
+              "Q.game_zero_sum_value": decide_game_zero_sum_value,
+              "Q.game_interval_accept": decide_game_interval_accept,
+              "Q.game_interval_reject": decide_game_interval_reject,
+              "Q.game_interval_abstain": decide_game_interval_abstain}[spec]
         # decoded inside the worker; a malformed value raises Refused there and is reported as such
         fn_checked: Callable[[Z3Context], tuple[bool, str]] = functools.partial(fn, data)
         return Item(iid, fam, kind, fn_checked, expect, why)

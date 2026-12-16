@@ -1,0 +1,9 @@
+# provenance for bos_mixed.json (not part of the hashed certificate)
+spec_id = "Q.game_mixed_nash"
+source = "R. D. Luce and H. Raiffa, Games and Decisions, Wiley, 1957"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "the fully mixed equilibrium: player 0 plays (2/3, 1/3), player 1 plays (1/3, 2/3)"
+scope = "one of the three equilibria; the two pure ones are not part of this claim"
+expected = "ACCEPT"
+expected_value = "[['2/3', '1/3'], ['1/3', '2/3']]"

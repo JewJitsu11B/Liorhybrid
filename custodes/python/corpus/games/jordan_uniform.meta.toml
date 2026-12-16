@@ -1,0 +1,9 @@
+# provenance for jordan_uniform.json (not part of the hashed certificate)
+spec_id = "Q.game_mixed_nash"
+source = "J. S. Jordan, Three problems in learning mixed-strategy Nash equilibria, Games and Economic Behavior 5 (1993), 368-386"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "all three players mixing (1/2, 1/2) is a mixed Nash equilibrium"
+scope = "three players: the profile is given, not searched for"
+expected = "ACCEPT"
+expected_value = "[['1/2', '1/2'], ['1/2', '1/2'], ['1/2', '1/2']]"

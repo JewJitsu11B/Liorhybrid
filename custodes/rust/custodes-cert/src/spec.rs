@@ -17,7 +17,7 @@ use num_traits::{One, Zero};
 use serde_json::{Map, Value};
 
 /// The known spec ids, with their field. Keep in step with `SPECS` in `custodes_cert/specs.py`.
-pub const SPECS: [(&str, &str); 13] = [
+pub const SPECS: [(&str, &str); 27] = [
     ("Q.unique_solve", "Q"),
     ("Q.inverse", "Q"),
     ("Q.det", "Q"),
@@ -31,7 +31,25 @@ pub const SPECS: [(&str, &str); 13] = [
     ("Q.lp_optimal", "Q"),
     ("Q.lp_infeasible", "Q"),
     ("Q.lp_unbounded", "Q"),
+    ("Q.game_pure_nash", "Q"),
+    ("Q.game_no_pure_nash", "Q"),
+    ("Q.game_mixed_nash", "Q"),
+    ("Q.game_eps_nash", "Q"),
+    ("Q.game_dominated", "Q"),
+    ("Q.game_undominated", "Q"),
+    ("Q.game_pareto_efficient", "Q"),
+    ("Q.game_pareto_dominated", "Q"),
+    ("Q.game_correlated", "Q"),
+    ("Q.game_not_correlated", "Q"),
+    ("Q.game_zero_sum_value", "Q"),
+    ("Q.game_interval_accept", "Q"),
+    ("Q.game_interval_reject", "Q"),
+    ("Q.game_interval_abstain", "Q"),
 ];
+
+/// Limits on a game certificate, as in `custodes_cert/specs.py` (the kernel sums over every profile).
+const MAX_PLAYERS: usize = 6;
+const MAX_PROFILES: usize = 4096;
 
 fn err<T>(m: impl Into<String>) -> Result<T, SchemaError> {
     Err(SchemaError(m.into()))
@@ -169,6 +187,69 @@ fn lp_core(data: &Map<String, Value>) -> Result<(usize, usize), SchemaError> {
     Ok((m, n))
 }
 
+/// A game's data: `s` (1 to MAX_PLAYERS strategy counts, each >= 1, at most MAX_PROFILES profiles) and `u`
+/// (one payoff table per player, one exact rational per profile). Returns (s, number of profiles).
+fn game_core(data: &Map<String, Value>) -> Result<(Vec<usize>, usize), SchemaError> {
+    game_core_key(data, "u")
+}
+
+/// As `game_core`, reading the payoff tables from `key` (`lo` for an interval game).
+fn game_core_key(data: &Map<String, Value>, key: &str) -> Result<(Vec<usize>, usize), SchemaError> {
+    let Some(sv) = data["s"].as_array().filter(|v| (1..=MAX_PLAYERS).contains(&v.len())) else {
+        return err(format!("s must be a list of 1 to {MAX_PLAYERS} strategy counts"));
+    };
+    let mut s = Vec::with_capacity(sv.len());
+    let mut profiles: usize = 1;
+    for k in sv {
+        let Some(k) = k.as_u64().filter(|&k| k >= 1 && k as usize <= MAX_PROFILES) else {
+            return err("s: every strategy count must be an integer >= 1");
+        };
+        profiles = profiles.saturating_mul(k as usize);
+        s.push(k as usize);
+    }
+    if profiles > MAX_PROFILES {
+        return err(format!("the game has {profiles} profiles; at most {MAX_PROFILES} are allowed"));
+    }
+    mat(data, key, dec_q, Some(s.len()), Some(profiles))?;
+    Ok((s, profiles))
+}
+
+/// A pure profile: one in-range strategy index per player.
+fn profile(data: &Map<String, Value>, k: &str, s: &[usize]) -> Result<(), SchemaError> {
+    let ok = data[k].as_array().is_some_and(|p| {
+        p.len() == s.len() && p.iter().zip(s).all(|(x, &n)| x.as_u64().is_some_and(|x| (x as usize) < n))
+    });
+    if ok { Ok(()) } else { err(format!("{k} must list one in-range strategy per player")) }
+}
+
+/// A mixed profile: row i has s[i] exact rationals (the kernel checks that they form distributions).
+fn mixed(data: &Map<String, Value>, s: &[usize]) -> Result<(), SchemaError> {
+    let Some(rows) = data["sigma"].as_array().filter(|r| r.len() == s.len()) else {
+        return err("sigma must give one probability list per player");
+    };
+    for (i, (row, &n)) in rows.iter().zip(s).enumerate() {
+        let Some(row) = row.as_array().filter(|r| r.len() == n) else {
+            return err(format!("sigma[{i}] must have {n} entries"));
+        };
+        for x in row {
+            dec_q(x).map_err(|e| SchemaError(format!("sigma[{i}]: {}", e.0)))?;
+        }
+    }
+    Ok(())
+}
+
+/// A player `i` and one of their strategies `a`. Returns s[i].
+fn player(data: &Map<String, Value>, s: &[usize]) -> Result<usize, SchemaError> {
+    let i = nat(data, "i")?;
+    if i >= s.len() {
+        return err("i out of range");
+    }
+    if nat(data, "a")? >= s[i] {
+        return err("a out of range");
+    }
+    Ok(s[i])
+}
+
 /// Check `data` against the spec `spec_id` (which must be known and belong to `field`).
 pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Result<(), SchemaError> {
     let Some(&(_, want)) = SPECS.iter().find(|(s, _)| *s == spec_id) else {
@@ -293,6 +374,75 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
             vec_of(data, "c", dec_q, n)?;
             vec_of(data, "x", dec_q, n)?;
             vec_of(data, "r", dec_q, n)?;
+        }
+        "Q.game_pure_nash" | "Q.game_pareto_efficient" => {
+            keys(data, &["s", "u", "p"], &[])?;
+            let (s, _) = game_core(data)?;
+            profile(data, "p", &s)?;
+        }
+        "Q.game_no_pure_nash" => {
+            keys(data, &["s", "u"], &[])?;
+            game_core(data)?;
+        }
+        "Q.game_mixed_nash" => {
+            keys(data, &["s", "u", "sigma"], &[])?;
+            let (s, _) = game_core(data)?;
+            mixed(data, &s)?;
+        }
+        "Q.game_eps_nash" => {
+            keys(data, &["s", "u", "sigma", "eps"], &[])?;
+            let (s, _) = game_core(data)?;
+            mixed(data, &s)?;
+            let eps = dec_q(&data["eps"]).map_err(|e| SchemaError(format!("eps: {}", e.0)))?;
+            if eps < Q::zero() {
+                return err("eps must be >= 0");
+            }
+        }
+        "Q.game_dominated" => {
+            keys(data, &["s", "u", "i", "a", "mu"], &[])?;
+            let (s, _) = game_core(data)?;
+            let k = player(data, &s)?;
+            vec_of(data, "mu", dec_q, k)?;
+        }
+        "Q.game_undominated" => {
+            keys(data, &["s", "u", "i", "a", "beta"], &[])?;
+            let (s, profiles) = game_core(data)?;
+            player(data, &s)?;
+            vec_of(data, "beta", dec_q, profiles)?;
+        }
+        "Q.game_pareto_dominated" => {
+            keys(data, &["s", "u", "p", "q"], &[])?;
+            let (s, _) = game_core(data)?;
+            profile(data, "p", &s)?;
+            profile(data, "q", &s)?;
+        }
+        "Q.game_correlated" | "Q.game_not_correlated" => {
+            keys(data, &["s", "u", "pi"], &[])?;
+            let (_, profiles) = game_core(data)?;
+            vec_of(data, "pi", dec_q, profiles)?;
+        }
+        "Q.game_zero_sum_value" => {
+            keys(data, &["s", "u", "sigma", "v"], &[])?;
+            let (s, _) = game_core(data)?;
+            if s.len() != 2 {
+                return err("a zero-sum value certificate needs exactly two players");
+            }
+            mixed(data, &s)?;
+            dec_q(&data["v"]).map_err(|e| SchemaError(format!("v: {}", e.0)))?;
+        }
+        "Q.game_interval_accept" | "Q.game_interval_reject" => {
+            keys(data, &["s", "lo", "hi", "p"], &[])?;
+            let (s, profiles) = game_core_key(data, "lo")?;
+            mat(data, "hi", dec_q, Some(s.len()), Some(profiles))?;
+            profile(data, "p", &s)?;
+        }
+        "Q.game_interval_abstain" => {
+            keys(data, &["s", "lo", "hi", "p", "u_yes", "u_no"], &[])?;
+            let (s, profiles) = game_core_key(data, "lo")?;
+            for k in ["hi", "u_yes", "u_no"] {
+                mat(data, k, dec_q, Some(s.len()), Some(profiles))?;
+            }
+            profile(data, "p", &s)?;
         }
         _ => unreachable!(),
     }

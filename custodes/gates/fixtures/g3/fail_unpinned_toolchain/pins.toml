@@ -1,0 +1,3 @@
+# Pins for another toolchain only: the host's toolchain has none, so G3 must refuse to run.
+["leanprover/lean4:v4.0.0"]
+lean = "0000000000000000000000000000000000000000000000000000000000000000"

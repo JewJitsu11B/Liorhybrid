@@ -8,7 +8,7 @@
 # Build locally:  pip install maturin && maturin build --release      (wheel lands in rust/target/wheels)
 
 [build-system]
-requires = ["maturin>=1.9,<2"]
+requires = ["maturin==1.16.0"]  # pinned: the version the releases are built and tested with
 build-backend = "maturin"
 
 [project]
@@ -48,6 +48,7 @@ strip = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
+faulthandler_timeout = 300   # a test that runs 5 min dumps every thread's stack to stderr (diagnostic only; it does not stop the test)
 markers = ["slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')"]
 
 # Strict typing is the default (docs/plans/ALL_GREEN_PLAN.md). The runner's "Strict type checking" toggle

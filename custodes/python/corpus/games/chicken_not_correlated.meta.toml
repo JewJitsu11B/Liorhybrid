@@ -1,0 +1,8 @@
+# provenance for chicken_not_correlated.json (not part of the hashed certificate)
+spec_id = "Q.game_not_correlated"
+source = "R. J. Aumann, Subjectivity and correlation in randomized strategies, Journal of Mathematical Economics 1 (1974), 67-96"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "a coin flip between (dare, dare) and (chicken, chicken) is not a correlated equilibrium: told to dare, a player knows the other dares too and gains by switching"
+scope = "this joint distribution only"
+expected = "ACCEPT"

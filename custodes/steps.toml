@@ -20,6 +20,9 @@
 #   run_first   optional bool: executed before every other selected step whatever the list order
 #   exclusive   optional bool: runs alone, after every other step (g8 still last)
 #   timeout_s   optional int: this step's own time limit in seconds (default: the run's timeout_s)
+#   builds      optional list of build outputs the step reads: "lean" (the Lean library, `lake build`) and
+#               "cli" (rust/target/release/custodiet). The runner builds them once before any step runs, so no
+#               step reads a build output while another rewrites it; a failed build runs no step.
 #               (G0 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
 #               this file's order, so keep gates in number order G0..G8
 # [tool.<id>]: pin (exact version), version_cmd (argv), setup (how to install); every tool step needs a pin,
@@ -69,6 +72,7 @@ needs = ["python", "lean"]
 est_s = 120
 fixtures = "gates/fixtures/g2"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g3"
@@ -80,6 +84,7 @@ needs = ["python", "lean"]
 est_s = 2600
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g4"
@@ -91,6 +96,7 @@ needs = ["python", "lean"]
 est_s = 60
 fixtures = "gates/fixtures/g4"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g5"
@@ -102,6 +108,7 @@ needs = ["python"]
 est_s = 60
 fixtures = "gates/fixtures/g5"
 interpreter = "venv"
+builds = ["lean"]
 
 [[step]]
 id = "g6"
@@ -142,9 +149,10 @@ group = "Self-tests"
 title = "Self-test"
 description = "Known-correct and corrupted certificates through every layer; reports anything that got through."
 command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
-needs = ["python"]   # tests the custodiet built from this checkout (cd rust && cargo build --release)
+needs = ["python"]   # tests the custodiet built from this checkout (the runner builds it first: builds)
 est_s = 120
 interpreter = "venv"
+builds = ["lean", "cli"]
 
 [[step]]
 id = "selftest_advanced"
@@ -157,6 +165,7 @@ timeout_s = 10800   # measured alone: about 50 min of gates on custodes plus the
 needs = ["python", "lean"]
 est_s = 3000
 interpreter = "venv"
+builds = ["lean", "cli"]
 
 # ---- Wave 1 tools (docs/plans/ALL_GREEN_PLAN.md) ----
 
@@ -205,13 +214,13 @@ scope = { paths = ["rust/custodes-*/src/**/*.rs", "rust/custodes-*/tests/**/*.rs
 [[step]]
 id = "z3"
 group = "Independent systems"
-title = "Z3: decide unique_solve, posdef, Farkas and linear-programming claims"
-description = "Z3 decides each claim from scratch over exact rationals, never reading the witness: unique solutions, positive definiteness (with a Sylvester cross-check), and the infeasibility of the marginal systems in Marginal.lean and check_marginal.py. Linear programs: the optimal value, infeasibility, and unboundedness stated with its quantifiers. Out-of-scope families are refused. A failure means a certificate claims something false, or a planted fault was missed."
+title = "Z3: decide unique_solve, posdef, Farkas, linear-programming and finite-game claims"
+description = "Z3 decides each claim from scratch over exact rationals, never reading the witness: unique solutions, positive definiteness (with a Sylvester cross-check), and the infeasibility of the marginal systems in Marginal.lean and check_marginal.py. Linear programs: the optimal value, infeasibility, and unboundedness stated with its quantifiers. Finite games: pure equilibria and their absence (profiles as Boolean choices), mixed and epsilon equilibria against every real mixed deviation, strict dominance by a mixture, and Pareto efficiency. Out-of-scope families are refused. A failure means a certificate claims something false, or a planted fault was missed."
 command = ["{python}", "tools/independent/z3_certs.py", "--result", "{result}"]
 needs = ["python", "z3"]
 est_s = 2
 interpreter = "venv"
-scope = { paths = ["python/examples/unique_solve.json", "python/examples/posdef.json", "python/examples/posdef_qi.json", "python/custodes_cert/selftest_certs/unique_solve.json", "python/custodes_cert/selftest_certs/posdef.json", "python/custodes_cert/selftest_certs/posdef_qi.json", "python/custodes_cert/selftest_certs/lp_optimal.json", "python/custodes_cert/selftest_certs/lp_infeasible.json", "python/custodes_cert/selftest_certs/lp_unbounded.json", "targets/custodes.toml", "lean/Custodes/Algebra/Marginal.lean", "python/check_marginal.py", "python/corpus/lp/*.json"], families = ["unique_solve", "posdef", "farkas", "lp"], items = ["lean/Custodes/Algebra/Marginal.lean:path_global", "lean/Custodes/Algebra/Marginal.lean:pr_farkas", "lean/Custodes/Algebra/Marginal.lean:tri_farkas"], exclude = [] }
+scope = { paths = ["python/examples/unique_solve.json", "python/examples/posdef.json", "python/examples/posdef_qi.json", "python/custodes_cert/selftest_certs/unique_solve.json", "python/custodes_cert/selftest_certs/posdef.json", "python/custodes_cert/selftest_certs/posdef_qi.json", "python/custodes_cert/selftest_certs/lp_optimal.json", "python/custodes_cert/selftest_certs/lp_infeasible.json", "python/custodes_cert/selftest_certs/lp_unbounded.json", "targets/custodes.toml", "lean/Custodes/Algebra/Marginal.lean", "python/check_marginal.py", "python/corpus/lp/*.json", "python/corpus/games/*.json", "python/custodes_cert/selftest_certs/game_pure_nash.json", "python/custodes_cert/selftest_certs/game_no_pure_nash.json", "python/custodes_cert/selftest_certs/game_mixed_nash.json", "python/custodes_cert/selftest_certs/game_eps_nash.json", "python/custodes_cert/selftest_certs/game_dominated.json", "python/custodes_cert/selftest_certs/game_undominated.json", "python/custodes_cert/selftest_certs/game_pareto_efficient.json", "python/custodes_cert/selftest_certs/game_pareto_dominated.json", "python/custodes_cert/selftest_certs/game_correlated.json", "python/custodes_cert/selftest_certs/game_not_correlated.json", "python/custodes_cert/selftest_certs/game_zero_sum_value.json", "python/custodes_cert/selftest_certs/game_interval_accept.json", "python/custodes_cert/selftest_certs/game_interval_reject.json", "python/custodes_cert/selftest_certs/game_interval_abstain.json"], families = ["unique_solve", "posdef", "farkas", "lp", "games"], items = ["lean/Custodes/Algebra/Marginal.lean:path_global", "lean/Custodes/Algebra/Marginal.lean:pr_farkas", "lean/Custodes/Algebra/Marginal.lean:tri_farkas"], exclude = [] }
 
 [[step]]
 id = "sage_homology"
@@ -339,7 +348,7 @@ command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
 needs = ["python", "pytest", "beartype"]
 est_s = 45
 interpreter = "venv"
-scope = { paths = ["gates/common.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/lp.py", "python/custodes_cert/overrides.py", "python/custodes_cert/reduce.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/toolcert.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/typecheck_step.py", "tools/selftest_advanced.py"], families = ["runtime_types"], exclude = [] }
+scope = { paths = ["gates/common.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/gen.py", "python/custodes_cert/games.py", "python/custodes_cert/gui.py", "python/custodes_cert/lp.py", "python/custodes_cert/overrides.py", "python/custodes_cert/reduce.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/toolcert.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/typecheck_step.py", "tools/selftest_advanced.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 
@@ -353,8 +362,8 @@ id = "mutmut"
 group = "Code quality"
 title = "Mutmut: mutation testing of the certificate tooling"
 description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g8_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
-command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "gates.g8_scope.*"]
+command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*"]
 needs = ["python", "pytest", "mutmut"]
 est_s = 320
 interpreter = "venv"
-scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }

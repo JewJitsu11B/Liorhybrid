@@ -39,6 +39,10 @@ import Custodes.Topology.CP2
 import Custodes.Algebra.Hurwitz
 import Custodes.Inference.KanBounds
 import Custodes.Optimization.LP
+import Custodes.Games.Normal
+import Custodes.Games.Correlated
+import Custodes.Games.ZeroSum
+import Custodes.Games.Interval
 import Custodes.Matrix.Sparse
 import Custodes.Topology.HP2
 import Custodes.Algebra.OctHopf

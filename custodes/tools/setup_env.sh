@@ -42,8 +42,14 @@ if [ -x "$VENV/bin/python" ] && ! "$VENV/bin/python" -c 'import sys; raise Syste
   echo "$VENV exists but is not a free-threaded 3.14 venv; refusing to use it (remove it, or set CUSTODES_VENV)"; exit 2
 fi
 [ -x "$VENV/bin/python" ] || "$PY" -m venv "$VENV"
-"$VENV/bin/python" -m pip install -q --upgrade pip
-"$VENV/bin/python" -m pip install -q -r tools/requirements-full.txt
+# Everything, transitive dependencies, pip and maturin included, at the exact version and file hash of
+# tools/requirements-lock.txt (regenerate it with tools/lock_requirements.sh; the direct pins are in
+# tools/requirements-full.txt). A file whose hash does not match is refused, not installed.
+grep -v '^#' tools/requirements-full.txt | grep . | while IFS= read -r pin; do
+  grep -qi "^$pin " tools/requirements-lock.txt || { echo "lock is stale: $pin missing; run tools/lock_requirements.sh"; exit 2; }
+done
+"$VENV/bin/python" -m pip install -q --require-hashes --no-deps -r tools/requirements-lock.txt
+"$VENV/bin/python" -m pip check
 "$VENV/bin/python" - <<'PY'
 import sys, tomllib, importlib.metadata as m
 req = tomllib.load(open("targets/custodes.toml", "rb"))["python"]["requires"]
@@ -60,7 +66,7 @@ if ! "$VENV/bin/custodiet" --help >/dev/null 2>&1 || [ "${REBUILD:-0}" = 1 ]; th
   command -v rustup >/dev/null || { echo "needs rustup (https://rustup.rs)"; exit 2; }
   # rust-toolchain.toml pins 1.100.1 with clippy and rustfmt; this installs exactly that (idempotent).
   rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
-  "$VENV/bin/python" -m pip install -q "maturin>=1.9,<2"
+  # maturin itself comes from tools/requirements-lock.txt above
   VIRTUAL_ENV="$VENV" CARGO_BUILD_JOBS="$THREADS" "$VENV/bin/maturin" develop --release -q
 fi
 "$VENV/bin/custodiet" --help | head -1
@@ -69,6 +75,9 @@ step "Lean: toolchain, Mathlib cache, Custodes library"
 command -v elan >/dev/null || { echo "needs elan: https://github.com/leanprover/elan"; exit 2; }
 (cd lean && lake exe cache get >/dev/null && cap env LEAN_NUM_THREADS="$THREADS" lake build -q)
 for t in leanexport leanchecker nanoda_bin; do (cd lean && printf '%s: %s\n' "$t" "$(elan which "$t")"); done
+# G3 replays only with pinned binaries (gates/replay/binaries.toml); after a toolchain bump, review and add these:
+echo "[\"$(cat lean/lean-toolchain)\"]"
+for t in lean leanchecker nanoda_bin; do (cd lean && printf '%s = "%s"\n' "$t" "$(sha256sum "$(elan which "$t")" | cut -d' ' -f1)"); done
 
 step "Physlib cross-check project (first build is long)"
 if [ "${CUSTODES_SKIP_PHYSCHECK:-0}" = 1 ]; then
