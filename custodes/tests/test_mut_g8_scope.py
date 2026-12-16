@@ -1,6 +1,6 @@
-"""Mutation-killing tests for gates/g9_scope.py:check (tools/mutmut_run.sh, 'gates.g9_scope.*').
+"""Mutation-killing tests for gates/g8_scope.py:check (tools/mutmut_run.sh, 'gates.g8_scope.*').
 
-G9 is otherwise exercised only through subprocesses (tests/test_runner.py), which mutmut cannot attribute
+G8 is otherwise exercised only through subprocesses (tests/test_runner.py), which mutmut cannot attribute
 to a test, so its mutants had no test at all. These call `check` in-process on a tiny self-contained root
 and pin the exact violation (rule and message) for each rule a Mutmut certificate can break.
 
@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import toolcert  # noqa: E402
-from gates import g9_scope  # noqa: E402
+from gates import g8_scope  # noqa: E402
 from gates.common import GateError  # noqa: E402
 
 STEPS = """schema = "custodes.steps/1"
@@ -69,18 +69,18 @@ def cert(root: Path, files: list[str] | None = None, checked: int = 4, in_scope:
     return c
 
 
-def by_rule(vs: list[g9_scope.V], rule: str) -> list[str]:
+def by_rule(vs: list[g8_scope.V], rule: str) -> list[str]:
     return [v.msg for v in vs if v.rule == rule]
 
 
 def test_clean_mutmut_certificate_has_no_violation(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    assert g9_scope.check(cert(root), root) == []
+    assert g8_scope.check(cert(root), root) == []
 
 
 def test_coverage_short(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    vs = g9_scope.check(cert(root, checked=3), root)
+    vs = g8_scope.check(cert(root, checked=3), root)
     assert by_rule(vs, "coverage") == ["checked 3 of 4 in scope"]
     assert [v.item for v in vs] == ["coverage"]
     assert vs[0].value == '{"checked":3,"in_scope":4}'
@@ -88,7 +88,7 @@ def test_coverage_short(tmp_path: Path) -> None:
 
 def test_scope_missing_and_extra(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    vs = g9_scope.check(cert(root, files=["gates/a.py", "python/custodes_cert/c.py", "python/check_x.py"]), root)
+    vs = g8_scope.check(cert(root, files=["gates/a.py", "python/custodes_cert/c.py", "python/check_x.py"]), root)
     assert [(v.rule, v.item, v.msg) for v in vs] == [
         ("scope_missing", "gates/b.py", "declared in scope but not processed (narrowed scope)"),
         ("scope_extra", "python/check_x.py", "processed but not declared (scope creep)"),
@@ -98,7 +98,7 @@ def test_scope_missing_and_extra(tmp_path: Path) -> None:
 
 def test_family_missing_and_extra(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    vs = g9_scope.check(cert(root, families=["other"]), root)
+    vs = g8_scope.check(cert(root, families=["other"]), root)
     assert [(v.rule, v.item, v.msg, v.value) for v in vs] == [
         ("scope_missing", "mutation", "family declared in scope but not processed (narrowed scope)",
          "families:mutation"),
@@ -108,13 +108,13 @@ def test_family_missing_and_extra(tmp_path: Path) -> None:
 
 def test_version_interpreter_gil(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    vs = g9_scope.check(cert(root, version="3.9.0"), root)
+    vs = g8_scope.check(cert(root, version="3.9.0"), root)
     assert [(v.rule, v.item, v.msg, v.value) for v in vs] == [
         ("version_pin", "mutmut", "Mutmut version 3.9.0 does not equal pin 3.10.0", "mutmut@3.9.0")]
-    vs = g9_scope.check(cert(root, gil_off=False), root)
+    vs = g8_scope.check(cert(root, gil_off=False), root)
     assert [(v.rule, v.msg) for v in vs] == [
         ("interpreter", "the GIL was on; the 3.14t venv must run with the GIL off")]
-    vs = g9_scope.check(cert(root, interpreter="sage"), root)
+    vs = g8_scope.check(cert(root, interpreter="sage"), root)
     assert [(v.rule, v.item, v.msg) for v in vs] == [
         ("interpreter", "mutmut", "certificate interpreter 'sage' differs from steps.toml's 'venv'"),
         ("interpreter", "mutmut", "interpreter 'sage'; Mutmut must run on the 3.14t venv")]
@@ -124,10 +124,10 @@ def test_stale_and_tampered(tmp_path: Path) -> None:
     root = tree(tmp_path)
     c = cert(root)
     (root / "gates" / "a.py").write_text("A = 99\n", encoding="utf-8")
-    assert [(v.rule, v.item, v.msg) for v in g9_scope.check(c, root)] == [
+    assert [(v.rule, v.item, v.msg) for v in g8_scope.check(c, root)] == [
         ("stale_hash", "gates/a.py", "sha256 in the certificate does not match the current tree (stale certificate)")]
     c["version"] = "3.10.0 "
-    vs = g9_scope.check(c, root)
+    vs = g8_scope.check(c, root)
     assert vs[0].rule == "sha256" and vs[0].item == "toolcert.json"
     assert vs[0].msg == "certificate sha256 does not match its canonical content (tampered)"
 
@@ -156,7 +156,7 @@ def registry(root: Path, tool: str, pin: str | None, scope: str, interpreter: st
                                      f"scope = {scope}\n", encoding="utf-8")
 
 
-def rows(vs: list[g9_scope.V]) -> list[tuple[str, str, str, str | None]]:
+def rows(vs: list[g8_scope.V]) -> list[tuple[str, str, str, str | None]]:
     return [(v.rule, v.item, v.msg, v.value) for v in vs]
 
 
@@ -164,23 +164,23 @@ def test_registry_rules(tmp_path: Path) -> None:
     root = tree(tmp_path)
     c = generic(root, "mypy", ["gates/a.py"])
     (root / "steps.toml").unlink()
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("registry", "steps.toml", "no step registry at the root; the declared scope cannot be checked", None)]
     registry(root, "mypy", "1", '{ paths = ["gates/a.py"] }', step="other")
-    assert rows(g9_scope.check(c, root)) == [("registry", "s", "step is not in steps.toml", None)]
+    assert rows(g8_scope.check(c, root)) == [("registry", "s", "step is not in steps.toml", None)]
     registry(root, "mypy", "1", '{ paths = ["gates/b.py"] }')
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("registry", "s", "scope_declared differs from the scope in steps.toml", None)]
     registry(root, "mypy", "1", '{ paths = ["gates/a.py"] }', interpreter="node")
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("interpreter", "s", "certificate interpreter 'venv' differs from steps.toml's 'node'", None)]
     registry(root, "mypy", None, '{ paths = ["gates/a.py"] }')
-    assert rows(g9_scope.check(c, root)) == [("registry", "mypy", "steps.toml has no [tool.mypy] pin", None)]
+    assert rows(g8_scope.check(c, root)) == [("registry", "mypy", "steps.toml has no [tool.mypy] pin", None)]
     registry(root, "mypy", "2", '{ paths = ["gates/a.py"] }')
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("registry", "mypy", "certificate pin 1 differs from steps.toml's 2", None)]
     registry(root, "mypy", "1", '{ paths = ["gates/a.py"] }')
-    assert g9_scope.check(c, root) == []
+    assert g8_scope.check(c, root) == []
 
 
 def test_unmatched_pattern_and_items(tmp_path: Path) -> None:
@@ -188,7 +188,7 @@ def test_unmatched_pattern_and_items(tmp_path: Path) -> None:
     decl: dict[str, object] = {"paths": ["gates/a.py", "nope/*.py"], "items": ["i1", "i2"]}
     registry(root, "z3", "1", '{ paths = ["gates/a.py", "nope/*.py"], items = ["i1", "i2"] }')
     c = generic(root, "z3", ["gates/a.py"], declared=decl, actual_extra={"items": ["i2", "i3"]})
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("scope_missing", "nope/*.py", "declared path matches no file in the tree", "paths:nope/*.py"),
         ("scope_missing", "i1", "item declared in scope but not processed (narrowed scope)", "items:i1"),
         ("scope_extra", "i3", "item processed but not declared (scope creep)", "items:i3")]
@@ -200,7 +200,7 @@ def test_z3_families(tmp_path: Path) -> None:
     registry(root, "z3", "1", '{ paths = ["gates/a.py"], families = ["farkas", "inverse", "posdef", "unique_solve"] }')
     c = generic(root, "z3", ["gates/a.py"], declared={"paths": ["gates/a.py"], "families": fams},
                 actual_extra={"families": fams})
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("out_of_scope", "inverse", "Z3 run on family inverse; Z3 is allowed only on farkas, posdef, unique_solve",
          "families:inverse")]
 
@@ -211,7 +211,7 @@ def test_mutmut_outside_custodes_cert_and_gates(tmp_path: Path) -> None:
     (root / "tools" / "t.py").write_text("T = 1\n", encoding="utf-8")
     registry(root, "mutmut", "1", '{ paths = ["tools/t.py", "gates/a.py", "python/check_x.py"] }')
     c = generic(root, "mutmut", ["tools/t.py", "gates/a.py", "python/check_x.py"])
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("out_of_scope", "python/check_x.py", "Mutmut run on a randomized script", None),
         ("out_of_scope", "tools/t.py", "Mutmut run outside custodes_cert and gates", None)]
 
@@ -222,11 +222,11 @@ def test_allow_only_tools(tmp_path: Path) -> None:
         (root / ok).write_text("X = 1\n", encoding="utf-8")
         registry(root, tool, "1", f'{{ paths = ["{ok}", "gates/a.py"] }}')
         c = generic(root, tool, [ok, "gates/a.py"])
-        allowed = ", ".join(g9_scope.ALLOW_ONLY[tool])
-        name = g9_scope.NAMES[tool]
-        assert rows(g9_scope.check(c, root)) == [
+        allowed = ", ".join(g8_scope.ALLOW_ONLY[tool])
+        name = g8_scope.NAMES[tool]
+        assert rows(g8_scope.check(c, root)) == [
             ("out_of_scope", "gates/a.py", f"{name} is allowed only on {allowed}", None)]
-    assert g9_scope.ALLOW_ONLY == {"jaxtyping": ("python/check_marginal.py", "python/check_posters.py"),
+    assert g8_scope.ALLOW_ONLY == {"jaxtyping": ("python/check_marginal.py", "python/check_posters.py"),
                                    "pint": ("python/check_mediation_example.py",)}
 
 
@@ -241,7 +241,7 @@ def test_beartype_in_the_shipped_package(tmp_path: Path) -> None:
         '[tool.maturin]\npython-source = "python"\nmodule-name = "custodes_cert"\n', encoding="utf-8")
     registry(root, "beartype", "1", '{ paths = ["gates/a.py"] }')
     c = generic(root, "beartype", ["gates/a.py"])
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("out_of_scope", "pyproject.toml", "Beartype in the shipped package: dependency 'Beartype>=0.1'", None),
         ("out_of_scope", "pyproject.toml", "Beartype in the shipped package: dependency 'beartype'", None),
         ("out_of_scope", "python/custodes_cert/d.py",
@@ -257,45 +257,45 @@ def test_imports_beartype(tmp_path: Path) -> None:
     for i, (src, want) in enumerate(cases.items()):
         p = tmp_path / f"m{i}.py"
         p.write_text(src, encoding="utf-8")
-        assert g9_scope.imports_beartype(p) is want, src
+        assert g8_scope.imports_beartype(p) is want, src
     p = tmp_path / "bin.py"
     p.write_bytes(b"\xff\xfe\x00")
-    assert g9_scope.imports_beartype(p) is None
+    assert g8_scope.imports_beartype(p) is None
 
 
 def test_shipped_files(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    assert g9_scope.shipped_files(root) == []                                   # no pyproject
+    assert g8_scope.shipped_files(root) == []                                   # no pyproject
     (root / "pyproject.toml").write_text("[tool.other]\n", encoding="utf-8")
-    assert g9_scope.shipped_files(root) == []                                   # no maturin table
+    assert g8_scope.shipped_files(root) == []                                   # no maturin table
     (root / "pyproject.toml").write_text('[tool.maturin]\nmodule-name = "nope"\n', encoding="utf-8")
-    assert g9_scope.shipped_files(root) == []                                   # package dir missing
+    assert g8_scope.shipped_files(root) == []                                   # package dir missing
     (root / "pyproject.toml").write_text('[tool.maturin]\npython-source = "python"\nmodule-name = "custodes_cert"\n',
                                          encoding="utf-8")
     sub = root / "python" / "custodes_cert" / "sub"
     sub.mkdir()
     (sub / "z.py").write_text("Z = 1\n", encoding="utf-8")
-    assert g9_scope.shipped_files(root) == [root / "python/custodes_cert/c.py", sub / "z.py"]
+    assert g8_scope.shipped_files(root) == [root / "python/custodes_cert/c.py", sub / "z.py"]
     (root / "pyproject.toml").write_text('[tool.maturin]\nmodule-name = "gates"\n', encoding="utf-8")
-    assert g9_scope.shipped_files(root) == [root / "gates/a.py", root / "gates/b.py"]   # python-source "."
+    assert g8_scope.shipped_files(root) == [root / "gates/a.py", root / "gates/b.py"]   # python-source "."
 
 
 def test_separate_interpreters(tmp_path: Path) -> None:
     root = tree(tmp_path)
-    assert g9_scope.SEPARATE == {"sage": {"sage"}, "crosshair": {"subprocess"}, "cadabra": {"cadabra"},
+    assert g8_scope.SEPARATE == {"sage": {"sage"}, "crosshair": {"subprocess"}, "cadabra": {"cadabra"},
                                  "clippy": {"cargo"}, "pyright": {"node"}}
     registry(root, "sage", "1", '{ paths = ["gates/a.py"] }', interpreter="venv")
     c = generic(root, "sage", ["gates/a.py"])
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("interpreter", "sage", "Sage ran in interpreter 'venv'; it must run in ['sage'], never imported into "
                                 "the 3.14t process", None)]
     registry(root, "sage", "1", '{ paths = ["gates/a.py"] }', interpreter="sage")
-    assert g9_scope.check(generic(root, "sage", ["gates/a.py"], interpreter="sage", gil_off=False), root) == []
+    assert g8_scope.check(generic(root, "sage", ["gates/a.py"], interpreter="sage", gil_off=False), root) == []
     registry(root, "pint", "1", '{ paths = ["python/check_x.py"] }', interpreter="venv")
     (root / "python" / "check_mediation_example.py").write_text("M = 1\n", encoding="utf-8")
     registry(root, "pint", "1", '{ paths = ["python/check_mediation_example.py"] }')
     c = generic(root, "pint", ["python/check_mediation_example.py"], gil_off=False)
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("interpreter", "pint", "the GIL was on; the 3.14t venv must run with the GIL off", None)]
 
 
@@ -308,7 +308,7 @@ def test_stale_paths(tmp_path: Path) -> None:
     files["files"] = {"gates/a.py": h(root, "gates/a.py"), "gates/gone.py": "0" * 64, "/etc/x.py": "0" * 64,
                       "../x.py": "0" * 64}
     c["sha256"] = toolcert.digest(c)
-    got = [r for r in rows(g9_scope.check(c, root)) if r[0] == "stale_hash"]
+    got = [r for r in rows(g8_scope.check(c, root)) if r[0] == "stale_hash"]
     assert got == [
         ("stale_hash", "../x.py", "path is absolute or leaves the root", None),
         ("stale_hash", "/etc/x.py", "path is absolute or leaves the root", None),
@@ -317,29 +317,29 @@ def test_stale_paths(tmp_path: Path) -> None:
 
 
 def test_helpers(tmp_path: Path) -> None:
-    assert g9_scope.match("gates/a.py", "gates/*.py") and not g9_scope.match("gates/x/a.py", "gates/a.py")
-    assert g9_scope.match("gates/x/y/a.py", "gates/**") and g9_scope.match("gates/a.py", "gates/**/*.py")
-    assert not g9_scope.match("python/a.py", "gates/**")
-    assert g9_scope.safe_rel(tmp_path, "a/b.py") == tmp_path / "a/b.py"
-    assert g9_scope.safe_rel(tmp_path, "") is None and g9_scope.safe_rel(tmp_path, "/a") is None
-    assert g9_scope.safe_rel(tmp_path, "a/../b") is None
+    assert g8_scope.match("gates/a.py", "gates/*.py") and not g8_scope.match("gates/x/a.py", "gates/a.py")
+    assert g8_scope.match("gates/x/y/a.py", "gates/**") and g8_scope.match("gates/a.py", "gates/**/*.py")
+    assert not g8_scope.match("python/a.py", "gates/**")
+    assert g8_scope.safe_rel(tmp_path, "a/b.py") == tmp_path / "a/b.py"
+    assert g8_scope.safe_rel(tmp_path, "") is None and g8_scope.safe_rel(tmp_path, "/a") is None
+    assert g8_scope.safe_rel(tmp_path, "a/../b") is None
     root = tree(tmp_path)
     (root / "gates" / "sub").mkdir()
     (root / "gates" / "sub" / "s.py").write_text("S = 1\n", encoding="utf-8")
-    assert g9_scope.declared_files(root, {"paths": ["gates/**/*.py"], "exclude": ["gates/sub/**"]}) == \
+    assert g8_scope.declared_files(root, {"paths": ["gates/**/*.py"], "exclude": ["gates/sub/**"]}) == \
         {"gates/a.py", "gates/b.py"}
-    assert g9_scope.declared_files(root, {"paths": ["gates"]}) == set()          # a directory is not a file
-    assert g9_scope.declared_files(root, {}) == set()
-    assert g9_scope.unmatched_patterns(root, {"paths": ["gates/*.py", "gates", "x/*.py"]}) == ["gates", "x/*.py"]
-    assert g9_scope.unmatched_patterns(root, {}) == []
-    assert g9_scope.find_root(root / "gates" / "sub") == root
+    assert g8_scope.declared_files(root, {"paths": ["gates"]}) == set()          # a directory is not a file
+    assert g8_scope.declared_files(root, {}) == set()
+    assert g8_scope.unmatched_patterns(root, {"paths": ["gates/*.py", "gates", "x/*.py"]}) == ["gates", "x/*.py"]
+    assert g8_scope.unmatched_patterns(root, {}) == []
+    assert g8_scope.find_root(root / "gates" / "sub") == root
     (root / "steps.toml").unlink()
     (root / "custodiet.toml").write_text("", encoding="utf-8")
-    assert g9_scope.find_root(root / "gates") == root
-    assert g9_scope.MUTMUT_ALLOWED == ("python/custodes_cert/**", "gates/**")
-    assert g9_scope.RANDOMIZED == ("python/check_*.py",)
-    assert g9_scope.Z3_FAMILIES == {"unique_solve", "posdef", "farkas"}
-    assert g9_scope.V("r", "i", "m").line("st") == "[st] r i: m"
+    assert g8_scope.find_root(root / "gates") == root
+    assert g8_scope.MUTMUT_ALLOWED == ("python/custodes_cert/**", "gates/**")
+    assert g8_scope.RANDOMIZED == ("python/check_*.py",)
+    assert g8_scope.Z3_FAMILIES == {"unique_solve", "posdef", "farkas"}
+    assert g8_scope.V("r", "i", "m").line("st") == "[st] r i: m"
 
 
 # ---------- defaults, fallbacks and refusals ----------
@@ -347,11 +347,11 @@ def test_helpers(tmp_path: Path) -> None:
 def test_match_needs_python_3_13(monkeypatch: pytest.MonkeyPatch) -> None:
     # 3.13 already has PurePosixPath.full_match; an older interpreter fails closed with this exact message
     monkeypatch.setattr(sys, "version_info", (3, 13, 0, "final", 0))
-    ok = g9_scope.match("gates/x/a.py", "gates/**")
+    ok = g8_scope.match("gates/x/a.py", "gates/**")
     monkeypatch.setattr(sys, "version_info", (3, 12, 9, "final", 0))
     with pytest.raises(GateError) as ei:
-        g9_scope.match("gates/x/a.py", "gates/**")
-    plain = g9_scope.match("gates/a.py", "gates/*.py")   # no "**": fnmatch, any version
+        g8_scope.match("gates/x/a.py", "gates/**")
+    plain = g8_scope.match("gates/a.py", "gates/*.py")   # no "**": fnmatch, any version
     monkeypatch.undo()
     assert ok and plain
     assert str(ei.value) == "pattern 'gates/**' needs PurePosixPath.full_match (Python 3.13+)"   # PLANTED-FAULT ANCHOR
@@ -361,13 +361,13 @@ def test_find_root_refusal(tmp_path: Path) -> None:
     start = tmp_path / "nothing" / "here"
     start.mkdir(parents=True)
     with pytest.raises(GateError, match="^" + re.escape(f"no steps.toml or custodiet.toml at or above {start}") + "$"):
-        g9_scope.find_root(start)
+        g8_scope.find_root(start)
 
 
 def test_shipped_files_without_a_tool_table(tmp_path: Path) -> None:
     root = tree(tmp_path)
     (root / "pyproject.toml").write_text('[project]\nname = "x"\n', encoding="utf-8")
-    assert g9_scope.shipped_files(root) == []
+    assert g8_scope.shipped_files(root) == []
 
 
 class SpyPath(PosixPath):
@@ -383,7 +383,7 @@ def test_imports_beartype_reads_utf8_whatever_the_locale(tmp_path: Path) -> None
     p = SpyPath(tmp_path / "m.py")
     p.write_text("import beartype\n", encoding="utf-8")
     SpyPath.seen.clear()
-    assert g9_scope.imports_beartype(p) is True
+    assert g8_scope.imports_beartype(p) is True
     assert len(SpyPath.seen) == 1
     enc = SpyPath.seen[0]
     assert enc is not None and codecs.lookup(enc).name == "utf-8"
@@ -392,13 +392,13 @@ def test_imports_beartype_reads_utf8_whatever_the_locale(tmp_path: Path) -> None
 def test_tool_without_a_display_name(tmp_path: Path) -> None:
     root = tree(tmp_path)
     registry(root, "mypy", "1", '{ paths = ["gates/a.py"] }')
-    assert "mypy" not in g9_scope.NAMES
+    assert "mypy" not in g8_scope.NAMES
     c = generic(root, "mypy", ["gates/a.py"], version="2")
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("version_pin", "mypy", "mypy version 2 does not equal pin 1", "mypy@2")]
     c = generic(root, "mypy", ["gates/a.py"], interpreter="node")
     registry(root, "mypy", "1", '{ paths = ["gates/a.py"] }', interpreter="node")
-    assert rows(g9_scope.check(c, root)) == [
+    assert rows(g8_scope.check(c, root)) == [
         ("interpreter", "mypy", "interpreter 'node'; mypy must run on the 3.14t venv", None)]
 
 
@@ -408,7 +408,7 @@ def test_registry_step_without_a_scope(tmp_path: Path) -> None:
                                      encoding="utf-8")
     c = generic(root, "mypy", [], declared={})
     assert c["scope_declared"] == {}
-    assert g9_scope.check(c, root) == []
+    assert g8_scope.check(c, root) == []
 
 
 def test_scope_actual_without_families_or_items(tmp_path: Path) -> None:
@@ -420,7 +420,7 @@ def test_scope_actual_without_families_or_items(tmp_path: Path) -> None:
     assert isinstance(act, dict)
     del act["families"], act["items"]
     c["sha256"] = toolcert.digest(c)
-    assert g9_scope.check(c, root) == []
+    assert g8_scope.check(c, root) == []
 
 
 def test_beartype_pyproject_without_project_or_dependencies(tmp_path: Path) -> None:
@@ -430,4 +430,4 @@ def test_beartype_pyproject_without_project_or_dependencies(tmp_path: Path) -> N
     for body in ("[tool.other]\n", '[project]\nname = "x"\n', '[project]\ndependencies = ["numpy"]\n',
                  '[project]\n[project.optional-dependencies]\nx = ["numpy"]\n'):
         (root / "pyproject.toml").write_text(body, encoding="utf-8")
-        assert g9_scope.check(c, root) == [], body
+        assert g8_scope.check(c, root) == [], body

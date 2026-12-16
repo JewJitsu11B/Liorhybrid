@@ -6,7 +6,7 @@
 # total:   a sum of counts the paper states as a total.
 # mutant:  a planted fault (B side). layer = script (Lean data a re-check reads), code (the re-check's own
 #          code, for scripts that read no Lean data), kernel (a Lean module compiled with `lake env lean`),
-#          paper (the paper itself), gate (a gate program, run under G8). Each must be caught for the stated
+#          paper (the paper itself), gate (a gate program, run under G0). Each must be caught for the stated
 #          reason (`expect`), in an overlay copy; originals are never touched.
 
 paper = "docs/explainer/gluing_obstructions.tex"

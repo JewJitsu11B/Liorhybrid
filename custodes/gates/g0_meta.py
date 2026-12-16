@@ -1,4 +1,4 @@
-"""G8: the gates on the gates.
+"""G0: the gates on the gates.
 
 For every gate in gates.toml: the fixture directory must hold at least one `fail` case and at
 least one `pass` case; the gate must exit 1 (REJECT, not 2 = internal error) on every fail case
@@ -53,7 +53,7 @@ def gate() -> int:
     ap.add_argument("--gates", default=str(GATES / "gates.toml"))
     a = ap.parse_args()
     gfile = Path(a.gates).resolve()
-    rep = Report("G8")
+    rep = Report("G0")
     cfg = toml_loads(gfile.read_text())
     gates: list[Table] = cfg.get("gate", [])
     if not gates:
@@ -90,4 +90,4 @@ def gate() -> int:
 
 
 if __name__ == "__main__":
-    main_wrapper("G8", gate)
+    main_wrapper("G0", gate)

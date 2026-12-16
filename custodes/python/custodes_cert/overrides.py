@@ -1,11 +1,11 @@
-"""Manual overrides of G9 violations, their hash-chained log, and the user hook
+"""Manual overrides of G8 violations, their hash-chained log, and the user hook
 (docs/plans/TOOLS_AND_RUNNER_PLAN.md section 2b, "Manual overrides" and "Override log and hook").
 
 overrides.toml, one [[override]] per violation:
 
     [[override]]
     step = "z3_certs"           # registry step id
-    rule = "scope_extra"        # which G9 check; must be overridable (see OVERRIDABLE)
+    rule = "scope_extra"        # which G8 check; must be overridable (see OVERRIDABLE)
     item = "python/gen_x.py"    # the exact file, family or mutant; never a wildcard
     reason = "generated file"   # optional; blank records "no reason given"
     by = "sam"
@@ -25,7 +25,7 @@ Hooks, from custodiet.toml:
     hook_required = false                                 # true: a failing hook fails the run
     hook_timeout_s = 30
 
-This module never decides whether a run passes; gate G9 does, from the files it reads."""
+This module never decides whether a run passes; gate G8 does, from the files it reads."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -45,7 +45,7 @@ from .schema import canonical, is_list, is_obj
 JsonObj = dict[str, Any]
 
 # tomllib is new in Python 3.11; the package supports 3.10, where importing it failed and took this
-# whole module (and G9) down with it. On 3.10 a TOML file is now refused with a clear message instead.
+# whole module (and G8) down with it. On 3.10 a TOML file is now refused with a clear message instead.
 if sys.version_info >= (3, 11):
     import tomllib
     TOMLError: type[ValueError] = tomllib.TOMLDecodeError
@@ -65,7 +65,7 @@ GENESIS = "0" * 64
 LOG_REL = Path(".custodiet") / "overrides.log.jsonl"
 EVENTS = ("created", "applied", "expired", "removed")
 
-# G9 checks an override may cover, and the ones it may not (overriding those would turn the gate off).
+# G8 checks an override may cover, and the ones it may not (overriding those would turn the gate off).
 OVERRIDABLE = frozenset({"scope_missing", "scope_extra", "out_of_scope", "version_pin", "coverage"})
 NON_OVERRIDABLE = frozenset({"sha256", "stale_hash", "interpreter", "registry", "schema", "log", "hook"})
 

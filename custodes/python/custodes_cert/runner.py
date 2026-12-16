@@ -7,7 +7,7 @@ Steps run as subprocesses in the checkout, at most `jobs` at once (never more th
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
 SKIP with the reason and the setup command; SKIP is never PASS. A tool step (one whose command has
 {result}) writes a result JSON; the runner turns it into a custodes.toolcert/1 certificate, writes it to
-the report directory and runs gate G9 on it. A G9 failure fails the step; waived violations are listed
+the report directory and runs gate G8 on it. A G8 failure fails the step; waived violations are listed
 as WAIVED at the top of the report, never as passed.
 
 Exit codes: 0 every step passed, 1 a step failed, 2 setup or configuration error, 3 every step that ran
@@ -42,8 +42,9 @@ REGISTRY_SCHEMA = "custodes.steps/1"
 CONFIG_VERSION = 1
 MAX_JOBS = 12
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+G0_STEP = "g0"
 G8_STEP = "g8"
-G9_STEP = "g9"
+RENUMBER_NOTE = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8."
 PROBE_TIMEOUT_S = 120
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
@@ -53,7 +54,7 @@ RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types
 
 Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
 _PLACEHOLDER = re.compile(r"\{(python|root|target|result|cert)\}")
-_WAIVED = re.compile(r"^WAIVED G9: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
+_WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
 _LOG_LOCK = threading.Lock()   # the override log is a hash chain: one appender at a time
 
@@ -134,7 +135,7 @@ class RunConfig:
 
 
 class Event(TypedDict, total=False):
-    kind: Literal["start", "line", "end", "g9", "done"]
+    kind: Literal["start", "line", "end", "g8", "done"]
     step: str
     status: Status
     text: str
@@ -433,7 +434,7 @@ def _probe_tool(tool: Tool, root: Path) -> ToolStatus:
         last = lines[-1] if lines else "no output"
         return ToolStatus(False, None, f"`{shown}` exited {r.returncode}: {last[:200]}", tool.setup)
     version = lines[0] if lines else ""
-    note = "found" if tool.pin in version else f"found {version!r}; the pin is {tool.pin!r} (G9 compares them)"
+    note = "found" if tool.pin in version else f"found {version!r}; the pin is {tool.pin!r} (G8 compares them)"
     return ToolStatus(True, version, note, tool.setup)
 
 
@@ -502,7 +503,7 @@ class _Ctx:
             v["result"] = str(self.report_dir / "results" / f"{step.id}.result.json")
         return v
 
-    def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g9"],
+    def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
         try:
@@ -584,10 +585,10 @@ def _last_line(lines: Sequence[str]) -> str:
     return "no output"
 
 
-def _g9_argv(ctx: _Ctx, cert: Path) -> list[str]:
-    g9 = ctx.reg.step(G9_STEP)
-    base = g9.command if g9 is not None else ["{python}", "gates/g9_scope.py", "--cert", "{cert}"]
-    argv = _subst(base, {"python": _python(), "root": str(ctx.root), "cert": str(cert)}, "steps.toml g9")
+def _g8_argv(ctx: _Ctx, cert: Path) -> list[str]:
+    g8 = ctx.reg.step(G8_STEP)
+    base = g8.command if g8 is not None else ["{python}", "gates/g8_scope.py", "--cert", "{cert}"]
+    argv = _subst(base, {"python": _python(), "root": str(ctx.root), "cert": str(cert)}, "steps.toml g8")
     argv += ["--root", str(ctx.root)]
     if ctx.cfg.no_waivers:
         argv.append("--no-waivers")
@@ -605,7 +606,7 @@ def _waivers_of(lines: Sequence[str]) -> list[dict[str, str]]:
 
 def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Path | None, list[dict[str, str]],
                                                                                str | None]:
-    """Result JSON -> toolcert -> G9. Returns (toolcert path, waivers, failure reason or None)."""
+    """Result JSON -> toolcert -> G8. Returns (toolcert path, waivers, failure reason or None)."""
     try:
         raw: object = json.loads(result_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -639,12 +640,12 @@ def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Pa
             write(applied)
     except (toolcert.ToolcertError, ValueError, OSError) as e:
         return None, [], f"cannot build the tool certificate: {e}"
-    ex = ctx.exec(step.id, _g9_argv(ctx, cert_path), log, "g9")
+    ex = ctx.exec(step.id, _g8_argv(ctx, cert_path), log, "g8")
     waivers = _waivers_of(ex.lines)
     if ex.problem is not None or ex.exit_code != 0:
         fails = [x for x in ex.lines if x.startswith("FAIL") or x.startswith("ERROR")]
         why = ex.problem or (fails[0] if fails else _last_line(ex.lines))
-        return cert_path, waivers, f"G9 refused the tool certificate: {why}"
+        return cert_path, waivers, f"G8 refused the tool certificate: {why}"
     return cert_path, waivers, None
 
 
@@ -655,14 +656,14 @@ def _log_head(root: Path) -> str | None:
 
 
 def _apply_overrides(ctx: _Ctx, step: Step, cert_path: Path, log: IO[str]) -> list[dict[str, str]]:
-    """If overrides.toml has entries for this step: ask G9 which violations they cover, log an `applied`
+    """If overrides.toml has entries for this step: ask G8 which violations they cover, log an `applied`
     line for each (running the user's hooks) and return the waivers for the certificate."""
     from . import overrides
     entries, _ = overrides.load(ctx.root / "overrides.toml")
     mine = {o.key(): o for o in entries if o.step == step.id}
     if not mine:
         return []
-    argv = [a for a in _g9_argv(ctx, cert_path) if a != "--no-waivers"]
+    argv = [a for a in _g8_argv(ctx, cert_path) if a != "--no-waivers"]
     log.write("(probe: which overrides cover this certificate)\n")
     probe = ctx.exec(step.id, argv, log, "line")
     out: list[dict[str, str]] = []
@@ -706,14 +707,14 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
                     summary = refused if status == "FAIL" and ex.exit_code == 0 else f"{summary}; {refused}"
                 elif waivers and status == "PASS":
                     status = "WAIVED"
-                    summary = f"{summary}; {len(waivers)} G9 violation(s) waived, not passed"
+                    summary = f"{summary}; {len(waivers)} G8 violation(s) waived, not passed"
     elapsed = time.monotonic() - t0
     ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
     return StepOutcome(step.id, status, round(elapsed, 3), ex.exit_code, summary, cert, waivers)
 
 
-def _run_g9_step(ctx: _Ctx, step: Step) -> StepOutcome:
-    """The registry's g9 step: G9 over every tool certificate this run wrote; SKIP when there is none."""
+def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
+    """The registry's g8 step: G8 over every tool certificate this run wrote; SKIP when there is none."""
     certs = sorted((ctx.report_dir / "toolcerts").glob("*.toolcert.json"))
     if ctx.cancel.is_set():
         return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
@@ -728,14 +729,14 @@ def _run_g9_step(ctx: _Ctx, step: Step) -> StepOutcome:
     code: int | None = 0
     with open(ctx.report_dir / "logs" / f"{step.id}.log", "w", encoding="utf-8") as log:
         for c in certs:
-            ex = ctx.exec(step.id, _g9_argv(ctx, c), log, "g9")
+            ex = ctx.exec(step.id, _g8_argv(ctx, c), log, "g8")
             waivers += _waivers_of(ex.lines)
             if ex.problem is not None or ex.exit_code != 0:
                 bad.append(c.name)
                 code = ex.exit_code if ex.problem is None else None
     status: Status = "FAIL" if bad else ("WAIVED" if waivers else "PASS")
-    summary = (f"G9 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
-               else f"G9 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else ""))
+    summary = (f"G8 refused {len(bad)} of {len(certs)} certificate(s): {', '.join(bad)}" if bad
+               else f"G8 accepted {len(certs)} certificate(s)" + (f", {len(waivers)} waiver(s)" if waivers else ""))
     elapsed = time.monotonic() - t0
     ctx.emit({"kind": "end", "step": step.id, "status": status, "text": summary, "elapsed_s": elapsed})
     return StepOutcome(step.id, status, round(elapsed, 3), code, summary, None, waivers)
@@ -793,17 +794,17 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
             ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": why, "elapsed_s": 0.0})
         else:
             runnable.append(s)
-    # execution order: run_first steps (G8) to completion, then the rest in file order, then each exclusive
-    # step alone (it brings its own threads; running it beside others starves both), g9 last
-    rest = [s for s in runnable if s.id != G9_STEP]
+    # execution order: run_first steps (G0) to completion, then the rest in file order, then each exclusive
+    # step alone (it brings its own threads; running it beside others starves both), g8 last
+    rest = [s for s in runnable if s.id != G8_STEP]
     waves = [[s for s in rest if s.run_first and not s.exclusive],
              [s for s in rest if not s.run_first and not s.exclusive]]
     waves += [[s] for s in rest if s.exclusive]
     for wave in waves:
         _run_wave(ctx, wave, outcomes)
-    g9 = next((s for s in runnable if s.id == G9_STEP), None)
-    if g9 is not None:
-        outcomes[g9.id] = _run_g9_step(ctx, g9)
+    g8 = next((s for s in runnable if s.id == G8_STEP), None)
+    if g8 is not None:
+        outcomes[g8.id] = _run_g8_step(ctx, g8)
     ordered = [outcomes[s.id] for s in steps]
     return _write_reports(ctx, ordered, started)
 
@@ -844,13 +845,13 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
     code = _exit_code(outcomes)
     bottom = _bottom_line(outcomes, code)
     waivers = [w for o in outcomes for w in o.waivers]
-    gates_tested = any(o.step == G8_STEP for o in outcomes)
+    gates_tested = any(o.step == G0_STEP for o in outcomes)
     notes: list[str] = []
     if not gates_tested:
-        notes.append("G8 was not selected: the gates themselves were not tested in this run, so no gate "
+        notes.append("G0 was not selected: the gates themselves were not tested in this run, so no gate "
                      "result here is backed by a test of that gate.")
-    elif next(o for o in outcomes if o.step == G8_STEP).status != "PASS":
-        notes.append("G8 did not pass: no other gate result of this run can be trusted.")
+    elif next(o for o in outcomes if o.step == G0_STEP).status != "PASS":
+        notes.append("G0 did not pass: no other gate result of this run can be trusted.")
     if ctx.cancel.is_set():
         notes.append("The run was cancelled; steps that did not finish are ERROR or SKIP.")
     titles = {s.id: s for s in ctx.reg.steps}
@@ -883,7 +884,7 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]
     if waivers:
-        md.append(f"**Waivers: {len(waivers)} G9 violation(s) WAIVED, not passed"
+        md.append(f"**Waivers: {len(waivers)} G8 violation(s) WAIVED, not passed"
                   + (" (and refused: --no-waivers)" if ctx.cfg.no_waivers else "") + ":**")
         md += [f"- WAIVED [{w['step']}] {w['rule']} {w['item']}: reason: {w.get('reason', 'no reason given')}; "
                f"expires {w.get('expires', '?')}" for w in waivers]
@@ -891,6 +892,7 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         md.append("Waivers: none.")
     md += ["", _typing_line(ctx.cfg.strict_types), ""]
     md += [f"Note: {n}" for n in notes]
+    md.append(f"Note: {RENUMBER_NOTE}")
     md += ["", f"Run {ctx.run_id}, {started} to {finished}, checkout {ctx.root}, jobs {ctx.jobs}.", "",
            "| Step | Group | Status | Time (s) | Exit | Summary |", "| --- | --- | --- | --- | --- | --- |"]
     for o in outcomes:
@@ -899,7 +901,7 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                   f"{'' if o.exit_code is None else o.exit_code} | {summ} |")
     certs = [o for o in outcomes if o.toolcert is not None]
     if certs:
-        md += ["", "Tool run certificates (custodes.toolcert/1), each checked by G9:", ""]
+        md += ["", "Tool run certificates (custodes.toolcert/1), each checked by G8:", ""]
         md += [f"- {o.step}: {rel(o.toolcert)}" for o in certs]
     md += ["", "Logs: logs/<step>.log. Machine-readable: report.json (schema custodes.runreport/1).", ""]
     md_path.write_text("\n".join(md), encoding="utf-8")
@@ -917,7 +919,7 @@ def _print_event(ev: Event) -> None:
         print(f"START   {step}: {ev.get('text', '')}", flush=True)
     elif kind == "end":
         print(f"{ev.get('status', ''):7} {step} ({ev.get('elapsed_s', 0.0):.1f} s): {ev.get('text', '')}", flush=True)
-    elif kind == "g9":
+    elif kind == "g8":
         print(f"  [{step}] {ev.get('text', '')}", flush=True)
     elif kind == "done":
         print(f"\n{ev.get('text', '')}", flush=True)
@@ -944,7 +946,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--steps", help="comma-separated step ids, or `all`")
     ap.add_argument("--jobs", type=int, help=f"steps at once (at most {MAX_JOBS})")
     ap.add_argument("--no-strict", action="store_true", help="type checkers in default mode (weaker)")
-    ap.add_argument("--no-waivers", action="store_true", help="a waived G9 violation fails (release runs)")
+    ap.add_argument("--no-waivers", action="store_true", help="a waived G8 violation fails (release runs)")
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
     ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
@@ -986,7 +988,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.is_file() else []
             print("\n".join(tail))
     if rep.waivers:
-        print(f"\nWAIVED: {len(rep.waivers)} G9 violation(s) waived, not passed (listed at the top of the report)")
+        print(f"\nWAIVED: {len(rep.waivers)} G8 violation(s) waived, not passed (listed at the top of the report)")
     print(f"\nreport: {rep.report_md}\n        {rep.report_json}\nexit {rep.exit_code}")
     return rep.exit_code
 

@@ -16,7 +16,7 @@ Row = dict[str, Any]   # one claim or one mutant of the results
 
 LAYER = {"script": "Lean data read by a re-check", "code": "a re-check's own code",
          "kernel": "a Lean module (the kernel must refuse)", "paper": "the paper itself",
-         "gate": "a gate program (G8 must notice)"}
+         "gate": "a gate program (G0 must notice)"}
 
 
 ESC = {"\\": r"\textbackslash{}", "_": r"\_", "%": r"\%", "&": r"\&", "#": r"\#", "$": r"\$", "{": r"\{",
@@ -80,11 +80,12 @@ def paper_section(r: Results) -> str:
     ta, tb = tables(r)
     nm, ncau = len(r["mutants"]), sum(m["caught"] for m in r["mutants"])
     nclaim = len(r["claims"])
+    nfail = sum(c["ok"] is False for c in r["claims"])
     nheld = sum(c["ok"] is True for c in r["claims"])
     return rf"""\sect{{Self-test of this report}}\phantomsection\label{{sec:selftest}}
-Every checkable claim in this report was tested against the repository by the command \code{{custodiet selftest -{{}}-advanced}}, in two directions. \textbf{{A:}} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{{B:}} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G8). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
+Every checkable claim in this report was tested against the repository by the command \code{{custodiet selftest -{{}}-advanced}}, in two directions. \textbf{{A:}} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{{B:}} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G0). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
 
-\textbf{{Result: {tex(r['verdict'])}.}} {nheld} of {nclaim} claims held; {ncau} of {nm} planted faults were caught. {tex(r['bottom_line'])}
+\textbf{{Result: {tex(r['verdict'])}.}} {nheld} of {nclaim} claims held and {nclaim - nheld - nfail} could not be checked (see the notes); {nfail} did not hold. {ncau} of {nm} planted faults were caught for their stated reason.
 
 \begin{{center}}\small
 {ta}

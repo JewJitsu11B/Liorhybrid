@@ -1,4 +1,4 @@
-# The gates G8 supervises. Each gate is run on every case under its fixtures directory.
+# The gates G0 supervises. Each gate is run on every case under its fixtures directory.
 # A case has `expect`: first line `fail` or `pass`; every further line must appear in the output.
 [[gate]]
 id = "G1"
@@ -25,11 +25,11 @@ id = "G7"
 script = "g7_pins.py"
 fixtures = "fixtures/g7"
 
-# G8 supervises itself: each of its cases is a gates.toml naming a dummy gate.
+# G0 supervises itself: each of its cases is a gates.toml naming a dummy gate.
 [[gate]]
-id = "G8"
-script = "g8_meta.py"
-fixtures = "fixtures/g8"
+id = "G0"
+script = "g0_meta.py"
+fixtures = "fixtures/g0"
 arg = "--gates"
 case_file = "gates.toml"
 
@@ -44,8 +44,8 @@ script = "g3_replay.py"
 fixtures = "fixtures/g3"
 
 [[gate]]
-id = "G9"
-script = "g9_scope.py"
-fixtures = "fixtures/g9"
+id = "G8"
+script = "g8_scope.py"
+fixtures = "fixtures/g8"
 arg = "--cert"
 case_file = "toolcert.json"

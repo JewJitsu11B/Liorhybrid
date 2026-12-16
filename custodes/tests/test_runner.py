@@ -1,7 +1,7 @@
 """Tests of custodes_cert.runner (docs/plans/RUNNER_API.md) on tiny fake registries in tmp dirs.
 
 Each fake checkout is a folder with its own steps.toml whose steps are one-line Python commands, so the
-tests take seconds and never run the real (slow) steps. The G9 tests use the real gates/g9_scope.py."""
+tests take seconds and never run the real (slow) steps. The G8 tests use the real gates/g8_scope.py."""
 from __future__ import annotations
 
 import json
@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import runner  # noqa: E402
 
-G9 = REPO / "gates" / "g9_scope.py"
+G8 = REPO / "gates" / "g8_scope.py"
 HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
        'setup = "bash tools/setup_env.sh"\n\n'
 
@@ -229,24 +229,24 @@ def test_config_round_trip_keeps_other_tables(tmp_path: Path) -> None:
     assert cfg.steps == ["b"] and cfg.jobs == 3 and cfg.strict_types is False
 
 
-# --------------------------------------------------------------------------------------- tool steps + G9
+# --------------------------------------------------------------------------------------- tool steps + G8
 
 def tool_checkout(tmp: Path, extra_file: bool) -> Path:
     """A checkout with one tool step whose scope is data/in.txt. With extra_file the tool reports one file
-    outside its declared scope, which G9 must refuse (scope_extra)."""
+    outside its declared scope, which G8 must refuse (scope_extra)."""
     files = '{"data/in.txt": h("data/in.txt")' + (', "data/out.txt": h("data/out.txt")' if extra_file else "") + "}"
     code = ("import hashlib, json, sys; h = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest(); "
             "json.dump({'tool': 'faketool', 'version': '1.0', 'command': sys.argv, "
             f"'scope_actual': {{'files': {files}}}, 'coverage': {{'checked': 1, 'in_scope': 1}}, "
             "'result': {'pass': 1, 'fail': 0, 'exit': 0}, 'faults': [], 'gil_off': True}, "
             "open(sys.argv[1], 'w'))")
-    g9 = json.dumps(["{python}", str(G9), "--cert", "{cert}"])
+    g8 = json.dumps(["{python}", str(G8), "--cert", "{cert}"])
     body = ('[tool.faketool]\npin = "1.0"\nversion_cmd = ["{python}", "-c", "print(1.0)"]\nsetup = "none"\n\n'
             '[[step]]\nid = "fake"\ngroup = "Independent systems"\ntitle = "fake tool"\ndescription = "d"\n'
             f'command = {json.dumps(["{python}", "-c", code, "{result}"])}\nneeds = ["python", "faketool"]\n'
             'est_s = 1\ninterpreter = "venv"\nscope = { paths = ["data/in.txt"] }\n\n'
-            '[[step]]\nid = "g9"\ngroup = "Proof checks"\ntitle = "G9"\ndescription = "d"\n'
-            f'command = {g9}\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\n')
+            '[[step]]\nid = "g8"\ngroup = "Proof checks"\ntitle = "G8"\ndescription = "d"\n'
+            f'command = {g8}\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\n')
     root = checkout(tmp, body)
     (root / "data").mkdir()
     (root / "data" / "in.txt").write_text("in\n", encoding="utf-8")
@@ -254,32 +254,32 @@ def tool_checkout(tmp: Path, extra_file: bool) -> Path:
     return root
 
 
-def test_tool_step_in_scope_is_certified_and_passes_g9(tmp_path: Path) -> None:
+def test_tool_step_in_scope_is_certified_and_passes_g8(tmp_path: Path) -> None:
     root = tool_checkout(tmp_path, extra_file=False)
     lines: list[str] = []
     rep = runner.run(runner.load_registry(root), runner.RunConfig(report_dir=root / "rep"), root,
-                     on_event=lambda ev: lines.append(str(ev.get("text"))) if ev.get("kind") == "g9" else None)
-    assert {o.step: o.status for o in rep.outcomes} == {"fake": "PASS", "g9": "PASS"}, rep.outcomes
+                     on_event=lambda ev: lines.append(str(ev.get("text"))) if ev.get("kind") == "g8" else None)
+    assert {o.step: o.status for o in rep.outcomes} == {"fake": "PASS", "g8": "PASS"}, rep.outcomes
     cert_path = rep.outcomes[0].toolcert
     assert cert_path is not None and cert_path.is_file()
     cert: object = json.loads(cert_path.read_text(encoding="utf-8"))
     assert isinstance(cert, dict) and cert["schema"] == "custodes.toolcert/1" and cert["pin"] == "1.0"
-    assert any("GATE G9 PASS" in x for x in lines), lines
+    assert any("GATE G8 PASS" in x for x in lines), lines
 
 
-def test_g9_refused_toolcert_fails_its_step(tmp_path: Path) -> None:
+def test_g8_refused_toolcert_fails_its_step(tmp_path: Path) -> None:
     root = tool_checkout(tmp_path, extra_file=True)
     rep = runner.run(runner.load_registry(root), runner.RunConfig(report_dir=root / "rep"), root)
     st = {o.step: o for o in rep.outcomes}
-    assert st["fake"].status == "FAIL" and "G9 refused" in st["fake"].summary
+    assert st["fake"].status == "FAIL" and "G8 refused" in st["fake"].summary
     assert "scope_extra" in st["fake"].summary
-    assert st["g9"].status == "FAIL" and rep.exit_code == 1
+    assert st["g8"].status == "FAIL" and rep.exit_code == 1
 
 
-def test_g9_step_without_certificates_is_skip_never_pass(tmp_path: Path) -> None:
+def test_g8_step_without_certificates_is_skip_never_pass(tmp_path: Path) -> None:
     root = tool_checkout(tmp_path, extra_file=False)
-    assert go(root, "--steps", "g9") == 3
-    assert statuses(root) == {"g9": "SKIP"}
+    assert go(root, "--steps", "g8") == 3
+    assert statuses(root) == {"g8": "SKIP"}
 
 
 def test_no_checkout_is_a_clear_error(tmp_path: Path) -> None:

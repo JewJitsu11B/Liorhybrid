@@ -1,7 +1,7 @@
 # Target: custodes itself — its Lean certificate library, its Python checks and its certificates.
 name = "custodes"
 root = ".."
-# gates/fixtures holds planted violations (tested by G8); .work holds generated files (G5 checks them)
+# gates/fixtures holds planted violations (tested by G0); .work holds generated files (G5 checks them)
 # physcheck is its own Lake project (depends on Physlib); gated by targets/physcheck.toml
 scan_exclude = [".lake", ".git", ".work", "fixtures", "physcheck"]
 # Gates that apply to this target; others are reported SKIP (never PASS).

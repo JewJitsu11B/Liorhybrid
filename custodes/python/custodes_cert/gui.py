@@ -126,7 +126,7 @@ class Options:
 
 @dataclass(frozen=True)
 class Violation:
-    """One G9 violation of one tool step. `value` is what an override's bound_to hashes for a non-file
+    """One G8 violation of one tool step. `value` is what an override's bound_to hashes for a non-file
     item (a family, a version, the coverage numbers); None means the item is a file under the root."""
     step: str
     rule: str
@@ -153,13 +153,13 @@ class Backend(Protocol):
 
 # ------------------------------------------------------------------ pure helpers (no Tk)
 
-_G9_LINE = re.compile(r"\[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): (?P<msg>.*)$")
+_G8_LINE = re.compile(r"\[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): (?P<msg>.*)$")
 
 
-def parse_g9_line(text: str) -> Optional[Violation]:
-    """A G9 finding line (`FAIL  G9: [step] rule item: msg`, or the bare `[step] rule item: msg`)."""
-    body = text.split("G9:", 1)[1].strip() if "G9:" in text else text.strip()
-    m = _G9_LINE.match(body)
+def parse_g8_line(text: str) -> Optional[Violation]:
+    """A G8 finding line (`FAIL  G8: [step] rule item: msg`, or the bare `[step] rule item: msg`)."""
+    body = text.split("G8:", 1)[1].strip() if "G8:" in text else text.strip()
+    m = _G8_LINE.match(body)
     if m is None:
         return None
     msg = m.group("msg").split("; override refused:", 1)[0]
@@ -207,8 +207,8 @@ def bottom_line(rep: ReportLike, selected: Sequence[str]) -> List[str]:
         lines.append(f"{len(rep.waivers)} violation(s) WAIVED by manual override (waived, not passed).")
     lines.append("Type checking: strict (the release standard)." if rep.strict_types else
                  "Type checking: default mode. This run is weaker than the release standard.")
-    if "g8" not in selected:
-        lines.append("G8 was not run: the gates themselves were not tested in this run.")
+    if "g0" not in selected:
+        lines.append("G0 was not run: the gates themselves were not tested in this run.")
     return lines
 
 
@@ -227,7 +227,7 @@ def as_list(x: object) -> Optional[List[object]]:
 
 
 def canonical(obj: object) -> str:
-    """The same canonical JSON as custodes_cert.schema.canonical (what G9 hashes)."""
+    """The same canonical JSON as custodes_cert.schema.canonical (what G8 hashes)."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -278,7 +278,7 @@ def _scope_lines(scope: object, limit: int = 40) -> List[str]:
 
 def make_override(v: Violation, root: Path, reason: str, days: int, *, by: Optional[str] = None,
                   today: Optional[_dt.date] = None) -> overrides.Override:
-    """Validate the dialog's input through overrides.parse_entry (the same rules G9 applies)."""
+    """Validate the dialog's input through overrides.parse_entry (the same rules G8 applies)."""
     if v.rule not in overrides.OVERRIDABLE:
         raise overrides.OverrideError(f"rule {v.rule} cannot be overridden")
     if not 1 <= days <= overrides.MAX_DAYS:
@@ -315,7 +315,7 @@ class StepRow:
         self.status = status
         self.missing = missing
         self.last_line = ""
-        self.g9: List[str] = []
+        self.g8: List[str] = []
 
 
 class App:
@@ -492,8 +492,8 @@ class App:
                 lines += [f"  {t}: {reason}", f"  set it up with: {setup}"]
         if r.last_line:
             lines += ["", "Last output:", r.last_line]
-        if r.g9:
-            lines += ["", "G9 findings:"] + r.g9
+        if r.g8:
+            lines += ["", "G8 findings:"] + r.g8
         self.set_text(self.side_text, "\n".join(lines))
 
     @staticmethod
@@ -532,7 +532,7 @@ class App:
         self.last_selection = opts.steps
         self.cancel_flag.clear()
         for r in self.rows.values():
-            r.last_line, r.g9 = "", []
+            r.last_line, r.g8 = "", []
             self.set_status(r.step.id, "queued" if r.step.id in opts.steps else "")
         self.run_button.state(["disabled"])
         self.cancel_button.state(["!disabled"])
@@ -585,8 +585,8 @@ class App:
             self.set_status(r.step.id, "running")
         elif kind == "line" and r is not None and isinstance(text, str):
             r.last_line = text
-        elif kind == "g9" and r is not None and isinstance(text, str):
-            r.g9.append(text)
+        elif kind == "g8" and r is not None and isinstance(text, str):
+            r.g8.append(text)
         elif kind == "end" and r is not None:
             st = ev.get("status")
             el = ev.get("elapsed_s")
@@ -631,7 +631,7 @@ class App:
         self.detail_text = tk.Text(detail, wrap="none", height=12)
         self.detail_text.pack(side="left", fill="both", expand=True)
         self.detail_text.configure(state="disabled")
-        self.violations_frame = ttk.LabelFrame(detail, text="G9 violations", width=480)
+        self.violations_frame = ttk.LabelFrame(detail, text="G8 violations", width=480)
         self.violations_frame.pack(side="right", fill="y", padx=(6, 0))
         self.violations_frame.pack_propagate(False)
 
@@ -746,7 +746,7 @@ class App:
 
 
 class OverrideDialog:
-    """Override one G9 violation: shows step, rule, item; optional reason; expiry 1 to 90 days."""
+    """Override one G8 violation: shows step, rule, item; optional reason; expiry 1 to 90 days."""
 
     def __init__(self, app: App, v: Violation) -> None:
         self.app = app
@@ -754,7 +754,7 @@ class OverrideDialog:
         self.written: Optional[Dict[str, object]] = None
         top = tk.Toplevel(app.master)
         self.top = top
-        top.title("Override a G9 violation")
+        top.title("Override a G8 violation")
         top.transient(app.master)
         frm = ttk.Frame(top, padding=10)
         frm.pack(fill="both", expand=True)
@@ -860,13 +860,13 @@ class RunnerBackend:
     def violations(self, outcome: OutcomeLike) -> List[Violation]:
         if outcome.toolcert is None:
             return []
-        return g9_violations(self._root, outcome.toolcert)
+        return g8_violations(self._root, outcome.toolcert)
 
 
-def g9_violations(root: Path, cert_path: Path) -> List[Violation]:
-    """Ask gates/g9_scope.py (in a separate process) for the violations of one run certificate."""
+def g8_violations(root: Path, cert_path: Path) -> List[Violation]:
+    """Ask gates/g8_scope.py (in a separate process) for the violations of one run certificate."""
     import subprocess
-    script = root / "gates" / "g9_scope.py"
+    script = root / "gates" / "g8_scope.py"
     if not script.is_file():
         return []
     r = subprocess.run([sys.executable, str(script), "--cert", str(cert_path), "--root", str(root)],
@@ -878,18 +878,18 @@ def g9_violations(root: Path, cert_path: Path) -> List[Violation]:
     cert = as_dict(raw) or {}
     out: List[Violation] = []
     for line in r.stdout.splitlines():
-        if line.startswith("FAIL  G9: [") or line.startswith("WAIVED G9: ["):
-            v = parse_g9_line(line.split(" | reason:", 1)[0])
+        if line.startswith("FAIL  G8: [") or line.startswith("WAIVED G8: ["):
+            v = parse_g8_line(line.split(" | reason:", 1)[0])
             if v is not None:
                 out.append(Violation(v.step, v.rule, v.item, v.msg, binding_value(v, cert, root)))
     return out
 
 
 def binding_value(v: Violation, cert: Mapping[str, object], root: Path) -> Optional[str]:
-    """The string an override of a non-file item binds to, as gates/g9_scope.py `check` defines it
+    """The string an override of a non-file item binds to, as gates/g8_scope.py `check` defines it
     (`V.value`): `families:<x>` or `items:<x>` for scope findings, `<tool>@<version>` for version_pin,
     the canonical coverage object for coverage. None for a file item (the file's bytes are hashed).
-    If this ever drifts from G9, G9 refuses the override as bound to the wrong hash: it fails closed."""
+    If this ever drifts from G8, G8 refuses the override as bound to the wrong hash: it fails closed."""
     if v.rule in ("scope_missing", "scope_extra") and not (root / v.item).is_file():
         for key in ("families", "items"):
             for scope in (as_dict(cert.get("scope_declared")), as_dict(cert.get("scope_actual"))):

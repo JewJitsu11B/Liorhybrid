@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "custodes-cert"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "custodes-core",
  "num-bigint",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "custodes-check"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "custodes-cert",
  "custodes-core",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "custodes-cli"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "custodes-cert",
  "custodes-check",
@@ -85,7 +85,7 @@ dependencies = [
 
 [[package]]
 name = "custodes-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "num-bigint",
  "num-rational",

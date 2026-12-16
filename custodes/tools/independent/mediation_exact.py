@@ -336,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     code = 0 if (nfail == 0 and all_caught) else 1
     if args.result:
         # scope is the script and the one family; the individual checks are counted in result and
-        # coverage (the two interval endpoints), never listed as scope items (G9 compares items as scope)
+        # coverage (the two interval endpoints), never listed as scope items (G8 compares items as scope)
         res = {"tool": "arb", "version": flint.__version__,
                "command": [sys.executable, str(Path(__file__).relative_to(ROOT))] + (argv or sys.argv[1:]),
                "scope_actual": {"files": {str(SCRIPT.relative_to(ROOT)): sha(SCRIPT)},

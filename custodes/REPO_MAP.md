@@ -11,7 +11,7 @@
 - `LICENSE.md`: License
 - `README.md`: Custodiet Scientiam
 - `pyproject.toml`: pip package custodiet-scientiam (Custodiet Scientiam): the Rust custodiet command plus the Python custodesc...
-- `run_gates.py`: Run custodes: first G8 (the gates are tested against planted violations), then every gate on each target an...
+- `run_gates.py`: Run custodes: first G0 (the gates are tested against planted violations), then every gate on each target an...
 - `rust-toolchain.toml`: Pins the Rust toolchain for the whole package. It lives at the package root (next to pyproject.toml)
 - `steps.toml`: The one list of everything custodiet can run (docs/plans/ALLGREENPLAN.md). The runner, the GUI, CI mode,
 - **.githooks/**: 1 file
@@ -173,7 +173,7 @@
     - `exact.py`: Exact producers (untrusted). ℚ via python-flint when available, else Fraction; ℚ(i) as pairs.
     - `gen.py`: Random square systems over ℚ, singular and nonsingular, for property tests (checkgenerated.py, via Hypothes...
     - `gui.py`: The custodiet desktop window (docs/plans/TOOLSANDRUNNERPLAN.md section 3).
-    - `overrides.py`: Manual overrides of G9 violations, their hash-chained log, and the user hook (docs/plans/TOOLSANDRUNNERPLAN...
+    - `overrides.py`: Manual overrides of G8 violations, their hash-chained log, and the user hook (docs/plans/TOOLSANDRUNNERPLAN...
     - `py.typed`
     - `pyenv.py`: Which Python is this, and should it be 3.14t?
     - `reduce.py`: Integer reduction of a based (co)chain complex by unit pivots, tracking representatives.
@@ -286,8 +286,8 @@
   - `test_crosshair_step.py`: Fast test of tools/crosshairstep.py (unit U12).
   - `test_gui.py`: Tests for python/custodescert/gui.py: the real Tk window on the real display (WSLg or Xvfb), driven from th...
   - `test_mut_emit.py`: Mutation-killing tests for custodescert/emit.py and the renderers it drives in specs.py.
-  - `test_mut_g9_gate.py`: Mutation-killing tests for gates/g9scope.py:gate, the part check does not cover (override waivers, the over...
-  - `test_mut_g9_scope.py`: Mutation-killing tests for gates/g9scope.py:check (tools/mutmutrun.sh, 'gates.g9scope.').
+  - `test_mut_g9_gate.py`
+  - `test_mut_g9_scope.py`
   - `test_mut_gen.py`: Mutation-killing tests for custodescert/gen.py.
   - `test_mut_reduce.py`: Mutation-killing tests for custodescert/reduce.py.
   - `test_mut_schema.py`: Mutation-killing tests for custodescert/schema.py (tools/mutmutrun.sh, 'custodescert.schema.').

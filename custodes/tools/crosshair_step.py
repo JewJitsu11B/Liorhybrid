@@ -31,7 +31,7 @@ What is recorded, all taken from CrossHair's own output, never from the declarat
   faults               each planted fault of tools/crosshair.toml, applied to a temporary copy of its script,
                        with the concrete counterexample CrossHair found (caught) or none (not caught).
 --only restricts the run to the named functions (and the faults whose catchers are all among them); coverage
-then shows the narrowed scope honestly (checked < in_scope) and G9 refuses it. Exit: 0 every condition
+then shows the narrowed scope honestly (checked < in_scope) and G8 refuses it. Exit: 0 every condition
 searched without a counterexample and every planted fault caught; 1 otherwise; 2 CrossHair could not run."""
 from __future__ import annotations
 

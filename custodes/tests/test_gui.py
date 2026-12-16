@@ -87,9 +87,9 @@ class FakeReport:
 STEPS = [
     FakeStep("g1", "Proof checks", "G1: forbidden tokens", "No sorry or admit in the Lean sources.",
              ["python"], 5),
-    FakeStep("g8", "Proof checks", "G8: test the gates themselves", "Runs every gate on planted faults.",
+    FakeStep("g0", "Proof checks", "G0: test the gates themselves", "Runs every gate on planted faults.",
              ["python"], 40, run_first=True),
-    FakeStep("g9", "Proof checks", "G9: tools used in scope", "Every tool run certificate is in scope.",
+    FakeStep("g8", "Proof checks", "G8: tools used in scope", "Every tool run certificate is in scope.",
              ["python"], 2),
     FakeStep("z3", "Independent systems", "Z3 decides the claims", "Z3 re-decides each claim.",
              ["python", "z3"], 30, scope={"paths": ["python/gen_x.py"], "families": ["farkas"]}),
@@ -105,7 +105,7 @@ TOOLS = {
     "mypy": FakeToolStatus(True, "1.19", "", "bash tools/setup_env.sh"),
     "sage": FakeToolStatus(False, None, "sage not found on PATH", "bash tools/setup_sage.sh"),
 }
-STATUS = {"g8": "PASS", "g1": "PASS", "g9": "PASS", "z3": "WAIVED", "mypy": "FAIL", "selftest": "PASS"}
+STATUS = {"g0": "PASS", "g1": "PASS", "g8": "PASS", "z3": "WAIVED", "mypy": "FAIL", "selftest": "PASS"}
 WAIVER = {"step": "z3", "rule": "scope_extra", "item": "python/old_gen.py", "reason": "",
           "expires": "2027-01-31", "bound_to": "0" * 64}
 
@@ -139,8 +139,8 @@ class FakeBackend:
             on_event({"kind": "line", "step": sid, "text": f"{sid}: working"})
             cert = None
             if sid == "z3":
-                on_event({"kind": "g9", "step": sid,
-                          "text": "FAIL  G9: [z3] scope_extra python/gen_x.py: processed but not declared"})
+                on_event({"kind": "g8", "step": sid,
+                          "text": "FAIL  G8: [z3] scope_extra python/gen_x.py: processed but not declared"})
                 cert = self.write_cert()
             st = STATUS.get(sid, "PASS")
             on_event({"kind": "end", "step": sid, "status": st, "elapsed_s": 1.5})
@@ -272,12 +272,12 @@ def test_window_lists_steps_greys_missing_tools(guard: tuple[tk.Tk, GuardedTk], 
     side = text_of(app.side_text)
     assert "sage not found on PATH" in side and "bash tools/setup_sage.sh" in side
     app.select_all()
-    assert app.options().steps == ("g1", "g8", "g9", "z3", "mypy", "selftest")
+    assert app.options().steps == ("g1", "g0", "g8", "z3", "mypy", "selftest")
     assert not sage.var.get()
     est = app.estimate_var.get()   # 5 + 40 + 2 + 30 + 60 + 10 s; longest step 60 s > 147 / 4 jobs
     assert est == "6 selected; estimated total 2 min 27 s of work, about 1 min with 4 job(s)", est
-    assert "[runs first]" in str(app.rows["g8"].check.cget("text"))
-    app.show_step("g8")
+    assert "[runs first]" in str(app.rows["g0"].check.cget("text"))
+    app.show_step("g0")
     assert "Runs first" in text_of(app.side_text)
     app.select_none()
     assert app.options().steps == () and "0 selected" in app.estimate_var.get()
@@ -290,14 +290,14 @@ def test_run_updates_statuses_and_shows_report(guard: tuple[tk.Tk, GuardedTk], r
     app = make_app(master, backend, planted=PLANT)
     app.show_step("z3")
     run_all(master, app)
-    assert "G9 findings:" in text_of(app.side_text) and "z3: working" in text_of(app.side_text)
+    assert "G8 findings:" in text_of(app.side_text) and "z3: working" in text_of(app.side_text)
     assert backend.event_threads and threading.get_ident() not in backend.event_threads, \
         "the fake runner must call on_event from the worker thread, else the test proves nothing"
     assert_main_thread_only(g)
     assert app.report is not None
     for sid, st in STATUS.items():
         assert str(app.rows[sid].status.cget("text")).startswith(st), sid
-    assert app.rows["z3"].g9 and "scope_extra" in app.rows["z3"].g9[0]
+    assert app.rows["z3"].g8 and "scope_extra" in app.rows["z3"].g8[0]
     head = text_of(app.bottom_text).splitlines()
     assert head[0] == "A step failed."
     assert any("WAIVED" in h and "1 violation" in h for h in head[:3])
@@ -305,9 +305,9 @@ def test_run_updates_statuses_and_shows_report(guard: tuple[tk.Tk, GuardedTk], r
     assert waiver_rows and "reason: no reason given" in waiver_rows[0] and "expires 2027-01-31" in waiver_rows[0]
     assert head.index(waiver_rows[0]) < 10
     assert "Type checking: strict" in "\n".join(head)
-    assert [o.step for o in app.report.outcomes][:2] == ["g8", "g1"]   # executed g8 first
-    assert list(app.tree.get_children()) == ["g8", "g1", "g9", "z3", "mypy", "selftest"]  # report: run order
-    assert app.group_order["Proof checks"] == ["g1", "g8", "g9"]   # the list never moves
+    assert [o.step for o in app.report.outcomes][:2] == ["g0", "g1"]   # executed g0 first
+    assert list(app.tree.get_children()) == ["g0", "g1", "g8", "z3", "mypy", "selftest"]  # report: run order
+    assert app.group_order["Proof checks"] == ["g1", "g0", "g8"]   # the list never moves
     assert app.tree.set("mypy", "status") == "FAIL"
     app.tree.selection_set("z3")
     master.update()
@@ -416,7 +416,7 @@ def test_strict_toggle_saved_to_ci_config(guard: tuple[tk.Tk, GuardedTk], root_d
     app.options_menu.invoke(0)
     app.jobs_var.set(7)
     app.save_ci_config()
-    assert backend.saved[-1][1] == gui.Options(("g1", "g8", "g9", "z3", "mypy", "selftest"), 7, True)
+    assert backend.saved[-1][1] == gui.Options(("g1", "g0", "g8", "z3", "mypy", "selftest"), 7, True)
     assert_main_thread_only(g)
 
 
@@ -425,8 +425,8 @@ def _gnum(sid: str) -> int:
 
 
 def test_proof_checks_listed_in_number_order(guard: tuple[tk.Tk, GuardedTk]) -> None:
-    """The Proof checks group lists G1, G2, ... in number order (steps.toml order), G8 included,
-    even though G8 runs first; the window order is the registry order in every group."""
+    """The Proof checks group lists G0, G1, ..., G8 in number order (steps.toml order), whatever
+    order they run in; the window order is the registry order in every group."""
     runner = pytest.importorskip("custodes_cert.runner")
     master, g = guard
     reg = runner.load_registry(REPO)
@@ -435,7 +435,7 @@ def test_proof_checks_listed_in_number_order(guard: tuple[tk.Tk, GuardedTk]) -> 
     proof = app.group_order["Proof checks"]
     assert proof and all(x[0] == "g" and x[1:].isdigit() for x in proof), proof
     assert proof == sorted(proof, key=_gnum), proof
-    assert "g8" in proof and "g1" in proof and proof[0] == "g1"
+    assert "g0" in proof and "g8" in proof and proof[0] == "g0" and proof[-1] == "g8"
     for grp, ids in app.group_order.items():
         assert ids == [s.id for s in reg.steps if s.group == grp], grp
     # the widgets themselves are packed in that order
@@ -493,7 +493,7 @@ def test_real_runner_one_step_through_window(guard: tuple[tk.Tk, GuardedTk], tmp
     assert str(app.rows["g1"].status.cget("text")).startswith("PASS")
     assert app.report.report_md.is_file() and app.report.report_json.is_file()
     head = text_of(app.bottom_text)
-    assert "G8 was not run" in head and "Type checking: strict" in head
+    assert "G0 was not run" in head and "Type checking: strict" in head
     assert app.tree.set("g1", "status") == "PASS"
     assert_main_thread_only(g)
 
@@ -515,12 +515,12 @@ def test_planted_widget_call_from_worker_is_detected(guard: tuple[tk.Tk, Guarded
     assert any("custodiet-runner" in x for x in g.off_thread)
 
 
-def test_parse_g9_line() -> None:
-    v = gui.parse_g9_line("FAIL  G9: [z3] scope_extra python/gen_x.py: processed but not declared (scope creep)")
+def test_parse_g8_line() -> None:
+    v = gui.parse_g8_line("FAIL  G8: [z3] scope_extra python/gen_x.py: processed but not declared (scope creep)")
     assert v == gui.Violation("z3", "scope_extra", "python/gen_x.py", "processed but not declared (scope creep)")
-    v2 = gui.parse_g9_line("[z3] sha256 toolcert.json: tampered; override refused: rule sha256 cannot be overridden")
+    v2 = gui.parse_g8_line("[z3] sha256 toolcert.json: tampered; override refused: rule sha256 cannot be overridden")
     assert v2 is not None and v2.msg == "tampered" and not v2.overridable
-    assert gui.parse_g9_line("NOTE  G9: z3: tool z3") is None
+    assert gui.parse_g8_line("NOTE  G8: z3: tool z3") is None
 
 
 # ------------------------------------------------------------------ screenshots (opt-in)

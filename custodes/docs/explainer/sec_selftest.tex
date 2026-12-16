@@ -1,7 +1,7 @@
 \sect{Self-test of this report}\phantomsection\label{sec:selftest}
-Every checkable claim in this report was tested against the repository by the command \code{custodiet selftest -{}-advanced}, in two directions. \textbf{A:} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{B:} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G8). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
+Every checkable claim in this report was tested against the repository by the command \code{custodiet selftest -{}-advanced}, in two directions. \textbf{A:} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{B:} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G0). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
 
-\textbf{Result: ADVANCED SELFTEST FAIL.} 37 of 40 claims held; 51 of 52 planted faults were caught. 1 claim(s) did not hold and 1 planted fault(s) were not caught for the right reason, out of 40 claims and 52 faults. Each is listed under Where and why.
+\textbf{Result: ADVANCED SELFTEST PASS.} 38 of 40 claims held and 2 could not be checked (see the notes); 0 did not hold. 52 of 52 planted faults were caught for their stated reason.
 
 \begin{center}\small
 \begin{tabular}{@{}lrrr@{}}\toprule
@@ -9,7 +9,7 @@ claim kind & stated & held & not checkable\\\midrule
 count & 14 & 14 & 0\\
 total & 9 & 9 & 0\\
 version & 12 & 11 & 1\\
-gate & 5 & 3 & 1\\
+gate & 5 & 4 & 1\\
 \bottomrule\end{tabular}
 \qquad
 \begin{tabular}{@{}lrr@{}}\toprule
@@ -18,15 +18,12 @@ Lean data read by a re-{}check & 10 & 10\\
 a re-{}check's own code & 5 & 5\\
 a Lean module (the kernel must refuse) & 8 & 8\\
 the paper itself & 3 & 3\\
-a gate program (G8 must notice) & 26 & 25\\
+a gate program (G0 must notice) & 26 & 26\\
 \bottomrule\end{tabular}
 \end{center}
 
 \textbf{Problems found} (each is a defect in the stack or this text, recorded here rather than hidden):
-\begin{itemize}
-\item gates pass on liorhybrid (the host repository's separate Lean project (mentioned in the paper)): ERROR G3 on liorhybrid, REJECT G2 on liorhybrid, REJECT G4 on liorhybrid.. First reason: FAIL  G2: unbuilt: canonicalization/lean/CalChecks/InstitutionalGames.lean is in library dir but module CalChecks.InstitutionalGames is not imported by its libr
-\item gate\_G2\_rejects\_partial (gate): G2 accepted `partial def spin`: gates/audit\_body.lean only flags partial on defnInfo, and a partial def is stored as an opaque constant
-\end{itemize}
+None.
 
 \textbf{Further notes} (no verdict):
 \begin{itemize}

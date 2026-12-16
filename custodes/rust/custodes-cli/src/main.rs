@@ -207,6 +207,8 @@ fn gate_scripts(r: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     Ok(found.into_iter().map(|(_, id, p)| (id, p)).collect())
 }
 
+const RENUMBER_NOTE: &str = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8.";
+
 fn gate(o: &Opts, g: &str, rest: &[&str]) -> i32 {
     let r = match root(o) {
         Ok(r) => r,
@@ -222,6 +224,18 @@ fn gate(o: &Opts, g: &str, rest: &[&str]) -> i32 {
             return 2;
         }
     };
+    let ids: Vec<&str> = gates.iter().map(|(id, _)| id.as_str()).collect();
+    if matches!(g, "-h" | "--help") {
+        println!("custodiet gate GN [ARGS...]: run release gate GN; this checkout has {}", ids.join(", "));
+        println!("{RENUMBER_NOTE}");
+        return 0;
+    }
+    // rev. 11: G8 is the scope gate. An old-style call meant for the gate tester (`G8 --gates ...`) must not
+    // reach it with arguments it does not take; refuse it here, naming the renumbering.
+    if g.eq_ignore_ascii_case("G8") && rest.iter().any(|a| *a == "--gates" || a.starts_with("--gates=")) {
+        eprintln!("gate G8 takes --cert, not --gates: {RENUMBER_NOTE} The gate tester is `custodiet gate G0`.");
+        return 2;
+    }
     let mut hits = gates.iter().filter(|(id, _)| id.eq_ignore_ascii_case(g));
     let script = match (hits.next(), hits.next()) {
         (Some((_, p)), None) => p.clone(),
@@ -230,7 +244,6 @@ fn gate(o: &Opts, g: &str, rest: &[&str]) -> i32 {
             return 2;
         }
         (None, _) => {
-            let ids: Vec<&str> = gates.iter().map(|(id, _)| id.as_str()).collect();
             eprintln!("unknown gate {g}; this checkout has {}", ids.join(", "));
             return 2;
         }
@@ -375,11 +388,11 @@ mod tests {
         let d = std::env::temp_dir().join(format!("custodiet-gates-{}", std::process::id()));
         let g = d.join("gates");
         std::fs::create_dir_all(&g).unwrap();
-        for f in ["g1_tokens.py", "g10_new.py", "g9_toolcert.py", "common.py", "g_x.py", "gx_y.py", "g2_a.txt"] {
+        for f in ["g1_tokens.py", "g10_new.py", "g8_toolcert.py", "common.py", "g_x.py", "gx_y.py", "g2_a.txt"] {
             std::fs::write(g.join(f), "").unwrap();
         }
         let ids: Vec<String> = gate_scripts(&d).unwrap().into_iter().map(|(id, _)| id).collect();
         std::fs::remove_dir_all(&d).unwrap();
-        assert_eq!(ids, ["G1", "G9", "G10"]);
+        assert_eq!(ids, ["G1", "G8", "G10"]);
     }
 }

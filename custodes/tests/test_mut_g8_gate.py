@@ -1,13 +1,13 @@
-"""Mutation-killing tests for gates/g9_scope.py:gate, the part `check` does not cover (override waivers, the
+"""Mutation-killing tests for gates/g8_scope.py:gate, the part `check` does not cover (override waivers, the
 override log, hooks, the certificate's time and structure, the command line).
 
-G8 runs every G9 fixture case as a subprocess (`g9_scope.py --cert <case>/toolcert.json`), which mutmut cannot
-attribute to a test, so gate()'s mutants had no test. Here each case of gates/fixtures/g9 runs in-process
+G0 runs every G8 fixture case as a subprocess (`g8_scope.py --cert <case>/toolcert.json`), which mutmut cannot
+attribute to a test, so gate()'s mutants had no test. Here each case of gates/fixtures/g8 runs in-process
 the way gates/common.py:main_wrapper runs it (GateError is exit 2; any other exception fails the test), with
-the judgement G8 applies (the exit code matches the case's `expect`, fail = 1 and pass = 0, and every
+the judgement G0 applies (the exit code matches the case's `expect`, fail = 1 and pass = 0, and every
 expected line appears in the output), and with its whole output pinned by GOLDEN: sha256 of
 "exit <code>\\n" + output, the case directory written as <case>. A mutant that changes any message, not
-only the expected substrings, is caught. Regenerate GOLDEN only for an intended change of G9's output.
+only the expected substrings, is caught. Regenerate GOLDEN only for an intended change of G8's output.
 
 The remaining tests build variants of the fixture cases in tmp_path: command-line flags, an unreadable and
 a malformed certificate, the future-time rule under a frozen clock, several violations in one run, and an
@@ -29,37 +29,37 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import overrides as ov, toolcert  # noqa: E402
-from gates import g9_scope  # noqa: E402
+from gates import g8_scope  # noqa: E402
 from gates.common import GateError  # noqa: E402
 
-CASES = REPO / "gates" / "fixtures" / "g9"
+CASES = REPO / "gates" / "fixtures" / "g8"
 
 GOLDEN: dict[str, str] = {
-    "fail_beartype_in_wheel": "85a4268b1242f67495318740535830b54a6556c67f9f850796c079f0cee26334",
-    "fail_hook_required_fails": "736662914440e7e6783f1cc9e71441eb702414e808af92808bf9390aeb788d5d",
-    "fail_log_deleted_line": "25bfea25359c125b6395c05cdd727cb3d1eb068f502898724015e6e226596a70",
-    "fail_log_edited_line": "664de1e4b214777858cc93f977fccc5815fd853c84532c84b79175a5bcf357b9",
-    "fail_log_last_line_deleted": "34274f04fe2157e77a4c5ba6e830ea7a5edcceaad17143edfaa06d84eff49d26",
-    "fail_mutmut_on_kan_bounds": "1086d884260ea48f4b6e65f39baab04ed0a5faff1f6cd0ea802e446049b7d2dc",
-    "fail_override_expired": "67feb06b76e89b7f1518877413720f1e1c2b214b90264daf394d294d255842bf",
-    "fail_override_no_created_entry": "5049b0c1c8a7d662afdcc99fbf15f30c3282c8a5ded739c29ceae36b89bbe32c",
-    "fail_override_non_overridable": "dc7e5c79cdb6c8a3d9cd5ef267d7b45a291b9a7672d31b1d65199147618b500a",
-    "fail_override_old_hash": "170b568624fe583e2311463bdd13b5d2d47502c7b9a4f1cfcd270ea48ae465b9",
-    "fail_override_too_long": "aac8e42bcbd2f077fadab6eefba1bf1040cd2ea9faf96f561cafce7844da3c26",
-    "fail_override_wildcard": "6087ab7024fab4c36a4bd47b8abe7d0227f13c28b4b6ad79096658cdb14a02c8",
-    "fail_sage_in_venv": "874edc821f86028fe839240269a6ace520032d14561999b99bc4865efcfc1fc8",
-    "fail_scope_declared_file_missing": "98b41a169b8435ba7fa0dbebd07de035b2a7cbe6b9e0ca2257730cb4827c4081",
-    "fail_scope_dropped_family": "3c6a65f4214cc5837769c0732b78538a545c3f1a407fec05f4c153c1f7e66d9a",
-    "fail_scope_dropped_file": "0ad054f4d48c7bd61423445d75af0b7c9111059cf2264bd3a15e99823feeef4b",
-    "fail_scope_extra_file": "22bc40fa7cf77992d8cc7a5947dda55fc6a12774215f4a5c2c40267e855a314e",
-    "fail_stale_file_hash": "f8a27593a599acfc7eb4570eb83d415c901b1e62596ed9118b8ff0662d0197e4",
-    "fail_tampered_sha256": "a0ae079d69ad6eadb0bce91d72cde99a95c1a04dc273a04ea2742e8d4433ad61",
-    "fail_version_not_pin": "ec32f36b601ad9544142cfef96ef9d125f80b0939621e396455638a56cb7d219",
-    "fail_z3_on_inverse": "1a51cd50def300e34f666363472358a5e49ee73b3d5cee57712ea4dad19d775e",
-    "pass_clean": "092e0600d5edfb3bc0269a9231e75e03ff8cc0695d30364efc11e0751e6a49a7",
-    "pass_hook_not_required_fails": "be0b5108c21243de34a81203fa8d2c358becf23f3ad82c99c39a16446c8c7dc5",
-    "pass_override_no_reason": "cb271c78eb75a4e60196d2333434798eec59ee49e592f3516100053a0cfae4bf",
-    "pass_override_with_reason": "f139344ebd3cf6d676435b58a75f7e8dfbc8eb799dcf65ac41a513313fc9a83d",
+    "fail_beartype_in_wheel": "fc69bb1371ae821e5c300f367c7b9e61510c1ee40d0766eca7212964f72e21b6",
+    "fail_hook_required_fails": "3494da2a9d963fd2c75e98f0ccf20a47ea25ecac6d30d8b60219aa4348ac1d21",
+    "fail_log_deleted_line": "d51ae45bf8cf69cc74922eea48eec934cafd6d78593ef4b6c73e8339f74f9719",
+    "fail_log_edited_line": "e93d15d26aaf8786ae9f99a30124cbccc9adfc02cc11f65a5be26504215c261c",
+    "fail_log_last_line_deleted": "9ec36860c3253b019f0c6edb0ee88dbf0412ea72d301930ed7b3edb5241c0675",
+    "fail_mutmut_on_kan_bounds": "5da877ff74010cafedee0eef05003796ecb507b5c65e694721fe4cf8e93821c7",
+    "fail_override_expired": "ef366c267c5540c6060f42c3788bc344d7f7c46da4da3b03dbef57e7bf0e5771",
+    "fail_override_no_created_entry": "0affca1b5f9409a11b0291ef565cc04e69c13526c358fb5af8966adae8d0d9ff",
+    "fail_override_non_overridable": "337feebcc596f0656267d06cf1e59cca564bce6f20cb7aa7c736d8fd3459bfa6",
+    "fail_override_old_hash": "b976519339f9eb9be10e40936ef4969f360cd5382ff1650cebc6b9932fd244a8",
+    "fail_override_too_long": "17eab15f02e70df683bc96c0d2758e4019e7b466e12a29e048ff04bbf3b3b5aa",
+    "fail_override_wildcard": "9ab320f4c18271378ebd312c883cde0cdbd019d5934611d04a012d40c0f1777a",
+    "fail_sage_in_venv": "3b70281e1db6766f1ac9e548c08fc1baab779b97a78b9ccd5d34544ee83a6b76",
+    "fail_scope_declared_file_missing": "c59bc867e2a1b5085e23394bb843971569872b4b90dff19c17af30fcdc894a76",
+    "fail_scope_dropped_family": "b6c0f99d11da4b6b7817c26a0642237b88a81c4f02ddad2aa66c1e243387e941",
+    "fail_scope_dropped_file": "bddd62fa4ae3f4c520846fb8f4c7b144c73fe6c4a9f04396eac85e2aaf6872f0",
+    "fail_scope_extra_file": "078a36d203def4b9bdbcaeb19c87a44cbee6d6074d268e39a01aa46fd482defd",
+    "fail_stale_file_hash": "887acc368d7a43e7eba4ab3c1d326dc8f770d8245a3b87cbde3896a3ca61b440",
+    "fail_tampered_sha256": "0f7c46d0fe02796f4f20992e19ebcb599f647963463fc93207ff39c970351990",
+    "fail_version_not_pin": "91913cfb3b35684780ae83c31b21b15d7d9215074927fd8c5932bae31a4b8457",
+    "fail_z3_on_inverse": "d2bc721768bf00ec5f698492857e02badf8eaa6d62cdaa9678cdb01bf7d2de68",
+    "pass_clean": "c2c6782cda16593e5be1db376733d2524678cd805592cbffc5679f038291726f",
+    "pass_hook_not_required_fails": "8d3108018884267f25dd21b4d11fdc130bfe6bc169d6187fee6d59d5c1357343",
+    "pass_override_no_reason": "081c10842e5f94ec248ac5a6f7c63ebd457ea47765f0f2a3539f217048d8eac9",
+    "pass_override_with_reason": "51e6a8769b1fac581508d38615fbfff889dfd539d5441ef49474a5067dc05251",
 }
 
 
@@ -72,11 +72,11 @@ Run = tuple[int, str]
 
 
 def run_gate(argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
-    monkeypatch.setattr(sys, "argv", ["g9_scope.py", *argv])
+    monkeypatch.setattr(sys, "argv", ["g8_scope.py", *argv])
     try:
-        code = g9_scope.gate()
+        code = g8_scope.gate()
     except GateError as e:
-        print(f"ERROR G9: {e}")
+        print(f"ERROR G8: {e}")
         code = 2
     out = capsys.readouterr()
     return code, out.out + out.err
@@ -123,17 +123,17 @@ def recert(root: Path, **changes: object) -> Path:
 
 
 def fails(out: str) -> list[str]:
-    return [ln[len("FAIL  G9: "):] for ln in out.splitlines() if ln.startswith("FAIL  G9: ")]
+    return [ln[len("FAIL  G8: "):] for ln in out.splitlines() if ln.startswith("FAIL  G8: ")]
 
 
 def notes(out: str) -> list[str]:
-    return [ln[len("NOTE  G9: "):] for ln in out.splitlines() if ln.startswith("NOTE  G9: ")]
+    return [ln[len("NOTE  G8: "):] for ln in out.splitlines() if ln.startswith("NOTE  G8: ")]
 
 
 def test_cert_is_required(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr(sys, "argv", ["g9_scope.py"])
+    monkeypatch.setattr(sys, "argv", ["g8_scope.py"])
     with pytest.raises(SystemExit) as ei:
-        g9_scope.gate()
+        g8_scope.gate()
     assert ei.value.code == 2
     assert "the following arguments are required: --cert" in capsys.readouterr().err
 
@@ -154,7 +154,7 @@ def test_no_waivers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pyt
     assert code == 1
     assert fails(out) == ["[z3_certs] scope_extra src/skip_gen.py: processed but not declared (scope creep); "
                           "waived, and --no-waivers refuses waivers"]
-    assert "WAIVED G9: [z3_certs] scope_extra src/skip_gen.py" in out and "WAIVERS G9" not in out
+    assert "WAIVED G8: [z3_certs] scope_extra src/skip_gen.py" in out and "WAIVERS G8" not in out
 
 
 def test_unreadable_certificate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
@@ -165,7 +165,7 @@ def test_unreadable_certificate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     with pytest.raises(toolcert.ToolcertError) as ei:
         toolcert.load(cert)
     code, out = run_gate(["--cert", str(cert)], monkeypatch, capsys)
-    assert (code, out) == (2, f"ERROR G9: {ei.value}\n")
+    assert (code, out) == (2, f"ERROR G8: {ei.value}\n")
     assert str(ei.value).startswith(f"cannot read tool certificate {cert}: ")
 
 
@@ -203,7 +203,7 @@ def test_future_time(time: str, future: bool, tmp_path: Path, monkeypatch: pytes
     fake = types.SimpleNamespace(
         datetime=types.SimpleNamespace(fromisoformat=datetime.datetime.fromisoformat, now=frozen_now),
         timezone=datetime.timezone, timedelta=datetime.timedelta)
-    monkeypatch.setattr(g9_scope, "dt", fake)
+    monkeypatch.setattr(g8_scope, "dt", fake)
     code, out = run_gate(["--cert", str(cert)], monkeypatch, capsys)
     want = [f"[z3_certs] schema time: certificate time {time} is in the future"] if future else []
     assert (code, fails(out)) == (1 if future else 0, want), out
@@ -295,7 +295,7 @@ def test_waiver_on_a_non_file_item(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         "families": ["unique_solve", "posdef", "farkas"]})
     add_override(root, "scope_extra", "farkas", ov.item_digest(root, "farkas", value="families:farkas"))
     code, out = run_gate(["--cert", str(cert)], monkeypatch, capsys)
-    assert "WAIVED G9: [z3_certs] scope_extra farkas: family processed but not declared (scope creep)" in out
+    assert "WAIVED G8: [z3_certs] scope_extra farkas: family processed but not declared (scope creep)" in out
     assert not [f for f in fails(out) if "override refused" in f], out
     assert code == 1   # the log has no `created` and `applied` lines for it
 

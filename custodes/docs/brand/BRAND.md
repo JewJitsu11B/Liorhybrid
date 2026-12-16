@@ -46,10 +46,11 @@ annotations.
 Two provisional concepts:
 
 1. An eye within an octagonal perimeter: recursive oversight, the octagon standing for the eight
-   verification gates G1 to G8.
+   verification gates G0 to G7 (Sam, 2026-12-15: G8, tool scope, checks the battery's own runs and is
+   not one of the octagon's sides).
 2. An owl with a sigma: vigilance and knowledge rather than military power.
 
-## The eight gates
+## The nine gates
 
 Use these names wherever the gates are named (boards, slides, docs). The names on the
 first generated board ("Statement fidelity", "Satisfiability", "Proof checking", ...) are not the
@@ -57,6 +58,7 @@ gates and must not be reused.
 
 | Gate | Name |
 |---|---|
+| G0 | Meta-gate (the gates on the gates) |
 | G1 | Forbidden-token scan |
 | G2 | Axiom audit |
 | G3 | Independent replay |
@@ -64,7 +66,7 @@ gates and must not be reused.
 | G5 | Certificate acceptance and corruption suite |
 | G6 | Python checks |
 | G7 | Reproducibility pins |
-| G8 | Meta-gate (the gates on the gates) |
+| G8 | Tool scope (each tool run checked exactly what it claims) |
 
 ## Constraints
 

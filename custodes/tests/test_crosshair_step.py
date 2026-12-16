@@ -51,7 +51,7 @@ def test_step_fast_sub_and_planted_fault(tmp_path: Path) -> None:
     assert res["scope_actual"] == {
         "files": {rel: hashlib.sha256((REPO / rel).read_bytes()).hexdigest()},
         "families": ["contracts"], "items": ["check_kan_bounds.sub"]}
-    # narrowed run: 4 of the 27 declared postconditions, reported honestly (G9 would refuse it)
+    # narrowed run: 4 of the 27 declared postconditions, reported honestly (G8 would refuse it)
     assert res["coverage"] == {"checked": 4, "in_scope": 27}
     assert res["result"]["fail"] == 0
     assert res["result"]["per_condition_timeout_s"] == float(FAST_TIMEOUT)

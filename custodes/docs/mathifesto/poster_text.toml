@@ -92,7 +92,7 @@ scope = ["G8: SCOPE", "Every tool proves it checked exactly what it claimed."]
 verdict = ["THE VERDICT", "PASS, FAIL, or SKIPPED. A skipped step is never a passed step. Overrides are signed into a hash-chained log."]
 referee = "Reality is the referee."
 # the loops (Sam, 2026-12-15: "use arrows to map the recursion and strange loop aspects"); navy arrows
-loop_self = "G0 checks itself too"   # it must catch broken gates planted for it (fixtures/g8)
+loop_self = "G0 checks itself too"   # it must catch broken gates planted for it (fixtures/g0)
 loop_gates = "G0 tests every gate, G1 to G8, before any paper is read"
 loop_battery = "The battery checks its own code: types, mutants, self-tests"
 loop_fail = "FAIL: back to the paper, to return with a better map"

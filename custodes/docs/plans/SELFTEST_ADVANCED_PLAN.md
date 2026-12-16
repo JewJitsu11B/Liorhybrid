@@ -37,7 +37,7 @@ Rev. 2 incorporates an independent audit of rev. 1 (findings verified before ado
   the x, y Wilson values). It skips command arguments that are not prose (`\cite`, `\label`, `\ref`,
   `\href` targets, `\lean`, `\code`, lengths such as `p{2.5cm}`, `\vspace`, `\LTpre`, colour and box
   options) and math notation that is not a quantity (superscripts and subscripts as in H^1, delta_0,
-  SU(2), Z_6, S^15, G1..G8 names). Numbers inside a mapped snippet's span are covered by that entry.
+  SU(2), Z_6, S^15, G0..G8 names). Numbers inside a mapped snippet's span are covered by that entry.
 - **Sentences**: every sentence in the body is hashed. Each hash is mapped to a manifest entry or
   classified (background / trusted / explanatory / not-a-claim). A new or changed sentence is reported
   as uncovered: this catches qualitative claims (abstain semantics, noise widening) that have no number.
@@ -70,7 +70,7 @@ Lean modules are never rebuilt in place: a kernel mutant is a new file compiled 
 | `value` | dim H1 1, 0, 0, 2; Wilson loops -14/25, 2, 6/5; NIE [89/80, 273/80]; [4.6625, 6.35], [2.9375, 3.55]; (5 +- 12i)/13; CP2 pairing -1; HP2 f-vector; sedenion zero divisor; Figure 1 and 4 values | recompute exactly from the Lean data or the script's own output | data mutant changes the recomputed value; mismatch reported |
 | `structure` | cover sizes 3; 6, 12, 8; 7, 21, 14; RP2 6/15/10; refinements 42/126/84 and 26/72/48; CP2 9 vertices, 36 facets; HP2 490 facets, 4,410 face terms, 70 chunks of 7, groups Z in degrees 0, 4, 8; S3 3 classes, 7,776 cocycles, 8 classes; instances 300, 400, 200, 400 and 104 / 74 / 837 | read from the Lean sources or the script output (check_verdicts' `instances:` line) | data mutant |
 | `kernel_negative` | "doubling one witness matrix makes each of the four H1 certificates fail, as a kernel theorem"; "a wrong answer is rejected" | the negative theorems exist and are checked | kernel mutants via `lake env lean`, one per certificate family: H1 gluing, Smith, RP2 simplicial, refinement (circle), nonabelian holonomy, marginal Farkas, CP2 degree, HP2 chunk (mandatory, serialized, about 9 GB). The expected message is the kernel's `decide` failure. Kan bounds have no witness: a mutated general statement fails in the elaborator, and that message is what is expected |
-| `gate` | each clause of the gate table (G1 to G8), fail-closed exit codes, undeclared gates reported as skipped | every gate on the real targets (custodes, physcheck, liorhybrid: the host repository is always present here); G8 on all fixtures | per-clause sabotage in an overlay with a one-gate `gates.toml`: G8 must fail naming that gate. Every clause must map to a fixture. Clauses with no fixture (G2: `partial`, `extern`, `unsafe`) are reported as findings, and fixtures are added for them |
+| `gate` | each clause of the gate table (G0 to G8), fail-closed exit codes, undeclared gates reported as skipped | every gate on the real targets (custodes, physcheck, liorhybrid: the host repository is always present here); G0 on all fixtures | per-clause sabotage in an overlay with a one-gate `gates.toml`: G0 must fail naming that gate. Every clause must map to a fixture. Clauses with no fixture (G2: `partial`, `extern`, `unsafe`) are reported as findings, and fixtures are added for them |
 | `cli` | "cert validate checks format and checksum; cert check reports the declaration and axioms; exit 0/1/2; JSON; validation needs nothing else installed" | run the commands, including in a clean venv with no checkout | the basic self-test's corruption suite with the kernel layer |
 | `version` | Lean v4.35.0, Mathlib 56a0058, Physlib 8c87bdf, lean4export 3.1.0, nanoda 0.4.19, SymPy 1.14.0, Cadabra2 2.4.5, python-flint 0.9.0, Hypothesis 6.173.2; "three Lean 4 projects at v4.35.0"; "the certificate library does not depend on Physlib"; rev. 8 commit 62c0d633b364 | compare with lean-toolchain, the lake manifests, the installed tools, the venv, git | none possible for tool versions that are not pinned. The report flags any version the paper presents as pinned that no gate enforces (lean4export: G3 checks only format 3.x) |
 | `measured` | 6 s for 4x4; 5 to 7.5 min for 128x128; under two minutes for 18,682 declarations; 9 GB per HP2 module; 4.6 GB CP2 peak | measure (18,682 from G3's output exactly; times and memory with a stated tolerance) or classify as "historical record of another machine" | none: measurements are reported, not judged against B |
@@ -100,7 +100,7 @@ B mutants by script type:
    nanoda_bin, cadabra2).
 2. **Timing dry run** of each heavy step, recorded; the first full run establishes the reference times.
 3. **Coverage scan** (tags, numbers, sentences, snippet uniqueness, partition).
-4. **A side.** Gates on the three targets, then G8. Scripts in parallel (independent, no Lake). Lake-sharing
+4. **A side.** Gates on the three targets, then G0. Scripts in parallel (independent, no Lake). Lake-sharing
    steps (G2, G4, kernel mutants) serialized.
 5. **B side.** Overlay mutations: paper, registry, data, code, kernel, gate sabotage.
 6. **Snapshot comparison**: hashes of every tracked and ignored source file under `custodes/`, before

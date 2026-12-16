@@ -3,7 +3,7 @@
 Each covered tree gets one real function called twice: with the type its annotation names (must pass and
 return the usual value) and with a wrong type (must raise beartype's parameter violation, not a TypeError
 from deeper inside). A Python subprocess started by the suite must be under the claw too, and the GIL must
-stay off with beartype loaded. The shipped package must not import beartype (the same check G9 runs).
+stay off with beartype loaded. The shipped package must not import beartype (the same check G8 runs).
 
 Planted fault: CUSTODES_BEARTYPE_CLAW=0 turns the claw off, and every test here except the GIL and shipped
 package checks then fails (tools/beartype_step.py runs that and records it).
@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO))   # gates.*, tools.* as namespace packages, as tes
 sys.path.insert(1, str(REPO / "python"))
 
 from custodes_cert import schema  # noqa: E402
-from gates import g6_python, g9_scope  # noqa: E402
+from gates import g6_python, g8_scope  # noqa: E402
 
 LOADER = "BeartypeSourceFileLoader"   # beartype.claw loads every source module through this once it is on
 MARKER = "__claw_state_beartype__"    # and injects this global only into the modules it transformed
@@ -67,7 +67,7 @@ def kan_bounds() -> Iterator[ModuleType]:
 
 
 def test_project_modules_transformed_by_the_claw() -> None:
-    for mod in (schema, g6_python, g9_scope):
+    for mod in (schema, g6_python, g8_scope):
         assert clawed(mod), f"{mod.__name__} was not transformed by beartype.claw"
     assert not clawed(importlib.import_module("fractions")), "the claw reached beyond the project's code"
 
@@ -118,7 +118,7 @@ def test_gil_off_with_beartype_active() -> None:
 
 
 def test_shipped_package_does_not_import_beartype() -> None:
-    files = g9_scope.shipped_files(REPO)
+    files = g8_scope.shipped_files(REPO)
     assert files, "pyproject.toml names no shipped package"
-    hits = [p.relative_to(REPO).as_posix() for p in files if g9_scope.imports_beartype(p) is not False]
+    hits = [p.relative_to(REPO).as_posix() for p in files if g8_scope.imports_beartype(p) is not False]
     assert hits == [], f"shipped files importing beartype (or unparsable): {hits}"

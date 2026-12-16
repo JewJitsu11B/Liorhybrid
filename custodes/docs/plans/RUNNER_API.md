@@ -8,12 +8,12 @@ anything, and says so clearly when there is none).
 class Step:            # one [[step]] of steps.toml, all keys as typed fields
     id: str; group: str; title: str; description: str; command: list[str]; needs: list[str]
     est_s: int; interpreter: str; fixtures: str | None; scope: dict[str, list[str]] | None; strict: bool
-    run_first: bool    # default False; G8 has it: executed before all other selected steps
-    exclusive: bool    # default False; runs alone after all other steps (except g9), one at a time
+    run_first: bool    # default False; G0 has it: executed before all other selected steps
+    exclusive: bool    # default False; runs alone after all other steps (except g8), one at a time
     timeout_s: int | None   # default None: the run's timeout_s; else this step's own limit
-# Display order (GUI, --list, reports) is the order of steps.toml, where gates are G1..G9 in number order.
+# Display order (GUI, --list, reports) is the order of steps.toml, where gates are G0..G8 in number order.
 # Execution order: run_first steps first (to completion), then the rest in file order, up to `jobs` at once,
-# then each exclusive step alone (selftest_advanced: it brings 24 threads of its own), then g9.
+# then each exclusive step alone (selftest_advanced: it brings 24 threads of its own), then g8.
 
 @dataclass(frozen=True)
 class Tool:            # one [tool.<id>]
@@ -38,7 +38,7 @@ class RunConfig:       # custodiet.toml, table [run], version = 1
     target: str = "targets/custodes.toml"
 
 class Event(TypedDict, total=False):
-    kind: Literal["start", "line", "end", "g9", "done"]
+    kind: Literal["start", "line", "end", "g8", "done"]
     step: str
     status: Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
     text: str
@@ -69,10 +69,10 @@ Rules:
 - A step whose `needs` are missing is SKIP with the reason, never PASS.
 - Tool steps get `{result}`; the runner turns the result JSON into a `custodes.toolcert/1` with
   `toolcert.build(...)` (passing `log_head=overrides.log_head(root)`), writes it to the report dir, then runs
-  G9 on it (`--no-waivers` when set). A G9 failure fails that step; waivers show as WAIVED.
+  G8 on it (`--no-waivers` when set). A G8 failure fails that step; waivers show as WAIVED.
 - `on_event` may be called from worker threads; the GUI must only enqueue in it.
 - Exit codes: 0 all passed, 1 a step failed, 2 setup or config error, 3 passed but something was skipped.
-- A run without G8 says in the report that the gates themselves were not tested.
+- A run without G0 says in the report that the gates themselves were not tested.
 - Reports: `report.md` and `report.json` (schema `custodes.runreport/1`) in `report_dir`, waivers listed at the
   top next to the bottom line, strict or default typing mode stated.
 

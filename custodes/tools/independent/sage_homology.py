@@ -379,9 +379,9 @@ def main() -> int:
                        | {c["src"][0] for c in CL})
         result = {"tool": "sage", "interpreter": "sage", "version": version,
                "command": [sys.executable, str(Path(__file__).resolve())] + sys.argv[1:],
-               # families: the complexes actually computed (--no-hp2 drops hp2, which G9 then reports as
+               # families: the complexes actually computed (--no-hp2 drops hp2, which G8 then reports as
                # narrowed scope). The individual homology claims are counted in coverage, never listed as
-               # scope items: G9 compares items as declared scope.
+               # scope items: G8 compares items as declared scope.
                "scope_actual": {"files": {f: sha256(f) for f in files},
                                 "families": sorted(set(ran))},
                "coverage": {"checked": checked, "in_scope": len(CL)},

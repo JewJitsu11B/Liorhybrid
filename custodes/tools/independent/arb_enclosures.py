@@ -599,7 +599,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "families": ["highs_objective", "float_conversion", "printed_decimal",
                                              "highs_feasibility_verdict", "farkas_phase1_objective"]},
                # the individual enclosure checks are counted here and in result, never listed as scope
-               # items: G9 compares items as declared scope
+               # items: G8 compares items as declared scope
                "coverage": {"checked": in_scope, "in_scope": in_scope},
                "result": {"pass": npass, "fail": nfail, "exit": code},
                "faults": faults}

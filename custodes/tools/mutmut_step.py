@@ -4,7 +4,7 @@ Usage: python tools/mutmut_step.py --result FILE [--jobs N] [--incremental] [--n
 
 --only limits the run to the mutants matching the globs (mutmut names, e.g. 'custodes_cert.schema.*');
 scope_actual.files and coverage then hold only the files and mutants those globs select. The planted
-fault compares against gates.g9_scope, so a subset that leaves it out cannot catch the fault.
+fault compares against gates.g8_scope, so a subset that leaves it out cannot catch the fault.
 
 Runs tools/mutmut_run.sh (mutmut over python/custodes_cert and gates/, in a staged tree; config in
 pyproject.toml [tool.mutmut]) and writes the tool step result JSON (docs/plans/ALL_GREEN_PLAN.md, "Tool step
@@ -59,14 +59,14 @@ STAGED = {"custodes_cert": "python/custodes_cert", "gates": "gates"}
 KILLED = {"killed", "timeout", "segfault", "caught by type check"}
 SURVIVOR = {"survived", "no tests", "suspicious", "not checked", "skipped"}
 
-# The planted fault: one assertion of tests/test_mut_g9_scope.py deleted. It is the only test that pins the
+# The planted fault: one assertion of tests/test_mut_g8_scope.py deleted. It is the only test that pins the
 # exact text of match()'s refusal below Python 3.13, so the mutants that rewrite that text must then survive.
-# (The first anchor, the coverage message, stopped working once test_mut_g9_gate.py pinned it as well: a
+# (The first anchor, the coverage message, stopped working once test_mut_g8_gate.py pinned it as well: a
 # planted fault has to sit on an assertion that is the sole killer of some mutant.)
-PLANT_FILE = "tests/test_mut_g9_scope.py"
+PLANT_FILE = "tests/test_mut_g8_scope.py"
 PLANT_LINE = ("    assert str(ei.value) == \"pattern 'gates/**' needs PurePosixPath.full_match (Python 3.13+)\""
               "   # PLANTED-FAULT ANCHOR")
-PLANT_GLOB = "gates.g9_scope.x_match__mutmut_*"
+PLANT_GLOB = "gates.g8_scope.x_match__mutmut_*"
 
 
 class StepError(Exception):

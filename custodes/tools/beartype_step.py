@@ -311,6 +311,9 @@ def main(argv: list[str] | None = None) -> int:
           f"GIL off: {gil_off}; planted fault (claw off) caught: {caught}; {time.monotonic() - t0:.0f} s")
     ok = rc == 0 and failed == 0 and errors == 0 and caught and gil_off
     print(f"beartype: PASS={passed} FAIL={failed + errors}")
+    for ln in out.splitlines():   # name every failing test, so a failure in the log can be traced and audited
+        if ln.startswith(("FAILED ", "ERROR ")):
+            print(f"  {ln}")
     return 0 if ok else 1
 
 

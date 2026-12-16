@@ -34,7 +34,7 @@ three gaps become the place where errors hide.
 
 ## What Custodiet Scientiam does
 
-Think of it as airport security for results, with eight checkpoints (called gates, G1 to G8).
+Think of it as airport security for results, with nine checkpoints (called gates, G0 to G8).
 A result is only released if it passes every checkpoint the project turned on.
 
 - **Untrusted helpers do the hard work.** Python programs do the heavy computing. Nobody has to
@@ -59,7 +59,7 @@ A result is only released if it passes every checkpoint the project turned on.
 ## Guarding the guards
 
 Here is the part that gives Custodiet Scientiam its motto. A security checkpoint that has never caught anything
-might just be broken. So the last gate, G8, feeds the other gates known-bad inputs on purpose (a
+might just be broken. So the first gate, G0, feeds the other gates known-bad inputs on purpose (a
 fake proof, a hidden extra axiom, a quietly changed statement) and checks that each gate rejects
 them. A gate that has never been seen failing does not count as tested.
 

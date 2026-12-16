@@ -9,7 +9,7 @@ together with the step's entry in steps.toml, into one of these certificates:
 
 `scope_declared` is copied from the registry, `scope_actual` from the tool's own output, never from the
 declaration. The sha256 covers every other key, in the same canonical JSON as custodes.cert/1
-(schema.canonical). This module only builds, writes and reads certificates; gate G9 judges them."""
+(schema.canonical). This module only builds, writes and reads certificates; gate G8 judges them."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -22,7 +22,7 @@ from typing import Any, TypeGuard
 from .schema import canonical, is_list, is_obj
 
 # A tool certificate, step table, tool result or waiver as JSON/TOML objects. They come from json.loads and
-# tomllib (both return Any: the stdlib boundary); structure_problems and G9 check their shape.
+# tomllib (both return Any: the stdlib boundary); structure_problems and G8 check their shape.
 JsonObj = dict[str, Any]
 
 TOOLCERT_SCHEMA = "custodes.toolcert/1"
@@ -126,7 +126,7 @@ def build(step: object, result: object, *, interpreter: str, gil_off: bool, waiv
 
 
 def structure_problems(cert: object) -> list[str]:
-    """Structural problems (empty list = well formed). Does not judge scope; that is G9's job."""
+    """Structural problems (empty list = well formed). Does not judge scope; that is G8's job."""
     if not is_obj(cert):
         return ["certificate is not a JSON object"]
     c = cert

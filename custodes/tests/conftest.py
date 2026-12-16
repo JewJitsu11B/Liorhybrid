@@ -5,7 +5,7 @@ beartype.claw: before any project module is imported, the claw is turned on for 
 and the python/ scripts (tools/beartype_step.py:activate), in this process and, through a generated
 sitecustomize.py prepended to PYTHONPATH, in every Python subprocess the suite starts. Every annotated
 function of a module imported by name is then checked at call time. Only during the test run: the shipped
-package never imports beartype (G9 checks that). CUSTODES_BEARTYPE_CLAW=0 turns it off (the planted fault of
+package never imports beartype (G8 checks that). CUSTODES_BEARTYPE_CLAW=0 turns it off (the planted fault of
 tests/test_beartype_claw.py and of the beartype step).
 
 Every python/check_*.py is run the way gates/g6_python.py runs it: with this interpreter, cwd = a

@@ -7,7 +7,7 @@
 A side: every count, total, version and gate claim of the paper is recomputed and compared with the
 number the paper states (read from the .tex, never stored). B side: planted faults, each in an overlay
 copy, must be caught for their stated reason: Lean data the re-checks read, the re-checks' own code,
-Lean modules the kernel must refuse, the paper itself, and the gates (under G8). The checkout is
+Lean modules the kernel must refuse, the paper itself, and the gates (under G0). The checkout is
 hashed before and after and must be unchanged.
 
 Exit: 0 all held; 1 a claim failed, a fault was missed or the checkout changed; 2 setup error;
@@ -29,6 +29,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, TypedDict
 
 if sys.version_info >= (3, 11):
@@ -84,6 +85,29 @@ SNAPSHOT_SKIP = HEAVY_DIRS | {".pytest_cache"}
 
 def num(s: str) -> int:
     return int(s.replace(",", "").replace("{", "").replace("}", ""))
+
+
+GATE_TARGETS: tuple[tuple[str, str], ...] = (
+    ("custodes", "the paper's certificate library"),
+    ("physcheck", "the Physlib cross-check"),
+    ("liorhybrid", "the host repository's separate Lean project (mentioned in the paper)"),
+)
+# Targets in one lane run in order; lanes run side by side. custodes and physcheck share a lane because the
+# custodes run also checks the PhysCheck tags it delegates to physcheck/; liorhybrid is a third Lake project
+# (canonicalization/lean), so it runs alongside. Each gate run uses 12 Lean threads: 24 in all.
+GATE_LANES: tuple[tuple[str, ...], ...] = (("custodes", "physcheck"), ("liorhybrid",))
+
+GateRun = tuple[int, str, float]
+
+
+def gates_on_targets(run: Callable[[str], GateRun],
+                     lanes: tuple[tuple[str, ...], ...] = GATE_LANES) -> dict[str, GateRun]:
+    """Run each lane's targets in order, the lanes concurrently; results keyed by target name."""
+    def lane(targets: tuple[str, ...]) -> list[tuple[str, GateRun]]:
+        return [(t, run(t)) for t in targets]
+    with ThreadPoolExecutor(len(lanes)) as ex:
+        done = list(ex.map(lane, lanes))
+    return {t: r for results in done for t, r in results}
 
 
 def sh(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -285,8 +309,8 @@ def version_claims(root: Path, tex: str) -> list[Claim]:
 def gate_findings() -> list[Claim]:
     """Statements about what a gate enforces that a gate test can show: things not yet enforced."""
     g3 = "G3" in (ROOT / "gates" / "gates.toml").read_text()
-    return [{"kind": "gate", "id": "G8 supervises G3", "stated": "G8 tests the gates on planted faults",
-             "got": "G3 listed" if g3 else "G3 not in gates/gates.toml (its fixtures exist but G8 never runs them)",
+    return [{"kind": "gate", "id": "G0 supervises G3", "stated": "G0 tests the gates on planted faults",
+             "got": "G3 listed" if g3 else "G3 not in gates/gates.toml (its fixtures exist but G0 never runs them)",
              "ok": g3, "why": "" if g3 else "gates/gates.toml has no [[gate]] entry for G3"},
             {"kind": "gate", "id": "lean4export version enforced", "stated": "lean4export 3.1.0 (presented as pinned)",
              "got": "G3 checks only that the export format starts with 3.", "ok": None,
@@ -416,18 +440,18 @@ def b_gate(root: Path, s: dict[str, str]) -> Mutant:
             apply_edit(f, s["find"], s["replace"], False)
         one = o / "gates" / f"one_{s['gate']}.toml"
         one.write_text(gate_block((o / "gates" / "gates.toml").read_text(), s["gate"]) + "\n")
-        rc, out, dt = sh([sys.executable, str(o / "gates" / "g8_meta.py"), "--gates", str(one)], cwd=o / "gates",
+        rc, out, dt = sh([sys.executable, str(o / "gates" / "g0_meta.py"), "--gates", str(one)], cwd=o / "gates",
                          env=env_with(), timeout=5400)
     finally:
         shutil.rmtree(o.parent, ignore_errors=True)
     caught = rc != 0 and s["expect"] in out
     return {"id": s["id"], "layer": "gate", "caught": caught, "secs": round(dt, 1),
-            "why": (f"G8 failed, naming {s['expect']}" if caught else
-                    f"G8 exit {rc}; it did not name {s['expect']}: {out.strip()[-240:]}")}
+            "why": (f"G0 failed, naming {s['expect']}" if caught else
+                    f"G0 exit {rc}; it did not name {s['expect']}: {out.strip()[-240:]}")}
 
 
 def b_case_partial(root: Path) -> Mutant:
-    """The paper's gate table says G2 rejects `partial`. G8 has no fixture for it; this case is that fixture."""
+    """The paper's gate table says G2 rejects `partial`. G0 has no fixture for it; this case is that fixture."""
     case = root / "tools" / "fixtures" / "g2_fail_partial"
     rc, out, dt = sh([sys.executable, str(root / "gates" / "g2_axioms.py"), "--target", str(case / "target.toml")],
                      cwd=root / "gates", env=env_with(), timeout=1800)
@@ -540,16 +564,21 @@ def main(argv: list[str] | None = None) -> int:
     claims = compare_claims(tex, man, results) + version_claims(root, tex) + gate_findings()
     problems += partition_check(root, man)
 
-    # A: gates on the real targets (serial: they share the Lake project)
+    # A: gates on the real targets, in two lanes side by side (see GATE_LANES)
     gates_summary = "skipped"
     if a.skip_gates:
         skipped.append("gate run on the real targets (--skip-gates)")
     else:
         summaries: list[str] = []
-        for tgt, desc in (("custodes", "the paper's certificate library"), ("physcheck", "the Physlib cross-check"),
-                          ("liorhybrid", "the host repository's separate Lean project (mentioned in the paper)")):
-            rc, out, dt = sh([sys.executable, str(root / "run_gates.py"), str(root / "targets" / f"{tgt}.toml")],
-                             cwd=root, env=env_with(LEAN_NUM_THREADS=12), timeout=4 * 3600)
+
+        def run_target(tgt: str) -> GateRun:
+            r = sh([sys.executable, str(root / "run_gates.py"), str(root / "targets" / f"{tgt}.toml")],
+                   cwd=root, env=env_with(LEAN_NUM_THREADS=12), timeout=4 * 3600)
+            print(f"  gates on {tgt}: exit {r[0]} in {r[2]:.0f} s", flush=True)
+            return r
+        gate_runs = gates_on_targets(run_target)
+        for tgt, desc in GATE_TARGETS:
+            rc, out, dt = gate_runs[tgt]
             rows = [l.strip() for l in out.splitlines() if re.match(r"\s*(PASS|REJECT|ERROR|SKIP)\s+G\d", l)]
             bad = [l for l in rows if not l.startswith(("PASS", "SKIP"))]
             fails = [l for l in out.splitlines() if l.startswith(("FAIL ", "ERROR "))][:6]
@@ -558,7 +587,6 @@ def main(argv: list[str] | None = None) -> int:
                            "got": f"exit {rc}", "ok": rc == 0,
                            "why": "" if rc == 0 else "; ".join(" ".join(b.split()[:4]) for b in bad) + ". First reasons: "
                                   + " | ".join(f[:160] for f in fails)})
-            print(f"  gates on {tgt}: exit {rc} in {dt:.0f} s", flush=True)
         gates_summary = "\n\n".join(summaries)
 
     # B side
@@ -598,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  kernel faults: {sum(m['caught'] for m in muts if m['layer'] == 'kernel')}/{len(kern)} refused", flush=True)
     if a.skip_gates or not sel("gate"):
         if a.skip_gates:
-            skipped.append("gate faults under G8")
+            skipped.append("gate faults under G0")
     else:
         pg = [m for m in man["mutant"] if m["layer"] == "paper_g4"]
         sab = gate_sabotages(root)
@@ -626,8 +654,10 @@ def main(argv: list[str] | None = None) -> int:
         bl = f"Everything that ran held ({len(claims)} claims, {len(muts)} faults caught), but parts were skipped."
     else:
         verdict, code = "ADVANCED SELFTEST PASS", 0
-        bl = (f"Every checkable claim of the paper held ({len(claims)}), and every planted fault ({len(muts)}) was "
-              "caught for its stated reason. The checkout was not changed.")
+        held = sum(c["ok"] is True for c in claims)
+        unchecked = f" ({len(claims) - held} more could not be checked; see the notes)" if held < len(claims) else ""
+        bl = (f"Every checkable claim of the paper held ({held} of {len(claims)}){unchecked}, and every planted fault "
+              f"({len(muts)}) was caught for its stated reason. The checkout was not changed.")
     res: Table = {"paper": man["paper"], "verdict": verdict, "bottom_line": bl, "secs": time.time() - t0, "jobs": a.jobs,
            "tags": tags, "claims": claims, "mutants": muts, "scripts": results, "gates_summary": gates_summary,
            "problems": problems, "skipped": skipped, "snapshot": snap}

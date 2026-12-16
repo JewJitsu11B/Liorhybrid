@@ -20,7 +20,7 @@ there is no pytest suite; there is no `rust-toolchain.toml`; the Rust `gate` com
 
 1. **One step registry**, `steps.toml`: id, group, plain-English description, command, needs (tools), est.
    time, fixture directory. It replaces the four lists that exist now (`run_gates.py:14`, `gates/gates.toml`,
-   the Rust map at `main.rs:168`, the self-test's list). The GUI, CI mode, the Rust CLI and G8 all read it.
+   the Rust map at `main.rs:168`, the self-test's list). The GUI, CI mode, the Rust CLI and G0 all read it.
 2. **The Rust CLI runs the venv's Python**, not bare `python3` (same lookup `custodiet selftest` already uses).
 3. **`__main__` guards** on the 16 scripts and a pytest wrapper per script, with the rule that every
    `PASS=` count stays byte-identical (G6 pins them). pytest is pinned into the venv.
@@ -64,7 +64,7 @@ Contents (canonical JSON, sha256 over the whole, like `custodes.cert/1`):
   mutants generated; families decided of families listed);
 - `result`: PASS/FAIL counts and exit code.
 
-A new gate, **G9 scope**, validates every run certificate before a run counts:
+A new gate, **G8 scope**, validates every run certificate before a run counts:
 1. `scope_actual` equals `scope_declared` exactly: no file or family missing (narrowed scope), none extra
    (scope creep);
 2. the out-of-scope rules hold: Beartype never in the shipped package; Mutmut never on the randomized
@@ -75,7 +75,7 @@ A new gate, **G9 scope**, validates every run certificate before a run counts:
 4. every file hash matches the current tree, so a certificate from an older checkout is refused as stale;
 5. the certificate's own sha256 is correct.
 
-G9 is supervised by G8 like every gate, with planted-fault fixtures: a certificate with one file dropped from
+G8 is supervised by G0 like every gate, with planted-fault fixtures: a certificate with one file dropped from
 `scope_actual`, one with an extra file, a version that does not match its pin, a stale file hash, Z3 run on
 an `inverse` certificate, Mutmut on `check_kan_bounds.py`, Beartype found in the wheel, a tampered sha256.
 Each must be refused with its named reason. The advanced self-test and the GUI's report show, per tool,
@@ -83,11 +83,11 @@ declared scope, actual scope and coverage.
 
 ### Manual overrides for edge cases
 
-A G9 violation can be overridden by hand, for the cases the rules did not foresee (a generated file a tool
+A G8 violation can be overridden by hand, for the cases the rules did not foresee (a generated file a tool
 cannot parse, a vendored module outside the type checker's reach, a family Z3 times out on). Overrides live in
 `overrides.toml`, one entry per violation:
 
-- `step` and `rule` (which G9 check), and `item`: the exact file, family or mutant it covers, never a wildcard;
+- `step` and `rule` (which G8 check), and `item`: the exact file, family or mutant it covers, never a wildcard;
 - `reason`: optional, plain English; when left blank the entry records `no reason given`;
 - `by` and `date`; `expires`: required, at most 90 days ahead;
 - `bound_to`: the sha256 of the item at the time of the override, so a later change to that file is not
@@ -98,13 +98,13 @@ Rules:
   self-test list each waiver with its reason and expiry at the top, next to the bottom line.
 - Some checks cannot be overridden, because overriding them would turn the gate off rather than handle an
   edge case: the certificate's own sha256, file-hash staleness, the interpreter being 3.14t with the GIL off
-  (except the declared separate interpreters), and anything outside G9 (kernel checks, the other gates).
+  (except the declared separate interpreters), and anything outside G8 (kernel checks, the other gates).
 - CI mode: `--no-waivers` makes any waived violation a failure (for release builds); the default accepts
   them and exits 0 with the waivers listed. The run certificate records which waivers were applied.
 - The GUI shows a violation with an "Override" button: a dialog with an optional reason box and the expiry, which
   writes the entry. Overrides without a reason are marked "no reason given" in every report.
 
-G8 fixtures for the override mechanism: an expired override, one bound to an old hash,
+G0 fixtures for the override mechanism: an expired override, one bound to an old hash,
 one naming a wildcard, one for a check that cannot be overridden, all refused; a valid one with a reason and one
 without, both accepted and reported as WAIVED (the second marked "no reason given").
 
@@ -125,10 +125,10 @@ Every override event is logged, and the user can attach their own commands to th
   ```
   Examples it allows: post to a chat channel, open a ticket, commit the log, email a reviewer. A sample hook
   script ships in `tools/` and only appends to a second file, so it is safe to try.
-- **G9 checks the log:** the hash chain is unbroken; every entry in `overrides.toml` has a `created` line; every
+- **G8 checks the log:** the hash chain is unbroken; every entry in `overrides.toml` has a `created` line; every
   waiver applied in this run has an `applied` line. A missing or broken log is a violation that cannot be
   overridden.
-- **G8 fixtures:** an edited log line (chain broken), a deleted line, an override with no `created` entry, a
+- **G0 fixtures:** an edited log line (chain broken), a deleted line, an override with no `created` entry, a
   failing hook with `hook_required = true` (run fails) and with `false` (run passes, the failure is reported).
 - The GUI's report view has an "Override history" tab that reads the log.
 
@@ -147,7 +147,7 @@ Every override event is logged, and the user can attach their own commands to th
 - `custodiet run --ci [--config custodiet.toml]`: never imports tkinter. Config schema: `version`, `steps`
   (ids, or `all`), `jobs`, `timeout_s`, `report_dir`. Unknown ids are an error (exit 2). Exit codes as in the
   self-tests: 0 all passed, 1 a step failed, 2 setup error, 3 passed but something skipped; SKIP never counts
-  as PASS. A selection without G8 is allowed but the report says the gates themselves were not tested.
+  as PASS. A selection without G0 is allowed but the report says the gates themselves were not tested.
   Reports: markdown and JSON with a stated schema, in `report_dir`.
 - `ci/verify.yml` (stale: Python 3.13, a `canonicalization/` path) is replaced by a workflow that runs
   `bash tools/setup_env.sh` and `custodiet run --ci`.
@@ -155,7 +155,7 @@ Every override event is logged, and the user can attach their own commands to th
 ## 4. Order for tomorrow
 
 1. Foundations (section 1), checking that every `PASS=` count is unchanged.
-2. The run-certificate format and G9 (section 2b) with its fixtures, so every tool after this lands
+2. The run-certificate format and G8 (section 2b) with its fixtures, so every tool after this lands
    with its scope certificate from the start.
 3. Clippy, Z3, SageMath, Arb (independent, can go in parallel; each lands with its fixture and scope
    certificate).

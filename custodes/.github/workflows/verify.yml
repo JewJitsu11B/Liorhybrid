@@ -4,7 +4,7 @@
 # where custodes/ is the repository root.
 #
 # Selected (config written below, [run] of custodiet.toml):
-#   g8 (runs first: the gates are tested before their verdicts count), g1, g2, g4, g5, g6, g7, g9,
+#   g0 (runs first: the gates are tested before their verdicts count), g1, g2, g4, g5, g6, g7, g8,
 #   selftest, pytest_scripts, clippy, z3, arb_mediation_exact, arb_enclosures, mypy, pyright.
 # Not selected, and why:
 #   g3                 independent kernel replay, about 2600 s on a 12-thread workstation; on 4 cores it
@@ -64,7 +64,7 @@ jobs:
           cat > custodiet-ci.toml <<'EOF'
           [run]
           version = 1
-          steps = ["g8", "g1", "g2", "g4", "g5", "g6", "g7", "g9", "selftest", "pytest_scripts", "clippy", "z3", "arb_mediation_exact", "arb_enclosures", "mypy", "pyright"]
+          steps = ["g0", "g1", "g2", "g4", "g5", "g6", "g7", "g8", "selftest", "pytest_scripts", "clippy", "z3", "arb_mediation_exact", "arb_enclosures", "mypy", "pyright"]
           jobs = 4
           timeout_s = 3600
           report_dir = "custodiet-report"

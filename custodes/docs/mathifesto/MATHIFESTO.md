@@ -161,6 +161,7 @@ The full registry, in display order:
 
 | Step | Group | What it does |
 |---|---|---|
+| `g0` | Proof checks | G0: test the gates themselves |
 | `g1` | Proof checks | G1: forbidden tokens |
 | `g2` | Proof checks | G2: axioms and unsafe code |
 | `g3` | Proof checks | G3: independent kernel replay |
@@ -168,8 +169,7 @@ The full registry, in display order:
 | `g5` | Proof checks | G5: certificates |
 | `g6` | Re-checks | G6: exact Python re-checks |
 | `g7` | Proof checks | G7: pinned versions |
-| `g8` | Proof checks | G8: test the gates themselves |
-| `g9` | Proof checks | G9: tools used in scope |
+| `g8` | Proof checks | G8: tools used in scope |
 | `selftest` | Self-tests | Self-test |
 | `selftest_advanced` | Self-tests | Advanced self-test (paper) |
 | `pytest_scripts` | Re-checks | pytest: every re-check script, run and imported |

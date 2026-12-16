@@ -92,10 +92,10 @@ diff = """
 reason = """Same transpose invariant as mutmut_74: y in inn[x] implies x in out[y], so pop never misses and the
 default is never used."""
 
-# ---------------------------------------------------------------- gates/g9_scope.py
+# ---------------------------------------------------------------- gates/g8_scope.py
 
 [[mutant]]
-id = "gates.g9_scope.x_match__mutmut_7"
+id = "gates.g8_scope.x_match__mutmut_7"
 diff = """
 -    if sys.version_info >= (3, 13):
 +    if sys.version_info > (3, 13):
@@ -104,7 +104,7 @@ reason = """sys.version_info has five fields, so (3, 13, x, level, n) > (3, 13) 
 the comparison differs from >= only for a version_info equal to (3, 13), which no interpreter has."""
 
 [[mutant]]
-id = "gates.g9_scope.x_shipped_files__mutmut_36"
+id = "gates.g8_scope.x_shipped_files__mutmut_36"
 diff = """
 -    pkg = root / m.get("python-source", ".") / m.get("module-name", "")
 +    pkg = root / m.get("python-source", ".") / m.get("module-name", "XXXX")
@@ -113,7 +113,7 @@ reason = """The default is used only when module-name is absent, and then the re
 `m.get("module-name")` is falsy, so pkg is never looked at and the result is [] either way."""
 
 [[mutant]]
-id = "gates.g9_scope.x_imports_beartype__mutmut_5"
+id = "gates.g8_scope.x_imports_beartype__mutmut_5"
 diff = """
 -        tree = ast.parse(p.read_text(encoding="utf-8"))
 +        tree = ast.parse(p.read_text(encoding="UTF-8"))
@@ -122,7 +122,7 @@ reason = """Codec names are case-insensitive: codecs.lookup("UTF-8") and codecs.
 codec. (The None mutant of this line is killed by test_imports_beartype_reads_utf8_whatever_the_locale.)"""
 
 [[mutant]]
-id = "gates.g9_scope.x_imports_beartype__mutmut_13"
+id = "gates.g8_scope.x_imports_beartype__mutmut_13"
 diff = """
 -            [n.module or ""] if isinstance(n, ast.ImportFrom) else list[str]()
 +            [n.module or "XXXX"] if isinstance(n, ast.ImportFrom) else list[str]()
@@ -131,7 +131,7 @@ reason = """The fallback names a relative `from . import x`; the only test on it
 startswith("beartype."), which "" and "XXXX" both fail."""
 
 [[mutant]]
-id = "gates.g9_scope.x_gate__mutmut_103"
+id = "gates.g8_scope.x_gate__mutmut_103"
 diff = """
 -            rep.fail(v.line(step) + ("" if o is None else f"; override refused: rule {v.rule} cannot be overridden"))
 +            rep.fail(v.line(step) + ("" if (o is None) or True else f"; override refused: rule {v.rule} cannot be overridden"))
@@ -141,7 +141,7 @@ accepts, and parse_entry (overrides.py, `if d["rule"] in NON_OVERRIDABLE: raise 
 entry naming such a rule. So the else branch is unreachable and forcing the "" branch changes nothing."""
 
 [[mutant]]
-id = "gates.g9_scope.x_gate__mutmut_150"
+id = "gates.g8_scope.x_gate__mutmut_150"
 diff = """
 -    events = [{k: v for k, v in d.items() if k != "_n"} for d in lines]
 +    events = [{k: v for k, v in d.items() if k != "XX_nXX"} for d in lines]
@@ -151,7 +151,7 @@ fixed keys (event, step, rule, item, bound_to, run_id, sha256, hook, hook_requir
 iterates, compares or hashes a whole event, so the extra key is invisible."""
 
 [[mutant]]
-id = "gates.g9_scope.x_gate__mutmut_151"
+id = "gates.g8_scope.x_gate__mutmut_151"
 diff = """
 -    events = [{k: v for k, v in d.items() if k != "_n"} for d in lines]
 +    events = [{k: v for k, v in d.items() if k != "_N"} for d in lines]
@@ -159,7 +159,7 @@ diff = """
 reason = "Same as x_gate__mutmut_150: the kept \"_n\" key is never read from an event."
 
 [[mutant]]
-id = "gates.g9_scope.x_gate__mutmut_242"
+id = "gates.g8_scope.x_gate__mutmut_242"
 diff = """
 -            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", []) if not h.get("ok"))
 +            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", None) if not h.get("ok"))
@@ -168,7 +168,7 @@ reason = """The line runs only when ov.hook_failed(x) is true, i.e. any(... for 
 failed hook, so the "hook" key is present (an absent key gives any([]) = False). The default is never used."""
 
 [[mutant]]
-id = "gates.g9_scope.x_gate__mutmut_244"
+id = "gates.g8_scope.x_gate__mutmut_244"
 diff = """
 -            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", []) if not h.get("ok"))
 +            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", ) if not h.get("ok"))

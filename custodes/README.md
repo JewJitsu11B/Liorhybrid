@@ -15,14 +15,15 @@ Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REP
 
 ```
 source ~/.venvs/custodes/bin/activate   # the full environment (Python 3.14t); see "Full environment" below
-python3 custodes/run_gates.py      # G8 first, then each target's declared gates (G1–G7)
+python3 custodes/run_gates.py      # G0 first, then each target's declared gates (G1–G7), then G8 on any tool run certificates
 (cd custodes/python && python3 -m custodes_cert.run examples/det.json)   # one certificate → ACCEPT/REJECT/ERROR
 ```
 
-The eight gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
+The nine gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
 
 | Gate | Name |
 |---|---|
+| G0 | Meta-gate (the gates on the gates) |
 | G1 | Forbidden-token scan |
 | G2 | Axiom audit |
 | G3 | Independent replay |
@@ -30,7 +31,7 @@ The eight gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
 | G5 | Certificate acceptance and corruption suite |
 | G6 | Python checks |
 | G7 | Reproducibility pins |
-| G8 | Meta-gate (the gates on the gates) |
+| G8 | Tool scope (each tool run checked exactly what it claims) |
 
 ## Install
 

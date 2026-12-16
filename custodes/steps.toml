@@ -8,22 +8,22 @@
 #   description plain English: what it checks and what a failure means
 #   command     argv; placeholders {python} (the 3.14t venv), {root} (the checkout), {target}, {result}
 #               ({result} is the path of the tool step result JSON, see the plan)
-#               {cert} is the path of one tool run certificate (custodes.toolcert/1), for G9
+#               {cert} is the path of one tool run certificate (custodes.toolcert/1), for G8
 #   needs       tool ids from [tool.*] that must be present, else the step is greyed out (SKIP, never PASS)
 #   est_s       rough wall time in seconds on this machine
-#   fixtures    optional directory of planted-fault cases (supervised by G8)
-#   scope       declared scope, copied into the step's scope certificate and checked by G9:
+#   fixtures    optional directory of planted-fault cases (supervised by G0)
+#   scope       declared scope, copied into the step's scope certificate and checked by G8:
 #               paths and exclude (globs relative to the root), families, optional items
 #   interpreter "venv" (3.14t, GIL off) | "sage" | "cadabra" | "cargo" | "node" | "subprocess"
 #               ("subprocess": a separate process of the venv Python, required for CrossHair)
 #   strict      optional bool: honours the strict-types toggle (mypy, Pyright)
 #   run_first   optional bool: executed before every other selected step whatever the list order
-#   exclusive   optional bool: runs alone, after every other step (g9 still last)
+#   exclusive   optional bool: runs alone, after every other step (g8 still last)
 #   timeout_s   optional int: this step's own time limit in seconds (default: the run's timeout_s)
-#               (G8 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
-#               this file's order, so keep gates in number order G1..G9
+#               (G0 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
+#               this file's order, so keep gates in number order G0..G8
 # [tool.<id>]: pin (exact version), version_cmd (argv), setup (how to install); every tool step needs a pin,
-#               which G9 compares with the version recorded in the run certificate
+#               which G8 compares with the version recorded in the run certificate
 schema = "custodes.steps/1"
 
 [tool.lean]
@@ -35,6 +35,18 @@ setup = "bash tools/setup_env.sh"
 pin = "3.14t"
 version_cmd = ["{python}", "-VV"]
 setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "g0"
+group = "Proof checks"
+title = "G0: test the gates themselves"
+description = "Runs every gate on planted faults and requires each to be caught for the stated reason. If G0 fails, no other gate result can be trusted."
+command = ["{python}", "gates/g0_meta.py", "--gates", "gates/gates.toml"]
+needs = ["python", "lean"]
+est_s = 40
+fixtures = "gates/fixtures/g0"
+interpreter = "venv"
+run_first = true
 
 [[step]]
 id = "g1"
@@ -116,24 +128,12 @@ interpreter = "venv"
 [[step]]
 id = "g8"
 group = "Proof checks"
-title = "G8: test the gates themselves"
-description = "Runs every gate on planted faults and requires each to be caught for the stated reason. If G8 fails, no other gate result can be trusted."
-command = ["{python}", "gates/g8_meta.py", "--gates", "gates/gates.toml"]
-needs = ["python", "lean"]
-est_s = 40
-fixtures = "gates/fixtures/g8"
-interpreter = "venv"
-run_first = true
-
-[[step]]
-id = "g9"
-group = "Proof checks"
-title = "G9: tools used in scope"
+title = "G8: tools used in scope"
 description = "Every tool run certificate shows the tool checked exactly its declared scope, stayed out of forbidden places, ran at its pinned version on the right interpreter, matches the current tree, and is sealed. Overridden violations are listed as WAIVED, never as PASS."
-command = ["{python}", "gates/g9_scope.py", "--cert", "{cert}"]
+command = ["{python}", "gates/g8_scope.py", "--cert", "{cert}"]
 needs = ["python"]
 est_s = 2
-fixtures = "gates/fixtures/g9"
+fixtures = "gates/fixtures/g8"
 interpreter = "venv"
 
 [[step]]
@@ -339,7 +339,7 @@ command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
 needs = ["python", "pytest", "beartype"]
 est_s = 45
 interpreter = "venv"
-scope = { paths = ["gates/common.py", "gates/g6_python.py", "gates/g9_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/overrides.py", "python/custodes_cert/reduce.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/toolcert.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
+scope = { paths = ["gates/common.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/overrides.py", "python/custodes_cert/reduce.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/toolcert.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/typecheck_step.py", "tools/selftest_advanced.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 
@@ -352,9 +352,9 @@ setup = "bash tools/setup_env.sh"
 id = "mutmut"
 group = "Code quality"
 title = "Mutmut: mutation testing of the certificate tooling"
-description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g9_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
-command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "gates.g9_scope.*"]
+description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g8_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
+command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "gates.g8_scope.*"]
 needs = ["python", "pytest", "mutmut"]
 est_s = 320
 interpreter = "venv"
-scope = { paths = ["gates/g9_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/gen.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/gen.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }

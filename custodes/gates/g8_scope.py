@@ -1,10 +1,10 @@
-"""G9: scope certificates (custodes.toolcert/1). Proof that each tool was used in scope.
+"""G8: scope certificates (custodes.toolcert/1). Proof that each tool was used in scope.
 
-Usage: g9_scope.py --cert <toolcert.json> [--root DIR] [--no-waivers]
+Usage: g8_scope.py --cert <toolcert.json> [--root DIR] [--no-waivers]
 
 The project root (paths in the certificate, steps.toml, custodiet.toml, overrides.toml and
 .custodiet/overrides.log.jsonl) is --root, else the nearest directory at or above the certificate
-holding steps.toml or custodiet.toml. A G8 fixture case is therefore a self-contained root.
+holding steps.toml or custodiet.toml. A G0 fixture case is therefore a self-contained root.
 
 Checks (TOOLS_AND_RUNNER_PLAN.md section 2b):
  0. structure, and the registry: scope_declared, interpreter and pin equal steps.toml's;
@@ -238,7 +238,7 @@ def gate() -> int:
     a = ap.parse_args()
     cert_path = Path(a.cert).resolve()
     root = Path(a.root).resolve() if a.root else find_root(cert_path.parent)
-    rep = Report("G9")
+    rep = Report("G8")
     try:
         cert = toolcert.load(cert_path)
     except toolcert.ToolcertError as e:
@@ -320,13 +320,13 @@ def gate() -> int:
                 rep.note(f"{msg} (hook_required = false, reported, not fatal)")
 
     for v, o in waived:
-        print(f"WAIVED G9: {v.line(step)} | reason: {o.reason} | by {o.by} | expires {o.expires}")
+        print(f"WAIVED G8: {v.line(step)} | reason: {o.reason} | by {o.by} | expires {o.expires}")
         if a.no_waivers:
             rep.fail(f"{v.line(step)}; waived, and --no-waivers refuses waivers")
     if waived and not a.no_waivers:
-        print(f"WAIVERS G9: {len(waived)} violation(s) waived, not passed; see the WAIVED lines above")
+        print(f"WAIVERS G8: {len(waived)} violation(s) waived, not passed; see the WAIVED lines above")
     return rep.finish()
 
 
 if __name__ == "__main__":
-    main_wrapper("G9", gate)
+    main_wrapper("G8", gate)
