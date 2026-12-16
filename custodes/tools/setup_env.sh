@@ -28,6 +28,13 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$here"
+
+# The pre-commit hook keeps the repository maps in step with the tracked files (CI's "repo map" check
+# fails otherwise). Git does not enable a hooks folder by itself, so turn it on for this clone or worktree.
+top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -n "$top" ] && [ -f "$top/.githooks/pre-commit" ] && [ "$(git config --get core.hooksPath || true)" != ".githooks" ]; then
+  git config core.hooksPath .githooks && echo "enabled the repository's pre-commit hook (core.hooksPath .githooks)"
+fi
 export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH"
 PY=python3.14t
 VENV=${CUSTODES_VENV:-$HOME/.venvs/custodes}

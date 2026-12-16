@@ -178,6 +178,6 @@ python3 run_gates.py targets/custodes.toml
 ```
 
 Repository map: [`REPO_MAP.md`](REPO_MAP.md) ([PDF](REPO_MAP.pdf)), kept current by a pre-commit hook
-(enable once per clone with `git config core.hooksPath .githooks`) and checked in CI. Paper and
+(`tools/setup_env.sh` enables it; by hand, `git config core.hooksPath .githooks` once per clone or worktree) and checked in CI. Paper and
 verification standard: [`docs/paper_standard/PAPER_STANDARD.md`](docs/paper_standard/PAPER_STANDARD.md),
 a copy of Liorhybrid's. Plain-language introduction: [`ELI15.md`](ELI15.md).
