@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import toolcert
+from . import sign, toolcert
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -532,6 +532,7 @@ class _Ctx:
     cancel: threading.Event
     lock: threading.Lock = field(default_factory=threading.Lock)
     gil_off_cache: dict[str, bool] = field(default_factory=dict[str, bool])
+    signing_key: Path | None = None   # set when the checkout has keys/allowed_signers (signing enabled)
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -675,12 +676,16 @@ def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Pa
                               waivers=waivers, pin=tool.pin, run_id=ctx.run_id, time=now,
                               config=config, log_head=_log_head(ctx.root))
         toolcert.write(cert_path, cert)
+        if ctx.signing_key is not None:
+            sign.sign(cert_path, ctx.signing_key, "toolcert")
 
     try:
         write([])
         applied = _apply_overrides(ctx, step, cert_path, log)
         if applied:
             write(applied)
+    except sign.SignError as e:
+        return None, [], f"cannot sign the tool certificate: {e}"
     except (toolcert.ToolcertError, ValueError, OSError) as e:
         return None, [], f"cannot build the tool certificate: {e}"
     ex = ctx.exec(step.id, _g8_argv(ctx, cert_path), log, "g8")
@@ -862,11 +867,23 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
         raise ConfigError("--no-waivers (a release run) requires strict type checking; drop --no-strict")
     if cfg.timeout_s <= 0:
         raise ConfigError("timeout_s must be positive")
+    # Signing (v0.1.8 step 4): enabled once the checkout has keys/allowed_signers; then every tool
+    # certificate and report.json is signed, and a missing key stops the run before any step. A release
+    # run requires it.
+    key: Path | None = None
+    if sign.enabled(root):
+        try:
+            key = sign.signing_key(root)
+        except sign.SignError as e:
+            raise ConfigError(f"signing is enabled for this checkout ({sign.ALLOWED_REL.as_posix()}) but {e}") from e
+    elif cfg.release:
+        raise ConfigError(f"a release run must be signed: this checkout has no {sign.ALLOWED_REL.as_posix()} "
+                          "(see docs/plans/V0.1.8_PLAN.md, mechanism 3)")
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
-               cancel=cancel if cancel is not None else threading.Event())
+               cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     steps = [s for s in reg.steps if s.id in selected]
     status = _tool_status(reg, root, [n for s in steps for n in s.needs])
@@ -1026,6 +1043,19 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                      f"{policy['decision']}: {policy['detail']}.")
         doc.update(policy=policy, exit_code=code, bottom_line=bottom)
         json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if ctx.signing_key is not None:
+        try:
+            sign.sign(json_path, ctx.signing_key, "runreport")
+            notes.append("report.json is signed (report.json.sig, namespace custodes.runreport/1).")
+        except sign.SignError as e:
+            code = 1
+            bottom = f"REPORT NOT SIGNED: {e}. " + bottom
+            notes.append(f"Signing report.json failed: {e}.")
+            doc.update(exit_code=code, bottom_line=bottom, notes=notes)
+            json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    else:
+        notes.append(f"Signing is not enabled for this checkout (no {sign.ALLOWED_REL.as_posix()}): "
+                     "nothing from this run is signed.")
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]

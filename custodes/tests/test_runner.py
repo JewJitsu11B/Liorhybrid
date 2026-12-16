@@ -35,6 +35,20 @@ def checkout(tmp: Path, body: str) -> Path:
     return root
 
 
+def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch) -> Path:
+    """Enable signing for `root`: a throwaway key outside it, its public half in keys/allowed_signers."""
+    import subprocess
+    key = tmp / "throwaway_battery"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)], check=True,
+                   stdin=subprocess.DEVNULL)
+    pub = " ".join(key.with_name(key.name + ".pub").read_text().split()[:2])
+    (root / "keys").mkdir(exist_ok=True)
+    (root / "keys" / "allowed_signers").write_text(
+        f'battery@test namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
+    mp.setenv("CUSTODES_SIGNING_KEY", str(key))
+    return key
+
+
 def go(root: Path, *args: str) -> int:
     return runner.main(["--ci", "--root", str(root), "--report-dir", str(root / "rep"), *args])
 
@@ -211,8 +225,10 @@ def test_no_waivers_requires_strict(tmp_path: Path) -> None:
     assert go(root, "--no-waivers", "--no-strict") == 2
 
 
-def test_release_run_refuses_unless_every_gate_is_selected(tmp_path: Path) -> None:
+def test_release_run_refuses_unless_every_gate_is_selected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = checkout(tmp_path, "".join(step(f"g{i}", "pass") for i in range(9)) + step("extra", "pass"))
+    assert go(root, "--release") == 2                                               # signing not enabled
+    signing(tmp_path, root, monkeypatch)
     assert go(root, "--release", "--steps", "g0,g1,g2,g3,g4,g5,g6,g7") == 2      # g8 missing
     assert go(root, "--release", "--steps", "g1,g2,g3,g4,g5,g6,g7,g8,extra") == 2   # g0 missing
     assert go(root, "--release", "--steps", "extra") == 2
@@ -239,20 +255,41 @@ def test_no_strict_is_passed_to_strict_steps_and_reported(tmp_path: Path) -> Non
     assert "weaker than the release standard" in (root / "rep" / "report.md").read_text(encoding="utf-8")
 
 
-def test_release_arg_is_appended_only_in_release_runs(tmp_path: Path) -> None:
+def test_release_arg_is_appended_only_in_release_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """G3 declares release_arg = true: a release run gives it --release (leanchecker --fresh), no other run does."""
     echo = "import sys; print('ARGS', sys.argv[1:])"
     body = "".join(step(f"g{i}", echo, extra="release_arg = true" if i == 3 else "") for i in range(9))
     root = checkout(tmp_path, body)
     assert go(root) == 3                         # g8 has no certificate to check: SKIP
     assert "--release" not in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
-    go(root, "--release")
+    signing(tmp_path, root, monkeypatch)
+    assert go(root, "--release") == 1             # no compiled release policy in this fake checkout
     assert "ARGS ['--release']" in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
     assert "--release" not in (root / "rep" / "logs" / "g2.log").read_text(encoding="utf-8")
     (tmp_path / "b").mkdir()
     bad = checkout(tmp_path / "b", step("x", "pass", extra='release_arg = "yes"'))
     with pytest.raises(runner.ConfigError, match="release_arg"):
         runner.load_registry(bad)
+
+
+def test_signing_once_enabled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without keys/allowed_signers nothing is signed and the report says so; with it, report.json is signed
+    and verifies; with it but no usable key, the run is refused before any step."""
+    root = checkout(tmp_path, step("a", "pass"))
+    assert go(root) == 0
+    assert not (root / "rep" / "report.json.sig").exists()
+    assert "Signing is not enabled" in (root / "rep" / "report.md").read_text(encoding="utf-8")
+    signing(tmp_path, root, monkeypatch)
+    assert go(root) == 0
+    sys.path.insert(0, str(REPO / "python"))
+    from custodes_cert import sign
+    v = sign.verify(root / "rep" / "report.json", root, "runreport")
+    assert v.ok and v.principal == "battery@test", v.reason
+    assert not sign.verify(root / "rep" / "report.json", root, "toolcert").ok
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path / "absent"))
+    assert go(root) == 2
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(root / "keys" / "allowed_signers"))   # inside the checkout
+    assert go(root) == 2
 
 
 def test_config_round_trip_keeps_other_tables(tmp_path: Path) -> None:

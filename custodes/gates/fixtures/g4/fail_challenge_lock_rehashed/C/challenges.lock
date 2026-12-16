@@ -1,0 +1,44 @@
+# custodes challenge lock: the statements a solution must prove, as the statement owner wrote them.
+# Written by g4_registry.py --propose-lock as challenges.lock.proposed; the owner reviews it and
+# replaces challenges.lock with it (from v0.1.8 step 4 the lock is also signed).
+
+version = 1
+
+[[file]]
+path = "Challenge.lean"
+sha256 = "11b26ffd553462353b718749a7d7bee29ac01736f97744337a85d54e60bcf76f"
+
+[[challenge]]
+name = "double_two"
+digest = "d24f04f2998bb52f0cc434106418516bfd02cf1bc228b159c7173f204d6888e2"
+statement_digest = "ef4ce498fdd526ad1d805afa85187124bccf506961341b6571cae69f8c489c45"
+statement = "double 2 = 4"
+defs = ["double 13e0b9273674ff7b79291c2515fb1661d42f313ed05395438690cbcfa056ab34"]
+
+[[challenge]]
+name = "double_le"
+digest = "3c3e1133759338203eb41acbb59030084e6974025da98f2d21292f6b8b7479ca"
+statement_digest = "771617bfbaa38dc2b478669deff10c3c820d9a4a6bdba0401beb75de8d9b90d2"
+statement = "∀ (n : Nat), 0 < n → n ≤ double n"
+defs = ["double 13e0b9273674ff7b79291c2515fb1661d42f313ed05395438690cbcfa056ab34"]
+
+[[challenge]]
+name = "quad_one"
+digest = "fafd4e0cd4eb5deedcbbeaea9d530f87ac44f7fbd4e8d03c9d836a4bcb09afe0"
+statement_digest = "119bd188a91d64bb44aa49daad31dd3fba3da78fb4c62fc07ec06cd86ad16ffd"
+statement = "quad 1 = 4"
+defs = ["double 13e0b9273674ff7b79291c2515fb1661d42f313ed05395438690cbcfa056ab34", "quad 5adee495bc87c2ec127cb4c5916df5ef9bf230c682eb29a39522de870e742fb0"]
+
+[[challenge]]
+name = "Color.red_isRed"
+digest = "7fbb0c8897f3d2f020aed14e7c5c81ea4fecc4f9d4821014dfca55e638d63b43"
+statement_digest = "aae8c9b30b89c84116c4a0cbf9c02cc05d3f44c5215ce86eb03b68744cae43d2"
+statement = "Color.red.isRed = true"
+defs = ["Color 667a98d57944e0bc06c539eeae2de1b8e1c31a91ee7c852d8e125e1b353e8338", "Color.casesOn 10bd1a59cdc820970d1a1fa66ec87a276f65114683cd56b2c0df74707ccdbb77", "Color.green a045f7b2d02810549431db97b0b23b89ba4093f43152c711878dc0b334f07057", "Color.isRed 883c4334746cecbe255cad29addc86f47bcf9ff6208a60944a88f3199a2f018e", "Color.isRed.match_1 8e5c11a3eb0e97af9c6436a9dd5ba1cece0a0e84cc86ad0a6426b8e4107daa48", "Color.rec e48a0b8ef297020cf89c330fe895d7917aa13fdd24112f4c6db70e21b8a9ab64", "Color.red a045f7b2d02810549431db97b0b23b89ba4093f43152c711878dc0b334f07057"]
+
+[[challenge]]
+name = "id_self"
+digest = "7681727f64158b7ccfa8284becdf18c073dffa065922859d090af9c003d83ccc"
+statement_digest = "b7a9bd65bf8f0bdd400f46a093942ce9b02f4ec6e6c70ef0a7ba8f2dfe6bbb54"
+statement = "∀ {α : Sort u} (a : α), id a = a"
+defs = []

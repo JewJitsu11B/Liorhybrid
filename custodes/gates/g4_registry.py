@@ -26,7 +26,10 @@ serializes them structurally). G4 elaborates the challenge files alone, in their
 checks they still match the lock; then, in the solution (the target's build), every challenge name
 must be a constant with the identical statement over identical definitions, whose axioms are within
 {propext, Classical.choice, Quot.sound}. `--propose-lock` writes `challenges.lock.proposed` and never
-the lock itself: only the statement owner replaces the lock (and, from step 4, signs it).
+the lock itself: only the statement owner replaces the lock and signs it. Once the target root has
+keys/allowed_signers (v0.1.8 step 4), challenges.lock.sig must verify over the lock's bytes in namespace
+custodes.challenge-lock/1 by a key allowed that namespace (the owner's, never the battery key):
+`python -m custodes_cert.sign sign --kind challenge-lock --key OWNER_KEY challenges.lock`.
 """
 from __future__ import annotations
 
@@ -43,6 +46,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Table, Target,  # noqa: E402
                           glob_files, load_target, main_wrapper, run, toml_loads)
+
+sys.path.insert(0, str(CUSTODES / "python"))
+from custodes_cert import sign  # noqa: E402
 
 TAG = re.compile(r"\\lean\{([^{}]+)\}(\$\\([a-zA-Z]+)\$)?")
 # A Greek letter typeset in math mode right after the tag is part of the name:
@@ -304,8 +310,16 @@ def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: b
     if not lock_path.is_file():
         rep.fail(f"challenge lock {lock_path} missing; run --propose-lock and have the statement owner review it")
         return
+    if sign.enabled(t.root):
+        sv = sign.verify(lock_path, t.root, "challenge-lock")
+        if not sv.ok:
+            rep.fail(f"challenge lock {sv.reason}")   # e.g. "challenge lock signature invalid: ..."
+            return
+        rep.note(f"challenge lock {lock_path.name} signed by {sv.principal}")
+    else:
+        rep.note(f"challenge lock {lock_path.name} is not signed yet: signing is not enabled "
+                 f"(no {sign.ALLOWED_REL.as_posix()})")
     lock = toml_loads(lock_path.read_text(encoding="utf-8"))
-    rep.note(f"challenge lock {lock_path.name} is not signed yet (signing is v0.1.8 step 4)")
     locked_files: dict[str, str] = {str(e["path"]): str(e["sha256"]) for e in lock.get("file", [])}
     for name in sorted(set(fsha) | set(locked_files)):
         if name not in locked_files:

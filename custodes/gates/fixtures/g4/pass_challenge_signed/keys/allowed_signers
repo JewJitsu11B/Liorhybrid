@@ -1,0 +1,2 @@
+battery@fixture namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEtQMrJcZbd7h02RXQmUidGkZTMyh1T3ctA3q65GhIDz
+owner@fixture namespaces="custodes.challenge-lock/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE6Bs5y/vmNSqgsvPuq/WYc0xZs1q8z+/Au/F3aTafso
