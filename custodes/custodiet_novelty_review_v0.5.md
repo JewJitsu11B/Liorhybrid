@@ -39,7 +39,7 @@ Three labels, used strictly. **Verified**: merged into the main branch, and the 
 
 - **Two steps failed.** G2: three Lean design spikes kept with the plans belonged to no library and were not declared standalone, so they were never built, and G2 refuses unbuilt Lean files. Pyright: it analysed one file its declared scope omitted (102 against 101), so the step refused to report a result. Both are fixed on the development branch: the spikes are declared standalone, and `run_gates.py` is in both type checkers’ scope (102 files, 0 errors each). A second battery follows.
 
-- Still running at the time of writing: the full advanced self-test and the final G8.
+- The battery ended at 21:08 UTC with 21 of 24 steps passed. The full advanced self-test caught all 58 planted faults for the right reason; 39 of its 40 claims held, and the fortieth, its gate run on the project, failed on the same G2 finding. G8 accepted 10 certificates.
 
 - **v0.1.6 is not released yet.** It is released after a clean battery, with Sam’s approval.
 
@@ -196,7 +196,7 @@ A certificate that a $4\times4$ rational matrix $A$ is singular, from `python/ex
 
 **A lesson from the record.** The first, unaimed version of this attack changed an entry of $A$ in a column where the witness was $0$. That left $Ax = 0$ true; the kernel correctly accepted, and G5 flagged the run. The fault was in the corruption, not the checker. Corruptions are now aimed so that each one falsifies the claim (`docs/P1_REPORT.md`).
 
-![Poster: page 11 of the PDF edition](docs/manual/md_figs/novelty_page11.jpg)
+![Poster: page 12 of the PDF edition](docs/manual/md_figs/novelty_page12.jpg)
 
 # Exhibit E: The evidence ledger
 
@@ -224,7 +224,7 @@ The self-test (`custodiet selftest`, protocol in `docs/SELFTEST.md`) is a blind 
 
 - **Advanced self-test on F1 and F2:** the code and kernel layers caught 19 of 19 planted faults on 16 December.
 
-  The full run, with the gate run and paper faults, is in the release battery.
+  The full run, with the gate run and paper faults, caught all 58 planted faults on 16 December; 39 of 40 claims held, the fortieth failing only on the G2 finding.
 
 - **Outside the tested scope:** families not yet built.
 

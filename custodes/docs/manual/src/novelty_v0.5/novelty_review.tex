@@ -182,7 +182,7 @@
      \textbf{Result, 16 Dec:} 0 of 1,816 wrong certificates through; 0 false alarms on 113 correct ones.\\[0.4mm]
      {\color{dusk}Advanced self-test, code and kernel layers: 19/19 on F1 and F2.
 % BATTERY-STATUS
-     Full run in the release battery. Not yet: claims outside these families.\par}};
+     Full run: 58/58 faults caught. Not yet: claims outside these families.\par}};
   \stampnode{([xshift=108mm,yshift=-203mm]current page.north west)}{-6}{red}{REVIEWED WITHIN SCOPE}
   % evidence ribbon
   \fill[cream,opacity=0.96] ([yshift=-212mm]current page.north west) rectangle ([yshift=-228mm]current page.north east);
@@ -311,7 +311,7 @@ That is the v0.2 job.}
   \item \textbf{Two steps failed.} G2: three Lean design spikes kept with the plans belonged to no library and were not declared standalone, so they were never built, and G2 refuses unbuilt Lean files. Pyright: it analysed one file its declared scope omitted (102 against 101), so the step refused to report a result. Both are fixed on the development branch: the spikes are declared standalone, and \texttt{run\_gates.py} is in both type checkers' scope (102 files, 0 errors each). A second battery follows.
   \item
 % BATTERY-STATUS
-Still running at the time of writing: the full advanced self-test and the final G8.
+The battery ended at 21:08 UTC with 21 of 24 steps passed. The full advanced self-test caught all 58 planted faults for the right reason; 39 of its 40 claims held, and the fortieth, its gate run on the project, failed on the same G2 finding. G8 accepted 10 certificates.
   \item \textbf{v0.1.6 is not released yet.} It is released after a clean battery, with Sam's approval.
   \item \textbf{Next, v0.1.8, the rest of the hardening}: a second G3 path, trusted challenge statements, signed receipts, the release rule proved in Lean. The seven design decisions were made on 16 December: (1) signing with \texttt{ssh-keygen -Y}; (2) two keys outside every checkout, a release key held by Sam for release receipts only and a weaker battery key for ordinary runs and cache receipts; (3) a bubblewrap sandbox (0.9.0, installed and smoke-tested); (4) Comparator-style challenge statements built into G4 on its existing statement resolver, with no new outside tool; (5) a release refuses any waived gate, and a non-release run with waivers exits 4, never 0; (6) a second kernel path, \texttt{leanchecker --fresh} in release runs, default mode in ordinary batteries; (7) a small compiled Lean executable reads the report and decides release or refuse, so the function the theorems are about is the code that runs.
   \item \textbf{Collective decision (F3).} A Lean prototype of the Condorcet claims compiles with the standard axioms; Condorcet's paradox is checked by the kernel and a planted false witness is refused.
@@ -614,7 +614,7 @@ with planted mistakes. Its reach is the tested scope, and nothing beyond it is c
   \item \textbf{Layers:} \emph{validate} refuses every malformed certificate; \emph{re-check} never contradicts a correct one; \emph{check} (the Lean kernel) accepts every true claim and refuses every false one.
   \item \textbf{Advanced self-test on F1 and F2:} the code and kernel layers caught 19 of 19 planted faults on 16 December.
 % BATTERY-STATUS
-The full run, with the gate run and paper faults, is in the release battery.
+The full run, with the gate run and paper faults, caught all 58 planted faults on 16 December; 39 of 40 claims held, the fortieth failing only on the G2 finding.
   \item \textbf{Outside the tested scope:} families not yet built.
 \end{itemize}
 
