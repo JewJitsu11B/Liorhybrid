@@ -218,9 +218,14 @@ def test_release_run_refuses_unless_every_gate_is_selected(tmp_path: Path) -> No
     assert go(root, "--release", "--steps", "extra") == 2
     assert go(root, "--release", "--no-strict") == 2                               # still needs strict
     assert go(root, "--steps", "extra") == 0                                        # not a release: allowed
-    assert go(root, "--release") == 3        # selection accepted; g8 has no tool certificate to check: SKIP, refused
+    # selection accepted; g8 has no tool certificate to check (SKIP), and this fake checkout has no compiled
+    # release policy, so the release is refused (fail closed): exit 1, never 3 or 0
+    assert go(root, "--release") == 1
     doc = obj(json.loads((root / "rep" / "report.json").read_text(encoding="utf-8")))
-    assert doc["release"] is True and doc["no_waivers"] is True
+    assert doc["release"] is True and doc["no_waivers"] is True and doc["exit_code"] == 1
+    policy = obj(doc["policy"])
+    assert policy["decision"] == "REFUSE" and "not built" in str(policy["detail"])
+    assert str(doc["bottom_line"]).startswith("RELEASE REFUSED by the Lean policy")
     reg = runner.load_registry(root)
     with pytest.raises(runner.ConfigError, match="refuses waivers"):
         runner.run(reg, runner.RunConfig(release=True, report_dir=root / "rep2"), root)
@@ -316,7 +321,7 @@ def test_override_is_waived_listed_at_top_and_refused_by_no_waivers(tmp_path: Pa
                                               today, today + dt.timedelta(days=30), bound))
     reg = runner.load_registry(root)
     rep = runner.run(reg, runner.RunConfig(steps=["fake"], report_dir=root / "rep"), root)
-    assert rep.exit_code == 0 and rep.outcomes[0].status == "WAIVED", rep.outcomes
+    assert rep.exit_code == 4 and rep.outcomes[0].status == "WAIVED", rep.outcomes   # decision 5: never 0
     assert [(w["rule"], w["item"]) for w in rep.waivers] == [("scope_extra", "data/out.txt")]
     md = (root / "rep" / "report.md").read_text(encoding="utf-8").splitlines()
     assert md[2].startswith("**Bottom line:") and md[4].startswith("**Waivers: 1") and "generated file" in md[5]

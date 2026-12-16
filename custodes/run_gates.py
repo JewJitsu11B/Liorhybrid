@@ -4,7 +4,8 @@ each target and on every target it delegates to, then G8 on every tool run certi
 directory. Exit 0 only if every declared gate PASSes; gates a target does not declare are reported as
 SKIP, and G8 is a SKIP row (never PASS) when the report directory holds no certificate. A target that
 declares no gate, or a gate id that does not exist, is a REJECT row; a run in which no gate other than G0
-passed is refused. A G8 run that passed only with waivers is a WAIVED row, never PASS.
+passed is refused. A G8 run that passed only with waivers is a WAIVED row, never PASS, and the run exits 4
+(passed only with waivers), never 0.
 
 Usage: python3 custodes/run_gates.py [--report-dir DIR] [--no-waivers] [targets...]
   --no-waivers  passed to G8: a waived violation fails
@@ -119,7 +120,9 @@ def main() -> int:
     else:
         print(f"ALL DECLARED GATES PASS ({skipped} skipped: not declared by their target, or no certificates)"
               f"{g8_note}")
-    return 0 if ok else 1
+    if not ok:
+        return 1
+    return 4 if waived else 0
 
 
 if __name__ == "__main__":

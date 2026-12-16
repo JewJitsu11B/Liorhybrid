@@ -37,7 +37,8 @@ COLOURS = {"PASS": "#1a7f37", "FAIL": "#cf222e", "ERROR": "#cf222e", "SKIP": "#6
 BOTTOM_LINES = {0: "All selected steps passed.",
                 1: "A step failed.",
                 2: "Setup or configuration error: the run could not be completed.",
-                3: "Passed, but something was skipped (skipped is never passed)."}
+                3: "Passed, but something was skipped (skipped is never passed).",
+                4: "Passed only with waivers (a waiver is not a pass)."}
 
 
 # ------------------------------------------------------------------ the runner interface the GUI uses

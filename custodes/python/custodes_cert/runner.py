@@ -4,7 +4,10 @@
                                    [--no-waivers] [--release] [--report-dir DIR] [--list] [--root DIR]
 
 A release run (--release) refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
-and strict typing; it exits 0 only if all nine gates and every other selected step pass.
+and strict typing; it exits 0 only if all nine gates and every other selected step pass. The release decision
+itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
+proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
+RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
 
 Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
@@ -13,8 +16,9 @@ SKIP with the reason and the setup command; SKIP is never PASS. A tool step (one
 the report directory and runs gate G8 on it. A G8 failure fails the step; waived violations are listed
 as WAIVED at the top of the report, never as passed.
 
-Exit codes: 0 every step passed, 1 a step failed, 2 setup or configuration error, 3 every step that ran
-passed but something was skipped.
+Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 setup or configuration error,
+3 every step that ran passed but something was skipped, 4 nothing failed but a step passed only with waivers
+(never 0: a waiver is not a pass).
 
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) to do anything, and reading TOML needs Python 3.11 or newer.
@@ -51,6 +55,8 @@ G8_STEP = "g8"
 RENUMBER_NOTE = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8."
 PROBE_TIMEOUT_S = 120
 BUILD_TIMEOUT_S = 3600
+POLICY_EXE = Path("lean") / ".lake" / "build" / "bin" / "custodes-policy"   # built with the Lean library
+POLICY_TIMEOUT_S = 120
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds")
@@ -807,7 +813,7 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
     want = {b for s in steps for b in s.builds}
     lean = root / "lean"
     if "lean" in want and ((lean / "lakefile.lean").is_file() or (lean / "lakefile.toml").is_file()):
-        out.append(("Lean library", ["lake", "build"], lean))
+        out.append(("Lean library", ["lake", "build", "Custodes", "custodes-policy"], lean))
     rust = root / "rust"
     if "cli" in want and (rust / "Cargo.toml").is_file():
         out.append(("release CLI", ["cargo", "build", "--locked", "--release", "-p", "custodes-cli"], rust))
@@ -895,8 +901,12 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
 # -------------------------------------------------------------------------------------------- reports
 
 def _exit_code(outcomes: Sequence[StepOutcome]) -> int:
+    """`runCode` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
+    1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 0."""
     if any(o.status in ("FAIL", "ERROR") for o in outcomes):
         return 1
+    if any(o.status == "WAIVED" for o in outcomes):
+        return 4
     if any(o.status == "SKIP" for o in outcomes):
         return 3
     return 0
@@ -911,6 +921,10 @@ def _bottom_line(outcomes: Sequence[StepOutcome], code: int) -> str:
     if code == 1:
         return f"FAIL: {len(bad)} of {n} step(s) failed ({', '.join(bad)})" + \
             (f"; {len(skipped)} skipped ({', '.join(skipped)})" if skipped else "") + extra
+    if code == 4:
+        return (f"PASSED WITH WAIVERS: {len(waived)} step(s) passed only with waivers ({', '.join(waived)}); "
+                f"a waived step is not a passed step") + \
+            (f"; {len(skipped)} skipped ({', '.join(skipped)})" if skipped else "")
     if code == 3:
         return (f"PASSED WITH SKIPS: {n - len(skipped)} of {n} step(s) passed, {len(skipped)} skipped "
                 f"({', '.join(skipped)}); a skipped step is not a passed step") + extra
@@ -922,6 +936,42 @@ def _typing_line(strict: bool) -> str:
         return "Typing mode: strict (mypy and Pyright in strict mode, the release standard)."
     return ("Typing mode: DEFAULT. mypy and Pyright ran in their default modes, which is weaker than the "
             "release standard (strict). A release run (--no-waivers) requires strict.")
+
+
+def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, object]:
+    """Run the compiled Lean release policy on report.json. RELEASE only if the program prints RELEASE, exits 0
+    and computes the same exit code as `_exit_code`; anything else (absent program, crash, timeout, unreadable
+    output, disagreement) is REFUSE with the reason."""
+    exe = root / POLICY_EXE
+    out: dict[str, object] = {"program": str(POLICY_EXE), "decision": "REFUSE"}
+    if not exe.is_file():
+        out["detail"] = f"{POLICY_EXE} is not built (lake build custodes-policy); no decision, so no release"
+        return out
+    try:
+        r = subprocess.run([str(exe), str(report_json)], capture_output=True, text=True, errors="replace",
+                           timeout=POLICY_TIMEOUT_S, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        out["detail"] = f"the policy program did not run: {e}"
+        return out
+    lines = r.stdout.strip().splitlines()
+    out["output"] = lines
+    if len(lines) != 2 or not lines[0].startswith("CODE ") or r.returncode not in (0, 1):
+        out["detail"] = (f"unreadable answer (exit {r.returncode}): "
+                         + " | ".join(lines + r.stderr.strip().splitlines()[-2:]))
+        return out
+    lean_code = lines[0].removeprefix("CODE ")
+    if lean_code != str(code):
+        out["detail"] = f"the Lean exit code {lean_code} disagrees with the runner's {code}; refused until they agree"
+        return out
+    if lines[1] == "RELEASE" and r.returncode == 0:
+        out["decision"] = "RELEASE"
+        out["detail"] = "all nine gates G0 to G8 and every other step PASS"
+    elif lines[1].startswith("REFUSE ") and r.returncode == 1:
+        _, step, why = (lines[1].split(" ", 2) + ["", ""])[:3]
+        out["detail"] = f"step {step} is {why}"
+    else:
+        out["detail"] = f"inconsistent answer (exit {r.returncode}): {lines[1]}"
+    return out
 
 
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
@@ -963,6 +1013,15 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                   for o in outcomes],
     }
     json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if ctx.cfg.release:
+        policy = _release_policy(ctx.root, json_path, code)
+        if policy["decision"] != "RELEASE":
+            code = 1
+            bottom = f"RELEASE REFUSED by the Lean policy: {policy['detail']}. " + bottom
+        notes.append(f"Release policy (custodes-policy, compiled from lean/Custodes/Policy/Gate.lean): "
+                     f"{policy['decision']}: {policy['detail']}.")
+        doc.update(policy=policy, exit_code=code, bottom_line=bottom)
+        json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]
@@ -1024,8 +1083,9 @@ def _list(reg: Registry, root: Path) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="custodiet run", description="Run the steps of steps.toml and write a "
-                                 "report. Exit: 0 all passed, 1 a step failed, 2 setup or config error, "
-                                 "3 passed but something was skipped.")
+                                 "report. Exit: 0 all passed, 1 a step failed or a release was refused, 2 setup "
+                                 "or config error, 3 passed but something was skipped, 4 passed only with "
+                                 "waivers (not a pass).")
     ap.add_argument("--ci", action="store_true", help="non-interactive mode for CI (plain progress lines)")
     ap.add_argument("--config", help="a custodiet.toml with a [run] table (default: the checkout's, if any)")
     ap.add_argument("--steps", help="comma-separated step ids, or `all`")

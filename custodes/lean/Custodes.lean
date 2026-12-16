@@ -46,3 +46,5 @@ import Custodes.Games.Interval
 import Custodes.Matrix.Sparse
 import Custodes.Topology.HP2
 import Custodes.Algebra.OctHopf
+import Custodes.Policy.Gate
+import Custodes.Policy.Main

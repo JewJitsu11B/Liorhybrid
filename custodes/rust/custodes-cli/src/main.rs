@@ -1,5 +1,5 @@
 // `custodiet` command line (alias `custodes`). Exit codes everywhere: 0 accept/pass, 1 reject, 2 error; `run` adds
-// 3 (passed, but something was skipped). Anything but 0 must block a release. `--json` prints one JSON object per command for CI logs.
+// 3 (passed, but something was skipped) and 4 (passed only with waivers, never 0). Anything but 0 must block a release. `--json` prints one JSON object per command for CI logs.
 use custodes_cert::Certificate;
 use custodes_check::{leansrc, Candidate, Checker, ExactRecheck, LeanKernel, Recheck, RecheckOutcome};
 use serde_json::json;
@@ -32,8 +32,9 @@ usage: custodiet [--root DIR] [--json] <command>
                           systems, code quality, self-tests) and write report.md and report.json:
                             custodiet run --ci [--config custodiet.toml] [--steps a,b] [--jobs N]
                                           [--no-strict] [--no-waivers] [--report-dir DIR] [--list]
-                          exit 0 all passed, 1 a step failed, 2 setup or config error,
-                          3 passed but something was skipped (skipped is never passed)
+                          exit 0 all passed, 1 a step failed or a release was refused,
+                          2 setup or config error, 3 passed but something was skipped
+                          (skipped is never passed), 4 passed only with waivers (never 0)
   gui                     the desktop window over the same steps: checkboxes, live status, report,
                           'Save as CI config' (needs Tk)
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
@@ -80,7 +81,7 @@ fn main() {
         ["example", "torus"] => example_torus(&o),
         ["selftest", rest @ ..] => py_module(&o, "custodes_cert.selftest", rest, PyArgs::ExeAndRoot, 2),
         ["pyenv", rest @ ..] => py_module(&o, "custodes_cert.pyenv", rest, PyArgs::None, 2),
-        ["run", rest @ ..] => py_module(&o, "custodes_cert.runner", rest, PyArgs::Root, 3),
+        ["run", rest @ ..] => py_module(&o, "custodes_cert.runner", rest, PyArgs::Root, 4),
         ["gui", rest @ ..] => py_module(&o, "custodes_cert.gui", rest, PyArgs::Root, 2),
         _ => {
             eprintln!("{USAGE}");
@@ -374,8 +375,11 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn run_keeps_exit_3_and_others_cap_at_2() {
+    fn run_keeps_exit_3_and_4_and_others_cap_at_2() {
         let py = Path::new("python3");
+        assert_eq!(exit_code(Ok(Some(4)), 4, py), 4);
+        assert_eq!(exit_code(Ok(Some(4)), 3, py), 2);
+        assert_eq!(exit_code(Ok(Some(5)), 4, py), 2);
         assert_eq!(exit_code(Ok(Some(3)), 3, py), 3);
         assert_eq!(exit_code(Ok(Some(1)), 3, py), 1);
         assert_eq!(exit_code(Ok(Some(3)), 2, py), 2);

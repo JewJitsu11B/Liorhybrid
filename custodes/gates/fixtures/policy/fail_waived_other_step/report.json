@@ -1,0 +1,54 @@
+{
+ "schema": "custodes.runreport/1",
+ "planted": "fail_waived_other_step",
+ "steps": [
+  {
+   "step": "g0",
+   "status": "PASS"
+  },
+  {
+   "step": "g1",
+   "status": "PASS"
+  },
+  {
+   "step": "g2",
+   "status": "PASS"
+  },
+  {
+   "step": "g3",
+   "status": "PASS"
+  },
+  {
+   "step": "g4",
+   "status": "PASS"
+  },
+  {
+   "step": "g5",
+   "status": "PASS"
+  },
+  {
+   "step": "g6",
+   "status": "PASS"
+  },
+  {
+   "step": "g7",
+   "status": "PASS"
+  },
+  {
+   "step": "g8",
+   "status": "PASS"
+  },
+  {
+   "step": "pytest",
+   "status": "PASS"
+  },
+  {
+   "step": "mypy",
+   "status": "PASS"
+  },
+  {
+   "step": "z3",
+   "status": "WAIVED"
+  }
+ ]
+}

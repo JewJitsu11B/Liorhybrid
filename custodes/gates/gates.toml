@@ -49,3 +49,13 @@ script = "g8_scope.py"
 fixtures = "fixtures/g8"
 arg = "--cert"
 case_file = "toolcert.json"
+
+# The release decision (v0.1.8 mechanism 4): the compiled Lean program custodes-policy on planted run
+# reports. Each must be refused for the stated step and verdict (a waived, absent, skipped or failed gate,
+# a failed or waived other step, a gate listed twice, an empty report); an all-PASS report must be released.
+[[gate]]
+id = "POLICY"
+script = "policy_check.py"
+fixtures = "fixtures/policy"
+arg = "--report"
+case_file = "report.json"
