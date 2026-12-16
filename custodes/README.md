@@ -129,24 +129,25 @@ determined. See [`LICENSE.md`](LICENSE.md).
 
 ## Roadmap
 
-Draft, as of 2026-12-16. Plans are specifications, not results; a release ships only what its battery certifies.
+As of 2026-12-16, in the labels of FM 3-21.LEAN rev. 15 ([`docs/manual/FM_3-21_LEAN_rev15.pdf`](docs/manual/FM_3-21_LEAN_rev15.pdf)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
 
 | Release | Focus | Status | Plan |
 | --- | --- | --- | --- |
-| v0.1.5 | Gates G0-G8, 11 claim kinds, the advanced self-test | tagged | |
-| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | F1 committed, F2 in progress | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
-| v0.1.7 | F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation | planned | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
-| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | planned | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
-| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | planned | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| v0.1.5 | Gates G0-G8, 11 claim kinds, the advanced self-test | released (tagged 2026-12-15, on PyPI since 2026-12-16) | |
+| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | F1, F2 and the dependency pins verified (in main, pull request 59); closing in progress: G0 planted cases for F1 and F2, the full battery on main (G8 included), the advanced self-test, then the release | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
+| v0.1.7 | F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation | F3 and F3b in progress (Lean prototypes; SAT producer chosen by contest and pinned: CaDiCaL plus drat-trim; the two-voter Arrow base case passes the Lean kernel); the rest future work | [`V0.1.7_PLAN.md`](docs/plans/V0.1.7_PLAN.md) |
+| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | first part verified (build once, release runs require all nine gates and refuse waivers, WAIVED never PASS, G3 binaries pinned by hash); the rest in progress, pending seven design decisions | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
+| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
 | v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalogue refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
-| after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | planned | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| after F3b | Certificate composition: a verified result becomes an admissible input to a later computation, keeping its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
 
 ## Releasing
 
 Bump `version` in `rust/Cargo.toml` and push to `main`. The `pypi` workflow sees a version that has no tag yet,
 builds and smoke-tests every wheel, waits for the maintainer's approval on the `pypi` environment, publishes to
 PyPI, and only then tags the commit `v<version>` and attaches the CLI binaries to the GitHub release. A push that
-does not change the version releases nothing. Nobody creates tags by hand (pushing one still works).
+does not change the version releases nothing. Nobody creates tags by hand (pushing one still works). This path is configured and has not run yet: v0.1.6 is the first release to use it.
 
 ## Repository status
 
