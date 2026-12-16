@@ -8,7 +8,15 @@ results file and from the bundled certificate folder, never from memory, and com
 tools/doc_stats.toml lists.
 
     python tools/doc_stats.py            check only: exit 1 and list every stale number
-    python tools/doc_stats.py --fix      rewrite the stale passages, then rebuild docs/SELFTEST.pdf if it changed
+    python tools/doc_stats.py --fix      rewrite the stale passages, rebuild what depends on them, refresh copies
+
+What depends on a passage is declared in tools/doc_stats.toml: a [[pdf]] is rebuilt from Markdown
+(tools/md2pdf.py); a [[paper]] (the field manual, the novelty review) is a LaTeX source whose PDF and Markdown
+edition tools/tex2md.py rebuilds; a [[mirror]] is a copy kept elsewhere (the papers and the Mathifesto in the
+project's top folder), checked on every run and refreshed by --fix, with relative links in a Markdown copy
+re-pointed so they still resolve. A passage marked `dated` (one that states the date of a measurement) is
+rewritten only together with a changed number in the same file, so a rerun on a later day with the same
+numbers changes nothing.
 
 The runner runs it with --fix as the step `docstats`, after the self-test, so a battery leaves the documents
 current and the change shows in `git diff` for review. Guards (exit 1, nothing written):
@@ -16,17 +24,19 @@ current and the change shows in `git diff` for review. Guards (exit 1, nothing w
     certificates must equal the number of bundled certificates on disk, so a stale results file is refused;
   * a guarded count may only grow: if the bundle or the corruption pool shrank, that is a finding to
     investigate, not a number to copy into the documents.
-Exit codes: 0 current (or fixed), 1 stale or refused, 2 setup error (no results file, no pdflatex when the PDF
-must be rebuilt).
+Exit codes: 0 current (or fixed), 1 stale or refused, 2 setup error (no results file, or a tool missing that a
+rebuild needs: pdflatex, lualatex, bibtex, pandoc, poppler).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +73,11 @@ def stats(results: Path) -> dict[str, Any]:
         "corrupted": total - len(bundled), "total": total, "should_accept": accept, "should_refuse": refuse,
         "still_true": accept - len(bundled), "false_accepts": int(chk["false_accepts"]),
         "false_rejects": int(chk["false_rejects"]), "seconds10": int(round(float(s["seconds"]) / 10) * 10),
+        # LaTeX spellings (thousands separator {,}) and the date of the run, from the results file
+        "should_refuse_tex": num(refuse).replace(",", "{,}"), "corrupted_tex": num(total - len(bundled)).replace(",", "{,}"),
+        "date_short": time.strftime("%-d %b", time.gmtime(results.stat().st_mtime)),
+        "date_med": time.strftime("%-d %b %Y", time.gmtime(results.stat().st_mtime)),
+        "date_long": time.strftime("%-d %B %Y", time.gmtime(results.stat().st_mtime)),
     }
 
 
@@ -89,7 +104,9 @@ def main(argv: list[str] | None = None) -> int:
     entries: list[dict[str, Any]] = cfg["entry"]
     texts: dict[str, str] = {}
     stale: list[str] = []
-    for e in entries:
+    stale_files: set[str] = set()
+    # undated passages first: a dated passage changes only with a number in the same file
+    for e in sorted(entries, key=lambda e: bool(e.get("dated"))):
         f: str = e["file"]
         t = texts.setdefault(f, (ROOT / f).read_text(encoding="utf-8"))
         ms = list(re.finditer(e["pattern"], t))
@@ -98,32 +115,72 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         m = ms[0]
         want = render(e["template"], st)
-        if m.group(0) == want:
+        if m.group(0) == want or (e.get("dated") and f not in stale_files):
             continue
         guard: str | None = e.get("guard")
         if guard and "n" in m.groupdict():
-            old = int(m.group("n").replace(",", ""))
+            old = int(m.group("n").replace(",", "").replace("{", "").replace("}", ""))
             if st[guard] < old:
                 print(f"refused: {f} [{e['id']}]: {guard} would fall from {old:,} to {st[guard]:,}; a shrinking "
                       "self-test is a finding, not a statistic. Nothing written.")
                 return 1
         stale.append(f"{f} [{e['id']}]: {m.group(0)!r} -> {want!r}")
+        stale_files.add(f)
         texts[f] = t[:m.start()] + want + t[m.end():]
-    if not stale:
-        print(f"docstats: current ({len(entries)} passages; {st['bundled']} bundled, {st['corrupted']:,} corrupted, "
-              f"0 of {st['should_refuse']:,} through)")
-        return 0
+    mirrors: list[dict[str, str]] = cfg.get("mirror", [])
     for s_ in stale:
         print(("FIXED " if a.fix else "STALE ") + s_)
-    if not a.fix:
+    if stale and not a.fix:
         print("docstats: stale; run `python tools/doc_stats.py --fix`")
         return 1
-    for f, t in texts.items():
-        if (ROOT / f).read_text(encoding="utf-8") != t:
-            (ROOT / f).write_text(t, encoding="utf-8")
-    pdfs: list[dict[str, str]] = cfg.get("pdf", [])
-    changed = {s_.split(" [", 1)[0] for s_ in stale}
-    for p in pdfs:
+    if stale:
+        for f, t in texts.items():
+            if (ROOT / f).read_text(encoding="utf-8") != t:
+                (ROOT / f).write_text(t, encoding="utf-8")
+        rc = rebuild(cfg, stale_files)
+        if rc:
+            return rc
+    # mirrors: checked on every run, refreshed by --fix (after any rebuild above)
+    off = [m_ for m_ in mirrors
+           if not (ROOT / m_["dst"]).exists() or (ROOT / m_["dst"]).read_bytes() != mirror_text(m_)]
+    for m_ in off:
+        print(("FIXED " if a.fix else "STALE ") + f"copy {m_['dst']} differs from {m_['src']}")
+        if a.fix:
+            (ROOT / m_["dst"]).write_bytes(mirror_text(m_))
+    if off and not a.fix:
+        print("docstats: stale copies; run `python tools/doc_stats.py --fix`")
+        return 1
+    if not stale and not off:
+        print(f"docstats: current ({len(entries)} passages, {len(mirrors)} copies; {st['bundled']} bundled, "
+              f"{st['corrupted']:,} corrupted, 0 of {st['should_refuse']:,} through)")
+        return 0
+    print(f"docstats: {len(stale)} passage(s) and {len(off)} copies updated; review with `git diff`")
+    return 0
+
+
+def mirror_text(m: dict[str, str]) -> bytes:
+    """The bytes the copy must hold: the source, with relative links re-pointed when it is Markdown."""
+    src = ROOT / m["src"]
+    data = src.read_bytes()
+    if not m["src"].endswith(".md"):
+        return data
+    prefix = Path(os.path.relpath(src.parent, (ROOT / m["dst"]).parent)).as_posix()
+    if prefix == ".":
+        return data
+
+    def fix(t: str) -> str:
+        if re.match(r"([a-z][a-z0-9+.-]*:|#|/)", t):
+            return t
+        return f"{prefix}/{t}"
+    text = data.decode("utf-8")
+    text = re.sub(r"(\]\()([^)\s]+)", lambda mm: mm.group(1) + fix(mm.group(2)), text)
+    text = re.sub(r'((?:src|href)=")([^"]+)', lambda mm: mm.group(1) + fix(mm.group(2)), text)
+    return text.encode("utf-8")
+
+
+def rebuild(cfg: dict[str, Any], changed: set[str]) -> int:
+    """Rebuild every [[pdf]] and [[paper]] whose source changed."""
+    for p in cfg.get("pdf", []):
         if p["source"] not in changed:
             continue
         if shutil.which("pdflatex") is None:
@@ -135,9 +192,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: rebuilding {p['out']} failed: {(r.stdout + r.stderr).strip()[-400:]}")
             return 1
         print(f"FIXED {p['out']} rebuilt")
-    print(f"docstats: {len(stale)} passage(s) updated; review with `git diff`")
+    for p in cfg.get("paper", []):
+        if not any(f.startswith(p["src"] + "/") for f in changed):
+            continue
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "tex2md.py"), "--paper", p["id"]],
+                           capture_output=True, text=True)
+        out = (r.stdout + r.stderr).strip()
+        if r.returncode != 0:
+            print(f"{'setup error' if r.returncode == 2 else 'error'}: rebuilding {p['pdf']} and {p['md']} failed: "
+                  f"{out[-400:]}")
+            return r.returncode
+        print(f"FIXED {p['pdf']} and {p['md']} rebuilt ({out[-200:]})")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

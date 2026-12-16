@@ -1,0 +1,29 @@
+\sect{Checks: rev.\ 15, and rev.\ 12}\phantomsection\label{sec:checks}
+\textbf{Rev.\ 15.} Run on 16 December 2026 in the release checkout with F2 included, before F2 was committed (branch commit \code{d149fb5}, merged into the main branch the same day as squash commit \code{cc63285}). The full battery (14:42 UTC) passed G0, G1, G2, G3 (2,651 s), G4, G6, G7, Z3 (310 decisions), Clippy, CrossHair, Arb, SageMath, Cadabra, pytest (528) and Beartype; it failed G5 and the self-test (a parallel rebuild of the Lean library, and a stale command-line binary: both fixed by building once before any step), mypy and Pyright (four type errors, fixed), mutation testing (four surviving mutants, fixed) and G8, which refused the mutation-testing certificate (2,368 of 2,372 mutants checked); the advanced self-test step was stopped after 644 seconds. Seven of 23 steps did not pass. Three partial reruns after the fixes (15:39, 15:51 and 16:03 UTC, none selecting G0 or G8; the first failed the self-test again) passed mypy and Pyright (99 files each), G5, pytest (530), the self-test (0 of 1,816 corrupted certificates through, 0 false alarms on 113 correct ones) and mutation testing (2,377 of 2,377). After that run, the first part of the v0.1.8 hardening (commit \code{85d650e}) passed its own checks: the runner tests (27) and the gate-runner tests (6), mypy and Pyright on the changed files (logs of these not preserved); G3 alone, rerun with its two kernels side by side before the binary pins were added, passed in about 30 minutes at 7.0 GB peak memory; and G0, rerun on 16 December 2026 at release-fix commit \code{0039cb5} with the two new planted cases for pinned binaries, handled all 106 cases as expected (G3: 8 of 8; log \code{docs/plans/v018\_spikes/g0\_2026-12-16\_0039cb5.log}). The F3b solver contest (165 runs) and the Lean kernel's check of Arrow's base case are recorded in \code{docs/plans/v017\_spikes/satwrestle/RESULTS.md} (release-fix commit \code{0039cb5}).
+
+\textbf{Not yet run on rev.\ 15} (in progress, page~\pageref{sec:plan}): the full battery on the merged main branch (G8 included), and the advanced self-test, which has not completed on F2. Until both pass, the record below, from rev.~12, is the last run of the advanced self-test.
+
+\textbf{Rev.\ 14.} The F2 numbers (14 claim kinds, 29 games, 67 exact re-checks, Z3 confirming all 29 and catching every planted fault) come from runs on 16 December 2026 in a development copy, before F2 was committed. Not yet run on this text: gates G0--G8 on a v0.1.6 release, and the advanced self-test. Neither ran on rev.~14.
+
+\textbf{Rev.\ 13 additions.} Run on 15 December 2026 at commit \code{97b5c77}: the F1 re-check \code{check\_lp.py}, PASS 32, FAIL 0; this document builds. Not yet run on this text: gates G0--G8 on a v0.1.6 release, and the advanced self-test with the F1 counts added to the claims manifest. These remain unrun.
+
+\textbf{Rev.\ 12.} Rev.~12 is published with release v0.1.5 of the software. Every check below ran on the release checkout (15 December 2026, one workstation, at most 12 threads per step and 24 for the advanced self-test). Results from release v0.1.4 are listed because v0.1.5 is built on it. No Lean proof and no mathematics changed in v0.1.5.
+
+\setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}lXl@{}}
+\toprule
+\textbf{Check} & \textbf{What it covers} & \textbf{Result}\\\midrule
+\multicolumn{3}{@{}l}{\textit{Release v0.1.4 (gate names G1--G9 in that release)}}\\
+Advanced self-test & The paper's claims recomputed; gates on the three Lean projects; planted faults in data, code, paper and gates & pass, 4968\,s\\
+\multicolumn{3}{@{}l}{\textit{Release v0.1.5 (gates renumbered G0--G8; this paper)}}\\
+Gates G0--G8 & G0 ran first and tested the other gates on 104 planted cases, all handled as expected; G3, the independent kernel replay, took 2667\,s & pass\\
+Python tests & Runner, GUI and gate code after the renumbering & 342 passed, 1 skipped\\
+Type checks & mypy and Pyright, strict, over 91 files & 0 errors\\
+Rust build and Clippy & The \code{custodiet} command, 14 files & 0 findings\\
+Independent systems & Z3, SageMath, Arb, Cadabra2 and CrossHair & pass\\
+Beartype & The test suite run with runtime type checks & 342 passed\\
+Mutation testing & 1440 mutants of the certificate tooling and the tool-scope gate: 1422 killed, 18 argued equivalent, a planted weak test caught & pass\\
+Advanced self-test & Certifies this paper (next section); the gates on the host repository's Lean project now run alongside the others & pass, 3114\,s\\
+\bottomrule
+\end{xltabular}
+
+\textbf{Corrections made during these checks} (recorded, not hidden). G8 refused three runs, each for a stated reason, and each was corrected and rerun: the Beartype run checked one file it had not declared, because a new test imports it, so the declaration was extended; three tool certificates were stale because files changed while the battery ran, so those tools were rerun; and the first mutation run checked 18 of 1440 mutants, because a test that needs the full checkout was staged into mutation testing's partial copy, so that test was moved to a suite that is not staged. One test that measured the self-test's lane overlap by timing was rewritten to prove the overlap by a handshake. The hosted continuous-integration run of the full battery does not yet complete on a GitHub runner (its environment setup step is stopped); the results above are from the workstation.

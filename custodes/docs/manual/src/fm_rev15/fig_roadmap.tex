@@ -1,0 +1,66 @@
+% Rev. 15 figure: releases through v0.2. Families (v0.1.6, v0.1.7), then hardening (v0.1.8), then the v0.2 milestone.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  fam/.style={draw,rounded corners=2pt,align=left,text width=3.2cm,inner sep=3pt,minimum height=1.05cm},
+  done/.style={fam,fill=green!14,draw=green!45!black},
+  prog/.style={fam,fill=yellow!22,draw=orange!70!black},
+  plan/.style={fam,fill=black!4,draw=black!50},
+  hard/.style={fam,fill=blue!6,draw=blue!50!black},
+  sem/.style={fam,fill=violet!7,draw=violet!60!black},
+  goal/.style={fam,fill=red!5,draw=red!55!black,very thick},
+  asp/.style={fam,fill=white,draw=black!50,dashed},
+  key/.style={draw,rounded corners=2pt,minimum width=0.5cm,minimum height=0.3cm},
+  rel/.style={font=\small\bfseries,anchor=south}]
+  \def\dy{1.5}\def\dx{3.8}
+  \node[rel] at (0,1.0) {v0.1.5 (tagged)};
+  \node[rel] at (\dx,1.0) {v0.1.6};
+  \node[rel] at (2*\dx,1.0) {v0.1.7};
+  \node[rel] at (3*\dx,1.0) {v0.1.8};
+  \node[rel] at (4*\dx,1.0) {v0.1.9};
+  \node[rel] at (5*\dx,1.0) {v0.2: public alpha};
+  \node[rel] at (6*\dx,1.0) {after v0.2};
+  \draw[->,thick,black!50] (-1.8,0.95) -- (6*\dx+1.9,0.95);
+  % v0.1.5
+  \node[done] at (0,0) {\textbf{Linear algebra, topology, algebra}: 11 claim kinds, 763 corrupted certificates};
+  \node[done] at (0,-\dy) {\textbf{Inference}: Kan bounds; accept / reject / abstain};
+  \node[done] at (0,-2*\dy) {\textbf{Probability (partial)}: marginals, Farkas no-coupling witnesses};
+  % v0.1.6
+  \node[done] (f1) at (\dx,0) {\textbf{F1 Optimization}: LP optimal, infeasible, unbounded (commit 97b5c77)};
+  \node[done] (f2) at (\dx,-\dy) {\textbf{F2 Strategic games}: 14 claim kinds, Nash to interval games (PR 59, cc63285)};
+  \node[done] at (\dx,-2*\dy) {\textbf{Dependency pinning}: hashed lock file, actions pinned by SHA (PR 59, cc63285)};
+  \draw[->,thick,black!55] (f1) -- (f2);
+  % v0.1.7
+  \node[prog] at (2*\dx,0) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation (Lean prototype)};
+  \node[prog] at (2*\dx,-\dy) {\textbf{F3b Social choice by SAT}: producer pinned (release-fix); Arrow base case passes the Lean prototype};
+  \node[plan] at (2*\dx,-2*\dy) {\textbf{Coalitions}: core allocation; balanced collection};
+  \node[plan] at (2*\dx,-3*\dy) {\textbf{Minimal infeasibility}: Farkas set, every condition needed};
+  \node[plan] at (2*\dx,-4*\dy) {\textbf{F4 Moderation}: conditional effects, interaction bounds};
+  % v0.1.8 hardening
+  \node[done] (h1) at (3*\dx,0) {\textbf{First part, done}: build once, release rule gaps, replay binaries pinned by hash};
+  \node[hard] (h2) at (3*\dx,-\dy) {\textbf{Second export path} for G3; \textbf{challenge statements}; sandbox};
+  \node[hard] (h3) at (3*\dx,-2*\dy) {\textbf{Signed} run certificates and receipts};
+  \node[hard] (h4) at (3*\dx,-3*\dy) {\textbf{Gate decision policy} proved in Lean};
+  \node[hard] (h5) at (3*\dx,-4*\dy) {\textbf{Attack catalogue} harness, run in the battery};
+  % v0.2
+  \node[goal] (g) at (5*\dx,-1*\dy) {\textbf{Phase 2, suppression}: every catalogued attack, using the v0.1.8 harness, refused for its named reason; no family added};
+  \node[goal] (g2) at (5*\dx,-3*\dy) {\textbf{Public alpha}: paper review (arXiv or PDF in, every claim classified), local files in the GUI, clean install, CI green};
+  % v0.1.9 semiotics
+  \node[sem] at (4*\dx,0) {\textbf{Local-to-global readings}: \v{C}ech obstruction across communities};
+  \node[sem] at (4*\dx,-\dy) {\textbf{Semantic holonomy}: relabelings along histories ($S_3$)};
+  \node[sem] at (4*\dx,-2*\dy) {\textbf{Signaling games}: separating vs pooling, in F2};
+  \node[sem] at (4*\dx,-3*\dy) {\textbf{Exposure effects}: Kan bounds, accept / reject / abstain};
+  \node[sem] at (4*\dx,-4*\dy) {\textbf{Adversarial corpus}: persuasion claims (neuro-linguistic programming)};
+  % after
+  \node[plan] at (6*\dx,0) {\textbf{F5 Nonlinear optimization and dynamics}: duality gaps, SOS, branch-and-bound, Lyapunov, Arb};
+  \node[plan] at (6*\dx,-\dy) {\textbf{Then}: probability completed, entropy inequalities, curvature};
+  \node[plan] at (6*\dx,-2*\dy) {\textbf{Causal families}: built in DoWOPRCalc, re-checked here};
+  \node[plan] at (6*\dx,-3*\dy) {\textbf{Phase 3}: one end-to-end workload, every step re-checked};
+  \node[asp] at (6*\dx,-4*\dy) {\textbf{Higher-order games}: $m$ agents, $n$ lemmas (aspiration)};
+  % legend
+  \node[key,fill=green!14,draw=green!45!black] (k1) at (-1.5,-3.9) {};\node[right] at (k1.east) {verified};
+  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (-1.5,-4.4) {};\node[right] at (k2.east) {in progress};
+  \node[key,fill=black!4,draw=black!50] (k3) at (-1.5,-4.9) {};\node[right] at (k3.east) {future work};
+  \node[key,fill=blue!6,draw=blue!50!black] (k4) at (1.0,-3.9) {};\node[right] at (k4.east) {hardening};
+  \node[key,fill=red!5,draw=red!55!black,very thick] (k5) at (1.0,-4.4) {};\node[right] at (k5.east) {v0.2 requirement};
+  \node[key,draw=black!50,dashed] (k6) at (1.0,-4.9) {};\node[right] at (k6.east) {aspiration};
+  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (-1.5,-5.4) {};\node[right] at (k7.east) {semiotics corpora};
+\end{tikzpicture}

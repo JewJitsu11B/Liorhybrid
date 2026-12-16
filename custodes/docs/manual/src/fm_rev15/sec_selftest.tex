@@ -1,0 +1,37 @@
+\sect{Self-test of this report}\phantomsection\label{sec:selftest}
+\textit{This section reports the self-test that certified rev.\ 12. No advanced self-test has completed on revisions 13 to 15 (one started on 16 December 2026 was stopped); it runs with release v0.1.6.}
+
+Every checkable claim in this report was tested against the repository by the command \code{custodiet selftest -{}-advanced}, in two directions. \textbf{A:} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{B:} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G0). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
+
+\textbf{Result: ADVANCED SELFTEST PASS.} 38 of 40 claims held and 2 could not be checked (see the notes); 0 did not hold. 52 of 52 planted faults were caught for their stated reason.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+claim kind & stated & held & not checkable\\\midrule
+count & 14 & 14 & 0\\
+total & 9 & 9 & 0\\
+version & 12 & 11 & 1\\
+gate & 5 & 4 & 1\\
+\bottomrule\end{tabular}
+\qquad
+\begin{tabular}{@{}lrr@{}}\toprule
+planted fault in & planted & caught for the stated reason\\\midrule
+Lean data read by a re-{}check & 10 & 10\\
+a re-{}check's own code & 5 & 5\\
+a Lean module (the kernel must refuse) & 8 & 8\\
+the paper itself & 3 & 3\\
+a gate program (G0 must notice) & 26 & 26\\
+\bottomrule\end{tabular}
+\end{center}
+
+\textbf{Problems found} (each is a defect in the stack or this text, recorded here rather than hidden):
+None.
+
+\textbf{Further notes} (no verdict):
+\begin{itemize}
+\item nanoda: not checkable: nanoda\_bin has no -{}-{}version; G3 does not pin it (the paper notes it as unpinned)
+\item lean4export version enforced: the paper lists it without the 'not pinned' note given to nanoda and Cadabra2
+\item code\_marginal\_dot: check\_marginal.py keeps its own copy of the data and does not read Marginal.lean, so a data fault cannot reach it
+\end{itemize}
+
+Not tested, by design: statement fidelity (the ledger's trusted row), the cited background results, and the timing and memory figures, which describe another machine. Rerun with \code{bash tools/setup\_env.sh} then \code{custodiet selftest -{}-advanced}; the plan is \code{docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.

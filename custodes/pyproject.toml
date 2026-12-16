@@ -59,13 +59,13 @@ python_version = "3.10"
 strict = true
 warn_unreachable = true
 explicit_package_bases = true
-files = ["python", "gates", "tools", "tests"]
+files = ["python", "gates", "tools", "tests", "run_gates.py"]
 mypy_path = "stubs:python"
 # planted-fault fixtures are deliberately broken code: never type-checked
 exclude = ["/fixtures/", "/__pycache__/", "/_build/"]
 
 [tool.pyright]
-include = ["python", "gates", "tools", "tests"]
+include = ["python", "gates", "tools", "tests", "run_gates.py"]
 exclude = ["**/__pycache__", "**/.lake", "rust/target", "**/fixtures", "**/_build"]
 typeCheckingMode = "strict"
 pythonVersion = "3.10"
