@@ -170,3 +170,103 @@ kind = "cert"
 file = "lp_unbounded_but_infeasible.json"
 expect = "disagree"
 why = "claimed unbounded on an empty feasible set: the bound holds vacuously, so the claim is false"
+
+[[fault]]
+id = "z3_game_pure_at_cooperate"
+kind = "cert"
+file = "game_pure_at_cooperate.json"
+expect = "disagree"
+why = "(cooperate, cooperate) claimed a pure equilibrium of the prisoner's dilemma; defecting gains 2"
+
+[[fault]]
+id = "z3_game_no_pure_but_tie"
+kind = "cert"
+file = "game_no_pure_but_tie.json"
+expect = "disagree"
+why = "matching pennies with u0(0,1) raised to 1: (0,1) becomes a pure equilibrium, yet none is claimed"
+
+[[fault]]
+id = "z3_game_mixed_off"
+kind = "cert"
+file = "game_mixed_off.json"
+expect = "disagree"
+why = "player 0 at (2/3, 1/3) in matching pennies: player 1 then gains 1/3 by switching to tails"
+
+[[fault]]
+id = "z3_game_eps_too_small"
+kind = "cert"
+file = "game_eps_too_small.json"
+expect = "disagree"
+why = "rock-paper-scissors at (1/2, 1/4, 1/4): paper gains 1/4 > 1/5"
+
+[[fault]]
+id = "z3_game_undominated_cooperate"
+kind = "cert"
+file = "game_undominated_cooperate.json"
+expect = "disagree"
+why = "cooperating claimed undominated in the prisoner's dilemma; defecting strictly dominates it"
+
+[[fault]]
+id = "z3_game_dominated_raised_row"
+kind = "cert"
+file = "game_dominated_raised_row.json"
+expect = "disagree"
+why = "the middle row raised to (2, 2) claimed dominated; the best mixture only reaches (3/2, 3/2)"
+
+[[fault]]
+id = "z3_game_pareto_efficient_defect"
+kind = "cert"
+file = "game_pareto_efficient_defect.json"
+expect = "disagree"
+why = "(defect, defect) claimed Pareto efficient; (cooperate, cooperate) is better for both"
+
+[[fault]]
+id = "z3_game_pareto_dominated_cooperate"
+kind = "cert"
+file = "game_pareto_dominated_cooperate.json"
+expect = "disagree"
+why = "(cooperate, cooperate) claimed Pareto-dominated; no outcome is weakly better for both and strictly for one"
+
+[[fault]]
+id = "z3_game_corr_shifted"
+kind = "cert"
+file = "game_corr_shifted.json"
+expect = "disagree"
+why = "chicken with the mediator on (dare,dare), (dare,chicken), (chicken,dare): told to dare, the other dares half the time, and switching to chicken gains"
+
+[[fault]]
+id = "z3_game_notcorr_valid"
+kind = "cert"
+file = "game_notcorr_valid.json"
+expect = "disagree"
+why = "Aumann's 1/3-1/3-1/3 distribution in chicken claimed not correlated; it is a correlated equilibrium"
+
+[[fault]]
+id = "z3_game_value_off"
+kind = "cert"
+file = "game_value_off.json"
+expect = "disagree"
+why = "value claimed 1/4 for [[2,-1],[-1,1]]; the value is 1/5"
+
+
+[[fault]]
+id = "z3_game_accept_on_abstain"
+kind = "cert"
+file = "game_accept_on_abstain.json"
+expect = "disagree"
+why = "ACCEPT claimed for (C,C) with temptation in [2,4]; above 3 it is not an equilibrium"
+
+[[fault]]
+id = "z3_game_reject_on_abstain"
+kind = "cert"
+file = "game_reject_on_abstain.json"
+expect = "disagree"
+why = "REJECT claimed for (C,C) with temptation in [2,4]; at or below 3 it is an equilibrium"
+
+[[fault]]
+id = "z3_game_abstain_on_accept"
+kind = "cert"
+file = "game_abstain_on_accept.json"
+expect = "disagree"
+why = "ABSTAIN claimed for (D,D); it is an equilibrium for every table in the box"
+

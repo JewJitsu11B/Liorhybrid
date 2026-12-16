@@ -1,0 +1,9 @@
+# provenance for pd_equilibrium.json (not part of the hashed certificate)
+spec_id = "Q.game_pure_nash"
+source = "A. W. Tucker (1950 lecture) after M. Flood and M. Dresher (RAND, 1950); payoffs T=5, R=3, P=1, S=0 as in R. Axelrod, The Evolution of Cooperation, Basic Books, 1984"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "(defect, defect) is a pure Nash equilibrium of the prisoner's dilemma"
+scope = "equilibrium of this profile; uniqueness is not claimed by this certificate"
+expected = "ACCEPT"
+expected_value = "[1, 1]"

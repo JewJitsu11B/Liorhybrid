@@ -174,3 +174,28 @@ diff = """
 +            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", ) if not h.get("ok"))
 """
 reason = "Same as x_gate__mutmut_242: guarded by ov.hook_failed(x), so the \"hook\" key is always present here."
+
+# ---------------------------------------------------------------- python/custodes_cert/games.py
+
+[[mutant]]
+id = "custodes_cert.games.x_mixed_nash_2p__mutmut_14"
+diff = """
+-        return [c for r in range(1, k + 1) for c in itertools.combinations(range(k), r)]
++        return [c for r in range(1, k + 2) for c in itertools.combinations(range(k), r)]
+"""
+reason = """The extra size r = k + 1 asks for (k + 1)-element subsets of range(k): itertools.combinations yields
+nothing when r exceeds the pool (stdlib docs: "Returns no items when r > n"), so the list of supports, and
+everything computed from it, is unchanged."""
+
+# ---------------------------------------------------------------- python/custodes_cert/games.py
+
+[[mutant]]
+id = "custodes_cert.games.x_is_correlated__mutmut_9"
+diff = """
+-    return all(x >= 0 for x in pi) and sum(pi, F(0)) == 1 and all(
++    return all(x >= 0 for x in pi) and sum(pi, ) == 1 and all(
+"""
+reason = """Only the start value of sum changes, from Fraction 0 to int 0, and the sum is only compared with 1.
+For non-empty pi the first addition 0 + x gives x itself (int + Fraction is Fraction), so every partial sum
+is the same Fraction; for empty pi both sums are zero and 0 == 1 is False either way. The function returns
+the same bool on every input."""

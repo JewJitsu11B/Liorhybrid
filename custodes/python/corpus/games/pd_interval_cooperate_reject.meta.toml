@@ -1,0 +1,8 @@
+# provenance for pd_interval_cooperate_reject.json (not part of the hashed certificate)
+spec_id = "Q.game_interval_reject"
+source = "constructed (the prisoner's dilemma with an uncertain temptation payoff)"
+citation_status = "constructed"
+assumptions = "temptation anywhere in [4, 5]"
+claim = "(cooperate, cooperate) is an equilibrium for no payoff table in the box"
+scope = "REJECT over the whole box"
+expected = "ACCEPT"

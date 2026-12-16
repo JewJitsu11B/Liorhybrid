@@ -1,0 +1,9 @@
+# provenance for chicken_correlated.json (not part of the hashed certificate)
+spec_id = "Q.game_correlated"
+source = "R. J. Aumann, Subjectivity and correlation in randomized strategies, Journal of Mathematical Economics 1 (1974), 67-96"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "the mediator drawing (dare, chicken), (chicken, dare), (chicken, chicken) with probability 1/3 each is a correlated equilibrium"
+scope = "this joint distribution; it is not a product of mixtures, so no Nash equilibrium gives it"
+expected = "ACCEPT"
+expected_value = "['0', '1/3', '1/3', '1/3']"

@@ -1,0 +1,8 @@
+# provenance for jordan_no_pure.json (not part of the hashed certificate)
+spec_id = "Q.game_no_pure_nash"
+source = "J. S. Jordan, Three problems in learning mixed-strategy Nash equilibria, Games and Economic Behavior 5 (1993), 368-386"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "Jordan's three-player matching pennies has no pure Nash equilibrium"
+scope = "an impossibility claim over all eight profiles"
+expected = "ACCEPT"

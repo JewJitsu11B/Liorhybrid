@@ -1,0 +1,30 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.game_pure_nash",
+ "field": "Q",
+ "data": {
+  "s": [
+   2,
+   2
+  ],
+  "u": [
+   [
+    "2",
+    "0",
+    "0",
+    "1"
+   ],
+   [
+    "1",
+    "0",
+    "0",
+    "2"
+   ]
+  ],
+  "p": [
+   0,
+   0
+  ]
+ },
+ "sha256": "7b9c389c1c4383c0bcc563df3df68ebec804397cd8d7afd89cdb8671a0b28483"
+}

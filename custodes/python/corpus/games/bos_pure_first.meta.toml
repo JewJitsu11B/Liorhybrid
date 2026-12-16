@@ -1,0 +1,9 @@
+# provenance for bos_pure_first.json (not part of the hashed certificate)
+spec_id = "Q.game_pure_nash"
+source = "R. D. Luce and H. Raiffa, Games and Decisions, Wiley, 1957"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "both choosing player 0's preferred event is a pure Nash equilibrium"
+scope = "one of the three equilibria (with bos_pure_second and bos_mixed)"
+expected = "ACCEPT"
+expected_value = "[0, 0]"

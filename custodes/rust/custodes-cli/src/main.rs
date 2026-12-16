@@ -9,7 +9,7 @@ use std::process::{exit, Command};
 const USAGE: &str = "\
 usage: custodiet [--root DIR] [--json] <command>
 
-  selftest [OPTIONS]      full-system A/B test: install checks, then 11 known-correct certificates
+  selftest [OPTIONS]      full-system A/B test: install checks, then 28 known-correct certificates
                           and ~750 corrupted copies through every layer available; writes a
                           plain-English report (custodiet-selftest-report.md) saying what got
                           through, what was refused, and where and why anything misbehaved.

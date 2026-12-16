@@ -1,0 +1,9 @@
+# provenance for matching_pennies_mixed.json (not part of the hashed certificate)
+spec_id = "Q.game_mixed_nash"
+source = "J. von Neumann and O. Morgenstern, Theory of Games and Economic Behavior, Princeton, 1944"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "both players mixing (1/2, 1/2) is a mixed Nash equilibrium"
+scope = "equilibrium against every real mixed deviation"
+expected = "ACCEPT"
+expected_value = "[['1/2', '1/2'], ['1/2', '1/2']]"
