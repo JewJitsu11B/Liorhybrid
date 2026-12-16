@@ -1,3 +1,5 @@
 pass
 leanchecker and nanoda accept
 unsafe/partial constants not replayed
+leanchecker (olean, default mode, 1 module(s), imports trusted) accepts
+path B (leanchecker on .olean): default mode

@@ -59,7 +59,7 @@ POLICY_EXE = Path("lean") / ".lake" / "build" / "bin" / "custodes-policy"   # bu
 POLICY_TIMEOUT_S = 120
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
-STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg")
 BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
@@ -103,6 +103,7 @@ class Step:
     exclusive: bool = False   # runs alone, after every other step, one exclusive step at a time
     timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
+    release_arg: bool = False   # a release run appends --release to its command (G3: leanchecker --fresh)
 
     @property
     def is_tool_step(self) -> bool:
@@ -287,7 +288,8 @@ def _parse_step(raw: object, n: int) -> Step:
                 scope=scope, strict=_bool(t["strict"], f"{where} strict") if "strict" in t else False,
                 run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False,
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
-                timeout_s=_step_timeout(t, where), builds=_builds(t, where))
+                timeout_s=_step_timeout(t, where), builds=_builds(t, where),
+                release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False)
 
 
 def _builds(t: Mapping[str, object], where: str) -> tuple[str, ...]:
@@ -727,6 +729,8 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     argv = _subst(step.command, ctx.values(step), f"steps.toml step {step.id!r}")
     if step.strict and not ctx.cfg.strict_types:
         argv.append("--no-strict")
+    if step.release_arg and ctx.cfg.release:
+        argv.append("--release")
     result_path = Path(ctx.values(step)["result"]) if step.is_tool_step else None
     log_path = ctx.report_dir / "logs" / f"{step.id}.log"
     with open(log_path, "w", encoding="utf-8") as log:

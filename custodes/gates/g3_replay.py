@@ -23,6 +23,13 @@ Target section:
 Before any of that, the binaries G3 runs (lean, leanchecker, nanoda_bin) are hashed and compared with
 `replay/binaries.toml` for the host project's toolchain; an unpinned or mismatched binary is a finding and
 no unit is replayed.
+4. Path B, no exporter: `leanchecker` replays the unit's modules straight from their .olean files (Lean's
+   elaborator output), so an exporter bug or an export altered after writing cannot reach this kernel. In
+   an ordinary run each module is replayed in default mode (its own constants; imports loaded and trusted),
+   one module per call. In a release run (`--release`, passed by the runner) one `leanchecker --fresh` call
+   replays the whole import closure of the unit, Mathlib included (decision 6, 16 December 2026). Every call
+   names exactly one module (a bare leanchecker replays everything on LEAN_PATH: 42.8 GB on 16 December
+   2026), runs with `env -i`, an explicit LEAN_PATH and the pinned toolchain first on PATH, under a memory cap.
 Steps 2 and 3 run at the same time, each in its own fresh process; the verdict is the same as running them
 one after the other. Every unit gets a timing note (build and export, each kernel, the whole unit), so a
 slow unit can be named.
@@ -33,6 +40,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -89,6 +97,69 @@ def check_pins(host: Path, pin_file: Path, rep: Report) -> bool:
         rep.note(f"pinned binaries for {tc}: " + ", ".join(seen))
     return ok
 DECL_KINDS = ("def", "thm", "axiom", "opaque", "quot", "inductive")
+OLEAN_CAP_DEFAULT = "10G"   # one module, imports mapped: 8.6 GB measured on Custodes.Topology.HP2.Cycle
+OLEAN_CAP_FRESH = "30G"     # the whole closure, replayed once
+OLEAN_JOBS = 2              # default-mode calls at once
+OLEAN_TIMEOUT = 7200
+
+
+def lean_path(host: Path, extra: Path | None) -> str:
+    """The LEAN_PATH Lake gives the project at `host`, plus `extra` (a folder of separately compiled modules)."""
+    r = run(["lake", "env", "printenv", "LEAN_PATH"], host, 600)
+    lp = r.stdout.strip()
+    if r.returncode != 0 or not lp:
+        raise GateError(f"cannot read LEAN_PATH of {host}: {(r.stdout + r.stderr)[-300:]}")
+    return f"{lp}:{extra}" if extra else lp
+
+
+def leanchecker_olean(host: Path, module: str, lp: str, fresh: bool, cwd: Path) -> tuple[int, str, float]:
+    """One leanchecker call on one module's .olean: (exit code, output, seconds)."""
+    if not re.fullmatch(r"[A-Za-z_][\w.']*", module):
+        raise GateError(f"refusing to run leanchecker without one valid module name (got {module!r})")
+    lc = tool(host, "leanchecker")
+    env = {"PATH": f"{Path(lc).parent}:/usr/bin:/bin", "LEAN_PATH": lp, "HOME": str(Path.home()),
+           "LANG": "C.UTF-8"}
+    # the memory cap wraps the cleaned environment (systemd-run needs the session's bus; leanchecker gets
+    # only PATH, LEAN_PATH, HOME and LANG)
+    cmd = ["env", "-i", *[f"{k}={v}" for k, v in env.items()], lc, *(["--fresh"] if fresh else []), module]
+    if shutil.which("systemd-run"):
+        cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_DEFAULT
+        cmd = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={cap}", *cmd]
+    t0 = time.monotonic()
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=OLEAN_TIMEOUT)
+    except subprocess.TimeoutExpired as e:
+        raise GateError(f"leanchecker {module}: timeout after {OLEAN_TIMEOUT}s") from e
+    return r.returncode, r.stdout + r.stderr, time.monotonic() - t0
+
+
+def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, fresh: bool, rep: Report,
+                workdir: Path) -> None:
+    """Path B: replay `modules` from their .olean files; a rejection names the declaration."""
+    lp = lean_path(host, extra)
+    if fresh:
+        # one root importing every module of the unit, compiled here; --fresh replays its whole closure once
+        rd = workdir / "olean_root"
+        rd.mkdir(exist_ok=True)
+        compile_module(host, "".join(f"import {m}\n" for m in modules), "G3OleanRoot", rd, extra)
+        jobs = ["G3OleanRoot"]
+        lp = f"{lp}:{rd}"
+    else:
+        jobs = list(modules)
+    t0 = time.monotonic()
+    def one(m: str) -> tuple[str, int, str, float]:
+        return (m, *leanchecker_olean(host, m, lp, fresh, workdir))
+
+    with ThreadPoolExecutor(max_workers=1 if fresh else OLEAN_JOBS) as pool:
+        results = list(pool.map(one, jobs))
+    mode = "--fresh, whole closure" if fresh else f"default mode, {len(jobs)} module(s), imports trusted"
+    bad = [(m, rc, out) for m, rc, out, _ in results if rc != 0]
+    for m, rc, out in bad:
+        rep.fail(f"{label}: leanchecker (olean) rejects {m} (rc {rc}, {mode}): {out.strip()[-400:]}")
+    slow = max(results, key=lambda x: x[3]) if results else ("none", 0, "", 0.0)
+    if not bad:
+        rep.note(f"{label}: leanchecker (olean, {mode}) accepts; {time.monotonic() - t0:.1f} s, "
+                 f"slowest {slow[0]} {slow[3]:.1f} s")
 
 
 def _env_with(extra_path: Path | None) -> str:
@@ -230,10 +301,13 @@ def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) 
     return [members for _, members in batches]
 
 
-def compile_module(host: Path, src_text: str, mod: str, td: Path) -> None:
+def compile_module(host: Path, src_text: str, mod: str, td: Path, extra: Path | None = None) -> None:
     f = td / f"{mod}.lean"
     f.write_text(src_text, encoding="utf-8")
-    r = run(["lake", "env", "lean", f"--root={td}", str(f), "-o", str(td / f"{mod}.olean")], host, 7200)
+    cmd = ["lake", "env", "lean", f"--root={td}", str(f), "-o", str(td / f"{mod}.olean")]
+    if extra is not None:
+        cmd = ["lake", "env", "sh", "-c", f'{_env_with(extra)}lean --root="{td}" "{f}" -o "{td / f"{mod}.olean"}"']
+    r = run(cmd, host, 7200)
     if r.returncode != 0:
         raise GateError(f"compile of {mod} failed: {(r.stdout + r.stderr)[-1500:]}")
 
@@ -242,12 +316,18 @@ def gate() -> int:
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
-    t = load_target(ap.parse_args().target)
+    ap.add_argument("--release", action="store_true",
+                    help="a release run: path B replays with leanchecker --fresh (the whole closure)")
+    a = ap.parse_args()
+    t = load_target(a.target)
     cfg = t.cfg.get("replay")
     if cfg is None:
         raise GateError("target has no [replay] section")
     tamper = cfg.get("tamper")
+    # olean_mode: test hook (fixtures only), "fresh" forces the release mode of path B
+    fresh = a.release or cfg.get("olean_mode") == "fresh"
     rep = Report("G3")
+    rep.note("path B (leanchecker on .olean): " + ("--fresh, release mode" if fresh else "default mode"))
     lean = t.lean()
     host = t.root / lean["project"] if lean.get("mode", "project") == "project" else CUSTODES / "lean"
     units = 0
@@ -274,6 +354,7 @@ def gate() -> int:
             check_export(f"library ({len(mods)} modules)", exp, roots, rep, td, tamper, host,
                          time.monotonic() - t0)
             exp.unlink()
+            check_olean(f"library ({len(mods)} modules)", host, mods, None, fresh, rep, td)
             units += 1
 
         # standalone files: each compiled as its own module, then exported together (one import of
@@ -303,6 +384,7 @@ def gate() -> int:
                 check_export(label, exp, roots, rep, bd, tamper, host, compile_s + time.monotonic() - t0)
                 compile_s = 0.0   # the shared compile is charged to the first batch
                 exp.unlink()
+                check_olean(label, host, [m for m, _ in batch], fd, fresh, rep, bd)
                 units += 1
 
         if cfg.get("certs"):
@@ -323,6 +405,7 @@ def gate() -> int:
                 check_export(f"cert {p.name}", exp, roots, rep, ud, tamper, CUSTODES / "lean",
                              time.monotonic() - t0)
                 exp.unlink()
+                check_olean(f"cert {p.name}", CUSTODES / "lean", [mod], ud, fresh, rep, ud)
                 units += 1
 
     if units == 0:

@@ -11,6 +11,7 @@ class Step:            # one [[step]] of steps.toml, all keys as typed fields
     run_first: bool    # default False; G0 has it: executed before all other selected steps
     exclusive: bool    # default False; runs alone after all other steps (except g8), one at a time
     timeout_s: int | None   # default None: the run's timeout_s; else this step's own limit
+    release_arg: bool  # default False; a release run appends --release (G3: leanchecker --fresh)
 # Display order (GUI, --list, reports) is the order of steps.toml, where gates are G0..G8 in number order.
 # Execution order: run_first steps first (to completion), then the rest in file order, up to `jobs` at once,
 # then each exclusive step alone (selftest_advanced: it brings 24 threads of its own), then g8.

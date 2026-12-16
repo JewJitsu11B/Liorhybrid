@@ -239,6 +239,22 @@ def test_no_strict_is_passed_to_strict_steps_and_reported(tmp_path: Path) -> Non
     assert "weaker than the release standard" in (root / "rep" / "report.md").read_text(encoding="utf-8")
 
 
+def test_release_arg_is_appended_only_in_release_runs(tmp_path: Path) -> None:
+    """G3 declares release_arg = true: a release run gives it --release (leanchecker --fresh), no other run does."""
+    echo = "import sys; print('ARGS', sys.argv[1:])"
+    body = "".join(step(f"g{i}", echo, extra="release_arg = true" if i == 3 else "") for i in range(9))
+    root = checkout(tmp_path, body)
+    assert go(root) == 3                         # g8 has no certificate to check: SKIP
+    assert "--release" not in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
+    go(root, "--release")
+    assert "ARGS ['--release']" in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
+    assert "--release" not in (root / "rep" / "logs" / "g2.log").read_text(encoding="utf-8")
+    (tmp_path / "b").mkdir()
+    bad = checkout(tmp_path / "b", step("x", "pass", extra='release_arg = "yes"'))
+    with pytest.raises(runner.ConfigError, match="release_arg"):
+        runner.load_registry(bad)
+
+
 def test_config_round_trip_keeps_other_tables(tmp_path: Path) -> None:
     root = checkout(tmp_path, step("a", "pass") + step("b", "pass"))
     cfg_path = root / "custodiet.toml"

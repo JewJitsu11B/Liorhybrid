@@ -78,13 +78,15 @@ builds = ["lean"]
 id = "g3"
 group = "Proof checks"
 title = "G3: independent kernel replay"
-description = "Exports the proofs and replays them in independent kernels (nanoda, leanchecker)."
+description = "Exports the proofs and replays them in independent kernels (nanoda, leanchecker), and replays the compiled .olean files with leanchecker, no exporter in between (--fresh, the whole closure, in release runs)."
 command = ["{python}", "gates/g3_replay.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 2600
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
 builds = ["lean"]
+# a release run appends --release: path B replays with leanchecker --fresh (decision 6)
+release_arg = true
 
 [[step]]
 id = "g4"
