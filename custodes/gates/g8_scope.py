@@ -10,7 +10,7 @@ Checks (TOOLS_AND_RUNNER_PLAN.md section 2b):
  0. structure, and the registry: scope_declared, interpreter and pin equal steps.toml's;
  1. scope_actual equals scope_declared: no file or family missing, none extra; coverage complete;
  2. out-of-scope rules: Beartype never in the shipped package; Mutmut never on the randomized scripts;
-    Sage and CrossHair never in the 3.14t process; Z3 only on unique_solve, posdef, farkas;
+    Sage and CrossHair never in the 3.14t process; Z3 only on unique_solve, posdef, farkas, lp;
     jaxtyping and Pint only on their allowed files;
  3. version equals pin; the interpreter is 3.14t with the GIL off, or the tool's declared separate one;
  4. every file hash matches the current tree (a certificate from an older checkout is stale);
@@ -38,7 +38,7 @@ from custodes_cert import overrides as ov, toolcert  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 
 SINGULAR = {"families": "family", "items": "item"}
-Z3_FAMILIES = {"unique_solve", "posdef", "farkas"}
+Z3_FAMILIES = {"unique_solve", "posdef", "farkas", "lp"}
 MUTMUT_ALLOWED = ("python/custodes_cert/**", "gates/**")
 RANDOMIZED = ("python/check_*.py",)
 ALLOW_ONLY = {  # tool -> the only files it may run on

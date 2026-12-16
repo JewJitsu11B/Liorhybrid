@@ -1,0 +1,8 @@
+# provenance for farkas_two_rows.json (not part of the hashed certificate)
+spec_id = "Q.lp_infeasible"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "no x >= 0 has x1 - x2 <= -2 and -x1 + x2 <= 1 (adding them gives 0 <= -1)"
+scope = "impossibility of the constraint set; no objective is involved"
+expected = "ACCEPT"

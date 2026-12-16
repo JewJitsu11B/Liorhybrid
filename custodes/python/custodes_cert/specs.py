@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from fractions import Fraction as F
 from typing import Generic, TypedDict, TypeGuard, TypeVar
 
-from . import exact, schema
+from . import exact, lp, schema
 from .schema import GI, Cert, QMat, SchemaError, dec_mat, is_list, dec_q, dec_qi, dec_vec, enc_q, enc_qi
 
 T = TypeVar("T")
@@ -637,8 +637,142 @@ class QSingular(TypedSpec[QSingularD]):
         return {"A": e(A), "x": [enc_q(v) for v in x]}
 
 
+# ---------- F1: linear programming (maximize c.x subject to A x <= b, x >= 0) ----------
+LP = "Custodes.LP."
+_FEAS = LP + "Feasible (" + LP + "rm A) (" + LP + "rv b) x'"
+
+
+def _lp_core(data: Data, with_c: bool) -> tuple[QMat, list[F], list[F], int, int]:
+    """A (m x n, m, n >= 1), b (m) and, when asked, c (n)."""
+    A = dec_mat(data.get("A"), dec_q)
+    m = len(A)
+    n = len(A[0]) if A else 0
+    if m == 0 or n == 0:
+        raise SchemaError("A must have at least one row and one column")
+    b = dec_vec(data.get("b"), dec_q, m)
+    c = dec_vec(data.get("c"), dec_q, n) if with_c else []
+    return A, b, c, m, n
+
+
+def _lp_defs(A: QMat, m: int, n: int, vecs: Sequence[tuple[str, int, list[F]]]) -> list[str]:
+    out = [f"def A : {mtype(m, n, 'ℚ')} := {lmat(A, lq, n)}"]
+    out += [f"def {k} : Fin {ln} → ℚ := {lvec(v, lq)}" for k, ln, v in vecs]
+    return out
+
+
+def _lp_solved(A: QMat, b: list[F], c: list[F], want: str) -> lp.Result:
+    res = lp.solve(A, b, c)
+    if res[0] != want:
+        raise SchemaError(f"the program is {res[0]}, not {want}")
+    return res
+
+
+class QLpOptimalD(TypedDict):
+    A: QMat
+    b: list[F]
+    c: list[F]
+    x: list[F]
+    y: list[F]
+    v: F
+    m: int
+    n: int
+
+
+class QLpOptimal(TypedSpec[QLpOptimalD]):
+    """v is the maximum of c.x over real x >= 0 with A x <= b: x attains it, the dual y bounds it."""
+    spec_id, field = "Q.lp_optimal", "Q"
+    check = LP + "checkOptimal A b c x y v"
+    sound = LP + "optimal_sound"
+    statement = (f"(∃ x' : Fin {{n}} → ℝ, {_FEAS} ∧ {LP}rv c ⬝ᵥ x' = (v : ℝ)) ∧ "
+                 f"∀ x' : Fin {{n}} → ℝ, {_FEAS} → {LP}rv c ⬝ᵥ x' ≤ (v : ℝ)")
+
+    def decode(self, data: Data) -> QLpOptimalD:
+        A, b, c, m, n = _lp_core(data, True)
+        return {"A": A, "b": b, "c": c, "x": dec_vec(data.get("x"), dec_q, n),
+                "y": dec_vec(data.get("y"), dec_q, m), "v": dec_q(data.get("v")), "m": m, "n": n}
+
+    def lean_defs(self, d: QLpOptimalD) -> list[str]:
+        m, n = d["m"], d["n"]
+        return _lp_defs(d["A"], m, n, [("b", m, d["b"]), ("c", n, d["c"]), ("x", n, d["x"]), ("y", m, d["y"])]) + \
+            [f"def v : ℚ := {lq(d['v'])}"]
+
+    @staticmethod
+    def produce(A: QMat, b: list[F], c: list[F]) -> Produced:
+        res = _lp_solved(A, b, c, "optimal")
+        assert res[0] == "optimal"
+        _, x, y, v = res
+        return {"A": _enc_mat(A), "b": [enc_q(t) for t in b], "c": [enc_q(t) for t in c],
+                "x": [enc_q(t) for t in x], "y": [enc_q(t) for t in y], "v": enc_q(v)}
+
+
+class QLpInfeasibleD(TypedDict):
+    A: QMat
+    b: list[F]
+    y: list[F]
+    m: int
+    n: int
+
+
+class QLpInfeasible(TypedSpec[QLpInfeasibleD]):
+    """No real x >= 0 satisfies A x <= b; y is the Farkas witness. An impossibility certificate."""
+    spec_id, field = "Q.lp_infeasible", "Q"
+    check = LP + "checkInfeasible A b y"
+    sound = LP + "infeasible_sound"
+    statement = f"¬ ∃ x' : Fin {{n}} → ℝ, {_FEAS}"
+
+    def decode(self, data: Data) -> QLpInfeasibleD:
+        A, b, _, m, n = _lp_core(data, False)
+        return {"A": A, "b": b, "y": dec_vec(data.get("y"), dec_q, m), "m": m, "n": n}
+
+    def lean_defs(self, d: QLpInfeasibleD) -> list[str]:
+        m, n = d["m"], d["n"]
+        return _lp_defs(d["A"], m, n, [("b", m, d["b"]), ("y", m, d["y"])])
+
+    @staticmethod
+    def produce(A: QMat, b: list[F]) -> Produced:
+        res = _lp_solved(A, b, [F(0)] * len(A[0]), "infeasible")
+        assert res[0] == "infeasible"
+        return {"A": _enc_mat(A), "b": [enc_q(t) for t in b], "y": [enc_q(t) for t in res[1]]}
+
+
+class QLpUnboundedD(TypedDict):
+    A: QMat
+    b: list[F]
+    c: list[F]
+    x: list[F]
+    r: list[F]
+    m: int
+    n: int
+
+
+class QLpUnbounded(TypedSpec[QLpUnboundedD]):
+    """c.x exceeds every real bound on {x >= 0 : A x <= b}: a feasible x and an improving ray r."""
+    spec_id, field = "Q.lp_unbounded", "Q"
+    check = LP + "checkUnbounded A b c x r"
+    sound = LP + "unbounded_sound"
+    statement = f"∀ M : ℝ, ∃ x' : Fin {{n}} → ℝ, {_FEAS} ∧ M < {LP}rv c ⬝ᵥ x'"
+
+    def decode(self, data: Data) -> QLpUnboundedD:
+        A, b, c, m, n = _lp_core(data, True)
+        return {"A": A, "b": b, "c": c, "x": dec_vec(data.get("x"), dec_q, n),
+                "r": dec_vec(data.get("r"), dec_q, n), "m": m, "n": n}
+
+    def lean_defs(self, d: QLpUnboundedD) -> list[str]:
+        m, n = d["m"], d["n"]
+        return _lp_defs(d["A"], m, n, [("b", m, d["b"]), ("c", n, d["c"]), ("x", n, d["x"]), ("r", n, d["r"])])
+
+    @staticmethod
+    def produce(A: QMat, b: list[F], c: list[F]) -> Produced:
+        res = _lp_solved(A, b, c, "unbounded")
+        assert res[0] == "unbounded"
+        _, x, r = res
+        return {"A": _enc_mat(A), "b": [enc_q(t) for t in b], "c": [enc_q(t) for t in c],
+                "x": [enc_q(t) for t in x], "r": [enc_q(t) for t in r]}
+
+
 SPECS: dict[str, Spec] = {s.spec_id: s for s in (QUniqueSolve(), QInverse(), QDet(), QPosDef(), QNullity(),
-                                 QIUnitary(), QIPosDef(), QISpin(), FinMonoid(), QSingular())}
+                                 QIUnitary(), QIPosDef(), QISpin(), FinMonoid(), QSingular(),
+                                 QLpOptimal(), QLpInfeasible(), QLpUnbounded())}
 
 
 def get(spec_id: str) -> Spec:
@@ -652,7 +786,8 @@ PRODUCERS: dict[str, Callable[..., Produced]] = {
     "Q.unique_solve": QUniqueSolve.produce, "Q.inverse": QInverse.produce, "Q.det": QDet.produce,
     "Q.posdef": QPosDef.produce, "Q.nullity": QNullity.produce, "QI.unitary": QIUnitary.produce,
     "QI.posdef": QIPosDef.produce, "QI.spin": QISpin.produce, "Fin.monoid": FinMonoid.produce,
-    "Q.singular": QSingular.produce}
+    "Q.singular": QSingular.produce, "Q.lp_optimal": QLpOptimal.produce,
+    "Q.lp_infeasible": QLpInfeasible.produce, "Q.lp_unbounded": QLpUnbounded.produce}
 
 
 def produce(spec_id: str, *args: object) -> Cert:

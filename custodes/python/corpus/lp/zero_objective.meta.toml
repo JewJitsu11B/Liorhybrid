@@ -1,0 +1,9 @@
+# provenance for zero_objective.json (not part of the hashed certificate)
+spec_id = "Q.lp_optimal"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "a feasible program with objective 0 has optimum 0"
+scope = "boundary case: every feasible point is optimal"
+expected = "ACCEPT"
+expected_value = "0"

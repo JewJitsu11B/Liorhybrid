@@ -1,5 +1,5 @@
 {
- "_about": "Baseline of every python/check_*.py, recorded by worker U1 on 2026-12-15 at git HEAD b4ab181adeeeb7891beb09049e453a0a2840bc2d before any __main__ guard was added. Each script was run as gates/g6_python.py runs it: interpreter ~/.venvs/custodes/bin/python, cwd = a fresh copy of python/, env CUSTODES_TARGET_ROOT = repo root. 'summary' is the last line G6's SUMMARIES regexes recognise; the sha256 values are of the raw stdout and stderr bytes. Recorded twice; both runs identical. Updated 2026-12-15 by the integrator for check_generated.py only: PASS=2483 -> 2598, because the property test now rejects the impossible (n=1, nonsingular_pivot) inputs explicitly (assume) instead of letting each one exhaust Hypothesis's random buffer, which changes which 300 examples are drawn.",
+ "_about": "Baseline of every python/check_*.py, recorded by worker U1 on 2026-12-15 at git HEAD b4ab181adeeeb7891beb09049e453a0a2840bc2d before any __main__ guard was added. Each script was run as gates/g6_python.py runs it: interpreter ~/.venvs/custodes/bin/python, cwd = a fresh copy of python/, env CUSTODES_TARGET_ROOT = repo root. 'summary' is the last line G6's SUMMARIES regexes recognise; the sha256 values are of the raw stdout and stderr bytes. Recorded twice; both runs identical. Updated 2026-12-15 by the integrator for check_generated.py only: PASS=2483 -> 2598, because the property test now rejects the impossible (n=1, nonsingular_pivot) inputs explicitly (assume) instead of letting each one exhaust Hypothesis's random buffer, which changes which 300 examples are drawn. Added 2026-12-15 for v0.1.6: check_lp.py (the F1 linear-programming re-check), recorded the same way, twice, identical.",
  "scripts": {
   "check_algebra.py": {
    "returncode": 0,
@@ -80,6 +80,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 212,
    "wall_s": 0.92
+  },
+  "check_lp.py": {
+   "returncode": 0,
+   "summary": "PASS=32 FAIL=0",
+   "stdout_sha256": "3b86cc7417a2f7e386cb8d5f9af26b935551e0ecf9182e9a5a8256ce1cf5f501",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.59
   },
   "check_marginal.py": {
    "returncode": 0,

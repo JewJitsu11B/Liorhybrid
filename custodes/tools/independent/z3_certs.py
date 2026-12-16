@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Z3: a third, independent decision procedure for three claim families.
+"""Z3: a third, independent decision procedure for four claim families.
 
 What it decides (the CLAIM, never the witness):
 
@@ -19,6 +19,12 @@ What it decides (the CLAIM, never the witness):
   never read. The checkGlobal system there is decided too (sat = it glues). The 200 seeded trials of
   python/check_marginal.py (whose feasibility verdicts rest on floating-point LP alone) are
   regenerated from that script's recipe and decided exactly.
+
+* Q.lp_optimal / Q.lp_infeasible / Q.lp_unbounded (A, b, c, v): maximize c.x over A x <= b, x >= 0.
+  Optimal: some feasible x has c.x = v (sat) and none has c.x > v (unsat), both QF_LRA. Infeasible: the
+  constraint set alone is unsat. Unbounded: the claim with its quantifiers, "for all M some feasible x
+  has c.x > M"; Z3 gets the negation (exists M bounding c.x on the whole feasible set) and decides it
+  by quantifier elimination in linear real arithmetic. The witnesses (x, y, r) are never read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -88,6 +94,7 @@ class Z3Arith(Protocol):
     def __neg__(self) -> Z3Arith: ...
     def __le__(self, other: Z3Arith | int, /) -> Z3Bool: ...
     def __ge__(self, other: Z3Arith | int, /) -> Z3Bool: ...
+    def __gt__(self, other: Z3Arith | int, /) -> Z3Bool: ...
 
 
 class Z3Value(Protocol):
@@ -124,6 +131,9 @@ class Z3Module(Protocol):
     def Or(self, *fs: Z3Bool) -> Z3Bool: ...
     def Not(self, f: Z3Bool) -> Z3Bool: ...
     def SolverFor(self, logic: str, ctx: Z3Context | None = None) -> Z3Solver: ...
+    def Solver(self, ctx: Z3Context | None = None) -> Z3Solver: ...
+    def ForAll(self, vs: list[Z3Arith], body: Z3Bool) -> Z3Bool: ...
+    def Implies(self, a: Z3Bool, b: Z3Bool) -> Z3Bool: ...
     def is_rational_value(self, v: Z3Value) -> bool: ...
     def is_true(self, v: Z3Value) -> bool: ...
 
@@ -148,9 +158,11 @@ ROOT = Path(__file__).resolve().parents[2]
 FIX = Path(__file__).resolve().parent / "fixtures" / "z3"
 MARGINAL_LEAN = ROOT / "lean" / "Custodes" / "Algebra" / "Marginal.lean"
 CHECK_MARGINAL = ROOT / "python" / "check_marginal.py"
-CERT_DIRS = [ROOT / "python" / "examples", ROOT / "python" / "custodes_cert" / "selftest_certs"]
-FAMILY_OF = {"Q.unique_solve": "unique_solve", "Q.posdef": "posdef", "QI.posdef": "posdef"}
-FAMILIES = ("unique_solve", "posdef", "farkas")
+CERT_DIRS = [ROOT / "python" / "examples", ROOT / "python" / "custodes_cert" / "selftest_certs",
+             ROOT / "python" / "corpus" / "lp"]
+FAMILY_OF = {"Q.unique_solve": "unique_solve", "Q.posdef": "posdef", "QI.posdef": "posdef",
+             "Q.lp_optimal": "lp", "Q.lp_infeasible": "lp", "Q.lp_unbounded": "lp"}
+FAMILIES = ("unique_solve", "posdef", "farkas", "lp")
 TIMEOUT_MS = 120_000
 MAX_THREADS = 3
 
@@ -295,6 +307,83 @@ def decide_unique_solve(data: object, ctx: Z3Context) -> tuple[bool, str]:
     if z3.is_true(mdl.eval(x_fails, model_completion=True)):
         return False, "sat: the stated x does not satisfy A x = b"
     return False, "sat: a second solution y != x exists, y = [" + ", ".join(mval(mdl, v) for v in y) + "]"
+
+
+def _lp_input(data: object, with_c: bool) -> tuple[list[list[Fraction]], list[Fraction], list[Fraction]]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    A = qmat(obj.get("A"))
+    m = len(A)
+    n = len(A[0]) if m else 0
+    if m == 0 or n == 0 or any(len(r) != n for r in A):
+        raise Refused("malformed_matrix: A")
+    bs = as_list(obj.get("b"))
+    if bs is None or len(bs) != m:
+        raise Refused("malformed_vector: b has the wrong length")
+    c: list[Fraction] = []
+    if with_c:
+        cs = as_list(obj.get("c"))
+        if cs is None or len(cs) != n:
+            raise Refused("malformed_vector: c has the wrong length")
+        c = [q(v) for v in cs]
+    return A, [q(v) for v in bs], c
+
+
+def _lp_terms(A: list[list[Fraction]], b: list[Fraction], c: list[Fraction], ctx: Z3Context,
+              tag: str) -> tuple[list[Z3Arith], Z3Bool, Z3Arith]:
+    """Fresh variables x, the constraint set {A x <= b, x >= 0}, and the objective c.x."""
+    n = len(A[0])
+    x = [z3.Real(f"{tag}{j}", ctx) for j in range(n)]
+    feas = zand([zsum([rv(A[i][j], ctx) * x[j] for j in range(n)], ctx) <= rv(b[i], ctx) for i in range(len(A))]
+                + [x[j] >= 0 for j in range(n)], ctx)
+    obj = zsum([rv(c[j], ctx) * x[j] for j in range(n)], ctx) if c else rv(Fraction(0), ctx)
+    return x, feas, obj
+
+
+def decide_lp_optimal(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """max {c.x : A x <= b, x >= 0} = v, as two QF_LRA queries: some feasible x has c.x = v (sat),
+    and no feasible x has c.x > v (unsat). The witnesses x and y are never read."""
+    A, b, c = _lp_input(data, True)
+    obj_d = as_dict(data)
+    assert obj_d is not None
+    v = q(obj_d.get("v"))
+    _, feas, obj = _lp_terms(A, b, c, ctx, "x")
+    s = z3.SolverFor("QF_LRA", ctx=ctx)
+    s.add(feas, zeq(obj, rv(v, ctx)))
+    if check(s) != z3.sat:
+        return False, f"unsat: no feasible x attains c.x = {v}"
+    s2 = z3.SolverFor("QF_LRA", ctx=ctx)
+    s2.add(feas, obj > rv(v, ctx))
+    if check(s2) == z3.unsat:
+        return True, f"sat then unsat: {v} is attained and nothing feasible exceeds it ({len(A)}x{len(A[0])})"
+    return False, f"sat: a feasible x has c.x > {v}, so {v} is not the maximum"
+
+
+def decide_lp_infeasible(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """{x >= 0 : A x <= b} is empty: unsat. The Farkas vector y is never read."""
+    A, b, _ = _lp_input(data, False)
+    _, feas, _ = _lp_terms(A, b, [], ctx, "x")
+    s = z3.SolverFor("QF_LRA", ctx=ctx)
+    s.add(feas)
+    if check(s) == z3.unsat:
+        return True, f"unsat: no x >= 0 satisfies A x <= b ({len(A)}x{len(A[0])})"
+    return False, "sat: a feasible point exists"
+
+
+def decide_lp_unbounded(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """The claim as stated, quantifiers included: for every M some feasible x has c.x > M. Z3 gets the
+    negation, exists M such that every feasible x has c.x <= M, in linear real arithmetic with
+    quantifiers (decided by quantifier elimination). unsat = claim holds. x and r are never read."""
+    A, b, c = _lp_input(data, True)
+    x, feas, obj = _lp_terms(A, b, c, ctx, "x")
+    M = z3.Real("M", ctx)
+    s = z3.Solver(ctx=ctx)
+    s.add(z3.ForAll(x, z3.Implies(feas, obj <= M)))
+    r = check(s)
+    if r == z3.unsat:
+        return True, f"unsat: no bound M holds over the feasible set ({len(A)}x{len(A[0])})"
+    return False, "sat: some M bounds c.x on every feasible point (or the program is infeasible)"
 
 
 def leading_minors_positive(S: list[list[Fraction]]) -> bool:
@@ -510,7 +599,8 @@ def cert_item(path: Path, iid: str, kind: str, expect: str = "confirm", why: str
         fam = FAMILY_OF[spec]
         data = c.get("data")
         fn = {"Q.unique_solve": decide_unique_solve, "Q.posdef": decide_posdef_q,
-              "QI.posdef": decide_posdef_qi}[spec]
+              "QI.posdef": decide_posdef_qi, "Q.lp_optimal": decide_lp_optimal,
+              "Q.lp_infeasible": decide_lp_infeasible, "Q.lp_unbounded": decide_lp_unbounded}[spec]
         # decoded inside the worker; a malformed value raises Refused there and is reported as such
         fn_checked: Callable[[Z3Context], tuple[bool, str]] = functools.partial(fn, data)
         return Item(iid, fam, kind, fn_checked, expect, why)

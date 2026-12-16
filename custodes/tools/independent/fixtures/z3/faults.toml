@@ -135,3 +135,38 @@ repo_path = true
 file = "gates/fixtures/g5/fail_unknown_spec/certs/un.json"
 expect = "refuse"
 why = "G5 fixture: spec_id Q.magic is out of scope"
+
+[[fault]]
+id = "z3_lp_value_too_low"
+kind = "cert"
+file = "lp_opt_value_too_low.json"
+expect = "disagree"
+why = "max x1 + x2 on x1 + 2 x2 <= 4, 3 x1 + x2 <= 6 is 14/5; claimed 2, which a feasible point exceeds"
+
+[[fault]]
+id = "z3_lp_value_too_high"
+kind = "cert"
+file = "lp_opt_value_too_high.json"
+expect = "disagree"
+why = "the same program claimed to have optimum 3 > 14/5: no feasible point attains it (witnesses left genuine)"
+
+[[fault]]
+id = "z3_lp_infeasible_but_feasible"
+kind = "cert"
+file = "lp_infeasible_but_feasible.json"
+expect = "disagree"
+why = "x <= 1, x >= 0 claimed infeasible; x = 0 is feasible"
+
+[[fault]]
+id = "z3_lp_unbounded_but_bounded"
+kind = "cert"
+file = "lp_unbounded_but_bounded.json"
+expect = "disagree"
+why = "x1 + x2 claimed unbounded on a bounded polygon (its maximum is 14/5)"
+
+[[fault]]
+id = "z3_lp_unbounded_but_infeasible"
+kind = "cert"
+file = "lp_unbounded_but_infeasible.json"
+expect = "disagree"
+why = "claimed unbounded on an empty feasible set: the bound holds vacuously, so the claim is false"

@@ -1,0 +1,9 @@
+# provenance for beale_cycling.json (not part of the hashed certificate)
+spec_id = "Q.lp_optimal"
+source = "E. M. L. Beale, Cycling in the dual simplex algorithm, Naval Research Logistics Quarterly 2 (1955), 269-275"
+citation_status = "inherited"
+assumptions = "none beyond the program as stated"
+claim = "Beale's degenerate program, on which the simplex method cycles without an anti-cycling rule, has optimum 1/20"
+scope = "the optimal value; the certificate does not depend on the pivot rule that found it"
+expected = "ACCEPT"
+expected_value = "1/20"

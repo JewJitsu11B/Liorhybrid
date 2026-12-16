@@ -8,7 +8,7 @@ Run it right after installing (pip cannot run code during the install itself):
 What it does, and reports in plain English (custodiet-selftest-report.md, bottom line first):
 
 1. Install checks: the `custodiet` command runs, the `custodes` alias exists, the Python package imports.
-2. A side: the 11 known-correct example certificates shipped inside this package.
+2. A side: the 14 known-correct example certificates shipped inside this package.
    B side: about 750 corrupted copies of them in seven families (integrity, numeric, type, encoding, shape,
    schema, semantic). Every B except the naive tamper has its sha256 recomputed, so the fingerprint cannot
    be what catches it.
@@ -113,6 +113,7 @@ def _is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(v, dict)
 
 CERTS = Path(__file__).resolve().parent / "selftest_certs"
+N_BUNDLED = 14   # 11 linear-algebra and monoid certificates, and one of each linear-programming kind (v0.1.6)
 LAYERS = ("validate", "recheck", "check")
 FAMS = ["integrity", "numeric", "type", "encoding", "shape", "schema", "semantic"]
 FAM_DESC = {
@@ -188,6 +189,10 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
         # certificate with a different row order. That is a change of claim (semantic), not of form.
         if fam in ("shape", "schema") and (label.startswith("swaps") or "'swaps'" in label):
             fam = "semantic"
+        # Q.lp_infeasible has no vector of length n (only y, of length m), so dropping a column of A leaves a
+        # well-formed certificate for a different program: a change of claim, not of form.
+        if fam == "shape" and cert["spec_id"] == "Q.lp_infeasible" and label == "A: drop last column":
+            fam = "semantic"
         if _canonical(c) != _canonical(cert):
             out.append((fam, label, c))
 
@@ -260,7 +265,9 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
     mk("schema", "missing 'sha256' key", lambda c: c.pop("sha256"), rehashed=False)
     other = {"Q.det": "Q.singular", "Q.singular": "Q.det", "Q.inverse": "Q.unique_solve", "Q.unique_solve": "Q.inverse",
              "Q.posdef": "Q.det", "QI.posdef": "QI.unitary", "QI.unitary": "QI.posdef", "Q.nullity": "Q.singular",
-             "QI.spin": "QI.unitary", "Fin.monoid": "Q.det"}.get(cert["spec_id"])
+             "QI.spin": "QI.unitary", "Fin.monoid": "Q.det",
+             "Q.lp_optimal": "Q.lp_unbounded", "Q.lp_unbounded": "Q.lp_optimal",
+             "Q.lp_infeasible": "Q.singular"}.get(cert["spec_id"])
     if other:
         mk("semantic", f"spec_id relabelled to {other}", lambda c: c.__setitem__("spec_id", other))
     mats = [k for k in keys if isinstance(data[k], list) and data[k] and isinstance(data[k][0], list)]
@@ -277,6 +284,27 @@ _STILL_TRUE_ALL: list[tuple[str, str, str | None]] = [
     ("singular", "A: two rows swapped", "a row swap keeps A singular and x in its kernel"),
     ("unitary", "A: two rows swapped", "a row permutation of a unitary matrix is unitary"),
     ("posdef", "A: two rows swapped", None),  # placeholder, never matches a true claim (kept out below)
+    # Linear-programming witnesses are robust: a small change to the program often leaves the same witness
+    # valid, so the corrupted certificate states a different claim that is also true. Each entry below was
+    # accepted by the Lean kernel (whose soundness theorem then proves it) and re-decided TRUE by
+    # python/check_lp.py and by Z3 (tools/independent/z3_certs.py --cert), 2026-12-15.
+    # lp_infeasible: A = [[1,-1],[-1,1]], b = (-2,1), y = (1/2,1/2): y^T A = 0, b.y = -1/2.
+    ("lp_infeasible", "A first entry +1", "y^T A = (1/2, 0) >= 0 and b.y = -1/2 < 0: y still refutes the system"),
+    ("lp_infeasible", "A last entry +1", "y^T A = (0, 1/2) >= 0 and b.y = -1/2 < 0: y still refutes the system"),
+    ("lp_infeasible", "A: drop last column", "x <= -2 and -x <= 1 has no x >= 0, refuted by the same y"),
+    ("lp_infeasible", "A: two rows swapped", "y has equal entries, so y^T A = 0 still and b.y = -1/2: still infeasible"),
+    # lp_unbounded: A = [[1,-1],[1,-2]], b = (1,0), c = (1,1), x = (2,1), r = (1,1): A r = (0,-1), c.r = 2.
+    ("lp_unbounded", "A sign flip of a nonzero entry", "A r = (-2,-1) <= 0, x still feasible, c.r = 2 > 0: still unbounded"),
+    ("lp_unbounded", "A nonzero entry halved", "A r = (-1/2,-1) <= 0, x still feasible, c.r = 2 > 0: still unbounded"),
+    ("lp_unbounded", "b first entry +1", "raising b only enlarges the feasible set: x stays feasible, r stays a ray"),
+    ("lp_unbounded", "b last entry +1", "raising b only enlarges the feasible set: x stays feasible, r stays a ray"),
+    ("lp_unbounded", "c first entry +1", "c.r = 3 > 0 with x and r unchanged: still unbounded"),
+    ("lp_unbounded", "c last entry +1", "c.r = 3 > 0 with x and r unchanged: still unbounded"),
+    ("lp_unbounded", "c nonzero entry halved", "c.r = 3/2 > 0 with x and r unchanged: still unbounded"),
+    ("lp_unbounded", "x last entry +1", "x = (2,2) is also feasible (A x = (0,-2) <= b): any feasible start works"),
+    ("lp_unbounded", "x nonzero entry halved", "x = (1,1) is also feasible (A x = (0,-1) <= b): any feasible start works"),
+    ("lp_unbounded", "r last entry +1", "r = (1,2): A r = (-1,-3) <= 0 and c.r = 3 > 0, another improving ray"),
+    ("lp_unbounded", "r nonzero entry halved", "r = (1/2,1): A r = (-1/2,-3/2) <= 0 and c.r = 3/2 > 0, another improving ray"),
 ]
 STILL_TRUE = [t for t in _STILL_TRUE_ALL if t[2]]
 
@@ -373,7 +401,7 @@ def _env_checks(exe: str) -> list[EnvRow]:
     ps = pyenv.status()
     add("Python interpreter", True, f"{ps['version']} ({'free-threaded' if ps['free_threaded'] else 'standard'}): {ps['advice']}")
     n = len(list(CERTS.glob("*.json"))) if CERTS.is_dir() else 0
-    add("bundled known-correct certificates", n == 11, f"{n} found in {CERTS}")
+    add("bundled known-correct certificates", n == N_BUNDLED, f"{n} found in {CERTS} (expected {N_BUNDLED})")
     return rows
 
 
