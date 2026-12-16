@@ -55,8 +55,7 @@ custodiet selftest          # or: custodiet --selftest
 ```
 
 Run this right after installing (pip itself cannot run anything during an install). It is a full-system
-A/B test: it takes 28 certificates known to be correct (11 claim kinds from v0.1.5, 3 linear programs, 14
-finite games) and 1,901 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
+A/B test: it takes 28 certificates known to be correct (11 matrix and algebra certificates, 3 linear programs, 14 finite games) and 1,901 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
 wrong shapes, broken paperwork, swapped rows, swapped or transposed payoff tables), most of them
 with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
 checking layer available. About 90 seconds later (on a 12-thread machine, Lean included) it writes

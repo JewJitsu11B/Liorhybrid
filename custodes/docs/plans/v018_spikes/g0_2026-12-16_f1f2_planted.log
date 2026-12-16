@@ -1,0 +1,12 @@
+Wed Dec 16 19:47:14 UTC 2026
+NOTE  G0: G1: 14/14 fixtures behaved as expected
+NOTE  G0: G2: 12/12 fixtures behaved as expected
+NOTE  G0: G4: 17/17 fixtures behaved as expected
+NOTE  G0: G6: 11/11 fixtures behaved as expected
+NOTE  G0: G7: 9/9 fixtures behaved as expected
+NOTE  G0: G0: 6/6 fixtures behaved as expected
+NOTE  G0: G5: 13/13 fixtures behaved as expected
+NOTE  G0: G3: 8/8 fixtures behaved as expected
+NOTE  G0: G8: 25/25 fixtures behaved as expected
+GATE G0 PASS findings=0 notes=9
+rc 0
