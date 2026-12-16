@@ -32,6 +32,13 @@ jobs:
     timeout-minutes: 340
     env:
       CUSTODES_VENV: ${{ github.workspace }}/../venv-custodes
+      # The runner has 4 cores and 16 GB. setup_env.sh defaults to 12-way Lean builds (a 48 GB workstation):
+      # here that ran several ~5 GB Lean processes at once and the kernel OOM-killed Lean on
+      # Custodes/Algebra/Killing.lean (exit 137, then 143), in every run up to v0.1.5. Two at a time fits.
+      CUSTODES_THREADS: "2"
+      CUSTODES_MEMMAX: "14G"
+      CUSTODES_SKIP_PHYSCHECK: "1"   # only selftest_advanced uses Physlib; it is not run here
+      CUSTODES_SKIP_SAGE: "1"        # only sage_homology uses SageMath; it is not run here
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +72,7 @@ jobs:
           [run]
           version = 1
           steps = ["g0", "g1", "g2", "g4", "g5", "g6", "g7", "g8", "selftest", "pytest_scripts", "clippy", "z3", "arb_mediation_exact", "arb_enclosures", "mypy", "pyright"]
-          jobs = 4
+          jobs = 2   # steps run Lean (2-5 GB each); 2 at a time keeps the runner under 16 GB
           timeout_s = 3600
           report_dir = "custodiet-report"
           strict_types = true

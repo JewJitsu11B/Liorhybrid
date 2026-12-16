@@ -17,6 +17,13 @@
 # Cadabra2 itself is an Ubuntu package and needs sudo: `sudo apt-get install -y cadabra2 libgmpxx4ldbl`.
 #
 # Heavy builds run under a 40 GB memory cap with at most 12 threads (systemd-run when available).
+# Smaller machines (a hosted CI runner: 4 cores, 16 GB) override these:
+#   CUSTODES_THREADS=N      Lean/Lake/cargo parallelism (default 12). Lake runs up to N Lean processes at
+#                           once and the heaviest module (Custodes/Algebra/Killing.lean) peaks near 5 GB
+#                           however many threads it gets, so N is the memory knob: N=2 needs about 10 GB.
+#   CUSTODES_MEMMAX=SIZE    memory cap for the heavy builds (default 40G).
+#   CUSTODES_SKIP_PHYSCHECK=1  skip the Physlib build (used only by selftest_advanced).
+#   CUSTODES_SKIP_SAGE=1       skip the SageMath install (used only by sage_homology).
 # Requires /usr/bin/python3.14t (Ubuntu: the deadsnakes package python3.14-nogil).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,7 +31,9 @@ cd "$here"
 export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH"
 PY=python3.14t
 VENV=${CUSTODES_VENV:-$HOME/.venvs/custodes}
-cap() { if command -v systemd-run >/dev/null; then systemd-run --user --scope -q -p MemoryMax=40G "$@"; else "$@"; fi; }
+THREADS=${CUSTODES_THREADS:-12}
+MEMMAX=${CUSTODES_MEMMAX:-40G}
+cap() { if command -v systemd-run >/dev/null; then systemd-run --user --scope -q -p "MemoryMax=$MEMMAX" "$@"; else "$@"; fi; }
 step() { printf '\n== %s\n' "$*"; }
 
 step "Python 3.14t venv at $VENV with pinned packages"
@@ -52,17 +61,21 @@ if ! "$VENV/bin/custodiet" --help >/dev/null 2>&1 || [ "${REBUILD:-0}" = 1 ]; th
   # rust-toolchain.toml pins 1.100.1 with clippy and rustfmt; this installs exactly that (idempotent).
   rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
   "$VENV/bin/python" -m pip install -q "maturin>=1.9,<2"
-  VIRTUAL_ENV="$VENV" CARGO_BUILD_JOBS=12 "$VENV/bin/maturin" develop --release -q
+  VIRTUAL_ENV="$VENV" CARGO_BUILD_JOBS="$THREADS" "$VENV/bin/maturin" develop --release -q
 fi
 "$VENV/bin/custodiet" --help | head -1
 
 step "Lean: toolchain, Mathlib cache, Custodes library"
 command -v elan >/dev/null || { echo "needs elan: https://github.com/leanprover/elan"; exit 2; }
-(cd lean && lake exe cache get >/dev/null && cap env LEAN_NUM_THREADS=12 lake build -q)
+(cd lean && lake exe cache get >/dev/null && cap env LEAN_NUM_THREADS="$THREADS" lake build -q)
 for t in leanexport leanchecker nanoda_bin; do (cd lean && printf '%s: %s\n' "$t" "$(elan which "$t")"); done
 
 step "Physlib cross-check project (first build is long)"
-(cd physcheck && cap env LEAN_NUM_THREADS=12 lake build -q)
+if [ "${CUSTODES_SKIP_PHYSCHECK:-0}" = 1 ]; then
+  echo "skipped (CUSTODES_SKIP_PHYSCHECK=1); selftest_advanced needs it"
+else
+  (cd physcheck && cap env LEAN_NUM_THREADS="$THREADS" lake build -q)
+fi
 
 step "Cadabra2"
 if command -v cadabra2 >/dev/null || python3.12 -c "import cadabra2" 2>/dev/null; then
@@ -73,7 +86,11 @@ else
 fi
 
 step "SageMath (micromamba, pinned lockfile; for the independent homology check)"
-bash tools/sage/install.sh || echo "SageMath env not installed; the sage step will be greyed out"
+if [ "${CUSTODES_SKIP_SAGE:-0}" = 1 ]; then
+  echo "skipped (CUSTODES_SKIP_SAGE=1); the sage step will be greyed out"
+else
+  bash tools/sage/install.sh || echo "SageMath env not installed; the sage step will be greyed out"
+fi
 
 step "done"
 echo "activate with: source $VENV/bin/activate"
