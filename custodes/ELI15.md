@@ -113,8 +113,17 @@ the Lean kernel (backed up by the second checker), three standard axioms that ne
 math uses, the wording of each statement (read by a person), and, for physics, the physical model
 itself, because math cannot test a model against nature. Everything else is checked.
 
+## Where it is going
+
+First, more kinds of claims it can check: optimization problems, games, voting and fairness of group
+decisions. Then, before adding anything else, it attacks itself: a public list of ways someone might try
+to fool it, and version 0.2 is declared only when every one of them is caught. Alongside that, it will
+test claims about how people read signs and messages differently, without ever deciding what a message
+"really" means. The full schedule is the Roadmap section of `README.md`.
+
 ## Where to go next
 
 - `README.md`: how to run it.
 - `docs/PLAN.md`: the full design, with the reasons behind each choice.
+- `docs/plans/V0.2_PLAN.md`: the plan through version 0.2.
 - `docs/explainer/gluing_obstructions.pdf`: the paper, with a longer plain-language opening.
