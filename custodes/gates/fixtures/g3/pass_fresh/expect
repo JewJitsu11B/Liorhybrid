@@ -1,4 +1,4 @@
 pass
-path B (leanchecker on .olean): --fresh, release mode
+path B (leanchecker on .olean): --fresh, whole closure (manual audit)
 leanchecker (olean, --fresh, whole closure) accepts
 leanchecker and nanoda accept

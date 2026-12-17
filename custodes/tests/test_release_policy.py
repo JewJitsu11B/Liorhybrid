@@ -5,7 +5,9 @@ The program is lean/Custodes/Policy/Main.lean over lean/Custodes/Policy/Gate.lea
 have their properties proved. These tests check the other half: that the runner's own exit code agrees with
 `runCode` on every report of up to three steps (differential), that `judge` behaves as stated on every
 single-gate deviation (9 gates by 5 deviations), and that the runner refuses a release whenever the program is
-absent, crashes, answers nonsense or disagrees. The program-dependent tests are skipped when it is not built
+absent, crashes, answers nonsense or disagrees. REUSED (a verdict from a reuse receipt, A27) is its own status:
+refused on every gate and step, CODE 5, and its theorems use propext and Quot.sound only. The program-dependent
+tests are skipped when it is not built
 (`lake build custodes-policy` in lean/)."""
 from __future__ import annotations
 
@@ -109,6 +111,60 @@ def test_unreadable_report_is_no_decision(tmp_path: Path) -> None:
     assert policy(bad)[0] == 2
     assert policy(report(tmp_path, [("g0", "PASSED")]))[0] == 2      # not a verdict the runner writes
     assert policy(tmp_path / "missing.json")[0] == 2
+
+
+def lean_run_code(statuses: list[str]) -> int:
+    """`runCode` of Gate.lean as specified there, REUSED included (the runner does not write REUSED yet)."""
+    if any(s in ("FAIL", "ERROR") for s in statuses):
+        return 1
+    for word, code in (("WAIVED", 4), ("SKIP", 3), ("REUSED", 5)):
+        if word in statuses:
+            return code
+    return 0
+
+
+@needs_exe
+def test_reused_is_not_pass(tmp_path: Path) -> None:
+    """A27: a REUSED verdict on any gate, or on another step, is refused naming it; never CODE 0."""
+    for g in GATES:
+        steps = [(x, "REUSED" if x == g else "PASS") for x in GATES] + [("pytest", "PASS")]
+        assert policy(report(tmp_path, steps)) == (1, ["CODE 5", f"REFUSE {g} REUSED (REUSED is not PASS)"]), g
+    rc, out = policy(report(tmp_path, all_pass() + [("mypy", "REUSED")]))
+    assert rc == 1 and out == ["CODE 5", "REFUSE mypy REUSED (REUSED is not PASS)"]
+
+
+@needs_exe
+def test_run_code_with_reused(tmp_path: Path) -> None:
+    """Every report of one or two steps over all six verdicts (42 reports): CODE is runCode as specified."""
+    n = 0
+    for k in (1, 2):
+        for combo in itertools.product((*VERDICTS, "REUSED"), repeat=k):
+            rc, out = policy(report(tmp_path, [(f"s{i}", v) for i, v in enumerate(combo)]))
+            assert rc == 1 and out[0] == f"CODE {lean_run_code(list(combo))}", (combo, out)
+            n += 1
+    assert n == 42
+
+
+GATE_OLEAN = REPO / "lean" / ".lake" / "build" / "lib" / "lean" / "Custodes" / "Policy" / "Gate.olean"
+
+
+@pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
+def test_reused_theorems_axioms(tmp_path: Path) -> None:
+    """The REUSED theorems exist and use no axiom beyond propext and Quot.sound (`#print axioms`)."""
+    names = ["reused_ne_pass", "isPass_reused", "reused_refuses", "reused_never_zero", "reused_step_refuses",
+             "runCode_eq_zero_iff", "judge_eq_release_iff"]
+    src = tmp_path / "Axioms.lean"
+    src.write_text("import Custodes.Policy.Gate\n" + "".join(f"#print axioms Custodes.Policy.{n}\n" for n in names),
+                   encoding="utf-8")
+    r = subprocess.run(["lake", "env", "lean", str(src)], cwd=REPO / "lean", capture_output=True, text=True,
+                       timeout=600, check=False)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    lines = [ln for ln in out.splitlines() if ln.startswith("'Custodes.Policy.")]
+    assert len(lines) == len(names), out
+    for ln in lines:
+        axioms = ln.split("axioms: [", 1)[1].rstrip("]").split(", ") if "axioms: [" in ln else []
+        assert set(axioms) <= {"propext", "Quot.sound"}, ln
 
 
 def fake_policy(root: Path, body: str) -> None:

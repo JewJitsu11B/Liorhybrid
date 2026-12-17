@@ -64,7 +64,7 @@ BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
-Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
+Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
 _PLACEHOLDER = re.compile(r"\{(python|root|target|result|cert)\}")
 _WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
@@ -103,7 +103,7 @@ class Step:
     exclusive: bool = False   # runs alone, after every other step, one exclusive step at a time
     timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
-    release_arg: bool = False   # a release run appends --release to its command (G3: leanchecker --fresh)
+    release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
 
     @property
     def is_tool_step(self) -> bool:
@@ -950,13 +950,16 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
 
 def _exit_code(outcomes: Sequence[StepOutcome]) -> int:
     """`runCode` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
-    1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 0."""
+    1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
+    reused rather than run (REUSED is not PASS), else 0."""
     if any(o.status in ("FAIL", "ERROR") for o in outcomes):
         return 1
     if any(o.status == "WAIVED" for o in outcomes):
         return 4
     if any(o.status == "SKIP" for o in outcomes):
         return 3
+    if any(o.status == "REUSED" for o in outcomes):
+        return 5
     return 0
 
 
@@ -976,6 +979,10 @@ def _bottom_line(outcomes: Sequence[StepOutcome], code: int) -> str:
     if code == 3:
         return (f"PASSED WITH SKIPS: {n - len(skipped)} of {n} step(s) passed, {len(skipped)} skipped "
                 f"({', '.join(skipped)}); a skipped step is not a passed step") + extra
+    if code == 5:
+        reused = [o.step for o in outcomes if o.status == "REUSED"]
+        return (f"PASSED WITH REUSED VERDICTS: {len(reused)} step(s) reused rather than run "
+                f"({', '.join(reused)}); REUSED is not PASS")
     return f"PASS: all {n} step(s) passed" + extra
 
 

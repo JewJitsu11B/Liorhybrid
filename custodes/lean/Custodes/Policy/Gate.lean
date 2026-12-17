@@ -14,9 +14,11 @@ Lean core only. Expected axioms: none beyond propext, Classical.choice, Quot.sou
 
 namespace Custodes.Policy
 
-/-- A step or gate verdict, as the runner spells them (`Status` in `python/custodes_cert/runner.py`). -/
+/-- A step or gate verdict, as the runner spells them (`Status` in `python/custodes_cert/runner.py`).
+`reused` (speed item 3, attack A27) is a verdict taken from a reuse receipt instead of a run: its own status,
+distinct from PASS, as WAIVED is. -/
 inductive Status where
-  | pass | fail | skip | error | waived
+  | pass | fail | skip | error | waived | reused
   deriving DecidableEq, Repr
 
 def Status.name : Status → String
@@ -25,6 +27,7 @@ def Status.name : Status → String
   | .skip => "SKIP"
   | .error => "ERROR"
   | .waived => "WAIVED"
+  | .reused => "REUSED"
 
 /-- The runner's spelling, and nothing else: an unknown word is not a verdict. -/
 def Status.ofName? : String → Option Status
@@ -33,10 +36,21 @@ def Status.ofName? : String → Option Status
   | "SKIP" => some .skip
   | "ERROR" => some .error
   | "WAIVED" => some .waived
+  | "REUSED" => some .reused
   | _ => none
 
 theorem Status.ofName?_name (s : Status) : Status.ofName? s.name = some s := by
   cases s <;> rfl
+
+/-- The reason a refusal prints for a verdict: its name, and for REUSED why it cannot release. -/
+def Status.reason : Status → String
+  | .reused => "REUSED (REUSED is not PASS)"
+  | s => s.name
+
+/-- REUSED is not PASS: not the same verdict, and not spelled the same. -/
+theorem reused_ne_pass : Status.reused ≠ Status.pass := by decide
+
+theorem reused_name_ne_pass : Status.reused.name ≠ Status.pass.name := by decide
 
 /-! ## 1. The release policy over the nine gates -/
 
@@ -102,6 +116,18 @@ theorem waived_refuses {required : List Gate} {r : Report} {g : Gate}
     have := ((release_iff required r).mp h).2 g hg
     rw [hw] at this; cases this
 
+/-- REUSED never counts as PASS. -/
+theorem isPass_reused : isPass (some .reused) = false := rfl
+
+/-- A required gate whose verdict is REUSED refuses (A27). -/
+theorem reused_refuses {required : List Gate} {r : Report} {g : Gate}
+    (hg : g ∈ required) (hr : r g = some .reused) : release required r = false := by
+  cases h : release required r with
+  | false => rfl
+  | true =>
+    have := ((release_iff required r).mp h).2 g hg
+    rw [hr] at this; cases this
+
 /-- More generally: any required gate whose verdict is not PASS refuses. -/
 theorem nonpass_refuses {required : List Gate} {r : Report} {g : Gate}
     (hg : g ∈ required) (hn : r g ≠ some .pass) : release required r = false := by
@@ -164,11 +190,17 @@ def isSkip : Status → Bool
   | .skip => true
   | _ => false
 
+def isReused : Status → Bool
+  | .reused => true
+  | _ => false
+
 /-- 1 if any step failed or erred, else 4 if any step passed only with waivers, else 3 if any step was
-skipped, else 0. `python/custodes_cert/runner.py` (`_exit_code`) must agree; `custodes-policy` prints this
-value so the runner can check that it does on every release run. -/
+skipped, else 5 if any step's verdict was reused rather than run, else 0. `python/custodes_cert/runner.py`
+(`_exit_code`) must agree; `custodes-policy` prints this value so the runner can check that it does on every
+release run. -/
 def runCode (os : List Status) : Nat :=
-  if os.any isBad then 1 else if os.any isWaived then 4 else if os.any isSkip then 3 else 0
+  if os.any isBad then 1 else if os.any isWaived then 4 else if os.any isSkip then 3
+  else if os.any isReused then 5 else 0
 
 /-- Exit 0 means exactly: every step PASS. -/
 theorem runCode_eq_zero_iff (os : List Status) : runCode os = 0 ↔ ∀ s ∈ os, s = .pass := by
@@ -181,11 +213,14 @@ theorem runCode_eq_zero_iff (os : List Status) : runCode os = 0 ↔ ∀ s ∈ os
       · simp [hb, hw] at h
       · by_cases hk : os.any isSkip = true
         · simp [hb, hw, hk] at h
-        · simp only [Bool.not_eq_true, List.any_eq_false] at hb hw hk
-          have h1 := hb s hs
-          have h2 := hw s hs
-          have h3 := hk s hs
-          cases s <;> simp [isBad, isWaived, isSkip] at h1 h2 h3 ⊢
+        · by_cases hr : os.any isReused = true
+          · simp [hb, hw, hk, hr] at h
+          · simp only [Bool.not_eq_true, List.any_eq_false] at hb hw hk hr
+            have h1 := hb s hs
+            have h2 := hw s hs
+            have h3 := hk s hs
+            have h4 := hr s hs
+            cases s <;> simp [isBad, isWaived, isSkip, isReused] at h1 h2 h3 h4 ⊢
   · intro h
     have e : ∀ f : Status → Bool, f .pass = false → os.any f = false := by
       intro f hf
@@ -193,7 +228,12 @@ theorem runCode_eq_zero_iff (os : List Status) : runCode os = 0 ↔ ∀ s ∈ os
       intro s hs
       rw [h s hs]
       simp [hf]
-    simp [e isBad rfl, e isWaived rfl, e isSkip rfl]
+    simp [e isBad rfl, e isWaived rfl, e isSkip rfl, e isReused rfl]
+
+/-- A REUSED step never exits 0. -/
+theorem reused_never_zero {os : List Status} (hr : Status.reused ∈ os) : runCode os ≠ 0 := by
+  intro h
+  cases (runCode_eq_zero_iff os).mp h _ hr
 
 /-- A WAIVED step never exits 0 (D1). -/
 theorem waived_never_zero {os : List Status} (hw : Status.waived ∈ os) : runCode os ≠ 0 := by
@@ -227,12 +267,12 @@ def firstGateProblem (steps : Steps) : List Gate → Option (String × String)
     match lookup steps g with
     | some .pass => firstGateProblem steps gs
     | none => some (g.id, "absent")
-    | some s => some (g.id, s.name)
+    | some s => some (g.id, s.reason)
 
 /-- The first step of the report, gate or not, that is not PASS. -/
 def firstStepProblem : Steps → Option (String × String)
   | [] => none
-  | (n, s) :: rest => if s = .pass then firstStepProblem rest else some (n, s.name)
+  | (n, s) :: rest => if s = .pass then firstStepProblem rest else some (n, s.reason)
 
 /-- RELEASE, or REFUSE naming the first gate (in order G0 to G8), then the first other step, that blocks it. -/
 def judge (steps : Steps) : Decision :=
@@ -296,6 +336,12 @@ theorem judge_release_runCode {steps : Steps} (h : judge steps = .release) :
 
 /-- Any WAIVED step, gate or not, refuses a release. -/
 theorem waived_step_refuses {steps : Steps} {n : String} (hm : (n, Status.waived) ∈ steps) :
+    judge steps ≠ .release := by
+  intro h
+  cases ((judge_eq_release_iff steps).mp h).2 _ hm
+
+/-- Any REUSED step, gate or not, refuses a release: a release run is always cold (A27, A30). -/
+theorem reused_step_refuses {steps : Steps} {n : String} (hm : (n, Status.reused) ∈ steps) :
     judge steps ≠ .release := by
   intro h
   cases ((judge_eq_release_iff steps).mp h).2 _ hm

@@ -13,7 +13,9 @@
 # copy there would shadow every mutant. mutmut then writes STAGE/mutants/ (its own copy plus results).
 #
 # MUTANT_GLOB limits the run to some mutants, e.g. 'custodes_cert.schema.*' (module by module).
-# --fresh deletes STAGE/mutants first (needed after a source change; test-only changes are incremental).
+# --fresh deletes STAGE/mutants first. Needed after ANY change to the staged sources or the staged tests:
+# test-only changes are NOT incremental (deleting an assertion turns a killed mutant into a survivor, the planted
+# fault of tools/mutmut_step.py, and mutmut would keep the old kill). Any future reuse must key on tests too.
 # --plant-delete FILE:LINE deletes the one line equal to LINE from the staged copy of FILE (the planted fault
 # of tools/mutmut_step.py: a deleted assertion must let a mutant survive). Refused unless it matches once.
 # Out of scope by construction: python/check_*.py and every other randomized script (never staged).
@@ -35,7 +37,7 @@ while [ $# -gt 0 ]; do
     --jobs) JOBS="$2"; shift 2 ;;
     --stage) STAGE="$2"; shift 2 ;;
     --plant-delete) PLANT="$2"; shift 2 ;;
-    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) GLOBS+=("$1"); shift ;;
   esac
 done

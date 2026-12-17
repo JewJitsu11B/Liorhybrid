@@ -5,8 +5,10 @@ import Custodes.Policy.Budget
 Reads one case per line, prints `1` (grant) or `0` (wait), `E` for a malformed line.
 Line: `free now bypass id gb prio since ; id gb prio since ; ...` (the first group is the decision's
 inputs and `me`; each `;` group is a waiter). `tests/test_membudget.py` compares
-`python/custodes_cert/membudget.py` against this program. Not imported by the `Custodes` library, which
-already has a root `main` from `Custodes.Policy.Main`. -/
+`python/custodes_cert/membudget.py` against this program. Kept outside the `Custodes/` folder: every
+module under it belongs to the `Custodes` library, which G3 exports together, and that library already
+has a root `main` from `Custodes.Policy.Main` (two would not import together; IC 5, 17 December 2026).
+The decision and its theorems stay in the library, in `Custodes.Policy.Budget`. -/
 
 namespace Custodes.Budget.Cli
 open Custodes.Budget
