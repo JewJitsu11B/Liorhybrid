@@ -100,6 +100,8 @@ case_file = "entries"
 id = "ALEXANDRIA"
 script = "alexandria_check.py"
 fixtures = "fixtures/alexandria"
+arg = "--case"
+case_file = "case.toml"
 
 # Declaration certificates (v0.1.8, decision 6 as amended): the bundles a release run's imported cone is
 # certified by. Planted: a forged bundle (bad signature), a foreign key, a key mismatch after a changed type, a
