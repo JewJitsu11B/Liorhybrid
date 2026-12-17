@@ -33,13 +33,23 @@ def decideLine (line : String) : String :=
     | _ => "E"
   | [] => "E"
 
-partial def loop (h : IO.FS.Stream) : IO Unit := do
-  let line ← h.getLine
-  if line.isEmpty then return
-  IO.println (decideLine line)
-  loop h
+/-- At most `fuel` lines, so termination is structural (G2 refuses `partial`). Returns `true` at end of input,
+`false` if the input had more lines than `fuel`. -/
+def loop (h : IO.FS.Stream) : Nat → IO Bool
+  | 0 => return false
+  | fuel + 1 => do
+    let line ← h.getLine
+    if line.isEmpty then return true
+    IO.println (decideLine line)
+    loop h fuel
+
+/-- Far above the largest comparison run (about 150 000 cases in tests/test_membudget.py). -/
+def maxLines : Nat := 100000000
 
 end Custodes.Budget.Cli
 
-def main : IO Unit := do
-  Custodes.Budget.Cli.loop (← IO.getStdin)
+def main : IO UInt32 := do
+  if ← Custodes.Budget.Cli.loop (← IO.getStdin) Custodes.Budget.Cli.maxLines then
+    return 0
+  IO.eprintln s!"custodes-budget: more than {Custodes.Budget.Cli.maxLines} lines; refused"
+  return 2

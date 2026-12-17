@@ -34,7 +34,7 @@ cargo metadata --locked --no-deps --format-version 1 >"$WORK/metadata.json" || e
 CARGO_TARGET_DIR="$WORK/target" cargo clippy --locked --all-targets --message-format=json -- -D warnings \
   >"$WORK/clippy.jsonl" 2>"$WORK/clippy.stderr"
 CLIPPY_RC=$?
-"$HERE/run_clippy_fault.sh" >"$WORK/fault.txt" 2>&1
+bash "$HERE/run_clippy_fault.sh" >"$WORK/fault.txt" 2>&1   # via bash: an execute bit lost in a checkout must not hide the fault
 FAULT_RC=$?
 
 "$PY" - "$WORK" "$WS" "$RESULT" "$VERSION" "$CLIPPY_RC" "$FAULT_RC" <<'PYEOF'
@@ -95,7 +95,9 @@ checked = len(in_scope & compiled)
 fail = len(files_with_findings) + len(missing) + len(extra)
 
 fault_txt = (work / "fault.txt").read_text()
-fline = next((l for l in fault_txt.splitlines() if l.startswith("FAULT ")), "FAULT clippy_needless_return caught=false why=no output")
+tail = " | ".join(l.strip() for l in fault_txt.splitlines()[-4:] if l.strip())[:400] or "no output"
+fline = next((l for l in fault_txt.splitlines() if l.startswith("FAULT ")),
+             f"FAULT clippy_needless_return caught=false why=no FAULT line (exit {fault_rc}): {tail}")
 caught = fault_rc == 0 and " caught=true " in fline
 why = fline.split(" why=", 1)[1] if " why=" in fline else fline
 

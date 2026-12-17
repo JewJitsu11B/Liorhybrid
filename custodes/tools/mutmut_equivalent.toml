@@ -131,7 +131,7 @@ reason = """The fallback names a relative `from . import x`; the only test on it
 startswith("beartype."), which "" and "XXXX" both fail."""
 
 [[mutant]]
-id = "gates.g8_scope.x_gate__mutmut_103"
+id = "gates.g8_scope.x_gate__mutmut_120"
 diff = """
 -            rep.fail(v.line(step) + ("" if o is None else f"; override refused: rule {v.rule} cannot be overridden"))
 +            rep.fail(v.line(step) + ("" if (o is None) or True else f"; override refused: rule {v.rule} cannot be overridden"))
@@ -141,7 +141,7 @@ accepts, and parse_entry (overrides.py, `if d["rule"] in NON_OVERRIDABLE: raise 
 entry naming such a rule. So the else branch is unreachable and forcing the "" branch changes nothing."""
 
 [[mutant]]
-id = "gates.g8_scope.x_gate__mutmut_150"
+id = "gates.g8_scope.x_gate__mutmut_167"
 diff = """
 -    events = [{k: v for k, v in d.items() if k != "_n"} for d in lines]
 +    events = [{k: v for k, v in d.items() if k != "XX_nXX"} for d in lines]
@@ -151,15 +151,15 @@ fixed keys (event, step, rule, item, bound_to, run_id, sha256, hook, hook_requir
 iterates, compares or hashes a whole event, so the extra key is invisible."""
 
 [[mutant]]
-id = "gates.g8_scope.x_gate__mutmut_151"
+id = "gates.g8_scope.x_gate__mutmut_168"
 diff = """
 -    events = [{k: v for k, v in d.items() if k != "_n"} for d in lines]
 +    events = [{k: v for k, v in d.items() if k != "_N"} for d in lines]
 """
-reason = "Same as x_gate__mutmut_150: the kept \"_n\" key is never read from an event."
+reason = "Same as x_gate__mutmut_167: the kept \"_n\" key is never read from an event."
 
 [[mutant]]
-id = "gates.g8_scope.x_gate__mutmut_242"
+id = "gates.g8_scope.x_gate__mutmut_283"
 diff = """
 -            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", []) if not h.get("ok"))
 +            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", None) if not h.get("ok"))
@@ -168,12 +168,12 @@ reason = """The line runs only when ov.hook_failed(x) is true, i.e. any(... for 
 failed hook, so the "hook" key is present (an absent key gives any([]) = False). The default is never used."""
 
 [[mutant]]
-id = "gates.g8_scope.x_gate__mutmut_244"
+id = "gates.g8_scope.x_gate__mutmut_285"
 diff = """
 -            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", []) if not h.get("ok"))
 +            bad = "; ".join(f"{h['command']!r} {h['detail']}" for h in x.get("hook", ) if not h.get("ok"))
 """
-reason = "Same as x_gate__mutmut_242: guarded by ov.hook_failed(x), so the \"hook\" key is always present here."
+reason = "Same as x_gate__mutmut_283: guarded by ov.hook_failed(x), so the \"hook\" key is always present here."
 
 # ---------------------------------------------------------------- python/custodes_cert/games.py
 

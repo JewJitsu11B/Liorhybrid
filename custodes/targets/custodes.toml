@@ -19,7 +19,7 @@ libs = [{ name = "Custodes", srcDir = "lean" }]
 templates = ["gates/*_body.lean", "gates/replay/*.lean"]
 # design spikes kept with their plans (v0.1.7 F3/F3b prototypes, the v0.1.8 gate policy): built and audited
 # like any other Lean file, so a spike the plans cite is held to the same gates as the library
-standalone = ["docs/plans/**/*.lean"]
+standalone = ["docs/plans/**/*.lean", "lean/CustodesBudget.lean"]   # CustodesBudget: the custodes-budget exe root, outside the library on purpose (see its header)
 
 [papers]
 # The two-page explainer cites its claims with \lean{...}; G4 resolves, fingerprints and checks them.

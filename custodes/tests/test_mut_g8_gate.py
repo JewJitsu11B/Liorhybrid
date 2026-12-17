@@ -28,7 +28,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import overrides as ov, toolcert  # noqa: E402
+from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 from gates import g8_scope  # noqa: E402
 from gates.common import GateError  # noqa: E402
 
@@ -421,3 +421,43 @@ def test_certificate_without_families(tmp_path: Path, monkeypatch: pytest.Monkey
     code, out = run_gate(["--cert", str(cert)], monkeypatch, capsys)
     assert notes(out) == [unsigned_note(root), "z3_certs: tool z3 4.15.4.0, 2 files, families [], coverage 4/4"]
     assert code == 1 and len(fails(out)) == 2   # the two declared families were not processed
+
+
+# ---------- step 4 signature paths (mutants found surviving in the v0.1.8 final battery) ----------
+
+def test_signing_tool_error_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """A SignError (no ssh-keygen, a timeout) is a gate error carrying its own message, never a blank one."""
+    root = clone("pass_signed_receipt", tmp_path)
+
+    def broken(*_a: object, **_k: object) -> object:
+        raise sign.SignError("ssh-keygen not found (test)")
+    monkeypatch.setattr(sign, "verify", broken)
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert code == 2
+    assert "ERROR G8: ssh-keygen not found (test)" in out, out
+
+
+def test_latest_receipt_with_a_bad_signature(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                             capsys: pytest.CaptureFixture[str]) -> None:
+    """The latest receipt's bytes changed after signing: a log finding naming the receipt and the reason."""
+    root = clone("pass_signed_receipt", tmp_path)
+    latest = root / ".custodiet" / "receipt.json"
+    latest.write_bytes(latest.read_bytes() + b" ")
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert code == 1, out
+    got = [f for f in fails(out) if f.startswith("log: latest receipt .custodiet/receipt.json: ")]
+    assert got and got[0].endswith("(cannot be overridden)") and "signature" in got[0], out
+
+
+def test_latest_receipt_unreadable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                   capsys: pytest.CaptureFixture[str]) -> None:
+    """A correctly signed latest receipt that cannot be read is a finding, never a silent pass."""
+    root = clone("pass_signed_receipt", tmp_path)
+
+    def unreadable(*_a: object, **_k: object) -> object:
+        raise ValueError("truncated (test)")
+    monkeypatch.setattr(receipt, "load", unreadable)
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert code == 1, out
+    assert "log: latest receipt unreadable: truncated (test) (cannot be overridden)" in fails(out), out
