@@ -25,10 +25,14 @@ Before any of that, the binaries G3 runs (lean, leanchecker, nanoda_bin) are has
 no unit is replayed.
 4. Path B, no exporter: `leanchecker` replays the unit's modules straight from their .olean files (Lean's
    elaborator output), so an exporter bug or an export altered after writing cannot reach this kernel. In
-   an ordinary run each module is replayed in default mode (its own constants; imports loaded and trusted),
-   one module per call. In a release run (`--release`, passed by the runner) one `leanchecker --fresh` call
+   an ordinary run each module is replayed in default mode (its own constants; imports loaded and trusted).
+   leanchecker's default mode expands a name to every module on LEAN_PATH that it prefixes and replays them
+   as parallel tasks (LeanChecker.lean, checkOlean), so calling it once per module replayed an aggregate
+   module's whole subtree again (`Custodes.Topology.HP2` with its 70 chunks: over 40 GB, 17 December 2026).
+   One call now names the unit's top-level prefixes, parallelism is bounded by LEAN_NUM_THREADS, and the
+   modules it reports replaying (`--verbose`) must include every module of the unit. In a release run (`--release`, passed by the runner) one `leanchecker --fresh` call
    replays the whole import closure of the unit, Mathlib included (decision 6, 16 December 2026). Every call
-   names exactly one module (a bare leanchecker replays everything on LEAN_PATH: 42.8 GB on 16 December
+   names at least one module (a bare leanchecker replays everything on LEAN_PATH: 42.8 GB on 16 December
    2026), runs with `env -i`, an explicit LEAN_PATH and the pinned toolchain first on PATH, under a memory cap.
 Steps 2 and 3 run at the same time, each in its own fresh process; the verdict is the same as running them
 one after the other. Every unit gets a timing note (build and export, each kernel, the whole unit), so a
@@ -97,9 +101,9 @@ def check_pins(host: Path, pin_file: Path, rep: Report) -> bool:
         rep.note(f"pinned binaries for {tc}: " + ", ".join(seen))
     return ok
 DECL_KINDS = ("def", "thm", "axiom", "opaque", "quot", "inductive")
-OLEAN_CAP_DEFAULT = "10G"   # one module, imports mapped: 8.6 GB measured on Custodes.Topology.HP2.Cycle
-OLEAN_CAP_FRESH = "30G"     # the whole closure, replayed once
-OLEAN_JOBS = 2              # default-mode calls at once
+OLEAN_THREADS = 2           # default mode: replays at once (LEAN_NUM_THREADS); 8.6 GB measured on HP2.Cycle
+OLEAN_CAP_DEFAULT = "24G"   # measured peak 15.0 GiB for the 69-module library (IC 4, 17 Dec 2026)
+OLEAN_CAP_FRESH = "30G"     # the whole closure, replayed once; not yet measured
 OLEAN_TIMEOUT = 7200
 
 
@@ -112,16 +116,33 @@ def lean_path(host: Path, extra: Path | None) -> str:
     return f"{lp}:{extra}" if extra else lp
 
 
-def leanchecker_olean(host: Path, module: str, lp: str, fresh: bool, cwd: Path) -> tuple[int, str, float]:
-    """One leanchecker call on one module's .olean: (exit code, output, seconds)."""
-    if not re.fullmatch(r"[A-Za-z_][\w.']*", module):
-        raise GateError(f"refusing to run leanchecker without one valid module name (got {module!r})")
+def top_prefixes(modules: list[str]) -> list[str]:
+    """The modules that no other module of the list prefixes (by name components): leanchecker's default mode
+    replays every module a target prefixes, so these names cover the whole list, each module once."""
+    ms = sorted(set(modules))
+    return [m for m in ms if not any(o != m and m.startswith(o + ".") for o in ms)]
+
+
+def replayed(out: str) -> set[str]:
+    """Modules leanchecker --verbose reports replaying."""
+    return {ln.split()[1] for ln in out.splitlines() if ln.startswith("replaying ") and len(ln.split()) >= 2}
+
+
+def leanchecker_olean(host: Path, targets: list[str], lp: str, fresh: bool, cwd: Path) -> tuple[int, str, float]:
+    """One leanchecker call on the .olean files of `targets`: (exit code, output, seconds)."""
+    if not targets or (fresh and len(targets) != 1):
+        raise GateError(f"refusing to run leanchecker on {targets!r} (default mode needs at least one module, "
+                        "--fresh exactly one)")
+    for module in targets:
+        if not re.fullmatch(r"[A-Za-z_][\w.']*", module):
+            raise GateError(f"refusing to run leanchecker without valid module names (got {module!r})")
     lc = tool(host, "leanchecker")
     env = {"PATH": f"{Path(lc).parent}:/usr/bin:/bin", "LEAN_PATH": lp, "HOME": str(Path.home()),
-           "LANG": "C.UTF-8"}
+           "LANG": "C.UTF-8", "LEAN_NUM_THREADS": str(OLEAN_THREADS)}
     # the memory cap wraps the cleaned environment (systemd-run needs the session's bus; leanchecker gets
     # only PATH, LEAN_PATH, HOME and LANG)
-    cmd = ["env", "-i", *[f"{k}={v}" for k, v in env.items()], lc, *(["--fresh"] if fresh else []), module]
+    cmd = ["env", "-i", *[f"{k}={v}" for k, v in env.items()], lc, "--verbose", *(["--fresh"] if fresh else []),
+           *targets]
     if shutil.which("systemd-run"):
         cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_DEFAULT
         cmd = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={cap}", *cmd]
@@ -129,7 +150,7 @@ def leanchecker_olean(host: Path, module: str, lp: str, fresh: bool, cwd: Path) 
     try:
         r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=OLEAN_TIMEOUT)
     except subprocess.TimeoutExpired as e:
-        raise GateError(f"leanchecker {module}: timeout after {OLEAN_TIMEOUT}s") from e
+        raise GateError(f"leanchecker {' '.join(targets)}: timeout after {OLEAN_TIMEOUT}s") from e
     return r.returncode, r.stdout + r.stderr, time.monotonic() - t0
 
 
@@ -142,24 +163,28 @@ def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, 
         rd = workdir / "olean_root"
         rd.mkdir(exist_ok=True)
         compile_module(host, "".join(f"import {m}\n" for m in modules), "G3OleanRoot", rd, extra)
-        jobs = ["G3OleanRoot"]
+        targets = ["G3OleanRoot"]
         lp = f"{lp}:{rd}"
     else:
-        jobs = list(modules)
-    t0 = time.monotonic()
-    def one(m: str) -> tuple[str, int, str, float]:
-        return (m, *leanchecker_olean(host, m, lp, fresh, workdir))
-
-    with ThreadPoolExecutor(max_workers=1 if fresh else OLEAN_JOBS) as pool:
-        results = list(pool.map(one, jobs))
-    mode = "--fresh, whole closure" if fresh else f"default mode, {len(jobs)} module(s), imports trusted"
-    bad = [(m, rc, out) for m, rc, out, _ in results if rc != 0]
-    for m, rc, out in bad:
-        rep.fail(f"{label}: leanchecker (olean) rejects {m} (rc {rc}, {mode}): {out.strip()[-400:]}")
-    slow = max(results, key=lambda x: x[3]) if results else ("none", 0, "", 0.0)
-    if not bad:
-        rep.note(f"{label}: leanchecker (olean, {mode}) accepts; {time.monotonic() - t0:.1f} s, "
-                 f"slowest {slow[0]} {slow[3]:.1f} s")
+        targets = top_prefixes(modules)
+    rc, out, secs = leanchecker_olean(host, targets, lp, fresh, workdir)
+    done = replayed(out)
+    mode = ("--fresh, whole closure" if fresh else
+            f"default mode, {len(done)} module(s) replayed from {len(targets)} prefix(es), imports trusted, "
+            f"LEAN_NUM_THREADS={OLEAN_THREADS}")
+    if rc != 0:
+        why = (f"killed by signal {-rc} (memory cap or timeout), not a kernel verdict" if rc < 0
+               else f"rc {rc}")
+        rep.fail(f"{label}: leanchecker (olean) rejects {' '.join(targets)} ({why}, {mode}): {out.strip()[-400:]}")
+        return
+    missing = sorted(set(modules) - done) if not fresh else ([] if "G3OleanRoot" in done else ["G3OleanRoot"])
+    if missing:
+        rep.fail(f"{label}: leanchecker (olean) did not replay {len(missing)} module(s) of the unit: "
+                 f"{', '.join(missing[:5])}")
+        return
+    beyond = len(done - set(modules)) if not fresh else 0
+    rep.note(f"{label}: leanchecker (olean, {mode}) accepts; {secs:.1f} s"
+             + (f"; {beyond} module(s) beyond the unit share its prefixes and were replayed too" if beyond else ""))
 
 
 def _env_with(extra_path: Path | None) -> str:

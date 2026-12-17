@@ -133,3 +133,19 @@ def test_timed_wrapper_keeps_exit_code_and_records(ledger: Path) -> None:
     [row] = runs(ledger)
     assert (row["id"], row["variant"], row["rc"]) == ("wrap", "v", 3)
     assert "timed: wrap [v]" in r.stdout
+
+
+@pytest.mark.skipif(not Path("/usr/bin/time").exists(), reason="needs /usr/bin/time")
+def test_timed_wrapper_budget_records_wait_apart(ledger: Path, tmp_path: Path) -> None:
+    env = {**os.environ, "CUSTODES_PYTHON": sys.executable, "CUSTODES_BUDGET_DIR": str(tmp_path / "b"),
+           "CUSTODES_HEAVY_LOCK": str(tmp_path / "h.lock"), "CUSTODES_POOL_GB": "4", "CUSTODES_BUDGET_NOCAP": "1",
+           "CUSTODES_BUDGET_POLL": "0.05"}
+    r = subprocess.run(["bash", str(REPO / "tools" / "timed.sh"), "bud", "--budget", "2", "--priority", "critical",
+                        "--", "sh", "-c", "exit 1"], capture_output=True, text=True, env=env, check=False)
+    assert r.returncode == 1, r.stdout + r.stderr
+    [row] = runs(ledger)
+    assert (row["id"], row["rc"]) == ("bud", 1)
+    assert "granted 2 GB" in r.stderr
+    bad = subprocess.run(["bash", str(REPO / "tools" / "timed.sh"), "x", "--budget", "2", "--lock", "--", "true"],
+                         capture_output=True, text=True, env=env, check=False)
+    assert bad.returncode == 2 and "replaces --lock" in bad.stderr
