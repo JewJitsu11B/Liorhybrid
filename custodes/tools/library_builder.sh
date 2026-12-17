@@ -2,12 +2,12 @@
 # Operation Library Builder: certify Mathlib modules into the Cert Library on this machine's own systemd user
 # timer, with no session or model involved. Every batch goes through G3's checks (python/custodes_cert/certbatch.py).
 #
-#   tools/library_builder.sh install [--every 15min] [--jobs 2] [--batch 8]   write and start the timer
+#   tools/library_builder.sh install [--every 2min] [--jobs 4] [--batch 8]    write and start the timer
 #   tools/library_builder.sh uninstall                                         stop and remove it
 #   tools/library_builder.sh status                                            timer, last run, Library counts
 #   tools/library_builder.sh run-now                                           one run in the foreground
 #
-# Each run: at most 50 minutes, through tools/timed.sh at --priority low (any real job takes the memory
+# Each run: batches until 50 minutes are used, then a pause of --every, through tools/timed.sh at --priority low (any real job takes the memory
 # first), stops at the first failing batch. Without a signing key a run is refused (exit 2) and does nothing;
 # set CERTBATCH_ALLOW_UNSIGNED=1 in ~/.config/custodes/library-builder.env to measure without signing
 # (unsigned bundles never count for a release and are redone once a key exists).
@@ -20,7 +20,7 @@ ENVF="$HOME/.config/custodes/library-builder.env"
 PY="${CUSTODES_PYTHON:-$HOME/.venvs/custodes/bin/python}"
 
 cmd="${1:-status}"; shift || true
-EVERY=15min; JOBS=2; BATCH=8
+EVERY=2min; JOBS=4; BATCH=8
 while [ $# -gt 0 ]; do
   case "$1" in
     --every) EVERY="$2"; shift 2;;

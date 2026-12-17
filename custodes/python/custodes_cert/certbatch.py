@@ -460,7 +460,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--batch", type=int, default=int(os.environ.get("CERTBATCH_SIZE", "8")))
-    r.add_argument("--max-batches", type=int, default=6)
+    r.add_argument("--max-batches", type=int, default=100000)   # a run is bounded by --max-minutes
     r.add_argument("--max-minutes", type=float, default=50.0)
     r.add_argument("--jobs", type=int, default=int(os.environ.get("CERTBATCH_JOBS", "4")))
     r.add_argument("--allow-unsigned", action="store_true")
