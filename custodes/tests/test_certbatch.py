@@ -167,3 +167,17 @@ def test_killed_at_lowered_cap_is_rerun_at_full_caps(env: Path, monkeypatch: pyt
     assert calls == [("Mathlib.Low", "8G"), ("Mathlib.Low", "24G")]
     done = cb.load_state(env)["modules"]
     assert isinstance(done, dict) and sorted(cast(dict[str, object], done)) == ["Mathlib.Low"]
+
+
+def test_known_keeps_every_key_a_declaration_was_certified_under(tmp_path: Path) -> None:
+    """Two holding bundles that grouped a mutual set differently give one declaration two keys; both count."""
+    def bundle(name: str, key: str) -> Path:
+        p = tmp_path / f"{name}.jsonl"
+        row = {"name": ["X", "aux"], "kind": "opaque", "type_hash": "t", "value_hash": "v", "deps": [], "key": key}
+        p.write_text(json.dumps({"schema": "custodes.declcert/1"}) + "\n" + json.dumps(row) + "\n")
+        return p
+    kn = cb.Known()
+    kn.add_bundle(bundle("a", "k1"))
+    kn.add_bundle(bundle("b", "k2"))
+    assert kn.keys[("X", "aux")] == {"k1", "k2"}
+    assert kn.digests[("X", "aux")] == ("opaque", "t", "v")

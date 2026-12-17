@@ -196,9 +196,13 @@ def digest_bin_dir() -> Path:
 
 @dataclass
 class Known:
-    """Declarations the Cert Library already certifies (bundles that hold): kind and hashes, and key."""
+    """Declarations the Cert Library already certifies (bundles that hold): kind and hashes, and every key
+    a holding bundle gave them. A declaration can carry several keys: a mutual group is keyed as one node of
+    the members present in that closure (e.g. 1, 2 or 3 members of a Lean.Meta opaque group), so different
+    closures give different keys to the same declaration. Each such key was certified by its own bundle, so
+    a recomputed key equal to any of them still shows the same certified structure."""
     digests: dict[Name, tuple[str, str, str]] = field(default_factory=dict[Name, tuple[str, str, str]])
-    keys: dict[Name, str] = field(default_factory=dict[Name, str])
+    keys: dict[Name, set[str]] = field(default_factory=dict[Name, set[str]])
 
     def add_bundle(self, path: Path) -> None:
         with open(path, encoding="utf-8") as fh:
@@ -209,7 +213,7 @@ class Known:
                 r = cast(Json, json.loads(line))
                 n: Name = tuple(cast(list[str | int], r["name"]))
                 self.digests[n] = (str(r["kind"]), str(r["type_hash"]), str(r["value_hash"]))
-                self.keys[n] = str(r["key"])
+                self.keys.setdefault(n, set()).add(str(r["key"]))
 
 
 def load_known(require_signature: bool) -> Known:
@@ -260,7 +264,7 @@ def certify_batch(mods: list[str], run_id: str, known: Known | None = None) -> J
                                    "certbatch", run_id, here)
             exp.unlink()
             if here and known is not None and cone.bundle is not None:
-                diff = [n for n in here if n in cone.cone and cone.cone[n] != known.keys[n]]
+                diff = [n for n in here if n in cone.cone and cone.cone[n] not in known.keys.get(n, set())]
                 for n in diff[:5]:
                     rep.fail(f"{label}: key differs from its {LIB_MARK}: {'.'.join(map(str, n))}")
             if cone.bundle is not None and not rep.findings:
