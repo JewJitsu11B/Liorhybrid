@@ -63,3 +63,7 @@ generate = { seed = 1, count = 8 }
 # kernel (leanchecker) and an independent kernel (nanoda)
 library = true
 certs = true
+
+# The statement owner's challenge files, locked and signed by the owner key (17 Dec 2026).
+[challenges]
+dir = "../challenges/custodes"   # relative to this file, like registry

@@ -10,7 +10,7 @@ keys committed in the repository. Code: `python/custodes_cert/sign.py`.
 | Key | Held by | Signs (namespaces) | Where the private key lives |
 |---|---|---|---|
 | Battery key | the machine that runs batteries | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` | `~/.config/custodes/keys/battery`, or the path in `$CUSTODES_SIGNING_KEY` |
-| Release key | the author, alone | `custodes.runreport/1`, `custodes.receipt/1` of release runs | wherever the author keeps it; never on a machine that runs producers |
+| Release key | the author, alone | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` of release runs (the runner signs a whole run with one key) | wherever the author keeps it; never on a machine that runs producers |
 | Challenge owner key | the statement owner | `custodes.challenge-lock/1` | wherever the owner keeps it; never readable by a producer |
 
 The runner signs with one key per run: `$CUSTODES_SIGNING_KEY` if set, else the battery key. For a release run the
