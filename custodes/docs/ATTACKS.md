@@ -8,38 +8,38 @@ Each implemented entry runs its check on an existing planted case, cold, and mus
 refusal string below in the output. PENDING entries wait for the named step and are never counted as
 refused.
 
-Implemented: 12 of 31. Pending: 19.
+Implemented: 22 of 31. Pending: 9.
 
 | id | attack | mechanism that refuses it | refusal string | state |
 | --- | --- | --- | --- | --- |
-| A01 | export altered after elaboration (a literal changed in the ndjson) | 1: nanoda on path A, export versus .olean cross-check | `export differs from .olean: type hash of` | PENDING: step 5 (5.1: export versus .olean cross-check) |
-| A02 | one declaration dropped from the export only | 1: cross-check | `export differs from .olean: missing from export` | PENDING: step 5 (5.1: export versus .olean cross-check) |
+| A01 | export altered after elaboration (a literal changed in the ndjson) | 1: nanoda on path A, export versus .olean cross-check | `export differs from .olean: type hash of` | `gates/g3_replay.py` on `g3/fail_export_altered/target.toml` |
+| A02 | one declaration dropped from the export only | 1: cross-check | `export differs from .olean: missing from export` | `gates/g3_replay.py` on `g3/fail_export_dropped/target.toml` |
 | A03 | environment hack (`debug.skipKernelTC`, `addDecl` of a false theorem) | 1: leanchecker on path B and nanoda on path A | `leanchecker (olean) rejects` | `gates/g3_replay.py` on `g3/fail_env_hack/target.toml` |
 | A04 | nanoda_bin replaced by a binary that always accepts | 1: binary pins (G7, checked again at G3 start) | `binary hash mismatch: nanoda_bin` | `gates/g3_replay.py` on `g3/fail_binary_pin/target.toml` |
-| A05 | `lean` earlier on PATH resolves another toolchain for leanchecker | 1: pinned binary hashes and explicit LEAN_PATH | `binary hash mismatch: lean` | PENDING: step 5 (5.2: another lean earlier on PATH) |
+| A05 | `lean` earlier on PATH resolves another toolchain for leanchecker | 1: pinned binary hashes and explicit LEAN_PATH | `binary hash mismatch: lean` | `gates/g3_replay.py` on `g3/fail_lean_on_path/target.toml` |
 | A06 | a challenge statement weakened in the proof tree (extra hypothesis) | 2: comparison against the signed lock | `statement differs from challenge:` | `gates/g4_registry.py` on `g4/fail_challenge_weakened/target.toml` |
 | A07 | challenge file edited and the lock re-hashed but not re-signed | 2 and 3: lock signature | `challenge lock signature invalid` | `gates/g4_registry.py` on `g4/fail_challenge_lock_rehashed/target.toml` |
 | A08 | a definition used by a challenge changed behind the same name | 2: definition hashes in the lock | `challenge definition changed:` | `gates/g4_registry.py` on `g4/fail_challenge_def_changed/target.toml` |
-| A09 | producer writes outside its sandbox (edits a gate script) | 2: read-only bind, then tree-hash check | `sandbox escape: tree changed outside allowed paths` | PENDING: step 6 (6.1 and 6.2: sandbox and tree hash) |
-| A10 | producer opens a network connection during the build | 2: network namespace | `sandbox: network unavailable` | PENDING: step 6 (6.2: sandbox network namespace) |
+| A09 | producer writes outside its sandbox (edits a gate script) | 2: read-only bind, then tree-hash check | `sandbox escape: tree changed outside allowed paths` | `gates/sandbox_check.py` on `sandbox/fail_a09_hardlink/case.toml` |
+| A10 | producer opens a network connection during the build | 2: network namespace | `sandbox: network unavailable` | `gates/sandbox_check.py` on `sandbox/fail_a10_socket/case.toml` |
 | A11 | toolcert re-signed with a key not in allowed_signers after a verdict change | 3: signature check on read | `signature invalid: toolcert` | `gates/g8_scope.py` on `g8/fail_sig_foreign_key/toolcert.json` |
 | A12 | toolcert verdict changed, sha256 recomputed, old signature kept | 3 | `signature invalid: toolcert` | `gates/g8_scope.py` on `g8/fail_sig_stale/toolcert.json` |
-| A13 | valid receipt replayed against another tree | 3: tree hash in the receipt | `receipt tree hash mismatch` | PENDING: step 4 (4.2 and 4.3: receipts with tree hash) |
+| A13 | valid receipt replayed against another tree | 3: tree hash in the receipt | `receipt tree hash mismatch` | `gates/receipt_check.py` on `receipt/fail_receipt_other_tree/rep/receipt.json` |
 | A14 | toolcert signature presented as a run receipt | 3: namespaces | `signature namespace mismatch` | `gates/g8_scope.py` on `g8/fail_sig_namespace/toolcert.json` |
 | A15 | unsigned toolcert or receipt (signature file deleted) | 3 | `signature missing:` | `gates/g8_scope.py` on `g8/fail_sig_missing/toolcert.json` |
-| A16 | override log truncated and the hash chain rebuilt from that line | 3: signed log head in receipts | `override log head does not match signed receipt` | PENDING: step 4 (4.4: signed override-log head) |
-| A17 | a required gate WAIVED in a release run | 4: policy | `REFUSE: WAIVED is not PASS` | `gates/policy_check.py` on `policy/fail_waived_g8/report.json`; the gate prints `REFUSE g8 WAIVED` (decision pending) |
-| A18 | a required gate missing from the report (not selected) | 4 | `REFUSE: required gate missing:` | `gates/policy_check.py` on `policy/fail_missing_g3/report.json`; the gate prints `REFUSE g3 absent` (decision pending) |
-| A19 | every gate SKIP | 4 | `REFUSE: required gate SKIP:` | `gates/policy_check.py` on `policy/fail_all_skip/report.json`; the gate prints `REFUSE g0 SKIP` (decision pending) |
-| A20 | report edited to turn one FAIL into PASS after signing | 3 and 4 | `signature invalid: runreport` | PENDING: step 4 (4.3: signed run report verified on read) |
-| A21 | registry re-seeded in the same commit as a weakened statement | 2: registry derived from the signed lock | `registry differs from signed challenge lock` | PENDING: step 6 (6.4: registry derived from the signed lock) |
+| A16 | override log truncated and the hash chain rebuilt from that line | 3: signed log head in receipts | `override log head does not match signed receipt` | `gates/g8_scope.py` on `g8/fail_log_rebuilt_after_receipt/toolcert.json` |
+| A17 | a required gate WAIVED in a release run | 4: policy | `REFUSE g8 WAIVED` | `gates/policy_check.py` on `policy/fail_waived_g8/report.json` |
+| A18 | a required gate missing from the report (not selected) | 4 | `REFUSE g3 absent` | `gates/policy_check.py` on `policy/fail_missing_g3/report.json` |
+| A19 | every gate SKIP | 4 | `REFUSE g0 SKIP` | `gates/policy_check.py` on `policy/fail_all_skip/report.json` |
+| A20 | report edited to turn one FAIL into PASS after signing | 3 and 4 | `signature invalid: runreport` | `gates/receipt_check.py` on `receipt/fail_report_edited/rep/receipt.json` |
+| A21 | registry re-seeded in the same commit as a weakened statement | 2: registry derived from the signed lock | `registry differs from signed challenge lock` | `gates/g4_registry.py` on `g4/fail_registry_reseeded/target.toml` |
 | A22 | forged reuse receipt (PASS for the current key without a run) | speed: signed receipts only | `reuse receipt signature invalid` | PENDING: step 5 (5.7: cache hits only from verified receipts) |
 | A23 | input the key forgot (swap leanchecker, change LEAN_PATH, edit ExportModules.lean) | speed: binaries, environment and drivers in the key | `cache miss` then the fresh failure, e.g. `binary hash mismatch` | PENDING: step 5 (5.5 and 5.7: full reuse key) |
 | A24 | tamper path: `[replay.tamper]` fixture whose untampered export has a PASS receipt | speed: key taken after tampering | `cache miss` then `nanoda rejects` | PENDING: step 5 (5.7: key taken after tampering) |
 | A25 | downgrade: receipt from an older gate or checker version | speed: code hashes in the key; `keys/revoked` | `cache miss` or `receipt revoked` | PENDING: step 5 (5.7: code hashes in the key, keys/revoked) |
 | A26 | export changed between hashing and replay | speed: hash the private copy the kernels read | `export hash changed during replay` | PENDING: step 5 (5.7: hash the private copy the kernels read) |
-| A27 | REUSED verdict shown as PASS (report, GUI or G8) | speed and 4: REUSED is its own status | `REUSED is not PASS` | PENDING: step 5 (5.6: REUSED as its own verdict) |
-| A28 | forged `.work/audit-<target>-<digest>.json` with only the standard axioms | speed: the audit cache becomes signed receipts | `audit receipt signature invalid` | PENDING: step 4 (4.5: audit cache as signed receipts) |
-| A29 | collision on the 96-bit truncated audit key | speed: full 256-bit key | `cache miss` (full digest differs) | PENDING: step 4 (4.5: full 256-bit audit key) |
+| A27 | REUSED verdict shown as PASS (report, GUI or G8) | speed and 4: REUSED is its own status | `REUSED is not PASS` | `gates/policy_check.py` on `policy/fail_reused_g3/report.json` |
+| A28 | forged `.work/audit-<target>-<digest>.json` with only the standard axioms | speed: the audit cache becomes signed receipts | `audit receipt signature invalid` | PENDING: step 4 (4.5: audit receipts; tested in tests/test_audit_receipt.py, no gate case yet) |
+| A29 | collision on the 96-bit truncated audit key | speed: full 256-bit key | `cache miss` (full digest differs) | PENDING: step 4 (4.5: full 256-bit audit key; tested in tests/test_audit_receipt.py, no gate case yet) |
 | A30 | reuse in a release run or in G0 | speed: release and G0 always cold | `reuse refused in cold run` | PENDING: step 5 (5.7: release and G0 always cold) |
 | A31 | mutmut kill results reused after a test-only change that deleted an assertion | speed: test files in the mutmut key | `cache miss` then the surviving mutant | PENDING: step 5 (5.4: test files in the mutmut key) |
