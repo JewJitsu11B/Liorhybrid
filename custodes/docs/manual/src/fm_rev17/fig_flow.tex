@@ -1,0 +1,78 @@
+% Rev. 13 figure: end-to-end flow of Custodiet Scientiam, from a claim or a data set to a release decision.
+% Gate names from custodes/gates/g0_meta.py ... g8_scope.py at commit 97b5c77.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  box/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,text width=#1},
+  box/.default=2.6cm,
+  untr/.style={box=#1,dashed},untr/.default=2.6cm,
+  tr/.style={box=#1,fill=black!8},tr/.default=2.6cm,
+  gate/.style={draw,fill=blue!6,rounded corners=1pt,align=left,inner sep=2.5pt,text width=5.1cm},
+  out/.style={box=#1,fill=green!10},out/.default=2.2cm,
+  bad/.style={box=#1,fill=red!8},bad/.default=2.2cm,
+  lane/.style={font=\small\bfseries,anchor=west}]
+% ---------------- lanes ----------------
+\node[lane] at (-1.6,0.45) {1. Inputs};
+\node[lane] at (-1.6,-1.75) {2. Untrusted production};
+\node[lane] at (-1.6,-5.0) {3. Independent checking};
+\node[lane] at (-1.6,-7.75) {4. Release gates (fail closed)};
+\node[lane] at (-1.6,-14.55) {5. Outcome};
+% ---------------- 1. inputs ----------------
+\node[box=3.0cm] (paper) at (0.4,-0.6) {\textbf{a paper}\\claims tagged \code{\textbackslash lean\{name\}}};
+\node[box=3.0cm] (lproj) at (4.2,-0.6) {\textbf{a Lean project}\\toolchain, lakefile, sources};
+\node[box=3.0cm] (data) at (8.0,-0.6) {\textbf{data + a stated rule}\\observations, cost $d$, $\tau$};
+\node[box=3.0cm] (prob) at (11.8,-0.6) {\textbf{a problem}\\matrix, LP, game, causal graph};
+% ---------------- 2. production ----------------
+\node[untr=3.0cm] (lean) at (4.2,-2.6) {author's Lean proofs\\(checked later, not trusted now)};
+\node[untr=3.0cm] (search) at (8.0,-2.6) {witness search\\Python, Rust, python-flint};
+\node[untr=3.0cm] (dowo) at (11.8,-2.6) {external producers\\e.g. DoWOPRCalc (causal)};
+\node[box=4.0cm,fill=yellow!12] (cert) at (9.9,-4.2) {\textbf{certificate} \code{custodes.cert/1}: claim + witness, exact rationals, sha256 seal; \code{.meta.toml} provenance sidecar};
+% ---------------- 3. checking ----------------
+\node[tr=2.9cm] (kern) at (0.6,-6.6) {Lean kernel: checker +\\soundness theorem\\(\code{check c = true} $\to$ claim)};
+\node[box=2.9cm] (repy) at (4.3,-6.6) {exact Python re-check\\shares no code with\\producer or checker};
+\node[box=2.9cm] (z3) at (8.0,-6.6) {Z3, SageMath, Arb,\\Cadabra2, CrossHair:\\other routes, same claim};
+\node[tr=2.9cm] (nan) at (11.7,-6.6) {reference kernel replay +\\nanoda (independent\\Rust kernel)};
+% ---------------- 4. gates ----------------
+\node[gate] (g0) at (2.2,-8.8) {\textbf{G0 meta-gate} runs first: every gate on planted pass/fail fixtures; must reject what it should};
+\node[gate,below=1.5mm of g0] (g1) {\textbf{G1 forbidden tokens}: no \code{sorry}, \code{admit}, \code{native\_decide}, \code{unsafe}};
+\node[gate,below=1.5mm of g1] (g2) {\textbf{G2 axiom audit}: only \code{propext}, \code{Classical.choice}, \code{Quot.sound}; every file built};
+\node[gate,below=1.5mm of g2] (g3) {\textbf{G3 independent replay}: export, re-check in a fresh process and in nanoda};
+\node[gate,below=1.5mm of g3] (g4) {\textbf{G4 statement registry}: tag $\to$ one declaration $\to$ fingerprint; satisfiability witness required};
+\node[gate] (g5) at (8.9,-8.8) {\textbf{G5 certificates}: each kind accepted by the kernel checker; corruption suite refused};
+\node[gate,below=1.5mm of g5] (g6) {\textbf{G6 Python re-checks}: every script in an isolated copy, PASS = total, FAIL = 0};
+\node[gate,below=1.5mm of g6] (g7) {\textbf{G7 reproducibility pins}: toolchain, commits and package versions pinned, never a branch};
+\node[gate,below=1.5mm of g7] (g8) {\textbf{G8 tool scope}: each tool examined exactly what it claims (tool certificates)};
+\node[box=5.1cm,fill=orange!10,below=1.5mm of g8] (st) {\textbf{advanced self-test}: recompute every number in the paper; plant faults in data, code, paper and gates; each must be caught for its stated reason};
+% ---------------- 5. outcome ----------------
+\node[out=2.6cm] (acc) at (1.0,-15.4) {\textbf{release}\\every declared gate exits 0};
+\node[bad=2.6cm] (rej) at (5.0,-15.4) {\textbf{blocked}\\exit 1 (reject) or 2 (error)};
+\node[out=3.0cm] (inf) at (9.0,-15.4) {\textbf{inference verdict}\\ACCEPT / REJECT / ABSTAIN\\with its reason};
+\node[box=2.6cm] (hum) at (12.9,-15.4) {\textbf{a person} reads each\\fingerprinted statement once};
+% ---------------- arrows: production ----------------
+\draw[->] (lproj) -- (lean);
+\draw[->] (data) -- (search);
+\draw[->] (prob) -- (dowo);
+\draw[->] (prob.south west) -- (search.north east);
+\draw[->] (search.south) -- (search.south |- cert.north);
+\draw[->] (dowo.south) -- (dowo.south |- cert.north);
+% paper claims go straight to the statement registry
+\draw[->,densely dotted] (paper.west) -- (-1.9,-0.6) |- (g4.west);
+\node[font=\tiny,rotate=90,anchor=south] at (-1.9,-10.2) {cited statements, read by G4};
+% ---------------- arrows: to the checkers ----------------
+\draw[thick,orange!70!black] (cert.south) -- (cert.south |- 0,-5.65);
+\draw[thick,orange!70!black] (0.6,-5.65) -- (cert.south |- 0,-5.65);
+\foreach \n in {kern,repy,z3} \draw[->,thick,orange!70!black] (\n.north |- 0,-5.65) -- (\n.north);
+\node[anchor=south west,orange!60!black] at (2.0,-5.65) {each certificate, to every route};
+\draw[->] (lean.south) -- (lean.south |- 0,-5.25) -| (nan.north);
+\draw[->] (lean.south west) -- ++(-1.0,-0.5) -| ([xshift=6pt]kern.north);
+% ---------------- arrows: to the gates ----------------
+\draw[very thick,blue!50!black] (-0.6,-8.15) -- (13.3,-8.15);
+\foreach \n in {kern,repy,z3,nan} \draw[->,thick,blue!50!black] (\n.south) -- (\n.south |- 0,-8.15);
+\draw[->,thick,blue!50!black] (2.2,-8.15) -- (g0.north);
+\draw[->,thick,blue!50!black] (8.9,-8.15) -- (g5.north);
+% ---------------- arrows: outcome ----------------
+\draw[->,thick] (g4.south -| acc.north) -- (acc.north);
+\draw[->,thick] (g4.south -| rej.north) -- (rej.north);
+\draw[->,thick] (st.south -| inf.north) -- (inf.north);
+\draw[->,thick] (st.south west) -- (rej.north east);
+\draw[->,dashed] (g4.east) -- ++(0.3,0) |- (12.9,-14.45) -- (hum.north);
+\node[font=\tiny,anchor=south west] at (10.2,-14.45) {fingerprints, for human reading};
+\end{tikzpicture}

@@ -1,0 +1,27 @@
+% Rev. 13 figure: the "witness protection programme" of V0.1.6_PLAN.md section 1, the bar a certificate
+% family must clear before it counts as shipped.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  box/.style={draw,rounded corners=2pt,align=center,inner sep=3pt},
+  untr/.style={box,dashed,fill=white},
+  tr/.style={box,fill=black!8},
+  dat/.style={box,fill=white}]
+  \node[untr,text width=2.1cm] (prod) at (0,0) {producer\\(untrusted: Python,\\Rust, DoWOPRCalc)};
+  \node[dat,text width=2.3cm] (cert) at (3.0,0) {certificate JSON\\claim + witness\\sha256 seal};
+  \node[dat,text width=2.3cm] (meta) at (3.0,-1.45) {\code{.meta.toml}: source,\\citation status, scope,\\expected verdict};
+  \node[tr,text width=2.8cm] (lean) at (6.6,1.05) {Lean checker + soundness\\theorem (kernel, G5)};
+  \node[dat,text width=2.8cm] (py) at (6.6,0) {exact Python re-check,\\no shared code (G6)};
+  \node[dat,text width=2.8cm] (z3) at (6.6,-1.05) {Z3 decides the claim\\without the witness};
+  \node[tr,text width=2.0cm] (gates) at (10.0,0) {gates G0--G8\\fail closed};
+  \node[box,text width=1.75cm,fill=green!10] (v) at (12.55,0) {ACCEPT\\REJECT\\ABSTAIN};
+  \node[untr,text width=2.2cm] (corr) at (10.0,-1.6) {planted corruptions\\(self-test pool)};
+  \draw[->] (prod) -- (cert);
+  \draw[->] (cert.east) -- (lean.west);
+  \draw[->] (cert) -- (py);
+  \draw[->] (cert.east) -- (z3.west);
+  \draw[->] (lean.east) -- (gates.west);
+  \draw[->] (py) -- (gates);
+  \draw[->] (z3.east) -- (gates.west);
+  \draw[->] (gates) -- (v);
+  \draw[->] (corr) -- (gates);
+  \draw[-,dotted] (meta) -- (cert);
+\end{tikzpicture}
