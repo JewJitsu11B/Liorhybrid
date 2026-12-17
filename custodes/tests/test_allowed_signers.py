@@ -56,3 +56,19 @@ def test_principals_unique_and_namespaces_known() -> None:
 def test_the_failure_this_guards_is_caught() -> None:
     glued = 'release@author namespaces="custodes.runreport/1"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7RYs1z5Jf7YOPbDkiNolDEsgYPckapnrQaALP5atIf'
     assert not LINE.match(glued)
+
+
+# Every kind a release run signs with its one key (runner: toolcert, runreport; receipt.py and reuse.py: receipt;
+# G3 --release: declcert). A missing namespace refuses the run at G8 or G3 after an hour (17 Dec 2026, twice).
+RELEASE_SIGNS = ("custodes.toolcert/1", "custodes.runreport/1", "custodes.receipt/1", "custodes.declcert/1")
+
+
+@pytest.mark.skipif(not ALLOWED.is_file(), reason="signing not enabled in this checkout")
+def test_release_key_covers_every_release_namespace() -> None:
+    for ln in _entries():
+        m = LINE.match(ln)
+        if m and m["principal"] == "release@author":
+            missing = [ns for ns in RELEASE_SIGNS if ns not in m["ns"].split(",")]
+            assert not missing, f"release@author may not sign {missing}"
+            return
+    pytest.fail("no release@author line")
