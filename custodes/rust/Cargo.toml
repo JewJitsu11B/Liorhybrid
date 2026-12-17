@@ -3,7 +3,7 @@ resolver = "2"
 members = ["custodes-core", "custodes-cert", "custodes-check", "custodes-cli"]
 
 [workspace.package]
-version = "0.1.5"
+version = "0.1.8"
 edition = "2021"
 repository = "https://github.com/JewJitsu11B/custodiet-scientiam"
 authors = ["Sam Leizerman"]

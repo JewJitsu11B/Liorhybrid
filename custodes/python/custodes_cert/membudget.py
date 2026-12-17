@@ -4,7 +4,7 @@ Replaces the all-or-nothing heavy-job lock (`~/.custodes-heavy.lock`) without br
 
 - A budget job holds that lock SHARED for its whole run. A legacy job holding it EXCLUSIVE (`flock` with no
   flags) still has the machine to itself: budget jobs wait for it, and it waits for them.
-- Each job reserves `gb` gigabytes from a pool (`CUSTODES_POOL_GB`, default: the memory Linux sees minus 8 GB) and
+- Each job reserves `gb` gigabytes from a pool (`CUSTODES_POOL_GB`, default: the WSL allotment, the memory Linux sees rounded up to 4 GB) and
   runs under a cgroup cap of exactly that much (`systemd-run --user --scope -p MemoryMax`), so a wrong estimate
   kills the job (reported as killed, never as a verdict) and can never overcommit the machine.
 - A reservation is taken from the timing ledger when not given: the largest peak of the series' last 5 completed
@@ -43,7 +43,9 @@ from . import timings
 
 SCHEMA = "custodes.budget/1"
 PRIORITIES = {"critical": 0, "normal": 1, "low": 2}
-HEADROOM_GB = 8          # kept free for the OS, sessions and the scheduler itself
+HEADROOM_GB = 0          # none (Sam, 17 Dec 2026: "I said 64"): the pool is the whole WSL allotment; each job's
+                         # own MemoryMax cap still binds, and swap covers the memory the kernel keeps
+ALLOT_STEP_GB = 4        # WSL allotments are set in whole GB; Linux sees about 1.2 GB less (kernel reserve)
 MARGIN = 1.25            # reservation = measured peak x MARGIN
 MIN_GB = 2
 BYPASS_S = 900           # a waiter that does not fit may be overtaken for at most this long
@@ -69,7 +71,9 @@ def pool_gb() -> int:
         return int(env)
     for line in Path("/proc/meminfo").read_text().splitlines():
         if line.startswith("MemTotal:"):
-            return max(MIN_GB, int(line.split()[1]) // (1024 * 1024) - HEADROOM_GB)
+            seen = int(line.split()[1]) / (1024 * 1024)            # GB Linux sees (64 GB allotted -> 62.8)
+            allot = -(-int(seen) // ALLOT_STEP_GB) * ALLOT_STEP_GB  # back to the allotment (64)
+            return max(MIN_GB, allot - HEADROOM_GB)
     raise RuntimeError("cannot read MemTotal from /proc/meminfo")
 
 
