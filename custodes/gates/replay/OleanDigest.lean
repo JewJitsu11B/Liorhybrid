@@ -13,6 +13,12 @@ inductive its whole block, its constructors and its recursors (and their rule ri
 constructor its inductive, for a recursor its block; for a quotient constant `Eq` and the `Quot` package;
 `Nat` for a Nat literal, `Char.ofNat` and `String.ofList` for a String literal. Unsafe constants are skipped.
 
+`OleanDigest --known FILE <Mod>...` (the Library Builder, python/custodes_cert/certbatch.py): FILE lists names
+(one JSON array of components per line) whose declarations the Cert Library already certifies. The closure walk
+stops at them: they are neither printed nor followed. Roots are never skipped. The caller matches every such
+declaration of the export against its Library line and its recomputed key instead (G3's cross_check with
+`known`); without --known the output is exactly as before.
+
 This file shares no code with the exporter. The hash is a Merkle sha256 over the expression DAG, the same
 function `digest_export` in `gates/g3_replay.py` computes from the export; a node's message is a one-letter
 tag, the 32-byte digests of its children, then its own variable-length field (decimal number or UTF-8 text):
@@ -176,7 +182,8 @@ def nameJson (n : Name) : String :=
   "[" ++ ",".intercalate parts ++ "]"
 
 /-- The closure of `roots` under the exporter's dependency rules, in visiting order. -/
-def closure (env : Environment) (recMap : NameMap (Array Name)) (roots : List Name) : Array ConstantInfo := Id.run do
+def closure (env : Environment) (recMap : NameMap (Array Name)) (roots : List Name)
+    (skip : NameHashSet := {}) : Array ConstantInfo := Id.run do
   let mut stack : Array Name := roots.toArray.reverse
   let mut seen : NameHashSet := {}
   let mut out : Array ConstantInfo := #[]
@@ -185,6 +192,7 @@ def closure (env : Environment) (recMap : NameMap (Array Name)) (roots : List Na
     stack := stack.pop
     if seen.contains c then continue
     seen := seen.insert c
+    if skip.contains c then continue
     let some ci := env.find? c | continue
     if ci.isUnsafe then continue
     out := out.push ci
@@ -212,10 +220,31 @@ def closure (env : Environment) (recMap : NameMap (Array Name)) (roots : List Na
 
 end OleanDigest
 
+/-- A name from its JSON array of components (strings and numbers), as nameJson writes it. -/
+def nameOfJson (j : Json) : Option Name := do
+  let arr ← j.getArr?.toOption
+  arr.foldlM (init := Name.anonymous) fun n c =>
+    match c with
+    | .str s => some (n.str s)
+    | .num k => if k.exponent == 0 && k.mantissa >= 0 then some (n.num k.mantissa.toNat) else none
+    | _ => none
+
 open OleanDigest in
-def main (args : List String) : IO UInt32 := do
+def main (args0 : List String) : IO UInt32 := do
+  let mut args := args0
+  let mut known : NameHashSet := {}
+  if args.head? == some "--known" then
+    let some f := args[1]? | IO.eprintln "usage: OleanDigest [--known FILE] <Mod>..."; return 2
+    for line in (← IO.FS.lines (System.FilePath.mk f)) do
+      if line.all Char.isWhitespace then continue
+      match Json.parse line with
+      | .ok j => match nameOfJson j with
+        | some n => known := known.insert n
+        | none => IO.eprintln s!"--known: not a name: {line}"; return 2
+      | .error e => IO.eprintln s!"--known: {e}"; return 2
+    args := args.drop 2
   if args.isEmpty then
-    IO.eprintln "usage: OleanDigest <Mod>..."
+    IO.eprintln "usage: OleanDigest [--known FILE] <Mod>..."
     return 2
   initSearchPath (← findSysroot)
   let modNames := args.map String.toName
@@ -240,7 +269,8 @@ def main (args : List String) : IO UInt32 := do
     if let .recInfo r := ci then
       for i in r.all do
         recMap := recMap.insert i (((recMap.find? i).getD #[]).push r.name)
-  let consts := closure env recMap roots
+  let skip : NameHashSet := known.fold (fun acc n => if rootSet.contains n then acc else acc.insert n) {}
+  let consts := closure env recMap roots skip
   let out ← IO.getStdout
   let mut st : St := {}
   for ci in consts do

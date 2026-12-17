@@ -591,10 +591,30 @@ def read_olean_digests(path: Path) -> tuple[Digests, set[Name]]:
     return out, roots
 
 
-def cross_check(label: str, export: Path, olean_digests: Path, roots: list[Name], rep: Report) -> None:
-    """Compare the export (as the kernels read it) with the .olean environment, constant by constant."""
+def cross_check(label: str, export: Path, olean_digests: Path, roots: list[Name], rep: Report,
+                known: Digests | None = None) -> None:
+    """Compare the export (as the kernels read it) with the .olean environment, constant by constant.
+
+    With `known` (the Library Builder: declarations the Cert Library certifies, kind and hashes from their
+    bundle lines), OleanDigest did not walk below them; an export declaration outside the .olean list is then
+    accepted only if it is known with equal kind, type hash and value hash. The caller must also check that
+    every such declaration's recomputed key equals its Library key: that chain is what shows nothing below a
+    known declaration is missing from the export."""
     want, want_roots = read_olean_digests(olean_digests)
     got = digest_export(export)
+    matched = 0
+    if known:
+        bad = 0
+        for n in [n for n in got if n not in want and n in known]:
+            if got[n] != known[n]:
+                bad += 1
+                if bad <= 5:
+                    rep.fail(f"{label}: export differs from its Library certificate: {dotted(n)}")
+                continue
+            want[n] = got[n]
+            matched += 1
+        if bad > 5:
+            rep.fail(f"{label}: export differs from its Library certificates: {bad - 5} further declarations")
     if not want:
         rep.fail(f"{label}: export differs from .olean: the .olean digest list is empty")
         return
@@ -620,7 +640,8 @@ def cross_check(label: str, export: Path, olean_digests: Path, roots: list[Name]
     if shown > 5:
         rep.fail(f"{label}: export differs from .olean: {shown - 5} further differences")
     if not (missing or extra or shown) and set(roots) == want_roots:
-        rep.note(f"{label}: export agrees with .olean on {len(want)} declarations (type and value hashes)")
+        lib = f", {matched} of them through their Library certificates" if known else ""
+        rep.note(f"{label}: export agrees with .olean on {len(want)} declarations (type and value hashes){lib}")
 
 
 _DIGEST_BIN: dict[str, Path] = {}
@@ -643,16 +664,21 @@ def digest_binary(host: Path, workdir: Path) -> Path:
     return _DIGEST_BIN[lean_bin]
 
 
-def olean_digests(host: Path, modules: list[str], extra: Path | None, out: Path, workdir: Path) -> None:
+def olean_digests(host: Path, modules: list[str], extra: Path | None, out: Path, workdir: Path,
+                  known: Path | None = None) -> None:
+    """OleanDigest over `modules`; with `known` (a names file) the closure walk stops at those declarations,
+    which the caller must then match through cross_check(known=...)."""
     exe = digest_binary(host, workdir)
-    cmd = f'{_env_with(extra)}{_cap_prefix(DIGEST_CAP)}"{exe}" {" ".join(modules)} > "{out}"'
+    kn = f'--known "{known}" ' if known is not None else ""
+    cmd = f'{_env_with(extra)}{_cap_prefix(DIGEST_CAP)}"{exe}" {kn}{" ".join(modules)} > "{out}"'
     with BUDGET.take(DIGEST_CAP):
         r = run(["lake", "env", "sh", "-c", cmd], host, 7200)
     if r.returncode != 0:
         raise GateError(f"OleanDigest of {modules[:3]} failed (rc {r.returncode}): {r.stderr[-1500:]}")
 
 
-def _timed(cmd: list[str], cwd: Path, cap: str = KERNEL_CAP) -> tuple[subprocess.CompletedProcess[str], float]:
+def _timed(cmd: list[str], cwd: Path, cap: str | None = None) -> tuple[subprocess.CompletedProcess[str], float]:
+    cap = cap or KERNEL_CAP          # read at call time: the Library Builder lowers the caps for a run
     with BUDGET.take(cap):
         t0 = time.monotonic()
         r = run(cmd, cwd, 7200)
@@ -824,7 +850,8 @@ def certify_unit(rep: Report, *, label: str, export: Path, host: Path, roots: li
 
 def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
                  tamper: Table | None, host: Path, prep_s: float = 0.0, digests: Path | None = None,
-                 mode: str = "default", run_id: str = "") -> UnitCone:
+                 mode: str = "default", run_id: str = "",
+                 known: Digests | None = None) -> UnitCone:
     t_unit = time.monotonic()
     if tamper:
         apply_tamper(label, export, tamper)
@@ -847,7 +874,10 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         rep.fail(f"{label}: non-standard axioms in the closure: {', '.join(bad_ax)}")
     if digests is None:
         raise GateError(f"{label}: no .olean digest list for the export cross-check")
-    cross_check(label, export, digests, roots, rep)
+    if known is None:
+        cross_check(label, export, digests, roots, rep)
+    else:
+        cross_check(label, export, digests, roots, rep, known)
 
     # Lean's kernel in a fresh environment, and the independent kernel, at the same time: two separate
     # processes reading the same finished export, so neither can see or affect the other.

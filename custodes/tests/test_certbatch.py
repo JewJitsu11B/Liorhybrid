@@ -40,6 +40,9 @@ def _tree(tmp: Path) -> Path:
 @pytest.fixture()
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     lean = _tree(tmp_path)
+    monkeypatch.setattr(cb, "DEFAULT_CAPS", {})          # cmd_run fills it, and set_caps changes _FakeG3:
+    for n in ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT"):   # both restored per test
+        monkeypatch.setattr(_FakeG3, n, "12G" if n == "KERNEL_CAP" else "24G")
     monkeypatch.setattr(cb, "lean_dir", lambda: lean)
     monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tmp_path / "store"))
     monkeypatch.setattr(api, "root", lambda: tmp_path / "checkout")
@@ -77,7 +80,8 @@ def test_state_resets_when_a_package_revision_changes(env: Path) -> None:
 
 
 def _args(**kw: object) -> argparse.Namespace:
-    d: dict[str, object] = {"batch": 1, "jobs": 1, "max_batches": 10, "max_minutes": 5.0, "allow_unsigned": False}
+    d: dict[str, object] = {"batch": 1, "jobs": 1, "max_batches": 10, "max_minutes": 5.0, "allow_unsigned": False,
+                            "cap": 0, "library": False}
     d.update(kw)
     return argparse.Namespace(**d)
 
@@ -87,7 +91,7 @@ def test_run_refused_without_signing_key(env: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(cb, "signing_available", lambda: False)
     called: list[list[str]] = []
 
-    def fake(mods: list[str], run_id: str) -> dict[str, object]:
+    def fake(mods: list[str], run_id: str, known: object = None) -> dict[str, object]:
         called.append(mods)
         return {}
     monkeypatch.setattr(cb, "certify_batch", fake)
@@ -98,14 +102,10 @@ def test_run_refused_without_signing_key(env: Path, monkeypatch: pytest.MonkeyPa
 def test_first_failure_stops_and_records_only_passes(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cb, "signing_available", lambda: True)
 
-    class G3:
-        @staticmethod
-        def digest_binary(host: Path, d: Path) -> Path:
-            return d
-    monkeypatch.setattr(cb, "_g3", lambda: G3)
+    monkeypatch.setattr(cb, "_g3", lambda: _FakeG3)
     seen: list[list[str]] = []
 
-    def fake(mods: list[str], run_id: str) -> dict[str, object]:
+    def fake(mods: list[str], run_id: str, known: object = None) -> dict[str, object]:
         seen.append(mods)
         ok = mods != ["Mathlib.Mid"]
         return {"verdict": "PASS" if ok else "FAIL", "bundle": "b" if ok else None, "signed": ok,
@@ -117,3 +117,53 @@ def test_first_failure_stops_and_records_only_passes(env: Path, monkeypatch: pyt
     assert isinstance(done, dict) and sorted(cast(dict[str, object], done)) == ["Mathlib.Low"]
     log = [json.loads(x) for x in (cb.work_dir() / "log.jsonl").read_text().splitlines()]
     assert [x["verdict"] for x in log] == ["PASS", "FAIL"]
+
+
+class _FakeG3:
+    """Stands in for gates/g3_replay.py in cmd_run tests: pins hold, caps are plain attributes."""
+    PINS = Path("pins")
+    KERNEL_CAP = "12G"
+    EXPORT_CAP = "24G"
+    DIGEST_CAP = "24G"
+    OLEAN_CAP_DEFAULT = "24G"
+
+    class Report:
+        def __init__(self, gate: str) -> None:
+            self.findings: list[str] = []
+
+    @staticmethod
+    def check_pins(host: Path, pins: Path, rep: object) -> bool:
+        return True
+
+    @staticmethod
+    def digest_binary(host: Path, d: Path) -> Path:
+        return d
+
+
+def test_measured_cap_twice_the_peak_floor_and_ceiling() -> None:
+    assert cb.measured_cap([], 24) == cb.CAP_FIRST_G
+    lines: list[dict[str, object]] = [{"verdict": "PASS", "max_child_rss_gb": 2.8},
+                                      {"verdict": "FAIL", "max_child_rss_gb": 30.0}]   # failures do not count
+    assert cb.measured_cap(lines, 24) == cb.CAP_FLOOR_G
+    assert cb.measured_cap(lines + [{"verdict": "PASS", "max_child_rss_gb": 5.1}], 24) == 11
+    assert cb.measured_cap([{"verdict": "PASS", "max_child_rss_gb": 15.6}], 24) == 24
+
+
+def test_killed_at_lowered_cap_is_rerun_at_full_caps(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A batch whose process was killed at a lowered cap is not a FAIL: it is rerun at the gate's own caps,
+    and only that verdict is recorded."""
+    monkeypatch.setattr(cb, "signing_available", lambda: True)
+    g3 = _FakeG3
+    monkeypatch.setattr(cb, "_g3", lambda: g3)
+    calls: list[tuple[str, str]] = []
+
+    def fake(mods: list[str], run_id: str, known: object = None) -> dict[str, object]:
+        calls.append((mods[0], g3.EXPORT_CAP))
+        if g3.EXPORT_CAP != "24G":
+            return {"verdict": "FAIL", "findings": [f"nanoda {cb.KILL_MARK} 9 on the export"], "bundle": None}
+        return {"verdict": "PASS", "bundle": "b", "signed": True, "date": "d", "findings": []}
+    monkeypatch.setattr(cb, "certify_batch", fake)
+    assert cb.cmd_run(_args(max_batches=1)) == 0
+    assert calls == [("Mathlib.Low", "8G"), ("Mathlib.Low", "24G")]
+    done = cb.load_state(env)["modules"]
+    assert isinstance(done, dict) and sorted(cast(dict[str, object], done)) == ["Mathlib.Low"]

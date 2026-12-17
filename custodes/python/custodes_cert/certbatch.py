@@ -27,19 +27,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
+import resource
 import shutil
 import sys
 import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import cast
 
-from . import api, sign
+from . import api, declcert, sign
+from .declcert import Name
 
 STATE_SCHEMA = "custodes.certbatch/1"
 CORE_PREFIXES = ("Init", "Lean", "Std", "Lake")
@@ -190,32 +194,76 @@ def digest_bin_dir() -> Path:
     return d
 
 
-def certify_batch(mods: list[str], run_id: str) -> Json:
-    """Export, check with both kernels, cross-check, write the bundle, then path B. Returns the log record."""
+@dataclass
+class Known:
+    """Declarations the Cert Library already certifies (bundles that hold): kind and hashes, and key."""
+    digests: dict[Name, tuple[str, str, str]] = field(default_factory=dict[Name, tuple[str, str, str]])
+    keys: dict[Name, str] = field(default_factory=dict[Name, str])
+
+    def add_bundle(self, path: Path) -> None:
+        with open(path, encoding="utf-8") as fh:
+            next(fh)                                    # header
+            for line in fh:
+                if not line.strip():
+                    continue
+                r = cast(Json, json.loads(line))
+                n: Name = tuple(cast(list[str | int], r["name"]))
+                self.digests[n] = (str(r["kind"]), str(r["type_hash"]), str(r["value_hash"]))
+                self.keys[n] = str(r["key"])
+
+
+def load_known(require_signature: bool) -> Known:
+    """Every bundle of the store that holds (signature when required, keys recompute)."""
+    ix = declcert.Index.load_store(api.root(), api.root(), require_signature=require_signature)
+    kn = Known()
+    for p in ix.bundles:
+        kn.add_bundle(p)
+    return kn
+
+
+LIB_MARK = "Library certificate"       # findings that a retry without the Library can clear
+KILL_MARK = "killed by signal"         # a process hit a lowered cap: retried at the full caps
+
+
+def certify_batch(mods: list[str], run_id: str, known: Known | None = None) -> Json:
+    """Export, check with both kernels, cross-check, write the bundle, then path B. Returns the log record.
+
+    With `known`, OleanDigest skips the declarations the Library certifies; each of them must match its
+    Library line (cross_check) and its recomputed key must equal its Library key (checked here), so the
+    chain shows nothing below it changed or is missing. Binary pins are checked once per run (cmd_run)."""
     g3 = _g3()
     from gates.common import GateError, Report
     host = lean_dir()
     rep = Report("CERTBATCH")
     t0 = time.monotonic()
     cone = None
+    skipped = 0
     label = f"certbatch {mods[0]}" + (f" (+{len(mods) - 1})" if len(mods) > 1 else "")
-    rec: Json = {"run": run_id, "modules": mods, "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    rec: Json = {"run": run_id, "modules": mods, "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                 "caps": g3.EXPORT_CAP}
     try:
-        if not g3.check_pins(host, g3.PINS, rep):
-            rec |= {"verdict": "ERROR", "findings": rep.findings}
-            return rec
         with tempfile.TemporaryDirectory(prefix="certbatch-") as tds:
             td = Path(tds)
-            g3.digest_binary(host, digest_bin_dir())
             ud = td / "unit"
             ud.mkdir()
             exp, roots, dg = ud / "x.ndjson", ud / "x.roots", ud / "x.digest"
             g3.export_modules(host, mods, None, exp, roots)
-            g3.olean_digests(host, mods, None, dg, td)
+            here: dict[Name, tuple[str, str, str]] | None = None
+            kfile: Path | None = None
+            if known is not None and known.digests:
+                here = {n: known.digests[n] for n in g3.scan_export(exp)["decls"] if n in known.digests}
+                kfile = ud / "known.names"
+                kfile.write_text("".join(json.dumps(list(n)) + "\n" for n in here), encoding="utf-8")
+                skipped = len(here)
+            g3.olean_digests(host, mods, None, dg, td, kfile)
             cone = g3.check_export(label, exp, roots, rep, ud, None, host, time.monotonic() - t0, dg,
-                                   "certbatch", run_id)
+                                   "certbatch", run_id, here)
             exp.unlink()
-            if cone.bundle is not None:
+            if here and known is not None and cone.bundle is not None:
+                diff = [n for n in here if n in cone.cone and cone.cone[n] != known.keys[n]]
+                for n in diff[:5]:
+                    rep.fail(f"{label}: key differs from its {LIB_MARK}: {'.'.join(map(str, n))}")
+            if cone.bundle is not None and not rep.findings:
                 g3.check_olean(label, host, mods, None, False, rep, ud)
     except GateError as e:
         rep.fail(f"{label}: {e}")
@@ -231,14 +279,50 @@ def certify_batch(mods: list[str], run_id: str) -> Json:
     decls = sum(1 for _ in open(bundle, encoding="utf-8")) - 1 if bundle is not None else 0
     rec |= {"verdict": "PASS" if not rep.findings and bundle is not None else "FAIL",
             "findings": rep.findings[:20], "bundle": str(bundle) if bundle else None, "signed": signed,
-            "declarations": decls, "seconds": round(time.monotonic() - t0, 1),
-            "notes": [n for n in rep.notes if "time " in n or "bundle" in n or "accepts" in n][:12]}
+            "declarations": decls, "library_matched": skipped, "seconds": round(time.monotonic() - t0, 1),
+            "max_child_rss_gb": round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1e6, 2),
+            "notes": [n for n in rep.notes if "time " in n or "bundle" in n or "accepts" in n or "agrees" in n][:12]}
     if rec["verdict"] != "PASS" and not rep.findings:
         cast(list[str], rec["findings"]).append(f"{label}: no bundle written ({cone.why if cone else 'error'})")
     return rec
 
 
+# ------------------------------------------------------------------ memory caps from measured peaks
+
+CAP_FLOOR_G = 6
+CAP_FIRST_G = 8                 # before any peak is logged (largest measured on a batch so far: 2.8 GB)
+
+
+def measured_cap(lines: list[Json], default_g: int) -> int:
+    """Twice the largest child-process peak of the last 50 passing batches, at least CAP_FLOOR_G, at most
+    the gate's own cap. A batch killed at a lowered cap is rerun at the full caps (cmd_run)."""
+    peaks = [float(cast(float, x["max_child_rss_gb"])) for x in lines
+             if x.get("verdict") == "PASS" and isinstance(x.get("max_child_rss_gb"), (int, float))][-50:]
+    if not peaks:
+        return min(CAP_FIRST_G, default_g)
+    return max(CAP_FLOOR_G, min(default_g, math.ceil(2 * max(peaks))))
+
+
+def set_caps(g3: object, g: int | None) -> dict[str, str]:
+    """Lower (or with None restore) G3's per-process caps for this run; returns the previous values."""
+    names = ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT")
+    old = {n: cast(str, getattr(g3, n)) for n in names}
+    for n in names:
+        setattr(g3, n, f"{g}G" if g is not None else DEFAULT_CAPS.get(n, old[n]))
+    return old
+
+
+DEFAULT_CAPS: dict[str, str] = {}
+
+
 # ------------------------------------------------------------------ commands
+
+def read_log() -> list[Json]:
+    lp = work_dir() / "log.jsonl"
+    if not lp.is_file():
+        return []
+    return [cast(Json, json.loads(x)) for x in lp.read_text(encoding="utf-8").splitlines() if x.strip()]
+
 
 def cmd_run(a: argparse.Namespace) -> int:
     lean = lean_dir()
@@ -260,40 +344,79 @@ def cmd_run(a: argparse.Namespace) -> int:
     run_id = "certbatch-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     t_end = time.monotonic() + a.max_minutes * 60
     batches = [todo[i:i + a.batch] for i in range(0, min(len(todo), a.batch * a.max_batches), a.batch)]
+    if not batches:
+        print("certbatch: nothing left to certify")
+        return 0
+    g3 = _g3()
+    prep = g3.Report("CERTBATCH")
+    if not g3.check_pins(lean, g3.PINS, prep):          # once per run: the binaries every batch runs
+        print("certbatch: binary pins do not hold: " + "; ".join(prep.findings))
+        return 2
+    g3.digest_binary(lean, digest_bin_dir())            # compiled once, before the threads share it
+    if not DEFAULT_CAPS:
+        DEFAULT_CAPS.update({n: cast(str, getattr(g3, n)) for n in
+                             ("KERNEL_CAP", "EXPORT_CAP", "DIGEST_CAP", "OLEAN_CAP_DEFAULT")})
+    default_g = int(DEFAULT_CAPS["EXPORT_CAP"].rstrip("G"))
+    cap = a.cap if a.cap else measured_cap(read_log(), default_g)
+    set_caps(g3, cap)
+    known = load_known(require_signature=signed_now) if a.library else None
+    print(f"certbatch: {len(batches)} batch(es) of up to {a.batch}, {a.jobs} at once, caps {cap}G per process; "
+          f"Library: {len(known.digests) if known else 0} certified declarations to match against", flush=True)
     mu = threading.Lock()
     stop = threading.Event()
     done_n = 0
-    failed = False
+    failed = threading.Event()
+    retry: list[list[str]] = []
+
+    def finish(mods: list[str], rec: Json) -> None:
+        nonlocal done_n
+        log_line(rec)
+        print(f"certbatch: {rec['verdict']} {len(mods)} module(s) from {mods[0]}: "
+              f"{rec.get('declarations', 0)} declarations ({rec.get('library_matched', 0)} matched to the "
+              f"Library), {rec.get('seconds')} s, caps {rec.get('caps')}, signed {rec.get('signed')}", flush=True)
+        if rec["verdict"] != "PASS":
+            for f in cast(list[str], rec.get("findings", []))[:5]:
+                print(f"  {f}", flush=True)
+            failed.set()
+            stop.set()                  # the first failure stops new batches; running ones finish
+            return
+        mstate = cast(dict[str, Json], state["modules"])
+        for m in mods:
+            mstate[m] = {"bundle": rec["bundle"], "signed": rec["signed"], "date": rec["date"], "run": run_id}
+        save_state(state)
+        if known is not None and rec.get("bundle"):
+            known.add_bundle(Path(cast(str, rec["bundle"])))
+        done_n += len(mods)
 
     def one(mods: list[str]) -> None:
-        nonlocal done_n, failed
         if stop.is_set() or time.monotonic() > t_end:
             return
-        rec = certify_batch(mods, run_id)
+        rec = certify_batch(mods, run_id, known)
+        fs = " ".join(cast(list[str], rec.get("findings", [])))
+        if rec["verdict"] != "PASS" and LIB_MARK in fs:
+            with mu:
+                log_line(rec | {"retried": "without the Library"})
+            rec = certify_batch(mods, run_id, None)
+            fs = " ".join(cast(list[str], rec.get("findings", [])))
+        if rec["verdict"] != "PASS" and KILL_MARK in fs:
+            with mu:
+                log_line(rec | {"retried": "at the full caps"})
+                retry.append(mods)
+            return
         with mu:
-            log_line(rec)
-            print(f"certbatch: {rec['verdict']} {len(mods)} module(s) from {mods[0]}: "
-                  f"{rec.get('declarations', 0)} declarations, {rec.get('seconds')} s, signed {rec.get('signed')}",
-                  flush=True)
-            if rec["verdict"] != "PASS":
-                for f in cast(list[str], rec.get("findings", []))[:5]:
-                    print(f"  {f}", flush=True)
-                failed = True
-                stop.set()              # the first failure stops new batches; running ones finish
-                return
-            mstate = cast(dict[str, Json], state["modules"])
-            for m in mods:
-                mstate[m] = {"bundle": rec["bundle"], "signed": rec["signed"], "date": rec["date"], "run": run_id}
-            save_state(state)
-            done_n += len(mods)
+            finish(mods, rec)
 
-    if batches:
-        _g3().digest_binary(lean, digest_bin_dir())   # compiled once, before the threads share it
     # Batches run side by side; every capped process still waits on G3's shared memory budget, so the number
     # of jobs is bounded by memory, not by this flag.
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
         list(pool.map(one, batches))
-    if failed:
+    if retry and not failed.is_set():
+        set_caps(g3, None)
+        for mods in retry:
+            if failed.is_set():
+                break
+            finish(mods, certify_batch(mods, run_id, known))
+    if failed.is_set():
         return 1
     left = len(pending(work_order(lean), state, signed_now))
     print(f"certbatch: {done_n} module(s) certified in this run; {left} left")
@@ -335,8 +458,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--batch", type=int, default=int(os.environ.get("CERTBATCH_SIZE", "8")))
     r.add_argument("--max-batches", type=int, default=6)
     r.add_argument("--max-minutes", type=float, default=50.0)
-    r.add_argument("--jobs", type=int, default=int(os.environ.get("CERTBATCH_JOBS", "2")))
+    r.add_argument("--jobs", type=int, default=int(os.environ.get("CERTBATCH_JOBS", "4")))
     r.add_argument("--allow-unsigned", action="store_true")
+    r.add_argument("--cap", type=int, default=0, help="per-process cap in GB (default: from measured peaks)")
+    r.add_argument("--no-library", dest="library", action="store_false",
+                   help="check every closure in full, without matching against the Library")
     sub.add_parser("status")
     p = sub.add_parser("plan")
     p.add_argument("--limit", type=int, default=20)

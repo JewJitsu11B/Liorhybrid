@@ -274,13 +274,19 @@ class Index:
     ignored: list[tuple[Path, str]] = field(default_factory=list[tuple[Path, str]])
 
     @classmethod
-    def load(cls, paths: Iterable[Path], root: Path, run: str | None = None) -> Index:
+    def load(cls, paths: Iterable[Path], root: Path, run: str | None = None,
+             require_signature: bool = True) -> Index:
         """Load bundles whose signature verifies against root/keys/allowed_signers (namespace
-        custodes.declcert/1) and whose keys recompute; with `run`, only bundles written in that run."""
+        custodes.declcert/1) and whose keys recompute; with `run`, only bundles written in that run.
+
+        `require_signature=False` is for the Library Builder's unsigned measurement mode only: a bundle with
+        no signature file is then loaded (one whose signature exists and fails is still ignored). A release
+        (release_cone) never passes it."""
         ix = cls()
         for p in paths:
             v = sign.verify(p, root, KIND)
-            if not v.ok:
+            unsigned_ok = not require_signature and not Path(str(p) + ".sig").exists()
+            if not v.ok and not unsigned_ok:
                 ix.ignored.append((p, v.reason))
                 continue
             got = check_bundle(p)
@@ -298,10 +304,11 @@ class Index:
         return ix
 
     @classmethod
-    def load_store(cls, checkout: Path, root: Path, store: Path | None = None, run: str | None = None) -> Index:
+    def load_store(cls, checkout: Path, root: Path, store: Path | None = None, run: str | None = None,
+                   require_signature: bool = True) -> Index:
         """Every bundle under the store (refused if inside the checkout)."""
         d = bundle_dir(checkout, store)
-        return cls.load(sorted(d.glob("*.jsonl")) if d.is_dir() else [], root, run)
+        return cls.load(sorted(d.glob("*.jsonl")) if d.is_dir() else [], root, run, require_signature)
 
     def certified(self, name: Name | str, key: str) -> bool:
         return (name if isinstance(name, str) else dotted(name)) in self.by_key.get(key, set())
