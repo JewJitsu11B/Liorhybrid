@@ -1,0 +1,30 @@
+{
+ "verdict": "PASS",
+ "trust": "kernel",
+ "data": {
+  "spec_id": "Q.lp_optimal",
+  "sha256": "ef6532f97fcf4d82bb3047675185b1b4df31ecda082337d32043adaa20f4994f",
+  "rechecker": "python/check_lp.py (sympy, shares no code with custodes_cert)",
+  "message": "PASS=5 FAIL=0"
+ },
+ "errors": [],
+ "provenance": {
+  "api": "custodes.alexandria/1",
+  "verb": "recheck",
+  "authority": "the release gates (G0 to G8); no answer here is a release verdict",
+  "root": "/home/sam_leizerman/custodes-alex/custodes",
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "manifest_sha256": "cfeca53e16ea2433d3a427c9bc711fd757e3973bf6fed3256f9d005549e0328b",
+  "git_head": "03afa13ca407a9fde7a73e57f554afa0a21d988f",
+  "python": "3.14.11",
+  "libs": {
+   "flint": "0.9.0",
+   "sympy": "1.14.0"
+  },
+  "rechecks_tried": [
+   "rust (/home/sam_leizerman/custodes-alex/custodes/rust/target/debug/custodiet): UNSUPPORTED",
+   "check_lp.py: PASS"
+  ]
+ },
+ "seconds": 0.747
+}

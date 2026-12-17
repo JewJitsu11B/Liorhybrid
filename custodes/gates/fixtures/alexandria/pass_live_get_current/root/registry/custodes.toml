@@ -1,0 +1,8 @@
+[[entry]]
+tag = "Oct.N_mul"
+decl = "Custodes.Oct.N_mul"
+module = "Custodes.Algebra.Octonion"
+expr_hash = "4063083959"
+deps_hash = "3762330080421475309"
+pp_sha256 = "b15476c6f27e2f536b2ea6116df6ae8ccb7a890b90a5a8a02093a164d42c72bd"
+statement = "∀ {R : Type u_1} [inst : CommRing R] (x y : Custodes.Oct R), (x * y).N = x.N * y.N"

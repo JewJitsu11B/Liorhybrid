@@ -1,0 +1,5 @@
+kind = "live"
+verb = "get"
+key = "Oct.N_mul"
+root = "root"
+want_verdict = "FOUND"

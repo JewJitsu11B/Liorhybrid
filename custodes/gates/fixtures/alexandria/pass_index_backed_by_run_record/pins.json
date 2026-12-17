@@ -1,0 +1,8 @@
+{
+ "toolchain": "leanprover/lean4:v4.35.0",
+ "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+ "physlib": "not used",
+ "bin.lean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+ "bin.leanchecker": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+ "bin.nanoda_bin": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

@@ -1,0 +1,36 @@
+{
+ "verdict": "REUSED",
+ "trust": "kernel",
+ "data": {
+  "spec_id": "Q.inverse",
+  "sha256": "a01141d456d86e1ba57726b69d8cca60489d43402a8e253b91be691888e2ac5a",
+  "result": "planted"
+ },
+ "errors": [],
+ "provenance": {
+  "api": "custodes.alexandria/1",
+  "verb": "check",
+  "authority": "the release gates (G0 to G8); no answer here is a release verdict",
+  "root": "/home/sam_leizerman/custodes-alex/custodes",
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "manifest_sha256": "cfeca53e16ea2433d3a427c9bc711fd757e3973bf6fed3256f9d005549e0328b",
+  "git_head": "03afa13ca407a9fde7a73e57f554afa0a21d988f",
+  "python": "3.14.11",
+  "libs": {
+   "flint": "0.9.0",
+   "sympy": "1.14.0"
+  },
+  "reuse_key": "5b01701525c70e72c02ef8fa5a2253a1be7851d2c5af3ef856bb5f15254646e0",
+  "reused_run": "fixture",
+  "reused_at": "2026-12-17T00:00:00Z",
+  "reuse_inputs": {
+   "cert_sha256": "a01141d456d86e1ba57726b69d8cca60489d43402a8e253b91be691888e2ac5a",
+   "lean_sha256": "a3090439f55be28ce7c0e3f865448a24e53f415264a03495b696d3b357570a21",
+   "toolchain": "leanprover/lean4:v4.35.0",
+   "manifest_sha256": "cfeca53e16ea2433d3a427c9bc711fd757e3973bf6fed3256f9d005549e0328b",
+   "library_tree": "518040177cebb665823709dcd75ededbefdecb71f5727ebe87f7ae29733d487f"
+  }
+ },
+ "seconds": 0.0097,
+ "sandbox": "none (v0.1.8 step 6 pending)"
+}
