@@ -35,6 +35,8 @@ usage: custodiet [--root DIR] [--json] <command>
                           exit 0 all passed, 1 a step failed or a release was refused,
                           2 setup or config error, 3 passed but something was skipped
                           (skipped is never passed), 4 passed only with waivers (never 0)
+  verify REPORT_DIR       verify the signed run receipt (receipt.json) and report.json of a run for this
+                          checkout: signatures, tree hash, override-log head; exit 0 holds, 1 does not
   gui                     the desktop window over the same steps: checkboxes, live status, report,
                           'Save as CI config' (needs Tk)
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
@@ -83,6 +85,7 @@ fn main() {
         ["pyenv", rest @ ..] => py_module(&o, "custodes_cert.pyenv", rest, PyArgs::None, 2),
         ["run", rest @ ..] => py_module(&o, "custodes_cert.runner", rest, PyArgs::Root, 4),
         ["gui", rest @ ..] => py_module(&o, "custodes_cert.gui", rest, PyArgs::Root, 2),
+        ["verify", dir] => py_module(&o, "custodes_cert.receipt", &["verify", dir], PyArgs::Root, 1),
         _ => {
             eprintln!("{USAGE}");
             2

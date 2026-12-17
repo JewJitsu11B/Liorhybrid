@@ -59,3 +59,13 @@ script = "policy_check.py"
 fixtures = "fixtures/policy"
 arg = "--report"
 case_file = "report.json"
+
+# Run receipts (v0.1.8 mechanism 3, step 4): a signed receipt must hold for its checkout. Planted: a receipt
+# replayed on another tree (A13), a verdict edited after signing (A20), a report swapped and re-signed, a
+# foreign key, a missing signature; a good receipt must hold.
+[[gate]]
+id = "RECEIPT"
+script = "receipt_check.py"
+fixtures = "fixtures/receipt"
+arg = "--receipt"
+case_file = "rep/receipt.json"

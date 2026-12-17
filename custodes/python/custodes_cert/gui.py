@@ -232,6 +232,22 @@ def canonical(obj: object) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def receipt_lines(root: Path, report_json: Path) -> List[str]:
+    """The run receipt of a report, verified before the verdicts are shown (v0.1.8 step 4). Empty when the
+    checkout has no keys/allowed_signers (signing not enabled)."""
+    from . import receipt, sign
+    if not sign.enabled(root):
+        return []
+    rp = report_json.parent / "receipt.json"
+    if not rp.is_file():
+        return ["RECEIPT MISSING: this checkout signs its runs, but this report has no receipt.json; "
+                "do not trust the verdicts below."]
+    probs = receipt.problems(rp, root, report_json=report_json)
+    if probs:
+        return ["RECEIPT DOES NOT HOLD; do not trust the verdicts below:"] + [f"  {p}" for p in probs]
+    return ["Receipt verified: report.json and receipt.json are signed and speak for this checkout's tree."]
+
+
 def toolcert_summary(path: Path) -> List[str]:
     """Declared scope, actual scope and coverage of one tool run certificate, as plain text lines."""
     try:
@@ -642,6 +658,9 @@ class App:
         if rep.waivers:
             head += ["", "Waivers (listed first; each is a violation that was overridden by hand):"]
             head += [waiver_line(w) for w in rep.waivers]
+        root = getattr(self.backend, "root", None)
+        if isinstance(root, Path):
+            head = receipt_lines(root, Path(rep.report_json)) + head
         head += ["", f"Reports: {rep.report_md}  and  {rep.report_json}"]
         self.set_text(self.bottom_text, "\n".join(head))
         self.tree.delete(*self.tree.get_children())

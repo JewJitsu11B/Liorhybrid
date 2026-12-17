@@ -141,7 +141,7 @@ def verify(path: Path, root: Path, kind: str) -> Verdict:
 def main(argv: list[str] | None = None) -> int:
     """python -m custodes_cert.sign sign --kind KIND --key KEY FILE | verify --kind KIND [--root DIR] FILE"""
     import argparse
-    ap = argparse.ArgumentParser(prog="python -m custodes_cert.sign", description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(prog="python -m custodes_cert.sign", description=(__doc__ or "").split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     s1 = sub.add_parser("sign", help="sign FILE (its exact bytes); writes FILE.sig")
     s1.add_argument("--kind", required=True, choices=sorted(NAMESPACES))

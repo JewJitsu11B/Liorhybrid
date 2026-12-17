@@ -38,6 +38,8 @@ def checkout(tmp: Path, body: str) -> Path:
 def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch) -> Path:
     """Enable signing for `root`: a throwaway key outside it, its public half in keys/allowed_signers."""
     import subprocess
+    if not (root / ".git").exists():
+        subprocess.run(["git", "init", "-q", str(root)], check=True)   # the receipt's tree hash needs git
     key = tmp / "throwaway_battery"
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(key)], check=True,
                    stdin=subprocess.DEVNULL)
@@ -286,6 +288,17 @@ def test_signing_once_enabled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     v = sign.verify(root / "rep" / "report.json", root, "runreport")
     assert v.ok and v.principal == "battery@test", v.reason
     assert not sign.verify(root / "rep" / "report.json", root, "toolcert").ok
+    from custodes_cert import receipt
+    rp = root / "rep" / "receipt.json"
+    assert receipt.problems(rp, root, report_json=root / "rep" / "report.json") == []
+    rec = obj(json.loads(rp.read_text(encoding="utf-8")))
+    assert rec["signer"] == "battery@test" and rec["exit_code"] == 0 and rec["tree_hash"] == rec["tree_hash_start"]
+    assert (root / ".custodiet" / "receipt.json.sig").is_file()
+    assert receipt.main(["--root", str(root), "verify", str(root / "rep")]) == 0
+    (root / "new_file.txt").write_text("x", encoding="utf-8")             # the tree moves on: A13 for this run
+    assert any("receipt tree hash mismatch" in p for p in receipt.problems(rp, root))
+    assert receipt.main(["--root", str(root), "verify", str(root / "rep")]) == 1
+    (root / "new_file.txt").unlink()
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path / "absent"))
     assert go(root) == 2
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(root / "keys" / "allowed_signers"))   # inside the checkout

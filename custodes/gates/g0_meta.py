@@ -8,6 +8,7 @@ cannot be "caught" for the wrong reason. A gate that has never been seen failing
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +16,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import GATES, Report, Table, main_wrapper, toml_loads  # noqa: E402
+
+# G0 is always cold: no gate it tests may reuse a verdict from a receipt (speed section, A30).
+os.environ["CUSTODES_COLD"] = "1"
 
 # (case directory, its expected kind or None, the exit code or None, problems)
 CaseResult = tuple[Path, str | None, int | None, list[str]]

@@ -21,7 +21,9 @@ allowed that namespace (custodes_cert.sign). A missing, foreign or wrong-namespa
 no override can waive. Without keys/allowed_signers the gate notes that signing is not enabled.
 Then overrides (a covered violation is WAIVED, never PASS; --no-waivers makes it a failure), then the
 override log: hash chain intact, a `created` line per override, an `applied` line per waiver of this
-run, the certificate's log_head present, and hook failures of this run (fatal when hook_required)."""
+run, the certificate's log_head present, and hook failures of this run (fatal when hook_required). With signing
+enabled, the latest signed receipt (.custodiet/receipt.json) must verify, and its override-log head must still be a
+line of the log: the log only grows, so a missing head means it was truncated or rewritten (attack A16)."""
 from __future__ import annotations
 
 import argparse
@@ -38,7 +40,7 @@ from gates.common import (CUSTODES, GateError, Report, Table, TOMLDecodeError, m
                           toml_loads)
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import overrides as ov, sign, toolcert  # noqa: E402
+from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 
 SINGULAR = {"families": "family", "items": "item"}
@@ -319,6 +321,20 @@ def gate() -> int:
             lprobs.append(f"waiver {o.rule} {o.item} has no `applied` line for run {cert['run_id']}")
     if lines and cert["log_head"] not in {x.get("sha256") for x in events}:
         lprobs.append(f"certificate log_head {str(cert['log_head'])[:12]} is not in the log (lines removed after the run)")
+    latest = root / receipt.LATEST_REL
+    if sign.enabled(root) and latest.is_file():
+        rv = sign.verify(latest, root, "receipt")
+        if not rv.ok:
+            lprobs.append(f"latest receipt {receipt.LATEST_REL.as_posix()}: {rv.reason}")
+        else:
+            try:
+                head_problem = receipt.log_head_problem(receipt.load(latest), root)
+            except (OSError, ValueError) as e:
+                head_problem = f"latest receipt unreadable: {e}"
+            if head_problem:
+                lprobs.append(head_problem)
+            else:
+                rep.note(f"override log extends the log head of the latest signed receipt ({rv.principal})")
     for p in lprobs:
         rep.fail(f"log: {p} (cannot be overridden)")
     try:

@@ -1,2 +1,2 @@
-battery@fixture namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAdhqOVY9WcgHLJxTdBzbv278x1S0hBN4YsSS3Rs36fc
-owner@fixture namespaces="custodes.challenge-lock/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILgUu2wJnY1I44TcCH9SYJcYUk1/BawDHH3A1VBtDLX5
+battery@fixture namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBpUU7nEgeFNd4dya/CBWHs0zC+MPGHMtsoo+lobwVb8
+owner@fixture namespaces="custodes.challenge-lock/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEpB+0oOD4P426AIarURW8agvONnOI6+8WxhJDL3TNyV

@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import sign, toolcert
+from . import receipt, sign, timings, toolcert, treehash
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -437,8 +437,12 @@ def with_user_tool_dirs(path: str, home: Path) -> str:
     return os.pathsep.join(parts)
 
 
-def _env(root: Path) -> dict[str, str]:
+def _env(root: Path, cold: bool = False) -> dict[str, str]:
+    """The environment of every step and build. `cold` (release runs) sets CUSTODES_COLD=1: no gate reuses a
+    verdict from a receipt (speed section: release runs are always cold)."""
     env = dict(os.environ)
+    if cold:
+        env["CUSTODES_COLD"] = "1"
     env["PATH"] = with_user_tool_dirs(env.get("PATH", ""), Path.home())
     for v in THREAD_VARS:
         env[v] = "1"
@@ -533,6 +537,8 @@ class _Ctx:
     lock: threading.Lock = field(default_factory=threading.Lock)
     gil_off_cache: dict[str, bool] = field(default_factory=dict[str, bool])
     signing_key: Path | None = None   # set when the checkout has keys/allowed_signers (signing enabled)
+    tree_exclude: tuple[str, ...] = ()
+    tree_hash_start: str = ""         # the tree when the run began (signed runs; the receipt records it)
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -551,7 +557,7 @@ class _Ctx:
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
         try:
-            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root), stdout=subprocess.PIPE,
+            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root, self.cfg.release), stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
                                  bufsize=1, start_new_session=sys.platform != "win32")
         except OSError as e:
@@ -726,6 +732,20 @@ def _apply_overrides(ctx: _Ctx, step: Step, cert_path: Path, log: IO[str]) -> li
     return out
 
 
+TIMING_RC: dict[str, int] = {"PASS": 0, "WAIVED": 0, "FAIL": 1}   # statuses of a step that ran in full
+
+
+def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_id: str) -> None:
+    """Each step's run time into the timing ledger (timings.py). SKIP is not a run; any status other than a full
+    pass or reject is recorded with rc 2, which keeps it out of the 5-run average. Never changes the result."""
+    parts = (["release"] if release else []) + ([f"jobs={jobs}"] if jobs > 1 else [])
+    for o in outcomes:
+        if o.status == "SKIP":
+            continue
+        timings.safe_record(timings.Run(f"step:{o.step}", ",".join(parts), o.elapsed_s,
+                                        TIMING_RC.get(o.status, 2), note=f"run {run_id}"))
+
+
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     if ctx.cancel.is_set():
         return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
@@ -835,7 +855,8 @@ def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
         ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
         t0 = time.monotonic()
         try:
-            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root), capture_output=True, text=True, errors="replace",
+            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root, ctx.cfg.release), capture_output=True, text=True,
+                               errors="replace",
                                timeout=BUILD_TIMEOUT_S, check=False)
         except FileNotFoundError:
             return f"{what}: {argv[0]} was not found"
@@ -885,6 +906,12 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
                cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    if key is not None:
+        ctx.tree_exclude = receipt.exclusions(root, report_dir)
+        try:
+            ctx.tree_hash_start = treehash.tree_hash(root, ctx.tree_exclude)
+        except treehash.TreeHashError as e:
+            raise ConfigError(f"signing is enabled but the tree hash cannot be taken: {e}") from e
     steps = [s for s in reg.steps if s.id in selected]
     status = _tool_status(reg, root, [n for s in steps for n in s.needs])
     outcomes: dict[str, StepOutcome] = {}
@@ -995,6 +1022,47 @@ def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, objec
     return out
 
 
+def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list[StepOutcome], started: str,
+              finished: str, code: int, bottom: str, notes: list[str]) -> tuple[int, str]:
+    """Sign report.json and write the signed receipt (custodes.receipt/1). A release run whose tree changed
+    while it ran is refused: its verdicts would speak for a tree that no longer exists. Any signing failure
+    makes the run fail (exit 1). Returns the (possibly changed) exit code and bottom line."""
+    assert ctx.signing_key is not None
+    key = ctx.signing_key
+
+    def rewrite() -> None:
+        doc.update(exit_code=code, bottom_line=bottom, notes=notes)
+        json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    try:
+        end_hash = treehash.tree_hash(ctx.root, ctx.tree_exclude)
+        if end_hash != ctx.tree_hash_start:
+            notes.append(f"The tree changed while the run was going (tree hash {ctx.tree_hash_start[:12]} at the "
+                         f"start, {end_hash[:12]} at the end); the receipt speaks for the end state.")
+            if ctx.cfg.release:
+                code = 1
+                bottom = "RELEASE REFUSED: the tree changed during the run. " + bottom
+        notes.append("report.json is signed (report.json.sig, namespace custodes.runreport/1); the run receipt "
+                     "is receipt.json (custodes.receipt/1), also kept as .custodiet/receipt.json.")
+        rewrite()
+        sign.sign(json_path, key, "runreport")
+        policy = doc.get("policy")
+        rec = receipt.build(
+            root=ctx.root, run_id=ctx.run_id, started=started, finished=finished, release=ctx.cfg.release,
+            exit_code=code, tree_hash_start=ctx.tree_hash_start, exclude=ctx.tree_exclude, report_json=json_path,
+            steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code} for o in outcomes],
+            policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
+            signer=receipt.principal_of(key, ctx.root))
+        receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+    except (sign.SignError, treehash.TreeHashError, OSError) as e:
+        code = 1
+        bottom = f"RUN NOT SIGNED: {e}. " + bottom
+        notes.append(f"Signing failed: {e}.")
+        rewrite()
+        sign.sig_path(json_path).unlink(missing_ok=True)   # a signature over superseded bytes must not stay
+    return code, bottom
+
+
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
     code = _exit_code(outcomes)
     bottom = _bottom_line(outcomes, code)
@@ -1044,18 +1112,12 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         doc.update(policy=policy, exit_code=code, bottom_line=bottom)
         json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if ctx.signing_key is not None:
-        try:
-            sign.sign(json_path, ctx.signing_key, "runreport")
-            notes.append("report.json is signed (report.json.sig, namespace custodes.runreport/1).")
-        except sign.SignError as e:
-            code = 1
-            bottom = f"REPORT NOT SIGNED: {e}. " + bottom
-            notes.append(f"Signing report.json failed: {e}.")
-            doc.update(exit_code=code, bottom_line=bottom, notes=notes)
-            json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        code, bottom = _sign_run(ctx, doc, json_path, outcomes, started, finished, code, bottom, notes)
     else:
         notes.append(f"Signing is not enabled for this checkout (no {sign.ALLOWED_REL.as_posix()}): "
                      "nothing from this run is signed.")
+
+    _record_timings(outcomes, ctx.cfg.release, ctx.jobs, ctx.run_id)
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]

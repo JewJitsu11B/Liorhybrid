@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run custodes: first G0 (the gates are tested against planted violations), then every gate on
 each target and on every target it delegates to, then G8 on every tool run certificate in the report
-directory. Exit 0 only if every declared gate PASSes; gates a target does not declare are reported as
+directory (after verifying that directory's signed run receipt, when signing is enabled for the checkout).
+Exit 0 only if every declared gate PASSes; gates a target does not declare are reported as
 SKIP, and G8 is a SKIP row (never PASS) when the report directory holds no certificate. A target that
 declares no gate, or a gate id that does not exist, is a REJECT row; a run in which no gate other than G0
 passed is refused. A G8 run that passed only with waivers is a WAIVED row, never PASS, and the run exits 4
@@ -60,6 +61,25 @@ def with_delegates(ts: list[str]) -> list[str]:
     return out
 
 
+def receipt_rows(report_dir: Path) -> list[tuple[str, int, float, str]]:
+    """The run receipt of a runner report directory, verified before any of its verdicts is shown (v0.1.8
+    step 4). No row when signing is not enabled for the checkout; a signed checkout whose report directory has
+    no receipt, or a receipt that does not hold, is a REJECT row."""
+    sys.path.insert(0, str(HERE / "python"))
+    from custodes_cert import receipt, sign
+    if not sign.enabled(HERE) or not report_dir.is_dir():
+        return []
+    rp, jp = report_dir / "receipt.json", report_dir / "report.json"
+    t = time.time()
+    if not rp.is_file():
+        probs = [f"signature missing: no receipt.json in {report_dir.name}"]
+    else:
+        probs = receipt.problems(rp, HERE, report_json=jp if jp.is_file() else None)
+    for p in probs:
+        print(f"FAIL  receipt: {p}")
+    return [(f"receipt of {report_dir.name}", 1 if probs else 0, time.time() - t, "REJECT" if probs else "PASS")]
+
+
 def g8_rows(report_dir: Path, no_waivers: bool = False) -> list[tuple[str, int, float, str]]:
     """G8 on each tool run certificate of a runner report directory; one SKIP row when there is none."""
     certs = sorted((report_dir / "toolcerts").glob("*.toolcert.json"))
@@ -100,6 +120,7 @@ def main() -> int:
                 rows.append((f"{gid} on {Path(t).stem}", 0, 0.0, "SKIP"))
                 continue
             rows.append(run(f"{gid} on {Path(t).stem}", [sys.executable, str(HERE / "gates" / script), "--target", t]))
+    rows += receipt_rows(report_dir)
     rows += g8_rows(report_dir, no_waivers)
     print("\n=== custodes summary ===")
     for label, _code, secs, verdict in rows:
