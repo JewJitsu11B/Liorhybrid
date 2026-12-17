@@ -1,0 +1,9 @@
+id = "A08"
+title = "a definition used by a challenge changed behind the same name"
+mechanism = "2: definition hashes in the lock"
+reason = "challenge definition changed:"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g4_registry.py"
+arg = "--target"
+case = "../../g4/fail_challenge_def_changed/target.toml"   # an existing planted case, reused, not copied

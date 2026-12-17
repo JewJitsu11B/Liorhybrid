@@ -380,3 +380,21 @@ needs = ["python", "pytest", "mutmut"]
 est_s = 320
 interpreter = "venv"
 scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+
+# ---- v0.1.8 step 7: the attack catalogue (docs/plans/V0.1.8_PLAN.md, "Attack catalogue") ----
+# Cold: every entry executes its check on its planted case in every run; no verdict is ever reused. (The
+# runner has no reuse yet; when speed item 3 lands, this step must be excluded from it, like G0 and release
+# runs.) Exclusive because its entries replay G3 and G4 fixtures.
+
+[[step]]
+id = "attacks"
+group = "Self-tests"
+title = "Attack catalogue: every known attack refused for its named reason"
+description = "Runs every implemented entry of the attack catalogue (gates/fixtures/attacks) on its existing planted case, cold, and requires each to be refused with the catalogue's refusal string in the output. Entries not yet implemented are listed as PENDING with the step they wait for and never count as refused. A failure means an attack got through, was refused for another reason, a check crashed, or docs/ATTACKS.md is stale."
+command = ["{python}", "gates/attacks.py"]
+needs = ["python", "lean"]
+est_s = 300
+fixtures = "gates/fixtures/attacks_g0"
+interpreter = "venv"
+builds = ["lean"]
+exclusive = true

@@ -1,0 +1,9 @@
+id = "A06"
+title = "a challenge statement weakened (G0 meta case)"
+mechanism = "2: comparison against the signed lock"
+reason = "statement differs from challenge:"
+
+[check]
+script = "gates/fixtures/g0/_dummy/dummy_gate.py"
+arg = "--target"
+case = "target.toml"

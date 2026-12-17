@@ -59,3 +59,13 @@ script = "policy_check.py"
 fixtures = "fixtures/policy"
 arg = "--report"
 case_file = "report.json"
+
+# The attack-catalogue harness (v0.1.8 step 7). Each case is an entries folder of one catalogue entry whose
+# check is the G0 dummy gate: an entry refused for its reason must pass; an entry with the wrong reason, a check
+# that accepts or crashes, a reason that is not the catalogue string, or a mere deviation must each be caught.
+[[gate]]
+id = "ATTACKS"
+script = "attacks.py"
+fixtures = "fixtures/attacks_g0"
+arg = "--entries"
+case_file = "entries"

@@ -1,0 +1,9 @@
+id = "A04"
+title = "nanoda_bin replaced by a binary that always accepts"
+mechanism = "1: binary pins (G7, checked again at G3 start)"
+reason = "binary hash mismatch: nanoda_bin"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g3_replay.py"
+arg = "--target"
+case = "../../g3/fail_binary_pin/target.toml"   # an existing planted case, reused, not copied

@@ -1,0 +1,9 @@
+id = "A15"
+title = "unsigned toolcert or receipt (signature file deleted)"
+mechanism = "3"
+reason = "signature missing:"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g8_scope.py"
+arg = "--cert"
+case = "../../g8/fail_sig_missing/toolcert.json"   # an existing planted case, reused, not copied
