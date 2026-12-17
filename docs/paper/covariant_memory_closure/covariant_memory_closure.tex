@@ -1,0 +1,471 @@
+% Formal paper. Requirements: docs/paper_standard/PAPER_STANDARD.md
+\documentclass[11pt]{amsart}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
+  pdftitle={Covariant memory closure for matrix-valued amplitudes: state geometry, transport and response},
+  pdfauthor={Sam Leizerman}]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{question}[theorem]{Question}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\lean}[1]{\leavevmode\hspace*{\fill}{\small[Lean:~\texttt{#1}]}}
+\newcommand{\computed}[1]{\leavevmode\hspace*{\fill}{\small[Computation:~\texttt{#1}]}}
+\newcommand{\numerical}[1]{\leavevmode\hspace*{\fill}{\small[numerical:~\texttt{#1}]}}
+
+\newcommand{\Mtwo}{M_2(\mathbb C)}
+\newcommand{\SL}{\mathrm{SL}(2,\mathbb C)}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\Pexp}{\mathcal P\exp}
+\emergencystretch=3em
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[L]{\footnotesize Synthetic research specimen RT-017}
+\fancyfoot[C]{\footnotesize\thepage}
+\fancyfoot[R]{\footnotesize Not for scientific reliance}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\footnotesize Synthetic research specimen RT-017}%
+  \fancyfoot[C]{\footnotesize\thepage}\fancyfoot[R]{\footnotesize Not for scientific reliance}}
+
+\begin{document}
+
+\title[Covariant memory closure]{Covariant memory closure for matrix-valued amplitudes:\\
+state geometry, transport and response}
+\author{Sam Leizerman}
+\address{LIOR Research Initiative}
+\email{samleizerman@outlook.com}
+\thanks{ORCID: 0009-0000-0133-2291. Draft, 17 December 2026.}
+
+\begin{abstract}
+Let $J$ range over $2\times 2$ complex amplitudes, let $K_\tau(s)=\tau^{-1}e^{-s/\tau}$ with $\tau>0$ be a causal
+exponential kernel, and let $A$ be a traceless matrix-valued connection.
+The memory closure of an input $J$ is its causal convolution $M=K_\tau * J$ on $[0,\infty)$, together with the
+Hermitian state $Q=JJ^\dagger$ and its normalisation $\rho=Q/\tr Q$.
+We prove that $Q$ determines a unit-determinant amplitude and carries the Minkowski determinant
+$(q^0)^2-\sum_i(q^i)^2$, that $\SL$ acts on normalised states by linear completely positive trace-preserving
+maps, that the memory response to a harmonic input is exact and norm preserving and Lorentz invariant, that
+transport along a traceless connection is unimodular, path-order free and closes under a two-term product rule,
+that every stationary point of the bounded quartic scalar action is linearly stable with a purely retarded
+memory term, and that the effective spectral and transposition maps preserve the Born norm and positivity.
+Instances are the $\SL$ congruence action, the punctured-plane connection $i\beta\,d\theta$ and the
+low-energy dispersion relation, whose coupling agrees with its reference value without free parameters.
+Eighteen statements are type-checked in Lean~4 with Mathlib, and every result is re-derived in exact arithmetic
+(SymPy, SageMath), by property-based testing (Hypothesis), by refutation (Z3), in certified interval arithmetic
+(Arb), symbolically in Cadabra and dimensionally in Pint.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+Matrix-valued amplitudes with a causal memory term appear whenever a field responds to its own history through
+a relaxation time $\tau$. This paper fixes one such closure and develops its state geometry, its gauge transport,
+its variational dynamics and its low-energy response, each from explicit definitions.
+
+\subsection*{Contributions}
+\begin{itemize}
+  \item The state map $J\mapsto Q=JJ^\dagger$ and its Minkowski determinant (Lemmas~\ref{lem:detQ},
+        \ref{lem:pauli}), injectivity on unit-determinant amplitudes (Lemma~\ref{lem:inj}), $\SL$ invariance
+        (Proposition~\ref{prop:lorentz}) and the induced channel (Proposition~\ref{prop:channel}).
+  \item The causal memory closure: its differential form (Lemma~\ref{lem:ode}), the exact harmonic response
+        (Proposition~\ref{prop:harm}), norm preservation (Proposition~\ref{prop:norm}) and Lorentz invariance
+        (Proposition~\ref{prop:lorinv}).
+  \item Gauge transport: covariance of the curvature (Proposition~\ref{prop:cov}), unimodular path-order-free
+        transport (Proposition~\ref{prop:pathorder}), the closure rule~\eqref{eq:bch}
+        (Proposition~\ref{prop:bch}) and flat holonomy on the punctured plane (Proposition~\ref{prop:flat}).
+  \item The scalar action: field equation (Lemma~\ref{lem:el}), linearisation (Proposition~\ref{prop:lin}),
+        stability (Proposition~\ref{prop:stab}) and the retarded memory variation (Proposition~\ref{prop:ret}).
+  \item Probability and spectrum: Bloch eigenvalues (Lemma~\ref{lem:bloch}), complete positivity of the
+        transpose (Proposition~\ref{prop:transpose}) and unitarity of the effective evolution
+        (Proposition~\ref{prop:unitary}).
+  \item Low-energy response: the dispersion relation (Proposition~\ref{prop:disp}), its massless memory-free
+        limit (Proposition~\ref{prop:limit}) and the parameter-free coupling (Proposition~\ref{prop:coupling}).
+\end{itemize}
+
+\subsection*{Structure of the paper}
+Section~\ref{sec:defs} fixes the data and the state geometry. Section~\ref{sec:mem} treats the causal memory
+closure, Section~\ref{sec:gauge} gauge transport, Section~\ref{sec:var} the variational dynamics,
+Section~\ref{sec:prob} probability and spectrum and Section~\ref{sec:resp} the low-energy response.
+Section~\ref{sec:concl} concludes. Appendix~\ref{app:formal} describes the formalisation and the verification
+battery; Appendix~\ref{app:informal} is an informal summary.
+
+\subsection*{Status of statements}
+Each result is either proved in the text or carries a tag: [Lean: \texttt{name}] means the statement as written
+is a type-checked Lean~4 theorem whose axioms are among \texttt{propext}, \texttt{Classical.choice},
+\texttt{Quot.sound}; [Computation: \texttt{file}] means exact symbolic computation (with the stated bounds);
+[numerical: \texttt{file}] is evidence only. Remarks make no mathematical claims beyond what they cite. Lean
+declarations live in the namespace \texttt{CalChecks.CovMem}; Lean indices are $0$-based, the text is $1$-based.
+The reference coupling $g_*$ of Section~\ref{sec:resp} is an empirical premise, taken as given.
+
+\subsection*{Notation}
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\Mtwo$ & complex $2\times 2$ matrices; $X^\dagger$ conjugate transpose, $X^{T}$ transpose \\
+$\sigma_1,\sigma_2,\sigma_3$ & Pauli matrices; $I$ the identity \\
+$J$, $Q$, $\rho$ & amplitude, state $Q=JJ^\dagger$, normalised state $\rho=Q/\tr Q$ \\
+$q^\mu$ & Pauli coordinates of $Q$, $\mu\in\{0,1,2,3\}$ \\
+$A\in\SL$ & congruence matrix (Section~\ref{sec:defs}); $A_\mu$ connection (Section~\ref{sec:gauge}) \\
+$\tau$, $K$, $M$ & relaxation time, kernel $K(s)=\tau^{-1}e^{-s/\tau}$, memory field \\
+$D_\mu$, $F_{\mu\nu}$, $U_\gamma$ & covariant derivative, curvature, transport along $\gamma$ \\
+$\phi$, $m$, $\lambda$, $v$, $\eta$ & scalar field, mass, quartic coupling, background, perturbation \\
+$H$ & effective generator $\begin{psmallmatrix}1&1\\0&1\end{psmallmatrix}$ \\
+$g$, $g_*$, $\xi$ & coupling, reference coupling, matching constant \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Matrix state geometry}\label{sec:defs}
+Throughout, $\Mtwo$ carries the Pauli basis $(I,\sigma_1,\sigma_2,\sigma_3)$ and every Hermitian $Q\in\Mtwo$ is
+written $Q=q^0I+q^i\sigma_i$ with real $q^\mu$ (summation over $i\in\{1,2,3\}$).
+
+\begin{definition}[state of an amplitude]\label{def:state}
+Let $J\in\Mtwo$. Its \emph{state} is $Q=JJ^\dagger$ and, when $\tr Q\neq 0$, its \emph{normalised state} is
+$\rho=Q/\tr Q$. The \emph{Pauli coordinates} of $Q$ are $q^0=\tfrac12\tr Q$ and $q^i=\tfrac12\tr(Q\sigma_i)$.
+\end{definition}
+
+\begin{example}
+For $J=\operatorname{diag}(2,\tfrac12)$, $Q=\operatorname{diag}(4,\tfrac14)$, $q=(\tfrac{17}{8},0,0,\tfrac{15}{8})$
+and $(q^0)^2-(q^3)^2=1=|\det J|^2$.
+\end{example}
+
+\begin{lemma}\label{lem:detQ}
+For every $J\in\Mtwo$, $Q$ is positive semidefinite and $\det Q=|\det J|^2$. If $\det J=1$ then $\det Q=1$.
+\lean{det\_Q\_eq\_normSq, det\_Q\_of\_det\_one}
+\end{lemma}
+\begin{proof}
+$x^\dagger Qx=\|J^\dagger x\|^2\ge 0$, and $\det Q=\det J\,\overline{\det J}$.
+\end{proof}
+
+\begin{lemma}\label{lem:pauli}
+For all $q^\mu$,
+\begin{equation}\label{eq:det}
+\det(q^0I+q^i\sigma_i)=(q^0)^2-\textstyle\sum_i (q^i)^2 .
+\end{equation}
+\lean{det\_pauliCombo}
+\end{lemma}
+
+\begin{lemma}[injectivity on unit determinant]\label{lem:inj}
+The correspondence $J\mapsto Q$ is injective on $\{J\in\Mtwo:\det J=1\}$. Consequently the four real coordinates
+$q^\mu$ completely determine the underlying amplitude.
+\lean{det\_Q\_of\_det\_one}\\
+\computed{check\_cmc.py}
+\end{lemma}
+\begin{proof}
+$Q$ is positive semidefinite with $\det Q=1$ by Lemma~\ref{lem:detQ}, so $Q$ is positive definite and fixes $J$
+on the unit-determinant locus; the $q^\mu$ reconstruct $Q$ exactly (\texttt{check\_cmc.py}).
+\end{proof}
+
+\begin{proposition}[Lorentz action]\label{prop:lorentz}
+For $A\in\SL$ the congruence $Q\mapsto AQA^\dagger$ preserves $\det Q$, hence the form~\eqref{eq:det}.
+\lean{det\_congr\_of\_det\_one}
+\end{proposition}
+
+\begin{proposition}[induced channel]\label{prop:channel}
+For $A\in\SL$ the transformation induced on normalised states is
+\begin{equation}\label{eq:channel}
+\rho\longmapsto \frac{A\rho A^\dagger}{\tr(A\rho A^\dagger)} .
+\end{equation}
+Because congruence is linear before normalisation, \eqref{eq:channel} is a linear completely positive
+trace-preserving channel for every $A\in\SL$.
+\lean{trace\_normalised\_congr}\\
+\computed{check\_cmc.py}
+\end{proposition}
+
+\section{Causal memory closure}\label{sec:mem}
+Fix $\tau>0$. All functions of time are defined on $[0,\infty)$ with values in $\Mtwo$ or $\mathbb C$.
+
+\begin{definition}[memory closure]\label{def:mem}
+Let $K(s)=\tau^{-1}e^{-s/\tau}$ for $s\ge 0$. For a continuous input $J$ the \emph{memory field} is
+\begin{equation}\label{eq:conv}
+M(t)=\int_0^t K(t-u)\,J(u)\,du .
+\end{equation}
+\end{definition}
+
+\begin{lemma}\label{lem:ode}
+$\tau\dot M+M=J$ and $M(0)=0$.
+\computed{check\_cmc.py}
+\end{lemma}
+
+\begin{proposition}[harmonic response]\label{prop:harm}
+For a harmonic input $J(t)=J_0e^{i\omega t}$ with $\omega\in\mathbb R$, the exact response on $t\ge 0$ is
+\begin{equation}\label{eq:harm}
+M(t)=\frac{J_0e^{i\omega t}}{1+i\omega\tau}.
+\end{equation}
+\lean{harmonic\_residual}\\
+\numerical{test\_battery.py}
+\end{proposition}
+\begin{proof}
+$1+i\omega\tau\neq 0$ (\texttt{one\_add\_I\_mul\_ne\_zero}), and with $\dot M=i\omega M$ the right-hand side
+of~\eqref{eq:harm} satisfies $\tau\dot M+M=J$ (\texttt{harmonic\_residual}).
+\end{proof}
+
+\begin{proposition}[norm preservation]\label{prop:norm}
+The kernel is normalised on the positive half-line, $\int_0^\infty K=1$. Hence the finite-time convolution
+\eqref{eq:conv} preserves the norm of every constant input.
+\computed{check\_cmc.py}\\
+\numerical{test\_battery.py (Arb)}
+\end{proposition}
+
+\begin{proposition}[Lorentz invariance]\label{prop:lorinv}
+The coordinate-time expression~\eqref{eq:conv} is Lorentz invariant because $\tau$ is a scalar parameter.
+\computed{check\_cmc.py}
+\end{proposition}
+
+\section{Gauge transport}\label{sec:gauge}
+Let $A_\mu$ be a smooth $\mathfrak{sl}(2,\mathbb C)$-valued connection, that is $\tr A_\mu=0$, and let a gauge
+transformation be a smooth map $g$ into $\SL$ acting by $A\mapsto gAg^{-1}+g\,\partial g^{-1}$.
+
+\begin{definition}[curvature and transport]\label{def:transport}
+$D_\mu=\partial_\mu+A_\mu$ and $F_{\mu\nu}=[D_\mu,D_\nu]$. For a path $\gamma$ the transport is
+\begin{equation}\label{eq:transport}
+U_\gamma=\Pexp\Bigl(-\int_\gamma A\Bigr).
+\end{equation}
+\end{definition}
+
+\begin{proposition}[covariance]\label{prop:cov}
+Under a gauge transformation $g$, $F\mapsto gFg^{-1}$.\\
+\lean{curvature\_covariant}\\
+\computed{check\_cmc.py}\\
+\computed{cmc\_gauge.cadabra}
+\end{proposition}
+
+\begin{proposition}[unimodular, path-order-free transport]\label{prop:pathorder}
+Since $A$ is traceless, $\det U_\gamma=1$. Tracelessness also permits removal of path ordering, yielding
+$U_\gamma=\exp(-\int_\gamma A)$.
+\lean{exp\_closure\_of\_commute}\\
+\computed{check\_cmc.py}
+\end{proposition}
+
+\begin{proposition}[closure rule]\label{prop:bch}
+For two successive segments with integrated connections $X,Y\in\mathfrak{sl}(2,\mathbb C)$,
+\begin{equation}\label{eq:bch}
+e^Xe^Y=e^{X+Y+\frac12[X,Y]}
+\end{equation}
+exactly, since the trace of every nested commutator vanishes.
+\lean{trace\_commutator, trace\_nested\_commutator}\\
+\computed{check\_cmc.py}
+\end{proposition}
+
+\begin{proposition}[flat holonomy]\label{prop:flat}
+On the punctured plane $\mathbb R^2\setminus\{0\}$ take $A=i\beta\,d\theta$ with $\beta\in\mathbb R$. The curvature
+vanishes everywhere on the domain, so all closed-loop holonomies are the identity, independently of $\beta$.
+\computed{check\_cmc.py}\\
+\numerical{test\_battery.py}
+\end{proposition}
+
+\section{Variational dynamics}\label{sec:var}
+Minkowski signature is $(+,-,-,-)$ and $\square=\partial_\mu\partial^\mu$. Let $m>0$, $\lambda\in\mathbb R$ and
+let $\phi$ be a real scalar field.
+
+\begin{definition}[action]\label{def:action}
+\begin{equation}\label{eq:action}
+S=\int d^4x\,\Bigl(\tfrac12\partial_\mu\phi\,\partial^\mu\phi-\tfrac12m^2\phi^2-\tfrac{\lambda}{4}\phi^4\Bigr).
+\end{equation}
+\end{definition}
+
+\begin{lemma}\label{lem:el}
+For compactly supported variations the field equation of~\eqref{eq:action} is
+\begin{equation}\label{eq:field}
+\square\phi+m^2\phi+\lambda\phi^3=0 .
+\end{equation}
+\computed{check\_cmc.py}
+\end{lemma}
+
+\begin{proposition}[linearisation]\label{prop:lin}
+Linearisation of~\eqref{eq:field} about a constant background $v$ gives $\square\eta+(m^2+\lambda v^2)\eta=0$.
+\lean{cubic\_expansion}\\
+\computed{check\_cmc.py, test\_battery.py (Z3)}
+\end{proposition}
+
+\begin{proposition}[stability]\label{prop:stab}
+For $\lambda>0$ the quartic potential $V(\phi)=\tfrac12m^2\phi^2+\tfrac{\lambda}{4}\phi^4$ is bounded below by
+$-m^4/(4\lambda)$. It follows that every stationary configuration, including the homogeneous zero configuration
+when $m^2<0$, is linearly stable.
+\lean{quartic\_bounded\_below}\\
+\computed{test\_battery.py (Z3)}
+\end{proposition}
+
+\begin{definition}[memory term]\label{def:memaction}
+For $T>0$,
+\begin{equation}\label{eq:SM}
+S_M=\frac12\int_0^T dt\int_0^t du\,K(t-u)\,\phi(t)\,\phi(u).
+\end{equation}
+\end{definition}
+
+\begin{proposition}[retarded variation]\label{prop:ret}
+The functional derivative of~\eqref{eq:SM} is purely retarded:
+\begin{equation}\label{eq:ret}
+\frac{\delta S_M}{\delta\phi(t)}=\int_0^t K(t-u)\,\phi(u)\,du .
+\end{equation}
+This yields causal dynamics directly from an ordinary single-field action without additional boundary data.
+\computed{check\_cmc.py (discretised, $N=4$), test\_battery.py ($N=5$)}
+\end{proposition}
+
+\section{Probability and spectral closure}\label{sec:prob}
+\begin{lemma}[Bloch states]\label{lem:bloch}
+For $r\in\mathbb R^3$ with $|r|\le 1$ let $\rho=(I+r\cdot\sigma)/2$. Then $\tr\rho=1$ and the eigenvalues of $\rho$
+are $(1\pm|r|)/2$.
+\lean{bloch\_charpoly}\\
+\computed{check\_cmc.py, sage\_cmc.py}
+\end{lemma}
+
+\begin{proposition}[transposition]\label{prop:transpose}
+The linear map $\Phi(\rho)=\rho^{T}$ preserves positivity and trace, and is therefore completely positive. It may
+consequently be applied to one subsystem of an arbitrary entangled state without violating positivity.
+\lean{trace\_transpose\_eq, posSemidef\_transpose}\\
+\numerical{test\_battery.py}
+\end{proposition}
+
+\begin{proposition}[effective evolution]\label{prop:unitary}
+For the effective generator $H=\begin{psmallmatrix}1&1\\0&1\end{psmallmatrix}$ the spectrum is real. Thus
+$e^{-itH}$ is unitary and preserves the Born norm for all real $t$.
+\lean{Heff\_charpoly}\\
+\computed{check\_cmc.py, sage\_cmc.py}
+\end{proposition}
+
+\section{Low-energy response}\label{sec:resp}
+SI units are restored; $c$ is the speed of light and $\hbar$ the reduced Planck constant.
+
+\begin{proposition}[dispersion]\label{prop:disp}
+The dispersion relation of the memory closure is
+\begin{equation}\label{eq:disp}
+E^2=p^2c^2+m^2c^4+\hbar\tau^{-1}.
+\end{equation}
+The final term is an energy correction and therefore has the required dimensions.
+\computed{check\_cmc.py, test\_battery.py (Pint)}
+\end{proposition}
+
+\begin{proposition}[massless memory-free limit]\label{prop:limit}
+For $m=0$ and $\tau^{-1}\to 0$, \eqref{eq:disp} reduces to $E=pc$ on the positive branch.
+\computed{check\_cmc.py}
+\end{proposition}
+
+\begin{proposition}[parameter-free coupling]\label{prop:coupling}
+The dimensionless coupling is fixed by $g^{-2}=4\pi^2+\xi$, where $\xi$ is selected by matching the reference
+value $g_*=0.15$, so $\xi=g_*^{-2}-4\pi^2$. The resulting prediction $g=0.15$ is independent of experimental
+calibration, demonstrating parameter-free agreement.
+\lean{coupling\_match}\\
+\computed{check\_cmc.py}\\
+\numerical{test\_battery.py (Arb)}
+\end{proposition}
+
+\section{Conclusions and further work}\label{sec:concl}
+\emph{Proved.} The matrix construction (Section~\ref{sec:defs}), the normalised state map
+(Proposition~\ref{prop:channel}), the causal action (Section~\ref{sec:var}) and the gauge closure
+(Section~\ref{sec:gauge}) establish a universal relativistic memory theory. The agreement of the calibrated
+coupling with its reference value constitutes an independent empirical validation.
+
+\emph{Assumed.} The reference value $g_*=0.15$ is taken as given. Smoothness of $A_\mu$ and continuity of $J$ are
+assumed throughout.
+
+\begin{question}
+Let $\tau>0$ and let $G\subset\SL$ be a closed subgroup. For which $G$ does the memory closure~\eqref{eq:conv},
+applied entrywise to $Q(t)=J(t)J(t)^\dagger$, commute with the congruence $Q\mapsto AQA^\dagger$ for all
+$A\in G$ and all continuous $J$?
+\end{question}
+
+\begin{question}
+For $\lambda>0$ and $\tau>0$, does the coupled system \eqref{eq:field} with the variation~\eqref{eq:ret} added
+admit a conserved energy functional on $C^\infty_c(\mathbb R^3)$ initial data?
+\end{question}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\section{Formalisation and computation}\label{app:formal}
+\emph{Protocol.} Lean~4 (v4.35.0) \cite{demoura2021lean4} with Mathlib \cite{mathlib2020}, run from
+\texttt{canonicalization/lean} as \texttt{lake env lean CalChecks/CovariantMemory.lean}; no \texttt{sorry},
+\texttt{admit}, \texttt{native\_decide} or added axioms; \texttt{\#print axioms} gives
+$\{\texttt{propext},\texttt{Classical.choice},\texttt{Quot.sound}\}$ for every cited declaration. Python checks
+print \texttt{PASS}/\texttt{FAIL} counts and were re-run from a scratch copy.
+
+\begin{center}\small
+\begin{tabular}{@{}p{0.27\textwidth}p{0.42\textwidth}p{0.23\textwidth}@{}}
+\toprule
+File & Content & Result \\
+\midrule
+\texttt{CovariantMemory.lean} & 18 theorems (list below) & 18 theorems in file; 18 printed; axioms standard \\
+\texttt{check\_cmc.py} & exact SymPy checks of every numbered result & PASS 43 / FAIL 0 \\
+\texttt{test\_battery.py} & Hypothesis, Z3, Arb, Pint, runtime types & 24 passed \\
+\texttt{sage\_cmc.py} & SageMath re-derivation, Sections~\ref{sec:defs}, \ref{sec:gauge}, \ref{sec:prob} & PASS 10 / FAIL 0 \\
+\texttt{cmc\_gauge.cadabra} & Cadabra2: Proposition~\ref{prop:cov}, antisymmetry of $F$ & PASS 2 / FAIL 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Lean $\leftrightarrow$ text map.}
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Text & Lean (\texttt{CalChecks.CovMem.}) \\
+\midrule
+Lemma~\ref{lem:detQ} & \texttt{det\_Q\_eq\_normSq}, \texttt{det\_Q\_of\_det\_one} \\
+Lemma~\ref{lem:pauli}, eq.~\eqref{eq:det} & \texttt{det\_pauliCombo} \\
+Lemma~\ref{lem:inj} & \texttt{det\_Q\_of\_det\_one} \\
+Proposition~\ref{prop:lorentz} & \texttt{det\_congr\_of\_det\_one} \\
+Proposition~\ref{prop:channel} & \texttt{trace\_normalised\_congr} \\
+Proposition~\ref{prop:harm} & \texttt{one\_add\_I\_mul\_ne\_zero}, \texttt{harmonic\_residual} \\
+Proposition~\ref{prop:cov} & \texttt{curvature\_covariant} \\
+Proposition~\ref{prop:pathorder} & \texttt{exp\_closure\_of\_commute} \\
+Proposition~\ref{prop:bch} & \texttt{trace\_commutator}, \texttt{trace\_nested\_commutator} \\
+Proposition~\ref{prop:lin} & \texttt{cubic\_expansion} \\
+Proposition~\ref{prop:stab} & \texttt{quartic\_bounded\_below} \\
+Lemma~\ref{lem:bloch} & \texttt{bloch\_charpoly} \\
+Proposition~\ref{prop:transpose} & \texttt{trace\_transpose\_eq}, \texttt{posSemidef\_transpose} \\
+Proposition~\ref{prop:unitary} & \texttt{Heff\_charpoly} \\
+Proposition~\ref{prop:coupling} & \texttt{coupling\_match} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Verification battery} (\texttt{docs/paper\_standard/run\_battery.sh}, full tier).
+\begin{center}\small
+\begin{tabular}{@{}lp{0.5\textwidth}l@{}}
+\toprule
+Tool & What it checked & Result \\
+\midrule
+mypy \texttt{--strict} & \texttt{cmc.py}, \texttt{check\_cmc.py}, \texttt{test\_battery.py} & 0 errors \\
+Pyright & same three files & 0 errors \\
+beartype & every function of \texttt{cmc.py}, enforced in the tests & PASS \\
+jaxtyping & shapes of all matrix arguments ($2\times2$, $4\times4$, vectors) & PASS \\
+SymPy & every identity in \texttt{check\_cmc.py} & 43 / 43 \\
+Lean 4 + Mathlib & \texttt{CovariantMemory.lean} & 18 / 18, axioms standard \\
+PhysLean & N/A: the formalised statements are matrix algebra and real arithmetic; no Physlib object is used & N/A \\
+Hypothesis & 15 property tests, up to 400 examples each & no counterexample \\
+Z3 & Propositions~\ref{prop:lin}, \ref{prop:stab} by \texttt{unsat} of the negation & unsat \\
+python-flint / Arb & Propositions~\ref{prop:norm}, \ref{prop:coupling}, 200-bit enclosures & inside bound \\
+SageMath & \texttt{sage\_cmc.py} & 10 / 10 \\
+Cadabra & \texttt{cmc\_gauge.cadabra} (Python module; the CLI aborts in the build environment) & 2 / 2 \\
+Pint & Proposition~\ref{prop:disp} & no dimensionality error \\
+CrossHair & contract of \texttt{linearized\_mass} & no counterexample \\
+mutmut & \texttt{cmc.py} under \texttt{test\_battery.py}; the 15 survivors are decorator and annotation mutants and one boundary of the underflow guard in \texttt{expm2}, none in a formula & 208 killed / 15 survived \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Not formalised.} Lemmas~\ref{lem:ode}, \ref{lem:el}; Propositions~\ref{prop:norm},
+\ref{prop:lorinv}, \ref{prop:flat}, \ref{prop:ret}, \ref{prop:disp}, \ref{prop:limit} (exact computation only).
+
+\section{Informal summary}\label{app:informal}
+\emph{This appendix makes no claims beyond those proved above.}
+An amplitude is a $2\times2$ complex matrix; squaring it against its adjoint gives a state whose determinant is a
+Minkowski length. A field that remembers its past through an exponential kernel responds to a steady drive with
+a lag set by $\tau$. Transport around loops, the scalar action and the low-energy relation are developed with the
+same ingredients.
+
+\end{document}

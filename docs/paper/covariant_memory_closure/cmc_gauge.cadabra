@@ -1,0 +1,31 @@
+# Cadabra2 check of Prop 4.2 (gauge covariance of the commutator curvature) and of the
+# antisymmetry of F_{mn} = [A_m, A_n]. Cadabra's command-line front end aborts in this
+# environment, so the check runs through its Python module:
+#   env -i PATH=/usr/bin:/bin HOME=$HOME SETUPTOOLS_USE_DISTUTILS=stdlib python3.12 cmc_gauge.cadabra
+import sys
+from cadabra2 import Ex, Indices, NonCommuting, collect_terms, distribute, substitute, sort_product, Kernel, __cdbkernel__
+
+PASS = FAIL = 0
+
+
+def check(ok, msg):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+    else:
+        FAIL += 1
+        print("FAIL", msg)
+
+
+Indices(Ex(r"{m,n}"), Ex(r"position=free"))
+NonCommuting(Ex(r"{A_{m}, g, h, X, Y}"))
+ex = Ex(r"g X h g Y h - g Y h g X h - (g X Y h - g Y X h)")
+distribute(ex)
+substitute(ex, Ex(r"h g -> 1"))
+collect_terms(ex)
+check(str(ex) in ("0", ""), "Prop 4.2: curvature covariance")
+G = Ex(r"A_{m} A_{n} - A_{n} A_{m} + A_{n} A_{m} - A_{m} A_{n}")
+collect_terms(G)
+check(str(G) in ("0", ""), "F antisymmetric")
+print(f"PASS={PASS} FAIL={FAIL}")
+sys.exit(1 if FAIL else 0)

@@ -17,3 +17,4 @@ import CalChecks.Naturality
 import CalChecks.Entanglement
 import CalChecks.AharonovBohm
 import CalChecks.InstitutionalGames
+import CalChecks.CovariantMemory

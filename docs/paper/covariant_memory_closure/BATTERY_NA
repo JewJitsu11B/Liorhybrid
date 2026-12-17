@@ -1,0 +1,2 @@
+Cadabra: cadabra2-cli aborts at start-up in the build environment; the Cadabra check cmc_gauge.cadabra runs through the cadabra2 Python module instead (PASS=2 FAIL=0)
+PhysLean: the formalised statements are 2 x 2 complex matrix algebra and real arithmetic over Mathlib; no Physlib object is needed
