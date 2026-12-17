@@ -29,6 +29,7 @@ NAMESPACES = {
     "runreport": "custodes.runreport/1",
     "receipt": "custodes.receipt/1",
     "challenge-lock": "custodes.challenge-lock/1",
+    "declcert": "custodes.declcert/1",
 }
 ALLOWED_REL = Path("keys") / "allowed_signers"
 REVOKED_REL = Path("keys") / "revoked"

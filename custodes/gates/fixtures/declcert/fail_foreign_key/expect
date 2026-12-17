@@ -1,0 +1,4 @@
+fail
+release: declaration bundle not signed
+signature invalid: declcert
+release: imported declarations not certified: 5 of 5, e.g. T
