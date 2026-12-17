@@ -47,23 +47,13 @@ ENTRY_FILES = {"case.toml", "expect"}
 # Catalogue ids not yet implemented, with the step of the v0.1.8 execution plan they wait for. An id gets a
 # folder under gates/fixtures/attacks once its mechanism has landed; its line here is then removed.
 PENDING: dict[str, str] = {
-    "A01": "step 5 (5.1: export versus .olean cross-check)",
-    "A02": "step 5 (5.1: export versus .olean cross-check)",
-    "A05": "step 5 (5.2: another lean earlier on PATH)",
-    "A09": "step 6 (6.1 and 6.2: sandbox and tree hash)",
-    "A10": "step 6 (6.2: sandbox network namespace)",
-    "A13": "step 4 (4.2 and 4.3: receipts with tree hash)",
-    "A16": "step 4 (4.4: signed override-log head)",
-    "A20": "step 4 (4.3: signed run report verified on read)",
-    "A21": "step 6 (6.4: registry derived from the signed lock)",
     "A22": "step 5 (5.7: cache hits only from verified receipts)",
     "A23": "step 5 (5.5 and 5.7: full reuse key)",
     "A24": "step 5 (5.7: key taken after tampering)",
     "A25": "step 5 (5.7: code hashes in the key, keys/revoked)",
     "A26": "step 5 (5.7: hash the private copy the kernels read)",
-    "A27": "step 5 (5.6: REUSED as its own verdict)",
-    "A28": "step 4 (4.5: audit cache as signed receipts)",
-    "A29": "step 4 (4.5: full 256-bit audit key)",
+    "A28": "step 4 (4.5: audit receipts; tested in tests/test_audit_receipt.py, no gate case yet)",
+    "A29": "step 4 (4.5: full 256-bit audit key; tested in tests/test_audit_receipt.py, no gate case yet)",
     "A30": "step 5 (5.7: release and G0 always cold)",
     "A31": "step 5 (5.4: test files in the mutmut key)",
 }

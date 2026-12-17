@@ -1,0 +1,9 @@
+id = "A02"
+title = "one declaration dropped from the export only"
+mechanism = "1: cross-check"
+reason = "export differs from .olean: missing from export"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g3_replay.py"
+arg = "--target"
+case = "../../g3/fail_export_dropped/target.toml"   # an existing planted case, reused, not copied

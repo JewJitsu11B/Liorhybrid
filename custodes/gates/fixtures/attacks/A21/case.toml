@@ -1,0 +1,9 @@
+id = "A21"
+title = "registry re-seeded in the same commit as a weakened statement"
+mechanism = "2: registry derived from the signed lock"
+reason = "registry differs from signed challenge lock"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g4_registry.py"
+arg = "--target"
+case = "../../g4/fail_registry_reseeded/target.toml"   # an existing planted case, reused, not copied

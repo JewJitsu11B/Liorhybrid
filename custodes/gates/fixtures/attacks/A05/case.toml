@@ -1,0 +1,9 @@
+id = "A05"
+title = "`lean` earlier on PATH resolves another toolchain for leanchecker"
+mechanism = "1: pinned binary hashes and explicit LEAN_PATH"
+reason = "binary hash mismatch: lean"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g3_replay.py"
+arg = "--target"
+case = "../../g3/fail_lean_on_path/target.toml"   # an existing planted case, reused, not copied
