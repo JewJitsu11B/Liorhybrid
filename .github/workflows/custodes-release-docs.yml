@@ -1,0 +1,132 @@
+# After a deployment, bring the user-facing documents up to everything through that deployment.
+#
+# Trigger: hourly (and by hand). A deployment is a version of custodiet-scientiam on PyPI that is newer than the
+# version the documents were last updated for (custodes/docs/status/docs_version.txt). Publishing happens in the
+# mirror repository after the maintainer's approval, so this repository polls PyPI instead of receiving an event.
+#
+# Then Claude (anthropics/claude-code-action, pinned by commit) follows custodes/docs/RELEASE_DOCS_BRIEF.md: README,
+# ELI15, a new FM 3-21.LEAN revision, a new novelty review version, the manual index, and a holistic review that
+# cleans artifacts of earlier updates. The workflow then checks the result (release_docs_check.py, doc_stats.py)
+# and opens a documentation-only pull request for the maintainer. Nothing is merged automatically.
+#
+# Needs the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions).
+# Pull requests opened with GITHUB_TOKEN do not start other workflows; CI runs when the maintainer pushes or
+# re-runs it on the pull request.
+name: custodes release docs
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Update for this version (default: the latest on PyPI)"
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: custodes-release-docs
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      run: ${{ steps.v.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ inputs.version }}
+        run: |
+          done_v=$(cat custodes/docs/status/docs_version.txt 2>/dev/null || echo none)
+          pypi_v=$(curl -fsSL https://pypi.org/pypi/custodiet-scientiam/json | python3 -c 'import json,sys;print(json.load(sys.stdin)["info"]["version"])')
+          v=${WANT:-$pypi_v}
+          echo "documents at $done_v, PyPI at $pypi_v, target $v"
+          run=false
+          if [ "$v" != "$done_v" ]; then
+            open=$(gh pr list --head "release-docs/v$v" --state open --json number --jq length)
+            [ "$open" = "0" ] && run=true || echo "a pull request for $v is already open"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: detect
+    if: needs.detect.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+      - name: TeX, pandoc, poppler
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended texlive-fonts-extra texlive-pictures texlive-science texlive-luatex \
+            lmodern pandoc poppler-utils
+      - name: Facts of the deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(git log -1 --format=%H -- custodes/docs/status/docs_version.txt || true)
+          {
+            echo "# Deployment facts: custodiet-scientiam $VERSION"
+            echo
+            echo "PyPI: https://pypi.org/project/custodiet-scientiam/$VERSION/"
+            echo "Documents last updated for: $(cat custodes/docs/status/docs_version.txt 2>/dev/null || echo none)"
+            echo
+            echo "## Commits on main touching custodes/ since then"
+            git log --first-parent --format='- %h %ad %s' --date=short ${since:+$since..}HEAD -- custodes | head -200
+            echo
+            echo "## Merged pull requests since then"
+            gh pr list --state merged --base main --limit 50 --json number,title,mergedAt \
+              --jq '.[] | "- #\(.number) \(.mergedAt[0:10]) \(.title)"'
+            echo
+            echo "## Latest committed reports"
+            ls -t custodes/docs/status/*.md 2>/dev/null | head -10 | sed 's/^/- /'
+          } > release_facts.md
+          cat release_facts.md
+      - name: Update the documents (Claude)
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            custodiet-scientiam ${{ env.VERSION }} has been deployed to PyPI. Follow custodes/docs/RELEASE_DOCS_BRIEF.md
+            exactly, using release_facts.md in the repository root as the facts of the deployment. Run the build and
+            check commands it names from the custodes/ folder. Edit files only; do not commit, push or open a pull
+            request. Finish by writing release_docs_summary.md in the repository root.
+          claude_args: >-
+            --model claude-opus-5-5 --max-turns 120
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python3 tools/tex2md.py:*),Bash(python3 tools/doc_stats.py:*),Bash(python3 tools/release_docs_check.py:*),Bash(pandoc:*),Bash(lualatex:*),Bash(pdflatex:*),Bash(cp:*),Bash(mkdir:*),Bash(git diff:*),Bash(git status:*),Bash(ls:*)"
+      - name: Record the version and check
+        working-directory: custodes
+        run: |
+          mkdir -p docs/status && echo "$VERSION" > docs/status/docs_version.txt
+          if [ -f custodiet-selftest-results.json ]; then python3 tools/doc_stats.py; else echo "doc_stats skipped: no self-test results file in CI (it is checked by the battery)"; fi
+          python3 tools/release_docs_check.py --version "$VERSION"
+          if grep -rIl $'—' README.md ELI15.md docs/manual/*.md docs/manual/README.md; then echo "em dash found"; exit 1; fi
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          b="release-docs/v$VERSION"
+          git config user.name "custodes-release-docs"
+          git config user.email "custodes-release-docs@users.noreply.github.com"
+          git checkout -b "$b"
+          git add -A custodes
+          git commit -q -m "Documents for custodiet-scientiam $VERSION: README, ELI15, FM 3-21.LEAN, novelty review, holistic review"
+          git push -u origin "$b"
+          body=$(cat release_docs_summary.md 2>/dev/null || echo "Summary not written.")
+          gh pr create --base main --head "$b" --title "Documents for custodiet-scientiam $VERSION" \
+            --body "$(printf '%s\n\nOpened by the custodes release docs workflow after %s appeared on PyPI. Documentation only; review and merge by the maintainer.\n' "$body" "$VERSION")"
