@@ -47,15 +47,6 @@ ENTRY_FILES = {"case.toml", "expect"}
 # Catalogue ids not yet implemented, with the step of the v0.1.8 execution plan they wait for. An id gets a
 # folder under gates/fixtures/attacks once its mechanism has landed; its line here is then removed.
 PENDING: dict[str, str] = {
-    "A22": "step 5 (5.7: cache hits only from verified receipts)",
-    "A23": "step 5 (5.5 and 5.7: full reuse key)",
-    "A24": "step 5 (5.7: key taken after tampering)",
-    "A25": "step 5 (5.7: code hashes in the key, keys/revoked)",
-    "A26": "step 5 (5.7: hash the private copy the kernels read)",
-    "A28": "step 4 (4.5: audit receipts; tested in tests/test_audit_receipt.py, no gate case yet)",
-    "A29": "step 4 (4.5: full 256-bit audit key; tested in tests/test_audit_receipt.py, no gate case yet)",
-    "A30": "step 5 (5.7: release and G0 always cold)",
-    "A31": "step 5 (5.4: test files in the mutmut key)",
 }
 
 _ROW = re.compile(r"^\|\s*(A\d\d)\s*\|(.*)\|\s*$")

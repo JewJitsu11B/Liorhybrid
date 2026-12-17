@@ -1,0 +1,3 @@
+# A forged, unsigned audit result listing only the standard axioms.
+[case]
+scenario = "audit_forged"

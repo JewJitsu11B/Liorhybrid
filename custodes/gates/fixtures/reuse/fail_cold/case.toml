@@ -1,0 +1,3 @@
+# A valid receipt, asked for in a cold run (release or G0).
+[case]
+scenario = "cold"

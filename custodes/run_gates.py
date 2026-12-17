@@ -43,6 +43,8 @@ def run(label: str, cmd: list[str]) -> tuple[str, int, float, str]:
     verdict = {0: "PASS", 1: "REJECT"}.get(r.returncode, "ERROR")
     if verdict == "PASS" and "\nWAIVERS G8:" in "\n" + r.stdout:
         verdict = "WAIVED"   # g8_scope.py exits 0 with waivers; the status must not be lost
+    if verdict == "PASS" and "\nREUSED G" in "\n" + r.stdout:
+        verdict = "REUSED"   # a verdict from a signed reuse receipt, not run here: REUSED is not PASS
     return label, r.returncode, time.time() - t0, verdict
 
 
@@ -126,18 +128,22 @@ def main() -> int:
     for label, _code, secs, verdict in rows:
         print(f"{verdict:7} {label:28} {secs:7.1f}s")
     ok = all(code == 0 for _, code, _, _ in rows)
-    checked = any(v in ("PASS", "WAIVED") for *_, v in rows[1:])
+    checked = any(v in ("PASS", "WAIVED", "REUSED") for *_, v in rows[1:])
     if ok and not checked:
         print("CUSTODES REJECT: no gate other than G0 ran; nothing was checked")
         return 1
     skipped = sum(v == "SKIP" for *_, v in rows)
     waived = sum(v == "WAIVED" for *_, v in rows)
+    reused = sum(v == "REUSED" for *_, v in rows)
     g8_note = "; G8 NOT RUN: no tool run certificates (SKIP, not PASS)" if rows[-1][3] == "SKIP" else ""
     if not ok:
         print("CUSTODES REJECT")
     elif waived:
         print(f"PASSED WITH WAIVERS: {waived} G8 row(s) passed only because violations were waived "
               f"(not a pass; --no-waivers refuses them); {skipped} skipped{g8_note}")
+    elif reused:
+        print(f"PASSED WITH REUSED VERDICTS: {reused} row(s) taken from signed reuse receipts, not run here "
+              f"(REUSED is not PASS); {skipped} skipped{g8_note}")
     else:
         print(f"ALL DECLARED GATES PASS ({skipped} skipped: not declared by their target, or no certificates)"
               f"{g8_note}")

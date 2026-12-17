@@ -1,0 +1,3 @@
+# A PASS recorded, then the leanchecker binary swapped: the binary is in the key.
+[case]
+scenario = "input_forgotten"

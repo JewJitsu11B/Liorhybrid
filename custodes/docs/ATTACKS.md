@@ -8,7 +8,7 @@ Each implemented entry runs its check on an existing planted case, cold, and mus
 refusal string below in the output. PENDING entries wait for the named step and are never counted as
 refused.
 
-Implemented: 22 of 31. Pending: 9.
+Implemented: 31 of 31. Pending: 0.
 
 | id | attack | mechanism that refuses it | refusal string | state |
 | --- | --- | --- | --- | --- |
@@ -33,13 +33,13 @@ Implemented: 22 of 31. Pending: 9.
 | A19 | every gate SKIP | 4 | `REFUSE g0 SKIP` | `gates/policy_check.py` on `policy/fail_all_skip/report.json` |
 | A20 | report edited to turn one FAIL into PASS after signing | 3 and 4 | `signature invalid: runreport` | `gates/receipt_check.py` on `receipt/fail_report_edited/rep/receipt.json` |
 | A21 | registry re-seeded in the same commit as a weakened statement | 2: registry derived from the signed lock | `registry differs from signed challenge lock` | `gates/g4_registry.py` on `g4/fail_registry_reseeded/target.toml` |
-| A22 | forged reuse receipt (PASS for the current key without a run) | speed: signed receipts only | `reuse receipt signature invalid` | PENDING: step 5 (5.7: cache hits only from verified receipts) |
-| A23 | input the key forgot (swap leanchecker, change LEAN_PATH, edit ExportModules.lean) | speed: binaries, environment and drivers in the key | `cache miss` then the fresh failure, e.g. `binary hash mismatch` | PENDING: step 5 (5.5 and 5.7: full reuse key) |
-| A24 | tamper path: `[replay.tamper]` fixture whose untampered export has a PASS receipt | speed: key taken after tampering | `cache miss` then `nanoda rejects` | PENDING: step 5 (5.7: key taken after tampering) |
-| A25 | downgrade: receipt from an older gate or checker version | speed: code hashes in the key; `keys/revoked` | `cache miss` or `receipt revoked` | PENDING: step 5 (5.7: code hashes in the key, keys/revoked) |
-| A26 | export changed between hashing and replay | speed: hash the private copy the kernels read | `export hash changed during replay` | PENDING: step 5 (5.7: hash the private copy the kernels read) |
+| A22 | forged reuse receipt (PASS for the current key without a run) | speed: signed receipts only | `reuse receipt signature invalid` | `gates/reuse_check.py` on `reuse/fail_forged/case.toml` |
+| A23 | input the key forgot (swap leanchecker, change LEAN_PATH, edit ExportModules.lean) | speed: binaries, environment and drivers in the key | `cache miss` then the fresh failure, e.g. `binary hash mismatch` | `gates/reuse_check.py` on `reuse/fail_input_forgotten/case.toml` |
+| A24 | tamper path: `[replay.tamper]` fixture whose untampered export has a PASS receipt | speed: key taken after tampering | `cache miss` then `nanoda rejects` | `gates/reuse_check.py` on `reuse/fail_tamper_after/case.toml` |
+| A25 | downgrade: receipt from an older gate or checker version | speed: code hashes in the key; `keys/revoked` | `cache miss` or `receipt revoked` | `gates/reuse_check.py` on `reuse/fail_older_code/case.toml` |
+| A26 | export changed between hashing and replay | speed: hash the private copy the kernels read | `export hash changed during replay` | `gates/reuse_check.py` on `reuse/fail_copy_changed/case.toml` |
 | A27 | REUSED verdict shown as PASS (report, GUI or G8) | speed and 4: REUSED is its own status | `REUSED is not PASS` | `gates/policy_check.py` on `policy/fail_reused_g3/report.json` |
-| A28 | forged `.work/audit-<target>-<digest>.json` with only the standard axioms | speed: the audit cache becomes signed receipts | `audit receipt signature invalid` | PENDING: step 4 (4.5: audit receipts; tested in tests/test_audit_receipt.py, no gate case yet) |
-| A29 | collision on the 96-bit truncated audit key | speed: full 256-bit key | `cache miss` (full digest differs) | PENDING: step 4 (4.5: full 256-bit audit key; tested in tests/test_audit_receipt.py, no gate case yet) |
-| A30 | reuse in a release run or in G0 | speed: release and G0 always cold | `reuse refused in cold run` | PENDING: step 5 (5.7: release and G0 always cold) |
-| A31 | mutmut kill results reused after a test-only change that deleted an assertion | speed: test files in the mutmut key | `cache miss` then the surviving mutant | PENDING: step 5 (5.4: test files in the mutmut key) |
+| A28 | forged `.work/audit-<target>-<digest>.json` with only the standard axioms | speed: the audit cache becomes signed receipts | `audit receipt signature invalid` | `gates/reuse_check.py` on `reuse/fail_audit_forged/case.toml` |
+| A29 | collision on the 96-bit truncated audit key | speed: full 256-bit key | `cache miss` (full digest differs) | `gates/reuse_check.py` on `reuse/fail_truncated_key/case.toml` |
+| A30 | reuse in a release run or in G0 | speed: release and G0 always cold | `reuse refused in cold run` | `gates/reuse_check.py` on `reuse/fail_cold/case.toml` |
+| A31 | mutmut kill results reused after a test-only change that deleted an assertion | speed: test files in the mutmut key | `cache miss` then the surviving mutant | `gates/reuse_check.py` on `reuse/fail_mutmut_test_changed/case.toml` |

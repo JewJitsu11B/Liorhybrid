@@ -1,0 +1,3 @@
+# A legitimate passing verdict recorded and signed, then looked up with the same key: reused.
+[case]
+scenario = "hit"

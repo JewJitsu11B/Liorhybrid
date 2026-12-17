@@ -101,7 +101,7 @@ from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Ta
                           lib_modules, load_target, main_wrapper, run, toml_loads)
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import declcert, sign  # noqa: E402
+from custodes_cert import declcert, reuse, sign  # noqa: E402
 
 # A Lean name as lean4export spells it: its components, strings and numbers, outermost first.
 Name = tuple[str | int, ...]
@@ -848,6 +848,48 @@ def certify_unit(rep: Report, *, label: str, export: Path, host: Path, roots: li
     return UnitCone(label, cone, path, "")
 
 
+def merge_reports(rep: Report, reps: list[Report]) -> None:
+    """Fold the per-unit reports into the gate's report: findings, notes AND reused units (a dropped reused
+    list would print a reused verdict as PASS: A27)."""
+    for r in reps:
+        rep.findings += r.findings
+        rep.notes += r.notes
+        rep.reused += r.reused
+
+
+def kernel_copy(export: Path, workdir: Path) -> tuple[Path, str]:
+    """The private, read-only copy of the export that the key is taken over and both kernels read (A26)."""
+    copy = workdir / "kernel-export.ndjson"
+    if copy.exists():
+        os.chmod(copy, 0o644)
+    shutil.copyfile(export, copy)
+    os.chmod(copy, 0o444)
+    return copy, _sha256_file(copy)
+
+
+def copy_unchanged(copy: Path, sha: str, label: str, rep: Report) -> bool:
+    """After the kernels: the copy must still hash to what the reuse key and the verdict were taken over."""
+    now = _sha256_file(copy)
+    if now != sha:
+        rep.fail(f"{label}: export hash changed during replay ({sha[:12]} when keyed, {now[:12]} after the kernels)")
+        return False
+    return True
+
+
+def unit_reuse_key(export: Path, roots_file: Path, host: Path, nanoda_cfg: Table, mode: str) -> str:
+    """Full sha256 over every verdict-relevant input of one unit (custodes_cert.reuse.g3_unit_inputs): the
+    kernel copy of the export (after any tamper: A24), the roots, every pinned binary by content, the gate code,
+    the nanoda configuration, LEAN_PATH, the toolchain and the mode (A23, A25)."""
+    code = [GATES / "g3_replay.py", GATES / "common.py", CUSTODES / "python" / "custodes_cert" / "reuse.py",
+            *sorted(p for p in (GATES / "replay").iterdir() if p.is_file() and p.suffix in (".lean", ".toml", ".py"))]
+    return reuse.reuse_key(reuse.g3_unit_inputs(
+        export=export, roots=roots_file, binaries={t: Path(tool(host, t)) for t in PINNED},
+        code_root=CUSTODES, code=code,
+        target_section={"mode": mode, "toolchain": (host / "lean-toolchain").read_text(encoding="utf-8").strip()},
+        steps_entry={"gate": "G3"}, nanoda_cfg={k: v for k, v in nanoda_cfg.items() if k != "export_file_path"},
+        env={"LEAN_PATH": os.environ.get("LEAN_PATH", "")}, resolved={}))
+
+
 def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
                  tamper: Table | None, host: Path, prep_s: float = 0.0, digests: Path | None = None,
                  mode: str = "default", run_id: str = "",
@@ -855,6 +897,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     t_unit = time.monotonic()
     if tamper:
         apply_tamper(label, export, tamper)
+    export, export_sha = kernel_copy(export, workdir)    # everything below reads the private copy (A26)
 
     roots = [tuple(json.loads(l)) for l in roots_file.read_text().splitlines() if l.strip()]
     skipped_file = Path(str(roots_file) + ".skipped")
@@ -881,11 +924,34 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
 
     # Lean's kernel in a fresh environment, and the independent kernel, at the same time: two separate
     # processes reading the same finished export, so neither can see or affect the other.
-    cfg = workdir / "nanoda.json"
-    cfg.write_text(json.dumps({
+    nanoda_doc: Table = {
         "export_file_path": str(export), "use_stdin": False,
         "permitted_axioms": sorted(ALLOWED_AXIOMS), "unpermitted_axiom_hard_error": False,
-        "nat_extension": True, "string_extension": True, "print_success_message": True}))
+        "nat_extension": True, "string_extension": True, "print_success_message": True}
+    cfg = workdir / "nanoda.json"
+    cfg.write_text(json.dumps(nanoda_doc))
+    # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (release, G0).
+    key = unit_reuse_key(export, roots_file, host, nanoda_doc, mode)
+    lk = reuse.lookup(CUSTODES, "g3unit", key)
+    if lk.status == "invalid":
+        rep.fail(f"{label}: {lk.reason}")                 # A22, A25: an error, never a silent miss
+    elif lk.status == "refused":
+        rep.note(f"{label}: {lk.reason}")
+    facts: dict[Name, declcert.Facts] | BaseException
+    if lk.status == "hit":
+        try:
+            facts = declcert_facts(export)
+        except Exception as e:  # noqa: BLE001 (reported as a NOTE by certify_unit, as below)
+            facts = e
+        rec = lk.record or {}
+        rep.reused.append(label)
+        rep.note(f"{label}: REUSED (not run): leanchecker and nanoda verdicts from {lk.reason}, recorded by run "
+                 f"{rec.get('run', '?')} on {rec.get('date', '?')}; key {key[:16]}")
+        write_run_record(rep, label=label, export=export, host=host, roots=roots, decls=info["decls"],
+                         leanchecker="REUSED", nanoda="REUSED", mode=mode, seconds=prep_s + time.monotonic() - t_unit)
+        # a reused verdict certifies nothing: no declaration bundle is written from it
+        return certify_unit(rep, label=label, export=export, host=host, roots=roots, facts=facts,
+                            leanchecker="REUSED", nanoda="REUSED", mode=mode, run_id=run_id)
     lc_cmd = _cap([tool(host, "leanchecker"), "--from-export", str(export)], KERNEL_CAP)
     nd_cmd = _cap([tool(host, "nanoda_bin"), str(cfg)], KERNEL_CAP)
     # the declaration facts (step 5) are read from the same file meanwhile; used only if both kernels accept
@@ -894,7 +960,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         fx_job = pool.submit(declcert_facts, export)
         (r, lc_s), (rn, nd_s) = lc_job.result(), nd_job.result()
         fx_err = fx_job.exception()
-        facts: dict[Name, declcert.Facts] | BaseException = fx_err if fx_err is not None else fx_job.result()
+        facts = fx_err if fx_err is not None else fx_job.result()
     rep.note(f"{label}: time {prep_s:.1f} s build and export, leanchecker {lc_s:.1f} s, nanoda {nd_s:.1f} s "
              f"(kernels together), unit {prep_s + time.monotonic() - t_unit:.1f} s")
     out = r.stdout + r.stderr
@@ -920,6 +986,13 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         rep.fail(f"{label}: nanoda checked {m.group(1)} declarations, export has {len(info['decls'])}")
     else:
         nd_verdict = "PASS"
+    copy_unchanged(export, export_sha, label, rep)
+    if lc_verdict == "PASS" and nd_verdict == "PASS" and not rep.findings:
+        stored = reuse.record(CUSTODES, "g3unit", key, {
+            "unit": label, "run": run_id, "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "decls": len(info["decls"]), "export_sha256": export_sha})
+        if stored is not None:
+            rep.note(f"{label}: reuse receipt {stored.name} signed (key {key[:16]})")
     write_run_record(rep, label=label, export=export, host=host, roots=roots, decls=info["decls"],
                      leanchecker=lc_verdict, nanoda=nd_verdict, mode=mode,
                      seconds=prep_s + time.monotonic() - t_unit)
@@ -1005,6 +1078,8 @@ def gate() -> int:
     tamper = cfg.get("tamper")
     fresh = olean_fresh(a.fresh_closure, cfg)
     release = a.release or cfg.get("release") is True       # [replay] release = true: test hook (fixtures only)
+    if release:
+        os.environ["CUSTODES_COLD"] = "1"                    # a release run reuses nothing (A30)
     signers_root = (t.root / cfg["signers_root"]).resolve() if cfg.get("signers_root") else CUSTODES
     run_id = uuid.uuid4().hex                                # binds this run's declaration bundles to this run
     rep = Report("G3")
@@ -1108,9 +1183,7 @@ def gate() -> int:
         with ThreadPoolExecutor(max_workers=UNIT_JOBS) as pool:
             futures = [pool.submit(job, r) for job, r in zip(jobs, reps)]
             errors = [f.exception() for f in futures]
-        for r in reps:
-            rep.findings += r.findings
-            rep.notes += r.notes
+        merge_reports(rep, reps)
         for e in errors:
             if e is not None:
                 raise e

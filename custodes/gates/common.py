@@ -84,6 +84,7 @@ class Report:
     gate: str
     findings: list[str] = field(default_factory=list[str])
     notes: list[str] = field(default_factory=list[str])
+    reused: list[str] = field(default_factory=list[str])   # units whose verdict came from a reuse receipt
 
     def fail(self, msg: str) -> None:
         self.findings.append(msg)
@@ -97,6 +98,10 @@ class Report:
         for f in self.findings:
             print(f"FAIL  {self.gate}: {f}")
         verdict = "PASS" if not self.findings else "REJECT"
+        if self.reused and not self.findings:
+            # exit 0, but the runner, run_gates and the self-test read this line: REUSED is not PASS (A27)
+            print(f"REUSED {self.gate}: {len(self.reused)} unit(s) from signed reuse receipts, not run: "
+                  f"{', '.join(self.reused[:8])}")
         print(f"GATE {self.gate} {verdict} findings={len(self.findings)} notes={len(self.notes)}")
         return 0 if not self.findings else 1
 

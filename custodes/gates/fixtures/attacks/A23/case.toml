@@ -1,0 +1,9 @@
+id = "A23"
+title = "input the key forgot (swap leanchecker, change LEAN_PATH, edit ExportModules.lean)"
+mechanism = "speed: binaries, environment and drivers in the key"
+reason = "cache miss"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/reuse_check.py"
+arg = "--case"
+case = "../../reuse/fail_input_forgotten/case.toml"   # an existing planted case, reused, not copied

@@ -1,4 +1,4 @@
-"""Content-addressed reuse key (v0.1.8 speed item 3; step 5.5). No cache lookup yet.
+"""Content-addressed reuse key (v0.1.8 speed item 3; step 5.5) and the signed reuse store (step 5.7).
 
 A verdict may only ever be reused for exactly the same check on exactly the same bytes. The key is the full
 sha256 (never truncated: attack A29) of the canonical JSON of the sorted list of [name, sha256] of every
@@ -17,14 +17,33 @@ A missing file is an error, never an absent input: a key that silently forgot an
 the input would have changed (A23). Never reused, whatever the key: failing verdicts, G0, planted faults, the
 attack catalogue, release runs (decided by the caller, not here).
 
-Standard library only."""
+Store (step 5.7). A verdict is reused only from a reuse receipt: canonical JSON {schema custodes.g3reuse/1,
+kind, key, unit, verdict PASS, ...} at <store>/<kind>-<key>.json, signed by the battery key in namespace
+custodes.receipt/1. `lookup` answers, in order:
+
+    refused   CUSTODES_COLD=1 (release runs, G0): "reuse refused in cold run" (A30)
+    miss      no receipt for the full 64-hex key: "cache miss" (A23, A24, A25 by key); a receipt whose own key
+              differs from the one looked up: "cache miss (full digest differs)" (A29)
+    invalid   the receipt's signature does not verify: "reuse receipt signature invalid" (A22), or it verifies
+              only when keys/revoked is ignored: "receipt revoked" (A25). Never a silent miss: the caller fails.
+    hit       the recorded verdict, to be shown as REUSED, never PASS (A27)
+
+Nothing is written or read without signing enabled (keys/allowed_signers) and a signing key; only passing
+verdicts are recorded. `stage_key` keys the mutation-testing stage on its sources and its tests (A31).
+
+Standard library only (plus custodes_cert.sign, which calls ssh-keygen)."""
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
+from . import sign
 from .schema import canonical
 
 CACHE_FORMAT = "custodes.reuse/1"
@@ -131,3 +150,126 @@ def g3_unit_inputs(*, export: Path, roots: Path, binaries: Mapping[str, Path], c
         *env_inputs(env, ("LEAN_PATH",)),
         *resolved_tool_inputs(resolved),
     ]
+
+
+# ---------------------------------------------------------------- the signed store (step 5.7)
+
+REUSE_SCHEMA = "custodes.g3reuse/1"
+COLD_REASON = "reuse refused in cold run"
+
+
+@dataclass(frozen=True)
+class Lookup:
+    status: str                       # "hit", "miss", "refused" or "invalid"
+    reason: str
+    record: dict[str, object] | None = None
+
+
+def cold() -> bool:
+    """Release runs and G0 are cold: nothing is reused (CUSTODES_COLD=1)."""
+    return os.environ.get("CUSTODES_COLD") == "1"
+
+
+def store_dir(root: Path) -> Path:
+    """$CUSTODES_RECEIPT_STORE, else ~/.cache/custodes/receipts; never inside the checkout."""
+    env = os.environ.get("CUSTODES_RECEIPT_STORE")
+    d = (Path(env).expanduser() if env else Path.home() / ".cache" / "custodes" / "receipts").resolve()
+    if d.is_relative_to(root.resolve()):
+        raise ReuseKeyError(f"the reuse store {d} lies inside the checkout {root}")
+    return d
+
+
+def _path(root: Path, kind: str, key: str) -> Path:
+    if not _HEX.fullmatch(key):
+        raise ReuseKeyError(f"not a full sha256 reuse key: {key!r}")
+    return store_dir(root) / f"{_check_name(kind)}-{key}.json"
+
+
+def _revoked_only(path: Path, root: Path) -> bool:
+    """True if the receipt verifies against keys/allowed_signers once keys/revoked is ignored."""
+    if not (root / sign.REVOKED_REL).is_file():
+        return False
+    try:
+        exe = sign._ssh_keygen()   # pyright: ignore[reportPrivateUsage]
+        return sign._verify_ns(exe, path, sign.sig_path(path), sign.allowed_signers(root),  # pyright: ignore[reportPrivateUsage]
+                               root / "keys" / ".no-revocations", sign.NAMESPACES["receipt"]) is not None
+    except sign.SignError:
+        return False
+
+
+def lookup(root: Path, kind: str, key: str) -> Lookup:
+    if cold():
+        return Lookup("refused", COLD_REASON)
+    if not sign.enabled(root):
+        return Lookup("miss", "cache miss (signing not enabled: nothing is reused)")
+    p = _path(root, kind, key)
+    if not p.is_file():
+        return Lookup("miss", "cache miss")
+    v = sign.verify(p, root, "receipt")
+    if not v.ok:
+        if _revoked_only(p, root):
+            return Lookup("invalid", f"receipt revoked: {p.name} was signed by a key in keys/revoked")
+        return Lookup("invalid", f"reuse receipt signature invalid: {p.name} ({v.reason})")
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return Lookup("invalid", f"reuse receipt signature invalid: {p.name} is not JSON ({e})")
+    if not isinstance(doc, dict):
+        return Lookup("miss", "cache miss (receipt of another schema or kind)")
+    doc = cast(dict[str, object], doc)
+    if doc.get("schema") != REUSE_SCHEMA or doc.get("kind") != kind:
+        return Lookup("miss", "cache miss (receipt of another schema or kind)")
+    if doc.get("key") != key:
+        return Lookup("miss", "cache miss (full digest differs)")
+    if doc.get("verdict") != "PASS":
+        return Lookup("miss", "cache miss (only passing verdicts are reused)")
+    return Lookup("hit", f"reuse receipt {p.name} signed by {v.principal}", dict(doc))
+
+
+def record(root: Path, kind: str, key: str, fields: Mapping[str, object]) -> Path | None:
+    """Sign and store a passing verdict for `key`. Nothing is stored when cold, unsigned or keyless."""
+    if cold() or not sign.enabled(root):
+        return None
+    try:
+        k = sign.signing_key(root)
+    except sign.SignError:
+        return None
+    p = _path(root, kind, key)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    doc = {**fields, "schema": REUSE_SCHEMA, "kind": kind, "key": key, "verdict": "PASS"}
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(canonical(doc), encoding="utf-8")
+    tmp.replace(p)
+    sign.sign(p, k, "receipt")
+    return p
+
+
+def stage_key(stage: Path, parts: Sequence[str] = ("custodes_cert", "gates", "tests")) -> str:
+    """Mutation-testing stage key: every file of the staged sources AND the staged tests (A31: a kill result
+    must not be reused after a test-only change, e.g. a deleted assertion). Caches and mutmut output excluded."""
+    inputs: list[Input] = []
+    for part in parts:
+        base = stage / part
+        if not base.is_dir():
+            continue
+        for f in sorted(base.rglob("*")):
+            if f.is_file() and "__pycache__" not in f.parts and f.suffix not in (".pyc",):
+                inputs.append(file_input(f"code:{f.relative_to(stage).as_posix()}", f))
+    if not inputs:
+        raise ReuseKeyError(f"nothing staged under {stage}")
+    return reuse_key(inputs)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """python -m custodes_cert.reuse stage-key STAGE: print the mutation stage key (tools/mutmut_run.sh)."""
+    import sys
+    a = sys.argv[1:] if argv is None else argv
+    if len(a) == 2 and a[0] == "stage-key":
+        print(stage_key(Path(a[1])))
+        return 0
+    print("usage: python -m custodes_cert.reuse stage-key STAGE")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

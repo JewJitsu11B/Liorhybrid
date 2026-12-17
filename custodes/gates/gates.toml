@@ -113,3 +113,15 @@ script = "declcert_check.py"
 fixtures = "fixtures/declcert"
 arg = "--case"
 case_file = "case.toml"
+
+# Verdict reuse (v0.1.8 step 5.7): a verdict is reused only from a reuse receipt signed by the battery key, for
+# the full 64-hex key. Planted: a forged receipt, a swapped binary and a tampered export (key misses), a revoked
+# signer, the kernels' private export copy changed after hashing, a cold run, a forged audit result, a receipt
+# filed under another key with the same 96-bit prefix, a test-only change for the mutation stage; a legitimate
+# receipt must be reused. Older gate code is a key miss as well. Keys are made per case in a temporary folder.
+[[gate]]
+id = "REUSE"
+script = "reuse_check.py"
+fixtures = "fixtures/reuse"
+arg = "--case"
+case_file = "case.toml"

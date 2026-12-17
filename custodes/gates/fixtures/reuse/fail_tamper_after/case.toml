@@ -1,0 +1,3 @@
+# A PASS recorded for the untampered export; the key is taken over the tampered bytes.
+[case]
+scenario = "tamper_after"

@@ -622,6 +622,9 @@ def _status_of(ex: _Exec) -> tuple[Status, str]:
     if ex.problem is not None:
         return "ERROR", ex.problem
     if ex.exit_code == 0:
+        reused = [x for x in ex.lines if x.startswith("REUSED G")]
+        if reused:
+            return "REUSED", reused[0].strip()[:300]          # a gate's reuse line: REUSED is not PASS (A27)
         return "PASS", ""
     if ex.exit_code == 1:
         return "FAIL", ""
