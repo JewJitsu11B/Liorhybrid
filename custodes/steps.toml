@@ -82,6 +82,7 @@ description = "Exports the proofs and replays them in independent kernels (nanod
 command = ["{python}", "gates/g3_replay.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 2600
+timeout_s = 10800   # a cold release G3 beside the other steps took over 3600 s (17 Dec: unit 8 of 11 at the cutoff)
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
 builds = ["lean"]
