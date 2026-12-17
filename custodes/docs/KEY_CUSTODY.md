@@ -1,7 +1,8 @@
 # Key custody (v0.1.8, mechanism 3; decisions 1 and 2)
 
 Custodiet signs what it produces with `ssh-keygen -Y` (OpenSSH 8.2 or later): tool certificates, run reports, run
-receipts, audit receipts and challenge locks. A signature is a detached `<file>.sig` beside the file, made over the
+receipts, audit receipts, declaration certificates (G3 under `--release`), lemma certificates (the Cert Library of
+Alexandria) and challenge locks. A signature is a detached `<file>.sig` beside the file, made over the
 file's exact bytes under a namespace that names what the file is. Verification is offline and needs only the public
 keys committed in the repository. Code: `python/custodes_cert/sign.py`.
 
@@ -9,13 +10,14 @@ keys committed in the repository. Code: `python/custodes_cert/sign.py`.
 
 | Key | Held by | Signs (namespaces) | Where the private key lives |
 |---|---|---|---|
-| Battery key | the machine that runs batteries | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` | `~/.config/custodes/keys/battery`, or the path in `$CUSTODES_SIGNING_KEY` |
-| Release key | the author, alone | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` of release runs (the runner signs a whole run with one key) | wherever the author keeps it; never on a machine that runs producers |
+| Battery key | the machine that runs batteries | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1`, `custodes.declcert/1`, `custodes.lemmacert/1` | `~/.config/custodes/keys/battery`, or the path in `$CUSTODES_SIGNING_KEY` |
+| Release key | the author, alone | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1`, `custodes.declcert/1` of release runs (the runner signs a whole run with one key, and G3 under `--release` signs the declaration certificates of the imported cone with it) | wherever the author keeps it; never on a machine that runs producers |
 | Challenge owner key | the statement owner | `custodes.challenge-lock/1` | wherever the owner keeps it; never readable by a producer |
 
 The runner signs with one key per run: `$CUSTODES_SIGNING_KEY` if set, else the battery key. For a release run the
-author sets `CUSTODES_SIGNING_KEY` to the release key. Not yet enforced (open item for v0.1.8): that a release
-run's receipt is signed by a release principal rather than the battery key.
+author sets `CUSTODES_SIGNING_KEY` to the release key. Not yet enforced (open item, still open after the v0.1.8
+release): that a release run's receipt is signed by a release principal rather than the battery key. The test
+`tests/test_allowed_signers.py` checks that the release key is allowed every namespace a release run signs.
 
 Rules that the code enforces:
 - A private key is refused when it lies inside the checkout (`sign.signing_key`, and `python -m custodes_cert.sign

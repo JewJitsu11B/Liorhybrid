@@ -1,4 +1,4 @@
-% Rev. 17 (draft) figure: releases through v0.2, columns in the order of work (v0.1.6, v0.1.8, v0.1.7, v0.1.9, v0.1.10, v0.2).
+% Rev. 17 figure: releases through v0.2, columns in the order of work (v0.1.6, v0.1.8, v0.1.7, v0.1.9, v0.1.10, v0.2).
 % Version numbers name the content, not the order.
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
   fam/.style={draw,rounded corners=2pt,align=left,text width=3.2cm,inner sep=3pt,minimum height=1.05cm},
@@ -36,7 +36,7 @@
   \node[done] (h1) at (2*\dx,0) {\textbf{First part, done}: build once, release rule gaps, replay binaries pinned by hash};
   \node[done] (h2) at (2*\dx,-\dy) {\textbf{Step 1, release decision in Lean}, exit 4: integrated};
   \node[done] (h3) at (2*\dx,-2*\dy) {\textbf{Steps 2, 3, 5}: \texttt{leanchecker} on .olean (no closure replay as standard); export cross-checked; challenge statements in G4};
-  \node[done] (h4) at (2*\dx,-3*\dy) {\textbf{Steps 4, 6, 7}: \textbf{signed} receipts; sandbox; \textbf{attacks}, 31 of 31 refused; release pending};
+  \node[done] (h4) at (2*\dx,-3*\dy) {\textbf{Steps 4, 6, 7}: \textbf{signed} receipts; sandbox; \textbf{attacks}, 31 of 31 refused; released as v0.1.8};
   \node[hard] (h5) at (2*\dx,-4*\dy) {\textbf{Library}: per-declaration certificates on demand; signed reuse; Builder paused, declaration-level rebuild next};
   % v0.1.7
   \node[prog] at (3*\dx,0) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation (Lean prototype)};

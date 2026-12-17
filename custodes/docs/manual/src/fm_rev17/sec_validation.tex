@@ -1,4 +1,4 @@
-\sect{Domain validation against known answers (planned, rev.\ 17 draft)}\phantomsection\label{sec:validation}
+\sect{Domain validation against known answers (planned)}\phantomsection\label{sec:validation}
 Every gate so far asks whether a certificate is \emph{internally} correct: the checker accepts it, the kernel accepts the proof, the planted faults are refused. None asks whether a whole domain gets the answers the rest of mathematics already knows. The domain validation program adds that question. Each domain is run against cases whose answer is known in advance from a source that shares nothing with the producer, and any deviation from the expected answer is a failure. This page is step one of the program (17 December 2026): a map of everything that can be tested and where a known answer could come from. It chooses no tests; those are chosen domain by domain. Source of this page: \code{docs/plans/TESTABILITY\_MAP.md}.
 
 \textbf{Five kinds of known answer.}

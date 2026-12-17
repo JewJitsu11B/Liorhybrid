@@ -12,20 +12,20 @@ checked too.
 
 ## The problem
 
-Computers can now check math proofs. You write a proof in a language called Lean, and a small,
+Computers can now check math proofs. A person writes a proof in a language called Lean, and a small,
 carefully built program (the "kernel") reads every step. If one step is wrong, it refuses. That is
 much stronger than a person reading the proof.
 
-There is a catch. The checker only confirms the exact sentence you hand it. It has no idea what
-you *meant*. Three things can still go wrong:
+There is a catch. The checker only confirms the exact sentence it is handed. It has no idea what
+the author *meant*. Three things can still go wrong:
 
-1. **You checked the wrong sentence.** The paper says one thing and the checked statement says
+1. **The wrong sentence got checked.** The paper says one thing and the checked statement says
    something slightly different, maybe weaker.
 2. **The sentence is true for a silly reason.** "Every unicorn in this room is purple" is true,
    because there are no unicorns. A statement whose assumptions can never be met proves nothing.
 3. **The important claim was never checked at all.** Think of the famous impossible staircase in
-   Escher's drawing. Each flight of stairs, looked at alone, is perfectly normal. Only when you walk
-   all the way around do you notice you are back where you started, so the whole thing cannot
+   Escher's drawing. Each flight of stairs, looked at alone, is perfectly normal. Only a walk all the
+   way around shows that it ends back where it started, so the whole thing cannot
    exist. A checker shown one flight at a time never complains. The mistake lives in the sentence
    "so the staircase exists", and nobody handed that sentence to the checker.
 
@@ -63,21 +63,44 @@ might just be broken. So the first gate, G0, feeds the other gates known-bad inp
 fake proof, a hidden extra axiom, a quietly changed statement) and checks that each gate rejects
 them. A gate that has never been seen failing does not count as tested.
 
-## Try it yourself: the self-test
+## Signed, sealed, and attacked (version 0.1.8)
 
-You can watch the guards being guarded on your own computer. After installing, type:
+Version 0.1.8, released on 17 December 2026, added no new kinds of math. It made the guards themselves
+harder to fool.
+
+- **Signatures.** Every report the tool writes is now signed with a digital key, like a wax seal that
+  cannot be copied. There are three keys, each allowed to seal only certain things: one for everyday
+  test runs, one for official releases, and one for the person who owns the questions. A report with a
+  missing, broken or wrong seal is thrown out, even if everything inside it looks fine.
+- **The questions are locked before the answers arrive.** The owner of a project writes down each
+  statement to be proved, as a fill-in-the-blank question, and seals the list with the owner key. When a
+  proof shows up, the tool checks that it answers the sealed question word for word, and not an easier
+  question that looks similar. Custodiet's own 83 statements are locked this way, and all 83 are proved
+  exactly as written.
+- **A locked room for the helpers.** The untrusted helper programs now run in a sandbox: they cannot
+  reach the internet and cannot change the files that do the checking.
+- **The attack list.** The public list of ways to fool the tool now has 31 entries: forged seals, a
+  replayed old report, a swapped checker program, a statement quietly weakened, and more. Each one is
+  tried on every release, and each must be refused for its own stated reason. All 31 are.
+- **One clean final exam.** An official release is checked from scratch in one run, with nothing
+  reused from earlier runs, and sealed with the release key. For 0.1.8 that run passed all 25 of its
+  steps.
+
+## The self-test
+
+Anyone can watch the guards being guarded on their own computer. After installing, type:
 
 ```
 custodiet selftest
 ```
 
-It works like a teacher testing a new grader. It takes 11 answer sheets that are known to be perfect,
-makes about 750 copies with one planted mistake each (a wrong number, a smudged digit, a missing row, a
+It works like a teacher testing a new grader. It takes 28 answer sheets that are known to be perfect,
+makes 1,901 copies with planted mistakes (a wrong number, a smudged digit, a missing row, a
 page in the wrong order), and hands the whole pile to the tool without saying which is which. Most of
 the copies even get a fresh, valid seal, so the tool cannot just check the seal; it has to read the
 math.
 
-Less than a minute later you get a short report. Its first line says whether everything behaved as
+About a minute and a half later, a short report appears. Its first line says whether everything behaved as
 designed. Then it counts the two ways a checker can fail: letting a wrong answer through, and raising a
 false alarm on a right one. If anything went wrong, it says where and why. The full explanation is in
 [`docs/SELFTEST.md`](docs/SELFTEST.md).
@@ -106,7 +129,7 @@ author intended. What Custodiet Scientiam does is shrink that human job to the s
 down exactly what was checked and what is still trusted, and make sure nobody can quietly change it
 later.
 
-## What you still have to trust
+## What still has to be trusted
 
 No system can check itself all the way down. Custodiet Scientiam lists everything still trusted in one place:
 the Lean kernel (backed up by the second checker), three standard axioms that nearly all of modern
@@ -115,9 +138,12 @@ itself, because math cannot test a model against nature. Everything else is chec
 
 ## Where it is going
 
-First, more kinds of claims it can check: optimization problems, games, voting and fairness of group
-decisions. Then, before adding anything else, it attacks itself: a public list of ways someone might try
-to fool it, and version 0.2 is declared only when every one of them is caught. Alongside that, it will
+Optimization problems and games can already be checked (version 0.1.6), and the tool already attacks
+itself with a public list of tricks (version 0.1.8). Next come small fixes to the release process
+(version 0.1.8.1), then voting and the fairness of group decisions. Its biggest real-world test is the
+math in its author's own research papers: from version 0.1.8 on, every release is run against all of it
+(for 0.1.8, right after the release; from 0.1.8.1, inside the release run itself, without blocking it),
+mistakes found there are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will
 test claims about how people read signs and messages differently, without ever deciding what a message
 "really" means. The full schedule is the Roadmap section of `README.md`.
 
