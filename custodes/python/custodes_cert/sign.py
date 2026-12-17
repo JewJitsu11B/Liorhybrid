@@ -30,6 +30,7 @@ NAMESPACES = {
     "receipt": "custodes.receipt/1",
     "challenge-lock": "custodes.challenge-lock/1",
     "lemmacert": "custodes.lemmacert/1",   # Cert Library of Alexandria: lemma certificates
+    "declcert": "custodes.declcert/1",   # G3: per-declaration certificates of the imported cone
 }
 ALLOWED_REL = Path("keys") / "allowed_signers"
 REVOKED_REL = Path("keys") / "revoked"

@@ -100,5 +100,14 @@ case_file = "entries"
 id = "ALEXANDRIA"
 script = "alexandria_check.py"
 fixtures = "fixtures/alexandria"
+
+# Declaration certificates (v0.1.8, decision 6 as amended): the bundles a release run's imported cone is
+# certified by. Planted: a forged bundle (bad signature), a foreign key, a key mismatch after a changed type, a
+# changed dependency (the key chain), an unsigned bundle in a release run, a bundle of an older run, a bundle
+# folder inside the checkout; a good signed bundle must pass. Keys are made per case in a temporary folder.
+[[gate]]
+id = "DECLCERT"
+script = "declcert_check.py"
+fixtures = "fixtures/declcert"
 arg = "--case"
 case_file = "case.toml"

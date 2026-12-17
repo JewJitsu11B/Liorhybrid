@@ -39,10 +39,9 @@ finding and no unit is replayed.
    module's whole subtree again (`Custodes.Topology.HP2` with its 70 chunks: over 40 GB, 17 December 2026).
    One call now names the unit's top-level prefixes, parallelism is bounded by LEAN_NUM_THREADS, and the
    modules it reports replaying (`--verbose`) must include every module of the unit. A release run
-   (`--release`, passed by the runner) keeps default mode and needs a Library certificate for every imported
-   declaration it depends on; until on-demand certification is built it refuses (decision 6 as amended,
-   17 December 2026). `--fresh-closure`, a manual audit never passed by the runner, the battery or the
-   self-test, replays the unit's whole import closure, Mathlib included, with one `leanchecker --fresh` call
+   (`--release`, passed by the runner) keeps default mode and needs every imported declaration certified
+   (step 5 below; decision 6 as amended, 17 December 2026). `--fresh-closure`, a manual audit never passed
+   by the runner, the battery or the self-test, replays the unit's whole import closure, Mathlib included, with one `leanchecker --fresh` call
    (about 1,250 s and 5.5 GB per certificate, measured 17 December 2026). Every call
    names at least one module (a bare leanchecker replays everything on LEAN_PATH: 42.8 GB on 16 December
    2026), runs with `env -i`, an explicit LEAN_PATH and the pinned toolchain first on PATH, under a memory cap.
@@ -58,6 +57,23 @@ After both kernels, every unit leaves a run record (custodes.g3run/1: unit, root
 export both kernels read, both kernel verdicts as found, mode, toolchain, lake-manifest revisions, nanoda
 sha256, time) in $CUSTODES_ALEXANDRIA/g3_runs (default ~/.cache/custodes/alexandria/g3_runs), never inside
 the checkout, for the Cert Library; failing to write it is a NOTE, never a change of verdict.
+5. Declaration certificates (custodes.declcert/1, python/custodes_cert/declcert.py). While the kernels run,
+   `export_deps` reads each declaration's direct dependencies from the export (constants named in its type
+   and value; an inductive block's types, constructors and recursor rules together, minus the block's own
+   names; a Nat or String literal counts as a reference to Nat or String). When both kernels PASS and the
+   unit has no finding (cross-check, roots and axioms included), every closure declaration gets a key: sha256
+   of its name, kind, type and value hash, the toolchain, the lean/leanchecker/nanoda_bin pins and the keys of
+   its direct dependencies, computed in dependency order (blocks and cycles share one node), so a change to
+   any dependency changes every key above it. The unit's bundle goes to
+   $CUSTODES_ALEXANDRIA/decls/<closure_sha256>.jsonl (never inside the checkout), signed under
+   custodes.declcert/1 when a signing key is configured, otherwise written unsigned with a NOTE. A release run,
+   after all units, loads only the bundles written in THIS run (a run id in the signed header; it never
+   accepts an older certificate, A30) whose signatures verify against keys/allowed_signers and whose keys
+   recompute, and requires every declaration of every unit's imported cone (closure minus roots) to be
+   certified under the key computed in this run: "release: imported declarations not certified: N of M, e.g.
+   X", "release: declaration bundle not signed: ...". Other runs write bundles and only NOTE.
+   Test hooks (fixtures only): [replay] release = true (a release run without the flag), signers_root = "dir"
+   (verify against dir/keys/allowed_signers instead of the checkout's).
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
 never a pass. A [replay] section that selects nothing is a REJECT."""
 from __future__ import annotations
@@ -72,13 +88,20 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
+from array import array
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Table,  # noqa: E402
                           lib_modules, load_target, main_wrapper, run, toml_loads)
+
+sys.path.insert(0, str(CUSTODES / "python"))
+from custodes_cert import declcert, sign  # noqa: E402
 
 # A Lean name as lean4export spells it: its components, strings and numbers, outermost first.
 Name = tuple[str | int, ...]
@@ -151,6 +174,8 @@ MEMORY_BUDGET_G = 40        # the caps of all capped processes running at once n
 # (the runner's 40G scope cap does not hold these: each systemd-run --scope is a scope of its own)
 # test hook (fixtures only, [replay] path_prepend): a folder put first on PATH inside every `lake env` shell
 _PATH_PREPEND: list[str] = []
+# the pin file of this run (replay/binaries.toml, or the [replay] pin_file test hook); declaration keys carry its pins
+_PIN_FILE: list[Path] = []
 
 
 class _Budget:
@@ -413,6 +438,106 @@ def digest_export(path: Path) -> Digests:
     return out
 
 
+# name -> (its block: the names it shares a node with, itself included; its direct dependencies outside it)
+DeclDeps = dict[Name, tuple[frozenset[Name], frozenset[Name]]]
+_LITERAL_TYPES: dict[int, Name] = {-2: ("Nat",), -3: ("String",)}
+
+
+def export_deps(path: Path) -> DeclDeps:
+    """Direct dependencies of every declaration in a lean4export file (declcert, step 5): the constants named
+    in its type and value (`const` and a `proj`'s structure); for an inductive block, in the types,
+    constructors and recursor rules of all its members, one set for the block; a mutual `all` group of a
+    definition is its block too. Names of the declaration's own block are removed. A Nat or String literal
+    counts as a reference to Nat or String when the export declares them (the kernel's literal extensions
+    type them through those). Beside digest_export, whose `const` node hashes a name only: the declaration
+    key chains through these sets instead."""
+    tbl: dict[int, Name] = {0: ()}
+    off = array("q", [0])     # expression i's children are kids[off[i]:off[i + 1]]
+    kids = array("q")
+    ref = array("q")          # per expression: name index of the constant it names, -2/-3 a literal, -1 none
+    entries: list[tuple[list[Name], list[Name], list[int]]] = []   # (declared here, block, expression roots)
+    with open(path, encoding="utf-8") as f:
+        next(f)
+        for line in f:
+            o: Table = json.loads(line)
+            if "in" in o:
+                s = o["str"] if "str" in o else o["num"]
+                tbl[o["in"]] = tbl[s["pre"]] + ((s["str"],) if "str" in o else (s["i"],))
+            elif "il" in o:
+                continue
+            elif "ie" in o:
+                if o["ie"] != len(ref):
+                    raise GateError(f"export index {o['ie']} out of order (expected {len(ref)})")
+                (k, v), = ((k, v) for k, v in o.items() if k != "ie")
+                r: int = -1
+                ch: tuple[int, ...] = ()
+                if k == "const":
+                    r = v["name"]
+                elif k == "app":
+                    ch = (v["fn"], v["arg"])
+                elif k in ("lam", "forallE"):
+                    ch = (v["type"], v["body"])
+                elif k == "letE":
+                    ch = (v["type"], v["value"], v["body"])
+                elif k == "mdata":
+                    ch = (v["expr"],)
+                elif k == "proj":
+                    r, ch = v["typeName"], (v["struct"],)
+                elif k == "natVal":
+                    r = -2
+                elif k == "strVal":
+                    r = -3
+                elif k not in ("bvar", "sort"):
+                    raise GateError(f"unknown expression node {k!r} in export")
+                kids.extend(ch)
+                off.append(len(kids))
+                ref.append(r)
+            else:
+                (kind, body), = o.items()
+                if kind == "inductive":
+                    parts = [x for part in ("types", "ctors", "recs") for x in body[part]]
+                    roots = [x["type"] for x in parts] + [rl["rhs"] for x in body["recs"] for rl in x["rules"]]
+                    names = [tbl[x["name"]] for x in parts]
+                    entries.append((names, names, roots))
+                elif kind in DECL_KINDS:
+                    me = tbl[body["name"]]
+                    entries.append(([me], [me] + [tbl[x] for x in body.get("all", [])],
+                                    [body["type"]] + ([body["value"]] if "value" in body else [])))
+    declared = {n for here, _, _ in entries for n in here}
+    out: DeclDeps = {}
+    for here, block, roots in entries:
+        seen: set[int] = set()
+        stack = list(roots)
+        found: set[Name] = set()
+        while stack:
+            e = stack.pop()
+            if e in seen:
+                continue
+            seen.add(e)
+            r = ref[e]
+            if r >= 0:
+                found.add(tbl[r])
+            elif r in _LITERAL_TYPES and _LITERAL_TYPES[r] in declared:
+                found.add(_LITERAL_TYPES[r])
+            stack.extend(kids[off[e]:off[e + 1]])
+        blk = frozenset(block)
+        deps = frozenset(found - blk)
+        for n in here:
+            out[n] = (blk, deps)
+    return out
+
+
+def declcert_facts(path: Path) -> dict[Name, declcert.Facts]:
+    """Kind, type and value hash (digest_export) and block and direct dependencies (export_deps) of every
+    declaration of an export: the input of declcert.compute_keys."""
+    digests = digest_export(path)
+    deps = export_deps(path)
+    missing = sorted((n for n in digests if n not in deps), key=dotted)
+    if missing:
+        raise GateError(f"no dependency entry for {len(missing)} declaration(s), e.g. {dotted(missing[0])}")
+    return {n: declcert.Facts(k, t, v, *deps[n]) for n, (k, t, v) in digests.items()}
+
+
 def _at(tbl: list[bytes], i: object) -> bytes:
     """`tbl[i]` for an index read from JSON."""
     if not isinstance(i, int):
@@ -633,9 +758,73 @@ def write_run_record(rep: Report, *, label: str, export: Path, host: Path, roots
         rep.note(f"{label}: G3 run record not written: {type(e).__name__}: {e}")
 
 
+@dataclass
+class UnitCone:
+    """A unit's imported cone as this run computed it, and the bundle this run wrote for the unit."""
+    label: str
+    cone: dict[Name, str]        # closure minus roots: name -> declaration key (empty if no keys)
+    bundle: Path | None          # the bundle written in this run, None if none was
+    why: str                     # why there is no bundle ("" when there is one)
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _pins(tc: str) -> dict[str, str]:
+    """The binary pins of toolchain `tc` from this run's pin file (empty if none)."""
+    pin_file = _PIN_FILE[0] if _PIN_FILE else PINS
+    tbl: object = toml_loads(pin_file.read_text(encoding="utf-8")).get(tc)
+    return {str(k): str(v) for k, v in cast(Table, tbl).items()} if isinstance(tbl, dict) else {}
+
+
+def certify_unit(rep: Report, *, label: str, export: Path, host: Path, roots: list[Name],
+                 facts: dict[Name, declcert.Facts] | BaseException, leanchecker: str, nanoda: str, mode: str,
+                 run_id: str) -> UnitCone:
+    """Write the unit's declaration bundle (custodes.declcert/1) if both kernels passed and the unit has no
+    finding; sign it when a signing key is configured. Never changes the unit's verdict: a bundle that cannot
+    be written or signed is a NOTE here, and a finding only in a release run (release_cone)."""
+    if leanchecker != "PASS" or nanoda != "PASS" or rep.findings:
+        return UnitCone(label, {}, None, "the unit did not pass both kernels and the cross-check")
+    if isinstance(facts, BaseException):
+        rep.note(f"{label}: declaration bundle not written: {type(facts).__name__}: {facts}")
+        return UnitCone(label, {}, None, f"no declaration facts ({facts})")
+    t0 = time.monotonic()
+    cone: dict[Name, str] = {}
+    try:
+        tc = (host / "lean-toolchain").read_text(encoding="utf-8").strip()
+        pins = _pins(tc)
+        keys = declcert.compute_keys(facts, tc, pins)
+        rootset = set(roots)
+        cone = {n: k for n, k in keys.items() if n not in rootset}
+        header: Table = {
+            "unit": label, "run": run_id, "toolchain": tc, "pins": {p: pins[p] for p in declcert.PIN_NAMES},
+            "packages": _manifest_commits(host), "closure_sha256": _sha256_file(export),
+            "leanchecker": leanchecker, "nanoda": nanoda, "mode": mode,
+            "roots": sorted(dotted(n) for n in roots), "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        path = declcert.write_bundle(declcert.bundle_dir(CUSTODES), CUSTODES, header, facts, keys)
+    except (declcert.DeclCertError, OSError, KeyError) as e:
+        rep.note(f"{label}: declaration bundle not written: {e}")
+        return UnitCone(label, cone, None, str(e))
+    try:
+        key = sign.signing_key(CUSTODES)
+        sign.sign(path, key, "declcert")
+        signed = f"signed with {key.name} ({sign.NAMESPACES['declcert']})"
+    except sign.SignError as e:
+        signed = f"unsigned: {e}"
+    rep.note(f"{label}: declaration bundle {path.name}: {len(keys)} declarations ({len(cone)} imported, "
+             f"{len(set(keys.values()))} key nodes), {signed}; {time.monotonic() - t0:.1f} s")
+    return UnitCone(label, cone, path, "")
+
+
 def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
                  tamper: Table | None, host: Path, prep_s: float = 0.0, digests: Path | None = None,
-                 mode: str = "default") -> None:
+                 mode: str = "default", run_id: str = "") -> UnitCone:
     t_unit = time.monotonic()
     if tamper:
         apply_tamper(label, export, tamper)
@@ -647,7 +836,7 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     skipped = [dotted(tuple(json.loads(l))) for l in skipped_file.read_text().splitlines() if l.strip()]
     if not roots:
         rep.fail(f"{label}: no declarations to replay")
-        return
+        return UnitCone(label, {}, None, "no declarations to replay")
     info = scan_export(export)
     present = set(info["decls"])
     missing = [r for r in roots if r not in present]
@@ -669,9 +858,13 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         "nat_extension": True, "string_extension": True, "print_success_message": True}))
     lc_cmd = _cap([tool(host, "leanchecker"), "--from-export", str(export)], KERNEL_CAP)
     nd_cmd = _cap([tool(host, "nanoda_bin"), str(cfg)], KERNEL_CAP)
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    # the declaration facts (step 5) are read from the same file meanwhile; used only if both kernels accept
+    with ThreadPoolExecutor(max_workers=3) as pool:
         lc_job, nd_job = pool.submit(_timed, lc_cmd, workdir), pool.submit(_timed, nd_cmd, workdir)
+        fx_job = pool.submit(declcert_facts, export)
         (r, lc_s), (rn, nd_s) = lc_job.result(), nd_job.result()
+        fx_err = fx_job.exception()
+        facts: dict[Name, declcert.Facts] | BaseException = fx_err if fx_err is not None else fx_job.result()
     rep.note(f"{label}: time {prep_s:.1f} s build and export, leanchecker {lc_s:.1f} s, nanoda {nd_s:.1f} s "
              f"(kernels together), unit {prep_s + time.monotonic() - t_unit:.1f} s")
     out = r.stdout + r.stderr
@@ -706,6 +899,8 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
                      f"use them): {', '.join(skipped[:6])}{' …' if len(skipped) > 6 else ''}")
         rep.note(f"{label}: {len(roots)} roots, closure {len(info['decls'])} declarations, axioms "
                  f"{sorted(dotted(a) for a in info['axioms'])}; leanchecker and nanoda accept")
+    return certify_unit(rep, label=label, export=export, host=host, roots=roots, facts=facts,
+                        leanchecker=lc_verdict, nanoda=nd_verdict, mode=mode, run_id=run_id)
 
 
 def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) -> list[list[tuple[str, Path]]]:
@@ -748,12 +943,19 @@ def olean_fresh(fresh_closure: bool, cfg: Table) -> bool:
     return fresh_closure or cfg.get("olean_mode") == "fresh"
 
 
-def release_cone(rep: Report) -> None:
-    """A release run needs a valid Library certificate (custodes.lemmacert/1) for every imported declaration
-    the target depends on. Until on-demand certification is built, that cone is reported as not certified,
-    which refuses the release instead of trusting the imports silently."""
-    rep.fail("release: imported declarations not certified (on-demand declaration certification, "
-             "custodes.lemmacert/1, is not built yet; the imported cone is not trusted)")
+def release_cone(rep: Report, cones: list[UnitCone], run_id: str, signers_root: Path) -> None:
+    """A release run, after all units: every declaration of every unit's imported cone (closure minus roots)
+    must be certified under the key computed in this run, by a bundle written in this run (run id in its
+    signed header; an older certificate never counts, A30) whose signature verifies against
+    signers_root/keys/allowed_signers (custodes.declcert/1) and whose keys recompute."""
+    index = declcert.Index.load([c.bundle for c in cones if c.bundle is not None], signers_root, run_id)
+    for c in cones:
+        if c.bundle is None and not c.cone:
+            rep.fail(f"release: imported declarations not certified: {c.label}: no declaration bundle ({c.why})")
+    findings, summary = declcert.release_findings([(c.label, c.cone) for c in cones], index)
+    for f in findings:
+        rep.fail(f)
+    rep.note(f"release: {summary} (run {run_id})")
 
 
 def gate() -> int:
@@ -772,15 +974,17 @@ def gate() -> int:
         raise GateError("target has no [replay] section")
     tamper = cfg.get("tamper")
     fresh = olean_fresh(a.fresh_closure, cfg)
+    release = a.release or cfg.get("release") is True       # [replay] release = true: test hook (fixtures only)
+    signers_root = (t.root / cfg["signers_root"]).resolve() if cfg.get("signers_root") else CUSTODES
+    run_id = uuid.uuid4().hex                                # binds this run's declaration bundles to this run
     rep = Report("G3")
     rep.note("path B (leanchecker on .olean): " + ("--fresh, whole closure (manual audit)" if fresh
                                                    else "default mode"))
-    if a.release:
-        release_cone(rep)
     lean = t.lean()
     host = t.root / lean["project"] if lean.get("mode", "project") == "project" else CUSTODES / "lean"
     units = 0
     pin_file = (t.root / cfg["pin_file"]) if cfg.get("pin_file") else PINS
+    _PIN_FILE[:] = [pin_file]
     if cfg.get("path_prepend"):
         _PATH_PREPEND[:] = [str((t.root / cfg["path_prepend"]).resolve())]
     hosts = {host}
@@ -792,9 +996,12 @@ def gate() -> int:
     # own folder, writing to its own report. Up to UNIT_JOBS run at once; their findings and notes are merged
     # in unit order afterwards, so the output does not depend on the schedule.
     jobs: list[Callable[[Report], None]] = []
+    cones: dict[int, UnitCone] = {}
 
     def unit(label: str, uhost: Path, mods: list[str], extra: Path | None, ud: Path, prep_s: float,
              prepare: Callable[[], None] | None = None) -> Callable[[Report], None]:
+        slot = len(jobs)
+
         def go(urep: Report) -> None:
             t0 = time.monotonic()
             if prepare is not None:
@@ -802,8 +1009,9 @@ def gate() -> int:
             exp, roots, dg = ud / "x.ndjson", ud / "x.roots", ud / "x.digest"
             export_modules(uhost, mods, extra, exp, roots)
             olean_digests(uhost, mods, extra, dg, td)
-            check_export(label, exp, roots, urep, ud, tamper, uhost, prep_s + time.monotonic() - t0, dg,
-                         "fresh-closure" if fresh else ("release" if a.release else "default"))
+            cones[slot] = check_export(label, exp, roots, urep, ud, tamper, uhost, prep_s + time.monotonic() - t0,
+                                       dg, "fresh-closure" if fresh else ("release" if release else "default"),
+                                       run_id)
             exp.unlink()
             check_olean(label, uhost, mods, extra, fresh, urep, ud)
         return go
@@ -879,6 +1087,8 @@ def gate() -> int:
         units = len(jobs)
         if len(jobs) > 1:
             rep.note(f"{len(jobs)} units, up to {UNIT_JOBS} at once")
+        if release and jobs:
+            release_cone(rep, [cones[i] for i in sorted(cones)], run_id, signers_root)
 
     if units == 0:
         rep.fail("[replay] selects nothing; nothing was replayed")

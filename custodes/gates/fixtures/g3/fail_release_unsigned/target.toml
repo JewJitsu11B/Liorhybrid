@@ -1,0 +1,12 @@
+# A release run (test hook: [replay] release = true) on a unit that passes both kernels: its declaration
+# bundle is written, but no key in signers_root/keys/allowed_signers may sign custodes.declcert/1 (the
+# folder has none), so the bundle does not verify and the imported cone is not certified.
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[replay]
+files = ["X.lean"]
+release = true
+signers_root = "."
