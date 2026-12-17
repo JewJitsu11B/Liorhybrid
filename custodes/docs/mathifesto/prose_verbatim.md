@@ -96,6 +96,12 @@ Humility is not thinking yourself incapable of accomplishing something extraordi
 
 But if you wait until you understand before permitting yourself to explore, your understanding will forever be limited by your understanding.
 
+I am trying to solve a problem, not to pursue a career in the application of a prechosen toolset. I have no time to learn what I do not need, yet I must learn what I need so that I may learn what I need. This is, rather inconveniently, physically impossible.
+
+So I built a formal mathematical, epistemic, and constitutional inference framework to conduct the mathematical and physical reconnaissance on my behalf: to reconnoiter the problem space and pre-constrain it before I commit to it.
+
+Any exploration of unfamiliar territory is a biased random walk. One does not get to choose whether to be biased, only toward what. I intend to bias mine as far toward objective reality as the mathematics will permit.
+
 The purpose of reconnaissance is not to vindicate the map. It is to return with a better one.
 
 And we had better develop a rather good map.
