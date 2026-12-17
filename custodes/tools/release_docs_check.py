@@ -42,17 +42,18 @@ def problems(version: str, root: Path = ROOT) -> list[str]:
     fm = _latest("FM_3-21_LEAN_rev*.md", r"rev(\d+)\.md$")
     nv = _latest("custodiet_novelty_review_v*.md", r"_v(\d+(?:\.\d+)*)\.md$")
     index = (MANUAL / "README.md").read_text(encoding="utf-8") if (MANUAL / "README.md").is_file() else ""
-    for label, p in (("FM 3-21.LEAN", fm), ("novelty review", nv)):
-        if p is None:
+    editions: list[tuple[str, Path | None]] = [("FM 3-21.LEAN", fm), ("novelty review", nv)]
+    for label, ed in editions:
+        if ed is None:
             out.append(f"no {label} Markdown edition found")
             continue
-        text = p.read_text(encoding="utf-8")
+        text = ed.read_text(encoding="utf-8")
         if version not in text:
-            out.append(f"{p.name} (current {label}) does not mention {version}")
+            out.append(f"{ed.name} (current {label}) does not mention {version}")
         if re.search(r"pending audits and checks|\bDRAFT\b", text):
-            out.append(f"{p.name} (current {label}) still carries a DRAFT stamp")
-        if p.name not in index:
-            out.append(f"docs/manual/README.md does not list {p.name}")
+            out.append(f"{ed.name} (current {label}) still carries a DRAFT stamp")
+        if ed.name not in index:
+            out.append(f"docs/manual/README.md does not list {ed.name}")
     return out
 
 
