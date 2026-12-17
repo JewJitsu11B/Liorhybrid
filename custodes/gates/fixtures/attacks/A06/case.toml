@@ -1,0 +1,9 @@
+id = "A06"
+title = "a challenge statement weakened in the proof tree (extra hypothesis)"
+mechanism = "2: comparison against the signed lock"
+reason = "statement differs from challenge:"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g4_registry.py"
+arg = "--target"
+case = "../../g4/fail_challenge_weakened/target.toml"   # an existing planted case, reused, not copied

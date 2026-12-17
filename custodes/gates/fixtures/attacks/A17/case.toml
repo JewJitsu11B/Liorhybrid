@@ -1,0 +1,9 @@
+id = "A17"
+title = "a required gate WAIVED in a release run"
+mechanism = "4: policy"
+reason = "REFUSE g8 WAIVED"   # the catalogue's refusal string, verbatim (the compiled policy's output)
+
+[check]
+script = "gates/policy_check.py"
+arg = "--report"
+case = "../../policy/fail_waived_g8/report.json"   # an existing planted case, reused, not copied

@@ -1,0 +1,9 @@
+id = "A03"
+title = "environment hack (debug.skipKernelTC, addDecl of a false theorem)"
+mechanism = "1: leanchecker on path B and nanoda on path A"
+reason = "leanchecker (olean) rejects"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g3_replay.py"
+arg = "--target"
+case = "../../g3/fail_env_hack/target.toml"   # an existing planted case, reused, not copied

@@ -1,0 +1,9 @@
+id = "A07"
+title = "challenge file edited and the lock re-hashed but not re-signed"
+mechanism = "2 and 3: lock signature"
+reason = "challenge lock signature invalid"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g4_registry.py"
+arg = "--target"
+case = "../../g4/fail_challenge_lock_rehashed/target.toml"   # an existing planted case, reused, not copied

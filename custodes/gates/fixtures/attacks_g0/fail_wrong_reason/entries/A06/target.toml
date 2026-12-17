@@ -1,0 +1,3 @@
+[dummy]
+verdict = "fail"
+message = "REJECT some other finding"
