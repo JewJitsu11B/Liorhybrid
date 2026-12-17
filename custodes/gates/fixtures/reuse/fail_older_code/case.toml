@@ -1,0 +1,3 @@
+# A PASS recorded by an older version of the gate code: the code hashes are in the key.
+[case]
+scenario = "older_code"

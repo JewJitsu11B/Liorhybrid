@@ -1,0 +1,3 @@
+#!/bin/sh
+# A05 planted fault: a lean that is not the pinned toolchain's, earlier on PATH.
+exec /bin/false

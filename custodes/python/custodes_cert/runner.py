@@ -4,7 +4,10 @@
                                    [--no-waivers] [--release] [--report-dir DIR] [--list] [--root DIR]
 
 A release run (--release) refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
-and strict typing; it exits 0 only if all nine gates and every other selected step pass.
+and strict typing; it exits 0 only if all nine gates and every other selected step pass. The release decision
+itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
+proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
+RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
 
 Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
@@ -13,8 +16,9 @@ SKIP with the reason and the setup command; SKIP is never PASS. A tool step (one
 the report directory and runs gate G8 on it. A G8 failure fails the step; waived violations are listed
 as WAIVED at the top of the report, never as passed.
 
-Exit codes: 0 every step passed, 1 a step failed, 2 setup or configuration error, 3 every step that ran
-passed but something was skipped.
+Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 setup or configuration error,
+3 every step that ran passed but something was skipped, 4 nothing failed but a step passed only with waivers
+(never 0: a waiver is not a pass).
 
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) to do anything, and reading TOML needs Python 3.11 or newer.
@@ -38,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import toolcert
+from . import receipt, sign, timings, toolcert, treehash
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -51,14 +55,16 @@ G8_STEP = "g8"
 RENUMBER_NOTE = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8."
 PROBE_TIMEOUT_S = 120
 BUILD_TIMEOUT_S = 3600
+POLICY_EXE = Path("lean") / ".lake" / "build" / "bin" / "custodes-policy"   # built with the Lean library
+POLICY_TIMEOUT_S = 120
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
-STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg")
 BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
-Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED"]
+Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
 _PLACEHOLDER = re.compile(r"\{(python|root|target|result|cert)\}")
 _WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
@@ -97,6 +103,7 @@ class Step:
     exclusive: bool = False   # runs alone, after every other step, one exclusive step at a time
     timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
+    release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
 
     @property
     def is_tool_step(self) -> bool:
@@ -281,7 +288,8 @@ def _parse_step(raw: object, n: int) -> Step:
                 scope=scope, strict=_bool(t["strict"], f"{where} strict") if "strict" in t else False,
                 run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False,
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
-                timeout_s=_step_timeout(t, where), builds=_builds(t, where))
+                timeout_s=_step_timeout(t, where), builds=_builds(t, where),
+                release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False)
 
 
 def _builds(t: Mapping[str, object], where: str) -> tuple[str, ...]:
@@ -429,8 +437,12 @@ def with_user_tool_dirs(path: str, home: Path) -> str:
     return os.pathsep.join(parts)
 
 
-def _env(root: Path) -> dict[str, str]:
+def _env(root: Path, cold: bool = False) -> dict[str, str]:
+    """The environment of every step and build. `cold` (release runs) sets CUSTODES_COLD=1: no gate reuses a
+    verdict from a receipt (speed section: release runs are always cold)."""
     env = dict(os.environ)
+    if cold:
+        env["CUSTODES_COLD"] = "1"
     env["PATH"] = with_user_tool_dirs(env.get("PATH", ""), Path.home())
     for v in THREAD_VARS:
         env[v] = "1"
@@ -524,6 +536,9 @@ class _Ctx:
     cancel: threading.Event
     lock: threading.Lock = field(default_factory=threading.Lock)
     gil_off_cache: dict[str, bool] = field(default_factory=dict[str, bool])
+    signing_key: Path | None = None   # set when the checkout has keys/allowed_signers (signing enabled)
+    tree_exclude: tuple[str, ...] = ()
+    tree_hash_start: str = ""         # the tree when the run began (signed runs; the receipt records it)
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -542,7 +557,7 @@ class _Ctx:
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
         try:
-            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root), stdout=subprocess.PIPE,
+            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root, self.cfg.release), stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
                                  bufsize=1, start_new_session=sys.platform != "win32")
         except OSError as e:
@@ -607,6 +622,9 @@ def _status_of(ex: _Exec) -> tuple[Status, str]:
     if ex.problem is not None:
         return "ERROR", ex.problem
     if ex.exit_code == 0:
+        reused = [x for x in ex.lines if x.startswith("REUSED G")]
+        if reused:
+            return "REUSED", reused[0].strip()[:300]          # a gate's reuse line: REUSED is not PASS (A27)
         return "PASS", ""
     if ex.exit_code == 1:
         return "FAIL", ""
@@ -667,12 +685,16 @@ def _certify(ctx: _Ctx, step: Step, result_path: Path, log: IO[str]) -> tuple[Pa
                               waivers=waivers, pin=tool.pin, run_id=ctx.run_id, time=now,
                               config=config, log_head=_log_head(ctx.root))
         toolcert.write(cert_path, cert)
+        if ctx.signing_key is not None:
+            sign.sign(cert_path, ctx.signing_key, "toolcert")
 
     try:
         write([])
         applied = _apply_overrides(ctx, step, cert_path, log)
         if applied:
             write(applied)
+    except sign.SignError as e:
+        return None, [], f"cannot sign the tool certificate: {e}"
     except (toolcert.ToolcertError, ValueError, OSError) as e:
         return None, [], f"cannot build the tool certificate: {e}"
     ex = ctx.exec(step.id, _g8_argv(ctx, cert_path), log, "g8")
@@ -713,6 +735,20 @@ def _apply_overrides(ctx: _Ctx, step: Step, cert_path: Path, log: IO[str]) -> li
     return out
 
 
+TIMING_RC: dict[str, int] = {"PASS": 0, "WAIVED": 0, "FAIL": 1}   # statuses of a step that ran in full
+
+
+def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_id: str) -> None:
+    """Each step's run time into the timing ledger (timings.py). SKIP is not a run; any status other than a full
+    pass or reject is recorded with rc 2, which keeps it out of the 5-run average. Never changes the result."""
+    parts = (["release"] if release else []) + ([f"jobs={jobs}"] if jobs > 1 else [])
+    for o in outcomes:
+        if o.status == "SKIP":
+            continue
+        timings.safe_record(timings.Run(f"step:{o.step}", ",".join(parts), o.elapsed_s,
+                                        TIMING_RC.get(o.status, 2), note=f"run {run_id}"))
+
+
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     if ctx.cancel.is_set():
         return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
@@ -721,6 +757,8 @@ def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     argv = _subst(step.command, ctx.values(step), f"steps.toml step {step.id!r}")
     if step.strict and not ctx.cfg.strict_types:
         argv.append("--no-strict")
+    if step.release_arg and ctx.cfg.release:
+        argv.append("--release")
     result_path = Path(ctx.values(step)["result"]) if step.is_tool_step else None
     log_path = ctx.report_dir / "logs" / f"{step.id}.log"
     with open(log_path, "w", encoding="utf-8") as log:
@@ -807,7 +845,7 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
     want = {b for s in steps for b in s.builds}
     lean = root / "lean"
     if "lean" in want and ((lean / "lakefile.lean").is_file() or (lean / "lakefile.toml").is_file()):
-        out.append(("Lean library", ["lake", "build"], lean))
+        out.append(("Lean library", ["lake", "build", "Custodes", "custodes-policy"], lean))
     rust = root / "rust"
     if "cli" in want and (rust / "Cargo.toml").is_file():
         out.append(("release CLI", ["cargo", "build", "--locked", "--release", "-p", "custodes-cli"], rust))
@@ -820,7 +858,8 @@ def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
         ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
         t0 = time.monotonic()
         try:
-            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root), capture_output=True, text=True, errors="replace",
+            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root, ctx.cfg.release), capture_output=True, text=True,
+                               errors="replace",
                                timeout=BUILD_TIMEOUT_S, check=False)
         except FileNotFoundError:
             return f"{what}: {argv[0]} was not found"
@@ -852,12 +891,30 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
         raise ConfigError("--no-waivers (a release run) requires strict type checking; drop --no-strict")
     if cfg.timeout_s <= 0:
         raise ConfigError("timeout_s must be positive")
+    # Signing (v0.1.8 step 4): enabled once the checkout has keys/allowed_signers; then every tool
+    # certificate and report.json is signed, and a missing key stops the run before any step. A release
+    # run requires it.
+    key: Path | None = None
+    if sign.enabled(root):
+        try:
+            key = sign.signing_key(root)
+        except sign.SignError as e:
+            raise ConfigError(f"signing is enabled for this checkout ({sign.ALLOWED_REL.as_posix()}) but {e}") from e
+    elif cfg.release:
+        raise ConfigError(f"a release run must be signed: this checkout has no {sign.ALLOWED_REL.as_posix()} "
+                          "(see docs/plans/V0.1.8_PLAN.md, mechanism 3)")
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
-               cancel=cancel if cancel is not None else threading.Event())
+               cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    if key is not None:
+        ctx.tree_exclude = receipt.exclusions(root, report_dir)
+        try:
+            ctx.tree_hash_start = treehash.tree_hash(root, ctx.tree_exclude)
+        except treehash.TreeHashError as e:
+            raise ConfigError(f"signing is enabled but the tree hash cannot be taken: {e}") from e
     steps = [s for s in reg.steps if s.id in selected]
     status = _tool_status(reg, root, [n for s in steps for n in s.needs])
     outcomes: dict[str, StepOutcome] = {}
@@ -895,10 +952,17 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
 # -------------------------------------------------------------------------------------------- reports
 
 def _exit_code(outcomes: Sequence[StepOutcome]) -> int:
+    """`runCode` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
+    1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
+    reused rather than run (REUSED is not PASS), else 0."""
     if any(o.status in ("FAIL", "ERROR") for o in outcomes):
         return 1
+    if any(o.status == "WAIVED" for o in outcomes):
+        return 4
     if any(o.status == "SKIP" for o in outcomes):
         return 3
+    if any(o.status == "REUSED" for o in outcomes):
+        return 5
     return 0
 
 
@@ -911,9 +975,17 @@ def _bottom_line(outcomes: Sequence[StepOutcome], code: int) -> str:
     if code == 1:
         return f"FAIL: {len(bad)} of {n} step(s) failed ({', '.join(bad)})" + \
             (f"; {len(skipped)} skipped ({', '.join(skipped)})" if skipped else "") + extra
+    if code == 4:
+        return (f"PASSED WITH WAIVERS: {len(waived)} step(s) passed only with waivers ({', '.join(waived)}); "
+                f"a waived step is not a passed step") + \
+            (f"; {len(skipped)} skipped ({', '.join(skipped)})" if skipped else "")
     if code == 3:
         return (f"PASSED WITH SKIPS: {n - len(skipped)} of {n} step(s) passed, {len(skipped)} skipped "
                 f"({', '.join(skipped)}); a skipped step is not a passed step") + extra
+    if code == 5:
+        reused = [o.step for o in outcomes if o.status == "REUSED"]
+        return (f"PASSED WITH REUSED VERDICTS: {len(reused)} step(s) reused rather than run "
+                f"({', '.join(reused)}); REUSED is not PASS")
     return f"PASS: all {n} step(s) passed" + extra
 
 
@@ -922,6 +994,83 @@ def _typing_line(strict: bool) -> str:
         return "Typing mode: strict (mypy and Pyright in strict mode, the release standard)."
     return ("Typing mode: DEFAULT. mypy and Pyright ran in their default modes, which is weaker than the "
             "release standard (strict). A release run (--no-waivers) requires strict.")
+
+
+def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, object]:
+    """Run the compiled Lean release policy on report.json. RELEASE only if the program prints RELEASE, exits 0
+    and computes the same exit code as `_exit_code`; anything else (absent program, crash, timeout, unreadable
+    output, disagreement) is REFUSE with the reason."""
+    exe = root / POLICY_EXE
+    out: dict[str, object] = {"program": str(POLICY_EXE), "decision": "REFUSE"}
+    if not exe.is_file():
+        out["detail"] = f"{POLICY_EXE} is not built (lake build custodes-policy); no decision, so no release"
+        return out
+    try:
+        r = subprocess.run([str(exe), str(report_json)], capture_output=True, text=True, errors="replace",
+                           timeout=POLICY_TIMEOUT_S, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        out["detail"] = f"the policy program did not run: {e}"
+        return out
+    lines = r.stdout.strip().splitlines()
+    out["output"] = lines
+    if len(lines) != 2 or not lines[0].startswith("CODE ") or r.returncode not in (0, 1):
+        out["detail"] = (f"unreadable answer (exit {r.returncode}): "
+                         + " | ".join(lines + r.stderr.strip().splitlines()[-2:]))
+        return out
+    lean_code = lines[0].removeprefix("CODE ")
+    if lean_code != str(code):
+        out["detail"] = f"the Lean exit code {lean_code} disagrees with the runner's {code}; refused until they agree"
+        return out
+    if lines[1] == "RELEASE" and r.returncode == 0:
+        out["decision"] = "RELEASE"
+        out["detail"] = "all nine gates G0 to G8 and every other step PASS"
+    elif lines[1].startswith("REFUSE ") and r.returncode == 1:
+        _, step, why = (lines[1].split(" ", 2) + ["", ""])[:3]
+        out["detail"] = f"step {step} is {why}"
+    else:
+        out["detail"] = f"inconsistent answer (exit {r.returncode}): {lines[1]}"
+    return out
+
+
+def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list[StepOutcome], started: str,
+              finished: str, code: int, bottom: str, notes: list[str]) -> tuple[int, str]:
+    """Sign report.json and write the signed receipt (custodes.receipt/1). A release run whose tree changed
+    while it ran is refused: its verdicts would speak for a tree that no longer exists. Any signing failure
+    makes the run fail (exit 1). Returns the (possibly changed) exit code and bottom line."""
+    assert ctx.signing_key is not None
+    key = ctx.signing_key
+
+    def rewrite() -> None:
+        doc.update(exit_code=code, bottom_line=bottom, notes=notes)
+        json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    try:
+        end_hash = treehash.tree_hash(ctx.root, ctx.tree_exclude)
+        if end_hash != ctx.tree_hash_start:
+            notes.append(f"The tree changed while the run was going (tree hash {ctx.tree_hash_start[:12]} at the "
+                         f"start, {end_hash[:12]} at the end); the receipt speaks for the end state.")
+            if ctx.cfg.release:
+                code = 1
+                bottom = "RELEASE REFUSED: the tree changed during the run. " + bottom
+        notes.append("report.json is signed (report.json.sig, namespace custodes.runreport/1); the run receipt "
+                     "is receipt.json (custodes.receipt/1), also kept as .custodiet/receipt.json.")
+        rewrite()
+        sign.sign(json_path, key, "runreport")
+        policy = doc.get("policy")
+        rec = receipt.build(
+            root=ctx.root, run_id=ctx.run_id, started=started, finished=finished, release=ctx.cfg.release,
+            exit_code=code, tree_hash_start=ctx.tree_hash_start, exclude=ctx.tree_exclude, report_json=json_path,
+            steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code} for o in outcomes],
+            policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
+            signer=receipt.principal_of(key, ctx.root))
+        receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+    except (sign.SignError, treehash.TreeHashError, OSError) as e:
+        code = 1
+        bottom = f"RUN NOT SIGNED: {e}. " + bottom
+        notes.append(f"Signing failed: {e}.")
+        rewrite()
+        sign.sig_path(json_path).unlink(missing_ok=True)   # a signature over superseded bytes must not stay
+    return code, bottom
 
 
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
@@ -963,6 +1112,22 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                   for o in outcomes],
     }
     json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if ctx.cfg.release:
+        policy = _release_policy(ctx.root, json_path, code)
+        if policy["decision"] != "RELEASE":
+            code = 1
+            bottom = f"RELEASE REFUSED by the Lean policy: {policy['detail']}. " + bottom
+        notes.append(f"Release policy (custodes-policy, compiled from lean/Custodes/Policy/Gate.lean): "
+                     f"{policy['decision']}: {policy['detail']}.")
+        doc.update(policy=policy, exit_code=code, bottom_line=bottom)
+        json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if ctx.signing_key is not None:
+        code, bottom = _sign_run(ctx, doc, json_path, outcomes, started, finished, code, bottom, notes)
+    else:
+        notes.append(f"Signing is not enabled for this checkout (no {sign.ALLOWED_REL.as_posix()}): "
+                     "nothing from this run is signed.")
+
+    _record_timings(outcomes, ctx.cfg.release, ctx.jobs, ctx.run_id)
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]
@@ -1024,8 +1189,9 @@ def _list(reg: Registry, root: Path) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="custodiet run", description="Run the steps of steps.toml and write a "
-                                 "report. Exit: 0 all passed, 1 a step failed, 2 setup or config error, "
-                                 "3 passed but something was skipped.")
+                                 "report. Exit: 0 all passed, 1 a step failed or a release was refused, 2 setup "
+                                 "or config error, 3 passed but something was skipped, 4 passed only with "
+                                 "waivers (not a pass).")
     ap.add_argument("--ci", action="store_true", help="non-interactive mode for CI (plain progress lines)")
     ap.add_argument("--config", help="a custodiet.toml with a [run] table (default: the checkout's, if any)")
     ap.add_argument("--steps", help="comma-separated step ids, or `all`")

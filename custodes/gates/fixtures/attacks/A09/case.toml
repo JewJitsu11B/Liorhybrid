@@ -1,0 +1,9 @@
+id = "A09"
+title = "producer writes outside its sandbox (edits a gate script)"
+mechanism = "2: read-only bind, then tree-hash check"
+reason = "sandbox escape: tree changed outside allowed paths"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/sandbox_check.py"
+arg = "--case"
+case = "../../sandbox/fail_a09_hardlink/case.toml"   # an existing planted case, reused, not copied

@@ -579,10 +579,16 @@ def main(argv: list[str] | None = None) -> int:
         gate_runs = gates_on_targets(run_target)
         for tgt, desc in GATE_TARGETS:
             rc, out, dt = gate_runs[tgt]
-            rows = [l.strip() for l in out.splitlines() if re.match(r"\s*(PASS|REJECT|ERROR|SKIP)\s+G\d", l)]
-            bad = [l for l in rows if not l.startswith(("PASS", "SKIP"))]
+            rows = [l.strip() for l in out.splitlines()
+                    if re.match(r"\s*(PASS|REJECT|ERROR|SKIP|REUSED|WAIVED)\s+G\d", l)]
+            bad = [l for l in rows if not l.startswith(("PASS", "SKIP", "REUSED"))]
+            # step 5.8: G3 units whose battery verdict holds a signed reuse receipt for the same bytes are
+            # taken from it (REUSED rows, stated as reused); anything else runs in full
+            reused = [l for l in rows if l.startswith("REUSED")]
             fails = [l for l in out.splitlines() if l.startswith(("FAIL ", "ERROR "))][:6]
-            summaries.append(f"[{tgt}] exit {rc}, {dt:.0f} s\n" + "\n".join(rows))
+            summaries.append(f"[{tgt}] exit {rc}, {dt:.0f} s"
+                             + (f", {len(reused)} row(s) REUSED from signed receipts (not PASS)" if reused else "")
+                             + "\n" + "\n".join(rows))
             claims.append({"kind": "gate", "id": f"gates pass on {tgt} ({desc})", "stated": "pass",
                            "got": f"exit {rc}", "ok": rc == 0,
                            "why": "" if rc == 0 else "; ".join(" ".join(b.split()[:4]) for b in bad) + ". First reasons: "

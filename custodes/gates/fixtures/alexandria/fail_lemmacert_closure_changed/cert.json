@@ -1,0 +1,29 @@
+{
+ "schema": "custodes.lemmacert/1",
+ "decl": "Nat.add_comm",
+ "module": "Init.Data.Nat.Basic",
+ "statement": {
+  "expr_hash": "1",
+  "pp_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+ },
+ "axioms": [
+  "propext"
+ ],
+ "pins": {
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+  "physlib": "not used",
+  "bin.lean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "bin.leanchecker": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bin.nanoda_bin": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "closure_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+ },
+ "replay": {
+  "leanchecker": "PASS",
+  "nanoda": "PASS",
+  "olean": "PASS",
+  "closure_decls": 3
+ },
+ "reuse_key": "b2d71e28b64de1a331218f84387e71ae6448978e51002437a43e591d50913a22",
+ "trust": "kernel+replay"
+}

@@ -1,0 +1,3 @@
+fail
+challenge file not in the lock: Extra.lean
+challenge extra_goal is stated in the challenge files but not in the lock

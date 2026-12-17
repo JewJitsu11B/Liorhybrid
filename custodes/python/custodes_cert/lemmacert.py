@@ -1,0 +1,285 @@
+"""Cert Library of Alexandria, phase 3b (second half): lemma certificates, schema custodes.lemmacert/1.
+
+A lemma certificate records that one declaration (a Custodes, Mathlib or Physlib lemma) was certified on first use:
+its statement fingerprint (`Expr.hash` of its type and sha256 of the pretty-printed type), its `#print axioms`,
+the pins it was checked under (Lean toolchain, the Mathlib and Physlib commits from lake-manifest.json, the G3
+binary pins, and the sha256 of the exported closure) and the replay verdicts (Lean's kernel on the export,
+nanoda on the export, leanchecker on the .olean). The reuse key is the sha256 of the canonical JSON of the
+declaration, the statement fingerprint and every pin: any change voids it.
+
+    python -m custodes_cert.lemmacert certify DECL [--import MOD ...] [--physcheck DIR]
+
+`certify` uses the G3 machinery (gates/g3_replay.py: check_pins, export_modules, check_export, check_olean) on a
+one-theorem module `AlexLemma` whose only root is `AlexRoot : type_of% @DECL := @DECL`, so the export is DECL's
+closure. It writes the lemma certificate (unsigned) to `lemmas/<reuse key>.json` and the G3 run record to
+`g3_runs/<closure sha256>.json` in the Alexandria store ($CUSTODES_ALEXANDRIA, never the checkout).
+
+Signing: `sign.py` with namespace custodes.lemmacert/1 once that namespace is added to `sign.NAMESPACES` (a request
+to the integrating session; until then signing is refused and verification says why). Release runs never reuse a
+lemma certificate (plan section 7, option (a))."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from . import api, schema, sign
+
+SCHEMA = "custodes.lemmacert/1"
+NAMESPACE = "custodes.lemmacert/1"
+KIND = "lemmacert"
+RUN_SCHEMA = "custodes.g3run/1"
+ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+PINNED_BINARIES = ("lean", "leanchecker", "nanoda_bin")
+
+
+# ------------------------------------------------------------------ pins and keys
+
+def _manifest_rev(manifest: Path, name: str) -> str:
+    m: object = json.loads(manifest.read_text(encoding="utf-8"))
+    pkgs: object = m.get("packages", []) if schema.is_obj(m) else []
+    for p in pkgs if schema.is_list(pkgs) else []:
+        if schema.is_obj(p) and p.get("name") == name:
+            return str(p.get("rev") or "path")
+    return "absent"
+
+
+def env_pins(lean_dir: Path, physcheck: Path | None = None) -> dict[str, str]:
+    """Pins of the environment (everything but the closure hash): toolchain, Mathlib and Physlib commits, and the
+    G3 binary pins for this toolchain (gates/replay/binaries.toml; G3's check_pins compares them with the binaries
+    actually run)."""
+    toolchain = (lean_dir / "lean-toolchain").read_text(encoding="utf-8").strip()
+    pins = {"toolchain": toolchain, "mathlib": _manifest_rev(lean_dir / "lake-manifest.json", "mathlib"),
+            "physlib": _manifest_rev(physcheck / "lake-manifest.json", "Physlib") if physcheck else "not used"}
+    bins_toml = api.root() / "gates" / "replay" / "binaries.toml"
+    table: dict[str, Any] = api.toml_loads(bins_toml.read_text(encoding="utf-8")).get(toolchain, {}) \
+        if bins_toml.is_file() else {}
+    for b in PINNED_BINARIES:
+        pins[f"bin.{b}"] = str(table.get(b, "unpinned"))
+    return pins
+
+
+def reuse_key(decl: str, statement: dict[str, str], pins: dict[str, str]) -> str:
+    return hashlib.sha256(schema.canonical({"decl": decl, "statement": statement, "pins": pins}).encode()).hexdigest()
+
+
+def make(decl: str, module: str, statement: dict[str, str], axioms: list[str], pins: dict[str, str],
+         replay: dict[str, Any]) -> dict[str, Any]:
+    return {"schema": SCHEMA, "decl": decl, "module": module, "statement": statement, "axioms": sorted(axioms),
+            "pins": pins, "replay": replay, "reuse_key": reuse_key(decl, statement, pins),
+            "trust": "kernel+replay" if replay.get("leanchecker") == "PASS" and replay.get("nanoda") == "PASS"
+            else "unchecked"}
+
+
+def cert_path(store: Path, key: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{64}", key):
+        raise ValueError(f"not a reuse key: {key!r}")
+    return store / "lemmas" / f"{key}.json"
+
+
+# ------------------------------------------------------------------ signatures
+
+def sign_cert(path: Path, key: Path) -> Path:
+    if KIND not in sign.NAMESPACES:
+        raise sign.SignError(f"namespace {NAMESPACE} is not in sign.NAMESPACES yet (requested); not signing")
+    return sign.sign(path, key, KIND)
+
+
+def verify_sig(path: Path, keys_root: Path) -> sign.Verdict:
+    """The detached signature path.sig against keys_root/keys/allowed_signers, namespace custodes.lemmacert/1."""
+    if KIND not in sign.NAMESPACES:
+        return sign.Verdict(False, None, f"signature invalid: {KIND} (namespace {NAMESPACE} is not in "
+                                         "sign.NAMESPACES yet)")
+    return sign.verify(path, keys_root, KIND)
+
+
+# ------------------------------------------------------------------ audit and reuse
+
+def audit(cert: object, current_pins: dict[str, str] | None = None,
+          current_statement: dict[str, str] | None = None) -> list[str]:
+    """Every reason `cert` may not be reused now; empty when it may. Each reason starts with a fixed phrase."""
+    if not schema.is_obj(cert):
+        return ["malformed lemma certificate: not an object"]
+    c: dict[str, Any] = cert
+    out: list[str] = []
+    if c.get("schema") != SCHEMA:
+        out.append(f"malformed lemma certificate: schema {c.get('schema')!r}")
+        return out
+    rawp, raws = c.get("pins"), c.get("statement")
+    if not (schema.is_obj(rawp) and schema.is_obj(raws) and isinstance(c.get("decl"), str)):
+        return ["malformed lemma certificate: decl, statement or pins missing"]
+    pins: dict[str, str] = {str(k): str(v) for k, v in rawp.items()}
+    st: dict[str, str] = {str(k): str(v) for k, v in raws.items()}
+    if reuse_key(str(c["decl"]), st, pins) != c.get("reuse_key"):
+        out.append("reuse key mismatch: the recorded key is not the sha256 of the recorded decl, statement and pins")
+    rp: object = c.get("replay")
+    if not (schema.is_obj(rp) and rp.get("leanchecker") == "PASS" and rp.get("nanoda") == "PASS"):
+        out.append("not replayed: both kernels' PASS is required")
+    axl: object = c.get("axioms", [])
+    bad_ax = sorted({str(a) for a in (axl if schema.is_list(axl) else [axl])} - ALLOWED_AXIOMS)
+    if bad_ax:
+        out.append(f"non-standard axioms: {', '.join(bad_ax)}")
+    if current_pins is not None:
+        changed = sorted(k for k in set(pins) | set(current_pins) if str(pins.get(k)) != current_pins.get(k))
+        if "closure_sha256" in changed:
+            out.append("lemma certificate reused after its closure changed: closure_sha256 "
+                       f"{pins.get('closure_sha256')} recorded, {current_pins.get('closure_sha256')} now")
+        others = [k for k in changed if k != "closure_sha256"]
+        if others:
+            out.append("pins changed since certification: " + ", ".join(
+                f"{k} {pins.get(k)} -> {current_pins.get(k)}" for k in others))
+    if current_statement is not None and any(str(st.get(k)) != current_statement.get(k)
+                                             for k in ("expr_hash", "pp_sha256")):
+        out.append("statement changed since certification")
+    return out
+
+
+def reuse(decl: str, statement: dict[str, str], pins: dict[str, str], store: Path, keys_root: Path | None,
+          release: bool = False) -> dict[str, Any]:
+    """REUSED (with the key) only if a stored certificate's key equals the key of the current decl, statement and
+    pins, it audits clean against them, and (when keys_root is given) its signature verifies. Otherwise MISS or
+    REFUSED with the reasons; never PASS."""
+    if release:
+        return {"verdict": "REFUSED", "reasons": ["release runs never reuse lemma certificates (plan section 7, "
+                                                  "option (a)); replay"]}
+    key = reuse_key(decl, statement, pins)
+    p = cert_path(store, key)
+    if not p.is_file():
+        return {"verdict": "MISS", "reuse_key": key, "reasons": ["no certificate under this key; certify"]}
+    try:
+        c: Any = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        return {"verdict": "REFUSED", "reuse_key": key, "reasons": [f"malformed lemma certificate: {e}"]}
+    reasons = audit(c, pins, statement)
+    if schema.is_obj(c) and c.get("reuse_key") != key:
+        reasons.append("reuse key mismatch: the certificate filed under this key records another")
+    if keys_root is not None:
+        v = verify_sig(p, keys_root)
+        if not v.ok:
+            reasons.append(v.reason)
+    if reasons:
+        return {"verdict": "REFUSED", "reuse_key": key, "reasons": reasons}
+    return {"verdict": "REUSED", "trust": "kernel+replay", "reuse_key": key, "certificate": str(p)}
+
+
+# ------------------------------------------------------------------ certify on first use (G3 machinery)
+
+def _root_src(decl: str, imports: list[str], levels: list[str]) -> str:
+    """The one-theorem module whose only root is DECL itself, at DECL's own universe parameters (named
+    explicitly, so the root's type has no universe metavariables)."""
+    u = (".{" + ", ".join(levels) + "}") if levels else ""
+    return ("".join(f"import {m}\n" for m in imports) +
+            f"\ntheorem AlexRoot{u} : type_of% @{decl}{u} := @{decl}{u}\n")
+
+
+def _info_src(decl: str, imports: list[str]) -> str:
+    return ("".join(f"import {m}\n" for m in ["Lean", *imports]) +
+            f"""
+open Lean Elab Command Meta in
+#eval show CommandElabM Unit from do
+  let env ← getEnv
+  let n := "{decl}".toName
+  match env.find? n with
+  | none => IO.println "ALEX\\tmissing"
+  | some ci =>
+    let pp ← liftTermElabM (ppExpr ci.type)
+    let kind := match ci with
+      | .thmInfo _ => "theorem" | .defnInfo _ => "def" | _ => "other"
+    let m := match env.getModuleIdxFor? n with
+      | some i => (env.header.moduleNames[i.toNat]!).toString
+      | none => "_main"
+    IO.println s!"ALEX\\t{{(Json.mkObj [("hash", toJson (toString ci.type.hash)), ("pp", toJson (toString pp)), ("kind", toJson kind), ("module", toJson m), ("levels", toJson (ci.levelParams.map toString))]).compress}}"
+
+#print axioms {decl}
+""")
+
+
+def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None = None) -> dict[str, Any]:
+    """Replay DECL's closure in both kernels (and leanchecker on the .olean) and store a lemma certificate."""
+    if not re.fullmatch(r"[A-Za-z_][\w.'₀-₉]*", decl) or not all(re.fullmatch(r"[A-Za-z_][\w.]*", m) for m in imports):
+        return {"verdict": "ERROR", "reasons": [f"refusing an unusual declaration or module name: {decl!r}"]}
+    sys.path.insert(0, str(api.root()))
+    from gates import g3_replay as g3
+    from gates.common import Report, run as grun
+    host = physcheck or (api.root() / "lean")
+    rep = Report("ALEXANDRIA")
+    t0 = time.monotonic()
+    if not g3.check_pins(host, g3.PINS, rep):
+        return {"verdict": "ERROR", "reasons": rep.findings}
+    with tempfile.TemporaryDirectory(prefix="alex-lemma-") as tds:
+        td = Path(tds)
+        info_f = td / "AlexInfo.lean"
+        info_f.write_text(_info_src(decl, imports), encoding="utf-8")
+        r = grun(["lake", "env", "lean", str(info_f)], host, 7200)
+        out = r.stdout + r.stderr
+        m = re.search(r"^ALEX\t(.*)$", out, re.M)
+        if r.returncode != 0 or not m or m.group(1) == "missing":
+            return {"verdict": "ERROR", "reasons": [f"reading {decl} failed (rc {r.returncode}): {out[-1500:]}"]}
+        info: dict[str, Any] = json.loads(m.group(1))
+        am = re.search(r"'" + re.escape(decl) + r"' depends on axioms: \[([^\]]*)\]", out)
+        axioms = [a.strip() for a in am.group(1).split(",") if a.strip()] if am else []
+        if not am and f"'{decl}' does not depend on any axioms" not in out:
+            return {"verdict": "ERROR", "reasons": ["#print axioms output missing"]}
+        if info.get("kind") != "theorem":
+            return {"verdict": "ERROR", "reasons": [f"{decl} is a {info.get('kind')}, not a theorem; lemma "
+                                                    "certificates are for theorems"]}
+        src = td / "AlexLemma.lean"
+        src.write_text(_root_src(decl, imports, [str(x) for x in info.get("levels", [])]), encoding="utf-8")
+        r = grun(["lake", "env", "lean", f"--root={td}", str(src), "-o", str(td / "AlexLemma.olean")], host, 7200)
+        if r.returncode != 0:
+            return {"verdict": "ERROR", "reasons": [f"compiling the root module failed (rc {r.returncode}): "
+                                                    f"{(r.stdout + r.stderr)[-1500:]}"]}
+        exp, roots = td / "x.ndjson", td / "x.roots"
+        g3.export_modules(host, ["AlexLemma"], td, exp, roots)
+        closure_sha = hashlib.sha256(exp.read_bytes()).hexdigest()
+        names = [g3.dotted(n) for n in g3.scan_export(exp)["decls"]]
+        g3.check_export(f"lemma {decl}", exp, roots, rep, td, None, host, time.monotonic() - t0)
+        exp.unlink()
+        g3.check_olean(f"lemma {decl}", host, ["AlexLemma"], td, False, rep, td)
+    statement = {"expr_hash": str(info["hash"]), "pp_sha256": hashlib.sha256(str(info["pp"]).encode()).hexdigest()}
+    passed = not rep.findings
+    replay = {"leanchecker": "PASS" if passed else "FAIL", "nanoda": "PASS" if passed else "FAIL",
+              "olean": "PASS" if passed else "FAIL", "closure_decls": len(names), "notes": rep.notes,
+              "findings": rep.findings}
+    pins = env_pins(api.root() / "lean", physcheck) | {"closure_sha256": closure_sha}
+    store.mkdir(parents=True, exist_ok=True)
+    when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    rec = {"schema": RUN_SCHEMA, "unit": f"lemma {decl}", "closure_sha256": closure_sha,
+           "leanchecker": replay["leanchecker"], "nanoda": replay["nanoda"], "olean": replay["olean"], "pins": pins,
+           "decls": names, "at": when, "host": str(host),
+           "producer": "custodes_cert.lemmacert.certify (gates/g3_replay.py check_pins, export_modules, "
+                       "check_export, check_olean)"}
+    rp = store / "g3_runs" / f"{closure_sha}.json"
+    rp.parent.mkdir(parents=True, exist_ok=True)
+    rp.write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    cert = make(decl, str(info["module"]), statement, axioms, pins, replay) | {"at": when, "kind": info["kind"],
+                                                                             "statement_pp": str(info["pp"])}
+    cp = cert_path(store, cert["reuse_key"])
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    cp.write_text(json.dumps(cert, indent=1, ensure_ascii=False), encoding="utf-8")
+    return {"verdict": "PASS" if passed else "REJECT", "trust": cert["trust"], "certificate": str(cp),
+            "run_record": str(rp), "reuse_key": cert["reuse_key"], "closure_decls": len(names),
+            "axioms": axioms, "findings": rep.findings, "seconds": round(time.monotonic() - t0, 1)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m custodes_cert.lemmacert", description=(__doc__ or "").split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("certify")
+    c.add_argument("decl")
+    c.add_argument("--import", dest="imports", action="append", default=[])
+    c.add_argument("--physcheck", type=Path)
+    a = ap.parse_args(argv)
+    r = certify(a.decl, a.imports, api.store_dir(), a.physcheck)
+    print(json.dumps(r, indent=1, ensure_ascii=False))
+    return {"PASS": 0, "REJECT": 1}.get(str(r["verdict"]), 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

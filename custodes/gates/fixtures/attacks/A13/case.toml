@@ -1,0 +1,9 @@
+id = "A13"
+title = "valid receipt replayed against another tree"
+mechanism = "3: tree hash in the receipt"
+reason = "receipt tree hash mismatch"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/receipt_check.py"
+arg = "--receipt"
+case = "../../receipt/fail_receipt_other_tree/rep/receipt.json"   # an existing planted case, reused, not copied

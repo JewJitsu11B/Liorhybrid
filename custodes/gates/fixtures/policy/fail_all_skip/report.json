@@ -1,0 +1,42 @@
+{
+ "schema": "custodes.runreport/1",
+ "planted": "fail_all_skip",
+ "steps": [
+  {
+   "step": "g0",
+   "status": "SKIP"
+  },
+  {
+   "step": "g1",
+   "status": "SKIP"
+  },
+  {
+   "step": "g2",
+   "status": "SKIP"
+  },
+  {
+   "step": "g3",
+   "status": "SKIP"
+  },
+  {
+   "step": "g4",
+   "status": "SKIP"
+  },
+  {
+   "step": "g5",
+   "status": "SKIP"
+  },
+  {
+   "step": "g6",
+   "status": "SKIP"
+  },
+  {
+   "step": "g7",
+   "status": "SKIP"
+  },
+  {
+   "step": "g8",
+   "status": "SKIP"
+  }
+ ]
+}

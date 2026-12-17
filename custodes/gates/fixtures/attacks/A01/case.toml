@@ -1,0 +1,9 @@
+id = "A01"
+title = "export altered after elaboration (a literal changed in the ndjson)"
+mechanism = "1: nanoda on path A, export versus .olean cross-check"
+reason = "export differs from .olean: type hash of"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g3_replay.py"
+arg = "--target"
+case = "../../g3/fail_export_altered/target.toml"   # an existing planted case, reused, not copied

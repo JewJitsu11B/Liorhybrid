@@ -78,13 +78,16 @@ builds = ["lean"]
 id = "g3"
 group = "Proof checks"
 title = "G3: independent kernel replay"
-description = "Exports the proofs and replays them in independent kernels (nanoda, leanchecker)."
+description = "Exports the proofs and replays them in independent kernels (nanoda, leanchecker), and replays the compiled .olean files with leanchecker, no exporter in between (default mode; a release run also needs a Library certificate for every imported declaration)."
 command = ["{python}", "gates/g3_replay.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 2600
+timeout_s = 10800   # a cold release G3 beside the other steps took over 3600 s (17 Dec: unit 8 of 11 at the cutoff)
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
 builds = ["lean"]
+# a release run appends --release: imported cone must be certified (decision 6 as amended, 17 Dec 2026); never the manual closure replay
+release_arg = true
 
 [[step]]
 id = "g4"
@@ -359,7 +362,7 @@ command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
 needs = ["python", "pytest", "beartype"]
 est_s = 45
 interpreter = "venv"
-scope = { paths = ["gates/common.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/gen.py", "python/custodes_cert/games.py", "python/custodes_cert/gui.py", "python/custodes_cert/lp.py", "python/custodes_cert/overrides.py", "python/custodes_cert/reduce.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/toolcert.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/typecheck_step.py", "tools/selftest_advanced.py"], families = ["runtime_types"], exclude = [] }
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/declcert.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/membudget.py", "python/custodes_cert/overrides.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/sandbox.py", "tools/selftest_advanced.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 
@@ -378,3 +381,33 @@ needs = ["python", "pytest", "mutmut"]
 est_s = 320
 interpreter = "venv"
 scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+
+# ---- v0.1.8 step 6.3: the proof build in the sandbox (mechanism 2, tools/sandbox.py) ----
+
+[[step]]
+id = "sandboxbuild"
+group = "Proof checks"
+title = "Proof build in the sandbox"
+description = "Builds the Lean library and custodes-policy inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
+command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy"]
+needs = ["python", "lean"]
+est_s = 400
+interpreter = "venv"
+
+# ---- v0.1.8 step 7: the attack catalogue (docs/plans/V0.1.8_PLAN.md, "Attack catalogue") ----
+# Cold: every entry executes its check on its planted case in every run; no verdict is ever reused. (The
+# runner has no reuse yet; when speed item 3 lands, this step must be excluded from it, like G0 and release
+# runs.) Exclusive because its entries replay G3 and G4 fixtures.
+
+[[step]]
+id = "attacks"
+group = "Self-tests"
+title = "Attack catalogue: every known attack refused for its named reason"
+description = "Runs every implemented entry of the attack catalogue (gates/fixtures/attacks) on its existing planted case, cold, and requires each to be refused with the catalogue's refusal string in the output. Entries not yet implemented are listed as PENDING with the step they wait for and never count as refused. A failure means an attack got through, was refused for another reason, a check crashed, or docs/ATTACKS.md is stale."
+command = ["{python}", "gates/attacks.py"]
+needs = ["python", "lean"]
+est_s = 300
+fixtures = "gates/fixtures/attacks_g0"
+interpreter = "venv"
+builds = ["lean"]
+exclusive = true

@@ -59,6 +59,11 @@ else:
     def _toml_loads(text: str) -> JsonObj:
         raise TOMLError("reading TOML needs Python 3.11 or newer (tomllib)")
 
+def toml_loads(text: str) -> JsonObj:
+    """Public TOML reader for the package's other modules (receipt.py): tomllib on 3.11+, a TOMLError before."""
+    return _toml_loads(text)
+
+
 NO_REASON = "no reason given"
 MAX_DAYS = 90
 GENESIS = "0" * 64

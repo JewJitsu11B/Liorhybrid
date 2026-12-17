@@ -1,0 +1,9 @@
+id = "A27"
+title = "REUSED verdict shown as PASS (report, GUI or G8)"
+mechanism = "speed and 4: REUSED is its own status"
+reason = "REUSED is not PASS"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/policy_check.py"
+arg = "--report"
+case = "../../policy/fail_reused_g3/report.json"   # an existing planted case, reused, not copied

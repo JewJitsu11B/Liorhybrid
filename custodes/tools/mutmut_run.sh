@@ -13,7 +13,10 @@
 # copy there would shadow every mutant. mutmut then writes STAGE/mutants/ (its own copy plus results).
 #
 # MUTANT_GLOB limits the run to some mutants, e.g. 'custodes_cert.schema.*' (module by module).
-# --fresh deletes STAGE/mutants first (needed after a source change; test-only changes are incremental).
+# --fresh deletes STAGE/mutants first. Kill results are also deleted automatically whenever the stage key
+# changes: `python -m custodes_cert.reuse stage-key STAGE` is a full sha256 over the staged sources AND the
+# staged tests (attack A31: a test-only change, e.g. a deleted assertion, turns a killed mutant into a survivor,
+# and mutmut would otherwise keep the old kill). The key is kept in STAGE/.stage_key.
 # --plant-delete FILE:LINE deletes the one line equal to LINE from the staged copy of FILE (the planted fault
 # of tools/mutmut_step.py: a deleted assertion must let a mutant survive). Refused unless it matches once.
 # Out of scope by construction: python/check_*.py and every other randomized script (never staged).
@@ -35,7 +38,7 @@ while [ $# -gt 0 ]; do
     --jobs) JOBS="$2"; shift 2 ;;
     --stage) STAGE="$2"; shift 2 ;;
     --plant-delete) PLANT="$2"; shift 2 ;;
-    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) GLOBS+=("$1"); shift ;;
   esac
 done
@@ -62,6 +65,12 @@ if [ -n "$PLANT" ]; then
   grep -vxF -- "$pl" "$STAGE/$pf" > "$STAGE/$pf.tmp"; mv "$STAGE/$pf.tmp" "$STAGE/$pf"
   echo "planted: deleted one line from $pf"
 fi
+KEY="$(PYTHONPATH="$ROOT/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.reuse stage-key "$STAGE")"
+if [ ! -f "$STAGE/.stage_key" ] || [ "$(cat "$STAGE/.stage_key")" != "$KEY" ]; then
+  rm -rf "$STAGE/mutants"
+  echo "mutmut: cache miss: staged sources or tests changed; previous kill results deleted"
+fi
+printf '%s\n' "$KEY" > "$STAGE/.stage_key"
 # test_gui's one real step (G1) reads targets/custodes.toml, whose root ".." then resolves to the real
 # checkout (read-only Lean scan). A symlink, not a copy: the target spans the 7.6 GB lean/ tree.
 mkdir -p "$STAGE/mutants/tools"

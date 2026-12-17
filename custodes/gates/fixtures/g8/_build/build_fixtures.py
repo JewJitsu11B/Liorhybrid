@@ -10,14 +10,16 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FIX = HERE.parent
 CUSTODES = FIX.parents[2]
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import overrides as ov, toolcert  # noqa: E402
+from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 
 T = "2026-12-15T12:00:00+00:00"
 RUN = "run-fixture-0001"
@@ -209,7 +211,99 @@ def main():
                                           "(hook_required = false, reported, not fatal)", "WAIVED G8"],
          add=["src/skip_gen.py"], overrides=[good], applied=[(good, RUN)],
          hooks={"on_override": [FAILING_HOOK], "hook_required": False})
+    signed_cases()
     print("built", sorted(p.name for p in FIX.iterdir() if p.is_dir() and not p.name.startswith("_")))
+
+
+# ------------------------------------------------------------------ signed certificates (v0.1.8 step 4)
+# Keys are throwaways made in a temporary folder for this build and deleted with it; a case keeps only the
+# public keys (keys/allowed_signers) and the signatures. Rebuilding therefore changes these cases' keys.
+
+def _keygen(d, name):
+    k = Path(d) / name
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(k)], check=True,
+                   stdin=subprocess.DEVNULL)
+    return k
+
+
+def _pub(k):
+    return " ".join(k.with_name(k.name + ".pub").read_text().split()[:2])
+
+
+def signed_cases():
+    with tempfile.TemporaryDirectory() as d:
+        battery, owner, foreign = _keygen(d, "battery"), _keygen(d, "owner"), _keygen(d, "foreign")
+        allowed = (f'battery@fixture namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" '
+                   f'{_pub(battery)}\nowner@fixture namespaces="custodes.challenge-lock/1" {_pub(owner)}\n')
+
+        def signed(name, expect, fault=None, **kw):
+            case(name, expect, **kw)
+            root = FIX / name
+            (root / "keys").mkdir()
+            (root / "keys" / "allowed_signers").write_text(allowed)
+            cert_path = root / "toolcert.json"
+            if fault is None:
+                sign.sign(cert_path, battery, "toolcert")
+            else:
+                fault(cert_path)
+
+        def changed_verdict(cert_path):
+            # the verdict changed and the certificate re-sealed (sha256 recomputed), as an attacker would
+            cert = json.loads(cert_path.read_text())
+            cert["result"]["fail"] = 0
+            cert["result"]["pass"] += 5
+            cert["sha256"] = toolcert.digest(cert)
+            toolcert.write(cert_path, cert)
+
+        def foreign_resign(cert_path):                       # A11
+            sign.sign(cert_path, battery, "toolcert")
+            changed_verdict(cert_path)
+            sign.sign(cert_path, foreign, "toolcert")
+
+        def stale_signature(cert_path):                      # A12
+            sign.sign(cert_path, battery, "toolcert")
+            changed_verdict(cert_path)
+
+        signed("pass_signed", ["pass", "GATE G8 PASS", "signature: toolcert.json signed by battery@fixture"])
+        signed("fail_sig_foreign_key", ["fail", "signature invalid: toolcert"], foreign_resign)
+        signed("fail_sig_stale", ["fail", "signature invalid: toolcert"], stale_signature)
+        signed("fail_sig_namespace", ["fail", "signature namespace mismatch: toolcert.json is signed as custodes.receipt/1"],
+               lambda c: sign.sign(c, battery, "receipt"))        # A14
+        signed("fail_sig_missing", ["fail", "signature missing: toolcert.json.sig"], lambda c: None)   # A15
+        good = O("src/skip_gen.py")
+        three = dict(add=["src/skip_gen.py"], overrides=[good], applied=[(good, EARLIER), (good, RUN)])
+
+        def with_receipt(cert_path, rebuild_log=False):
+            """A signed latest receipt whose override-log head is the log as built; with rebuild_log, the log is
+            then truncated before its last line and the chain rebuilt from there (A16), and the certificate
+            re-issued and re-signed on the rebuilt log, so only the receipt can tell."""
+            root = cert_path.parent
+            rec = {"schema": receipt.RECEIPT_SCHEMA, "run_id": RUN, "started": T, "finished": T, "release": False,
+                   "exit_code": 0, "tree_hash": "0" * 64, "tree_hash_start": "0" * 64, "tree_exclude": [".custodiet"],
+                   "toolchain": "", "binaries": {}, "override_log_head": ov.log_head(root),
+                   "report_sha256": "0" * 64, "steps": [{"step": "z3_certs", "status": "PASS", "exit_code": 0}],
+                   "policy": None, "signer": "battery@fixture"}
+            latest = root / receipt.LATEST_REL
+            latest.write_text(json.dumps(rec, sort_keys=True, separators=(",", ":")))
+            sign.sign(latest, battery, "receipt")
+            if rebuild_log:
+                logp = ov.log_path(root)
+                lines = logp.read_text().splitlines()
+                logp.write_text("\n".join(lines[:-1]) + "\n")
+                ov.append_event(root, "applied", good, run_id=RUN, time="2026-12-15T12:00:01+00:00")
+                cert = json.loads(cert_path.read_text())
+                cert["log_head"] = ov.log_head(root)
+                cert["sha256"] = toolcert.digest(cert)
+                toolcert.write(cert_path, cert)
+            sign.sign(cert_path, battery, "toolcert")
+
+        signed("pass_signed_receipt", ["pass", "override log extends the log head of the latest signed receipt",
+                                       "WAIVED G8"], with_receipt, **three)
+        signed("fail_log_rebuilt_after_receipt",
+               ["fail", "override log head does not match signed receipt", "(cannot be overridden)"],
+               lambda c: with_receipt(c, rebuild_log=True), **three)                                # A16
+        signed("fail_sig_owner_key", ["fail", "signature invalid: toolcert"],
+               lambda c: sign.sign(c, owner, "toolcert"))         # a known key, not allowed this namespace
 
 
 if __name__ == "__main__":

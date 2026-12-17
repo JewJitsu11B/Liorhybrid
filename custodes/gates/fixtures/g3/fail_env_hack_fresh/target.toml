@@ -1,0 +1,8 @@
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[replay]
+files = ["X.lean"]
+olean_mode = "fresh"   # test hook: path B replays the whole closure (the manual --fresh-closure audit)

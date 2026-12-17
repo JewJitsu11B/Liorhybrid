@@ -11,6 +11,7 @@ class Step:            # one [[step]] of steps.toml, all keys as typed fields
     run_first: bool    # default False; G0 has it: executed before all other selected steps
     exclusive: bool    # default False; runs alone after all other steps (except g8), one at a time
     timeout_s: int | None   # default None: the run's timeout_s; else this step's own limit
+    release_arg: bool  # default False; a release run appends --release (G3: leanchecker --fresh)
 # Display order (GUI, --list, reports) is the order of steps.toml, where gates are G0..G8 in number order.
 # Execution order: run_first steps first (to completion), then the rest in file order, up to `jobs` at once,
 # then each exclusive step alone (selftest_advanced: it brings 24 threads of its own), then g8.
@@ -75,7 +76,11 @@ Rules:
   `toolcert.build(...)` (passing `log_head=overrides.log_head(root)`), writes it to the report dir, then runs
   G8 on it (`--no-waivers` when set). A G8 failure fails that step; waivers show as WAIVED.
 - `on_event` may be called from worker threads; the GUI must only enqueue in it.
-- Exit codes: 0 all passed, 1 a step failed, 2 setup or config error, 3 passed but something was skipped.
+- Exit codes: 0 all passed, 1 a step failed (or, in a release run, the release was refused), 2 setup or config
+  error, 3 passed but something was skipped, 4 nothing failed but a step passed only with waivers (decision 5 of
+  16 December 2026: never 0). Precedence 1, then 4, then 3. In a release run the decision is made by the
+  compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean): the runner refuses unless it prints
+  RELEASE and its exit code agrees with the runner's; report.json gains a `policy` object.
 - `--release` (command line only): the run refuses to start (exit 2) unless every gate g0 to g8 is selected,
   and implies `--no-waivers` and strict typing; report.json records `"release": true`. A selected gate that is
   SKIP still exits 3, so a release exits 0 only if all nine gates and every other selected step pass.

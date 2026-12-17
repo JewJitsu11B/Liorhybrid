@@ -1,0 +1,9 @@
+id = "A11"
+title = "toolcert re-signed with a key not in allowed_signers after a verdict change"
+mechanism = "3: signature check on read"
+reason = "signature invalid: toolcert"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g8_scope.py"
+arg = "--cert"
+case = "../../g8/fail_sig_foreign_key/toolcert.json"   # an existing planted case, reused, not copied

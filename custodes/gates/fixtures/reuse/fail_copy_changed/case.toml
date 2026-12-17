@@ -1,0 +1,3 @@
+# The private export copy the kernels read is rewritten after it was hashed.
+[case]
+scenario = "copy_changed"

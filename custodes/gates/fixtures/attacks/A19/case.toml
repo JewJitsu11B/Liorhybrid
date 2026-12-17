@@ -1,0 +1,9 @@
+id = "A19"
+title = "every gate SKIP"
+mechanism = "4"
+reason = "REFUSE g0 SKIP"   # the catalogue's refusal string, verbatim (the compiled policy's output)
+
+[check]
+script = "gates/policy_check.py"
+arg = "--report"
+case = "../../policy/fail_all_skip/report.json"   # an existing planted case, reused, not copied

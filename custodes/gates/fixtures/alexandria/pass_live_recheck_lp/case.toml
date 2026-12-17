@@ -1,0 +1,3 @@
+kind = "live"
+verb = "recheck"
+want_verdict = "PASS"

@@ -1,0 +1,72 @@
+# Key custody (v0.1.8, mechanism 3; decisions 1 and 2)
+
+Custodiet signs what it produces with `ssh-keygen -Y` (OpenSSH 8.2 or later): tool certificates, run reports, run
+receipts, audit receipts and challenge locks. A signature is a detached `<file>.sig` beside the file, made over the
+file's exact bytes under a namespace that names what the file is. Verification is offline and needs only the public
+keys committed in the repository. Code: `python/custodes_cert/sign.py`.
+
+## The keys
+
+| Key | Held by | Signs (namespaces) | Where the private key lives |
+|---|---|---|---|
+| Battery key | the machine that runs batteries | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` | `~/.config/custodes/keys/battery`, or the path in `$CUSTODES_SIGNING_KEY` |
+| Release key | the author, alone | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` of release runs (the runner signs a whole run with one key) | wherever the author keeps it; never on a machine that runs producers |
+| Challenge owner key | the statement owner | `custodes.challenge-lock/1` | wherever the owner keeps it; never readable by a producer |
+
+The runner signs with one key per run: `$CUSTODES_SIGNING_KEY` if set, else the battery key. For a release run the
+author sets `CUSTODES_SIGNING_KEY` to the release key. Not yet enforced (open item for v0.1.8): that a release
+run's receipt is signed by a release principal rather than the battery key.
+
+Rules that the code enforces:
+- A private key is refused when it lies inside the checkout (`sign.signing_key`, and `python -m custodes_cert.sign
+  sign` refuses a key inside the signed file's checkout).
+- A principal verifies only for the namespaces listed for it in `keys/allowed_signers`. The battery key cannot sign a
+  challenge lock, and the owner key cannot sign a tool certificate.
+- A signature made for one namespace never verifies as another (the planted cases of G8 and G4 check this).
+- Once `keys/allowed_signers` exists, signing is mandatory for that checkout: the runner stops before any step when
+  no usable key is found, an unsigned or badly signed file is refused for a named reason, and a release run in a
+  checkout without `keys/allowed_signers` is refused.
+
+## Files in the repository
+
+- `keys/allowed_signers`: one line per principal, OpenSSH allowed-signers format:
+  `principal namespaces="ns1,ns2" ssh-ed25519 AAAA...`
+- `keys/revoked`: one public key per line (`ssh-ed25519 AAAA...`), passed to `ssh-keygen -Y verify -r`. A signature by
+  a revoked key does not verify, whatever it signs and whenever it was made.
+
+Both files are public. Changing either is a reviewed commit like any other; a change to `keys/allowed_signers` that
+adds a principal or widens a namespace list needs the author's approval.
+
+## Creating the keys
+
+Nothing in the repository creates a real key. `tools/keys_howto.sh` prints the commands; the holder runs them.
+
+    ssh-keygen -t ed25519 -C battery@<host> -f ~/.config/custodes/keys/battery
+    ssh-keygen -t ed25519 -C release@<author> -f <a path the author chooses>
+
+The battery key may have an empty passphrase only on a machine whose user account is the only one that runs
+batteries; otherwise it carries a passphrase held by `ssh-agent`. The release key always carries a passphrase.
+
+## Rotation
+
+1. Make the new key.
+2. Add its line to `keys/allowed_signers` (same principal name with a suffix, for example `battery-2027@<host>`).
+3. Run one battery with the new key and confirm `custodiet verify <report dir>` holds.
+4. Move the old public key to `keys/revoked` and remove its line from `keys/allowed_signers`, in one commit.
+
+Receipts signed by the old key stop verifying at step 4. That is intended: a reused verdict must be at least as
+authenticated as a fresh one, so old audit receipts are recomputed cold after a rotation.
+
+## Loss or compromise
+
+Revoke at once (step 4 above, without waiting for a replacement). Until a new key is listed, a signed checkout cannot
+run, which is the fail-closed state. A compromised release key also means every release since the compromise is
+re-examined: its receipts are re-verified against a battery re-run on a clean machine.
+
+## Verification
+
+    custodiet verify <report dir>          # receipt.json and report.json of one run, for this checkout
+    python -m custodes_cert.sign verify --kind toolcert --root . <file>
+
+G8 verifies every tool certificate before reading it; `run_gates.py` and the GUI verify a run's receipt before
+showing its verdicts; G4 verifies the challenge lock.

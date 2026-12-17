@@ -1,0 +1,3 @@
+fail
+CODE 1
+REFUSE mypy FAIL

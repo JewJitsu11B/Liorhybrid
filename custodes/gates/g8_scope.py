@@ -15,9 +15,15 @@ Checks (TOOLS_AND_RUNNER_PLAN.md section 2b):
  3. version equals pin; the interpreter is 3.14t with the GIL off, or the tool's declared separate one;
  4. every file hash matches the current tree (a certificate from an older checkout is stale);
  5. the certificate's own sha256.
+Before all of these (v0.1.8 step 4): once the root has keys/allowed_signers, the certificate's detached
+signature toolcert.json.sig must verify over its exact bytes, in namespace custodes.toolcert/1, by a key
+allowed that namespace (custodes_cert.sign). A missing, foreign or wrong-namespace signature is a failure that
+no override can waive. Without keys/allowed_signers the gate notes that signing is not enabled.
 Then overrides (a covered violation is WAIVED, never PASS; --no-waivers makes it a failure), then the
 override log: hash chain intact, a `created` line per override, an `applied` line per waiver of this
-run, the certificate's log_head present, and hook failures of this run (fatal when hook_required)."""
+run, the certificate's log_head present, and hook failures of this run (fatal when hook_required). With signing
+enabled, the latest signed receipt (.custodiet/receipt.json) must verify, and its override-log head must still be a
+line of the log: the log only grows, so a missing head means it was truncated or rewritten (attack A16)."""
 from __future__ import annotations
 
 import argparse
@@ -34,7 +40,7 @@ from gates.common import (CUSTODES, GateError, Report, Table, TOMLDecodeError, m
                           toml_loads)
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import overrides as ov, toolcert  # noqa: E402
+from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 
 SINGULAR = {"families": "family", "items": "item"}
@@ -239,6 +245,18 @@ def gate() -> int:
     cert_path = Path(a.cert).resolve()
     root = Path(a.root).resolve() if a.root else find_root(cert_path.parent)
     rep = Report("G8")
+    # the signature first, over the file's bytes, before anything in it is read
+    if sign.enabled(root):
+        try:
+            sv = sign.verify(cert_path, root, "toolcert")
+        except sign.SignError as e:
+            raise GateError(str(e)) from e
+        if sv.ok:
+            rep.note(f"signature: {cert_path.name} signed by {sv.principal} ({sign.NAMESPACES['toolcert']})")
+        else:
+            rep.fail(f"{sv.reason} (cannot be overridden)")
+    else:
+        rep.note(f"signing not enabled: no {sign.ALLOWED_REL.as_posix()} in {root.name} (v0.1.8 step 4)")
     try:
         cert = toolcert.load(cert_path)
     except toolcert.ToolcertError as e:
@@ -303,6 +321,20 @@ def gate() -> int:
             lprobs.append(f"waiver {o.rule} {o.item} has no `applied` line for run {cert['run_id']}")
     if lines and cert["log_head"] not in {x.get("sha256") for x in events}:
         lprobs.append(f"certificate log_head {str(cert['log_head'])[:12]} is not in the log (lines removed after the run)")
+    latest = root / receipt.LATEST_REL
+    if sign.enabled(root) and latest.is_file():
+        rv = sign.verify(latest, root, "receipt")
+        if not rv.ok:
+            lprobs.append(f"latest receipt {receipt.LATEST_REL.as_posix()}: {rv.reason}")
+        else:
+            try:
+                head_problem = receipt.log_head_problem(receipt.load(latest), root)
+            except (OSError, ValueError) as e:
+                head_problem = f"latest receipt unreadable: {e}"
+            if head_problem:
+                lprobs.append(head_problem)
+            else:
+                rep.note(f"override log extends the log head of the latest signed receipt ({rv.principal})")
     for p in lprobs:
         rep.fail(f"log: {p} (cannot be overridden)")
     try:

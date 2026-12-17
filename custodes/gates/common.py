@@ -84,6 +84,7 @@ class Report:
     gate: str
     findings: list[str] = field(default_factory=list[str])
     notes: list[str] = field(default_factory=list[str])
+    reused: list[str] = field(default_factory=list[str])   # units whose verdict came from a reuse receipt
 
     def fail(self, msg: str) -> None:
         self.findings.append(msg)
@@ -97,6 +98,10 @@ class Report:
         for f in self.findings:
             print(f"FAIL  {self.gate}: {f}")
         verdict = "PASS" if not self.findings else "REJECT"
+        if self.reused and not self.findings:
+            # exit 0, but the runner, run_gates and the self-test read this line: REUSED is not PASS (A27)
+            print(f"REUSED {self.gate}: {len(self.reused)} unit(s) from signed reuse receipts, not run: "
+                  f"{', '.join(self.reused[:8])}")
         print(f"GATE {self.gate} {verdict} findings={len(self.findings)} notes={len(self.notes)}")
         return 0 if not self.findings else 1
 
@@ -164,14 +169,96 @@ def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[
 
 # ---------------------------------------------------------------- audit (G2, G4)
 
-def _inputs_digest(t: Target | None, files: list[Path], extra: list[Path]) -> str:
+# The audit result is reused only through a signed audit receipt (v0.1.8 step 4, speed item 6; attacks A28,
+# A29). The key is a full sha256 over (name, sha256) of every input that can change the audit: the audited
+# sources, the project's Lake files, every dependency .olean, the Lean binary that runs, audit_body.lean and
+# this file. Receipts live outside the checkout (AUDIT_STORE) and are signed by the battery key in namespace
+# custodes.receipt/1; a receipt whose signature does not verify is an error, never a silent cache miss. Without
+# signing (no keys/allowed_signers) nothing is reused: every audit runs cold. CUSTODES_COLD=1 (release runs,
+# G0) also runs cold.
+AUDIT_STORE = Path(os.environ.get("CUSTODES_RECEIPT_STORE", str(Path.home() / ".cache" / "custodes" / "receipts")))
+AUDIT_SCHEMA = "custodes.audit/1"
+
+
+def _sha_file(p: Path) -> str:
     h = hashlib.sha256()
-    for p in sorted(files) + extra:
-        if p.exists():
-            h.update(str(p).encode())
-            h.update(p.read_bytes())
-    h.update((GATES / "audit_body.lean").read_bytes())
-    return h.hexdigest()[:24]
+    with open(p, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _lean_binary(cwd: Path) -> Path | None:
+    r = subprocess.run(["elan", "which", "lean"], cwd=cwd, capture_output=True, text=True, env=lean_env(),
+                       timeout=60)
+    out = r.stdout.strip()
+    return Path(out) if r.returncode == 0 and out else None
+
+
+def audit_inputs(files: list[Path], extra: list[Path], proj: Path) -> list[list[str]]:
+    """[[name, sha256], ...] of every input of one audit, sorted; absent files count as "absent"."""
+    out: dict[str, str] = {}
+    for p in files + extra:
+        out[f"src:{p.resolve()}"] = _sha_file(p) if p.is_file() else "absent"
+    pkgs = proj / ".lake" / "packages"
+    if pkgs.is_dir():
+        for o in sorted(pkgs.rglob("*.olean")):
+            out[f"olean:{o.relative_to(pkgs).as_posix()}"] = _sha_file(o)
+    lean = _lean_binary(proj)
+    out["bin:lean"] = _sha_file(lean) if lean is not None and lean.is_file() else "absent"
+    out["gate:audit_body.lean"] = _sha_file(GATES / "audit_body.lean")
+    out["gate:common.py"] = _sha_file(Path(__file__).resolve())
+    return sorted([k, v] for k, v in out.items())
+
+
+def audit_key(inputs: list[list[str]]) -> str:
+    return hashlib.sha256(json.dumps(inputs, separators=(",", ":")).encode()).hexdigest()
+
+
+def _signing() -> Any:
+    sys.path.insert(0, str(CUSTODES / "python"))
+    from custodes_cert import sign
+    return sign
+
+
+def reuse_possible() -> bool:
+    """Audit receipts are read or written only when signing is enabled and the run is not cold."""
+    return os.environ.get("CUSTODES_COLD") != "1" and bool(_signing().enabled(CUSTODES))
+
+
+def audit_receipt_lookup(key: str) -> Table | None:
+    """The audit result for `key` from a verified receipt, or None (cold). Raises GateError for a receipt whose
+    signature does not verify (A28)."""
+    sign = _signing()
+    if os.environ.get("CUSTODES_COLD") == "1" or not sign.enabled(CUSTODES):
+        return None
+    p = AUDIT_STORE / f"audit-{key}.json"
+    if not p.is_file():
+        return None
+    v = sign.verify(p, CUSTODES, "receipt")
+    if not v.ok:
+        raise GateError(f"audit receipt signature invalid: {p} ({v.reason}); remove it and run again")
+    doc: Table = json.loads(p.read_text(encoding="utf-8"))
+    if doc.get("schema") != AUDIT_SCHEMA or doc.get("key") != key:   # A29: the full key must match exactly
+        return None
+    result: Table = doc["result"]
+    return result
+
+
+def audit_receipt_store(key: str, inputs: list[list[str]], result: Table) -> None:
+    """Sign and store a passing audit result. Without signing enabled or a usable key, nothing is stored."""
+    sign = _signing()
+    if not sign.enabled(CUSTODES):
+        return
+    try:
+        k = sign.signing_key(CUSTODES)
+    except sign.SignError:
+        return
+    AUDIT_STORE.mkdir(parents=True, exist_ok=True)
+    p = AUDIT_STORE / f"audit-{key}.json"
+    p.write_text(json.dumps({"schema": AUDIT_SCHEMA, "key": key, "inputs": inputs, "result": result},
+                            sort_keys=True, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    sign.sign(p, k, "receipt")
 
 
 def run_audit(t: Target) -> Table:
@@ -180,17 +267,20 @@ def run_audit(t: Target) -> Table:
     lean = t.lean()
     mode: str = lean.get("mode", "project")
     body = (GATES / "audit_body.lean").read_text()
-    WORK.mkdir(exist_ok=True)
     if mode == "project":
         proj = t.root / lean["project"]
         lib_list: list[Table] = lean.get("libs", [])
         libs: list[str] = [lib["name"] for lib in lib_list]
         files = list(lib_modules(t).values())
-        digest = _inputs_digest(t, files, [proj / "lake-manifest.json", proj / "lakefile.toml", proj / "lean-toolchain"])
-        cache = WORK / f"audit-{t.name}-{digest}.json"
-        if cache.exists():
-            cached: Table = json.loads(cache.read_text())
-            return cached
+        key, inputs = "", []
+        if reuse_possible():
+            inputs = audit_inputs(sorted(files), [proj / "lake-manifest.json", proj / "lakefile.toml",
+                                                  proj / "lean-toolchain"], proj)
+            inputs += [["mode", "project"], ["libs", ",".join(libs)]]
+            key = audit_key(inputs)
+            cached = audit_receipt_lookup(key)
+            if cached is not None:
+                return cached
         b = run(["lake", "build", *libs], proj, 3600)
         if b.returncode != 0:
             raise GateError("lake build failed:\n" + (b.stdout + b.stderr)[-3000:])
@@ -203,24 +293,26 @@ def run_audit(t: Target) -> Table:
         return run_audit_file([t.root / f for f in files_rel], CUSTODES / "lean")
     else:
         raise GateError(f"unknown lean.mode {mode!r}")
-    return _run_audit_src(src, cwd, cache, mode)
+    return _run_audit_src(src, cwd, key, inputs, mode)
 
 
 def run_audit_file(files: list[Path], host: Path) -> Table:
     """File mode: audit the constants defined in `files` (concatenated) inside `host`'s Lake env."""
     body = (GATES / "audit_body.lean").read_text()
-    WORK.mkdir(exist_ok=True)
-    digest = _inputs_digest(None, files, [host / "lake-manifest.json", host / "lean-toolchain"])
-    cache = WORK / f"audit-file-{digest}.json"
-    if cache.exists():
-        cached: Table = json.loads(cache.read_text())
-        return cached
+    key, inputs = "", []
+    if reuse_possible():
+        inputs = audit_inputs(list(files), [host / "lake-manifest.json", host / "lean-toolchain"], host)
+        inputs += [["mode", "file"]]
+        key = audit_key(inputs)
+        cached = audit_receipt_lookup(key)
+        if cached is not None:
+            return cached
     src = "import Lean\n" + "\n".join(p.read_text(encoding="utf-8") for p in files) + "\n\n" + body
     src = src.replace("{{FILEMODE}}", "true").replace("{{ROOTS}}", "[]")
-    return _run_audit_src(src, host, cache, "file")
+    return _run_audit_src(src, host, key, inputs, "file")
 
 
-def _run_audit_src(src: str, cwd: Path, cache: Path, mode: str) -> Table:
+def _run_audit_src(src: str, cwd: Path, key: str, inputs: list[list[str]], mode: str) -> Table:
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "CustodesAudit.lean"
         f.write_text(src, encoding="utf-8")
@@ -244,8 +336,8 @@ def _run_audit_src(src: str, cwd: Path, cache: Path, mode: str) -> Table:
     result: Table = {"mode": mode, "modules": modules, "decls": decls,
                      "lean_errors": errors, "returncode": r.returncode, "ended": ended,
                      "raw_tail": out[-3000:] if (errors or not ended) else ""}
-    if r.returncode == 0 and ended and not errors:
-        cache.write_text(json.dumps(result))
+    if r.returncode == 0 and ended and not errors and key:
+        audit_receipt_store(key, inputs, result)
     return result
 
 

@@ -28,38 +28,46 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import overrides as ov, toolcert  # noqa: E402
+from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 from gates import g8_scope  # noqa: E402
 from gates.common import GateError  # noqa: E402
 
 CASES = REPO / "gates" / "fixtures" / "g8"
 
 GOLDEN: dict[str, str] = {
-    "fail_beartype_in_wheel": "fc69bb1371ae821e5c300f367c7b9e61510c1ee40d0766eca7212964f72e21b6",
-    "fail_hook_required_fails": "3494da2a9d963fd2c75e98f0ccf20a47ea25ecac6d30d8b60219aa4348ac1d21",
-    "fail_log_deleted_line": "d51ae45bf8cf69cc74922eea48eec934cafd6d78593ef4b6c73e8339f74f9719",
-    "fail_log_edited_line": "e93d15d26aaf8786ae9f99a30124cbccc9adfc02cc11f65a5be26504215c261c",
-    "fail_log_last_line_deleted": "9ec36860c3253b019f0c6edb0ee88dbf0412ea72d301930ed7b3edb5241c0675",
-    "fail_mutmut_on_kan_bounds": "5da877ff74010cafedee0eef05003796ecb507b5c65e694721fe4cf8e93821c7",
-    "fail_override_expired": "ef366c267c5540c6060f42c3788bc344d7f7c46da4da3b03dbef57e7bf0e5771",
-    "fail_override_no_created_entry": "0affca1b5f9409a11b0291ef565cc04e69c13526c358fb5af8966adae8d0d9ff",
-    "fail_override_non_overridable": "337feebcc596f0656267d06cf1e59cca564bce6f20cb7aa7c736d8fd3459bfa6",
-    "fail_override_old_hash": "b976519339f9eb9be10e40936ef4969f360cd5382ff1650cebc6b9932fd244a8",
-    "fail_override_too_long": "17eab15f02e70df683bc96c0d2758e4019e7b466e12a29e048ff04bbf3b3b5aa",
-    "fail_override_wildcard": "9ab320f4c18271378ebd312c883cde0cdbd019d5934611d04a012d40c0f1777a",
-    "fail_sage_in_venv": "3b70281e1db6766f1ac9e548c08fc1baab779b97a78b9ccd5d34544ee83a6b76",
-    "fail_scope_declared_file_missing": "c59bc867e2a1b5085e23394bb843971569872b4b90dff19c17af30fcdc894a76",
-    "fail_scope_dropped_family": "b6c0f99d11da4b6b7817c26a0642237b88a81c4f02ddad2aa66c1e243387e941",
-    "fail_scope_dropped_file": "bddd62fa4ae3f4c520846fb8f4c7b144c73fe6c4a9f04396eac85e2aaf6872f0",
-    "fail_scope_extra_file": "078a36d203def4b9bdbcaeb19c87a44cbee6d6074d268e39a01aa46fd482defd",
-    "fail_stale_file_hash": "887acc368d7a43e7eba4ab3c1d326dc8f770d8245a3b87cbde3896a3ca61b440",
-    "fail_tampered_sha256": "0f7c46d0fe02796f4f20992e19ebcb599f647963463fc93207ff39c970351990",
-    "fail_version_not_pin": "91913cfb3b35684780ae83c31b21b15d7d9215074927fd8c5932bae31a4b8457",
-    "fail_z3_on_inverse": "225045069e1cb789bdc4ace3d29c972ff758485eb9be56ea42e91310d12b5c9d",
-    "pass_clean": "c2c6782cda16593e5be1db376733d2524678cd805592cbffc5679f038291726f",
-    "pass_hook_not_required_fails": "8d3108018884267f25dd21b4d11fdc130bfe6bc169d6187fee6d59d5c1357343",
-    "pass_override_no_reason": "081c10842e5f94ec248ac5a6f7c63ebd457ea47765f0f2a3539f217048d8eac9",
-    "pass_override_with_reason": "51e6a8769b1fac581508d38615fbfff889dfd539d5441ef49474a5067dc05251",
+    "fail_beartype_in_wheel": "87dcd03a5ac1506ee176719995a3d8f9bd47ca0ce6cb4fe4ca2bda9133a44791",
+    "fail_hook_required_fails": "8f383f76f198d13ea8db5201a17fe6b0b1c7b61b0f67213d0270311f43acabd9",
+    "fail_log_deleted_line": "0f1d2b72f16226ee10ac13c7cbf0c327d36570eef63b32d0763479d7483b74b9",
+    "fail_log_edited_line": "068484e887c1a5a3115c33cba56fda60d688c65494f91253055a0e02bcd1741a",
+    "fail_log_last_line_deleted": "a3c0b6e49db7f81830d1f9241df856757fb6b5145935e1e6090a4e1cba04f099",
+    "fail_log_rebuilt_after_receipt": "c0478c419def3bf85035ad293e7c1ca3b3c7c083f28a5d63ceb0e9b1437eeba3",
+    "fail_mutmut_on_kan_bounds": "53cda16b677372e05d5fe829425458d0a58077cef5cb1cd65de7fe09dac95dd0",
+    "fail_override_expired": "df1ac820d9ca852e2e47b6b904ccb42b9144ecf0a6f83d594de601eeb12ea560",
+    "fail_override_no_created_entry": "5143351c3680848a57aedd1812a226173b65feb05dc6c47a2c4a4b5f8700e3aa",
+    "fail_override_non_overridable": "e80fb1eb75cfe36069c2278dc7d78776152333b51a81cb0cf30f9bbe787ce7a9",
+    "fail_override_old_hash": "702225c20ec2bc8b78dd4394ad5e21e9e05b7b2472c9e5a1f7722b8a85953122",
+    "fail_override_too_long": "4a4204dd563c54cd1dc531e0917c2a3979b38816248ead2071b1fd02909d8a62",
+    "fail_override_wildcard": "540ee2500fa8c0063ecbe129ab396311a9aa8d1303b81ebbde3859ea16fd0d0f",
+    "fail_sage_in_venv": "3f365b4fbcd4cc9ec17ac030edd46a816364f3f0f0d68b4fac81f8765e1febdb",
+    "fail_scope_declared_file_missing": "f0fe7aae21e41acfc533aef4a3e4fa9cc6a786ab54c254bc1b7ee0996128f5b9",
+    "fail_scope_dropped_family": "54d249db872f33acbd882def1877a38158f4a905c0ca67a4819b780f13e9ee7c",
+    "fail_scope_dropped_file": "73c0154c2b71e687dc90e06c2ff0a69d07eb18d610822bb32233546e76dd7a88",
+    "fail_scope_extra_file": "9958b850401a0143343a032a2b428cc06561a022d97fd67e37c661c9d065e0fe",
+    "fail_sig_foreign_key": "ea7716ef4fe355516e955b7c4e31def1abab7b44cc9a9a6d616eb3ead63823f9",
+    "fail_sig_missing": "041cd1c0cfdc49ef9af04700c3f5e621bbc1ebd33ed1a4972bbde9c38142eb12",
+    "fail_sig_namespace": "fb651bbc1036d8384d448a8183775af7d5ba1b4ce2c297884fd56010d19274fd",
+    "fail_sig_owner_key": "ea7716ef4fe355516e955b7c4e31def1abab7b44cc9a9a6d616eb3ead63823f9",
+    "fail_sig_stale": "ea7716ef4fe355516e955b7c4e31def1abab7b44cc9a9a6d616eb3ead63823f9",
+    "fail_stale_file_hash": "17eb6c6b27485e5464baf9295a997ecfa4a14d48762edbed35c6ac17c442e64f",
+    "fail_tampered_sha256": "5fcdcfe94b457b3628f4f9a10cdd65f5e2c6d3c3db916697d9c759a55652419e",
+    "fail_version_not_pin": "c322b46162e35c8d68395f0e2ed4b3493b69e31ec401045622a8e7ae11385509",
+    "fail_z3_on_inverse": "d8107b555525db37eacebfad218412aabbf0c9e0da7cbcab0b7bf3dbc89e6af9",
+    "pass_clean": "76f36fe96dbef6a3336e8fad0677be02d63d011b6448dd8c98f7a8c9b9494432",
+    "pass_hook_not_required_fails": "51c7d5b234eb191cb01ea41d29bd5baa258c6a7fb1f913fccacb7ff0e8101977",
+    "pass_override_no_reason": "cafff43246556e42386c404edb4448110955e33a1f6152c75c6d24726e8ed0cf",
+    "pass_override_with_reason": "caf70012f16ab46ba49510118b621de0143ca7ed291d72514ea8b0d08dbe6c81",
+    "pass_signed": "8064700868afea23a1f6bf998e5f6b478c4bb91b7f8c4147c0f46fd11c049346",
+    "pass_signed_receipt": "3874c3200330b42f84136d56f09488f82325d9910912315dbcd14c99e8fe394f",
 }
 
 
@@ -178,7 +186,12 @@ def test_malformed_certificate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
     assert code == 1
     assert fails(out) == [f"schema: {p}" for p in probs]
-    assert notes(out) == []
+    assert notes(out) == [unsigned_note(root)]
+
+
+def unsigned_note(root: Path) -> str:
+    """The note G8 gives a checkout without keys/allowed_signers (v0.1.8 step 4)."""
+    return f"signing not enabled: no keys/allowed_signers in {root.name} (v0.1.8 step 4)"
 
 
 FROZEN = datetime.datetime(2026, 12, 15, 12, 0, tzinfo=datetime.timezone.utc)
@@ -406,5 +419,45 @@ def test_certificate_without_families(tmp_path: Path, monkeypatch: pytest.Monkey
     sa = cast("dict[str, object]", json.loads((root / "toolcert.json").read_text(encoding="utf-8"))["scope_actual"])
     cert = recert(root, scope_actual={"files": sa["files"]})
     code, out = run_gate(["--cert", str(cert)], monkeypatch, capsys)
-    assert notes(out) == ["z3_certs: tool z3 4.15.4.0, 2 files, families [], coverage 4/4"]
+    assert notes(out) == [unsigned_note(root), "z3_certs: tool z3 4.15.4.0, 2 files, families [], coverage 4/4"]
     assert code == 1 and len(fails(out)) == 2   # the two declared families were not processed
+
+
+# ---------- step 4 signature paths (mutants found surviving in the v0.1.8 final battery) ----------
+
+def test_signing_tool_error_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """A SignError (no ssh-keygen, a timeout) is a gate error carrying its own message, never a blank one."""
+    root = clone("pass_signed_receipt", tmp_path)
+
+    def broken(*_a: object, **_k: object) -> object:
+        raise sign.SignError("ssh-keygen not found (test)")
+    monkeypatch.setattr(sign, "verify", broken)
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert code == 2
+    assert "ERROR G8: ssh-keygen not found (test)" in out, out
+
+
+def test_latest_receipt_with_a_bad_signature(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                             capsys: pytest.CaptureFixture[str]) -> None:
+    """The latest receipt's bytes changed after signing: a log finding naming the receipt and the reason."""
+    root = clone("pass_signed_receipt", tmp_path)
+    latest = root / ".custodiet" / "receipt.json"
+    latest.write_bytes(latest.read_bytes() + b" ")
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert code == 1, out
+    got = [f for f in fails(out) if f.startswith("log: latest receipt .custodiet/receipt.json: ")]
+    assert got and got[0].endswith("(cannot be overridden)") and "signature" in got[0], out
+
+
+def test_latest_receipt_unreadable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                   capsys: pytest.CaptureFixture[str]) -> None:
+    """A correctly signed latest receipt that cannot be read is a finding, never a silent pass."""
+    root = clone("pass_signed_receipt", tmp_path)
+
+    def unreadable(*_a: object, **_k: object) -> object:
+        raise ValueError("truncated (test)")
+    monkeypatch.setattr(receipt, "load", unreadable)
+    code, out = run_gate(["--cert", str(root / "toolcert.json")], monkeypatch, capsys)
+    assert code == 1, out
+    assert "log: latest receipt unreadable: truncated (test) (cannot be overridden)" in fails(out), out

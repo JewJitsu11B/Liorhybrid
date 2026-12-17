@@ -37,7 +37,8 @@ COLOURS = {"PASS": "#1a7f37", "FAIL": "#cf222e", "ERROR": "#cf222e", "SKIP": "#6
 BOTTOM_LINES = {0: "All selected steps passed.",
                 1: "A step failed.",
                 2: "Setup or configuration error: the run could not be completed.",
-                3: "Passed, but something was skipped (skipped is never passed)."}
+                3: "Passed, but something was skipped (skipped is never passed).",
+                4: "Passed only with waivers (a waiver is not a pass)."}
 
 
 # ------------------------------------------------------------------ the runner interface the GUI uses
@@ -229,6 +230,22 @@ def as_list(x: object) -> Optional[List[object]]:
 def canonical(obj: object) -> str:
     """The same canonical JSON as custodes_cert.schema.canonical (what G8 hashes)."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def receipt_lines(root: Path, report_json: Path) -> List[str]:
+    """The run receipt of a report, verified before the verdicts are shown (v0.1.8 step 4). Empty when the
+    checkout has no keys/allowed_signers (signing not enabled)."""
+    from . import receipt, sign
+    if not sign.enabled(root):
+        return []
+    rp = report_json.parent / "receipt.json"
+    if not rp.is_file():
+        return ["RECEIPT MISSING: this checkout signs its runs, but this report has no receipt.json; "
+                "do not trust the verdicts below."]
+    probs = receipt.problems(rp, root, report_json=report_json)
+    if probs:
+        return ["RECEIPT DOES NOT HOLD; do not trust the verdicts below:"] + [f"  {p}" for p in probs]
+    return ["Receipt verified: report.json and receipt.json are signed and speak for this checkout's tree."]
 
 
 def toolcert_summary(path: Path) -> List[str]:
@@ -641,6 +658,9 @@ class App:
         if rep.waivers:
             head += ["", "Waivers (listed first; each is a violation that was overridden by hand):"]
             head += [waiver_line(w) for w in rep.waivers]
+        root = getattr(self.backend, "root", None)
+        if isinstance(root, Path):
+            head = receipt_lines(root, Path(rep.report_json)) + head
         head += ["", f"Reports: {rep.report_md}  and  {rep.report_json}"]
         self.set_text(self.bottom_text, "\n".join(head))
         self.tree.delete(*self.tree.get_children())

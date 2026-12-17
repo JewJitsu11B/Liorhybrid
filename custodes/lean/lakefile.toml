@@ -8,3 +8,13 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "Custodes"
+
+# The release decision as a program (v0.1.8 mechanism 4): reads a run report, prints RELEASE or REFUSE.
+[[lean_exe]]
+name = "custodes-policy"
+root = "Custodes.Policy.Main"
+
+# The memory-budget scheduler's grant decision as a program; tests/test_membudget.py compares the Python against it.
+[[lean_exe]]
+name = "custodes-budget"
+root = "CustodesBudget"

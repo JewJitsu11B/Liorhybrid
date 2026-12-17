@@ -1,0 +1,54 @@
+# The bundle folder lies inside the checkout: refused before anything is written.
+[case]
+release = true
+sign = "good"
+bundle_run = "this"
+store = "checkout"
+roots = ["r"]
+
+# The closure as certified: an inductive block T (type, constructor, recursor share one node), f uses T,
+# g uses f, the root r uses g. The cone is the closure minus the root: T, T.mk, T.rec, f, g.
+[[certified]]
+name = "T"
+kind = "inductive"
+type_hash = "a1"
+value_hash = "-"
+block = ["T", "T.mk", "T.rec"]
+deps = []
+
+[[certified]]
+name = "T.mk"
+kind = "ctor"
+type_hash = "a2"
+value_hash = "-"
+block = ["T", "T.mk", "T.rec"]
+deps = []
+
+[[certified]]
+name = "T.rec"
+kind = "rec"
+type_hash = "a3"
+value_hash = "b3"
+block = ["T", "T.mk", "T.rec"]
+deps = []
+
+[[certified]]
+name = "f"
+kind = "def"
+type_hash = "a4"
+value_hash = "b4"
+deps = ["T"]
+
+[[certified]]
+name = "g"
+kind = "thm"
+type_hash = "a5"
+value_hash = "b5"
+deps = ["f"]
+
+[[certified]]
+name = "r"
+kind = "thm"
+type_hash = "a6"
+value_hash = "b6"
+deps = ["g"]
