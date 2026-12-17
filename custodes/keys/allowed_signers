@@ -1,4 +1,4 @@
 # Custodiet signers (docs/KEY_CUSTODY.md). Public halves only. Registered 2026-12-17.
 battery@custodes namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1,custodes.declcert/1,custodes.lemmacert/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL2hZHYRUeP/rJ9BPayjlpYvm3R9GaP/+lVVWdnAB4HN
-release@author namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7RYs1z5Jf7YOPbDkiNolDEsgYPckapnrQaALP5atIf
+release@author namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII7RYs1z5Jf7YOPbDkiNolDEsgYPckapnrQaALP5atIf
 owner@author namespaces="custodes.challenge-lock/1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ4OCDYQFI58JgrIvsKziKLhExAbLrBjtxPL7bs8eOiS
