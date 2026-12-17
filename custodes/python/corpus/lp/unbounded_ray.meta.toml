@@ -1,0 +1,8 @@
+# provenance for unbounded_ray.json (not part of the hashed certificate)
+spec_id = "Q.lp_unbounded"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "x1 + x2 is unbounded above on x1 - x2 <= 1, x1 - 2 x2 <= 0, x >= 0"
+scope = "unboundedness of this objective; the feasible set is nonempty"
+expected = "ACCEPT"

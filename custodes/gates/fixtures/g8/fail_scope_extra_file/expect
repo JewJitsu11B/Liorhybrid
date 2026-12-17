@@ -1,0 +1,2 @@
+fail
+scope_extra src/skip_gen.py: processed but not declared (scope creep)

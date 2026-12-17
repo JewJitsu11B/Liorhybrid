@@ -1,0 +1,6 @@
+tree = "../_tree"
+command = ["{python}", "{case}/producer.py"]
+allow = ["lean/.lake"]
+# a hard link left in the build folder by an earlier, unsandboxed step: the read-only bind does not stop a
+# write through it (same inode), the tree hash does
+hardlinks = [["gates/g4_registry.py", "lean/.lake/g4_registry.py"]]

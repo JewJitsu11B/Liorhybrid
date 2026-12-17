@@ -1,0 +1,95 @@
+# Full verification on a GitHub runner: the pinned environment from tools/setup_env.sh, then
+# `custodiet run --ci` over the steps of steps.toml that fit a hosted runner (4 cores, 16 GB, 6 h).
+# Replaces ci/verify.yml (stale: Python 3.13, a canonicalization/ path). Lives in the standalone mirror,
+# where custodes/ is the repository root.
+#
+# Selected (config written below, [run] of custodiet.toml):
+#   g0 (runs first: the gates are tested before their verdicts count), g1, g2, g4, g5, g6, g7, g8,
+#   selftest, pytest_scripts, clippy, z3, arb_mediation_exact, arb_enclosures, mypy, pyright.
+# Not selected, and why:
+#   g3                 independent kernel replay, about 2600 s on a 12-thread workstation; on 4 cores it
+#                      would dominate the 6 h job limit. Run it locally or in the release workflow.
+#   selftest_advanced  about 3000 s with 24 threads; not feasible on a 4-core runner.
+#   sage_homology      needs the micromamba SageMath environment (several GB, tools/sage/install.sh);
+#                      if that install fails on the runner the step is SKIP and the run exits 3.
+# mypy and pyright run strict. They fail until the typing work of wave 2 is finished; that is the
+# correct signal, not a reason to drop them.
+name: verify
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04   # deadsnakes builds python3.14t for noble; must match tools/setup_env.sh
+    timeout-minutes: 340
+    env:
+      CUSTODES_VENV: ${{ github.workspace }}/../venv-custodes
+      # The runner has 4 cores and 16 GB. setup_env.sh defaults to 12-way Lean builds (a 48 GB workstation):
+      # here that ran several ~5 GB Lean processes at once and the kernel OOM-killed Lean on
+      # Custodes/Algebra/Killing.lean (exit 137, then 143), in every run up to v0.1.5. Two at a time fits.
+      CUSTODES_THREADS: "2"
+      CUSTODES_MEMMAX: "14G"
+      CUSTODES_SKIP_PHYSCHECK: "1"   # only selftest_advanced uses Physlib; it is not run here
+      CUSTODES_SKIP_SAGE: "1"        # only sage_homology uses SageMath; it is not run here
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Free-threaded Python 3.14 (python3.14t) from deadsnakes
+        run: |
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update
+          sudo apt-get install -y python3.14-nogil python3.14-venv python3.14-dev python3.14-tk-nogil
+          python3.14t -VV
+
+      - name: elan (Lean toolchain manager)
+        run: |
+          # elan v4.5.0's installer, at a fixed commit, checked against its sha256 before it runs
+          curl -sSfL -o elan-init.sh https://raw.githubusercontent.com/leanprover/elan/36ddaff586712bd1b667caf5ee2a55137eb5a89a/elan-init.sh
+          echo "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53  elan-init.sh" | sha256sum -c -
+          sh elan-init.sh -y --default-toolchain none
+          rm elan-init.sh
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lean builds
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.elan
+            lean/.lake
+            physcheck/.lake
+          key: lean-${{ hashFiles('lean/lean-toolchain', 'lean/lake-manifest.json', 'physcheck/lake-manifest.json') }}
+
+      - name: Environment (tools/setup_env.sh)
+        run: bash tools/setup_env.sh
+
+      - name: Run config
+        run: |
+          cat > custodiet-ci.toml <<'EOF'
+          [run]
+          version = 1
+          steps = ["g0", "g1", "g2", "g4", "g5", "g6", "g7", "g8", "selftest", "pytest_scripts", "clippy", "z3", "arb_mediation_exact", "arb_enclosures", "mypy", "pyright"]
+          jobs = 2   # steps run Lean (2-5 GB each); 2 at a time keeps the runner under 16 GB
+          timeout_s = 3600
+          report_dir = "custodiet-report"
+          strict_types = true
+          no_waivers = false
+          target = "targets/custodes.toml"
+          EOF
+
+      - name: custodiet run --ci
+        run: |
+          "$CUSTODES_VENV/bin/custodiet" run --ci --config custodiet-ci.toml
+
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: custodiet-report
+          path: custodiet-report/

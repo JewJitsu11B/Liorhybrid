@@ -1,0 +1,3 @@
+{"id": "cadabra_kron_mulvec_index_order", "claim": "kron_mulvec_vecJ", "count": 1,
+ "replace": ["R_{i j k l} -> A_{i k} B_{j l}", "R_{i j k l} -> A_{i k} B_{l j}"],
+ "describe": "wrong index order: (A ⊗ B)(i,j)(k,l) = A i k * B l j instead of B j l"}

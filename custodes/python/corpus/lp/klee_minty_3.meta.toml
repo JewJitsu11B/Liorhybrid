@@ -1,0 +1,9 @@
+# provenance for klee_minty_3.json (not part of the hashed certificate)
+spec_id = "Q.lp_optimal"
+source = "V. Klee and G. J. Minty, How good is the simplex algorithm?, in O. Shisha (ed.), Inequalities III, Academic Press, 1972, 159-175; this scaling as in V. Chvatal, Linear Programming, W. H. Freeman, 1983"
+citation_status = "inherited"
+assumptions = "none beyond the program as stated"
+claim = "the 3-dimensional Klee-Minty cube has optimum 10000, at x = (0, 0, 10000)"
+scope = "the optimal value only; says nothing about how many pivots any algorithm needs"
+expected = "ACCEPT"
+expected_value = "10000"

@@ -1,0 +1,8 @@
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[replay]
+files = ["X.lean"]
+pin_file = "pins.toml"

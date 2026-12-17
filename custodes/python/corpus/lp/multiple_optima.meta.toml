@@ -1,0 +1,9 @@
+# provenance for multiple_optima.json (not part of the hashed certificate)
+spec_id = "Q.lp_optimal"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "max x1 + x2 subject to x1 + x2 <= 1, x >= 0 is 1 (a whole edge is optimal)"
+scope = "the value; the witness is one of infinitely many optimal points"
+expected = "ACCEPT"
+expected_value = "1"

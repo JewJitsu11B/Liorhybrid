@@ -1,0 +1,54 @@
+# Builds the `custodiet` CLI (Custodiet Scientiam) for Linux, macOS and Windows and attaches the binaries to a GitHub
+# release when a tag `v*` is pushed by hand (e.g. v0.1.0), or when pypi.yml calls it after tagging a version
+# bumped on main (a tag created by a workflow's token does not start workflows). Live in the standalone mirror,
+# where custodes/ is the repository root. The pip wheels are built by pypi.yml from the same tag.
+name: release
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_call:
+    inputs:
+      tag:
+        description: the release tag, e.g. v0.1.6
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04,  target: x86_64-unknown-linux-gnu,  exe: custodiet }
+          - { os: windows-2025, target: x86_64-pc-windows-msvc,    exe: custodiet.exe }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rust
+        shell: bash
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        ref: ${{ inputs.tag || github.ref }}
+    - run: rustup target add ${{ matrix.target }}
+    - run: cargo test --locked
+    - run: cargo build --locked --release --target ${{ matrix.target }} -p custodes-cli
+    - name: Package
+      env:
+        TAG: ${{ inputs.tag || github.ref_name }}
+      run: |
+        name=custodiet-scientiam-${TAG}-${{ matrix.target }}
+        mkdir "$name" && cp target/${{ matrix.target }}/release/${{ matrix.exe }} README.md LICENSE.md "$name"/
+        tar czf "$name.tar.gz" "$name"
+        sha256sum "$name.tar.gz" > "$name.tar.gz.sha256" 2>/dev/null || shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+    - name: Upload to the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ inputs.tag || github.ref_name }}
+      run: |
+        gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "Custodiet Scientiam $TAG" || true
+        gh release upload "$TAG" custodiet-scientiam-*.tar.gz custodiet-scientiam-*.tar.gz.sha256 --clobber

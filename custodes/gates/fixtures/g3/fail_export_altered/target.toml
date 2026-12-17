@@ -1,0 +1,10 @@
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[replay]
+files = ["X.lean"]
+[replay.tamper]
+from = "121932631112635269"
+to = "121932631112635270"

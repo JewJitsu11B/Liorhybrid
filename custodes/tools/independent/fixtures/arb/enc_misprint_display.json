@@ -1,0 +1,2 @@
+{"id": "arb_misprint_sharp_display", "tool": "arb_enclosures", "kind": "misprint_display", "old": "[1.175, 3.350]", "new": "[1.176, 3.350]",
+ "expect": "a printed decimal one unit off in the last digit is refused"}

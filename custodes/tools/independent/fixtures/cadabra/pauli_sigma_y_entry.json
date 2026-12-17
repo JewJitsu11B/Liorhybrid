@@ -1,0 +1,3 @@
+{"id": "cadabra_pauli_sigma_y_entry", "claim": "pauli_product", "count": 1,
+ "replace": ["S^{y}_{p q} = (-I)", "S^{y}_{p q} = I"],
+ "describe": "data fault: sigma_y (0,1) entry +i instead of -i (sigma_y then not Hermitian)"}

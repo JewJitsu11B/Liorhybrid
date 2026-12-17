@@ -1,0 +1,8 @@
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[replay]
+files = ["X.lean"]
+path_prepend = "bin"   # test hook: this folder first on PATH inside every lake env shell

@@ -1,0 +1,8 @@
+# provenance for shapley_no_pure.json (not part of the hashed certificate)
+spec_id = "Q.game_no_pure_nash"
+source = "L. S. Shapley, Some topics in two-person games, in Advances in Game Theory, Annals of Mathematics Studies 52, Princeton, 1964, 1-28"
+citation_status = "inherited"
+assumptions = "the payoffs as stated, in the common normalisation (1 for a win, 0 otherwise)"
+claim = "Shapley's game has no pure Nash equilibrium"
+scope = "an impossibility claim over all nine profiles"
+expected = "ACCEPT"

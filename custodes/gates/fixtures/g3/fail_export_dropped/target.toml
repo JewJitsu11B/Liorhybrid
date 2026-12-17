@@ -1,0 +1,9 @@
+name = "fx"
+root = "."
+[lean]
+mode = "file"
+files = ["X.lean"]
+[replay]
+files = ["X.lean"]
+[replay.tamper]
+drop = "side_fact"

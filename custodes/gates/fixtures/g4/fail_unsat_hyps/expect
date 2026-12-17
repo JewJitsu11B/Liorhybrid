@@ -1,0 +1,3 @@
+fail
+lt_gap has 3 binder(s) but no satisfiability witness
+theorem lt_gap_sat : ∃ n < 2, 3 < n

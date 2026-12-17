@@ -1,0 +1,3 @@
+{"id": "arb_certified_interval_excludes_sharp", "tool": "arb_enclosures", "kind": "override_nie", "check": "inside",
+ "nie": ["sharp_lo", "273/80"], "shift": ["1/1000", "0"],
+ "expect": "with the certified lower end above the sharp lower end, the sharp-interval ok() is refused on the ball"}

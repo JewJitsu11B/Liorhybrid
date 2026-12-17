@@ -1,0 +1,4 @@
+[hooks]
+on_override = ["{python} -c \"import sys; print('hook down', file=sys.stderr); sys.exit(3)\""]
+hook_required = false
+hook_timeout_s = 30

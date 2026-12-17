@@ -1,0 +1,19 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.lp_infeasible",
+ "field": "Q",
+ "data": {
+  "A": [
+   [
+    "1"
+   ]
+  ],
+  "b": [
+   "1"
+  ],
+  "y": [
+   "1"
+  ]
+ },
+ "sha256": "3e77356abd1426cbb41322913b858aa62bb7896234cba9680cd934a613d0e154"
+}

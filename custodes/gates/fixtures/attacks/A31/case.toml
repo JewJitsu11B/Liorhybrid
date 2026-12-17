@@ -1,0 +1,9 @@
+id = "A31"
+title = "mutmut kill results reused after a test-only change that deleted an assertion"
+mechanism = "speed: test files in the mutmut key"
+reason = "cache miss"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/reuse_check.py"
+arg = "--case"
+case = "../../reuse/fail_mutmut_test_changed/case.toml"   # an existing planted case, reused, not copied

@@ -1,0 +1,8 @@
+# provenance for mixture_dominates.json (not part of the hashed certificate)
+spec_id = "Q.game_dominated"
+source = "constructed (the standard textbook illustration)"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "the middle row is strictly dominated by a mixture of the top and bottom rows, though by neither of them alone"
+scope = "dominance by a mixture; the witness is one dominating mixture"
+expected = "ACCEPT"

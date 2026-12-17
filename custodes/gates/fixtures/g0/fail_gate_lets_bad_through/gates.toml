@@ -1,0 +1,4 @@
+[[gate]]
+id = "DUMMY"
+script = "../_dummy/dummy_gate.py"
+fixtures = "cases"

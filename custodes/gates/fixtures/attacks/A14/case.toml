@@ -1,0 +1,9 @@
+id = "A14"
+title = "toolcert signature presented as a run receipt"
+mechanism = "3: namespaces"
+reason = "signature namespace mismatch"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/g8_scope.py"
+arg = "--cert"
+case = "../../g8/fail_sig_namespace/toolcert.json"   # an existing planted case, reused, not copied

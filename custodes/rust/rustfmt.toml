@@ -1,0 +1,3 @@
+# The crates are written at about 120 columns; this keeps `cargo fmt --check` aligned with that.
+max_width = 120
+use_small_heuristics = "Max"

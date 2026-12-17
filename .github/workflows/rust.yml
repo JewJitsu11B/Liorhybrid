@@ -6,15 +6,23 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: custodes/rust
     steps:
     - uses: actions/checkout@v4
-    - name: Skip Rust build (no Cargo.toml present)
-      run: echo "Rust build and tests are currently disabled because no Cargo.toml is present in the repository."
+    - name: Build
+      run: cargo build --locked --all-targets
+    - name: Clippy
+      run: cargo clippy --locked --all-targets -- -D warnings
+    - name: Tests (PASS/FAIL counts; no Lean needed)
+      run: cargo test --locked -- --nocapture

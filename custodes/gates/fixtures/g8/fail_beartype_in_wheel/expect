@@ -1,0 +1,2 @@
+fail
+out_of_scope python/custodes_cert/__init__.py: Beartype in the shipped package: this file imports beartype

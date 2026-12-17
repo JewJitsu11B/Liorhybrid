@@ -1,0 +1,9 @@
+[[override]]
+step = "z3_certs"
+rule = "scope_extra"
+item = "src/skip_gen.py"
+reason = ""
+by = "fixture"
+date = 2026-12-14
+expires = 2027-02-01
+bound_to = "dd78366df0190ffe51b968eb5335882d47039c7d4be7daadd692105399ceedde"

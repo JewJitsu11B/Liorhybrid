@@ -1,0 +1,2 @@
+fail
+sha256 toolcert.json: certificate sha256 does not match its canonical content (tampered)

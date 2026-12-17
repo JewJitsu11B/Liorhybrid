@@ -1,0 +1,12 @@
+# Planted fault for the Clippy step. Deliberately NOT a member of rust/Cargo.toml's workspace: the empty
+# [workspace] table makes this its own root, so `cargo build`/`clippy`/`test` in rust/ never see it.
+[package]
+name = "clippy-fault"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[workspace]

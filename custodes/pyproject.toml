@@ -1,0 +1,88 @@
+# pip package `custodiet-scientiam` (Custodiet Scientiam): the Rust `custodiet` command plus the Python `custodes_cert` package, in one
+# wheel per platform (built by maturin; no Rust compiler needed to install a wheel).
+#
+# What a pip install gives you: `custodiet cert validate` and `custodiet cert recheck` (no Lean needed),
+# `custodiet selftest` (full-system A/B test, see docs/SELFTEST.md), and `import custodes_cert`. Kernel checks (`custodiet cert check`, `custodiet gate ...`) still need a
+# checkout with its Lean project and elan; point at it with --root or $CUSTODES_ROOT.
+#
+# Build locally:  pip install maturin && maturin build --release      (wheel lands in rust/target/wheels)
+
+[build-system]
+requires = ["maturin==1.16.0"]  # pinned: the version the releases are built and tested with
+build-backend = "maturin"
+
+[project]
+name = "custodiet-scientiam"
+dynamic = ["version"]
+description = "Custodiet Scientiam: a proof-carrying verification stack. Certificate validation, Lean-kernel checking and fail-closed release gates for machine-checked mathematics."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md"]
+authors = [{ name = "Sam Leizerman" }]
+keywords = ["lean4", "formal verification", "certificates", "proof checking"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# exact rational linear algebra through FLINT; custodes_cert falls back to fractions.Fraction without it
+fast = ["python-flint>=0.6"]
+
+[project.urls]
+Repository = "https://github.com/JewJitsu11B/custodiet-scientiam"
+License = "https://polyformproject.org/licenses/noncommercial/1.0.0"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "rust/custodes-cli/Cargo.toml"
+python-source = "python"
+module-name = "custodes_cert"   # the Python package shipped next to the binary: python/custodes_cert
+strip = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+faulthandler_timeout = 300   # a test that runs 5 min dumps every thread's stack to stderr (diagnostic only; it does not stop the test)
+markers = ["slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')"]
+
+# Strict typing is the default (docs/plans/ALL_GREEN_PLAN.md). The runner's "Strict type checking" toggle
+# runs both checkers in their default modes instead, and every report says which mode ran.
+# python_version 3.10: the shipped package supports 3.10+, so no newer syntax may creep in.
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+files = ["python", "gates", "tools", "tests", "run_gates.py"]
+mypy_path = "stubs:python"
+# planted-fault fixtures are deliberately broken code: never type-checked
+exclude = ["/fixtures/", "/__pycache__/", "/_build/"]
+
+[tool.pyright]
+include = ["python", "gates", "tools", "tests", "run_gates.py"]
+exclude = ["**/__pycache__", "**/.lake", "rust/target", "**/fixtures", "**/_build"]
+typeCheckingMode = "strict"
+pythonVersion = "3.10"
+stubPath = "stubs"
+extraPaths = ["gates", "python", "tools", "tools/independent"]
+
+# Mutation testing (tools/mutmut_run.sh, step `mutmut`). mutmut reads this table inside the staged tree that
+# tools/mutmut_run.sh builds (custodes_cert/ and gates/ at its top level, so mutant names match the tests'
+# imports), never in the checkout itself. Only the deterministic code is mutated: the shipped package and the
+# gates; planted-fault fixtures and the randomized python/check_*.py scripts are out of scope (never staged).
+# Survivors are killed by tests/test_mut_*.py or listed with a reason in tools/mutmut_equivalent.toml.
+[tool.mutmut]
+source_paths = ["custodes_cert", "gates"]
+do_not_mutate = ["gates/fixtures/*", "gates/replay/*", "*/__pycache__/*"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q", "-m", "not slow"]
+# the staged tests/ holds only the suites that exercise custodes_cert and gates (tools/mutmut_run.sh, STAGED_TESTS)
+pytest_add_cli_args_test_selection = ["tests"]
+also_copy = ["steps.toml"]   # the tests read the real registry
+process_isolation = "fork"
+use_git_change_detection = false

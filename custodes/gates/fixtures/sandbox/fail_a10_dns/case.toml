@@ -1,0 +1,3 @@
+tree = "../_tree"
+command = ["{python}", "{case}/producer.py"]
+allow = ["lean/.lake"]

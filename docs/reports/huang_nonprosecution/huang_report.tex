@@ -1,0 +1,273 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+
+\definecolor{navy}{RGB}{20,40,80}
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.6em}{}
+\setlist{itemsep=2pt,topsep=4pt}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\itshape Equal Before the Law}
+\rhead{\small\itshape Policy Analysis, December 2026}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{navy} Equal Before the Law, or Merely Equal Before the Cameras}\\[6pt]
+{\large Higher-Order Consequences of a Non-Prosecution Outcome\\ in the Huang--Megaspeed Affair}\\[14pt]
+{\normalsize Sam Leizerman}\\
+{\small LIOR Research Initiative \textperiodcentered{} samleizerman@outlook.com \textperiodcentered{} ORCID 0009-0000-0133-2291}\\[4pt]
+{\small 14 December 2026}
+\end{center}
+
+\vspace{4pt}
+\noindent\fbox{\parbox{0.97\textwidth}{\small
+\textbf{Posture of this paper.} Mr.\ Jensen Huang has not been charged with any crime. Press reports state that U.S.\ officials do not believe he knew of the intelligence activity alleged against Ms.\ Alice Huang; China denies the claims; Megaspeed says it operates a lawful business; Ms.\ Huang is not named in the December~8 superseding indictment; and the Attorney General reportedly says the Department has no evidence that Mr.\ Huang broke the law \cite{nyt,ibtimes-au,businesstoday,techcrunch}. Being the \emph{target} of espionage is not a crime, and neither is an affair. This paper does not argue that anyone is guilty. It asks a narrower and colder question: \emph{if no prosecution follows, what happens next, to whom, and why?} It treats every contested fact as contested. The facts below rest on press reporting through 14~December~2026, which may change.}}
+
+\section*{Bottom Line Up Front}
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+\item \textbf{Non-prosecution is not a single outcome; it is two, and the public cannot tell them apart.} A declination \emph{on the merits}, because the evidence does not reach a federal crime, is the law working. A declination \emph{by favor}, because the man is too valuable or too well connected to touch, is the law failing. If nothing is explained, the two look the same from outside. The damage to legitimacy comes from that ambiguity, not from the bare fact of non-prosecution.
+\item \textbf{The ambiguity is unusually costly here}, because the visible record includes a direct presidential appeal that preceded the board's reversal \cite{wfsb,ibtimes-uk}, a reported 2025 presidential briefing on the underlying counterintelligence concern \cite{nyt}, an Attorney General's statement of no evidence relayed by the same President \cite{businesstoday,wfsb}, and a Cabinet secretary scheduled to testify on export licensing \cite{euronews}. Each fact is lawful on its face. Together they form exactly the pattern that a public that watched the 2008 aftermath \cite{garrett,eisinger} reads as ``two-tiered justice''.
+\item \textbf{The higher-order costs fall in six places:} (i) deterrence of export-control violations by intermediaries and compliance officers; (ii) the procedural legitimacy of federal law enforcement; (iii) a grievance that both political flanks can share, each telling its own story; (iv) a ready-made theme for hostile influence operations; (v) the credibility of the U.S.-led allied export-control coalition; and (vi) the precedent that indispensability is a defense.
+\item \textbf{The remedy is not prosecution at any price.} That would trade one legitimacy injury for a worse one \cite{berger,jackson}. The task is not to change the prosecutorial outcome but to change the evidentiary environment in which that outcome is judged. The remedy is \emph{visible process}: an independent, documented charging decision; inspector-general review of any political contact and intelligence-committee review of the charging rationale; and a statutory duty to give defensive counterintelligence briefings to executives of critical-technology firms. The accused is owed due process. So are the People, and theirs consists of being able to \emph{see} that the process was due.
+\end{enumerate}
+
+\section{The Record, Sorted by What We Actually Know}
+
+A line routinely credited to Mark Twain, which he apparently never wrote, warns that it ain't what you don't know that gets you into trouble, but what you know for sure that just ain't so. The misattribution proves the point. In that spirit, Table~\ref{tab:record} sorts the public record into three bins.
+
+\begin{table}[h]
+\small
+\begin{tabularx}{\textwidth}{@{}p{0.16\textwidth}L p{0.15\textwidth}@{}}
+\toprule
+\textbf{Status} & \textbf{Item (as reported)} & \textbf{Source} \\
+\midrule
+Reported fact & 29 Oct: the \emph{New York Times}, citing people familiar with the matter, reports that U.S.\ authorities believe Megaspeed executive Alice Huang is a Chinese asset who had been trying to gather information for China, and that officials believed Jensen Huang did not know. & \cite{nyt} \\
+Reported fact & Mr.\ Huang says he never received a U.S.\ government ``defensive briefing'' about her. & \cite{pbs} \\
+Reported fact & 12 Nov: Nvidia announces Mr.\ Huang's resignation, effective immediately (an SEC filing dates it 11 Nov). 17 Nov: board chair Harvey Jones says the board ``does not intend to reinstate Jensen as CEO.'' & \cite{srn,ibtimes-uk,ibtimes-au,yahoo} \\
+Reported fact & 22 Nov: President Trump publicly urges reinstatement (``It would be the best thing for the Company, and also, for the U.S.A.''). 23 Nov: the board reinstates him as president and CEO; the President says ``I believe my intervention was very important,'' says he spoke to Mr.\ Huang, and declines to say whether he called into the board meeting. One outlet reports that he dialed in; the AP account does not confirm it. & \cite{ibtimes-uk,wfsb,aiweekly} \\
+Reported fact & Intelligence officials reportedly briefed the President on the matter in 2025; he reportedly took no action. & \cite{nyt} \\
+Reported fact & 11 Dec: the Commerce Secretary faces scrutiny over Nvidia export licences and is scheduled to testify on 17 Dec. & \cite{euronews} \\
+Reported fact & 1 Dec: closed-door session with the House Foreign Affairs Committee and the House Select Committee on China. Mr.\ Huang apologizes for extramarital affairs and says he did not believe she was a spy. Lawmakers' account, as reported: she had unmonitored access to his phone and computer on at least one occasion in China. & \cite{pbs,hill,forbes} \\
+Reported fact & 10 Dec: before the House Intelligence Committee, Mr.\ Huang takes responsibility for the affair and for failing to protect his personal devices while overseas. & \cite{yahoo,euronews} \\
+Reported fact & 8 Dec: a superseding indictment in New York charges three men, Shuwei ``Sam'' Shao and two people tied to server maker Super Micro, with violating the Export Control Reform Act, conspiring to smuggle goods and conspiring to defraud the United States, over roughly \$2.5 billion of server equipment tied to Megaspeed. A broker has already pleaded guilty. Ms.\ Huang is not named (the indictment refers to ``Owner-1''); no one at Nvidia or Megaspeed is charged. & \cite{techcrunch,siliconangle-doj,businesstoday} \\
+Reported fact & Attorney General Todd Blanche reportedly says DOJ has no evidence that Jensen Huang broke the law; the President says Mr.\ Blanche confirmed this to him. Regarding Ms.\ Huang, Mr.\ Blanche says ``of course DOJ is investigating or looking at it.'' Nvidia acknowledges the possibility of substantial penalties; shareholder suits and possible SEC exposure are reported. & \cite{businesstoday,wfsb,euronews,cnbc-legal} \\
+\midrule
+Allegation & That Ms.\ Huang is a PRC intelligence asset (China denies it); that Megaspeed facilitated diversion (Megaspeed says it operates a lawful business and denies any connection to the defendant). & \cite{nyt,ibtimes-au,businesstoday,euronews} \\
+\midrule
+Unknown & Whether any federal offense by Mr.\ Huang exists \emph{at all}; what nonpublic information, if any, was taken; whether any political contact reached charging decisions. & --- \\
+\bottomrule
+\end{tabularx}
+\caption{The public record as of 14 December 2026. Sources occasionally disagree, for example on the resignation date (11 or 12 November) and on whether the President dialed into the board meeting; this paper relies on none of the disputed details.}
+\label{tab:record}
+\end{table}
+
+The third item in the ``Unknown'' bin matters most. Nothing in this analysis requires that anyone did anything wrong. It requires only that the public \emph{could reasonably suspect} that someone did, and could not check.
+
+\section{Framing the Question Correctly}
+
+\subsection{What the law asks of a prosecutor}
+
+The federal standard is plain. A prosecutor should commence charges when the conduct is a federal offense and the admissible evidence will probably be sufficient to obtain and sustain a conviction, unless no substantial federal interest is served, the person is subject to effective prosecution in another jurisdiction, or an adequate non-criminal alternative exists \cite{jm-220}. The prosecutor may \emph{not} weigh the subject's political association, activities or beliefs, nor the decision's possible effect on the prosecutor's own professional or personal circumstances \cite{jm-260}. The Supreme Court put the creed in one sentence: the government's interest ``in a criminal prosecution is not that it shall win a case, but that justice shall be done'' \cite{berger}.
+
+The export-control statute makes the crime turn on \emph{willfulness}: criminal liability attaches to one who willfully violates, or conspires or attempts to violate, the Act or its regulations \cite{ecra}. Carelessness is not willfulness, however expensive. A chief executive whose devices were, on at least one occasion, in the unmonitored hands of a person reportedly assessed to be a foreign asset is, on these facts alone, more naturally a victim than a defendant. If a non-prosecution rests on that ground, it is not a scandal. It is the Constitution working on a slow afternoon.
+
+Theodore Roosevelt put the other half of the bargain into his 1903 Annual Message: ``No man is above the law and no man is below it; nor do we ask any man's permission when we require him to obey it'' \cite{tr1903}. The law owes Mr.\ Huang the full presumption of innocence. It owes him no presumption of \emph{importance}.
+
+\subsection{Two worlds that look identical from the street}
+
+Let $M$ denote the hypothesis that the charging decision is made on the merits, and $F$ the hypothesis that it is made by favor; the two are taken as exclusive and exhaustive. The public observes $N$ (no charge) and, perhaps, $E$ (a credible public account of the reasons). What matters for legitimacy is the citizen's posterior belief $P(F\mid\text{observations})$. The toy calculation below shows how the structure works.
+
+\medskip
+\noindent\fbox{\parbox{0.97\textwidth}{\small\textbf{Disclaimer.} The Bayesian calculation in this subsection is \emph{merely illustrative}. Every prior and likelihood is a stipulated value chosen to expose the logic of the argument. None is drawn from data, and none of the resulting posteriors is an empirical finding about public opinion, this case, or any other. The calculation shows only the \emph{direction} in which each observation moves a rational observer's beliefs, not how far.}}
+\medskip
+
+\noindent
+
+Take a prior $P(F)=\tfrac15$. Suppose $P(N\mid F)=1$ (favor always produces no charge) and $P(N\mid M)=\tfrac{7}{10}$ (most investigations of a counterintelligence \emph{victim} end without charges). Then:
+\[
+P(F\mid N)=\frac{\tfrac15}{\tfrac15+\tfrac45\cdot\tfrac{7}{10}}=\frac{5}{19}\approx 0.26 .
+\]
+Now let a credible explanation be hard to fake: $P(E\mid F)=\tfrac15$ and $P(E\mid M)=\tfrac{9}{10}$. Then
+\[
+P(F\mid N,E)=\frac{\tfrac15\cdot\tfrac15}{\tfrac15\cdot\tfrac15+\tfrac45\cdot\tfrac{7}{10}\cdot\tfrac{9}{10}}=\frac{5}{68}\approx 0.07 .
+\]
+Finally, let the visible presidential intervention act as evidence with likelihood ratio $3$ in favor of $F$. The prior becomes $\tfrac37$, and the two posteriors become $\tfrac{15}{29}\approx0.52$ (opaque) and $\tfrac{5}{26}\approx0.19$ (explained). All five values were checked in exact rational arithmetic.
+
+\medskip
+\noindent\textbf{The lesson is structural, not numerical.} In this toy model, visible political contact raises suspicion of favor and a credible, independent account of the charging decision lowers it. The specific magnitudes mean nothing. Only the directions are general, and only under the model's assumption that $N$, $E$ and the intervention signal are conditionally independent given $F$ and given $M$: $N$ raises $P(F)$ whenever $P(N\mid F)>P(N\mid M)$; $E$ lowers it whenever $P(E\mid F)<P(E\mid M)$; and visible contact raises it whenever its likelihood ratio exceeds $1$. The relative size of these effects, and hence any full ordering of the four posteriors, is not general. The charging outcome is not the lever; the evidentiary environment in which it is judged is. \emph{Transparency about the decision} changes that environment without touching the outcome. That is why ``due process for the People'' can, in principle, be tested empirically.
+
+\medskip
+\noindent\textbf{What the existing evidence says about the model's assumptions.} The numbers are stipulated, but the model's three structural assumptions each have empirical support, with important qualifications.
+\begin{itemize}
+\item \emph{Perceived integrity drives trust.} Randomized survey experiments find that the perceived probity of officials is a primary driver of political trust \cite{martin}. This supports treating the inference of favor, $P(F\mid\cdot)$, as the variable that matters for legitimacy.
+\item \emph{Leniency toward elites carries a legitimacy cost, and publics will pay a price to avoid it.} A U.S.\ survey experiment finds only moderate public support for government deals with white-collar offenders, and its authors warn that such deals can erode the perceived legitimacy of the legal system \cite{stgeorges}. A Brazilian experiment finds that respondents across the ideological spectrum, conservatives especially, tolerate \emph{procedural irregularities} when courts hold economic elites to account in a setting of perceived elite impunity, and that courts are penalized for putting procedure first in corporate-corruption cases \cite{vilaca}. That finding cuts both ways for this paper. It supports the claim that perceived impunity is costly, and it sharpens the warning in Section~6: a public that believes in elite impunity may come to demand prosecution \emph{whether or not} the evidence supports it.
+\item \emph{Explanations help, but not reliably, and the messenger matters.} Reason-giving and transparency often raise perceived legitimacy, but the effect depends on context \cite{licht}. One survey experiment finds that justifying a decision failed to raise legitimacy and may have intensified the role of outcome favorability \cite{christensen}. Another finds that procedural legitimacy raised acceptance chiefly among respondents already hostile to the deciding authority \cite{beyers}, which is precisely the audience that matters here. Most pointedly, a pre-registered experiment with about 3{,}000 Republicans and independents found that elite rhetoric defending the legitimacy of a prosecution of a political leader had limited effects and produced some backlash against the prosecutor \cite{markovits}.
+\end{itemize}
+The last point disciplines the model. An explanation carries no evidential weight by itself. Its value as evidence depends on how hard it would be for a compromised institution to produce the same explanation; formally, on the likelihood ratio $P(E\mid M)/P(E\mid F)$. The key parameter, $P(E\mid F)$, is therefore low only when the explanation is \emph{costly to fake and comes from a source the skeptical audience does not already discount}. A statement from the Department defending its own decision may not meet that bar for a polarized public. A bipartisan certification, or an Inspector General finding, is more likely to. This is the empirical basis for preferring recommendations R2 and R3 over a simple press release. The actual record provides a test case. The Attorney General has reportedly said that the Department has no evidence that Mr.\ Huang broke the law, and the President has said the Attorney General confirmed this to him \cite{businesstoday,wfsb}. That statement is an $E$. This paper makes no claim that it is inaccurate, and it may well be correct. But its weight as evidence, by the argument above, depends on how easily a compromised process could have produced it. It was given by an official who serves at the President's pleasure, it was relayed in part by the same President whose intervention is the source of the suspicion, and it was not accompanied by any documented charging analysis. A rational skeptic therefore discounts it. The reason is not that the statement is false; it is that $P(E\mid F)$ is not low for a statement of this form. Recommendations R1--R3 exist to turn a statement that is cheap to make into a finding that is costly to fake. (These summaries rest on the studies' published abstracts and summaries; the full texts should be consulted before the findings are relied on for anything beyond motivation.)
+
+\medskip
+\noindent\textbf{An empirical agenda.} The studies above test the model's pieces separately. None tests the combination at issue here: an elite non-prosecution, with and without visible political intervention, explained by sources of differing credibility. That requires new data, though not much of it. A pre-registered factorial survey experiment could randomize vignettes along three axes: political intervention (present or absent), charging outcome (charged or declined), and the form of explanation (none, a DOJ statement, or a bipartisan committee certification). It would then measure perceived favoritism, trust in federal law enforcement, and willingness to report suspected espionage. Conjoint designs \cite{hainmueller} would let such a study estimate the effect of each factor separately, and the procedural-justice literature \cite{tyler,sunshine-tyler} supplies validated outcome scales. Until such work is done, the model is \emph{well motivated} but its numbers remain illustrative, and they should not be quoted as findings.
+
+\section{First-Order Effects: The Law's Own Machinery}
+
+\paragraph{Deterrence is aimed at gatekeepers, not titans.} Export-control enforcement works mainly through the decisions of thousands of compliance officers, distributors, server integrators and logistics clerks. The economics of deterrence runs on the expected cost of violation, probability times penalty \cite{becker}. The SDNY case shows that the government \emph{will} pursue intermediaries \cite{techcrunch}. If the public lesson is that intermediaries are charged while senior executives of the supplier face no explained decision, every compliance officer learns that the risk lies with the people who do the shipping, not the people who decide what is shipped. That is the wrong lesson for a regime that depends on senior management setting the tone.
+
+\paragraph{A note on corporate liability.} Nvidia itself has acknowledged possible penalties if violations are found \cite{cnbc-legal}. Corporate settlement without individual accountability is the pattern Garrett documents across more than a decade of federal corporate prosecution \cite{garrett}. The pattern is lawful. It is also exactly the pattern from which the ``too big to jail'' narrative was born.
+
+\section{Second-Order Effects: Legitimacy}
+
+\subsection{Why legitimacy is security infrastructure}
+
+Max Weber defined the state by its claim to a \emph{legitimate} monopoly on force \cite{weber}. Half a century of empirical work since then shows that people obey law mainly because they judge its authorities fair, not because they fear punishment \cite{tyler,sunshine-tyler,levi}. Procedural fairness, meaning neutral, consistent and transparent decision-making, predicts voluntary compliance and cooperation with police and prosecutors better than outcome favorability does. Easton's distinction is apt: ``specific support'' for a particular decision can fall without harm, but ``diffuse support'' for the regime is a reservoir that, once drained, refills slowly \cite{easton}. Hetherington shows that declining political trust narrows what governments can ask of citizens \cite{hetherington}.
+
+A counterintelligence service is the purest case. It runs on voluntary reporting: the employee who flags a strange approach, the executive who asks for a briefing, the engineer who reports a lost laptop. Every one of those acts is a small vote of confidence that the system will treat the reporter fairly and the powerful honestly. Reduce that confidence and the sensor network goes quiet. There is no alarm when it does.
+
+\subsection{The precedent of 2008}
+
+After the 2008 financial crisis, almost no senior banker faced criminal charges \cite{garrett,eisinger}. In 2013 the Attorney General told the Senate Judiciary Committee that the size of some institutions made prosecution ``difficult'' \cite{holder2013}. The phrase ``too big to jail'' outlived every policy debate of that year. Within three years, movements on the right and the left (the Tea Party in 2009, Occupy Wall Street in 2011), each describing a rigged system in its own vocabulary, had emerged; by 2016 their themes were forces in both major parties' primaries (an interpretive claim, not a finding). They did not coordinate and they did not agree. They shared one premise: that the law bends for the connected. A non-prosecution read as favor would hand both flanks the same premise in a form that is easier to tell: a single man, an alleged foreign agent, a public presidential appeal.
+
+\subsection{Convergence without coordination}
+
+Three narratives become available, and they reinforce one another:
+\begin{itemize}
+\item \textbf{The populist left:} billionaires are a security threat because they are beyond accountability; national-security law is a tool against the weak.
+\item \textbf{The populist right:} the ``uniparty'' protects its donors and its favored corporations while selectively prosecuting ordinary citizens.
+\item \textbf{The institutional center:} the defenders of the Justice Department, left without a documented account, are forced to argue ``trust us,'' which is the one argument the first two narratives are built to defeat.
+\end{itemize}
+Eisenhower warned in his Farewell Address that only ``an alert and knowledgeable citizenry'' can compel the proper meshing of the industrial and military machinery of defense with our peaceful methods and goals \cite{ike}. A citizenry told nothing will stay alert. It will not stay knowledgeable.
+
+\section{Third-Order Effects: Adversaries and Allies}
+
+\subsection{An influence operation needs no fabrication}
+
+The Senate Intelligence Committee found that Russia's Internet Research Agency worked mainly by \emph{amplifying} existing American divisions on both left and right, not by inventing them \cite{ssci}. Rid's history of active measures shows the best operations to be those built on true material \cite{rid}. The Intelligence Community assesses that the PRC's influence operations aim to sow doubt about U.S.\ leadership and the integrity of its institutions \cite{ata2024}. An unexplained non-prosecution would supply that material ready-made: the American system protecting a man targeted, as reported, by an alleged Chinese intelligence asset, at the White House's urging. Beijing would need only to repost it. The irony would be considerable. Twain would have charged admission.
+
+\subsection{The coalition problem}
+
+Semiconductor export controls work only multilaterally. Since 2022 the United States has asked the Netherlands and Japan to restrict their own national champions' sales of chip-making equipment to China, at real commercial cost \cite{csis}. That bargain rests on reciprocity. If allied governments conclude that Washington imposes costs on \emph{their} firms while shielding \emph{its own} champion, the political case for compliance in The Hague and Tokyo weakens. Coalitions rarely fail by formal defection; they fail by slow, quiet under-enforcement.
+
+\subsection{Capture and the national champion}
+
+When a state depends on one firm for a strategic capability, the firm gains bargaining power over the state. Stigler's capture theory \cite{stigler} and Fukuyama's account of ``repatrimonialization,'' in which elites colonize the state that is supposed to discipline them \cite{fukuyama}, both predict the same failure: rules that bind everyone except the indispensable. Acemoglu and Robinson identify the equal application of law to elites as the hinge between inclusive and extractive institutions \cite{acemoglu}. The danger is not one CEO. It is the precedent that indispensability is a defense, a precedent that every future national champion and every adversary hunting for compromised executives would study closely.
+
+\section{What This Case Does \emph{Not} Show}
+
+Rigor cuts both ways.
+\begin{itemize}
+\item \textbf{Victimhood is not a crime.} If, as reported, officials believe Mr.\ Huang was unaware \cite{nyt}, the natural reading of the record is that he was the target of an intelligence operation. Prosecuting a victim for being successfully deceived would invert the purpose of counterintelligence and teach every future target to conceal, not report.
+\item \textbf{Prosecution without evidence is the greater injury.} Attorney General (later Justice) Robert Jackson warned in 1940 that the most dangerous prosecutorial power is the power to pick the person first and then search for the offense \cite{jackson}. Prosecution selected on an impermissible ground violates equal protection \cite{yickwo,armstrong}; selective forbearance has no comparable judicial remedy, which is why its check must be political and administrative. Charging a famous man to calm a crowd would be the mirror image of sparing him to please a patron, and no less corrosive.
+\item \textbf{Lawful acts can look bad.} A President may lawfully comment on a private board's personnel decision. The legitimacy problem is not illegality. It is the \emph{correlation}, in public view, between political favor and legal outcome.
+\item \textbf{Open questions remain open.} Whether any false statement, disclosure failure or knowing facilitation exists is unknown to the public, and this paper does not speculate on it.
+\end{itemize}
+
+\section{Recommendations: Due Process for the People}
+
+The aim is to make $P(F\mid N,E)$ \emph{verifiably} low if $F$ is false, and to make $F$ impossible if it is not.
+
+\begin{enumerate}[label=\textbf{R\arabic*.}]
+\item \textbf{Documented, insulated charging decision.} Whatever the outcome, career prosecutors should record the charging decision against the Justice Manual standard \cite{jm-220,jm-260}, and its rationale should be preserved for review. Department norms rightly forbid publicly disparaging an uncharged person; the 2018 Inspector General report on the 2016 email investigation shows the cost of ignoring them \cite{oig2018}. Transparency should therefore run \emph{to overseers}, not to the press.
+\item \textbf{Inspector General review of political contacts.} DOJ's long-standing policy restricts White House communications about specific cases to designated channels \cite{holdermemo}. The DOJ Inspector General should certify, in a public summary, whether any such contact touched this matter.
+\item \textbf{Classified briefing of the Intelligence Committees}, with a bipartisan public statement that the committees reviewed the charging rationale. This mechanism keeps sources protected while letting both parties vouch for the process, and bipartisan vouching is precisely what a polarized public will believe.
+\item \textbf{A statutory duty to give defensive briefings.} The reported absence of a defensive briefing \cite{pbs} is the most fixable failure in the record. Congress should require timely FBI defensive briefings for executives of firms whose products are controlled under ECCN 3A090 or 4A090 of the Export Administration Regulations, with notice to the board's independent directors.
+\item \textbf{Equal enforcement, published.} BIS and DOJ should report export-control enforcement by defendant role (principal, manager, intermediary), so the public can test the ``intermediaries only'' hypothesis with data rather than suspicion.
+\item \textbf{Measure the remedy, in the open.} The legitimacy effect of any explanation or certification should itself be measured, not assumed, using pre-registered designs, published instruments, open data and open analysis code. The same openness should apply to the analytical tools used to justify such remedies, including the model in Section~2.
+\end{enumerate}
+
+\section{Quis Custodiet Ipsos Custodes?}
+
+Juvenal's question, who will guard the guards themselves, is the heart of this case \cite{juvenal}. Every remedy proposed above relies on a guardian: the Department, the Inspector General, the Intelligence Committees. The evidence in Section~2 shows why that is not enough. Explanations from authorities are often discounted, sometimes resented, and rarely tested. A remedy for a legitimacy deficit whose own effect is unmeasured is one more assertion of ``trust us,'' and it is exactly the assertion that a polarized public has learned to doubt.
+
+The answer is not a final guardian, because there is none. It is the one Madison gave: ``Ambition must be made to counteract ambition'' \cite{fed51}. Several guardians, with rival incentives, each able to check the others, and all of them answerable to evidence the public can examine. That calls for transparency at two levels.
+\begin{enumerate}[label=\textbf{(\roman*)}]
+\item \textbf{Transparency of process.} Who decided, under which standard, after which contacts, and reviewed by whom. This can be close to complete without exposing protected content. Contact logs, certification of the charging standard, and the identity of the reviewing bodies are not secrets of state.
+\item \textbf{Transparency of measurement.} Whether the remedies work. Pre-registered measures of public trust, effect sizes with stated uncertainty, and open data and code, so that a skeptic of either party can re-run the analysis instead of taking the government's word, or this paper's.
+\end{enumerate}
+
+Rigor requires one qualification. Transparency cannot be literally \emph{absolute}. Grand-jury secrecy \cite{rule6e}, protection of intelligence sources, and the privacy of uncharged persons are not conveniences of the powerful. They are part of the due process owed to the accused, and to the next informant whose life depends on not being named. The right standard is therefore \emph{maximal transparency of process and measurement, with every exception named, justified, time-limited and reviewed by a guardian of the opposing party}. Secrecy that must explain itself, expire and face a hostile reviewer is a tool of justice. Secrecy that needs none of these is a tool of whoever holds it.
+
+Cicero set the rule for the guardians two thousand years ago: \emph{salus populi suprema lex esto}, let the welfare of the people be the supreme law \cite{cicero}. But the \emph{populus} is not the crowd. Cicero, through his speaker Scipio, defined it with care: \emph{populus autem non omnis hominum coetus quoquo modo congregatus, sed coetus multitudinis iuris consensu et utilitatis communione sociatus}. A people is not every gathering of human beings assembled in any manner whatever, but a multitude bound together by agreement on law and by a common interest \cite{cicero-rep}. A crowd that demands a conviction regardless of the evidence, a risk foreshadowed by the tolerance of procedural irregularities documented in Section~2 \cite{vilaca}, has left that agreement on law and stopped being a people in Cicero's sense. It has become what Latin calls a \emph{turba}, a mob (our gloss, not Cicero's word). The People's due process is therefore owed to them \emph{as} a people: the right to see the law applied evenly, not the right to dictate its verdicts. The People are the last guardian, and they can guard only what they can see. They remain a people only while they insist that what they see is law.
+
+\section{Conclusion}
+
+Every man deserves due process. So do the People, and theirs consists of three things: knowing that the rules applied to the powerful are the rules applied to them; seeing, through trusted and bipartisan witnesses, that they were so applied; and having confidence that an appeal from on high changes nothing. If Mr.\ Huang is innocent of any crime, the Republic loses nothing by proving its process. If he is not, it loses everything by hiding it.
+
+The question before the Department of Justice is not whether to make an example of a man. It is whether to make an example of the law. Kennedy told the nation on 11 June 1963 \cite{jfk1963} that the rights of every man are diminished when the rights of one man are threatened. A parallel holds: the authority of the law over every man is diminished when one man is seen to stand beyond it. Hostile services will exploit the gap between what is true and what can be shown. The cheapest and strongest defense is to close it.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{nyt} \emph{The New York Times}, report of 29 Oct.\ 2026 on Alice Huang, as reported in: SiliconANGLE, ``Report: Nvidia CEO Jensen Huang was targeted by a Chinese spy,'' 29 Oct.\ 2026. \url{https://siliconangle.com/2026/10/29/report-nvidia-ceo-jensen-huang-was-targeted-by-a-chinese-spy/}
+\bibitem{srn} SRN News, ``Jensen Huang resigns as Nvidia CEO immediately,'' Nov.\ 2026. \url{https://srnnews.com/jensen-huang-resigns-as-nvidia-ceo-immediately/}
+\bibitem{ibtimes-au} IBTimes Australia, ``Trump urges Nvidia to give Jensen Huang a second chance, but board says former CEO will not be reinstated,'' Nov.\ 2026. \url{https://www.ibtimes.com.au/trump-urges-nvidia-reinstate-jensen-huang-1879082}
+\bibitem{ibtimes-uk} IBTimes UK, ``Trump urges Nvidia to reinstate Jensen Huang,'' Nov.\ 2026. \url{https://www.ibtimes.co.uk/trump-urges-nvidia-reinstate-jensen-huang-1834013}
+\bibitem{wfsb} Gray Media/WFSB, ``Nvidia board unanimously reinstates Jensen Huang as CEO and chairman,'' 23 Nov.\ 2026. \url{https://www.wfsb.com/2026/11/23/nvidia-board-unanimously-reinstates-jensen-huang-ceo-chairman/}
+\bibitem{aiweekly} AI Weekly, ``Nvidia reinstates Jensen Huang as CEO after Trump board call,'' Nov.\ 2026. \url{https://aiweekly.co/alerts/nvidia-reinstates-jensen-huang-as-ceo-after-trump-board-call}
+\bibitem{pbs} PBS NewsHour, ``Nvidia's Huang tells lawmakers he did not believe woman with whom he had affair was a spy,'' Dec.\ 2026. \url{https://www.pbs.org/newshour/politics/nvidias-jensen-huang-appears-for-questioning-on-capitol-hill}
+\bibitem{hill} \emph{The Hill}, ``Nvidia CEO Jensen Huang tells lawmakers he didn't believe Alice Huang was Chinese spy,'' Dec.\ 2026. \url{https://thehill.com/homenews/house/6250549-jensen-huang-testimony-nvidia/}
+\bibitem{forbes} S.\ Ray, ``Jensen Huang told lawmakers suspected Chinese spy had unmonitored access to his phone and computer,'' \emph{Forbes}, 2 Dec.\ 2026. \url{https://www.forbes.com/sites/siladityaray/2026/12/02/}
+\bibitem{yahoo} Yahoo Finance, ``Nvidia CEO Huang lays out sweeping export controls in statement to House Intelligence Committee,'' Dec.\ 2026. \url{https://finance.yahoo.com/technology/article/nvidia-ceo-huang-lays-out-sweeping-export-controls-in-statement-to-house-intelligence-committee-191504873.html}
+\bibitem{techcrunch} TechCrunch, ``US charges three men with diverting Nvidia GPUs to sell to Megaspeed,'' 8 Dec.\ 2026. \url{https://techcrunch.com/2026/12/08/us-charges-three-men-with-diverting-nvidia-gpus-to-sell-to-megaspeed/}
+\bibitem{siliconangle-doj} SiliconANGLE, ``DOJ links Megaspeed to multibillion-dollar Nvidia chip smuggling scheme,'' 8 Dec.\ 2026. \url{https://siliconangle.com/2026/12/08/doj-links-megaspeed-to-multibillion-dollar-nvidia-chip-smuggling-scheme/}
+\bibitem{businesstoday} Business Today, ``Nvidia's \$2.5 billion chip smuggling case,'' 9 Dec.\ 2026. \url{https://www.businesstoday.in/technology/news/story/nvidias-2-5-billion-chip-smuggling-case-us-indictment-puts-megaspeed-under-fresh-scrutiny-572091-2026-12-09}
+\bibitem{cnbc-legal} CNBC, ``Jensen Huang's---and Nvidia's---legal exposure balloons,'' 19 Nov.\ 2026. \url{https://www.cnbc.com/2026/11/19/nvidia-jensen-huang-legal.html}
+\bibitem{euronews} Euronews, ``Nvidia chief pledges new safeguards to prevent AI chips reaching China,'' 11 Dec.\ 2026. \url{https://www.euronews.com/2026/12/11/nvidia-chief-pledges-new-safeguards-to-prevent-ai-chips-reaching-china}
+\bibitem{jm-220} U.S.\ Dep't of Justice, \emph{Justice Manual} \S\,9-27.220 (Grounds for Commencing or Declining Prosecution).
+\bibitem{jm-260} U.S.\ Dep't of Justice, \emph{Justice Manual} \S\,9-27.260 (Impermissible Considerations).
+\bibitem{ecra} Export Control Reform Act of 2018, Pub.\ L.\ 115-232, Title XVII, Subtitle B, Part I; criminal penalties at 50 U.S.C.\ \S\,4819.
+\bibitem{berger} \emph{Berger v.\ United States}, 295 U.S.\ 78, 88 (1935).
+\bibitem{jackson} R.\ H.\ Jackson, ``The Federal Prosecutor,'' \emph{J.\ Am.\ Judicature Soc'y} 24 (1940): 18; \emph{J.\ Crim.\ L.\ \& Criminology} 31 (1940): 3.
+\bibitem{yickwo} \emph{Yick Wo v.\ Hopkins}, 118 U.S.\ 356 (1886).
+\bibitem{armstrong} \emph{United States v.\ Armstrong}, 517 U.S.\ 456 (1996).
+\bibitem{tr1903} T.\ Roosevelt, Third Annual Message to Congress, 7 Dec.\ 1903.
+\bibitem{jfk1963} J.\ F.\ Kennedy, Report to the American People on Civil Rights, 11 June 1963.
+\bibitem{ike} D.\ D.\ Eisenhower, Farewell Address to the Nation, 17 Jan.\ 1961.
+\bibitem{becker} G.\ S.\ Becker, ``Crime and Punishment: An Economic Approach,'' \emph{J.\ Political Economy} 76(2) (1968): 169--217.
+\bibitem{garrett} B.\ L.\ Garrett, \emph{Too Big to Jail: How Prosecutors Compromise with Corporations} (Harvard Univ.\ Press, 2014).
+\bibitem{eisinger} J.\ Eisinger, \emph{The Chickenshit Club: Why the Justice Department Fails to Prosecute Executives} (Simon \& Schuster, 2017).
+\bibitem{holder2013} Testimony of Attorney General E.\ H.\ Holder, Jr., Senate Committee on the Judiciary, Oversight of the Department of Justice, 6 Mar.\ 2013.
+\bibitem{weber} M.\ Weber, ``Politics as a Vocation'' (1919), in \emph{From Max Weber}, ed.\ H.\ Gerth \& C.\ W.\ Mills (Oxford Univ.\ Press, 1946).
+\bibitem{tyler} T.\ R.\ Tyler, \emph{Why People Obey the Law} (Yale Univ.\ Press, 1990; Princeton ed.\ 2006).
+\bibitem{sunshine-tyler} J.\ Sunshine \& T.\ R.\ Tyler, ``The Role of Procedural Justice and Legitimacy in Shaping Public Support for Policing,'' \emph{Law \& Society Review} 37(3) (2003): 513--548.
+\bibitem{levi} M.\ Levi, A.\ Sacks \& T.\ Tyler, ``Conceptualizing Legitimacy, Measuring Legitimating Beliefs,'' \emph{American Behavioral Scientist} 53(3) (2009): 354--375.
+\bibitem{easton} D.\ Easton, ``A Re-assessment of the Concept of Political Support,'' \emph{British J.\ Political Science} 5(4) (1975): 435--457.
+\bibitem{hetherington} M.\ J.\ Hetherington, \emph{Why Trust Matters: Declining Political Trust and the Demise of American Liberalism} (Princeton Univ.\ Press, 2005).
+\bibitem{ssci} U.S.\ Senate Select Committee on Intelligence, \emph{Russian Active Measures Campaigns and Interference in the 2016 U.S.\ Election}, Vol.\ 2: Russia's Use of Social Media (2019).
+\bibitem{rid} T.\ Rid, \emph{Active Measures: The Secret History of Disinformation and Political Warfare} (Farrar, Straus \& Giroux, 2020).
+\bibitem{ata2024} Office of the Director of National Intelligence, \emph{Annual Threat Assessment of the U.S.\ Intelligence Community} (Feb.\ 2024), PRC section.
+\bibitem{csis} G.\ C.\ Allen, ``Choking Off China's Access to the Future of AI'' (Oct.\ 2022), and related analyses of the 2023 U.S.--Netherlands--Japan semiconductor-equipment controls, Center for Strategic and International Studies (2022--2023).
+\bibitem{stigler} G.\ J.\ Stigler, ``The Theory of Economic Regulation,'' \emph{Bell J.\ Economics and Management Science} 2(1) (1971): 3--21.
+\bibitem{fukuyama} F.\ Fukuyama, \emph{Political Order and Political Decay} (Farrar, Straus \& Giroux, 2014).
+\bibitem{acemoglu} D.\ Acemoglu \& J.\ A.\ Robinson, \emph{Why Nations Fail} (Crown, 2012).
+\bibitem{oig2018} U.S.\ Dep't of Justice, Office of the Inspector General, \emph{A Review of Various Actions by the FBI and DOJ in Advance of the 2016 Election} (June 2018).
+\bibitem{holdermemo} Attorney General E.\ H.\ Holder, Jr., Memorandum, ``Communications with the White House and Congress,'' 11 May 2009; superseded by Attorney General M.\ B.\ Garland, Memorandum on Department of Justice communications with the White House, 21 July 2021 (any later revision not verified here).
+\bibitem{hainmueller} J.\ Hainmueller, D.\ J.\ Hopkins \& T.\ Yamamoto, ``Causal Inference in Conjoint Analysis: Understanding Multidimensional Choices via Stated Preference Experiments,'' \emph{Political Analysis} 22(1) (2014): 1--30.
+\bibitem{martin} A.\ Martin, R.\ Orr, K.\ Peyton \& N.\ Faulkner, ``Political Probity Increases Trust in Government: Evidence from Randomized Survey Experiments,'' \emph{PLOS ONE} 15(2) (2020): e0225818. doi:10.1371/journal.pone.0225818.
+\bibitem{stgeorges} S.\ St-Georges, V.\ Arel-Bundock, A.\ Blais \& M.\ M.\ Avi\~na, ``Jobs and Punishment: Public Opinion on Leniency for White-Collar Crime'' (2023), preprint doi:10.31219/osf.io/8tgv6; published version indexed at PubMed Central, PMC10615619.
+\bibitem{vilaca} L.\ Vila\c{c}a, ``Corruption and the Legitimacy of Courts: Experimental Evidence from Brazil,'' \emph{Social Forces} (2026, advance article). doi:10.1093/sf/soag029.
+\bibitem{licht} J.\ de Fine Licht, D.\ Naurin, P.\ Esaiasson \& M.\ Gilljam, ``When Does Transparency Generate Legitimacy? Experimenting on a Context-Bound Relationship,'' \emph{Governance} 27(1) (2014): 111--134. doi:10.1111/gove.12021.
+\bibitem{christensen} H.\ S.\ Christensen, S.\ Himmelroos \& M.\ Set\"al\"a, ``A Matter of Life or Death: A Survey Experiment on the Perceived Legitimacy of Political Decision-Making on Euthanasia,'' \emph{Parliamentary Affairs} 73(3) (2020): 627--650. doi:10.1093/pa/gsz014.
+\bibitem{beyers} J.\ Beyers \& S.\ Arras, ``Stakeholder Consultations and the Legitimacy of Regulatory Decision-Making: A Survey Experiment in Belgium,'' \emph{Regulation \& Governance} 15(3) (2021): 877--893. doi:10.1111/rego.12323.
+\bibitem{markovits} D.\ B.\ Markovits \& A.\ O'Donohue, ``The Court of Public Opinion: The Limited Effects of Elite Rhetoric about Prosecuting Political Leaders'' (2024), preprint doi:10.31219/osf.io/3tfrq\_v1; published version indexed at PubMed Central, PMC12403058.
+\bibitem{juvenal} Juvenal, \emph{Satires} VI.347--348.
+\bibitem{fed51} J.\ Madison, \emph{The Federalist} No.\ 51 (1788).
+\bibitem{rule6e} Fed.\ R.\ Crim.\ P.\ 6(e) (grand-jury secrecy).
+\bibitem{cicero} M.\ Tullius Cicero, \emph{De Legibus} III.3.8.
+\bibitem{cicero-rep} M.\ Tullius Cicero, \emph{De Re Publica} I.25.39.
+\end{thebibliography}
+
+\end{document}

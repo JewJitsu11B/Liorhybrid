@@ -1,0 +1,188 @@
+# Custodiet Scientiam
+
+*Quis custodiet ipsos custodes?* A proof-carrying verification stack for scientific reasoning.
+*Custodiet scientiam*: it will guard knowledge. Formerly named custodes; that name survives in internal
+identifiers (the `custodes/` folder in Liorhybrid, the `custodes-*` crates, `import custodes_cert`,
+`CUSTODES_ROOT`), and `custodes` still works as a command alias. Brand notes: [`docs/brand/BRAND.md`](docs/brand/BRAND.md).
+
+A verification stack and SOP for proof-carrying scientific computation.
+Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
+violations.
+
+Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place, plus two
+certificate families merged for v0.1.6: F1 linear programs (optimum, infeasibility, unboundedness, each with a
+witness) and F2 finite games (14 claim kinds, from Nash equilibria to interval games that abstain). Every
+accepted proof, with its closure, is replayed by Lean's `leanchecker` and the independent kernel nanoda (G3),
+side by side, and only with binaries whose sha256 matches the pins for the toolchain.
+v0.1.8 (released 17 December 2026) hardens the trust chain without adding a family: signed tool certificates,
+run reports, receipts and declaration certificates; owner-signed challenge statements that G4 compares with the
+proofs; a sandbox for builds and producers; and an attack catalogue of 31 entries, every one refused for its
+named reason.
+Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REPORT.md), [`docs/P1_REPORT.md`](docs/P1_REPORT.md).
+
+```
+source ~/.venvs/custodes/bin/activate   # the full environment (Python 3.14t); see "Full environment" below
+python3 custodes/run_gates.py      # G0 first, then each target's declared gates (G1–G7), then G8 on any tool run certificates
+(cd custodes/python && python3 -m custodes_cert.run examples/det.json)   # one certificate → ACCEPT/REJECT/ERROR
+```
+
+The nine gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
+
+| Gate | Name |
+|---|---|
+| G0 | Meta-gate (the gates on the gates) |
+| G1 | Forbidden-token scan |
+| G2 | Axiom audit |
+| G3 | Independent replay |
+| G4 | Statement registry |
+| G5 | Certificate acceptance and corruption suite |
+| G6 | Python checks |
+| G7 | Reproducibility pins |
+| G8 | Tool scope (each tool run checked exactly what it claims) |
+
+## Install
+
+```
+pip install custodiet-scientiam            # the `custodiet` command + the custodes_cert Python package
+pip install "custodiet-scientiam[fast]"    # also python-flint, for faster exact linear algebra
+```
+
+Wheels are prebuilt for Linux (x86_64, aarch64) and Windows (x64), so no Rust compiler is needed.
+macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain. For an unreleased commit, build from source
+(needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
+instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
+
+### Checking an install: the self-test
+
+```
+custodiet selftest          # or: custodiet --selftest
+```
+
+Run this right after installing (pip itself cannot run anything during an install). It is a full-system
+A/B test: it takes 28 certificates known to be correct (11 matrix and algebra certificates, 3 linear programs, 14 finite games) and 1,901 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
+wrong shapes, broken paperwork, swapped rows, swapped or transposed payoff tables), most of them
+with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
+checking layer available. About 90 seconds later (on a 12-thread machine, Lean included) it writes
+`custodiet-selftest-report.md`, which says in
+plain English whether everything behaved as designed, how many wrong certificates got through and how
+many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
+automatically when it runs inside a clone with Lean built; otherwise the report says it was skipped
+and how to turn it on.
+
+What the self-test does, explained for everyone, with the exact protocol after:
+[`docs/SELFTEST.md`](docs/SELFTEST.md) ([PDF](docs/SELFTEST.pdf)).
+
+### Which Python: 3.14t recommended
+
+`custodiet` runs on any Python 3.10 or newer. Exact arithmetic on big certificates is CPU-bound, though,
+and only the free-threaded build (3.14t, no GIL) runs it on several cores at once, so 3.14t is
+recommended for everyone:
+
+| Python build | result |
+|---|---|
+| standard build (3.10 to 3.14) | everything works, one core at a time |
+| 3.13t | multithreaded, but the pinned numpy 2.5.3, scipy 1.18.1 and hypothesis 6.173.2 have no 3.13t builds, so the full checks cannot be installed |
+| 3.14t | everything works, multithreaded |
+
+```
+custodiet pyenv          # says which case applies; offers to set up a 3.14t environment (asks first)
+custodiet pyenv --yes    # set it up without asking (needs python3.14t installed)
+```
+
+It never changes the current environment: it creates a new one (default `~/.venvs/custodiet-314t`) and
+prints how to switch. `custodiet selftest` runs the same check first. Getting python3.14t itself:
+Ubuntu `sudo apt-get install python3.14-nogil` (deadsnakes PPA); Windows `py install 3.14t`; macOS the
+python.org installer with "Free-threaded Python" selected.
+
+### Full environment: gates, re-checks, advanced self-test
+
+The pip install is enough to validate certificates and run the basic self-test. Running the gates, the
+Python re-checks, the Physlib cross-check, Cadabra and the advanced self-test needs a clone and one
+setup script:
+
+```
+sudo apt-get install -y cadabra2 libgmpxx4ldbl     # once; the only step that needs sudo
+bash tools/setup_env.sh                            # from custodes/; idempotent, rerun any time
+source ~/.venvs/custodes/bin/activate              # in every new shell
+```
+
+**Python 3.14t (the free-threaded build) is mandatory** for this environment: the script refuses any
+other interpreter and fails if the GIL is switched back on after the pinned packages load. It needs
+`python3.14t` (Ubuntu: `python3.14-nogil` from the deadsnakes PPA), elan for Lean, and a Rust toolchain.
+It installs:
+
+| what | where | pinned by |
+|---|---|---|
+| sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](tools/requirements-full.txt), checked against `targets/custodes.toml`; installed from [`tools/requirements-lock.txt`](tools/requirements-lock.txt) (every transitive package, exact version and sha256) |
+| Lean 4 v4.35.0 with Mathlib, the Custodes library | `lean/.lake` | `lean/lean-toolchain`, `lean/lake-manifest.json` |
+| leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain`; `lean`, `leanchecker` and `nanoda_bin` also by sha256 in [`gates/replay/binaries.toml`](gates/replay/binaries.toml), checked by G3 before any replay |
+| Physlib at commit 8c87bdf, the PhysCheck project | `physcheck/.lake` | `physcheck/lakefile.toml` |
+| Cadabra2 2.4.5 and sympy for its Python 3.12 module | system package; `cadabra/.py312` | Ubuntu 24.04 package |
+
+Heavy builds run under a 40 GB memory cap with at most 12 threads.
+
+### What a pip install covers
+
+A pip install covers `custodiet cert validate` and `custodiet cert recheck`, which need nothing else.
+`validate` checks the form of a certificate: its fingerprint, then every entry against its spec (known
+spec, exact keys, canonical exact numbers, shapes, triangular factors). It does not check the
+mathematics; that is the Lean kernel's job.
+Kernel checks (`custodiet cert check`, `custodiet gate ...`, `python -m custodes_cert.run`) also need a
+clone of this repository with its Lean project built (`cd lean && lake exe cache get && lake build`,
+via [elan](https://github.com/leanprover/elan)); point at it with `--root DIR` or `CUSTODES_ROOT`, or
+run from inside it. Releases: [`.github/workflows/pypi.yml`](.github/workflows/pypi.yml).
+
+Licence: PolyForm Noncommercial 1.0.0, noncommercial research use only; commercial terms to be
+determined. See [`LICENSE.md`](LICENSE.md).
+
+## Roadmap
+
+As of 2026-12-17, in the labels of FM 3-21.LEAN rev. 17, the release edition for v0.1.8 ([`docs/manual/FM_3-21_LEAN_rev17.pdf`](docs/manual/FM_3-21_LEAN_rev17.pdf); earlier editions listed in [`docs/manual/README.md`](docs/manual/README.md)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
+
+| Release | Focus | Status | Plan |
+| --- | --- | --- | --- |
+| v0.1.5 | Gates G0-G8, 11 claim kinds, the advanced self-test | released (tagged 2026-12-15, on PyPI since 2026-12-16) | |
+| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | released (pull request 62, on PyPI) | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
+| v0.1.7 | F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation, marginal problems (certified bounds on joint quantities from given marginals) | F3 and F3b in progress (Lean prototypes; SAT producer chosen by contest and pinned: CaDiCaL plus drat-trim; the two-voter Arrow base case passes the Lean kernel); the rest future work | [`V0.1.7_PLAN.md`](docs/plans/V0.1.7_PLAN.md) |
+| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | released 2026-12-17 (pull request 63, on PyPI): ssh-keygen signing with battery, release and owner keys; G3 path B and the export-to-.olean cross-check; signed reuse of G3 verdicts (never in release runs, REUSED never PASS); bubblewrap sandbox; 83 of 83 challenge statements proved as stated against the owner-signed lock; on-demand certification of imported declarations; release decision compiled from Lean; attack catalogue 31 of 31 refused. Release battery: cold, release key, 25/25 steps PASS | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
+| v0.1.8.1 | Release tooling: a runner preflight of signing permissions and key-file form before any heavy step; a record-only step kind so the advanced self-test on the papers runs inside each release battery without blocking it (zero paper failures is the v0.2 line); declared timeouts for every long step; an incident log | future work | |
+| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalogue refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| after F3b | Certificate composition: a verified result becomes an admissible input to a later computation, keeping its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+
+## Releasing
+
+Bump `version` in `rust/Cargo.toml` and push to `main`. The `pypi` workflow sees a version that has no tag yet,
+builds and smoke-tests every wheel, waits for the maintainer's approval on the `pypi` environment, publishes to
+PyPI, and only then tags the commit `v<version>` and attaches the CLI binaries to the GitHub release. A push that
+does not change the version releases nothing. Nobody creates tags by hand (pushing one still works). v0.1.6 and v0.1.8 were released through this path.
+
+## Repository status
+
+This folder is self-contained and is meant to become its own repository. It currently lives inside
+Liorhybrid, which is also its first target. To extract it with its history:
+
+```
+git subtree split --prefix=custodes -b custodes-main
+git push <new-remote> custodes-main:main
+```
+
+Nothing in this folder may reference a path outside it. Targets are described in `targets/*.toml`.
+
+The standalone mirror is [JewJitsu11B/custodiet-scientiam](https://github.com/JewJitsu11B/custodiet-scientiam). Liorhybrid is
+the source of truth: a GitHub Action (`.github/workflows/custodes-mirror.yml` in Liorhybrid) pushes
+`git subtree split --prefix=custodes` to the mirror's `main` on every change, fast-forward only. Make
+changes in Liorhybrid, not in the mirror; a commit made directly in the mirror stops the sync.
+
+In the standalone mirror, name the target explicitly, since the default also runs the Liorhybrid
+target, which needs the Liorhybrid tree around it:
+
+```
+python3 run_gates.py targets/custodes.toml
+```
+
+Repository map: [`REPO_MAP.md`](REPO_MAP.md) ([PDF](REPO_MAP.pdf)), kept current by a pre-commit hook
+(`tools/setup_env.sh` enables it; by hand, `git config core.hooksPath .githooks` once per clone or worktree) and checked in CI. Paper and
+verification standard: [`docs/paper_standard/PAPER_STANDARD.md`](docs/paper_standard/PAPER_STANDARD.md),
+a copy of Liorhybrid's. Plain-language introduction: [`ELI15.md`](ELI15.md).

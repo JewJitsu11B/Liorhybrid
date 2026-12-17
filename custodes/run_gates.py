@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Run custodes: first G0 (the gates are tested against planted violations), then every gate on
+each target and on every target it delegates to, then G8 on every tool run certificate in the report
+directory (after verifying that directory's signed run receipt, when signing is enabled for the checkout).
+Exit 0 only if every declared gate PASSes; gates a target does not declare are reported as
+SKIP, and G8 is a SKIP row (never PASS) when the report directory holds no certificate. A target that
+declares no gate, or a gate id that does not exist, is a REJECT row; a run in which no gate other than G0
+passed is refused. A G8 run that passed only with waivers is a WAIVED row, never PASS, and the run exits 4
+(passed only with waivers), never 0.
+
+Usage: python3 custodes/run_gates.py [--report-dir DIR] [--no-waivers] [targets...]
+  --no-waivers  passed to G8: a waived violation fails
+  --report-dir  a `custodiet run` report directory (default custodiet-report/ in the checkout); G8 runs on
+                each DIR/toolcerts/*.toolcert.json"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def load_toml(path: Path) -> dict[str, Any]:  # Any: TOML tables are heterogeneous by nature
+        return tomllib.loads(path.read_text())
+else:
+    def load_toml(path: Path) -> dict[str, Any]:
+        raise SystemExit(f"run_gates.py needs Python 3.11+ (tomllib) to read {path.name}")
+
+HERE = Path(__file__).resolve().parent
+RENUMBER_NOTE = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8."
+GATES = [("G1", "g1_tokens.py"), ("G2", "g2_axioms.py"), ("G3", "g3_replay.py"), ("G4", "g4_registry.py"),
+         ("G5", "g5_certs.py"), ("G6", "g6_python.py"), ("G7", "g7_pins.py")]
+
+
+def run(label: str, cmd: list[str]) -> tuple[str, int, float, str]:
+    t0 = time.time()
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    out = r.stdout + r.stderr
+    print(out, end="" if out.endswith("\n") else "\n")
+    verdict = {0: "PASS", 1: "REJECT"}.get(r.returncode, "ERROR")
+    if verdict == "PASS" and "\nWAIVERS G8:" in "\n" + r.stdout:
+        verdict = "WAIVED"   # g8_scope.py exits 0 with waivers; the status must not be lost
+    if verdict == "PASS" and "\nREUSED G" in "\n" + r.stdout:
+        verdict = "REUSED"   # a verdict from a signed reuse receipt, not run here: REUSED is not PASS
+    return label, r.returncode, time.time() - t0, verdict
+
+
+def with_delegates(ts: list[str]) -> list[str]:
+    """Add every target that a target delegates cited tags to (transitively), so that a delegated tag
+    is never left unchecked by a run."""
+    out = [str(Path(t).resolve()) for t in ts]
+    i = 0
+    while i < len(out):
+        cfg = load_toml(Path(out[i]))
+        for d in cfg.get("papers", {}).get("delegate", []):
+            p = str((Path(out[i]).parent / d["target"]).resolve())
+            if p not in out:
+                out.append(p)
+        i += 1
+    return out
+
+
+def receipt_rows(report_dir: Path) -> list[tuple[str, int, float, str]]:
+    """The run receipt of a runner report directory, verified before any of its verdicts is shown (v0.1.8
+    step 4). No row when signing is not enabled for the checkout; a signed checkout whose report directory has
+    no receipt, or a receipt that does not hold, is a REJECT row."""
+    sys.path.insert(0, str(HERE / "python"))
+    from custodes_cert import receipt, sign
+    if not sign.enabled(HERE) or not report_dir.is_dir():
+        return []
+    rp, jp = report_dir / "receipt.json", report_dir / "report.json"
+    t = time.time()
+    if not rp.is_file():
+        probs = [f"signature missing: no receipt.json in {report_dir.name}"]
+    else:
+        probs = receipt.problems(rp, HERE, report_json=jp if jp.is_file() else None)
+    for p in probs:
+        print(f"FAIL  receipt: {p}")
+    return [(f"receipt of {report_dir.name}", 1 if probs else 0, time.time() - t, "REJECT" if probs else "PASS")]
+
+
+def g8_rows(report_dir: Path, no_waivers: bool = False) -> list[tuple[str, int, float, str]]:
+    """G8 on each tool run certificate of a runner report directory; one SKIP row when there is none."""
+    certs = sorted((report_dir / "toolcerts").glob("*.toolcert.json"))
+    if not certs:
+        return [(f"G8 (no toolcerts in {report_dir.name})", 0, 0.0, "SKIP")]
+    return [run(f"G8 on {c.name.removesuffix('.toolcert.json')}",
+                [sys.executable, str(HERE / "gates" / "g8_scope.py"), "--cert", str(c), "--root", str(HERE),
+                 *(["--no-waivers"] if no_waivers else [])])
+            for c in certs]
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    report_dir = HERE / "custodiet-report"
+    if "--report-dir" in args:
+        i = args.index("--report-dir")
+        if i + 1 >= len(args):
+            print("--report-dir needs a directory")
+            return 2
+        report_dir = Path(args[i + 1]).resolve()
+        del args[i:i + 2]
+    no_waivers = "--no-waivers" in args
+    args = [x for x in args if x != "--no-waivers"]
+    targets = with_delegates(args or [str(HERE / "targets" / "liorhybrid.toml"),
+                                              str(HERE / "targets" / "custodes.toml")])
+    print(RENUMBER_NOTE)
+    rows = [run("G0 (gates on gates)", [sys.executable, str(HERE / "gates" / "g0_meta.py")])]
+    for t in targets:
+        # a target declares the gates that apply to it; the rest are SKIP, which is not PASS
+        declared = load_toml(Path(t)).get("gates", [g for g, _ in GATES])
+        unknown = [g for g in declared if g not in {gid for gid, _ in GATES}]
+        if unknown or not declared:
+            why = f"unknown gate id(s) {unknown}" if unknown else "declares no gates"
+            print(f"GATE CONFIG REJECT {Path(t).stem}: {why}")
+            rows.append((f"config of {Path(t).stem}", 1, 0.0, "REJECT"))
+        for gid, script in GATES:
+            if gid not in declared:
+                rows.append((f"{gid} on {Path(t).stem}", 0, 0.0, "SKIP"))
+                continue
+            rows.append(run(f"{gid} on {Path(t).stem}", [sys.executable, str(HERE / "gates" / script), "--target", t]))
+    rows += receipt_rows(report_dir)
+    rows += g8_rows(report_dir, no_waivers)
+    print("\n=== custodes summary ===")
+    for label, _code, secs, verdict in rows:
+        print(f"{verdict:7} {label:28} {secs:7.1f}s")
+    ok = all(code == 0 for _, code, _, _ in rows)
+    checked = any(v in ("PASS", "WAIVED", "REUSED") for *_, v in rows[1:])
+    if ok and not checked:
+        print("CUSTODES REJECT: no gate other than G0 ran; nothing was checked")
+        return 1
+    skipped = sum(v == "SKIP" for *_, v in rows)
+    waived = sum(v == "WAIVED" for *_, v in rows)
+    reused = sum(v == "REUSED" for *_, v in rows)
+    g8_note = "; G8 NOT RUN: no tool run certificates (SKIP, not PASS)" if rows[-1][3] == "SKIP" else ""
+    if not ok:
+        print("CUSTODES REJECT")
+    elif waived:
+        print(f"PASSED WITH WAIVERS: {waived} G8 row(s) passed only because violations were waived "
+              f"(not a pass; --no-waivers refuses them); {skipped} skipped{g8_note}")
+    elif reused:
+        print(f"PASSED WITH REUSED VERDICTS: {reused} row(s) taken from signed reuse receipts, not run here "
+              f"(REUSED is not PASS); {skipped} skipped{g8_note}")
+    else:
+        print(f"ALL DECLARED GATES PASS ({skipped} skipped: not declared by their target, or no certificates)"
+              f"{g8_note}")
+    if not ok:
+        return 1
+    return 4 if waived else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

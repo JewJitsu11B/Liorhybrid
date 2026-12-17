@@ -1,0 +1,69 @@
+# Target: custodes itself — its Lean certificate library, its Python checks and its certificates.
+name = "custodes"
+root = ".."
+# gates/fixtures holds planted violations (tested by G0); .work holds generated files (G5 checks them)
+# physcheck is its own Lake project (depends on Physlib); gated by targets/physcheck.toml
+# challenges holds the statement owner's challenge files (statements proved by `sorry`, by design), checked by
+# G4 against their lock, not by G1/G2 (v0.1.8 step 6.5)
+scan_exclude = [".lake", ".git", ".work", "fixtures", "physcheck", "challenges"]
+# Gates that apply to this target; others are reported SKIP (never PASS).
+gates = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"]
+
+[lean]
+mode = "project"
+project = "lean"
+toolchain = "leanprover/lean4:v4.35.0"
+libs = [{ name = "Custodes", srcDir = "lean" }]
+# metaprograms the gates run, not part of any library: audit fragments that common.py splices into
+# generated files, and the G3 replay drivers (run with `lean --run`)
+templates = ["gates/*_body.lean", "gates/replay/*.lean"]
+# design spikes kept with their plans (v0.1.7 F3/F3b prototypes, the v0.1.8 gate policy): built and audited
+# like any other Lean file, so a spike the plans cite is held to the same gates as the library
+standalone = ["docs/plans/**/*.lean", "lean/CustodesBudget.lean"]   # CustodesBudget: the custodes-budget exe root, outside the library on purpose (see its header)
+
+[papers]
+# The two-page explainer cites its claims with \lean{...}; G4 resolves, fingerprints and checks them.
+tex = ["docs/explainer/*.tex"]
+registry = "../registry/custodes.toml"   # relative to this file
+# PhysCheck.* tags need Physlib, which this target does not build: checked by targets/physcheck.toml
+delegate = [{ prefix = "PhysCheck.", target = "physcheck.toml" }]
+
+[python]
+dir = "python"
+checks = ["check_*.py"]
+timeout_s = 900
+
+# Interpreter: Python 3.14t (free-threaded) is mandatory; tools/setup_env.sh builds ~/.venvs/custodes
+# with exactly these pins (tools/requirements-full.txt) and refuses any other interpreter.
+[python.requires]
+sympy = "1.14.0"
+mpmath = "1.3.0"
+python-flint = "0.9.0"
+hypothesis = "6.173.2"
+numpy = "2.5.3"
+scipy = "1.18.1"
+pytest = "9.2.0"
+mypy = "2.4.1"
+pyright = "1.1.414"
+beartype = "0.23.1"
+jaxtyping = "0.3.11"
+z3-solver = "5.5.0.0"
+pint = "0.26.2"
+mutmut = "3.10.0"
+crosshair-tool = "0.0.118"
+scipy-stubs = "1.18.1.1"
+
+[certs]
+dirs = ["python/examples"]
+mutate = true
+generate = { seed = 1, count = 8 }
+
+[replay]
+# G3: the library's declarations and every certificate, each with its closure, replayed by Lean's
+# kernel (leanchecker) and an independent kernel (nanoda)
+library = true
+certs = true
+
+# The statement owner's challenge files, locked and signed by the owner key (17 Dec 2026).
+[challenges]
+dir = "../challenges/custodes"   # relative to this file, like registry

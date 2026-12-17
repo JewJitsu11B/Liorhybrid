@@ -1,0 +1,12 @@
+[[require]]
+name = "mathlib"
+git = "https://example.invalid/mathlib"
+rev = "v4.35.0"
+
+[[require]]
+name = "Physlib"
+git = "https://example.invalid/Physlib"
+rev = "8c87bdfb015de47e82da811567aaa7a2a05353f4"
+
+[[lean_lib]]
+name = "Fx"

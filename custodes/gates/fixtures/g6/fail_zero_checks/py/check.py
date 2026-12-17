@@ -1,0 +1,1 @@
+print("PASS=0 FAIL=0")

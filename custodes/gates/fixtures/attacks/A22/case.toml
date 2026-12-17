@@ -1,0 +1,9 @@
+id = "A22"
+title = "forged reuse receipt (PASS for the current key without a run)"
+mechanism = "speed: signed receipts only"
+reason = "reuse receipt signature invalid"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/reuse_check.py"
+arg = "--case"
+case = "../../reuse/fail_forged/case.toml"   # an existing planted case, reused, not copied

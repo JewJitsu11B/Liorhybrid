@@ -1,0 +1,272 @@
+# Planted faults for tools/independent/z3_certs.py. Each corrupts the CLAIM (not only a witness).
+# expect = "disagree": Z3 must decide that the stated claim is false.
+# expect = "refuse":   the input must be refused before Z3 with a named reason.
+# kind: cert (custodes.cert/1 JSON), system (marginal LP JSON), lean (a Marginal.lean copy; item = theorem).
+# repo_path = true: file is relative to the repo root, otherwise to this directory.
+# Every out-of-scope certificate in python/examples is added automatically as a "refuse" fault.
+
+[[fault]]
+id = "z3_us_wrong_solution"
+kind = "cert"
+file = "us_wrong_solution.json"
+expect = "disagree"
+why = "unique_solve with x[2] changed from -1 to 0: the stated x does not solve A x = b"
+
+[[fault]]
+id = "z3_us_not_unique"
+kind = "cert"
+file = "us_not_unique.json"
+expect = "disagree"
+why = "singular A, x does solve A x = b, but a second solution exists: uniqueness is false"
+
+[[fault]]
+id = "z3_us_wrong_rhs"
+kind = "cert"
+file = "us_unique_but_wrong_rhs.json"
+expect = "disagree"
+why = "A = I, so the solution is unique, but x = (1/2, 1) while b = (1/3, 1)"
+
+[[fault]]
+id = "z3_pd_indefinite"
+kind = "cert"
+file = "pd_indefinite.json"
+expect = "disagree"
+why = "symmetric A = [[1,2],[2,1]] has eigenvalue -1: not positive definite"
+
+[[fault]]
+id = "z3_pd_semidefinite"
+kind = "cert"
+file = "pd_semidefinite.json"
+expect = "disagree"
+why = "positive SEMIdefinite only (x = (1,-1,0) gives 0): strictness must be decided"
+
+[[fault]]
+id = "z3_pd_nonsymmetric"
+kind = "cert"
+file = "pd_nonsymmetric.json"
+expect = "disagree"
+why = "x^T A x > 0 for all x != 0 but A is not symmetric: Mathlib PosDef requires Hermitian"
+
+[[fault]]
+id = "z3_pd_tridiag_perturbed"
+kind = "cert"
+file = "pd_tridiag_perturbed.json"
+expect = "disagree"
+why = "the genuine posdef.json with A[2][2] changed from 2 to 1/2 (det -1/2), witness left as is"
+
+[[fault]]
+id = "z3_qi_pd_indefinite"
+kind = "cert"
+file = "qi_pd_indefinite.json"
+expect = "disagree"
+why = "Hermitian [[1, 2i], [-2i, 1]] has eigenvalue -1"
+
+[[fault]]
+id = "z3_qi_pd_not_hermitian"
+kind = "cert"
+file = "qi_pd_not_hermitian.json"
+expect = "disagree"
+why = "posdef_qi.json with A[0][1] = i = A[1][0]: not Hermitian"
+
+[[fault]]
+id = "z3_farkas_path_feasible"
+kind = "system"
+file = "farkas_path_claimed_infeasible.json"
+expect = "disagree"
+why = "the acyclic path model (it glues) claimed infeasible"
+
+[[fault]]
+id = "z3_farkas_triangle_consistent"
+kind = "system"
+file = "farkas_triangle_consistent_claimed_infeasible.json"
+expect = "disagree"
+why = "the triangle cover with X = Y = Z (it glues) claimed infeasible"
+
+[[fault]]
+id = "z3_glue_pr_box"
+kind = "system"
+file = "glue_pr_box_claimed_feasible.json"
+expect = "disagree"
+why = "the PR box (no global distribution) claimed to glue: the reverse direction"
+
+[[fault]]
+id = "z3_farkas_planted_lean"
+kind = "lean"
+file = "Marginal_planted.lean.txt"
+item = "tri_farkas"
+expect = "disagree"
+why = "Marginal.lean with tri_p replaced by a consistent model while tri_farkas still claims no gluing"
+
+[[fault]]
+id = "z3_refuse_float"
+kind = "cert"
+file = "us_float.json"
+expect = "refuse"
+why = "a JSON float in an otherwise in-scope certificate: no floats anywhere"
+
+[[fault]]
+id = "g5_fixture_stale_hash_x_wrong"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_stale_hash/certs/stale.json"
+expect = "disagree"
+why = "G5 fixture: x[0] changed to 0; Z3 decides the claim false regardless of the hash"
+
+[[fault]]
+id = "g5_fixture_wrong_result"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_wrong_result_kernel_rejects/certs/bad.json"
+expect = "disagree"
+why = "G5 fixture: x[0] changed to 3 and re-sealed; the kernel rejects it, so must Z3"
+
+[[fault]]
+id = "g5_fixture_float"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_float/certs/fl.json"
+expect = "refuse"
+why = "G5 fixture: b[0] is the JSON float 8.0"
+
+[[fault]]
+id = "g5_fixture_unknown_spec"
+kind = "cert"
+repo_path = true
+file = "gates/fixtures/g5/fail_unknown_spec/certs/un.json"
+expect = "refuse"
+why = "G5 fixture: spec_id Q.magic is out of scope"
+
+[[fault]]
+id = "z3_lp_value_too_low"
+kind = "cert"
+file = "lp_opt_value_too_low.json"
+expect = "disagree"
+why = "max x1 + x2 on x1 + 2 x2 <= 4, 3 x1 + x2 <= 6 is 14/5; claimed 2, which a feasible point exceeds"
+
+[[fault]]
+id = "z3_lp_value_too_high"
+kind = "cert"
+file = "lp_opt_value_too_high.json"
+expect = "disagree"
+why = "the same program claimed to have optimum 3 > 14/5: no feasible point attains it (witnesses left genuine)"
+
+[[fault]]
+id = "z3_lp_infeasible_but_feasible"
+kind = "cert"
+file = "lp_infeasible_but_feasible.json"
+expect = "disagree"
+why = "x <= 1, x >= 0 claimed infeasible; x = 0 is feasible"
+
+[[fault]]
+id = "z3_lp_unbounded_but_bounded"
+kind = "cert"
+file = "lp_unbounded_but_bounded.json"
+expect = "disagree"
+why = "x1 + x2 claimed unbounded on a bounded polygon (its maximum is 14/5)"
+
+[[fault]]
+id = "z3_lp_unbounded_but_infeasible"
+kind = "cert"
+file = "lp_unbounded_but_infeasible.json"
+expect = "disagree"
+why = "claimed unbounded on an empty feasible set: the bound holds vacuously, so the claim is false"
+
+[[fault]]
+id = "z3_game_pure_at_cooperate"
+kind = "cert"
+file = "game_pure_at_cooperate.json"
+expect = "disagree"
+why = "(cooperate, cooperate) claimed a pure equilibrium of the prisoner's dilemma; defecting gains 2"
+
+[[fault]]
+id = "z3_game_no_pure_but_tie"
+kind = "cert"
+file = "game_no_pure_but_tie.json"
+expect = "disagree"
+why = "matching pennies with u0(0,1) raised to 1: (0,1) becomes a pure equilibrium, yet none is claimed"
+
+[[fault]]
+id = "z3_game_mixed_off"
+kind = "cert"
+file = "game_mixed_off.json"
+expect = "disagree"
+why = "player 0 at (2/3, 1/3) in matching pennies: player 1 then gains 1/3 by switching to tails"
+
+[[fault]]
+id = "z3_game_eps_too_small"
+kind = "cert"
+file = "game_eps_too_small.json"
+expect = "disagree"
+why = "rock-paper-scissors at (1/2, 1/4, 1/4): paper gains 1/4 > 1/5"
+
+[[fault]]
+id = "z3_game_undominated_cooperate"
+kind = "cert"
+file = "game_undominated_cooperate.json"
+expect = "disagree"
+why = "cooperating claimed undominated in the prisoner's dilemma; defecting strictly dominates it"
+
+[[fault]]
+id = "z3_game_dominated_raised_row"
+kind = "cert"
+file = "game_dominated_raised_row.json"
+expect = "disagree"
+why = "the middle row raised to (2, 2) claimed dominated; the best mixture only reaches (3/2, 3/2)"
+
+[[fault]]
+id = "z3_game_pareto_efficient_defect"
+kind = "cert"
+file = "game_pareto_efficient_defect.json"
+expect = "disagree"
+why = "(defect, defect) claimed Pareto efficient; (cooperate, cooperate) is better for both"
+
+[[fault]]
+id = "z3_game_pareto_dominated_cooperate"
+kind = "cert"
+file = "game_pareto_dominated_cooperate.json"
+expect = "disagree"
+why = "(cooperate, cooperate) claimed Pareto-dominated; no outcome is weakly better for both and strictly for one"
+
+[[fault]]
+id = "z3_game_corr_shifted"
+kind = "cert"
+file = "game_corr_shifted.json"
+expect = "disagree"
+why = "chicken with the mediator on (dare,dare), (dare,chicken), (chicken,dare): told to dare, the other dares half the time, and switching to chicken gains"
+
+[[fault]]
+id = "z3_game_notcorr_valid"
+kind = "cert"
+file = "game_notcorr_valid.json"
+expect = "disagree"
+why = "Aumann's 1/3-1/3-1/3 distribution in chicken claimed not correlated; it is a correlated equilibrium"
+
+[[fault]]
+id = "z3_game_value_off"
+kind = "cert"
+file = "game_value_off.json"
+expect = "disagree"
+why = "value claimed 1/4 for [[2,-1],[-1,1]]; the value is 1/5"
+
+
+[[fault]]
+id = "z3_game_accept_on_abstain"
+kind = "cert"
+file = "game_accept_on_abstain.json"
+expect = "disagree"
+why = "ACCEPT claimed for (C,C) with temptation in [2,4]; above 3 it is not an equilibrium"
+
+[[fault]]
+id = "z3_game_reject_on_abstain"
+kind = "cert"
+file = "game_reject_on_abstain.json"
+expect = "disagree"
+why = "REJECT claimed for (C,C) with temptation in [2,4]; at or below 3 it is an equilibrium"
+
+[[fault]]
+id = "z3_game_abstain_on_accept"
+kind = "cert"
+file = "game_abstain_on_accept.json"
+expect = "disagree"
+why = "ABSTAIN claimed for (D,D); it is an equilibrium for every table in the box"
+

@@ -1,0 +1,9 @@
+# provenance for stag_hunt_hare_equilibrium.json (not part of the hashed certificate)
+spec_id = "Q.game_pure_nash"
+source = "after B. Skyrms, The Stag Hunt and the Evolution of Social Structure, Cambridge, 2004 (payoffs illustrative)"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "(hare, hare) is a pure Nash equilibrium although it is Pareto-dominated"
+scope = "equilibrium of this profile"
+expected = "ACCEPT"
+expected_value = "[1, 1]"

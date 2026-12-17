@@ -7,8 +7,8 @@
   Note: Method 1 fine structure constant uses -1/19019 (corrected from original)
 -/
 
-import Mathlib.Data.Real.Basic
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Real.Basic
+import Mathlib.Basic.Complex.Basic
 import Mathlib.Algebra.Quaternion
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Data.Nat.Choose.Basic
@@ -58,12 +58,10 @@ def dim_Cl9 : ℕ := dim_Cl 9
 
 theorem cl9_dimension : dim_Cl9 = 512 := by
   simp [dim_Cl9, dim_Cl]
-  norm_num
 
 /-- The 512 = 1 + 511 split (observer + observable) -/
 theorem observer_split : dim_Cl9 = 1 + 511 := by
   simp [dim_Cl9, dim_Cl]
-  norm_num
 
 /-- Cl(9) decomposes into graded pieces via binomial coefficients -/
 def grade_dimension (k : ℕ) : ℕ := Nat.choose 9 k
@@ -72,21 +70,21 @@ def grade_dimension (k : ℕ) : ℕ := Nat.choose 9 k
 theorem non_scalar_sum :
     (Finset.range 9).sum (fun k => grade_dimension (k + 1)) = 511 := by
   simp [grade_dimension]
-  native_decide
+  decide +kernel
 
 /-- The self-dual grade 4 (and grade 5) have dimension 126 -/
 theorem grade_4_dimension : grade_dimension 4 = 126 := by
   simp [grade_dimension]
-  native_decide
+  decide +kernel
 
 theorem grade_5_dimension : grade_dimension 5 = 126 := by
   simp [grade_dimension]
-  native_decide
+  decide +kernel
 
 /-- Grade 2 gives the Lie algebra so(9) dimension -/
 theorem grade_2_so9 : grade_dimension 2 = 36 := by
   simp [grade_dimension]
-  native_decide
+  decide +kernel
 
 end CliffordAlgebras
 
@@ -117,7 +115,6 @@ theorem E8xE8_dimension : dim_E8xE8 = 496 := by
 theorem algebraic_decomposition :
     CliffordAlgebras.dim_Cl9 = dim_E8xE8 + 16 := by
   simp [CliffordAlgebras.dim_Cl9, CliffordAlgebras.dim_Cl, dim_E8xE8, dim_E8]
-  norm_num
 
 /-- Dual Coxeter number of E₈ -/
 def dual_coxeter_E8 : ℕ := 30
@@ -139,22 +136,22 @@ def total_triples : ℕ := Nat.choose 7 3
 
 theorem total_triples_value : total_triples = 35 := by
   simp [total_triples]
-  native_decide
+  decide +kernel
 
 /-- Deficiency ratio: fraction of associative triples -/
 def deficiency_ratio : ℚ := num_fano_lines / total_triples
 
 theorem deficiency_is_one_fifth : deficiency_ratio = 1/5 := by
   simp [deficiency_ratio, num_fano_lines, total_triples]
-  native_decide
+  decide +kernel
 
 /-- Alternativity: The associator vanishes when an element is repeated
     [A, A, B] = (A·A)·B - A·(A·B) = 0 for all A, B ∈ 𝕆
 -/
-axiom alternativity (A B : ℝ) : True  -- Placeholder for octonionic alternativity
+theorem alternativity (_A _B : ℝ) : True := trivial  -- Placeholder for octonionic alternativity (was an `axiom`; same statement)
 
 /-- The trinor symmetrization operator -/
-def trinor_symmetrized (result : ℝ) : Prop :=
+def trinor_symmetrized (_result : ℝ) : Prop :=
   -- T(A, A, B) = A·(A·B) by alternativity
   True
 
@@ -168,56 +165,55 @@ The eigenvalue ladder from the exceptional algebra projection chain.
 namespace EigenvalueChain
 
 /-- Individual eigenvalues at each level -/
-def λ₁ : ℕ := 7                    -- dim(Im 𝕆)
-def λ₂ : ℕ := 21                   -- dim(Im ℍ ⊗ Im 𝕆) = 3 × 7
-def λ₃ : ℕ := 49                   -- dim(Im 𝕆 ⊗ Im 𝕆) = 7²
-def λ₄ : ℕ := 343                  -- dim(Im 𝕆)³ = 7³
-def λ₅ : ℕ := 343 + 98             -- 7³ + 7² (Cl(9) level)
+def «λ₁» : ℕ := 7                    -- dim(Im 𝕆)
+def «λ₂» : ℕ := 21                   -- dim(Im ℍ ⊗ Im 𝕆) = 3 × 7
+def «λ₃» : ℕ := 49                   -- dim(Im 𝕆 ⊗ Im 𝕆) = 7²
+def «λ₄» : ℕ := 343                  -- dim(Im 𝕆)³ = 7³
+def «λ₅» : ℕ := 343 + 98             -- 7³ + 7² (Cl(9) level)
 
-theorem λ₁_is_dim_Im_O : λ₁ = DivisionAlgebraTower.dim_Im_O := rfl
+theorem «λ₁_is_dim_Im_O» : «λ₁» = DivisionAlgebraTower.dim_Im_O := rfl
 
-theorem λ₂_is_3_times_7 : λ₂ = 3 * 7 := by norm_num [λ₂]
+theorem «λ₂_is_3_times_7» : «λ₂» = 3 * 7 := by norm_num [«λ₂»]
 
-theorem λ₃_is_7_squared : λ₃ = 7^2 := by norm_num [λ₃]
+theorem «λ₃_is_7_squared» : «λ₃» = 7^2 := by norm_num [«λ₃»]
 
-theorem λ₄_is_7_cubed : λ₄ = 7^3 := by norm_num [λ₄]
+theorem «λ₄_is_7_cubed» : «λ₄» = 7^3 := by norm_num [«λ₄»]
 
 /-- Cumulative eigenvalues (sums) -/
-def Λ₁ : ℕ := λ₁                           -- 7
-def Λ₂ : ℕ := λ₁ + λ₂                      -- 28
-def Λ₃ : ℕ := Λ₂ + λ₃                      -- 77
-def Λ₄ : ℕ := Λ₃ + λ₄                      -- 420
+def Λ₁ : ℕ := «λ₁»                           -- 7
+def Λ₂ : ℕ := «λ₁» + «λ₂»                      -- 28
+def Λ₃ : ℕ := Λ₂ + «λ₃»                      -- 77
+def Λ₄ : ℕ := Λ₃ + «λ₄»                      -- 420
 def Λ₅ : ℕ := Λ₄ + 154                     -- 574
 
-theorem Λ₁_value : Λ₁ = 7 := by simp [Λ₁, λ₁]
-theorem Λ₂_value : Λ₂ = 28 := by simp [Λ₂, Λ₁, λ₁, λ₂]; norm_num
-theorem Λ₃_value : Λ₃ = 77 := by simp [Λ₃, Λ₂, Λ₁, λ₁, λ₂, λ₃]; norm_num
-theorem Λ₄_value : Λ₄ = 420 := by simp [Λ₄, Λ₃, Λ₂, Λ₁, λ₁, λ₂, λ₃, λ₄]; norm_num
-theorem Λ₅_value : Λ₅ = 574 := by simp [Λ₅, Λ₄, Λ₃, Λ₂, Λ₁, λ₁, λ₂, λ₃, λ₄]; norm_num
+theorem Λ₁_value : Λ₁ = 7 := by simp [Λ₁, «λ₁»]
+theorem Λ₂_value : Λ₂ = 28 := by simp [Λ₂, «λ₁», «λ₂»]
+theorem Λ₃_value : Λ₃ = 77 := by simp [Λ₃, Λ₂, «λ₁», «λ₂», «λ₃»]
+theorem Λ₄_value : Λ₄ = 420 := by simp [Λ₄, Λ₃, Λ₂, «λ₁», «λ₂», «λ₃», «λ₄»]
+theorem Λ₅_value : Λ₅ = 574 := by simp [Λ₅, Λ₄, Λ₃, Λ₂, «λ₁», «λ₂», «λ₃», «λ₄»]
 
 /-- The cosmological constant eigenvalue -/
 def Λ_CC : ℕ := Λ₅
 
 theorem cosmological_constant_eigenvalue : Λ_CC = 7 * 82 := by
-  simp [Λ_CC, Λ₅, Λ₄, Λ₃, Λ₂, Λ₁, λ₁, λ₂, λ₃, λ₄]
-  norm_num
+  simp [Λ_CC, Λ₅, Λ₄, Λ₃, Λ₂, «λ₁», «λ₂», «λ₃», «λ₄»]
 
 /-- 82 is a nuclear magic number (protons in Pb-208) -/
 def magic_82 : ℕ := 82
 def magic_126 : ℕ := 126
 
 /-- Baryogenesis eigenvalue as magic number difference -/
-def λ_baryon : ℕ := magic_126 - magic_82
+def «λ_baryon» : ℕ := magic_126 - magic_82
 
-theorem baryogenesis_eigenvalue : λ_baryon = 44 := by
-  simp [λ_baryon, magic_126, magic_82]
+theorem baryogenesis_eigenvalue : «λ_baryon» = 44 := by
+  simp [«λ_baryon», magic_126, magic_82]
 
 /-- Alternative: baryogenesis as product of coefficient sequence -/
 def a₂ : ℕ := 4   -- Λ₂/7 = 28/7 = 4
 def a₃ : ℕ := 11  -- (Λ₃ - Λ₂)/7 + a₂ = 7 + 4 = 11
 
-theorem baryogenesis_as_product : a₂ * a₃ = λ_baryon := by
-  simp [a₂, a₃, λ_baryon]
+theorem baryogenesis_as_product : a₂ * a₃ = «λ_baryon» := by
+  simp [a₂, a₃, «λ_baryon», magic_126, magic_82]
 
 end EigenvalueChain
 
@@ -265,7 +261,7 @@ theorem magic_28_is_Λ₂ : 28 = EigenvalueChain.Λ₂ := by simp [EigenvalueCha
 theorem magic_50_decomposition : 50 = 7^2 + 1 := by norm_num
 
 /-- 126 = C(9,4) = C(9,5): Hodge self-dual grade in Cl(9) -/
-theorem magic_126_is_binomial : 126 = Nat.choose 9 4 := by native_decide
+theorem magic_126_is_binomial : 126 = Nat.choose 9 4 := by decide +kernel
 
 /-- Lead-208 structure -/
 def Pb208_protons : ℕ := 82
@@ -351,8 +347,8 @@ namespace StrongCP
 
 /-- The trinor mechanism: associator vanishes for repeated elements -/
 theorem associator_vanishes_repeated :
-    ∀ (A B : ℕ), True := by  -- Placeholder for [A, A, B] = 0
-  intro A B
+    ∀ (_A _B : ℕ), True := by  -- Placeholder for [A, A, B] = 0
+  intro _A _B
   trivial
 
 /-- G₂ projection: so(7) = g₂ ⊕ 7 -/
@@ -360,14 +356,14 @@ def dim_so7 : ℕ := Nat.choose 7 2
 
 theorem so7_dimension : dim_so7 = 21 := by
   simp [dim_so7]
-  native_decide
+  decide +kernel
 
 def dim_g2 : ℕ := 14
 def complement_dim : ℕ := dim_so7 - dim_g2
 
 theorem g2_complement : complement_dim = 7 := by
   simp [complement_dim, dim_so7, dim_g2]
-  native_decide
+  decide +kernel
 
 /-- θ_QCD = 0 (exact, geometric, no axion needed) -/
 theorem strong_cp_solution : True := trivial  -- The θ-term lives in the 7-dimensional complement
@@ -410,7 +406,6 @@ def D_sat : ℕ := Λ₅ / 4 + 30  -- 420/4 + 30 = 105 + 30 = 135
 theorem D_sat_value : D_sat = 135 := by
   simp [D_sat, Λ₅, EigenvalueChain.Λ₄_value]
   -- Manual verification: 420/4 = 105, 105 + 30 = 135
-  native_decide
 
 end CosmologicalConstant
 
@@ -435,7 +430,6 @@ def α_B : ℚ := D_coh / D_sat
 
 theorem α_B_value : α_B = 71/135 := by
   simp [α_B, D_coh, D_sat]
-  norm_num
 
 /-- DC Response: H(0)_B = 2α_B - 1 = F_geom -/
 def H_0_B : ℚ := 2 * α_B - 1
@@ -523,9 +517,9 @@ theorem nuclear_cosmological_correspondence :
 /-- Theorem 2 (Magic Number Baryogenesis Connection):
     44 = 126 - 82 = a₂ × a₃ -/
 theorem magic_number_baryogenesis :
-    NuclearMagic.Pb208_neutron_excess = EigenvalueChain.λ_baryon := by
+    NuclearMagic.Pb208_neutron_excess = EigenvalueChain.«λ_baryon» := by
   simp [NuclearMagic.Pb208_neutron_excess, NuclearMagic.Pb208_neutrons,
-        NuclearMagic.Pb208_protons, EigenvalueChain.λ_baryon,
+        NuclearMagic.Pb208_protons, EigenvalueChain.«λ_baryon»,
         EigenvalueChain.magic_126, EigenvalueChain.magic_82]
 
 /-- Theorem 3 (Strong CP Solution):
@@ -544,4 +538,3 @@ theorem freeze_out_identity : BaryonAsymmetry.H_0_B = CosmologicalConstant.F_geo
 
 end MainTheorems
 
-end

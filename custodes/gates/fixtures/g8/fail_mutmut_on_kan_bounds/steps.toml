@@ -1,0 +1,16 @@
+schema = "custodes.steps/1"
+
+[tool.mutmut]
+pin = "3.10.0"
+
+[[step]]
+id = "mutmut_certs"
+group = "Independent systems"
+title = "fixture"
+command = ["{python}", "tools/independent/mutmut.py", "--result", "{result}"]
+needs = ["python", "mutmut"]
+est_s = 1
+interpreter = "venv"
+
+[step.scope]
+paths = ["python/check_kan_bounds.py"]

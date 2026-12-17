@@ -1,0 +1,3 @@
+fail
+registry differs from signed challenge lock: \lean{double_le} (double_le)
+statement differs from challenge: double_le

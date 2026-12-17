@@ -1,0 +1,9 @@
+# provenance for rps_eps.json (not part of the hashed certificate)
+spec_id = "Q.game_eps_nash"
+source = "constructed (rock, paper, scissors)"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "both playing (1/2, 1/4, 1/4) is a 1/4-equilibrium and no better (paper gains 1/4)"
+scope = "the least epsilon for this profile; it is not an exact equilibrium"
+expected = "ACCEPT"
+expected_value = "1/4"

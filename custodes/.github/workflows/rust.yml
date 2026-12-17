@@ -1,0 +1,32 @@
+# Build, lint and test the Rust crates. Live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where
+# custodes/ is the repository root; Liorhybrid runs its own copy from its root .github/.
+name: Rust
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    # The toolchain (1.100.1 with clippy and rustfmt) comes from rust-toolchain.toml at the package root.
+    - name: Format
+      run: cargo fmt --check
+    - name: Build
+      run: cargo build --locked --all-targets
+    - name: Clippy
+      run: cargo clippy --locked --all-targets -- -D warnings
+    - name: Clippy can fail (planted needless_return must be caught)
+      run: bash fixtures/run_clippy_fault.sh
+    - name: Tests (PASS/FAIL counts; no Lean needed)
+      run: cargo test --locked -- --nocapture

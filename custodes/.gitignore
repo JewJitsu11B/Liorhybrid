@@ -1,0 +1,12 @@
+lean/.lake/
+__pycache__/
+*.pyc
+.hypothesis/
+.work/
+**/.lake/
+
+# tools/setup_env.sh
+.venv/  # obsolete; the venv is ~/.venvs/custodes (3.14t)
+cadabra/.py312/
+custodiet-selftest-*
+.custodiet/override_hook_sample.log

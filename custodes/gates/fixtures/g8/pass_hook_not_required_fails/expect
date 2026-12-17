@@ -1,0 +1,4 @@
+pass
+hook failed on applied scope_extra src/skip_gen.py
+(hook_required = false, reported, not fatal)
+WAIVED G8

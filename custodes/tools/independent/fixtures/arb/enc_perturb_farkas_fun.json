@@ -1,0 +1,2 @@
+{"id": "arb_perturb_farkas_objective", "tool": "arb_enclosures", "kind": "perturb_farkas_fun", "index": 0, "delta": "1e-6",
+ "expect": "a phase-1 objective moved by 1e-6 falls outside its 1e-9 enclosure"}

@@ -1,0 +1,9 @@
+# provenance for textbook_2x2.json (not part of the hashed certificate)
+spec_id = "Q.lp_optimal"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none beyond the program as stated"
+claim = "max x1 + x2 subject to x1 + 2 x2 <= 4, 3 x1 + x2 <= 6, x >= 0 is 14/5"
+scope = "the optimal value; the optimal point is one witness, not claimed unique"
+expected = "ACCEPT"
+expected_value = "14/5"

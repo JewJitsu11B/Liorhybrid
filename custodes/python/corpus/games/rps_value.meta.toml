@@ -1,0 +1,9 @@
+# provenance for rps_value.json (not part of the hashed certificate)
+spec_id = "Q.game_zero_sum_value"
+source = "constructed (rock, paper, scissors)"
+citation_status = "constructed"
+assumptions = "the payoffs as stated"
+claim = "rock, paper, scissors has value 0"
+scope = "value and one optimal pair, against every real mixture"
+expected = "ACCEPT"
+expected_value = "0"

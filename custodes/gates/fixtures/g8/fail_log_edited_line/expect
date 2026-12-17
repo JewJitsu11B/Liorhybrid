@@ -1,0 +1,2 @@
+fail
+log: log line 1 does not match its own sha256 (line edited)

@@ -1,0 +1,1 @@
+# Moved: the verification workflow is .github/workflows/verify.yml (bash tools/setup_env.sh, then custodiet run --ci).

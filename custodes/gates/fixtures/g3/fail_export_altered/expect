@@ -1,0 +1,3 @@
+fail
+export differs from .olean: type hash of result
+leanchecker (olean, default mode, 1 module(s) replayed from 1 prefix(es), imports trusted, LEAN_NUM_THREADS=2) accepts

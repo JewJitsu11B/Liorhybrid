@@ -1,0 +1,127 @@
+# The gates G0 supervises. Each gate is run on every case under its fixtures directory.
+# A case has `expect`: first line `fail` or `pass`; every further line must appear in the output.
+[[gate]]
+id = "G1"
+script = "g1_tokens.py"
+fixtures = "fixtures/g1"
+
+[[gate]]
+id = "G2"
+script = "g2_axioms.py"
+fixtures = "fixtures/g2"
+
+[[gate]]
+id = "G4"
+script = "g4_registry.py"
+fixtures = "fixtures/g4"
+
+[[gate]]
+id = "G6"
+script = "g6_python.py"
+fixtures = "fixtures/g6"
+
+[[gate]]
+id = "G7"
+script = "g7_pins.py"
+fixtures = "fixtures/g7"
+
+# G0 supervises itself: each of its cases is a gates.toml naming a dummy gate.
+[[gate]]
+id = "G0"
+script = "g0_meta.py"
+fixtures = "fixtures/g0"
+arg = "--gates"
+case_file = "gates.toml"
+
+[[gate]]
+id = "G5"
+script = "g5_certs.py"
+fixtures = "fixtures/g5"
+
+[[gate]]
+id = "G3"
+script = "g3_replay.py"
+fixtures = "fixtures/g3"
+
+[[gate]]
+id = "G8"
+script = "g8_scope.py"
+fixtures = "fixtures/g8"
+arg = "--cert"
+case_file = "toolcert.json"
+
+# The release decision (v0.1.8 mechanism 4): the compiled Lean program custodes-policy on planted run
+# reports. Each must be refused for the stated step and verdict (a waived, absent, skipped or failed gate,
+# a failed or waived other step, a gate listed twice, an empty report); an all-PASS report must be released.
+[[gate]]
+id = "POLICY"
+script = "policy_check.py"
+fixtures = "fixtures/policy"
+arg = "--report"
+case_file = "report.json"
+
+# Run receipts (v0.1.8 mechanism 3, step 4): a signed receipt must hold for its checkout. Planted: a receipt
+# replayed on another tree (A13), a verdict edited after signing (A20), a report swapped and re-signed, a
+# foreign key, a missing signature; a good receipt must hold.
+[[gate]]
+id = "RECEIPT"
+script = "receipt_check.py"
+fixtures = "fixtures/receipt"
+arg = "--receipt"
+case_file = "rep/receipt.json"
+
+# The sandbox the producer and the proof build run in (v0.1.8 mechanism 2, step 6): tools/sandbox.py on planted
+# producers over a throwaway checkout. A producer that edits a gate script (A09: refused by the read-only bind,
+# and through a leftover hard link caught by the tree hash) or opens a connection (A10, also one it hides) must
+# be refused; a producer that writes only build output and scratch files must pass.
+[[gate]]
+id = "SANDBOX"
+script = "sandbox_check.py"
+fixtures = "fixtures/sandbox"
+arg = "--case"
+case_file = "case.toml"
+
+# The attack-catalogue harness (v0.1.8 step 7). Each case is an entries folder of one catalogue entry whose
+# check is the G0 dummy gate: an entry refused for its reason must pass; an entry with the wrong reason, a check
+# that accepts or crashes, a reason that is not the catalogue string, or a mere deviation must each be caught.
+[[gate]]
+id = "ATTACKS"
+script = "attacks.py"
+fixtures = "fixtures/attacks_g0"
+arg = "--entries"
+case_file = "entries"
+
+# The Cert Library of Alexandria (v0.1.10, phase 1 and phase 3b seed): the API contract on its own answers, on
+# planted answers, on index labels and on lemma certificates (trust upgrade, PASS instead of REUSED, reuse after
+# an input changed, stale fingerprint from get, instruction-like text not inert, indexed shown as kernel+replay,
+# lemma certificate reused after its closure changed or signed with an unknown key). Cases are built by
+# fixtures/alexandria/_build/build_fixtures.py; one case calls the Lean kernel.
+[[gate]]
+id = "ALEXANDRIA"
+script = "alexandria_check.py"
+fixtures = "fixtures/alexandria"
+arg = "--case"
+case_file = "case.toml"
+
+# Declaration certificates (v0.1.8, decision 6 as amended): the bundles a release run's imported cone is
+# certified by. Planted: a forged bundle (bad signature), a foreign key, a key mismatch after a changed type, a
+# changed dependency (the key chain), an unsigned bundle in a release run, a bundle of an older run, a bundle
+# folder inside the checkout; a good signed bundle must pass. Keys are made per case in a temporary folder.
+[[gate]]
+id = "DECLCERT"
+script = "declcert_check.py"
+fixtures = "fixtures/declcert"
+arg = "--case"
+case_file = "case.toml"
+
+# Verdict reuse (v0.1.8 step 5.7): a verdict is reused only from a reuse receipt signed by the battery key, for
+# the full 64-hex key. Planted: a forged receipt, a swapped binary and a tampered export (key misses), a revoked
+# signer, the kernels' private export copy changed after hashing, a cold run, a forged audit result, a receipt
+# filed under another key with the same 96-bit prefix, a test-only change for the mutation stage; a legitimate
+# receipt must be reused. Older gate code is a key miss as well. Keys are made per case in a temporary folder.
+[[gate]]
+id = "REUSE"
+script = "reuse_check.py"
+fixtures = "fixtures/reuse"
+arg = "--case"
+case_file = "case.toml"

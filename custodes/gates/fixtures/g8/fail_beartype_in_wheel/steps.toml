@@ -1,0 +1,16 @@
+schema = "custodes.steps/1"
+
+[tool.beartype]
+pin = "0.22.9"
+
+[[step]]
+id = "beartype_certs"
+group = "Independent systems"
+title = "fixture"
+command = ["{python}", "tools/independent/beartype.py", "--result", "{result}"]
+needs = ["python", "beartype"]
+est_s = 1
+interpreter = "venv"
+
+[step.scope]
+paths = ["tests/*.py"]

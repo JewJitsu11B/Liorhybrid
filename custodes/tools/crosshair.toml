@@ -1,0 +1,213 @@
+# CrossHair configuration (unit U12), read by tools/crosshair_step.py.
+#
+# CrossHair runs ONLY in its own process (`crosshair check`, a subprocess of the venv Python). Importing its
+# tracer turns the GIL back on, so it is never imported into the runner, the gates or the tests.
+#
+# What CrossHair is: a symbolic SEARCH for counterexamples to PEP316 contracts. "No counterexample within the
+# budget" is evidence, not proof. CrossHair says "Confirmed over all paths" only when it exhausted every
+# path; with Fraction arithmetic (gcd loops) and lists it does not here, so these conditions come back
+# "Not confirmed" = not refuted within the budget. The step records that per condition. The proofs of these
+# facts are the Lean sources (Custodes/Inference/KanBounds.lean); this step checks that the Python
+# re-checkers obey the same laws, and every contract kind has a planted fault that the search must catch.
+#
+# Domain of every value: a non-negative exact number (Fraction or int) or INF = float("inf"). Finite floats
+# are outside the domain the scripts use and are excluded by precondition.
+# "Lawvere space": a square matrix of 1 to 3 points, zero diagonal, entries in the domain, triangle
+# inequality d[i][k] <= d[i][j] + d[j][k]. "Consistent data": v_a <= v_b + d(p_b, p_a) for every two
+# observations, i.e. some nonexpansive g extends the data.
+#
+# Where the contracts live (measured, see tools/crosshair_step.py docstring):
+#   * scalar helpers: PEP316 docstrings in the scripts themselves (file = script);
+#   * space-level facts: PEP316 contracts on the harness functions h_* in tools/crosshair_step.py, which call
+#     the real script functions with integer inputs plus INF masks. Put on the script functions directly
+#     (first attempt), with the value type Fraction | float | int, CrossHair did not find a known
+#     counterexample (L with d(p, x) for d(x, p)) in 60 s per condition: those contracts could not fail, so
+#     they were moved. Integer inputs lose nothing: every statement is invariant under multiplying all
+#     finite values by a common positive denominator.
+
+[analysis]
+kind = "PEP316"
+per_condition_timeout = 30     # CPU seconds of search per postcondition (CrossHair --per_condition_timeout); at 10 s
+                               # the L-direction fault was missed, at 30 s it is caught (measured)
+budget_s = 900                 # wall-clock limit for one `crosshair check` process; exceeding it fails the step
+jobs = 2                       # crosshair processes at once (one per script); each is single-threaded
+
+# Functions whose contracts are checked, with every postcondition in plain English. `file` holds the
+# contract, `script` is the script it exercises. The step refuses to pass if CrossHair's own --list_targets
+# does not report exactly these as "checked", or a docstring's number of `post:` lines differs from
+# `conditions`.
+
+[[function]]
+name = "check_kan_bounds.add"
+file = "python/check_kan_bounds.py"
+conditions = 4
+english = [
+  "add is commutative: add(a, b) == add(b, a)",
+  "add is an upper bound of both arguments: a <= add(a, b) and b <= add(a, b)",
+  "add is INF exactly when a or b is INF",
+  "when finite, add is exact: add(a, b) - b == a",
+]
+
+[[function]]
+name = "check_kan_bounds.sub"
+file = "python/check_kan_bounds.py"
+conditions = 4
+english = [
+  "truncated subtraction lies in [0, a]",
+  "it is large enough: a <= sub(a, b) + b",
+  "it is the least such value: either 0, or sub(a, b) + b == a exactly",
+  "it is 0 exactly when a <= b",
+]
+
+[[function]]
+name = "check_verdicts.add"
+file = "python/check_verdicts.py"
+conditions = 4
+english = [
+  "add is commutative: add(a, b) == add(b, a)",
+  "add is an upper bound of both arguments: a <= add(a, b) and b <= add(a, b)",
+  "add is INF exactly when a or b is INF",
+  "when finite, add is exact: add(a, b) - b == a",
+]
+
+[[function]]
+name = "check_verdicts.sub"
+file = "python/check_verdicts.py"
+conditions = 4
+english = [
+  "truncated subtraction lies in [0, a]",
+  "it is large enough: a <= sub(a, b) + b",
+  "it is the least such value: either 0, or sub(a, b) + b == a exactly",
+  "it is 0 exactly when a <= b",
+]
+
+[[function]]
+name = "check_verdicts.consistent"
+file = "python/check_verdicts.py"
+conditions = 1
+english = [
+  "on a Lawvere space, consistent(d, obs) is True exactly when violating_pair(d, obs) finds no violating pair",
+]
+
+[[function]]
+name = "crosshair_step.h_kan_band"
+file = "tools/crosshair_step.py"
+script = "python/check_kan_bounds.py"
+conditions = 1
+english = ["check_kan_bounds: on a Lawvere space with consistent data, L(x) <= U(x) at every x (the band is never empty)"]
+
+[[function]]
+name = "crosshair_step.h_kan_observed"
+file = "tools/crosshair_step.py"
+script = "python/check_kan_bounds.py"
+conditions = 1
+english = ["check_kan_bounds: on a Lawvere space with consistent data, L(x) == U(x) == the observed value at an observed x"]
+
+[[function]]
+name = "crosshair_step.h_kan_enclosure"
+file = "tools/crosshair_step.py"
+script = "python/check_kan_bounds.py"
+conditions = 1
+english = ["check_kan_bounds: enclosure, every admissible g has L(x) <= g(x) <= U(x) at every x"]
+
+[[function]]
+name = "crosshair_step.h_ver_band"
+file = "tools/crosshair_step.py"
+script = "python/check_verdicts.py"
+conditions = 1
+english = ["check_verdicts: on a Lawvere space with consistent data, L(x) <= U(x) at every x (the band is never empty)"]
+
+[[function]]
+name = "crosshair_step.h_ver_observed"
+file = "tools/crosshair_step.py"
+script = "python/check_verdicts.py"
+conditions = 1
+english = ["check_verdicts: on a Lawvere space with consistent data, L(x) == U(x) == every observation at an observed x"]
+
+[[function]]
+name = "crosshair_step.h_ver_enclosure"
+file = "tools/crosshair_step.py"
+script = "python/check_verdicts.py"
+conditions = 1
+english = ["check_verdicts: enclosure, every admissible g has L(x) <= g(x) <= U(x) at every x"]
+
+[[function]]
+name = "crosshair_step.h_ver_diagnose"
+file = "tools/crosshair_step.py"
+script = "python/check_verdicts.py"
+conditions = 4
+english = [
+  "diagnose says 'inconsistent' exactly when the data are inconsistent",
+  "'accept' only when tau < L(x): every admissible world has g(x) > tau",
+  "'reject' only when U(x) < tau: every admissible world has g(x) < tau",
+  "'ambiguous' only when L(x) <= tau <= U(x)",
+]
+
+# Planted faults, run by the step on a temporary copy of the script (the tree is never modified). Each must
+# come back with a concrete counterexample from one of `functions`, or the step fails: a check that cannot
+# fail is worse than none. Together they exercise every function above except the duplicated add/sub of
+# check_verdicts (identical text to check_kan_bounds, whose add and sub faults are caught).
+
+[[fault]]
+id = "crosshair_sub_off_by_one"
+file = "python/check_kan_bounds.py"
+functions = ["check_kan_bounds.sub"]
+old = "    return max(a - b, 0)\n"
+new = "    return max(a - b - 1, 0)\n"
+why = "off-by-one in truncated subtraction: sub(a, b) + b no longer reaches a"
+
+[[fault]]
+id = "crosshair_add_off_by_one"
+file = "python/check_kan_bounds.py"
+functions = ["check_kan_bounds.add"]
+old = "    return INF if INF in (a, b) else a + b\n"
+new = "    return INF if INF in (a, b) else a + b + 1\n"
+why = "off-by-one in addition: add(a, b) - b is no longer a"
+
+[[fault]]
+id = "crosshair_consistent_strict"
+file = "python/check_verdicts.py"
+functions = ["check_verdicts.consistent"]
+old = "    return all(va <= add(vb, d[pb][pa]) for pa, va in obs for pb, vb in obs)\n"
+new = "    return all(va < add(vb, d[pb][pa]) for pa, va in obs for pb, vb in obs)\n"
+why = "strict < where <= is meant: data with an equality are called inconsistent though no pair violates"
+
+[[fault]]
+id = "crosshair_kan_U_wrong_direction"
+file = "python/check_kan_bounds.py"
+functions = ["crosshair_step.h_kan_band", "crosshair_step.h_kan_observed"]
+old = "    return min(add(f[a], d[p][x]) for a, p in enumerate(pts))\n"
+new = "    return min(add(f[a], d[x][p]) for a, p in enumerate(pts))\n"
+why = "upper bound uses d(x, p) instead of d(p, x); on an asymmetric space U(x) falls below L(x)"
+
+[[fault]]
+id = "crosshair_kan_admissible_ignores_data"
+file = "python/check_kan_bounds.py"
+functions = ["crosshair_step.h_kan_enclosure"]
+old = "            and all(g[p] == f[a] for a, p in enumerate(pts)))\n"
+new = "            and all(g[p] >= 0 for p in pts))\n"
+why = "admissible no longer requires g to agree with the data, so an admissible g can leave the band [L, U]"
+
+[[fault]]
+id = "crosshair_ver_L_wrong_direction"
+file = "python/check_verdicts.py"
+functions = ["crosshair_step.h_ver_band", "crosshair_step.h_ver_observed"]
+old = "    return max(sub(v, d[x][p]) for p, v in obs)\n"
+new = "    return max(sub(v, d[p][x]) for p, v in obs)\n"
+why = "lower bound uses d(p, x) instead of d(x, p); on an asymmetric space L at an observed point exceeds the observation"
+
+[[fault]]
+id = "crosshair_ver_admissible_ignores_data"
+file = "python/check_verdicts.py"
+functions = ["crosshair_step.h_ver_enclosure"]
+old = "            and all(g[p] == v for p, v in obs))\n"
+new = "            and all(g[p] >= 0 for p, v in obs))\n"
+why = "admissible no longer requires g to agree with the data, so an admissible g can leave the band [L, U]"
+
+[[fault]]
+id = "crosshair_ver_diagnose_boundary"
+file = "python/check_verdicts.py"
+functions = ["crosshair_step.h_ver_diagnose"]
+old = "    return \"accept\" if tau < lo else"
+new = "    return \"accept\" if tau <= lo else"
+why = "boundary off-by-one: tau == L(x) is accepted, though a world with g(x) == tau exists"

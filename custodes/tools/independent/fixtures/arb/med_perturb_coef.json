@@ -1,0 +1,2 @@
+{"id": "arb_med_perturb_lp_coefficient", "tool": "mediation_exact", "kind": "perturb_coef", "dist": "P1", "m": 7, "delta": "1/100", "side": "lo",
+ "expect": "exact lo endpoint changes; the unperturbed certificate is refused for the perturbed LP"}

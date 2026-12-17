@@ -1,0 +1,96 @@
+"""Shared setup for the tests: beartype.claw over the project's own code, the `slow` marker, and a G6-style
+copy of python/.
+
+beartype.claw: before any project module is imported, the claw is turned on for custodes_cert, gates, tools
+and the python/ scripts (tools/beartype_step.py:activate), in this process and, through a generated
+sitecustomize.py prepended to PYTHONPATH, in every Python subprocess the suite starts. Every annotated
+function of a module imported by name is then checked at call time. Only during the test run: the shipped
+package never imports beartype (G8 checks that). CUSTODES_BEARTYPE_CLAW=0 turns it off (the planted fault of
+tests/test_beartype_claw.py and of the beartype step).
+
+Every python/check_*.py is run the way gates/g6_python.py runs it: with this interpreter, cwd = a
+copy of python/ (never the originals), env CUSTODES_TARGET_ROOT = the repo root.
+
+CUSTODES_PY_SRC (optional) points the suite at another python/ tree instead of <repo>/python. It
+exists so a planted fault can be run through the real tests on a scratch copy without touching the
+sources (see .work/partition/report_U1.md, item 5).
+"""
+from __future__ import annotations
+
+import atexit
+import importlib.util
+import os
+import shutil
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def _load_claw() -> ModuleType:
+    """tools/beartype_step.py by file path, under a name outside the claw's packages (so it is the harness,
+    not a covered module), before anything from the project is imported; one instance per process."""
+    name = "custodes_beartype_claw"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, REPO / "tools" / "beartype_step.py")
+    assert spec is not None and spec.loader is not None
+    mod = sys.modules[name] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_CLAW = _load_claw()
+# a module loaded by path is Any to the type checkers; these are the three functions' real signatures
+_activate: Callable[[Path], str] = getattr(_CLAW, "activate")
+_site_dir: Callable[[Path], Path] = getattr(_CLAW, "site_dir")
+_snapshot: Callable[[], None] = getattr(_CLAW, "snapshot")
+
+
+def _claw_on() -> str:
+    activate, site_dir = _activate, _site_dir
+    state = activate(REPO)
+    if state == "new":
+        site = site_dir(REPO)
+        atexit.register(shutil.rmtree, site, True)
+        old = os.environ.get("PYTHONPATH")
+        os.environ["PYTHONPATH"] = str(site) + (os.pathsep + old if old else "")
+    return state
+
+
+CLAW_STATE = _claw_on()   # "new", "already" (this module imported a second time as tests.conftest) or "off"
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item) -> None:
+    """Before fixtures are torn down (a test may drop a module it imported), note what the claw decorated:
+    the record the beartype step reads lists every decorated module of the run, not only those left at exit."""
+    if CLAW_STATE != "off":
+        _snapshot()
+
+PY_SRC = Path(os.environ.get("CUSTODES_PY_SRC", REPO / "python")).resolve()
+SLOW_SECONDS = 60.0
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line(
+        "markers", f"slow: a check script whose baseline run took over {SLOW_SECONDS:.0f} s (deselect with -m 'not slow')")
+
+
+@pytest.fixture(scope="session")
+def py_copy(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One copy of python/ per session, as G6 makes one copy per gate run."""
+    work = tmp_path_factory.mktemp("g6") / "py"
+    shutil.copytree(PY_SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
+    return work
+
+
+@pytest.fixture(autouse=True)
+def _private_timing_ledger(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test writes timings to its own ledger, never to ~/.cache/custodes/timings (tests that run the
+    runner would otherwise add their toy steps to the real series). A test may still set CUSTODES_TIMINGS."""
+    monkeypatch.setenv("CUSTODES_TIMINGS", str(tmp_path_factory.mktemp("timings") / "ledger.jsonl"))

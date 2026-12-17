@@ -1,0 +1,4 @@
+fail
+path B (leanchecker on .olean): --fresh, whole closure (manual audit)
+leanchecker (olean) rejects G3OleanRoot (rc 1, --fresh, whole closure)
+nanoda rejects

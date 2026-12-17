@@ -1,0 +1,413 @@
+# The one list of everything custodiet can run (docs/plans/ALL_GREEN_PLAN.md). The runner, the GUI, CI mode,
+# the Rust CLI and the self-tests read this file; nothing else may keep its own list.
+#
+# Schema custodes.steps/1, one [[step]] per runnable step:
+#   id          unique, lowercase
+#   group       "Proof checks" | "Re-checks" | "Independent systems" | "Code quality" | "Self-tests"
+#   title       short label for the GUI
+#   description plain English: what it checks and what a failure means
+#   command     argv; placeholders {python} (the 3.14t venv), {root} (the checkout), {target}, {result}
+#               ({result} is the path of the tool step result JSON, see the plan)
+#               {cert} is the path of one tool run certificate (custodes.toolcert/1), for G8
+#   needs       tool ids from [tool.*] that must be present, else the step is greyed out (SKIP, never PASS)
+#   est_s       rough wall time in seconds on this machine
+#   fixtures    optional directory of planted-fault cases (supervised by G0)
+#   scope       declared scope, copied into the step's scope certificate and checked by G8:
+#               paths and exclude (globs relative to the root), families, optional items
+#   interpreter "venv" (3.14t, GIL off) | "sage" | "cadabra" | "cargo" | "node" | "subprocess"
+#               ("subprocess": a separate process of the venv Python, required for CrossHair)
+#   strict      optional bool: honours the strict-types toggle (mypy, Pyright)
+#   run_first   optional bool: executed before every other selected step whatever the list order
+#   exclusive   optional bool: runs alone, after every other step (g8 still last)
+#   timeout_s   optional int: this step's own time limit in seconds (default: the run's timeout_s)
+#   builds      optional list of build outputs the step reads: "lean" (the Lean library, `lake build`) and
+#               "cli" (rust/target/release/custodiet). The runner builds them once before any step runs, so no
+#               step reads a build output while another rewrites it; a failed build runs no step.
+#               (G0 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
+#               this file's order, so keep gates in number order G0..G8
+# [tool.<id>]: pin (exact version), version_cmd (argv), setup (how to install); every tool step needs a pin,
+#               which G8 compares with the version recorded in the run certificate
+schema = "custodes.steps/1"
+
+[tool.lean]
+pin = "v4.35.0"
+version_cmd = ["lean", "--version"]
+setup = "bash tools/setup_env.sh"
+
+[tool.python]
+pin = "3.14t"
+version_cmd = ["{python}", "-VV"]
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "g0"
+group = "Proof checks"
+title = "G0: test the gates themselves"
+description = "Runs every gate on planted faults and requires each to be caught for the stated reason. If G0 fails, no other gate result can be trusted."
+command = ["{python}", "gates/g0_meta.py", "--gates", "gates/gates.toml"]
+needs = ["python", "lean"]
+est_s = 40
+fixtures = "gates/fixtures/g0"
+interpreter = "venv"
+run_first = true
+
+[[step]]
+id = "g1"
+group = "Proof checks"
+title = "G1: forbidden tokens"
+description = "No sorry, admit, native_decide or other escape hatches in the Lean sources."
+command = ["{python}", "gates/g1_tokens.py", "--target", "{target}"]
+needs = ["python"]
+est_s = 5
+fixtures = "gates/fixtures/g1"
+interpreter = "venv"
+
+[[step]]
+id = "g2"
+group = "Proof checks"
+title = "G2: axioms and unsafe code"
+description = "Every declaration uses only the three standard axioms; nothing partial, unsafe, extern or implemented_by."
+command = ["{python}", "gates/g2_axioms.py", "--target", "{target}"]
+needs = ["python", "lean"]
+est_s = 120
+fixtures = "gates/fixtures/g2"
+interpreter = "venv"
+builds = ["lean"]
+
+[[step]]
+id = "g3"
+group = "Proof checks"
+title = "G3: independent kernel replay"
+description = "Exports the proofs and replays them in independent kernels (nanoda, leanchecker), and replays the compiled .olean files with leanchecker, no exporter in between (default mode; a release run also needs a Library certificate for every imported declaration)."
+command = ["{python}", "gates/g3_replay.py", "--target", "{target}"]
+needs = ["python", "lean"]
+est_s = 2600
+timeout_s = 10800   # a cold release G3 beside the other steps took over 3600 s (17 Dec: unit 8 of 11 at the cutoff)
+fixtures = "gates/fixtures/g3"
+interpreter = "venv"
+builds = ["lean"]
+# a release run appends --release: imported cone must be certified (decision 6 as amended, 17 Dec 2026); never the manual closure replay
+release_arg = true
+
+[[step]]
+id = "g4"
+group = "Proof checks"
+title = "G4: every cited result exists"
+description = "Each \\lean{...} tag in the papers resolves to a registered, fingerprinted declaration."
+command = ["{python}", "gates/g4_registry.py", "--target", "{target}"]
+needs = ["python", "lean"]
+est_s = 60
+fixtures = "gates/fixtures/g4"
+interpreter = "venv"
+builds = ["lean"]
+
+[[step]]
+id = "g5"
+group = "Proof checks"
+title = "G5: certificates"
+description = "Every certificate validates, and corrupted copies are refused."
+command = ["{python}", "gates/g5_certs.py", "--target", "{target}"]
+needs = ["python"]
+est_s = 60
+fixtures = "gates/fixtures/g5"
+interpreter = "venv"
+builds = ["lean"]
+
+[[step]]
+id = "g6"
+group = "Re-checks"
+title = "G6: exact Python re-checks"
+description = "Runs every python/check_*.py in an isolated copy; each must report PASS=n FAIL=0."
+command = ["{python}", "gates/g6_python.py", "--target", "{target}"]
+needs = ["python"]
+est_s = 600
+fixtures = "gates/fixtures/g6"
+interpreter = "venv"
+
+[[step]]
+id = "g7"
+group = "Proof checks"
+title = "G7: pinned versions"
+description = "The toolchain and every Python dependency match their exact pins."
+command = ["{python}", "gates/g7_pins.py", "--target", "{target}"]
+needs = ["python"]
+est_s = 5
+fixtures = "gates/fixtures/g7"
+interpreter = "venv"
+
+[[step]]
+id = "g8"
+group = "Proof checks"
+title = "G8: tools used in scope"
+description = "Every tool run certificate shows the tool checked exactly its declared scope, stayed out of forbidden places, ran at its pinned version on the right interpreter, matches the current tree, and is sealed. Overridden violations are listed as WAIVED, never as PASS."
+command = ["{python}", "gates/g8_scope.py", "--cert", "{cert}"]
+needs = ["python"]
+est_s = 2
+fixtures = "gates/fixtures/g8"
+interpreter = "venv"
+
+[[step]]
+id = "selftest"
+group = "Self-tests"
+title = "Self-test"
+description = "Known-correct and corrupted certificates through every layer; reports anything that got through."
+command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
+needs = ["python"]   # tests the custodiet built from this checkout (the runner builds it first: builds)
+est_s = 120
+interpreter = "venv"
+builds = ["lean", "cli"]
+
+[[step]]
+id = "docstats"
+group = "Self-tests"
+title = "Document statistics"
+description = "After the self-test, brings the self-test numbers in README.md and docs/SELFTEST.md (and its PDF) up to date from the run's own results; refuses a stale results file and any count that shrank."
+command = ["{python}", "tools/doc_stats.py", "--fix"]
+needs = ["python"]
+est_s = 15
+interpreter = "venv"
+exclusive = true   # reads the results the self-test step writes, so it runs after the other steps
+
+[[step]]
+id = "selftest_advanced"
+group = "Self-tests"
+title = "Advanced self-test (paper)"
+description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer (24 threads)."
+command = ["{python}", "tools/selftest_advanced.py"]
+exclusive = true   # 24 threads of its own: run alone, after the other steps
+timeout_s = 10800   # measured alone: about 50 min of gates on custodes plus the rest; the run default is 3600
+needs = ["python", "lean"]
+est_s = 3000
+interpreter = "venv"
+builds = ["lean", "cli"]
+
+# ---- Wave 1 tools (docs/plans/ALL_GREEN_PLAN.md) ----
+
+[tool.pytest]
+pin = "9.2.0"
+version_cmd = ["{python}", "-m", "pytest", "--version"]
+setup = "bash tools/setup_env.sh"
+
+[tool.clippy]
+pin = "clippy 0.1.100 (20ddd01716 2026-11-25)"
+version_cmd = ["cargo", "clippy", "--version"]   # run from the checkout so rust-toolchain.toml applies
+setup = "bash tools/setup_env.sh"
+
+[tool.z3]
+pin = "5.5.0.0"
+version_cmd = ["{python}", "-c", "import importlib.metadata as m, sys, z3; print(m.version('z3-solver')); assert not sys._is_gil_enabled()"]
+setup = "bash tools/setup_env.sh"
+
+[tool.sage]
+pin = "10.10"
+version_cmd = ["bash", "{root}/tools/sage/sage.sh", "--version"]
+setup = "bash tools/sage/install.sh"
+
+[[step]]
+id = "pytest_scripts"
+group = "Re-checks"
+title = "pytest: every re-check script, run and imported"
+description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail."
+command = ["{python}", "-m", "pytest", "tests/", "-q"]
+needs = ["python", "pytest"]
+est_s = 25
+interpreter = "venv"
+scope = { paths = ["python/check_*.py", "tests/*.py", "tests/baseline_counts.json"] }
+
+[[step]]
+id = "clippy"
+group = "Code quality"
+title = "Clippy: Rust lints"
+description = "Runs Clippy with every default lint as an error on the Rust crates, with the pinned toolchain, and first proves it can fail on a planted lint. A failure means a lint finding, a Rust file that was not compiled, or a missed planted fault."
+command = ["bash", "rust/fixtures/clippy_step.sh", "--result", "{result}"]
+needs = ["clippy"]
+est_s = 15
+interpreter = "cargo"
+scope = { paths = ["rust/custodes-*/src/**/*.rs", "rust/custodes-*/tests/**/*.rs"], families = ["clippy::default"], items = ["custodes-cert", "custodes-check", "custodes-cli", "custodes-core"], exclude = ["rust/fixtures/**", "rust/target/**"] }
+
+[[step]]
+id = "z3"
+group = "Independent systems"
+title = "Z3: decide unique_solve, posdef, Farkas, linear-programming and finite-game claims"
+description = "Z3 decides each claim from scratch over exact rationals, never reading the witness: unique solutions, positive definiteness (with a Sylvester cross-check), and the infeasibility of the marginal systems in Marginal.lean and check_marginal.py. Linear programs: the optimal value, infeasibility, and unboundedness stated with its quantifiers. Finite games: pure equilibria and their absence (profiles as Boolean choices), mixed and epsilon equilibria against every real mixed deviation, strict dominance by a mixture, and Pareto efficiency. Out-of-scope families are refused. A failure means a certificate claims something false, or a planted fault was missed."
+command = ["{python}", "tools/independent/z3_certs.py", "--result", "{result}"]
+needs = ["python", "z3"]
+est_s = 2
+interpreter = "venv"
+scope = { paths = ["python/examples/unique_solve.json", "python/examples/posdef.json", "python/examples/posdef_qi.json", "python/custodes_cert/selftest_certs/unique_solve.json", "python/custodes_cert/selftest_certs/posdef.json", "python/custodes_cert/selftest_certs/posdef_qi.json", "python/custodes_cert/selftest_certs/lp_optimal.json", "python/custodes_cert/selftest_certs/lp_infeasible.json", "python/custodes_cert/selftest_certs/lp_unbounded.json", "targets/custodes.toml", "lean/Custodes/Algebra/Marginal.lean", "python/check_marginal.py", "python/corpus/lp/*.json", "python/corpus/games/*.json", "python/custodes_cert/selftest_certs/game_pure_nash.json", "python/custodes_cert/selftest_certs/game_no_pure_nash.json", "python/custodes_cert/selftest_certs/game_mixed_nash.json", "python/custodes_cert/selftest_certs/game_eps_nash.json", "python/custodes_cert/selftest_certs/game_dominated.json", "python/custodes_cert/selftest_certs/game_undominated.json", "python/custodes_cert/selftest_certs/game_pareto_efficient.json", "python/custodes_cert/selftest_certs/game_pareto_dominated.json", "python/custodes_cert/selftest_certs/game_correlated.json", "python/custodes_cert/selftest_certs/game_not_correlated.json", "python/custodes_cert/selftest_certs/game_zero_sum_value.json", "python/custodes_cert/selftest_certs/game_interval_accept.json", "python/custodes_cert/selftest_certs/game_interval_reject.json", "python/custodes_cert/selftest_certs/game_interval_abstain.json"], families = ["unique_solve", "posdef", "farkas", "lp", "games"], items = ["lean/Custodes/Algebra/Marginal.lean:path_global", "lean/Custodes/Algebra/Marginal.lean:pr_farkas", "lean/Custodes/Algebra/Marginal.lean:tri_farkas"], exclude = [] }
+
+[[step]]
+id = "sage_homology"
+group = "Independent systems"
+title = "SageMath: homology of RP2, CP2, HP2"
+description = "SageMath recomputes the integer homology and cohomology of the Smith Delta-complex RP2, the 6-vertex RP2, CP2 and HP2 from the facet lists and matrices in the repo, and compares with every group the repo claims. A failure means a complex does not have the homology the papers and proofs say it has."
+command = ["{python}", "tools/independent/sage_homology.py", "--result", "{result}"]
+needs = ["python", "sage"]
+est_s = 25
+interpreter = "sage"
+scope = { paths = ["python/check_smith.py", "lean/Custodes/Matrix/Smith.lean", "lean/Custodes/Matrix/RP2Simplicial.lean", "python/check_rp2_simplicial.py", "lean/Custodes/Topology/CP2/*.lean", "python/data/hp2_cert.json", "python/check_projplanes.py", "docs/explainer/gluing_obstructions.tex"], families = ["smith_rp2_delta", "rp2_simplicial", "cp2", "hp2"] }
+
+[tool.arb]
+pin = "0.9.0"
+version_cmd = ["{python}", "-c", "import sys, flint; print(flint.__version__); assert not sys._is_gil_enabled()"]
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "arb_mediation_exact"
+group = "Independent systems"
+title = "Exact sharp NIE interval with dual certificates"
+description = "Recomputes the sharp mediation interval of check_mediation_example.py in exact rationals with its own simplex and proves each endpoint optimal by a primal/dual certificate checked in exact arithmetic. A failure means the reported interval [1.175, 3.350] is not the exact optimum, or a planted fault was missed."
+command = ["{python}", "tools/independent/mediation_exact.py", "--result", "{result}"]
+needs = ["python", "arb"]
+est_s = 2
+interpreter = "venv"
+scope = { paths = ["python/check_mediation_example.py"], families = ["exact_lp_dual_certificate"], exclude = [] }
+
+[[step]]
+id = "arb_enclosures"
+group = "Independent systems"
+title = "Arb: rigorous enclosures of every float result"
+description = "Runs check_marginal.py and check_mediation_example.py, records every floating-point LP result and printed decimal, encloses each with Arb ball arithmetic or an exact certificate, and requires every conclusion the scripts draw to hold on the whole enclosure. A failure means a float result or a conclusion drawn from it is not backed by exact arithmetic, or a planted fault was missed."
+command = ["{python}", "tools/independent/arb_enclosures.py", "--result", "{result}"]
+needs = ["python", "arb"]
+est_s = 5
+interpreter = "venv"
+scope = { paths = ["python/check_marginal.py", "python/check_mediation_example.py"], families = ["highs_objective", "float_conversion", "printed_decimal", "highs_feasibility_verdict", "farkas_phase1_objective"], exclude = [] }
+
+# ---- Wave 2: type checking (strict by default; the runner's toggle selects default mode) ----
+
+[tool.mypy]
+pin = "2.4.1"
+version_cmd = ["{python}", "-m", "mypy", "--version"]
+setup = "bash tools/setup_env.sh"
+
+[tool.pyright]
+pin = "1.1.414"
+version_cmd = ["{python}", "-m", "pyright", "--version"]
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "mypy"
+group = "Code quality"
+title = "mypy: static types (strict)"
+description = "Checks the types of every Python file in python/, gates/, tools/ and tests/ in strict mode. A failure means a function is unannotated or a value is used as the wrong type."
+command = ["{python}", "tools/typecheck_step.py", "mypy", "--result", "{result}"]
+needs = ["python", "mypy"]
+est_s = 60
+interpreter = "venv"
+strict = true
+scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py", "run_gates.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
+
+[[step]]
+id = "pyright"
+group = "Code quality"
+title = "Pyright: static types (strict, independent checker)"
+description = "A second, independent type checker over the same files, in strict mode. A failure means a type error or an unknown type mypy may have accepted."
+command = ["{python}", "tools/typecheck_step.py", "pyright", "--result", "{result}"]
+needs = ["python", "pyright"]
+est_s = 90
+interpreter = "node"
+strict = true
+scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py", "run_gates.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
+
+
+[tool.cadabra]
+pin = "2.4.5.4-0ubuntu1"
+version_cmd = ["dpkg-query", "-W", "-f=${Version}", "cadabra2"]
+setup = "sudo apt-get install -y cadabra2 libgmpxx4ldbl && bash tools/setup_env.sh"
+
+[[step]]
+id = "cadabra_tensors"
+group = "Independent systems"
+title = "Cadabra: tensor identities of the algebra files"
+description = "Cadabra re-derives, in index notation and in components, the tensor identities stated in the Lean algebra files (Killing forms of gl(2), gl(3), su(2), su(3); Kronecker products and partial traces; Pauli and quaternion products; the Cl(3) Clifford relation and pseudoscalar; Pauli completeness, det herm, det carrier; the spinor-to-Lorentz map and the three Lorentz certificates), reading the matrices and values from the Lean text, and must catch five planted faults. A failure means an identity does not hold as stated, a statement moved or changed, or a planted fault was missed."
+command = ["{python}", "tools/independent/cadabra_tensors.py", "--result", "{result}"]
+needs = ["python", "cadabra"]
+est_s = 3
+interpreter = "cadabra"
+scope = { paths = ["lean/Custodes/Algebra/Cl3.lean", "lean/Custodes/Algebra/Killing.lean", "lean/Custodes/Algebra/Kronecker.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "tools/independent/cadabra/cadabra_worker.py", "tools/independent/cadabra/run.sh"], families = ["tensor_identities"], items = ["cl3_clifford_relation", "cl3_pseudoscalar_sq", "congr_herm", "det_carrier", "det_herm", "gm_killing", "gm_trace_pairs", "killing_closed_gl2", "killing_closed_gl3", "kron_closure", "kron_mulvec_vecJ", "kron_ptrace1", "kron_ptrace1_vecJ", "kron_ptrace2", "kron_ptrace2_vecJ", "lorentz_boost_cert", "lorentz_boost_wrong", "lorentz_rotY_cert", "lorentz_rotZ_cert", "pauli_expand", "pauli_killing", "pauli_product", "quat_product"] }
+
+
+# ---- Wave 3: CrossHair (unit U12) ----
+
+[tool.crosshair]
+pin = "0.0.118"
+version_cmd = ["{python}", "-c", "import importlib.metadata as m; print(m.version('crosshair-tool'))"]   # metadata only: importing crosshair turns the GIL on
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "crosshair"
+group = "Code quality"
+title = "CrossHair: symbolic search for contract counterexamples"
+description = "CrossHair searches symbolically for inputs that break the contracts on the exact helpers of check_kan_bounds.py and check_verdicts.py: truncated subtraction and addition on [0, inf], the consistency test, and through an integer harness the Kan band L <= U, L = U = data at observed points, the enclosure of every admissible extension, and the four verdicts of diagnose. It runs in its own process (its tracer turns the GIL on). Search, not proof: no counterexample within the budget is evidence. Eight planted faults must each yield a concrete counterexample. A failure means a counterexample was found, a condition was not searched, or a planted fault was missed."
+command = ["{python}", "tools/crosshair_step.py", "--result", "{result}"]
+needs = ["python", "crosshair"]
+est_s = 700
+interpreter = "subprocess"
+scope = { paths = ["python/check_kan_bounds.py", "python/check_verdicts.py", "tools/crosshair_step.py"], families = ["contracts"], items = ["check_kan_bounds.add", "check_kan_bounds.sub", "check_verdicts.add", "check_verdicts.consistent", "check_verdicts.sub", "crosshair_step.h_kan_band", "crosshair_step.h_kan_enclosure", "crosshair_step.h_kan_observed", "crosshair_step.h_ver_band", "crosshair_step.h_ver_diagnose", "crosshair_step.h_ver_enclosure", "crosshair_step.h_ver_observed"], exclude = [] }
+
+# ---- Wave 3: Beartype (unit U11) ----
+
+[tool.beartype]
+pin = "0.23.1"
+version_cmd = ["{python}", "-c", "import importlib.metadata as m, sys, beartype; print(m.version('beartype')); assert not sys._is_gil_enabled()"]
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "beartype"
+group = "Code quality"
+title = "Beartype: runtime type checks over the test suite"
+description = "Runs the whole pytest suite with beartype.claw on over the project's own code (custodes_cert, gates, tools, the python/ scripts), in the test process and in every Python subprocess it starts, so every annotated function of a module imported by name checks its arguments, return values and annotated variables at run time. Never part of the shipped package. Then turns the claw off and requires tests/test_beartype_claw.py to fail. A failure means a value did not match its annotation at run time, a function could not be checked, a test failed, or the planted fault was missed."
+command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
+needs = ["python", "pytest", "beartype"]
+est_s = 45
+interpreter = "venv"
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/declcert.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/membudget.py", "python/custodes_cert/overrides.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/sandbox.py", "tools/selftest_advanced.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
+
+# ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
+
+[tool.mutmut]
+pin = "3.10.0"
+version_cmd = ["{python}", "-m", "mutmut", "--version"]
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "mutmut"
+group = "Code quality"
+title = "Mutmut: mutation testing of the certificate tooling"
+description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g8_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
+command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*"]
+needs = ["python", "pytest", "mutmut"]
+est_s = 320
+interpreter = "venv"
+scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+
+# ---- v0.1.8 step 6.3: the proof build in the sandbox (mechanism 2, tools/sandbox.py) ----
+
+[[step]]
+id = "sandboxbuild"
+group = "Proof checks"
+title = "Proof build in the sandbox"
+description = "Builds the Lean library and custodes-policy inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
+command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy"]
+needs = ["python", "lean"]
+est_s = 400
+interpreter = "venv"
+
+# ---- v0.1.8 step 7: the attack catalogue (docs/plans/V0.1.8_PLAN.md, "Attack catalogue") ----
+# Cold: every entry executes its check on its planted case in every run; no verdict is ever reused. (The
+# runner has no reuse yet; when speed item 3 lands, this step must be excluded from it, like G0 and release
+# runs.) Exclusive because its entries replay G3 and G4 fixtures.
+
+[[step]]
+id = "attacks"
+group = "Self-tests"
+title = "Attack catalogue: every known attack refused for its named reason"
+description = "Runs every implemented entry of the attack catalogue (gates/fixtures/attacks) on its existing planted case, cold, and requires each to be refused with the catalogue's refusal string in the output. Entries not yet implemented are listed as PENDING with the step they wait for and never count as refused. A failure means an attack got through, was refused for another reason, a check crashed, or docs/ATTACKS.md is stale."
+command = ["{python}", "gates/attacks.py"]
+needs = ["python", "lean"]
+est_s = 300
+fixtures = "gates/fixtures/attacks_g0"
+interpreter = "venv"
+builds = ["lean"]
+exclusive = true

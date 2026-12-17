@@ -1,0 +1,9 @@
+id = "A18"
+title = "a required gate missing from the report (not selected)"
+mechanism = "4"
+reason = "REFUSE g3 absent"   # the catalogue's refusal string, verbatim (the compiled policy's output)
+
+[check]
+script = "gates/policy_check.py"
+arg = "--report"
+case = "../../policy/fail_missing_g3/report.json"   # an existing planted case, reused, not copied

@@ -1,0 +1,3 @@
+fail
+bogus is an `axiom` declaration
+uses_bogus depends on non-standard axioms

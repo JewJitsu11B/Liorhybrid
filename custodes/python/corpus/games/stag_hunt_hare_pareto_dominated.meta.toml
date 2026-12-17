@@ -1,0 +1,9 @@
+# provenance for stag_hunt_hare_pareto_dominated.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_dominated"
+source = "after B. Skyrms, The Stag Hunt and the Evolution of Social Structure, Cambridge, 2004 (payoffs illustrative)"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "the safe equilibrium (hare, hare) is Pareto-dominated by (stag, stag)"
+scope = "pure outcomes only"
+expected = "ACCEPT"
+expected_value = "[0, 0]"

@@ -1,0 +1,22 @@
+{
+ "schema": "custodes.runreport/1",
+ "run_id": "run-fail_receipt_foreign_key",
+ "exit_code": 0,
+ "steps": [
+  {
+   "step": "g0",
+   "status": "PASS",
+   "exit_code": 0
+  },
+  {
+   "step": "g3",
+   "status": "PASS",
+   "exit_code": 0
+  },
+  {
+   "step": "g8",
+   "status": "PASS",
+   "exit_code": 0
+  }
+ ]
+}

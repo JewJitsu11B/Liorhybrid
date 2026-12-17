@@ -1,0 +1,3 @@
+# A test-only change deleting an assertion must change the mutation stage key.
+[case]
+scenario = "mutmut_test_changed"

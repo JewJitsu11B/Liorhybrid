@@ -1,0 +1,3 @@
+# A signed receipt for another key sharing the first 96 bits, filed under the looked-up key.
+[case]
+scenario = "truncated_key"

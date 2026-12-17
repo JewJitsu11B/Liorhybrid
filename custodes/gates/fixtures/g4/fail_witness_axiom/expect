@@ -1,0 +1,2 @@
+fail
+witness my_add_pos_sat depends on disallowed axioms: my_add_pos_sat

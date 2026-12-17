@@ -1,0 +1,2 @@
+fail
+stale_hash src/solve.py: sha256 in the certificate does not match the current tree (stale certificate)
