@@ -3,7 +3,9 @@ name = "custodes"
 root = ".."
 # gates/fixtures holds planted violations (tested by G0); .work holds generated files (G5 checks them)
 # physcheck is its own Lake project (depends on Physlib); gated by targets/physcheck.toml
-scan_exclude = [".lake", ".git", ".work", "fixtures", "physcheck"]
+# challenges holds the statement owner's challenge files (statements proved by `sorry`, by design), checked by
+# G4 against their lock, not by G1/G2 (v0.1.8 step 6.5)
+scan_exclude = [".lake", ".git", ".work", "fixtures", "physcheck", "challenges"]
 # Gates that apply to this target; others are reported SKIP (never PASS).
 gates = ["G1", "G2", "G3", "G4", "G5", "G6", "G7"]
 

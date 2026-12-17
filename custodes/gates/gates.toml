@@ -59,3 +59,14 @@ script = "policy_check.py"
 fixtures = "fixtures/policy"
 arg = "--report"
 case_file = "report.json"
+
+# The sandbox the producer and the proof build run in (v0.1.8 mechanism 2, step 6): tools/sandbox.py on planted
+# producers over a throwaway checkout. A producer that edits a gate script (A09: refused by the read-only bind,
+# and through a leftover hard link caught by the tree hash) or opens a connection (A10, also one it hides) must
+# be refused; a producer that writes only build output and scratch files must pass.
+[[gate]]
+id = "SANDBOX"
+script = "sandbox_check.py"
+fixtures = "fixtures/sandbox"
+arg = "--case"
+case_file = "case.toml"

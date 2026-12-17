@@ -30,6 +30,12 @@ the lock itself: only the statement owner replaces the lock and signs it. Once t
 keys/allowed_signers (v0.1.8 step 4), challenges.lock.sig must verify over the lock's bytes in namespace
 custodes.challenge-lock/1 by a key allowed that namespace (the owner's, never the battery key):
 `python -m custodes_cert.sign sign --kind challenge-lock --key OWNER_KEY challenges.lock`.
+
+Registry derived from the lock (v0.1.8 step 6.4, attack A21). With `[challenges]`, every cited declaration must
+be a challenge of the lock and its registry entry must record the lock's digest for it (`challenge_digest`);
+otherwise "registry differs from signed challenge lock". `--seed` then writes `<registry>.proposed` only,
+taking each `challenge_digest` from the lock, so a re-seed in the same commit as a weakened statement changes
+nothing G4 accepts. Targets without `[challenges]` keep the old `--seed` (rewrites the registry).
 """
 from __future__ import annotations
 
@@ -361,6 +367,52 @@ def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: b
              f"{len(files)} challenge file(s))")
 
 
+# ---------------------------------------------------------------- the registry, derived from the lock (A21)
+#
+# With [challenges], the registry is derived from the challenge lock: every cited declaration must be a challenge
+# the lock states, and its registry entry records the lock's digest for it (`challenge_digest`). `--seed` then
+# only proposes (writes `<registry>.proposed`, taking `challenge_digest` from the lock, never from the solution),
+# so re-seeding cannot change what G4 accepts: a registry re-derived from a weakened solution differs from the
+# lock, and a registry that copies the lock still meets the comparator, which holds the solution to the lock.
+
+REGISTRY_VS_LOCK = "registry differs from signed challenge lock"
+
+
+def locked_challenges(t: Target, ccfg: Table) -> dict[str, Table] | None:
+    """The lock's challenges by name, or None when there is no lock or its signature is not accepted (in both
+    cases check_challenges has already reported a finding). The signature is verified again here rather than
+    passed out of check_challenges, so that its lock-signature block stays as step 4 wrote it."""
+    lock_path = t.rel_to_cfg(ccfg["dir"]) / ccfg.get("lock", "challenges.lock")
+    if not lock_path.is_file():
+        return None
+    if sign.enabled(t.root) and not sign.verify(lock_path, t.root, "challenge-lock").ok:
+        return None
+    lock = toml_loads(lock_path.read_text(encoding="utf-8"))
+    return {str(e["name"]): e for e in lock.get("challenge", [])}
+
+
+def lock_digest_for(locked: dict[str, Table], decl: str) -> str | None:
+    e = locked.get(decl)
+    return None if e is None else str(e["digest"])
+
+
+def check_registry_against_lock(rep: Report, current: dict[str, dict[str, str]], reg: dict[str, Table],
+                                locked: dict[str, Table]) -> None:
+    for tag, cur in sorted(current.items()):
+        want = lock_digest_for(locked, cur["decl"])
+        if want is None:
+            rep.fail(f"{REGISTRY_VS_LOCK}: \\lean{{{tag}}} cites {cur['decl']}, which the lock does not state; "
+                     "add a challenge for it and have the statement owner sign the new lock")
+            continue
+        old = reg.get(tag)
+        if old is None:
+            continue                                   # reported as "cited but not in registry"
+        got = old.get("challenge_digest")
+        if got != want:
+            rep.fail(f"{REGISTRY_VS_LOCK}: \\lean{{{tag}}} ({cur['decl']}): the registry records "
+                     f"{got or 'no challenge digest'}, the lock {want}")
+
+
 def fingerprint(m: Table) -> dict[str, str]:
     return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"], "deps_hash": m["deps_hash"],
             "pp_sha256": hashlib.sha256(m["pp"].encode()).hexdigest(), "statement": m["pp"]}
@@ -376,6 +428,8 @@ def write_registry(path: Path, entries: dict[str, dict[str, str]]) -> None:
         e = entries[tag]
         lines += ["[[entry]]", f"tag = {toml_str(tag)}"]
         lines += [f"{k} = {toml_str(e[k])}" for k in ("decl", "module", "expr_hash", "deps_hash", "pp_sha256", "statement")]
+        if "challenge_digest" in e:
+            lines.append(f"challenge_digest = {toml_str(e['challenge_digest'])}")
         lines.append("")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -408,8 +462,10 @@ def gate() -> int:
     reg_path = t.rel_to_cfg(pcfg["registry"])
     ctx = lean_ctx(t) if tags or ccfg else None
     results = resolve(ctx, list(tags)) if ctx is not None and tags else []
+    locked: dict[str, Table] | None = None
     if ctx is not None and ccfg:
         check_challenges(t, ctx, ccfg, rep, propose=False)
+        locked = locked_challenges(t, ccfg)
     by_tag: dict[str, list[Table]] = {}
     for res in results:
         by_tag.setdefault(res["tag"], []).append(res)
@@ -427,8 +483,23 @@ def gate() -> int:
         current[tag] = fingerprint(m)
 
     if a.seed:
-        write_registry(reg_path, current)
-        rep.note(f"seeded {reg_path.name} with {len(current)} entries")
+        if not ccfg:
+            write_registry(reg_path, current)
+            rep.note(f"seeded {reg_path.name} with {len(current)} entries")
+            return rep.finish()
+        # derived from the lock: propose only, and take each challenge digest from the lock
+        if locked is not None:
+            for tag, cur in sorted(current.items()):
+                want = lock_digest_for(locked, cur["decl"])
+                if want is None:
+                    rep.fail(f"\\lean{{{tag}}} cites {cur['decl']}, which the challenge lock does not state; the "
+                             "registry is derived from the lock, so add a challenge for it")
+                else:
+                    cur["challenge_digest"] = want
+        out = reg_path.with_name(reg_path.name + ".proposed")
+        write_registry(out, current)
+        rep.note(f"proposed {out.name} with {len(current)} entries; {reg_path.name} is unchanged (the registry is "
+                 "derived from the challenge lock; review the proposal and replace the registry with it)")
         return rep.finish()
 
     if not reg_path.exists():
@@ -451,6 +522,8 @@ def gate() -> int:
                      f"        registry: {old['statement']}\n        now:      {cur['statement']}")
     for tag in sorted(set(reg) - set(tags)):
         rep.fail(f"registry entry {tag!r} is no longer cited by any paper (stale)")
+    if locked is not None:
+        check_registry_against_lock(rep, current, reg, locked)
     rep.note(f"{len(tags)} distinct tags in {len(papers)} papers; {len(reg)} registry entries")
     return rep.finish()
 
