@@ -380,3 +380,15 @@ needs = ["python", "pytest", "mutmut"]
 est_s = 320
 interpreter = "venv"
 scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+
+# ---- v0.1.8 step 6.3: the proof build in the sandbox (mechanism 2, tools/sandbox.py) ----
+
+[[step]]
+id = "sandboxbuild"
+group = "Proof checks"
+title = "Proof build in the sandbox"
+description = "Builds the Lean library and custodes-policy inside the bubblewrap sandbox (no network; the checkout read-only except lean/.lake; secrets of the home folder hidden; 40G memory cap), then compares the tree hash of everything outside lean/.lake with the hash taken before. A failure means the build failed, wrote outside lean/.lake (sandbox escape), or tried to reach the network. The runner's own build hook (builds) is not sandboxed yet; producers run as tools/sandbox.sh --profile producer -- COMMAND."
+command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy"]
+needs = ["python", "lean"]
+est_s = 400
+interpreter = "venv"

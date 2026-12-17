@@ -22,7 +22,9 @@ may declare `[challenges] dir = "..."`: Lean files holding the statements only (
 `sorry`, plus the definitions they mention), written by the statement owner, and a lock file
 (`challenges.lock` in that folder) recording the sha256 of each challenge file and, per challenge
 theorem, a sha256 digest of its exact statement and of every definition it reaches (challenge_body.lean
-serializes them structurally). G4 elaborates the challenge files alone, in their own Lean process, and
+serializes them structurally). G4 builds the challenge files alone as their own library (v0.1.8 step 6: file
+`X.lean` is module `Challenge.X`, compiled with only its own imports, as the library module it mirrors is;
+the lock records each file's module), and
 checks they still match the lock; then, in the solution (the target's build), every challenge name
 must be a constant with the identical statement over identical definitions, whose axioms are within
 {propext, Classical.choice, Quot.sound}. `--propose-lock` writes `challenges.lock.proposed` and never
@@ -30,6 +32,12 @@ the lock itself: only the statement owner replaces the lock and signs it. Once t
 keys/allowed_signers (v0.1.8 step 4), challenges.lock.sig must verify over the lock's bytes in namespace
 custodes.challenge-lock/1 by a key allowed that namespace (the owner's, never the battery key):
 `python -m custodes_cert.sign sign --kind challenge-lock --key OWNER_KEY challenges.lock`.
+
+Registry derived from the lock (v0.1.8 step 6.4, attack A21). With `[challenges]`, every cited declaration must
+be a challenge of the lock and its registry entry must record the lock's digest for it (`challenge_digest`);
+otherwise "registry differs from signed challenge lock". `--seed` then writes `<registry>.proposed` only,
+taking each `challenge_digest` from the lock, so a re-seed in the same commit as a weakened statement changes
+nothing G4 accepts. Targets without `[challenges]` keep the old `--seed` (rewrites the registry).
 """
 from __future__ import annotations
 
@@ -38,14 +46,17 @@ import hashlib
 import os
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Table, Target,  # noqa: E402
-                          glob_files, load_target, main_wrapper, run, toml_loads)
+                          glob_files, lean_env, load_target, main_wrapper, run, toml_loads)
 
 sys.path.insert(0, str(CUSTODES / "python"))
 from custodes_cert import sign  # noqa: E402
@@ -224,7 +235,10 @@ def challenge_names(files: list[Path]) -> list[str]:
     return out
 
 
-def run_challenge_body(cwd: Path, head: str, names: list[str], roots: list[str], main: bool) -> dict[str, Table]:
+def run_challenge_body(cwd: Path, head: str, names: list[str], roots: list[str], main: bool,
+                       lean_path: str | None = None) -> dict[str, Table]:
+    """Run the comparator after `head`. With `lean_path` (a built challenge library on it) Lean runs directly
+    with that LEAN_PATH; otherwise inside `lake env` of `cwd`."""
     body = (GATES / "challenge_body.lean").read_text(encoding="utf-8")
     src = (head + "\n" + body.replace("{{NAMES}}", "[" + ", ".join(f"`{n}" for n in names) + "]")
            .replace("{{ROOTS}}", "[" + ", ".join(f"`{r}" for r in roots) + "]")
@@ -232,7 +246,8 @@ def run_challenge_body(cwd: Path, head: str, names: list[str], roots: list[str],
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "CustodesChallenge.lean"
         f.write_text(src, encoding="utf-8")
-        r = run(["lake", "env", "lean", str(f)], cwd, 3600)
+        r = run(["lake", "env", "lean", str(f)], cwd, 3600) if lean_path is None else \
+            run_lean(["lean", str(f)], cwd, lean_path, 3600)
     out = r.stdout + r.stderr
     if r.returncode != 0 or "CUSTODES_CHAL_END" not in out:
         raise GateError("challenge comparator did not complete:\n" + out[-2000:])
@@ -249,24 +264,104 @@ def digest(x: Table) -> tuple[str, str, dict[str, str]]:
     return whole, stmt, defs
 
 
-def challenge_env(c: LeanCtx, files: list[Path], root: Path) -> str:
-    """The challenge files as one Lean source: their imports first, then their bodies. A challenge may
-    not import the target's own libraries (it would then take its definitions from the solution)."""
-    imports: list[str] = []
-    bodies: list[str] = []
-    for f in files:
-        lines = f.read_text(encoding="utf-8").splitlines()
-        for i, line in enumerate(lines):
+# The challenge library (v0.1.8 step 6, Sam's decision "a", 2026-12-17). The challenge folder of a target is built
+# as its own Lean library, one module per file: `<dir>/X.lean` is module `Challenge.X`, compiled with only its
+# own imports (Mathlib modules, and `Challenge.Y` for another challenge file), exactly as the library module it
+# mirrors is compiled with only its imports. One concatenated file instead would let Lean reuse a matcher or an
+# abstracted proof made earlier in the same file (`step.match_1` where the library makes `stepQ.match_1`) and
+# would hoist every module's imports over every other (a different instance found), so the comparator, which
+# compares names exactly, would see differences that are not in the statements.
+CHALLENGE_ROOT = "Challenge"
+_MODULE_STEM = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def run_lean(cmd: list[str], cwd: Path, lean_path: str, timeout: int) -> subprocess.CompletedProcess[str]:
+    env = lean_env()
+    env["LEAN_PATH"] = lean_path
+    try:
+        return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env,
+                              stdin=subprocess.DEVNULL, check=False)
+    except subprocess.TimeoutExpired as e:
+        raise GateError(f"timeout after {timeout}s: {' '.join(cmd)}") from e
+
+
+def lake_lean_path(cwd: Path) -> str:
+    """The LEAN_PATH `lake env` gives in the target's Lean project (Mathlib and the other dependencies)."""
+    r = run(["lake", "env", "printenv", "LEAN_PATH"], cwd, 600)
+    if r.returncode != 0 or not r.stdout.strip():
+        raise GateError("could not read LEAN_PATH from lake env:\n" + (r.stdout + r.stderr)[-1000:])
+    return r.stdout.strip()
+
+
+def challenge_module(f: Path) -> str:
+    if not _MODULE_STEM.match(f.stem):
+        raise GateError(f"challenge file {f.name}: its name must be a Lean identifier (it is module "
+                        f"{CHALLENGE_ROOT}.<name>)")
+    return f"{CHALLENGE_ROOT}.{f.stem}"
+
+
+def challenge_imports(c: LeanCtx, files: list[Path], root: Path) -> dict[str, tuple[Path, list[str]]]:
+    """module -> (file, the challenge modules it imports). A challenge may not import the target's own
+    libraries (it would then take its definitions from the solution); a `Challenge.X` import must be a file
+    of the folder."""
+    mods = {challenge_module(f): f for f in files}
+    out: dict[str, tuple[Path, list[str]]] = {}
+    for mod, f in mods.items():
+        deps: list[str] = []
+        for line in f.read_text(encoding="utf-8").splitlines():
             m = _IMPORT.match(line)
             if m:
-                for mod in m.group(1).split():
-                    if any(mod == lib or mod.startswith(lib + ".") for lib in c.own_libs):
-                        raise GateError(f"challenge {os.path.relpath(f, root)} imports {mod}, a module of the "
+                for imp in m.group(1).split():
+                    if any(imp == lib or imp.startswith(lib + ".") for lib in c.own_libs):
+                        raise GateError(f"challenge {os.path.relpath(f, root)} imports {imp}, a module of the "
                                         "target itself; a challenge must state its definitions independently")
-                    imports.append(mod)
+                    if imp == CHALLENGE_ROOT or imp.startswith(CHALLENGE_ROOT + "."):
+                        if imp not in mods:
+                            raise GateError(f"challenge {f.name} imports {imp}, which is not a file of the "
+                                            "challenge folder")
+                        deps.append(imp)
             elif line.strip() and not line.lstrip().startswith("--"):
-                bodies.append("\n".join(lines[i:])); break
-    return "import Lean\n" + "".join(f"import {m}\n" for m in dict.fromkeys(imports)) + "\n" + "\n\n".join(bodies) + "\n"
+                break                                       # Lean takes imports only before anything else
+        out[mod] = (f, deps)
+    return out
+
+
+def build_challenge_lib(c: LeanCtx, files: list[Path], root: Path, out: Path,
+                        jobs: int = 4) -> tuple[str, list[str], float]:
+    """Compile every challenge file as its own module into `out` (dependencies first, up to `jobs` at once).
+    Returns (LEAN_PATH with the built modules on it, the modules in build order, seconds)."""
+    graph = challenge_imports(c, files, root)
+    src_root = out / "src"
+    olean_root = out / "lib"
+    (src_root / CHALLENGE_ROOT).mkdir(parents=True)
+    (olean_root / CHALLENGE_ROOT).mkdir(parents=True)
+    lean_path = lake_lean_path(c.cwd) + ":" + str(olean_root)
+    order: list[str] = []
+    done: set[str] = set()
+    t0 = time.monotonic()
+
+    def build(mod: str) -> tuple[str, subprocess.CompletedProcess[str]]:
+        f, _ = graph[mod]
+        stem = mod.split(".", 1)[1]
+        src = src_root / CHALLENGE_ROOT / f"{stem}.lean"
+        shutil.copyfile(f, src)
+        o = olean_root / CHALLENGE_ROOT
+        return mod, run_lean(["lean", "-R", str(src_root), "-o", str(o / f"{stem}.olean"), "-i",
+                              str(o / f"{stem}.ilean"), str(src)], c.cwd, lean_path, 3600)
+
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        while len(done) < len(graph):
+            ready = sorted(m for m, (_, deps) in graph.items() if m not in done and all(d in done for d in deps))
+            if not ready:
+                raise GateError("challenge files import each other in a cycle: "
+                                + ", ".join(sorted(set(graph) - done)))
+            for mod, r in ex.map(build, ready):
+                if r.returncode != 0:
+                    raise GateError(f"challenge module {mod} ({graph[mod][0].name}) did not build:\n"
+                                    + (r.stdout + r.stderr)[-2000:])
+                done.add(mod)
+                order.append(mod)
+    return lean_path, order, time.monotonic() - t0
 
 
 def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: bool) -> None:
@@ -288,12 +383,18 @@ def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: b
     if not names:
         rep.fail(f"challenge files in {cdir} state no theorem"); return
     t0 = time.monotonic()
-    chal = run_challenge_body(c.cwd, challenge_env(c, files, t.root), names, c.hash_roots, True)
+    with tempfile.TemporaryDirectory(prefix="custodes-challenge-lib-") as td:
+        lean_path, mods, secs = build_challenge_lib(c, files, t.root, Path(td))
+        rep.note(f"challenge library: {len(mods)} module(s) built in {secs:.1f} s")
+        head = "import Lean\n" + "".join(f"import {m}\n" for m in mods)
+        chal = run_challenge_body(c.cwd, head, names, [CHALLENGE_ROOT], False, lean_path=lean_path)
     fsha = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    fmod = {f.name: challenge_module(f) for f in files}
     if propose:
         lines = [LOCK_HEADER, "version = 1", ""]
         for name, h in fsha.items():
-            lines += ["[[file]]", f"path = {toml_str(name)}", f"sha256 = {toml_str(h)}", ""]
+            lines += ["[[file]]", f"path = {toml_str(name)}", f"module = {toml_str(fmod[name])}",
+                      f"sha256 = {toml_str(h)}", ""]
         for n in names:
             x = chal[n]
             if not x["found"]:
@@ -328,6 +429,10 @@ def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: b
             rep.fail(f"the lock names a challenge file that is missing: {name}")
         elif fsha[name] != locked_files[name]:
             rep.fail(f"challenge file changed since the lock: {name}")
+    for e in lock.get("file", []):     # a lock from before the challenge library has no module: path decides it
+        if "module" in e and str(e["path"]) in fmod and str(e["module"]) != fmod[str(e["path"])]:
+            rep.fail(f"challenge file {e['path']} builds as module {fmod[str(e['path'])]}, the lock says "
+                     f"{e['module']}")
     locked: dict[str, Table] = {str(e["name"]): e for e in lock.get("challenge", [])}
     for n in sorted(set(names) - set(locked)):
         rep.fail(f"challenge {n} is stated in the challenge files but not in the lock")
@@ -361,6 +466,52 @@ def check_challenges(t: Target, c: LeanCtx, ccfg: Table, rep: Report, propose: b
              f"{len(files)} challenge file(s))")
 
 
+# ---------------------------------------------------------------- the registry, derived from the lock (A21)
+#
+# With [challenges], the registry is derived from the challenge lock: every cited declaration must be a challenge
+# the lock states, and its registry entry records the lock's digest for it (`challenge_digest`). `--seed` then
+# only proposes (writes `<registry>.proposed`, taking `challenge_digest` from the lock, never from the solution),
+# so re-seeding cannot change what G4 accepts: a registry re-derived from a weakened solution differs from the
+# lock, and a registry that copies the lock still meets the comparator, which holds the solution to the lock.
+
+REGISTRY_VS_LOCK = "registry differs from signed challenge lock"
+
+
+def locked_challenges(t: Target, ccfg: Table) -> dict[str, Table] | None:
+    """The lock's challenges by name, or None when there is no lock or its signature is not accepted (in both
+    cases check_challenges has already reported a finding). The signature is verified again here rather than
+    passed out of check_challenges, so that its lock-signature block stays as step 4 wrote it."""
+    lock_path = t.rel_to_cfg(ccfg["dir"]) / ccfg.get("lock", "challenges.lock")
+    if not lock_path.is_file():
+        return None
+    if sign.enabled(t.root) and not sign.verify(lock_path, t.root, "challenge-lock").ok:
+        return None
+    lock = toml_loads(lock_path.read_text(encoding="utf-8"))
+    return {str(e["name"]): e for e in lock.get("challenge", [])}
+
+
+def lock_digest_for(locked: dict[str, Table], decl: str) -> str | None:
+    e = locked.get(decl)
+    return None if e is None else str(e["digest"])
+
+
+def check_registry_against_lock(rep: Report, current: dict[str, dict[str, str]], reg: dict[str, Table],
+                                locked: dict[str, Table]) -> None:
+    for tag, cur in sorted(current.items()):
+        want = lock_digest_for(locked, cur["decl"])
+        if want is None:
+            rep.fail(f"{REGISTRY_VS_LOCK}: \\lean{{{tag}}} cites {cur['decl']}, which the lock does not state; "
+                     "add a challenge for it and have the statement owner sign the new lock")
+            continue
+        old = reg.get(tag)
+        if old is None:
+            continue                                   # reported as "cited but not in registry"
+        got = old.get("challenge_digest")
+        if got != want:
+            rep.fail(f"{REGISTRY_VS_LOCK}: \\lean{{{tag}}} ({cur['decl']}): the registry records "
+                     f"{got or 'no challenge digest'}, the lock {want}")
+
+
 def fingerprint(m: Table) -> dict[str, str]:
     return {"decl": m["name"], "module": m["module"], "expr_hash": m["hash"], "deps_hash": m["deps_hash"],
             "pp_sha256": hashlib.sha256(m["pp"].encode()).hexdigest(), "statement": m["pp"]}
@@ -376,6 +527,8 @@ def write_registry(path: Path, entries: dict[str, dict[str, str]]) -> None:
         e = entries[tag]
         lines += ["[[entry]]", f"tag = {toml_str(tag)}"]
         lines += [f"{k} = {toml_str(e[k])}" for k in ("decl", "module", "expr_hash", "deps_hash", "pp_sha256", "statement")]
+        if "challenge_digest" in e:
+            lines.append(f"challenge_digest = {toml_str(e['challenge_digest'])}")
         lines.append("")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -408,8 +561,10 @@ def gate() -> int:
     reg_path = t.rel_to_cfg(pcfg["registry"])
     ctx = lean_ctx(t) if tags or ccfg else None
     results = resolve(ctx, list(tags)) if ctx is not None and tags else []
+    locked: dict[str, Table] | None = None
     if ctx is not None and ccfg:
         check_challenges(t, ctx, ccfg, rep, propose=False)
+        locked = locked_challenges(t, ccfg)
     by_tag: dict[str, list[Table]] = {}
     for res in results:
         by_tag.setdefault(res["tag"], []).append(res)
@@ -427,8 +582,23 @@ def gate() -> int:
         current[tag] = fingerprint(m)
 
     if a.seed:
-        write_registry(reg_path, current)
-        rep.note(f"seeded {reg_path.name} with {len(current)} entries")
+        if not ccfg:
+            write_registry(reg_path, current)
+            rep.note(f"seeded {reg_path.name} with {len(current)} entries")
+            return rep.finish()
+        # derived from the lock: propose only, and take each challenge digest from the lock
+        if locked is not None:
+            for tag, cur in sorted(current.items()):
+                want = lock_digest_for(locked, cur["decl"])
+                if want is None:
+                    rep.fail(f"\\lean{{{tag}}} cites {cur['decl']}, which the challenge lock does not state; the "
+                             "registry is derived from the lock, so add a challenge for it")
+                else:
+                    cur["challenge_digest"] = want
+        out = reg_path.with_name(reg_path.name + ".proposed")
+        write_registry(out, current)
+        rep.note(f"proposed {out.name} with {len(current)} entries; {reg_path.name} is unchanged (the registry is "
+                 "derived from the challenge lock; review the proposal and replace the registry with it)")
         return rep.finish()
 
     if not reg_path.exists():
@@ -451,6 +621,8 @@ def gate() -> int:
                      f"        registry: {old['statement']}\n        now:      {cur['statement']}")
     for tag in sorted(set(reg) - set(tags)):
         rep.fail(f"registry entry {tag!r} is no longer cited by any paper (stale)")
+    if locked is not None:
+        check_registry_against_lock(rep, current, reg, locked)
     rep.note(f"{len(tags)} distinct tags in {len(papers)} papers; {len(reg)} registry entries")
     return rep.finish()
 
