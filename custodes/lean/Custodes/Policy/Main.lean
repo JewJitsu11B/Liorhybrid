@@ -7,8 +7,11 @@ import Custodes.Policy.Gate
 Reads a run report (`report.json`, schema `custodes.runreport/1`; only `steps[].step` and
 `steps[].status` are used) and prints two lines:
 
-    CODE <n>                  `runCode` of the step verdicts (0, 1, 3 or 4)
+    CODE <n>                  `runCode` of the step verdicts (0, 1, 3, 4 or 5)
     RELEASE                   or   REFUSE <step> <verdict or absent>
+
+A REUSED verdict (taken from a reuse receipt, not from a run) is read as its own status and refused as
+`REFUSE <step> REUSED (REUSED is not PASS)`: `reused_step_refuses` in `Gate.lean`.
 
 Exit status: 0 RELEASE, 1 REFUSE, 2 the report could not be read (no decision; the runner refuses).
 -/
@@ -39,6 +42,7 @@ def decideFile (path : String) : IO UInt32 := do
       IO.println "RELEASE"
       return 0
     | .refuse n why =>
+      -- `why` is `Status.reason`: the verdict's name, for REUSED with "(REUSED is not PASS)" added
       IO.println s!"REFUSE {n} {why}"
       return 1
 

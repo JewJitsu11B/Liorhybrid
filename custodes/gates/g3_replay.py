@@ -18,11 +18,19 @@ Target section:
     certs = true              # every certificate in [certs].dirs, as emitted for the kernel runner
     files = ["a/*.lean"]      # standalone files, each compiled as its own module
     pin_file = "pins.toml"    # test hook (fixtures only): read pins from this file instead of replay/binaries.toml
-    [replay.tamper]           # test hook (fixtures only): rewrite one literal in every export
-    from = "…"; to = "…"
+    path_prepend = "bin"      # test hook (fixtures only): this folder first on PATH inside every `lake env` shell
+    [replay.tamper]           # test hook (fixtures only): alter every export after it is written
+    from = "…"; to = "…"      #   rewrite one Nat literal (A01)
+    drop = "a.b"              #   delete one declaration (A02)
 Before any of that, the binaries G3 runs (lean, leanchecker, nanoda_bin) are hashed and compared with
-`replay/binaries.toml` for the host project's toolchain; an unpinned or mismatched binary is a finding and
-no unit is replayed.
+`replay/binaries.toml` for the host project's toolchain, and so is the `lean` that a `lake env` shell finds
+first on PATH (A05: Lake puts package bin folders before the toolchain); an unpinned or mismatched binary is a
+finding and no unit is replayed.
+1a. Cross-check (no shared code with the exporter): `replay/OleanDigest.lean`, compiled once per run with the
+   pinned toolchain, reads the unit's .olean environment and prints every root and every constant of its
+   closure with a Merkle sha256 of its type and value; `digest_export` computes the same function from the
+   export as the kernels read it. A declaration missing on either side, or a differing kind, type hash or
+   value hash, is a finding ("export differs from .olean: ...").
 4. Path B, no exporter: `leanchecker` replays the unit's modules straight from their .olean files (Lean's
    elaborator output), so an exporter bug or an export altered after writing cannot reach this kernel. In
    an ordinary run each module is replayed in default mode (its own constants; imports loaded and trusted),
@@ -31,20 +39,32 @@ no unit is replayed.
    names exactly one module (a bare leanchecker replays everything on LEAN_PATH: 42.8 GB on 16 December
    2026), runs with `env -i`, an explicit LEAN_PATH and the pinned toolchain first on PATH, under a memory cap.
 Steps 2 and 3 run at the same time, each in its own fresh process; the verdict is the same as running them
-one after the other. Every unit gets a timing note (build and export, each kernel, the whole unit), so a
-slow unit can be named.
+one after the other. Units (the library, each batch of files, each certificate) run in a pool of 3, every
+exporter, digest and kernel process in its own memory-capped scope, each unit in its own folder and report;
+reports are merged in unit order, so the verdict per unit is the same as in a sequential run. Every capped
+process takes its cap from one 40G budget shared across units (BUDGET), so the caps running at once never
+sum past 40G: three path B calls at 13G each, or one --fresh call at 30G. A checker killed by a signal (memory
+cap, OOM killer, timeout) is a finding worded "killed by signal N ... not a kernel verdict", never a PASS.
+Every unit gets a timing note (build and export, each kernel, the whole unit), so a slow unit can be named.
+After both kernels, every unit leaves a run record (custodes.g3run/1: unit, roots, declarations, sha256 of the
+export both kernels read, both kernel verdicts as found, mode, toolchain, lake-manifest revisions, nanoda
+sha256, time) in $CUSTODES_ALEXANDRIA/g3_runs (default ~/.cache/custodes/alexandria/g3_runs), never inside
+the checkout, for the Cert Library; failing to write it is a NOTE, never a change of verdict.
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
 never a pass. A [replay] section that selects nothing is a REJECT."""
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -93,14 +113,92 @@ def check_pins(host: Path, pin_file: Path, rep: Report) -> bool:
             rep.fail(f"binary hash mismatch: {name}: sha256 {got}, pinned {want}")
             ok = False
         seen.append(f"{name} {got[:12]}")
+    # A05: the `lean` a `lake env` shell actually runs (Lake puts every package's .lake/build/bin before the
+    # toolchain, so a project can shadow it; so can anything earlier on PATH) must be the pinned one too.
+    want = pins.get("lean")
+    r = run(["lake", "env", "sh", "-c", f"{_env_with(None)}command -v lean"], host, 600)
+    resolved = r.stdout.strip()
+    if r.returncode != 0 or not resolved or not Path(resolved).is_file():
+        rep.fail(f"binary hash mismatch: lean: no lean resolves on PATH under lake env ({resolved!r})")
+        ok = False
+    elif want is not None:
+        got = hashlib.sha256(Path(resolved).read_bytes()).hexdigest()
+        if got != want:
+            rep.fail(f"binary hash mismatch: lean: {resolved} (first on PATH under lake env): sha256 {got}, "
+                     f"pinned {want}")
+            ok = False
     if ok:
         rep.note(f"pinned binaries for {tc}: " + ", ".join(seen))
     return ok
 DECL_KINDS = ("def", "thm", "axiom", "opaque", "quot", "inductive")
-OLEAN_CAP_DEFAULT = "10G"   # one module, imports mapped: 8.6 GB measured on Custodes.Topology.HP2.Cycle
+OLEAN_CAP_DEFAULT = "13G"   # one module, imports mapped: 8.6 GB measured on Custodes.Topology.HP2.Cycle
 OLEAN_CAP_FRESH = "30G"     # the whole closure, replayed once
-OLEAN_JOBS = 2              # default-mode calls at once
+OLEAN_JOBS = 3              # default-mode calls at once within a unit (3 x 13G = 39G, inside the budget)
 OLEAN_TIMEOUT = 7200
+UNIT_JOBS = 3               # units (library, file batches, certificates) checked at once
+KERNEL_CAP = "12G"          # leanchecker --from-export and nanoda_bin, each
+EXPORT_CAP = "24G"          # the exporter and OleanDigest, each (15.6 GB peak seen on the library unit)
+DIGEST_CAP = EXPORT_CAP
+MEMORY_BUDGET_G = 40        # the caps of all capped processes running at once never sum to more than this
+# (the runner's 40G scope cap does not hold these: each systemd-run --scope is a scope of its own)
+# test hook (fixtures only, [replay] path_prepend): a folder put first on PATH inside every `lake env` shell
+_PATH_PREPEND: list[str] = []
+
+
+class _Budget:
+    """Memory budget shared by every capped process of a G3 run, across units: a process starts only once its
+    cap fits in what is left of MEMORY_BUDGET_G, so concurrent caps can never overcommit the 40G a G3 step is
+    given (each cap is at most the budget, so every process eventually starts)."""
+
+    def __init__(self, total_g: int) -> None:
+        self.free = total_g
+        self.total = total_g
+        self.cv = threading.Condition()
+
+    def take(self, cap: str) -> "_Held":
+        g = int(cap.rstrip("G"))
+        if g > self.total:
+            raise GateError(f"memory cap {cap} exceeds the G3 budget of {self.total}G")
+        return _Held(self, g)
+
+
+class _Held:
+    def __init__(self, b: _Budget, g: int) -> None:
+        self.b, self.g = b, g
+
+    def __enter__(self) -> None:
+        with self.b.cv:
+            self.b.cv.wait_for(lambda: self.b.free >= self.g)
+            self.b.free -= self.g
+
+    def __exit__(self, *exc: object) -> None:
+        with self.b.cv:
+            self.b.free += self.g
+            self.b.cv.notify_all()
+
+
+BUDGET = _Budget(MEMORY_BUDGET_G)
+
+
+def rc_reason(tool_name: str, rc: int, what: str, cap: str, out: str) -> str:
+    """Why a checker process did not accept. A negative return code is a signal (memory cap, OOM killer or
+    timeout), never a kernel verdict: it is still a finding, worded so it is not mistaken for a rejection."""
+    if rc < 0:
+        return (f"{tool_name} killed by signal {-rc} on {what} (memory cap MemoryMax={cap} or timeout; "
+                f"not a kernel verdict)")
+    return f"{tool_name} rejects {what} (rc {rc}): {out.strip()[-400:]}"
+
+
+def _cap(cmd: list[str], cap: str) -> list[str]:
+    """`cmd` in its own memory-capped scope, when systemd-run is available."""
+    if shutil.which("systemd-run"):
+        return ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={cap}", *cmd]
+    return cmd
+
+
+def _cap_prefix(cap: str) -> str:
+    """Shell prefix form of `_cap`."""
+    return f"systemd-run --user --scope -q -p MemoryMax={cap} " if shutil.which("systemd-run") else ""
 
 
 def lean_path(host: Path, extra: Path | None) -> str:
@@ -122,15 +220,15 @@ def leanchecker_olean(host: Path, module: str, lp: str, fresh: bool, cwd: Path) 
     # the memory cap wraps the cleaned environment (systemd-run needs the session's bus; leanchecker gets
     # only PATH, LEAN_PATH, HOME and LANG)
     cmd = ["env", "-i", *[f"{k}={v}" for k, v in env.items()], lc, *(["--fresh"] if fresh else []), module]
-    if shutil.which("systemd-run"):
-        cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_DEFAULT
-        cmd = ["systemd-run", "--user", "--scope", "-q", "-p", f"MemoryMax={cap}", *cmd]
-    t0 = time.monotonic()
-    try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=OLEAN_TIMEOUT)
-    except subprocess.TimeoutExpired as e:
-        raise GateError(f"leanchecker {module}: timeout after {OLEAN_TIMEOUT}s") from e
-    return r.returncode, r.stdout + r.stderr, time.monotonic() - t0
+    cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_DEFAULT
+    cmd = _cap(cmd, cap)
+    with BUDGET.take(cap):
+        t0 = time.monotonic()
+        try:
+            r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=OLEAN_TIMEOUT)
+        except subprocess.TimeoutExpired as e:
+            raise GateError(f"leanchecker {module}: timeout after {OLEAN_TIMEOUT}s") from e
+        return r.returncode, r.stdout + r.stderr, time.monotonic() - t0
 
 
 def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, fresh: bool, rep: Report,
@@ -139,7 +237,10 @@ def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, 
     lp = lean_path(host, extra)
     if fresh:
         # one root importing every module of the unit, compiled here; --fresh replays its whole closure once
-        rd = workdir / "olean_root"
+        # beside the unit folder, not inside it: a certificate's unit folder is itself on LEAN_PATH, and
+        # leanchecker names an .olean by the first LEAN_PATH entry containing it, so inside it the root would be
+        # `olean_root.G3OleanRoot` ("Could not find any oleans for: G3OleanRoot")
+        rd = workdir.parent / f"{workdir.name}.olean_root"
         rd.mkdir(exist_ok=True)
         compile_module(host, "".join(f"import {m}\n" for m in modules), "G3OleanRoot", rd, extra)
         jobs = ["G3OleanRoot"]
@@ -148,14 +249,19 @@ def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, 
         jobs = list(modules)
     t0 = time.monotonic()
     def one(m: str) -> tuple[str, int, str, float]:
+        # across all units at once, the caps of running calls fit in BUDGET (3 x 13G default, one 30G --fresh)
         return (m, *leanchecker_olean(host, m, lp, fresh, workdir))
 
     with ThreadPoolExecutor(max_workers=1 if fresh else OLEAN_JOBS) as pool:
         results = list(pool.map(one, jobs))
     mode = "--fresh, whole closure" if fresh else f"default mode, {len(jobs)} module(s), imports trusted"
     bad = [(m, rc, out) for m, rc, out, _ in results if rc != 0]
+    cap = OLEAN_CAP_FRESH if fresh else OLEAN_CAP_DEFAULT
     for m, rc, out in bad:
-        rep.fail(f"{label}: leanchecker (olean) rejects {m} (rc {rc}, {mode}): {out.strip()[-400:]}")
+        if rc < 0:
+            rep.fail(f"{label}: " + rc_reason("leanchecker (olean)", rc, f"{m} ({mode})", cap, out))
+        else:
+            rep.fail(f"{label}: leanchecker (olean) rejects {m} (rc {rc}, {mode}): {out.strip()[-400:]}")
     slow = max(results, key=lambda x: x[3]) if results else ("none", 0, "", 0.0)
     if not bad:
         rep.note(f"{label}: leanchecker (olean, {mode}) accepts; {time.monotonic() - t0:.1f} s, "
@@ -163,14 +269,17 @@ def check_olean(label: str, host: Path, modules: list[str], extra: Path | None, 
 
 
 def _env_with(extra_path: Path | None) -> str:
-    """Shell prefix that appends `extra_path` to the Lake-provided LEAN_PATH."""
-    return f'LEAN_PATH="$LEAN_PATH:{extra_path}" ' if extra_path else ""
+    """Shell prefix that appends `extra_path` to the Lake-provided LEAN_PATH (and applies the PATH test hook)."""
+    hook = f'PATH="{_PATH_PREPEND[0]}:$PATH" ' if _PATH_PREPEND else ""
+    return hook + (f'LEAN_PATH="$LEAN_PATH:{extra_path}" ' if extra_path else "")
 
 
 def export_modules(host: Path, modules: list[str], extra_path: Path | None, out: Path,
                    roots: Path, timeout: int = 7200) -> None:
-    cmd = (f'{_env_with(extra_path)}lean --run "{DRIVER}" "{roots}" {" ".join(modules)} > "{out}"')
-    r = run(["lake", "env", "sh", "-c", cmd], host, timeout)
+    cmd = (f'{_env_with(extra_path)}{_cap_prefix(EXPORT_CAP)}lean --run "{DRIVER}" "{roots}" '
+           f'{" ".join(modules)} > "{out}"')
+    with BUDGET.take(EXPORT_CAP):
+        r = run(["lake", "env", "sh", "-c", cmd], host, timeout)
     if r.returncode != 0:
         tail = out.read_text(errors="replace")[-1500:] if out.exists() else ""
         raise GateError(f"export of {modules} failed (rc {r.returncode}): {(r.stderr + tail)[-1500:]}")
@@ -212,21 +321,297 @@ def dotted(n: Name) -> str:
     return ".".join(str(c) for c in n)
 
 
-def _timed(cmd: list[str], cwd: Path) -> tuple[subprocess.CompletedProcess[str], float]:
-    t0 = time.monotonic()
-    r = run(cmd, cwd, 7200)
-    return r, time.monotonic() - t0
+# ------------------------------------------------ export versus .olean cross-check (mechanism 1, step 5.1)
+
+DIGEST_DRIVER = GATES / "replay" / "OleanDigest.lean"
+# (name, kind) -> (type digest, value digest or "-"); kinds as OleanDigest prints them
+Digests = dict[Name, tuple[str, str, str]]
 
 
-def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
-                 tamper: Table | None, host: Path, prep_s: float = 0.0) -> None:
-    t_unit = time.monotonic()
-    if tamper:
-        src = export.read_text(encoding="utf-8")
+def _node(tag: str, kids: list[bytes], tail: str = "") -> bytes:
+    """One Merkle node, exactly as `node` in replay/OleanDigest.lean: tag, child digests, own field."""
+    return hashlib.sha256(tag.encode() + b"".join(kids) + tail.encode()).digest()
+
+
+def digest_export(path: Path) -> Digests:
+    """The Merkle digest of every declaration's type and value in a lean4export file, the same function
+    OleanDigest computes from the .olean environment. mdata is transparent, letE's nondep flag ignored."""
+    names: list[bytes] = [_node("N", [])]
+    levels: list[bytes] = [_node("0", [])]
+    exprs: list[bytes] = []
+    out: Digests = {}
+
+    def name_of(i: int, tbl: dict[int, Name]) -> Name:
+        return tbl[i]
+
+    tbl: dict[int, Name] = {0: ()}
+    with open(path, encoding="utf-8") as f:
+        next(f)
+        for line in f:
+            o: Table = json.loads(line)
+            if "in" in o:
+                i: int = o["in"]
+                if "str" in o:
+                    s = o["str"]
+                    d, tbl[i] = _node("S", [names[s["pre"]]], s["str"]), tbl[s["pre"]] + (s["str"],)
+                else:
+                    s = o["num"]
+                    d, tbl[i] = _node("I", [names[s["pre"]]], str(s["i"])), tbl[s["pre"]] + (s["i"],)
+                _put(names, i, d)
+            elif "il" in o:
+                if "succ" in o:
+                    d = _node("1", [levels[o["succ"]]])
+                elif "max" in o:
+                    d = _node("2", [levels[x] for x in o["max"]])
+                elif "imax" in o:
+                    d = _node("3", [levels[x] for x in o["imax"]])
+                else:
+                    d = _node("4", [names[o["param"]]])
+                _put(levels, o["il"], d)
+            elif "ie" in o:
+                _put(exprs, o["ie"], _expr_node(o, names, levels, exprs))
+            else:
+                (kind, body), = o.items()
+                if kind == "inductive":
+                    for part, k in (("types", "inductive"), ("ctors", "ctor"), ("recs", "rec")):
+                        for x in body[part]:
+                            val = "-"
+                            if part == "recs":
+                                val = _node("r", [_node("R", [names[r["ctor"]], exprs[r["rhs"]]], str(r["nfields"]))
+                                                  for r in x["rules"]]).hex()
+                            out[name_of(x["name"], tbl)] = (k, _at(exprs, x["type"]).hex(), val)
+                elif kind in DECL_KINDS:
+                    val = _at(exprs, body["value"]).hex() if "value" in body else "-"
+                    out[name_of(body["name"], tbl)] = (kind, _at(exprs, body["type"]).hex(), val)
+    return out
+
+
+def _at(tbl: list[bytes], i: object) -> bytes:
+    """`tbl[i]` for an index read from JSON."""
+    if not isinstance(i, int):
+        raise GateError(f"export index {i!r} is not an integer")
+    return tbl[i]
+
+
+def _put(tbl: list[bytes], i: int, d: bytes) -> None:
+    if i != len(tbl):
+        raise GateError(f"export index {i} out of order (expected {len(tbl)})")
+    tbl.append(d)
+
+
+def _expr_node(o: Table, names: list[bytes], levels: list[bytes], exprs: list[bytes]) -> bytes:
+    (k, v), = ((k, v) for k, v in o.items() if k != "ie")
+    if k == "bvar":
+        return _node("b", [], str(v))
+    if k == "sort":
+        return _node("s", [levels[v]])
+    if k == "const":
+        return _node("c", [names[v["name"]], *[levels[u] for u in v["us"]]])
+    if k == "app":
+        return _node("a", [exprs[v["fn"]], exprs[v["arg"]]])
+    if k in ("lam", "forallE"):   # binder name and info not hashed (the exporter shares nodes up to them)
+        return _node("l" if k == "lam" else "p", [exprs[v["type"]], exprs[v["body"]]])
+    if k == "letE":
+        return _node("e", [exprs[v["type"]], exprs[v["value"]], exprs[v["body"]]])
+    if k == "natVal":
+        return _node("n", [], str(v))
+    if k == "strVal":
+        return _node("t", [], v)
+    if k == "mdata":
+        return _at(exprs, v["expr"])
+    if k == "proj":
+        return _node("j", [names[v["typeName"]], exprs[v["struct"]]], str(v["idx"]))
+    raise GateError(f"unknown expression node {k!r} in export")
+
+
+def read_olean_digests(path: Path) -> tuple[Digests, set[Name]]:
+    """OleanDigest's output: digests per constant, and the set of roots."""
+    out: Digests = {}
+    roots: set[Name] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        nm, tag, kind, ty, val = line.split("\t")
+        n: Name = tuple(json.loads(nm))
+        out[n] = (kind, ty, val)
+        if tag == "R":
+            roots.add(n)
+    return out, roots
+
+
+def cross_check(label: str, export: Path, olean_digests: Path, roots: list[Name], rep: Report) -> None:
+    """Compare the export (as the kernels read it) with the .olean environment, constant by constant."""
+    want, want_roots = read_olean_digests(olean_digests)
+    got = digest_export(export)
+    if not want:
+        rep.fail(f"{label}: export differs from .olean: the .olean digest list is empty")
+        return
+    if set(roots) != want_roots:
+        rep.fail(f"{label}: export differs from .olean: roots list ({len(roots)} exported, "
+                 f"{len(want_roots)} in the .olean)")
+    missing = sorted((n for n in want if n not in got), key=dotted)
+    if missing:
+        rep.fail(f"{label}: export differs from .olean: missing from export: {len(missing)} declaration(s), "
+                 f"e.g. {dotted(missing[0])}")
+    extra = sorted((n for n in got if n not in want), key=dotted)
+    if extra:
+        rep.fail(f"{label}: export differs from .olean: not in the .olean closure: {len(extra)} declaration(s), "
+                 f"e.g. {dotted(extra[0])}")
+    shown = 0
+    for n in sorted(want.keys() & got.keys(), key=lambda n: (n not in want_roots, dotted(n))):   # roots first
+        (wk, wt, wv), (gk, gt, gv) = want[n], got[n]
+        for what, a, b in (("kind", wk, gk), ("type hash", wt, gt), ("value hash", wv, gv)):
+            if a != b:
+                shown += 1
+                if shown <= 5:
+                    rep.fail(f"{label}: export differs from .olean: {what} of {dotted(n)}")
+    if shown > 5:
+        rep.fail(f"{label}: export differs from .olean: {shown - 5} further differences")
+    if not (missing or extra or shown) and set(roots) == want_roots:
+        rep.note(f"{label}: export agrees with .olean on {len(want)} declarations (type and value hashes)")
+
+
+_DIGEST_BIN: dict[str, Path] = {}
+
+
+def digest_binary(host: Path, workdir: Path) -> Path:
+    """Compile OleanDigest.lean once per toolchain with that toolchain's pinned lean and its leanc."""
+    lean_bin = tool(host, "lean")
+    if lean_bin not in _DIGEST_BIN or not _DIGEST_BIN[lean_bin].is_file():
+        d = Path(tempfile.mkdtemp(prefix="olean-digest-", dir=workdir))
+        c, exe, src = d / "OleanDigest.c", d / "OleanDigest", d / "OleanDigest.lean"
+        shutil.copyfile(DIGEST_DRIVER, src)
+        r = run([lean_bin, "-c", str(c), str(src)], d, 600)
+        if r.returncode != 0:
+            raise GateError(f"compile of OleanDigest.lean failed: {(r.stdout + r.stderr)[-1500:]}")
+        r = run([str(Path(lean_bin).parent / "leanc"), str(c), "-o", str(exe)], d, 600)
+        if r.returncode != 0 or not exe.is_file():
+            raise GateError(f"link of OleanDigest failed: {(r.stdout + r.stderr)[-1500:]}")
+        _DIGEST_BIN[lean_bin] = exe
+    return _DIGEST_BIN[lean_bin]
+
+
+def olean_digests(host: Path, modules: list[str], extra: Path | None, out: Path, workdir: Path) -> None:
+    exe = digest_binary(host, workdir)
+    cmd = f'{_env_with(extra)}{_cap_prefix(DIGEST_CAP)}"{exe}" {" ".join(modules)} > "{out}"'
+    with BUDGET.take(DIGEST_CAP):
+        r = run(["lake", "env", "sh", "-c", cmd], host, 7200)
+    if r.returncode != 0:
+        raise GateError(f"OleanDigest of {modules[:3]} failed (rc {r.returncode}): {r.stderr[-1500:]}")
+
+
+def _timed(cmd: list[str], cwd: Path, cap: str = KERNEL_CAP) -> tuple[subprocess.CompletedProcess[str], float]:
+    with BUDGET.take(cap):
+        t0 = time.monotonic()
+        r = run(cmd, cwd, 7200)
+        return r, time.monotonic() - t0
+
+
+def apply_tamper(label: str, export: Path, tamper: Table) -> None:
+    """Test hook (fixtures only): alter the finished export, as an attacker between writing and reading would.
+    `from`/`to` rewrite one Nat literal (A01); `drop` deletes the declaration of that dotted name (A02)."""
+    src = export.read_text(encoding="utf-8")
+    if "from" in tamper:
         pat = f'"natVal":"{tamper["from"]}"'
         if pat not in src:
             raise GateError(f"{label}: tamper pattern {pat} not in export")
-        export.write_text(src.replace(pat, f'"natVal":"{tamper["to"]}"'), encoding="utf-8")
+        src = src.replace(pat, f'"natVal":"{tamper["to"]}"')
+    if "drop" in tamper:
+        names: dict[int, Name] = {0: ()}
+        kept: list[str] = []
+        dropped = 0
+        for line in src.splitlines(keepends=True):
+            if line.startswith('{"in"'):
+                o: Table = json.loads(line)
+                s = o.get("str") or o["num"]
+                names[o["in"]] = names[s["pre"]] + (s.get("str", s.get("i")),)
+            elif line.startswith(tuple('{"%s"' % k for k in DECL_KINDS if k != "inductive")):
+                (_, body), = json.loads(line).items()
+                if dotted(names[body["name"]]) == tamper["drop"]:
+                    dropped += 1
+                    continue
+            kept.append(line)
+        if dropped != 1:
+            raise GateError(f"{label}: tamper drop {tamper['drop']!r} matched {dropped} declarations")
+        src = "".join(kept)
+    export.write_text(src, encoding="utf-8")
+
+
+RUN_RECORD_SCHEMA = "custodes.g3run/1"
+
+
+def run_record_dir() -> Path:
+    """Where G3 run records go: $CUSTODES_ALEXANDRIA/g3_runs, default ~/.cache/custodes/alexandria/g3_runs."""
+    base = os.environ.get("CUSTODES_ALEXANDRIA") or str(Path.home() / ".cache" / "custodes" / "alexandria")
+    return Path(base).expanduser().resolve() / "g3_runs"
+
+
+def _git_commit(where: Path) -> str:
+    r = subprocess.run(["git", "-C", str(where), "rev-parse", "HEAD"], capture_output=True, text=True,
+                       timeout=60, check=False)
+    head = r.stdout.strip() if r.returncode == 0 else "unknown"
+    d = subprocess.run(["git", "-C", str(where), "status", "--porcelain"], capture_output=True, text=True,
+                       timeout=120, check=False)
+    return head + ("+dirty" if d.returncode == 0 and d.stdout.strip() else "")
+
+
+def _manifest_commits(host: Path) -> dict[str, str]:
+    """name -> rev of every package in the host's lake-manifest.json (Mathlib, Physlib, ...)."""
+    try:
+        man: Table = json.loads((host / "lake-manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, str] = {}
+    pkgs: list[Table] = man.get("packages", [])
+    for p in pkgs:
+        out[str(p["name"])] = str(p["rev"])
+    return out
+
+
+def write_run_record(rep: Report, *, label: str, export: Path, host: Path, roots: list[Name], decls: list[Name],
+                     leanchecker: str, nanoda: str, mode: str, seconds: float) -> None:
+    """The Cert Library's G3 run record (custodes.g3run/1, docs/plans/ALEXANDRIA_INVENTORY.md section 3), one
+    per unit, after both kernels finished. closure_sha256 is the sha256 of the export file both kernels read.
+    Kernel verdicts are recorded as found (PASS, FAIL, KILLED (signal N)). Written outside the checkout only;
+    any failure to write is a NOTE and never changes G3's verdict."""
+    try:
+        out_dir = run_record_dir()
+        if out_dir == CUSTODES.resolve() or CUSTODES.resolve() in out_dir.parents:
+            rep.note(f"{label}: G3 run record not written: {out_dir} is inside the checkout")
+            return
+        h = hashlib.sha256()
+        with open(export, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        closure = h.hexdigest()
+        tc = (host / "lean-toolchain").read_text(encoding="utf-8").strip()
+        rec: Table = {
+            "schema": RUN_RECORD_SCHEMA, "unit": label, "closure_sha256": closure,
+            "commit": _git_commit(CUSTODES), "leanchecker": leanchecker, "nanoda": nanoda,
+            "mode": mode, "toolchain": tc, "packages": _manifest_commits(host),
+            "nanoda_sha256": hashlib.sha256(Path(tool(host, "nanoda_bin")).read_bytes()).hexdigest(),
+            "roots": sorted(dotted(n) for n in roots), "decl_count": len(decls),
+            "decls": sorted(dotted(n) for n in decls), "seconds": round(seconds, 1),
+            "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        out_dir.mkdir(parents=True, exist_ok=True)
+        slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", label)[:60]
+        path = out_dir / f"{rec['date'].replace(':', '')}-{slug}-{closure[:16]}.json"
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+        tmp.replace(path)
+        rep.note(f"{label}: G3 run record {path.name} (closure sha256 {closure[:16]}, leanchecker {leanchecker}, "
+                 f"nanoda {nanoda})")
+    except Exception as e:  # noqa: BLE001 - a record is a by-product; never a verdict
+        rep.note(f"{label}: G3 run record not written: {type(e).__name__}: {e}")
+
+
+def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
+                 tamper: Table | None, host: Path, prep_s: float = 0.0, digests: Path | None = None,
+                 mode: str = "default") -> None:
+    t_unit = time.monotonic()
+    if tamper:
+        apply_tamper(label, export, tamper)
 
     roots = [tuple(json.loads(l)) for l in roots_file.read_text().splitlines() if l.strip()]
     skipped_file = Path(str(roots_file) + ".skipped")
@@ -244,6 +629,9 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     bad_ax = sorted({dotted(a) for a in info["axioms"]} - ALLOWED_AXIOMS)
     if bad_ax:
         rep.fail(f"{label}: non-standard axioms in the closure: {', '.join(bad_ax)}")
+    if digests is None:
+        raise GateError(f"{label}: no .olean digest list for the export cross-check")
+    cross_check(label, export, digests, roots, rep)
 
     # Lean's kernel in a fresh environment, and the independent kernel, at the same time: two separate
     # processes reading the same finished export, so neither can see or affect the other.
@@ -252,26 +640,40 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         "export_file_path": str(export), "use_stdin": False,
         "permitted_axioms": sorted(ALLOWED_AXIOMS), "unpermitted_axiom_hard_error": False,
         "nat_extension": True, "string_extension": True, "print_success_message": True}))
-    lc_cmd = [tool(host, "leanchecker"), "--from-export", str(export)]
-    nd_cmd = [tool(host, "nanoda_bin"), str(cfg)]
+    lc_cmd = _cap([tool(host, "leanchecker"), "--from-export", str(export)], KERNEL_CAP)
+    nd_cmd = _cap([tool(host, "nanoda_bin"), str(cfg)], KERNEL_CAP)
     with ThreadPoolExecutor(max_workers=2) as pool:
         lc_job, nd_job = pool.submit(_timed, lc_cmd, workdir), pool.submit(_timed, nd_cmd, workdir)
         (r, lc_s), (rn, nd_s) = lc_job.result(), nd_job.result()
     rep.note(f"{label}: time {prep_s:.1f} s build and export, leanchecker {lc_s:.1f} s, nanoda {nd_s:.1f} s "
              f"(kernels together), unit {prep_s + time.monotonic() - t_unit:.1f} s")
     out = r.stdout + r.stderr
-    if r.returncode != 0 or "Lean default kernel accepts the solution" not in out:
+    lc_verdict = "PASS"
+    if r.returncode < 0:
+        lc_verdict = f"KILLED (signal {-r.returncode})"
+        rep.fail(f"{label}: " + rc_reason("leanchecker", r.returncode, "the export", KERNEL_CAP, out))
+    elif r.returncode != 0 or "Lean default kernel accepts the solution" not in out:
+        lc_verdict = "FAIL"
         rep.fail(f"{label}: leanchecker rejects (rc {r.returncode}): {out.strip()[-400:]}")
 
     # independent kernel
     r = rn
     out = r.stdout + r.stderr
     m = re.search(r"Checked (\d+) declarations with no typechecker errors", out)
-    if r.returncode != 0 or not m:
+    nd_verdict = "FAIL"
+    if r.returncode < 0:
+        nd_verdict = f"KILLED (signal {-r.returncode})"
+        rep.fail(f"{label}: " + rc_reason("nanoda", r.returncode, "the export", KERNEL_CAP, out))
+    elif r.returncode != 0 or not m:
         rep.fail(f"{label}: nanoda rejects (rc {r.returncode}): {out.strip()[-400:]}")
     elif int(m.group(1)) != len(info["decls"]):
         rep.fail(f"{label}: nanoda checked {m.group(1)} declarations, export has {len(info['decls'])}")
     else:
+        nd_verdict = "PASS"
+    write_run_record(rep, label=label, export=export, host=host, roots=roots, decls=info["decls"],
+                     leanchecker=lc_verdict, nanoda=nd_verdict, mode=mode,
+                     seconds=prep_s + time.monotonic() - t_unit)
+    if nd_verdict == "PASS":
         if skipped:
             rep.note(f"{label}: {len(skipped)} unsafe/partial constants not replayed (no safe constant can "
                      f"use them): {', '.join(skipped[:6])}{' …' if len(skipped) > 6 else ''}")
@@ -305,7 +707,7 @@ def compile_module(host: Path, src_text: str, mod: str, td: Path, extra: Path | 
     f = td / f"{mod}.lean"
     f.write_text(src_text, encoding="utf-8")
     cmd = ["lake", "env", "lean", f"--root={td}", str(f), "-o", str(td / f"{mod}.olean")]
-    if extra is not None:
+    if extra is not None or _PATH_PREPEND:
         cmd = ["lake", "env", "sh", "-c", f'{_env_with(extra)}lean --root="{td}" "{f}" -o "{td / f"{mod}.olean"}"']
     r = run(cmd, host, 7200)
     if r.returncode != 0:
@@ -332,13 +734,37 @@ def gate() -> int:
     host = t.root / lean["project"] if lean.get("mode", "project") == "project" else CUSTODES / "lean"
     units = 0
     pin_file = (t.root / cfg["pin_file"]) if cfg.get("pin_file") else PINS
+    if cfg.get("path_prepend"):
+        _PATH_PREPEND[:] = [str((t.root / cfg["path_prepend"]).resolve())]
     hosts = {host}
     if cfg.get("certs"):
         hosts.add(CUSTODES / "lean")
     if not all([check_pins(h, pin_file, rep) for h in sorted(hosts)]):
         return rep.finish()
+    # Units are independent: each is exported, cross-checked and replayed by its own fresh processes in its
+    # own folder, writing to its own report. Up to UNIT_JOBS run at once; their findings and notes are merged
+    # in unit order afterwards, so the output does not depend on the schedule.
+    jobs: list[Callable[[Report], None]] = []
+
+    def unit(label: str, uhost: Path, mods: list[str], extra: Path | None, ud: Path, prep_s: float,
+             prepare: Callable[[], None] | None = None) -> Callable[[Report], None]:
+        def go(urep: Report) -> None:
+            t0 = time.monotonic()
+            if prepare is not None:
+                prepare()
+            exp, roots, dg = ud / "x.ndjson", ud / "x.roots", ud / "x.digest"
+            export_modules(uhost, mods, extra, exp, roots)
+            olean_digests(uhost, mods, extra, dg, td)
+            check_export(label, exp, roots, urep, ud, tamper, uhost, prep_s + time.monotonic() - t0, dg,
+                         "release" if fresh else "default")
+            exp.unlink()
+            check_olean(label, uhost, mods, extra, fresh, urep, ud)
+        return go
+
     with tempfile.TemporaryDirectory(prefix="g3-") as tds:
         td = Path(tds)
+        for h in sorted(hosts):
+            digest_binary(h, td)   # compiled once, before any unit starts
 
         if cfg.get("library"):
             if lean.get("mode", "project") != "project":
@@ -349,13 +775,9 @@ def gate() -> int:
             if b.returncode != 0:
                 raise GateError("lake build failed:\n" + (b.stdout + b.stderr)[-2000:])
             mods = sorted(lib_modules(t))
-            exp, roots = td / "lib.ndjson", td / "lib.roots"
-            export_modules(host, mods, None, exp, roots)
-            check_export(f"library ({len(mods)} modules)", exp, roots, rep, td, tamper, host,
-                         time.monotonic() - t0)
-            exp.unlink()
-            check_olean(f"library ({len(mods)} modules)", host, mods, None, fresh, rep, td)
-            units += 1
+            ld = td / "library"
+            ld.mkdir()
+            jobs.append(unit(f"library ({len(mods)} modules)", host, mods, None, ld, time.monotonic() - t0))
 
         # standalone files: each compiled as its own module, then exported together (one import of
         # their common dependencies instead of one per file)
@@ -373,19 +795,13 @@ def gate() -> int:
             for mod, p in file_mods:
                 compile_module(host, p.read_text(encoding="utf-8"), mod, fd)
             compile_s = time.monotonic() - t0
-            for batch in clash_free_batches(host, fd, file_mods):
-                bd = td / f"batch{units}"
+            for bi, batch in enumerate(clash_free_batches(host, fd, file_mods)):
+                bd = td / f"batch{bi}"
                 bd.mkdir()
-                exp, roots = bd / "x.ndjson", bd / "x.roots"
-                t0 = time.monotonic()
-                export_modules(host, [m for m, _ in batch], fd, exp, roots)
                 rels = [str(p.relative_to(t.root)) for _, p in batch]
                 label = rels[0] if len(rels) == 1 else f"{len(rels)} standalone files ({rels[0]} …)"
-                check_export(label, exp, roots, rep, bd, tamper, host, compile_s + time.monotonic() - t0)
+                jobs.append(unit(label, host, [m for m, _ in batch], fd, bd, compile_s))
                 compile_s = 0.0   # the shared compile is charged to the first batch
-                exp.unlink()
-                check_olean(label, host, [m for m, _ in batch], fd, fresh, rep, bd)
-                units += 1
 
         if cfg.get("certs"):
             sys.path.insert(0, str(CUSTODES / "python"))
@@ -394,19 +810,28 @@ def gate() -> int:
             if not files:
                 rep.fail("replay.certs: no certificates found")
             for i, p in enumerate(files):
-                t0 = time.monotonic()
                 src, _ = emit.emit(json.loads(p.read_text()))
                 mod = f"G3Cert{i}"
                 ud = td / mod
                 ud.mkdir()
-                compile_module(CUSTODES / "lean", src, mod, ud)
-                exp, roots = ud / "x.ndjson", ud / "x.roots"
-                export_modules(CUSTODES / "lean", [mod], ud, exp, roots)
-                check_export(f"cert {p.name}", exp, roots, rep, ud, tamper, CUSTODES / "lean",
-                             time.monotonic() - t0)
-                exp.unlink()
-                check_olean(f"cert {p.name}", CUSTODES / "lean", [mod], ud, fresh, rep, ud)
-                units += 1
+
+                def prep(src: str = src, mod: str = mod, ud: Path = ud) -> None:
+                    compile_module(CUSTODES / "lean", src, mod, ud)
+                jobs.append(unit(f"cert {p.name}", CUSTODES / "lean", [mod], ud, ud, 0.0, prep))
+
+        reps = [Report("G3") for _ in jobs]
+        with ThreadPoolExecutor(max_workers=UNIT_JOBS) as pool:
+            futures = [pool.submit(job, r) for job, r in zip(jobs, reps)]
+            errors = [f.exception() for f in futures]
+        for r in reps:
+            rep.findings += r.findings
+            rep.notes += r.notes
+        for e in errors:
+            if e is not None:
+                raise e
+        units = len(jobs)
+        if len(jobs) > 1:
+            rep.note(f"{len(jobs)} units, up to {UNIT_JOBS} at once")
 
     if units == 0:
         rep.fail("[replay] selects nothing; nothing was replayed")
