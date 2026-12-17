@@ -437,8 +437,10 @@ def cmd_status(a: argparse.Namespace) -> int:
           f"{len(mods) - signed} unsigned); signing key available: {signing_available()}")
     lp = work_dir() / "log.jsonl"
     if lp.is_file():
-        lines = [json.loads(x) for x in lp.read_text(encoding="utf-8").splitlines() if x.strip()]
+        alls = [json.loads(x) for x in lp.read_text(encoding="utf-8").splitlines() if x.strip()]
+        lines = [x for x in alls if not x.get("retried")]       # a retried attempt is not a verdict
         ok = [x for x in lines if x.get("verdict") == "PASS"]
+        print(f"retries: {len(alls) - len(lines)} (key variants not yet in the Library, or a lowered cap)")
         print(f"batches logged: {len(lines)} ({len(ok)} PASS); declarations certified: "
               f"{sum(int(x.get('declarations', 0)) for x in ok)}; time: {sum(float(x.get('seconds', 0)) for x in lines):.0f} s")
         if lines and lines[-1].get("verdict") != "PASS":
