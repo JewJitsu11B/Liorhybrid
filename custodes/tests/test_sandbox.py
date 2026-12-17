@@ -1,4 +1,5 @@
-"""tools/sandbox.py (v0.1.8 step 6.1) and the registry-derived-from-lock check of G4 (step 6.4, attack A21).
+"""tools/sandbox.py (v0.1.8 step 6.1), the registry-derived-from-lock check of G4 (step 6.4, attack A21) and
+the challenge library build of G4 (step 6, option a).
 
 The sandbox tests run bubblewrap for real and are skipped where bwrap or systemd-run is missing."""
 from __future__ import annotations
@@ -13,7 +14,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from gates import g4_registry  # noqa: E402
-from gates.common import Report  # noqa: E402
+from gates.common import GateError, Report  # noqa: E402
 from tools import sandbox  # noqa: E402
 
 needs_bwrap = pytest.mark.skipif(shutil.which("bwrap") is None or shutil.which("systemd-run") is None,
@@ -113,3 +114,48 @@ def test_registry_must_carry_the_lock_digest() -> None:
 def test_cited_declaration_outside_the_lock_fails() -> None:
     f = _check({"extra": {"decl": "extra"}}, {"extra": {"challenge_digest": "aa"}})
     assert len(f) == 1 and "which the lock does not state" in f[0]
+
+
+# ---------------------------------------------------------------- the challenge library (option a)
+
+def _ctx() -> g4_registry.LeanCtx:
+    return g4_registry.LeanCtx(Path("."), "", "", "", ["Proj"], ["Proj"], False)
+
+
+def _files(d: Path, texts: dict[str, str]) -> list[Path]:
+    for n, t in texts.items():
+        (d / n).write_text(t, encoding="utf-8")
+    return sorted(d.glob("*.lean"))
+
+
+def test_challenge_module_graph(tmp_path: Path) -> None:
+    fs = _files(tmp_path, {"A.lean": "import Mathlib.Data.Nat.Basic\n-- c\ndef a := 1\n",
+                           "B.lean": "import Challenge.A\nimport Mathlib.Logic.Basic\ntheorem b : a = 1 := sorry\n"})
+    g = g4_registry.challenge_imports(_ctx(), fs, tmp_path)
+    assert {m: deps for m, (_, deps) in g.items()} == {"Challenge.A": [], "Challenge.B": ["Challenge.A"]}
+
+
+def test_challenge_may_not_import_the_target(tmp_path: Path) -> None:
+    fs = _files(tmp_path, {"A.lean": "import Proj.Basic\ndef a := 1\n"})
+    with pytest.raises(GateError, match="a module of the target itself"):
+        g4_registry.challenge_imports(_ctx(), fs, tmp_path)
+
+
+def test_challenge_import_must_be_a_file(tmp_path: Path) -> None:
+    fs = _files(tmp_path, {"A.lean": "import Challenge.Missing\ndef a := 1\n"})
+    with pytest.raises(GateError, match="not a file of the challenge folder"):
+        g4_registry.challenge_imports(_ctx(), fs, tmp_path)
+
+
+def test_challenge_file_name_is_a_module_name(tmp_path: Path) -> None:
+    with pytest.raises(GateError, match="must be a Lean identifier"):
+        g4_registry.challenge_module(tmp_path / "00-Bad.lean")
+
+
+def test_import_cycle_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fs = _files(tmp_path, {"A.lean": "import Challenge.B\n", "B.lean": "import Challenge.A\n"})
+    def no_lake(cwd: Path) -> str:
+        return "/nonexistent"
+    monkeypatch.setattr(g4_registry, "lake_lean_path", no_lake)
+    with pytest.raises(GateError, match="cycle"):
+        g4_registry.build_challenge_lib(_ctx(), fs, tmp_path, tmp_path / "out")

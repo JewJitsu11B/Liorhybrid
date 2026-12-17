@@ -7,19 +7,19 @@ the files, runs `gates/g4_registry.py --propose-lock`, reviews the proposed lock
 again on a weakened library proposes the weakened statements; nothing it writes is accepted without the
 owner's signature, which is why the tool may live in the checkout.
 
-What it writes into the output folder (`challenges/<target>/`):
-* one file per library module in the transitive import closure of the cited declarations, in import order
-  (`NN_<Module>.lean`): the module's text with its Mathlib imports, its imports of the library dropped (a
-  challenge may not import the target), every `theorem`/`lemma` proof replaced by `sorry` and the keyword
-  written `lemma` (so that it is not itself a challenge), `example`s and `#` commands removed, every unnamed
-  instance named by its full generated name (`instance _root_.Full.Name`), each cited theorem renamed
-  `<name>_challenge_stmt`, and the module wrapped in its own `section` so that its `open`s and `variable`s do
-  not leak into the next file;
-* `ZZ_Statements.lean`: one challenge per cited declaration, stated at top level under its full name with the
+What it writes into the output folder (`challenges/<target>/`), which G4 builds as its own Lean library (file
+`X.lean` is module `Challenge.X`, compiled with only its own imports):
+* one file per library module in the transitive import closure of the cited declarations
+  (`Custodes_Algebra_Octonion.lean` mirrors `Custodes.Algebra.Octonion`): the module's text with its imports in
+  their order, an import of a library module rewritten to the mirroring challenge module (a challenge may not
+  import the target), every `theorem`/`lemma` proof replaced by `sorry` and the keyword written `lemma` (so
+  that it is not itself a challenge), `example`s and `#` commands removed, every unnamed instance named by its
+  full generated name (`instance _root_.Full.Name`), and each cited theorem renamed `<name>_challenge_stmt`;
+* `Statements.lean`: one challenge per cited declaration, stated at top level under its full name with the
   type of the renamed statement: `theorem Full.Name : type_of% @Full.Name_challenge_stmt := sorry`.
 
-Instance names are read from Lean itself: the tool elaborates the files once (without the library) and asks
-the environment which instances each line declared.
+Instance names are read from Lean itself: the tool builds the challenge library once (without the target's
+library) and asks it which instances each line declared.
 
 Usage: python3 tools/challenge_bootstrap.py --root . --registry registry/custodes.toml --out challenges/custodes
 """
@@ -27,14 +27,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates import g4_registry as g4  # noqa: E402
 from gates.common import toml_loads  # noqa: E402
 
 SUFFIX = "_challenge_stmt"
@@ -144,9 +143,8 @@ def cut_proof(text: str) -> str:
 
 
 def transform(text: str, cited: set[str]) -> tuple[str, list[str], list[str]]:
-    """(body, Mathlib-side imports, cited names found)."""
+    """(body, the module's imports in order, cited names found)."""
     lines = text.splitlines()
-    ext = [m for m in imports_of(text)]
     body = [ln for ln in lines if not re.match(r"^import\s", ln)]
     ns: list[tuple[str, str]] = []          # ("ns" | "sec", name)
     out: list[str] = []
@@ -174,76 +172,49 @@ def transform(text: str, cited: set[str]) -> tuple[str, list[str], list[str]]:
         elif END.match(head) and ns:
             ns.pop()
         out.extend(ch)
-    for kind, name in reversed(ns):
-        out.append(f"end {name}" if kind == "ns" or name else "end")
-    return "\n".join(out) + "\n", [i for i in ext], found
+    return "\n".join(out) + "\n", imports_of(text), found
 
 
-def lean_run(lean_dir: Path, src: str, timeout: int) -> str:
-    env = dict(os.environ)
-    env["PATH"] = f"{Path.home() / '.elan' / 'bin'}:{env.get('PATH', '')}"
-    with tempfile.TemporaryDirectory() as td:
-        f = Path(td) / "ChallengeProbe.lean"
-        f.write_text(src, encoding="utf-8")
-        r = subprocess.run(["lake", "env", "lean", str(f)], cwd=lean_dir, capture_output=True, text=True,
-                           timeout=timeout, env=env, check=False)
-    return r.stdout + r.stderr
+def stem_of(mod: str) -> str:
+    """File stem of the challenge module mirroring library module `mod` (module Challenge.<stem>)."""
+    return mod.replace(".", "_")
 
 
+# Every instance the challenge library declares, with its module and line (declaration ranges are stored in
+# the .olean files).
 PROBE = """
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  for (n, _) in env.constants.map₂.toList do
-    if (← liftTermElabM (Meta.isInstance n)) then
-      if let some r ← findDeclarationRanges? n then
-        IO.println s!"CHALINST\\t{r.range.pos.line}\\t{n}"
+  let mods := env.header.moduleNames
+  for (n, _) in env.constants.map₁.toList do
+    if let some i := env.getModuleIdxFor? n then
+      let m := mods[i.toNat]!
+      if (`Challenge).isPrefixOf m && m != `Challenge then
+        if (← liftTermElabM (Meta.isInstance n)) then
+          if let some r ← findDeclarationRanges? n then
+            IO.println s!"CHALINST\\t{m}\\t{r.range.pos.line}\\t{n}"
   IO.println "CHALINST_END"
 """
 
 
-def env_source(files: list[Path]) -> tuple[str, list[tuple[Path, int, int]]]:
-    """The challenge files as one Lean source, as gates/g4_registry.challenge_env builds it, and for each file
-    (path, first line of its body in the source, line of the body's first line in the file)."""
-    imports: list[str] = []
-    bodies: list[tuple[Path, int, str]] = []
-    for f in files:
-        lines = f.read_text(encoding="utf-8").splitlines()
-        for i, line in enumerate(lines):
-            m = re.match(r"^\s*import\s+(.+)$", line)
-            if m:
-                imports += m.group(1).split()
-            elif line.strip() and not line.lstrip().startswith("--"):
-                bodies.append((f, i, "\n".join(lines[i:])))
-                break
-    head = "import Lean\n" + "".join(f"import {m}\n" for m in dict.fromkeys(imports)) + "\n"
-    src = head
-    where: list[tuple[Path, int, int]] = []
-    for k, (f, first, body) in enumerate(bodies):
-        if k:
-            src += "\n\n"
-        where.append((f, src.count("\n") + 1, first + 1))
-        src += body
-    return src + "\n", where
-
-
-def name_instances(files: list[Path], lean_dir: Path) -> int:
-    src, where = env_source(files)
-    out = lean_run(lean_dir, src + PROBE, 3600)
-    if "CHALINST_END" not in out:
+def name_instances(files: list[Path], ctx: g4.LeanCtx, root: Path) -> tuple[int, float]:
+    """Build the challenge library, ask it which instances each file declares, and write their generated names
+    into the unnamed `instance` lines. Returns (instances named, build seconds)."""
+    with tempfile.TemporaryDirectory(prefix="challenge-bootstrap-") as td:
+        lean_path, mods, secs = g4.build_challenge_lib(ctx, files, root, Path(td))
+        src = Path(td) / "Probe.lean"
+        src.write_text("import Lean\n" + "".join(f"import {m}\n" for m in mods) + PROBE, encoding="utf-8")
+        r = g4.run_lean(["lean", str(src)], ctx.cwd, lean_path, 3600)
+    out = r.stdout + r.stderr
+    if r.returncode != 0 or "CHALINST_END" not in out:
         raise RuntimeError("instance probe did not complete:\n" + out[-4000:])
-    errs = [ln for ln in out.splitlines() if ": error" in ln]
-    if errs:
-        raise RuntimeError("challenge files do not elaborate:\n" + "\n".join(errs[:40]))
     by_file: dict[Path, dict[int, str]] = {}
+    file_of = {g4.challenge_module(f): f for f in files}
     for ln in out.splitlines():
         if ln.startswith("CHALINST\t"):
-            _, line_s, name = ln.split("\t")
-            line = int(line_s)
-            for f, start, first in reversed(where):
-                if line >= start:
-                    by_file.setdefault(f, {})[line - start + first] = name
-                    break
+            _, mod, line_s, name = ln.split("\t")
+            by_file.setdefault(file_of[mod], {})[int(line_s)] = name
     named = 0
     for f, at in by_file.items():
         lines = f.read_text(encoding="utf-8").splitlines()
@@ -259,7 +230,7 @@ def name_instances(files: list[Path], lean_dir: Path) -> int:
                 if i > ln_no - 1 and DECL.match(lines[i]):
                     break
         f.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    return named
+    return named, secs
 
 
 def main() -> int:
@@ -282,31 +253,37 @@ def main() -> int:
         old.unlink()
     files: list[Path] = []
     found_all: list[str] = []
-    for k, mod in enumerate(order):
+    holds_cited: list[str] = []
+    for mod in order:
         text = module_path(src, mod).read_text(encoding="utf-8")
         body, imps, found = transform(text, cited)
         found_all += found
-        ext = [i for i in imps if not (i == a.lib or i.startswith(a.lib + "."))]
-        f = out / f"{k:02d}_{mod.replace('.', '_')}.lean"
-        hdr = "".join(f"import {i}\n" for i in ext)
-        f.write_text(hdr + f"-- Challenge definitions from {mod} (bootstrapped from the library by "
-                     "tools/challenge_bootstrap.py;\n-- proofs replaced by sorry, theorems written as lemma, "
-                     "cited theorems renamed *" + SUFFIX + ").\n"
-                     f"section\n{body}end\n", encoding="utf-8", newline="\n")
+        if found:
+            holds_cited.append(mod)
+        own = [i for i in imps if i == a.lib or i.startswith(a.lib + ".")]
+        if any(i not in order for i in own):
+            raise SystemExit(f"{mod} imports a library module outside the closure: {own}")
+        hdr = "".join(f"import {g4.CHALLENGE_ROOT}.{stem_of(i)}\n" if i in own else f"import {i}\n" for i in imps)
+        f = out / f"{stem_of(mod)}.lean"
+        f.write_text(hdr + f"-- Challenge definitions mirroring {mod}, bootstrapped from the library by "
+                     "tools/challenge_bootstrap.py:\n-- proofs replaced by sorry, theorems written as lemma, "
+                     "cited theorems renamed *" + SUFFIX + ".\n" + body, encoding="utf-8", newline="\n")
         files.append(f)
     missing = sorted(cited - set(found_all))
     if missing:
         raise SystemExit("cited declarations not found as theorems in the closure: " + ", ".join(missing))
-    stm = ["-- The challenges: every declaration registry/custodes.toml cites, stated under its full name with the",
-           "-- statement written at its *" + SUFFIX + " lemma in the files before this one.", ""]
+    stm = [f"import {g4.CHALLENGE_ROOT}.{stem_of(m)}" for m in holds_cited]
+    stm += ["-- The challenges: every declaration registry/custodes.toml cites, stated under its full name with the",
+            "-- statement written at its *" + SUFFIX + " lemma in the module it is imported from.", ""]
     for n in sorted(cited):
         stm.append(f"theorem {n} : type_of% @{n}{SUFFIX} := sorry")
         stm.append("")
-    (out / "ZZ_Statements.lean").write_text("\n".join(stm), encoding="utf-8", newline="\n")
-    files.append(out / "ZZ_Statements.lean")
-    named = name_instances(files, root / "lean")
+    (out / "Statements.lean").write_text("\n".join(stm), encoding="utf-8", newline="\n")
+    files.append(out / "Statements.lean")
+    ctx = g4.LeanCtx(root / "lean", "", "", "", [a.lib], [a.lib], False)
+    named, secs = name_instances(files, ctx, root)
     print(json.dumps({"modules": len(order), "challenges": len(cited), "instances_named": named,
-                      "files": len(files)}))
+                      "files": len(files), "library_build_s": round(secs, 1)}))
     return 0
 
 
