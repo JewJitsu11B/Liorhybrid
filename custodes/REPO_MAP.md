@@ -8,14 +8,14 @@
 - `.gitignore`
 - `ELI15.md`: Custodiet Scientiam, explained simply
 - `ELI15.pdf`
-- `FM_3-21_LEAN_rev16.md`: Summary
-- `FM_3-21_LEAN_rev16.pdf`
+- `FM_3-21_LEAN_rev17.md`: Summary
+- `FM_3-21_LEAN_rev17.pdf`
 - `LICENSE.md`: License
 - `MATHIFESTO.md`: The Odyssey Mission: Rigorous Expeditionary Mathematics; or, what the infantry has taught me in exploring m...
 - `MATHIFESTO.pdf`
 - `README.md`: Custodiet Scientiam
-- `custodiet_novelty_review_v0.5.md`: Exhibit 0: The brief: what moved since v0.4
-- `custodiet_novelty_review_v0.5.pdf`
+- `custodiet_novelty_review_v0.6.md`: Exhibit 0: The brief: what moved since v0.5
+- `custodiet_novelty_review_v0.6.pdf`
 - `pyproject.toml`: pip package custodiet-scientiam (Custodiet Scientiam): the Rust custodiet command plus the Python custodesc...
 - `run_gates.py`: Run custodes: first G0 (the gates are tested against planted violations), then every gate on each target an...
 - `rust-toolchain.toml`: Pins the Rust toolchain for the whole package. It lives at the package root (next to pyproject.toml)

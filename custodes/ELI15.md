@@ -12,20 +12,20 @@ checked too.
 
 ## The problem
 
-Computers can now check math proofs. You write a proof in a language called Lean, and a small,
+Computers can now check math proofs. A person writes a proof in a language called Lean, and a small,
 carefully built program (the "kernel") reads every step. If one step is wrong, it refuses. That is
 much stronger than a person reading the proof.
 
-There is a catch. The checker only confirms the exact sentence you hand it. It has no idea what
-you *meant*. Three things can still go wrong:
+There is a catch. The checker only confirms the exact sentence it is handed. It has no idea what
+the author *meant*. Three things can still go wrong:
 
-1. **You checked the wrong sentence.** The paper says one thing and the checked statement says
+1. **The wrong sentence got checked.** The paper says one thing and the checked statement says
    something slightly different, maybe weaker.
 2. **The sentence is true for a silly reason.** "Every unicorn in this room is purple" is true,
    because there are no unicorns. A statement whose assumptions can never be met proves nothing.
 3. **The important claim was never checked at all.** Think of the famous impossible staircase in
-   Escher's drawing. Each flight of stairs, looked at alone, is perfectly normal. Only when you walk
-   all the way around do you notice you are back where you started, so the whole thing cannot
+   Escher's drawing. Each flight of stairs, looked at alone, is perfectly normal. Only a walk all the
+   way around shows that it ends back where it started, so the whole thing cannot
    exist. A checker shown one flight at a time never complains. The mistake lives in the sentence
    "so the staircase exists", and nobody handed that sentence to the checker.
 
@@ -86,9 +86,9 @@ harder to fool.
   reused from earlier runs, and sealed with the release key. For 0.1.8 that run passed all 25 of its
   steps.
 
-## Try it yourself: the self-test
+## The self-test
 
-You can watch the guards being guarded on your own computer. After installing, type:
+Anyone can watch the guards being guarded on their own computer. After installing, type:
 
 ```
 custodiet selftest
@@ -129,7 +129,7 @@ author intended. What Custodiet Scientiam does is shrink that human job to the s
 down exactly what was checked and what is still trusted, and make sure nobody can quietly change it
 later.
 
-## What you still have to trust
+## What still has to be trusted
 
 No system can check itself all the way down. Custodiet Scientiam lists everything still trusted in one place:
 the Lean kernel (backed up by the second checker), three standard axioms that nearly all of modern
@@ -141,8 +141,9 @@ itself, because math cannot test a model against nature. Everything else is chec
 Optimization problems and games can already be checked (version 0.1.6), and the tool already attacks
 itself with a public list of tricks (version 0.1.8). Next come small fixes to the release process
 (version 0.1.8.1), then voting and the fairness of group decisions. Its biggest real-world test is the
-math in its author's own research papers: every release is run against all of it, mistakes found there
-are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will
+math in its author's own research papers: from version 0.1.8 on, every release is run against all of it
+(for 0.1.8, right after the release; from 0.1.8.1, inside the release run itself, without blocking it),
+mistakes found there are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will
 test claims about how people read signs and messages differently, without ever deciding what a message
 "really" means. The full schedule is the Roadmap section of `README.md`.
 

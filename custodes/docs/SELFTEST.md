@@ -1,6 +1,6 @@
 # The Custodiet Scientiam self-test
 
-One command checks that your copy of Custodiet Scientiam works, and shows you exactly what it catches and
+One command checks that an installed copy of Custodiet Scientiam works, and shows exactly what it catches and
 what it does not:
 
 ```
@@ -9,7 +9,7 @@ custodiet selftest
 ```
 
 (`custodiet --selftest` does the same thing.) It takes about 90 seconds (12 threads, Lean included) and writes a report,
-`custodiet-selftest-report.md`, in the folder you ran it from. The report starts with one sentence that says
+`custodiet-selftest-report.md`, in the folder it was run from. The report starts with one sentence that says
 whether everything worked.
 
 The first half of this page explains the idea in plain English. The second half is the exact protocol.
@@ -41,7 +41,7 @@ a wrong number here, a smudged digit there, a missing line, a page stapled in th
 gets all of them, mixed together, without being told which is which.
 
 A good grader passes the 28 perfect sheets and fails every sheet with a planted mistake. Any sheet it gets
-wrong tells you exactly where the grader is weak.
+wrong shows exactly where the grader is weak.
 
 The self-test does exactly this. The 28 perfect sheets are 28 correct certificates that ship inside the package (group **A**). The planted mistakes are 1,901 damaged copies (group **B**). Comparing how the
 tool treats A and B is why this is called an **A/B test**.
@@ -82,7 +82,7 @@ The tool checks a certificate in up to three layers. Each one is a deeper look.
 3. **check: the real proof check.** The claim is handed to the **Lean** proof checker, a program that
    accepts only what it can prove step by step. This is the layer that catches a wrong number in a tidy
    certificate. It needs a copy of the project's source with Lean set up, so a plain `pip install` does not
-   have it. The self-test uses it automatically when it is there and tells you plainly when it is not.
+   have it. The self-test uses it automatically when it is there and says plainly when it is not.
 
 ### What "pass" means
 
@@ -104,7 +104,7 @@ players' payoff tables of a symmetric game and it is the same game. The test kno
 these cases and expects the tool to accept them; refusing them would be a false alarm. The report lists
 them at the end with the reason each one is still true.
 
-### Reading your report
+### Reading the report
 
 - **Bottom line**: one sentence, pass or fail.
 - **Where and why things went wrong**: empty when everything worked.
@@ -112,7 +112,7 @@ them at the end with the reason each one is still true.
 - **False accepts and false rejects, per layer**: the two failure counts from above, layer by layer.
 - **Caught, by family**: how many of each kind of planted mistake each layer caught.
 
-If you ran it with only `pip install`, the report will say that some certificates with wrong numbers
+After a run with only `pip install`, the report says that some certificates with wrong numbers
 passed `validate`. That is expected: those can only be caught by the Lean layer, and the report says how to
 turn it on.
 

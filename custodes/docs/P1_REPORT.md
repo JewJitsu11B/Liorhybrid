@@ -193,7 +193,7 @@ imports Mathlib once.
 | 32 | unique_solve / det / inverse | 56.6 / 56.4 / 50.8 s | 90 / 38 / 88 kB | 41 / 40 |
 | 40 | det | 87 s, peak RSS 13.1 GB | 69.5 kB | 54 / 52 |
 | 48 | det, unique_solve | **killed for memory** (13.5 GB peak, exit 137, after 110–140 s); runner verdict ERROR | 115 / 317 kB | 67 / 66 |
-| 64, 128 | — | not attempted on this engine; see Scaling below | 265 kB–6.6 MB | 91 / 90 (64), 202 / 200 (128) |
+| 64, 128 | n/a | not attempted on this engine; see Scaling below | 265 kB–6.6 MB | 91 / 90 (64), 202 / 200 (128) |
 
 The table above is the first engine: `Matrix (Fin n) (Fin n) ℚ` literals checked by one `decide` over
 `Finset.sum`. Its peak resident memory on Q.det was 7.3 GB at n = 16, 11.0 GB at n = 32 and 13.1 GB at n = 40.
@@ -228,15 +228,15 @@ Three changes, in order:
 | n | spec | integer list, one `decide` | integer list, one declaration per row |
 |---|---|---|---|
 | 32 | det | 10.3 s / 3.38 GB | 9.2 s / 3.03 GB |
-| 48 | det | 24.9 s / 4.39 GB | — |
+| 48 | det | 24.9 s / 4.39 GB | n/a |
 | 64 | det | 43.3 s / 6.42 GB | 43.4 s / 3.51 GB |
 | 64 | inverse | 60.3 s / 8.57 GB | 56.9 s / 3.38 GB |
-| 64 | unique_solve | — | 58.9 s / 3.39 GB |
-| 96 | det | 108.9 s / 10.73 GB | — |
+| 64 | unique_solve | n/a | 58.9 s / 3.39 GB |
+| 96 | det | 108.9 s / 10.73 GB | n/a |
 | 128 | det | **killed for memory** (13.63 GB, exit 137), runner verdict ERROR | **321.1 s / 5.22 GB, ACCEPT** |
-| 128 | inverse | — | **444.4 s / 4.70 GB, ACCEPT** |
-| 128 | unique_solve | — | **438.3 s / 4.70 GB, ACCEPT** |
-| 64 | det, pivoted (1 swap) | permutation in one `decide`: 45.1 s / 4.68 GB | — |
+| 128 | inverse | n/a | **444.4 s / 4.70 GB, ACCEPT** |
+| 128 | unique_solve | n/a | **438.3 s / 4.70 GB, ACCEPT** |
+| 64 | det, pivoted (1 swap) | permutation in one `decide`: 45.1 s / 4.68 GB | n/a |
 | 128 | det, pivoted (1 swap) | permutation in one `decide`: 330.0 s / **13.52 GB** | **341.4 s / 5.70 GB, ACCEPT** |
 
 Every ACCEPT above printed `[propext, Classical.choice, Quot.sound]`.

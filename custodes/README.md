@@ -52,7 +52,7 @@ macOS is not prebuilt yet: there pip builds from source, which needs a Rust tool
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
 instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 
-### Check your install: the self-test
+### Checking an install: the self-test
 
 ```
 custodiet selftest          # or: custodiet --selftest
@@ -66,7 +66,7 @@ checking layer available. About 90 seconds later (on a 12-thread machine, Lean i
 `custodiet-selftest-report.md`, which says in
 plain English whether everything behaved as designed, how many wrong certificates got through and how
 many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
-automatically when you run it inside a clone with Lean built; otherwise the report says it was skipped
+automatically when it runs inside a clone with Lean built; otherwise the report says it was skipped
 and how to turn it on.
 
 What the self-test does, explained for everyone, with the exact protocol after:
@@ -78,19 +78,19 @@ What the self-test does, explained for everyone, with the exact protocol after:
 and only the free-threaded build (3.14t, no GIL) runs it on several cores at once, so 3.14t is
 recommended for everyone:
 
-| your Python | what you get |
+| Python build | result |
 |---|---|
 | standard build (3.10 to 3.14) | everything works, one core at a time |
 | 3.13t | multithreaded, but the pinned numpy 2.5.3, scipy 1.18.1 and hypothesis 6.173.2 have no 3.13t builds, so the full checks cannot be installed |
 | 3.14t | everything works, multithreaded |
 
 ```
-custodiet pyenv          # says which case you are in; offers to set up a 3.14t environment (asks first)
+custodiet pyenv          # says which case applies; offers to set up a 3.14t environment (asks first)
 custodiet pyenv --yes    # set it up without asking (needs python3.14t installed)
 ```
 
-It never changes your current environment: it creates a new one (default `~/.venvs/custodiet-314t`) and
-tells you how to switch. `custodiet selftest` runs the same check first. Getting python3.14t itself:
+It never changes the current environment: it creates a new one (default `~/.venvs/custodiet-314t`) and
+prints how to switch. `custodiet selftest` runs the same check first. Getting python3.14t itself:
 Ubuntu `sudo apt-get install python3.14-nogil` (deadsnakes PPA); Windows `py install 3.14t`; macOS the
 python.org installer with "Free-threaded Python" selected.
 

@@ -210,13 +210,13 @@ A certificate that a $4\times4$ rational matrix $A$ is singular, from `python/ex
 
 # Exhibit E: The evidence ledger
 
-Reported counts from distinct suites. They measure coverage, not accuracy or speed, and are not independent statistical trials: they must not be added. The 17 Dec row is the v0.1.8 release battery. The 16 Dec figures come from the battery logs of that day, in the release checkout with F2 included, before it was committed and merged. The G0 count of 115 comes from the v0.1.6 release battery of the same day, on the main branch at `d257c8e`.
+Reported counts from distinct suites. They measure coverage, not accuracy or speed, and are not independent statistical trials: they must not be added. The 17 Dec row is the v0.1.8 release battery. The 16 Dec figures come from the battery logs of that day, in the release checkout with F2 included, before it was committed and merged. The G0 count of 229 comes from integration check 7 of 17 December 2026 (commit `48e6e6c`), the last G0 count reported before the release battery; the v0.1.6 release battery of 16 December, on the main branch at `d257c8e`, held 115.
 
 | **Count** | **What was planted or checked** | **Source** |
 |:---|:---|:---|
 | **19 / 19** accepted | G5 on `targets/custodes.toml`: 11 worked examples plus 8 seeded generated certificates ($n = 3$ to $6$). | G5 log, 16 Dec 2026 |
 | **185 / 185** caught | 55 value corruptions, re-sealed so only the mathematics is wrong, all rejected by the kernel; 130 structural corruptions, all refused before it. | G5 log, 16 Dec; split from P1_REPORT.md |
-| **115 / 115** as expected | G0 fixtures, 96 faults and 19 must-pass controls, in front of all nine gates (G0 itself 6, G1 14, G2 12, G3 8, G4 17, G5 13, G6 11, G7 9, G8 25). | G0 log, v0.1.6 battery, 16 Dec 2026 |
+| **229 / 229** as expected | G0 fixtures in front of 16 gates (G0 itself 6, G1 14, G2 12, G3 14, G4 47, G5 13, G6 11, G7 9, G8 33, POLICY 9, RECEIPT 6, SANDBOX 5, ATTACKS 6, ALEXANDRIA 25, DECLCERT 8, REUSE 11). | G0 log, integration check 7, 17 Dec 2026 |
 | **0 / 1,816** through | The self-test: 1,816 corrupted copies of 28 bundled certificates, none accepted wrongly; 113 correct ones, no false alarm. 85 corrupted copies still state a true claim and count among the 113 that must be accepted; the 34 added on 16 December were each re-decided true by Z3. | self-test log, 16 Dec 2026 |
 | **2,377 / 2,377** | Mutation testing of the certificate tooling: every mutant killed, or argued equivalent with a written reason. | mutmut log, 16 Dec 2026 |
 | **67** and **29 / 29** | F2: exact re-checks that decide each game claim without reading the witness, and Z3 confirming all 29 games of the corpus. | development copy, 16 Dec 2026 |
