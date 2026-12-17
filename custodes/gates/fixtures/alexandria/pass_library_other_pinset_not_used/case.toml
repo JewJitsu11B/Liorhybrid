@@ -1,0 +1,3 @@
+kind = "library_find"
+decl = "Matrix.one_mul"
+module = "Mathlib.Data.Matrix.Mul"

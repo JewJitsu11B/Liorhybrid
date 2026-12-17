@@ -1,0 +1,13 @@
+{
+ "decl": "Matrix.one_mul",
+ "source": "library",
+ "pinset": "lean-v4.35.0-mathlib-56a0058-9a58ad788c68a9eb",
+ "env_pins": {
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "mathlib": "0000000000000000000000000000000000000000",
+  "physlib": "not used",
+  "bin.lean": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "bin.leanchecker": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bin.nanoda_bin": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+ }
+}

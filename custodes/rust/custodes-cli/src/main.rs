@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{exit, Command};
 
 const USAGE: &str = "\
-usage: custodiet [--root DIR] [--json] <command>
+usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
 
   selftest [OPTIONS]      full-system A/B test: install checks, then 28 known-correct certificates
                           and ~750 corrupted copies through every layer available; writes a
@@ -39,6 +39,18 @@ usage: custodiet [--root DIR] [--json] <command>
                           checkout: signatures, tree hash, override-log head; exit 0 holds, 1 does not
   gui                     the desktop window over the same steps: checkboxes, live status, report,
                           'Save as CI config' (needs Tk)
+  api VERB [ARGS] [--json] the Cert Library of Alexandria (one JSON object per call: verdict, trust,
+                          data, errors, provenance, seconds): search QUERY, get KEY [--live], specs,
+                          schema SPEC_ID, validate FILE, recheck FILE, check FILE [--reuse];
+                          exit 0 PASS/FOUND/REUSED, 1 REJECT/NOT_FOUND/STALE, 2 ERROR
+  library status | setup | fetch SRC [--pinset P] [--network] | remove P
+                          the optional library of lemma certificates: what is installed, install a
+                          pin set from a local archive (every signature and sha256 verified first;
+                          a URL only with --network), remove a fetched pin set. CUSTODES_LIBRARY=off
+                          turns it off; answers are the same, only slower. The first command run
+                          in a terminal asks once whether to install it (default N, not
+                          recommended for normal use; stored in ~/.config/custodes/setup.toml);
+                          `library setup` asks again; --non-interactive or CI=true never asks
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
 
 The checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
@@ -48,11 +60,44 @@ exit: 0 accept, 1 reject, 2 error (run: 3 passed with skips)";
 struct Opts {
     root: Option<PathBuf>,
     json: bool,
+    non_interactive: bool,
+}
+
+/// `library = "..."` present in setup.toml: the first-run question was answered.
+fn setup_answered(text: &str) -> bool {
+    text.lines().any(|l| l.split('=').next().map(str::trim) == Some("library"))
+}
+
+/// The first-run setup choice (custodes_cert.library.first_run): asked once, only with a terminal on stdin and
+/// stdout, never under CI=true or --non-interactive. Python is started only when the question is still open.
+fn maybe_first_run(o: &Opts, a: &[&str]) {
+    use std::io::IsTerminal;
+    if o.non_interactive || matches!(a, ["library", ..]) {
+        return;
+    }
+    if matches!(std::env::var("CI").map(|v| v.trim().to_lowercase()).as_deref(), Ok("true" | "1" | "yes")) {
+        return;
+    }
+    if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
+        return;
+    }
+    let dir = std::env::var_os("CUSTODES_CONFIG_DIR").map(PathBuf::from).or_else(|| {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config").join("custodes"))
+    });
+    let Some(dir) = dir else { return };
+    if std::fs::read_to_string(dir.join("setup.toml")).is_ok_and(|t| setup_answered(&t)) {
+        return;
+    }
+    py_module(o, "custodes_cert.library", &["first-run"], PyArgs::Root, 2);
 }
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let mut o = Opts { root: std::env::var_os("CUSTODES_ROOT").map(PathBuf::from), json: false };
+    let mut o = Opts {
+        root: std::env::var_os("CUSTODES_ROOT").map(PathBuf::from),
+        json: false,
+        non_interactive: false,
+    };
     loop {
         match args.first().map(String::as_str) {
             Some("--json") => {
@@ -61,6 +106,10 @@ fn main() {
             }
             Some("--root") if args.len() > 1 => {
                 o.root = Some(PathBuf::from(args.remove(1)));
+                args.remove(0);
+            }
+            Some("--non-interactive") => {
+                o.non_interactive = true;
                 args.remove(0);
             }
             Some("--selftest") => {
@@ -75,6 +124,7 @@ fn main() {
         }
     }
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    maybe_first_run(&o, &a);
     let code = match a.as_slice() {
         ["cert", "validate", f] => cert_validate(&o, f),
         ["cert", "recheck", f] => cert_recheck(&o, f),
@@ -86,6 +136,8 @@ fn main() {
         ["run", rest @ ..] => py_module(&o, "custodes_cert.runner", rest, PyArgs::Root, 4),
         ["gui", rest @ ..] => py_module(&o, "custodes_cert.gui", rest, PyArgs::Root, 2),
         ["verify", dir] => py_module(&o, "custodes_cert.receipt", &["verify", dir], PyArgs::Root, 1),
+        ["api", rest @ ..] => py_module(&o, "custodes_cert.api", rest, PyArgs::Root, 2),
+        ["library", rest @ ..] => py_module(&o, "custodes_cert.library", rest, PyArgs::Root, 2),
         _ => {
             eprintln!("{USAGE}");
             2
@@ -374,8 +426,16 @@ fn exit_code(status: std::io::Result<Option<i32>>, max_code: i32, py: &Path) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_code, gate_scripts};
+    use super::{exit_code, gate_scripts, setup_answered};
     use std::path::Path;
+
+    #[test]
+    fn first_run_question_is_open_until_library_is_answered() {
+        assert!(!setup_answered(""));
+        assert!(!setup_answered("library_date = \"2026-12-17\"\nother = 1\n"));
+        assert!(setup_answered("library = \"declined\"\nlibrary_date = \"2026-12-17\"\n"));
+        assert!(setup_answered("  library= \"accepted\""));
+    }
 
     #[test]
     fn run_keeps_exit_3_and_4_and_others_cap_at_2() {

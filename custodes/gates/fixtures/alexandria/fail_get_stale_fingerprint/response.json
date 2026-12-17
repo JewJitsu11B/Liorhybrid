@@ -1,0 +1,34 @@
+{
+ "verdict": "FOUND",
+ "trust": "unchecked",
+ "data": {
+  "key": "Oct.N_mul",
+  "tag": "Oct.N_mul",
+  "registry": "custodes",
+  "decl": "Custodes.Oct.N_mul",
+  "module": "Custodes.Algebra.Octonion",
+  "statement": "∀ {R : Type u_1} [inst : CommRing R] (x y : Custodes.Oct R), (x * y).N = x.N * y.N",
+  "fingerprint": {
+   "expr_hash": "4063083959",
+   "deps_hash": "3762330080421475309",
+   "pp_sha256": "b15476c6f27e2f536b2ea6116df6ae8ccb7a890b90a5a8a02093a164d42c72bd"
+  },
+  "freshness": "not checked (live=False): the registry file as committed"
+ },
+ "errors": [],
+ "provenance": {
+  "api": "custodes.alexandria/1",
+  "verb": "get",
+  "authority": "the release gates (G0 to G8); no answer here is a release verdict",
+  "root": "/home/sam_leizerman/custodes-alex/custodes",
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "manifest_sha256": "cfeca53e16ea2433d3a427c9bc711fd757e3973bf6fed3256f9d005549e0328b",
+  "git_head": "03afa13ca407a9fde7a73e57f554afa0a21d988f",
+  "python": "3.14.11",
+  "libs": {
+   "flint": "0.9.0",
+   "sympy": "1.14.0"
+  }
+ },
+ "seconds": 0.0126
+}

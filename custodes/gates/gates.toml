@@ -90,3 +90,15 @@ script = "attacks.py"
 fixtures = "fixtures/attacks_g0"
 arg = "--entries"
 case_file = "entries"
+
+# The Cert Library of Alexandria (v0.1.10, phase 1 and phase 3b seed): the API contract on its own answers, on
+# planted answers, on index labels and on lemma certificates (trust upgrade, PASS instead of REUSED, reuse after
+# an input changed, stale fingerprint from get, instruction-like text not inert, indexed shown as kernel+replay,
+# lemma certificate reused after its closure changed or signed with an unknown key). Cases are built by
+# fixtures/alexandria/_build/build_fixtures.py; one case calls the Lean kernel.
+[[gate]]
+id = "ALEXANDRIA"
+script = "alexandria_check.py"
+fixtures = "fixtures/alexandria"
+arg = "--case"
+case_file = "case.toml"
