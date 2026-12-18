@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Z3: a third, independent decision procedure for five claim families.
+"""Z3: a third, independent decision procedure for six claim families.
 
 What it decides (the CLAIM, never the witness):
 
@@ -37,6 +37,14 @@ What it decides (the CLAIM, never the witness):
   LPs, a guarantee of v for player 0 and a hold to v by player 1 (both sat; sigma is never read). Interval:
   every payoff entry is a real variable in its box; accept = no table breaks the equilibrium, reject = no
   table makes one, abstain = both kinds exist (u_yes, u_no are never read).
+
+* Q.mod_conditional / Q.mod_contrast (family moderation): one or two strata of a finite Lawvere space with
+  observations. Every response is a vector of nonnegative real variables, admissible when it agrees with the
+  observations and is nonexpansive along every finite distance. The verdict is decided from the data alone
+  (QF_LRA): an admissible response (pair) at or below tau, and one at or above tau, each sat or unsat;
+  accept = none at or below, reject = none at or above, abstain = both exist. The metric and the
+  consistency of each stratum are part of the claim (a broken triangle or inconsistent data make it false).
+  The reported bounds L, U are never read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -184,7 +192,10 @@ FAMILY_OF = {"Q.unique_solve": "unique_solve", "Q.posdef": "posdef", "QI.posdef"
              "Q.game_correlated": "games", "Q.game_not_correlated": "games", "Q.game_zero_sum_value": "games",
              "Q.game_interval_accept": "games", "Q.game_interval_reject": "games",
              "Q.game_interval_abstain": "games"}
-FAMILIES = ("unique_solve", "posdef", "farkas", "lp", "games")
+FAMILIES = ("unique_solve", "posdef", "farkas", "lp", "games", "moderation")
+# F4 moderation (v0.1.8.1 step 6): its own family, its own worker
+CERT_DIRS.append(ROOT / "python" / "corpus" / "moderation")
+FAMILY_OF.update({"Q.mod_conditional": "moderation", "Q.mod_contrast": "moderation"})
 TIMEOUT_MS = 120_000
 MAX_THREADS = 3
 
@@ -723,6 +734,119 @@ def decide_game_interval_abstain(data: object, ctx: Z3Context) -> tuple[bool, st
     return False, f"equilibrium table {'found' if a else 'missing'}, non-equilibrium table {'found' if b else 'missing'}"
 
 
+# ---- F4 moderation (lean/Custodes/Inference/Moderation.lean): Q.mod_conditional, Q.mod_contrast.
+# A response g on the points 0..n-1 is a vector of nonnegative reals; it is admissible when it agrees with the
+# observations and g(u) <= g(v) + d(v, u) for every finite distance. Z3 decides the VERDICT from the data
+# (existence of admissible responses on each side of tau, QF_LRA); the reported bounds L, U are never read
+# (a bound corruption is caught by the kernel and by check_kan_bounds.py, not here). Real-valued responses
+# suffice: an admissible [0, inf]-valued response capped at a large constant stays admissible.
+
+ModStratum = tuple[list[list[Fraction | None]], list[int], list[Fraction]]
+
+
+def _mod_ext(v: object) -> Fraction | None:
+    return None if v == "inf" else q(v)
+
+
+def _mod_stratum(v: object, n: int) -> ModStratum:
+    obj = as_dict(v)
+    if obj is None:
+        raise Refused("malformed_stratum: not an object")
+    rows = json_rows(obj.get("d"))
+    if len(rows) != n or any(len(r) != n for r in rows):
+        raise Refused("malformed_stratum: d is not n x n")
+    d = [[_mod_ext(e) for e in r] for r in rows]
+    pts_l, vals_l = as_list(obj.get("pts")), as_list(obj.get("vals"))
+    if pts_l is None or vals_l is None or not 1 <= len(pts_l) == len(vals_l):
+        raise Refused("malformed_stratum: pts and vals")
+    pts: list[int] = []
+    for p in pts_l:
+        if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p < n:
+            raise Refused(f"malformed_stratum: point {p!r} out of range")
+        pts.append(p)
+    return d, pts, [q(x) for x in vals_l]
+
+
+def _mod_input(data: object) -> tuple[dict[object, object], int, int, Fraction, list[ModStratum]]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_moderation: data")
+    n, x = obj.get("n"), obj.get("x")
+    if not (isinstance(n, int) and isinstance(x, int) and not isinstance(n, bool) and 1 <= n and 0 <= x < n):
+        raise Refused("malformed_moderation: n or x")
+    raw = as_list(obj.get("strata")) if "strata" in obj else [obj.get("stratum")]
+    if raw is None:
+        raise Refused("malformed_moderation: strata")
+    return obj, n, x, q(obj.get("tau")), [_mod_stratum(s, n) for s in raw]
+
+
+def _mod_metric_ok(d: list[list[Fraction | None]]) -> bool:
+    """Lawvere metric, exactly: zero diagonal, nonnegative, triangle in [0, inf] (None is infinity)."""
+    n = len(d)
+
+    def le(a: Fraction | None, b: Fraction | None) -> bool:
+        return b is None or (a is not None and a <= b)
+
+    def plus(a: Fraction | None, b: Fraction | None) -> Fraction | None:
+        return None if a is None or b is None else a + b
+    return (all(d[u][u] == 0 for u in range(n)) and all(e is None or e >= 0 for r in d for e in r)
+            and all(le(d[u][w], plus(d[u][v], d[v][w])) for u in range(n) for v in range(n) for w in range(n)))
+
+
+def _mod_admissible(st: ModStratum, g: list[Z3Arith], ctx: Z3Context) -> Z3Bool:
+    d, pts, vals = st
+    n = len(d)
+    return zand([gu >= 0 for gu in g] +
+                [g[u] <= g[v] + rv(e, ctx) for u in range(n) for v in range(n) if (e := d[v][u]) is not None] +
+                [zeq(g[p], rv(f, ctx)) for p, f in zip(pts, vals)], ctx)
+
+
+def _mod_sat(fs: list[Z3Bool], ctx: Z3Context) -> bool:
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zand(fs, ctx))
+    return check(sv) == z3.sat
+
+
+def _mod_verdict(data: object, ctx: Z3Context) -> tuple[str, str]:
+    """The verdict the data force, or ("none", why) when the claim's preconditions fail."""
+    _, n, x, tau, strata = _mod_input(data)
+    if tau < 0:
+        return "none", "tau is negative"
+    for k, st in enumerate(strata):
+        if not _mod_metric_ok(st[0]):
+            return "none", f"stratum {k}: the distances are not a Lawvere metric"
+        if any(f < 0 for f in st[2]):
+            return "none", f"stratum {k}: a negative observed value"
+    gs = [[z3.Real(f"g{k}_{u}", ctx) for u in range(n)] for k in range(len(strata))]
+    adm = [_mod_admissible(st, g, ctx) for st, g in zip(strata, gs)]
+    for k, a in enumerate(adm):
+        if not _mod_sat([a], ctx):
+            return "none", f"stratum {k}: no admissible response (inconsistent data)"
+    t = rv(tau, ctx)
+    if len(strata) == 1:
+        below = _mod_sat([adm[0], gs[0][x] <= t], ctx)
+        above = _mod_sat([adm[0], gs[0][x] >= t], ctx)
+    elif len(strata) == 2:
+        below = _mod_sat([adm[0], adm[1], gs[0][x] <= gs[1][x] + t], ctx)
+        above = _mod_sat([adm[0], adm[1], gs[1][x] + t <= gs[0][x]], ctx)
+    else:
+        raise Refused("malformed_moderation: one stratum or two")
+    v = "abstain" if below and above else "accept" if above else "reject"
+    return v, f"a response at or below the threshold {'exists' if below else 'does not exist'}, at or above " \
+              f"{'exists' if above else 'does not exist'}"
+
+
+def decide_mod(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = as_dict(data) or {}
+    claimed = obj.get("verdict")
+    if claimed not in ("accept", "reject", "abstain"):
+        raise Refused(f"malformed_moderation: verdict {claimed!r}")
+    got, why = _mod_verdict(data, ctx)
+    if got == claimed:
+        return True, f"{got}: {why}"
+    return False, f"claimed {claimed}, the data force {got}: {why}"
+
+
 def leading_minors_positive(S: list[list[Fraction]]) -> bool:
     """Sylvester, exact: every leading principal minor > 0 (S symmetric). Fraction elimination."""
     n = len(S)
@@ -947,7 +1071,8 @@ def cert_item(path: Path, iid: str, kind: str, expect: str = "confirm", why: str
               "Q.game_zero_sum_value": decide_game_zero_sum_value,
               "Q.game_interval_accept": decide_game_interval_accept,
               "Q.game_interval_reject": decide_game_interval_reject,
-              "Q.game_interval_abstain": decide_game_interval_abstain}[spec]
+              "Q.game_interval_abstain": decide_game_interval_abstain,
+              "Q.mod_conditional": decide_mod, "Q.mod_contrast": decide_mod}[spec]
         # decoded inside the worker; a malformed value raises Refused there and is reported as such
         fn_checked: Callable[[Z3Context], tuple[bool, str]] = functools.partial(fn, data)
         return Item(iid, fam, kind, fn_checked, expect, why)

@@ -1362,4 +1362,4 @@ def produce(spec_id: str, *args: object) -> Cert:
 
 # ---------- F4 moderation (lean/Custodes/Inference/Moderation.lean) ----------
 # specs_moderation adds Q.mod_conditional and Q.mod_contrast to SPECS and PRODUCERS on import.
-from . import specs_moderation  # noqa: E402,F401
+from . import specs_moderation as specs_moderation  # noqa: E402  (re-exported: imported for its effect)

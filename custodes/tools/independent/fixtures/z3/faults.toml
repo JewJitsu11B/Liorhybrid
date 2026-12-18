@@ -270,3 +270,40 @@ file = "game_abstain_on_accept.json"
 expect = "disagree"
 why = "ABSTAIN claimed for (D,D); it is an equilibrium for every table in the box"
 
+# F4 moderation (v0.1.8.1 step 6). The verdict is the claim Z3 decides; a reported bound off by one unit
+# is a witness-only corruption (Z3 never reads L, U) caught by the kernel and check_kan_bounds.py.
+
+[[fault]]
+id = "z3_mod_contrast_tie_accept"
+kind = "cert"
+file = "mod_contrast_tie_claimed_accept.json"
+expect = "disagree"
+why = "contrast with U2 + tau = L1 exactly (3 + 1 = 4) claimed ACCEPT; equality abstains"
+
+[[fault]]
+id = "z3_mod_cond_tie_accept"
+kind = "cert"
+file = "mod_cond_tie_claimed_accept.json"
+expect = "disagree"
+why = "conditional effect with tau = U = 3 claimed ACCEPT; the data force ABSTAIN"
+
+[[fault]]
+id = "z3_mod_contrast_swapped"
+kind = "cert"
+file = "mod_contrast_strata_swapped.json"
+expect = "disagree"
+why = "the ACCEPT contrast with its strata swapped (bounds relabelled to match): the data force REJECT"
+
+[[fault]]
+id = "z3_mod_not_metric"
+kind = "cert"
+file = "mod_contrast_not_metric.json"
+expect = "disagree"
+why = "stratum 1 with d(0,4) = 5 > d(0,1) + d(1,4) = 4: not a Lawvere metric, so no verdict holds"
+
+[[fault]]
+id = "z3_mod_inconsistent"
+kind = "cert"
+file = "mod_cond_inconsistent.json"
+expect = "disagree"
+why = "observations 102 at dose 0 and 6 at dose 4 under a 1-Lipschitz response: no admissible response"
