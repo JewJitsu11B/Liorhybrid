@@ -1,7 +1,9 @@
 """Build a LaTeX paper's PDF and its Markdown edition, figures included.
 
-    python tools/tex2md.py --paper fm          build and convert one paper declared in tools/doc_stats.toml
-    python tools/tex2md.py --paper fm --md-only    convert only (still compiles in a scratch copy, for the aux file)
+    python tools/tex2md.py --paper fm17        build and convert one paper declared in tools/tex2md.toml
+    python tools/tex2md.py --paper fm17 --md-only    convert only (still compiles in a scratch copy, for the aux file)
+
+tools/doc_stats.py calls it with --config tools/doc_stats.toml for a draft whose stats passages it rewrote.
 
 The PDF is compiled in a scratch copy of the source folder, so no build output lands in the repository.
 The Markdown edition is produced by pandoc from a preprocessed copy of the source:
@@ -464,8 +466,8 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--paper", required=True, help="id of a [[paper]] in tools/doc_stats.toml")
-    ap.add_argument("--config", type=Path, default=ROOT / "tools" / "doc_stats.toml")
+    ap.add_argument("--paper", required=True, help="id of a [[paper]] in the config (default tools/tex2md.toml)")
+    ap.add_argument("--config", type=Path, default=ROOT / "tools" / "tex2md.toml")
     ap.add_argument("--md-only", action="store_true", help="leave the committed PDF alone; write only the Markdown")
     a = ap.parse_args(argv)
     papers: list[dict[str, Any]] = toml_loads(a.config.read_text(encoding="utf-8")).get("paper", [])
