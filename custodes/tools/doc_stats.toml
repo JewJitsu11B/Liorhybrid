@@ -98,12 +98,12 @@ title = "The Custodiet Scientiam self-test"
 # released edition follows that edition (and its errata) and never edits it.
 # The current editions only; earlier editions stay in docs/manual (index: docs/manual/README.md).
 [[mirror]]
-src = "docs/manual/FM_3-21_LEAN_rev17.pdf"
-dst = "FM_3-21_LEAN_rev17.pdf"
+src = "docs/manual/FM_3-21_LEAN_rev18.pdf"
+dst = "FM_3-21_LEAN_rev18.pdf"
 
 [[mirror]]
-src = "docs/manual/FM_3-21_LEAN_rev17.md"
-dst = "FM_3-21_LEAN_rev17.md"
+src = "docs/manual/FM_3-21_LEAN_rev18.md"
+dst = "FM_3-21_LEAN_rev18.md"
 
 [[mirror]]
 src = "docs/manual/custodiet_novelty_review_v0.6.pdf"
