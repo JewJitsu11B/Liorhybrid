@@ -5,7 +5,7 @@ files. Deprecated editions are kept, unchanged, in [deprecated/](deprecated/READ
 
 | Document | Edition | Status | PDF | Markdown |
 |---|---|---|---|---|
-| FM 3-21.LEAN | rev. 18 | current edition, v0.1.8.1, 18 December 2026 | [PDF](FM_3-21_LEAN_rev18.pdf) | [MD](FM_3-21_LEAN_rev18.md) |
+| FM 3-21.LEAN | rev. 18 | current edition, v0.1.8.1, 18 December 2026; errata edition 18 December 2026: 1 correction (the scope of the Arrow base case), see its errata appendix and [ERRATA_SOP](../ERRATA_SOP.md) | [PDF](FM_3-21_LEAN_rev18.pdf) | [MD](FM_3-21_LEAN_rev18.md) |
 | FM 3-21.LEAN | rev. 17 | previous release edition (v0.1.8, 17 December 2026); errata edition 17 December 2026: 9 corrections and the page-1 disclosure, see its errata appendix and [ERRATA_SOP](../ERRATA_SOP.md) | [PDF](FM_3-21_LEAN_rev17.pdf) | [MD](FM_3-21_LEAN_rev17.md) |
 | Novelty review | v0.6 | current release edition (v0.1.8, 17 December 2026); errata edition 17 December 2026: the disclosure added, see its errata appendix | [PDF](custodiet_novelty_review_v0.6.pdf) | [MD](custodiet_novelty_review_v0.6.md) |
 
