@@ -1,0 +1,4 @@
+[case]
+check = "flags"
+release = true
+cold = false

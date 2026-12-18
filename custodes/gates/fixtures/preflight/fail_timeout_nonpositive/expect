@@ -1,0 +1,2 @@
+fail
+preflight: no declared timeout: non-positive timeout_s on g1

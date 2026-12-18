@@ -125,3 +125,16 @@ script = "reuse_check.py"
 fixtures = "fixtures/reuse"
 arg = "--case"
 case_file = "case.toml"
+
+# Preflight (v0.1.8.1 step 1): every check that must pass before a run, each on a planted setup error it must
+# refuse for its named reason (a wrong lean, a binary hash or PATH shadow, a key with the wrong mode, header or
+# namespaces, a release not signed by the release key, a dirty generated file, a held battery lock, short disk,
+# a budget over the pool, a missing timeout, --fresh flags, a release run that is not cold; for G3 a stale build,
+# an unwritable export folder, a wrong export format, a peak over its cap, an orphan .olean, a dropped unit, a
+# fresh or hooked mode, an estimate past the limit); pass cases include the checks on this checkout itself.
+[[gate]]
+id = "PREFLIGHT"
+script = "preflight_check.py"
+fixtures = "fixtures/preflight"
+arg = "--case"
+case_file = "case.toml"
