@@ -28,7 +28,7 @@
 \newcommand{\pathcheck}[1]{\ifdefempty{\pathnextlabel}{\ifnum\getpagerefnumber{#1}>\value{page}\relax\def\pathnextlabel{#1}\fi}{}}
 \newcommand{\pathgo}[2]{\def\pathnextlabel{}\edef\pathlist{\csuse{pathstops@#1}}%
   \expandafter\forcsvlist\expandafter\pathcheck\expandafter{\pathlist}%
-  \ifdefempty{\pathnextlabel}{#2\,end}{\textcolor{blue!60!black}{\expandafter\hyperref\expandafter[\pathnextlabel]{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}
+  \ifdefempty{\pathnextlabel}{#2\,end}{\expandafter\hyperref\expandafter[\pathnextlabel]{\textcolor{blue}{\underline{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}}
 \pathstops{M}{stop:matters,stop:demo,stop:apart,stop:flow,stop:plan,stop:next,stop:questions,sec:trust,sec:validation,sec:checks}
 \pathstops{C}{stop:doctrine,stop:problem,stop:beyond,stop:hide,stop:gap,stop:computable,stop:finite,stop:prob,sec:infer,sec:trust}
 \pathstops{P}{stop:problem,stop:demo,stop:short,stop:computable,stop:sphere,stop:cup,stop:gauge,sec:trust,sec:validation}
@@ -40,7 +40,7 @@
 % ---- reading-path notes: a lettered footnote per path at each of its stops, linking the next stop
 \newcounter{pathfn}
 \newcommand{\pathfn}[3]{\stepcounter{pathfn}\begingroup\renewcommand{\thefootnote}{#1}\renewcommand{\theHfootnote}{pathfn.\arabic{pathfn}}%
-  \footnote{\scriptsize\pathname{#1}: #2\ \ifstrempty{#3}{\textit{End of path #1.}}{\textcolor{blue!60!black}{\hyperref[#3]{Next for #1: p.\,\getpagerefnumber{#3}}}}}%
+  \footnote{\scriptsize\pathname{#1}: #2\ \ifstrempty{#3}{\textit{End of path #1.}}{\hyperref[#3]{\textcolor{blue}{\underline{Next for #1: p.\,\getpagerefnumber{#3}}}}}}%
   \addtocounter{footnote}{-1}\endgroup}
 \newcommand{\pathname}[1]{\ifstrequal{#1}{M}{Program manager}{\ifstrequal{#1}{C}{Category theorist}{\ifstrequal{#1}{P}{Physicist}{\ifstrequal{#1}{G}{Game theorist}{Risk and decision}}}}}
 \newcommand{\pathrecap}[1]{\par\nopagebreak\hfill{\scriptsize\sffamily\color{blue!60!black}Recap for the reading path}#1\par}
