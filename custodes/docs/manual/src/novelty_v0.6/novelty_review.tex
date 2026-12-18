@@ -201,17 +201,17 @@
     at ([xshift=-10mm,yshift=-148mm]current page.north east)
     {{\display\color{red}TESTED SO FAR}\\[0.6mm]
      \sffamily\scriptsize\color{navy}
-     \textbf{28 bundled certificates:} exact linear algebra, Gaussian rationals, a finite monoid, linear programs (F1) and finite games (F2).\\[0.4mm]
+     \textbf{47 bundled certificates:} exact linear algebra, Gaussian rationals, a finite monoid, linear programs (F1) and finite games (F2).\\[0.4mm]
      \textbf{Faults:} integrity, numeric, type, encoding, shape, schema, semantic; for games, payoff tables swapped and transposed. Almost all re-sealed.\\[0.4mm]
      \textbf{3 layers:} form, re-check, Lean kernel.\\[0.4mm]
-     \textbf{Result, 16 Dec:} 0 of 1,816 wrong certificates through; 0 false alarms on 113 correct ones.\\[0.4mm]
+     \textbf{Result, 18 Dec:} 0 of 2,964 wrong certificates through; 0 false alarms on 166 correct ones.\\[0.4mm]
      {\color{dusk}Advanced self-test, code and kernel layers: 19/19 on F1 and F2.
 % BATTERY-STATUS
      Full run: 58/58 faults caught. Not yet: claims outside these families.\par}};
   \stampnode{([xshift=108mm,yshift=-203mm]current page.north west)}{-6}{red}{REVIEWED WITHIN SCOPE}
   % evidence ribbon
   \fill[cream,opacity=0.96] ([yshift=-212mm]current page.north west) rectangle ([yshift=-228mm]current page.north east);
-  \foreach \i/\n/\lab in {0/{19\,/\,19}/accepted,1/{185\,/\,185}/corruptions caught,2/{229\,/\,229}/gate cases as expected,3/{0\,/\,1{,}816}/forgeries through,4/{2{,}377}/mutants killed or equivalent}{
+  \foreach \i/\n/\lab in {0/{19\,/\,19}/accepted,1/{185\,/\,185}/corruptions caught,2/{229\,/\,229}/gate cases as expected,3/{0\,/\,2{,}964}/forgeries through,4/{2{,}377}/mutants killed or equivalent}{
     \node[font=\display\large,text=navy] at ([xshift={(\i-2)*38mm},yshift=-217.5mm]current page.north) {\n};
     \node[font=\sffamily\scriptsize\bfseries,text=red] at ([xshift={(\i-2)*38mm},yshift=-224mm]current page.north) {\MakeUppercase{\lab}};}
   % the five stages
@@ -285,7 +285,7 @@
   % evidence strip
   \begin{scope}[shift={([yshift=-232mm]current page.north)}]
     \node[font=\display\large,text=red] at (0,9mm) {THE EVIDENCE, AS REPORTED};
-    \foreach \i/\n/\lab in {0/{19\,/\,19}/valid certificates accepted,1/{185\,/\,185}/corruptions caught,2/{229\,/\,229}/gate cases as expected (G0),3/{0\,/\,1{,}816}/wrong certificates through (self-test),4/{2{,}377}/mutants killed or argued equivalent}{
+    \foreach \i/\n/\lab in {0/{19\,/\,19}/valid certificates accepted,1/{185\,/\,185}/corruptions caught,2/{229\,/\,229}/gate cases as expected (G0),3/{0\,/\,2{,}964}/wrong certificates through (self-test),4/{2{,}377}/mutants killed or argued equivalent}{
       \node[font=\display\fontsize{20}{20}\selectfont,text=navy] at ({(\i-2)*36mm},0) {\n};
       \node[font=\sffamily\scriptsize,text=ink,text width=32mm,align=center] at ({(\i-2)*36mm},-7mm) {\lab};}
     \node[font=\sffamily\tiny,text=dusk] at (0,-13mm) {Separate suites: counts of coverage, not accuracy, and never to be added. Sources in Exhibit E.};
@@ -645,7 +645,7 @@ v0.1.6 release battery of 16 December, on the main branch at \texttt{d257c8e}, h
 \textbf{19 / 19} accepted & G5 on \texttt{targets/custodes.toml}: 11 worked examples plus 8 seeded generated certificates ($n = 3$ to $6$). & G5 log, 16 Dec 2026 \\
 \textbf{185 / 185} caught & 55 value corruptions, re-sealed so only the mathematics is wrong, all rejected by the kernel; 130 structural corruptions, all refused before it. & G5 log, 16 Dec; split from P1\_REPORT.md \\
 \textbf{229 / 229} as expected & G0 fixtures in front of 16 gates (G0 itself 6, G1 14, G2 12, G3 14, G4 47, G5 13, G6 11, G7 9, G8 33, POLICY 9, RECEIPT 6, SANDBOX 5, ATTACKS 6, ALEXANDRIA 25, DECLCERT 8, REUSE 11). & G0 log, integration check 7, 17 Dec 2026 \\
-\textbf{0 / 1{,}816} through & The self-test: 1,816 corrupted copies of 28 bundled certificates, none accepted wrongly; 113 correct ones, no false alarm. 85 corrupted copies still state a true claim and count among the 113 that must be accepted; the 34 added on 16 December were each re-decided true by Z3. & self-test log, 16 Dec 2026 \\
+\textbf{0 / 2{,}964} through & The self-test: 2,964 corrupted copies of 47 bundled certificates, none accepted wrongly; 166 correct ones, no false alarm. 119 corrupted copies still state a true claim and count among the 166 that must be accepted; the 34 added on 16 December were each re-decided true by Z3. & self-test log, 18 Dec 2026 \\
 \textbf{2{,}377 / 2{,}377} & Mutation testing of the certificate tooling: every mutant killed, or argued equivalent with a written reason. & mutmut log, 16 Dec 2026 \\
 \textbf{67} and \textbf{29 / 29} & F2: exact re-checks that decide each game claim without reading the witness, and Z3 confirming all 29 games of the corpus. & development copy, 16 Dec 2026 \\
 \textbf{25 / 25} steps & The v0.1.8 release battery: cold, signed with the release key, on commit \texttt{27144f0}; 31 of 31 attacks refused, 83 of 83 challenge statements proved as stated, G8 11 of 11, 2,418 of 2,418 mutants, 747 pytest tests passed. & release battery log, 17 Dec 2026 \\
@@ -657,7 +657,7 @@ v0.1.6 release battery of 16 December, on the main branch at \texttt{d257c8e}, h
 The self-test (\texttt{custodiet selftest}, protocol in \texttt{docs/SELFTEST.md}) is a blind taste test
 with planted mistakes. Its reach is the tested scope, and nothing beyond it is claimed.
 \begin{itemize}[leftmargin=5mm,itemsep=1pt,topsep=2pt]
-  \item \textbf{28 bundled certificates:} exact rational and Gaussian rational linear algebra, a finite monoid, linear programs (F1) and finite games (F2), including correlated equilibria, a zero-sum value and three interval games (accept, reject, abstain).
+  \item \textbf{47 bundled certificates:} exact rational and Gaussian rational linear algebra, a finite monoid, linear programs (F1) and finite games (F2), including correlated equilibria, a zero-sum value and three interval games (accept, reject, abstain).
   \item \textbf{Fault families:} integrity, numeric, type, encoding, shape, schema and semantic, almost all re-sealed so the checker cannot lean on the hash; for two-player games, the players' tables exchanged and the matrix transposed.
   \item \textbf{Layers:} \emph{validate} refuses every malformed certificate; \emph{re-check} never contradicts a correct one; \emph{check} (the Lean kernel) accepts every true claim and refuses every false one.
   \item \textbf{Advanced self-test on F1 and F2:} the code and kernel layers caught 19 of 19 planted faults on 16 December.
@@ -669,7 +669,7 @@ The full run, with the gate run and paper faults, caught all 58 planted faults o
 \begin{filecard}{REPRODUCTION}
 \small\ttfamily
 python3 custodes/run\_gates.py \hfill {\sffamily\color{dusk} G0 first, then each target's gates}\\
-custodiet selftest \hfill {\sffamily\color{dusk} 1,816 forgeries, 113 true claims}\\
+custodiet selftest \hfill {\sffamily\color{dusk} 2,964 forgeries, 166 true claims}\\
 python3 custodes/python/check\_generated.py \hfill {\sffamily\color{dusk} PASS=2483 FAIL=0}
 \end{filecard}
 

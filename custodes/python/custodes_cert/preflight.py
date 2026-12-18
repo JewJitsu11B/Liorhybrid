@@ -81,6 +81,7 @@ R_LOCKED = "preflight: checkout locked by another battery"
 R_DISK = "preflight: disk short"
 R_MEMORY = "preflight: memory budget cannot be granted"
 R_TIMEOUT = "preflight: no declared timeout"
+R_SETUP = "preflight: setup missing"
 R_FLAG = "preflight: forbidden flag"
 R_NOT_COLD = "preflight: release run not cold"
 R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
@@ -510,6 +511,26 @@ class StepPlan:
     timeout_s: int | None
 
 
+# What a step needs that tools/setup_env.sh makes inside the checkout (gitignored, so a fresh worktree has none).
+# Without it the step could only stop with a setup error in its first second, after the run had started
+# (v0.1.8.1 battery: selftest_advanced, "physcheck/.lake/build missing").
+SETUP_NEEDS: dict[str, tuple[str, ...]] = {"selftest_advanced": ("lean/.lake/build", "physcheck/.lake/build")}
+
+
+def check_setup(c: Check, root: Path, steps: Sequence[StepPlan],
+                needs: Mapping[str, tuple[str, ...]] | None = None) -> None:
+    table = SETUP_NEEDS if needs is None else needs
+    seen = 0
+    for s in steps:
+        for rel in table.get(s.id, ()):
+            seen += 1
+            if not (root / rel).is_dir():
+                c.fail(R_SETUP, f"{s.id} needs {rel}, which is missing in {root}; run bash tools/setup_env.sh "
+                                "(or copy it from a built checkout of the same sources)")
+    if seen and c.ok:
+        c.note(f"{seen} per-checkout build folder(s) present for the selected steps")
+
+
 def check_timeouts(c: Check, steps: Sequence[StepPlan], run_timeout_s: int | None,
                    require_own: bool = REQUIRE_OWN_TIMEOUT) -> None:
     lacking = [s.id for s in steps if s.timeout_s is None]
@@ -799,6 +820,7 @@ def general_checks(p: RunPlan) -> list[Check]:
     if p.signs or p.release:
         out.append(timed("keys", lambda c: check_keys(c, p.root, key_path(env), p.kinds, p.release)))
     out += [timed("tree", lambda c: check_tree(c, p.root, receipt.exclusions(p.root, report_dir), p.lock_held)),
+            timed("setup", lambda c: check_setup(c, p.root, p.steps)),
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
             timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env))]

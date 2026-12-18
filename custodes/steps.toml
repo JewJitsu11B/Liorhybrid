@@ -245,8 +245,8 @@ title = "pytest: every re-check script, run and imported"
 description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail."
 command = ["{python}", "-m", "pytest", "tests/", "-q"]
 needs = ["python", "pytest"]
-est_s = 25
-timeout_s = 480   # A3: ledger max 224.454 s, x2, rounded up to a minute, floor 300 s
+est_s = 455
+timeout_s = 960   # A3: ledger max 454.7 s (v0.1.8.1 release fix, budget 16), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_*.py", "tests/*.py", "tests/baseline_counts.json"] }
 
@@ -356,7 +356,7 @@ scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**
 
 [tool.cadabra]
 pin = "2.4.5.4-0ubuntu1"
-version_cmd = ["dpkg-query", "-W", "-f=${Version}", "cadabra2"]
+version_cmd = ["bash", "tools/independent/cadabra/run.sh", "--probe"]   # the package version, printed only if cadabra2 and sympy import as the worker runs them
 setup = "sudo apt-get install -y cadabra2 libgmpxx4ldbl && bash tools/setup_env.sh"
 
 [[step]]
@@ -404,11 +404,16 @@ group = "Code quality"
 title = "Beartype: runtime type checks over the test suite"
 description = "Runs the whole pytest suite with beartype.claw on over the project's own code (custodes_cert, gates, tools, the python/ scripts), in the test process and in every Python subprocess it starts, so every annotated function of a module imported by name checks its arguments, return values and annotated variables at run time. Never part of the shipped package. Then turns the claw off and requires tests/test_beartype_claw.py to fail. A failure means a value did not match its annotation at run time, a function could not be checked, a test failed, or the planted fault was missed."
 command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
+exclusive = true   # runs the whole tests/ suite, as pytest_scripts does: both write the same *_sabotage_tmp copies into gates/, python/ and tools/, so the two must never overlap (v0.1.8.1 battery: two sabotage tests failed in pytest_scripts while beartype ran)
 needs = ["python", "pytest", "beartype"]
-est_s = 45
-timeout_s = 480   # A3: ledger max 216.702 s, x2, rounded up to a minute, floor 300 s
+est_s = 425
+timeout_s = 960   # A3: ledger max 476 s (v0.1.8.1 battery; 392.3 s and 422.8 s in the release fix), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
-scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/declcert.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/membudget.py", "python/custodes_cert/overrides.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/sandbox.py", "tools/selftest_advanced.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
+# scope: the files the claw decorates (v0.1.8.1 release fix: the list predated waves 1 to 3), including the
+# copies in the six G2 heartbeat fixtures that tests/test_heartbeats.py runs through G0. Not in it:
+# python/check_moderation.py, which tests/test_moderation.py loads by file path under another module name,
+# so the claw never sees it (integration request: import it by name, then add it here).
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/errata.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/typecheck_step.py", "gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/emit.py", "gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/__init__.py", "gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/emit.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 

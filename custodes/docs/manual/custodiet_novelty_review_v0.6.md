@@ -150,7 +150,7 @@ Representative tools, chosen for close overlap. The matrix records only what the
 | causal identification                  | ?   | ?   | ?   | ?   | ?   | ●   | ○   |
 | sharp bounds with abstention           | ?   | ?   | ?   | ?   | ?   | ?   | ●   |
 
-  
+\
 ● documented ◐ partial ○ not provided ? not documented in the sources reviewed
 
 ## Positioning, tool by tool
@@ -196,11 +196,11 @@ A certificate that a $4\times4$ rational matrix $A$ is singular, from `python/ex
 
 **THE CERTIFICATE (abridged)**
 
-{"schema": "custodes.cert/1", "spec_id": "Q.singular", "field": "Q",  
- "data": {"A": \[\["2","-1/3","4","0"\], \["1","5","-2","7/2"\],  
-\["0","1","1","-1"\], \["0","-13/6","7","-13/2"\]\],  
-"x": \["-207","6","104","110"\]},  
- "sha256": "ab89dd48...4061f82"}
+`{"schema": "custodes.cert/1", "spec_id": "Q.singular", "field": "Q",`\
+` "data": {"A": [["2","-1/3","4","0"], ["1","5","-2","7/2"],`\
+`["0","1","1","-1"], ["0","-13/6","7","-13/2"]],`\
+`"x": ["-207","6","104","110"]},`\
+` "sha256": "ab89dd48...4061f82"}`
 
 1.  **Validate.** Schema and spec known; every scalar a canonical rational string; shapes right; $x \neq 0$. A float, a `"2/4"`, a ragged row or a stale hash is refused here, before any kernel runs.
 
@@ -223,7 +223,7 @@ Reported counts from distinct suites. They measure coverage, not accuracy or spe
 | **19 / 19** accepted | G5 on `targets/custodes.toml`: 11 worked examples plus 8 seeded generated certificates ($n = 3$ to $6$). | G5 log, 16 Dec 2026 |
 | **185 / 185** caught | 55 value corruptions, re-sealed so only the mathematics is wrong, all rejected by the kernel; 130 structural corruptions, all refused before it. | G5 log, 16 Dec; split from P1_REPORT.md |
 | **229 / 229** as expected | G0 fixtures in front of 16 gates (G0 itself 6, G1 14, G2 12, G3 14, G4 47, G5 13, G6 11, G7 9, G8 33, POLICY 9, RECEIPT 6, SANDBOX 5, ATTACKS 6, ALEXANDRIA 25, DECLCERT 8, REUSE 11). | G0 log, integration check 7, 17 Dec 2026 |
-| **0 / 1,816** through | The self-test: 1,816 corrupted copies of 28 bundled certificates, none accepted wrongly; 113 correct ones, no false alarm. 85 corrupted copies still state a true claim and count among the 113 that must be accepted; the 34 added on 16 December were each re-decided true by Z3. | self-test log, 16 Dec 2026 |
+| **0 / 2,964** through | The self-test: 2,964 corrupted copies of 47 bundled certificates, none accepted wrongly; 166 correct ones, no false alarm. 119 corrupted copies still state a true claim and count among the 166 that must be accepted; the 34 added on 16 December were each re-decided true by Z3. | self-test log, 18 Dec 2026 |
 | **2,377 / 2,377** | Mutation testing of the certificate tooling: every mutant killed, or argued equivalent with a written reason. | mutmut log, 16 Dec 2026 |
 | **67** and **29 / 29** | F2: exact re-checks that decide each game claim without reading the witness, and Z3 confirming all 29 games of the corpus. | development copy, 16 Dec 2026 |
 | **25 / 25** steps | The v0.1.8 release battery: cold, signed with the release key, on commit `27144f0`; 31 of 31 attacks refused, 83 of 83 challenge statements proved as stated, G8 11 of 11, 2,418 of 2,418 mutants, 747 pytest tests passed. | release battery log, 17 Dec 2026 |
@@ -233,7 +233,7 @@ Reported counts from distinct suites. They measure coverage, not accuracy or spe
 
 The self-test (`custodiet selftest`, protocol in `docs/SELFTEST.md`) is a blind taste test with planted mistakes. Its reach is the tested scope, and nothing beyond it is claimed.
 
-- **28 bundled certificates:** exact rational and Gaussian rational linear algebra, a finite monoid, linear programs (F1) and finite games (F2), including correlated equilibria, a zero-sum value and three interval games (accept, reject, abstain).
+- **47 bundled certificates:** exact rational and Gaussian rational linear algebra, a finite monoid, linear programs (F1) and finite games (F2), including correlated equilibria, a zero-sum value and three interval games (accept, reject, abstain).
 
 - **Fault families:** integrity, numeric, type, encoding, shape, schema and semantic, almost all re-sealed so the checker cannot lean on the hash; for two-player games, the players’ tables exchanged and the matrix transposed.
 
@@ -247,9 +247,9 @@ The self-test (`custodiet selftest`, protocol in `docs/SELFTEST.md`) is a blind 
 
 **REPRODUCTION**
 
-python3 custodes/run_gates.py G0 first, then each target’s gates  
-custodiet selftest 1,816 forgeries, 113 true claims  
-python3 custodes/python/check_generated.py PASS=2483 FAIL=0
+`python3 custodes/run_gates.py `` G0 first, then each target’s gates`\
+`custodiet selftest `` 2,964 forgeries, 166 true claims`\
+`python3 custodes/python/check_generated.py `` PASS=2483 FAIL=0`
 
 ## What the current release does well
 
@@ -367,10 +367,10 @@ Additions made to v0.6 after its release under the errata procedure (`docs/ERRAT
 <table>
 <thead>
 <tr>
-<th style="text-align: left;"><strong>Entry</strong></th>
-<th style="text-align: left;"><strong>Where</strong></th>
-<th style="text-align: left;"><strong>As released (the error)</strong></th>
-<th style="text-align: left;"><strong>Correction</strong></th>
+<th style="text-align: left;"><p><strong>Entry</strong></p></th>
+<th style="text-align: left;"><p><strong>Where</strong></p></th>
+<th style="text-align: left;"><p><strong>As released (the error)</strong></p></th>
+<th style="text-align: left;"><p><strong>Correction</strong></p></th>
 </tr>
 </thead>
 <tbody>
@@ -378,17 +378,17 @@ Additions made to v0.6 after its release under the errata procedure (`docs/ERRAT
 <td style="text-align: left;"><div id="erratum-D1">
 <p><strong>D1</strong></p>
 </div></td>
-<td style="text-align: left;">Page 3, the box <em>What this document is</em> (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</td>
-<td style="text-align: left;">(not in the edition as released)</td>
-<td style="text-align: left;">Added a disclosure box: the review’s several roles are deliberate; its text was compiled by an AI assistant at the author’s direction; the prose is not the evidence, and the signed run records govern. <em>Why:</em> from 17 December 2026 every edition carries this disclosure at its opening (docs/ERRATA_SOP.md); v0.6 is the current edition.</td>
+<td style="text-align: left;"><p>Page 3, the box <em>What this document is</em> (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</p></td>
+<td style="text-align: left;"><p>(not in the edition as released)</p></td>
+<td style="text-align: left;"><p>Added a disclosure box: the review’s several roles are deliberate; its text was compiled by an AI assistant at the author’s direction; the prose is not the evidence, and the signed run records govern. <em>Why:</em> from 17 December 2026 every edition carries this disclosure at its opening (docs/ERRATA_SOP.md); v0.6 is the current edition.</p></td>
 </tr>
 <tr>
 <td style="text-align: left;"><div id="erratum-D2">
 <p><strong>D2</strong></p>
 </div></td>
-<td style="text-align: left;">Page 3, the note <em>Reading paths</em>; the foot of every page; the recap at the end of each exhibit (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</td>
-<td style="text-align: left;">(not in the edition as released)</td>
-<td style="text-align: left;">Added lettered reading paths, the same five as the field manual: the foot of every page links each path’s next exhibit, and each exhibit on a path ends with a recap line whose footnotes summarize, for that reader and in plain words, what the exhibit held. The footnote text is underlined and links here. No text of the edition changed. <em>Why:</em> a routing aid for specialist readers, matching FM 3-21.LEAN rev. 17 (errata D2) and rev. 18.</td>
+<td style="text-align: left;"><p>Page 3, the note <em>Reading paths</em>; the foot of every page; the recap at the end of each exhibit (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</p></td>
+<td style="text-align: left;"><p>(not in the edition as released)</p></td>
+<td style="text-align: left;"><p>Added lettered reading paths, the same five as the field manual: the foot of every page links each path’s next exhibit, and each exhibit on a path ends with a recap line whose footnotes summarize, for that reader and in plain words, what the exhibit held. The footnote text is underlined and links here. No text of the edition changed. <em>Why:</em> a routing aid for specialist readers, matching FM 3-21.LEAN rev. 17 (errata D2) and rev. 18.</p></td>
 </tr>
 </tbody>
 </table>

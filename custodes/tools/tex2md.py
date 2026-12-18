@@ -55,12 +55,23 @@ def need(tool: str) -> str:
 
 
 def pandoc_path() -> str:
+    """CUSTODES_PANDOC, else pandoc on PATH, else the pandoc of the project's Sage env (tools/sage/install.sh:
+    $CUSTODIET_HOME/sage-env, pinned by tools/sage/sage-linux-64.lock). The Sage env is the one pandoc
+    tools/setup_env.sh provides; a battery's PATH has no other (v0.1.8.1 battery: docstats failed on it)."""
     env = os.environ.get("CUSTODES_PANDOC")
     if env:
         if not Path(env).exists():
             raise SetupError(f"CUSTODES_PANDOC={env} does not exist")
         return env
-    return need("pandoc")
+    p = shutil.which("pandoc")
+    if p is not None:
+        return p
+    home = Path(os.environ.get("CUSTODIET_HOME") or Path.home() / ".local" / "share" / "custodiet")
+    sage = home / "sage-env" / "bin" / "pandoc"
+    if sage.is_file() and os.access(sage, os.X_OK):
+        return str(sage)
+    raise SetupError(f"pandoc is not installed: not on PATH and not at {sage}; run bash tools/sage/install.sh "
+                     "(or set CUSTODES_PANDOC)")
 
 
 # ---------------------------------------------------------------------------------------------- parsing helpers

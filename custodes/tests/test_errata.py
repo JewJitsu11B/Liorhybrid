@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import errata  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools import errata  # noqa: E402
 
 DOC = (
     "\\documentclass{article}\n\\usepackage{eso-pic}\n\\begin{document}\n"
@@ -92,7 +92,9 @@ def git(root: Path, *a: str) -> str:
 
 
 def test_check_refuses_hand_edit_and_accepts_regeneration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(errata, "pre_errata_problems", lambda eds: [])  # covered by its own test
+    def no_problems(eds: list[dict[str, Any]]) -> list[str]:
+        return []
+    monkeypatch.setattr(errata, "pre_errata_problems", no_problems)  # covered by its own test
     root = tmp_path / "repo"
     src = root / "docs/src/t"
     src.mkdir(parents=True)
