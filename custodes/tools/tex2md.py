@@ -6,6 +6,8 @@
 tools/doc_stats.py calls it with --config tools/doc_stats.toml for a draft whose stats passages it rewrote.
 
 The PDF is compiled in a scratch copy of the source folder, so no build output lands in the repository.
+After the PDF is written, tools/drafts.py register-built files a copy under docs/drafts/ when the source carries
+the DRAFT stamp (a released edition carries none and is left alone).
 The Markdown edition is produced by pandoc from a preprocessed copy of the source:
 - the paper's own macros (\\lean, \\code, \\sect, \\exhibit, \\sub, \\pullquote, filecard) become plain LaTeX;
 - page references become links to the section that holds the label, since Markdown has no pages;
@@ -464,6 +466,16 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
     return notes
 
 
+def file_draft(tex: Path, pdf: Path) -> str:
+    """Post-build step: a DRAFT-stamped source's PDF is filed under docs/drafts/ (tools/drafts.py register-built);
+    an unstamped source, such as a released edition, is left alone."""
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "drafts.py"), "register-built", str(tex), "--pdf",
+                        str(pdf)], capture_output=True, text=True, errors="replace", check=False)
+    if r.returncode != 0:
+        raise CheckError(f"tools/drafts.py register-built: {(r.stdout + r.stderr).strip()}")
+    return r.stdout.strip()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--paper", required=True, help="id of a [[paper]] in the config (default tools/tex2md.toml)")
@@ -489,6 +501,7 @@ def main(argv: list[str] | None = None) -> int:
             if not a.md_only:
                 shutil.copy(pdf, ROOT / cfg["pdf"])
                 notes.append(f"PDF written: {cfg['pdf']}")
+                notes.append(file_draft(ROOT / cfg["src"] / cfg["main"], ROOT / cfg["pdf"]))
     except SetupError as e:
         print(f"setup error: {e}")
         return 2

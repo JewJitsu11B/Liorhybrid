@@ -1,0 +1,39 @@
+# Groups of draft documents: one [[group]] per subfolder of docs/drafts/. Adding a group is one entry here
+# plus its folder with a short README.md. Read by tools/drafts.py.
+#
+#   name         the id given to `tools/drafts.py register --group`
+#   folder       the subfolder of docs/drafts/
+#   description  what the group holds
+#   sources      glob patterns (relative to the project root, the directory holding docs/) of the LaTeX sources
+#                whose stamped builds file into this group; `register-built` picks the first group that matches.
+#                A source outside the project root is matched with a leading ../ (the Liorhybrid papers).
+
+[[group]]
+name = "fm"
+folder = "fm"
+description = "Field Manual: FM 3-21.LEAN draft revisions"
+sources = ["docs/manual/src/fm_rev*/*.tex", "docs/manual/FM_3-21_LEAN_rev*"]
+
+[[group]]
+name = "novelty"
+folder = "novelty"
+description = "Novelty review: draft versions of the case file"
+sources = ["docs/manual/src/novelty_v*/*.tex", "docs/manual/custodiet_novelty_review_v*"]
+
+[[group]]
+name = "papers"
+folder = "papers"
+description = "Corrected or rewritten paper editions, one subfolder per paper"
+sources = ["docs/explainer/*.tex", "docs/paper_standard/*.tex", "../docs/paper/*/*.tex", "../canonicalization/*.tex"]
+
+[[group]]
+name = "plans"
+folder = "plans"
+description = "Release and phase plans"
+sources = ["docs/plans/*"]
+
+[[group]]
+name = "reviews"
+folder = "reviews"
+description = "Machine and external reviews, and their summaries"
+sources = ["docs/status/*", "docs/*_REPORT*"]
