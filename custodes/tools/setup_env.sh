@@ -12,7 +12,8 @@
 #                           command built from this checkout. Override the location with CUSTODES_VENV.
 #   lean/.lake              the Lean project, Mathlib from its cache (elan must be installed)
 #   physcheck/.lake         Physlib at the pinned commit, built (the Standard Model cross-check)
-#   cadabra/.py312          sympy for Cadabra's Python 3.12 module
+#   ~/.cache/custodes/cadabra-py312   sympy for Cadabra's Python 3.12 module, shared by every checkout
+#                           (an existing per-checkout cadabra/.py312 is still used first)
 # Lean's replay tools (leanexport, leanchecker, nanoda_bin) ship with the pinned toolchain via elan.
 # Cadabra2 itself is an Ubuntu package and needs sudo: `sudo apt-get install -y cadabra2 libgmpxx4ldbl`.
 #
@@ -95,8 +96,11 @@ fi
 
 step "Cadabra2"
 if command -v cadabra2 >/dev/null || python3.12 -c "import cadabra2" 2>/dev/null; then
-  [ -d cadabra/.py312/sympy ] || python3.12 -m pip install -q --target cadabra/.py312 sympy==1.14.0
-  echo "cadabra2 present"
+  # shared by every checkout (a fresh worktree has no gitignored cadabra/.py312); run.sh looks here
+  cadabra_sympy="${XDG_CACHE_HOME:-$HOME/.cache}/custodes/cadabra-py312"
+  [ -d cadabra/.py312/sympy ] || [ -d "$cadabra_sympy/sympy" ] \
+    || python3.12 -m pip install -q --target "$cadabra_sympy" sympy==1.14.0
+  bash tools/independent/cadabra/run.sh --probe >/dev/null && echo "cadabra2 present, sympy found"
 else
   echo "cadabra2 missing: run   sudo apt-get install -y cadabra2 libgmpxx4ldbl   then rerun this script"
 fi

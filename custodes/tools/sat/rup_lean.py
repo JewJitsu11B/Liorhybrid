@@ -149,7 +149,7 @@ class Emitter:
         if len(items) <= size:
             self.lines.append(f"def {name} : {typ} := [" + ", ".join(items) + "]")
             return
-        subs = []
+        subs: list[str] = []
         for j in range(0, len(items), size):
             subs.append(self.fresh(name))
             self.lines.append(f"def {subs[-1]} : {typ} := [" + ", ".join(items[j:j + size]) + "]")
@@ -157,7 +157,7 @@ class Emitter:
 
     def join(self, name: str, typ: str, subs: list[str]) -> None:
         while len(subs) > LONG:
-            groups = []
+            groups: list[str] = []
             for j in range(0, len(subs), LONG):
                 groups.append(self.fresh(name + "_g"))
                 self.lines.append(f"def {groups[-1]} : {typ} := concat [" + ", ".join(subs[j:j + LONG]) + "]")
@@ -187,7 +187,7 @@ def render(cnf: list[Clause], proof: list[Step], mod: str, chunk_steps: int | No
     e.emit("cnfZ" if use_int else "cnf", f"List ({ctyp})", items, part_size)
     if use_int:
         e.lines.append("def cnf : List Clause := ofDimacs cnfZ")
-    sn = []
+    sn: list[str] = []
     for n, (a, c, h) in enumerate(proof):
         sn.append(f"s{n}")
         cl = e.value(f"sc{n}", "Clause", [code(x) for x in c])

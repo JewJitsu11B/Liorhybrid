@@ -48,3 +48,10 @@ errata = "docs/manual/errata/novelty06.toml"
 pre_errata = "docs/manual/deprecated/novelty06-pre-errata"
 pre_errata_deprecated = "17 December 2026"
 pre_errata_files = [["docs/manual/custodiet_novelty_review_v0.6.md", "docs/manual/deprecated/novelty06-pre-errata/custodiet_novelty_review_v0.6.md"], ["docs/manual/custodiet_novelty_review_v0.6.pdf", "docs/manual/deprecated/novelty06-pre-errata/custodiet_novelty_review_v0.6.pdf"], ["docs/manual/md_figs/novelty06_page01.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page01.jpg"], ["docs/manual/md_figs/novelty06_page02.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page02.jpg"], ["docs/manual/md_figs/novelty06_page10.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page10.jpg"], ["docs/manual/md_figs/novelty06_page11.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page11.jpg"], ["docs/manual/md_figs/novelty06_page14.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page14.jpg"]]
+
+[[edition]]
+paper = "fm18"
+title = "FM 3-21.LEAN rev. 18"
+src = "docs/manual/src/fm_rev18"
+outputs = ["docs/manual/FM_3-21_LEAN_rev18.pdf", "docs/manual/FM_3-21_LEAN_rev18.md", "docs/manual/md_figs/fm18_fig_*.png"]
+released_at = "3aa3eb2"

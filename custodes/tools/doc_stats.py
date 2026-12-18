@@ -11,8 +11,11 @@ tools/doc_stats.toml lists.
     python tools/doc_stats.py --fix      rewrite the stale passages, rebuild what depends on them, refresh copies
 
 What depends on a passage is declared in tools/doc_stats.toml: a [[pdf]] is rebuilt from Markdown
-(tools/md2pdf.py); a [[paper]] (the field manual, the novelty review) is a LaTeX source whose PDF and Markdown
-edition tools/tex2md.py rebuilds; a [[mirror]] is a copy kept elsewhere (the papers and the Mathifesto in the
+(tools/md2pdf.py); a [[paper]] (a draft of the field manual or the novelty review) is a LaTeX source whose PDF
+and Markdown edition tools/tex2md.py rebuilds. A released edition (docs/manual/errata/released.toml) is never a
+target: it is frozen and corrected only through tools/errata.py, so an [[entry]] file or [[paper]] src under a
+released edition's src or released_src is refused when the config is loaded (exit 2). A [[mirror]] is a copy kept
+elsewhere (the papers and the Mathifesto in the
 project's top folder), checked on every run and refreshed by --fix, with relative links in a Markdown copy
 re-pointed so they still resolve. A passage marked `dated` (one that states the date of a measurement) is
 rewritten only together with a changed number in the same file, so a rerun on a later day with the same
@@ -24,14 +27,15 @@ current and the change shows in `git diff` for review. Guards (exit 1, nothing w
     certificates must equal the number of bundled certificates on disk, so a stale results file is refused;
   * a guarded count may only grow: if the bundle or the corruption pool shrank, that is a finding to
     investigate, not a number to copy into the documents.
-Exit codes: 0 current (or fixed), 1 stale or refused, 2 setup error (no results file, or a tool missing that a
-rebuild needs: pdflatex, lualatex, bibtex, pandoc, poppler).
+Exit codes: 0 current (or fixed), 1 stale or refused, 2 setup error (a config targeting a released edition, no
+results file, or a tool missing that a rebuild needs: pdflatex, lualatex, bibtex, pandoc, poppler).
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -45,6 +49,7 @@ sys.path.insert(0, str(ROOT))
 from gates.common import toml_loads  # noqa: E402
 
 CERTS = ROOT / "python" / "custodes_cert" / "selftest_certs"
+RELEASED = ROOT / "docs" / "manual" / "errata" / "released.toml"
 
 
 def num(n: int) -> str:
@@ -81,6 +86,56 @@ def stats(results: Path) -> dict[str, Any]:
     }
 
 
+class ConfigError(Exception):
+    """The config cannot be used as written (exit 2, a setup error)."""
+
+
+def released_folders(registry: Path = RELEASED) -> list[tuple[str, str]]:
+    """(folder, edition) for every released edition's `src` and `released_src` in the errata registry."""
+    if not registry.is_file():
+        raise ConfigError(f"setup error: {registry} not found; docstats cannot tell which editions are released")
+    eds: list[dict[str, Any]] = toml_loads(registry.read_text(encoding="utf-8")).get("edition", [])
+    out: list[tuple[str, str]] = []
+    for ed in eds:
+        for key in ("src", "released_src"):
+            folder = ed.get(key)
+            if isinstance(folder, str) and folder:
+                out.append((posixpath.normpath(folder), str(ed.get("paper", "?"))))
+    return out
+
+
+def _within(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder + "/")
+
+
+def released_targets(cfg: dict[str, Any], registry: Path = RELEASED) -> list[str]:
+    """Every [[entry]] file and [[paper]] src of `cfg` that lies under (or contains) a released edition."""
+    folders = released_folders(registry)
+    bad: list[str] = []
+    targets = [str(e.get("file", "")) for e in cfg.get("entry", [])] + \
+              [str(p.get("src", "")) for p in cfg.get("paper", [])]
+    for t in targets:
+        n = posixpath.normpath(t.replace("\\", "/"))
+        if any(_within(n, f) or _within(f, n) for f, _ in folders):
+            bad.append(t)
+    return sorted(set(bad))
+
+
+def load_config(config: Path, registry: Path = RELEASED) -> dict[str, Any]:
+    """Read the docstats config; refuse one that would edit or rebuild a released edition.
+
+    Released editions (docs/manual/errata/released.toml) are frozen: a wrong number in one is corrected through
+    tools/errata.py (docs/ERRATA_SOP.md), and the living document is the next draft. An [[entry]] or [[paper]]
+    on a released edition is a setup error, so the config cannot reintroduce the edit (pull request 79).
+    """
+    cfg: dict[str, Any] = toml_loads(config.read_text(encoding="utf-8"))
+    bad = released_targets(cfg, registry)
+    if bad:
+        raise ConfigError("\n".join(f"docstats: {b} is a released edition; correct it through tools/errata.py"
+                                    for b in bad))
+    return cfg
+
+
 def render(template: str, st: dict[str, Any]) -> str:
     return template.format(**{k: num(v) if isinstance(v, int) else v for k, v in st.items()})
 
@@ -92,6 +147,11 @@ def main(argv: list[str] | None = None) -> int:
                     help="the self-test results file (default: the one the runner's self-test step writes)")
     ap.add_argument("--config", type=Path, default=ROOT / "tools" / "doc_stats.toml")
     a = ap.parse_args(argv)
+    try:
+        cfg = load_config(a.config)
+    except ConfigError as bad_config:
+        print(bad_config)
+        return 2
     if not a.results.exists():
         print(f"setup error: {a.results} not found; run the self-test first")
         return 2
@@ -100,7 +160,6 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as refused:
         print(refused)
         return 1
-    cfg = toml_loads(a.config.read_text(encoding="utf-8"))
     entries: list[dict[str, Any]] = cfg["entry"]
     texts: dict[str, str] = {}
     stale: list[str] = []
@@ -137,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         for f, t in texts.items():
             if (ROOT / f).read_text(encoding="utf-8") != t:
                 (ROOT / f).write_text(t, encoding="utf-8")
-        rc = rebuild(cfg, stale_files)
+        rc = rebuild(cfg, stale_files, a.config)
         if rc:
             return rc
     # mirrors: checked on every run, refreshed by --fix (after any rebuild above)
@@ -178,8 +237,8 @@ def mirror_text(m: dict[str, str]) -> bytes:
     return text.encode("utf-8")
 
 
-def rebuild(cfg: dict[str, Any], changed: set[str]) -> int:
-    """Rebuild every [[pdf]] and [[paper]] whose source changed."""
+def rebuild(cfg: dict[str, Any], changed: set[str], config: Path = ROOT / "tools" / "doc_stats.toml") -> int:
+    """Rebuild every [[pdf]] and [[paper]] whose source changed (a [[paper]] from its recipe in `config`)."""
     for p in cfg.get("pdf", []):
         if p["source"] not in changed:
             continue
@@ -195,8 +254,8 @@ def rebuild(cfg: dict[str, Any], changed: set[str]) -> int:
     for p in cfg.get("paper", []):
         if not any(f.startswith(p["src"] + "/") for f in changed):
             continue
-        r = subprocess.run([sys.executable, str(ROOT / "tools" / "tex2md.py"), "--paper", p["id"]],
-                           capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "tex2md.py"), "--paper", p["id"],
+                            "--config", str(config)], capture_output=True, text=True)
         out = (r.stdout + r.stderr).strip()
         if r.returncode != 0:
             print(f"{'setup error' if r.returncode == 2 else 'error'}: rebuilding {p['pdf']} and {p['md']} failed: "

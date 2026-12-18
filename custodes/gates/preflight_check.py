@@ -8,7 +8,7 @@ tiny Lake project, an orphan .olean, a timing ledger whose recorded peak exceeds
 it for its named reason; a pass case must pass. Cases named real_* run the check on this checkout itself.
 
     [case]
-    check = "toolchain"    # toolchain | binaries | keys | tree | disk | memory | timeouts | flags | release-pin |
+    check = "toolchain"    # toolchain | binaries | keys | tree | disk | memory | timeouts | setup | flags | release-pin |
                            # g3-build | g3-export | g3-memory | g3-coverage | g3-mode | g3-estimate
     real = true            # run on this checkout (toolchain, binaries, g3-*), nothing planted
     ...                    # the planted inputs of that check (see the functions below)
@@ -195,6 +195,14 @@ def c_timeouts(c: pf.Check, k: Table, td: Path) -> None:
     pf.check_timeouts(c, plans(k), k.get("run_timeout_s"), bool(k.get("require_own", False)))
 
 
+def c_setup(c: pf.Check, k: Table, td: Path) -> None:
+    root = td / "co"
+    for rel in k.get("present", []):
+        (root / str(rel)).mkdir(parents=True)
+    root.mkdir(exist_ok=True)
+    pf.check_setup(c, root, plans(k))
+
+
 def c_flags(c: pf.Check, k: Table, td: Path) -> None:
     env = {"CUSTODES_COLD": "1"} if k.get("cold") else {}
     pf.check_flags(c, plans(k), list(k.get("extra_argv", [])), bool(k.get("release", False)), env)
@@ -305,7 +313,7 @@ def c_g3_real(c: pf.Check, k: Table, td: Path) -> None:
 
 
 CHECKS = {"toolchain": c_toolchain, "binaries": c_binaries, "keys": c_keys, "tree": c_tree, "disk": c_disk,
-          "memory": c_memory, "timeouts": c_timeouts, "flags": c_flags, "release-pin": c_release_pin,
+          "memory": c_memory, "timeouts": c_timeouts, "setup": c_setup, "flags": c_flags, "release-pin": c_release_pin,
           "g3-build": c_g3_build,
           "g3-export": c_g3_export, "g3-memory": c_g3_memory, "g3-coverage": c_g3_coverage, "g3-mode": c_g3_mode,
           "g3-estimate": c_g3_estimate, "g3-all": c_g3_real}

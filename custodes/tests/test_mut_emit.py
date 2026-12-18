@@ -15,7 +15,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import SCHEMA, emit, schema  # noqa: E402
+from custodes_cert import SCHEMA, emit, heartbeats, schema  # noqa: E402
 
 CERTS = Path(emit.__file__).resolve().parent / "selftest_certs"   # next to the module under test
 
@@ -495,3 +495,23 @@ def test_emit_refuses_field_mismatch() -> None:
 def test_emit_validates_first() -> None:
     with pytest.raises(schema.SchemaError, match="^certificate is not an object$"):
         emit.emit([])
+
+
+def test_emit_heartbeat_limit_line() -> None:
+    """A declared limit (step 14: from the certificate's sidecar) is written as exactly one line
+    `set_option maxHeartbeats N` after maxRecDepth; nothing else in the source or the name changes."""
+    c = load("inverse")
+    plain, name = emit.emit(c)
+    assert "maxHeartbeats" not in plain
+    head = "set_option maxRecDepth 1000000\n\nopen Matrix"
+    assert plain.count(head) == 1
+    src, name2 = emit.emit(c, max_heartbeats=300000)
+    assert name2 == name
+    assert src == plain.replace(head, "set_option maxRecDepth 1000000\nset_option maxHeartbeats 300000\n\nopen Matrix")
+    assert emit.emit(c, max_heartbeats=None) == (plain, name)
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, 10**12])
+def test_emit_heartbeat_limit_refused(bad: int) -> None:
+    with pytest.raises(heartbeats.HeartbeatError):
+        emit.emit(load("inverse"), max_heartbeats=bad)

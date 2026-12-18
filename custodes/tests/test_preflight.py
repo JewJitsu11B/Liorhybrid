@@ -288,6 +288,7 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_PIN_MISSING": "fail_pin_missing", "R_PIN_MALFORMED": "fail_pin_malformed",
     "R_PIN_WRITABLE": "fail_pin_writable", "R_PIN_INSIDE": "fail_pin_inside_checkout",
     "R_PIN_DIFFERS": "fail_pin_attacker_signers",
+    "R_SETUP": "fail_setup_physcheck_missing",   # v0.1.8.1 release fix
 }
 
 

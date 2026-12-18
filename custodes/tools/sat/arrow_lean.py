@@ -32,15 +32,17 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import importlib.util
 import itertools
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import rup_lean  # noqa: E402
+sys.path.insert(0, str(HERE.parents[1]))   # the custodes/ folder
+from tools.sat import rup_lean  # noqa: E402
 
 Clause = list[int]
 GROUPS = ["transitivity", "pareto", "iia", "nondictator"]
@@ -62,7 +64,7 @@ def sha256(path: Path) -> str:
 
 
 def z3_model(nvars: int, clauses: list[Clause]) -> list[int]:
-    import z3  # type: ignore[import-untyped]
+    z3: Any = importlib.import_module("z3")   # untyped third-party module: the one Any boundary
 
     z3.set_param("parallel.enable", False)
     s = z3.Solver()
@@ -80,7 +82,7 @@ def dictator_model(voters: int, alts: int) -> list[int]:
     rankings = list(itertools.permutations(range(alts)))
     profiles = list(itertools.product(rankings, repeat=voters))
     pairs = list(itertools.combinations(range(alts), 2))
-    true = []
+    true: list[int] = []
     for r, prof in enumerate(profiles):
         for k, (x, y) in enumerate(pairs):
             if prof[0].index(x) < prof[0].index(y):
@@ -113,7 +115,7 @@ def write_base(args: argparse.Namespace, enc: ModuleType) -> str:
             proofs[(voters, mode)] = (cnf, proof)
             srcs.append(f"  {lrat_p.name}  sha256 {sha256(lrat_p)}")
             tag = f"{voters}x3"
-            sn = []
+            sn: list[str] = []
             for k, (sid, c, h) in enumerate(proof):
                 name = f"s{tag}_{k}"
                 cl = e.value(f"c{tag}_{k}", "Clause", [rup_lean.code(x) for x in c])

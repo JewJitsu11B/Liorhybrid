@@ -624,6 +624,12 @@ def main() -> int:
         for fp, f in fx:
             if f["id"] in problems:
                 caught, why = False, problems[f["id"]]
+            elif frep.get("error") or (fby.get(f["id"]) or {}).get("error") or f["id"] not in fby:
+                # a fault counts as caught only by a nonzero residual: a Cadabra error (sympy missing, a parse
+                # failure) refuses every input alike and proves nothing about the planted fault
+                got = fby.get(f["id"])
+                err = frep.get("error") or (got or {}).get("error") or "no answer from Cadabra"
+                caught, why = False, f"Cadabra error, not a residual: {err}"
             else:
                 agrees, why = verdict(bmap[f["id"]], fby.get(f["id"]))
                 caught = not agrees
