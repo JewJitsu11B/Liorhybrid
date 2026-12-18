@@ -110,8 +110,9 @@ def red_box(m: dict[str, Any]) -> str:
         "\\begin{tcolorbox}[colback=red!5,colframe=red!70!black,boxrule=0.8pt,arc=1pt,left=5pt,right=5pt,top=2pt,"
         "bottom=2pt]\n"
         f"{{\\small\\textbf{{\\textcolor{{red!70!black}}{{Errata ({m['date']}).}}}} "
-        + (f"After its release, this edition was found to contain {n} errors ({m['found_by']}). They are corrected "
-           "in this edition, with no change to any result, count or claim. "
+        + (f"After its release, this edition was found to contain {n} error{'s' if n != 1 else ''} ({m['found_by']}). "
+           f"{'They are' if n != 1 else 'It is'} corrected in this edition, with no change to any result, count or "
+           "claim. "
            "\\textbf{Corrected text is \\errul{underlined in red}.} " if n else
            "No error has been found in this edition since its release; it has received additions only, with no "
            "change to any result, count or claim. \\textbf{Added text is marked \\errul{underlined in red}.} ")
