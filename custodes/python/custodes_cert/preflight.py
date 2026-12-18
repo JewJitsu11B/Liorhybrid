@@ -8,10 +8,10 @@ runner's setup-error code, before a heavy job takes memory.
 
 General, every run:
   toolchain   `lean --version` equals the lean-toolchain pin; `lake` answers; Python 3.11 or newer
-  binaries    lean, leanchecker, nanoda_bin: sha256 equal to gates/replay/binaries.toml, both as elan resolves
-              them and as a `lake env` shell finds them first on PATH; the `lean`, `lake`, `leanchecker`,
-              `nanoda_bin` first on the run's own PATH is the elan proxy or a pinned binary (attack A05);
-              leanexport present (tested version, not pinned: see the report)
+  binaries    lean, leanchecker, nanoda_bin, leanexport: sha256 equal to gates/replay/binaries.toml, both as
+              elan resolves them and as a `lake env` shell finds them first on PATH (a missing pin or another
+              hash is refused); the `lean`, `lake`, `leanchecker`, `nanoda_bin` first on the run's own PATH is
+              the elan proxy or a pinned binary (attack A05)
   keys        when the run signs: key present, outside the checkout, mode 600, OpenSSH private key header;
               every namespace the run signs under probed by a sign-and-verify of a scratch message; a release
               run is signed by the release key (principal release@author, A4)
@@ -88,8 +88,8 @@ G_COVERAGE = "preflight G3: unit coverage"
 G_MODE = "preflight G3: mode"
 G_ESTIMATE = "preflight G3: estimate exceeds budget"
 
-PINNED = ("lean", "leanchecker", "nanoda_bin")      # as G3's check_pins
-UNPINNED_TOOLS = ("leanexport",)                    # present and hashed, not pinned (tested version)
+# G3's check_pins, plus leanexport (pinned by hash here, v0.1.8.1 step 8; G3 itself runs no leanexport binary)
+PINNED = ("lean", "leanchecker", "nanoda_bin", "leanexport")
 PATH_TOOLS = ("lean", "lake", "leanchecker", "nanoda_bin")   # if found on the run's PATH, must be trusted
 REQUIRED_ON_PATH = ("lean", "lake")                         # steps call these by name (G3 resolves the kernels)
 ELAN_DIR = Path.home() / ".elan" / "bin"
@@ -107,8 +107,8 @@ MEM_MARGIN = membudget.MARGIN   # 1.25
 OLEAN_THREADS_REQUIRED = 2      # the rc -9 fix of IC 4
 MAX_THREADS = 12
 MIN_PYTHON = (3, 11)
-# A3 (step 8 of v0.1.8.1) gives every step its own timeout_s; until then a step may rely on the run's limit.
-REQUIRE_OWN_TIMEOUT = False
+# A3 (step 8 of v0.1.8.1): every step declares its own timeout_s in steps.toml; the run's limit is no substitute.
+REQUIRE_OWN_TIMEOUT = True
 ARIZONA = _dt.timezone(_dt.timedelta(hours=-7), "MST")
 FIXTURE_HOOKS = ("pin_file", "path_prepend", "tamper", "release", "signers_root", "olean_mode")
 # the exporter library G3's driver (gates/replay/ExportModules.lean) calls, asked to export nothing: it prints
@@ -271,16 +271,13 @@ def check_binaries(c: Check, lean_dir: Path, pin_file: Path, env: Mapping[str, s
         c.fail(R_UNPINNED, f"no binary pins for toolchain {tc} in {pin_file.name}")
         return
     pins = {str(k): str(v) for k, v in cast("dict[object, object]", raw).items()}
-    for name in PINNED + UNPINNED_TOOLS:
+    for name in PINNED:
         r = _run(["elan", "which", name], lean_dir, env)
         path = Path(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
         if path is None or not path.is_file():
             c.fail(R_TOOL_MISSING, f"{name}: elan finds none for {tc} ({_tail(r.stdout + r.stderr)})")
             continue
         got = _sha256(path)
-        if name in UNPINNED_TOOLS:
-            c.note(f"{name} present, sha256 {got[:12]} (tested version, not pinned)")
-            continue
         if name not in pins:
             c.fail(R_UNPINNED, f"{name} (toolchain {tc}, sha256 {got})")
         elif got != pins[name]:
@@ -800,8 +797,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     env = dict(os.environ)
     if a.release:
         env.setdefault("CUSTODES_COLD", "1")   # what the runner's release environment sets
+    try:   # check 6 reads the same field the runner enforces: timeout_s of every step in steps.toml
+        steps = [StepPlan(s.id, tuple(s.command), s.timeout_s) for s in runner.load_registry(root).steps]
+    except runner.RunnerError as e:
+        print(f"preflight: steps.toml: {e}", file=sys.stderr)
+        return 2
     res = Result()
-    res.checks = general_checks(RunPlan(root=root, extra_argv=extra, release=a.release,
+    res.checks = general_checks(RunPlan(root=root, steps=steps, extra_argv=extra, release=a.release,
                                         signs=a.signs,
                                         kinds=RUN_KINDS + (G3_KINDS if a.g3 else ()), run_timeout_s=a.timeout_s,
                                         budget_gb=a.budget_gb, lock_held=a.no_lock, env=env))
