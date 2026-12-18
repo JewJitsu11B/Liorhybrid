@@ -1,0 +1,3 @@
+fail
+CODE 5
+REFUSE selftest_advanced REUSED (record-only step did not run)
