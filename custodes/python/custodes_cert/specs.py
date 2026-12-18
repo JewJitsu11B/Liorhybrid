@@ -1368,3 +1368,6 @@ coop_specs.register(SPECS, PRODUCERS)
 # ---------- F4 moderation (lean/Custodes/Inference/Moderation.lean) ----------
 # specs_moderation adds Q.mod_conditional and Q.mod_contrast to SPECS and PRODUCERS on import.
 from . import specs_moderation as specs_moderation  # noqa: E402  (re-exported: imported for its effect)
+# ---------- F3 collective decision (lean/Custodes/Social/Voting.lean; v0.1.8.1 step 9) ----------
+# specs_voting adds the seven Q.vote_* specs to SPECS and PRODUCERS on import.
+from . import specs_voting as specs_voting  # noqa: E402  (re-exported: imported for its effect)

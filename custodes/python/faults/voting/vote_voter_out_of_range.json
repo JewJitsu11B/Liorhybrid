@@ -1,0 +1,38 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.vote_manipulable",
+ "field": "Q",
+ "data": {
+  "n": 3,
+  "ballots": [
+   [
+    0,
+    1,
+    2
+   ],
+   [
+    1,
+    0,
+    2
+   ],
+   [
+    1,
+    0,
+    2
+   ]
+  ],
+  "rule": "borda",
+  "tiebreak": [
+   0,
+   1,
+   2
+  ],
+  "voter": 3,
+  "misreport": [
+   0,
+   2,
+   1
+  ]
+ },
+ "sha256": "3842c242f6bd30bf0fa486d630265de7ba9eec390244d5422002779ecb586f5b"
+}

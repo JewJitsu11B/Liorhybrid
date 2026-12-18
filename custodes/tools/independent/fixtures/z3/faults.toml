@@ -307,3 +307,111 @@ kind = "cert"
 file = "mod_cond_inconsistent.json"
 expect = "disagree"
 why = "observations 102 at dose 0 and 6 at dose 4 under a 1-Lipschitz response: no admissible response"
+
+# F3 collective decision (v0.1.8.1 step 9): the voting planted faults that corrupt the claim or leave the
+# family's domain, read in place from python/faults/voting/. Witness-only voting faults (self-defeater,
+# misreport that changes nothing, wrong Borda scores field) are not Z3 faults (settled fact B1).
+
+[[fault]]
+id = "z3_vote_cycle_only"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_cycle_only.json"
+expect = "disagree"
+why = "the plan's fixture condorcet_paradox_cycle_only: a 3-cycle among A, B, C while D, ranked first by every voter, beats all; a cycle is not a witness and the claim is false"
+
+[[fault]]
+id = "z3_vote_condorcet_wrong_x"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_condorcet_wrong_x.json"
+expect = "disagree"
+why = "B claimed as Condorcet winner where A is"
+
+[[fault]]
+id = "z3_vote_counts_swapped"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_counts_swapped.json"
+expect = "disagree"
+why = "borda_vs_condorcet with the two ballots' counts swapped: B now beats A 3 to 2"
+
+[[fault]]
+id = "z3_vote_condorcet_tie_claimed"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_condorcet_tie_claimed.json"
+expect = "disagree"
+why = "A claimed as Condorcet winner where every margin is 0: a tie is not a strict majority"
+
+[[fault]]
+id = "z3_vote_ballot_repeat"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_ballot_repeat.json"
+expect = "refuse"
+why = "a ballot lists B twice and omits C: not a ranking. Read naively A still beats B and C, so only the validity check (validB) refuses it"
+
+[[fault]]
+id = "z3_vote_ballot_short"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_ballot_short.json"
+expect = "refuse"
+why = "a ballot of length 2 for three alternatives"
+
+[[fault]]
+id = "z3_vote_plurality_one_of_tie"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_plurality_one_of_tie.json"
+expect = "disagree"
+why = "A and C tie at one first place each; the set {A} is off by one"
+
+[[fault]]
+id = "z3_vote_copeland_all"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_copeland_all.json"
+expect = "disagree"
+why = "C (Copeland score -2) added to the winner set {A, B}"
+
+[[fault]]
+id = "z3_vote_borda_condorcet_claimed"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_borda_condorcet_claimed.json"
+expect = "disagree"
+why = "the Condorcet winner A claimed as Borda winner (B has 7 points, A 6)"
+
+[[fault]]
+id = "z3_vote_misreport_other_voter"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_misreport_other_voter.json"
+expect = "disagree"
+why = "the burying misreport claimed for voter 1, whose favourite B already wins: the claim is false"
+
+[[fault]]
+id = "z3_vote_tiebreak_not_ranking"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_tiebreak_not_ranking.json"
+expect = "refuse"
+why = "tie-break order A, A, B: not a ranking, so the rule is not resolute as stated"
+
+[[fault]]
+id = "z3_vote_voter_out_of_range"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_voter_out_of_range.json"
+expect = "disagree"
+why = "voter 3 of a three-voter profile: the claim requires the voter to exist"
+
+[[fault]]
+id = "z3_vote_not_manipulable_false"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_not_manipulable_false.json"
+expect = "disagree"
+why = "voter 0 of borda_manipulation claimed not manipulable; burying B gains"

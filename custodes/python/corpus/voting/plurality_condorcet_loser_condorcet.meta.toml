@@ -1,0 +1,9 @@
+# provenance for plurality_condorcet_loser_condorcet.json (not part of the hashed certificate)
+spec_id = "Q.vote_condorcet_winner"
+source = "constructed (the classic three-way split)"
+citation_status = "constructed"
+assumptions = "four voters A > B > C, three B > C > A, two C > B > A"
+claim = "B is the Condorcet winner of the profile where plurality elects A"
+scope = "this profile only; nothing about other profiles or about the rule in general"
+expected = "ACCEPT"
+expected_value = "1"
