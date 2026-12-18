@@ -1,0 +1,16 @@
+% Rev. 13 figure: the three-valued verdict rule of KanBounds.lean (accept iff tau < L, reject iff U < tau,
+% otherwise abstain), drawn on five intervals. Illustrative intervals; the rule is the cited one.
+\begin{tikzpicture}[x=0.9cm,y=0.42cm,font=\scriptsize]
+  \draw[dashed,thick] (4,0.3) -- (4,6.0) node[above] {$\tau$};
+  \draw[->] (-0.2,0.3) -- (9.2,0.3) node[right] {value};
+  \foreach \y/\a/\b/\col/\lab in {5.2/5.3/8.2/green!50!black/{ACCEPT: $\tau<L$},
+                                   4.1/0.6/3.1/red!70!black/{REJECT: $U<\tau$},
+                                   3.0/2.4/6.7/orange!80!black/{ABSTAIN: $L\le\tau\le U$},
+                                   1.9/4.0/7.2/orange!80!black/{ABSTAIN: tie $L=\tau$}} {
+    \draw[\col,line width=2.2pt] (\a,\y) -- (\b,\y);
+    \fill[\col] (\a,\y) circle (2.2pt) (\b,\y) circle (2.2pt);
+    \node[anchor=west] at (9.35,\y) {\lab};
+  }
+  \fill[orange!80!black] (4,0.95) circle (2.6pt);
+  \node[anchor=west] at (9.35,0.95) {ABSTAIN: identified value $=\tau$};
+\end{tikzpicture}
