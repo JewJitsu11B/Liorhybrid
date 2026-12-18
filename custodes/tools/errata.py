@@ -7,6 +7,8 @@ every corrected passage underlined in red (black text) as a hyperlink to its ent
 which maps each error to its correction and links back to the passage.
 
     python tools/errata.py apply --paper fm17     regenerate the edition's src folder from the manifest
+    python tools/errata.py deprecate --paper fm16 --by fm17
+                                                  move a superseded edition, byte for byte, to docs/manual/deprecated/
     python tools/errata.py check                  refuse any released edition whose sources differ from
                                                   (released source + its manifest); the CI hook
 
@@ -210,7 +212,7 @@ def editions() -> list[dict[str, Any]]:
 
 
 def expected(ed: dict[str, Any]) -> dict[str, bytes]:
-    files = git_files(ed["released_at"], ed["src"])
+    files = git_files(ed["released_at"], ed.get("released_src", ed["src"]))
     if not ed.get("errata"):
         return files
     mpath = ROOT / ed["errata"]
@@ -274,6 +276,102 @@ def disclosure_missing(src_root: Path, eds: list[dict[str, Any]]) -> list[str]:
     return bad
 
 
+DEPRECATED = "docs/manual/deprecated"
+MANUAL = "docs/manual"
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
+
+
+def deprecated_problems(eds: list[dict[str, Any]]) -> list[str]:
+    """A deprecated edition lives only under docs/manual/deprecated/<paper>/, and the index no longer lists it."""
+    bad: list[str] = []
+    index = (ROOT / MANUAL / "README.md").read_text(encoding="utf-8") if (ROOT / MANUAL / "README.md").exists() else ""
+    for ed in eds:
+        if not ed.get("deprecated"):
+            continue
+        home = f"{DEPRECATED}/{ed['paper']}"
+        if not ed["src"].startswith(home + "/"):
+            bad.append(f"{ed['paper']}: deprecated, but its sources are not under {home}/")
+        for old, new in ed.get("moved", []):
+            if (ROOT / old).exists():
+                bad.append(f"{old}: deprecated edition {ed['paper']} still has a copy outside {DEPRECATED}/")
+            if not (ROOT / new).exists():
+                bad.append(f"{new}: missing from the deprecated folder")
+            if f"]({Path(old).relative_to(MANUAL)})" in index:
+                bad.append(f"{MANUAL}/README.md still links the deprecated {Path(old).name}")
+    return bad
+
+
+def cmd_deprecate(paper: str, by: str, date: str) -> int:
+    """Move a superseded edition, byte for byte, into docs/manual/deprecated/<paper>/ and record it."""
+    eds = editions()
+    ed = next((e for e in eds if e["paper"] == paper), None)
+    if ed is None or not any(e["paper"] == by for e in eds):
+        raise SetupError(f"{paper} or {by}: not a released edition in {REGISTRY.relative_to(ROOT)}")
+    if ed.get("deprecated"):
+        raise SetupError(f"{paper}: already deprecated on {ed['deprecated']}")
+    if git("status", "--porcelain", "--", ed["src"]).strip():
+        raise SetupError(f"{ed['src']}: uncommitted changes; commit or discard them first")
+    home = f"{DEPRECATED}/{paper}"
+    moves: list[tuple[str, str]] = [(ed["src"], f"{home}/src")]
+    for pat in ed.get("outputs", []):
+        hits = sorted(str(q.relative_to(ROOT)) for q in ROOT.glob(pat))
+        if not hits:
+            raise SetupError(f"{paper}: output pattern {pat} matches nothing")
+        for h in hits:
+            sub = "md_figs/" if "/md_figs/" in h else ""
+            moves.append((h, f"{home}/{sub}{Path(h).name}"))
+    # a figure moves only if nothing outside the edition links to it
+    own = {m[0] for m in moves}
+    for old, _ in moves:
+        if "/md_figs/" in old:
+            found = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "-F", Path(old).name, "--",
+                                    f"{MANUAL}/*.md"], capture_output=True, text=True).stdout.split()
+            users = [u for u in found if u not in own]
+            if users:
+                raise SetupError(f"{old} is also linked from {users[0]}; it cannot move")
+    for old, new in moves:
+        (ROOT / new).parent.mkdir(parents=True, exist_ok=True)
+        git("mv", old, new)
+        print(f"deprecate: {old} -> {new}")
+    # registry
+    text = REGISTRY.read_text(encoding="utf-8")
+    blocks = text.split("\n[[edition]]\n")
+    for i, b in enumerate(blocks):
+        if f'paper = "{paper}"' in b.splitlines():
+            line = f'src = "{ed["src"]}"'
+            assert b.count(line) == 1
+            moved = ", ".join(f'["{o}", "{n}"]' for o, n in moves[1:])
+            blocks[i] = b.replace(line, f'src = "{home}/src"\nreleased_src = "{ed["src"]}"\n'
+                                        f'deprecated = "{date}"\nsuperseded_by = "{by}"\nmoved = [{moved}]')
+    REGISTRY.write_text("\n[[edition]]\n".join(blocks), encoding="utf-8")
+    # index: drop the row, list it in the deprecated folder's README
+    idx = ROOT / MANUAL / "README.md"
+    rows = idx.read_text(encoding="utf-8").split("\n")
+    names = [Path(o).relative_to(MANUAL).as_posix() for o, _ in moves[1:]]
+    gone = [r for r in rows if any(f"]({n})" in r for n in names)]
+    rows = [r for r in rows if r not in gone]
+    note = "Deprecated editions are kept, unchanged, in [deprecated/](deprecated/README.md)."
+    if note not in rows:
+        rows.insert(rows.index("") + 1 if "" in rows else len(rows), note + "\n")
+    idx.write_text("\n".join(rows), encoding="utf-8")
+    dr = ROOT / DEPRECATED / "README.md"
+    head = ("# Deprecated editions\n\nSuperseded editions, kept byte for byte as released (moved with `git mv`; "
+            "sources under `<paper>/src/`). They are not maintained and receive no errata. Procedure: "
+            "[ERRATA_SOP](../../ERRATA_SOP.md), section Deprecation.\n\n"
+            "| Edition | Deprecated | Superseded by | Files |\n|---|---|---|---|\n")
+    body = dr.read_text(encoding="utf-8") if dr.exists() else head
+    links = " ".join(f"[{Path(n).name}]({Path(n).relative_to(DEPRECATED).as_posix()})" for _, n in moves[1:]
+                     if "/md_figs/" not in n)
+    old_row = gone[0].split("|")[1:3] if gone else [paper, ""]
+    body += f"| {old_row[0].strip()} {old_row[1].strip()} | {date} | {by} | {links} |\n"
+    dr.write_text(body, encoding="utf-8")
+    print(f"deprecate: {paper} moved to {home}/, superseded by {by}; registry, index and {DEPRECATED}/README.md updated")
+    return 0
+
+
 def cmd_check() -> int:
     bad: list[str] = []
     for ed in editions():
@@ -285,6 +383,7 @@ def cmd_check() -> int:
                     if ed.get("errata") else "register the change as an erratum (docs/ERRATA_SOP.md)"
                 bad.append(f"{ed['src']}/{rel}: differs from released {ed['released_at']} + errata; {how}")
     bad += disclosure_missing(ROOT / "docs/manual/src", editions())
+    bad += deprecated_problems(editions())
     for b in bad:
         print("REFUSED " + b)
     if bad:
@@ -300,9 +399,17 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("apply")
     a.add_argument("--paper", required=True)
     sub.add_parser("check")
+    d = sub.add_parser("deprecate")
+    d.add_argument("--paper", required=True)
+    d.add_argument("--by", required=True, help="the edition that supersedes it")
+    d.add_argument("--date", default=__import__("datetime").date.today().strftime("%d %B %Y").lstrip("0"))
     args = ap.parse_args(argv)
     try:
-        return cmd_apply(args.paper) if args.cmd == "apply" else cmd_check()
+        if args.cmd == "apply":
+            return cmd_apply(args.paper)
+        if args.cmd == "deprecate":
+            return cmd_deprecate(args.paper, args.by, args.date)
+        return cmd_check()
     except (SetupError, subprocess.CalledProcessError, KeyError) as exc:
         print(f"errata: setup error: {exc}")
         return 2

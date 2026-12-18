@@ -5,7 +5,12 @@
 
 [[edition]]
 paper = "fm16"
-src = "docs/manual/src/fm_rev16"
+src = "docs/manual/deprecated/fm16/src"
+released_src = "docs/manual/src/fm_rev16"
+deprecated = "17 December 2026"
+superseded_by = "fm17"
+moved = [["docs/manual/FM_3-21_LEAN_rev16.pdf", "docs/manual/deprecated/fm16/FM_3-21_LEAN_rev16.pdf"], ["docs/manual/FM_3-21_LEAN_rev16.md", "docs/manual/deprecated/fm16/FM_3-21_LEAN_rev16.md"], ["docs/manual/md_figs/fm_fig_flow.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_flow.png"], ["docs/manual/md_figs/fm_fig_games.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_games.png"], ["docs/manual/md_figs/fm_fig_kan.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_kan.png"], ["docs/manual/md_figs/fm_fig_lp.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_lp.png"], ["docs/manual/md_figs/fm_fig_mediation.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_mediation.png"], ["docs/manual/md_figs/fm_fig_pipeline.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_pipeline.png"], ["docs/manual/md_figs/fm_fig_roadmap.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_roadmap.png"], ["docs/manual/md_figs/fm_fig_torus.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_torus.png"], ["docs/manual/md_figs/fm_fig_verdict.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_verdict.png"], ["docs/manual/md_figs/fm_fig_witness.png", "docs/manual/deprecated/fm16/md_figs/fm_fig_witness.png"]]
+outputs = ["docs/manual/FM_3-21_LEAN_rev16.pdf", "docs/manual/FM_3-21_LEAN_rev16.md", "docs/manual/md_figs/fm_fig_*.png"]
 released_at = "8020620"
 predates_disclosure = true
 
