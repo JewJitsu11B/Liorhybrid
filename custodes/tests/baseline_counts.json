@@ -208,8 +208,17 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 0.06
+  },
+  "check_sat.py": {
+   "returncode": 0,
+   "summary": "PASS=12 FAIL=0",
+   "stdout_sha256": "59197578e7629edae4e2f76e020b77dd5ee847743889c4c639833e7841059c53",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.05
   }
  },
  "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical.",
- "_about_marginal_bounds": "Updated 2026-12-17 for check_marginal.py: PASS=358 -> PASS=423 FAIL=0, for the marginal-problem family (v0.1.8.1 step 11): the exact re-check of the 14 certificates in python/corpus/marginal (vertex enumeration in sympy, witnesses never read to decide), 10 planted faults refused for their named reasons, and the Frechet two-way bounds on 40 random margin pairs; recorded the same way, twice, identical."
+ "_about_marginal_bounds": "Updated 2026-12-17 for check_marginal.py: PASS=358 -> PASS=423 FAIL=0, for the marginal-problem family (v0.1.8.1 step 11): the exact re-check of the 14 certificates in python/corpus/marginal (vertex enumeration in sympy, witnesses never read to decide), 10 planted faults refused for their named reasons, and the Frechet two-way bounds on 40 random margin pairs; recorded the same way, twice, identical.",
+ "_about_sat": "Added 2026-12-18 for check_sat.py (family F3b, Boolean certificates; v0.1.8.1 step 14): the proof-only re-check of the 8 certificates in python/corpus/sat and corpus/sat/satisfiable (its own unit propagation over the LRAT hints; the Arrow CNFs are read from the pinned DIMACS files, never re-encoded); recorded the same way, twice, identical."
 }

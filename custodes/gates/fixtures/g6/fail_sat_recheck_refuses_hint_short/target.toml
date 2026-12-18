@@ -1,0 +1,6 @@
+name = "fx"
+root = "."
+[python]
+dir = "py"
+checks = ["*.py"]
+timeout_s = 600

@@ -360,5 +360,10 @@ def gate() -> int:
     return rep.finish()
 
 
+# F3b Boolean certificates (v0.1.8.1 step 18, s18c; requested by step 14): Z3 decides their CNFs from scratch
+# (tools/independent/z3_certs.py, family sat). Appended block; the integration merges it into the set above.
+Z3_FAMILIES.add("sat")
+
+
 if __name__ == "__main__":
     main_wrapper("G8", gate)

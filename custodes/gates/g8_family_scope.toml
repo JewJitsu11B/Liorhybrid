@@ -1,0 +1,106 @@
+# G8 scope declarations of the v0.1.8.1 certificate families (step 18). Checked by gates/famscope_check.py:
+# every spec id registered under a family's prefix is listed here (a new kind cannot ship without its scope
+# text), every listed id is registered, the Z3 family each is decided under is the one declared and is allowed in
+# gates/g8_scope.py (Z3_FAMILIES), and every family states at least one limit. Wording: the plan
+# (docs/plans/V0.1.8.1_PLAN.md, Part B) and the step reports of steps 5, 6, 9, 10 and 11.
+
+[[family]]
+id = "coalitions"
+prefix = "Q.coop_"
+specs = ["Q.coop_core_member", "Q.coop_core_empty"]
+z3 = ""   # no Z3 decider yet (requested in the step 5 report)
+claims = "A core-member certificate states that one allocation of one transferable-utility game is in its core; an empty-core certificate states that the core of one game is empty (Bondareva-Shapley, the summing direction)."
+limits = [
+  "an empty-core certificate does not state that no other solution concept exists (nucleolus, Shapley value, stable sets)",
+  "a core point is one point, not the core",
+]
+
+[[family]]
+id = "moderation"
+prefix = "Q.mod_"
+specs = ["Q.mod_conditional", "Q.mod_contrast"]
+z3 = "moderation"
+claims = "A conditional certificate bounds the response at one dose in one stratum under the stated data; a contrast certificate decides whether the effect in stratum 1 exceeds the effect in stratum 2 by more than tau, accept, reject or abstain (equality abstains)."
+limits = [
+  "a contrast certificate is not a causal claim about the moderator",
+  "it bounds effect differences under the stated data only",
+  "the joint band is the product of the two bands, sharp only under their independence",
+]
+
+[[family]]
+id = "collective_decision"
+prefix = "Q.vote_"
+specs = ["Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality", "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable", "Q.vote_not_manipulable"]
+z3 = "voting"
+claims = "Each certificate states one fact about one profile: its Condorcet winner or that it has none, the plurality, Borda or Copeland winner set, or whether one voter can gain by one misreport under one rule and one tie-break order."
+limits = [
+  "plurality, Borda and Copeland certificates state the winner set of one profile only, and a resolute outcome only under the stated tie-break",
+  "a manipulation certificate states one profile, one voter, one rule and one tie-break order, never that the rule is manipulable in general",
+  "a not-manipulable certificate states only that profile and that voter",
+]
+
+[[family]]
+id = "minimal_infeasibility"
+prefix = "Q.lp_iis"
+specs = ["Q.lp_iis"]
+z3 = "lp"
+claims = "The listed rows of A x <= b, with x >= 0 always kept, have no common point, and every one-row deletion has one."
+limits = [
+  "an IIS certificate does not state that it is the only IIS of the system, nor the smallest",
+  "x >= 0 is a fixed background, not a removable row",
+]
+
+[[family]]
+id = "marginal_problems"
+prefix = "Q.marg_"
+specs = ["Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified", "Q.marg_no_joint"]
+z3 = "lp"
+claims = "A certificate states what the given marginal tables allow for a linear target over the joint law: a sharp upper or lower bound, a verdict against tau, that the target is not identified, or that no joint law has the tables."
+limits = [
+  "a bound states what the given marginals allow, nothing about whether the marginals are right (prompted or surveyed marginals are untrusted inputs)",
+  "it is not a causal claim and not a copula: no dependence structure is chosen",
+  "sharpness is relative to the stated tables only (adding a table can only narrow the range)",
+  "discrete variables only",
+]
+
+# ---- F3b Boolean certificates (v0.1.8.1 step 18, s18c). Wording: the plan (Part B, F3b), the step 12 and 14
+# reports, custodes_cert/specs_sat.py (SCOPE). The scope rule itself is specs_sat.scope_violations, which
+# famscope_check.py runs over every document [scope_texts] names.
+
+[[family]]
+id = "boolean_sat"
+prefix = "B."
+specs = ["B.sat_unsat", "B.arrow_base"]
+z3 = "sat"
+claims = "A sat_unsat certificate states that its CNF, read as DIMACS, has no satisfying assignment. An arrow_base certificate states that no social welfare function for its stated number of voters and alternatives (at most 3 and 3) satisfies Pareto, IIA and non-dictatorship."
+limits = [
+  "a sat_unsat certificate states nothing about what its CNF encodes",
+  "a B.arrow_base certificate states the finite instance only; citing it as Arrow's theorem (Arrow 1951) without the cited reduction from the base case (Tang and Lin 2009), which no certificate checks, is a scope violation",
+  "IIA is encoded over every pair of profiles only (decision 1); the CNF's meaning is certified by arrowCNF_sound in Lean, never by a Python encoder (decision 2)",
+]
+
+# Documents the arrow-base-scope rule reads: what the project publishes. The plans are working notes (one of
+# them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
+[scope_texts]
+include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]
+exclude = ["docs/plans/**", "docs/manual/deprecated/**"]
+
+# Files on a gate's trusted path: the gate scripts and the independent re-checks. No untrusted tool may be named
+# in them.
+[trusted_path]
+include = ["gates/*.py", "python/check_*.py", "tools/independent/*.py"]
+exclude = []
+
+# Untrusted producer tools (plan B3: never on a gate's trusted path). Pins: tools/sat/pins.toml.
+[[untrusted_tool]]
+name = "cadical"
+family = "boolean_sat"
+role = "SAT solver; writes the DRAT proof (custodes_cert/sat.py)"
+tag = "rel-3.1.1"
+commit = "601d873c26b9061c6f35a5a39d59a18ed175010e"
+
+[[untrusted_tool]]
+name = "drat-trim"
+family = "boolean_sat"
+role = "DRAT to LRAT converter and trimmer (custodes_cert/sat.py); the Lean kernel re-checks every step"
+commit = "2e3b2dc0ecf938addbd779d42877b6ed69d9a985"

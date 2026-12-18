@@ -1,0 +1,3 @@
+pass
+marg_bound_inconsistent_tables.json: Custodes.MarginalBounds.checkMargUpper refuses it, as expected
+sixty_forty_upper.json: Custodes.MarginalBounds.checkMargUpper accepts it, as expected

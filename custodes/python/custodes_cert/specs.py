@@ -1379,3 +1379,6 @@ iis_specs.register(SPECS, PRODUCERS)
 # ---------- Marginal problems (lean/Custodes/Inference/MarginalBounds.lean, v0.1.8.1 step 11) ----------
 # specs_marginal adds the five Q.marg_* specs to SPECS and PRODUCERS on import.
 from . import specs_marginal as specs_marginal  # noqa: E402  (re-exported: imported for its effect)
+# ---------- F3b Boolean certificates, field B (lean/Custodes/Social/Rup.lean, Arrow.lean; v0.1.8.1 step 14) ----------
+# specs_sat adds B.sat_unsat and B.arrow_base to SPECS and PRODUCERS on import.
+from . import specs_sat as specs_sat  # noqa: E402  (re-exported: imported for its effect)

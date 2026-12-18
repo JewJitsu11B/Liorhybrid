@@ -1,12 +1,13 @@
 """Canonical JSON schema v1.
 
-    {"schema": "custodes.cert/1", "spec_id": str, "field": "Q" | "QI" | "Fin",
+    {"schema": "custodes.cert/1", "spec_id": str, "field": "Q" | "QI" | "Fin" | "B",
      "data": {name: value}, "sha256": hex(canonical(data-part))}
 
 Scalars are strings: a rational is "p" or "p/q" in lowest terms with q > 1; a Gaussian rational is
 a two-element list [re, im] of rationals. Floats are refused. A matrix is a list of rows; a vector a
 list. `canonical` is JSON with sorted keys and no whitespace; the hash covers schema, spec_id,
-field and data."""
+field and data. Field `B` (Boolean certificates: a CNF and its LRAT refutation, family F3b) carries
+integers only."""
 from __future__ import annotations
 
 import hashlib
@@ -92,7 +93,7 @@ def checked(cert: object) -> Cert:
     c = cert
     if c["schema"] != SCHEMA:
         raise SchemaError(f"unknown schema {c['schema']!r}")
-    if c["field"] not in ("Q", "QI", "Fin"):
+    if c["field"] not in ("Q", "QI", "Fin", "B"):
         raise SchemaError(f"unknown field {c['field']!r}")
     if digest(c) != c["sha256"]:
         raise SchemaError("sha256 does not match the canonical content")
