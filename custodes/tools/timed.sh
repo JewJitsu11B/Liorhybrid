@@ -23,6 +23,9 @@
 #   error, a preflight refusal, a memory budget not granted, a ledger write that failed) and a command that could
 #   not run (exit 126 or 127) or was killed by a signal (exit 128 or more) are recorded as draft incidents. Any
 #   other exit is the command's result, not an incident. Recording never changes the exit code.
+#   Hook B (resolution): a later exit 0 of the same series ID verifies its open or fixed timed.sh incidents
+#   (evidence "run timed-ID-TIME step ID PASS"), and a recorded failure of a series whose incident was verified
+#   reopens it (`incidents settle`). Nothing with CUSTODES_INCIDENTS=off.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 PY="${CUSTODES_PYTHON:-$HOME/.venvs/custodes/bin/python}"
@@ -31,7 +34,14 @@ incident() {   # incident PHASE CATEGORY WHAT [EXIT]: a draft record; never fail
   PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.incidents capture --source timed.sh \
     --phase "$1" --category "$2" --what "$3" --step "${id:-?}" ${4:+--exit-code "$4"} 2>&1 >/dev/null \
     | sed 's/^/timed.sh: /' >&2 || true
+  errored=1
+  settle --error "${id:-?}"
 }
+settle() {   # settle --pass|--error ID: verify or reopen this series' incidents; never fails
+  PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.incidents settle --source timed.sh \
+    --run "timed-${id:-?}-$(date +%Y%m%dT%H%M%S)" "$@" 2>&1 >/dev/null | sed 's/^/timed.sh: /' >&2 || true
+}
+errored=0
 id="${1:?$usage}"; shift
 variant=""; lock=0; cap=""; note=""; budget=""; priority="normal"; preflight=""
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do
@@ -112,6 +122,9 @@ elif [ $rc = 126 ] || [ $rc = 127 ]; then
   incident launch E-LAUNCH "timed.sh $id: the command could not run (exit $rc: not executable or not found): $1" "$rc"
 elif [ $rc -ge 128 ]; then
   incident gate E-RES "timed.sh $id: the command was killed by signal $((rc - 128)) (exit $rc): $1" "$rc"
+fi
+if [ $rc = 0 ] && [ $errored = 0 ]; then
+  settle --pass "$id"
 fi
 echo "timed: $id [${variant:--}] ${secs} s, rc $rc, wait ${wait_s} s, peak ${peak:-?} KB"
 exit $rc

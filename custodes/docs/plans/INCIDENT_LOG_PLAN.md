@@ -94,6 +94,42 @@ Cadence: every 10 incidents, matching the timing ledger's checkpoint cadence, an
 Each report ends with redesign proposals, each with pros, cons and alternatives, for the author to approve. The
 report is a PDF with the DRAFT stamp until approved, written for other readers.
 
+## Resolution lifecycle
+
+An incident travels one path from error to closure, and every step of it leaves a line in the log, so its status
+is always derived and never stored: (1) an error occurs in a run or in `tools/timed.sh`; (2) the automatic capture
+writes a draft incident with `cause` and `prevention` empty; (3) the coordinator, the log's one writer, fills the
+cause (`incidents resolve ... --cause`, or a manual line); (4) the fix is committed with the trailer
+`Fixes-Incident: INC-YYYYMMDD-NN` (one per incident; the opt-in `commit-msg` hook from `tools/install_hooks.sh`
+refuses an id that is not in the log); (5) the change is merged to `main`; (6) at the next run the runner's
+preflight runs `incidents sync` against the checkout's `origin/main`, which writes one `fixed` line
+(schema `custodes.incident-resolution/1`) per incident and commit, with the commit sha and the PR number where the
+merge names it, idempotently and without ever failing the run; (7) the next PASS of the same step, in the runner or
+for the same `timed.sh` series, writes a `verified` line with the evidence `run <run_id> step <step> PASS` (a
+planted-fault run never does), and an ERROR of that step after verification writes `reopened`; (8) once verified
+with `cause` and `prevention` both known the incident is closed; (9) the status is communicated in three places:
+the run report's notes carry the line `incidents: N total, a open, b fixed, c verified, d closed` with the ids the
+run verified or reopened, the periodic report (every 10th incident, and `incidents report`) has a lifecycle section
+listing every incident not closed with its age and its detection-to-fix lag, and the field manual quotes the
+counts. `incidents open` and `incidents status --brief` give the same view on demand.
+
+Three separate properties hold for the lifecycle (STRUCTURES_PLAN.md S2, "Stateful components"). **Order:** the
+transitions are path-dependent; the status depends on the order of the lines, not only on their set, as the table
+below states. **Sufficiency:** the derived status, with the cause and prevention, is sufficient for routing (what
+to fix and what to verify next); it is lossy with respect to history, since different paths can end in the same
+status. **Auditability:** the append-only lines are the history and are kept for accountability; no line is ever
+edited, compacted or dropped to save space. Which pairs of events commute, applied to one incident in either order
+from any status (tested in `tests/test_incident_resolution.py`, with a sabotage that sorts events by kind):
+
+| pair | commute | one order | other order |
+|---|---|---|---|
+| fixed, verified (for example a `fixed` from sync and a `verified` from a run) | yes | verified, or closed with cause and prevention | the same |
+| fixed, fixed | yes | fixed (or the status already reached) | the same |
+| verified, verified | yes | verified or closed | the same |
+| reopened, reopened | yes | reopened | the same |
+| verified, reopened (a PASS, then the same step ERRORs again) | no | verified then reopened: reopened | reopened then verified: verified |
+| fixed, reopened | no | fixed then reopened: reopened | reopened then fixed: fixed |
+
 ## Options considered
 
 | option | pros | cons |
