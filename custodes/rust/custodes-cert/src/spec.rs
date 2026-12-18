@@ -17,7 +17,7 @@ use num_traits::{One, Zero};
 use serde_json::{Map, Value};
 
 /// The known spec ids, with their field. Keep in step with `SPECS` in `custodes_cert/specs.py`.
-pub const SPECS: [(&str, &str); 38] = [
+pub const SPECS: [(&str, &str); 44] = [
     ("Q.unique_solve", "Q"),
     ("Q.inverse", "Q"),
     ("Q.det", "Q"),
@@ -59,6 +59,14 @@ pub const SPECS: [(&str, &str); 38] = [
     ("Q.vote_copeland", "Q"),
     ("Q.vote_manipulable", "Q"),
     ("Q.vote_not_manipulable", "Q"),
+    // minimal infeasibility on F1 (v0.1.8.1 step 10; custodes_cert/iis_specs.py)
+    ("Q.lp_iis", "Q"),
+    // marginal problems (v0.1.8.1 step 11; custodes_cert/specs_marginal.py)
+    ("Q.marg_upper", "Q"),
+    ("Q.marg_lower", "Q"),
+    ("Q.marg_verdict", "Q"),
+    ("Q.marg_nonidentified", "Q"),
+    ("Q.marg_no_joint", "Q"),
 ];
 
 /// Limits on a game certificate, as in `custodes_cert/specs.py` (the kernel sums over every profile).
@@ -233,7 +241,11 @@ fn profile(data: &Map<String, Value>, k: &str, s: &[usize]) -> Result<(), Schema
     let ok = data[k].as_array().is_some_and(|p| {
         p.len() == s.len() && p.iter().zip(s).all(|(x, &n)| x.as_u64().is_some_and(|x| (x as usize) < n))
     });
-    if ok { Ok(()) } else { err(format!("{k} must list one in-range strategy per player")) }
+    if ok {
+        Ok(())
+    } else {
+        err(format!("{k} must list one in-range strategy per player"))
+    }
 }
 
 /// A mixed profile: row i has s[i] exact rationals (the kernel checks that they form distributions).
@@ -265,7 +277,8 @@ fn player(data: &Map<String, Value>, s: &[usize]) -> Result<usize, SchemaError> 
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Shape-only arms for the families of v0.1.8.1 (coalitions, moderation, collective decision). Each mirrors
+// Shape-only arms for the families of v0.1.8.1 (coalitions, moderation, collective decision, minimal
+// infeasibility, marginal problems). Each mirrors
 // its Python decoder: the FORM (keys, types, lengths, ranges a Lean literal could not represent faithfully,
 // repeats a lookup would silently shadow), never the VALUES the claim is about (sums, signs of game values,
 // majorities, permutations, whether a witness works). Those stay with the Lean kernel and the Python re-checks,
@@ -452,6 +465,113 @@ fn vote_manip(data: &Map<String, Value>, n: u64) -> Result<(), SchemaError> {
     vote_alts(&data["tiebreak"], n, "tiebreak", false)?;
     int_in(&data["voter"], "voter", 0, VOTE_MAX_VOTERS - 1)?;
     Ok(())
+}
+
+/// Minimal infeasibility (`iis_specs.decode_rows`): a nonempty list of row indices, each an integer in [0, m),
+/// strictly increasing (so distinct). Returns how many. Whether the rows are infeasible and each one needed is
+/// the kernel's question.
+fn iis_rows(data: &Map<String, Value>, m: usize) -> Result<usize, SchemaError> {
+    let Some(rs) = data["rows"].as_array().filter(|r| !r.is_empty()) else {
+        return err("rows must be a nonempty list of row indices");
+    };
+    let mut prev: Option<u64> = None;
+    for (k, r) in rs.iter().enumerate() {
+        let Some(r) = r.as_u64().filter(|&r| (r as usize) < m) else {
+            return err(format!("rows[{k}] must be an integer in [0, {m}), got {r}"));
+        };
+        if let Some(p) = prev.filter(|&p| r <= p) {
+            return err(format!("rows must be strictly increasing (rows[{k}] = {r} after {p})"));
+        }
+        prev = Some(r);
+    }
+    Ok(rs.len())
+}
+
+/// `points` (`iis_specs.decode_points`): one vector of n exact rationals per listed row, in the same order.
+fn iis_points(data: &Map<String, Value>, k: usize, n: usize) -> Result<(), SchemaError> {
+    let Some(ps) = data["points"].as_array().filter(|p| p.len() == k) else {
+        return err(format!("points must list one point per row of rows ({k} points)"));
+    };
+    for (i, p) in ps.iter().enumerate() {
+        let Some(p) = p.as_array() else { return err(format!("points[{i}]: vector must be a list")) };
+        if p.len() != n {
+            return err(format!("points[{i}]: expected length {n}, got {}", p.len()));
+        }
+        for x in p {
+            q_at(x, &format!("points[{i}]"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Marginal problems (`specs_marginal`): at most 10 variables of arity 1 to 64, at most 1024 joint cells, 1 to
+/// 32 scopes.
+const MARG_MAX_VARS: usize = 10;
+const MARG_MAX_ARITY: u64 = 64;
+const MARG_MAX_CELLS: usize = 1024;
+const MARG_MAX_SCOPES: usize = 32;
+const MARG_VERDICTS: [&str; 3] = ["accept", "reject", "abstain"];
+
+/// `vars`, `scopes`, `tables` (`specs_marginal._common` and `check_shape`). Returns (k, c): the number of
+/// marginal cells (all tables together) and of joint cells. The tables being nonnegative and summing to one is
+/// refused by the Python decoder (`check_shape`), so it is mirrored here: it is the stated input of the
+/// problem, not the claim. Whether the tables agree with each other is the claim (`Q.marg_no_joint`) and is
+/// left to the kernel.
+fn marg_common(data: &Map<String, Value>) -> Result<(usize, usize), SchemaError> {
+    let (Some(ar), Some(sc), Some(tb)) =
+        (data["vars"].as_array(), data["scopes"].as_array(), data["tables"].as_array())
+    else {
+        return err("vars, scopes and tables must be lists");
+    };
+    let ar = ar
+        .iter()
+        .map(|a| int_in(a, "an arity", 1, MARG_MAX_ARITY).map(|a| a as usize))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut scopes: Vec<Vec<usize>> = Vec::with_capacity(sc.len());
+    for s in sc {
+        let Some(s) = s.as_array() else { return err("each scope must be a list of variables") };
+        scopes.push(
+            s.iter()
+                .map(|v| int_in(v, "a scope variable", 0, MARG_MAX_VARS as u64 - 1).map(|v| v as usize))
+                .collect::<Result<_, _>>()?,
+        );
+    }
+    let mut tables: Vec<Vec<Q>> = Vec::with_capacity(tb.len());
+    for (i, t) in tb.iter().enumerate() {
+        let Some(t) = t.as_array() else { return err(format!("tables[{i}]: vector must be a list")) };
+        tables.push(t.iter().map(|x| q_at(x, &format!("tables[{i}]"))).collect::<Result<_, _>>()?);
+    }
+    if !(1..=MARG_MAX_VARS).contains(&ar.len()) {
+        return err(format!("vars must list 1 to {MARG_MAX_VARS} arities in [1, {MARG_MAX_ARITY}]"));
+    }
+    let c = ar.iter().fold(1usize, |p, &a| p.saturating_mul(a));
+    if c > MARG_MAX_CELLS {
+        return err(format!("the joint has {c} cells, more than {MARG_MAX_CELLS}"));
+    }
+    if !(1..=MARG_MAX_SCOPES).contains(&scopes.len()) {
+        return err(format!("scopes must be a list of 1 to {MARG_MAX_SCOPES} scopes"));
+    }
+    for s in &scopes {
+        let distinct = s.iter().collect::<std::collections::BTreeSet<_>>().len() == s.len();
+        if s.is_empty() || !distinct || s.iter().any(|&v| v >= ar.len()) {
+            return err(format!("scope {s:?} must list distinct variables in range, at least one"));
+        }
+    }
+    if tables.len() != scopes.len() {
+        return err("one table per scope");
+    }
+    let mut k = 0;
+    for (s, t) in scopes.iter().zip(&tables) {
+        let cells: usize = s.iter().map(|&v| ar[v]).product();
+        if t.len() != cells {
+            return err(format!("the table of scope {s:?} must have {cells} cells"));
+        }
+        if t.iter().any(|x| *x < Q::zero()) || t.iter().fold(Q::zero(), |a, x| a + x) != Q::one() {
+            return err(format!("the table of scope {s:?} must be nonnegative and sum to one"));
+        }
+        k += cells;
+    }
+    Ok((k, c))
 }
 
 /// Check `data` against the spec `spec_id` (which must be known and belong to `field`).
@@ -718,6 +838,59 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
             keys(data, &["n", "ballots", "rule", "tiebreak", "voter"], &["counts", "dictator"])?;
             let n = vote_profile(data)?;
             vote_manip(data, n)?;
+        }
+        "Q.lp_iis" => {
+            keys(data, &["A", "b", "rows", "farkas", "points"], &[])?;
+            let (m, n) = lp_core(data)?;
+            let k = iis_rows(data, m)?;
+            vec_of(data, "farkas", dec_q, m)?;
+            iis_points(data, k, n)?;
+        }
+        "Q.marg_upper" => {
+            keys(data, &["vars", "scopes", "tables", "c", "u", "y", "p_star"], &[])?;
+            let (k, c) = marg_common(data)?;
+            vec_of(data, "c", dec_q, c)?;
+            q_at(&data["u"], "u")?;
+            vec_of(data, "y", dec_q, k)?;
+            vec_of(data, "p_star", dec_q, c)?;
+        }
+        "Q.marg_lower" => {
+            keys(data, &["vars", "scopes", "tables", "c", "l", "y", "p_star"], &[])?;
+            let (k, c) = marg_common(data)?;
+            vec_of(data, "c", dec_q, c)?;
+            q_at(&data["l"], "l")?;
+            vec_of(data, "y", dec_q, k)?;
+            vec_of(data, "p_star", dec_q, c)?;
+        }
+        "Q.marg_verdict" => {
+            let req = [
+                "vars", "scopes", "tables", "c", "tau", "L", "U", "y_lower", "p_lower", "y_upper", "p_upper", "verdict",
+            ];
+            keys(data, &req, &[])?;
+            let (k, c) = marg_common(data)?;
+            if !data["verdict"].as_str().is_some_and(|v| MARG_VERDICTS.contains(&v)) {
+                return err(format!("verdict must be one of {MARG_VERDICTS:?}, got {}", data["verdict"]));
+            }
+            vec_of(data, "c", dec_q, c)?;
+            for key in ["tau", "L", "U"] {
+                q_at(&data[key], key)?;
+            }
+            for (y, p) in [("y_lower", "p_lower"), ("y_upper", "p_upper")] {
+                vec_of(data, y, dec_q, k)?;
+                vec_of(data, p, dec_q, c)?;
+            }
+        }
+        "Q.marg_nonidentified" => {
+            keys(data, &["vars", "scopes", "tables", "c", "p", "p_prime"], &[])?;
+            let (_, c) = marg_common(data)?;
+            vec_of(data, "c", dec_q, c)?;
+            vec_of(data, "p", dec_q, c)?;
+            vec_of(data, "p_prime", dec_q, c)?;
+        }
+        "Q.marg_no_joint" => {
+            keys(data, &["vars", "scopes", "tables", "y"], &[])?;
+            let (k, _) = marg_common(data)?;
+            vec_of(data, "y", dec_q, k)?;
         }
         _ => unreachable!(),
     }

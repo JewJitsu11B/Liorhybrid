@@ -1,17 +1,22 @@
 //! The shape-only arms of `spec::check_data` for the v0.1.8.1 families (coalitions, moderation, collective
-//! decision), against the Python corpus and planted faults. Prints PASS/FAIL counts; any FAIL fails the test.
+//! decision, minimal infeasibility, marginal problems), against the Python corpus and planted faults. Prints
+//! PASS/FAIL counts; any FAIL fails the test.
 //! Run: cargo test -p custodes-cert --test spec_arms -- --nocapture
 //!
-//! 1. Every corpus certificate of the three families validates in Rust (same canonical bytes, same sha256,
+//! 1. Every corpus certificate of the five families validates in Rust (same canonical bytes, same sha256,
 //!    same form). The older corpora (lp, games) are swept too, as a control.
-//! 2. The Python planted faults (python/faults/{voting,coop}/faults.toml): a fault whose `refused_by` names
-//!    "schema" must be refused by Rust (the arm mirrors the Python decoder); every other fault must be
+//! 2. The Python planted faults (python/faults/{voting,coop,iis}/faults.toml): a fault whose `refused_by`
+//!    names "schema" must be refused by Rust (the arm mirrors the Python decoder); every other fault must be
 //!    ACCEPTED here, because its corruption is a value the kernel judges, and refusing it in the schema
-//!    would hide it from the kernel.
+//!    would hide it from the kernel. The marginal family keeps its planted faults in python/check_marginal.py
+//!    (`corrupt` and `PLANTED`, no faults.toml); all ten are value faults, rebuilt here and required to be
+//!    ACCEPTED for the same reason.
 //! 3. Planted shape faults built here from a valid corpus certificate (re-sealed, so the sha256 is right and
 //!    only the form is wrong), each refused with a named reason; the unmutated certificate is the control.
 use custodes_cert::spec::SPECS;
-use custodes_cert::Certificate;
+use custodes_cert::{dec_q, enc_q, Certificate};
+use custodes_core::Q;
+use num_traits::Zero;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -75,6 +80,66 @@ fn mutate(base: &Certificate, f: impl Fn(&mut Map<String, Value>)) -> Result<Cer
     Certificate::from_json(&Certificate::make(&base.spec_id, &base.field, d).to_json()).map_err(|e| e.0)
 }
 
+fn rat(v: &Value) -> Q {
+    dec_q(v).unwrap()
+}
+
+fn rat_vec(v: &Value) -> Vec<Q> {
+    v.as_array().unwrap().iter().map(rat).collect()
+}
+
+fn enc_vec(v: &[Q]) -> Value {
+    Value::Array(v.iter().map(|x| Value::String(enc_q(x))).collect())
+}
+
+/// `corrupt` of python/check_marginal.py, one named corruption (values only; the form is untouched).
+fn marg_corrupt(d: &mut Map<String, Value>, how: &str) {
+    let fifth = Q::new(1.into(), 5.into());
+    match how {
+        "dual_cell_off" => {
+            let mut y = rat_vec(&d["y"]);
+            let i = (0..y.len()).fold(0, |b, j| if y[j] > y[b] { j } else { b });
+            y[i] -= Q::new(1.into(), rat(&d["u"]).denom().clone());
+            d.insert("y".into(), enc_vec(&y));
+        }
+        "u_unit_below" => {
+            let u = rat(&d["u"]);
+            let below = &u - Q::new(1.into(), u.denom().clone());
+            d.insert("u".into(), Value::String(enc_q(&below)));
+        }
+        "p_star_entry_off" => {
+            let mut p = rat_vec(&d["p_star"]);
+            let i = p.iter().position(|x| *x > Q::zero()).unwrap();
+            let n = p.len();
+            p[i] -= &fifth;
+            p[(i + 1) % n] += &fifth;
+            d.insert("p_star".into(), enc_vec(&p));
+        }
+        "p_star_negative" => {
+            let mut p = rat_vec(&d["p_star"]);
+            p[0] -= &fifth;
+            p[1] += &fifth;
+            p[2] += &fifth;
+            p[3] -= &fifth;
+            d.insert("p_star".into(), enc_vec(&p));
+        }
+        "inconsistent_tables" | "tables_disagree" => d["tables"][1] = json!(["1/8", "3/8", "1/8", "3/8"]),
+        "p_prime_equals_p" => {
+            let p = d["p"].clone();
+            d.insert("p_prime".into(), p);
+        }
+        "verdict_to_accept" => {
+            d.insert("verdict".into(), json!("accept"));
+        }
+        "tables_consistent" => d["tables"][2] = json!(["1/2", "0", "0", "1/2"]),
+        "farkas_y_off" => {
+            let y0 = rat(&d["y"][0]) - Q::new(5.into(), 1.into());
+            d["y"][0] = Value::String(enc_q(&y0));
+        }
+        _ => panic!("unknown corruption {how}"),
+    }
+}
+
 type Mutation = (&'static str, &'static str, Box<dyn Fn(&mut Map<String, Value>)>);
 
 #[test]
@@ -85,7 +150,7 @@ fn spec_arms() {
 
     // 1. corpora
     let mut seen: Vec<String> = Vec::new();
-    for fam in ["voting", "coop", "moderation", "lp", "games"] {
+    for fam in ["voting", "coop", "moderation", "iis", "marginal", "lp", "games"] {
         let files = jsons(&py.join("corpus").join(fam));
         t.check(&format!("corpus {fam}: nonempty"), !files.is_empty());
         for p in files {
@@ -95,14 +160,14 @@ fn spec_arms() {
             }
         }
     }
-    for (id, _) in
-        SPECS.iter().filter(|(s, _)| s.starts_with("Q.vote_") || s.starts_with("Q.coop_") || s.starts_with("Q.mod_"))
-    {
+    let new_family =
+        |s: &str| ["Q.vote_", "Q.coop_", "Q.mod_", "Q.marg_"].iter().any(|p| s.starts_with(p)) || s == "Q.lp_iis";
+    for (id, _) in SPECS.iter().filter(|(s, _)| new_family(s)) {
         t.check(&format!("{id}: some corpus certificate exercises its arm"), seen.iter().any(|s| s == id));
     }
 
     // 2. the Python planted faults
-    for fam in ["voting", "coop"] {
+    for fam in ["voting", "coop", "iis"] {
         let dir = py.join("faults").join(fam);
         let fs = faults(&dir.join("faults.toml"));
         t.check(&format!("faults {fam}: manifest read"), fs.len() >= 10);
@@ -120,6 +185,34 @@ fn spec_arms() {
                 );
             }
         }
+    }
+
+    // 2b. the marginal planted faults of python/check_marginal.py (PLANTED), rebuilt by the same corruptions
+    let mdir = py.join("corpus").join("marginal");
+    let marg_planted = [
+        ("sixty_forty_upper", "dual_cell_off"),
+        ("sixty_forty_upper", "u_unit_below"),
+        ("sixty_forty_upper", "p_star_entry_off"),
+        ("sixty_forty_lower", "p_star_negative"),
+        ("xor_upper", "inconsistent_tables"),
+        ("xor_nonidentified", "p_prime_equals_p"),
+        ("sixty_forty_tie", "verdict_to_accept"),
+        ("specker_no_joint", "tables_consistent"),
+        ("specker_no_joint", "farkas_y_off"),
+        ("xor_threeway_point", "tables_disagree"),
+    ];
+    for (name, how) in marg_planted {
+        let base = Certificate::from_json(&read(&mdir.join(format!("{name}.json")))).unwrap();
+        let before = base.data.clone();
+        let res = mutate(&base, |d| marg_corrupt(d, how));
+        let changed = res.as_ref().is_ok_and(|c| c.data != before);
+        t.check(
+            &format!(
+                "marginal value fault {name}/{how}: form is valid, so the value corruption reaches the kernel ({:?})",
+                res.as_ref().err()
+            ),
+            res.is_ok() && changed,
+        );
     }
 
     // 3. planted shape faults
@@ -554,6 +647,346 @@ fn spec_arms() {
                     Box::new(|d| {
                         d["strata"][1]["pts"] = json!(vec![0; 33]);
                         d["strata"][1]["vals"] = json!(vec!["1"; 33]);
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("iis", "farkas_two_rows_iis.json"),
+            vec![
+                (
+                    "rows empty",
+                    "rows must be a nonempty list of row indices",
+                    Box::new(|d| {
+                        d.insert("rows".into(), json!([]));
+                    }),
+                ),
+                (
+                    "row index m",
+                    "rows[1] must be an integer in [0, 2)",
+                    Box::new(|d| {
+                        d["rows"][1] = json!(2);
+                    }),
+                ),
+                (
+                    "row index a bool",
+                    "rows[0] must be an integer in [0, 2)",
+                    Box::new(|d| {
+                        d["rows"][0] = json!(false);
+                    }),
+                ),
+                (
+                    "rows decreasing",
+                    "rows must be strictly increasing",
+                    Box::new(|d| {
+                        d.insert("rows".into(), json!([1, 0]));
+                    }),
+                ),
+                (
+                    "row repeated",
+                    "rows must be strictly increasing",
+                    Box::new(|d| {
+                        d.insert("rows".into(), json!([1, 1]));
+                    }),
+                ),
+                (
+                    "farkas too short",
+                    "farkas: expected length 2",
+                    Box::new(|d| {
+                        d["farkas"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "one point for two rows",
+                    "points must list one point per row of rows (2 points)",
+                    Box::new(|d| {
+                        d["points"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "point of length 3",
+                    "points[1]: expected length 2",
+                    Box::new(|d| {
+                        d["points"][1].as_array_mut().unwrap().push(json!("0"));
+                    }),
+                ),
+                (
+                    "point entry not canonical",
+                    "points[0]: ",
+                    Box::new(|d| {
+                        d["points"][0][0] = json!("0/1");
+                    }),
+                ),
+                (
+                    "b too long",
+                    "b: expected length 2",
+                    Box::new(|d| {
+                        d["b"].as_array_mut().unwrap().push(json!("1"));
+                    }),
+                ),
+                (
+                    "Farkas vector also under the name y",
+                    "unknown data key",
+                    Box::new(|d| {
+                        let y = d["farkas"].clone();
+                        d.insert("y".into(), y);
+                    }),
+                ),
+                (
+                    "points missing",
+                    "missing data key",
+                    Box::new(|d| {
+                        d.remove("points");
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("marginal", "sixty_forty_upper.json"),
+            vec![
+                (
+                    "no variables",
+                    "vars must list 1 to 10 arities",
+                    Box::new(|d| {
+                        d.insert("vars".into(), json!([]));
+                    }),
+                ),
+                (
+                    "eleven variables",
+                    "vars must list 1 to 10 arities",
+                    Box::new(|d| {
+                        d.insert("vars".into(), json!([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]));
+                    }),
+                ),
+                (
+                    "arity 65",
+                    "an arity must be an integer in [1, 64]",
+                    Box::new(|d| {
+                        d["vars"][0] = json!(65);
+                    }),
+                ),
+                (
+                    "arity 0",
+                    "an arity must be an integer in [1, 64]",
+                    Box::new(|d| {
+                        d["vars"][1] = json!(0);
+                    }),
+                ),
+                (
+                    "4096 joint cells",
+                    "the joint has 4096 cells, more than 1024",
+                    Box::new(|d| {
+                        d.insert("vars".into(), json!([64, 64]));
+                    }),
+                ),
+                (
+                    "scope variable 10",
+                    "a scope variable must be an integer in [0, 9]",
+                    Box::new(|d| {
+                        d["scopes"][1][0] = json!(10);
+                    }),
+                ),
+                (
+                    "scope variable past vars",
+                    "scope [2] must list distinct variables in range",
+                    Box::new(|d| {
+                        d["scopes"][1][0] = json!(2);
+                    }),
+                ),
+                (
+                    "scope variable repeated",
+                    "scope [0, 0] must list distinct variables",
+                    Box::new(|d| {
+                        d["scopes"][0] = json!([0, 0]);
+                    }),
+                ),
+                (
+                    "empty scope",
+                    "scope [] must list distinct variables",
+                    Box::new(|d| {
+                        d["scopes"][0] = json!([]);
+                    }),
+                ),
+                (
+                    "no scopes",
+                    "scopes must be a list of 1 to 32 scopes",
+                    Box::new(|d| {
+                        d.insert("scopes".into(), json!([]));
+                        d.insert("tables".into(), json!([]));
+                    }),
+                ),
+                (
+                    "one table for two scopes",
+                    "one table per scope",
+                    Box::new(|d| {
+                        d["tables"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "table of 3 cells",
+                    "the table of scope [1] must have 2 cells",
+                    Box::new(|d| {
+                        d["tables"][1] = json!(["1/5", "2/5", "2/5"]);
+                    }),
+                ),
+                (
+                    "table sums to 4/5",
+                    "the table of scope [0] must be nonnegative and sum to one",
+                    Box::new(|d| {
+                        d["tables"][0] = json!(["2/5", "2/5"]);
+                    }),
+                ),
+                (
+                    "negative table cell",
+                    "the table of scope [1] must be nonnegative and sum to one",
+                    Box::new(|d| {
+                        d["tables"][1] = json!(["-1/5", "6/5"]);
+                    }),
+                ),
+                (
+                    "table cell not canonical",
+                    "tables[0]: ",
+                    Box::new(|d| {
+                        d["tables"][0][0] = json!("4/10");
+                    }),
+                ),
+                (
+                    "c too short",
+                    "c: expected length 4",
+                    Box::new(|d| {
+                        d["c"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "u not canonical",
+                    "u: ",
+                    Box::new(|d| {
+                        d.insert("u".into(), json!("4/10"));
+                    }),
+                ),
+                (
+                    "y too long",
+                    "y: expected length 4",
+                    Box::new(|d| {
+                        d["y"].as_array_mut().unwrap().push(json!("0"));
+                    }),
+                ),
+                (
+                    "p_star too short",
+                    "p_star: expected length 4",
+                    Box::new(|d| {
+                        d["p_star"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "u missing",
+                    "missing data key",
+                    Box::new(|d| {
+                        d.remove("u");
+                    }),
+                ),
+                (
+                    "l on the upper claim",
+                    "unknown data key",
+                    Box::new(|d| {
+                        d.insert("l".into(), json!("0"));
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("marginal", "sixty_forty_lower.json"),
+            vec![
+                (
+                    "l not canonical",
+                    "l: ",
+                    Box::new(|d| {
+                        d.insert("l".into(), json!("0/3"));
+                    }),
+                ),
+                (
+                    "y too short on the lower claim",
+                    "y: expected length 4",
+                    Box::new(|d| {
+                        d["y"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("marginal", "sixty_forty_abstain.json"),
+            vec![
+                (
+                    "verdict maybe",
+                    "verdict must be one of",
+                    Box::new(|d| {
+                        d.insert("verdict".into(), json!("maybe"));
+                    }),
+                ),
+                (
+                    "tau not canonical",
+                    "tau: ",
+                    Box::new(|d| {
+                        d.insert("tau".into(), json!("0.1"));
+                    }),
+                ),
+                (
+                    "y_lower too short",
+                    "y_lower: expected length 4",
+                    Box::new(|d| {
+                        d["y_lower"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "p_upper too long",
+                    "p_upper: expected length 4",
+                    Box::new(|d| {
+                        d["p_upper"].as_array_mut().unwrap().push(json!("0"));
+                    }),
+                ),
+                (
+                    "U missing",
+                    "missing data key",
+                    Box::new(|d| {
+                        d.remove("U");
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("marginal", "xor_nonidentified.json"),
+            vec![
+                (
+                    "p_prime too short",
+                    "p_prime: expected length 8",
+                    Box::new(|d| {
+                        d["p_prime"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "p not canonical",
+                    "p: ",
+                    Box::new(|d| {
+                        d["p"][0] = json!("2/8");
+                    }),
+                ),
+            ],
+        ),
+        (
+            load("marginal", "specker_no_joint.json"),
+            vec![
+                (
+                    "y too short on the no-joint claim",
+                    "y: expected length 12",
+                    Box::new(|d| {
+                        d["y"].as_array_mut().unwrap().pop();
+                    }),
+                ),
+                (
+                    "c on the no-joint claim",
+                    "unknown data key",
+                    Box::new(|d| {
+                        d.insert("c".into(), json!(vec!["0"; 8]));
                     }),
                 ),
             ],

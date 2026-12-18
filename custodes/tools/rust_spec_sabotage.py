@@ -7,8 +7,10 @@ For each case the Rust workspace is copied to rust_sabotage_tmp/ (beside rust/, 
 Python corpus at ../..), one condition of spec.rs is changed, and `cargo test --offline -p custodes-cert --test
 spec_arms` must FAIL with a line naming the planted case aimed at that condition. The copy is deleted afterwards
 (the build directory is .work/rust_sabotage_target, reused between cases). Covered: an arm made too loose
-(voting alternative range, coalition mask repeats, moderation verdict set) and an arm made too strict (a value
-check, d != x on the defeaters, which would hide a value corruption from the kernel).
+(voting alternative range, coalition mask repeats, moderation verdict set, IIS row order and point count,
+marginal table sums, and one condition of each Q.marg_* arm) and an arm made too strict (a value check: d != x
+on the defeaters, nonnegative IIS Farkas entries, p != p_prime on the nonidentified claim; each would hide a
+value corruption from the kernel).
 
 Prints one line per check and `PASS=<n> FAIL=<m>`; exit 0 iff FAIL=0.
 """
@@ -40,6 +42,29 @@ CASES: list[tuple[str, str, str, str]] = [
      'int_in(&p[1], &format!("defeaters[{k}] d"), 0, n - 1)?;',
      'if int_in(&p[1], &format!("defeaters[{k}] d"), 0, n - 1)? == x {\n            return err("self-defeater");\n'
      '        }', "vote_self_defeater.json: form is valid"),
+    # minimal infeasibility (Q.lp_iis)
+    ("IIS row order loosened to nondecreasing", "if let Some(p) = prev.filter(|&p| r <= p) {",
+     "if let Some(p) = prev.filter(|&p| r < p) {", "[row repeated]: refused"),
+    ("IIS point count loosened", 'let Some(ps) = data["points"].as_array().filter(|p| p.len() == k) else {',
+     'let Some(ps) = data["points"].as_array().filter(|p| p.len() <= k) else {', "[one point for two rows]: refused"),
+    ("value check added: IIS Farkas entries nonnegative", 'vec_of(data, "farkas", dec_q, m)?;',
+     'if vec_of(data, "farkas", dec_q, m)?.iter().any(|x| *x < Q::zero()) {\n'
+     '                return err("negative Farkas entry");\n            }',
+     "iis/iis_negative_farkas_feasible.json: form is valid"),
+    # marginal problems (Q.marg_*): the shared tables, then one per arm
+    ("marginal table sum unchecked", "t.iter().fold(Q::zero(), |a, x| a + x) != Q::one()", "false",
+     "[table sums to 4/5]: refused"),
+    ("marg_upper bound not decoded", 'q_at(&data["u"], "u")?;', "", "[u not canonical]: refused"),
+    ("marg_lower bound not decoded", 'q_at(&data["l"], "l")?;', "", "[l not canonical]: refused"),
+    ("marg_verdict verdict set widened", "MARG_VERDICTS.contains(&v)", "!v.is_empty()", "[verdict maybe]: refused"),
+    ("marg_nonidentified p_prime length unchecked", 'vec_of(data, "p_prime", dec_q, c)?;', "",
+     "[p_prime too short]: refused"),
+    ("marg_no_joint key set widened", 'keys(data, &["vars", "scopes", "tables", "y"], &[])?;',
+     'keys(data, &["vars", "scopes", "tables", "y"], &["c"])?;', "[c on the no-joint claim]: refused"),
+    ("value check added: marg_nonidentified p != p_prime", 'vec_of(data, "p", dec_q, c)?;',
+     'if vec_of(data, "p", dec_q, c)? == vec_of(data, "p_prime", dec_q, c)? {\n'
+     '                return err("p and p_prime are the same joint");\n            }',
+     "xor_nonidentified/p_prime_equals_p: form is valid"),
 ]
 
 
