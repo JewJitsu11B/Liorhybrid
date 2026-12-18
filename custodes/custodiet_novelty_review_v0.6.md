@@ -4,6 +4,10 @@
 
 ![Poster: page 2 of the PDF edition](docs/manual/md_figs/novelty06_page02.jpg)
 
+**<span style="color: red!70!black">Errata (17 December 2026).</span>** No error has been found in this edition since its release; it has received additions only, with no change to any result, count or claim. **Added text is marked .** Each underlined passage is a hyperlink: following it opens its entry in the errata appendix (section [Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026)), which states what was added and why; each entry links back to its passage by page. 1 addition (D1) was made and is listed there.
+
+**[\[errata: D1\]](#erratum-D1)** **What this document is.** This review does several jobs at once: a comparison with public work, a summary of the project for readers outside formal methods, and a record of what has been tested so far. That is deliberate. The work it describes spans all three, and the field manual carries the full technical account. The text was compiled by an AI assistant (Claude, Anthropic) at the author’s direction, from the project’s code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean’s kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.
+
 # Exhibit 0: The brief: what moved since v0.5
 
 > **Two releases in two days. v0.1.6 shipped linear programs and games; v0.1.8 hardened the chain that checks them: signed evidence, locked questions, a sandbox, and 31 attacks refused. It still cannot read a paper. That is the v0.2 job.**
@@ -353,3 +357,28 @@ Sources \[1\] to \[11\] were checked on 15 Dec 2026 for review v0.3 against the 
 ## Scope
 
 A targeted comparison against public sources and an inspection of selected Custodiet files, as of 17 Dec 2026. No independent build, no formal proof of system-wide composition, no exhaustive literature search and no patent search. No claim of priority, and no claim that any feature is absent from the market. Sources \[12\] and \[13\] are the project’s own records; their figures are copied from the day’s logs, not independently reproduced.
+
+# Exhibit E: Errata (17 December 2026)
+
+Additions made to v0.6 after its release under the errata procedure (`docs/ERRATA_SOP.md`). No error has been found in this edition. Each entry names the passage and its page (a link back to it), quotes the text as released, and states the correction and the reason. In the body the corrected text is underlined in red; each underlined passage links here.
+
+<table>
+<thead>
+<tr>
+<th style="text-align: left;"><strong>Entry</strong></th>
+<th style="text-align: left;"><strong>Where</strong></th>
+<th style="text-align: left;"><strong>As released (the error)</strong></th>
+<th style="text-align: left;"><strong>Correction</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><div id="erratum-D1">
+<p><strong>D1</strong></p>
+</div></td>
+<td style="text-align: left;">Page 3, the box <em>What this document is</em> (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</td>
+<td style="text-align: left;">(not in the edition as released)</td>
+<td style="text-align: left;">Added a disclosure box: the review’s several roles are deliberate; its text was compiled by an AI assistant at the author’s direction; the prose is not the evidence, and the signed run records govern. <em>Why:</em> from 17 December 2026 every edition carries this disclosure at its opening (docs/ERRATA_SOP.md); v0.6 is the current edition.</td>
+</tr>
+</tbody>
+</table>

@@ -1,0 +1,32 @@
+name: custodes errata check
+
+# Errata SOP (custodes/docs/ERRATA_SOP.md): a released edition's sources may change only through its errata
+# manifest. tools/errata.py check regenerates every released edition from its released source (read from git,
+# hence the full history) plus its manifest and refuses any difference.
+
+on:
+  pull_request:
+    paths:
+      - "custodes/docs/manual/**"
+      - "custodes/tools/errata.py"
+      - ".github/workflows/custodes-errata.yml"
+  push:
+    branches: [main]
+    paths:
+      - "custodes/docs/manual/**"
+      - "custodes/tools/errata.py"
+      - ".github/workflows/custodes-errata.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Released editions match their released source plus errata
+        working-directory: custodes
+        run: python3 tools/errata.py check

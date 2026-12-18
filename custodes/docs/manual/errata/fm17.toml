@@ -1,0 +1,125 @@
+# Errata manifest for FM 3-21.LEAN rev. 17 (paper fm17). Applied by tools/errata.py; see docs/ERRATA_SOP.md.
+# Literal strings: LaTeX exactly as in the source. `original` must occur exactly once in the released source.
+paper = "fm17"
+main = "fm_rev17.tex"
+date = "17 December 2026"
+found_by = "found by an outside review of the rev.~18 draft"
+box_before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+note = '''The same corrections are carried in rev.~18.'''
+appendix_intro = '''Errors found after the release of rev.~17, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the redrawn figure's placement, the running header, and the revision status box, moved to follow the bottom line up front.'''
+
+[[layout]]
+original = '''\begin{figure}[!t]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}'''
+corrected = '''\begin{figure}[p]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}'''
+
+[[layout]]
+original = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 17}}'''
+corrected = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 17} \quad \textcolor{red}{ERRATA}}'''
+
+[[erratum]]
+id = "E1"
+where = '''Trust ledger, row ``Gate programs and export'', column ``Why it matters'''''
+original = '''The Python gate drivers, the Lean metaprograms they run (G2's axiom walk, G4's resolver), the certificate renderer, and lean4export, whose output both G3 kernels read: a consistent error there would pass both.'''
+corrected = '''The Python gate drivers, the Lean metaprograms they run (G2's axiom walk, G4's resolver), the compiled release-policy program, and the certificate renderer. Since v0.1.8 the two G3 kernels no longer read one shared input: \code{leanchecker} replays the compiled \code{.olean} files, nanoda checks the export, and G3 compares the export with the \code{.olean} files declaration by declaration, so an exporter error is refused. What the two paths still share is the Lean toolchain that wrote the \code{.olean} files, whose kernel \code{leanchecker} also uses: an error in Lean's elaborator or kernel that writes a wrong environment consistently would reach both the compiled files and the export taken from them; only nanoda, a separately written kernel, is independent of it.'''
+correction = '''Since v0.1.8 the two G3 kernels read different inputs (\code{leanchecker} the compiled \code{.olean} files, nanoda the export), and G3 compares the two, so an exporter error is refused. The remaining shared step is the Lean toolchain that wrote the compiled files.'''
+reason = '''the row described the exporter as it was before v0.1.8.'''
+
+[[erratum]]
+id = "E2"
+where = '''Trust ledger, row ``Gate programs and export'', column ``How it can be discharged'''''
+original = '''G0 runs every gate against inputs it must reject; a replay from the compiled \code{.olean} files, which reads no export, would remove the shared step (planned for v0.1.8).'''
+corrected = '''G0 runs every gate against inputs it must reject; the release policy carries kernel-checked theorems and G0 cases; the shared toolchain is pinned by binary hash. Discharging the last common step needs a second, independently written elaborator, which does not exist; it stays named here.'''
+correction = '''The replay from the compiled files is no longer planned but shipped; the row now names what discharges the remaining shared step and what cannot yet.'''
+reason = '''it called a shipped feature planned.'''
+
+[[erratum]]
+id = "E3"
+where = '''Trust ledger, row ``The base'''''
+original = '''G3 lowers this to ``the reference kernel, re-run in a fresh process, and an independently implemented kernel both accept''.'''
+corrected = '''G3 lowers this to ``the reference kernel, replaying the compiled files in a fresh process, and an independently implemented kernel, checking the export, both accept''.'''
+correction = '''The two kernels are named by the route each takes: the reference kernel on the compiled files, the independent kernel on the export.'''
+reason = '''consistency with E1.'''
+
+[[erratum]]
+id = "E4"
+where = '''Questions a careful reader will ask, ``Who checks the checker?'''''
+original = '''A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~\pageref{sec:tools}. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs and the exporter) is named in the ledger, with the other trusted items.'''
+corrected = '''Two checkers, by two routes. Lean's own kernel (\code{leanchecker}) replays the compiled \code{.olean} files in a fresh process, with no exporter between; nanoda, a separately written checker, checks the exported theorems; and G3 compares the export with the compiled files declaration by declaration, so an export that differs is refused. Both checkers and Lean are pinned by binary hash. Each gate is run against inputs it must reject, and the release decision is made by a compiled Lean program whose properties are kernel-checked theorems. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~\pageref{sec:tools}. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs, and the Lean toolchain shared by the compiled files and the export) is named in the ledger, with the other trusted items.'''
+correction = '''Both routes described as shipped in v0.1.8, the binary pins and the compiled release decision added, and the exporter replaced in the list of trusted items by the shared Lean toolchain.'''
+reason = '''it described the checking as it was before v0.1.8.'''
+
+[[erratum]]
+id = "E5"
+where = '''Open tools this rests on, the \code{lean4export} entry'''
+original = '''3.1.0 and \code{leanchecker} (export and re-check);'''
+corrected = '''3.1.0 (export; tested version, not gate-enforced: G3 checks only that the export format version starts with 3, and compares the export with the compiled files) and \code{leanchecker} (re-check of the compiled \code{.olean} files; binary pinned by hash in G3);'''
+correction = '''\code{lean4export} marked as a tested version, not gate-enforced, since G3 checks only the export format version; \code{leanchecker}'s binary pin stated.'''
+reason = '''the version was presented as pinned, which G3 does not enforce (finding 2 of the papers' baseline).'''
+
+[[erratum]]
+id = "E6"
+where = '''Beyond proofs, ``Why there is no verdict'', \emph{Ambiguity}'''
+original = '''more measurements can only narrow the interval, and settle it unless the value sits exactly on the threshold.'''
+corrected = '''more measurements can only narrow the interval, never widen it. They settle the verdict only if they are informative enough: an exact reading at the point in question pins the value there (the two bounds meet), and then only a value exactly on the threshold stays undecided. With noise of size $\varepsilon$, a value within $\varepsilon$ of the threshold may stay undecided however many readings are added, and where the point itself cannot be measured the interval may stay wide; the honest verdict then remains an abstention.'''
+correction = '''More measurements never widen the interval, but settle the verdict only if informative enough: exact readings at the point in question do; with noise of size $\varepsilon$ a value within $\varepsilon$ of the threshold may stay undecided, and an unmeasurable point may leave the interval wide.'''
+reason = '''an overstatement: settlement was claimed for any additional measurements.'''
+
+[[erratum]]
+id = "E7"
+where = '''How it fits together: the whole flow, step (3)'''
+original = '''The proofs themselves are replayed by the reference kernel and by nanoda, a separately written kernel.'''
+corrected = '''The proofs themselves are replayed by the reference kernel, from the compiled files, and by nanoda, a separately written kernel, from the export, which is compared with the compiled files.'''
+correction = '''The two replays are named by their inputs, and the comparison of the export with the compiled files is stated.'''
+reason = '''consistency with E1.'''
+
+[[erratum]]
+id = "E8"
+where = '''How it fits together: the whole flow, steps (5) and (6)'''
+original = '''(5)~A release happens only when every declared gate exits 0. An inference question gets a three-valued answer with its reason.'''
+corrected = '''(5)~Every step's verdict goes into a signed run report and receipt, which is checked before any verdict is shown, and a compiled Lean program, whose properties are kernel-checked theorems, reads the report and decides release or refuse. (6)~A release happens only when every gate passed in this run: a waived gate or a verdict reused from an earlier receipt never counts as passed. An inference question gets a three-valued answer with its reason.'''
+correction = '''The signed run report and the compiled release decision added; a waived or reused verdict never counts as passed.'''
+reason = '''the text described the release decision as it was before v0.1.8.'''
+
+[[erratum]]
+id = "E9"
+where = '''Figure~\ref{fig:flow} (the whole flow) and its caption'''
+original = '''The whole flow, inputs to outcome. Dashed: untrusted producers. Shaded: checks that must themselves be trusted (the kernels). Blue: the nine release gates, with what each enforces, named as in the gate programs. The advanced self-test sits under the gates: it recomputes every number this paper states and plants faults that each layer must catch.'''
+corrected = '''The whole flow, inputs to outcome. Dashed: untrusted producers, run in the sandbox. Shaded: checks that must themselves be trusted (the kernels and the compiled release-policy program). Blue: the nine release gates, with what each enforces, named as in the gate programs. The advanced self-test sits under the gates: it recomputes every number this paper states and plants faults that each layer must catch. Yellow below the gates: the signed run report, which the release decision reads; a run that passed only with waivers, or with verdicts reused from earlier receipts, is never a release.'''
+correction = '''Figure redrawn: sandboxed producers; G3 as two kernels by two routes with the export compared to the compiled files; owner-signed challenge statements in G4; signatures first in G8; the signed run report and the compiled release decision below the gates; outcomes release (exit 0), blocked (1, 2), not a release (4 waived, 5 reused). Caption updated to match.'''
+reason = '''the figure showed the flow as it was before v0.1.8.'''
+protect = true
+label_at = '''\caption{\protect\erratum{E9}'''
+[[erratum.replace_file]]
+target = "fig_flow.tex"
+with = "fm17/fig_flow.tex"
+
+[[addition]]
+id = "D1"
+where = '''Page 1, the box \emph{What this document is}'''
+before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+text = '''\begin{tcolorbox}[colback=black!3,colframe=black!55,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt,before skip=3pt,after skip=4pt]
+{\small\phantomsection\label{disclosure}\erratum{D1}{\textbf{What this document is.}} This manual does several jobs at once: technical report, architecture specification, roadmap, operating doctrine and release-assurance record. That is deliberate. The work it describes covers all five, since a verification system has to state its design, its limits, its plan and the evidence behind each release. The text was compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean's kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.}
+\end{tcolorbox}
+
+'''
+correction = '''Added a disclosure box: the document's several roles are deliberate; its text was compiled by an AI assistant at the author's direction; the prose is not the evidence, and the signed run records govern.'''
+reason = '''from 17 December 2026 every edition carries this disclosure on page 1 (docs/ERRATA\_SOP.md); it is added here as the one edition released before the rule that is still current.'''
+
+[[layout]]
+original = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt]
+{\small\textbf{Revision status.} Rev.\ 17, issued 17 December 2026, is the release edition for v0.1.8 and supersedes rev.~16, which is kept as the previous edition. It adds the seven steps of the v0.1.8 hardening, each with its label (page~\pageref{sec:plan}). All seven are in the main branch: v0.1.8 was merged on 17 December 2026 (pull request 63, squash commit \code{e97ee7c}) and published to PyPI: the release decision as a compiled Lean program with proved properties and exit code 4 for a run that passed only with waivers (step~1), the second kernel path (step~2), trusted challenge statements compared inside G4 (step~3), signing and signed run receipts (step~4), the export cross-check and the signed reuse of G3 verdicts (step~5), the sandbox (step~6) and the attack catalogue (step~7). Integration checks 6 and 7 are closed; G0 holds 229 planted cases; the attack catalogue refuses 31 of 31 entries, each for its named reason, which meets the hardening exit criterion. The three keys exist, and the challenge lock of the project's own target is signed by the owner key. The release battery, cold and signed with the release key at commit \code{27144f0}, passed 25 of 25 steps with exit code 0 (page~\pageref{sec:checks}). The timing ledger is described with the plan. Also added on 17 December 2026: the first step of a long-term domain validation program, a map of every domain that can be tested against known answers and where those answers could come from (page~\pageref{sec:validation}); no tests are chosen yet. The rest of rev.~16 stands: pull request 60 (squash commit \code{d257c8e}), the self-test faults on F1 and F2, \code{docstats}, the seven v0.1.8 design decisions and the order of work. The checks behind this revision are listed on page~\pageref{sec:checks}.
+% BATTERY-STATUS
+The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
+\end{tcolorbox}
+'''
+corrected = ''''''
+
+[[layout]]
+original = '''\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''
+corrected = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt]
+{\small\textbf{Revision status.} Rev.\ 17, issued 17 December 2026, is the release edition for v0.1.8 and supersedes rev.~16, which is kept as the previous edition. It adds the seven steps of the v0.1.8 hardening, each with its label (page~\pageref{sec:plan}). All seven are in the main branch: v0.1.8 was merged on 17 December 2026 (pull request 63, squash commit \code{e97ee7c}) and published to PyPI: the release decision as a compiled Lean program with proved properties and exit code 4 for a run that passed only with waivers (step~1), the second kernel path (step~2), trusted challenge statements compared inside G4 (step~3), signing and signed run receipts (step~4), the export cross-check and the signed reuse of G3 verdicts (step~5), the sandbox (step~6) and the attack catalogue (step~7). Integration checks 6 and 7 are closed; G0 holds 229 planted cases; the attack catalogue refuses 31 of 31 entries, each for its named reason, which meets the hardening exit criterion. The three keys exist, and the challenge lock of the project's own target is signed by the owner key. The release battery, cold and signed with the release key at commit \code{27144f0}, passed 25 of 25 steps with exit code 0 (page~\pageref{sec:checks}). The timing ledger is described with the plan. Also added on 17 December 2026: the first step of a long-term domain validation program, a map of every domain that can be tested against known answers and where those answers could come from (page~\pageref{sec:validation}); no tests are chosen yet. The rest of rev.~16 stands: pull request 60 (squash commit \code{d257c8e}), the self-test faults on F1 and F2, \code{docstats}, the seven v0.1.8 design decisions and the order of work. The checks behind this revision are listed on page~\pageref{sec:checks}.
+% BATTERY-STATUS
+The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
+\end{tcolorbox}
+
+\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''

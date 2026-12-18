@@ -3,6 +3,8 @@
 *Informal; no claims. This page explains the idea. The technical documents (`docs/PLAN.md`, the
 explainer in `docs/explainer/`) are where every claim is stated and backed.*
 
+*How these documents are written. The field manual, the novelty review and this page were compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions. The prose is not the evidence: proofs are re-checked by Lean's kernel and an independent checker, computations are re-run by the gates, and quoted counts come from signed run records, which govern wherever the text disagrees with them.*
+
 ## The name
 
 *Quis custodiet ipsos custodes?* is Latin for "who guards the guards?". *Custodiet scientiam* means "it will guard knowledge". Custodiet
