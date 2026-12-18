@@ -19,6 +19,13 @@ def test_pyproject_version_is_static_and_pep440() -> None:
     assert re.fullmatch(r"\d+\.\d+\.\d+(\.\d+)?", v), v
 
 
+def test_version_is_this_release() -> None:
+    """v0.1.8.2 item 10: the release this branch builds. Bumped with every release, so a release commit that forgets
+    the bump (and would publish nothing, since the old version is already tagged) fails here."""
+    v = _sed(r's/^version = "\([^"]*\)".*/\1/p', ROOT / "pyproject.toml")
+    assert v == "0.1.8.2", v
+
+
 def test_workflow_reads_pyproject_first() -> None:
     wf = (ROOT / ".github/workflows/pypi.yml").read_text(encoding="utf-8")
     assert wf.count("pyproject.toml | head -1") == 2

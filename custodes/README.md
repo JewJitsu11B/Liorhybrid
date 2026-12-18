@@ -5,7 +5,7 @@
 Adversarial release assurance, policy enforcement, multi-route verification and bounded inference.
 *Custodiet scientiam*: it will guard knowledge. Formerly named custodes; that name survives in internal
 identifiers (the `custodes/` folder in Liorhybrid, the `custodes-*` crates, `import custodes_cert`,
-`CUSTODES_ROOT`), and `custodes` still works as a command alias. Brand notes: [`docs/brand/BRAND.md`](docs/brand/BRAND.md).
+`CUSTODES_ROOT`), and `custodes` still works as a command alias. Brand notes: [`docs/brand/BRAND.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/brand/BRAND.md).
 
 A verification stack and SOP for proof-carrying scientific computation.
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
@@ -22,7 +22,7 @@ v0.1.8 (released 17 December 2026) hardens the trust chain without adding a fami
 run reports, receipts and declaration certificates; owner-signed challenge statements that G4 compares with the
 proofs; a sandbox for builds and producers; and an attack catalogue of 31 entries, every one refused for its
 named reason.
-Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REPORT.md), [`docs/P1_REPORT.md`](docs/P1_REPORT.md).
+Plan: [`docs/PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/P0_REPORT.md), [`docs/P1_REPORT.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/P1_REPORT.md).
 
 ```
 source ~/.venvs/custodes/bin/activate   # the full environment (Python 3.14t); see "Full environment" below
@@ -30,7 +30,7 @@ python3 custodes/run_gates.py      # G0 first, then each target's declared gates
 (cd custodes/python && python3 -m custodes_cert.run examples/det.json)   # one certificate → ACCEPT/REJECT/ERROR
 ```
 
-The nine gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
+The nine gates (details in [`docs/PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/PLAN.md)):
 
 | Gate | Name |
 |---|---|
@@ -44,13 +44,72 @@ The nine gates (details in [`docs/PLAN.md`](docs/PLAN.md)):
 | G7 | Reproducibility pins |
 | G8 | Tool scope (each tool run checked exactly what it claims) |
 
-## Install
+## Install and first run
+
+The commands below run as written, in this order, in a Linux or macOS shell (on Windows, in WSL). Steps 1 to 4
+need no clone and no Lean; step 5 needs a network connection, once.
+
+**1. Install** into a fresh virtual environment (the `custodiet` command and the `custodes_cert` Python package):
 
 ```
-pip install custodiet-scientiam            # the `custodiet` command + the custodes_cert Python package
-pip install "custodiet-scientiam[fast]"    # also python-flint, for faster exact linear algebra
+python3 -m venv ~/.venvs/custodiet
+. ~/.venvs/custodiet/bin/activate
+pip install custodiet-scientiam
 ```
 
+**2. Check the install** with the self-test (without Lean it checks the form layers only; see below):
+
+```
+custodiet selftest
+```
+
+**3. Make a workspace and run it.** A workspace is a folder that `custodiet run` and `custodiet gui` use as they
+would a clone: `custodiet.toml`, `steps.toml` (the checks a pip install can run) and `targets/`, which holds the
+certificates to check (two examples to start with). `custodiet run` reads TOML, so it needs Python 3.11 or newer.
+
+```
+custodiet workspace init ~/custodiet-work
+cd ~/custodiet-work
+custodiet run --ci
+```
+
+Until Lean is set up, the two Lean steps (`kernel`, `selftest_kernel`) are SKIP with the line `set up with:
+custodiet setup lean`, and the run exits 3: passed with skips. A skipped step is never a passed step.
+
+**4. The desktop window** (optional; needs Tk), from inside the workspace:
+
+```
+custodiet gui
+```
+
+In a Python without Tk it prints one line naming what to install (Debian and Ubuntu: `sudo apt-get install
+python3-tk`) and exits 2.
+
+**5. Set up Lean, online once:**
+
+```
+custodiet setup lean
+custodiet setup status
+```
+
+`setup lean` installs elan, the pinned Lean toolchain (v4.35.0) and the Mathlib build cache, and builds the
+Custodes library, all into `~/.cache/custodiet/lean` (or `$CUSTODIET_LEAN_HOME`). The Lean sources come from this
+version's release archive on GitHub (`--source` takes a clone or an archive instead), and every file is checked
+against the sha256 manifest shipped in the package before anything is built. The build of the whole library takes
+a while; `setup status` exits 0 once it is ready. elan's installer is a shell script, so this step runs on Linux
+and macOS (on Windows, in WSL).
+
+**6. Run the Lean steps and the full self-test:**
+
+```
+custodiet run --ci
+custodiet selftest --kernel
+```
+
+The workspace's Lean steps now run (exit 0 when every step passes), and `custodiet cert check FILE` uses the same
+Lean. `custodiet selftest --kernel` exits 2, naming exactly what is missing, when the Lean is not ready.
+
+Optional: `pip install "custodiet-scientiam[fast]"` also installs python-flint, for faster exact linear algebra.
 Wheels are prebuilt for Linux (x86_64, aarch64) and Windows (x64), so no Rust compiler is needed.
 macOS is not prebuilt yet: there pip builds from source, which needs a Rust toolchain. For an unreleased commit, build from source
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
@@ -70,11 +129,11 @@ checking layer available. About 150 seconds later (on a 12-thread machine, Lean 
 `custodiet-selftest-report.md`, which says in
 plain English whether everything behaved as designed, how many wrong certificates got through and how
 many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
-automatically when it runs inside a clone with Lean built; otherwise the report says it was skipped
-and how to turn it on.
+automatically when it runs inside a clone with Lean built, or after `custodiet setup lean`; otherwise the
+report says it was skipped and how to turn it on.
 
 What the self-test does, explained for everyone, with the exact protocol after:
-[`docs/SELFTEST.md`](docs/SELFTEST.md) ([PDF](docs/SELFTEST.pdf)).
+[`docs/SELFTEST.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/SELFTEST.md) ([PDF](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/SELFTEST.pdf)).
 
 ### Which Python: 3.14t recommended
 
@@ -117,9 +176,9 @@ It installs:
 
 | what | where | pinned by |
 |---|---|---|
-| sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](tools/requirements-full.txt), checked against `targets/custodes.toml`; installed from [`tools/requirements-lock.txt`](tools/requirements-lock.txt) (every transitive package, exact version and sha256) |
+| sympy 1.14.0, mpmath 1.3.0, python-flint 0.9.0, hypothesis 6.173.2, numpy 2.5.3, scipy 1.18.1, and `custodiet` built from the checkout | `~/.venvs/custodes` (override with `CUSTODES_VENV`) | [`tools/requirements-full.txt`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/tools/requirements-full.txt), checked against `targets/custodes.toml`; installed from [`tools/requirements-lock.txt`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/tools/requirements-lock.txt) (every transitive package, exact version and sha256) |
 | Lean 4 v4.35.0 with Mathlib, the Custodes library | `lean/.lake` | `lean/lean-toolchain`, `lean/lake-manifest.json` |
-| leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain`; `lean`, `leanchecker` and `nanoda_bin` also by sha256 in [`gates/replay/binaries.toml`](gates/replay/binaries.toml), checked by G3 before any replay |
+| leanexport, leanchecker, nanoda_bin (G3 replay) | ship with the Lean toolchain | `lean/lean-toolchain`; `lean`, `leanchecker` and `nanoda_bin` also by sha256 in [`gates/replay/binaries.toml`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/gates/replay/binaries.toml), checked by G3 before any replay |
 | Physlib at commit 8c87bdf, the PhysCheck project | `physcheck/.lake` | `physcheck/lakefile.toml` |
 | Cadabra2 2.4.5 and sympy for its Python 3.12 module | system package; `cadabra/.py312` | Ubuntu 24.04 package |
 
@@ -131,28 +190,29 @@ A pip install covers `custodiet cert validate` and `custodiet cert recheck`, whi
 `validate` checks the form of a certificate: its fingerprint, then every entry against its spec (known
 spec, exact keys, canonical exact numbers, shapes, triangular factors). It does not check the
 mathematics; that is the Lean kernel's job.
-Kernel checks (`custodiet cert check`, `custodiet gate ...`, `python -m custodes_cert.run`) also need a
-clone of this repository with its Lean project built (`cd lean && lake exe cache get && lake build`,
-via [elan](https://github.com/leanprover/elan)); point at it with `--root DIR` or `CUSTODES_ROOT`, or
-run from inside it. Releases: [`.github/workflows/pypi.yml`](.github/workflows/pypi.yml).
+A workspace (`custodiet workspace init`) runs those checks, the self-test, and after `custodiet setup lean`
+the kernel checks (`custodiet cert check` uses that Lean as well). The gates (`custodiet gate ...`) and the
+full step registry still need a clone of this repository with its Lean project built (`cd lean && lake exe
+cache get && lake build`, via [elan](https://github.com/leanprover/elan)); point at it with `--root DIR` or
+`CUSTODES_ROOT`, or run from inside it. Releases: [`.github/workflows/pypi.yml`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/.github/workflows/pypi.yml).
 
 Licence: PolyForm Noncommercial 1.0.0, noncommercial research use only; commercial terms to be
-determined. See [`LICENSE.md`](LICENSE.md).
+determined. See [`LICENSE.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/LICENSE.md).
 
 ## Roadmap
 
-As of 2026-12-17, in the labels of FM 3-21.LEAN rev. 17, the release edition for v0.1.8 ([`docs/manual/FM_3-21_LEAN_rev17.pdf`](docs/manual/FM_3-21_LEAN_rev17.pdf); earlier editions listed in [`docs/manual/README.md`](docs/manual/README.md)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
+As of 2026-12-17, in the labels of FM 3-21.LEAN rev. 17, the release edition for v0.1.8 ([`docs/manual/FM_3-21_LEAN_rev17.pdf`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/FM_3-21_LEAN_rev17.pdf); earlier editions listed in [`docs/manual/README.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/manual/README.md)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
 
 | Release | Focus | Status | Plan |
 | --- | --- | --- | --- |
 | v0.1.5 | Gates G0-G8, 11 claim kinds, the advanced self-test | released (tagged 2026-12-15, on PyPI since 2026-12-16) | |
-| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | released (pull request 62, on PyPI) | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
-| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | released 2026-12-17 (pull request 63, on PyPI): ssh-keygen signing with battery, release and owner keys; G3 path B and the export-to-.olean cross-check; signed reuse of G3 verdicts (never in release runs, REUSED never PASS); bubblewrap sandbox; 83 of 83 challenge statements proved as stated against the owner-signed lock; on-demand certification of imported declarations; release decision compiled from Lean; attack catalogue 31 of 31 refused. Release battery: cold, release key, 25/25 steps PASS | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
-| v0.1.8.1 | Operation Catch Up (decided 2026-12-17: the v0.1.7 families merged in). Release tooling: a runner preflight of signing permissions and key-file form before any heavy step; a record-only step kind so the advanced self-test on the papers runs inside each release battery without blocking it (zero paper failures is the v0.2 line); declared timeouts for every long step; the release principal checked in code; an incident log; the papers' baseline fixes. Families: F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation, marginal problems (certified bounds on joint quantities from given marginals) | release candidate (18 December 2026): all 18 build steps in the main branch (pull requests 73, 75, 76, 77, 78); Arrow's base case for three voters and three alternatives closed in Lean (`ArrowBase.arrow_3x3`, standard axioms only); the release key's fingerprint pinned outside every checkout; a pass ledger of signed verdicts (never read or written in release runs or G0); the papers' self-test record-only in every battery; released when the owner's signed release run passes | [`V0.1.8.1_PLAN.md`](docs/plans/V0.1.8.1_PLAN.md) |
-| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
-| v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalogue refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
-| after F3b | Certificate composition: a verified result becomes an admissible input to a later computation, keeping its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
-| after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
+| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | released (pull request 62, on PyPI) | [`V0.1.6_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.1.6_PLAN.md) |
+| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | released 2026-12-17 (pull request 63, on PyPI): ssh-keygen signing with battery, release and owner keys; G3 path B and the export-to-.olean cross-check; signed reuse of G3 verdicts (never in release runs, REUSED never PASS); bubblewrap sandbox; 83 of 83 challenge statements proved as stated against the owner-signed lock; on-demand certification of imported declarations; release decision compiled from Lean; attack catalogue 31 of 31 refused. Release battery: cold, release key, 25/25 steps PASS | [`V0.1.8_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.1.8_PLAN.md) |
+| v0.1.8.1 | Operation Catch Up (decided 2026-12-17: the v0.1.7 families merged in). Release tooling: a runner preflight of signing permissions and key-file form before any heavy step; a record-only step kind so the advanced self-test on the papers runs inside each release battery without blocking it (zero paper failures is the v0.2 line); declared timeouts for every long step; the release principal checked in code; an incident log; the papers' baseline fixes. Families: F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation, marginal problems (certified bounds on joint quantities from given marginals) | release candidate (18 December 2026): all 18 build steps in the main branch (pull requests 73, 75, 76, 77, 78); Arrow's base case for three voters and three alternatives closed in Lean (`ArrowBase.arrow_3x3`, standard axioms only); the release key's fingerprint pinned outside every checkout; a pass ledger of signed verdicts (never read or written in release runs or G0); the papers' self-test record-only in every battery; released when the owner's signed release run passes | [`V0.1.8.1_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.1.8.1_PLAN.md) |
+| v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | future work | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
+| v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalogue refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
+| after F3b | Certificate composition: a verified result becomes an admissible input to a later computation, keeping its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive | future work | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
+| after v0.2 | F5 nonlinear optimization and dynamics (duality gaps, sum-of-squares with abstention, branch-and-bound with interval leaves, Lyapunov and barrier certificates; a KKT point is never cited as a global optimum), entropy bounds, causal families re-checked from DoWOPRCalc | future work | [`V0.2_PLAN.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/plans/V0.2_PLAN.md) |
 
 ## Releasing
 
@@ -186,7 +246,7 @@ target, which needs the Liorhybrid tree around it:
 python3 run_gates.py targets/custodes.toml
 ```
 
-Repository map: [`REPO_MAP.md`](REPO_MAP.md) ([PDF](REPO_MAP.pdf)), kept current by a pre-commit hook
+Repository map: [`REPO_MAP.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/REPO_MAP.md) ([PDF](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/REPO_MAP.pdf)), kept current by a pre-commit hook
 (`tools/setup_env.sh` enables it; by hand, `git config core.hooksPath .githooks` once per clone or worktree) and checked in CI. Paper and
-verification standard: [`docs/paper_standard/PAPER_STANDARD.md`](docs/paper_standard/PAPER_STANDARD.md),
-a copy of Liorhybrid's. Plain-language introduction: [`ELI15.md`](ELI15.md).
+verification standard: [`docs/paper_standard/PAPER_STANDARD.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/paper_standard/PAPER_STANDARD.md),
+a copy of Liorhybrid's. Plain-language introduction: [`ELI15.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/ELI15.md).

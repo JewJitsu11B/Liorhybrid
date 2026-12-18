@@ -7,24 +7,51 @@ Threading rule: the runner runs in one worker thread. Its `on_event` callback on
 queue.Queue; the Tk thread drains that queue with `after()`. No widget is touched from any other thread.
 
 This is the only module of the package that imports tkinter; CI mode (custodes_cert.runner --ci) never
-imports it."""
+imports it. Since v0.1.8.2 (item 2) not even this module imports it at the top: main() and App load it (load_tk),
+so `import custodes_cert.gui` works in a Python without Tk, and `custodiet gui` there prints one line naming the
+package to install and exits 2, with no traceback."""
 from __future__ import annotations
 
 import argparse
 import datetime as _dt
 import getpass
+import importlib
 import json
 import queue
 import re
 import sys
 import threading
-import tkinter as tk
 from dataclasses import dataclass
 from pathlib import Path
-from tkinter import ttk
-from typing import Callable, Dict, List, Mapping, Optional, Protocol, Sequence, runtime_checkable, Tuple, Union, cast
+from typing import (TYPE_CHECKING, Callable, Dict, List, Mapping, Optional, Protocol, Sequence, runtime_checkable,
+                    Tuple, Union, cast)
 
 from . import overrides
+
+if TYPE_CHECKING:   # the type checkers see the modules; at run time load_tk binds them
+    import tkinter as tk
+    from tkinter import ttk
+
+# The one line `custodiet gui` prints when this Python has no Tk (exit 2). Debian and Ubuntu ship Tk for the system
+# Python as the package python3-tk; other Pythons bring it with their installer.
+NO_TK = ("custodiet gui: this Python has no Tk (tkinter cannot be imported: {why}); install Tk for it, on Debian "
+         "and Ubuntu the package python3-tk (sudo apt-get install python3-tk)")
+
+
+class NoTk(Exception):
+    """Tk cannot be loaded in this Python; str() is the one line to print."""
+
+
+def load_tk() -> None:
+    """Import tkinter and tkinter.ttk and bind them as this module's `tk` and `ttk`. Raises NoTk when they cannot
+    be imported (no tkinter module, or its _tkinter extension without the Tk library)."""
+    try:
+        tk_mod = importlib.import_module("tkinter")
+        ttk_mod = importlib.import_module("tkinter.ttk")
+    except ImportError as e:
+        raise NoTk(NO_TK.format(why=f"{type(e).__name__}: {e}")) from None
+    globals()["tk"] = tk_mod
+    globals()["ttk"] = ttk_mod
 
 GROUPS = ("Proof checks", "Re-checks", "Independent systems", "Code quality", "Self-tests")
 MAX_JOBS = 12
@@ -340,6 +367,7 @@ class App:
     """The main window. `master` is the Tk root (tests pass their own)."""
 
     def __init__(self, master: tk.Tk, backend: Backend) -> None:
+        load_tk()   # binds tk and ttk for every widget this window and its dialogs make
         self.master = master
         self.backend = backend
         self.events: "queue.Queue[QueueItem]" = queue.Queue()
@@ -933,10 +961,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     from . import runner
     try:
         root = Path(a.root).resolve() if a.root else runner.find_root()
-    except Exception as e:  # find_root explains that a checkout is needed
+    except Exception as e:  # find_root explains that a checkout or a workspace is needed
         print(f"custodiet gui: {e}", file=sys.stderr)
         return 2
-    master = tk.Tk()
+    try:
+        load_tk()
+    except NoTk as e:   # one line naming the package, exit 2, no traceback (v0.1.8.2 item 2)
+        print(str(e), file=sys.stderr)
+        return 2
+    try:
+        master = tk.Tk()
+    except tk.TclError as e:   # Tk is installed but no window can open (no display): one line as well
+        print(f"custodiet gui: cannot open a window: {e}", file=sys.stderr)
+        return 2
     try:
         App(master, RunnerBackend(root))
     except Exception as e:  # e.g. steps.toml missing or invalid: say why instead of a traceback

@@ -16,8 +16,9 @@ What it does, and reports in plain English (custodiet-selftest-report.md, bottom
      validate  envelope, sha256, then the data against its spec (keys, encodings, shapes, triangularity)
      recheck   independent exact re-check in Rust (advisory; few certificate types so far)
      check     the Lean kernel; runs automatically when a checkout with its Lean project built is found
-               (--root, $CUSTODES_ROOT, or upwards from the current directory); otherwise it is skipped
-               and the report says why. --kernel forces it, --no-kernel skips it.
+               (--root, $CUSTODES_ROOT, or upwards from the current directory), or else the Lean that
+               `custodiet setup lean` installed (v0.1.8.2); otherwise it is skipped and the report says why.
+               --kernel forces it (exit 2 naming what is missing), --no-kernel skips it.
 4. Every outcome is compared with what the system is designed to do. Anything that is not is listed
    with WHERE (layer, certificate, corruption) and WHY (the tool's own message).
 
@@ -559,24 +560,38 @@ def _run(exe: str, root: str | None, layer: str, path: Path) -> LayerOut:
     return {"exit": p.returncode, "msg": str(msg)[:300]}
 
 
+def _is_checkout(d: Path) -> bool:
+    return (d / "gates").is_dir() and (d / "lean").is_dir()
+
+
 def _find_root(given: str | None) -> Path | None:
-    if given:
+    """The Lean project for the kernel layer: --root; else $CUSTODES_ROOT or a clone at or above the current
+    folder; else (v0.1.8.2 item 5) the kernel root `custodiet setup lean` made, if it exists. A workspace given as
+    --root or $CUSTODES_ROOT is not a Lean project: the setup's kernel root stands in for it."""
+    from . import leansetup, workspace
+    if given and not workspace.is_workspace(Path(given)):
         return Path(given)
-    if os.environ.get("CUSTODES_ROOT"):
-        return Path(os.environ["CUSTODES_ROOT"])
+    env = os.environ.get("CUSTODES_ROOT")
+    if env and not workspace.is_workspace(Path(env)):
+        return Path(env)
     d = Path.cwd().resolve()
     for cand in [d, *d.parents]:
         for c in (cand, cand / "custodes"):
-            if (c / "gates").is_dir() and (c / "lean").is_dir():
+            if _is_checkout(c):
                 return c
-    return None
+    kr = leansetup.kernel_root()
+    return kr if (kr / leansetup.MARKER).is_file() else None
 
 
 def _kernel_status(root: Path | None) -> tuple[bool, str]:
-    """(usable, reason)."""
+    """(usable, reason): the reason names exactly what is missing."""
+    from . import leansetup
     if root is None:
-        return False, ("no checkout found (pass --root, set CUSTODES_ROOT, or run from inside a clone of "
-                       "custodiet-scientiam); a pip install alone has no Lean project")
+        return False, ("no checkout found and Lean is not set up for this install: run `custodiet setup lean` "
+                       "(online once), or pass --root a built clone of custodiet-scientiam, or set CUSTODES_ROOT")
+    if leansetup.is_kernel_root(root) and not _is_checkout(root):
+        ok, why = leansetup.status(root.parent)
+        return ok, (f"Lean set up by `custodiet setup lean`: {why}" if ok else why)
     if not (root / "lean").is_dir():
         return False, f"{root} has no lean/ folder"
     lake = shutil.which("lake") or (str(Path.home() / ".elan" / "bin" / "lake") if (Path.home() / ".elan" / "bin").is_dir() else None)
@@ -636,7 +651,8 @@ def main(argv: list[str] | None = None) -> int:
     if not a.quiet:
         from . import pyenv
         pyenv.check(quiet_if_ok=True)  # on 3.13t: explain, and offer a 3.14t environment (asks first)
-    exe = a.exe or shutil.which("custodiet") or shutil.which("custodes")
+    from .workspace import custodiet_exe
+    exe = a.exe or custodiet_exe() or shutil.which("custodes")
     if not exe:
         print("selftest: no custodiet executable found; pass --exe", file=sys.stderr)
         return 2
@@ -794,8 +810,8 @@ def _report(results: list[Result], layers: Sequence[str], s: Summary, problems: 
         w.append(f"- Lean kernel layer: **not run**. Reason: {s['kernel']['why']}.")
         w.append(f"- Without it, {len(by_design)} certificates with wrong numbers but correct form passed. That is the "
                  "designed split: `validate` checks the form, the kernel checks the mathematics. To test the "
-                 "mathematics too, clone the repository, run `lake build` in its `lean/` folder, and rerun "
-                 "`custodiet selftest` from inside the clone.")
+                 "mathematics too, run `custodiet setup lean` once (online) and rerun `custodiet selftest`; or "
+                 "rerun it from inside a clone whose `lean/` folder is built.")
     w.append(f"- Malformed certificates (bad type, encoding, shape, keys, schema, fingerprint) refused by "
              f"`validate`: {sum(r['layers']['validate']['exit'] != 0 for r in results if _expect(r, 'validate') == 'refuse')} of "
              f"{sum(_expect(r, 'validate') == 'refuse' for r in results)}.")

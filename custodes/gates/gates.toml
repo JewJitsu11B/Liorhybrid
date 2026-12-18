@@ -184,3 +184,15 @@ script = "passledger_check.py"
 fixtures = "fixtures/passledger"
 arg = "--case"
 case_file = "case.toml"
+
+# Workspaces without a clone and the GUI without Tk (v0.1.8.2 items 2 and 3): a fresh workspace run without Lean
+# must SKIP its Lean steps with the setup line (exit 3). Planted: a Lean step's lean need removed, a Lean step faked
+# to print PASS, the lean probe replaced by one that always answers (the runner must refuse each registry); a run
+# report that counts a SKIP as PASS (exit 0, or a bottom line saying all passed); gui.py importing tkinter at the
+# top again (the no-Tk start must be one line naming python3-tk and exit 2, no traceback).
+[[gate]]
+id = "WORKSPACE"
+script = "workspace_check.py"
+fixtures = "fixtures/workspace"
+arg = "--case"
+case_file = "case.toml"

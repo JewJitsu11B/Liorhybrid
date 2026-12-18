@@ -9,7 +9,7 @@ Run: ~/.venvs/custodes/bin/python -m pytest tests/test_moderation.py -q
 """
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import json
 import os
 import shutil
@@ -31,19 +31,6 @@ Ext = F | None
 N = 5
 LIP: list[list[Ext]] = [[F(abs(u - v)) for v in range(N)] for u in range(N)]
 MONO: list[list[Ext]] = [[F(0) if u >= v else None for v in range(N)] for u in range(N)]
-
-
-def load_script(path: Path, name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    old = sys.dont_write_bytecode
-    sys.dont_write_bytecode = True
-    try:
-        spec.loader.exec_module(mod)
-    finally:
-        sys.dont_write_bytecode = old
-    return mod
 
 
 def corpus() -> list[Path]:
@@ -175,7 +162,20 @@ def test_decode_refuses_inf_value_and_bad_point() -> None:
 
 @pytest.fixture(scope="module")
 def kan() -> ModuleType:
-    return load_script(REPO / "python" / "check_moderation.py", "check_moderation_t")
+    # Imported by its module name (v0.1.8.2 item 9), not loaded by file path under another name: beartype.claw
+    # covers the python/ scripts by module name (tools/beartype_step.py, claw_packages), so only this import puts
+    # the re-check under runtime type checks in the beartype step.
+    return importlib.import_module("check_moderation")
+
+
+def test_check_moderation_is_imported_by_name_and_in_beartype_scope(kan: ModuleType) -> None:
+    """The re-check is the module `check_moderation` from python/, and the beartype step declares it in scope."""
+    assert kan.__name__ == "check_moderation"
+    assert Path(str(kan.__file__)).resolve() == (REPO / "python" / "check_moderation.py").resolve()
+    text = (REPO / "steps.toml").read_text(encoding="utf-8")
+    step = text.split('id = "beartype"', 1)[1].split("[[step]]", 1)[0]
+    scope = next(line for line in step.splitlines() if line.startswith("scope = "))
+    assert '"python/check_moderation.py"' in scope
 
 
 @pytest.mark.parametrize("path", corpus(), ids=lambda p: p.stem)

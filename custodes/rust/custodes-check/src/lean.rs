@@ -15,8 +15,11 @@ pub struct LeanKernel {
 }
 
 impl LeanKernel {
+    /// `python` is $CUSTODES_PYTHON (the runner sets it to its own interpreter), else `python3` from PATH.
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        LeanKernel { root: root.into(), python: "python3".into() }
+        let python =
+            std::env::var("CUSTODES_PYTHON").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| "python3".into());
+        LeanKernel { root: root.into(), python }
     }
 }
 
@@ -37,6 +40,9 @@ impl Checker for LeanKernel {
             .args(["-m", "custodes_cert.run"])
             .arg(&file)
             .env("PYTHONPATH", root.join("python"))
+            // the root this checker was given wins over an inherited $CUSTODES_ROOT (in a workspace run that names
+            // the workspace, which has no Lean project; v0.1.8.2)
+            .env("CUSTODES_ROOT", &root)
             .current_dir(&root)
             .output()
             .map_err(|e| Rejection::Error(format!("cannot run {}: {e}", self.python)))?;

@@ -1,0 +1,17 @@
+{
+ "schema": "custodes.runreport/1",
+ "exit_code": 3,
+ "bottom_line": "PASS: all 2 step(s) passed",
+ "steps": [
+  {
+   "step": "validate",
+   "status": "PASS",
+   "summary": ""
+  },
+  {
+   "step": "kernel",
+   "status": "SKIP",
+   "summary": ""
+  }
+ ]
+}

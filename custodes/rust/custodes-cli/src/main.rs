@@ -38,7 +38,15 @@ usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
   verify REPORT_DIR       verify the signed run receipt (receipt.json) and report.json of a run for this
                           checkout: signatures, tree hash, override-log head; exit 0 holds, 1 does not
   gui                     the desktop window over the same steps: checkboxes, live status, report,
-                          'Save as CI config' (needs Tk)
+                          'Save as CI config' (needs Tk; without it, one line naming the package, exit 2)
+  workspace init [DIR]    a workspace for a pip install, no clone needed: custodiet.toml, steps.toml
+                          and targets/ (two example certificates); `run` and `gui` work inside it, and
+                          its Lean steps are SKIP (never PASS) until `setup lean` has run
+  setup lean [--source S] [--no-build] [--dry-run]
+                          online once: elan, the pinned Lean toolchain, the Mathlib cache and the
+                          Custodes library, into ~/.cache/custodiet/lean ($CUSTODIET_LEAN_HOME);
+                          then workspace Lean steps, `selftest --kernel` and `cert check` use it
+  setup status            exit 0 when that Lean is ready, else 1 with what is missing
   api VERB [ARGS] [--json] the Cert Library of Alexandria (one JSON object per call: verdict, trust,
                           data, errors, provenance, seconds): search QUERY, get KEY [--live], specs,
                           schema SPEC_ID, validate FILE, recheck FILE, check FILE [--reuse];
@@ -54,7 +62,8 @@ usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
   example torus           Wilson loops of the SU(2) bundles on the 3x3 torus, from the Lean data
 
 The checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
-current directory for a folder holding gates/ and lean/.
+current directory for a folder holding gates/ and lean/; `cert check` then falls back to the Lean
+of `setup lean`. `run` and `gui` also accept a workspace (`workspace init`).
 exit: 0 accept, 1 reject, 2 error (run: 3 passed with skips)";
 
 struct Opts {
@@ -81,9 +90,9 @@ fn maybe_first_run(o: &Opts, a: &[&str]) {
     if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
         return;
     }
-    let dir = std::env::var_os("CUSTODES_CONFIG_DIR").map(PathBuf::from).or_else(|| {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config").join("custodes"))
-    });
+    let dir = std::env::var_os("CUSTODES_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config").join("custodes")));
     let Some(dir) = dir else { return };
     if std::fs::read_to_string(dir.join("setup.toml")).is_ok_and(|t| setup_answered(&t)) {
         return;
@@ -93,11 +102,8 @@ fn maybe_first_run(o: &Opts, a: &[&str]) {
 
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let mut o = Opts {
-        root: std::env::var_os("CUSTODES_ROOT").map(PathBuf::from),
-        json: false,
-        non_interactive: false,
-    };
+    let mut o =
+        Opts { root: std::env::var_os("CUSTODES_ROOT").map(PathBuf::from), json: false, non_interactive: false };
     loop {
         match args.first().map(String::as_str) {
             Some("--json") => {
@@ -138,6 +144,8 @@ fn main() {
         ["verify", dir] => py_module(&o, "custodes_cert.receipt", &["verify", dir], PyArgs::Root, 1),
         ["api", rest @ ..] => py_module(&o, "custodes_cert.api", rest, PyArgs::Root, 2),
         ["library", rest @ ..] => py_module(&o, "custodes_cert.library", rest, PyArgs::Root, 2),
+        ["workspace", rest @ ..] => py_module(&o, "custodes_cert.workspace", rest, PyArgs::None, 2),
+        ["setup", rest @ ..] => py_module(&o, "custodes_cert.leansetup", rest, PyArgs::None, 2),
         _ => {
             eprintln!("{USAGE}");
             2
@@ -176,6 +184,18 @@ fn root(o: &Opts) -> Result<PathBuf, String> {
             return Err("no Custodiet Scientiam checkout found; pass --root or set CUSTODES_ROOT".into());
         }
     }
+}
+
+/// The kernel root `custodiet setup lean` made (custodes_cert/leansetup.py): $CUSTODIET_LEAN_HOME/root, default
+/// ~/.cache/custodiet/lean/root, when its marker is there. Ready or not is the kernel runner's to say.
+fn setup_lean_root() -> Option<PathBuf> {
+    let home = std::env::var_os("CUSTODIET_LEAN_HOME").map(PathBuf::from).or_else(|| {
+        std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(|h| PathBuf::from(h).join(".cache").join("custodiet").join("lean"))
+    })?;
+    let r = home.join("root");
+    (r.join("custodiet-lean.toml").is_file() && r.join("lean").is_dir()).then_some(r)
 }
 
 fn load(f: &str) -> Result<Certificate, String> {
@@ -222,9 +242,12 @@ fn cert_check(o: &Opts, f: &str) -> i32 {
         Ok(c) => c,
         Err(e) => return report(o, "ERROR", json!({"file": f, "reason": e}), &format!("{f}: {e}")),
     };
-    let r = match root(o) {
+    let r = match root(o).or_else(|e| setup_lean_root().ok_or(e)) {
         Ok(r) => r,
-        Err(e) => return report(o, "ERROR", json!({"file": f, "reason": e}), &e),
+        Err(e) => {
+            let e = format!("{e}; or run `custodiet setup lean` once to install the Lean this check needs");
+            return report(o, "ERROR", json!({"file": f, "reason": e}), &e);
+        }
     };
     match LeanKernel::new(r).check(Candidate(c)) {
         Ok(cert) => {
