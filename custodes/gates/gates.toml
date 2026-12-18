@@ -138,3 +138,14 @@ script = "preflight_check.py"
 fixtures = "fixtures/preflight"
 arg = "--case"
 case_file = "case.toml"
+
+# Declared timeouts (v0.1.8.1 step 8, item A3): the runner on a planted step that sleeps past its timeout_s must
+# end it ERROR with the named reason `timeout after N s`, leave no process behind (children, a child in its own
+# session, an orphaned grandchild), return in bounded time and go on to the next step; the preflight must refuse a
+# step that declares no timeout_s, even when the run has a limit. A step that finishes in time must pass.
+[[gate]]
+id = "TIMEOUT"
+script = "timeout_check.py"
+fixtures = "fixtures/timeout"
+arg = "--case"
+case_file = "case.toml"

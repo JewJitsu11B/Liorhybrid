@@ -7,3 +7,6 @@
 lean = "bf8d54e4714cc4b03d3f6bb34c83b7202b87e49c8bfcbff6895c085bb90ceb38"
 leanchecker = "12c38901cdbfab178f1bf6145dd30012e9a3b2c11ca695292a5884fa3cbaddb6"
 nanoda_bin = "cbf13950fc4a48f635a0beceeb5ed32dd82568b870cfd081b6391c1f2cf02ba5"
+# leanexport (lean4export 3.1.0): G3 runs no leanexport binary (its driver imports the LeanExport library), but
+# the preflight refuses any other build of it (v0.1.8.1 step 8)
+leanexport = "f6a6483d518a11b323c28b9bac176d2220df0e9fc3230833815db9586669c074"
