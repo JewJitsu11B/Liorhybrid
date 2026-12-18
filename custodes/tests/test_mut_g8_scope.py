@@ -201,7 +201,7 @@ def test_z3_families(tmp_path: Path) -> None:
     c = generic(root, "z3", ["gates/a.py"], declared={"paths": ["gates/a.py"], "families": fams},
                 actual_extra={"families": fams})
     assert rows(g8_scope.check(c, root)) == [
-        ("out_of_scope", "inverse", "Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, posdef, unique_solve",
+        ("out_of_scope", "inverse", "Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, unique_solve, voting",
          "families:inverse")]
 
 
