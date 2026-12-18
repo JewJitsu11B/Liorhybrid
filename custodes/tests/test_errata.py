@@ -45,7 +45,11 @@ def test_apply_marks_links_and_appends() -> None:
     assert "ERRATA" in t and "\\usepackage[normalem]{ulem}" in t
     box = t.index("Errata (1 January 2027)")
     assert box < t.index("\\begin{tcolorbox}[colback=blue!3]")
-    assert "contain 1 errors" in t and "hyperlink" in t and "underlined in red" in t
+    assert "contain 1 error (" in t and "It is corrected" in t and "hyperlink" in t and "underlined in red" in t
+    two = manifest()
+    two["erratum"].append({"id": "E2", "where": "body", "original": "Alpha says one thing.",
+                           "corrected": "Alpha says another.", "correction": "fixed", "reason": "it was wrong"})
+    assert "contain 2 errors" in run(two) and "They are corrected" in run(two)
     app = t[t.index("\\sect{Appendix: errata"):]
     assert "\\hypertarget{erratum-E1}" in app and "\\pageref{errloc:E1}" in app
     assert "Beta is wrong here." in app and t.rstrip().endswith("\\end{document}")

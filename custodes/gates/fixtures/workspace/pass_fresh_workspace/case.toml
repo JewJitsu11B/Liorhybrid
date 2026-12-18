@@ -1,0 +1,4 @@
+[case]
+mode = "run"
+plant = "none"
+steps = ["validate", "kernel", "selftest_kernel"]

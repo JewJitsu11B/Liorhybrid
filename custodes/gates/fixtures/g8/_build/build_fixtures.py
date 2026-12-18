@@ -133,6 +133,18 @@ def tamper(root, cert):
     cert["result"]["pass"] += 1          # not re-sealed
 
 
+def beartype_scope_creep():
+    """v0.1.8.2: the v0.1.8.1 signed release run, in miniature. The claw decorated tools/doc_stats.py (a test
+    imports it by module name) but the beartype scope in steps.toml did not list it; G8 must refuse it as scope
+    creep. Built on its own (no keys), so adding it does not rebuild the signed cases."""
+    case("fail_beartype_scope_creep",
+         ["fail", "[beartype_certs] scope_extra tools/doc_stats.py: processed but not declared (scope creep)"],
+         tool="beartype", pin="0.23.1",
+         tree={"tools/errata.py": "def errata():\n    return 1\n",
+               "tools/doc_stats.py": "def doc_stats():\n    return 2\n"},
+         scope={"paths": ["tools/errata.py"]}, add=["tools/doc_stats.py"])
+
+
 def main():
     for p in FIX.iterdir():
         if p.is_dir() and not p.name.startswith("_"):
@@ -163,6 +175,7 @@ def main():
                "python/custodes_cert/__init__.py": "from beartype.claw import beartype_this_package\n"},
          scope={"paths": ["tests/*.py"]},
          pyproject='[project]\nname = "x"\ndependencies = []\n\n[tool.maturin]\npython-source = "python"\nmodule-name = "custodes_cert"\n')
+    beartype_scope_creep()
     case("fail_sage_in_venv", ["fail", "interpreter sage: Sage ran in interpreter 'venv'", "never imported into the 3.14t process"],
          tool="sage", pin="10.10", scope={"paths": ["src/*.py"], "exclude": ["src/skip_*.py"]})
     case("fail_tampered_sha256", ["fail", "sha256 toolcert.json: certificate sha256 does not match its canonical content (tampered)"],

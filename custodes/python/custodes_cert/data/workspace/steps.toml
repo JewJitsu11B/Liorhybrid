@@ -1,0 +1,77 @@
+# The step registry of a custodiet workspace, written by `custodiet workspace init`
+# (custodes_cert/data/workspace/steps.toml; schema custodes.steps/1, the same keys as a checkout's steps.toml).
+# Every command runs from the installed package; nothing here needs a clone. The two Lean steps (kernel,
+# selftest_kernel) need the Lean of `custodiet setup lean`: until it has run they are SKIP with that setup line,
+# and SKIP is never PASS. A workspace keeps two rules (custodes_cert/workspace.py, checked when the runner loads
+# this file): a Lean step must list lean in its needs, and [tool.lean] must keep the probe below.
+schema = "custodes.steps/1"
+
+[tool.python]
+pin = "Python 3"
+version_cmd = ["{python}", "-VV"]
+setup = "pip install custodiet-scientiam (the runner reads TOML: Python 3.11 or newer)"
+
+[tool.custodiet]
+pin = "custodiet"
+version_cmd = ["{python}", "-m", "custodes_cert.workspace", "exe"]
+setup = "pip install custodiet-scientiam (installs the custodiet command next to this Python)"
+
+[tool.lean]
+pin = "v4.35.0"
+version_cmd = ["{python}", "-m", "custodes_cert.leansetup", "status"]
+setup = "custodiet setup lean"
+
+[[step]]
+id = "validate"
+group = "Re-checks"
+title = "Validate: the form of every certificate in targets/"
+description = "Checks the form of every certificate under targets/: the fingerprint, then every entry against its spec (known spec, exact keys, canonical exact numbers, shapes). It does not check the mathematics; that is the kernel step's job. A failure names the certificate and the entry."
+command = ["{python}", "-m", "custodes_cert.workspace", "check", "--layer", "validate", "--root", "{root}"]
+needs = ["python"]
+est_s = 5
+timeout_s = 300
+interpreter = "venv"
+
+[[step]]
+id = "recheck"
+group = "Re-checks"
+title = "Re-check: an independent exact re-computation (advisory)"
+description = "Validates every certificate under targets/, then re-computes its claim exactly in Rust where the Rust re-check covers its spec. Advisory: agreement is not a certification. A failure means the re-computation disagrees with the certificate."
+command = ["{python}", "-m", "custodes_cert.workspace", "check", "--layer", "recheck", "--root", "{root}"]
+needs = ["python", "custodiet"]
+est_s = 10
+timeout_s = 300
+interpreter = "venv"
+
+[[step]]
+id = "selftest"
+group = "Self-tests"
+title = "Self-test without Lean: the install against planted mistakes"
+description = "The full-system A/B test of this install without the Lean layer: the bundled known-correct certificates and thousands of copies with planted mistakes through validate and the Rust re-check. Its report says what got through and why. A failure means a result did not match the design."
+command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--no-kernel", "--out", "{root}/selftest-report"]
+needs = ["python", "custodiet"]
+est_s = 120
+timeout_s = 900
+interpreter = "venv"
+
+[[step]]
+id = "kernel"
+group = "Proof checks"
+title = "Kernel: Lean checks every certificate in targets/"
+description = "Has the Lean kernel check every certificate under targets/ through its fixed template, and audits the axioms of each checked declaration. Needs the Lean of `custodiet setup lean`; without it this step is SKIP, never PASS. A failure means the kernel refused a certificate."
+command = ["{python}", "-m", "custodes_cert.workspace", "check", "--layer", "kernel", "--root", "{root}"]
+needs = ["python", "lean"]
+est_s = 60
+timeout_s = 3600
+interpreter = "venv"
+
+[[step]]
+id = "selftest_kernel"
+group = "Self-tests"
+title = "Self-test with Lean: the kernel layer too"
+description = "The same A/B test with the Lean kernel layer, which is the only layer that checks the mathematics of a well-formed certificate. Needs the Lean of `custodiet setup lean`; without it this step is SKIP, never PASS."
+command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--kernel", "--out", "{root}/selftest-kernel-report"]
+needs = ["python", "custodiet", "lean"]
+est_s = 300
+timeout_s = 3600
+interpreter = "venv"

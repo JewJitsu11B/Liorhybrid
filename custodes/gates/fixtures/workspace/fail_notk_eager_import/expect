@@ -1,0 +1,2 @@
+fail
+FAIL  WORKSPACE: no-Tk start is not one line and exit 2: exit code 1, not 2; a traceback

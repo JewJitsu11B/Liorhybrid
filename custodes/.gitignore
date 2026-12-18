@@ -11,3 +11,5 @@ cadabra/.py312/
 custodiet-selftest-*
 .custodiet/override_hook_sample.log
 .custodiet/battery.lock
+# package data (v0.1.8.2): Liorhybrid's own .gitignore ignores every data/ folder; this one ships in the wheel
+!python/custodes_cert/data/

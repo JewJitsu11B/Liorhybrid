@@ -30,7 +30,9 @@ A step of kind "record" (A2) runs and its verdict is reported and signed, but ne
 and the release it counts only through whether it ran (absent, SKIP or REUSED refuse a release).
 
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
-checkout (a folder holding steps.toml) to do anything, and reading TOML needs Python 3.11 or newer.
+checkout (a folder holding steps.toml) or a workspace (`custodiet workspace init`, custodes_cert.workspace) to do
+anything, and reading TOML needs Python 3.11 or newer. In a workspace a Lean step must need lean and the lean
+probe must be the shipped one (workspace.registry_problems), so a Lean step is SKIP without Lean, never PASS.
 It never imports tkinter; the window lives in custodes_cert.gui."""
 from __future__ import annotations
 
@@ -53,7 +55,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import heartbeats, incidents, passledger, preflight, receipt, release_pin, sign, timings, toolcert, treehash
+from . import (heartbeats, incidents, passledger, preflight, receipt, release_pin, sign, timings, toolcert, treehash,
+               workspace)
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -214,18 +217,20 @@ class RunReport:
 # ------------------------------------------------------------------------------------- checkout, TOML
 
 def find_root(start: Path | None = None) -> Path:
-    """The checkout: the nearest folder at or above `start` (default $CUSTODES_ROOT, else the current
-    directory) that holds steps.toml, or its custodes/ subfolder."""
+    """The checkout or workspace: the nearest folder at or above `start` (default $CUSTODES_ROOT, else the current
+    directory) that holds steps.toml or is a workspace (custodiet.toml with a [workspace] table, written by
+    `custodiet workspace init`; v0.1.8.2 item 3), or such a folder's custodes/ subfolder."""
     if start is None:
         env = os.environ.get("CUSTODES_ROOT")
         start = Path(env) if env else Path.cwd()
     start = start.resolve()
     for d in (start, *start.parents):
         for cand in (d, d / "custodes"):
-            if (cand / "steps.toml").is_file():
+            if (cand / "steps.toml").is_file() or workspace.is_workspace(cand):
                 return cand
-    raise CheckoutError(f"no Custodiet Scientiam checkout at or above {start}. The runner needs a checkout "
-                        "(a folder holding steps.toml): run it from inside one, or set CUSTODES_ROOT.")
+    raise CheckoutError(f"no Custodiet Scientiam checkout or workspace at or above {start}. The runner "
+                        "needs a checkout or a workspace: run it from inside a clone, set CUSTODES_ROOT, or make a "
+                        "workspace with `custodiet workspace init DIR` and run it from there.")
 
 
 if sys.version_info >= (3, 11):
@@ -353,7 +358,10 @@ def load_registry(root: Path) -> Registry:
     """steps.toml of the checkout, validated: known keys only, unique step ids, every need a [tool.*]."""
     path = root / "steps.toml"
     if not path.is_file():
-        raise CheckoutError(f"{root} has no steps.toml; the runner needs a checkout")
+        if workspace.is_workspace(root):
+            raise CheckoutError(f"the workspace {root} has no steps.toml; rerun `custodiet workspace init {root} "
+                                "--force` to restore it")
+        raise CheckoutError(f"{root} has no steps.toml; the runner needs a checkout or a workspace")
     data = _load_toml(path)
     extra = sorted(set(data) - {"schema", "tool", "step"})
     if extra:
@@ -381,6 +389,12 @@ def load_registry(root: Path) -> Registry:
         unknown = [x for x in s.needs if x not in tools]
         if unknown:
             raise ConfigError(f"steps.toml step {s.id!r} needs {unknown}, which have no [tool.*] entry")
+    if workspace.is_workspace(root):
+        # v0.1.8.2 item 3: a workspace's Lean steps must SKIP without Lean, never report PASS
+        probe = tools["lean"].version_cmd if "lean" in tools else None
+        problems = workspace.registry_problems([(s.id, s.command, s.needs) for s in steps], probe)
+        if problems:
+            raise ConfigError("; ".join(problems))
     return Registry(steps=steps, tools=tools)
 
 

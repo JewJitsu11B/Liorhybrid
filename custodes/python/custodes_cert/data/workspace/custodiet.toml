@@ -1,0 +1,15 @@
+# A custodiet workspace, written by `custodiet workspace init` (custodes_cert/data/workspace/custodiet.toml).
+# The [workspace] table makes this folder a workspace: `custodiet run` and `custodiet gui` find it as they find a
+# checkout. [run] is what `custodiet run` runs; `custodiet gui` can save a new [run] here ('Save as CI config').
+[workspace]
+schema = "custodes.workspace/1"
+
+[run]
+version = 1
+steps = "all"
+jobs = 4
+timeout_s = 3600
+report_dir = "custodiet-report"
+strict_types = true
+no_waivers = false
+target = "targets"
