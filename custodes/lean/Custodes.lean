@@ -50,3 +50,5 @@ import Custodes.Policy.Gate
 import Custodes.Policy.Budget
 import Custodes.Policy.Main
 import Custodes.Social.Rup
+import Custodes.Social.Voting
+import Custodes.Social.VotingExamples
