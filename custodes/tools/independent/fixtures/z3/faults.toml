@@ -271,7 +271,7 @@ expect = "disagree"
 why = "ABSTAIN claimed for (D,D); it is an equilibrium for every table in the box"
 
 # F4 moderation (v0.1.8.1 step 6). The verdict is the claim Z3 decides; a reported bound off by one unit
-# is a witness-only corruption (Z3 never reads L, U) caught by the kernel and check_kan_bounds.py.
+# is a witness-only corruption (Z3 never reads L, U) caught by the kernel and check_moderation.py.
 
 [[fault]]
 id = "z3_mod_contrast_tie_accept"

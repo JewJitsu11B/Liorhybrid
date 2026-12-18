@@ -1,5 +1,5 @@
 """Family F4, moderation (lean/Custodes/Inference/Moderation.lean): producer, specs, corpus, the independent
-re-check in python/check_kan_bounds.py and the Z3 decision in tools/independent/z3_certs.py.
+re-check in python/check_moderation.py and the Z3 decision in tools/independent/z3_certs.py.
 
 Every check here ships with a planted fault it must refuse for a named reason, and the two independent
 checks are sabotaged on a scratch copy (`*_sabotage_tmp`, under pytest's tmp_path, deleted afterwards): the
@@ -171,11 +171,11 @@ def test_decode_refuses_inf_value_and_bad_point() -> None:
         emit.emit(resigned(c))
 
 
-# ---------- the independent re-check (check_kan_bounds.py) and its planted faults ----------
+# ---------- the independent re-check (check_moderation.py) and its planted faults ----------
 
 @pytest.fixture(scope="module")
 def kan() -> ModuleType:
-    return load_script(REPO / "python" / "check_kan_bounds.py", "check_kan_bounds_t")
+    return load_script(REPO / "python" / "check_moderation.py", "check_moderation_t")
 
 
 @pytest.mark.parametrize("path", corpus(), ids=lambda p: p.stem)
@@ -199,14 +199,14 @@ def test_recheck_sabotage_is_caught(tmp_path: Path) -> None:
     the genuine tie certificate."""
     work = tmp_path / "py"
     shutil.copytree(REPO / "python", work, ignore=shutil.ignore_patterns("__pycache__"))
-    src = (work / "check_kan_bounds.py").read_text()
+    src = (work / "check_moderation.py").read_text()
     cases = [("    if add(u2, tau) < l1:\n", "    if add(u2, tau) <= l1:\n",
               "FAIL: planted fault dose_contrast_tie/verdict_to_accept"),
              ('else "reject" if hi < tau else', 'else "reject" if hi <= tau else',
               "FAIL: moderation certificate dose_cond_tie.json: verdict_mismatch")]
     for old, new, caught in cases:
         assert src.count(old) == 1, old
-        sab = work / "check_kan_bounds_sabotage_tmp.py"
+        sab = work / "check_moderation_sabotage_tmp.py"
         sab.write_text(src.replace(old, new))
         r = subprocess.run([sys.executable, sab.name], cwd=work, capture_output=True, text=True, timeout=900,
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
@@ -254,3 +254,23 @@ def test_z3_sabotage_is_caught(tmp_path: Path) -> None:
     assert missed == {"z3_mod_contrast_tie_accept", "z3_mod_cond_tie_accept"}, r.stdout[-800:]
     sab.unlink()
     assert not sab.exists()
+
+
+def test_kan_helpers_in_check_moderation_are_verbatim_copies() -> None:
+    """check_moderation.py copies the Kan helpers of check_kan_bounds.py (the re-check scripts are standalone).
+    A copy that drifts from the original would let the two families disagree on what a Lawvere band is."""
+    import ast
+    def funcs(p: Path) -> dict[str, str]:
+        src = p.read_text()
+        return {n.name: ast.get_source_segment(src, n) or "" for n in ast.parse(src).body
+                if isinstance(n, ast.FunctionDef)}
+    kan_f, mod_f = funcs(REPO / "python" / "check_kan_bounds.py"), funcs(REPO / "python" / "check_moderation.py")
+    shared = ("ok", "add", "sub", "lawvere", "U", "L", "admissible", "nonexpansive_random")
+    for name in shared:
+        assert mod_f.get(name) == kan_f[name], f"{name} differs between check_kan_bounds.py and check_moderation.py"
+
+
+def test_kan_script_counts_only_the_kan_family() -> None:
+    """The explainer states 255,831 checks for the Kan re-check; the moderation checks are counted on their own."""
+    src = (REPO / "python" / "check_kan_bounds.py").read_text()
+    assert "moderation" not in src.lower() and "run_contrast" not in src

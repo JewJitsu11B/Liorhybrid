@@ -764,7 +764,7 @@ def decide_game_interval_abstain(data: object, ctx: Z3Context) -> tuple[bool, st
 # A response g on the points 0..n-1 is a vector of nonnegative reals; it is admissible when it agrees with the
 # observations and g(u) <= g(v) + d(v, u) for every finite distance. Z3 decides the VERDICT from the data
 # (existence of admissible responses on each side of tau, QF_LRA); the reported bounds L, U are never read
-# (a bound corruption is caught by the kernel and by check_kan_bounds.py, not here). Real-valued responses
+# (a bound corruption is caught by the kernel and by check_moderation.py, not here). Real-valued responses
 # suffice: an admissible [0, inf]-valued response capped at a large constant stays admissible.
 
 ModStratum = tuple[list[list[Fraction | None]], list[int], list[Fraction]]
