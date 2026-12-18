@@ -1186,8 +1186,8 @@ def ledger_inputs(t: Target) -> list[passledger.Input]:
     """Every input that can change G3's verdict on target `t` in default mode."""
     cfg: Table = t.cfg.get("replay", {})
     lean = t.lean()
-    host = t.root / lean["project"] if lean.get("mode", "project") == "project" else CUSTODES / "lean"
-    hosts = {host} | ({CUSTODES / "lean"} if cfg.get("certs") else set())
+    host: Path = t.root / str(lean["project"]) if lean.get("mode", "project") == "project" else CUSTODES / "lean"
+    hosts: set[Path] = {host, CUSTODES / "lean"} if cfg.get("certs") else {host}
     ins: list[passledger.Input] = [passledger.tree_input("target", t.root)]
     if not CUSTODES.resolve().is_relative_to(t.root.resolve()):
         ins.append(passledger.tree_input("custodes", CUSTODES))
