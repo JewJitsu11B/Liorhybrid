@@ -353,9 +353,9 @@ def cmd_deprecate(paper: str, by: str, date: str) -> int:
     names = [Path(o).relative_to(MANUAL).as_posix() for o, _ in moves[1:]]
     gone = [r for r in rows if any(f"]({n})" in r for n in names)]
     rows = [r for r in rows if r not in gone]
-    note = "Deprecated editions are kept, unchanged, in [deprecated/](deprecated/README.md)."
-    if note not in rows:
-        rows.insert(rows.index("") + 1 if "" in rows else len(rows), note + "\n")
+    if not any("](deprecated/README.md)" in r for r in rows):
+        rows.insert(rows.index("") + 1 if "" in rows else len(rows),
+                    "Deprecated editions are kept, unchanged, in [deprecated/](deprecated/README.md).\n")
     idx.write_text("\n".join(rows), encoding="utf-8")
     dr = ROOT / DEPRECATED / "README.md"
     head = ("# Deprecated editions\n\nSuperseded editions, kept byte for byte as released (moved with `git mv`; "
@@ -366,7 +366,8 @@ def cmd_deprecate(paper: str, by: str, date: str) -> int:
     links = " ".join(f"[{Path(n).name}]({Path(n).relative_to(DEPRECATED).as_posix()})" for _, n in moves[1:]
                      if "/md_figs/" not in n)
     old_row = gone[0].split("|")[1:3] if gone else [paper, ""]
-    body += f"| {old_row[0].strip()} {old_row[1].strip()} | {date} | {by} | {links} |\n"
+    by_name = next(str(e.get("title", by)) for e in eds if e["paper"] == by)
+    body += f"| {old_row[0].strip()} {old_row[1].strip()} | {date} | {by_name} | {links} |\n"
     dr.write_text(body, encoding="utf-8")
     print(f"deprecate: {paper} moved to {home}/, superseded by {by}; registry, index and {DEPRECATED}/README.md updated")
     return 0

@@ -5,6 +5,7 @@
 
 [[edition]]
 paper = "fm16"
+title = "FM 3-21.LEAN rev. 16"
 src = "docs/manual/deprecated/fm16/src"
 released_src = "docs/manual/src/fm_rev16"
 deprecated = "17 December 2026"
@@ -16,18 +17,21 @@ predates_disclosure = true
 
 [[edition]]
 paper = "fm17"
+title = "FM 3-21.LEAN rev. 17"
 src = "docs/manual/src/fm_rev17"
 released_at = "6c59e14"
 errata = "docs/manual/errata/fm17.toml"
 
 [[edition]]
 paper = "novelty"
+title = "Novelty review v0.5"
 src = "docs/manual/src/novelty_v0.5"
 released_at = "8020620"
 predates_disclosure = true
 
 [[edition]]
 paper = "novelty06"
+title = "Novelty review v0.6"
 src = "docs/manual/src/novelty_v0.6"
 released_at = "6c59e14"
 errata = "docs/manual/errata/novelty06.toml"

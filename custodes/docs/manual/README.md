@@ -1,8 +1,7 @@
 # Field manual and review: editions
 
-Deprecated editions are kept, unchanged, in [deprecated/](deprecated/README.md).
-
-Earlier editions are kept beside the current ones; no edition replaces another's files.
+Previous editions are kept beside the current ones until they are deprecated; no edition replaces another's
+files. Deprecated editions are kept, unchanged, in [deprecated/](deprecated/README.md).
 
 | Document | Edition | Status | PDF | Markdown |
 |---|---|---|---|---|
