@@ -94,3 +94,10 @@ def _private_timing_ledger(tmp_path_factory: pytest.TempPathFactory, monkeypatch
     """Every test writes timings to its own ledger, never to ~/.cache/custodes/timings (tests that run the
     runner would otherwise add their toy steps to the real series). A test may still set CUSTODES_TIMINGS."""
     monkeypatch.setenv("CUSTODES_TIMINGS", str(tmp_path_factory.mktemp("timings") / "ledger.jsonl"))
+
+
+@pytest.fixture(autouse=True)
+def _private_incident_log(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test records incidents (A5) in its own log, never in ~/.cache/custodes/incidents: the runner and
+    tools/timed.sh capture process errors automatically, and tests provoke them on purpose."""
+    monkeypatch.setenv("CUSTODES_INCIDENTS", str(tmp_path_factory.mktemp("incidents") / "incidents.jsonl"))

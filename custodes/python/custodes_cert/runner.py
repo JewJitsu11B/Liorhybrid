@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import preflight, receipt, sign, timings, toolcert, treehash
+from . import incidents, preflight, receipt, sign, timings, toolcert, treehash
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -176,6 +176,7 @@ class RunConfig:
     no_waivers: bool = False
     target: str = "targets/custodes.toml"
     release: bool = False   # command line only (--release), never read from or saved to custodiet.toml
+    incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
 
 
 class Event(TypedDict, total=False):
@@ -834,6 +835,43 @@ def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_i
                                         TIMING_RC.get(o.status, 2), note=f"run {run_id}"))
 
 
+BUILD_FAILED = "build failed, step not run: "
+
+
+def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
+    """A5 (v0.1.8.1 step 16): every process error of the run into the incident log, as a draft: a step that
+    timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once). A FAIL is a
+    verdict, not an incident, and a cancel is the user's choice: neither is recorded. Never raises, never changes
+    the result. Returns the ids recorded."""
+    phase = "release" if ctx.cfg.release else "gate"
+    ids: list[str] = []
+    build_seen = False
+    for o in outcomes:
+        if o.status != "ERROR" or o.summary.startswith("cancelled"):
+            continue
+        rc = o.exit_code
+        category: str | None = None
+        if o.summary.startswith(BUILD_FAILED):
+            if build_seen:
+                continue
+            build_seen = True
+            what, kind = f"build failed before any step ran: {o.summary[len(BUILD_FAILED):]}", "build"
+        elif o.summary.startswith(TIMEOUT_REASON):
+            what, kind, category = f"step {o.step} TIMEOUT: {o.summary}", phase, "E-RES"
+        elif rc is not None and (rc < 0 or rc >= 128):
+            sig = -rc if rc < 0 else rc - 128
+            what, kind, category = f"step {o.step} killed by signal {sig} (exit code {rc})", phase, "E-RES"
+        elif o.summary.startswith("cannot start"):
+            what, kind, category = f"step {o.step} did not start: {o.summary}", phase, "E-LAUNCH"
+        else:
+            what, kind = f"step {o.step} ERROR: {o.summary}", phase
+        got = incidents.capture(source="runner", phase=kind, what=what[:600], category=category, step=o.step,
+                                run_id=ctx.run_id, exit_code=rc, refs=[f"run {ctx.run_id}"])
+        if got is not None:
+            ids.append(got)
+    return ids
+
+
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     if ctx.cancel.is_set():
         return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
@@ -1098,7 +1136,7 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
     broken = _build(ctx, runnable) if runnable else None
     if broken is not None:
         for s in runnable:
-            outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"build failed, step not run: {broken}", None, [])
+            outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"{BUILD_FAILED}{broken}", None, [])
             ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
                       "elapsed_s": 0.0})
         return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
@@ -1413,6 +1451,14 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                      "nothing from this run is signed.")
 
     _record_timings(outcomes, ctx.cfg.release, ctx.jobs, ctx.run_id)
+    try:
+        recorded = _capture_incidents(ctx, outcomes) if ctx.cfg.incidents else []
+    except Exception as e:   # noqa: BLE001  (the incident log never changes a run's result)
+        recorded = []
+        print(f"incident log: not recorded ({type(e).__name__}: {e})", file=sys.stderr)
+    if recorded:
+        notes.append(f"Process errors recorded in the incident log ({incidents.SCHEMA}, drafts): "
+                     + ", ".join(recorded) + ".")
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]
@@ -1528,6 +1574,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         rep = run(reg, cfg, root, on_event=_print_event)
     except RunnerError as e:
         print(f"custodiet run: {e}", file=sys.stderr)
+        if isinstance(e, PreflightRefused):   # a setup error: a process error the preflight caught in seconds
+            first = next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
+            incidents.capture(source="runner preflight", phase="release" if a.release else "gate",
+                              what=f"preflight refused the run: {first}"[:600])
         return 2
     for o in rep.outcomes:
         if o.status in ("FAIL", "ERROR"):
