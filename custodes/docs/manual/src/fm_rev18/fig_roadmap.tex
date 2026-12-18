@@ -1,4 +1,4 @@
-% Rev. 17 figure: releases through v0.2, columns in the order of work (v0.1.6, v0.1.8, v0.1.7, v0.1.9, v0.1.10, v0.2).
+% Rev. 17 figure: releases through v0.2, columns in the order of work (v0.1.6, v0.1.8, v0.1.8.1, v0.1.9, v0.1.10, v0.2).
 % Version numbers name the content, not the order.
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
   fam/.style={draw,rounded corners=2pt,align=left,text width=3.2cm,inner sep=3pt,minimum height=1.05cm},
@@ -15,7 +15,7 @@
   \node[rel] at (0,1.0) {v0.1.5 (tagged)};
   \node[rel] at (\dx,1.0) {v0.1.6};
   \node[rel] at (2*\dx,1.0) {v0.1.8};
-  \node[rel] at (3*\dx,1.0) {v0.1.7};
+  \node[rel] at (3*\dx,1.0) {v0.1.8.1: catch up};
   \node[rel] at (4*\dx,1.0) {v0.1.9};
   \node[rel] at (5*\dx,1.0) {v0.1.10};
   \node[rel] at (6*\dx,1.0) {v0.2: public alpha};
@@ -38,13 +38,14 @@
   \node[done] (h3) at (2*\dx,-2*\dy) {\textbf{Steps 2, 3, 5}: \texttt{leanchecker} on .olean (no closure replay as standard); export cross-checked; challenge statements in G4};
   \node[done] (h4) at (2*\dx,-3*\dy) {\textbf{Steps 4, 6, 7}: \textbf{signed} receipts; sandbox; \textbf{attacks}, 31 of 31 refused; released as v0.1.8};
   \node[hard] (h5) at (2*\dx,-4*\dy) {\textbf{Library}: per-declaration certificates on demand; signed reuse; Builder paused, declaration-level rebuild next};
-  % v0.1.7
+  % v0.1.8.1, Operation Catch Up (the v0.1.7 families plus the release tooling)
   \node[prog] at (3*\dx,0) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation (Lean prototype)};
   \node[prog] at (3*\dx,-\dy) {\textbf{F3b Social choice by SAT}: producer pinned (PR 60); Arrow base case passes the Lean prototype};
   \node[plan] at (3*\dx,-2*\dy) {\textbf{Coalitions}: core allocation; balanced collection};
   \node[plan] at (3*\dx,-3*\dy) {\textbf{Minimal infeasibility}: Farkas set, every condition needed};
   \node[plan] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}: conditional effects, interaction bounds};
   \node[plan] at (3*\dx,-5*\dy) {\textbf{Marginal problems}: bounds over the joints matching given marginals (F1)};
+  \node[hard] at (3*\dx,-6*\dy) {\textbf{Release tooling}: preflight (G3 gate), record-only steps, timeouts, release principal, incident log};
   % v0.2
   \node[goal] (g) at (6*\dx,-1*\dy) {\textbf{Phase 2, suppression}: every catalogued attack, using the v0.1.8 harness, refused for its named reason; no family added};
   \node[goal] (g2) at (6*\dx,-3*\dy) {\textbf{Public alpha}: paper review (arXiv or PDF in, every claim classified), local files in the GUI, clean install, CI green};
