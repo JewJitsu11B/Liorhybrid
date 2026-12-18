@@ -221,6 +221,17 @@ find = "theorem cup0 : cupPair x4 F0 4 = 0"
 replace = "theorem cup0 : cupPair x4 F0 4 = 1"
 run = "check_hp2_sparse"
 
+# check_marginal.py reads its models from Marginal.lean (since v0.1.8 papers-fixes-1): the global
+# distribution of the path cover moved from 111 to 110 no longer has the model as its marginals.
+[[mutant]]
+id = "data_marginal_path_q"
+layer = "script"
+file = "lean/Custodes/Algebra/Marginal.lean"
+find = "def path_q : Fin 8 → ℚ := ![1/2, 0, 0, 0, 0, 0, 0, 1/2]"
+replace = "def path_q : Fin 8 → ℚ := ![1/2, 0, 0, 0, 0, 0, 1/2, 0]"
+run = "check_marginal"
+expect = "path_global: M q = p"
+
 [[mutant]]
 id = "code_marginal_dot"
 layer = "code"
@@ -228,7 +239,6 @@ file = "python/check_marginal.py"
 find = "    return sum(x * y for x, y in zip(u, v))"
 replace = "    return sum(x * y for x, y in zip(u, v)) + 1"
 run = "check_marginal"
-note = "check_marginal.py keeps its own copy of the data and does not read Marginal.lean, so a data fault cannot reach it"
 
 [[mutant]]
 id = "code_kan_admissible"
@@ -323,23 +333,51 @@ heavy = true   # about 9 GB: run alone
 # F1 (linear programs) and F2 (finite games), added 2026-12-16 for v0.1.6. These families are not cited by
 # the explainer, so no count in the paper moves; each fault must still be caught for its own reason.
 
+# The corpus JSON is the source of truth for the F1 certificates (their Lean checks are rendered from it by
+# custodes_cert.specs), so its data fault is planted there; the kernel smoke examples of LP.lean are read by
+# check_lp.py too, so a fault there reaches it as well. Both plant the wrong optimum of kernel_lp_wrong_optimum.
 [[mutant]]
-id = "code_lp_dot"
-layer = "code"
-file = "python/check_lp.py"
-find = "    return sum((a * b for a, b in zip(u, w, strict=True)), sp.Integer(0))"
-replace = "    return sum((a * b for a, b in zip(u, w, strict=True)), sp.Integer(1))"
+id = "data_lp_corpus_optimum"
+layer = "script"
+file = "python/corpus/lp/textbook_2x2.json"
+find = "\"v\": \"14/5\""
+replace = "\"v\": \"3\""
 run = "check_lp"
-note = "check_lp.py re-derives optima from the corpus JSON and reads no Lean data, so a data fault cannot reach it"
+expect = "textbook_2x2: best vertex value = v (witness not read)"
 
 [[mutant]]
-id = "code_games_strict_deviation"
+id = "data_lp_lean_optimum"
+layer = "script"
+file = "lean/Custodes/Optimization/LP.lean"
+find = "![8/5, 6/5] ![2/5, 1/5] (14/5) = true"
+replace = "![8/5, 6/5] ![2/5, 1/5] (13/5) = true"
+run = "check_lp"
+expect = "LP.lean example 0 (checkOptimal, expected true): best vertex value = v (witness not read)"
+
+# Replaces code_lp_dot (a dot product off by one, which broke every check at once): Cramer's rule with the
+# right-hand side written into row j instead of column j, an index slip that still yields a solution of the
+# wrong system. The vertices it finds are not the program's, so the witness-free optimum disagrees with v.
+[[mutant]]
+id = "code_lp_cramer_column"
+layer = "code"
+file = "python/check_lp.py"
+find = "                Mj[k, j] = rhs[i]"
+replace = "                Mj[j, k] = rhs[i]"
+run = "check_lp"
+expect = "textbook_2x2: best vertex value = v (witness not read)"
+
+# Replaces code_games_strict_deviation (demanding a strict loss refuses every true equilibrium, so a catch showed
+# little): an off-by-one in which deviations are tried, the last strategy of each player never. A profile of
+# matching pennies whose only profitable deviation is to a last strategy then looks stable, so the correct
+# verdict "no pure equilibrium" fails for a stated reason.
+[[mutant]]
+id = "code_games_last_deviation"
 layer = "code"
 file = "python/check_games.py"
 find = "        return all(self.u[self.dev(p, i, a)][i] <= self.u[p][i] for i in range(self.n) for a in range(self.s[i]))"
-replace = "        return all(self.u[self.dev(p, i, a)][i] < self.u[p][i] for i in range(self.n) for a in range(self.s[i]))"
+replace = "        return all(self.u[self.dev(p, i, a)][i] <= self.u[p][i] for i in range(self.n) for a in range(self.s[i] - 1))"
 run = "check_games"
-note = "a deviation that ties is not profitable; demanding a strict loss refuses every true equilibrium"
+expect = "matching_pennies_no_pure: every profile has a profitable deviation"
 
 [[mutant]]
 id = "kernel_lp_wrong_optimum"

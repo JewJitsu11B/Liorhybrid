@@ -1,7 +1,9 @@
 """Independent check of `lean/Custodes/Algebra/Marginal.lean` (exact arithmetic + an LP cross-check).
 
-Builds the marginalization matrix from assignments directly (own code, not the Lean definition),
-then checks:
+Reads the models from the Lean file itself: each `checkFarkas` / `checkGlobal` theorem names its
+contexts, its empirical model p and its witness (y or q), and those definitions are parsed from the
+same file, so a changed number in the Lean data reaches this check. Builds the marginalization matrix
+from assignments directly (own code, not the Lean definition), then checks:
 * each Farkas witness y: y^T M >= 0 on every global assignment and y.p < 0 (exact, Fractions);
 * each global distribution q: q >= 0, sums to 1, and M q = p (exact);
 * scipy LP feasibility agrees (cyclic models infeasible, acyclic feasible);
@@ -16,10 +18,12 @@ import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")   # BLAS would otherwise start one thread per core (measured up to 78)
 import random
+import re
 import sys
 from collections.abc import Callable, Sequence
 from fractions import Fraction as F
 from itertools import product
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -49,6 +53,11 @@ def _highs_one_thread(linprog: Callable[..., OptimizeResult]) -> None:
         warnings.simplefilter("ignore")   # scipy notes that 'threads' is passed through to HiGHS
         linprog([1.0], A_ub=[[-1.0]], b_ub=[-1.0], method="highs", options={"threads": 1})
 
+# Under G6 the check runs from a copy of python/; the gate passes the target root (read-only).
+_ROOT = Path(os.environ["CUSTODES_TARGET_ROOT"]) if "CUSTODES_TARGET_ROOT" in os.environ \
+    else Path(__file__).resolve().parents[1]
+LEAN = _ROOT / "lean/Custodes/Algebra/Marginal.lean"
+
 npass = nfail = 0
 
 
@@ -59,6 +68,13 @@ def ok(label: str, cond: bool) -> None:
     else:
         nfail += 1
         print("FAIL", label)
+
+
+def bad(label: str) -> None:
+    """A defect in reading the Lean data: counted as a FAIL, never as a PASS (the count stays comparable)."""
+    global nfail
+    nfail += 1
+    print("FAIL", label)
 
 
 def marg(n: int, ctxs: Sequence[tuple[int, int]]) -> list[list[F]]:
@@ -111,10 +127,43 @@ def check_model(name: str, n: int, ctxs: Sequence[tuple[int, int]], p: Sequence[
         ok(f"{name}: LP feasible", lp_feasible(M, p))
 
 
-H = F(1, 2)
+# The covers of the Vorob'ev experiment below (this script's own recipe, not Lean data).
 TRI = [(0, 1), (1, 2), (0, 2)]
 PATH = [(0, 1), (1, 2)]
-CHSH = [(0, 2), (0, 3), (1, 2), (1, 3)]
+
+# A model as Marginal.lean states it: (theorem, variables, contexts, p, Farkas y or None, global q or None).
+Model = tuple[str, int, list[tuple[int, int]], list[F], list[F] | None, list[F] | None]
+CERT = re.compile(r"theorem (\w+) : (checkFarkas|checkGlobal) \(margMat (\d+) (\d+) (\w+)\) (\w+) (\w+) = true")
+
+
+def parse_q(tok: str) -> F:
+    """A rational as the Lean data writes it: `1/2`, `0`, `-1`, possibly parenthesised."""
+    return F(tok.strip().strip("()").replace(" ", ""))
+
+
+def parse_lean(src: str) -> list[Model]:
+    """Every `checkFarkas` / `checkGlobal` certificate theorem of Marginal.lean, with its data resolved by name."""
+    ctxs = {m.group(1): [(int(a), int(b)) for a, b in re.findall(r"\((\d+),\s*(\d+)\)", m.group(2))]
+            for m in re.finditer(r"def (\w+) : List \(ℕ × ℕ\) := \[(.*?)\]", src)}
+    vecs: dict[str, tuple[int, list[F]]] = {}
+    for m in re.finditer(r"def (\w+) : Fin (\d+) → ℚ :=\s*!\[(.*?)\]", src, re.S):
+        vecs[m.group(1)] = (int(m.group(2)), [parse_q(x) for x in m.group(3).split(",")])
+    models: list[Model] = []
+    for m in CERT.finditer(src):
+        thm, kind, k, c, ctx, p_name, w_name = m.group(1), m.group(2), int(m.group(3)), int(m.group(4)), \
+            m.group(5), m.group(6), m.group(7)
+        if ctx not in ctxs or p_name not in vecs or w_name not in vecs:
+            bad(f"{thm}: {ctx}, {p_name} or {w_name} is not defined in Marginal.lean")
+            continue
+        cs, (kp, p), (kw, w) = ctxs[ctx], vecs[p_name], vecs[w_name]
+        n = c.bit_length() - 1
+        want_w = k if kind == "checkFarkas" else c
+        if c != 2 ** n or k != 4 * len(cs) or kp != k or len(p) != k or kw != want_w or len(w) != want_w:
+            bad(f"{thm}: sizes disagree (margMat {k} {c}, {len(cs)} contexts, |{p_name}| = {len(p)}, "
+                f"|{w_name}| = {len(w)})")
+            continue
+        models.append((thm, n, cs, p, w if kind == "checkFarkas" else None, w if kind == "checkGlobal" else None))
+    return models
 
 
 def farkas_lp(Mt: Float[FloatArray, "cols rows"], p: RowVector) -> RowVector | None:
@@ -143,11 +192,11 @@ def random_pair(rng: random.Random) -> tuple[list[F], F]:
 
 def main() -> int:
     _highs_one_thread(linprog)
-    check_model("triangle", 3, TRI, [H, 0, 0, H, H, 0, 0, H, 0, H, H, 0],
-                y=[1, 2, 2, 1, -1, 0, 0, -1, 0, -1, -1, 0])
-    check_model("path", 3, PATH, [H, 0, 0, H, H, 0, 0, H], q=[H, 0, 0, 0, 0, 0, 0, H])
-    check_model("PR box", 4, CHSH, [H, 0, 0, H, H, 0, 0, H, H, 0, 0, H, 0, H, H, 0],
-                y=[1, 3, 3, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1, -1, -1, 1])
+    models = parse_lean(LEAN.read_text(encoding="utf-8"))
+    if not models:
+        bad(f"no checkFarkas / checkGlobal certificate found in {LEAN.name}")
+    for thm, n, cs, p, y, q in models:     # Specker's triangle, the path cover, the PR box, in file order
+        check_model(thm, n, cs, p, y=y, q=q)
     # the CHSH functional is <= 2 on every deterministic assignment (Bell), i.e. y^T M >= 0 above;
     # check the classical bound directly too
     best = max(sum(s * (1 if (va == vb) else -1) for s, (va, vb) in

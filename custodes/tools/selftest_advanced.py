@@ -296,9 +296,13 @@ def version_claims(root: Path, tex: str) -> list[Claim]:
     row("lean4export", stated(r"lean4export\} ([\d.]+)"), m.group(1) if m else None)
     rc, out, _ = sh(["dpkg-query", "-W", "-f=${Version}", "cadabra2"])
     row("Cadabra2", stated(r"Cadabra2\} ([\d.]+)"), out.strip() if rc == 0 else None)
-    nanoda = stated(r"nanoda\} ([\d.]+)")
-    rows.append({"kind": "version", "id": "nanoda", "stated": nanoda, "got": "binary reports no version", "ok": None,
-                 "why": "not checkable: nanoda_bin has no --version; G3 does not pin it (the paper notes it as unpinned)"})
+    # nanoda_bin has no --version: G3 pins it by sha256 in gates/replay/binaries.toml, so the claim is the pin
+    rc, out, _ = sh(["bash", "-lc", "cd lean && elan which nanoda_bin"], cwd=root, env=env_with())
+    nanoda_bin = Path(out.strip().splitlines()[-1]) if rc == 0 and out.strip() else None
+    tc_file = root / "lean" / "lean-toolchain"
+    toolchain = tc_file.read_text().strip() if tc_file.exists() else ""
+    rows.append(binary_pin_claim("nanoda", stated(r"nanoda\} ([\d.]+)"), paper_entry(tex, "nanoda"), nanoda_bin,
+                                 "nanoda_bin", root / PIN_FILE, toolchain))
     c = stated(r"commit \\code\{([0-9a-f]{12})\} for rev")
     rc, out, _ = sh(["git", "cat-file", "-t", c or "none"], cwd=root)
     rows.append({"kind": "version", "id": "rev. 8 commit exists", "stated": c, "got": out.strip(),
@@ -306,15 +310,68 @@ def version_claims(root: Path, tex: str) -> list[Claim]:
     return rows
 
 
-def gate_findings() -> list[Claim]:
+PIN_FILE = Path("gates") / "replay" / "binaries.toml"     # G3's binary pins, per Lean toolchain
+UNPINNED_NOTE = "not gate-enforced"                       # the paper's wording for a tool no gate pins
+G3_FORMAT_CHECK = 'if not ver.startswith("3."):'          # G3's only check on lean4export (scan_export)
+
+
+def paper_entry(tex: str, tool: str) -> str:
+    """The paper's line for `tool` in its list of open tools (`\\href{...}{tool} version (...)`), or ''."""
+    m = re.search(r"\\href\{[^}]*\}\{" + re.escape(tool) + r"\}[^\n]*", tex)
+    return m.group(0) if m else ""
+
+
+def binary_pin_claim(tool: str, stated: str | None, entry: str, binary: Path | None, pin_key: str,
+                     pin_file: Path, toolchain: str) -> Claim:
+    """A tool G3 pins by binary hash: held iff the installed binary's sha256 equals the pin for the toolchain and
+    the paper does not call the tool unpinned."""
+    cid = f"{tool} pinned by binary hash (G3)"
+    pins: Table = toml_loads(pin_file.read_text()) if pin_file.is_file() else {}
+    tc_pins: Table = pins.get(toolchain) or {}
+    want: str | None = tc_pins.get(pin_key)
+    st = f"{stated} (pinned by binary hash)" if stated else None
+    if want is None:
+        return {"kind": "version", "id": cid, "stated": st, "got": f"no {pin_key} pin for {toolchain!r}", "ok": False,
+                "why": f"{pin_file.name} has no {pin_key} pin for the toolchain {toolchain!r}"}
+    if binary is None or not binary.is_file():
+        return {"kind": "version", "id": cid, "stated": st, "got": "binary not found", "ok": False,
+                "why": f"{pin_key} is not installed for {toolchain!r}"}
+    got = hashlib.sha256(binary.read_bytes()).hexdigest()
+    if got != want:
+        return {"kind": "version", "id": cid, "stated": st, "got": f"sha256 {got[:12]}", "ok": False,
+                "why": f"installed {pin_key} has sha256 {got}, the pin is {want}"}
+    if UNPINNED_NOTE in entry:
+        return {"kind": "version", "id": cid, "stated": st, "got": f"sha256 {got[:12]} = pin", "ok": False,
+                "why": f"G3 pins {tool} by binary hash, but the paper calls it {UNPINNED_NOTE}"}
+    return {"kind": "version", "id": cid, "stated": st, "got": f"sha256 {got[:12]} = pin", "ok": True, "why": ""}
+
+
+def lean4export_claim(entry: str, pins: Table, g3_src: str) -> Claim:
+    """lean4export as the paper presents it against what G3 enforces. G3 runs no leanexport binary: its driver
+    (gates/replay/ExportModules.lean) imports the toolchain's LeanExport library under the pinned `lean`, and
+    scan_export checks only that the export format version starts with 3. So the paper must mark lean4export
+    as not gate-enforced, unless a pin for it is added to the pin file (then that pin is what holds)."""
+    pinned = [k for k in ("leanexport", "lean4export") if any(k in t for t in pins.values() if isinstance(t, dict))]
+    enforced = ("pinned in " + PIN_FILE.name) if pinned else (
+        "export format 3.x only" if G3_FORMAT_CHECK in g3_src else "nothing found in gates/g3_replay.py")
+    noted = UNPINNED_NOTE in entry
+    ok = bool(pinned) or noted
+    return {"kind": "gate", "id": "lean4export as the paper presents it", "stated":
+            "not gate-enforced (noted)" if noted else "presented as pinned", "got": f"G3 enforces: {enforced}",
+            "ok": ok, "why": "" if ok else f"the paper lists lean4export without the '{UNPINNED_NOTE}' note, "
+                                           "but G3 checks only that the export format starts with 3."}
+
+
+def gate_findings(root: Path = ROOT, tex: str = "") -> list[Claim]:
     """Statements about what a gate enforces that a gate test can show: things not yet enforced."""
-    g3 = "G3" in (ROOT / "gates" / "gates.toml").read_text()
+    g3 = "G3" in (root / "gates" / "gates.toml").read_text()
+    pin_file = root / PIN_FILE
+    pins: Table = toml_loads(pin_file.read_text()) if pin_file.is_file() else {}
     return [{"kind": "gate", "id": "G0 supervises G3", "stated": "G0 tests the gates on planted faults",
              "got": "G3 listed" if g3 else "G3 not in gates/gates.toml (its fixtures exist but G0 never runs them)",
              "ok": g3, "why": "" if g3 else "gates/gates.toml has no [[gate]] entry for G3"},
-            {"kind": "gate", "id": "lean4export version enforced", "stated": "lean4export 3.1.0 (presented as pinned)",
-             "got": "G3 checks only that the export format starts with 3.", "ok": None,
-             "why": "the paper lists it without the 'not pinned' note given to nanoda and Cadabra2"}]
+            lean4export_claim(paper_entry(tex, "lean4export"), pins,
+                              (root / "gates" / "g3_replay.py").read_text(encoding="utf-8"))]
 
 
 # ------------------------------------------------------------------ B side
@@ -332,11 +389,18 @@ def b_script(root: Path, m: Table, baseline: dict[str, ScriptResult]) -> Mutant:
     base = prev["pass"] if prev else None
     drift = r["fail"] == 0 and r["pass"] is not None and base is not None and r["pass"] != base
     caught = (r["fail"] is not None and r["fail"] >= 1 and r["rc"] != 0) or drift
+    # `expect` (optional): the stated reason, a FAIL line the script must print (searched in the output tail)
+    expect: str | None = m.get("expect")
+    fail_lines = [l for l in r["tail"].splitlines() if l.startswith("FAIL")]
+    if caught and expect is not None and not any(expect in l for l in fail_lines):
+        return {"id": m["id"], "layer": m["layer"], "caught": False, "secs": r["secs"], "note": m.get("note"),
+                "why": f"{m['run']} reported FAIL={r['fail']}, but not for the stated reason ({expect!r} not among "
+                       f"its FAIL lines: {fail_lines[:3]})"}
     if drift:
         why = (f"{m['run']} reported no FAIL, but its count moved from {base:,} to {r['pass']:,}; the paper's stated "
                "count no longer matches, so the count comparison (and G6's count pin) flags it")
     elif caught:
-        why = f"{m['run']} reported FAIL={r['fail']}"
+        why = f"{m['run']} reported FAIL={r['fail']}" + (f", including {expect!r}" if expect else "")
     elif r["pass"] is None:
         why = f"{m['run']} crashed without a summary (exit {r['rc']}): a crash is not a catch"
     else:
@@ -561,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(jobs) as ex:
         results = dict(zip(names, ex.map(run_one, names)))
     print(f"  re-check scripts: {sum(r['fail'] == 0 and r['rc'] == 0 for r in results.values())}/{len(results)} clean", flush=True)
-    claims = compare_claims(tex, man, results) + version_claims(root, tex) + gate_findings()
+    claims = compare_claims(tex, man, results) + version_claims(root, tex) + gate_findings(root, tex)
     problems += partition_check(root, man)
 
     # A: gates on the real targets, in two lanes side by side (see GATE_LANES)
