@@ -3,7 +3,7 @@
 nanoda: G3 pins nanoda_bin by sha256 (gates/replay/binaries.toml), so the claim holds exactly when the
 installed binary's hash equals the pin and the paper does not call it unpinned. lean4export: G3 runs no
 leanexport binary and checks only the export format version, so the paper must carry the 'not
-gate-enforced' note. Script/code faults: a fault is caught only for its stated reason (`expect`), and a
+gate-enforced' note unless the pin file lists it (it does since v0.1.8.1 step 8: the preflight pins it). Script/code faults: a fault is caught only for its stated reason (`expect`), and a
 no-op fault is never counted as caught.
 """
 from __future__ import annotations
