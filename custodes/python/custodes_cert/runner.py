@@ -228,9 +228,9 @@ def find_root(start: Path | None = None) -> Path:
         for cand in (d, d / "custodes"):
             if (cand / "steps.toml").is_file() or workspace.is_workspace(cand):
                 return cand
-    raise CheckoutError(f"no Custodiet Scientiam checkout or workspace at or above {start}. The runner needs one: "
-                        "run it from inside a clone, set CUSTODES_ROOT, or make a workspace with "
-                        "`custodiet workspace init DIR` and run it from there.")
+    raise CheckoutError(f"no Custodiet Scientiam checkout or workspace at or above {start}. The runner "
+                        "needs a checkout or a workspace: run it from inside a clone, set CUSTODES_ROOT, or make a "
+                        "workspace with `custodiet workspace init DIR` and run it from there.")
 
 
 if sys.version_info >= (3, 11):

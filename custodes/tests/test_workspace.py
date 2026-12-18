@@ -394,7 +394,7 @@ def test_gate_report_check_sabotage_is_caught(tmp_path: Path) -> None:
     shutil.copytree(REPO / "python", tmp_path / "python", ignore=shutil.ignore_patterns("__pycache__", "corpus"))
     sab = gates / "workspace_check_sabotage_tmp.py"
     src = (gates / "workspace_check.py").read_text(encoding="utf-8")
-    old = "    out: list[str] = []\n    steps = rep.get(\"steps\")"
+    old = "    out: list[str] = []\n    steps = step_rows(rep)"
     assert src.count(old) == 1
     sab.write_text(src.replace(old, "    return []\n" + old), encoding="utf-8")
     assert _gate(REPO / "gates" / "workspace_check.py", "fail_report_skip_exit_0").returncode == 1
