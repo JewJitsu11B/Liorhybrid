@@ -85,7 +85,8 @@ def test_lean4export_needs_the_note_unless_pinned() -> None:
 
 def test_paper_entries_as_now_written() -> None:
     lx, nd = sa.paper_entry(TEX, "lean4export"), sa.paper_entry(TEX, "nanoda")
-    assert sa.UNPINNED_NOTE in lx and "3.1.0" in lx
+    # since v0.1.8.1 step 8 the paper states the preflight pin; the claim holds by the pin, not by a note
+    assert sa.UNPINNED_NOTE not in lx and "3.1.0" in lx and "pinned by binary hash in the preflight" in lx
     assert sa.UNPINNED_NOTE not in nd and "pinned by binary hash" in nd
     assert all(c["ok"] for c in sa.gate_findings(REPO, TEX))
 
