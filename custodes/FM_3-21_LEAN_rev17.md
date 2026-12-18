@@ -5,9 +5,11 @@
 *Keeping global obstructions out of local proofs. Summary and technical report: how the proof-carrying verification stack *Custodiet Scientiam* handles the local-to-global problem in Lean 4*  
 Sam Leizerman $\cdot$ LIOR Research Initiative $\cdot$ <samleizerman@outlook.com> $\cdot$ ORCID 0009-0000-0133-2291 $\cdot$ 17 December 2026 (rev. 17)
 
-**<span style="color: red!70!black">Errata (17 December 2026).</span>** After its release, this edition was found to contain 9 errors (found by an outside review of the rev. 18 draft). They are corrected in this edition, with no change to any result, count or claim. **Corrected text is .** Each underlined passage is a hyperlink: following it opens its entry in the errata appendix (section [Appendix: errata (17 December 2026)](#appendix-errata-17-december-2026)), which maps the error to its correction, giving the original text, what changed and why; each entry links back to its passage by page. 1 addition (D1) was also made, marked and listed the same way. The same corrections are carried in rev. 18.
+**<span style="color: red!70!black">Errata (17 December 2026).</span>** After its release, this edition was found to contain 9 errors (found by an outside review of the rev. 18 draft). They are corrected in this edition, with no change to any result, count or claim. **Corrected text is .** Each underlined passage is a hyperlink: following it opens its entry in the errata appendix (section [Appendix: errata (17 December 2026)](#appendix-errata-17-december-2026)), which maps the error to its correction, giving the original text, what changed and why; each entry links back to its passage by page. 2 additions (D1, D2) were also made, marked and listed the same way. The same corrections are carried in rev. 18.
 
 **[\[errata: D1\]](#erratum-D1)** **What this document is.** This manual does several jobs at once: technical report, architecture specification, roadmap, operating doctrine and release-assurance record. That is deliberate. The work it describes covers all five, since a verification system has to state its design, its limits, its plan and the evidence behind each release. The text was compiled by an AI assistant (Claude, Anthropic) at the author’s direction, from the project’s code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean’s kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.
+
+**[\[errata: D2\]](#erratum-D2)** **Reading paths.** The manual reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: each letter jumps to that reader’s next stop, so a specialist can skip what is background for them and still reach every page that matters to their field.
 
 # Summary
 
@@ -104,7 +106,7 @@ Figure 1 follows a claim from the moment it is written to the release decision. 
 
 ## Using it
 
-A command-line tool, `custodiet`, runs in any automated pipeline. `custodiet cert validate` checks a certificate’s format and checksum; `custodiet cert check` has the Lean kernel check it and reports the checked declaration and its axioms; `custodiet gate G0`0177ZZ runs the release gates. Every command exits 0 to accept, 1 to reject and 2 on error; the certificate commands can print one JSON record per run. Validation needs nothing else installed; kernel checking needs a copy of the *Custodiet Scientiam* repository with its Lean project built, Lean and Python 3; the gates need the tools on section [Open tools this rests on](#open-tools-this-rests-on).
+A command-line tool, `custodiet`, runs in any automated pipeline. `custodiet cert validate` checks a certificate’s format and checksum; `custodiet cert check` has the Lean kernel check it and reports the checked declaration and its axioms; `custodiet gate G0`0178ZZ runs the release gates. Every command exits 0 to accept, 1 to reject and 2 on error; the certificate commands can print one JSON record per run. Validation needs nothing else installed; kernel checking needs a copy of the *Custodiet Scientiam* repository with its Lean project built, Lean and Python 3; the gates need the tools on section [Open tools this rests on](#open-tools-this-rests-on).
 
 ## Beyond proofs: the set of answers the evidence allows
 
@@ -701,7 +703,7 @@ None of this is proprietary: it is an arrangement of open-source tools, pinned t
 
 ## Appendix: errata (17 December 2026)
 
-Errors found after the release of rev. 17, corrected under the errata procedure (`docs/ERRATA_SOP.md`). Layout changes are not listed: the redrawn figure’s placement, the running header, and the revision status box, moved to follow the bottom line up front. Each entry names the passage and its page (a link back to it), quotes the text as released, and states the correction and the reason. In the body the corrected text is underlined in red; each underlined passage links here.
+Errors found after the release of rev. 17, corrected under the errata procedure (`docs/ERRATA_SOP.md`). Layout changes are not listed: the redrawn figure’s placement, the running header, the revision status box (moved to follow the bottom line up front), and the section labels and page footer that carry the reading paths of D2. Each entry names the passage and its page (a link back to it), quotes the text as released, and states the correction and the reason. In the body the corrected text is underlined in red; each underlined passage links here.
 
 <table>
 <thead>
@@ -792,6 +794,14 @@ Errors found after the release of rev. 17, corrected under the errata procedure 
 <td style="text-align: left;">Page 1, the box <em>What this document is</em> (p.[Appendix: errata (17 December 2026)](#appendix-errata-17-december-2026))</td>
 <td style="text-align: left;">(not in the edition as released)</td>
 <td style="text-align: left;">Added a disclosure box: the document’s several roles are deliberate; its text was compiled by an AI assistant at the author’s direction; the prose is not the evidence, and the signed run records govern. <em>Why:</em> from 17 December 2026 every edition carries this disclosure on page 1 (docs/ERRATA_SOP.md); it is added here as the one edition released before the rule that is still current.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><div id="erratum-D2">
+<p><strong>D2</strong></p>
+</div></td>
+<td style="text-align: left;">Page 1, the note <em>Reading paths</em>, and the foot of every page (p.[Appendix: errata (17 December 2026)](#appendix-errata-17-december-2026))</td>
+<td style="text-align: left;">(not in the edition as released)</td>
+<td style="text-align: left;">Added lettered reading paths: the foot of every page links each path’s next stop (M program manager, DARPA style; C applied category theorist; P physicist; G computational social science and game theory; R risk and decision science), page 1 names them in full, and a short note explains them. No text of the edition changed. <em>Why:</em> a routing aid for specialist readers, added with the errata edition (carpe erratum); the same paths are in rev. 18.</td>
 </tr>
 </tbody>
 </table>
