@@ -119,6 +119,17 @@ def test_draft_index_form_names_the_release_too(tmp_path: Path, at: Check) -> No
     assert at(root) == []
 
 
+def test_registered_edition_in_draft_index_form_needs_no_new_edition(tmp_path: Path, at: Check) -> None:
+    # The rev. 18 case: registered as released, its row reading "current edition, v<version>, <date>", its frozen
+    # text still stamped: no new edition is required and its text is not re-read.
+    root = _tree(tmp_path, new_edition=False, rev17_release=V)
+    idx = root / "docs" / "manual" / "README.md"
+    idx.write_text(idx.read_text(encoding="utf-8").replace(
+        f"current release edition (v{V}, 1 January 2030)", f"current edition, v{V}, 1 January 2030"), encoding="utf-8")
+    assert f"| current edition, v{V}, 1 January 2030 | [PDF](FM_3-21_LEAN_rev17.pdf)" in idx.read_text(encoding="utf-8")
+    assert at(root) == []
+
+
 @pytest.mark.parametrize("release", ["9.9.8", "9.9", "9.9.9.1"])
 def test_edition_of_an_earlier_version_requires_a_new_one(tmp_path: Path, at: Check, release: str) -> None:
     bad = at(_tree(tmp_path, new_edition=False, rev17_release=release))
