@@ -11,6 +11,9 @@ RELEASE and its exit code agrees with the runner's. A missing or failing program
 A release receipt must be signed by the release key (A4): the runner verifies the receipt's signature and
 requires the principal `release@author` of keys/allowed_signers, and neither writes nor accepts
 (`--accept-receipt DIR`) a release receipt that fails this, for the named reason R_RELEASE_SIGNER.
+The release line itself is trusted only if its key's SHA256 fingerprint equals the pin kept outside every
+checkout (~/.config/custodes/release.fpr, module release_pin; decision of 2026-12-18): a release run without a
+matching pin is refused before any step, and no release receipt is written or accepted without one.
 
 Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
@@ -50,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import incidents, preflight, receipt, sign, timings, toolcert, treehash
+from . import incidents, preflight, receipt, release_pin, sign, timings, toolcert, treehash
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -1104,6 +1107,11 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
         if claimed != RELEASE_PRINCIPAL:
             raise ConfigError(f"{R_RELEASE_SIGNER}: the signing key {key.name} is principal {claimed!r}, "
                               f"not {RELEASE_PRINCIPAL} ({sign.ALLOWED_REL.as_posix()})")
+    if cfg.release:
+        # the release line of allowed_signers is trusted only through the pin outside the checkout
+        pin = release_pin.problem(root)
+        if pin is not None:
+            raise ConfigError(f"{pin[0]}: {pin[1]}")
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
@@ -1280,7 +1288,9 @@ def release_receipt_problem(path: Path, root: Path) -> str | None:
     """Why the receipt at `path` is not a release receipt signed by the release key, or None if it is. Checked in
     order: keys/allowed_signers names the release principal exactly once, allowed the receipt namespace; the
     signature verifies (custodes.receipt/1); the principal it verifies as is the release principal; the receipt's
-    own `signer` field names that same principal. Every refusal starts with R_RELEASE_SIGNER."""
+    own `signer` field names that same principal. Every refusal starts with R_RELEASE_SIGNER, except that the
+    release line's key must first equal the fingerprint pinned outside the checkout (release_pin.problem): such a
+    refusal starts with the pin's own named reason (release_pin.REASONS)."""
     ns = sign.NAMESPACES["receipt"]
     if not sign.enabled(root):
         return f"{R_RELEASE_SIGNER}: no {sign.ALLOWED_REL.as_posix()} to verify against"
@@ -1290,6 +1300,9 @@ def release_receipt_problem(path: Path, root: Path) -> str | None:
                 "lines; exactly one is required")
     if ns not in entries[0][1]:
         return f"{R_RELEASE_SIGNER}: {RELEASE_PRINCIPAL} is not allowed the namespace {ns}"
+    pin = release_pin.problem(root)
+    if pin is not None:
+        return f"{pin[0]}: {pin[1]}"
     v = sign.verify(path, root, "receipt")
     if not v.ok:
         return f"{R_RELEASE_SIGNER}: {v.reason}"

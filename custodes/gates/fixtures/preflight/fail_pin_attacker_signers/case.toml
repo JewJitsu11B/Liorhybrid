@@ -1,0 +1,3 @@
+[case]
+check = "release-pin"
+signers = "attacker"

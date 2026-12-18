@@ -21,6 +21,10 @@ General, every run:
               declared budget within its pool (a job that must queue is noted, never started short)
   timeouts    every step of the run has a declared time limit (A3)
   flags       no --fresh-closure or --fresh anywhere in the run's commands; a release run is cold
+  release pin a release run only: the key keys/allowed_signers names for release@author has the SHA256
+              fingerprint pinned outside every checkout (~/.config/custodes/release.fpr, or
+              $CUSTODES_RELEASE_FPR for tests); the pin exists, is one well-formed line, is writable only by
+              its owner and lies outside the checkout (module release_pin)
 G3 specifically:
   build       `lake build --no-build` of the target's libraries succeeds (no stale .olean)
   export      the export folder is writable with room; the exporter's format version starts with 3
@@ -57,7 +61,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, cast
 
-from . import membudget, receipt, sign, timings, treehash
+from . import membudget, receipt, release_pin, sign, timings, treehash
 
 # ------------------------------------------------------------------------------------- named reasons
 R_TOOLCHAIN = "preflight: toolchain mismatch"
@@ -79,6 +83,11 @@ R_MEMORY = "preflight: memory budget cannot be granted"
 R_TIMEOUT = "preflight: no declared timeout"
 R_FLAG = "preflight: forbidden flag"
 R_NOT_COLD = "preflight: release run not cold"
+R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
+R_PIN_MALFORMED = "preflight: " + release_pin.R_MALFORMED
+R_PIN_WRITABLE = "preflight: " + release_pin.R_WRITABLE
+R_PIN_INSIDE = "preflight: " + release_pin.R_INSIDE
+R_PIN_DIFFERS = "preflight: " + release_pin.R_DIFFERS
 G_STALE = "preflight G3: stale build"
 G_EXPORT_DIR = "preflight G3: export directory not writable"
 G_FORMAT = "preflight G3: export format"
@@ -361,6 +370,26 @@ def check_keys(c: Check, root: Path, key: Path, kinds: Sequence[str], release: b
     if c.ok:
         c.note(f"key {key.name} (principal {principal}) signs and verifies under "
                + ", ".join(sign.NAMESPACES[k] for k in kinds))
+
+
+def check_release_pin(c: Check, root: Path, env: Mapping[str, str]) -> None:
+    """A release run: the release line of keys/allowed_signers is trusted only if its key's fingerprint equals
+    the pin outside the checkout (release_pin.problem, the same function the runner calls)."""
+    pin = release_pin.problem(root, env)
+    if pin is None:
+        c.note(f"release key matches the pinned fingerprint ({release_pin.pin_path(env)})")
+        return
+    why, detail = pin
+    if why == release_pin.R_MISSING:
+        c.fail(R_PIN_MISSING, detail)
+    elif why == release_pin.R_MALFORMED:
+        c.fail(R_PIN_MALFORMED, detail)
+    elif why == release_pin.R_WRITABLE:
+        c.fail(R_PIN_WRITABLE, detail)
+    elif why == release_pin.R_INSIDE:
+        c.fail(R_PIN_INSIDE, detail)
+    else:
+        c.fail(R_PIN_DIFFERS, detail)
 
 
 # -------------------------------------------------------------------------------------- general: tree
@@ -761,6 +790,8 @@ def general_checks(p: RunPlan) -> list[Check]:
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
             timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env))]
+    if p.release:
+        out.append(timed("release pin", lambda c: check_release_pin(c, p.root, env)))
     return out
 
 

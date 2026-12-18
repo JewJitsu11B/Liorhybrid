@@ -101,3 +101,11 @@ def _private_incident_log(tmp_path_factory: pytest.TempPathFactory, monkeypatch:
     """Every test records incidents (A5) in its own log, never in ~/.cache/custodes/incidents: the runner and
     tools/timed.sh capture process errors automatically, and tests provoke them on purpose."""
     monkeypatch.setenv("CUSTODES_INCIDENTS", str(tmp_path_factory.mktemp("incidents") / "incidents.jsonl"))
+
+
+@pytest.fixture(autouse=True)
+def _private_release_pin(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test ever reads ~/.config/custodes/release.fpr, the real release fingerprint pin: every test points
+    CUSTODES_RELEASE_FPR at a path that does not exist (a release run then refuses, pin missing). A test that needs
+    a pin writes one for a throwaway key and sets CUSTODES_RELEASE_FPR itself."""
+    monkeypatch.setenv("CUSTODES_RELEASE_FPR", str(tmp_path_factory.mktemp("release_pin") / "absent.fpr"))

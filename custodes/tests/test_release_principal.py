@@ -46,6 +46,16 @@ def keys(tmp: Path) -> dict[str, Path]:
     return out
 
 
+def pin(tmp: Path, key: Path) -> Path:
+    """The release fingerprint pin for `key` (ssh-keygen -lf), in a private folder outside the checkout."""
+    d = tmp / "pins"
+    d.mkdir(mode=0o700, exist_ok=True)
+    fpr = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,
+                         text=True, check=True).stdout.split()[1]
+    (d / "release.fpr").write_text(fpr + "\n", encoding="utf-8")
+    return d / "release.fpr"
+
+
 def signers(root: Path, k: dict[str, Path], extra: str = "") -> None:
     pub = {n: " ".join(p.with_name(p.name + ".pub").read_text().split()[:2]) for n, p in k.items()}
     (root / "keys").mkdir(exist_ok=True)
@@ -69,6 +79,18 @@ def planted_cases(tmp: Path) -> dict[str, str | None]:
     root = tmp / "co"
     root.mkdir()
     signers(root, k)
+    saved = os.environ.get("CUSTODES_RELEASE_FPR")
+    os.environ["CUSTODES_RELEASE_FPR"] = str(pin(tmp, k["release"]))   # the A4 cases, with the release key pinned
+    try:
+        return _planted(tmp, k, root)
+    finally:
+        if saved is None:
+            os.environ.pop("CUSTODES_RELEASE_FPR", None)
+        else:
+            os.environ["CUSTODES_RELEASE_FPR"] = saved
+
+
+def _planted(tmp: Path, k: dict[str, Path], root: Path) -> dict[str, str | None]:
     out: dict[str, str | None] = {}
     chk = runner.release_receipt_problem
     out["signed_by_battery"] = chk(receipt_file(tmp, "b", "battery@test", k["battery"]), root)
@@ -127,6 +149,7 @@ def checkout(tmp: Path, k: dict[str, Path]) -> Path:
     (root / "steps.toml").write_text(HEAD + body, encoding="utf-8")
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     signers(root, k)
+    os.environ["CUSTODES_RELEASE_FPR"] = str(pin(tmp, k["release"]))   # undone by conftest's monkeypatch
     return root
 
 

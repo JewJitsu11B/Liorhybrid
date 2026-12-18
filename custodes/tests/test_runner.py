@@ -49,6 +49,13 @@ def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch, principal: str = "bat
     (root / "keys" / "allowed_signers").write_text(
         f'{principal} namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
     mp.setenv("CUSTODES_SIGNING_KEY", str(key))
+    if principal == "release@author":   # a release run also needs the key's fingerprint pinned outside root
+        pins = tmp / "pins"
+        pins.mkdir(mode=0o700, exist_ok=True)
+        fpr = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,
+                             text=True, check=True).stdout.split()[1]
+        (pins / "release.fpr").write_text(fpr + "\n", encoding="utf-8")
+        mp.setenv("CUSTODES_RELEASE_FPR", str(pins / "release.fpr"))
     return key
 
 

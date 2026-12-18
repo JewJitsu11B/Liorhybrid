@@ -285,6 +285,9 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "G_EXPORT_DIR": "fail_g3_export_unwritable", "G_FORMAT": "fail_g3_export_format",
     "G_UNIT_MEMORY": "fail_g3_unit_memory", "G_KERNEL": "fail_g3_threads", "G_COVERAGE": "fail_g3_orphan_olean",
     "G_MODE": "fail_g3_mode_fresh_closure", "G_ESTIMATE": "fail_g3_estimate",
+    "R_PIN_MISSING": "fail_pin_missing", "R_PIN_MALFORMED": "fail_pin_malformed",
+    "R_PIN_WRITABLE": "fail_pin_writable", "R_PIN_INSIDE": "fail_pin_inside_checkout",
+    "R_PIN_DIFFERS": "fail_pin_attacker_signers",
 }
 
 
