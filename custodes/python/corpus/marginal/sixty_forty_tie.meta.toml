@@ -1,0 +1,9 @@
+# provenance for sixty_forty_tie.json (not part of the hashed certificate)
+spec_id = "Q.marg_verdict"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "two binary events; tables P(A) and P(B); target P(A and B) unless stated"
+claim = "tau = 0 equals the lower bound L = 0: abstain (equality abstains)"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only; equality at the threshold abstains"
+expected = "ACCEPT"
+expected_verdict = "abstain"

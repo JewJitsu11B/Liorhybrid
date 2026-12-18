@@ -1368,3 +1368,6 @@ coop_specs.register(SPECS, PRODUCERS)
 # ---------- F4 moderation (lean/Custodes/Inference/Moderation.lean) ----------
 # specs_moderation adds Q.mod_conditional and Q.mod_contrast to SPECS and PRODUCERS on import.
 from . import specs_moderation as specs_moderation  # noqa: E402  (re-exported: imported for its effect)
+# ---------- Marginal problems (lean/Custodes/Inference/MarginalBounds.lean, v0.1.8.1 step 11) ----------
+# specs_marginal adds the five Q.marg_* specs to SPECS and PRODUCERS on import.
+from . import specs_marginal as specs_marginal  # noqa: E402  (re-exported: imported for its effect)

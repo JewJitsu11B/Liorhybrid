@@ -1,0 +1,9 @@
+# provenance for xor_threeway_point.json (not part of the hashed certificate)
+spec_id = "Q.marg_verdict"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "three binary variables, each fair, every pair independent (pairwise tables only), plus the three-way table (independence)"
+claim = "control: with the three-way table the range collapses to the point 1/8 > 1/10: accept"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only; adding a table can only narrow the range"
+expected = "ACCEPT"
+expected_verdict = "accept"

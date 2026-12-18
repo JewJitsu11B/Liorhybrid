@@ -1,0 +1,9 @@
+# provenance for sixty_forty_reject.json (not part of the hashed certificate)
+spec_id = "Q.marg_verdict"
+source = "constructed; two-way bounds max(0, a + b - 1) <= P(A and B) <= min(a, b) after M. Frechet, Sur les tableaux de correlation dont les marges sont donnees, Ann. Univ. Lyon, 3e serie, sect. A, 14 (1951) 53-77, and W. Hoeffding (1940)"
+citation_status = "unvalidated"
+assumptions = "two binary events; tables P(A) and P(B); target P(A and B) unless stated"
+claim = "against tau = 1/2, every joint law has P(A and B) <= 2/5 < 1/2: reject"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only"
+expected = "ACCEPT"
+expected_verdict = "reject"
