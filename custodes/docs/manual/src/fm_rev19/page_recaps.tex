@@ -1,5 +1,5 @@
 % Page recaps: one plain-English sentence per page, shown in the footer of that page.
-% Keyed by the printed page number; rewritten after the layout of the second draft was final (53 pages, 18 December 2026).
+% Keyed by the printed page number; rewritten after the layout of the second draft was final (54 pages, 18 December 2026).
 % A page without one prints "MISSING PAGE RECAP" in red, so a missing recap cannot pass unnoticed.
 % If the layout changes, rewrite the recaps from the new page breaks.
 \pagerecap{1}{What this manual is, who wrote it, and what a reader should know before trusting it.}
@@ -14,8 +14,8 @@
 \pagerecap{10}{The three linear-programming answers and their witnesses, and the start of the first benchmark of four papers.}
 \pagerecap{11}{How the benchmark review ran, what it found, and which gap in the tool it exposed.}
 \pagerecap{12}{The benchmark counts, the start of the plan through v0.2, and the bar every family of certificates must clear.}
-\pagerecap{13}{The release roadmap: what is released, what is in progress (v0.1.8.2, its paused battery, the G3 ledger) and what is planned.}
-\pagerecap{14}{The order of work and the verified work, release by release, starting with strategic games.}
+\pagerecap{13}{The order of work and the verified work, release by release: optimization, strategic games, the supply chain and the first hardening.}
+\pagerecap{14}{The release roadmap: what is released, what is in progress (v0.1.8.2, its paused battery, the G3 ledger) and what is planned, then the v0.1.8 decisions.}
 \pagerecap{15}{The v0.1.6 release checks and the v0.1.8 hardening decisions.}
 \pagerecap{16}{The v0.1.8 hardening steps that made the release chain itself checkable.}
 \pagerecap{17}{The last hardening steps, the timing ledger, and the v0.1.8.1 release with its refused signed battery.}
@@ -24,34 +24,35 @@
 \pagerecap{20}{The families v0.1.8.1 shipped, and the start of the work in progress.}
 \pagerecap{21}{v0.1.8.2 merged but not released, and why gate G3 is slow: it re-checks imported mathematics cold, which a hash-keyed ledger is being designed to stop.}
 \pagerecap{22}{Where G3's time goes against the ledger design, and the addressing plan that gives each Library entry a name that says what it is.}
-\pagerecap{23}{The addressing plan in one picture, and future work: building results on checked results, and the semiotics corpora.}
-\pagerecap{24}{Future work: the semiotics step zero, imaging fidelity and the certificate library.}
-\pagerecap{25}{Future work: known-answer testing, GPUs only as producers, the public alpha, paper standards, and the start of a planned rediscovery benchmark.}
-\pagerecap{26}{A planned test of whether the system rediscovers known corrections, what comes after v0.2, and the start of the paper-standards plan.}
-\pagerecap{27}{Two classic games drawn as best responses, and the plan that splits judging a paper among a regulator, a reviewer and an auditor.}
-\pagerecap{28}{The auditor's sign-off and the Lean decision rules, then the first evaluation of a paper the system wrote: acceptable after revisions.}
-\pagerecap{29}{How the system's paper scored against two baselines, what the evaluation found about the pipeline, how the paper was revised, and the rule for machine revision.}
-\pagerecap{30}{Who decides what in the paper-standards plan, the next steps, and the first questions a careful reader will ask.}
-\pagerecap{31}{More reader questions, such as whether an AI can game the checks and who checks the checker, and the start of the glossary.}
-\pagerecap{32}{The glossary, and the technical report's question and short answer.}
-\pagerecap{33}{How a correct proof can still miss the point, the gates that close that gap, and how the obstruction is made computable.}
-\pagerecap{34}{How a gluing problem becomes a finite computation the kernel checks, and whether a finer cover changes the answer.}
-\pagerecap{35}{Where finite answers stop, the sphere and torus as worked examples, and projective planes checked exactly.}
-\pagerecap{36}{The number systems behind projective planes, the same gluing question for probabilities, and the start of the gauge examples.}
-\pagerecap{37}{Gauge bundles told apart by checked invariants, and certified inference as Kan extensions.}
-\pagerecap{38}{The proved properties of the bounds, and the start of a proposal, not yet approved, for limiting judgment by the evidence.}
-\pagerecap{39}{The mediation example, and a proposal, not yet approved, for limiting judgment by the evidence.}
-\pagerecap{40}{How evidence bounds a ruling and a decision narrows it, then certificates for linear programs.}
-\pagerecap{41}{The first linear-programming checks, and the rule that turns gate verdicts into release or refuse.}
-\pagerecap{42}{What each family of certificates certifies, and the start of what is still trusted.}
-\pagerecap{43}{What is still trusted, and how each trusted item could be removed.}
-\pagerecap{44}{The last trusted items, including reuse under the planned G3 ledger, and testing each domain against known answers.}
-\pagerecap{45}{The known-answer sources for each domain.}
-\pagerecap{46}{Known-answer testing next steps, and the checks behind this draft: the signed release battery that refused the release and the v0.1.8.2 battery paused at G3.}
-\pagerecap{47}{Checks behind rev.~18: the papers' self-test as a baseline and the v0.1.8.1 tooling.}
-\pagerecap{48}{Checks behind rev.~17, starting with the v0.1.8 hardening steps.}
-\pagerecap{49}{More checks from the v0.1.8 hardening steps and the signed reuse of G3 verdicts.}
-\pagerecap{50}{The paused Library builder, and checks behind revisions 15 and 16 with the v0.1.6 release batteries.}
-\pagerecap{51}{Checks behind earlier revisions, back to rev.~12, and the start of the self-test of this report.}
-\pagerecap{52}{The self-test that certified rev.~12, and the open-source tools all of this rests on.}
-\pagerecap{53}{The tool versions and the works cited.}
+\pagerecap{23}{The addressing plan in one picture, and five mathematical structures, each with a job, a use now and a prepared use.}
+\pagerecap{24}{The structures table, continued, and future work: building results on checked results, with the rules that keep them honest.}
+\pagerecap{25}{Future work: the rules of composition, the semiotics corpora, and imaging fidelity as a budget of errors.}
+\pagerecap{26}{Future work: pipelines as paths that must close, GPUs only as producers, the certificate library, the public alpha, and the start of a planned rediscovery benchmark.}
+\pagerecap{27}{The paper review of the public alpha, the local workbench, what comes after v0.2, and the start of the paper-standards plan.}
+\pagerecap{28}{Two classic games drawn as best responses, an aspiration about games among assumptions, and the plan that splits judging a paper among a regulator, a reviewer and an auditor.}
+\pagerecap{29}{The locked ruling, the auditor's sign-off, and how a paper is scored: the first evaluation of a paper the system wrote.}
+\pagerecap{30}{How the raters and the compression test work, the evaluation's verdict and findings, how the paper was revised, and the rule for machine revision.}
+\pagerecap{31}{How the system's paper scored against two baselines, the next steps, and the first questions a careful reader will ask.}
+\pagerecap{32}{Who decides what in the paper-standards plan, more reader questions, and the start of the glossary.}
+\pagerecap{33}{The glossary, and the technical report's question and short answer.}
+\pagerecap{34}{How a correct proof can still miss the point, the gates that close that gap, and how the obstruction is made computable.}
+\pagerecap{35}{How a gluing problem becomes a finite computation the kernel checks, and whether a finer cover changes the answer.}
+\pagerecap{36}{Where finite answers stop, the sphere and torus as worked examples, and projective planes checked exactly.}
+\pagerecap{37}{The number systems behind projective planes, the same gluing question for probabilities, and the start of the gauge examples.}
+\pagerecap{38}{Gauge bundles told apart by checked invariants, and certified inference as Kan extensions.}
+\pagerecap{39}{The proved properties of the bounds, and the start of a proposal, not yet approved, for limiting judgment by the evidence.}
+\pagerecap{40}{The mediation example, and a proposal, not yet approved, for limiting judgment by the evidence.}
+\pagerecap{41}{How evidence bounds a ruling and a decision narrows it, then certificates for linear programs.}
+\pagerecap{42}{The first linear-programming checks, and the rule that turns gate verdicts into release or refuse.}
+\pagerecap{43}{What each family of certificates certifies, and the start of what is still trusted.}
+\pagerecap{44}{What is still trusted, and how each trusted item could be removed.}
+\pagerecap{45}{The last trusted items, including reuse under the planned G3 ledger, and testing each domain against known answers.}
+\pagerecap{46}{The known-answer sources for each domain.}
+\pagerecap{47}{Known-answer testing next steps, and the checks behind this draft: the signed release battery that refused the release and the v0.1.8.2 battery paused at G3.}
+\pagerecap{48}{Checks behind rev.~18: the papers' self-test as a baseline and the v0.1.8.1 tooling.}
+\pagerecap{49}{Checks behind rev.~17, starting with the v0.1.8 hardening steps.}
+\pagerecap{50}{More checks from the v0.1.8 hardening steps and the signed reuse of G3 verdicts.}
+\pagerecap{51}{The paused Library builder, and checks behind revisions 15 and 16 with the v0.1.6 release batteries.}
+\pagerecap{52}{Checks behind earlier revisions, back to rev.~12, and the start of the self-test of this report.}
+\pagerecap{53}{The self-test that certified rev.~12, and the open-source tools all of this rests on.}
+\pagerecap{54}{The tool versions and the works cited.}
