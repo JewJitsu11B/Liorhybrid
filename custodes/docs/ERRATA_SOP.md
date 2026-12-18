@@ -51,6 +51,15 @@ release is corrected under this procedure, which a CI check enforces. The proced
 5. **Carry forward.** Apply the same corrections to the current draft, and say so in the manifest's `note`.
 6. **Index.** Mark the edition "with errata (date)" in `docs/manual/README.md`.
 
+## Pre-errata copies
+
+The first time an edition receives errata, its outputs as released (the PDF, the Markdown, their figures) are
+kept, byte for byte, with `python tools/errata.py deprecate-original --paper <id>`. The tool reads them from git
+at the edition's release commit (registry field `outputs` names them) and writes them to
+`docs/manual/deprecated/<id>-pre-errata/`. The registry entry gains `pre_errata`, `pre_errata_deprecated` and
+`pre_errata_files`, and `deprecated/README.md` lists the copy. The check refuses an errata edition with no
+pre-errata copy, a missing copy, and a copy that differs from the released bytes.
+
 ## What the check refuses
 
 Any tracked file in a released edition's source folder that differs from (released source + manifest),
