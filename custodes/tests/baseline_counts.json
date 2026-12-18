@@ -83,11 +83,11 @@
   },
   "check_kan_bounds.py": {
    "returncode": 0,
-   "summary": "PASS=255831 FAIL=0",
-   "stdout_sha256": "49d6097e4418c2bbf256c1d50933acf655476bf94a8ae82675312c432f2791ae",
+   "summary": "PASS=344205 FAIL=0",
+   "stdout_sha256": "7654c3ac78a3f4cde6ce7382c348a858229bf686f0236b7d7ce4954e746fb8c1",
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 212,
-   "wall_s": 0.92
+   "wall_s": 1.62
   },
   "check_lp.py": {
    "returncode": 0,
@@ -201,5 +201,6 @@
    "stdout_bytes": 15,
    "wall_s": 3.15
   }
- }
+ },
+ "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical."
 }

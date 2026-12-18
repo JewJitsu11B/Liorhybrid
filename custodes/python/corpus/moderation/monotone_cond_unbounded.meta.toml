@@ -1,0 +1,9 @@
+# provenance for monotone_cond_unbounded.json (not part of the hashed certificate)
+spec_id = "Q.mod_conditional"
+source = "constructed; bounds without point identification after C. F. Manski, Nonparametric bounds on treatment effects, Am. Econ. Rev. 80(2) (1990) 319-323"
+citation_status = "unvalidated"
+assumptions = "response nondecreasing in the dose (d(u, v) = 0 if u >= v, else infinity); strata independent"
+claim = "at dose 4 the response exceeds 4 (band [5, infinity): no upper bound, still a verdict)"
+scope = "one stratum; bounds the response at the stated dose under the stated data only"
+expected = "ACCEPT"
+expected_verdict = "accept"
