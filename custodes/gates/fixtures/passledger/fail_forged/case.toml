@@ -1,0 +1,3 @@
+# A PASS entry signed by a key not in keys/allowed_signers.
+[case]
+scenario = "forged"

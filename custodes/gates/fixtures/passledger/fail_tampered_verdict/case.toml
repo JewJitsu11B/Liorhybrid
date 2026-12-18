@@ -1,0 +1,3 @@
+# A signed FAIL entry edited to PASS after signing.
+[case]
+scenario = "tampered_verdict"

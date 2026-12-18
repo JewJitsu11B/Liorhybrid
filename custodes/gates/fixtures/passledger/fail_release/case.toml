@@ -1,0 +1,3 @@
+# A release run asks the ledger for a verdict (A30): refused outright.
+[case]
+scenario = "release"
