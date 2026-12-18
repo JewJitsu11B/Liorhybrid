@@ -1,0 +1,10 @@
+# provenance for farkas_two_rows_iis.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "constructed (python/corpus/lp/farkas_two_rows.json)"
+citation_status = "constructed"
+assumptions = "x >= 0 is a fixed background, never removed"
+claim = "x0 - x1 <= -2 and -x0 + x1 <= 1 are an IIS: together infeasible, each alone feasible"
+scope = "this set of rows is infeasible with x >= 0 and every row of it is needed; the certificate does not state that it is the only IIS of the system, nor the smallest"
+expected = "ACCEPT"
+expected_value = "[0, 1]"
+all_iis = "[[0, 1]]"
