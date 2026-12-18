@@ -1,0 +1,3 @@
+[case]
+check = "release-pin"
+pin_mode = "646"

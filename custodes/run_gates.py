@@ -66,17 +66,18 @@ def with_delegates(ts: list[str]) -> list[str]:
 def receipt_rows(report_dir: Path) -> list[tuple[str, int, float, str]]:
     """The run receipt of a runner report directory, verified before any of its verdicts is shown (v0.1.8
     step 4). No row when signing is not enabled for the checkout; a signed checkout whose report directory has
-    no receipt, or a receipt that does not hold, is a REJECT row."""
+    no receipt, or a receipt that does not hold, is a REJECT row. A release receipt must also be signed by the
+    release key pinned outside the checkout (runner.accept_receipt: A4 and the release pin)."""
     sys.path.insert(0, str(HERE / "python"))
-    from custodes_cert import receipt, sign
+    from custodes_cert import runner, sign
     if not sign.enabled(HERE) or not report_dir.is_dir():
         return []
-    rp, jp = report_dir / "receipt.json", report_dir / "report.json"
+    rp = report_dir / "receipt.json"
     t = time.time()
     if not rp.is_file():
         probs = [f"signature missing: no receipt.json in {report_dir.name}"]
     else:
-        probs = receipt.problems(rp, HERE, report_json=jp if jp.is_file() else None)
+        probs = runner.accept_receipt(report_dir, HERE)
     for p in probs:
         print(f"FAIL  receipt: {p}")
     return [(f"receipt of {report_dir.name}", 1 if probs else 0, time.time() - t, "REJECT" if probs else "PASS")]

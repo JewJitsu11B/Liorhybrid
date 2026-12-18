@@ -17,7 +17,7 @@ use num_traits::{One, Zero};
 use serde_json::{Map, Value};
 
 /// The known spec ids, with their field. Keep in step with `SPECS` in `custodes_cert/specs.py`.
-pub const SPECS: [(&str, &str); 44] = [
+pub const SPECS: [(&str, &str); 46] = [
     ("Q.unique_solve", "Q"),
     ("Q.inverse", "Q"),
     ("Q.det", "Q"),
@@ -67,6 +67,9 @@ pub const SPECS: [(&str, &str); 44] = [
     ("Q.marg_verdict", "Q"),
     ("Q.marg_nonidentified", "Q"),
     ("Q.marg_no_joint", "Q"),
+    // F3b Boolean certificates, field B (v0.1.8.1 step 14; custodes_cert/specs_sat.py)
+    ("B.sat_unsat", "B"),
+    ("B.arrow_base", "B"),
 ];
 
 /// Limits on a game certificate, as in `custodes_cert/specs.py` (the kernel sums over every profile).
@@ -575,6 +578,89 @@ fn marg_common(data: &Map<String, Value>) -> Result<(usize, usize), SchemaError>
 }
 
 /// Check `data` against the spec `spec_id` (which must be known and belong to `field`).
+// ---------------------------------------------------------------- F3b Boolean certificates (field B)
+// Shape only, as `custodes_cert/specs_sat.py` decodes: literals nonzero, every variable in 1..=nvars, step ids
+// strictly increasing and above the input clause count (above 0 for B.arrow_base, whose CNF Lean generates), every
+// hint a positive id below its own step, and the size limits. Whether a step is a RUP consequence, whether a hint
+// names a clause that exists and whether the empty clause is derived is the kernel's (`Rup.check`); this CLI does
+// not check RUP.
+const SAT_MAX_VARS: u64 = 1 << 20;
+const SAT_MAX_CLAUSES: usize = 1_000_000;
+const SAT_MAX_STEPS: usize = 1_000_000;
+const SAT_MAX_LITS: usize = 20_000_000;
+const SAT_MAX_HINTS: usize = 50_000_000;
+const SAT_MAX_STEP_ID: u64 = (1 << 63) - 1;
+const ARROW_MAX_VOTERS: u64 = 3;
+const ARROW_MAX_ALTS: u64 = 3;
+
+/// One clause: a list of nonzero integers whose variables lie in 1..=nvars. Adds its length to `lits`.
+fn sat_clause(v: &Value, nvars: u64, what: &str, lits: &mut usize) -> Result<(), SchemaError> {
+    let Some(l) = v.as_array() else { return err(format!("{what} must be a list of literals")) };
+    *lits += l.len();
+    if *lits > SAT_MAX_LITS {
+        return err(format!("more than {SAT_MAX_LITS} literals in all"));
+    }
+    for x in l {
+        let Some(x) = x.as_i64() else { return err(format!("{what}: literal {x} is not an integer")) };
+        if x == 0 {
+            return err(format!("{what}: literal 0 (0 ends a DIMACS clause; it is never a literal)"));
+        }
+        if x.unsigned_abs() > nvars {
+            return err(format!("{what}: variable {} outside 1..{nvars}", x.unsigned_abs()));
+        }
+    }
+    Ok(())
+}
+
+/// The steps `[[id, [literals], [hints]], ...]`: 1 to SAT_MAX_STEPS of them, ids strictly increasing from above
+/// `floor`, hints positive and below their own step.
+fn sat_lrat(data: &Map<String, Value>, nvars: u64, floor: u64, lits: &mut usize) -> Result<(), SchemaError> {
+    let Some(steps) = data["lrat"].as_array().filter(|s| (1..=SAT_MAX_STEPS).contains(&s.len())) else {
+        return err(format!("lrat must be a list of 1 to {SAT_MAX_STEPS} steps"));
+    };
+    let mut prev = floor;
+    let mut hints = 0usize;
+    for (k, s) in steps.iter().enumerate() {
+        let Some(s) = s.as_array().filter(|s| s.len() == 3) else {
+            return err(format!("lrat[{k}] must be [id, [literals], [hints]]"));
+        };
+        let id = match s[0].as_u64() {
+            Some(id) if id > prev && id <= SAT_MAX_STEP_ID => id,
+            _ => {
+                let why = if k == 0 {
+                    "the input clause count"
+                } else {
+                    "the previous step id: ids strictly increase, none is reused"
+                };
+                return err(format!("lrat[{k}]: step id {} must be an integer above {prev} ({why})", s[0]));
+            }
+        };
+        sat_clause(&s[1], nvars, &format!("lrat[{k}] clause"), lits)?;
+        let Some(hs) = s[2].as_array() else { return err(format!("lrat[{k}]: hints must be a list")) };
+        hints += hs.len();
+        if hints > SAT_MAX_HINTS {
+            return err(format!("more than {SAT_MAX_HINTS} hints in all"));
+        }
+        for h in hs {
+            match h.as_u64() {
+                Some(h) if h > 0 && h < id => {}
+                Some(h) if h >= id => {
+                    return err(format!("lrat[{k}]: hint {h} does not refer to an earlier id than the step's own {id}"))
+                }
+                _ => return err(format!("lrat[{k}]: hint {h} must be a positive clause id (RUP only, no RAT)")),
+            }
+        }
+        prev = id;
+    }
+    Ok(())
+}
+
+/// The variables of `Arrow.arrowCNF voters alts`: one per profile and unordered pair, (alts!)^voters * C(alts, 2).
+fn arrow_nvars(voters: u64, alts: u64) -> u64 {
+    let fact: u64 = (1..=alts).product();
+    fact.pow(voters as u32) * (alts * alts.saturating_sub(1) / 2)
+}
+
 pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Result<(), SchemaError> {
     let Some(&(_, want)) = SPECS.iter().find(|(s, _)| *s == spec_id) else {
         return err(format!("unknown spec_id {spec_id:?}"));
@@ -891,6 +977,28 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
             keys(data, &["vars", "scopes", "tables", "y"], &[])?;
             let (k, _) = marg_common(data)?;
             vec_of(data, "y", dec_q, k)?;
+        }
+        "B.sat_unsat" => {
+            keys(data, &["nvars", "cnf", "lrat"], &[])?;
+            let nvars = int_in(&data["nvars"], "nvars", 1, SAT_MAX_VARS)?;
+            let Some(cnf) = data["cnf"].as_array().filter(|c| (1..=SAT_MAX_CLAUSES).contains(&c.len())) else {
+                return err(format!("cnf must be a list of 1 to {SAT_MAX_CLAUSES} clauses"));
+            };
+            let mut lits = 0usize;
+            for (k, c) in cnf.iter().enumerate() {
+                sat_clause(c, nvars, &format!("cnf[{k}]"), &mut lits)?;
+            }
+            sat_lrat(data, nvars, cnf.len() as u64, &mut lits)?;
+        }
+        "B.arrow_base" => {
+            keys(data, &["voters", "alts", "iia_mode", "lrat"], &[])?;
+            let voters = int_in(&data["voters"], "voters", 1, ARROW_MAX_VOTERS)?;
+            let alts = int_in(&data["alts"], "alts", 1, ARROW_MAX_ALTS)?;
+            if data["iia_mode"].as_str() != Some("all") {
+                return err(format!("iia_mode must be one of [\"all\"] (decision 1), got {}", data["iia_mode"]));
+            }
+            let mut lits = 0usize;
+            sat_lrat(data, arrow_nvars(voters, alts).max(1), 0, &mut lits)?;
         }
         _ => unreachable!(),
     }

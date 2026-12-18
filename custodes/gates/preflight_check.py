@@ -8,7 +8,7 @@ tiny Lake project, an orphan .olean, a timing ledger whose recorded peak exceeds
 it for its named reason; a pass case must pass. Cases named real_* run the check on this checkout itself.
 
     [case]
-    check = "toolchain"    # toolchain | binaries | keys | tree | disk | memory | timeouts | flags |
+    check = "toolchain"    # toolchain | binaries | keys | tree | disk | memory | timeouts | flags | release-pin |
                            # g3-build | g3-export | g3-memory | g3-coverage | g3-mode | g3-estimate
     real = true            # run on this checkout (toolchain, binaries, g3-*), nothing planted
     ...                    # the planted inputs of that check (see the functions below)
@@ -117,6 +117,41 @@ def c_keys(c: pf.Check, k: Table, td: Path) -> None:
         key.write_text("not a key\n", encoding="utf-8")
         key.chmod(0o600)
     pf.check_keys(c, root, key, kinds, bool(k.get("release", False)))
+
+
+def c_release_pin(c: pf.Check, k: Table, td: Path) -> None:
+    """A checkout whose allowed_signers names a throwaway release key, and a pin file in the case folder (never
+    ~/.config/custodes/release.fpr: the pin path is passed through CUSTODES_RELEASE_FPR in the check's env).
+        pin = "release" | "other" | "none" | "garbage" | "two" | "lf_line"   what the pin file holds
+        signers = "release" | "attacker"   the key on the release@author line (attacker: the pinned key swapped)
+        pin_mode = "664"                   the pin file's mode (default 644)
+        pin_inside = true                  the pin file lies inside the checkout"""
+    root = td / "co"
+    (root / "keys").mkdir(parents=True)
+    pins = td / "pins"
+    pins.mkdir(mode=0o700)
+    rel, rel_pub = keygen(td, "throwaway_release")
+    oth, oth_pub = keygen(td, "throwaway_other")
+    ns = ",".join(sign.NAMESPACES[x] for x in ("toolcert", "runreport", "receipt"))
+    line_pub = oth_pub if k.get("signers") == "attacker" else rel_pub
+    (root / "keys" / "allowed_signers").write_text(f'release@author namespaces="{ns}" {line_pub}\n', encoding="utf-8")
+
+    def lf(key: Path) -> str:
+        r = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,
+                           text=True, check=True, stdin=subprocess.DEVNULL)
+        return r.stdout.strip()
+
+    what = str(k.get("pin", "release"))
+    text = {"release": lf(rel).split()[1], "lf_line": lf(rel), "other": lf(oth).split()[1],
+            "garbage": "SHA256:not-a-fingerprint", "two": lf(rel).split()[1] + "\n" + lf(oth).split()[1],
+            "none": ""}[what]
+    pin = (root / "release.fpr") if k.get("pin_inside") else (pins / "release.fpr")
+    if what != "none":
+        pin.write_text(text + "\n", encoding="utf-8")
+        pin.chmod(int(str(k.get("pin_mode", "644")), 8))
+    env = pf.run_env()
+    env["CUSTODES_RELEASE_FPR"] = str(pin)
+    pf.check_release_pin(c, root, env)
 
 
 def c_tree(c: pf.Check, k: Table, td: Path) -> None:
@@ -270,7 +305,8 @@ def c_g3_real(c: pf.Check, k: Table, td: Path) -> None:
 
 
 CHECKS = {"toolchain": c_toolchain, "binaries": c_binaries, "keys": c_keys, "tree": c_tree, "disk": c_disk,
-          "memory": c_memory, "timeouts": c_timeouts, "flags": c_flags, "g3-build": c_g3_build,
+          "memory": c_memory, "timeouts": c_timeouts, "flags": c_flags, "release-pin": c_release_pin,
+          "g3-build": c_g3_build,
           "g3-export": c_g3_export, "g3-memory": c_g3_memory, "g3-coverage": c_g3_coverage, "g3-mode": c_g3_mode,
           "g3-estimate": c_g3_estimate, "g3-all": c_g3_real}
 

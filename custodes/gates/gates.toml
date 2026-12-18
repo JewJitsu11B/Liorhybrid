@@ -149,3 +149,38 @@ script = "timeout_check.py"
 fixtures = "fixtures/timeout"
 arg = "--case"
 case_file = "case.toml"
+
+# Family checkers (v0.1.8.1 step 18): a family's Lean checker, shipped or planted, on a planted fault only one
+# of its conditions refuses and on a genuine certificate. Planted: an IIS checker that skips the deletion points,
+# a marginal-bound checker that skips the attaining joint (a bound over an empty class), a core checker whose gap
+# is not strict, a Condorcet checker that takes a tie for a win; each must be seen letting its fault through,
+# and the shipped checker must refuse the same fault and accept the genuine certificate.
+[[gate]]
+id = "FAMCHECK"
+script = "famcheck_check.py"
+fixtures = "fixtures/famcheck"
+arg = "--case"
+case_file = "case.toml"
+
+# Family scope (v0.1.8.1 step 18, G8 declarations): g8_family_scope.toml against the spec registry and the Z3
+# scope. Planted: a registered kind with no scope text, a declared kind that is not registered, a Z3 family other
+# than the one that decides the kind, a declared Z3 family G8 does not allow, a family with no stated limit; the
+# shipped declarations must pass.
+[[gate]]
+id = "FAMSCOPE"
+script = "famscope_check.py"
+fixtures = "fixtures/famscope"
+arg = "--case"
+case_file = "case.toml"
+
+# The pass ledger (v0.1.8.1 step 18, speed item 1): a verdict is reused only from a signed PASS entry, not
+# record-only, for exactly the current inputs (tree hash, pinned binaries, toolchain, step code). Planted: a FAIL,
+# an ERROR and a TIMEOUT entry offered for reuse, a stale key (a proof edited after the PASS), a forged signature, a
+# signed FAIL edited to PASS, a record-only PASS; each must be routed to verification. A release run and G0 must be
+# refused outright. A legitimate PASS must be reused. Keys are made per case in a temporary folder.
+[[gate]]
+id = "PASSLEDGER"
+script = "passledger_check.py"
+fixtures = "fixtures/passledger"
+arg = "--case"
+case_file = "case.toml"

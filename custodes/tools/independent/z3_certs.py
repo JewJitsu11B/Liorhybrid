@@ -60,6 +60,8 @@ What it decides (the CLAIM, never the witness):
   is sharp iff a member attains it (sat) and none goes beyond it (unsat); the verdict from members on each
   side of tau, with both stated bounds decided the same way; non-identification from two members with
   different targets (sat); no joint from the class alone (unsat). The witnesses are never read.
+* Q.lp_iis (family lp, A, b, rows): the listed rows with x >= 0 are infeasible (unsat) and every one-row
+  deletion is feasible (sat). The Farkas vector and the deletion points are never read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -762,7 +764,7 @@ def decide_game_interval_abstain(data: object, ctx: Z3Context) -> tuple[bool, st
 # A response g on the points 0..n-1 is a vector of nonnegative reals; it is admissible when it agrees with the
 # observations and g(u) <= g(v) + d(v, u) for every finite distance. Z3 decides the VERDICT from the data
 # (existence of admissible responses on each side of tau, QF_LRA); the reported bounds L, U are never read
-# (a bound corruption is caught by the kernel and by check_kan_bounds.py, not here). Real-valued responses
+# (a bound corruption is caught by the kernel and by check_moderation.py, not here). Real-valued responses
 # suffice: an admissible [0, inf]-valued response capped at a large constant stays admissible.
 
 ModStratum = tuple[list[list[Fraction | None]], list[int], list[Fraction]]
@@ -1445,7 +1447,7 @@ def cert_item(path: Path, iid: str, kind: str, expect: str = "confirm", why: str
               "Q.vote_condorcet_winner": decide_vote_condorcet, "Q.vote_no_condorcet": decide_vote_no_condorcet,
               "Q.vote_plurality": _vote_rule_of("Q.vote_plurality"), "Q.vote_borda": _vote_rule_of("Q.vote_borda"),
               "Q.vote_copeland": _vote_rule_of("Q.vote_copeland"), "Q.vote_manipulable": decide_vote_manipulable,
-              "Q.vote_not_manipulable": decide_vote_not_manipulable, **MARG_DECIDERS}[spec]
+              "Q.vote_not_manipulable": decide_vote_not_manipulable, **MARG_DECIDERS, **IIS_DECIDERS}[spec]
         # decoded inside the worker; a malformed value raises Refused there and is reported as such
         fn_checked: Callable[[Z3Context], tuple[bool, str]] = functools.partial(fn, data)
         return Item(iid, fam, kind, fn_checked, expect, why)
@@ -1655,6 +1657,141 @@ def main() -> int:
         Path(args.result).write_text(json.dumps(res, indent=1) + "\n")
     print(f"PASS={npass} FAIL={nfail}")
     return 0 if nfail == 0 and not gil else 1
+
+
+# ---------------------------------------------------------------- minimal infeasibility (v0.1.8.1 step 18)
+# Q.lp_iis (family lp): the listed rows of A x <= b, with x >= 0 always kept, have no common point (unsat),
+# and deleting any one listed row leaves a system that has one (sat). Reads only A, b and rows; the Farkas
+# vector and the deletion points are witnesses for the kernel and check_lp.py, never read here.
+
+def _iis_rows(obj: dict[object, object], m: int) -> list[int]:
+    rs = as_list(obj.get("rows"))
+    if rs is None or not rs:
+        raise Refused("malformed_iis: rows must be a nonempty list")
+    out: list[int] = []
+    for r in rs:
+        if isinstance(r, bool) or not isinstance(r, int) or not 0 <= r < m:
+            raise Refused(f"malformed_iis: row {r!r} is not an index of A (m = {m})")
+        if out and r <= out[-1]:
+            raise Refused(f"malformed_iis: rows must be strictly increasing (got {r} after {out[-1]})")
+        out.append(r)
+    return out
+
+
+def _iis_feasible(A: list[list[Fraction]], b: list[Fraction], keep: list[int], ctx: Z3Context, tag: str) -> bool:
+    _, feas, _ = _lp_terms([A[i] for i in keep] or [[Fraction(0)] * len(A[0])],
+                           [b[i] for i in keep] or [Fraction(0)], [], ctx, tag)
+    s = z3.SolverFor("QF_LRA", ctx=ctx)
+    s.add(feas)
+    return check(s) == z3.sat
+
+
+def decide_lp_iis(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """The listed rows are an IIS of {A x <= b, x >= 0}: unsat on the rows, sat after each one-row deletion.
+    An empty remainder is the system 0 <= 0 (x >= 0 alone), which is feasible."""
+    A, b, _ = _lp_input(data, False)
+    obj = as_dict(data)
+    assert obj is not None
+    rows = _iis_rows(obj, len(A))
+    if _iis_feasible(A, b, rows, ctx, "x"):
+        return False, f"sat: rows {rows} have a common point with x >= 0, so they are not infeasible"
+    for r in rows:
+        if not _iis_feasible(A, b, [i for i in rows if i != r], ctx, f"d{r}_"):
+            return False, f"unsat after deleting row {r}: rows {rows} are infeasible but not minimal"
+    return True, (f"unsat on rows {rows}, sat after each of the {len(rows)} one-row deletions "
+                  f"({len(A)}x{len(A[0])})")
+
+
+IIS_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {"Q.lp_iis": decide_lp_iis}
+CERT_DIRS.append(ROOT / "python" / "corpus" / "iis")
+FAMILY_OF.update({"Q.lp_iis": "lp"})
+# ---- F3b Boolean certificates, field B (v0.1.8.1 step 14): family sat. Z3 decides the CNF from scratch (unsat = the
+# claim holds), never reading the LRAT, so an LRAT-only corruption is caught by the kernel and python/check_sat.py,
+# not here. B.sat_unsat carries its CNF. B.arrow_base does not (Lean generates it, decision 2): Z3 decides the DIMACS
+# file the pinned producer was given, copied in python/corpus/sat/src/ and pinned here by sha256 (ArrowDimacs.file_eq
+# proves the three-voter file equal to arrowCNF 3 3); an instance with no pinned file is REFUSED. Appended block: the
+# deciders join the dispatch table through MARG_DECIDERS, so no shared line changes.
+SAT_SRC = ROOT / "python" / "corpus" / "sat" / "src"
+SAT_PINNED = {(2, 3, "all"): ("arrow_2x3_all.cnf", "83a868d86a21b205d9f23fc2e8762c80252895dd90e23ac241cd2c0a69da9a4d"),
+              (3, 3, "all"): ("arrow_3x3_all.cnf", "e63c4581955b40118c7beb2b4f6f504f28ecf18ac478c9520cfadda8f2f9ddb3")}
+
+
+def _sat_clauses(raw: object, nvars: int) -> list[list[int]]:
+    cl = as_list(raw)
+    if cl is None or not cl:
+        raise Refused("malformed_sat: cnf")
+    out: list[list[int]] = []
+    for c in cl:
+        lits = as_list(c)
+        if lits is None or any(isinstance(x, bool) or not isinstance(x, int) or x == 0 or abs(x) > nvars
+                               for x in lits):
+            raise Refused("malformed_sat: a clause with a literal 0, a non-integer or a variable out of range")
+        out.append([int(cast(int, x)) for x in lits])
+    return out
+
+
+def _sat_dimacs(path: Path) -> tuple[int, list[list[int]]]:
+    nvars = -1
+    out: list[list[int]] = []
+    cur: list[int] = []
+    for line in path.read_text().splitlines():
+        t = line.split()
+        if not t or t[0] == "c":
+            continue
+        if t[0] == "p":
+            nvars = int(t[2])
+            continue
+        for tok in t:
+            x = int(tok)
+            if x == 0:
+                out.append(cur)
+                cur = []
+            else:
+                cur.append(x)
+    if nvars < 0 or cur:
+        raise Internal(f"malformed DIMACS file {path.name}")
+    return nvars, out
+
+
+def decide_sat(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    if "cnf" in obj:
+        nv = obj.get("nvars")
+        if isinstance(nv, bool) or not isinstance(nv, int) or nv < 1:
+            raise Refused("malformed_sat: nvars")
+        nvars, clauses, what = nv, _sat_clauses(obj.get("cnf"), nv), "the CNF"
+    else:
+        key = cast("tuple[int, int, str]", (obj.get("voters"), obj.get("alts"), obj.get("iia_mode")))
+        if key not in SAT_PINNED:
+            raise Refused(f"out_of_scope: no pinned DIMACS file for the Arrow instance {key}")
+        name, pin = SAT_PINNED[key]
+        path = SAT_SRC / name
+        if not path.exists() or sha(path) != pin:
+            raise Internal(f"pinned DIMACS file {name} missing or its sha256 differs from the pin")
+        nvars, clauses = _sat_dimacs(path)
+        what = f"the pinned producer's {name}"
+    sv = z3.Solver(ctx=ctx)
+    b = [z3.Bool(f"x{i}", ctx) for i in range(nvars + 1)]
+    for c in clauses:
+        sv.add(zor([b[x] if x > 0 else z3.Not(b[-x]) for x in c], ctx))
+    r = check(sv)
+    if r == z3.unsat:
+        return True, f"unsat: no assignment satisfies {what} ({len(clauses)} clauses, {nvars} variables)"
+    m = sv.model()
+    true = [v for v in range(1, nvars + 1) if z3.is_true(m.eval(b[v], model_completion=True))]
+    tset = set(true)
+    good = all(any((x in tset) if x > 0 else (-x not in tset) for x in c) for c in clauses)
+    if not good:
+        raise Internal(f"z3 returned a model that does not satisfy {what}")
+    return False, f"sat: an assignment satisfies {what} (re-checked by evaluation; {len(true)} true variables)"
+
+
+CERT_DIRS.append(ROOT / "python" / "corpus" / "sat")
+FAMILY_OF.update({"B.sat_unsat": "sat", "B.arrow_base": "sat"})
+FAMILIES = FAMILIES + ("sat",)  # type: ignore[assignment]  # the tuple above is inferred at length 7
+MARG_DECIDERS.update({"B.sat_unsat": decide_sat, "B.arrow_base": decide_sat})
 
 
 if __name__ == "__main__":

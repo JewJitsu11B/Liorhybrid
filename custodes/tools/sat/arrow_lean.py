@@ -1,9 +1,10 @@
 """Write the Lean modules that close the Arrow base cases end to end (F3b, plan step 12).
 
 Usage:
-  arrow_lean.py --inst DIR --proofs DIR --out LEANDIR [--prefix cad_drat_arrow] [--seed 0]
+  arrow_lean.py --out LEANDIR [--inst DIR] [--proofs DIR] [--prefix cad_drat_arrow] [--seed 0] [--max-heartbeats N]
 
-Reads the DIMACS files the pinned producer was given (`DIR/arrow_<V>x3_all.cnf`) and the LRAT proofs it
+--inst and --proofs default to python/corpus/sat/src/, the corpus copies of the producer's input and output (step
+14; the originals were under ~/satwrestle). Reads the DIMACS files the pinned producer was given (`DIR/arrow_<V>x3_all.cnf`) and the LRAT proofs it
 wrote (`DIR/<prefix>_<V>x3_all_<seed>.lrat`, CaDiCaL 3.1.1 plus drat-trim, pins in `pins.toml`), and
 writes two modules under `LEANDIR/Custodes/Social/`:
 
@@ -20,6 +21,11 @@ writes two modules under `LEANDIR/Custodes/Social/`:
 Everything here is untrusted preprocessing: the kernel checks whatever is emitted. The satisfying
 assignments come from Z3 (axiom groups) or are built directly (the voter-0 dictatorship); the kernel
 re-checks each one with `satB`.
+
+Each module gets a sidecar `<Module>.meta.toml` naming this generator. `--max-heartbeats N` (decision 4) writes
+`set_option maxHeartbeats N in` before each kernel check theorem and declares `max_heartbeats = N` in the sidecar;
+G2 refuses N above the ceiling of gates/heartbeat_policy.toml, and any raise the sidecar does not declare. Without
+it no option is written (the measured instances pass under the default limit).
 """
 
 from __future__ import annotations
@@ -41,8 +47,9 @@ GROUPS = ["transitivity", "pareto", "iia", "nondictator"]
 
 
 def load_encoder() -> ModuleType:
-    """The Python encoder the producer's DIMACS files were written with (spike, to move in step 14)."""
-    path = HERE.parents[1] / "docs" / "plans" / "v017_spikes" / "arrow_cnf.py"
+    """The Python encoder the producer's DIMACS files were written with (moved here from the spike folder in
+    step 14; untrusted, used only for fault witnesses)."""
+    path = HERE / "arrow_cnf.py"
     spec = importlib.util.spec_from_file_location("arrow_cnf", path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -117,6 +124,7 @@ def write_base(args: argparse.Namespace, enc: ModuleType) -> str:
             e.lines.append("")
             thms += [
                 f"/-- The pinned producer's refutation of `arrowCNF {voters} 3`, checked by the kernel. -/",
+                *([f"set_option maxHeartbeats {args.max_heartbeats} in"] if args.max_heartbeats else []),
                 f"theorem check_{tag} : check (arrowCNF {voters} 3) proof_{tag} = true := by decide +kernel",
                 "",
                 f"theorem unsat_{tag} : Unsat (arrowCNF {voters} 3) :=",
@@ -241,18 +249,34 @@ def write_dimacs(args: argparse.Namespace) -> str:
     return "\n".join(head + e.lines + [""] + thms + ["end", "", f"end {ns}", ""])
 
 
+def sidecar(module: str, heartbeats: int | None) -> str:
+    """The generated module's sidecar: who wrote it, and the declared heartbeat raise if any (G2 reads it)."""
+    out = [f"# sidecar of {module}.lean (G2 heartbeat rule, decision 4; not part of the Lean build)",
+           'generated_by = "tools/sat/arrow_lean.py"']
+    if heartbeats is not None:
+        out.append(f"max_heartbeats = {heartbeats}")
+    return "\n".join(out) + "\n"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--inst", type=Path, required=True)
-    ap.add_argument("--proofs", type=Path, required=True)
+    src = HERE.parents[1] / "python" / "corpus" / "sat" / "src"
+    ap.add_argument("--inst", type=Path, default=src)
+    ap.add_argument("--proofs", type=Path, default=src)
     ap.add_argument("--out", type=Path, required=True, help="the Lean package directory (custodes/lean)")
     ap.add_argument("--prefix", default="cad_drat_arrow")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--max-heartbeats", type=int, default=None,
+                    help="declared heartbeat raise for the kernel checks (decision 4; G2 bounds it)")
     a = ap.parse_args()
+    if a.max_heartbeats is not None and a.max_heartbeats <= 0:
+        raise SystemExit("arrow_lean: --max-heartbeats must be a positive integer (0 would lift the limit)")
     enc = load_encoder()
     d = a.out / "Custodes" / "Social"
     (d / "ArrowBase.lean").write_text(write_base(a, enc), newline="\n")
     (d / "ArrowDimacs.lean").write_text(write_dimacs(a), newline="\n")
+    (d / "ArrowBase.meta.toml").write_text(sidecar("ArrowBase", a.max_heartbeats), newline="\n")
+    (d / "ArrowDimacs.meta.toml").write_text(sidecar("ArrowDimacs", None), newline="\n")
     print(f"arrow_lean: wrote {d / 'ArrowBase.lean'} and {d / 'ArrowDimacs.lean'}")
 
 

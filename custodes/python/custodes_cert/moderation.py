@@ -22,7 +22,7 @@ Producers:
     contrast_verdict
 
 Nothing here is trusted: every certificate it produces is checked by the Lean kernel and re-checked by
-python/check_kan_bounds.py, which shares no code with this module.
+python/check_moderation.py, which shares no code with this module.
 """
 from __future__ import annotations
 

@@ -1,0 +1,2 @@
+fail
+undeclared: Q.vote_copeland is registered under Q.vote_ but family collective_decision gives it no scope text

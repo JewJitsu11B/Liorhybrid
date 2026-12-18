@@ -61,7 +61,7 @@ GOLDEN: dict[str, str] = {
     "fail_stale_file_hash": "17eb6c6b27485e5464baf9295a997ecfa4a14d48762edbed35c6ac17c442e64f",
     "fail_tampered_sha256": "5fcdcfe94b457b3628f4f9a10cdd65f5e2c6d3c3db916697d9c759a55652419e",
     "fail_version_not_pin": "c322b46162e35c8d68395f0e2ed4b3493b69e31ec401045622a8e7ae11385509",
-    "fail_z3_on_inverse": "1b841863ac74ba40fc3445139f8021cf3bd5f7c4f099c3c735ceae12056764e2",
+    "fail_z3_on_inverse": "5e91e4f55be377d5c4f5c1a486465dffb2203dce5c6079c69fabdadfc290c482",
     "pass_clean": "76f36fe96dbef6a3336e8fad0677be02d63d011b6448dd8c98f7a8c9b9494432",
     "pass_hook_not_required_fails": "51c7d5b234eb191cb01ea41d29bd5baa258c6a7fb1f913fccacb7ff0e8101977",
     "pass_override_no_reason": "cafff43246556e42386c404edb4448110955e33a1f6152c75c6d24726e8ed0cf",

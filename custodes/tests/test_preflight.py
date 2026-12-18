@@ -285,6 +285,9 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "G_EXPORT_DIR": "fail_g3_export_unwritable", "G_FORMAT": "fail_g3_export_format",
     "G_UNIT_MEMORY": "fail_g3_unit_memory", "G_KERNEL": "fail_g3_threads", "G_COVERAGE": "fail_g3_orphan_olean",
     "G_MODE": "fail_g3_mode_fresh_closure", "G_ESTIMATE": "fail_g3_estimate",
+    "R_PIN_MISSING": "fail_pin_missing", "R_PIN_MALFORMED": "fail_pin_malformed",
+    "R_PIN_WRITABLE": "fail_pin_writable", "R_PIN_INSIDE": "fail_pin_inside_checkout",
+    "R_PIN_DIFFERS": "fail_pin_attacker_signers",
 }
 
 
@@ -374,3 +377,12 @@ def test_sabotage_of_each_check_is_caught_by_g0(const: str, tmp_path: Path) -> N
         assert f"PREFLIGHT fixture {fail_case}:" in r.stdout, r.stdout[-800:]
     finally:
         shutil.rmtree(top)
+
+
+def test_pass_ledger_namespace_probed_exactly_when_g3_records() -> None:
+    """Wave 3 integration: the preflight probes custodes.passledger/1 when G3 will record to the pass ledger (a G3
+    run that is neither a release nor cold), and only then."""
+    assert pf.signing_kinds(True, False, {}) == pf.RUN_KINDS + pf.G3_KINDS + pf.LEDGER_KINDS
+    assert "passledger" not in pf.signing_kinds(True, True, {})                       # release: cold
+    assert "passledger" not in pf.signing_kinds(True, False, {"CUSTODES_COLD": "1"})  # cold run
+    assert pf.signing_kinds(False, False, {}) == pf.RUN_KINDS                          # no G3

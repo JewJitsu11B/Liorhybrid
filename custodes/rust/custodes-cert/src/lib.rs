@@ -1,7 +1,7 @@
 //! `custodes.cert/1`: the certificate format shared with the Python producer and the Lean bridge.
 //!
 //! ```text
-//! {"schema": "custodes.cert/1", "spec_id": str, "field": "Q" | "QI" | "Fin",
+//! {"schema": "custodes.cert/1", "spec_id": str, "field": "Q" | "QI" | "Fin" | "B",
 //!  "data": {name: value}, "sha256": hex(sha256(canonical({schema, spec_id, field, data})))}
 //! ```
 //! Scalars are strings: a rational is `"p"` or `"p/q"` in lowest terms with q > 1; a Gaussian
@@ -23,7 +23,8 @@ use sha2::{Digest, Sha256};
 use std::fmt::{self, Write as _};
 
 pub const SCHEMA: &str = "custodes.cert/1";
-pub const FIELDS: [&str; 3] = ["Q", "QI", "Fin"];
+/// `B`: Boolean certificates (a CNF and its LRAT refutation, family F3b; integers only).
+pub const FIELDS: [&str; 4] = ["Q", "QI", "Fin", "B"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SchemaError(pub String);

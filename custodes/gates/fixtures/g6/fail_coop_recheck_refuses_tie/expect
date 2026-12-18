@@ -1,0 +1,2 @@
+fail
+FAIL bad: strict gap: sum lam v = 1 > v(N) = 1

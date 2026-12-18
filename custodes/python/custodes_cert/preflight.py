@@ -21,6 +21,10 @@ General, every run:
               declared budget within its pool (a job that must queue is noted, never started short)
   timeouts    every step of the run has a declared time limit (A3)
   flags       no --fresh-closure or --fresh anywhere in the run's commands; a release run is cold
+  release pin a release run only: the key keys/allowed_signers names for release@author has the SHA256
+              fingerprint pinned outside every checkout (~/.config/custodes/release.fpr, or
+              $CUSTODES_RELEASE_FPR for tests); the pin exists, is one well-formed line, is writable only by
+              its owner and lies outside the checkout (module release_pin)
 G3 specifically:
   build       `lake build --no-build` of the target's libraries succeeds (no stale .olean)
   export      the export folder is writable with room; the exporter's format version starts with 3
@@ -57,7 +61,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, cast
 
-from . import membudget, receipt, sign, timings, treehash
+from . import membudget, receipt, release_pin, sign, timings, treehash
 
 # ------------------------------------------------------------------------------------- named reasons
 R_TOOLCHAIN = "preflight: toolchain mismatch"
@@ -79,6 +83,11 @@ R_MEMORY = "preflight: memory budget cannot be granted"
 R_TIMEOUT = "preflight: no declared timeout"
 R_FLAG = "preflight: forbidden flag"
 R_NOT_COLD = "preflight: release run not cold"
+R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
+R_PIN_MALFORMED = "preflight: " + release_pin.R_MALFORMED
+R_PIN_WRITABLE = "preflight: " + release_pin.R_WRITABLE
+R_PIN_INSIDE = "preflight: " + release_pin.R_INSIDE
+R_PIN_DIFFERS = "preflight: " + release_pin.R_DIFFERS
 G_STALE = "preflight G3: stale build"
 G_EXPORT_DIR = "preflight G3: export directory not writable"
 G_FORMAT = "preflight G3: export format"
@@ -99,6 +108,15 @@ KEY_HEAD = "-----BEGIN OPENSSH PRIVATE KEY-----"
 KEY_TAIL = "-----END OPENSSH PRIVATE KEY-----"
 RUN_KINDS = ("toolcert", "runreport", "receipt")    # namespaces every signed run signs under
 G3_KINDS = ("declcert",)                            # and G3's declaration bundles
+LEDGER_KINDS = ("passledger",)                      # and the pass ledger, when G3 will record its verdict there
+
+
+def signing_kinds(g3: bool, release: bool, env: Mapping[str, str]) -> tuple[str, ...]:
+    """The namespaces a run signs under, each probed by check_keys: every signed run's, G3's declaration bundles
+    when G3 runs, and the pass ledger (custodes.passledger/1) when G3 will record to it: a G3 run that is neither a
+    release run nor cold (gates/g3_replay.py, ledger_applies)."""
+    ledger = g3 and not release and env.get("CUSTODES_COLD") != "1"
+    return RUN_KINDS + (G3_KINDS if g3 else ()) + (LEDGER_KINDS if ledger else ())
 LOCK_REL = Path(".custodiet") / "battery.lock"
 DISK_MARGIN = 1.5
 REPORT_NEED_GB = 1.0            # declared, not measured: report, logs and tool certificates of one run
@@ -363,6 +381,26 @@ def check_keys(c: Check, root: Path, key: Path, kinds: Sequence[str], release: b
                + ", ".join(sign.NAMESPACES[k] for k in kinds))
 
 
+def check_release_pin(c: Check, root: Path, env: Mapping[str, str]) -> None:
+    """A release run: the release line of keys/allowed_signers is trusted only if its key's fingerprint equals
+    the pin outside the checkout (release_pin.problem, the same function the runner calls)."""
+    pin = release_pin.problem(root, env)
+    if pin is None:
+        c.note(f"release key matches the pinned fingerprint ({release_pin.pin_path(env)})")
+        return
+    why, detail = pin
+    if why == release_pin.R_MISSING:
+        c.fail(R_PIN_MISSING, detail)
+    elif why == release_pin.R_MALFORMED:
+        c.fail(R_PIN_MALFORMED, detail)
+    elif why == release_pin.R_WRITABLE:
+        c.fail(R_PIN_WRITABLE, detail)
+    elif why == release_pin.R_INSIDE:
+        c.fail(R_PIN_INSIDE, detail)
+    else:
+        c.fail(R_PIN_DIFFERS, detail)
+
+
 # -------------------------------------------------------------------------------------- general: tree
 
 def lock_path(root: Path) -> Path:
@@ -539,8 +577,11 @@ def top_prefixes(modules: Sequence[str]) -> list[str]:
 def check_g3_build(c: Check, s: G3Settings, env: Mapping[str, str]) -> None:
     r = _run(["lake", "build", "--no-build", *s.libs], s.host, env, timeout=600)
     if r.returncode != 0:
+        # the remedy is named: a worktree whose lean/.lake was copied from an older one lacks the .olean files
+        # of modules added since (wave 3: Custodes.Optimization.IIS, Custodes.Inference.MarginalBounds)
         c.fail(G_STALE, f"`lake build --no-build {' '.join(s.libs)}` exited {r.returncode} in {s.host}: "
-                        f"{_tail(r.stdout + r.stderr)}")
+                        f"{_tail(r.stdout + r.stderr)}; build first: `lake build {' '.join(s.libs)}` in {s.host} "
+                        f"(the runner's build hook does this for a run; tools/setup_env.sh does it for a new checkout)")
     else:
         c.note(f"{', '.join(s.libs)} up to date ({_tail(r.stdout, 1)})")
 
@@ -761,6 +802,8 @@ def general_checks(p: RunPlan) -> list[Check]:
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
             timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env))]
+    if p.release:
+        out.append(timed("release pin", lambda c: check_release_pin(c, p.root, env)))
     return out
 
 
@@ -805,7 +848,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     res = Result()
     res.checks = general_checks(RunPlan(root=root, steps=steps, extra_argv=extra, release=a.release,
                                         signs=a.signs,
-                                        kinds=RUN_KINDS + (G3_KINDS if a.g3 else ()), run_timeout_s=a.timeout_s,
+                                        kinds=signing_kinds(a.g3, a.release, env), run_timeout_s=a.timeout_s,
                                         budget_gb=a.budget_gb, lock_held=a.no_lock, env=env))
     if a.g3:
         tgt = Path(a.target) if Path(a.target).is_absolute() else root / a.target

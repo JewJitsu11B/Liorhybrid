@@ -17,6 +17,14 @@
    "stdout_bytes": 15,
    "wall_s": 0.3
   },
+  "check_core.py": {
+   "returncode": 0,
+   "summary": "PASS=46 FAIL=0",
+   "stdout_sha256": "1b0be21272355c10c4721b435009af23849cf5ceadbe0cee6ae53b760fa461df",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 3.15
+  },
   "check_explainer_figs.py": {
    "returncode": 0,
    "summary": "PASS=8 FAIL=0",
@@ -83,11 +91,11 @@
   },
   "check_kan_bounds.py": {
    "returncode": 0,
-   "summary": "PASS=344205 FAIL=0",
-   "stdout_sha256": "7654c3ac78a3f4cde6ce7382c348a858229bf686f0236b7d7ce4954e746fb8c1",
+   "summary": "PASS=255831 FAIL=0",
+   "stdout_sha256": "49d6097e4418c2bbf256c1d50933acf655476bf94a8ae82675312c432f2791ae",
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 212,
-   "wall_s": 1.62
+   "wall_s": 0.92
   },
   "check_lp.py": {
    "returncode": 0,
@@ -112,6 +120,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 707,
    "wall_s": 0.69
+  },
+  "check_moderation.py": {
+   "returncode": 0,
+   "summary": "PASS=88374 FAIL=0",
+   "stdout_sha256": "27d1165b99feccdf1fdf3c1ebd380a63154b52521762ebd89ee1cb9ef198f415",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 18,
+   "wall_s": 0.64
   },
   "check_nonabelian.py": {
    "returncode": 0,
@@ -193,14 +209,6 @@
    "stdout_bytes": 142,
    "wall_s": 2.83
   },
-  "check_core.py": {
-   "returncode": 0,
-   "summary": "PASS=46 FAIL=0",
-   "stdout_sha256": "1b0be21272355c10c4721b435009af23849cf5ceadbe0cee6ae53b760fa461df",
-   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "stdout_bytes": 15,
-   "wall_s": 3.15
-  },
   "check_voting.py": {
    "returncode": 0,
    "summary": "PASS=86 FAIL=0",
@@ -208,8 +216,17 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 0.06
+  },
+  "check_sat.py": {
+   "returncode": 0,
+   "summary": "PASS=12 FAIL=0",
+   "stdout_sha256": "59197578e7629edae4e2f76e020b77dd5ee847743889c4c639833e7841059c53",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.05
   }
  },
- "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical.",
- "_about_marginal_bounds": "Updated 2026-12-17 for check_marginal.py: PASS=358 -> PASS=423 FAIL=0, for the marginal-problem family (v0.1.8.1 step 11): the exact re-check of the 14 certificates in python/corpus/marginal (vertex enumeration in sympy, witnesses never read to decide), 10 planted faults refused for their named reasons, and the Frechet two-way bounds on 40 random margin pairs; recorded the same way, twice, identical."
+ "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical. Split 2026-12-18 (v0.1.8.1, Sam: option A): the moderation checks moved to check_moderation.py (PASS=88374 FAIL=0); check_kan_bounds.py is back to its f958817 text and entry (PASS=255831), the figure the explainer states. 255831 + 88374 = 344205.",
+ "_about_marginal_bounds": "Updated 2026-12-17 for check_marginal.py: PASS=358 -> PASS=423 FAIL=0, for the marginal-problem family (v0.1.8.1 step 11): the exact re-check of the 14 certificates in python/corpus/marginal (vertex enumeration in sympy, witnesses never read to decide), 10 planted faults refused for their named reasons, and the Frechet two-way bounds on 40 random margin pairs; recorded the same way, twice, identical.",
+ "_about_sat": "Added 2026-12-18 for check_sat.py (family F3b, Boolean certificates; v0.1.8.1 step 14): the proof-only re-check of the 8 certificates in python/corpus/sat and corpus/sat/satisfiable (its own unit propagation over the LRAT hints; the Arrow CNFs are read from the pinned DIMACS files, never re-encoded); recorded the same way, twice, identical."
 }

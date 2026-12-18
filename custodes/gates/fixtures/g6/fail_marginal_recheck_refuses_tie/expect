@@ -1,0 +1,2 @@
+fail
+verdict_mismatch: claimed 'accept', the range [0, 2/5] against 0 gives abstain

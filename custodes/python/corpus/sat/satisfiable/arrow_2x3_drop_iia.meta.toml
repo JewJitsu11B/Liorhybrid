@@ -1,0 +1,11 @@
+# provenance for arrow_2x3_drop_iia.json (not part of the hashed certificate)
+spec_id = "B.sat_unsat"
+source = "constructed from the 2x3 Arrow encoding (tools/sat/arrow_cnf.py, untrusted) with the iia group dropped"
+citation_status = "constructed"
+assumptions = "2 voters, 3 alternatives, IIA over every pair of profiles, no iia clauses"
+claim = "the CNF is unsatisfiable (FALSE: it is satisfiable, so every proof must be refused)"
+scope = "the CNF as written (DIMACS reading) has no satisfying assignment; nothing about what it encodes"
+expected = "REJECT"
+dropped = "iia"
+satisfying_assignment = [1, 2, 3, 4, 5, 8, 9, 12, 13, 19, 20, 22, 23, 25, 26, 31, 38, 39, 41, 42, 44, 45, 48, 57, 63, 66, 73, 76, 85]
+assignment_source = "Z3 (z3-solver, the custodes pin), true variables listed; evaluated by python/check_sat.py"

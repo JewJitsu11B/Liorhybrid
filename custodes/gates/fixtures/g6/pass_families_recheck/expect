@@ -1,0 +1,7 @@
+pass
+run_coop.py: 14/14 passed
+run_moderation.py: 9/9 passed
+run_voting.py: 22/22 passed
+run_iis.py: 34/34 passed
+run_marginal.py: 2/2 passed
+run_sat.py: 2/2 passed

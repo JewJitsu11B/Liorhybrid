@@ -1,0 +1,149 @@
+"""FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope.
+
+Usage: python3 gates/famscope_check.py --case CASE/case.toml
+
+    [famscope]
+    declarations = "decl.toml"     # relative to the case; omitted: gates/g8_family_scope.toml (the shipped file)
+    drop_z3_allowed = ["voting"]   # planted: a family taken out of g8_scope.Z3_FAMILIES for this case
+    texts = ["paper.md"]           # relative to the case; omitted: the documents [scope_texts] declares
+    trusted = ["gate.py"]          # relative to the case; omitted: the trusted-path files [trusted_path] declares
+
+Refuses, each for a named reason: a spec id registered under a family's prefix with no scope text
+(`undeclared`), a declared id that is not registered (`unregistered`), a spec decided by a Z3 family other than
+the declared one (`z3_mismatch`), a declared Z3 family G8 does not allow (`z3_not_allowed`), a family with no
+claim or no stated limit (`no_limits`).
+
+F3b (s18c): a document that cites a `B.arrow_base` certificate as Arrow's theorem without the cited reduction
+(`arrow-base-scope`, the rule of custodes_cert.specs_sat.scope_violations, run over every declared document); an
+untrusted producer tool whose declared pin differs from tools/sat/pins.toml (`tool_pin`), a pinned tool with no
+declaration (`tool_undeclared`), or a tool named in a file on a gate's trusted path (`tool_trusted_path`: the gate
+scripts, the independent re-checks).
+
+Exit 0 all declarations hold, 1 a finding, 2 the case could not run.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+from typing import cast
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
+from gates.common import CUSTODES, GATES, GateError, Report, Table, main_wrapper, toml_loads  # noqa: E402
+from gates.g8_scope import Z3_FAMILIES  # noqa: E402
+
+sys.path.insert(0, str(CUSTODES / "python"))
+sys.path.insert(0, str(CUSTODES / "tools" / "independent"))
+from custodes_cert import specs, specs_sat  # noqa: E402
+from z3_certs import FAMILY_OF  # type: ignore[import-not-found]  # noqa: E402  # on sys.path above
+
+SHIPPED = GATES / "g8_family_scope.toml"
+PINS = CUSTODES / "tools" / "sat" / "pins.toml"
+
+
+def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[str], rep: Report) -> None:
+    fams: list[Table] = decl.get("family", [])
+    if not fams:
+        rep.fail("no_limits: the declarations list no family")
+    for f in fams:
+        n0 = len(rep.findings)
+        fid, prefix = str(f.get("id", "?")), str(f.get("prefix", ""))
+        listed = set(f.get("specs", []))
+        if not prefix:
+            rep.fail(f"undeclared: family {fid} names no prefix, so no registered kind can be held to it")
+        limits = [x for x in f.get("limits", []) if isinstance(x, str) and x.strip()]
+        if not str(f.get("claims", "")).strip() or not limits:
+            rep.fail(f"no_limits: family {fid} states no claim or no limit")
+        for s in sorted({r for r in registry if prefix and r.startswith(prefix)} - listed):
+            rep.fail(f"undeclared: {s} is registered under {prefix} but family {fid} gives it no scope text")
+        for s in sorted(listed - registry):
+            rep.fail(f"unregistered: {s} is declared in family {fid} but no spec of that id is registered")
+        z3 = str(f.get("z3", ""))
+        if z3 and z3 not in allowed:
+            rep.fail(f"z3_not_allowed: family {fid} declares Z3 family {z3}, which G8 does not allow")
+        for s in sorted(listed & registry):
+            if z3_of.get(s, "") != z3:
+                rep.fail(f"z3_mismatch: {s} is decided by Z3 family {z3_of.get(s, '') or 'none'}, "
+                         f"family {fid} declares {z3 or 'none'}")
+        if len(rep.findings) == n0:
+            rep.note(f"{fid}: {len(listed)} kinds declared, {len(limits)} limits, Z3 {z3 or 'none'}")
+
+
+def _globbed(root: Path, include: list[str], exclude: list[str]) -> list[Path]:
+    out = {p for pat in include for p in root.glob(pat) if p.is_file()}
+    out -= {p for pat in exclude for p in root.glob(pat)}
+    return sorted(out)
+
+
+def check_texts(files: list[Path], root: Path, rep: Report) -> None:
+    """The F3b scope rule (specs_sat.scope_violations) over every document."""
+    if not files:
+        rep.fail("arrow-base-scope: no document to check (the declared text set is empty)")
+    n0 = len(rep.findings)
+    for p in files:
+        for v in specs_sat.scope_violations(p.read_text(encoding="utf-8", errors="replace")):
+            rel = p.relative_to(root) if p.is_relative_to(root) else p.name
+            rep.fail(f"{v.split(':', 1)[0]}: {rel}:{v.split(':', 1)[1]}")
+    if len(rep.findings) == n0:
+        rep.note(f"arrow-base-scope: {len(files)} documents checked, none cites B.arrow_base as Arrow's theorem "
+                 "without the reduction")
+
+
+def check_tools(decl: Table, pins: Table, trusted: list[Path], rep: Report) -> None:
+    """Untrusted producer tools: declared with the pins of tools/sat/pins.toml, every pinned tool declared, and
+    none named in a file on a gate's trusted path."""
+    tools: list[Table] = decl.get("untrusted_tool", [])
+    declared = {str(t.get("name", "")): t for t in tools}
+    n0 = len(rep.findings)
+    for name in sorted(set(pins) - set(declared)):
+        rep.fail(f"tool_undeclared: {name} is pinned in tools/sat/pins.toml but not declared as an untrusted tool")
+    for name, t in sorted(declared.items()):
+        raw: object = pins.get(name)
+        if not isinstance(raw, dict):
+            rep.fail(f"tool_pin: {name} is declared but tools/sat/pins.toml does not pin it")
+            continue
+        entry = cast(Table, raw)
+        pin: dict[str, str] = {k: str(v) for k, v in entry.items()}
+        for k in ("commit", "tag"):
+            if k in pin and str(t.get(k, "")) != pin[k]:
+                rep.fail(f"tool_pin: {name} {k} {t.get(k, '')!r} differs from the pin {pin[k]!r}")
+    texts = {p: p.read_text(encoding="utf-8", errors="replace").lower() for p in trusted}
+    for name in sorted(declared):
+        for p, body in texts.items():
+            if name and re.search(rf"(?<![\w-]){re.escape(name.lower())}(?![\w-])", body):
+                rep.fail(f"tool_trusted_path: the untrusted tool {name} is named in {p.name}, a file on a gate's "
+                         "trusted path")
+    if len(rep.findings) == n0:
+        rep.note(f"untrusted tools: {', '.join(sorted(declared))} declared with their pins; none named in the "
+                 f"{len(trusted)} trusted-path files")
+
+
+def gate() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--case", required=True)
+    a = ap.parse_args()
+    case = Path(a.case).resolve()
+    cfg: Table = toml_loads(case.read_text()).get("famscope", {})
+    path = case.parent / cfg["declarations"] if cfg.get("declarations") else SHIPPED
+    if not path.is_file():
+        raise GateError(f"declarations file {path} missing")
+    rep = Report("FAMSCOPE")
+    allowed = set(Z3_FAMILIES) - set(cfg.get("drop_z3_allowed", []))
+    decl = toml_loads(path.read_text())
+    check(decl, set(specs.SPECS), dict(FAMILY_OF), allowed, rep)
+    st: Table = decl.get("scope_texts", {})
+    texts = ([case.parent / t for t in cfg["texts"]] if "texts" in cfg
+             else _globbed(CUSTODES, list(st.get("include", [])), list(st.get("exclude", []))))
+    check_texts(texts, CUSTODES, rep)
+    tp: Table = decl.get("trusted_path", {})
+    trusted = ([case.parent / t for t in cfg["trusted"]] if "trusted" in cfg
+               else _globbed(CUSTODES, list(tp.get("include", [])), list(tp.get("exclude", []))))
+    if not trusted:
+        rep.fail("tool_trusted_path: no trusted-path file to check (the declared set is empty)")
+    check_tools(decl, toml_loads(PINS.read_text()), trusted, rep)
+    return rep.finish()
+
+
+if __name__ == "__main__":
+    main_wrapper("FAMSCOPE", gate)

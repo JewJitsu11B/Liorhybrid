@@ -1,0 +1,56 @@
+# Policy for `set_option maxHeartbeats` in Lean files (decision 4, Sam, 17 December 2026: "I have the memory to
+# spare. So go with the faster option"). Read by G2 (gates/g2_axioms.py, heartbeat rule).
+#
+# A raise is allowed only in a GENERATED certificate module, and only as declared: the module's sidecar
+# `<Module>.meta.toml` (beside the .lean file) names the generator (`generated_by`, a path under the checkout) and
+# states `max_heartbeats`; every `set_option maxHeartbeats N` in the module must use exactly that N, and N must
+# be at most `ceiling`. Never in a hand-written module. G2 refuses, each for its named reason:
+#   heartbeats-undeclared     a set_option maxHeartbeats in a file whose sidecar does not declare max_heartbeats
+#   heartbeats-not-generated  a sidecar that declares a raise but names no existing generator
+#   heartbeats-mismatch       a value in the file differs from the declared one
+#   heartbeats-above-ceiling  a declared or used value above the ceiling, or 0 (no limit at all)
+#   heartbeats-bad-sidecar    a sidecar that does not parse, or a max_heartbeats that is not a positive integer
+# Chunking (Rup.stepsOk_append_of) stays available; nothing requires a raise.
+#
+# The ceiling is set from measured instances with a margin of 4, rounded up to a multiple of 100000. Heartbeats
+# are Lean's unit (thousands of small allocations); the default limit is 200000. Measured 2026-12-18 with
+# `#count_heartbeats in` on every declaration, `Elab.async false` so that the kernel check of `decide +kernel`
+# is counted with its declaration. Logs: ~/w3s14-meas/ (step 14).
+# Correction (step hb, 2026-12-18): the limit DOES hold under the default asynchronous elaboration. Step 14 saw
+# `set_option maxHeartbeats 1000 in` fail to stop a check counted at 5241 because the same proposition had been
+# proved just before under `#count_heartbeats` (synchronous), and `decide +kernel` reused that auxiliary lemma: no
+# second kernel check ran. Re-measured on this toolchain: the same theorem alone, async, limit 1000: "(kernel)
+# deterministic timeout"; after an identical theorem, async: timeout (the first is not finished); after it, with
+# Elab.async false: passes (reuse). Logs: ~/hb-scratch/repro/.
+ceiling = 400000
+default = 200000
+margin = 4
+
+[[measured]]
+instance = "Custodes.Social.ArrowDimacs.file_eq (17,445 Int clauses, ofDimacs equal to arrowCNF 3 3)"
+heartbeats = 95753
+
+[[measured]]
+instance = "Custodes.Social.ArrowBase, largest declaration (the three-voter check and fault theorems: 62646 to 68911)"
+heartbeats = 68911
+
+[[measured]]
+instance = "Custodes.Social.ArrowBase.check_2x3"
+heartbeats = 5241
+
+[[measured]]
+instance = "Custodes.Social.Rup.cnf3 proof of concept"
+heartbeats = 29
+
+# Emitted certificates (v0.1.8.1 step hb). custodes_cert.emit writes no maxHeartbeats option (Lean's default limit)
+# unless the certificate's sidecar `<stem>.meta.toml` declares `max_heartbeats = N`; then it writes exactly
+# `set_option maxHeartbeats N`, N within the ceiling. G2 emits every certificate matched below and applies the
+# rule above to the emitted source, with the certificate's sidecar as the declaration (no `generated_by` needed:
+# the generator is custodes_cert.emit). custodes_cert.run names a check that runs out (heartbeats-exceeded).
+[emitted]
+cert_globs = [
+  "python/corpus/*/*.json",
+  "python/corpus/*/*/*.json",
+  "python/custodes_cert/selftest_certs/*.json",
+  "python/examples/*.json",
+]

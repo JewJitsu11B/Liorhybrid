@@ -1,0 +1,2 @@
+fail
+tool_undeclared: cadical is pinned in tools/sat/pins.toml but not declared as an untrusted tool

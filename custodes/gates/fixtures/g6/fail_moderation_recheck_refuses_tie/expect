@@ -1,0 +1,2 @@
+fail
+moderation certificate bad.json: verdict_mismatch: reported 'accept', decided 'abstain'

@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import emit, schema
+from . import emit, heartbeats, schema
 
 def _is_checkout(d: Path) -> bool:
     return (d / "gates").is_dir() and (d / "lean").is_dir()
@@ -87,7 +87,10 @@ def auto_band(cert: schema.Cert, budget: int = 4096) -> int | None:
 
 
 def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
-             engine: str = "auto") -> dict[str, Any]:
+             engine: str = "auto", max_heartbeats: int | None = None) -> dict[str, Any]:
+    """Emit and check one certificate. `max_heartbeats`: the limit its sidecar declares (heartbeats.declared);
+    None checks it under Lean's default limit. A check that runs out of heartbeats is an ERROR whose reason starts
+    with `heartbeats-exceeded`, never an ACCEPT."""
     # `cert` is parsed JSON and may not be an object at all (main passes whatever the file holds)
     c: schema.Cert | None = cert if schema.is_obj(cert) else None
     out: dict[str, Any] = {"verdict": "ERROR", "spec_id": c.get("spec_id") if c is not None else None,
@@ -96,8 +99,12 @@ def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
         band_rows = auto_band(c) if c is not None else None
     out["band_rows"] = band_rows
     out["engine"] = engine
+    out["max_heartbeats"] = max_heartbeats
     try:
-        src, result = emit.emit(cert, band_rows, engine)
+        src, result = emit.emit(cert, band_rows, engine, max_heartbeats)
+    except heartbeats.HeartbeatError as e:
+        out["reason"] = str(e)
+        return out
     except (schema.SchemaError, KeyError, TypeError, ValueError, ZeroDivisionError) as e:
         out["reason"] = f"schema: {e}"
         return out
@@ -118,8 +125,14 @@ def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
     log = r.stdout + r.stderr
     errors = [ln for ln in log.splitlines() if ": error" in ln]
     if r.returncode != 0 or errors:
-        out["verdict"] = "REJECT" if any(m in log for m in REJECT_MARKERS) else "ERROR"
         out["returncode"] = r.returncode
+        if heartbeats.exceeded(log):   # out of heartbeats is never a REJECT: the certificate was not refuted
+            limit = (f"its declared limit of {max_heartbeats}" if max_heartbeats is not None
+                     else f"Lean's default limit of {heartbeats.DEFAULT} (no max_heartbeats declared)")
+            first = next((ln for ln in log.splitlines() if heartbeats.exceeded(ln)), "")
+            out["reason"] = f"{heartbeats.R_EXCEEDED}: the check used more than {limit} heartbeats: {first}"
+            return out
+        out["verdict"] = "REJECT" if any(m in log for m in REJECT_MARKERS) else "ERROR"
         head = "\n".join(log.splitlines()[:12])
         out["reason"] = head or f"lean exited with code {r.returncode} and no output (killed? {r.returncode in (-9, 137)})"
         return out
@@ -143,14 +156,20 @@ def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
 
 def main(argv: list[str]) -> int:
     if len(argv) != 1:
-        print("usage: python -m custodes_cert.run CERT.json", file=sys.stderr)
+        print("usage: python -m custodes_cert.run CERT.json  (a sidecar CERT.meta.toml may declare max_heartbeats)",
+              file=sys.stderr)
         return 2
     try:
         cert = json.loads(Path(argv[0]).read_text())
     except Exception as e:  # malformed JSON is an ERROR, never a pass
         print(json.dumps({"verdict": "ERROR", "reason": f"json: {e}"}))
         return 2
-    v = run_cert(cert)
+    try:
+        hb = heartbeats.declared(Path(argv[0]))
+    except heartbeats.HeartbeatError as e:   # a bad declaration is refused, never replaced by the default
+        print(json.dumps({"verdict": "ERROR", "reason": str(e)}))
+        return 2
+    v = run_cert(cert, max_heartbeats=hb)
     print(json.dumps(v, indent=1, ensure_ascii=False))
     code: int = EXIT[v["verdict"]]
     return code

@@ -1,0 +1,11 @@
+# provenance for arrow_2x3_drop_nondictator.json (not part of the hashed certificate)
+spec_id = "B.sat_unsat"
+source = "constructed from the 2x3 Arrow encoding (tools/sat/arrow_cnf.py, untrusted) with the nondictator group dropped"
+citation_status = "constructed"
+assumptions = "2 voters, 3 alternatives, IIA over every pair of profiles, no nondictator clauses"
+claim = "the CNF is unsatisfiable (FALSE: it is satisfiable, so every proof must be refused)"
+scope = "the CNF as written (DIMACS reading) has no satisfying assignment; nothing about what it encodes"
+expected = "REJECT"
+dropped = "nondictator"
+satisfying_assignment = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 35, 38, 39, 41, 42, 44, 45, 47, 48, 50, 51, 53, 54, 57, 60, 63, 66, 69, 72, 73, 76, 79, 82, 85, 88]
+assignment_source = "Z3 (z3-solver, the custodes pin), true variables listed; evaluated by python/check_sat.py"

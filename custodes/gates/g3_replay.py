@@ -74,10 +74,19 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
    X", "release: declaration bundle not signed: ...". Other runs write bundles and only NOTE.
    Test hooks (fixtures only): [replay] release = true (a release run without the flag), signers_root = "dir"
    (verify against dir/keys/allowed_signers instead of the checkout's).
+6. nanoda threads (v0.1.8.1 step 18): nanoda's `num_threads` comes from the memory-budget reservation of the run
+   (`nanoda_threads`: one thread per 3 GB reserved, at most 12 in all, split over the units running at once).
+   Same checker, same exports; the thread count is not part of any reuse key, since it does not change the verdict.
+7. The pass ledger (v0.1.8.1 step 18; python/custodes_cert/passledger.py): an ordinary default-mode run on a real
+   target records its verdict (PASS, FAIL or ERROR) as a signed entry keyed by the tree hash, the pinned binaries,
+   the toolchain, G3's own code, the target configuration and the mode. With CUSTODES_G3_LEDGER=reuse (set by the
+   advanced self-test) a PASS entry for exactly the current key is taken instead of running, shown as REUSED;
+   anything else runs. Never in a release run, a --fresh-closure audit, a G0 fixture target or a cold run.
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
 never a pass. A [replay] section that selects nothing is a REJECT."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -98,10 +107,10 @@ from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Table,  # noqa: E402
-                          lib_modules, load_target, main_wrapper, run, toml_loads)
+                          Target, lib_modules, load_target, main_wrapper, run, toml_loads)
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import declcert, reuse, sign  # noqa: E402
+from custodes_cert import declcert, passledger, reuse, sign  # noqa: E402
 
 # A Lean name as lean4export spells it: its components, strings and numbers, outermost first.
 Name = tuple[str | int, ...]
@@ -886,7 +895,9 @@ def unit_reuse_key(export: Path, roots_file: Path, host: Path, nanoda_cfg: Table
         export=export, roots=roots_file, binaries={t: Path(tool(host, t)) for t in PINNED},
         code_root=CUSTODES, code=code,
         target_section={"mode": mode, "toolchain": (host / "lean-toolchain").read_text(encoding="utf-8").strip()},
-        steps_entry={"gate": "G3"}, nanoda_cfg={k: v for k, v in nanoda_cfg.items() if k != "export_file_path"},
+        # num_threads is left out: the thread count does not change what nanoda checks or its verdict (step 18)
+        steps_entry={"gate": "G3"}, nanoda_cfg={k: v for k, v in nanoda_cfg.items()
+                                                if k not in ("export_file_path", "num_threads")},
         env={"LEAN_PATH": os.environ.get("LEAN_PATH", "")}, resolved={}))
 
 
@@ -928,6 +939,8 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         "export_file_path": str(export), "use_stdin": False,
         "permitted_axioms": sorted(ALLOWED_AXIOMS), "unpermitted_axiom_hard_error": False,
         "nat_extension": True, "string_extension": True, "print_success_message": True}
+    if _NANODA_THREADS[0] is not None:
+        nanoda_doc["num_threads"] = _NANODA_THREADS[0]      # step 18: from the budget reservation, at most 12
     cfg = workdir / "nanoda.json"
     cfg.write_text(json.dumps(nanoda_doc))
     # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (release, G0).
@@ -1085,8 +1098,148 @@ def run_preflight(target: Path, argv: list[str], release: bool, fresh: bool, rep
     rep.note(f"preflight: {len(checks)} G3 checks passed in {sum(c.seconds for c in checks):.1f} s")
 
 
+# ------------------------------------------------------------------------- nanoda threads (step 18, item 3)
+# nanoda checks declarations on `num_threads` threads (its Config field); the checker, the exports and what is
+# trusted are unchanged. The count comes from the memory-budget reservation the run was granted (timed.sh
+# --budget: membudget runs the job under MemoryMax equal to its reservation), one thread per NANODA_GB_PER_THREAD
+# reserved, at most NANODA_MAX_THREADS (the machine's 12-thread limit) in all, split over the units that run at
+# once, so the nanoda processes of concurrent units never hold more than 12 threads together.
+NANODA_MAX_THREADS = 12
+NANODA_GB_PER_THREAD = 3
+NANODA_THREADS_ENV = "CUSTODES_NANODA_THREADS"   # 1..12, or "nanoda-default" (key omitted: the setting before
+                                                 # step 18, kept only to measure against)
+_NANODA_THREADS: list[int | None] = [None]
+
+
+def reservation_gb() -> tuple[int, str]:
+    """The memory reservation of this run, in GB: $CUSTODES_BUDGET_GB, else the tightest finite memory.max on
+    this process's cgroup v2 path (the membudget scope), else G3's own budget MEMORY_BUDGET_G."""
+    env = os.environ.get("CUSTODES_BUDGET_GB", "")
+    if env.isdigit() and int(env) > 0:
+        return int(env), "CUSTODES_BUDGET_GB"
+    try:
+        line = next(l for l in Path("/proc/self/cgroup").read_text().splitlines() if l.startswith("0::"))
+    except (OSError, StopIteration):
+        return MEMORY_BUDGET_G, f"no cgroup v2 path; G3 budget {MEMORY_BUDGET_G}G"
+    best: int | None = None
+    d = Path("/sys/fs/cgroup") / line[3:].lstrip("/")
+    while True:
+        try:
+            raw = (d / "memory.max").read_text().strip()
+        except OSError:
+            raw = "max"
+        if raw.isdigit():
+            best = int(raw) if best is None else min(best, int(raw))
+        if d == Path("/sys/fs/cgroup") or d == d.parent:
+            break
+        d = d.parent
+    if best is None:
+        return MEMORY_BUDGET_G, f"no memory.max on the cgroup path; G3 budget {MEMORY_BUDGET_G}G"
+    return max(1, best // (1 << 30)), "cgroup memory.max (the budget reservation)"
+
+
+def nanoda_threads(cfg: Table, units: int) -> tuple[int | None, str]:
+    """nanoda's num_threads for each kernel process of this run (None: key omitted, nanoda's own default)."""
+    env = os.environ.get(NANODA_THREADS_ENV, "")
+    if env == "nanoda-default":
+        return None, f"num_threads not set ({NANODA_THREADS_ENV}=nanoda-default: the setting before step 18)"
+    if env:
+        if not env.isdigit() or not 1 <= int(env) <= NANODA_MAX_THREADS:
+            raise GateError(f"{NANODA_THREADS_ENV}={env!r}: must be 1 to {NANODA_MAX_THREADS} or nanoda-default")
+        return int(env), f"num_threads {env} ({NANODA_THREADS_ENV})"
+    if isinstance(cfg.get("nanoda_threads"), int):
+        n = int(cfg["nanoda_threads"])
+        if not 1 <= n <= NANODA_MAX_THREADS:
+            raise GateError(f"[replay] nanoda_threads {n}: at most {NANODA_MAX_THREADS}")
+        return n, f"num_threads {n} ([replay] nanoda_threads)"
+    gb, src = reservation_gb()
+    total = max(1, min(NANODA_MAX_THREADS, os.cpu_count() or 1, gb // NANODA_GB_PER_THREAD))
+    at_once = max(1, min(UNIT_JOBS, units))
+    n = max(1, total // at_once)
+    return n, (f"num_threads {n} per nanoda process: reservation {gb}G ({src}) / {NANODA_GB_PER_THREAD}G per "
+               f"thread, at most {NANODA_MAX_THREADS} in all, over {at_once} unit(s) at once")
+
+
+# ------------------------------------------------------------------------- the pass ledger (step 18, items 1-2)
+# G3 records its own verdict on a target in the pass ledger (python/custodes_cert/passledger.py), keyed by the tree
+# hash, the pinned binaries, the toolchain, its own code, the target configuration and the mode. Only an ordinary
+# default-mode run on a real target reads or writes it: never a release run, a --fresh-closure audit, a G0 fixture
+# target or a cold run. A run that reused unit verdicts from receipts records nothing (its PASS was not all
+# checked here), and neither does a run whose inputs changed while it ran. The ledger is read only when asked:
+# CUSTODES_G3_LEDGER=reuse (the advanced self-test sets it); a reusable PASS is then shown as REUSED, never PASS.
+LEDGER_ENV = "CUSTODES_G3_LEDGER"
+
+
+def ledger_step(t: Target) -> str:
+    return f"g3:{t.name}"
+
+
+def ledger_code() -> list[Path]:
+    py = CUSTODES / "python" / "custodes_cert"
+    return [GATES / "g3_replay.py", GATES / "common.py",
+            *sorted(p for p in (GATES / "replay").iterdir() if p.is_file() and p.suffix in (".lean", ".toml", ".py")),
+            *(py / f for f in ("passledger.py", "treehash.py", "reuse.py", "declcert.py", "sign.py", "emit.py",
+                               "preflight.py"))]
+
+
+def ledger_inputs(t: Target) -> list[passledger.Input]:
+    """Every input that can change G3's verdict on target `t` in default mode."""
+    cfg: Table = t.cfg.get("replay", {})
+    lean = t.lean()
+    host: Path = t.root / str(lean["project"]) if lean.get("mode", "project") == "project" else CUSTODES / "lean"
+    hosts: set[Path] = {host, CUSTODES / "lean"} if cfg.get("certs") else {host}
+    ins: list[passledger.Input] = [passledger.tree_input("target", t.root)]
+    if not CUSTODES.resolve().is_relative_to(t.root.resolve()):
+        ins.append(passledger.tree_input("custodes", CUSTODES))
+    seen: set[str] = set()
+    for h in sorted(hosts):
+        tc = (h / "lean-toolchain").read_text(encoding="utf-8").strip()
+        if tc in seen:
+            continue
+        seen.add(tc)
+        ins.append(passledger.bytes_input(f"toolchain:{tc}", tc.encode()))
+        ins += [passledger.file_input(f"binary:{name}@{tc}", Path(tool(h, name))) for name in PINNED]
+    ins += passledger.code_inputs(CUSTODES, ledger_code())
+    ins.append(passledger.config_input("target", t.cfg))
+    ins.append(passledger.config_input("mode", {"gate": "G3", "mode": "default"}))
+    return ins
+
+
+def ledger_applies(target: Path, release: bool, fresh: bool) -> str:
+    """Empty when the ledger may be used for this run, else why not."""
+    if release:
+        return "release run"
+    if fresh:
+        return "--fresh-closure audit"
+    if (GATES / "fixtures") in target.resolve().parents:
+        return "G0 fixture target"
+    if passledger.cold():
+        return "cold run (CUSTODES_COLD=1)"
+    return ""
+
+
+def ledger_record(t: Target, step: str, before: list[passledger.Input], code: int, rep: Report,
+                  run_id: str) -> None:
+    """After the run: record PASS (0), FAIL (1) or ERROR (2) for the inputs keyed before it, if they still hold."""
+    if code == 0 and rep.reused:
+        print(f"NOTE  G3: pass ledger: not recorded ({len(rep.reused)} unit(s) reused from receipts, not checked here)")
+        return
+    try:
+        after = ledger_inputs(t)
+    except (passledger.LedgerError, GateError, OSError) as e:
+        print(f"NOTE  G3: pass ledger: not recorded (inputs after the run: {e})")
+        return
+    if passledger.key_of(after) != passledger.key_of(before):
+        ch = sorted(n for n in dict(before).keys() | dict(after).keys() if dict(before).get(n) != dict(after).get(n))
+        print(f"NOTE  G3: pass ledger: not recorded (inputs changed during the run: {', '.join(ch[:6])})")
+        return
+    verdict = {0: "PASS", 1: "FAIL"}.get(code, "ERROR")
+    p, why = passledger.record(CUSTODES, step, before, verdict, fields={"run": run_id, "gate": "G3"})
+    print(f"NOTE  G3: pass ledger: {verdict} recorded for {step} as {p.name}" if p is not None
+          else f"NOTE  G3: pass ledger: {why}")
+
+
 def gate() -> int:
-    import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
     ap.add_argument("--release", action="store_true",
@@ -1099,14 +1252,45 @@ def gate() -> int:
     cfg = t.cfg.get("replay")
     if cfg is None:
         raise GateError("target has no [replay] section")
-    tamper = cfg.get("tamper")
     fresh = olean_fresh(a.fresh_closure, cfg)
     release = a.release or cfg.get("release") is True       # [replay] release = true: test hook (fixtures only)
+    run_id = uuid.uuid4().hex                                # binds this run's declaration bundles to this run
+    rep = Report("G3")
+    step = ledger_step(t)
+    why_not = ledger_applies(Path(a.target), release, fresh)
+    before: list[passledger.Input] | None = None
+    if not why_not:
+        try:
+            before = ledger_inputs(t)
+        except (passledger.LedgerError, OSError) as e:
+            why_not = f"inputs could not be hashed ({e})"
+    if os.environ.get(LEDGER_ENV) == "reuse":
+        if before is None:
+            rep.note(f"pass ledger: not consulted ({why_not}); G3 runs")
+        else:
+            ans = passledger.lookup(CUSTODES, step, before)
+            if ans.reusable:
+                rep.reused.append(f"{step} (pass ledger)")
+                rep.note(f"pass ledger: G3 not run; verdict taken from the ledger: {ans.reason}; key {ans.key[:16]}")
+                return rep.finish()
+            rep.note(f"pass ledger: G3 runs ({ans.reason})")
+    try:
+        code = replay(a, t, cfg, fresh, release, run_id, rep)
+    except Exception:
+        if before is not None:
+            ledger_record(t, step, before, 2, rep, run_id)
+        raise
+    if before is not None:
+        ledger_record(t, step, before, code, rep, run_id)
+    return code
+
+
+def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: bool, run_id: str,
+           rep: Report) -> int:
+    tamper = cfg.get("tamper")
     if release:
         os.environ["CUSTODES_COLD"] = "1"                    # a release run reuses nothing (A30)
     signers_root = (t.root / cfg["signers_root"]).resolve() if cfg.get("signers_root") else CUSTODES
-    run_id = uuid.uuid4().hex                                # binds this run's declaration bundles to this run
-    rep = Report("G3")
     rep.note("path B (leanchecker on .olean): " + ("--fresh, whole closure (manual audit)" if fresh
                                                    else "default mode"))
     run_preflight(Path(a.target), sys.argv[1:], release, fresh, rep)
@@ -1190,21 +1374,38 @@ def gate() -> int:
 
         if cfg.get("certs"):
             sys.path.insert(0, str(CUSTODES / "python"))
-            from custodes_cert import emit
+            from custodes_cert import emit, heartbeats
             files = sorted(q for d in t.cfg.get("certs", {}).get("dirs", []) for q in (t.root / d).glob("*.json"))
             if not files:
                 rep.fail("replay.certs: no certificates found")
             for i, p in enumerate(files):
-                src, _ = emit.emit(json.loads(p.read_text()))
+                # the heartbeat limit the certificate's sidecar declares (decision 4); a bad declaration is refused
+                # for its named reason, never replaced by Lean's default
+                try:
+                    declared = heartbeats.declared(p)
+                except heartbeats.HeartbeatError as hb_err:
+                    rep.fail(f"cert {p.name}: {hb_err}")
+                    continue
+                src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
                 mod = f"G3Cert{i}"
                 ud = td / mod
                 ud.mkdir()
+                limit = (f"its declared limit of {declared}" if declared is not None
+                         else f"Lean's default limit of {heartbeats.DEFAULT} (no max_heartbeats declared)")
 
-                def prep(src: str = src, mod: str = mod, ud: Path = ud) -> None:
-                    compile_module(CUSTODES / "lean", src, mod, ud)
+                def prep(src: str = src, mod: str = mod, ud: Path = ud, name: str = p.name, limit: str = limit) -> None:
+                    try:
+                        compile_module(CUSTODES / "lean", src, mod, ud)
+                    except GateError as e:
+                        if heartbeats.exceeded(str(e)):   # an overrun is named, never a plain compile failure
+                            raise GateError(f"{heartbeats.R_EXCEEDED}: cert {name}: the check used more than "
+                                            f"{limit} heartbeats: {e}") from e
+                        raise
                 jobs.append(unit(f"cert {p.name}", CUSTODES / "lean", [mod], ud, ud, 0.0, prep))
 
         reps = [Report("G3") for _ in jobs]
+        _NANODA_THREADS[0], threads_why = nanoda_threads(cfg, len(jobs))
+        rep.note(f"nanoda: {threads_why}")
         with ThreadPoolExecutor(max_workers=UNIT_JOBS) as pool:
             futures = [pool.submit(job, r) for job, r in zip(jobs, reps)]
             errors = [f.exception() for f in futures]
