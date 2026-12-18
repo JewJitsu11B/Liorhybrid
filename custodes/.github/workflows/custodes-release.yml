@@ -52,3 +52,25 @@ jobs:
       run: |
         gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "Custodiet Scientiam $TAG" || true
         gh release upload "$TAG" custodiet-scientiam-*.tar.gz custodiet-scientiam-*.tar.gz.sha256 --clobber
+
+  # v0.1.8.2 item 8: the release must exist with every binary and its checksum, or this workflow fails where the
+  # maintainer sees it (a run that went green with no release behind it is what prompted this check).
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+    - name: the release holds every binary
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ inputs.tag || github.ref_name }}
+        REPO: ${{ github.repository }}
+      run: |
+        names=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')
+        echo "$names"
+        missing=0
+        for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+          for f in "custodiet-scientiam-$TAG-$t.tar.gz" "custodiet-scientiam-$TAG-$t.tar.gz.sha256"; do
+            grep -qxF "$f" <<< "$names" || { echo "missing from release $TAG: $f"; missing=1; }
+          done
+        done
+        exit $missing

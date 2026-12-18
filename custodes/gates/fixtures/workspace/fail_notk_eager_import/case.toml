@@ -1,0 +1,3 @@
+[case]
+mode = "notk"
+plant = "eager_tkinter_import"

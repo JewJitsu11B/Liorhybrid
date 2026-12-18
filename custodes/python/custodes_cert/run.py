@@ -12,10 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import emit, heartbeats, schema
+from . import emit, heartbeats, leansetup, schema
 
 def _is_checkout(d: Path) -> bool:
-    return (d / "gates").is_dir() and (d / "lean").is_dir()
+    """A clone (gates/ and lean/), or the kernel root `custodiet setup lean` made (lean/ and its marker)."""
+    return ((d / "gates").is_dir() and (d / "lean").is_dir()) or leansetup.is_kernel_root(d)
 
 
 def _find_root() -> Path:
@@ -71,6 +72,8 @@ def lean_cmd() -> list[str]:
     env_path = os.environ.get("PATH", "")
     elan = str(Path.home() / ".elan" / "bin")
     os.environ["PATH"] = elan + os.pathsep + env_path if elan not in env_path else env_path
+    # the kernel root of `custodiet setup lean` brings its own elan: ELAN_HOME and its bin/ first on PATH
+    os.environ.update(leansetup.lean_env(os.environ, CUSTODES))
     return ["lake", "env", "lean"]
 
 

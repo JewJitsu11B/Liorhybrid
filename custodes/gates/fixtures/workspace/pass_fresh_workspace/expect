@@ -1,0 +1,5 @@
+pass
+NOTE  WORKSPACE: validate PASS
+NOTE  WORKSPACE: kernel SKIP with the setup line
+NOTE  WORKSPACE: selftest_kernel SKIP with the setup line
+NOTE  WORKSPACE: exit code 3

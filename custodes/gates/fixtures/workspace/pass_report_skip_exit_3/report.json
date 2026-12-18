@@ -1,0 +1,17 @@
+{
+ "schema": "custodes.runreport/1",
+ "exit_code": 3,
+ "bottom_line": "PASSED WITH SKIPS: 1 of 2 step(s) passed, 1 skipped (kernel); a skipped step is not a passed step",
+ "steps": [
+  {
+   "step": "validate",
+   "status": "PASS",
+   "summary": ""
+  },
+  {
+   "step": "kernel",
+   "status": "SKIP",
+   "summary": ""
+  }
+ ]
+}

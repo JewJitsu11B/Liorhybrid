@@ -1,0 +1,2 @@
+fail
+FAIL  WORKSPACE: SKIP counted as PASS: exit code 0, the statuses give 3 (1 skipped: kernel)

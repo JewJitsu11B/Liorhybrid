@@ -1,0 +1,2 @@
+fail
+[beartype_certs] scope_extra tools/doc_stats.py: processed but not declared (scope creep)
