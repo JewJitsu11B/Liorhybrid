@@ -1,0 +1,78 @@
+% Rev. 19 figure: the admissible-discretion band (DESIGN CANDIDATE; illustrative values, not data).
+% Rules drawn from ~/v018-briefs/v02/PAPER_STANDARDS_PLAN.md, "Design candidate: admissible scientific discretion".
+% Totally ordered domain X = [0,10], values V = [0,10]; data points (i(a), f(a)) = (1,2), (4,6), (6,6), (8,7);
+% constitutional ceiling 9 (top of the admissible values), floor 0.
+%   L(x) = max{f(a) : i(a) <= x}: 0 on [0,1), 2 on [1,4), 6 on [4,8), 7 on [8,10]
+%   R(x) = min{f(a) : x <= i(a)}: 2 on [0,1], 6 on (1,6], 7 on (6,8], 9 on (8,10]
+%   forced where L = R: x = 1, [4,6], x = 8.
+% Decision g(x0) = c with x0 = 2.5, c = 4 (inside [L(2.5), R(2.5)] = [2,6]):
+%   L'(x) = L(x) v 4 for x >= 2.5 (4 on [2.5,4)); R'(x) = R(x) ^ 4 for x <= 2.5 (4 on (1,2.5]).
+\begin{tikzpicture}[font=\scriptsize,x=0.62cm,y=0.33cm,
+  edgeL/.style={blue!70!black,line width=1.1pt},
+  edgeR/.style={red!70!black,line width=1.1pt},
+  band/.style={fill=black!10},
+  forced/.style={green!45!black,line width=2.4pt},
+  ceil/.style={orange!80!black,dash dot,line width=0.8pt}]
+\newcommand{\bandaxes}{%
+  \draw[->,black!60] (0,0) -- (10.6,0) node[right] {$x$};
+  \draw[->,black!60] (0,0) -- (0,10.6) node[above] {value};
+  \foreach \t in {0,2,4,6,8,10} {\draw[black!60] (\t,0) -- (\t,-0.25) node[below,font=\tiny] {\t};}
+  \foreach \t in {2,4,6,8} {\draw[black!60] (0,\t) -- (-0.15,\t) node[left,font=\tiny] {\t};}
+  \draw[ceil] (0,9) -- (10,9) node[pos=0.02,above right,font=\tiny,text=orange!80!black] {core-rule ceiling (\texttt{constitutional})};}
+% ================= (a) original authority =================
+\begin{scope}
+\node[anchor=west,font=\small\bfseries] at (-0.4,14.3) {(a) the band from the evidence};
+\node[anchor=west,font=\tiny\sffamily\bfseries,text=orange!80!black] at (-0.4,12.9) {DESIGN CANDIDATE, illustrative values};
+% band
+\fill[band] (0,0) rectangle (1,2);
+\fill[band] (1,2) rectangle (4,6);
+\fill[band] (6,6) rectangle (8,7);
+\fill[band] (8,7) rectangle (10,9);
+\bandaxes
+% edges
+\draw[edgeL] (0,0) -- (1,0) -- (1,2) -- (4,2) -- (4,6) -- (8,6) -- (8,7) -- (10,7);
+\draw[edgeR] (0,2) -- (1,2) -- (1,6) -- (6,6) -- (6,7) -- (8,7) -- (8,9) -- (10,9);
+\draw[forced] (4,6) -- (6,6);
+% data
+\foreach \p in {(1,2),(4,6),(6,6),(8,7)} {\fill[black] \p circle (2.2pt);}
+% labels
+\node[blue!70!black,anchor=north] at (2.5,2) {$L$ (lower edge)};
+\node[red!70!black,anchor=south] at (2.5,6) {$R$ (upper edge)};
+\node[anchor=center,font=\tiny,align=center] at (2.5,4) {permitted:\\a ruling\\may choose};
+\node[green!45!black,anchor=south,font=\tiny,align=center] at (5,7.3) {forced: $L=R$};
+\draw[green!45!black,->,thin] (5,7.4) -- (5,6.25);
+\node[anchor=west,font=\tiny] at (8.05,5.4) {data (\texttt{empirical})};
+\draw[->,thin] (8.6,5.9) -- (8.05,6.8);
+\end{scope}
+% ================= (b) after a decision =================
+\begin{scope}[xshift=8.1cm]
+\node[anchor=west,font=\small\bfseries] at (-0.4,14.3) {(b) a decision $g(x_0)=c$ propagates};
+\node[anchor=west,font=\tiny\sffamily\bfseries,text=orange!80!black] at (-0.4,12.9) {DESIGN CANDIDATE, illustrative values};
+% narrowed band
+\fill[band] (0,0) rectangle (1,2);
+\fill[band] (1,2) rectangle (2.5,4);
+\fill[band] (2.5,4) rectangle (4,6);
+\fill[band] (6,6) rectangle (8,7);
+\fill[band] (8,7) rectangle (10,9);
+% authority removed
+\fill[pattern=north east lines,pattern color=black!55] (1,4) rectangle (2.5,6);
+\fill[pattern=north east lines,pattern color=black!55] (2.5,2) rectangle (4,4);
+\bandaxes
+% old edges, faint
+\draw[blue!70!black,densely dotted,line width=0.6pt] (2.5,2) -- (4,2);
+\draw[red!70!black,densely dotted,line width=0.6pt] (1,6) -- (2.5,6);
+% new edges
+\draw[edgeL] (0,0) -- (1,0) -- (1,2) -- (2.5,2) -- (2.5,4) -- (4,4) -- (4,6) -- (8,6) -- (8,7) -- (10,7);
+\draw[edgeR] (0,2) -- (1,2) -- (1,4) -- (2.5,4) -- (2.5,6) -- (6,6) -- (6,7) -- (8,7) -- (8,9) -- (10,9);
+\draw[forced] (4,6) -- (6,6);
+\foreach \p in {(1,2),(4,6),(6,6),(8,7)} {\fill[black] \p circle (2.2pt);}
+% decision
+\draw[black!60,dashed] (2.5,0) -- (2.5,4);
+\node[below,font=\tiny] at (2.5,-0.9) {$x_0$};
+\node[draw=black,fill=yellow!70,diamond,inner sep=1.6pt] at (2.5,4) {};
+\node[anchor=west,font=\tiny,align=left] at (4.3,2.7) {$c=4$ (\texttt{commitment}):\\$L'=L\vee c$ right of $x_0$,\\$R'=R\wedge c$ left of $x_0$};
+\draw[->,thin] (4.3,3.1) -- (2.75,3.95);
+\node[anchor=west,font=\tiny,align=left] at (0.4,7.9) {hatched: discretion\\removed by the decision};
+\draw[->,thin] (1.5,7.3) -- (1.7,5.6);
+\end{scope}
+\end{tikzpicture}

@@ -1,0 +1,52 @@
+% Rev. 19: x_1 axis labels moved right of the arrow (they overlapped tick 4); (c) note moved off the y axis.
+% Rev. 13 figure. Data: custodiet python/corpus/lp/{textbook_2x2,farkas_two_rows,unbounded_ray}.json
+% (commit 97b5c77). Every coordinate below is a value from those certificates or a point on a line they define.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},x=0.85cm,y=0.85cm,
+  lab/.style={fill=white,inner sep=1pt}]
+% ---------------- (a) optimal: max x1 + x2, (1) x1 + 2x2 <= 4, (2) 3x1 + x2 <= 6 ----------------
+\begin{scope}
+  \fill[blue!12] (0,0) -- (2,0) -- (1.6,1.2) -- (0,2) -- cycle;
+  \draw[->] (-0.1,0) -- (4.4,0) node[right] {$x_1$};
+  \draw[->] (0,-0.1) -- (0,3.6) node[below left] {$x_2$};
+  \foreach \t in {1,2,3,4} \draw (\t,0.06) -- (\t,-0.06) node[below] {\t};
+  \foreach \t in {1,2,3} \draw (0.06,\t) -- (-0.06,\t) node[left] {\t};
+  \draw[blue!70!black] (0,2) -- (4,0) node[pos=0.8,above,lab] {(1)};
+  \draw[blue!70!black] (0.8,3.6) -- (2,0) node[pos=0.06,right,lab] {(2)};
+  \draw[dashed,red!70!black] (0.2,2.6) -- (2.8,0) node[pos=0.9,above right=-1pt,lab] {$v$};
+  \fill[red!70!black] (1.6,1.2) circle (1.8pt);
+  \node[red!70!black,lab,anchor=west] at (2.55,2.2) {$x^\ast=(\tfrac85,\tfrac65)$};
+  \draw[red!70!black,thin] (2.55,2.2) -- (1.65,1.25);
+  \draw[->,thick,black!65] (1.6,1.2) -- ++(0.32,0.64) node[above] {$a_1$};
+  \draw[->,thick,black!65] (1.6,1.2) -- ++(0.75,0.25) node[right] {$a_2$};
+  \draw[->,very thick,red!70!black] (1.6,1.2) -- ++(0.5,0.5) node[above right=-2pt] {$c$};
+  \node at (0.7,0.6) {feasible};
+  \node[font=\small\bfseries] at (2.1,-0.85) {(a) optimal};
+\end{scope}
+% ---------------- (b) infeasible: (1) x1 - x2 <= -2, (2) -x1 + x2 <= 1 ----------------
+\begin{scope}[xshift=5.6cm]
+  \fill[orange!22] (0,2) -- (1.6,3.6) -- (0,3.6) -- cycle;
+  \fill[teal!15] (0,0) -- (0,1) -- (2.6,3.6) -- (3.8,3.6) -- (3.8,0) -- cycle;
+  \draw[->] (-0.1,0) -- (4.0,0) node[right] {$x_1$};
+  \draw[->] (0,-0.1) -- (0,3.6) node[below left] {$x_2$};
+  \foreach \t in {1,2,3} \draw (\t,0.06) -- (\t,-0.06) node[below] {\t};
+  \foreach \t in {1,2,3} \draw (0.06,\t) -- (-0.06,\t) node[left] {\t};
+  \draw[orange!70!black,thick] (0,2) -- (1.6,3.6) node[pos=0.55,left,lab] {(1)};
+  \draw[teal!60!black,thick] (0,1) -- (2.6,3.6) node[pos=0.6,right,lab] {(2)};
+  \node[align=center,teal!40!black] at (2.6,1.1) {(2) holds here;\\(1) never does};
+  \node[font=\small\bfseries] at (1.9,-0.85) {(b) infeasible};
+\end{scope}
+% ---------------- (c) unbounded: (1) x1 - x2 <= 1, (2) x1 - 2x2 <= 0, max x1 + x2 ----------------
+\begin{scope}[xshift=11.2cm]
+  \fill[green!12] (0,0) -- (0,3.6) -- (4.2,3.6) -- (4.2,3.2) -- (2,1) -- cycle;
+  \draw[->] (-0.1,0) -- (4.4,0) node[right] {$x_1$};
+  \draw[->] (0,-0.1) -- (0,3.6) node[below left] {$x_2$};
+  \foreach \t in {1,2,3,4} \draw (\t,0.06) -- (\t,-0.06) node[below] {\t};
+  \foreach \t in {1,2,3} \draw (0.06,\t) -- (-0.06,\t) node[left] {\t};
+  \draw[green!40!black] (0,0) -- (2,1) node[pos=0.55,below right=-1pt,lab] {(2)};
+  \draw[green!40!black] (2,1) -- (4.2,3.2) node[pos=0.6,below right=-1pt,lab] {(1)};
+  \fill[red!70!black] (2,1) circle (1.8pt) node[below=2pt,lab] {$x=(2,1)$};
+  \draw[->,very thick,red!70!black] (2,1) -- (3.1,2.1) node[left=2pt,lab] {$r=(1,1)$};
+  \node[align=center] at (1.45,2.75) {$c\cdot x$ grows\\without bound};
+  \node[font=\small\bfseries] at (2.1,-0.85) {(c) unbounded};
+\end{scope}
+\end{tikzpicture}
