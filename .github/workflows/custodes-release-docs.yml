@@ -5,11 +5,13 @@
 # mirror repository after the maintainer's approval, so this repository polls PyPI instead of receiving an event.
 #
 # Then Claude (anthropics/claude-code-action, pinned by commit) follows custodes/docs/RELEASE_DOCS_BRIEF.md: README,
-# ELI15, a new FM 3-21.LEAN revision, a new novelty review version, the manual index, and a holistic review that
-# cleans artifacts of earlier updates. The workflow then checks the result (release_docs_check.py, doc_stats.py)
+# ELI15, a new FM 3-21.LEAN revision and a new novelty review version (only when the current edition is not already
+# the deployed version's release edition), the manual index, and a holistic review that cleans artifacts of earlier
+# updates. Released editions (docs/manual/errata/released.toml) are never edited; the errata SOP corrects them. The workflow then checks the result (release_docs_check.py, doc_stats.py)
 # and opens a documentation-only pull request for the maintainer. Nothing is merged automatically.
 #
-# Needs the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions).
+# Needs the repository secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions); without it the update
+# job fails at once with one line saying so, before any other work.
 # Pull requests opened with GITHUB_TOKEN do not start other workflows; CI runs when the maintainer pushes or
 # re-runs it on the pull request.
 name: custodes release docs
@@ -65,6 +67,14 @@ jobs:
       VERSION: ${{ needs.detect.outputs.version }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
+      - name: Secret present
+        env:
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::secret ANTHROPIC_API_KEY not set: Settings > Secrets and variables > Actions"
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
         with:
           fetch-depth: 0
@@ -115,7 +125,7 @@ jobs:
           mkdir -p docs/status && echo "$VERSION" > docs/status/docs_version.txt
           if [ -f custodiet-selftest-results.json ]; then python3 tools/doc_stats.py; else echo "doc_stats skipped: no self-test results file in CI (it is checked by the battery)"; fi
           python3 tools/release_docs_check.py --version "$VERSION"
-          if grep -rIl $'—' README.md ELI15.md docs/manual/*.md docs/manual/README.md; then echo "em dash found"; exit 1; fi
+          python3 -c 'import sys,pathlib;b=[p for p in sys.argv[1:] if chr(0x2014) in pathlib.Path(p).read_text(encoding="utf-8")];print(*b,sep="\n");sys.exit(1 if b else 0)' README.md ELI15.md docs/manual/*.md || { echo "em dash found"; exit 1; }
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
