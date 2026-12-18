@@ -2,9 +2,11 @@
 
 Sam Leizerman · LIOR Research Initiative · ORCID 0009-0000-0133-2291
 
+Published on Zenodo: [doi:10.5281/zenodo.25391995](https://doi.org/10.5281/zenodo.25391995) (18 December 2026). This paper follows on from "Field Theoretic Self-Attention", [doi:10.5281/zenodo.25392026](https://doi.org/10.5281/zenodo.25392026).
+
 | Path | Contents |
 |---|---|
-| `nlemmas_paper.pdf` | The paper (42 pages; Zenodo draft 10.5281/zenodo.25391995). |
+| `nlemmas_paper.pdf` | The paper (42 pages; Zenodo: [doi:10.5281/zenodo.25391995](https://doi.org/10.5281/zenodo.25391995)). |
 | `cheatsheet/symbol_cheatsheet.pdf` | Every symbol in the paper: how to say it, what it means and where it is defined, plus letters with more than one job. |
 | `src/` | `paper.py` builds the paper (reportlab); `figs.py`, `figs_neil.py`, `plots.py` regenerate `src/figs/`. |
 | `defs/`, `semigroup/`, `category/`, `games/`, `su3/` | Lean 4 files and Python checks cited in Appendix A (paths there are relative to this folder). |

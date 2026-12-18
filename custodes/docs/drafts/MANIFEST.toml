@@ -1,0 +1,85 @@
+# Drafts record, written by tools/drafts.py register (never by hand). One [[draft]] per filed PDF under
+# docs/drafts/: path, group, the source it was built from, version, date filed (Arizona time) and sha256.
+# `superseded_by` names the newer version of the same document. tools/drafts.py check (pre-commit and CI) fails
+# when a filed PDF does not match its sha256 or a listed file is missing.
+
+[[draft]]
+path = "docs/drafts/papers/nlemmas13/nlemmas13_cr1.pdf"
+group = "papers"
+stem = "nlemmas13"
+source = "paper-review-0181/nlemmas13/rewrite/src/corrected.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "1b718e89d41786f99bbb33048d892151c2edf703a6c0426007ad9a806929a760"
+
+[[draft]]
+path = "docs/drafts/papers/nlemmas13/comparison_cr1.pdf"
+group = "papers"
+stem = "comparison"
+source = "paper-review-0181/nlemmas13/comparison.md"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "1520c583cd59d08448c896b317d8c9132a29660e3b3f0f44e73d1193e9a0e3e7"
+
+[[draft]]
+path = "docs/drafts/papers/strongcp171/strongcp171_cr1.pdf"
+group = "papers"
+stem = "strongcp171"
+source = "paper-review-0181/strongcp171/rewrite/src/corrected.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "7c05585585069f02551313d34526ea9a9a76c2f4775e0c8119bc613a136809c5"
+
+[[draft]]
+path = "docs/drafts/papers/strongcp171/comparison_cr1.pdf"
+group = "papers"
+stem = "comparison"
+source = "paper-review-0181/strongcp171/comparison.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "2a2104aa1b7175c73a561af9e7e9ebf405683b2429631b09397fb77fd2804a44"
+
+[[draft]]
+path = "docs/drafts/papers/fta_matrix5/fta_matrix5_cr1.pdf"
+group = "papers"
+stem = "fta_matrix5"
+source = "paper-review-0181/fta_matrix5/rewrite/src/corrected.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "cdd6a32d35fb39b3697bab47ae806ff3336f1fb92a0813ee6f7ec4fbf552b438"
+
+[[draft]]
+path = "docs/drafts/papers/fta_matrix5/comparison_cr1.pdf"
+group = "papers"
+stem = "comparison"
+source = "paper-review-0181/fta_matrix5/rewrite/src/comparison.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "f9dd9d3c6183e7a2945c054dce4b50c8c516a46393ef235372c6d0f504108c63"
+
+[[draft]]
+path = "docs/drafts/papers/fta_category3/fta_category3_cr1.pdf"
+group = "papers"
+stem = "fta_category3"
+source = "paper-review-0181/fta_category3/rewrite/src/corrected.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "2e2d472cbbe6d987d3ee5bfd7ac93f65fec5e13e07736f34a0af94722c25844e"
+
+[[draft]]
+path = "docs/drafts/papers/fta_category3/comparison_cr1.pdf"
+group = "papers"
+stem = "comparison"
+source = "paper-review-0181/fta_category3/comparison.tex"
+version = "cr1"
+date = "2026-12-18"
+sha256 = "2d6ee528cc574d759f707043bcfbbbfb25a47cf951c0f162ff88f1edb686999b"
+
+[[draft]]
+path = "docs/drafts/reviews/benchmark_review_2026-12-18.pdf"
+group = "reviews"
+stem = "benchmark_review"
+source = "paper-review-0181/SUMMARY.tex"
+version = "2026-12-18"
+date = "2026-12-18"
+sha256 = "894bf95c4ec57e769c98770642354dc4fabde5482b1fce81ef052afe8d8785d0"

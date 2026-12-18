@@ -95,6 +95,8 @@ for tex in $(ls *.tex 2>/dev/null); do
   pdf="${tex%.tex}.pdf"
   if pdftotext "$pdf" - | "$PY" -c 'import sys; t=sys.stdin.read(); sys.exit(0 if any(ord(c)>0xFFFF or c=="\ufffd" for c in t) else 1)'; then row glyphs FAIL "non-BMP or replacement glyphs in text layer"; fail=1
   else row glyphs PASS "text layer clean"; fi
+  # post-build: a DRAFT-stamped build is filed under custodes/docs/drafts/ (group from custodes/docs/drafts/groups.toml)
+  run drafts python3 "$ROOT/custodes/tools/drafts.py" register-built "$DIR/$tex"
 done
 echo "RESULT: $( [ $fail -eq 0 ] && echo PASS || echo FAIL )" | tee -a "$REPORT"
 exit $fail

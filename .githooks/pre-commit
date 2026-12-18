@@ -3,9 +3,12 @@
 # tracked file of the Liorhybrid map), then the Liorhybrid root. Enable once per clone:
 #   git config core.hooksPath .githooks
 # The PDFs need pdflatex; without it only the Markdown maps are refreshed (CI checks only Markdown).
+# First, the drafts record (custodes/docs/drafts/README.md): a DRAFT-stamped build left unregistered, an edited
+# filed draft, a stamped released source or a missing filed file stops the commit.
 set -e
 top=$(git rev-parse --show-toplevel)
 cd "$top"
+python3 custodes/tools/drafts.py check
 pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
 python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
 git add custodes/REPO_MAP.md
