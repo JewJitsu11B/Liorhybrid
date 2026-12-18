@@ -338,7 +338,7 @@ def test_helpers(tmp_path: Path) -> None:
     assert g8_scope.find_root(root / "gates") == root
     assert g8_scope.MUTMUT_ALLOWED == ("python/custodes_cert/**", "gates/**")
     assert g8_scope.RANDOMIZED == ("python/check_*.py",)
-    assert g8_scope.Z3_FAMILIES == {"unique_solve", "posdef", "farkas", "lp", "games"}
+    assert g8_scope.Z3_FAMILIES == {"unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting"}
     assert g8_scope.V("r", "i", "m").line("st") == "[st] r i: m"
 
 
