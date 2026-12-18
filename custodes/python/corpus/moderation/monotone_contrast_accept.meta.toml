@@ -1,0 +1,9 @@
+# provenance for monotone_contrast_accept.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed; bounds without point identification after C. F. Manski, Nonparametric bounds on treatment effects, Am. Econ. Rev. 80(2) (1990) 319-323"
+citation_status = "unvalidated"
+assumptions = "response nondecreasing in the dose (d(u, v) = 0 if u >= v, else infinity); strata independent"
+claim = "at dose 2 the response in stratum A exceeds the response in stratum B by more than 1/2 (bands [2, 5] and [0, 1]: 1 + 1/2 < 2)"
+scope = "bounds effect differences under the stated data only; not a causal claim about the moderator; the joint band is the product of the two bands, sharp only under their independence"
+expected = "ACCEPT"
+expected_verdict = "accept"

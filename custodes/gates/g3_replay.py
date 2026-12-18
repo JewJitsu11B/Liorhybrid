@@ -1061,6 +1061,30 @@ def release_cone(rep: Report, cones: list[UnitCone], run_id: str, signers_root: 
     rep.note(f"release: {summary} (run {run_id})")
 
 
+def run_preflight(target: Path, argv: list[str], release: bool, fresh: bool, rep: Report) -> None:
+    """The G3 preflight (python/custodes_cert/preflight.py) before any unit: a stale build, a wrong export
+    format, a cap a unit's recorded peak does not fit, a dropped unit, a fresh-closure mode or an estimate past
+    the time limit refuses the run here (exit 2), in seconds. Fixture targets (gates/fixtures) are exempt: they
+    are G0's planted cases, with test hooks by design. --fresh-closure is a manual audit: it is not refused
+    here, but noted (the runner, the battery and the self-test refuse it in their own preflight)."""
+    if (GATES / "fixtures") in target.resolve().parents:
+        rep.note("preflight: skipped for a fixture target (gates/fixtures)")
+        return
+    from custodes_cert import preflight, runner
+    step = runner.load_registry(CUSTODES).step("g3")
+    timeout = step.timeout_s if step is not None and step.timeout_s else OLEAN_TIMEOUT
+    s = preflight.g3_settings(CUSTODES, target, [a for a in argv if not fresh or a != "--fresh-closure"],
+                              release, timeout, "release" if release else "")
+    checks = preflight.g3_checks(s)
+    for c in checks:
+        for n in c.notes:
+            rep.note(f"preflight {c.name}: {n}")
+    findings = [f for c in checks for f in c.findings]
+    if findings:
+        raise GateError("preflight refused the G3 run before any unit: " + "; ".join(findings))
+    rep.note(f"preflight: {len(checks)} G3 checks passed in {sum(c.seconds for c in checks):.1f} s")
+
+
 def gate() -> int:
     import argparse
     ap = argparse.ArgumentParser()
@@ -1085,6 +1109,7 @@ def gate() -> int:
     rep = Report("G3")
     rep.note("path B (leanchecker on .olean): " + ("--fresh, whole closure (manual audit)" if fresh
                                                    else "default mode"))
+    run_preflight(Path(a.target), sys.argv[1:], release, fresh, rep)
     lean = t.lean()
     host = t.root / lean["project"] if lean.get("mode", "project") == "project" else CUSTODES / "lean"
     units = 0

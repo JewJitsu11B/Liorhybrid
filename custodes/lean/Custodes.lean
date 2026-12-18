@@ -43,9 +43,14 @@ import Custodes.Games.Normal
 import Custodes.Games.Correlated
 import Custodes.Games.ZeroSum
 import Custodes.Games.Interval
+import Custodes.Games.Core
 import Custodes.Matrix.Sparse
 import Custodes.Topology.HP2
 import Custodes.Algebra.OctHopf
 import Custodes.Policy.Gate
 import Custodes.Policy.Budget
 import Custodes.Policy.Main
+import Custodes.Social.Rup
+import Custodes.Social.Voting
+import Custodes.Social.VotingExamples
+import Custodes.Inference.Moderation

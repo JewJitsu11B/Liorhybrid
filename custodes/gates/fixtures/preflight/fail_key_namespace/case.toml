@@ -1,0 +1,3 @@
+[case]
+check = "keys"
+namespaces = ["toolcert", "receipt"]

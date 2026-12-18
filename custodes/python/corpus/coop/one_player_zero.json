@@ -1,0 +1,16 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.coop_core_member",
+ "field": "Q",
+ "data": {
+  "n": 1,
+  "v": [
+   "0",
+   "0"
+  ],
+  "x": [
+   "0"
+  ]
+ },
+ "sha256": "80b82328111e9331e2cfae9a9d28ec76c2064d2537feb39f2d4b61b6b9d383e9"
+}

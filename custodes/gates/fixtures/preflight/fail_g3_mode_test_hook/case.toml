@@ -1,0 +1,3 @@
+[case]
+check = "g3-mode"
+replay_cfg = { library = true, pin_file = "pins.toml" }

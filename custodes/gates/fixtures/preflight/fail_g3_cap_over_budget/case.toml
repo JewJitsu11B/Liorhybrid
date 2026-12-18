@@ -1,0 +1,3 @@
+[case]
+check = "g3-memory"
+caps_g = { olean = 48, kernel = 12 }
