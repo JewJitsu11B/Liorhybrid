@@ -39,13 +39,13 @@
   \node[done] (h4) at (2*\dx,-3*\dy) {\textbf{Steps 4, 6, 7}: \textbf{signed} receipts; sandbox; \textbf{attacks}, 31 of 31 refused; released as v0.1.8};
   \node[hard] (h5) at (2*\dx,-4*\dy) {\textbf{Library}: per-declaration certificates on demand; signed reuse; Builder paused, declaration-level rebuild next};
   % v0.1.8.1, Operation Catch Up (the v0.1.7 families plus the release tooling)
-  \node[prog] at (3*\dx,0) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation (Lean prototype)};
-  \node[prog] at (3*\dx,-\dy) {\textbf{F3b Social choice by SAT}: producer pinned (PR 60); Arrow base case passes the Lean prototype};
-  \node[plan] at (3*\dx,-2*\dy) {\textbf{Coalitions}: core allocation; balanced collection};
-  \node[plan] at (3*\dx,-3*\dy) {\textbf{Minimal infeasibility}: Farkas set, every condition needed};
-  \node[plan] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}: conditional effects, interaction bounds};
-  \node[plan] at (3*\dx,-5*\dy) {\textbf{Marginal problems}: bounds over the joints matching given marginals (F1)};
-  \node[hard] at (3*\dx,-6*\dy) {\textbf{Release tooling}: preflight (G3 gate), record-only steps, timeouts, release principal, incident log};
+  \node[prog] at (3*\dx,0) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation (Lean in main)};
+  \node[prog] at (3*\dx,-\dy) {\textbf{F3b Social choice by SAT}: fast checker in main; 3 voters in 3.5 s};
+  \node[prog] at (3*\dx,-2*\dy) {\textbf{Coalitions}: core allocation; balanced collection};
+  \node[prog] at (3*\dx,-3*\dy) {\textbf{Minimal infeasibility}: Farkas set, every condition needed};
+  \node[prog] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}: conditional effects, interaction bounds};
+  \node[prog] at (3*\dx,-5*\dy) {\textbf{Marginal problems}: bounds over the joints matching given marginals (F1)};
+  \node[hard] at (3*\dx,-6*\dy) {\textbf{Release tooling}: preflight in main; timeouts built; record-only steps, release principal, incident log};
   % v0.2
   \node[goal] (g) at (6*\dx,-1*\dy) {\textbf{Phase 2, suppression}: every catalogued attack, using the v0.1.8 harness, refused for its named reason; no family added};
   \node[goal] (g2) at (6*\dx,-3*\dy) {\textbf{Public alpha}: paper review (arXiv or PDF in, every claim classified), local files in the GUI, clean install, CI green};
