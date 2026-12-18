@@ -1,0 +1,24 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.vote_plurality",
+ "field": "Q",
+ "data": {
+  "n": 3,
+  "ballots": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    2,
+    0
+   ]
+  ],
+  "winners": [
+   0,
+   1
+  ]
+ },
+ "sha256": "028db2d09a0eb9f87558a9b8fe040a2a73966edd1de0ada5daed05d67dd7183d"
+}

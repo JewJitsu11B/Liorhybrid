@@ -1,0 +1,9 @@
+# provenance for plurality_condorcet_loser.json (not part of the hashed certificate)
+spec_id = "Q.vote_plurality"
+source = "constructed (the classic three-way split)"
+citation_status = "constructed"
+assumptions = "four voters A > B > C, three B > C > A, two C > B > A"
+claim = "plurality elects A (4 first places), although A loses both pairwise contests 4 to 5"
+scope = "this profile only; nothing about other profiles or about the rule in general; the certificate states the plurality winner set; that A is the Condorcet loser is the companion statement plurality_condorcet_loser_condorcet"
+expected = "ACCEPT"
+expected_value = "[0]"

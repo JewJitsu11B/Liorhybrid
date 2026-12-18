@@ -1,0 +1,8 @@
+# provenance for six_alternatives_not_manipulable.json (not part of the hashed certificate)
+spec_id = "Q.vote_not_manipulable"
+source = "constructed (the plan's limit n = 6: all 720 ballots enumerated by the kernel)"
+citation_status = "constructed"
+assumptions = "three voters over six alternatives; plurality with tie-break order 0, 1, ..., 5; voter 1"
+claim = "alternative 0 has two first places from voters 0 and 2; no ranking voter 1 reports changes that, so voter 1 (who prefers 1) cannot gain"
+scope = "that profile and that voter only"
+expected = "ACCEPT"

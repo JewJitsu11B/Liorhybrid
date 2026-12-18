@@ -1,0 +1,8 @@
+# provenance for dictatorship_not_manipulable.json (not part of the hashed certificate)
+spec_id = "Q.vote_not_manipulable"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the rule elects voter 0's top choice; voter 0"
+claim = "voter 0 cannot gain: the dictator already gets the favourite"
+scope = "that profile and that voter only; not the general fact that dictatorship is strategy-proof"
+expected = "ACCEPT"

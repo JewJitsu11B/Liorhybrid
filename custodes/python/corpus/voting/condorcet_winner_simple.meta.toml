@@ -1,0 +1,9 @@
+# provenance for condorcet_winner_simple.json (not part of the hashed certificate)
+spec_id = "Q.vote_condorcet_winner"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "ballots A > B > C, A > C > B, B > C > A"
+claim = "A beats B and C, each 2 to 1: A is the Condorcet winner"
+scope = "this profile only; nothing about other profiles or about the rule in general"
+expected = "ACCEPT"
+expected_value = "0"
