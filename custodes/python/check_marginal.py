@@ -10,23 +10,31 @@ from assignments directly (own code, not the Lean definition), then checks:
 * Vorob'ev, empirically: 200 random pairwise-consistent families on the acyclic cover XY, YZ all
   glue (LP); on the cyclic cover XY, YZ, XZ some do not, and each infeasible one is caught by a
   Farkas vector recomputed from the LP dual and verified exactly.
-Prints PASS/FAIL counts; exits 1 on any FAIL.
+* the marginal-problem corpus (python/corpus/marginal, specs Q.marg_*, lean/Custodes/Inference/
+  MarginalBounds.lean): each claim decided exactly from the tables and the target by vertex enumeration
+  (sympy), never reading the witnesses, then the reported bounds, verdict and witnesses compared; planted
+  faults refused for named reasons; the Frechet two-way bounds reproduced on 40 random margin pairs.
+Prints PASS/FAIL counts; exits 1 on any FAIL. `check_marginal.py --certs FILE...` re-checks the given
+marginal certificates only.
 """
 from __future__ import annotations
 
 import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")   # BLAS would otherwise start one thread per core (measured up to 78)
+import json
+import math
 import random
 import re
 import sys
 from collections.abc import Callable, Sequence
 from fractions import Fraction as F
-from itertools import product
+from itertools import combinations, product
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+import sympy as sp
 from jaxtyping import Float
 from scipy.optimize import OptimizeResult, linprog
 
@@ -190,7 +198,298 @@ def random_pair(rng: random.Random) -> tuple[list[F], F]:
     return [t / 2, (1 - t) / 2, (1 - t) / 2, t / 2], t
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Marginal-problem certificates (lean/Custodes/Inference/MarginalBounds.lean, specs Q.marg_*): an exact
+# re-check sharing no code with custodes_cert. The claim is decided from the tables and the target alone:
+# both linear programs over the Frechet class { p >= 0 : M p = q } are solved by vertex enumeration in sympy
+# (every basic solution of M p = q, exactly), never reading y, u, l or p_star; then the reported numbers are
+# compared and the witnesses checked. M is built here from assignments: joint cells in mixed radix with
+# variable 0 fastest, each scope's cells in mixed radix in its listed order, first variable fastest.
+
+CORPUS = _ROOT / "python" / "corpus" / "marginal"
+MARG_SPECS = ("Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified", "Q.marg_no_joint")
+Range = tuple[F, F] | None      # (min, max) of the target over the class, or None when the class is empty
+
+
+class Malformed(ValueError):
+    """A certificate this re-check cannot read; refused with a named reason."""
+
+
+def _rat(v: object) -> F:
+    if not isinstance(v, str):
+        raise Malformed(f"not a rational string: {v!r}")
+    try:
+        return F(v)
+    except (ValueError, ZeroDivisionError) as e:
+        raise Malformed(f"not a rational string: {v!r}") from e
+
+
+def _list(v: object) -> list[object] | None:
+    """v as a JSON array (elements not yet inspected), or None."""
+    return cast("list[object]", v) if isinstance(v, list) else None
+
+
+def _obj(v: object) -> dict[str, object] | None:
+    """v as a JSON object (values not yet inspected), or None."""
+    return cast("dict[str, object]", v) if isinstance(v, dict) else None
+
+
+def _rats(v: object, n: int | None = None) -> list[F]:
+    xs = _list(v)
+    if xs is None or (n is not None and len(xs) != n):
+        raise Malformed(f"expected a list of {n} rationals")
+    return [_rat(x) for x in xs]
+
+
+def _ints(v: object) -> list[int]:
+    xs = _list(v)
+    if xs is None:
+        raise Malformed("expected a list of integers")
+    out: list[int] = []
+    for x in xs:
+        if not isinstance(x, int) or isinstance(x, bool):
+            raise Malformed("expected a list of integers")
+        out.append(x)
+    return out
+
+
+def joint_cells(ar: Sequence[int]) -> list[tuple[int, ...]]:
+    """Every assignment of the variables, variable 0 fastest (so the index of a tuple is its mixed radix)."""
+    return [tuple(reversed(t)) for t in product(*[range(a) for a in reversed(ar)])]
+
+
+def scope_rows(ar: Sequence[int], scopes: Sequence[Sequence[int]]) -> list[list[F]]:
+    """One row per (scope, scope cell): 1 on the joint cells that restrict to that scope cell."""
+    js = joint_cells(ar)
+    out: list[list[F]] = []
+    for S in scopes:
+        local = [tuple(reversed(t)) for t in product(*[range(ar[v]) for v in reversed(S)])]
+        for cell in local:
+            out.append([F(int(all(s[v] == cell[i] for i, v in enumerate(S)))) for s in js])
+    return out
+
+
+def frechet_vertices(M: Sequence[Sequence[F]], q: Sequence[F]) -> list[list[F]]:
+    """Every vertex of { p >= 0 : M p = q }: the nonnegative basic solutions, exactly (sympy)."""
+    full = sp.Matrix([[sp.Rational(str(x)) for x in r] for r in M])
+    rhs = sp.Matrix([sp.Rational(str(x)) for x in q])
+    r, c = full.rank(), len(M[0])
+    if full.row_join(rhs).rank() != r:
+        return []                       # M p = q has no solution at all
+    out: list[list[F]] = []
+    for B in combinations(range(c), r):
+        sub = sp.Matrix([[full[i, j] for j in B] for i in range(len(M))])
+        if sub.rank() < r:
+            continue
+        sol, _ = sub.gauss_jordan_solve(rhs)
+        x = [F(str(sol[i])) for i in range(r)]
+        if min(x, default=F(0)) < 0:
+            continue
+        p = [F(0)] * c
+        for j, v in zip(B, x):
+            p[j] = v
+        if p not in out:
+            out.append(p)
+    return out
+
+
+_VERTICES: dict[str, list[list[F]]] = {}     # by (arities, scopes, tables): several certificates share data
+
+
+def target_range(ar: Sequence[int], scopes: Sequence[Sequence[int]], q: Sequence[F],
+                 cf: Sequence[F]) -> Range:
+    """(min, max) of cf.p over the class from its vertices (the class is a bounded polytope)."""
+    key = repr((list(ar), [list(S) for S in scopes], list(q)))
+    if key not in _VERTICES:
+        _VERTICES[key] = frechet_vertices(scope_rows(ar, scopes), q)
+    V = _VERTICES[key]
+    if not V:
+        return None
+    vals = [dot(cf, p) for p in V]
+    return F(min(vals)), F(max(vals))
+
+
+def in_class(M: Sequence[Sequence[F]], q: Sequence[F], p: Sequence[F]) -> str | None:
+    """None if p is a joint distribution matching every table, else why not."""
+    if len(p) != len(M[0]):
+        return "wrong length"
+    if min(p) < 0:
+        return "a negative cell"
+    if sum(p) != 1:
+        return "total mass is not one"
+    if [dot(r, p) for r in M] != list(q):
+        return "a table entry is missed"
+    return None
+
+
+def recheck_marginal(cert: object) -> str | None:
+    """None if the certificate's claim holds and its witnesses check, else the named reason."""
+    try:
+        cobj = _obj(cert)
+        if cobj is None or cobj.get("spec_id") not in MARG_SPECS:
+            return f"out_of_scope: {cobj.get('spec_id') if cobj is not None else cert!r}"
+        s, d = str(cobj["spec_id"]), _obj(cobj.get("data"))
+        if d is None:
+            raise Malformed("data")
+        ar = _ints(d.get("vars"))
+        sc_raw = _list(d.get("scopes"))
+        if not sc_raw:
+            raise Malformed("scopes")
+        scopes = [_ints(S) for S in sc_raw]
+        if not ar or min(ar) < 1 or any(not S or len(set(S)) != len(S) or min(S) < 0 or max(S) >= len(ar)
+                                        for S in scopes):
+            raise Malformed("arities or scopes")
+        if math.prod(ar) > 1024:
+            raise Malformed("more than 1024 joint cells")
+        tb = _list(d.get("tables"))
+        if tb is None or len(tb) != len(scopes):
+            raise Malformed("one table per scope")
+        tables = [_rats(t, math.prod(ar[v] for v in S)) for t, S in zip(tb, scopes)]
+        if any(min(t) < 0 or sum(t) != 1 for t in tables):
+            raise Malformed("every table must be nonnegative and sum to one")
+    except Malformed as e:
+        return f"malformed: {e}"
+    q = [x for t in tables for x in t]
+    M = scope_rows(ar, scopes)
+    k, c = len(M), len(M[0])
+    try:
+        if s == "Q.marg_no_joint":
+            if frechet_vertices(M, q):
+                return "joint_exists: the tables admit a joint distribution"
+            y = _rats(d.get("y"), k)
+            if min(dot(y, [M[r][g] for r in range(k)]) for g in range(c)) < 0 or dot(y, q) >= 0:
+                return "farkas_invalid: y^T M >= 0 and y.q < 0 fail"
+            return None
+        cf = _rats(d.get("c"), c)
+        rng = target_range(ar, scopes, q, cf)
+        if rng is None:
+            return "vacuous: the tables admit no joint distribution, so no bound is a claim about one"
+        lo, hi = rng
+        if s == "Q.marg_nonidentified":
+            if lo == hi:
+                return f"identified: every matching joint gives {lo}"
+            p, p2 = _rats(d.get("p"), c), _rats(d.get("p_prime"), c)
+            for name, w in (("p", p), ("p_prime", p2)):
+                why = in_class(M, q, w)
+                if why:
+                    return f"attain_invalid: {name} is not in the class ({why})"
+            if dot(cf, p) == dot(cf, p2):
+                return "same_target: p and p_prime give the same target"
+            return None
+        sides = {"Q.marg_upper": [("u", "y", "p_star", "upper")], "Q.marg_lower": [("l", "y", "p_star", "lower")],
+                 "Q.marg_verdict": [("L", "y_lower", "p_lower", "lower"), ("U", "y_upper", "p_upper", "upper")]}[s]
+        for vkey, ykey, pkey, side in sides:
+            want = hi if side == "upper" else lo
+            got = _rat(d.get(vkey))
+            if got != want:
+                return f"bound_mismatch: {vkey} = {got}, the {side} bound is {want}"
+            y = _rats(d.get(ykey), k)
+            col = [dot(y, [M[r][g] for r in range(k)]) for g in range(c)]
+            dual_ok = all((a >= b) if side == "upper" else (a <= b) for a, b in zip(col, cf))
+            if not dual_ok:
+                return f"dual_infeasible: {ykey} violates M^T y {'>=' if side == 'upper' else '<='} c"
+            if dot(y, q) != got:
+                return f"dual_value: {ykey}.q = {dot(y, q)}, not {got}"
+            p = _rats(d.get(pkey), c)
+            why = in_class(M, q, p)
+            if why:
+                return f"attain_invalid: {pkey} is not in the class ({why})"
+            if dot(cf, p) != got:
+                return f"attain_value: c.{pkey} = {dot(cf, p)}, not {got}"
+        if s == "Q.marg_verdict":
+            tau = _rat(d.get("tau"))
+            want_v = "accept" if tau < lo else "reject" if hi < tau else "abstain"
+            if d.get("verdict") != want_v:
+                return f"verdict_mismatch: claimed {d.get('verdict')!r}, the range [{lo}, {hi}] against {tau} " \
+                       f"gives {want_v}"
+        return None
+    except Malformed as e:
+        return f"malformed: {e}"
+
+
+def corrupt(cert: Any, how: str) -> Any:
+    """A planted fault: the certificate with one named corruption (the sha256 is not recomputed)."""
+    c = json.loads(json.dumps(cert))
+    d = c["data"]
+    if how == "dual_cell_off":              # one dual entry one unit of the denominator lower
+        y = [F(x) for x in d["y"]]
+        i = max(range(len(y)), key=lambda j: y[j])
+        y[i] -= F(1, F(d["u"]).denominator)
+        d["y"] = [str(x) for x in y]
+    elif how == "u_unit_below":             # the bound one unit of the denominator below the maximum
+        u = F(d["u"])
+        d["u"] = str(u - F(1, u.denominator))
+    elif how == "p_star_entry_off":         # the attaining joint moves mass between two cells: a table entry missed
+        p = [F(x) for x in d["p_star"]]
+        i = next(j for j, x in enumerate(p) if x > 0)
+        p[i] -= F(1, 5)
+        p[(i + 1) % len(p)] += F(1, 5)
+        d["p_star"] = [str(x) for x in p]
+    elif how == "p_star_negative":          # every table still matched, one cell negative
+        p = [F(x) for x in d["p_star"]]
+        p = [p[0] - F(1, 5), p[1] + F(1, 5), p[2] + F(1, 5), p[3] - F(1, 5)]
+        d["p_star"] = [str(x) for x in p]
+    elif how == "inconsistent_tables":      # the second pair table moves Y to 3/4: no joint at all
+        d["tables"][1] = ["1/8", "3/8", "1/8", "3/8"]
+    elif how == "p_prime_equals_p":
+        d["p_prime"] = list(d["p"])
+    elif how == "verdict_to_accept":
+        d["verdict"] = "accept"
+    elif how == "tables_consistent":        # the third pair table made X = Z: a joint exists
+        d["tables"][2] = ["1/2", "0", "0", "1/2"]
+    elif how == "farkas_y_off":
+        d["y"][0] = str(F(d["y"][0]) - 5)
+    elif how == "tables_disagree":          # the pair tables of the bound disagree on Y (vacuity)
+        d["tables"][1] = ["1/8", "3/8", "1/8", "3/8"]
+    else:
+        raise ValueError(how)
+    return c
+
+
+# (corpus certificate, corruption, the reason it must be refused for)
+PLANTED: list[tuple[str, str, str]] = [
+    ("sixty_forty_upper", "dual_cell_off", "dual_infeasible"),
+    ("sixty_forty_upper", "u_unit_below", "bound_mismatch"),
+    ("sixty_forty_upper", "p_star_entry_off", "attain_invalid"),
+    ("sixty_forty_lower", "p_star_negative", "attain_invalid"),
+    ("xor_upper", "inconsistent_tables", "vacuous"),
+    ("xor_nonidentified", "p_prime_equals_p", "same_target"),
+    ("sixty_forty_tie", "verdict_to_accept", "verdict_mismatch"),
+    ("specker_no_joint", "tables_consistent", "joint_exists"),
+    ("specker_no_joint", "farkas_y_off", "farkas_invalid"),
+    ("xor_threeway_point", "tables_disagree", "vacuous"),
+]
+
+
+def check_marginal_corpus() -> None:
+    files = sorted(CORPUS.glob("*.json"))
+    ok(f"marginal corpus present ({len(files)} certificates)", len(files) >= 14)
+    certs = {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in files}
+    for name, cert in certs.items():
+        why = recheck_marginal(cert)
+        ok(f"marginal certificate {name}.json: {why}", why is None)
+    for name, how, want in PLANTED:
+        if name not in certs:
+            bad(f"planted fault {name}/{how}: {name}.json missing")
+            continue
+        why = recheck_marginal(corrupt(certs[name], how))
+        ok(f"planted fault {name}/{how}: refused as {why}, want {want}", why is not None and why.startswith(want))
+    # Frechet (1951) / Hoeffding (1940), two binary events: the exact range of P(A and B) is
+    # [max(0, a + b - 1), min(a, b)]; the vertex enumeration must reproduce it
+    rng = random.Random(1951)
+    for trial in range(40):
+        a, b = F(rng.randint(0, 10), 10), F(rng.randint(0, 10), 10)
+        r = target_range([2, 2], [[0], [1]], [1 - a, a, 1 - b, b], [F(0), F(0), F(0), F(1)])
+        ok(f"Frechet trial {trial}: a = {a}, b = {b}: range {r}", r == (max(F(0), a + b - 1), min(a, b)))
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["--certs"]:        # re-check the given marginal certificates only
+        for f in sys.argv[2:]:
+            why = recheck_marginal(json.loads(Path(f).read_text(encoding="utf-8")))
+            ok(f"marginal certificate {f}: {why}", why is None)
+        print(f"PASS={npass} FAIL={nfail}")
+        return 1 if nfail else 0
     _highs_one_thread(linprog)
     models = parse_lean(LEAN.read_text(encoding="utf-8"))
     if not models:
@@ -219,6 +518,7 @@ def main() -> int:
                 and dot(y, p_tri) < 0
             ok(f"cyclic trial {trial}: exact Farkas witness", good)
     ok(f"cyclic cover has non-gluing families ({cyc_bad}/200)", cyc_bad > 0)
+    check_marginal_corpus()
     print(f"PASS={npass} FAIL={nfail}")
     return 1 if nfail else 0
 

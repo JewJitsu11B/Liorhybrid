@@ -68,16 +68,16 @@ def check_shape(ar: Sequence[int], scopes: Sequence[Sequence[int]], tables: Sequ
         raise SchemaError(f"the joint has {marginal.cells(ar)} cells, more than {MAX_CELLS}")
     if not 1 <= len(scopes) <= MAX_SCOPES:
         raise SchemaError(f"scopes must be a list of 1 to {MAX_SCOPES} scopes")
-    for S in scopes:
-        if not S or len(set(S)) != len(S) or any(not 0 <= v < len(ar) for v in S):
-            raise SchemaError(f"scope {list(S)} must list distinct variables in range, at least one")
+    for scope in scopes:
+        if not scope or len(set(scope)) != len(scope) or any(not 0 <= v < len(ar) for v in scope):
+            raise SchemaError(f"scope {list(scope)} must list distinct variables in range, at least one")
     if len(tables) != len(scopes):
         raise SchemaError("one table per scope")
-    for S, t in zip(scopes, tables):
-        if len(t) != marginal.scope_cells(ar, S):
-            raise SchemaError(f"the table of scope {list(S)} must have {marginal.scope_cells(ar, S)} cells")
+    for scope, t in zip(scopes, tables):
+        if len(t) != marginal.scope_cells(ar, scope):
+            raise SchemaError(f"the table of scope {list(scope)} must have {marginal.scope_cells(ar, scope)} cells")
         if any(x < 0 for x in t) or sum(t) != 1:
-            raise SchemaError(f"the table of scope {list(S)} must be nonnegative and sum to one")
+            raise SchemaError(f"the table of scope {list(scope)} must be nonnegative and sum to one")
 
 
 def _common(data: Data) -> Common:
