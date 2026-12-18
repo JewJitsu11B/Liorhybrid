@@ -13,7 +13,10 @@
 # --preflight runs the general preflight (python/custodes_cert/preflight.py: toolchain, pinned binaries, tree,
 #   disk, the memory budget against the pool, forbidden flags in COMMAND) before reserving or running anything;
 #   a refusal exits 2 with its named reason and records nothing. --preflight-g3 adds the G3 checks.
-# Peak RSS comes from /usr/bin/time. Prints "estimate: N s" from the series' 5-run average before running, and
+# Peak memory: the command runs in its own cgroup scope (the --budget or --cap scope, or one made for it), and the
+#   peak is the larger of that scope's memory.peak (tools/cgpeak.sh; every process the scope held, page cache
+#   included, as the cap counts it) and /usr/bin/time's largest reaped process. Processes the command leaves
+#   running in its scope are stopped when it returns. Without systemd-run only /usr/bin/time is used. Prints "estimate: N s" from the series' 5-run average before running, and
 # the command's own exit code is returned unchanged. A ledger failure is reported and ignored: timing never
 # changes a result.
 set -u
@@ -64,14 +67,22 @@ if [ -n "$budget" ]; then
   pre=(env PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.membudget run
        "${size[@]}" --priority "$priority" --label "$id${variant:+ [$variant]}" --wait-file "$wf" --)
 fi
-tf=$(mktemp)
+tf=$(mktemp); pf=$(mktemp)
+meas=()
+if [ ${#pre[@]} -eq 0 ] && [ "${CUSTODES_BUDGET_NOCAP:-0}" != 1 ] && command -v systemd-run >/dev/null; then
+  meas=(systemd-run --user --scope -q)
+fi
 t0=$(date +%s.%N)
-/usr/bin/time -o "$tf" -f "%M" "${pre[@]}" "$@"
+CGPEAK_OUTER=$(sed -n 's/^0:://p' /proc/self/cgroup) \
+  /usr/bin/time -o "$tf" -f "%M" "${pre[@]}" "${meas[@]}" bash "$here/cgpeak.sh" "$pf" "$@"
 rc=$?
 t1=$(date +%s.%N)
 if [ -n "$budget" ] && [ -s "$wf" ]; then wait_s=$(tr -dc '0-9.' < "$wf"); fi
 secs=$(awk -v a="$t0" -v b="$t1" -v w="${budget:+$wait_s}" 'BEGIN{printf "%.3f", b-a-(w==""?0:w)}')
-peak=$(tail -1 "$tf" | tr -dc '0-9'); rm -f "$tf" "$wf"
+peak=$(tail -1 "$tf" | tr -dc '0-9')
+cgb=$(tr -dc '0-9' < "$pf" 2>/dev/null || true)
+if [ -n "$cgb" ]; then cgk=$((cgb / 1024)); if [ -z "$peak" ] || [ "$cgk" -gt "$peak" ]; then peak=$cgk; fi; fi
+rm -f "$tf" "$wf" "$pf"
 commit=$(git -C "$root" rev-parse --short HEAD 2>/dev/null || true)
 branch=$(git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 ledger record "$id" --variant "$variant" --seconds "$secs" --rc "$rc" --wait "$wait_s" \
