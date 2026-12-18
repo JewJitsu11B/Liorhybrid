@@ -4,9 +4,11 @@
 
 ![Poster: page 2 of the PDF edition](docs/manual/md_figs/novelty06_page02.jpg)
 
-**<span style="color: red!70!black">Errata (17 December 2026).</span>** No error has been found in this edition since its release; it has received additions only, with no change to any result, count or claim. **Added text is marked .** Each underlined passage is a hyperlink: following it opens its entry in the errata appendix (section [Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026)), which states what was added and why; each entry links back to its passage by page. 1 addition (D1) was made and is listed there.
+**<span style="color: red!70!black">Errata (17 December 2026).</span>** No error has been found in this edition since its release; it has received additions only, with no change to any result, count or claim. **Added text is marked .** Each underlined passage is a hyperlink: following it opens its entry in the errata appendix (section [Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026)), which states what was added and why; each entry links back to its passage by page. 2 additions (D1, D2) were made and is listed there.
 
 **[\[errata: D1\]](#erratum-D1)** **What this document is.** This review does several jobs at once: a comparison with public work, a summary of the project for readers outside formal methods, and a record of what has been tested so far. That is deliberate. The work it describes spans all three, and the field manual carries the full technical account. The text was compiled by an AI assistant (Claude, Anthropic) at the author’s direction, from the project’s code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean’s kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.
+
+**[\[errata: D2\]](#erratum-D2)** **Reading paths.** The review reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: **M** program manager (DARPA style), **C** applied category theorist, **P** physicist, **G** computational social science and game theory, **R** risk and decision science. Each letter jumps to that reader’s next stop, and each stop ends with a recap footnote summarizing, for that reader, what the exhibit held.
 
 # Exhibit 0: The brief: what moved since v0.5
 
@@ -210,7 +212,7 @@ A certificate that a $4\times4$ rational matrix $A$ is singular, from `python/ex
 
 **A lesson from the record.** The first, unaimed version of this attack changed an entry of $A$ in a column where the witness was $0$. That left $Ax = 0$ true; the kernel correctly accepted, and G5 flagged the run. The fault was in the corruption, not the checker. Corruptions are now aimed so that each one falsifies the claim (`docs/P1_REPORT.md`).
 
-![Poster: page 11 of the PDF edition](docs/manual/md_figs/novelty06_page11.jpg)
+![Poster: page 12 of the PDF edition](docs/manual/md_figs/novelty06_page12.jpg)
 
 # Exhibit E: The evidence ledger
 
@@ -269,7 +271,7 @@ Maturity is graded criterion by criterion rather than as a single score, so that
 | Head-to-head comparison | ○ | Not yet run. |
 | Composition theorem | ○ | Not yet stated or proved. |
 
-![Poster: page 14 of the PDF edition](docs/manual/md_figs/novelty06_page14.jpg)
+![Poster: page 15 of the PDF edition](docs/manual/md_figs/novelty06_page15.jpg)
 
 # Exhibit G: Roadmap to verification dominance
 
@@ -360,7 +362,7 @@ A targeted comparison against public sources and an inspection of selected Custo
 
 # Exhibit E: Errata (17 December 2026)
 
-Additions made to v0.6 after its release under the errata procedure (`docs/ERRATA_SOP.md`). No error has been found in this edition. Each entry names the passage and its page (a link back to it), quotes the text as released, and states the correction and the reason. In the body the corrected text is underlined in red; each underlined passage links here.
+Additions made to v0.6 after its release under the errata procedure (`docs/ERRATA_SOP.md`). No error has been found in this edition. Layout changes are not listed: the section labels, page footer and recap lines that carry the reading paths of D2. Each entry names the passage and its page (a link back to it), quotes the text as released, and states the correction and the reason. In the body the corrected text is underlined in red; each underlined passage links here.
 
 <table>
 <thead>
@@ -379,6 +381,14 @@ Additions made to v0.6 after its release under the errata procedure (`docs/ERRAT
 <td style="text-align: left;">Page 3, the box <em>What this document is</em> (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</td>
 <td style="text-align: left;">(not in the edition as released)</td>
 <td style="text-align: left;">Added a disclosure box: the review’s several roles are deliberate; its text was compiled by an AI assistant at the author’s direction; the prose is not the evidence, and the signed run records govern. <em>Why:</em> from 17 December 2026 every edition carries this disclosure at its opening (docs/ERRATA_SOP.md); v0.6 is the current edition.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><div id="erratum-D2">
+<p><strong>D2</strong></p>
+</div></td>
+<td style="text-align: left;">Page 3, the note <em>Reading paths</em>; the foot of every page; the recap at the end of each exhibit (p.[Exhibit E: Errata (17 December 2026)](#exhibit-e-errata-17-december-2026))</td>
+<td style="text-align: left;">(not in the edition as released)</td>
+<td style="text-align: left;">Added lettered reading paths, the same five as the field manual: the foot of every page links each path’s next exhibit, and each exhibit on a path ends with a recap line whose footnotes summarize, for that reader and in plain words, what the exhibit held. The footnote text is underlined and links here. No text of the edition changed. <em>Why:</em> a routing aid for specialist readers, matching FM 3-21.LEAN rev. 17 (errata D2) and rev. 18.</td>
 </tr>
 </tbody>
 </table>

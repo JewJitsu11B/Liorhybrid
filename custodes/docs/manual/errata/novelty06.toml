@@ -9,7 +9,7 @@ found_by = "none; this edition carries an addition only"
 heading = '''\exhibit{{E}}{{Errata ({date})}}'''
 box_before = '''\exhibit{0}{The brief: what moved since v0.5}'''
 note = ''''''
-appendix_intro = '''Additions made to v0.6 after its release under the errata procedure (\texttt{docs/ERRATA\_SOP.md}). No error has been found in this edition.'''
+appendix_intro = '''Additions made to v0.6 after its release under the errata procedure (\texttt{docs/ERRATA\_SOP.md}). No error has been found in this edition. Layout changes are not listed: the section labels, page footer and recap lines that carry the reading paths of D2.'''
 
 [[addition]]
 id = "D1"
@@ -22,3 +22,98 @@ text = '''\begin{tcolorbox}[colback=cream!60!white,colframe=navy,boxrule=0.8pt,a
 '''
 correction = '''Added a disclosure box: the review's several roles are deliberate; its text was compiled by an AI assistant at the author's direction; the prose is not the evidence, and the signed run records govern.'''
 reason = '''from 17 December 2026 every edition carries this disclosure at its opening (docs/ERRATA\_SOP.md); v0.6 is the current edition.'''
+
+[[addition]]
+id = "D2"
+where = '''Page 3, the note \emph{Reading paths}; the foot of every page; the recap at the end of each exhibit'''
+before = '''\exhibit{0}{The brief: what moved since v0.5}'''
+text = '''{\small\erratum{D2}{\textbf{Reading paths.}} The review reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: \textbf{M} program manager (DARPA style), \textbf{C} applied category theorist, \textbf{P} physicist, \textbf{G} computational social science and game theory, \textbf{R} risk and decision science. Each letter jumps to that reader's next stop, and each stop ends with a recap footnote summarizing, for that reader, what the exhibit held.}
+
+'''
+correction = '''Added lettered reading paths, the same five as the field manual: the foot of every page links each path's next exhibit, and each exhibit on a path ends with a recap line whose footnotes summarize, for that reader and in plain words, what the exhibit held. The footnote text is underlined and links here. No text of the edition changed.'''
+reason = '''a routing aid for specialist readers, matching FM 3-21.LEAN rev.~17 (errata D2) and rev.~18.'''
+
+[[layout]]
+original = '''\fancyfoot[C]{\sffamily\color{navy}\small page \thepage\ of the case file \textbullet\ review v0.6 runs parallel to FM 3-21.LEAN rev.\ 17}'''
+corrected = '''\fancyfoot[C]{\parbox[b]{\linewidth}{\centering\pathsshort\\[1pt]\sffamily\color{navy}\small page \thepage\ of the case file \textbullet\ review v0.6 runs parallel to FM 3-21.LEAN rev.\ 17}}'''
+
+[[layout]]
+original = '''\begin{document}'''
+corrected = '''% ---- reading paths: footer links to each path's next stop; recap footnotes at the end of each stop
+\usepackage{refcount,etoolbox}
+\newcommand{\pathstops}[2]{\csdef{pathstops@#1}{#2}}
+\newcommand{\pathcheck}[1]{\ifdefempty{\pathnextlabel}{\ifnum\getpagerefnumber{#1}>\value{page}\relax\def\pathnextlabel{#1}\fi}{}}
+\newcommand{\pathgo}[2]{\def\pathnextlabel{}\edef\pathlist{\csuse{pathstops@#1}}%
+  \expandafter\forcsvlist\expandafter\pathcheck\expandafter{\pathlist}%
+  \ifdefempty{\pathnextlabel}{#2\,end}{\textcolor{blue!60!black}{\expandafter\hyperref\expandafter[\pathnextlabel]{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}
+\pathstops{M}{nov:ex0,nov:exA,nov:exD,nov:exE,nov:exF,nov:exG}
+\pathstops{C}{nov:exA,nov:exB,nov:exC,nov:exD,nov:exH}
+\pathstops{P}{nov:exA,nov:exB,nov:exC,nov:exE,nov:exH}
+\pathstops{G}{nov:exA,nov:exC,nov:exD,nov:exG}
+\pathstops{R}{nov:ex0,nov:exA,nov:exC,nov:exE,nov:exF,nov:exG}
+\newcommand{\pathsshort}{{\scriptsize\sffamily Paths: \pathgo{M}{\textbf{M}}, \pathgo{C}{\textbf{C}}, \pathgo{P}{\textbf{P}}, \pathgo{G}{\textbf{G}}, \pathgo{R}{\textbf{R}}}}
+\newcounter{pathfn}
+\newcommand{\pathname}[1]{\ifstrequal{#1}{M}{Program manager}{\ifstrequal{#1}{C}{Category theorist}{\ifstrequal{#1}{P}{Physicist}{\ifstrequal{#1}{G}{Game theorist}{Risk and decision}}}}}
+\newcommand{\pathfn}[3]{\stepcounter{pathfn}\begingroup\renewcommand{\thefootnote}{#1}\renewcommand{\theHfootnote}{pathfn.\arabic{pathfn}}%
+  \footnote{\scriptsize\pathname{#1}: \erratum{D2}{#2}\ \ifstrempty{#3}{\textit{End of path #1.}}{\textcolor{blue!60!black}{\hyperref[#3]{Next for #1: p.\,\getpagerefnumber{#3}}}}}%
+  \addtocounter{footnote}{-1}\endgroup}
+\newcommand{\pathrecap}[1]{\par\nopagebreak\hfill{\scriptsize\sffamily\color{blue!60!black}Recap for the reading path}#1\par}
+\begin{document}'''
+
+[[layout]]
+original = '''\exhibit{0}{The brief: what moved since v0.5}'''
+corrected = '''\exhibit{0}{The brief: what moved since v0.5}\phantomsection\label{nov:ex0}'''
+
+[[layout]]
+original = '''\exhibit{A}{The judgment, and what it rests on}'''
+corrected = '''
+\pathrecap{\pathfn{M}{What changed: two releases in two days, v0.1.6 (linear programs and games) and v0.1.8 (a hardened trust chain, 31 attacks refused); reading papers is the v0.2 job.}{nov:exA}\textsuperscript{,}\pathfn{R}{Status in three strict labels: verified (merged, and the named checks ran), in progress, and future work, for which nothing is claimed.}{nov:exA}}
+\exhibit{A}{The judgment, and what it rests on}\phantomsection\label{nov:exA}'''
+
+[[layout]]
+original = '''\exhibit{B}{What the state of the art already does}'''
+corrected = '''
+\pathrecap{\pathfn{M}{The claim in one line: the value is an assurance architecture (exact certificates, independent replay, tested gates, impossibility witnesses, limits on inference), not another proof assistant.}{nov:exD}\textsuperscript{,}\pathfn{C}{The doctrine: the producer is treated as the adversary; cheap exact certificates come first, and full formal proofs only where they lead somewhere.}{nov:exB}\textsuperscript{,}\pathfn{P}{Why it matters for physics: a witness of global impossibility shows that local results cannot fit together before effort goes into a global proof.}{nov:exB}\textsuperscript{,}\pathfn{G}{The judgment: certified limits on inference and witnesses of impossibility sit inside one assurance architecture.}{nov:exC}\textsuperscript{,}\pathfn{R}{The threat model: the producer is the adversary, and what must still be trusted is kept to a short, listed set.}{nov:exC}}
+\exhibit{B}{What the state of the art already does}\phantomsection\label{nov:exB}'''
+
+[[layout]]
+original = '''\exhibit{C}{From proof to warranted inference}'''
+corrected = '''
+\pathrecap{\pathfn{C}{How the closest tools compare (Lean Comparator, QED\_LEAF, LeanCert, proof-carrying science, sheaf methods, causal tools), feature by feature, from documented sources only.}{nov:exC}\textsuperscript{,}\pathfn{P}{Where existing verification tools stop, compared feature by feature.}{nov:exC}}
+\exhibit{C}{From proof to warranted inference}\phantomsection\label{nov:exC}'''
+
+[[layout]]
+original = '''\exhibit{D}{One certificate, end to end}'''
+corrected = '''
+\pathrecap{\pathfn{C}{Gluing failures certified by an explicit witness, and inference bounds as the greatest and least admissible extensions of the data, with abstention when the band straddles the threshold.}{nov:exD}\textsuperscript{,}\pathfn{P}{Local results that cannot be glued into a global one, certified by an exact witness, and bounds that say whether the data settle a question at all.}{nov:exE}\textsuperscript{,}\pathfn{G}{Deciding from limited data: from a few observations and one stated assumption, a band that every consistent world lies in, and an answer only when the whole band clears the threshold.}{nov:exD}\textsuperscript{,}\pathfn{R}{Abstention as an answer: a verdict is given only when every world consistent with the evidence agrees; otherwise the system says so instead of guessing.}{nov:exE}}
+\exhibit{D}{One certificate, end to end}\phantomsection\label{nov:exD}'''
+
+[[layout]]
+original = '''\exhibit{E}{The evidence ledger}'''
+corrected = '''
+\pathrecap{\pathfn{M}{One certificate walked from submission to release: validated, decided by the kernel, replayed, then forged by the gates and caught.}{nov:exE}\textsuperscript{,}\pathfn{C}{The certificate pattern on a small case: an untrusted witness, a fixed Lean template, and the kernel deciding an exact equation.}{nov:exH}\textsuperscript{,}\pathfn{G}{What a certificate is in practice: the producer is untrusted, the check is exact, and a forged answer is rejected.}{nov:exG}}
+\exhibit{E}{The evidence ledger}\phantomsection\label{nov:exE}'''
+
+[[layout]]
+original = '''\exhibit{F}{Maturity, graded}'''
+corrected = '''
+\pathrecap{\pathfn{M}{The evidence: what was planted or checked, how much was caught, and where each count comes from; the counts measure coverage, not accuracy, and must not be added.}{nov:exF}\textsuperscript{,}\pathfn{P}{The counts behind the claims, each with its source; they measure coverage, not accuracy.}{nov:exH}\textsuperscript{,}\pathfn{R}{The control evidence: planted faults caught, gate cases passed, a source for each count, and the warning not to add them.}{nov:exF}}
+\exhibit{F}{Maturity, graded}\phantomsection\label{nov:exF}'''
+
+[[layout]]
+original = '''\exhibit{G}{Roadmap to verification dominance}'''
+corrected = '''
+\pathrecap{\pathfn{M}{Maturity graded criterion by criterion with its basis: strong on kernel independence, adversarial testing, reproducibility and release policy; partial on the trust boundary and distribution; a human at the door is not yet in place.}{nov:exG}\textsuperscript{,}\pathfn{R}{The residual-risk view: each maturity criterion graded with its basis, including what still depends on people.}{nov:exG}}
+\exhibit{G}{Roadmap to verification dominance}\phantomsection\label{nov:exG}'''
+
+[[layout]]
+original = '''\exhibit{H}{Sources and scope}'''
+corrected = '''
+\pathrecap{\pathfn{M}{The roadmap as a control ladder (contested, parity, superiority, supremacy), each phase reached only when its exit criterion is evidenced and catches a planted fault.}{}\textsuperscript{,}\pathfn{G}{The roadmap across every domain where results get published, each phase gated by a fault it must catch.}{}\textsuperscript{,}\pathfn{R}{Exit criteria as controls: a phase counts only when it is evidenced and catches its planted fault.}{}}
+\exhibit{H}{Sources and scope}\phantomsection\label{nov:exH}'''
+
+[[layout]]
+original = '''\end{document}'''
+corrected = '''
+\pathrecap{\pathfn{C}{The cited sources, each checked against the claim it supports, and the scope of the review.}{}\textsuperscript{,}\pathfn{P}{The sources, their verification status, and what the review does not cover.}{}}
+\end{document}'''
