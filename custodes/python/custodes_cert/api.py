@@ -174,7 +174,10 @@ def corpus_entries() -> list[dict[str, Any]]:
 
 
 def family(spec_id: str) -> str:
-    """F1 linear programming, F2 finite games, F0 the linear-algebra and monoid certificates."""
+    """F1 linear programming, F2 finite games, F3 collective decision, F0 the linear-algebra and monoid
+    certificates."""
+    if spec_id.startswith("Q.vote_"):
+        return "F3"
     if spec_id.startswith("Q.lp_"):
         return "F1"
     if spec_id.startswith("Q.game_"):
@@ -506,7 +509,7 @@ def custodiet_exe() -> str | None:
     return None
 
 
-PY_RECHECKS = {"F1": "check_lp.py", "F2": "check_games.py"}
+PY_RECHECKS = {"F1": "check_lp.py", "F2": "check_games.py", "F3": "check_voting.py"}
 
 
 def _rust_recheck(exe: str, path: Path) -> tuple[str, str]:

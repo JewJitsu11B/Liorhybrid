@@ -165,7 +165,7 @@ def run_entry(e: Entry) -> tuple[str, str]:
         r = subprocess.run(cmd, cwd=CUSTODES, capture_output=True, text=True, errors="replace",
                            timeout=CHECK_TIMEOUT_S, check=False)
     except subprocess.TimeoutExpired:
-        return "ERROR", f"check timed out after {CHECK_TIMEOUT_S} s"
+        return "ERROR", f"timeout after {CHECK_TIMEOUT_S} s (the check)"
     out = r.stdout + r.stderr
     if r.returncode == 0:
         return "NOT REFUSED", "the check accepted the planted case"

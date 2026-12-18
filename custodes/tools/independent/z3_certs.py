@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Z3: a third, independent decision procedure for six claim families.
+"""Z3: a third, independent decision procedure for seven claim families (unique_solve, posdef, farkas, lp,
+games, moderation, voting).
 
 What it decides (the CLAIM, never the witness):
 
