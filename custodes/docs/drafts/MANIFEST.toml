@@ -113,3 +113,22 @@ source = "paper-review-0181/nlemmas13/rewrite/src/corrected.tex"
 version = "cr2"
 date = "2026-12-18"
 sha256 = "53d8a447bafb63d6dfa66f33a5c10f3478fd8bcb9d5ea5d46159212ebe595ea0"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18"
+date = "2026-12-18"
+sha256 = "8d3f01624951a5d39e02c8b30513125801f2d94566c438d55dc41f9d87a56893"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-2.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-2.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-2"
+date = "2026-12-18"
+sha256 = "e981d502f7c1b0c1ed538a526b93414f24cbbf4ab47cd13a30acc9cd87f8a567"

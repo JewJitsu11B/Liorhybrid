@@ -1,0 +1,37 @@
+% Rev. 19 figure: the v0.2.1 separation of duties (planned; nothing built).
+% Source: ~/v018-briefs/v02/PAPER_STANDARDS_PLAN.md (18 December 2026): the roles table, the ruling, the
+% auditor's sign-off, the keys and the Lean decision rules (Review.lean).
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  role/.style={draw,rounded corners=2pt,align=left,inner sep=4pt,text width=5.9cm,minimum height=2.6cm},
+  lab/.style={align=center,font=\scriptsize}]
+\node[role,fill=blue!6] (reg) at (0,0) {\textbf{\small Regulator}\\[2pt]
+  \textit{decides} which standards apply, which rules are waived, and why\\
+  \textit{sees} the paper and its claims register: kinds only, before any verdict\\
+  \textit{outputs} the applicability ruling, signed and locked\\
+  \textit{may not} see review results, or change a ruling once review starts except by a new, visible version};
+\node[role,fill=black!4] (rev) at (9.9,0) {\textbf{\small Reviewer}\\[2pt]
+  \textit{decides} whether each claim holds, and what must be corrected\\
+  \textit{sees} the paper and the locked ruling\\
+  \textit{outputs} claims, verdicts, corrections and evidence\\
+  \textit{may not} choose or relax its own standards};
+\node[role,fill=orange!10] (aud) at (9.9,-4.9) {\textbf{\small Auditor}\\[2pt]
+  \textit{decides} whether the review followed the ruling and its evidence stands\\
+  \textit{sees} the ruling and the review's artifacts only\\
+  \textit{does} re-run every mechanical check and all evidence; samples judgment answers; plants faults the manuscript gate must refuse\\
+  \textit{may not} fix anything: it reports, the reviewer fixes};
+\node[role,fill=green!8] (aut) at (0,-4.9) {\textbf{\small Author}\\[2pt]
+  \textit{decides} the final word on the paper\\
+  \textit{sees} all of the above\\
+  \textit{outputs} acceptance or rejection of each correction\\
+  \textit{may not} waive a rule after the fact without a new ruling};
+% ---------------- flows ----------------
+\draw[->,thick,blue!50!black] (reg.east) -- (rev.west) node[midway,above,lab] {ruling \texttt{custodes.ruling/1}\\signed (regulator key),\\locked before review};
+\draw[->,thick] (rev.south) -- (aud.north) node[midway,right,lab,align=left] {artifacts only:\\claims register, evidence,\\Lean, certificates};
+\node[lab,red!70!black,align=left,anchor=east] at ([xshift=-3pt]$(rev.south)!0.5!(aud.north)$) {never the reviewer's\\transcript or notes};
+\draw[->,thick,orange!60!black] (aud.west) -- (aut.east) node[midway,below,lab] {sign-off \texttt{custodes.audit/1},\\signed (auditor key):\\accepted, accepted with\\findings, or refused};
+\draw[->,dashed,blue!50!black] (reg.south) -- (aut.north |- aud.north) node[pos=0.45,right,lab,align=left] {ruling digest,\\bound in the sign-off};
+% ---------------- the Lean rules ----------------
+\node[draw,fill=black!8,rounded corners=2pt,align=left,inner sep=4pt,text width=15.6cm] (lean) at (4.95,-8.05)
+  {\textbf{What Lean decides} (\texttt{Review.lean}, compiled into the decision): a review edition is accepted only if the ruling was locked before review, every core rule passed, every other rule passed or was waived with a reason, the auditor's signature is valid, and the auditor is not the reviewer. A claim is verified only with evidence of its kind. A waiver never removes a core rule. A refused audit is never overridden by a reused result. Keys: the regulator and auditor keys are new, separate from the battery, release and challenge-owner keys.};
+\draw[->,black!60] (aud.south) -- (aud.south |- lean.north);
+\end{tikzpicture}
