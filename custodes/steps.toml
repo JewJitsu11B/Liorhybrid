@@ -29,6 +29,11 @@
 #               step reads a build output while another rewrites it; a failed build runs no step.
 #               (G0 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
 #               this file's order, so keep gates in number order G0..G8
+#   kind        optional: "decide" (the default) or "record" (A2, v0.1.8.1 step 15). A record-only step runs
+#               and its verdict is reported and signed into the receipt, but never decides release or refuse
+#               (lean/Custodes/Policy/Gate.lean, judgeK): only whether it ran counts. A release run must select
+#               every record-only step, and the release policy refuses one that is absent, SKIP or REUSED
+#               ("record-only step did not run"). Gates G0 to G8 and the preflight cannot be record-only.
 # [tool.<id>]: pin (exact version), version_cmd (argv), setup (how to install); every tool step needs a pin,
 #               which G8 compares with the version recorded in the run certificate
 schema = "custodes.steps/1"

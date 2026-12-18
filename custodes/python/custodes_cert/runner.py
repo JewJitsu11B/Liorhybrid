@@ -23,6 +23,9 @@ Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 s
 3 every step that ran passed but something was skipped, 4 nothing failed but a step passed only with waivers
 (never 0: a waiver is not a pass).
 
+A step of kind "record" (A2) runs and its verdict is reported and signed, but never decides: for the exit code
+and the release it counts only through whether it ran (absent, SKIP or REUSED refuse a release).
+
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) to do anything, and reading TOML needs Python 3.11 or newer.
 It never imports tkinter; the window lives in custodes_cert.gui."""
@@ -73,7 +76,14 @@ RELEASE_PRINCIPAL = "release@author"
 R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
-STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg",
+                 "kind")
+# A2 (v0.1.8.1 step 15): a step's kind. "decide" (the default) decides release or refuse; "record" runs and its
+# verdict is reported and signed, but never decides: only whether it ran at all (Policy/Gate.lean, judgeK).
+KINDS = ("decide", "record")
+RECORD = "record"
+R_RECORD_NOT_RUN = "record-only step did not run"
+RECORD_NOT_RUN = ("SKIP", "REUSED")   # verdicts of a record-only step that did not run (Gate.lean, recordProblem)
 BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
@@ -122,6 +132,7 @@ class Step:
     timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
     release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
+    kind: str = "decide"        # "record": runs, verdict recorded and signed, never decides (A2)
 
     @property
     def is_tool_step(self) -> bool:
@@ -307,7 +318,21 @@ def _parse_step(raw: object, n: int) -> Step:
                 run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False,
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
                 timeout_s=_step_timeout(t, where), builds=_builds(t, where),
-                release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False)
+                release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False,
+                kind=_kind(t, sid, where))
+
+
+def _kind(t: Mapping[str, object], sid: str, where: str) -> str:
+    """A step's kind; a gate, the preflight and G8's own step always decide (a record-only gate could never
+    refuse anything)."""
+    if "kind" not in t:
+        return "decide"
+    k = _str(t["kind"], f"{where} kind")
+    if k not in KINDS:
+        raise ConfigError(f"{where} kind: unknown kind {k!r} (known: {', '.join(KINDS)})")
+    if k == RECORD and (sid in RELEASE_GATES or sid == PREFLIGHT_STEP):
+        raise ConfigError(f"{where} kind: {sid} decides release; it cannot be record-only")
+    return k
 
 
 def _builds(t: Mapping[str, object], where: str) -> tuple[str, ...]:
@@ -1015,6 +1040,10 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
             raise ConfigError("a release run must run every gate G0 to G8; not selected: " + ", ".join(absent))
         if not cfg.no_waivers:
             raise ConfigError("a release run refuses waivers; --release sets --no-waivers")
+        unrecorded = [s.id for s in reg.steps if s.kind == RECORD and s.id not in selected]
+        if unrecorded:
+            raise ConfigError(f"a release run must run every record-only step ({R_RECORD_NOT_RUN}); not selected: "
+                              + ", ".join(unrecorded))
     if cfg.no_waivers and not cfg.strict_types:
         raise ConfigError("--no-waivers (a release run) requires strict type checking; drop --no-strict")
     if cfg.timeout_s <= 0:
@@ -1090,22 +1119,41 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
 
 # -------------------------------------------------------------------------------------------- reports
 
-def _exit_code(outcomes: Sequence[StepOutcome]) -> int:
-    """`runCode` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
+def _effective(o: StepOutcome, record: frozenset[str]) -> str:
+    """`recordEffective` of Gate.lean: a record-only step that ran counts as PASS whatever its verdict; one that
+    did not run (SKIP, REUSED) keeps its status. A deciding step keeps its status."""
+    if o.step in record and o.status not in RECORD_NOT_RUN:
+        return "PASS"
+    return o.status
+
+
+def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozenset()) -> int:
+    """`runCodeK` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
     1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
-    reused rather than run (REUSED is not PASS), else 0."""
-    if any(o.status in ("FAIL", "ERROR") for o in outcomes):
+    reused rather than run (REUSED is not PASS), else 0. The verdict of a record-only step (ids in `record`)
+    counts only through whether it ran (A2)."""
+    st = [_effective(o, record) for o in outcomes]
+    if any(s in ("FAIL", "ERROR") for s in st):
         return 1
-    if any(o.status == "WAIVED" for o in outcomes):
+    if any(s == "WAIVED" for s in st):
         return 4
-    if any(o.status == "SKIP" for o in outcomes):
+    if any(s == "SKIP" for s in st):
         return 3
-    if any(o.status == "REUSED" for o in outcomes):
+    if any(s == "REUSED" for s in st):
         return 5
     return 0
 
 
-def _bottom_line(outcomes: Sequence[StepOutcome], code: int) -> str:
+def _bottom_line(outcomes: Sequence[StepOutcome], code: int, record: frozenset[str] = frozenset()) -> str:
+    recorded = [o for o in outcomes if o.step in record]
+    # a record-only step that did not run (SKIP, REUSED) counts as such; one that ran is only listed, not judged
+    line = _bottom_line_deciding([o for o in outcomes if o.step not in record or o.status in RECORD_NOT_RUN], code)
+    if recorded:
+        line += "; record-only, not deciding: " + ", ".join(f"{o.step} {o.status}" for o in recorded)
+    return line
+
+
+def _bottom_line_deciding(outcomes: Sequence[StepOutcome], code: int) -> str:
     n = len(outcomes)
     bad = [o.step for o in outcomes if o.status in ("FAIL", "ERROR")]
     skipped = [o.step for o in outcomes if o.status == "SKIP"]
@@ -1305,8 +1353,13 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
 
 
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
-    code = _exit_code(outcomes)
-    bottom = _bottom_line(outcomes, code)
+    record = frozenset(s.id for s in ctx.reg.steps if s.kind == RECORD)
+    code = _exit_code(outcomes, record)
+    bottom = _bottom_line(outcomes, code, record)
+    ran = {o.step for o in outcomes}
+    # the record-only steps a release must have run: all of the registry's (a release selects them all); in any
+    # other run, those selected
+    record_required = sorted(record if ctx.cfg.release else record & ran)
     waivers = [w for o in outcomes for w in o.waivers]
     gates_tested = any(o.step == G0_STEP for o in outcomes)
     notes: list[str] = []
@@ -1337,8 +1390,9 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         "no_waivers": ctx.cfg.no_waivers, "release": ctx.cfg.release, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
         "config": {"steps": ctx.cfg.steps, "jobs": ctx.jobs, "timeout_s": ctx.cfg.timeout_s,
                    "target": ctx.cfg.target, "report_dir": str(rd)},
+        "record_required": record_required,
         "steps": [{"step": o.step, "title": titles[o.step].title, "group": titles[o.step].group,
-                   "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
+                   "kind": titles[o.step].kind, "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
                    "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers}
                   for o in outcomes],
     }
@@ -1376,7 +1430,8 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
            "| Step | Group | Status | Time (s) | Exit | Summary |", "| --- | --- | --- | --- | --- | --- |"]
     for o in outcomes:
         summ = o.summary.replace("|", "/").replace("\n", " ")
-        md.append(f"| {o.step} | {titles[o.step].group} | {o.status} | {o.elapsed_s:.1f} | "
+        shown = f"{o.status} (record-only, not deciding)" if o.step in record else o.status
+        md.append(f"| {o.step} | {titles[o.step].group} | {shown} | {o.elapsed_s:.1f} | "
                   f"{'' if o.exit_code is None else o.exit_code} | {summ} |")
     certs = [o for o in outcomes if o.toolcert is not None]
     if certs:

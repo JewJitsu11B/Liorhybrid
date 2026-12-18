@@ -4,14 +4,19 @@ import Custodes.Policy.Gate
 /-!
 # `custodes-policy`: the release decision as a program
 
-Reads a run report (`report.json`, schema `custodes.runreport/1`; only `steps[].step` and
-`steps[].status` are used) and prints two lines:
+Reads a run report (`report.json`, schema `custodes.runreport/1`; only `steps[].step`, `steps[].status`,
+the optional `steps[].kind` and the optional top-level `record_required` are used) and prints two lines:
 
-    CODE <n>                  `runCode` of the step verdicts (0, 1, 3, 4 or 5)
+    CODE <n>                  `runCodeK` of the step verdicts (0, 1, 3, 4 or 5)
     RELEASE                   or   REFUSE <step> <verdict or absent>
 
 A REUSED verdict (taken from a reuse receipt, not from a run) is read as its own status and refused as
 `REFUSE <step> REUSED (REUSED is not PASS)`: `reused_step_refuses` in `Gate.lean`.
+
+Record-only steps (A2): a step with `"kind": "record"` is kept apart from the deciding steps (`"kind":
+"decide"`, the default) and decided by `judgeK`: its verdict never refuses or releases, but a step named in
+`record_required` that is absent, SKIP or REUSED refuses as `REFUSE <step> absent (record-only step did not
+run)` (or SKIP, REUSED). Any other `kind` is not a report the runner writes.
 
 Exit status: 0 RELEASE, 1 REFUSE, 2 the report could not be read (no decision; the runner refuses).
 -/
@@ -20,29 +25,48 @@ open Lean
 
 namespace Custodes.Policy.Cli
 
-def parseSteps (j : Json) : Except String Steps := do
+/-- One step of the report: id, whether it is record-only, verdict. -/
+def parseStep (e : Json) : Except String (String × Bool × Status) := do
+  let n ← e.getObjValAs? String "step"
+  let st ← e.getObjValAs? String "status"
+  let kind := (e.getObjValAs? String "kind").toOption.getD "decide"
+  let record ← match kind with
+    | "decide" => pure false
+    | "record" => pure true
+    | k => throw s!"step {n}: unknown kind {k}"
+  match Status.ofName? st with
+  | some s => pure (n, record, s)
+  | none => throw s!"step {n}: unknown verdict {st}"
+
+/-- The deciding steps, the record-only steps and the required record-only step ids of a report. -/
+def parseReport (j : Json) : Except String (Steps × Steps × List String) := do
   let arr ← j.getObjValAs? (Array Json) "steps"
-  arr.toList.mapM fun e => do
-    let n ← e.getObjValAs? String "step"
-    let st ← e.getObjValAs? String "status"
-    match Status.ofName? st with
-    | some s => pure (n, s)
-    | none => throw s!"step {n}: unknown verdict {st}"
+  let all ← arr.toList.mapM parseStep
+  let required ← match j.getObjVal? "record_required" with
+    | .ok v => v.getArr? >>= fun a => a.toList.mapM (fun x => x.getStr?)
+    | .error _ => pure []
+  let ds := all.filterMap fun (n, rec, s) => if rec then none else some (n, s)
+  let rs := all.filterMap fun (n, rec, s) => if rec then some (n, s) else none
+  pure (ds, rs, required)
+
+/-- The verdict of the first record-only step with this id. -/
+def records (rs : Steps) : Records :=
+  fun n => (rs.find? (fun p => p.1 == n)).map Prod.snd
 
 def decideFile (path : String) : IO UInt32 := do
   let txt ← IO.FS.readFile path
-  match Json.parse txt >>= parseSteps with
+  match Json.parse txt >>= parseReport with
   | .error e =>
     IO.eprintln s!"custodes-policy: {path}: {e}"
     return 2
-  | .ok steps =>
-    IO.println s!"CODE {runCode (steps.map Prod.snd)}"
-    match judge steps with
+  | .ok (ds, rs, required) =>
+    IO.println s!"CODE {runCodeK (ds.map Prod.snd) (rs.map Prod.snd)}"
+    match judgeK ds (records rs) required with
     | .release =>
       IO.println "RELEASE"
       return 0
     | .refuse n why =>
-      -- `why` is `Status.reason`: the verdict's name, for REUSED with "(REUSED is not PASS)" added
+      -- `why` is `Status.reason`, or `recordProblem` for a required record-only step that did not run
       IO.println s!"REFUSE {n} {why}"
       return 1
 
