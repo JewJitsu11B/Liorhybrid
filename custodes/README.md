@@ -1,6 +1,8 @@
 # Custodiet Scientiam
 
-*Quis custodiet ipsos custodes?* A proof-carrying verification stack for scientific reasoning.
+*Quis custodiet ipsos custodes?* A verification control plane for machine-checked science.
+
+Adversarial release assurance, policy enforcement, multi-route verification and bounded inference.
 *Custodiet scientiam*: it will guard knowledge. Formerly named custodes; that name survives in internal
 identifiers (the `custodes/` folder in Liorhybrid, the `custodes-*` crates, `import custodes_cert`,
 `CUSTODES_ROOT`), and `custodes` still works as a command alias. Brand notes: [`docs/brand/BRAND.md`](docs/brand/BRAND.md).
