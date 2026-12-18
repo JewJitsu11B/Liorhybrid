@@ -36,6 +36,7 @@ CASES = REPO / "gates" / "fixtures" / "g8"
 
 GOLDEN: dict[str, str] = {
     "fail_beartype_in_wheel": "87dcd03a5ac1506ee176719995a3d8f9bd47ca0ce6cb4fe4ca2bda9133a44791",
+    "fail_beartype_scope_creep": "c9cadb854b53555b8ba8f33b5ddb06ce65d35e5ce68ac639d20431fab41c5455",
     "fail_hook_required_fails": "8f383f76f198d13ea8db5201a17fe6b0b1c7b61b0f67213d0270311f43acabd9",
     "fail_log_deleted_line": "0f1d2b72f16226ee10ac13c7cbf0c327d36570eef63b32d0763479d7483b74b9",
     "fail_log_edited_line": "068484e887c1a5a3115c33cba56fda60d688c65494f91253055a0e02bcd1741a",
