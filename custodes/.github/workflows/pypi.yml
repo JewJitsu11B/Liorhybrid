@@ -1,7 +1,8 @@
 # Build the `custodiet-scientiam` pip package (Rust CLI `custodiet` + custodes_cert) for Linux, macOS and Windows, smoke-test
 # every wheel, and publish to PyPI.
 #
-# Releasing is automatic: bump `version` in rust/Cargo.toml and push to main. When main carries a version that has
+# Releasing is automatic: bump `version` in pyproject.toml (static since v0.1.8.1, because a four-part version
+# such as 0.1.8.1 is not valid in Cargo; without one there, `version` in rust/Cargo.toml) and push to main. When main carries a version that has
 # no tag yet, this workflow builds and tests it, waits for the approval on the `pypi` environment, publishes, and
 # only then creates the tag v<version> and the GitHub release (with the CLI binaries, from custodes-release.yml).
 # A push to main that does not change the version builds nothing here. Pushing a tag v* by hand still works as
@@ -47,8 +48,8 @@ jobs:
         id: v
         shell: bash
         run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
-          [ -n "$v" ] || { echo "no version in rust/Cargo.toml"; exit 1; }
+          v=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' pyproject.toml | head -1); [ -n "$v" ] || v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
+          [ -n "$v" ] || { echo "no version in pyproject.toml or rust/Cargo.toml"; exit 1; }
           release=false; new_tag=false
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then
             release=true                                       # a tag pushed by hand, checked below
@@ -66,10 +67,10 @@ jobs:
       - name: tag must match the Cargo version
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
+          v=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' pyproject.toml | head -1); [ -n "$v" ] || v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
           t="${GITHUB_REF_NAME#v}"
           echo "cargo=$v tag=$t"
-          [ "$v" = "$t" ] || { echo "tag $GITHUB_REF_NAME does not match Cargo version $v"; exit 1; }
+          [ "$v" = "$t" ] || { echo "tag $GITHUB_REF_NAME does not match the package version $v"; exit 1; }
 
   wheels:
     needs: preflight

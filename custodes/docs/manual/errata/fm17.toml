@@ -1,0 +1,452 @@
+# Errata manifest for FM 3-21.LEAN rev. 17 (paper fm17). Applied by tools/errata.py; see docs/ERRATA_SOP.md.
+# Literal strings: LaTeX exactly as in the source. `original` must occur exactly once in the released source.
+paper = "fm17"
+main = "fm_rev17.tex"
+date = "17 December 2026"
+found_by = "found by an outside review of the rev.~18 draft"
+box_before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+note = '''The same corrections are carried in rev.~18.'''
+appendix_intro = '''Errors found after the release of rev.~17, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the redrawn figure's placement, the running header, the revision status box (moved to follow the bottom line up front), and the section labels, page footer and recap lines that carry the reading paths of D2.'''
+
+[[layout]]
+original = '''\begin{figure}[!t]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}'''
+corrected = '''\begin{figure}[p]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}'''
+
+[[layout]]
+original = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 17}}'''
+corrected = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 17} \quad \textcolor{red}{ERRATA}}'''
+
+[[erratum]]
+id = "E1"
+where = '''Trust ledger, row ``Gate programs and export'', column ``Why it matters'''''
+original = '''The Python gate drivers, the Lean metaprograms they run (G2's axiom walk, G4's resolver), the certificate renderer, and lean4export, whose output both G3 kernels read: a consistent error there would pass both.'''
+corrected = '''The Python gate drivers, the Lean metaprograms they run (G2's axiom walk, G4's resolver), the compiled release-policy program, and the certificate renderer. Since v0.1.8 the two G3 kernels no longer read one shared input: \code{leanchecker} replays the compiled \code{.olean} files, nanoda checks the export, and G3 compares the export with the \code{.olean} files declaration by declaration, so an exporter error is refused. What the two paths still share is the Lean toolchain that wrote the \code{.olean} files, whose kernel \code{leanchecker} also uses: an error in Lean's elaborator or kernel that writes a wrong environment consistently would reach both the compiled files and the export taken from them; only nanoda, a separately written kernel, is independent of it.'''
+correction = '''Since v0.1.8 the two G3 kernels read different inputs (\code{leanchecker} the compiled \code{.olean} files, nanoda the export), and G3 compares the two, so an exporter error is refused. The remaining shared step is the Lean toolchain that wrote the compiled files.'''
+reason = '''the row described the exporter as it was before v0.1.8.'''
+
+[[erratum]]
+id = "E2"
+where = '''Trust ledger, row ``Gate programs and export'', column ``How it can be discharged'''''
+original = '''G0 runs every gate against inputs it must reject; a replay from the compiled \code{.olean} files, which reads no export, would remove the shared step (planned for v0.1.8).'''
+corrected = '''G0 runs every gate against inputs it must reject; the release policy carries kernel-checked theorems and G0 cases; the shared toolchain is pinned by binary hash. Discharging the last common step needs a second, independently written elaborator, which does not exist; it stays named here.'''
+correction = '''The replay from the compiled files is no longer planned but shipped; the row now names what discharges the remaining shared step and what cannot yet.'''
+reason = '''it called a shipped feature planned.'''
+
+[[erratum]]
+id = "E3"
+where = '''Trust ledger, row ``The base'''''
+original = '''G3 lowers this to ``the reference kernel, re-run in a fresh process, and an independently implemented kernel both accept''.'''
+corrected = '''G3 lowers this to ``the reference kernel, replaying the compiled files in a fresh process, and an independently implemented kernel, checking the export, both accept''.'''
+correction = '''The two kernels are named by the route each takes: the reference kernel on the compiled files, the independent kernel on the export.'''
+reason = '''consistency with E1.'''
+
+[[erratum]]
+id = "E4"
+where = '''Questions a careful reader will ask, ``Who checks the checker?'''''
+original = '''A second, independently written checker (nanoda) re-checks the exported theorems, and Lean's own kernel re-checks them in a fresh process. Each gate is run against inputs it must reject. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~\pageref{sec:tools}. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs and the exporter) is named in the ledger, with the other trusted items.'''
+corrected = '''Two checkers, by two routes. Lean's own kernel (\code{leanchecker}) replays the compiled \code{.olean} files in a fresh process, with no exporter between; nanoda, a separately written checker, checks the exported theorems; and G3 compares the export with the compiled files declaration by declaration, so an export that differs is refused. Both checkers and Lean are pinned by binary hash. Each gate is run against inputs it must reject, and the release decision is made by a compiled Lean program whose properties are kernel-checked theorems. Library and Python package versions are pinned and checked by a gate; the checker versions used are recorded on page~\pageref{sec:tools}. What remains trusted in the checking itself (the kernel, three standard axioms, the hardware, the gate programs, and the Lean toolchain shared by the compiled files and the export) is named in the ledger, with the other trusted items.'''
+correction = '''Both routes described as shipped in v0.1.8, the binary pins and the compiled release decision added, and the exporter replaced in the list of trusted items by the shared Lean toolchain.'''
+reason = '''it described the checking as it was before v0.1.8.'''
+
+[[erratum]]
+id = "E5"
+where = '''Open tools this rests on, the \code{lean4export} entry'''
+original = '''3.1.0 and \code{leanchecker} (export and re-check);'''
+corrected = '''3.1.0 (export; tested version, not gate-enforced: G3 checks only that the export format version starts with 3, and compares the export with the compiled files) and \code{leanchecker} (re-check of the compiled \code{.olean} files; binary pinned by hash in G3);'''
+correction = '''\code{lean4export} marked as a tested version, not gate-enforced, since G3 checks only the export format version; \code{leanchecker}'s binary pin stated.'''
+reason = '''the version was presented as pinned, which G3 does not enforce (finding 2 of the papers' baseline).'''
+
+[[erratum]]
+id = "E6"
+where = '''Beyond proofs, ``Why there is no verdict'', \emph{Ambiguity}'''
+original = '''more measurements can only narrow the interval, and settle it unless the value sits exactly on the threshold.'''
+corrected = '''more measurements can only narrow the interval, never widen it. They settle the verdict only if they are informative enough: an exact reading at the point in question pins the value there (the two bounds meet), and then only a value exactly on the threshold stays undecided. With noise of size $\varepsilon$, a value within $\varepsilon$ of the threshold may stay undecided however many readings are added, and where the point itself cannot be measured the interval may stay wide; the honest verdict then remains an abstention.'''
+correction = '''More measurements never widen the interval, but settle the verdict only if informative enough: exact readings at the point in question do; with noise of size $\varepsilon$ a value within $\varepsilon$ of the threshold may stay undecided, and an unmeasurable point may leave the interval wide.'''
+reason = '''an overstatement: settlement was claimed for any additional measurements.'''
+
+[[erratum]]
+id = "E7"
+where = '''How it fits together: the whole flow, step (3)'''
+original = '''The proofs themselves are replayed by the reference kernel and by nanoda, a separately written kernel.'''
+corrected = '''The proofs themselves are replayed by the reference kernel, from the compiled files, and by nanoda, a separately written kernel, from the export, which is compared with the compiled files.'''
+correction = '''The two replays are named by their inputs, and the comparison of the export with the compiled files is stated.'''
+reason = '''consistency with E1.'''
+
+[[erratum]]
+id = "E8"
+where = '''How it fits together: the whole flow, steps (5) and (6)'''
+original = '''(5)~A release happens only when every declared gate exits 0. An inference question gets a three-valued answer with its reason.'''
+corrected = '''(5)~Every step's verdict goes into a signed run report and receipt, which is checked before any verdict is shown, and a compiled Lean program, whose properties are kernel-checked theorems, reads the report and decides release or refuse. (6)~A release happens only when every gate passed in this run: a waived gate or a verdict reused from an earlier receipt never counts as passed. An inference question gets a three-valued answer with its reason.'''
+correction = '''The signed run report and the compiled release decision added; a waived or reused verdict never counts as passed.'''
+reason = '''the text described the release decision as it was before v0.1.8.'''
+
+[[erratum]]
+id = "E9"
+where = '''Figure~\ref{fig:flow} (the whole flow) and its caption'''
+original = '''The whole flow, inputs to outcome. Dashed: untrusted producers. Shaded: checks that must themselves be trusted (the kernels). Blue: the nine release gates, with what each enforces, named as in the gate programs. The advanced self-test sits under the gates: it recomputes every number this paper states and plants faults that each layer must catch.'''
+corrected = '''The whole flow, inputs to outcome. Dashed: untrusted producers, run in the sandbox. Shaded: checks that must themselves be trusted (the kernels and the compiled release-policy program). Blue: the nine release gates, with what each enforces, named as in the gate programs. The advanced self-test sits under the gates: it recomputes every number this paper states and plants faults that each layer must catch. Yellow below the gates: the signed run report, which the release decision reads; a run that passed only with waivers, or with verdicts reused from earlier receipts, is never a release.'''
+correction = '''Figure redrawn: sandboxed producers; G3 as two kernels by two routes with the export compared to the compiled files; owner-signed challenge statements in G4; signatures first in G8; the signed run report and the compiled release decision below the gates; outcomes release (exit 0), blocked (1, 2), not a release (4 waived, 5 reused). Caption updated to match.'''
+reason = '''the figure showed the flow as it was before v0.1.8.'''
+protect = true
+label_at = '''\caption{\protect\erratum{E9}'''
+[[erratum.replace_file]]
+target = "fig_flow.tex"
+with = "fm17/fig_flow.tex"
+
+[[addition]]
+id = "D1"
+where = '''Page 1, the box \emph{What this document is}'''
+before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+text = '''\begin{tcolorbox}[colback=black!3,colframe=black!55,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt,before skip=3pt,after skip=4pt]
+{\small\phantomsection\label{disclosure}\erratum{D1}{\textbf{What this document is.}} This manual does several jobs at once: technical report, architecture specification, roadmap, operating doctrine and release-assurance record. That is deliberate. The work it describes covers all five, since a verification system has to state its design, its limits, its plan and the evidence behind each release. The text was compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean's kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.}
+\end{tcolorbox}
+
+'''
+correction = '''Added a disclosure box: the document's several roles are deliberate; its text was compiled by an AI assistant at the author's direction; the prose is not the evidence, and the signed run records govern.'''
+reason = '''from 17 December 2026 every edition carries this disclosure on page 1 (docs/ERRATA\_SOP.md); it is added here as the one edition released before the rule that is still current.'''
+
+[[layout]]
+original = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt]
+{\small\textbf{Revision status.} Rev.\ 17, issued 17 December 2026, is the release edition for v0.1.8 and supersedes rev.~16, which is kept as the previous edition. It adds the seven steps of the v0.1.8 hardening, each with its label (page~\pageref{sec:plan}). All seven are in the main branch: v0.1.8 was merged on 17 December 2026 (pull request 63, squash commit \code{e97ee7c}) and published to PyPI: the release decision as a compiled Lean program with proved properties and exit code 4 for a run that passed only with waivers (step~1), the second kernel path (step~2), trusted challenge statements compared inside G4 (step~3), signing and signed run receipts (step~4), the export cross-check and the signed reuse of G3 verdicts (step~5), the sandbox (step~6) and the attack catalogue (step~7). Integration checks 6 and 7 are closed; G0 holds 229 planted cases; the attack catalogue refuses 31 of 31 entries, each for its named reason, which meets the hardening exit criterion. The three keys exist, and the challenge lock of the project's own target is signed by the owner key. The release battery, cold and signed with the release key at commit \code{27144f0}, passed 25 of 25 steps with exit code 0 (page~\pageref{sec:checks}). The timing ledger is described with the plan. Also added on 17 December 2026: the first step of a long-term domain validation program, a map of every domain that can be tested against known answers and where those answers could come from (page~\pageref{sec:validation}); no tests are chosen yet. The rest of rev.~16 stands: pull request 60 (squash commit \code{d257c8e}), the self-test faults on F1 and F2, \code{docstats}, the seven v0.1.8 design decisions and the order of work. The checks behind this revision are listed on page~\pageref{sec:checks}.
+% BATTERY-STATUS
+The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
+\end{tcolorbox}
+'''
+corrected = ''''''
+
+[[layout]]
+original = '''\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''
+corrected = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt]
+{\small\textbf{Revision status.} Rev.\ 17, issued 17 December 2026, is the release edition for v0.1.8 and supersedes rev.~16, which is kept as the previous edition. It adds the seven steps of the v0.1.8 hardening, each with its label (page~\pageref{sec:plan}). All seven are in the main branch: v0.1.8 was merged on 17 December 2026 (pull request 63, squash commit \code{e97ee7c}) and published to PyPI: the release decision as a compiled Lean program with proved properties and exit code 4 for a run that passed only with waivers (step~1), the second kernel path (step~2), trusted challenge statements compared inside G4 (step~3), signing and signed run receipts (step~4), the export cross-check and the signed reuse of G3 verdicts (step~5), the sandbox (step~6) and the attack catalogue (step~7). Integration checks 6 and 7 are closed; G0 holds 229 planted cases; the attack catalogue refuses 31 of 31 entries, each for its named reason, which meets the hardening exit criterion. The three keys exist, and the challenge lock of the project's own target is signed by the owner key. The release battery, cold and signed with the release key at commit \code{27144f0}, passed 25 of 25 steps with exit code 0 (page~\pageref{sec:checks}). The timing ledger is described with the plan. Also added on 17 December 2026: the first step of a long-term domain validation program, a map of every domain that can be tested against known answers and where those answers could come from (page~\pageref{sec:validation}); no tests are chosen yet. The rest of rev.~16 stands: pull request 60 (squash commit \code{d257c8e}), the self-test faults on F1 and F2, \code{docstats}, the seven v0.1.8 design decisions and the order of work. The checks behind this revision are listed on page~\pageref{sec:checks}.
+% BATTERY-STATUS
+The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
+\end{tcolorbox}
+
+\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''
+
+[[addition]]
+id = "D2"
+where = '''Page 1, the note \emph{Reading paths}, and the foot of every page'''
+before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+text = '''{\small\erratum{D2}{\textbf{Reading paths.}} The manual reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: each letter jumps to that reader's next stop, so a specialist can skip what is background for them and still reach every page that matters to their field.}
+
+'''
+correction = '''Added lettered reading paths: the foot of every page links each path's next stop (M program manager, DARPA style; C applied category theorist; P physicist; G computational social science and game theory; R risk and decision science), page 1 names them in full, and a short note explains them. Each stop ends with a recap line whose lettered footnotes summarize, for that reader and in plain words, what the section held, beside a link to the next stop; the footnote text is underlined and links here. No text of the edition changed.'''
+reason = '''a routing aid for specialist readers, added with the errata edition (carpe erratum); the same paths are in rev.~18.'''
+
+[[layout]]
+original = '''\fancyfoot[C]{\small\sffamily Page \thepage\ of \pageref*{LastPage}}}'''
+corrected = '''\fancyfoot[C]{\pathsshort\\[1pt]\small\sffamily Page \thepage\ of \pageref*{LastPage}}}'''
+
+[[layout]]
+original = '''\begin{document}'''
+corrected = '''% ---- reading paths: each footer links every path's next stop after the current page
+\usepackage{refcount,etoolbox}
+\newcommand{\pathstops}[2]{\csdef{pathstops@#1}{#2}}
+\newcommand{\pathcheck}[1]{\ifdefempty{\pathnextlabel}{\ifnum\getpagerefnumber{#1}>\value{page}\relax\def\pathnextlabel{#1}\fi}{}}
+\newcommand{\pathgo}[2]{\def\pathnextlabel{}\edef\pathlist{\csuse{pathstops@#1}}%
+  \expandafter\forcsvlist\expandafter\pathcheck\expandafter{\pathlist}%
+  \ifdefempty{\pathnextlabel}{#2\,end}{\textcolor{blue!60!black}{\expandafter\hyperref\expandafter[\pathnextlabel]{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}
+\pathstops{M}{stop:matters,stop:demo,stop:apart,stop:flow,stop:plan,stop:next,stop:questions,sec:trust,sec:validation,sec:checks}
+\pathstops{C}{stop:doctrine,stop:problem,stop:beyond,stop:hide,stop:gap,stop:computable,stop:finite,stop:prob,sec:infer,sec:trust}
+\pathstops{P}{stop:problem,stop:demo,stop:short,stop:computable,stop:sphere,stop:cup,stop:gauge,sec:trust,sec:validation}
+\pathstops{G}{stop:beyond,stop:lp,stop:plan,stop:prob,sec:infer,sec:f1,stop:families,sec:validation}
+\pathstops{R}{stop:matters,stop:flow,stop:beyond,stop:questions,sec:policy,sec:trust,sec:validation,sec:checks,sec:selftest}
+\newcommand{\pathsfull}{{\scriptsize\sffamily Reading paths (optional; explained above): \pathgo{M}{\textbf{M} Program manager (DARPA style)} \textbullet\ \pathgo{C}{\textbf{C} Applied category theorist} \textbullet\ \pathgo{P}{\textbf{P} Physicist} \textbullet\ \pathgo{G}{\textbf{G} Computational social science and game theory} \textbullet\ \pathgo{R}{\textbf{R} Risk and decision science}}}
+\newcommand{\pathsshort}{{\scriptsize\sffamily Paths: \pathgo{M}{\textbf{M}}, \pathgo{C}{\textbf{C}}, \pathgo{P}{\textbf{P}}, \pathgo{G}{\textbf{G}}, \pathgo{R}{\textbf{R}}}}
+\fancypagestyle{fmfirst}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\pathsfull}}
+\begin{document}'''
+
+[[layout]]
+original = '''\pagestyle{fm}\thispagestyle{empty}'''
+corrected = '''\pagestyle{fm}\thispagestyle{fmfirst}'''
+
+[[layout]]
+original = '''\sect{Why it matters}'''
+corrected = '''\sect{Why it matters}\label{stop:matters}'''
+
+[[layout]]
+original = '''\sect{What has been demonstrated}'''
+corrected = '''\sect{What has been demonstrated}\label{stop:demo}'''
+
+[[layout]]
+original = '''\sect{What sets it apart}'''
+corrected = '''\sect{What sets it apart}\label{stop:apart}'''
+
+[[layout]]
+original = '''\sect{How it fits together: the whole flow}'''
+corrected = '''\sect{How it fits together: the whole flow}\label{stop:flow}'''
+
+[[layout]]
+original = '''\sect{Beyond proofs: the set of answers the evidence allows}'''
+corrected = '''\sect{Beyond proofs: the set of answers the evidence allows}\label{stop:beyond}'''
+
+[[layout]]
+original = '''\sect{New in v0.1.6: certificates for linear programs}'''
+corrected = '''\sect{New in v0.1.6: certificates for linear programs}\label{stop:lp}'''
+
+[[layout]]
+original = '''\sect{The plan through v0.2: families first, then the chain under them}'''
+corrected = '''\sect{The plan through v0.2: families first, then the chain under them}\label{stop:plan}'''
+
+[[layout]]
+original = '''\sect{Next steps}'''
+corrected = '''\sect{Next steps}\label{stop:next}'''
+
+[[layout]]
+original = '''\sect{Questions a careful reader will ask}'''
+corrected = '''\sect{Questions a careful reader will ask}\label{stop:questions}'''
+
+[[layout]]
+original = '''\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''
+corrected = '''\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}\label{stop:doctrine}'''
+
+[[layout]]
+original = '''\sect{The problem in plain words}'''
+corrected = '''\sect{The problem in plain words}\label{stop:problem}'''
+
+[[layout]]
+original = '''\sect{The question and the short answer}'''
+corrected = '''\sect{The question and the short answer}\label{stop:short}'''
+
+[[layout]]
+original = '''\sect{Where an obstruction can hide: proofs vs.\ statements}'''
+corrected = '''\sect{Where an obstruction can hide: proofs vs.\ statements}\label{stop:hide}'''
+
+[[layout]]
+original = '''\sect{Closing the statement gap}'''
+corrected = '''\sect{Closing the statement gap}\label{stop:gap}'''
+
+[[layout]]
+original = '''\sect{Making the obstruction computable}'''
+corrected = '''\sect{Making the obstruction computable}\label{stop:computable}'''
+
+[[layout]]
+original = '''\sect{Is a finite cover enough? Resolution}'''
+corrected = '''\sect{Is a finite cover enough? Resolution}\label{stop:finite}'''
+
+[[layout]]
+original = '''\sect{Sphere and torus: what the numbers mean}'''
+corrected = '''\sect{Sphere and torus: what the numbers mean}\label{stop:sphere}'''
+
+[[layout]]
+original = '''\sect{Cup products: projective planes and the Hurwitz tower}'''
+corrected = '''\sect{Cup products: projective planes and the Hurwitz tower}\label{stop:cup}'''
+
+[[layout]]
+original = '''\sect{The same question for probabilities}'''
+corrected = '''\sect{The same question for probabilities}\label{stop:prob}'''
+
+[[layout]]
+original = '''\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3) and the Standard Model}'''
+corrected = '''\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3) and the Standard Model}\label{stop:gauge}'''
+
+[[layout]]
+original = '''\sect{Planned families: what each will certify}'''
+corrected = '''\sect{Planned families: what each will certify}\label{stop:families}'''
+
+[[layout]]
+original = '''\begin{document}'''
+corrected = '''% ---- reading-path notes: a lettered footnote per path at each of its stops, linking the next stop
+\newcounter{pathfn}
+\newcommand{\pathfn}[3]{\stepcounter{pathfn}\begingroup\renewcommand{\thefootnote}{#1}\renewcommand{\theHfootnote}{pathfn.\arabic{pathfn}}%
+  \footnote{\scriptsize\pathname{#1}: \erratum{D2}{#2}\ \ifstrempty{#3}{\textit{End of path #1.}}{\textcolor{blue!60!black}{\hyperref[#3]{Next for #1: p.\,\getpagerefnumber{#3}}}}}%
+  \addtocounter{footnote}{-1}\endgroup}
+\newcommand{\pathname}[1]{\ifstrequal{#1}{M}{Program manager}{\ifstrequal{#1}{C}{Category theorist}{\ifstrequal{#1}{P}{Physicist}{\ifstrequal{#1}{G}{Game theorist}{Risk and decision}}}}}
+\newcommand{\pathrecap}[1]{\par\nopagebreak\hfill{\scriptsize\sffamily\color{blue!60!black}Recap for the reading path}#1\par}
+\begin{document}'''
+
+[[layout]]
+original = '''tention) is a map of where not to build.'''
+corrected = '''tention) is a map of where not to build.
+\pathrecap{\pathfn{C}{The design philosophy: a certificate is a cheap proof that a crossing exists, and a certified no is worth as much as a yes.}{stop:problem}}
+'''
+
+[[layout]]
+original = '''hat is relied on but not certified here.'''
+corrected = '''hat is relied on but not certified here.
+\pathrecap{\pathfn{C}{The local-to-global failure in one picture: Penrose's staircase is a cohomology class, consistent on every overlap with no global section.}{stop:beyond}\textsuperscript{,}\pathfn{P}{The failure mode in plain terms: every local patch checks out, yet no global solution exists, like an impossible staircase or a gauge that cannot be fixed everywhere at once.}{stop:demo}}
+'''
+
+[[layout]]
+original = '''her than take it on trust.
+\end{itemize}'''
+corrected = '''her than take it on trust.
+\end{itemize}
+\pathrecap{\pathfn{M}{Why fund it: a proof checker certifies only what it is told, and this system cuts the human job down to reading each claim once, for AI-written proofs, physics simulations and merged datasets alike.}{stop:demo}\textsuperscript{,}\pathfn{R}{Where errors cost most (AI-generated proofs, simulations, merged data) and how the system narrows what a person must check.}{stop:flow}}
+'''
+
+[[layout]]
+original = '''ython only\\\bottomrule
+\end{xltabular}}'''
+corrected = '''ython only\\\bottomrule
+\end{xltabular}}
+\pathrecap{\pathfn{M}{The scorecard: what is proved, area by area, and how many independent re-checks stand behind each result.}{stop:apart}\textsuperscript{,}\pathfn{P}{What is proved so far, including gauge-field results on the torus and for the Standard Model group, each with its re-check count.}{stop:short}}
+'''
+
+[[layout]]
+original = ''' item could be discharged.
+\end{itemize}'''
+corrected = ''' item could be discharged.
+\end{itemize}
+\pathrecap{\pathfn{M}{The differentiators: it fails closed, pins every claim so any change surfaces for review, rejects vacuous theorems, checks everything two independent ways, and tests its own checks.}{stop:flow}}
+'''
+
+[[layout]]
+original = '''\begin{figure}[p]\centering\resizebox{\linewidth}{!}{'''
+corrected = '''\pathrecap{\pathfn{M}{The architecture on one page: untrusted producers emit sealed certificates, two independent checkers verify them, nine gates decide, and a signed record plus a proved release rule decide what ships.}{sec:plan}\textsuperscript{,}\pathfn{R}{The control chain: untrusted producers, independent verification, fail-closed gates, and a signed record before any release.}{stop:beyond}}
+\begin{figure}[p]\centering\resizebox{\linewidth}{!}{'''
+
+[[layout]]
+original = '''\begin{figure}[h]\centering\resizebox{0.95\linewidth}{!}{'''
+corrected = '''\pathrecap{\pathfn{C}{The inference layer, informally: from data and one rule with asymmetric costs, every allowed value lies in a sharp interval, and the verdict abstains when the evidence splits.}{stop:hide}\textsuperscript{,}\pathfn{G}{Deciding with partial data: from a few measurements and one stated rule, a sharp interval of possible values and an accept, reject or abstain verdict.}{stop:lp}\textsuperscript{,}\pathfn{R}{Decisions that abstain honestly: accept or reject only when every model consistent with the evidence agrees; measurement noise widens the interval instead of flipping the verdict.}{stop:questions}}
+\begin{figure}[h]\centering\resizebox{0.95\linewidth}{!}{'''
+
+[[layout]]
+original = '''laims.
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
+corrected = '''laims.
+\pathrecap{\pathfn{G}{Linear programs checked without trusting the solver: optimal, infeasible and unbounded answers each carry a checkable witness (prices, Farkas weights, a ray).}{sec:plan}}
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
+
+[[layout]]
+original = ''' rule.
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
+corrected = ''' rule.
+\pathrecap{\pathfn{M}{The roadmap to v0.2: what counts as shipped (eight conditions per family) and why the social-science families come first.}{stop:next}\textsuperscript{,}\pathfn{G}{Why the social-science families come first, and the eight conditions a family must meet before it counts as shipped.}{stop:prob}}
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
+
+[[layout]]
+original = '''release gates around them.
+\end{itemize}'''
+corrected = '''release gates around them.
+\end{itemize}
+\pathrecap{\pathfn{M}{The near-term work items and the release order, from v0.1.8.1 to the v0.2 public alpha.}{stop:questions}}
+'''
+
+[[layout]]
+original = '''n three Lean~4 projects at Lean v4.35.0.'''
+corrected = '''n three Lean~4 projects at Lean v4.35.0.
+\pathrecap{\pathfn{M}{The objections a reviewer will raise (is a proof checker enough, can an AI game it, who checks the checker) and the answers.}{sec:trust}\textsuperscript{,}\pathfn{R}{The standard challenges to an assurance claim and the answers, including what still needs a person.}{sec:policy}}
+'''
+
+[[layout]]
+original = '''terms, everything that is still trusted.'''
+corrected = '''terms, everything that is still trusted.
+\pathrecap{\pathfn{P}{The thesis in three steps: state every global claim formally, turn the obstruction into an exact finite invariant, and list what is still trusted.}{stop:computable}}
+'''
+
+[[layout]]
+original = '''tronger kernel would catch none of them.'''
+corrected = '''tronger kernel would catch none of them.
+\pathrecap{\pathfn{C}{The obstruction as a \v{C}ech class of a cover: the failure is never in a proof but in a statement that was missing, weakened or vacuous.}{stop:gap}}
+'''
+
+[[layout]]
+original = '''{tabularx}
+
+\begin{figure}[h]
+\centering'''
+corrected = '''{tabularx}
+
+\begin{figure}[h]
+\centering
+\pathrecap{\pathfn{C}{How every claim is forced onto a checked, fingerprinted declaration, and what each of the nine gates enforces.}{stop:computable}}
+'''
+
+[[layout]]
+original = '''classification of surfaces; background).'''
+corrected = '''classification of surfaces; background).
+\pathrecap{\pathfn{C}{The nerve turns the cover into finite integer matrices; whether $H^1$ vanishes is decided by exact rank certificates checked by the Lean kernel.}{stop:finite}\textsuperscript{,}\pathfn{P}{How the obstruction becomes exact linear algebra: matrices from the cover, ranks certified by the kernel, no floating point and no tolerance.}{stop:sphere}}
+'''
+
+[[layout]]
+original = '''es are outside the present certificates.'''
+corrected = '''es are outside the present certificates.
+\pathrecap{\pathfn{C}{Why a finite cover suffices: for a good cover the nerve computes the cohomology of the space (Leray), and goodness of open-star covers is proved in Lean.}{stop:prob}}
+'''
+
+[[layout]]
+original = ''' is a certified instance where it fails.'''
+corrected = ''' is a certified instance where it fails.
+\pathrecap{\pathfn{P}{The physics reading: no degree-1 obstruction on the sphere, with the Dirac monopole one degree up; on the torus, Wilson-loop holonomies survive every local gauge fix.}{stop:cup}}
+'''
+
+[[layout]]
+original = '''\code{check\_hurwitz.py} (6,206 checks).'''
+corrected = '''\code{check\_hurwitz.py} (6,206 checks).
+\pathrecap{\pathfn{P}{Where the groups are not enough: the cup product tells apart spaces with the same holes, certified for the complex and quaternionic projective planes.}{stop:gauge}}
+'''
+
+[[layout]]
+original = '''s a finite witness the kernel can check.'''
+corrected = '''s a finite witness the kernel can check.
+\pathrecap{\pathfn{C}{The same gluing question for probability tables, the marginal problem read sheaf-theoretically as contextuality, certified either way by a linear program.}{sec:infer}\textsuperscript{,}\pathfn{G}{Merging tables that agree pairwise yet admit no joint distribution (Specker's triangle, the PR box), with a certificate either way.}{sec:infer}}
+'''
+
+[[layout]]
+original = '''nd{itemize}
+\begin{figure}[h]
+\centering'''
+corrected = '''nd{itemize}
+\begin{figure}[h]
+\centering
+\pathrecap{\pathfn{P}{Nonabelian gauge fields: holonomy certifies obstruction and inequivalence for S$_3$, SU(2), SU(3) and the Standard Model group, where comparing the two basic loops separately is not enough.}{sec:trust}}
+'''
+
+[[layout]]
+original = ''' theorems.
+
+\begin{figure}[h]
+\centering'''
+corrected = ''' theorems.
+
+\begin{figure}[h]
+\centering
+\pathrecap{\pathfn{C}{Inference as enriched Kan extensions in Lawvere metric spaces: the two bounds are the left and right Kan extensions, with their universal properties proved in Lean.}{sec:trust}\textsuperscript{,}\pathfn{G}{The formal inference layer: bounds on unmeasured outcomes from measured ones under a cost rule, proved sharp, with a mediated-effect example.}{sec:f1}}
+'''
+
+[[layout]]
+original = ''' advanced self-test does not cover them.'''
+corrected = ''' advanced self-test does not cover them.
+\pathrecap{\pathfn{G}{The linear-program certificates in detail: duality, Farkas infeasibility and unboundedness, each an exact checker with a soundness theorem.}{stop:families}}
+'''
+
+[[layout]]
+original = '''d the gate list are not signed (step~4).'''
+corrected = '''d the gate list are not signed (step~4).
+\pathrecap{\pathfn{R}{The release rule as a proved program: release only when all nine gates pass in this run; a waived, skipped or reused verdict refuses.}{sec:trust}}
+'''
+
+[[layout]]
+original = '''passed the witness protection programme.'''
+corrected = '''passed the witness protection programme.
+\pathrecap{\pathfn{G}{What each planned family will certify: Nash and correlated equilibria, dominance, Condorcet winners, the base case of Arrow's theorem, cores, moderation bounds.}{sec:validation}}
+'''
+
+[[layout]]
+original = '''d, small, and checkable by someone else.'''
+corrected = '''d, small, and checkable by someone else.
+\pathrecap{\pathfn{M}{The residual-risk register: every assumption still taken on trust, why it matters, and how it could be retired.}{sec:validation}\textsuperscript{,}\pathfn{C}{Which comparisons are assumed rather than formalized, starting with \v{C}ech cohomology of a good cover equalling sheaf cohomology.}{}\textsuperscript{,}\pathfn{P}{What the physics results still assume, chiefly that the finite complexes compute the cohomology of the continuous spaces.}{sec:validation}\textsuperscript{,}\pathfn{R}{The risk register: each residual trusted item, why it matters, and how it could be retired.}{sec:validation}}
+'''
+
+[[layout]]
+file = "sec_checks.tex"
+original = ''' results above are from the workstation.'''
+corrected = ''' results above are from the workstation.
+\pathrecap{\pathfn{M}{The audit record: what was actually run for this revision, with counts, times and outcomes.}{}\textsuperscript{,}\pathfn{R}{The evidence of what ran for this revision: counts, planted faults caught, durations and failures.}{sec:selftest}}
+'''
+
+[[layout]]
+file = "sec_selftest.tex"
+original = '''docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.'''
+corrected = '''docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.
+\pathrecap{\pathfn{R}{The report tested against itself: every count re-derived from the repository, and faults planted to show they are caught.}{}}
+'''
+
+[[layout]]
+file = "sec_validation.tex"
+original = '''in's checker that the corpus must catch.'''
+corrected = '''in's checker that the corpus must catch.
+\pathrecap{\pathfn{M}{How results will be tested against independently known answers, domain by domain; a plan, not yet results.}{sec:checks}\textsuperscript{,}\pathfn{P}{How results will be compared with answers known from independent sources; planned, not yet run.}{}\textsuperscript{,}\pathfn{G}{How each domain will be tested against known answers: brute force, published values, and independent programs such as Gambit.}{}\textsuperscript{,}\pathfn{R}{External validation against independently known answers, by kind of evidence; planned.}{sec:checks}}
+'''

@@ -1,0 +1,3 @@
+pass
+sat_no_empty.json: Custodes.Social.Rup.check refuses it, as expected
+poc_3var.json: Custodes.Social.Rup.check accepts it, as expected

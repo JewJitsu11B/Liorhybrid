@@ -4,10 +4,14 @@ A signed file F has its signature beside it as F.sig: `ssh-keygen -Y sign` over 
 namespace that names what F is. A signature made for one namespace never verifies as another, so a tool
 certificate's signature cannot be presented as a run receipt's.
 
-    custodes.toolcert/1        tool run certificates (signed by the battery key)
+    custodes.toolcert/1        tool run certificates (battery key; the release key for a release)
     custodes.runreport/1       report.json of a run (battery key; the release key for a release)
     custodes.receipt/1         run receipts (battery key; the release key for a release)
+    custodes.declcert/1        G3 declaration certificates of the imported cone (battery key; the release key
+                               for a release)
+    custodes.lemmacert/1       lemma certificates of the Cert Library of Alexandria (battery key)
     custodes.challenge-lock/1  challenge statement locks (the statement owner's key)
+    custodes.passledger/1      pass ledger entries (battery key; never written in a release run)
 
 Public keys live in the repository at keys/allowed_signers (OpenSSH format; each principal lists the
 namespaces it may sign with `namespaces="..."`), revoked keys in keys/revoked. Private keys never enter a
@@ -31,6 +35,7 @@ NAMESPACES = {
     "challenge-lock": "custodes.challenge-lock/1",
     "lemmacert": "custodes.lemmacert/1",   # Cert Library of Alexandria: lemma certificates
     "declcert": "custodes.declcert/1",   # G3: per-declaration certificates of the imported cone
+    "passledger": "custodes.passledger/1",   # the pass ledger (passledger.py): step verdicts keyed by their inputs
 }
 ALLOWED_REL = Path("keys") / "allowed_signers"
 REVOKED_REL = Path("keys") / "revoked"

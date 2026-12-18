@@ -1,0 +1,3 @@
+[case]
+mode = "preflight"
+limit_s = 60

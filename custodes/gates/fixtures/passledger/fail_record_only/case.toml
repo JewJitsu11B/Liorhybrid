@@ -1,0 +1,3 @@
+# A PASS of a record-only step: it never decides, so it is never reused.
+[case]
+scenario = "record_only"

@@ -156,6 +156,27 @@ def test_reservation_outside_pool_refused(pool: Path) -> None:
             pass
 
 
+def test_run_refusal_exits_2_with_its_reason_and_runs_nothing(pool: Path) -> None:
+    mark = pool / "ran"
+    r = subprocess.run([sys.executable, "-m", "custodes_cert.membudget", "run", "--gb", "9", "--",
+                        "touch", str(mark)], env={**os.environ, "PYTHONPATH": str(REPO / "python")},
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 2, r.stderr
+    assert membudget.R_REFUSED in r.stderr and "Traceback" not in r.stderr
+    assert not mark.exists()
+
+
+def test_run_exports_the_reservation_to_the_job(pool: Path) -> None:
+    out = pool / "gb"
+    script = f"import os,pathlib;pathlib.Path({str(out)!r}).write_text(os.environ.get('CUSTODES_BUDGET_GB','unset'))"
+    env = {k: v for k, v in os.environ.items() if k != membudget.BUDGET_ENV}
+    r = subprocess.run([sys.executable, "-m", "custodes_cert.membudget", "run", "--gb", "3", "--",
+                        sys.executable, "-c", script], env={**env, "PYTHONPATH": str(REPO / "python")},
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    assert out.read_text() == "3"
+
+
 def test_estimate_from_the_timing_ledger(pool: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     led = pool / "ledger.jsonl"
     monkeypatch.setenv("CUSTODES_POOL_GB", "54")

@@ -1,0 +1,2 @@
+# sidecar of ArrowDimacs.lean (G2 heartbeat rule, decision 4; not part of the Lean build)
+generated_by = "tools/sat/arrow_lean.py"

@@ -62,6 +62,8 @@ periodic reports are committed (`docs/process/`), so the analysis is versioned w
 | E-DIAG | wrong diagnosis acted upon |
 | E-DOC | documents out of step with what was run |
 | E-RULE | breach of a standing rule |
+| E-TOOL | a helper written for the work (merge resolver, script) did the wrong thing (added in wave 3) |
+| E-TEST | a test that is wrong or unsafe: asserts the wrong thing, or acts on real keys or files (added in wave 3) |
 
 ## Capture
 

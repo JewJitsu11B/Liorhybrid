@@ -1,0 +1,2 @@
+fail
+tool_trusted_path: the untrusted tool drat-trim is named in gate.py, a file on a gate's trusted path

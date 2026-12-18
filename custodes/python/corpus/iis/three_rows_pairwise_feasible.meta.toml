@@ -1,0 +1,10 @@
+# provenance for three_rows_pairwise_feasible.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "constructed; method: J. Gleeson and J. Ryan, Identifying minimally infeasible subsystems of inequalities, ORSA Journal on Computing 2(1) (1990), 61-63; J. W. Chinneck and E. W. Dravnieks, Locating minimal infeasible constraint sets in linear programs, ORSA Journal on Computing 3(2) (1991), 157-168 (the deletion filter)"
+citation_status = "constructed"
+assumptions = "x >= 0 is a fixed background, never removed"
+claim = "x0 + x1 >= 3, x0 <= 1, x1 <= 1 have no common point with x >= 0, and every two of them do"
+scope = "this set of rows is infeasible with x >= 0 and every row of it is needed; the certificate does not state that it is the only IIS of the system, nor the smallest"
+expected = "ACCEPT"
+expected_value = "[0, 1, 2]"
+all_iis = "[[0, 1, 2]]"

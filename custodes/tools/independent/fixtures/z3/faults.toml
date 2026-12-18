@@ -270,3 +270,281 @@ file = "game_abstain_on_accept.json"
 expect = "disagree"
 why = "ABSTAIN claimed for (D,D); it is an equilibrium for every table in the box"
 
+# F4 moderation (v0.1.8.1 step 6). The verdict is the claim Z3 decides; a reported bound off by one unit
+# is a witness-only corruption (Z3 never reads L, U) caught by the kernel and check_moderation.py.
+
+[[fault]]
+id = "z3_mod_contrast_tie_accept"
+kind = "cert"
+file = "mod_contrast_tie_claimed_accept.json"
+expect = "disagree"
+why = "contrast with U2 + tau = L1 exactly (3 + 1 = 4) claimed ACCEPT; equality abstains"
+
+[[fault]]
+id = "z3_mod_cond_tie_accept"
+kind = "cert"
+file = "mod_cond_tie_claimed_accept.json"
+expect = "disagree"
+why = "conditional effect with tau = U = 3 claimed ACCEPT; the data force ABSTAIN"
+
+[[fault]]
+id = "z3_mod_contrast_swapped"
+kind = "cert"
+file = "mod_contrast_strata_swapped.json"
+expect = "disagree"
+why = "the ACCEPT contrast with its strata swapped (bounds relabelled to match): the data force REJECT"
+
+[[fault]]
+id = "z3_mod_not_metric"
+kind = "cert"
+file = "mod_contrast_not_metric.json"
+expect = "disagree"
+why = "stratum 1 with d(0,4) = 5 > d(0,1) + d(1,4) = 4: not a Lawvere metric, so no verdict holds"
+
+[[fault]]
+id = "z3_mod_inconsistent"
+kind = "cert"
+file = "mod_cond_inconsistent.json"
+expect = "disagree"
+why = "observations 102 at dose 0 and 6 at dose 4 under a 1-Lipschitz response: no admissible response"
+
+# F3 collective decision (v0.1.8.1 step 9): the voting planted faults that corrupt the claim or leave the
+# family's domain, read in place from python/faults/voting/. Witness-only voting faults (self-defeater,
+# misreport that changes nothing, wrong Borda scores field) are not Z3 faults (settled fact B1).
+
+[[fault]]
+id = "z3_vote_cycle_only"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_cycle_only.json"
+expect = "disagree"
+why = "the plan's fixture condorcet_paradox_cycle_only: a 3-cycle among A, B, C while D, ranked first by every voter, beats all; a cycle is not a witness and the claim is false"
+
+[[fault]]
+id = "z3_vote_condorcet_wrong_x"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_condorcet_wrong_x.json"
+expect = "disagree"
+why = "B claimed as Condorcet winner where A is"
+
+[[fault]]
+id = "z3_vote_counts_swapped"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_counts_swapped.json"
+expect = "disagree"
+why = "borda_vs_condorcet with the two ballots' counts swapped: B now beats A 3 to 2"
+
+[[fault]]
+id = "z3_vote_condorcet_tie_claimed"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_condorcet_tie_claimed.json"
+expect = "disagree"
+why = "A claimed as Condorcet winner where every margin is 0: a tie is not a strict majority"
+
+[[fault]]
+id = "z3_vote_ballot_repeat"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_ballot_repeat.json"
+expect = "refuse"
+why = "a ballot lists B twice and omits C: not a ranking. Read naively A still beats B and C, so only the validity check (validB) refuses it"
+
+[[fault]]
+id = "z3_vote_ballot_short"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_ballot_short.json"
+expect = "refuse"
+why = "a ballot of length 2 for three alternatives"
+
+[[fault]]
+id = "z3_vote_plurality_one_of_tie"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_plurality_one_of_tie.json"
+expect = "disagree"
+why = "A and C tie at one first place each; the set {A} is off by one"
+
+[[fault]]
+id = "z3_vote_copeland_all"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_copeland_all.json"
+expect = "disagree"
+why = "C (Copeland score -2) added to the winner set {A, B}"
+
+[[fault]]
+id = "z3_vote_borda_condorcet_claimed"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_borda_condorcet_claimed.json"
+expect = "disagree"
+why = "the Condorcet winner A claimed as Borda winner (B has 7 points, A 6)"
+
+[[fault]]
+id = "z3_vote_misreport_other_voter"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_misreport_other_voter.json"
+expect = "disagree"
+why = "the burying misreport claimed for voter 1, whose favourite B already wins: the claim is false"
+
+[[fault]]
+id = "z3_vote_tiebreak_not_ranking"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_tiebreak_not_ranking.json"
+expect = "refuse"
+why = "tie-break order A, A, B: not a ranking, so the rule is not resolute as stated"
+
+[[fault]]
+id = "z3_vote_voter_out_of_range"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_voter_out_of_range.json"
+expect = "disagree"
+why = "voter 3 of a three-voter profile: the claim requires the voter to exist"
+
+[[fault]]
+id = "z3_vote_not_manipulable_false"
+kind = "cert"
+repo_path = true
+file = "python/faults/voting/vote_not_manipulable_false.json"
+expect = "disagree"
+why = "voter 0 of borda_manipulation claimed not manipulable; burying B gains"
+# Marginal problems (v0.1.8.1 step 11), family lp. Z3 decides the claim from the tables and the target; a
+# witness-only corruption (a dual off by one unit, an attaining joint missing a table entry or with a negative
+# cell, p_prime equal to p) is caught by the kernel and check_marginal.py, not here.
+
+[[fault]]
+id = "z3_marg_upper_unit_below"
+kind = "cert"
+file = "marg_upper_unit_below.json"
+expect = "disagree"
+why = "60 / 40: u = 1/5, one unit below the true maximum 2/5; a member exceeds it, none attains it"
+
+[[fault]]
+id = "z3_marg_verdict_tie_accept"
+kind = "cert"
+file = "marg_verdict_tie_claimed_accept.json"
+expect = "disagree"
+why = "60 / 40 with tau = L = 0 claimed ACCEPT; equality abstains"
+
+[[fault]]
+id = "z3_marg_bound_inconsistent"
+kind = "cert"
+file = "marg_bound_inconsistent_tables.json"
+expect = "disagree"
+why = "a bound over pair tables that disagree on Y (1/2 and 3/4): the class is empty, nothing attains u (vacuity)"
+
+[[fault]]
+id = "z3_marg_no_joint_but_glues"
+kind = "cert"
+file = "marg_no_joint_but_glues.json"
+expect = "disagree"
+why = "Specker's triangle with X = Z in place of X != Z: a joint exists"
+
+[[fault]]
+id = "z3_marg_nonidentified_but_point"
+kind = "cert"
+file = "marg_nonidentified_but_point.json"
+expect = "disagree"
+why = "with the three-way table the target is the point 1/8: no two members differ"
+
+# Minimal infeasibility (v0.1.8.1 step 18), family lp: Z3 decides Q.lp_iis from A, b and rows only. The
+# witness-only faults of python/faults/iis (Farkas tie, sign, support, a deletion point off) state a true claim
+# and are caught by the kernel and check_lp.py, not here. Read in place.
+
+[[fault]]
+id = "z3_iis_not_minimal"
+kind = "cert"
+repo_path = true
+file = "python/faults/iis/iis_not_minimal.json"
+expect = "disagree"
+why = "rows 0-3 with row 3 (x0 <= 5) redundant: infeasible, but deleting row 3 leaves it infeasible"
+
+[[fault]]
+id = "z3_iis_feasible_claim"
+kind = "cert"
+repo_path = true
+file = "python/faults/iis/iis_feasible_claim.json"
+expect = "disagree"
+why = "rows 1, 2 (x0 <= 1, x1 <= 1) have a common point with x >= 0: not infeasible"
+
+[[fault]]
+id = "z3_iis_row_out_of_range"
+kind = "cert"
+repo_path = true
+file = "python/faults/iis/iis_row_out_of_range.json"
+expect = "refuse"
+why = "row 3 in a three-row system: refused before Z3, never decided"
+
+[[fault]]
+id = "z3_iis_rows_repeated"
+kind = "cert"
+repo_path = true
+file = "python/faults/iis/iis_rows_repeated.json"
+expect = "refuse"
+why = "row 1 listed twice: refused before Z3, never decided"
+# F3b Boolean certificates (v0.1.8.1 step 14), family sat. Z3 decides the CNF from scratch; the LRAT is never read, so
+# LRAT-only corruptions (a hint short, a flipped step literal, the empty clause missing) are not here: the kernel and
+# python/check_sat.py catch them. Read in place (repo_path).
+
+[[fault]]
+id = "z3_sat_drop_transitivity"
+kind = "cert"
+file = "python/corpus/sat/satisfiable/arrow_2x3_drop_transitivity.json"
+repo_path = true
+expect = "disagree"
+why = "the 2x3 Arrow CNF without transitivity is satisfiable"
+
+[[fault]]
+id = "z3_sat_drop_pareto"
+kind = "cert"
+file = "python/corpus/sat/satisfiable/arrow_2x3_drop_pareto.json"
+repo_path = true
+expect = "disagree"
+why = "the 2x3 Arrow CNF without Pareto is satisfiable"
+
+[[fault]]
+id = "z3_sat_drop_iia"
+kind = "cert"
+file = "python/corpus/sat/satisfiable/arrow_2x3_drop_iia.json"
+repo_path = true
+expect = "disagree"
+why = "the 2x3 Arrow CNF without IIA is satisfiable"
+
+[[fault]]
+id = "z3_sat_drop_nondictator"
+kind = "cert"
+file = "python/corpus/sat/satisfiable/arrow_2x3_drop_nondictator.json"
+repo_path = true
+expect = "disagree"
+why = "the 2x3 Arrow CNF without non-dictatorship is satisfiable (a dictator)"
+
+[[fault]]
+id = "z3_sat_input_deleted"
+kind = "cert"
+file = "python/faults/sat/sat_input_deleted.json"
+repo_path = true
+expect = "disagree"
+why = "pigeonhole_4_3 with one input clause deleted: 4 pigeons fit once one constraint is gone"
+
+[[fault]]
+id = "z3_sat_lrat_on_drop_iia"
+kind = "cert"
+file = "python/faults/sat/sat_lrat_on_drop_iia.json"
+repo_path = true
+expect = "disagree"
+why = "the arrow_2x3 proof attached to the satisfiable CNF without IIA"
+
+[[fault]]
+id = "z3_sat_arrow_unpinned"
+kind = "cert"
+file = "python/faults/sat/arrow_two_alternatives.json"
+repo_path = true
+expect = "refuse"
+why = "an Arrow instance with no pinned DIMACS file (2 voters, 2 alternatives) is out of scope"

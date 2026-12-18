@@ -1,0 +1,4 @@
+[case]
+check = "setup"
+steps = [{ id = "selftest_advanced" }, { id = "g1" }]
+present = ["lean/.lake/build", "physcheck/.lake/build"]

@@ -1,0 +1,3 @@
+pass
+sat_hint_later_circular.json: Custodes.Social.Rup.check refuses it, as expected
+poc_3var.json: Custodes.Social.Rup.check accepts it, as expected

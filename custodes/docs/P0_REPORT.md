@@ -63,6 +63,9 @@ These are reported and not fixed, because they concern what the mathematics clai
 
 ## Not yet in place (next phases)
 
+As of this report (13 December 2026). Since then G3 and G5 are in place (gate table in `README.md`); the list
+below is kept as written.
+
 - **G3**: independent kernel replay (`lean4checker`, then nanoda_lib or lean4lean).
 - **G5**: certificate-pipeline corruption suite (P1).
 - **CI**: `ci/verify.yml` is written but not active; copy it to `.github/workflows/` to enable it.

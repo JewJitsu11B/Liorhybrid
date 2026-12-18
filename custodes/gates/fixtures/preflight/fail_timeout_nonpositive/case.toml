@@ -1,0 +1,4 @@
+[case]
+check = "timeouts"
+run_timeout_s = 3600
+steps = [{ id = "g1", timeout_s = 0 }]

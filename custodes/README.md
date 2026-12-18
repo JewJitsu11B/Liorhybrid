@@ -1,6 +1,8 @@
 # Custodiet Scientiam
 
-*Quis custodiet ipsos custodes?* A proof-carrying verification stack for scientific reasoning.
+*Quis custodiet ipsos custodes?* A verification control plane for machine-checked science.
+
+Adversarial release assurance, policy enforcement, multi-route verification and bounded inference.
 *Custodiet scientiam*: it will guard knowledge. Formerly named custodes; that name survives in internal
 identifiers (the `custodes/` folder in Liorhybrid, the `custodes-*` crates, `import custodes_cert`,
 `CUSTODES_ROOT`), and `custodes` still works as a command alias. Brand notes: [`docs/brand/BRAND.md`](docs/brand/BRAND.md).
@@ -9,11 +11,17 @@ A verification stack and SOP for proof-carrying scientific computation.
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
+*How these documents are written. The field manual, the novelty review and this page were compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions. The prose is not the evidence: proofs are re-checked by Lean's kernel and an independent checker, computations are re-run by the gates, and quoted counts come from signed run records, which govern wherever the text disagrees with them.*
+
 Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place, plus two
 certificate families merged for v0.1.6: F1 linear programs (optimum, infeasibility, unboundedness, each with a
 witness) and F2 finite games (14 claim kinds, from Nash equilibria to interval games that abstain). Every
 accepted proof, with its closure, is replayed by Lean's `leanchecker` and the independent kernel nanoda (G3),
 side by side, and only with binaries whose sha256 matches the pins for the toolchain.
+v0.1.8 (released 17 December 2026) hardens the trust chain without adding a family: signed tool certificates,
+run reports, receipts and declaration certificates; owner-signed challenge statements that G4 compares with the
+proofs; a sandbox for builds and producers; and an attack catalogue of 31 entries, every one refused for its
+named reason.
 Plan: [`docs/PLAN.md`](docs/PLAN.md). Reports: [`docs/P0_REPORT.md`](docs/P0_REPORT.md), [`docs/P1_REPORT.md`](docs/P1_REPORT.md).
 
 ```
@@ -48,21 +56,21 @@ macOS is not prebuilt yet: there pip builds from source, which needs a Rust tool
 (needs a Rust toolchain): `pip install "git+https://github.com/JewJitsu11B/custodiet-scientiam"`. Rust users can
 instead run `cargo install --git https://github.com/JewJitsu11B/custodiet-scientiam custodes-cli`.
 
-### Check your install: the self-test
+### Checking an install: the self-test
 
 ```
 custodiet selftest          # or: custodiet --selftest
 ```
 
 Run this right after installing (pip itself cannot run anything during an install). It is a full-system
-A/B test: it takes 28 certificates known to be correct (11 matrix and algebra certificates, 3 linear programs, 14 finite games) and 1,901 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
+A/B test: it takes 47 certificates known to be correct (29 matrix and algebra certificates, 4 linear programs, 14 finite games) and 3,083 copies of them with planted mistakes (wrong numbers, wrong types, sloppy encodings,
 wrong shapes, broken paperwork, swapped rows, swapped or transposed payoff tables), most of them
 with a freshly recomputed fingerprint so the tool cannot rely on it, and runs them all through every
-checking layer available. About 90 seconds later (on a 12-thread machine, Lean included) it writes
+checking layer available. About 150 seconds later (on a 12-thread machine, Lean included) it writes
 `custodiet-selftest-report.md`, which says in
 plain English whether everything behaved as designed, how many wrong certificates got through and how
 many false alarms it raised, and, for anything that went wrong, where and why. The Lean layer is used
-automatically when you run it inside a clone with Lean built; otherwise the report says it was skipped
+automatically when it runs inside a clone with Lean built; otherwise the report says it was skipped
 and how to turn it on.
 
 What the self-test does, explained for everyone, with the exact protocol after:
@@ -74,19 +82,19 @@ What the self-test does, explained for everyone, with the exact protocol after:
 and only the free-threaded build (3.14t, no GIL) runs it on several cores at once, so 3.14t is
 recommended for everyone:
 
-| your Python | what you get |
+| Python build | result |
 |---|---|
 | standard build (3.10 to 3.14) | everything works, one core at a time |
 | 3.13t | multithreaded, but the pinned numpy 2.5.3, scipy 1.18.1 and hypothesis 6.173.2 have no 3.13t builds, so the full checks cannot be installed |
 | 3.14t | everything works, multithreaded |
 
 ```
-custodiet pyenv          # says which case you are in; offers to set up a 3.14t environment (asks first)
+custodiet pyenv          # says which case applies; offers to set up a 3.14t environment (asks first)
 custodiet pyenv --yes    # set it up without asking (needs python3.14t installed)
 ```
 
-It never changes your current environment: it creates a new one (default `~/.venvs/custodiet-314t`) and
-tells you how to switch. `custodiet selftest` runs the same check first. Getting python3.14t itself:
+It never changes the current environment: it creates a new one (default `~/.venvs/custodiet-314t`) and
+prints how to switch. `custodiet selftest` runs the same check first. Getting python3.14t itself:
 Ubuntu `sudo apt-get install python3.14-nogil` (deadsnakes PPA); Windows `py install 3.14t`; macOS the
 python.org installer with "Free-threaded Python" selected.
 
@@ -133,14 +141,14 @@ determined. See [`LICENSE.md`](LICENSE.md).
 
 ## Roadmap
 
-As of 2026-12-16, in the labels of FM 3-21.LEAN rev. 15 ([`docs/manual/FM_3-21_LEAN_rev15.pdf`](docs/manual/FM_3-21_LEAN_rev15.pdf)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
+As of 2026-12-17, in the labels of FM 3-21.LEAN rev. 17, the release edition for v0.1.8 ([`docs/manual/FM_3-21_LEAN_rev17.pdf`](docs/manual/FM_3-21_LEAN_rev17.pdf); earlier editions listed in [`docs/manual/README.md`](docs/manual/README.md)): *verified* means in the main branch with the checks named for it run; *in progress* means begun, measured in a development copy or a prototype; *future work* means planned, with nothing claimed. Plans are specifications, not results; a release ships only what its battery certifies.
 
 | Release | Focus | Status | Plan |
 | --- | --- | --- | --- |
 | v0.1.5 | Gates G0-G8, 11 claim kinds, the advanced self-test | released (tagged 2026-12-15, on PyPI since 2026-12-16) | |
-| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | F1, F2 and the dependency pins verified (in main, pull request 59); closing in progress: G0 planted cases for F1 and F2, the full battery on main (G8 included), the advanced self-test, then the release | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
-| v0.1.7 | F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation, marginal problems (certified bounds on joint quantities from given marginals) | F3 and F3b in progress (Lean prototypes; SAT producer chosen by contest and pinned: CaDiCaL plus drat-trim; the two-voter Arrow base case passes the Lean kernel); the rest future work | [`V0.1.7_PLAN.md`](docs/plans/V0.1.7_PLAN.md) |
-| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | first part verified (build once, release runs require all nine gates and refuse waivers, WAIVED never PASS, G3 binaries pinned by hash); the rest in progress, pending seven design decisions | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
+| v0.1.6 | New certificate families: F1 linear programs, F2 finite games (Nash, dominance, Pareto, correlated equilibria, zero-sum values, interval games with accept / reject / abstain); pinned, hash-locked dependencies | released (pull request 62, on PyPI) | [`V0.1.6_PLAN.md`](docs/plans/V0.1.6_PLAN.md) |
+| v0.1.8 | Hardening, no new family: a second export path for G3 (nanoda pinned by hash), trusted challenge statements with a sandboxed producer, signed run certificates, the gate decision policy proved in Lean, an attack-catalogue harness | released 2026-12-17 (pull request 63, on PyPI): ssh-keygen signing with battery, release and owner keys; G3 path B and the export-to-.olean cross-check; signed reuse of G3 verdicts (never in release runs, REUSED never PASS); bubblewrap sandbox; 83 of 83 challenge statements proved as stated against the owner-signed lock; on-demand certification of imported declarations; release decision compiled from Lean; attack catalogue 31 of 31 refused. Release battery: cold, release key, 25/25 steps PASS | [`V0.1.8_PLAN.md`](docs/plans/V0.1.8_PLAN.md) |
+| v0.1.8.1 | Operation Catch Up (decided 2026-12-17: the v0.1.7 families merged in). Release tooling: a runner preflight of signing permissions and key-file form before any heavy step; a record-only step kind so the advanced self-test on the papers runs inside each release battery without blocking it (zero paper failures is the v0.2 line); declared timeouts for every long step; the release principal checked in code; an incident log; the papers' baseline fixes. Families: F3 collective decision, F3b social-choice impossibility by SAT (LRAT checked in Lean), coalitions, minimal infeasibility, F4 moderation, marginal problems (certified bounds on joint quantities from given marginals) | release candidate (18 December 2026): all 18 build steps in the main branch (pull requests 73, 75, 76, 77, 78); Arrow's base case for three voters and three alternatives closed in Lean (`ArrowBase.arrow_3x3`, standard axioms only); the release key's fingerprint pinned outside every checkout; a pass ledger of signed verdicts (never read or written in release runs or G0); the papers' self-test record-only in every battery; released when the owner's signed release run passes | [`V0.1.8.1_PLAN.md`](docs/plans/V0.1.8.1_PLAN.md) |
 | v0.1.9 | Semiotics as fixture corpora on shipped families: local-to-global readings (gluing certificates), semantic holonomy along histories (S3 certificates), signaling games (F2), exposure effects (inference layer), an adversarial corpus of persuasion claims. Certificates hold only under stated interpretive constraints | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
 | v0.2 | Public alpha, a milestone, not a date. Graduation requires (each may ship earlier): every attack in a published catalogue refused for its named reason; paper review (an arXiv ID or PDF in, every claim reported as verified, refuted, not extracted or out of scope); local files in the GUI; clean install; hosted CI green | goal | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
 | after F3b | Certificate composition: a verified result becomes an admissible input to a later computation, keeping its assumptions, dependencies, scope and provenance. Scope never widens, assumptions accumulate, trust is the weakest link, provenance is transitive | future work | [`V0.2_PLAN.md`](docs/plans/V0.2_PLAN.md) |
@@ -148,10 +156,11 @@ As of 2026-12-16, in the labels of FM 3-21.LEAN rev. 15 ([`docs/manual/FM_3-21_L
 
 ## Releasing
 
-Bump `version` in `rust/Cargo.toml` and push to `main`. The `pypi` workflow sees a version that has no tag yet,
+Bump `version` in `pyproject.toml` and push to `main` (the version is static there since v0.1.8.1, because a four-part
+version such as 0.1.8.1 is not valid in Cargo; `rust/Cargo.toml` keeps the three-part crate version). The `pypi` workflow sees a version that has no tag yet,
 builds and smoke-tests every wheel, waits for the maintainer's approval on the `pypi` environment, publishes to
 PyPI, and only then tags the commit `v<version>` and attaches the CLI binaries to the GitHub release. A push that
-does not change the version releases nothing. Nobody creates tags by hand (pushing one still works). This path is configured and has not run yet: v0.1.6 is the first release to use it.
+does not change the version releases nothing. Nobody creates tags by hand (pushing one still works). v0.1.6, v0.1.8 and v0.1.8.1 were released through this path.
 
 ## Repository status
 

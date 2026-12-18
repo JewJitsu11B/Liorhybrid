@@ -1,5 +1,8 @@
 # Plan: Odyssey Mission poster corrections and the Mathifesto
 
+Built since: the Mathifesto is in `docs/mathifesto/` (MATHIFESTO.md and MATHIFESTO.pdf). The plan below is kept
+as written.
+
 Status: draft for Sam's approval, 2026-12-15. Nothing below has started. Runs alongside wave 3: every file
 here is new and under `docs/mathifesto/`, so no agent touches a file the wave 3 agents own.
 

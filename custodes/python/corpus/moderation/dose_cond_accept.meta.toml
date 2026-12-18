@@ -1,0 +1,9 @@
+# provenance for dose_cond_accept.json (not part of the hashed certificate)
+spec_id = "Q.mod_conditional"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "response 1-Lipschitz in the dose (d(u, v) = |u - v|); the two strata are independent extension problems"
+claim = "with the moderator, the response at dose 2 exceeds 7/2 (band [4, 4])"
+scope = "one stratum; bounds the response at the stated dose under the stated data only"
+expected = "ACCEPT"
+expected_verdict = "accept"

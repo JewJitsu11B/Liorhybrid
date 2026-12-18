@@ -50,7 +50,7 @@ rsync -a --delete --exclude __pycache__ "$ROOT/gates/" "$STAGE/gates/"
 # Only the suites that exercise custodes_cert and gates in-process are staged. The others test the python/
 # scripts (test_scripts, test_shapes_*) or other tools' steps (beartype, crosshair, ...) and need files that
 # are deliberately not staged; they could not kill a mutant here anyway.
-STAGED_TESTS=(conftest.py test_runner.py test_gui.py 'test_mut_*.py')
+STAGED_TESTS=(conftest.py test_runner.py test_gui.py 'test_mut_*.py' test_sat.py)
 rm -rf "$STAGE/tests"; mkdir -p "$STAGE/tests"
 for t in "${STAGED_TESTS[@]}"; do
   for f in "$ROOT"/tests/$t; do [ -f "$f" ] && cp -p "$f" "$STAGE/tests/"; done
@@ -78,6 +78,14 @@ ln -sfn "$ROOT/targets" "$STAGE/mutants/targets"
 # tests/conftest.py loads tools/beartype_step.py by path. The claw itself is off for mutation testing: a mutant
 # must be killed by a test's assertion, and the claw would also wrap every one of the ~15k mutant functions.
 cp "$ROOT/tools/beartype_step.py" "$STAGE/mutants/tools/"
+# tests/test_sat.py (mapped to custodes_cert.specs_sat and custodes_cert.sat, wave 3 integration) reads the SAT
+# corpus, check_sat.py, the Lean and Rust sources and tools/sat. Symlinks to the checkout, read only: never
+# python/custodes_cert, which would shadow every mutant (STAGE/mutants/python holds only these links).
+mkdir -p "$STAGE/mutants/python"
+for d in corpus faults check_sat.py; do ln -sfn "$ROOT/python/$d" "$STAGE/mutants/python/$d"; done
+for d in lean rust; do ln -sfn "$ROOT/$d" "$STAGE/mutants/$d"; done
+ln -sfn "$ROOT/tools/sat" "$STAGE/mutants/tools/sat"
+export CUSTODES_MUTMUT_STAGE=1   # test_sat.py skips its checkout-subprocess tests (they cannot kill a mutant)
 export CUSTODES_BEARTYPE_CLAW=0
 
 cd "$STAGE"

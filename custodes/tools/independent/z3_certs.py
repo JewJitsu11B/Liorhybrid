@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Z3: a third, independent decision procedure for five claim families.
+"""Z3: a third, independent decision procedure for seven claim families (unique_solve, posdef, farkas, lp,
+games, moderation, voting).
 
 What it decides (the CLAIM, never the witness):
 
@@ -37,6 +38,30 @@ What it decides (the CLAIM, never the witness):
   LPs, a guarantee of v for player 0 and a hold to v by player 1 (both sat; sigma is never read). Interval:
   every payoff entry is a real variable in its box; accept = no table breaks the equilibrium, reject = no
   table makes one, abstain = both kinds exist (u_yes, u_no are never read).
+
+* Q.mod_conditional / Q.mod_contrast (family moderation): one or two strata of a finite Lawvere space with
+  observations. Every response is a vector of nonnegative real variables, admissible when it agrees with the
+  observations and is nonexpansive along every finite distance. The verdict is decided from the data alone
+  (QF_LRA): an admissible response (pair) at or below tau, and one at or above tau, each sat or unsat;
+  accept = none at or below, reject = none at or above, abstain = both exist. The metric and the
+  consistency of each stratum are part of the claim (a broken triangle or inconsistent data make it false).
+  The reported bounds L, U are never read.
+
+* Q.vote_* (family voting, F3 collective decision): the profile is data, and every ballot must be a ranking
+  of the n alternatives (otherwise the input is REFUSED). Condorcet winner: Z3 picks an alternative the claimed
+  x does not beat (unsat = holds); no Condorcet winner: Z3 picks a winner (unsat = holds); plurality, Borda,
+  Copeland winner sets: Z3 picks an alternative that breaks the stated set (unsat = holds); manipulation: a
+  misreport as a one-hot permutation matrix, the rule's scores linear in it (Copeland through If on the
+  pairwise margins), the outcome as the first maximiser of the tie-break order (sat = manipulable, unsat = not
+  manipulable; a voter who does not exist makes both claims false). The witnesses (defeaters, misreport, the
+  Borda scores field) are never read.
+* Q.marg_upper / Q.marg_lower / Q.marg_verdict / Q.marg_nonidentified / Q.marg_no_joint (family lp): the
+  Frechet class of real joint distributions matching the tables, its marginalization rows built here. A bound
+  is sharp iff a member attains it (sat) and none goes beyond it (unsat); the verdict from members on each
+  side of tau, with both stated bounds decided the same way; non-identification from two members with
+  different targets (sat); no joint from the class alone (unsat). The witnesses are never read.
+* Q.lp_iis (family lp, A, b, rows): the listed rows with x >= 0 are infeasible (unsat) and every one-row
+  deletion is feasible (sat). The Farkas vector and the deletion points are never read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -184,7 +209,19 @@ FAMILY_OF = {"Q.unique_solve": "unique_solve", "Q.posdef": "posdef", "QI.posdef"
              "Q.game_correlated": "games", "Q.game_not_correlated": "games", "Q.game_zero_sum_value": "games",
              "Q.game_interval_accept": "games", "Q.game_interval_reject": "games",
              "Q.game_interval_abstain": "games"}
-FAMILIES = ("unique_solve", "posdef", "farkas", "lp", "games")
+FAMILIES = ("unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting")
+# F4 moderation (v0.1.8.1 step 6): its own family, its own worker
+CERT_DIRS.append(ROOT / "python" / "corpus" / "moderation")
+FAMILY_OF.update({"Q.mod_conditional": "moderation", "Q.mod_contrast": "moderation"})
+# F3 collective decision (v0.1.8.1 step 9): its own family, its own worker
+CERT_DIRS.append(ROOT / "python" / "corpus" / "voting")
+FAMILY_OF.update({s: "voting" for s in ("Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality",
+                                        "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable",
+                                        "Q.vote_not_manipulable")})
+# Marginal problems (v0.1.8.1 step 11): linear real arithmetic over the Frechet class, family lp
+CERT_DIRS.append(ROOT / "python" / "corpus" / "marginal")
+FAMILY_OF.update({s: "lp" for s in ("Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified",
+                                    "Q.marg_no_joint")})
 TIMEOUT_MS = 120_000
 MAX_THREADS = 3
 
@@ -723,6 +760,464 @@ def decide_game_interval_abstain(data: object, ctx: Z3Context) -> tuple[bool, st
     return False, f"equilibrium table {'found' if a else 'missing'}, non-equilibrium table {'found' if b else 'missing'}"
 
 
+# ---- F4 moderation (lean/Custodes/Inference/Moderation.lean): Q.mod_conditional, Q.mod_contrast.
+# A response g on the points 0..n-1 is a vector of nonnegative reals; it is admissible when it agrees with the
+# observations and g(u) <= g(v) + d(v, u) for every finite distance. Z3 decides the VERDICT from the data
+# (existence of admissible responses on each side of tau, QF_LRA); the reported bounds L, U are never read
+# (a bound corruption is caught by the kernel and by check_moderation.py, not here). Real-valued responses
+# suffice: an admissible [0, inf]-valued response capped at a large constant stays admissible.
+
+ModStratum = tuple[list[list[Fraction | None]], list[int], list[Fraction]]
+
+
+def _mod_ext(v: object) -> Fraction | None:
+    return None if v == "inf" else q(v)
+
+
+def _mod_stratum(v: object, n: int) -> ModStratum:
+    obj = as_dict(v)
+    if obj is None:
+        raise Refused("malformed_stratum: not an object")
+    rows = json_rows(obj.get("d"))
+    if len(rows) != n or any(len(r) != n for r in rows):
+        raise Refused("malformed_stratum: d is not n x n")
+    d = [[_mod_ext(e) for e in r] for r in rows]
+    pts_l, vals_l = as_list(obj.get("pts")), as_list(obj.get("vals"))
+    if pts_l is None or vals_l is None or not 1 <= len(pts_l) == len(vals_l):
+        raise Refused("malformed_stratum: pts and vals")
+    pts: list[int] = []
+    for p in pts_l:
+        if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p < n:
+            raise Refused(f"malformed_stratum: point {p!r} out of range")
+        pts.append(p)
+    return d, pts, [q(x) for x in vals_l]
+
+
+def _mod_input(data: object) -> tuple[dict[object, object], int, int, Fraction, list[ModStratum]]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_moderation: data")
+    n, x = obj.get("n"), obj.get("x")
+    if not (isinstance(n, int) and isinstance(x, int) and not isinstance(n, bool) and 1 <= n and 0 <= x < n):
+        raise Refused("malformed_moderation: n or x")
+    raw = as_list(obj.get("strata")) if "strata" in obj else [obj.get("stratum")]
+    if raw is None:
+        raise Refused("malformed_moderation: strata")
+    return obj, n, x, q(obj.get("tau")), [_mod_stratum(s, n) for s in raw]
+
+
+def _mod_metric_ok(d: list[list[Fraction | None]]) -> bool:
+    """Lawvere metric, exactly: zero diagonal, nonnegative, triangle in [0, inf] (None is infinity)."""
+    n = len(d)
+
+    def le(a: Fraction | None, b: Fraction | None) -> bool:
+        return b is None or (a is not None and a <= b)
+
+    def plus(a: Fraction | None, b: Fraction | None) -> Fraction | None:
+        return None if a is None or b is None else a + b
+    return (all(d[u][u] == 0 for u in range(n)) and all(e is None or e >= 0 for r in d for e in r)
+            and all(le(d[u][w], plus(d[u][v], d[v][w])) for u in range(n) for v in range(n) for w in range(n)))
+
+
+def _mod_admissible(st: ModStratum, g: list[Z3Arith], ctx: Z3Context) -> Z3Bool:
+    d, pts, vals = st
+    n = len(d)
+    return zand([gu >= 0 for gu in g] +
+                [g[u] <= g[v] + rv(e, ctx) for u in range(n) for v in range(n) if (e := d[v][u]) is not None] +
+                [zeq(g[p], rv(f, ctx)) for p, f in zip(pts, vals)], ctx)
+
+
+def _mod_sat(fs: list[Z3Bool], ctx: Z3Context) -> bool:
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zand(fs, ctx))
+    return check(sv) == z3.sat
+
+
+def _mod_verdict(data: object, ctx: Z3Context) -> tuple[str, str]:
+    """The verdict the data force, or ("none", why) when the claim's preconditions fail."""
+    _, n, x, tau, strata = _mod_input(data)
+    if tau < 0:
+        return "none", "tau is negative"
+    for k, st in enumerate(strata):
+        if not _mod_metric_ok(st[0]):
+            return "none", f"stratum {k}: the distances are not a Lawvere metric"
+        if any(f < 0 for f in st[2]):
+            return "none", f"stratum {k}: a negative observed value"
+    gs = [[z3.Real(f"g{k}_{u}", ctx) for u in range(n)] for k in range(len(strata))]
+    adm = [_mod_admissible(st, g, ctx) for st, g in zip(strata, gs)]
+    for k, a in enumerate(adm):
+        if not _mod_sat([a], ctx):
+            return "none", f"stratum {k}: no admissible response (inconsistent data)"
+    t = rv(tau, ctx)
+    if len(strata) == 1:
+        below = _mod_sat([adm[0], gs[0][x] <= t], ctx)
+        above = _mod_sat([adm[0], gs[0][x] >= t], ctx)
+    elif len(strata) == 2:
+        below = _mod_sat([adm[0], adm[1], gs[0][x] <= gs[1][x] + t], ctx)
+        above = _mod_sat([adm[0], adm[1], gs[1][x] + t <= gs[0][x]], ctx)
+    else:
+        raise Refused("malformed_moderation: one stratum or two")
+    v = "abstain" if below and above else "accept" if above else "reject"
+    return v, f"a response at or below the threshold {'exists' if below else 'does not exist'}, at or above " \
+              f"{'exists' if above else 'does not exist'}"
+
+
+def decide_mod(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = as_dict(data) or {}
+    claimed = obj.get("verdict")
+    if claimed not in ("accept", "reject", "abstain"):
+        raise Refused(f"malformed_moderation: verdict {claimed!r}")
+    got, why = _mod_verdict(data, ctx)
+    if got == claimed:
+        return True, f"{got}: {why}"
+    return False, f"claimed {claimed}, the data force {got}: {why}"
+
+
+# ---- F3 collective decision (lean/Custodes/Social/Voting.lean): Q.vote_* (v0.1.8.1 step 9).
+# The profile is data: every ballot must be a ranking of the n alternatives (the certificate's own
+# precondition, which every checker enforces; anything else is REFUSED as outside this family's domain). Scores
+# and margins are Z3 sums of per-ballot constants. Existence questions are one-hot choices: a Condorcet winner,
+# an alternative breaking the stated winner set, a misreport as a permutation matrix whose outcome under the
+# rule (first maximiser of the tie-break order) the voter strictly prefers. Witnesses (defeaters, misreport,
+# Borda scores) are never read.
+
+VOTE_RULES = ("plurality", "borda", "copeland", "dictator")
+
+
+def _vote_ranking(v: object, n: int) -> list[int] | None:
+    lst = as_list(v)
+    if lst is None or len(lst) != n or not all(isinstance(a, int) and not isinstance(a, bool) for a in lst):
+        return None
+    out = [int(cast("int", a)) for a in lst]
+    return out if sorted(out) == list(range(n)) else None
+
+
+def _vote_input(data: object) -> tuple[dict[object, object], int, list[list[int]]]:
+    """(data, n, the expanded profile as position tables: pos[v][a] = rank of a in voter v's ballot)."""
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    n = obj.get("n")
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 6:
+        raise Refused("malformed_profile: n must be an integer in [1, 6]")
+    bl = as_list(obj.get("ballots"))
+    if bl is None:
+        raise Refused("malformed_profile: ballots")
+    cl = as_list(obj.get("counts")) if "counts" in obj else [1] * len(bl)
+    if cl is None or len(cl) != len(bl) or not all(isinstance(c, int) and not isinstance(c, bool) and c >= 0
+                                                    for c in cl):
+        raise Refused("malformed_profile: counts")
+    pos: list[list[int]] = []
+    for k, (b, c) in enumerate(zip(bl, cl)):
+        r = _vote_ranking(b, n)
+        if r is None:
+            raise Refused(f"malformed_profile: ballot {k} is not a ranking of the {n} alternatives")
+        p = [0] * n
+        for rank, a in enumerate(r):
+            p[a] = rank
+        pos += [p] * int(cast("int", c))
+    return obj, n, pos
+
+
+def _vote_alt(obj: dict[object, object], key: str, n: int) -> int:
+    v = obj.get(key)
+    if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v < n:
+        raise Refused(f"malformed_voting: {key} is not an alternative")
+    return v
+
+
+def _vote_margin(pos: list[list[int]], a: int, b: int, ctx: Z3Context) -> Z3Arith:
+    """sum over voters of +1 (a above b), -1 (b above a), 0 (a = b)."""
+    return zsum([rv(Fraction((p[a] < p[b]) - (p[b] < p[a])), ctx) for p in pos], ctx)
+
+
+def _vote_scores(rule: str, j: int, pos: list[list[int]], n: int, ctx: Z3Context) -> list[Z3Arith]:
+    zero, one = rv(Fraction(0), ctx), rv(Fraction(1), ctx)
+    if rule == "plurality":
+        return [zsum([one if p[a] == 0 else zero for p in pos], ctx) for a in range(n)]
+    if rule == "borda":
+        return [zsum([rv(Fraction(n - 1 - p[a]), ctx) for p in pos], ctx) for a in range(n)]
+    if rule == "copeland":
+        out: list[Z3Arith] = []
+        for a in range(n):
+            ms = [_vote_margin(pos, a, b, ctx) for b in range(n) if b != a]
+            out.append(zsum([z3.If(m > 0, one, zero) - z3.If(m < 0, one, zero) for m in ms], ctx))
+        return out
+    if rule == "dictator":
+        return [one if j < len(pos) and pos[j][a] == 0 else zero for a in range(n)]
+    raise Refused(f"malformed_voting: rule {rule!r}")
+
+
+def decide_vote_condorcet(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """x is a Condorcet winner. Negation: Z3 picks y != x with margin(x, y) <= 0. unsat = holds."""
+    obj, n, pos = _vote_input(data)
+    x = _vote_alt(obj, "x", n)
+    ys = [y for y in range(n) if y != x]
+    if not ys:
+        return True, "one alternative: it beats every other vacuously"
+    c, one = _onehot("y", len(ys), ctx)
+    sv = z3.Solver(ctx=ctx)
+    sv.add(one, zsum([z3.If(c[k], _vote_margin(pos, x, y, ctx), rv(Fraction(0), ctx)) for k, y in enumerate(ys)],
+                     ctx) <= 0)
+    if check(sv) == z3.unsat:
+        return True, f"unsat: {x} beats every other alternative by a strict majority"
+    return False, f"sat: some alternative beats or ties {x}"
+
+
+def decide_vote_no_condorcet(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """No Condorcet winner. Z3 searches for one (one-hot over the alternatives). unsat = holds."""
+    _, n, pos = _vote_input(data)
+    c, one = _onehot("x", n, ctx)
+    sv = z3.Solver(ctx=ctx)
+    sv.add(one)
+    for a in range(n):
+        sv.add(z3.Implies(c[a], zand([_vote_margin(pos, a, b, ctx) > 0 for b in range(n) if b != a], ctx)))
+    if check(sv) == z3.unsat:
+        return True, f"unsat: none of the {n} alternatives beats all others"
+    mdl = sv.model()
+    w = next(a for a in range(n) if z3.is_true(mdl.eval(c[a], model_completion=True)))
+    return False, f"sat: {w} is a Condorcet winner"
+
+
+def decide_vote_winners(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """W is exactly the winner set of the rule named by the spec. Negation: Z3 picks z with (z in W and some y
+    scores more) or (z not in W and nothing scores more). unsat = holds. Borda's `scores` field is not read."""
+    obj, n, pos = _vote_input(data)
+    rule = str(obj.get("_rule"))
+    wl = as_list(obj.get("winners"))
+    if wl is None or not all(isinstance(a, int) and not isinstance(a, bool) and 0 <= a < n for a in wl) \
+            or len(set(cast("list[int]", wl))) != len(wl):
+        raise Refused("malformed_voting: winners must be distinct alternatives")
+    W = set(cast("list[int]", wl))
+    s = _vote_scores(rule, 0, pos, n, ctx)
+    cz, one_z = _onehot("z", n, ctx)
+    cy, one_y = _onehot("y", n, ctx)
+    zero = rv(Fraction(0), ctx)
+    sz = zsum([z3.If(cz[a], s[a], zero) for a in range(n)], ctx)
+    sy = zsum([z3.If(cy[a], s[a], zero) for a in range(n)], ctx)
+    in_w = zor([cz[a] for a in W], ctx)
+    sv = z3.Solver(ctx=ctx)
+    sv.add(one_z, one_y, z3.Or(z3.And(in_w, sy > sz), z3.And(z3.Not(in_w), zand([t <= sz for t in s], ctx))))
+    if check(sv) == z3.unsat:
+        return True, f"unsat: {sorted(W)} is exactly the set of {rule} maximisers"
+    return False, f"sat: {sorted(W)} is not the {rule} winner set"
+
+
+def _vote_first_max(s: list[Z3Arith], order: list[int], ctx: Z3Context) -> list[Z3Bool]:
+    """outcome = order[k]: order[k] maximises s and no earlier entry of the order does."""
+    is_max = [zand([t <= s[a] for t in s], ctx) for a in order]
+    return [zand([is_max[k]] + [z3.Not(is_max[m]) for m in range(k)], ctx) for k in range(len(order))]
+
+
+def decide_vote_manipulation(data: object, ctx: Z3Context) -> tuple[bool | None, str]:
+    """Is there a misreport (an n x n permutation matrix chosen by Z3) whose outcome the voter strictly prefers
+    to the sincere outcome? Returns (True: sat, False: unsat, None: the voter does not exist, so neither
+    manipulation claim holds; why). The misreport field is never read."""
+    obj, n, pos = _vote_input(data)
+    rule = obj.get("rule")
+    if not isinstance(rule, str) or rule not in VOTE_RULES or (rule == "dictator") != ("dictator" in obj):
+        raise Refused("malformed_voting: rule")
+    j = obj.get("dictator", 0)
+    if not isinstance(j, int) or isinstance(j, bool) or j < 0:
+        raise Refused("malformed_voting: dictator")
+    order = _vote_ranking(obj.get("tiebreak"), n)
+    if order is None:
+        raise Refused("malformed_voting: the tie-break order is not a ranking of the alternatives")
+    i = obj.get("voter")
+    if not isinstance(i, int) or isinstance(i, bool) or i < 0:
+        raise Refused("malformed_voting: voter")
+    if i >= len(pos):
+        return None, f"voter {i} does not exist ({len(pos)} voters): neither manipulation claim holds"
+    zero, one = rv(Fraction(0), ctx), rv(Fraction(1), ctx)
+    others = pos[:i] + pos[i + 1:]
+    p = [[z3.Bool(f"p_{k}_{a}", ctx) for a in range(n)] for k in range(n)]   # position k holds alternative a
+    sv = z3.Solver(ctx=ctx)
+    for k in range(n):
+        sv.add(_onehot_constraint([p[k][a] for a in range(n)], ctx))
+    for a in range(n):
+        sv.add(_onehot_constraint([p[k][a] for k in range(n)], ctx))
+
+    def at(k: int, a: int) -> Z3Arith:
+        return z3.If(p[k][a], one, zero)
+
+    new: list[Z3Arith]
+    if rule == "plurality":
+        base = _vote_scores("plurality", 0, others, n, ctx)
+        new = [base[a] + at(0, a) for a in range(n)]
+    elif rule == "borda":
+        base = _vote_scores("borda", 0, others, n, ctx)
+        new = [base[a] + zsum([rv(Fraction(n - 1 - k), ctx) * at(k, a) for k in range(n)], ctx) for a in range(n)]
+    elif rule == "copeland":
+        new = []
+        for a in range(n):
+            terms: list[Z3Arith] = []
+            for b in range(n):
+                if b == a:
+                    continue
+                above = zor([z3.And(p[k][a], p[m][b]) for k in range(n) for m in range(k + 1, n)], ctx)
+                mg = _vote_margin(others, a, b, ctx) + z3.If(above, one, -one)
+                terms.append(z3.If(mg > 0, one, zero) - z3.If(mg < 0, one, zero))
+            new.append(zsum(terms, ctx))
+    else:   # dictator j: the misreport matters only when the voter is the dictator
+        new = [at(0, a) for a in range(n)] if j == i else _vote_scores("dictator", j, pos, n, ctx)
+    old = _vote_scores(rule, j, pos, n, ctx)
+    out_new, out_old = _vote_first_max(new, order, ctx), _vote_first_max(old, order, ctx)
+    me = pos[i]
+    sv.add(zor([z3.And(out_new[k], out_old[m]) for k in range(n) for m in range(n)
+                if me[order[k]] < me[order[m]]], ctx))
+    if check(sv) == z3.sat:
+        mdl = sv.model()
+        lie = [next(a for a in range(n) if z3.is_true(mdl.eval(p[k][a], model_completion=True))) for k in range(n)]
+        return True, f"sat: voter {i} gains by reporting {lie}"
+    return False, f"unsat: no ranking voter {i} reports gives an outcome voter {i} prefers"
+
+
+def _onehot_constraint(v: list[Z3Bool], ctx: Z3Context) -> Z3Bool:
+    return zand([zor(v, ctx)] + [z3.Not(z3.And(v[a], v[b])) for a in range(len(v)) for b in range(a + 1, len(v))],
+                ctx)
+
+
+def decide_vote_manipulable(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    gain, why = decide_vote_manipulation(data, ctx)
+    return gain is True, why
+
+
+def decide_vote_not_manipulable(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    gain, why = decide_vote_manipulation(data, ctx)
+    return gain is False, why
+
+
+def _vote_rule_of(spec: str) -> Callable[[object, Z3Context], tuple[bool, str]]:
+    """The winner-set decider with the rule named by the spec id (passed inside a copy of the data)."""
+    rule = spec.removeprefix("Q.vote_")
+
+    def run(data: object, ctx: Z3Context) -> tuple[bool, str]:
+        obj = as_dict(data)
+        if obj is None:
+            raise Refused("malformed_data")
+        return decide_vote_winners({**obj, "_rule": rule}, ctx)
+    return run
+# ---- Marginal problems (lean/Custodes/Inference/MarginalBounds.lean): Q.marg_*. The Frechet class is every
+# real joint p >= 0 with total mass one matching every table; joint cells are assignments in mixed radix,
+# variable 0 fastest, and each scope's cells are read in mixed radix in its listed order. Z3 decides each
+# claim from the tables and the target (QF_LRA): a bound u is sharp iff some member has c.p = u (sat) and none
+# has c.p > u (unsat); the verdict from the existence of members on each side of tau; non-identification from
+# two members with different targets; no joint from the class alone (unsat). The witnesses (y, p_star, p,
+# p_prime) are never read; a witness-only corruption is caught by the kernel and check_marginal.py.
+
+MargInput = tuple[dict[object, object], list[list[int]], list[Fraction]]
+
+
+def _marg_input(data: object) -> MargInput:
+    """(data, M as 0/1 rows, q), the scope rows built here from their meaning."""
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_marginal: data")
+    ar_l, sc_l, tb_l = as_list(obj.get("vars")), as_list(obj.get("scopes")), as_list(obj.get("tables"))
+    if ar_l is None or sc_l is None or tb_l is None or len(sc_l) != len(tb_l) or not sc_l:
+        raise Refused("malformed_marginal: vars, scopes, tables")
+    if any(isinstance(a, bool) or not isinstance(a, int) or a < 1 for a in ar_l):
+        raise Refused("malformed_marginal: arities")
+    ar = [int(cast(int, a)) for a in ar_l]
+    ncells = 1
+    for a in ar:
+        ncells *= a
+    if ncells > 1024:
+        raise Refused("malformed_marginal: more than 1024 joint cells")
+    assign = [[(g // functools.reduce(operator.mul, ar[:i], 1)) % ar[i] for i in range(len(ar))]
+              for g in range(ncells)]
+    M: list[list[int]] = []
+    qs: list[Fraction] = []
+    for S_raw, t_raw in zip(sc_l, tb_l):
+        S_l, t_l = as_list(S_raw), as_list(t_raw)
+        if S_l is None or t_l is None or not S_l:
+            raise Refused("malformed_marginal: a scope or a table")
+        S: list[int] = []
+        for v in S_l:
+            if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < len(ar) or v in S:
+                raise Refused(f"malformed_marginal: scope variable {v!r}")
+            S.append(v)
+        size = functools.reduce(operator.mul, [ar[v] for v in S], 1)
+        if len(t_l) != size:
+            raise Refused("malformed_marginal: table size")
+        for o in range(size):
+            want: list[int] = []
+            rest = o
+            for v in S:
+                want.append(rest % ar[v])
+                rest //= ar[v]
+            M.append([int(all(a[v] == w for v, w in zip(S, want))) for a in assign])
+        qs.extend(q(x) for x in t_l)
+    return obj, M, qs
+
+
+def _marg_class(M: list[list[int]], qv: list[Fraction], tag: str, ctx: Z3Context) -> tuple[list[Z3Arith], Z3Bool]:
+    p = [z3.Real(f"{tag}{j}", ctx) for j in range(len(M[0]))]
+    cons = [w >= 0 for w in p] + [zeq(zsum(p, ctx), 1)]
+    cons += [zeq(zsum([p[j] for j in range(len(p)) if r[j]], ctx), rv(qr, ctx)) for r, qr in zip(M, qv)]
+    return p, zand(cons, ctx)
+
+
+def _marg_sat(fs: list[Z3Bool], ctx: Z3Context) -> bool:
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zand(fs, ctx))
+    return check(sv) == z3.sat
+
+
+def _marg_target(obj: dict[object, object], p: list[Z3Arith], ctx: Z3Context) -> Z3Arith:
+    cf_l = as_list(obj.get("c"))
+    if cf_l is None or len(cf_l) != len(p):
+        raise Refused("malformed_marginal: target c")
+    return zsum([rv(q(x), ctx) * w for x, w in zip(cf_l, p) if q(x) != 0], ctx)
+
+
+def _marg_sharp(obj: dict[object, object], M: list[list[int]], qv: list[Fraction], key: str, upper: bool,
+                ctx: Z3Context) -> tuple[bool, str]:
+    p, cls_ = _marg_class(M, qv, "p", ctx)
+    phi, v = _marg_target(obj, p, ctx), q(obj.get(key))
+    t = rv(v, ctx)
+    attained = _marg_sat([cls_, zeq(phi, t)], ctx)
+    beyond = _marg_sat([cls_, phi > t if upper else phi < t], ctx)
+    side = "above" if upper else "below"
+    return attained and not beyond, (f"{key} = {v}: a member attains it {'(sat)' if attained else '(unsat)'}, "
+                                     f"one {side} it {'exists (sat)' if beyond else 'does not (unsat)'}")
+
+
+def decide_marg(data: object, ctx: Z3Context, spec: str) -> tuple[bool, str]:
+    obj, M, qv = _marg_input(data)
+    if spec == "Q.marg_no_joint":
+        _, cls_ = _marg_class(M, qv, "p", ctx)
+        empty = not _marg_sat([cls_], ctx)
+        return empty, "unsat: no joint matches the tables" if empty else "sat: a joint matches the tables"
+    if spec == "Q.marg_upper":
+        return _marg_sharp(obj, M, qv, "u", True, ctx)
+    if spec == "Q.marg_lower":
+        return _marg_sharp(obj, M, qv, "l", False, ctx)
+    if spec == "Q.marg_nonidentified":
+        p, F1 = _marg_class(M, qv, "p", ctx)
+        p2, F2 = _marg_class(M, qv, "r", ctx)
+        two = _marg_sat([F1, F2, zne(_marg_target(obj, p, ctx), _marg_target(obj, p2, ctx))], ctx)
+        return two, "sat: two members differ on the target" if two else "unsat: the target is identified"
+    claimed = obj.get("verdict")
+    if claimed not in ("accept", "reject", "abstain"):
+        raise Refused(f"malformed_marginal: verdict {claimed!r}")
+    lo_ok, lo_why = _marg_sharp(obj, M, qv, "L", False, ctx)
+    up_ok, up_why = _marg_sharp(obj, M, qv, "U", True, ctx)
+    p, cls_ = _marg_class(M, qv, "p", ctx)
+    if not _marg_sat([cls_], ctx):
+        return False, "unsat: no joint matches the tables, so no verdict is a claim about one"
+    phi, tau = _marg_target(obj, p, ctx), rv(q(obj.get("tau")), ctx)
+    below, above = _marg_sat([cls_, phi <= tau], ctx), _marg_sat([cls_, phi >= tau], ctx)
+    forced = "accept" if not below else "reject" if not above else "abstain"     # the class is nonempty here
+    why = f"the data force {forced}; {lo_why}; {up_why}"
+    return forced == claimed and lo_ok and up_ok, f"claimed {claimed}: {why}"
+
+
+MARG_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
+    s: functools.partial(decide_marg, spec=s) for s in
+    ("Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified", "Q.marg_no_joint")}
+
+
 def leading_minors_positive(S: list[list[Fraction]]) -> bool:
     """Sylvester, exact: every leading principal minor > 0 (S symmetric). Fraction elimination."""
     n = len(S)
@@ -947,7 +1442,12 @@ def cert_item(path: Path, iid: str, kind: str, expect: str = "confirm", why: str
               "Q.game_zero_sum_value": decide_game_zero_sum_value,
               "Q.game_interval_accept": decide_game_interval_accept,
               "Q.game_interval_reject": decide_game_interval_reject,
-              "Q.game_interval_abstain": decide_game_interval_abstain}[spec]
+              "Q.game_interval_abstain": decide_game_interval_abstain,
+              "Q.mod_conditional": decide_mod, "Q.mod_contrast": decide_mod,
+              "Q.vote_condorcet_winner": decide_vote_condorcet, "Q.vote_no_condorcet": decide_vote_no_condorcet,
+              "Q.vote_plurality": _vote_rule_of("Q.vote_plurality"), "Q.vote_borda": _vote_rule_of("Q.vote_borda"),
+              "Q.vote_copeland": _vote_rule_of("Q.vote_copeland"), "Q.vote_manipulable": decide_vote_manipulable,
+              "Q.vote_not_manipulable": decide_vote_not_manipulable, **MARG_DECIDERS, **IIS_DECIDERS}[spec]
         # decoded inside the worker; a malformed value raises Refused there and is reported as such
         fn_checked: Callable[[Z3Context], tuple[bool, str]] = functools.partial(fn, data)
         return Item(iid, fam, kind, fn_checked, expect, why)
@@ -1157,6 +1657,141 @@ def main() -> int:
         Path(args.result).write_text(json.dumps(res, indent=1) + "\n")
     print(f"PASS={npass} FAIL={nfail}")
     return 0 if nfail == 0 and not gil else 1
+
+
+# ---------------------------------------------------------------- minimal infeasibility (v0.1.8.1 step 18)
+# Q.lp_iis (family lp): the listed rows of A x <= b, with x >= 0 always kept, have no common point (unsat),
+# and deleting any one listed row leaves a system that has one (sat). Reads only A, b and rows; the Farkas
+# vector and the deletion points are witnesses for the kernel and check_lp.py, never read here.
+
+def _iis_rows(obj: dict[object, object], m: int) -> list[int]:
+    rs = as_list(obj.get("rows"))
+    if rs is None or not rs:
+        raise Refused("malformed_iis: rows must be a nonempty list")
+    out: list[int] = []
+    for r in rs:
+        if isinstance(r, bool) or not isinstance(r, int) or not 0 <= r < m:
+            raise Refused(f"malformed_iis: row {r!r} is not an index of A (m = {m})")
+        if out and r <= out[-1]:
+            raise Refused(f"malformed_iis: rows must be strictly increasing (got {r} after {out[-1]})")
+        out.append(r)
+    return out
+
+
+def _iis_feasible(A: list[list[Fraction]], b: list[Fraction], keep: list[int], ctx: Z3Context, tag: str) -> bool:
+    _, feas, _ = _lp_terms([A[i] for i in keep] or [[Fraction(0)] * len(A[0])],
+                           [b[i] for i in keep] or [Fraction(0)], [], ctx, tag)
+    s = z3.SolverFor("QF_LRA", ctx=ctx)
+    s.add(feas)
+    return check(s) == z3.sat
+
+
+def decide_lp_iis(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    """The listed rows are an IIS of {A x <= b, x >= 0}: unsat on the rows, sat after each one-row deletion.
+    An empty remainder is the system 0 <= 0 (x >= 0 alone), which is feasible."""
+    A, b, _ = _lp_input(data, False)
+    obj = as_dict(data)
+    assert obj is not None
+    rows = _iis_rows(obj, len(A))
+    if _iis_feasible(A, b, rows, ctx, "x"):
+        return False, f"sat: rows {rows} have a common point with x >= 0, so they are not infeasible"
+    for r in rows:
+        if not _iis_feasible(A, b, [i for i in rows if i != r], ctx, f"d{r}_"):
+            return False, f"unsat after deleting row {r}: rows {rows} are infeasible but not minimal"
+    return True, (f"unsat on rows {rows}, sat after each of the {len(rows)} one-row deletions "
+                  f"({len(A)}x{len(A[0])})")
+
+
+IIS_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {"Q.lp_iis": decide_lp_iis}
+CERT_DIRS.append(ROOT / "python" / "corpus" / "iis")
+FAMILY_OF.update({"Q.lp_iis": "lp"})
+# ---- F3b Boolean certificates, field B (v0.1.8.1 step 14): family sat. Z3 decides the CNF from scratch (unsat = the
+# claim holds), never reading the LRAT, so an LRAT-only corruption is caught by the kernel and python/check_sat.py,
+# not here. B.sat_unsat carries its CNF. B.arrow_base does not (Lean generates it, decision 2): Z3 decides the DIMACS
+# file the pinned producer was given, copied in python/corpus/sat/src/ and pinned here by sha256 (ArrowDimacs.file_eq
+# proves the three-voter file equal to arrowCNF 3 3); an instance with no pinned file is REFUSED. Appended block: the
+# deciders join the dispatch table through MARG_DECIDERS, so no shared line changes.
+SAT_SRC = ROOT / "python" / "corpus" / "sat" / "src"
+SAT_PINNED = {(2, 3, "all"): ("arrow_2x3_all.cnf", "83a868d86a21b205d9f23fc2e8762c80252895dd90e23ac241cd2c0a69da9a4d"),
+              (3, 3, "all"): ("arrow_3x3_all.cnf", "e63c4581955b40118c7beb2b4f6f504f28ecf18ac478c9520cfadda8f2f9ddb3")}
+
+
+def _sat_clauses(raw: object, nvars: int) -> list[list[int]]:
+    cl = as_list(raw)
+    if cl is None or not cl:
+        raise Refused("malformed_sat: cnf")
+    out: list[list[int]] = []
+    for c in cl:
+        lits = as_list(c)
+        if lits is None or any(isinstance(x, bool) or not isinstance(x, int) or x == 0 or abs(x) > nvars
+                               for x in lits):
+            raise Refused("malformed_sat: a clause with a literal 0, a non-integer or a variable out of range")
+        out.append([int(cast(int, x)) for x in lits])
+    return out
+
+
+def _sat_dimacs(path: Path) -> tuple[int, list[list[int]]]:
+    nvars = -1
+    out: list[list[int]] = []
+    cur: list[int] = []
+    for line in path.read_text().splitlines():
+        t = line.split()
+        if not t or t[0] == "c":
+            continue
+        if t[0] == "p":
+            nvars = int(t[2])
+            continue
+        for tok in t:
+            x = int(tok)
+            if x == 0:
+                out.append(cur)
+                cur = []
+            else:
+                cur.append(x)
+    if nvars < 0 or cur:
+        raise Internal(f"malformed DIMACS file {path.name}")
+    return nvars, out
+
+
+def decide_sat(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    if "cnf" in obj:
+        nv = obj.get("nvars")
+        if isinstance(nv, bool) or not isinstance(nv, int) or nv < 1:
+            raise Refused("malformed_sat: nvars")
+        nvars, clauses, what = nv, _sat_clauses(obj.get("cnf"), nv), "the CNF"
+    else:
+        key = cast("tuple[int, int, str]", (obj.get("voters"), obj.get("alts"), obj.get("iia_mode")))
+        if key not in SAT_PINNED:
+            raise Refused(f"out_of_scope: no pinned DIMACS file for the Arrow instance {key}")
+        name, pin = SAT_PINNED[key]
+        path = SAT_SRC / name
+        if not path.exists() or sha(path) != pin:
+            raise Internal(f"pinned DIMACS file {name} missing or its sha256 differs from the pin")
+        nvars, clauses = _sat_dimacs(path)
+        what = f"the pinned producer's {name}"
+    sv = z3.Solver(ctx=ctx)
+    b = [z3.Bool(f"x{i}", ctx) for i in range(nvars + 1)]
+    for c in clauses:
+        sv.add(zor([b[x] if x > 0 else z3.Not(b[-x]) for x in c], ctx))
+    r = check(sv)
+    if r == z3.unsat:
+        return True, f"unsat: no assignment satisfies {what} ({len(clauses)} clauses, {nvars} variables)"
+    m = sv.model()
+    true = [v for v in range(1, nvars + 1) if z3.is_true(m.eval(b[v], model_completion=True))]
+    tset = set(true)
+    good = all(any((x in tset) if x > 0 else (-x not in tset) for x in c) for c in clauses)
+    if not good:
+        raise Internal(f"z3 returned a model that does not satisfy {what}")
+    return False, f"sat: an assignment satisfies {what} (re-checked by evaluation; {len(true)} true variables)"
+
+
+CERT_DIRS.append(ROOT / "python" / "corpus" / "sat")
+FAMILY_OF.update({"B.sat_unsat": "sat", "B.arrow_base": "sat"})
+FAMILIES = FAMILIES + ("sat",)  # type: ignore[assignment]  # the tuple above is inferred at length 7
+MARG_DECIDERS.update({"B.sat_unsat": decide_sat, "B.arrow_base": decide_sat})
 
 
 if __name__ == "__main__":

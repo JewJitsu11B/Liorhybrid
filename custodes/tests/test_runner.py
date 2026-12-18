@@ -35,8 +35,9 @@ def checkout(tmp: Path, body: str) -> Path:
     return root
 
 
-def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch) -> Path:
-    """Enable signing for `root`: a throwaway key outside it, its public half in keys/allowed_signers."""
+def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch, principal: str = "battery@test") -> Path:
+    """Enable signing for `root`: a throwaway key outside it, its public half in keys/allowed_signers under
+    `principal` (a release run needs release@author, A4)."""
     import subprocess
     if not (root / ".git").exists():
         subprocess.run(["git", "init", "-q", str(root)], check=True)   # the receipt's tree hash needs git
@@ -46,8 +47,16 @@ def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch) -> Path:
     pub = " ".join(key.with_name(key.name + ".pub").read_text().split()[:2])
     (root / "keys").mkdir(exist_ok=True)
     (root / "keys" / "allowed_signers").write_text(
-        f'battery@test namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
+        f'{principal} namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
     mp.setenv("CUSTODES_SIGNING_KEY", str(key))
+    if principal == "release@author":   # a release run also needs the key's fingerprint pinned outside root
+        pins = tmp / "pins"
+        pins.mkdir(mode=0o700, exist_ok=True)
+        fpr = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,
+                             text=True, check=True).stdout.split()[1]
+        (pins / "release.fpr").write_text(fpr + "\n", encoding="utf-8")
+        (pins / "release.fpr").chmod(0o644)   # owner-writable only, whatever the umask (a 002 umask gives 664)
+        mp.setenv("CUSTODES_RELEASE_FPR", str(pins / "release.fpr"))
     return key
 
 
@@ -190,7 +199,7 @@ def test_step_timeout_overrides_the_run_default(tmp_path: Path) -> None:
     rep = runner.run(runner.load_registry(root), runner.RunConfig(jobs=2, timeout_s=1, report_dir=root / "rep"), root)
     st = {o.step: o for o in rep.outcomes}
     assert st["long"].status == "PASS", st["long"]
-    assert st["short"].status == "ERROR" and "timed out after 1 s" in st["short"].summary, st["short"]
+    assert st["short"].status == "ERROR" and "timeout after 1 s" in st["short"].summary, st["short"]
 
 
 def test_step_timeout_must_be_positive(tmp_path: Path) -> None:
@@ -210,7 +219,7 @@ def test_timeout_and_cancel_are_errors(tmp_path: Path) -> None:
     root = checkout(tmp_path, step("slow", "import time; time.sleep(60)"))
     reg = runner.load_registry(root)
     rep = runner.run(reg, runner.RunConfig(timeout_s=1, report_dir=root / "rep"), root)
-    assert rep.exit_code == 1 and rep.outcomes[0].status == "ERROR" and "timed out" in rep.outcomes[0].summary
+    assert rep.exit_code == 1 and rep.outcomes[0].status == "ERROR" and "timeout after" in rep.outcomes[0].summary
     cancel = threading.Event()
 
     def on_event(ev: runner.Event) -> None:
@@ -230,7 +239,7 @@ def test_no_waivers_requires_strict(tmp_path: Path) -> None:
 def test_release_run_refuses_unless_every_gate_is_selected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = checkout(tmp_path, "".join(step(f"g{i}", "pass") for i in range(9)) + step("extra", "pass"))
     assert go(root, "--release") == 2                                               # signing not enabled
-    signing(tmp_path, root, monkeypatch)
+    signing(tmp_path, root, monkeypatch, "release@author")
     assert go(root, "--release", "--steps", "g0,g1,g2,g3,g4,g5,g6,g7") == 2      # g8 missing
     assert go(root, "--release", "--steps", "g1,g2,g3,g4,g5,g6,g7,g8,extra") == 2   # g0 missing
     assert go(root, "--release", "--steps", "extra") == 2
@@ -264,7 +273,7 @@ def test_release_arg_is_appended_only_in_release_runs(tmp_path: Path, monkeypatc
     root = checkout(tmp_path, body)
     assert go(root) == 3                         # g8 has no certificate to check: SKIP
     assert "--release" not in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
-    signing(tmp_path, root, monkeypatch)
+    signing(tmp_path, root, monkeypatch, "release@author")
     assert go(root, "--release") == 1             # no compiled release policy in this fake checkout
     assert "ARGS ['--release']" in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
     assert "--release" not in (root / "rep" / "logs" / "g2.log").read_text(encoding="utf-8")
@@ -467,3 +476,39 @@ def test_failed_build_runs_no_step_and_says_why(tmp_path: Path, monkeypatch: pyt
     assert not ran.exists()
     a = next(x for x in objs(report(root)["steps"]) if x["step"] == "a")
     assert "build failed" in str(a["summary"]) and "exited 1" in str(a["summary"]) and "lake says no" in str(a["summary"])
+
+
+# ------------------------------------------------------- wave 3 integration: pass ledger and receipt step kinds
+
+def test_signed_run_records_step_verdicts_in_the_pass_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Integration request 7: a signed, non-release run records each step verdict (PASS, FAIL, TIMEOUT) in the pass
+    ledger under runner:<step>; the receipt lists each step's kind; a release run and a cold run record nothing."""
+    from custodes_cert import passledger, receipt
+    root = checkout(tmp_path, step("a", "print('ok')") + step("b", "import sys; sys.exit(1)")
+                    + step("c", "import time; time.sleep(30)", extra="timeout_s = 1"))
+    signing(tmp_path, root, monkeypatch)
+    signers = root / "keys" / "allowed_signers"
+    signers.write_text(signers.read_text().replace("custodes.receipt/1", "custodes.receipt/1,custodes.passledger/1"))
+    import subprocess
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    led = tmp_path / "ledger"
+    monkeypatch.setenv("CUSTODES_PASS_LEDGER", str(led))
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)
+    assert go(root) != 0
+    assert statuses(root) == {"a": "PASS", "b": "FAIL", "c": "ERROR"}
+    got = {}
+    for p in sorted(led.glob("runner_*.json")):
+        e = obj(json.loads(p.read_text(encoding="utf-8")))
+        got[str(e["step"])] = str(e["verdict"])
+    assert got == {"runner:a": "PASS", "runner:b": "FAIL", "runner:c": "TIMEOUT"}, got
+    assert "Pass ledger: 3 step verdict(s) recorded" in (root / "rep" / "report.md").read_text(encoding="utf-8")
+    rec = obj(json.loads((root / "rep" / "receipt.json").read_text(encoding="utf-8")))
+    assert {str(s["step"]): s.get("kind") for s in objs(rec["steps"])} == {"a": "decide", "b": "decide", "c": "decide"}
+    assert "max_heartbeats" not in rec                 # no gates/heartbeat_policy.toml in this checkout
+    assert receipt.structure_problems(rec) == []
+    for p in led.glob("*"):
+        p.unlink()
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    assert passledger.cold()
+    go(root)
+    assert not list(led.glob("runner_*.json"))

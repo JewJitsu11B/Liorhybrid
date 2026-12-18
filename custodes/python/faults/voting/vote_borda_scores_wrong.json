@@ -1,0 +1,33 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.vote_borda",
+ "field": "Q",
+ "data": {
+  "n": 3,
+  "ballots": [
+   [
+    0,
+    1,
+    2
+   ],
+   [
+    1,
+    2,
+    0
+   ]
+  ],
+  "counts": [
+   3,
+   2
+  ],
+  "winners": [
+   1
+  ],
+  "scores": [
+   7,
+   6,
+   2
+  ]
+ },
+ "sha256": "248e00aa7d996990eea335851b877c83f4a68a263d172ae3e85645210e670c36"
+}

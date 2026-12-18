@@ -1,0 +1,9 @@
+# provenance for borda_manipulation.json (not part of the hashed certificate)
+spec_id = "Q.vote_manipulable"
+source = "theorem: A. Gibbard, Manipulation of voting schemes: a general result, Econometrica 41(4) (1973), 587-601; M. A. Satterthwaite, Strategy-proofness and Arrow's conditions, Journal of Economic Theory 10(2) (1975), 187-217; the instance is constructed"
+citation_status = "inherited"
+assumptions = "voter 0 sincerely A > B > C, voters 1 and 2 B > A > C; Borda, tie-break order A, B, C"
+claim = "voter 0 gains by burying B: reporting A > C > B ties A and B at 4 and the tie-break elects A, which voter 0 prefers to the sincere outcome B"
+scope = "one profile, one voter, one rule and one tie-break order; never that Borda is manipulable in general (that is the cited theorem, not certified)"
+expected = "ACCEPT"
+expected_value = "[0, 2, 1]"

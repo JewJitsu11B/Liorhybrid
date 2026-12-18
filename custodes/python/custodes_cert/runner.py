@@ -8,6 +8,12 @@ and strict typing; it exits 0 only if all nine gates and every other selected st
 itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
 proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
 RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
+A release receipt must be signed by the release key (A4): the runner verifies the receipt's signature and
+requires the principal `release@author` of keys/allowed_signers, and neither writes nor accepts
+(`--accept-receipt DIR`) a release receipt that fails this, for the named reason R_RELEASE_SIGNER.
+The release line itself is trusted only if its key's SHA256 fingerprint equals the pin kept outside every
+checkout (~/.config/custodes/release.fpr, module release_pin; decision of 2026-12-18): a release run without a
+matching pin is refused before any step, and no release receipt is written or accepted without one.
 
 Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
@@ -20,6 +26,9 @@ Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 s
 3 every step that ran passed but something was skipped, 4 nothing failed but a step passed only with waivers
 (never 0: a waiver is not a pass).
 
+A step of kind "record" (A2) runs and its verdict is reported and signed, but never decides: for the exit code
+and the release it counts only through whether it ran (absent, SKIP or REUSED refuse a release).
+
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) to do anything, and reading TOML needs Python 3.11 or newer.
 It never imports tkinter; the window lives in custodes_cert.gui."""
@@ -27,10 +36,12 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import datetime as _dt
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -42,7 +53,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import receipt, sign, timings, toolcert, treehash
+from . import heartbeats, incidents, passledger, preflight, receipt, release_pin, sign, timings, toolcert, treehash
+from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -57,9 +69,24 @@ PROBE_TIMEOUT_S = 120
 BUILD_TIMEOUT_S = 3600
 POLICY_EXE = Path("lean") / ".lake" / "build" / "bin" / "custodes-policy"   # built with the Lean library
 POLICY_TIMEOUT_S = 120
+# A3 (v0.1.8.1 step 8): a step past its timeout_s is ERROR with this named reason, stopped with every process it
+# started: its process group, its descendants, and any process carrying its token (one that left the group).
+TIMEOUT_REASON = "timeout after"
+STEP_TOKEN_VAR = "CUSTODIET_STEP_TOKEN"
+# A4 (v0.1.8.1 step 13): a release receipt must be signed by the release key. The runner checks this itself, by
+# verifying the signature, rather than relying on key custody alone (release_receipt_problem).
+RELEASE_PRINCIPAL = "release@author"
+R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
-STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg")
+STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg",
+                 "kind")
+# A2 (v0.1.8.1 step 15): a step's kind. "decide" (the default) decides release or refuse; "record" runs and its
+# verdict is reported and signed, but never decides: only whether it ran at all (Policy/Gate.lean, judgeK).
+KINDS = ("decide", "record")
+RECORD = "record"
+R_RECORD_NOT_RUN = "record-only step did not run"
+RECORD_NOT_RUN = ("SKIP", "REUSED")   # verdicts of a record-only step that did not run (Gate.lean, recordProblem)
 BUILDS = ("lean", "cli")   # build outputs a step may read; see _builds_needed
 TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
@@ -83,6 +110,10 @@ class CheckoutError(RunnerError):
     """No checkout was found."""
 
 
+class PreflightRefused(RunnerError):
+    """A preflight check failed: the run is refused before any step or build starts (exit 2)."""
+
+
 # ------------------------------------------------------------------------------------------ data types
 
 @dataclass(frozen=True)
@@ -104,6 +135,7 @@ class Step:
     timeout_s: int | None = None   # this step's own time limit; None: the run's timeout_s
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
     release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
+    kind: str = "decide"        # "record": runs, verdict recorded and signed, never decides (A2)
 
     @property
     def is_tool_step(self) -> bool:
@@ -147,6 +179,7 @@ class RunConfig:
     no_waivers: bool = False
     target: str = "targets/custodes.toml"
     release: bool = False   # command line only (--release), never read from or saved to custodiet.toml
+    incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
 
 
 class Event(TypedDict, total=False):
@@ -289,7 +322,21 @@ def _parse_step(raw: object, n: int) -> Step:
                 run_first=_bool(t["run_first"], f"{where} run_first") if "run_first" in t else False,
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
                 timeout_s=_step_timeout(t, where), builds=_builds(t, where),
-                release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False)
+                release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False,
+                kind=_kind(t, sid, where))
+
+
+def _kind(t: Mapping[str, object], sid: str, where: str) -> str:
+    """A step's kind; a gate, the preflight and G8's own step always decide (a record-only gate could never
+    refuse anything)."""
+    if "kind" not in t:
+        return "decide"
+    k = _str(t["kind"], f"{where} kind")
+    if k not in KINDS:
+        raise ConfigError(f"{where} kind: unknown kind {k!r} (known: {', '.join(KINDS)})")
+    if k == RECORD and (sid in RELEASE_GATES or sid == PREFLIGHT_STEP):
+        raise ConfigError(f"{where} kind: {sid} decides release; it cannot be record-only")
+    return k
 
 
 def _builds(t: Mapping[str, object], where: str) -> tuple[str, ...]:
@@ -502,17 +549,56 @@ def tool_status(reg: Registry, root: Path) -> dict[str, ToolStatus]:
     return _tool_status(reg, root, list(reg.tools))
 
 
-def _kill(p: subprocess.Popen[str]) -> None:
-    if sys.platform != "win32":
+def _step_processes(pid: int, token: str) -> list[int]:
+    """The live processes a step started (Linux /proc): the descendants of its leader by parent pid, and every
+    process whose environment carries the step's token (one that left the process group or was orphaned)."""
+    proc = Path("/proc")
+    if not token or not proc.is_dir():
+        return []
+    parent: dict[int, int] = {}
+    found: set[int] = set()
+    needle = f"{STEP_TOKEN_VAR}={token}".encode()
+    for d in proc.iterdir():
+        if not d.name.isdigit():
+            continue
         try:
-            os.killpg(p.pid, signal.SIGKILL)
-            return
-        except (ProcessLookupError, PermissionError):
+            state, ppid = (d / "stat").read_text().rsplit(")", 1)[1].split()[:2]
+            if state == "Z":   # already dead, waiting to be reaped
+                continue
+            parent[int(d.name)] = int(ppid)
+            if needle in (d / "environ").read_bytes().split(b"\0"):
+                found.add(int(d.name))
+        except (OSError, ValueError, IndexError):
+            continue
+    tree = {pid}
+    while True:
+        new = {c for c, pp in parent.items() if pp in tree} - tree
+        if not new:
+            break
+        tree |= new
+    return sorted((tree | found) - {pid, os.getpid()})
+
+
+def _kill(p: subprocess.Popen[str], token: str = "") -> None:
+    for _ in range(3):   # a process may fork while the first sweep kills: sweep until none is left
+        others = _step_processes(p.pid, token)
+        if sys.platform != "win32":
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        for pid in others:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        try:
+            p.kill()
+        except OSError:
             pass
-    try:
-        p.kill()
-    except OSError:
-        pass
+        if not others:
+            break
+        time.sleep(0.1)
 
 
 # ---------------------------------------------------------------------------------------------- run
@@ -556,8 +642,11 @@ class _Ctx:
     def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
+        token = uuid.uuid4().hex
+        env = _env(self.root, self.cfg.release)
+        env[STEP_TOKEN_VAR] = token
         try:
-            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root, self.cfg.release), stdout=subprocess.PIPE,
+            p = subprocess.Popen(argv, cwd=self.root, env=env, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
                                  bufsize=1, start_new_session=sys.platform != "win32")
         except OSError as e:
@@ -589,9 +678,9 @@ class _Ctx:
             if self.cancel.is_set():
                 problem = "cancelled while running"
             elif time.monotonic() > deadline:
-                problem = f"timed out after {limit} s"
+                problem = f"{TIMEOUT_REASON} {limit} s"
             if problem is not None:
-                _kill(p)
+                _kill(p, token)
                 try:
                     p.wait(timeout=30)
                 except subprocess.TimeoutExpired:
@@ -749,6 +838,112 @@ def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_i
                                         TIMING_RC.get(o.status, 2), note=f"run {run_id}"))
 
 
+BUILD_FAILED = "build failed, step not run: "
+
+
+def _heartbeat_record(root: Path) -> dict[str, object] | None:
+    """The receipt's `max_heartbeats` (decision 4): Lean's default, the policy ceiling and every limit a certificate
+    sidecar declares (heartbeats.receipt_record). Never fails the run: an unreadable policy is recorded as such."""
+    try:
+        return heartbeats.receipt_record(root)
+    except (OSError, ValueError) as e:
+        return {"default": heartbeats.DEFAULT, "error": f"{type(e).__name__}: {e}"}
+
+
+LEDGER_PREFIX = "runner:"   # pass-ledger step names of runner verdicts (G3 keeps its own entries)
+
+
+def _ledger_verdict(o: StepOutcome) -> str | None:
+    """The pass-ledger verdict of a step outcome: PASS, FAIL, TIMEOUT or ERROR; None for a step that did not run
+    to a verdict of its own (SKIP, REUSED, a cancel) or passed only with waivers (WAIVED is not a pass)."""
+    if o.status in ("PASS", "FAIL"):
+        return o.status
+    if o.status == "ERROR" and not o.summary.startswith("cancelled"):
+        return "TIMEOUT" if o.summary.startswith(TIMEOUT_REASON) else "ERROR"
+    return None
+
+
+def _ledger_inputs(ctx: _Ctx, step: Step, tree: str) -> list[passledger.Input]:
+    """What a runner verdict depends on: the checkout's tree hash, the step's own registry entry, the run's
+    configuration and the toolchain with its pinned kernel binaries."""
+    tc = receipt.toolchain(ctx.root)
+    return [("tree:checkout", tree),
+            passledger.config_input("step", {"id": step.id, "command": step.command, "needs": step.needs,
+                                             "scope": step.scope or {}, "kind": step.kind,
+                                             "timeout_s": step.timeout_s or ctx.cfg.timeout_s}),
+            passledger.config_input("run", {"target": ctx.cfg.target, "strict_types": ctx.cfg.strict_types,
+                                            "no_waivers": ctx.cfg.no_waivers}),
+            passledger.config_input("toolchain", {"toolchain": tc, "binaries": receipt.binaries(ctx.root, tc)})]
+
+
+def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None:
+    """Every step verdict of the run into the pass ledger (passledger.record), TIMEOUT and record-only included
+    (neither is ever reused). Never in a release run, never for G0 or the preflight, never inside G0 (cold), never
+    when G0 ran and did not pass, and only for a signed run whose tree did not change while it ran. Never raises,
+    never changes the result. Returns a note for the report, or None when the run does not record."""
+    if ctx.cfg.release or ctx.signing_key is None or passledger.cold():
+        return None
+    g0 = next((o for o in outcomes if o.step == G0_STEP), None)
+    if g0 is not None and g0.status != "PASS":
+        return "Pass ledger: nothing recorded (G0 did not pass, so no verdict of this run is trusted)."
+    try:
+        end = treehash.tree_hash(ctx.root, ctx.tree_exclude)
+    except treehash.TreeHashError as e:
+        return f"Pass ledger: nothing recorded (tree hash failed: {e})."
+    if end != ctx.tree_hash_start:
+        return "Pass ledger: nothing recorded (the tree changed while the run was going)."
+    steps = {s.id: s for s in ctx.reg.steps}
+    done: list[str] = []
+    for o in outcomes:
+        st = steps.get(o.step)
+        verdict = _ledger_verdict(o)
+        if st is None or verdict is None or o.step in (G0_STEP, PREFLIGHT_STEP):
+            continue
+        try:
+            p, _why = passledger.record(ctx.root, LEDGER_PREFIX + o.step, _ledger_inputs(ctx, st, end), verdict,
+                                        record_only=st.kind == RECORD, release=ctx.cfg.release,
+                                        fields={"run": ctx.run_id})
+        except (passledger.LedgerError, sign.SignError, OSError) as e:
+            return f"Pass ledger: recording stopped at {o.step} ({type(e).__name__}: {e})."
+        if p is not None:
+            done.append(f"{o.step} {verdict}")
+    return f"Pass ledger: {len(done)} step verdict(s) recorded ({', '.join(done) or 'none'})."
+
+
+def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
+    """A5 (v0.1.8.1 step 16): every process error of the run into the incident log, as a draft: a step that
+    timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once). A FAIL is a
+    verdict, not an incident, and a cancel is the user's choice: neither is recorded. Never raises, never changes
+    the result. Returns the ids recorded."""
+    phase = "release" if ctx.cfg.release else "gate"
+    ids: list[str] = []
+    build_seen = False
+    for o in outcomes:
+        if o.status != "ERROR" or o.summary.startswith("cancelled"):
+            continue
+        rc = o.exit_code
+        category: str | None = None
+        if o.summary.startswith(BUILD_FAILED):
+            if build_seen:
+                continue
+            build_seen = True
+            what, kind = f"build failed before any step ran: {o.summary[len(BUILD_FAILED):]}", "build"
+        elif o.summary.startswith(TIMEOUT_REASON):
+            what, kind, category = f"step {o.step} TIMEOUT: {o.summary}", phase, "E-RES"
+        elif rc is not None and (rc < 0 or rc >= 128):
+            sig = -rc if rc < 0 else rc - 128
+            what, kind, category = f"step {o.step} killed by signal {sig} (exit code {rc})", phase, "E-RES"
+        elif o.summary.startswith("cannot start"):
+            what, kind, category = f"step {o.step} did not start: {o.summary}", phase, "E-LAUNCH"
+        else:
+            what, kind = f"step {o.step} ERROR: {o.summary}", phase
+        got = incidents.capture(source="runner", phase=kind, what=what[:600], category=category, step=o.step,
+                                run_id=ctx.run_id, exit_code=rc, refs=[f"run {ctx.run_id}"])
+        if got is not None:
+            ids.append(got)
+    return ids
+
+
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
     if ctx.cancel.is_set():
         return StepOutcome(step.id, "SKIP", 0.0, None, "cancelled before it started", None, [])
@@ -802,7 +997,7 @@ def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
     code: int | None = 0
     with open(ctx.report_dir / "logs" / f"{step.id}.log", "w", encoding="utf-8") as log:
         for c in certs:
-            ex = ctx.exec(step.id, _g8_argv(ctx, c), log, "g8")
+            ex = ctx.exec(step.id, _g8_argv(ctx, c), log, "g8", step.timeout_s)
             waivers += _waivers_of(ex.lines)
             if ex.problem is not None or ex.exit_code != 0:
                 bad.append(c.name)
@@ -872,12 +1067,80 @@ def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
     return None
 
 
+PREFLIGHT_STEP = "preflight"
+
+
+def _heavy(s: Step) -> bool:
+    """A step that builds, runs alone or replays kernels: it never starts without the preflight."""
+    return bool(s.builds) or s.exclusive or s.id == "g3"
+
+
+def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: list[str],
+               on_event: Callable[[Event], None] | None) -> tuple[StepOutcome, list[str]]:
+    """The preflight step, in process, before any build or step (docs/plans/V0.1.8.1_PLAN.md, "Preflight").
+    Raises PreflightRefused (exit 2, the first named reason) if a check fails."""
+    t0 = time.monotonic()
+    if on_event is not None:
+        on_event({"kind": "start", "step": pre.id, "text": pre.title})
+    steps = [s for s in reg.steps if s.id in selected and s.id != pre.id]
+    plans = [preflight.StepPlan(s.id, tuple(s.command) + (("--release",) if s.release_arg and cfg.release else ()),
+                                s.timeout_s) for s in steps]
+    report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
+    g3 = reg.step("g3") if "g3" in selected else None
+    settings: preflight.G3Settings | None = None
+    if g3 is not None:
+        tgt = Path(cfg.target) if Path(cfg.target).is_absolute() else root / cfg.target
+        settings = preflight.g3_settings(root, tgt, plans[[s.id for s in steps].index("g3")].argv, cfg.release,
+                                         g3.timeout_s or cfg.timeout_s,
+                                         preflight.run_variant(cfg.release, max(1, min(cfg.jobs, MAX_JOBS))))
+    env = _env(root, cfg.release)
+    res = preflight.Result()
+    res.checks = preflight.general_checks(preflight.RunPlan(
+        root=root, steps=plans, release=cfg.release, signs=sign.enabled(root),
+        kinds=preflight.signing_kinds(g3 is not None, cfg.release, env), run_timeout_s=cfg.timeout_s,
+        report_dir=report_dir, budget_gb=settings.budget_g if settings is not None else None, lock_held=True,
+        env=env))
+    if settings is not None:
+        res.checks += preflight.g3_checks(settings, env)
+    lines = res.lines()
+    elapsed = round(time.monotonic() - t0, 3)
+    if not res.ok:
+        if on_event is not None:
+            on_event({"kind": "end", "step": pre.id, "status": "ERROR", "text": res.summary(), "elapsed_s": elapsed})
+        raise PreflightRefused("preflight refused the run before any step started:\n  "
+                               + "\n  ".join(res.findings))
+    if on_event is not None:
+        on_event({"kind": "end", "step": pre.id, "status": "PASS", "text": res.summary(), "elapsed_s": elapsed})
+    return StepOutcome(pre.id, "PASS", elapsed, 0, res.summary(), None, []), lines
+
+
 def run(reg: Registry, cfg: RunConfig, root: Path, *,
         on_event: Callable[[Event], None] | None = None,
         cancel: threading.Event | None = None) -> RunReport:
-    """Run the selected steps and write report.md and report.json. Raises ConfigError for a bad selection."""
+    """Run the selected steps and write report.md and report.json. Raises ConfigError for a bad selection,
+    PreflightRefused when the registry has a `preflight` step, it is selected or a heavy step is, and a check
+    fails. While the run lasts it holds the checkout's battery lock."""
     root = root.resolve()
+    pre = reg.step(PREFLIGHT_STEP)
+    chosen = [s.id for s in reg.steps] if cfg.steps == "all" else list(dict.fromkeys(cfg.steps))
+    _check_ids(chosen, reg, "step selection")
+    if pre is None or not (pre.id in chosen or any(_heavy(s) for s in reg.steps if s.id in chosen)):
+        return _run(reg, cfg, root, on_event=on_event, cancel=cancel, pre=None)
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(preflight.battery_lock(root))
+        except BlockingIOError:
+            raise PreflightRefused(f"{preflight.R_LOCKED}: {preflight.lock_path(root)} is held; another battery "
+                                   "writes in this checkout") from None
+        done = _preflight(reg, cfg, root, pre, chosen + ([pre.id] if pre.id not in chosen else []), on_event)
+        return _run(reg, cfg, root, on_event=on_event, cancel=cancel, pre=done)
+
+
+def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event], None] | None,
+         cancel: threading.Event | None, pre: tuple[StepOutcome, list[str]] | None) -> RunReport:
     selected = [s.id for s in reg.steps] if cfg.steps == "all" else list(dict.fromkeys(cfg.steps))
+    if pre is not None and pre[0].step not in selected:
+        selected.insert(0, pre[0].step)
     _check_ids(selected, reg, "step selection")
     if not selected:
         raise ConfigError("step selection is empty")
@@ -887,6 +1150,10 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
             raise ConfigError("a release run must run every gate G0 to G8; not selected: " + ", ".join(absent))
         if not cfg.no_waivers:
             raise ConfigError("a release run refuses waivers; --release sets --no-waivers")
+        unrecorded = [s.id for s in reg.steps if s.kind == RECORD and s.id not in selected]
+        if unrecorded:
+            raise ConfigError(f"a release run must run every record-only step ({R_RECORD_NOT_RUN}); not selected: "
+                              + ", ".join(unrecorded))
     if cfg.no_waivers and not cfg.strict_types:
         raise ConfigError("--no-waivers (a release run) requires strict type checking; drop --no-strict")
     if cfg.timeout_s <= 0:
@@ -903,6 +1170,17 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
     elif cfg.release:
         raise ConfigError(f"a release run must be signed: this checkout has no {sign.ALLOWED_REL.as_posix()} "
                           "(see docs/plans/V0.1.8_PLAN.md, mechanism 3)")
+    if cfg.release and key is not None:
+        # fail fast on the key's declared public half; the binding check is on the signature (_sign_run)
+        claimed = receipt.principal_of(key, root)
+        if claimed != RELEASE_PRINCIPAL:
+            raise ConfigError(f"{R_RELEASE_SIGNER}: the signing key {key.name} is principal {claimed!r}, "
+                              f"not {RELEASE_PRINCIPAL} ({sign.ALLOWED_REL.as_posix()})")
+    if cfg.release:
+        # the release line of allowed_signers is trusted only through the pin outside the checkout
+        pin = release_pin.problem(root)
+        if pin is not None:
+            raise ConfigError(f"{pin[0]}: {pin[1]}")
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
@@ -916,10 +1194,15 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
         except treehash.TreeHashError as e:
             raise ConfigError(f"signing is enabled but the tree hash cannot be taken: {e}") from e
     steps = [s for s in reg.steps if s.id in selected]
-    status = _tool_status(reg, root, [n for s in steps for n in s.needs])
     outcomes: dict[str, StepOutcome] = {}
+    if pre is not None:   # ran in process before this (run); its result goes into the report and the receipt
+        outcomes[pre[0].step] = pre[0]
+        (report_dir / "logs" / f"{pre[0].step}.log").write_text("\n".join(pre[1]) + "\n", encoding="utf-8")
+    status = _tool_status(reg, root, [n for s in steps if s.id not in outcomes for n in s.needs])
     runnable: list[Step] = []
     for s in steps:
+        if s.id in outcomes:
+            continue
         missing = [n for n in s.needs if not status[n].available]
         if missing:
             why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
@@ -930,7 +1213,7 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
     broken = _build(ctx, runnable) if runnable else None
     if broken is not None:
         for s in runnable:
-            outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"build failed, step not run: {broken}", None, [])
+            outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"{BUILD_FAILED}{broken}", None, [])
             ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
                       "elapsed_s": 0.0})
         return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
@@ -951,22 +1234,41 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
 
 # -------------------------------------------------------------------------------------------- reports
 
-def _exit_code(outcomes: Sequence[StepOutcome]) -> int:
-    """`runCode` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
+def _effective(o: StepOutcome, record: frozenset[str]) -> str:
+    """`recordEffective` of Gate.lean: a record-only step that ran counts as PASS whatever its verdict; one that
+    did not run (SKIP, REUSED) keeps its status. A deciding step keeps its status."""
+    if o.step in record and o.status not in RECORD_NOT_RUN:
+        return "PASS"
+    return o.status
+
+
+def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozenset()) -> int:
+    """`runCodeK` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
     1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
-    reused rather than run (REUSED is not PASS), else 0."""
-    if any(o.status in ("FAIL", "ERROR") for o in outcomes):
+    reused rather than run (REUSED is not PASS), else 0. The verdict of a record-only step (ids in `record`)
+    counts only through whether it ran (A2)."""
+    st = [_effective(o, record) for o in outcomes]
+    if any(s in ("FAIL", "ERROR") for s in st):
         return 1
-    if any(o.status == "WAIVED" for o in outcomes):
+    if any(s == "WAIVED" for s in st):
         return 4
-    if any(o.status == "SKIP" for o in outcomes):
+    if any(s == "SKIP" for s in st):
         return 3
-    if any(o.status == "REUSED" for o in outcomes):
+    if any(s == "REUSED" for s in st):
         return 5
     return 0
 
 
-def _bottom_line(outcomes: Sequence[StepOutcome], code: int) -> str:
+def _bottom_line(outcomes: Sequence[StepOutcome], code: int, record: frozenset[str] = frozenset()) -> str:
+    recorded = [o for o in outcomes if o.step in record]
+    # a record-only step that did not run (SKIP, REUSED) counts as such; one that ran is only listed, not judged
+    line = _bottom_line_deciding([o for o in outcomes if o.step not in record or o.status in RECORD_NOT_RUN], code)
+    if recorded:
+        line += "; record-only, not deciding: " + ", ".join(f"{o.step} {o.status}" for o in recorded)
+    return line
+
+
+def _bottom_line_deciding(outcomes: Sequence[StepOutcome], code: int) -> str:
     n = len(outcomes)
     bad = [o.step for o in outcomes if o.status in ("FAIL", "ERROR")]
     skipped = [o.step for o in outcomes if o.status == "SKIP"]
@@ -1032,6 +1334,95 @@ def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, objec
     return out
 
 
+class ReleaseSignerRefused(RunnerError):
+    """A release receipt whose signature is not by the release principal (A4): never written, never accepted."""
+
+
+_NAMESPACES_OPT = re.compile(r'(?:^|,)namespaces="([^"]*)"')
+
+
+def _signer_entries(root: Path) -> list[tuple[str, frozenset[str]]]:
+    """(principal, namespaces) of every line of keys/allowed_signers (comments and blank lines skipped)."""
+    out: list[tuple[str, frozenset[str]]] = []
+    for line in sign.allowed_signers(root).read_text(encoding="utf-8").splitlines():
+        f = line.split()
+        if len(f) < 3 or line.lstrip().startswith("#"):
+            continue
+        m = _NAMESPACES_OPT.search(f[1])
+        out.append((f[0], frozenset(m.group(1).split(",")) if m else frozenset()))
+    return out
+
+
+def release_receipt_problem(path: Path, root: Path) -> str | None:
+    """Why the receipt at `path` is not a release receipt signed by the release key, or None if it is. Checked in
+    order: keys/allowed_signers names the release principal exactly once, allowed the receipt namespace; the
+    signature verifies (custodes.receipt/1); the principal it verifies as is the release principal; the receipt's
+    own `signer` field names that same principal. Every refusal starts with R_RELEASE_SIGNER, except that the
+    release line's key must first equal the fingerprint pinned outside the checkout (release_pin.problem): such a
+    refusal starts with the pin's own named reason (release_pin.REASONS)."""
+    ns = sign.NAMESPACES["receipt"]
+    if not sign.enabled(root):
+        return f"{R_RELEASE_SIGNER}: no {sign.ALLOWED_REL.as_posix()} to verify against"
+    entries = [e for e in _signer_entries(root) if e[0] == RELEASE_PRINCIPAL]
+    if len(entries) != 1:
+        return (f"{R_RELEASE_SIGNER}: {sign.ALLOWED_REL.as_posix()} names {RELEASE_PRINCIPAL} on {len(entries)} "
+                "lines; exactly one is required")
+    if ns not in entries[0][1]:
+        return f"{R_RELEASE_SIGNER}: {RELEASE_PRINCIPAL} is not allowed the namespace {ns}"
+    pin = release_pin.problem(root)
+    if pin is not None:
+        return f"{pin[0]}: {pin[1]}"
+    v = sign.verify(path, root, "receipt")
+    if not v.ok:
+        return f"{R_RELEASE_SIGNER}: {v.reason}"
+    if v.principal != RELEASE_PRINCIPAL:
+        return f"{R_RELEASE_SIGNER}: signed by {v.principal}, not {RELEASE_PRINCIPAL}"
+    try:
+        rec: object = receipt.load(path)
+    except (OSError, ValueError) as e:
+        return f"{R_RELEASE_SIGNER}: receipt unreadable: {e}"
+    named = cast("dict[str, object]", rec).get("signer") if isinstance(rec, dict) else None
+    if named != v.principal:
+        return f"{R_RELEASE_SIGNER}: the receipt names signer {named!r}, its signature is by {v.principal}"
+    return None
+
+
+def accept_receipt(report_dir: Path, root: Path) -> list[str]:
+    """Whether the runner accepts the receipt of `report_dir` for the checkout at `root`: every problem of
+    receipt.problems, and, for a receipt that says it is a release, release_receipt_problem. Empty: accepted.
+    A non-release receipt is checked exactly as before (A4 adds nothing to it)."""
+    rp, jp = report_dir / "receipt.json", report_dir / "report.json"
+    if not rp.is_file():
+        return [f"signature missing: no receipt.json in {report_dir}"]
+    probs = receipt.problems(rp, root, report_json=jp if jp.is_file() else None)
+    try:
+        rec: object = receipt.load(rp)
+    except (OSError, ValueError):
+        return probs or ["receipt unreadable"]
+    # a release, or a receipt that does not say
+    if isinstance(rec, dict) and cast("dict[str, object]", rec).get("release") is not False:
+        rel = release_receipt_problem(rp, root)
+        if rel is not None:
+            probs.append(rel)
+    return probs
+
+
+def _write_release_receipt(path: Path, rec: dict[str, object], key: Path, root: Path) -> None:
+    """Write and sign a release receipt, then check it as accept_receipt would. A receipt that fails the release
+    principal check is deleted with its signature before it is copied to .custodiet/: it is never written."""
+    path.write_bytes(canonical(rec).encode())
+    sp = sign.sign(path, key, "receipt")
+    problem = release_receipt_problem(path, root)
+    if problem is not None:
+        path.unlink(missing_ok=True)
+        sp.unlink(missing_ok=True)
+        raise ReleaseSignerRefused(problem)
+    latest = root / receipt.LATEST_REL
+    latest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, latest)
+    shutil.copyfile(sp, sign.sig_path(latest))
+
+
 def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list[StepOutcome], started: str,
               finished: str, code: int, bottom: str, notes: list[str]) -> tuple[int, str]:
     """Sign report.json and write the signed receipt (custodes.receipt/1). A release run whose tree changed
@@ -1057,13 +1448,24 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
         rewrite()
         sign.sign(json_path, key, "runreport")
         policy = doc.get("policy")
+        kinds = {s.id: s.kind for s in ctx.reg.steps}
         rec = receipt.build(
             root=ctx.root, run_id=ctx.run_id, started=started, finished=finished, release=ctx.cfg.release,
             exit_code=code, tree_hash_start=ctx.tree_hash_start, exclude=ctx.tree_exclude, report_json=json_path,
-            steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code} for o in outcomes],
+            steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code, "kind": kinds.get(o.step, "decide")}
+                   for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
-            signer=receipt.principal_of(key, ctx.root))
-        receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root))
+        if ctx.cfg.release:
+            _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+        else:
+            receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+    except ReleaseSignerRefused as e:
+        code = 1
+        bottom = f"RELEASE REFUSED: {e}. " + bottom
+        notes.append(f"No receipt written: {e}.")
+        rewrite()
+        sign.sig_path(json_path).unlink(missing_ok=True)   # nothing of a refused release carries a signature
     except (sign.SignError, treehash.TreeHashError, OSError) as e:
         code = 1
         bottom = f"RUN NOT SIGNED: {e}. " + bottom
@@ -1074,8 +1476,13 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
 
 
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
-    code = _exit_code(outcomes)
-    bottom = _bottom_line(outcomes, code)
+    record = frozenset(s.id for s in ctx.reg.steps if s.kind == RECORD)
+    code = _exit_code(outcomes, record)
+    bottom = _bottom_line(outcomes, code, record)
+    ran = {o.step for o in outcomes}
+    # the record-only steps a release must have run: all of the registry's (a release selects them all); in any
+    # other run, those selected
+    record_required = sorted(record if ctx.cfg.release else record & ran)
     waivers = [w for o in outcomes for w in o.waivers]
     gates_tested = any(o.step == G0_STEP for o in outcomes)
     notes: list[str] = []
@@ -1106,8 +1513,9 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         "no_waivers": ctx.cfg.no_waivers, "release": ctx.cfg.release, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
         "config": {"steps": ctx.cfg.steps, "jobs": ctx.jobs, "timeout_s": ctx.cfg.timeout_s,
                    "target": ctx.cfg.target, "report_dir": str(rd)},
+        "record_required": record_required,
         "steps": [{"step": o.step, "title": titles[o.step].title, "group": titles[o.step].group,
-                   "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
+                   "kind": titles[o.step].kind, "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
                    "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers}
                   for o in outcomes],
     }
@@ -1128,6 +1536,20 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                      "nothing from this run is signed.")
 
     _record_timings(outcomes, ctx.cfg.release, ctx.jobs, ctx.run_id)
+    try:
+        ledger_note = _record_passledger(ctx, outcomes)
+    except Exception as e:   # noqa: BLE001  (the pass ledger never changes a run's result)
+        ledger_note = f"Pass ledger: not recorded ({type(e).__name__}: {e})."
+    if ledger_note is not None:
+        notes.append(ledger_note)
+    try:
+        recorded = _capture_incidents(ctx, outcomes) if ctx.cfg.incidents else []
+    except Exception as e:   # noqa: BLE001  (the incident log never changes a run's result)
+        recorded = []
+        print(f"incident log: not recorded ({type(e).__name__}: {e})", file=sys.stderr)
+    if recorded:
+        notes.append(f"Process errors recorded in the incident log ({incidents.SCHEMA}, drafts): "
+                     + ", ".join(recorded) + ".")
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]
@@ -1145,7 +1567,8 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
            "| Step | Group | Status | Time (s) | Exit | Summary |", "| --- | --- | --- | --- | --- | --- |"]
     for o in outcomes:
         summ = o.summary.replace("|", "/").replace("\n", " ")
-        md.append(f"| {o.step} | {titles[o.step].group} | {o.status} | {o.elapsed_s:.1f} | "
+        shown = f"{o.status} (record-only, not deciding)" if o.step in record else o.status
+        md.append(f"| {o.step} | {titles[o.step].group} | {shown} | {o.elapsed_s:.1f} | "
                   f"{'' if o.exit_code is None else o.exit_code} | {summ} |")
     certs = [o for o in outcomes if o.toolcert is not None]
     if certs:
@@ -1203,9 +1626,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
     ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
+    ap.add_argument("--accept-receipt", metavar="DIR",
+                    help="check the receipt of a finished run in DIR as the runner accepts it (a release receipt "
+                         "must be signed by the release key); exit 0 accepted, 1 refused")
     a = ap.parse_args(argv)
     try:
         root = find_root(Path(a.root) if a.root else None)
+        if a.accept_receipt:
+            probs = accept_receipt(Path(a.accept_receipt).resolve(), root)
+            print("\n".join(probs) if probs else f"ACCEPTED: {Path(a.accept_receipt) / 'receipt.json'}")
+            return 1 if probs else 0
         reg = load_registry(root)
         if a.list:
             return _list(reg, root)
@@ -1235,6 +1665,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         rep = run(reg, cfg, root, on_event=_print_event)
     except RunnerError as e:
         print(f"custodiet run: {e}", file=sys.stderr)
+        if isinstance(e, PreflightRefused):   # a setup error: a process error the preflight caught in seconds
+            first = next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
+            incidents.capture(source="runner preflight", phase="release" if a.release else "gate",
+                              what=f"preflight refused the run: {first}"[:600])
         return 2
     for o in rep.outcomes:
         if o.status in ("FAIL", "ERROR"):

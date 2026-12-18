@@ -17,7 +17,7 @@ use num_traits::{One, Zero};
 use serde_json::{Map, Value};
 
 /// The known spec ids, with their field. Keep in step with `SPECS` in `custodes_cert/specs.py`.
-pub const SPECS: [(&str, &str); 27] = [
+pub const SPECS: [(&str, &str); 46] = [
     ("Q.unique_solve", "Q"),
     ("Q.inverse", "Q"),
     ("Q.det", "Q"),
@@ -45,6 +45,31 @@ pub const SPECS: [(&str, &str); 27] = [
     ("Q.game_interval_accept", "Q"),
     ("Q.game_interval_reject", "Q"),
     ("Q.game_interval_abstain", "Q"),
+    // coalitions on F1 (v0.1.8.1 step 5; custodes_cert/coop_specs.py)
+    ("Q.coop_core_member", "Q"),
+    ("Q.coop_core_empty", "Q"),
+    // F4 moderation (v0.1.8.1 step 6; custodes_cert/specs_moderation.py)
+    ("Q.mod_conditional", "Q"),
+    ("Q.mod_contrast", "Q"),
+    // F3 collective decision (v0.1.8.1 step 9; custodes_cert/specs_voting.py)
+    ("Q.vote_condorcet_winner", "Q"),
+    ("Q.vote_no_condorcet", "Q"),
+    ("Q.vote_plurality", "Q"),
+    ("Q.vote_borda", "Q"),
+    ("Q.vote_copeland", "Q"),
+    ("Q.vote_manipulable", "Q"),
+    ("Q.vote_not_manipulable", "Q"),
+    // minimal infeasibility on F1 (v0.1.8.1 step 10; custodes_cert/iis_specs.py)
+    ("Q.lp_iis", "Q"),
+    // marginal problems (v0.1.8.1 step 11; custodes_cert/specs_marginal.py)
+    ("Q.marg_upper", "Q"),
+    ("Q.marg_lower", "Q"),
+    ("Q.marg_verdict", "Q"),
+    ("Q.marg_nonidentified", "Q"),
+    ("Q.marg_no_joint", "Q"),
+    // F3b Boolean certificates, field B (v0.1.8.1 step 14; custodes_cert/specs_sat.py)
+    ("B.sat_unsat", "B"),
+    ("B.arrow_base", "B"),
 ];
 
 /// Limits on a game certificate, as in `custodes_cert/specs.py` (the kernel sums over every profile).
@@ -219,7 +244,11 @@ fn profile(data: &Map<String, Value>, k: &str, s: &[usize]) -> Result<(), Schema
     let ok = data[k].as_array().is_some_and(|p| {
         p.len() == s.len() && p.iter().zip(s).all(|(x, &n)| x.as_u64().is_some_and(|x| (x as usize) < n))
     });
-    if ok { Ok(()) } else { err(format!("{k} must list one in-range strategy per player")) }
+    if ok {
+        Ok(())
+    } else {
+        err(format!("{k} must list one in-range strategy per player"))
+    }
 }
 
 /// A mixed profile: row i has s[i] exact rationals (the kernel checks that they form distributions).
@@ -250,7 +279,388 @@ fn player(data: &Map<String, Value>, s: &[usize]) -> Result<usize, SchemaError> 
     Ok(s[i])
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Shape-only arms for the families of v0.1.8.1 (coalitions, moderation, collective decision, minimal
+// infeasibility, marginal problems). Each mirrors
+// its Python decoder: the FORM (keys, types, lengths, ranges a Lean literal could not represent faithfully,
+// repeats a lookup would silently shadow), never the VALUES the claim is about (sums, signs of game values,
+// majorities, permutations, whether a witness works). Those stay with the Lean kernel and the Python re-checks,
+// so a corrupted value reaches the kernel and is REJECTed there.
+
+/// A JSON integer (not a bool, not a float: floats are refused earlier) with lo <= v <= hi.
+fn int_in(v: &Value, what: &str, lo: u64, hi: u64) -> Result<u64, SchemaError> {
+    match v.as_u64() {
+        Some(x) if (lo..=hi).contains(&x) => Ok(x),
+        _ => err(format!("{what} must be an integer in [{lo}, {hi}], got {v}")),
+    }
+}
+
+fn q_at(v: &Value, what: &str) -> Result<Q, SchemaError> {
+    dec_q(v).map_err(|e| SchemaError(format!("{what}: {}", e.0)))
+}
+
+fn nonneg_q(v: &Value, what: &str) -> Result<Q, SchemaError> {
+    let x = q_at(v, what)?;
+    if x < Q::zero() {
+        return err(format!("{what} must be nonnegative"));
+    }
+    Ok(x)
+}
+
+/// Coalitions: players `n` in 1..=8 and `v`, one exact rational per coalition bitmask (2^n entries).
+const COOP_MAX_PLAYERS: u64 = 8;
+
+fn coop_core(data: &Map<String, Value>) -> Result<usize, SchemaError> {
+    let n = int_in(&data["n"], "n", 1, COOP_MAX_PLAYERS)? as usize;
+    vec_of(data, "v", dec_q, 1 << n)?;
+    Ok(n)
+}
+
+/// `lambda`: a nonempty list of [mask, weight], each mask an integer in [1, 2^n), masks distinct. The weights
+/// are exact rationals of any sign (the kernel checks them).
+fn coop_lambda(data: &Map<String, Value>, n: usize) -> Result<(), SchemaError> {
+    let Some(l) = data["lambda"].as_array().filter(|l| !l.is_empty()) else {
+        return err("lambda must be a nonempty list of [mask, weight] pairs");
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for (k, p) in l.iter().enumerate() {
+        let Some(p) = p.as_array().filter(|p| p.len() == 2) else {
+            return err(format!("lambda[{k}] must be a [mask, weight] pair"));
+        };
+        let m = int_in(&p[0], &format!("lambda[{k}] mask"), 1, (1u64 << n) - 1)?;
+        if !seen.insert(m) {
+            return err(format!("lambda: mask {m} appears twice"));
+        }
+        q_at(&p[1], &format!("lambda[{k}] weight"))?;
+    }
+    Ok(())
+}
+
+/// Moderation: points `n` in 1..=12, at most 32 observations per stratum.
+const MOD_MAX_POINTS: u64 = 12;
+const MOD_MAX_OBS: usize = 32;
+
+/// "inf" or a canonical nonnegative rational.
+fn ext_nonneg(v: &Value, what: &str) -> Result<(), SchemaError> {
+    if v.as_str() == Some("inf") {
+        return Ok(());
+    }
+    nonneg_q(v, what).map(|_| ())
+}
+
+fn mod_stratum(v: &Value, n: usize, what: &str) -> Result<(), SchemaError> {
+    let Some(o) = v.as_object() else { return err(format!("{what} must be an object with d, pts, vals")) };
+    keys(o, &["d", "pts", "vals"], &[]).map_err(|e| SchemaError(format!("{what}: {}", e.0)))?;
+    let Some(d) = o["d"].as_array().filter(|d| d.len() == n) else {
+        return err(format!("{what}.d must be an {n} x {n} table"));
+    };
+    for row in d {
+        let Some(row) = row.as_array().filter(|r| r.len() == n) else {
+            return err(format!("{what}.d must be an {n} x {n} table"));
+        };
+        for e in row {
+            ext_nonneg(e, &format!("{what}.d entry"))?;
+        }
+    }
+    let (Some(pts), Some(vals)) = (o["pts"].as_array(), o["vals"].as_array()) else {
+        return err(format!("{what}: pts and vals must be lists"));
+    };
+    if pts.is_empty() || pts.len() != vals.len() || pts.len() > MOD_MAX_OBS {
+        return err(format!("{what}: pts and vals must be lists of equal length in [1, {MOD_MAX_OBS}]"));
+    }
+    for p in pts {
+        int_in(p, &format!("{what}.pts entry"), 0, n as u64 - 1)?;
+    }
+    for x in vals {
+        nonneg_q(x, &format!("{what}.vals entry"))?;
+    }
+    Ok(())
+}
+
+/// `n`, `x` < n, `tau` >= 0 and the verdict, shared by both moderation claims. Returns n.
+fn mod_common(data: &Map<String, Value>) -> Result<usize, SchemaError> {
+    let n = int_in(&data["n"], "n", 1, MOD_MAX_POINTS)?;
+    int_in(&data["x"], "x", 0, n - 1)?;
+    nonneg_q(&data["tau"], "tau")?;
+    if !matches!(data["verdict"].as_str(), Some("accept" | "reject" | "abstain")) {
+        return err(format!("verdict must be one of accept, reject, abstain, got {}", data["verdict"]));
+    }
+    Ok(n as usize)
+}
+
+/// Collective decision: alternatives `n` in 1..=6 (the not-manipulable claim enumerates n! ballots), at most
+/// 100 voters after expanding `counts` (also the bound on voter and dictator indices).
+const VOTE_MAX_ALTS: u64 = 6;
+const VOTE_MAX_VOTERS: u64 = 100;
+
+/// A list of at most n alternatives, each an integer in [0, n) (an alternative out of range would be read
+/// modulo n as a `Fin n` literal). Whether it is a permutation is the kernel's question.
+fn vote_alts(v: &Value, n: u64, what: &str, distinct: bool) -> Result<(), SchemaError> {
+    let Some(l) = v.as_array().filter(|l| l.len() as u64 <= n) else {
+        return err(format!("{what} must be a list of at most n = {n} alternatives"));
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for a in l {
+        let a = int_in(a, &format!("{what} entry"), 0, n - 1)?;
+        if distinct && !seen.insert(a) {
+            return err(format!("{what}: an alternative appears twice"));
+        }
+    }
+    Ok(())
+}
+
+/// `n`, `ballots` (1 to 100) and the optional `counts` (one integer >= 0 per ballot, at most 100 in all).
+fn vote_profile(data: &Map<String, Value>) -> Result<u64, SchemaError> {
+    let n = int_in(&data["n"], "n", 1, VOTE_MAX_ALTS)?;
+    let Some(bs) = data["ballots"].as_array().filter(|b| (1..=VOTE_MAX_VOTERS as usize).contains(&b.len())) else {
+        return err(format!("ballots must be a list of 1 to {VOTE_MAX_VOTERS} ballots"));
+    };
+    for (k, b) in bs.iter().enumerate() {
+        vote_alts(b, n, &format!("ballots[{k}]"), false)?;
+    }
+    if let Some(c) = data.get("counts") {
+        let Some(c) = c.as_array().filter(|c| c.len() == bs.len()) else {
+            return err("counts must give one multiplicity per ballot");
+        };
+        let mut total = 0;
+        for (k, x) in c.iter().enumerate() {
+            total += int_in(x, &format!("counts[{k}]"), 0, VOTE_MAX_VOTERS)?;
+        }
+        if total > VOTE_MAX_VOTERS {
+            return err(format!("counts expand to {total} voters; at most {VOTE_MAX_VOTERS} are allowed"));
+        }
+    }
+    Ok(n)
+}
+
+/// `defeaters`: 1 to n pairs [x, d] of alternatives, the x distinct (a lookup reads the first entry only).
+/// Completeness and d != x are the kernel's (`defeatersOfList` sends a missing x to itself).
+fn vote_defeaters(data: &Map<String, Value>, n: u64) -> Result<(), SchemaError> {
+    let Some(l) = data["defeaters"].as_array().filter(|l| (1..=n as usize).contains(&l.len())) else {
+        return err(format!("defeaters must be a list of 1 to n = {n} [x, d] pairs"));
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for (k, p) in l.iter().enumerate() {
+        let Some(p) = p.as_array().filter(|p| p.len() == 2) else {
+            return err(format!("defeaters[{k}] must be an [x, d] pair"));
+        };
+        let x = int_in(&p[0], &format!("defeaters[{k}] x"), 0, n - 1)?;
+        int_in(&p[1], &format!("defeaters[{k}] d"), 0, n - 1)?;
+        if !seen.insert(x) {
+            return err("defeaters: an alternative has two entries (the second would be silently ignored)");
+        }
+    }
+    Ok(())
+}
+
+/// The manipulation claims: `rule`, `dictator` exactly for the dictator rule, `tiebreak`, `voter`.
+fn vote_manip(data: &Map<String, Value>, n: u64) -> Result<(), SchemaError> {
+    let rule = data["rule"].as_str();
+    if !matches!(rule, Some("plurality" | "borda" | "copeland" | "dictator")) {
+        return err(format!("rule must be one of plurality, borda, copeland, dictator, got {}", data["rule"]));
+    }
+    if (rule == Some("dictator")) != data.contains_key("dictator") {
+        return err("the key dictator must be present exactly when rule is dictator");
+    }
+    if let Some(j) = data.get("dictator") {
+        int_in(j, "dictator", 0, VOTE_MAX_VOTERS - 1)?;
+    }
+    vote_alts(&data["tiebreak"], n, "tiebreak", false)?;
+    int_in(&data["voter"], "voter", 0, VOTE_MAX_VOTERS - 1)?;
+    Ok(())
+}
+
+/// Minimal infeasibility (`iis_specs.decode_rows`): a nonempty list of row indices, each an integer in [0, m),
+/// strictly increasing (so distinct). Returns how many. Whether the rows are infeasible and each one needed is
+/// the kernel's question.
+fn iis_rows(data: &Map<String, Value>, m: usize) -> Result<usize, SchemaError> {
+    let Some(rs) = data["rows"].as_array().filter(|r| !r.is_empty()) else {
+        return err("rows must be a nonempty list of row indices");
+    };
+    let mut prev: Option<u64> = None;
+    for (k, r) in rs.iter().enumerate() {
+        let Some(r) = r.as_u64().filter(|&r| (r as usize) < m) else {
+            return err(format!("rows[{k}] must be an integer in [0, {m}), got {r}"));
+        };
+        if let Some(p) = prev.filter(|&p| r <= p) {
+            return err(format!("rows must be strictly increasing (rows[{k}] = {r} after {p})"));
+        }
+        prev = Some(r);
+    }
+    Ok(rs.len())
+}
+
+/// `points` (`iis_specs.decode_points`): one vector of n exact rationals per listed row, in the same order.
+fn iis_points(data: &Map<String, Value>, k: usize, n: usize) -> Result<(), SchemaError> {
+    let Some(ps) = data["points"].as_array().filter(|p| p.len() == k) else {
+        return err(format!("points must list one point per row of rows ({k} points)"));
+    };
+    for (i, p) in ps.iter().enumerate() {
+        let Some(p) = p.as_array() else { return err(format!("points[{i}]: vector must be a list")) };
+        if p.len() != n {
+            return err(format!("points[{i}]: expected length {n}, got {}", p.len()));
+        }
+        for x in p {
+            q_at(x, &format!("points[{i}]"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Marginal problems (`specs_marginal`): at most 10 variables of arity 1 to 64, at most 1024 joint cells, 1 to
+/// 32 scopes.
+const MARG_MAX_VARS: usize = 10;
+const MARG_MAX_ARITY: u64 = 64;
+const MARG_MAX_CELLS: usize = 1024;
+const MARG_MAX_SCOPES: usize = 32;
+const MARG_VERDICTS: [&str; 3] = ["accept", "reject", "abstain"];
+
+/// `vars`, `scopes`, `tables` (`specs_marginal._common` and `check_shape`). Returns (k, c): the number of
+/// marginal cells (all tables together) and of joint cells. The tables being nonnegative and summing to one is
+/// refused by the Python decoder (`check_shape`), so it is mirrored here: it is the stated input of the
+/// problem, not the claim. Whether the tables agree with each other is the claim (`Q.marg_no_joint`) and is
+/// left to the kernel.
+fn marg_common(data: &Map<String, Value>) -> Result<(usize, usize), SchemaError> {
+    let (Some(ar), Some(sc), Some(tb)) =
+        (data["vars"].as_array(), data["scopes"].as_array(), data["tables"].as_array())
+    else {
+        return err("vars, scopes and tables must be lists");
+    };
+    let ar = ar
+        .iter()
+        .map(|a| int_in(a, "an arity", 1, MARG_MAX_ARITY).map(|a| a as usize))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut scopes: Vec<Vec<usize>> = Vec::with_capacity(sc.len());
+    for s in sc {
+        let Some(s) = s.as_array() else { return err("each scope must be a list of variables") };
+        scopes.push(
+            s.iter()
+                .map(|v| int_in(v, "a scope variable", 0, MARG_MAX_VARS as u64 - 1).map(|v| v as usize))
+                .collect::<Result<_, _>>()?,
+        );
+    }
+    let mut tables: Vec<Vec<Q>> = Vec::with_capacity(tb.len());
+    for (i, t) in tb.iter().enumerate() {
+        let Some(t) = t.as_array() else { return err(format!("tables[{i}]: vector must be a list")) };
+        tables.push(t.iter().map(|x| q_at(x, &format!("tables[{i}]"))).collect::<Result<_, _>>()?);
+    }
+    if !(1..=MARG_MAX_VARS).contains(&ar.len()) {
+        return err(format!("vars must list 1 to {MARG_MAX_VARS} arities in [1, {MARG_MAX_ARITY}]"));
+    }
+    let c = ar.iter().fold(1usize, |p, &a| p.saturating_mul(a));
+    if c > MARG_MAX_CELLS {
+        return err(format!("the joint has {c} cells, more than {MARG_MAX_CELLS}"));
+    }
+    if !(1..=MARG_MAX_SCOPES).contains(&scopes.len()) {
+        return err(format!("scopes must be a list of 1 to {MARG_MAX_SCOPES} scopes"));
+    }
+    for s in &scopes {
+        let distinct = s.iter().collect::<std::collections::BTreeSet<_>>().len() == s.len();
+        if s.is_empty() || !distinct || s.iter().any(|&v| v >= ar.len()) {
+            return err(format!("scope {s:?} must list distinct variables in range, at least one"));
+        }
+    }
+    if tables.len() != scopes.len() {
+        return err("one table per scope");
+    }
+    let mut k = 0;
+    for (s, t) in scopes.iter().zip(&tables) {
+        let cells: usize = s.iter().map(|&v| ar[v]).product();
+        if t.len() != cells {
+            return err(format!("the table of scope {s:?} must have {cells} cells"));
+        }
+        if t.iter().any(|x| *x < Q::zero()) || t.iter().fold(Q::zero(), |a, x| a + x) != Q::one() {
+            return err(format!("the table of scope {s:?} must be nonnegative and sum to one"));
+        }
+        k += cells;
+    }
+    Ok((k, c))
+}
+
 /// Check `data` against the spec `spec_id` (which must be known and belong to `field`).
+// ---------------------------------------------------------------- F3b Boolean certificates (field B)
+// Shape only, as `custodes_cert/specs_sat.py` decodes: literals nonzero, every variable in 1..=nvars, step ids
+// strictly increasing and above the input clause count (above 0 for B.arrow_base, whose CNF Lean generates), every
+// hint a positive id below its own step, and the size limits. Whether a step is a RUP consequence, whether a hint
+// names a clause that exists and whether the empty clause is derived is the kernel's (`Rup.check`); this CLI does
+// not check RUP.
+const SAT_MAX_VARS: u64 = 1 << 20;
+const SAT_MAX_CLAUSES: usize = 1_000_000;
+const SAT_MAX_STEPS: usize = 1_000_000;
+const SAT_MAX_LITS: usize = 20_000_000;
+const SAT_MAX_HINTS: usize = 50_000_000;
+const SAT_MAX_STEP_ID: u64 = (1 << 63) - 1;
+const ARROW_MAX_VOTERS: u64 = 3;
+const ARROW_MAX_ALTS: u64 = 3;
+
+/// One clause: a list of nonzero integers whose variables lie in 1..=nvars. Adds its length to `lits`.
+fn sat_clause(v: &Value, nvars: u64, what: &str, lits: &mut usize) -> Result<(), SchemaError> {
+    let Some(l) = v.as_array() else { return err(format!("{what} must be a list of literals")) };
+    *lits += l.len();
+    if *lits > SAT_MAX_LITS {
+        return err(format!("more than {SAT_MAX_LITS} literals in all"));
+    }
+    for x in l {
+        let Some(x) = x.as_i64() else { return err(format!("{what}: literal {x} is not an integer")) };
+        if x == 0 {
+            return err(format!("{what}: literal 0 (0 ends a DIMACS clause; it is never a literal)"));
+        }
+        if x.unsigned_abs() > nvars {
+            return err(format!("{what}: variable {} outside 1..{nvars}", x.unsigned_abs()));
+        }
+    }
+    Ok(())
+}
+
+/// The steps `[[id, [literals], [hints]], ...]`: 1 to SAT_MAX_STEPS of them, ids strictly increasing from above
+/// `floor`, hints positive and below their own step.
+fn sat_lrat(data: &Map<String, Value>, nvars: u64, floor: u64, lits: &mut usize) -> Result<(), SchemaError> {
+    let Some(steps) = data["lrat"].as_array().filter(|s| (1..=SAT_MAX_STEPS).contains(&s.len())) else {
+        return err(format!("lrat must be a list of 1 to {SAT_MAX_STEPS} steps"));
+    };
+    let mut prev = floor;
+    let mut hints = 0usize;
+    for (k, s) in steps.iter().enumerate() {
+        let Some(s) = s.as_array().filter(|s| s.len() == 3) else {
+            return err(format!("lrat[{k}] must be [id, [literals], [hints]]"));
+        };
+        let id = match s[0].as_u64() {
+            Some(id) if id > prev && id <= SAT_MAX_STEP_ID => id,
+            _ => {
+                let why = if k == 0 {
+                    "the input clause count"
+                } else {
+                    "the previous step id: ids strictly increase, none is reused"
+                };
+                return err(format!("lrat[{k}]: step id {} must be an integer above {prev} ({why})", s[0]));
+            }
+        };
+        sat_clause(&s[1], nvars, &format!("lrat[{k}] clause"), lits)?;
+        let Some(hs) = s[2].as_array() else { return err(format!("lrat[{k}]: hints must be a list")) };
+        hints += hs.len();
+        if hints > SAT_MAX_HINTS {
+            return err(format!("more than {SAT_MAX_HINTS} hints in all"));
+        }
+        for h in hs {
+            match h.as_u64() {
+                Some(h) if h > 0 && h < id => {}
+                Some(h) if h >= id => {
+                    return err(format!("lrat[{k}]: hint {h} does not refer to an earlier id than the step's own {id}"))
+                }
+                _ => return err(format!("lrat[{k}]: hint {h} must be a positive clause id (RUP only, no RAT)")),
+            }
+        }
+        prev = id;
+    }
+    Ok(())
+}
+
+/// The variables of `Arrow.arrowCNF voters alts`: one per profile and unordered pair, (alts!)^voters * C(alts, 2).
+fn arrow_nvars(voters: u64, alts: u64) -> u64 {
+    let fact: u64 = (1..=alts).product();
+    fact.pow(voters as u32) * (alts * alts.saturating_sub(1) / 2)
+}
+
 pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Result<(), SchemaError> {
     let Some(&(_, want)) = SPECS.iter().find(|(s, _)| *s == spec_id) else {
         return err(format!("unknown spec_id {spec_id:?}"));
@@ -443,6 +853,152 @@ pub fn check_data(spec_id: &str, field: &str, data: &Map<String, Value>) -> Resu
                 mat(data, k, dec_q, Some(s.len()), Some(profiles))?;
             }
             profile(data, "p", &s)?;
+        }
+        "Q.coop_core_member" => {
+            keys(data, &["n", "v", "x"], &[])?;
+            let n = coop_core(data)?;
+            vec_of(data, "x", dec_q, n)?;
+        }
+        "Q.coop_core_empty" => {
+            keys(data, &["n", "v", "lambda"], &[])?;
+            let n = coop_core(data)?;
+            coop_lambda(data, n)?;
+        }
+        "Q.mod_conditional" => {
+            keys(data, &["n", "x", "tau", "stratum", "L", "U", "verdict"], &[])?;
+            let n = mod_common(data)?;
+            mod_stratum(&data["stratum"], n, "stratum")?;
+            nonneg_q(&data["L"], "L")?;
+            ext_nonneg(&data["U"], "U")?;
+        }
+        "Q.mod_contrast" => {
+            keys(data, &["n", "x", "tau", "strata", "L1", "U1", "L2", "U2", "verdict"], &[])?;
+            let n = mod_common(data)?;
+            let Some(st) = data["strata"].as_array().filter(|s| s.len() == 2) else {
+                return err("strata must be a list of exactly two strata");
+            };
+            mod_stratum(&st[0], n, "strata[0]")?;
+            mod_stratum(&st[1], n, "strata[1]")?;
+            for k in ["L1", "L2"] {
+                nonneg_q(&data[k], k)?;
+            }
+            for k in ["U1", "U2"] {
+                ext_nonneg(&data[k], k)?;
+            }
+        }
+        "Q.vote_condorcet_winner" => {
+            keys(data, &["n", "ballots", "x"], &["counts"])?;
+            let n = vote_profile(data)?;
+            int_in(&data["x"], "x", 0, n - 1)?;
+        }
+        "Q.vote_no_condorcet" => {
+            keys(data, &["n", "ballots", "defeaters"], &["counts"])?;
+            let n = vote_profile(data)?;
+            vote_defeaters(data, n)?;
+        }
+        "Q.vote_plurality" | "Q.vote_copeland" => {
+            keys(data, &["n", "ballots", "winners"], &["counts"])?;
+            let n = vote_profile(data)?;
+            vote_alts(&data["winners"], n, "winners", true)?;
+        }
+        "Q.vote_borda" => {
+            keys(data, &["n", "ballots", "winners"], &["counts", "scores"])?;
+            let n = vote_profile(data)?;
+            vote_alts(&data["winners"], n, "winners", true)?;
+            if let Some(s) = data.get("scores") {
+                let Some(s) = s.as_array().filter(|s| s.len() as u64 == n) else {
+                    return err(format!("scores must list n = {n} integers"));
+                };
+                for (k, x) in s.iter().enumerate() {
+                    int_in(x, &format!("scores[{k}]"), 0, VOTE_MAX_VOTERS * VOTE_MAX_ALTS)?;
+                }
+            }
+        }
+        "Q.vote_manipulable" => {
+            keys(data, &["n", "ballots", "rule", "tiebreak", "voter", "misreport"], &["counts", "dictator"])?;
+            let n = vote_profile(data)?;
+            vote_manip(data, n)?;
+            vote_alts(&data["misreport"], n, "misreport", false)?;
+        }
+        "Q.vote_not_manipulable" => {
+            keys(data, &["n", "ballots", "rule", "tiebreak", "voter"], &["counts", "dictator"])?;
+            let n = vote_profile(data)?;
+            vote_manip(data, n)?;
+        }
+        "Q.lp_iis" => {
+            keys(data, &["A", "b", "rows", "farkas", "points"], &[])?;
+            let (m, n) = lp_core(data)?;
+            let k = iis_rows(data, m)?;
+            vec_of(data, "farkas", dec_q, m)?;
+            iis_points(data, k, n)?;
+        }
+        "Q.marg_upper" => {
+            keys(data, &["vars", "scopes", "tables", "c", "u", "y", "p_star"], &[])?;
+            let (k, c) = marg_common(data)?;
+            vec_of(data, "c", dec_q, c)?;
+            q_at(&data["u"], "u")?;
+            vec_of(data, "y", dec_q, k)?;
+            vec_of(data, "p_star", dec_q, c)?;
+        }
+        "Q.marg_lower" => {
+            keys(data, &["vars", "scopes", "tables", "c", "l", "y", "p_star"], &[])?;
+            let (k, c) = marg_common(data)?;
+            vec_of(data, "c", dec_q, c)?;
+            q_at(&data["l"], "l")?;
+            vec_of(data, "y", dec_q, k)?;
+            vec_of(data, "p_star", dec_q, c)?;
+        }
+        "Q.marg_verdict" => {
+            let req = [
+                "vars", "scopes", "tables", "c", "tau", "L", "U", "y_lower", "p_lower", "y_upper", "p_upper", "verdict",
+            ];
+            keys(data, &req, &[])?;
+            let (k, c) = marg_common(data)?;
+            if !data["verdict"].as_str().is_some_and(|v| MARG_VERDICTS.contains(&v)) {
+                return err(format!("verdict must be one of {MARG_VERDICTS:?}, got {}", data["verdict"]));
+            }
+            vec_of(data, "c", dec_q, c)?;
+            for key in ["tau", "L", "U"] {
+                q_at(&data[key], key)?;
+            }
+            for (y, p) in [("y_lower", "p_lower"), ("y_upper", "p_upper")] {
+                vec_of(data, y, dec_q, k)?;
+                vec_of(data, p, dec_q, c)?;
+            }
+        }
+        "Q.marg_nonidentified" => {
+            keys(data, &["vars", "scopes", "tables", "c", "p", "p_prime"], &[])?;
+            let (_, c) = marg_common(data)?;
+            vec_of(data, "c", dec_q, c)?;
+            vec_of(data, "p", dec_q, c)?;
+            vec_of(data, "p_prime", dec_q, c)?;
+        }
+        "Q.marg_no_joint" => {
+            keys(data, &["vars", "scopes", "tables", "y"], &[])?;
+            let (k, _) = marg_common(data)?;
+            vec_of(data, "y", dec_q, k)?;
+        }
+        "B.sat_unsat" => {
+            keys(data, &["nvars", "cnf", "lrat"], &[])?;
+            let nvars = int_in(&data["nvars"], "nvars", 1, SAT_MAX_VARS)?;
+            let Some(cnf) = data["cnf"].as_array().filter(|c| (1..=SAT_MAX_CLAUSES).contains(&c.len())) else {
+                return err(format!("cnf must be a list of 1 to {SAT_MAX_CLAUSES} clauses"));
+            };
+            let mut lits = 0usize;
+            for (k, c) in cnf.iter().enumerate() {
+                sat_clause(c, nvars, &format!("cnf[{k}]"), &mut lits)?;
+            }
+            sat_lrat(data, nvars, cnf.len() as u64, &mut lits)?;
+        }
+        "B.arrow_base" => {
+            keys(data, &["voters", "alts", "iia_mode", "lrat"], &[])?;
+            let voters = int_in(&data["voters"], "voters", 1, ARROW_MAX_VOTERS)?;
+            let alts = int_in(&data["alts"], "alts", 1, ARROW_MAX_ALTS)?;
+            if data["iia_mode"].as_str() != Some("all") {
+                return err(format!("iia_mode must be one of [\"all\"] (decision 1), got {}", data["iia_mode"]));
+            }
+            let mut lits = 0usize;
+            sat_lrat(data, arrow_nvars(voters, alts).max(1), 0, &mut lits)?;
         }
         _ => unreachable!(),
     }

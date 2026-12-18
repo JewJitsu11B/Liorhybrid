@@ -1,0 +1,12 @@
+[famcheck]
+real = "Custodes.MarginalBounds.checkMargUpper"
+checker = "FamSab.sabUpperNoJoint"
+lean = "checker.lean"
+
+[[cert]]
+file = "certs/marg_bound_inconsistent_tables.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/sixty_forty_upper.json"
+expect = "accept"

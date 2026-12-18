@@ -1,0 +1,4 @@
+[case]
+check = "g3-estimate"
+timeout_s = 3600
+ledger = [{ id = "step:g3", variant = "jobs=4", seconds = 5000 }, { id = "step:g3", variant = "jobs=4", seconds = 5000 }, { id = "step:g3", variant = "jobs=4", seconds = 5000 }, { id = "step:g3", variant = "jobs=4", seconds = 5000 }, { id = "step:g3", variant = "jobs=4", seconds = 5000 }]

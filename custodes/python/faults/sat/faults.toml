@@ -1,0 +1,120 @@
+# Planted faults for the Boolean certificates (python/gen_sat_corpus.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's
+# message (schema: the SchemaError text, also refused by the Rust arm; recheck: a FAIL line of
+# python/check_sat.py; kernel: the verdict REJECT; z3: REFUTED (Z3 decides the claim false) or
+# REFUSED (out of the instances Z3 is given). A fault without z3 is not a claim Z3 can tell apart
+# (an LRAT-only corruption: caught by the kernel and check_sat.py, never by Z3). tools/sat_faults.py
+# runs every layer.
+
+[[fault]]
+id = "sat_hint_later"
+file = "sat_hint_later.json"
+spec_id = "B.sat_unsat"
+refused_by = ["schema", "recheck"]
+reason_schema = "does not refer to an earlier id"
+reason_recheck = "does not refer to an earlier id"
+why = "the last hint of the first step names the second step, which comes later"
+
+[[fault]]
+id = "sat_hint_short"
+file = "sat_hint_short.json"
+spec_id = "B.sat_unsat"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "no conflict after its hints"
+why = "the last hint of the last step dropped: propagation ends without a conflict"
+
+[[fault]]
+id = "sat_flipped_literal"
+file = "sat_flipped_literal.json"
+spec_id = "B.sat_unsat"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "step 24:"
+why = "the first literal of step 24's clause flipped: its hints no longer refute the negation"
+
+[[fault]]
+id = "sat_no_empty"
+file = "sat_no_empty.json"
+spec_id = "B.sat_unsat"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "no step derives the empty clause"
+why = "the step deriving the empty clause removed; every other step still checks"
+
+[[fault]]
+id = "sat_input_deleted"
+file = "sat_input_deleted.json"
+spec_id = "B.sat_unsat"
+refused_by = ["kernel", "recheck", "z3"]
+reason_z3 = "REFUTED"
+reason_recheck = "step "
+why = "input clause 6 (the first the proof uses) deleted: the CNF is weakened to a satisfiable one and the hints point at shifted clauses"
+
+[[fault]]
+id = "sat_literal_zero"
+file = "sat_literal_zero.json"
+spec_id = "B.sat_unsat"
+refused_by = ["schema", "recheck"]
+reason_schema = "literal 0"
+reason_recheck = "form: literal 0"
+why = "a 0 inside the first clause: in DIMACS it ends the clause; Rup.ofInt would read it as not-x0"
+
+[[fault]]
+id = "sat_step_literal_zero"
+file = "sat_step_literal_zero.json"
+spec_id = "B.sat_unsat"
+refused_by = ["schema", "recheck"]
+reason_schema = "literal 0"
+reason_recheck = "form: literal 0"
+why = "an extra step 32 whose clause is [0], inserted before the empty clause; a valid RUP step under Rup.ofInt, so only the form check refuses it"
+
+[[fault]]
+id = "sat_id_reused"
+file = "sat_id_reused.json"
+spec_id = "B.sat_unsat"
+refused_by = ["schema", "recheck"]
+reason_schema = "ids strictly increase"
+reason_recheck = "step ids strictly increase"
+why = "an extra step reuses id 38 (the empty clause's) for input clause 1; ids must strictly increase"
+
+[[fault]]
+id = "sat_lrat_on_drop_iia"
+file = "sat_lrat_on_drop_iia.json"
+spec_id = "B.sat_unsat"
+refused_by = ["kernel", "recheck", "z3"]
+reason_z3 = "REFUTED"
+reason_recheck = "step "
+why = "the LRAT of arrow_2x3 attached to arrow_2x3_drop_iia, whose CNF is satisfiable"
+
+[[fault]]
+id = "arrow_hint_short"
+file = "arrow_hint_short.json"
+spec_id = "B.arrow_base"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "no conflict after its hints"
+why = "arrow_2x3 with the last hint of its last step dropped"
+
+[[fault]]
+id = "arrow_iia_chain"
+file = "arrow_iia_chain.json"
+spec_id = "B.arrow_base"
+refused_by = ["schema", "recheck"]
+reason_schema = "iia_mode must be one of"
+reason_recheck = "no pinned DIMACS file"
+why = "the chain IIA encoding was removed from every shipped file (decision 1)"
+
+[[fault]]
+id = "arrow_two_alternatives"
+file = "arrow_two_alternatives.json"
+spec_id = "B.arrow_base"
+refused_by = ["schema", "recheck", "z3"]
+reason_schema = "outside 1..4"
+reason_z3 = "REFUSED"
+reason_recheck = "no pinned DIMACS file"
+why = "the 2x3 proof attached to 2 voters and 2 alternatives, whose CNF has 4 variables (Arrow needs 3 alternatives; that claim is false and no instance file is pinned for it)"
+
+[[fault]]
+id = "arrow_voters_swapped"
+file = "arrow_voters_swapped.json"
+spec_id = "B.arrow_base"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "step "
+why = "the 2x3 proof attached to the 3x3 instance: its hints name the wrong clauses"

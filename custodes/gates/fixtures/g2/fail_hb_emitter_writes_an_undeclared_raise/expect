@@ -1,0 +1,2 @@
+fail
+heartbeats-undeclared: python/examples/det.json: the emitted source sets maxHeartbeats 300000; the sidecar det.meta.toml declares no max_heartbeats

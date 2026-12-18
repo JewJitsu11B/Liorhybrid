@@ -1,0 +1,3 @@
+[case]
+check = "flags"
+steps = [{ id = "g3", argv = ["g3_replay.py", "--fresh-closure"] }]

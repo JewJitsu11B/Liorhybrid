@@ -1,0 +1,1 @@
+{"schema":"custodes.cert/1","spec_id":"B.sat_unsat","field":"B","data":{"nvars":3,"cnf":[[1,2],[-1,2],[-2,3],[-2,-3]],"lrat":[[5,[2],[1,2]],[6,[],[5,3,4]]]},"sha256":"48d17c558b0c3612b3bfb2b841d907e6ee60d60ccab372def8253e900a820f61"}

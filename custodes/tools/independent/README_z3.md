@@ -12,6 +12,7 @@ rationals. It decides the CLAIM itself, never re-checks a witness, and shares no
 | `Q.posdef` | Mathlib `PosDef`: `A` symmetric and `x^T A x > 0` for all `x != 0` | `Or(not symmetric, exists x != 0: x^T A x <= 0)`, QF_NRA (nlsat, complete) | no (`L`, `dv` ignored) |
 | `QI.posdef` | `A` Hermitian and `z* A z > 0` for all `z != 0` | as above with `z = u + i v`, `Re(conj(z_i) A_ij z_j)` expanded algebraically over `(u, v)` | no |
 | Farkas (Marginal.lean) | `not exists q >= 0: margMat q = p` | `exists q >= 0: M q = p`, QF_LRA | no (`y` never looked up) |
+| `Q.mod_conditional`, `Q.mod_contrast` (F4) | the stated verdict (accept / reject / abstain) is the one the data force, for one stratum against `tau` or for the contrast of two strata | two QF_LRA queries over nonnegative real responses, admissible (agreeing with the data, nonexpansive along every finite distance): one at or below `tau` (`g1 x <= g2 x + tau` for the contrast), one at or above; accept = first unsat, reject = second unsat, abstain = both sat; metric and consistency checked exactly first | no (`L`, `U` never read; a bound corruption is the kernel's and `check_kan_bounds.py`'s to catch) |
 
 Posdef has a second exact procedure in the same run: Sylvester's criterion (every leading principal
 minor of the symmetric matrix, or of the 2n x 2n real form `[[R, -I], [I, R]]` of the Hermitian one,

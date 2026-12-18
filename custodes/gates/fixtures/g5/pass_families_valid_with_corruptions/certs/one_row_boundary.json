@@ -1,0 +1,27 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.lp_iis",
+ "field": "Q",
+ "data": {
+  "A": [
+   [
+    "1"
+   ]
+  ],
+  "b": [
+   "-1"
+  ],
+  "rows": [
+   0
+  ],
+  "farkas": [
+   "1"
+  ],
+  "points": [
+   [
+    "0"
+   ]
+  ]
+ },
+ "sha256": "6f5043dd02a7b5264f911e658fec84bc9d6c27badec2afb554af345dd502ef30"
+}

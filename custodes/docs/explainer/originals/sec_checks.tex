@@ -1,0 +1,21 @@
+\sect{Checks for this revision}\phantomsection\label{sec:checks}
+Rev.~12 is published with release v0.1.5 of the software. Every check below ran on the release checkout (15 December 2026, one workstation, at most 12 threads per step and 24 for the advanced self-test). Results from release v0.1.4 are listed because v0.1.5 is built on it. No Lean proof and no mathematics changed in v0.1.5.
+
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+\textbf{Check} & \textbf{What it covers} & \textbf{Result}\\\midrule
+\multicolumn{3}{@{}l}{\textit{Release v0.1.4 (gate names G1--G9 in that release)}}\\
+Advanced self-test & The paper's claims recomputed; gates on the three Lean projects; planted faults in data, code, paper and gates & pass, 4968\,s\\
+\multicolumn{3}{@{}l}{\textit{Release v0.1.5 (gates renumbered G0--G8; this paper)}}\\
+Gates G0--G8 & G0 ran first and tested the other gates on 104 planted cases, all handled as expected; G3, the independent kernel replay, took 2667\,s & pass\\
+Python tests & Runner, GUI and gate code after the renumbering & 342 passed, 1 skipped\\
+Type checks & mypy and Pyright, strict, over 91 files & 0 errors\\
+Rust build and Clippy & The \code{custodiet} command, 14 files & 0 findings\\
+Independent systems & Z3, SageMath, Arb, Cadabra2 and CrossHair & pass\\
+Beartype & The test suite run with runtime type checks & 342 passed\\
+Mutation testing & 1440 mutants of the certificate tooling and the tool-scope gate: 1422 killed, 18 argued equivalent, a planted weak test caught & pass\\
+Advanced self-test & Certifies this paper (next section); the gates on the host repository's Lean project now run alongside the others & pass, 3114\,s\\
+\bottomrule
+\end{tabularx}
+
+\textbf{Corrections made during these checks} (recorded, not hidden). G8 refused three runs, each for a stated reason, and each was corrected and rerun: the Beartype run checked one file it had not declared, because a new test imports it, so the declaration was extended; three tool certificates were stale because files changed while the battery ran, so those tools were rerun; and the first mutation run checked 18 of 1440 mutants, because a test that needs the full checkout was staged into mutation testing's partial copy, so that test was moved to a suite that is not staged. One test that measured the self-test's lane overlap by timing was rewritten to prove the overlap by a handshake. The hosted continuous-integration run of the full battery does not yet complete on a GitHub runner (its environment setup step is stopped); the results above are from the workstation.

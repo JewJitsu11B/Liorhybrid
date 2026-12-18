@@ -1,0 +1,26 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.vote_copeland",
+ "field": "Q",
+ "data": {
+  "n": 3,
+  "ballots": [
+   [
+    0,
+    1,
+    2
+   ],
+   [
+    1,
+    0,
+    2
+   ]
+  ],
+  "winners": [
+   0,
+   1,
+   2
+  ]
+ },
+ "sha256": "c95aa5d9cabb67430f208e59cadadb07b3711c8f9be375b4e7c1fd76a074d4a3"
+}

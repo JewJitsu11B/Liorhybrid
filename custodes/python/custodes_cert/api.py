@@ -6,8 +6,8 @@ One function per verb; each returns one JSON object
 
 and the command line `python -m custodes_cert.api <verb> ... [--json]` (also `custodiet api <verb>`) prints that
 object. Built on what exists: the registry (registry/*.toml), the spec table (specs.py), the envelope schema
-(schema.py), the kernel runner (run.py), the independent re-checks (the Rust `custodiet cert recheck`,
-python/check_lp.py, python/check_games.py) and the corpus sidecars (python/corpus/*/*.meta.toml).
+(schema.py), the kernel runner (run.py), the independent re-checks (the Rust `custodiet cert recheck`, and
+each family's python/check_*.py, PY_RECHECKS) and the corpus sidecars (python/corpus/*/*.meta.toml).
 
 Settled facts this module keeps (plan section 1):
   * The gates stay the authority. No verdict here is a release verdict; `provenance.authority` says so.
@@ -39,7 +39,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import SCHEMA, emit, run, schema, specs
+from . import SCHEMA, emit, heartbeats, run, schema, specs, specs_marginal, specs_moderation, specs_sat, specs_voting
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -173,8 +173,23 @@ def corpus_entries() -> list[dict[str, Any]]:
     return out
 
 
+FAMILIES = ("F0", "F1", "F1-coop", "F1-marg", "F2", "F3", "F3b", "F4")
+
+
 def family(spec_id: str) -> str:
-    """F1 linear programming, F2 finite games, F0 the linear-algebra and monoid certificates."""
+    """F1 linear programming (minimal infeasibility included), F2 finite games, F3 collective decision, F3b the
+    Boolean certificates (field B), F4 moderation, F1-coop coalitions and F1-marg marginal problems (both built on
+    F1, each with its own re-check), F0 the linear-algebra and monoid certificates."""
+    if spec_id.startswith("B."):
+        return "F3b"
+    if spec_id.startswith("Q.coop_"):
+        return "F1-coop"
+    if spec_id.startswith("Q.marg_"):
+        return "F1-marg"
+    if spec_id.startswith("Q.mod_"):
+        return "F4"
+    if spec_id.startswith("Q.vote_"):
+        return "F3"
     if spec_id.startswith("Q.lp_"):
         return "F1"
     if spec_id.startswith("Q.game_"):
@@ -361,21 +376,70 @@ def _keys(spec_id: str) -> tuple[set[str], set[str]]:
     return req, allowed
 
 
-def _leaves(v: object, path: str) -> Iterator[tuple[str, object]]:
+FIELDS = ("Q", "QI", "Fin", "B")
+
+# Word values (v0.1.8.1 families). A leaf is a word only where its spec says so: (spec id prefix) -> (shape path)
+# -> (the words allowed, True when only words are allowed there). A shape path is the data key, then the keys of
+# any objects under it joined by ".", list indices dropped ("strata.d" is every entry of every strata[i].d).
+WORDS: dict[str, dict[str, tuple[frozenset[str], bool]]] = {
+    "Q.vote_": {"rule": (frozenset(specs_voting.RULES), True)},
+    "Q.marg_": {"verdict": (frozenset(specs_marginal.VERDICTS), True)},
+    "Q.mod_": {"verdict": (frozenset(specs_moderation.VERDICTS), True),
+               # "inf" is infinity, allowed in the distances and the upper bounds only (specs_moderation)
+               **{k: (frozenset({"inf"}), False) for k in ("stratum.d", "strata.d", "U", "U1", "U2")}},
+    "B.arrow_base": {"iia_mode": (frozenset(specs_sat.IIA_MODES), True)},
+}
+
+
+def _words(spec_id: str) -> dict[str, tuple[frozenset[str], bool]]:
+    out: dict[str, tuple[frozenset[str], bool]] = {}
+    for prefix, rules in WORDS.items():
+        if spec_id.startswith(prefix):
+            out.update(rules)
+    return out
+
+
+def _walk(v: object, path: str, shape: str, objs: set[str]) -> Iterator[tuple[str, str, object]]:
+    """(JSON path, shape path, leaf) for every leaf of `v`. Lists are walked; an object is walked only where the
+    spec's bundled examples hold an object (its shape path is in `objs`), elsewhere it is a leaf (and an error)."""
     if schema.is_list(v):
         for i, x in enumerate(v):
-            yield from _leaves(x, f"{path}[{i}]")
+            yield from _walk(x, f"{path}[{i}]", shape, objs)
+    elif schema.is_obj(v) and shape in objs:
+        for k, x in v.items():
+            yield from _walk(x, f"{path}.{k}", f"{shape}.{k}", objs)
     else:
-        yield path, v
+        yield path, shape, v
+
+
+def _obj_shapes(spec_id: str) -> set[str]:
+    """Shape paths at which the spec's bundled examples hold objects (Q.mod_conditional's `stratum`, the entries
+    of Q.mod_contrast's `strata`)."""
+    out: set[str] = set()
+
+    def visit(v: object, shape: str) -> None:
+        if schema.is_list(v):
+            for x in v:
+                visit(x, shape)
+        elif schema.is_obj(v):
+            out.add(shape)
+            for k, x in v.items():
+                visit(x, f"{shape}.{k}")
+    for ex in _examples().get(spec_id, []):
+        for k, v in ex["data"].items():
+            visit(v, str(k))
+    return out
 
 
 def _leaf_kinds(spec_id: str) -> dict[str, set[str]]:
-    """Per data key, the JSON leaf types its bundled examples use ("str" for rationals, "int" for indices)."""
+    """Per shape path (the data key, or key.subkey inside objects), the JSON leaf types its bundled examples use
+    ("str" for rationals and words, "int" for indices)."""
     out: dict[str, set[str]] = {}
+    objs = _obj_shapes(spec_id)
     for ex in _examples().get(spec_id, []):
         for k, v in ex["data"].items():
-            for _p, leaf in _leaves(v, ""):
-                out.setdefault(k, set()).add(type(leaf).__name__)
+            for _p, shape, leaf in _walk(v, "", str(k), objs):
+                out.setdefault(shape, set()).add(type(leaf).__name__)
     return out
 
 
@@ -416,7 +480,7 @@ def locate(cert: object) -> list[ErrorItem]:
         if spec is None:
             errs.append(_err(f"unknown spec_id {cert['spec_id']!r} (see `specs`)", "$.spec_id"))
     if "field" in cert:
-        if cert["field"] not in ("Q", "QI", "Fin"):
+        if cert["field"] not in FIELDS:
             errs.append(_err(f"unknown field {cert['field']!r}", "$.field"))
         elif spec is not None and cert["field"] != spec.field:
             errs.append(_err(f"field {cert['field']!r} does not match spec {spec.spec_id} (field {spec.field!r})",
@@ -432,12 +496,22 @@ def locate(cert: object) -> list[ErrorItem]:
             errs.append(_err(f"unknown key {k!r} for {spec.spec_id}", f"$.data.{k}"))
         kinds = _leaf_kinds(spec.spec_id)
         never_empty = _never_empty(spec.spec_id)
+        objs = _obj_shapes(spec.spec_id)
+        words = _words(spec.spec_id)
         for k, v in data.items():
-            want = kinds.get(str(k), set())
             if schema.is_list(v) and not v and k in never_empty:
                 errs.append(_err(f"{k} is empty; no {spec.spec_id} certificate has an empty {k}", f"$.data.{k}"))
-            for p, leaf in _leaves(v, f"$.data.{k}"):
-                if isinstance(leaf, bool) or leaf is None:
+            for p, shape, leaf in _walk(v, f"$.data.{k}", str(k), objs):
+                want = kinds.get(shape, set())
+                allowed_words, only_words = words.get(shape, (frozenset(), False))
+                if shape in objs and not schema.is_obj(leaf):
+                    errs.append(_err(f"a value where an object was expected ({shape} holds objects)", p))
+                elif isinstance(leaf, str) and leaf in allowed_words:
+                    pass
+                elif only_words:
+                    errs.append(_err(f"{json.dumps(leaf)} is not one of {', '.join(sorted(allowed_words))} "
+                                     f"(the words {shape} may hold)", p))
+                elif isinstance(leaf, bool) or leaf is None:
                     errs.append(_err(f"{json.dumps(leaf)} is not a {'rational string' if 'str' in want else 'number'}",
                                      p))
                 elif isinstance(leaf, float):
@@ -445,7 +519,7 @@ def locate(cert: object) -> list[ErrorItem]:
                                      + _rational_hint(repr(leaf)), p))
                 elif isinstance(leaf, str):
                     if want and "str" not in want:
-                        errs.append(_err(f"{leaf!r} is a string; {k} holds integers", p))
+                        errs.append(_err(f"{leaf!r} is a string; {shape} holds integers", p))
                     else:
                         try:
                             schema.dec_q(leaf)
@@ -454,7 +528,7 @@ def locate(cert: object) -> list[ErrorItem]:
                                              p))
                 elif isinstance(leaf, int):
                     if want and "int" not in want:
-                        errs.append(_err(f"{leaf} is a JSON number; {k} holds rational strings, write \"{leaf}\"", p))
+                        errs.append(_err(f"{leaf} is a JSON number; {shape} holds rational strings, write \"{leaf}\"", p))
                 elif schema.is_obj(leaf):
                     errs.append(_err("an object where a value was expected", p))
     if all(k in cert for k in ENVELOPE) and not errs:
@@ -506,7 +580,11 @@ def custodiet_exe() -> str | None:
     return None
 
 
-PY_RECHECKS = {"F1": "check_lp.py", "F2": "check_games.py"}
+PY_RECHECKS = {"F1": "check_lp.py", "F2": "check_games.py", "F3": "check_voting.py", "F1-coop": "check_core.py",
+               "F1-marg": "check_marginal.py", "F4": "check_moderation.py", "F3b": "check_sat.py"}
+# Arguments a re-check script needs before the certificate (check_marginal.py re-checks given certificates only
+# under --certs; without it, it runs its whole own suite and ignores the file).
+PY_RECHECK_ARGS: dict[str, tuple[str, ...]] = {"F1-marg": ("--certs",)}
 
 
 def _rust_recheck(exe: str, path: Path) -> tuple[str, str]:
@@ -529,10 +607,10 @@ def _rust_recheck(exe: str, path: Path) -> tuple[str, str]:
     return v, msg
 
 
-def _py_recheck(script: Path, path: Path) -> tuple[str, list[str], str]:
-    """(PASS | FAIL | ERROR, failing check names, summary line) from an F1/F2 independent re-check script."""
+def _py_recheck(script: Path, path: Path, pre: tuple[str, ...] = ()) -> tuple[str, list[str], str]:
+    """(PASS | FAIL | ERROR, failing check names, summary line) from a family's independent re-check script."""
     try:
-        r = subprocess.run([sys.executable, str(script), str(path)], capture_output=True, text=True, timeout=900,
+        r = subprocess.run([sys.executable, str(script), *pre, str(path)], capture_output=True, text=True, timeout=900,
                            cwd=script.parent, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as ex:
         return "ERROR", [], f"cannot run {script.name}: {ex}"
@@ -546,8 +624,9 @@ def _py_recheck(script: Path, path: Path) -> tuple[str, list[str], str]:
 
 
 def recheck(cert: object) -> Response:
-    """Validate, then an independent re-check: the Rust exact re-check where it covers the spec, else the F1/F2
-    sympy re-checks (python/check_lp.py, python/check_games.py). Trust `recheck` at most, never `kernel`."""
+    """Validate, then an independent re-check: the Rust exact re-check where it covers the spec, else the family's
+    own script (PY_RECHECKS: check_lp.py, check_games.py, check_voting.py, check_core.py, check_marginal.py,
+    check_moderation.py, check_sat.py). Trust `recheck` at most, never `kernel`."""
     t0 = time.monotonic()
     ok, errs = _validate(cert)
     c = cert if schema.is_obj(cert) else {}
@@ -569,13 +648,14 @@ def recheck(cert: object) -> Response:
                 data["message"] = msg
                 return _respond("recheck", "PASS" if v == "PASS" else "REJECT", "recheck", data,
                                 [] if v == "PASS" else [_err(msg)], t0, {"rechecks_tried": tried})
-        script_name = PY_RECHECKS.get(family(spec_id))
+        fam = family(spec_id)
+        script_name = PY_RECHECKS.get(fam)
         script = root() / "python" / script_name if script_name else None
         if script is not None and script.is_file():
-            v, fails, summary = _py_recheck(script, p)
+            v, fails, summary = _py_recheck(script, p, PY_RECHECK_ARGS.get(fam, ()))
             tried.append(f"{script.name}: {v}")
             if v in ("PASS", "FAIL"):
-                data["rechecker"] = f"python/{script.name} (sympy, shares no code with custodes_cert)"
+                data["rechecker"] = f"python/{script.name} (independent re-check, shares no code with custodes_cert)"
                 data["message"] = summary
                 return _respond("recheck", "PASS" if v == "PASS" else "REJECT", "recheck", data,
                                 [_err(f) for f in fails], t0, {"rechecks_tried": tried})
@@ -587,18 +667,22 @@ def recheck(cert: object) -> Response:
 
 # ------------------------------------------------------------------ check (kernel), with REUSED
 
-def reuse_inputs(cert: dict[str, Any]) -> dict[str, str]:
+def reuse_inputs(cert: dict[str, Any], max_heartbeats: int | None = None) -> dict[str, str]:
     """Everything a kernel verdict depends on: the certificate's recomputed seal, the exact Lean source the runner
-    would compile, the toolchain, the Lake manifest, and the Custodes library sources (tree hash of lean/ minus
-    .lake). A change to any of them changes the reuse key."""
+    would compile (with the heartbeat limit its sidecar declares, decision 4), the toolchain, the Lake manifest,
+    and the Custodes library sources (tree hash of lean/ minus .lake). A change to any of them changes the reuse
+    key. A declared limit is also an input of its own; with none declared the inputs are as before."""
     from . import treehash
     band = run.auto_band(cert)
-    src, _res = emit.emit(cert, band, "auto")
+    src, _res = emit.emit(cert, band, "auto", max_heartbeats)
     lean = run.LEAN_DIR
-    return {"cert_sha256": schema.digest(cert), "lean_sha256": hashlib.sha256(src.encode()).hexdigest(),
-            "toolchain": (lean / "lean-toolchain").read_text().strip(),
-            "manifest_sha256": hashlib.sha256((lean / "lake-manifest.json").read_bytes()).hexdigest(),
-            "library_tree": treehash.tree_hash(lean, exclude=(".lake",))}
+    out = {"cert_sha256": schema.digest(cert), "lean_sha256": hashlib.sha256(src.encode()).hexdigest(),
+           "toolchain": (lean / "lean-toolchain").read_text().strip(),
+           "manifest_sha256": hashlib.sha256((lean / "lake-manifest.json").read_bytes()).hexdigest(),
+           "library_tree": treehash.tree_hash(lean, exclude=(".lake",))}
+    if max_heartbeats is not None:
+        out["max_heartbeats"] = str(max_heartbeats)
+    return out
 
 
 def reuse_key(inputs: dict[str, str]) -> str:
@@ -634,10 +718,13 @@ def find_reusable(inputs: dict[str, str], store: Path) -> dict[str, Any] | None:
     return out
 
 
-def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | None = None) -> Response:
+def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | None = None,
+          cert_path: Path | None = None) -> Response:
     """Validate, then the Lean kernel (custodes_cert.run.run_cert). No sandbox yet. With `reuse`, a stored PASS
     whose reuse key equals the key of the current inputs is returned as REUSED, never as PASS. Release runs do
-    not call this (plan section 7, option (a)): the gates replay everything."""
+    not call this (plan section 7, option (a)): the gates replay everything. When the certificate's file is
+    known (`cert_path`), the heartbeat limit its sidecar declares (heartbeats.declared, decision 4) is passed to
+    the emitter and the kernel run; a refused declaration is an ERROR before Lean runs."""
     t0 = time.monotonic()
     ok, errs = _validate(cert)
     c = cert if schema.is_obj(cert) else {}
@@ -645,8 +732,15 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
     if not ok:
         data["stage"] = "validate"
         return _respond("check", "REJECT", "validated", data, errs, t0)
+    try:
+        max_hb = heartbeats.declared(cert_path) if cert_path is not None else None
+    except heartbeats.HeartbeatError as ex:
+        data["stage"] = "heartbeats"
+        return _respond("check", "ERROR", "validated", data, [_err(str(ex))], t0)
+    if max_hb is not None:
+        data["max_heartbeats"] = max_hb
     st = store or store_dir()
-    inputs = reuse_inputs(c)
+    inputs = reuse_inputs(c, max_hb)
     key = reuse_key(inputs)
     if reuse:
         rec = find_reusable(inputs, st)
@@ -655,7 +749,7 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
             return _respond("check", "REUSED", "kernel", data, [], t0,
                             {"reuse_key": key, "reused_run": rec.get("run_id"), "reused_at": rec.get("at"),
                              "reuse_inputs": inputs})
-    v = run.run_cert(c, timeout=timeout)
+    v = run.run_cert(c, timeout=timeout, max_heartbeats=max_hb)
     data.update({k: v[k] for k in ("result", "axioms", "lean_sha256", "lean_file", "band_rows", "engine") if k in v})
     run_id = uuid.uuid4().hex
     prov = {"run_id": run_id, "reuse_inputs": inputs, "would_reuse_key": key}
@@ -694,7 +788,7 @@ def dispatch(argv: list[str]) -> Response:
     s = sub.add_parser("search")
     s.add_argument("query")
     s.add_argument("--kind", choices=["registry", "corpus", "spec"])
-    s.add_argument("--family", choices=["F0", "F1", "F2"])
+    s.add_argument("--family", choices=list(FAMILIES))
     g = sub.add_parser("get")
     g.add_argument("key")
     g.add_argument("--live", action="store_true", help="resolve the tag again in the built library (G4 resolver)")
@@ -729,7 +823,7 @@ def dispatch(argv: list[str]) -> Response:
         return validate(cert)
     if verb == "recheck":
         return recheck(cert)
-    return check(cert, timeout=a.timeout, reuse=a.reuse)
+    return check(cert, timeout=a.timeout, reuse=a.reuse, cert_path=Path(a.file))
 
 
 def main(argv: list[str] | None = None) -> int:

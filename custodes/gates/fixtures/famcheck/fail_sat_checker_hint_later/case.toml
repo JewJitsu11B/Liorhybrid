@@ -1,0 +1,13 @@
+[famcheck]
+real = "Custodes.Social.Rup.check"
+checker = "FamSab.sabLaterHint"
+lean = "checker.lean"
+
+[[cert]]
+file = "certs/sat_hint_later_circular.json"
+expect = "refuse"
+patch = [["(2, [], [1])", "(2, [], [3]), (3, [], [2])"]]
+
+[[cert]]
+file = "certs/poc_3var.json"
+expect = "accept"

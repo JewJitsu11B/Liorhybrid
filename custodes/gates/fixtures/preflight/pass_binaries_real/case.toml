@@ -1,0 +1,3 @@
+[case]
+check = "binaries"
+real = true

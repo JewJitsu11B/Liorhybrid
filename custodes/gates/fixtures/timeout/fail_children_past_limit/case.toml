@@ -1,0 +1,7 @@
+[case]
+mode = "run"
+limit_s = 2
+sleep_s = 120
+children = true
+orphan = true
+bound_s = 20

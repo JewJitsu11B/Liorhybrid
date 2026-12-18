@@ -1,0 +1,113 @@
+# Planted faults for the coalition certificates (python/gen_coop_corpus.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's
+# message (schema: the SchemaError text; recheck: a FAIL line of python/check_core.py; the kernel
+# verdict is REJECT). tools/coop_faults.py runs every layer.
+
+[[fault]]
+id = "coop_cover_twice"
+file = "coop_cover_twice.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every player's coalitions weigh 1"
+why = "weights cover players 0 and 1 with total 3/2: not balanced"
+
+[[fault]]
+id = "coop_negative_weight"
+file = "coop_negative_weight.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "lambda weights >= 0"
+why = "a weight of -1 on {0}; coverage is 1 for every player and the gap is 2 > 1, so only the sign is wrong (the Rust arm is shape-only and accepts it: a weight's sign is a value, left to the kernel)"
+
+[[fault]]
+id = "coop_tie_no_gap"
+file = "coop_tie_no_gap.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "strict gap"
+why = "glove game, weights 1 on {0,1} and {2}: balanced, but sum lam v = 1 = v(N) exactly; the tie is refused (and the glove core is in fact nonempty)"
+
+[[fault]]
+id = "coop_tie_true_claim"
+file = "coop_tie_true_claim.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "strict gap"
+why = "majority game (whose core IS empty), weight 1 on the grand coalition: balanced, sum lam v = 1 = v(N); a true claim with a tie witness, so only the strict-gap check can refuse it"
+
+[[fault]]
+id = "coop_alloc_over"
+file = "coop_alloc_over.json"
+spec_id = "Q.coop_core_member"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "efficiency"
+why = "the Shapley value with 1/2 (one unit of the denominator) added to player 0: sums to v(N) + 1/2"
+
+[[fault]]
+id = "coop_alloc_blocked"
+file = "coop_alloc_blocked.json"
+spec_id = "Q.coop_core_member"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "no coalition blocks x"
+why = "glove game, x = (0, 1, 0): efficient, but coalition {0, 2} (mask 5) gets 0 < 1, short by one unit"
+
+[[fault]]
+id = "coop_member_of_empty_core"
+file = "coop_member_of_empty_core.json"
+spec_id = "Q.coop_core_member"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the core is nonempty"
+why = "majority game, equal split: every pair gets 2/3 < 1; the claim is false, decided without the witness"
+
+[[fault]]
+id = "coop_v_empty_nonzero"
+file = "coop_v_empty_nonzero.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "v(empty coalition) = 0"
+why = "v(empty) = 1: not a TU game; refused by the kernel's v(empty) = 0 check, not by the decoder, so a corrupted value reaches the kernel"
+
+[[fault]]
+id = "coop_mask_out_of_range"
+file = "coop_mask_out_of_range.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["schema", "recheck"]
+reason_recheck = "lambda masks are integers in [1, 2^n)"
+reason_schema = "lambda[3] mask must be an integer in [1, 8)"
+why = "mask 8 names no coalition of 3 players; lamOfList would silently ignore it, so the decoder must refuse"
+
+[[fault]]
+id = "coop_mask_zero"
+file = "coop_mask_zero.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["schema", "recheck"]
+reason_recheck = "lambda masks are integers in [1, 2^n)"
+reason_schema = "lambda[0] mask must be an integer in [1, 8)"
+why = "mask 0 is the empty coalition, which no player is in: a weight there is meaningless"
+
+[[fault]]
+id = "coop_mask_repeated"
+file = "coop_mask_repeated.json"
+spec_id = "Q.coop_core_empty"
+refused_by = ["schema", "recheck"]
+reason_recheck = "lambda masks are distinct"
+reason_schema = "lambda: mask 3 appears twice"
+why = "mask 3 twice; lamOfList reads the first entry only, so the second would be silently shadowed"
+
+[[fault]]
+id = "coop_v_short"
+file = "coop_v_short.json"
+spec_id = "Q.coop_core_member"
+refused_by = ["schema", "recheck"]
+reason_recheck = "v has 2^n = 8 entries"
+reason_schema = "v must list 2^n = 8 values"
+why = "v has 7 entries for 3 players"
+
+[[fault]]
+id = "coop_n_too_large"
+file = "coop_n_too_large.json"
+spec_id = "Q.coop_core_member"
+refused_by = ["schema", "recheck"]
+reason_recheck = "n is an integer in [1, 8]"
+reason_schema = "n must be an integer in [1, 9)"
+why = "nine players: above the limit of eight"

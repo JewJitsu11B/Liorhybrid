@@ -1,0 +1,8 @@
+# provenance for glove_two_left_two_right.json (not part of the hashed certificate)
+spec_id = "Q.coop_core_member"
+source = "constructed (the balanced glove market)"
+citation_status = "constructed"
+assumptions = "transferable utility; players 0, 1 hold left gloves, 2, 3 right gloves"
+claim = "the allocation found by the producer is in the core of the 2 + 2 glove game"
+scope = "degenerate case: the core is a segment; the witness is one of infinitely many core points"
+expected = "ACCEPT"

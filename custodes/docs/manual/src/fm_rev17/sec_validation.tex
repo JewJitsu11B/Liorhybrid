@@ -1,4 +1,4 @@
-\sect{Domain validation against known answers (planned, rev.\ 17 draft)}\phantomsection\label{sec:validation}
+\sect{Domain validation against known answers (planned)}\phantomsection\label{sec:validation}
 Every gate so far asks whether a certificate is \emph{internally} correct: the checker accepts it, the kernel accepts the proof, the planted faults are refused. None asks whether a whole domain gets the answers the rest of mathematics already knows. The domain validation program adds that question. Each domain is run against cases whose answer is known in advance from a source that shares nothing with the producer, and any deviation from the expected answer is a failure. This page is step one of the program (17 December 2026): a map of everything that can be tested and where a known answer could come from. It chooses no tests; those are chosen domain by domain. Source of this page: \code{docs/plans/TESTABILITY\_MAP.md}.
 
 \textbf{Five kinds of known answer.}
@@ -36,3 +36,5 @@ Planned families & F3, F3b, coalitions, minimal infeasibility, F5, entropy bound
 \textbf{What cannot be tested against outside data.} Sign and basis conventions pinned to the project's own code are testable only for internal consistency and against an oracle once its convention is pinned. Cited results (the exceptional algebras, for example) enter as declared data and are checked against the citation, not recomputed. Physical interpretation and prose are out of scope.
 
 \textbf{Next.} Domain by domain, choose which kinds, which sources, the pass rule, and where the cases live. The intended form is the G0 pattern: a corpus with an expected answer per case, held in a signed lock so that an expected answer cannot be edited to match a wrong result, and a sabotage of each domain's checker that the corpus must catch.
+\pathrecap{\pathfn{M}{How results will be tested against independently known answers, domain by domain; a plan, not yet results.}{sec:checks}\textsuperscript{,}\pathfn{P}{How results will be compared with answers known from independent sources; planned, not yet run.}{}\textsuperscript{,}\pathfn{G}{How each domain will be tested against known answers: brute force, published values, and independent programs such as Gambit.}{}\textsuperscript{,}\pathfn{R}{External validation against independently known answers, by kind of evidence; planned.}{sec:checks}}
+

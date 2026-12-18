@@ -1,7 +1,8 @@
 # Key custody (v0.1.8, mechanism 3; decisions 1 and 2)
 
 Custodiet signs what it produces with `ssh-keygen -Y` (OpenSSH 8.2 or later): tool certificates, run reports, run
-receipts, audit receipts and challenge locks. A signature is a detached `<file>.sig` beside the file, made over the
+receipts, audit receipts, declaration certificates (G3 under `--release`), lemma certificates (the Cert Library of
+Alexandria) and challenge locks. A signature is a detached `<file>.sig` beside the file, made over the
 file's exact bytes under a namespace that names what the file is. Verification is offline and needs only the public
 keys committed in the repository. Code: `python/custodes_cert/sign.py`.
 
@@ -9,13 +10,48 @@ keys committed in the repository. Code: `python/custodes_cert/sign.py`.
 
 | Key | Held by | Signs (namespaces) | Where the private key lives |
 |---|---|---|---|
-| Battery key | the machine that runs batteries | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` | `~/.config/custodes/keys/battery`, or the path in `$CUSTODES_SIGNING_KEY` |
-| Release key | the author, alone | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1` of release runs (the runner signs a whole run with one key) | wherever the author keeps it; never on a machine that runs producers |
+| Battery key | the machine that runs batteries | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1`, `custodes.declcert/1`, `custodes.lemmacert/1` | `~/.config/custodes/keys/battery`, or the path in `$CUSTODES_SIGNING_KEY` |
+| Release key | the author, alone | `custodes.toolcert/1`, `custodes.runreport/1`, `custodes.receipt/1`, `custodes.declcert/1` of release runs (the runner signs a whole run with one key, and G3 under `--release` signs the declaration certificates of the imported cone with it) | wherever the author keeps it; never on a machine that runs producers |
 | Challenge owner key | the statement owner | `custodes.challenge-lock/1` | wherever the owner keeps it; never readable by a producer |
 
 The runner signs with one key per run: `$CUSTODES_SIGNING_KEY` if set, else the battery key. For a release run the
-author sets `CUSTODES_SIGNING_KEY` to the release key. Not yet enforced (open item for v0.1.8): that a release
-run's receipt is signed by a release principal rather than the battery key.
+author sets `CUSTODES_SIGNING_KEY` to the release key. Since v0.1.8.1 (A4) the runner checks this itself: a release
+receipt must verify as the principal `release@author` of `keys/allowed_signers`, or it is neither written nor
+accepted (`runner.release_receipt_problem`). Because `keys/allowed_signers` lives in the checkout, the
+`release@author` line is in turn trusted only if its key matches the fingerprint pinned outside every checkout (next
+section). The test `tests/test_allowed_signers.py` checks that the release key is allowed every namespace a release
+run signs.
+
+## The release fingerprint pin
+
+Decision of 18 December 2026 ("Option a"). Anyone who can edit a checkout can edit `keys/allowed_signers`: without a
+pin, an attacker key put on the `release@author` line would sign a release receipt that verifies, with the right
+principal. The pin closes this.
+
+- **Where it lives:** `~/.config/custodes/release.fpr`, on every machine that makes or accepts release runs, outside
+  every checkout. `$CUSTODES_RELEASE_FPR` overrides the path; it exists for the test suite only, which never reads
+  the real pin.
+- **What it holds:** one line, the SHA256 fingerprint of the release public key as `ssh-keygen -lf` prints it. Either
+  the whole line (`256 SHA256:... release@author (ED25519)`) or its `SHA256:...` field alone is accepted.
+- **Who makes it:** the author, by hand. No tool and no run creates or changes it; `tools/keys_howto.sh` prints the
+  command:
+
+      ssh-keygen -lf <release key>.pub | cut -d' ' -f2 > ~/.config/custodes/release.fpr
+      chmod 644 ~/.config/custodes/release.fpr
+
+- **What is checked** (`python/custodes_cert/release_pin.py`; the runner's early check before a release run, the
+  write-time check of a release receipt, `--accept-receipt`, and the preflight's `release pin` check of a release
+  run all call the same function). Each refusal names its reason:
+
+  | Reason | When |
+  |---|---|
+  | `release key fingerprint pin missing` | no pin file: a release run is refused before any step runs (exit 2) |
+  | `release fingerprint pin malformed` | not exactly one non-blank line holding exactly one `SHA256:` fingerprint |
+  | `release fingerprint pin writable by others` | the pin file or its folder is group- or world-writable |
+  | `release fingerprint pin inside the checkout` | the pin path lies inside the checkout it guards |
+  | `release key differs from the pinned fingerprint` | the key on the one `release@author` line has another fingerprint |
+
+  The preflight reports the same reasons with its `preflight: ` prefix. Non-release runs never read the pin.
 
 Rules that the code enforces:
 - A private key is refused when it lies inside the checkout (`sign.signing_key`, and `python -m custodes_cert.sign
@@ -49,6 +85,12 @@ batteries; otherwise it carries a passphrase held by `ssh-agent`. The release ke
 
 ## Rotation
 
+Rotating the release key means changing `keys/allowed_signers` and the pin together: the new `release@author` line
+and the new `~/.config/custodes/release.fpr` (on every machine that makes or accepts release runs) name the same key.
+Until both are changed, every release run and every release receipt is refused with `release key differs from the
+pinned fingerprint`, which is the fail-closed state. Release receipts signed by the old key are no longer accepted
+once the pin names the new one. The battery and owner keys have no pin.
+
 1. Make the new key.
 2. Add its line to `keys/allowed_signers` (same principal name with a suffix, for example `battery-2027@<host>`).
 3. Run one battery with the new key and confirm `custodiet verify <report dir>` holds.
@@ -60,7 +102,8 @@ authenticated as a fresh one, so old audit receipts are recomputed cold after a 
 ## Loss or compromise
 
 Revoke at once (step 4 above, without waiting for a replacement). Until a new key is listed, a signed checkout cannot
-run, which is the fail-closed state. A compromised release key also means every release since the compromise is
+run, which is the fail-closed state. For the release key, also delete `~/.config/custodes/release.fpr` (no release is
+then possible anywhere) and make a new pin only with the new key. A compromised release key also means every release since the compromise is
 re-examined: its receipts are re-verified against a battery re-run on a clean machine.
 
 ## Verification

@@ -1,0 +1,9 @@
+# provenance for dose_contrast_reject.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed; moderator notion after R. M. Baron and D. A. Kenny, The moderator-mediator variable distinction in social psychological research, J. Pers. Soc. Psychol. 51(6) (1986) 1173-1182"
+citation_status = "unvalidated"
+assumptions = "response 1-Lipschitz in the dose (d(u, v) = |u - v|); the two strata are independent extension problems"
+claim = "the response with the moderator does not exceed the one without it by more than 5 for any admissible pair (4 < 0 + 5)"
+scope = "bounds effect differences under the stated data only; not a causal claim about the moderator; the joint band is the product of the two bands, sharp only under their independence"
+expected = "ACCEPT"
+expected_verdict = "reject"

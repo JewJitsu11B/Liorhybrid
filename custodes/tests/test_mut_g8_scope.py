@@ -201,7 +201,7 @@ def test_z3_families(tmp_path: Path) -> None:
     c = generic(root, "z3", ["gates/a.py"], declared={"paths": ["gates/a.py"], "families": fams},
                 actual_extra={"families": fams})
     assert rows(g8_scope.check(c, root)) == [
-        ("out_of_scope", "inverse", "Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, posdef, unique_solve",
+        ("out_of_scope", "inverse", "Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, sat, unique_solve, voting",
          "families:inverse")]
 
 
@@ -338,7 +338,7 @@ def test_helpers(tmp_path: Path) -> None:
     assert g8_scope.find_root(root / "gates") == root
     assert g8_scope.MUTMUT_ALLOWED == ("python/custodes_cert/**", "gates/**")
     assert g8_scope.RANDOMIZED == ("python/check_*.py",)
-    assert g8_scope.Z3_FAMILIES == {"unique_solve", "posdef", "farkas", "lp", "games"}
+    assert g8_scope.Z3_FAMILIES == {"unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting", "sat"}
     assert g8_scope.V("r", "i", "m").line("st") == "[st] r i: m"
 
 

@@ -1,0 +1,9 @@
+# provenance for one_player_positive.json (not part of the hashed certificate)
+spec_id = "Q.coop_core_member"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "the one-player game with v({0}) = 5/2 has the core point x = (5/2)"
+scope = "boundary case: one player"
+expected = "ACCEPT"
+expected_value = "['5/2']"

@@ -1,7 +1,9 @@
 """Build a LaTeX paper's PDF and its Markdown edition, figures included.
 
-    python tools/tex2md.py --paper fm          build and convert one paper declared in tools/doc_stats.toml
-    python tools/tex2md.py --paper fm --md-only    convert only (still compiles in a scratch copy, for the aux file)
+    python tools/tex2md.py --paper fm17        build and convert one paper declared in tools/tex2md.toml
+    python tools/tex2md.py --paper fm17 --md-only    convert only (still compiles in a scratch copy, for the aux file)
+
+tools/doc_stats.py calls it with --config tools/doc_stats.toml for a draft whose stats passages it rewrote.
 
 The PDF is compiled in a scratch copy of the source folder, so no build output lands in the repository.
 The Markdown edition is produced by pandoc from a preprocessed copy of the source:
@@ -55,12 +57,23 @@ def need(tool: str) -> str:
 
 
 def pandoc_path() -> str:
+    """CUSTODES_PANDOC, else pandoc on PATH, else the pandoc of the project's Sage env (tools/sage/install.sh:
+    $CUSTODIET_HOME/sage-env, pinned by tools/sage/sage-linux-64.lock). The Sage env is the one pandoc
+    tools/setup_env.sh provides; a battery's PATH has no other (v0.1.8.1 battery: docstats failed on it)."""
     env = os.environ.get("CUSTODES_PANDOC")
     if env:
         if not Path(env).exists():
             raise SetupError(f"CUSTODES_PANDOC={env} does not exist")
         return env
-    return need("pandoc")
+    p = shutil.which("pandoc")
+    if p is not None:
+        return p
+    home = Path(os.environ.get("CUSTODIET_HOME") or Path.home() / ".local" / "share" / "custodiet")
+    sage = home / "sage-env" / "bin" / "pandoc"
+    if sage.is_file() and os.access(sage, os.X_OK):
+        return str(sage)
+    raise SetupError(f"pandoc is not installed: not on PATH and not at {sage}; run bash tools/sage/install.sh "
+                     "(or set CUSTODES_PANDOC)")
 
 
 # ---------------------------------------------------------------------------------------------- parsing helpers
@@ -327,6 +340,14 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
     # page references -> section links (resolved after pandoc, by heading order)
     body = re.sub(r"\\phantomsection\\addcontentsline\{toc\}\{part\}\{([^}]*)\}", r"\\section*{\1}", body)
     body = re.sub(r"\{\\LARGE\\bfseries [^}]*\}\\par\\vspace\{2pt\}", "", body)
+    # errata editions (tools/errata.py): a corrected passage keeps its text, marked with a link to its
+    # appendix entry; its location label stays a label, so the appendix's page reference links back
+    body, _ = replace_macro(body, "errloc", 1, lambda a: f"\\phantomsection\\label{{errloc:{a[0]}}}")
+    body = body.replace("\\protect\\erratum", "\\erratum")
+    body, nerr = replace_macro(body, "erratum", 2,
+                               lambda a: f"\\textbf{{\\hyperlink{{erratum-{a[0]}}}{{[errata: {a[0]}]}}}} {a[1]}")
+    if nerr:
+        notes.append(f"{nerr} errata passage(s)")
     body, _ = replace_macro(body, "sect", 1, lambda a: f"\\subsection*{{{a[0]}}}")
     body, nex = replace_macro(body, "exhibit", 2, lambda a: f"\\section*{{Exhibit {a[0]}: {a[1]}}}")
     body, _ = replace_macro(body, "sub", 1, lambda a: f"\\subsection*{{{a[0]}}}")
@@ -445,8 +466,8 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--paper", required=True, help="id of a [[paper]] in tools/doc_stats.toml")
-    ap.add_argument("--config", type=Path, default=ROOT / "tools" / "doc_stats.toml")
+    ap.add_argument("--paper", required=True, help="id of a [[paper]] in the config (default tools/tex2md.toml)")
+    ap.add_argument("--config", type=Path, default=ROOT / "tools" / "tex2md.toml")
     ap.add_argument("--md-only", action="store_true", help="leave the committed PDF alone; write only the Markdown")
     a = ap.parse_args(argv)
     papers: list[dict[str, Any]] = toml_loads(a.config.read_text(encoding="utf-8")).get("paper", [])

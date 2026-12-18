@@ -13,8 +13,8 @@ build-backend = "maturin"
 
 [project]
 name = "custodiet-scientiam"
-dynamic = ["version"]
-description = "Custodiet Scientiam: a proof-carrying verification stack. Certificate validation, Lean-kernel checking and fail-closed release gates for machine-checked mathematics."
+version = "0.1.8.1"   # static: Cargo needs three-part semver (rust/Cargo.toml stays 0.1.8); .github/workflows/pypi.yml reads this line
+description = "Custodiet Scientiam: a verification control plane for machine-checked science. Adversarial release assurance, policy enforcement, multi-route verification and bounded inference."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"

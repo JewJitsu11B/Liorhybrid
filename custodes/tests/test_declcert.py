@@ -146,6 +146,12 @@ def run_g3(tmp: Path, monkeypatch: pytest.MonkeyPatch, extra: str, seen: list[Pa
         orig(label, export, digests, roots, rep)
 
     monkeypatch.setattr(g3, "cross_check", spy)
+    # The case is a copy of a G3 fixture outside gates/fixtures with test hooks added, which the G3 preflight
+    # rightly refuses in a real target. G3 skips the preflight for fixture targets; this copy is one, so skip it
+    # here too. The preflight has its own tests (tests/test_preflight.py).
+    def no_preflight(target: Path, argv: list[str], release: bool, fresh: bool, rep: Report) -> None:
+        return None
+    monkeypatch.setattr(g3, "run_preflight", no_preflight)
     monkeypatch.setattr(sys, "argv", ["g3_replay.py", "--target", str(case / "target.toml")])
     reports: list[Report] = []
     orig_finish = Report.finish

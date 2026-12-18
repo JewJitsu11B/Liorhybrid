@@ -1,0 +1,3 @@
+pass
+coop_tie_no_gap.json: Custodes.Games.checkBalanced refuses it, as expected
+majority_three_empty.json: Custodes.Games.checkBalanced accepts it, as expected

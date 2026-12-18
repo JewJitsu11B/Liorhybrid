@@ -1,0 +1,9 @@
+# provenance for sixty_forty_either_accept.json (not part of the hashed certificate)
+spec_id = "Q.marg_verdict"
+source = "constructed; bounds on events as linear programs after T. Hailperin, Best possible inequalities for the probability of a logical function of events, Amer. Math. Monthly 72(4) (1965) 343-359"
+citation_status = "unvalidated"
+assumptions = "two binary events; tables P(A) and P(B); target P(A or B)"
+claim = "every joint law has P(A or B) >= 3/5 > 1/2: accept"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only"
+expected = "ACCEPT"
+expected_verdict = "accept"

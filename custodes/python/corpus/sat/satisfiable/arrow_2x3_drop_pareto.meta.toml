@@ -1,0 +1,11 @@
+# provenance for arrow_2x3_drop_pareto.json (not part of the hashed certificate)
+spec_id = "B.sat_unsat"
+source = "constructed from the 2x3 Arrow encoding (tools/sat/arrow_cnf.py, untrusted) with the pareto group dropped"
+citation_status = "constructed"
+assumptions = "2 voters, 3 alternatives, IIA over every pair of profiles, no pareto clauses"
+claim = "the CNF is unsatisfiable (FALSE: it is satisfiable, so every proof must be refused)"
+scope = "the CNF as written (DIMACS reading) has no satisfying assignment; nothing about what it encodes"
+expected = "REJECT"
+dropped = "pareto"
+satisfying_assignment = []
+assignment_source = "Z3 (z3-solver, the custodes pin), true variables listed; evaluated by python/check_sat.py"

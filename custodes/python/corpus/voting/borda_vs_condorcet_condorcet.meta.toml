@@ -1,0 +1,9 @@
+# provenance for borda_vs_condorcet_condorcet.json (not part of the hashed certificate)
+spec_id = "Q.vote_condorcet_winner"
+source = "J.-C. de Borda, Memoire sur les elections au scrutin, Histoire de l'Academie royale des sciences, 1781; textbook form: D. G. Saari, Basic Geometry of Voting, Springer, 1995"
+citation_status = "inherited"
+assumptions = "three voters A > B > C and two voters B > C > A (given with counts)"
+claim = "A is the Condorcet winner (beats B and C 3 to 2); the companion fixture borda_vs_condorcet_borda shows B is the Borda winner"
+scope = "this profile only; nothing about other profiles or about the rule in general"
+expected = "ACCEPT"
+expected_value = "0"

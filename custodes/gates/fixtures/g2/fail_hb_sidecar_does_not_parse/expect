@@ -1,0 +1,2 @@
+fail
+heartbeats-bad-sidecar: python/examples/det.json: sidecar det.meta.toml does not parse (Invalid value (at line 1, column 18))

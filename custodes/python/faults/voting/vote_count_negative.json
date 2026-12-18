@@ -1,0 +1,26 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.vote_condorcet_winner",
+ "field": "Q",
+ "data": {
+  "n": 3,
+  "ballots": [
+   [
+    0,
+    1,
+    2
+   ],
+   [
+    1,
+    2,
+    0
+   ]
+  ],
+  "counts": [
+   -1,
+   2
+  ],
+  "x": 1
+ },
+ "sha256": "61ca80169f060493f0d0b00c804d08393bfc7a912f2debde1c552b7997963765"
+}
