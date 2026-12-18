@@ -163,8 +163,7 @@ def test_reservation_falls_back_to_the_g3_budget(monkeypatch: pytest.MonkeyPatch
 # ------------------------------------------------------------------------------------------------- self-test
 
 def test_selftest_plan_line_when_cold() -> None:
-    sys.path.insert(0, str(REPO / "tools"))
-    import selftest_advanced as st
+    from tools import selftest_advanced as st
     assert st.g3_ledger_plan(REPO, "custodes", True) == "runs (--g3-cold)"
     assert st.g3_replay_ledger_env() == g3_replay.LEDGER_ENV == "CUSTODES_G3_LEDGER"
 

@@ -87,7 +87,7 @@ def test_field_b_in_schema() -> None:
         emit.emit(q)
 
 
-@pytest.mark.parametrize("data,msg", [
+@pytest.mark.parametrize("data,msg", [  # pyright: ignore[reportUnknownArgumentType]  # mixed literal rows
     ({"nvars": 2, "cnf": [[1, 0]], "lrat": [[2, [], [1]]]}, "literal 0"),
     ({"nvars": 2, "cnf": [[3]], "lrat": [[2, [], [1]]]}, "variable 3 outside 1..2"),
     ({"nvars": 2, "cnf": [[1], [-1]], "lrat": [[2, [], [1]]]}, "above 2"),
@@ -106,7 +106,7 @@ def test_sat_decoder_refuses_form(data: dict[str, object], msg: str) -> None:
         specs_sat.BSatUnsat().decode(data)
 
 
-@pytest.mark.parametrize("data,msg", [
+@pytest.mark.parametrize("data,msg", [  # pyright: ignore[reportUnknownArgumentType]  # mixed literal rows
     ({"voters": 4, "alts": 3, "iia_mode": "all", "lrat": [[1, [], []]]}, "voters must be"),
     ({"voters": 2, "alts": 3, "iia_mode": "chain", "lrat": [[1, [], []]]}, "iia_mode"),
     ({"voters": 2, "alts": 3, "iia_mode": "all", "lrat": [[1, [109], []]]}, "variable 109 outside 1..108"),
@@ -128,7 +128,7 @@ def test_values_are_left_to_the_kernel() -> None:
 
 def test_emitted_statements() -> None:
     poc = load(CORPUS / "poc_3var.json")
-    src, res = emit.emit(poc)
+    src, _res = emit.emit(poc)
     assert "theorem result : Custodes.Social.Rup.UnsatZ f :=" in src
     assert "def f : List (List Int) := [[(.ofNat 1), (.ofNat 2)], [(.negSucc 0), (.ofNat 2)]" in src
     assert "maxHeartbeats" not in src   # step hb: no limit option unless the sidecar declares one

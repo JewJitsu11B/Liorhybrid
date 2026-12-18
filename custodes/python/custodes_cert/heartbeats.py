@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 DEFAULT = 200000                       # Lean's own default maxHeartbeats
 SIDECAR_SUFFIX = ".meta.toml"
@@ -122,10 +122,10 @@ def receipt_record(root: Path) -> dict[str, Any] | None:
         top = ceiling(pol_path)
     except (OSError, ValueError) as e:
         return {"default": DEFAULT, "error": f"{R_BAD_POLICY}: {e}"}
-    em = pol.get("emitted")
-    globs = em.get("cert_globs") if isinstance(em, dict) else None
+    em: object = pol.get("emitted")
+    globs: object = cast("dict[str, object]", em).get("cert_globs") if isinstance(em, dict) else None
     limits: dict[str, Any] = {}
-    for g in globs if isinstance(globs, list) else []:
+    for g in cast("list[object]", globs) if isinstance(globs, list) else []:
         for p in sorted(root.glob(str(g))):
             if not p.is_file():
                 continue

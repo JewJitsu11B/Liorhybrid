@@ -1381,7 +1381,7 @@ def release_receipt_problem(path: Path, root: Path) -> str | None:
         rec: object = receipt.load(path)
     except (OSError, ValueError) as e:
         return f"{R_RELEASE_SIGNER}: receipt unreadable: {e}"
-    named = rec.get("signer") if isinstance(rec, dict) else None
+    named = cast("dict[str, object]", rec).get("signer") if isinstance(rec, dict) else None
     if named != v.principal:
         return f"{R_RELEASE_SIGNER}: the receipt names signer {named!r}, its signature is by {v.principal}"
     return None
@@ -1399,7 +1399,8 @@ def accept_receipt(report_dir: Path, root: Path) -> list[str]:
         rec: object = receipt.load(rp)
     except (OSError, ValueError):
         return probs or ["receipt unreadable"]
-    if isinstance(rec, dict) and rec.get("release") is not False:   # a release, or a receipt that does not say
+    # a release, or a receipt that does not say
+    if isinstance(rec, dict) and cast("dict[str, object]", rec).get("release") is not False:
         rel = release_receipt_problem(rp, root)
         if rel is not None:
             probs.append(rel)

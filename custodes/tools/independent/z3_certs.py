@@ -1763,7 +1763,7 @@ def decide_sat(data: object, ctx: Z3Context) -> tuple[bool, str]:
             raise Refused("malformed_sat: nvars")
         nvars, clauses, what = nv, _sat_clauses(obj.get("cnf"), nv), "the CNF"
     else:
-        key = (obj.get("voters"), obj.get("alts"), obj.get("iia_mode"))
+        key = cast("tuple[int, int, str]", (obj.get("voters"), obj.get("alts"), obj.get("iia_mode")))
         if key not in SAT_PINNED:
             raise Refused(f"out_of_scope: no pinned DIMACS file for the Arrow instance {key}")
         name, pin = SAT_PINNED[key]

@@ -29,6 +29,7 @@ import argparse
 import itertools
 import sys
 from collections import defaultdict
+from typing import Any
 
 
 def build(voters: int, alts: int, iia: str, drop: set[str]) -> tuple[int, list[list[int]], dict[str, int]]:
@@ -78,7 +79,7 @@ def build(voters: int, alts: int, iia: str, drop: set[str]) -> tuple[int, list[l
                 add("iia", [-lit(r1, x, y), lit(r2, x, y)])
                 add("iia", [lit(r1, x, y), -lit(r2, x, y)])
     for i in range(voters):
-        c = []
+        c: list[int] = []
         for r, prof in enumerate(profiles):
             for x, y in itertools.permutations(range(alts), 2):
                 if above(prof[i], x, y):
@@ -95,11 +96,13 @@ def dimacs(nvars: int, clauses: list[list[int]], header: list[str]) -> str:
 
 
 def z3_decide(nvars: int, clauses: list[list[int]]) -> str:
-    import z3  # already installed in the custodes venv; used only as a sanity check
+    import importlib
+    # already installed in the custodes venv; used only as a sanity check. Untyped: the one Any boundary.
+    z3: Any = importlib.import_module("z3")
 
     z3.set_param("parallel.enable", False)
     s = z3.Solver()
-    b = [None] + [z3.Bool(f"v{i}") for i in range(1, nvars + 1)]
+    b: list[Any] = [None] + [z3.Bool(f"v{i}") for i in range(1, nvars + 1)]
     for c in clauses:
         s.add(z3.Or([b[l] if l > 0 else z3.Not(b[-l]) for l in c]))
     return str(s.check())

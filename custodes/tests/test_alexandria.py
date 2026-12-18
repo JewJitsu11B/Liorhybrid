@@ -134,7 +134,8 @@ def test_recheck_uses_the_rust_exact_recheck_where_it_covers_the_spec() -> None:
 # ------------------------------------------------------------------ check and REUSED
 
 def _fake_kernel(calls: list[str]) -> Any:
-    def fake(cert: object, timeout: int = 3600, band_rows: int | None = -1, engine: str = "auto") -> dict[str, Any]:
+    def fake(cert: object, timeout: int = 3600, band_rows: int | None = -1, engine: str = "auto",
+             max_heartbeats: int | None = None) -> dict[str, Any]:   # run.run_cert's signature (decision 4)
         calls.append("kernel")
         return {"verdict": "ACCEPT", "result": "CustodesRun.Cx.result", "axioms": ["propext"], "lean_sha256": "0"}
     return fake

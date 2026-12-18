@@ -33,7 +33,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 HERE = Path(__file__).resolve().parent
 CORPUS = HERE / "corpus" / "sat"
@@ -85,9 +85,10 @@ def read_dimacs(text: str) -> tuple[int, list[list[int]]]:
 
 def form(nvars: int, cnf: list[Any], lrat: list[Any], nclauses: int | None) -> str | None:
     """None if the certificate is well formed, else the reason."""
-    for k, c in enumerate(cnf):
-        if not isinstance(c, list):
+    for k, c0 in enumerate(cnf):
+        if not isinstance(c0, list):
             return f"form: clause {k + 1} is not a list"
+        c: list[Any] = c0  # pyright: ignore[reportUnknownVariableType]
         for x in c:
             if not is_int(x):
                 return f"form: clause {k + 1} has a non-integer literal"
@@ -98,19 +99,21 @@ def form(nvars: int, cnf: list[Any], lrat: list[Any], nclauses: int | None) -> s
     if not lrat or len(lrat) > MAX_STEPS:
         return "form: the proof has no steps (or too many)"
     last = nclauses if nclauses is not None else 0
-    for k, s in enumerate(lrat):
-        if not (isinstance(s, list) and len(s) == 3 and is_int(s[0]) and isinstance(s[1], list)
-                and isinstance(s[2], list)):
+    for k, s0 in enumerate(lrat):
+        s: list[Any] = s0 if isinstance(s0, list) else []  # pyright: ignore[reportUnknownVariableType]
+        if not (len(s) == 3 and is_int(s[0]) and isinstance(s[1], list) and isinstance(s[2], list)):
             return f"form: step {k} is not [id, [literals], [hints]]"
         if s[0] <= last:
             return f"form: step ids strictly increase above the input clauses (step {k} has id {s[0]} after {last})"
         last = s[0]
-        for x in s[1]:
+        lits: list[Any] = s[1]  # pyright: ignore[reportUnknownVariableType]
+        hints: list[Any] = s[2]  # pyright: ignore[reportUnknownVariableType]
+        for x in lits:
             if not is_int(x) or x == 0:
                 return f"form: literal 0 (or a non-integer) in step {s[0]}"
             if abs(x) > nvars:
                 return f"form: variable {abs(x)} of step {s[0]} outside 1..{nvars}"
-        for h in s[2]:
+        for h in hints:
             if not is_int(h) or h <= 0:
                 return f"form: hint {h!r} of step {s[0]} is not a positive id (RAT hints are not accepted)"
             if h >= s[0]:
@@ -165,24 +168,27 @@ def satisfies(true_vars: set[int], cnf: list[list[int]]) -> bool:
 
 def verdict(cert: dict[str, Any]) -> tuple[str | None, list[list[int]] | None]:
     """(None or the reason for refusing, the CNF read)."""
-    spec, data = cert.get("spec_id"), cert.get("data")
-    if cert.get("schema") != "custodes.cert/1" or cert.get("field") != "B" or not isinstance(data, dict):
+    spec, data0 = cert.get("spec_id"), cert.get("data")
+    if cert.get("schema") != "custodes.cert/1" or cert.get("field") != "B" or not isinstance(data0, dict):
         return "envelope: not a custodes.cert/1 certificate of field B", None
+    data = cast("dict[str, Any]", data0)
     core = {k: cert[k] for k in ("schema", "spec_id", "field", "data")}
     canon = json.dumps(core, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     if hashlib.sha256(canon.encode()).hexdigest() != cert.get("sha256"):
         return "envelope: sha256 does not match the content", None
-    lrat = data.get("lrat")
-    if not isinstance(lrat, list):
+    lrat0: object = data.get("lrat")
+    if not isinstance(lrat0, list):
         return "form: lrat is not a list", None
+    lrat: list[Any] = lrat0  # pyright: ignore[reportUnknownVariableType]
     if spec == "B.sat_unsat":
-        nvars, cnf = data.get("nvars"), data.get("cnf")
-        if not (isinstance(nvars, int) and is_int(nvars)) or not isinstance(cnf, list):
+        nvars, cnf0 = data.get("nvars"), data.get("cnf")
+        if not (isinstance(nvars, int) and is_int(nvars)) or not isinstance(cnf0, list):
             return "form: nvars and cnf", None
+        cnf = cast("list[list[int]]", cnf0)
         why = form(nvars, cnf, lrat, len(cnf))
         return (why or rup(cnf, lrat)), cnf
     if spec == "B.arrow_base":
-        key = (data.get("voters"), data.get("alts"), data.get("iia_mode"))
+        key = cast("tuple[int, int, str]", (data.get("voters"), data.get("alts"), data.get("iia_mode")))
         if key not in PINNED:
             return f"no pinned DIMACS file for the instance {key}", None
         name, pin = PINNED[key]

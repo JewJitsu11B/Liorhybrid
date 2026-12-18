@@ -36,7 +36,7 @@ from gates.g8_scope import Z3_FAMILIES  # noqa: E402
 sys.path.insert(0, str(CUSTODES / "python"))
 sys.path.insert(0, str(CUSTODES / "tools" / "independent"))
 from custodes_cert import specs, specs_sat  # noqa: E402
-from z3_certs import FAMILY_OF  # noqa: E402
+from z3_certs import FAMILY_OF  # type: ignore[import-not-found]  # noqa: E402  # on sys.path above
 
 SHIPPED = GATES / "g8_family_scope.toml"
 PINS = CUSTODES / "tools" / "sat" / "pins.toml"

@@ -29,7 +29,7 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
@@ -161,11 +161,12 @@ def load_cert_globs(path: Path = HEARTBEAT_POLICY) -> list[str]:
         pol = toml_loads(path.read_text())
     except (OSError, TOMLDecodeError) as e:
         raise GateError(f"heartbeat policy {path}: {e}") from e
-    em = pol.get("emitted")
-    globs = em.get("cert_globs") if isinstance(em, dict) else None
-    if not (isinstance(globs, list) and globs and all(isinstance(g, str) and g for g in globs)):
+    em: object = pol.get("emitted")
+    globs: object = cast("dict[str, object]", em).get("cert_globs") if isinstance(em, dict) else None
+    items = cast("list[object]", globs) if isinstance(globs, list) else []
+    if not (items and all(isinstance(g, str) and g for g in items)):
         raise GateError(f"heartbeat policy {path}: [emitted] cert_globs must be a non-empty list of globs")
-    return [str(g) for g in globs]
+    return [str(g) for g in items]
 
 
 EmitFn = Callable[[object, Optional[int], str, Optional[int]], Tuple[str, str]]

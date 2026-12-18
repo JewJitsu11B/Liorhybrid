@@ -25,7 +25,7 @@ import json
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -55,7 +55,7 @@ def toml_val(v: object) -> str:
     if isinstance(v, int):
         return str(v)
     if isinstance(v, list):
-        return "[" + ", ".join(toml_val(x) for x in v) + "]"
+        return "[" + ", ".join(toml_val(x) for x in cast("list[object]", v)) + "]"
     return json.dumps(str(v), ensure_ascii=False)
 
 
@@ -88,7 +88,7 @@ def pigeonhole(p: int, h: int) -> tuple[int, list[list[int]]]:
 
 
 def z3_model(nvars: int, clauses: list[list[int]]) -> list[int]:
-    import z3  # type: ignore[import-untyped]
+    z3: Any = importlib.import_module("z3")   # untyped third-party module: the one Any boundary
 
     z3.set_param("parallel.enable", False)
     s = z3.Solver()
@@ -120,9 +120,10 @@ def build(solve: bool) -> Files:
         out[d / f"{name}.meta.toml"] = sidecar(name, {"spec_id": spec_id, **meta})
 
     # poc_3var: the proof of concept of Rup.lean (cnf3, lrat3), in DIMACS literals
+    poc_steps: list[tuple[int, list[int], list[int]]] = [(5, [2], [1, 2]), (6, [], [5, 3, 4])]
     put(CORPUS, "poc_3var", "B.sat_unsat",
         specs.produce("B.sat_unsat", 3, [[1, 2], [-1, 2], [-2, 3], [-2, -3]],
-                      [(5, [2], [1, 2]), (6, [], [5, 3, 4])])["data"],
+                      poc_steps)["data"],
         {"source": "constructed (the proof of concept of lean/Custodes/Social/Rup.lean, cnf3 and lrat3)",
          "citation_status": "constructed", "assumptions": "none",
          "claim": "(x1 or x2), (not x1 or x2), (not x2 or x3), (not x2 or not x3) has no satisfying assignment",

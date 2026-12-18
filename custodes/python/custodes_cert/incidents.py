@@ -36,7 +36,7 @@ import re
 import statistics
 import sys
 from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -108,7 +108,7 @@ def problems(d: object) -> list[str]:
         out.append(f"phase {e['phase']!r} is not one of {', '.join(PHASES)}")
     if "what" in e and not (isinstance(e["what"], str) and e["what"].strip()):
         out.append("what is empty")
-    if "recurs" in e and not (isinstance(e["recurs"], list) and all(isinstance(x, str) for x in e["recurs"])):
+    if "recurs" in e and not (isinstance(e["recurs"], list) and all(isinstance(x, str) for x in cast("list[object]", e["recurs"]))):
         out.append("recurs must be a list of incident ids")
     t = e.get("time_lost_s")
     if t is not None and (isinstance(t, bool) or not isinstance(t, (int, float)) or t < 0):
@@ -140,7 +140,7 @@ def read(path: Path | None = None) -> tuple[list[JsonObj], list[str]]:
 
 
 @contextlib.contextmanager
-def _locked(log: Path) -> Iterator[None]:
+def _locked(log: Path) -> Generator[None, None, None]:
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log.with_name(log.name + ".lock"), "a", encoding="utf-8") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)

@@ -159,6 +159,10 @@ def refused_as_expected(got: dict[str, str | None]) -> bool:
                for c, w in EXPECTED.items())
 
 
+def _skip(*a: object, **k: object) -> None:
+    return None
+
+
 def test_planted_pins_refused_for_their_named_reason(tmp_path: Path) -> None:
     got = planted_cases(tmp_path)
     assert set(got) == set(EXPECTED)
@@ -294,7 +298,7 @@ def test_preflight_runs_the_pin_check_for_release_runs_only(tmp_path: Path, monk
     w = World(tmp_path)
     for name in ("check_toolchain", "check_binaries", "check_keys", "check_tree", "check_resources",
                  "check_timeouts", "check_flags"):
-        monkeypatch.setattr(pf, name, lambda *a, **k: None)
+        monkeypatch.setattr(pf, name, _skip)
     env = {PIN_ENV: str(w.pin), "PATH": os.environ.get("PATH", "")}
     names = [c.name for c in pf.general_checks(pf.RunPlan(root=w.root, release=False, env=env))]
     assert "release pin" not in names

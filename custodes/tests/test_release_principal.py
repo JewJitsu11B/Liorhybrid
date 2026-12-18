@@ -189,7 +189,9 @@ def test_write_time_check_refuses_when_the_early_check_is_fooled(tmp_path: Path,
     written, not even to .custodiet/, and report.json loses its signature."""
     k = keys(tmp_path)
     root = checkout(tmp_path, k)
-    monkeypatch.setattr(receipt, "principal_of", lambda key, root: runner.RELEASE_PRINCIPAL)
+    def fooled(key: object, root: object) -> str:
+        return runner.RELEASE_PRINCIPAL
+    monkeypatch.setattr(receipt, "principal_of", fooled)
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(k["battery"]))
     assert go(root, "--release") == 1
     doc = json.loads((root / "rep" / "report.json").read_text(encoding="utf-8"))

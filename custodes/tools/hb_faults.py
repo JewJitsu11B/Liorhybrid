@@ -203,7 +203,7 @@ def run_layer(mod: ModuleType = crun) -> dict[str, str]:
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(PY)}
         r = subprocess.run([sys.executable, "-m", "custodes_cert.run", str(cert)], capture_output=True, text=True,
                            env=env, cwd=ROOT, timeout=120)
-        out = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
+        out: dict[str, Any] = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
         ok("run CLI: a sidecar declaring 0 is refused (exit 2, heartbeats-above-ceiling), Lean never runs",
            r.returncode == 2 and str(out.get("reason", "")).startswith(heartbeats.R_ABOVE + ":"),
            f"rc={r.returncode} {r.stdout[:200]} {r.stderr[-200:]}")
@@ -465,7 +465,7 @@ def lean_layer() -> None:
                 sc.write_text(side)
             r = subprocess.run([sys.executable, "-m", "custodes_cert.run", str(cert)], capture_output=True, text=True,
                                env=env, cwd=ROOT, timeout=1800)
-            v = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
+            v: dict[str, Any] = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
             reason = str(v.get("reason", ""))
             good = v.get("verdict") == want and (rule is None or reason.startswith(rule + ":"))
             if v.get("lean_file") and side is not None and want == "ACCEPT":
