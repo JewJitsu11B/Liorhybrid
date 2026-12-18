@@ -17,3 +17,5 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: |
           python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" --check
+      - name: drafts record (docs/drafts/README.md)
+        run: python3 tools/drafts.py check
