@@ -1,0 +1,94 @@
+% Figure of rev. 18 and of the rev. 17 errata (17 December 2026): end-to-end flow of Custodiet Scientiam, from a claim or a data set to a release decision.
+% Gate names from custodes/gates/g0_meta.py ... g8_scope.py; release decision from lean/Custodes/Policy/Gate.lean
+% (program custodes-policy); receipts custodes.receipt/1 (v0.1.8, squash commit e97ee7c).
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  box/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,text width=#1},
+  box/.default=2.6cm,
+  untr/.style={box=#1,dashed},untr/.default=2.6cm,
+  tr/.style={box=#1,fill=black!8},tr/.default=2.6cm,
+  gate/.style={draw,fill=blue!6,rounded corners=1pt,align=left,inner sep=2.5pt,text width=5.1cm},
+  out/.style={box=#1,fill=green!10},out/.default=2.2cm,
+  bad/.style={box=#1,fill=red!8},bad/.default=2.2cm,
+  mid/.style={box=#1,fill=yellow!12},mid/.default=2.6cm,
+  lane/.style={font=\small\bfseries,anchor=west}]
+% ---------------- lanes ----------------
+\node[lane] at (-1.6,0.45) {1. Inputs};
+\node[lane] at (-1.6,-1.75) {2. Untrusted production};
+\node[lane] at (-1.6,-5.0) {3. Independent checking};
+\node[lane] at (-1.6,-7.75) {4. Release gates (fail closed)};
+\node[lane] at (-1.6,-14.6) {5. Signed record and release decision};
+\node[lane] at (-1.6,-18.55) {6. Outcome};
+% ---------------- 1. inputs ----------------
+\node[box=3.0cm] (paper) at (0.4,-0.6) {\textbf{a paper}\\claims tagged \code{\textbackslash lean\{name\}}};
+\node[box=3.0cm] (lproj) at (4.2,-0.6) {\textbf{a Lean project}\\toolchain, lakefile, sources};
+\node[box=3.0cm] (data) at (8.0,-0.6) {\textbf{data + a stated rule}\\observations, cost $d$, $\tau$};
+\node[box=3.0cm] (prob) at (11.8,-0.6) {\textbf{a problem}\\matrix, LP, game, causal graph};
+% ---------------- 2. production ----------------
+\node[untr=3.0cm] (lean) at (4.2,-2.6) {author's Lean proofs\\(checked later, not trusted now)};
+\node[untr=3.0cm] (search) at (8.0,-2.6) {witness search\\Python, Rust, python-flint};
+\node[untr=3.0cm] (dowo) at (11.8,-2.6) {external producers\\e.g. DoWOPRCalc (causal)};
+\node[font=\tiny,align=left,anchor=west] at (-1.6,-2.6) {bubblewrap: no network,\\checkout read-only,\\tree hashed before and after};
+\node[box=4.0cm,fill=yellow!12] (cert) at (9.9,-4.2) {\textbf{certificate} \code{custodes.cert/1}: claim + witness, exact rationals, sha256 seal; \code{.meta.toml} provenance sidecar};
+% ---------------- 3. checking ----------------
+\node[tr=2.9cm] (kern) at (0.6,-6.6) {Lean kernel: checker +\\soundness theorem\\(\code{check c = true} $\to$ claim)};
+\node[box=2.9cm] (repy) at (4.3,-6.6) {exact Python re-check\\shares no code with\\producer or checker};
+\node[box=2.9cm] (z3) at (8.0,-6.6) {Z3, SageMath, Arb,\\Cadabra2, CrossHair:\\other routes, same claim};
+\node[tr=2.9cm] (nan) at (11.7,-6.6) {\code{leanchecker} on the\\compiled \code{.olean} files;\\nanoda on the export};
+% ---------------- 4. gates ----------------
+\node[gate] (g0) at (2.2,-8.8) {\textbf{G0 meta-gate} runs first: every gate on planted pass/fail fixtures; must reject what it should};
+\node[gate,below=1.5mm of g0] (g1) {\textbf{G1 forbidden tokens}: no \code{sorry}, \code{admit}, \code{native\_decide}, \code{unsafe}};
+\node[gate,below=1.5mm of g1] (g2) {\textbf{G2 axiom audit}: only \code{propext}, \code{Classical.choice}, \code{Quot.sound}; every file built};
+\node[gate,below=1.5mm of g2] (g3) {\textbf{G3 independent replay}: two kernels by two routes; export compared with the \code{.olean} files; binaries pinned by hash; a verdict reused only from a signed receipt, shown REUSED};
+\node[gate,below=1.5mm of g3] (g4) {\textbf{G4 statement registry}: tag $\to$ one declaration $\to$ fingerprint; satisfiability witness; challenge statements locked and signed by their owner};
+\node[gate] (g5) at (8.9,-8.8) {\textbf{G5 certificates}: each kind accepted by the kernel checker; corruption suite refused};
+\node[gate,below=1.5mm of g5] (g6) {\textbf{G6 Python re-checks}: every script in an isolated copy, PASS = total, FAIL = 0};
+\node[gate,below=1.5mm of g6] (g7) {\textbf{G7 reproducibility pins}: toolchain, commits and package versions pinned, never a branch};
+\node[gate,below=1.5mm of g7] (g8) {\textbf{G8 tool scope}: signatures checked first; each tool examined exactly what it claims};
+\node[box=5.1cm,fill=orange!10,below=1.5mm of g8] (st) {\textbf{advanced self-test}: recompute every number in the paper; plant faults in data, code, paper and gates; each must be caught for its stated reason};
+% ---------------- 5. signed record and decision ----------------
+\node[mid=4.6cm] (rec) at (2.6,-15.9) {\textbf{signed run report and receipt}\\every step's verdict (PASS, FAIL, SKIP, WAIVED, REUSED); tree hash at start and end; binary pins; override-log head. Signed with \code{ssh-keygen -Y}; checked before any verdict is shown};
+\node[tr=4.6cm] (pol) at (8.3,-15.9) {\textbf{release decision}: the compiled Lean program \code{custodes-policy} reads the report. Kernel-checked theorems: fail closed; a waived or reused gate never counts as passed; a missing gate refuses};
+\node[out=2.6cm] (inf) at (12.6,-15.9) {\textbf{inference verdict}\\ACCEPT / REJECT / ABSTAIN\\with its reason};
+% ---------------- 6. outcome ----------------
+\node[out=2.6cm] (acc) at (2.2,-19.4) {\textbf{release}\\RELEASE, exit 0; receipt signed with the release key};
+\node[bad=2.6cm] (rej) at (5.3,-19.4) {\textbf{blocked}\\exit 1 (reject) or 2 (error)};
+\node[bad=2.6cm] (nrel) at (8.3,-19.4) {\textbf{not a release}\\exit 4 (waived) or 5 (reused)};
+\node[box=2.6cm] (hum) at (12.6,-19.4) {\textbf{a person} reads each\\fingerprinted statement once};
+% ---------------- arrows: production ----------------
+\draw[->] (lproj) -- (lean);
+\draw[->] (data) -- (search);
+\draw[->] (prob) -- (dowo);
+\draw[->] (prob.south west) -- (search.north east);
+\draw[->] (search.south) -- (search.south |- cert.north);
+\draw[->] (dowo.south) -- (dowo.south |- cert.north);
+% paper claims go straight to the statement registry
+\draw[->,densely dotted] (paper.west) -- (-1.9,-0.6) |- (g4.west);
+\node[font=\tiny,rotate=90,anchor=south] at (-1.9,-10.2) {cited statements, read by G4};
+% ---------------- arrows: to the checkers ----------------
+\draw[thick,orange!70!black] (cert.south) -- (cert.south |- 0,-5.65);
+\draw[thick,orange!70!black] (0.6,-5.65) -- (cert.south |- 0,-5.65);
+\foreach \n in {kern,repy,z3} \draw[->,thick,orange!70!black] (\n.north |- 0,-5.65) -- (\n.north);
+\node[anchor=south west,orange!60!black] at (2.0,-5.65) {each certificate, to every route};
+\draw[->] (lean.south) -- (lean.south |- 0,-5.25) -| (nan.north);
+\draw[->] (lean.south west) -- ++(-1.0,-0.5) -| ([xshift=6pt]kern.north);
+% ---------------- arrows: to the gates ----------------
+\draw[very thick,blue!50!black] (-0.6,-8.15) -- (13.3,-8.15);
+\foreach \n in {kern,repy,z3,nan} \draw[->,thick,blue!50!black] (\n.south) -- (\n.south |- 0,-8.15);
+\draw[->,thick,blue!50!black] (2.2,-8.15) -- (g0.north);
+\draw[->,thick,blue!50!black] (8.9,-8.15) -- (g5.north);
+% inference verdicts come from the checkers, not the gates
+\draw[->,thick] (13.3,-8.15) -- (13.95,-8.15) |- (inf.east);
+% ---------------- arrows: gates to the record, record to the decision ----------------
+\draw[very thick] (g4.south |- 0,-14.3) -- (st.south |- 0,-14.3);
+\draw[thick] (g4.south) -- (g4.south |- 0,-14.3);
+\draw[thick] (st.south) -- (st.south |- 0,-14.3);
+\draw[->,thick] (rec.north |- 0,-14.3) -- (rec.north);
+\node[font=\tiny,anchor=north] at (6.9,-14.32) {every step's verdict};
+\draw[->,thick] (rec.east) -- (pol.west);
+% ---------------- arrows: outcome ----------------
+\draw[thick] (pol.south) -- ++(0,-0.35) coordinate (pb);
+\draw[thick] (acc.north |- pb) -- (pb);
+\foreach \n in {acc,rej,nrel} \draw[->,thick] (\n.north |- pb) -- (\n.north);
+\draw[->,dashed] (g4.east) -- ++(0.25,0) |- (10.75,-14.12) |- (hum.west);
+\node[font=\tiny,anchor=south,rotate=90] at (10.75,-17.6) {fingerprints, for human reading};
+\end{tikzpicture}
