@@ -42,6 +42,7 @@ release is corrected under this procedure, which a CI check enforces. The proced
      `heading` sets the appendix heading in the document's own house style.
    - Layout changes needed by a correction (a float placement, the header) go in `[[layout]]`; they are not
      highlighted and the appendix says so.
+     A layout entry edits the main file unless it names another released file with `file = "..."`.
 2. **Regenerate.** `python tools/errata.py apply --paper <id>`. Never edit the generated sources.
 3. **Build.** `python tools/tex2md.py --paper <id>` rebuilds the PDF and the Markdown edition; refresh the
    top-folder copies (`tools/doc_stats.py --fix`, or its `mirror_text` for the copies alone).

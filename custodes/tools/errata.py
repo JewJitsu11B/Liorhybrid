@@ -159,7 +159,13 @@ def apply_errata(files: dict[str, bytes], m: dict[str, Any], manifest_dir: Path)
     t = out[main].decode("utf-8")
     seen: set[str] = set()
     for i, lay in enumerate(m.get("layout", [])):
-        t = once(t, lay["original"], lay["corrected"], f"layout {i + 1}")
+        f = lay.get("file", main)
+        if f == main:
+            t = once(t, lay["original"], lay["corrected"], f"layout {i + 1}")
+        elif f in out:
+            out[f] = once(out[f].decode("utf-8"), lay["original"], lay["corrected"], f"layout {i + 1} ({f})").encode()
+        else:
+            raise SetupError(f"layout {i + 1}: {f} is not a released file")
     for e in m.get("erratum", []):
         eid = e["id"]
         if eid in seen or not eid.isalnum():

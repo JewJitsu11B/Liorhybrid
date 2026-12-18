@@ -6,7 +6,7 @@ date = "17 December 2026"
 found_by = "found by an outside review of the rev.~18 draft"
 box_before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
 note = '''The same corrections are carried in rev.~18.'''
-appendix_intro = '''Errors found after the release of rev.~17, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the redrawn figure's placement, the running header, the revision status box (moved to follow the bottom line up front), and the section labels and page footer that carry the reading paths of D2.'''
+appendix_intro = '''Errors found after the release of rev.~17, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the redrawn figure's placement, the running header, the revision status box (moved to follow the bottom line up front), and the section labels, page footer and recap lines that carry the reading paths of D2.'''
 
 [[layout]]
 original = '''\begin{figure}[!t]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}'''
@@ -131,7 +131,7 @@ before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line
 text = '''{\small\erratum{D2}{\textbf{Reading paths.}} The manual reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: each letter jumps to that reader's next stop, so a specialist can skip what is background for them and still reach every page that matters to their field.}
 
 '''
-correction = '''Added lettered reading paths: the foot of every page links each path's next stop (M program manager, DARPA style; C applied category theorist; P physicist; G computational social science and game theory; R risk and decision science), page 1 names them in full, and a short note explains them. No text of the edition changed.'''
+correction = '''Added lettered reading paths: the foot of every page links each path's next stop (M program manager, DARPA style; C applied category theorist; P physicist; G computational social science and game theory; R risk and decision science), page 1 names them in full, and a short note explains them. Each stop ends with a recap line whose lettered footnotes summarize, for that reader and in plain words, what the section held, beside a link to the next stop; the footnote text is underlined and links here. No text of the edition changed.'''
 reason = '''a routing aid for specialist readers, added with the errata edition (carpe erratum); the same paths are in rev.~18.'''
 
 [[layout]]
@@ -244,3 +244,213 @@ corrected = '''\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3) and the Standa
 [[layout]]
 original = '''\sect{Planned families: what each will certify}'''
 corrected = '''\sect{Planned families: what each will certify}\label{stop:families}'''
+
+[[layout]]
+original = '''\begin{document}'''
+corrected = '''% ---- reading-path notes: a lettered footnote per path at each of its stops, linking the next stop
+\newcounter{pathfn}
+\newcommand{\pathfn}[3]{\stepcounter{pathfn}\begingroup\renewcommand{\thefootnote}{#1}\renewcommand{\theHfootnote}{pathfn.\arabic{pathfn}}%
+  \footnote{\scriptsize\pathname{#1}: \erratum{D2}{#2}\ \ifstrempty{#3}{\textit{End of path #1.}}{\textcolor{blue!60!black}{\hyperref[#3]{Next for #1: p.\,\getpagerefnumber{#3}}}}}%
+  \addtocounter{footnote}{-1}\endgroup}
+\newcommand{\pathname}[1]{\ifstrequal{#1}{M}{Program manager}{\ifstrequal{#1}{C}{Category theorist}{\ifstrequal{#1}{P}{Physicist}{\ifstrequal{#1}{G}{Game theorist}{Risk and decision}}}}}
+\newcommand{\pathrecap}[1]{\par\nopagebreak\hfill{\scriptsize\sffamily\color{blue!60!black}Recap for the reading path}#1\par}
+\begin{document}'''
+
+[[layout]]
+original = '''tention) is a map of where not to build.'''
+corrected = '''tention) is a map of where not to build.
+\pathrecap{\pathfn{C}{The design philosophy: a certificate is a cheap proof that a crossing exists, and a certified no is worth as much as a yes.}{stop:problem}}
+'''
+
+[[layout]]
+original = '''hat is relied on but not certified here.'''
+corrected = '''hat is relied on but not certified here.
+\pathrecap{\pathfn{C}{The local-to-global failure in one picture: Penrose's staircase is a cohomology class, consistent on every overlap with no global section.}{stop:beyond}\textsuperscript{,}\pathfn{P}{The failure mode in plain terms: every local patch checks out, yet no global solution exists, like an impossible staircase or a gauge that cannot be fixed everywhere at once.}{stop:demo}}
+'''
+
+[[layout]]
+original = '''her than take it on trust.
+\end{itemize}'''
+corrected = '''her than take it on trust.
+\end{itemize}
+\pathrecap{\pathfn{M}{Why fund it: a proof checker certifies only what it is told, and this system cuts the human job down to reading each claim once, for AI-written proofs, physics simulations and merged datasets alike.}{stop:demo}\textsuperscript{,}\pathfn{R}{Where errors cost most (AI-generated proofs, simulations, merged data) and how the system narrows what a person must check.}{stop:flow}}
+'''
+
+[[layout]]
+original = '''ython only\\\bottomrule
+\end{xltabular}}'''
+corrected = '''ython only\\\bottomrule
+\end{xltabular}}
+\pathrecap{\pathfn{M}{The scorecard: what is proved, area by area, and how many independent re-checks stand behind each result.}{stop:apart}\textsuperscript{,}\pathfn{P}{What is proved so far, including gauge-field results on the torus and for the Standard Model group, each with its re-check count.}{stop:short}}
+'''
+
+[[layout]]
+original = ''' item could be discharged.
+\end{itemize}'''
+corrected = ''' item could be discharged.
+\end{itemize}
+\pathrecap{\pathfn{M}{The differentiators: it fails closed, pins every claim so any change surfaces for review, rejects vacuous theorems, checks everything two independent ways, and tests its own checks.}{stop:flow}}
+'''
+
+[[layout]]
+original = '''}[p]\centering\resizebox{\linewidth}{!}{'''
+corrected = '''}[p]\centering\resizebox{\linewidth}{!}{
+\pathrecap{\pathfn{M}{The architecture on one page: untrusted producers emit sealed certificates, two independent checkers verify them, nine gates decide, and a signed record plus a proved release rule decide what ships.}{sec:plan}\textsuperscript{,}\pathfn{R}{The control chain: untrusted producers, independent verification, fail-closed gates, and a signed record before any release.}{stop:beyond}}
+'''
+
+[[layout]]
+original = '''\centering\resizebox{0.95\linewidth}{!}{'''
+corrected = '''\centering\resizebox{0.95\linewidth}{!}{
+\pathrecap{\pathfn{C}{The inference layer, informally: from data and one rule with asymmetric costs, every allowed value lies in a sharp interval, and the verdict abstains when the evidence splits.}{stop:hide}\textsuperscript{,}\pathfn{G}{Deciding with partial data: from a few measurements and one stated rule, a sharp interval of possible values and an accept, reject or abstain verdict.}{stop:lp}\textsuperscript{,}\pathfn{R}{Decisions that abstain honestly: accept or reject only when every model consistent with the evidence agrees; measurement noise widens the interval instead of flipping the verdict.}{stop:questions}}
+'''
+
+[[layout]]
+original = '''laims.
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
+corrected = '''laims.
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{
+\pathrecap{\pathfn{G}{Linear programs checked without trusting the solver: optimal, infeasible and unbounded answers each carry a checkable witness (prices, Farkas weights, a ray).}{sec:plan}}
+'''
+
+[[layout]]
+original = ''' rule.
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
+corrected = ''' rule.
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{
+\pathrecap{\pathfn{M}{The roadmap to v0.2: what counts as shipped (eight conditions per family) and why the social-science families come first.}{stop:next}\textsuperscript{,}\pathfn{G}{Why the social-science families come first, and the eight conditions a family must meet before it counts as shipped.}{stop:prob}}
+'''
+
+[[layout]]
+original = '''release gates around them.
+\end{itemize}'''
+corrected = '''release gates around them.
+\end{itemize}
+\pathrecap{\pathfn{M}{The near-term work items and the release order, from v0.1.8.1 to the v0.2 public alpha.}{stop:questions}}
+'''
+
+[[layout]]
+original = '''n three Lean~4 projects at Lean v4.35.0.'''
+corrected = '''n three Lean~4 projects at Lean v4.35.0.
+\pathrecap{\pathfn{M}{The objections a reviewer will raise (is a proof checker enough, can an AI game it, who checks the checker) and the answers.}{sec:trust}\textsuperscript{,}\pathfn{R}{The standard challenges to an assurance claim and the answers, including what still needs a person.}{sec:policy}}
+'''
+
+[[layout]]
+original = '''terms, everything that is still trusted.'''
+corrected = '''terms, everything that is still trusted.
+\pathrecap{\pathfn{P}{The thesis in three steps: state every global claim formally, turn the obstruction into an exact finite invariant, and list what is still trusted.}{stop:computable}}
+'''
+
+[[layout]]
+original = '''tronger kernel would catch none of them.'''
+corrected = '''tronger kernel would catch none of them.
+\pathrecap{\pathfn{C}{The obstruction as a \v{C}ech class of a cover: the failure is never in a proof but in a statement that was missing, weakened or vacuous.}{stop:gap}}
+'''
+
+[[layout]]
+original = '''{tabularx}
+
+\begin{figure}[h]
+\centering'''
+corrected = '''{tabularx}
+
+\begin{figure}[h]
+\centering
+\pathrecap{\pathfn{C}{How every claim is forced onto a checked, fingerprinted declaration, and what each of the nine gates enforces.}{stop:computable}}
+'''
+
+[[layout]]
+original = '''classification of surfaces; background).'''
+corrected = '''classification of surfaces; background).
+\pathrecap{\pathfn{C}{The nerve turns the cover into finite integer matrices; whether $H^1$ vanishes is decided by exact rank certificates checked by the Lean kernel.}{stop:finite}\textsuperscript{,}\pathfn{P}{How the obstruction becomes exact linear algebra: matrices from the cover, ranks certified by the kernel, no floating point and no tolerance.}{stop:sphere}}
+'''
+
+[[layout]]
+original = '''es are outside the present certificates.'''
+corrected = '''es are outside the present certificates.
+\pathrecap{\pathfn{C}{Why a finite cover suffices: for a good cover the nerve computes the cohomology of the space (Leray), and goodness of open-star covers is proved in Lean.}{stop:prob}}
+'''
+
+[[layout]]
+original = ''' is a certified instance where it fails.'''
+corrected = ''' is a certified instance where it fails.
+\pathrecap{\pathfn{P}{The physics reading: no degree-1 obstruction on the sphere, with the Dirac monopole one degree up; on the torus, Wilson-loop holonomies survive every local gauge fix.}{stop:cup}}
+'''
+
+[[layout]]
+original = '''\code{check\_hurwitz.py} (6,206 checks).'''
+corrected = '''\code{check\_hurwitz.py} (6,206 checks).
+\pathrecap{\pathfn{P}{Where the groups are not enough: the cup product tells apart spaces with the same holes, certified for the complex and quaternionic projective planes.}{stop:gauge}}
+'''
+
+[[layout]]
+original = '''s a finite witness the kernel can check.'''
+corrected = '''s a finite witness the kernel can check.
+\pathrecap{\pathfn{C}{The same gluing question for probability tables, the marginal problem read sheaf-theoretically as contextuality, certified either way by a linear program.}{sec:infer}\textsuperscript{,}\pathfn{G}{Merging tables that agree pairwise yet admit no joint distribution (Specker's triangle, the PR box), with a certificate either way.}{sec:infer}}
+'''
+
+[[layout]]
+original = '''nd{itemize}
+\begin{figure}[h]
+\centering'''
+corrected = '''nd{itemize}
+\begin{figure}[h]
+\centering
+\pathrecap{\pathfn{P}{Nonabelian gauge fields: holonomy certifies obstruction and inequivalence for S$_3$, SU(2), SU(3) and the Standard Model group, where comparing the two basic loops separately is not enough.}{sec:trust}}
+'''
+
+[[layout]]
+original = ''' theorems.
+
+\begin{figure}[h]
+\centering'''
+corrected = ''' theorems.
+
+\begin{figure}[h]
+\centering
+\pathrecap{\pathfn{C}{Inference as enriched Kan extensions in Lawvere metric spaces: the two bounds are the left and right Kan extensions, with their universal properties proved in Lean.}{sec:trust}\textsuperscript{,}\pathfn{G}{The formal inference layer: bounds on unmeasured outcomes from measured ones under a cost rule, proved sharp, with a mediated-effect example.}{sec:f1}}
+'''
+
+[[layout]]
+original = ''' advanced self-test does not cover them.'''
+corrected = ''' advanced self-test does not cover them.
+\pathrecap{\pathfn{G}{The linear-program certificates in detail: duality, Farkas infeasibility and unboundedness, each an exact checker with a soundness theorem.}{stop:families}}
+'''
+
+[[layout]]
+original = '''d the gate list are not signed (step~4).'''
+corrected = '''d the gate list are not signed (step~4).
+\pathrecap{\pathfn{R}{The release rule as a proved program: release only when all nine gates pass in this run; a waived, skipped or reused verdict refuses.}{sec:trust}}
+'''
+
+[[layout]]
+original = '''passed the witness protection programme.'''
+corrected = '''passed the witness protection programme.
+\pathrecap{\pathfn{G}{What each planned family will certify: Nash and correlated equilibria, dominance, Condorcet winners, the base case of Arrow's theorem, cores, moderation bounds.}{sec:validation}}
+'''
+
+[[layout]]
+original = '''d, small, and checkable by someone else.'''
+corrected = '''d, small, and checkable by someone else.
+\pathrecap{\pathfn{M}{The residual-risk register: every assumption still taken on trust, why it matters, and how it could be retired.}{sec:validation}\textsuperscript{,}\pathfn{C}{Which comparisons are assumed rather than formalized, starting with \v{C}ech cohomology of a good cover equalling sheaf cohomology.}{}\textsuperscript{,}\pathfn{P}{What the physics results still assume, chiefly that the finite complexes compute the cohomology of the continuous spaces.}{sec:validation}\textsuperscript{,}\pathfn{R}{The risk register: each residual trusted item, why it matters, and how it could be retired.}{sec:validation}}
+'''
+
+[[layout]]
+file = "sec_checks.tex"
+original = ''' results above are from the workstation.'''
+corrected = ''' results above are from the workstation.
+\pathrecap{\pathfn{M}{The audit record: what was actually run for this revision, with counts, times and outcomes.}{}\textsuperscript{,}\pathfn{R}{The evidence of what ran for this revision: counts, planted faults caught, durations and failures.}{sec:selftest}}
+'''
+
+[[layout]]
+file = "sec_selftest.tex"
+original = '''docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.'''
+corrected = '''docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.
+\pathrecap{\pathfn{R}{The report tested against itself: every count re-derived from the repository, and faults planted to show they are caught.}{}}
+'''
+
+[[layout]]
+file = "sec_validation.tex"
+original = '''in's checker that the corpus must catch.'''
+corrected = '''in's checker that the corpus must catch.
+\pathrecap{\pathfn{M}{How results will be tested against independently known answers, domain by domain; a plan, not yet results.}{sec:checks}\textsuperscript{,}\pathfn{P}{How results will be compared with answers known from independent sources; planned, not yet run.}{}\textsuperscript{,}\pathfn{G}{How each domain will be tested against known answers: brute force, published values, and independent programs such as Gambit.}{}\textsuperscript{,}\pathfn{R}{External validation against independently known answers, by kind of evidence; planned.}{sec:checks}}
+'''

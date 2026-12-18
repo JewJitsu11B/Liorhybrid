@@ -169,3 +169,15 @@ def test_deprecated_edition_must_live_only_in_the_deprecated_folder(tmp_path: Pa
     bad = errata.deprecated_problems([dict(ed, src="docs/manual/src/old")])
     assert len(bad) == 3
     assert any("outside" in b for b in bad) and any("README" in b for b in bad) and any("not under" in b for b in bad)
+
+
+def test_layout_in_another_file() -> None:
+    m = manifest(layout=[{"file": "fig.tex", "original": "old figure", "corrected": "new figure"}])
+    out = errata.apply_errata({"t.tex": DOC.encode(), "fig.tex": b"old figure"}, m, Path("."))
+    assert out["fig.tex"] == b"new figure" and "Beta is right here." in out["t.tex"].decode()
+    m = manifest(layout=[{"file": "missing.tex", "original": "x", "corrected": "y"}])
+    with pytest.raises(errata.SetupError, match="layout 1: missing.tex is not a released file"):
+        run(m)
+    m = manifest(layout=[{"file": "fig.tex", "original": "absent", "corrected": "y"}])
+    with pytest.raises(errata.SetupError, match="layout 1 \\(fig.tex\\): expected exactly one occurrence"):
+        run(m)
