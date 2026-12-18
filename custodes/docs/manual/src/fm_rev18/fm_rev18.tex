@@ -10,7 +10,7 @@
 \AddToShipoutPictureFG{\begin{tikzpicture}[remember picture,overlay]\node[rotate=55,text=red,opacity=0.22,align=center,font=\bfseries\sffamily] at (current page.center) {\fontsize{120}{120}\selectfont DRAFT\\[6pt]\fontsize{30}{30}\selectfont pending audits and checks};\end{tikzpicture}}
 \usepackage{fancyhdr}
 \usepackage{lastpage}
-\fancypagestyle{fm}{\fancyhf{}\renewcommand{\headrulewidth}{0.4pt}\fancyhead[C]{\small\sffamily\bfseries FIELD MANUAL 3-21.LEAN \quad{rev.\ 18} \quad DRAFT}\fancyfoot[C]{\small\sffamily Page \thepage\ of \pageref*{LastPage}}}
+\fancypagestyle{fm}{\fancyhf{}\renewcommand{\headrulewidth}{0.4pt}\fancyhead[C]{\small\sffamily\bfseries FIELD MANUAL 3-21.LEAN \quad{rev.\ 18} \quad DRAFT}\fancyfoot[C]{\pathsshort\\[1pt]\small\sffamily Page \thepage\ of \pageref*{LastPage}}}
 \input{glyphtounicode}\pdfgentounicode=1
 \newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}\newunicodechar{∧}{\ensuremath{\wedge}}\newunicodechar{ℝ}{\ensuremath{\mathbb{R}}}\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{…}{\ldots}\newunicodechar{Ȟ}{\ensuremath{\check H}}\newunicodechar{∸}{\ensuremath{\dot-}}\newunicodechar{ℍ}{\ensuremath{\mathbb{H}}}\newunicodechar{ℂ}{\ensuremath{\mathbb{C}}}\newunicodechar{𝕆}{\ensuremath{\mathbb{O}}}\newunicodechar{⌣}{\ensuremath{\smile}}
 \usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black,citecolor=black,pdftitle={FIELD MANUAL 3-21.LEAN: Bringing infantry tactics and strategy to the epistemics of expeditionary mathematics},pdfauthor={Sam Leizerman}]{hyperref}
@@ -22,8 +22,23 @@
 \newcommand{\code}[1]{\texttt{\small #1}}
 % \lean{name} cites a Lean declaration; gate G4 resolves and fingerprints every tag in this file.
 \newcommand{\lean}[1]{\texttt{\small\detokenize{#1}}}
+% ---- reading paths: each footer links every path's next stop after the current page
+\usepackage{refcount,etoolbox}
+\newcommand{\pathstops}[2]{\csdef{pathstops@#1}{#2}}
+\newcommand{\pathcheck}[1]{\ifdefempty{\pathnextlabel}{\ifnum\getpagerefnumber{#1}>\value{page}\relax\def\pathnextlabel{#1}\fi}{}}
+\newcommand{\pathgo}[2]{\def\pathnextlabel{}\edef\pathlist{\csuse{pathstops@#1}}%
+  \expandafter\forcsvlist\expandafter\pathcheck\expandafter{\pathlist}%
+  \ifdefempty{\pathnextlabel}{#2\,end}{\textcolor{blue!60!black}{\expandafter\hyperref\expandafter[\pathnextlabel]{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}
+\pathstops{M}{stop:matters,stop:demo,stop:apart,stop:flow,stop:plan,stop:next,stop:questions,sec:trust,sec:validation,sec:checks}
+\pathstops{C}{stop:doctrine,stop:problem,stop:beyond,stop:hide,stop:gap,stop:computable,stop:finite,stop:prob,sec:infer,sec:trust}
+\pathstops{P}{stop:problem,stop:demo,stop:short,stop:computable,stop:sphere,stop:cup,stop:gauge,sec:trust,sec:validation}
+\pathstops{G}{stop:beyond,stop:lp,stop:plan,stop:prob,sec:infer,sec:f1,stop:families,sec:validation}
+\pathstops{R}{stop:matters,stop:flow,stop:beyond,stop:questions,sec:policy,sec:trust,sec:validation,sec:checks,sec:selftest}
+\newcommand{\pathsfull}{{\scriptsize\sffamily Reading paths (optional; explained above): \pathgo{M}{\textbf{M} Program manager (DARPA style)} \textbullet\ \pathgo{C}{\textbf{C} Applied category theorist} \textbullet\ \pathgo{P}{\textbf{P} Physicist} \textbullet\ \pathgo{G}{\textbf{G} Computational social science and game theory} \textbullet\ \pathgo{R}{\textbf{R} Risk and decision science}}}
+\newcommand{\pathsshort}{{\scriptsize\sffamily Paths: \pathgo{M}{\textbf{M}}, \pathgo{C}{\textbf{C}}, \pathgo{P}{\textbf{P}}, \pathgo{G}{\textbf{G}}, \pathgo{R}{\textbf{R}}}}
+\fancypagestyle{fmfirst}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\pathsfull}}
 \begin{document}
-\pagestyle{fm}\thispagestyle{empty}
+\pagestyle{fm}\thispagestyle{fmfirst}
 {\LARGE\sffamily\bfseries FIELD MANUAL 3-21.LEAN}\\[3pt]
 {\Large\bfseries Bringing infantry tactics and strategy to the epistemics of expeditionary mathematics}\\[4pt]
 {\itshape Keeping global obstructions out of local proofs. Summary and technical report: how the proof-carrying verification stack \textit{Custodiet Scientiam} handles the local-to-global problem in Lean~4}\\[3pt]
@@ -34,6 +49,8 @@
 \begin{tcolorbox}[colback=black!3,colframe=black!55,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt,before skip=3pt,after skip=4pt]
 {\small\phantomsection\label{disclosure}\textbf{What this document is.} This manual does several jobs at once: technical report, architecture specification, roadmap, operating doctrine and release-assurance record. That is deliberate. The work it describes covers all five, since a verification system has to state its design, its limits, its plan and the evidence behind each release. The text was compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean's kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.}
 \end{tcolorbox}
+{\small\textbf{Reading paths.} The manual reads front to back. The lettered links at the foot of every page are optional shortcuts for five kinds of reader: each letter jumps to that reader's next stop, so a specialist can skip what is background for them and still reach every page that matters to their field.}
+
 
 \phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}
 {\small\itshape The pages before page~\pageref{sec:tech} are an informal summary for readers outside formal methods. They make no mathematical claim beyond the technical report that starts on page~\pageref{sec:tech}, apart from two cited background results \cite{Pen92,BFMY83}; statements about the software (the command-line tool, gates G0 and G5--G8, counts and timings) describe the repository at the commit cited on page~\pageref{sec:tools}. Pages \pageref{sec:infer-informal}--\pageref{sec:infer-informal-end} summarise the inference layer (technical part from page~\pageref{sec:infer}).}
@@ -62,18 +79,18 @@
 The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
 \end{tcolorbox}
 
-\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}
+\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}\label{stop:doctrine}
 \begin{center}\large\itshape Build the rope bridge so that you don't waste the concrete on a bridge to nowhere.\end{center}
 An expedition into unmapped mathematics cannot afford to trust its own maps, and cannot afford to pour concrete at every river either. The doctrine has two halves. \textbf{Minimal-to-zero trust:} every step that matters is either checked by a machine or written down as trusted, in one ledger (page~\pageref{sec:trust}); the ledger only ever shrinks. \textbf{Expeditionary:} first prove a crossing is possible with the lightest structure that can carry the weight. A certificate is that rope bridge: a few exact numbers, cheap to produce, checked by the kernel in seconds, proving that the far bank exists and is reachable. The concrete, meaning a full formal development in a library such as Mathlib, comes after, and only on crossings that turned out to lead somewhere. A refusal is as valuable as an acceptance: a certified \emph{no} (a Farkas witness, an obstruction class, an abstention) is a map of where not to build.
 
-\sect{The problem in plain words}
+\sect{The problem in plain words}\label{stop:problem}
 The impossible staircase of Lionel and Roger Penrose, the one M.~C.~Escher drew in \emph{Ascending and Descending}, is the model case. Any one flight, looked at alone, is an ordinary staircase going up. A walk along the flights all the way round returns to where it started, so no single assignment of heights fits the whole drawing. Roger Penrose showed that impossible figures of this kind, such as his impossible triangle, are described by cohomology classes \cite{Pen92}. The staircase is one: every overlap is consistent, yet no consistent whole exists. It is the same kind of object as the obstruction studied below.
 
 A proof checker shown one flight at a time never complains, because no flight is wrong. The error is in the sentence ``so the staircase exists'', and that sentence was never handed to the checker. \textit{Custodiet Scientiam} lets such a sentence be tied to a formal statement the checker verifies; whether every such sentence carries a citation is still checked by a person. If the obstruction is real, the statement cannot be proved and the claim is flagged. If it is absent, in the cases here the proof comes with a finite certificate the checker verifies by computation, with no rounding.
 
 \textbf{How to read the technical part.} Results are cited by Lean name in typewriter type (e.g.\ \lean{sphere_glues}); each cited name is a declaration the kernel checked and the release gates track. Typewriter type also marks supporting definitions, files and commands. ``Re-check'' means an independent computation in another tool, exact unless stated otherwise. ``Background'' marks standard mathematics or physics that is relied on but not certified here.
 
-\sect{Why it matters}
+\sect{Why it matters}\label{stop:matters}
 \begin{itemize}
 \item \textbf{AI-written proofs and code.} A proof checker makes a machine-written proof trustworthy only as far as its statement is. \textit{Custodiet Scientiam} reduces what a person must read to the statement, rejects vacuous statements automatically, and makes any change to the statement or to a project definition it depends on show up as a registry change for review. The answer to ``how is it known that this is the intended specification?'' is not ``we know''; it is ``we know exactly what a person had to check, and it cannot change afterwards without a visible registry or version-pin change''.
 \item \textbf{Physics and simulation.} Lattice models with periodic boundary conditions live on a torus. There, fixing the gauge one patch at a time can leave quantities (holonomies) that no local step removes. The report certifies cases where comparing the two basic loops of the torus one at a time, each up to a change of gauge, is not enough to tell two field configurations apart, and carries the same tests over to the Standard Model gauge group and its quotients by subgroups of $\mathbb{Z}_6$.
@@ -81,7 +98,7 @@ A proof checker shown one flight at a time never complains, because no flight is
 \item \textbf{Review and audit.} Each claim, the statement checked for it, the versions of every tool and each remaining assumption are on record. A referee or auditor can rerun the verdict rather than take it on trust.
 \end{itemize}
 
-\sect{What has been demonstrated}
+\sect{What has been demonstrated}\label{stop:demo}
 {\small
 \setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}p{2.5cm}Xp{3.3cm}@{}}
 \toprule
@@ -95,7 +112,7 @@ Gauge fields & Flat configurations on a 9-vertex torus that agree around each ba
 Inference & From three measurements and a stated rule, the share of a programme's effect that runs through a mediator lies between 1.11 and 3.41 points; ``over one point'' is accepted, ``over two points'' gets an abstention; a rule the data contradict is rejected. & Lean theorems (general); 359,539 re-checks; example numbers Python only\\\bottomrule
 \end{xltabular}}
 
-\sect{What sets it apart}
+\sect{What sets it apart}\label{stop:apart}
 \begin{itemize}
 \item \textbf{Fail closed.} Every gate a project declares answers accept, reject or error, and anything but accept blocks release; undeclared gates are reported as skipped. An unclear outcome is never read as a pass.
 \item \textbf{Claims are pinned.} A paper's claims cite declarations by name; each cited statement is fingerprinted together with the project definitions it depends on, so a change of meaning fails the pipeline unless the registry (or, for Lean core, Mathlib and Physlib, the version pin) is updated in the same commit, where a reviewer sees it.
@@ -106,7 +123,7 @@ Inference & From three measurements and a stated rule, the share of a programme'
 \item \textbf{Stated limits.} What remains trusted is listed in a ledger, with how each item could be discharged.
 \end{itemize}
 
-\sect{How it fits together: the whole flow}
+\sect{How it fits together: the whole flow}\label{stop:flow}
 Figure~\ref{fig:flow} follows a claim from the moment it is written to the release decision. Read it top to bottom. (1)~Four kinds of input arrive: a paper whose claims cite Lean declarations, the Lean project behind it, data with a stated rule, and self-contained problems (a matrix, a linear program, a game, a causal graph). (2)~Everything that \emph{produces} an answer is untrusted: the author's proofs, the witness search, and outside producers such as DoWOPRCalc. Their output is a certificate: the claim, the witness, exact rationals only, sealed with a sha256 hash so that any later edit is caught before any mathematics runs. (3)~Every certificate is then checked by at least two routes that share no code: the Lean kernel, running a checker whose soundness is itself a kernel-checked theorem, and an exact Python re-check; where a decision procedure exists, Z3 decides the claim without looking at the witness at all. The proofs themselves are replayed by the reference kernel, from the compiled files, and by nanoda, a separately written kernel, from the export, which is compared with the compiled files. (4)~The nine gates turn all of this into one decision, and they fail closed. G0 runs first and checks the other eight on planted inputs. (5)~Every step's verdict goes into a signed run report and receipt, which is checked before any verdict is shown, and a compiled Lean program, whose properties are kernel-checked theorems, reads the report and decides release or refuse. (6)~A release happens only when every gate passed in this run: a waived gate or a verdict reused from an earlier receipt never counts as passed. An inference question gets a three-valued answer with its reason. One step stays human: a person reads each fingerprinted statement once, and the registry makes sure that reading cannot silently go stale.
 \begin{figure}[p]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}
 \caption{The whole flow, inputs to outcome. Dashed: untrusted producers, run in the sandbox. Shaded: checks that must themselves be trusted (the kernels and the compiled release-policy program). Blue: the nine release gates, with what each enforces, named as in the gate programs. The advanced self-test sits under the gates: it recomputes every number this paper states and plants faults that each layer must catch. Yellow below the gates: the signed run report, which the release decision reads; a run that passed only with waivers, or with verdicts reused from earlier receipts, is never a release.}\label{fig:flow}
@@ -115,7 +132,7 @@ Figure~\ref{fig:flow} follows a claim from the moment it is written to the relea
 \sect{Using it}
 A command-line tool, \code{custodiet}, runs in any automated pipeline. \code{custodiet cert validate} checks a certificate's format and checksum; \code{custodiet cert check} has the Lean kernel check it and reports the checked declaration and its axioms; \code{custodiet gate G0}\ldots\code{G8} runs the release gates. Every command exits 0 to accept, 1 to reject and 2 on error; the certificate commands can print one JSON record per run. Validation needs nothing else installed; kernel checking needs a copy of the \textit{Custodiet Scientiam} repository with its Lean project built, Lean and Python~3; the gates need the tools on page~\pageref{sec:tools}.
 
-\sect{Beyond proofs: the set of answers the evidence allows}\phantomsection\label{sec:infer-informal}
+\sect{Beyond proofs: the set of answers the evidence allows}\label{stop:beyond}\phantomsection\label{sec:infer-informal}
 A quantity has been measured at a few places and is wanted somewhere it has not been measured: a risk score for an unassessed case, a cost for an untried route, the effect of a programme through a pathway nobody measured directly. The usual tools return one number and a confidence statement that rests on a statistical model nobody can check mechanically. \textit{Custodiet Scientiam} does something more modest that can be checked. The analyst states one rule the quantity obeys: \emph{moving from one situation to another changes it by at most the cost of the move.} Costs need not be symmetric (uphill is not downhill; one more hour of study is not one hour less). Then:
 \begin{itemize}
 \item \textbf{Interval.} Every value in a computed interval $[L,U]$ is possible and every value outside it is impossible, for every model that obeys the rule and matches the data. The two ends are themselves such models, so the interval cannot be narrowed.
@@ -134,7 +151,7 @@ A quantity has been measured at a few places and is wanted somewhere it has not 
 
 What this does \emph{not} do: choose the rule, check the causal assumptions, or judge whether the data were coded correctly. Those are inputs, treated like any untrusted program, and listed in the ledger. In category-theoretic terms the two ends of the interval are Kan extensions, characterised, like an exterior power, by the maps they admit (page~\pageref{sec:infer}).\phantomsection\label{sec:infer-informal-end}
 
-\sect{New in v0.1.6: certificates for linear programs}
+\sect{New in v0.1.6: certificates for linear programs}\label{stop:lp}
 A linear program asks for the best value of a linear quantity under linear constraints: the cheapest diet, the largest flow, the tightest bound on a causal effect. Solvers answer in floating point and are trusted. \textit{Custodiet Scientiam} asks the solver for one more thing, a \emph{witness}, and then checks the answer without trusting the solver at all. There are only three possible answers, and each has its own witness (Fig.~\ref{fig:lp}):
 \begin{itemize}
 \item \textbf{Optimal, with value $v$.} Two pieces: a plan $x$ that meets every constraint and scores $v$, and a set of non-negative \emph{prices} $y$, one per constraint. The constraints, weighted by these prices and added up, give an upper bound on the score of \emph{any} plan. If that bound equals $v$, nothing can do better. In panel (a) the prices are $\tfrac25$ and $\tfrac15$: for every feasible plan, $x_1+x_2 \le \tfrac25(x_1+2x_2)+\tfrac15(3x_1+x_2) \le \tfrac25\cdot4+\tfrac15\cdot6=\tfrac{14}{5}$, and the plan $(\tfrac85,\tfrac65)$ reaches it. Geometrically, the objective arrow $c$ lies between the two constraint normals at the corner, with exactly those weights.
@@ -147,7 +164,7 @@ Checking any of these takes a few multiplications and comparisons in exact fract
 \end{figure}
 Why this matters beyond optimisation: the sharpest bounds on an averaged causal effect, and many statements about games, are linear programs. F1 is the shared engine the next families stand on.
 
-\sect{The plan through v0.2: families first, then the chain under them}\phantomsection\label{sec:plan}
+\sect{The plan through v0.2: families first, then the chain under them}\label{stop:plan}\phantomsection\label{sec:plan}
 Release v0.1.5 tests robustness deeply (763 corrupted certificates of 11 claim kinds) but across few families. The plan for v0.1.6 (\code{docs/plans/V0.1.6\_PLAN.md}, rev.~2) widens what can be certified instead, and puts social-science families first, because a researcher can use them without learning the physics.
 
 \textbf{The witness protection programme.} A family counts as shipped only when all of the following exist; ``planned'' is never ``partial'' (Fig.~\ref{fig:witness}). (1)~Valid witnesses, including degenerate and tie cases. (2)~Invalid witnesses that every checker must refuse. (3)~Boundary cases: zero payoffs, ties, degenerate optima, one player, one alternative, empty supports. (4)~Adversarial corruptions, each tagged with the check that must catch it. (5)~Abstention where it applies, with the same tie rule as the inference layer. (6)~At least one certificate of impossibility. (7)~Two independent checkers: a Lean checker with a soundness theorem and an exact Python re-check that shares no code with it, plus Z3 where a decision procedure exists. (8)~Gate coverage: G5, G6, a G8 scope declaration, planted cases for G0, mutation testing, runtime and static type checks.
@@ -224,7 +241,7 @@ A second battery, on the main branch at commit \code{8020620} (pull request 61, 
 \caption{Best responses in two games from the F2 example list. A point $(q,p)$ is a pair of mixed strategies; each player's best-response line shows what that player prefers against the other's mixture; equilibria are the crossings. (a)~Matching pennies: one crossing, at $p=q=\tfrac12$. (b)~Battle of the sexes: three crossings. Textbook values, computed by hand; the same values are produced and kernel-checked by the F2 corpus (\code{matching\_pennies\_mixed}, \code{bos\_pure\_first}, \code{bos\_pure\_second}, \code{bos\_mixed}), committed with F2.}\label{fig:games}
 \end{figure}
 
-\sect{Next steps}
+\sect{Next steps}\label{stop:next}
 \begin{itemize}
 \item Remove the Python step from kernel checking, so that the command-line tool and Lean suffice.
 \item Obstructions one degree higher (for example the monopole charge on the sphere), with the same certificates one step up the complex.
@@ -235,7 +252,7 @@ A second battery, on the main branch at commit \code{8020620} (pull request 61, 
 \item Causal identification through DoWOPRCalc: its certificates (adjustment sets, do-calculus derivations, hedges, and bounds emitted as F1 certificates) re-checked by new code here.
 \item A standalone, licensed release; pilot use with groups that formalise physics or check machine-written proofs and want release gates around them.
 \end{itemize}
-\sect{Questions a careful reader will ask}
+\sect{Questions a careful reader will ask}\label{stop:questions}
 \textbf{Isn't a proof checker enough?} It checks that a proof proves its statement. It cannot see a statement that was never written, a statement weakened by an extra assumption, or one whose assumptions can never hold. Those are the three common ways an obstruction slips through (page~\pageref{sec:tech}), and the gates are aimed at them.
 
 \textbf{Why not just compute numerically?} Floating point cannot certify that a quantity is exactly zero, and a tolerance can hide a small nonzero value. The certificates here are exact: whole numbers and fractions, checked by the kernel. Some defects (the projective-plane torsion above) are invisible to cohomology with rational coefficients; they are certified here with integer arithmetic (a Smith normal form).
@@ -273,12 +290,12 @@ Contact: \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com}.
 \par\bigskip\noindent\rule{\linewidth}{0.8pt}\par\medskip
 \phantomsection\addcontentsline{toc}{part}{Technical report}\label{sec:tech}{\LARGE\bfseries Technical report}\par\vspace{2pt}
 
-\sect{The question and the short answer}
+\sect{The question and the short answer}\label{stop:short}
 \emph{When continuous physical or topological constraints become discrete dependent types, how can a global gluing obstruction be kept from slipping past lemmas that are each checked locally?}
 
 A kernel-checked proof cannot leak an obstruction. The Lean kernel checks exactly the statement written, no more and no less. An obstruction escapes only through the gap between the local lemmas that were proved and the global claim that was never stated. The defense has three parts: (1)~force every global claim to exist as a formal statement; (2)~turn the obstruction into a finite invariant that can be certified exactly; (3)~write down, in plain terms, everything that is still trusted.
 
-\sect{Where an obstruction can hide: proofs vs.\ statements}
+\sect{Where an obstruction can hide: proofs vs.\ statements}\label{stop:hide}
 Take a cover $\{U_i\}$ of $X$ and a local solution $s_i$ proved on each $U_i$ of a problem whose solutions differ by sections of $\mathcal F$ (e.g.\ $ds_i=\omega$). The differences $c_{ij}=s_j-s_i\in\mathcal F(U_{ij})$ satisfy $c_{ij}+c_{jk}=c_{ik}$. Every lemma is kernel-checked, yet the $s_i$ can be corrected to agree iff $c=\delta_0 t$, $t\in C^0$; the obstruction is
 \[
 [\,c\,] \in \check{H}^1(\{U_i\};\mathcal{F}).
@@ -291,7 +308,7 @@ No proof went wrong; the failure sits in what was never asserted, that this clas
 \end{itemize}
 All three are failures of statement fidelity, not of proof checking. A stronger kernel would catch none of them.
 
-\sect{Closing the statement gap}
+\sect{Closing the statement gap}\label{stop:gap}
 The stack (\textit{Custodiet Scientiam}, from \emph{quis custodiet ipsos custodes}, ``who will guard the guards themselves?'') treats every claim in a paper as untrusted until it maps to a checked declaration. Python finds witnesses; the Lean kernel decides each statement, and the gates decide release (Fig.~\ref{fig:pipeline}). Every gate fails closed: exit 0 accepts, 1 rejects, 2 is an error, and anything but 0 blocks release.
 
 \begin{tabularx}{\linewidth}{@{}lX@{}}
@@ -311,7 +328,7 @@ G4 Statement registry & Every \code{\textbackslash lean\{name\}} tag resolves to
 
 The registry turns ``the local pieces glue'' from a sentence into a cited declaration the kernel must check. If the obstruction class is nonzero, that declaration cannot be proved and the claim stays red. The satisfiability check closes the vacuous case: \code{∀ n, n < 2 → 3 < n → n = 7} is provable, but \code{∃ n, n < 2 ∧ 3 < n} is not, so its citation is rejected; so is a theorem over \code{(x :\ Empty)}. What no gate decides is whether the cited declaration really is the paper's claim: a reviewer reads the fingerprinted statement.
 
-\sect{Making the obstruction computable}
+\sect{Making the obstruction computable}\label{stop:computable}
 \begin{enumerate}
 \item \textbf{Discretize the cover.} The nerve of a finite good cover gives a finite cochain complex $C^0\to C^1\to C^2$ with integer matrices, read over $\mathbb{Q}$ (over $\mathbb{Z}$ a dimension count misses torsion); twisted coefficients are not instantiated here.
 \item \textbf{State the gluing theorem.} Over a field, given $\delta_1\delta_0=0$, with $\check H^1 := \ker\delta_1 / \operatorname{range}\delta_0$ a quotient in Lean, \lean{glue_iff_H1} proves: every cocycle (discrepancies consistent on all triple overlaps) is a coboundary (removable by local corrections) iff $\dim\check H^1 = 0$. \lean{finrank_H1_of_check} gives $\dim\check H^1 = \dim\ker\delta_1 - \operatorname{rank}\delta_0$ from certificates.
@@ -323,19 +340,19 @@ The registry turns ``the local pieces glue'' from a sentence into a cited declar
 \textbf{Torsion} (\code{Smith.lean}): ranks over $\mathbb{Q}$ cannot see torsion, so integer cohomology uses a Smith normal form certificate, two-sided integer inverses $U,V$ with $UAV=\operatorname{diag}(d)$. \lean{checkSmith_sound} proves $\mathbb{Z}^m/\operatorname{range}A \cong \prod_{i=1}^{r} \mathbb{Z}/d_i \times \mathbb{Z}^{m-r}$, $r=|d|$, $d_i>0$, $d_i\mid d_{i+1}$. For ℝP$^2$ (two-triangle $\Delta$-complex), \lean{rp2_H2_torsion} gives $H^2(\mathbb{RP}^2;\mathbb{Z})\cong\mathbb{Z}/2$, invisible to every rational rank, and \lean{rp2_H1_zero} gives $H^1(\mathbb{RP}^2;\mathbb{Z})=0$. SymPy re-check: 2030 PASS, 0 FAIL. That $\Delta$-complex is not simplicial, hence no nerve; the same groups are certified on the simplicial ℝP$^2$ (6 vertices, 15 edges, 10 triangles), whose open-star cover, in a geometric realisation, is good (next section; that these matrices are its \v{C}ech coboundaries is checked in Python only): \lean{rp2s_H2_torsion}, \lean{rp2s_H1_zero}. Here $H^1=0$ uses \lean{ker_le_range_of_lift}: a Smith certificate for $\delta_1$ plus an integer $W$ with $\delta_0W$ equal to $V$ on the last $15-|d|$ columns gives $\ker\delta_1\subseteq\operatorname{range}\delta_0$. An exact re-check (38 checks) recomputes $\delta$ from the triangle list and confirms a connected closed non-orientable surface with $\chi=1$, hence $|K|\cong\mathbb{RP}^2$ (classification of surfaces; background).
 
 
-\sect{Is a finite cover enough? Resolution}
+\sect{Is a finite cover enough? Resolution}\label{stop:finite}
 A certificate is a statement about one finite complex. The continuous question is about a space, so the answer must not depend on how finely we cut it. For a \emph{good} cover (every nonempty finite intersection contractible) the nerve already computes the cohomology of the space (Leray's theorem), and refining a good cover changes nothing. Discrete to continuous is then a resolution question: once the cover is good, finer is not more accurate, only bigger. Goodness itself is proved, for every simplicial complex $K$ in a real topological vector space $E$, with contractibility in the subspace topology of $E$ (that of $|K|$ when $K$ is finite and $E=\mathbb{R}^n$; that the vertex open stars of a finite $K$ are open in $|K|$ and cover it is standard, not formalized): for nonempty $\sigma$ the open stars of its vertices meet iff $\sigma\in K$ (so the nerve is $K$), and then they intersect in the open star of $\sigma$, star-convex about its barycentre, hence contractible (\lean{openStar_cover_good}, \lean{nerve_openStar_iff}). An exact re-check (47 checks) confirms that circle, disk, sphere and both tori are simplicial with nerve $K$ (subdivisions too, except the 3$\times$3 torus) and ℝP$^2$ a closed simplicial surface; it rejects planted non-simplicial and non-closed inputs. We also certify the step that can be checked by computation, that a specific refinement induces an isomorphism.
 
 \lean{H1map_bijective_htpy}: over a field, let $\varphi$ be a cochain map from the complex of $X$ to that of a refinement $X'$, and $\psi$ a map back with $\psi_1e_0=d_0\psi_0$, $d_1\psi_1=\psi_2e_1$. If $\psi_1\varphi_1 = 1 + d_0H + Gd_1$ and $\varphi_1\psi_1 = 1 + e_0H' + G'e_1$ (cochain homotopies), the induced map $\check H^1(X)\to\check H^1(X')$ is a bijection. Equal dimensions alone would give only an abstract isomorphism; this is a statement about the map that refinement actually induces. For barycentric subdivision, $\varphi$ is the pull-back along the vertex map $\sigma\mapsto\min\sigma$; Python solves for $\psi$ and the homotopies over $\mathbb{Z}$, and Lean checks the integer matrix identities by evaluation (\code{RefineZ.lean}, rows checked one at a time). \lean{torus_refine} proves bijectivity over $\mathbb{Q}$ for the supplied subdivision matrices of the 7-vertex torus (42 vertices, 126 edges, 84 triangles), \lean{torus_sd_agrees} identifies its base complex with the one used above, and \lean{sphere_refine} does the same for the octahedral sphere (26/72/48). Circle and disk are certified too. An exact re-check (SymPy, 108 checks) reads the matrices back out of the Lean files and recomputes the equations, both dimensions of $\check H^1$ and the Euler characteristics; a one-entry corruption fails it.
 
 \emph{Limits.} We certify these particular refinements, not Leray's theorem itself; that is the comparison theorem in the table below. Two kinds of space have no finite answer at all. If $X=\bigcup_k X_k$ is an infinite union of finite stages, Milnor's sequence $0\to\varprojlim^1 H^{q-1}(X_k)\to H^q(X)\to\varprojlim H^q(X_k)\to0$ adds a term no stage sees, first at $q=2$ over $\mathbb{Z}$ (telescope of $S^1\xrightarrow{2}S^1\to\cdots$: $\widehat{\mathbb{Z}}_2/\mathbb{Z}$); even $\varprojlim H^1$ may be infinitely generated. If $X$ is an inverse limit of finite stages (a solenoid, other self-similar sets), for compact Hausdorff stages $\check H^1(X)$ is their direct limit, possibly infinitely generated: $\mathbb{Z}[1/2]$ for the dyadic solenoid over $\mathbb{Z}$. These recurrent cases are outside the present certificates.
 
-\sect{Sphere and torus: what the numbers mean}
+\sect{Sphere and torus: what the numbers mean}\label{stop:sphere}
 The sphere has $\check H^1 = 0$: every consistent family of local discrepancies is removable, because every loop on $S^2$ contracts. This does not make the sphere trivial. Its obstruction sits one degree up: $H^2(S^2;\mathbb{Z})\cong\mathbb{Z}$ classifies $U(1)$ bundles, and the generator is the Dirac monopole, whose charge is the obstruction to a global gauge. A degree-1 certificate is blind to it, so a claim about monopoles needs the $C^1\to C^2\to C^3$ version of the same machinery.
 
 The torus has $\check H^1\cong\mathbb{Q}^2$, one class for each independent loop. This is every two-dimensional lattice model with periodic boundary conditions (certified: the $\mathbb{Q}$ analogue). A flat connection that is a pure gauge on every patch can still carry two holonomies (the Wilson loops around the two cycles); they are gauge invariant, so no sequence of local gauge fixes removes them. Background, not certified: holonomies lie in $H^1(T^2;U(1))\cong U(1)^2$, and $H^1(T^2;\mathbb{Z})\cong\mathbb{Z}^2$ classifies large gauge transformations. A proof that fixes a gauge patch by patch and then asserts a global gauge has made exactly the unstated claim of the first section; \lean{torus_obstructed} is a certified instance where it fails.
 
-\sect{Cup products: projective planes and the Hurwitz tower}\phantomsection\label{sec:proj}
+\sect{Cup products: projective planes and the Hurwitz tower}\label{stop:cup}\phantomsection\label{sec:proj}
 Groups do not see everything: $S^2\vee S^4$ and ℂP$^2$ have the same integral cohomology groups, and only the product $H^2\times H^2\to H^4$ tells them apart. The certificates of the previous sections extend to the cup product. On a vertex-ordered complex the Alexander--Whitney formula $(x\smile y)(v_0\dots v_{p+q})=x(v_0\dots v_p)\,y(v_p\dots v_{p+q})$ is a finite computation; that it induces the cup product on cohomology, and that simplicial cohomology of a triangulation is the singular cohomology of the space, are standard (background, not formalized). Groups are certified without a Smith form: $H^k\cong\mathbb{Z}$ from integer matrices with $R\,\delta_k=1+\delta_{k-1}L+r z^{\top}$, $z^{\top}\delta_{k-1}=0$, $\delta_k x=0$, $z\cdot x=1$ (\lean{cohom_equiv_int_of_check}), and $H^k=0$ from $R\,\delta_k=1+\delta_{k-1}L$ (\lean{ker_eq_range_of_check}).
 \begin{itemize}
 \item \emph{ℂP$^2$} (Kühnel--Banchoff, 9 vertices, 36 facets \cite{KB83}; that it is ℂP$^2$ is background). $H^0,\dots,H^4\cong\mathbb{Z},0,\mathbb{Z},0,\mathbb{Z}$ (\lean{cp2_H0}, \lean{cp2_H1}, \lean{cp2_H2}, \lean{cp2_H3}, \lean{cp2_H4}). A cocycle $x$ pairing to $1$ with a cycle generates $H^2$, and $\langle x\smile x,[\mathbb{CP}^2]\rangle=-1$ (\lean{cp2_ring}), so $x^2$ generates $H^4$ and the ring is $\mathbb{Z}[x]/(x^3)$; the $-1$ is the unimodular intersection form, its sign set by the orientation of the fundamental cycle.
@@ -345,7 +362,7 @@ Groups do not see everything: $S^2\vee S^4$ and ℂP$^2$ have the same integral 
 \end{itemize}
 Exact re-checks: \code{check\_projplanes.py} (74 checks; recomputes the ℂP$^2$ claims from the Lean sources and the ℍP$^2$ groups by its own elimination), \code{check\_hp2\_sparse.py} (4,598 checks; re-parses the Lean ℍP$^2$ data), \code{check\_hurwitz.py} (6,206 checks).
 
-\sect{The same question for probabilities}
+\sect{The same question for probabilities}\label{stop:prob}
 The pattern is not special to cohomology. Give a probability table for each \emph{context} (each set of variables observed together), with agreeing marginals on overlaps. Does one joint distribution reproduce them all? This is the marginal problem, and its sheaf-theoretic reading is contextuality \cite{AB11}. Vorob'ev \cite{Vor62} showed that every consistent family glues exactly when the cover of contexts is acyclic as a hypergraph (not $\check H^1=0$). On a cyclic cover the answer is a linear program, and both outcomes have certificates: a global table $q\ge0$ with $Mq=p$ (\lean{glues_of_check}), or a Farkas witness $y$ with $y^{\top}M\ge0$ and $y\cdot p<0$ (\lean{no_glue_of_farkas}), a test that every global distribution passes and the data fail.
 \begin{itemize}
 \item \emph{Specker's triangle} \cite{Spe60} (contexts $XY$, $YZ$, $XZ$): $X=Y$ and $Y=Z$ with certainty, $X\ne Z$ with certainty, each value with probability $1/2$. Every pair is a valid distribution; no joint one exists (\lean{tri_no_glue}).
@@ -354,7 +371,7 @@ The pattern is not special to cohomology. Give a probability table for each \emp
 \end{itemize}
 A re-check (358 checks) repeats each certificate exactly; numerically (floating-point LP) it cross-checks feasibility and glues 200 random one-parameter families on $XY$, $YZ$, consistent with Vorob'ev. The lesson is the same as for $\check H^1$: local consistency is not global existence, and when it fails there is a finite witness the kernel can check.
 
-\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3) and the Standard Model}
+\sect{Nonabelian gauge groups: S$_3$, SU(2), SU(3) and the Standard Model}\label{stop:gauge}
 For a nonabelian structure group $G$ the transition functions $g_{ij}\in G$ change under a gauge $h_i$ as $g_{ij}\mapsto h_i\,g_{ij}\,h_j^{-1}$. The classes form a pointed set, so the linear certificates above do not apply. What survives is holonomy: by \lean{hol_gauge}, for any group, the holonomy of a path from $a$ to $b$ becomes $h_a\,\mathrm{hol}\,h_b^{-1}$. An explicit gauge proves triviality; a closed loop with holonomy $\ne1$ proves an obstruction (\lean{not_trivial_of_hol}); for finite $G$, the absence of a \emph{simultaneous} conjugator of several loop holonomies proves inequivalence (\lean{not_cohom_of_check}); for $G=\mathrm{SU}(n,\mathbb{C})$, different Wilson loops (holonomy traces) around a closed loop exclude every $\mathrm{SU}(n,\mathbb{C})$-valued gauge (\lean{not_cohom_of_trace}).
 \begin{itemize}
 \item \emph{Abelianizing loses obstructions.} On the circle, an S$_3$ bundle whose sign shadow in $\mathbb{Z}/2$ is trivial (\lean{circle_sign_trivial}) is itself obstructed (\lean{NonAbelian.Examples.circle_obstructed}).
@@ -437,7 +454,7 @@ New theorems, each checked by the Lean kernel with the axioms \code{propext} and
 
 \textbf{The function that runs is the function proved about.} A small program reads the report: \code{custodes-policy} (\code{lean/Custodes/Policy/Main.lean}, a \code{lean\_exe} built with the library) reads \code{report.json} and prints \code{CODE n} and \code{RELEASE} or \code{REFUSE <step> <verdict or absent>}; it exits 0 for RELEASE, 1 for REFUSE and 2 for no decision. A release run of the runner writes \code{report.json}, runs the program on it, and refuses unless the program prints RELEASE, exits 0 and its code agrees with the runner's; an absent, crashing, timed-out or disagreeing program refuses, so the step fails closed. A refused release reads ``RELEASE REFUSED by the Lean policy'' in the bottom line and exits 1. After step~1, D1 exits 4 and a release refuses it; D2 is closed because the Lean decision requires all nine gates; D3 is refused (an absent or non-PASS gate refuses); D4 keeps WAIVED and now also exits 4. What the step does not yet do: the decision and the gate list are not signed (step~4).
 
-\sect{Planned families: what each will certify}
+\sect{Planned families: what each will certify}\label{stop:families}
 {\small
 \setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}p{2.3cm}XX@{}}
 \toprule
