@@ -4,9 +4,9 @@ paper = "fm17"
 main = "fm_rev17.tex"
 date = "17 December 2026"
 found_by = "found by an outside review of the rev.~18 draft"
-box_before = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black'''
+box_before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
 note = '''The same corrections are carried in rev.~18.'''
-appendix_intro = '''Errors found after the release of rev.~17, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes needed to fit the redrawn figure are not listed.'''
+appendix_intro = '''Errors found after the release of rev.~17, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the redrawn figure's placement, the running header, and the revision status box, moved to follow the bottom line up front.'''
 
 [[layout]]
 original = '''\begin{figure}[!t]\centering\resizebox{\linewidth}{!}{\input{fig_flow.tex}}'''
@@ -92,3 +92,34 @@ label_at = '''\caption{\protect\erratum{E9}'''
 [[erratum.replace_file]]
 target = "fig_flow.tex"
 with = "fm17/fig_flow.tex"
+
+[[addition]]
+id = "D1"
+where = '''Page 1, the box \emph{What this document is}'''
+before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+text = '''\begin{tcolorbox}[colback=black!3,colframe=black!55,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt,before skip=3pt,after skip=4pt]
+{\small\phantomsection\label{disclosure}\erratum{D1}{\textbf{What this document is.}} This manual does several jobs at once: technical report, architecture specification, roadmap, operating doctrine and release-assurance record. That is deliberate. The work it describes covers all five, since a verification system has to state its design, its limits, its plan and the evidence behind each release. The text was compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean's kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.}
+\end{tcolorbox}
+
+'''
+correction = '''Added a disclosure box: the document's several roles are deliberate; its text was compiled by an AI assistant at the author's direction; the prose is not the evidence, and the signed run records govern.'''
+reason = '''from 17 December 2026 every edition carries this disclosure on page 1 (docs/ERRATA\_SOP.md); it is added here as the one edition released before the rule that is still current.'''
+
+[[layout]]
+original = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt]
+{\small\textbf{Revision status.} Rev.\ 17, issued 17 December 2026, is the release edition for v0.1.8 and supersedes rev.~16, which is kept as the previous edition. It adds the seven steps of the v0.1.8 hardening, each with its label (page~\pageref{sec:plan}). All seven are in the main branch: v0.1.8 was merged on 17 December 2026 (pull request 63, squash commit \code{e97ee7c}) and published to PyPI: the release decision as a compiled Lean program with proved properties and exit code 4 for a run that passed only with waivers (step~1), the second kernel path (step~2), trusted challenge statements compared inside G4 (step~3), signing and signed run receipts (step~4), the export cross-check and the signed reuse of G3 verdicts (step~5), the sandbox (step~6) and the attack catalogue (step~7). Integration checks 6 and 7 are closed; G0 holds 229 planted cases; the attack catalogue refuses 31 of 31 entries, each for its named reason, which meets the hardening exit criterion. The three keys exist, and the challenge lock of the project's own target is signed by the owner key. The release battery, cold and signed with the release key at commit \code{27144f0}, passed 25 of 25 steps with exit code 0 (page~\pageref{sec:checks}). The timing ledger is described with the plan. Also added on 17 December 2026: the first step of a long-term domain validation program, a map of every domain that can be tested against known answers and where those answers could come from (page~\pageref{sec:validation}); no tests are chosen yet. The rest of rev.~16 stands: pull request 60 (squash commit \code{d257c8e}), the self-test faults on F1 and F2, \code{docstats}, the seven v0.1.8 design decisions and the order of work. The checks behind this revision are listed on page~\pageref{sec:checks}.
+% BATTERY-STATUS
+The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
+\end{tcolorbox}
+'''
+corrected = ''''''
+
+[[layout]]
+original = '''\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''
+corrected = '''\begin{tcolorbox}[colback=blue!3,colframe=blue!45!black,boxrule=0.6pt,arc=1pt,left=5pt,right=5pt,top=2pt,bottom=2pt]
+{\small\textbf{Revision status.} Rev.\ 17, issued 17 December 2026, is the release edition for v0.1.8 and supersedes rev.~16, which is kept as the previous edition. It adds the seven steps of the v0.1.8 hardening, each with its label (page~\pageref{sec:plan}). All seven are in the main branch: v0.1.8 was merged on 17 December 2026 (pull request 63, squash commit \code{e97ee7c}) and published to PyPI: the release decision as a compiled Lean program with proved properties and exit code 4 for a run that passed only with waivers (step~1), the second kernel path (step~2), trusted challenge statements compared inside G4 (step~3), signing and signed run receipts (step~4), the export cross-check and the signed reuse of G3 verdicts (step~5), the sandbox (step~6) and the attack catalogue (step~7). Integration checks 6 and 7 are closed; G0 holds 229 planted cases; the attack catalogue refuses 31 of 31 entries, each for its named reason, which meets the hardening exit criterion. The three keys exist, and the challenge lock of the project's own target is signed by the owner key. The release battery, cold and signed with the release key at commit \code{27144f0}, passed 25 of 25 steps with exit code 0 (page~\pageref{sec:checks}). The timing ledger is described with the plan. Also added on 17 December 2026: the first step of a long-term domain validation program, a map of every domain that can be tested against known answers and where those answers could come from (page~\pageref{sec:validation}); no tests are chosen yet. The rest of rev.~16 stands: pull request 60 (squash commit \code{d257c8e}), the self-test faults on F1 and F2, \code{docstats}, the seven v0.1.8 design decisions and the order of work. The checks behind this revision are listed on page~\pageref{sec:checks}.
+% BATTERY-STATUS
+The first v0.1.6 release battery (main branch at \code{d257c8e}) ended with 21 of 24 steps passed; it failed G2 and Pyright, both since fixed on the development branch. The second battery, on the main branch at commit \code{8020620} (pull request 61, merged), passed, and v0.1.6 was released to PyPI.}
+\end{tcolorbox}
+
+\sect{The doctrine: minimal-to-zero trust expeditionary mathematics}'''

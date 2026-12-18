@@ -332,7 +332,7 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
     body, _ = replace_macro(body, "errloc", 1, lambda a: f"\\phantomsection\\label{{errloc:{a[0]}}}")
     body = body.replace("\\protect\\erratum", "\\erratum")
     body, nerr = replace_macro(body, "erratum", 2,
-                               lambda a: f"\\textbf{{\\hyperlink{{erratum-{a[0]}}}{{[corrected: {a[0]}]}}}} {a[1]}")
+                               lambda a: f"\\textbf{{\\hyperlink{{erratum-{a[0]}}}{{[errata: {a[0]}]}}}} {a[1]}")
     if nerr:
         notes.append(f"{nerr} errata passage(s)")
     body, _ = replace_macro(body, "sect", 1, lambda a: f"\\subsection*{{{a[0]}}}")

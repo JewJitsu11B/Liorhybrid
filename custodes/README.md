@@ -9,6 +9,8 @@ A verification stack and SOP for proof-carrying scientific computation.
 Python computes, a Lean kernel certifies, and every gate in the pipeline is tested against planted
 violations.
 
+*How these documents are written. The field manual, the novelty review and this page were compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions. The prose is not the evidence: proofs are re-checked by Lean's kernel and an independent checker, computations are re-run by the gates, and quoted counts come from signed run records, which govern wherever the text disagrees with them.*
+
 Status: Phase 0 (gates) and Phase 1 (exact certificates; the algebras of the target) in place, plus two
 certificate families merged for v0.1.6: F1 linear programs (optimum, infeasibility, unboundedness, each with a
 witness) and F2 finite games (14 claim kinds, from Nash equilibria to interval games that abstain). Every

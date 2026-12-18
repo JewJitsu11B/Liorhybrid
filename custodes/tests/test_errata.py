@@ -126,3 +126,29 @@ def test_check_refuses_hand_edit_and_accepts_regeneration(tmp_path: Path, monkey
     # an edit on top of the regenerated edition: refused again
     (src / "t.tex").write_text((src / "t.tex").read_text(encoding="utf-8") + "%", encoding="utf-8")
     assert errata.cmd_check() == 1
+
+
+def test_addition_marked_listed_and_checked() -> None:
+    add = {"id": "D1", "where": "page 1", "before": "Alpha says one thing.",
+           "text": "\\erratum{D1}{Notice.} ", "correction": "added a notice", "reason": "a rule"}
+    t = run(manifest(addition=[add]))
+    assert "\\errloc{D1}\\erratum{D1}{Notice.} Alpha says one thing." in t
+    assert "1 addition (D1) was also made" in t
+    assert "\\hypertarget{erratum-D1}" in t and "(not in the edition as released)" in t
+    with pytest.raises(errata.SetupError, match="must mark itself"):
+        run(manifest(addition=[dict(add, text="Notice. ")]))
+    with pytest.raises(errata.SetupError, match="duplicate"):
+        run(manifest(addition=[dict(add, id="E1")]))
+
+
+def test_disclosure_required_unless_predating(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(errata, "ROOT", tmp_path)
+    src = tmp_path / "src"
+    for name, body in (("old", "no box"), ("new", "no box"),
+                       ("ok", "\\label{disclosure} The text was compiled by an AI assistant.")):
+        (src / name).mkdir(parents=True)
+        (src / name / "m.tex").write_text(body, encoding="utf-8")
+    eds = [{"src": "src/old", "predates_disclosure": True}]
+    bad = errata.disclosure_missing(src, eds)
+    assert len(bad) == 1 and bad[0].startswith("src/new:")
+    assert errata.disclosure_missing(src, eds + [{"src": "src/new", "predates_disclosure": True}]) == []

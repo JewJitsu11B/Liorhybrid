@@ -1,0 +1,24 @@
+# Errata manifest for the novelty review v0.6 (paper novelty06). Applied by tools/errata.py; see docs/ERRATA_SOP.md.
+# Its first two pages are posters, so the edition is marked by a red banner across the top of every page
+# instead of a watermark, and the errata box and the disclosure open page 3.
+paper = "novelty06"
+main = "novelty_review.tex"
+date = "17 December 2026"
+stamp = "banner"
+found_by = "none; this edition carries an addition only"
+heading = '''\exhibit{{E}}{{Errata ({date})}}'''
+box_before = '''\exhibit{0}{The brief: what moved since v0.5}'''
+note = ''''''
+appendix_intro = '''Additions made to v0.6 after its release under the errata procedure (\texttt{docs/ERRATA\_SOP.md}). No error has been found in this edition.'''
+
+[[addition]]
+id = "D1"
+where = '''Page 3, the box \emph{What this document is}'''
+before = '''\exhibit{0}{The brief: what moved since v0.5}'''
+text = '''\begin{tcolorbox}[colback=cream!60!white,colframe=navy,boxrule=0.8pt,arc=1mm,left=3mm,right=3mm]
+{\small\phantomsection\label{disclosure}\erratum{D1}{\textbf{What this document is.}} This review does several jobs at once: a comparison with public work, a summary of the project for readers outside formal methods, and a record of what has been tested so far. That is deliberate. The work it describes spans all three, and the field manual carries the full technical account. The text was compiled by an AI assistant (Claude, Anthropic) at the author's direction, from the project's code, run records and earlier editions, and gathers in one place what the author set out to learn. The prose is not the evidence. Proofs are re-checked by Lean's kernel and by an independent checker, computations are re-run by the gates, and the counts and timings quoted come from signed run records. Where the text and those records disagree, the records govern, and the difference is corrected as an erratum.}
+\end{tcolorbox}
+
+'''
+correction = '''Added a disclosure box: the review's several roles are deliberate; its text was compiled by an AI assistant at the author's direction; the prose is not the evidence, and the signed run records govern.'''
+reason = '''from 17 December 2026 every edition carries this disclosure at its opening (docs/ERRATA\_SOP.md); v0.6 is the current edition.'''
