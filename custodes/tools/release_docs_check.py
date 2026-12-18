@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUAL = ROOT / "docs" / "manual"
@@ -46,7 +46,7 @@ else:  # pragma: no cover
 
 
 def _latest(pattern: str, key: str) -> Path | None:
-    found = []
+    found: list[tuple[tuple[int, ...], Path]] = []
     for p in MANUAL.glob(pattern):
         m = re.search(key, p.name)
         if m:
@@ -78,10 +78,10 @@ def load_registry(root: Path) -> list[dict[str, Any]]:
     p = root / REGISTRY
     if not p.is_file():
         return []
-    eds = parse_toml(p.read_text(encoding="utf-8")).get("edition", [])
+    eds: object = parse_toml(p.read_text(encoding="utf-8")).get("edition", [])
     if not isinstance(eds, list):
         raise SetupError(f"{REGISTRY}: [[edition]] is not a list")
-    return [e for e in eds if isinstance(e, dict)]
+    return [cast("dict[str, Any]", e) for e in cast("list[object]", eds) if isinstance(e, dict)]
 
 
 def protected(ed: dict[str, Any]) -> tuple[list[str], list[str]]:
