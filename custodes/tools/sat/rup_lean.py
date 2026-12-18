@@ -131,7 +131,8 @@ LONG = 128
 
 class Emitter:
     """Writes `def`s so that no single definition holds more than `LONG` elements. A long list becomes
-    sub-definitions joined by `List.flatten`, in a tree when there are many. Measured reasons: one list
+    sub-definitions joined by `concat` (`List.flatten` written with recursors, so the kernel reduces it
+    by iota), in a tree when there are many. Measured reasons: one list
     literal of about 1,700 elements, or one definition of a few thousand elements even when split
     inside, exceeds the default `maxRecDepth`; and `f0 ++ f1 ++ ...` nests to the left, so the kernel
     re-walks every earlier part for each later one (8.7 GB on 545 parts)."""
@@ -159,9 +160,9 @@ class Emitter:
             groups = []
             for j in range(0, len(subs), LONG):
                 groups.append(self.fresh(name + "_g"))
-                self.lines.append(f"def {groups[-1]} : {typ} := List.flatten [" + ", ".join(subs[j:j + LONG]) + "]")
+                self.lines.append(f"def {groups[-1]} : {typ} := concat [" + ", ".join(subs[j:j + LONG]) + "]")
             subs = groups
-        self.lines.append(f"def {name} : {typ} := List.flatten [" + ", ".join(subs) + "]")
+        self.lines.append(f"def {name} : {typ} := concat [" + ", ".join(subs) + "]")
 
     def value(self, base: str, typ: str, xs: list[int]) -> str:
         """A short list inline; a long one as its own definitions, referenced by name."""
@@ -178,7 +179,8 @@ def render(cnf: list[Clause], proof: list[Step], mod: str, chunk_steps: int | No
     head = ["import Custodes.Social.Rup", ""]
     if heartbeats is not None:
         head.append(f"set_option maxHeartbeats {heartbeats}")
-    head += ["", f"namespace {ns}", "open Custodes.Social.Rup", ""]
+    head += ["", f"namespace {ns}", "open Custodes.Social.Rup", "",
+             "-- data joined by `concat` (kernel-only, see Rup.lean): no compiled code", "noncomputable section", ""]
     e = Emitter()
     ctyp = "List Int" if use_int else "Clause"
     items = [e.value("w", ctyp, c if use_int else [code(x) for x in c]) for c in cnf]
@@ -198,7 +200,7 @@ def render(cnf: list[Clause], proof: list[Step], mod: str, chunk_steps: int | No
         e.emit("proof", "List Step", sn)
         lines += e.lines
         lines.append("theorem refused : check cnf proof = false := by decide +kernel")
-        lines += ["", f"end {ns}", "", f"#print axioms {ns}.refused", ""]
+        lines += ["", "end", "", f"end {ns}", "", f"#print axioms {ns}.refused", ""]
         return "\n".join(lines)
     size = chunk_steps or max(1, len(sn))
     chunks = [sn[i:i + size] for i in range(0, len(sn), size)]
@@ -227,7 +229,7 @@ def render(cnf: list[Clause], proof: list[Step], mod: str, chunk_steps: int | No
                      "(by decide +kernel)")
     if use_int:
         lines.append("theorem cnf_unsatZ : UnsatZ cnfZ := unsatZ_of_unsat cnf_unsat")
-    lines += ["", f"end {ns}", "", f"#print axioms {ns}.cnf_unsat", ""]
+    lines += ["", "end", "", f"end {ns}", "", f"#print axioms {ns}.cnf_unsat", ""]
     return "\n".join(lines)
 
 

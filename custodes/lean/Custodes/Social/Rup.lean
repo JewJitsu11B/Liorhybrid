@@ -19,6 +19,12 @@ database), which was sound but too slow for the three-voter Arrow instance. What
 * **Proofs can be chunked.** `stepsOk t s₁ = true` and `stepsOk (addAll t s₁) s₂ = true` give
   `stepsOk t (s₁ ++ s₂) = true` (`stepsOk_append_of`), so a long proof is checked by several
   `decide +kernel` theorems, each its own declaration, composed by a lemma that recomputes nothing.
+* **The hot loops are written with recursors** (`halves`, `build`, `propagate`, `concat`). A function
+  defined by structural recursion reaches the kernel through `brecOn`, which builds a `below` tuple
+  per list cell; a recursor is reduced by iota directly. Measured on the three-voter IIA-all
+  instance: 17.1 s and 3.4 GB before, 11.4 s and 2.0 GB after.
+* **Large CNFs are joined with `concat`**, never with a chain of `++`: `++` nests to the left, and the
+  kernel then re-walks every earlier part for each later one (8.7 GB on 545 parts).
 
 Scope: RUP steps only (no RAT). Deletions are dropped by the producer; dropping a deletion only keeps
 more clauses available as hints, which is sound. A step whose id is reused overwrites the earlier entry,
@@ -29,6 +35,11 @@ unsatisfiability back to the `Int` reading of the same CNF.
 -/
 
 namespace Custodes.Social.Rup
+
+/- Only the kernel evaluates this checker. The compiler does not accept recursors, so definitions
+that depend on `halves`, `build`, `propagate` or `concat` are left noncomputable (compiled evaluation
+is not a route a certificate may take in any case). -/
+noncomputable section
 
 /-- A literal: `2 v` is the variable `v`, `2 v + 1` is its negation. -/
 abbrev Lit := Nat
@@ -180,80 +191,123 @@ theorem dbSat_ins {a : Assign} {t : Trie} {c : Clause} (k : Nat) (hdb : DBSat a 
   · exact hdb j h e
 
 /-- The elements at even positions and at odd positions. -/
-def halves {α : Type} : List α → List α × List α
-  | [] => ([], [])
-  | x :: xs => (x :: (halves xs).2, (halves xs).1)
+noncomputable def halves {α : Type} (l : List α) : List α × List α :=
+  List.rec ([], []) (fun x _ ih => (x :: ih.2, ih.1)) l
+
+theorem halves_nil {α : Type} : halves ([] : List α) = ([], []) := rfl
+theorem halves_cons {α : Type} (x : α) (xs : List α) :
+    halves (x :: xs) = (x :: (halves xs).2, (halves xs).1) := rfl
 
 theorem mem_halves {α : Type} : ∀ (l : List α) (x : α),
     (x ∈ (halves l).1 → x ∈ l) ∧ (x ∈ (halves l).2 → x ∈ l)
-  | [], _ => by simp [halves]
+  | [], _ => by simp [halves_nil]
   | y :: ys, x => by
     have ih := mem_halves ys x
-    simp only [halves, List.mem_cons]
+    simp only [halves_cons, List.mem_cons]
     exact ⟨fun h => h.elim Or.inl (fun h' => Or.inr (ih.2 h')), fun h => Or.inr (ih.1 h)⟩
 
 /-- The trie holding `L[k]` under key `k`, built in one pass (a Braun tree): the root holds `L[0]`, the
 left subtree the odd positions, the right subtree the even positions from 2 on. Building it directly,
 instead of by one insertion per clause, keeps the kernel's work and memory near linear. -/
-def build : Nat → List (Option Clause) → Trie
-  | 0, _ => .leaf
-  | _ + 1, [] => .leaf
-  | n + 1, x :: xs => .node x (build n (halves xs).1) (build n (halves xs).2)
+noncomputable def build (n : Nat) : List Clause → Trie :=
+  Nat.rec (fun _ => .leaf)
+    (fun _ ih L => List.casesOn L .leaf
+      (fun c cs => .node (some c) (ih (halves cs).1) (ih (halves cs).2))) n
+
+theorem build_zero (L : List Clause) : build 0 L = .leaf := rfl
+theorem build_nil (n : Nat) : build (n + 1) [] = .leaf := rfl
+theorem build_cons (n : Nat) (c : Clause) (cs : List Clause) :
+    build (n + 1) (c :: cs) = .node (some c) (build n (halves cs).1) (build n (halves cs).2) := rfl
 
 /-- Whatever the built trie returns is an element of the list. Only this direction matters for
 soundness; that keys land where DIMACS numbers them is what makes the hints of a real proof resolve. -/
-theorem find?_build : ∀ (n : Nat) (L : List (Option Clause)) (j : Nat) (h : Clause),
-    (build n L).find? j = some h → some h ∈ L
-  | 0, _, _, _, hf => by simp [build, Trie.find?] at hf
-  | _ + 1, [], _, _, hf => by simp [build, Trie.find?] at hf
-  | n + 1, x :: xs, j, h, hf => by
-    simp only [build, Trie.find?] at hf
+theorem find?_build : ∀ (n : Nat) (L : List Clause) (j : Nat) (h : Clause),
+    (build n L).find? j = some h → h ∈ L
+  | 0, _, _, _, hf => by simp [build_zero, Trie.find?] at hf
+  | _ + 1, [], _, _, hf => by simp [build_nil, Trie.find?] at hf
+  | n + 1, c :: cs, j, h, hf => by
+    simp only [build_cons, Trie.find?] at hf
     by_cases hj : j = 0
-    · simp only [hj, ite_true] at hf
-      rw [hf]; exact List.mem_cons_self
+    · simp only [hj, ite_true, Option.some.injEq] at hf
+      rw [← hf]; exact List.mem_cons_self
     · simp only [hj, ite_false] at hf
       apply List.mem_cons_of_mem
       by_cases hjo : j % 2 = 1
       · simp only [hjo, ite_true] at hf
-        exact (mem_halves xs _).1 (find?_build n _ _ h hf)
+        exact (mem_halves cs _).1 (find?_build n _ _ h hf)
       · simp only [hjo, ite_false] at hf
-        exact (mem_halves xs _).2 (find?_build n _ _ h hf)
+        exact (mem_halves cs _).2 (find?_build n _ _ h hf)
 
-/-- The input database: clause `i` of `f` (counting from 1) under id `i`, as in DIMACS and LRAT. -/
-def initDB (f : List Clause) : Trie := build fuel (none :: f.map some)
+/-- The input database: clause `i` of `f` (counting from 1) under id `i`, as in DIMACS and LRAT.
+Key `0` is empty; the keys `1, 2, ...` hold `f` as `build` places a list whose head is key `0`. -/
+def initDB (f : List Clause) : Trie := .node none (build fuel (halves f).1) (build fuel (halves f).2)
 
 theorem dbSat_initDB {a : Assign} {f : List Clause} (hs : Sat a f) : DBSat a (initDB f) := by
   intro j h hf
-  have hm := find?_build fuel _ j h hf
-  simp only [List.mem_cons, List.mem_map] at hm
-  rcases hm with e | ⟨c, hc, e⟩
-  · cases e
-  · exact Option.some.inj e ▸ hs c hc
+  simp only [initDB, Trie.find?] at hf
+  by_cases hj : j = 0
+  · simp [hj] at hf
+  · simp only [hj, ite_false] at hf
+    by_cases hjo : j % 2 = 1
+    · simp only [hjo, ite_true] at hf
+      exact hs h ((mem_halves f _).1 (find?_build fuel _ _ h hf))
+    · simp only [hjo, ite_false] at hf
+      exact hs h ((mem_halves f _).2 (find?_build fuel _ _ h hf))
+
+/-- `List.flatten`, written with recursors so the kernel reduces it by iota directly. Certificates
+join the parts of a large CNF with it. -/
+noncomputable def concat {α : Type} (ls : List (List α)) : List α :=
+  List.rec [] (fun l _ ih => List.rec ih (fun x _ r => x :: r) l) ls
+
+theorem concat_eq {α : Type} (ls : List (List α)) : concat ls = ls.flatten := by
+  have inner : ∀ (l acc : List α), List.rec (motive := fun _ => List α) acc (fun x _ r => x :: r) l
+      = l ++ acc := by
+    intro l acc
+    induction l with
+    | nil => rfl
+    | cons x l ih => exact congrArg (x :: ·) ih
+  induction ls with
+  | nil => rfl
+  | cons l ls ih =>
+    show List.rec (motive := fun _ => List α) (concat ls) (fun x _ r => x :: r) l = (l :: ls).flatten
+    rw [inner, ih, List.flatten_cons]
 
 /-! ## Unit propagation -/
 
 /-- Unit propagation along the hint list. `τ` holds the literals assumed true. Succeeds when some
 hint clause has every literal falsified by `τ`; a hint clause with exactly one literal not falsified
 adds that literal; anything else fails. -/
-def propagate (t : Trie) : Nat → List Nat → Bool
-  | _, [] => false
-  | τ, i :: hs =>
-    match t.find? i with
-    | none => false
-    | some h =>
-      match h.filter (fun l => !mem τ (neg l)) with
-      | [] => true
-      | [l] => propagate t (add τ l) hs
-      | _ :: _ :: _ => false
+noncomputable def propagate (t : Trie) (τ : Nat) (hs : List Nat) : Bool :=
+  List.rec (motive := fun _ => Nat → Bool) (fun _ => false)
+    (fun i _ ih σ =>
+      match t.find? i with
+      | none => false
+      | some h =>
+        match h.filter (fun l => !mem σ (neg l)) with
+        | [] => true
+        | [l] => ih (add σ l)
+        | _ :: _ :: _ => false) hs τ
+
+theorem propagate_nil (t : Trie) (τ : Nat) : propagate t τ [] = false := rfl
+
+theorem propagate_cons (t : Trie) (τ i : Nat) (hs : List Nat) :
+    propagate t τ (i :: hs) =
+      match t.find? i with
+      | none => false
+      | some h =>
+        match h.filter (fun l => !mem τ (neg l)) with
+        | [] => true
+        | [l] => propagate t (add τ l) hs
+        | _ :: _ :: _ => false := rfl
 
 theorem propagate_sound (a : Assign) (t : Trie) (hdb : DBSat a t) :
     ∀ (hs : List Nat) (τ : Nat), propagate t τ hs = true → Good a τ → False := by
   intro hs
   induction hs with
-  | nil => intro τ hp; simp [propagate] at hp
+  | nil => intro τ hp; rw [propagate_nil] at hp; cases hp
   | cons i hs ih =>
     intro τ hp hτ
-    unfold propagate at hp
+    rw [propagate_cons] at hp
     split at hp
     · simp at hp
     · rename_i h hlk
@@ -458,5 +512,7 @@ theorem fault_forward_hint : check cnf3 [(5, [4], [1, 6]), (6, [], [5, 3, 4])] =
 
 /-- Planted fault, the empty clause is never derived. -/
 theorem fault_no_empty : check cnf3 [(5, [4], [1, 2])] = false := by decide +kernel
+
+end
 
 end Custodes.Social.Rup
