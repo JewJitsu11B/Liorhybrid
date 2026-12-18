@@ -1374,18 +1374,33 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
 
         if cfg.get("certs"):
             sys.path.insert(0, str(CUSTODES / "python"))
-            from custodes_cert import emit
+            from custodes_cert import emit, heartbeats
             files = sorted(q for d in t.cfg.get("certs", {}).get("dirs", []) for q in (t.root / d).glob("*.json"))
             if not files:
                 rep.fail("replay.certs: no certificates found")
             for i, p in enumerate(files):
-                src, _ = emit.emit(json.loads(p.read_text()))
+                # the heartbeat limit the certificate's sidecar declares (decision 4); a bad declaration is refused
+                # for its named reason, never replaced by Lean's default
+                try:
+                    declared = heartbeats.declared(p)
+                except heartbeats.HeartbeatError as hb_err:
+                    rep.fail(f"cert {p.name}: {hb_err}")
+                    continue
+                src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
                 mod = f"G3Cert{i}"
                 ud = td / mod
                 ud.mkdir()
+                limit = (f"its declared limit of {declared}" if declared is not None
+                         else f"Lean's default limit of {heartbeats.DEFAULT} (no max_heartbeats declared)")
 
-                def prep(src: str = src, mod: str = mod, ud: Path = ud) -> None:
-                    compile_module(CUSTODES / "lean", src, mod, ud)
+                def prep(src: str = src, mod: str = mod, ud: Path = ud, name: str = p.name, limit: str = limit) -> None:
+                    try:
+                        compile_module(CUSTODES / "lean", src, mod, ud)
+                    except GateError as e:
+                        if heartbeats.exceeded(str(e)):   # an overrun is named, never a plain compile failure
+                            raise GateError(f"{heartbeats.R_EXCEEDED}: cert {name}: the check used more than "
+                                            f"{limit} heartbeats: {e}") from e
+                        raise
                 jobs.append(unit(f"cert {p.name}", CUSTODES / "lean", [mod], ud, ud, 0.0, prep))
 
         reps = [Report("G3") for _ in jobs]

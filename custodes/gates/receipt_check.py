@@ -8,7 +8,9 @@ with keys/allowed_signers). Checks, in order (custodes_cert.receipt.problems): t
 (namespace custodes.receipt/1, a principal allowed it); its structure; that the checkout's tree hash today is the
 one the receipt names (a receipt replayed on another tree, A13); that its override-log head is still in the log
 (A16); that report.json is signed (custodes.runreport/1, so a verdict edited after signing fails, A20) and is the
-report the receipt was issued for. Exit 0 the receipt holds, 1 it does not."""
+report the receipt was issued for; and, for a receipt that says it is a release, that it is signed by the release
+key whose fingerprint is pinned outside the checkout (runner.accept_receipt: A4 and the release pin). Exit 0 the
+receipt holds, 1 it does not."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout
 from gates.common import CUSTODES, GateError, Report, main_wrapper  # noqa: E402
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import receipt, sign  # noqa: E402
+from custodes_cert import receipt, runner, sign  # noqa: E402
 
 
 def gate() -> int:
@@ -32,8 +34,8 @@ def gate() -> int:
     rep = Report("RECEIPT")
     if not sign.enabled(root):
         raise GateError(f"no {sign.ALLOWED_REL.as_posix()} in {root}: nothing to verify a receipt against")
-    jp = rp.parent / "report.json"
-    probs = receipt.problems(rp, root, report_json=jp if jp.is_file() else None)
+    probs = runner.accept_receipt(rp.parent, root) if rp.is_file() else \
+        [f"signature missing: no {rp.name} in {rp.parent}"]
     for p in probs:
         rep.fail(p)
     if not probs:

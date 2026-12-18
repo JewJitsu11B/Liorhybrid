@@ -1,0 +1,2 @@
+fail
+heartbeats-bad-sidecar: python/examples/det.json: max_heartbeats must be a positive integer, got '300000'

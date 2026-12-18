@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import incidents, preflight, receipt, release_pin, sign, timings, toolcert, treehash
+from . import heartbeats, incidents, passledger, preflight, receipt, release_pin, sign, timings, toolcert, treehash
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -841,6 +841,75 @@ def _record_timings(outcomes: list[StepOutcome], release: bool, jobs: int, run_i
 BUILD_FAILED = "build failed, step not run: "
 
 
+def _heartbeat_record(root: Path) -> dict[str, object] | None:
+    """The receipt's `max_heartbeats` (decision 4): Lean's default, the policy ceiling and every limit a certificate
+    sidecar declares (heartbeats.receipt_record). Never fails the run: an unreadable policy is recorded as such."""
+    try:
+        return heartbeats.receipt_record(root)
+    except (OSError, ValueError) as e:
+        return {"default": heartbeats.DEFAULT, "error": f"{type(e).__name__}: {e}"}
+
+
+LEDGER_PREFIX = "runner:"   # pass-ledger step names of runner verdicts (G3 keeps its own entries)
+
+
+def _ledger_verdict(o: StepOutcome) -> str | None:
+    """The pass-ledger verdict of a step outcome: PASS, FAIL, TIMEOUT or ERROR; None for a step that did not run
+    to a verdict of its own (SKIP, REUSED, a cancel) or passed only with waivers (WAIVED is not a pass)."""
+    if o.status in ("PASS", "FAIL"):
+        return o.status
+    if o.status == "ERROR" and not o.summary.startswith("cancelled"):
+        return "TIMEOUT" if o.summary.startswith(TIMEOUT_REASON) else "ERROR"
+    return None
+
+
+def _ledger_inputs(ctx: _Ctx, step: Step, tree: str) -> list[passledger.Input]:
+    """What a runner verdict depends on: the checkout's tree hash, the step's own registry entry, the run's
+    configuration and the toolchain with its pinned kernel binaries."""
+    tc = receipt.toolchain(ctx.root)
+    return [("tree:checkout", tree),
+            passledger.config_input("step", {"id": step.id, "command": step.command, "needs": step.needs,
+                                             "scope": step.scope or {}, "kind": step.kind,
+                                             "timeout_s": step.timeout_s or ctx.cfg.timeout_s}),
+            passledger.config_input("run", {"target": ctx.cfg.target, "strict_types": ctx.cfg.strict_types,
+                                            "no_waivers": ctx.cfg.no_waivers}),
+            passledger.config_input("toolchain", {"toolchain": tc, "binaries": receipt.binaries(ctx.root, tc)})]
+
+
+def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None:
+    """Every step verdict of the run into the pass ledger (passledger.record), TIMEOUT and record-only included
+    (neither is ever reused). Never in a release run, never for G0 or the preflight, never inside G0 (cold), never
+    when G0 ran and did not pass, and only for a signed run whose tree did not change while it ran. Never raises,
+    never changes the result. Returns a note for the report, or None when the run does not record."""
+    if ctx.cfg.release or ctx.signing_key is None or passledger.cold():
+        return None
+    g0 = next((o for o in outcomes if o.step == G0_STEP), None)
+    if g0 is not None and g0.status != "PASS":
+        return "Pass ledger: nothing recorded (G0 did not pass, so no verdict of this run is trusted)."
+    try:
+        end = treehash.tree_hash(ctx.root, ctx.tree_exclude)
+    except treehash.TreeHashError as e:
+        return f"Pass ledger: nothing recorded (tree hash failed: {e})."
+    if end != ctx.tree_hash_start:
+        return "Pass ledger: nothing recorded (the tree changed while the run was going)."
+    steps = {s.id: s for s in ctx.reg.steps}
+    done: list[str] = []
+    for o in outcomes:
+        st = steps.get(o.step)
+        verdict = _ledger_verdict(o)
+        if st is None or verdict is None or o.step in (G0_STEP, PREFLIGHT_STEP):
+            continue
+        try:
+            p, _why = passledger.record(ctx.root, LEDGER_PREFIX + o.step, _ledger_inputs(ctx, st, end), verdict,
+                                        record_only=st.kind == RECORD, release=ctx.cfg.release,
+                                        fields={"run": ctx.run_id})
+        except (passledger.LedgerError, sign.SignError, OSError) as e:
+            return f"Pass ledger: recording stopped at {o.step} ({type(e).__name__}: {e})."
+        if p is not None:
+            done.append(f"{o.step} {verdict}")
+    return f"Pass ledger: {len(done)} step verdict(s) recorded ({', '.join(done) or 'none'})."
+
+
 def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
     """A5 (v0.1.8.1 step 16): every process error of the run into the incident log, as a draft: a step that
     timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once). A FAIL is a
@@ -1028,7 +1097,7 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
     res = preflight.Result()
     res.checks = preflight.general_checks(preflight.RunPlan(
         root=root, steps=plans, release=cfg.release, signs=sign.enabled(root),
-        kinds=preflight.RUN_KINDS + (preflight.G3_KINDS if g3 is not None else ()), run_timeout_s=cfg.timeout_s,
+        kinds=preflight.signing_kinds(g3 is not None, cfg.release, env), run_timeout_s=cfg.timeout_s,
         report_dir=report_dir, budget_gb=settings.budget_g if settings is not None else None, lock_held=True,
         env=env))
     if settings is not None:
@@ -1378,12 +1447,14 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
         rewrite()
         sign.sign(json_path, key, "runreport")
         policy = doc.get("policy")
+        kinds = {s.id: s.kind for s in ctx.reg.steps}
         rec = receipt.build(
             root=ctx.root, run_id=ctx.run_id, started=started, finished=finished, release=ctx.cfg.release,
             exit_code=code, tree_hash_start=ctx.tree_hash_start, exclude=ctx.tree_exclude, report_json=json_path,
-            steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code} for o in outcomes],
+            steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code, "kind": kinds.get(o.step, "decide")}
+                   for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
-            signer=receipt.principal_of(key, ctx.root))
+            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root))
         if ctx.cfg.release:
             _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
         else:
@@ -1464,6 +1535,12 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
                      "nothing from this run is signed.")
 
     _record_timings(outcomes, ctx.cfg.release, ctx.jobs, ctx.run_id)
+    try:
+        ledger_note = _record_passledger(ctx, outcomes)
+    except Exception as e:   # noqa: BLE001  (the pass ledger never changes a run's result)
+        ledger_note = f"Pass ledger: not recorded ({type(e).__name__}: {e})."
+    if ledger_note is not None:
+        notes.append(ledger_note)
     try:
         recorded = _capture_incidents(ctx, outcomes) if ctx.cfg.incidents else []
     except Exception as e:   # noqa: BLE001  (the incident log never changes a run's result)

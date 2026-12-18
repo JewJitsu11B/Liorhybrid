@@ -44,7 +44,7 @@ from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 
 SINGULAR = {"families": "family", "items": "item"}
-Z3_FAMILIES = {"unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting"}
+Z3_FAMILIES = {"unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting", "sat"}
 MUTMUT_ALLOWED = ("python/custodes_cert/**", "gates/**")
 RANDOMIZED = ("python/check_*.py",)
 ALLOW_ONLY = {  # tool -> the only files it may run on
@@ -358,11 +358,6 @@ def gate() -> int:
     if waived and not a.no_waivers:
         print(f"WAIVERS G8: {len(waived)} violation(s) waived, not passed; see the WAIVED lines above")
     return rep.finish()
-
-
-# F3b Boolean certificates (v0.1.8.1 step 18, s18c; requested by step 14): Z3 decides their CNFs from scratch
-# (tools/independent/z3_certs.py, family sat). Appended block; the integration merges it into the set above.
-Z3_FAMILIES.add("sat")
 
 
 if __name__ == "__main__":

@@ -1,2 +1,2 @@
 fail
-out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, unique_solve, voting
+out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, sat, unique_solve, voting

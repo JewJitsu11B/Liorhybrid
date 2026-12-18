@@ -52,6 +52,8 @@ CATEGORIES: dict[str, str] = {
     "E-DIAG": "wrong diagnosis acted upon",
     "E-DOC": "documents out of step with what was run",
     "E-RULE": "breach of a standing rule",
+    "E-TOOL": "a helper written for the work (merge resolver, script) did the wrong thing",   # wave 3
+    "E-TEST": "a test that is wrong or unsafe: asserts the wrong thing, or acts on real keys or files",   # wave 3
 }
 PHASES = ("launch", "build", "gate", "test", "integration", "documents", "release")
 REQUIRED = ("schema", "id", "phase", "category", "what")

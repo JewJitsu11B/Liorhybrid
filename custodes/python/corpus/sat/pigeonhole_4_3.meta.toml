@@ -1,6 +1,6 @@
 # provenance for pigeonhole_4_3.json (not part of the hashed certificate)
 spec_id = "B.sat_unsat"
-source = "constructed; the classic pigeonhole formula (Cook and Reckhow 1979 for its proof complexity, citation unvalidated)"
+source = "constructed; the classic pigeonhole formula (Cook and Reckhow 1979 for its proof complexity, citation validated, docs/CITATIONS_VALIDATED.md row cookreckhow1979)"
 citation_status = "constructed"
 assumptions = "variable 3 i + j + 1 says pigeon i (0..3) sits in hole j (0..2)"
 claim = "no assignment puts every one of 4 pigeons in one of 3 holes with no hole holding two"

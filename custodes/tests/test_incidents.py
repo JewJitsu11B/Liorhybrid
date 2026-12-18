@@ -241,7 +241,7 @@ def test_timed_killed_and_unrunnable_commands_are_incidents(tmp_path: Path) -> N
 @needs_time
 def test_timed_budget_refusal_and_usage_errors_are_incidents(tmp_path: Path) -> None:
     r = timed(tmp_path, "big", "--budget", "64", "--", "true")    # 64 GB from a 4 GB pool: refused
-    assert r.returncode != 0
+    assert r.returncode == 2   # membudget's named refusal, never the exit code of a command FAIL
     r2 = timed(tmp_path, "use", "--bogus", "--", "true")
     assert r2.returncode == 2
     got = {str(e["step"]): e for e in logged()}

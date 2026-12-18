@@ -39,7 +39,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypedDict
 
-from . import SCHEMA, emit, run, schema, specs, specs_marginal, specs_moderation, specs_sat, specs_voting
+from . import SCHEMA, emit, heartbeats, run, schema, specs, specs_marginal, specs_moderation, specs_sat, specs_voting
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -581,7 +581,7 @@ def custodiet_exe() -> str | None:
 
 
 PY_RECHECKS = {"F1": "check_lp.py", "F2": "check_games.py", "F3": "check_voting.py", "F1-coop": "check_core.py",
-               "F1-marg": "check_marginal.py", "F4": "check_kan_bounds.py", "F3b": "check_sat.py"}
+               "F1-marg": "check_marginal.py", "F4": "check_moderation.py", "F3b": "check_sat.py"}
 # Arguments a re-check script needs before the certificate (check_marginal.py re-checks given certificates only
 # under --certs; without it, it runs its whole own suite and ignores the file).
 PY_RECHECK_ARGS: dict[str, tuple[str, ...]] = {"F1-marg": ("--certs",)}
@@ -626,7 +626,7 @@ def _py_recheck(script: Path, path: Path, pre: tuple[str, ...] = ()) -> tuple[st
 def recheck(cert: object) -> Response:
     """Validate, then an independent re-check: the Rust exact re-check where it covers the spec, else the family's
     own script (PY_RECHECKS: check_lp.py, check_games.py, check_voting.py, check_core.py, check_marginal.py,
-    check_kan_bounds.py, check_sat.py). Trust `recheck` at most, never `kernel`."""
+    check_moderation.py, check_sat.py). Trust `recheck` at most, never `kernel`."""
     t0 = time.monotonic()
     ok, errs = _validate(cert)
     c = cert if schema.is_obj(cert) else {}
@@ -667,18 +667,22 @@ def recheck(cert: object) -> Response:
 
 # ------------------------------------------------------------------ check (kernel), with REUSED
 
-def reuse_inputs(cert: dict[str, Any]) -> dict[str, str]:
+def reuse_inputs(cert: dict[str, Any], max_heartbeats: int | None = None) -> dict[str, str]:
     """Everything a kernel verdict depends on: the certificate's recomputed seal, the exact Lean source the runner
-    would compile, the toolchain, the Lake manifest, and the Custodes library sources (tree hash of lean/ minus
-    .lake). A change to any of them changes the reuse key."""
+    would compile (with the heartbeat limit its sidecar declares, decision 4), the toolchain, the Lake manifest,
+    and the Custodes library sources (tree hash of lean/ minus .lake). A change to any of them changes the reuse
+    key. A declared limit is also an input of its own; with none declared the inputs are as before."""
     from . import treehash
     band = run.auto_band(cert)
-    src, _res = emit.emit(cert, band, "auto")
+    src, _res = emit.emit(cert, band, "auto", max_heartbeats)
     lean = run.LEAN_DIR
-    return {"cert_sha256": schema.digest(cert), "lean_sha256": hashlib.sha256(src.encode()).hexdigest(),
-            "toolchain": (lean / "lean-toolchain").read_text().strip(),
-            "manifest_sha256": hashlib.sha256((lean / "lake-manifest.json").read_bytes()).hexdigest(),
-            "library_tree": treehash.tree_hash(lean, exclude=(".lake",))}
+    out = {"cert_sha256": schema.digest(cert), "lean_sha256": hashlib.sha256(src.encode()).hexdigest(),
+           "toolchain": (lean / "lean-toolchain").read_text().strip(),
+           "manifest_sha256": hashlib.sha256((lean / "lake-manifest.json").read_bytes()).hexdigest(),
+           "library_tree": treehash.tree_hash(lean, exclude=(".lake",))}
+    if max_heartbeats is not None:
+        out["max_heartbeats"] = str(max_heartbeats)
+    return out
 
 
 def reuse_key(inputs: dict[str, str]) -> str:
@@ -714,10 +718,13 @@ def find_reusable(inputs: dict[str, str], store: Path) -> dict[str, Any] | None:
     return out
 
 
-def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | None = None) -> Response:
+def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | None = None,
+          cert_path: Path | None = None) -> Response:
     """Validate, then the Lean kernel (custodes_cert.run.run_cert). No sandbox yet. With `reuse`, a stored PASS
     whose reuse key equals the key of the current inputs is returned as REUSED, never as PASS. Release runs do
-    not call this (plan section 7, option (a)): the gates replay everything."""
+    not call this (plan section 7, option (a)): the gates replay everything. When the certificate's file is
+    known (`cert_path`), the heartbeat limit its sidecar declares (heartbeats.declared, decision 4) is passed to
+    the emitter and the kernel run; a refused declaration is an ERROR before Lean runs."""
     t0 = time.monotonic()
     ok, errs = _validate(cert)
     c = cert if schema.is_obj(cert) else {}
@@ -725,8 +732,15 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
     if not ok:
         data["stage"] = "validate"
         return _respond("check", "REJECT", "validated", data, errs, t0)
+    try:
+        max_hb = heartbeats.declared(cert_path) if cert_path is not None else None
+    except heartbeats.HeartbeatError as ex:
+        data["stage"] = "heartbeats"
+        return _respond("check", "ERROR", "validated", data, [_err(str(ex))], t0)
+    if max_hb is not None:
+        data["max_heartbeats"] = max_hb
     st = store or store_dir()
-    inputs = reuse_inputs(c)
+    inputs = reuse_inputs(c, max_hb)
     key = reuse_key(inputs)
     if reuse:
         rec = find_reusable(inputs, st)
@@ -735,7 +749,7 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
             return _respond("check", "REUSED", "kernel", data, [], t0,
                             {"reuse_key": key, "reused_run": rec.get("run_id"), "reused_at": rec.get("at"),
                              "reuse_inputs": inputs})
-    v = run.run_cert(c, timeout=timeout)
+    v = run.run_cert(c, timeout=timeout, max_heartbeats=max_hb)
     data.update({k: v[k] for k in ("result", "axioms", "lean_sha256", "lean_file", "band_rows", "engine") if k in v})
     run_id = uuid.uuid4().hex
     prov = {"run_id": run_id, "reuse_inputs": inputs, "would_reuse_key": key}
@@ -809,7 +823,7 @@ def dispatch(argv: list[str]) -> Response:
         return validate(cert)
     if verb == "recheck":
         return recheck(cert)
-    return check(cert, timeout=a.timeout, reuse=a.reuse)
+    return check(cert, timeout=a.timeout, reuse=a.reuse, cert_path=Path(a.file))
 
 
 def main(argv: list[str] | None = None) -> int:

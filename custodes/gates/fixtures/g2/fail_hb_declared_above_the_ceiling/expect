@@ -1,0 +1,2 @@
+fail
+heartbeats-above-ceiling: python/examples/det.json: declared max_heartbeats = 800000; it exceeds the policy ceiling 400000

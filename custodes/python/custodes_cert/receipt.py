@@ -4,7 +4,12 @@ A receipt states what a run checked and what it found, signed by the battery key
 
     {"schema": "custodes.receipt/1", "run_id", "started", "finished", "release", "exit_code",
      "tree_hash", "tree_hash_start", "tree_exclude", "toolchain", "binaries", "override_log_head",
-     "report_sha256", "steps": [{"step", "status", "exit_code"}], "policy", "signer"}
+     "report_sha256", "steps": [{"step", "status", "exit_code", "kind"}], "policy", "signer",
+     "max_heartbeats" (optional)}
+
+- `kind` of a step is "decide" or "record" (A2); receipts written before it carry no `kind`.
+- `max_heartbeats` (heartbeats.receipt_record) is Lean's default limit, the policy ceiling and every limit a
+  certificate sidecar declares (decision 4); receipts written before it lack the key, which is allowed.
 
 - `tree_hash_start` is the tree when the run began, `tree_hash` when it ended (treehash.py; the report folder
   and .custodiet/ excluded, since the run itself writes there). A receipt speaks for the tree `tree_hash` names.
@@ -31,6 +36,8 @@ from .schema import canonical, is_list, is_obj
 RECEIPT_SCHEMA = "custodes.receipt/1"
 KEYS = ("schema", "run_id", "started", "finished", "release", "exit_code", "tree_hash", "tree_hash_start",
         "tree_exclude", "toolchain", "binaries", "override_log_head", "report_sha256", "steps", "policy", "signer")
+# optional keys (v0.1.8.1 wave 3): absent from receipts written before them, so a receipt without them still holds
+OPTIONAL_KEYS = ("max_heartbeats",)
 LATEST_REL = Path(".custodiet") / "receipt.json"
 ALWAYS_EXCLUDED = (".custodiet",)
 JsonObj = dict[str, Any]
@@ -80,9 +87,10 @@ def principal_of(key: Path, root: Path) -> str | None:
 
 def build(*, root: Path, run_id: str, started: str, finished: str, release: bool, exit_code: int,
           tree_hash_start: str, exclude: tuple[str, ...], report_json: Path, steps: list[JsonObj],
-          policy: JsonObj | None, signer: str | None) -> JsonObj:
+          policy: JsonObj | None, signer: str | None, max_heartbeats: JsonObj | None = None) -> JsonObj:
     tc = toolchain(root)
     pol = None if policy is None else {"decision": str(policy.get("decision")), "detail": str(policy.get("detail"))}
+    extra: JsonObj = {} if max_heartbeats is None else {"max_heartbeats": max_heartbeats}
     return {
         "schema": RECEIPT_SCHEMA, "run_id": run_id, "started": started, "finished": finished,
         "release": bool(release), "exit_code": int(exit_code),
@@ -91,8 +99,9 @@ def build(*, root: Path, run_id: str, started: str, finished: str, release: bool
         "override_log_head": overrides.log_head(root),
         "report_sha256": hashlib.sha256(report_json.read_bytes()).hexdigest(),
         "steps": [{"step": str(s["step"]), "status": str(s["status"]),
-                   "exit_code": None if s.get("exit_code") is None else int(s["exit_code"])} for s in steps],
-        "policy": pol, "signer": signer,
+                   "exit_code": None if s.get("exit_code") is None else int(s["exit_code"]),
+                   **({} if s.get("kind") is None else {"kind": str(s["kind"])})} for s in steps],
+        "policy": pol, "signer": signer, **extra,
     }
 
 
@@ -113,7 +122,7 @@ def structure_problems(rec: object) -> list[str]:
     if not is_obj(rec):
         return ["receipt is not a JSON object"]
     out = [f"receipt lacks {k!r}" for k in KEYS if k not in rec]
-    out += [f"receipt has unknown key {k!r}" for k in sorted(set(rec) - set(KEYS))]
+    out += [f"receipt has unknown key {k!r}" for k in sorted(set(rec) - set(KEYS) - set(OPTIONAL_KEYS))]
     if rec.get("schema") != RECEIPT_SCHEMA:
         out.append(f"receipt schema is {rec.get('schema')!r}, expected {RECEIPT_SCHEMA!r}")
     if "steps" in rec and not is_list(rec["steps"]):
@@ -168,8 +177,10 @@ def main(argv: list[str] | None = None) -> int:
     """python -m custodes_cert.receipt [--root DIR] verify REPORT_DIR
 
     Verify REPORT_DIR/receipt.json (and REPORT_DIR/report.json with it) for the checkout at --root (default: the
-    current folder). Prints OK and the run's bottom facts, or one line per problem. Exit 0 holds, 1 does not,
-    2 usage."""
+    current folder). A receipt that says it is a release must also be signed by the release key whose
+    fingerprint is pinned outside the checkout (runner.accept_receipt: A4 and the release pin). This is what
+    `custodiet verify` runs. Prints OK and the run's bottom facts, or one line per problem. Exit 0 holds, 1 does
+    not, 2 usage."""
     import argparse
     ap = argparse.ArgumentParser(prog="custodiet verify", description="verify a signed run receipt")
     ap.add_argument("--root", default=".")
@@ -179,11 +190,12 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(a.root).resolve()
     d = Path(a.report_dir)
     d = d if d.is_absolute() else (Path.cwd() / d)
-    rp, jp = d / "receipt.json", d / "report.json"
+    rp = d / "receipt.json"
     if not rp.is_file():
         print(f"signature missing: no receipt.json in {d} (the run was not signed)")
         return 1
-    probs = problems(rp, root, report_json=jp if jp.is_file() else None)
+    from . import runner   # late: runner imports this module
+    probs = runner.accept_receipt(d, root)
     if probs:
         for p in probs:
             print(p)

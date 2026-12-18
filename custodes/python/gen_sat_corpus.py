@@ -39,7 +39,7 @@ FAULTS = HERE / "faults" / "sat"
 ENCODER = HERE.parent / "tools" / "sat" / "arrow_cnf.py"
 GROUPS = ("transitivity", "pareto", "iia", "nondictator")
 ARROW = ("Arrow 1951 (theorem); Tang and Lin 2009 (the SAT encoding and the reduction from the base case); "
-         "both citations unvalidated")
+         "both citations validated, docs/CITATIONS_VALIDATED.md rows arrow1951 and tanglin2009")
 PRODUCER = "CaDiCaL 3.1.1 (DRAT) and drat-trim 2e3b2dc0 (LRAT), pins in tools/sat/pins.toml; untrusted"
 
 Files = dict[Path, str]
@@ -137,7 +137,8 @@ def build(solve: bool) -> Files:
     steps = satp.read_lrat(ltext, len(php))
     put(CORPUS, "pigeonhole_4_3", "B.sat_unsat", specs.produce("B.sat_unsat", nv, php, steps)["data"],
         {"source": "constructed; the classic pigeonhole formula (Cook and Reckhow 1979 for its proof complexity, "
-                   "citation unvalidated)", "citation_status": "constructed",
+                   "citation validated, docs/CITATIONS_VALIDATED.md row cookreckhow1979)",
+         "citation_status": "constructed",
          "assumptions": "variable 3 i + j + 1 says pigeon i (0..3) sits in hole j (0..2)",
          "claim": "no assignment puts every one of 4 pigeons in one of 3 holes with no hole holding two",
          "scope": specs_sat_scope("B.sat_unsat"), "expected": "ACCEPT", "producer": PRODUCER,
@@ -152,7 +153,7 @@ def build(solve: bool) -> Files:
         proof = satp.read_lrat(lrat_p.read_text(), len(cnf))
         proofs[voters] = proof
         put(CORPUS, f"arrow_{voters}x3", "B.arrow_base", specs.produce("B.arrow_base", voters, 3, proof)["data"],
-            {"source": ARROW, "citation_status": "inherited",
+            {"source": ARROW, "citation_status": "validated",
              "assumptions": f"{voters} voters, 3 alternatives, strict rankings; IIA over every pair of profiles "
                             f"(iia_mode all, decision 1)",
              "claim": f"no social welfare function for {voters} voters and 3 alternatives satisfies Pareto, "

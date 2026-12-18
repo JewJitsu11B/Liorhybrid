@@ -1,7 +1,7 @@
 # provenance for arrow_3x3.json (not part of the hashed certificate)
 spec_id = "B.arrow_base"
-source = "Arrow 1951 (theorem); Tang and Lin 2009 (the SAT encoding and the reduction from the base case); both citations unvalidated"
-citation_status = "inherited"
+source = "Arrow 1951 (theorem); Tang and Lin 2009 (the SAT encoding and the reduction from the base case); both citations validated, docs/CITATIONS_VALIDATED.md rows arrow1951 and tanglin2009"
+citation_status = "validated"
 assumptions = "3 voters, 3 alternatives, strict rankings; IIA over every pair of profiles (iia_mode all, decision 1)"
 claim = "no social welfare function for 3 voters and 3 alternatives satisfies Pareto, IIA and non-dictatorship"
 scope = "no social welfare function for 3 voters and 3 alternatives satisfies Pareto, IIA and non-dictatorship; this finite instance only. Arrow's general theorem (Arrow 1951) is not certified: it follows from the base case by the cited reduction (Tang and Lin 2009), which no certificate checks"

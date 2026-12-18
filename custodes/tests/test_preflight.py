@@ -377,3 +377,12 @@ def test_sabotage_of_each_check_is_caught_by_g0(const: str, tmp_path: Path) -> N
         assert f"PREFLIGHT fixture {fail_case}:" in r.stdout, r.stdout[-800:]
     finally:
         shutil.rmtree(top)
+
+
+def test_pass_ledger_namespace_probed_exactly_when_g3_records() -> None:
+    """Wave 3 integration: the preflight probes custodes.passledger/1 when G3 will record to the pass ledger (a G3
+    run that is neither a release nor cold), and only then."""
+    assert pf.signing_kinds(True, False, {}) == pf.RUN_KINDS + pf.G3_KINDS + pf.LEDGER_KINDS
+    assert "passledger" not in pf.signing_kinds(True, True, {})                       # release: cold
+    assert "passledger" not in pf.signing_kinds(True, False, {"CUSTODES_COLD": "1"})  # cold run
+    assert pf.signing_kinds(False, False, {}) == pf.RUN_KINDS                          # no G3

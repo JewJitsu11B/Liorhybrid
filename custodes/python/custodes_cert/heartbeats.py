@@ -107,3 +107,33 @@ def declared(cert_path: Path, policy: Path | None = None) -> int | None:
 
 def exceeded(log: str) -> bool:
     return any(m in log for m in EXCEEDED_MARKERS)
+
+
+def receipt_record(root: Path) -> dict[str, Any] | None:
+    """What the signed run receipt records about heartbeat limits (`max_heartbeats`): Lean's default, the policy
+    ceiling, and every limit declared by a sidecar of a certificate in the policy's `[emitted] cert_globs` (the
+    files G2 judges), keyed by path relative to `root`. A refused declaration is recorded as its refusal text,
+    never as a number. None when the checkout has no heartbeat policy (nothing to record)."""
+    pol_path = root / "gates" / "heartbeat_policy.toml"
+    if not pol_path.is_file():
+        return None
+    try:
+        pol = _toml(pol_path.read_text(encoding="utf-8"))
+        top = ceiling(pol_path)
+    except (OSError, ValueError) as e:
+        return {"default": DEFAULT, "error": f"{R_BAD_POLICY}: {e}"}
+    em = pol.get("emitted")
+    globs = em.get("cert_globs") if isinstance(em, dict) else None
+    limits: dict[str, Any] = {}
+    for g in globs if isinstance(globs, list) else []:
+        for p in sorted(root.glob(str(g))):
+            if not p.is_file():
+                continue
+            try:
+                n = declared(p, pol_path)
+            except HeartbeatError as e:
+                limits[p.relative_to(root).as_posix()] = str(e)
+                continue
+            if n is not None:
+                limits[p.relative_to(root).as_posix()] = n
+    return {"default": DEFAULT, "ceiling": top, "declared": dict(sorted(limits.items()))}

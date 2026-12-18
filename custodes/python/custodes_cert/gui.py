@@ -234,15 +234,16 @@ def canonical(obj: object) -> str:
 
 def receipt_lines(root: Path, report_json: Path) -> List[str]:
     """The run receipt of a report, verified before the verdicts are shown (v0.1.8 step 4). Empty when the
-    checkout has no keys/allowed_signers (signing not enabled)."""
-    from . import receipt, sign
+    checkout has no keys/allowed_signers (signing not enabled). A release receipt must also be signed by the
+    release key pinned outside the checkout (runner.accept_receipt: A4 and the release pin)."""
+    from . import runner, sign
     if not sign.enabled(root):
         return []
     rp = report_json.parent / "receipt.json"
     if not rp.is_file():
         return ["RECEIPT MISSING: this checkout signs its runs, but this report has no receipt.json; "
                 "do not trust the verdicts below."]
-    probs = receipt.problems(rp, root, report_json=report_json)
+    probs = runner.accept_receipt(report_json.parent, root)
     if probs:
         return ["RECEIPT DOES NOT HOLD; do not trust the verdicts below:"] + [f"  {p}" for p in probs]
     return ["Receipt verified: report.json and receipt.json are signed and speak for this checkout's tree."]

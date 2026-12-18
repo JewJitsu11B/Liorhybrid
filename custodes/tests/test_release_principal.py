@@ -237,6 +237,48 @@ def test_accepting_a_battery_signed_release_receipt_is_refused(tmp_path: Path,
     assert runner.main(["--root", str(root), "--accept-receipt", str(root / "rep")]) == 1
 
 
+# ------------------------------------------------------- every accepting path (wave 3 integration requests)
+
+def accepting_paths(root: Path, rep: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, bool]:
+    """Whether each path that shows or accepts a receipt accepts the one in `rep`: `custodiet verify` (the
+    Python receipt verifier it runs), gates/receipt_check.py, run_gates.py's receipt row, the GUI's receipt
+    lines and the runner's --accept-receipt."""
+    sys.path.insert(0, str(REPO))
+    import run_gates
+    from custodes_cert import gui
+    monkeypatch.setattr(run_gates, "HERE", root)
+    rc = subprocess.run([sys.executable, str(REPO / "gates" / "receipt_check.py"), "--receipt",
+                         str(rep / "receipt.json"), "--root", str(root)], capture_output=True, text=True,
+                        check=False, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    return {
+        "verify": receipt.main(["--root", str(root), "verify", str(rep)]) == 0,
+        "receipt_check": rc.returncode == 0,
+        "run_gates": run_gates.receipt_rows(rep)[0][3] == "PASS",
+        "gui": gui.receipt_lines(root, rep / "report.json")[0].startswith("Receipt verified"),
+        "accept_receipt": runner.main(["--root", str(root), "--accept-receipt", str(rep)]) == 0,
+    }
+
+
+def test_every_accepting_path_applies_the_principal_and_the_pin(tmp_path: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    k = keys(tmp_path)
+    root = checkout(tmp_path, k)
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(k["release"]))
+    assert go(root, "--release") == 1          # refused by the (absent) Lean policy, but signed and kept
+    rep = root / "rep"
+    good = accepting_paths(root, rep, monkeypatch)
+    assert all(good.values()), good            # the release-signed receipt, release key pinned: accepted
+    monkeypatch.setenv("CUSTODES_RELEASE_FPR", str(tmp_path / "no_pin_here.fpr"))
+    nopin = accepting_paths(root, rep, monkeypatch)
+    assert not any(nopin.values()), nopin      # the same receipt with no pin: refused everywhere
+    monkeypatch.setenv("CUSTODES_RELEASE_FPR", str(pin(tmp_path, k["release"])))   # the pin restored
+    rec = json.loads((rep / "receipt.json").read_text(encoding="utf-8"))
+    (rep / "receipt.json").write_bytes(canonical(rec).encode())
+    sign.sign(rep / "receipt.json", k["battery"], "receipt")   # the same receipt re-signed by the battery key
+    battery = accepting_paths(root, rep, monkeypatch)
+    assert not any(battery.values()), battery  # refused everywhere (A4)
+
+
 # ----------------------------------------------------------------------------------------------- sabotage
 
 PRINCIPAL_CMP = "    if v.principal != RELEASE_PRINCIPAL:\n"

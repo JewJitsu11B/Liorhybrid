@@ -93,8 +93,9 @@ def run_mode(rep: Report, k: Table, root: Path) -> None:
     cancel = threading.Event()
 
     def go() -> None:
-        out["r"] = runner.run(reg, runner.RunConfig(jobs=1, timeout_s=3600, report_dir=root / "rep"), root,
-                              cancel=cancel)
+        # planted TIMEOUT cases are not process errors: nothing of them goes into the incident log (A5)
+        out["r"] = runner.run(reg, runner.RunConfig(jobs=1, timeout_s=3600, report_dir=root / "rep",
+                                                    incidents=False), root, cancel=cancel)
 
     t0 = time.monotonic()
     th = threading.Thread(target=go, daemon=True)

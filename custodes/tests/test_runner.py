@@ -475,3 +475,39 @@ def test_failed_build_runs_no_step_and_says_why(tmp_path: Path, monkeypatch: pyt
     assert not ran.exists()
     a = next(x for x in objs(report(root)["steps"]) if x["step"] == "a")
     assert "build failed" in str(a["summary"]) and "exited 1" in str(a["summary"]) and "lake says no" in str(a["summary"])
+
+
+# ------------------------------------------------------- wave 3 integration: pass ledger and receipt step kinds
+
+def test_signed_run_records_step_verdicts_in_the_pass_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Integration request 7: a signed, non-release run records each step verdict (PASS, FAIL, TIMEOUT) in the pass
+    ledger under runner:<step>; the receipt lists each step's kind; a release run and a cold run record nothing."""
+    from custodes_cert import passledger, receipt
+    root = checkout(tmp_path, step("a", "print('ok')") + step("b", "import sys; sys.exit(1)")
+                    + step("c", "import time; time.sleep(30)", extra="timeout_s = 1"))
+    signing(tmp_path, root, monkeypatch)
+    signers = root / "keys" / "allowed_signers"
+    signers.write_text(signers.read_text().replace("custodes.receipt/1", "custodes.receipt/1,custodes.passledger/1"))
+    import subprocess
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    led = tmp_path / "ledger"
+    monkeypatch.setenv("CUSTODES_PASS_LEDGER", str(led))
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)
+    assert go(root) != 0
+    assert statuses(root) == {"a": "PASS", "b": "FAIL", "c": "ERROR"}
+    got = {}
+    for p in sorted(led.glob("runner_*.json")):
+        e = obj(json.loads(p.read_text(encoding="utf-8")))
+        got[str(e["step"])] = str(e["verdict"])
+    assert got == {"runner:a": "PASS", "runner:b": "FAIL", "runner:c": "TIMEOUT"}, got
+    assert "Pass ledger: 3 step verdict(s) recorded" in (root / "rep" / "report.md").read_text(encoding="utf-8")
+    rec = obj(json.loads((root / "rep" / "receipt.json").read_text(encoding="utf-8")))
+    assert {str(s["step"]): s.get("kind") for s in objs(rec["steps"])} == {"a": "decide", "b": "decide", "c": "decide"}
+    assert "max_heartbeats" not in rec                 # no gates/heartbeat_policy.toml in this checkout
+    assert receipt.structure_problems(rec) == []
+    for p in led.glob("*"):
+        p.unlink()
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    assert passledger.cold()
+    go(root)
+    assert not list(led.glob("runner_*.json"))

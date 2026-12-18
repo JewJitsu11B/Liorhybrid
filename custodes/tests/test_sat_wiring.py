@@ -151,7 +151,7 @@ def test_family_tags_and_recheck_scripts() -> None:
         assert api.family(s) == t, s
         assert t in api.FAMILIES
     assert api.PY_RECHECKS["F1-coop"] == "check_core.py" and api.PY_RECHECKS["F1-marg"] == "check_marginal.py"
-    assert api.PY_RECHECKS["F4"] == "check_kan_bounds.py" and api.PY_RECHECKS["F3b"] == "check_sat.py"
+    assert api.PY_RECHECKS["F4"] == "check_moderation.py" and api.PY_RECHECKS["F3b"] == "check_sat.py"
     assert api.PY_RECHECK_ARGS["F1-marg"] == ("--certs",)
     for script in api.PY_RECHECKS.values():
         assert (PY / script).is_file(), script
@@ -166,7 +166,7 @@ def python_recheck_only(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("rel,script", [
     ("coop/glove_one_left_two_right.json", "check_core.py"),
     ("marginal/sixty_forty_upper.json", "check_marginal.py"),
-    ("moderation/dose_cond_accept.json", "check_kan_bounds.py"),
+    ("moderation/dose_cond_accept.json", "check_moderation.py"),
     ("sat/poc_3var.json", "check_sat.py"),
     ("sat/arrow_2x3.json", "check_sat.py"),
 ])

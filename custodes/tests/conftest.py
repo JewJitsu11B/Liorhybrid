@@ -109,3 +109,19 @@ def _private_release_pin(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     CUSTODES_RELEASE_FPR at a path that does not exist (a release run then refuses, pin missing). A test that needs
     a pin writes one for a throwaway key and sets CUSTODES_RELEASE_FPR itself."""
     monkeypatch.setenv("CUSTODES_RELEASE_FPR", str(tmp_path_factory.mktemp("release_pin") / "absent.fpr"))
+
+
+@pytest.fixture(autouse=True)
+def _private_pass_ledger(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test records pass-ledger entries in its own ledger, never in ~/.cache/custodes/passledger: the runner
+    records each step verdict of a signed run (v0.1.8.1 wave 3). A test may still set CUSTODES_PASS_LEDGER."""
+    monkeypatch.setenv("CUSTODES_PASS_LEDGER", str(tmp_path_factory.mktemp("passledger")))
+
+
+@pytest.fixture(autouse=True)
+def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test ever signs with this machine's battery key (~/.config/custodes/keys/battery): every test points
+    CUSTODES_SIGNING_KEY at a path that does not exist, so a signed run on a checkout without a throwaway key is
+    refused (signing key not found) instead of signing with the real key and writing .custodiet/receipt.json into
+    the checkout under test. A test that signs makes a throwaway key and sets CUSTODES_SIGNING_KEY itself."""
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
