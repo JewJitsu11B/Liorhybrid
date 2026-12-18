@@ -132,6 +132,7 @@ source = "docs/manual/src/fm_rev19/fm_rev19.tex"
 version = "2026-12-18-2"
 date = "2026-12-18"
 sha256 = "e981d502f7c1b0c1ed538a526b93414f24cbbf4ab47cd13a30acc9cd87f8a567"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-3.pdf"
 
 [[draft]]
 path = "docs/drafts/papers/synthesis/synthesis_rev1.pdf"
@@ -141,3 +142,12 @@ source = "paper-review-0181/synthesis/src_rev1/synthesis.tex"
 version = "rev1"
 date = "2026-12-18"
 sha256 = "38e411631b0bf0d11284eecce48d0e2791a2a20dd3d7323538038458f8b4100e"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-3.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-3"
+date = "2026-12-18"
+sha256 = "4bc047cfdc70f93a14cc979abdb51d947743e2e6df8f18c704a956b47b0cccd0"

@@ -1,0 +1,46 @@
+% Rev. 19, second draft: the synthesis paper's evaluation profile against two baselines.
+% Source: ~/paper-review-0181/synthesis/eval/audit.md (Sec. 2, judged dimensions) and baselines.md,
+% medians over the counting raters R1b, R2, R3. -1 marks "n/a" (not rated). E* = novelty after the
+% prior-art search (paper only). Baez N rated by one rater.
+%   dim  paper  Matrix5  Baez
+%   A    4      3        4
+%   B    4      n/a      n/a
+%   C    4      2.5      4
+%   D    4      2        3
+%   E    3      3        3
+%   E*   1      n/a      n/a
+%   F    3      2        5
+%   G    4      3        5
+%   H    4      3        5
+%   I    4      2        4
+%   K    3      2        4
+%   L    4      3        5
+%   M    4      2        3
+%   N    4      3        3
+%   O    4      2        4
+\begin{tikzpicture}[font=\scriptsize,
+  pcol/.style={fill=blue!55!black!70,draw=black!60,line width=0.3pt},
+  mcol/.style={fill=black!25,draw=black!60,line width=0.3pt},
+  bcol/.style={fill=orange!60,draw=black!60,line width=0.3pt}]
+\def\hs{0.55}\def\bw{0.24}
+% axes and grid
+\foreach \s in {1,...,5} {\draw[black!15] (-0.3,\s*\hs) -- (18.0,\s*\hs); \node[anchor=east] at (-0.3,\s*\hs) {\s};}
+\draw[black!60] (-0.3,0) -- (18.0,0);
+\node[rotate=90,anchor=south] at (-0.75,1.4) {median score};
+\foreach \i/\d/\nm/\p/\m/\b in {0/A/rigor/4/3/4, 1/B/fidelity/4/-1/-1, 2/C/synthesis/4/2.5/4, 3/D/implications/4/2/3,
+  4/E/novelty/3/3/3, 5/E$^\ast$/after search/1/-1/-1, 6/F/clarity/3/2/5, 7/G/prose/4/3/5, 8/H/tone/4/3/5,
+  9/I/structure/4/2/4, 10/K/judgment/3/2/4, 11/L/discipline/4/3/5, 12/M/utility/4/2/3, 13/N/corrigibility/4/3/3,
+  14/O/narrative/4/2/4} {
+  \pgfmathsetmacro{\x}{1.2*\i+0.45}
+  \ifdim\p pt>0pt \draw[pcol] (\x-1.5*\bw,0) rectangle (\x-0.5*\bw,\p*\hs);\fi
+  \ifdim\m pt>0pt \draw[mcol] (\x-0.5*\bw,0) rectangle (\x+0.5*\bw,\m*\hs);\else \node[font=\tiny,rotate=90,anchor=west] at (\x,0.05) {n/a};\fi
+  \ifdim\b pt>0pt \draw[bcol] (\x+0.5*\bw,0) rectangle (\x+1.5*\bw,\b*\hs);\else \node[font=\tiny,rotate=90,anchor=west] at (\x+\bw,0.05) {n/a};\fi
+  \node[anchor=north,font=\scriptsize\bfseries] at (\x,-0.05) {\d};
+  \node[anchor=north,font=\tiny] at (\x,-0.38) {\nm};
+}
+% legend
+\draw[pcol] (0,-1.15) rectangle (0.3,-0.95); \node[anchor=west] at (0.35,-1.05) {synthesis paper (evaluated version)};
+\draw[mcol] (6.0,-1.15) rectangle (6.3,-0.95); \node[anchor=west] at (6.35,-1.05) {Matrix edition 5 (the author's source)};
+\draw[bcol] (12.0,-1.15) rectangle (12.3,-0.95); \node[anchor=west] at (12.35,-1.05) {Baez, \emph{The Octonions} (2002)};
+\node[anchor=west,font=\tiny] at (0,-1.5) {Verdict: acceptable after listed revisions. Compression test 8/8 math, 8/8 physicist, 5/8 lay. Brief conformance 33 of 37. No overall average (protocol).};
+\end{tikzpicture}

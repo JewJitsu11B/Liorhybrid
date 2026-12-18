@@ -48,17 +48,18 @@
   \node[done] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}; \textbf{marginal problems}: bounds over matching joints};
   \node[hard] at (3*\dx,-5*\dy) {\textbf{Release tooling}: preflight, record-only steps, release principal, incident log, pass ledger};
   % v0.1.8.2
-  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (PR 84, open)};
-  \node[prog] at (4*\dx,-\dy) {\textbf{WORKSPACE gate}, 9 planted cases; release \texttt{verify} job; awaits full battery};
+  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (PR 84, \textbf{merged}; not released)};
+  \node[prog] at (4*\dx,-\dy) {\textbf{Battery paused} at G3 (main, 64753de, 18 Dec.); fresh-install test not run};
+  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 certificate ledger}: hash-keyed declarations, signed head (in progress, nothing built)};
   % legend (row 1, right)
-  \node[key,fill=green!14,draw=green!45!black] (k1) at (4*\dx-1.5,-2.35*\dy) {};\node[right] at (k1.east) {verified (released)};
-  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (4*\dx-1.5,-2.35*\dy-0.5) {};\node[right] at (k2.east) {in progress};
-  \node[key,fill=black!4,draw=black!50] (k3) at (4*\dx-1.5,-2.35*\dy-1.0) {};\node[right] at (k3.east) {future work};
-  \node[key,fill=blue!6,draw=blue!50!black] (k4) at (4*\dx-1.5,-2.35*\dy-1.5) {};\node[right] at (k4.east) {hardening};
-  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (4*\dx-1.5,-2.35*\dy-2.0) {};\node[right] at (k7.east) {semiotics corpora};
-  \node[key,fill=red!5,draw=red!55!black,very thick] (k5) at (4*\dx-1.5,-2.35*\dy-2.5) {};\node[right] at (k5.east) {v0.2 requirement};
-  \node[key,draw=black!50,dashed] (k6) at (4*\dx-1.5,-2.35*\dy-3.0) {};\node[right] at (k6.east) {aspiration};
-  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (4*\dx-1.5,-2.35*\dy-3.5) {};\node[right] at (k8.east) {design candidate};
+  \node[key,fill=green!14,draw=green!45!black] (k1) at (4*\dx-1.5,-2.85*\dy) {};\node[right] at (k1.east) {verified (released)};
+  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (4*\dx-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
+  \node[key,fill=black!4,draw=black!50] (k3) at (4*\dx-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
+  \node[key,fill=blue!6,draw=blue!50!black] (k4) at (4*\dx-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening};
+  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (4*\dx-1.5,-2.85*\dy-1.8) {};\node[right] at (k7.east) {semiotics corpora};
+  \node[key,fill=red!5,draw=red!55!black,very thick] (k5) at (4*\dx-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
+  \node[key,draw=black!50,dashed] (k6) at (4*\dx-1.5,-2.85*\dy-2.7) {};\node[right] at (k6.east) {aspiration};
+  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (4*\dx-1.5,-2.85*\dy-3.15) {};\node[right] at (k8.east) {design candidate};
   % ================= row 2: planned =================
   \node[rowlab] at (-1.7,\rtwo+1.75) {Planned (in the order of work)};
   \draw[->,thick,black!50] (-1.8,\rtwo+0.95) -- (4*\dx+1.9,\rtwo+0.95);
@@ -76,14 +77,16 @@
   % v0.1.10
   \node[plan] at (\dx,\rtwo) {\textbf{Cert Library of Alexandria}: find what is certified, fail-fast checks, lint drafts};
   \node[plan] at (\dx,\rtwo-\dy) {\textbf{Its lemma certificates}: Mathlib and Physlib replayed on first use, signed, reused};
+  \node[plan] at (\dx,\rtwo-2*\dy) {\textbf{Addressing} (plan): derived address; namespace \texttt{cert.cat.kan.left}; SQLite index};
   % v0.2
   \node[goal] at (2*\dx,\rtwo) {\textbf{Phase 2, suppression}: every cataloged attack refused for its named reason};
   \node[goal] at (2*\dx,\rtwo-\dy) {\textbf{Public alpha}: paper review, local files in the GUI, clean install, CI green};
   % v0.2.1
   \node[plan] at (3*\dx,\rtwo) {\textbf{Regulator}: signed, locked applicability ruling; core and four profiles};
   \node[plan] at (3*\dx,\rtwo-\dy) {\textbf{Auditor}: artifacts only, planted faults, signed sign-off; \texttt{Review.lean}};
-  \node[plan] at (3*\dx,\rtwo-2*\dy) {\textbf{Synthesis-paper stress test}: locked protocol, raters calibrated, baselines};
+  \node[plan] at (3*\dx,\rtwo-2*\dy) {\textbf{Synthesis-paper stress test}: run once 18 Dec.; acceptable after listed revisions; rev.~1 draft};
   \node[cand] at (3*\dx,\rtwo-3*\dy) {\textbf{Admissible discretion}: Kan band, forced / permitted / excluded};
+  \node[plan] at (3*\dx,\rtwo-4*\dy) {\textbf{Retrospective discovery benchmark}: preregistered, two arms, H1 to H6 (planned)};
   % after v0.2
   \node[plan] at (4*\dx,\rtwo) {\textbf{F5 Nonlinear optimization and dynamics}: duality gaps, SOS, Lyapunov, Arb};
   \node[plan] at (4*\dx,\rtwo-\dy) {\textbf{Then}: probability completed, entropy inequalities, curvature};
