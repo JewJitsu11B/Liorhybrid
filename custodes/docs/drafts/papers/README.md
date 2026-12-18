@@ -14,3 +14,11 @@ claim and correction counts, and the comparison of the edition against its sourc
 
 `cr1` is the first corrected edition from the machine review of 18 December 2026 (Custodiet Scientiam 0.1.8.1);
 the integration summary of that review is `../reviews/benchmark_review_2026-12-18.pdf`.
+
+## synthesis
+
+"Forced and Chosen: Patterns Across a Program of Biquaternionic and Exceptional Constructions", rev1 (DRAFT).
+A synthesis of the four corrected papers and the hexagram poster, written by the system as a stress test of
+novel paper writing, then evaluated under a preregistered protocol (verdict: acceptable after listed
+revisions). rev1 applies the audit's revisions, limited to statements found false, unsupported or not
+following. The evaluated version is not filed here.
