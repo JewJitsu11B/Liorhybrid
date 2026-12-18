@@ -84,7 +84,8 @@ cp "$ROOT/tools/beartype_step.py" "$STAGE/mutants/tools/"
 mkdir -p "$STAGE/mutants/python"
 for d in corpus faults check_sat.py; do ln -sfn "$ROOT/python/$d" "$STAGE/mutants/python/$d"; done
 for d in lean rust; do ln -sfn "$ROOT/$d" "$STAGE/mutants/$d"; done
-for d in sat sat_faults.py; do ln -sfn "$ROOT/tools/$d" "$STAGE/mutants/tools/$d"; done
+ln -sfn "$ROOT/tools/sat" "$STAGE/mutants/tools/sat"
+export CUSTODES_MUTMUT_STAGE=1   # test_sat.py skips its checkout-subprocess tests (they cannot kill a mutant)
 export CUSTODES_BEARTYPE_CLAW=0
 
 cd "$STAGE"

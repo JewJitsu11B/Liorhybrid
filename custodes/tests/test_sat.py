@@ -28,6 +28,11 @@ from custodes_cert import emit, sat, schema, specs, specs_sat  # noqa: E402
 
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 CORPUS = REPO / "python" / "corpus" / "sat"
+# tools/mutmut_run.sh sets CUSTODES_MUTMUT_STAGE=1: the tests that only run checkout scripts in a subprocess
+# run unmutated code there (they cannot kill a mutant), and sat_faults.py --sabotage writes its copies into the
+# checkout, which parallel mutmut workers must not do.
+checkout_subprocess = pytest.mark.skipif(os.environ.get("CUSTODES_MUTMUT_STAGE") == "1",
+                                         reason="runs checkout scripts only; skipped in the mutmut stage")
 
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -39,16 +44,19 @@ def load(p: Path) -> dict[str, object]:
     return c
 
 
+@checkout_subprocess
 def test_corpus_is_current() -> None:
     r = run("python/gen_sat_corpus.py", "--check")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+@checkout_subprocess
 def test_recheck_passes_corpus() -> None:
     r = run("python/check_sat.py")
     assert r.returncode == 0 and r.stdout.strip().endswith("FAIL=0"), r.stdout
 
 
+@checkout_subprocess
 def test_faults_and_sabotage_python_z3_heartbeat_scope() -> None:
     r = run("tools/sat_faults.py", "--sabotage")
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-2000:]
@@ -230,6 +238,7 @@ def test_generated_modules_have_sidecars() -> None:
         assert 'generated_by = "tools/sat/arrow_lean.py"' in side.read_text(encoding="utf-8")
 
 
+@checkout_subprocess
 def test_arrow_lean_regenerates_the_modules(tmp_path: Path) -> None:
     """arrow_lean.py, re-pointed to the corpus copies, writes the shipped modules byte for byte."""
     (tmp_path / "Custodes" / "Social").mkdir(parents=True)

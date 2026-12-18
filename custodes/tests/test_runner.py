@@ -55,6 +55,7 @@ def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch, principal: str = "bat
         fpr = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,
                              text=True, check=True).stdout.split()[1]
         (pins / "release.fpr").write_text(fpr + "\n", encoding="utf-8")
+        (pins / "release.fpr").chmod(0o644)   # owner-writable only, whatever the umask (a 002 umask gives 664)
         mp.setenv("CUSTODES_RELEASE_FPR", str(pins / "release.fpr"))
     return key
 

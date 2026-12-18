@@ -32,7 +32,7 @@ sys.exit(subprocess.run([sys.executable, str(real), {pre}*certs]).returncode)
 FAMILIES = [
     ("coop", "check_core.py", "", PY / "faults" / "coop" / "coop_tie_true_claim.json",
      "FAIL bad: strict gap: sum lam v = 1 > v(N) = 1"),
-    ("moderation", "check_kan_bounds.py", "", Z3F / "mod_contrast_tie_claimed_accept.json",
+    ("moderation", "check_moderation.py", "", Z3F / "mod_contrast_tie_claimed_accept.json",
      "moderation certificate bad.json: verdict_mismatch: reported 'accept', decided 'abstain'"),
     ("voting", "check_voting.py", "", PY / "faults" / "voting" / "vote_condorcet_tie_claimed.json",
      "FAIL bad: x is the Condorcet winner"),
