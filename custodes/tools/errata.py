@@ -9,6 +9,9 @@ which maps each error to its correction and links back to the passage.
     python tools/errata.py apply --paper fm17     regenerate the edition's src folder from the manifest
     python tools/errata.py deprecate --paper fm16 --by fm17
                                                   move a superseded edition, byte for byte, to docs/manual/deprecated/
+    python tools/errata.py deprecate-original --paper fm17
+                                                  keep the pre-errata release outputs, byte for byte, in
+                                                  docs/manual/deprecated/<paper>-pre-errata/
     python tools/errata.py check                  refuse any released edition whose sources differ from
                                                   (released source + its manifest); the CI hook
 
@@ -19,6 +22,7 @@ Exit codes: 0 current, 1 refused (an edit outside the SOP, or a stale regenerati
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import subprocess
 import sys
 from pathlib import Path
@@ -379,6 +383,81 @@ def cmd_deprecate(paper: str, by: str, date: str) -> int:
     return 0
 
 
+def released_outputs(ed: dict[str, Any]) -> list[str]:
+    """The edition's output files (registry `outputs` patterns) as they existed at its release commit."""
+    if not ed.get("outputs"):
+        raise SetupError(f"{ed['paper']}: no `outputs` patterns in {REGISTRY.relative_to(ROOT)}")
+    prefix = git("rev-parse", "--show-prefix").strip()
+    names = [n[len(prefix):] if prefix and n.startswith(prefix) else n
+             for n in git("ls-tree", "-r", "--name-only", ed["released_at"], "--", MANUAL).split()]
+    hits = sorted({n for n in names for pat in ed["outputs"] if fnmatch.fnmatch(n, pat)})
+    if not hits:
+        raise SetupError(f"{ed['paper']}: no output matches {ed['outputs']} at {ed['released_at']}")
+    return hits
+
+
+def blob(commit: str, rel: str) -> bytes:
+    return subprocess.run(["git", "-C", str(ROOT), "show", f"{commit}:./{rel}"], check=True,
+                          capture_output=True).stdout
+
+
+def cmd_deprecate_original(paper: str, date: str) -> int:
+    """Keep an errata edition's pre-errata release outputs, byte for byte, beside the deprecated editions."""
+    eds = editions()
+    ed = next((e for e in eds if e["paper"] == paper), None)
+    if ed is None or not ed.get("errata"):
+        raise SetupError(f"{paper}: not a released edition with an errata manifest")
+    if ed.get("pre_errata"):
+        raise SetupError(f"{paper}: pre-errata outputs already kept in {ed['pre_errata']}")
+    home = f"{DEPRECATED}/{paper}-pre-errata"
+    pairs: list[tuple[str, str]] = []
+    for rel in released_outputs(ed):
+        sub_ = "md_figs/" if "/md_figs/" in rel else ""
+        new = f"{home}/{sub_}{Path(rel).name}"
+        (ROOT / new).parent.mkdir(parents=True, exist_ok=True)
+        (ROOT / new).write_bytes(blob(ed["released_at"], rel))
+        git("add", new)
+        pairs.append((rel, new))
+        print(f"deprecate-original: {rel}@{ed['released_at']} -> {new}")
+    text = REGISTRY.read_text(encoding="utf-8")
+    blocks = text.split("\n[[edition]]\n")
+    for i, b in enumerate(blocks):
+        if f'paper = "{paper}"' in b.splitlines():
+            line = f'errata = "{ed["errata"]}"'
+            assert b.count(line) == 1
+            kept = ", ".join(f'["{o}", "{n}"]' for o, n in pairs)
+            blocks[i] = b.replace(line, f'{line}\npre_errata = "{home}"\npre_errata_deprecated = "{date}"\n'
+                                        f'pre_errata_files = [{kept}]')
+    REGISTRY.write_text("\n[[edition]]\n".join(blocks), encoding="utf-8")
+    dr = ROOT / DEPRECATED / "README.md"
+    body = dr.read_text(encoding="utf-8")
+    links = " ".join(f"[{Path(n).name}]({Path(n).relative_to(DEPRECATED).as_posix()})" for _, n in pairs
+                     if "/md_figs/" not in n)
+    title = str(ed.get("title", paper))
+    body += f"| {title}, pre-errata release (commit {ed['released_at']}) | {date} | {title}, errata edition | {links} |\n"
+    dr.write_text(body, encoding="utf-8")
+    print(f"deprecate-original: {paper} pre-errata outputs kept in {home}/; registry and {DEPRECATED}/README.md updated")
+    return 0
+
+
+def pre_errata_problems(eds: list[dict[str, Any]]) -> list[str]:
+    """An edition with errata keeps its pre-errata outputs, byte for byte as released, under deprecated/."""
+    bad: list[str] = []
+    for ed in eds:
+        if not ed.get("errata") or ed.get("deprecated"):
+            continue
+        if not ed.get("pre_errata"):
+            bad.append(f"{ed['paper']}: errata edition without its pre-errata copy; run "
+                       f"`python tools/errata.py deprecate-original --paper {ed['paper']}`")
+            continue
+        for old, new in ed.get("pre_errata_files", []):
+            if not (ROOT / new).exists():
+                bad.append(f"{new}: pre-errata copy missing")
+            elif (ROOT / new).read_bytes() != blob(ed["released_at"], old):
+                bad.append(f"{new}: differs from {old} as released at {ed['released_at']}")
+    return bad
+
+
 def cmd_check() -> int:
     bad: list[str] = []
     for ed in editions():
@@ -391,6 +470,7 @@ def cmd_check() -> int:
                 bad.append(f"{ed['src']}/{rel}: differs from released {ed['released_at']} + errata; {how}")
     bad += disclosure_missing(ROOT / "docs/manual/src", editions())
     bad += deprecated_problems(editions())
+    bad += pre_errata_problems(editions())
     for b in bad:
         print("REFUSED " + b)
     if bad:
@@ -410,10 +490,15 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--paper", required=True)
     d.add_argument("--by", required=True, help="the edition that supersedes it")
     d.add_argument("--date", default=__import__("datetime").date.today().strftime("%d %B %Y").lstrip("0"))
+    o = sub.add_parser("deprecate-original")
+    o.add_argument("--paper", required=True)
+    o.add_argument("--date", default=__import__("datetime").date.today().strftime("%d %B %Y").lstrip("0"))
     args = ap.parse_args(argv)
     try:
         if args.cmd == "apply":
             return cmd_apply(args.paper)
+        if args.cmd == "deprecate-original":
+            return cmd_deprecate_original(args.paper, args.date)
         if args.cmd == "deprecate":
             return cmd_deprecate(args.paper, args.by, args.date)
         return cmd_check()

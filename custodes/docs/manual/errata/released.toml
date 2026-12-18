@@ -19,13 +19,22 @@ predates_disclosure = true
 paper = "fm17"
 title = "FM 3-21.LEAN rev. 17"
 src = "docs/manual/src/fm_rev17"
+outputs = ["docs/manual/FM_3-21_LEAN_rev17.pdf", "docs/manual/FM_3-21_LEAN_rev17.md", "docs/manual/md_figs/fm17_fig_*.png"]
 released_at = "6c59e14"
 errata = "docs/manual/errata/fm17.toml"
+pre_errata = "docs/manual/deprecated/fm17-pre-errata"
+pre_errata_deprecated = "17 December 2026"
+pre_errata_files = [["docs/manual/FM_3-21_LEAN_rev17.md", "docs/manual/deprecated/fm17-pre-errata/FM_3-21_LEAN_rev17.md"], ["docs/manual/FM_3-21_LEAN_rev17.pdf", "docs/manual/deprecated/fm17-pre-errata/FM_3-21_LEAN_rev17.pdf"], ["docs/manual/md_figs/fm17_fig_flow.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_flow.png"], ["docs/manual/md_figs/fm17_fig_games.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_games.png"], ["docs/manual/md_figs/fm17_fig_kan.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_kan.png"], ["docs/manual/md_figs/fm17_fig_lp.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_lp.png"], ["docs/manual/md_figs/fm17_fig_mediation.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_mediation.png"], ["docs/manual/md_figs/fm17_fig_pipeline.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_pipeline.png"], ["docs/manual/md_figs/fm17_fig_roadmap.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_roadmap.png"], ["docs/manual/md_figs/fm17_fig_torus.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_torus.png"], ["docs/manual/md_figs/fm17_fig_verdict.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_verdict.png"], ["docs/manual/md_figs/fm17_fig_witness.png", "docs/manual/deprecated/fm17-pre-errata/md_figs/fm17_fig_witness.png"]]
 
 [[edition]]
 paper = "novelty"
 title = "Novelty review v0.5"
-src = "docs/manual/src/novelty_v0.5"
+src = "docs/manual/deprecated/novelty/src"
+released_src = "docs/manual/src/novelty_v0.5"
+deprecated = "17 December 2026"
+superseded_by = "novelty06"
+moved = [["docs/manual/custodiet_novelty_review_v0.5.pdf", "docs/manual/deprecated/novelty/custodiet_novelty_review_v0.5.pdf"], ["docs/manual/custodiet_novelty_review_v0.5.md", "docs/manual/deprecated/novelty/custodiet_novelty_review_v0.5.md"], ["docs/manual/md_figs/novelty_page01.jpg", "docs/manual/deprecated/novelty/md_figs/novelty_page01.jpg"], ["docs/manual/md_figs/novelty_page02.jpg", "docs/manual/deprecated/novelty/md_figs/novelty_page02.jpg"], ["docs/manual/md_figs/novelty_page10.jpg", "docs/manual/deprecated/novelty/md_figs/novelty_page10.jpg"], ["docs/manual/md_figs/novelty_page12.jpg", "docs/manual/deprecated/novelty/md_figs/novelty_page12.jpg"], ["docs/manual/md_figs/novelty_page14.jpg", "docs/manual/deprecated/novelty/md_figs/novelty_page14.jpg"]]
+outputs = ["docs/manual/custodiet_novelty_review_v0.5.pdf", "docs/manual/custodiet_novelty_review_v0.5.md", "docs/manual/md_figs/novelty_page*.jpg"]
 released_at = "8020620"
 predates_disclosure = true
 
@@ -33,5 +42,9 @@ predates_disclosure = true
 paper = "novelty06"
 title = "Novelty review v0.6"
 src = "docs/manual/src/novelty_v0.6"
+outputs = ["docs/manual/custodiet_novelty_review_v0.6.pdf", "docs/manual/custodiet_novelty_review_v0.6.md", "docs/manual/md_figs/novelty06_page*.jpg"]
 released_at = "6c59e14"
 errata = "docs/manual/errata/novelty06.toml"
+pre_errata = "docs/manual/deprecated/novelty06-pre-errata"
+pre_errata_deprecated = "17 December 2026"
+pre_errata_files = [["docs/manual/custodiet_novelty_review_v0.6.md", "docs/manual/deprecated/novelty06-pre-errata/custodiet_novelty_review_v0.6.md"], ["docs/manual/custodiet_novelty_review_v0.6.pdf", "docs/manual/deprecated/novelty06-pre-errata/custodiet_novelty_review_v0.6.pdf"], ["docs/manual/md_figs/novelty06_page01.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page01.jpg"], ["docs/manual/md_figs/novelty06_page02.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page02.jpg"], ["docs/manual/md_figs/novelty06_page10.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page10.jpg"], ["docs/manual/md_figs/novelty06_page11.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page11.jpg"], ["docs/manual/md_figs/novelty06_page14.jpg", "docs/manual/deprecated/novelty06-pre-errata/md_figs/novelty06_page14.jpg"]]

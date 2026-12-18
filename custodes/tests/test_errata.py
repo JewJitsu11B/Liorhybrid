@@ -92,6 +92,7 @@ def git(root: Path, *a: str) -> str:
 
 
 def test_check_refuses_hand_edit_and_accepts_regeneration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(errata, "pre_errata_problems", lambda eds: [])  # covered by its own test
     root = tmp_path / "repo"
     src = root / "docs/src/t"
     src.mkdir(parents=True)
@@ -181,3 +182,28 @@ def test_layout_in_another_file() -> None:
     m = manifest(layout=[{"file": "fig.tex", "original": "absent", "corrected": "y"}])
     with pytest.raises(errata.SetupError, match="layout 1 \\(fig.tex\\): expected exactly one occurrence"):
         run(m)
+
+
+def test_pre_errata_copy_required_and_byte_exact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "repo"
+    (root / "docs/manual").mkdir(parents=True)
+    git(root, "init", "-q")
+    (root / "docs/manual/ed.pdf").write_bytes(b"as released")
+    git(root, "add", "-A")
+    git(root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "release")
+    rel = git(root, "rev-parse", "--short", "HEAD").strip()
+    (root / "docs/manual/ed.pdf").write_bytes(b"errata edition")
+    monkeypatch.setattr(errata, "ROOT", root)
+    ed: dict[str, Any] = {"paper": "ed", "errata": "m.toml", "released_at": rel}
+    assert any("without its pre-errata copy" in b for b in errata.pre_errata_problems([ed]))
+    copy = root / "docs/manual/deprecated/ed-pre-errata/ed.pdf"
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes(b"as released")
+    ed.update(pre_errata="docs/manual/deprecated/ed-pre-errata",
+              pre_errata_files=[["docs/manual/ed.pdf", "docs/manual/deprecated/ed-pre-errata/ed.pdf"]])
+    assert errata.pre_errata_problems([ed]) == []
+    copy.write_bytes(b"tampered")
+    assert any("differs from docs/manual/ed.pdf" in b for b in errata.pre_errata_problems([ed]))
+    copy.unlink()
+    assert any("pre-errata copy missing" in b for b in errata.pre_errata_problems([ed]))
+    assert errata.pre_errata_problems([dict(ed, errata=None)]) == []

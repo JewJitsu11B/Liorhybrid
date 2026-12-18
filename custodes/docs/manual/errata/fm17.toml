@@ -293,32 +293,28 @@ corrected = ''' item could be discharged.
 '''
 
 [[layout]]
-original = '''}[p]\centering\resizebox{\linewidth}{!}{'''
-corrected = '''}[p]\centering\resizebox{\linewidth}{!}{
-\pathrecap{\pathfn{M}{The architecture on one page: untrusted producers emit sealed certificates, two independent checkers verify them, nine gates decide, and a signed record plus a proved release rule decide what ships.}{sec:plan}\textsuperscript{,}\pathfn{R}{The control chain: untrusted producers, independent verification, fail-closed gates, and a signed record before any release.}{stop:beyond}}
-'''
+original = '''\begin{figure}[p]\centering\resizebox{\linewidth}{!}{'''
+corrected = '''\pathrecap{\pathfn{M}{The architecture on one page: untrusted producers emit sealed certificates, two independent checkers verify them, nine gates decide, and a signed record plus a proved release rule decide what ships.}{sec:plan}\textsuperscript{,}\pathfn{R}{The control chain: untrusted producers, independent verification, fail-closed gates, and a signed record before any release.}{stop:beyond}}
+\begin{figure}[p]\centering\resizebox{\linewidth}{!}{'''
 
 [[layout]]
-original = '''\centering\resizebox{0.95\linewidth}{!}{'''
-corrected = '''\centering\resizebox{0.95\linewidth}{!}{
-\pathrecap{\pathfn{C}{The inference layer, informally: from data and one rule with asymmetric costs, every allowed value lies in a sharp interval, and the verdict abstains when the evidence splits.}{stop:hide}\textsuperscript{,}\pathfn{G}{Deciding with partial data: from a few measurements and one stated rule, a sharp interval of possible values and an accept, reject or abstain verdict.}{stop:lp}\textsuperscript{,}\pathfn{R}{Decisions that abstain honestly: accept or reject only when every model consistent with the evidence agrees; measurement noise widens the interval instead of flipping the verdict.}{stop:questions}}
-'''
+original = '''\begin{figure}[h]\centering\resizebox{0.95\linewidth}{!}{'''
+corrected = '''\pathrecap{\pathfn{C}{The inference layer, informally: from data and one rule with asymmetric costs, every allowed value lies in a sharp interval, and the verdict abstains when the evidence splits.}{stop:hide}\textsuperscript{,}\pathfn{G}{Deciding with partial data: from a few measurements and one stated rule, a sharp interval of possible values and an accept, reject or abstain verdict.}{stop:lp}\textsuperscript{,}\pathfn{R}{Decisions that abstain honestly: accept or reject only when every model consistent with the evidence agrees; measurement noise widens the interval instead of flipping the verdict.}{stop:questions}}
+\begin{figure}[h]\centering\resizebox{0.95\linewidth}{!}{'''
 
 [[layout]]
 original = '''laims.
 \begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
 corrected = '''laims.
-\begin{figure}[h]\centering\resizebox{\linewidth}{!}{
 \pathrecap{\pathfn{G}{Linear programs checked without trusting the solver: optimal, infeasible and unbounded answers each carry a checkable witness (prices, Farkas weights, a ray).}{sec:plan}}
-'''
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
 
 [[layout]]
 original = ''' rule.
 \begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
 corrected = ''' rule.
-\begin{figure}[h]\centering\resizebox{\linewidth}{!}{
 \pathrecap{\pathfn{M}{The roadmap to v0.2: what counts as shipped (eight conditions per family) and why the social-science families come first.}{stop:next}\textsuperscript{,}\pathfn{G}{Why the social-science families come first, and the eight conditions a family must meet before it counts as shipped.}{stop:prob}}
-'''
+\begin{figure}[h]\centering\resizebox{\linewidth}{!}{'''
 
 [[layout]]
 original = '''release gates around them.
