@@ -25,3 +25,9 @@ A1 to A5 fix the carrier M2(C) = C (x) H, its central unit h, the channel amplit
 Z_a = A_a e^{-H_a/tau_E} + B_a e^{h S_a/hbar_eff} (A_a + B_a = 1, A_a in [0,1]), the source current and the observer;
 A6 takes the Causal Accumulation Law as a modeling input and A7 the physical definitions; open assumptions O1 to O3.
 Lean: 46 theorems, every one with axioms within propext, Classical.choice and Quot.sound; no sorry.
+
+## cr2 (18 December 2026): figures reconstructed
+
+`fta_category3_cr2.pdf` supersedes `fta_category3_cr1.pdf`. Text and corrections are unchanged; every source figure is now
+reconstructed in LaTeX (tikz-cd, TikZ, pgfplots), checked side by side against the source page, and captioned
+"Reconstructed from the source PDF, p. N". No image of the source is included.

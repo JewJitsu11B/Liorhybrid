@@ -22,3 +22,9 @@ A1 to A9 (added by the review) take as given the data (X, K, sigma), the agent a
 data, the states, moves and regimes, the degrees of satisfaction, the continuous flows, the encodings and the cited
 mathematics; no result of another paper by the author is used in any proof.
 Lean: 52 theorems, every one with axioms within propext, Classical.choice and Quot.sound; no sorry.
+
+## cr2 (18 December 2026): figures reconstructed
+
+`nlemmas13_cr2.pdf` supersedes `nlemmas13_cr1.pdf`. Text and corrections are unchanged; every source figure is now
+reconstructed in LaTeX (tikz-cd, TikZ, pgfplots), checked side by side against the source page, and captioned
+"Reconstructed from the source PDF, p. N". No image of the source is included.
