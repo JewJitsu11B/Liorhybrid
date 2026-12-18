@@ -1376,3 +1376,6 @@ from . import specs_voting as specs_voting  # noqa: E402  (re-exported: imported
 from . import iis_specs  # noqa: E402
 
 iis_specs.register(SPECS, PRODUCERS)
+# ---------- Marginal problems (lean/Custodes/Inference/MarginalBounds.lean, v0.1.8.1 step 11) ----------
+# specs_marginal adds the five Q.marg_* specs to SPECS and PRODUCERS on import.
+from . import specs_marginal as specs_marginal  # noqa: E402  (re-exported: imported for its effect)

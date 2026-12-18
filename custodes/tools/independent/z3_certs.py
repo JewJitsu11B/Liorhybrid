@@ -54,6 +54,11 @@ What it decides (the CLAIM, never the witness):
   pairwise margins), the outcome as the first maximiser of the tie-break order (sat = manipulable, unsat = not
   manipulable; a voter who does not exist makes both claims false). The witnesses (defeaters, misreport, the
   Borda scores field) are never read.
+* Q.marg_upper / Q.marg_lower / Q.marg_verdict / Q.marg_nonidentified / Q.marg_no_joint (family lp): the
+  Frechet class of real joint distributions matching the tables, its marginalization rows built here. A bound
+  is sharp iff a member attains it (sat) and none goes beyond it (unsat); the verdict from members on each
+  side of tau, with both stated bounds decided the same way; non-identification from two members with
+  different targets (sat); no joint from the class alone (unsat). The witnesses are never read.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
@@ -210,6 +215,10 @@ CERT_DIRS.append(ROOT / "python" / "corpus" / "voting")
 FAMILY_OF.update({s: "voting" for s in ("Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality",
                                         "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable",
                                         "Q.vote_not_manipulable")})
+# Marginal problems (v0.1.8.1 step 11): linear real arithmetic over the Frechet class, family lp
+CERT_DIRS.append(ROOT / "python" / "corpus" / "marginal")
+FAMILY_OF.update({s: "lp" for s in ("Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified",
+                                    "Q.marg_no_joint")})
 TIMEOUT_MS = 120_000
 MAX_THREADS = 3
 
@@ -1085,6 +1094,125 @@ def _vote_rule_of(spec: str) -> Callable[[object, Z3Context], tuple[bool, str]]:
             raise Refused("malformed_data")
         return decide_vote_winners({**obj, "_rule": rule}, ctx)
     return run
+# ---- Marginal problems (lean/Custodes/Inference/MarginalBounds.lean): Q.marg_*. The Frechet class is every
+# real joint p >= 0 with total mass one matching every table; joint cells are assignments in mixed radix,
+# variable 0 fastest, and each scope's cells are read in mixed radix in its listed order. Z3 decides each
+# claim from the tables and the target (QF_LRA): a bound u is sharp iff some member has c.p = u (sat) and none
+# has c.p > u (unsat); the verdict from the existence of members on each side of tau; non-identification from
+# two members with different targets; no joint from the class alone (unsat). The witnesses (y, p_star, p,
+# p_prime) are never read; a witness-only corruption is caught by the kernel and check_marginal.py.
+
+MargInput = tuple[dict[object, object], list[list[int]], list[Fraction]]
+
+
+def _marg_input(data: object) -> MargInput:
+    """(data, M as 0/1 rows, q), the scope rows built here from their meaning."""
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_marginal: data")
+    ar_l, sc_l, tb_l = as_list(obj.get("vars")), as_list(obj.get("scopes")), as_list(obj.get("tables"))
+    if ar_l is None or sc_l is None or tb_l is None or len(sc_l) != len(tb_l) or not sc_l:
+        raise Refused("malformed_marginal: vars, scopes, tables")
+    if any(isinstance(a, bool) or not isinstance(a, int) or a < 1 for a in ar_l):
+        raise Refused("malformed_marginal: arities")
+    ar = [int(cast(int, a)) for a in ar_l]
+    ncells = 1
+    for a in ar:
+        ncells *= a
+    if ncells > 1024:
+        raise Refused("malformed_marginal: more than 1024 joint cells")
+    assign = [[(g // functools.reduce(operator.mul, ar[:i], 1)) % ar[i] for i in range(len(ar))]
+              for g in range(ncells)]
+    M: list[list[int]] = []
+    qs: list[Fraction] = []
+    for S_raw, t_raw in zip(sc_l, tb_l):
+        S_l, t_l = as_list(S_raw), as_list(t_raw)
+        if S_l is None or t_l is None or not S_l:
+            raise Refused("malformed_marginal: a scope or a table")
+        S: list[int] = []
+        for v in S_l:
+            if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < len(ar) or v in S:
+                raise Refused(f"malformed_marginal: scope variable {v!r}")
+            S.append(v)
+        size = functools.reduce(operator.mul, [ar[v] for v in S], 1)
+        if len(t_l) != size:
+            raise Refused("malformed_marginal: table size")
+        for o in range(size):
+            want: list[int] = []
+            rest = o
+            for v in S:
+                want.append(rest % ar[v])
+                rest //= ar[v]
+            M.append([int(all(a[v] == w for v, w in zip(S, want))) for a in assign])
+        qs.extend(q(x) for x in t_l)
+    return obj, M, qs
+
+
+def _marg_class(M: list[list[int]], qv: list[Fraction], tag: str, ctx: Z3Context) -> tuple[list[Z3Arith], Z3Bool]:
+    p = [z3.Real(f"{tag}{j}", ctx) for j in range(len(M[0]))]
+    cons = [w >= 0 for w in p] + [zeq(zsum(p, ctx), 1)]
+    cons += [zeq(zsum([p[j] for j in range(len(p)) if r[j]], ctx), rv(qr, ctx)) for r, qr in zip(M, qv)]
+    return p, zand(cons, ctx)
+
+
+def _marg_sat(fs: list[Z3Bool], ctx: Z3Context) -> bool:
+    sv = z3.SolverFor("QF_LRA", ctx=ctx)
+    sv.add(zand(fs, ctx))
+    return check(sv) == z3.sat
+
+
+def _marg_target(obj: dict[object, object], p: list[Z3Arith], ctx: Z3Context) -> Z3Arith:
+    cf_l = as_list(obj.get("c"))
+    if cf_l is None or len(cf_l) != len(p):
+        raise Refused("malformed_marginal: target c")
+    return zsum([rv(q(x), ctx) * w for x, w in zip(cf_l, p) if q(x) != 0], ctx)
+
+
+def _marg_sharp(obj: dict[object, object], M: list[list[int]], qv: list[Fraction], key: str, upper: bool,
+                ctx: Z3Context) -> tuple[bool, str]:
+    p, cls_ = _marg_class(M, qv, "p", ctx)
+    phi, v = _marg_target(obj, p, ctx), q(obj.get(key))
+    t = rv(v, ctx)
+    attained = _marg_sat([cls_, zeq(phi, t)], ctx)
+    beyond = _marg_sat([cls_, phi > t if upper else phi < t], ctx)
+    side = "above" if upper else "below"
+    return attained and not beyond, (f"{key} = {v}: a member attains it {'(sat)' if attained else '(unsat)'}, "
+                                     f"one {side} it {'exists (sat)' if beyond else 'does not (unsat)'}")
+
+
+def decide_marg(data: object, ctx: Z3Context, spec: str) -> tuple[bool, str]:
+    obj, M, qv = _marg_input(data)
+    if spec == "Q.marg_no_joint":
+        _, cls_ = _marg_class(M, qv, "p", ctx)
+        empty = not _marg_sat([cls_], ctx)
+        return empty, "unsat: no joint matches the tables" if empty else "sat: a joint matches the tables"
+    if spec == "Q.marg_upper":
+        return _marg_sharp(obj, M, qv, "u", True, ctx)
+    if spec == "Q.marg_lower":
+        return _marg_sharp(obj, M, qv, "l", False, ctx)
+    if spec == "Q.marg_nonidentified":
+        p, F1 = _marg_class(M, qv, "p", ctx)
+        p2, F2 = _marg_class(M, qv, "r", ctx)
+        two = _marg_sat([F1, F2, zne(_marg_target(obj, p, ctx), _marg_target(obj, p2, ctx))], ctx)
+        return two, "sat: two members differ on the target" if two else "unsat: the target is identified"
+    claimed = obj.get("verdict")
+    if claimed not in ("accept", "reject", "abstain"):
+        raise Refused(f"malformed_marginal: verdict {claimed!r}")
+    lo_ok, lo_why = _marg_sharp(obj, M, qv, "L", False, ctx)
+    up_ok, up_why = _marg_sharp(obj, M, qv, "U", True, ctx)
+    p, cls_ = _marg_class(M, qv, "p", ctx)
+    if not _marg_sat([cls_], ctx):
+        return False, "unsat: no joint matches the tables, so no verdict is a claim about one"
+    phi, tau = _marg_target(obj, p, ctx), rv(q(obj.get("tau")), ctx)
+    below, above = _marg_sat([cls_, phi <= tau], ctx), _marg_sat([cls_, phi >= tau], ctx)
+    forced = "accept" if not below else "reject" if not above else "abstain"     # the class is nonempty here
+    why = f"the data force {forced}; {lo_why}; {up_why}"
+    return forced == claimed and lo_ok and up_ok, f"claimed {claimed}: {why}"
+
+
+MARG_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
+    s: functools.partial(decide_marg, spec=s) for s in
+    ("Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified", "Q.marg_no_joint")}
 
 
 def leading_minors_positive(S: list[list[Fraction]]) -> bool:
@@ -1316,7 +1444,7 @@ def cert_item(path: Path, iid: str, kind: str, expect: str = "confirm", why: str
               "Q.vote_condorcet_winner": decide_vote_condorcet, "Q.vote_no_condorcet": decide_vote_no_condorcet,
               "Q.vote_plurality": _vote_rule_of("Q.vote_plurality"), "Q.vote_borda": _vote_rule_of("Q.vote_borda"),
               "Q.vote_copeland": _vote_rule_of("Q.vote_copeland"), "Q.vote_manipulable": decide_vote_manipulable,
-              "Q.vote_not_manipulable": decide_vote_not_manipulable}[spec]
+              "Q.vote_not_manipulable": decide_vote_not_manipulable, **MARG_DECIDERS}[spec]
         # decoded inside the worker; a malformed value raises Refused there and is reported as such
         fn_checked: Callable[[Z3Context], tuple[bool, str]] = functools.partial(fn, data)
         return Item(iid, fam, kind, fn_checked, expect, why)

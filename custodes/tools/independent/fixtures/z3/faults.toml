@@ -415,3 +415,21 @@ repo_path = true
 file = "python/faults/voting/vote_not_manipulable_false.json"
 expect = "disagree"
 why = "voter 0 of borda_manipulation claimed not manipulable; burying B gains"
+# Marginal problems (v0.1.8.1 step 11), family lp. Z3 decides the claim from the tables and the target; a
+# witness-only corruption (a dual off by one unit, an attaining joint missing a table entry or with a negative
+# cell, p_prime equal to p) is caught by the kernel and check_marginal.py, not here.
+id = "z3_marg_upper_unit_below"
+file = "marg_upper_unit_below.json"
+why = "60 / 40: u = 1/5, one unit below the true maximum 2/5; a member exceeds it, none attains it"
+id = "z3_marg_verdict_tie_accept"
+file = "marg_verdict_tie_claimed_accept.json"
+why = "60 / 40 with tau = L = 0 claimed ACCEPT; equality abstains"
+id = "z3_marg_bound_inconsistent"
+file = "marg_bound_inconsistent_tables.json"
+why = "a bound over pair tables that disagree on Y (1/2 and 3/4): the class is empty, nothing attains u (vacuity)"
+id = "z3_marg_no_joint_but_glues"
+file = "marg_no_joint_but_glues.json"
+why = "Specker's triangle with X = Z in place of X != Z: a joint exists"
+id = "z3_marg_nonidentified_but_point"
+file = "marg_nonidentified_but_point.json"
+why = "with the three-way table the target is the point 1/8: no two members differ"
