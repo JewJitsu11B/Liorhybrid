@@ -11,6 +11,7 @@ source = "paper-review-0181/nlemmas13/rewrite/src/corrected.tex"
 version = "cr1"
 date = "2026-12-18"
 sha256 = "1b718e89d41786f99bbb33048d892151c2edf703a6c0426007ad9a806929a760"
+superseded_by = "docs/drafts/papers/nlemmas13/nlemmas13_cr2.pdf"
 
 [[draft]]
 path = "docs/drafts/papers/nlemmas13/comparison_cr1.pdf"
@@ -47,6 +48,7 @@ source = "paper-review-0181/fta_matrix5/rewrite/src/corrected.tex"
 version = "cr1"
 date = "2026-12-18"
 sha256 = "cdd6a32d35fb39b3697bab47ae806ff3336f1fb92a0813ee6f7ec4fbf552b438"
+superseded_by = "docs/drafts/papers/fta_matrix5/fta_matrix5_cr2.pdf"
 
 [[draft]]
 path = "docs/drafts/papers/fta_matrix5/comparison_cr1.pdf"
@@ -65,6 +67,7 @@ source = "paper-review-0181/fta_category3/rewrite/src/corrected.tex"
 version = "cr1"
 date = "2026-12-18"
 sha256 = "2e2d472cbbe6d987d3ee5bfd7ac93f65fec5e13e07736f34a0af94722c25844e"
+superseded_by = "docs/drafts/papers/fta_category3/fta_category3_cr2.pdf"
 
 [[draft]]
 path = "docs/drafts/papers/fta_category3/comparison_cr1.pdf"
@@ -83,3 +86,30 @@ source = "paper-review-0181/SUMMARY.tex"
 version = "2026-12-18"
 date = "2026-12-18"
 sha256 = "894bf95c4ec57e769c98770642354dc4fabde5482b1fce81ef052afe8d8785d0"
+
+[[draft]]
+path = "docs/drafts/papers/fta_matrix5/fta_matrix5_cr2.pdf"
+group = "papers"
+stem = "fta_matrix5"
+source = "paper-review-0181/fta_matrix5/rewrite/src/corrected.tex"
+version = "cr2"
+date = "2026-12-18"
+sha256 = "b2efefe1fc48c52b1d15e7700cebbffde721297eba66575022b8ddad075661d7"
+
+[[draft]]
+path = "docs/drafts/papers/fta_category3/fta_category3_cr2.pdf"
+group = "papers"
+stem = "fta_category3"
+source = "paper-review-0181/fta_category3/rewrite/src/corrected.tex"
+version = "cr2"
+date = "2026-12-18"
+sha256 = "a46eb78881cbe33247f1e85de00e538473a78545ca96c5f8b4c18e02a29edd3e"
+
+[[draft]]
+path = "docs/drafts/papers/nlemmas13/nlemmas13_cr2.pdf"
+group = "papers"
+stem = "nlemmas13"
+source = "paper-review-0181/nlemmas13/rewrite/src/corrected.tex"
+version = "cr2"
+date = "2026-12-18"
+sha256 = "53d8a447bafb63d6dfa66f33a5c10f3478fd8bcb9d5ea5d46159212ebe595ea0"

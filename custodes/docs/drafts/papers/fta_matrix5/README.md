@@ -26,3 +26,9 @@ A1 and A2 are the physical input; A3 to A7 fix the carrier (J = sum_a Z_a e_a wi
 Z_a = A_a e^{-H_a/tau_E} + B_a e^{h S_a/hbar_eff}, A_a + B_a = 1, A_a in [0,1]), its symmetry and the observer; A8 to
 A12 fix the law and the inputs of the limits and examples; open assumptions O1 to O5 are listed separately.
 Lean: every `#print axioms` within propext, Classical.choice and Quot.sound; no sorry, admit, native_decide or axiom.
+
+## cr2 (18 December 2026): figures reconstructed
+
+`fta_matrix5_cr2.pdf` supersedes `fta_matrix5_cr1.pdf`. Text and corrections are unchanged; every source figure is now
+reconstructed in LaTeX (tikz-cd, TikZ, pgfplots), checked side by side against the source page, and captioned
+"Reconstructed from the source PDF, p. N". No image of the source is included.
