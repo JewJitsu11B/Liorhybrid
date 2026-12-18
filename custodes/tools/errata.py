@@ -126,7 +126,7 @@ def red_box(m: dict[str, Any]) -> str:
 
 
 def appendix(m: dict[str, Any]) -> str:
-    rows = []
+    rows: list[str] = []
     for e in m.get("erratum", []):
         rows.append(
             f"\\hypertarget{{erratum-{e['id']}}}{{\\textbf{{{e['id']}}}}} & {e['where']} "
@@ -481,7 +481,7 @@ def cmd_check() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("apply")
     a.add_argument("--paper", required=True)

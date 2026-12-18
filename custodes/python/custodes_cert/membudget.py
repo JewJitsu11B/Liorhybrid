@@ -20,6 +20,9 @@ CLI:
                                         [--wait-file F] -- COMMAND...
   python -m custodes_cert.membudget status
   python -m custodes_cert.membudget estimate ID [--variant V]
+
+`run` exports CUSTODES_BUDGET_GB (the reservation in GB) to the command, and exits 2 with the named reason
+"reservation refused" when the reservation is outside the pool; otherwise it returns the command's exit code.
 """
 from __future__ import annotations
 
@@ -49,6 +52,8 @@ ALLOT_STEP_GB = 4        # WSL allotments are set in whole GB; Linux sees about 
 MARGIN = 1.25            # reservation = measured peak x MARGIN
 MIN_GB = 2
 BYPASS_S = 900           # a waiter that does not fit may be overtaken for at most this long
+BUDGET_ENV = "CUSTODES_BUDGET_GB"   # exported to the job: the gigabytes reserved for it
+R_REFUSED = "reservation refused"    # `run` exits 2 with this reason; the command did not run
 
 
 def budget_dir() -> Path:
@@ -268,11 +273,17 @@ def main(argv: list[str] | None = None) -> int:
         gb, why = pool_gb(), "no size and no series: whole pool"
     label = a.label or (a.id or cmd[0])
     _out(f"requesting {gb} GB ({why}), priority {a.priority}: {label}")
-    with reserve(gb, a.priority, label) as waited:
-        _out(f"granted {gb} GB after {waited:.1f} s")
-        if a.wait_file:
-            Path(a.wait_file).write_text(f"{waited:.3f}\n", encoding="utf-8")
-        rc = subprocess.run(capped(cmd, gb), check=False).returncode
+    try:
+        with reserve(gb, a.priority, label) as waited:
+            _out(f"granted {gb} GB after {waited:.1f} s")
+            if a.wait_file:
+                Path(a.wait_file).write_text(f"{waited:.3f}\n", encoding="utf-8")
+            # the job learns its own reservation (G3 reads it before the cgroup memory.max to size nanoda's threads)
+            env = {**os.environ, BUDGET_ENV: str(gb)}
+            rc = subprocess.run(capped(cmd, gb), check=False, env=env).returncode
+    except ValueError as e:   # a reservation outside the pool, or an unknown priority: refused, nothing ran
+        _out(f"{R_REFUSED}: {e}")
+        return 2
     if rc < 0 or rc == 137:
         _out(f"command killed (rc {rc}): the {gb} GB cap or a signal, not a verdict")
     return rc

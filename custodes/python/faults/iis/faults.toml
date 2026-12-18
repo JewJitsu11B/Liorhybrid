@@ -1,0 +1,104 @@
+# Planted faults for the minimal-infeasibility certificates (python/gen_iis_corpus.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's
+# message (schema: the SchemaError text; recheck: a FAIL line of python/check_lp.py; the kernel
+# verdict is REJECT). tools/iis_faults.py runs every layer.
+
+[[fault]]
+id = "iis_not_minimal"
+file = "iis_not_minimal.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "removing row 3 leaves a feasible system"
+why = "rows 0-3 with row 3 (x0 <= 5) redundant: infeasible but not minimal; the point for row 3's deletion cannot exist, and the planted (1, 1) violates the kept row x0 + x1 >= 3"
+
+[[fault]]
+id = "iis_farkas_tie_zero"
+file = "iis_farkas_tie_zero.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "Farkas b.y < 0"
+why = "a true IIS with the zero vector as Farkas witness: y >= 0, y^T A = 0, b.y = 0; only the strict b.y < 0 refuses it"
+
+[[fault]]
+id = "iis_bad_farkas"
+file = "iis_bad_farkas.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "Farkas y^T A >= 0"
+why = "a true IIS with y = (1, 1, 0): y^T A = (0, -1), b.y = -2; only y^T A >= 0 refuses it"
+
+[[fault]]
+id = "iis_farkas_outside_rows"
+file = "iis_farkas_outside_rows.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "Farkas y = 0 outside the listed rows"
+why = "rows {0, 1} are an IIS, but y = (1, 0, 1) is the Farkas vector of the other IIS {0, 2}: valid for the whole system, with support outside the claimed rows; only the support check refuses it"
+
+[[fault]]
+id = "iis_negative_farkas_feasible"
+file = "iis_negative_farkas_feasible.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "Farkas y >= 0"
+why = "x0 <= 1, x0 <= 2 is feasible; y = (1, -1) has y^T A = 0 and b.y = -1 < 0, so only the sign of y is wrong in the witness (the re-check also decides the claim false without it). On an actual IIS a Farkas vector supported on it cannot have a negative entry (none in 4000 random systems; with one negative entry it is impossible), so no true-claim sign fault exists"
+
+[[fault]]
+id = "iis_point_violates_kept"
+file = "iis_point_violates_kept.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "point 1 (row 1 removed) satisfies every kept row"
+why = "a true IIS; the point for row 1's deletion is (0, 0), which violates the kept row x0 + x1 >= 3 (a point that violates only the deleted row is what every valid point does, and is accepted)"
+
+[[fault]]
+id = "iis_point_negative"
+file = "iis_point_negative.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "point 0 (row 0 removed) has 2 entries, x >= 0"
+why = "a true IIS; the point for row 0's deletion is (-1, 0): it satisfies the kept rows but not the fixed background x >= 0"
+
+[[fault]]
+id = "iis_feasible_claim"
+file = "iis_feasible_claim.json"
+spec_id = "Q.lp_iis"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the listed rows are infeasible with x >= 0"
+why = "rows 1, 2 (x0 <= 1, x1 <= 1) are feasible: the claim is false; y = (0, 1, 1) has b.y = 2"
+
+[[fault]]
+id = "iis_point_missing"
+file = "iis_point_missing.json"
+spec_id = "Q.lp_iis"
+refused_by = ["schema", "recheck"]
+reason_recheck = "one point per listed row (3)"
+reason_schema = "points must list one point per row of rows (3 points)"
+why = "two points for three rows"
+
+[[fault]]
+id = "iis_row_out_of_range"
+file = "iis_row_out_of_range.json"
+spec_id = "Q.lp_iis"
+refused_by = ["schema", "recheck"]
+reason_recheck = "rows are integers in [0, 3)"
+reason_schema = "rows[2] must be an integer in [0, 3)"
+why = "row index 3 in a three-row system (the kernel's checkIIS also refuses it, but the decoder stops it first)"
+
+[[fault]]
+id = "iis_rows_repeated"
+file = "iis_rows_repeated.json"
+spec_id = "Q.lp_iis"
+refused_by = ["schema", "recheck"]
+reason_recheck = "rows are strictly increasing (distinct)"
+reason_schema = "rows must be strictly increasing"
+why = "row 1 listed twice"
+
+[[fault]]
+id = "iis_point_wrong_length"
+file = "iis_point_wrong_length.json"
+spec_id = "Q.lp_iis"
+refused_by = ["schema", "recheck"]
+reason_recheck = "point 0 (row 0 removed) has 2 entries"
+reason_schema = "expected length 2, got 3"
+why = "a point with three coordinates in a two-variable system"

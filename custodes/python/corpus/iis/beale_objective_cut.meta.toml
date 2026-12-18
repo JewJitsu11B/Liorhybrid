@@ -1,0 +1,9 @@
+# provenance for beale_objective_cut.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "E. M. L. Beale, Cycling in the dual simplex algorithm, Naval Research Logistics Quarterly 2 (1955), 269-275; method: J. Gleeson and J. Ryan, Identifying minimally infeasible subsystems of inequalities, ORSA Journal on Computing 2(1) (1990), 61-63; J. W. Chinneck and E. W. Dravnieks, Locating minimal infeasible constraint sets in linear programs, ORSA Journal on Computing 3(2) (1991), 157-168 (the deletion filter)"
+citation_status = "inherited"
+assumptions = "Beale's program's optimum 1/20 (python/corpus/lp/beale_cycling.json); x >= 0 fixed"
+claim = "with Beale's objective >= 1/10 added, the rows found by the deletion filter are an IIS"
+scope = "this set of rows is infeasible with x >= 0 and every row of it is needed; the certificate does not state that it is the only IIS of the system, nor the smallest"
+expected = "ACCEPT"
+all_iis = "[[1, 2, 3]]"

@@ -1,0 +1,3 @@
+[case]
+check = "toolchain"
+python = [3, 10]

@@ -1,0 +1,3 @@
+# A PASS recorded before a proof file changed: the tree hash differs.
+[case]
+scenario = "stale_key"

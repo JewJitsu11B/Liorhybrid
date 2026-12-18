@@ -1,0 +1,11 @@
+[famcheck]
+real = "Custodes.Social.Voting.checkCondorcetWinner"
+checker = "Custodes.Social.Voting.checkCondorcetWinner"
+
+[[cert]]
+file = "certs/vote_condorcet_tie_claimed.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/condorcet_winner_simple.json"
+expect = "accept"

@@ -8,8 +8,8 @@ Run it right after installing (pip cannot run code during the install itself):
 What it does, and reports in plain English (custodiet-selftest-report.md, bottom line first):
 
 1. Install checks: the `custodiet` command runs, the `custodes` alias exists, the Python package imports.
-2. A side: the 28 known-correct example certificates shipped inside this package.
-   B side: about 750 corrupted copies of them in seven families (integrity, numeric, type, encoding, shape,
+2. A side: the 47 known-correct example certificates shipped inside this package.
+   B side: about 3,100 corrupted copies of them in seven families (integrity, numeric, type, encoding, shape,
    schema, semantic). Every B except the naive tamper has its sha256 recomputed, so the fingerprint cannot
    be what catches it.
 3. Every certificate goes through every layer available:
@@ -113,8 +113,11 @@ def _is_obj(v: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(v, dict)
 
 CERTS = Path(__file__).resolve().parent / "selftest_certs"
-N_BUNDLED = 28   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
-                 # each finite-game kind (v0.1.6: 14 kinds)
+N_BUNDLED = 47   # 11 linear-algebra and monoid certificates, one of each linear-programming kind and one of
+                 # each finite-game kind (v0.1.6: 14 kinds); v0.1.8.1: one of each coalition (2), moderation (2),
+                 # collective-decision (7), minimal-infeasibility (1), marginal-problem (5) and Boolean (2:
+                 # B.sat_unsat, the pigeonhole 4 into 3 refutation; B.arrow_base, Arrow for 2 voters and 3
+                 # alternatives) kind
 LAYERS = ("validate", "recheck", "check")
 FAMS = ["integrity", "numeric", "type", "encoding", "shape", "schema", "semantic"]
 FAM_DESC = {
@@ -168,6 +171,31 @@ def _num(x: str | int) -> Fraction:
     return Fraction(x) if isinstance(x, str) else Fraction(int(x))
 
 
+VERDICTS = ("accept", "reject", "abstain")
+# (spec id prefix, corruption label prefix): shape or schema changes the decoder leaves to the kernel (see variants).
+LEFT_TO_KERNEL = (("Q.vote_", "ballots: drop last row"), ("Q.vote_", "ballots: drop last column"),
+                  ("Q.vote_", "ballots: extra row"), ("Q.vote_", "ballots: ragged"), ("Q.vote_", "winners: vector"),
+                  ("Q.vote_", "tiebreak: vector"), ("Q.vote_", "misreport: vector"),
+                  ("Q.vote_", "defeaters: drop last row"), ("Q.vote_borda", "missing data key 'scores'"),
+                  ("Q.coop_core_empty", "lambda: drop last row"), ("Q.marg_", "vars: vector lengthened"),
+                  # F3b (s18c): the B decoders check form only (step 14). A clause dropped, added or shortened is
+                  # another CNF in the same form, and a proof without its last step is another proof; whether
+                  # the CNF is refuted and the empty clause derived is the kernel's (Rup.check).
+                  ("B.", "cnf: drop last row"), ("B.", "cnf: drop last column"), ("B.", "cnf: extra row"),
+                  ("B.", "cnf: ragged"), ("B.", "lrat: drop last row"))
+
+
+def _is_q(x: object) -> bool:
+    """A leaf the numeric corruptions can read: an int or a rational string."""
+    if isinstance(x, int):
+        return not isinstance(x, bool)
+    try:
+        Fraction(str(x))
+    except (ValueError, ZeroDivisionError):
+        return False
+    return True
+
+
 def _back(orig: object, f: Fraction) -> str | int:
     return _enc(f) if isinstance(orig, str) else int(f)
 
@@ -194,6 +222,14 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
         # well-formed certificate for a different program: a change of claim, not of form.
         if fam == "shape" and cert["spec_id"] == "Q.lp_infeasible" and label == "A: drop last column":
             fam = "semantic"
+        # The v0.1.8.1 decoders refuse only what the kernel cannot see (the form/value line of step 9): a
+        # ballot's length, a winner set, a tie-break order or a misreport that is not a ranking, a defeater
+        # list missing an entry, a sparse weight list with one weight fewer, an added variable no scope reads
+        # are values the kernel decides (validB, the exact winner set, the checkers). Such a change leaves a
+        # well-formed certificate for a different claim: semantic, refused by the kernel.
+        if fam in ("shape", "schema") and any(cert["spec_id"].startswith(s) and label.startswith(p)
+                                              for s, p in LEFT_TO_KERNEL):
+            fam = "semantic"
         if _canonical(c) != _canonical(cert):
             out.append((fam, label, c))
 
@@ -209,6 +245,9 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
     def bind(k: str, g: Callable[[Cert, str], object]) -> Callable[[Cert], object]:
         return lambda c: g(c, k)
 
+    def setkey(k: str, val: object) -> Callable[[Cert], object]:
+        return lambda c: c["data"].__setitem__(k, val)
+
     k0 = keys[0]
     p0 = next(_leaves(data[k0]), ())
     mk("integrity", f"{k0} +1, sha256 not recomputed",
@@ -223,6 +262,13 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
             ps = [()]
         else:
             ps = []
+        # Only numbers are bumped: a word leaf (a verdict, a rule name, "inf") is not a rational. A changed
+        # verdict is a different claim in the same form (semantic).
+        ps = [p for p in ps if _is_q(_get(v, p))]
+        if k == "verdict" and v in VERDICTS:
+            for w in VERDICTS:
+                if w != v:
+                    mk("semantic", f"verdict {v} changed to {w}", setkey("verdict", w))
         if not ps:
             continue
         first, last = ps[0], ps[-1]
@@ -259,7 +305,7 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
             mk("shape", f"{k}: vector emptied", bind(k, lambda c, k: c["data"][k].clear()))
 
     mk("schema", "schema 'custodes.cert/2'", lambda c: c.__setitem__("schema", "custodes.cert/2"))
-    mk("schema", "field changed", lambda c: c.__setitem__("field", {"Q": "QI", "QI": "Q", "Fin": "Q"}[c["field"]]))
+    mk("schema", "field changed", lambda c: c.__setitem__("field", {"Q": "QI", "QI": "Q", "Fin": "Q", "B": "Q"}[c["field"]]))
     mk("schema", "unknown spec_id", lambda c: c.__setitem__("spec_id", c["spec_id"] + "_x"))
     mk("schema", f"missing data key '{keys[-1]}'", lambda c: c["data"].pop(keys[-1]))
     mk("schema", "extra data key 'z'", lambda c: c["data"].__setitem__("z", "1"))
@@ -271,7 +317,20 @@ def variants(cert: Cert) -> list[tuple[str, str, Cert]]:
              "Q.lp_infeasible": "Q.singular",
              "Q.game_pure_nash": "Q.game_pareto_efficient", "Q.game_pareto_efficient": "Q.game_pure_nash",
              "Q.game_correlated": "Q.game_not_correlated", "Q.game_not_correlated": "Q.game_correlated",
-             "Q.game_interval_accept": "Q.game_interval_reject", "Q.game_interval_reject": "Q.game_interval_accept"
+             "Q.game_interval_accept": "Q.game_interval_reject", "Q.game_interval_reject": "Q.game_interval_accept",
+             # v0.1.8.1 families (step 18). A pair whose data keys differ is still a change of claim: the
+             # relabelled certificate must be refused, by the decoder or by the kernel.
+             "Q.coop_core_member": "Q.coop_core_empty", "Q.coop_core_empty": "Q.coop_core_member",
+             "Q.mod_conditional": "Q.mod_contrast", "Q.mod_contrast": "Q.mod_conditional",
+             "Q.vote_condorcet_winner": "Q.vote_no_condorcet", "Q.vote_no_condorcet": "Q.vote_condorcet_winner",
+             "Q.vote_plurality": "Q.vote_copeland", "Q.vote_copeland": "Q.vote_plurality",
+             "Q.vote_borda": "Q.vote_plurality",
+             "Q.vote_manipulable": "Q.vote_not_manipulable", "Q.vote_not_manipulable": "Q.vote_manipulable",
+             "Q.lp_iis": "Q.lp_infeasible",
+             "Q.marg_upper": "Q.marg_lower", "Q.marg_lower": "Q.marg_upper", "Q.marg_verdict": "Q.marg_upper",
+             "Q.marg_nonidentified": "Q.marg_no_joint", "Q.marg_no_joint": "Q.marg_nonidentified",
+             # F3b (step 18, s18c): the two Boolean kinds carry different data keys, so a relabel is refused
+             "B.sat_unsat": "B.arrow_base", "B.arrow_base": "B.sat_unsat",
              }.get(cert["spec_id"])
     if other:
         mk("semantic", f"spec_id relabelled to {other}", lambda c: c.__setitem__("spec_id", other))
@@ -412,6 +471,56 @@ _STILL_TRUE_ALL: list[tuple[str, str, str | None]] = [
     ("game_interval_reject", "hi last entry +1", "hi1(D,D) is not read at (C,C): defecting still pays at least 4 > 3"),
     ("game_interval_reject", "p first entry +1", "at (D,C) player 1 gets 0 and gets 1 by defecting: never an equilibrium"),
     ("game_interval_reject", "p last entry +1", "at (C,D) player 0 gets 0 and gets 1 by defecting: never an equilibrium"),
+    # The v0.1.8.1 families (step 18), 2026-12-18. Each entry was accepted by the Lean kernel (custodes check,
+    # 29 of 1133 corruptions, plus "voter last entry +1" found on the confirmation run) and re-decided TRUE by
+    # the family's re-check (check_core.py, check_lp.py, check_marginal.py, check_kan_bounds.py,
+    # check_voting.py); the 26 corrupted copies in a Z3 family (all but the three coop_ entries, which have no Z3
+    # decider) were also CONFIRMED by tools/independent/z3_certs.py.
+    # Coalitions. Masks: v[3] = v({0,1}), v[5] = v({0,2}), v[6] = v({1,2}).
+    # Glove game v = (0,0,0,1,0,1,0,1), core point x = (1,0,0); majority game v = (0,0,0,1,0,1,1,1), weights 1/2 on the pairs.
+    ("coop_core_member", "v sign flip of a nonzero entry", "v({0,1}) = -1: x0 + x1 = 1 >= -1, so (1,0,0) still blocks no coalition and sums to v(N) = 1"),
+    ("coop_core_member", "v nonzero entry halved", "v({0,1}) = 1/2: x0 + x1 = 1 >= 1/2, so (1,0,0) is still a core point"),
+    ("coop_core_empty", "v nonzero entry halved", "v({0,1}) = 1/2: the pair weights give 1/4 + 1/2 + 1/2 = 5/4 > 1 = v(N), still a strict gap"),
+    # Minimal infeasibility: rows -x0 - x1 <= -3, x0 <= 1, x1 <= 1; Farkas y = (1/3,1/3,1/3); deletion points (0,0), (3,0), (1,2).
+    ("lp_iis", "A last entry +1", "row 2 becomes 2 x1 <= 1: y^T A = (0, 1/3) >= 0 and b.y = -1/3 < 0, and each deletion point still meets the kept rows"),
+    ("lp_iis", "points first entry +1", "the point for deleting row 0 becomes (1,0): x0 <= 1 and x1 <= 1 still hold, x >= 0"),
+    ("lp_iis", "points last entry +1", "the point for deleting row 2 becomes (1,3): -1 - 3 <= -3 and 1 <= 1 still hold, x >= 0"),
+    # Marginal problems. 60 / 40 lower bound: target cell (1,1), l = 0, y = 0, attaining joint (0,3/5,2/5,0).
+    ("marg_lower", "c first entry +1", "the target gains P(0,0), which is 0 in the attaining joint and >= 0 always: the least value is still 0, the dual y = 0 still fits"),
+    ("marg_lower", "c last entry +1", "the target is 2 P(1,1): still at least 0 and 0 at the attaining joint"),
+    ("marg_lower", "c nonzero entry halved", "the target is P(1,1) / 2: still at least 0 and 0 at the attaining joint"),
+    ("marg_no_joint", "vars: vector lengthened", "a fourth variable no table reads: Specker's three pair tables still have no joint, the same Farkas y refutes it"),
+    ("marg_no_joint", "y last entry +1", "y gains weight on the (X,Z) cell (1,1), whose table entry is 0: y.q is unchanged and M^T y only grows, still a refutation"),
+    ("marg_nonidentified", "c last entry +1", "the target 2 P(1,1,1) is 0 under the even-parity joint and 1/2 under the odd one: still not identified"),
+    ("marg_nonidentified", "c sign flip of a nonzero entry", "the target -P(1,1,1) is 0 and -1/4 under the two joints: still not identified"),
+    ("marg_nonidentified", "c nonzero entry halved", "the target P(1,1,1) / 2 is 0 and 1/8 under the two joints: still not identified"),
+    ("marg_verdict", "tau nonzero entry halved", "tau = 1/20 still lies strictly inside the range [0, 2/5]: abstain"),
+    # Moderation.
+    ("mod_conditional", "tau nonzero entry halved", "the band [4, 4] lies above tau = 7/4 as it lay above 7/2: accept"),
+    ("mod_contrast", "tau nonzero entry halved", "3 + 1/4 < 4 as 3 + 1/2 < 4: the contrast still accepts"),
+    # Collective decision.
+    ("vote_borda", "missing data key 'scores'", "scores is an optional field: without it the claim is the winner set {B} alone, which holds"),
+    ("vote_condorcet_winner", "ballots: drop last row", "two voters both rank A first: A beats B and C 2 to 0"),
+    ("vote_condorcet_winner", "ballots: two rows swapped", "a profile is a multiset of ballots: their order changes no margin"),
+    ("vote_copeland", "spec_id relabelled to Q.vote_plurality", "ballots A > B > C and B > A > C: one first place each, so the plurality winner set is also {A, B}"),
+    ("vote_no_condorcet", "ballots: drop last row", "A > B > C and B > C > A: A and B tie, B beats C, A and C tie; each stated defeater beats or ties"),
+    ("vote_no_condorcet", "ballots: extra row", "a second C > A > B: C beats A 3 to 1, A beats B 3 to 1, B and C tie 2 to 2; each stated defeater beats or ties"),
+    ("vote_no_condorcet", "ballots: two rows swapped", "a profile is a multiset of ballots: their order changes no margin"),
+    ("vote_not_manipulable", "ballots: extra row", "a third B > A > C: Borda elects B, voter 1's favourite, so no misreport gains"),
+    ("vote_not_manipulable", "voter first entry +1", "voter 2 also ranks B first and Borda elects B: no misreport gains"),
+    ("vote_not_manipulable", "voter last entry +1", "voter 2 also ranks B first and Borda elects B: no misreport gains"),
+    ("vote_plurality", "counts first entry +1", "A gets 5 first places against 3 and 2: still the only plurality winner"),
+    ("vote_plurality", "counts last entry +1", "C gets 3 first places, A still 4 and B 3: A is still the only plurality winner"),
+    # Boolean certificates (F3b, step 18 pass s18c), 2026-12-18. An unsatisfiability claim survives any change
+    # that only strengthens the formula. Each entry was accepted by the Lean kernel (5 of 51 corruptions of the
+    # two Boolean certificates) and re-decided TRUE by python/check_sat.py (PASS=5 FAIL=0) and by Z3
+    # (tools/independent/z3_certs.py --cert, family sat, 5/5 CONFIRMED). arrow_base had none.
+    # sat_unsat is pigeonhole 4 into 3: variables 1..12, four at-least-one rows of three, eighteen at-most-one pairs.
+    ("sat_unsat", "nvars first entry +1", "variable 13 occurs in no clause: the same 22 clauses, still unsatisfiable, the same proof refutes them"),
+    ("sat_unsat", "nvars last entry +1", "variable 13 occurs in no clause: the same 22 clauses, still unsatisfiable, the same proof refutes them"),
+    ("sat_unsat", "cnf: drop last column", "every clause loses its last literal, so each is stronger: the unit clauses -1 and -2 already falsify the row 1 or 2"),
+    ("sat_unsat", "cnf: extra row", "the added row repeats a clause of the formula: the same constraints, still unsatisfiable"),
+    ("sat_unsat", "cnf: ragged", "the row 1 or 2 or 3 becomes 1 or 2, a stronger clause: still unsatisfiable"),
 ]
 STILL_TRUE = [t for t in _STILL_TRUE_ALL if t[2]]
 

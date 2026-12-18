@@ -1,0 +1,4 @@
+[case]
+check = "g3-coverage"
+built = ["Tiny"]
+modules = ["Tiny", "Tiny.New"]

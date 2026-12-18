@@ -3,7 +3,7 @@
 nanoda: G3 pins nanoda_bin by sha256 (gates/replay/binaries.toml), so the claim holds exactly when the
 installed binary's hash equals the pin and the paper does not call it unpinned. lean4export: G3 runs no
 leanexport binary and checks only the export format version, so the paper must carry the 'not
-gate-enforced' note. Script/code faults: a fault is caught only for its stated reason (`expect`), and a
+gate-enforced' note unless the pin file lists it (it does since v0.1.8.1 step 8: the preflight pins it). Script/code faults: a fault is caught only for its stated reason (`expect`), and a
 no-op fault is never counted as caught.
 """
 from __future__ import annotations
@@ -85,7 +85,8 @@ def test_lean4export_needs_the_note_unless_pinned() -> None:
 
 def test_paper_entries_as_now_written() -> None:
     lx, nd = sa.paper_entry(TEX, "lean4export"), sa.paper_entry(TEX, "nanoda")
-    assert sa.UNPINNED_NOTE in lx and "3.1.0" in lx
+    # since v0.1.8.1 step 8 the paper states the preflight pin; the claim holds by the pin, not by a note
+    assert sa.UNPINNED_NOTE not in lx and "3.1.0" in lx and "pinned by binary hash in the preflight" in lx
     assert sa.UNPINNED_NOTE not in nd and "pinned by binary hash" in nd
     assert all(c["ok"] for c in sa.gate_findings(REPO, TEX))
 

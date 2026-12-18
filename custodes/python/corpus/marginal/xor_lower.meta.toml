@@ -1,0 +1,9 @@
+# provenance for xor_lower.json (not part of the hashed certificate)
+spec_id = "Q.marg_lower"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "three binary variables, each fair, every pair independent (pairwise tables only)"
+claim = "P(X = Y = Z = 1) can be 0 (Z = X xor Y attains it)"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only"
+expected = "ACCEPT"
+expected_value = "0"

@@ -1,0 +1,4 @@
+[case]
+check = "g3-mode"
+fixture_target = true
+replay_cfg = { library = true, pin_file = "pins.toml" }

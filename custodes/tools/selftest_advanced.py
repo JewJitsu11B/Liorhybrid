@@ -2,7 +2,11 @@
 """Advanced self-test: an A/B test of docs/explainer/gluing_obstructions.tex against this checkout.
 
     custodiet selftest --advanced            # from a clone, after `bash tools/setup_env.sh`
-    python tools/selftest_advanced.py [--jobs N] [--out DIR] [--skip-gates] [--skip-kernel]
+    python tools/selftest_advanced.py [--jobs N] [--out DIR] [--skip-gates] [--skip-kernel] [--g3-cold]
+
+G3 on the real targets is taken from the pass ledger (python/custodes_cert/passledger.py) when the battery's
+G3 recorded a signed PASS for exactly the same tree, binaries, toolchain and gate code; otherwise it runs. The
+output says which for each target, before the run and as G3 reported it. --g3-cold always runs G3.
 
 A side: every count, total, version and gate claim of the paper is recomputed and compared with the
 number the paper states (read from the .tex, never stored). B side: planted faults, each in an overlay
@@ -108,6 +112,37 @@ def gates_on_targets(run: Callable[[str], GateRun],
     with ThreadPoolExecutor(len(lanes)) as ex:
         done = list(ex.map(lane, lanes))
     return {t: r for results in done for t, r in results}
+
+
+def g3_replay_ledger_env() -> str:
+    """The variable that tells G3 to take its verdict from the pass ledger when it may (gates/g3_replay.py)."""
+    from gates import g3_replay
+    return g3_replay.LEDGER_ENV
+
+
+def g3_ledger_plan(root: Path, tgt: str, cold: bool) -> str:
+    """Whether G3 on `tgt` will be taken from the pass ledger or run, and why (step 18, speed item 2). G3 makes
+    the same lookup itself before it runs; this line only states it in the self-test's own output."""
+    if cold:
+        return "runs (--g3-cold)"
+    sys.path.insert(0, str(root))
+    try:
+        from gates import g3_replay
+        from gates.common import CUSTODES, load_target
+        sys.path.insert(0, str(root / "python"))
+        from custodes_cert import passledger
+        t = load_target(root / "targets" / f"{tgt}.toml")
+        if "G3" not in t.cfg.get("gates", ["G3"]):
+            return "not declared by the target"
+        why = g3_replay.ledger_applies(t.path, False, False)
+        if why:
+            return f"runs (pass ledger not used: {why})"
+        ans = passledger.lookup(CUSTODES, g3_replay.ledger_step(t), g3_replay.ledger_inputs(t))
+    except Exception as e:  # noqa: BLE001 - the plan is informational; G3 decides for itself
+        return f"runs (pass ledger lookup failed: {type(e).__name__}: {e})"
+    if ans.reusable:
+        return f"taken from the pass ledger, not run ({ans.reason})"
+    return f"runs ({ans.reason})"
 
 
 def sh(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -350,7 +385,8 @@ def lean4export_claim(entry: str, pins: Table, g3_src: str) -> Claim:
     """lean4export as the paper presents it against what G3 enforces. G3 runs no leanexport binary: its driver
     (gates/replay/ExportModules.lean) imports the toolchain's LeanExport library under the pinned `lean`, and
     scan_export checks only that the export format version starts with 3. So the paper must mark lean4export
-    as not gate-enforced, unless a pin for it is added to the pin file (then that pin is what holds)."""
+    as not gate-enforced, unless a pin for it is in the pin file (then that pin is what holds). Since v0.1.8.1
+    step 8 the pin file lists `leanexport` and the preflight enforces it."""
     pinned = [k for k in ("leanexport", "lean4export") if any(k in t for t in pins.values() if isinstance(t, dict))]
     enforced = ("pinned in " + PIN_FILE.name) if pinned else (
         "export format 3.x only" if G3_FORMAT_CHECK in g3_src else "nothing found in gates/g3_replay.py")
@@ -588,6 +624,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-gates", action="store_true", help="skip the gate run on the real targets and the gate B side")
     ap.add_argument("--skip-kernel", action="store_true", help="skip the Lean kernel mutants")
     ap.add_argument("--only", help="comma-separated mutant layers to run (script,code,kernel,paper,gate)")
+    ap.add_argument("--g3-cold", action="store_true",
+                    help="run G3 on every target even when the pass ledger holds a PASS for the same inputs")
     a = ap.parse_args(argv)
     root: Path = a.root.resolve()
     t0 = time.time()
@@ -635,14 +673,26 @@ def main(argv: list[str] | None = None) -> int:
     else:
         summaries: list[str] = []
 
+        # step 18: G3's verdict comes from the pass ledger when its entry is a PASS for exactly this tree, these
+        # binaries and this code; otherwise G3 runs. G3 decides that itself (CUSTODES_G3_LEDGER=reuse); the plan
+        # printed here says which, before the run.
+        g3_plan = {tgt: g3_ledger_plan(root, tgt, a.g3_cold) for tgt, _ in GATE_TARGETS}
+        for tgt, _ in GATE_TARGETS:
+            print(f"  G3 on {tgt}: {g3_plan[tgt]}", flush=True)
+        g3_env = {} if a.g3_cold else {g3_replay_ledger_env(): "reuse"}
+
         def run_target(tgt: str) -> GateRun:
             r = sh([sys.executable, str(root / "run_gates.py"), str(root / "targets" / f"{tgt}.toml")],
-                   cwd=root, env=env_with(LEAN_NUM_THREADS=12), timeout=4 * 3600)
+                   cwd=root, env=env_with(LEAN_NUM_THREADS=12, **g3_env), timeout=4 * 3600)
             print(f"  gates on {tgt}: exit {r[0]} in {r[2]:.0f} s", flush=True)
             return r
         gate_runs = gates_on_targets(run_target)
         for tgt, desc in GATE_TARGETS:
             rc, out, dt = gate_runs[tgt]
+            g3_said = [l.split("pass ledger: ", 1)[1] for l in out.splitlines()
+                       if l.startswith("NOTE  G3: pass ledger: ")]
+            summaries.append(f"[{tgt}] G3: planned: {g3_plan[tgt]}"
+                             + (f"; G3 said: {' | '.join(g3_said)}" if g3_said else ""))
             rows = [l.strip() for l in out.splitlines()
                     if re.match(r"\s*(PASS|REJECT|ERROR|SKIP|REUSED|WAIVED)\s+G\d", l)]
             bad = [l for l in rows if not l.startswith(("PASS", "SKIP", "REUSED"))]

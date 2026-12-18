@@ -1,0 +1,14 @@
+pass
+glove_one_left_two_right.json: ACCEPT
+majority_three_empty.json: ACCEPT
+dose_contrast_tie.json: ACCEPT
+dose_cond_accept.json: ACCEPT
+condorcet_paradox_no_winner.json: ACCEPT
+borda_manipulation.json: ACCEPT
+three_rows_pairwise_feasible.json: ACCEPT
+one_row_boundary.json: ACCEPT
+sixty_forty_tie.json: ACCEPT
+specker_no_joint.json: ACCEPT
+poc_3var.json: ACCEPT
+arrow_2x3.json: ACCEPT
+corruptions: 36/36 caught as expected

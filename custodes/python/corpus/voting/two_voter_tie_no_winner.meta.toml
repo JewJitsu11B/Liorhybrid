@@ -1,0 +1,9 @@
+# provenance for two_voter_tie_no_winner.json (not part of the hashed certificate)
+spec_id = "Q.vote_no_condorcet"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "two voters with opposite rankings A > B > C and C > B > A"
+claim = "every margin is 0, so no alternative is a Condorcet winner; each defeater only ties"
+scope = "this profile only; nothing about other profiles or about the rule in general"
+expected = "ACCEPT"
+expected_value = "[[0, 1], [1, 0], [2, 0]]"

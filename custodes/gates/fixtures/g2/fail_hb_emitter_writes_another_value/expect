@@ -1,0 +1,3 @@
+fail
+heartbeats-mismatch: python/examples/det.json: the emitted source sets maxHeartbeats 300001; the sidecar declares 300000
+heartbeats-mismatch: python/examples/det.json: the sidecar declares max_heartbeats = 300000; the emitted source does not set it

@@ -1,0 +1,3 @@
+[case]
+check = "flags"
+extra_argv = ["leanchecker", "--fresh", "Custodes"]

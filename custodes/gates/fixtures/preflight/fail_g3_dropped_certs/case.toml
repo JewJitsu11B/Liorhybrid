@@ -1,0 +1,3 @@
+[case]
+check = "g3-coverage"
+cert_dirs_empty = ["[certs] directory python/examples"]

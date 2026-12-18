@@ -182,3 +182,4 @@ general speed-up.
    which saves the replay but makes the release depend on the key and on the reuse key's completeness;
    (c) a release replays only lemmas whose certificates are older than a set age or were signed by the battery
    key. Proposal: (a) until the attack catalogue covers reuse, then reconsider (b).
+Held-out coverage (2026-12-18): lemma certificates for exact Bayes and conditional independence, DAG acyclicity, stationary distributions of finite Markov chains, collider bias and the bias-variance identity, from `HELDOUT_MATH_INVENTORY.md`; generic statements only.

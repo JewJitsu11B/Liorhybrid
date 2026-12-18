@@ -1,0 +1,3 @@
+[case]
+check = "g3-mode"
+argv = ["g3_replay.py", "--target", "t", "--fresh-closure"]

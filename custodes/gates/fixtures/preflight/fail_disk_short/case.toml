@@ -1,0 +1,3 @@
+[case]
+check = "disk"
+need_gb = 1000000000.0

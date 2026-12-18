@@ -1,0 +1,8 @@
+# provenance for disagree_no_joint.json (not part of the hashed certificate)
+spec_id = "Q.marg_no_joint"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "tables XY (P(Y = 1) = 1/2) and YZ (P(Y = 1) = 3/4) disagree on Y"
+claim = "no joint distribution has both tables"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only"
+expected = "ACCEPT"

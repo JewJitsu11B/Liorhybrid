@@ -1,0 +1,9 @@
+# provenance for dose_contrast_tie.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed; interaction versus effect modification after T. J. VanderWeele, On the distinction between interaction and effect modification, Epidemiology 20(6) (2009) 863-871"
+citation_status = "unvalidated"
+assumptions = "response 1-Lipschitz in the dose (d(u, v) = |u - v|); the two strata are independent extension problems"
+claim = "with tau = 1 the bound sits exactly at the threshold (3 + 1 = 4): the contrast abstains"
+scope = "bounds effect differences under the stated data only; not a causal claim about the moderator; the joint band is the product of the two bands, sharp only under their independence; equality at the threshold abstains"
+expected = "ACCEPT"
+expected_verdict = "abstain"

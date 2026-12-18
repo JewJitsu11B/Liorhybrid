@@ -1,0 +1,3 @@
+[case]
+check = "g3-memory"
+ledger = [{ id = "g3unit:library:export", peak_kb = 20971520 }]

@@ -1,0 +1,8 @@
+# provenance for quorum_three_of_four_empty.json (not part of the hashed certificate)
+spec_id = "Q.coop_core_empty"
+source = "constructed; theorem: O. N. Bondareva, Some applications of linear programming methods to the theory of cooperative games, Problemy Kibernetiki 10 (1963), 119-139; L. S. Shapley, On balanced sets and cores, Naval Research Logistics Quarterly 14(4) (1967), 453-460"
+citation_status = "constructed"
+assumptions = "transferable utility; any three of four players win 1"
+claim = "the core of the three-of-four quorum game is empty"
+scope = "emptiness of the core only; the witness is one balanced family with a strict gap"
+expected = "ACCEPT"

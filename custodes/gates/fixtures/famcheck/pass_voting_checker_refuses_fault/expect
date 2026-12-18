@@ -1,0 +1,3 @@
+pass
+vote_condorcet_tie_claimed.json: Custodes.Social.Voting.checkCondorcetWinner refuses it, as expected
+condorcet_winner_simple.json: Custodes.Social.Voting.checkCondorcetWinner accepts it, as expected

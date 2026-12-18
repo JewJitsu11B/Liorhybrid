@@ -1,0 +1,8 @@
+# provenance for poc_3var.json (not part of the hashed certificate)
+spec_id = "B.sat_unsat"
+source = "constructed (the proof of concept of lean/Custodes/Social/Rup.lean, cnf3 and lrat3)"
+citation_status = "constructed"
+assumptions = "none"
+claim = "(x1 or x2), (not x1 or x2), (not x2 or x3), (not x2 or not x3) has no satisfying assignment"
+scope = "the CNF as written (DIMACS reading) has no satisfying assignment; nothing about what it encodes"
+expected = "ACCEPT"

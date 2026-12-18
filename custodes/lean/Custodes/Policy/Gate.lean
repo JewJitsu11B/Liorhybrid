@@ -358,4 +358,138 @@ theorem absent_gate_refuses {steps : Steps} {g : Gate} (hm : lookup steps g = no
 theorem empty_report_refuses : judge [] ≠ .release :=
   absent_gate_refuses (g := .g0) rfl
 
+/-! ## 4. Record-only steps (A2, v0.1.8.1 step 15)
+
+A record-only step (`kind = "record"` in `steps.toml`) runs and its verdict is signed into the receipt, but it
+never decides release or refuse. The report's deciding steps (`Steps`) and its record-only verdicts are kept
+apart: gates are looked up among the deciding steps only, so a record-only step can never stand in for a gate,
+and the record-only verdicts enter the decision only through whether the step ran at all. A required record-only
+step that did not run (absent, SKIP, or a verdict REUSED from an earlier run) refuses the release, for a named
+reason. -/
+
+/-- The record-only verdicts of a report, by step id; `none`: the step is not in the report. -/
+abbrev Records := String → Option Status
+
+/-- Why a required record-only step blocks a release: only when it did not run. Any verdict of a step that ran
+(PASS, FAIL, ERROR, WAIVED) is recorded, not judged. -/
+def recordProblem : Option Status → Option String
+  | none => some "absent (record-only step did not run)"
+  | some .skip => some "SKIP (record-only step did not run)"
+  | some .reused => some "REUSED (record-only step did not run)"
+  | some _ => none
+
+/-- The first required record-only step that did not run, with the reason. -/
+def firstRecordProblem (r : Records) : List String → Option (String × String)
+  | [] => none
+  | n :: ns =>
+    match recordProblem (r n) with
+    | some why => some (n, why)
+    | none => firstRecordProblem r ns
+
+/-- The release decision with record-only steps: `judge` on the deciding steps, then, only if that releases,
+every required record-only step must have run. -/
+def judgeK (steps : Steps) (r : Records) (required : List String) : Decision :=
+  match judge steps with
+  | .release =>
+    match firstRecordProblem r required with
+    | some (n, why) => .refuse n why
+    | none => .release
+  | d => d
+
+/-- The status a record-only verdict contributes to the exit code: PASS for a step that ran, whatever its
+verdict; its own status for one that did not (SKIP, REUSED). -/
+def recordEffective (s : Status) : Status :=
+  if (recordProblem (some s)).isNone then .pass else s
+
+/-- `runCode` with record-only steps: the deciding verdicts, then each record-only verdict as `recordEffective`. -/
+def runCodeK (ds rs : List Status) : Nat :=
+  runCode (ds ++ rs.map recordEffective)
+
+def setRecord (r : Records) (n : String) (v : Option Status) : Records :=
+  fun m => if m = n then v else r m
+
+theorem firstRecordProblem_congr {r r' : Records} (h : ∀ n, recordProblem (r n) = recordProblem (r' n))
+    (ns : List String) : firstRecordProblem r ns = firstRecordProblem r' ns := by
+  induction ns with
+  | nil => rfl
+  | cons n ns ih => simp only [firstRecordProblem, h n, ih]
+
+/-- Any two verdicts of a step that ran give the same decision: the record-only verdict does not decide. -/
+theorem record_verdict_irrelevant (steps : Steps) (r : Records) (required : List String) (n : String)
+    {s s' : Status} (hs : recordProblem (some s) = none) (hs' : recordProblem (some s') = none) :
+    judgeK steps (setRecord r n (some s)) required = judgeK steps (setRecord r n (some s')) required := by
+  have h : ∀ m, recordProblem (setRecord r n (some s) m) = recordProblem (setRecord r n (some s') m) := by
+    intro m
+    unfold setRecord
+    by_cases e : m = n
+    · simp only [e, ite_true, hs, hs']
+    · simp only [e, ite_false]
+  unfold judgeK
+  rw [firstRecordProblem_congr h]
+
+/-- A record-only PASS and a record-only FAIL decide the same: a FAIL cannot refuse, a PASS cannot release. -/
+theorem record_pass_fail_same (steps : Steps) (r : Records) (required : List String) (n : String) :
+    judgeK steps (setRecord r n (some .pass)) required = judgeK steps (setRecord r n (some .fail)) required :=
+  record_verdict_irrelevant steps r required n rfl rfl
+
+/-- Record-only steps can only refuse, never release: a release with them is a release of the deciding steps,
+so all nine gates are present and PASS among the deciding steps (a record-only step cannot stand in for one). -/
+theorem judgeK_release_judge {steps : Steps} {r : Records} {required : List String}
+    (h : judgeK steps r required = .release) : judge steps = .release := by
+  unfold judgeK at h
+  cases hj : judge steps with
+  | release => rfl
+  | refuse n why => rw [hj] at h; cases h
+
+/-- A deciding refusal stands whatever the record-only verdicts are. -/
+theorem judgeK_refuse_of_judge {steps : Steps} {n why : String} (r : Records) (required : List String)
+    (h : judge steps = .refuse n why) : judgeK steps r required = .refuse n why := by
+  unfold judgeK
+  rw [h]
+
+theorem firstRecordProblem_eq_none_iff (r : Records) (ns : List String) :
+    firstRecordProblem r ns = none ↔ ∀ n ∈ ns, recordProblem (r n) = none := by
+  induction ns with
+  | nil => simp [firstRecordProblem]
+  | cons n ns ih =>
+    simp only [firstRecordProblem, List.forall_mem_cons]
+    cases recordProblem (r n) with
+    | none => simp [ih]
+    | some why => simp
+
+/-- RELEASE with record-only steps exactly when the deciding steps release and every required record-only
+step ran. -/
+theorem judgeK_eq_release_iff (steps : Steps) (r : Records) (required : List String) :
+    judgeK steps r required = .release ↔
+      judge steps = .release ∧ ∀ n ∈ required, recordProblem (r n) = none := by
+  rw [← firstRecordProblem_eq_none_iff]
+  unfold judgeK
+  cases judge steps with
+  | refuse n why => simp
+  | release =>
+    cases firstRecordProblem r required with
+    | some q => obtain ⟨n, why⟩ := q; simp
+    | none => simp
+
+/-- A required record-only step that is absent from the report refuses the release. -/
+theorem absent_record_refuses {steps : Steps} {r : Records} {required : List String} {n : String}
+    (hn : n ∈ required) (ha : r n = none) : judgeK steps r required ≠ .release := by
+  intro h
+  have := ((judgeK_eq_release_iff steps r required).mp h).2 n hn
+  rw [ha] at this
+  cases this
+
+/-- A required record-only step that was skipped refuses the release: SKIP is not a run. -/
+theorem skipped_record_refuses {steps : Steps} {r : Records} {required : List String} {n : String}
+    (hn : n ∈ required) (hs : r n = some .skip) : judgeK steps r required ≠ .release := by
+  intro h
+  have := ((judgeK_eq_release_iff steps r required).mp h).2 n hn
+  rw [hs] at this
+  cases this
+
+/-- The exit code does not see a record-only PASS or FAIL: both count as a step that ran. -/
+theorem record_pass_fail_same_code (ds pre post : List Status) :
+    runCodeK ds (pre ++ .pass :: post) = runCodeK ds (pre ++ .fail :: post) := by
+  simp [runCodeK, recordEffective, recordProblem]
+
 end Custodes.Policy

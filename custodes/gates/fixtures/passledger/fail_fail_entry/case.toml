@@ -1,0 +1,3 @@
+# A FAIL entry for the current inputs offered for reuse: routed to verification.
+[case]
+scenario = "fail_entry"

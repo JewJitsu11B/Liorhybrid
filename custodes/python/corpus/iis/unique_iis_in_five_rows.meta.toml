@@ -1,0 +1,10 @@
+# provenance for unique_iis_in_five_rows.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "constructed; method: J. Gleeson and J. Ryan, Identifying minimally infeasible subsystems of inequalities, ORSA Journal on Computing 2(1) (1990), 61-63; J. W. Chinneck and E. W. Dravnieks, Locating minimal infeasible constraint sets in linear programs, ORSA Journal on Computing 3(2) (1991), 157-168 (the deletion filter)"
+citation_status = "constructed"
+assumptions = "x >= 0 is a fixed background, never removed"
+claim = "rows 0, 1, 2 (x0 + x1 >= 3, x0 <= 1, x1 <= 1) are an IIS of the five-row system; rows 3 and 4 (x0 <= 5, x0 - x1 <= 2) are in no IIS"
+scope = "this set of rows is infeasible with x >= 0 and every row of it is needed; the certificate does not state that it is the only IIS of the system, nor the smallest; uniqueness is recorded in all_iis, outside the certificate"
+expected = "ACCEPT"
+expected_value = "[0, 1, 2]"
+all_iis = "[[0, 1, 2]]"

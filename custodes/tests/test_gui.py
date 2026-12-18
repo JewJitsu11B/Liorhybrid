@@ -456,9 +456,12 @@ def test_proof_checks_listed_in_number_order(guard: tuple[tk.Tk, GuardedTk]) -> 
     app = gui.App(master, gui.RunnerBackend(REPO))
     master.update()
     proof = app.group_order["Proof checks"]
-    assert proof and all(x[0] == "g" and x[1:].isdigit() for x in proof), proof
-    assert proof == sorted(proof, key=_gnum), proof
-    assert "g0" in proof and "g8" in proof and proof[0] == "g0" and proof[-1] == "g8"
+    # The group also holds non-gate proof checks (sandboxbuild, v0.1.8 step 6); the gates among them
+    # must still appear G0 to G8 in number order.
+    gates = [x for x in proof if x[0] == "g" and x[1:].isdigit()]
+    assert gates, proof
+    assert gates == sorted(gates, key=_gnum), proof
+    assert gates[0] == "g0" and gates[-1] == "g8", gates
     for grp, ids in app.group_order.items():
         assert ids == [s.id for s in reg.steps if s.group == grp], grp
     # the widgets themselves are packed in that order
@@ -502,11 +505,22 @@ def test_real_runner_registry_in_window(guard: tuple[tk.Tk, GuardedTk]) -> None:
 
 
 def test_real_runner_one_step_through_window(guard: tuple[tk.Tk, GuardedTk], tmp_path: Path) -> None:
-    """Integration: Run the cheapest real step (g1) through the window and the real runner, in a worker
-    thread, with the report written to a temporary directory."""
+    """Integration: Run one step (g1) through the window and the real runner, in a worker thread, with the report
+    written to a temporary directory. The checkout is a throwaway one with its own steps.toml and no
+    keys/allowed_signers, so the run is never signed with this machine's key and nothing is written into the
+    checkout under test (it once signed a g1 run of this checkout with the real battery key and left
+    .custodiet/receipt.json in it)."""
     pytest.importorskip("custodes_cert.runner")
+    root = tmp_path / "co"
+    root.mkdir()
+    (root / "steps.toml").write_text(
+        'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n'
+        'setup = "bash tools/setup_env.sh"\n\n[[step]]\nid = "g1"\ngroup = "Proof checks"\n'
+        'title = "G1: forbidden tokens"\ndescription = "test step g1"\n'
+        'command = ["{python}", "-c", "print(\'G1 PASS\')"]\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\n',
+        encoding="utf-8")
     master, g = guard
-    app = gui.App(master, gui.RunnerBackend(REPO, report_dir=tmp_path / "report"))
+    app = gui.App(master, gui.RunnerBackend(root, report_dir=tmp_path / "report"))
     app.select_none()
     app.rows["g1"].var.set(True)
     app.start_run()
@@ -518,6 +532,7 @@ def test_real_runner_one_step_through_window(guard: tuple[tk.Tk, GuardedTk], tmp
     head = text_of(app.bottom_text)
     assert "G0 was not run" in head and "Type checking: strict" in head
     assert app.tree.set("g1", "status") == "PASS"
+    assert not (root / ".custodiet").exists()   # an unsigned checkout: no receipt anywhere
     assert_main_thread_only(g)
 
 

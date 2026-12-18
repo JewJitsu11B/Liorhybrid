@@ -8,7 +8,7 @@ pip install custodiet-scientiam
 custodiet selftest
 ```
 
-(`custodiet --selftest` does the same thing.) It takes about 90 seconds (12 threads, Lean included) and writes a report,
+(`custodiet --selftest` does the same thing.) It takes about 150 seconds (12 threads, Lean included) and writes a report,
 `custodiet-selftest-report.md`, in the folder it was run from. The report starts with one sentence that says
 whether everything worked.
 
@@ -36,14 +36,14 @@ The self-test measures both.
 
 ### How the test works: a taste test with planted mistakes
 
-Think of a teacher who wants to know whether a new grader can be trusted. The teacher takes 28 answer sheets known to be perfect. Then the teacher makes many copies and plants one mistake in each copy:
+Think of a teacher who wants to know whether a new grader can be trusted. The teacher takes 47 answer sheets known to be perfect. Then the teacher makes many copies and plants one mistake in each copy:
 a wrong number here, a smudged digit there, a missing line, a page stapled in the wrong order. The grader
 gets all of them, mixed together, without being told which is which.
 
-A good grader passes the 28 perfect sheets and fails every sheet with a planted mistake. Any sheet it gets
+A good grader passes the 47 perfect sheets and fails every sheet with a planted mistake. Any sheet it gets
 wrong shows exactly where the grader is weak.
 
-The self-test does exactly this. The 28 perfect sheets are 28 correct certificates that ship inside the package (group **A**). The planted mistakes are 1,901 damaged copies (group **B**). Comparing how the
+The self-test does exactly this. The 47 perfect sheets are 47 correct certificates that ship inside the package (group **A**). The planted mistakes are 3,083 damaged copies (group **B**). Comparing how the
 tool treats A and B is why this is called an **A/B test**.
 
 ### The kinds of planted mistakes
@@ -88,7 +88,7 @@ The tool checks a certificate in up to three layers. Each one is a deeper look.
 
 The self-test knows what each layer is **supposed** to do, and checks that it does:
 
-- The 28 correct certificates must be accepted.
+- The 47 correct certificates must be accepted.
 - Anything with the wrong **form** must be refused by `validate`.
 - Anything with the wrong **mathematics** must be refused by `check`, when `check` is available.
 
@@ -155,7 +155,7 @@ Pip cannot run code during an install, so "on install" means running it right af
    (informational).
 2. **Kernel detection.** The Lean layer runs when a checkout is found whose `lean/` project has been built
    (`lean/.lake/build` exists) and `lake` is available. Otherwise it is skipped and the reason is recorded.
-3. **A side.** The 28 certificates in `custodes_cert/selftest_certs/`, one per spec id except `Q.det`
+3. **A side.** The 47 certificates in `custodes_cert/selftest_certs/`, one per spec id except `Q.det`
    (twice, one pivoted). Matrices and algebra (copies of `python/examples/`): `Q.det`, `Q.inverse`,
    `Q.unique_solve`, `Q.posdef`, `Q.nullity`, `Q.singular`, `QI.unitary`, `QI.posdef`, `QI.spin`,
    `Fin.monoid`. Linear programs (F1): `Q.lp_optimal`, `Q.lp_infeasible`, `Q.lp_unbounded`. Finite games
@@ -180,7 +180,7 @@ Pip cannot run code during an install, so "on install" means running it right af
 5. **Layers.** Each certificate is run through `custodiet --json cert validate`, `cert recheck`, and (when
    available) `cert check`. Exit 0 is accept; 1 or 2 is refuse.
 6. **Ground truth.** A certificate *should be accepted* if it is an A certificate or a B corruption that
-   still states a true, well-formed claim (the list `STILL_TRUE` in `selftest.py`, 85 entries, each with
+   still states a true, well-formed claim (the list `STILL_TRUE` in `selftest.py`, 119 entries, each with
    the reason it stays true: for example matrix and inverse swapped, rows of a singular or unitary matrix
    swapped, the payoff tables of a symmetric game swapped). Everything else *should be refused*.
 7. **Design expectations, per layer.**
@@ -218,4 +218,4 @@ After the envelope (schema `custodes.cert/1`, field in Q/QI/Fin, no floats anywh
 
 ### Reference run
 
-On a Linux machine with the Lean project built, the main branch with F1 and F2 runs 1,929 certificates through all three layers in about 90 seconds with 12 jobs: 0 of 1,816 wrong certificates through, 0 false alarms on 113 correct ones. These numbers are kept current by `tools/doc_stats.py`, which the runner's `docstats` step runs after every self-test.
+On a Linux machine with the Lean project built, the main branch with F1 and F2 runs 3,130 certificates through all three layers in about 150 seconds with 12 jobs: 0 of 2,964 wrong certificates through, 0 false alarms on 166 correct ones. These numbers are kept current by `tools/doc_stats.py`, which the runner's `docstats` step runs after every self-test.

@@ -1,0 +1,4 @@
+[case]
+check = "keys"
+release = true
+principal = "battery@custodes"

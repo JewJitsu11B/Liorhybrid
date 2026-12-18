@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import shutil
 import stat
 import subprocess
 import sys
@@ -198,3 +199,216 @@ def test_runner_accepts_a_clear_release(tmp_path: Path) -> None:
 def test_runner_refuses_without_the_program(tmp_path: Path) -> None:
     got = runner._release_policy(tmp_path, report(tmp_path, all_pass()), 0)  # pyright: ignore[reportPrivateUsage]
     assert got["decision"] == "REFUSE" and "not built" in str(got["detail"])
+
+
+# ------------------------------------------------------------------ record-only steps (A2, v0.1.8.1 step 15)
+
+RECORD_THEOREMS = ["record_verdict_irrelevant", "record_pass_fail_same", "judgeK_release_judge",
+                   "judgeK_refuse_of_judge", "judgeK_eq_release_iff", "absent_record_refuses",
+                   "skipped_record_refuses", "record_pass_fail_same_code"]
+NOT_RUN = "record-only step did not run"
+
+
+def kreport(tmp: Path, steps: list[tuple[str, str, str]], required: list[str], name: str = "kreport.json") -> Path:
+    """A report with kinds: (step, kind, status), and the record-only steps the release requires."""
+    p = tmp / name
+    p.write_text(json.dumps({"schema": runner.REPORT_SCHEMA, "record_required": required,
+                             "steps": [{"step": n, "kind": k, "status": s} for n, k, s in steps]}), encoding="utf-8")
+    return p
+
+
+def deciding_all_pass() -> list[tuple[str, str, str]]:
+    return [(n, "decide", s) for n, s in all_pass()]
+
+
+# planted case -> (steps, required, expected program output)
+PLANTED_RECORD: dict[str, tuple[list[tuple[str, str, str]], list[str], tuple[int, list[str]]]] = {
+    # a record-only FAIL that tries to refuse: recorded, the release stands
+    "record_fail_tries_to_refuse": (deciding_all_pass() + [("papers", "record", "FAIL")], ["papers"],
+                                    (0, ["CODE 0", "RELEASE"])),
+    "record_error_tries_to_refuse": (deciding_all_pass() + [("papers", "record", "ERROR")], ["papers"],
+                                     (0, ["CODE 0", "RELEASE"])),
+    # a record-only PASS that tries to stand in for a deciding step: the gate is still absent, the FAIL stands
+    "record_pass_stands_in_for_gate": ([s for s in deciding_all_pass() if s[0] != "g3"] + [("g3", "record", "PASS")],
+                                       [], (1, ["CODE 0", "REFUSE g3 absent"])),
+    "record_pass_stands_in_for_step": ([s for s in deciding_all_pass() if s[0] != "pytest"]
+                                       + [("pytest", "decide", "FAIL"), ("pytest", "record", "PASS")], [],
+                                       (1, ["CODE 1", "REFUSE pytest FAIL"])),
+    # an absent record-only step, and one that did not run
+    "record_absent": (deciding_all_pass(), ["papers"], (1, ["CODE 0", f"REFUSE papers absent ({NOT_RUN})"])),
+    "record_skipped": (deciding_all_pass() + [("papers", "record", "SKIP")], ["papers"],
+                       (1, ["CODE 3", f"REFUSE papers SKIP ({NOT_RUN})"])),
+    "record_reused": (deciding_all_pass() + [("papers", "record", "REUSED")], ["papers"],
+                      (1, ["CODE 5", f"REFUSE papers REUSED ({NOT_RUN})"])),
+    # a deciding refusal stands whatever the record-only verdict
+    "deciding_fail_with_record_pass": ([s if s[0] != "g5" else ("g5", "decide", "FAIL") for s in deciding_all_pass()]
+                                       + [("papers", "record", "PASS")], ["papers"],
+                                       (1, ["CODE 1", "REFUSE g5 FAIL"])),
+}
+
+
+@needs_exe
+@pytest.mark.parametrize("case", sorted(PLANTED_RECORD))
+def test_record_only_planted_cases(tmp_path: Path, case: str) -> None:
+    steps, required, want = PLANTED_RECORD[case]
+    assert policy(kreport(tmp_path, steps, required)) == want
+
+
+@needs_exe
+def test_record_only_unknown_kind_is_no_decision(tmp_path: Path) -> None:
+    assert policy(kreport(tmp_path, deciding_all_pass() + [("papers", "advisory", "PASS")], []))[0] == 2
+
+
+@needs_exe
+def test_record_only_exit_code_agrees_with_runCodeK(tmp_path: Path) -> None:
+    """Differential: one deciding and one record-only step over all six verdicts each (36 reports)."""
+    n = 0
+    for dv, rv in itertools.product((*VERDICTS, "REUSED"), repeat=2):
+        rc, out = policy(kreport(tmp_path, [("a", "decide", dv), ("r", "record", rv)], ["r"]))
+        want = runner._exit_code([outcome("a", dv), outcome("r", rv)], frozenset({"r"}))  # pyright: ignore[reportPrivateUsage]
+        assert rc == 1 and out[0] == f"CODE {want}", (dv, rv, out)
+        n += 1
+    assert n == 36
+
+
+def test_python_record_only_exit_code() -> None:
+    code = runner._exit_code  # pyright: ignore[reportPrivateUsage]
+    rec = frozenset({"r"})
+    for v in ("PASS", "FAIL", "ERROR", "WAIVED"):
+        assert code([outcome("a", "PASS"), outcome("r", v)], rec) == 0, v   # ran: recorded, not deciding
+    assert code([outcome("a", "PASS"), outcome("r", "SKIP")], rec) == 3
+    assert code([outcome("a", "PASS"), outcome("r", "REUSED")], rec) == 5
+    assert code([outcome("a", "PASS"), outcome("r", "FAIL")]) == 1          # the same step, deciding
+
+
+@pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
+def test_record_theorems_axioms(tmp_path: Path) -> None:
+    src = tmp_path / "AxiomsK.lean"
+    src.write_text("import Custodes.Policy.Gate\n"
+                   + "".join(f"#print axioms Custodes.Policy.{n}\n" for n in RECORD_THEOREMS), encoding="utf-8")
+    r = subprocess.run(["lake", "env", "lean", str(src)], cwd=REPO / "lean", capture_output=True, text=True,
+                       timeout=600, check=False)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    lines = [ln for ln in out.splitlines() if ln.startswith("'Custodes.Policy.")]
+    assert len(lines) == len(RECORD_THEOREMS), out
+    for ln in lines:
+        axioms = ln.split("axioms: [", 1)[1].rstrip("]").split(", ") if "axioms: [" in ln else []
+        assert set(axioms) <= {"propext", "Classical.choice", "Quot.sound"}, ln
+
+
+# --- through the runner
+
+HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
+       'setup = "bash tools/setup_env.sh"\n\n'
+
+
+def kstep(sid: str, code: str, extra: str = "") -> str:
+    cmd = json.dumps(["{python}", "-c", code])
+    return (f'[[step]]\nid = "{sid}"\ngroup = "Self-tests"\ntitle = "{sid}"\ndescription = "test step {sid}"\n'
+            f'command = {cmd}\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\n{extra}\n')
+
+
+def kcheckout(tmp: Path, body: str) -> Path:
+    root = tmp / "co"
+    root.mkdir()
+    (root / "steps.toml").write_text(HEAD + body, encoding="utf-8")
+    return root
+
+
+def test_runner_record_only_fail_is_recorded_not_deciding(tmp_path: Path) -> None:
+    root = kcheckout(tmp_path, kstep("a", "pass") + kstep("papers", "import sys; sys.exit(1)", 'kind = "record"'))
+    assert runner.main(["--ci", "--root", str(root), "--report-dir", str(root / "rep")]) == 0
+    doc = json.loads((root / "rep" / "report.json").read_text(encoding="utf-8"))
+    kinds = {s["step"]: (s["kind"], s["status"]) for s in doc["steps"]}
+    assert kinds == {"a": ("decide", "PASS"), "papers": ("record", "FAIL")}
+    assert doc["record_required"] == ["papers"] and doc["exit_code"] == 0
+    assert "record-only, not deciding: papers FAIL" in doc["bottom_line"]
+    assert "FAIL (record-only, not deciding)" in (root / "rep" / "report.md").read_text(encoding="utf-8")
+    if EXE.is_file():   # the report the runner wrote, judged by the compiled policy: a gate is absent, not papers
+        rc, out = policy(root / "rep" / "report.json")
+        assert rc == 1 and out == ["CODE 0", "REFUSE g0 absent"], out
+
+
+def test_runner_record_only_skipped_is_not_a_run(tmp_path: Path) -> None:
+    """A record-only step whose tool is missing is SKIP: it did not run, so the run exits 3, not 0."""
+    absent = '[tool.absent]\npin = "1"\nversion_cmd = ["no-such-binary-xyz"]\nsetup = "none"\n\n'
+    papers = kstep("papers", "pass", 'kind = "record"').replace('needs = ["python"]', 'needs = ["absent"]')
+    root = kcheckout(tmp_path, absent + kstep("a", "pass") + papers)
+    assert runner.main(["--ci", "--root", str(root), "--report-dir", str(root / "rep")]) == 3
+    doc = json.loads((root / "rep" / "report.json").read_text(encoding="utf-8"))
+    assert {s["step"]: s["status"] for s in doc["steps"]}["papers"] == "SKIP"
+
+
+def test_registry_kind_rules(tmp_path: Path) -> None:
+    for i, (extra, why) in enumerate((('kind = "advisory"', "unknown kind"), ('kind = 3', "must be a string"))):
+        (tmp_path / str(i)).mkdir()
+        bad = kcheckout(tmp_path / str(i), kstep("x", "pass", extra))
+        with pytest.raises(runner.ConfigError, match=why):
+            runner.load_registry(bad)
+    for sid in ("g3", "preflight"):
+        (tmp_path / sid).mkdir()
+        bad = kcheckout(tmp_path / sid, kstep(sid, "pass", 'kind = "record"'))
+        with pytest.raises(runner.ConfigError, match="cannot be record-only"):
+            runner.load_registry(bad)
+
+
+def test_release_must_select_every_record_only_step(tmp_path: Path) -> None:
+    body = "".join(kstep(f"g{i}", "pass") for i in range(9)) + kstep("papers", "pass", 'kind = "record"')
+    root = kcheckout(tmp_path, body)
+    reg = runner.load_registry(root)
+    cfg = runner.RunConfig(steps=[f"g{i}" for i in range(9)], release=True, no_waivers=True, report_dir=root / "rep")
+    with pytest.raises(runner.ConfigError, match=NOT_RUN):
+        runner.run(reg, cfg, root)
+
+
+# --- sabotage: the policy treating record-only as deciding
+
+SABOTAGE_PARSE = ('    | "record" => pure true\n', '    | "record" => pure false   -- sabotage: record-only decides\n')
+
+
+def lean_run(main: Path, rep: Path) -> tuple[int, list[str]]:
+    r = subprocess.run(["lake", "env", "lean", "--run", str(main), str(rep)], cwd=REPO / "lean", capture_output=True,
+                       text=True, timeout=600, check=False)
+    return r.returncode, r.stdout.strip().splitlines()
+
+
+@pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
+def test_sabotage_policy_treating_record_only_as_deciding_is_caught(tmp_path: Path) -> None:
+    top = tmp_path / "custodes_policy_sabotage_tmp"
+    top.mkdir()
+    try:
+        main = top / "Main.lean"
+        text = (REPO / "lean" / "Custodes" / "Policy" / "Main.lean").read_text(encoding="utf-8")
+        assert text.count(SABOTAGE_PARSE[0]) == 1
+        main.write_text(text, encoding="utf-8")
+        steps, required, want = PLANTED_RECORD["record_fail_tries_to_refuse"]
+        rep = kreport(tmp_path, steps, required)
+        assert lean_run(main, rep) == want                       # control: the copy as shipped releases
+        main.write_text(text.replace(*SABOTAGE_PARSE), encoding="utf-8")
+        got = lean_run(main, rep)
+        assert got != want and got == (1, ["CODE 1", "REFUSE papers FAIL"]), got   # caught
+    finally:
+        shutil.rmtree(top)
+    assert not top.exists()
+
+
+def test_sabotage_runner_exit_code_treating_record_only_as_deciding_is_caught(tmp_path: Path) -> None:
+    top = tmp_path / "custodes_sabotage_tmp"
+    shutil.copytree(REPO / "python" / "custodes_cert", top / "custodes_cert",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    try:
+        src = top / "custodes_cert" / "runner.py"
+        text = src.read_text(encoding="utf-8")
+        old = "    if o.step in record and o.status not in RECORD_NOT_RUN:\n"
+        assert text.count(old) == 1
+        src.write_text(text.replace(old, "    if False:   # sabotage: record-only decides\n"), encoding="utf-8")
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from custodes_cert import runner as r; "
+                "o = lambda s, v: r.StepOutcome(s, v, 0.0, None, '', None, []); "
+                "print(r._exit_code([o('a', 'PASS'), o('r', 'FAIL')], frozenset({'r'})))")
+        out = subprocess.run([sys.executable, "-c", code, str(top)], capture_output=True, text=True, check=True,
+                             timeout=120).stdout.strip()
+        assert out == "1"   # test_python_record_only_exit_code expects 0: caught
+    finally:
+        shutil.rmtree(top)
+    assert not top.exists()

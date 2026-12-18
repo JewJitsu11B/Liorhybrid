@@ -1,0 +1,12 @@
+[famcheck]
+real = "Custodes.Games.checkBalanced"
+checker = "FamSab.sabGapNotStrict"
+lean = "checker.lean"
+
+[[cert]]
+file = "certs/coop_tie_no_gap.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/majority_three_empty.json"
+expect = "accept"

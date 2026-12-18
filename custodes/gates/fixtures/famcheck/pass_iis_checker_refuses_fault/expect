@@ -1,0 +1,3 @@
+pass
+iis_not_minimal.json: Custodes.IIS.checkIIS refuses it, as expected
+three_rows_pairwise_feasible.json: Custodes.IIS.checkIIS accepts it, as expected

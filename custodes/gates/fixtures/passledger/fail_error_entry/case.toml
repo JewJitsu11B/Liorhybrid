@@ -1,0 +1,3 @@
+# An ERROR entry for the current inputs: routed to verification.
+[case]
+scenario = "error_entry"

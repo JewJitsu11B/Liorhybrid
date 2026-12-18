@@ -1,0 +1,11 @@
+[famcheck]
+real = "Custodes.IIS.checkIIS"
+checker = "Custodes.IIS.checkIIS"
+
+[[cert]]
+file = "certs/iis_not_minimal.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/three_rows_pairwise_feasible.json"
+expect = "accept"

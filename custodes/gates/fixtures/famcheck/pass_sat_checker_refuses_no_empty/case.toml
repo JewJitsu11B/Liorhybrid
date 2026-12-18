@@ -1,0 +1,11 @@
+[famcheck]
+real = "Custodes.Social.Rup.check"
+checker = "Custodes.Social.Rup.check"
+
+[[cert]]
+file = "certs/sat_no_empty.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/poc_3var.json"
+expect = "accept"

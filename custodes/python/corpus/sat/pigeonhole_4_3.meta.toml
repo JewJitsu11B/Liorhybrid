@@ -1,0 +1,11 @@
+# provenance for pigeonhole_4_3.json (not part of the hashed certificate)
+spec_id = "B.sat_unsat"
+source = "constructed; the classic pigeonhole formula (Cook and Reckhow 1979 for its proof complexity, citation validated, docs/CITATIONS_VALIDATED.md row cookreckhow1979)"
+citation_status = "constructed"
+assumptions = "variable 3 i + j + 1 says pigeon i (0..3) sits in hole j (0..2)"
+claim = "no assignment puts every one of 4 pigeons in one of 3 holes with no hole holding two"
+scope = "the CNF as written (DIMACS reading) has no satisfying assignment; nothing about what it encodes"
+expected = "ACCEPT"
+producer = "CaDiCaL 3.1.1 (DRAT) and drat-trim 2e3b2dc0 (LRAT), pins in tools/sat/pins.toml; untrusted"
+lrat_file = "src/pigeonhole_4_3.lrat"
+lrat_sha256 = "bc25c296531d24404d8c037023053d36f516568a6aa3ddefb2843f2a7bc03fe2"

@@ -1,7 +1,12 @@
-"""Certificate → Lean source. The template is fixed per spec_id; the data enters only as literals."""
+"""Certificate → Lean source. The template is fixed per spec_id; the data enters only as literals.
+
+Heartbeats (decision 4): the source carries no `maxHeartbeats` option, so Lean's default limit holds, unless the
+certificate's sidecar declares `max_heartbeats = N` (custodes_cert.heartbeats; the caller passes N). Then, and
+only then, `set_option maxHeartbeats N` is written, after N is checked against the policy ceiling. A limit of 0
+(none at all) is never written."""
 from __future__ import annotations
 
-from . import schema, specs
+from . import heartbeats, schema, specs
 
 HEADER = """import Custodes
 
@@ -9,8 +14,7 @@ HEADER = """import Custodes
 schema {schema} · spec {spec_id} · sha256 {sha} -/
 
 set_option maxRecDepth 1000000
-set_option maxHeartbeats 0
-
+{limit}
 open Matrix Custodes Custodes.Cert
 open scoped ComplexOrder
 
@@ -19,18 +23,24 @@ namespace CustodesRun.C{short}
 """
 
 
-def emit(cert: object, band_rows: int | None = None, engine: str = "auto") -> tuple[str, str]:
+def emit(cert: object, band_rows: int | None = None, engine: str = "auto",
+         max_heartbeats: int | None = None) -> tuple[str, str]:
     """Validate and render; returns (lean_source, fully-qualified name of `result`).
     `band_rows`: split the O(n³) product check into row bands of this width (proof structure only;
-    the data and the `result` statement are unchanged). Ignored by specs without a banded form."""
+    the data and the `result` statement are unchanged). Ignored by specs without a banded form.
+    `max_heartbeats`: the limit the certificate's sidecar declares (None: Lean's default); a value that is not a
+    positive integer within the policy ceiling raises heartbeats.HeartbeatError (a ValueError)."""
     c = schema.checked(cert)
     sp = specs.get(c["spec_id"])
     if c["field"] != sp.field:
         raise schema.SchemaError(f"field {c['field']!r} does not match spec {sp.spec_id}")
+    limit = ""
+    if max_heartbeats is not None:
+        limit = f"set_option maxHeartbeats {heartbeats.check_value(max_heartbeats)}\n"
     # engine: "intlist" (O(n³) work on List ℤ; default where available), "matrix" (decide on Matrix),
     # with optional row bands. The data and the `result` statement are the same for every engine.
     body = sp.render(c["data"], band_rows, engine)
     short = c["sha256"][:16]
-    src = HEADER.format(schema=c["schema"], spec_id=sp.spec_id, sha=c["sha256"], short=short)
+    src = HEADER.format(schema=c["schema"], spec_id=sp.spec_id, sha=c["sha256"], short=short, limit=limit)
     src += body + f"\nend CustodesRun.C{short}\n"
     return src, f"CustodesRun.C{short}.result"

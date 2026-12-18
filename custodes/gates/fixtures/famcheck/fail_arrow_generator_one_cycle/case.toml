@@ -1,0 +1,12 @@
+[famcheck]
+real = "Custodes.Social.Rup.check (Custodes.Social.Arrow.arrowCNF"
+checker = "Custodes.Social.Rup.check (FamSab.cnfOneCycle"
+lean = "checker.lean"
+
+[[cert]]
+file = "certs/arrow_hint_short.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/arrow_2x3.json"
+expect = "accept"

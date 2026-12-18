@@ -1,0 +1,10 @@
+# provenance for one_row_boundary.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "x >= 0 is a fixed background, never removed"
+claim = "x0 <= -1 alone is an IIS: infeasible with x0 >= 0, and removing it leaves the empty system, whose point is x0 = 0"
+scope = "boundary case: one row; this set of rows is infeasible with x >= 0 and every row of it is needed; the certificate does not state that it is the only IIS of the system, nor the smallest"
+expected = "ACCEPT"
+expected_value = "[0]"
+all_iis = "[[0]]"

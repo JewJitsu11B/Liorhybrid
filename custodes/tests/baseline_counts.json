@@ -1,5 +1,5 @@
 {
- "_about": "Baseline of every python/check_*.py, recorded by worker U1 on 2026-12-15 at git HEAD b4ab181adeeeb7891beb09049e453a0a2840bc2d before any __main__ guard was added. Each script was run as gates/g6_python.py runs it: interpreter ~/.venvs/custodes/bin/python, cwd = a fresh copy of python/, env CUSTODES_TARGET_ROOT = repo root. 'summary' is the last line G6's SUMMARIES regexes recognise; the sha256 values are of the raw stdout and stderr bytes. Recorded twice; both runs identical. Updated 2026-12-15 by the integrator for check_generated.py only: PASS=2483 -> 2598, because the property test now rejects the impossible (n=1, nonsingular_pivot) inputs explicitly (assume) instead of letting each one exhaust Hypothesis's random buffer, which changes which 300 examples are drawn. Added 2026-12-15 for v0.1.6: check_lp.py (the F1 linear-programming re-check), recorded the same way, twice, identical. Added 2026-12-15 for v0.1.6: check_games.py (the F2 finite-game re-check), recorded the same way, twice, identical. Updated 2026-12-16 for check_games.py: PASS=37 -> 67, for the six F2 claim kinds added that day (correlated equilibria, zero-sum value, interval games); recorded twice, identical. Updated 2026-12-17 for check_lp.py: PASS=32 -> 45, because it now also re-decides the kernel smoke examples of lean/Custodes/Optimization/LP.lean, read from the Lean source (5 checks for the optimal example, 3 infeasible, 4 unbounded, 1 for the refused wrong optimum); recorded twice, identical.",
+ "_about": "Baseline of every python/check_*.py, recorded by worker U1 on 2026-12-15 at git HEAD b4ab181adeeeb7891beb09049e453a0a2840bc2d before any __main__ guard was added. Each script was run as gates/g6_python.py runs it: interpreter ~/.venvs/custodes/bin/python, cwd = a fresh copy of python/, env CUSTODES_TARGET_ROOT = repo root. 'summary' is the last line G6's SUMMARIES regexes recognise; the sha256 values are of the raw stdout and stderr bytes. Recorded twice; both runs identical. Updated 2026-12-15 by the integrator for check_generated.py only: PASS=2483 -> 2598, because the property test now rejects the impossible (n=1, nonsingular_pivot) inputs explicitly (assume) instead of letting each one exhaust Hypothesis's random buffer, which changes which 300 examples are drawn. Added 2026-12-15 for v0.1.6: check_lp.py (the F1 linear-programming re-check), recorded the same way, twice, identical. Added 2026-12-15 for v0.1.6: check_games.py (the F2 finite-game re-check), recorded the same way, twice, identical. Updated 2026-12-16 for check_games.py: PASS=37 -> 67, for the six F2 claim kinds added that day (correlated equilibria, zero-sum value, interval games); recorded twice, identical. Updated 2026-12-17 for check_lp.py: PASS=32 -> 45, because it now also re-decides the kernel smoke examples of lean/Custodes/Optimization/LP.lean, read from the Lean source (5 checks for the optimal example, 3 infeasible, 4 unbounded, 1 for the refused wrong optimum); recorded twice, identical. Added 2026-12-17 for v0.1.8.1 step 5: check_core.py (the coalition re-check, TU games and the core), recorded the same way, twice, identical. Added 2026-12-18 for v0.1.8.1 step 9: check_voting.py (the collective-decision re-check, family F3), recorded the same way, twice, identical. Updated 2026-12-17 for v0.1.8.1 step 10: check_lp.py PASS=45 -> 211, for its IIS mode (Q.lp_iis, minimal infeasibility): the 8 certificates of python/corpus/iis (witness-free infeasibility of the listed rows and feasibility of every one-row deletion, then the witness) and the 4 kernel smoke examples of lean/Custodes/Optimization/IIS.lean, read from the Lean source; recorded twice, identical.",
  "scripts": {
   "check_algebra.py": {
    "returncode": 0,
@@ -16,6 +16,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 0.3
+  },
+  "check_core.py": {
+   "returncode": 0,
+   "summary": "PASS=46 FAIL=0",
+   "stdout_sha256": "1b0be21272355c10c4721b435009af23849cf5ceadbe0cee6ae53b760fa461df",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 3.15
   },
   "check_explainer_figs.py": {
    "returncode": 0,
@@ -91,19 +99,19 @@
   },
   "check_lp.py": {
    "returncode": 0,
-   "summary": "PASS=45 FAIL=0",
-   "stdout_sha256": "6c23e8d4d0591891257ba874758b5944929dadf460c42be012eda4bc3e9bbe80",
+   "summary": "PASS=211 FAIL=0",
+   "stdout_sha256": "5fd2a9ea96e401efccd4f35252f1c7288e2609e33da0a799264f6ea9edc47688",
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "stdout_bytes": 15,
-   "wall_s": 0.25
+   "stdout_bytes": 16,
+   "wall_s": 0.91
   },
   "check_marginal.py": {
    "returncode": 0,
-   "summary": "PASS=358 FAIL=0",
-   "stdout_sha256": "311bc5047c1d6b0ee266e2c4228f454e5e7106e6bfb907bd8bece57c0d377739",
+   "summary": "PASS=423 FAIL=0",
+   "stdout_sha256": "0f38f2812aa3fd05957afeb9248d53a3d8ecb4529d8525af89006cc508503062",
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 16,
-   "wall_s": 0.73
+   "wall_s": 2.48
   },
   "check_mediation_example.py": {
    "returncode": 0,
@@ -112,6 +120,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 707,
    "wall_s": 0.69
+  },
+  "check_moderation.py": {
+   "returncode": 0,
+   "summary": "PASS=88374 FAIL=0",
+   "stdout_sha256": "27d1165b99feccdf1fdf3c1ebd380a63154b52521762ebd89ee1cb9ef198f415",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 18,
+   "wall_s": 0.64
   },
   "check_nonabelian.py": {
    "returncode": 0,
@@ -192,6 +208,25 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 142,
    "wall_s": 2.83
+  },
+  "check_voting.py": {
+   "returncode": 0,
+   "summary": "PASS=86 FAIL=0",
+   "stdout_sha256": "072d0f0e1ba20b1c9adcb69c2b2878f806b243fa875a51c2fa94bd613c3d69ba",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.06
+  },
+  "check_sat.py": {
+   "returncode": 0,
+   "summary": "PASS=12 FAIL=0",
+   "stdout_sha256": "59197578e7629edae4e2f76e020b77dd5ee847743889c4c639833e7841059c53",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.05
   }
- }
+ },
+ "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical. Split 2026-12-18 (v0.1.8.1, Sam: option A): the moderation checks moved to check_moderation.py (PASS=88374 FAIL=0); check_kan_bounds.py is back to its f958817 text and entry (PASS=255831), the figure the explainer states. 255831 + 88374 = 344205.",
+ "_about_marginal_bounds": "Updated 2026-12-17 for check_marginal.py: PASS=358 -> PASS=423 FAIL=0, for the marginal-problem family (v0.1.8.1 step 11): the exact re-check of the 14 certificates in python/corpus/marginal (vertex enumeration in sympy, witnesses never read to decide), 10 planted faults refused for their named reasons, and the Frechet two-way bounds on 40 random margin pairs; recorded the same way, twice, identical.",
+ "_about_sat": "Added 2026-12-18 for check_sat.py (family F3b, Boolean certificates; v0.1.8.1 step 14): the proof-only re-check of the 8 certificates in python/corpus/sat and corpus/sat/satisfiable (its own unit propagation over the LRAT hints; the Arrow CNFs are read from the pinned DIMACS files, never re-encoded); recorded the same way, twice, identical."
 }
