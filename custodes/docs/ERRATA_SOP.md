@@ -71,3 +71,19 @@ records govern where the text disagrees. `tools/errata.py check` refuses any edi
 `docs/manual/src/` without it, except released editions marked `predates_disclosure` in `released.toml`
 (rev. 16 and the novelty review v0.5). Rev. 17 and the novelty review v0.6, current at the time of the rule,
 carry it as errata addition D1. The README and ELI15 carry a one-paragraph version.
+
+## Deprecation
+
+A superseded edition is deprecated, never deleted: `python tools/errata.py deprecate --paper <id> --by <successor>`.
+
+1. Its entry in `released.toml` lists `outputs` (the PDF, the Markdown, its figure files). The tool moves the
+   sources and outputs with `git mv`, byte for byte, into `docs/manual/deprecated/<paper>/` (sources under
+   `src/`, figures under `md_figs/`, so the Markdown's links still resolve). A figure that any other document
+   links is refused rather than moved.
+2. The registry entry gains `deprecated` (date), `superseded_by`, `released_src` (where its sources lived at
+   release) and `moved` (every old and new path).
+3. Its row leaves `docs/manual/README.md`, which points to `deprecated/README.md`; that file lists every
+   deprecated edition, when, and what superseded it.
+4. `tools/errata.py check` keeps holding the deprecated sources to their released bytes, and refuses a copy left
+   outside `deprecated/`, a moved file missing from it, or an index row that still links it. Deprecated
+   editions receive no errata.

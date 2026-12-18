@@ -152,3 +152,20 @@ def test_disclosure_required_unless_predating(tmp_path: Path, monkeypatch: pytes
     bad = errata.disclosure_missing(src, eds)
     assert len(bad) == 1 and bad[0].startswith("src/new:")
     assert errata.disclosure_missing(src, eds + [{"src": "src/new", "predates_disclosure": True}]) == []
+
+
+def test_deprecated_edition_must_live_only_in_the_deprecated_folder(tmp_path: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(errata, "ROOT", tmp_path)
+    home = tmp_path / "docs/manual/deprecated/old"
+    (home / "src").mkdir(parents=True)
+    (home / "old.pdf").write_bytes(b"pdf")
+    (tmp_path / "docs/manual/README.md").write_text("| x | [PDF](new.pdf) |\n", encoding="utf-8")
+    ed = {"paper": "old", "deprecated": "1 January 2027", "src": "docs/manual/deprecated/old/src",
+          "moved": [["docs/manual/old.pdf", "docs/manual/deprecated/old/old.pdf"]]}
+    assert errata.deprecated_problems([ed]) == []
+    (tmp_path / "docs/manual/old.pdf").write_bytes(b"pdf")
+    (tmp_path / "docs/manual/README.md").write_text("| x | [PDF](old.pdf) |\n", encoding="utf-8")
+    bad = errata.deprecated_problems([dict(ed, src="docs/manual/src/old")])
+    assert len(bad) == 3
+    assert any("outside" in b for b in bad) and any("README" in b for b in bad) and any("not under" in b for b in bad)
