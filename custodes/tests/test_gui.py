@@ -456,9 +456,12 @@ def test_proof_checks_listed_in_number_order(guard: tuple[tk.Tk, GuardedTk]) -> 
     app = gui.App(master, gui.RunnerBackend(REPO))
     master.update()
     proof = app.group_order["Proof checks"]
-    assert proof and all(x[0] == "g" and x[1:].isdigit() for x in proof), proof
-    assert proof == sorted(proof, key=_gnum), proof
-    assert "g0" in proof and "g8" in proof and proof[0] == "g0" and proof[-1] == "g8"
+    # The group also holds non-gate proof checks (sandboxbuild, v0.1.8 step 6); the gates among them
+    # must still appear G0 to G8 in number order.
+    gates = [x for x in proof if x[0] == "g" and x[1:].isdigit()]
+    assert gates, proof
+    assert gates == sorted(gates, key=_gnum), proof
+    assert gates[0] == "g0" and gates[-1] == "g8", gates
     for grp, ids in app.group_order.items():
         assert ids == [s.id for s in reg.steps if s.group == grp], grp
     # the widgets themselves are packed in that order
