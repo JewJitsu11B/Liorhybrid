@@ -35,8 +35,9 @@ def checkout(tmp: Path, body: str) -> Path:
     return root
 
 
-def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch) -> Path:
-    """Enable signing for `root`: a throwaway key outside it, its public half in keys/allowed_signers."""
+def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch, principal: str = "battery@test") -> Path:
+    """Enable signing for `root`: a throwaway key outside it, its public half in keys/allowed_signers under
+    `principal` (a release run needs release@author, A4)."""
     import subprocess
     if not (root / ".git").exists():
         subprocess.run(["git", "init", "-q", str(root)], check=True)   # the receipt's tree hash needs git
@@ -46,7 +47,7 @@ def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch) -> Path:
     pub = " ".join(key.with_name(key.name + ".pub").read_text().split()[:2])
     (root / "keys").mkdir(exist_ok=True)
     (root / "keys" / "allowed_signers").write_text(
-        f'battery@test namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
+        f'{principal} namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
     mp.setenv("CUSTODES_SIGNING_KEY", str(key))
     return key
 
@@ -230,7 +231,7 @@ def test_no_waivers_requires_strict(tmp_path: Path) -> None:
 def test_release_run_refuses_unless_every_gate_is_selected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = checkout(tmp_path, "".join(step(f"g{i}", "pass") for i in range(9)) + step("extra", "pass"))
     assert go(root, "--release") == 2                                               # signing not enabled
-    signing(tmp_path, root, monkeypatch)
+    signing(tmp_path, root, monkeypatch, "release@author")
     assert go(root, "--release", "--steps", "g0,g1,g2,g3,g4,g5,g6,g7") == 2      # g8 missing
     assert go(root, "--release", "--steps", "g1,g2,g3,g4,g5,g6,g7,g8,extra") == 2   # g0 missing
     assert go(root, "--release", "--steps", "extra") == 2
@@ -264,7 +265,7 @@ def test_release_arg_is_appended_only_in_release_runs(tmp_path: Path, monkeypatc
     root = checkout(tmp_path, body)
     assert go(root) == 3                         # g8 has no certificate to check: SKIP
     assert "--release" not in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
-    signing(tmp_path, root, monkeypatch)
+    signing(tmp_path, root, monkeypatch, "release@author")
     assert go(root, "--release") == 1             # no compiled release policy in this fake checkout
     assert "ARGS ['--release']" in (root / "rep" / "logs" / "g3.log").read_text(encoding="utf-8")
     assert "--release" not in (root / "rep" / "logs" / "g2.log").read_text(encoding="utf-8")

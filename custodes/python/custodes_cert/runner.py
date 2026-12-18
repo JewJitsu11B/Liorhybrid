@@ -8,6 +8,9 @@ and strict typing; it exits 0 only if all nine gates and every other selected st
 itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
 proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
 RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
+A release receipt must be signed by the release key (A4): the runner verifies the receipt's signature and
+requires the principal `release@author` of keys/allowed_signers, and neither writes nor accepts
+(`--accept-receipt DIR`) a release receipt that fails this, for the named reason R_RELEASE_SIGNER.
 
 Steps run as subprocesses in the checkout, at most `jobs` at once (never more than 12), each with
 OMP_NUM_THREADS, OPENBLAS_NUM_THREADS and MKL_NUM_THREADS set to 1. A step whose tools are missing is
@@ -32,6 +35,7 @@ import datetime as _dt
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -44,6 +48,7 @@ from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
 from . import preflight, receipt, sign, timings, toolcert, treehash
+from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -62,6 +67,10 @@ POLICY_TIMEOUT_S = 120
 # started: its process group, its descendants, and any process carrying its token (one that left the group).
 TIMEOUT_REASON = "timeout after"
 STEP_TOKEN_VAR = "CUSTODIET_STEP_TOKEN"
+# A4 (v0.1.8.1 step 13): a release receipt must be signed by the release key. The runner checks this itself, by
+# verifying the signature, rather than relying on key custody alone (release_receipt_problem).
+RELEASE_PRINCIPAL = "release@author"
+R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg")
@@ -1022,6 +1031,12 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
     elif cfg.release:
         raise ConfigError(f"a release run must be signed: this checkout has no {sign.ALLOWED_REL.as_posix()} "
                           "(see docs/plans/V0.1.8_PLAN.md, mechanism 3)")
+    if cfg.release and key is not None:
+        # fail fast on the key's declared public half; the binding check is on the signature (_sign_run)
+        claimed = receipt.principal_of(key, root)
+        if claimed != RELEASE_PRINCIPAL:
+            raise ConfigError(f"{R_RELEASE_SIGNER}: the signing key {key.name} is principal {claimed!r}, "
+                              f"not {RELEASE_PRINCIPAL} ({sign.ALLOWED_REL.as_posix()})")
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
@@ -1156,6 +1171,89 @@ def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, objec
     return out
 
 
+class ReleaseSignerRefused(RunnerError):
+    """A release receipt whose signature is not by the release principal (A4): never written, never accepted."""
+
+
+_NAMESPACES_OPT = re.compile(r'(?:^|,)namespaces="([^"]*)"')
+
+
+def _signer_entries(root: Path) -> list[tuple[str, frozenset[str]]]:
+    """(principal, namespaces) of every line of keys/allowed_signers (comments and blank lines skipped)."""
+    out: list[tuple[str, frozenset[str]]] = []
+    for line in sign.allowed_signers(root).read_text(encoding="utf-8").splitlines():
+        f = line.split()
+        if len(f) < 3 or line.lstrip().startswith("#"):
+            continue
+        m = _NAMESPACES_OPT.search(f[1])
+        out.append((f[0], frozenset(m.group(1).split(",")) if m else frozenset()))
+    return out
+
+
+def release_receipt_problem(path: Path, root: Path) -> str | None:
+    """Why the receipt at `path` is not a release receipt signed by the release key, or None if it is. Checked in
+    order: keys/allowed_signers names the release principal exactly once, allowed the receipt namespace; the
+    signature verifies (custodes.receipt/1); the principal it verifies as is the release principal; the receipt's
+    own `signer` field names that same principal. Every refusal starts with R_RELEASE_SIGNER."""
+    ns = sign.NAMESPACES["receipt"]
+    if not sign.enabled(root):
+        return f"{R_RELEASE_SIGNER}: no {sign.ALLOWED_REL.as_posix()} to verify against"
+    entries = [e for e in _signer_entries(root) if e[0] == RELEASE_PRINCIPAL]
+    if len(entries) != 1:
+        return (f"{R_RELEASE_SIGNER}: {sign.ALLOWED_REL.as_posix()} names {RELEASE_PRINCIPAL} on {len(entries)} "
+                "lines; exactly one is required")
+    if ns not in entries[0][1]:
+        return f"{R_RELEASE_SIGNER}: {RELEASE_PRINCIPAL} is not allowed the namespace {ns}"
+    v = sign.verify(path, root, "receipt")
+    if not v.ok:
+        return f"{R_RELEASE_SIGNER}: {v.reason}"
+    if v.principal != RELEASE_PRINCIPAL:
+        return f"{R_RELEASE_SIGNER}: signed by {v.principal}, not {RELEASE_PRINCIPAL}"
+    try:
+        rec: object = receipt.load(path)
+    except (OSError, ValueError) as e:
+        return f"{R_RELEASE_SIGNER}: receipt unreadable: {e}"
+    named = rec.get("signer") if isinstance(rec, dict) else None
+    if named != v.principal:
+        return f"{R_RELEASE_SIGNER}: the receipt names signer {named!r}, its signature is by {v.principal}"
+    return None
+
+
+def accept_receipt(report_dir: Path, root: Path) -> list[str]:
+    """Whether the runner accepts the receipt of `report_dir` for the checkout at `root`: every problem of
+    receipt.problems, and, for a receipt that says it is a release, release_receipt_problem. Empty: accepted.
+    A non-release receipt is checked exactly as before (A4 adds nothing to it)."""
+    rp, jp = report_dir / "receipt.json", report_dir / "report.json"
+    if not rp.is_file():
+        return [f"signature missing: no receipt.json in {report_dir}"]
+    probs = receipt.problems(rp, root, report_json=jp if jp.is_file() else None)
+    try:
+        rec: object = receipt.load(rp)
+    except (OSError, ValueError):
+        return probs or ["receipt unreadable"]
+    if isinstance(rec, dict) and rec.get("release") is not False:   # a release, or a receipt that does not say
+        rel = release_receipt_problem(rp, root)
+        if rel is not None:
+            probs.append(rel)
+    return probs
+
+
+def _write_release_receipt(path: Path, rec: dict[str, object], key: Path, root: Path) -> None:
+    """Write and sign a release receipt, then check it as accept_receipt would. A receipt that fails the release
+    principal check is deleted with its signature before it is copied to .custodiet/: it is never written."""
+    path.write_bytes(canonical(rec).encode())
+    sp = sign.sign(path, key, "receipt")
+    problem = release_receipt_problem(path, root)
+    if problem is not None:
+        path.unlink(missing_ok=True)
+        sp.unlink(missing_ok=True)
+        raise ReleaseSignerRefused(problem)
+    latest = root / receipt.LATEST_REL
+    latest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, latest)
+    shutil.copyfile(sp, sign.sig_path(latest))
+
+
 def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list[StepOutcome], started: str,
               finished: str, code: int, bottom: str, notes: list[str]) -> tuple[int, str]:
     """Sign report.json and write the signed receipt (custodes.receipt/1). A release run whose tree changed
@@ -1187,7 +1285,16 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
             steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code} for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
             signer=receipt.principal_of(key, ctx.root))
-        receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+        if ctx.cfg.release:
+            _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+        else:
+            receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
+    except ReleaseSignerRefused as e:
+        code = 1
+        bottom = f"RELEASE REFUSED: {e}. " + bottom
+        notes.append(f"No receipt written: {e}.")
+        rewrite()
+        sign.sig_path(json_path).unlink(missing_ok=True)   # nothing of a refused release carries a signature
     except (sign.SignError, treehash.TreeHashError, OSError) as e:
         code = 1
         bottom = f"RUN NOT SIGNED: {e}. " + bottom
@@ -1327,9 +1434,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
     ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
+    ap.add_argument("--accept-receipt", metavar="DIR",
+                    help="check the receipt of a finished run in DIR as the runner accepts it (a release receipt "
+                         "must be signed by the release key); exit 0 accepted, 1 refused")
     a = ap.parse_args(argv)
     try:
         root = find_root(Path(a.root) if a.root else None)
+        if a.accept_receipt:
+            probs = accept_receipt(Path(a.accept_receipt).resolve(), root)
+            print("\n".join(probs) if probs else f"ACCEPTED: {Path(a.accept_receipt) / 'receipt.json'}")
+            return 1 if probs else 0
         reg = load_registry(root)
         if a.list:
             return _list(reg, root)
