@@ -132,3 +132,12 @@ source = "docs/manual/src/fm_rev19/fm_rev19.tex"
 version = "2026-12-18-2"
 date = "2026-12-18"
 sha256 = "e981d502f7c1b0c1ed538a526b93414f24cbbf4ab47cd13a30acc9cd87f8a567"
+
+[[draft]]
+path = "docs/drafts/papers/synthesis/synthesis_rev1.pdf"
+group = "papers"
+stem = "synthesis"
+source = "paper-review-0181/synthesis/src_rev1/synthesis.tex"
+version = "rev1"
+date = "2026-12-18"
+sha256 = "38e411631b0bf0d11284eecce48d0e2791a2a20dd3d7323538038458f8b4100e"
