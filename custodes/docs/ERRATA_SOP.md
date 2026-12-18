@@ -16,7 +16,11 @@ release is corrected under this procedure, which a CI check enforces. The proced
 - `docs/manual/errata/released.toml`: every released edition, its source folder and the commit holding its
   released sources. A new release edition is added here when it is released.
 - `docs/manual/errata/<paper>.toml`: the errata manifest of one edition (`<paper>` is its id in
-  `tools/doc_stats.toml`). Replacement files (a redrawn figure) live in `docs/manual/errata/<paper>/`.
+  `released.toml` and its build recipe's id in `tools/tex2md.toml`). Replacement files (a redrawn figure) live in
+  `docs/manual/errata/<paper>/`.
+- `tools/doc_stats.py` never edits or rebuilds a released edition: it refuses (exit 2) a config entry under a
+  released edition's `src` or `released_src`. Self-test counts go stale in a released edition by design; the
+  current counts belong in the next draft.
 - `tools/errata.py`: `apply --paper <id>` regenerates the edition's source folder from the released source
   plus the manifest; `check` compares every released edition with its released source plus its manifest.
 - `.github/workflows/custodes-errata.yml`: runs `tools/errata.py check` on every pull request and push that

@@ -71,6 +71,11 @@ SYMPY_DIR = os.environ.get("CADABRA_SYMPY", "")
 def load() -> tuple[Cadabra, dict[str, Algorithm]]:
     # the Ubuntu package installs the module here, outside any site directory python -I would search
     sys.path[:0] = ["/usr/lib/python3/dist-packages"] + ([SYMPY_DIR] if SYMPY_DIR else [])
+    # Cadabra imports sympy only inside evaluate: without this check a missing sympy surfaces per claim
+    try:
+        importlib.import_module("sympy")
+    except ImportError as e:
+        raise RuntimeError(f"sympy does not import (CADABRA_SYMPY={SYMPY_DIR!r}): {e}") from e
     mod: Any = importlib.import_module("cadabra2")      # untyped: the Cadabra boundary
     cdb: Cadabra = mod
     funcs: dict[str, Algorithm] = {name: getattr(mod, name) for name in DECLS + STEPS}

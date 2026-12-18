@@ -80,138 +80,22 @@ source = "docs/SELFTEST.md"
 out = "docs/SELFTEST.pdf"
 title = "The Custodiet Scientiam self-test"
 
-# ---- the field manual (LaTeX source; a change rebuilds its PDF and Markdown edition through [[paper]] fm17)
-# Not listed on purpose: the record of a named battery run in sec_checks.tex, which is history, not a current count.
-[[entry]]
-id = "fm_new_in_rev"
-file = "docs/manual/src/fm_rev17/fm_rev17.tex"
-pattern = 'F2\s+is\s+finished\s+and\s+merged\s+into\s+the\s+main\s+branch:\s+(?P<n>[\d,]+)\s+bundled\s+certificates,\s+and\s+the\s+full\s+check\s+let\s+0\s+of\s+[\d,]+\s+corrupted\s+certificates\s+through\s+with\s+0\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
-template = 'F2 is finished and merged into the main branch: {bundled} bundled certificates, and the full check let 0 of {should_refuse} corrupted certificates through with 0 false alarms on {should_accept} correct ones'
-guard = "bundled"
-
-[[entry]]
-id = "fm_bundle_total"
-file = "docs/manual/src/fm_rev17/fm_rev17.tex"
-pattern = 'are\s+bundled\s+with\s+the\s+self-test\s+\((?P<n>[\d,]+)\s+in\s+all\)'
-template = 'are bundled with the self-test ({bundled} in all)'
-guard = "bundled"
-
-[[entry]]
-id = "fm_still_true"
-file = "docs/manual/src/fm_rev17/fm_rev17.tex"
-pattern = 'the\s+kernel\s+accepts\s+[\d,]+\s+corrupted\s+copies\s+that\s+still\s+state\s+a\s+true\s+claim\s+\(of\s+the\s+[\d,]+\s+that\s+must\s+be\s+accepted,\s+[\d,]+\s+are\s+the\s+originals\)'
-template = 'the kernel accepts {still_true} corrupted copies that still state a true claim (of the {should_accept} that must be accepted, {bundled} are the originals)'
-
-# ---- the novelty review (LaTeX source; [[paper]] novelty06). Poster figures use TikZ spelling, 1{,}816.
-[[entry]]
-id = "nv_cover_bundled"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '\\textbf\{(?P<n>[\d,]+)\s+bundled\s+certificates:\}\s+exact\s+linear\s+algebra'
-template = '\textbf{{{bundled} bundled certificates:}} exact linear algebra'
-guard = "bundled"
-
-[[entry]]
-id = "nv_cover_result"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '\\textbf\{Result,\s+\d+\s+\w+:\}\s+0\s+of\s+[\d,]+\s+wrong\s+certificates\s+through;\s+0\s+false\s+alarms\s+on\s+[\d,]+\s+correct\s+ones'
-template = '\textbf{{Result, {date_short}:}} 0 of {should_refuse} wrong certificates through; 0 false alarms on {should_accept} correct ones'
-dated = true
-
-[[entry]]
-id = "nv_cover_ribbon"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '3/\{0\\,/\\,(?P<n>[\d{},]+)\}/forgeries\s+through'
-template = '3/{{0\,/\,{should_refuse_tex}}}/forgeries through'
-guard = "should_refuse"
-
-[[entry]]
-id = "nv_title_strip"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '3/\{0\\,/\\,(?P<n>[\d{},]+)\}/wrong\s+certificates\s+through\s+\(self-test\)'
-template = '3/{{0\,/\,{should_refuse_tex}}}/wrong certificates through (self-test)'
-guard = "should_refuse"
-
-[[entry]]
-id = "nv_ledger"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '\\textbf\{0\s+/\s+[\d{},]+\}\s+through\s+&\s+The\s+self-test:\s+[\d,]+\s+corrupted\s+copies\s+of\s+(?P<n>[\d,]+)\s+bundled\s+certificates,\s+none\s+accepted\s+wrongly;\s+[\d,]+\s+correct\s+ones,\s+no\s+false\s+alarm\.\s+[\d,]+\s+corrupted\s+copies\s+still\s+state\s+a\s+true\s+claim\s+and\s+count\s+among\s+the\s+[\d,]+\s+that\s+must\s+be\s+accepted'
-template = '\textbf{{0 / {should_refuse_tex}}} through & The self-test: {should_refuse} corrupted copies of {bundled} bundled certificates, none accepted wrongly; {should_accept} correct ones, no false alarm. {still_true} corrupted copies still state a true claim and count among the {should_accept} that must be accepted'
-guard = "bundled"
-
-[[entry]]
-id = "nv_ledger_date"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '&\s+self-test\s+log,\s+\d+\s+\w+\s+\d{4}\s+\\\\'
-template = '& self-test log, {date_med} \\'
-dated = true
-
-[[entry]]
-id = "nv_scope_bundled"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = '\\item\s+\\textbf\{(?P<n>[\d,]+)\s+bundled\s+certificates:\}\s+exact\s+rational'
-template = '\item \textbf{{{bundled} bundled certificates:}} exact rational'
-guard = "bundled"
-
-[[entry]]
-id = "nv_repro"
-file = "docs/manual/src/novelty_v0.6/novelty_review.tex"
-pattern = 'custodiet\s+selftest\s+\\hfill\s+\{\\sffamily\\color\{dusk\}\s+[\d,]+\s+forgeries,\s+[\d,]+\s+true\s+claims\}'
-template = 'custodiet selftest \hfill {{\sffamily\color{{dusk}} {should_refuse} forgeries, {should_accept} true claims}}'
-
-# Papers kept current with the self-test: their LaTeX sources live under docs/manual/src. When a stats passage
-# in a source changes, tools/tex2md.py rebuilds the PDF (in a scratch copy) and regenerates the Markdown edition.
-[[paper]]
-id = "fm"
-src = "docs/manual/src/fm_rev16"
-main = "fm_rev16.tex"
-engine = "pdflatex"
-bib = true
-pdf = "docs/manual/FM_3-21_LEAN_rev16.pdf"
-md = "docs/manual/FM_3-21_LEAN_rev16.md"
-figs = "docs/manual/md_figs"
-fig_width = "18cm"
-md_header = "<!-- Markdown edition of FM 3-21.LEAN rev. 16, generated by tools/tex2md.py from docs/manual/src/fm_rev16. The PDF is the reference edition; edit the LaTeX source, never this file. -->"
-
-# rev. 17, the release edition for v0.1.8, listed beside rev. 16 (17 Dec 2026)
-[[paper]]
-id = "fm17"
-src = "docs/manual/src/fm_rev17"
-main = "fm_rev17.tex"
-engine = "pdflatex"
-bib = true
-pdf = "docs/manual/FM_3-21_LEAN_rev17.pdf"
-md = "docs/manual/FM_3-21_LEAN_rev17.md"
-figs = "docs/manual/md_figs"
-fig_width = "18cm"
-md_header = "<!-- Markdown edition of FM 3-21.LEAN rev. 17, generated by tools/tex2md.py from docs/manual/src/fm_rev17. The PDF is the reference edition; edit the LaTeX source, never this file. -->"
-
-[[paper]]
-id = "novelty"
-src = "docs/manual/src/novelty_v0.5"
-main = "novelty_review.tex"
-engine = "lualatex"
-pdf = "docs/manual/custodiet_novelty_review_v0.5.pdf"
-md = "docs/manual/custodiet_novelty_review_v0.5.md"
-figs = "docs/manual/md_figs"
-poster_marker = "of the case file"
-poster_dpi = 110
-glyphs = { dyes = "●", dpart = "◐", dno = "○", dunk = "?" }
-md_header = "<!-- Markdown edition of the novelty review v0.5 (case file 01), generated by tools/tex2md.py from docs/manual/src/novelty_v0.5. The poster pages are images of the PDF's pages; the PDF is the reference edition. Edit the LaTeX source, never this file. -->"
-
-[[paper]]
-id = "novelty06"
-src = "docs/manual/src/novelty_v0.6"
-main = "novelty_review.tex"
-engine = "lualatex"
-pdf = "docs/manual/custodiet_novelty_review_v0.6.pdf"
-md = "docs/manual/custodiet_novelty_review_v0.6.md"
-figs = "docs/manual/md_figs"
-poster_marker = "of the case file"
-poster_dpi = 110
-glyphs = { dyes = "●", dpart = "◐", dno = "○", dunk = "?" }
-md_header = "<!-- Markdown edition of the novelty review v0.6 (case file 01), the release edition for v0.1.8, generated by tools/tex2md.py from docs/manual/src/novelty_v0.6. The poster pages are images of the PDF's pages; the PDF is the reference edition. Edit the LaTeX source, never this file. -->"
+# No passage of a released edition is listed here, and no [[paper]] rebuilds one. Released editions (FM 3-21.LEAN
+# rev. 17, the novelty review v0.6, and the deprecated rev. 16 and v0.5; docs/manual/errata/released.toml) are
+# frozen: a wrong number in one is corrected through the errata SOP (docs/ERRATA_SOP.md, tools/errata.py), and
+# the living document is the next draft, which is listed here when it exists. doc_stats.py refuses (exit 2) any
+# [[entry]] file or [[paper]] src under a released edition's src or released_src. The entries and the [[paper]]
+# blocks fm, fm17, novelty and novelty06 were removed on 18 Dec 2026 after docstats rewrote the self-test counts
+# in rev. 17 and v0.6 (refused by the errata CI on pull request 79). The build recipes for rev. 17 and v0.6,
+# which the errata SOP still needs (tools/tex2md.py --paper <id>), are in tools/tex2md.toml.
+#
+# [[paper]]: a LaTeX draft kept current with the self-test (src under docs/manual/src). When a stats passage in
+# its source changes, tools/tex2md.py rebuilds the PDF (in a scratch copy) and regenerates the Markdown edition;
+# its recipe (id, src, main, engine, pdf, md, figs, ...) is the same as in tools/tex2md.toml.
 
 # Copies in the project's top folder, kept identical to their sources (Markdown links re-pointed).
+# These are byte copies of outputs; docstats never rebuilds their sources, it only copies them, so a copy of a
+# released edition follows that edition (and its errata) and never edits it.
 # The current editions only; earlier editions stay in docs/manual (index: docs/manual/README.md).
 [[mirror]]
 src = "docs/manual/FM_3-21_LEAN_rev17.pdf"
