@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import datetime as _dt
 import json
 import os
@@ -42,7 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import receipt, sign, timings, toolcert, treehash
+from . import preflight, receipt, sign, timings, toolcert, treehash
 
 REPORT_SCHEMA = "custodes.runreport/1"
 REGISTRY_SCHEMA = "custodes.steps/1"
@@ -81,6 +82,10 @@ class ConfigError(RunnerError):
 
 class CheckoutError(RunnerError):
     """No checkout was found."""
+
+
+class PreflightRefused(RunnerError):
+    """A preflight check failed: the run is refused before any step or build starts (exit 2)."""
 
 
 # ------------------------------------------------------------------------------------------ data types
@@ -872,12 +877,80 @@ def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
     return None
 
 
+PREFLIGHT_STEP = "preflight"
+
+
+def _heavy(s: Step) -> bool:
+    """A step that builds, runs alone or replays kernels: it never starts without the preflight."""
+    return bool(s.builds) or s.exclusive or s.id == "g3"
+
+
+def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: list[str],
+               on_event: Callable[[Event], None] | None) -> tuple[StepOutcome, list[str]]:
+    """The preflight step, in process, before any build or step (docs/plans/V0.1.8.1_PLAN.md, "Preflight").
+    Raises PreflightRefused (exit 2, the first named reason) if a check fails."""
+    t0 = time.monotonic()
+    if on_event is not None:
+        on_event({"kind": "start", "step": pre.id, "text": pre.title})
+    steps = [s for s in reg.steps if s.id in selected and s.id != pre.id]
+    plans = [preflight.StepPlan(s.id, tuple(s.command) + (("--release",) if s.release_arg and cfg.release else ()),
+                                s.timeout_s) for s in steps]
+    report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
+    g3 = reg.step("g3") if "g3" in selected else None
+    settings: preflight.G3Settings | None = None
+    if g3 is not None:
+        tgt = Path(cfg.target) if Path(cfg.target).is_absolute() else root / cfg.target
+        settings = preflight.g3_settings(root, tgt, plans[[s.id for s in steps].index("g3")].argv, cfg.release,
+                                         g3.timeout_s or cfg.timeout_s,
+                                         preflight.run_variant(cfg.release, max(1, min(cfg.jobs, MAX_JOBS))))
+    env = _env(root, cfg.release)
+    res = preflight.Result()
+    res.checks = preflight.general_checks(preflight.RunPlan(
+        root=root, steps=plans, release=cfg.release, signs=sign.enabled(root),
+        kinds=preflight.RUN_KINDS + (preflight.G3_KINDS if g3 is not None else ()), run_timeout_s=cfg.timeout_s,
+        report_dir=report_dir, budget_gb=settings.budget_g if settings is not None else None, lock_held=True,
+        env=env))
+    if settings is not None:
+        res.checks += preflight.g3_checks(settings, env)
+    lines = res.lines()
+    elapsed = round(time.monotonic() - t0, 3)
+    if not res.ok:
+        if on_event is not None:
+            on_event({"kind": "end", "step": pre.id, "status": "ERROR", "text": res.summary(), "elapsed_s": elapsed})
+        raise PreflightRefused("preflight refused the run before any step started:\n  "
+                               + "\n  ".join(res.findings))
+    if on_event is not None:
+        on_event({"kind": "end", "step": pre.id, "status": "PASS", "text": res.summary(), "elapsed_s": elapsed})
+    return StepOutcome(pre.id, "PASS", elapsed, 0, res.summary(), None, []), lines
+
+
 def run(reg: Registry, cfg: RunConfig, root: Path, *,
         on_event: Callable[[Event], None] | None = None,
         cancel: threading.Event | None = None) -> RunReport:
-    """Run the selected steps and write report.md and report.json. Raises ConfigError for a bad selection."""
+    """Run the selected steps and write report.md and report.json. Raises ConfigError for a bad selection,
+    PreflightRefused when the registry has a `preflight` step, it is selected or a heavy step is, and a check
+    fails. While the run lasts it holds the checkout's battery lock."""
     root = root.resolve()
+    pre = reg.step(PREFLIGHT_STEP)
+    chosen = [s.id for s in reg.steps] if cfg.steps == "all" else list(dict.fromkeys(cfg.steps))
+    _check_ids(chosen, reg, "step selection")
+    if pre is None or not (pre.id in chosen or any(_heavy(s) for s in reg.steps if s.id in chosen)):
+        return _run(reg, cfg, root, on_event=on_event, cancel=cancel, pre=None)
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(preflight.battery_lock(root))
+        except BlockingIOError:
+            raise PreflightRefused(f"{preflight.R_LOCKED}: {preflight.lock_path(root)} is held; another battery "
+                                   "writes in this checkout") from None
+        done = _preflight(reg, cfg, root, pre, chosen + ([pre.id] if pre.id not in chosen else []), on_event)
+        return _run(reg, cfg, root, on_event=on_event, cancel=cancel, pre=done)
+
+
+def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event], None] | None,
+         cancel: threading.Event | None, pre: tuple[StepOutcome, list[str]] | None) -> RunReport:
     selected = [s.id for s in reg.steps] if cfg.steps == "all" else list(dict.fromkeys(cfg.steps))
+    if pre is not None and pre[0].step not in selected:
+        selected.insert(0, pre[0].step)
     _check_ids(selected, reg, "step selection")
     if not selected:
         raise ConfigError("step selection is empty")
@@ -916,10 +989,15 @@ def run(reg: Registry, cfg: RunConfig, root: Path, *,
         except treehash.TreeHashError as e:
             raise ConfigError(f"signing is enabled but the tree hash cannot be taken: {e}") from e
     steps = [s for s in reg.steps if s.id in selected]
-    status = _tool_status(reg, root, [n for s in steps for n in s.needs])
     outcomes: dict[str, StepOutcome] = {}
+    if pre is not None:   # ran in process before this (run); its result goes into the report and the receipt
+        outcomes[pre[0].step] = pre[0]
+        (report_dir / "logs" / f"{pre[0].step}.log").write_text("\n".join(pre[1]) + "\n", encoding="utf-8")
+    status = _tool_status(reg, root, [n for s in steps if s.id not in outcomes for n in s.needs])
     runnable: list[Step] = []
     for s in steps:
+        if s.id in outcomes:
+            continue
         missing = [n for n in s.needs if not status[n].available]
         if missing:
             why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)

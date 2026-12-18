@@ -3,7 +3,7 @@
 #
 # Schema custodes.steps/1, one [[step]] per runnable step:
 #   id          unique, lowercase
-#   group       "Proof checks" | "Re-checks" | "Independent systems" | "Code quality" | "Self-tests"
+#   group       "Proof checks" | "Re-checks" | "Independent systems" | "Code quality" | "Self-tests" | "Setup"
 #   title       short label for the GUI
 #   description plain English: what it checks and what a failure means
 #   command     argv; placeholders {python} (the 3.14t venv), {root} (the checkout), {target}, {result}
@@ -38,6 +38,21 @@ setup = "bash tools/setup_env.sh"
 pin = "3.14t"
 version_cmd = ["{python}", "-VV"]
 setup = "bash tools/setup_env.sh"
+
+# v0.1.8.1 step 1 (docs/plans/V0.1.8.1_PLAN.md, "Preflight"): the runner runs this step in process, first, before
+# any build, whenever it or a heavy step (one that builds, runs exclusive, or G3) is selected, and holds the
+# checkout's battery lock for the run. A failed check refuses the whole run with its named reason (exit 2).
+[[step]]
+id = "preflight"
+group = "Setup"
+title = "Preflight: setup checks before any run"
+description = "Checks in seconds what would otherwise fail an hour into the run: the pinned toolchain and kernel binaries (and the one first on PATH), signing keys and every namespace the run signs under, the tree hash, generated files and the battery lock, disk and the memory budget, a time limit for every step, no fresh-closure flags, and for G3 the build state, the export format, per-unit memory caps, unit coverage, the replay mode and the time estimate. A failure refuses the run before any step starts."
+command = ["{python}", "-m", "custodes_cert.preflight", "--root", "{root}", "--signs", "--g3"]
+needs = ["python"]
+est_s = 10
+timeout_s = 300
+interpreter = "venv"
+run_first = true
 
 [[step]]
 id = "g0"

@@ -1,0 +1,5 @@
+[case]
+check = "timeouts"
+require_own = true
+run_timeout_s = 3600
+steps = [{ id = "g3", timeout_s = 10800 }, { id = "g1" }]

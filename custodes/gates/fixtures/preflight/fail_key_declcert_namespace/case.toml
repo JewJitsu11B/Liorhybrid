@@ -1,0 +1,4 @@
+[case]
+check = "keys"
+kinds = ["toolcert", "runreport", "receipt", "declcert"]
+namespaces = ["toolcert", "runreport", "receipt"]

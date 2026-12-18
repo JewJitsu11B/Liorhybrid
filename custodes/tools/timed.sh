@@ -10,17 +10,22 @@
 #   is recorded apart from the run time.
 # --lock takes ~/.custodes-heavy.lock exclusively first (the whole machine; budget jobs wait for it).
 # --cap runs the command in a systemd-run scope with that MemoryMax. Not with --budget, which sets its own cap.
+# --preflight runs the general preflight (python/custodes_cert/preflight.py: toolchain, pinned binaries, tree,
+#   disk, the memory budget against the pool, forbidden flags in COMMAND) before reserving or running anything;
+#   a refusal exits 2 with its named reason and records nothing. --preflight-g3 adds the G3 checks.
 # Peak RSS comes from /usr/bin/time. Prints "estimate: N s" from the series' 5-run average before running, and
 # the command's own exit code is returned unchanged. A ledger failure is reported and ignored: timing never
 # changes a result.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 PY="${CUSTODES_PYTHON:-$HOME/.venvs/custodes/bin/python}"
-usage="usage: tools/timed.sh ID [--variant V] [--budget auto|GB] [--priority P] [--lock] [--cap SIZE] [--note TEXT] -- COMMAND..."
+usage="usage: tools/timed.sh ID [--variant V] [--budget auto|GB] [--priority P] [--lock] [--cap SIZE] [--note TEXT] [--preflight|--preflight-g3] -- COMMAND..."
 id="${1:?$usage}"; shift
-variant=""; lock=0; cap=""; note=""; budget=""; priority="normal"
+variant=""; lock=0; cap=""; note=""; budget=""; priority="normal"; preflight=""
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do
   case "$1" in
+    --preflight) preflight=general; shift ;;
+    --preflight-g3) preflight=g3; shift ;;
     --variant) variant="$2"; shift 2 ;;
     --budget) budget="$2"; shift 2 ;;
     --priority) priority="$2"; shift 2 ;;
@@ -38,6 +43,12 @@ if [ -n "$budget" ] && { [ $lock = 1 ] || [ -n "$cap" ]; }; then
 fi
 pyenv() { PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$@"; }
 ledger() { pyenv "$PY" -m custodes_cert.timings "$@"; }
+if [ -n "$preflight" ]; then
+  pf=(--root "$root" --no-lock); [ "$preflight" = g3 ] && pf+=(--g3)
+  case "$budget" in ''|auto) ;; *) pf+=(--budget-gb "$budget") ;; esac
+  pyenv "$PY" -m custodes_cert.preflight "${pf[@]}" -- "$@" || {
+    echo "timed.sh: preflight refused $id; nothing was run or recorded" >&2; exit 2; }
+fi
 ledger estimate "$id" --variant "$variant" 2>/dev/null | sed 's/^/estimate: /'
 wait_s=0
 if [ $lock = 1 ]; then

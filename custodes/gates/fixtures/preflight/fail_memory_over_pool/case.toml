@@ -1,0 +1,4 @@
+[case]
+check = "memory"
+pool_gb = 8
+budget_gb = 40
