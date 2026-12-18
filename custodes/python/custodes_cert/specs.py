@@ -1358,3 +1358,8 @@ PRODUCERS: dict[str, Callable[..., Produced]] = {
 def produce(spec_id: str, *args: object) -> Cert:
     s = get(spec_id)
     return schema.make(spec_id, s.field, PRODUCERS[spec_id](*args))
+
+
+# ---------- F4 moderation (lean/Custodes/Inference/Moderation.lean) ----------
+# specs_moderation adds Q.mod_conditional and Q.mod_contrast to SPECS and PRODUCERS on import.
+from . import specs_moderation  # noqa: E402,F401
