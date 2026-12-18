@@ -123,7 +123,7 @@ def test_emitted_statements() -> None:
     src, res = emit.emit(poc)
     assert "theorem result : Custodes.Social.Rup.UnsatZ f :=" in src
     assert "def f : List (List Int) := [[(.ofNat 1), (.ofNat 2)], [(.negSucc 0), (.ofNat 2)]" in src
-    assert "maxHeartbeats 0" in src   # the runner's header, as for every family
+    assert "maxHeartbeats" not in src   # step hb: no limit option unless the sidecar declares one
     a = load(CORPUS / "arrow_3x3.json")
     src, _ = emit.emit(a)
     stmt = ("theorem result : ¬ ∃ F : Custodes.Social.Arrow.SWF 3 3, Custodes.Social.Arrow.Pareto F ∧ "

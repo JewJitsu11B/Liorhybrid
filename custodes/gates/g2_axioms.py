@@ -13,13 +13,23 @@ certificate module whose sidecar `<Module>.meta.toml` names its generator and de
 with N at most the ceiling of gates/heartbeat_policy.toml. Each refusal names its rule: heartbeats-undeclared,
 heartbeats-not-generated, heartbeats-mismatch, heartbeats-above-ceiling, heartbeats-bad-sidecar. Declared raises
 are noted in the report (the value belongs in the signed receipt). The scan reads text with comments removed.
+
+Emitted certificates (v0.1.8.1 step hb): when the target is the custodes checkout, every certificate JSON matched by
+`[emitted] cert_globs` of the policy is emitted through custodes_cert.emit with the limit its sidecar
+`<stem>.meta.toml` declares, and the same rule is applied to the emitted source with that sidecar as the
+declaration: an emitted `set_option maxHeartbeats` the sidecar does not declare (heartbeats-undeclared), a value
+other than the declared one, or a declared value that was not written (heartbeats-mismatch), and 0 or a value above
+the ceiling (heartbeats-above-ceiling) are refused. A certificate that does not emit is refused
+(heartbeats-unemittable): its source could not be checked.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any, Callable, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the checkout root, for gates.common
 from gates.common import (ALLOWED_AXIOMS, GateError, Report, Table, all_lean_files,  # noqa: E402
@@ -145,6 +155,89 @@ def heartbeat_findings(files: list[Path], root: Path, ceiling: int) -> tuple[lis
     return fails, notes
 
 
+def load_cert_globs(path: Path = HEARTBEAT_POLICY) -> list[str]:
+    """`[emitted] cert_globs` of the policy: the certificate JSON files whose emitted source G2 scans."""
+    try:
+        pol = toml_loads(path.read_text())
+    except (OSError, TOMLDecodeError) as e:
+        raise GateError(f"heartbeat policy {path}: {e}") from e
+    em = pol.get("emitted")
+    globs = em.get("cert_globs") if isinstance(em, dict) else None
+    if not (isinstance(globs, list) and globs and all(isinstance(g, str) and g for g in globs)):
+        raise GateError(f"heartbeat policy {path}: [emitted] cert_globs must be a non-empty list of globs")
+    return [str(g) for g in globs]
+
+
+EmitFn = Callable[[object, Optional[int], str, Optional[int]], Tuple[str, str]]
+
+
+def emitted_heartbeat_findings(certs: list[Path], root: Path, ceiling: int, emit_fn: EmitFn,
+                               band_fn: Callable[[Any], Optional[int]]) -> tuple[list[str], list[str]]:
+    """(failures, notes) for the heartbeat rule over the source `emit_fn` writes for each certificate, judged
+    against the certificate's own sidecar. A failure starts with its rule name."""
+    bad: list[str] = []
+    seen: list[str] = []
+    for p in certs:
+        where = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
+        side = p.with_name(p.name[: -len(".json")] + ".meta.toml") if p.name.endswith(".json") else \
+            p.with_name(p.stem + ".meta.toml")
+        declared: int | None = None
+        if side.exists():
+            try:
+                meta = toml_loads(side.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, TOMLDecodeError) as e:
+                bad.append(f"heartbeats-bad-sidecar: {where}: sidecar {side.name} does not parse ({e})")
+                continue
+            if "max_heartbeats" in meta:
+                d = meta["max_heartbeats"]
+                if not isinstance(d, int) or isinstance(d, bool) or d < 0:
+                    bad.append(f"heartbeats-bad-sidecar: {where}: max_heartbeats must be a positive integer, "
+                               f"got {d!r}")
+                    continue
+                if d == 0 or d > ceiling:
+                    what = "0 lifts the limit entirely and" if d == 0 else "it"
+                    bad.append(f"heartbeats-above-ceiling: {where}: declared max_heartbeats = {d}; {what} "
+                               f"exceeds the policy ceiling {ceiling}")
+                    continue
+                declared = d
+        try:
+            cert: Any = json.loads(p.read_text(encoding="utf-8"))
+            src, _ = emit_fn(cert, band_fn(cert), "auto", declared)
+        except Exception as e:   # anything the emitter refuses leaves no source to judge
+            bad.append(f"heartbeats-unemittable: {where}: {type(e).__name__}: {e}")
+            continue
+        used = _HB.findall(strip_lean_comments(src))
+        for v in used:
+            if declared is None:
+                bad.append(f"heartbeats-undeclared: {where}: the emitted source sets maxHeartbeats {v}; the "
+                           f"sidecar {side.name} declares no max_heartbeats")
+            elif not v.isdigit() or int(v) != declared:
+                bad.append(f"heartbeats-mismatch: {where}: the emitted source sets maxHeartbeats {v}; the "
+                           f"sidecar declares {declared}")
+            if v.isdigit() and (int(v) == 0 or int(v) > ceiling):
+                bad.append(f"heartbeats-above-ceiling: {where}: the emitted source sets maxHeartbeats {v}; the "
+                           f"policy ceiling is {ceiling} and 0 lifts the limit entirely")
+        if declared is not None and str(declared) not in used:
+            bad.append(f"heartbeats-mismatch: {where}: the sidecar declares max_heartbeats = {declared}; the "
+                       f"emitted source does not set it")
+        elif declared is not None:
+            seen.append(f"heartbeat raise: {where} max_heartbeats = {declared} (ceiling {ceiling}, emitted)")
+    return bad, seen
+
+
+def emitted_certs(root: Path, globs: list[str]) -> list[Path]:
+    return sorted({p for g in globs for p in root.glob(g) if p.is_file()})
+
+
+def checkout_emitter(root: Path) -> tuple[EmitFn, Callable[[Any], Optional[int]]] | None:
+    """custodes_cert.emit.emit and run.auto_band of the checkout at `root`, or None when it has no emitter."""
+    if not (root / "python" / "custodes_cert" / "emit.py").is_file():
+        return None
+    sys.path.insert(0, str(root / "python"))
+    from custodes_cert import emit, run
+    return emit.emit, run.auto_band
+
+
 def gate() -> int:
     t = load_target(target_arg())
     rep = Report("G2")
@@ -158,6 +251,17 @@ def gate() -> int:
         rep.fail(f)
     for nline in hb_notes:
         rep.note(nline)
+    em = checkout_emitter(t.root)
+    if em is not None:
+        certs = emitted_certs(t.root, load_cert_globs())
+        if not certs:
+            rep.fail("heartbeats-unemittable: [emitted] cert_globs match no certificate in the checkout")
+        e_fails, e_notes = emitted_heartbeat_findings(certs, t.root, ceiling, em[0], em[1])
+        for f in e_fails:
+            rep.fail(f)
+        for nline in e_notes:
+            rep.note(nline)
+        rep.note(f"heartbeat rule over emitted certificates: {len(certs)} certificates, {len(e_fails)} refused")
 
     res = run_audit(t)
     where = "project" if mode == "project" else "fixture"

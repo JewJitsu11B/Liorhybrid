@@ -15,9 +15,13 @@
 # The ceiling is set from measured instances with a margin of 4, rounded up to a multiple of 100000. Heartbeats
 # are Lean's unit (thousands of small allocations); the default limit is 200000. Measured 2026-12-18 with
 # `#count_heartbeats in` on every declaration, `Elab.async false` so that the kernel check of `decide +kernel`
-# is counted with its declaration (with asynchronous elaboration a `set_option maxHeartbeats 1000 in` did not
-# stop a check that counted 5241; synchronously, 100 stopped the three-voter check with "(kernel)
-# deterministic timeout"). Logs: ~/w3s14-meas/ (step 14).
+# is counted with its declaration. Logs: ~/w3s14-meas/ (step 14).
+# Correction (step hb, 2026-12-18): the limit DOES hold under the default asynchronous elaboration. Step 14 saw
+# `set_option maxHeartbeats 1000 in` fail to stop a check counted at 5241 because the same proposition had been
+# proved just before under `#count_heartbeats` (synchronous), and `decide +kernel` reused that auxiliary lemma: no
+# second kernel check ran. Re-measured on this toolchain: the same theorem alone, async, limit 1000: "(kernel)
+# deterministic timeout"; after an identical theorem, async: timeout (the first is not finished); after it, with
+# Elab.async false: passes (reuse). Logs: ~/hb-scratch/repro/.
 ceiling = 400000
 default = 200000
 margin = 4
@@ -37,3 +41,16 @@ heartbeats = 5241
 [[measured]]
 instance = "Custodes.Social.Rup.cnf3 proof of concept"
 heartbeats = 29
+
+# Emitted certificates (v0.1.8.1 step hb). custodes_cert.emit writes no maxHeartbeats option (Lean's default limit)
+# unless the certificate's sidecar `<stem>.meta.toml` declares `max_heartbeats = N`; then it writes exactly
+# `set_option maxHeartbeats N`, N within the ceiling. G2 emits every certificate matched below and applies the
+# rule above to the emitted source, with the certificate's sidecar as the declaration (no `generated_by` needed:
+# the generator is custodes_cert.emit). custodes_cert.run names a check that runs out (heartbeats-exceeded).
+[emitted]
+cert_globs = [
+  "python/corpus/*/*.json",
+  "python/corpus/*/*/*.json",
+  "python/custodes_cert/selftest_certs/*.json",
+  "python/examples/*.json",
+]
