@@ -29,8 +29,11 @@ leave the edition untouched. `tools/release_docs_check.py` refuses any change to
 Before creating an edition, read its row in `docs/manual/README.md`.
 
 - If the current FM 3-21.LEAN edition (or the current novelty review version) already names the deployed version
-  as its release, its row reading "current release edition (v<version>, <date>)", do **not** create a new one.
-  That edition is the deployed version's release edition; it is released and frozen (see above). Update the rest.
+  as its release in the Status cell of its row ("current release edition (v<version>, <date>)", or a draft's
+  "current edition, v<version>, <date>"), do **not** create a new one; it is the deployed version's edition.
+  Update the rest. If that edition is registered in `released.toml`, it is frozen (see above). If it is not yet
+  registered, bring it to release form only: its row reads "current release edition (v<version>, <date>)", and
+  its DRAFT stamp and any "pending audits and checks" line are removed; rebuild it.
 - Otherwise create the new edition as in the table above. Its index row reads
   "current release edition (v<version>, <date>)" with the PyPI date, and the previous edition's row becomes a
   previous edition.
@@ -40,7 +43,7 @@ a `[[paper]]` there. When it is released it also gets an `[[edition]]` in `docs/
 the errata SOP says; its `released_at` names the commit holding the released sources, so the maintainer adds that
 entry once the documentation pull request is merged. Do not add it in this update.
 
-Build each new LaTeX edition with `python3 tools/tex2md.py --paper <id>` from `custodes/` (PDF and Markdown): 0
+Build each new (or newly finished) LaTeX edition with `python3 tools/tex2md.py --paper <id>` from `custodes/` (PDF and Markdown): 0
 undefined references and 0 overfull boxes. Then `python3 tools/doc_stats.py` (check only) must exit 0 when
 `custodiet-selftest-results.json` exists (it refuses any rule aimed at a released edition), and
 `python3 tools/release_docs_check.py --version <version>` must exit 0.
@@ -57,8 +60,8 @@ read, never edited (errors found in it go to the summary as errata candidates). 
    recent committed report wins; record which one.
 4. Duplicated or contradictory passages, and passages that describe a plan as if it were done, or done work as if
    it were planned.
-5. DRAFT stamps or "pending audits and checks" on an edition that is now released (in an edition created by this
-   update; a released edition is changed only through the errata SOP).
+5. DRAFT stamps or "pending audits and checks" on an edition that is now released (in an edition created or
+   brought to release form by this update; a registered released edition is changed only through the errata SOP).
 6. House style: no em dashes, no emojis, no second person ("you", "your") except a quoted motto.
 
 Planned work stays labelled planned. Never upgrade a claim beyond the facts. A release that failed and was rerun is

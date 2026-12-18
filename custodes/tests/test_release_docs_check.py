@@ -107,9 +107,30 @@ def test_release_edition_of_the_deployed_version_needs_no_new_edition(tmp_path: 
     assert at(_tree(tmp_path, new_edition=False, rev17_release=V)) == []
 
 
+def test_draft_index_form_names_the_release_too(tmp_path: Path, at: Check) -> None:
+    # The form a draft edition's row takes ("current edition, v<version>, <date>") also names its version: the
+    # edition is not re-created; it still has to carry no DRAFT stamp to pass.
+    root = _tree(tmp_path)
+    idx = root / "docs" / "manual" / "README.md"
+    idx.write_text(idx.read_text(encoding="utf-8").replace(
+        f"| rev. 18 | current release edition (v{V}, 2 January 2030) |", f"| rev. 18 | current edition, v{V}, 2 January 2030 |"),
+        encoding="utf-8")
+    assert f"current edition, v{V}" in idx.read_text(encoding="utf-8")
+    assert at(root) == []
+
+
 @pytest.mark.parametrize("release", ["9.9.8", "9.9", "9.9.9.1"])
 def test_edition_of_an_earlier_version_requires_a_new_one(tmp_path: Path, at: Check, release: str) -> None:
     bad = at(_tree(tmp_path, new_edition=False, rev17_release=release))
+    assert any("a new FM 3-21.LEAN edition for 9.9.9 is required" in b for b in bad), bad
+
+
+def test_version_outside_the_status_cell_does_not_count(tmp_path: Path, at: Check) -> None:
+    root = _tree(tmp_path, new_edition=False, rev17_release="9.9.8")
+    idx = root / "docs" / "manual" / "README.md"
+    idx.write_text(idx.read_text(encoding="utf-8").replace("| [PDF](FM_3-21_LEAN_rev17.pdf)",
+                                                           f"| [PDF v{V}](FM_3-21_LEAN_rev17.pdf)"), encoding="utf-8")
+    bad = at(root)
     assert any("a new FM 3-21.LEAN edition for 9.9.9 is required" in b for b in bad), bad
 
 

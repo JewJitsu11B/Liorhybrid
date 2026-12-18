@@ -68,8 +68,10 @@ def index_row(index: str, filename: str) -> str | None:
 
 
 def row_release(row: str, version: str) -> bool:
-    """The index row names `version` as the edition's release, in the index's form "release edition (v0.1.8, ...)"."""
-    return re.search(r"release edition \(v?" + re.escape(version) + r"(?!\.?\d)", row) is not None
+    """The index row's Status cell names `version` exactly: "current release edition (v0.1.8, ...)" or
+    "current edition, v0.1.8.1, ..." names the edition's release; a version elsewhere in the row does not."""
+    cells = row.strip().strip("|").split("|")
+    return len(cells) >= 3 and names_version(cells[2], version)
 
 
 def load_registry(root: Path) -> list[dict[str, Any]]:
