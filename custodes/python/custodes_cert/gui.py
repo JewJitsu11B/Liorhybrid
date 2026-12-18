@@ -1,7 +1,8 @@
 """The custodiet desktop window (docs/plans/TOOLS_AND_RUNNER_PLAN.md section 3).
 
-Run it with `python -m custodes_cert.gui [--root DIR]` (or `custodiet gui`). It needs a checkout: the
-steps come from steps.toml through custodes_cert.runner (docs/plans/RUNNER_API.md).
+Run it with `python -m custodes_cert.gui [--root DIR]` (or `custodiet gui`). It needs a checkout or a
+workspace (`custodiet workspace init DIR`, v0.1.8.2): the steps come from steps.toml through
+custodes_cert.runner (docs/plans/RUNNER_API.md).
 
 Threading rule: the runner runs in one worker thread. Its `on_event` callback only puts the event into a
 queue.Queue; the Tk thread drains that queue with `after()`. No widget is touched from any other thread.
@@ -58,7 +59,7 @@ MAX_JOBS = 12
 DEFAULT_EXPIRY_DAYS = 30
 POLL_MS = 50
 
-COLOURS = {"PASS": "#1a7f37", "FAIL": "#cf222e", "ERROR": "#cf222e", "SKIP": "#6e7781",
+COLORS = {"PASS": "#1a7f37", "FAIL": "#cf222e", "ERROR": "#cf222e", "SKIP": "#6e7781",
            "WAIVED": "#9a6700", "running": "#0969da", "queued": "#6e7781", "": "#000000"}
 
 BOTTOM_LINES = {0: "All selected steps passed.",
@@ -508,7 +509,7 @@ class App:
         if miss:
             check.state(["disabled"])
             names = ", ".join(t for t, _r, _c in miss)
-            ttk.Label(row, text=f"missing: {names}", foreground=COLOURS["SKIP"]).pack(side="left", padx=8)
+            ttk.Label(row, text=f"missing: {names}", foreground=COLORS["SKIP"]).pack(side="left", padx=8)
         r = StepRow(s, var, check, status, miss)
         self.rows[s.id] = r
         for w in (row, check, status):
@@ -602,7 +603,7 @@ class App:
 
     def cancel(self) -> None:
         self.cancel_flag.set()
-        self.status_var.set("Cancelling: running steps are being stopped...")
+        self.status_var.set("Canceling: running steps are being stopped...")
 
     def drain(self) -> None:
         """Tk thread: apply every queued item, then poll again."""
@@ -645,7 +646,7 @@ class App:
 
     def set_status(self, sid: str, label: str) -> None:
         key = label.split(" ", 1)[0]
-        self.rows[sid].status.configure(text=label, foreground=COLOURS.get(key, "#000000"))
+        self.rows[sid].status.configure(text=label, foreground=COLORS.get(key, "#000000"))
 
     def run_finished(self) -> None:
         self.run_button.state(["!disabled"])
@@ -667,7 +668,7 @@ class App:
         self.tree.column("status", width=80)
         self.tree.column("time", width=80)
         self.tree.column("summary", width=700)
-        for k, c in COLOURS.items():
+        for k, c in COLORS.items():
             if k:
                 self.tree.tag_configure(k, foreground=c)
         self.tree.pack(fill="x", padx=6)
@@ -744,13 +745,13 @@ class App:
         ttk.Label(row, text=f"{v.rule}  {v.item}\n{v.msg}", wraplength=290, justify="left").pack(
             side="left", anchor="w")
         if waived:
-            ttk.Label(row, text="WAIVED", foreground=COLOURS["WAIVED"]).pack(side="right")
+            ttk.Label(row, text="WAIVED", foreground=COLORS["WAIVED"]).pack(side="right")
         elif v.overridable:
             b = ttk.Button(row, text="Override...", command=lambda: self.open_override(v))
             b.pack(side="right")
             self.violation_buttons[(v.step, v.rule, v.item)] = b
         else:
-            ttk.Label(row, text="cannot be overridden", foreground=COLOURS["FAIL"]).pack(side="right")
+            ttk.Label(row, text="cannot be overridden", foreground=COLORS["FAIL"]).pack(side="right")
 
     def open_override(self, v: Violation) -> "OverrideDialog":
         if self.dialog is not None and self.dialog.top.winfo_exists():
@@ -785,13 +786,13 @@ class App:
                 ("event", "step", "rule", "item", "reason", "by", "expires", "run_id")))
         if problems:
             self.chain_var.set(f"Hash chain BROKEN ({len(rows)} lines): " + "; ".join(problems))
-            self.chain_label.configure(foreground=COLOURS["FAIL"])
+            self.chain_label.configure(foreground=COLORS["FAIL"])
         elif rows:
             self.chain_var.set(f"Hash chain intact: {len(rows)} line(s), {overrides.log_path(self.backend.root)}")
-            self.chain_label.configure(foreground=COLOURS["PASS"])
+            self.chain_label.configure(foreground=COLORS["PASS"])
         else:
             self.chain_var.set(f"No overrides logged yet ({overrides.log_path(self.backend.root)}).")
-            self.chain_label.configure(foreground=COLOURS[""])
+            self.chain_label.configure(foreground=COLORS[""])
 
 
 class OverrideDialog:
@@ -826,7 +827,7 @@ class OverrideDialog:
                             f"recorded as \"{overrides.NO_REASON}\".", wraplength=520).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
         self.error = tk.StringVar(top, value="")
-        ttk.Label(frm, textvariable=self.error, foreground=COLOURS["FAIL"], wraplength=520).grid(
+        ttk.Label(frm, textvariable=self.error, foreground=COLORS["FAIL"], wraplength=520).grid(
             row=8, column=0, columnspan=2, sticky="w")
         btns = ttk.Frame(frm)
         btns.grid(row=9, column=0, columnspan=2, sticky="e", pady=(8, 0))
