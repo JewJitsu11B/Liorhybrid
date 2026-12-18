@@ -81,7 +81,8 @@ out = "docs/SELFTEST.pdf"
 title = "The Custodiet Scientiam self-test"
 
 # No passage of a released edition is listed here, and no [[paper]] rebuilds one. Released editions (FM 3-21.LEAN
-# rev. 17, the novelty review v0.6, and the deprecated rev. 16 and v0.5; docs/manual/errata/released.toml) are
+# rev. 18 and rev. 17, the novelty review v0.6, and the deprecated rev. 16 and v0.5;
+# docs/manual/errata/released.toml) are
 # frozen: a wrong number in one is corrected through the errata SOP (docs/ERRATA_SOP.md, tools/errata.py), and
 # the living document is the next draft, which is listed here when it exists. doc_stats.py refuses (exit 2) any
 # [[entry]] file or [[paper]] src under a released edition's src or released_src. The entries and the [[paper]]
@@ -98,12 +99,12 @@ title = "The Custodiet Scientiam self-test"
 # released edition follows that edition (and its errata) and never edits it.
 # The current editions only; earlier editions stay in docs/manual (index: docs/manual/README.md).
 [[mirror]]
-src = "docs/manual/FM_3-21_LEAN_rev17.pdf"
-dst = "FM_3-21_LEAN_rev17.pdf"
+src = "docs/manual/FM_3-21_LEAN_rev18.pdf"
+dst = "FM_3-21_LEAN_rev18.pdf"
 
 [[mirror]]
-src = "docs/manual/FM_3-21_LEAN_rev17.md"
-dst = "FM_3-21_LEAN_rev17.md"
+src = "docs/manual/FM_3-21_LEAN_rev18.md"
+dst = "FM_3-21_LEAN_rev18.md"
 
 [[mirror]]
 src = "docs/manual/custodiet_novelty_review_v0.6.pdf"

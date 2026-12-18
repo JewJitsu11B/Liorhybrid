@@ -49,7 +49,8 @@ def test_real_config_loads() -> None:
 
 def test_registry_folders_cover_every_release() -> None:
     folders = dict(doc_stats.released_folders())
-    for f in ("docs/manual/src/fm_rev17", "docs/manual/src/novelty_v0.6", "docs/manual/src/fm_rev16",
+    for f in ("docs/manual/src/fm_rev18", "docs/manual/src/fm_rev17", "docs/manual/src/novelty_v0.6",
+              "docs/manual/src/fm_rev16",
               "docs/manual/src/novelty_v0.5", "docs/manual/deprecated/fm16/src"):
         assert f in folders, f
 
@@ -58,12 +59,15 @@ def test_errata_build_recipes_survive_in_tex2md_toml() -> None:
     """The errata SOP's build step (tools/tex2md.py --paper <id>) still finds the released editions' recipes."""
     papers = toml_loads((ROOT / "tools" / "tex2md.toml").read_text(encoding="utf-8"))["paper"]
     ids = {p["id"]: p["src"] for p in papers}
-    assert ids == {"fm17": "docs/manual/src/fm_rev17", "novelty06": "docs/manual/src/novelty_v0.6"}
+    assert ids == {"fm17": "docs/manual/src/fm_rev17", "novelty06": "docs/manual/src/novelty_v0.6",
+                   "fm18": "docs/manual/src/fm_rev18"}
     reg = {e["paper"] for e in toml_loads((ROOT / "docs/manual/errata/released.toml").read_text())["edition"]}
     assert set(ids) <= reg
 
 
 @pytest.mark.parametrize(("text", "target"), [
+    (ENTRY.format(f="docs/manual/src/fm_rev18/fm_rev18.tex"), "docs/manual/src/fm_rev18/fm_rev18.tex"),
+    (PAPER.format(s="docs/manual/src/fm_rev18"), "docs/manual/src/fm_rev18"),
     (ENTRY.format(f="docs/manual/src/fm_rev17/fm_rev17.tex"), "docs/manual/src/fm_rev17/fm_rev17.tex"),
     (ENTRY.format(f="docs/manual/src/novelty_v0.6/novelty_review.tex"),
      "docs/manual/src/novelty_v0.6/novelty_review.tex"),
@@ -83,9 +87,9 @@ def test_released_target_refused(tmp_path: Path, text: str, target: str) -> None
 
 @pytest.mark.parametrize("text", [
     ENTRY.format(f="README.md"),
-    ENTRY.format(f="docs/manual/src/fm_rev18/fm_rev18.tex"),
-    ENTRY.format(f="docs/manual/src/fm_rev17_draft/fm.tex"),
-    PAPER.format(s="docs/manual/src/fm_rev18"),
+    ENTRY.format(f="docs/manual/src/fm_rev19/fm_rev19.tex"),
+    ENTRY.format(f="docs/manual/src/fm_rev18_draft/fm.tex"),
+    PAPER.format(s="docs/manual/src/fm_rev19"),
 ])
 def test_draft_targets_accepted(tmp_path: Path, text: str) -> None:
     assert doc_stats.released_targets(doc_stats.load_config(_cfg(tmp_path, text))) == []
