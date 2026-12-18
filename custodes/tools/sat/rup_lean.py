@@ -126,55 +126,93 @@ def plant(kind: str, cnf: list[Clause], proof: list[Step]) -> tuple[list[Clause]
     return cnf, proof
 
 
-def lst(xs: list[int]) -> str:
-    return "[" + ", ".join(map(str, xs)) + "]"
+LONG = 128
+
+
+class Emitter:
+    """Writes `def`s so that no single definition holds more than `LONG` elements. A long list becomes
+    sub-definitions joined by `List.flatten`, in a tree when there are many. Measured reasons: one list
+    literal of about 1,700 elements, or one definition of a few thousand elements even when split
+    inside, exceeds the default `maxRecDepth`; and `f0 ++ f1 ++ ...` nests to the left, so the kernel
+    re-walks every earlier part for each later one (8.7 GB on 545 parts)."""
+
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+        self.n = 0
+
+    def fresh(self, base: str) -> str:
+        self.n += 1
+        return f"{base}_{self.n}"
+
+    def emit(self, name: str, typ: str, items: list[str], size: int = LONG) -> None:
+        if len(items) <= size:
+            self.lines.append(f"def {name} : {typ} := [" + ", ".join(items) + "]")
+            return
+        subs = []
+        for j in range(0, len(items), size):
+            subs.append(self.fresh(name))
+            self.lines.append(f"def {subs[-1]} : {typ} := [" + ", ".join(items[j:j + size]) + "]")
+        self.join(name, typ, subs)
+
+    def join(self, name: str, typ: str, subs: list[str]) -> None:
+        while len(subs) > LONG:
+            groups = []
+            for j in range(0, len(subs), LONG):
+                groups.append(self.fresh(name + "_g"))
+                self.lines.append(f"def {groups[-1]} : {typ} := List.flatten [" + ", ".join(subs[j:j + LONG]) + "]")
+            subs = groups
+        self.lines.append(f"def {name} : {typ} := List.flatten [" + ", ".join(subs) + "]")
+
+    def value(self, base: str, typ: str, xs: list[int]) -> str:
+        """A short list inline; a long one as its own definitions, referenced by name."""
+        if len(xs) <= LONG:
+            return "[" + ", ".join(map(str, xs)) + "]"
+        name = self.fresh(base)
+        self.emit(name, typ, [str(x) for x in xs])
+        return name
 
 
 def render(cnf: list[Clause], proof: list[Step], mod: str, chunk_steps: int | None, use_int: bool,
-           heartbeats: int | None, expect_false: bool) -> str:
+           heartbeats: int | None, expect_false: bool, part_size: int = 32) -> str:
     ns = f"W1s3.{mod}"
-    lines = ["import Custodes.Social.Rup", ""]
+    head = ["import Custodes.Social.Rup", ""]
     if heartbeats is not None:
-        lines.append(f"set_option maxHeartbeats {heartbeats}")
-    lines += ["", f"namespace {ns}", "open Custodes.Social.Rup", ""]
-    names = []
-    for i in range(0, len(cnf), 32):
-        names.append(f"f{i // 32}")
-        part = cnf[i:i + 32]
-        if use_int:
-            lines.append(f"def {names[-1]} : List (List Int) := [" + ", ".join(lst(c) for c in part) + "]")
-        else:
-            lines.append(f"def {names[-1]} : List Clause := ["
-                         + ", ".join(lst([code(x) for x in c]) for c in part) + "]")
-    if not names:
-        names.append("f0")
-        lines.append(f"def f0 : List {'(List Int)' if use_int else 'Clause'} := []")
-    # `List.flatten` of the parts, not `f0 ++ f1 ++ ...`: `++` nests to the left, and the kernel then
-    # re-walks every earlier part for each later one (measured: 8.7 GB on 545 parts).
-    joined = "List.flatten " + lst_names(names)
+        head.append(f"set_option maxHeartbeats {heartbeats}")
+    head += ["", f"namespace {ns}", "open Custodes.Social.Rup", ""]
+    e = Emitter()
+    ctyp = "List Int" if use_int else "Clause"
+    items = [e.value("w", ctyp, c if use_int else [code(x) for x in c]) for c in cnf]
+    e.emit("cnfZ" if use_int else "cnf", f"List ({ctyp})", items, part_size)
     if use_int:
-        lines.append(f"def cnfZ : List (List Int) := {joined}")
-        lines.append("def cnf : List Clause := ofDimacs cnfZ")
-    else:
-        lines.append(f"def cnf : List Clause := {joined}")
+        e.lines.append("def cnf : List Clause := ofDimacs cnfZ")
     sn = []
     for n, (a, c, h) in enumerate(proof):
         sn.append(f"s{n}")
-        lines.append(f"def s{n} : Step := ({a}, {lst([code(x) for x in c])}, {lst(h)})")
-    lines.append("")
+        cl = e.value(f"sc{n}", "Clause", [code(x) for x in c])
+        hs = e.value(f"sh{n}", "List Nat", h)
+        e.lines.append(f"def s{n} : Step := ({a}, {cl}, {hs})")
+    e.lines.append("")
+    lines = head + e.lines
     if expect_false:
-        lines.append("theorem refused : check cnf [" + ", ".join(sn) + "] = false := by decide +kernel")
+        e.lines = []
+        e.emit("proof", "List Step", sn)
+        lines += e.lines
+        lines.append("theorem refused : check cnf proof = false := by decide +kernel")
         lines += ["", f"end {ns}", "", f"#print axioms {ns}.refused", ""]
         return "\n".join(lines)
     size = chunk_steps or max(1, len(sn))
     chunks = [sn[i:i + size] for i in range(0, len(sn), size)]
     if len(chunks) == 1:
-        lines.append("def proof : List Step := " + lst_names(sn))
+        e.lines = []
+        e.emit("proof", "List Step", sn)
+        lines += e.lines
         lines.append("theorem cnf_unsat : Unsat cnf := check_sound cnf proof (by decide +kernel)")
     else:
         db = "initDB cnf"
         for n, ch in enumerate(chunks):
-            lines.append(f"def p{n} : List Step := " + lst_names(ch))
+            e.lines = []
+            e.emit(f"p{n}", "List Step", ch)
+            lines += e.lines
             lines.append(f"theorem c{n} : stepsOk ({db}) p{n} = true := by decide +kernel")
             db = f"addAll ({db}) p{n}"
         # c0 ... c_{m-1} compose right-nested: p0 ++ (p1 ++ (... ++ p_{m-1}))
@@ -193,10 +231,6 @@ def render(cnf: list[Clause], proof: list[Step], mod: str, chunk_steps: int | No
     return "\n".join(lines)
 
 
-def lst_names(xs: list[str]) -> str:
-    return "[" + ", ".join(xs) + "]"
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cnf", type=Path)
@@ -207,6 +241,7 @@ def main() -> None:
     ap.add_argument("--chunk-steps", type=int)
     ap.add_argument("--int", action="store_true")
     ap.add_argument("--heartbeats", type=int)
+    ap.add_argument("--part-size", type=int, default=32, help="input clauses per `def` (default 32)")
     ap.add_argument("--fault", choices=["hint", "clause", "input", "empty", "asis"])
     a = ap.parse_args()
     if a.complete is not None:
@@ -218,7 +253,7 @@ def main() -> None:
         raise SystemExit("rup_lean: give --complete K, or --cnf and --lrat")
     if a.fault:
         cnf, proof = plant(a.fault, cnf, proof)
-    text = render(cnf, proof, a.module, a.chunk_steps, a.int, a.heartbeats, a.fault is not None)
+    text = render(cnf, proof, a.module, a.chunk_steps, a.int, a.heartbeats, a.fault is not None, a.part_size)
     a.out.mkdir(parents=True, exist_ok=True)
     out = a.out / f"{a.module}.lean"
     out.write_text(text)
