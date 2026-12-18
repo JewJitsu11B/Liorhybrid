@@ -1,0 +1,21 @@
+# Errata manifest for FM 3-21.LEAN rev. 18 (paper fm18). Applied by tools/errata.py; see docs/ERRATA_SOP.md.
+# Literal strings: LaTeX exactly as in the source. `original` must occur exactly once in the released source.
+paper = "fm18"
+main = "fm_rev18.tex"
+date = "18 December 2026"
+found_by = "found by the project's own scope rule \\code{arrow-base-scope} (FAMSCOPE, gate G8) on the v0.1.8.2 branch"
+box_before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
+note = '''The same correction is carried in the rev.~19 draft.'''
+appendix_intro = '''Errors found after the release of rev.~18, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the running header.'''
+
+[[layout]]
+original = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 18}}'''
+corrected = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 18} \quad \textcolor{red}{ERRATA}}'''
+
+[[erratum]]
+id = "E1"
+where = '''The plan through v0.2, family F3b (social-choice impossibility by SAT), last sentence'''
+original = '''Each certificate states exactly the finite instance it encodes; the step from the base case to the general theorem is a cited result, and both the paper and the certificate say so.'''
+corrected = '''Each certificate states exactly the finite instance it encodes: \code{B.arrow\_base} certifies the base case of Arrow's theorem, not the theorem itself. The reduction from the base case to the general theorem (Arrow 1951) is cited from Tang and Lin (2009) and is not machine-checked: no certificate checks it, and both the paper and the certificate's scope text say so.'''
+correction = '''The scope is stated outright: \code{B.arrow\_base} certifies the base case of Arrow's theorem only; the reduction to the general theorem is cited (Tang and Lin 2009) and named as not machine-checked.'''
+reason = '''the passage called the step to the general theorem a cited result without citing it or saying that no certificate checks it, so the certified base case could be read as Arrow's theorem (the scope rule \code{arrow-base-scope} of gate G8).'''
