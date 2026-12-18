@@ -84,7 +84,7 @@ command -v elan >/dev/null || { echo "needs elan: https://github.com/leanprover/
 for t in leanexport leanchecker nanoda_bin; do (cd lean && printf '%s: %s\n' "$t" "$(elan which "$t")"); done
 # G3 replays only with pinned binaries (gates/replay/binaries.toml); after a toolchain bump, review and add these:
 echo "[\"$(cat lean/lean-toolchain)\"]"
-for t in lean leanchecker nanoda_bin; do (cd lean && printf '%s = "%s"\n' "$t" "$(sha256sum "$(elan which "$t")" | cut -d' ' -f1)"); done
+for t in lean leanchecker nanoda_bin leanexport; do (cd lean && printf '%s = "%s"\n' "$t" "$(sha256sum "$(elan which "$t")" | cut -d' ' -f1)"); done
 
 step "Physlib cross-check project (first build is long)"
 if [ "${CUSTODES_SKIP_PHYSCHECK:-0}" = 1 ]; then

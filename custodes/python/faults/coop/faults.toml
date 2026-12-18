@@ -17,7 +17,7 @@ file = "coop_negative_weight.json"
 spec_id = "Q.coop_core_empty"
 refused_by = ["kernel", "recheck"]
 reason_recheck = "lambda weights >= 0"
-why = "a weight of -1 on {0}; coverage is 1 for every player and the gap is 2 > 1, so only the sign is wrong (the Rust schema arm also refuses it once integrated)"
+why = "a weight of -1 on {0}; coverage is 1 for every player and the gap is 2 > 1, so only the sign is wrong (the Rust arm is shape-only and accepts it: a weight's sign is a value, left to the kernel)"
 
 [[fault]]
 id = "coop_tie_no_gap"

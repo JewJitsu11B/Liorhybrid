@@ -58,6 +58,10 @@ PROBE_TIMEOUT_S = 120
 BUILD_TIMEOUT_S = 3600
 POLICY_EXE = Path("lean") / ".lake" / "build" / "bin" / "custodes-policy"   # built with the Lean library
 POLICY_TIMEOUT_S = 120
+# A3 (v0.1.8.1 step 8): a step past its timeout_s is ERROR with this named reason, stopped with every process it
+# started: its process group, its descendants, and any process carrying its token (one that left the group).
+TIMEOUT_REASON = "timeout after"
+STEP_TOKEN_VAR = "CUSTODIET_STEP_TOKEN"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg")
@@ -507,17 +511,56 @@ def tool_status(reg: Registry, root: Path) -> dict[str, ToolStatus]:
     return _tool_status(reg, root, list(reg.tools))
 
 
-def _kill(p: subprocess.Popen[str]) -> None:
-    if sys.platform != "win32":
+def _step_processes(pid: int, token: str) -> list[int]:
+    """The live processes a step started (Linux /proc): the descendants of its leader by parent pid, and every
+    process whose environment carries the step's token (one that left the process group or was orphaned)."""
+    proc = Path("/proc")
+    if not token or not proc.is_dir():
+        return []
+    parent: dict[int, int] = {}
+    found: set[int] = set()
+    needle = f"{STEP_TOKEN_VAR}={token}".encode()
+    for d in proc.iterdir():
+        if not d.name.isdigit():
+            continue
         try:
-            os.killpg(p.pid, signal.SIGKILL)
-            return
-        except (ProcessLookupError, PermissionError):
+            state, ppid = (d / "stat").read_text().rsplit(")", 1)[1].split()[:2]
+            if state == "Z":   # already dead, waiting to be reaped
+                continue
+            parent[int(d.name)] = int(ppid)
+            if needle in (d / "environ").read_bytes().split(b"\0"):
+                found.add(int(d.name))
+        except (OSError, ValueError, IndexError):
+            continue
+    tree = {pid}
+    while True:
+        new = {c for c, pp in parent.items() if pp in tree} - tree
+        if not new:
+            break
+        tree |= new
+    return sorted((tree | found) - {pid, os.getpid()})
+
+
+def _kill(p: subprocess.Popen[str], token: str = "") -> None:
+    for _ in range(3):   # a process may fork while the first sweep kills: sweep until none is left
+        others = _step_processes(p.pid, token)
+        if sys.platform != "win32":
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        for pid in others:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        try:
+            p.kill()
+        except OSError:
             pass
-    try:
-        p.kill()
-    except OSError:
-        pass
+        if not others:
+            break
+        time.sleep(0.1)
 
 
 # ---------------------------------------------------------------------------------------------- run
@@ -561,8 +604,11 @@ class _Ctx:
     def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
+        token = uuid.uuid4().hex
+        env = _env(self.root, self.cfg.release)
+        env[STEP_TOKEN_VAR] = token
         try:
-            p = subprocess.Popen(argv, cwd=self.root, env=_env(self.root, self.cfg.release), stdout=subprocess.PIPE,
+            p = subprocess.Popen(argv, cwd=self.root, env=env, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace",
                                  bufsize=1, start_new_session=sys.platform != "win32")
         except OSError as e:
@@ -594,9 +640,9 @@ class _Ctx:
             if self.cancel.is_set():
                 problem = "cancelled while running"
             elif time.monotonic() > deadline:
-                problem = f"timed out after {limit} s"
+                problem = f"{TIMEOUT_REASON} {limit} s"
             if problem is not None:
-                _kill(p)
+                _kill(p, token)
                 try:
                     p.wait(timeout=30)
                 except subprocess.TimeoutExpired:
@@ -807,7 +853,7 @@ def _run_g8_step(ctx: _Ctx, step: Step) -> StepOutcome:
     code: int | None = 0
     with open(ctx.report_dir / "logs" / f"{step.id}.log", "w", encoding="utf-8") as log:
         for c in certs:
-            ex = ctx.exec(step.id, _g8_argv(ctx, c), log, "g8")
+            ex = ctx.exec(step.id, _g8_argv(ctx, c), log, "g8", step.timeout_s)
             waivers += _waivers_of(ex.lines)
             if ex.problem is not None or ex.exit_code != 0:
                 bad.append(c.name)

@@ -1,0 +1,5 @@
+fail
+FAIL  TIMEOUT: step hang: timeout after 2 s
+no process left behind (4 checked)
+step after ran: PASS
+run ended within 20 s

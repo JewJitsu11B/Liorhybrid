@@ -1,0 +1,9 @@
+# provenance for copeland_tie.json (not part of the hashed certificate)
+spec_id = "Q.vote_copeland"
+source = "A. H. Copeland, A reasonable social welfare function, University of Michigan seminar notes, 1951 (cited through a secondary source, e.g. D. G. Saari, Basic Geometry of Voting, Springer, 1995)"
+citation_status = "inherited"
+assumptions = "ballots A > B > C and B > A > C"
+claim = "the Copeland winner set is {A, B}: they tie each other and both beat C (scores 1, 1, -2)"
+scope = "this profile only; nothing about other profiles or about the rule in general; the winner set without any tie-break"
+expected = "ACCEPT"
+expected_value = "[0, 1]"

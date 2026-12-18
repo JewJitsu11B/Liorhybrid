@@ -1,0 +1,8 @@
+# provenance for specker_no_joint.json (not part of the hashed certificate)
+spec_id = "Q.marg_no_joint"
+source = "constructed; no joint for a cyclic cover after N. N. Vorob'ev, Consistent families of measures and their extensions, Theory Probab. Appl. 7 (1962) 147-163, and E. Specker (1960)"
+citation_status = "unvalidated"
+assumptions = "pairwise tables on the cyclic cover XY, YZ, XZ: X = Y, Y = Z, X != Z with certainty"
+claim = "no joint distribution of X, Y, Z has these pairwise tables"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only"
+expected = "ACCEPT"

@@ -54,3 +54,8 @@ import Custodes.Social.Rup
 import Custodes.Social.Voting
 import Custodes.Social.VotingExamples
 import Custodes.Inference.Moderation
+import Custodes.Optimization.IIS
+import Custodes.Inference.MarginalBounds
+import Custodes.Social.Arrow
+import Custodes.Social.ArrowBase
+import Custodes.Social.ArrowDimacs

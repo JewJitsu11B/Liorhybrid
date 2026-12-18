@@ -1,0 +1,215 @@
+# Planted faults for the collective-decision certificates (python/gen_voting_corpus.py writes this
+# file). refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that
+# layer's message (schema: the SchemaError text, also refused by the Rust arm; recheck: a FAIL line of
+# python/check_voting.py; z3: REFUTED or REFUSED from tools/independent/z3_certs.py; the kernel
+# verdict is REJECT). tools/voting_faults.py runs every layer.
+
+[[fault]]
+id = "vote_self_defeater"
+file = "vote_self_defeater.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "defeater of 0 differs from it"
+why = "Condorcet's paradox with A named as its own defeater; the claim is true, the witness is not"
+
+[[fault]]
+id = "vote_losing_defeater"
+file = "vote_losing_defeater.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "defeater 1 beats or ties 0"
+why = "B named as defeater of A, but A beats B 2 to 1 (margin > 0 for A)"
+
+[[fault]]
+id = "vote_defeater_missing"
+file = "vote_defeater_missing.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every alternative has a defeater (missing: [2])"
+why = "C has no defeater entry; defeatersOfList sends it to itself, which the kernel refuses"
+
+[[fault]]
+id = "vote_cycle_only"
+file = "vote_cycle_only.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "no Condorcet winner exists"
+reason_z3 = "REFUTED"
+why = "the plan's fixture condorcet_paradox_cycle_only: a 3-cycle among A, B, C while D, ranked first by every voter, beats all; a cycle is not a witness and the claim is false"
+
+[[fault]]
+id = "vote_condorcet_wrong_x"
+file = "vote_condorcet_wrong_x.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x is the Condorcet winner"
+reason_z3 = "REFUTED"
+why = "B claimed as Condorcet winner where A is"
+
+[[fault]]
+id = "vote_counts_swapped"
+file = "vote_counts_swapped.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x is the Condorcet winner"
+reason_z3 = "REFUTED"
+why = "borda_vs_condorcet with the two ballots' counts swapped: B now beats A 3 to 2"
+
+[[fault]]
+id = "vote_condorcet_tie_claimed"
+file = "vote_condorcet_tie_claimed.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "x is the Condorcet winner"
+reason_z3 = "REFUTED"
+why = "A claimed as Condorcet winner where every margin is 0: a tie is not a strict majority"
+
+[[fault]]
+id = "vote_ballot_repeat"
+file = "vote_ballot_repeat.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "every ballot ranks all n alternatives once"
+reason_z3 = "REFUSED"
+why = "a ballot lists B twice and omits C: not a ranking. Read naively A still beats B and C, so only the validity check (validB) refuses it"
+
+[[fault]]
+id = "vote_ballot_short"
+file = "vote_ballot_short.json"
+spec_id = "Q.vote_plurality"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "every ballot ranks all n alternatives once"
+reason_z3 = "REFUSED"
+why = "a ballot of length 2 for three alternatives"
+
+[[fault]]
+id = "vote_alt_out_of_range"
+file = "vote_alt_out_of_range.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["schema", "recheck"]
+reason_recheck = "ballot entries are alternatives in [0, n)"
+reason_schema = "ballots[0] entry must be an integer in [0, 2]"
+why = "alternative 3 for n = 3: as a Fin 3 literal it would be read as 0, so the decoder must refuse it"
+
+[[fault]]
+id = "vote_count_negative"
+file = "vote_count_negative.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["schema", "recheck"]
+reason_recheck = "counts are nonnegative integers"
+reason_schema = "counts[0] must be an integer in [0, 100]"
+why = "a count of -1: no Nat represents it"
+
+[[fault]]
+id = "vote_n_too_large"
+file = "vote_n_too_large.json"
+spec_id = "Q.vote_condorcet_winner"
+refused_by = ["schema", "recheck"]
+reason_recheck = "n is an integer in [1, 6]"
+reason_schema = "n must be an integer in [1, 6]"
+why = "seven alternatives: above the limit of six (7! = 5040 ballots for the exhaustive claim)"
+
+[[fault]]
+id = "vote_defeater_key_repeated"
+file = "vote_defeater_key_repeated.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["schema", "recheck"]
+reason_recheck = "defeater entries are distinct alternatives"
+reason_schema = "defeaters: an alternative has two entries"
+why = "A listed twice (and C not at all); lookup reads the first entry, so the second would be silently shadowed: the decoder refuses the repeat itself"
+
+[[fault]]
+id = "vote_plurality_one_of_tie"
+file = "vote_plurality_one_of_tie.json"
+spec_id = "Q.vote_plurality"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "the claimed winners equal the exact plurality winner set"
+reason_z3 = "REFUTED"
+why = "A and C tie at one first place each; the set {A} is off by one"
+
+[[fault]]
+id = "vote_copeland_all"
+file = "vote_copeland_all.json"
+spec_id = "Q.vote_copeland"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "the claimed winners equal the exact copeland winner set"
+reason_z3 = "REFUTED"
+why = "C (Copeland score -2) added to the winner set {A, B}"
+
+[[fault]]
+id = "vote_borda_condorcet_claimed"
+file = "vote_borda_condorcet_claimed.json"
+spec_id = "Q.vote_borda"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "the claimed winners equal the exact borda winner set"
+reason_z3 = "REFUTED"
+why = "the Condorcet winner A claimed as Borda winner (B has 7 points, A 6)"
+
+[[fault]]
+id = "vote_borda_scores_wrong"
+file = "vote_borda_scores_wrong.json"
+spec_id = "Q.vote_borda"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the scores field equals the recomputed Borda scores"
+why = "the winner set is right, the convenience scores field swaps A and B: witness-only, Z3 never reads it"
+
+[[fault]]
+id = "vote_misreport_no_change"
+file = "vote_misreport_no_change.json"
+spec_id = "Q.vote_manipulable"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the misreport gains"
+why = "C > A > B still elects B; the claim (voter 0 can gain) is true, the witness is not"
+
+[[fault]]
+id = "vote_misreport_other_voter"
+file = "vote_misreport_other_voter.json"
+spec_id = "Q.vote_manipulable"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "the voter gains by some misreport"
+reason_z3 = "REFUTED"
+why = "the burying misreport claimed for voter 1, whose favourite B already wins: the claim is false"
+
+[[fault]]
+id = "vote_misreport_not_ranking"
+file = "vote_misreport_not_ranking.json"
+spec_id = "Q.vote_manipulable"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the misreport is a ranking of all n alternatives"
+why = "a misreport with A twice; the claim is true, the witness is not a ballot"
+
+[[fault]]
+id = "vote_tiebreak_not_ranking"
+file = "vote_tiebreak_not_ranking.json"
+spec_id = "Q.vote_manipulable"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "the tie-break order is a ranking of all n alternatives"
+reason_z3 = "REFUSED"
+why = "tie-break order A, A, B: not a ranking, so the rule is not resolute as stated"
+
+[[fault]]
+id = "vote_voter_out_of_range"
+file = "vote_voter_out_of_range.json"
+spec_id = "Q.vote_manipulable"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "the voter is an index of the profile"
+reason_z3 = "REFUTED"
+why = "voter 3 of a three-voter profile: the claim requires the voter to exist"
+
+[[fault]]
+id = "vote_not_manipulable_false"
+file = "vote_not_manipulable_false.json"
+spec_id = "Q.vote_not_manipulable"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "no misreport gains"
+reason_z3 = "REFUTED"
+why = "voter 0 of borda_manipulation claimed not manipulable; burying B gains"
+
+[[fault]]
+id = "vote_dictator_key_missing"
+file = "vote_dictator_key_missing.json"
+spec_id = "Q.vote_not_manipulable"
+refused_by = ["schema", "recheck"]
+reason_recheck = "a dictator index is given exactly for the dictator rule"
+reason_schema = "the key dictator must be present exactly when rule is dictator"
+why = "rule dictator without the dictator's index"

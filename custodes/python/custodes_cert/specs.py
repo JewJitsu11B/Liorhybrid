@@ -1368,3 +1368,14 @@ coop_specs.register(SPECS, PRODUCERS)
 # ---------- F4 moderation (lean/Custodes/Inference/Moderation.lean) ----------
 # specs_moderation adds Q.mod_conditional and Q.mod_contrast to SPECS and PRODUCERS on import.
 from . import specs_moderation as specs_moderation  # noqa: E402  (re-exported: imported for its effect)
+# ---------- F3 collective decision (lean/Custodes/Social/Voting.lean; v0.1.8.1 step 9) ----------
+# specs_voting adds the seven Q.vote_* specs to SPECS and PRODUCERS on import.
+from . import specs_voting as specs_voting  # noqa: E402  (re-exported: imported for its effect)
+# ---------- Minimal infeasibility on F1 (v0.1.8.1 step 10): IIS (lean/Custodes/Optimization/IIS.lean) ----------
+# The spec class lives in iis_specs.py; registered here, after SPECS and PRODUCERS exist.
+from . import iis_specs  # noqa: E402
+
+iis_specs.register(SPECS, PRODUCERS)
+# ---------- Marginal problems (lean/Custodes/Inference/MarginalBounds.lean, v0.1.8.1 step 11) ----------
+# specs_marginal adds the five Q.marg_* specs to SPECS and PRODUCERS on import.
+from . import specs_marginal as specs_marginal  # noqa: E402  (re-exported: imported for its effect)

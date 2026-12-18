@@ -1,0 +1,9 @@
+# provenance for three_margins_upper.json (not part of the hashed certificate)
+spec_id = "Q.marg_upper"
+source = "constructed; bounds on events as linear programs after T. Hailperin, Best possible inequalities for the probability of a logical function of events, Amer. Math. Monthly 72(4) (1965) 343-359"
+citation_status = "unvalidated"
+assumptions = "three binary events with margins 3/5, 2/5, 7/10; target P(A and B and C)"
+claim = "P(A and B and C) is at most 2/5, attained"
+scope = "states what the given tables allow, nothing about whether they are right; not a causal claim and not a copula; sharp relative to the stated tables only; discrete variables only"
+expected = "ACCEPT"
+expected_value = "2/5"

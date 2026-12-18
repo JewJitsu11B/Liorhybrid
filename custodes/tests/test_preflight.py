@@ -324,6 +324,41 @@ def g0(top: Path) -> subprocess.CompletedProcess[str]:
                           env=env, check=False)
 
 
+def test_leanexport_without_a_pin_is_refused(tmp_path: Path) -> None:
+    """leanexport is pinned like the kernels (v0.1.8.1 step 8): a pin file without it refuses as not pinned."""
+    if shutil.which("lake", path=pf.run_env()["PATH"]) is None:
+        pytest.skip("needs the Lean toolchain")
+    pins = REPO / "gates" / "replay" / "binaries.toml"
+    text = pins.read_text(encoding="utf-8")
+    assert "\nleanexport = " in text
+    planted = tmp_path / "binaries.toml"
+    planted.write_text("\n".join(x for x in text.splitlines() if not x.startswith("leanexport = ")) + "\n",
+                       encoding="utf-8")
+    c = pf.Check("binaries")
+    pf.check_binaries(c, REPO / "lean", planted, pf.run_env())
+    assert [f for f in c.findings if f.startswith(pf.R_UNPINNED)] and "leanexport" in " ".join(c.findings), c.findings
+
+
+def test_sabotage_unpinning_leanexport_is_caught_by_g0(tmp_path: Path) -> None:
+    """Drop leanexport from PINNED again (the state before step 8): the planted hash case must be caught."""
+    if shutil.which("lake", path=pf.run_env()["PATH"]) is None:
+        pytest.skip("needs the Lean toolchain")
+    case = "fail_binary_hash_leanexport"
+    control = g0(sabotaged_tree(tmp_path / "control", None, case))
+    assert control.returncode == 0, control.stdout[-800:]
+    top = sabotaged_tree(tmp_path / "sabotaged", None, case)
+    p = top / "python" / "custodes_cert" / "preflight.py"
+    src = p.read_text(encoding="utf-8")
+    old = 'PINNED = ("lean", "leanchecker", "nanoda_bin", "leanexport")'
+    assert src.count(old) == 1
+    p.write_text(src.replace(old, 'PINNED = ("lean", "leanchecker", "nanoda_bin")'), encoding="utf-8")
+    try:
+        r = g0(top)
+        assert r.returncode == 1 and f"PREFLIGHT fixture {case}:" in r.stdout, r.stdout[-800:]
+    finally:
+        shutil.rmtree(top)
+
+
 @pytest.mark.parametrize("const", sorted(SABOTAGE))
 def test_sabotage_of_each_check_is_caught_by_g0(const: str, tmp_path: Path) -> None:
     if const.startswith("G_") or const in ("R_TOOLCHAIN", "R_UNPINNED", "R_HASH", "R_SHADOW"):

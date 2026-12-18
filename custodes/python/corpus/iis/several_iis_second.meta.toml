@@ -1,0 +1,10 @@
+# provenance for several_iis_second.json (not part of the hashed certificate)
+spec_id = "Q.lp_iis"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "x >= 0 is a fixed background, never removed"
+claim = "x0 >= 2 and x0 <= 0 (rows 0, 2) are an IIS of a system with two IISs"
+scope = "this set of rows is infeasible with x >= 0 and every row of it is needed; the certificate does not state that it is the only IIS of the system, nor the smallest; the other IIS, rows 0 and 1, has its own certificate (several_iis_first)"
+expected = "ACCEPT"
+expected_value = "[0, 2]"
+all_iis = "[[0, 1], [0, 2]]"

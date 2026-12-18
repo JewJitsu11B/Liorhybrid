@@ -167,7 +167,7 @@ def faults() -> list[Fault]:
          {"n": 3, "v": enc(MAJ3), "lambda": [[1, "-1"], [3, "1"], [5, "1"]]},
          ["kernel", "recheck"], {"recheck": "lambda weights >= 0"},
          "a weight of -1 on {0}; coverage is 1 for every player and the gap is 2 > 1, so only the sign is wrong "
-         "(the Rust schema arm also refuses it once integrated)"),
+         "(the Rust arm is shape-only and accepts it: a weight's sign is a value, left to the kernel)"),
         ("coop_tie_no_gap", "Q.coop_core_empty",
          {"n": 3, "v": enc(GLOVE), "lambda": [[3, "1"], [4, "1"]]},
          ["kernel", "recheck"], {"recheck": "strict gap"},

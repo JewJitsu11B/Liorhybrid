@@ -190,7 +190,7 @@ def test_step_timeout_overrides_the_run_default(tmp_path: Path) -> None:
     rep = runner.run(runner.load_registry(root), runner.RunConfig(jobs=2, timeout_s=1, report_dir=root / "rep"), root)
     st = {o.step: o for o in rep.outcomes}
     assert st["long"].status == "PASS", st["long"]
-    assert st["short"].status == "ERROR" and "timed out after 1 s" in st["short"].summary, st["short"]
+    assert st["short"].status == "ERROR" and "timeout after 1 s" in st["short"].summary, st["short"]
 
 
 def test_step_timeout_must_be_positive(tmp_path: Path) -> None:
@@ -210,7 +210,7 @@ def test_timeout_and_cancel_are_errors(tmp_path: Path) -> None:
     root = checkout(tmp_path, step("slow", "import time; time.sleep(60)"))
     reg = runner.load_registry(root)
     rep = runner.run(reg, runner.RunConfig(timeout_s=1, report_dir=root / "rep"), root)
-    assert rep.exit_code == 1 and rep.outcomes[0].status == "ERROR" and "timed out" in rep.outcomes[0].summary
+    assert rep.exit_code == 1 and rep.outcomes[0].status == "ERROR" and "timeout after" in rep.outcomes[0].summary
     cancel = threading.Event()
 
     def on_event(ev: runner.Event) -> None:

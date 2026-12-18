@@ -19,7 +19,11 @@
 #   strict      optional bool: honours the strict-types toggle (mypy, Pyright)
 #   run_first   optional bool: executed before every other selected step whatever the list order
 #   exclusive   optional bool: runs alone, after every other step (g8 still last)
-#   timeout_s   optional int: this step's own time limit in seconds (default: the run's timeout_s)
+#   timeout_s   int, declared by every step: its own time limit in seconds (A3, v0.1.8.1 step 8). Derived
+#               from the timing ledger: the series' recorded maximum times 2, rounded up to a whole minute,
+#               never below 300 s (the floor); a step with no series uses est_s. The preflight refuses
+#               a step without one; past it the step is stopped with every process it started, ERROR
+#               `timeout after N s`, and the run goes on. The registry still parses without it (fixtures).
 #   builds      optional list of build outputs the step reads: "lean" (the Lean library, `lake build`) and
 #               "cli" (rust/target/release/custodiet). The runner builds them once before any step runs, so no
 #               step reads a build output while another rewrites it; a failed build runs no step.
@@ -50,7 +54,7 @@ description = "Checks in seconds what would otherwise fail an hour into the run:
 command = ["{python}", "-m", "custodes_cert.preflight", "--root", "{root}", "--signs", "--g3"]
 needs = ["python"]
 est_s = 10
-timeout_s = 300
+timeout_s = 300   # A3: no ledger series, est_s 10 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 run_first = true
 
@@ -62,6 +66,7 @@ description = "Runs every gate on planted faults and requires each to be caught 
 command = ["{python}", "gates/g0_meta.py", "--gates", "gates/gates.toml"]
 needs = ["python", "lean"]
 est_s = 40
+timeout_s = 300   # A3: ledger max 147.857 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g0"
 interpreter = "venv"
 run_first = true
@@ -74,6 +79,7 @@ description = "No sorry, admit, native_decide or other escape hatches in the Lea
 command = ["{python}", "gates/g1_tokens.py", "--target", "{target}"]
 needs = ["python"]
 est_s = 5
+timeout_s = 300   # A3: ledger max 2.403 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g1"
 interpreter = "venv"
 
@@ -85,6 +91,7 @@ description = "Every declaration uses only the three standard axioms; nothing pa
 command = ["{python}", "gates/g2_axioms.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 120
+timeout_s = 300   # A3: ledger max 15.579 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g2"
 interpreter = "venv"
 builds = ["lean"]
@@ -97,7 +104,7 @@ description = "Exports the proofs and replays them in independent kernels (nanod
 command = ["{python}", "gates/g3_replay.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 2600
-timeout_s = 10800   # a cold release G3 beside the other steps took over 3600 s (17 Dec: unit 8 of 11 at the cutoff)
+timeout_s = 10800   # derived 7260 (2 x 3600.233, a run cut at the old 3600 s limit, so censored); kept: a cold release G3 took over 3600 s (17 Dec: unit 8 of 11 at the cutoff)
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
 builds = ["lean"]
@@ -112,6 +119,7 @@ description = "Each \\lean{...} tag in the papers resolves to a registered, fing
 command = ["{python}", "gates/g4_registry.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 60
+timeout_s = 360   # A3: ledger max 167.786 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g4"
 interpreter = "venv"
 builds = ["lean"]
@@ -124,6 +132,7 @@ description = "Every certificate validates, and corrupted copies are refused."
 command = ["{python}", "gates/g5_certs.py", "--target", "{target}"]
 needs = ["python"]
 est_s = 60
+timeout_s = 300   # A3: ledger max 56.624 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g5"
 interpreter = "venv"
 builds = ["lean"]
@@ -136,6 +145,7 @@ description = "Runs every python/check_*.py in an isolated copy; each must repor
 command = ["{python}", "gates/g6_python.py", "--target", "{target}"]
 needs = ["python"]
 est_s = 600
+timeout_s = 300   # A3: ledger max 32.098 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g6"
 interpreter = "venv"
 
@@ -147,6 +157,7 @@ description = "The toolchain and every Python dependency match their exact pins.
 command = ["{python}", "gates/g7_pins.py", "--target", "{target}"]
 needs = ["python"]
 est_s = 5
+timeout_s = 300   # A3: ledger max 0.165 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g7"
 interpreter = "venv"
 
@@ -158,6 +169,7 @@ description = "Every tool run certificate shows the tool checked exactly its dec
 command = ["{python}", "gates/g8_scope.py", "--cert", "{cert}"]
 needs = ["python"]
 est_s = 2
+timeout_s = 300   # A3: ledger max 1.412 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/g8"
 interpreter = "venv"
 
@@ -169,6 +181,7 @@ description = "Known-correct and corrupted certificates through every layer; rep
 command = ["{python}", "-m", "custodes_cert.selftest", "--quiet", "--exe", "rust/target/release/custodiet"]
 needs = ["python"]   # tests the custodiet built from this checkout (the runner builds it first: builds)
 est_s = 120
+timeout_s = 300   # A3: ledger max 127.485 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 builds = ["lean", "cli"]
 
@@ -180,6 +193,7 @@ description = "After the self-test, brings the self-test numbers in README.md an
 command = ["{python}", "tools/doc_stats.py", "--fix"]
 needs = ["python"]
 est_s = 15
+timeout_s = 300   # A3: ledger max 0.115 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 exclusive = true   # reads the results the self-test step writes, so it runs after the other steps
 
@@ -190,7 +204,7 @@ title = "Advanced self-test (paper)"
 description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer (24 threads)."
 command = ["{python}", "tools/selftest_advanced.py"]
 exclusive = true   # 24 threads of its own: run alone, after the other steps
-timeout_s = 10800   # measured alone: about 50 min of gates on custodes plus the rest; the run default is 3600
+timeout_s = 12540   # A3: ledger max 6262.661 s, x2, rounded up to a minute, floor 300 s
 needs = ["python", "lean"]
 est_s = 3000
 interpreter = "venv"
@@ -226,6 +240,7 @@ description = "Runs each python/check_*.py and requires its exact recorded PASS 
 command = ["{python}", "-m", "pytest", "tests/", "-q"]
 needs = ["python", "pytest"]
 est_s = 25
+timeout_s = 480   # A3: ledger max 224.454 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_*.py", "tests/*.py", "tests/baseline_counts.json"] }
 
@@ -237,6 +252,7 @@ description = "Runs Clippy with every default lint as an error on the Rust crate
 command = ["bash", "rust/fixtures/clippy_step.sh", "--result", "{result}"]
 needs = ["clippy"]
 est_s = 15
+timeout_s = 300   # A3: ledger max 5.599 s, x2, rounded up to a minute, floor 300 s
 interpreter = "cargo"
 scope = { paths = ["rust/custodes-*/src/**/*.rs", "rust/custodes-*/tests/**/*.rs"], families = ["clippy::default"], items = ["custodes-cert", "custodes-check", "custodes-cli", "custodes-core"], exclude = ["rust/fixtures/**", "rust/target/**"] }
 
@@ -244,12 +260,13 @@ scope = { paths = ["rust/custodes-*/src/**/*.rs", "rust/custodes-*/tests/**/*.rs
 id = "z3"
 group = "Independent systems"
 title = "Z3: decide unique_solve, posdef, Farkas, linear-programming and finite-game claims"
-description = "Z3 decides each claim from scratch over exact rationals, never reading the witness: unique solutions, positive definiteness (with a Sylvester cross-check), and the infeasibility of the marginal systems in Marginal.lean and check_marginal.py. Linear programs: the optimal value, infeasibility, and unboundedness stated with its quantifiers. Finite games: pure equilibria and their absence (profiles as Boolean choices), mixed and epsilon equilibria against every real mixed deviation, strict dominance by a mixture, and Pareto efficiency. Out-of-scope families are refused. A failure means a certificate claims something false, or a planted fault was missed."
+description = "Z3 decides each claim from scratch over exact rationals, never reading the witness: unique solutions, positive definiteness (with a Sylvester cross-check), and the infeasibility of the marginal systems in Marginal.lean and check_marginal.py. Linear programs: the optimal value, infeasibility, and unboundedness stated with its quantifiers. Finite games: pure equilibria and their absence (profiles as Boolean choices), mixed and epsilon equilibria against every real mixed deviation, strict dominance by a mixture, and Pareto efficiency. Moderation: conditional effects and contrasts from the strata. Collective decision: Condorcet winners and their absence, plurality, Borda and Copeland winner sets, manipulation. Marginal problems: sharp bounds, verdicts, non-identification and the absence of a joint over the class of joints matching the tables. Out-of-scope families are refused. A failure means a certificate claims something false, or a planted fault was missed."
 command = ["{python}", "tools/independent/z3_certs.py", "--result", "{result}"]
 needs = ["python", "z3"]
 est_s = 2
+timeout_s = 300   # A3: ledger max 1.391 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
-scope = { paths = ["python/examples/unique_solve.json", "python/examples/posdef.json", "python/examples/posdef_qi.json", "python/custodes_cert/selftest_certs/unique_solve.json", "python/custodes_cert/selftest_certs/posdef.json", "python/custodes_cert/selftest_certs/posdef_qi.json", "python/custodes_cert/selftest_certs/lp_optimal.json", "python/custodes_cert/selftest_certs/lp_infeasible.json", "python/custodes_cert/selftest_certs/lp_unbounded.json", "targets/custodes.toml", "lean/Custodes/Algebra/Marginal.lean", "python/check_marginal.py", "python/corpus/lp/*.json", "python/corpus/games/*.json", "python/custodes_cert/selftest_certs/game_pure_nash.json", "python/custodes_cert/selftest_certs/game_no_pure_nash.json", "python/custodes_cert/selftest_certs/game_mixed_nash.json", "python/custodes_cert/selftest_certs/game_eps_nash.json", "python/custodes_cert/selftest_certs/game_dominated.json", "python/custodes_cert/selftest_certs/game_undominated.json", "python/custodes_cert/selftest_certs/game_pareto_efficient.json", "python/custodes_cert/selftest_certs/game_pareto_dominated.json", "python/custodes_cert/selftest_certs/game_correlated.json", "python/custodes_cert/selftest_certs/game_not_correlated.json", "python/custodes_cert/selftest_certs/game_zero_sum_value.json", "python/custodes_cert/selftest_certs/game_interval_accept.json", "python/custodes_cert/selftest_certs/game_interval_reject.json", "python/custodes_cert/selftest_certs/game_interval_abstain.json"], families = ["unique_solve", "posdef", "farkas", "lp", "games"], items = ["lean/Custodes/Algebra/Marginal.lean:path_global", "lean/Custodes/Algebra/Marginal.lean:pr_farkas", "lean/Custodes/Algebra/Marginal.lean:tri_farkas"], exclude = [] }
+scope = { paths = ["python/examples/unique_solve.json", "python/examples/posdef.json", "python/examples/posdef_qi.json", "python/custodes_cert/selftest_certs/unique_solve.json", "python/custodes_cert/selftest_certs/posdef.json", "python/custodes_cert/selftest_certs/posdef_qi.json", "python/custodes_cert/selftest_certs/lp_optimal.json", "python/custodes_cert/selftest_certs/lp_infeasible.json", "python/custodes_cert/selftest_certs/lp_unbounded.json", "targets/custodes.toml", "lean/Custodes/Algebra/Marginal.lean", "python/check_marginal.py", "python/corpus/lp/*.json", "python/corpus/games/*.json", "python/custodes_cert/selftest_certs/game_pure_nash.json", "python/custodes_cert/selftest_certs/game_no_pure_nash.json", "python/custodes_cert/selftest_certs/game_mixed_nash.json", "python/custodes_cert/selftest_certs/game_eps_nash.json", "python/custodes_cert/selftest_certs/game_dominated.json", "python/custodes_cert/selftest_certs/game_undominated.json", "python/custodes_cert/selftest_certs/game_pareto_efficient.json", "python/custodes_cert/selftest_certs/game_pareto_dominated.json", "python/custodes_cert/selftest_certs/game_correlated.json", "python/custodes_cert/selftest_certs/game_not_correlated.json", "python/custodes_cert/selftest_certs/game_zero_sum_value.json", "python/custodes_cert/selftest_certs/game_interval_accept.json", "python/custodes_cert/selftest_certs/game_interval_reject.json", "python/custodes_cert/selftest_certs/game_interval_abstain.json", "python/corpus/moderation/*.json", "python/corpus/voting/*.json", "python/faults/voting/*.json", "python/corpus/marginal/*.json", "lean/Custodes/Inference/MarginalBounds.lean"], families = ["unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting"], items = ["lean/Custodes/Algebra/Marginal.lean:path_global", "lean/Custodes/Algebra/Marginal.lean:pr_farkas", "lean/Custodes/Algebra/Marginal.lean:tri_farkas"], exclude = [] }
 
 [[step]]
 id = "sage_homology"
@@ -259,6 +276,7 @@ description = "SageMath recomputes the integer homology and cohomology of the Sm
 command = ["{python}", "tools/independent/sage_homology.py", "--result", "{result}"]
 needs = ["python", "sage"]
 est_s = 25
+timeout_s = 300   # A3: ledger max 30.471 s, x2, rounded up to a minute, floor 300 s
 interpreter = "sage"
 scope = { paths = ["python/check_smith.py", "lean/Custodes/Matrix/Smith.lean", "lean/Custodes/Matrix/RP2Simplicial.lean", "python/check_rp2_simplicial.py", "lean/Custodes/Topology/CP2/*.lean", "python/data/hp2_cert.json", "python/check_projplanes.py", "docs/explainer/gluing_obstructions.tex"], families = ["smith_rp2_delta", "rp2_simplicial", "cp2", "hp2"] }
 
@@ -275,6 +293,7 @@ description = "Recomputes the sharp mediation interval of check_mediation_exampl
 command = ["{python}", "tools/independent/mediation_exact.py", "--result", "{result}"]
 needs = ["python", "arb"]
 est_s = 2
+timeout_s = 300   # A3: ledger max 1.539 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_mediation_example.py"], families = ["exact_lp_dual_certificate"], exclude = [] }
 
@@ -286,6 +305,7 @@ description = "Runs check_marginal.py and check_mediation_example.py, records ev
 command = ["{python}", "tools/independent/arb_enclosures.py", "--result", "{result}"]
 needs = ["python", "arb"]
 est_s = 5
+timeout_s = 300   # A3: ledger max 6.394 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_marginal.py", "python/check_mediation_example.py"], families = ["highs_objective", "float_conversion", "printed_decimal", "highs_feasibility_verdict", "farkas_phase1_objective"], exclude = [] }
 
@@ -309,6 +329,7 @@ description = "Checks the types of every Python file in python/, gates/, tools/ 
 command = ["{python}", "tools/typecheck_step.py", "mypy", "--result", "{result}"]
 needs = ["python", "mypy"]
 est_s = 60
+timeout_s = 300   # A3: ledger max 17.751 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 strict = true
 scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py", "run_gates.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
@@ -321,6 +342,7 @@ description = "A second, independent type checker over the same files, in strict
 command = ["{python}", "tools/typecheck_step.py", "pyright", "--result", "{result}"]
 needs = ["python", "pyright"]
 est_s = 90
+timeout_s = 300   # A3: ledger max 10.996 s, x2, rounded up to a minute, floor 300 s
 interpreter = "node"
 strict = true
 scope = { paths = ["python/**/*.py", "gates/**/*.py", "tools/**/*.py", "tests/**/*.py", "run_gates.py"], exclude = ["**/__pycache__/**", "gates/fixtures/**", "tools/fixtures/**", "tools/independent/fixtures/**"] }
@@ -339,6 +361,7 @@ description = "Cadabra re-derives, in index notation and in components, the tens
 command = ["{python}", "tools/independent/cadabra_tensors.py", "--result", "{result}"]
 needs = ["python", "cadabra"]
 est_s = 3
+timeout_s = 300   # A3: ledger max 1.636 s, x2, rounded up to a minute, floor 300 s
 interpreter = "cadabra"
 scope = { paths = ["lean/Custodes/Algebra/Cl3.lean", "lean/Custodes/Algebra/Killing.lean", "lean/Custodes/Algebra/Kronecker.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "tools/independent/cadabra/cadabra_worker.py", "tools/independent/cadabra/run.sh"], families = ["tensor_identities"], items = ["cl3_clifford_relation", "cl3_pseudoscalar_sq", "congr_herm", "det_carrier", "det_herm", "gm_killing", "gm_trace_pairs", "killing_closed_gl2", "killing_closed_gl3", "kron_closure", "kron_mulvec_vecJ", "kron_ptrace1", "kron_ptrace1_vecJ", "kron_ptrace2", "kron_ptrace2_vecJ", "lorentz_boost_cert", "lorentz_boost_wrong", "lorentz_rotY_cert", "lorentz_rotZ_cert", "pauli_expand", "pauli_killing", "pauli_product", "quat_product"] }
 
@@ -358,6 +381,7 @@ description = "CrossHair searches symbolically for inputs that break the contrac
 command = ["{python}", "tools/crosshair_step.py", "--result", "{result}"]
 needs = ["python", "crosshair"]
 est_s = 700
+timeout_s = 1380   # A3: ledger max 685.525 s, x2, rounded up to a minute, floor 300 s
 interpreter = "subprocess"
 scope = { paths = ["python/check_kan_bounds.py", "python/check_verdicts.py", "tools/crosshair_step.py"], families = ["contracts"], items = ["check_kan_bounds.add", "check_kan_bounds.sub", "check_verdicts.add", "check_verdicts.consistent", "check_verdicts.sub", "crosshair_step.h_kan_band", "crosshair_step.h_kan_enclosure", "crosshair_step.h_kan_observed", "crosshair_step.h_ver_band", "crosshair_step.h_ver_diagnose", "crosshair_step.h_ver_enclosure", "crosshair_step.h_ver_observed"], exclude = [] }
 
@@ -376,6 +400,7 @@ description = "Runs the whole pytest suite with beartype.claw on over the projec
 command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
 needs = ["python", "pytest", "beartype"]
 est_s = 45
+timeout_s = 480   # A3: ledger max 216.702 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/declcert.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/membudget.py", "python/custodes_cert/overrides.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/sandbox.py", "tools/selftest_advanced.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
 
@@ -394,6 +419,7 @@ description = "Mutates every function of the listed modules one change at a time
 command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*"]
 needs = ["python", "pytest", "mutmut"]
 est_s = 320
+timeout_s = 960   # A3: ledger max 452.966 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
 
@@ -407,6 +433,7 @@ description = "Builds the Lean library and custodes-policy inside the bubblewrap
 command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "build", "--cwd", "lean", "--mem", "40G", "--", "lake", "build", "Custodes", "custodes-policy"]
 needs = ["python", "lean"]
 est_s = 400
+timeout_s = 3600   # ledger max 2.168 s is a warm build (the .lake was current); a cold build in the sandbox is the runner's own build, limit BUILD_TIMEOUT_S = 3600
 interpreter = "venv"
 
 # ---- v0.1.8 step 7: the attack catalogue (docs/plans/V0.1.8_PLAN.md, "Attack catalogue") ----
@@ -422,6 +449,7 @@ description = "Runs every implemented entry of the attack catalogue (gates/fixtu
 command = ["{python}", "gates/attacks.py"]
 needs = ["python", "lean"]
 est_s = 300
+timeout_s = 300   # A3: ledger max 12.632 s, x2, rounded up to a minute, floor 300 s
 fixtures = "gates/fixtures/attacks_g0"
 interpreter = "venv"
 builds = ["lean"]

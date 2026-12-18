@@ -1,0 +1,8 @@
+# provenance for borda_voter1_not_manipulable.json (not part of the hashed certificate)
+spec_id = "Q.vote_not_manipulable"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the borda_manipulation profile; voter 1, whose favourite B already wins"
+claim = "no ranking voter 1 could report gives an outcome voter 1 prefers (all 6 tried)"
+scope = "that profile and that voter only"
+expected = "ACCEPT"

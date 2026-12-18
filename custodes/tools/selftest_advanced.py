@@ -350,7 +350,8 @@ def lean4export_claim(entry: str, pins: Table, g3_src: str) -> Claim:
     """lean4export as the paper presents it against what G3 enforces. G3 runs no leanexport binary: its driver
     (gates/replay/ExportModules.lean) imports the toolchain's LeanExport library under the pinned `lean`, and
     scan_export checks only that the export format version starts with 3. So the paper must mark lean4export
-    as not gate-enforced, unless a pin for it is added to the pin file (then that pin is what holds)."""
+    as not gate-enforced, unless a pin for it is in the pin file (then that pin is what holds). Since v0.1.8.1
+    step 8 the pin file lists `leanexport` and the preflight enforces it."""
     pinned = [k for k in ("leanexport", "lean4export") if any(k in t for t in pins.values() if isinstance(t, dict))]
     enforced = ("pinned in " + PIN_FILE.name) if pinned else (
         "export format 3.x only" if G3_FORMAT_CHECK in g3_src else "nothing found in gates/g3_replay.py")

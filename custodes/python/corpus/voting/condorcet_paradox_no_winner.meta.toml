@@ -1,0 +1,9 @@
+# provenance for condorcet_paradox_no_winner.json (not part of the hashed certificate)
+spec_id = "Q.vote_no_condorcet"
+source = "M. J. A. N. de Caritat, marquis de Condorcet, Essai sur l'application de l'analyse a la probabilite des decisions rendues a la pluralite des voix, Paris, 1785"
+citation_status = "inherited"
+assumptions = "three voters with strict rankings A > B > C, B > C > A, C > A > B"
+claim = "no alternative is a Condorcet winner: C defeats A, A defeats B, B defeats C, each 2 to 1"
+scope = "this profile only; nothing about other profiles or about the rule in general; the witness names a defeater for every alternative"
+expected = "ACCEPT"
+expected_value = "[[0, 2], [1, 0], [2, 1]]"
