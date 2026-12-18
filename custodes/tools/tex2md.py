@@ -327,6 +327,14 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
     # page references -> section links (resolved after pandoc, by heading order)
     body = re.sub(r"\\phantomsection\\addcontentsline\{toc\}\{part\}\{([^}]*)\}", r"\\section*{\1}", body)
     body = re.sub(r"\{\\LARGE\\bfseries [^}]*\}\\par\\vspace\{2pt\}", "", body)
+    # errata editions (tools/errata.py): a corrected passage keeps its text, marked with a link to its
+    # appendix entry; its location label stays a label, so the appendix's page reference links back
+    body, _ = replace_macro(body, "errloc", 1, lambda a: f"\\phantomsection\\label{{errloc:{a[0]}}}")
+    body = body.replace("\\protect\\erratum", "\\erratum")
+    body, nerr = replace_macro(body, "erratum", 2,
+                               lambda a: f"\\textbf{{\\hyperlink{{erratum-{a[0]}}}{{[corrected: {a[0]}]}}}} {a[1]}")
+    if nerr:
+        notes.append(f"{nerr} errata passage(s)")
     body, _ = replace_macro(body, "sect", 1, lambda a: f"\\subsection*{{{a[0]}}}")
     body, nex = replace_macro(body, "exhibit", 2, lambda a: f"\\section*{{Exhibit {a[0]}: {a[1]}}}")
     body, _ = replace_macro(body, "sub", 1, lambda a: f"\\subsection*{{{a[0]}}}")

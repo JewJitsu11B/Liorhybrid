@@ -4,7 +4,7 @@ Earlier editions are kept beside the current ones; no edition replaces another's
 
 | Document | Edition | Status | PDF | Markdown |
 |---|---|---|---|---|
-| FM 3-21.LEAN | rev. 17 | current release edition (v0.1.8, 17 December 2026) | [PDF](FM_3-21_LEAN_rev17.pdf) | [MD](FM_3-21_LEAN_rev17.md) |
+| FM 3-21.LEAN | rev. 17 | current release edition (v0.1.8, 17 December 2026); errata edition 17 December 2026, 9 corrections, see its errata appendix and [ERRATA_SOP](../ERRATA_SOP.md) | [PDF](FM_3-21_LEAN_rev17.pdf) | [MD](FM_3-21_LEAN_rev17.md) |
 | FM 3-21.LEAN | rev. 16 | previous edition (v0.1.6) | [PDF](FM_3-21_LEAN_rev16.pdf) | [MD](FM_3-21_LEAN_rev16.md) |
 | Novelty review | v0.6 | current release edition (v0.1.8, 17 December 2026) | [PDF](custodiet_novelty_review_v0.6.pdf) | [MD](custodiet_novelty_review_v0.6.md) |
 | Novelty review | v0.5 | previous edition (v0.1.6) | [PDF](custodiet_novelty_review_v0.5.pdf) | [MD](custodiet_novelty_review_v0.5.md) |

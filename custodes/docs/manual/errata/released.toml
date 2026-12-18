@@ -1,0 +1,24 @@
+# Released editions whose sources are frozen. Any change goes through an errata manifest (docs/ERRATA_SOP.md);
+# tools/errata.py check (CI) refuses anything else. `released_at` is the commit holding the released sources.
+# A new release edition is added here when it is released.
+
+[[edition]]
+paper = "fm16"
+src = "docs/manual/src/fm_rev16"
+released_at = "8020620"
+
+[[edition]]
+paper = "fm17"
+src = "docs/manual/src/fm_rev17"
+released_at = "6c59e14"
+errata = "docs/manual/errata/fm17.toml"
+
+[[edition]]
+paper = "novelty"
+src = "docs/manual/src/novelty_v0.5"
+released_at = "8020620"
+
+[[edition]]
+paper = "novelty06"
+src = "docs/manual/src/novelty_v0.6"
+released_at = "6c59e14"

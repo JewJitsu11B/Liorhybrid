@@ -1,0 +1,128 @@
+"""tools/errata.py: the errata SOP for released editions (docs/ERRATA_SOP.md)."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import errata  # noqa: E402
+
+DOC = (
+    "\\documentclass{article}\n\\usepackage{eso-pic}\n\\begin{document}\n"
+    "\\begin{tcolorbox}[colback=blue!3]status\\end{tcolorbox}\n"
+    "Alpha says one thing. Beta is wrong here. Gamma. Gamma.\n"
+    "\\begin{figure}\\input{fig.tex}\\caption{Old caption.}\\end{figure}\n"
+    "\\end{document}\n"
+)
+
+
+def manifest(**over: Any) -> dict[str, Any]:
+    m: dict[str, Any] = {
+        "_path": "errata/t.toml", "paper": "t", "main": "t.tex", "date": "1 January 2027",
+        "found_by": "found in review", "box_before": "\\begin{tcolorbox}[colback=blue!3]",
+        "appendix_intro": "Errors.",
+        "erratum": [{"id": "E1", "where": "body", "original": "Beta is wrong here.",
+                     "corrected": "Beta is right here.", "correction": "fixed", "reason": "it was wrong"}],
+    }
+    m.update(over)
+    return m
+
+
+def run(m: dict[str, Any], tmp: Path | None = None) -> str:
+    files = {"t.tex": DOC.encode(), "fig.tex": b"old figure"}
+    out = errata.apply_errata(files, m, tmp or Path("."))
+    return out["t.tex"].decode()
+
+
+def test_apply_marks_links_and_appends() -> None:
+    t = run(manifest())
+    assert "\\errloc{E1}\\erratum{E1}{Beta is right here.}" in t
+    assert "Beta is wrong here." not in t.split("\\sect{Appendix")[0]
+    assert "ERRATA" in t and "\\usepackage[normalem]{ulem}" in t
+    box = t.index("Errata (1 January 2027)")
+    assert box < t.index("\\begin{tcolorbox}[colback=blue!3]")
+    assert "contain 1 errors" in t and "hyperlink" in t and "underlined in red" in t
+    app = t[t.index("\\sect{Appendix: errata"):]
+    assert "\\hypertarget{erratum-E1}" in app and "\\pageref{errloc:E1}" in app
+    assert "Beta is wrong here." in app and t.rstrip().endswith("\\end{document}")
+
+
+@pytest.mark.parametrize(("original", "found"), [("Not in the text.", "found 0"), ("Gamma.", "found 2")])
+def test_original_must_occur_exactly_once(original: str, found: str) -> None:
+    m = manifest()
+    m["erratum"][0]["original"] = original
+    with pytest.raises(errata.SetupError, match=f"erratum E1: expected exactly one occurrence, {found}"):
+        run(m)
+
+
+def test_duplicate_id_and_empty_field_and_paragraph_refused() -> None:
+    m = manifest()
+    m["erratum"].append(dict(m["erratum"][0], original="Alpha says one thing."))
+    with pytest.raises(errata.SetupError, match="duplicate"):
+        run(m)
+    m = manifest()
+    m["erratum"][0]["reason"] = " "
+    with pytest.raises(errata.SetupError, match="reason"):
+        run(m)
+    m = manifest()
+    m["erratum"][0]["corrected"] = "one\n\ntwo"
+    with pytest.raises(errata.SetupError, match="one paragraph"):
+        run(m)
+
+
+def test_caption_label_at_protect_and_file(tmp_path: Path) -> None:
+    (tmp_path / "fig_new.tex").write_bytes(b"new figure")
+    m = manifest(erratum=[{"id": "E1", "where": "figure", "original": "Old caption.", "corrected": "New caption.",
+                           "correction": "redrawn", "reason": "stale", "protect": True,
+                           "label_at": "\\caption{\\protect\\erratum{E1}",
+                           "replace_file": [{"target": "fig.tex", "with": "fig_new.tex"}]}])
+    files = {"t.tex": DOC.encode(), "fig.tex": b"old figure"}
+    out = errata.apply_errata(files, m, tmp_path)
+    t = out["t.tex"].decode()
+    assert "\\errloc{E1}\\caption{\\protect\\erratum{E1}{New caption.}}" in t
+    assert out["fig.tex"] == b"new figure"
+
+
+def git(root: Path, *a: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *a], check=True, capture_output=True, text=True).stdout
+
+
+def test_check_refuses_hand_edit_and_accepts_regeneration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "repo"
+    src = root / "docs/src/t"
+    src.mkdir(parents=True)
+    (src / "t.tex").write_text(DOC, encoding="utf-8")
+    (src / "fig.tex").write_text("old figure", encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
+    git(root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "release")
+    rel = git(root, "rev-parse", "--short", "HEAD").strip()
+    (root / "docs/errata").mkdir(parents=True)
+    reg = root / "docs/errata/released.toml"
+    reg.write_text(f'[[edition]]\npaper = "t"\nsrc = "docs/src/t"\nreleased_at = "{rel}"\n', encoding="utf-8")
+    monkeypatch.setattr(errata, "ROOT", root)
+    monkeypatch.setattr(errata, "REGISTRY", reg)
+    git(root, "add", "-A")
+    assert errata.cmd_check() == 0
+    # a hand edit of a released edition, with no manifest: refused
+    (src / "t.tex").write_text(DOC.replace("wrong", "right"), encoding="utf-8")
+    assert errata.cmd_check() == 1
+    # the same change as a registered erratum: refused until regenerated, then accepted
+    (src / "t.tex").write_text(DOC, encoding="utf-8")
+    man = root / "docs/errata/t.toml"
+    man.write_text(
+        "paper = \"t\"\nmain = \"t.tex\"\ndate = \"1 January 2027\"\nfound_by = \"review\"\n"
+        "box_before = '''\\begin{tcolorbox}[colback=blue!3]'''\nappendix_intro = \"Errors.\"\n"
+        "[[erratum]]\nid = \"E1\"\nwhere = \"body\"\noriginal = \"Beta is wrong here.\"\n"
+        "corrected = \"Beta is right here.\"\ncorrection = \"fixed\"\nreason = \"wrong\"\n", encoding="utf-8")
+    reg.write_text(reg.read_text(encoding="utf-8") + 'errata = "docs/errata/t.toml"\n', encoding="utf-8")
+    assert errata.cmd_check() == 1
+    assert errata.cmd_apply("t") == 0
+    assert errata.cmd_check() == 0
+    # an edit on top of the regenerated edition: refused again
+    (src / "t.tex").write_text((src / "t.tex").read_text(encoding="utf-8") + "%", encoding="utf-8")
+    assert errata.cmd_check() == 1
