@@ -1,0 +1,9 @@
+# provenance for glove_one_left_two_right.json (not part of the hashed certificate)
+spec_id = "Q.coop_core_member"
+source = "M. Maschler, E. Solan and S. Zamir, Game Theory, Cambridge University Press, 2013, chapter 17 (the core)"
+citation_status = "inherited"
+assumptions = "transferable utility; a left and a right glove make a pair worth 1"
+claim = "player 0 holds the only left glove, players 1 and 2 a right glove each; the allocation (1, 0, 0) is in the core (it is the whole core: the scarce side takes everything)"
+scope = "the certificate shows (1, 0, 0) is a core point; that it is the only one is the textbook statement, not part of the certificate"
+expected = "ACCEPT"
+expected_value = "['1', '0', '0']"

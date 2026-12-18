@@ -1358,3 +1358,10 @@ PRODUCERS: dict[str, Callable[..., Produced]] = {
 def produce(spec_id: str, *args: object) -> Cert:
     s = get(spec_id)
     return schema.make(spec_id, s.field, PRODUCERS[spec_id](*args))
+
+
+# ---------- Coalitions on F1 (v0.1.8.1 step 5): TU games, the core (lean/Custodes/Games/Core.lean) ----------
+# The spec classes live in coop_specs.py; registered here, after SPECS and PRODUCERS exist.
+from . import coop_specs  # noqa: E402
+
+coop_specs.register(SPECS, PRODUCERS)

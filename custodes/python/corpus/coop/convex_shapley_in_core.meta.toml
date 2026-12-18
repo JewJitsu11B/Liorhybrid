@@ -1,0 +1,9 @@
+# provenance for convex_shapley_in_core.json (not part of the hashed certificate)
+spec_id = "Q.coop_core_member"
+source = "L. S. Shapley, Cores of convex games, International Journal of Game Theory 1 (1971), 11-26"
+citation_status = "inherited"
+assumptions = "v(S) = w(S)^2 / 2 with weights w = (1, 2, 4), a convex (supermodular) game"
+claim = "the Shapley value (7/2, 7, 14) of this convex game is in its core"
+scope = "this game and this point; the general theorem (the Shapley value of every convex game is in the core) is the cited result, not certified"
+expected = "ACCEPT"
+expected_value = "['7/2', '7', '14']"

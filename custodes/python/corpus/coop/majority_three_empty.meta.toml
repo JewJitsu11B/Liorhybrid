@@ -1,0 +1,9 @@
+# provenance for majority_three_empty.json (not part of the hashed certificate)
+spec_id = "Q.coop_core_empty"
+source = "J. von Neumann and O. Morgenstern, Theory of Games and Economic Behavior, Princeton University Press, 1944 (the three-person majority game); theorem: O. N. Bondareva, Some applications of linear programming methods to the theory of cooperative games, Problemy Kibernetiki 10 (1963), 119-139; L. S. Shapley, On balanced sets and cores, Naval Research Logistics Quarterly 14(4) (1967), 453-460"
+citation_status = "inherited"
+assumptions = "transferable utility; any two of three players win 1"
+claim = "the core of the three-player majority game is empty: weights 1/2 on each pair balance and give 3/2 > 1"
+scope = "emptiness of the core only; says nothing about other solution concepts (nucleolus, Shapley value, stable sets)"
+expected = "ACCEPT"
+expected_value = "[[3, '1/2'], [5, '1/2'], [6, '1/2']]"
