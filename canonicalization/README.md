@@ -5,7 +5,9 @@ A Canonicalization of Born, Lorentz, and Killing", the companion to "On Informat
 (the Causal Accumulation Law). The paper comes in two editions that say the same thing block for
 block: the matrix edition in M2(C), `FieldTheoretic_SelfAttention_Born_Lorentz_Killing.pdf`, and
 the Clifford edition in Cl(3,0), `FieldTheoretic_SelfAttention_Born_Lorentz_Killing_Clifford.pdf`,
-both in this folder with their LaTeX sources. Each step carries a short bracketed tag naming
+both in this folder with their LaTeX sources. The matrix edition (edition 5) is published on Zenodo:
+[doi:10.5281/zenodo.25392026](https://doi.org/10.5281/zenodo.25392026) (18 December 2026). The category edition
+(edition 3), `FieldTheoretic_SelfAttention_Born_Lorentz_Killing_Category_3.pdf`, is also in this folder. Each step carries a short bracketed tag naming
 the principal Lean theorems and sympy checks below. Two independent methods:
 
 - `lean/` - Lean 4 (v4.35.0) with Mathlib v4.35.0 and PhysLean. 440 theorems, no `sorry`,
