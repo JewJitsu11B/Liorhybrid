@@ -6,16 +6,16 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 
 - 1. Families and specs: 46 specs in 8 families.
 - 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 23 gates in `gates/gates.toml`, 401 planted cases.
-- 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
+- 3. Gates: 23 gates in `gates/gates.toml`, 407 planted cases.
+- 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 16 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
-- 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 63 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 401 cases.
+- 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 9 files under tools/independent.
+- 7. Tools: 64 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 8. G0 planted cases per gate: 407 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1758 tests in 77 files.
+- 12. Test suite: 1814 tests in 84 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -112,7 +112,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 23 gates in `gates/gates.toml`, 401 planted cases.
+**Total:** 23 gates in `gates/gates.toml`, 407 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
@@ -122,7 +122,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | G2 | `gates/g2_axioms.py` | G2: axiom audit over every declaration of the target, plus build coverage. | `gates/fixtures/g2` | 25 | 19 | 6 |
 | G4 | `gates/g4_registry.py` | G4: statement registry. Paper tag -> Lean declaration -> statement fingerprint. | `gates/fixtures/g4` | 47 | 38 | 9 |
 | G6 | `gates/g6_python.py` | G6: run every Python check of the target in an isolated copy and require a clean result. | `gates/fixtures/g6` | 18 | 15 | 3 |
-| G7 | `gates/g7_pins.py` | G7: reproducibility pins. | `gates/fixtures/g7` | 9 | 8 | 1 |
+| G7 | `gates/g7_pins.py` | G7: reproducibility pins. | `gates/fixtures/g7` | 12 | 10 | 2 |
 | G0 | `gates/g0_meta.py` | G0: the gates on the gates. | `gates/fixtures/g0` | 6 | 5 | 1 |
 | G5 | `gates/g5_certs.py` | G5: certificate acceptance and corruption suite. | `gates/fixtures/g5` | 20 | 17 | 3 |
 | G3 | `gates/g3_replay.py` | G3: independent replay. | `gates/fixtures/g3` | 14 | 12 | 2 |
@@ -135,7 +135,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | DECLCERT | `gates/declcert_check.py` | Declaration certificates (custodes.declcert/1, v0.1.8 decision 6 as amended), as a gate G0 can test: the same code G3 uses (python/custodes_cert/declcert.py: compute_keys, write_bundle, Index.load,... | `gates/fixtures/declcert` | 8 | 7 | 1 |
 | DECLLEDGER | `gates/declledger_check.py` | The declaration ledger (custodes.declledger/1), as a gate G0 can test: the code G3 uses (python/custodes_cert/declledger.py: append, open_ledger, checkpoints, plan; gates/g3_replay.py: node_deps_of... | `gates/fixtures/declledger` | 23 | 18 | 5 |
 | REUSE | `gates/reuse_check.py` | Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;... | `gates/fixtures/reuse` | 11 | 10 | 1 |
-| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 67 | 48 | 19 |
+| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 70 | 50 | 20 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
 | FAMCHECK | `gates/famcheck_check.py` | FAMCHECK: a family's Lean checker on its planted faults, as a gate G0 can test (v0.1.8.1 step 18). | `gates/fixtures/famcheck` | 15 | 8 | 7 |
 | FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 10 | 9 | 1 |
@@ -144,7 +144,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 
 ## 4. Runner
 
-**Total:** 28 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
+**Total:** 28 steps, 16 exit code rows, 7 signing namespaces, 16 preflight checks.
 
 Steps of `steps.toml`, in file order (28 steps). Kind is `decide` unless the step declares `kind = "record"` (record-only).
 
@@ -238,7 +238,7 @@ Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). Fields: `s
 
 The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger of what already passed. So that way when you go to reuse something, anything not verified successfully doesn't sneak...
 
-### Preflight checks (15, in order of `preflight.py`)
+### Preflight checks (16, in order of `preflight.py`)
 
 | preflight check |
 | --- |
@@ -251,6 +251,7 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `disk` |
 | `toolchain` |
 | `binaries` |
+| `ssh-keygen` |
 | `keys` |
 | `tree` |
 | `setup` |
@@ -258,7 +259,7 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `timeouts` |
 | `flags` |
 
-### Preflight named reasons (34)
+### Preflight named reasons (35)
 
 | reason constant | named reason |
 | --- | --- |
@@ -268,6 +269,7 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `R_UNPINNED` | preflight: binary not pinned |
 | `R_HASH` | preflight: binary hash mismatch |
 | `R_SHADOW` | preflight: binary shadowed on PATH |
+| `R_SSH_KEYGEN` | preflight: ssh-keygen not trusted |
 | `R_KEY_MISSING` | preflight: signing key missing |
 | `R_KEY_MODE` | preflight: signing key mode |
 | `R_KEY_HEADER` | preflight: signing key header |
@@ -338,7 +340,7 @@ Subcommands are the match arms of `rust/custodes-cli/src/main.rs`; usage lines a
 
 ## 6. Independent re-checks
 
-**Total:** 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
+**Total:** 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 9 files under tools/independent.
 
 Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
@@ -376,6 +378,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | independent checker | what it checks | fixtures |
 | --- | --- | --- |
 | `tools/independent/arb_enclosures.py` | Rigorous enclosures (python-flint arb, 128-bit) of every float result in check_marginal.py and check_mediation_example.py, and a check that each conclusion the scripts draw holds on the whole ball. | `tools/independent/fixtures/arb` (12 files) |
+| `tools/independent/cadabra/build_env.sh` | The one place that installs sympy for Cadabra2's Python 3.12 module (pinning audit item 10). | - |
 | `tools/independent/cadabra/cadabra_worker.py` | Cadabra side of the independent tensor-identity check. Runs ONLY under tools/independent/cadabra/run.sh (the system python3.12 with the Ubuntu cadabra2 module, started with `env -i` and `python -I`). | `tools/independent/fixtures/cadabra` (5 files) |
 | `tools/independent/cadabra/run.sh` | Runs tools/independent/cadabra/cadabra_worker.py in isolation: the system python3.12 (the interpreter the | - |
 | `tools/independent/cadabra_tensors.py` | Independent check, by the Cadabra computer algebra system, of the tensor identities the Lean algebra files state. | `tools/independent/fixtures/cadabra` (5 files) |
@@ -386,7 +389,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 63 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+**Total:** 64 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -394,6 +397,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/beartype_step.py` | Beartype tool step (steps.toml id `beartype`), and the claw activation the test suite uses. |
 | `tools/cgpeak.sh` | tools/cgpeak.sh PEAKFILE COMMAND [ARGS...] (called by tools/timed.sh) |
 | `tools/challenge_bootstrap.py` | Bootstrap the challenge files of a target from its current library (v0.1.8 step 6.5). One-time tool. |
+| `tools/check_action_pins.py` | Refuse GitHub Actions workflows that run code the repository has not fixed by content (pinning audit items 1, 6). |
 | `tools/coop_faults.py` | Run the coalition corpus and its planted faults through every layer, and the sabotage checks. |
 | `tools/crosshair.toml` | CrossHair configuration (unit U12), read by tools/crosshair_step.py. |
 | `tools/crosshair_step.py` | CrossHair tool step (steps.toml id `crosshair`): symbolic search for counterexamples to the contracts on the pure helpers of python/check_kan_bounds.py and python/check_verdicts.py. |
@@ -511,7 +515,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 8. G0 planted cases per gate
 
-**Total:** 401 cases.
+**Total:** 407 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -637,7 +641,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_lp_games_recheck` | pass | run_games.py: 16/16 passed; run_lp.py: 12/12 passed |
 | `pass_three_formats` | pass | a.py: 1/1 passed; b.py: 1/1 passed; c.py: 2/2 passed; do not print the PAPER_STANDARD |
 
-### G7 (`gates/fixtures/g7`, 9 cases)
+### G7 (`gates/fixtures/g7`, 12 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -647,9 +651,12 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_manifest_unpinned` | fail | manifest package aesop not pinned to a commit |
 | `fail_pairing_mathlib` | fail | pairing: mathlib at |
 | `fail_path_unpaired` | fail | path outside the paired custodes project |
+| `fail_python_lock_drift` | fail | installed, lock 0.0.1; python lock: custodes-planted-absent 1.0 is in the lock but not installed |
+| `fail_python_lock_extra` | fail | python lock: sympy; installed, not in the lock |
 | `fail_python_version` | fail | pinned 0.0.1 |
 | `fail_toolchain` | fail | lean-toolchain is 'leanprover/lean4:v4.34.0' |
 | `pass_pinned` | pass | lean packages pinned: 2 |
+| `pass_python_lock` | pass | NOTE G7: python lock: |
 
 ### G0 (`gates/fixtures/g0`, 6 cases)
 
@@ -883,7 +890,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_truncated_key` | fail | cache miss (full digest differs) |
 | `pass_hit` | pass | reused: reuse receipt |
 
-### PREFLIGHT (`gates/fixtures/preflight`, 67 cases)
+### PREFLIGHT (`gates/fixtures/preflight`, 70 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -927,6 +934,8 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_release_not_cold` | fail | preflight: release run not cold |
 | `fail_release_signer` | fail | preflight: release signer is not the release key |
 | `fail_setup_physcheck_missing` | fail | preflight: setup missing |
+| `fail_ssh_keygen_shadow` | fail | preflight: binary shadowed on PATH: ssh-keygen |
+| `fail_ssh_keygen_untrusted` | fail | preflight: ssh-keygen not trusted |
 | `fail_timeout_nonpositive` | fail | preflight: no declared timeout: non-positive timeout_s on g1 |
 | `fail_timeout_undeclared` | fail | preflight: no declared timeout: 1 step(s) declare no timeout_s: g1 |
 | `fail_toolchain_no_lake` | fail | preflight: tool missing: lake is not on PATH |
@@ -951,6 +960,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_pin_correct` | pass | GATE PREFLIGHT PASS |
 | `pass_pin_ssh_keygen_line` | pass | GATE PREFLIGHT PASS |
 | `pass_setup_present` | pass | GATE PREFLIGHT PASS |
+| `pass_ssh_keygen` | pass | GATE PREFLIGHT PASS |
 | `pass_timeouts` | pass | GATE PREFLIGHT PASS |
 | `pass_toolchain_real` | pass | GATE PREFLIGHT PASS |
 | `pass_tree_clean` | pass | GATE PREFLIGHT PASS |
@@ -1284,7 +1294,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1758 tests in 77 files.
+**Total:** 1814 tests in 84 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1295,8 +1305,10 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_attacks.py` | 5 |
 | `tests/test_audit_receipt.py` | 4 |
 | `tests/test_beartype_claw.py` | 8 |
+| `tests/test_cadabra_env_lock.py` | 6 |
 | `tests/test_cadabra_step.py` | 3 |
 | `tests/test_certbatch.py` | 9 |
+| `tests/test_check_action_pins.py` | 13 |
 | `tests/test_coop.py` | 17 |
 | `tests/test_crosshair_step.py` | 2 |
 | `tests/test_declcert.py` | 9 |
@@ -1310,6 +1322,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_doc_stats.py` | 21 |
 | `tests/test_docs_housekeeping.py` | 25 |
 | `tests/test_drafts.py` | 27 |
+| `tests/test_elan_installer_pin.py` | 4 |
 | `tests/test_errata.py` | 11 |
 | `tests/test_family_wiring.py` | 11 |
 | `tests/test_feature_audit.py` | 3 |
@@ -1318,6 +1331,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_g3_release_mode.py` | 7 |
 | `tests/test_g3_run_record.py` | 4 |
 | `tests/test_g3_signals.py` | 7 |
+| `tests/test_g7_python_lock.py` | 11 |
 | `tests/test_git_maint.py` | 23 |
 | `tests/test_gui.py` | 15 |
 | `tests/test_heartbeats.py` | 4 |
@@ -1337,8 +1351,10 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_mut_lp.py` | 11 |
 | `tests/test_mut_reduce.py` | 9 |
 | `tests/test_mut_schema.py` | 12 |
+| `tests/test_node_runtime_pin.py` | 3 |
 | `tests/test_passledger.py` | 40 |
-| `tests/test_preflight.py` | 121 |
+| `tests/test_preflight.py` | 125 |
+| `tests/test_receipt_environment.py` | 8 |
 | `tests/test_release_docs_check.py` | 24 |
 | `tests/test_release_pin.py` | 14 |
 | `tests/test_release_policy.py` | 35 |
@@ -1360,6 +1376,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_shapes_posters.py` | 4 |
 | `tests/test_shapes_units.py` | 5 |
 | `tests/test_sign.py` | 10 |
+| `tests/test_ssh_keygen_trust.py` | 7 |
 | `tests/test_steps_scripts.py` | 1 |
 | `tests/test_timed_peak.py` | 1 |
 | `tests/test_timeouts.py` | 8 |
