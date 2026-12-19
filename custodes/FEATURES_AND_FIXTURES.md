@@ -10,12 +10,12 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 4. Runner: 27 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 62 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 7. Tools: 63 files under tools/ (independent checkers in section 6), 51 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 399 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1704 tests in 73 files.
+- 12. Test suite: 1733 tests in 74 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -173,7 +173,7 @@ Steps of `steps.toml`, in file order (27 steps). Kind is `decide` unless the ste
 | `pyright` | Code quality | decide | python, pyright | 300 | no | exclude: **/__pycache__/**, gates/fixtures/**, tools/fixtures/**, tools/independent/fixtures/**; paths: python/**/*.py, gates/**/*.py, tools/**/*.py, tests/**/*.py, run_gates.py | - |
 | `cadabra_tensors` | Independent systems | decide | python, cadabra | 300 | no | families: tensor_identities; items: cl3_clifford_relation, cl3_pseudoscalar_sq, congr_herm, det_carrier, det_herm, gm_killing, gm_trace_pairs, killing_closed_gl2, killing_closed_gl3, kron_closure, kron_mulvec_vecJ, kron_ptrace1, kron_ptrace1_vecJ, kron_ptrace2, kron_ptrace2_vecJ, lorentz_boost_cert, lorentz_boost_wrong, lorentz_rotY_cert, lorentz_rotZ_cert, pauli_expand, pauli_killing, pauli_product, quat_product; paths: lean/Custodes/Algebra/Cl3.lean, lean/Custodes/Algebra/Killing.lean, lean/Custodes/Algebra/Kronecker.lean, lean/Custodes/Algebra/Lorentz.lean, lean/Custodes/Algebra/Pauli.lean, tools/independent/cadabra/cadabra_worker.py, tools/independent/cadabra/run.sh | - |
 | `crosshair` | Code quality | decide | python, crosshair | 1380 | no | exclude: ; families: contracts; items: check_kan_bounds.add, check_kan_bounds.sub, check_verdicts.add, check_verdicts.consistent, check_verdicts.sub, crosshair_step.h_kan_band, crosshair_step.h_kan_enclosure, crosshair_step.h_kan_observed, crosshair_step.h_ver_band, crosshair_step.h_ver_diagnose, crosshair_step.h_ver_enclosure, crosshair_step.h_ver_observed; paths: python/check_kan_bounds.py, python/check_verdicts.py, tools/crosshair_step.py | - |
-| `beartype` | Code quality | decide | python, pytest, beartype | 960 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/famcheck_check.py, gates/g2_axioms.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, gates/preflight_check.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_moderation.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/coop.py, python/custodes_cert/coop_specs.py, python/custodes_cert/declcert.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/heartbeats.py, python/custodes_cert/iis.py, python/custodes_cert/iis_specs.py, python/custodes_cert/incidents.py, python/custodes_cert/leansetup.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/marginal.py, python/custodes_cert/membudget.py, python/custodes_cert/moderation.py, python/custodes_cert/overrides.py, python/custodes_cert/passledger.py, python/custodes_cert/preflight.py, python/custodes_cert/pyenv.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/release_pin.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/sat.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/specs_marginal.py, python/custodes_cert/specs_moderation.py, python/custodes_cert/specs_sat.py, python/custodes_cert/specs_voting.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/custodes_cert/voting.py, python/custodes_cert/workspace.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/doc_stats.py, tools/errata.py, tools/sandbox.py, tools/sat/rup_lean.py, tools/selftest_advanced.py, tools/typecheck_step.py, gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/emit.py, gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/__init__.py, gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/emit.py | - |
+| `beartype` | Code quality | decide | python, pytest, beartype | 960 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/famcheck_check.py, gates/g2_axioms.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, gates/preflight_check.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_moderation.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/coop.py, python/custodes_cert/coop_specs.py, python/custodes_cert/declcert.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/heartbeats.py, python/custodes_cert/iis.py, python/custodes_cert/iis_specs.py, python/custodes_cert/incidents.py, python/custodes_cert/leansetup.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/marginal.py, python/custodes_cert/membudget.py, python/custodes_cert/moderation.py, python/custodes_cert/overrides.py, python/custodes_cert/passledger.py, python/custodes_cert/preflight.py, python/custodes_cert/pyenv.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/release_pin.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/sat.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/specs_marginal.py, python/custodes_cert/specs_moderation.py, python/custodes_cert/specs_sat.py, python/custodes_cert/specs_voting.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/custodes_cert/voting.py, python/custodes_cert/workspace.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/doc_stats.py, tools/errata.py, tools/sandbox.py, tools/sat/rup_lean.py, tools/selftest_advanced.py, tools/typecheck_step.py, gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/emit.py, gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/__init__.py, gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/emit.py, python/custodes_cert/beacon.py | - |
 | `mutmut` | Code quality | decide | python, pytest, mutmut | 960 | no | exclude: ; families: mutation; paths: gates/g8_scope.py, python/custodes_cert/emit.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/lp.py, python/custodes_cert/reduce.py, python/custodes_cert/schema.py | - |
 | `sandboxbuild` | Proof checks | decide | python, lean | 3600 | no | - | - |
 | `attacks` | Self-tests | decide | python, lean | 300 | no | - | gates/fixtures/attacks_g0 |
@@ -383,11 +383,12 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 62 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+**Total:** 63 files under tools/ (independent checkers in section 6), 51 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
 | `tools/audit/feature_audit.py` | Generate FEATURES_AND_FIXTURES.md and FEATURES_AND_FIXTURES.pdf: the feature and fixture audit of Custodiet. |
+| `tools/beacon.py` | Public-beacon seed driver CLI (python/custodes_cert/beacon.py). The only network code of the driver lives here. |
 | `tools/beartype_step.py` | Beartype tool step (steps.toml id `beartype`), and the claw activation the test suite uses. |
 | `tools/cgpeak.sh` | tools/cgpeak.sh PEAKFILE COMMAND [ARGS...] (called by tools/timed.sh) |
 | `tools/challenge_bootstrap.py` | Bootstrap the challenge files of a target from its current library (v0.1.8 step 6.5). One-time tool. |
@@ -457,6 +458,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `__init__.py` | custodes_cert: untrusted producers, a fixed-template Lean emitter, and a kernel runner. |
 | `alexindex.py` | Cert Library of Alexandria, phase 3b (first half): the declaration index and its trust seed. |
 | `api.py` | The Cert Library of Alexandria, phase 1 (CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md rev. 3, sections 2a and 2b). |
+| `beacon.py` | The public-beacon seed driver (STRUCTURES_PLAN N6 item 2 and item 7; ITERATION_TIME_PLAN P7 "The draw"). |
 | `certbatch.py` | Local, unattended certification of imported modules (Mathlib and its dependencies) into the Cert Library. |
 | `coop.py` | Transferable-utility games: the core (untrusted producer for the coalition certificates, on F1). |
 | `coop_specs.py` | Coalition certificates (transferable-utility games, the core; lean/Custodes/Games/Core.lean, on F1). |
@@ -1278,7 +1280,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1704 tests in 73 files.
+**Total:** 1733 tests in 74 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1288,6 +1290,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_allowed_signers.py` | 5 |
 | `tests/test_attacks.py` | 5 |
 | `tests/test_audit_receipt.py` | 4 |
+| `tests/test_beacon.py` | 28 |
 | `tests/test_beartype_claw.py` | 8 |
 | `tests/test_cadabra_step.py` | 3 |
 | `tests/test_certbatch.py` | 9 |
@@ -1339,7 +1342,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_reuse_store.py` | 8 |
 | `tests/test_run_gates.py` | 6 |
 | `tests/test_runner.py` | 30 |
-| `tests/test_s17_record.py` | 9 |
+| `tests/test_s17_record.py` | 10 |
 | `tests/test_sandbox.py` | 14 |
 | `tests/test_sat.py` | 36 |
 | `tests/test_sat_wiring.py` | 39 |
