@@ -256,6 +256,10 @@ def probe_specs(root: Path) -> dict[str, Any]:
     return out
 
 
+class CollectionFailed(RuntimeError):
+    """An input the audit counts could not be collected; the audit is not written (rule R011)."""
+
+
 def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
     """Per test file, the number of tests `pytest --collect-only -q` collects; and the collection errors."""
     env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
@@ -270,6 +274,13 @@ def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
         if m and m.group(1) not in errors:
             errors.append(m.group(1))
     files = sorted(p for p in (root / "tests").glob("test_*.py"))
+    if files and not counts:
+        # Rule R011 (owner, 2026-12-19): a generator that cannot collect an input it counts fails and writes
+        # nothing. Collection under an interpreter without pytest reported 0 tests in every file and was committed.
+        raise CollectionFailed(
+            f"pytest collected 0 tests from {len(files)} test files under {sys.executable} (rc {r.returncode}): "
+            f"{(r.stderr or r.stdout).strip().splitlines()[-1:] or ['no output']}; run the generator with the "
+            "project interpreter (one with pytest), e.g. ~/.venvs/custodes/bin/python")
     return {rel(root, p): counts.get(rel(root, p), 0) for p in files}, sorted(errors)
 
 
@@ -727,14 +738,24 @@ def sec_attacks(f: Facts) -> Section:
 
 def sec_tests(f: Facts) -> Section:
     counts, errors = collect_tests(f.root)
-    t = Table(["test file", "tests collected"], [[f"`{k}`", str(v)] for k, v in counts.items()])
+    # Three states (rule R011): collected n (n may be 0), or unknown when collection of that file failed. A failed
+    # observation is never reported as zero, never counted in the total, and never reported as a 0-test gap.
+    failed = set(errors)
+    t = Table(["test file", "tests collected"],
+              [[f"`{k}`", "unknown (collection error)" if k in failed else str(v)] for k, v in counts.items()])
     for k, v in counts.items():
-        if v == 0:
-            f.gap("test file collecting 0 tests", f"`{k}`" + (" (collection error)" if k in errors else ""))
+        if k in failed:
+            f.gap("test file that could not be collected", f"`{k}`")
+        elif v == 0:
+            f.gap("test file collecting 0 tests", f"`{k}`")
     blocks: list[Block] = ["Counted by `pytest --collect-only -q tests` (collection only; nothing is run).", t]
     if errors:
         blocks.append("Collection errors: " + ", ".join(f"`{e}`" for e in errors) + ".")
-    return Section("Test suite", f"{plural(sum(counts.values()), 'test')} in {plural(len(counts), 'file')}.", blocks)
+    known = {k: v for k, v in counts.items() if k not in failed}
+    total = f"{plural(sum(known.values()), 'test')} in {plural(len(known), 'file')}"
+    if failed:
+        total += f"; {plural(len(failed), 'file')} could not be collected (count unknown)"
+    return Section("Test suite", total + ".", blocks)
 
 
 def sec_claims(f: Facts) -> Section:
