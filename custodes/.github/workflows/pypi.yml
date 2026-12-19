@@ -15,6 +15,13 @@
 #      (release key), commit, policy inputs, decision RELEASE, and every file's sha256. No receipt, or any failed
 #      check: no publish. `publish` downloads the same assets, verifies them again, and uploads only those files.
 #
+# Owner sign-off mode (owner ruling R032, order of 19 December 2026): a release that carries owner-signoff.json instead
+# of a receipt is published on the owner's approval of the `pypi` environment (the required reviewer of the `publish`
+# job below). That approval IS the authorization to publish; no battery decision is required, and the decision type is
+# recorded as OWNER-SIGNED, never PASS. The commit and artifact bindings stay in this mode (releasegate verify
+# --owner-signoff): the manifest's tree must equal the tag's commit tree and the files must be exactly the manifest's,
+# because the 0.1.8.2 release went out from a stale commit. A release with neither a receipt nor a manifest is refused.
+#
 # This file is live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where custodes/ is the repo root.
 # In Liorhybrid it sits under custodes/.github and GitHub does not run it.
 #
@@ -151,23 +158,33 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           mkdir -p "$RUNNER_TEMP/rel/dists"
-          gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p receipt.json -p receipt.json.sig -p report.json -p report.json.sig
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx owner-signoff.json; then
+            gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p owner-signoff.json
+          else
+            gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p receipt.json -p receipt.json.sig -p report.json -p report.json.sig
+          fi
           gh release download "$TAG" -D "$RUNNER_TEMP/rel/dists" -p 'custodiet_scientiam-*'
           ls -la "$RUNNER_TEMP/rel" "$RUNNER_TEMP/rel/dists"
-      - name: verify the signed RELEASE decision (signatures, commit, policy, decision, artifacts)
+      - name: verify the signed RELEASE decision (signatures, commit, policy, decision, artifacts) or the owner sign-off (commit, artifacts)
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           commit=$(git rev-parse "refs/tags/$TAG^{commit}")
-          PYTHONPATH=python python3 -m custodes_cert.releasegate verify --root . --commit "$commit" \
-            --receipt "$RUNNER_TEMP/rel/receipt.json" --report "$RUNNER_TEMP/rel/report.json" \
-            --dists "$RUNNER_TEMP/rel/dists"
+          if [ -f "$RUNNER_TEMP/rel/owner-signoff.json" ]; then
+            # owner sign-off mode (R032): decision type OWNER-SIGNED; commit and artifact bindings only
+            PYTHONPATH=python python3 -m custodes_cert.releasegate verify --owner-signoff --root . --commit "$commit" \
+              --manifest "$RUNNER_TEMP/rel/owner-signoff.json" --dists "$RUNNER_TEMP/rel/dists"
+          else
+            PYTHONPATH=python python3 -m custodes_cert.releasegate verify --root . --commit "$commit" \
+              --receipt "$RUNNER_TEMP/rel/receipt.json" --report "$RUNNER_TEMP/rel/report.json" \
+              --dists "$RUNNER_TEMP/rel/dists"
+          fi
 
   publish:
     if: needs.preflight.outputs.release == 'true' && github.event_name == 'release'
     needs: [preflight, release-decision]
     runs-on: ubuntu-24.04
-    environment: pypi
+    environment: pypi   # the owner's approval here is the authorization in owner sign-off mode (R032)
     permissions:
       contents: read
       id-token: write   # trusted publishing; no stored token
@@ -181,16 +198,26 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           mkdir -p "$RUNNER_TEMP/rel/dists"
-          gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p receipt.json -p receipt.json.sig -p report.json -p report.json.sig
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx owner-signoff.json; then
+            gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p owner-signoff.json
+          else
+            gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p receipt.json -p receipt.json.sig -p report.json -p report.json.sig
+          fi
           gh release download "$TAG" -D "$RUNNER_TEMP/rel/dists" -p 'custodiet_scientiam-*'
       - name: verify again, on the exact files about to be uploaded
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           commit=$(git rev-parse "refs/tags/$TAG^{commit}")
-          PYTHONPATH=python python3 -m custodes_cert.releasegate verify --root . --commit "$commit" \
-            --receipt "$RUNNER_TEMP/rel/receipt.json" --report "$RUNNER_TEMP/rel/report.json" \
-            --dists "$RUNNER_TEMP/rel/dists"
+          if [ -f "$RUNNER_TEMP/rel/owner-signoff.json" ]; then
+            # owner sign-off mode (R032): decision type OWNER-SIGNED; commit and artifact bindings only
+            PYTHONPATH=python python3 -m custodes_cert.releasegate verify --owner-signoff --root . --commit "$commit" \
+              --manifest "$RUNNER_TEMP/rel/owner-signoff.json" --dists "$RUNNER_TEMP/rel/dists"
+          else
+            PYTHONPATH=python python3 -m custodes_cert.releasegate verify --root . --commit "$commit" \
+              --receipt "$RUNNER_TEMP/rel/receipt.json" --report "$RUNNER_TEMP/rel/report.json" \
+              --dists "$RUNNER_TEMP/rel/dists"
+          fi
           mkdir -p dist && cp "$RUNNER_TEMP"/rel/dists/* dist/ && ls -la dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 

@@ -24,12 +24,24 @@ by the runner for a release run; `--dists DIR` names the built wheels and sdist)
 the publish workflow runs it with PYTHONPATH=python and no private key.
 
 CLI: python -m custodes_cert.releasegate verify --receipt R --report J --root ROOT --commit SHA --dists DIR
-Exit 0 = publish may proceed; 2 = refused (reasons on stderr)."""
+Exit 0 = publish may proceed; 2 = refused (reasons on stderr).
+
+Second mode, owner sign-off (owner ruling R032 and the owner's order of 19 December 2026): the owner's approval on the
+`pypi` GitHub environment is the authorization to publish, and no battery decision is required. The release then
+carries `owner-signoff.json` (schema custodes.ownersignoff/1, integers and strings only) instead of a receipt. The
+mode checks the commit binding and the artifacts only, because the 0.1.8.2 release went out from a stale commit and
+that is the failure to keep out: the manifest's `commit_tree` equals the tree of the tag's commit, the manifest's
+version is the pyproject.toml version at that commit, and the files offered are exactly the manifest's, each with
+the recorded sha256 and the version in its name, at least one wheel and one sdist. It does NOT check signatures or a
+battery decision, and it says so: the decision type of this mode is OWNER-SIGNED, never PASS.
+
+CLI: python -m custodes_cert.releasegate verify --owner-signoff --manifest M --root ROOT --commit SHA --dists DIR"""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -42,6 +54,10 @@ R_PUBLISH = "publish refused"
 POLICY_FILES = ("steps.toml", "gates/gates.toml", "lean/lean-toolchain")
 POLICY_GLOB = ("lean/Custodes/Policy", "**/*.lean")
 DIST_SUFFIXES = (".whl", ".tar.gz")
+OWNER_SIGNOFF_SCHEMA = "custodes.ownersignoff/1"
+OWNER_SIGNOFF_TEXT = "owner approval on the pypi environment"
+OWNER_SIGNOFF_FILE = "owner-signoff.json"
+OWNER_SIGNED = "OWNER-SIGNED"
 
 
 def _sha(p: Path) -> str:
@@ -176,16 +192,115 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     return out
 
 
+def pyproject_version(root: Path, commit: str) -> str | None:
+    """The `version = "..."` line of pyproject.toml at `commit` (the folder `root`), or None when absent."""
+    try:
+        text = _git(root, "show", f"{commit}:./pyproject.toml")
+    except ValueError:
+        return None
+    m = re.search(r'^version = "([^"]+)"', text, re.M)
+    return m.group(1) if m else None
+
+
+def dist_version(name: str) -> str | None:
+    """The version a wheel or sdist file name carries: custodiet_scientiam-<version>[-tags].whl or -<version>.tar.gz."""
+    if name.endswith(".whl"):
+        parts = name[:-4].split("-")
+        return parts[1] if len(parts) >= 2 else None
+    if name.endswith(".tar.gz"):
+        parts = name[:-7].split("-", 1)
+        return parts[1] if len(parts) == 2 else None
+    return None
+
+
+def owner_signoff_manifest(version: str, tree: str, dists: Path) -> dict[str, Any]:
+    """The manifest the owner-sign-off release attaches: version, the tree of the release commit, every dist's sha256."""
+    return {"schema": OWNER_SIGNOFF_SCHEMA, "version": version, "commit_tree": tree, "dists": dist_hashes(dists),
+            "signoff": OWNER_SIGNOFF_TEXT}
+
+
+def owner_signoff_problems(root: Path, commit: str, dists: Path, manifest: Path) -> list[str]:
+    """Why the files in `dists` may not be published under the owner's sign-off as the release of `commit`."""
+    if not manifest.is_file():
+        return [f"no {manifest.name}: no owner sign-off manifest, no publish"]
+    try:
+        doc: object = json.loads(manifest.read_bytes())
+    except ValueError as e:
+        return [f"owner sign-off manifest unreadable: {e}"]
+    if not isinstance(doc, dict):
+        return ["owner sign-off manifest is not a JSON object"]
+    m: dict[str, Any] = doc   # pyright: ignore[reportUnknownVariableType]
+    out: list[str] = []
+    if m.get("schema") != OWNER_SIGNOFF_SCHEMA:
+        out.append(f"manifest schema is {m.get('schema')!r}, not {OWNER_SIGNOFF_SCHEMA}")
+    if m.get("signoff") != OWNER_SIGNOFF_TEXT:
+        out.append(f"manifest has no signoff field reading {OWNER_SIGNOFF_TEXT!r}")
+    # the commit binding: the tree of the tag's commit
+    try:
+        want_tree = tree_of(root, commit)
+    except ValueError as e:
+        want_tree = ""
+        out.append(f"the tag's commit {commit[:12]} is not in this checkout ({e})")
+    if want_tree and m.get("commit_tree") != want_tree:
+        out.append(f"manifest tree {str(m.get('commit_tree'))[:12]} is not the tree of the tag's commit "
+                   f"{commit[:12]} ({want_tree[:12]})")
+    # the version: the manifest's equals pyproject.toml at that commit
+    ver = m.get("version")
+    if not isinstance(ver, str) or not ver:
+        out.append("manifest has no version")
+        ver = None
+    elif want_tree and pyproject_version(root, commit) != ver:
+        out.append(f"manifest version {ver!r} is not the pyproject.toml version at {commit[:12]} "
+                   f"({pyproject_version(root, commit)!r})")
+    # the artifacts
+    arts = m.get("dists")
+    if not isinstance(arts, dict) or not arts:
+        out.append("manifest records no dists (wheel and sdist sha256)")
+        return out
+    names: dict[str, Any] = arts   # pyright: ignore[reportUnknownVariableType]
+    if not any(n.endswith(".whl") for n in names) or not any(n.endswith(".tar.gz") for n in names):
+        out.append("manifest must record at least one wheel and one sdist")
+    have = dist_hashes(dists) if dists.is_dir() else {}
+    for n in sorted(set(have) - set(names)):
+        out.append(f"{n} is offered for upload but the manifest does not record it")
+    for n in sorted(set(names) - set(have)):
+        out.append(f"{n} is recorded in the manifest but not offered for upload")
+    for n in sorted(set(names) & set(have)):
+        if have[n] != names[n]:
+            out.append(f"{n} hashes to {have[n][:12]}, the manifest recorded {str(names[n])[:12]}")
+    if ver is not None:
+        for n in sorted(set(names) | set(have)):
+            if dist_version(n) != ver:
+                out.append(f"{n} does not carry the manifest version {ver}")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m custodes_cert.releasegate", description=(__doc__ or "").split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    v = sub.add_parser("verify", help="check a signed release decision against a commit and the files to upload")
-    v.add_argument("--receipt", required=True)
-    v.add_argument("--report", required=True)
+    v = sub.add_parser("verify", help="check a signed release decision (or, with --owner-signoff, the owner's "
+                                      "sign-off manifest) against a commit and the files to upload")
+    v.add_argument("--receipt")
+    v.add_argument("--report")
+    v.add_argument("--owner-signoff", action="store_true",
+                   help="owner sign-off mode (R032): check --manifest and the artifacts, no signatures, no battery decision")
+    v.add_argument("--manifest", help="owner-signoff.json (with --owner-signoff)")
     v.add_argument("--root", default=".", help="the checkout at the tag's commit (keys/allowed_signers)")
     v.add_argument("--commit", required=True, help="the tag's commit (full sha)")
     v.add_argument("--dists", required=True, help="the folder of wheels and sdist to be uploaded")
     a = ap.parse_args(argv)
+    if a.owner_signoff:
+        if not a.manifest:
+            ap.error("--owner-signoff needs --manifest")
+        errs = owner_signoff_problems(Path(a.root).resolve(), a.commit, Path(a.dists), Path(a.manifest))
+        for e in errs:
+            print(f"REFUSE {R_PUBLISH}: {e}", file=sys.stderr)
+        if not errs:
+            print(f"GO: decision type {OWNER_SIGNED}, not PASS: no signature and no battery decision were checked; "
+                  f"the owner's sign-off covers {a.commit[:12]} and every file in {a.dists}")
+        return 2 if errs else 0
+    if not a.receipt or not a.report:
+        ap.error("verify needs --receipt and --report (or --owner-signoff with --manifest)")
     errs = problems(Path(a.receipt), Path(a.report), Path(a.root).resolve(), a.commit, Path(a.dists))
     for e in errs:
         print(f"REFUSE {R_PUBLISH}: {e}", file=sys.stderr)
