@@ -251,12 +251,12 @@ def test_a_stale_generated_file_is_found_in_seconds_not_after_the_suite(tmp_path
     spec = ('[[generated]]\nname = "demo"\npaths = ["x"]\ngenerate = ["{python}", "gen.py"]\n'
             'check = ["{python}", "-c", "import sys; sys.exit(%d)"]\nrequires = "gen.py"\n')
     (root / "tools" / "generated.toml").write_text(spec % 0, encoding="utf-8")
-    assert smoke.generated_problems(root) == ([], "1 generated sets current")
+    assert smoke.generated_problems(root) == ([], "1 generated sets sound")
     (root / "tools" / "generated.toml").write_text(spec % 1, encoding="utf-8")   # the sabotage: the file is stale
     problems, _ = smoke.generated_problems(root)
     assert len(problems) == 1 and problems[0].startswith("demo: stale")
     (root / "gen.py").unlink()   # an entry whose generator is absent in a checkout is skipped, as git_maint does
-    assert smoke.generated_problems(root) == ([], "0 generated sets current")
+    assert smoke.generated_problems(root) == ([], "0 generated sets sound")
 
 
 def test_a_passing_lane_writes_a_receipt_a_launch_accepts_for_that_tree_only(tmp_path: Path,
