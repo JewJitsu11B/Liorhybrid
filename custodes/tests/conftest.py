@@ -196,3 +196,12 @@ def _no_g3_wrapper_outlives_its_test() -> Any:
         return
     leaked = [n for n in _G3_WRAPPED if getattr(getattr(g3, n, None), "__module__", "") == "custodes_cert.keycompat"]
     assert not leaked, f"a test left keycompat wrappers installed on g3_replay: {leaked}"
+
+
+@pytest.fixture(autouse=True)
+def _not_a_release_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite runs inside a release battery, and the runner gives a release run CUSTODES_COLD=1 (nothing is
+    reused, A30), which every step it starts inherits. A test must not depend on that: the three self-test
+    compatibility tests of tests/test_keycompat.py record a full run, which a cold environment refuses, and refused
+    the 19 Dec 2026 cold battery. Every test starts without it; a test of the cold rule sets it itself."""
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)

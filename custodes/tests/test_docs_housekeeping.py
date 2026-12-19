@@ -20,6 +20,7 @@ The tools are loaded by file path under names outside the beartype claw's packag
 from __future__ import annotations
 
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,23 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 TOOLS = REPO / "tools"
-REV19_PDF = REPO / "docs" / "drafts" / "fm" / "FM_3-21_LEAN_rev19_2026-12-18-2.pdf"
+REV19_DRAFTS = REPO / "docs" / "drafts" / "fm"
+_REV19_NAME = re.compile(r"FM_3-21_LEAN_rev19_(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.pdf")
+
+
+def newest_rev19_draft(folder: Path = REV19_DRAFTS) -> Path:
+    """The newest filed rev. 19 draft (date, then serial). The recaps source moves with every update of the draft, so
+    the test reads the PDF built from it, never a fixed older one (the 19 Dec 2026 cold battery failed here: the test
+    named the 18 Dec draft, and the recaps of pages 8 and 24 no longer matched it after the next update)."""
+    found: list[tuple[tuple[str, int], Path]] = []
+    for p in folder.glob("FM_3-21_LEAN_rev19_*.pdf"):
+        m = _REV19_NAME.fullmatch(p.name)
+        if m is not None:
+            found.append(((m.group(1), int(m.group(2) or 0)), p))
+    return max(found)[1] if found else folder / "FM_3-21_LEAN_rev19_absent.pdf"
+
+
+REV19_PDF = newest_rev19_draft()
 REV19_SRC = REPO / "docs" / "manual" / "src" / "fm_rev19"
 
 
@@ -332,6 +349,14 @@ def test_recap_swap_flagged_on_the_rev19_draft() -> None:
     pages = recaps.pdf_pages(REV19_PDF)
     pick = {k: rec[k] for k in (8, 24)}   # the Kan band and the two classic games
     prop_recap_swap_flagged(recaps, pick, pages, 8, 24)
+
+
+def test_newest_rev19_draft_is_the_last_by_date_then_serial(tmp_path: Path) -> None:
+    for n in ("2026-12-18-2", "2026-12-19", "2026-12-19-9", "2026-12-19-10", "2026-12-17-30"):
+        (tmp_path / f"FM_3-21_LEAN_rev19_{n}.pdf").write_bytes(b"%PDF")
+    (tmp_path / "FM_3-21_LEAN_rev19_notes.pdf").write_bytes(b"%PDF")   # not a dated draft
+    assert newest_rev19_draft(tmp_path).name == "FM_3-21_LEAN_rev19_2026-12-19-10.pdf"
+    assert not newest_rev19_draft(tmp_path / "none").is_file()
 
 
 def test_recap_footer_is_not_evidence() -> None:
