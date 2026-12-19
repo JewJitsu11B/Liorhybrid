@@ -1720,6 +1720,162 @@ breaks = ["bounds_exact"]
 
 [[tag]]
 source = "tools/independent/fixtures/z3/faults.toml"
+fault = "g5_fixture_wrong_result"
+spec_id = "Q.unique_solve"
+breaks = ["solves"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_pareto_dominated_cooperate"
+spec_id = "Q.game_pareto_dominated"
+breaks = ["strictly_better_one"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_value_off"
+spec_id = "Q.game_zero_sum_value"
+breaks = ["guarantee_player0"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_game_abstain_on_accept"
+spec_id = "Q.game_interval_abstain"
+breaks = ["u_no_not_equilibrium"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_contrast_tie/verdict_to_accept"
+spec_id = "Q.mod_contrast"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_cond_tie/verdict_to_accept"
+spec_id = "Q.mod_conditional"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_contrast_accept/bound_off_by_one"
+spec_id = "Q.mod_contrast"
+breaks = ["bounds_exact"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_cond_reject/bound_off_by_one"
+spec_id = "Q.mod_conditional"
+breaks = ["upper_exact"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_contrast_accept/strata_swapped"
+spec_id = "Q.mod_contrast"
+breaks = ["bounds_exact"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_contrast_accept/triangle_broken"
+spec_id = "Q.mod_contrast"
+breaks = ["consistent"]
+
+[[tag]]
+source = "python/check_moderation.py"
+fault = "dose_cond_accept/inconsistent_value"
+spec_id = "Q.mod_conditional"
+breaks = ["consistent"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_inv_entry_off"
+spec_id = "Q.inverse"
+breaks = ["product_identity"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_inv_singular_a"
+spec_id = "Q.inverse"
+breaks = ["product_identity"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_det_off_by_one"
+spec_id = "Q.det"
+breaks = ["d_diag_product"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_det_pivot_sign"
+spec_id = "Q.det"
+breaks = ["d_diag_product"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_nullity_k_r_shifted"
+spec_id = "Q.nullity"
+breaks = ["n_independent", "range_rank"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_nullity_r_high"
+spec_id = "Q.nullity"
+breaks = ["dims_sum", "range_rank"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_singular_x_zero"
+spec_id = "Q.singular"
+breaks = ["x_nonzero"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_singular_identity"
+spec_id = "Q.singular"
+breaks = ["kernel_vector"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_unitary_entry_doubled"
+spec_id = "QI.unitary"
+breaks = ["rows_orthogonal", "rows_unit_norm"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_spin_i_times_m"
+spec_id = "QI.spin"
+breaks = ["det_m_one"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_spin_lambda_off"
+spec_id = "QI.spin"
+breaks = ["lambda_from_m", "lorentz_metric", "proper"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_monoid_not_assoc"
+spec_id = "Fin.monoid"
+breaks = ["associative"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_monoid_wrong_identity"
+spec_id = "Fin.monoid"
+breaks = ["left_identity", "right_identity"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_marg_lower_too_high"
+spec_id = "Q.marg_lower"
+breaks = ["attain_value", "bound_value", "dual_value"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_marg_lower_too_low"
+spec_id = "Q.marg_lower"
+breaks = ["attain_value", "bound_value", "dual_value"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
 fault = "z3_refuse_float"
 spec_id = "Q.unique_solve"
 breaks = ["form.exact_rationals"]
@@ -2642,416 +2798,386 @@ note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/result:d"
+fault = "det/result:d"
 spec_id = "Q.det"
 breaks = ["d_diag_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/witness:U"
+fault = "det/witness:U"
 spec_id = "Q.det"
 breaks = ["d_diag_product", "lu_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/input:A"
+fault = "det/input:A"
 spec_id = "Q.det"
 breaks = ["lu_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/result:d"
+fault = "det_pivot/result:d"
 spec_id = "Q.det"
 breaks = ["d_diag_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/witness:U"
+fault = "det_pivot/witness:U"
 spec_id = "Q.det"
 breaks = ["d_diag_product", "lu_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/input:A"
+fault = "det_pivot/input:A"
 spec_id = "Q.det"
 breaks = ["lu_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/witness:swaps-dropped"
+fault = "det_pivot/witness:swaps-dropped"
 spec_id = "Q.det"
 breaks = ["d_diag_product", "lu_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/witness:swaps-redirected"
+fault = "det_pivot/witness:swaps-redirected"
 spec_id = "Q.det"
 breaks = ["lu_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/result:B"
+fault = "inverse/result:B"
 spec_id = "Q.inverse"
 breaks = ["product_identity"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/input:A"
+fault = "inverse/input:A"
 spec_id = "Q.inverse"
 breaks = ["product_identity"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "monoid_z4.json/input:T"
+fault = "monoid_z4/input:T"
 spec_id = "Fin.monoid"
 breaks = ["associative", "left_identity"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/result:N"
+fault = "nullity_hodge/result:N"
 spec_id = "Q.nullity"
 breaks = ["n_in_kernel"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/witness:R"
+fault = "nullity_hodge/witness:R"
 spec_id = "Q.nullity"
 breaks = ["range_rank"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/input:A"
+fault = "nullity_hodge/input:A"
 spec_id = "Q.nullity"
 breaks = ["n_in_kernel", "range_rank"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/witness:L"
+fault = "posdef/witness:L"
 spec_id = "Q.posdef"
 breaks = ["l_unit_lower", "ldl_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/result:dv"
+fault = "posdef/result:dv"
 spec_id = "Q.posdef"
 breaks = ["ldl_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/input:A"
+fault = "posdef/input:A"
 spec_id = "Q.posdef"
 breaks = ["ldl_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/witness:L"
+fault = "posdef_qi/witness:L"
 spec_id = "QI.posdef"
 breaks = ["l_unit_lower", "ldl_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/result:dv"
+fault = "posdef_qi/result:dv"
 spec_id = "QI.posdef"
 breaks = ["ldl_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/input:A"
+fault = "posdef_qi/input:A"
 spec_id = "QI.posdef"
 breaks = ["ldl_product"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/witness:x"
+fault = "singular/witness:x"
 spec_id = "Q.singular"
 breaks = ["kernel_vector"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/input:A"
+fault = "singular/input:A"
 spec_id = "Q.singular"
 breaks = ["kernel_vector"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/witness:x-zero"
+fault = "singular/witness:x-zero"
 spec_id = "Q.singular"
 breaks = ["x_nonzero"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/result:L"
+fault = "spin_boost/result:L"
 spec_id = "QI.spin"
 breaks = ["lambda_from_m", "lorentz_metric", "proper"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/input:M"
+fault = "spin_boost/input:M"
 spec_id = "QI.spin"
 breaks = ["det_m_one", "lambda_from_m"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/result:x"
+fault = "unique_solve/result:x"
 spec_id = "Q.unique_solve"
 breaks = ["solves"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/witness:B"
+fault = "unique_solve/witness:B"
 spec_id = "Q.unique_solve"
 breaks = ["left_inverse"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/input:A"
+fault = "unique_solve/input:A"
 spec_id = "Q.unique_solve"
 breaks = ["left_inverse", "solves"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/input:A"
+fault = "unitary/input:A"
 spec_id = "QI.unitary"
 breaks = ["rows_orthogonal", "rows_unit_norm"]
 note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/non-canonical-rational"
+fault = "det/non-canonical-rational"
 spec_id = "Q.det"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/float"
+fault = "det/float"
 spec_id = "Q.det"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/dropped-row"
+fault = "det/dropped-row"
 spec_id = "Q.det"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/non-canonical-rational"
+fault = "det_pivot/non-canonical-rational"
 spec_id = "Q.det"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/float"
+fault = "det_pivot/float"
 spec_id = "Q.det"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/dropped-row"
+fault = "det_pivot/dropped-row"
 spec_id = "Q.det"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/non-canonical-rational"
+fault = "inverse/non-canonical-rational"
 spec_id = "Q.inverse"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/float"
+fault = "inverse/float"
 spec_id = "Q.inverse"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/dropped-row"
+fault = "inverse/dropped-row"
 spec_id = "Q.inverse"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/non-canonical-rational"
+fault = "nullity_hodge/non-canonical-rational"
 spec_id = "Q.nullity"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/float"
+fault = "nullity_hodge/float"
 spec_id = "Q.nullity"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/dropped-row"
+fault = "nullity_hodge/dropped-row"
 spec_id = "Q.nullity"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/non-canonical-rational"
+fault = "posdef/non-canonical-rational"
 spec_id = "Q.posdef"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/float"
+fault = "posdef/float"
 spec_id = "Q.posdef"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/dropped-row"
+fault = "posdef/dropped-row"
 spec_id = "Q.posdef"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/non-canonical-rational"
+fault = "posdef_qi/non-canonical-rational"
 spec_id = "QI.posdef"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/float"
+fault = "posdef_qi/float"
 spec_id = "QI.posdef"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/dropped-row"
+fault = "posdef_qi/dropped-row"
 spec_id = "QI.posdef"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/non-canonical-rational"
+fault = "singular/non-canonical-rational"
 spec_id = "Q.singular"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/float"
+fault = "singular/float"
 spec_id = "Q.singular"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/dropped-row"
+fault = "singular/dropped-row"
 spec_id = "Q.singular"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/non-canonical-rational"
+fault = "spin_boost/non-canonical-rational"
 spec_id = "QI.spin"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/float"
+fault = "spin_boost/float"
 spec_id = "QI.spin"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/dropped-row"
+fault = "spin_boost/dropped-row"
 spec_id = "QI.spin"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/non-canonical-rational"
+fault = "unique_solve/non-canonical-rational"
 spec_id = "Q.unique_solve"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/float"
+fault = "unique_solve/float"
 spec_id = "Q.unique_solve"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/dropped-row"
+fault = "unique_solve/dropped-row"
 spec_id = "Q.unique_solve"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/non-canonical-rational"
+fault = "unitary/non-canonical-rational"
 spec_id = "QI.unitary"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/float"
+fault = "unitary/float"
 spec_id = "QI.unitary"
 breaks = ["form.exact_rationals"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/dropped-row"
+fault = "unitary/dropped-row"
 spec_id = "QI.unitary"
 breaks = ["form.shapes"]
-note = "evaluated by tools/condition_eval.py"
 
 [[tag]]
 source = "python/check_marginal.py"
@@ -3149,271 +3275,277 @@ out_of_scope = "a Marginal.lean model claim, not a registry certificate"
 
 [[tag]]
 source = "tools/independent/fixtures/z3/faults.toml"
+fault = "g5_fixture_stale_hash_x_wrong"
+spec_id = ""
+out_of_scope = "an envelope corruption (stale sha256): refused before any spec condition is read"
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
 fault = "g5_fixture_unknown_spec"
 spec_id = ""
 out_of_scope = "spec_id Q.magic is not in the registry: tests the scope refusal"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/stale-sha256"
+fault = "det/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/schema-version"
+fault = "det/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/unknown-spec"
+fault = "det/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det.json/relabelled-spec"
+fault = "det/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/stale-sha256"
+fault = "det_pivot/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/schema-version"
+fault = "det_pivot/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/unknown-spec"
+fault = "det_pivot/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "det_pivot.json/relabelled-spec"
+fault = "det_pivot/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/stale-sha256"
+fault = "inverse/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/schema-version"
+fault = "inverse/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/unknown-spec"
+fault = "inverse/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "inverse.json/relabelled-spec"
+fault = "inverse/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "monoid_z4.json/stale-sha256"
+fault = "monoid_z4/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "monoid_z4.json/schema-version"
+fault = "monoid_z4/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "monoid_z4.json/unknown-spec"
+fault = "monoid_z4/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "monoid_z4.json/relabelled-spec"
+fault = "monoid_z4/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/stale-sha256"
+fault = "nullity_hodge/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/schema-version"
+fault = "nullity_hodge/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/unknown-spec"
+fault = "nullity_hodge/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "nullity_hodge.json/relabelled-spec"
+fault = "nullity_hodge/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/stale-sha256"
+fault = "posdef/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/schema-version"
+fault = "posdef/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/unknown-spec"
+fault = "posdef/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef.json/relabelled-spec"
+fault = "posdef/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/stale-sha256"
+fault = "posdef_qi/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/schema-version"
+fault = "posdef_qi/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/unknown-spec"
+fault = "posdef_qi/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "posdef_qi.json/relabelled-spec"
+fault = "posdef_qi/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/stale-sha256"
+fault = "singular/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/schema-version"
+fault = "singular/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/unknown-spec"
+fault = "singular/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "singular.json/relabelled-spec"
+fault = "singular/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/stale-sha256"
+fault = "spin_boost/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/schema-version"
+fault = "spin_boost/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/unknown-spec"
+fault = "spin_boost/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "spin_boost.json/relabelled-spec"
+fault = "spin_boost/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/stale-sha256"
+fault = "unique_solve/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/schema-version"
+fault = "unique_solve/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/unknown-spec"
+fault = "unique_solve/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unique_solve.json/relabelled-spec"
+fault = "unique_solve/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/stale-sha256"
+fault = "unitary/stale-sha256"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/schema-version"
+fault = "unitary/schema-version"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/unknown-spec"
+fault = "unitary/unknown-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 
 [[tag]]
 source = "gates/g5_certs.py"
-fault = "unitary.json/relabelled-spec"
+fault = "unitary/relabelled-spec"
 spec_id = ""
 out_of_scope = "an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before any spec condition is read"
 

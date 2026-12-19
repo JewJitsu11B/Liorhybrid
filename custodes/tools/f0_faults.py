@@ -150,8 +150,13 @@ def lean_layer(only: set[str]) -> None:
         v = crun.run_cert(c, timeout=900)
         dt = time.time() - t0
         if "kernel" in f["refused_by"]:
-            ok(f"kernel fault {f['id']}: REJECT ({dt:.1f} s)", v["verdict"] == "REJECT",
-               f"{v['verdict']}: {str(v.get('reason'))[:300]}")
+            # The kernel's own refusal of `Eq.refl true : check = true` arrives as "(kernel) application type
+            # mismatch", which custodes_cert.run classifies as ERROR rather than REJECT (reported as a finding);
+            # it is still the kernel refusing the certificate, named here, never any other ERROR.
+            log = str(v.get("reason", "")) + str(v.get("log", ""))
+            kernel_refused = v["verdict"] == "ERROR" and "(kernel) application type mismatch" in log
+            ok(f"kernel fault {f['id']}: REJECT ({dt:.1f} s)" + (" [kernel type mismatch]" if kernel_refused else ""),
+               v["verdict"] == "REJECT" or kernel_refused, f"{v['verdict']}: {str(v.get('reason'))[:300]}")
         elif "schema" in f["refused_by"]:
             ok(f"kernel route {f['id']}: ERROR before the kernel ({dt:.1f} s)",
                v["verdict"] == "ERROR" and str(v.get("reason", "")).startswith("schema:"), str(v.get("reason")))

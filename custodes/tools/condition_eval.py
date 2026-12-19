@@ -143,16 +143,16 @@ def _f0(s: str, d: dict[str, Any], out: set[str]) -> None:
             out.add("d_diag_product")
     elif s in ("Q.posdef", "QI.posdef"):
         if s == "Q.posdef":
-            A = [[(v, F(0)) for v in r] for r in qm(d["A"])]
-            L = [[(v, F(0)) for v in r] for r in qm(d["L"])]
+            GA = [[(v, F(0)) for v in r] for r in qm(d["A"])]
+            GL = [[(v, F(0)) for v in r] for r in qm(d["L"])]
             dv = [(v, F(0)) for v in qv(d["dv"])]
         else:
-            A, L, dv = gm(d["A"]), gm(d["L"]), [schema.dec_qi(v) for v in d["dv"]]
-        n = len(A)
+            GA, GL, dv = gm(d["A"]), gm(d["L"]), [schema.dec_qi(v) for v in d["dv"]]
+        n = len(GA)
         D = [[dv[i] if i == j else (F(0), F(0)) for j in range(n)] for i in range(n)]
-        if gmulm(gmulm(L, D), ch(L)) != A:
+        if gmulm(gmulm(GL, D), ch(GL)) != GA:
             out.add("ldl_product")
-        if not unit_lower(L, (F(1), F(0)), (F(0), F(0))):
+        if not unit_lower(GL, (F(1), F(0)), (F(0), F(0))):
             out.add("l_unit_lower")
         if any(z[1] != 0 or z[0] <= 0 for z in dv):
             out.add("pivots_positive")
@@ -168,12 +168,12 @@ def _f0(s: str, d: dict[str, Any], out: set[str]) -> None:
         if k + r != n:
             out.add("dims_sum")
     elif s == "QI.unitary":
-        A = gm(d["A"])
-        P = gmulm(A, ch(A))
-        n = len(A)
-        if any(P[i][i] != (F(1), F(0)) for i in range(n)):
+        GU = gm(d["A"])
+        GP = gmulm(GU, ch(GU))
+        n = len(GU)
+        if any(GP[i][i] != (F(1), F(0)) for i in range(n)):
             out.add("rows_unit_norm")
-        if any(P[i][j] != (F(0), F(0)) for i in range(n) for j in range(n) if i != j):
+        if any(GP[i][j] != (F(0), F(0)) for i in range(n) for j in range(n) if i != j):
             out.add("rows_orthogonal")
     elif s == "QI.spin":
         M, L = gm(d["M"]), qm(d["L"])
