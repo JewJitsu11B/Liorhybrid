@@ -26,6 +26,8 @@ sys.path.insert(0, str(REPO / "python"))
 sys.path.insert(0, str(REPO))
 from custodes_cert import emit, sat, schema, specs, specs_sat  # noqa: E402
 
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
+
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 CORPUS = REPO / "python" / "corpus" / "sat"
 # tools/mutmut_run.sh sets CUSTODES_MUTMUT_STAGE=1: the tests that only run checkout scripts in a subprocess
@@ -61,7 +63,7 @@ def test_faults_and_sabotage_python_z3_heartbeat_scope() -> None:
     r = run("tools/sat_faults.py", "--sabotage")
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-2000:]
     for d in ("python", "tools", "gates"):
-        assert not list((REPO / d).rglob("*_sabotage_tmp*"))
+        assert not list((REPO / d).rglob(f"*_{SBT}_sabotage_tmp*"))
 
 
 def test_recheck_shares_no_code() -> None:

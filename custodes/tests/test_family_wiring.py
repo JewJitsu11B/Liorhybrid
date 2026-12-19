@@ -6,6 +6,7 @@ Every check that can be weakened has a sabotage below: a copy named *_sabotage_t
 (deleted in a finally block), which must then miss its planted fault."""
 from __future__ import annotations
 
+import os
 import json
 import subprocess
 import sys
@@ -17,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT))
 from custodes_cert import selftest, specs  # noqa: E402
+
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 NEW_PREFIXES = ("Q.coop_", "Q.mod_", "Q.vote_", "Q.lp_iis", "Q.marg_")
 Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
@@ -98,7 +101,7 @@ def test_z3_decides_the_iis_corpus_and_refutes_the_claim_faults() -> None:
 def test_z3_iis_sabotage_is_caught(old: str, new: str, fault: str, missed: str) -> None:
     src = Z3.read_text()
     assert src.count(old) == 1, missed
-    sab = Z3.with_name(f"z3_certs_iis_{fault[4:-5]}_sabotage_tmp.py")   # next to the original: same ROOT
+    sab = Z3.with_name(f"z3_certs_iis_{fault[4:-5]}_{SBT}_sabotage_tmp.py")   # next to the original: same ROOT
     try:
         sab.write_text(src.replace(old, new))
         out = _z3(sab, ROOT / "python" / "faults" / "iis" / fault)
@@ -137,7 +140,7 @@ def test_famscope_sabotage_is_caught() -> None:
     src = (ROOT / "gates" / "famscope_check.py").read_text()
     old = "        for s in sorted({r for r in registry if prefix and r.startswith(prefix)} - listed):\n"
     assert src.count(old) == 1
-    sab = ROOT / "gates" / "famscope_check_sabotage_tmp.py"
+    sab = ROOT / "gates" / f"famscope_check_{SBT}_sabotage_tmp.py"
     try:
         sab.write_text(src.replace(old, "        for s in sorted(set[str]()):\n"))
         r = _famscope(sab, ROOT / "gates" / "fixtures" / "famscope" / "fail_kind_without_scope_text")
