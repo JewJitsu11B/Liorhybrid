@@ -83,7 +83,7 @@ R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg",
-                 "kind", "disk_gb", "after", "mem_gb")
+                 "kind", "disk_gb", "after", "mem_gb", "threads")
 # A2 (v0.1.8.1 step 15): a step's kind. "decide" (the default) decides release or refuse; "record" runs and its
 # verdict is reported and signed, but never decides: only whether it ran at all (Policy/Gate.lean, judgeK).
 KINDS = ("decide", "record")
@@ -142,6 +142,7 @@ class Step:
     disk_gb: float | None = None   # GB it may write; None: the preflight's small default (disk hold)
     after: tuple[str, ...] = ()  # steps whose end this step waits for (it reads their output); selected ones only
     mem_gb: int | None = None    # memory it needs at peak, in whole GB: admitted only while the run's budget has room
+    threads: int = 1             # cores it keeps busy at once: it takes that many of the run's job slots (at most all)
 
     @property
     def is_tool_step(self) -> bool:
@@ -343,7 +344,17 @@ def _parse_step(raw: object, n: int) -> Step:
                 release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False,
                 kind=_kind(t, sid, where), disk_gb=_step_disk(t, where),
                 after=tuple(dict.fromkeys(_str_list(t["after"], f"{where} after"))) if "after" in t else (),
-                mem_gb=_mem_gb(t, where))
+                mem_gb=_mem_gb(t, where), threads=_threads(t, where))
+
+
+def _threads(t: Mapping[str, object], where: str) -> int:
+    """A step's optional threads: how many cores it keeps busy at once (default 1)."""
+    if "threads" not in t:
+        return 1
+    v = _int(t["threads"], f"{where} threads")
+    if v <= 0:
+        raise ConfigError(f"{where} threads must be positive")
+    return v
 
 
 def _mem_gb(t: Mapping[str, object], where: str) -> int | None:
@@ -1161,7 +1172,9 @@ def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome]
               budget_gb: int | None = None) -> None:
     """Run `steps` with ctx.jobs slots: a step starts once every step it names in `after` (among `steps`) has
     ended, longest estimate first, and, when a budget is known, only while the declared mem_gb of the running
-    steps plus its own fits in it (a step alone always starts, so an oversized one cannot stall the run)."""
+    steps plus its own fits in it (a step alone always starts, so an oversized one cannot stall the run). A step
+    takes `threads` of the ctx.jobs slots (at most all of them), so a step that runs several processes is not
+    starved by steps started beside it."""
     if not steps:
         return
     ids = {s.id for s in steps}
@@ -1169,15 +1182,22 @@ def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome]
     running: dict[concurrent.futures.Future[StepOutcome], Step] = {}
     done: set[str] = set()
 
+    def slots(s: Step) -> int:
+        return min(s.threads, ctx.jobs)
+
     def fits(s: Step) -> bool:
-        if budget_gb is None or s.mem_gb is None or not running:
+        if not running:
+            return True
+        if sum(slots(r) for r in running.values()) + slots(s) > ctx.jobs:
+            return False
+        if budget_gb is None or s.mem_gb is None:
             return True
         return sum(r.mem_gb or 0 for r in running.values()) + s.mem_gb <= budget_gb
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=ctx.jobs, thread_name_prefix="custodiet-step") as ex:
         while pending or running:
             for s in list(pending):
-                if len(running) >= ctx.jobs:
+                if sum(slots(r) for r in running.values()) >= ctx.jobs:
                     break
                 if all(a in done or a not in ids for a in s.after) and fits(s):
                     pending.remove(s)

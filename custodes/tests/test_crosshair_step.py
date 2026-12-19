@@ -15,10 +15,13 @@ smallest budget that caught it every time.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
@@ -62,3 +65,43 @@ def test_step_fast_sub_and_planted_fault(tmp_path: Path) -> None:
     assert "sub(" in str(faults[0]["counterexample"])
     assert res["gil_off"] is True                      # the step process itself kept the GIL off
     assert gil_off() and no_crosshair_loaded()         # and so did this one
+
+
+def step_module() -> ModuleType:
+    """tools/crosshair_step.py by file path, under a name the claw does not cover (it never imports CrossHair)."""
+    spec = importlib.util.spec_from_file_location("crosshair_step_for_tests", REPO / "tools" / "crosshair_step.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod   # its dataclasses look their module up by name
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_planted_fault_caught_under_load_and_missed_without_its_postconditions(tmp_path: Path) -> None:
+    """A planted fault missed at the real budget is retried at its own (fault_per_condition_timeout), so a catch
+    does not depend on machine load: the fault is caught with four CPU burners beside it. Sabotage: the catcher's
+    postconditions removed from a copy of the script; the same fault is then not caught, retry included."""
+    cs = step_module()
+    burners = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(4)]
+    try:
+        fr: dict[str, Any] = cs.check_one_fault("crosshair_sub_off_by_one")
+    finally:
+        for b in burners:
+            b.kill()
+            b.wait()
+    assert fr["caught"] is True and fr["counterexample"], fr
+    assert gil_off() and no_crosshair_loaded()
+    root = tmp_path / "co"
+    (root / "python").mkdir(parents=True)
+    for s in cs.SCRIPTS:
+        shutil.copyfile(REPO / s, root / s)
+    script = root / "python" / "check_kan_bounds.py"
+    head, rest = script.read_text(encoding="utf-8").split("\ndef sub(", 1)
+    body, sep, tail = rest.partition("\ndef ")
+    assert "post:" in body
+    body = "\n".join(ln for ln in body.split("\n") if "post:" not in ln)
+    script.write_text(head + "\ndef sub(" + body + sep + tail, encoding="utf-8")
+    # a short retry: with its postconditions gone CrossHair still searches the function (for exceptions) to the
+    # end of each budget, and the full retry budget would cost 300 s to show nothing more
+    fr = cs.check_one_fault("crosshair_sub_off_by_one", timeout=10, src_root=root, retry_timeout=20)
+    assert fr["caught"] is False and len(fr["passes_s"]) == 2, fr   # missed, and retried before saying so

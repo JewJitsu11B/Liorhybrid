@@ -100,6 +100,7 @@ def test_shipped_registry_has_no_exclusive_step_and_declares_its_waits() -> None
     assert set(by["docstats"].after) == {"selftest", "g1"}
     assert by["attacks"].after == ("g3", "g4")
     assert by["pytest_lean"].mem_gb == 8
+    assert by["crosshair"].threads == 2   # tools/crosshair.toml jobs = 2
     assert "tools/sabotage_tmp.py" in (by["beartype"].scope or {}).get("paths", [])
 
 
@@ -142,6 +143,18 @@ def test_mem_gb_admission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sabot
     assert order.index(("start", "b")) < order.index(("end", "a")), order
 
 
+def test_threads_take_slots(tmp_path: Path, sabotaged_runner: Make) -> None:
+    """Two slots, a step of threads = 2: nothing starts beside it. Sabotage: every step takes one slot."""
+    body = step("wide", 0.4, est=50, extra="threads = 2") + step("b", 0.1)
+    root = checkout(tmp_path, body)
+    order = events(runner, root, jobs=2)
+    assert order.index(("end", "wide")) < order.index(("start", "b")), order
+    bad = sabotaged_runner("        return min(s.threads, ctx.jobs)\n", "        return 1\n")
+    (root / "rep").rename(root / "rep0")
+    order = events(bad, root, jobs=2)
+    assert order.index(("start", "b")) < order.index(("end", "wide")), order
+
+
 def test_oversized_step_still_runs_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CUSTODES_BUDGET_GB", "4")
     order = events(runner, checkout(tmp_path, step("big", 0.1, extra="mem_gb = 8")), jobs=2)
@@ -153,6 +166,7 @@ def test_oversized_step_still_runs_alone(tmp_path: Path, monkeypatch: pytest.Mon
     ('after = ["x"]', "cannot wait for itself"),
     ('after = ["y"]\n', "has a cycle"),
     ("mem_gb = 0", "mem_gb must be positive"),
+    ("threads = 0", "threads must be positive"),
 ])
 def test_registry_refuses_bad_after_and_mem(tmp_path: Path, extra: str, why: str) -> None:
     other = step("y", 0.1, extra='after = ["x"]') if "cycle" in why else step("y", 0.1)

@@ -425,6 +425,7 @@ title = "CrossHair: symbolic search for contract counterexamples"
 description = "CrossHair searches symbolically for inputs that break the contracts on the exact helpers of check_kan_bounds.py and check_verdicts.py: truncated subtraction and addition on [0, inf], the consistency test, and through an integer harness the Kan band L <= U, L = U = data at observed points, the enclosure of every admissible extension, and the four verdicts of diagnose. It runs in its own process (its tracer turns the GIL on). Search, not proof: no counterexample within the budget is evidence. Eight planted faults must each yield a concrete counterexample. A failure means a counterexample was found, a condition was not searched, or a planted fault was missed."
 command = ["{python}", "tools/crosshair_step.py", "--result", "{result}"]
 needs = ["python", "crosshair"]
+threads = 2   # tools/crosshair.toml jobs = 2: two `crosshair check` processes at once, each single-threaded
 est_s = 700
 timeout_s = 1380   # A3: ledger max 685.525 s, x2, rounded up to a minute, floor 300 s
 interpreter = "subprocess"

@@ -31,13 +31,15 @@ What is recorded, all taken from CrossHair's own output, never from the declarat
   faults               each planted fault of tools/crosshair.toml, applied to a temporary copy of its script,
                        with the concrete counterexample CrossHair found (caught) or none (not caught), and the
                        seconds its search took.
-Planted faults are searched with their own, larger budget (fault_per_condition_timeout, CPU seconds): CrossHair
-stops a condition at its first counterexample, so a caught fault costs only the time to find it, and the larger
-budget costs time only when a fault is missed, which fails the step anyway. With the real conditions' budget
-(30 CPU s), crosshair_ver_L_wrong_direction was missed once under machine load (19 Dec 2026 release run, 7 of 8
-caught; 8 of 8 in the battery before): a CPU second buys less search on a loaded machine (shared cores and
-caches), so a fault catch that fits the budget only on an idle machine was a flaky gate. The real conditions'
-search is unchanged.
+A planted fault missed at the real conditions' budget is searched once more with its own, larger budget
+(fault_per_condition_timeout, CPU seconds), and that retry stops at the first counterexample from a catcher. With
+30 CPU s, crosshair_ver_L_wrong_direction was missed once under machine load (19 Dec 2026 release run, 7 of 8
+caught; 8 of 8 in the battery before), and again with eight CPU burners beside it (measured: missed at 30 s,
+caught at 300 s in 103 s wall). A catch that fits the budget only on an idle machine was a flaky gate. The first
+pass costs what it always did; only a miss pays for the retry, and a fault missed by both still fails the step.
+The real conditions' search is unchanged. A single larger budget for every fault run was measured and rejected:
+CrossHair searches every postcondition of a catcher, and the ones a fault does not break each ran to the full
+budget (the fast test's sub fault went past 300 s wall).
 --only restricts the run to the named functions (and the faults whose catchers are all among them); coverage
 then shows the narrowed scope honestly (checked < in_scope) and G8 refuses it. Exit: 0 every condition
 searched without a counterexample and every planted fault caught; 1 otherwise; 2 CrossHair could not run."""
@@ -172,20 +174,53 @@ def list_targets(exe: Path, kind: str, files: list[Path]) -> list[dict[str, obje
         raise StepError(f"crosshair --list_targets printed no JSON: {e}") from e
 
 
+def _check_stop_at_error(cmd: list[str], scripts_dir: Path, budget: float) -> tuple[int, str]:
+    """`crosshair check`, stopped as soon as it prints its first counterexample (exit then reported as 1)."""
+    import threading
+    proc = subprocess.Popen(cmd, cwd=scripts_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            errors="replace", env=tool_env(scripts_dir))
+    timer = threading.Timer(budget, proc.kill)
+    timer.start()
+    out: list[str] = []
+    stopped = False
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            out.append(line)
+            m = LINE_RE.match(line.rstrip("\n"))
+            if m is not None and m.group("kind") == "error":
+                stopped = True
+                proc.kill()
+                break
+        rc = proc.wait()
+    finally:
+        timer.cancel()
+    if not stopped and rc < 0:
+        raise StepError(f"crosshair check exceeded the {budget:.0f} s budget")
+    return (1 if stopped else rc), "".join(out)
+
+
 def run_check(exe: Path, kind: str, timeout: float, budget: float, targets: list[tuple[Path, Func]],
-              scripts_dir: Path) -> CheckRun:
-    """One `crosshair check` process over the given functions (targets file:line)."""
+              scripts_dir: Path, stop_at_error: bool = False) -> CheckRun:
+    """One `crosshair check` process over the given functions (targets file:line); with stop_at_error, ended at
+    its first counterexample."""
     cmd = [str(exe), "check", "--report_all", "--analysis_kind", kind, "--per_condition_timeout", str(timeout),
            *[f"{p}:{f.line}" for p, f in targets]]
-    try:
-        r = subprocess.run(cmd, cwd=scripts_dir, capture_output=True, text=True, errors="replace", check=False,
-                           timeout=budget, env=tool_env(scripts_dir))
-    except subprocess.TimeoutExpired as e:
-        raise StepError(f"crosshair check exceeded the {budget:.0f} s budget") from e
-    if r.returncode not in (0, 1):
-        raise StepError(f"crosshair check exited {r.returncode}: {(r.stdout.strip() or r.stderr.strip())[-600:]}")
-    run = CheckRun(cmd, r.returncode)
-    for line in r.stdout.splitlines():
+    if stop_at_error:
+        code, stdout = _check_stop_at_error(cmd, scripts_dir, budget)
+    else:
+        try:
+            r = subprocess.run(cmd, cwd=scripts_dir, capture_output=True, text=True, errors="replace",
+                               check=False, timeout=budget, env=tool_env(scripts_dir))
+        except subprocess.TimeoutExpired as e:
+            raise StepError(f"crosshair check exceeded the {budget:.0f} s budget") from e
+        code, stdout = r.returncode, r.stdout
+        if code not in (0, 1):
+            raise StepError(f"crosshair check exited {code}: {(stdout.strip() or r.stderr.strip())[-600:]}")
+    if code not in (0, 1):
+        raise StepError(f"crosshair check exited {code}: {stdout.strip()[-600:]}")
+    run = CheckRun(cmd, code)
+    for line in stdout.splitlines():
         m = LINE_RE.match(line)
         if m is None:
             continue
@@ -213,22 +248,25 @@ def first_error_in(run: CheckRun, path: Path, f: Func) -> str | None:
 
 
 def run_fault(exe: Path, kind: str, timeout: float, budget: float, fault: dict[str, object],
-              targets: dict[str, Target], harness: Path | None = None) -> dict[str, object]:
-    """One planted fault: its script copied with the fault applied, then CrossHair on its catchers, with the fault
-    budget. `harness` replaces tools/crosshair_step.py as the file of the h_* catchers (tests: a sabotaged copy)."""
+              targets: dict[str, Target], harness: Path | None = None, src_root: Path = ROOT,
+              retry_timeout: float | None = None, retry_budget: float | None = None) -> dict[str, object]:
+    """One planted fault: its script copied with the fault applied, then CrossHair on its catchers at `timeout`;
+    if missed and a retry_timeout is given, once more at retry_timeout, stopped at the first counterexample.
+    `harness` replaces tools/crosshair_step.py as the file of the h_* catchers, and `src_root` the checkout the
+    scripts are copied from (tests: sabotaged copies)."""
     import time
     t0 = time.monotonic()
     fid, rel = str(fault.get("id")), str(fault.get("file"))
     catchers = str_list(fault.get("functions"))
     old, new = str(fault.get("old")), str(fault.get("new"))
     base: dict[str, object] = {"id": fid, "file": rel, "functions": catchers, "why": str(fault.get("why", ""))}
-    src = (ROOT / rel).read_text(encoding="utf-8")
+    src = (src_root / rel).read_text(encoding="utf-8")
     if src.count(old) != 1:
         return {**base, "caught": False, "error": f"fault text occurs {src.count(old)} times in {rel}, not once"}
     with tempfile.TemporaryDirectory(prefix="custodes-crosshair-fault-") as td:
         tmp = Path(td)
         for s in SCRIPTS:                       # copies of both scripts, the faulted one changed
-            shutil.copyfile(ROOT / s, tmp / Path(s).name)
+            shutil.copyfile(src_root / s, tmp / Path(s).name)
         (tmp / Path(rel).name).write_text(src.replace(old, new), encoding="utf-8")
         tlist: list[tuple[Path, Func]] = []
         for c in catchers:
@@ -242,8 +280,33 @@ def run_fault(exe: Path, kind: str, timeout: float, budget: float, fault: dict[s
             tlist.append((path, f))
         run = run_check(exe, kind, timeout, budget, tlist, tmp)
         cx = next((e for e in (first_error_in(run, p, f) for p, f in tlist) if e is not None), None)
+        passes = [timeout]
+        if (cx is None or run.exit != 1) and retry_timeout is not None and retry_timeout > timeout:
+            run = run_check(exe, kind, retry_timeout, retry_budget or budget, tlist, tmp, stop_at_error=True)
+            cx = next((e for e in (first_error_in(run, p, f) for p, f in tlist) if e is not None), None)
+            passes.append(retry_timeout)
     return {**base, "caught": cx is not None and run.exit == 1, "counterexample": cx, "exit": run.exit,
-            "seconds": round(time.monotonic() - t0, 1)}
+            "passes_s": passes, "seconds": round(time.monotonic() - t0, 1)}
+
+
+def check_one_fault(fid: str, timeout: float | None = None, src_root: Path = ROOT,
+                    harness: Path | None = None, retry_timeout: float | None = None) -> dict[str, object]:
+    """One planted fault of tools/crosshair.toml, by id, as the step runs it: the configured budgets, or `timeout`
+    and `retry_timeout`."""
+    cfg = load_toml(CONFIG)
+    an = table(cfg.get("analysis"))
+    kind = str(an.get("kind", "PEP316"))
+    t = float(timeout) if timeout is not None else float(cast("float", an.get("per_condition_timeout", 10)))
+    budget = float(cast("float", an.get("budget_s", 900)))
+    rt = (float(retry_timeout) if retry_timeout is not None
+          else float(cast("float", an.get("fault_per_condition_timeout", t))))
+    rb = float(cast("float", an.get("fault_budget_s", budget)))
+    targets = {str(f.get("name")): Target(str(f.get("name")), str(f.get("file")), str(f.get("script", f.get("file"))))
+               for f in tables(cfg.get("function"))}
+    fault = next((f for f in tables(cfg.get("fault")) if f.get("id") == fid), None)
+    if fault is None:
+        raise StepError(f"no planted fault {fid} in tools/crosshair.toml")
+    return run_fault(crosshair_exe(), kind, t, budget, fault, targets, harness, src_root, rt, rb)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -251,7 +314,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--result", required=True, help="write the tool step result JSON here")
     ap.add_argument("--only", action="append", default=[], help="check only this function (repeatable)")
     ap.add_argument("--timeout", type=float, help="override per_condition_timeout (seconds)")
-    ap.add_argument("--fault-timeout", type=float, help="override fault_per_condition_timeout (seconds)")
+    ap.add_argument("--fault-timeout", type=float,
+                    help="override fault_per_condition_timeout (seconds): the retry of a missed planted fault")
     a = ap.parse_args(argv)
     gil = getattr(sys, "_is_gil_enabled", None)
     gil_off = not bool(gil()) if callable(gil) else False
@@ -261,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     timeout = float(a.timeout) if a.timeout is not None else float(cast("float", an.get("per_condition_timeout", 10)))
     budget = float(cast("float", an.get("budget_s", 900)))
     f_timeout = (float(a.fault_timeout) if a.fault_timeout is not None
-                 else float(cast("float", an.get("fault_per_condition_timeout", timeout))))
+                 else float(cast("float", an.get("fault_per_condition_timeout", timeout))))   # the retry's
     f_budget = float(cast("float", an.get("fault_budget_s", budget)))
     jobs = int(cast("int", an.get("jobs", 2)))
     fcfg = tables(cfg.get("function"))
@@ -302,7 +366,8 @@ def main(argv: list[str] | None = None) -> int:
                          if not only or set(str_list(f.get("functions"))) <= set(only)]
 
             def one_fault(fc: dict[str, object]) -> dict[str, object]:
-                return run_fault(exe, kind, f_timeout, f_budget, fc, targets)
+                return run_fault(exe, kind, timeout, budget, fc, targets, retry_timeout=f_timeout,
+                                 retry_budget=f_budget)
             faults = list(pool.map(one_fault, fault_cfg))
     except (StepError, OSError, subprocess.SubprocessError, metadata.PackageNotFoundError) as e:
         print(f"crosshair step: could not run: {e}", file=sys.stderr)
