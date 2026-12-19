@@ -29,6 +29,9 @@ from types import ModuleType
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+# one tag for every sabotage copy this pytest process and the tools it starts write (tools/sabotage_tmp.py),
+# so a suite running beside another never sees, needs the absence of, or deletes the other's copies
+os.environ.setdefault("CUSTODES_SABOTAGE_TAG", f"p{os.getpid()}")
 
 
 def _load_claw() -> ModuleType:

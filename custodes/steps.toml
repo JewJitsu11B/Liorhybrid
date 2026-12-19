@@ -206,7 +206,9 @@ needs = ["python"]
 est_s = 15
 timeout_s = 300   # A3: ledger max 0.115 s, x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
-exclusive = true   # reads the results the self-test step writes, so it runs after the other steps
+# reads custodiet-selftest-results.json, which the selftest step writes, and may rewrite README.md and docs/SELFTEST.md,
+# which G1 scans: so it waits for exactly those two (v0.1.8.2: was exclusive, a serial tail after every other step)
+after = ["selftest", "g1"]
 
 [[step]]
 id = "selftest_advanced"
@@ -252,13 +254,18 @@ setup = "bash tools/sage/install.sh"
 id = "pytest_scripts"
 group = "Re-checks"
 title = "pytest: every re-check script, run and imported"
-description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail. The tests that run the Lean toolchain or a kernel (marker lean_kernel) are left to the pytest_lean step."
+description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail. The tests that run the Lean toolchain or a kernel (marker lean_kernel) are left to the pytest_lean step. The suite runs once per battery, inside the beartype step (with beartype.claw on, as every pytest run of this suite always had it): this step reports that run's test counts and exit code from the beartype step's result JSON, and runs the suite itself only when no such result exists."
 # -m "not lean_kernel" since v0.1.8.2: the v0.1.8.2 battery timed this step out at 960 s on its 108th test, the N2
 # property test (tests/test_declledger_incremental.py, real G3 cold and incremental over 8 edits, about 12 min alone)
-command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "not lean_kernel"]
+# v0.1.8.2 (no serial tail): one run of the suite, not two. Before, this step and beartype each ran the whole suite
+# (about 13 min each in the 19 Dec release run), and the two had to be serialized because they wrote the same sabotage
+# copies. tools/pytest_verdict.py reads the beartype step's result; it falls back to running the suite (the old command)
+# when the beartype step is not in the run or wrote no result.
+command = ["{python}", "tools/pytest_verdict.py", "--from", "{results}/beartype.result.json"]
+after = ["beartype"]
 needs = ["python", "pytest"]
-est_s = 486
-timeout_s = 1020   # A3: the suite changed (-m "not lean_kernel"), so the old series (max 454.7 s) no longer measures it; measured 485.6 s (18 Dec 2026, tools/timed.sh --budget 16, 1,667 tests), x2, rounded up to a minute, floor 300 s
+est_s = 5   # reading one JSON; the fallback runs the suite (measured 485.6 s), which timeout_s still covers
+timeout_s = 1020   # A3 kept for the fallback: measured 485.6 s (18 Dec 2026, tools/timed.sh --budget 16, 1,667 tests), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_*.py", "tests/*.py", "tests/baseline_counts.json"] }
 
@@ -275,10 +282,11 @@ timeout_s = 2520   # A3: no ledger series for this step yet, so from that measur
 disk_gb = 10   # declared, not measured: temporary Lake projects and exports of the Lean-marked tests
 interpreter = "venv"
 builds = ["lean"]
-# exclusive: tests/test_heartbeats.py::test_g2_sabotage_is_caught_by_g0 writes gates/g2_axioms_g0_sabotage_tmp.py into
-# the checkout, which pytest_scripts' tests/test_heartbeats.py::test_hb_faults_and_sabotage requires to be absent,
-# and beartype runs that test too; alone after the main wave, it also runs no G3 beside the battery's own G3
-exclusive = true
+# Not exclusive since v0.1.8.2 (no serial tail): it was, because its G2 sabotage test wrote
+# gates/g2_axioms_g0_sabotage_tmp.py, which a test of the other suite required to be absent. Every sabotage copy now
+# carries its run's tag (tools/sabotage_tmp.py) and each test checks only its own, so the two suites run side by
+# side. It starts with the first slots (longest estimate first) and is admitted by its measured memory:
+mem_gb = 8   # peak 8,035,832 KB (18 Dec 2026, the N2 test), rounded up; the run's budget (CUSTODES_BUDGET_GB) must have room
 scope = { paths = ["tests/*.py", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**"] }
 
 [[step]]
@@ -433,12 +441,14 @@ setup = "bash tools/setup_env.sh"
 id = "beartype"
 group = "Code quality"
 title = "Beartype: runtime type checks over the test suite"
-description = "Runs the whole pytest suite with beartype.claw on over the project's own code (custodes_cert, gates, tools, the python/ scripts), in the test process and in every Python subprocess it starts, so every annotated function of a module imported by name checks its arguments, return values and annotated variables at run time. Never part of the shipped package. Then turns the claw off and requires tests/test_beartype_claw.py to fail. A failure means a value did not match its annotation at run time, a function could not be checked, a test failed, or the planted fault was missed."
+description = "Runs the pytest suite (all but the lean_kernel tests; its counts are also the pytest_scripts verdict) with beartype.claw on over the project's own code (custodes_cert, gates, tools, the python/ scripts), in the test process and in every Python subprocess it starts, so every annotated function of a module imported by name checks its arguments, return values and annotated variables at run time. Never part of the shipped package. Then turns the claw off and requires tests/test_beartype_claw.py to fail. A failure means a value did not match its annotation at run time, a function could not be checked, a test failed, or the planted fault was missed."
 command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
-exclusive = true   # runs the whole tests/ suite, as pytest_scripts does: both write the same *_sabotage_tmp copies into gates/, python/ and tools/, so the two must never overlap (v0.1.8.1 battery: two sabotage tests failed in pytest_scripts while beartype ran)
+# Not exclusive since v0.1.8.2: it was, because it and pytest_scripts each ran the whole suite and wrote the same
+# sabotage copies. Now its run is the only run of the suite (pytest_scripts reads its counts) and every sabotage
+# copy is unique to its run (tools/sabotage_tmp.py), so it runs beside pytest_lean and the rest.
 needs = ["python", "pytest", "beartype"]
-est_s = 425
-timeout_s = 960   # A3: ledger max 476 s (v0.1.8.1 battery; 392.3 s and 422.8 s in the release fix), x2, rounded up to a minute, floor 300 s
+est_s = 794   # the same suite as pytest_scripts ran it in the 19 Dec 2026 release run beside the other steps: 794.3 s
+timeout_s = 1620   # A3: its work changed (it now runs beside the battery, not alone after it): 794.3 s x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 # scope: the files the claw decorates (v0.1.8.1 release fix: the list predated waves 1 to 3). The copies in the six
 # G2 heartbeat fixtures left it in v0.1.8.2: tests/test_heartbeats.py runs them through G0 in a lean_kernel test, which
@@ -449,8 +459,9 @@ interpreter = "venv"
 # tools/doc_stats.py is in it since v0.1.8.2 (beartype scope fix): the docstats step added it in v0.1.8.1, its tests
 # import it by module name, and the v0.1.8.1 signed release run refused the certificate as scope creep (78 of 77).
 # python/custodes_cert/pyenv.py likewise (same fix, found by its re-run: 82 of 81): custodes_cert.selftest imports
-# it, and the tests run the self-test in process.
-scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/doc_stats.py", "tools/drafts.py", "tools/errata.py", "tools/repo_map/repo_map.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
+# it, and the tests run the self-test in process. tools/sabotage_tmp.py since v0.1.8.2 (no serial tail): the fault
+# tools the suite starts import it by name (tools.sabotage_tmp) for their copies' unique names.
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/doc_stats.py", "tools/drafts.py", "tools/errata.py", "tools/repo_map/repo_map.py", "tools/sabotage_tmp.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 
@@ -489,7 +500,8 @@ interpreter = "venv"
 # ---- v0.1.8 step 7: the attack catalogue (docs/plans/V0.1.8_PLAN.md, "Attack catalogue") ----
 # Cold: every entry executes its check on its planted case in every run; no verdict is ever reused. (The
 # runner has no reuse yet; when speed item 3 lands, this step must be excluded from it, like G0 and release
-# runs.) Exclusive because its entries replay G3 and G4 fixtures.
+# runs.) Its entries replay G3 and G4 fixtures, so it waits for the G3 and G4 steps (v0.1.8.2: was exclusive, a serial
+# tail after every other step; measured at most 12.6 s).
 
 [[step]]
 id = "attacks"
@@ -503,4 +515,4 @@ timeout_s = 300   # A3: ledger max 12.632 s, x2, rounded up to a minute, floor 3
 fixtures = "gates/fixtures/attacks_g0"
 interpreter = "venv"
 builds = ["lean"]
-exclusive = true
+after = ["g3", "g4"]

@@ -30,6 +30,11 @@ kind = "PEP316"
 per_condition_timeout = 30     # CPU seconds of search per postcondition (CrossHair --per_condition_timeout); at 10 s
                                # the L-direction fault was missed, at 30 s it is caught (measured)
 budget_s = 900                 # wall-clock limit for one `crosshair check` process; exceeding it fails the step
+fault_per_condition_timeout = 300   # CPU seconds per catcher condition when searching a PLANTED FAULT. CrossHair stops
+                               # at the first counterexample, so a caught fault costs only its time to be found; at 30 s
+                               # crosshair_ver_L_wrong_direction was missed once under machine load (19 Dec 2026 release
+                               # run), a load-dependent gate. Only a missed fault, which fails the step, pays the 300 s.
+fault_budget_s = 1200          # wall-clock limit for one planted fault's `crosshair check` process
 jobs = 2                       # crosshair processes at once (one per script); each is single-threaded
 
 # Functions whose contracts are checked, with every postcondition in plain English. `file` holds the

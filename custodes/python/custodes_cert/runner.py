@@ -83,7 +83,7 @@ R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg",
-                 "kind", "disk_gb")
+                 "kind", "disk_gb", "after", "mem_gb")
 # A2 (v0.1.8.1 step 15): a step's kind. "decide" (the default) decides release or refuse; "record" runs and its
 # verdict is reported and signed, but never decides: only whether it ran at all (Policy/Gate.lean, judgeK).
 KINDS = ("decide", "record")
@@ -95,7 +95,7 @@ TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
 Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
-_PLACEHOLDER = re.compile(r"\{(python|root|target|result|cert)\}")
+_PLACEHOLDER = re.compile(r"\{(python|root|target|result|results|cert)\}")
 _WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
 _LOG_LOCK = threading.Lock()   # the override log is a hash chain: one appender at a time
@@ -140,6 +140,8 @@ class Step:
     release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
     kind: str = "decide"        # "record": runs, verdict recorded and signed, never decides (A2)
     disk_gb: float | None = None   # GB it may write; None: the preflight's small default (disk hold)
+    after: tuple[str, ...] = ()  # steps whose end this step waits for (it reads their output); selected ones only
+    mem_gb: int | None = None    # memory it needs at peak, in whole GB: admitted only while the run's budget has room
 
     @property
     def is_tool_step(self) -> bool:
@@ -339,7 +341,50 @@ def _parse_step(raw: object, n: int) -> Step:
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
                 timeout_s=_step_timeout(t, where), builds=_builds(t, where),
                 release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False,
-                kind=_kind(t, sid, where), disk_gb=_step_disk(t, where))
+                kind=_kind(t, sid, where), disk_gb=_step_disk(t, where),
+                after=tuple(dict.fromkeys(_str_list(t["after"], f"{where} after"))) if "after" in t else (),
+                mem_gb=_mem_gb(t, where))
+
+
+def _mem_gb(t: Mapping[str, object], where: str) -> int | None:
+    """A step's optional mem_gb: a positive whole number of gigabytes (its measured peak, rounded up)."""
+    if "mem_gb" not in t:
+        return None
+    v = _int(t["mem_gb"], f"{where} mem_gb")
+    if v <= 0:
+        raise ConfigError(f"{where} mem_gb must be positive")
+    return v
+
+
+def _check_after(steps: Sequence[Step]) -> None:
+    """`after` names known steps, never the step itself, the preflight, G8, a run_first or an exclusive step (those
+    already run before or after every other step), and the order it sets has no cycle."""
+    by_id = {s.id: s for s in steps}
+    for s in steps:
+        for a in s.after:
+            where = f"steps.toml step {s.id!r} after"
+            if a not in by_id:
+                raise ConfigError(f"{where}: unknown step {a!r}")
+            if a == s.id:
+                raise ConfigError(f"{where}: a step cannot wait for itself")
+            if a in (PREFLIGHT_STEP, G8_STEP) or by_id[a].run_first or by_id[a].exclusive:
+                raise ConfigError(f"{where}: {a!r} already runs before or after every other step; drop it")
+        if s.after and (s.run_first or s.exclusive or s.id == G8_STEP):
+            raise ConfigError(f"steps.toml step {s.id!r}: after applies only to the main steps (not run_first, "
+                              "exclusive or g8)")
+    state: dict[str, int] = {}   # 1 on the path, 2 done
+
+    def visit(i: str, path: list[str]) -> None:
+        if state.get(i) == 2:
+            return
+        if state.get(i) == 1:
+            raise ConfigError("steps.toml `after` has a cycle: " + " -> ".join([*path, i]))
+        state[i] = 1
+        for a in by_id[i].after:
+            visit(a, [*path, i])
+        state[i] = 2
+    for s in steps:
+        visit(s.id, [])
 
 
 def _kind(t: Mapping[str, object], sid: str, where: str) -> str:
@@ -400,6 +445,7 @@ def load_registry(root: Path) -> Registry:
         unknown = [x for x in s.needs if x not in tools]
         if unknown:
             raise ConfigError(f"steps.toml step {s.id!r} needs {unknown}, which have no [tool.*] entry")
+    _check_after(steps)
     if workspace.is_workspace(root):
         # v0.1.8.2 item 3: a workspace's Lean steps must SKIP without Lean, never report PASS
         probe = tools["lean"].version_cmd if "lean" in tools else None
@@ -663,6 +709,7 @@ class _Ctx:
              "target": str(tgt if tgt.is_absolute() else self.root / tgt)}
         if step.is_tool_step:
             v["result"] = str(self.report_dir / "results" / f"{step.id}.result.json")
+        v["results"] = str(self.report_dir / "results")   # every step's result JSON, for a step that reads another's
         return v
 
     def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
@@ -1090,6 +1137,64 @@ def _prepare_report_dir(d: Path) -> None:
             old.unlink()
 
 
+BUDGET_ENV = "CUSTODES_BUDGET_GB"   # membudget exports the gigabytes reserved for the job (tools/timed.sh --budget)
+
+
+def run_budget_gb() -> int | None:
+    """The memory the run may use: the reservation the budget scheduler made for it, or None (no limit known)."""
+    v = os.environ.get(BUDGET_ENV, "")
+    try:
+        g = int(float(v))
+    except ValueError:
+        return None
+    return g if g > 0 else None
+
+
+def schedule_order(steps: Sequence[Step]) -> list[Step]:
+    """The order ready steps start in: longest estimate first (est_s, then file order), so the long steps take
+    the first slots and the short ones fill in around them; the run lasts about as long as its longest chain."""
+    pos = {s.id: i for i, s in enumerate(steps)}
+    return sorted(steps, key=lambda s: (-s.est_s, pos[s.id]))
+
+
+def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome],
+              budget_gb: int | None = None) -> None:
+    """Run `steps` with ctx.jobs slots: a step starts once every step it names in `after` (among `steps`) has
+    ended, longest estimate first, and, when a budget is known, only while the declared mem_gb of the running
+    steps plus its own fits in it (a step alone always starts, so an oversized one cannot stall the run)."""
+    if not steps:
+        return
+    ids = {s.id for s in steps}
+    pending = schedule_order(steps)
+    running: dict[concurrent.futures.Future[StepOutcome], Step] = {}
+    done: set[str] = set()
+
+    def fits(s: Step) -> bool:
+        if budget_gb is None or s.mem_gb is None or not running:
+            return True
+        return sum(r.mem_gb or 0 for r in running.values()) + s.mem_gb <= budget_gb
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ctx.jobs, thread_name_prefix="custodiet-step") as ex:
+        while pending or running:
+            for s in list(pending):
+                if len(running) >= ctx.jobs:
+                    break
+                if all(a in done or a not in ids for a in s.after) and fits(s):
+                    pending.remove(s)
+                    running[ex.submit(_run_step, ctx, s)] = s
+            if not running:   # unreachable with an acyclic `after` (load_registry checks); never spin
+                raise RunnerError("scheduler: no step can start: " + ", ".join(s.id for s in pending))
+            finished, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
+            for f in finished:
+                s = running.pop(f)
+                try:
+                    outcomes[s.id] = f.result()
+                except (RunnerError, OSError) as e:
+                    outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"runner error: {e}", None, [])
+                    ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
+                done.add(s.id)
+
+
 def _run_wave(ctx: _Ctx, wave: Sequence[Step], outcomes: dict[str, StepOutcome]) -> None:
     if not wave:
         return
@@ -1294,14 +1399,16 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
             ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
                       "elapsed_s": 0.0})
         return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
-    # execution order: run_first steps (G0) to completion, then the rest in file order, then each exclusive
-    # step alone (it brings its own threads; running it beside others starves both), g8 last
+    # execution order: run_first steps (G0) to completion; then every other step in one pool, longest estimate
+    # first, each starting once the steps it names in `after` have ended and its mem_gb fits the run's budget;
+    # then each exclusive step alone (none in the shipped registry since v0.1.8.2: a serial tail made a release
+    # take the sum of those steps on top of the longest one); g8 last
     rest = [s for s in runnable if s.id != G8_STEP]
-    waves = [[s for s in rest if s.run_first and not s.exclusive],
-             [s for s in rest if not s.run_first and not s.exclusive]]
-    waves += [[s] for s in rest if s.exclusive]
-    for wave in waves:
-        _run_wave(ctx, wave, outcomes)
+    _run_wave(ctx, [s for s in rest if s.run_first and not s.exclusive], outcomes)
+    _run_pool(ctx, [s for s in rest if not s.run_first and not s.exclusive], outcomes, run_budget_gb())
+    for s in rest:
+        if s.exclusive:
+            _run_wave(ctx, [s], outcomes)
     g8 = next((s for s in runnable if s.id == G8_STEP), None)
     if g8 is not None:
         outcomes[g8.id] = _run_g8_step(ctx, g8)
