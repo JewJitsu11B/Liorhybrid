@@ -17,8 +17,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 TOP = REPO.parent
-sys.path.insert(0, str(REPO / "tests"))
-import conftest  # noqa: E402
+sys.path.insert(0, str(REPO))   # the repo root: tests.conftest
+from tests import conftest  # noqa: E402
 
 SCRIPT = REPO / "tools" / "ci_pytest.sh"
 WORKFLOW = TOP / ".github" / "workflows" / "custodes-ci.yml"
