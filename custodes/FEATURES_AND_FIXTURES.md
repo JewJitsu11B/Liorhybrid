@@ -12,14 +12,14 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
 - 7. Tools: 70 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 401 cases.
-- 9. Planted faults per family: 395 planted faults.
+- 9. Planted faults per family: 410 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1826 tests in 80 files.
+- 12. Test suite: 1856 tests in 81 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Mutation score per spec checker: 7 measured modules, 17 of 46 specs with every checker module measured.
-- 15. Conditions and fault tags: 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 294 taggable faults.
-- 16. Gaps found while auditing: 99 gaps of 4 kinds.
+- 15. Conditions and fault tags: 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 309 taggable faults.
+- 16. Gaps found while auditing: 75 gaps of 2 kinds.
 
 ## 1. Families and specs
 
@@ -41,15 +41,15 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | spec | family | field | Python module | Lean module(s) | soundness theorem | re-check | Z3 | Rust form | Rust re-check | corpus | planted faults |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Q.unique_solve` | F0 | Q | specs | Custodes.Matrix.Basic | checkUniqueSol_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 10 |
-| `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 7 |
-| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 17 |
+| `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 9 |
+| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 19 |
 | `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | no | 0 | 9 |
-| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | no | yes | no | 0 | 8 |
-| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | no | yes | no | 0 | 5 |
+| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | yes | yes | no | 0 | 10 |
+| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | yes | yes | no | 0 | 6 |
 | `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | no | 0 | 7 |
-| `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | no | yes | no | 0 | 9 |
-| `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | no | yes | no | 0 | 7 |
-| `Q.singular` | F0 | Q | specs | Custodes.Matrix.Basic | checkKernel_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 6 |
+| `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | yes | yes | no | 0 | 11 |
+| `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | yes | yes | no | 0 | 9 |
+| `Q.singular` | F0 | Q | specs | Custodes.Matrix.Basic | checkKernel_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 8 |
 | `Q.lp_optimal` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.optimal_sound | check_lp.py | yes | yes | no | 5 | 6 |
 | `Q.lp_infeasible` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.infeasible_sound | check_lp.py | yes | yes | no | 1 | 3 |
 | `Q.lp_unbounded` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.unbounded_sound | check_lp.py | yes | yes | no | 1 | 4 |
@@ -67,8 +67,8 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | `Q.game_interval_accept` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAccept_sound | check_games.py | yes | yes | no | 1 | 2 |
 | `Q.game_interval_reject` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalReject_sound | check_games.py | yes | yes | no | 1 | 2 |
 | `Q.game_interval_abstain` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAbstain_sound | check_games.py | yes | yes | no | 1 | 5 |
-| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | no | yes | no | 5 | 6 |
-| `Q.coop_core_empty` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | no | yes | no | 2 | 8 |
+| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | yes | yes | no | 5 | 6 |
+| `Q.coop_core_empty` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | yes | yes | no | 2 | 8 |
 | `Q.mod_conditional` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_moderation.py | yes | yes | no | 4 | 8 |
 | `Q.mod_contrast` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_moderation.py | yes | yes | no | 5 | 9 |
 | `Q.vote_condorcet_winner` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkCondorcetWinner_sound | check_voting.py | yes | yes | no | 3 | 11 |
@@ -80,7 +80,7 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | `Q.vote_not_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.noManipulation_sound | check_voting.py | yes | yes | no | 3 | 6 |
 | `Q.lp_iis` | F1 | Q | iis_specs | Custodes.Optimization.IIS | Custodes.IIS.iis_sound | check_lp.py | yes | yes | no | 8 | 16 |
 | `Q.marg_upper` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | no | 3 | 11 |
-| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | no | 3 | 8 |
+| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | no | 3 | 10 |
 | `Q.marg_verdict` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | no | 5 | 5 |
 | `Q.marg_nonidentified` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | no | 1 | 6 |
 | `Q.marg_no_joint` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margNoJoint_sound | check_marginal.py | yes | yes | no | 2 | 3 |
@@ -384,7 +384,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/independent/mediation_exact.py` | Exact sharp NIE interval for python/check_mediation_example.py, with exact dual certificates. | - |
 | `tools/independent/sage_homology.py` | Independent homology check of the repo's simplicial and Delta-complexes, computed by SageMath. | `tools/independent/fixtures/sage` (5 files) |
 | `tools/independent/sage_worker.py` | Sage side of the independent homology check. Runs ONLY under `tools/sage/sage.sh -python`. | `tools/independent/fixtures/sage` (5 files) |
-| `tools/independent/z3_certs.py` | Z3: a third, independent decision procedure for seven claim families (unique_solve, posdef, farkas, lp, games, moderation, voting). | `tools/independent/fixtures/z3` (44 files) |
+| `tools/independent/z3_certs.py` | Z3: a third, independent decision procedure for seven claim families (unique_solve, posdef, farkas, lp, games, moderation, voting). | `tools/independent/fixtures/z3` (59 files) |
 
 ## 7. Tools
 
@@ -1040,17 +1040,17 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 9. Planted faults per family
 
-**Total:** 395 planted faults.
+**Total:** 410 planted faults.
 
 Planted faults are the entries of every `faults.toml`, the files of the independent-checker fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value and structural corruptions of the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The self-test's corrupted copies are not counted here (G0 cases are section 8).
 
 | family | faults naming a spec of it |
 | --- | --- |
 | (spec id not in the registry: an out-of-scope fault) | 1 |
-| F0 | 85 |
+| F0 | 98 |
 | F1 | 29 |
 | F1-coop | 14 |
-| F1-marg | 33 |
+| F1-marg | 35 |
 | F2 | 31 |
 | F3 | 44 |
 | F3b | 21 |
@@ -1253,7 +1253,7 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `vote_not_manipulable_false` | Q.vote_not_manipulable | kernel, recheck, z3 | no misreport gains |
 | `vote_dictator_key_missing` | Q.vote_not_manipulable | schema, recheck | a dictator index is given exactly for the dictator rule |
 
-### `tools/independent/fixtures/z3/faults.toml` (71 faults)
+### `tools/independent/fixtures/z3/faults.toml` (86 faults)
 
 | fault | spec | refused by / expect | reason or why |
 | --- | --- | --- | --- |
@@ -1328,6 +1328,21 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `z3_sat_input_deleted` | B.sat_unsat | disagree | pigeonhole_4_3 with one input clause deleted: 4 pigeons fit once one constraint is gone |
 | `z3_sat_lrat_on_drop_iia` | B.sat_unsat | disagree | the arrow_2x3 proof attached to the satisfiable CNF without IIA |
 | `z3_sat_arrow_unpinned` | B.arrow_base | refuse | an Arrow instance with no pinned DIMACS file (2 voters, 2 alternatives) is out of scope |
+| `z3_inv_entry_off` | Q.inverse | disagree | inverse.json with B[0][0] raised by 1: A B != 1 |
+| `z3_inv_singular_a` | Q.inverse | disagree | A = [[1, 2], [2, 4]] is singular: no B inverts it |
+| `z3_det_off_by_one` | Q.det | disagree | det.json with d raised by 1 (L, U untouched) |
+| `z3_det_pivot_sign` | Q.det | disagree | det_pivot.json with the sign of d flipped (a swap parity error) |
+| `z3_nullity_k_r_shifted` | Q.nullity | disagree | nullity_hodge.json with k + 1 and r - 1: k + r still n, but dim ker is 1, not 2 |
+| `z3_nullity_r_high` | Q.nullity | disagree | nullity_hodge.json with r + 1: the range has dimension 2 |
+| `z3_singular_x_zero` | Q.singular | disagree | singular.json with x = 0: x != 0 fails (A is singular) |
+| `z3_singular_identity` | Q.singular | disagree | A = I is nonsingular: A x != 0 and det A = 1 |
+| `z3_unitary_entry_doubled` | QI.unitary | disagree | unitary.json with A[0][0] doubled: column 0 loses unit length |
+| `z3_spin_i_times_m` | QI.spin | disagree | spin_boost.json with M replaced by i M: M herm(x) M^H is unchanged, det M becomes -1 (only that conjunct) |
+| `z3_spin_lambda_off` | QI.spin | disagree | spin_boost.json with L[0][3] raised by 1: L is not M's Lorentz image |
+| `z3_monoid_not_assoc` | Fin.monoid | disagree | T = [[0, 1, 2], [1, 0, 0], [2, 0, 0]]: 0 is an identity, T is not associative |
+| `z3_monoid_wrong_identity` | Fin.monoid | disagree | monoid_z4.json with e = 1: Z4 is associative, 1 is not its identity |
+| `z3_marg_lower_too_high` | Q.marg_lower | disagree | sixty_forty_lower with l = 0 + 1/10: a member lies below it |
+| `z3_marg_lower_too_low` | Q.marg_lower | disagree | sixty_forty_lower with l = 0 - 1/10: no member attains it |
 
 ### Independent-checker fixture folders without a faults.toml (each file is one planted case)
 
@@ -1470,7 +1485,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1826 tests in 80 files.
+**Total:** 1856 tests in 81 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1556,6 +1571,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_treehash.py` | 4 |
 | `tests/test_voting.py` | 30 |
 | `tests/test_workspace.py` | 26 |
+| `tests/test_z3_f0_coop.py` | 30 |
 
 ## 13. Self-test pool and claim map
 
@@ -1682,7 +1698,7 @@ Checker modules per family (or per spec) are declared in `tools/audit/checker_mo
 
 ## 15. Conditions and fault tags
 
-**Total:** 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 294 taggable faults.
+**Total:** 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 309 taggable faults.
 
 Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not false); a condition with `implied_by` follows from other conditions of its spec and is exempt. Taggable faults: those of section 9 planted against a registry spec, and every Rust sabotage case; a tag with `out_of_scope` (a reason, no conditions) marks a fault that breaks no spec condition.
 
@@ -1881,7 +1897,7 @@ Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions
 
 ## 16. Gaps found while auditing
 
-**Total:** 99 gaps of 4 kinds.
+**Total:** 75 gaps of 2 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
@@ -1889,8 +1905,6 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | --- | --- |
 | spec checker not under mutation testing | 29 |
 | spec without a Rust re-check | 46 |
-| spec without a Z3 decision procedure | 9 |
-| stale or unknown condition tag | 15 |
 
 | kind | item |
 | --- | --- |
@@ -1940,15 +1954,6 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec without a Rust re-check | `Q.marg_no_joint` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
 | spec without a Rust re-check | `B.sat_unsat` (family F3b): not in the `RECHECKED` table of `rust/custodes-check/src/` |
 | spec without a Rust re-check | `B.arrow_base` (family F3b): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Z3 decision procedure | `Q.inverse` (family F0) |
-| spec without a Z3 decision procedure | `Q.det` (family F0) |
-| spec without a Z3 decision procedure | `Q.nullity` (family F0) |
-| spec without a Z3 decision procedure | `QI.unitary` (family F0) |
-| spec without a Z3 decision procedure | `QI.spin` (family F0) |
-| spec without a Z3 decision procedure | `Fin.monoid` (family F0) |
-| spec without a Z3 decision procedure | `Q.singular` (family F0) |
-| spec without a Z3 decision procedure | `Q.coop_core_member` (family F1-coop) |
-| spec without a Z3 decision procedure | `Q.coop_core_empty` (family F1-coop) |
 | spec checker not under mutation testing | `Q.unique_solve`: no mutation result for `custodes_cert.specs` |
 | spec checker not under mutation testing | `Q.inverse`: no mutation result for `custodes_cert.specs` |
 | spec checker not under mutation testing | `Q.det`: no mutation result for `custodes_cert.specs` |
@@ -1978,18 +1983,3 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec checker not under mutation testing | `Q.marg_no_joint`: no mutation result for `custodes_cert.marginal` |
 | spec checker not under mutation testing | `B.sat_unsat`: no mutation result for `custodes_cert.sat` |
 | spec checker not under mutation testing | `B.arrow_base`: no mutation result for `custodes_cert.sat` |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_inv_entry_off`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_inv_singular_a`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_det_off_by_one`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_det_pivot_sign`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_nullity_k_r_shifted`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_nullity_r_high`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_singular_x_zero`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_singular_identity`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_unitary_entry_doubled`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_spin_i_times_m`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_spin_lambda_off`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_monoid_not_assoc`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_monoid_wrong_identity`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_lower_too_high`: no source defines this fault |
-| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_lower_too_low`: no source defines this fault |
