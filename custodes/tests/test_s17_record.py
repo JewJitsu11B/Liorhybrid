@@ -40,7 +40,11 @@ def test_papers_step_is_record_only_and_keeps_its_settings() -> None:
     assert st.kind == runner.RECORD
     # beside the battery, not alone after it (owner, 18 December 2026), with 8 jobs of its own
     assert st.exclusive is False
-    assert list(st.command[-2:]) == ["--jobs", "8"]
+    cmd = list(st.command)
+    i = cmd.index("--jobs")
+    assert cmd[i + 1] == "8"
+    # --sample (owner, 19 December 2026: the self-test is proof of install)
+    assert cmd[-1] == "--sample"
     assert st.timeout_s == 12540
     assert list(st.needs) == ["python", "lean"]
     assert tuple(st.builds) == ("lean", "cli")
