@@ -1,0 +1,9 @@
+id = "A32"
+title = "warm release offered a reuse receipt signed by a key not in keys/allowed_signers"
+mechanism = "speed, A30 as amended: a warm release reuses only verified signed receipts"
+reason = "reuse receipt signature invalid"   # the catalogue's refusal string, verbatim
+
+[check]
+script = "gates/reuse_check.py"
+arg = "--case"
+case = "../../reuse/fail_warm_release_forged/case.toml"   # an existing planted case, reused, not copied

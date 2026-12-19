@@ -22,8 +22,9 @@ in g3_replay's code hash, and python/custodes_cert is excluded from the self-tes
 g3_replay's `gate()`, which is exempt from the key (KEY_EXEMPT), so wiring it in re-keys nothing either;
 tools/key_screen.py checks that against tests/golden_reuse_keys.json.
 
-Never in a release run: a release is cold at unit level (CUSTODES_COLD=1, A30; the release gate refuses any REUSED
-step), so `install_g3` classifies nothing when the ledger run is a release.
+In a release run: a warm release (the default, A30 as amended 19 December 2026: "Reuse signed receipts. I'll do cold
+on v0.2.") classifies like any run, since an acceptance proves the inputs identical; a cold release
+(CUSTODES_G3_RELEASE_COLD=1, set by the runner's --release --cold) classifies nothing.
 
 RULES names the old-to-new rules this module understands; a key change recorded in the golden file may cite one.
 
@@ -33,6 +34,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import subprocess
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -85,6 +87,7 @@ def wrapper_rule(old_bytes: str, old_ast: str, current: str) -> WrapperRule | No
 UNIT_SCHEMA = "custodes.declledger-unitkey/2"
 PATHB_SCHEMA = "custodes.declledger-pathb/2"
 MAX_COMMITS = 2000
+RELEASE_COLD_ENV = "CUSTODES_G3_RELEASE_COLD"   # g3_replay.RELEASE_COLD_ENV: "1" is a cold release (v0.2)
 CACHED = ("x.ndjson", "x.roots", "x.roots.skipped", "x.digest")
 
 
@@ -468,9 +471,12 @@ class _State:
     lrun: object = None
 
     def active(self) -> G3Compat | None:
-        """The compat layer for this run: never in a release run (release is cold at unit level: CUSTODES_COLD=1,
-        A30, and the release gate refuses any REUSED step)."""
-        if self.compat is None or getattr(self.lrun, "release", False):
+        """The compat layer for this run: on in a warm release (the default, A30 as amended 19 December 2026: an
+        acceptance proves the inputs identical, so it is a verified path), off in a cold release
+        (CUSTODES_G3_RELEASE_COLD=1, set by the runner's --release --cold)."""
+        if self.compat is None:
+            return None
+        if getattr(self.lrun, "release", False) and os.environ.get(RELEASE_COLD_ENV) == "1":
             return None
         return self.compat
 

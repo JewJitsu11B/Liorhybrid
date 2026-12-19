@@ -18,7 +18,9 @@ custodes target, are taken from the checkout's latest battery receipt (.custodie
 (signature, structure, tree hash equal to this checkout's now, override log) and records a PASS for that step on
 the target targets/custodes.toml; such a row is REUSED, never PASS, and its line names the receipt's run and tree.
 Anything else (no receipt, a receipt that does not verify, another tree or target, a step that did not PASS) runs
-the gate as before. The same trade as G3's pass-ledger reuse: the verdict is the battery's, not run again."""
+the gate as before. The same trade as G3's pass-ledger reuse: the verdict is the battery's, not run again.
+A cold run (CUSTODES_COLD=1: G0, or a `--release --cold` run, A30 as amended 19 December 2026) reuses nothing; a
+warm release (the default) takes the same rule as any run."""
 from __future__ import annotations
 
 import subprocess
@@ -48,6 +50,8 @@ def receipt_verdicts(root: Path = HERE) -> tuple[dict[str, str], str]:
     import os
     if os.environ.get(RECEIPT_REUSE_ENV) != "1":
         return {}, "receipt reuse not asked for"
+    if os.environ.get("CUSTODES_COLD") == "1":      # G0 or a --release --cold run: nothing is reused (A30)
+        return {}, "receipt reuse refused in cold run (CUSTODES_COLD=1), every gate runs"
     rp = root / ".custodiet" / "receipt.json"
     if not rp.is_file():
         return {}, "receipt reuse: no .custodiet/receipt.json, every gate runs"

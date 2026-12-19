@@ -273,6 +273,11 @@ def run_g3(case: Path, monkeypatch: pytest.MonkeyPatch, spy: list[str]) -> tuple
     def no_preflight(*a: object, **k: object) -> None:
         return None
 
+    # g3.main installs keycompat, which replaces five g3 functions for the life of the process; monkeypatch puts the
+    # originals back at teardown (an absent flag is deleted again), so no later test sees a wrapper
+    for name in ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger"):
+        monkeypatch.setattr(g3, name, getattr(g3, name))
+    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
     monkeypatch.setattr(g3, "run_preflight", no_preflight)
     monkeypatch.setattr(sys, "argv", ["g3_replay.py", "--target", str(case / "target.toml")])
     g3._OLEAN_SETS.clear()  # pyright: ignore[reportPrivateUsage]

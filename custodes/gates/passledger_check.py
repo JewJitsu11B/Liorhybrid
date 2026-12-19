@@ -13,7 +13,10 @@ refusal, catches a ledger that lets the planted entry through.
 
     [case]
     scenario = "fail_entry"   # pass | fail_entry | error_entry | timeout_entry | stale_key | forged |
-                              # tampered_verdict | record_only | release | g0
+                              # tampered_verdict | record_only | release | release_warm | g0
+
+`release` is a cold release (`--release --cold`, v0.2) and `release_warm` a warm one (the default, A30 as amended
+19 December 2026), each with the environment the runner builds for it (custodes_cert.runner.run_env).
 
 Exit 0 the verdict was reused (the pass case only), 1 it was routed to verification or refused (reason printed)."""
 from __future__ import annotations
@@ -142,12 +145,27 @@ def s_record_only(rep: Report, w: World) -> None:       # a PASS of a record-onl
     attempt(rep, w)
 
 
-def s_release(rep: Report, w: World) -> None:           # a release run asks for a reused verdict (A30)
+def release_env(cold: bool, w: World) -> None:
+    """The environment of a release run as the runner builds it (runner.run_env), with or without --cold."""
+    from custodes_cert import runner
+    env = runner.run_env(w.root, runner.RunConfig(release=True, cold=cold))
+    for v in ("CUSTODES_COLD", "CUSTODES_G3_RELEASE_COLD"):
+        os.environ[v] = env.get(v, "0")
+
+
+def s_release(rep: Report, w: World) -> None:           # a --cold release asks for a reused verdict (A30)
     from gates import g3_replay
     w.record("PASS")
+    release_env(True, w)
     why = g3_replay.ledger_applies(w.root / "target.toml", True, False)
     if why:
         rep.note(f"G3 does not consult the ledger: {why}")
+    attempt(rep, w, release=True)
+
+
+def s_release_warm(rep: Report, w: World) -> None:      # a warm release asks: a verified PASS is reused (A30 amended)
+    w.record("PASS")
+    release_env(False, w)
     attempt(rep, w, release=True)
 
 
@@ -160,7 +178,7 @@ def s_g0(rep: Report, w: World) -> None:                # G0 runs cold and never
 SCENARIOS: dict[str, Callable[[Report, World], None]] = {
     "pass": s_pass, "fail_entry": s_fail_entry, "error_entry": s_error_entry, "timeout_entry": s_timeout_entry,
     "stale_key": s_stale_key, "forged": s_forged, "tampered_verdict": s_tampered_verdict,
-    "record_only": s_record_only, "release": s_release, "g0": s_g0}
+    "record_only": s_record_only, "release": s_release, "release_warm": s_release_warm, "g0": s_g0}
 
 
 def gate() -> int:
