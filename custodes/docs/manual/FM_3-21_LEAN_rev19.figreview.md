@@ -1,5 +1,5 @@
 DOC: docs/manual/FM_3-21_LEAN_rev19.pdf
-CREATED: 2026-12-19T13:40:31Z
+CREATED: 2026-12-19T14:42:24Z
 
 Figure review of the rev. 19 second draft (64 pages, branch fm-rev19-draft-2) merged with the first-draft update
 of the same morning, under the documentation standard (every update reviews each figure for currency, accuracy
@@ -26,6 +26,17 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
 - fig_flow, fig_verdict, fig_kan, fig_lp, fig_games, fig_pipeline, fig_torus, fig_mediation, fig_review,
   fig_bench, fig_duties, fig_band, fig_address, fig_synth: current; the audit found no changed status in them.
 
+- Fourth pass, 19 December 2026 (updates record, 61 pages): the merges after the 60-page draft (pull requests 114,
+  115 and 110) and the held release battery checked against fig_runcost, fig_g3cost, fig_g3time and fig_runs.
+  fig_runcost shows a reusing run (all 12 units reused by key); a release does not reuse unit or step results
+  until the amendment of the release rule (branch release-reuse-a30, not merged) is in force, so its caption now
+  says so and points to the updates record. fig_runs ends at 02:49:53 MST; the release battery launched at 07:27
+  MST was held by its own preflight before any step, so it has no run directory row and is not drawn; the caption
+  says so. fig_g3cost and fig_g3time: no number or status changed by these merges (pull request 115 adds
+  read-time compatibility, which accepted nothing in its forecast, and pull request 114 changes the battery,
+  not G3); both stay current. fig_roadmap and fig_orgchart: no node changed status (all three pull requests sit
+  inside v0.1.8.2, already drawn as in progress).
+
 ## Accuracy
 
 - fig_g3time (new in this merge, the measured chart from the first-draft update): six values traced to the G3
@@ -51,12 +62,20 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   was added, removed or changed. Considered and not added: a diagram of the six paths over the sections, since the
   footer of every page already shows each path's next stop and a seventh full-page figure would push the stops apart.
 
+- Fourth pass: no figure value changed. runs_v0182.py --check regenerated the timeline data from the run
+  directories and found it equal to the committed file. The caption sentences added cite only merged pull
+  requests and the preflight hold (126 GB free, 160 GB needed); the G3 estimate in the updates record (about 50
+  minutes to about 38 s) is stated as an estimate in the text, not drawn.
+
 ## Relevance
 
 - fig_g3cost and fig_g3time are both kept: the diagram explains the mechanism (key, lookup, revocation); the
   chart is the only figure showing the saving measured in a real battery, which the text claims. They are
   separate files and separate figures, so the merge has no name clash (audit A34 recommended exactly this).
 - All 20 figure files are referenced by the text; none is decorative.
+
+- Fourth pass: all 20 figure files remain referenced; none removed. The four figures named in the brief keep
+  their place: fig_runcost and fig_runs now carry the release-rule and preflight caveats the updates require.
 
 ## New figures
 
@@ -66,3 +85,8 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
 - The proportion cuts (A36 to A38) removed no figure; the CAL comparison table moved to the structures plan
   is a table, not a figure.
 - No other claim in the draft lacks a figure that would carry it better than its table or prose.
+
+- Fourth pass: the updates record is a dated table (six rows) in the style of the earlier-revisions table, not a
+  figure. Considered and not added: a figure of the four places a release is forced cold; it would draw code
+  paths of an amendment that is not merged and would be redrawn when it lands. When the release battery of
+  v0.1.8.2 completes, a row for it belongs in fig_runs (from its run directory, through runs_v0182.py).

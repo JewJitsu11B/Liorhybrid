@@ -70,7 +70,7 @@
     - *... and 22 more files*
 - **ci/**: 1 file
   - `verify.yml`: Moved: the verification workflow is .github/workflows/verify.yml (bash tools/setupenv.sh, then custodiet ru...
-- **docs/**: 323 files, not expanded
+- **docs/**: 324 files, not expanded
 - **gates/**: 1771 files, not expanded
 - **keys/**: 1 file
   - `allowed_signers`
