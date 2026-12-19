@@ -14,7 +14,8 @@ struct Mg {
 impl Mg {
     fn new(d: &D) -> R<Self> {
         let ar = nats(d, "vars")?;
-        let sc: Vec<Vec<usize>> = list(get(d, "scopes")?, "scopes")?.iter().map(|s| natsv(s, "scope")).collect::<R<_>>()?;
+        let sc: Vec<Vec<usize>> =
+            list(get(d, "scopes")?, "scopes")?.iter().map(|s| natsv(s, "scope")).collect::<R<_>>()?;
         let tables = mq(d, "tables")?;
         let c: usize = ar.iter().product();
         let val = |g: usize, i: usize| g / ar[..i].iter().product::<usize>() % ar[i];
@@ -46,7 +47,10 @@ impl Mg {
         }
         let mp = mat_vec(&self.m, p);
         if let Some(r) = (0..mp.len()).find(|&r| mp[r] != self.q[r]) {
-            return fail("attain_invalid", format!("{what} gives marginal cell {r} = {}, the table says {}", mp[r], self.q[r]));
+            return fail(
+                "attain_invalid",
+                format!("{what} gives marginal cell {r} = {}, the table says {}", mp[r], self.q[r]),
+            );
         }
         let s = sum(p);
         if !s.is_one() {

@@ -225,7 +225,10 @@ pub fn not_correlated(d: &D) -> R<()> {
 pub fn zero_sum_value(d: &D) -> R<()> {
     let (g, u, sigma, v) = (G::new(d)?, mq(d, "u")?, mq(d, "sigma")?, q(d, "v")?);
     if let Some(h) = (0..g.np).find(|&h| u[1][h] != -u[0][h].clone()) {
-        return fail("not_zero_sum", format!("profile {:?}: u1 = {} != -u0 = {}", g.profile(h), u[1][h], -u[0][h].clone()));
+        return fail(
+            "not_zero_sum",
+            format!("profile {:?}: u1 = {} != -u0 = {}", g.profile(h), u[1][h], -u[0][h].clone()),
+        );
     }
     g.mixed(&sigma)?;
     for b in 0..g.s[1] {
@@ -246,7 +249,10 @@ pub fn zero_sum_value(d: &D) -> R<()> {
 fn box_ok(g: &G, lo: &[Vec<Q>], hi: &[Vec<Q>]) -> R<()> {
     for i in 0..g.s.len() {
         if let Some(h) = (0..g.np).find(|&h| lo[i][h] > hi[i][h]) {
-            return fail("empty_box", format!("player {i}, profile {:?}: lo {} > hi {}", g.profile(h), lo[i][h], hi[i][h]));
+            return fail(
+                "empty_box",
+                format!("player {i}, profile {:?}: lo {} > hi {}", g.profile(h), lo[i][h], hi[i][h]),
+            );
         }
     }
     Ok(())
@@ -261,7 +267,10 @@ pub fn interval_accept(d: &D) -> R<()> {
         for a in (0..g.s[i]).filter(|&a| a != p[i]) {
             let h = g.dev(&p, i, a);
             if hi[i][h] > lo[i][gp] {
-                return fail("not_accept", format!("player {i} deviating to {a}: hi {} > lo {} at p", hi[i][h], lo[i][gp]));
+                return fail(
+                    "not_accept",
+                    format!("player {i} deviating to {a}: hi {} > lo {} at p", hi[i][h], lo[i][gp]),
+                );
             }
         }
     }

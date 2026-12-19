@@ -139,10 +139,8 @@ pub fn unitary(d: &D) -> R<()> {
 /// `QI.posdef`: `A = L diag(dv) Lᴴ`, L unit lower, every pivot real and > 0.
 pub fn posdef_qi(d: &D) -> R<()> {
     let (a, l, dv) = (mqi(d, "A")?, mqi(d, "L")?, list(get(d, "dv")?, "dv")?);
-    let dv: Vec<QI> = dv
-        .iter()
-        .map(|z| custodes_cert::dec_qi(z).map_err(|e| format!("malformed: {}", e.0)))
-        .collect::<R<_>>()?;
+    let dv: Vec<QI> =
+        dv.iter().map(|z| custodes_cert::dec_qi(z).map_err(|e| format!("malformed: {}", e.0))).collect::<R<_>>()?;
     let n = a.len();
     for (i, r) in l.iter().enumerate() {
         if !(r[i].re.is_one() && r[i].im.is_zero()) || r[i + 1..].iter().any(|x| !x.is_zero()) {
@@ -183,7 +181,19 @@ pub fn spin(d: &D) -> R<()> {
         return fail("det_not_one", format!("det M = {det_m}"));
     }
     let eta: Vec<Vec<Q>> = (0..4)
-        .map(|i| (0..4).map(|j| if i != j { Q::zero() } else if i == 0 { Q::one() } else { -Q::one() }).collect())
+        .map(|i| {
+            (0..4)
+                .map(|j| {
+                    if i != j {
+                        Q::zero()
+                    } else if i == 0 {
+                        Q::one()
+                    } else {
+                        -Q::one()
+                    }
+                })
+                .collect()
+        })
         .collect();
     let lt: Vec<Vec<Q>> = (0..4).map(|j| lam.iter().map(|r| r[j].clone()).collect()).collect();
     if let Some(w) = first_diff(&mat_mul(&mat_mul(&lt, &eta, 4), &lam, 4), &eta) {

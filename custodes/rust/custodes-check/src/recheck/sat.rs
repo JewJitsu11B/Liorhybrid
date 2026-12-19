@@ -85,7 +85,10 @@ fn all_lists<T: Clone>(s: &[T], k: usize) -> Vec<Vec<T>> {
 }
 
 fn is_ranking(m: usize, l: &[usize]) -> bool {
-    l.len() == m && (0..m).all(|x| l.contains(&x)) && l.iter().all(|&x| x < m) && (1..l.len()).all(|k| !l[..k].contains(&l[k]))
+    l.len() == m
+        && (0..m).all(|x| l.contains(&x))
+        && l.iter().all(|&x| x < m)
+        && (1..l.len()).all(|k| !l[..k].contains(&l[k]))
 }
 
 pub fn arrow_cnf(n: usize, m: usize) -> Vec<Clause> {

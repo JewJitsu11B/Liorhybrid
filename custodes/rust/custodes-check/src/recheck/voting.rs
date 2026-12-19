@@ -24,7 +24,8 @@ fn valid(b: &Ballot, n: usize) -> bool {
 impl P {
     fn new(d: &D) -> R<Self> {
         let n = nat(d, "n")?;
-        let ballots: Vec<Ballot> = list(get(d, "ballots")?, "ballots")?.iter().map(|b| natsv(b, "ballot")).collect::<R<_>>()?;
+        let ballots: Vec<Ballot> =
+            list(get(d, "ballots")?, "ballots")?.iter().map(|b| natsv(b, "ballot")).collect::<R<_>>()?;
         let b = match d.get("counts") {
             None => ballots,
             Some(c) => {

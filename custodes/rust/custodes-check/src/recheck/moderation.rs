@@ -82,7 +82,10 @@ impl Stratum {
             for b in 0..self.vals.len() {
                 let rhs = xadd(&Some(self.vals[b].clone()), &self.d[self.pts[b]][self.pts[a]]);
                 if !xle(&Some(self.vals[a].clone()), &rhs) {
-                    return fail("inconsistent", format!("{what}: observation {a} exceeds observation {b} plus distance"));
+                    return fail(
+                        "inconsistent",
+                        format!("{what}: observation {a} exceeds observation {b} plus distance"),
+                    );
                 }
             }
         }
