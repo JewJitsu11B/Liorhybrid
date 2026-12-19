@@ -16,7 +16,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import launchcheck as lc, runner  # noqa: E402
+from custodes_cert import launchcheck as lc, receipt as receipt_mod, release_pin as pin_mod, runner, sign as sign_mod  # noqa: E402
 from tests.release_checklist_helper import checklist  # noqa: E402
 
 def git(root: Path, *a: str) -> str:
@@ -77,10 +77,22 @@ def release_run(root: Path, tmp: Path) -> runner.RunConfig:
 
 def bypass_earlier_release_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     """Get a release run to the checklist check: signing and the release pin are tested elsewhere."""
-    monkeypatch.setattr(runner.sign, "enabled", lambda root: True)
-    monkeypatch.setattr(runner.sign, "signing_key", lambda root: Path("/nonexistent/release"))
-    monkeypatch.setattr(runner.receipt, "principal_of", lambda key, root: runner.RELEASE_PRINCIPAL)
-    monkeypatch.setattr(runner.release_pin, "problem", lambda root: None)
+    def yes(root: Path) -> bool:
+        return True
+
+    def key(root: Path) -> Path:
+        return Path("/nonexistent/release")
+
+    def principal(k: Path, root: Path) -> str:
+        return runner.RELEASE_PRINCIPAL
+
+    def no_problem(root: Path) -> None:
+        return None
+
+    monkeypatch.setattr(sign_mod, "enabled", yes)
+    monkeypatch.setattr(sign_mod, "signing_key", key)
+    monkeypatch.setattr(receipt_mod, "principal_of", principal)
+    monkeypatch.setattr(pin_mod, "problem", no_problem)
 
     class Reached(Exception):
         pass
@@ -119,7 +131,10 @@ def test_sabotage_without_the_check_no_checklist_gets_through(tmp_path: Path,
     root, _ = repo(tmp_path)
     monkeypatch.delenv(lc.CHECKLIST_ENV, raising=False)
     bypass_earlier_release_checks(monkeypatch)
-    monkeypatch.setattr(lc, "release_problems", lambda *a, **k: [])
+    def none_found(*a: object, **k: object) -> list[str]:
+        return []
+
+    monkeypatch.setattr(lc, "release_problems", none_found)
     with pytest.raises(Exception, match="past the checklist check"):
         runner._run(registry(), release_run(root, tmp_path), root,  # pyright: ignore[reportPrivateUsage]
                     on_event=None, cancel=None, pre=None)
@@ -132,7 +147,10 @@ def test_non_release_run_never_reads_a_checklist(tmp_path: Path, monkeypatch: py
         raise AssertionError("a non-release run read the checklist")
 
     monkeypatch.setattr(lc, "release_problems", boom)
-    monkeypatch.setattr(runner.sign, "enabled", lambda root: False)
+    def no(root: Path) -> bool:
+        return False
+
+    monkeypatch.setattr(sign_mod, "enabled", no)
 
     class Reached(Exception):
         pass

@@ -33,7 +33,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from . import sign
 
@@ -143,14 +143,14 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
         out.append("the release run's tracked files differed from its commit (commit_clean is not true)")
     # (3) the policy
     pol_in = r.get("policy_inputs")
-    want = pol_in.get("sha256") if isinstance(pol_in, dict) else None
+    want: Any = cast("dict[str, Any]", pol_in).get("sha256") if isinstance(pol_in, dict) else None
     tgt = r.get("target")
     got = policy_inputs(root, tgt if isinstance(tgt, str) else None)["sha256"]
     if want != got:
         out.append(f"receipt policy inputs {str(want)[:12]} differ from the tag's ({got[:12]})")
     # (4) the decision
     pol = r.get("policy")
-    decision = pol.get("decision") if isinstance(pol, dict) else None
+    decision: Any = cast("dict[str, Any]", pol).get("decision") if isinstance(pol, dict) else None
     if r.get("release") is not True:
         out.append("receipt is not of a release run")
     if r.get("exit_code") != 0:

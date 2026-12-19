@@ -28,7 +28,7 @@ import subprocess
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 R_CHECKLIST = "preflight: release checklist refused"
 CHECKLIST_ENV = "CUSTODES_RELEASE_CHECKLIST"
@@ -38,10 +38,13 @@ ITEM = re.compile(r"^\s*-\s*\[([A-Z0-9][A-Z0-9-]*)\]\s*(GO|OWNER|HOLD|NO-GO)\s*:
 
 
 def load_sops(path: Path) -> dict[str, Any]:
-    d: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(d, dict) or not d.get("sops") or not d.get("mett_tc"):
+    raw: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
         raise ValueError(f"{path} has no SOPs")
-    return d   # pyright: ignore[reportUnknownVariableType]
+    d = cast("dict[str, Any]", raw)
+    if not d.get("sops") or not d.get("mett_tc"):
+        raise ValueError(f"{path} has no SOPs")
+    return d
 
 
 def applicable(sops: Mapping[str, Any], command: str) -> list[str]:

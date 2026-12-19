@@ -39,7 +39,10 @@ def checklist(d: Path, commit: str, created: float | None = None, extra: str = "
 
 
 def provide(tmp: Path, mp: pytest.MonkeyPatch) -> Path:
-    mp.setattr(launchcheck, "head_commit", lambda root: STUB_COMMIT)
+    def stub_head(root: Path) -> str:
+        return STUB_COMMIT
+
+    mp.setattr(launchcheck, "head_commit", stub_head)
     p = checklist(tmp / "launch_checklist", STUB_COMMIT)
     mp.setenv(launchcheck.CHECKLIST_ENV, str(p))
     return p

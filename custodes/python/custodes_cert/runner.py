@@ -1438,9 +1438,9 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
             continue
         missing = [n for n in s.needs if not status[n].available]
         if missing:
-            why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
-            outcomes[s.id] = StepOutcome(s.id, "SKIP", 0.0, None, why, None, [])
-            ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": why, "elapsed_s": 0.0})
+            skip_why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
+            outcomes[s.id] = StepOutcome(s.id, "SKIP", 0.0, None, skip_why, None, [])
+            ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": skip_why, "elapsed_s": 0.0})
         else:
             runnable.append(s)
     broken = _build(ctx, runnable) if runnable else None
