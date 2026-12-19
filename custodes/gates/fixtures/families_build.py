@@ -215,6 +215,9 @@ SCOPE_CASES = [
      'role = "SAT solver; writes the DRAT proof (custodes_cert/sat.py)"\ntag = "rel-3.1.1"\n'
      'commit = "601d873c26b9061c6f35a5a39d59a18ed175010e"\n\n', "", [],
      "tool_undeclared: cadical is pinned in tools/sat/pins.toml but not declared as an untrusted tool"),
+    # an added [scope_texts] exclusion (here README.md) would hide a published document from arrow-base-scope
+    ("fail_scope_exclusion_unknown", '"FEATURES_AND_FIXTURES.md"]', '"FEATURES_AND_FIXTURES.md", "README.md"]', [],
+     "scope_exclude: README.md is not a known scope exclusion"),
 ]
 # F3b (s18c): cases that plant a file of their own (texts for the arrow-base-scope rule, a trusted-path file).
 # (case, case.toml key, file name, its text, expected line)
@@ -240,6 +243,7 @@ def files() -> dict[Path, bytes]:
         "pass\ncoalitions: 2 kinds declared\ncollective_decision: 7 kinds declared\n"
         "minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp\nmarginal_problems: 5 kinds declared\n"
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
+        "scope exclusions: 3, all known\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:
