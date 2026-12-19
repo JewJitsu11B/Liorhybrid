@@ -1,7 +1,16 @@
 """CrossHair tool step (steps.toml id `crosshair`): symbolic search for counterexamples to the contracts on
 the pure helpers of python/check_kan_bounds.py and python/check_verdicts.py.
 
-Usage: python tools/crosshair_step.py --result FILE [--only NAME ...] [--timeout S] [--fault-timeout S]
+Usage: python tools/crosshair_step.py --result FILE [--only NAME ...] [--timeout S] [--fault-timeout S] [--budget S]
+
+Unfinished is not passed (owner review, 19 Dec 2026). A `crosshair check` process stopped by its wall budget
+(budget_s; fault_budget_s for a retried fault) leaves its unreported conditions INCONCLUSIVE, counted and named,
+never PASS; a planted fault whose search was stopped that way before a counterexample is "not reached", neither
+caught nor missed. Exit 0 (PASS) only when every condition finished (confirmed, or not refuted within its CPU
+budget) and every planted fault was caught; 1 (FAIL) for a counterexample to a real condition or a fault the
+finished search missed; 3 (INCONCLUSIVE, an ERROR to the runner, never PASS) when nothing failed but something did
+not finish; 2 when CrossHair could not run. Isolation (threads declared to the runner, CPU budgets per condition,
+measured idle: tools/crosshair.toml [measured]) makes INCONCLUSIVE rare; it cannot make it impossible.
 
 CrossHair always runs in its own process (`crosshair check`): its C tracer turns the GIL back on, so it is
 never imported here, in the runner or in the tests. Configuration: tools/crosshair.toml (functions, the
@@ -126,6 +135,7 @@ class CheckRun:
     exit: int
     status: dict[tuple[str, int], str] = field(default_factory=lambda: dict[tuple[str, int], str]())
     errors: list[tuple[str, int, str]] = field(default_factory=lambda: list[tuple[str, int, str]]())
+    timed_out: bool = False   # stopped by its wall budget: what it did not report is unfinished, not passed
 
 
 def locate(path: Path, module: str) -> dict[str, Func]:
@@ -174,12 +184,18 @@ def list_targets(exe: Path, kind: str, files: list[Path]) -> list[dict[str, obje
         raise StepError(f"crosshair --list_targets printed no JSON: {e}") from e
 
 
-def _check_stop_at_error(cmd: list[str], scripts_dir: Path, budget: float) -> tuple[int, str]:
-    """`crosshair check`, stopped as soon as it prints its first counterexample (exit then reported as 1)."""
+def _check_stream(cmd: list[str], scripts_dir: Path, budget: float, stop_at_error: bool) -> tuple[int, str, bool]:
+    """`crosshair check` with a wall budget: (exit, output, timed_out). Stopped by the budget, it reports what it
+    printed so far and timed_out; with stop_at_error, stopped at its first counterexample (exit then 1)."""
     import threading
     proc = subprocess.Popen(cmd, cwd=scripts_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             errors="replace", env=tool_env(scripts_dir))
-    timer = threading.Timer(budget, proc.kill)
+    expired = threading.Event()
+
+    def expire() -> None:
+        expired.set()
+        proc.kill()
+    timer = threading.Timer(budget, expire)
     timer.start()
     out: list[str] = []
     stopped = False
@@ -188,16 +204,18 @@ def _check_stop_at_error(cmd: list[str], scripts_dir: Path, budget: float) -> tu
         for line in proc.stdout:
             out.append(line)
             m = LINE_RE.match(line.rstrip("\n"))
-            if m is not None and m.group("kind") == "error":
+            if stop_at_error and m is not None and m.group("kind") == "error":
                 stopped = True
                 proc.kill()
                 break
         rc = proc.wait()
     finally:
         timer.cancel()
-    if not stopped and rc < 0:
-        raise StepError(f"crosshair check exceeded the {budget:.0f} s budget")
-    return (1 if stopped else rc), "".join(out)
+    if stopped:
+        return 1, "".join(out), False
+    if expired.is_set():
+        return (1 if any(LINE_RE.match(ln.rstrip("\n")) and ": error:" in ln for ln in out) else 0), "".join(out), True
+    return rc, "".join(out), False
 
 
 def run_check(exe: Path, kind: str, timeout: float, budget: float, targets: list[tuple[Path, Func]],
@@ -206,20 +224,10 @@ def run_check(exe: Path, kind: str, timeout: float, budget: float, targets: list
     its first counterexample."""
     cmd = [str(exe), "check", "--report_all", "--analysis_kind", kind, "--per_condition_timeout", str(timeout),
            *[f"{p}:{f.line}" for p, f in targets]]
-    if stop_at_error:
-        code, stdout = _check_stop_at_error(cmd, scripts_dir, budget)
-    else:
-        try:
-            r = subprocess.run(cmd, cwd=scripts_dir, capture_output=True, text=True, errors="replace",
-                               check=False, timeout=budget, env=tool_env(scripts_dir))
-        except subprocess.TimeoutExpired as e:
-            raise StepError(f"crosshair check exceeded the {budget:.0f} s budget") from e
-        code, stdout = r.returncode, r.stdout
-        if code not in (0, 1):
-            raise StepError(f"crosshair check exited {code}: {(stdout.strip() or r.stderr.strip())[-600:]}")
-    if code not in (0, 1):
+    code, stdout, timed_out = _check_stream(cmd, scripts_dir, budget, stop_at_error)
+    if code not in (0, 1) and not timed_out:
         raise StepError(f"crosshair check exited {code}: {stdout.strip()[-600:]}")
-    run = CheckRun(cmd, code)
+    run = CheckRun(cmd, code, timed_out=timed_out)
     for line in stdout.splitlines():
         m = LINE_RE.match(line)
         if m is None:
@@ -285,8 +293,11 @@ def run_fault(exe: Path, kind: str, timeout: float, budget: float, fault: dict[s
             run = run_check(exe, kind, retry_timeout, retry_budget or budget, tlist, tmp, stop_at_error=True)
             cx = next((e for e in (first_error_in(run, p, f) for p, f in tlist) if e is not None), None)
             passes.append(retry_timeout)
-    return {**base, "caught": cx is not None and run.exit == 1, "counterexample": cx, "exit": run.exit,
-            "passes_s": passes, "seconds": round(time.monotonic() - t0, 1)}
+    caught = cx is not None and run.exit == 1
+    outcome = "caught" if caught else ("not_reached" if run.timed_out else "missed")
+    return {**base, "caught": caught, "outcome": outcome, "counterexample": cx, "exit": run.exit,
+            "passes_s": passes, "seconds": round(time.monotonic() - t0, 1),
+            "budget_s": retry_budget if len(passes) > 1 and retry_budget else budget}
 
 
 def check_one_fault(fid: str, timeout: float | None = None, src_root: Path = ROOT,
@@ -314,6 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--result", required=True, help="write the tool step result JSON here")
     ap.add_argument("--only", action="append", default=[], help="check only this function (repeatable)")
     ap.add_argument("--timeout", type=float, help="override per_condition_timeout (seconds)")
+    ap.add_argument("--budget", type=float, help="override budget_s and fault_budget_s (wall seconds per process)")
     ap.add_argument("--fault-timeout", type=float,
                     help="override fault_per_condition_timeout (seconds): the retry of a missed planted fault")
     a = ap.parse_args(argv)
@@ -327,6 +339,8 @@ def main(argv: list[str] | None = None) -> int:
     f_timeout = (float(a.fault_timeout) if a.fault_timeout is not None
                  else float(cast("float", an.get("fault_per_condition_timeout", timeout))))   # the retry's
     f_budget = float(cast("float", an.get("fault_budget_s", budget)))
+    if a.budget is not None:
+        budget = f_budget = float(a.budget)
     jobs = int(cast("int", an.get("jobs", 2)))
     fcfg = tables(cfg.get("function"))
     declared = {str(f.get("name")): int(cast("int", f.get("conditions", 0))) for f in fcfg}
@@ -379,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
         if fn is None:
             continue
         path, run = str((ROOT / targets[n].file).resolve()), runs[targets[n].script]
-        st = [run.status.get((path, p), "not_reported") for p in fn.posts]
+        st = [run.status.get((path, p), "inconclusive" if run.timed_out else "not_reported") for p in fn.posts]
         for p, s in zip(fn.posts, st):
             conditions.append({"function": n, "line": p, "status": s})
         if fn.posts and all(s != "not_reported" for s in st) and n in listed_checked:
@@ -389,12 +403,14 @@ def main(argv: list[str] | None = None) -> int:
                 problems.append(f"{n}: error at line {line}: {msg}")
     n_conf = sum(1 for c in conditions if c["status"] == "confirmed")
     n_nr = sum(1 for c in conditions if c["status"] == "not_refuted")
-    n_bad = len(conditions) - n_conf - n_nr
+    inconclusive = [f"{c['function']} line {c['line']}" for c in conditions if c["status"] == "inconclusive"]
+    not_reached = [str(fr["id"]) for fr in faults if fr.get("outcome") == "not_reached"]
+    n_bad = len(conditions) - n_conf - n_nr - len(inconclusive)
     for c in conditions:
-        if c["status"] not in ("confirmed", "not_refuted"):
+        if c["status"] not in ("confirmed", "not_refuted", "inconclusive"):
             problems.append(f"{c['function']} line {c['line']}: {c['status']}")
     for fr in faults:
-        if not fr["caught"]:
+        if not fr["caught"] and fr.get("outcome") != "not_reached":
             problems.append(f"planted fault {fr['id']} NOT caught" + (f" ({fr['error']})" if "error" in fr else ""))
     files = sorted({targets[n].file for n in items} | {targets[n].script for n in items})
     rc_tool = max((r.exit for r in runs.values()), default=0)
@@ -411,9 +427,13 @@ def main(argv: list[str] | None = None) -> int:
         "result": {"pass": n_conf + n_nr, "fail": n_bad, "exit": rc_tool, "confirmed": n_conf,
                    "not_refuted": n_nr, "per_condition_timeout_s": timeout,
                    "fault_per_condition_timeout_s": f_timeout,
+                   "inconclusive": len(inconclusive), "inconclusive_conditions": inconclusive,
+                   "faults_not_reached": not_reached,
+                   "verdict": "FAIL" if problems else ("INCONCLUSIVE" if inconclusive or not_reached else "PASS"),
                    "note": "CrossHair is search, not proof: not_refuted = no counterexample within the budget"},
         "conditions": conditions,
         "faults": faults,
+        "headroom": headroom(cfg, faults, runs, budget),
         "problems": problems,
         "config": {"tools/crosshair.toml": sha256(CONFIG)},
         "gil_off": gil_off,
@@ -425,11 +445,32 @@ def main(argv: list[str] | None = None) -> int:
           f"{timeout:g} s each: {n_conf} confirmed over all paths, {n_nr} not refuted within budget, "
           f"{n_bad} failed; planted faults caught {caught}/{len(faults)}")
     for fr in faults:
-        print(f"  fault {fr['id']}: {'caught' if fr['caught'] else 'NOT CAUGHT'}: {fr.get('counterexample')}")
+        print(f"  fault {fr['id']}: {str(fr.get('outcome', 'caught' if fr['caught'] else 'missed')).upper()}: "
+              f"{fr.get('counterexample')}")
     for prob in problems:
         print(f"  PROBLEM: {prob}")
-    print(f"crosshair: PASS={n_conf + n_nr} FAIL={n_bad + len(faults) - caught}")
-    return 0 if not problems else 1
+    if inconclusive or not_reached:
+        print(f"  INCONCLUSIVE: {len(inconclusive)} condition(s) not finished within the wall budget"
+              + (f" ({', '.join(inconclusive[:8])})" if inconclusive else "")
+              + (f"; planted fault(s) not reached: {', '.join(not_reached)}" if not_reached else ""))
+    print(f"crosshair: PASS={n_conf + n_nr} FAIL={n_bad + len([f for f in faults if not f['caught']]) - len(not_reached)} "
+          f"INCONCLUSIVE={len(inconclusive) + len(not_reached)}")
+    if problems:
+        return 1
+    return 3 if inconclusive or not_reached else 0
+
+
+def headroom(cfg: dict[str, object], faults: list[dict[str, object]], runs: dict[str, CheckRun],
+             budget: float) -> dict[str, object]:
+    """The measured idle times of tools/crosshair.toml [measured] beside this run's: how far each is from its
+    budget (a fault's search time against its wall budget), so shrinking headroom shows before it fails."""
+    measured = table(cfg.get("measured"))
+    return {"idle": measured,
+            "faults": {str(f["id"]): {"seconds": f.get("seconds"), "budget_s": f.get("budget_s"),
+                                      "headroom_s": round(float(cast("float", f.get("budget_s") or 0))
+                                                          - float(cast("float", f.get("seconds") or 0)), 1)}
+                       for f in faults},
+            "check_budget_s": budget, "checks_timed_out": sorted(s for s, r in runs.items() if r.timed_out)}
 
 
 # ---- CrossHair harness ----------------------------------------------------------------------------------

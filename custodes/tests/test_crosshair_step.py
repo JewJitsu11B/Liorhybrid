@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,7 @@ from types import ModuleType
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 FAST_TIMEOUT = "10"   # seconds per postcondition; see the module docstring for the measurement
 
 
@@ -105,3 +107,39 @@ def test_planted_fault_caught_under_load_and_missed_without_its_postconditions(t
     # end of each budget, and the full retry budget would cost 300 s to show nothing more
     fr = cs.check_one_fault("crosshair_sub_off_by_one", timeout=10, src_root=root, retry_timeout=20)
     assert fr["caught"] is False and len(fr["passes_s"]) == 2, fr   # missed, and retried before saying so
+
+
+def run_step(script: Path, out: Path) -> tuple[int, dict[str, Any]]:
+    """The step on check_kan_bounds.sub with a 2 s wall budget: CrossHair cannot finish in it."""
+    r = subprocess.run([sys.executable, str(script), "--result", str(out), "--only", "check_kan_bounds.sub",
+                        "--timeout", "10", "--budget", "2"], cwd=REPO, capture_output=True, text=True, timeout=300,
+                       check=False)
+    res: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))   # json gives Any
+    return r.returncode, res
+
+
+def test_unfinished_is_inconclusive_never_pass(tmp_path: Path) -> None:
+    """Owner review (19 Dec 2026): a check stopped by its wall budget is INCONCLUSIVE, counted and named, and a
+    planted fault whose search was stopped is "not reached"; the step exits 3, never 0. Sabotage: a copy that
+    counts a timed-out condition as not refuted and a stopped fault search as caught (a timeout turned into PASS)."""
+    rc, res = run_step(REPO / "tools" / "crosshair_step.py", tmp_path / "r.json")
+    assert rc == 3 and res["result"]["verdict"] == "INCONCLUSIVE", res["result"]
+    n = res["result"]["inconclusive"]
+    assert n >= 1 and n + res["result"]["not_refuted"] + res["result"]["confirmed"] == 4
+    assert len(res["result"]["inconclusive_conditions"]) == n
+    assert [f["outcome"] for f in res["faults"]] == ["not_reached"] and res["result"]["faults_not_reached"]
+    assert "headroom" in res and res["headroom"]["checks_timed_out"]
+    text = (REPO / "tools" / "crosshair_step.py").read_text(encoding="utf-8")
+    pairs = [('"inconclusive" if run.timed_out else "not_reported"', '"not_refuted" if run.timed_out else "not_reported"'),
+             ("caught = cx is not None and run.exit == 1", "caught = (cx is not None and run.exit == 1) or run.timed_out")]
+    for old, _ in pairs:
+        assert text.count(old) == 1, old
+    for old, new in pairs:
+        text = text.replace(old, new)
+    copy = REPO / "tools" / f"crosshair_step_{SBT}_sabotage_tmp.py"
+    copy.write_text(text, encoding="utf-8")
+    try:
+        rc_s, res_s = run_step(copy, tmp_path / "s.json")
+    finally:
+        copy.unlink(missing_ok=True)
+    assert rc_s == 0 and res_s["result"]["verdict"] == "PASS"   # the assertions above would fail on this copy

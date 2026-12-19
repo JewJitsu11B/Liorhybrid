@@ -37,6 +37,15 @@ fault_per_condition_timeout = 300   # a PLANTED FAULT missed at per_condition_ti
 fault_budget_s = 1200          # wall-clock limit for that retry's `crosshair check` process
 jobs = 2                       # crosshair processes at once (one per script); each is single-threaded
 
+
+# Measured idle (19 Dec 2026, nothing else running), recorded in every result beside the run's own times as
+# headroom: the whole step 678 to 687 s at jobs 2 against timeout_s 1380; crosshair_ver_L_wrong_direction caught in
+# 63.9 s wall (8 CPU burners beside it: missed at 30 CPU s, caught at 300 CPU s in 103.4 s) against fault_budget_s.
+[measured]
+step_s = 687
+ver_L_fault_catch_s = 63.9
+ver_L_fault_catch_loaded_s = 103.4
+
 # Functions whose contracts are checked, with every postcondition in plain English. `file` holds the
 # contract, `script` is the script it exercises. The step refuses to pass if CrossHair's own --list_targets
 # does not report exactly these as "checked", or a docstring's number of `post:` lines differs from
