@@ -97,11 +97,14 @@ Every proposed change to a document's content is classified before it is applied
 3. **Non sequitur.** The conclusion does not follow from what precedes it. The missing step is added, or the
    conclusion is withdrawn.
 4. **Duplicate** (owner, 19 December 2026: "deduplication is a valid reason to cut content"). A passage that tells
-   again, at length, what the same document or a filed document already tells may be cut, on three conditions:
+   again, at length, what the same document or a filed document already tells may be cut, on four conditions:
    - every fact in the cut passage is checked, before the cut, to remain told in full in one place: the body of
      the same document, a filed edition, or a file in the repository;
    - the cut leaves a pointer to that place (a page reference, or the file's path);
    - a fact told nowhere else is moved there, not cut.
+   - every reading path that passed through the cut passage still reaches its facts (owner, 19 December 2026):
+     the path's note at that stop names where they now live, or the path gains a stop there. The path checks
+     (`pathcheck.py` on the source, `navcheck.py` on the built PDF) pass after the change.
 
    The revision record lists each such cut with where its facts now live.
 
