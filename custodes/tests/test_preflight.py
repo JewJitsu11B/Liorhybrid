@@ -86,7 +86,7 @@ def test_check_on_its_case(name: str, tmp_path: Path, monkeypatch: pytest.Monkey
     else:
         assert c.findings, f"{name}: not refused"
         assert any(exp[1] in f for f in c.findings), (exp[1], c.findings)
-        assert all(re.match(r"^preflight( G3)?: ", f) for f in c.findings), c.findings
+        assert all(re.match(r"^(preflight( G3)?|HOLD): ", f) for f in c.findings), c.findings
 
 
 def test_every_reason_has_a_planted_case() -> None:
@@ -308,6 +308,7 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_PIN_WRITABLE": "fail_pin_writable", "R_PIN_INSIDE": "fail_pin_inside_checkout",
     "R_PIN_DIFFERS": "fail_pin_attacker_signers",
     "R_SETUP": "fail_setup_physcheck_missing",   # v0.1.8.1 release fix
+    "R_HOLD": "fail_disk_hold",                  # the disk hold (owner, 19 Dec 2026)
 }
 
 

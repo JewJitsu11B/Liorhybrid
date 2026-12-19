@@ -1,4 +1,4 @@
-% Rev. 19, second draft: where G3's time goes today (measured) against the ledger design (in progress).
+% Rev. 19, second draft: where G3's time goes today (measured) against the ledger (built, merged).
 % Sources: ~/battery_v0181_release/run.log (battery 11,570.735 s = 3 h 13 min; g3 3,367.4 s);
 % gates/g3_replay.py docstring (--fresh-closure: about 1,250 s and 5.5 GB per certificate, 17 December 2026);
 % ~/v018-briefs/v0182/ONDEMAND_CERT_BRIEF.md and the FM19B brief (design).
@@ -10,23 +10,23 @@
   ww/.style={text width=7.2cm},
   kern/.style={fill=black!6},
   cost/.style={fill=red!8,draw=red!55!black},
-  prog/.style={fill=yellow!22,draw=orange!70!black},
-  progk/.style={fill=yellow!10,draw=orange!70!black},
+  prog/.style={fill=green!14,draw=green!45!black},
+  progk/.style={fill=green!10,draw=green!45!black},
   note/.style={align=left,font=\scriptsize\itshape,text width=7.2cm},
   hd/.style={font=\small\bfseries,anchor=south}]
 % ---------------- left: today ----------------
-\node[hd] at (2,0.8) {Today (measured)};
+\node[hd] at (2,0.8) {Before the ledger (v0.1.8.1 run, measured)};
 \node[box,ww] (u) at (2,0) {a unit: the library, a batch of files, or one certificate};
 \node[box,ww,cost] (ex) at (2,-1.5) {export the \textbf{whole dependency closure}, Mathlib included, on every run};
 \node[box,nw,kern] (k1) at (0,-3.0) {\texttt{leanchecker --from-export}: replays all of it};
 \node[box,nw,kern] (k2) at (4,-3.0) {nanoda: replays all of it};
-\node[box,ww,kern] (pb) at (2,-4.5) {path B: \texttt{leanchecker} on the unit's compiled \texttt{.olean} files};
+\node[box,ww,kern] (pb) at (2,-4.5) {path~B: \texttt{leanchecker} on the unit's compiled \texttt{.olean} files};
 \node[box,ww,cost] (ru) at (2,-6.0) {reuse keyed \textbf{per unit}: any input change re-checks everything in the unit, Mathlib included};
 \draw[->] (u) -- (ex);
 \draw[->] (ex.south) -- ++(0,-0.25) -| (k1.north);
 \draw[->] (ex.south) -- ++(0,-0.25) -| (k2.north);
 \draw[->] (u.west) -- ++(-0.3,0) |- (pb.west);
-\node[note] at (2,-7.3) {v0.1.8.1 cold signed run: 3~h~13~min (11,571~s); G3 3,367 s (29\%); longest step the advanced self-test, 7,531 s.\\One fresh replay of a certificate's import closure (manual audit): about 1,250 s and 5.5 GB.};
+\node[note] at (2,-7.3) {v0.1.8.1 cold signed run: 3~h~13~min (11,571~s); G3 3,367~s (29\%); longest step the advanced self-test, 7,531~s.\\One fresh replay of a certificate's import closure (manual audit): about 1,250~s and 5.5 GB.};
 % ---------------- right: the ledger design ----------------
 \begin{scope}[xshift=9.2cm]
 \node[hd] at (2,0.8) {Declaration ledger (built; merged, pull request~99)};

@@ -1,0 +1,12 @@
+\begin{tikzpicture}
+\begin{axis}[xbar=1pt, area legend, width=0.86\linewidth, height=6.2cm, xmin=0, xmax=1.08, bar width=5pt,
+  symbolic y coords={specs,coop,marginal,sat,voting,moderation,iis}, ytick=data, y dir=reverse, enlarge y limits=0.1,
+  xlabel={kill rate (killed / mutants; equivalents not counted)}, xtick={0,0.25,0.5,0.75,1},
+  axis x line*=bottom, axis y line*=left, tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  xmajorgrids, grid style={draw=black!12}, extra x ticks={0.967}, extra x tick labels={floor 0.967},
+  extra x tick style={grid=major, major grid style={dashed, black!75, thick}, ticklabel pos=upper, tick label style={font=\scriptsize}}, legend style={font=\footnotesize, draw=none, at={(0.5,1.10)}, anchor=south}, legend columns=3]
+\addplot[fill=s1, draw=none, nodes near coords={\pgfmathprintnumber[fixed,precision=3]{\pgfplotspointmeta}}, nodes near coords style={font=\scriptsize, text=black!80}, point meta=x] coordinates {(0.721,specs) (0.0,coop) (0.059,marginal) (0.271,sat) (0.0,voting) (0.0,moderation) (0.0,iis)};
+\addplot[fill=s2, draw=none] coordinates {(0.986,specs) (0.985,coop) (0.978,marginal) (0.993,sat) (1.0,voting) (1.0,moderation) (1.0,iis)};
+\legend{before (existing tests), after s0e}
+\end{axis}
+\end{tikzpicture}

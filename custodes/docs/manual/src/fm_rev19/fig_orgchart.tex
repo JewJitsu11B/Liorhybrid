@@ -51,7 +51,7 @@
 \ocB\ Runner, battery, preflight\\[0.4ex]
 \ocB\ Sandbox (no network, read-only tree)\\[0.4ex]
 \ocB\ Producers: untrusted by rule\\[0.4ex]
-\ocP\ Git maintenance: checks, safe fixes, hooks\\[0.4ex]
+\ocB\ Git maintenance: checks, safe fixes, hooks (integration open, pull request~101)\\[0.4ex]
 \ocL\ GPU producers (candidates only)};
 
 \node[head, below=4mm of b1] (h4) {Inspector General\\[-0.3ex]{\sffamily\mdseries oversight of the overseers}};
@@ -71,7 +71,7 @@
 \ocL\ Finite-population bounds; six sigma for releases};
 \node[body, minimum height=31mm, below=1.5mm of h6] (b6) {%
 \ocB\ Memory-budget scheduler; timing ledger\\[0.4ex]
-\ocP\ Check once per content key (shared store)\\[0.4ex]
+\ocB\ Check once per content key (shared store)\\[0.4ex]
 \ocL\ Duplicate-run guard; iteration-time gate\\[0.4ex]
 \ocL\ Batched audits above assurance minimums\\[0.4ex]
 \ocL\ Value-of-information scheduling, minimax (N7)};
@@ -81,15 +81,15 @@
 \node[head, below=4mm of b6] (h9) {Publications Office\\[-0.3ex]{\sffamily\mdseries reports}};
 \node[body, minimum height=31mm, below=1.5mm of h7] (b7) {%
 \ocB\ Signatures, run receipts, signed heads\\[0.4ex]
-\ocP\ One content-keyed declaration ledger\\[0.4ex]
-\ocP\ Integrity check of every entry, every run\\[0.4ex]
-\ocP\ Revocation through dependents; rollback\\[0.4ex]
+\ocB\ One content-keyed declaration ledger\\[0.4ex]
+\ocB\ Integrity check of every entry, every run\\[0.4ex]
+\ocB\ Revocation through dependents; rollback\\[0.4ex]
 \ocL\ Beacon records: replayable randomness\\[0.4ex]
 \ocB\ Override log; pass and timing records};
 \node[body, minimum height=31mm, below=1.5mm of h8] (b8) {%
 \ocB\ Declaration index, Mathlib and Physlib\\[0.4ex]
 \ocB\ Certificates on demand\\[0.4ex]
-\ocP\ 124,523 seeded from signed certificates\\[0.4ex]
+\ocB\ 124,523 seeded from signed certificates\\[0.4ex]
 \ocL\ Phase-line addressing (\texttt{cert.cat.kan.left})\\[0.4ex]
 \ocL\ Address index; one Merkle root per package};
 \node[body, minimum height=31mm, below=1.5mm of h9] (b9) {%

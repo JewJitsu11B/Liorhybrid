@@ -1,0 +1,10 @@
+\begin{tikzpicture}
+\begin{axis}[ybar, width=0.8\linewidth, height=4.8cm, ymin=0, ymax=34, bar width=16pt,
+  symbolic x coords={{wave 3 tree (18 Dec)},{s0c branch},{int, new mutation rule},{int + s0e}}, xtick={{wave 3 tree (18 Dec)},{s0c branch},{int, new mutation rule},{int + s0e}}, x tick label style={font=\footnotesize, align=center, text width=2.6cm},
+  ylabel={audit gaps}, label style={font=\footnotesize}, tick label style={font=\footnotesize},
+  axis x line*=bottom, axis y line*=left, ymajorgrids, grid style={draw=black!12},
+  nodes near coords, nodes near coords style={font=\footnotesize}, enlarge x limits=0.18]
+\addplot[fill=s1, draw=none, bar shift=0pt] coordinates {({wave 3 tree (18 Dec)},18) ({s0c branch},1) ({int, new mutation rule},29)};
+\addplot[draw=s1, pattern=north east lines, pattern color=s1, bar shift=0pt, nodes near coords={0, expected}] coordinates {({int + s0e},0)};
+\end{axis}
+\end{tikzpicture}

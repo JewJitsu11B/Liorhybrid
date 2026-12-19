@@ -7,6 +7,7 @@ tools/errata.py; the config check below makes the edit impossible to reintroduce
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +19,8 @@ sys.path.insert(0, str(ROOT))
 from gates.common import toml_loads  # noqa: E402
 from tools import doc_stats  # noqa: E402
 from tools import drafts  # noqa: E402
+
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 DOC_STATS = ROOT / "tools" / "doc_stats.py"
 MSG = "is a released edition; correct it through tools/errata.py"
@@ -149,7 +152,7 @@ def test_sabotage_without_the_check_is_caught(tmp_path: Path) -> None:
     src = DOC_STATS.read_text(encoding="utf-8")
     old = "    bad = released_targets(cfg, registry)\n"
     assert src.count(old) == 1
-    sab = DOC_STATS.with_name("doc_stats_sabotage_tmp.py")
+    sab = DOC_STATS.with_name(f"doc_stats_{SBT}_sabotage_tmp.py")
     f = "docs/manual/src/fm_rev17/fm_rev17.tex"
     try:
         sab.write_text(src.replace(old, "    bad: list[str] = []\n"), encoding="utf-8")
