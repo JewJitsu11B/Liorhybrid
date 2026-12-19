@@ -5,6 +5,9 @@
 set -e
 top=$(git rev-parse --show-toplevel)
 cd "$top"
+# Key-compatibility screen: a change to a G3 or self-test reuse key must update tests/golden_reuse_keys.json in the
+# same commit with a compat rule or a key_break reason (tools/key_screen.py; also run in CI by pytest_scripts)
+python3 tools/key_screen.py check --base HEAD
 pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
 python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
 git add REPO_MAP.md

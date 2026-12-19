@@ -1,0 +1,36 @@
+{
+ "schema": "custodes.key-golden/1",
+ "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
+ "keys": {
+  "g3.pathb.cert.G3Cert0": "3a87bee5bba8d4f7e50cc2d2e5c2c465ff2f0636c29a2fa3a95c53d63d66f9d2",
+  "g3.pathb.fallback.Top": "2a0e4f5bc3b48fc018757bf86e356f6fddffda11a1fa85f08287369359652972",
+  "g3.pathb.library.Lib": "a8d93071556f03ac31e51dc60e42b5ab4c70953d29cd4933e555d982956b141a",
+  "g3.pathb.library.Lib.A": "ce9c53635b5670787cb7b8643c8fef4511a6b7c656f2586ffbbf3bef4224986c",
+  "g3.unit.cert": "80a35d33779bf0802322e13ec3a17670080ab895f889be2cb1498356e26b38cc",
+  "g3.unit.fallback": "4a364c4ee5ded11884e2d37f178bc3456fe194fab3f9589557d541cc2365ef6e",
+  "g3.unit.library": "c85598838075cb535bd7599718afc20573913e7440c5679e1230059786889632",
+  "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
+  "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
+ },
+ "changes": [
+  {
+   "kind": "baseline",
+   "previous": "",
+   "keys_sha": "fb0f55001666ddcc4a2d5d12075fef67c6658a8292b021e146e498b3f56fd37d",
+   "changed": [],
+   "reason": "fixture keys of origin/main a134094 (unit and path B keys under the syntax-tree code digest of PR 107)",
+   "date": "2026-12-19T09:40:00+00:00"
+  },
+  {
+   "kind": "key_break",
+   "previous": "fb0f55001666ddcc4a2d5d12075fef67c6658a8292b021e146e498b3f56fd37d",
+   "keys_sha": "594740d1e8c4a4841409b719e67aa96ab85e87eb3e182cb595102a5fe99a339b",
+   "changed": [
+    "selftest.input_names",
+    "selftest.key"
+   ],
+   "date": "2026-12-19T09:28:39+00:00",
+   "reason": "R4 and R5 (owner, 19 December 2026): the self-test key now identifies installed Python packages by content (RECORD-verified) and includes the sorted gate fault item ids and the key scheme custodes.selftest-key/3; the first run after this change runs the full self-test once"
+  }
+ ]
+}
