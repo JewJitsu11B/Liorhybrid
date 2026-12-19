@@ -78,7 +78,9 @@ limits = [
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]
 include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]
-exclude = ["docs/plans/**", "docs/manual/deprecated/**"]
+# FEATURES_AND_FIXTURES.md is a generated inventory (tools/feature_audit.py): it quotes each fixture's expected
+# refusal message verbatim, including the arrow-base-scope message, and makes no claim of its own.
+exclude = ["docs/plans/**", "docs/manual/deprecated/**", "FEATURES_AND_FIXTURES.md"]
 
 # Files on a gate's trusted path: the gate scripts and the independent re-checks. No untrusted tool may be named
 # in them.
