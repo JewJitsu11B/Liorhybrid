@@ -210,26 +210,6 @@ interpreter = "venv"
 # which G1 scans: so it waits for exactly those two (v0.1.8.2: was exclusive, a serial tail after every other step)
 after = ["selftest", "g1"]
 
-[[step]]
-id = "selftest_advanced"
-group = "Self-tests"
-title = "Advanced self-test (paper)"
-description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer. Full when no full run is recorded under its input key (a sha256 over the test itself: its code, claim and fault manifests, paper, re-check scripts, targets, toolchain and checker pins, Python version and lock file, and Cadabra pin; not the code it tests), else a sampled run: a real run of a stratified sample of claims and faults (every layer, one target, in key-fixed rotation), with its own verdict, never REUSED or SKIP. Every run is appended to the trend log, which flags any item that changed against its last run. Record-only: the papers' result is recorded and signed into the receipt in every release, and its failures become patch items that never block a release (Sam's standing rule; zero paper failures is the v0.2 line). A release refuses only when this step did not run (absent, SKIP or REUSED)."
-# --sample (owner, 19 December 2026: the self-test is proof of install): every battery runs the sampled self-test;
-# a full run is an explicit `python tools/selftest_advanced.py --full`, outside the battery
-command = ["{python}", "tools/selftest_advanced.py", "--jobs", "8", "--sample"]
-kind = "record"   # A2 + A6, v0.1.8.1 step 17: runs in every release battery, its verdict never decides
-# Runs beside the battery, not alone after it (owner, 18 December 2026: "Put the self-test beside the battery
-# now"). It is record-only, so a contested resource can cost it a record, never a release; 8 jobs of its own
-# keep the battery's 4 slots fed. Its checkout snapshot skips the *_sabotage_tmp copies that pytest_scripts
-# writes and removes while the two overlap.
-timeout_s = 12540   # A3: ledger max 6262.661 s, x2, rounded up to a minute, floor 300 s
-disk_gb = 20   # declared, not measured: staged checkouts and Lake builds of the planted cases
-needs = ["python", "lean"]
-est_s = 700   # F7 (19 Dec 2026): the sampled run of 19 Dec 2026 (689 s); a full run (about 6,300 s) keeps the timeout
-interpreter = "venv"
-builds = ["lean", "cli"]
-
 # ---- Wave 1 tools (docs/plans/ALL_GREEN_PLAN.md) ----
 
 [tool.pytest]
@@ -420,19 +400,6 @@ pin = "0.0.118"
 version_cmd = ["{python}", "-c", "import importlib.metadata as m; print(m.version('crosshair-tool'))"]   # metadata only: importing crosshair turns the GIL on
 setup = "bash tools/setup_env.sh"
 
-[[step]]
-id = "crosshair"
-group = "Code quality"
-title = "CrossHair: symbolic search for contract counterexamples"
-description = "CrossHair searches symbolically for inputs that break the contracts on the exact helpers of check_kan_bounds.py and check_verdicts.py: truncated subtraction and addition on [0, inf], the consistency test, and through an integer harness the Kan band L <= U, L = U = data at observed points, the enclosure of every admissible extension, and the four verdicts of diagnose. It runs in its own process (its tracer turns the GIL on). Search, not proof: no counterexample within the budget is evidence. Eight planted faults must each yield a concrete counterexample. A failure means a counterexample was found, a condition was not searched, or a planted fault was missed."
-command = ["{python}", "tools/crosshair_step.py", "--result", "{result}"]
-needs = ["python", "crosshair"]
-threads = 6   # tools/crosshair.toml jobs = 6: six `crosshair check` processes at once, each single-threaded
-est_s = 690   # F7 (19 Dec 2026): ledger: 678 to 687 s at jobs 2 (re-measure at 6)
-timeout_s = 1380   # A3: ledger max 686.7 s, x2, rounded up to a minute, floor 300 s
-interpreter = "subprocess"
-scope = { paths = ["python/check_kan_bounds.py", "python/check_verdicts.py", "tools/crosshair_step.py"], families = ["contracts"], items = ["check_kan_bounds.add", "check_kan_bounds.sub", "check_verdicts.add", "check_verdicts.consistent", "check_verdicts.sub", "crosshair_step.h_kan_band", "crosshair_step.h_kan_enclosure", "crosshair_step.h_kan_observed", "crosshair_step.h_ver_band", "crosshair_step.h_ver_diagnose", "crosshair_step.h_ver_enclosure", "crosshair_step.h_ver_observed"], exclude = [] }
-
 # ---- Wave 3: Beartype (unit U11) ----
 
 [tool.beartype]
@@ -500,15 +467,16 @@ interpreter = "venv"
 # python/custodes_cert/declseed.py, tools/drafts.py and tools/repo_map/repo_map.py joined it then: the claw decorated
 # them in the deselected suite (measured 18 Dec 2026, 75 files) and the list did not name them. python/check_moderation.py
 # is in it since v0.1.8.2 (item 9): tests/test_moderation.py imports it by module name, so the claw decorates it.
-# gates/g7_pins.py, python/custodes_cert/keycompat.py, lakepkgs.py, reuseforecast.py and tools/key_screen.py are in it
-# since the 19 Dec 2026 cold battery: the claw decorated them at collection and G8 refused the certificate as scope
-# creep (tests/test_rehearsal_defects.py::test_the_five_files_the_cold_battery_refused_are_declared).
 # tools/doc_stats.py is in it since v0.1.8.2 (beartype scope fix): the docstats step added it in v0.1.8.1, its tests
 # import it by module name, and the v0.1.8.1 signed release run refused the certificate as scope creep (78 of 77).
 # python/custodes_cert/pyenv.py likewise (same fix, found by its re-run: 82 of 81): custodes_cert.selftest imports
 # it, and the tests run the self-test in process. tools/sabotage_tmp.py since v0.1.8.2 (no serial tail): the fault
 # tools the suite starts import it by name (tools.sabotage_tmp) for their copies' unique names.
-scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g7_pins.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/keycompat.py", "python/custodes_cert/lakepkgs.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/reuseforecast.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/doc_stats.py", "tools/drafts.py", "tools/errata.py", "tools/key_screen.py", "tools/repo_map/repo_map.py", "tools/sabotage_tmp.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
+# gates/g7_pins.py, python/custodes_cert/keycompat.py, lakepkgs.py, reuseforecast.py and tools/key_screen.py joined it
+# in the smoke lane fix (19 Dec 2026): tests import them by module name, and the cold battery refused the certificate
+# as scope creep (82 of 77) after 94 minutes. python/custodes_cert/smoke.py is in it from the start. The smoke lane
+# (custodes_cert.smoke, scope_problems) now compares this list with what the claw decorates in about 20 seconds.
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g7_pins.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/keycompat.py", "python/custodes_cert/lakepkgs.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/reuseforecast.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/smoke.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/doc_stats.py", "tools/drafts.py", "tools/errata.py", "tools/key_screen.py", "tools/repo_map/repo_map.py", "tools/sabotage_tmp.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 
@@ -564,3 +532,38 @@ fixtures = "gates/fixtures/attacks_g0"
 interpreter = "venv"
 builds = ["lean"]
 after = ["g3", "g4"]
+
+# ---- steps estimated over 600 s come last (smoke lane, 19 Dec 2026: every cheap step is listed, and starts, before any long one) ----
+
+[[step]]
+id = "selftest_advanced"
+group = "Self-tests"
+title = "Advanced self-test (paper)"
+description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer. Full when no full run is recorded under its input key (a sha256 over the test itself: its code, claim and fault manifests, paper, re-check scripts, targets, toolchain and checker pins, Python version and lock file, and Cadabra pin; not the code it tests), else a sampled run: a real run of a stratified sample of claims and faults (every layer, one target, in key-fixed rotation), with its own verdict, never REUSED or SKIP. Every run is appended to the trend log, which flags any item that changed against its last run. Record-only: the papers' result is recorded and signed into the receipt in every release, and its failures become patch items that never block a release (Sam's standing rule; zero paper failures is the v0.2 line). A release refuses only when this step did not run (absent, SKIP or REUSED)."
+# --sample (owner, 19 December 2026: the self-test is proof of install): every battery runs the sampled self-test;
+# a full run is an explicit `python tools/selftest_advanced.py --full`, outside the battery
+command = ["{python}", "tools/selftest_advanced.py", "--jobs", "8", "--sample"]
+kind = "record"   # A2 + A6, v0.1.8.1 step 17: runs in every release battery, its verdict never decides
+# Runs beside the battery, not alone after it (owner, 18 December 2026: "Put the self-test beside the battery
+# now"). It is record-only, so a contested resource can cost it a record, never a release; 8 jobs of its own
+# keep the battery's 4 slots fed. Its checkout snapshot skips the *_sabotage_tmp copies that pytest_scripts
+# writes and removes while the two overlap.
+timeout_s = 12540   # A3: ledger max 6262.661 s, x2, rounded up to a minute, floor 300 s
+disk_gb = 20   # declared, not measured: staged checkouts and Lake builds of the planted cases
+needs = ["python", "lean"]
+est_s = 700   # F7 (19 Dec 2026): the sampled run of 19 Dec 2026 (689 s); a full run (about 6,300 s) keeps the timeout
+interpreter = "venv"
+builds = ["lean", "cli"]
+
+[[step]]
+id = "crosshair"
+group = "Code quality"
+title = "CrossHair: symbolic search for contract counterexamples"
+description = "CrossHair searches symbolically for inputs that break the contracts on the exact helpers of check_kan_bounds.py and check_verdicts.py: truncated subtraction and addition on [0, inf], the consistency test, and through an integer harness the Kan band L <= U, L = U = data at observed points, the enclosure of every admissible extension, and the four verdicts of diagnose. It runs in its own process (its tracer turns the GIL on). Search, not proof: no counterexample within the budget is evidence. Eight planted faults must each yield a concrete counterexample. A failure means a counterexample was found, a condition was not searched, or a planted fault was missed."
+command = ["{python}", "tools/crosshair_step.py", "--result", "{result}"]
+needs = ["python", "crosshair"]
+threads = 6   # tools/crosshair.toml jobs = 6: six `crosshair check` processes at once, each single-threaded
+est_s = 690   # F7 (19 Dec 2026): ledger: 678 to 687 s at jobs 2 (re-measure at 6)
+timeout_s = 1380   # A3: ledger max 686.7 s, x2, rounded up to a minute, floor 300 s
+interpreter = "subprocess"
+scope = { paths = ["python/check_kan_bounds.py", "python/check_verdicts.py", "tools/crosshair_step.py"], families = ["contracts"], items = ["check_kan_bounds.add", "check_kan_bounds.sub", "check_verdicts.add", "check_verdicts.consistent", "check_verdicts.sub", "crosshair_step.h_kan_band", "crosshair_step.h_kan_enclosure", "crosshair_step.h_kan_observed", "crosshair_step.h_ver_band", "crosshair_step.h_ver_diagnose", "crosshair_step.h_ver_enclosure", "crosshair_step.h_ver_observed"], exclude = [] }

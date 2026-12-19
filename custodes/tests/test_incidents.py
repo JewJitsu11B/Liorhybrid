@@ -144,10 +144,10 @@ def test_seed_keeps_numbers_already_used() -> None:
 
 # -------------------------------------------------------------------------------------- the runner
 
-def step(sid: str, code: str) -> str:
+def step(sid: str, code: str, timeout_s: int = 1) -> str:
     cmd = json.dumps(["{python}", "-c", code])
     return (f'[[step]]\nid = "{sid}"\ngroup = "Re-checks"\ntitle = "{sid}"\ndescription = "test step {sid}"\n'
-            f'command = {cmd}\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\ntimeout_s = 1\n\n')
+            f'command = {cmd}\nneeds = ["python"]\nest_s = 1\ninterpreter = "venv"\ntimeout_s = {timeout_s}\n\n')
 
 
 def run_steps(tmp: Path, body: str, **cfg: object) -> runner.RunReport:
@@ -165,7 +165,10 @@ def test_fail_verdict_is_not_an_incident(tmp_path: Path) -> None:
 
 
 def test_timeout_is_an_incident(tmp_path: Path) -> None:
-    rep = run_steps(tmp_path, step("slow", "import time; time.sleep(30)") + step("verdict", "import sys; sys.exit(1)"))
+    # The verdict step has a generous limit: with a 1 s limit it also timed out when the interpreter started slowly
+    # under load (smoke lane run 2, 19 Dec 2026), a second incident that this test does not expect.
+    rep = run_steps(tmp_path, step("slow", "import time; time.sleep(30)")
+                    + step("verdict", "import sys; sys.exit(1)", timeout_s=60))
     assert rep.exit_code == 1
     [inc] = logged()
     assert inc["category"] == "E-RES" and inc["step"] == "slow" and inc["draft"] is True
