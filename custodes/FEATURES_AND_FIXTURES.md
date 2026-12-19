@@ -15,7 +15,7 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1758 tests in 77 files.
+- 12. Test suite: 2186 tests in 84 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -175,7 +175,7 @@ Steps of `steps.toml`, in file order (28 steps). Kind is `decide` unless the ste
 | `cadabra_tensors` | Independent systems | decide | python, cadabra | 300 | no | families: tensor_identities; items: cl3_clifford_relation, cl3_pseudoscalar_sq, congr_herm, det_carrier, det_herm, gm_killing, gm_trace_pairs, killing_closed_gl2, killing_closed_gl3, kron_closure, kron_mulvec_vecJ, kron_ptrace1, kron_ptrace1_vecJ, kron_ptrace2, kron_ptrace2_vecJ, lorentz_boost_cert, lorentz_boost_wrong, lorentz_rotY_cert, lorentz_rotZ_cert, pauli_expand, pauli_killing, pauli_product, quat_product; paths: lean/Custodes/Algebra/Cl3.lean, lean/Custodes/Algebra/Killing.lean, lean/Custodes/Algebra/Kronecker.lean, lean/Custodes/Algebra/Lorentz.lean, lean/Custodes/Algebra/Pauli.lean, tools/independent/cadabra/cadabra_worker.py, tools/independent/cadabra/run.sh | - |
 | `crosshair` | Code quality | decide | python, crosshair | 1380 | no | exclude: ; families: contracts; items: check_kan_bounds.add, check_kan_bounds.sub, check_verdicts.add, check_verdicts.consistent, check_verdicts.sub, crosshair_step.h_kan_band, crosshair_step.h_kan_enclosure, crosshair_step.h_kan_observed, crosshair_step.h_ver_band, crosshair_step.h_ver_diagnose, crosshair_step.h_ver_enclosure, crosshair_step.h_ver_observed; paths: python/check_kan_bounds.py, python/check_verdicts.py, tools/crosshair_step.py | - |
 | `beartype` | Code quality | decide | python, pytest, beartype | 960 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/declledger_check.py, gates/famcheck_check.py, gates/g2_axioms.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, gates/preflight_check.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_moderation.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/coop.py, python/custodes_cert/coop_specs.py, python/custodes_cert/declcert.py, python/custodes_cert/declledger.py, python/custodes_cert/declseed.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/heartbeats.py, python/custodes_cert/iis.py, python/custodes_cert/iis_specs.py, python/custodes_cert/incidents.py, python/custodes_cert/leansetup.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/marginal.py, python/custodes_cert/membudget.py, python/custodes_cert/moderation.py, python/custodes_cert/overrides.py, python/custodes_cert/passledger.py, python/custodes_cert/preflight.py, python/custodes_cert/pyenv.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/release_pin.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/sat.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/specs_marginal.py, python/custodes_cert/specs_moderation.py, python/custodes_cert/specs_sat.py, python/custodes_cert/specs_voting.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/custodes_cert/voting.py, python/custodes_cert/workspace.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/doc_stats.py, tools/drafts.py, tools/errata.py, tools/repo_map/repo_map.py, tools/sandbox.py, tools/sat/rup_lean.py, tools/selftest_advanced.py, tools/selftest_sample.py, tools/typecheck_step.py | - |
-| `mutmut` | Code quality | decide | python, pytest, mutmut | 960 | no | exclude: ; families: mutation; paths: gates/g8_scope.py, python/custodes_cert/emit.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/lp.py, python/custodes_cert/reduce.py, python/custodes_cert/schema.py | - |
+| `mutmut` | Code quality | decide | python, pytest, mutmut | 2040 | no | exclude: ; families: mutation; paths: gates/g8_scope.py, python/custodes_cert/emit.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/lp.py, python/custodes_cert/reduce.py, python/custodes_cert/schema.py, python/custodes_cert/specs.py, python/custodes_cert/coop.py, python/custodes_cert/marginal.py, python/custodes_cert/voting.py, python/custodes_cert/sat.py, python/custodes_cert/moderation.py, python/custodes_cert/iis.py | - |
 | `sandboxbuild` | Proof checks | decide | python, lean | 3600 | no | - | - |
 | `attacks` | Self-tests | decide | python, lean | 300 | no | - | gates/fixtures/attacks_g0 |
 
@@ -1284,7 +1284,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1758 tests in 77 files.
+**Total:** 2186 tests in 84 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1329,14 +1329,21 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_marginal_bounds.py` | 45 |
 | `tests/test_membudget.py` | 10 |
 | `tests/test_moderation.py` | 51 |
+| `tests/test_mut_coop.py` | 13 |
 | `tests/test_mut_emit.py` | 432 |
 | `tests/test_mut_g8_gate.py` | 60 |
 | `tests/test_mut_g8_scope.py` | 25 |
 | `tests/test_mut_games.py` | 17 |
 | `tests/test_mut_gen.py` | 6 |
+| `tests/test_mut_iis.py` | 7 |
 | `tests/test_mut_lp.py` | 11 |
+| `tests/test_mut_marginal.py` | 12 |
+| `tests/test_mut_moderation.py` | 7 |
 | `tests/test_mut_reduce.py` | 9 |
+| `tests/test_mut_sat.py` | 24 |
 | `tests/test_mut_schema.py` | 12 |
+| `tests/test_mut_specs.py` | 357 |
+| `tests/test_mut_voting.py` | 8 |
 | `tests/test_passledger.py` | 40 |
 | `tests/test_preflight.py` | 121 |
 | `tests/test_release_docs_check.py` | 24 |
