@@ -380,9 +380,11 @@ class Facts:
 
 
 SPEC_ID_RE = re.compile(r'"((?:Q|QI|Fin|B)\.[a-z_0-9]+)"')
-# A Rust re-check is a match arm on the spec id in rust/custodes-check/src (`"Q.x" =>` or `"Q.x" | "Q.y" =>`); a
-# spec id named anywhere else there (a test, a message) is not one.
-RUST_ARM_RE = re.compile(r'"((?:Q|QI|Fin|B)\.[a-z_0-9]+)"\s*(?=\||=>)')
+# A Rust re-check is an entry of the `RECHECKED` table in rust/custodes-check/src (`("Q.x", arm)`, the table
+# `ExactRecheck` dispatches on, v0.1.9 step 0b.5); a spec id named anywhere else there (a test, a message) is not
+# one.
+RECHECKED_RE = re.compile(r"\bRECHECKED\s*:[^=]*=\s*\[(.*?)\n\s*\];", re.S)
+RUST_ENTRY_RE = re.compile(r'\(\s*"((?:Q|QI|Fin|B)\.[a-z_0-9]+)"\s*,')
 
 
 def string_ids(paths: Iterable[Path]) -> set[str]:
@@ -392,10 +394,11 @@ def string_ids(paths: Iterable[Path]) -> set[str]:
     return out
 
 
-def rust_arm_ids(paths: Iterable[Path]) -> set[str]:
+def rust_recheck_table(paths: Iterable[Path]) -> set[str]:
     out: set[str] = set()
     for p in paths:
-        out |= set(RUST_ARM_RE.findall(re.sub(r"//[^\n]*", "", text_of(p))))
+        for block in RECHECKED_RE.findall(re.sub(r"//[^\n]*", "", text_of(p))):
+            out |= set(RUST_ENTRY_RE.findall(block))
     return out
 
 
@@ -468,15 +471,16 @@ def sec_specs(f: Facts) -> Section:
         if not rust:
             f.gap(K_RUST_FORM, f"`{sid}` (family {s['family'] or '-'})")
         if not rrc:
-            f.gap(K_RUST_RECHECK, f"`{sid}` (family {s['family'] or '-'}): no match arm in `rust/custodes-check/src/`")
+            f.gap(K_RUST_RECHECK, f"`{sid}` (family {s['family'] or '-'}): not in the `RECHECKED` table of "
+                  "`rust/custodes-check/src/`")
         if not f.faults_by_spec.get(sid):
             f.gap(K_FAULTS, f"`{sid}` (family {s['family'] or '-'}): no planted fault of section 9 names it")
     fam_t = Table(["family", "specs"], [[k or "-", str(v)] for k, v in sorted(fams.items())])
     blocks: list[Block] = [
         "Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_RECHECKS` of the family, "
         "else every `python/check_*.py` naming the spec id. Z3: the spec id (or a prefix of it) is named in "
-        "`tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Rust re-check: a match "
-        "arm on the spec id in `rust/custodes-check/src/` (what `custodiet cert recheck` runs). Corpus: "
+        "`tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Rust re-check: an "
+        "entry of the `RECHECKED` table in `rust/custodes-check/src/` (what `custodiet cert recheck` dispatches on). Corpus: "
         "certificates in `python/corpus/*/` with that spec id. Planted faults: faults of section 9 naming the spec "
         "(manifests, G5 value corruptions, re-check scripts' built-in `PLANTED` faults)."]
     if f.api_error:
@@ -1124,7 +1128,7 @@ def build(root: Path) -> tuple[list[Section], str]:
                   z3_ids={x for x in z3_lits if not x.endswith("_")}, z3_prefixes={x for x in z3_lits if x.endswith("_")},
                   rust_ids=string_ids(sorted((root / "rust" / "custodes-cert" / "src").glob("*.rs"))),
                   faults_by_spec=Counter(),
-                  rust_recheck_ids=rust_arm_ids(sorted((root / "rust" / "custodes-check" / "src").rglob("*.rs"))),
+                  rust_recheck_ids=rust_recheck_table(sorted((root / "rust" / "custodes-check" / "src").rglob("*.rs"))),
                   g5_error=str(probe.get("g5_error", "")))
     facts.faults = all_faults(root, [as_dict(g) for g in as_list(probe.get("g5"))])
     for x in facts.faults:

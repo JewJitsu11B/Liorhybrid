@@ -15,17 +15,17 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and
 - 9. Planted faults per family: 221 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1747 tests in 77 files.
+- 12. Test suite: 1798 tests in 78 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Mutation score per spec checker: 7 measured modules, 17 of 46 specs with every checker module measured.
 - 15. Conditions and fault tags: 0 conditions declared for 0 specs, 0 tags on 194 taggable faults.
-- 16. Gaps found while auditing: 323 gaps of 5 kinds.
+- 16. Gaps found while auditing: 324 gaps of 5 kinds.
 
 ## 1. Families and specs
 
 **Total:** 46 specs in 8 families.
 
-Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_RECHECKS` of the family, else every `python/check_*.py` naming the spec id. Z3: the spec id (or a prefix of it) is named in `tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Rust re-check: a match arm on the spec id in `rust/custodes-check/src/` (what `custodiet cert recheck` runs). Corpus: certificates in `python/corpus/*/` with that spec id. Planted faults: faults of section 9 naming the spec (manifests, G5 value corruptions, re-check scripts' built-in `PLANTED` faults).
+Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_RECHECKS` of the family, else every `python/check_*.py` naming the spec id. Z3: the spec id (or a prefix of it) is named in `tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Rust re-check: an entry of the `RECHECKED` table in `rust/custodes-check/src/` (what `custodiet cert recheck` dispatches on). Corpus: certificates in `python/corpus/*/` with that spec id. Planted faults: faults of section 9 naming the spec (manifests, G5 value corruptions, re-check scripts' built-in `PLANTED` faults).
 
 | family | specs |
 | --- | --- |
@@ -45,7 +45,7 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 8 |
 | `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | no | 0 | 7 |
 | `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | no | yes | no | 0 | 3 |
-| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | no | yes | yes | 0 | 1 |
+| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | no | yes | no | 0 | 1 |
 | `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | no | 0 | 5 |
 | `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | no | yes | no | 0 | 2 |
 | `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | no | yes | no | 0 | 1 |
@@ -1344,7 +1344,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1747 tests in 77 files.
+**Total:** 1798 tests in 78 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1353,6 +1353,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_alexandria.py` | 35 |
 | `tests/test_allowed_signers.py` | 5 |
 | `tests/test_attacks.py` | 5 |
+| `tests/test_audit_fixtures.py` | 51 |
 | `tests/test_audit_receipt.py` | 4 |
 | `tests/test_beartype_claw.py` | 8 |
 | `tests/test_cadabra_step.py` | 3 |
@@ -1563,7 +1564,7 @@ Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions
 
 ## 16. Gaps found while auditing
 
-**Total:** 323 gaps of 5 kinds.
+**Total:** 324 gaps of 5 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
@@ -1571,57 +1572,58 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | --- | --- |
 | planted fault without a condition tag | 194 |
 | spec checker not under mutation testing | 29 |
-| spec without a Rust re-check | 45 |
+| spec without a Rust re-check | 46 |
 | spec without a Z3 decision procedure | 9 |
 | spec without declared conditions | 46 |
 
 | kind | item |
 | --- | --- |
-| spec without a Rust re-check | `Q.unique_solve` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.inverse` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.det` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.posdef` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.nullity` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `QI.posdef` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `QI.spin` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Fin.monoid` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.singular` (family F0): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_optimal` (family F1): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_infeasible` (family F1): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_unbounded` (family F1): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_pure_nash` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_no_pure_nash` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_mixed_nash` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_eps_nash` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_dominated` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_undominated` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_pareto_efficient` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_pareto_dominated` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_correlated` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_not_correlated` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_zero_sum_value` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_interval_accept` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_interval_reject` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_interval_abstain` (family F2): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.coop_core_member` (family F1-coop): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.coop_core_empty` (family F1-coop): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.mod_conditional` (family F4): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.mod_contrast` (family F4): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_condorcet_winner` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_no_condorcet` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_plurality` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_borda` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_copeland` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_manipulable` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_not_manipulable` (family F3): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_iis` (family F1): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_upper` (family F1-marg): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_lower` (family F1-marg): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_verdict` (family F1-marg): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_nonidentified` (family F1-marg): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_no_joint` (family F1-marg): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `B.sat_unsat` (family F3b): no match arm in `rust/custodes-check/src/` |
-| spec without a Rust re-check | `B.arrow_base` (family F3b): no match arm in `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.unique_solve` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.inverse` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.det` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.posdef` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.nullity` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `QI.unitary` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `QI.posdef` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `QI.spin` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Fin.monoid` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.singular` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.lp_optimal` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.lp_infeasible` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.lp_unbounded` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_pure_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_no_pure_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_mixed_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_eps_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_dominated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_undominated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_pareto_efficient` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_pareto_dominated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_correlated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_not_correlated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_zero_sum_value` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_interval_accept` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_interval_reject` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.game_interval_abstain` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.coop_core_member` (family F1-coop): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.coop_core_empty` (family F1-coop): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.mod_conditional` (family F4): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.mod_contrast` (family F4): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_condorcet_winner` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_no_condorcet` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_plurality` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_borda` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_copeland` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_manipulable` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.vote_not_manipulable` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.lp_iis` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.marg_upper` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.marg_lower` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.marg_verdict` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.marg_nonidentified` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `Q.marg_no_joint` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `B.sat_unsat` (family F3b): not in the `RECHECKED` table of `rust/custodes-check/src/` |
+| spec without a Rust re-check | `B.arrow_base` (family F3b): not in the `RECHECKED` table of `rust/custodes-check/src/` |
 | spec without a Z3 decision procedure | `Q.inverse` (family F0) |
 | spec without a Z3 decision procedure | `Q.det` (family F0) |
 | spec without a Z3 decision procedure | `Q.nullity` (family F0) |

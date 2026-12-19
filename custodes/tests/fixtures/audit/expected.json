@@ -97,7 +97,7 @@
   },
   {
    "kind": "spec without a Rust re-check",
-   "item": "`Q.no_rust_recheck` (family FA): no match arm in `rust/custodes-check/src/`"
+   "item": "`Q.no_rust_recheck` (family FA): not in the `RECHECKED` table of `rust/custodes-check/src/`"
   },
   {
    "kind": "spec without a Z3 decision procedure",

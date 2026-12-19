@@ -26,7 +26,7 @@ def runner_codes() -> list[int]:
 @dataclass
 class FakeReport:
     exit_code: int
-    outcomes: Sequence[object] = ()
+    outcomes: Sequence[gui.OutcomeLike] = ()
     report_md: Path = Path("report.md")
     report_json: Path = Path("report.json")
     strict_types: bool = True
