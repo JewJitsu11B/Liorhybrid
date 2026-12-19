@@ -4,33 +4,37 @@
 
 Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 
-- 1. Families and specs: 44 specs in 4 families.
-- 2. Lean library: 81 modules, 3891 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 18 gates in `gates/gates.toml`, 287 planted cases.
-- 4. Runner: 27 steps, 16 exit code rows, 6 signing namespaces, 13 preflight checks.
-- 5. CLI and API: 12 subcommands, 7 api verbs, 3 GUI tabs.
-- 6. Independent re-checks: 26 python/check_*.py scripts with 466313 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 42 files under tools/ (independent checkers in section 6), 40 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 287 cases.
-- 9. Planted faults per family: 145 planted faults.
-- 10. Corpora: 86 corpus certificates in 7 corpus folders.
+- 1. Families and specs: 46 specs in 8 families.
+- 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
+- 3. Gates: 22 gates in `gates/gates.toml`, 376 planted cases.
+- 4. Runner: 27 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
+- 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
+- 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
+- 7. Tools: 57 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
+- 8. G0 planted cases per gate: 376 cases.
+- 9. Planted faults per family: 175 planted faults.
+- 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1053 tests in 50 files.
-- 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 8 scripts not in any total.
-- 14. Gaps found while auditing: 21 gaps of 4 kinds.
+- 12. Test suite: 1624 tests in 67 files.
+- 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
+- 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
 ## 1. Families and specs
 
-**Total:** 44 specs in 4 families.
+**Total:** 46 specs in 8 families.
 
 Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_RECHECKS` of the family, else every `python/check_*.py` naming the spec id. Z3: the spec id (or a prefix of it) is named in `tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Corpus: certificates in `python/corpus/*/` with that spec id. Planted faults: entries of section 9 naming the spec.
 
 | family | specs |
 | --- | --- |
-| F0 | 19 |
+| F0 | 10 |
 | F1 | 4 |
+| F1-coop | 2 |
+| F1-marg | 5 |
 | F2 | 14 |
 | F3 | 7 |
+| F3b | 2 |
+| F4 | 2 |
 
 | spec | family | field | Python module | Lean module(s) | soundness theorem | re-check | Z3 | Rust form | corpus | planted faults |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -61,10 +65,10 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | `Q.game_interval_accept` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAccept_sound | check_games.py | yes | yes | 1 | 1 |
 | `Q.game_interval_reject` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalReject_sound | check_games.py | yes | yes | 1 | 1 |
 | `Q.game_interval_abstain` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAbstain_sound | check_games.py | yes | yes | 1 | 1 |
-| `Q.coop_core_member` | F0 | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | no | yes | 5 | 5 |
-| `Q.coop_core_empty` | F0 | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | no | yes | 2 | 8 |
-| `Q.mod_conditional` | F0 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_kan_bounds.py | yes | yes | 4 | 2 |
-| `Q.mod_contrast` | F0 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_kan_bounds.py | yes | yes | 5 | 3 |
+| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | no | yes | 5 | 5 |
+| `Q.coop_core_empty` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | no | yes | 2 | 8 |
+| `Q.mod_conditional` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_moderation.py | yes | yes | 4 | 2 |
+| `Q.mod_contrast` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_moderation.py | yes | yes | 5 | 3 |
 | `Q.vote_condorcet_winner` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkCondorcetWinner_sound | check_voting.py | yes | yes | 3 | 11 |
 | `Q.vote_no_condorcet` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkNoCondorcet_sound | check_voting.py | yes | yes | 2 | 6 |
 | `Q.vote_plurality` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.plurality_sound | check_voting.py | yes | yes | 1 | 4 |
@@ -72,16 +76,18 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | `Q.vote_copeland` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.copeland_sound | check_voting.py | yes | yes | 1 | 2 |
 | `Q.vote_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.manipulation_sound | check_voting.py | yes | yes | 1 | 8 |
 | `Q.vote_not_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.noManipulation_sound | check_voting.py | yes | yes | 3 | 3 |
-| `Q.lp_iis` | F1 | Q | iis_specs | Custodes.Optimization.IIS | Custodes.IIS.iis_sound | check_lp.py | no | yes | 8 | 12 |
-| `Q.marg_upper` | F0 | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | 3 | 2 |
-| `Q.marg_lower` | F0 | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | 3 | 0 |
-| `Q.marg_verdict` | F0 | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | 5 | 1 |
-| `Q.marg_nonidentified` | F0 | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | 1 | 1 |
-| `Q.marg_no_joint` | F0 | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margNoJoint_sound | check_marginal.py | yes | yes | 2 | 1 |
+| `Q.lp_iis` | F1 | Q | iis_specs | Custodes.Optimization.IIS | Custodes.IIS.iis_sound | check_lp.py | yes | yes | 8 | 16 |
+| `Q.marg_upper` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | 3 | 2 |
+| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | 3 | 0 |
+| `Q.marg_verdict` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | 5 | 1 |
+| `Q.marg_nonidentified` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | 1 | 1 |
+| `Q.marg_no_joint` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margNoJoint_sound | check_marginal.py | yes | yes | 2 | 1 |
+| `B.sat_unsat` | F3b | B | specs_sat | Custodes.Social.Rup | Custodes.Social.Rup.unsatZ_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | 2 | 15 |
+| `B.arrow_base` | F3b | B | specs_sat | Custodes.Social.Arrow, Custodes.Social.Rup | Custodes.Social.Arrow.arrow_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | 2 | 5 |
 
 ## 2. Lean library
 
-**Total:** 81 modules, 3891 theorems and lemmas, 2 lean_exe targets.
+**Total:** 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
 
 Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `theorem` and `lemma` declarations outside comments. lean_lib: Custodes.
 
@@ -94,7 +100,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 | Custodes.Inference | 3 | 78 | KanBounds (29), MarginalBounds (19), Moderation (30) |
 | Custodes.Matrix | 12 | 118 | Band (5), Basic (10), CohomZ (3), CohomZList (4), IntCert (18), IntList (12), Pivot (12), RP2Simplicial (8), Rank (2), Smith (18), Sparse (9), Transport (17) |
 | Custodes.Optimization | 2 | 19 | IIS (6), LP (13) |
-| Custodes.Policy | 3 | 35 | Budget (7), Gate (28), Main (0) |
+| Custodes.Policy | 3 | 45 | Budget (7), Gate (38), Main (0) |
 | Custodes.Scalar | 1 | 60 | QI (60) |
 | Custodes.Social | 6 | 158 | Arrow (35), ArrowBase (13), ArrowDimacs (2), Rup (39), Voting (25), VotingExamples (44) |
 | Custodes.Topology | 21 | 1613 | CP2 (4), CP2.Data (10), CP2.Deg0 (67), CP2.Deg1 (326), CP2.Deg2 (441), CP2.Deg3 (446), CP2.Deg4 (158), HP2 (6), HP2.Chunk0 (14), HP2.Chunk1 (14), HP2.Chunk2 (14), HP2.Chunk3 (14), HP2.Chunk4 (14), HP2.Chunk5 (14), HP2.Chunk6 (14), HP2.Chunk7 (14), HP2.Chunk8 (14), HP2.Chunk9 (14), HP2.Cycle (5), HP2.Data (0), OpenStar (10) |
@@ -106,34 +112,38 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 18 gates in `gates/gates.toml`, 287 planted cases.
+**Total:** 22 gates in `gates/gates.toml`, 376 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
 | gate | driver | what it checks (driver docstring) | fixtures | cases | fail | pass |
 | --- | --- | --- | --- | --- | --- | --- |
 | G1 | `gates/g1_tokens.py` | G1: forbidden-token scan over every .lean file of the target (libraries and strays). | `gates/fixtures/g1` | 14 | 13 | 1 |
-| G2 | `gates/g2_axioms.py` | G2: axiom audit over every declaration of the target, plus build coverage. | `gates/fixtures/g2` | 12 | 9 | 3 |
+| G2 | `gates/g2_axioms.py` | G2: axiom audit over every declaration of the target, plus build coverage. | `gates/fixtures/g2` | 25 | 19 | 6 |
 | G4 | `gates/g4_registry.py` | G4: statement registry. Paper tag -> Lean declaration -> statement fingerprint. | `gates/fixtures/g4` | 47 | 38 | 9 |
-| G6 | `gates/g6_python.py` | G6: run every Python check of the target in an isolated copy and require a clean result. | `gates/fixtures/g6` | 11 | 9 | 2 |
+| G6 | `gates/g6_python.py` | G6: run every Python check of the target in an isolated copy and require a clean result. | `gates/fixtures/g6` | 18 | 15 | 3 |
 | G7 | `gates/g7_pins.py` | G7: reproducibility pins. | `gates/fixtures/g7` | 9 | 8 | 1 |
 | G0 | `gates/g0_meta.py` | G0: the gates on the gates. | `gates/fixtures/g0` | 6 | 5 | 1 |
-| G5 | `gates/g5_certs.py` | G5: certificate acceptance and corruption suite. | `gates/fixtures/g5` | 13 | 11 | 2 |
+| G5 | `gates/g5_certs.py` | G5: certificate acceptance and corruption suite. | `gates/fixtures/g5` | 20 | 17 | 3 |
 | G3 | `gates/g3_replay.py` | G3: independent replay. | `gates/fixtures/g3` | 14 | 12 | 2 |
-| G8 | `gates/g8_scope.py` | G8: scope certificates (custodes.toolcert/1). Proof that each tool was used in scope. | `gates/fixtures/g8` | 33 | 27 | 6 |
-| POLICY | `gates/policy_check.py` | The release policy, as a gate G0 can test: runs the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Main.lean) on one run report and passes its answer through. | `gates/fixtures/policy` | 9 | 8 | 1 |
+| G8 | `gates/g8_scope.py` | G8: scope certificates (custodes.toolcert/1). Proof that each tool was used in scope. | `gates/fixtures/g8` | 34 | 28 | 6 |
+| POLICY | `gates/policy_check.py` | The release policy, as a gate G0 can test: runs the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Main.lean) on one run report and passes its answer through. | `gates/fixtures/policy` | 14 | 11 | 3 |
 | RECEIPT | `gates/receipt_check.py` | Run receipts, as a gate G0 can test (v0.1.8 step 4, mechanism 3): verify one signed receipt (custodes.receipt/1) and the report.json beside it for the checkout they claim to speak for. | `gates/fixtures/receipt` | 6 | 5 | 1 |
 | SANDBOX | `gates/sandbox_check.py` | The sandbox (tools/sandbox.py), as a gate G0 can test: runs one planted producer in the sandbox over a small throwaway checkout and reports what the sandbox found. | `gates/fixtures/sandbox` | 5 | 4 | 1 |
 | ATTACKS | `gates/attacks.py` | The attack catalogue as a battery step (v0.1.8 step 7, `docs/plans/V0.1.8_PLAN.md`, "Attack catalogue"). | `gates/fixtures/attacks_g0` | 6 | 5 | 1 |
 | ALEXANDRIA | `gates/alexandria_check.py` | ALEXANDRIA: the contract of the Cert Library of Alexandria (CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md section 3, the rows that apply to phase 1 and phase 3b), checked on an API answer, an index or a lemma... | `gates/fixtures/alexandria` | 25 | 12 | 13 |
 | DECLCERT | `gates/declcert_check.py` | Declaration certificates (custodes.declcert/1, v0.1.8 decision 6 as amended), as a gate G0 can test: the same code G3 uses (python/custodes_cert/declcert.py: compute_keys, write_bundle, Index.load,... | `gates/fixtures/declcert` | 8 | 7 | 1 |
 | REUSE | `gates/reuse_check.py` | Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;... | `gates/fixtures/reuse` | 11 | 10 | 1 |
-| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 53 | 38 | 15 |
+| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 65 | 47 | 18 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
+| FAMCHECK | `gates/famcheck_check.py` | FAMCHECK: a family's Lean checker on its planted faults, as a gate G0 can test (v0.1.8.1 step 18). | `gates/fixtures/famcheck` | 15 | 8 | 7 |
+| FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 10 | 9 | 1 |
+| PASSLEDGER | `gates/passledger_check.py` | The pass ledger (v0.1.8.1 step 18, speed item 1), as a gate G0 can test: the real ledger (python/custodes_cert/passledger.py: key_of, lookup, record) and G3's own use of it (gates/g3_replay.py: led... | `gates/fixtures/passledger` | 10 | 9 | 1 |
+| WORKSPACE | `gates/workspace_check.py` | Workspaces without a clone, and the GUI without Tk (v0.1.8.2 items 2 and 3), as a gate G0 can test. | `gates/fixtures/workspace` | 9 | 6 | 3 |
 
 ## 4. Runner
 
-**Total:** 27 steps, 16 exit code rows, 6 signing namespaces, 13 preflight checks.
+**Total:** 27 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 
 Steps of `steps.toml`, in file order (27 steps). Kind is `decide` unless the step declares `kind = "record"` (record-only).
 
@@ -151,10 +161,10 @@ Steps of `steps.toml`, in file order (27 steps). Kind is `decide` unless the ste
 | `g8` | Proof checks | decide | python | 300 | no | - | gates/fixtures/g8 |
 | `selftest` | Self-tests | decide | python | 300 | no | - | - |
 | `docstats` | Self-tests | decide | python | 300 | no | - | - |
-| `selftest_advanced` | Self-tests | decide | python, lean | 12540 | no | - | - |
-| `pytest_scripts` | Re-checks | decide | python, pytest | 480 | no | paths: python/check_*.py, tests/*.py, tests/baseline_counts.json | - |
+| `selftest_advanced` | Self-tests | record | python, lean | 12540 | yes | - | - |
+| `pytest_scripts` | Re-checks | decide | python, pytest | 960 | no | paths: python/check_*.py, tests/*.py, tests/baseline_counts.json | - |
 | `clippy` | Code quality | decide | clippy | 300 | no | exclude: rust/fixtures/**, rust/target/**; families: clippy::default; items: custodes-cert, custodes-check, custodes-cli, custodes-core; paths: rust/custodes-*/src/**/*.rs, rust/custodes-*/tests/**/*.rs | - |
-| `z3` | Independent systems | decide | python, z3 | 300 | no | exclude: ; families: unique_solve, posdef, farkas, lp, games, moderation, voting; items: lean/Custodes/Algebra/Marginal.lean:path_global, lean/Custodes/Algebra/Marginal.lean:pr_farkas, lean/Custodes/Algebra/Marginal.lean:tri_farkas; paths: python/examples/unique_solve.json, python/examples/posdef.json, python/examples/posdef_qi.json, python/custodes_cert/selftest_certs/unique_solve.json, python/custodes_cert/selftest_certs/posdef.json, python/custodes_cert/selftest_certs/posdef_qi.json, python/custodes_cert/selftest_certs/lp_optimal.json, python/custodes_cert/selftest_certs/lp_infeasible.json, python/custodes_cert/selftest_certs/lp_unbounded.json, targets/custodes.toml, lean/Custodes/Algebra/Marginal.lean, python/check_marginal.py, python/corpus/lp/*.json, python/corpus/games/*.json, python/custodes_cert/selftest_certs/game_pure_nash.json, python/custodes_cert/selftest_certs/game_no_pure_nash.json, python/custodes_cert/selftest_certs/game_mixed_nash.json, python/custodes_cert/selftest_certs/game_eps_nash.json, python/custodes_cert/selftest_certs/game_dominated.json, python/custodes_cert/selftest_certs/game_undominated.json, python/custodes_cert/selftest_certs/game_pareto_efficient.json, python/custodes_cert/selftest_certs/game_pareto_dominated.json, python/custodes_cert/selftest_certs/game_correlated.json, python/custodes_cert/selftest_certs/game_not_correlated.json, python/custodes_cert/selftest_certs/game_zero_sum_value.json, python/custodes_cert/selftest_certs/game_interval_accept.json, python/custodes_cert/selftest_certs/game_interval_reject.json, python/custodes_cert/selftest_certs/game_interval_abstain.json, python/corpus/moderation/*.json, python/corpus/voting/*.json, python/faults/voting/*.json, python/corpus/marginal/*.json, lean/Custodes/Inference/MarginalBounds.lean | - |
+| `z3` | Independent systems | decide | python, z3 | 300 | no | exclude: ; families: unique_solve, posdef, farkas, lp, games, moderation, voting, sat; items: lean/Custodes/Algebra/Marginal.lean:path_global, lean/Custodes/Algebra/Marginal.lean:pr_farkas, lean/Custodes/Algebra/Marginal.lean:tri_farkas; paths: python/examples/unique_solve.json, python/examples/posdef.json, python/examples/posdef_qi.json, python/custodes_cert/selftest_certs/unique_solve.json, python/custodes_cert/selftest_certs/posdef.json, python/custodes_cert/selftest_certs/posdef_qi.json, python/custodes_cert/selftest_certs/lp_optimal.json, python/custodes_cert/selftest_certs/lp_infeasible.json, python/custodes_cert/selftest_certs/lp_unbounded.json, targets/custodes.toml, lean/Custodes/Algebra/Marginal.lean, python/check_marginal.py, python/corpus/lp/*.json, python/corpus/games/*.json, python/custodes_cert/selftest_certs/game_pure_nash.json, python/custodes_cert/selftest_certs/game_no_pure_nash.json, python/custodes_cert/selftest_certs/game_mixed_nash.json, python/custodes_cert/selftest_certs/game_eps_nash.json, python/custodes_cert/selftest_certs/game_dominated.json, python/custodes_cert/selftest_certs/game_undominated.json, python/custodes_cert/selftest_certs/game_pareto_efficient.json, python/custodes_cert/selftest_certs/game_pareto_dominated.json, python/custodes_cert/selftest_certs/game_correlated.json, python/custodes_cert/selftest_certs/game_not_correlated.json, python/custodes_cert/selftest_certs/game_zero_sum_value.json, python/custodes_cert/selftest_certs/game_interval_accept.json, python/custodes_cert/selftest_certs/game_interval_reject.json, python/custodes_cert/selftest_certs/game_interval_abstain.json, python/corpus/moderation/*.json, python/corpus/voting/*.json, python/corpus/marginal/*.json, python/corpus/iis/*.json, python/corpus/sat/arrow_2x3.json, python/corpus/sat/arrow_3x3.json, python/corpus/sat/pigeonhole_4_3.json, python/corpus/sat/poc_3var.json, python/custodes_cert/selftest_certs/lp_iis.json, python/custodes_cert/selftest_certs/vote_*.json, python/custodes_cert/selftest_certs/mod_*.json, python/custodes_cert/selftest_certs/marg_*.json, python/custodes_cert/selftest_certs/arrow_base.json, python/custodes_cert/selftest_certs/sat_unsat.json | - |
 | `sage_homology` | Independent systems | decide | python, sage | 300 | no | families: smith_rp2_delta, rp2_simplicial, cp2, hp2; paths: python/check_smith.py, lean/Custodes/Matrix/Smith.lean, lean/Custodes/Matrix/RP2Simplicial.lean, python/check_rp2_simplicial.py, lean/Custodes/Topology/CP2/*.lean, python/data/hp2_cert.json, python/check_projplanes.py, docs/explainer/gluing_obstructions.tex | - |
 | `arb_mediation_exact` | Independent systems | decide | python, arb | 300 | no | exclude: ; families: exact_lp_dual_certificate; paths: python/check_mediation_example.py | - |
 | `arb_enclosures` | Independent systems | decide | python, arb | 300 | no | exclude: ; families: highs_objective, float_conversion, printed_decimal, highs_feasibility_verdict, farkas_phase1_objective; paths: python/check_marginal.py, python/check_mediation_example.py | - |
@@ -162,7 +172,7 @@ Steps of `steps.toml`, in file order (27 steps). Kind is `decide` unless the ste
 | `pyright` | Code quality | decide | python, pyright | 300 | no | exclude: **/__pycache__/**, gates/fixtures/**, tools/fixtures/**, tools/independent/fixtures/**; paths: python/**/*.py, gates/**/*.py, tools/**/*.py, tests/**/*.py, run_gates.py | - |
 | `cadabra_tensors` | Independent systems | decide | python, cadabra | 300 | no | families: tensor_identities; items: cl3_clifford_relation, cl3_pseudoscalar_sq, congr_herm, det_carrier, det_herm, gm_killing, gm_trace_pairs, killing_closed_gl2, killing_closed_gl3, kron_closure, kron_mulvec_vecJ, kron_ptrace1, kron_ptrace1_vecJ, kron_ptrace2, kron_ptrace2_vecJ, lorentz_boost_cert, lorentz_boost_wrong, lorentz_rotY_cert, lorentz_rotZ_cert, pauli_expand, pauli_killing, pauli_product, quat_product; paths: lean/Custodes/Algebra/Cl3.lean, lean/Custodes/Algebra/Killing.lean, lean/Custodes/Algebra/Kronecker.lean, lean/Custodes/Algebra/Lorentz.lean, lean/Custodes/Algebra/Pauli.lean, tools/independent/cadabra/cadabra_worker.py, tools/independent/cadabra/run.sh | - |
 | `crosshair` | Code quality | decide | python, crosshair | 1380 | no | exclude: ; families: contracts; items: check_kan_bounds.add, check_kan_bounds.sub, check_verdicts.add, check_verdicts.consistent, check_verdicts.sub, crosshair_step.h_kan_band, crosshair_step.h_kan_enclosure, crosshair_step.h_kan_observed, crosshair_step.h_ver_band, crosshair_step.h_ver_diagnose, crosshair_step.h_ver_enclosure, crosshair_step.h_ver_observed; paths: python/check_kan_bounds.py, python/check_verdicts.py, tools/crosshair_step.py | - |
-| `beartype` | Code quality | decide | python, pytest, beartype | 480 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/declcert.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/membudget.py, python/custodes_cert/overrides.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/sandbox.py, tools/selftest_advanced.py, tools/typecheck_step.py | - |
+| `beartype` | Code quality | decide | python, pytest, beartype | 960 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/famcheck_check.py, gates/g2_axioms.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, gates/preflight_check.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_moderation.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/coop.py, python/custodes_cert/coop_specs.py, python/custodes_cert/declcert.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/heartbeats.py, python/custodes_cert/iis.py, python/custodes_cert/iis_specs.py, python/custodes_cert/incidents.py, python/custodes_cert/leansetup.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/marginal.py, python/custodes_cert/membudget.py, python/custodes_cert/moderation.py, python/custodes_cert/overrides.py, python/custodes_cert/passledger.py, python/custodes_cert/preflight.py, python/custodes_cert/pyenv.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/release_pin.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/sat.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/specs_marginal.py, python/custodes_cert/specs_moderation.py, python/custodes_cert/specs_sat.py, python/custodes_cert/specs_voting.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/custodes_cert/voting.py, python/custodes_cert/workspace.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/doc_stats.py, tools/errata.py, tools/sandbox.py, tools/sat/rup_lean.py, tools/selftest_advanced.py, tools/typecheck_step.py, gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/emit.py, gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/__init__.py, gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/emit.py, gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/__init__.py, gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/emit.py | - |
 | `mutmut` | Code quality | decide | python, pytest, mutmut | 960 | no | exclude: ; families: mutation; paths: gates/g8_scope.py, python/custodes_cert/emit.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/lp.py, python/custodes_cert/reduce.py, python/custodes_cert/schema.py | - |
 | `sandboxbuild` | Proof checks | decide | python, lean | 3600 | no | - | - |
 | `attacks` | Self-tests | decide | python, lean | 300 | no | - | gates/fixtures/attacks_g0 |
@@ -208,9 +218,9 @@ Steps of `steps.toml`, in file order (27 steps). Kind is `decide` unless the ste
 
 ### Receipts
 
-Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). Fields: `schema`, `run_id`, `started`, `finished`, `release`, `exit_code`, `tree_hash`, `tree_hash_start`, `tree_exclude`, `toolchain`, `binaries`, `override_log_head`, `report_sha256`, `steps`, `step`, `status`.
+Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). Fields: `schema`, `run_id`, `started`, `finished`, `release`, `exit_code`, `tree_hash`, `tree_hash_start`, `tree_exclude`, `toolchain`, `binaries`, `override_log_head`, `report_sha256`, `steps`, `step`, `status`, `kind`.
 
-### Signing namespaces (`sign.NAMESPACES`, 6)
+### Signing namespaces (`sign.NAMESPACES`, 7)
 
 | kind | namespace |
 | --- | --- |
@@ -220,12 +230,13 @@ Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). Fields: `s
 | `challenge-lock` | `custodes.challenge-lock/1` |
 | `lemmacert` | `custodes.lemmacert/1` |
 | `declcert` | `custodes.declcert/1` |
+| `passledger` | `custodes.passledger/1` |
 
 ### Pass ledger
 
-not present at this commit (no python/custodes_cert/passledger.py)
+The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger of what already passed. So that way when you go to reuse something, anything not verified successfully doesn't sneak...
 
-### Preflight checks (13, in order of `preflight.py`)
+### Preflight checks (14, in order of `preflight.py`)
 
 | preflight check |
 | --- |
@@ -239,11 +250,12 @@ not present at this commit (no python/custodes_cert/passledger.py)
 | `binaries` |
 | `keys` |
 | `tree` |
+| `setup` |
 | `resources` |
 | `timeouts` |
 | `flags` |
 
-### Preflight named reasons (27)
+### Preflight named reasons (33)
 
 | reason constant | named reason |
 | --- | --- |
@@ -264,8 +276,14 @@ not present at this commit (no python/custodes_cert/passledger.py)
 | `R_DISK` | preflight: disk short |
 | `R_MEMORY` | preflight: memory budget cannot be granted |
 | `R_TIMEOUT` | preflight: no declared timeout |
+| `R_SETUP` | preflight: setup missing |
 | `R_FLAG` | preflight: forbidden flag |
 | `R_NOT_COLD` | preflight: release run not cold |
+| `R_PIN_MISSING` | preflight:  |
+| `R_PIN_MALFORMED` | preflight:  |
+| `R_PIN_WRITABLE` | preflight:  |
+| `R_PIN_INSIDE` | preflight:  |
+| `R_PIN_DIFFERS` | preflight:  |
 | `G_STALE` | preflight G3: stale build |
 | `G_EXPORT_DIR` | preflight G3: export directory not writable |
 | `G_FORMAT` | preflight G3: export format |
@@ -277,7 +295,7 @@ not present at this commit (no python/custodes_cert/passledger.py)
 
 ## 5. CLI and API
 
-**Total:** 12 subcommands, 7 api verbs, 3 GUI tabs.
+**Total:** 14 subcommands, 7 api verbs, 3 GUI tabs.
 
 Subcommands are the match arms of `rust/custodes-cli/src/main.rs`; usage lines are its USAGE text. API verbs and their trust ceilings are `custodes_cert.api.CEILING`.
 
@@ -291,10 +309,12 @@ Subcommands are the match arms of `rust/custodes-cli/src/main.rs`; usage lines a
 | `custodiet selftest` | selftest [OPTIONS] full-system A/B test: install checks, then 28 known-correct certificates and ~750 corrupted copies through every layer available; writes a plain-English report (custodiet-selftest-report.md) saying what got through, wh... |
 | `custodiet pyenv` | pyenv [--yes] which Python is this; on 3.13t (free-threaded) explain why multithreaded exact arithmetic needs 3.14t and offer to set up a 3.14t environment (asks first; --yes skips the question). Changes nothing without a yes. |
 | `custodiet run` | run [OPTIONS] run the steps of the checkout's steps.toml (gates, re-checks, independent systems, code quality, self-tests) and write report.md and report.json: custodiet run --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-s... |
-| `custodiet gui` | gui the desktop window over the same steps: checkboxes, live status, report, 'Save as CI config' (needs Tk) |
+| `custodiet gui` | gui the desktop window over the same steps: checkboxes, live status, report, 'Save as CI config' (needs Tk; without it, one line naming the package, exit 2) |
 | `custodiet verify` | verify REPORT_DIR verify the signed run receipt (receipt.json) and report.json of a run for this checkout: signatures, tree hash, override-log head; exit 0 holds, 1 does not |
 | `custodiet api` | api VERB [ARGS] [--json] the Cert Library of Alexandria (one JSON object per call: verdict, trust, data, errors, provenance, seconds): search QUERY, get KEY [--live], specs, schema SPEC_ID, validate FILE, recheck FILE, check FILE [--reus... |
 | `custodiet library` | library status \| setup \| fetch SRC [--pinset P] [--network] \| remove P the optional library of lemma certificates: what is installed, install a pin set from a local archive (every signature and sha256 verified first; a URL only with --ne... |
+| `custodiet workspace` | workspace init [DIR] a workspace for a pip install, no clone needed: custodiet.toml, steps.toml and targets/ (two example certificates); `run` and `gui` work inside it, and its Lean steps are SKIP (never PASS) until `setup lean` has run |
+| `custodiet setup` | setup lean [--source S] [--no-build] [--dry-run] online once: elan, the pinned Lean toolchain, the Mathlib cache and the Custodes library, into ~/.cache/custodiet/lean ($CUSTODIET_LEAN_HOME); then workspace Lean steps, `selftest --kernel... |
 
 | api verb | trust ceiling |
 | --- | --- |
@@ -314,7 +334,7 @@ Subcommands are the match arms of `rust/custodes-cli/src/main.rs`; usage lines a
 
 ## 6. Independent re-checks
 
-**Total:** 26 python/check_*.py scripts with 466313 baseline PASS checks in all; 8 files under tools/independent.
+**Total:** 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
 
 Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
@@ -331,10 +351,11 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `python/check_hp2_sparse.py` | 4598 | Independent exact check of the kernel-checked ℍP² ring certificate (lean/Custodes/Topology/HP2*). |
 | `python/check_hurwitz.py` | 6206 | Independent exact check of the Hurwitz tower claims (Octonion.lean, Hurwitz.lean). |
 | `python/check_inference_figs.py` | 8 | Generate and check the explainer's inference figures (fig_kan.tex, fig_mediation.tex). |
-| `python/check_kan_bounds.py` | 344205 | Independent exact check of Custodes/Inference/KanBounds.lean on random finite Lawvere spaces. |
+| `python/check_kan_bounds.py` | 255831 | Independent exact check of Custodes/Inference/KanBounds.lean on random finite Lawvere spaces. |
 | `python/check_lp.py` | 211 | Independent re-check of the F1 linear-programming certificates, in sympy, sharing no code with custodes_cert (neither the producer custodes_cert.lp nor the spec decoders) and none with the Lean che... |
 | `python/check_marginal.py` | 423 | Independent check of `lean/Custodes/Algebra/Marginal.lean` (exact arithmetic + an LP cross-check). |
 | `python/check_mediation_example.py` | 2016 | Worked example (plan phase I5): certified bounds on a mediated (indirect) effect, with abstention. |
+| `python/check_moderation.py` | 88374 | Independent exact check of Custodes/Inference/Moderation.lean (family F4). |
 | `python/check_nonabelian.py` | 64 | Independent check of `lean/Custodes/Algebra/NonAbelianExamples.lean` (exact, brute force). |
 | `python/check_nonabelian_lie.py` | 60 | Independent check of `lean/Custodes/Algebra/NonAbelianLieExamples.lean` (exact Fractions). |
 | `python/check_nonabelian_sphere.py` | 24 | Independent check of `lean/Custodes/Algebra/NonAbelianSphere.lean` (exact, brute force). |
@@ -342,6 +363,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `python/check_projplanes.py` | 74 | Independent check of the ℂP² and ℍP² cohomology-ring certificates. |
 | `python/check_refine.py` | 108 | Independent check of `lean/Custodes/Algebra/Refine<Space>.lean` (exact arithmetic, sympy). |
 | `python/check_rp2_simplicial.py` | 38 | Independent check of lean/Custodes/Matrix/RP2Simplicial.lean (exact arithmetic, sympy). |
+| `python/check_sat.py` | 12 | Independent re-check of the Boolean certificates (family F3b, field B): the PROOF only. |
 | `python/check_sm_hypercharge.py` | 28 | Independent check (plain Fractions, and sympy for the ℤ₆ invariances; no Lean) of the U(1) hypercharge data and the Standard-Model statements in physcheck/PhysCheck.lean. |
 | `python/check_smith.py` | 2030 | Independent check of the Smith normal form certificates (lean/Custodes/Matrix/Smith.lean). |
 | `python/check_verdicts.py` | 101692 | Independent exact check of the diagnosis layer of Custodes/Inference/KanBounds.lean. |
@@ -360,7 +382,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 42 files under tools/ (independent checkers in section 6), 40 modules in the custodes_cert package.
+**Total:** 57 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -373,8 +395,17 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/crosshair_step.py` | CrossHair tool step (steps.toml id `crosshair`): symbolic search for counterexamples to the contracts on the pure helpers of python/check_kan_bounds.py and python/check_verdicts.py. |
 | `tools/doc_stats.py` | Keep the self-test statistics in the documents in step with the last self-test run. |
 | `tools/doc_stats.toml` | Passages of the documents that state self-test statistics, kept current by tools/doc_stats.py. |
+| `tools/docs_build.py` | Build counts for \DocBuildStatus (tools/tex/docstatus.sty), written by the build from its final log, never by hand. |
+| `tools/docs_lint.py` | Lint the TeX sources of the manual for the house rules a machine can keep: clock times, style, terminology, number formats and plain-text cross-references. |
+| `tools/docs_recaps.py` | Page recap staleness check: flag every page recap whose key terms are mostly absent from the page it is keyed to. |
+| `tools/docs_status.py` | Document status registry (schema custodes.docstatus/1): the single source of truth for every status a document prints, so that no status is ever typed by hand. |
+| `tools/drafts.py` | Draft documents: file every DRAFT-stamped PDF under docs/drafts/<group>/ and keep the record honest. |
 | `tools/errata.py` | Errata SOP for released editions of the field manual and the novelty review (docs/ERRATA_SOP.md). |
+| `tools/hb_faults.py` | Heartbeat limits of emitted certificates (decision 4; v0.1.8.1 step hb): planted cases and sabotage checks. |
+| `tools/hooks/commit-msg` | commit-msg hook (opt-in; installed only by tools/install_hooks.sh, never automatically). |
 | `tools/iis_faults.py` | Run the minimal-infeasibility corpus and its planted faults through every layer, and the sabotage checks. |
+| `tools/incidents.py` | tools/incidents.py: the incident log (A5) from a checkout, without installing the package. |
+| `tools/install_hooks.sh` | Install the opt-in git hooks of this checkout (never run automatically): |
 | `tools/keys_howto.sh` | Print the commands that create and register Custodiet's signing keys (docs/KEY_CUSTODY.md). |
 | `tools/library_builder.sh` | Operation Library Builder: certify Mathlib modules into the Cert Library on this machine's own systemd user |
 | `tools/library_promote.py` | Promote lemma certificates from the Alexandria cache into the committed library (custodes_cert.library). |
@@ -384,9 +415,11 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/mutmut_run.sh` | Mutation testing of python/custodes_cert and gates/ with mutmut ([tool.mutmut] in pyproject.toml). |
 | `tools/mutmut_step.py` | Mutation testing tool step (steps.toml id `mutmut`). |
 | `tools/notify_override.py` | Sample override hook: appends the event it receives on stdin to .custodiet/override_hook_sample.log. |
+| `tools/release_docs_check.py` | Guard: the user-facing documents are current for a deployed version. |
 | `tools/repo_map/repo_map.py` | Generate REPO_MAP.md and REPO_MAP.pdf: a navigable map of a repository with one-line descriptions. |
 | `tools/requirements-full.txt` | Exact pins for the full checks (gates, re-checks, advanced self-test). Must match |
 | `tools/requirements-lock.txt` | GENERATED by tools/lock_requirements.sh from a venv that passed the battery; do not edit by hand. |
+| `tools/rust_sat_sabotage.py` | Sabotage the Rust shape arms of the Boolean certificates (rust/custodes-cert/src/spec.rs, `B.sat_unsat` and `B.arrow_base`) and require tests/sat_arms.rs to catch it. |
 | `tools/rust_spec_sabotage.py` | Sabotage the Rust shape arms (rust/custodes-cert/src/spec.rs) and require tests/spec_arms.rs to catch it. |
 | `tools/sage/common.sh` | Shared paths and pins for tools/sage/*.sh. Sourced, not executed. |
 | `tools/sage/install.sh` | Install SageMath 10.10 for the independent homology check, user level, no sudo. |
@@ -395,14 +428,18 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/sage/sage.sh` | Run `sage -python ARGS...` from the pinned env, isolated from the project's 3.14t venv: |
 | `tools/sandbox.py` | Run one command in a bubblewrap sandbox (v0.1.8 mechanism 2, step 6.1; decision 3: bubblewrap 0.9.0). |
 | `tools/sandbox.sh` | Thin entry point for tools/sandbox.py (v0.1.8 step 6.1): run a command in the bubblewrap sandbox. |
+| `tools/sat/arrow_cnf.py` | Arrow base-case CNF encoder (F3b feasibility spike for Custodiet Scientiam v0.1.7). |
 | `tools/sat/arrow_lean.py` | Write the Lean modules that close the Arrow base cases end to end (F3b, plan step 12). |
 | `tools/sat/build_solvers.sh` | Build the pinned SAT tooling (tools/sat/pins.toml) from source, outside the checkout. |
 | `tools/sat/pins.toml` | SAT tooling pinned for F3b (Arrow by SAT). Decided 2026-12-16 after the solver contest |
 | `tools/sat/rup_lean.py` | Write a Lean module that has the kernel check an LRAT refutation with `Custodes.Social.Rup`. |
+| `tools/sat_faults.py` | Run the Boolean-certificate corpus (family F3b, field B), its planted faults, the heartbeat rule of G2 and the Arrow scope rule through every layer, and the sabotage checks. |
 | `tools/selftest_advanced.py` | Advanced self-test: an A/B test of docs/explainer/gluing_obstructions.tex against this checkout. |
 | `tools/selftest_sections.py` | Turn custodiet-selftest-advanced-results.json into LaTeX: a section for the paper and one for the A/B report. |
 | `tools/setup_env.sh` | Permanent environment for the full Custodiet Scientiam checks: every gate, every Python |
+| `tools/tex/docstatus.sty` | (no description in the file) |
 | `tools/tex2md.py` | Build a LaTeX paper's PDF and its Markdown edition, figures included. |
+| `tools/tex2md.toml` | Build recipes for tools/tex2md.py (python tools/tex2md.py --paper <id>): the released editions' PDF and |
 | `tools/timed.sh` | Run one command, time it and record it in the timing ledger (python/custodes_cert/timings.py). |
 | `tools/typecheck_step.py` | Type checking tool step (steps.toml ids `mypy` and `pyright`). |
 | `tools/voting_faults.py` | Run the collective-decision corpus (family F3) and its planted faults through every layer, and the sabotage checks. |
@@ -423,8 +460,11 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `games.py` | Finite strategic games (untrusted producer for the F2 certificate kinds). |
 | `gen.py` | Random square systems over ℚ, singular and nonsingular, for property tests (check_generated.py, via Hypothesis) and for G5's generated certificates (seeded `random.Random`). The generator only need... |
 | `gui.py` | The custodiet desktop window (docs/plans/TOOLS_AND_RUNNER_PLAN.md section 3). |
+| `heartbeats.py` | Declared heartbeat limits for generated certificates (decision 4, Sam, 17 December 2026). |
 | `iis.py` | Irreducible infeasible subsystems of an F1 system (untrusted producer for Q.lp_iis). |
 | `iis_specs.py` | Minimal-infeasibility certificates (irreducible infeasible subsystems; lean/Custodes/Optimization/IIS.lean, on F1). |
+| `incidents.py` | The incident log (A5, v0.1.8.1 step 16; docs/plans/INCIDENT_LOG_PLAN.md): process errors, never verdicts. |
+| `leansetup.py` | `custodiet setup lean`: the pinned Lean and the Custodes library for a pip install, online once (v0.1.8.2 item 4). |
 | `lemmacert.py` | Cert Library of Alexandria, phase 3b (second half): lemma certificates, schema custodes.lemmacert/1. |
 | `library.py` | The committed library of lemma certificates and the user's choice to use it (Sam, 2026-12-17: option A). |
 | `lp.py` | Exact linear programming (untrusted producer for the F1 certificate kinds). |
@@ -432,13 +472,16 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `membudget.py` | Memory-budget scheduler for heavy jobs: several jobs at once, never more memory reserved than the pool holds. |
 | `moderation.py` | Moderation by strata (untrusted producer for the F4 certificate kinds). |
 | `overrides.py` | Manual overrides of G8 violations, their hash-chained log, and the user hook (docs/plans/TOOLS_AND_RUNNER_PLAN.md section 2b, "Manual overrides" and "Override log and hook"). |
+| `passledger.py` | The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger of what already passed. So that way when you go to reuse something, anything not verified successfully doesn't sneak... |
 | `preflight.py` | Preflight: the checks that must pass before any run (docs/plans/V0.1.8.1_PLAN.md, section "Preflight"). |
 | `pyenv.py` | Which Python is this, and should it be 3.14t? |
 | `receipt.py` | Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). |
 | `reduce.py` | Integer reduction of a based (co)chain complex by unit pivots, tracking representatives. |
+| `release_pin.py` | The release key's fingerprint, pinned outside every checkout (v0.1.8.1 wave 3 "fpr"; decision of 18 December 2026, "Option a"). |
 | `reuse.py` | Content-addressed reuse key (v0.1.8 speed item 3; step 5.5) and the signed reuse store (step 5.7). |
 | `run.py` | Kernel runner. Verdicts: ACCEPT (exit 0), REJECT (exit 1: the kernel refused the certificate), ERROR (exit 2: anything else - schema, shape, elaboration, timeout, axiom audit). Only ACCEPT is a res... |
 | `runner.py` | The custodiet runner: runs the steps of steps.toml and writes one report (docs/plans/RUNNER_API.md). |
+| `sat.py` | Untrusted producer for the Boolean certificates (family F3b, field `B`). |
 | `schema.py` | Canonical JSON schema v1. |
 | `selftest.py` | Full-system A/B self-test of an installed Custodiet Scientiam. |
 | `sign.py` | Detached signatures with `ssh-keygen -Y` (v0.1.8 step 4, mechanism 3; decisions 1 and 2). |
@@ -446,15 +489,17 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `specs.py` | Spec registry. Each spec_id fixes: the data layout, the Lean checker call, the soundness term, and the Mathlib statement of `result`. Only the data varies; it is emitted as literals, so the kernel... |
 | `specs_marginal.py` | Specs of the marginal-problem family (lean/Custodes/Inference/MarginalBounds.lean, on F1 and Algebra/Marginal.lean). |
 | `specs_moderation.py` | Specs of family F4, moderation (lean/Custodes/Inference/Moderation.lean). |
+| `specs_sat.py` | Specs of family F3b, Boolean certificates (field `B`; lean/Custodes/Social/Rup.lean and Arrow.lean). |
 | `specs_voting.py` | Specs of family F3, collective decision (lean/Custodes/Social/Voting.lean). |
 | `timings.py` | Timing ledger: how long each test, gate and build takes, for estimates and for trend analysis. |
 | `toolcert.py` | Tool run certificates, schema custodes.toolcert/1 (docs/plans/TOOLS_AND_RUNNER_PLAN.md section 2b). |
 | `treehash.py` | Tree hash of a checkout (v0.1.8 step 4 receipts; step 6 sandbox). |
 | `voting.py` | Collective decision (family F3): untrusted producer for the voting certificates. |
+| `workspace.py` | A custodiet workspace: run custodiet from a pip install, without a clone (v0.1.8.2 item 3). |
 
 ## 8. G0 planted cases per gate
 
-**Total:** 287 cases.
+**Total:** 376 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -475,12 +520,22 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_unsafe` | fail | forbidden token `unsafe` |
 | `pass_prose_and_names` | pass | scanned 1 .lean files |
 
-### G2 (`gates/fixtures/g2`, 12 cases)
+### G2 (`gates/fixtures/g2`, 25 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
 | `fail_custom_axiom` | fail | bogus is an `axiom` declaration; uses_bogus depends on non-standard axioms |
 | `fail_extern` | fail | doubleIt is extern |
+| `fail_hb_certificate_does_not_emit` | fail | heartbeats-unemittable: python/examples/det.json: SchemaError: sha256 does not match the canonical content |
+| `fail_hb_declared_0` | fail | heartbeats-above-ceiling: python/examples/det.json: declared max_heartbeats = 0; 0 lifts the limit entirely and exceeds the policy ceiling 400000 |
+| `fail_hb_declared_above_the_ceiling` | fail | heartbeats-above-ceiling: python/examples/det.json: declared max_heartbeats = 800000; it exceeds the policy ceiling 400000 |
+| `fail_hb_declared_as_a_string` | fail | heartbeats-bad-sidecar: python/examples/det.json: max_heartbeats must be a positive integer, got '300000' |
+| `fail_hb_emitter_ignores_the_declaration` | fail | heartbeats-mismatch: python/examples/det.json: the sidecar declares max_heartbeats = 300000; the emitted source does not set it |
+| `fail_hb_emitter_writes_an_undeclared_raise` | fail | heartbeats-undeclared: python/examples/det.json: the emitted source sets maxHeartbeats 300000; the sidecar det.meta.toml declares no max_heartbeats |
+| `fail_hb_emitter_writes_another_value` | fail | heartbeats-mismatch: python/examples/det.json: the emitted source sets maxHeartbeats 300001; the sidecar declares 300000; heartbeats-mismatch: python/examples/det.json: the sidecar declares max_heartbeats = 300000; th... |
+| `fail_hb_old_emitter_blanket_maxheartbeats_0` | fail | heartbeats-undeclared: python/examples/det.json: the emitted source sets maxHeartbeats 0; the sidecar det.meta.toml declares no max_heartbeats; heartbeats-above-ceiling: python/examples/det.json: the emitted source se... |
+| `fail_hb_old_emitter_under_a_declaration` | fail | heartbeats-mismatch: python/examples/det.json: the emitted source sets maxHeartbeats 0; the sidecar declares 300000; heartbeats-above-ceiling: python/examples/det.json: the emitted source sets maxHeartbeats 0; the pol... |
+| `fail_hb_sidecar_does_not_parse` | fail | heartbeats-bad-sidecar: python/examples/det.json: sidecar det.meta.toml does not parse (Invalid value (at line 1, column 18)) |
 | `fail_implemented_by` | fail | spec is implemented_by |
 | `fail_lean_error_is_reject` | fail | Lean did not complete the audit cleanly |
 | `fail_native_decide_three_deep` | fail | level2 depends on non-standard axioms |
@@ -488,6 +543,9 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_partial` | fail | spin is partial |
 | `fail_sorry_hidden_in_def` | fail | looks_fine depends on non-standard axioms; sorryAx |
 | `fail_unsafe` | fail | peek is unsafe |
+| `pass_hb_declared_within_the_ceiling` | pass | heartbeat rule over emitted certificates: 1 certificates, 0 refused |
+| `pass_hb_default_no_sidecar` | pass | heartbeat rule over emitted certificates: 1 certificates, 0 refused |
+| `pass_hb_sidecar_without_the_key` | pass | heartbeat rule over emitted certificates: 1 certificates, 0 refused |
 | `pass_kernel_certificate_and_vacuous_note` | pass | VACUOUS; placeholder : True |
 | `pass_plain_opaque` | pass | - |
 | `pass_project_covered` | pass | library modules: 2; standalone files: 0 |
@@ -544,19 +602,26 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_warn_missing` | pass | lt_gap has 3 binder(s) but no satisfiability witness |
 | `pass_with_witness` | pass | 4 distinct tags in 1 papers; 4 registry entries |
 
-### G6 (`gates/fixtures/g6`, 11 cases)
+### G6 (`gates/fixtures/g6`, 18 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
+| `fail_coop_recheck_refuses_tie` | fail | FAIL bad: strict gap: sum lam v = 1 > v(N) = 1 |
 | `fail_count` | fail | failed=1 |
 | `fail_crash_before_summary` | fail | exit code 1 |
 | `fail_exit_code` | fail | exit code 1 |
 | `fail_games_recheck_refuses_non_nash` | fail | FAIL bad: no profitable unilateral deviation from p |
+| `fail_iis_recheck_refuses_tie` | fail | FAIL bad: Farkas b.y < 0 |
 | `fail_lp_recheck_refuses_wrong_optimum` | fail | FAIL bad: best vertex value = v (witness not read) |
+| `fail_marginal_recheck_refuses_tie` | fail | verdict_mismatch: claimed 'accept', the range [0, 2/5] against 0 gives abstain |
+| `fail_moderation_recheck_refuses_tie` | fail | moderation certificate bad.json: verdict_mismatch: reported 'accept', decided 'abstain' |
 | `fail_no_summary` | fail | no recognised summary line |
 | `fail_not_ported` | fail | not_ported=1 |
+| `fail_sat_recheck_refuses_hint_short` | fail | FAIL bad.json: step 38: no conflict after its hints |
 | `fail_summary_contradicts_lines` | fail | a line reports FAIL |
+| `fail_voting_recheck_refuses_tie` | fail | FAIL bad: x is the Condorcet winner |
 | `fail_zero_checks` | fail | total=0 |
+| `pass_families_recheck` | pass | run_coop.py: 14/14 passed; run_moderation.py: 9/9 passed; run_voting.py: 22/22 passed; run_iis.py: 34/34 passed; run_marginal.py: 2/2 passed; run_sat.py: 2/2 passed |
 | `pass_lp_games_recheck` | pass | run_games.py: 16/16 passed; run_lp.py: 12/12 passed |
 | `pass_three_formats` | pass | a.py: 1/1 passed; b.py: 1/1 passed; c.py: 2/2 passed; do not print the PAPER_STANDARD |
 
@@ -585,21 +650,28 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_wrong_reason` | fail | expected substring not in output: 'reason X' |
 | `pass_well_tested_gate` | pass | DUMMY: 2/2 fixtures behaved as expected |
 
-### G5 (`gates/fixtures/g5`, 13 cases)
+### G5 (`gates/fixtures/g5`, 20 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
+| `fail_coop_tie_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_float` | fail | not a canonical rational |
 | `fail_game_interval_overclaim_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_game_mixed_wrong_sigma_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_game_not_nash_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
+| `fail_iis_tie_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_lp_bad_farkas_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_lp_wrong_optimum_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_malformed_json` | fail | j.json: unreadable JSON |
+| `fail_marginal_tie_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
+| `fail_moderation_tie_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_no_certificates` | fail | no certificates found |
+| `fail_sat_hint_short_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_stale_hash` | fail | stale.json: ERROR; sha256 does not match |
 | `fail_unknown_spec` | fail | unknown spec_id |
+| `fail_voting_tie_kernel_rejects` | fail | bad.json: REJECT; Tactic `decide` |
 | `fail_wrong_result_kernel_rejects` | fail | bad.json: REJECT |
+| `pass_families_valid_with_corruptions` | pass | glove_one_left_two_right.json: ACCEPT; majority_three_empty.json: ACCEPT; dose_contrast_tie.json: ACCEPT; dose_cond_accept.json: ACCEPT; condorcet_paradox_no_winner.json: ACCEPT; borda_manipulation.json: ACCEPT; three... |
 | `pass_lp_games_valid_with_corruptions` | pass | textbook_2x2.json: ACCEPT; farkas_two_rows.json: ACCEPT; unbounded_ray.json: ACCEPT; pd_equilibrium.json: ACCEPT; bos_mixed.json: ACCEPT; pd_interval_cooperate_abstain.json: ACCEPT; chicken_correlated.json: ACCEPT; ma... |
 | `pass_valid_with_corruptions` | pass | m.json: ACCEPT; corruptions: 5/5 caught as expected |
 
@@ -622,11 +694,12 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_decide` | pass | leanchecker and nanoda accept; unsafe/partial constants not replayed; leanchecker (olean, default mode, 1 module(s) replayed from 1 prefix(es), imports trusted, LEAN_NUM_THREADS=2) accepts; path B (leanchecker on .ole... |
 | `pass_fresh` | pass | path B (leanchecker on .olean): --fresh, whole closure (manual audit); leanchecker (olean, --fresh, whole closure) accepts; leanchecker and nanoda accept |
 
-### G8 (`gates/fixtures/g8`, 33 cases)
+### G8 (`gates/fixtures/g8`, 34 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
 | `fail_beartype_in_wheel` | fail | out_of_scope python/custodes_cert/__init__.py: Beartype in the shipped package: this file imports beartype |
+| `fail_beartype_scope_creep` | fail | [beartype_certs] scope_extra tools/doc_stats.py: processed but not declared (scope creep) |
 | `fail_hook_required_fails` | fail | hook: hook failed on applied scope_extra src/skip_gen.py; exit 3: hook down; (hook_required = true) |
 | `fail_log_deleted_line` | fail | prev does not match the line before it (a line was deleted, inserted or reordered) |
 | `fail_log_edited_line` | fail | log: log line 1 does not match its own sha256 (line edited) |
@@ -652,7 +725,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_stale_file_hash` | fail | stale_hash src/solve.py: sha256 in the certificate does not match the current tree (stale certificate) |
 | `fail_tampered_sha256` | fail | sha256 toolcert.json: certificate sha256 does not match its canonical content (tampered) |
 | `fail_version_not_pin` | fail | version_pin z3: Z3 version 4.13.0 does not equal pin 4.15.4.0 |
-| `fail_z3_on_inverse` | fail | out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, unique_solve, voting |
+| `fail_z3_on_inverse` | fail | out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, sat, unique_solve, voting |
 | `pass_clean` | pass | GATE G8 PASS; z3_certs: tool z3 4.15.4.0, 2 files |
 | `pass_hook_not_required_fails` | pass | hook failed on applied scope_extra src/skip_gen.py; (hook_required = false, reported, not fatal); WAIVED G8 |
 | `pass_override_no_reason` | pass | WAIVED G8: [z3_certs] scope_extra src/skip_gen.py; reason: no reason given |
@@ -660,7 +733,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_signed` | pass | GATE G8 PASS; signature: toolcert.json signed by battery@fixture |
 | `pass_signed_receipt` | pass | override log extends the log head of the latest signed receipt; WAIVED G8 |
 
-### POLICY (`gates/fixtures/policy`, 9 cases)
+### POLICY (`gates/fixtures/policy`, 14 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -669,10 +742,15 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_gate_listed_twice` | fail | CODE 1; REFUSE g5 FAIL |
 | `fail_missing_g3` | fail | CODE 0; REFUSE g3 absent |
 | `fail_other_step_fails` | fail | CODE 1; REFUSE mypy FAIL |
+| `fail_record_selftest_absent` | fail | CODE 0; REFUSE selftest_advanced absent (record-only step did not run) |
+| `fail_record_selftest_reused` | fail | CODE 5; REFUSE selftest_advanced REUSED (record-only step did not run) |
+| `fail_record_selftest_skipped` | fail | CODE 3; REFUSE selftest_advanced SKIP (record-only step did not run) |
 | `fail_reused_g3` | fail | CODE 5; REFUSE g3 REUSED (REUSED is not PASS) |
 | `fail_waived_g8` | fail | CODE 4; REFUSE g8 WAIVED |
 | `fail_waived_other_step` | fail | CODE 4; REFUSE z3 WAIVED |
 | `pass_all_pass` | pass | CODE 0; RELEASE |
+| `pass_record_selftest_error` | pass | CODE 0; RELEASE |
+| `pass_record_selftest_fails` | pass | CODE 0; RELEASE |
 
 ### RECEIPT (`gates/fixtures/receipt`, 6 cases)
 
@@ -765,7 +843,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_truncated_key` | fail | cache miss (full digest differs) |
 | `pass_hit` | pass | reused: reuse receipt |
 
-### PREFLIGHT (`gates/fixtures/preflight`, 53 cases)
+### PREFLIGHT (`gates/fixtures/preflight`, 65 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -797,8 +875,17 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_key_mode` | fail | preflight: signing key mode |
 | `fail_key_namespace` | fail | preflight: namespace probe failed: custodes.runreport/1 |
 | `fail_memory_over_pool` | fail | preflight: memory budget cannot be granted |
+| `fail_pin_attacker_signers` | fail | preflight: release key differs from the pinned fingerprint |
+| `fail_pin_inside_checkout` | fail | preflight: release fingerprint pin inside the checkout |
+| `fail_pin_malformed` | fail | preflight: release fingerprint pin malformed |
+| `fail_pin_missing` | fail | preflight: release key fingerprint pin missing |
+| `fail_pin_other_key` | fail | preflight: release key differs from the pinned fingerprint |
+| `fail_pin_two_lines` | fail | preflight: release fingerprint pin malformed |
+| `fail_pin_world_writable` | fail | preflight: release fingerprint pin writable by others |
+| `fail_pin_writable` | fail | preflight: release fingerprint pin writable by others |
 | `fail_release_not_cold` | fail | preflight: release run not cold |
 | `fail_release_signer` | fail | preflight: release signer is not the release key |
+| `fail_setup_physcheck_missing` | fail | preflight: setup missing |
 | `fail_timeout_nonpositive` | fail | preflight: no declared timeout: non-positive timeout_s on g1 |
 | `fail_timeout_undeclared` | fail | preflight: no declared timeout: 1 step(s) declare no timeout_s: g1 |
 | `fail_toolchain_no_lake` | fail | preflight: tool missing: lake is not on PATH |
@@ -819,6 +906,9 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_g3_mode_fixture_hook` | pass | GATE PREFLIGHT PASS |
 | `pass_keys_release` | pass | GATE PREFLIGHT PASS |
 | `pass_memory` | pass | GATE PREFLIGHT PASS |
+| `pass_pin_correct` | pass | GATE PREFLIGHT PASS |
+| `pass_pin_ssh_keygen_line` | pass | GATE PREFLIGHT PASS |
+| `pass_setup_present` | pass | GATE PREFLIGHT PASS |
 | `pass_timeouts` | pass | GATE PREFLIGHT PASS |
 | `pass_toolchain_real` | pass | GATE PREFLIGHT PASS |
 | `pass_tree_clean` | pass | GATE PREFLIGHT PASS |
@@ -833,19 +923,87 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_preflight_declared` | pass | GATE TIMEOUT PASS |
 | `pass_within_limit` | pass | no process left behind (3 checked); step after ran: PASS; GATE TIMEOUT PASS |
 
+### FAMCHECK (`gates/fixtures/famcheck`, 15 cases)
+
+| case | expected | named reason (further lines of expect) |
+| --- | --- | --- |
+| `fail_arrow_generator_iia_tautology` | fail | arrow_2x3.json: Custodes.Social.Rup.check (FamSab.cnfIIATaut refuses a genuine certificate |
+| `fail_arrow_generator_one_cycle` | fail | arrow_2x3.json: Custodes.Social.Rup.check (FamSab.cnfOneCycle refuses a genuine certificate |
+| `fail_coop_checker_gap_not_strict` | fail | coop_tie_no_gap.json: FamSab.sabGapNotStrict lets a planted fault through |
+| `fail_iis_checker_skips_points` | fail | iis_not_minimal.json: FamSab.sabNoPoints lets a planted fault through |
+| `fail_marginal_checker_skips_attaining_joint` | fail | marg_bound_inconsistent_tables.json: FamSab.sabUpperNoJoint lets a planted fault through |
+| `fail_sat_checker_hint_later` | fail | sat_hint_later_circular.json: FamSab.sabLaterHint lets a planted fault through |
+| `fail_sat_checker_no_empty` | fail | sat_no_empty.json: FamSab.sabNoEmpty lets a planted fault through |
+| `fail_voting_checker_tie_wins` | fail | vote_condorcet_tie_claimed.json: FamSab.sabTieWins lets a planted fault through |
+| `pass_arrow_generator_refuses_fault` | pass | arrow_hint_short.json: Custodes.Social.Rup.check (Custodes.Social.Arrow.arrowCNF refuses it, as expected; arrow_2x3.json: Custodes.Social.Rup.check (Custodes.Social.Arrow.arrowCNF accepts it, as expected |
+| `pass_coop_checker_refuses_fault` | pass | coop_tie_no_gap.json: Custodes.Games.checkBalanced refuses it, as expected; majority_three_empty.json: Custodes.Games.checkBalanced accepts it, as expected |
+| `pass_iis_checker_refuses_fault` | pass | iis_not_minimal.json: Custodes.IIS.checkIIS refuses it, as expected; three_rows_pairwise_feasible.json: Custodes.IIS.checkIIS accepts it, as expected |
+| `pass_marginal_checker_refuses_fault` | pass | marg_bound_inconsistent_tables.json: Custodes.MarginalBounds.checkMargUpper refuses it, as expected; sixty_forty_upper.json: Custodes.MarginalBounds.checkMargUpper accepts it, as expected |
+| `pass_sat_checker_refuses_hint_later` | pass | sat_hint_later_circular.json: Custodes.Social.Rup.check refuses it, as expected; poc_3var.json: Custodes.Social.Rup.check accepts it, as expected |
+| `pass_sat_checker_refuses_no_empty` | pass | sat_no_empty.json: Custodes.Social.Rup.check refuses it, as expected; poc_3var.json: Custodes.Social.Rup.check accepts it, as expected |
+| `pass_voting_checker_refuses_fault` | pass | vote_condorcet_tie_claimed.json: Custodes.Social.Voting.checkCondorcetWinner refuses it, as expected; condorcet_winner_simple.json: Custodes.Social.Voting.checkCondorcetWinner accepts it, as expected |
+
+### FAMSCOPE (`gates/fixtures/famscope`, 10 cases)
+
+| case | expected | named reason (further lines of expect) |
+| --- | --- | --- |
+| `fail_arrow_cited_as_theorem` | fail | paper.md: paragraph 1 (line 1) cites a B.arrow_base certificate as Arrow's theorem without the cited reduction |
+| `fail_declared_kind_not_registered` | fail | unregistered: Q.lp_iis_minimum is declared in family minimal_infeasibility |
+| `fail_family_without_limits` | fail | no_limits: family marginal_problems states no claim or no limit |
+| `fail_kind_without_scope_text` | fail | undeclared: Q.vote_copeland is registered under Q.vote_ but family collective_decision gives it no scope text |
+| `fail_tool_on_trusted_path` | fail | tool_trusted_path: the untrusted tool drat-trim is named in gate.py, a file on a gate's trusted path |
+| `fail_tool_pin_mismatch` | fail | tool_pin: drat-trim commit '2e3b2dc0ecf938addbd779d42877b6ed69d9a986' differs from the pin |
+| `fail_tool_undeclared` | fail | tool_undeclared: cadical is pinned in tools/sat/pins.toml but not declared as an untrusted tool |
+| `fail_z3_family_mismatch` | fail | z3_mismatch: Q.mod_conditional is decided by Z3 family moderation, family moderation declares lp |
+| `fail_z3_family_not_allowed` | fail | z3_not_allowed: family collective_decision declares Z3 family voting, which G8 does not allow |
+| `pass_shipped_declarations` | pass | coalitions: 2 kinds declared; collective_decision: 7 kinds declared; minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp; marginal_problems: 5 kinds declared; boolean_sat: 2 kinds declared, 3 limits, Z3 sat; docu... |
+
+### PASSLEDGER (`gates/fixtures/passledger`, 10 cases)
+
+| case | expected | named reason (further lines of expect) |
+| --- | --- | --- |
+| `fail_error_entry` | fail | verify: ERROR entry: only a PASS is reused |
+| `fail_fail_entry` | fail | verify: FAIL entry: only a PASS is reused |
+| `fail_forged` | fail | verify: bad signature |
+| `fail_g0` | fail | pass ledger refused: G0 |
+| `fail_record_only` | fail | verify: record-only verdict |
+| `fail_release` | fail | pass ledger refused: release run; G3 does not consult the ledger: release run |
+| `fail_stale_key` | fail | verify: stale key; changed: tree:target |
+| `fail_tampered_verdict` | fail | verify: bad signature |
+| `fail_timeout_entry` | fail | verify: TIMEOUT entry: only a PASS is reused |
+| `pass_reuse` | pass | reuse: PASS entry |
+
+### WORKSPACE (`gates/fixtures/workspace`, 9 cases)
+
+| case | expected | named reason (further lines of expect) |
+| --- | --- | --- |
+| `fail_lean_need_removed` | fail | FAIL WORKSPACE: registry refused: Lean step does not need lean |
+| `fail_lean_probe_replaced` | fail | FAIL WORKSPACE: registry refused: workspace lean probe replaced |
+| `fail_lean_step_faked` | fail | FAIL WORKSPACE: registry refused: Lean step does not need lean |
+| `fail_notk_eager_import` | fail | FAIL WORKSPACE: no-Tk start is not one line and exit 2: exit code 1, not 2; a traceback |
+| `fail_report_skip_bottom_line` | fail | FAIL WORKSPACE: SKIP counted as PASS: the bottom line 'PASS: all 2 step(s) passed' with 1 step(s) skipped |
+| `fail_report_skip_exit_0` | fail | FAIL WORKSPACE: SKIP counted as PASS: exit code 0, the statuses give 3 (1 skipped: kernel) |
+| `pass_fresh_workspace` | pass | NOTE WORKSPACE: validate PASS; NOTE WORKSPACE: kernel SKIP with the setup line; NOTE WORKSPACE: selftest_kernel SKIP with the setup line; NOTE WORKSPACE: exit code 3 |
+| `pass_notk` | pass | NOTE WORKSPACE: no Tk: one line naming python3-tk, exit 2, no traceback |
+| `pass_report_skip_exit_3` | pass | NOTE WORKSPACE: exit code 3 matches the statuses |
+
 ## 9. Planted faults per family
 
-**Total:** 145 planted faults.
+**Total:** 175 planted faults.
 
 Planted faults are the entries of every `faults.toml`, the files of the independent-checker fixture folders without one, and the cases of `tools/rust_*sabotage*.py`. Faults built into a re-check script's own code, the G5 corruption suite and the self-test's corrupted copies are not counted here (G0 cases are section 8).
 
 | family | faults naming a spec of it |
 | --- | --- |
 | (spec id not in the registry: an out-of-scope fault) | 1 |
-| F0 | 36 |
-| F1 | 17 |
+| F0 | 13 |
+| F1 | 21 |
+| F1-coop | 13 |
+| F1-marg | 5 |
 | F2 | 14 |
 | F3 | 37 |
+| F3b | 20 |
+| F4 | 5 |
 
 ### `python/faults/coop/faults.toml` (13 faults)
 
@@ -882,6 +1040,24 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `iis_rows_repeated` | Q.lp_iis | schema, recheck | rows are strictly increasing (distinct) |
 | `iis_point_wrong_length` | Q.lp_iis | schema, recheck | point 0 (row 0 removed) has 2 entries |
 
+### `python/faults/sat/faults.toml` (13 faults)
+
+| fault | spec | refused by / expect | reason or why |
+| --- | --- | --- | --- |
+| `sat_hint_later` | B.sat_unsat | schema, recheck | does not refer to an earlier id |
+| `sat_hint_short` | B.sat_unsat | kernel, recheck | no conflict after its hints |
+| `sat_flipped_literal` | B.sat_unsat | kernel, recheck | step 24: |
+| `sat_no_empty` | B.sat_unsat | kernel, recheck | no step derives the empty clause |
+| `sat_input_deleted` | B.sat_unsat | kernel, recheck, z3 | step |
+| `sat_literal_zero` | B.sat_unsat | schema, recheck | form: literal 0 |
+| `sat_step_literal_zero` | B.sat_unsat | schema, recheck | form: literal 0 |
+| `sat_id_reused` | B.sat_unsat | schema, recheck | step ids strictly increase |
+| `sat_lrat_on_drop_iia` | B.sat_unsat | kernel, recheck, z3 | step |
+| `arrow_hint_short` | B.arrow_base | kernel, recheck | no conflict after its hints |
+| `arrow_iia_chain` | B.arrow_base | schema, recheck | no pinned DIMACS file |
+| `arrow_two_alternatives` | B.arrow_base | schema, recheck, z3 | no pinned DIMACS file |
+| `arrow_voters_swapped` | B.arrow_base | kernel, recheck | step |
+
 ### `python/faults/voting/faults.toml` (24 faults)
 
 | fault | spec | refused by / expect | reason or why |
@@ -911,7 +1087,7 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `vote_not_manipulable_false` | Q.vote_not_manipulable | kernel, recheck, z3 | no misreport gains |
 | `vote_dictator_key_missing` | Q.vote_not_manipulable | schema, recheck | a dictator index is given exactly for the dictator rule |
 
-### `tools/independent/fixtures/z3/faults.toml` (60 faults)
+### `tools/independent/fixtures/z3/faults.toml` (71 faults)
 
 | fault | spec | refused by / expect | reason or why |
 | --- | --- | --- | --- |
@@ -975,6 +1151,17 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `z3_marg_bound_inconsistent` | Q.marg_upper | disagree | a bound over pair tables that disagree on Y (1/2 and 3/4): the class is empty, nothing attains u (vacuity) |
 | `z3_marg_no_joint_but_glues` | Q.marg_no_joint | disagree | Specker's triangle with X = Z in place of X != Z: a joint exists |
 | `z3_marg_nonidentified_but_point` | Q.marg_nonidentified | disagree | with the three-way table the target is the point 1/8: no two members differ |
+| `z3_iis_not_minimal` | Q.lp_iis | disagree | rows 0-3 with row 3 (x0 <= 5) redundant: infeasible, but deleting row 3 leaves it infeasible |
+| `z3_iis_feasible_claim` | Q.lp_iis | disagree | rows 1, 2 (x0 <= 1, x1 <= 1) have a common point with x >= 0: not infeasible |
+| `z3_iis_row_out_of_range` | Q.lp_iis | refuse | row 3 in a three-row system: refused before Z3, never decided |
+| `z3_iis_rows_repeated` | Q.lp_iis | refuse | row 1 listed twice: refused before Z3, never decided |
+| `z3_sat_drop_transitivity` | B.sat_unsat | disagree | the 2x3 Arrow CNF without transitivity is satisfiable |
+| `z3_sat_drop_pareto` | B.sat_unsat | disagree | the 2x3 Arrow CNF without Pareto is satisfiable |
+| `z3_sat_drop_iia` | B.sat_unsat | disagree | the 2x3 Arrow CNF without IIA is satisfiable |
+| `z3_sat_drop_nondictator` | B.sat_unsat | disagree | the 2x3 Arrow CNF without non-dictatorship is satisfiable (a dictator) |
+| `z3_sat_input_deleted` | B.sat_unsat | disagree | pigeonhole_4_3 with one input clause deleted: 4 pigeons fit once one constraint is gone |
+| `z3_sat_lrat_on_drop_iia` | B.sat_unsat | disagree | the arrow_2x3 proof attached to the satisfiable CNF without IIA |
+| `z3_sat_arrow_unpinned` | B.arrow_base | refuse | an Arrow instance with no pinned DIMACS file (2 voters, 2 alternatives) is out of scope |
 
 ### Independent-checker fixture folders without a faults.toml (each file is one planted case)
 
@@ -988,11 +1175,12 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 
 | sabotage script | cases | labels |
 | --- | --- | --- |
+| `tools/rust_sat_sabotage.py` | 6 | literal 0 accepted; variable range unchecked; step ids need not increase; hint order unchecked; IIA encoding widened; value check added: the last step must be the empty clause |
 | `tools/rust_spec_sabotage.py` | 14 | voting alternative range widened; coalition mask repeats allowed; moderation verdict set widened; value check added: defeater d != x; IIS row order loosened to nondecreasing; IIS point count loosened; value check added: IIS Farkas entries nonnegative; marginal table sum unchecked; marg_upper bound not decoded; marg_lower bound not decoded; marg_verdict verdict set widened; marg_nonidentified p_prime length unchecked; marg_no_joint key set widened; value check added: marg_nonidentified p != p_prime |
 
 ## 10. Corpora
 
-**Total:** 86 corpus certificates in 7 corpus folders.
+**Total:** 90 corpus certificates in 8 corpus folders.
 
 | corpus | certificates | sidecars | specs (count) | generator |
 | --- | --- | --- | --- | --- |
@@ -1002,6 +1190,7 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `python/corpus/lp` | 7 | 7 | Q.lp_infeasible (1), Q.lp_optimal (5), Q.lp_unbounded (1) | `python/gen_lp_corpus.py` |
 | `python/corpus/marginal` | 14 | 14 | Q.marg_lower (3), Q.marg_no_joint (2), Q.marg_nonidentified (1), Q.marg_upper (3), Q.marg_verdict (5) | `python/gen_marginal_corpus.py` |
 | `python/corpus/moderation` | 9 | 9 | Q.mod_conditional (4), Q.mod_contrast (5) | `python/gen_moderation_corpus.py` |
+| `python/corpus/sat` | 4 | 4 | B.arrow_base (2), B.sat_unsat (2) | `python/gen_sat_corpus.py` |
 | `python/corpus/voting` | 12 | 12 | Q.vote_borda (1), Q.vote_condorcet_winner (3), Q.vote_copeland (1), Q.vote_manipulable (1), Q.vote_no_condorcet (2), Q.vote_not_manipulable (3), Q.vote_plurality (1) | `python/gen_voting_corpus.py` |
 
 ### Bundled known-correct certificates
@@ -1009,7 +1198,7 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | bundled set | certificates |
 | --- | --- |
 | `python/examples` | 11 |
-| `python/custodes_cert/selftest_certs` | 28 |
+| `python/custodes_cert/selftest_certs` | 47 |
 
 ## 11. Attack catalogue
 
@@ -1053,7 +1242,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1053 tests in 50 files.
+**Total:** 1624 tests in 67 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1069,7 +1258,11 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_coop.py` | 17 |
 | `tests/test_crosshair_step.py` | 2 |
 | `tests/test_declcert.py` | 9 |
+| `tests/test_doc_stats.py` | 21 |
+| `tests/test_docs_housekeeping.py` | 25 |
+| `tests/test_drafts.py` | 27 |
 | `tests/test_errata.py` | 11 |
+| `tests/test_family_wiring.py` | 11 |
 | `tests/test_feature_audit.py` | 3 |
 | `tests/test_g3_known.py` | 6 |
 | `tests/test_g3_pathb.py` | 7 |
@@ -1077,26 +1270,38 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_g3_run_record.py` | 4 |
 | `tests/test_g3_signals.py` | 7 |
 | `tests/test_gui.py` | 15 |
+| `tests/test_heartbeats.py` | 4 |
 | `tests/test_iis.py` | 19 |
+| `tests/test_incident_resolution.py` | 24 |
+| `tests/test_incidents.py` | 22 |
+| `tests/test_install_docs.py` | 10 |
 | `tests/test_marginal_bounds.py` | 45 |
-| `tests/test_membudget.py` | 8 |
-| `tests/test_moderation.py` | 48 |
-| `tests/test_mut_emit.py` | 256 |
-| `tests/test_mut_g8_gate.py` | 59 |
+| `tests/test_membudget.py` | 10 |
+| `tests/test_moderation.py` | 51 |
+| `tests/test_mut_emit.py` | 432 |
+| `tests/test_mut_g8_gate.py` | 60 |
 | `tests/test_mut_g8_scope.py` | 25 |
 | `tests/test_mut_games.py` | 17 |
 | `tests/test_mut_gen.py` | 6 |
 | `tests/test_mut_lp.py` | 11 |
 | `tests/test_mut_reduce.py` | 9 |
 | `tests/test_mut_schema.py` | 12 |
-| `tests/test_preflight.py` | 98 |
-| `tests/test_release_policy.py` | 17 |
+| `tests/test_passledger.py` | 40 |
+| `tests/test_preflight.py` | 117 |
+| `tests/test_release_docs_check.py` | 24 |
+| `tests/test_release_pin.py` | 14 |
+| `tests/test_release_policy.py` | 35 |
+| `tests/test_release_principal.py` | 9 |
+| `tests/test_release_version.py` | 4 |
 | `tests/test_reuse.py` | 33 |
 | `tests/test_reuse_store.py` | 8 |
 | `tests/test_run_gates.py` | 6 |
-| `tests/test_runner.py` | 29 |
+| `tests/test_runner.py` | 30 |
+| `tests/test_s17_record.py` | 9 |
 | `tests/test_sandbox.py` | 14 |
-| `tests/test_scripts.py` | 82 |
+| `tests/test_sat.py` | 36 |
+| `tests/test_sat_wiring.py` | 39 |
+| `tests/test_scripts.py` | 88 |
 | `tests/test_selftest_lanes.py` | 2 |
 | `tests/test_selftest_pins.py` | 8 |
 | `tests/test_shape_helpers.py` | 9 |
@@ -1109,10 +1314,11 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_timings.py` | 12 |
 | `tests/test_treehash.py` | 4 |
 | `tests/test_voting.py` | 30 |
+| `tests/test_workspace.py` | 26 |
 
 ## 13. Self-test pool and claim map
 
-**Total:** 14 count claims, 9 total claims, 35 mutants, 8 scripts not in any total.
+**Total:** 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 
 Read from the working copy of `docs/explainer/claims.toml` (the manifest of `tools/selftest_advanced.py`).
 
@@ -1155,6 +1361,10 @@ Read from the working copy of `docs/explainer/claims.toml` (the manifest of `too
 | `check_inference_figs` | figure data of the inference section; same |
 | `check_lp` | linear-programming certificates (F1), not cited by this paper |
 | `check_games` | finite-game certificates (F2), not cited by this paper |
+| `check_core` | coalition certificates (F1, cooperative games), not cited by this paper |
+| `check_moderation` | moderation certificates (F4), not cited by this paper |
+| `check_voting` | collective-decision certificates (F3), not cited by this paper |
+| `check_sat` | Boolean (SAT) certificates (F3b), not cited by this paper |
 
 | mutant layer | mutants |
 | --- | --- |
@@ -1166,15 +1376,14 @@ Read from the working copy of `docs/explainer/claims.toml` (the manifest of `too
 
 ## 14. Gaps found while auditing
 
-**Total:** 21 gaps of 4 kinds.
+**Total:** 18 gaps of 3 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
 | gap kind | count |
 | --- | --- |
 | exit code without a GUI bottom line | 1 |
-| re-check script not in the claim map | 2 |
-| spec without a Z3 decision procedure | 10 |
+| spec without a Z3 decision procedure | 9 |
 | spec without planted faults | 8 |
 
 | kind | item |
@@ -1186,9 +1395,8 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec without a Z3 decision procedure | `QI.spin` (family F0) |
 | spec without a Z3 decision procedure | `Fin.monoid` (family F0) |
 | spec without a Z3 decision procedure | `Q.singular` (family F0) |
-| spec without a Z3 decision procedure | `Q.coop_core_member` (family F0) |
-| spec without a Z3 decision procedure | `Q.coop_core_empty` (family F0) |
-| spec without a Z3 decision procedure | `Q.lp_iis` (family F1) |
+| spec without a Z3 decision procedure | `Q.coop_core_member` (family F1-coop) |
+| spec without a Z3 decision procedure | `Q.coop_core_empty` (family F1-coop) |
 | spec without planted faults | `Q.inverse` (family F0): no `faults.toml` entry names it |
 | spec without planted faults | `Q.det` (family F0): no `faults.toml` entry names it |
 | spec without planted faults | `Q.nullity` (family F0): no `faults.toml` entry names it |
@@ -1196,7 +1404,5 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec without planted faults | `QI.spin` (family F0): no `faults.toml` entry names it |
 | spec without planted faults | `Fin.monoid` (family F0): no `faults.toml` entry names it |
 | spec without planted faults | `Q.singular` (family F0): no `faults.toml` entry names it |
-| spec without planted faults | `Q.marg_lower` (family F0): no `faults.toml` entry names it |
+| spec without planted faults | `Q.marg_lower` (family F1-marg): no `faults.toml` entry names it |
 | exit code without a GUI bottom line | runner exit code 5 (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES` |
-| re-check script not in the claim map | `python/check_core.py`: in no `count` of claims.toml and not in `not_in_total` |
-| re-check script not in the claim map | `python/check_voting.py`: in no `count` of claims.toml and not in `not_in_total` |
