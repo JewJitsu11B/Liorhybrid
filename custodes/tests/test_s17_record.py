@@ -38,7 +38,9 @@ def test_papers_step_is_record_only_and_keeps_its_settings() -> None:
     reg = real_registry()
     st = next(s for s in reg.steps if s.id == PAPERS)
     assert st.kind == runner.RECORD
-    assert st.exclusive is True
+    # beside the battery, not alone after it (owner, 18 December 2026), with 8 jobs of its own
+    assert st.exclusive is False
+    assert list(st.command[-2:]) == ["--jobs", "8"]
     assert st.timeout_s == 12540
     assert list(st.needs) == ["python", "lean"]
     assert tuple(st.builds) == ("lean", "cli")
@@ -106,3 +108,20 @@ def test_failed_papers_step_is_signed_into_the_receipt(tmp_path: Path, monkeypat
     assert got == {"a": ("PASS", "decide"), PAPERS: ("FAIL", "record")}
     assert rec.get("exit_code") == 0
     assert runner.accept_receipt(root / "rep", root) == []
+
+
+def test_papers_snapshot_ignores_concurrent_sabotage_copies(tmp_path: Path) -> None:
+    """The papers' step runs beside pytest_scripts, whose sabotage tests write and delete *_sabotage_tmp copies;
+    the snapshot must not count those as a change to the checkout, and must still see a real source change."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sta", REPO / "tools" / "selftest_advanced.py")
+    assert spec is not None and spec.loader is not None
+    sta = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sta)
+    (tmp_path / "gates").mkdir()
+    (tmp_path / "gates" / "g1.py").write_text("x = 1\n", encoding="utf-8")
+    before = sta.snapshot(tmp_path)
+    (tmp_path / "gates" / "g1_sabotage_tmp.py").write_text("x = 2\n", encoding="utf-8")
+    assert sta.snapshot(tmp_path) == before
+    (tmp_path / "gates" / "g1.py").write_text("x = 3\n", encoding="utf-8")
+    assert sta.snapshot(tmp_path) != before

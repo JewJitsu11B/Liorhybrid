@@ -176,7 +176,9 @@ def snapshot(root: Path) -> dict[str, str]:
         dns[:] = [d for d in dns if d not in SNAPSHOT_SKIP and not d.startswith("custodiet-selftest")]
         for f in fns:
             p = Path(dp) / f
-            if f.startswith("custodiet-selftest") or p.is_symlink():
+            # *_sabotage_tmp: transient copies that other battery steps (pytest_scripts) write and delete while
+            # this step runs beside them; never a source file of the checkout
+            if f.startswith("custodiet-selftest") or "_sabotage_tmp" in f or p.is_symlink():
                 continue
             try:
                 h[str(p.relative_to(root))] = hashlib.sha256(p.read_bytes()).hexdigest()
