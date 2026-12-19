@@ -14,8 +14,10 @@ from typing import cast
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import runner  # noqa: E402
+from tests import release_checklist_helper as rch  # noqa: E402  (Phase 0 item 3: launch checklist)
 
 G8 = REPO / "gates" / "g8_scope.py"
 HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
@@ -50,6 +52,7 @@ def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch, principal: str = "bat
         f'{principal} namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
     mp.setenv("CUSTODES_SIGNING_KEY", str(key))
     if principal == "release@author":   # a release run also needs the key's fingerprint pinned outside root
+        rch.provide(tmp, mp)            # and a valid launch checklist (Phase 0 item 3)
         pins = tmp / "pins"
         pins.mkdir(mode=0o700, exist_ok=True)
         fpr = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,

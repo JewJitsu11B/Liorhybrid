@@ -1,13 +1,19 @@
 # Build the `custodiet-scientiam` pip package (Rust CLI `custodiet` + custodes_cert) for Linux, macOS and Windows, smoke-test
-# every wheel, and publish to PyPI.
+# every wheel, and publish to PyPI only what a signed RELEASE decision covers.
 #
-# Releasing is automatic: bump `version` in pyproject.toml (static since v0.1.8.1, because a four-part version
-# such as 0.1.8.1 is not valid in Cargo; without one there, `version` in rust/Cargo.toml) and push to main. When main carries a version that has
-# no tag yet, this workflow builds and tests it, waits for the approval on the `pypi` environment, publishes, and
-# only then creates the tag v<version> and the GitHub release (with the CLI binaries, from custodes-release.yml).
-# A push to main that does not change the version builds nothing here. Pushing a tag v* by hand still works as
-# before. The tag is created by this workflow's own token, which does not start other workflows, so nothing runs
-# twice.
+# Publishing is gated on the signed release decision (Phase 0 item 0.5, audit finding F1; owner, 19 December 2026:
+# "a valid signature on a failed battery is still a valid signature"). Build once, publish the same files:
+#   1. A push to main whose version has no tag yet builds and smoke-tests the wheels and the sdist (artifacts
+#      wheel-* and sdist of this run). Nothing is published from a build.
+#   2. The release battery runs on that commit with those files: `python -m custodes_cert.runner --ci --release
+#      --checklist <METT-TC checklist> --dists <folder of the downloaded wheels and sdist>`. Its receipt, signed by
+#      the release key, binds the commit, the policy inputs, the decision and the sha256 of every file.
+#   3. tools/release_attach.py creates the GitHub release v<version> at that commit with the receipt, the report
+#      (both with their .sig) and the dists as assets, after checking them with the same verifier.
+#   4. The published release starts this workflow. `release-decision` downloads the assets and runs
+#      `python -m custodes_cert.releasegate verify` against keys/allowed_signers at the tag's commit: signatures
+#      (release key), commit, policy inputs, decision RELEASE, and every file's sha256. No receipt, or any failed
+#      check: no publish. `publish` downloads the same assets, verifies them again, and uploads only those files.
 #
 # This file is live in the standalone mirror (JewJitsu11B/custodiet-scientiam), where custodes/ is the repo root.
 # In Liorhybrid it sits under custodes/.github and GitHub does not run it.
@@ -16,17 +22,18 @@
 # add a "pending publisher" for project `custodiet-scientiam`, owner JewJitsu11B, repo custodiet-scientiam, workflow
 # pypi.yml, environment pypi. Until then the publish job fails closed and nothing is uploaded.
 #
-# Manual runs (workflow_dispatch) build and test only; they never publish.
+# Manual runs (workflow_dispatch) and pull requests build and test only; they never publish.
 
 name: pypi
 
 on:
   push:
     branches: ["main"]
-    tags: ["v*"]
   pull_request:
     paths: ["pyproject.toml", "rust/**", "python/custodes_cert/**", "LICENSE.md", ".github/workflows/pypi.yml"]
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -41,40 +48,37 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.v.outputs.release }}
-      new_tag: ${{ steps.v.outputs.new_tag }}
+      build: ${{ steps.v.outputs.build }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: decide whether this run releases
+      - name: decide whether this run builds or releases
         id: v
         shell: bash
         run: |
           v=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' pyproject.toml | head -1); [ -n "$v" ] || v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
           [ -n "$v" ] || { echo "no version in pyproject.toml or rust/Cargo.toml"; exit 1; }
-          release=false; new_tag=false
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then
-            release=true                                       # a tag pushed by hand, checked below
-          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-            if git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
-              echo "v$v is already tagged: nothing to release"
-            else
-              release=true; new_tag=true
-            fi
+          release=false; build=true
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            release=true; build=false                          # publish the release's own assets, never a rebuild
+          elif [ "$GITHUB_EVENT_NAME" = push ] && git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
+            echo "v$v is already tagged: nothing to build"; build=false
           fi
-          echo "version=$v release=$release new_tag=$new_tag"
-          { echo "version=$v"; echo "release=$release"; echo "new_tag=$new_tag"; } >> "$GITHUB_OUTPUT"
+          echo "version=$v release=$release build=$build"
+          { echo "version=$v"; echo "release=$release"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
       - name: rust/LICENSE.md must be byte-identical to LICENSE.md
         run: cmp LICENSE.md rust/LICENSE.md
-      - name: tag must match the Cargo version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: the release tag must match the package version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           v=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' pyproject.toml | head -1); [ -n "$v" ] || v=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
-          t="${GITHUB_REF_NAME#v}"
-          echo "cargo=$v tag=$t"
-          [ "$v" = "$t" ] || { echo "tag $GITHUB_REF_NAME does not match the package version $v"; exit 1; }
+          echo "package=$v tag=$TAG"
+          [ "v$v" = "$TAG" ] || { echo "tag $TAG does not match the package version $v"; exit 1; }
 
   wheels:
     needs: preflight
-    if: needs.preflight.outputs.release == 'true' || github.event_name != 'push'
+    if: needs.preflight.outputs.build == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -117,7 +121,7 @@ jobs:
 
   sdist:
     needs: preflight
-    if: needs.preflight.outputs.release == 'true' || github.event_name != 'push'
+    if: needs.preflight.outputs.build == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -132,39 +136,68 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
+  # Required before publish: the signed release decision for the tag's commit, covering the exact files.
+  release-decision:
+    needs: preflight
+    if: needs.preflight.outputs.release == 'true' && github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+      - name: download the signed decision and the dists from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rel/dists"
+          gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p receipt.json -p receipt.json.sig -p report.json -p report.json.sig
+          gh release download "$TAG" -D "$RUNNER_TEMP/rel/dists" -p 'custodiet_scientiam-*'
+          ls -la "$RUNNER_TEMP/rel" "$RUNNER_TEMP/rel/dists"
+      - name: verify the signed RELEASE decision (signatures, commit, policy, decision, artifacts)
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+          PYTHONPATH=python python3 -m custodes_cert.releasegate verify --root . --commit "$commit" \
+            --receipt "$RUNNER_TEMP/rel/receipt.json" --report "$RUNNER_TEMP/rel/report.json" \
+            --dists "$RUNNER_TEMP/rel/dists"
+
   publish:
-    if: needs.preflight.outputs.release == 'true'
-    needs: [preflight, wheels, sdist]
+    if: needs.preflight.outputs.release == 'true' && github.event_name == 'release'
+    needs: [preflight, release-decision]
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
+      contents: read
       id-token: write   # trusted publishing; no stored token
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          path: dist
-          merge-multiple: true
-      - run: ls -la dist
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-
-  # After a successful publish of a version bumped on main: tag the exact commit that was built, then build the
-  # CLI binaries into the GitHub release. Publishing first means a refused approval leaves no tag behind.
-  tag:
-    if: needs.preflight.outputs.new_tag == 'true'
-    needs: [preflight, publish]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: create tag v${{ needs.preflight.outputs.version }} at ${{ github.sha }}
+          ref: refs/tags/${{ github.event.release.tag_name }}
+      - name: download the release's dists and its signed decision (the files verified, never a rebuild)
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ needs.preflight.outputs.version }}
-        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rel/dists"
+          gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p receipt.json -p receipt.json.sig -p report.json -p report.json.sig
+          gh release download "$TAG" -D "$RUNNER_TEMP/rel/dists" -p 'custodiet_scientiam-*'
+      - name: verify again, on the exact files about to be uploaded
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          commit=$(git rev-parse "refs/tags/$TAG^{commit}")
+          PYTHONPATH=python python3 -m custodes_cert.releasegate verify --root . --commit "$commit" \
+            --receipt "$RUNNER_TEMP/rel/receipt.json" --report "$RUNNER_TEMP/rel/report.json" \
+            --dists "$RUNNER_TEMP/rel/dists"
+          mkdir -p dist && cp "$RUNNER_TEMP"/rel/dists/* dist/ && ls -la dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
+  # After the publish: build the CLI binaries into the same GitHub release.
   binaries:
-    if: needs.preflight.outputs.new_tag == 'true'
-    needs: [preflight, tag]
+    if: needs.preflight.outputs.release == 'true' && github.event_name == 'release'
+    needs: [preflight, publish]
     permissions:
       contents: write
     uses: ./.github/workflows/custodes-release.yml

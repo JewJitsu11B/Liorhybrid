@@ -427,11 +427,36 @@ class NonRelease(ast.NodeTransformer):
 IDENTITY_FILTER = "not lrun.lg.pathb_alive(bkeys[m])"
 
 
+class F4Strip(ast.NodeTransformer):
+    """Phase 0 item 0.1 (F4) changed the whole-unit reuse branch on purpose: path B liveness is evaluated before
+    the whole-unit return, so a revoked path B key is checked again (tests/test_declledger_release.py,
+    test_revoked_pathb_key_is_checked_again_under_whole_unit_reuse). Strip exactly that addition, so everything
+    else of the non-release path is still compared with ae804d5."""
+
+    def visit_Assign(self, node: ast.Assign) -> ast.AST | None:
+        if [ast.unparse(t) for t in node.targets] in (["bk"], ["stale"]):
+            return None
+        return self.generic_visit(node)
+
+    def visit_If(self, node: ast.If) -> ast.AST | None:
+        if ast.unparse(node.test) == "stale":
+            return None
+        return self.generic_visit(node)
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> ast.AST | None:
+        src = ast.unparse(node)
+        if src == "lrun.pathb_run += len(stale)":
+            return None
+        if src == "lrun.pathb_reused += len(mods) - len(stale)":
+            return ast.parse("lrun.pathb_reused += len(mods)").body[0]
+        return self.generic_visit(node)
+
+
 def normalized(src: str, name: str) -> str:
     tree = ast.parse(src)
     g3new._strip_docstrings(tree)
     fn = next(n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name == name)
-    fn = cast(ast.FunctionDef, NonRelease().visit(fn))
+    fn = cast(ast.FunctionDef, F4Strip().visit(NonRelease().visit(fn)))
     for node in ast.walk(fn):
         if isinstance(node, ast.comprehension) and isinstance(node.iter, ast.Name) and node.iter.id == "todo":
             node.ifs = [c for c in node.ifs if ast.unparse(c) != IDENTITY_FILTER]

@@ -55,8 +55,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import (heartbeats, incidents, passledger, preflight, receipt, release_pin, reuseforecast, sign, timings,
-               toolcert, treehash, workspace)
+from . import (heartbeats, incidents, launchcheck, passledger, preflight, receipt, release_pin, releasegate,
+               reuseforecast, sign, timings, toolcert, treehash, workspace)
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -187,6 +187,8 @@ class RunConfig:
     target: str = "targets/custodes.toml"
     release: bool = False   # command line only (--release), never read from or saved to custodiet.toml
     incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
+    checklist: Path | None = None   # command line only (--checklist): the METT-TC checklist a release needs
+    dists: Path | None = None       # command line only (--dists): the built wheels and sdist a release receipt binds
 
 
 class Event(TypedDict, total=False):
@@ -1404,6 +1406,11 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
         pin = release_pin.problem(root)
         if pin is not None:
             raise ConfigError(f"{pin[0]}: {pin[1]}")
+        # Phase 0 item 3: enforced here, at the point of effect, so a release launched by any script is refused
+        # without a valid METT-TC checklist for this commit (launchcheck.py); non-release runs never read one
+        why = launchcheck.release_problems(root, cfg.checklist)
+        if why:
+            raise PreflightRefused(f"{launchcheck.R_CHECKLIST}: " + "; ".join(why))
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
@@ -1697,6 +1704,9 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
             signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root),
             target=_target_rel(ctx.root, ctx.cfg.target))
         if ctx.cfg.release:
+            # Phase 0 item 0.5: a release receipt binds the commit, the policy inputs and the built artifacts,
+            # which the publish workflow checks (releasegate.py) before anything is uploaded
+            rec.update(releasegate.receipt_fields(ctx.root, _target_rel(ctx.root, ctx.cfg.target), ctx.cfg.dists))
             _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
         else:
             receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
@@ -1912,6 +1922,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--release", action="store_true",
                     help="a release run: every gate G0 to G8 must be selected; implies --no-waivers")
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
+    ap.add_argument("--checklist", help="the METT-TC launch checklist a release run needs (or "
+                                        f"${launchcheck.CHECKLIST_ENV})")
+    ap.add_argument("--dists", help="a release run: the folder of built wheels and sdist the receipt binds by "
+                                    "sha256 (the publish workflow uploads only these files)")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
     ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
     ap.add_argument("--accept-receipt", metavar="DIR",
@@ -1950,6 +1964,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.release = True
         if a.report_dir:
             cfg.report_dir = Path(a.report_dir).resolve()
+        if a.checklist:
+            cfg.checklist = Path(a.checklist).resolve()
+        if a.dists:
+            cfg.dists = Path(a.dists).resolve()
         rep = run(reg, cfg, root, on_event=_print_event)
     except RunnerError as e:
         held = str(e).startswith(preflight.R_HOLD)   # a disk hold: its HOLD line comes first, unprefixed

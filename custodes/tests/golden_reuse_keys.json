@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert0": "3a87bee5bba8d4f7e50cc2d2e5c2c465ff2f0636c29a2fa3a95c53d63d66f9d2",
-  "g3.pathb.fallback.Top": "2a0e4f5bc3b48fc018757bf86e356f6fddffda11a1fa85f08287369359652972",
-  "g3.pathb.library.Lib": "a8d93071556f03ac31e51dc60e42b5ab4c70953d29cd4933e555d982956b141a",
-  "g3.pathb.library.Lib.A": "ce9c53635b5670787cb7b8643c8fef4511a6b7c656f2586ffbbf3bef4224986c",
-  "g3.unit.cert": "80a35d33779bf0802322e13ec3a17670080ab895f889be2cb1498356e26b38cc",
-  "g3.unit.fallback": "4a364c4ee5ded11884e2d37f178bc3456fe194fab3f9589557d541cc2365ef6e",
-  "g3.unit.library": "c85598838075cb535bd7599718afc20573913e7440c5679e1230059786889632",
+  "g3.pathb.cert.G3Cert0": "c19e1e1db48396d794a273e3518a90451347a1960ad18e02d5d27a34bbeb13c4",
+  "g3.pathb.fallback.Top": "8b82f2addc6637d9a8f91482374fd2cb46c54b7f3d4468bc8dc1945fc5346469",
+  "g3.pathb.library.Lib": "2022c50b232c6e44767a809d40204694cec539906fbd519e0034541b409d850f",
+  "g3.pathb.library.Lib.A": "fe9fe0177e8b95737cc474cd74eab8df4243df8d76f7ee8e994a70f248a527f3",
+  "g3.unit.cert": "2527e6c62eda5cce112df22262f2de68c3f63686a1ff0dd538d91ef13050700c",
+  "g3.unit.fallback": "df4a33c2cfbe45ccbaefe20bda27619e39456a3901f936efd764efcb5cd5fc94",
+  "g3.unit.library": "a24e133a8c04ff658e839187f167ed18512a3daa03142c1ce3c7a3c696444d8d",
   "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
   "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
  },
@@ -31,6 +31,22 @@
    ],
    "date": "2026-12-19T09:28:39+00:00",
    "reason": "R4 and R5 (owner, 19 December 2026): the self-test key now identifies installed Python packages by content (RECORD-verified) and includes the sorted gate fault item ids and the key scheme custodes.selftest-key/3; the first run after this change runs the full self-test once"
+  },
+  {
+   "kind": "key_break",
+   "previous": "594740d1e8c4a4841409b719e67aa96ab85e87eb3e182cb595102a5fe99a339b",
+   "keys_sha": "85a29ed8689e29599bd17742da2f02715dba09c8e8a574c8e585cfef033d1c2e",
+   "changed": [
+    "g3.pathb.cert.G3Cert0",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-19T16:00:32+00:00",
+   "reason": "Phase 0 item 0.1 (audit F4): the whole-unit reuse branch of replay() now evaluates path B liveness before its return, so a revoked or absent path B key sends its module to path B again. replay() is keyed checking code, so every G3 unit and path B key changes; old records are recomputed once. No keycompat WRAPPER_RULES entry admits them yet; one could, since the change only adds path B checks and leaves every other verdict as before."
   }
  ]
 }

@@ -21,6 +21,9 @@ A receipt states what a run checked and what it found, signed by the battery key
 - `report_sha256` binds the receipt to the exact report.json bytes of the run.
 - `target` (optional, v0.1.8.2) is the target file the run's gates checked ({target} of steps.toml), relative to
   the checkout; receipts written before it lack the key, and nothing that needs it reuses them.
+- `commit`, `commit_tree`, `commit_clean`, `policy_inputs`, `release_artifacts` (optional, release receipts from
+  Phase 0 on): the commit run, the git tree of the checkout folder at it, whether its tracked files were unmodified, the release policy's inputs by content hash,
+  and the sha256 of every wheel and sdist the run was given (--dists); releasegate.py checks them before publish.
 - No floating-point values: signed documents carry integers and strings only.
 
 The receipt is written as canonical JSON (schema.canonical, no trailing newline) to <report dir>/receipt.json,
@@ -41,7 +44,9 @@ RECEIPT_SCHEMA = "custodes.receipt/1"
 KEYS = ("schema", "run_id", "started", "finished", "release", "exit_code", "tree_hash", "tree_hash_start",
         "tree_exclude", "toolchain", "binaries", "override_log_head", "report_sha256", "steps", "policy", "signer")
 # optional keys (v0.1.8.1 wave 3): absent from receipts written before them, so a receipt without them still holds
-OPTIONAL_KEYS = ("max_heartbeats", "declledger_head", "target")
+OPTIONAL_KEYS = ("max_heartbeats", "declledger_head", "target",
+                 # Phase 0 item 0.5 (release receipts only): what the publish gate checks (releasegate.py)
+                 "commit", "commit_tree", "commit_clean", "policy_inputs", "release_artifacts")
 LATEST_REL = Path(".custodiet") / "receipt.json"
 ALWAYS_EXCLUDED = (".custodiet",)
 JsonObj = dict[str, Any]
