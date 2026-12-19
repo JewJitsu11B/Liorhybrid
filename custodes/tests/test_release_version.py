@@ -23,7 +23,7 @@ def test_version_is_this_release() -> None:
     """v0.1.8.2 item 10: the release this branch builds. Bumped with every release, so a release commit that forgets
     the bump (and would publish nothing, since the old version is already tagged) fails here."""
     v = _sed(r's/^version = "\([^"]*\)".*/\1/p', ROOT / "pyproject.toml")
-    assert v == "0.1.8.2", v
+    assert v == "0.1.8.3", v
 
 
 def test_workflow_reads_pyproject_first() -> None:
