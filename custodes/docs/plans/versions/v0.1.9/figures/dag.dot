@@ -1,0 +1,64 @@
+digraph v019 {
+rankdir=TB; nodesep=0.08; ranksep=0.32; newrank=true;
+node [shape=box, fontname="Helvetica", fontsize=11, margin="0.04,0.03", width=0.3, height=0.3];
+edge [color="#666666", arrowsize=0.6];
+"P" [label="v0.1.8.2 tag
++ v0.1.8.3 key batch\n[held]", style="filled,bold", fillcolor="#ffffff", peripheries=2, penwidth=2.2];
+"0" [label="0 close audit gaps\n[built, not on main]", style="filled,dashed", fillcolor="#efefef", penwidth=2.2];
+"1" [label="1 S-B1
+local-to-global\n[open]", style="solid"];
+"2" [label="2 S-B2 semantic
+holonomy\n[open]", style="solid"];
+"3" [label="3 S-B3 signaling\n[open]", style="solid"];
+"4" [label="4 S-B4/5 exposure,
+persuasion\n[open]", style="solid"];
+"4b" [label="4b held-out
+machinery\n[open]", style="solid"];
+"4c" [label="4c ESS,
+potential games\n[open]", style="solid"];
+"5" [label="5 imaging reqs,
+venv, generator\n[open]", style="solid", penwidth=2.2];
+"6" [label="6 Lean
+stacked bound\n[open]", style="solid"];
+"7" [label="7 decoders, pixel checkers\n[open]", style="solid", penwidth=2.2];
+"8" [label="8 Lean kernel side\n[open]", style="solid"];
+"9" [label="9 design rules, verdict\n[open]", style="solid", penwidth=2.2];
+"10" [label="10 budget LP\n[open]", style="solid"];
+"11" [label="11 decision layer, holonomy\n[open]", style="solid", penwidth=2.2];
+"12" [label="12 imaging corpus\n[open]", style="solid", penwidth=2.2];
+"13" [label="13 wiring\n[open]", style="solid", penwidth=2.2];
+"14" [label="14 release v0.1.9\n[open]", style="solid", penwidth=2.2];
+"P" -> "0" [penwidth=2.2, color="#191919"];
+"0" -> "1";
+"0" -> "2";
+"0" -> "3";
+"0" -> "4";
+"0" -> "4b";
+"0" -> "4c";
+"0" -> "5" [penwidth=2.2, color="#191919"];
+"0" -> "6";
+"5" -> "7" [penwidth=2.2, color="#191919"];
+"5" -> "8";
+"6" -> "8";
+"6" -> "9";
+"7" -> "9" [penwidth=2.2, color="#191919"];
+"6" -> "10";
+"7" -> "11";
+"8" -> "11";
+"9" -> "11" [penwidth=2.2, color="#191919"];
+"2" -> "11";
+"7" -> "12";
+"8" -> "12";
+"9" -> "12" [penwidth=2.2, color="#191919"];
+"10" -> "12";
+"1" -> "13";
+"2" -> "13";
+"3" -> "13";
+"4" -> "13";
+"11" -> "13" [penwidth=2.2, color="#191919"];
+"12" -> "13" [penwidth=2.2, color="#191919"];
+"4b" -> "13";
+"4c" -> "13";
+"13" -> "14" [penwidth=2.2, color="#191919"];
+"P" -> "14";
+}
