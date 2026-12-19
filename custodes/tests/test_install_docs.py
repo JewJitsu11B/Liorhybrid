@@ -172,7 +172,10 @@ def test_wheel_carries_the_package_data_and_leaves_steps_toml_alone(tmp_path: Pa
               "custodes_cert/data/lean_manifest.json", "custodes_cert/workspace.py", "custodes_cert/leansetup.py",
               "custodes_cert/selftest_certs/det.json", "custodes_cert/selftest_certs/unitary.json"):
         assert n in names, n
-    assert "Version: 0.1.8.2" in metadata
+    # the version comes from pyproject.toml, so a release bump never needs a test edit (0.1.8.3 bump, 19 December 2026)
+    pin = re.search(r'^version = "([^"]+)"', (REPO / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    assert pin is not None
+    assert f"Version: {pin.group(1)}" in metadata
     assert relative_links(metadata) == []
     assert "## Install and first run" in metadata
     assert shipped_steps == (REPO / "python/custodes_cert/data/workspace/steps.toml").read_bytes()

@@ -1,0 +1,7 @@
+# A30 as amended 19 December 2026: a release without --cold is warm by default and need not be cold.
+[case]
+check = "flags"
+release = true
+cold_flag = false
+cold = false
+steps = [{ id = "g3", argv = ["g3_replay.py", "--release"] }]

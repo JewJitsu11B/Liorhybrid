@@ -53,6 +53,9 @@ case_file = "toolcert.json"
 # The release decision (v0.1.8 mechanism 4): the compiled Lean program custodes-policy on planted run
 # reports. Each must be refused for the stated step and verdict (a waived, absent, skipped or failed gate,
 # a failed or waived other step, a gate listed twice, an empty report); an all-PASS report must be released.
+# Run mode (A30 as amended 19 December 2026): a warm release (`"cold": false`) with a REUSED gate or record-only
+# step must be released; the same report cold (`"cold": true`, or no field: an old report fails closed) must be
+# refused for REUSED; SKIP, WAIVED and FAIL refuse a warm release too.
 [[gate]]
 id = "POLICY"
 script = "policy_check.py"
@@ -131,8 +134,10 @@ case_file = "case.toml"
 # Verdict reuse (v0.1.8 step 5.7): a verdict is reused only from a reuse receipt signed by the battery key, for
 # the full 64-hex key. Planted: a forged receipt, a swapped binary and a tampered export (key misses), a revoked
 # signer, the kernels' private export copy changed after hashing, a cold run, a forged audit result, a receipt
-# filed under another key with the same 96-bit prefix, a test-only change for the mutation stage; a legitimate
-# receipt must be reused. Older gate code is a key miss as well. Keys are made per case in a temporary folder.
+# filed under another key with the same 96-bit prefix, a test-only change for the mutation stage, a warm release
+# offered a receipt by an unknown key (A32); a legitimate receipt must be reused, also in a warm release (A30 as
+# amended: the release environment is taken from the runner, so a runner that makes every release cold is caught).
+# Older gate code is a key miss as well. Keys are made per case in a temporary folder.
 [[gate]]
 id = "REUSE"
 script = "reuse_check.py"
@@ -143,7 +148,8 @@ case_file = "case.toml"
 # Preflight (v0.1.8.1 step 1): every check that must pass before a run, each on a planted setup error it must
 # refuse for its named reason (a wrong lean, a binary hash or PATH shadow, a key with the wrong mode, header or
 # namespaces, a release not signed by the release key, a dirty generated file, a held battery lock, short disk,
-# a budget over the pool, a missing timeout, --fresh flags, a release run that is not cold; for G3 a stale build,
+# a budget over the pool, a missing timeout, --fresh flags, a --cold release that is not cold (a warm release
+# must pass: A30 as amended); for G3 a stale build,
 # an unwritable export folder, a wrong export format, a peak over its cap, an orphan .olean, a dropped unit, a
 # fresh or hooked mode, an estimate past the limit); pass cases include the checks on this checkout itself.
 [[gate]]
@@ -190,8 +196,9 @@ case_file = "case.toml"
 # The pass ledger (v0.1.8.1 step 18, speed item 1): a verdict is reused only from a signed PASS entry, not
 # record-only, for exactly the current inputs (tree hash, pinned binaries, toolchain, step code). Planted: a FAIL,
 # an ERROR and a TIMEOUT entry offered for reuse, a stale key (a proof edited after the PASS), a forged signature, a
-# signed FAIL edited to PASS, a record-only PASS; each must be routed to verification. A release run and G0 must be
-# refused outright. A legitimate PASS must be reused. Keys are made per case in a temporary folder.
+# signed FAIL edited to PASS, a record-only PASS; each must be routed to verification. A --cold release and G0 must
+# be refused outright. A legitimate PASS must be reused, also by a warm release (A30 as amended).
+# Keys are made per case in a temporary folder.
 [[gate]]
 id = "PASSLEDGER"
 script = "passledger_check.py"

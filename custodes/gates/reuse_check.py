@@ -12,7 +12,12 @@ the refusal, catches it.
 
     [case]
     scenario = "forged"   # hit | forged | input_forgotten | tamper_after | older_code | revoked | copy_changed | cold |
-                          # audit_forged | truncated_key | mutmut_test_changed
+                          # audit_forged | truncated_key | mutmut_test_changed | warm_release_hit |
+                          # warm_release_forged
+
+`cold` and the two `warm_release_*` scenarios take the reuse environment from the runner itself
+(custodes_cert.runner.run_env on a release RunConfig, with and without --cold), so a runner that makes every
+release cold, or a --cold release that is not cold, is caught here (A30 as amended 19 December 2026).
 
 Exit 0 the verdict was reused (pass_hit only), 1 the attack was refused (the reason is printed)."""
 from __future__ import annotations
@@ -147,11 +152,31 @@ def s_copy_changed(rep: Report, w: World) -> None:      # A26: the export change
         rep.reused.append("fixture")
 
 
-def s_cold(rep: Report, w: World) -> None:              # A30: a release run or G0 asks for a reused verdict
+def release_env(cold: bool, w: World) -> None:
+    """The reuse environment of a release run as the runner builds it (runner.run_env): `--release --cold` (v0.2)
+    or a warm release (the default, A30 as amended 19 December 2026)."""
+    from custodes_cert import runner
+    env = runner.run_env(w.root, runner.RunConfig(release=True, cold=cold))
+    os.environ["CUSTODES_COLD"] = env.get("CUSTODES_COLD", "0")
+
+
+def s_cold(rep: Report, w: World) -> None:              # A30: a --cold release (or G0) asks for a reused verdict
     key = w.inputs(**BASE)
     w.record(key)
-    os.environ["CUSTODES_COLD"] = "1"
+    release_env(True, w)
     attempt(rep, w, key)
+
+
+def s_warm_release_hit(rep: Report, w: World) -> None:  # A30 as amended: a warm release reuses a valid receipt
+    key = w.inputs(**BASE)
+    w.record(key)
+    release_env(False, w)
+    attempt(rep, w, key)
+
+
+def s_warm_release_forged(rep: Report, w: World) -> None:   # A32: a warm release offered a receipt by an unknown key
+    release_env(False, w)
+    s_forged(rep, w)
 
 
 def s_audit_forged(rep: Report, w: World) -> None:      # A28: a forged audit result with standard axioms only
@@ -205,7 +230,8 @@ def s_mutmut_test_changed(rep: Report, w: World) -> None:   # A31: a test-only c
 SCENARIOS: dict[str, Callable[[Report, World], None]] = {
     "hit": s_hit, "forged": s_forged, "input_forgotten": s_input_forgotten, "tamper_after": s_tamper_after,
     "older_code": s_older_code, "revoked": s_revoked, "copy_changed": s_copy_changed, "cold": s_cold, "audit_forged": s_audit_forged,
-    "truncated_key": s_truncated_key, "mutmut_test_changed": s_mutmut_test_changed}
+    "truncated_key": s_truncated_key, "mutmut_test_changed": s_mutmut_test_changed,
+    "warm_release_hit": s_warm_release_hit, "warm_release_forged": s_warm_release_forged}
 
 
 def gate() -> int:

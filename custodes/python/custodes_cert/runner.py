@@ -1,10 +1,16 @@
 """The custodiet runner: runs the steps of steps.toml and writes one report (docs/plans/RUNNER_API.md).
 
     python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
-                                   [--no-waivers] [--release] [--report-dir DIR] [--list] [--root DIR]
+                                   [--no-waivers] [--release [--cold]] [--report-dir DIR] [--list] [--root DIR]
 
 A release run (--release) refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
-and strict typing; it exits 0 only if all nine gates and every other selected step pass. The release decision
+and strict typing. A release run is warm by default (A30 as amended; owner's ruling of 18 December 2026,
+confirmed 19 December 2026: "Reuse signed receipts. I'll do cold on v0.2."): it does not set CUSTODES_COLD, so a
+gate may reuse a verdict through the verified paths only (a signed reuse receipt for the full key, a verified
+ledger entry, a key-compat acceptance); a REUSED step satisfies its gate for the release decision and is still
+reported as REUSED, never PASS (A27). `--release --cold` is the explicit cold release (v0.2): it sets
+CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1 and the policy refuses any REUSED step. The runner never adds
+--cold by itself. It exits 0 only if all nine gates and every other selected step pass. The release decision
 itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
 proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
 RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
@@ -27,7 +33,8 @@ Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 s
 (never 0: a waiver is not a pass).
 
 A step of kind "record" (A2) runs and its verdict is reported and signed, but never decides: for the exit code
-and the release it counts only through whether it ran (absent, SKIP or REUSED refuse a release).
+and the release it counts only through whether it ran (absent or SKIP refuse a release; REUSED refuses a cold
+one and counts as run in a warm one).
 
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) or a workspace (`custodiet workspace init`, custodes_cert.workspace) to do
@@ -186,6 +193,8 @@ class RunConfig:
     no_waivers: bool = False
     target: str = "targets/custodes.toml"
     release: bool = False   # command line only (--release), never read from or saved to custodiet.toml
+    cold: bool = False      # command line only (--release --cold): the explicit cold release (v0.2); never set by
+    #                         the runner itself, never read from custodiet.toml (A30 as amended)
     incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
     checklist: Path | None = None   # command line only (--checklist): the METT-TC checklist a release needs
     dists: Path | None = None       # command line only (--dists): the built wheels and sdist a release receipt binds
@@ -569,12 +578,18 @@ def with_user_tool_dirs(path: str, home: Path) -> str:
     return os.pathsep.join(parts)
 
 
+COLD_ENV = "CUSTODES_COLD"                      # "1": no gate reuses a verdict (reuse.py, passledger.py, common.py)
+G3_RELEASE_COLD_ENV = "CUSTODES_G3_RELEASE_COLD"   # "1": no ledger entry counts in G3 (g3_replay.RELEASE_COLD_ENV)
+
+
 def _env(root: Path, cold: bool = False) -> dict[str, str]:
-    """The environment of every step and build. `cold` (release runs) sets CUSTODES_COLD=1: no gate reuses a
-    verdict from a receipt (speed section: release runs are always cold)."""
+    """The environment of every step and build. `cold` (a release run with --cold, v0.2) sets CUSTODES_COLD=1 and
+    CUSTODES_G3_RELEASE_COLD=1: no gate reuses a verdict. Otherwise neither is set here (a value inherited from the
+    caller's environment is kept), so a warm release reuses through the verified paths only (A30 as amended)."""
     env = dict(os.environ)
     if cold:
-        env["CUSTODES_COLD"] = "1"
+        env[COLD_ENV] = "1"
+        env[G3_RELEASE_COLD_ENV] = "1"
     env["PATH"] = with_user_tool_dirs(env.get("PATH", ""), Path.home())
     for v in THREAD_VARS:
         env[v] = "1"
@@ -582,6 +597,12 @@ def _env(root: Path, cold: bool = False) -> dict[str, str]:
     env["CUSTODES_ROOT"] = str(root)
     env["PYTHONUNBUFFERED"] = "1"
     return env
+
+
+def run_env(root: Path, cfg: RunConfig) -> dict[str, str]:
+    """The environment of a run's steps, builds and preflight: cold only for `--release --cold` (cfg.cold). A release
+    run is warm by default; the runner never makes it cold by itself (A30 as amended, 19 December 2026)."""
+    return _env(root, cfg.cold)
 
 
 def _subst(argv: Sequence[str], values: Mapping[str, str], where: str) -> list[str]:
@@ -731,7 +752,7 @@ class _Ctx:
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
         token = uuid.uuid4().hex
-        env = _env(self.root, self.cfg.release)
+        env = run_env(self.root, self.cfg)
         env[STEP_TOKEN_VAR] = token
         try:
             p = subprocess.Popen(argv, cwd=self.root, env=env, stdout=subprocess.PIPE,
@@ -966,9 +987,11 @@ def _ledger_inputs(ctx: _Ctx, step: Step, tree: str) -> list[passledger.Input]:
 
 def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None:
     """Every step verdict of the run into the pass ledger (passledger.record), TIMEOUT and record-only included
-    (neither is ever reused). Never in a release run, never for G0 or the preflight, never inside G0 (cold), never
-    when G0 ran and did not pass, and only for a signed run whose tree did not change while it ran. Never raises,
-    never changes the result. Returns a note for the report, or None when the run does not record."""
+    (neither is ever reused). Never in a release run (recording is not reuse: a release run signs with the release
+    key, which keys/allowed_signers does not allow the pass ledger namespace, so its entries would never verify and
+    would displace verifiable ones), never in a cold run, never for G0 or the preflight, never inside G0 (cold),
+    never when G0 ran and did not pass, and only for a signed run whose tree did not change while it ran. Never
+    raises, never changes the result. Returns a note for the report, or None when the run does not record."""
     if ctx.cfg.release or ctx.signing_key is None or passledger.cold():
         return None
     g0 = next((o for o in outcomes if o.step == G0_STEP), None)
@@ -1280,7 +1303,7 @@ def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
         ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
         t0 = time.monotonic()
         try:
-            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root, ctx.cfg.release), capture_output=True, text=True,
+            r = subprocess.run(argv, cwd=cwd, env=run_env(ctx.root, ctx.cfg), capture_output=True, text=True,
                                errors="replace",
                                timeout=BUILD_TIMEOUT_S, check=False)
         except FileNotFoundError:
@@ -1321,10 +1344,10 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
         settings = preflight.g3_settings(root, tgt, plans[[s.id for s in steps].index("g3")].argv, cfg.release,
                                          g3.timeout_s or cfg.timeout_s,
                                          preflight.run_variant(cfg.release, max(1, min(cfg.jobs, MAX_JOBS))))
-    env = _env(root, cfg.release)
+    env = run_env(root, cfg)
     res = preflight.Result()
     res.checks = preflight.general_checks(preflight.RunPlan(
-        root=root, steps=plans, release=cfg.release, signs=sign.enabled(root),
+        root=root, steps=plans, release=cfg.release, cold=cfg.cold, signs=sign.enabled(root),
         kinds=preflight.signing_kinds(g3 is not None, cfg.release, env), run_timeout_s=cfg.timeout_s,
         report_dir=report_dir, budget_gb=settings.budget_g if settings is not None else None, lock_held=True,
         env=env))
@@ -1373,6 +1396,8 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
     _check_ids(selected, reg, "step selection")
     if not selected:
         raise ConfigError("step selection is empty")
+    if cfg.cold and not cfg.release:
+        raise ConfigError("--cold is a release option: it needs --release (a cold release, v0.2)")
     if cfg.release:
         absent = [g for g in RELEASE_GATES if g not in selected]
         if absent:
@@ -1575,7 +1600,9 @@ def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, objec
         return out
     if lines[1] == "RELEASE" and r.returncode == 0:
         out["decision"] = "RELEASE"
-        out["detail"] = "all nine gates G0 to G8 and every other step PASS"
+        out["detail"] = ("all nine gates G0 to G8 and every other step PASS" if code == 0 else
+                         "all nine gates G0 to G8 and every other step PASS or REUSED (warm release; REUSED is not "
+                         "PASS)")
     elif lines[1].startswith("REFUSE ") and r.returncode == 1:
         _, step, why = (lines[1].split(" ", 2) + ["", ""])[:3]
         out["detail"] = f"step {step} is {why}"
@@ -1800,6 +1827,8 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
     doc: dict[str, object] = {
         "schema": REPORT_SCHEMA, "run_id": ctx.run_id, "started": started, "finished": finished,
         "root": str(ctx.root), "exit_code": code, "bottom_line": bottom,
+        # the run mode the release policy reads (Main.lean): cold for --cold or an inherited CUSTODES_COLD=1
+        "cold": run_env(ctx.root, ctx.cfg).get(COLD_ENV) == "1",
         "typing_mode": "strict" if ctx.cfg.strict_types else "default", "strict_types": ctx.cfg.strict_types,
         "no_waivers": ctx.cfg.no_waivers, "release": ctx.cfg.release, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
         "config": {"steps": ctx.cfg.steps, "jobs": ctx.jobs, "timeout_s": ctx.cfg.timeout_s,
@@ -1924,7 +1953,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--no-strict", action="store_true", help="type checkers in default mode (weaker)")
     ap.add_argument("--no-waivers", action="store_true", help="a waived G8 violation fails (release runs)")
     ap.add_argument("--release", action="store_true",
-                    help="a release run: every gate G0 to G8 must be selected; implies --no-waivers")
+                    help="a release run: every gate G0 to G8 must be selected; implies --no-waivers. Warm by "
+                         "default: verdicts from verified signed receipts and ledger entries are reused (REUSED)")
+    ap.add_argument("--cold", action="store_true",
+                    help="with --release only: a cold release (v0.2), CUSTODES_COLD=1, nothing reused; the policy "
+                         "refuses any REUSED step")
     ap.add_argument("--fail-fast", action=argparse.BooleanOptionalAction,
                     help="stop at the first failed deciding step and say which (default: on for --release)")
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
@@ -1968,6 +2001,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.no_waivers = True
         if a.release:
             cfg.release = True
+        if a.cold:
+            cfg.cold = True        # only from the command line: the runner never sets it (v0.2 passes --cold)
         if a.fail_fast is not None:
             cfg.fail_fast = a.fail_fast
         if a.report_dir:

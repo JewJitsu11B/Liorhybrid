@@ -46,6 +46,7 @@ def setup(tmp: Path, mp: pytest.MonkeyPatch, probs: list[str], target: str = "ta
     mp.setattr(receipt, "problems", fake_problems)
     mp.setattr(receipt, "load", fake_load)
     mp.setenv("CUSTODES_RECEIPT_REUSE", "1")
+    mp.delenv("CUSTODES_COLD", raising=False)          # a warm run (a --cold release sets it: see below)
     return root
 
 
@@ -70,6 +71,16 @@ def test_never_from_an_unverified_or_mismatched_receipt(tmp_path: Path, monkeypa
     root = setup(tmp_path, monkeypatch, probs, target)
     monkeypatch.setenv("CUSTODES_RECEIPT_REUSE", env)
     assert rg.receipt_verdicts(root)[0] == {}
+
+
+def test_cold_run_reuses_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A30 as amended 19 December 2026: G0 and a --release --cold run (CUSTODES_COLD=1) take nothing from the
+    battery receipt, even a verified one; a warm release takes the same rule as any run."""
+    rg = load(REPO / "run_gates.py", "run_gates_for_tests")
+    root = setup(tmp_path, monkeypatch, [])
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    got, note = rg.receipt_verdicts(root)
+    assert got == {} and "cold run" in note
 
 
 def test_sabotage_reuse_without_verification_is_caught(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

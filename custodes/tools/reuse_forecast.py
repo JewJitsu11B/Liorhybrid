@@ -4,6 +4,7 @@ gate (owner, 19 December 2026): the run itself reuses what is justified, recompu
 report shows the actual decisions (custodes_cert/reuseforecast.py).
 
     python tools/reuse_forecast.py [--root DIR] [--targets custodes,physcheck,liorhybrid] [--out FILE] [--no-save]
+                                   [--release [--cold]] [--audits]
 
 For every G3 target with a [replay] section it lists each unit (library, certificate, standalone-file batch) and
 each path B module, and for the self-test its mode (sampled when steps.toml passes --sample or a full run is
@@ -11,8 +12,15 @@ recorded under its key or accepted by compat, else full). The ledger is opened a
 it (signed head, chain, allowed signers with revocation, checkpoints); nothing is locked or written in it. The
 forecast is bound to its execution context (commit, tree hash, interpreter, Lean binaries, lock file, locked
 packages by content, ledger head) and is saved to $CUSTODES_REUSE_FORECAST (default
-~/.cache/custodes/forecast/latest.json) unless --no-save; a run that starts on another context reports it STALE. It describes a default (non-release) run: a --release run is
-cold at unit level (CUSTODES_COLD=1, A30) and the compat layer is off in it.
+~/.cache/custodes/forecast/latest.json) unless --no-save; a run that starts on another context reports it STALE.
+
+Without --release it describes a default (non-release) run. With --release it describes a warm release (the
+default, A30 as amended 19 December 2026) with the run's own predicates: a G3 unit or path B record counts only
+under g3_replay.release_covered (verified head, chain, checkpoints, alive key), a key-compat acceptance counts as in
+any run, and the self-test takes the same rule as any run. With --release --cold it describes the cold release
+(v0.2): CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1, nothing is reused. --audits adds the G2 audit of every
+target with a [lean] section: its key computed by gates/common.audit_inputs exactly as run_audit does, and whether
+a receipt under it verifies (read only; an invalid signature is reported, never a miss).
 
 Standalone-file batches: G3 groups files into batches by the names they define, which needs each file compiled
 (ModuleNames.lean); the forecast compiles nothing, so it classifies each file's path B module and reports the
@@ -23,6 +31,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
+import os
 import sys
 from pathlib import Path
 from typing import cast
@@ -92,9 +101,60 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
     return rows
 
 
-MODE = ("default (non-release) run. A --release run is cold at unit level: it sets CUSTODES_COLD=1 (A30), which "
-        "refuses unit reuse receipts and the pass ledger, and the compat layer is off in a release; this forecast "
-        "does not describe a release run")
+MODE = "default (non-release) run"
+MODE_RELEASE = ("warm release (the default, A30 as amended 19 December 2026): G3 records count under "
+                "g3_replay.release_covered, key-compat acceptances count, unit reuse receipts are not consulted "
+                "inside G3 (replay keeps a release cold at unit level: a keyed line), the self-test takes the same "
+                "rule as any run")
+MODE_COLD = "cold release (--release --cold, v0.2): CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1; nothing reused"
+
+
+def release_rows(rows: list[Row], lg: declledger.Ledger, cold: bool) -> list[Row]:
+    """The G3 rows as a release run decides them: in a cold release nothing is reused; in a warm one a record the
+    default run would reuse counts only under release_covered, the predicate replay applies (item 8e)."""
+    out: list[Row] = []
+    for r in rows:
+        r = dict(r)
+        if cold:
+            r["status"], r["reason"] = keycompat.RECOMPUTE, "cold release (--cold): nothing is reused"
+        elif r["status"] == keycompat.REUSED and r.get("key") and not g3.release_covered(lg, str(r["key"])):
+            r["status"], r["reason"] = keycompat.RECOMPUTE, f"release: not covered (release_covered): {r['reason']}"
+        out.append(r)
+    return out
+
+
+def audit_rows(root: Path) -> list[Row]:
+    """The G2 audit of every target with a [lean] section, as gates/common.run_audit keys and looks it up."""
+    from gates import common
+    rows: list[Row] = []
+    for tf in sorted((root / "targets").glob("*.toml")):
+        t = load_target(str(tf))
+        lean = t.lean()
+        mode = str(lean.get("mode", "project"))
+        if mode == "project":
+            proj = t.root / str(lean["project"])
+            libs = [str(lib["name"]) for lib in cast(list[Table], lean.get("libs", []))]
+            inputs = common.audit_inputs(sorted(lib_modules(t).values()), [proj / "lake-manifest.json",
+                                         proj / "lakefile.toml", proj / "lean-toolchain"], proj)
+            inputs += [["mode", "project"], ["libs", ",".join(libs)]]
+        else:
+            host = CUSTODES / "lean"
+            inputs = common.audit_inputs([t.root / f for f in cast(list[str], lean["files"])],
+                                         [host / "lake-manifest.json", host / "lean-toolchain"], host)
+            inputs += [["mode", "file"]]
+        key = common.audit_key(inputs)
+        if not common.reuse_possible():
+            status, why = keycompat.RECOMPUTE, "cold run or signing not enabled: audits run cold"
+        else:
+            try:
+                hit = common.audit_receipt_lookup(key)
+                status, why = ((keycompat.REUSED, "signed audit receipt verifies for the full key") if hit is not None
+                               else (keycompat.RECOMPUTE, "no audit receipt under the full key"))
+            except common.GateError as e:
+                status, why = "invalid", str(e)
+        rows.append({"target": t.name, "kind": "audit (G2)", "item": f"audit {t.name} ({mode})", "key": key,
+                     "status": status, "reason": why})
+    return rows
 
 
 def step_command(root: Path, step: str) -> list[str]:
@@ -136,7 +196,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=None, help="also write the forecast JSON here")
     ap.add_argument("--no-save", action="store_true", help="do not save it as the latest forecast")
     ap.add_argument("--no-selftest", action="store_true")
+    ap.add_argument("--release", action="store_true", help="forecast a release run (warm unless --cold)")
+    ap.add_argument("--cold", action="store_true", help="with --release: forecast the cold release (v0.2)")
+    ap.add_argument("--audits", action="store_true", help="also the G2 audits (hashes every dependency .olean)")
     a = ap.parse_args(argv)
+    if a.cold and not a.release:
+        ap.error("--cold needs --release")
+    if a.release and a.cold:                       # what the runner's environment sets for --release --cold
+        os.environ["CUSTODES_COLD"] = "1"
+        os.environ[g3.RELEASE_COLD_ENV] = "1"
+    mode = (MODE_COLD if a.cold else MODE_RELEASE) if a.release else MODE
     root: Path = a.root.resolve()
     st = declledger.store_dir(root)
     lg = declledger.open_ledger(st, root, declledger.checkpoints(st, root))      # read-only: no lock, no write
@@ -149,18 +218,23 @@ def main(argv: list[str] | None = None) -> int:
         if "[replay]" not in tf.read_text(encoding="utf-8"):
             continue
         rows += g3_rows(c, tf)
+    if a.release:
+        rows = release_rows(rows, lg, a.cold)
     if not a.no_selftest:
-        rows.append(selftest_row(root))
+        row = selftest_row(root)
+        rows += release_rows([row], lg, True) if a.release and a.cold else [row]
+    if a.audits:
+        rows += audit_rows(root)
     pk = ss.package_contents(ss.locked_names(root))
     doc: dict[str, object] = {
         "schema": reuseforecast.SCHEMA, "made": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
-        "context": reuseforecast.context(root, pk, st), "mode": MODE, "compat": c.summary(),
+        "context": reuseforecast.context(root, pk, st), "mode": mode, "compat": c.summary(),
         "code_versions": [{"commit": v.commit, "eligible": v.new_hash == c.current, "changed": list(v.changed)}
                           for v in c.versions],
         "ledger": {"units": len(lg.units), "pathb": len(lg.pathb), "certs": len(lg.certs)},
         "counts": counts(rows), "rows": rows}
     print(f"reuse forecast (informational, never a gate): {c.summary()}")
-    print(f"mode: {MODE}")
+    print(f"mode: {mode}")
     print(f"ledger: {len(lg.units)} unit records, {len(lg.pathb)} path B records, {len(lg.certs)} certified keys")
     for k, d in counts(rows).items():
         print(f"  {k}: " + ", ".join(f"{n} {s}" for s, n in sorted(d.items())))

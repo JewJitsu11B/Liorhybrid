@@ -1,0 +1,4 @@
+# A30 as amended: a warm release (the default), with the environment the runner builds for it, offered a valid
+# receipt for the current key signed by the battery key: reused (REUSED, never PASS).
+[case]
+scenario = "warm_release_hit"

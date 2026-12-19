@@ -209,11 +209,13 @@ def admits(lrun: g3.LedgerRun, w: World, rep: Report) -> bool:
 
 
 @needs_ssh
-def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_release(tmp_path: Path,
-                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
-    """A record whose code differs from today's only by an admitted wrapper pair is reused in a non-release run,
-    labeled "reused (compat ...)" with the rule, never PASS. A pair not admitted, an altered record, or any release
-    run (cold at unit level: A30, CUSTODES_COLD=1) admits nothing. Nothing is written."""
+def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_cold_release(tmp_path: Path,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """A record whose code differs from today's only by an admitted wrapper pair is reused in a non-release run and
+    in a warm release (A30 as amended 19 December 2026), labeled "reused (compat ...)" with the rule, never PASS. A
+    pair not admitted, an altered record, or a cold release (CUSTODES_G3_RELEASE_COLD=1, --release --cold) admits
+    nothing. Nothing is written."""
+    monkeypatch.delenv(g3.RELEASE_COLD_ENV, raising=False)
     w, c, old = setup(tmp_path, monkeypatch, same_code=False)
     rule = kc.WrapperRule("c0ffee" * 6 + "abcd", OLD_CODE, "f" * 64, g3._code_hash(),
                           "tests/test_g3_wrapper_regression.py", "e" * 64, "test")
@@ -225,7 +227,10 @@ def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_release(tmp_path:
     notes = " | ".join(rep.notes)
     assert f"reused (compat: old-scheme record {old[:16]}" in notes and kc.RULE_G3_WRAPPER in notes
     assert "REUSED, not PASS" in notes
+    assert admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, True), w, Report("G3"))  # warm
+    monkeypatch.setenv(g3.RELEASE_COLD_ENV, "1")
     assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, True), w, Report("G3"))
+    monkeypatch.delenv(g3.RELEASE_COLD_ENV)
     monkeypatch.setattr(kc, "WRAPPER_RULES", (kc.WrapperRule(rule.commit, rule.old_bytes, rule.old_ast, "9" * 64,
                                                               rule.test, rule.result_sha256, rule.note),))
     assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, False), w, Report("G3"))

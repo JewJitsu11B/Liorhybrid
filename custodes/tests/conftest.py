@@ -181,6 +181,23 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
 
 
+_G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
+
+
+@pytest.fixture(autouse=True)
+def _no_g3_wrapper_outlives_its_test() -> Any:
+    """keycompat.install_g3 replaces five g3_replay functions for the life of the process. A test that runs g3's
+    main must restore them (monkeypatch.setattr on each name first); one that does not poisons every later test
+    that reads those functions, as test_sabotage_project_path_in_unit_key read the wrapper's source and failed
+    only after test_declledger_release.py (19 December 2026). Fails the leaking test itself, by name."""
+    yield
+    g3 = sys.modules.get("gates.g3_replay")
+    if g3 is None:
+        return
+    leaked = [n for n in _G3_WRAPPED if getattr(getattr(g3, n, None), "__module__", "") == "custodes_cert.keycompat"]
+    assert not leaked, f"a test left keycompat wrappers installed on g3_replay: {leaked}"
+
+
 @pytest.fixture(autouse=True)
 def _not_a_release_run(monkeypatch: pytest.MonkeyPatch) -> None:
     """The suite runs inside a release battery, and the runner gives a release run CUSTODES_COLD=1 (nothing is
