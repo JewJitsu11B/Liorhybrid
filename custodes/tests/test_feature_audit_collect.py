@@ -55,3 +55,17 @@ def test_sabotage_the_old_behavior_would_write_zero(tmp_path: Path, monkeypatch:
     assert "if files and not counts:" in src          # the guard exists in the shipped code
     with pytest.raises(Exception):
         fa.collect_tests(root)                        # still refuses (raises the substituted class)
+
+
+def test_a_file_that_failed_to_collect_is_unknown_not_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Three states: one file collected (1), one failed (unknown): the failed file is not 0 and not in the total."""
+    root = _tree(tmp_path)
+    (root / "tests" / "test_b.py").write_text("import missing_module\n")
+    out = "tests/test_a.py::test_x\nERROR tests/test_b.py\n1 test collected, 1 error\n"
+    monkeypatch.setattr(fa.subprocess, "run", _fake(out, 2))
+    facts = fa.Facts.__new__(fa.Facts)
+    facts.root, facts.gaps = root, []
+    s = fa.sec_tests(facts)
+    assert s.total == "1 test in 1 file; 1 file could not be collected (count unknown)."
+    assert ("test file that could not be collected", "`tests/test_b.py`") in facts.gaps
+    assert not any(k == "test file collecting 0 tests" for k, _ in facts.gaps)

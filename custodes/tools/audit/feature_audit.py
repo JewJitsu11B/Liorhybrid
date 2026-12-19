@@ -738,14 +738,24 @@ def sec_attacks(f: Facts) -> Section:
 
 def sec_tests(f: Facts) -> Section:
     counts, errors = collect_tests(f.root)
-    t = Table(["test file", "tests collected"], [[f"`{k}`", str(v)] for k, v in counts.items()])
+    # Three states (rule R011): collected n (n may be 0), or unknown when collection of that file failed. A failed
+    # observation is never reported as zero, never counted in the total, and never reported as a 0-test gap.
+    failed = set(errors)
+    t = Table(["test file", "tests collected"],
+              [[f"`{k}`", "unknown (collection error)" if k in failed else str(v)] for k, v in counts.items()])
     for k, v in counts.items():
-        if v == 0:
-            f.gap("test file collecting 0 tests", f"`{k}`" + (" (collection error)" if k in errors else ""))
+        if k in failed:
+            f.gap("test file that could not be collected", f"`{k}`")
+        elif v == 0:
+            f.gap("test file collecting 0 tests", f"`{k}`")
     blocks: list[Block] = ["Counted by `pytest --collect-only -q tests` (collection only; nothing is run).", t]
     if errors:
         blocks.append("Collection errors: " + ", ".join(f"`{e}`" for e in errors) + ".")
-    return Section("Test suite", f"{plural(sum(counts.values()), 'test')} in {plural(len(counts), 'file')}.", blocks)
+    known = {k: v for k, v in counts.items() if k not in failed}
+    total = f"{plural(sum(known.values()), 'test')} in {plural(len(known), 'file')}"
+    if failed:
+        total += f"; {plural(len(failed), 'file')} could not be collected (count unknown)"
+    return Section("Test suite", total + ".", blocks)
 
 
 def sec_claims(f: Facts) -> Section:
