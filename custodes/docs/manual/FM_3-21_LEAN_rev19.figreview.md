@@ -1,5 +1,6 @@
 DOC: docs/manual/FM_3-21_LEAN_rev19.pdf
-CREATED: 2026-12-19T16:11:12Z
+CREATED: 2026-12-19T18:29:01Z
+SOURCE: //wsl.localhost/ubuntu/home/sam_leizerman/custodes-fm19u3/custodes/docs/manual/src/fm_rev19
 
 Figure review of the rev. 19 second draft (64 pages, branch fm-rev19-draft-2) merged with the first-draft update
 of the same morning, under the documentation standard (every update reviews each figure for currency, accuracy
@@ -123,3 +124,34 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   from the directory's birth time, end from the timed line, failed steps from the FAIL lines), regenerate
   fig_runs_data.tex with the script, and run its --check. It is not added now because it had no result and
   its directory belongs to a run in progress.
+
+- Fifth pass, 19 December 2026 (third updates record, 63 pages): the merges and events after the second record
+  (pull requests 128, 129 and 101; the rehearsal's end at 10:01 MST; the publication and yank of v0.1.8.2) checked
+  against every figure. fig_roadmap: three boxes changed. The release-run box now reads "2 steps failed (e370b6f);
+  rehearsal 22 of 31 steps (569375b); smoke lane first"; the install box says "published in error, yanked"; the
+  git-maintenance box adds the CI type checks and pull request 101 as merged. Caption: v0.1.8.2 published in error
+  and yanked, the rehearsal failing nine of 31 steps, and "none in a supported release". fig_runs: not redrawn; its
+  caption now says the rehearsal ended at 10:01 MST with 22 of 31 steps (the axis ends at 03:00 MST, and the
+  rehearsal has no row because its run directory is not in runs_v0182.py's list). fig_runcost: the caption's
+  reference to pull request 126 as open stays true. fig_orgchart: the git-maintenance box said "integration open, pull request 101"; now "integration merged".
+  fig_g3cost, fig_g3time and every other figure: no change of status.
+
+- Sixth pass, 19 December 2026 (org chart updated; the figure gate now checks coverage and stale status). The org
+  chart, rev. 4: Legislature (signed-decision publish gate, pull request 130), Executive (release launch checklist,
+  pull request 130; git maintenance with CI type checks, pytest and the worktree lifecycle, pull request 101,
+  merged; smoke lane, in progress), Budget Office (one shared package folder, pull request 110, merged; release
+  reuse of verified signed receipts, pull request 126, open, in progress). Body boxes set to one height so the rows
+  align. Not re-verified in this pass, kept from rev. 3: the 291 planted faults of G0, 31 of 31 attacks refused,
+  124,523 seeded declarations. Figures named one by one for the coverage check: fig_address, fig_band, fig_bench, fig_duties, fig_flow, fig_g3cost, fig_g3time, fig_games, fig_kan, fig_lp, fig_mediation, fig_orgchart, fig_pipeline, fig_review, fig_roadmap, fig_runcost, fig_runs, fig_runs_data, fig_synth, fig_torus, fig_verdict, fig_witness.
+
+- Seventh pass, 19 December 2026 (owner: "update the departments as more were added"). fig_orgchart, rev. 4, now
+  has twelve branches: the nine of rev. 3 and a fourth row for the three departments added on 19 December 2026,
+  Public Works (charter and wiring plan, drafts; heartbeat and receipt logging on six guards; the first wire
+  commissioned end to end; the other guards and the audit's 18 defects in progress), Waste Management (reclaim
+  only if registered, retired, expired and unheld; the worktree lifecycle registry, pull request 101; the shared
+  package store, pull request 110; the first timer run in progress) and TRADOC (five standing procedures; research
+  before rule with the rule ledger; results triage; per-department best-practice research in progress). Their
+  charters are drafts the owner has not yet reviewed, and the chart says so in its source comment. The Inspector
+  General, Executive and Judiciary also have department folders; their boxes already cover the same ground. The
+  chart is drawn at 0.83 of the line width so that four rows fit on the page, and every row has one height; the
+  recap and the text that said nine branches now say twelve.
