@@ -8,6 +8,9 @@ tools/doc_stats.py calls it with --config tools/doc_stats.toml for a draft whose
 The PDF is compiled in a scratch copy of the source folder, so no build output lands in the repository.
 After the PDF is written, tools/drafts.py register-built files a copy under docs/drafts/ when the source carries
 the DRAFT stamp (a released edition carries none and is left alone).
+Document housekeeping (docs/plans/DOC_HOUSEKEEPING.md) runs on every build: a source that loads docstatus gets
+status.tex from docs/manual/status.toml and \\DocBuildStatus counted from its own final log (tools/docs_build.py);
+then the status refresh (proposal mode), tools/docs_lint.py and the page recap check print a housekeeping summary.
 The Markdown edition is produced by pandoc from a preprocessed copy of the source:
 - the paper's own macros (\\lean, \\code, \\sect, \\exhibit, \\sub, \\pullquote, filecard) become plain LaTeX;
 - page references become links to the section that holds the label, since Markdown has no pages;
@@ -146,16 +149,54 @@ def gfm_slug(title: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- build
+def uses_docstatus(work: Path, main: str) -> bool:
+    """True when the main source loads the docstatus package (tools/tex/docstatus.sty)."""
+    t = strip_comments((work / main).read_text(encoding="utf-8", errors="replace"))
+    return re.search(r"\\usepackage(?:\[[^\]]*\])?\{[^}]*\bdocstatus\b[^}]*\}", t) is not None
+
+
+def _docs_build() -> Any:
+    """tools/docs_build.py, loaded by path (tools/ is not a package)."""
+    import importlib.util
+    name = "custodes_docs_build"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "docs_build.py")
+    if spec is None or spec.loader is None:
+        raise SetupError("tools/docs_build.py cannot be loaded")
+    mod = sys.modules[name] = importlib.util.module_from_spec(spec)   # dataclasses look their module up here
+    spec.loader.exec_module(mod)
+    return mod
+
+
+HOUSEKEEPING: list[str] = []
+
+
 def build_pdf(src: Path, main: str, engine: str, bib: bool, work: Path) -> Path:
     shutil.copytree(src, work, dirs_exist_ok=True)
     stem = main[:-4]
     eng = need(engine)
     cmd = [eng, "-interaction=nonstopmode", "-halt-on-error", main]
+    docstatus = uses_docstatus(work, main)
+    if docstatus:
+        # status.tex from the registry and docstatus.sty, into the scratch copy only (docs/plans/DOC_HOUSEKEEPING.md)
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "docs_status.py"), "--root", str(ROOT), "tex",
+                            "--out", str(work)], capture_output=True, text=True, errors="replace", check=False)
+        if r.returncode != 0:
+            raise CheckError(f"tools/docs_status.py tex: {(r.stdout + r.stderr).strip()}")
     run(cmd, work, f"{engine} pass 1")
     if bib:
         run([need("bibtex"), stem], work, "bibtex")
         run(cmd, work, f"{engine} pass 2")
     run(cmd, work, f"{engine} final pass")
+    if docstatus:
+        # \DocBuildStatus: counted from the final log, printed by one more pass, until the two agree
+        db = _docs_build()
+        try:
+            counts = db.fixed_point(work, stem, lambda: run(cmd, work, f"{engine} count pass"))
+        except db.SetupError as e:
+            raise CheckError(f"\\DocBuildStatus: {e}") from e
+        HOUSEKEEPING.append(f"\\DocBuildStatus from the final log: {counts.as_dict()}")
     log = (work / f"{stem}.log").read_text(encoding="utf-8", errors="replace")
     for bad in ("There were undefined references", "Citation `", "Reference `"):
         if bad in log:
@@ -466,6 +507,25 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
     return notes
 
 
+def housekeeping(src: Path, pdf: Path) -> list[str]:
+    """Every build: the status refresh in proposal mode, the lint and the recap check (docs/plans/
+    DOC_HOUSEKEEPING.md). Reported, never fatal here; tools/drafts.py check is the gate."""
+    tools = ROOT / "tools"
+    jobs = [("status", [sys.executable, str(tools / "docs_status.py"), "--root", str(ROOT), "refresh"]),
+            ("lint", [sys.executable, str(tools / "docs_lint.py"), str(src), "--quiet"]),
+            ("recaps", [sys.executable, str(tools / "docs_recaps.py"), str(src), "--pdf", str(pdf)])]
+    out: list[str] = []
+    for name, argv in jobs:
+        r = subprocess.run(argv, capture_output=True, text=True, errors="replace", check=False)
+        lines = [ln for ln in (r.stdout + r.stderr).strip().splitlines() if ln.strip()]
+        if name == "status":
+            out.extend(f"  {ln}" for ln in lines if ln.startswith("PROPOSE"))
+        if name == "recaps":
+            out.extend(f"  {ln}" for ln in lines if ln.startswith("FLAG"))
+        out.append(f"{name}: {lines[-1] if lines else f'no output (exit {r.returncode})'}")
+    return out
+
+
 def file_draft(tex: Path, pdf: Path) -> str:
     """Post-build step: a DRAFT-stamped source's PDF is filed under docs/drafts/ (tools/drafts.py register-built);
     an unstamped source, such as a released edition, is left alone."""
@@ -498,6 +558,7 @@ def main(argv: list[str] | None = None) -> int:
             for old in figdir.glob(f"{cfg['id']}_*"):
                 old.unlink()
             notes = convert(cfg, work, pdf, out_md, figdir, figrel)
+            HOUSEKEEPING.extend(housekeeping(ROOT / cfg["src"], pdf))
             if not a.md_only:
                 shutil.copy(pdf, ROOT / cfg["pdf"])
                 notes.append(f"PDF written: {cfg['pdf']}")
@@ -509,6 +570,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}")
         return 1
     print(f"tex2md {a.paper}: {cfg['md']} ({'; '.join(notes)})")
+    print("housekeeping summary (docs/plans/DOC_HOUSEKEEPING.md):")
+    for line in HOUSEKEEPING:
+        print(f"  {line}")
     return 0
 
 

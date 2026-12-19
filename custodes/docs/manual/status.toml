@@ -1,0 +1,224 @@
+# Document status registry (schema custodes.docstatus/1), the single source of truth for every status the
+# manual prints. Statuses are written by `python tools/docs_status.py refresh --write` from the evidence of each
+# item, never by hand; the TeX macros \Status{ID}, \StatusDate{ID} and \StatusLabel{ID} (tools/tex/docstatus.sty)
+# print them. A hand edit of `status` without a matching [item.record] is refused by
+# `tools/docs_status.py check` and so by `tools/drafts.py check`. See docs/plans/DOC_HOUSEKEEPING.md.
+
+schema = "custodes.docstatus/1"
+
+[[item]]
+id = "N1"
+label = "N1: commitments commute (Lean theorem, with the counterexamples)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v02/structures/Discretion.out"
+rules = [
+  { status = "done", regex = "commitList_perm' depends on axioms" },
+  { status = "in progress", regex = "Discretion" },
+]
+[item.record]
+status = "done"
+source = "~/v018-briefs/v02/structures/Discretion.out"
+matched = "'Structures.Discretion.commitList_perm' depends on axioms: [propext, Quot.sound]"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "N2"
+label = "N2: ledger property test"
+status = "in progress"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v0182/ondemand.progress"
+rules = [
+  { status = "done", regex = "N2 property test done, exit 0\\s*\\Z" },
+  { status = "in progress", regex = "N2 property test" },
+]
+[item.record]
+status = "in progress"
+source = "~/v018-briefs/v0182/ondemand.progress"
+matched = "2026-12-18T17:09:48-07:00 N2 property test start"
+time = "2026-12-18 17:10 MST"
+
+[[item]]
+id = "N3"
+label = "N3: Frechet-Hoeffding bounds on the all-miss risk (poster)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v02/poster/tolerance_mc.py"
+rules = [
+  { status = "done", regex = "^\\s*assert " },
+]
+[item.record]
+status = "done"
+source = "~/v018-briefs/v02/poster/tolerance_mc.py"
+matched = "assert cond, name"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "N4"
+label = "N4: catch matrix from existing results"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v02/structures/catch_matrix.md"
+rules = [
+  { status = "done", regex = "^Generated \\d{4}-\\d{2}-\\d{2} .* by `catch_matrix\\.py`" },
+]
+[item.record]
+status = "done"
+source = "~/v018-briefs/v02/structures/catch_matrix.md"
+matched = "Generated 2026-12-18 16:41 MST by `catch_matrix.py` from existing results only. No model is fitted."
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "N5"
+label = "N5: exact linear program over the joint catch (certified)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v02/structures/residual_lp.md"
+rules = [
+  { status = "done", regex = "both certificates \\*\\*ACCEPT\\*\\*" },
+  { status = "in progress", regex = "residual" },
+]
+[item.record]
+status = "done"
+source = "~/v018-briefs/v02/structures/residual_lp.md"
+matched = "leanprover/lean4:v4.35.0, git head 64753de): both certificates **ACCEPT**, axioms `[Classical.choice, Quot.sound,"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "S1"
+label = "S1: order and precedence tests (ledger build)"
+status = "in progress"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v0182/ondemand.progress"
+rules = [
+  { status = "in progress", regex = "S1 order/precedence tests added" },
+]
+[item.record]
+status = "in progress"
+source = "~/v018-briefs/v0182/ondemand.progress"
+matched = "2026-12-18T16:45:01-07:00 S1 order/precedence tests added; running unit tests"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "S2"
+label = "S2: incident build"
+status = "in progress"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v0182/incidentfix.progress"
+rules = [
+  { status = "done", regex = "\\bmerged\\b" },
+  { status = "in progress", regex = "PR opened|full pytest|setup done" },
+]
+[item.record]
+status = "in progress"
+source = "~/v018-briefs/v0182/incidentfix.progress"
+matched = "Fri Dec 18 17:07:18 MST 2026 pushed, PR opened"
+time = "2026-12-18 17:10 MST"
+
+[[item]]
+id = "G3ledger"
+label = "G3 declaration ledger"
+status = "in progress"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "file"
+path = "~/v018-briefs/v0182/ondemand.progress"
+rules = [
+  { status = "done", regex = "\\bmerged\\b" },
+  { status = "in progress", regex = "ledger scale measured" },
+]
+[item.record]
+status = "in progress"
+source = "~/v018-briefs/v0182/ondemand.progress"
+matched = "2026-12-18T16:41:27-07:00 ledger scale measured (231004 keys, verify 0.4-0.5 s); typing checks"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "PR73"
+label = "Papers baseline fixes (pull request 73)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "gh_pr"
+pr = 73
+rules = [
+  { status = "done", state = "MERGED" },
+  { status = "in progress", state = "OPEN" },
+  { status = "blocked", state = "CLOSED" },
+]
+[item.record]
+status = "done"
+source = "gh pr view 73"
+matched = "state MERGED"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "PR84"
+label = "v0.1.8.2: pip install without a clone (pull request 84)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "gh_pr"
+pr = 84
+rules = [
+  { status = "done", state = "MERGED" },
+  { status = "in progress", state = "OPEN" },
+  { status = "blocked", state = "CLOSED" },
+]
+[item.record]
+status = "done"
+source = "gh pr view 84"
+matched = "state MERGED"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "PR86"
+label = "Drafts folder and git-only drafts hook (pull request 86)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "gh_pr"
+pr = 86
+rules = [
+  { status = "done", state = "MERGED" },
+  { status = "in progress", state = "OPEN" },
+  { status = "blocked", state = "CLOSED" },
+]
+[item.record]
+status = "done"
+source = "gh pr view 86"
+matched = "state MERGED"
+time = "2026-12-18 17:09 MST"
+
+[[item]]
+id = "PR91"
+label = "Pyright strict fix (pull request 91)"
+status = "done"
+since = "2026-12-18 17:09 MST"
+[item.evidence]
+kind = "gh_pr"
+pr = 91
+rules = [
+  { status = "done", state = "MERGED" },
+  { status = "in progress", state = "OPEN" },
+  { status = "blocked", state = "CLOSED" },
+]
+[item.record]
+status = "done"
+source = "gh pr view 91"
+matched = "state MERGED"
+time = "2026-12-18 17:09 MST"
