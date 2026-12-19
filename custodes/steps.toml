@@ -29,6 +29,11 @@
 #               step reads a build output while another rewrites it; a failed build runs no step.
 #               (G0 tests the gates, so its verdict must exist before theirs); the GUI shows steps in
 #               this file's order, so keep gates in number order G0..G8
+#   disk_gb     optional number: the GB the step may write (declared). The preflight holds the run unless every
+#               filesystem of the checkout, the report folder and ~/.cache/custodes has free at least the
+#               selected steps' sum (0.5 GB for a step without one) plus a reserve of 50 GB
+#               ($CUSTODES_DISK_RESERVE_GB overrides): exit 2, "HOLD: insufficient disk: ...", before any step
+#               starts. A step that declares it never starts without the preflight.
 #   kind        optional: "decide" (the default) or "record" (A2, v0.1.8.1 step 15). A record-only step runs
 #               and its verdict is reported and signed into the receipt, but never decides release or refuse
 #               (lean/Custodes/Policy/Gate.lean, judgeK): only whether it ran counts. A release run must select
@@ -110,6 +115,7 @@ command = ["{python}", "gates/g3_replay.py", "--target", "{target}"]
 needs = ["python", "lean"]
 est_s = 2600
 timeout_s = 10800   # derived 7260 (2 x 3600.233, a run cut at the old 3600 s limit, so censored); kept: a cold release G3 took over 3600 s (17 Dec: unit 8 of 11 at the cutoff)
+disk_gb = 30   # declared, not measured: the export folder of the largest unit (preflight EXPORT_NEED_GB 8) plus the replay work files, with room
 fixtures = "gates/fixtures/g3"
 interpreter = "venv"
 builds = ["lean"]
@@ -214,6 +220,7 @@ kind = "record"   # A2 + A6, v0.1.8.1 step 17: runs in every release battery, it
 # keep the battery's 4 slots fed. Its checkout snapshot skips the *_sabotage_tmp copies that pytest_scripts
 # writes and removes while the two overlap.
 timeout_s = 12540   # A3: ledger max 6262.661 s, x2, rounded up to a minute, floor 300 s
+disk_gb = 20   # declared, not measured: staged checkouts and Lake builds of the planted cases
 needs = ["python", "lean"]
 est_s = 7531   # ledger: v0.1.8.1 release battery, before the declaration store
 interpreter = "venv"
@@ -265,6 +272,7 @@ needs = ["python", "pytest", "lean"]
 est_s = 1245   # measured 18 Dec 2026 under tools/timed.sh --budget 16: the 32 tests on ae804d5 in 1168.6 s (N2 989.6 s of
 # it, peak 8,035,832 KB) plus the one #102 added (test_declledger_release.py) alone in 75.7 s (peak 2,277,348 KB)
 timeout_s = 2520   # A3: no ledger series for this step yet, so from that measurement: 1244.3 s x2, rounded up to a minute, floor 300 s
+disk_gb = 10   # declared, not measured: temporary Lake projects and exports of the Lean-marked tests
 interpreter = "venv"
 builds = ["lean"]
 # exclusive: tests/test_heartbeats.py::test_g2_sabotage_is_caught_by_g0 writes gates/g2_axioms_g0_sabotage_tmp.py into
@@ -460,6 +468,7 @@ command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only",
 needs = ["python", "pytest", "mutmut"]
 est_s = 320
 timeout_s = 960   # A3: ledger max 452.966 s, x2, rounded up to a minute, floor 300 s
+disk_gb = 20   # declared, not measured: mutmut stages a full copy of the package and its tests per worker, and its cache (the 19 Dec 2026 run filled the disk here)
 interpreter = "venv"
 scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
 
@@ -474,6 +483,7 @@ command = ["{python}", "tools/sandbox.py", "--root", "{root}", "--profile", "bui
 needs = ["python", "lean"]
 est_s = 400
 timeout_s = 3600   # ledger max 2.168 s is a warm build (the .lake was current); a cold build in the sandbox is the runner's own build, limit BUILD_TIMEOUT_S = 3600
+disk_gb = 10   # declared, not measured: a cold build of lean/.lake inside the sandbox
 interpreter = "venv"
 
 # ---- v0.1.8 step 7: the attack catalogue (docs/plans/V0.1.8_PLAN.md, "Attack catalogue") ----
