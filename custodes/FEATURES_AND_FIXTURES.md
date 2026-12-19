@@ -5,17 +5,17 @@
 Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 
 - 1. Families and specs: 46 specs in 8 families.
-- 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 23 gates in `gates/gates.toml`, 402 planted cases.
+- 2. Lean library: 81 modules, 3932 theorems and lemmas, 2 lean_exe targets.
+- 3. Gates: 23 gates in `gates/gates.toml`, 413 planted cases.
 - 4. Runner: 31 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
 - 7. Tools: 72 files under tools/ (independent checkers in section 6), 55 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 402 cases.
+- 8. G0 planted cases per gate: 413 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
-- 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1969 tests in 95 files.
+- 11. Attack catalogue: 32 entries in `gates/fixtures/attacks/`.
+- 12. Test suite: 1990 tests in 95 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -87,7 +87,7 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 
 ## 2. Lean library
 
-**Total:** 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
+**Total:** 81 modules, 3932 theorems and lemmas, 2 lean_exe targets.
 
 Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `theorem` and `lemma` declarations outside comments. lean_lib: Custodes.
 
@@ -100,7 +100,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 | Custodes.Inference | 3 | 78 | KanBounds (29), MarginalBounds (19), Moderation (30) |
 | Custodes.Matrix | 12 | 118 | Band (5), Basic (10), CohomZ (3), CohomZList (4), IntCert (18), IntList (12), Pivot (12), RP2Simplicial (8), Rank (2), Smith (18), Sparse (9), Transport (17) |
 | Custodes.Optimization | 2 | 19 | IIS (6), LP (13) |
-| Custodes.Policy | 3 | 45 | Budget (7), Gate (38), Main (0) |
+| Custodes.Policy | 3 | 76 | Budget (7), Gate (69), Main (0) |
 | Custodes.Scalar | 1 | 60 | QI (60) |
 | Custodes.Social | 6 | 158 | Arrow (35), ArrowBase (13), ArrowDimacs (2), Rup (39), Voting (25), VotingExamples (44) |
 | Custodes.Topology | 21 | 1613 | CP2 (4), CP2.Data (10), CP2.Deg0 (67), CP2.Deg1 (326), CP2.Deg2 (441), CP2.Deg3 (446), CP2.Deg4 (158), HP2 (6), HP2.Chunk0 (14), HP2.Chunk1 (14), HP2.Chunk2 (14), HP2.Chunk3 (14), HP2.Chunk4 (14), HP2.Chunk5 (14), HP2.Chunk6 (14), HP2.Chunk7 (14), HP2.Chunk8 (14), HP2.Chunk9 (14), HP2.Cycle (5), HP2.Data (0), OpenStar (10) |
@@ -112,7 +112,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 23 gates in `gates/gates.toml`, 402 planted cases.
+**Total:** 23 gates in `gates/gates.toml`, 413 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
@@ -127,19 +127,19 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | G5 | `gates/g5_certs.py` | G5: certificate acceptance and corruption suite. | `gates/fixtures/g5` | 20 | 17 | 3 |
 | G3 | `gates/g3_replay.py` | G3: independent replay. | `gates/fixtures/g3` | 14 | 12 | 2 |
 | G8 | `gates/g8_scope.py` | G8: scope certificates (custodes.toolcert/1). Proof that each tool was used in scope. | `gates/fixtures/g8` | 34 | 28 | 6 |
-| POLICY | `gates/policy_check.py` | The release policy, as a gate G0 can test: runs the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Main.lean) on one run report and passes its answer through. | `gates/fixtures/policy` | 14 | 11 | 3 |
+| POLICY | `gates/policy_check.py` | The release policy, as a gate G0 can test: runs the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Main.lean) on one run report and passes its answer through. | `gates/fixtures/policy` | 21 | 16 | 5 |
 | RECEIPT | `gates/receipt_check.py` | Run receipts, as a gate G0 can test (v0.1.8 step 4, mechanism 3): verify one signed receipt (custodes.receipt/1) and the report.json beside it for the checkout they claim to speak for. | `gates/fixtures/receipt` | 6 | 5 | 1 |
 | SANDBOX | `gates/sandbox_check.py` | The sandbox (tools/sandbox.py), as a gate G0 can test: runs one planted producer in the sandbox over a small throwaway checkout and reports what the sandbox found. | `gates/fixtures/sandbox` | 5 | 4 | 1 |
 | ATTACKS | `gates/attacks.py` | The attack catalogue as a battery step (v0.1.8 step 7, `docs/plans/V0.1.8_PLAN.md`, "Attack catalogue"). | `gates/fixtures/attacks_g0` | 6 | 5 | 1 |
 | ALEXANDRIA | `gates/alexandria_check.py` | ALEXANDRIA: the contract of the Cert Library of Alexandria (CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md section 3, the rows that apply to phase 1 and phase 3b), checked on an API answer, an index or a lemma... | `gates/fixtures/alexandria` | 25 | 12 | 13 |
 | DECLCERT | `gates/declcert_check.py` | Declaration certificates (custodes.declcert/1, v0.1.8 decision 6 as amended), as a gate G0 can test: the same code G3 uses (python/custodes_cert/declcert.py: compute_keys, write_bundle, Index.load,... | `gates/fixtures/declcert` | 8 | 7 | 1 |
 | DECLLEDGER | `gates/declledger_check.py` | The declaration ledger (custodes.declledger/1), as a gate G0 can test: the code G3 uses (python/custodes_cert/declledger.py: append, open_ledger, checkpoints, plan; gates/g3_replay.py: node_deps_of... | `gates/fixtures/declledger` | 23 | 18 | 5 |
-| REUSE | `gates/reuse_check.py` | Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;... | `gates/fixtures/reuse` | 11 | 10 | 1 |
-| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 67 | 48 | 19 |
+| REUSE | `gates/reuse_check.py` | Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;... | `gates/fixtures/reuse` | 13 | 11 | 2 |
+| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 68 | 48 | 20 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
 | FAMCHECK | `gates/famcheck_check.py` | FAMCHECK: a family's Lean checker on its planted faults, as a gate G0 can test (v0.1.8.1 step 18). | `gates/fixtures/famcheck` | 15 | 8 | 7 |
 | FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 11 | 10 | 1 |
-| PASSLEDGER | `gates/passledger_check.py` | The pass ledger (v0.1.8.1 step 18, speed item 1), as a gate G0 can test: the real ledger (python/custodes_cert/passledger.py: key_of, lookup, record) and G3's own use of it (gates/g3_replay.py: led... | `gates/fixtures/passledger` | 10 | 9 | 1 |
+| PASSLEDGER | `gates/passledger_check.py` | The pass ledger (v0.1.8.1 step 18, speed item 1), as a gate G0 can test: the real ledger (python/custodes_cert/passledger.py: key_of, lookup, record) and G3's own use of it (gates/g3_replay.py: led... | `gates/fixtures/passledger` | 11 | 9 | 2 |
 | WORKSPACE | `gates/workspace_check.py` | Workspaces without a clone, and the GUI without Tk (v0.1.8.2 items 2 and 3), as a gate G0 can test. | `gates/fixtures/workspace` | 9 | 6 | 3 |
 
 ## 4. Runner
@@ -285,7 +285,7 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `R_TIMEOUT` | preflight: no declared timeout |
 | `R_SETUP` | preflight: setup missing |
 | `R_FLAG` | preflight: forbidden flag |
-| `R_NOT_COLD` | preflight: release run not cold |
+| `R_NOT_COLD` | preflight: cold release not cold |
 | `R_PIN_MISSING` | preflight:  |
 | `R_PIN_MALFORMED` | preflight:  |
 | `R_PIN_WRITABLE` | preflight:  |
@@ -528,7 +528,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 8. G0 planted cases per gate
 
-**Total:** 402 cases.
+**Total:** 413 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -762,11 +762,13 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_signed` | pass | GATE G8 PASS; signature: toolcert.json signed by battery@fixture |
 | `pass_signed_receipt` | pass | override log extends the log head of the latest signed receipt; WAIVED G8 |
 
-### POLICY (`gates/fixtures/policy`, 14 cases)
+### POLICY (`gates/fixtures/policy`, 21 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
 | `fail_all_skip` | fail | CODE 3; REFUSE g0 SKIP |
+| `fail_cold_record_selftest_reused` | fail | CODE 5; REFUSE selftest_advanced REUSED (record-only step did not run) |
+| `fail_cold_reused_g3` | fail | CODE 5; REFUSE g3 REUSED (REUSED is not PASS) |
 | `fail_empty_report` | fail | CODE 0; REFUSE g0 absent |
 | `fail_gate_listed_twice` | fail | CODE 1; REFUSE g5 FAIL |
 | `fail_missing_g3` | fail | CODE 0; REFUSE g3 absent |
@@ -777,9 +779,14 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_reused_g3` | fail | CODE 5; REFUSE g3 REUSED (REUSED is not PASS) |
 | `fail_waived_g8` | fail | CODE 4; REFUSE g8 WAIVED |
 | `fail_waived_other_step` | fail | CODE 4; REFUSE z3 WAIVED |
+| `fail_warm_failed_gate` | fail | CODE 1; REFUSE g6 FAIL |
+| `fail_warm_skip_g3` | fail | CODE 3; REFUSE g3 SKIP |
+| `fail_warm_waived_other_step` | fail | CODE 4; REFUSE mypy WAIVED |
 | `pass_all_pass` | pass | CODE 0; RELEASE |
 | `pass_record_selftest_error` | pass | CODE 0; RELEASE |
 | `pass_record_selftest_fails` | pass | CODE 0; RELEASE |
+| `pass_warm_record_selftest_reused` | pass | CODE 5; RELEASE |
+| `pass_warm_reused_g3` | pass | CODE 5; RELEASE |
 
 ### RECEIPT (`gates/fixtures/receipt`, 6 cases)
 
@@ -884,7 +891,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_reuse_all` | pass | 4 node(s) reusable, 0 to check in full |
 | `pass_revoked_nothing_else` | pass | 1 node(s) reusable, 3 to check in full |
 
-### REUSE (`gates/fixtures/reuse`, 11 cases)
+### REUSE (`gates/fixtures/reuse`, 13 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -898,9 +905,11 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_revoked` | fail | receipt revoked |
 | `fail_tamper_after` | fail | cache miss |
 | `fail_truncated_key` | fail | cache miss (full digest differs) |
+| `fail_warm_release_forged` | fail | reuse receipt signature invalid |
 | `pass_hit` | pass | reused: reuse receipt |
+| `pass_warm_release_hit` | pass | reused: reuse receipt |
 
-### PREFLIGHT (`gates/fixtures/preflight`, 67 cases)
+### PREFLIGHT (`gates/fixtures/preflight`, 68 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -941,7 +950,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_pin_two_lines` | fail | preflight: release fingerprint pin malformed |
 | `fail_pin_world_writable` | fail | preflight: release fingerprint pin writable by others |
 | `fail_pin_writable` | fail | preflight: release fingerprint pin writable by others |
-| `fail_release_not_cold` | fail | preflight: release run not cold |
+| `fail_release_not_cold` | fail | preflight: cold release not cold |
 | `fail_release_signer` | fail | preflight: release signer is not the release key |
 | `fail_setup_physcheck_missing` | fail | preflight: setup missing |
 | `fail_timeout_nonpositive` | fail | preflight: no declared timeout: non-positive timeout_s on g1 |
@@ -956,6 +965,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_disk` | pass | GATE PREFLIGHT PASS |
 | `pass_disk_hold` | pass | GATE PREFLIGHT PASS |
 | `pass_flags_release_cold` | pass | GATE PREFLIGHT PASS |
+| `pass_flags_release_warm` | pass | GATE PREFLIGHT PASS |
 | `pass_g3_all_real` | pass | GATE PREFLIGHT PASS |
 | `pass_g3_built` | pass | GATE PREFLIGHT PASS |
 | `pass_g3_coverage` | pass | GATE PREFLIGHT PASS |
@@ -1018,7 +1028,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_z3_family_not_allowed` | fail | z3_not_allowed: family collective_decision declares Z3 family voting, which G8 does not allow |
 | `pass_shipped_declarations` | pass | coalitions: 2 kinds declared; collective_decision: 7 kinds declared; minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp; marginal_problems: 5 kinds declared; boolean_sat: 2 kinds declared, 3 limits, Z3 sat; scop... |
 
-### PASSLEDGER (`gates/fixtures/passledger`, 10 cases)
+### PASSLEDGER (`gates/fixtures/passledger`, 11 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -1027,10 +1037,11 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_forged` | fail | verify: bad signature |
 | `fail_g0` | fail | pass ledger refused: G0 |
 | `fail_record_only` | fail | verify: record-only verdict |
-| `fail_release` | fail | pass ledger refused: release run; G3 does not consult the ledger: release run |
+| `fail_release` | fail | pass ledger refused: cold run; G3 does not consult the ledger: cold release |
 | `fail_stale_key` | fail | verify: stale key; changed: tree:target |
 | `fail_tampered_verdict` | fail | verify: bad signature |
 | `fail_timeout_entry` | fail | verify: TIMEOUT entry: only a PASS is reused |
+| `pass_release_warm` | pass | reuse: PASS entry |
 | `pass_reuse` | pass | reuse: PASS entry |
 
 ### WORKSPACE (`gates/fixtures/workspace`, 9 cases)
@@ -1262,7 +1273,7 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 
 ## 11. Attack catalogue
 
-**Total:** 31 entries in `gates/fixtures/attacks/`.
+**Total:** 32 entries in `gates/fixtures/attacks/`.
 
 Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same entries.
 
@@ -1297,12 +1308,13 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 | A27 | REUSED verdict shown as PASS (report, GUI or G8) | `gates/policy_check.py` | `../../policy/fail_reused_g3/report.json` | `REUSED is not PASS` |
 | A28 | forged `.work/audit-<target>-<digest>.json` with only the standard axioms | `gates/reuse_check.py` | `../../reuse/fail_audit_forged/case.toml` | `audit receipt signature invalid` |
 | A29 | collision on the 96-bit truncated audit key | `gates/reuse_check.py` | `../../reuse/fail_truncated_key/case.toml` | `cache miss` |
-| A30 | reuse in a release run or in G0 | `gates/reuse_check.py` | `../../reuse/fail_cold/case.toml` | `reuse refused in cold run` |
+| A30 | reuse in a cold release (`--release --cold`) or in G0 | `gates/reuse_check.py` | `../../reuse/fail_cold/case.toml` | `reuse refused in cold run` |
 | A31 | mutmut kill results reused after a test-only change that deleted an assertion | `gates/reuse_check.py` | `../../reuse/fail_mutmut_test_changed/case.toml` | `cache miss` |
+| A32 | warm release offered a reuse receipt signed by a key not in keys/allowed_signers | `gates/reuse_check.py` | `../../reuse/fail_warm_release_forged/case.toml` | `reuse receipt signature invalid` |
 
 ## 12. Test suite
 
-**Total:** 1969 tests in 95 files.
+**Total:** 1990 tests in 95 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1367,15 +1379,15 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_mut_schema.py` | 12 |
 | `tests/test_mutmut_stage.py` | 4 |
 | `tests/test_no_serial_tail.py` | 20 |
-| `tests/test_passledger.py` | 40 |
-| `tests/test_preflight.py` | 121 |
+| `tests/test_passledger.py` | 41 |
+| `tests/test_preflight.py` | 122 |
 | `tests/test_preflight_git_maint.py` | 10 |
 | `tests/test_pytest_parts.py` | 3 |
-| `tests/test_receipt_gate_reuse.py` | 7 |
+| `tests/test_receipt_gate_reuse.py` | 8 |
 | `tests/test_release_checklist.py` | 9 |
 | `tests/test_release_docs_check.py` | 24 |
 | `tests/test_release_pin.py` | 14 |
-| `tests/test_release_policy.py` | 35 |
+| `tests/test_release_policy.py` | 53 |
 | `tests/test_release_principal.py` | 9 |
 | `tests/test_release_publish_gate.py` | 18 |
 | `tests/test_release_version.py` | 4 |
