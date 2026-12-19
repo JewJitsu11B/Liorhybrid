@@ -35,6 +35,11 @@ origin/main and finishes the rebase itself only when every conflicted path is a 
 (main's side is taken, then everything is regenerated and committed); any other conflict aborts the rebase.
 publish (push and open a PR) and prune (remove prunable worktrees, --yes) are explicit only, never run by a hook.
 Every applied fix, rebase resolution and copy sync appends one draft incident (custodes_cert.incidents).
+
+The kind "prunable" here means a merged, clean worktree; git's own "prunable" (git worktree list) means a stale
+administrative entry whose directory is already gone. Worktree lifecycle (provision, retire with an inventory, reclaim
+only with the owner's recorded authorization, refusal of load-bearing worktrees) is tools/worktree_life.py; prune is
+outside that registry, so worktree_life.py reclaim is the governed path for removing a worktree.
 """
 from __future__ import annotations
 
