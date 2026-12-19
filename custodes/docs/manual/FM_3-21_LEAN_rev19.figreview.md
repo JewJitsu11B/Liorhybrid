@@ -1,5 +1,5 @@
 DOC: docs/manual/FM_3-21_LEAN_rev19.pdf
-CREATED: 2026-12-19T14:42:24Z
+CREATED: 2026-12-19T16:11:12Z
 
 Figure review of the rev. 19 second draft (64 pages, branch fm-rev19-draft-2) merged with the first-draft update
 of the same morning, under the documentation standard (every update reviews each figure for currency, accuracy
@@ -37,6 +37,20 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   not G3); both stay current. fig_roadmap and fig_orgchart: no node changed status (all three pull requests sit
   inside v0.1.8.2, already drawn as in progress).
 
+- Fifth pass, 19 December 2026 (second updates record, 62 pages): the merges after the 61-page build (pull
+  requests 122, 123, 125 and 127), the two open pull requests (101 and 126, not in force) and the v0.1.8.2 release
+  battery's relaunch checked against fig_runcost, fig_g3cost, fig_g3time, fig_runs and fig_roadmap.
+  fig_runs: the release battery of 07:27 MST (held by its preflight), its relaunch of 07:34 MST (failed G0 on the
+  rev. 18 erratum E11, fixed by pull request 123) and the cold rehearsal started 08:18 MST have no row, because
+  none has a run directory in runs_v0182.py's list and the rehearsal had no result when this draft was built; the
+  caption now names the three launches that are not drawn instead of saying that no release run had started.
+  fig_runcost: caption names pull request 126 (open) as the amendment that a release waits for. fig_roadmap: the
+  release-run box in the v0.1.8.2 column said only that two steps failed and fixes merged; it now adds that the
+  relaunch failed G0 and was fixed (123), and the source comment and the caption (merged pull requests) say so.
+  Pull requests 101 and 126 are open and are not drawn as merged anywhere. fig_g3cost and fig_g3time: no value or
+  status changed (none of the four merged pull requests touches G3). fig_orgchart: git maintenance still reads
+  integration open, pull request 101, which is still true.
+
 ## Accuracy
 
 - fig_g3time (new in this merge, the measured chart from the first-draft update): six values traced to the G3
@@ -67,6 +81,14 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   requests and the preflight hold (126 GB free, 160 GB needed); the G3 estimate in the updates record (about 50
   minutes to about 38 s) is stated as an estimate in the text, not drawn.
 
+- Fifth pass: no measured value changed. The new roadmap text cites only pull request 123's merged commit
+  (788b519) and the relaunch time given in its description (07:34 MST). runs_v0182.py --check regenerated the
+  timeline data from the run directories and found it equal to the committed file (it reads only the directories
+  it names, so the release rehearsal's directory is not read). The figures in the updates rows (1,908 and 1,892
+  tests in 88 files; 412 of 412 cases and 32 of 32 attacks on the branch of pull request 126) are quoted from the
+  pull request descriptions and are not drawn. The roadmap page was rendered and inspected: the changed box fits
+  its column and overlaps nothing.
+
 ## Relevance
 
 - fig_g3cost and fig_g3time are both kept: the diagram explains the mechanism (key, lookup, revocation); the
@@ -76,6 +98,9 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
 
 - Fourth pass: all 20 figure files remain referenced; none removed. The four figures named in the brief keep
   their place: fig_runcost and fig_runs now carry the release-rule and preflight caveats the updates require.
+
+- Fifth pass: all 20 figure files remain referenced; none removed or added. No figure is drawn for the open pull
+  requests (101, 126): a figure of an unmerged change would be redrawn when it lands.
 
 ## New figures
 
@@ -90,3 +115,11 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   figure. Considered and not added: a figure of the four places a release is forced cold; it would draw code
   paths of an amendment that is not merged and would be redrawn when it lands. When the release battery of
   v0.1.8.2 completes, a row for it belongs in fig_runs (from its run directory, through runs_v0182.py).
+
+- Fifth pass: the second updates record is a table (eleven rows now), not a figure. Considered and not added: a
+  figure of the release-battery history of 19 December (held at 07:27 MST, G0 failure at 07:34 MST, rehearsal at
+  08:18 MST); it is three launches with no step result yet, so fig_runs is the place for it. When the rehearsal
+  of the release run finishes, it should get a row in fig_runs: add its run directory to runs_v0182.py (start
+  from the directory's birth time, end from the timed line, failed steps from the FAIL lines), regenerate
+  fig_runs_data.tex with the script, and run its --check. It is not added now because it had no result and
+  its directory belongs to a run in progress.
