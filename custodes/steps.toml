@@ -439,17 +439,55 @@ version_cmd = ["{python}", "-c", "import importlib.metadata as m, sys, beartype;
 setup = "bash tools/setup_env.sh"
 
 [[step]]
+id = "beartype_part1"
+group = "Re-checks"
+title = "pytest under beartype.claw, part 1 of 3"
+description = "Runs part 1 of 3 of the pytest suite (all but the lean_kernel tests) with beartype.claw on: the files tools/pytest_parts.py assigns it by measured seconds. The beartype step merges the three parts into one result, which is also the pytest_scripts verdict. A failure means a test failed or a call broke its type hints."
+command = ["{python}", "tools/beartype_step.py", "--part", "1/3", "--part-out", "{results}/beartype_part1.json"]
+needs = ["python", "pytest", "beartype"]
+est_s = 400   # F2: about 250 s of measured test time per part (tools/pytest_durations.json, 19 Dec 2026), x1.6 for a
+# loaded battery (the whole suite took 794.3 s in the 19 Dec release run, 485.6 s alone on 18 Dec)
+timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
+interpreter = "venv"
+
+[[step]]
+id = "beartype_part2"
+group = "Re-checks"
+title = "pytest under beartype.claw, part 2 of 3"
+description = "Runs part 2 of 3 of the pytest suite (all but the lean_kernel tests) with beartype.claw on: the files tools/pytest_parts.py assigns it by measured seconds. The beartype step merges the three parts into one result, which is also the pytest_scripts verdict. A failure means a test failed or a call broke its type hints."
+command = ["{python}", "tools/beartype_step.py", "--part", "2/3", "--part-out", "{results}/beartype_part2.json"]
+needs = ["python", "pytest", "beartype"]
+est_s = 400   # F2: about 250 s of measured test time per part (tools/pytest_durations.json, 19 Dec 2026), x1.6 for a
+# loaded battery (the whole suite took 794.3 s in the 19 Dec release run, 485.6 s alone on 18 Dec)
+timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
+interpreter = "venv"
+
+[[step]]
+id = "beartype_part3"
+group = "Re-checks"
+title = "pytest under beartype.claw, part 3 of 3"
+description = "Runs part 3 of 3 of the pytest suite (all but the lean_kernel tests) with beartype.claw on: the files tools/pytest_parts.py assigns it by measured seconds. The beartype step merges the three parts into one result, which is also the pytest_scripts verdict. A failure means a test failed or a call broke its type hints."
+command = ["{python}", "tools/beartype_step.py", "--part", "3/3", "--part-out", "{results}/beartype_part3.json"]
+needs = ["python", "pytest", "beartype"]
+est_s = 400   # F2: about 250 s of measured test time per part (tools/pytest_durations.json, 19 Dec 2026), x1.6 for a
+# loaded battery (the whole suite took 794.3 s in the 19 Dec release run, 485.6 s alone on 18 Dec)
+timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
+interpreter = "venv"
+
+[[step]]
 id = "beartype"
 group = "Code quality"
 title = "Beartype: runtime type checks over the test suite"
 description = "Runs the pytest suite (all but the lean_kernel tests; its counts are also the pytest_scripts verdict) with beartype.claw on over the project's own code (custodes_cert, gates, tools, the python/ scripts), in the test process and in every Python subprocess it starts, so every annotated function of a module imported by name checks its arguments, return values and annotated variables at run time. Never part of the shipped package. Then turns the claw off and requires tests/test_beartype_claw.py to fail. A failure means a value did not match its annotation at run time, a function could not be checked, a test failed, or the planted fault was missed."
-command = ["{python}", "tools/beartype_step.py", "--result", "{result}"]
+command = ["{python}", "tools/beartype_step.py", "--result", "{result}", "--from-parts", "{results}", "--parts", "3"]
+after = ["beartype_part1", "beartype_part2", "beartype_part3"]   # F2: it merges their results (the suite ran once, in three parts)
 # Not exclusive since v0.1.8.2: it was, because it and pytest_scripts each ran the whole suite and wrote the same
 # sabotage copies. Now its run is the only run of the suite (pytest_scripts reads its counts) and every sabotage
 # copy is unique to its run (tools/sabotage_tmp.py), so it runs beside pytest_lean and the rest.
 needs = ["python", "pytest", "beartype"]
-est_s = 794   # the same suite as pytest_scripts ran it in the 19 Dec 2026 release run beside the other steps: 794.3 s
-timeout_s = 1620   # A3: its work changed (it now runs beside the battery, not alone after it): 794.3 s x2, rounded up to a minute, floor 300 s
+est_s = 30   # F2: merging the parts plus the planted fault (tests/test_beartype_claw.py with the claw off); the suite
+# itself runs in beartype_part1..3
+timeout_s = 1620   # kept: with a part result missing the step runs the whole suite itself (794.3 s x2)
 interpreter = "venv"
 # scope: the files the claw decorates (v0.1.8.1 release fix: the list predated waves 1 to 3). The copies in the six
 # G2 heartbeat fixtures left it in v0.1.8.2: tests/test_heartbeats.py runs them through G0 in a lean_kernel test, which
