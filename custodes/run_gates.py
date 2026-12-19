@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -57,10 +57,12 @@ def receipt_verdicts(root: Path = HERE) -> tuple[dict[str, str], str]:
     if probs:
         return {}, f"receipt reuse refused, every gate runs: {probs[0]}"
     loaded: object = receipt.load(rp)
-    rec: dict[str, Any] = loaded if isinstance(loaded, dict) else {}
+    rec: dict[str, Any] = cast("dict[str, Any]", loaded) if isinstance(loaded, dict) else {}
     if rec.get("target") != RECEIPT_TARGET:
         return {}, f"receipt reuse refused, every gate runs: the receipt's target is {rec.get('target')!r}, not {RECEIPT_TARGET}"
-    status = {str(s.get("step")): str(s.get("status")) for s in rec.get("steps", []) if isinstance(s, dict)}
+    steps: list[object] = list(rec.get("steps") or [])
+    rows = [cast("dict[str, object]", s) for s in steps if isinstance(s, dict)]
+    status = {str(s.get("step")): str(s.get("status")) for s in rows}
     src = f"signed receipt of run {rec.get('run_id')} for tree {str(rec.get('tree_hash'))[:12]} (verified)"
     out = {g: f"REUSED {g}: PASS in the {src}, not run here" for g, sid in RECEIPT_GATES.items()
            if status.get(sid) == "PASS"}
