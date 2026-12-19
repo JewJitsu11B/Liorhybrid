@@ -15,7 +15,7 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1705 tests in 73 files.
+- 12. Test suite: 1710 tests in 74 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -1278,7 +1278,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1705 tests in 73 files.
+**Total:** 1710 tests in 74 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1297,6 +1297,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_declledger.py` | 10 |
 | `tests/test_declledger_incremental.py` | 1 |
 | `tests/test_declledger_order.py` | 5 |
+| `tests/test_declledger_release.py` | 5 |
 | `tests/test_declledger_sabotage.py` | 22 |
 | `tests/test_declseed.py` | 19 |
 | `tests/test_doc_stats.py` | 21 |
