@@ -239,3 +239,24 @@ def test_mirror_split_commit_is_bound_by_its_tree(tmp_path: Path) -> None:
     git(mirror, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
     git(mirror, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "diverged")
     assert any("is not the tag's commit" in p for p in w.problems(commit=git(mirror, "rev-parse", "HEAD")))
+
+
+@needs_ssh
+def test_release_attach_checks_before_it_creates_the_release(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """tools/release_attach.py: the same verifier first; the gh command attaches the signed decision and the dists
+    and tags the given mirror commit. Planned only (dry run): nothing is created here."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("release_attach", REPO / "tools" / "release_attach.py")
+    assert spec is not None and spec.loader is not None
+    ra = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ra)
+    (w.root / "pyproject.toml").write_text('[project]\nversion = "0.1.8.2"\n', encoding="utf-8")
+    probs, cmd = ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)
+    assert probs == [], probs
+    assert cmd[:4] == ["gh", "release", "create", "v0.1.8.2"] and cmd[cmd.index("--target") + 1] == w.commit
+    names = {Path(c).name for c in cmd}
+    assert {"receipt.json", "receipt.json.sig", "report.json", "report.json.sig"} <= names
+    assert set(rg.dist_hashes(w.dists)) <= names
+    tamper(w)
+    probs, _ = ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)
+    assert probs, "a tampered receipt must stop the attach step"
