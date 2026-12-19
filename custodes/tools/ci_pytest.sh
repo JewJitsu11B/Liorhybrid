@@ -33,7 +33,7 @@ for checker in mypy pyright; do
   case $r in 0) ;; 1) note 1 ;; *) note 2 ;; esac
 done
 echo "::group::pytest -m \"$MARKERS\""
-"$PY" -m pytest -q -p no:cacheprovider -rs -m "$MARKERS" "$@" tests 2>&1 | tee "$out/pytest.log"
+"$PY" -m pytest -q -p no:cacheprovider -rfEs -m "$MARKERS" "$@" tests 2>&1 | tee "$out/pytest.log"
 r=${PIPESTATUS[0]}
 echo "::endgroup::"
 res[pytest]=$r
