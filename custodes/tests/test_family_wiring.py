@@ -127,7 +127,7 @@ def _famscope(script: Path, case: Path) -> subprocess.CompletedProcess[str]:
 def test_famscope_cases() -> None:
     fx = ROOT / "gates" / "fixtures" / "famscope"
     cases = sorted(p for p in fx.iterdir() if p.is_dir())
-    assert len(cases) == 10   # 6, plus the four F3b cases (s18c)
+    assert len(cases) == 11   # 6, plus the four F3b cases (s18c), plus the unknown scope exclusion
     for c in cases:
         exp = (c / "expect").read_text().splitlines()
         r = _famscope(ROOT / "gates" / "famscope_check.py", c)

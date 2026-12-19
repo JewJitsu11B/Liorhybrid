@@ -25,6 +25,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -82,6 +83,46 @@ SLOW_SECONDS = 60.0
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers", f"slow: a check script whose baseline run took over {SLOW_SECONDS:.0f} s (deselect with -m 'not slow')")
+
+
+# The CI job (.github/workflows/custodes-ci.yml, tools/ci_pytest.sh) runs -m "not lean and not gpu and not signing".
+# tests/ci_needs.toml lists the test files (or single tests of a file) that need a Lean build, a GPU or a signing
+# key; each gets its marker here, at collection. The markers are declared in pyproject.toml.
+CI_NEEDS = Path(__file__).resolve().parent / "ci_needs.toml"
+CI_MARKERS = ("lean", "gpu", "signing")
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def _load_toml(text: str) -> dict[str, Any]:
+        return tomllib.loads(text)
+else:  # pyproject's floor is 3.10, where tomllib does not exist; the suite itself runs on 3.14t
+    def _load_toml(text: str) -> dict[str, Any]:
+        raise RuntimeError("reading tests/ci_needs.toml needs Python 3.11 or newer")
+
+
+def ci_needs(path: Path = CI_NEEDS) -> dict[str, tuple[str, str, frozenset[str]]]:
+    """file name -> (marker, reason, the tests it applies to: a function name covers all its parameters, a name
+    with [params] one instance; empty: every test of the file)."""
+    doc = _load_toml(path.read_text(encoding="utf-8"))
+    out: dict[str, tuple[str, str, frozenset[str]]] = {}
+    for e in doc.get("file", []):
+        marker = str(e["marker"])
+        if marker not in CI_MARKERS:
+            raise ValueError(f"{path.name}: {e.get('path')}: unknown marker {marker!r}; known: {', '.join(CI_MARKERS)}")
+        out[str(e["path"])] = (marker, str(e["why"]), frozenset(str(t) for t in e.get("tests", [])))
+    return out
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    needs = ci_needs()
+    for item in items:
+        e = needs.get(item.path.name)
+        if e is None:
+            continue
+        marker, why, only = e
+        if not only or item.name in only or getattr(item, "originalname", item.name) in only:
+            item.add_marker(getattr(pytest.mark, marker)(reason=why))
 
 
 @pytest.fixture(scope="session")
