@@ -14,12 +14,12 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: custodes/rust
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
     # The same format check as the mirror's custodes/.github/workflows/rust.yml (v0.1.8.2 item 7): without it a
     # push that passes here failed the mirror's Format step. The toolchain (with rustfmt) comes from
     # custodes/rust-toolchain.toml, found upwards from this working directory.

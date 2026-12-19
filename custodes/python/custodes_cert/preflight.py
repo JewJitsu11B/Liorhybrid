@@ -76,6 +76,7 @@ R_PYTHON = "preflight: python out of range"
 R_UNPINNED = "preflight: binary not pinned"
 R_HASH = "preflight: binary hash mismatch"
 R_SHADOW = "preflight: binary shadowed on PATH"
+R_SSH_KEYGEN = "preflight: ssh-keygen not trusted"
 R_KEY_MISSING = "preflight: signing key missing"
 R_KEY_MODE = "preflight: signing key mode"
 R_KEY_HEADER = "preflight: signing key header"
@@ -355,6 +356,27 @@ def _elan_bin_dir(lean_dir: Path, env: Mapping[str, str]) -> str | None:
     """The toolchain's bin folder (where `lake` itself lives; lake has no pin of its own)."""
     r = _run(["elan", "which", "lean"], lean_dir, env)
     return str(Path(r.stdout.strip()).parent) if r.returncode == 0 and r.stdout.strip() else None
+
+
+# ------------------------------------------------------------------------------- general: ssh-keygen
+
+def check_ssh_keygen(c: Check, env: Mapping[str, str], exe: Path | None = None) -> None:
+    """The ssh-keygen that decides every signature verdict (pinning audit item 5): sign.ssh_keygen_path()'s
+    binary (or `exe`) must be root-owned and not group or world writable, and the first ssh-keygen on the run's
+    PATH (what helper scripts call by name) must be that same file."""
+    if exe is None:
+        given = env.get(sign.SSH_KEYGEN_ENV)
+        exe = Path(given) if given else sign.default_ssh_keygen()
+    why = sign.ssh_keygen_problem(exe)
+    if why is not None:
+        c.fail(R_SSH_KEYGEN, why)
+        return
+    real = exe.resolve()
+    w = shutil.which("ssh-keygen", path=env.get("PATH", ""))
+    if w is not None and Path(w).resolve() != real:
+        c.fail(R_SHADOW, f"ssh-keygen: {w} is first on PATH; it is not the trusted {real}")
+        return
+    c.note(f"ssh-keygen {real} sha256 {_sha256(real)[:12]}")
 
 
 # -------------------------------------------------------------------------------------- general: keys
@@ -886,6 +908,7 @@ def general_checks(p: RunPlan) -> list[Check]:
            timed("toolchain", lambda c: check_toolchain(c, lean_dir, env)),
            timed("binaries", lambda c: check_binaries(c, lean_dir, pin_file, env))]
     if p.signs or p.release:
+        out.append(timed("ssh-keygen", lambda c: check_ssh_keygen(c, env)))
         out.append(timed("keys", lambda c: check_keys(c, p.root, key_path(env), p.kinds, p.release)))
     out += [timed("tree", lambda c: check_tree(c, p.root, receipt.exclusions(p.root, report_dir), p.lock_held)),
             timed("setup", lambda c: check_setup(c, p.root, p.steps)),

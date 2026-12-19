@@ -81,6 +81,7 @@ INPUT_FILES: tuple[str, ...] = (
     "tools/selftest_advanced.py",      # the self-test
     "tools/selftest_sample.py",        # its mode, sample and trend (this module)
     "tools/requirements-lock.txt",     # the Python environment pin
+    "tools/independent/cadabra/requirements-py312.txt",   # Cadabra2's sympy and mpmath (hashed lock)
 )
 # Folders, relative to the checkout: every file below them (build output and caches excepted, see SKIP_DIRS),
 # less the subfolders INPUT_TREE_SKIP names (code under test, not the test).

@@ -19,6 +19,11 @@ A receipt states what a run checked and what it found, signed by the battery key
 - `declledger_head` (optional) is the declaration ledger's checkpoint at the end of the run (declledger.py): a
   signed copy of the freshness checkpoint, so a ledger rolled back together with its pin file is still refused.
 - `report_sha256` binds the receipt to the exact report.json bytes of the run.
+- `environment` (optional; schema custodes.environment/1) records what no pin fixes: the interpreter's full
+  version, the sha256 of tools/requirements-lock.txt, the identity of the installed set (sha256 of the sorted
+  name==version list), the ssh-keygen that signed (path, sha256, OpenSSH version) and the behavior-changing
+  variables that were set (ENV_VARS; the signing key only by fingerprint). Recorded, not enforced (pinning audit
+  item 8); receipts written before it lack the key, which is allowed.
 - No floating-point values: signed documents carry integers and strings only.
 
 The receipt is written as canonical JSON (schema.canonical, no trailing newline) to <report dir>/receipt.json,
@@ -28,7 +33,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
@@ -39,7 +46,7 @@ RECEIPT_SCHEMA = "custodes.receipt/1"
 KEYS = ("schema", "run_id", "started", "finished", "release", "exit_code", "tree_hash", "tree_hash_start",
         "tree_exclude", "toolchain", "binaries", "override_log_head", "report_sha256", "steps", "policy", "signer")
 # optional keys (v0.1.8.1 wave 3): absent from receipts written before them, so a receipt without them still holds
-OPTIONAL_KEYS = ("max_heartbeats", "declledger_head")
+OPTIONAL_KEYS = ("max_heartbeats", "declledger_head", "environment")
 LATEST_REL = Path(".custodiet") / "receipt.json"
 ALWAYS_EXCLUDED = (".custodiet",)
 JsonObj = dict[str, Any]
@@ -98,6 +105,83 @@ def ledger_head(root: Path) -> JsonObj | None:
         return None
 
 
+ENV_SCHEMA = "custodes.environment/1"
+LOCK_REL = Path("tools") / "requirements-lock.txt"
+# Variables that change a verdict, what is trusted, or how a step runs (pinning audit B1, plus LEAN_NUM_THREADS);
+# recorded when set. Resource-only variables other than LEAN_NUM_THREADS are left to the timing ledger.
+ENV_VARS = ("CUSTODES_COLD", "CUSTODES_SIGNING_KEY", "CUSTODES_RELEASE_FPR", "CUSTODES_DECLLEDGER_PIN",
+            "CERTBATCH_ALLOW_UNSIGNED", "CUSTODES_BEARTYPE_CLAW", "CUSTODES_SAT_BIN", "CUSTODES_CADABRA_SYMPY",
+            "CUSTODES_PANDOC", "CUSTODES_PYTHON", "CUSTODES_SSH_KEYGEN", "CUSTODIET_LEAN_HOME", "LEAN_PATH",
+            "LEAN_NUM_THREADS")
+
+
+def _file_sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def installed_set() -> list[str]:
+    """`name==version` of every distribution the running interpreter sees, names in PEP 503 form, sorted."""
+    import re
+    from importlib import metadata
+    out: set[str] = set()
+    for d in metadata.distributions():
+        name = d.metadata["Name"]
+        if name:
+            out.add(f"{re.sub(r'[-_.]+', '-', name).lower()}=={d.version}")
+    return sorted(out)
+
+
+def _variable(name: str, value: str) -> JsonObj:
+    """What the receipt keeps of one variable: the signing key only by its public key's fingerprint (never its
+    path or content); a value naming an existing file also by that file's sha256."""
+    if name == "CUSTODES_SIGNING_KEY":
+        from . import release_pin
+        pub = Path(value).expanduser().with_name(Path(value).name + ".pub")
+        try:
+            parts = pub.read_text(encoding="utf-8").split()
+            return {"fingerprint": release_pin.fingerprint(parts[0], parts[1])}
+        except (OSError, ValueError, IndexError):
+            return {"fingerprint": None}
+    rec: JsonObj = {"value": value}
+    p = Path(value).expanduser()
+    if value and p.is_absolute() and p.is_file():
+        try:
+            rec["sha256"] = _file_sha256(p)
+        except OSError:
+            pass
+    return rec
+
+
+def environment(root: Path, env: Mapping[str, str] | None = None) -> JsonObj:
+    """The conditions of the run that no pin fixes (pinning audit item 8): recorded, signed with the receipt, never
+    enforced. The interpreter's full version; the lock file's sha256; the identity of the installed set (sha256 of
+    the sorted name==version lines); the ssh-keygen that signed; the behavior-changing variables that are set."""
+    import platform
+    import sys
+    e = os.environ if env is None else env
+    lock = root / LOCK_REL
+    inst = installed_set()
+    try:
+        ssh: JsonObj = dict(sign.ssh_keygen_identity())
+    except sign.SignError as err:
+        ssh = {"error": str(err)}
+    return {
+        "schema": ENV_SCHEMA,
+        "python": sys.version,
+        "python_implementation": platform.python_implementation(),
+        "platform": platform.platform(),
+        "lock_sha256": _file_sha256(lock) if lock.is_file() else None,
+        "installed_sha256": hashlib.sha256("\n".join(inst).encode()).hexdigest(),
+        "installed_count": len(inst),
+        "ssh_keygen": ssh,
+        "variables": {k: _variable(k, e[k]) for k in ENV_VARS if k in e},
+    }
+
+
 def build(*, root: Path, run_id: str, started: str, finished: str, release: bool, exit_code: int,
           tree_hash_start: str, exclude: tuple[str, ...], report_json: Path, steps: list[JsonObj],
           policy: JsonObj | None, signer: str | None, max_heartbeats: JsonObj | None = None) -> JsonObj:
@@ -107,6 +191,7 @@ def build(*, root: Path, run_id: str, started: str, finished: str, release: bool
     head = ledger_head(root)
     if head is not None:
         extra["declledger_head"] = head
+    extra["environment"] = environment(root)
     return {
         "schema": RECEIPT_SCHEMA, "run_id": run_id, "started": started, "finished": finished,
         "release": bool(release), "exit_code": int(exit_code),
@@ -143,6 +228,9 @@ def structure_problems(rec: object) -> list[str]:
         out.append(f"receipt schema is {rec.get('schema')!r}, expected {RECEIPT_SCHEMA!r}")
     if "steps" in rec and not is_list(rec["steps"]):
         out.append("receipt steps must be a list")
+    envb: object = rec.get("environment", {"schema": ENV_SCHEMA})
+    if not (is_obj(envb) and envb.get("schema") == ENV_SCHEMA):
+        out.append(f"receipt environment must be an object of schema {ENV_SCHEMA!r}")
     return out
 
 
