@@ -206,7 +206,7 @@ exclusive = true   # reads the results the self-test step writes, so it runs aft
 id = "selftest_advanced"
 group = "Self-tests"
 title = "Advanced self-test (paper)"
-description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer (24 threads). Record-only: the papers' result is recorded and signed into the receipt in every release, and its failures become patch items that never block a release (Sam's standing rule; zero paper failures is the v0.2 line). A release refuses only when this step did not run (absent, SKIP or REUSED)."
+description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer. Full when no full run is recorded under its input key (a sha256 over its code, manifests, check scripts, gates, targets, toolchain and checker pins, and Python and Cadabra environment), else a sampled run: a real run of a stratified sample of claims and faults (every layer, one target, in key-fixed rotation), with its own verdict, never REUSED or SKIP. Every run is appended to the trend log, which flags any item that changed against its last run. Record-only: the papers' result is recorded and signed into the receipt in every release, and its failures become patch items that never block a release (Sam's standing rule; zero paper failures is the v0.2 line). A release refuses only when this step did not run (absent, SKIP or REUSED)."
 command = ["{python}", "tools/selftest_advanced.py", "--jobs", "8"]
 kind = "record"   # A2 + A6, v0.1.8.1 step 17: runs in every release battery, its verdict never decides
 # Runs beside the battery, not alone after it (owner, 18 December 2026: "Put the self-test beside the battery
