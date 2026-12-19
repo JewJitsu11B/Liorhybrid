@@ -1,12 +1,12 @@
 % Page recaps: one plain-English sentence per page, shown in the footer of that page.
-% Keyed by the printed page number; rewritten after the layout of the second draft was final (60 pages, 18 December 2026).
+% Keyed by the printed page number; rewritten from a fresh page dump after the layout of the evening update was final (62 pages, 18 December 2026).
 % A page without one prints "MISSING PAGE RECAP" in red, so a missing recap cannot pass unnoticed.
 % If the layout changes, rewrite the recaps from the new page breaks.
 \pagerecap{1}{What this manual is, who wrote it, and the bottom line: claims are checked through certificates a small kernel verifies.}
-\pagerecap{2}{The bottom line, continued: what is new in this draft, from the v0.1.8.1 release to the paused v0.1.8.2 battery, the declaration ledger and the structures plan.}
+\pagerecap{2}{The bottom line, continued: what is new in this draft, from the v0.1.8.1 release to the declaration ledger, now built and measured, and the iteration-time plan.}
 \pagerecap{3}{What each earlier revision added, and the contents.}
-\pagerecap{4}{The rest of the contents.}
-\pagerecap{5}{The revision status of this draft, and the design philosophy: minimal-to-zero trust.}
+\pagerecap{4}{The rest of the contents, and the start of this draft's revision status.}
+\pagerecap{5}{The revision status, including the evening update, and the design philosophy: minimal-to-zero trust.}
 \pagerecap{6}{The system as a diagram of authority: the constitution, the owner, nine branches, shared mathematical services, and what no branch can do.}
 \pagerecap{7}{The design philosophy, continued, the local-to-global problem in plain words, and why it matters.}
 \pagerecap{8}{What has been proved so far, and what sets the tool apart.}
@@ -16,49 +16,51 @@
 \pagerecap{12}{The three linear-programming answers and their witnesses, and the start of the first benchmark of four papers.}
 \pagerecap{13}{How the benchmark ran as agent work, the tool gap it exposed, and the start of the plan through v0.2.}
 \pagerecap{14}{The benchmark counts, and the bar every family of certificates must clear.}
-\pagerecap{15}{The release roadmap: what is released, what is in progress and what is planned, and the v0.1.8 decisions.}
+\pagerecap{15}{The release roadmap: what is released, what is in progress (the ledger, the self-test beside the battery, git maintenance) and what is planned.}
 \pagerecap{16}{The order of work and the verified work, release by release.}
 \pagerecap{17}{Closing v0.1.6, and the v0.1.8 hardening steps, starting with the release decision in Lean.}
 \pagerecap{18}{The v0.1.8 hardening steps that made the release chain itself checkable.}
 \pagerecap{19}{The last hardening steps, and the v0.1.8.1 release with its refused signed battery.}
 \pagerecap{20}{The v0.1.8.1 catch-up plan: a preflight, record-only steps, an incident log, and the waves that reached the main branch.}
 \pagerecap{21}{The v0.1.8.1 release preparation, the full non-release battery, and Arrow's base case proved by SAT.}
-\pagerecap{22}{The families v0.1.8.1 shipped, and the start of the work in progress: v0.1.8.2.}
-\pagerecap{23}{v0.1.8.2 merged but not released, why gate G3 is slow, the declaration ledger being built to fix it, and the addressing plan.}
-\pagerecap{24}{Where G3's time goes against the declaration ledger, and the addressing plan's storage, hazards and decisions.}
-\pagerecap{25}{The addressing plan in one picture, and five mathematical structures, each with a job, a use now and a prepared use.}
-\pagerecap{26}{The structures table, continued: how a small change propagates, and the incremental ledger.}
-\pagerecap{27}{Copulas: Fr\'echet bounds, the catch matrix and the certified linear program, and what today's data allow.}
-\pagerecap{28}{Where the structure results are filed, cross-testing (N6), value-of-information scheduling (N7), and the start of the stateful-components plan: memory is lossy or non-conservative.}
-\pagerecap{29}{One abstraction with two instances, the seven-step rule, and the problems that justify advanced mathematics.}
-\pagerecap{30}{The stateful components classified, then future work: building results on checked results, and the semiotics corpora.}
-\pagerecap{31}{Future work: step 0 of v0.1.9, a Rust re-check for every spec, imaging fidelity, and the certificate library.}
-\pagerecap{32}{Future work: lemma certificates and image decoders in the Library, certification in idle time, GPUs only as producers, the public alpha, and what comes after v0.2.}
-\pagerecap{33}{The rediscovery benchmark's two arms, and the start of the paper-standards plan.}
-\pagerecap{34}{Two classic games drawn as best responses, the locked ruling, the standard, and the auditor's sign-off.}
-\pagerecap{35}{The auditor's work, the open decisions, and the first evaluation of a paper the system wrote.}
-\pagerecap{36}{How the system's paper scored against two baselines, two findings about the pipeline, the revision, the rule for machine revision, and the next steps.}
-\pagerecap{37}{Who decides what in the paper-standards plan, and the next steps toward a licensed release and pilot use.}
-\pagerecap{38}{Questions a careful reader will ask, such as who checks the checker and what adoption costs, and the start of the glossary.}
-\pagerecap{39}{The glossary, and the technical report's question and short answer.}
-\pagerecap{40}{How a correct proof can still miss the point, the gates that close that gap, and how the obstruction is made computable.}
-\pagerecap{41}{How a gluing problem becomes a finite computation the kernel checks, and whether a finer cover changes the answer.}
-\pagerecap{42}{Where finite answers stop, the sphere and torus explained, and projective planes told apart by the cup product.}
-\pagerecap{43}{The number systems behind projective planes, the same gluing question for probabilities, and the gauge examples.}
-\pagerecap{44}{Gauge bundles told apart by checked invariants, and certified inference as Kan extensions.}
-\pagerecap{45}{The proved properties of the bounds, why the inference layer abstains, and the start of a proposal, not yet approved, for limiting judgment by the evidence.}
-\pagerecap{46}{The mediation example, and the discretion proposal: the band, provenance and the roles.}
-\pagerecap{47}{How evidence bounds a ruling and a decision narrows it, then certificates for linear programs.}
-\pagerecap{48}{The release decision as a proved Lean program, and what each family of certificates certifies.}
-\pagerecap{49}{What each family certifies, continued, and the start of what is still trusted.}
-\pagerecap{50}{What is still trusted, and how each trusted item could be removed.}
-\pagerecap{51}{The last trusted items, including reuse under the declaration ledger in progress, and testing each domain against known answers.}
-\pagerecap{52}{The known-answer sources for each domain, and what cannot be tested against outside data.}
-\pagerecap{53}{Known-answer testing next steps, and the checks behind this draft: the signed release battery and the v0.1.8.2 battery paused at G3.}
-\pagerecap{54}{Checks behind rev.~18, the papers' baseline and the v0.1.8.1 tooling, and the first steps behind rev.~17.}
-\pagerecap{55}{Checks behind rev.~17, continued: steps 3 to 5 and the integration checks.}
-\pagerecap{56}{The signed reuse of G3 verdicts, and the memory pool.}
-\pagerecap{57}{The paused Library builder, and checks behind revisions 15 and 16 with the v0.1.6 release batteries.}
-\pagerecap{58}{Checks behind earlier revisions, back to rev.~12.}
-\pagerecap{59}{The self-test that certified rev.~12, and the open-source tools all of this rests on.}
-\pagerecap{60}{The tool versions and the works cited.}
+\pagerecap{22}{The families v0.1.8.1 shipped, and the start of the work in progress: v0.1.8.2 and why gate G3 is slow.}
+\pagerecap{23}{Why G3 re-checked everything, and the declaration ledger as built: one store, content-only keys, seeding from signed bundles, and its measurements.}
+\pagerecap{24}{Where G3's time goes against the ledger, the limit left for later, the maintenance merged today, and why the same mathematics kept being checked again.}
+\pagerecap{25}{The iteration-time targets, the seven parts of the plan with what is built, in progress or planned, the owner's decisions, and the start of the addressing plan.}
+\pagerecap{26}{What each step of a reusing run costs, measured against projected, the addressing plan's hazards and decisions, and the start of the structures plan.}
+\pagerecap{27}{The structures table, continued: order of events, and how a small change propagates through the incremental ledger.}
+\pagerecap{28}{Copulas: Fr\'echet bounds, the catch matrix and the certified linear program, and what today's data allow.}
+\pagerecap{29}{Where the structure results are filed, cross-testing (N6), value-of-information scheduling (N7), and the start of the stateful-components plan: memory is lossy or non-conservative.}
+\pagerecap{30}{The addressing plan in one picture, and one abstraction with two instances.}
+\pagerecap{31}{The seven-step rule, the problems that justify advanced mathematics, and the stateful components classified.}
+\pagerecap{32}{The classification, concluded, then future work: building results on checked results, the semiotics corpora, and step 0 of v0.1.9.}
+\pagerecap{33}{Future work: imaging fidelity, the certificate library, known-answer validation, and GPUs only as producers.}
+\pagerecap{34}{Future work: the public alpha, the retrospective discovery benchmark, and nonlinear optimization and dynamics after v0.2.}
+\pagerecap{35}{Two classic games drawn as best responses, and the start of the paper-standards plan with its separation of duties.}
+\pagerecap{36}{The locked ruling, the standard, what Lean decides, and the open decisions of the paper-standards plan.}
+\pagerecap{37}{The first evaluation of a paper the system wrote, and two findings about the pipeline.}
+\pagerecap{38}{How the system's paper scored against two baselines, its verdict and revision, and the next steps toward a licensed release.}
+\pagerecap{39}{Who decides what in the paper-standards plan, and questions a careful reader will ask.}
+\pagerecap{40}{The last questions, the glossary, and the technical report's question and short answer.}
+\pagerecap{41}{How a correct proof can still miss the point, the gates that close that gap, and how the obstruction is made computable.}
+\pagerecap{42}{How a gluing problem becomes a finite computation the kernel checks, and whether a finer cover changes the answer.}
+\pagerecap{43}{Where finite answers stop, the sphere and torus explained, and projective planes told apart by the cup product.}
+\pagerecap{44}{The number systems behind projective planes, the same gluing question for probabilities, and the gauge examples.}
+\pagerecap{45}{Gauge bundles told apart by checked invariants, and certified inference as Kan extensions.}
+\pagerecap{46}{The proved properties of the bounds, why the inference layer abstains, and the start of a proposal, not yet approved, for limiting judgment by the evidence.}
+\pagerecap{47}{The mediation example, and the discretion proposal: the band, provenance and the roles.}
+\pagerecap{48}{How evidence bounds a ruling and a decision narrows it, then certificates for linear programs.}
+\pagerecap{49}{What the linear-programming certificates prove, and the release decision as a proved Lean program.}
+\pagerecap{50}{The release decision, concluded, what each family of certificates certifies, and the start of what is still trusted.}
+\pagerecap{51}{What is still trusted, and how each trusted item could be removed.}
+\pagerecap{52}{The last trusted items, including reuse under the declaration ledger and its seeded keys, and testing each domain against known answers.}
+\pagerecap{53}{The known-answer sources for each domain, and what cannot be tested against outside data.}
+\pagerecap{54}{Known-answer next steps, the checks behind this draft, and the findings of the day: where the self-test's time went and why CI missed failing tests.}
+\pagerecap{55}{The integration brief, the build of this document, and the papers' baseline behind rev.~18.}
+\pagerecap{56}{The v0.1.8.1 tooling fixes, and the first steps behind rev.~17.}
+\pagerecap{57}{Checks behind rev.~17, continued: step 5, the integration checks and the final non-release battery.}
+\pagerecap{58}{The memory pool, the paused Library builder, the papers' baseline, and corrections made during the release.}
+\pagerecap{59}{Checks behind earlier revisions, back to rev.~12.}
+\pagerecap{60}{The checks behind rev.~12 in a table, and the self-test that certified rev.~12.}
+\pagerecap{61}{The self-test's notes, the open-source tools all of this rests on, with their versions, and the start of the works cited.}
+\pagerecap{62}{The works cited, concluded.}

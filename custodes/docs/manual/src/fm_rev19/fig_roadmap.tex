@@ -2,6 +2,7 @@
 % illegible when scaled to the line width). Row 1: releases made or being made; row 2: planned.
 % Each row follows the order of work. Version numbers name the content, not the order.
 % Sources: RELEASE_CHECKLIST_v0.1.8.1.md, v0182_report.md, V0.1.9_PLAN.md (step 0b), PAPER_STANDARDS_PLAN.md.
+% Evening update, 18 December 2026: pull requests 97 to 100 as read with gh pr view (97 and 98 merged, 99 and 100 open).
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
   fam/.style={draw,rounded corners=2pt,align=left,text width=3.25cm,inner sep=3pt,minimum height=1.0cm},
   done/.style={fam,fill=green!14,draw=green!45!black},
@@ -48,18 +49,20 @@
   \node[done] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}; \textbf{marginal problems}: bounds over matching joints};
   \node[hard] at (3*\dx,-5*\dy) {\textbf{Release tooling}: preflight, record-only steps, release principal, incident log, pass ledger};
   % v0.1.8.2
-  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (pull request~84, \textbf{merged}; not released)};
-  \node[prog] at (4*\dx,-\dy) {\textbf{Battery paused} at G3 (main, 64753de, 18 December 2026); fresh-install test not run};
-  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 declaration ledger}: hash-keyed declarations, signed head; scale measured, tests running};
-  % legend (row 1, right)
-  \node[key,fill=green!14,draw=green!45!black] (k1) at (4*\dx-1.5,-2.85*\dy) {};\node[right] at (k1.east) {verified (released)};
-  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (4*\dx-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
-  \node[key,fill=black!4,draw=black!50] (k3) at (4*\dx-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
-  \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (4*\dx-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening (released)};
-  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (4*\dx-1.5,-2.85*\dy-1.8) {};\node[right] at (k7.east) {semiotics corpora};
-  \node[key,fill=cyan!6,draw=cyan!45!black,very thick] (k5) at (4*\dx-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
-  \node[key,draw=black!50,dashed] (k6) at (4*\dx-1.5,-2.85*\dy-2.7) {};\node[right] at (k6.east) {aspiration};
-  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (4*\dx-1.5,-2.85*\dy-3.15) {};\node[right] at (k8.east) {design candidate};
+  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean} (pull request~84, \textbf{merged}; not released)};
+  \node[prog] at (4*\dx,-\dy) {\textbf{Battery pending}: paused at G3 (64753de); rerun with the store not started};
+  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 declaration ledger}: one store, 124,523 keys seeded (pull request~99, \textbf{open})};
+  \node[prog] at (4*\dx,-3*\dy) {\textbf{Self-test beside the battery} (pull request~100, \textbf{open})};
+  \node[prog] at (4*\dx,-4*\dy) {\textbf{Git maintenance}; FAMSCOPE exclusion (pull requests~97, 98): \textbf{merged}};
+  % legend (row 1, left, under v0.1.5; moved from the right to make room for the v0.1.8.2 items)
+  \node[key,fill=green!14,draw=green!45!black] (k1) at (-1.5,-2.85*\dy) {};\node[right] at (k1.east) {verified (released)};
+  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
+  \node[key,fill=black!4,draw=black!50] (k3) at (-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
+  \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening (released)};
+  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (-1.5,-2.85*\dy-1.8) {};\node[right] at (k7.east) {semiotics corpora};
+  \node[key,fill=cyan!6,draw=cyan!45!black,very thick] (k5) at (-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
+  \node[key,draw=black!50,dashed] (k6) at (-1.5,-2.85*\dy-2.7) {};\node[right] at (k6.east) {aspiration};
+  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (-1.5,-2.85*\dy-3.15) {};\node[right] at (k8.east) {design candidate};
   % ================= row 2: planned =================
   \node[rowlab] at (-1.7,\rtwo+1.75) {Planned (in the order of work)};
   \draw[->,thick,black!50] (-1.8,\rtwo+0.95) -- (4*\dx+1.9,\rtwo+0.95);

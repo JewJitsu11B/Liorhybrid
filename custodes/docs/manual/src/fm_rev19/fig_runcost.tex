@@ -1,0 +1,76 @@
+% Rev. 19, evening update (18 December 2026): the cost of each step of a certificate-reusing run.
+% Top panel, log scale. Measured (blue) and projected (orange, dashed; unmeasured). Sources:
+%   ledger head and chain verified 0.41 to 0.50 s; 231,004 lookups 0.131 s; (b) unchanged 37.95 s; (a) cold 3,335 s;
+%   (b0) after a partial G3 code change 645.7 s, its library re-export 442 s ("about 440 s", section 4.4);
+%   seeding 57.7 s: custodes-ondemand/custodes/docs/plans/ONDEMAND_INVENTORY.md, sections 4 and 5.
+%   path B on the 69 library modules 638 s: integration check 4, 17 December 2026 (sec_checks.tex).
+%   liorhybrid fresh Lean build inside G2 3,139.1 s: custodes-v0181signed/custodes/custodiet-selftest-advanced-report.md.
+%   liorhybrid build through the shared packages copy, confirmed current by lake build in 7.64 s: v018-briefs/v0182/lior_lean.log.
+%   Sample audits: projections only, from ITERATION_TIME_PLAN.md P7 (5,990 and 41,464 samples at about 14 ms each,
+%   plus export and kernel start-up); per-sample cost is unmeasured.
+% Bottom panel, linear scale. v0.1.8.1 signed release battery 11,570.7 s: battery_v0181_release/run.log and report.json
+%   (to G3's end: preflight 5.7 + G0 172.9 + G3 3,367.4 = 3,546 s; the self-test alone 7,531.4 s, an exclusive step;
+%   then Beartype 465.7, attacks 15.8, G8 1.5, docstats 0.2; runner overhead about 10 s). Projections (unmeasured;
+%   four jobs, as in that run; no contention):
+%   P1, the self-test beside the battery (pull request 100): 178.6 + 7,531.4 + 483.2 = about 8,200 s.
+%   P2, P1 plus the declaration store for G3 on all targets and the shared liorhybrid packages, no Lean change:
+%   G3 38 s; self-test about 780 s (331 s outside the gates, plus the custodes target's gates without the cold G3,
+%   371 s, plus G3 by key on two targets, about 76 s); the non-exclusive steps 3,237.9 s over four jobs, 810 s; plus
+%   178.6 and the exclusive tail 483.2 = about 1,500 s. Target: 15 minutes (900 s), ITERATION_TIME_PLAN.md, targets.
+\begin{tikzpicture}[font=\scriptsize,
+  meas/.style={fill=blue!35,draw=blue!60!black},
+  proj/.style={fill=orange!30,draw=orange!80!black,dashed,thick},
+  lab/.style={anchor=east,align=right,text width=6.6cm,inner sep=1pt},
+  val/.style={anchor=west,inner sep=1pt},
+  hd/.style={font=\small\bfseries,anchor=south west}]
+\def\bh{0.30}
+% #1 row y, #2 seconds, #3 style, #4 label, #5 value text; log scale, 2 cm per decade, 0.1 s at x = 0
+\def\rbar#1#2#3#4#5{%
+  \pgfmathsetmacro{\xe}{2*(log10(#2)+1)}%
+  \node[lab] at (-0.15,#1) {#4};
+  \draw[#3] (0,#1-\bh/2) rectangle (\xe,#1+\bh/2);
+  \node[val] at (\xe+0.08,#1) {#5};}
+% ---------------- top panel ----------------
+\node[hd] at (-6.75,0.4) {Cost of each step of a certificate-reusing run (log scale)};
+\foreach \d/\t in {0/0.1,2/1,4/10,6/100,8/1{,}000,10/10{,}000} {
+  \draw[black!18] (\d,0.25) -- (\d,-5.8);
+  \node[anchor=north,black!60] at (\d,-5.82) {\t\,s};}
+\rbar{0}{0.5}{meas}{verify the ledger's signed head and chain}{0.5 s}
+\rbar{-0.5}{0.131}{meas}{231,004 key lookups}{0.13 s}
+\rbar{-1.0}{37.95}{meas}{G3, nothing changed: all 12 units reused by key (b)}{38 s}
+\rbar{-1.5}{57.7}{meas}{seed 124,523 keys from 55 signed bundles}{58 s}
+\rbar{-2.0}{440}{meas}{re-export the library unit after an own-module edit}{440 s}
+\rbar{-2.5}{638}{meas}{path B, 69 library modules}{638 s}
+\rbar{-3.0}{645.7}{meas}{partial kernel check after a G3 code change (b0)}{646 s}
+\rbar{-3.5}{3335}{meas}{cold kernel check, empty ledger (a)}{3,335 s}
+\rbar{-4.0}{3139.1}{meas}{liorhybrid: fresh Lean build inside G2}{3,139 s}
+\rbar{-4.5}{7.64}{meas}{liorhybrid: build through the shared packages}{7.6 s}
+\rbar{-5.0}{100}{proj}{sample audit, 95 percent (5,990 samples)}{about 100 s, \textbf{projected}}
+\rbar{-5.5}{700}{proj}{sample audit, six sigma (41,464 samples)}{about 700 s, \textbf{projected}}
+% legend
+\draw[meas] (0,-6.55) rectangle ++(0.4,0.22); \node[val] at (0.45,-6.44) {measured (18 December 2026; path B 17 December 2026)};
+\draw[proj] (8.9,-6.55) rectangle ++(0.4,0.22); \node[val] at (9.35,-6.44) {projected, unmeasured};
+% ---------------- bottom panel: battery wall time, linear scale ----------------
+\begin{scope}[yshift=-7.6cm]
+\def\sc{0.000833333}% cm per second: 12,000 s = 10 cm
+\node[hd] at (-6.75,0.4) {Battery wall time (linear scale)};
+\foreach \s/\t in {0/0,3000/3{,}000,6000/6{,}000,9000/9{,}000,12000/12{,}000} {
+  \draw[black!18] (\s*\sc,0.25) -- (\s*\sc,-2.0);
+  \node[anchor=north,black!60] at (\s*\sc,-2.02) {\t\,s};}
+\node[lab] at (-0.15,0) {v0.1.8.1 signed release battery, measured};
+\draw[meas] (0,-0.15) rectangle (3546*\sc,0.15);
+\draw[fill=blue!15,draw=blue!60!black] (3546*\sc,-0.15) rectangle (11077*\sc,0.15);
+\draw[meas] (11077*\sc,-0.15) rectangle (11571*\sc,0.15);
+\node[val] at (11571*\sc+0.08,0) {11,571 s};
+\node[anchor=north west,inner sep=1pt,font=\tiny] at (0,-0.17) {to G3's end, 3,546 s};
+\node[anchor=north west,inner sep=1pt,font=\tiny] at (3546*\sc+0.05,-0.17) {then the self-test alone, 7,531 s (three cold G3 replays; liorhybrid's G2 3,139 s)};
+\node[lab] at (-0.15,-0.8) {the self-test beside the battery (pull request~100)};
+\draw[proj] (0,-0.95) rectangle (8200*\sc,-0.65);
+\node[val] at (8200*\sc+0.08,-0.8) {about 8,200 s, \textbf{projected}};
+\node[lab] at (-0.15,-1.4) {plus the declaration store and the shared packages, no Lean change};
+\draw[proj] (0,-1.55) rectangle (1500*\sc,-1.25);
+\node[val] at (1500*\sc+0.08,-1.4) {about 1,500 s, \textbf{projected}};
+\draw[red!70!black,thick,dash dot] (900*\sc,0.25) -- (900*\sc,-2.0);
+\node[anchor=north west,red!70!black,inner sep=1pt] at (900*\sc+0.05,-1.62) {target: 15 minutes (900 s), no Lean change};
+\end{scope}
+\end{tikzpicture}
