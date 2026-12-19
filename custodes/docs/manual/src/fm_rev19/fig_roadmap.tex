@@ -1,7 +1,8 @@
 % Rev. 19 figure: releases through v0.2.1 in two rows of five columns (rev. 18 had one row of eight,
 % illegible when scaled to the line width). Row 1: releases made or being made; row 2: planned.
 % Each row follows the order of work. Version numbers name the content, not the order.
-% Sources: RELEASE_CHECKLIST_v0.1.8.1.md, v0182_report.md, V0.1.9_PLAN.md (step 0b), PAPER_STANDARDS_PLAN.md.
+% Sources: RELEASE_CHECKLIST_v0.1.8.1.md, v0182_report.md, V0.1.9_PLAN.md (step 0b; rev. 2 status), PAPER_STANDARDS_PLAN.md;
+% gh pr view 84 (merged 2026-12-18T21:20:31Z). Updated 19 Dec 2026 under the figure review standard.
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
   fam/.style={draw,rounded corners=2pt,align=left,text width=3.25cm,inner sep=3pt,minimum height=1.0cm},
   done/.style={fam,fill=green!14,draw=green!45!black},
@@ -48,8 +49,8 @@
   \node[done] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}; \textbf{marginal problems}: bounds over matching joints};
   \node[hard] at (3*\dx,-5*\dy) {\textbf{Release tooling}: preflight, record-only steps, release principal, incident log, pass ledger};
   % v0.1.8.2
-  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (PR 84, open)};
-  \node[prog] at (4*\dx,-\dy) {\textbf{WORKSPACE gate}, 9 planted cases; release \texttt{verify} job; awaits full battery};
+  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (PR 84, merged 18 Dec.)};
+  \node[prog] at (4*\dx,-\dy) {\textbf{WORKSPACE gate}; \textbf{G3 on the declaration ledger}; sampled self-test; release battery next};
   % legend (row 1, right)
   \node[key,fill=green!14,draw=green!45!black] (k1) at (4*\dx-1.5,-2.35*\dy) {};\node[right] at (k1.east) {verified (released)};
   \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (4*\dx-1.5,-2.35*\dy-0.5) {};\node[right] at (k2.east) {in progress};
@@ -68,8 +69,8 @@
   \node[rel] at (3*\dx,\rtwo+1.0) {v0.2.1: standards};
   \node[rel] at (4*\dx,\rtwo+1.0) {after v0.2};
   % v0.1.9
-  \node[plan] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3 procedures, planted faults, interaction gaps)};
-  \node[plan] at (0,\rtwo-\dy) {\textbf{Step 0}: a \textbf{Rust re-check for every spec}; new gap kind; G0 case};
+  \node[plan] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3 procedures, planted faults, mutation scope): built on branches};
+  \node[plan] at (0,\rtwo-\dy) {\textbf{Step 0}: a \textbf{Rust re-check for every spec}: 46 of 46, built on a branch};
   \node[sem] at (0,\rtwo-2*\dy) {\textbf{Semiotics}: local-to-global readings; semantic holonomy ($S_3$)};
   \node[sem] at (0,\rtwo-3*\dy) {\textbf{Semiotics}: signaling games, exposure effects, persuasion corpus};
   \node[plan] at (0,\rtwo-4*\dy) {\textbf{Imaging fidelity}: conversions, stacked tolerances, registrations};

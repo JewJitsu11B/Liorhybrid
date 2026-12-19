@@ -1,0 +1,18 @@
+% Rev. 19 (19 Dec 2026): G3 cost on the declaration ledger. Values from the battery logs of 18 Dec 2026, as
+% summarized in the savings audit of 19 Dec 2026: v0.1.8.1 release run (cold): leanchecker 1,993 s, nanoda 452 s,
+% unit wall 2,546 s; battery on the ledger, 20:00 MST: leanchecker 7.7 s, nanoda 2.7 s, unit wall 648 s.
+% One axis (log), two series, values printed at the bar ends. Colors: categorical slots 1 and 2 of the house palette.
+\definecolor{gcA}{HTML}{257DE0}\definecolor{gcB}{HTML}{F47230}
+\begin{tikzpicture}
+\begin{axis}[xbar=2pt, xmode=log, log basis x=10, width=13cm, height=5.2cm, bar width=7pt,
+  xmin=1, xmax=20000, symbolic y coords={leanchecker,nanoda,unit wall}, ytick=data, y dir=reverse,
+  enlarge y limits=0.25, xlabel={seconds (logarithmic)}, axis x line*=bottom, axis y line*=left,
+  xmajorgrids, grid style={draw=black!12}, area legend,
+  legend style={draw=none, font=\small, at={(0.5,1.03)}, anchor=south}, legend columns=2,
+  nodes near coords={\pgfmathprintnumber[fixed,precision=1,1000 sep={,}]{\pgfplotspointmeta}~s},
+  nodes near coords style={font=\scriptsize}, point meta=rawx]
+\addplot[fill=gcA, draw=none] coordinates {(1993,leanchecker) (452,nanoda) (2546,unit wall)};
+\addplot[fill=gcB, draw=none] coordinates {(7.7,leanchecker) (2.7,nanoda) (648,unit wall)};
+\legend{v0.1.8.1 release run (cold),battery on the ledger (18 Dec.\ 20:00 MST)}
+\end{axis}
+\end{tikzpicture}
