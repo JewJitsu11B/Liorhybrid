@@ -10,6 +10,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -175,6 +176,66 @@ def test_valid_record_is_reused_and_release_lookup_hits(tmp_path: Path, monkeypa
     assert all(g3.release_covered(c.lg, k) for k in bkeys.values())
     assert snapshot(w.store) == before                    # nothing written: no line, no record, no export
     assert w.open().head == dl.open_ledger(w.store, w.root, dl.checkpoints(w.store, w.root)).head
+
+
+def install(w: World, c: kc.G3Compat, monkeypatch: pytest.MonkeyPatch, release: bool) -> g3.LedgerRun:
+    """The hook as gate() installs it, over a fixed ledger run (nothing opened, nothing written)."""
+    for name in ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger"):
+        monkeypatch.setattr(g3, name, getattr(g3, name))
+    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
+    lrun = g3.LedgerRun(lg=c.lg, store=w.store, keys_root=w.root, pending=[], lock=threading.Lock(),
+                        fresh_keys=set(), release=release)
+
+    def fake_open(rep: object, root: Path) -> object:
+        return lrun
+
+    def fake_build(g: object, lg: object, st: object) -> kc.G3Compat:
+        return c
+
+    monkeypatch.setattr(g3, "open_ledger_run", fake_open)
+    monkeypatch.setattr(kc.G3Compat, "build", staticmethod(fake_build))
+    kc.install_g3(g3)
+    return lrun
+
+
+def admits(lrun: g3.LedgerRun, w: World, rep: Report) -> bool:
+    """Whether the run reuses the unit record and every path B module (cached_unit hit, keys alive)."""
+    g3.open_ledger_run(rep, w.root)
+    ukey = g3.unit_key("library", w.host, MODS, {})
+    rec, ok = g3.cached_unit(lrun, ukey, "library", rep)
+    lg = lrun.lg
+    bkeys = g3.pathb_keys(w.host, MODS, {})
+    return rec is not None and ok and all(lg.pathb_alive(k) for k in bkeys.values())
+
+
+@needs_ssh
+def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_release(tmp_path: Path,
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    """A record whose code differs from today's only by an admitted wrapper pair is reused in a non-release run,
+    labeled "reused (compat ...)" with the rule, never PASS. A pair not admitted, an altered record, or any release
+    run (cold at unit level: A30, CUSTODES_COLD=1) admits nothing. Nothing is written."""
+    w, c, old = setup(tmp_path, monkeypatch, same_code=False)
+    rule = kc.WrapperRule("c0ffee" * 6 + "abcd", OLD_CODE, "f" * 64, g3._code_hash(),
+                          "tests/test_g3_wrapper_regression.py", "e" * 64, "test")
+    before = snapshot(w.store)
+    assert not admits(install(w, c, monkeypatch, False), w, Report("G3"))              # no rule for the pair
+    monkeypatch.setattr(kc, "WRAPPER_RULES", (rule,))
+    rep = Report("G3")
+    assert admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, False), w, rep)
+    notes = " | ".join(rep.notes)
+    assert f"reused (compat: old-scheme record {old[:16]}" in notes and kc.RULE_G3_WRAPPER in notes
+    assert "REUSED, not PASS" in notes
+    assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, True), w, Report("G3"))
+    monkeypatch.setattr(kc, "WRAPPER_RULES", (kc.WrapperRule(rule.commit, rule.old_bytes, rule.old_ast, "9" * 64,
+                                                              rule.test, rule.result_sha256, rule.note),))
+    assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, False), w, Report("G3"))
+    monkeypatch.setattr(kc, "WRAPPER_RULES", (rule,))
+    f = w.store / "units" / f"{old}.json"
+    raw = f.read_bytes()
+    f.write_bytes(raw.replace(b'"decls":3', b'"decls":4'))
+    assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, False), w, Report("G3"))
+    f.write_bytes(raw)
+    assert snapshot(w.store) == before
 
 
 @needs_ssh

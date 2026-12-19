@@ -6,12 +6,13 @@ report shows the actual decisions (custodes_cert/reuseforecast.py).
     python tools/reuse_forecast.py [--root DIR] [--targets custodes,physcheck,liorhybrid] [--out FILE] [--no-save]
 
 For every G3 target with a [replay] section it lists each unit (library, certificate, standalone-file batch) and
-each path B module, and for the self-test its mode (sampled when a full run is recorded under its key or accepted
-by compat, else full). The ledger is opened and verified exactly as G3 opens it (signed head, chain, allowed
-signers with revocation, checkpoints); nothing is locked or written in it. The forecast is bound to its execution
-context (commit, tree hash, interpreter, Lean binaries, lock file, locked packages by content, ledger head) and is
-saved to $CUSTODES_REUSE_FORECAST (default ~/.cache/custodes/forecast/latest.json) unless --no-save; a run that
-starts on another context reports it STALE.
+each path B module, and for the self-test its mode (sampled when steps.toml passes --sample or a full run is
+recorded under its key or accepted by compat, else full). The ledger is opened and verified exactly as G3 opens
+it (signed head, chain, allowed signers with revocation, checkpoints); nothing is locked or written in it. The
+forecast is bound to its execution context (commit, tree hash, interpreter, Lean binaries, lock file, locked
+packages by content, ledger head) and is saved to $CUSTODES_REUSE_FORECAST (default
+~/.cache/custodes/forecast/latest.json) unless --no-save; a run that starts on another context reports it STALE. It describes a default (non-release) run: a --release run is
+cold at unit level (CUSTODES_COLD=1, A30) and the compat layer is off in it.
 
 Standalone-file batches: G3 groups files into batches by the names they define, which needs each file compiled
 (ModuleNames.lean); the forecast compiles nothing, so it classifies each file's path B module and reports the
@@ -31,7 +32,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "python"))
 from custodes_cert import declledger, keycompat, reuseforecast  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
-from gates.common import CUSTODES, Table, lib_modules, load_target  # noqa: E402
+from gates.common import CUSTODES, Table, lib_modules, load_target, toml_loads  # noqa: E402
 from tools import selftest_sample as ss  # noqa: E402
 
 Row = dict[str, object]
@@ -91,10 +92,27 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
     return rows
 
 
+MODE = ("default (non-release) run. A --release run is cold at unit level: it sets CUSTODES_COLD=1 (A30), which "
+        "refuses unit reuse receipts and the pass ledger, and the compat layer is off in a release; this forecast "
+        "does not describe a release run")
+
+
+def step_command(root: Path, step: str) -> list[str]:
+    doc = toml_loads((root / "steps.toml").read_text(encoding="utf-8"))
+    for s in cast(list[dict[str, object]], doc.get("step") or []):
+        if s.get("id") == step:
+            return [str(x) for x in cast(list[object], s.get("command") or [])]
+    return []
+
+
 def selftest_row(root: Path) -> Row:
     inputs = ss.key_inputs(root)
     key = ss.key_of(inputs)
     ok, why = ss.full_run_recorded(root, inputs)
+    if "--sample" in step_command(root, "selftest_advanced"):
+        return {"target": "self-test", "kind": "self-test", "item": "selftest_advanced", "key": key,
+                "status": "sampled", "reason": "sampled run (--sample in steps.toml: proof of install); "
+                f"full-run record: {why}"}
     status = (keycompat.COMPAT if "compat" in why else keycompat.REUSED) if ok else keycompat.RECOMPUTE
     return {"target": "self-test", "kind": "self-test", "item": "selftest_advanced", "key": key, "status": status,
             "reason": ("sampled run: " if ok else "full run: ") + why
@@ -136,12 +154,13 @@ def main(argv: list[str] | None = None) -> int:
     pk = ss.package_contents(ss.locked_names(root))
     doc: dict[str, object] = {
         "schema": reuseforecast.SCHEMA, "made": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
-        "context": reuseforecast.context(root, pk, st), "compat": c.summary(),
+        "context": reuseforecast.context(root, pk, st), "mode": MODE, "compat": c.summary(),
         "code_versions": [{"commit": v.commit, "eligible": v.new_hash == c.current, "changed": list(v.changed)}
                           for v in c.versions],
         "ledger": {"units": len(lg.units), "pathb": len(lg.pathb), "certs": len(lg.certs)},
         "counts": counts(rows), "rows": rows}
     print(f"reuse forecast (informational, never a gate): {c.summary()}")
+    print(f"mode: {MODE}")
     print(f"ledger: {len(lg.units)} unit records, {len(lg.pathb)} path B records, {len(lg.certs)} certified keys")
     for k, d in counts(rows).items():
         print(f"  {k}: " + ", ".join(f"{n} {s}" for s, n in sorted(d.items())))

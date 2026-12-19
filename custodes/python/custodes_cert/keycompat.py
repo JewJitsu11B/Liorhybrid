@@ -22,6 +22,9 @@ in g3_replay's code hash, and python/custodes_cert is excluded from the self-tes
 g3_replay's `gate()`, which is exempt from the key (KEY_EXEMPT), so wiring it in re-keys nothing either;
 tools/key_screen.py checks that against tests/golden_reuse_keys.json.
 
+Never in a release run: a release is cold at unit level (CUSTODES_COLD=1, A30; the release gate refuses any REUSED
+step), so `install_g3` classifies nothing when the ledger run is a release.
+
 RULES names the old-to-new rules this module understands; a key change recorded in the golden file may cite one.
 
 Standard library only (plus custodes_cert.declledger, passledger, sign, certbatch; git for the code versions)."""
@@ -44,13 +47,41 @@ Json = dict[str, object]
 
 RULE_G3_CODE_BYTES = "g3-code-bytes-v1"
 RULE_SELFTEST_INPUTS = "selftest-inputs-by-name"
+RULE_G3_WRAPPER = "g3-wrapper-regression-v1"
 RULES: dict[str, str] = {
     RULE_G3_CODE_BYTES: "G3 unit and path B keys written before PR 107 hashed the checking code by file bytes "
                         "(name:sha256 lines); since PR 107 the code input is each Python file's syntax tree less "
                         "docstrings and KEY_EXEMPT. Every other input is spelled the same way.",
     RULE_SELFTEST_INPUTS: "self-test full-run records: a record under another key is accepted when every input of "
                           "the current key appears in it under the same name with the same sha256.",
+    RULE_G3_WRAPPER: "G3 unit and path B records whose checking code differs from today's only in the wrapper "
+                     "changes a targeted regression test showed cannot change a verdict: admissible across exactly "
+                     "the (old code, today's code) pairs in WRAPPER_RULES, each citing its test and result hash.",
 }
+
+
+@dataclass(frozen=True)
+class WrapperRule:
+    """One admitted code pair (RULE_G3_WRAPPER). A record whose code input is `old_bytes` (old scheme) and whose
+    code has syntax-tree digest `old_ast` counts as checked by today's code when today's digest is `new_ast`:
+    `test` compared both versions on stored exports and fixtures, with sabotages, and gave `result_sha256`."""
+    commit: str
+    old_bytes: str
+    old_ast: str
+    new_ast: str
+    test: str
+    result_sha256: str
+    note: str
+
+
+WRAPPER_RULES: tuple[WrapperRule, ...] = ()
+
+
+def wrapper_rule(old_bytes: str, old_ast: str, current: str) -> WrapperRule | None:
+    for r in WRAPPER_RULES:
+        if (r.old_bytes, r.old_ast, r.new_ast) == (old_bytes, old_ast, current):
+            return r
+    return None
 UNIT_SCHEMA = "custodes.declledger-unitkey/2"
 PATHB_SCHEMA = "custodes.declledger-pathb/2"
 MAX_COMMITS = 2000
@@ -232,7 +263,17 @@ class G3Compat:
 
     @property
     def eligible(self) -> list[CodeVersion]:
-        return [v for v in self.versions if v.new_hash == self.current]
+        return [v for v in self.versions
+                if v.new_hash == self.current or wrapper_rule(v.old_hash, v.new_hash, self.current) is not None]
+
+    def rule_note(self, commit: str) -> str:
+        """How a version is admitted: identical code, or the wrapper rule with its test and result hash."""
+        for v in self.versions:
+            if v.commit == commit and v.new_hash != self.current:
+                r = wrapper_rule(v.old_hash, v.new_hash, self.current)
+                if r is not None:
+                    return f"; rule {RULE_G3_WRAPPER}: {r.test}, result sha256 {r.result_sha256[:16]}"
+        return ""
 
     @classmethod
     def build(cls, g3: ModuleType, lg: declledger.Ledger, store: Path) -> G3Compat:
@@ -246,8 +287,10 @@ class G3Compat:
 
     def summary(self) -> str:
         n = len(self.eligible)
-        return (f"key compat ({RULE_G3_CODE_BYTES}): {len(self.versions)} committed code version(s), {n} with "
-                "today's checking code" + ("" if n else ": no old-scheme record can be accepted (rule b)"))
+        w = sum(1 for v in self.eligible if v.new_hash != self.current)
+        return (f"key compat ({RULE_G3_CODE_BYTES}): {len(self.versions)} committed code version(s), {n} admissible "
+                f"({n - w} with today's checking code, {w} by {RULE_G3_WRAPPER})"
+                + ("" if n else ": no old-scheme record can be accepted (rule b)"))
 
     # the key documents, exactly as g3_replay.unit_key and pathb_keys build them less the code input
     # (tests/test_keycompat.py pins the equality)
@@ -374,7 +417,7 @@ def classify_unit(c: G3Compat, item: str, key: str, doc: Mapping[str, object]) -
     hit, refused = c.find_unit(doc)
     if hit is not None:
         return Outcome(item, key, COMPAT, compat_label(hit.old_key) + f" (ledger line {hit.seq}, code of "
-                       f"{hit.commit[:12]})", hit)
+                       f"{hit.commit[:12]}{c.rule_note(hit.commit)})", hit)
     if refused:
         v, old, why = refused[0]
         return Outcome(item, key, RECOMPUTE, f"old-scheme record {old[:16]} (code of {v.commit[:12]}) has today's "
@@ -391,7 +434,7 @@ def classify_pathb(c: G3Compat, item: str, key: str, doc: Mapping[str, object], 
     hit, refused = c.find_pathb(doc, module)
     if hit is not None:
         return Outcome(item, key, COMPAT, compat_label(hit.old_key) + f" (ledger line {hit.seq}, code of "
-                       f"{hit.commit[:12]})", hit)
+                       f"{hit.commit[:12]}{c.rule_note(hit.commit)})", hit)
     if refused:
         v, old, why = refused[0]
         return Outcome(item, key, RECOMPUTE, f"old-scheme record {old[:16]} (code of {v.commit[:12]}) has today's "
@@ -422,6 +465,14 @@ class _State:
     unit_outcomes: list[Outcome] = field(default_factory=list[Outcome])
     pathb_outcomes: list[Outcome] = field(default_factory=list[Outcome])
     lock: threading.Lock = field(default_factory=threading.Lock)
+    lrun: object = None
+
+    def active(self) -> G3Compat | None:
+        """The compat layer for this run: never in a release run (release is cold at unit level: CUSTODES_COLD=1,
+        A30, and the release gate refuses any REUSED step)."""
+        if self.compat is None or getattr(self.lrun, "release", False):
+            return None
+        return self.compat
 
 
 def install_g3(g3: ModuleType) -> None:
@@ -442,6 +493,7 @@ def install_g3(g3: ModuleType) -> None:
     def open_ledger_run(rep: object, keys_root: Path) -> object:
         lrun = o_open(rep, keys_root)
         with st.lock:                                  # one ledger run per gate() call: start clean
+            st.lrun = lrun
             st.compat = None
             st.units.clear()
             st.pathb.clear()
@@ -459,7 +511,7 @@ def install_g3(g3: ModuleType) -> None:
 
     def unit_key(label: str, host: Path, mods: list[str], sources: dict[str, str]) -> str:
         k = o_unit(label, host, mods, sources)
-        c = st.compat
+        c = st.active()
         if c is None:
             return k
         o = classify_unit(c, label, k, c.unit_doc(host, mods, sources))
@@ -472,7 +524,7 @@ def install_g3(g3: ModuleType) -> None:
 
     def pathb_keys(host: Path, mods: list[str], sources: dict[str, str]) -> dict[str, str]:
         out = o_pathb(host, mods, sources)
-        c = st.compat
+        c = st.active()
         if c is None:
             return out
         docs = c.pathb_docs(host, mods, sources)
@@ -498,15 +550,18 @@ def install_g3(g3: ModuleType) -> None:
         # unit_problem demanded every node key alive, so replay reuses the unit whole and never reads a cached
         # export from exports/<new key>; nothing is linked or written here
         rec = cast(Json, json.loads((c.store / hit.rel).read_bytes()))
+        how = c.rule_note(hit.commit).lstrip("; ") or "whose syntax-tree digest is today's"
         getattr(rep, "note")(f"{label}: {compat_label(hit.old_key)} (ledger line {hit.seq}, written by checking "
-                             f"code {hit.commit[:12]}, whose syntax-tree digest is today's; every other input "
-                             "identical by key preimage); REUSED, not PASS")
+                             f"code {hit.commit[:12]}, {how}; every other input identical by key preimage); "
+                             "REUSED, not PASS")
         return rec, True
 
     def finish_ledger(rep: object, lrun: object, release: bool, cones: list[object]) -> None:
         note = cast(Callable[[str], None], getattr(rep, "note"))
         for k, (m, hit) in sorted(st.pathb.items()):
-            note(f"path B {m}: {compat_label(hit.old_key)} (ledger line {hit.seq}, key {k[:16]}); REUSED, not PASS")
+            how = st.compat.rule_note(hit.commit) if st.compat is not None else ""
+            note(f"path B {m}: {compat_label(hit.old_key)} (ledger line {hit.seq}, key {k[:16]}{how}); REUSED, "
+                 "not PASS")
         for line in (summary_lines("G3", st.unit_outcomes, "units")
                      + summary_lines("G3", st.pathb_outcomes, "path B modules")):
             note(line)
