@@ -1,5 +1,5 @@
 DOC: docs/manual/FM_3-21_LEAN_rev19.pdf
-CREATED: 2026-12-19T12:07:26Z
+CREATED: 2026-12-19T13:40:31Z
 
 Figure review of the rev. 19 second draft (64 pages, branch fm-rev19-draft-2) merged with the first-draft update
 of the same morning, under the documentation standard (every update reviews each figure for currency, accuracy
@@ -46,6 +46,10 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   directory (the 16:05 MST battery, whose directory the 19:07 MST run reused, and the two signed runs stopped at
   00:24 and 00:30 MST); they are declared in the script with the manual passage that records them, and drawn
   with "start not recorded" or "end not recorded" rather than an invented time.
+
+- Third pass, 19 December 2026: a sixth reading path (S, AI security executive) and navigation fixes. No figure
+  was added, removed or changed. Considered and not added: a diagram of the six paths over the sections, since the
+  footer of every page already shows each path's next stop and a seventh full-page figure would push the stops apart.
 
 ## Relevance
 
