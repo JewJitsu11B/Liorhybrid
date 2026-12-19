@@ -64,25 +64,23 @@ def sabotaged(tmp: Path, find: str, replace: str) -> ModuleType:
 REQUIRED_FILES: tuple[str, ...] = (
     "tools/selftest_advanced.py",
     "tools/selftest_sample.py",
-    "run_gates.py",
     "docs/explainer/claims.toml",
     "docs/explainer/gluing_obstructions.tex",
     "python/check_gluing.py",
-    "python/custodes_cert/passledger.py",
-    "gates/g3_replay.py",
-    "gates/replay/binaries.toml",
-    "gates/fixtures/g1/fail_sorry/Main.lean",
     "tools/fixtures/g2_fail_partial/target.toml",
     "targets/custodes.toml",
-    "lean/Custodes/Basic.lean",
     "lean/lake-manifest.json",
     "lean/lean-toolchain",
     "cadabra/run.sh",
-    "keys/allowed_signers",
     "tools/requirements-lock.txt",
 )
+# Not inputs: build output, caches, reports, and the code under test (owner, 18 and 19 December 2026: "Unless the
+# test changes, no need to rerun"). A change to these must not force a full run.
 NOT_INPUTS: tuple[str, ...] = ("lean/.lake/build/x.olean", "python/__pycache__/x.pyc",
-                               "custodiet-selftest-advanced-report.md", "docs/plans/NOTES.md")
+                               "custodiet-selftest-advanced-report.md", "docs/plans/NOTES.md",
+                               "run_gates.py", "python/custodes_cert/passledger.py", "gates/g3_replay.py",
+                               "gates/replay/binaries.toml", "gates/fixtures/g1/fail_sorry/Main.lean",
+                               "lean/Custodes/Basic.lean", "keys/allowed_signers")
 
 
 def planted_checkout(root: Path) -> Path:
@@ -112,6 +110,9 @@ def key_problems(mod: ModuleType, root: Path) -> list[str]:
     for name in ENV:
         if mod.key_of(mod.key_inputs(root, {**ENV, name: {"changed": True}})) == k0:
             problems.append(f"changing the environment entry {name} left the key unchanged")
+    more = {**ENV, "python": {**ENV["python"], "distributions": ["sympy==1.14.0", "numpy==9.9"]}}  # type: ignore[dict-item]
+    if mod.key_of(mod.key_inputs(root, more)) != k0:
+        problems.append("changing the installed distributions (not an input; the lock file is) moved the key")
     for rel in NOT_INPUTS:
         p = root / rel
         p.write_text("changed\n", encoding="utf-8")
@@ -139,6 +140,23 @@ def test_sabotage_key_omits_the_selftest_code(tmp_path: Path) -> None:
     root = planted_checkout(tmp_path / "c")
     problems = key_problems(bad, root)
     assert any("tools/selftest_advanced.py" in p for p in problems), problems
+
+
+def test_sabotage_key_takes_the_code_under_test(tmp_path: Path) -> None:
+    """Sabotage: a key over the gates (code under test) forces a full run on every gate change; the check catches it."""
+    bad = sabotaged(tmp_path, '    "targets",                         # the targets the self-test names\n',
+                    '    "targets",\n    "gates",\n')
+    root = planted_checkout(tmp_path / "c")
+    problems = key_problems(bad, root)
+    assert any("gates/g3_replay.py" in p for p in problems), problems
+
+
+def test_sabotage_key_takes_the_package_under_test(tmp_path: Path) -> None:
+    bad = sabotaged(tmp_path, 'INPUT_TREE_SKIP: dict[str, frozenset[str]] = {"python": frozenset({"custodes_cert"})}',
+                    'INPUT_TREE_SKIP: dict[str, frozenset[str]] = {}')
+    root = planted_checkout(tmp_path / "c")
+    problems = key_problems(bad, root)
+    assert any("python/custodes_cert/passledger.py" in p for p in problems), problems
 
 
 # ------------------------------------------------------------------------------------- 2. full or sampled
