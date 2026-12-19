@@ -12,13 +12,13 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
 - 7. Tools: 67 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 399 cases.
-- 9. Planted faults per family: 221 planted faults.
+- 9. Planted faults per family: 295 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1798 tests in 78 files.
+- 12. Test suite: 1803 tests in 78 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Mutation score per spec checker: 7 measured modules, 17 of 46 specs with every checker module measured.
-- 15. Conditions and fault tags: 0 conditions declared for 0 specs, 0 tags on 194 taggable faults.
+- 15. Conditions and fault tags: 0 conditions declared for 0 specs (0 implied by others), 0 tags (0 out of scope) on 194 taggable faults.
 - 16. Gaps found while auditing: 324 gaps of 5 kinds.
 
 ## 1. Families and specs
@@ -1033,9 +1033,9 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 9. Planted faults per family
 
-**Total:** 221 planted faults.
+**Total:** 295 planted faults.
 
-Planted faults are the entries of every `faults.toml`, the files of the independent-checker fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value corruptions of the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The self-test's corrupted copies are not counted here (G0 cases are section 8).
+Planted faults are the entries of every `faults.toml`, the files of the independent-checker fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value and structural corruptions of the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The self-test's corrupted copies are not counted here (G0 cases are section 8).
 
 | family | faults naming a spec of it |
 | --- | --- |
@@ -1258,6 +1258,10 @@ Each example certificate of the G5 target (`targets/custodes.toml` [certs] dirs)
 | `unique_solve/input:A` | Q.unique_solve | kernel REJECT (G5) |
 | `unitary/input:A` | QI.unitary | kernel REJECT (G5) |
 
+### G5 structural corruptions (`gates/g5_certs.py`, 74 faults)
+
+Stale sha256, schema version, unknown or relabelled spec id, non-canonical rational, float, dropped row: each must be refused before the kernel (ERROR). They break no spec condition (a condition tag marks them out of scope): `det/stale-sha256`, `det/schema-version`, `det/unknown-spec`, `det/relabelled-spec`, `det/non-canonical-rational`, `det/float`, `det/dropped-row`, `det_pivot/stale-sha256`, `det_pivot/schema-version`, `det_pivot/unknown-spec`, `det_pivot/relabelled-spec`, `det_pivot/non-canonical-rational`, `det_pivot/float`, `det_pivot/dropped-row`, `inverse/stale-sha256`, `inverse/schema-version`, `inverse/unknown-spec`, `inverse/relabelled-spec`, `inverse/non-canonical-rational`, `inverse/float`, `inverse/dropped-row`, `monoid_z4/stale-sha256`, `monoid_z4/schema-version`, `monoid_z4/unknown-spec`, `monoid_z4/relabelled-spec`, `nullity_hodge/stale-sha256`, `nullity_hodge/schema-version`, `nullity_hodge/unknown-spec`, `nullity_hodge/relabelled-spec`, `nullity_hodge/non-canonical-rational`, `nullity_hodge/float`, `nullity_hodge/dropped-row`, `posdef/stale-sha256`, `posdef/schema-version`, `posdef/unknown-spec`, `posdef/relabelled-spec`, `posdef/non-canonical-rational`, `posdef/float`, `posdef/dropped-row`, `posdef_qi/stale-sha256`, `posdef_qi/schema-version`, `posdef_qi/unknown-spec`, `posdef_qi/relabelled-spec`, `posdef_qi/non-canonical-rational`, `posdef_qi/float`, `posdef_qi/dropped-row`, `singular/stale-sha256`, `singular/schema-version`, `singular/unknown-spec`, `singular/relabelled-spec`, `singular/non-canonical-rational`, `singular/float`, `singular/dropped-row`, `spin_boost/stale-sha256`, `spin_boost/schema-version`, `spin_boost/unknown-spec`, `spin_boost/relabelled-spec`, `spin_boost/non-canonical-rational`, `spin_boost/float`, `spin_boost/dropped-row`, `unique_solve/stale-sha256`, `unique_solve/schema-version`, `unique_solve/unknown-spec`, `unique_solve/relabelled-spec`, `unique_solve/non-canonical-rational`, `unique_solve/float`, `unique_solve/dropped-row`, `unitary/stale-sha256`, `unitary/schema-version`, `unitary/unknown-spec`, `unitary/relabelled-spec`, `unitary/non-canonical-rational`, `unitary/float`, `unitary/dropped-row`.
+
 ### Re-check scripts' built-in faults (`PLANTED` of `python/check_*.py`, 17 faults)
 
 | script | fault (certificate/corruption) | spec | named reason |
@@ -1344,7 +1348,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1798 tests in 78 files.
+**Total:** 1803 tests in 78 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1353,7 +1357,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_alexandria.py` | 35 |
 | `tests/test_allowed_signers.py` | 5 |
 | `tests/test_attacks.py` | 5 |
-| `tests/test_audit_fixtures.py` | 51 |
+| `tests/test_audit_fixtures.py` | 56 |
 | `tests/test_audit_receipt.py` | 4 |
 | `tests/test_beartype_claw.py` | 8 |
 | `tests/test_cadabra_step.py` | 3 |
@@ -1554,13 +1558,13 @@ Checker modules per family (or per spec) are declared in `tools/audit/checker_mo
 
 ## 15. Conditions and fault tags
 
-**Total:** 0 conditions declared for 0 specs, 0 tags on 194 taggable faults.
+**Total:** 0 conditions declared for 0 specs (0 implied by others), 0 tags (0 out of scope) on 194 taggable faults.
 
-Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not false). Taggable faults: those of section 9 planted against a registry spec, and every Rust sabotage case.
+Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not false); a condition with `implied_by` follows from other conditions of its spec and is exempt. Taggable faults: those of section 9 planted against a registry spec, and every Rust sabotage case; a tag with `out_of_scope` (a reason, no conditions) marks a fault that breaks no spec condition.
 
-| spec | condition | kind | faults breaking it alone | faults breaking it with others |
-| --- | --- | --- | --- | --- |
-| (none) |  |  |  |  |
+| spec | condition | kind | implied by | faults breaking it alone | faults breaking it with others |
+| --- | --- | --- | --- | --- | --- |
+| (none) |  |  |  |  |  |
 
 ## 16. Gaps found while auditing
 

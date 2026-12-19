@@ -142,8 +142,8 @@ COUNT_SABOTAGE = [
     ("manifest faults", "total += len(mine)", "total += len(mine[1:])"),
     ("folder faults", "        total += len(names)\n        loose.rows", "        total += 0\n        loose.rows"),
     ("rust sabotage faults", "total += len(labels)", "total += 0"),
-    ("G5 fault source", "    for g in g5:\n        out.append(Fault(G5_SOURCE",
-     "    for g in g5[:0]:\n        out.append(Fault(G5_SOURCE"),
+    ("G5 value source", "        else:\n            out.append(Fault(G5_SOURCE,",
+     "        elif False:\n            out.append(Fault(G5_SOURCE,"),
     ("built-in fault source", "    out += builtin_planted(root)\n", "    out += []\n"),
     ("corpus certificates", "total += len(certs)", "total += len(certs[1:])"),
     ("attacks", 'for d in subdirs(root / "gates" / "fixtures" / "attacks"):',
@@ -153,6 +153,12 @@ COUNT_SABOTAGE = [
     ("measured specs", "measured_specs += 1", "measured_specs += 2"),
     ("conditions", "nc = sum(len(v) for v in decl.values())", "nc = len(decl)"),
     ("gap total", "f\"{plural(len(f.gaps), 'gap')} of", "f\"{plural(len(f.gaps) + 1, 'gap')} of"),
+    ("G5 structural source", "total += len(g5s)", "total += 0"),
+    ("implied conditions", "implied += 1", "implied += 2"),
+    ("out-of-scope tags", "oos = sum(1 for t in tags if t.out_of_scope)", "oos = 0"),
+    # the two exemptions: removed, they turn a valid fixture entry into a gap (the gap total changes)
+    ("implied exemption", "if c.implied_by:        #", "if False:        #"),
+    ("out-of-scope acceptance", "        if t.out_of_scope:\n            continue\n", ""),
 ]
 
 

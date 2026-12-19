@@ -6,6 +6,12 @@ name = "holds"
 kind = "math"
 statement = "holds"
 
+[[spec.condition]]
+name = "follows"
+kind = "math"
+statement = "a consequence of holds"
+implied_by = ["holds"]
+
 [[spec]]
 spec_id = "Q.no_lean"
 
@@ -174,4 +180,16 @@ source = "python/faults/fake/faults.toml"
 fault = "ghost"
 spec_id = "Q.good"
 breaks = ["holds"]
+
+[[tag]]
+source = "gates/g5_certs.py"
+fault = "ex1/stale-sha256"
+spec_id = ""
+out_of_scope = "an envelope corruption"
+
+[[tag]]
+source = "tools/independent/fixtures/other"
+fault = "f1"
+spec_id = ""
+out_of_scope = "another tool's fixture"
 

@@ -92,7 +92,10 @@ if os.path.isfile(os.path.join("gates", "g5_certs.py")):
                 cert = json.loads(p.read_text(encoding="utf-8"))
                 for name, _ in g5_certs.value_mutations(cert):
                     g5_rows.append({"spec_id": str(cert.get("spec_id", "")), "fault": f"{p.stem}/{name}",
-                                    "cert": p.as_posix()})
+                                    "cert": p.as_posix(), "kind": "value"})
+                for name, _ in getattr(g5_certs, "structural_mutations", lambda c: [])(cert):
+                    g5_rows.append({"spec_id": "", "fault": f"{p.stem}/{name}", "cert": p.as_posix(),
+                                    "kind": "structural"})
     except Exception as ex:
         g5_error = f"{type(ex).__name__}: {ex}"
 print(json.dumps({"specs": rows, "py_rechecks": rechecks, "api_error": api_error, "g5": g5_rows,
@@ -798,8 +801,12 @@ def all_faults(root: Path, g5: Sequence[Mapping[str, Any]]) -> list[Fault]:
             if as_list(c):
                 out.append(Fault(rel(root, p), str(as_list(c)[0]), "", "", "", "rust-sabotage"))
     for g in g5:
-        out.append(Fault(G5_SOURCE, str(g.get("fault", "")), str(g.get("spec_id", "")), "kernel REJECT (G5)",
-                         "re-sealed value corruption of " + str(g.get("cert", "")), "g5"))
+        if g.get("kind") == "structural":
+            out.append(Fault(G5_SOURCE, str(g.get("fault", "")), "", "ERROR before the kernel (G5)",
+                             "structural corruption of " + str(g.get("cert", "")), "g5-structural"))
+        else:
+            out.append(Fault(G5_SOURCE, str(g.get("fault", "")), str(g.get("spec_id", "")), "kernel REJECT (G5)",
+                             "re-sealed value corruption of " + str(g.get("cert", "")), "g5"))
     out += builtin_planted(root)
     return out
 
@@ -836,6 +843,12 @@ def sec_faults(f: Facts) -> Section:
                "of the G5 target (`targets/custodes.toml` [certs] dirs) with one result, witness or input value "
                "changed and the sha256 re-sealed; G5 requires the kernel to REJECT each (seeded generated "
                "certificates are not counted)." + g5_note, gt]
+    g5s = [x for x in f.faults if x.kind == "g5-structural"]
+    total += len(g5s)
+    blocks += [f"### G5 structural corruptions (`{G5_SOURCE}`, {plural(len(g5s), 'fault')})\n\nStale sha256, schema "
+               "version, unknown or relabelled spec id, non-canonical rational, float, dropped row: each must be "
+               "refused before the kernel (ERROR). They break no spec condition (a condition tag marks them out of "
+               "scope): " + (", ".join(f"`{x.fault}`" for x in g5s) or "none") + "."]
     bi = [x for x in f.faults if x.kind == "builtin"]
     total += len(bi)
     bt = Table(["script", "fault (certificate/corruption)", "spec", "named reason"],
@@ -847,8 +860,8 @@ def sec_faults(f: Facts) -> Section:
     for sid, n in f.faults_by_spec.items():
         fam[fam_of.get(sid, "(spec id not in the registry: an out-of-scope fault)")] += n
     blocks.insert(0, "Planted faults are the entries of every `faults.toml`, the files of the independent-checker "
-                  "fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value corruptions of "
-                  "the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The "
+                  "fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value and structural "
+                  "corruptions of the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The "
                   "self-test's corrupted copies are not counted here (G0 cases are section 8).")
     blocks.insert(1, Table(["family", "faults naming a spec of it"], [[k or "-", str(v)] for k, v in sorted(fam.items())]))
     return Section("Planted faults per family", f"{plural(total, 'planted fault')}.", blocks)
@@ -936,7 +949,8 @@ def sec_conditions(f: Facts) -> Section:
     # spec's form check); fixture files of other tools and out-of-registry faults have no spec to tag against
     taggable = [x for x in f.faults if x.spec_id in registry or x.kind == "rust-sabotage"]
     tagged = {(t.source, t.fault) for t in tags}
-    ct = Table(["spec", "condition", "kind", "faults breaking it alone", "faults breaking it with others"])
+    ct = Table(["spec", "condition", "kind", "implied by", "faults breaking it alone", "faults breaking it with others"])
+    implied = 0
     for s in f.specs:
         sid = s["spec_id"]
         if sid not in decl:
@@ -946,8 +960,11 @@ def sec_conditions(f: Facts) -> Section:
             alone = [t.fault for t in tags if t.spec_id == sid and t.alone and t.breaks == (c.name,)]
             joint = [t.fault for t in tags if t.spec_id == sid and c.name in t.breaks and not
                      (t.alone and t.breaks == (c.name,))]
-            ct.rows.append([f"`{sid}`", f"`{c.name}`", c.kind, str(len(alone)), str(len(joint))])
-            if not alone:
+            ct.rows.append([f"`{sid}`", f"`{c.name}`", c.kind, ", ".join(f"`{x}`" for x in c.implied_by) or "-",
+                            str(len(alone)), str(len(joint))])
+            if c.implied_by:        # a consequence of other conditions: no fault can break it alone
+                implied += 1
+            elif not alone:
                 f.gap(K_COND_ALONE, f"`{sid}`: `{c.name}`")
     for x in taggable:
         if (x.source, x.fault) not in tagged:
@@ -956,6 +973,8 @@ def sec_conditions(f: Facts) -> Section:
     for t in tags:
         if (t.source, t.fault) not in defined:
             stale.append(f"`{t.source}` `{t.fault}`: no source defines this fault")
+        if t.out_of_scope:
+            continue
         if t.spec_id not in decl:
             stale.append(f"`{t.source}` `{t.fault}`: spec `{t.spec_id}` has no `[[spec]]` entry")
         else:
@@ -967,13 +986,16 @@ def sec_conditions(f: Facts) -> Section:
     for w in stale:
         f.gap(K_COND_STALE, w)
     nc = sum(len(v) for v in decl.values())
+    oos = sum(1 for t in tags if t.out_of_scope)
     return Section("Conditions and fault tags",
-                   f"{plural(nc, 'condition')} declared for {plural(len(decl), 'spec')}, "
-                   f"{plural(len(tags), 'tag')} on {len(taggable)} taggable faults.",
+                   f"{plural(nc, 'condition')} declared for {plural(len(decl), 'spec')} ({implied} implied by "
+                   f"others), {plural(len(tags), 'tag')} ({oos} out of scope) on {len(taggable)} taggable faults.",
                    [f"Read from `{CONDITIONS_REL}` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is "
                     "covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not "
-                    "false). Taggable faults: those of section 9 planted against a registry spec, and every Rust "
-                    "sabotage case.", ct])
+                    "false); a condition with `implied_by` follows from other conditions of its spec and is exempt. "
+                    "Taggable faults: those of section 9 planted against a registry spec, and every Rust sabotage "
+                    "case; a tag with `out_of_scope` (a reason, no conditions) marks a fault that breaks no spec "
+                    "condition.", ct])
 
 
 def sec_corpora(f: Facts) -> Section:

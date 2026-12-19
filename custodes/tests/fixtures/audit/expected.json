@@ -9,13 +9,13 @@
   "Independent re-checks": "2 python/check_*.py scripts with 3 baseline PASS checks in all; 1 file under tools/independent.",
   "Tools": "4 files under tools/ (independent checkers in section 6), 5 modules in the custodes_cert package.",
   "G0 planted cases per gate": "4 cases.",
-  "Planted faults per family": "16 planted faults.",
+  "Planted faults per family": "17 planted faults.",
   "Corpora": "2 corpus certificates in 2 corpus folders.",
   "Attack catalogue": "1 entry in `gates/fixtures/attacks/`.",
   "Test suite": "1 test in 2 files.",
   "Self-test pool and claim map": "1 count claim, 1 total claim, 0 mutants, 0 scripts not in any total.",
   "Mutation score per spec checker": "3 measured modules, 11 of 12 specs with every checker module measured.",
-  "Conditions and fault tags": "12 conditions declared for 11 specs, 14 tags on 15 taggable faults.",
+  "Conditions and fault tags": "13 conditions declared for 11 specs (1 implied by others), 16 tags (2 out of scope) on 15 taggable faults.",
   "Gaps found while auditing": "27 gaps of 23 kinds."
  },
  "gap": [
