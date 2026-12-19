@@ -114,6 +114,20 @@ fixtures = "fixtures/declcert"
 arg = "--case"
 case_file = "case.toml"
 
+# The declaration ledger (on-demand certificates): a declaration is checked once and reused by key. Planted: a
+# forged head, an unknown signer, a changed type, a dependency changed under an unchanged dependent, dependencies
+# certified out of order or never, an altered entry, a truncated chain, a chain rebuilt under a foreign key, a
+# certificate file changed after recording, a widened or softened axiom policy, a revocation (and that nothing
+# else is re-checked), a rolled-back ledger, a fork, a ledger ahead of its checkpoint (accepted), an uncertified
+# theorem or a definition turned into an axiom, and a stale certificate whose key omits a changed dependency
+# (incremental must equal cold).
+[[gate]]
+id = "DECLLEDGER"
+script = "declledger_check.py"
+fixtures = "fixtures/declledger"
+arg = "--case"
+case_file = "case.toml"
+
 # Verdict reuse (v0.1.8 step 5.7): a verdict is reused only from a reuse receipt signed by the battery key, for
 # the full 64-hex key. Planted: a forged receipt, a swapped binary and a tampered export (key misses), a revoked
 # signer, the kernels' private export copy changed after hashing, a cold run, a forged audit result, a receipt

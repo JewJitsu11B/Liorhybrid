@@ -1,0 +1,35 @@
+# A dependency's value changed while the dependent's text did not: the dependent's key changes through the chain and it must be re-checked.
+[case]
+reuse = ["g"]
+
+[[certified]]
+name = "f"
+kind = "def"
+type_hash = "a1"
+value_hash = "b1"
+deps = []
+
+[[certified]]
+name = "g"
+kind = "thm"
+type_hash = "a2"
+value_hash = "b2"
+deps = ["f"]
+
+[[certified]]
+name = "k"
+kind = "thm"
+type_hash = "a3"
+value_hash = "b3"
+deps = ["g"]
+
+[[certified]]
+name = "h"
+kind = "thm"
+type_hash = "a4"
+value_hash = "b4"
+deps = []
+
+[[changed]]
+name = "f"
+value_hash = "b1-changed"

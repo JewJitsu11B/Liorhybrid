@@ -71,12 +71,17 @@ def canonical(obj: object) -> bytes:
 
 
 def node_key(members: Iterable[tuple[Name, str, str, str]], toolchain: str, pins: Mapping[str, str],
-             dep_keys: Iterable[str]) -> str:
+             dep_keys: Iterable[str], policy: str | None = None) -> str:
     """The key of one node: its members (name, kind, type hash, value hash), the toolchain, the three binary
-    pins and the sorted keys of its direct dependencies."""
+    pins and the sorted keys of its direct dependencies. With `policy` (the ledger's policy fingerprint,
+    declledger.policy_fingerprint: permitted axioms, nanoda settings, binary pins), the key binds that too, at
+    every node, so a policy change changes every key; without it the key is the custodes.declcert/1 key as
+    before."""
     rows = sorted(([list(n), k, t, v] for n, k, t, v in members), key=lambda r: json.dumps(r[0]))
     node: Json = {"members": rows, "toolchain": toolchain,
                   "pins": {p: pins[p] for p in PIN_NAMES}, "deps": sorted(set(dep_keys))}
+    if policy is not None:
+        node["policy"] = policy
     return hashlib.sha256(canonical(node)).hexdigest()
 
 
@@ -148,9 +153,11 @@ def _sccs(nodes: Sequence[Name], edges: Mapping[Name, Sequence[Name]]) -> list[l
     return out
 
 
-def compute_keys(facts: Mapping[Name, Facts], toolchain: str, pins: Mapping[str, str]) -> dict[Name, str]:
-    """The key of every declaration of a closure, in dependency order. A dependency outside the closure is
-    an error: a key that cannot chain through it would certify less than it claims."""
+def compute_keys(facts: Mapping[Name, Facts], toolchain: str, pins: Mapping[str, str],
+                 policy: str | None = None) -> dict[Name, str]:
+    """The key of every declaration of a closure, in dependency order (the returned dict's insertion order puts
+    every node after all of its dependencies). A dependency outside the closure is an error: a key that cannot
+    chain through it would certify less than it claims. `policy`: see node_key."""
     for p in PIN_NAMES:
         if p not in pins:
             raise DeclCertError(f"no pin for {p}: a key needs the lean, leanchecker and nanoda_bin pins")
@@ -172,7 +179,7 @@ def compute_keys(facts: Mapping[Name, Facts], toolchain: str, pins: Mapping[str,
         names = [m for g in comp for m in members[g]]
         dep_keys = {keys[members[d][0]] for g in comp for d in gdeps[g] if d not in inside}
         k = node_key(((m, facts[m].kind, facts[m].type_hash, facts[m].value_hash) for m in names),
-                     toolchain, pins, dep_keys)
+                     toolchain, pins, dep_keys, policy)
         for m in names:
             keys[m] = k
     return keys
@@ -192,13 +199,16 @@ def bundle_dir(checkout: Path, base: Path | None = None) -> Path:
 
 
 def write_bundle(store: Path, checkout: Path, header: Mapping[str, object], facts: Mapping[Name, Facts],
-                 keys: Mapping[Name, str]) -> Path:
-    """Write one bundle atomically (tmp, then replace) as <store>/<closure_sha256>.jsonl. A stale signature
-    beside it is removed: a bundle is signed after it is written, or not at all."""
+                 keys: Mapping[Name, str], stem: str | None = None) -> Path:
+    """Write one bundle atomically (tmp, then replace) as <store>/<closure_sha256>.jsonl, or <store>/<stem>.jsonl
+    (the ledger names each bundle per run, so a later run never rewrites a file the ledger recorded the sha256
+    of). A stale signature beside it is removed: a bundle is signed after it is written, or not at all."""
     d = bundle_dir(checkout, store)
     closure = str(header["closure_sha256"])
-    if len(closure) != 64 or any(ch not in "0123456789abcdef" for ch in closure):
-        raise DeclCertError(f"closure_sha256 {closure!r} is not a sha256")
+    for h in (closure, stem if stem is not None else closure):
+        if len(h) != 64 or any(ch not in "0123456789abcdef" for ch in h):
+            raise DeclCertError(f"closure_sha256 or file stem {h!r} is not a sha256")
+    closure = stem if stem is not None else closure
     groups: dict[str, list[Name]] = {}
     for n, k in keys.items():
         groups.setdefault(k, []).append(n)
@@ -235,6 +245,9 @@ def check_bundle(path: Path) -> tuple[Json, dict[str, set[str]]] | str:
     if not isinstance(tc, str) or not isinstance(pins, dict) or any(p not in pins for p in PIN_NAMES):
         return "header has no toolchain or pins"
     pin_map = {str(k): str(v) for k, v in cast(dict[str, object], pins).items()}
+    pol = header.get("policy")
+    if pol is not None and not isinstance(pol, str):
+        return "header policy is not a string"
     if header.get("decl_count") != len(rows):
         return f"header counts {header.get('decl_count')} declarations, the bundle has {len(rows)}"
     groups: dict[str, list[Json]] = {}
@@ -260,7 +273,7 @@ def check_bundle(path: Path) -> tuple[Json, dict[str, set[str]]] | str:
                 return f"declaration {dotted(n)} listed twice"
             seen.add(dotted(n))
             mem.append((n, str(r.get("kind")), str(r.get("type_hash")), str(r.get("value_hash"))))
-        if node_key(mem, tc, pin_map, dep_keys) != k:
+        if node_key(mem, tc, pin_map, dep_keys, pol) != k:
             return f"key of {dotted(mem[0][0])} does not recompute from its fields and dependency keys"
         out[k] = {dotted(m[0]) for m in mem}
     return header, out
