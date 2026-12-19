@@ -1,0 +1,6 @@
+# Test files the CI job (.github/workflows/custodes-ci.yml, tools/ci_pytest.sh) skips, because they need what a
+# GitHub runner does not have: a Lean build (marker `lean`), a GPU (`gpu`) or a real signing key or this machine's
+# key setup (`signing`). tests/conftest.py gives every test of a listed file its marker at collection; `tests`
+# limits that to the named tests of the file. The battery runs all of them; CI deselects them with
+#   pytest -m "not lean and not gpu and not signing"
+# A file goes here only with the reason it cannot run on a runner, never because it fails.
