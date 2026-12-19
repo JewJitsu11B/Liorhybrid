@@ -101,7 +101,7 @@ reason = '''the plan section of this edition reports results in the main branch 
 id = "E11"
 where = '''What is still trusted, the row ``Planned families'''''
 original = '''F3--F5 and the marginal problems are specifications; nothing in them is certified.'''
-corrected = '''F3, F3b, coalitions, minimal infeasibility, F4 and the marginal problems have Lean modules in the main branch, among them the kernel-checked base cases of Arrow's theorem (\code{ArrowBase.arrow\_3x3}, \code{arrow\_2x3}), but none is released yet; F5 is a specification, with nothing certified.'''
+corrected = '''F3, F3b, coalitions, minimal infeasibility, F4 and the marginal problems have Lean modules in the main branch, among them the kernel-checked base cases of Arrow's theorem (\code{ArrowBase.arrow\_3x3}, \code{arrow\_2x3}; the reduction from these base cases to the general theorem is cited, Tang and Lin 2009, and is not machine-checked), but none is released yet; F5 is a specification, with nothing certified.'''
 correction = '''The row separates what is in the main branch from what is only specified.'''
 reason = '''kernel-checked results for these families were in the main branch at release, as the plan section of this edition reports.'''
 

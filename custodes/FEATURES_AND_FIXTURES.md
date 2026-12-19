@@ -15,9 +15,9 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 0 tests in 87 files.
+- 12. Test suite: 1904 tests in 87 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
-- 14. Gaps found while auditing: 105 gaps of 4 kinds.
+- 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
 ## 1. Families and specs
 
@@ -1296,99 +1296,99 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 0 tests in 87 files.
+**Total:** 1904 tests in 87 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
 | test file | tests collected |
 | --- | --- |
-| `tests/test_alexandria.py` | 0 |
-| `tests/test_allowed_signers.py` | 0 |
-| `tests/test_attacks.py` | 0 |
-| `tests/test_audit_receipt.py` | 0 |
-| `tests/test_beartype_claw.py` | 0 |
-| `tests/test_cadabra_step.py` | 0 |
-| `tests/test_certbatch.py` | 0 |
-| `tests/test_coop.py` | 0 |
-| `tests/test_crosshair_step.py` | 0 |
-| `tests/test_declcert.py` | 0 |
-| `tests/test_declledger.py` | 0 |
-| `tests/test_declledger_incremental.py` | 0 |
-| `tests/test_declledger_order.py` | 0 |
-| `tests/test_declledger_release.py` | 0 |
-| `tests/test_declledger_sabotage.py` | 0 |
-| `tests/test_declseed.py` | 0 |
-| `tests/test_disk_hold.py` | 0 |
-| `tests/test_doc_stats.py` | 0 |
-| `tests/test_docs_housekeeping.py` | 0 |
-| `tests/test_drafts.py` | 0 |
-| `tests/test_errata.py` | 0 |
-| `tests/test_estimates_a3.py` | 0 |
-| `tests/test_family_wiring.py` | 0 |
-| `tests/test_feature_audit.py` | 0 |
-| `tests/test_g3_known.py` | 0 |
-| `tests/test_g3_pathb.py` | 0 |
-| `tests/test_g3_release_mode.py` | 0 |
-| `tests/test_g3_run_record.py` | 0 |
-| `tests/test_g3_signals.py` | 0 |
-| `tests/test_g3_wrapper_regression.py` | 0 |
-| `tests/test_git_maint.py` | 0 |
-| `tests/test_gui.py` | 0 |
-| `tests/test_heartbeats.py` | 0 |
-| `tests/test_iis.py` | 0 |
-| `tests/test_incident_resolution.py` | 0 |
-| `tests/test_incidents.py` | 0 |
-| `tests/test_install_docs.py` | 0 |
-| `tests/test_key_screen.py` | 0 |
-| `tests/test_key_soundness.py` | 0 |
-| `tests/test_keycompat.py` | 0 |
-| `tests/test_lakepkgs.py` | 0 |
-| `tests/test_lean_kernel_marker.py` | 0 |
-| `tests/test_marginal_bounds.py` | 0 |
-| `tests/test_membudget.py` | 0 |
-| `tests/test_moderation.py` | 0 |
-| `tests/test_mut_emit.py` | 0 |
-| `tests/test_mut_g8_gate.py` | 0 |
-| `tests/test_mut_g8_scope.py` | 0 |
-| `tests/test_mut_games.py` | 0 |
-| `tests/test_mut_gen.py` | 0 |
-| `tests/test_mut_lp.py` | 0 |
-| `tests/test_mut_reduce.py` | 0 |
-| `tests/test_mut_schema.py` | 0 |
-| `tests/test_mutmut_stage.py` | 0 |
-| `tests/test_no_serial_tail.py` | 0 |
-| `tests/test_passledger.py` | 0 |
-| `tests/test_preflight.py` | 0 |
-| `tests/test_pytest_parts.py` | 0 |
-| `tests/test_receipt_gate_reuse.py` | 0 |
-| `tests/test_release_docs_check.py` | 0 |
-| `tests/test_release_pin.py` | 0 |
-| `tests/test_release_policy.py` | 0 |
-| `tests/test_release_principal.py` | 0 |
-| `tests/test_release_version.py` | 0 |
-| `tests/test_reuse.py` | 0 |
-| `tests/test_reuse_store.py` | 0 |
-| `tests/test_run_gates.py` | 0 |
-| `tests/test_runner.py` | 0 |
-| `tests/test_s17_record.py` | 0 |
-| `tests/test_sandbox.py` | 0 |
-| `tests/test_sat.py` | 0 |
-| `tests/test_sat_wiring.py` | 0 |
-| `tests/test_scripts.py` | 0 |
-| `tests/test_selftest_lanes.py` | 0 |
-| `tests/test_selftest_pins.py` | 0 |
-| `tests/test_selftest_sample.py` | 0 |
-| `tests/test_shape_helpers.py` | 0 |
-| `tests/test_shapes_posters.py` | 0 |
-| `tests/test_shapes_units.py` | 0 |
-| `tests/test_sign.py` | 0 |
-| `tests/test_steps_scripts.py` | 0 |
-| `tests/test_timed_peak.py` | 0 |
-| `tests/test_timeouts.py` | 0 |
-| `tests/test_timings.py` | 0 |
-| `tests/test_treehash.py` | 0 |
-| `tests/test_voting.py` | 0 |
-| `tests/test_workspace.py` | 0 |
+| `tests/test_alexandria.py` | 35 |
+| `tests/test_allowed_signers.py` | 5 |
+| `tests/test_attacks.py` | 5 |
+| `tests/test_audit_receipt.py` | 4 |
+| `tests/test_beartype_claw.py` | 8 |
+| `tests/test_cadabra_step.py` | 3 |
+| `tests/test_certbatch.py` | 9 |
+| `tests/test_coop.py` | 17 |
+| `tests/test_crosshair_step.py` | 4 |
+| `tests/test_declcert.py` | 9 |
+| `tests/test_declledger.py` | 10 |
+| `tests/test_declledger_incremental.py` | 2 |
+| `tests/test_declledger_order.py` | 5 |
+| `tests/test_declledger_release.py` | 13 |
+| `tests/test_declledger_sabotage.py` | 22 |
+| `tests/test_declseed.py` | 19 |
+| `tests/test_disk_hold.py` | 11 |
+| `tests/test_doc_stats.py` | 21 |
+| `tests/test_docs_housekeeping.py` | 25 |
+| `tests/test_drafts.py` | 27 |
+| `tests/test_errata.py` | 13 |
+| `tests/test_estimates_a3.py` | 2 |
+| `tests/test_family_wiring.py` | 11 |
+| `tests/test_feature_audit.py` | 3 |
+| `tests/test_g3_known.py` | 6 |
+| `tests/test_g3_pathb.py` | 7 |
+| `tests/test_g3_release_mode.py` | 7 |
+| `tests/test_g3_run_record.py` | 4 |
+| `tests/test_g3_signals.py` | 7 |
+| `tests/test_g3_wrapper_regression.py` | 28 |
+| `tests/test_git_maint.py` | 23 |
+| `tests/test_gui.py` | 17 |
+| `tests/test_heartbeats.py` | 4 |
+| `tests/test_iis.py` | 19 |
+| `tests/test_incident_resolution.py` | 24 |
+| `tests/test_incidents.py` | 22 |
+| `tests/test_install_docs.py` | 10 |
+| `tests/test_key_screen.py` | 6 |
+| `tests/test_key_soundness.py` | 36 |
+| `tests/test_keycompat.py` | 15 |
+| `tests/test_lakepkgs.py` | 18 |
+| `tests/test_lean_kernel_marker.py` | 5 |
+| `tests/test_marginal_bounds.py` | 45 |
+| `tests/test_membudget.py` | 10 |
+| `tests/test_moderation.py` | 51 |
+| `tests/test_mut_emit.py` | 432 |
+| `tests/test_mut_g8_gate.py` | 60 |
+| `tests/test_mut_g8_scope.py` | 25 |
+| `tests/test_mut_games.py` | 17 |
+| `tests/test_mut_gen.py` | 6 |
+| `tests/test_mut_lp.py` | 11 |
+| `tests/test_mut_reduce.py` | 9 |
+| `tests/test_mut_schema.py` | 12 |
+| `tests/test_mutmut_stage.py` | 4 |
+| `tests/test_no_serial_tail.py` | 20 |
+| `tests/test_passledger.py` | 40 |
+| `tests/test_preflight.py` | 121 |
+| `tests/test_pytest_parts.py` | 3 |
+| `tests/test_receipt_gate_reuse.py` | 7 |
+| `tests/test_release_docs_check.py` | 24 |
+| `tests/test_release_pin.py` | 14 |
+| `tests/test_release_policy.py` | 35 |
+| `tests/test_release_principal.py` | 9 |
+| `tests/test_release_version.py` | 4 |
+| `tests/test_reuse.py` | 33 |
+| `tests/test_reuse_store.py` | 8 |
+| `tests/test_run_gates.py` | 6 |
+| `tests/test_runner.py` | 30 |
+| `tests/test_s17_record.py` | 10 |
+| `tests/test_sandbox.py` | 14 |
+| `tests/test_sat.py` | 36 |
+| `tests/test_sat_wiring.py` | 39 |
+| `tests/test_scripts.py` | 88 |
+| `tests/test_selftest_lanes.py` | 2 |
+| `tests/test_selftest_pins.py` | 8 |
+| `tests/test_selftest_sample.py` | 20 |
+| `tests/test_shape_helpers.py` | 9 |
+| `tests/test_shapes_posters.py` | 4 |
+| `tests/test_shapes_units.py` | 5 |
+| `tests/test_sign.py` | 10 |
+| `tests/test_steps_scripts.py` | 1 |
+| `tests/test_timed_peak.py` | 1 |
+| `tests/test_timeouts.py` | 8 |
+| `tests/test_timings.py` | 12 |
+| `tests/test_treehash.py` | 4 |
+| `tests/test_voting.py` | 30 |
+| `tests/test_workspace.py` | 26 |
 
 ## 13. Self-test pool and claim map
 
@@ -1450,7 +1450,7 @@ Read from the working copy of `docs/explainer/claims.toml` (the manifest of `too
 
 ## 14. Gaps found while auditing
 
-**Total:** 105 gaps of 4 kinds.
+**Total:** 18 gaps of 3 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
@@ -1459,7 +1459,6 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | exit code without a GUI bottom line | 1 |
 | spec without a Z3 decision procedure | 9 |
 | spec without planted faults | 8 |
-| test file collecting 0 tests | 87 |
 
 | kind | item |
 | --- | --- |
@@ -1481,90 +1480,3 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec without planted faults | `Q.singular` (family F0): no `faults.toml` entry names it |
 | spec without planted faults | `Q.marg_lower` (family F1-marg): no `faults.toml` entry names it |
 | exit code without a GUI bottom line | runner exit code 5 (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES` |
-| test file collecting 0 tests | `tests/test_alexandria.py` |
-| test file collecting 0 tests | `tests/test_allowed_signers.py` |
-| test file collecting 0 tests | `tests/test_attacks.py` |
-| test file collecting 0 tests | `tests/test_audit_receipt.py` |
-| test file collecting 0 tests | `tests/test_beartype_claw.py` |
-| test file collecting 0 tests | `tests/test_cadabra_step.py` |
-| test file collecting 0 tests | `tests/test_certbatch.py` |
-| test file collecting 0 tests | `tests/test_coop.py` |
-| test file collecting 0 tests | `tests/test_crosshair_step.py` |
-| test file collecting 0 tests | `tests/test_declcert.py` |
-| test file collecting 0 tests | `tests/test_declledger.py` |
-| test file collecting 0 tests | `tests/test_declledger_incremental.py` |
-| test file collecting 0 tests | `tests/test_declledger_order.py` |
-| test file collecting 0 tests | `tests/test_declledger_release.py` |
-| test file collecting 0 tests | `tests/test_declledger_sabotage.py` |
-| test file collecting 0 tests | `tests/test_declseed.py` |
-| test file collecting 0 tests | `tests/test_disk_hold.py` |
-| test file collecting 0 tests | `tests/test_doc_stats.py` |
-| test file collecting 0 tests | `tests/test_docs_housekeeping.py` |
-| test file collecting 0 tests | `tests/test_drafts.py` |
-| test file collecting 0 tests | `tests/test_errata.py` |
-| test file collecting 0 tests | `tests/test_estimates_a3.py` |
-| test file collecting 0 tests | `tests/test_family_wiring.py` |
-| test file collecting 0 tests | `tests/test_feature_audit.py` |
-| test file collecting 0 tests | `tests/test_g3_known.py` |
-| test file collecting 0 tests | `tests/test_g3_pathb.py` |
-| test file collecting 0 tests | `tests/test_g3_release_mode.py` |
-| test file collecting 0 tests | `tests/test_g3_run_record.py` |
-| test file collecting 0 tests | `tests/test_g3_signals.py` |
-| test file collecting 0 tests | `tests/test_g3_wrapper_regression.py` |
-| test file collecting 0 tests | `tests/test_git_maint.py` |
-| test file collecting 0 tests | `tests/test_gui.py` |
-| test file collecting 0 tests | `tests/test_heartbeats.py` |
-| test file collecting 0 tests | `tests/test_iis.py` |
-| test file collecting 0 tests | `tests/test_incident_resolution.py` |
-| test file collecting 0 tests | `tests/test_incidents.py` |
-| test file collecting 0 tests | `tests/test_install_docs.py` |
-| test file collecting 0 tests | `tests/test_key_screen.py` |
-| test file collecting 0 tests | `tests/test_key_soundness.py` |
-| test file collecting 0 tests | `tests/test_keycompat.py` |
-| test file collecting 0 tests | `tests/test_lakepkgs.py` |
-| test file collecting 0 tests | `tests/test_lean_kernel_marker.py` |
-| test file collecting 0 tests | `tests/test_marginal_bounds.py` |
-| test file collecting 0 tests | `tests/test_membudget.py` |
-| test file collecting 0 tests | `tests/test_moderation.py` |
-| test file collecting 0 tests | `tests/test_mut_emit.py` |
-| test file collecting 0 tests | `tests/test_mut_g8_gate.py` |
-| test file collecting 0 tests | `tests/test_mut_g8_scope.py` |
-| test file collecting 0 tests | `tests/test_mut_games.py` |
-| test file collecting 0 tests | `tests/test_mut_gen.py` |
-| test file collecting 0 tests | `tests/test_mut_lp.py` |
-| test file collecting 0 tests | `tests/test_mut_reduce.py` |
-| test file collecting 0 tests | `tests/test_mut_schema.py` |
-| test file collecting 0 tests | `tests/test_mutmut_stage.py` |
-| test file collecting 0 tests | `tests/test_no_serial_tail.py` |
-| test file collecting 0 tests | `tests/test_passledger.py` |
-| test file collecting 0 tests | `tests/test_preflight.py` |
-| test file collecting 0 tests | `tests/test_pytest_parts.py` |
-| test file collecting 0 tests | `tests/test_receipt_gate_reuse.py` |
-| test file collecting 0 tests | `tests/test_release_docs_check.py` |
-| test file collecting 0 tests | `tests/test_release_pin.py` |
-| test file collecting 0 tests | `tests/test_release_policy.py` |
-| test file collecting 0 tests | `tests/test_release_principal.py` |
-| test file collecting 0 tests | `tests/test_release_version.py` |
-| test file collecting 0 tests | `tests/test_reuse.py` |
-| test file collecting 0 tests | `tests/test_reuse_store.py` |
-| test file collecting 0 tests | `tests/test_run_gates.py` |
-| test file collecting 0 tests | `tests/test_runner.py` |
-| test file collecting 0 tests | `tests/test_s17_record.py` |
-| test file collecting 0 tests | `tests/test_sandbox.py` |
-| test file collecting 0 tests | `tests/test_sat.py` |
-| test file collecting 0 tests | `tests/test_sat_wiring.py` |
-| test file collecting 0 tests | `tests/test_scripts.py` |
-| test file collecting 0 tests | `tests/test_selftest_lanes.py` |
-| test file collecting 0 tests | `tests/test_selftest_pins.py` |
-| test file collecting 0 tests | `tests/test_selftest_sample.py` |
-| test file collecting 0 tests | `tests/test_shape_helpers.py` |
-| test file collecting 0 tests | `tests/test_shapes_posters.py` |
-| test file collecting 0 tests | `tests/test_shapes_units.py` |
-| test file collecting 0 tests | `tests/test_sign.py` |
-| test file collecting 0 tests | `tests/test_steps_scripts.py` |
-| test file collecting 0 tests | `tests/test_timed_peak.py` |
-| test file collecting 0 tests | `tests/test_timeouts.py` |
-| test file collecting 0 tests | `tests/test_timings.py` |
-| test file collecting 0 tests | `tests/test_treehash.py` |
-| test file collecting 0 tests | `tests/test_voting.py` |
-| test file collecting 0 tests | `tests/test_workspace.py` |
