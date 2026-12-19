@@ -867,7 +867,8 @@ def mutation_facts(root: Path) -> tuple[dict[str, list[str]], dict[str, list[str
         scores = {}
     mods = {k: as_dict(v) for k, v in as_dict(scores.get("modules")).items()}
     eq = root / EQUIVALENT_REL
-    equiv = {str(as_dict(m).get("id", "")) for m in as_list(load_toml(eq).get("mutant"))} if eq.is_file() else set()
+    equiv = {str(as_dict(m).get("id", "")) for m in as_list(load_toml(eq).get("mutant"))} if eq.is_file() \
+        else set[str]()
     return fam, spec, mods, equiv, str(scores.get("source", ""))
 
 

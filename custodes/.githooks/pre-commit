@@ -6,6 +6,12 @@ set -e
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
+# The feature and fixture audit (FEATURES_AND_FIXTURES.md): it imports the spec registry and collects the tests,
+# so it runs under the custodes interpreter (CUSTODES_PY, else the project venv, else python3).
+apy="${CUSTODES_PY:-$HOME/.venvs/custodes/bin/python}"; [ -x "$apy" ] || apy=python3
+"$apy" tools/audit/feature_audit.py $pdf >/dev/null
+git add FEATURES_AND_FIXTURES.md
+[ -f FEATURES_AND_FIXTURES.pdf ] && git add FEATURES_AND_FIXTURES.pdf
 python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
 git add REPO_MAP.md
 [ -f REPO_MAP.pdf ] && git add REPO_MAP.pdf

@@ -10,6 +10,15 @@ top=$(git rev-parse --show-toplevel)
 cd "$top"
 python3 custodes/tools/drafts.py check
 pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
+# The feature and fixture audit (custodes/FEATURES_AND_FIXTURES.md), when the commit touches custodes/. It imports
+# the spec registry and collects the tests, so it runs under the custodes interpreter (CUSTODES_PY, else the
+# project venv, else python3); CI checks the committed file (.github/workflows/repo-map.yml).
+if git diff --cached --name-only | grep -q '^custodes/'; then
+  apy="${CUSTODES_PY:-$HOME/.venvs/custodes/bin/python}"; [ -x "$apy" ] || apy=python3
+  "$apy" custodes/tools/audit/feature_audit.py $pdf >/dev/null
+  git add custodes/FEATURES_AND_FIXTURES.md
+  [ -f custodes/FEATURES_AND_FIXTURES.pdf ] && git add custodes/FEATURES_AND_FIXTURES.pdf
+fi
 python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
 git add custodes/REPO_MAP.md
 [ -f custodes/REPO_MAP.pdf ] && git add custodes/REPO_MAP.pdf

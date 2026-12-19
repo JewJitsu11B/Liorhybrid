@@ -1,0 +1,177 @@
+[[spec]]
+spec_id = "Q.good"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.no_lean"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.no_recheck"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.no_z3"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.no_rust_form"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.no_rust_recheck"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.no_fault"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.cond_uncovered"
+
+[[spec.condition]]
+name = "a"
+kind = "math"
+statement = "a"
+
+[[spec.condition]]
+name = "b"
+kind = "math"
+statement = "b"
+
+[[spec]]
+spec_id = "Q.low_kill"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.survivor"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[spec]]
+spec_id = "Q.unmeasured"
+
+[[spec.condition]]
+name = "holds"
+kind = "math"
+statement = "holds"
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_good"
+spec_id = "Q.good"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_no_lean"
+spec_id = "Q.no_lean"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_no_recheck"
+spec_id = "Q.no_recheck"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_no_z3"
+spec_id = "Q.no_z3"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_no_rust_form"
+spec_id = "Q.no_rust_form"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_no_rust_recheck"
+spec_id = "Q.no_rust_recheck"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_cond_uncovered"
+spec_id = "Q.cond_uncovered"
+breaks = ["a"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_low_kill"
+spec_id = "Q.low_kill"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_survivor"
+spec_id = "Q.survivor"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "f_unmeasured"
+spec_id = "Q.unmeasured"
+breaks = ["holds"]
+
+[[tag]]
+source = "gates/g5_certs.py"
+fault = "ex1/result:x"
+spec_id = "Q.good"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/check_fa.py"
+fault = "c1/bump"
+spec_id = "Q.good"
+breaks = ["holds"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "good check weakened"
+spec_id = "Q.good"
+breaks = ["holds"]
+
+[[tag]]
+source = "python/faults/fake/faults.toml"
+fault = "ghost"
+spec_id = "Q.good"
+breaks = ["holds"]
+
