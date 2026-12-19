@@ -80,6 +80,8 @@ limits = [
 include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]
 # FEATURES_AND_FIXTURES.md is a generated inventory (tools/feature_audit.py): it quotes each fixture's expected
 # refusal message verbatim, including the arrow-base-scope message, and makes no claim of its own.
+# The list is fixed: an entry not in gates/famscope_check.py KNOWN_EXCLUDES is refused (scope_exclude), and the
+# excluded inventory must be byte-identical to its generator's output (tests/test_famscope_exclusions.py).
 exclude = ["docs/plans/**", "docs/manual/deprecated/**", "FEATURES_AND_FIXTURES.md"]
 
 # Files on a gate's trusted path: the gate scripts and the independent re-checks. No untrusted tool may be named
