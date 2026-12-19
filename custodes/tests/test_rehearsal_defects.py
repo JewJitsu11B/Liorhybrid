@@ -62,11 +62,13 @@ def test_famscope_does_not_read_the_self_tests_own_reports(tmp_path: Path) -> No
     assert not [n for n in names() if n.startswith("custodiet-selftest")], names()   # fails before the fix
 
 
-def test_the_five_files_the_cold_battery_refused_are_declared() -> None:
+def test_the_files_the_claw_decorates_are_declared() -> None:
     reg = toml_load((REPO / "steps.toml").read_text(encoding="utf-8"))
     bear = next(s for s in reg["step"] if s["id"] == "beartype")
     five = ["gates/g7_pins.py", "python/custodes_cert/keycompat.py", "python/custodes_cert/lakepkgs.py",
-            "python/custodes_cert/reuseforecast.py", "tools/key_screen.py"]
+            "python/custodes_cert/reuseforecast.py", "tools/key_screen.py",
+            # joined with PRs 101 and 130, undeclared on main until this change
+            "gates/famscope_check.py", "python/custodes_cert/launchcheck.py", "python/custodes_cert/releasegate.py"]
     declared = set(bear["scope"]["paths"])
     assert set(five) <= declared, sorted(set(five) - declared)
     for f in five:
