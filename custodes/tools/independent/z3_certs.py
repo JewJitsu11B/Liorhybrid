@@ -64,7 +64,7 @@ What it decides (the CLAIM, never the witness):
   deletion is feasible (sat). The Farkas vector and the deletion points are never read.
 * F0 (family f0, v0.1.9 step 0): Q.inverse, Q.det, Q.nullity, Q.singular over exact rationals; QI.unitary and
   QI.spin over Gaussian rationals as pairs of reals; Fin.monoid as a finite table. Q.coop_core_member and
-  Q.coop_core_empty (family coop): linear constraints, emptiness by a Farkas-style certificate that Z3 finds
+  Q.coop_core_empty (family lp): linear constraints, emptiness by a Farkas-style certificate that Z3 finds
   itself. See the block "F0 and coalitions" at the end of this file for what each decides.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
@@ -1823,7 +1823,7 @@ MARG_DECIDERS.update({"B.sat_unsat": decide_sat, "B.arrow_base": decide_sat})
 #   basis for the two quantified conjuncts.
 # * Fin.monoid (T, e): a, b, c range over 0..n-1 and T is a nested If table; Z3 gets
 #   Or(T(T(a,b),c) != T(a,T(b,c)), T(e,a) != a, T(a,e) != a). unsat = holds.
-# Family coop (n, v; then x or lambda). v(empty) must be 0 (a TU game), otherwise the input is REFUSED.
+# Coalitions, family lp (they sit on F1: n, v; then x or lambda). v(empty) must be 0 (a TU game), otherwise the input is REFUSED.
 # * Q.coop_core_member: sum x = v(N) and no coalition S has x(S) < v(S); Z3 gets the negation, the coalition
 #   as n Booleans and v(S) selected by them. unsat = holds.
 # * Q.coop_core_empty: the core system (sum x = v(N), x(S) >= v(S) for every S) is unsat over the reals, and Z3
@@ -2330,8 +2330,8 @@ def external_fault_items(man: dict[str, Any]) -> list[Item]:
 
 CERT_DIRS.append(ROOT / "python" / "corpus" / "coop")
 FAMILY_OF.update({s: "f0" for s in F0_DECIDERS})
-FAMILY_OF.update({s: "coop" for s in COOP_DECIDERS})
-FAMILIES = FAMILIES + ("f0", "coop")  # type: ignore[assignment]  # the tuple above is inferred at length 8
+FAMILY_OF.update({s: "lp" for s in COOP_DECIDERS})     # coalitions sit on F1: linear constraints, family lp
+FAMILIES = FAMILIES + ("f0",)  # type: ignore[assignment]  # the tuple above is inferred at length 8
 MARG_DECIDERS.update(F0_DECIDERS)
 MARG_DECIDERS.update(COOP_DECIDERS)
 
