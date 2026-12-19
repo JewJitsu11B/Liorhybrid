@@ -210,8 +210,11 @@ def c_setup(c: pf.Check, k: Table, td: Path) -> None:
 
 
 def c_flags(c: pf.Check, k: Table, td: Path) -> None:
+    """`cold`: CUSTODES_COLD=1 in the run's environment; `cold_flag`: the release command's --cold (A30 as amended:
+    only a --cold release must be cold, a warm release is not)."""
     env = {"CUSTODES_COLD": "1"} if k.get("cold") else {}
-    pf.check_flags(c, plans(k), list(k.get("extra_argv", [])), bool(k.get("release", False)), env)
+    pf.check_flags(c, plans(k), list(k.get("extra_argv", [])), bool(k.get("release", False)), env,
+                   bool(k.get("cold_flag", False)))
 
 
 # -------------------------------------------------------------------------------------------------- G3

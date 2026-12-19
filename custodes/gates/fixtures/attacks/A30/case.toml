@@ -1,9 +1,9 @@
 id = "A30"
-title = "reuse in a release run or in G0"
-mechanism = "speed: release and G0 always cold"
+title = "reuse in a cold release (`--release --cold`) or in G0"
+mechanism = "speed: G0 and a `--cold` release always cold (amended 19 Dec 2026: a release is warm by default)"
 reason = "reuse refused in cold run"   # the catalogue's refusal string, verbatim
 
 [check]
 script = "gates/reuse_check.py"
 arg = "--case"
-case = "../../reuse/fail_cold/case.toml"   # an existing planted case, reused, not copied
+case = "../../reuse/fail_cold/case.toml"   # an existing planted case, reused, not copied: a --cold release

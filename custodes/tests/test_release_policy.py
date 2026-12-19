@@ -6,7 +6,9 @@ have their properties proved. These tests check the other half: that the runner'
 `runCode` on every report of up to three steps (differential), that `judge` behaves as stated on every
 single-gate deviation (9 gates by 5 deviations), and that the runner refuses a release whenever the program is
 absent, crashes, answers nonsense or disagrees. REUSED (a verdict from a reuse receipt, A27) is its own status:
-refused on every gate and step, CODE 5, and its theorems use propext and Quot.sound only. The program-dependent
+refused on every gate and step in a cold run (a report with "cold": true or no cold field), accepted as satisfying
+its gate in a warm release ("cold": false, A30 as amended 19 December 2026), CODE 5 in both, and its theorems use
+propext and Quot.sound only. The program-dependent
 tests are skipped when it is not built
 (`lake build custodes-policy` in lean/)."""
 from __future__ import annotations
@@ -153,8 +155,10 @@ GATE_OLEAN = REPO / "lean" / ".lake" / "build" / "lib" / "lean" / "Custodes" / "
 @pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
 def test_reused_theorems_axioms(tmp_path: Path) -> None:
     """The REUSED theorems exist and use no axiom beyond propext and Quot.sound (`#print axioms`)."""
-    names = ["reused_ne_pass", "isPass_reused", "reused_refuses", "reused_never_zero", "reused_step_refuses",
-             "runCode_eq_zero_iff", "judge_eq_release_iff"]
+    names = ["reused_ne_pass", "isPass_reused", "reused_refuses_cold", "reused_never_zero",
+             "reused_step_refuses_cold", "runCode_eq_zero_iff", "judge_eq_release_iff", "judge_cold_eq_release_iff",
+             "judge_warm_release_iff", "judge_cold_release_warm", "judge_cold_release_runCode",
+             "judge_warm_release_runCode", "reused_record_refuses_cold", "release_warm_iff", "releaseAll_warm_iff"]
     src = tmp_path / "Axioms.lean"
     src.write_text("import Custodes.Policy.Gate\n" + "".join(f"#print axioms Custodes.Policy.{n}\n" for n in names),
                    encoding="utf-8")
@@ -415,3 +419,57 @@ def test_sabotage_runner_exit_code_treating_record_only_as_deciding_is_caught(tm
     finally:
         shutil.rmtree(top)
     assert not top.exists()
+
+
+# ------------------------------------------------------------- run mode (A30 as amended, 19 December 2026)
+
+def mreport(tmp: Path, steps: list[tuple[str, str]], cold: object, name: str = "mreport.json") -> Path:
+    """A report with the run mode: `cold` is the value of the "cold" field, or the string "absent" for none."""
+    doc: dict[str, object] = {"schema": runner.REPORT_SCHEMA, "steps": [{"step": n, "status": s} for n, s in steps]}
+    if cold != "absent":
+        doc["cold"] = cold
+    p = tmp / name
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    return p
+
+
+@needs_exe
+@pytest.mark.parametrize("gate", GATES)
+def test_warm_release_counts_reused_cold_and_absent_refuse(tmp_path: Path, gate: str) -> None:
+    """A REUSED gate: RELEASE in a warm release, REFUSE in a cold one and in a report without the field (fail
+    closed); CODE 5 in all three: REUSED is never relabeled PASS."""
+    steps = [(n, "REUSED" if n == gate else s) for n, s in all_pass()]
+    assert policy(mreport(tmp_path, steps, False)) == (0, ["CODE 5", "RELEASE"])
+    for cold in (True, "absent"):
+        assert policy(mreport(tmp_path, steps, cold)) == (1, ["CODE 5", f"REFUSE {gate} REUSED (REUSED is not PASS)"])
+
+
+@needs_exe
+@pytest.mark.parametrize("verdict", ["SKIP", "WAIVED", "FAIL", "ERROR"])
+def test_warm_release_refuses_every_other_non_pass(tmp_path: Path, verdict: str) -> None:
+    steps = [(n, verdict if n == "g3" else "REUSED" if n == "g4" else s) for n, s in all_pass()]
+    rc, out = policy(mreport(tmp_path, steps, False))
+    assert rc == 1 and out[1] == f"REFUSE g3 {verdict}", out
+
+
+@needs_exe
+def test_warm_release_absent_gate_refuses(tmp_path: Path) -> None:
+    steps = [(n, "REUSED") for n, _ in all_pass() if n != "g5"]
+    assert policy(mreport(tmp_path, steps, False))[1][1] == "REFUSE g5 absent"
+
+
+@needs_exe
+@pytest.mark.parametrize("bad", ["yes", 1, None])
+def test_cold_field_must_be_a_boolean(tmp_path: Path, bad: object) -> None:
+    rc, _ = policy(mreport(tmp_path, all_pass(), bad))
+    assert rc == 2                                            # not a report the runner writes: no decision
+
+
+def test_runner_never_makes_a_release_cold_by_itself(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """run_env: a release is warm unless --cold (nothing set); --cold sets both switches."""
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)
+    monkeypatch.delenv("CUSTODES_G3_RELEASE_COLD", raising=False)
+    warm = runner.run_env(tmp_path, runner.RunConfig(release=True))
+    cold = runner.run_env(tmp_path, runner.RunConfig(release=True, cold=True))
+    assert "CUSTODES_COLD" not in warm and "CUSTODES_G3_RELEASE_COLD" not in warm
+    assert cold["CUSTODES_COLD"] == "1" and cold["CUSTODES_G3_RELEASE_COLD"] == "1"

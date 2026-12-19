@@ -64,8 +64,13 @@ def test_cold_refuses_lookup_and_record(tmp_path: Path, monkeypatch: pytest.Monk
     p, why = passledger.record(tmp_path, "g3:x", ins(), "PASS")
     assert p is None and "cold" in why
     monkeypatch.setenv("CUSTODES_COLD", "0")
+    monkeypatch.setenv("CUSTODES_PASS_LEDGER", str(tmp_path.parent / f"{tmp_path.name}-ledger"))
+    # A30 as amended 19 December 2026: a warm release reads the ledger like any run (an empty one: verify) ...
     a = passledger.lookup(tmp_path, "g3:x", ins(), release=True)
-    assert a.decision == passledger.REFUSED and "release run" in a.reason
+    assert a.decision == passledger.VERIFY, a
+    # ... and records nothing (the release key is not allowed the pass ledger namespace)
+    p, why = passledger.record(tmp_path, "g3:x", ins(), "PASS", release=True)
+    assert p is None and "release run" in why
     assert passledger.record(tmp_path, "g3:x", ins(), "PASS", g0=True)[0] is None
 
 
@@ -105,7 +110,7 @@ def test_each_case_is_decided_for_its_named_reason(case: str) -> None:
 def test_every_planted_kind_is_present() -> None:
     names = {p.name for p in FIXTURES.iterdir() if p.is_dir()}
     assert {"pass_reuse", "fail_fail_entry", "fail_error_entry", "fail_timeout_entry", "fail_stale_key",
-            "fail_forged", "fail_record_only", "fail_release", "fail_g0"} <= names
+            "fail_forged", "fail_record_only", "fail_release", "fail_g0", "pass_release_warm"} <= names
 
 
 # ------------------------------------------------------------------------------------------------- G3
@@ -114,7 +119,15 @@ def test_g3_consults_the_ledger_only_in_ordinary_runs(monkeypatch: pytest.Monkey
     monkeypatch.setenv("CUSTODES_COLD", "0")
     real = REPO / "targets" / "custodes.toml"
     assert g3_replay.ledger_applies(real, False, False) == ""
-    assert g3_replay.ledger_applies(real, True, False) == "release run"
+    monkeypatch.delenv(g3_replay.LEDGER_ENV, raising=False)
+    monkeypatch.delenv(g3_replay.RELEASE_COLD_ENV, raising=False)
+    assert g3_replay.ledger_applies(real, True, False).startswith("release run (read only when asked")
+    monkeypatch.setenv(g3_replay.LEDGER_ENV, "reuse")
+    assert g3_replay.ledger_applies(real, True, False) == ""               # a warm release, asked (A30 amended)
+    monkeypatch.setenv(g3_replay.RELEASE_COLD_ENV, "1")
+    assert g3_replay.ledger_applies(real, True, False).startswith("cold release")
+    monkeypatch.delenv(g3_replay.RELEASE_COLD_ENV)
+    monkeypatch.delenv(g3_replay.LEDGER_ENV)
     assert g3_replay.ledger_applies(real, False, True) == "--fresh-closure audit"
     fixture = next((REPO / "gates" / "fixtures" / "g3").glob("*/target.toml"))
     assert g3_replay.ledger_applies(fixture, False, False) == "G0 fixture target"
@@ -177,8 +190,8 @@ SABOTAGE = {   # name -> (original text in passledger.py, sabotaged text, the PA
     "record_only": ('    if entry.get("record_only") is not False:\n', "    if False:\n", "fail_record_only"),
     "signature": ("    if not v.ok:\n        return Answer(VERIFY, f\"verify: bad signature",
                   "    if False:\n        return Answer(VERIFY, f\"verify: bad signature", "fail_forged"),
-    "release": ('    if release:\n        return "pass ledger refused: release run',
-                '    if False:\n        return "pass ledger refused: release run', "fail_release"),
+    "cold_release": ('    if cold():\n        return "pass ledger refused: cold run',
+                     '    if False:\n        return "pass ledger refused: cold run', "fail_release"),
     "tree_not_keyed": ("    return sorted([[n, d] for n, d in inputs] + [",
                        "    return sorted([[n, d] for n, d in inputs if not n.startswith(\"tree:\")] + [",
                        "fail_stale_key"),

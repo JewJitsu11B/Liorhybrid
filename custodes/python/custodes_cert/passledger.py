@@ -20,7 +20,9 @@ earlier one, so a FAIL recorded after a PASS on the same inputs stops the PASS f
 
 `lookup` gives one of three decisions:
 
-    refused   a release run, G0, or any cold run (CUSTODES_COLD=1): the ledger is not read at all (A30)
+    refused   G0, or any cold run (CUSTODES_COLD=1, which a `--release --cold` run sets): the ledger is not read
+              at all (A30). A warm release run (the default, A30 as amended 19 December 2026) may read it like
+              any run: an entry is reused only if its signature, key and inputs verify, as below
     verify    anything that is not a PASS this checkout can verify for exactly these inputs; the step is run,
               and the reason says why: no entry, stale key (with the inputs that changed), bad signature,
               malformed entry, key mismatch, inputs that do not hash to the entry's key, a FAIL, ERROR or
@@ -28,8 +30,9 @@ earlier one, so a FAIL recorded after a PASS on the same inputs stops the PASS f
     reuse     a PASS entry, not record-only, whose signature verifies against keys/allowed_signers (and not
               keys/revoked), whose recorded inputs hash to its key, and whose key equals the current key
 
-A reused verdict is shown as REUSED, never as PASS (A27). `record` writes nothing in a release run, in G0 or in a
-cold run, and nothing without signing enabled and a signing key.
+A reused verdict is shown as REUSED, never as PASS (A27). `record` writes nothing in a release run (recording is
+not reuse; the release key is not allowed this namespace), in G0 or in a cold run, and nothing without signing
+enabled and a signing key.
 
 Standard library only (plus custodes_cert.sign, which calls ssh-keygen, and custodes_cert.treehash, which calls
 git)."""
@@ -151,7 +154,8 @@ class Answer:
 
 
 def cold() -> bool:
-    """Release runs and G0 are cold: the ledger is neither read nor written (CUSTODES_COLD=1)."""
+    """G0 and a cold release (`--release --cold`, v0.2) are cold: the ledger is neither read nor written
+    (CUSTODES_COLD=1). A warm release run does not set it (A30 as amended)."""
     return os.environ.get("CUSTODES_COLD") == "1"
 
 
@@ -180,9 +184,12 @@ def entry_path(root: Path, step: str, key: str) -> Path:
     return ledger_dir(root) / f"{_file_stem(step)}-{key}.json"
 
 
-def _refusal(release: bool, g0: bool) -> str | None:
-    if release:
-        return "pass ledger refused: release run (cold: nothing is reused, A30)"
+def _refusal(release: bool, g0: bool, *, recording: bool = False) -> str | None:
+    """Why the ledger is not used at all, or None. A release run never records (recording is not reuse: the release
+    key is not allowed custodes.passledger/1, so its entries would never verify); a warm release may read, and a
+    cold release (--cold) is refused through CUSTODES_COLD=1 like any cold run (A30 as amended)."""
+    if release and recording:
+        return "pass ledger refused: release run (a release run records nothing)"
     if g0:
         return "pass ledger refused: G0 (cold: nothing is reused, A30)"
     if cold():
@@ -220,7 +227,8 @@ def _newest_other(root: Path, step: str, key: str) -> dict[str, object] | None:
 
 
 def lookup(root: Path, step: str, inputs: Sequence[Input], *, release: bool = False, g0: bool = False) -> Answer:
-    """Whether the verdict of `step` on exactly `inputs` may be reused (see the module docstring)."""
+    """Whether the verdict of `step` on exactly `inputs` may be reused (see the module docstring). `release` does
+    not refuse by itself: a warm release reads like any run, a cold release is refused as a cold run."""
     refused = _refusal(release, g0)
     if refused is not None:
         return Answer(REFUSED, refused)
@@ -276,7 +284,7 @@ def record(root: Path, step: str, inputs: Sequence[Input], verdict: str, *, reco
            release: bool = False, g0: bool = False, fields: Mapping[str, object] | None = None,
            ) -> tuple[Path | None, str]:
     """Sign and store the verdict of `step` on `inputs`. Returns (path, "") or (None, why nothing was written)."""
-    refused = _refusal(release, g0)
+    refused = _refusal(release, g0, recording=True)
     if refused is not None:
         return None, refused.replace("pass ledger refused", "not recorded")
     if verdict not in VERDICTS:
