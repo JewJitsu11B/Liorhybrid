@@ -66,7 +66,8 @@ BOTTOM_LINES = {0: "All selected steps passed.",
                 1: "A step failed.",
                 2: "Setup or configuration error: the run could not be completed.",
                 3: "Passed, but something was skipped (skipped is never passed).",
-                4: "Passed only with waivers (a waiver is not a pass)."}
+                4: "Passed only with waivers (a waiver is not a pass).",
+                5: "Passed with reused verdicts: a step was reused rather than run (REUSED is never PASS)."}
 
 
 # ------------------------------------------------------------------ the runner interface the GUI uses

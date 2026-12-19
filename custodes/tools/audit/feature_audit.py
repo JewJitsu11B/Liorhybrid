@@ -12,7 +12,12 @@ Usage:
 Everything is read from the repository: the spec registry (imported in a separate process with the checked
 folder's own python/ on the path), the Lean sources, gates/gates.toml and the gate fixtures, steps.toml, the
 package sources, the fault, corpus and attack folders, tests/baseline_counts.json, docs/explainer/claims.toml,
-and `pytest --collect-only -q` over tests/ (collection only, nothing is run). Descriptions are one line read
+G5's value corruptions of its example certificates (enumerated by the probe, nothing is run against the kernel),
+the recorded mutation scores (tools/audit/mutation_scores.json, checker modules per family in
+tools/audit/checker_modules.toml), the declared conditions and fault tags (python/faults/conditions.toml), the
+Rust re-check match arms (rust/custodes-check/src), and `pytest --collect-only -q` over tests/ (collection only,
+nothing is run). Every gap kind is a constant K_* listed in GAP_KINDS; tests/test_audit_fixtures.py plants one
+instance of each in tests/fixtures/audit/fake_repo and sabotages each rule. Descriptions are one line read
 from each source (docstring, TOML field, leading comment). Output is deterministic (no dates, no commit ids),
 so an unchanged tree gives byte-identical Markdown. The PDF is rendered by tools/repo_map/repo_map.py's
 `write_pdf` and rebuilt only when the Markdown changes.
@@ -29,11 +34,13 @@ import sys
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Union, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the custodes/ folder, as tools/sat/arrow_lean.py does
 from tools.repo_map import repo_map  # noqa: E402  (the REPO_MAP renderer, reused for the PDF)
+from tools.audit import conditions_adapter as ca  # noqa: E402  (reader of python/faults/conditions.toml)
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -69,8 +76,71 @@ for sid, s in specs.SPECS.items():
     rows.append({"spec_id": sid, "field": str(s.field), "module": type(s).__module__, "check": str(s.check),
                  "sound": str(s.sound), "family": str(fam)})
 rechecks = {str(k): str(v) for k, v in getattr(api, "PY_RECHECKS", {}).items()} if api is not None else {}
-print(json.dumps({"specs": rows, "py_rechecks": rechecks, "api_error": api_error}))
+# G5's value corruptions of the example certificates its target names: re-sealed changes of a result, witness or
+# input that only a check reading the mathematics can refuse (gates/g5_certs.py). Absent G5: none.
+import os, pathlib, sys
+g5_rows, g5_error = [], ""
+if os.path.isfile(os.path.join("gates", "g5_certs.py")):
+    try:
+        sys.path.insert(0, os.getcwd())
+        import tomllib
+        from gates import g5_certs
+        with open(os.path.join("targets", "custodes.toml"), "rb") as fh:
+            dirs = tomllib.load(fh).get("certs", {}).get("dirs", [])
+        for d in dirs:
+            for p in sorted(pathlib.Path(d).glob("*.json")):
+                cert = json.loads(p.read_text(encoding="utf-8"))
+                for name, _ in g5_certs.value_mutations(cert):
+                    g5_rows.append({"spec_id": str(cert.get("spec_id", "")), "fault": f"{p.stem}/{name}",
+                                    "cert": p.as_posix()})
+    except Exception as ex:
+        g5_error = f"{type(ex).__name__}: {ex}"
+print(json.dumps({"specs": rows, "py_rechecks": rechecks, "api_error": api_error, "g5": g5_rows,
+                  "g5_error": g5_error}))
 """
+
+# ------------------------------------------------------------------------------------------------ gap rules
+# One kind per rule, each emitted by exactly one `f.gap(K_..., ...)` call. tests/test_audit_fixtures.py plants
+# one instance of every kind in tests/fixtures/audit/fake_repo and disables each call in turn (a copy named
+# *_sabotage_tmp): the planted instance must then disappear and the fixture test must fail.
+K_LEAN = "spec without a Lean module"
+K_RECHECK = "spec without a re-check script"
+K_Z3 = "spec without a Z3 decision procedure"
+K_RUST_FORM = "spec without a Rust form check"
+K_RUST_RECHECK = "spec without a Rust re-check"
+K_FAULTS = "spec without planted faults"
+K_GATE_DIR = "gate without a fixture folder"
+K_GATE_FAIL = "gate without a sabotage case"
+K_GATE_PASS = "gate without a must-pass case"
+K_TIMEOUT = "step without a timeout"
+K_EXIT_GUI = "exit code without a GUI bottom line"
+K_API = "API verbs not readable"
+K_BASELINE = "re-check script without a baseline count"
+K_GENERATOR = "corpus without a generator script"
+K_ZERO_TESTS = "test file collecting 0 tests"
+K_CLAIMS = "re-check script not in the claim map"
+K_MUT_NONE = "spec checker not under mutation testing"
+K_MUT_RATE = "spec checker below the mutation kill rate"
+K_MUT_SURV = "spec checker with survivors not listed as equivalent"
+K_COND_NONE = "spec without declared conditions"
+K_COND_ALONE = "condition without a fault that breaks it alone"
+K_COND_UNTAGGED = "planted fault without a condition tag"
+K_COND_STALE = "stale or unknown condition tag"
+GAP_KINDS = (K_LEAN, K_RECHECK, K_Z3, K_RUST_FORM, K_RUST_RECHECK, K_FAULTS, K_GATE_DIR, K_GATE_FAIL, K_GATE_PASS,
+             K_TIMEOUT, K_EXIT_GUI, K_API, K_BASELINE, K_GENERATOR, K_ZERO_TESTS, K_CLAIMS, K_MUT_NONE, K_MUT_RATE,
+             K_MUT_SURV, K_COND_NONE, K_COND_ALONE, K_COND_UNTAGGED, K_COND_STALE)
+
+# Kill-rate floor for a spec's checker modules: killed / mutants, equivalent mutants NOT counted as killed (so a
+# long equivalence list cannot carry a module). Basis: the lowest per-module ratio of the measured distribution in
+# tools/audit/mutation_scores.json as first recorded (v0.1.8.2 battery, mutmut 3.10.0, 7 modules:
+# custodes_cert.gen 146/151 = 0.967, reduce 141/144 = 0.979, g8_scope 987/996 = 0.991, schema 148/149 = 0.993,
+# games 691/693 = 0.997, emit 50/50 and lp 244/244 = 1). No module may fall below the worst one measured then.
+KILL_RATE_FLOOR = Fraction(146, 151)
+CHECKER_MODULES_REL = "tools/audit/checker_modules.toml"
+MUTATION_SCORES_REL = "tools/audit/mutation_scores.json"
+EQUIVALENT_REL = "tools/mutmut_equivalent.toml"
+CONDITIONS_REL = "python/faults/conditions.toml"
+G5_SOURCE = "gates/g5_certs.py"
 
 Cell = str
 Block = Union[str, "Table"]
@@ -275,6 +345,17 @@ def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
 
 # ------------------------------------------------------------------------------------------------ sections
 
+@dataclass(frozen=True)
+class Fault:
+    """One planted fault of any source, with the id a condition tag names it by (s0_conditions_format.md)."""
+    source: str          # path relative to the custodes folder: a manifest, a fixture folder or a script
+    fault: str           # the id inside that source
+    spec_id: str         # the spec it is planted against ('' when the source names none)
+    refused: str         # refused by / expected verdict
+    reason: str          # the named reason, one line
+    kind: str            # manifest, folder, rust-sabotage, g5, builtin
+
+
 @dataclass
 class Facts:
     """Facts several sections share, gathered once."""
@@ -287,19 +368,34 @@ class Facts:
     z3_prefixes: set[str]
     rust_ids: set[str]
     faults_by_spec: Counter[str]
+    rust_recheck_ids: set[str] = field(default_factory=lambda: set[str]())
+    faults: list[Fault] = field(default_factory=lambda: [])
+    g5_error: str = ""
     gaps: list[tuple[str, str]] = field(default_factory=lambda: [])
 
     def gap(self, kind: str, what: str) -> None:
+        if kind not in GAP_KINDS:
+            raise ValueError(f"unregistered gap kind {kind!r}")
         self.gaps.append((kind, what))
 
 
 SPEC_ID_RE = re.compile(r'"((?:Q|QI|Fin|B)\.[a-z_0-9]+)"')
+# A Rust re-check is a match arm on the spec id in rust/custodes-check/src (`"Q.x" =>` or `"Q.x" | "Q.y" =>`); a
+# spec id named anywhere else there (a test, a message) is not one.
+RUST_ARM_RE = re.compile(r'"((?:Q|QI|Fin|B)\.[a-z_0-9]+)"\s*(?=\||=>)')
 
 
 def string_ids(paths: Iterable[Path]) -> set[str]:
     out: set[str] = set()
     for p in paths:
         out |= set(SPEC_ID_RE.findall(text_of(p)))
+    return out
+
+
+def rust_arm_ids(paths: Iterable[Path]) -> set[str]:
+    out: set[str] = set()
+    for p in paths:
+        out |= set(RUST_ARM_RE.findall(re.sub(r"//[^\n]*", "", text_of(p))))
     return out
 
 
@@ -349,7 +445,7 @@ def corpus_counts(root: Path) -> Counter[str]:
 def sec_specs(f: Facts) -> Section:
     corpus = corpus_counts(f.root)
     t = Table(["spec", "family", "field", "Python module", "Lean module(s)", "soundness theorem", "re-check",
-               "Z3", "Rust form", "corpus", "planted faults"])
+               "Z3", "Rust form", "Rust re-check", "corpus", "planted faults"])
     fams: Counter[str] = Counter()
     for s in f.specs:
         sid = s["spec_id"]
@@ -357,27 +453,32 @@ def sec_specs(f: Facts) -> Section:
         rc = recheck_scripts(f, s)
         z3 = has_z3(f, sid)
         rust = sid in f.rust_ids
+        rrc = sid in f.rust_recheck_ids
         fams[s["family"]] += 1
         t.rows.append([f"`{sid}`", s["family"] or "-", s["field"], s["module"].rsplit(".", 1)[-1],
                        ", ".join(mods) or "(not found)", ", ".join(names) or f"(not found: {one_line(s['sound'], 60)})",
-                       ", ".join(rc) or "none", "yes" if z3 else "no", "yes" if rust else "no",
+                       ", ".join(rc) or "none", "yes" if z3 else "no", "yes" if rust else "no", "yes" if rrc else "no",
                        str(corpus.get(sid, 0)), str(f.faults_by_spec.get(sid, 0))])
         if not mods:
-            f.gap("spec without a Lean module", f"`{sid}`: soundness `{one_line(s['sound'], 80)}` not found under lean/")
+            f.gap(K_LEAN, f"`{sid}`: soundness `{one_line(s['sound'], 80)}` not found under lean/")
         if not rc:
-            f.gap("spec without a re-check script", f"`{sid}` (family {s['family'] or '-'})")
+            f.gap(K_RECHECK, f"`{sid}` (family {s['family'] or '-'})")
         if not z3:
-            f.gap("spec without a Z3 decision procedure", f"`{sid}` (family {s['family'] or '-'})")
+            f.gap(K_Z3, f"`{sid}` (family {s['family'] or '-'})")
         if not rust:
-            f.gap("spec without a Rust form check", f"`{sid}` (family {s['family'] or '-'})")
+            f.gap(K_RUST_FORM, f"`{sid}` (family {s['family'] or '-'})")
+        if not rrc:
+            f.gap(K_RUST_RECHECK, f"`{sid}` (family {s['family'] or '-'}): no match arm in `rust/custodes-check/src/`")
         if not f.faults_by_spec.get(sid):
-            f.gap("spec without planted faults", f"`{sid}` (family {s['family'] or '-'}): no `faults.toml` entry names it")
+            f.gap(K_FAULTS, f"`{sid}` (family {s['family'] or '-'}): no planted fault of section 9 names it")
     fam_t = Table(["family", "specs"], [[k or "-", str(v)] for k, v in sorted(fams.items())])
     blocks: list[Block] = [
         "Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_RECHECKS` of the family, "
         "else every `python/check_*.py` naming the spec id. Z3: the spec id (or a prefix of it) is named in "
-        "`tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Corpus: certificates in "
-        "`python/corpus/*/` with that spec id. Planted faults: entries of section 9 naming the spec."]
+        "`tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Rust re-check: a match "
+        "arm on the spec id in `rust/custodes-check/src/` (what `custodiet cert recheck` runs). Corpus: "
+        "certificates in `python/corpus/*/` with that spec id. Planted faults: faults of section 9 naming the spec "
+        "(manifests, G5 value corruptions, re-check scripts' built-in `PLANTED` faults)."]
     if f.api_error:
         blocks.append(f"`custodes_cert.api` did not import ({f.api_error}); families are blank.")
     blocks += [fam_t, t]
@@ -429,11 +530,11 @@ def sec_gates(f: Facts) -> Section:
         t.rows.append([gid, f"`gates/{script}`", py_doc(root / "gates" / script), f"`gates/{fx}`", str(len(cases)),
                        str(nf), str(np_)])
         if not (root / "gates" / fx).is_dir():
-            f.gap("gate without a fixture folder", f"{gid}: `gates/{fx}` does not exist")
+            f.gap(K_GATE_DIR, f"{gid}: `gates/{fx}` does not exist")
         if nf == 0:
-            f.gap("gate without a sabotage case", f"{gid}: no case expects `fail`")
+            f.gap(K_GATE_FAIL, f"{gid}: no case expects `fail`")
         if np_ == 0:
-            f.gap("gate without a must-pass case", f"{gid}: no case expects `pass`")
+            f.gap(K_GATE_PASS, f"{gid}: no case expects `pass`")
     return Section("Gates", f"{plural(len(gates), 'gate')} in `gates/gates.toml`, {plural(total, 'planted case')}.",
                    ["Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture "
                     "folder (helper folders starting with `_` excluded), split by the first line of `expect`.", t])
@@ -470,7 +571,7 @@ def sec_runner(f: Facts) -> Section:
                        str(to) if to is not None else "none", "yes" if kind == "record" else "no", sc or "-",
                        str(s.get("fixtures", "")) or "-"])
         if to is None:
-            f.gap("step without a timeout", f"`{sid}`")
+            f.gap(K_TIMEOUT, f"`{sid}`")
     tools = Table(["tool", "pin"], [[k, str(as_dict(v).get("pin", ""))] for k, v in sorted(as_dict(data.get("tool")).items())])
 
     codes = Table(["source", "code", "meaning"])
@@ -479,8 +580,7 @@ def sec_runner(f: Facts) -> Section:
     for c in sorted(set(runner_codes) | {int(k) for k in bottom}):
         codes.rows.append(["runner (`_exit_code`, GUI bottom line)", str(c), str(bottom.get(str(c), "(no GUI bottom line)"))])
         if c in runner_codes and str(c) not in bottom:
-            f.gap("exit code without a GUI bottom line", f"runner exit code {c} (`runner._exit_code`) has no entry in "
-                  "`gui.BOTTOM_LINES`")
+            f.gap(K_EXIT_GUI, f"runner exit code {c} (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES`")
     for src, name in (("api.py", "EXIT"), ("run.py", "EXIT")):
         d = as_dict(literal(pkg / src, name))
         for verdict, c in sorted(d.items(), key=lambda kv: (int(kv[1]), kv[0])):
@@ -541,10 +641,14 @@ def sec_cli(f: Facts) -> Section:
     api_src = text_of(root / "python" / "custodes_cert" / "api.py")
     cm = re.search(r"^CEILING[^=]*= \{(.*?)^\}", api_src, re.M | re.S)
     # CEILING maps each verb to frozenset({...}) of trust labels; not a literal, so it is read as text
-    for verb, labels in re.findall(r'"([a-z_]+)": frozenset\(\{([^}]*)\}\)', cm.group(1) if cm else ""):
+    block = cm.group(1) if cm else ""
+    for verb, labels in re.findall(r'"([a-z_]+)": frozenset\(\{([^}]*)\}\)', block):
         at.rows.append([f"`{verb}`", ", ".join(sorted(re.findall(r'"([a-z+]+)"', labels)))])
-    if not at.rows:
-        f.gap("API verbs not readable", "`custodes_cert.api.CEILING` not found or not in the expected form")
+    read = {r[0].strip("`") for r in at.rows}
+    unread = [v for v in dict.fromkeys(re.findall(r'^\s*"([a-z_]+)"\s*:', block, re.M)) if v not in read]
+    if not at.rows or unread:
+        f.gap(K_API, "`custodes_cert.api.CEILING` " + (f"entries not in the expected form: {', '.join(unread)}"
+                                                       if at.rows else "not found or not in the expected form"))
     tabs = re.findall(r'notebook\.add\([^,]+, text="([^"]+)"\)', text_of(root / "python" / "custodes_cert" / "gui.py"))
     gt = Table(["GUI tab"], [[x] for x in tabs])
     return Section("CLI and API", f"{plural(len(cmds), 'subcommand')}, {plural(len(at.rows), 'api verb')}, "
@@ -577,7 +681,7 @@ def sec_rechecks(f: Facts) -> Section:
         if n:
             total += int(n)
         else:
-            f.gap("re-check script without a baseline count", f"`python/{p.name}` is not in tests/baseline_counts.json")
+            f.gap(K_BASELINE, f"`python/{p.name}` is not in tests/baseline_counts.json")
         t.rows.append([f"`python/{p.name}`", n or "(none)", py_doc(p)])
     ind = root / "tools" / "independent"
     it = Table(["independent checker", "what it checks", "fixtures"])
@@ -644,43 +748,227 @@ def fault_spec(root: Path, src: str, e: Mapping[str, Any]) -> str:
         return ""
 
 
+def builtin_planted(root: Path) -> list[Fault]:
+    """The built-in planted faults of the re-check scripts: a top-level literal `PLANTED` of tuples
+    (corpus certificate stem, corruption, named reason) in `python/check_*.py`. The certificate is looked up in the
+    corpus folders the script names (`"corpus" / "<folder>"`), else in every corpus folder; its spec id is the
+    fault's spec when the stem resolves to exactly one certificate."""
+    out: list[Fault] = []
+    for p in sorted((root / "python").glob("check_*.py")):
+        rows = [as_list(x) for x in as_list(literal(p, "PLANTED"))]
+        if not rows:
+            continue
+        named = re.findall(r'"corpus"\s*/\s*"([A-Za-z0-9_.-]+)"', text_of(p))
+        for r in rows:
+            if len(r) < 2:
+                continue
+            stem, how = str(r[0]), str(r[1])
+            want = str(r[2]) if len(r) > 2 else ""
+            hits = [root / "python" / "corpus" / d / f"{stem}.json" for d in named]
+            hits = [h for h in hits if h.is_file()] or sorted((root / "python" / "corpus").glob(f"*/{stem}.json"))
+            sid = ""
+            if len(hits) == 1:
+                try:
+                    sid = str(as_dict(json.loads(text_of(hits[0]))).get("spec_id", ""))
+                except ValueError:
+                    sid = ""
+            out.append(Fault(rel(root, p), f"{stem}/{how}", sid, f"`{p.stem}` (built in)", want, "builtin"))
+    return out
+
+
+def all_faults(root: Path, g5: Sequence[Mapping[str, Any]]) -> list[Fault]:
+    """Every planted fault, in the order section 9 lists them."""
+    out: list[Fault] = []
+    for src, entries in fault_entries(root):
+        for e in entries:
+            refused = ", ".join(map(str, as_list(e.get("refused_by")))) or str(e.get("expect", ""))
+            reason = next((str(v) for k, v in sorted(e.items()) if k.startswith("reason")), "") or str(e.get("why", ""))
+            out.append(Fault(src, str(e.get("id", "")), fault_spec(root, src, e), refused, reason, "manifest"))
+    for d in sorted(p for p in (root / "tools" / "independent" / "fixtures").glob("*") if p.is_dir()):
+        if (d / "faults.toml").is_file():
+            continue
+        for x in sorted(x for x in d.iterdir() if x.is_file()):
+            out.append(Fault(rel(root, d), x.stem, "", "", "", "folder"))
+    for p in sorted((root / "tools").glob("rust_*sabotage*.py")):
+        for c in as_list(literal(p, "CASES")):
+            if as_list(c):
+                out.append(Fault(rel(root, p), str(as_list(c)[0]), "", "", "", "rust-sabotage"))
+    for g in g5:
+        out.append(Fault(G5_SOURCE, str(g.get("fault", "")), str(g.get("spec_id", "")), "kernel REJECT (G5)",
+                         "re-sealed value corruption of " + str(g.get("cert", "")), "g5"))
+    out += builtin_planted(root)
+    return out
+
+
 def sec_faults(f: Facts) -> Section:
     root = f.root
     blocks: list[Block] = []
     total = 0
     for src, entries in fault_entries(root):
-        total += len(entries)
-        t = Table(["fault", "spec", "refused by / expect", "reason or why"])
-        for e in entries:
-            refused = ", ".join(map(str, as_list(e.get("refused_by")))) or str(e.get("expect", ""))
-            reason = next((str(v) for k, v in sorted(e.items()) if k.startswith("reason")), "") or str(e.get("why", ""))
-            t.rows.append([f"`{e.get('id', '')}`", fault_spec(root, src, e) or "-", refused or "-", one_line(reason, 160)])
+        mine = [x for x in f.faults if x.kind == "manifest" and x.source == src]
+        total += len(mine)
+        t = Table(["fault", "spec", "refused by / expect", "reason or why"],
+                  [[f"`{x.fault}`", x.spec_id or "-", x.refused or "-", one_line(x.reason, 160)] for x in mine])
         blocks += [f"### `{src}` ({plural(len(entries), 'fault')})", t]
     loose = Table(["fixture folder", "files", "names"])
-    for d in sorted(p for p in (root / "tools" / "independent" / "fixtures").glob("*") if p.is_dir()):
-        if (d / "faults.toml").is_file():
-            continue
-        names = sorted(x.stem for x in d.iterdir() if x.is_file())
+    folders = list(dict.fromkeys(x.source for x in f.faults if x.kind == "folder"))
+    for d in folders:
+        names = [x.fault for x in f.faults if x.kind == "folder" and x.source == d]
         total += len(names)
-        loose.rows.append([f"`{rel(root, d)}`", str(len(names)), ", ".join(names)])
+        loose.rows.append([f"`{d}`", str(len(names)), ", ".join(names)])
     blocks += ["### Independent-checker fixture folders without a faults.toml (each file is one planted case)", loose]
     rt = Table(["sabotage script", "cases", "labels"])
     for p in sorted((root / "tools").glob("rust_*sabotage*.py")):
-        cases = as_list(literal(p, "CASES"))
-        labels = [str(as_list(c)[0]) for c in cases if as_list(c)]
+        labels = [x.fault for x in f.faults if x.kind == "rust-sabotage" and x.source == rel(root, p)]
         total += len(labels)
         rt.rows.append([f"`{rel(root, p)}`", str(len(labels)), "; ".join(labels) or "(CASES not a literal)"])
     blocks += ["### Rust spec sabotage (each case weakens one condition of the Rust form check)", rt]
+    g5 = [x for x in f.faults if x.kind == "g5"]
+    total += len(g5)
+    gt = Table(["fault (example/role:key)", "spec", "refused by"], [[f"`{x.fault}`", x.spec_id or "-", x.refused]
+                                                                    for x in g5])
+    g5_note = f" The probe could not enumerate them: {f.g5_error}." if f.g5_error else ""
+    blocks += [f"### G5 value corruptions (`{G5_SOURCE}`, {plural(len(g5), 'fault')})\n\nEach example certificate "
+               "of the G5 target (`targets/custodes.toml` [certs] dirs) with one result, witness or input value "
+               "changed and the sha256 re-sealed; G5 requires the kernel to REJECT each (seeded generated "
+               "certificates are not counted)." + g5_note, gt]
+    bi = [x for x in f.faults if x.kind == "builtin"]
+    total += len(bi)
+    bt = Table(["script", "fault (certificate/corruption)", "spec", "named reason"],
+               [[f"`{x.source}`", f"`{x.fault}`", x.spec_id or "-", x.reason or "-"] for x in bi])
+    blocks += [f"### Re-check scripts' built-in faults (`PLANTED` of `python/check_*.py`, {plural(len(bi), 'fault')})",
+               bt]
     fam: Counter[str] = Counter()
     fam_of = {s["spec_id"]: s["family"] for s in f.specs}
     for sid, n in f.faults_by_spec.items():
         fam[fam_of.get(sid, "(spec id not in the registry: an out-of-scope fault)")] += n
     blocks.insert(0, "Planted faults are the entries of every `faults.toml`, the files of the independent-checker "
-                  "fixture folders without one, and the cases of `tools/rust_*sabotage*.py`. Faults built into a "
-                  "re-check script's own code, the G5 corruption suite and the self-test's corrupted copies are not "
-                  "counted here (G0 cases are section 8).")
+                  "fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value corruptions of "
+                  "the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The "
+                  "self-test's corrupted copies are not counted here (G0 cases are section 8).")
     blocks.insert(1, Table(["family", "faults naming a spec of it"], [[k or "-", str(v)] for k, v in sorted(fam.items())]))
     return Section("Planted faults per family", f"{plural(total, 'planted fault')}.", blocks)
+
+
+# ------------------------------------------------------------------------------------------------ adequacy
+
+def mutation_facts(root: Path) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, dict[str, Any]], set[str],
+                                        str]:
+    """(family -> checker modules, spec id -> checker modules (overrides), module -> measured scores, equivalent
+    mutant ids, source label of the scores)."""
+    cm = root / CHECKER_MODULES_REL
+    data = load_toml(cm) if cm.is_file() else {}
+    fam = {k: [str(x) for x in as_list(v)] for k, v in as_dict(data.get("family")).items()}
+    spec = {k: [str(x) for x in as_list(v)] for k, v in as_dict(data.get("spec")).items()}
+    ms = root / MUTATION_SCORES_REL
+    try:
+        scores = as_dict(json.loads(text_of(ms))) if ms.is_file() else {}
+    except ValueError:
+        scores = {}
+    mods = {k: as_dict(v) for k, v in as_dict(scores.get("modules")).items()}
+    eq = root / EQUIVALENT_REL
+    equiv = {str(as_dict(m).get("id", "")) for m in as_list(load_toml(eq).get("mutant"))} if eq.is_file() else set()
+    return fam, spec, mods, equiv, str(scores.get("source", ""))
+
+
+def sec_mutation(f: Facts) -> Section:
+    root = f.root
+    fam_mods, spec_mods, measured, equiv, source = mutation_facts(root)
+    mt = Table(["module", "file", "mutants", "killed", "equivalent", "survived", "kill rate", "source now"])
+    for m, d in sorted(measured.items()):
+        n, k = int(d.get("mutants", 0)), int(d.get("killed", 0))
+        p = root / str(d.get("file", ""))
+        now = "unchanged" if p.is_file() and str(d.get("sha256", "")) == sha256_of(p) else \
+            ("changed since measured" if p.is_file() else "file not found")
+        mt.rows.append([f"`{m}`", f"`{d.get('file', '')}`", str(n), str(k), str(d.get("equivalent", 0)),
+                        str(d.get("survived", 0)), f"{k}/{n}" if n else "-", now])
+    st = Table(["spec", "family", "checker modules", "mutants", "killed", "kill rate", "survivors not equivalent"])
+    measured_specs = 0
+    for s in f.specs:
+        sid = s["spec_id"]
+        mods = spec_mods.get(sid) or fam_mods.get(s["family"], [])
+        missing = [m for m in mods if m not in measured]
+        if not mods or missing:
+            st.rows.append([f"`{sid}`", s["family"] or "-", ", ".join(f"`{m}`" for m in mods) or "(none declared)",
+                            "-", "-", "-", "-"])
+            f.gap(K_MUT_NONE, f"`{sid}`: " + (f"no mutation result for {', '.join(f'`{m}`' for m in missing)}"
+                                               if mods else f"no checker module declared in `{CHECKER_MODULES_REL}`"))
+            continue
+        measured_specs += 1
+        n = sum(int(measured[m].get("mutants", 0)) for m in mods)
+        k = sum(int(measured[m].get("killed", 0)) for m in mods)
+        surv = sorted(str(x) for m in mods for x in as_list(measured[m].get("survivors")) if str(x) not in equiv)
+        st.rows.append([f"`{sid}`", s["family"] or "-", ", ".join(f"`{m}`" for m in mods), str(n), str(k),
+                        f"{k}/{n}" if n else "-", ", ".join(f"`{x}`" for x in surv) or "none"])
+        if not n or Fraction(k, n) < KILL_RATE_FLOOR:
+            f.gap(K_MUT_RATE, f"`{sid}`: {k}/{n} killed, below the floor {KILL_RATE_FLOOR.numerator}/"
+                  f"{KILL_RATE_FLOOR.denominator}")
+        if surv:
+            f.gap(K_MUT_SURV, f"`{sid}`: {', '.join(f'`{x}`' for x in surv)}")
+    return Section("Mutation score per spec checker",
+                   f"{plural(len(measured), 'measured module')}, {measured_specs} of {plural(len(f.specs), 'spec')} "
+                   "with every checker module measured.",
+                   [f"Checker modules per family (or per spec) are declared in `{CHECKER_MODULES_REL}`; scores are the "
+                    f"recorded mutmut result in `{MUTATION_SCORES_REL}` (source: {source or 'none recorded'}; "
+                    "rewrite it with `tools/audit/mutation_snapshot.py`). Kill rate is killed / mutants with "
+                    "equivalent mutants not counted as killed; the floor is "
+                    f"{KILL_RATE_FLOOR.numerator}/{KILL_RATE_FLOOR.denominator}, the lowest per-module rate of the "
+                    "first recorded distribution. A survivor counts unless `tools/mutmut_equivalent.toml` lists it.",
+                    mt, st])
+
+
+def sha256_of(p: Path) -> str:
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def sec_conditions(f: Facts) -> Section:
+    root = f.root
+    decl, tags, problems = ca.load(root / CONDITIONS_REL)
+    registry = {s["spec_id"] for s in f.specs}
+    defined = {(x.source, x.fault) for x in f.faults}
+    # tagging applies to faults planted against a registry spec, and to every Rust sabotage case (it weakens a
+    # spec's form check); fixture files of other tools and out-of-registry faults have no spec to tag against
+    taggable = [x for x in f.faults if x.spec_id in registry or x.kind == "rust-sabotage"]
+    tagged = {(t.source, t.fault) for t in tags}
+    ct = Table(["spec", "condition", "kind", "faults breaking it alone", "faults breaking it with others"])
+    for s in f.specs:
+        sid = s["spec_id"]
+        if sid not in decl:
+            f.gap(K_COND_NONE, f"`{sid}`: no `[[spec]]` entry in `{CONDITIONS_REL}`")
+            continue
+        for c in decl[sid]:
+            alone = [t.fault for t in tags if t.spec_id == sid and t.alone and t.breaks == (c.name,)]
+            joint = [t.fault for t in tags if t.spec_id == sid and c.name in t.breaks and not
+                     (t.alone and t.breaks == (c.name,))]
+            ct.rows.append([f"`{sid}`", f"`{c.name}`", c.kind, str(len(alone)), str(len(joint))])
+            if not alone:
+                f.gap(K_COND_ALONE, f"`{sid}`: `{c.name}`")
+    for x in taggable:
+        if (x.source, x.fault) not in tagged:
+            f.gap(K_COND_UNTAGGED, f"`{x.source}` `{x.fault}`" + (f" ({x.spec_id})" if x.spec_id else ""))
+    stale = list(problems)
+    for t in tags:
+        if (t.source, t.fault) not in defined:
+            stale.append(f"`{t.source}` `{t.fault}`: no source defines this fault")
+        if t.spec_id not in decl:
+            stale.append(f"`{t.source}` `{t.fault}`: spec `{t.spec_id}` has no `[[spec]]` entry")
+        else:
+            names = {c.name for c in decl[t.spec_id]}
+            stale += [f"`{t.source}` `{t.fault}`: `{t.spec_id}` declares no condition `{b}`" for b in t.breaks
+                      if b not in names]
+    for sid in sorted(set(decl) - registry):
+        stale.append(f"`[[spec]]` `{sid}` is not a registry spec")
+    for w in stale:
+        f.gap(K_COND_STALE, w)
+    nc = sum(len(v) for v in decl.values())
+    return Section("Conditions and fault tags",
+                   f"{plural(nc, 'condition')} declared for {plural(len(decl), 'spec')}, "
+                   f"{plural(len(tags), 'tag')} on {len(taggable)} taggable faults.",
+                   [f"Read from `{CONDITIONS_REL}` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is "
+                    "covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not "
+                    "false). Taggable faults: those of section 9 planted against a registry spec, and every Rust "
+                    "sabotage case.", ct])
 
 
 def sec_corpora(f: Facts) -> Section:
@@ -703,7 +991,7 @@ def sec_corpora(f: Facts) -> Section:
         t.rows.append([f"`python/corpus/{d.name}`", str(len(certs)), str(len(metas)),
                        ", ".join(f"{k} ({v})" for k, v in sorted(c.items())), ", ".join(f"`python/{g}`" for g in gen) or "none"])
         if not gen:
-            f.gap("corpus without a generator script", f"`python/corpus/{d.name}`")
+            f.gap(K_GENERATOR, f"`python/corpus/{d.name}`")
     other = Table(["bundled set", "certificates"])
     for d in (root / "python" / "examples", root / "python" / "custodes_cert" / "selftest_certs"):
         n = len(list(d.glob("*.json"))) if d.is_dir() else 0
@@ -730,7 +1018,7 @@ def sec_tests(f: Facts) -> Section:
     t = Table(["test file", "tests collected"], [[f"`{k}`", str(v)] for k, v in counts.items()])
     for k, v in counts.items():
         if v == 0:
-            f.gap("test file collecting 0 tests", f"`{k}`" + (" (collection error)" if k in errors else ""))
+            f.gap(K_ZERO_TESTS, f"`{k}`" + (" (collection error)" if k in errors else ""))
     blocks: list[Block] = ["Counted by `pytest --collect-only -q tests` (collection only; nothing is run).", t]
     if errors:
         blocks.append("Collection errors: " + ", ".join(f"`{e}`" for e in errors) + ".")
@@ -756,8 +1044,7 @@ def sec_claims(f: Facts) -> Section:
     mt = Table(["mutant layer", "mutants"], [[k, str(v)] for k, v in sorted(layers.items())])
     for s in sorted((root / "python").glob("check_*.py")):
         if s.stem not in assigned and s.stem not in nit:
-            f.gap("re-check script not in the claim map", f"`python/{s.name}`: in no `count` of claims.toml and not in "
-                  "`not_in_total`")
+            f.gap(K_CLAIMS, f"`python/{s.name}`: in no `count` of claims.toml and not in `not_in_total`")
     return Section("Self-test pool and claim map",
                    f"{plural(len(ct.rows), 'count claim')}, {plural(len(tt.rows), 'total claim')}, "
                    f"{plural(len(muts), 'mutant')}, {len(nit)} scripts not in any total.",
@@ -787,7 +1074,8 @@ def render_md(sections: Sequence[Section]) -> str:
            "repository at generation time; descriptions are one line from each source. Regenerate with "
            f"`python {SCRIPT_REL}`; `--check` fails when this file differs from a fresh generation "
            "(tests/test_feature_audit.py).*", "",
-           "Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.", ""]
+           "Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and 15. Gaps: section 16.",
+           ""]
     for i, s in enumerate(sections, 1):
         out.append(f"- {i}. {s.title}: {s.total}")
     out.append("")
@@ -834,15 +1122,16 @@ def build(root: Path) -> tuple[list[Section], str]:
                   api_error=str(probe.get("api_error", "")), lean=lean_index(root),
                   z3_ids={x for x in z3_lits if not x.endswith("_")}, z3_prefixes={x for x in z3_lits if x.endswith("_")},
                   rust_ids=string_ids(sorted((root / "rust" / "custodes-cert" / "src").glob("*.rs"))),
-                  faults_by_spec=Counter())
-    for src, entries in fault_entries(root):
-        for e in entries:
-            sid = fault_spec(root, src, e)
-            if sid:
-                facts.faults_by_spec[sid] += 1
+                  faults_by_spec=Counter(),
+                  rust_recheck_ids=rust_arm_ids(sorted((root / "rust" / "custodes-check" / "src").rglob("*.rs"))),
+                  g5_error=str(probe.get("g5_error", "")))
+    facts.faults = all_faults(root, [as_dict(g) for g in as_list(probe.get("g5"))])
+    for x in facts.faults:
+        if x.spec_id and x.kind in ("manifest", "g5", "builtin"):   # certificate faults (not check sabotage)
+            facts.faults_by_spec[x.spec_id] += 1
     sections = [sec_specs(facts), sec_lean(facts), sec_gates(facts), sec_runner(facts), sec_cli(facts),
                 sec_rechecks(facts), sec_tools(facts), sec_planted_cases(facts), sec_faults(facts), sec_corpora(facts),
-                sec_attacks(facts), sec_tests(facts), sec_claims(facts)]
+                sec_attacks(facts), sec_tests(facts), sec_claims(facts), sec_mutation(facts), sec_conditions(facts)]
     sections.append(sec_gaps(facts))
     return sections, render_md(sections)
 
