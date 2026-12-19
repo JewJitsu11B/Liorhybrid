@@ -1,0 +1,96 @@
+# Terminology, owner quotes and the lint allow-list for the manual (schema custodes.docterms/1), read by
+# tools/docs_lint.py. Seeded from the rev. 19 cleanup scan (18 December 2026), category 2 (terminology) and the
+# style rules. See docs/plans/DOC_HOUSEKEEPING.md.
+#
+# [[term]]   id, pattern (a Python regex over prose; comments, math, code and quotes are never searched),
+#            preferred (the house form), optional replace (a regex replacement: only then does --fix apply it,
+#            so give it only where the change is mechanical), optional note, optional ignore_case.
+# [[quote]]  an owner quote, verbatim, with its source. \OwnerQuote{...} must reproduce one exactly; lint never
+#            edits inside one, and --fix refuses to write a file whose quotes would change.
+# [allow]    phrases: exempt from every check (an owner quote not yet wrapped in \OwnerQuote);
+#            words: identifiers that look like prose (Lean names, package strings), exempt from every check.
+schema = "custodes.docterms/1"
+
+[allow]
+phrases = ["Build the rope bridge so that you don't waste the concrete"]
+words = ["PhysCheck.colour_flat", "sm_colour_inequiv", "smZ6_colour_inequiv", "pip install custodiet==0.1.8.1",
+         "pip install custodiet==0.1.8.2"]
+
+[[quote]]
+text = "Build the rope bridge so that you don't waste the concrete"
+source = "the owner's motto, quoted verbatim (the recorded exception to the second-person rule)"
+
+# ---- releases and pull requests
+
+[[term]]
+id = "pull-request-tie"
+pattern = 'pull (requests?) (\d)'
+replace = 'pull \1~\2'
+preferred = "pull request~N"
+note = "a non-breaking tie, as in the other 43 uses"
+
+[[term]]
+id = "pr-abbreviation"
+pattern = '\bPR\s?#?(\d+)'
+preferred = "pull request~N"
+note = "in a figure where width forbids it, keep PR and expand it once in the caption"
+
+[[term]]
+id = "release-v-prefix"
+pattern = '(?<![v\w.=])0\.1\.\d+(?:\.\d+)?\b'
+preferred = "v0.1.x.y"
+note = "the v prefix for releases; a bare form only as a package version string"
+
+# ---- ledgers: three names
+
+[[term]]
+id = "declaration-ledger"
+pattern = '\b(?:hash-locked ledger|G3 certificate ledger|[Cc]ertificate ledger|incremental G3 ledger)\b'
+preferred = "the declaration ledger"
+note = "full form once: hash-keyed declaration certificates with a hash-locked declaration ledger"
+
+[[term]]
+id = "trust-ledger"
+pattern = '\bassumption ledger\b'
+replace = 'trust ledger'
+preferred = "the trust ledger"
+
+[[term]]
+id = "plan-tag"
+pattern = '\b(?:Plan, not built:|DRAFT plan)'
+preferred = "(plan, nothing built; DATE)"
+note = "one tag for plan blocks"
+
+# ---- names
+
+[[term]]
+id = "library-builder"
+pattern = '\bLibrary Builder\b'
+replace = 'Library builder'
+preferred = "Library builder"
+
+[[term]]
+id = "beartype-name"
+pattern = '(?<![\w.\\/])beartype(?![\w.])'
+replace = 'Beartype'
+preferred = "Beartype"
+note = "the tool's name in prose; beartype.claw and code stay in \\code"
+
+[[term]]
+id = "cadabra-name"
+pattern = '\bCadabra(?!2)\b'
+replace = 'Cadabra2'
+preferred = "Cadabra2"
+
+[[term]]
+id = "author-name"
+pattern = "\\bSam(?:'s)?\\b"
+preferred = "the author"
+note = "the manual says the author (31 uses)"
+
+[[term]]
+id = "path-b"
+pattern = '\bpath B\b'
+replace = 'path~B'
+preferred = "path~B"
+note = "define path~A and path~B on first use"

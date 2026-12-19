@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from gates.common import toml_loads  # noqa: E402
 from tools import doc_stats  # noqa: E402
+from tools import drafts  # noqa: E402
 
 DOC_STATS = ROOT / "tools" / "doc_stats.py"
 MSG = "is a released edition; correct it through tools/errata.py"
@@ -55,14 +56,53 @@ def test_registry_folders_cover_every_release() -> None:
         assert f in folders, f
 
 
+RELEASED_RECIPES = {"fm17": "docs/manual/src/fm_rev17", "novelty06": "docs/manual/src/novelty_v0.6",
+                    "fm18": "docs/manual/src/fm_rev18"}
+
+
+def _recipe_problems(papers: list[dict[str, str]], released: set[str], root: Path) -> list[str]:
+    """Every tools/tex2md.toml recipe is a released edition's (an id in released.toml) or builds a DRAFT-stamped
+    source (a draft, filed by tools/drafts.py register-built). Anything else is a recipe for an unreleased,
+    unstamped document, which the errata SOP does not cover."""
+    return [f"{p['id']}: neither a released edition nor a DRAFT-stamped source"
+            for p in papers
+            if p["id"] not in released
+            and not drafts.source_is_stamped(root / p["src"] / p["main"])]
+
+
+def _papers(text: str) -> list[dict[str, str]]:
+    return list(toml_loads(text)["paper"])
+
+
+def _released() -> set[str]:
+    return {e["paper"] for e in toml_loads((ROOT / "docs/manual/errata/released.toml").read_text())["edition"]}
+
+
 def test_errata_build_recipes_survive_in_tex2md_toml() -> None:
-    """The errata SOP's build step (tools/tex2md.py --paper <id>) still finds the released editions' recipes."""
-    papers = toml_loads((ROOT / "tools" / "tex2md.toml").read_text(encoding="utf-8"))["paper"]
+    """The errata SOP's build step (tools/tex2md.py --paper <id>) still finds the released editions' recipes, and
+    every other recipe builds a draft. Pull request 89 added the rev. 19 draft recipe (fm19), which drafts.py
+    supports by design; the earlier test pinned the whole recipe set to the released editions."""
+    papers = _papers((ROOT / "tools" / "tex2md.toml").read_text(encoding="utf-8"))
     ids = {p["id"]: p["src"] for p in papers}
-    assert ids == {"fm17": "docs/manual/src/fm_rev17", "novelty06": "docs/manual/src/novelty_v0.6",
-                   "fm18": "docs/manual/src/fm_rev18"}
-    reg = {e["paper"] for e in toml_loads((ROOT / "docs/manual/errata/released.toml").read_text())["edition"]}
-    assert set(ids) <= reg
+    released = _released()
+    assert {k: v for k, v in ids.items() if k in released} == RELEASED_RECIPES
+    assert _recipe_problems(papers, released, ROOT) == []
+
+
+def test_unstamped_unreleased_recipe_is_flagged(tmp_path: Path) -> None:
+    """Sabotage of the rule above: a recipe for a source that is neither released nor DRAFT-stamped is flagged,
+    and the same source with the stamp is not."""
+    src = tmp_path / "docs/manual/src/x"
+    src.mkdir(parents=True)
+    tex = src / "x.tex"
+    recipe = '[[paper]]\nid = "x1"\nsrc = "docs/manual/src/x"\nmain = "x.tex"\n'
+    tex.write_text("\\documentclass{article}\\begin{document}x\\end{document}\n", encoding="utf-8")
+    assert _recipe_problems(_papers(recipe), set(), tmp_path) == [
+        "x1: neither a released edition nor a DRAFT-stamped source"]
+    tex.write_text("\\documentclass{article}\\usepackage{draftwatermark}"
+                   "\\SetWatermarkText{DRAFT, pending audits and checks}\\begin{document}x\\end{document}\n",
+                   encoding="utf-8")
+    assert _recipe_problems(_papers(recipe), set(), tmp_path) == []
 
 
 @pytest.mark.parametrize(("text", "target"), [

@@ -149,6 +149,7 @@ def test_run_code_with_reused(tmp_path: Path) -> None:
 GATE_OLEAN = REPO / "lean" / ".lake" / "build" / "lib" / "lean" / "Custodes" / "Policy" / "Gate.olean"
 
 
+@pytest.mark.lean_kernel
 @pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
 def test_reused_theorems_axioms(tmp_path: Path) -> None:
     """The REUSED theorems exist and use no axiom beyond propext and Quot.sound (`#print axioms`)."""
@@ -281,6 +282,7 @@ def test_python_record_only_exit_code() -> None:
     assert code([outcome("a", "PASS"), outcome("r", "FAIL")]) == 1          # the same step, deciding
 
 
+@pytest.mark.lean_kernel
 @pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
 def test_record_theorems_axioms(tmp_path: Path) -> None:
     src = tmp_path / "AxiomsK.lean"
@@ -373,6 +375,7 @@ def lean_run(main: Path, rep: Path) -> tuple[int, list[str]]:
     return r.returncode, r.stdout.strip().splitlines()
 
 
+@pytest.mark.lean_kernel
 @pytest.mark.skipif(not GATE_OLEAN.is_file(), reason="Custodes.Policy.Gate is not built (lake build in lean/)")
 def test_sabotage_policy_treating_record_only_as_deciding_is_caught(tmp_path: Path) -> None:
     top = tmp_path / "custodes_policy_sabotage_tmp"

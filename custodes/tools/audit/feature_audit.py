@@ -1,0 +1,880 @@
+#!/usr/bin/env python3
+"""Generate FEATURES_AND_FIXTURES.md and FEATURES_AND_FIXTURES.pdf: the feature and fixture audit of Custodiet.
+
+Usage:
+  feature_audit.py [--root ROOT] [--out FILE] [--check] [--no-pdf]
+
+  --root    the custodes folder to audit (default: the one holding this script)
+  --out     the Markdown file to write (default: ROOT/FEATURES_AND_FIXTURES.md; the PDF goes beside it)
+  --check   do not write; exit 1 if the Markdown file is missing or differs from a fresh generation
+  --no-pdf  write only the Markdown file
+
+Everything is read from the repository: the spec registry (imported in a separate process with the checked
+folder's own python/ on the path), the Lean sources, gates/gates.toml and the gate fixtures, steps.toml, the
+package sources, the fault, corpus and attack folders, tests/baseline_counts.json, docs/explainer/claims.toml,
+and `pytest --collect-only -q` over tests/ (collection only, nothing is run). Descriptions are one line read
+from each source (docstring, TOML field, leading comment). Output is deterministic (no dates, no commit ids),
+so an unchanged tree gives byte-identical Markdown. The PDF is rendered by tools/repo_map/repo_map.py's
+`write_pdf` and rebuilt only when the Markdown changes.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Union, cast
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the custodes/ folder, as tools/sat/arrow_lean.py does
+from tools.repo_map import repo_map  # noqa: E402  (the REPO_MAP renderer, reused for the PDF)
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def load_toml(path: Path) -> dict[str, Any]:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+else:  # pyproject's floor is 3.10, where tomllib does not exist
+    def load_toml(path: Path) -> dict[str, Any]:
+        raise RuntimeError(f"feature_audit needs Python 3.11+ (tomllib) to read {path}")
+
+OUT_MD, OUT_PDF = "FEATURES_AND_FIXTURES.md", "FEATURES_AND_FIXTURES.pdf"
+TITLE = "Custodiet Scientiam: feature and fixture audit"
+SCRIPT_REL = "tools/audit/feature_audit.py"
+COLLECT_TIMEOUT_S = 600
+PROBE_TIMEOUT_S = 300
+
+# The spec probe runs in a separate interpreter with ROOT/python first on the path, so the registry audited is
+# the checked folder's own, never this script's checkout. It prints one JSON object.
+PROBE = r"""
+import json
+from custodes_cert import specs
+try:
+    from custodes_cert import api
+except Exception as ex:  # an api that does not import is reported, not fatal
+    api = None
+    api_error = f"{type(ex).__name__}: {ex}"
+else:
+    api_error = ""
+rows = []
+for sid, s in specs.SPECS.items():
+    fam = api.family(sid) if api is not None else ""
+    rows.append({"spec_id": sid, "field": str(s.field), "module": type(s).__module__, "check": str(s.check),
+                 "sound": str(s.sound), "family": str(fam)})
+rechecks = {str(k): str(v) for k, v in getattr(api, "PY_RECHECKS", {}).items()} if api is not None else {}
+print(json.dumps({"specs": rows, "py_rechecks": rechecks, "api_error": api_error}))
+"""
+
+Cell = str
+Block = Union[str, "Table"]
+
+
+@dataclass
+class Table:
+    head: list[str]
+    rows: list[list[Cell]] = field(default_factory=lambda: [])
+
+
+@dataclass
+class Section:
+    title: str
+    total: str
+    blocks: list[Block] = field(default_factory=lambda: [])
+
+
+# ------------------------------------------------------------------------------------------------ helpers
+
+def rel(root: Path, p: Path) -> str:
+    return p.relative_to(root).as_posix()
+
+
+def one_line(text: str, limit: int = 200) -> str:
+    """Whitespace collapsed to single spaces, long dashes as '-' (house style: no em dashes), cut at `limit`."""
+    s = re.sub(r"\s+", " ", text).strip().replace("—", "-").replace("–", "-")
+    return s if len(s) <= limit else s[: limit - 3].rstrip() + "..."
+
+
+def py_doc(path: Path, limit: int = 200) -> str:
+    """First paragraph of a Python module docstring, on one line; '' if none."""
+    try:
+        doc = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")))
+    except (OSError, SyntaxError, ValueError):
+        return ""
+    if not doc:
+        return ""
+    return one_line(doc.split("\n\n")[0], limit)
+
+
+def describe(path: Path) -> str:
+    """One-line description of any file: the Python docstring, a Markdown heading, or the first leading comment
+    (shell, TOML and the like; a shebang is skipped). Names keep their underscores."""
+    if path.suffix == ".py":
+        return py_doc(path)
+    lines = text_of(path).splitlines()[:40]
+    if path.suffix == ".md":
+        return next((one_line(ln.lstrip("#")) for ln in lines if ln.startswith("#")), "")
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("#!"):
+            continue
+        if s.startswith(("#", "//")):
+            return one_line(s.lstrip("#/! "))
+        if s:
+            break
+    return ""
+
+
+def literal(path: Path, name: str) -> Any:
+    """The literal value assigned to a top-level `name` in a Python file, or None."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    for node in tree.body:
+        targets: list[ast.expr] = []
+        value: ast.expr | None = None
+        if isinstance(node, ast.Assign):
+            targets, value = list(node.targets), node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        if value is not None and any(isinstance(t, ast.Name) and t.id == name for t in targets):
+            try:
+                return ast.literal_eval(value)
+            except ValueError:
+                return None
+    return None
+
+
+def text_of(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def as_list(v: Any) -> list[Any]:
+    if isinstance(v, (list, tuple)):
+        return list(cast("Iterable[Any]", v))
+    return []
+
+
+def as_dict(v: Any) -> dict[str, Any]:
+    if isinstance(v, dict):
+        items = cast("Iterable[tuple[Any, Any]]", v.items())
+        return {str(k): x for k, x in items}
+    return {}
+
+
+def subdirs(d: Path) -> list[Path]:
+    """Case folders of a fixture directory: its subfolders, without helper folders starting with '_'."""
+    if not d.is_dir():
+        return []
+    return sorted(p for p in d.iterdir() if p.is_dir() and not p.name.startswith(("_", ".")))
+
+
+def expect_of(case: Path) -> tuple[str, str]:
+    """(expected verdict, named reason) from a case's `expect` file: first line, then the further lines."""
+    e = case / "expect"
+    if not e.is_file():
+        return "(no expect file)", ""
+    lines = [ln.strip() for ln in text_of(e).splitlines() if ln.strip()]
+    if not lines:
+        return "(empty expect file)", ""
+    return lines[0], "; ".join(lines[1:])
+
+
+def plural(n: int, word: str, many: str | None = None) -> str:
+    return f"{n} {word if n == 1 else (many or word + 's')}"
+
+
+# ------------------------------------------------------------------------------------------------ indexes
+
+@dataclass
+class LeanIndex:
+    modules: dict[str, Path]                       # module name -> file
+    theorems: dict[str, int]                       # module name -> theorem and lemma count
+    decls: dict[str, set[str]]                     # short declaration name -> modules defining it
+
+
+DECL_RE = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|partial|nonrec)\s+)*"
+                     r"(theorem|lemma|def|abbrev|structure|inductive|instance|class)\s+([^\s:({\[]+)", re.M)
+
+
+def strip_lean_comments(src: str) -> str:
+    out: list[str] = []
+    i, depth, n = 0, 0, len(src)
+    while i < n:
+        if src.startswith("/-", i):
+            depth += 1
+            i += 2
+        elif depth and src.startswith("-/", i):
+            depth -= 1
+            i += 2
+        elif depth:
+            i += 1
+        elif src.startswith("--", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        else:
+            out.append(src[i])
+            i += 1
+    return "".join(out)
+
+
+def lean_index(root: Path) -> LeanIndex:
+    lean = root / "lean"
+    files = sorted(p for p in lean.rglob("*.lean") if ".lake" not in p.parts) if lean.is_dir() else []
+    idx = LeanIndex({}, {}, {})
+    for f in files:
+        mod = ".".join(f.relative_to(lean).with_suffix("").parts)
+        body = strip_lean_comments(text_of(f))
+        idx.modules[mod] = f
+        n = 0
+        for m in DECL_RE.finditer(body):
+            kind, name = m.group(1), m.group(2)
+            if kind in ("theorem", "lemma"):
+                n += 1
+            idx.decls.setdefault(name.split(".")[-1], set()).add(mod)
+        idx.theorems[mod] = n
+    return idx
+
+
+def probe_specs(root: Path) -> dict[str, Any]:
+    env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
+    r = subprocess.run([sys.executable, "-c", PROBE], cwd=root, env=env, capture_output=True, text=True,
+                       timeout=PROBE_TIMEOUT_S)
+    if r.returncode:
+        raise SystemExit(f"feature_audit: the spec probe failed in {root}:\n{r.stderr[-3000:]}")
+    out: dict[str, Any] = json.loads(r.stdout.strip().splitlines()[-1])
+    return out
+
+
+def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
+    """Per test file, the number of tests `pytest --collect-only -q` collects; and the collection errors."""
+    env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
+    r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests"],
+                       cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
+    counts: Counter[str] = Counter()
+    errors: list[str] = []
+    for ln in r.stdout.splitlines():
+        if "::" in ln and not ln.startswith(("ERROR", "FAILED")):
+            counts[ln.split("::", 1)[0]] += 1
+        m = re.match(r"ERROR (tests/\S+)", ln)
+        if m and m.group(1) not in errors:
+            errors.append(m.group(1))
+    files = sorted(p for p in (root / "tests").glob("test_*.py"))
+    return {rel(root, p): counts.get(rel(root, p), 0) for p in files}, sorted(errors)
+
+
+# ------------------------------------------------------------------------------------------------ sections
+
+@dataclass
+class Facts:
+    """Facts several sections share, gathered once."""
+    root: Path
+    specs: list[dict[str, str]]
+    py_rechecks: dict[str, str]
+    api_error: str
+    lean: LeanIndex
+    z3_ids: set[str]
+    z3_prefixes: set[str]
+    rust_ids: set[str]
+    faults_by_spec: Counter[str]
+    gaps: list[tuple[str, str]] = field(default_factory=lambda: [])
+
+    def gap(self, kind: str, what: str) -> None:
+        self.gaps.append((kind, what))
+
+
+SPEC_ID_RE = re.compile(r'"((?:Q|QI|Fin|B)\.[a-z_0-9]+)"')
+
+
+def string_ids(paths: Iterable[Path]) -> set[str]:
+    out: set[str] = set()
+    for p in paths:
+        out |= set(SPEC_ID_RE.findall(text_of(p)))
+    return out
+
+
+def lean_modules_for(f: Facts, spec: Mapping[str, str]) -> tuple[list[str], list[str]]:
+    """(soundness theorem names, Lean modules defining them or the checker) of one spec."""
+    names: list[str] = []
+    mods: set[str] = set()
+    for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_'.]*", spec["sound"]):
+        if "." not in tok and "_" not in tok:
+            continue
+        short = tok.split(".")[-1]
+        if short in f.lean.decls:
+            if tok not in names:
+                names.append(tok)
+            mods |= f.lean.decls[short]
+    check = spec["check"].split()[0] if spec["check"].split() else ""
+    if check.split(".")[-1] in f.lean.decls:
+        mods |= f.lean.decls[check.split(".")[-1]]
+    return names, sorted(mods)
+
+
+def recheck_scripts(f: Facts, spec: Mapping[str, str]) -> list[str]:
+    fam_script = f.py_rechecks.get(spec["family"])
+    if fam_script:
+        return [fam_script]
+    sid = spec["spec_id"]
+    hits = [p.name for p in sorted((f.root / "python").glob("check_*.py")) if f'"{sid}"' in text_of(p)]
+    return hits
+
+
+def has_z3(f: Facts, sid: str) -> bool:
+    return sid in f.z3_ids or any(sid.startswith(p) for p in f.z3_prefixes)
+
+
+def corpus_counts(root: Path) -> Counter[str]:
+    c: Counter[str] = Counter()
+    for p in sorted((root / "python" / "corpus").glob("*/*.json")):
+        try:
+            sid = json.loads(text_of(p)).get("spec_id")
+        except ValueError:
+            continue
+        if isinstance(sid, str):
+            c[sid] += 1
+    return c
+
+
+def sec_specs(f: Facts) -> Section:
+    corpus = corpus_counts(f.root)
+    t = Table(["spec", "family", "field", "Python module", "Lean module(s)", "soundness theorem", "re-check",
+               "Z3", "Rust form", "corpus", "planted faults"])
+    fams: Counter[str] = Counter()
+    for s in f.specs:
+        sid = s["spec_id"]
+        names, mods = lean_modules_for(f, s)
+        rc = recheck_scripts(f, s)
+        z3 = has_z3(f, sid)
+        rust = sid in f.rust_ids
+        fams[s["family"]] += 1
+        t.rows.append([f"`{sid}`", s["family"] or "-", s["field"], s["module"].rsplit(".", 1)[-1],
+                       ", ".join(mods) or "(not found)", ", ".join(names) or f"(not found: {one_line(s['sound'], 60)})",
+                       ", ".join(rc) or "none", "yes" if z3 else "no", "yes" if rust else "no",
+                       str(corpus.get(sid, 0)), str(f.faults_by_spec.get(sid, 0))])
+        if not mods:
+            f.gap("spec without a Lean module", f"`{sid}`: soundness `{one_line(s['sound'], 80)}` not found under lean/")
+        if not rc:
+            f.gap("spec without a re-check script", f"`{sid}` (family {s['family'] or '-'})")
+        if not z3:
+            f.gap("spec without a Z3 decision procedure", f"`{sid}` (family {s['family'] or '-'})")
+        if not rust:
+            f.gap("spec without a Rust form check", f"`{sid}` (family {s['family'] or '-'})")
+        if not f.faults_by_spec.get(sid):
+            f.gap("spec without planted faults", f"`{sid}` (family {s['family'] or '-'}): no `faults.toml` entry names it")
+    fam_t = Table(["family", "specs"], [[k or "-", str(v)] for k, v in sorted(fams.items())])
+    blocks: list[Block] = [
+        "Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_RECHECKS` of the family, "
+        "else every `python/check_*.py` naming the spec id. Z3: the spec id (or a prefix of it) is named in "
+        "`tools/independent/z3_certs.py`. Rust form: named in `rust/custodes-cert/src/`. Corpus: certificates in "
+        "`python/corpus/*/` with that spec id. Planted faults: entries of section 9 naming the spec."]
+    if f.api_error:
+        blocks.append(f"`custodes_cert.api` did not import ({f.api_error}); families are blank.")
+    blocks += [fam_t, t]
+    return Section("Families and specs", f"{plural(len(f.specs), 'spec')} in {plural(len(fams), 'family', 'families')}.",
+                   blocks)
+
+
+def sec_lean(f: Facts) -> Section:
+    root = f.root
+    by_folder: dict[str, list[str]] = {}
+    for mod in sorted(f.lean.modules):
+        parts = mod.split(".")
+        folder = ".".join(parts[:2]) if parts[0] == "Custodes" and len(parts) > 2 else "(lean/ and lean/Custodes/ files)"
+        by_folder.setdefault(folder, []).append(mod)
+    t = Table(["folder", "modules", "theorems and lemmas", "modules (theorem count)"])
+    for folder, mods in sorted(by_folder.items()):
+        pre = folder + "."
+        t.rows.append([folder, str(len(mods)), str(sum(f.lean.theorems[m] for m in mods)),
+                       ", ".join(f"{m[len(pre):] if m.startswith(pre) else m} ({f.lean.theorems[m]})" for m in mods)])
+    lake = root / "lean" / "lakefile.toml"
+    lk = load_toml(lake) if lake.is_file() else {}
+    ex = Table(["lean_exe", "root"], [[str(as_dict(e).get("name", "")), str(as_dict(e).get("root", ""))]
+                                       for e in as_list(lk.get("lean_exe"))])
+    libs = ", ".join(str(as_dict(e).get("name", "")) for e in as_list(lk.get("lean_lib")))
+    total_thm = sum(f.lean.theorems.values())
+    return Section("Lean library",
+                   f"{plural(len(f.lean.modules), 'module')}, {total_thm} theorems and lemmas, "
+                   f"{plural(len(ex.rows), 'lean_exe target')}.",
+                   ["Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `theorem` and "
+                    f"`lemma` declarations outside comments. lean_lib: {libs or 'none'}.", t, ex])
+
+
+def gate_rows(root: Path) -> list[dict[str, Any]]:
+    gt = root / "gates" / "gates.toml"
+    return [as_dict(g) for g in as_list(load_toml(gt).get("gate"))] if gt.is_file() else []
+
+
+def sec_gates(f: Facts) -> Section:
+    root = f.root
+    t = Table(["gate", "driver", "what it checks (driver docstring)", "fixtures", "cases", "fail", "pass"])
+    total = 0
+    gates = gate_rows(root)
+    for g in gates:
+        gid, script, fx = str(g.get("id", "")), str(g.get("script", "")), str(g.get("fixtures", ""))
+        cases = subdirs(root / "gates" / fx)
+        verdicts = [expect_of(c)[0] for c in cases]
+        nf, np_ = verdicts.count("fail"), verdicts.count("pass")
+        total += len(cases)
+        t.rows.append([gid, f"`gates/{script}`", py_doc(root / "gates" / script), f"`gates/{fx}`", str(len(cases)),
+                       str(nf), str(np_)])
+        if not (root / "gates" / fx).is_dir():
+            f.gap("gate without a fixture folder", f"{gid}: `gates/{fx}` does not exist")
+        if nf == 0:
+            f.gap("gate without a sabotage case", f"{gid}: no case expects `fail`")
+        if np_ == 0:
+            f.gap("gate without a must-pass case", f"{gid}: no case expects `pass`")
+    return Section("Gates", f"{plural(len(gates), 'gate')} in `gates/gates.toml`, {plural(total, 'planted case')}.",
+                   ["Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture "
+                    "folder (helper folders starting with `_` excluded), split by the first line of `expect`.", t])
+
+
+def _func_returns(path: Path, fn: str) -> list[int]:
+    try:
+        tree = ast.parse(text_of(path))
+    except SyntaxError:
+        return []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == fn:
+            return sorted({int(n.value.value) for n in ast.walk(node)
+                           if isinstance(n, ast.Return) and isinstance(n.value, ast.Constant)
+                           and isinstance(n.value.value, int)})
+    return []
+
+
+def sec_runner(f: Facts) -> Section:
+    root = f.root
+    pkg = root / "python" / "custodes_cert"
+    st = root / "steps.toml"
+    data = load_toml(st) if st.is_file() else {}
+    steps = [as_dict(s) for s in as_list(data.get("step"))]
+    t = Table(["step", "group", "kind", "tools", "timeout_s", "record-only", "scope", "fixtures"])
+    for s in steps:
+        sid = str(s.get("id", ""))
+        kind = str(s.get("kind", "decide"))
+        scope = as_dict(s.get("scope"))
+        sc = "; ".join(f"{k}: {', '.join(map(str, as_list(v))) if isinstance(v, list) else v}"
+                       for k, v in sorted(scope.items()))
+        to = s.get("timeout_s")
+        t.rows.append([f"`{sid}`", str(s.get("group", "")), kind, ", ".join(map(str, as_list(s.get("needs")))),
+                       str(to) if to is not None else "none", "yes" if kind == "record" else "no", sc or "-",
+                       str(s.get("fixtures", "")) or "-"])
+        if to is None:
+            f.gap("step without a timeout", f"`{sid}`")
+    tools = Table(["tool", "pin"], [[k, str(as_dict(v).get("pin", ""))] for k, v in sorted(as_dict(data.get("tool")).items())])
+
+    codes = Table(["source", "code", "meaning"])
+    runner_codes = _func_returns(pkg / "runner.py", "_exit_code")
+    bottom = as_dict(literal(pkg / "gui.py", "BOTTOM_LINES"))
+    for c in sorted(set(runner_codes) | {int(k) for k in bottom}):
+        codes.rows.append(["runner (`_exit_code`, GUI bottom line)", str(c), str(bottom.get(str(c), "(no GUI bottom line)"))])
+        if c in runner_codes and str(c) not in bottom:
+            f.gap("exit code without a GUI bottom line", f"runner exit code {c} (`runner._exit_code`) has no entry in "
+                  "`gui.BOTTOM_LINES`")
+    for src, name in (("api.py", "EXIT"), ("run.py", "EXIT")):
+        d = as_dict(literal(pkg / src, name))
+        for verdict, c in sorted(d.items(), key=lambda kv: (int(kv[1]), kv[0])):
+            codes.rows.append([f"`{src}` {name}", str(c), verdict])
+
+    ns = as_dict(literal(pkg / "sign.py", "NAMESPACES"))
+    nst = Table(["kind", "namespace"], [[f"`{k}`", f"`{v}`"] for k, v in ns.items()])
+
+    pre = text_of(pkg / "preflight.py")
+    checks = list(dict.fromkeys(re.findall(r'timed\("([a-z0-9-]+)"', pre)))
+    reasons = re.findall(r'^([RG]_[A-Z_]+) = "([^"]+)"', pre, re.M)
+    pt = Table(["preflight check"], [[f"`{c}`"] for c in checks])
+    rt = Table(["reason constant", "named reason"], [[f"`{k}`", v] for k, v in reasons])
+
+    rdoc = py_doc(pkg / "receipt.py")
+    fields_m = re.search(r"\{\"schema\": \"custodes\.receipt/1\"(.*?)\}", text_of(pkg / "receipt.py"), re.S)
+    rfields = list(dict.fromkeys(re.findall(r'"([a-z_0-9]+)"', fields_m.group(0)))) if fields_m else []
+    ledger = pkg / "passledger.py"
+    ldoc = py_doc(ledger) if ledger.is_file() else "not present at this commit (no python/custodes_cert/passledger.py)"
+    blocks: list[Block] = [
+        f"Steps of `steps.toml`, in file order ({plural(len(steps), 'step')}). Kind is `decide` unless the step "
+        "declares `kind = \"record\"` (record-only).", t, "### Tools pinned in steps.toml", tools,
+        "### Exit codes", codes,
+        f"### Receipts\n\n{rdoc} Fields: {', '.join(f'`{x}`' for x in rfields) or '(not found)'}.",
+        f"### Signing namespaces (`sign.NAMESPACES`, {len(ns)})", nst,
+        f"### Pass ledger\n\n{ldoc}",
+        f"### Preflight checks ({len(checks)}, in order of `preflight.py`)", pt,
+        f"### Preflight named reasons ({len(reasons)})", rt]
+    return Section("Runner", f"{plural(len(steps), 'step')}, {plural(len(codes.rows), 'exit code row')}, "
+                   f"{plural(len(ns), 'signing namespace')}, {plural(len(checks), 'preflight check')}.", blocks)
+
+
+def sec_cli(f: Facts) -> Section:
+    root = f.root
+    main_rs = text_of(root / "rust" / "custodes-cli" / "src" / "main.rs")
+    m = re.search(r"let code = match a\.as_slice\(\) \{(.*?)\n\s*_ =>", main_rs, re.S)
+    arms = re.findall(r'^\s*\[((?:"[a-z-]+",? ?)+)', m.group(1), re.M) if m else []
+    usage_m = re.search(r'const USAGE: &str = "\\\n(.*?)";', main_rs, re.S)
+    usage = usage_m.group(1) if usage_m else ""
+    entries: list[str] = []          # one USAGE entry per command: its first line and the indented continuation
+    for ln in usage.splitlines():
+        if re.match(r"^  \S", ln):
+            entries.append(ln.strip())
+        elif entries and re.match(r"^\s{4,}\S", ln):
+            entries[-1] += " " + ln.strip()
+        elif not ln.strip() and entries:
+            entries.append("")
+    cmds: list[str] = []
+    for a in arms:
+        words = " ".join(re.findall(r'"([a-z-]+)"', a))
+        if words not in cmds:
+            cmds.append(words)
+    t = Table(["subcommand", "usage (from the USAGE text)"])
+    for c in cmds:
+        hit = next((e for e in entries if e == c or e.startswith(c + " ")), "")
+        t.rows.append([f"`custodiet {c}`", one_line(hit, 240) or "(no usage entry)"])
+    at = Table(["api verb", "trust ceiling"])
+    api_src = text_of(root / "python" / "custodes_cert" / "api.py")
+    cm = re.search(r"^CEILING[^=]*= \{(.*?)^\}", api_src, re.M | re.S)
+    # CEILING maps each verb to frozenset({...}) of trust labels; not a literal, so it is read as text
+    for verb, labels in re.findall(r'"([a-z_]+)": frozenset\(\{([^}]*)\}\)', cm.group(1) if cm else ""):
+        at.rows.append([f"`{verb}`", ", ".join(sorted(re.findall(r'"([a-z+]+)"', labels)))])
+    if not at.rows:
+        f.gap("API verbs not readable", "`custodes_cert.api.CEILING` not found or not in the expected form")
+    tabs = re.findall(r'notebook\.add\([^,]+, text="([^"]+)"\)', text_of(root / "python" / "custodes_cert" / "gui.py"))
+    gt = Table(["GUI tab"], [[x] for x in tabs])
+    return Section("CLI and API", f"{plural(len(cmds), 'subcommand')}, {plural(len(at.rows), 'api verb')}, "
+                   f"{plural(len(tabs), 'GUI tab')}.",
+                   ["Subcommands are the match arms of `rust/custodes-cli/src/main.rs`; usage lines are its USAGE text. "
+                    "API verbs and their trust ceilings are `custodes_cert.api.CEILING`.", t, at, gt])
+
+
+def baseline(root: Path) -> dict[str, str]:
+    p = root / "tests" / "baseline_counts.json"
+    try:
+        d = as_dict(json.loads(text_of(p))) if p.is_file() else {}
+    except ValueError:
+        d = {}
+    out: dict[str, str] = {}
+    for name, v in as_dict(d.get("scripts")).items():
+        m = re.search(r"PASS=(\d+)", str(as_dict(v).get("summary", "")))
+        out[name] = m.group(1) if m else ""
+    return out
+
+
+def sec_rechecks(f: Facts) -> Section:
+    root = f.root
+    base = baseline(root)
+    t = Table(["script", "baseline PASS", "what it checks"])
+    total = 0
+    scripts = sorted((root / "python").glob("check_*.py"))
+    for p in scripts:
+        n = base.get(p.name, "")
+        if n:
+            total += int(n)
+        else:
+            f.gap("re-check script without a baseline count", f"`python/{p.name}` is not in tests/baseline_counts.json")
+        t.rows.append([f"`python/{p.name}`", n or "(none)", py_doc(p)])
+    ind = root / "tools" / "independent"
+    it = Table(["independent checker", "what it checks", "fixtures"])
+    files = sorted(p for p in ind.rglob("*") if p.is_file() and p.suffix in (".py", ".sh")
+                   and "fixtures" not in p.relative_to(ind).parts) if ind.is_dir() else []
+    for p in files:
+        stem = p.stem.split("_")[0]
+        fx = ind / "fixtures" / stem
+        nfx = len([x for x in fx.iterdir() if x.is_file()]) if fx.is_dir() else 0
+        it.rows.append([f"`{rel(root, p)}`", describe(p), f"`{rel(root, fx)}` ({nfx} files)" if fx.is_dir() else "-"])
+    return Section("Independent re-checks",
+                   f"{plural(len(scripts), 'python/check_*.py script')} with {total} baseline PASS checks in all; "
+                   f"{plural(len(files), 'file')} under tools/independent.",
+                   ["Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.", t, it])
+
+
+def sec_tools(f: Facts) -> Section:
+    root = f.root
+    tools = root / "tools"
+    skip = {"fixtures", "independent", "__pycache__"}
+    files = sorted(p for p in tools.rglob("*") if p.is_file() and not (set(p.relative_to(tools).parts[:-1]) & skip)
+                   and p.suffix not in (".pyc",)) if tools.is_dir() else []
+    t = Table(["file", "purpose (read from the file)"], [[f"`{rel(root, p)}`", describe(p) or "(no description in the file)"]
+                                                        for p in files])
+    pkg = root / "python" / "custodes_cert"
+    mods = sorted(pkg.glob("*.py"))
+    mt = Table(["package module", "purpose (docstring)"], [[f"`{p.name}`", py_doc(p) or "(no docstring)"] for p in mods])
+    return Section("Tools", f"{plural(len(files), 'file')} under tools/ (independent checkers in section 6), "
+                   f"{plural(len(mods), 'module')} in the custodes_cert package.", [t, "### custodes_cert package", mt])
+
+
+def sec_planted_cases(f: Facts) -> Section:
+    root = f.root
+    blocks: list[Block] = []
+    total = 0
+    for g in gate_rows(root):
+        gid, fx = str(g.get("id", "")), str(g.get("fixtures", ""))
+        cases = subdirs(root / "gates" / fx)
+        total += len(cases)
+        t = Table(["case", "expected", "named reason (further lines of expect)"])
+        for c in cases:
+            v, why = expect_of(c)
+            t.rows.append([f"`{c.name}`", v, one_line(why, 220) or "-"])
+        blocks += [f"### {gid} (`gates/{fx}`, {plural(len(cases), 'case')})", t]
+    return Section("G0 planted cases per gate", f"{plural(total, 'case')}.", blocks)
+
+
+def fault_entries(root: Path) -> list[tuple[str, list[dict[str, Any]]]]:
+    out: list[tuple[str, list[dict[str, Any]]]] = []
+    for p in sorted((root / "python" / "faults").glob("*/faults.toml")) + \
+            sorted((root / "tools" / "independent" / "fixtures").glob("*/faults.toml")):
+        out.append((rel(root, p), [as_dict(x) for x in as_list(load_toml(p).get("fault"))]))
+    return out
+
+
+def fault_spec(root: Path, src: str, e: Mapping[str, Any]) -> str:
+    sid = str(e.get("spec_id", ""))
+    if sid or str(e.get("kind", "cert")) != "cert" or "file" not in e:
+        return sid
+    base = root if e.get("repo_path") else (root / src).parent
+    try:
+        return str(as_dict(json.loads(text_of(base / str(e["file"])))).get("spec_id", ""))
+    except ValueError:
+        return ""
+
+
+def sec_faults(f: Facts) -> Section:
+    root = f.root
+    blocks: list[Block] = []
+    total = 0
+    for src, entries in fault_entries(root):
+        total += len(entries)
+        t = Table(["fault", "spec", "refused by / expect", "reason or why"])
+        for e in entries:
+            refused = ", ".join(map(str, as_list(e.get("refused_by")))) or str(e.get("expect", ""))
+            reason = next((str(v) for k, v in sorted(e.items()) if k.startswith("reason")), "") or str(e.get("why", ""))
+            t.rows.append([f"`{e.get('id', '')}`", fault_spec(root, src, e) or "-", refused or "-", one_line(reason, 160)])
+        blocks += [f"### `{src}` ({plural(len(entries), 'fault')})", t]
+    loose = Table(["fixture folder", "files", "names"])
+    for d in sorted(p for p in (root / "tools" / "independent" / "fixtures").glob("*") if p.is_dir()):
+        if (d / "faults.toml").is_file():
+            continue
+        names = sorted(x.stem for x in d.iterdir() if x.is_file())
+        total += len(names)
+        loose.rows.append([f"`{rel(root, d)}`", str(len(names)), ", ".join(names)])
+    blocks += ["### Independent-checker fixture folders without a faults.toml (each file is one planted case)", loose]
+    rt = Table(["sabotage script", "cases", "labels"])
+    for p in sorted((root / "tools").glob("rust_*sabotage*.py")):
+        cases = as_list(literal(p, "CASES"))
+        labels = [str(as_list(c)[0]) for c in cases if as_list(c)]
+        total += len(labels)
+        rt.rows.append([f"`{rel(root, p)}`", str(len(labels)), "; ".join(labels) or "(CASES not a literal)"])
+    blocks += ["### Rust spec sabotage (each case weakens one condition of the Rust form check)", rt]
+    fam: Counter[str] = Counter()
+    fam_of = {s["spec_id"]: s["family"] for s in f.specs}
+    for sid, n in f.faults_by_spec.items():
+        fam[fam_of.get(sid, "(spec id not in the registry: an out-of-scope fault)")] += n
+    blocks.insert(0, "Planted faults are the entries of every `faults.toml`, the files of the independent-checker "
+                  "fixture folders without one, and the cases of `tools/rust_*sabotage*.py`. Faults built into a "
+                  "re-check script's own code, the G5 corruption suite and the self-test's corrupted copies are not "
+                  "counted here (G0 cases are section 8).")
+    blocks.insert(1, Table(["family", "faults naming a spec of it"], [[k or "-", str(v)] for k, v in sorted(fam.items())]))
+    return Section("Planted faults per family", f"{plural(total, 'planted fault')}.", blocks)
+
+
+def sec_corpora(f: Facts) -> Section:
+    root = f.root
+    t = Table(["corpus", "certificates", "sidecars", "specs (count)", "generator"])
+    total = 0
+    gens = sorted((root / "python").glob("gen_*.py"))
+    for d in sorted(p for p in (root / "python" / "corpus").glob("*") if p.is_dir()):
+        certs = sorted(d.glob("*.json"))
+        metas = sorted(d.glob("*.meta.toml"))
+        total += len(certs)
+        c: Counter[str] = Counter()
+        for p in certs:
+            try:
+                c[str(as_dict(json.loads(text_of(p))).get("spec_id", "?"))] += 1
+            except ValueError:
+                c["(unreadable)"] += 1
+        gen = [g.name for g in gens if g.name == f"gen_{d.name}_corpus.py"] or \
+              [g.name for g in gens if f'"{d.name}"' in text_of(g) and "corpus" in text_of(g)]
+        t.rows.append([f"`python/corpus/{d.name}`", str(len(certs)), str(len(metas)),
+                       ", ".join(f"{k} ({v})" for k, v in sorted(c.items())), ", ".join(f"`python/{g}`" for g in gen) or "none"])
+        if not gen:
+            f.gap("corpus without a generator script", f"`python/corpus/{d.name}`")
+    other = Table(["bundled set", "certificates"])
+    for d in (root / "python" / "examples", root / "python" / "custodes_cert" / "selftest_certs"):
+        n = len(list(d.glob("*.json"))) if d.is_dir() else 0
+        other.rows.append([f"`{rel(root, d)}`", str(n)])
+    return Section("Corpora", f"{plural(total, 'corpus certificate')} in {plural(len(t.rows), 'corpus folder')}.",
+                   [t, "### Bundled known-correct certificates", other])
+
+
+def sec_attacks(f: Facts) -> Section:
+    root = f.root
+    t = Table(["id", "attack", "refused by", "on case", "expected reason"])
+    for d in subdirs(root / "gates" / "fixtures" / "attacks"):
+        c = d / "case.toml"
+        data = load_toml(c) if c.is_file() else {}
+        chk = as_dict(data.get("check"))
+        t.rows.append([str(data.get("id", d.name)), one_line(str(data.get("title", "")), 140),
+                       f"`{chk.get('script', '')}`", f"`{chk.get('case', '')}`", f"`{data.get('reason', '')}`"])
+    return Section("Attack catalogue", f"{plural(len(t.rows), 'entry', 'entries')} in `gates/fixtures/attacks/`.",
+                   ["Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same entries.", t])
+
+
+def sec_tests(f: Facts) -> Section:
+    counts, errors = collect_tests(f.root)
+    t = Table(["test file", "tests collected"], [[f"`{k}`", str(v)] for k, v in counts.items()])
+    for k, v in counts.items():
+        if v == 0:
+            f.gap("test file collecting 0 tests", f"`{k}`" + (" (collection error)" if k in errors else ""))
+    blocks: list[Block] = ["Counted by `pytest --collect-only -q tests` (collection only; nothing is run).", t]
+    if errors:
+        blocks.append("Collection errors: " + ", ".join(f"`{e}`" for e in errors) + ".")
+    return Section("Test suite", f"{plural(sum(counts.values()), 'test')} in {plural(len(counts), 'file')}.", blocks)
+
+
+def sec_claims(f: Facts) -> Section:
+    root = f.root
+    p = root / "docs" / "explainer" / "claims.toml"
+    data = load_toml(p) if p.is_file() else {}
+    ct = Table(["count claim", "scripts"])
+    assigned: set[str] = set()
+    for e in map(as_dict, as_list(data.get("count"))):
+        ss = [str(x) for x in as_list(e.get("scripts"))]
+        assigned |= set(ss)
+        ct.rows.append([f"`{e.get('id', '')}`", ", ".join(ss)])
+    tt = Table(["total claim", "parts"], [[f"`{as_dict(e).get('id', '')}`", ", ".join(map(str, as_list(as_dict(e).get('parts'))))]
+                                          for e in as_list(data.get("total"))])
+    nit = as_dict(data.get("not_in_total"))
+    nt = Table(["not in any total", "why"], [[f"`{k}`", str(v)] for k, v in nit.items()])
+    muts = [as_dict(m) for m in as_list(data.get("mutant"))]
+    layers = Counter(str(m.get("layer", "")) for m in muts)
+    mt = Table(["mutant layer", "mutants"], [[k, str(v)] for k, v in sorted(layers.items())])
+    for s in sorted((root / "python").glob("check_*.py")):
+        if s.stem not in assigned and s.stem not in nit:
+            f.gap("re-check script not in the claim map", f"`python/{s.name}`: in no `count` of claims.toml and not in "
+                  "`not_in_total`")
+    return Section("Self-test pool and claim map",
+                   f"{plural(len(ct.rows), 'count claim')}, {plural(len(tt.rows), 'total claim')}, "
+                   f"{plural(len(muts), 'mutant')}, {len(nit)} scripts not in any total.",
+                   ["Read from the working copy of `docs/explainer/claims.toml` (the manifest of "
+                    "`tools/selftest_advanced.py`).", ct, tt, nt, mt])
+
+
+def sec_gaps(f: Facts) -> Section:
+    order = {k: i for i, k in enumerate(dict.fromkeys(k for k, _ in f.gaps))}
+    t = Table(["kind", "item"], [[k, w] for k, w in sorted(f.gaps, key=lambda g: order[g[0]])])
+    kinds = Counter(k for k, _ in f.gaps)
+    summary = Table(["gap kind", "count"], [[k, str(v)] for k, v in sorted(kinds.items())])
+    return Section("Gaps found while auditing", f"{plural(len(f.gaps), 'gap')} of {plural(len(kinds), 'kind')}.",
+                   ["Found by the generator while reading the sections above; listed, not fixed (each is an "
+                    "integration request).", summary, t])
+
+
+# ------------------------------------------------------------------------------------------------ rendering
+
+def md_cell(s: str) -> str:
+    return s.replace("\n", " ").replace("|", "\\|")
+
+
+def render_md(sections: Sequence[Section]) -> str:
+    out = [f"# {TITLE}", "",
+           f"*Generated by `{SCRIPT_REL}`; do not edit by hand. Every count and description is read from the "
+           "repository at generation time; descriptions are one line from each source. Regenerate with "
+           f"`python {SCRIPT_REL}`; `--check` fails when this file differs from a fresh generation "
+           "(tests/test_feature_audit.py).*", "",
+           "Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.", ""]
+    for i, s in enumerate(sections, 1):
+        out.append(f"- {i}. {s.title}: {s.total}")
+    out.append("")
+    for i, s in enumerate(sections, 1):
+        out += [f"## {i}. {s.title}", "", f"**Total:** {s.total}", ""]
+        for b in s.blocks:
+            if isinstance(b, Table):
+                out.append("| " + " | ".join(md_cell(h) for h in b.head) + " |")
+                out.append("|" + "|".join(" --- " for _ in b.head) + "|")
+                for r in b.rows:
+                    out.append("| " + " | ".join(md_cell(c) for c in r) + " |")
+                if not b.rows:
+                    out.append("| " + " | ".join("(none)" if j == 0 else "" for j in range(len(b.head))) + " |")
+            else:
+                out.append(b)
+            out.append("")
+    return "\n".join(out)
+
+
+def pdf_rows(sections: Sequence[Section]) -> list[repo_map.Row]:
+    rows: list[repo_map.Row] = []
+    plain = re.compile(r"[`*]")
+    for i, s in enumerate(sections, 1):
+        rows.append(("dir", 0, f"{i}. {s.title}", s.total))
+        for b in s.blocks:
+            if isinstance(b, Table):
+                for r in b.rows:
+                    rest = "; ".join(f"{h}: {plain.sub('', c)}" for h, c in zip(b.head[1:], r[1:]) if c)
+                    rows.append(("file", 1, plain.sub("", r[0]), rest))
+            elif b.startswith("### "):
+                head, _, body = b[4:].partition("\n\n")
+                rows.append(("dir", 1, plain.sub("", head), plain.sub("", body)))
+            else:
+                rows.append(("more", 1, plain.sub("", b), ""))
+    return rows
+
+
+def build(root: Path) -> tuple[list[Section], str]:
+    probe = probe_specs(root)
+    specs = [{str(k): str(v) for k, v in as_dict(s).items()} for s in as_list(probe.get("specs"))]
+    z3_text = text_of(root / "tools" / "independent" / "z3_certs.py")
+    z3_lits = set(re.findall(r'"((?:Q|QI|Fin|B)\.[a-z_0-9]*)"', z3_text))
+    facts = Facts(root=root, specs=specs, py_rechecks={str(k): str(v) for k, v in as_dict(probe.get("py_rechecks")).items()},
+                  api_error=str(probe.get("api_error", "")), lean=lean_index(root),
+                  z3_ids={x for x in z3_lits if not x.endswith("_")}, z3_prefixes={x for x in z3_lits if x.endswith("_")},
+                  rust_ids=string_ids(sorted((root / "rust" / "custodes-cert" / "src").glob("*.rs"))),
+                  faults_by_spec=Counter())
+    for src, entries in fault_entries(root):
+        for e in entries:
+            sid = fault_spec(root, src, e)
+            if sid:
+                facts.faults_by_spec[sid] += 1
+    sections = [sec_specs(facts), sec_lean(facts), sec_gates(facts), sec_runner(facts), sec_cli(facts),
+                sec_rechecks(facts), sec_tools(facts), sec_planted_cases(facts), sec_faults(facts), sec_corpora(facts),
+                sec_attacks(facts), sec_tests(facts), sec_claims(facts)]
+    sections.append(sec_gaps(facts))
+    return sections, render_md(sections)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent.parent))
+    ap.add_argument("--out")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--no-pdf", action="store_true")
+    a = ap.parse_args(argv)
+    root = Path(str(a.root)).resolve()
+    md_path = Path(str(a.out)).resolve() if a.out else root / OUT_MD
+    pdf_path = md_path.with_suffix(".pdf")
+    sections, md = build(root)
+    old = md_path.read_text(encoding="utf-8") if md_path.is_file() else None
+    if a.check:
+        if old != md:
+            print(f"feature_audit: {md_path} is stale; run {SCRIPT_REL}", file=sys.stderr)
+            return 1
+        print(f"feature_audit: {md_path.name} is current")
+        return 0
+    changed = old != md
+    if changed:
+        with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(md)
+    if not a.no_pdf and (changed or not pdf_path.exists()):
+        note = f"Generated by {SCRIPT_REL}; do not edit by hand. {len(sections)} sections."
+        repo_map.write_pdf(pdf_rows(sections), TITLE, "fs", 0, str(pdf_path), note=note)
+    print(f"feature_audit: {'updated' if changed else 'unchanged'} {md_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

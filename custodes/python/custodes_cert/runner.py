@@ -639,6 +639,7 @@ class _Ctx:
     signing_key: Path | None = None   # set when the checkout has keys/allowed_signers (signing enabled)
     tree_exclude: tuple[str, ...] = ()
     tree_hash_start: str = ""         # the tree when the run began (signed runs; the receipt records it)
+    incident_sync: str | None = None  # the preflight's incident sync, for the report's notes (Hook A)
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -924,13 +925,13 @@ def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None
     return f"Pass ledger: {len(done)} step verdict(s) recorded ({', '.join(done) or 'none'})."
 
 
-def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
+def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> dict[str, str]:
     """A5 (v0.1.8.1 step 16): every process error of the run into the incident log, as a draft: a step that
     timed out, was killed, could not start or ended ERROR otherwise, and a failed build (once). A FAIL is a
     verdict, not an incident, and a cancel is the user's choice: neither is recorded. Never raises, never changes
-    the result. Returns the ids recorded."""
+    the result. Returns the ids recorded, by step."""
     phase = "release" if ctx.cfg.release else "gate"
-    ids: list[str] = []
+    ids: dict[str, str] = {}
     build_seen = False
     for o in outcomes:
         if o.status != "ERROR" or o.summary.startswith("cancelled"):
@@ -954,8 +955,55 @@ def _capture_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> list[str]:
         got = incidents.capture(source="runner", phase=kind, what=what[:600], category=category, step=o.step,
                                 run_id=ctx.run_id, exit_code=rc, refs=[f"run {ctx.run_id}"])
         if got is not None:
-            ids.append(got)
+            ids[o.step] = got
     return ids
+
+
+INCIDENT_SYNC_BRANCH = "origin/main"
+
+
+def _sync_incidents(root: Path) -> str | None:
+    """Hook A, before any step: the `Fixes-Incident:` trailers of the checkout's origin/main into the incident
+    log as fixed lines (incidents.sync, idempotent). Never raises and never fails the run: a checkout with no git
+    or no origin/main gets a note, nothing else. Returns the note for the report, or None when nothing was
+    written and nothing went wrong."""
+    if incidents.disabled():
+        return None
+    try:
+        has = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "--quiet",
+                              f"{INCIDENT_SYNC_BRANCH}^{{commit}}"], capture_output=True, check=False, timeout=60)
+        if has.returncode != 0:
+            return None   # not a git checkout, or no origin/main: nothing to sync
+        written, warnings = incidents.sync(root, INCIDENT_SYNC_BRANCH)
+    except Exception as e:   # noqa: BLE001  (the incident log never changes a run's result)
+        return f"Incident sync against {INCIDENT_SYNC_BRANCH} not done ({type(e).__name__}: {str(e)[:200]})."
+    for w in warnings:
+        print(f"incident log: {w}", file=sys.stderr)
+    if not written and not warnings:
+        return None
+    return (f"Incident sync against {INCIDENT_SYNC_BRANCH}: {len(written)} fixed line(s) written"
+            + (f" ({', '.join(written)})" if written else "")
+            + (f"; {len(warnings)} trailer(s) naming an id not in the log, skipped" if warnings else "") + ".")
+
+
+def _settle_incidents(ctx: _Ctx, outcomes: Sequence[StepOutcome], recorded: Mapping[str, str]) -> str | None:
+    """Hook B and the run's incident line: every open or fixed incident of a step that PASSED in this run is
+    verified ("run <run_id> step <step> PASS"), every verified one of a step that ended ERROR again is reopened
+    (incidents.settle), then the status line. Not called for planted-fault runs (cfg.incidents False). Never
+    raises. `recorded` maps a step to the incident recorded for it in this run."""
+    if incidents.disabled():
+        return None
+    passed = [o.step for o in outcomes if o.status == "PASS"]
+    errored: dict[str, str | None] = {o.step: recorded.get(o.step) for o in outcomes
+                                      if o.status == "ERROR" and not o.summary.startswith("cancelled")}
+    verified, reopened = incidents.settle(source="runner", run_id=ctx.run_id, passed=passed, errored=errored)
+    try:
+        lines, _ = incidents.read_lines()
+        brief = incidents.status_brief(incidents.lifecycles(lines))
+    except Exception as e:   # noqa: BLE001
+        brief = f"incident status unavailable ({type(e).__name__})"
+    return (f"Incident log: {brief}. This run verified {', '.join(verified) or 'none'} and reopened "
+            f"{', '.join(reopened) or 'none'}.")
 
 
 def _run_step(ctx: _Ctx, step: Step) -> StepOutcome:
@@ -1201,6 +1249,8 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
                cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    if cfg.incidents:
+        ctx.incident_sync = _sync_incidents(root)
     if key is not None:
         ctx.tree_exclude = receipt.exclusions(root, report_dir)
         try:
@@ -1557,13 +1607,23 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
     if ledger_note is not None:
         notes.append(ledger_note)
     try:
-        recorded = _capture_incidents(ctx, outcomes) if ctx.cfg.incidents else []
+        recorded = _capture_incidents(ctx, outcomes) if ctx.cfg.incidents else {}
     except Exception as e:   # noqa: BLE001  (the incident log never changes a run's result)
-        recorded = []
+        recorded = {}
         print(f"incident log: not recorded ({type(e).__name__}: {e})", file=sys.stderr)
     if recorded:
         notes.append(f"Process errors recorded in the incident log ({incidents.SCHEMA}, drafts): "
-                     + ", ".join(recorded) + ".")
+                     + ", ".join(recorded.values()) + ".")
+    if ctx.incident_sync:
+        notes.append(ctx.incident_sync)
+    if ctx.cfg.incidents:   # never for planted-fault runs (G0): they verify and reopen nothing
+        try:
+            settled = _settle_incidents(ctx, outcomes, recorded)
+        except Exception as e:   # noqa: BLE001
+            settled = None
+            print(f"incident log: not settled ({type(e).__name__}: {e})", file=sys.stderr)
+        if settled:
+            notes.append(settled)
 
     md = ["# custodiet run report", "",
           f"**Bottom line: {bottom}** (exit {code})", ""]

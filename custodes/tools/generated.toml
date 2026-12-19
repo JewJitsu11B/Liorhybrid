@@ -1,0 +1,40 @@
+# Generated files of this repository, for tools/git_maint.py (check, fix, rebase-main, publish) and its hooks.
+# Paths and commands are relative to the repository top (the Liorhybrid root that holds custodes/). Each entry:
+#   name      a label
+#   paths     every file the generator writes (all of them count as generated: dirty-generated-only, rebase)
+#   generate  the command that rewrites them; "{python}" is the interpreter running git_maint
+#   check     the generator's own check: exit 0 current, anything else stale
+#   requires  the generator script; an entry whose script is absent in a checkout is skipped there, with a note
+#   pdf_flag  appended to generate when pdflatex is not installed
+# Order matters: an entry may read files an earlier one wrote (the root map lists custodes/REPO_MAP.md).
+schema = "custodes.generated/1"
+behind_main = 20          # behind-main: merge base more than this many commits behind origin/main
+remote = "origin"
+main = "main"
+
+[[generated]]
+name = "feature audit"
+paths = ["custodes/FEATURES_AND_FIXTURES.md", "custodes/FEATURES_AND_FIXTURES.pdf"]
+generate = ["{python}", "custodes/tools/audit/feature_audit.py"]
+check = ["{python}", "custodes/tools/audit/feature_audit.py", "--check"]
+requires = "custodes/tools/audit/feature_audit.py"
+pdf_flag = "--no-pdf"
+
+[[generated]]
+name = "custodes repository map"
+paths = ["custodes/REPO_MAP.md", "custodes/REPO_MAP.pdf"]
+generate = ["{python}", "custodes/tools/repo_map/repo_map.py", "custodes", "--mode", "git", "--title",
+            "Repository map: Custodiet Scientiam"]
+check = ["{python}", "custodes/tools/repo_map/repo_map.py", "custodes", "--mode", "git", "--title",
+         "Repository map: Custodiet Scientiam", "--check"]
+requires = "custodes/tools/repo_map/repo_map.py"
+pdf_flag = "--no-pdf"
+
+[[generated]]
+name = "root repository map"
+paths = ["REPO_MAP.md", "REPO_MAP.pdf"]
+generate = ["{python}", "tools/repo_map/repo_map.py", ".", "--mode", "git", "--title", "Repository map: Liorhybrid"]
+check = ["{python}", "tools/repo_map/repo_map.py", ".", "--mode", "git", "--title", "Repository map: Liorhybrid",
+         "--check"]
+requires = "tools/repo_map/repo_map.py"
+pdf_flag = "--no-pdf"

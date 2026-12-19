@@ -3,6 +3,13 @@
 
     custodiet selftest --advanced            # from a clone, after `bash tools/setup_env.sh`
     python tools/selftest_advanced.py [--jobs N] [--out DIR] [--skip-gates] [--skip-kernel] [--g3-cold]
+                                      [--full | --sample]
+
+Full or sampled (tools/selftest_sample.py): a full run when no full run is recorded under the current input
+key (a sha256 over everything the verdict can depend on), or with --full; otherwise a sampled run, a real run
+of a stratified sample of the claims and planted faults that reports `sampled k of n claims, j of m faults`
+with its own verdict. --sample forces a sampled run without consulting the record (measurement and tests).
+Every run is appended to the trend log, and the report carries its trend section.
 
 G3 on the real targets is taken from the pass ledger (python/custodes_cert/passledger.py) when the battery's
 G3 recorded a signed PASS for exactly the same tree, binaries, toolchain and gate code; otherwise it runs. The
@@ -82,6 +89,9 @@ class Mutant(_MutantBase, total=False):
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))   # the checkout root, for tools.selftest_sample
+from tools import selftest_sample as ss  # noqa: E402
+
 SUMMARY = re.compile(r"PASS=(\d+)\s+FAIL=(\d+)")
 HEAVY_DIRS = {".lake", ".work", "target", ".venv", "__pycache__", ".hypothesis", ".git", ".py312"}
 SNAPSHOT_SKIP = HEAVY_DIRS | {".pytest_cache"}
@@ -176,7 +186,9 @@ def snapshot(root: Path) -> dict[str, str]:
         dns[:] = [d for d in dns if d not in SNAPSHOT_SKIP and not d.startswith("custodiet-selftest")]
         for f in fns:
             p = Path(dp) / f
-            if f.startswith("custodiet-selftest") or p.is_symlink():
+            # *_sabotage_tmp: transient copies that other battery steps (pytest_scripts) write and delete while
+            # this step runs beside them; never a source file of the checkout
+            if f.startswith("custodiet-selftest") or "_sabotage_tmp" in f or p.is_symlink():
                 continue
             try:
                 h[str(p.relative_to(root))] = hashlib.sha256(p.read_bytes()).hexdigest()
@@ -563,6 +575,81 @@ def b_case_partial(root: Path) -> Mutant:
                    "partial def is stored as an opaque constant"}
 
 
+# ------------------------------------------------------------------ items: what a full run runs, what a sample picks
+
+PARTIAL_ID = "gate_G2_rejects_partial"
+# The ids version_claims and gate_findings produce, so the sampler knows every claim before anything runs; a full
+# run checks them against what was produced ("item universe drift" otherwise).
+VERSION_CLAIM_IDS: tuple[str, ...] = (
+    "Lean (cited projects)", "three Lean 4 projects at one version", "Mathlib", "Physlib",
+    "certificate library does not depend on Physlib", "sympy", "python-flint", "hypothesis", "lean4export",
+    "Cadabra2", "nanoda pinned by binary hash (G3)", "rev. 8 commit exists")
+GATE_FINDING_IDS: tuple[str, ...] = ("G0 supervises G3", "lean4export as the paper presents it")
+
+
+def claim_id(c: Claim) -> str:
+    return f"{c['kind']}:{c['id']}"
+
+
+def target_claim_id(tgt: str, desc: str) -> str:
+    return f"gate:gates pass on {tgt} ({desc})"
+
+
+def fault_layer(m: Table) -> str:
+    return "paper" if m["layer"] == "paper_g4" else str(m["layer"])
+
+
+def item_universe(root: Path, man: Table) -> dict[str, list[str]]:
+    """Every claim and planted fault a full run runs, by sampling stratum (tools/selftest_sample.py STRATA)."""
+    u: dict[str, list[str]] = {s: [] for s in ss.STRATA}
+    u["claims"] = ([f"count:{c['id']}" for c in man["count"]] + [f"total:{t['id']}" for t in man["total"]]
+                   + [f"version:{v}" for v in VERSION_CLAIM_IDS] + [f"gate:{g}" for g in GATE_FINDING_IDS])
+    u[ss.TARGETS] = [target_claim_id(t, d) for t, d in GATE_TARGETS]
+    for m in man["mutant"]:
+        u[fault_layer(m)].append(str(m["id"]))
+    u["gate"] += [s["id"] for s in gate_sabotages(root)] + [PARTIAL_ID]
+    return u
+
+
+def scripts_needed(man: Table, claim_ids: set[str], fault_ids: set[str]) -> set[str]:
+    """The re-check scripts a sample needs: those of its count claims, of the counts its totals add up, the
+    baseline of its script and code faults, and those of the claim each of its paper faults must flag. A sampled
+    item's outcome is then exactly what a full run would give it."""
+    counts = {str(c["id"]): c for c in man["count"]}
+    totals = {str(t["id"]): t for t in man["total"]}
+    need_counts: set[str] = set()
+    scripts: set[str] = set()
+
+    def claim(cid: str) -> None:
+        kind, _, i = cid.partition(":")
+        if kind == "count":
+            need_counts.add(i)
+        elif kind == "total" and i in totals:
+            need_counts.update(str(p) for p in totals[i]["parts"])
+    for cid in claim_ids:
+        claim(cid)
+    for m in man["mutant"]:
+        if m["id"] not in fault_ids:
+            continue
+        if m["layer"] in ("script", "code"):
+            scripts.add(str(m["run"]))
+        elif m["layer"] == "paper":
+            claim(str(m["expect"]))
+    for c in need_counts:
+        if c in counts:
+            scripts.update(str(s) for s in counts[c]["scripts"])
+    return scripts
+
+
+def outcome_of_claim(c: Claim) -> str:
+    return "held" if c["ok"] else ("not checkable" if c["ok"] is None else "failed")
+
+
+def trend_items(claims: list[Claim], muts: list[Mutant], claim_secs: dict[str, float]) -> list[ss.Item]:
+    return ([ss.Item(claim_id(c), "claims", outcome_of_claim(c), claim_secs.get(claim_id(c), 0.0)) for c in claims]
+            + [ss.Item(m["id"], m["layer"], "caught" if m["caught"] else "missed", float(m["secs"])) for m in muts])
+
+
 # ------------------------------------------------------------------ report
 
 def report(res: Table, outdir: Path) -> Path:
@@ -573,7 +660,13 @@ def report(res: Table, outdir: Path) -> Path:
     missed = [m for m in muts if not m["caught"]]
     L.append(f"# Advanced self-test: {res['paper']}\n")
     L.append(f"**{res['verdict']}** ({res['secs']:.0f} s, {res['jobs']} jobs)\n")
+    if res.get("mode"):
+        L.append(f"Mode: {res['mode']} ({res.get('mode_reason', '')}); input key `{res.get('key', '')}`.\n")
     L.append(res["bottom_line"] + "\n")
+    flagged: list[str] = res.get("trend_flags") or []
+    if flagged:
+        L.append("**Trend: changed against the last run** (details in the Trend section):\n\n"
+                 + "\n".join(f"- {f}" for f in flagged) + "\n")
     if failed or missed or res["problems"]:
         L.append("## Where and why\n\n| where | item | why |\n|---|---|---|")
         for c in failed:
@@ -610,6 +703,8 @@ def report(res: Table, outdir: Path) -> Path:
     if res["skipped"]:
         L.append("## Skipped\n\n" + "\n".join(f"- {s}" for s in res["skipped"]) + "\n")
     L.append(f"## Checkout unchanged\n\n{res['snapshot']}\n")
+    if res.get("trend"):
+        L.append(str(res["trend"]))
     p = outdir / "custodiet-selftest-advanced-report.md"
     p.write_text("\n".join(L))
     (outdir / "custodiet-selftest-advanced-results.json").write_text(json.dumps(res, indent=1, default=str))
@@ -626,6 +721,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", help="comma-separated mutant layers to run (script,code,kernel,paper,gate)")
     ap.add_argument("--g3-cold", action="store_true",
                     help="run G3 on every target even when the pass ledger holds a PASS for the same inputs")
+    how = ap.add_mutually_exclusive_group()
+    how.add_argument("--full", action="store_true",
+                     help="run every claim and fault, whatever the full-run record says")
+    how.add_argument("--sample", action="store_true",
+                     help="run a sample even when no full run is recorded under the current key (measurement and "
+                          "tests; logged as forced)")
     a = ap.parse_args(argv)
     root: Path = a.root.resolve()
     t0 = time.time()
@@ -656,14 +757,69 @@ def main(argv: list[str] | None = None) -> int:
     before = snapshot(root)
     print(f"advanced self-test: {man['paper']}, {tags} Lean tags, jobs={jobs}", flush=True)
 
-    # A: scripts
+    # full or sampled (tools/selftest_sample.py): the input key, the full-run record, the rotation
+    universe = item_universe(root, man)
+    n_claims = len(universe["claims"]) + len(universe[ss.TARGETS])
+    n_faults = sum(len(universe[s]) for s in ss.STRATA if ss.STRATUM_LAYER[s] != "claims")
+    inputs: list[ss.Input] = []
+    log: list[dict[str, object]] = []
+    trend_file: Path | None = None
+    try:
+        inputs = ss.key_inputs(root)
+        trend_file = ss.trend_path(root)
+        log = ss.read_trend(trend_file)
+        mode = ss.choose_mode(root, inputs, log, full=a.full, sample=a.sample)
+    except (OSError, ValueError) as e:   # LedgerError is a ValueError: no key, so nothing to compare: run in full
+        mode = ss.Mode("full", f"input key not computed ({type(e).__name__}: {e}); full run, nothing recorded", "",
+                       0, False)
+    pick: set[str] | None = None
+    if mode.mode == "sampled":
+        picked = ss.sample(universe, ss.sample_seed(mode.key), mode.counter)
+        pick = {i for items in picked.values() for i in items}
+    print(f"  mode: {mode.mode} ({mode.reason}); input key {mode.key[:16] or '-'}", flush=True)
+    if pick is not None:
+        k_claims = sum(1 for s in ss.STRATA if ss.STRATUM_LAYER[s] == "claims" for i in universe[s] if i in pick)
+        print(f"  sampled {k_claims} of {n_claims} claims, {len(pick) - k_claims} of {n_faults} faults (rotation run "
+              f"{mode.counter + 1} under this key; every item within {ss.runs_to_cover(universe)} sampled runs)",
+              flush=True)
+
+    def chosen(item: str) -> bool:
+        return pick is None or item in pick
+
+    # A: scripts (a sample runs only those its items need)
     names = scripts_of(root) + (["cadabra"] if shutil.which("cadabra2") else [])
+    if pick is not None:
+        needed = scripts_needed(man, pick, pick)
+        names = [n for n in names if n in needed]
+
     def run_one(n: str) -> ScriptResult:
         return run_script(root, n)
-    with ThreadPoolExecutor(jobs) as ex:
+    with ThreadPoolExecutor(max(1, jobs)) as ex:
         results = dict(zip(names, ex.map(run_one, names)))
     print(f"  re-check scripts: {sum(r['fail'] == 0 and r['rc'] == 0 for r in results.values())}/{len(results)} clean", flush=True)
-    claims = compare_claims(tex, man, results) + version_claims(root, tex) + gate_findings(root, tex)
+    claim_secs: dict[str, float] = {}
+    claims = [c for c in compare_claims(tex, man, results) if chosen(claim_id(c))]
+    for c in claims:
+        claim_secs[claim_id(c)] = sum(results[s]["secs"] for s in c.get("scripts", []) if s in results)
+    def versions() -> list[Claim]:
+        return version_claims(root, tex)
+
+    def findings() -> list[Claim]:
+        return gate_findings(root, tex)
+    groups: tuple[tuple[str, tuple[str, ...], Callable[[], list[Claim]]], ...] = (
+        ("version", VERSION_CLAIM_IDS, versions), ("gate", GATE_FINDING_IDS, findings))
+    for prefix, ids, produce in groups:
+        if pick is not None and not any(f"{prefix}:{i}" in pick for i in ids):
+            continue
+        t1 = time.time()
+        group = produce()
+        got = {c["id"] for c in group}
+        if got != set(ids):
+            problems.append(f"item universe drift: {prefix} claims produced {sorted(got ^ set(ids))} differently from "
+                            f"the ids the sampler knows (VERSION_CLAIM_IDS / GATE_FINDING_IDS)")
+        for c in group:
+            claim_secs[claim_id(c)] = (time.time() - t1) / max(1, len(group))
+        claims += [c for c in group if chosen(claim_id(c))]
     problems += partition_check(root, man)
 
     # A: gates on the real targets, in two lanes side by side (see GATE_LANES)
@@ -676,8 +832,12 @@ def main(argv: list[str] | None = None) -> int:
         # step 18: G3's verdict comes from the pass ledger when its entry is a PASS for exactly this tree, these
         # binaries and this code; otherwise G3 runs. G3 decides that itself (CUSTODES_G3_LEDGER=reuse); the plan
         # printed here says which, before the run.
-        g3_plan = {tgt: g3_ledger_plan(root, tgt, a.g3_cold) for tgt, _ in GATE_TARGETS}
-        for tgt, _ in GATE_TARGETS:
+        # a sample runs at most one target (its own stratum, in rotation): G3 on a real target is the expensive part
+        targets = [(tgt, desc) for tgt, desc in GATE_TARGETS if chosen(target_claim_id(tgt, desc))]
+        names_run = {tgt for tgt, _ in targets}
+        lanes = tuple(lane for lane in (tuple(t for t in ln if t in names_run) for ln in GATE_LANES) if lane)
+        g3_plan = {tgt: g3_ledger_plan(root, tgt, a.g3_cold) for tgt, _ in targets}
+        for tgt, _ in targets:
             print(f"  G3 on {tgt}: {g3_plan[tgt]}", flush=True)
         g3_env = {} if a.g3_cold else {g3_replay_ledger_env(): "reuse"}
 
@@ -686,9 +846,10 @@ def main(argv: list[str] | None = None) -> int:
                    cwd=root, env=env_with(LEAN_NUM_THREADS=12, **g3_env), timeout=4 * 3600)
             print(f"  gates on {tgt}: exit {r[0]} in {r[2]:.0f} s", flush=True)
             return r
-        gate_runs = gates_on_targets(run_target)
-        for tgt, desc in GATE_TARGETS:
+        gate_runs = gates_on_targets(run_target, lanes) if lanes else {}
+        for tgt, desc in targets:
             rc, out, dt = gate_runs[tgt]
+            claim_secs[target_claim_id(tgt, desc)] = dt
             g3_said = [l.split("pass ledger: ", 1)[1] for l in out.splitlines()
                        if l.startswith("NOTE  G3: pass ledger: ")]
             summaries.append(f"[{tgt}] G3: planned: {g3_plan[tgt]}"
@@ -729,15 +890,16 @@ def main(argv: list[str] | None = None) -> int:
         return b_gate(root, s)
 
     muts: list[Mutant] = []
-    light = [m for m in mutants if m["layer"] in ("script", "code") and sel(m["layer"])]
-    with ThreadPoolExecutor(jobs) as ex:
+    light = [m for m in mutants if m["layer"] in ("script", "code") and sel(m["layer"]) and chosen(m["id"])]
+    with ThreadPoolExecutor(max(1, jobs)) as ex:
         muts += list(ex.map(script_one, light))
-    muts += [b_paper(root, m, tex, man, results) for m in man["mutant"] if m["layer"] == "paper" and sel("paper")]
+    muts += [b_paper(root, m, tex, man, results) for m in man["mutant"]
+             if m["layer"] == "paper" and sel("paper") and chosen(m["id"])]
     print(f"  data/code/paper faults: {sum(m['caught'] for m in muts)}/{len(muts)} caught", flush=True)
     if a.skip_kernel or not sel("kernel"):
         skipped.append("Lean kernel faults") if a.skip_kernel else None
     else:
-        kern = [m for m in man["mutant"] if m["layer"] == "kernel"]
+        kern = [m for m in man["mutant"] if m["layer"] == "kernel" and chosen(m["id"])]
         with ThreadPoolExecutor(3) as ex:                    # memory: about 3 GB each
             muts += list(ex.map(kernel_one, [m for m in kern if not m.get("heavy")]))
         for m in kern:                                       # heavy ones alone (HP2: about 9 GB)
@@ -748,12 +910,13 @@ def main(argv: list[str] | None = None) -> int:
         if a.skip_gates:
             skipped.append("gate faults under G0")
     else:
-        pg = [m for m in man["mutant"] if m["layer"] == "paper_g4"]
-        sab = gate_sabotages(root)
+        pg = [m for m in man["mutant"] if m["layer"] == "paper_g4" and chosen(m["id"])]
+        sab = [s for s in gate_sabotages(root) if chosen(s["id"])]
         with ThreadPoolExecutor(4) as ex:
             muts += list(ex.map(paper_g4_one, pg))
             muts += list(ex.map(gate_one, sab))
-        muts.append(b_case_partial(root))
+        if chosen(PARTIAL_ID):
+            muts.append(b_case_partial(root))
         print(f"  gate faults: {sum(m['caught'] for m in muts if m['layer'] in ('gate',))} caught", flush=True)
 
     after = snapshot(root)
@@ -765,22 +928,66 @@ def main(argv: list[str] | None = None) -> int:
 
     failed = [c for c in claims if c["ok"] is False]
     missed = [m for m in muts if not m["caught"]]
+    # a sampled run is a real run of its items with its own verdict (never REUSED, never SKIP: the release
+    # policy counts the step as run); its verdict names the sample
+    sampled = (f"sampled {len(claims)} of {n_claims} claims, {len(muts)} of {n_faults} faults"
+               if pick is not None else "")
+    word = "ADVANCED SELFTEST SAMPLED" if pick is not None else "ADVANCED SELFTEST"
     if failed or missed or problems:
-        verdict, code = "ADVANCED SELFTEST FAIL", 1
+        verdict, code = f"{word} FAIL", 1
         bl = (f"{len(failed)} claim(s) did not hold and {len(missed)} planted fault(s) were not caught for the right "
               f"reason, out of {len(claims)} claims and {len(muts)} faults. Each is listed under Where and why.")
     elif skipped:
-        verdict, code = "ADVANCED SELFTEST PASS WITH SKIPS", 3
+        verdict, code = f"{word} PASS WITH SKIPS", 3
         bl = f"Everything that ran held ({len(claims)} claims, {len(muts)} faults caught), but parts were skipped."
     else:
-        verdict, code = "ADVANCED SELFTEST PASS", 0
+        verdict, code = f"{word} PASS", 0
         held = sum(c["ok"] is True for c in claims)
         unchecked = f" ({len(claims) - held} more could not be checked; see the notes)" if held < len(claims) else ""
-        bl = (f"Every checkable claim of the paper held ({held} of {len(claims)}){unchecked}, and every planted fault "
-              f"({len(muts)}) was caught for its stated reason. The checkout was not changed.")
-    res: Table = {"paper": man["paper"], "verdict": verdict, "bottom_line": bl, "secs": time.time() - t0, "jobs": a.jobs,
+        bl = (f"Every checkable claim {'in the sample' if pick is not None else 'of the paper'} held ({held} of "
+              f"{len(claims)}){unchecked}, and every planted fault ({len(muts)}) was caught for its stated reason. "
+              "The checkout was not changed.")
+    if sampled:
+        bl = (f"{sampled[0].upper()}{sampled[1:]} (rotation run {mode.counter + 1} under this key; every item runs "
+              f"within {ss.runs_to_cover(universe)} sampled runs). " + bl)
+    secs = time.time() - t0
+
+    # the full-run record (a full run that ran every item) and the trend log; neither ever changes the verdict
+    complete = (pick is None and not skipped and not a.only and not a.skip_gates and not a.skip_kernel
+                and code in (0, 1) and bool(mode.key))
+    if complete:
+        try:
+            recp, why = ss.record_full_run(root, inputs, "PASS" if code == 0 else "FAIL",
+                                           {"claims": len(claims), "faults": len(muts), "verdict_line": verdict})
+            print(f"  full-run record: {recp.name if recp else why}", flush=True)
+        except (OSError, ValueError) as e:
+            print(f"  full-run record: not recorded ({type(e).__name__}: {e})", flush=True)
+    elif pick is None:
+        print("  full-run record: not recorded (not every item ran, or the key was not computed)", flush=True)
+    trend = ""
+    flags: list[str] = []
+    if trend_file is not None and mode.key:
+        items = trend_items(claims, muts, claim_secs)
+        try:
+            ss.append_trend(trend_file, {**ss.run_record(mode.key, mode, items, secs, verdict, code,
+                                                         {"line": sampled} if sampled else None),
+                                         "partial": not complete and pick is None})
+            log = ss.read_trend(trend_file)
+            layer_of = {i: ss.STRATUM_LAYER[s] for s in ss.STRATA for i in universe[s]}
+            trend = ss.trend_section(log, mode.key, layer_of)
+            fl = ss.flips(log)
+            flags = [f"{'DEFECT SIGNAL' if f.defect else 'changed'}: {f.id} ({f.layer}) {f.before} -> {f.now}"
+                     + ("" if f.same_key else " (key changed)") for f in fl]
+            print(f"  trend: logged to {trend_file}; {len(fl)} item(s) changed against their last run, "
+                  f"{sum(f.defect for f in fl)} defect signal(s)", flush=True)
+            for f in flags:
+                print(f"  trend: {f}", flush=True)
+        except (OSError, ValueError) as e:
+            print(f"  trend: not logged ({type(e).__name__}: {e})", flush=True)
+    res: Table = {"paper": man["paper"], "verdict": verdict, "bottom_line": bl, "secs": secs, "jobs": a.jobs,
            "tags": tags, "claims": claims, "mutants": muts, "scripts": results, "gates_summary": gates_summary,
-           "problems": problems, "skipped": skipped, "snapshot": snap}
+           "problems": problems, "skipped": skipped, "snapshot": snap, "mode": mode.mode, "mode_reason": mode.reason,
+           "key": mode.key, "sampled": sampled or None, "trend": trend, "trend_flags": flags}
     p = report(res, a.out)
     print(f"{verdict}: {bl}\nreport: {p}")
     return code
