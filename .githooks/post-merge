@@ -1,0 +1,10 @@
+#!/bin/sh
+# custodes tracked hook: post-merge. After a merge or a pull, runs custodes/tools/hooks/post-merge, which
+# regenerates and commits the registered generated files that went stale (custodes/tools/git_maint.py fix --only
+# generated-stale; registry custodes/tools/generated.toml). Active once per clone: git config core.hooksPath .githooks
+# A supplement only: CI and the battery still run every check they run; nothing here replaces or skips one.
+# Never fails the git command: whatever the hook does, this exits 0. CUSTODES_GIT_MAINT_HOOK=off turns it off.
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+hook="$top/custodes/tools/hooks/post-merge"
+[ -f "$hook" ] && bash "$hook" "$@"
+exit 0
