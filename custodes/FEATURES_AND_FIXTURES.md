@@ -6,16 +6,16 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 
 - 1. Families and specs: 46 specs in 8 families.
 - 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 22 gates in `gates/gates.toml`, 376 planted cases.
+- 3. Gates: 23 gates in `gates/gates.toml`, 399 planted cases.
 - 4. Runner: 27 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 61 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 376 cases.
+- 7. Tools: 62 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 8. G0 planted cases per gate: 399 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1647 tests in 68 files.
+- 12. Test suite: 1704 tests in 73 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -112,7 +112,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 22 gates in `gates/gates.toml`, 376 planted cases.
+**Total:** 23 gates in `gates/gates.toml`, 399 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
@@ -133,6 +133,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | ATTACKS | `gates/attacks.py` | The attack catalogue as a battery step (v0.1.8 step 7, `docs/plans/V0.1.8_PLAN.md`, "Attack catalogue"). | `gates/fixtures/attacks_g0` | 6 | 5 | 1 |
 | ALEXANDRIA | `gates/alexandria_check.py` | ALEXANDRIA: the contract of the Cert Library of Alexandria (CERT_LIBRARY_OF_ALEXANDRIA_PLAN.md section 3, the rows that apply to phase 1 and phase 3b), checked on an API answer, an index or a lemma... | `gates/fixtures/alexandria` | 25 | 12 | 13 |
 | DECLCERT | `gates/declcert_check.py` | Declaration certificates (custodes.declcert/1, v0.1.8 decision 6 as amended), as a gate G0 can test: the same code G3 uses (python/custodes_cert/declcert.py: compute_keys, write_bundle, Index.load,... | `gates/fixtures/declcert` | 8 | 7 | 1 |
+| DECLLEDGER | `gates/declledger_check.py` | The declaration ledger (custodes.declledger/1), as a gate G0 can test: the code G3 uses (python/custodes_cert/declledger.py: append, open_ledger, checkpoints, plan; gates/g3_replay.py: node_deps_of... | `gates/fixtures/declledger` | 23 | 18 | 5 |
 | REUSE | `gates/reuse_check.py` | Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;... | `gates/fixtures/reuse` | 11 | 10 | 1 |
 | PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 65 | 47 | 18 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
@@ -382,7 +383,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 61 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
+**Total:** 62 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -411,6 +412,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/incidents.py` | tools/incidents.py: the incident log (A5) from a checkout, without installing the package. |
 | `tools/install_hooks.sh` | Install the opt-in git hooks of this checkout (never run automatically): |
 | `tools/keys_howto.sh` | Print the commands that create and register Custodiet's signing keys (docs/KEY_CUSTODY.md). |
+| `tools/ledger_seed.py` | Seed the shared declaration ledger from signed declaration bundles (python/custodes_cert/declseed.py). |
 | `tools/library_builder.sh` | Operation Library Builder: certify Mathlib modules into the Cert Library on this machine's own systemd user |
 | `tools/library_promote.py` | Promote lemma certificates from the Alexandria cache into the committed library (custodes_cert.library). |
 | `tools/lock_requirements.sh` | Regenerate tools/requirements-lock.txt: every Python package of the full-checks venv (the direct pins of |
@@ -459,6 +461,8 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `coop.py` | Transferable-utility games: the core (untrusted producer for the coalition certificates, on F1). |
 | `coop_specs.py` | Coalition certificates (transferable-utility games, the core; lean/Custodes/Games/Core.lean, on F1). |
 | `declcert.py` | Per-declaration certificates for the imported cone (custodes.declcert/1; v0.1.8, decision 6 as amended). |
+| `declledger.py` | The declaration ledger: a hash-locked table of certified keys (custodes.declledger/1; owner, 18 December 2026: "So compile once. keep a hashlocked ledger of the hashtable of cert keys or whatever,... |
+| `declseed.py` | Seed the declaration ledger from validation already done: signed declaration bundles (custodes.declcert/1). |
 | `emit.py` | Certificate → Lean source. The template is fixed per spec_id; the data enters only as literals. |
 | `exact.py` | Exact producers (untrusted). ℚ via python-flint when available, else Fraction; ℚ(i) as pairs. |
 | `games.py` | Finite strategic games (untrusted producer for the F2 certificate kinds). |
@@ -503,7 +507,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 8. G0 planted cases per gate
 
-**Total:** 376 cases.
+**Total:** 399 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -830,6 +834,34 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_store_in_checkout` | fail | is inside the checkout; bundles live outside it |
 | `fail_unsigned_release` | fail | release: declaration bundle not signed; signature missing; release: imported declarations not certified: 5 of 5, e.g. T |
 | `pass_signed` | pass | imported declarations certified: 5 of 5, by 1 bundle(s) |
+
+### DECLLEDGER (`gates/fixtures/declledger`, 23 cases)
+
+| case | expected | named reason (further lines of expect) |
+| --- | --- | --- |
+| `fail_cert_file_hash` | fail | ledger: ledger certificate hash mismatch |
+| `fail_definition_axiom` | fail | definition turned into an axiom |
+| `fail_dep_value_changed` | fail | g is not reusable: not certified |
+| `fail_dependency_after_dependent` | fail | g is not reusable: dependency certified out of order |
+| `fail_dependency_never_certified` | fail | g is not reusable: dependency certified out of order |
+| `fail_entry_altered` | fail | ledger refused: ledger entry altered |
+| `fail_foreign_rebuild` | fail | ledger refused: ledger head signature invalid |
+| `fail_forged_head` | fail | ledger refused: ledger head signature invalid |
+| `fail_fork` | fail | ledger refused: ledger forked |
+| `fail_policy_soft` | fail | h is not reusable: not certified |
+| `fail_policy_widened` | fail | f is not reusable: not certified; h is not reusable: not certified |
+| `fail_revoked` | fail | f is not reusable: revoked (planted: kernel bug found later); g is not reusable: dependency; k is not reusable: dependency |
+| `fail_rollback` | fail | ledger refused: ledger rolled back |
+| `fail_stale_certificate` | fail | incremental differs from cold: g: incremental PASS, cold FAIL |
+| `fail_truncated` | fail | ledger refused: ledger truncated |
+| `fail_type_changed` | fail | g is not reusable: not certified |
+| `fail_uncertified_axiom` | fail | uncertified theorem turned into an axiom |
+| `fail_unknown_key` | fail | ledger head signature invalid |
+| `pass_ahead_of_checkpoint` | pass | head counter 2 |
+| `pass_certified_axiom` | pass | 1 certified theorem(s) accepted as temporary axioms |
+| `pass_incremental_equals_cold` | pass | 4 declarations; 1 reused, 3 checked |
+| `pass_reuse_all` | pass | 4 node(s) reusable, 0 to check in full |
+| `pass_revoked_nothing_else` | pass | 1 node(s) reusable, 3 to check in full |
 
 ### REUSE (`gates/fixtures/reuse`, 11 cases)
 
@@ -1246,7 +1278,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1647 tests in 68 files.
+**Total:** 1704 tests in 73 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1262,6 +1294,11 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_coop.py` | 17 |
 | `tests/test_crosshair_step.py` | 2 |
 | `tests/test_declcert.py` | 9 |
+| `tests/test_declledger.py` | 10 |
+| `tests/test_declledger_incremental.py` | 1 |
+| `tests/test_declledger_order.py` | 5 |
+| `tests/test_declledger_sabotage.py` | 22 |
+| `tests/test_declseed.py` | 19 |
 | `tests/test_doc_stats.py` | 21 |
 | `tests/test_docs_housekeeping.py` | 25 |
 | `tests/test_drafts.py` | 27 |
