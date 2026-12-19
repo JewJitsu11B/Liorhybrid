@@ -839,7 +839,9 @@ def main(argv: list[str] | None = None) -> int:
         g3_plan = {tgt: g3_ledger_plan(root, tgt, a.g3_cold) for tgt, _ in targets}
         for tgt, _ in targets:
             print(f"  G3 on {tgt}: {g3_plan[tgt]}", flush=True)
-        g3_env = {} if a.g3_cold else {g3_replay_ledger_env(): "reuse"}
+        # F3 (v0.1.8.2): G0, G2, G4, G6 on custodes from the battery's verified receipt for this tree (run_gates.py
+        # says which, as REUSED rows); --g3-cold runs every gate
+        g3_env = {} if a.g3_cold else {g3_replay_ledger_env(): "reuse", "CUSTODES_RECEIPT_REUSE": "1"}
 
         def run_target(tgt: str) -> GateRun:
             r = sh([sys.executable, str(root / "run_gates.py"), str(root / "targets" / f"{tgt}.toml")],

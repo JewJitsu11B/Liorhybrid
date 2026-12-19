@@ -1451,6 +1451,16 @@ def _effective(o: StepOutcome, record: frozenset[str]) -> str:
     return o.status
 
 
+def _target_rel(root: Path, target: str) -> str:
+    """The run's target file relative to the checkout (POSIX), as the receipt records it."""
+    t = Path(target)
+    t = (t if t.is_absolute() else root / t).resolve()
+    try:
+        return t.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return t.as_posix()
+
+
 def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozenset()) -> int:
     """`runCodeK` of lean/Custodes/Policy/Gate.lean, which a release run checks against the compiled program:
     1 a failure, else 4 a waiver (decision 5, 16 December 2026: never 0), else 3 a skip, else 5 a verdict
@@ -1664,7 +1674,8 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
             steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code, "kind": kinds.get(o.step, "decide")}
                    for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
-            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root))
+            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root),
+            target=_target_rel(ctx.root, ctx.cfg.target))
         if ctx.cfg.release:
             _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
         else:
