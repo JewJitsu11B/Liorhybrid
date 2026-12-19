@@ -1250,9 +1250,27 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
     return out
 
 
+def _share_lake_packages(ctx: _Ctx, lean: Path) -> None:
+    """Before the Lean build: a worktree without .lake/packages gets the machine's shared, read-only folder for
+    its dependency key (custodes_cert/lakepkgs.py) when that folder is ready, so the build copies and rebuilds no
+    dependency. Never populates (that is `python3 -m custodes_cert.lakepkgs ensure lean`) and never touches a
+    real .lake/packages folder; when nothing is linked, Lake fetches in-tree as before."""
+    from . import lakepkgs
+    pk = lean / ".lake" / "packages"
+    if not (lean / "lake-manifest.json").is_file() or (pk.exists() and not pk.is_symlink()):
+        return
+    try:
+        lakepkgs.ensure(lean, link_only=True,
+                        say=lambda s: ctx.emit({"kind": "build", "step": "", "text": f"Lake packages: {s}"}))
+    except (lakepkgs.LakePkgsError, OSError) as e:
+        ctx.emit({"kind": "build", "step": "", "text": f"Lake packages: not shared: {e}"})
+
+
 def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
     """Run every needed build in order. Returns None, or why a build failed (then no step runs)."""
     for what, argv, cwd in _builds_needed(ctx.root, steps):
+        if argv[:2] == ["lake", "build"]:
+            _share_lake_packages(ctx, cwd)
         ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
         t0 = time.monotonic()
         try:

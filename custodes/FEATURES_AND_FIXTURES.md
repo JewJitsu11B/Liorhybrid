@@ -10,14 +10,14 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 4. Runner: 31 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 69 files under tools/ (independent checkers in section 6), 52 modules in the custodes_cert package.
+- 7. Tools: 69 files under tools/ (independent checkers in section 6), 53 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 401 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 0 tests in 86 files.
+- 12. Test suite: 0 tests in 87 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
-- 14. Gaps found while auditing: 104 gaps of 4 kinds.
+- 14. Gaps found while auditing: 105 gaps of 4 kinds.
 
 ## 1. Families and specs
 
@@ -389,7 +389,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 69 files under tools/ (independent checkers in section 6), 52 modules in the custodes_cert package.
+**Total:** 69 files under tools/ (independent checkers in section 6), 53 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -486,6 +486,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `iis_specs.py` | Minimal-infeasibility certificates (irreducible infeasible subsystems; lean/Custodes/Optimization/IIS.lean, on F1). |
 | `incidents.py` | The incident log (A5, v0.1.8.1 step 16; docs/plans/INCIDENT_LOG_PLAN.md): process errors, never verdicts. |
 | `keycompat.py` | Read-time key compatibility (owner, 19 December 2026: "the old data should still be there, no? So use that just fix the compatibility"). |
+| `lakepkgs.py` | One shared, read-only copy of a Lean project's dependencies per machine (owner, 2026-12-19: "I only need 1 lean build for the entire repo"). |
 | `leansetup.py` | `custodiet setup lean`: the pinned Lean and the Custodes library for a pip install, online once (v0.1.8.2 item 4). |
 | `lemmacert.py` | Cert Library of Alexandria, phase 3b (second half): lemma certificates, schema custodes.lemmacert/1. |
 | `library.py` | The committed library of lemma certificates and the user's choice to use it (Sam, 2026-12-17: option A). |
@@ -1295,7 +1296,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 0 tests in 86 files.
+**Total:** 0 tests in 87 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1341,6 +1342,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_key_screen.py` | 0 |
 | `tests/test_key_soundness.py` | 0 |
 | `tests/test_keycompat.py` | 0 |
+| `tests/test_lakepkgs.py` | 0 |
 | `tests/test_lean_kernel_marker.py` | 0 |
 | `tests/test_marginal_bounds.py` | 0 |
 | `tests/test_membudget.py` | 0 |
@@ -1448,7 +1450,7 @@ Read from the working copy of `docs/explainer/claims.toml` (the manifest of `too
 
 ## 14. Gaps found while auditing
 
-**Total:** 104 gaps of 4 kinds.
+**Total:** 105 gaps of 4 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
@@ -1457,7 +1459,7 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | exit code without a GUI bottom line | 1 |
 | spec without a Z3 decision procedure | 9 |
 | spec without planted faults | 8 |
-| test file collecting 0 tests | 86 |
+| test file collecting 0 tests | 87 |
 
 | kind | item |
 | --- | --- |
@@ -1519,6 +1521,7 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | test file collecting 0 tests | `tests/test_key_screen.py` |
 | test file collecting 0 tests | `tests/test_key_soundness.py` |
 | test file collecting 0 tests | `tests/test_keycompat.py` |
+| test file collecting 0 tests | `tests/test_lakepkgs.py` |
 | test file collecting 0 tests | `tests/test_lean_kernel_marker.py` |
 | test file collecting 0 tests | `tests/test_marginal_bounds.py` |
 | test file collecting 0 tests | `tests/test_membudget.py` |
