@@ -9,6 +9,9 @@ set -e
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 python3 custodes/tools/drafts.py check
+# Key-compatibility screen: a change to a G3 or self-test reuse key must update custodes/tests/golden_reuse_keys.json
+# in the same commit with a compat rule or a key_break reason (custodes/tools/key_screen.py; also run in CI)
+python3 custodes/tools/key_screen.py check --base HEAD
 pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
 python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
 git add custodes/REPO_MAP.md

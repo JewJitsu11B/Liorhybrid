@@ -1855,6 +1855,11 @@ def ledger_record(t: Target, step: str, before: list[passledger.Input], code: in
 
 
 def gate() -> int:
+    # read-time key compatibility (custodes_cert/keycompat.py): a miss under a new unit or path B key may accept an
+    # old-scheme record whose inputs are provably today's; nothing is written. gate() is in KEY_EXEMPT and the
+    # module is outside every key, so this wiring re-keys nothing (tools/key_screen.py)
+    from custodes_cert import keycompat
+    keycompat.install_g3(sys.modules[__name__])
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
     ap.add_argument("--release", action="store_true",

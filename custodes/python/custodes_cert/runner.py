@@ -55,8 +55,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import (heartbeats, incidents, passledger, preflight, receipt, release_pin, sign, timings, toolcert, treehash,
-               workspace)
+from . import (heartbeats, incidents, passledger, preflight, receipt, release_pin, reuseforecast, sign, timings,
+               toolcert, treehash, workspace)
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -708,6 +708,7 @@ class _Ctx:
     tree_exclude: tuple[str, ...] = ()
     tree_hash_start: str = ""         # the tree when the run began (signed runs; the receipt records it)
     incident_sync: str | None = None  # the preflight's incident sync, for the report's notes (Hook A)
+    forecast_note: str | None = None  # the reuse forecast, current or stale, at the start of the run
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -1391,6 +1392,7 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
                cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    ctx.forecast_note = _forecast_note(root)
     if cfg.incidents:
         ctx.incident_sync = _sync_incidents(root)
     if key is not None:
@@ -1695,6 +1697,37 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
     return code, bottom
 
 
+def _forecast_note(root: Path) -> str | None:
+    """The reuse forecast (tools/reuse_forecast.py) against this run's starting context: current, or stale with
+    the fields that differ. Informational, never a gate; None when there is no forecast."""
+    try:
+        fc = reuseforecast.load_forecast()
+        if fc is None:
+            return None
+        stale = reuseforecast.stale_fields(fc, reuseforecast.context(root))
+    except Exception as e:   # noqa: BLE001  (a forecast never changes a run's result)
+        return f"Reuse forecast: not compared ({type(e).__name__}: {e})."
+    made = fc.get("made", "?")
+    if stale:
+        return (f"Reuse forecast of {made}: STALE (context differs: {', '.join(stale)}); the per-step reuse lines "
+                "below are this run's actual decisions.")
+    return f"Reuse forecast of {made}: current (same commit, tree, binaries, lock and ledger head as this run)."
+
+
+def _reuse_notes(ctx: _Ctx, outcomes: list[StepOutcome]) -> dict[str, list[str]]:
+    """Per step, the reuse decisions its log records (reused, reused by compat, recomputed, with reasons)."""
+    out: dict[str, list[str]] = {}
+    for o in outcomes:
+        p = ctx.report_dir / "logs" / f"{o.step}.log"
+        try:
+            lines = reuseforecast.reuse_lines(p.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if lines:
+            out[o.step] = lines
+    return out
+
+
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
     record = frozenset(s.id for s in ctx.reg.steps if s.kind == RECORD)
     code = _exit_code(outcomes, record)
@@ -1713,6 +1746,12 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         notes.append("G0 did not pass: no other gate result of this run can be trusted.")
     if ctx.cancel.is_set():
         notes.append("The run was cancelled; steps that did not finish are ERROR or SKIP.")
+    if ctx.forecast_note is not None:
+        notes.append(ctx.forecast_note)
+    reuse = _reuse_notes(ctx, outcomes)
+    for o in outcomes:
+        for ln in reuse.get(o.step, []):
+            notes.append(f"Reuse, {o.step} ({o.elapsed_s:.0f} s): {ln}")
     titles = {s.id: s for s in ctx.reg.steps}
     finished = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     rd = ctx.report_dir
@@ -1736,7 +1775,8 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         "record_required": record_required,
         "steps": [{"step": o.step, "title": titles[o.step].title, "group": titles[o.step].group,
                    "kind": titles[o.step].kind, "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
-                   "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers}
+                   "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers,
+                   "reuse": reuse.get(o.step, [])}
                   for o in outcomes],
     }
     json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
