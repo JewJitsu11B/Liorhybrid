@@ -27,6 +27,9 @@ General, every run:
               declared budget within its pool (a job that must queue is noted, never started short)
   timeouts    every step of the run has a declared time limit (A3)
   flags       no --fresh-closure or --fresh anywhere in the run's commands; a release run is cold
+  git maintenance
+              note-only, never refuses: the warnings of `tools/git_maint.py check --preflight` (a stale
+              registered generated file, an unpushed branch, a pushed branch with no pull request) as notes
   release pin a release run only: the key keys/allowed_signers names for release@author has the SHA256
               fingerprint pinned outside every checkout (~/.config/custodes/release.fpr, or
               $CUSTODES_RELEASE_FPR for tests); the pin exists, is one well-formed line, is writable only by
@@ -149,6 +152,8 @@ EXPORT_PROBE = ("import LeanExport.Basic\nopen Lean\n"
                 "  let env ← importModules #[{ module := `Init.Prelude }] {}\n"
                 "  LeanExport.dumpEnv env (some [])\n")
 PROBE_TIMEOUT_S = 120
+GIT_MAINT_REL = Path("tools") / "git_maint.py"   # the checkout's git maintenance tool (not part of the package)
+GIT_MAINT_TIMEOUT_S = 60
 
 
 # ------------------------------------------------------------------------------------------ results
@@ -622,6 +627,39 @@ def check_flags(c: Check, steps: Sequence[StepPlan], extra_argv: Sequence[str], 
         c.fail(R_NOT_COLD, "a release run must run with CUSTODES_COLD=1 (no verdict reused)")
 
 
+# ------------------------------------------------------------------------------- general: git maintenance
+
+def check_git_maint(c: Check, root: Path, env: Mapping[str, str], timeout: int = GIT_MAINT_TIMEOUT_S,
+                    python: str | None = None) -> None:
+    """Note-only: `tools/git_maint.py check --preflight` of the checkout (generated-stale, unpushed, no-pr). Each
+    warning line it prints becomes a note; nothing it reports, and nothing that goes wrong running it, is ever a
+    finding, so this check never refuses a run. The mandatory checks (tree, generated files dirty) stay where
+    they are; this one only adds the maintenance warnings beside them."""
+    script = root / GIT_MAINT_REL
+    if not script.is_file():
+        c.note(f"git_maint: not checked ({GIT_MAINT_REL.as_posix()} is absent in this checkout)")
+        return
+    e = dict(env)
+    e["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        r = _run([python or sys.executable, str(script), "check", "--preflight", "--repo", str(root)], root, e,
+                 timeout=timeout)
+    except subprocess.TimeoutExpired:
+        c.note(f"git_maint: not checked (no answer within {timeout} s)")
+        return
+    except Exception as ex:  # noqa: BLE001 - note-only: a check that cannot run is a note, never a refusal
+        c.note(f"git_maint: not checked ({type(ex).__name__}: {ex})")
+        return
+    lines = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+    if r.returncode != 0:
+        c.note(f"git_maint: check --preflight exited {r.returncode}: {_tail(r.stdout + r.stderr)}")
+        return
+    for x in lines:
+        c.note(x)
+    if not lines:
+        c.note("git_maint: no generated-stale, unpushed or no-pr finding")
+
+
 # ---------------------------------------------------------------------------------------------- G3
 
 @dataclass(frozen=True)
@@ -892,6 +930,7 @@ def general_checks(p: RunPlan) -> list[Check]:
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
             timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env))]
+    out.append(timed("git maintenance", lambda c: check_git_maint(c, p.root, env)))
     if p.release:
         out.append(timed("release pin", lambda c: check_release_pin(c, p.root, env)))
     return out
