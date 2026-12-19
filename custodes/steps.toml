@@ -245,13 +245,32 @@ setup = "bash tools/sage/install.sh"
 id = "pytest_scripts"
 group = "Re-checks"
 title = "pytest: every re-check script, run and imported"
-description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail."
-command = ["{python}", "-m", "pytest", "tests/", "-q"]
+description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail. The tests that run the Lean toolchain or a kernel (marker lean_kernel) are left to the pytest_lean step."
+# -m "not lean_kernel" since v0.1.8.2: the v0.1.8.2 battery timed this step out at 960 s on its 108th test, the N2
+# property test (tests/test_declledger_incremental.py, real G3 cold and incremental over 8 edits, about 12 min alone)
+command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "not lean_kernel"]
 needs = ["python", "pytest"]
 est_s = 455
 timeout_s = 960   # A3: ledger max 454.7 s (v0.1.8.1 release fix, budget 16), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_*.py", "tests/*.py", "tests/baseline_counts.json"] }
+
+[[step]]
+id = "pytest_lean"
+group = "Re-checks"
+title = "pytest: the tests that run Lean or a kernel"
+description = "Runs the tests marked lean_kernel, the ones that start the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, a G3 replay): G3 cold and incremental on a small Lean file (incremental must equal cold, declaration by declaration), G3 run records and declaration bundles, the G2 sabotage caught by G0, the preflight's toolchain, binary, build and export checks on the real toolchain, and the axioms of the release policy's theorems. A failure means a kernel or gate result changed, or a planted fault was missed."
+command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "lean_kernel"]
+needs = ["python", "pytest", "lean"]
+est_s = 900
+timeout_s = 1800   # provisional, set from the measured run
+interpreter = "venv"
+builds = ["lean"]
+# exclusive: tests/test_heartbeats.py::test_g2_sabotage_is_caught_by_g0 writes gates/g2_axioms_g0_sabotage_tmp.py into
+# the checkout, which pytest_scripts' tests/test_heartbeats.py::test_hb_faults_and_sabotage requires to be absent,
+# and beartype runs that test too; alone after the main wave, it also runs no G3 beside the battery's own G3
+exclusive = true
+scope = { paths = ["tests/*.py", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**"] }
 
 [[step]]
 id = "clippy"

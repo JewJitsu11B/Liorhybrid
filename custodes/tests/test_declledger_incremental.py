@@ -31,7 +31,7 @@ from gates import g3_replay as g3  # noqa: E402
 from gates.common import ELAN_BIN  # noqa: E402
 from custodes_cert import declcert, declledger as dl  # noqa: E402
 
-pytestmark = [pytest.mark.slow,
+pytestmark = [pytest.mark.slow, pytest.mark.lean_kernel,
               pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean toolchain (elan)"),
               pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")]
 

@@ -54,9 +54,27 @@ def run_case(name: str, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> pf.Check:
 # ------------------------------------------------------------------------------------- every check, both ways
 
 NEEDS_LEAN = ("real", "binary", "g3_built", "g3_stale", "g3_export", "toolchain_real", "g3_all")
+# The harness checks (gates/preflight_check.py) that start lake, lean or elan on a planted case: the pinned-binary
+# check (`elan which`, `lake env`), the G3 build and export probes, the real G3 checks, and the toolchain check on
+# the real toolchain (its planted cases use fake lean and lake scripts). Their tests carry the lean_kernel marker.
+LEAN_CHECKS = ("binaries", "g3-build", "g3-export", "g3-all")
 
 
-@pytest.mark.parametrize("name", CASES)
+def runs_lean(name: str) -> bool:
+    k = case(name)
+    return str(k["check"]) in LEAN_CHECKS or (k["check"] == "toolchain" and bool(k.get("real")))
+
+
+def lean_marks(runs: bool) -> list[pytest.MarkDecorator]:
+    return [pytest.mark.lean_kernel] if runs else []
+
+
+def test_lean_cases_are_the_skipped_ones() -> None:
+    """The cases marked lean_kernel (by the check they run) are exactly those skipped without lake (by name)."""
+    assert [n for n in CASES if runs_lean(n)] == [n for n in CASES if any(t in n for t in NEEDS_LEAN)]
+
+
+@pytest.mark.parametrize("name", [pytest.param(n, marks=lean_marks(runs_lean(n))) for n in CASES])
 def test_check_on_its_case(name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Each planted case is refused with exactly its named reason (as the first finding); each pass case passes."""
     if any(t in name for t in NEEDS_LEAN) and shutil.which("lake", path=pf.run_env()["PATH"]) is None:
@@ -144,6 +162,7 @@ def test_memory_queue_is_noted_not_refused(tmp_path: Path, monkeypatch: pytest.M
     assert c.ok and "will wait in the queue, never start short" in c.notes[0]
 
 
+@pytest.mark.lean_kernel
 def test_cli_checks_the_job_command(capsys: pytest.CaptureFixture[str]) -> None:
     """`-- COMMAND` (as tools/timed.sh --preflight passes it): a forbidden flag in it refuses with exit 2."""
     if shutil.which("lake", path=pf.run_env()["PATH"]) is None:
@@ -328,6 +347,7 @@ def g0(top: Path) -> subprocess.CompletedProcess[str]:
                           env=env, check=False)
 
 
+@pytest.mark.lean_kernel
 def test_leanexport_without_a_pin_is_refused(tmp_path: Path) -> None:
     """leanexport is pinned like the kernels (v0.1.8.1 step 8): a pin file without it refuses as not pinned."""
     if shutil.which("lake", path=pf.run_env()["PATH"]) is None:
@@ -343,6 +363,7 @@ def test_leanexport_without_a_pin_is_refused(tmp_path: Path) -> None:
     assert [f for f in c.findings if f.startswith(pf.R_UNPINNED)] and "leanexport" in " ".join(c.findings), c.findings
 
 
+@pytest.mark.lean_kernel
 def test_sabotage_unpinning_leanexport_is_caught_by_g0(tmp_path: Path) -> None:
     """Drop leanexport from PINNED again (the state before step 8): the planted hash case must be caught."""
     if shutil.which("lake", path=pf.run_env()["PATH"]) is None:
@@ -363,7 +384,8 @@ def test_sabotage_unpinning_leanexport_is_caught_by_g0(tmp_path: Path) -> None:
         shutil.rmtree(top)
 
 
-@pytest.mark.parametrize("const", sorted(SABOTAGE))
+@pytest.mark.parametrize("const", [pytest.param(c, marks=lean_marks(runs_lean(SABOTAGE[c])))
+                                   for c in sorted(SABOTAGE)])
 def test_sabotage_of_each_check_is_caught_by_g0(const: str, tmp_path: Path) -> None:
     if const.startswith("G_") or const in ("R_TOOLCHAIN", "R_UNPINNED", "R_HASH", "R_SHADOW"):
         if shutil.which("lake", path=pf.run_env()["PATH"]) is None:

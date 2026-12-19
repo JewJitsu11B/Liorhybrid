@@ -11,7 +11,8 @@ As a library (loaded by tests/conftest.py by file path, never imported by the sh
   When CUSTODES_BEARTYPE_RECORD names a directory, every process with the claw on writes there, at exit, the
   modules the claw actually decorated (loaded by beartype's own loader), with the sha256 of each file.
 
-As a step: runs `python -m pytest tests/ -q` out of process with the claw on and a record directory, and
+As a step: runs `python -m pytest tests/ -m "not lean_kernel" -q` (SUITE_ARGS, the suite pytest_scripts runs)
+out of process with the claw on and a record directory, and
 writes the tool step result JSON (docs/plans/ALL_GREEN_PLAN.md, "Tool step result format") to FILE.
 scope_actual.files is the set of project files the claw decorated in that run, gathered from the records,
 never from a glob; a decorated scratch copy (the suite copies python/ to a temporary directory) counts for its
@@ -41,6 +42,9 @@ MARKER = "__claw_state_beartype__"           # global the claw injects into each
 TOP_PACKAGES = ("custodes_cert", "gates", "tools")
 FAMILIES = ["runtime_types"]
 FAULT_TEST = "tests/test_beartype_claw.py"
+# the suite as pytest_scripts runs it: the lean_kernel tests (Lean toolchain, kernels, G3) are the pytest_lean
+# step's, and run without the claw (v0.1.8.2: the whole suite under the claw hit the N2 test's 12 min of G3)
+SUITE_ARGS = ["tests/", "-m", "not lean_kernel"]
 
 
 def claw_packages(root: Path) -> tuple[str, ...]:
@@ -262,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix="custodes-beartype-") as td:
             env = {k: v for k, v in os.environ.items() if k not in (CLAW_ENV, ACTIVE_ENV, RECORD_ENV)}
             env[RECORD_ENV] = str(Path(td) / "records")
-            cmd, out, rc = run_pytest(py, ROOT, ["tests/"], env)
+            cmd, out, rc = run_pytest(py, ROOT, SUITE_ARGS, env)
             records: list[dict[str, object]] = []
             for p in sorted((Path(td) / "records").glob("*.json")):
                 records.append(cast("dict[str, object]", json.loads(p.read_text(encoding="utf-8"))))

@@ -305,6 +305,7 @@ def ledger_case(tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Env]:
     return case, env
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 @needs_ssh
 def test_g3_cold_then_unchanged_then_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
