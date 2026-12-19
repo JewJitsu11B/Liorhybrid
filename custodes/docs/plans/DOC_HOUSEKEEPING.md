@@ -85,6 +85,34 @@ fail. Each sabotage edits one anchor that must occur exactly once in the tool.
 | a recap swapped with another page's recap is flagged (synthetic pages, and pages 8 and 24 of the filed rev. 19 draft) | the recap check always passes |
 | `\DocBuildStatus` matches the log (a two-page document with one overfull box and one undefined status id, built with pdflatex) | the build count reads no overfull boxes |
 
+## Revision criteria
+
+Every proposed change to a document's content is classified before it is applied. Four classes may be applied:
+
+1. **False.** The statement disagrees with the computation, the record or the cited source. The text is corrected
+   to agree. Data, numbers, check scripts and Lean statements never move to agree with text; on a disagreement
+   about which is right, the change stops and is reported.
+2. **Unsupported.** No evidence in the document or its records carries the claim. The support is added, or the
+   claim is weakened to what is supported.
+3. **Non sequitur.** The conclusion does not follow from what precedes it. The missing step is added, or the
+   conclusion is withdrawn.
+4. **Duplicate** (owner, 19 December 2026: "deduplication is a valid reason to cut content"). A passage that tells
+   again, at length, what the same document or a filed document already tells may be cut, on four conditions:
+   - every fact in the cut passage is checked, before the cut, to remain told in full in one place: the body of
+     the same document, a filed edition, or a file in the repository;
+   - the cut leaves a pointer to that place (a page reference, or the file's path);
+   - a fact told nowhere else is moved there, not cut.
+   - every reading path that passed through the cut passage still reaches its facts (owner, 19 December 2026):
+     the path's note at that stop names where they now live, or the path gains a stop there. The path checks
+     (`pathcheck.py` on the source, `navcheck.py` on the built PDF) pass after the change.
+
+   The revision record lists each such cut with where its facts now live.
+
+Anything else is reported and not applied unless the owner approves it: proportion or style alone, matching a
+source or a writer's brief, and length targets. A released edition changes only through the errata procedure
+(`docs/ERRATA_SOP.md`), which corrects errors; a duplicate is not an error, so a released edition keeps
+its duplicates and the cut is made in the next revision.
+
 ## Adoption in rev. 19
 
 Rev. 19 adopts the path after its current edit lands (another agent is editing it in `~/custodes-fm19b`). Steps,
