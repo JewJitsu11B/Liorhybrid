@@ -6,18 +6,18 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 
 - 1. Families and specs: 46 specs in 8 families.
 - 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 23 gates in `gates/gates.toml`, 401 planted cases.
-- 4. Runner: 31 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
+- 3. Gates: 23 gates in `gates/gates.toml`, 399 planted cases.
+- 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 69 files under tools/ (independent checkers in section 6), 52 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 401 cases.
+- 7. Tools: 63 files under tools/ (independent checkers in section 6), 51 modules in the custodes_cert package.
+- 8. G0 planted cases per gate: 399 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 0 tests in 86 files.
+- 12. Test suite: 1762 tests in 77 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
-- 14. Gaps found while auditing: 104 gaps of 4 kinds.
+- 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
 ## 1. Families and specs
 
@@ -112,7 +112,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 23 gates in `gates/gates.toml`, 401 planted cases.
+**Total:** 23 gates in `gates/gates.toml`, 399 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
@@ -135,7 +135,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | DECLCERT | `gates/declcert_check.py` | Declaration certificates (custodes.declcert/1, v0.1.8 decision 6 as amended), as a gate G0 can test: the same code G3 uses (python/custodes_cert/declcert.py: compute_keys, write_bundle, Index.load,... | `gates/fixtures/declcert` | 8 | 7 | 1 |
 | DECLLEDGER | `gates/declledger_check.py` | The declaration ledger (custodes.declledger/1), as a gate G0 can test: the code G3 uses (python/custodes_cert/declledger.py: append, open_ledger, checkpoints, plan; gates/g3_replay.py: node_deps_of... | `gates/fixtures/declledger` | 23 | 18 | 5 |
 | REUSE | `gates/reuse_check.py` | Verdict reuse (v0.1.8 step 5.7), as a gate G0 can test: the real store and key functions (python/custodes_cert/reuse.py: reuse_key, lookup, record, stage_key; gates/common.py: audit_receipt_lookup;... | `gates/fixtures/reuse` | 11 | 10 | 1 |
-| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 67 | 48 | 19 |
+| PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 65 | 47 | 18 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
 | FAMCHECK | `gates/famcheck_check.py` | FAMCHECK: a family's Lean checker on its planted faults, as a gate G0 can test (v0.1.8.1 step 18). | `gates/fixtures/famcheck` | 15 | 8 | 7 |
 | FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 10 | 9 | 1 |
@@ -144,14 +144,14 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 
 ## 4. Runner
 
-**Total:** 31 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
+**Total:** 28 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 
-Steps of `steps.toml`, in file order (31 steps). Kind is `decide` unless the step declares `kind = "record"` (record-only).
+Steps of `steps.toml`, in file order (28 steps). Kind is `decide` unless the step declares `kind = "record"` (record-only).
 
 | step | group | kind | tools | timeout_s | record-only | scope | fixtures |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `preflight` | Setup | decide | python | 300 | no | - | - |
-| `g0` | Proof checks | decide | python, lean | 600 | no | - | gates/fixtures/g0 |
+| `g0` | Proof checks | decide | python, lean | 300 | no | - | gates/fixtures/g0 |
 | `g1` | Proof checks | decide | python | 300 | no | - | gates/fixtures/g1 |
 | `g2` | Proof checks | decide | python, lean | 300 | no | - | gates/fixtures/g2 |
 | `g3` | Proof checks | decide | python, lean | 10800 | no | - | gates/fixtures/g3 |
@@ -160,7 +160,7 @@ Steps of `steps.toml`, in file order (31 steps). Kind is `decide` unless the ste
 | `g6` | Re-checks | decide | python | 300 | no | - | gates/fixtures/g6 |
 | `g7` | Proof checks | decide | python | 300 | no | - | gates/fixtures/g7 |
 | `g8` | Proof checks | decide | python | 300 | no | - | gates/fixtures/g8 |
-| `selftest` | Self-tests | decide | python | 480 | no | - | - |
+| `selftest` | Self-tests | decide | python | 300 | no | - | - |
 | `docstats` | Self-tests | decide | python | 300 | no | - | - |
 | `selftest_advanced` | Self-tests | record | python, lean | 12540 | yes | - | - |
 | `pytest_scripts` | Re-checks | decide | python, pytest | 1020 | no | paths: python/check_*.py, tests/*.py, tests/baseline_counts.json | - |
@@ -174,11 +174,8 @@ Steps of `steps.toml`, in file order (31 steps). Kind is `decide` unless the ste
 | `pyright` | Code quality | decide | python, pyright | 300 | no | exclude: **/__pycache__/**, gates/fixtures/**, tools/fixtures/**, tools/independent/fixtures/**; paths: python/**/*.py, gates/**/*.py, tools/**/*.py, tests/**/*.py, run_gates.py | - |
 | `cadabra_tensors` | Independent systems | decide | python, cadabra | 300 | no | families: tensor_identities; items: cl3_clifford_relation, cl3_pseudoscalar_sq, congr_herm, det_carrier, det_herm, gm_killing, gm_trace_pairs, killing_closed_gl2, killing_closed_gl3, kron_closure, kron_mulvec_vecJ, kron_ptrace1, kron_ptrace1_vecJ, kron_ptrace2, kron_ptrace2_vecJ, lorentz_boost_cert, lorentz_boost_wrong, lorentz_rotY_cert, lorentz_rotZ_cert, pauli_expand, pauli_killing, pauli_product, quat_product; paths: lean/Custodes/Algebra/Cl3.lean, lean/Custodes/Algebra/Killing.lean, lean/Custodes/Algebra/Kronecker.lean, lean/Custodes/Algebra/Lorentz.lean, lean/Custodes/Algebra/Pauli.lean, tools/independent/cadabra/cadabra_worker.py, tools/independent/cadabra/run.sh | - |
 | `crosshair` | Code quality | decide | python, crosshair | 1380 | no | exclude: ; families: contracts; items: check_kan_bounds.add, check_kan_bounds.sub, check_verdicts.add, check_verdicts.consistent, check_verdicts.sub, crosshair_step.h_kan_band, crosshair_step.h_kan_enclosure, crosshair_step.h_kan_observed, crosshair_step.h_ver_band, crosshair_step.h_ver_diagnose, crosshair_step.h_ver_enclosure, crosshair_step.h_ver_observed; paths: python/check_kan_bounds.py, python/check_verdicts.py, tools/crosshair_step.py | - |
-| `beartype_part1` | Re-checks | decide | python, pytest, beartype | 1620 | no | - | - |
-| `beartype_part2` | Re-checks | decide | python, pytest, beartype | 1620 | no | - | - |
-| `beartype_part3` | Re-checks | decide | python, pytest, beartype | 1620 | no | - | - |
-| `beartype` | Code quality | decide | python, pytest, beartype | 1620 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/declledger_check.py, gates/famcheck_check.py, gates/g2_axioms.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, gates/preflight_check.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_moderation.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/coop.py, python/custodes_cert/coop_specs.py, python/custodes_cert/declcert.py, python/custodes_cert/declledger.py, python/custodes_cert/declseed.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/heartbeats.py, python/custodes_cert/iis.py, python/custodes_cert/iis_specs.py, python/custodes_cert/incidents.py, python/custodes_cert/leansetup.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/marginal.py, python/custodes_cert/membudget.py, python/custodes_cert/moderation.py, python/custodes_cert/overrides.py, python/custodes_cert/passledger.py, python/custodes_cert/preflight.py, python/custodes_cert/pyenv.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/release_pin.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/sat.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/specs_marginal.py, python/custodes_cert/specs_moderation.py, python/custodes_cert/specs_sat.py, python/custodes_cert/specs_voting.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/custodes_cert/voting.py, python/custodes_cert/workspace.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/doc_stats.py, tools/drafts.py, tools/errata.py, tools/repo_map/repo_map.py, tools/sabotage_tmp.py, tools/sandbox.py, tools/sat/rup_lean.py, tools/selftest_advanced.py, tools/selftest_sample.py, tools/typecheck_step.py | - |
-| `mutmut` | Code quality | decide | python, pytest, mutmut | 1140 | no | exclude: ; families: mutation; paths: gates/g8_scope.py, python/custodes_cert/emit.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/lp.py, python/custodes_cert/reduce.py, python/custodes_cert/schema.py | - |
+| `beartype` | Code quality | decide | python, pytest, beartype | 960 | no | exclude: ; families: runtime_types; paths: gates/attacks.py, gates/common.py, gates/declledger_check.py, gates/famcheck_check.py, gates/g2_axioms.py, gates/g3_replay.py, gates/g4_registry.py, gates/g6_python.py, gates/g8_scope.py, gates/preflight_check.py, python/check_kan_bounds.py, python/check_mediation_example.py, python/check_moderation.py, python/check_refine.py, python/check_smith.py, python/custodes_cert/__init__.py, python/custodes_cert/alexindex.py, python/custodes_cert/api.py, python/custodes_cert/certbatch.py, python/custodes_cert/coop.py, python/custodes_cert/coop_specs.py, python/custodes_cert/declcert.py, python/custodes_cert/declledger.py, python/custodes_cert/declseed.py, python/custodes_cert/emit.py, python/custodes_cert/exact.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/gui.py, python/custodes_cert/heartbeats.py, python/custodes_cert/iis.py, python/custodes_cert/iis_specs.py, python/custodes_cert/incidents.py, python/custodes_cert/leansetup.py, python/custodes_cert/lemmacert.py, python/custodes_cert/library.py, python/custodes_cert/lp.py, python/custodes_cert/marginal.py, python/custodes_cert/membudget.py, python/custodes_cert/moderation.py, python/custodes_cert/overrides.py, python/custodes_cert/passledger.py, python/custodes_cert/preflight.py, python/custodes_cert/pyenv.py, python/custodes_cert/receipt.py, python/custodes_cert/reduce.py, python/custodes_cert/release_pin.py, python/custodes_cert/reuse.py, python/custodes_cert/run.py, python/custodes_cert/runner.py, python/custodes_cert/sat.py, python/custodes_cert/schema.py, python/custodes_cert/selftest.py, python/custodes_cert/sign.py, python/custodes_cert/smith.py, python/custodes_cert/specs.py, python/custodes_cert/specs_marginal.py, python/custodes_cert/specs_moderation.py, python/custodes_cert/specs_sat.py, python/custodes_cert/specs_voting.py, python/custodes_cert/timings.py, python/custodes_cert/toolcert.py, python/custodes_cert/treehash.py, python/custodes_cert/voting.py, python/custodes_cert/workspace.py, python/gen_explainer_figs.py, python/gen_gluing.py, tools/doc_stats.py, tools/drafts.py, tools/errata.py, tools/repo_map/repo_map.py, tools/sandbox.py, tools/sat/rup_lean.py, tools/selftest_advanced.py, tools/selftest_sample.py, tools/typecheck_step.py | - |
+| `mutmut` | Code quality | decide | python, pytest, mutmut | 960 | no | exclude: ; families: mutation; paths: gates/g8_scope.py, python/custodes_cert/emit.py, python/custodes_cert/games.py, python/custodes_cert/gen.py, python/custodes_cert/lp.py, python/custodes_cert/reduce.py, python/custodes_cert/schema.py | - |
 | `sandboxbuild` | Proof checks | decide | python, lean | 3600 | no | - | - |
 | `attacks` | Self-tests | decide | python, lean | 300 | no | - | gates/fixtures/attacks_g0 |
 
@@ -241,7 +238,7 @@ Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). Fields: `s
 
 The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger of what already passed. So that way when you go to reuse something, anything not verified successfully doesn't sneak...
 
-### Preflight checks (15, in order of `preflight.py`)
+### Preflight checks (14, in order of `preflight.py`)
 
 | preflight check |
 | --- |
@@ -251,7 +248,6 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `g3-coverage` |
 | `g3-mode` |
 | `g3-estimate` |
-| `disk` |
 | `toolchain` |
 | `binaries` |
 | `keys` |
@@ -261,7 +257,7 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `timeouts` |
 | `flags` |
 
-### Preflight named reasons (34)
+### Preflight named reasons (33)
 
 | reason constant | named reason |
 | --- | --- |
@@ -280,7 +276,6 @@ The pass ledger (v0.1.8.1 step 18, speed item 1; Sam, 2026-12-18: "keep a ledger
 | `R_GENERATED` | preflight: generated file dirty |
 | `R_LOCKED` | preflight: checkout locked by another battery |
 | `R_DISK` | preflight: disk short |
-| `R_HOLD` | HOLD: insufficient disk |
 | `R_MEMORY` | preflight: memory budget cannot be granted |
 | `R_TIMEOUT` | preflight: no declared timeout |
 | `R_SETUP` | preflight: setup missing |
@@ -389,7 +384,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 69 files under tools/ (independent checkers in section 6), 52 modules in the custodes_cert package.
+**Total:** 63 files under tools/ (independent checkers in section 6), 51 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -417,7 +412,6 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/iis_faults.py` | Run the minimal-infeasibility corpus and its planted faults through every layer, and the sabotage checks. |
 | `tools/incidents.py` | tools/incidents.py: the incident log (A5) from a checkout, without installing the package. |
 | `tools/install_hooks.sh` | Install the opt-in git hooks of this checkout (never run automatically): |
-| `tools/key_screen.py` | Key-compatibility screen: golden reuse keys for a fixed set of inputs (pre-commit hook and CI). |
 | `tools/keys_howto.sh` | Print the commands that create and register Custodiet's signing keys (docs/KEY_CUSTODY.md). |
 | `tools/ledger_seed.py` | Seed the shared declaration ledger from signed declaration bundles (python/custodes_cert/declseed.py). |
 | `tools/library_builder.sh` | Operation Library Builder: certify Mathlib modules into the Cert Library on this machine's own systemd user |
@@ -428,17 +422,12 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/mutmut_run.sh` | Mutation testing of python/custodes_cert and gates/ with mutmut ([tool.mutmut] in pyproject.toml). |
 | `tools/mutmut_step.py` | Mutation testing tool step (steps.toml id `mutmut`). |
 | `tools/notify_override.py` | Sample override hook: appends the event it receives on stdin to .custodiet/override_hook_sample.log. |
-| `tools/pytest_durations.json` | (no description in the file) |
-| `tools/pytest_parts.py` | Split the pytest suite into parts of about equal measured time (v0.1.8.2, optimization F2). |
-| `tools/pytest_verdict.py` | The pytest_scripts verdict, read from the one run of the suite (steps.toml id `pytest_scripts`). |
 | `tools/release_docs_check.py` | Guard: the user-facing documents are current for a deployed version. |
 | `tools/repo_map/repo_map.py` | Generate REPO_MAP.md and REPO_MAP.pdf: a navigable map of a repository with one-line descriptions. |
 | `tools/requirements-full.txt` | Exact pins for the full checks (gates, re-checks, advanced self-test). Must match |
 | `tools/requirements-lock.txt` | GENERATED by tools/lock_requirements.sh from a venv that passed the battery; do not edit by hand. |
-| `tools/reuse_forecast.py` | Reuse forecast: before a run, what it will reuse, reuse by compat, or recompute, and why. Informational, never a gate (owner, 19 December 2026): the run itself reuses what is justified, recomputes... |
 | `tools/rust_sat_sabotage.py` | Sabotage the Rust shape arms of the Boolean certificates (rust/custodes-cert/src/spec.rs, `B.sat_unsat` and `B.arrow_base`) and require tests/sat_arms.rs to catch it. |
 | `tools/rust_spec_sabotage.py` | Sabotage the Rust shape arms (rust/custodes-cert/src/spec.rs) and require tests/spec_arms.rs to catch it. |
-| `tools/sabotage_tmp.py` | Names of the transient sabotage copies (*_sabotage_tmp) that fault tools and tests write into the checkout. |
 | `tools/sage/common.sh` | Shared paths and pins for tools/sage/*.sh. Sourced, not executed. |
 | `tools/sage/install.sh` | Install SageMath 10.10 for the independent homology check, user level, no sudo. |
 | `tools/sage/lock.sh` | Regenerate tools/sage/sage-linux-64.lock (run once by hand; the lock is committed). |
@@ -485,7 +474,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `iis.py` | Irreducible infeasible subsystems of an F1 system (untrusted producer for Q.lp_iis). |
 | `iis_specs.py` | Minimal-infeasibility certificates (irreducible infeasible subsystems; lean/Custodes/Optimization/IIS.lean, on F1). |
 | `incidents.py` | The incident log (A5, v0.1.8.1 step 16; docs/plans/INCIDENT_LOG_PLAN.md): process errors, never verdicts. |
-| `keycompat.py` | Read-time key compatibility (owner, 19 December 2026: "the old data should still be there, no? So use that just fix the compatibility"). |
+| `lakepkgs.py` | One shared, read-only copy of a Lean project's dependencies per machine (owner, 2026-12-19: "I only need 1 lean build for the entire repo"). |
 | `leansetup.py` | `custodiet setup lean`: the pinned Lean and the Custodes library for a pip install, online once (v0.1.8.2 item 4). |
 | `lemmacert.py` | Cert Library of Alexandria, phase 3b (second half): lemma certificates, schema custodes.lemmacert/1. |
 | `library.py` | The committed library of lemma certificates and the user's choice to use it (Sam, 2026-12-17: option A). |
@@ -501,7 +490,6 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `reduce.py` | Integer reduction of a based (co)chain complex by unit pivots, tracking representatives. |
 | `release_pin.py` | The release key's fingerprint, pinned outside every checkout (v0.1.8.1 wave 3 "fpr"; decision of 18 December 2026, "Option a"). |
 | `reuse.py` | Content-addressed reuse key (v0.1.8 speed item 3; step 5.5) and the signed reuse store (step 5.7). |
-| `reuseforecast.py` | Reuse reporting: what a run reused, reused by compat or recomputed, and the forecast's execution context. |
 | `run.py` | Kernel runner. Verdicts: ACCEPT (exit 0), REJECT (exit 1: the kernel refused the certificate), ERROR (exit 2: anything else - schema, shape, elaboration, timeout, axiom audit). Only ACCEPT is a res... |
 | `runner.py` | The custodiet runner: runs the steps of steps.toml and writes one report (docs/plans/RUNNER_API.md). |
 | `sat.py` | Untrusted producer for the Boolean certificates (family F3b, field `B`). |
@@ -522,7 +510,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 8. G0 planted cases per gate
 
-**Total:** 401 cases.
+**Total:** 399 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -894,7 +882,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_truncated_key` | fail | cache miss (full digest differs) |
 | `pass_hit` | pass | reused: reuse receipt |
 
-### PREFLIGHT (`gates/fixtures/preflight`, 67 cases)
+### PREFLIGHT (`gates/fixtures/preflight`, 65 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -902,7 +890,6 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_binary_hash_leanexport` | fail | preflight: binary hash mismatch: leanexport |
 | `fail_binary_shadow` | fail | preflight: binary shadowed on PATH: leanchecker |
 | `fail_binary_unpinned` | fail | preflight: binary not pinned |
-| `fail_disk_hold` | fail | HOLD: insufficient disk |
 | `fail_disk_short` | fail | preflight: disk short |
 | `fail_flag_fresh_closure` | fail | preflight: forbidden flag: step g3 passes --fresh-closure |
 | `fail_flag_fresh_in_command` | fail | preflight: forbidden flag: the command passes --fresh |
@@ -948,7 +935,6 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_tree_no_git` | fail | preflight: tree hash not computable |
 | `pass_binaries_real` | pass | GATE PREFLIGHT PASS |
 | `pass_disk` | pass | GATE PREFLIGHT PASS |
-| `pass_disk_hold` | pass | GATE PREFLIGHT PASS |
 | `pass_flags_release_cold` | pass | GATE PREFLIGHT PASS |
 | `pass_g3_all_real` | pass | GATE PREFLIGHT PASS |
 | `pass_g3_built` | pass | GATE PREFLIGHT PASS |
@@ -1295,98 +1281,89 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 0 tests in 86 files.
+**Total:** 1762 tests in 77 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
 | test file | tests collected |
 | --- | --- |
-| `tests/test_alexandria.py` | 0 |
-| `tests/test_allowed_signers.py` | 0 |
-| `tests/test_attacks.py` | 0 |
-| `tests/test_audit_receipt.py` | 0 |
-| `tests/test_beartype_claw.py` | 0 |
-| `tests/test_cadabra_step.py` | 0 |
-| `tests/test_certbatch.py` | 0 |
-| `tests/test_coop.py` | 0 |
-| `tests/test_crosshair_step.py` | 0 |
-| `tests/test_declcert.py` | 0 |
-| `tests/test_declledger.py` | 0 |
-| `tests/test_declledger_incremental.py` | 0 |
-| `tests/test_declledger_order.py` | 0 |
-| `tests/test_declledger_release.py` | 0 |
-| `tests/test_declledger_sabotage.py` | 0 |
-| `tests/test_declseed.py` | 0 |
-| `tests/test_disk_hold.py` | 0 |
-| `tests/test_doc_stats.py` | 0 |
-| `tests/test_docs_housekeeping.py` | 0 |
-| `tests/test_drafts.py` | 0 |
-| `tests/test_errata.py` | 0 |
-| `tests/test_estimates_a3.py` | 0 |
-| `tests/test_family_wiring.py` | 0 |
-| `tests/test_feature_audit.py` | 0 |
-| `tests/test_g3_known.py` | 0 |
-| `tests/test_g3_pathb.py` | 0 |
-| `tests/test_g3_release_mode.py` | 0 |
-| `tests/test_g3_run_record.py` | 0 |
-| `tests/test_g3_signals.py` | 0 |
-| `tests/test_g3_wrapper_regression.py` | 0 |
-| `tests/test_git_maint.py` | 0 |
-| `tests/test_gui.py` | 0 |
-| `tests/test_heartbeats.py` | 0 |
-| `tests/test_iis.py` | 0 |
-| `tests/test_incident_resolution.py` | 0 |
-| `tests/test_incidents.py` | 0 |
-| `tests/test_install_docs.py` | 0 |
-| `tests/test_key_screen.py` | 0 |
-| `tests/test_key_soundness.py` | 0 |
-| `tests/test_keycompat.py` | 0 |
-| `tests/test_lean_kernel_marker.py` | 0 |
-| `tests/test_marginal_bounds.py` | 0 |
-| `tests/test_membudget.py` | 0 |
-| `tests/test_moderation.py` | 0 |
-| `tests/test_mut_emit.py` | 0 |
-| `tests/test_mut_g8_gate.py` | 0 |
-| `tests/test_mut_g8_scope.py` | 0 |
-| `tests/test_mut_games.py` | 0 |
-| `tests/test_mut_gen.py` | 0 |
-| `tests/test_mut_lp.py` | 0 |
-| `tests/test_mut_reduce.py` | 0 |
-| `tests/test_mut_schema.py` | 0 |
-| `tests/test_mutmut_stage.py` | 0 |
-| `tests/test_no_serial_tail.py` | 0 |
-| `tests/test_passledger.py` | 0 |
-| `tests/test_preflight.py` | 0 |
-| `tests/test_pytest_parts.py` | 0 |
-| `tests/test_receipt_gate_reuse.py` | 0 |
-| `tests/test_release_docs_check.py` | 0 |
-| `tests/test_release_pin.py` | 0 |
-| `tests/test_release_policy.py` | 0 |
-| `tests/test_release_principal.py` | 0 |
-| `tests/test_release_version.py` | 0 |
-| `tests/test_reuse.py` | 0 |
-| `tests/test_reuse_store.py` | 0 |
-| `tests/test_run_gates.py` | 0 |
-| `tests/test_runner.py` | 0 |
-| `tests/test_s17_record.py` | 0 |
-| `tests/test_sandbox.py` | 0 |
-| `tests/test_sat.py` | 0 |
-| `tests/test_sat_wiring.py` | 0 |
-| `tests/test_scripts.py` | 0 |
-| `tests/test_selftest_lanes.py` | 0 |
-| `tests/test_selftest_pins.py` | 0 |
-| `tests/test_selftest_sample.py` | 0 |
-| `tests/test_shape_helpers.py` | 0 |
-| `tests/test_shapes_posters.py` | 0 |
-| `tests/test_shapes_units.py` | 0 |
-| `tests/test_sign.py` | 0 |
-| `tests/test_steps_scripts.py` | 0 |
-| `tests/test_timed_peak.py` | 0 |
-| `tests/test_timeouts.py` | 0 |
-| `tests/test_timings.py` | 0 |
-| `tests/test_treehash.py` | 0 |
-| `tests/test_voting.py` | 0 |
-| `tests/test_workspace.py` | 0 |
+| `tests/test_alexandria.py` | 35 |
+| `tests/test_allowed_signers.py` | 5 |
+| `tests/test_attacks.py` | 5 |
+| `tests/test_audit_receipt.py` | 4 |
+| `tests/test_beartype_claw.py` | 8 |
+| `tests/test_cadabra_step.py` | 3 |
+| `tests/test_certbatch.py` | 9 |
+| `tests/test_coop.py` | 17 |
+| `tests/test_crosshair_step.py` | 2 |
+| `tests/test_declcert.py` | 9 |
+| `tests/test_declledger.py` | 10 |
+| `tests/test_declledger_incremental.py` | 1 |
+| `tests/test_declledger_order.py` | 5 |
+| `tests/test_declledger_release.py` | 13 |
+| `tests/test_declledger_sabotage.py` | 22 |
+| `tests/test_declseed.py` | 19 |
+| `tests/test_doc_stats.py` | 21 |
+| `tests/test_docs_housekeeping.py` | 25 |
+| `tests/test_drafts.py` | 27 |
+| `tests/test_errata.py` | 11 |
+| `tests/test_family_wiring.py` | 11 |
+| `tests/test_feature_audit.py` | 3 |
+| `tests/test_g3_known.py` | 6 |
+| `tests/test_g3_pathb.py` | 7 |
+| `tests/test_g3_release_mode.py` | 7 |
+| `tests/test_g3_run_record.py` | 4 |
+| `tests/test_g3_signals.py` | 7 |
+| `tests/test_git_maint.py` | 23 |
+| `tests/test_gui.py` | 15 |
+| `tests/test_heartbeats.py` | 4 |
+| `tests/test_iis.py` | 19 |
+| `tests/test_incident_resolution.py` | 24 |
+| `tests/test_incidents.py` | 22 |
+| `tests/test_install_docs.py` | 10 |
+| `tests/test_lakepkgs.py` | 18 |
+| `tests/test_lean_kernel_marker.py` | 5 |
+| `tests/test_marginal_bounds.py` | 45 |
+| `tests/test_membudget.py` | 10 |
+| `tests/test_moderation.py` | 51 |
+| `tests/test_mut_emit.py` | 432 |
+| `tests/test_mut_g8_gate.py` | 60 |
+| `tests/test_mut_g8_scope.py` | 25 |
+| `tests/test_mut_games.py` | 17 |
+| `tests/test_mut_gen.py` | 6 |
+| `tests/test_mut_lp.py` | 11 |
+| `tests/test_mut_reduce.py` | 9 |
+| `tests/test_mut_schema.py` | 12 |
+| `tests/test_passledger.py` | 40 |
+| `tests/test_preflight.py` | 118 |
+| `tests/test_release_docs_check.py` | 24 |
+| `tests/test_release_pin.py` | 14 |
+| `tests/test_release_policy.py` | 35 |
+| `tests/test_release_principal.py` | 9 |
+| `tests/test_release_version.py` | 4 |
+| `tests/test_reuse.py` | 33 |
+| `tests/test_reuse_store.py` | 8 |
+| `tests/test_run_gates.py` | 6 |
+| `tests/test_runner.py` | 30 |
+| `tests/test_s17_record.py` | 10 |
+| `tests/test_sandbox.py` | 14 |
+| `tests/test_sat.py` | 36 |
+| `tests/test_sat_wiring.py` | 39 |
+| `tests/test_scripts.py` | 88 |
+| `tests/test_selftest_lanes.py` | 2 |
+| `tests/test_selftest_pins.py` | 8 |
+| `tests/test_selftest_sample.py` | 20 |
+| `tests/test_shape_helpers.py` | 9 |
+| `tests/test_shapes_posters.py` | 4 |
+| `tests/test_shapes_units.py` | 5 |
+| `tests/test_sign.py` | 10 |
+| `tests/test_steps_scripts.py` | 1 |
+| `tests/test_timed_peak.py` | 1 |
+| `tests/test_timeouts.py` | 8 |
+| `tests/test_timings.py` | 12 |
+| `tests/test_treehash.py` | 4 |
+| `tests/test_voting.py` | 30 |
+| `tests/test_workspace.py` | 26 |
 
 ## 13. Self-test pool and claim map
 
@@ -1448,7 +1425,7 @@ Read from the working copy of `docs/explainer/claims.toml` (the manifest of `too
 
 ## 14. Gaps found while auditing
 
-**Total:** 104 gaps of 4 kinds.
+**Total:** 18 gaps of 3 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
@@ -1457,7 +1434,6 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | exit code without a GUI bottom line | 1 |
 | spec without a Z3 decision procedure | 9 |
 | spec without planted faults | 8 |
-| test file collecting 0 tests | 86 |
 
 | kind | item |
 | --- | --- |
@@ -1479,89 +1455,3 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec without planted faults | `Q.singular` (family F0): no `faults.toml` entry names it |
 | spec without planted faults | `Q.marg_lower` (family F1-marg): no `faults.toml` entry names it |
 | exit code without a GUI bottom line | runner exit code 5 (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES` |
-| test file collecting 0 tests | `tests/test_alexandria.py` |
-| test file collecting 0 tests | `tests/test_allowed_signers.py` |
-| test file collecting 0 tests | `tests/test_attacks.py` |
-| test file collecting 0 tests | `tests/test_audit_receipt.py` |
-| test file collecting 0 tests | `tests/test_beartype_claw.py` |
-| test file collecting 0 tests | `tests/test_cadabra_step.py` |
-| test file collecting 0 tests | `tests/test_certbatch.py` |
-| test file collecting 0 tests | `tests/test_coop.py` |
-| test file collecting 0 tests | `tests/test_crosshair_step.py` |
-| test file collecting 0 tests | `tests/test_declcert.py` |
-| test file collecting 0 tests | `tests/test_declledger.py` |
-| test file collecting 0 tests | `tests/test_declledger_incremental.py` |
-| test file collecting 0 tests | `tests/test_declledger_order.py` |
-| test file collecting 0 tests | `tests/test_declledger_release.py` |
-| test file collecting 0 tests | `tests/test_declledger_sabotage.py` |
-| test file collecting 0 tests | `tests/test_declseed.py` |
-| test file collecting 0 tests | `tests/test_disk_hold.py` |
-| test file collecting 0 tests | `tests/test_doc_stats.py` |
-| test file collecting 0 tests | `tests/test_docs_housekeeping.py` |
-| test file collecting 0 tests | `tests/test_drafts.py` |
-| test file collecting 0 tests | `tests/test_errata.py` |
-| test file collecting 0 tests | `tests/test_estimates_a3.py` |
-| test file collecting 0 tests | `tests/test_family_wiring.py` |
-| test file collecting 0 tests | `tests/test_feature_audit.py` |
-| test file collecting 0 tests | `tests/test_g3_known.py` |
-| test file collecting 0 tests | `tests/test_g3_pathb.py` |
-| test file collecting 0 tests | `tests/test_g3_release_mode.py` |
-| test file collecting 0 tests | `tests/test_g3_run_record.py` |
-| test file collecting 0 tests | `tests/test_g3_signals.py` |
-| test file collecting 0 tests | `tests/test_g3_wrapper_regression.py` |
-| test file collecting 0 tests | `tests/test_git_maint.py` |
-| test file collecting 0 tests | `tests/test_gui.py` |
-| test file collecting 0 tests | `tests/test_heartbeats.py` |
-| test file collecting 0 tests | `tests/test_iis.py` |
-| test file collecting 0 tests | `tests/test_incident_resolution.py` |
-| test file collecting 0 tests | `tests/test_incidents.py` |
-| test file collecting 0 tests | `tests/test_install_docs.py` |
-| test file collecting 0 tests | `tests/test_key_screen.py` |
-| test file collecting 0 tests | `tests/test_key_soundness.py` |
-| test file collecting 0 tests | `tests/test_keycompat.py` |
-| test file collecting 0 tests | `tests/test_lean_kernel_marker.py` |
-| test file collecting 0 tests | `tests/test_marginal_bounds.py` |
-| test file collecting 0 tests | `tests/test_membudget.py` |
-| test file collecting 0 tests | `tests/test_moderation.py` |
-| test file collecting 0 tests | `tests/test_mut_emit.py` |
-| test file collecting 0 tests | `tests/test_mut_g8_gate.py` |
-| test file collecting 0 tests | `tests/test_mut_g8_scope.py` |
-| test file collecting 0 tests | `tests/test_mut_games.py` |
-| test file collecting 0 tests | `tests/test_mut_gen.py` |
-| test file collecting 0 tests | `tests/test_mut_lp.py` |
-| test file collecting 0 tests | `tests/test_mut_reduce.py` |
-| test file collecting 0 tests | `tests/test_mut_schema.py` |
-| test file collecting 0 tests | `tests/test_mutmut_stage.py` |
-| test file collecting 0 tests | `tests/test_no_serial_tail.py` |
-| test file collecting 0 tests | `tests/test_passledger.py` |
-| test file collecting 0 tests | `tests/test_preflight.py` |
-| test file collecting 0 tests | `tests/test_pytest_parts.py` |
-| test file collecting 0 tests | `tests/test_receipt_gate_reuse.py` |
-| test file collecting 0 tests | `tests/test_release_docs_check.py` |
-| test file collecting 0 tests | `tests/test_release_pin.py` |
-| test file collecting 0 tests | `tests/test_release_policy.py` |
-| test file collecting 0 tests | `tests/test_release_principal.py` |
-| test file collecting 0 tests | `tests/test_release_version.py` |
-| test file collecting 0 tests | `tests/test_reuse.py` |
-| test file collecting 0 tests | `tests/test_reuse_store.py` |
-| test file collecting 0 tests | `tests/test_run_gates.py` |
-| test file collecting 0 tests | `tests/test_runner.py` |
-| test file collecting 0 tests | `tests/test_s17_record.py` |
-| test file collecting 0 tests | `tests/test_sandbox.py` |
-| test file collecting 0 tests | `tests/test_sat.py` |
-| test file collecting 0 tests | `tests/test_sat_wiring.py` |
-| test file collecting 0 tests | `tests/test_scripts.py` |
-| test file collecting 0 tests | `tests/test_selftest_lanes.py` |
-| test file collecting 0 tests | `tests/test_selftest_pins.py` |
-| test file collecting 0 tests | `tests/test_selftest_sample.py` |
-| test file collecting 0 tests | `tests/test_shape_helpers.py` |
-| test file collecting 0 tests | `tests/test_shapes_posters.py` |
-| test file collecting 0 tests | `tests/test_shapes_units.py` |
-| test file collecting 0 tests | `tests/test_sign.py` |
-| test file collecting 0 tests | `tests/test_steps_scripts.py` |
-| test file collecting 0 tests | `tests/test_timed_peak.py` |
-| test file collecting 0 tests | `tests/test_timeouts.py` |
-| test file collecting 0 tests | `tests/test_timings.py` |
-| test file collecting 0 tests | `tests/test_treehash.py` |
-| test file collecting 0 tests | `tests/test_voting.py` |
-| test file collecting 0 tests | `tests/test_workspace.py` |
