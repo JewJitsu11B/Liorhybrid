@@ -19,7 +19,7 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Mutation score per spec checker: 7 measured modules, 17 of 46 specs with every checker module measured.
 - 15. Conditions and fault tags: 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 309 taggable faults.
-- 16. Gaps found while auditing: 75 gaps of 2 kinds.
+- 16. Gaps found while auditing: 29 gaps of 1 kind.
 
 ## 1. Families and specs
 
@@ -40,52 +40,52 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 
 | spec | family | field | Python module | Lean module(s) | soundness theorem | re-check | Z3 | Rust form | Rust re-check | corpus | planted faults |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `Q.unique_solve` | F0 | Q | specs | Custodes.Matrix.Basic | checkUniqueSol_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 10 |
-| `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 9 |
-| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 19 |
-| `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | no | 0 | 9 |
-| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | yes | yes | no | 0 | 10 |
-| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | yes | yes | no | 0 | 6 |
-| `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | no | 0 | 7 |
-| `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | yes | yes | no | 0 | 11 |
-| `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | yes | yes | no | 0 | 9 |
-| `Q.singular` | F0 | Q | specs | Custodes.Matrix.Basic | checkKernel_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 8 |
-| `Q.lp_optimal` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.optimal_sound | check_lp.py | yes | yes | no | 5 | 6 |
-| `Q.lp_infeasible` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.infeasible_sound | check_lp.py | yes | yes | no | 1 | 3 |
-| `Q.lp_unbounded` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.unbounded_sound | check_lp.py | yes | yes | no | 1 | 4 |
-| `Q.game_pure_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.pureNash_sound | check_games.py | yes | yes | no | 4 | 1 |
-| `Q.game_no_pure_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.noPureNash_sound | check_games.py | yes | yes | no | 3 | 1 |
-| `Q.game_mixed_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.mixedNash_sound | check_games.py | yes | yes | no | 5 | 2 |
-| `Q.game_eps_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.epsNash_sound | check_games.py | yes | yes | no | 1 | 2 |
-| `Q.game_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.dominated_sound | check_games.py | yes | yes | no | 2 | 2 |
-| `Q.game_undominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.undominated_sound | check_games.py | yes | yes | no | 2 | 2 |
-| `Q.game_pareto_efficient` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoEfficient_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_pareto_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoDominated_sound | check_games.py | yes | yes | no | 2 | 3 |
-| `Q.game_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.correlated_sound | check_games.py | yes | yes | no | 2 | 2 |
-| `Q.game_not_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.notCorrelated_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_zero_sum_value` | F2 | Q | specs | Custodes.Games.ZeroSum | Custodes.Games.zeroSumValue_sound | check_games.py | yes | yes | no | 3 | 5 |
-| `Q.game_interval_accept` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAccept_sound | check_games.py | yes | yes | no | 1 | 2 |
-| `Q.game_interval_reject` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalReject_sound | check_games.py | yes | yes | no | 1 | 2 |
-| `Q.game_interval_abstain` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAbstain_sound | check_games.py | yes | yes | no | 1 | 5 |
-| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | yes | yes | no | 5 | 6 |
-| `Q.coop_core_empty` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | yes | yes | no | 2 | 8 |
-| `Q.mod_conditional` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_moderation.py | yes | yes | no | 4 | 8 |
-| `Q.mod_contrast` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_moderation.py | yes | yes | no | 5 | 9 |
-| `Q.vote_condorcet_winner` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkCondorcetWinner_sound | check_voting.py | yes | yes | no | 3 | 11 |
-| `Q.vote_no_condorcet` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkNoCondorcet_sound | check_voting.py | yes | yes | no | 2 | 7 |
-| `Q.vote_plurality` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.plurality_sound | check_voting.py | yes | yes | no | 1 | 4 |
-| `Q.vote_borda` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.borda_sound | check_voting.py | yes | yes | no | 1 | 4 |
-| `Q.vote_copeland` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.copeland_sound | check_voting.py | yes | yes | no | 1 | 3 |
-| `Q.vote_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.manipulation_sound | check_voting.py | yes | yes | no | 1 | 9 |
-| `Q.vote_not_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.noManipulation_sound | check_voting.py | yes | yes | no | 3 | 6 |
-| `Q.lp_iis` | F1 | Q | iis_specs | Custodes.Optimization.IIS | Custodes.IIS.iis_sound | check_lp.py | yes | yes | no | 8 | 16 |
-| `Q.marg_upper` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | no | 3 | 11 |
-| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | no | 3 | 10 |
-| `Q.marg_verdict` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | no | 5 | 5 |
-| `Q.marg_nonidentified` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | no | 1 | 6 |
-| `Q.marg_no_joint` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margNoJoint_sound | check_marginal.py | yes | yes | no | 2 | 3 |
-| `B.sat_unsat` | F3b | B | specs_sat | Custodes.Social.Rup | Custodes.Social.Rup.unsatZ_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | no | 2 | 15 |
-| `B.arrow_base` | F3b | B | specs_sat | Custodes.Social.Arrow, Custodes.Social.Rup | Custodes.Social.Arrow.arrow_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | no | 2 | 6 |
+| `Q.unique_solve` | F0 | Q | specs | Custodes.Matrix.Basic | checkUniqueSol_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 10 |
+| `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 9 |
+| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 19 |
+| `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | yes | 0 | 9 |
+| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | yes | yes | yes | 0 | 10 |
+| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | yes | yes | yes | 0 | 6 |
+| `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | yes | 0 | 7 |
+| `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | yes | yes | yes | 0 | 11 |
+| `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | yes | yes | yes | 0 | 9 |
+| `Q.singular` | F0 | Q | specs | Custodes.Matrix.Basic | checkKernel_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 8 |
+| `Q.lp_optimal` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.optimal_sound | check_lp.py | yes | yes | yes | 5 | 6 |
+| `Q.lp_infeasible` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.infeasible_sound | check_lp.py | yes | yes | yes | 1 | 3 |
+| `Q.lp_unbounded` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.unbounded_sound | check_lp.py | yes | yes | yes | 1 | 4 |
+| `Q.game_pure_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.pureNash_sound | check_games.py | yes | yes | yes | 4 | 1 |
+| `Q.game_no_pure_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.noPureNash_sound | check_games.py | yes | yes | yes | 3 | 1 |
+| `Q.game_mixed_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.mixedNash_sound | check_games.py | yes | yes | yes | 5 | 2 |
+| `Q.game_eps_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.epsNash_sound | check_games.py | yes | yes | yes | 1 | 2 |
+| `Q.game_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.dominated_sound | check_games.py | yes | yes | yes | 2 | 2 |
+| `Q.game_undominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.undominated_sound | check_games.py | yes | yes | yes | 2 | 2 |
+| `Q.game_pareto_efficient` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoEfficient_sound | check_games.py | yes | yes | yes | 1 | 1 |
+| `Q.game_pareto_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoDominated_sound | check_games.py | yes | yes | yes | 2 | 3 |
+| `Q.game_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.correlated_sound | check_games.py | yes | yes | yes | 2 | 2 |
+| `Q.game_not_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.notCorrelated_sound | check_games.py | yes | yes | yes | 1 | 1 |
+| `Q.game_zero_sum_value` | F2 | Q | specs | Custodes.Games.ZeroSum | Custodes.Games.zeroSumValue_sound | check_games.py | yes | yes | yes | 3 | 5 |
+| `Q.game_interval_accept` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAccept_sound | check_games.py | yes | yes | yes | 1 | 2 |
+| `Q.game_interval_reject` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalReject_sound | check_games.py | yes | yes | yes | 1 | 2 |
+| `Q.game_interval_abstain` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAbstain_sound | check_games.py | yes | yes | yes | 1 | 5 |
+| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | yes | yes | yes | 5 | 6 |
+| `Q.coop_core_empty` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | yes | yes | yes | 2 | 8 |
+| `Q.mod_conditional` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_moderation.py | yes | yes | yes | 4 | 8 |
+| `Q.mod_contrast` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_moderation.py | yes | yes | yes | 5 | 9 |
+| `Q.vote_condorcet_winner` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkCondorcetWinner_sound | check_voting.py | yes | yes | yes | 3 | 11 |
+| `Q.vote_no_condorcet` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkNoCondorcet_sound | check_voting.py | yes | yes | yes | 2 | 7 |
+| `Q.vote_plurality` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.plurality_sound | check_voting.py | yes | yes | yes | 1 | 4 |
+| `Q.vote_borda` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.borda_sound | check_voting.py | yes | yes | yes | 1 | 4 |
+| `Q.vote_copeland` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.copeland_sound | check_voting.py | yes | yes | yes | 1 | 3 |
+| `Q.vote_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.manipulation_sound | check_voting.py | yes | yes | yes | 1 | 9 |
+| `Q.vote_not_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.noManipulation_sound | check_voting.py | yes | yes | yes | 3 | 6 |
+| `Q.lp_iis` | F1 | Q | iis_specs | Custodes.Optimization.IIS | Custodes.IIS.iis_sound | check_lp.py | yes | yes | yes | 8 | 16 |
+| `Q.marg_upper` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | yes | 3 | 11 |
+| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | yes | 3 | 10 |
+| `Q.marg_verdict` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | yes | 5 | 5 |
+| `Q.marg_nonidentified` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | yes | 1 | 6 |
+| `Q.marg_no_joint` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margNoJoint_sound | check_marginal.py | yes | yes | yes | 2 | 3 |
+| `B.sat_unsat` | F3b | B | specs_sat | Custodes.Social.Rup | Custodes.Social.Rup.unsatZ_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | yes | 2 | 15 |
+| `B.arrow_base` | F3b | B | specs_sat | Custodes.Social.Arrow, Custodes.Social.Rup | Custodes.Social.Arrow.arrow_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | yes | 2 | 6 |
 
 ## 2. Lean library
 
@@ -438,7 +438,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/requirements-full.txt` | Exact pins for the full checks (gates, re-checks, advanced self-test). Must match |
 | `tools/requirements-lock.txt` | GENERATED by tools/lock_requirements.sh from a venv that passed the battery; do not edit by hand. |
 | `tools/rust_sat_sabotage.py` | Sabotage the Rust shape arms of the Boolean certificates (rust/custodes-cert/src/spec.rs, `B.sat_unsat` and `B.arrow_base`) and require tests/sat_arms.rs to catch it. |
-| `tools/rust_spec_sabotage.py` | Sabotage the Rust shape arms (rust/custodes-cert/src/spec.rs) and require tests/spec_arms.rs to catch it. |
+| `tools/rust_spec_sabotage.py` | Sabotage the Rust shape arms and the Rust exact re-checks, and require their tests to catch it. |
 | `tools/sage/common.sh` | Shared paths and pins for tools/sage/*.sh. Sourced, not executed. |
 | `tools/sage/install.sh` | Install SageMath 10.10 for the independent homology check, user level, no sudo. |
 | `tools/sage/lock.sh` | Regenerate tools/sage/sage-linux-64.lock (run once by hand; the lock is committed). |
@@ -1897,63 +1897,16 @@ Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions
 
 ## 16. Gaps found while auditing
 
-**Total:** 75 gaps of 2 kinds.
+**Total:** 29 gaps of 1 kind.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
 | gap kind | count |
 | --- | --- |
 | spec checker not under mutation testing | 29 |
-| spec without a Rust re-check | 46 |
 
 | kind | item |
 | --- | --- |
-| spec without a Rust re-check | `Q.unique_solve` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.inverse` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.det` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.posdef` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.nullity` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `QI.unitary` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `QI.posdef` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `QI.spin` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Fin.monoid` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.singular` (family F0): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_optimal` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_infeasible` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_unbounded` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_pure_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_no_pure_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_mixed_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_eps_nash` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_dominated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_undominated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_pareto_efficient` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_pareto_dominated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_correlated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_not_correlated` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_zero_sum_value` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_interval_accept` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_interval_reject` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.game_interval_abstain` (family F2): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.coop_core_member` (family F1-coop): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.coop_core_empty` (family F1-coop): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.mod_conditional` (family F4): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.mod_contrast` (family F4): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_condorcet_winner` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_no_condorcet` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_plurality` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_borda` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_copeland` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_manipulable` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.vote_not_manipulable` (family F3): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.lp_iis` (family F1): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_upper` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_lower` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_verdict` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_nonidentified` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `Q.marg_no_joint` (family F1-marg): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `B.sat_unsat` (family F3b): not in the `RECHECKED` table of `rust/custodes-check/src/` |
-| spec without a Rust re-check | `B.arrow_base` (family F3b): not in the `RECHECKED` table of `rust/custodes-check/src/` |
 | spec checker not under mutation testing | `Q.unique_solve`: no mutation result for `custodes_cert.specs` |
 | spec checker not under mutation testing | `Q.inverse`: no mutation result for `custodes_cert.specs` |
 | spec checker not under mutation testing | `Q.det`: no mutation result for `custodes_cert.specs` |
