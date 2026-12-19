@@ -27,7 +27,7 @@ import sys
 from collections.abc import Callable, Sequence
 from math import gcd
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import sympy as sp
 from sympy.logic.boolalg import Boolean
@@ -44,14 +44,14 @@ class Malformed(Exception):
 RAT = re.compile(r"(-?)(0|[1-9][0-9]*)(?:/([1-9][0-9]*))?")
 
 
-def q(s: str) -> sp.Expr:
+def q(s: object) -> sp.Expr:
     m = RAT.fullmatch(s) if isinstance(s, str) else None
     if m is None:
         raise Malformed(f"not an exact rational string: {s!r}")
     num, den = int(m.group(2)), int(m.group(3) or 1)
     if (m.group(3) is not None and (den == 1 or gcd(num, den) != 1)) or (m.group(1) and num == 0):
         raise Malformed(f"not a canonical rational: {s!r}")
-    return sp.Rational(s)
+    return sp.Rational(m.group(0))
 
 
 def qi(v: Sequence[str]) -> sp.Expr:
@@ -83,6 +83,15 @@ ETA = sp.diag(1, -1, -1, -1)
 
 
 # ---------------------------------------------------------------- form (D2): checked before any arithmetic
+def as_list(v: object) -> list[Any] | None:
+    """`v` as a JSON list, or None when it is not one."""
+    return cast("list[Any]", v) if isinstance(v, list) else None  # type: ignore[redundant-cast]
+
+
+def is_int(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
 def need(d: dict[str, Any], key: str) -> Any:
     if key not in d:
         raise Malformed(f"missing key {key}")
@@ -92,26 +101,28 @@ def need(d: dict[str, Any], key: str) -> Any:
 def shape(d: dict[str, Any], key: str, rows: int | None = None, cols: int | None = None,
           entry: Callable[[Any], sp.Expr] = q) -> tuple[int, int]:
     """Check that d[key] is a rows x cols matrix (None: any) whose entries `entry` reads; return its shape."""
-    v = need(d, key)
-    if not isinstance(v, list) or not all(isinstance(r, list) for r in v):
+    v = as_list(need(d, key))
+    rws = [as_list(r) for r in v] if v is not None else []
+    if v is None or any(r is None for r in rws):
         raise Malformed(f"{key} is not a list of rows")
-    if rows is not None and len(v) != rows:
-        raise Malformed(f"{key} has {len(v)} rows, expected {rows}")
-    widths = {len(r) for r in v}
+    mrows = [r for r in rws if r is not None]
+    if rows is not None and len(mrows) != rows:
+        raise Malformed(f"{key} has {len(mrows)} rows, expected {rows}")
+    widths = {len(r) for r in mrows}
     if len(widths) > 1:
         raise Malformed(f"{key} has rows of different lengths {sorted(widths)}")
     w = widths.pop() if widths else (cols or 0)
     if cols is not None and w != cols:
         raise Malformed(f"{key} has {w} columns, expected {cols}")
-    for r in v:
+    for r in mrows:
         for x in r:
             entry(x)
-    return len(v), w
+    return len(mrows), w
 
 
 def vector(d: dict[str, Any], key: str, n: int | None = None, entry: Callable[[Any], sp.Expr] = q) -> int:
-    v = need(d, key)
-    if not isinstance(v, list):
+    v = as_list(need(d, key))
+    if v is None:
         raise Malformed(f"{key} is not a list")
     if n is not None and len(v) != n:
         raise Malformed(f"{key} has {len(v)} entries, expected {n}")
@@ -153,12 +164,13 @@ def form(s: str, d: dict[str, Any]) -> None:
         shape(d, "U", n, n)
         q(need(d, "d"))
         if "swaps" in d:
-            sw = d["swaps"]
-            if not isinstance(sw, list) or not sw:
+            sw = as_list(d["swaps"])
+            if not sw:
                 raise Malformed("swaps must be a nonempty list when present")
             for p in sw:
-                if not (isinstance(p, list) and len(p) == 2 and all(isinstance(i, int) and not isinstance(i, bool)
-                                                                    for i in p) and 0 <= p[0] < p[1] < n):
+                pair = as_list(p)
+                if pair is None or len(pair) != 2 or not all(is_int(i) for i in pair) \
+                        or not 0 <= int(pair[0]) < int(pair[1]) < n:
                     raise Malformed(f"bad swap {p!r}: expected [i, j] with 0 <= i < j < {n}")
     elif s in ("Q.posdef", "QI.posdef"):
         f = q if s == "Q.posdef" else qi
@@ -178,12 +190,13 @@ def form(s: str, d: dict[str, Any]) -> None:
         shape(d, "M", 2, 2, qi)
         shape(d, "L", 4, 4)
     elif s == "Fin.monoid":
-        tbl, e = need(d, "T"), need(d, "e")
-        n = len(tbl) if isinstance(tbl, list) else -1
-        if n < 1 or not all(isinstance(r, list) and len(r) == n and all(
-                isinstance(x, int) and not isinstance(x, bool) and 0 <= x < n for x in r) for r in tbl):
+        tbl, e = as_list(need(d, "T")), need(d, "e")
+        n = len(tbl) if tbl is not None else -1
+        rws = [as_list(r) for r in tbl] if tbl is not None else []
+        if n < 1 or not all(r is not None and len(r) == n and all(is_int(x) and 0 <= int(x) < n for x in r)
+                            for r in rws):
             raise Malformed("T must be an n x n table of integers in [0, n)")
-        if not isinstance(e, int) or isinstance(e, bool) or not 0 <= e < n:
+        if not is_int(e) or not 0 <= int(e) < n:
             raise Malformed(f"e must be an integer in [0, {n})")
 
 
@@ -202,34 +215,36 @@ def witness(s: str, d: dict[str, Any], tag: str) -> None:
         Am, Bm = mat(d["A"], q), mat(d["B"], q)
         ok(f"{tag}: witness: B A = 1", Bm * Am == sp.eye(Am.cols))
     elif s == "Q.det":
-        A0, Lm, Um = mat(d["A"], q), mat(d["L"], q), mat(d["U"], q)
-        n = A0.rows
+        a0, Lm, Um = mat(d["A"], q), mat(d["L"], q), mat(d["U"], q)
+        n = a0.rows
         pi = list(range(n))
-        sw = d.get("swaps", [])
+        sw: list[list[int]] = d.get("swaps", [])
         for i, j in sw:
             pi[i], pi[j] = pi[j], pi[i]
-        PA = sp.Matrix([[A0[pi[r], c] for c in range(n)] for r in range(n)]) if n else A0
+        PA = sp.Matrix([[a0[pi[r], c] for c in range(n)] for r in range(n)]) if n else a0
         ok(f"{tag}: witness: L unit lower", unit_lower(Lm))
         ok(f"{tag}: witness: U upper", upper(Um))
         ok(f"{tag}: witness: L U = P A", Lm * Um == PA)
-        ok(f"{tag}: witness: d = (-1)^swaps prod U_ii", (-1) ** len(sw) * sp.prod([Um[i, i] for i in range(n)])
-           == q(d["d"]))
+        prod_u: sp.Expr = sp.Integer(1)
+        for i in range(n):
+            prod_u = prod_u * Um[i, i]
+        ok(f"{tag}: witness: d = (-1)^swaps prod U_ii", (-1) ** len(sw) * prod_u == q(d["d"]))
     elif s in ("Q.posdef", "QI.posdef"):
         f = q if s == "Q.posdef" else qi
-        A0, Lm = mat(d["A"], f), mat(d["L"], f)
+        a0, Lm = mat(d["A"], f), mat(d["L"], f)
         dv = [f(v) for v in d["dv"]]
         ok(f"{tag}: witness: L unit lower", unit_lower(Lm))
         ok(f"{tag}: witness: pivots > 0", all(sp.im(v) == 0 and sp.re(v) > 0 for v in dv))
-        ok(f"{tag}: witness: A = L D L^H", sp.expand(Lm * sp.diag(*dv) * Lm.H - A0) == sp.zeros(A0.rows, A0.cols))
+        ok(f"{tag}: witness: A = L D L^H", sp.expand(Lm * sp.diag(*dv) * Lm.H - a0) == sp.zeros(a0.rows, a0.cols))
     elif s == "Q.nullity":
-        A0 = mat(d["A"], q)
-        m, n = A0.rows, A0.cols
+        a0 = mat(d["A"], q)
+        m, n = a0.rows, a0.cols
         k, r = d["k"], d["r"]
         N, P = mat(d["N"], q, k), mat(d["P"], q, n)
         Qm, R = mat(d["Q"], q, r), mat(d["R"], q, m)
-        ok(f"{tag}: witness: A N = 0", A0 * N == sp.zeros(m, k))
+        ok(f"{tag}: witness: A N = 0", a0 * N == sp.zeros(m, k))
         ok(f"{tag}: witness: P N = 1", P * N == sp.eye(k))
-        ok(f"{tag}: witness: R A Q = 1", R * A0 * Qm == sp.eye(r))
+        ok(f"{tag}: witness: R A Q = 1", R * a0 * Qm == sp.eye(r))
         ok(f"{tag}: witness: k + r = n", k + r == n)
 
 
@@ -237,17 +252,19 @@ def check(path: str) -> None:
     tag = Path(path).stem
     try:
         c = json.loads(Path(path).read_text())
-    except (OSError, ValueError) as e:
-        ok(f"{tag}: malformed: unreadable certificate ({type(e).__name__})", False)
+    except (OSError, ValueError) as err:
+        ok(f"{tag}: malformed: unreadable certificate ({type(err).__name__})", False)
         return
-    if not isinstance(c, dict) or not isinstance(c.get("spec_id"), str) or not isinstance(c.get("data"), dict):
+    obj = cast(dict[str, Any], c) if isinstance(c, dict) else {}
+    if not isinstance(obj.get("spec_id"), str) or not isinstance(obj.get("data"), dict):
         ok(f"{tag}: malformed: not a certificate object with spec_id and data", False)
         return
-    s, d = c["spec_id"], c["data"]
+    s: str = obj["spec_id"]
+    d: dict[str, Any] = obj["data"]
     try:
         form(s, d)
-    except Malformed as e:
-        ok(f"{tag}: malformed: {e}", False)
+    except Malformed as err:
+        ok(f"{tag}: malformed: {err}", False)
         return
     if s == "Q.unique_solve":
         Am, x, b = mat(d["A"], q), sp.Matrix([q(v) for v in d["x"]]), sp.Matrix([q(v) for v in d["b"]])

@@ -174,10 +174,13 @@ def lean_layer(only: set[str]) -> None:
 RECHECK_SABOTAGE: list[tuple[str, str, list[tuple[str, str]], str]] = [
     ("inverse: A B = 1 not tested", "check_certs.py",
      [("Am * B == sp.eye(Am.rows))", "True)"), ("B == Am.inv())", "True)")], "f0_inv_entry_off"),
-    ("det: d not compared", "check_certs.py", [('.det(method="bareiss") == q(d["d"]))', ' is not None)')],
-     "f0_det_d_off"),
+    # the claim and the witness both compare d (the witness through prod U_ii), so both are weakened
+    ("det: d not compared", "check_certs.py", [('.det(method="bareiss") == q(d["d"]))', ' is not None)'),
+                                               ('* prod_u == q(d["d"]))', '* prod_u is not None)')], "f0_det_d_off"),
+    # k and r are compared by the claim and by the witness k + r = n; a fault whose N, P, Q, R are all sound
     ("nullity: k and r not compared", "check_certs.py",
-     [('len(Am.nullspace()) == d["k"])', "True)"), ('Am.rank() == d["r"])', "True)")], "f0_null_col_not_in_kernel"),
+     [('len(Am.nullspace()) == d["k"])', "True)"), ('Am.rank() == d["r"])', "True)"), ("k + r == n)", "True)")],
+     "f0_null_dims_short"),
     ("unitary: A A^H not tested", "check_certs.py",
      [("sp.simplify(Am * Am.H - sp.eye(Am.rows)) == sp.zeros(Am.rows))", "True)")], "f0_unit_row_doubled"),
     ("spin: Lambda from M with M^H on the left", "check_certs.py",
@@ -196,7 +199,7 @@ RECHECK_SABOTAGE: list[tuple[str, str, list[tuple[str, str]], str]] = [
      [("    n = Lm.rows\n    return all(", "    n = Lm.rows\n    return True or all(")], "f0_pd_l_diag_two"),
     ("witness: L U = P A not tested", "check_certs.py", [("Lm * Um == PA)", "True)")], "f0_det_lu_true_claim"),
     ("witness: A = L D L^H not tested", "check_certs.py",
-     [("sp.expand(Lm * sp.diag(*dv) * Lm.H - A0) == sp.zeros(A0.rows, A0.cols))", "True)")], "f0_pd_ldl_mismatch"),
+     [("sp.expand(Lm * sp.diag(*dv) * Lm.H - a0) == sp.zeros(a0.rows, a0.cols))", "True)")], "f0_pd_ldl_mismatch"),
     ("witness: B A = 1 not tested", "check_certs.py", [("Bm * Am == sp.eye(Am.cols))", "True)")],
      "f0_us_b_not_left_inverse"),
     ("witness: P N = 1 not tested", "check_certs.py", [("P * N == sp.eye(k))", "True)")], "f0_null_pn_scaled"),

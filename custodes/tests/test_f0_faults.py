@@ -82,7 +82,7 @@ def planted_faults() -> set[tuple[str, str]]:
         if d.is_dir() and not (d / "faults.toml").is_file():
             out |= {(str(d.relative_to(REPO)), x.stem) for x in d.iterdir() if x.is_file()}
     for p in sorted((REPO / "tools").glob("rust_*sabotage*.py")):   # CASES and RECHECK_CASES (v0.1.9 step 0)
-        out |= {(str(p.relative_to(REPO)), label) for label in fa.rust_sabotage_labels(p)}
+        out |= {(str(p.relative_to(REPO)), label) for label in fa.rust_sabotage_labels(p)}  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     return out
 
 

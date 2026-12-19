@@ -15,7 +15,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]          # custodes/
 for _p in (ROOT.parent, ROOT, ROOT / "tools", ROOT / "python"):
@@ -360,7 +360,7 @@ LOOSE = {"tools/independent/fixtures/arb": "an Arb enclosure fixture of a numeri
 # v0.1.9 step 0 integration: the Rust re-check sabotage cases (RECHECK_CASES of tools/rust_spec_sabotage.py, s0d).
 # Each weakens one condition of a spec's Rust re-check; the tag names the condition the weakened re-check stops
 # deciding (the spec of the planted fault the case lets through, rust/custodes-check/tests/recheck_corpus.rs).
-HAND += [
+RECHECK_HAND: list[Tag] = [
     (RS, "unique_solve: A x = b unchecked", "Q.unique_solve", ["solves"]),
     (RS, "inverse: A B = 1 unchecked", "Q.inverse", ["product_identity"]),
     (RS, "det: L U = P A unchecked", "Q.det", ["lu_product"]),
@@ -435,10 +435,13 @@ def evaluator_tags(envelope: list[str], log: list[str]) -> list[Tag]:
                 continue
             p = (ROOT / src).parent / str(f["file"])
             try:
-                cert = _load_json(p)
+                raw = _load_json(p)
             except (OSError, ValueError):
                 continue
-            if not isinstance(cert, dict) or cert.get("spec_id") not in EVAL_SPECS:
+            if not isinstance(raw, dict):
+                continue
+            cert = cast(dict[str, Any], raw)
+            if cert.get("spec_id") not in EVAL_SPECS:
                 continue
             if "schema" in f.get("refused_by", []):
                 continue
@@ -489,7 +492,7 @@ def build(log: list[str]) -> str:
                 lines.append("implied_by = [" + ", ".join(q(x) for x in imp) + "]")
             lines.append("")
     envelope: list[str] = []
-    tags: list[tuple[str, str, str, list[str], str | None]] = [(s, f, sp, b, None) for s, f, sp, b in HAND]
+    tags: list[tuple[str, str, str, list[str], str | None]] = [(s, f, sp, b, None) for s, f, sp, b in HAND + RECHECK_HAND]
     tags += [(s, f, sp, b, "evaluated by tools/condition_eval.py") for s, f, sp, b in evaluator_tags(envelope, log)]
     seen: set[tuple[str, str]] = set()
     for s, f, sp, b, note in tags:
