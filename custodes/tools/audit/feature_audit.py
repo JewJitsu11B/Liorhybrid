@@ -25,6 +25,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -262,9 +263,15 @@ class CollectionFailed(RuntimeError):
 
 def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
     """Per test file, the number of tests `pytest --collect-only -q` collects; and the collection errors."""
-    env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
-    r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests"],
-                       cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
+    # Collection must depend on the source tree alone. Some tests parametrize over machine-local state (the G3
+    # wrapper regression test lists the units of ~/.cache/custodes/alexandria/ledger), so collection runs with an
+    # empty temporary HOME and without the CUSTODES_REGRESS_* overrides; otherwise the committed count differs
+    # between a maintainer's machine and CI.
+    with tempfile.TemporaryDirectory(prefix="feature_audit_home_") as home:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CUSTODES_REGRESS_")}
+        env.update(PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1", HOME=home)
+        r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+                            "tests"], cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
     counts: Counter[str] = Counter()
     errors: list[str] = []
     for ln in r.stdout.splitlines():
