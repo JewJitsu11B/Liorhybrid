@@ -1,6 +1,6 @@
-% FM rev. 19 copy of ~/v018-briefs/v02/orgchart/orgchart_body.tex, rev. 2 (18 December 2026). Changed in this copy:
-% 'certificate ledger' named the declaration ledger, the name used in this manual. Status dots otherwise unchanged.
-% Constitutional organization of the verification system (Custodiet Scientiam), as of 18 December 2026, rev. 2.
+% FM rev. 19 copy of ~/v018-briefs/v02/orgchart/orgchart_body.tex, rev. 3 (18 December 2026). Changed in this copy:
+% 'store' named the declaration ledger, the name used in this manual. Status dots otherwise unchanged.
+% Constitutional organization of the verification system (Custodiet Scientiam), as of 18 December 2026, rev. 3.
 % A diagram of authority: who answers to what, and what no branch can do.
 % Body only: \input by orgchart.tex (standalone) and by FM rev. 19 (inside a figure, scaled to \linewidth).
 % Needs: tikz with libraries positioning, arrows.meta, calc, fit; xcolor.
@@ -35,59 +35,69 @@
 \node[head, below=6mm of owner] (h2) {Judiciary\\[-0.3ex]{\sffamily\mdseries courts of proof}};
 \node[head, left=of h2] (h1) {Legislature\\[-0.3ex]{\sffamily\mdseries standards}};
 \node[head, right=of h2] (h3) {Executive\\[-0.3ex]{\sffamily\mdseries operations}};
-\node[body, below=1.5mm of h1] (b1) {%
+\node[body, minimum height=31mm, below=1.5mm of h1] (b1) {%
 \ocB\ Release policy, compiled from proved Lean\\[0.4ex]
 \ocB\ Battery steps and gate registry\\[0.4ex]
 \ocB\ G4 challenge lock (owner key); errata procedure\\[0.4ex]
+\ocL\ Assurance standards by run kind (P7)\\[0.4ex]
 \ocL\ Regulator and auditor (v0.2.1)};
-\node[body, below=1.5mm of h2] (b2) {%
+\node[body, minimum height=31mm, below=1.5mm of h2] (b2) {%
 \ocB\ Lean kernel; G1 to G8\\[0.4ex]
-\ocB\ G3 independent kernels (nanoda, leanchecker)\\[0.4ex]
-\ocB\ Certificate adjudication (G5, F1 to F4 checkers)\\[0.4ex]
-\ocB\ Rust re-check (advisory only)};
-\node[body, below=1.5mm of h3] (b3) {%
+\ocB\ G3: two independent kernels\\[0.4ex]
+\ocB\ Certificate adjudication (G5, F1 to F4)\\[0.4ex]
+\ocB\ Rust re-check (advisory only)\\[0.4ex]
+\ocP\ Past certificates admitted only by mechanical checks};
+\node[body, minimum height=31mm, below=1.5mm of h3] (b3) {%
 \ocB\ Runner, battery, preflight\\[0.4ex]
 \ocB\ Sandbox (no network, read-only tree)\\[0.4ex]
 \ocB\ Producers: untrusted by rule\\[0.4ex]
+\ocP\ Git maintenance: checks, safe fixes, hooks\\[0.4ex]
 \ocL\ GPU producers (candidates only)};
 
 \node[head, below=4mm of b1] (h4) {Inspector General\\[-0.3ex]{\sffamily\mdseries oversight of the overseers}};
 \node[head, below=4mm of b2] (h5) {Statistical Bureau\\[-0.3ex]{\sffamily\mdseries collective reliability}};
 \node[head, below=4mm of b3] (h6) {Budget Office\\[-0.3ex]{\sffamily\mdseries compute and investigation}};
-\node[body, below=1.5mm of h4] (b4) {%
+\node[body, minimum height=31mm, below=1.5mm of h4] (b4) {%
 \ocB\ G0: the gates tested on 291 planted faults\\[0.4ex]
 \ocB\ Attack catalog (31 of 31 refused); mutation testing\\[0.4ex]
 \ocB\ Self-tests, basic and advanced\\[0.4ex]
-\ocB\ Incident log \quad \ocP\ resolution lifecycle};
-\node[body, below=1.5mm of h5] (b5) {%
+\ocB\ Incident log and resolution lifecycle\\[0.4ex]
+\ocL\ Beacon-seeded random sabotage and audits};
+\node[body, minimum height=31mm, below=1.5mm of h5] (b5) {%
 \ocB\ Fr\'echet bounds on joint miss risk (N3)\\[0.4ex]
 \ocB\ Joint catch matrix (N4)\\[0.4ex]
 \ocB\ Certified risk interval, LP (N5)\\[0.4ex]
-\ocP\ Cross-testing every check on every fault (N6)};
-\node[body, below=1.5mm of h6] (b6) {%
-\ocB\ Memory-budget scheduler\\[0.4ex]
-\ocB\ Timing ledger: measured costs\\[0.4ex]
-\ocL\ Value-of-information scheduling, minimax (N7)\\[0.4ex]
-\ocP\ Compile and check once (certificate reuse)};
+\ocP\ Cross-testing every check on every fault (N6)\\[0.4ex]
+\ocL\ Finite-population bounds; six sigma for releases};
+\node[body, minimum height=31mm, below=1.5mm of h6] (b6) {%
+\ocB\ Memory-budget scheduler; timing ledger\\[0.4ex]
+\ocP\ Check once per content key (shared store)\\[0.4ex]
+\ocL\ Duplicate-run guard; iteration-time gate\\[0.4ex]
+\ocL\ Batched audits above assurance minimums\\[0.4ex]
+\ocL\ Value-of-information scheduling, minimax (N7)};
 
 \node[head, below=4mm of b4] (h7) {National Archives\\[-0.3ex]{\sffamily\mdseries records and notary}};
 \node[head, below=4mm of b5] (h8) {Library of Alexandria\\[-0.3ex]{\sffamily\mdseries mathematical knowledge}};
 \node[head, below=4mm of b6] (h9) {Publications Office\\[-0.3ex]{\sffamily\mdseries reports}};
-\node[body, below=1.5mm of h7] (b7) {%
+\node[body, minimum height=31mm, below=1.5mm of h7] (b7) {%
 \ocB\ Signatures, run receipts, signed heads\\[0.4ex]
-\ocP\ Hash-locked declaration ledger\\[0.4ex]
-\ocP\ Revocation and rollback protection\\[0.4ex]
+\ocP\ One content-keyed declaration ledger\\[0.4ex]
+\ocP\ Integrity check of every entry, every run\\[0.4ex]
+\ocP\ Revocation through dependents; rollback\\[0.4ex]
+\ocL\ Beacon records: replayable randomness\\[0.4ex]
 \ocB\ Override log; pass and timing records};
-\node[body, below=1.5mm of h8] (b8) {%
+\node[body, minimum height=31mm, below=1.5mm of h8] (b8) {%
 \ocB\ Declaration index, Mathlib and Physlib\\[0.4ex]
 \ocB\ Certificates on demand\\[0.4ex]
+\ocP\ 124,523 seeded from signed certificates\\[0.4ex]
 \ocL\ Phase-line addressing (\texttt{cert.cat.kan.left})\\[0.4ex]
-\ocL\ Retrieval by address and topic};
-\node[body, below=1.5mm of h9] (b9) {%
+\ocL\ Address index; one Merkle root per package};
+\node[body, minimum height=31mm, below=1.5mm of h9] (b9) {%
 \ocB\ Field manual and drafts folder; errata\\[0.4ex]
 \ocB\ Release-docs check\\[0.4ex]
-\ocP\ Evidence registry and document lint\\[0.4ex]
-\ocB\ Paper review \quad \ocL\ retrospective benchmark};
+\ocB\ Evidence registry and document lint\\[0.4ex]
+\ocB\ Paper review \quad \ocL\ retrospective benchmark\\[0.4ex]
+\ocL\ Assurance bound in release reports};
 
 \coordinate (bus) at ($(owner.south)+(0,-3mm)$);
 \draw[draw=black!60, line width=0.5pt] (owner.south) -- (bus);
@@ -110,8 +120,10 @@
   The Judiciary cannot certify that a proved statement is true of the world. & Proofs certify statements only; scope notes say what each one covers.\\
   The Inspector General cannot infer collective reliability from separate passes. & The joint catch matrix; cross-testing (N6).\\
   The Statistical Bureau and Budget Office cannot create information by optimizing. & Certified intervals widen when evidence is thin (N5); N7 counts only guaranteed gain.\\
-  The Publications Office cannot report progress without evidence. & The evidence registry (in progress); every number cited to its source.\\
-  The Owner cannot turn a waiver into a pass or a reused result into a release. & Overrides listed as WAIVED; a release refuses REUSED (Lean theorem); signed heads and rollback checks.\\
+  The Publications Office cannot report progress without evidence. & The evidence registry and document lint; every number cited to its source.\\
+  The Budget Office cannot lower assurance to save cost. & Six sigma for releases; only an owner-authorized policy change lowers it (P7).\\
+  No sample stands in for the universal checks. & Every entry's hashes, signatures and dependencies checked every run; missing dependencies fail closed.\\
+  The Owner cannot turn a waiver into a pass or a reused result into a release. & Overrides listed as WAIVED; a release refuses REUSED (Lean theorem); signed heads and rollback checks. Audited declaration certificates are evidence, never a reused verdict.\\
   \end{tabular}};
 
 \node[anchor=north west, font=\sffamily\scriptsize, align=left] at ($(limits.south west)+(0,-1.5mm)$)
