@@ -1,0 +1,37 @@
+% docstatus.sty: status and build counts printed from generated files, never typed by hand.
+% Copied into the build folder with status.tex by `python tools/docs_status.py tex --out DIR`; tools/tex2md.py does
+% both, and writes docbuild.tex from the final log, for every source that loads this package.
+% See docs/plans/DOC_HOUSEKEEPING.md.
+%
+%   \Status{ID}        the status of registry item ID (docs/manual/status.toml): done, in progress, planned,
+%                      prepared, blocked, or a red "unknown"
+%   \StatusDate{ID}    the date (MST) the status last changed
+%   \StatusLabel{ID}   the item's label
+%   \DocBuildStatus    pages, errors, undefined references and overfull boxes, counted by the build from its own
+%                      final log (docbuild.tex)
+%   \OwnerQuote{TEXT}  an owner quote, printed as given; tools/docs_lint.py never edits its text and checks it
+%                      against the registered quotes (docs/manual/terms.toml)
+%
+% An undefined ID prints a red ??ID and the warning "docstatus Warning: Status id `ID' undefined", which the
+% build counts as an undefined reference.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{docstatus}[2026/12/18 custodes.docstatus/1]
+\RequirePackage{xcolor}
+\newcommand{\DocStatusItem}[4]{%
+  \expandafter\def\csname docst@s@#1\endcsname{#2}%
+  \expandafter\def\csname docst@d@#1\endcsname{#3}%
+  \expandafter\def\csname docst@l@#1\endcsname{#4}}
+\newcommand{\docst@get}[2]{%
+  \expandafter\ifx\csname docst@#1@#2\endcsname\relax
+    \PackageWarning{docstatus}{Status id `#2' undefined}\textbf{\textcolor{red}{??#2}}%
+  \else\csname docst@#1@#2\endcsname\fi}
+\newcommand{\Status}[1]{\docst@get{s}{#1}}
+\newcommand{\StatusDate}[1]{\docst@get{d}{#1}}
+\newcommand{\StatusLabel}[1]{\docst@get{l}{#1}}
+\newcommand{\OwnerQuote}[1]{#1}
+\InputIfFileExists{status.tex}{}{\PackageWarning{docstatus}{status.tex not found; run tools/docs_status.py tex}}
+\def\DocBuildPages{?}\def\DocBuildErrors{?}\def\DocBuildUndefined{?}\def\DocBuildOverfull{?}\def\DocBuildTime{?}
+\InputIfFileExists{docbuild.tex}{}{}
+\newcommand{\DocBuildStatus}{\DocBuildPages~pages, \DocBuildErrors~errors, \DocBuildUndefined~undefined
+  references and \DocBuildOverfull~overfull boxes, counted by the build from its final log (\DocBuildTime)}
+\endinput

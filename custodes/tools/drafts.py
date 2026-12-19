@@ -23,7 +23,11 @@ check         (pre-commit and CI) fails when
               - a stamped source's built PDF sits outside docs/drafts/ and is not registered;
               - a registered draft's sha256 does not match the manifest;
               - a source listed as released in docs/manual/errata/released.toml carries the DRAFT stamp;
-              - the manifest names a file that does not exist.
+              - the manifest names a file that does not exist;
+              - a stamped draft that loads the docstatus package (document housekeeping,
+                docs/plans/DOC_HOUSEKEEPING.md) has an `unknown`, unevidenced or evidence-contradicted status in
+                docs/manual/status.toml, or a lint error in its source folder (MST, em dash, emoji, second
+                person, quote altered; style variants are warnings and never fail).
 
 The stamp is read from the LaTeX source, not from the PDF (pdftotext cannot read draftwatermark text). A source
 is stamped when, outside comments, it loads draftwatermark and sets a watermark text containing DRAFT
@@ -359,6 +363,49 @@ def check(root: Path) -> list[str]:
         for src in stamped:
             if src.startswith(folder + "/"):
                 fails.append(f"{src}: source of a released edition ({RELEASED.as_posix()}) carries the DRAFT stamp")
+
+    fails.extend(housekeeping_fails(root, [s for s in stamped if adopts_housekeeping(root / s)]))
+    return fails
+
+
+# ---------------------------------------------------------------------------------------------------- housekeeping
+
+DOCSTATUS_PKG = re.compile(r"\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\bdocstatus\b[^}]*\}")
+TOOLS = Path(__file__).resolve().parent
+
+
+def adopts_housekeeping(tex: Path) -> bool:
+    """A stamped draft has adopted document housekeeping when its source loads the docstatus package."""
+    try:
+        return DOCSTATUS_PKG.search(strip_comments(tex.read_text(encoding="utf-8", errors="replace"))) is not None
+    except OSError:
+        return False
+
+
+def housekeeping_fails(root: Path, adopted: list[str]) -> list[str]:
+    """For every adopted draft (docs/plans/DOC_HOUSEKEEPING.md): the status registry must hold no `unknown`,
+    unevidenced or evidence-contradicted status (tools/docs_status.py check), and its source folder must have no
+    lint error (tools/docs_lint.py --errors-only: MST, em dash, emoji, second person, quote altered). Style
+    variants are warnings and never fail here."""
+    fails: list[str] = []
+    if not adopted:
+        return fails
+    r = subprocess.run([sys.executable, str(TOOLS / "docs_status.py"), "--root", str(root), "check"],
+                       capture_output=True, text=True, errors="replace", check=False)
+    if r.returncode != 0:
+        bad = [ln[5:] for ln in r.stdout.splitlines() if ln.startswith("FAIL ")] or [r.stdout.strip()[-300:]]
+        for b in bad:
+            fails.append(f"status registry: {b}")
+    for folder in sorted({Path(s).parent.as_posix() for s in adopted}):
+        argv = [sys.executable, str(TOOLS / "docs_lint.py"), str(root / folder), "--errors-only"]
+        terms = root / "docs" / "manual" / "terms.toml"
+        if terms.is_file():
+            argv += ["--terms", str(terms)]
+        r = subprocess.run(argv, capture_output=True, text=True, errors="replace", check=False)
+        if r.returncode != 0:
+            bad = [ln for ln in r.stdout.splitlines() if ": ERROR " in ln] or [r.stdout.strip()[-300:]]
+            for b in bad:
+                fails.append(f"lint: {b.replace(str(root) + '/', '')}")
     return fails
 
 
