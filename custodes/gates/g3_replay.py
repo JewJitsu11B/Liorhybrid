@@ -105,10 +105,17 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
       receipt). Without a signing key nothing is appended (NOTE).
    d. Path B runs only on modules whose path B key (the module's .olean, the .olean files of its imports within the
       library, everything else on LEAN_PATH as one hash, pins, gate code) is not in the ledger.
-   A release run takes the same path: a declaration alive in the ledger counts as checked, since its certificate
-   is a signed record of a full check; the release refuses any imported declaration that is not alive after the
-   run's append. Off for --fresh-closure, a tampered export (test hook), CUSTODES_DECLLEDGER=off, and G0 fixture
-   targets unless they set the test hook [replay] ledger = true.
+   e. A release run never counts a ledger entry as checked (owner, 18 December 2026, option (c): a release reuses
+      only evidence covered by the owner's release key; the ledger is signed with the battery key, which is
+      delegated operational authority). An entry counts only if `release_covered` says the release key covers it,
+      and no release-key checkpoint exists yet, so it returns False for every entry: no theorem becomes an axiom,
+      no unit is reused whole, no cached export is used and no path B module is skipped. Every declaration of the
+      cone goes to both kernels, as in a cold run with an empty ledger. The run notes "release: ledger not used as
+      evidence: no release-key checkpoint (option c)" and reports how many entries it used (0). It still appends
+      its own fresh certificates (append drops cert entries whose key is already alive, so nothing is duplicated
+      and nothing is revived), and refuses any imported declaration that is not alive after that append.
+   Off for --fresh-closure, a tampered export (test hook), CUSTODES_DECLLEDGER=off, and G0 fixture targets unless
+   they set the test hook [replay] ledger = true.
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
 never a pass. A [replay] section that selects nothing is a REJECT."""
 from __future__ import annotations
@@ -975,6 +982,8 @@ class LedgerRun:
     units_reused: int = 0
     pathb_reused: int = 0
     pathb_run: int = 0
+    release: bool = False           # a release run: ledger entries count only under release_covered (item 8e)
+    withheld: int = 0               # release: node keys the plan found reusable, re-checked for want of coverage
 
     def add(self, entries: list[Table]) -> None:
         with self.lock:
@@ -990,6 +999,43 @@ def policy_of(host: Path) -> str:
     pins = _pins(tc)
     return declledger.policy_fingerprint(sorted(ALLOWED_AXIOMS), NANODA_POLICY, tc,
                                          {p: pins.get(p, "") for p in PINNED})
+
+
+RELEASE_NOTE = "release: ledger not used as evidence: no release-key checkpoint (option c)"
+
+
+def release_covered(lg: declledger.Ledger, key: str) -> bool:
+    """Whether a release run may count the ledger entry under `key` (a node, unit or path B key) as checked.
+
+    Option (c) as decided 18 December 2026 (the v0.1.10 preflight plan, decision "release coverage by counter-signed
+    checkpoint"): the ledger is signed with the battery key, which is delegated operational
+    authority; a battery's evidence counts in a release only after the owner ratifies it by counter-signing a
+    checkpoint with the release key. Built in v0.1.10 as preflight check P8, with six safeguards, each a P8 check
+    with a planted failing case in G0 and a sabotage:
+      1. explicit coverage: the signature covers exactly the ledger state at the signed head; entries appended after
+         it are not covered;
+      2. policy binding: the checkpoint binds the toolchain, Mathlib and Physlib pins, checker identities and policy
+         fingerprint; a release under different values treats it as void;
+      3. evidence eligibility: only entries in the checkpoint's eligible set (a Merkle root over eligible entry keys:
+         produced or re-verified by the ratified battery's receipt, or passed its sampled audit) are covered;
+      4. revocation precedence: a revocation recorded after the checkpoint invalidates the entry and its dependents;
+      5. rollback resistance: only the newest checkpoint the pin file outside the checkout records is used;
+      6. fail closed: an entry without eligible release-key coverage is sent to the kernel, never counted.
+    No release-key checkpoint exists yet, so this returns False for every entry: safeguard 6 alone applies. No key is
+    read here."""
+    del lg, key
+    return False
+
+
+def release_hits(lg: declledger.Ledger, node_deps: dict[str, set[str]], hits: set[str]) -> set[str]:
+    """The subset of the plan's reusable node keys a release run may count: covered by `release_covered`, with every
+    dependency kept too (walked in dependency order, so a covered node over an uncovered dependency is re-checked).
+    Today the empty set."""
+    kept: set[str] = set()
+    for k, deps in node_deps.items():
+        if k in hits and release_covered(lg, k) and all(d in kept for d in deps if d != k):
+            kept.add(k)
+    return kept
 
 
 def ledger_applies_to(target: Path, cfg: Table, fresh: bool, tamper: object) -> str:
@@ -1351,10 +1397,16 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         except (GateError, declcert.DeclCertError, KeyError) as e:
             raise GateError(f"{label}: declaration keys for the ledger: {e}") from e
         facts, lkeys = lfacts, keys_now
-        pl = declledger.plan(lrun.lg, node_deps_of(lfacts, keys_now))
+        nd = node_deps_of(lfacts, keys_now)
+        pl = declledger.plan(lrun.lg, nd)
         for f in pl.findings:
             rep.fail(f"{label}: ledger: {f}")
         hits = pl.hits
+        if lrun.release:
+            # item 8e: a release counts only release-key coverage (none exists yet), so every node goes to the kernels
+            hits = release_hits(lrun.lg, nd, pl.hits)
+            with lrun.lock:
+                lrun.withheld += len(pl.hits) - len(hits)
         axioms_to = {n for n, fc in lfacts.items() if fc.kind == "thm" and keys_now[n] in hits}
         if axioms_to:
             rw = workdir / "kernel-export-ledger.ndjson"
@@ -1570,6 +1622,9 @@ def finish_ledger(rep: Report, lrun: LedgerRun, release: bool, cones: list[UnitC
              f"by key; {appended}; {time.monotonic() - t0:.1f} s")
     if not release:
         return
+    rep.note(f"release: ledger entries used as evidence: {lrun.reused} declarations, {lrun.units_reused} unit(s), "
+             f"{lrun.pathb_reused} path B module(s); {lrun.withheld} node key(s) the ledger holds reusable were "
+             "checked in full by both kernels instead (no release-key checkpoint, option c)")
     try:
         lg = declledger.open_ledger(lrun.store, lrun.keys_root, declledger.checkpoints(lrun.store, CUSTODES))
     except declledger.LedgerError as e:
@@ -1831,12 +1886,15 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
     cones: dict[int, UnitCone] = {}
     lrun: LedgerRun | None = None
     why_no_ledger = ledger_applies_to(Path(a.target), cfg, fresh, tamper)
+    if release:
+        rep.note(RELEASE_NOTE)                               # item 8e
     if why_no_ledger:
         rep.note(f"ledger: not used ({why_no_ledger}); every declaration is checked in full")
     else:
         lrun = open_ledger_run(rep, signers_root)
         if lrun is None:
             return rep.finish()
+        lrun.release = release
 
     def unit(label: str, uhost: Path, mods: list[str], extra: Path | None, ud: Path, prep_s: float,
              prepare: Callable[[], None] | None = None,
@@ -1850,9 +1908,16 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             ukey = ""
             rec: Table | None = None
             prepared = False
+            keep_rec = False        # release: a unit record is already in the ledger; not stored again
             if lrun is not None:
                 ukey = unit_key(label, uhost, mods, srcs)
                 rec, files_ok = cached_unit(lrun, ukey, label, urep)
+                if rec is not None and lrun.release and not all(
+                        release_covered(lrun.lg, k) for k in (ukey, *(str(n) for n in cast(list[object], rec["node_keys"])))):
+                    # item 8e: neither the unit record nor its cached export and digest count in a release
+                    urep.note(f"{label}: release: ledger unit {ukey[:16]} not used (no release-key coverage); "
+                              "exported, cross-checked and checked in full")
+                    rec, files_ok, keep_rec = None, False, True
                 if rec is not None:
                     nodes = frozenset(str(k) for k in cast(list[object], rec["node_keys"]))
                     dead = [k for k in nodes if not lrun.lg.alive(k)]
@@ -1889,7 +1954,8 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             bkeys: dict[str, str] = {}
             if lrun is not None:
                 bkeys = pathb_keys(uhost, mods, srcs)
-                todo = [m for m in mods if not lrun.lg.pathb_alive(bkeys[m])]
+                todo = [m for m in mods if not lrun.lg.pathb_alive(bkeys[m])
+                        or (lrun.release and not release_covered(lrun.lg, bkeys[m]))]     # item 8e
                 with lrun.lock:
                     lrun.pathb_reused += len(mods) - len(todo)
                     lrun.pathb_run += len(todo)
@@ -1902,8 +1968,9 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             c = cones[slot]
             if lrun is not None and not urep.findings and c.node_keys and (c.entries or rec is None):
                 entries: list[Table] = list(c.entries)
-                entries += [{"op": "pathb", "key": bkeys[m], "module": m} for m in todo]
-                if rec is None:
+                entries += [{"op": "pathb", "key": bkeys[m], "module": m} for m in todo
+                            if not lrun.lg.pathb_alive(bkeys[m])]       # a release re-check is not re-recorded
+                if rec is None and not keep_rec:
                     try:
                         entries.append(store_unit(lrun, ukey, label, c, ud))
                     except OSError as e:
