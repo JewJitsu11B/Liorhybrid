@@ -52,8 +52,10 @@ class World:
         p = self.alex / "decls" / "b1.jsonl"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("certificate file\n", encoding="utf-8")
-        entries: list[dict[str, object]] = [{"op": "batch", "file": "decls/b1.jsonl", "cert": dl.sha256_file(p)}]
-        entries += [{"op": "cert", "key": k, "b": "last"} for k in keys]
+        batch: dl.Json = {"op": "batch", "file": "decls/b1.jsonl", "cert": dl.sha256_file(p)}
+        entries: list[dl.Json] = [batch]
+        for k in keys:
+            entries.append({"op": "cert", "key": k, "b": "last"})
         dl.append(self.store, self.root, self.root, entries, self.key)
 
     def open(self) -> dl.Ledger:
