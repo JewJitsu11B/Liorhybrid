@@ -1,18 +1,47 @@
-% Rev. 19 (19 Dec 2026): G3 cost on the declaration ledger. Values from the battery logs of 18 Dec 2026, as
-% summarized in the savings audit of 19 Dec 2026: v0.1.8.1 release run (cold): leanchecker 1,993 s, nanoda 452 s,
-% unit wall 2,546 s; battery on the ledger, 20:00 MST: leanchecker 7.7 s, nanoda 2.7 s, unit wall 648 s.
-% One axis (log), two series, values printed at the bar ends. Colors: categorical slots 1 and 2 of the house palette.
-\definecolor{gcA}{HTML}{257DE0}\definecolor{gcB}{HTML}{F47230}
-\begin{tikzpicture}
-\begin{axis}[xbar=2pt, xmode=log, log basis x=10, width=13cm, height=5.2cm, bar width=7pt,
-  xmin=1, xmax=20000, symbolic y coords={leanchecker,nanoda,unit wall}, ytick=data, y dir=reverse,
-  enlarge y limits=0.25, xlabel={seconds (logarithmic)}, axis x line*=bottom, axis y line*=left,
-  xmajorgrids, grid style={draw=black!12}, area legend,
-  legend style={draw=none, font=\small, at={(0.5,1.03)}, anchor=south}, legend columns=2,
-  nodes near coords={\pgfmathprintnumber[fixed,precision=1,1000 sep={,}]{\pgfplotspointmeta}~s},
-  nodes near coords style={font=\scriptsize}, point meta=rawx]
-\addplot[fill=gcA, draw=none] coordinates {(1993,leanchecker) (452,nanoda) (2546,unit wall)};
-\addplot[fill=gcB, draw=none] coordinates {(7.7,leanchecker) (2.7,nanoda) (648,unit wall)};
-\legend{v0.1.8.1 release run (cold),battery on the ledger (18 Dec.\ 20:00 MST)}
-\end{axis}
+% Rev. 19, second draft: where G3's time goes today (measured) against the ledger (built, merged).
+% Sources: ~/battery_v0181_release/run.log (battery 11,570.735 s = 3 h 13 min; g3 3,367.4 s);
+% gates/g3_replay.py docstring (--fresh-closure: about 1,250 s and 5.5 GB per certificate, 17 December 2026);
+% ~/v018-briefs/v0182/ONDEMAND_CERT_BRIEF.md and the FM19B brief (design).
+% Evening update, 18 December 2026: the right side is built (pull request 99, open); its numbers are measurements a, b0, b
+% and the seeding run in custodes-ondemand/custodes/docs/plans/ONDEMAND_INVENTORY.md, sections 4 and 5.
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
+  box/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,minimum height=0.9cm},
+  nw/.style={text width=3.3cm},
+  ww/.style={text width=7.2cm},
+  kern/.style={fill=black!6},
+  cost/.style={fill=red!8,draw=red!55!black},
+  prog/.style={fill=green!14,draw=green!45!black},
+  progk/.style={fill=green!10,draw=green!45!black},
+  note/.style={align=left,font=\scriptsize\itshape,text width=7.2cm},
+  hd/.style={font=\small\bfseries,anchor=south}]
+% ---------------- left: today ----------------
+\node[hd] at (2,0.8) {Before the ledger (v0.1.8.1 run, measured)};
+\node[box,ww] (u) at (2,0) {a unit: the library, a batch of files, or one certificate};
+\node[box,ww,cost] (ex) at (2,-1.5) {export the \textbf{whole dependency closure}, Mathlib included, on every run};
+\node[box,nw,kern] (k1) at (0,-3.0) {\texttt{leanchecker --from-export}: replays all of it};
+\node[box,nw,kern] (k2) at (4,-3.0) {nanoda: replays all of it};
+\node[box,ww,kern] (pb) at (2,-4.5) {path~B: \texttt{leanchecker} on the unit's compiled \texttt{.olean} files};
+\node[box,ww,cost] (ru) at (2,-6.0) {reuse keyed \textbf{per unit}: any input change re-checks everything in the unit, Mathlib included};
+\draw[->] (u) -- (ex);
+\draw[->] (ex.south) -- ++(0,-0.25) -| (k1.north);
+\draw[->] (ex.south) -- ++(0,-0.25) -| (k2.north);
+\draw[->] (u.west) -- ++(-0.3,0) |- (pb.west);
+\node[note] at (2,-7.3) {v0.1.8.1 cold signed run: 3~h~13~min (11,571~s); G3 3,367~s (29\%); longest step the advanced self-test, 7,531~s.\\One fresh replay of a certificate's import closure (manual audit): about 1,250~s and 5.5 GB.};
+% ---------------- right: the ledger design ----------------
+\begin{scope}[xshift=9.2cm]
+\node[hd] at (2,0.8) {Declaration ledger (built; merged, pull request~99)};
+\node[box,ww,prog] (c) at (2,0) {export and digest cached by sha256; a unit whose content key is live is reused whole};
+\node[box,ww,prog] (key) at (2,-1.5) {each declaration: key $=$ name, type and value hash, dependency keys, toolchain, three checker binaries, policy; \textbf{content only}};
+\node[box,ww,prog] (look) at (2,-3.0) {look up the key in \textbf{one store for all targets}: hash chain, signed head, checkpoints; every key re-hashed each run};
+\node[box,nw,progk] (hit) at (0,-4.5) {\textbf{hit}: not re-checked; a certified theorem enters as an axiom of the same type};
+\node[box,nw,progk] (miss) at (4,-4.5) {\textbf{miss}: both kernels, in dependency order; sign; append};
+\node[box,ww,prog] (rev) at (2,-6.0) {a change or revocation invalidates that key and every key above it; only those are checked again};
+\draw[->] (c) -- (key);
+\draw[->] (key) -- (look);
+\draw[->] (look.south) -- ++(0,-0.25) -| (hit.north);
+\draw[->] (look.south) -- ++(0,-0.25) -| (miss.north);
+\draw[->] (miss.south) -- (miss.south |- rev.north);
+\node[note,anchor=north] at (2,-6.65) {Measured (custodes): cold 3,335~s; after a partial G3 code change 646~s; nothing changed 38~s; 124,523 keys seeded from 55 signed bundles in 58~s. Limit: an own-module edit re-exports the library unit (about 440~s); per-module export is P2.\\Remaining trust: replacing the ledger and every checkpoint together; seeded keys rest on the bundles' signatures.};
+\end{scope}
+\draw[black!35,dashed] (6.6,1.2) -- (6.6,-8.6);
 \end{tikzpicture}
