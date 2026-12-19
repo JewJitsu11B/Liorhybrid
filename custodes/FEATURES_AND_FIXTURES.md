@@ -10,12 +10,12 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 4. Runner: 27 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 57 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
+- 7. Tools: 61 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 376 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1624 tests in 67 files.
+- 12. Test suite: 1647 tests in 68 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -382,7 +382,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 57 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
+**Total:** 61 files under tools/ (independent checkers in section 6), 48 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -401,8 +401,12 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/docs_status.py` | Document status registry (schema custodes.docstatus/1): the single source of truth for every status a document prints, so that no status is ever typed by hand. |
 | `tools/drafts.py` | Draft documents: file every DRAFT-stamped PDF under docs/drafts/<group>/ and keep the record honest. |
 | `tools/errata.py` | Errata SOP for released editions of the field manual and the novelty review (docs/ERRATA_SOP.md). |
+| `tools/generated.toml` | Generated files of this repository, for tools/git_maint.py (check, fix, rebase-main, publish) and its hooks. |
+| `tools/git_maint.py` | Basic git maintenance for this repository and its worktrees: find, and where safe fix, stale generated files, stranded branches and drifted copies (standard library only). |
 | `tools/hb_faults.py` | Heartbeat limits of emitted certificates (decision 4; v0.1.8.1 step hb): planted cases and sabotage checks. |
 | `tools/hooks/commit-msg` | commit-msg hook (opt-in; installed only by tools/install_hooks.sh, never automatically). |
+| `tools/hooks/post-merge` | post-merge hook (opt-in; installed only by tools/install_hooks.sh, never automatically). After a merge or a pull, |
+| `tools/hooks/post-rewrite` | post-rewrite hook (opt-in; installed only by tools/install_hooks.sh, never automatically). After a rebase or an |
 | `tools/iis_faults.py` | Run the minimal-infeasibility corpus and its planted faults through every layer, and the sabotage checks. |
 | `tools/incidents.py` | tools/incidents.py: the incident log (A5) from a checkout, without installing the package. |
 | `tools/install_hooks.sh` | Install the opt-in git hooks of this checkout (never run automatically): |
@@ -1242,7 +1246,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1624 tests in 67 files.
+**Total:** 1647 tests in 68 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1269,6 +1273,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_g3_release_mode.py` | 7 |
 | `tests/test_g3_run_record.py` | 4 |
 | `tests/test_g3_signals.py` | 7 |
+| `tests/test_git_maint.py` | 23 |
 | `tests/test_gui.py` | 15 |
 | `tests/test_heartbeats.py` | 4 |
 | `tests/test_iis.py` | 19 |
