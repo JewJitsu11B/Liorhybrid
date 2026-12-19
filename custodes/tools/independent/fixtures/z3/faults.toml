@@ -548,3 +548,131 @@ file = "python/faults/sat/arrow_two_alternatives.json"
 repo_path = true
 expect = "refuse"
 why = "an Arrow instance with no pinned DIMACS file (2 voters, 2 alternatives) is out of scope"
+
+# F0 (v0.1.9 step 0), family f0: each corrupts the claim; L, U, N, P, Q, R are never read by Z3.
+# Q.marg_lower: the sharp lower bound moved by 1/10 either way.
+
+[[fault]]
+id = "z3_inv_entry_off"
+kind = "cert"
+file = "inv_entry_off.json"
+expect = "disagree"
+why = "inverse.json with B[0][0] raised by 1: A B != 1"
+
+[[fault]]
+id = "z3_inv_singular_a"
+kind = "cert"
+file = "inv_singular_a.json"
+expect = "disagree"
+why = "A = [[1, 2], [2, 4]] is singular: no B inverts it"
+
+[[fault]]
+id = "z3_det_off_by_one"
+kind = "cert"
+file = "det_off_by_one.json"
+expect = "disagree"
+why = "det.json with d raised by 1 (L, U untouched)"
+
+[[fault]]
+id = "z3_det_pivot_sign"
+kind = "cert"
+file = "det_pivot_sign.json"
+expect = "disagree"
+why = "det_pivot.json with the sign of d flipped (a swap parity error)"
+
+[[fault]]
+id = "z3_nullity_k_r_shifted"
+kind = "cert"
+file = "nullity_k_r_shifted.json"
+expect = "disagree"
+why = "nullity_hodge.json with k + 1 and r - 1: k + r still n, but dim ker is 1, not 2"
+
+[[fault]]
+id = "z3_nullity_r_high"
+kind = "cert"
+file = "nullity_r_high.json"
+expect = "disagree"
+why = "nullity_hodge.json with r + 1: the range has dimension 2"
+
+[[fault]]
+id = "z3_singular_x_zero"
+kind = "cert"
+file = "singular_x_zero.json"
+expect = "disagree"
+why = "singular.json with x = 0: x != 0 fails (A is singular)"
+
+[[fault]]
+id = "z3_singular_identity"
+kind = "cert"
+file = "singular_identity.json"
+expect = "disagree"
+why = "A = I is nonsingular: A x != 0 and det A = 1"
+
+[[fault]]
+id = "z3_unitary_entry_doubled"
+kind = "cert"
+file = "unitary_entry_doubled.json"
+expect = "disagree"
+why = "unitary.json with A[0][0] doubled: column 0 loses unit length"
+
+[[fault]]
+id = "z3_spin_i_times_m"
+kind = "cert"
+file = "spin_i_times_m.json"
+expect = "disagree"
+why = "spin_boost.json with M replaced by i M: M herm(x) M^H is unchanged, det M becomes -1 (only that conjunct)"
+
+[[fault]]
+id = "z3_spin_lambda_off"
+kind = "cert"
+file = "spin_lambda_off.json"
+expect = "disagree"
+why = "spin_boost.json with L[0][3] raised by 1: L is not M's Lorentz image"
+
+[[fault]]
+id = "z3_monoid_not_assoc"
+kind = "cert"
+file = "monoid_not_assoc.json"
+expect = "disagree"
+why = "T = [[0, 1, 2], [1, 0, 0], [2, 0, 0]]: 0 is an identity, T is not associative"
+
+[[fault]]
+id = "z3_monoid_wrong_identity"
+kind = "cert"
+file = "monoid_wrong_identity.json"
+expect = "disagree"
+why = "monoid_z4.json with e = 1: Z4 is associative, 1 is not its identity"
+
+[[fault]]
+id = "z3_marg_lower_too_high"
+kind = "cert"
+file = "marg_lower_too_high.json"
+expect = "disagree"
+why = "sixty_forty_lower with l = 0 + 1/10: a member lies below it"
+
+[[fault]]
+id = "z3_marg_lower_too_low"
+kind = "cert"
+file = "marg_lower_too_low.json"
+expect = "disagree"
+why = "sixty_forty_lower with l = 0 - 1/10: no member attains it"
+
+# Witness-only planted faults of python/faults/*/faults.toml (v0.1.9 step 0): the corruption touches only a
+# witness and the stated claim is true, so Z3, which never reads the witness, must CONFIRM the claim; the
+# kernel and the Python re-check refuse these. Every other entry there for an F0, coalition or Q.marg_lower
+# spec must be caught by Z3 (disagree or refuse). An entry here that names no planted fault stops the run.
+
+[[witness_only]]
+source = "python/faults/coop/faults.toml"
+fault = "coop_cover_twice"
+why = "majority game (core empty, true claim); only the weights fail to be balanced"
+
+[[witness_only]]
+source = "python/faults/coop/faults.toml"
+fault = "coop_negative_weight"
+why = "majority game (core empty, true claim); only the sign of one weight is wrong"
+
+[[witness_only]]
+source = "python/faults/coop/faults.toml"
+fault = "coop_tie_true_claim"
+why = "majority game (core empty, true claim); only the witness gap is a tie, not strict"

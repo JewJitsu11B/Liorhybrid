@@ -62,13 +62,18 @@ What it decides (the CLAIM, never the witness):
   different targets (sat); no joint from the class alone (unsat). The witnesses are never read.
 * Q.lp_iis (family lp, A, b, rows): the listed rows with x >= 0 are infeasible (unsat) and every one-row
   deletion is feasible (sat). The Farkas vector and the deletion points are never read.
+* F0 (family f0, v0.1.9 step 0): Q.inverse, Q.det, Q.nullity, Q.singular over exact rationals; QI.unitary and
+  QI.spin over Gaussian rationals as pairs of reals; Fin.monoid as a finite table. Q.coop_core_member and
+  Q.coop_core_empty (family coop): linear constraints, emptiness by a Farkas-style certificate that Z3 finds
+  itself. See the block "F0 and coalitions" at the end of this file for what each decides.
 
 Shares no code with python/custodes_cert or rust/: certificates are read as JSON only. The G5
 generated certificates are produced by a subprocess that prints them as JSON.
 
-Anything else (Q.inverse, Q.det, Q.nullity, ...) passed with --cert is REFUSED as out of scope.
-Planted faults (tools/independent/fixtures/z3/faults.toml) corrupt the claim; each must make Z3
-disagree (or be refused). Exit 0 only if every genuine claim is confirmed and every fault is caught;
+Any spec id outside FAMILY_OF passed with --cert is REFUSED as out of scope.
+Planted faults (tools/independent/fixtures/z3/faults.toml, and for the F0 and coalition specs every entry of
+python/faults/*/faults.toml) corrupt the claim; each must make Z3 disagree (or be refused), except the
+witness-only faults the Z3 manifest lists, whose claim Z3 must confirm. Exit 0 only if every genuine claim is confirmed and every fault is caught;
 1 otherwise; 2 on an internal error (Z3 unknown, parse failure, GIL enabled).
 
 Usage:
@@ -1552,7 +1557,7 @@ def fault_items() -> list[Item]:
             items.append(cert_item(c, f"refuse_{c.stem}", "fault", "refuse",
                                    "an out-of-scope family passed in must be refused, not decided"))
             items[-1].extra = {"file": rel(c), "sha256": sha(c)}
-    return items
+    return items + external_fault_items(man)
 
 
 # ---------------------------------------------------------------- running
@@ -1572,11 +1577,13 @@ def run_family(items: list[Item]) -> None:
 
 def judge(it: Item) -> None:
     if it.refused is not None:
-        it.ok = it.expect == "refuse"
+        it.ok = it.expect in ("refuse", "catch")
         it.detail = f"REFUSED {it.refused}"
     elif it.expect == "confirm":
         it.ok = it.holds is True
     elif it.expect == "disagree":
+        it.ok = it.holds is False
+    elif it.expect == "catch":           # an external planted fault: disagree or refuse, either is a catch
         it.ok = it.holds is False
     else:                                # expected a refusal but Z3 decided it
         it.ok = False
@@ -1792,6 +1799,541 @@ CERT_DIRS.append(ROOT / "python" / "corpus" / "sat")
 FAMILY_OF.update({"B.sat_unsat": "sat", "B.arrow_base": "sat"})
 FAMILIES = FAMILIES + ("sat",)  # type: ignore[assignment]  # the tuple above is inferred at length 7
 MARG_DECIDERS.update({"B.sat_unsat": decide_sat, "B.arrow_base": decide_sat})
+
+
+# ---------------------------------------------------------------- F0 and coalitions (v0.1.9 step 0)
+# Family f0. Each procedure decides the CLAIM (the statement the Lean soundness theorem proves) from the data:
+# * Q.inverse (A, B): A B = 1, B A = 1, and B is the only Y with A Y = 1. Z3 gets the negation, Or(A B != 1,
+#   B A != 1, exists Y != B with A Y = 1), in linear real arithmetic. unsat = holds.
+# * Q.det (A, d): det A = d. The determinant is a Z3 term built here by cofactor expansion along the rows, the
+#   minors shared by column subset (2^n of them); Z3 gets det A != d (unsat = holds). L, U and the swaps are
+#   never read. An exact Fraction elimination written here must agree, or the run is an internal error.
+# * Q.nullity (A, k, r): dim ker A = k and dim range A = r, from scratch. "dim ker A >= m" is existential in
+#   linear arithmetic: m coordinates S (Booleans) and, for each t in S, a kernel vector equal to 1 at t and 0 on
+#   the rest of S (such vectors are independent, and every m-dimensional subspace has such a coordinate set).
+#   dim = k iff ">= k" is sat and ">= k + 1" is unsat; the range the same way on the images A z. N, P, Q, R
+#   are never read; an exact rank by elimination must agree.
+# * Q.singular (A, x): x != 0, A x = 0 and det A = 0; the negation is ground, det A the cofactor term. A
+#   from-scratch query (some y != 0 with A y = 0, sat) must agree with det A = 0.
+# * QI.unitary (A): A is in the unitary group. Z3 gets "some z = u + i v has |A z|^2 != |z|^2" (QF_NRA; norm
+#   preservation is equivalent to A^H A = 1 by polarization). unsat = holds; the exact A^H A must agree.
+# * QI.spin (M, L): the five conjuncts of checkSpin_sound, one query each: det M = 1 (Gaussian, ground);
+#   M herm(x) M^H = herm(L x) for every x in QI^4 (x as 8 real variables, linear); L^T eta L = eta as the
+#   Minkowski form kept for every real y (QF_NRA); L00 > 0; det L = 1 (cofactor term). Exact cross-checks on a
+#   basis for the two quantified conjuncts.
+# * Fin.monoid (T, e): a, b, c range over 0..n-1 and T is a nested If table; Z3 gets
+#   Or(T(T(a,b),c) != T(a,T(b,c)), T(e,a) != a, T(a,e) != a). unsat = holds.
+# Family coop (n, v; then x or lambda). v(empty) must be 0 (a TU game), otherwise the input is REFUSED.
+# * Q.coop_core_member: sum x = v(N) and no coalition S has x(S) < v(S); Z3 gets the negation, the coalition
+#   as n Booleans and v(S) selected by them. unsat = holds.
+# * Q.coop_core_empty: the core system (sum x = v(N), x(S) >= v(S) for every S) is unsat over the reals, and Z3
+#   finds its own Farkas-style certificate: balanced weights lam >= 0 (every player's coalitions weigh 1) with
+#   sum lam v > v(N) (Bondareva-Shapley, sat). The two must agree, and the found weights are re-checked
+#   exactly. The stated lambda's values are never read; its form (nonempty [mask, weight] pairs, masks in
+#   [1, 2^n) and distinct, weights rational) is checked, so a malformed certificate is REFUSED.
+# Planted faults: the Z3 manifest's own, plus every python/faults/*/faults.toml entry for one of these specs
+# (whoever adds it); such an entry must be caught (disagree or refuse) unless the Z3 manifest lists it under
+# [[witness_only]], in which case Z3 must confirm its claim (the corruption touches only a witness).
+
+F0_MAX_N = 12
+MONOID_MAX_N = 32
+COOP_MAX_N = 8
+Cx = tuple[Z3Arith, Z3Arith]           # a Gaussian value as (real part, imaginary part)
+QC = tuple[Fraction, Fraction]
+
+
+def _obj(data: object) -> dict[object, object]:
+    obj = as_dict(data)
+    if obj is None:
+        raise Refused("malformed_data")
+    return obj
+
+
+def _sqm(obj: dict[object, object], key: str) -> list[list[Fraction]]:
+    M = qmat(obj.get(key))
+    n = square(M)
+    if n > F0_MAX_N:
+        raise Refused(f"out_of_scope: {key} is {n}x{n}, above the {F0_MAX_N}x{F0_MAX_N} limit of the cofactor term")
+    return M
+
+
+def _vec(obj: dict[object, object], key: str, n: int) -> list[Fraction]:
+    xs = as_list(obj.get(key))
+    if xs is None or len(xs) != n:
+        raise Refused(f"malformed_vector: {key} must have {n} entries")
+    return [q(v) for v in xs]
+
+
+def _solver(ctx: Z3Context, f: Z3Bool, logic: str | None = None) -> Z3Solver:
+    s = z3.SolverFor(logic, ctx=ctx) if logic else z3.Solver(ctx=ctx)
+    s.add(f)
+    return s
+
+
+def _is_sat(ctx: Z3Context, f: Z3Bool, logic: str | None = None) -> bool:
+    return check(_solver(ctx, f, logic)) == z3.sat
+
+
+def det_term(A: list[list[Fraction]], ctx: Z3Context) -> Z3Arith:
+    """det A as a Z3 term: cofactor expansion along row k of the rows k..n-1 restricted to a column set, the
+    minors kept by column set (row k = n - size of the set), built bottom-up by set size.
+
+    Iterative on purpose: a recursive closure is a reference cycle, and on the free-threaded build the cyclic
+    collector may then free this context's terms from another family's thread while that thread holds its
+    own context; Z3 contexts are not thread-safe (seen as hangs and a segfault, 3 runs in 10)."""
+    n = len(A)
+    D: dict[int, Z3Arith] = {0: z3.RealVal(1, ctx)}
+    for size in range(1, n + 1):
+        k = n - size
+        for cols in range(1, 1 << n):
+            if bin(cols).count("1") != size:
+                continue
+            terms: list[Z3Arith] = []
+            pos = 0
+            for j in range(n):
+                if (cols >> j) & 1:
+                    if A[k][j] != 0:
+                        t = rv(A[k][j], ctx) * D[cols & ~(1 << j)]
+                        terms.append(-t if pos % 2 else t)
+                    pos += 1
+            D[cols] = zsum(terms, ctx)
+    return D[(1 << n) - 1]
+
+
+def _eliminate(A: list[list[Fraction]]) -> tuple[Fraction, int]:
+    """(det A, rank A) by exact Fraction elimination with row pivoting (written here, shares nothing)."""
+    M = [r[:] for r in A]
+    n, m = len(M), len(M[0]) if M else 0
+    det, rank, row = Fraction(1), 0, 0
+    for col in range(m):
+        p = next((i for i in range(row, n) if M[i][col] != 0), None)
+        if p is None:
+            det = Fraction(0)
+            continue
+        if p != row:
+            M[row], M[p] = M[p], M[row]
+            det = -det
+        det *= M[row][col]
+        for i in range(row + 1, n):
+            f = M[i][col] / M[row][col]
+            if f:
+                for j in range(col, m):
+                    M[i][j] -= f * M[row][j]
+        row += 1
+        rank += 1
+        if row == n:
+            break
+    return (det if rank == n == m else Fraction(0)), rank
+
+
+def _matvec(A: list[list[Fraction]], x: list[Z3Arith], ctx: Z3Context) -> list[Z3Arith]:
+    return [zsum([rv(a, ctx) * xj for a, xj in zip(row, x) if a != 0], ctx) for row in A]
+
+
+def decide_f0_inverse(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    A, B = _sqm(obj, "A"), _sqm(obj, "B")
+    n = len(A)
+    if len(B) != n:
+        raise Refused("malformed_matrix: A and B differ in size")
+
+    def prod_fails(X: list[list[Fraction]], Y: list[list[Fraction]]) -> Z3Bool:
+        return zor([zne(zsum([rv(X[i][l], ctx) * rv(Y[l][j], ctx) for l in range(n)], ctx), int(i == j))
+                    for i in range(n) for j in range(n)], ctx)
+    ab, ba = prod_fails(A, B), prod_fails(B, A)
+    Y = [[z3.Real(f"y{i}_{j}", ctx) for j in range(n)] for i in range(n)]
+    other = zand([zeq(zsum([rv(A[i][l], ctx) * Y[l][j] for l in range(n) if A[i][l] != 0], ctx), int(i == j))
+                  for i in range(n) for j in range(n)] +
+                 [zor([zne(Y[i][j], rv(B[i][j], ctx)) for i in range(n) for j in range(n)], ctx)], ctx)
+    s = _solver(ctx, z3.Or(ab, ba, other))
+    if check(s) == z3.unsat:
+        return True, f"unsat: A B = 1, B A = 1 and B is the only right inverse ({n}x{n})"
+    mdl = s.model()
+    if z3.is_true(mdl.eval(ab, model_completion=True)):
+        return False, "sat: A B != 1"
+    if z3.is_true(mdl.eval(ba, model_completion=True)):
+        return False, "sat: B A != 1"
+    return False, "sat: a right inverse Y != B exists"
+
+
+def decide_f0_det(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    A = _sqm(obj, "A")
+    d = q(obj.get("d"))
+    holds = check(_solver(ctx, zne(det_term(A, ctx), rv(d, ctx)))) == z3.unsat
+    exact, _ = _eliminate(A)
+    if holds != (exact == d):
+        raise Internal(f"Z3 says det A = {d} is {holds}, exact elimination gives det A = {exact}")
+    if holds:
+        return True, f"unsat: det A = {d} (cofactor term, n={len(A)}); exact elimination agrees"
+    return False, f"sat: det A != {d} (the cofactor term and exact elimination give {exact})"
+
+
+def _dim_at_least(A: list[list[Fraction]], m: int, image: bool, ctx: Z3Context, tag: str) -> bool:
+    """Some m coordinates S and, for each t in S, a vector w_t (a kernel vector, or an image A z) equal to 1 at
+    t and 0 on S minus t: dim ker A >= m (image False) or dim range A >= m (image True)."""
+    n = len(A)
+    if m <= 0:
+        return True
+    if m > n:
+        return False
+    sel = [z3.Bool(f"{tag}s{t}", ctx) for t in range(n)]
+    cons: list[Z3Bool] = []
+    for t in range(n):
+        z = [z3.Real(f"{tag}z{t}_{j}", ctx) for j in range(n)]
+        Az = _matvec(A, z, ctx)
+        w = Az if image else z
+        body = [] if image else [zeq(e, 0) for e in Az]
+        body += [zeq(w[t], 1)] + [z3.Implies(sel[u], zeq(w[u], 0)) for u in range(n) if u != t]
+        cons.append(z3.Implies(sel[t], zand(body, ctx)))
+    one, zero = z3.RealVal(1, ctx), z3.RealVal(0, ctx)
+    cons.append(zsum([z3.If(b, one, zero) for b in sel], ctx) >= m)
+    return _is_sat(ctx, zand(cons, ctx))
+
+
+def decide_f0_nullity(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    A = _sqm(obj, "A")
+    k, r = obj.get("k"), obj.get("r")
+    if isinstance(k, bool) or isinstance(r, bool) or not isinstance(k, int) or not isinstance(r, int) \
+            or k < 0 or r < 0:
+        raise Refused("malformed_nullity: k and r must be non-negative integers")
+    ker = _dim_at_least(A, k, False, ctx, "k") and not _dim_at_least(A, k + 1, False, ctx, "k1")
+    rng = _dim_at_least(A, r, True, ctx, "r") and not _dim_at_least(A, r + 1, True, ctx, "r1")
+    _, rank = _eliminate(A)
+    if ker != (k == len(A) - rank) or rng != (r == rank):
+        raise Internal(f"Z3 says ker={ker}, range={rng}; exact elimination gives rank {rank}")
+    why = (f"dim ker = {k} {'(sat at k, unsat at k+1)' if ker else 'is false'}; "
+           f"dim range = {r} {'(sat at r, unsat at r+1)' if rng else 'is false'}; exact rank {rank} agrees")
+    return ker and rng, why
+
+
+def decide_f0_singular(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    A = _sqm(obj, "A")
+    n = len(A)
+    x = _vec(obj, "x", n)
+    xz = [rv(v, ctx) for v in x]
+    x_zero = zand([zeq(v, 0) for v in xz], ctx)
+    not_kernel = zor([zne(e, 0) for e in _matvec(A, xz, ctx)], ctx)
+    det_nz = zne(det_term(A, ctx), 0)
+    s = _solver(ctx, z3.Or(x_zero, not_kernel, det_nz))
+    holds = check(s) == z3.unsat
+    y = [z3.Real(f"y{j}", ctx) for j in range(n)]
+    some_kernel = _is_sat(ctx, z3.And(zand([zeq(e, 0) for e in _matvec(A, y, ctx)], ctx),
+                                      zor([zne(v, 0) for v in y], ctx)))
+    exact, _ = _eliminate(A)
+    if some_kernel != (exact == 0) or (holds and not some_kernel):
+        raise Internal(f"Z3: kernel vector exists={some_kernel}, claim={holds}; exact det A = {exact}")
+    if holds:
+        return True, f"unsat: x != 0, A x = 0, det A = 0 ({n}x{n}); a kernel vector exists from scratch (sat)"
+    mdl = s.model()
+    if z3.is_true(mdl.eval(x_zero, model_completion=True)):
+        return False, "sat: x = 0"
+    if z3.is_true(mdl.eval(not_kernel, model_completion=True)):
+        return False, "sat: A x != 0"
+    return False, "sat: det A != 0"
+
+
+def _cmul(a: Cx, b: Cx) -> Cx:
+    return a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]
+
+
+def _cadd(a: Cx, b: Cx) -> Cx:
+    return a[0] + b[0], a[1] + b[1]
+
+
+def _cconst(v: QC, ctx: Z3Context) -> Cx:
+    return rv(v[0], ctx), rv(v[1], ctx)
+
+
+def _qcmul(a: QC, b: QC) -> QC:
+    return a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]
+
+
+def _qcadd(a: QC, b: QC) -> QC:
+    return a[0] + b[0], a[1] + b[1]
+
+
+def _sqi(obj: dict[object, object], key: str) -> list[list[QC]]:
+    M = qimat(obj.get(key))
+    n = square(M)
+    if n > F0_MAX_N:
+        raise Refused(f"out_of_scope: {key} is {n}x{n}, above the {F0_MAX_N}x{F0_MAX_N} limit")
+    return M
+
+
+def decide_f0_unitary(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    A = _sqi(_obj(data), "A")
+    n = len(A)
+    u = [z3.Real(f"u{i}", ctx) for i in range(n)]
+    v = [z3.Real(f"v{i}", ctx) for i in range(n)]
+    Az = [functools.reduce(_cadd, [_cmul(_cconst(A[i][j], ctx), (u[j], v[j])) for j in range(n)])
+          for i in range(n)]
+    lhs = zsum([w[0] * w[0] + w[1] * w[1] for w in Az], ctx)
+    rhs = zsum([u[i] * u[i] + v[i] * v[i] for i in range(n)], ctx)
+    s = _solver(ctx, zne(lhs, rhs), "QF_NRA")
+    holds = check(s) == z3.unsat
+    exact = all(functools.reduce(_qcadd, [_qcmul((A[l][i][0], -A[l][i][1]), A[l][j]) for l in range(n)])
+                == (Fraction(int(i == j)), Fraction(0)) for i in range(n) for j in range(n))
+    if holds != exact:
+        raise Internal(f"nlsat says unitary={holds}, exact A^H A = 1 says {exact}")
+    if holds:
+        return True, f"unsat: |A z| = |z| for every z in C^{n}; exact A^H A = 1 agrees"
+    mdl = s.model()
+    return False, ("sat: |A z|^2 != |z|^2 at u = [" + ", ".join(mval(mdl, w) for w in u) + "], v = [" +
+                   ", ".join(mval(mdl, w) for w in v) + "]")
+
+
+def _herm(x: list[Cx]) -> list[list[Cx]]:
+    """herm x = [[x0 + x3, x1 - i x2], [x1 + i x2, x0 - x3]] (Lorentz.herm_eq)."""
+    ix2 = (-x[2][1], x[2][0])
+    return [[_cadd(x[0], x[3]), (x[1][0] - ix2[0], x[1][1] - ix2[1])],
+            [_cadd(x[1], ix2), (x[0][0] - x[3][0], x[0][1] - x[3][1])]]
+
+
+def _qherm(x: list[QC]) -> list[list[QC]]:
+    ix2 = (-x[2][1], x[2][0])
+    return [[_qcadd(x[0], x[3]), (x[1][0] - ix2[0], x[1][1] - ix2[1])],
+            [_qcadd(x[1], ix2), (x[0][0] - x[3][0], x[0][1] - x[3][1])]]
+
+
+def _spin_exact(Mq: list[list[QC]], L: list[list[Fraction]]) -> tuple[bool, bool]:
+    """Exact: (M herm(x) M^H = herm(L x) on the basis e_mu and i e_mu of QI^4, L^T eta L = eta)."""
+    def side(x: list[QC]) -> bool:
+        H = _qherm(x)
+        MH = [[_qcadd(_qcmul(Mq[i][0], H[0][j]), _qcmul(Mq[i][1], H[1][j])) for j in range(2)] for i in range(2)]
+        lhs = [[_qcadd(_qcmul(MH[i][0], (Mq[j][0][0], -Mq[j][0][1])), _qcmul(MH[i][1], (Mq[j][1][0], -Mq[j][1][1])))
+                for j in range(2)] for i in range(2)]
+        Lx = [functools.reduce(_qcadd, [(L[m][nu] * x[nu][0], L[m][nu] * x[nu][1]) for nu in range(4)])
+              for m in range(4)]
+        return lhs == _qherm(Lx)
+    z0 = (Fraction(0), Fraction(0))
+    herm_ok = all(side([(Fraction(1), Fraction(0)) if nu == mu else z0 for nu in range(4)]) and
+                  side([(Fraction(0), Fraction(1)) if nu == mu else z0 for nu in range(4)]) for mu in range(4))
+    eta = [1, -1, -1, -1]
+    lor_ok = all(sum((L[a][i] * eta[a] * L[a][j] for a in range(4)), Fraction(0)) == (eta[i] if i == j else 0)
+                 for i in range(4) for j in range(4))
+    return herm_ok, lor_ok
+
+
+def decide_f0_spin(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    Mq, L = qimat(obj.get("M")), qmat(obj.get("L"))
+    if square(Mq) != 2 or square(L) != 4:
+        raise Refused("malformed_spin: M must be 2x2 Gaussian and L 4x4 rational")
+    M = [[_cconst(e, ctx) for e in r] for r in Mq]
+    dm = _cadd(_cmul(M[0][0], M[1][1]), _cmul((-M[0][1][0], -M[0][1][1]), M[1][0]))
+    det_m = not _is_sat(ctx, z3.Or(zne(dm[0], 1), zne(dm[1], 0)))
+    x = [(z3.Real(f"p{m}", ctx), z3.Real(f"q{m}", ctx)) for m in range(4)]
+    H = _herm(x)
+    MH = [[_cadd(_cmul(M[i][0], H[0][j]), _cmul(M[i][1], H[1][j])) for j in range(2)] for i in range(2)]
+    Mh = [[(M[j][i][0], -M[j][i][1]) for j in range(2)] for i in range(2)]      # M^H
+    lhs = [[_cadd(_cmul(MH[i][0], Mh[0][j]), _cmul(MH[i][1], Mh[1][j])) for j in range(2)] for i in range(2)]
+    Lx = [(zsum([rv(L[m][nu], ctx) * x[nu][0] for nu in range(4) if L[m][nu] != 0], ctx),
+           zsum([rv(L[m][nu], ctx) * x[nu][1] for nu in range(4) if L[m][nu] != 0], ctx)) for m in range(4)]
+    rhs = _herm(Lx)
+    herm = not _is_sat(ctx, zor([zne(lhs[i][j][c], rhs[i][j][c]) for i in range(2) for j in range(2)
+                                 for c in range(2)], ctx))
+    y = [z3.Real(f"y{m}", ctx) for m in range(4)]
+    Ly = _matvec(L, y, ctx)
+
+    def mink(w: list[Z3Arith]) -> Z3Arith:
+        return w[0] * w[0] - w[1] * w[1] - w[2] * w[2] - w[3] * w[3]
+    lorentz = not _is_sat(ctx, zne(mink(Ly), mink(y)), "QF_NRA")
+    forward = not _is_sat(ctx, rv(L[0][0], ctx) <= 0)
+    det_l = not _is_sat(ctx, zne(det_term(L, ctx), 1))
+    herm_x, lor_x = _spin_exact(Mq, L)
+    if herm != herm_x or lorentz != lor_x:
+        raise Internal(f"Z3 says herm={herm}, lorentz={lorentz}; exact on a basis says {herm_x}, {lor_x}")
+    parts = {"det M = 1": det_m, "M herm(x) M^H = herm(L x) for all x": herm, "L^T eta L = eta": lorentz,
+             "L00 > 0": forward, "det L = 1": det_l}
+    bad = [k for k, ok in parts.items() if not ok]
+    if not bad:
+        return True, "unsat for every conjunct: " + "; ".join(parts) + " (exact basis cross-checks agree)"
+    return False, "sat: false conjunct(s): " + "; ".join(bad)
+
+
+def decide_f0_monoid(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    rows = as_list(obj.get("T"))
+    if rows is None or not rows:
+        raise Refused("malformed_monoid: T must be a nonempty table")
+    n = len(rows)
+    if n > MONOID_MAX_N:
+        raise Refused(f"out_of_scope: a table of {n} elements, above {MONOID_MAX_N}")
+    T: list[list[int]] = []
+    for r in rows:
+        row = as_list(r)
+        if row is None or len(row) != n or any(isinstance(t, bool) or not isinstance(t, int) or not 0 <= t < n
+                                               for t in row):
+            raise Refused("malformed_monoid: T must be an n x n table of integers in [0, n)")
+        T.append([int(cast(int, t)) for t in row])
+    e = obj.get("e")
+    if isinstance(e, bool) or not isinstance(e, int) or not 0 <= e < n:
+        raise Refused("malformed_monoid: e must be an integer in [0, n)")
+
+    def chain(var: Z3Arith, vals: list[Z3Arith]) -> Z3Arith:
+        acc = vals[-1]
+        for i in reversed(range(len(vals) - 1)):
+            acc = z3.If(zeq(var, i), vals[i], acc)
+        return acc
+
+    def tab(a: Z3Arith, b: Z3Arith) -> Z3Arith:
+        return chain(a, [chain(b, [z3.RealVal(t, ctx) for t in row]) for row in T])
+    a, b, c = (z3.Real(nm, ctx) for nm in ("a", "b", "c"))
+    ez = z3.RealVal(e, ctx)
+    dom = zand([zor([zeq(w, i) for i in range(n)], ctx) for w in (a, b, c)], ctx)
+    assoc = zne(tab(tab(a, b), c), tab(a, tab(b, c)))
+    ident = z3.Or(zne(tab(ez, a), a), zne(tab(a, ez), a))
+    s = _solver(ctx, z3.And(dom, z3.Or(assoc, ident)))
+    if check(s) == z3.unsat:
+        return True, f"unsat: T is associative with identity {e} ({n} elements)"
+    mdl = s.model()
+    at = f"a = {mval(mdl, a)}, b = {mval(mdl, b)}, c = {mval(mdl, c)}"
+    if z3.is_true(mdl.eval(assoc, model_completion=True)):
+        return False, f"sat: (a b) c != a (b c) at {at}"
+    return False, f"sat: {e} is not a two-sided identity (a = {mval(mdl, a)})"
+
+
+def _coop_input(obj: dict[object, object]) -> tuple[int, list[Fraction]]:
+    n = obj.get("n")
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= COOP_MAX_N:
+        raise Refused(f"malformed_coop: n must be an integer in [1, {COOP_MAX_N}]")
+    vs = as_list(obj.get("v"))
+    if vs is None or len(vs) != 1 << n:
+        raise Refused(f"malformed_coop: v must list 2^n = {1 << n} values")
+    v = [q(t) for t in vs]
+    if v[0] != 0:
+        raise Refused(f"not_a_game: v(empty) = {v[0]}, a TU game has v(empty) = 0")
+    return n, v
+
+
+def _members(m: int, n: int) -> list[int]:
+    return [i for i in range(n) if (m >> i) & 1]
+
+
+def decide_coop_member(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    n, v = _coop_input(obj)
+    x = _vec(obj, "x", n)
+    full = (1 << n) - 1
+    p = [z3.Bool(f"p{i}", ctx) for i in range(n)]
+    zero = z3.RealVal(0, ctx)
+    xs = zsum([z3.If(p[i], rv(x[i], ctx), zero) for i in range(n)], ctx)
+    vs = zsum([z3.If(zand([p[i] if (m >> i) & 1 else z3.Not(p[i]) for i in range(n)], ctx), rv(v[m], ctx), zero)
+               for m in range(1 << n) if v[m] != 0], ctx)
+    ineff = zne(zsum([rv(t, ctx) for t in x], ctx), rv(v[full], ctx))
+    s = _solver(ctx, z3.Or(ineff, vs > xs))
+    if check(s) == z3.unsat:
+        return True, f"unsat: x distributes v(N) = {v[full]} and no coalition is blocked ({n} players)"
+    mdl = s.model()
+    if z3.is_true(mdl.eval(ineff, model_completion=True)):
+        return False, f"sat: sum x = {sum(x, Fraction(0))} != v(N) = {v[full]}"
+    mask = sum(1 << i for i in range(n) if z3.is_true(mdl.eval(p[i], model_completion=True)))
+    return False, (f"sat: coalition mask {mask} blocks x: x(S) = {sum((x[i] for i in _members(mask, n)), Fraction(0))}"
+                   f" < v(S) = {v[mask]}")
+
+
+def _coop_lambda_form(obj: dict[object, object], n: int) -> None:
+    lam = as_list(obj.get("lambda"))
+    if lam is None or not lam:
+        raise Refused("malformed_coop: lambda must be a nonempty list of [mask, weight] pairs")
+    seen: set[int] = set()
+    for pr in lam:
+        pair = as_list(pr)
+        if pair is None or len(pair) != 2:
+            raise Refused("malformed_coop: a lambda entry is not a [mask, weight] pair")
+        m = pair[0]
+        if isinstance(m, bool) or not isinstance(m, int) or not 1 <= m < 1 << n:
+            raise Refused(f"malformed_coop: lambda mask {m!r} is not a coalition in [1, {1 << n})")
+        if m in seen:
+            raise Refused(f"malformed_coop: lambda mask {m} appears twice")
+        seen.add(m)
+        q(pair[1])
+
+
+def decide_coop_empty(data: object, ctx: Z3Context) -> tuple[bool, str]:
+    obj = _obj(data)
+    n, v = _coop_input(obj)
+    _coop_lambda_form(obj, n)
+    full = (1 << n) - 1
+    masks = range(1, 1 << n)
+    x = [z3.Real(f"x{i}", ctx) for i in range(n)]
+    primal = [zeq(zsum(x, ctx), rv(v[full], ctx))] + \
+             [zsum([x[i] for i in _members(m, n)], ctx) >= rv(v[m], ctx) for m in masks]
+    sp = _solver(ctx, zand(primal, ctx))
+    empty = check(sp) == z3.unsat
+    lam = {m: z3.Real(f"lam{m}", ctx) for m in masks}
+    dual = [w >= 0 for w in lam.values()]
+    dual += [zeq(zsum([lam[m] for m in masks if (m >> i) & 1], ctx), 1) for i in range(n)]
+    dual.append(zsum([rv(v[m], ctx) * lam[m] for m in masks if v[m] != 0], ctx) > rv(v[full], ctx))
+    sd = _solver(ctx, zand(dual, ctx))
+    farkas = check(sd) == z3.sat
+    if empty != farkas:
+        raise Internal(f"core system unsat={empty} but a balanced family with a strict gap exists={farkas}")
+    if not empty:
+        mdl = sp.model()
+        return False, "sat: a core point exists, x = [" + ", ".join(mval(mdl, w) for w in x) + "]"
+    mdl = sd.model()
+    w = {m: mdl.eval(lam[m], model_completion=True).as_fraction() for m in masks}
+    gap = sum((w[m] * v[m] for m in masks), Fraction(0))
+    if min(w.values()) < 0 or gap <= v[full] or \
+            any(sum((w[m] for m in masks if (m >> i) & 1), Fraction(0)) != 1 for i in range(n)):
+        raise Internal("the balanced family Z3 found does not re-check exactly")
+    fam = ", ".join(f"{m}: {t}" for m, t in w.items() if t != 0)
+    return True, (f"unsat: no core point; Z3's own balanced family {{{fam}}} has sum lam v = {gap} > v(N) = "
+                  f"{v[full]} (re-checked exactly)")
+
+
+F0_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
+    "Q.inverse": decide_f0_inverse, "Q.det": decide_f0_det, "Q.nullity": decide_f0_nullity,
+    "Q.singular": decide_f0_singular, "QI.unitary": decide_f0_unitary, "QI.spin": decide_f0_spin,
+    "Fin.monoid": decide_f0_monoid}
+COOP_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
+    "Q.coop_core_member": decide_coop_member, "Q.coop_core_empty": decide_coop_empty}
+EXTERNAL_FAULT_SPECS = frozenset(F0_DECIDERS) | frozenset(COOP_DECIDERS) | {"Q.marg_lower"}
+
+
+def external_fault_items(man: dict[str, Any]) -> list[Item]:
+    """Every python/faults/*/faults.toml entry for an F0, coalition or Q.marg_lower spec: caught (disagree or
+    refuse), or, when the Z3 manifest lists it under [[witness_only]], its claim confirmed. A witness_only
+    entry that names no planted fault is an internal error (a stale list hides nothing silently)."""
+    wo = {(str(w["source"]), str(w["fault"])): str(w["why"]) for w in man.get("witness_only", [])}
+    seen: set[tuple[str, str]] = set()
+    items: list[Item] = []
+    for mp in sorted((ROOT / "python" / "faults").glob("*/faults.toml")):
+        src = rel(mp)
+        for f in toml_loads(mp.read_text()).get("fault", []):
+            fname = f.get("file")
+            if not isinstance(fname, str) or not fname.endswith(".json"):
+                continue
+            path = mp.parent / fname
+            spec = f.get("spec_id")
+            if spec is None and path.is_file():
+                obj = as_dict(json.loads(path.read_text()))
+                spec = obj.get("spec_id") if obj is not None else None
+            if spec not in EXTERNAL_FAULT_SPECS:
+                continue
+            key = (src, str(f["id"]))
+            seen.add(key)
+            if key in wo:
+                items.append(cert_item(path, f"ext:{key[1]}", "fault", "confirm", "witness-only: " + wo[key]))
+            else:
+                items.append(cert_item(path, f"ext:{key[1]}", "fault", "catch", str(f.get("why", ""))))
+            items[-1].extra = {"file": rel(path), "sha256": sha(path), "source": src}
+    stale = sorted(set(wo) - seen)
+    if stale:
+        raise Internal(f"[[witness_only]] entries name no planted fault: {stale}")
+    return items
+
+
+CERT_DIRS.append(ROOT / "python" / "corpus" / "coop")
+FAMILY_OF.update({s: "f0" for s in F0_DECIDERS})
+FAMILY_OF.update({s: "coop" for s in COOP_DECIDERS})
+FAMILIES = FAMILIES + ("f0", "coop")  # type: ignore[assignment]  # the tuple above is inferred at length 8
+MARG_DECIDERS.update(F0_DECIDERS)
+MARG_DECIDERS.update(COOP_DECIDERS)
 
 
 if __name__ == "__main__":
