@@ -1,0 +1,14 @@
+#!/bin/bash
+# post-rewrite hook (opt-in; installed only by tools/install_hooks.sh, never automatically). After a rebase or an
+# amend, regenerate and commit the registered generated files that went stale (tools/git_maint.py fix --only
+# generated-stale; registry tools/generated.toml). `git rebase --continue` runs no pre-commit hook, so a rebase whose
+# conflicts were only in generated files otherwise leaves them stale. Prints what it did; never fails the git
+# command. CUSTODES_GIT_MAINT_HOOK=off turns it off.
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; root="$(cd "$here/../.." && pwd)"
+[ "${CUSTODES_GIT_MAINT_HOOK:-}" = off ] && exit 0
+PY="${CUSTODES_PYTHON:-$HOME/.venvs/custodes/bin/python}"
+command -v "$PY" >/dev/null 2>&1 || PY=python3
+"$PY" "$root/tools/git_maint.py" fix --repo "$(pwd)" --only generated-stale --hook "post-rewrite ${1:-}" </dev/null
+rc=$?
+[ $rc = 0 ] || echo "post-rewrite: git_maint fix exited $rc; run tools/git_maint.py check" >&2
+exit 0
