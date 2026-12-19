@@ -32,8 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Union, cast
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # tools/, as pyproject's extraPaths has it
-from repo_map import repo_map  # noqa: E402  (the REPO_MAP renderer, reused for the PDF)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the custodes/ folder, as tools/sat/arrow_lean.py does
+from tools.repo_map import repo_map  # noqa: E402  (the REPO_MAP renderer, reused for the PDF)
 
 if sys.version_info >= (3, 11):
     import tomllib
