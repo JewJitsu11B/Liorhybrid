@@ -2,6 +2,8 @@
 # Markdown, rebuilt only by step 3 of the errata SOP (docs/ERRATA_SOP.md) after tools/errata.py apply has
 # regenerated the source. The ids are the editions' ids in docs/manual/errata/released.toml. These recipes were
 # the [[paper]] blocks of tools/doc_stats.toml until 18 Dec 2026; docstats no longer rebuilds released editions.
+# A recipe may also build a draft (a DRAFT-stamped source, such as fm19): tools/drafts.py register-built files
+# its PDF under docs/drafts/. tests/test_doc_stats.py refuses a recipe that is neither released nor stamped.
 # The deprecated editions (fm, novelty) have no recipe: their sources live under docs/manual/deprecated/ and
 # receive no errata.
 
