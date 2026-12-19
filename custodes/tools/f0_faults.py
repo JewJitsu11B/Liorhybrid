@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Run the F0 and Q.marg_lower planted faults through every layer, check their condition tags, and the sabotage.
+
+    python tools/f0_faults.py [--lean] [--sabotage] [--only ID[,ID...]]
+
+Without flags (seconds, no Lean): every fault in python/faults/f0/faults.toml and python/faults/marginal/
+faults.toml has a current sha256 (re-sealed, so only the mathematics can refuse it); a fault naming "schema" is
+refused by the decoder for its named reason, any other fault decodes; a fault naming "recheck" is refused by
+its Python re-check (python/check_certs.py, python/check_marginal.py --certs) with a FAIL line holding the named
+reason. The condition tags (python/faults/conditions.toml) are checked against tools/condition_eval.py: each
+math fault breaks exactly the conditions its tag names, and each base certificate it was made from breaks none.
+
+--lean      also the kernel route (custodes_cert.run: decide +kernel on the emitted file): every fault naming
+            "kernel" is REJECTed; every schema fault is an ERROR whose reason starts with "schema:".
+--sabotage  each re-check is copied to a *_sabotage_tmp file with one condition weakened; the copy must
+            accept the fault aimed at that condition (so the fault suite catches the sabotage); the copy is
+            deleted. With --lean also two Lean checkers: checkMonoid without the right identity law and
+            checkKernel without x != 0, each shown to accept its fault while the real checker refuses it.
+
+Prints one line per check and `PASS=<n> FAIL=<m>`; exit 0 iff FAIL=0.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+PY = ROOT / "python"
+sys.path.insert(0, str(PY))
+sys.path.insert(0, str(ROOT / "tools"))
+from custodes_cert import run as crun, schema, specs  # noqa: E402
+from custodes_cert import api  # noqa: E402  (importing it registers every family's specs)
+import fault_conditions  # noqa: E402
+from condition_eval import SPECS as EVAL_SPECS, broken  # noqa: E402
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def toml_loads(text: str) -> dict[str, Any]:
+        return tomllib.loads(text)
+else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
+    def toml_loads(text: str) -> dict[str, Any]:
+        raise SystemExit("f0_faults.py needs Python 3.11+ (tomllib)")
+
+SOURCES = ["python/faults/f0/faults.toml", "python/faults/marginal/faults.toml", "python/faults/alone/faults.toml"]
+RECHECK_ARGS = {v: list(api.PY_RECHECK_ARGS[k]) for k, v in api.PY_RECHECKS.items() if k in api.PY_RECHECK_ARGS}
+npass = nfail = 0
+
+
+def ok(name: str, cond: bool, detail: str = "") -> None:
+    global npass, nfail
+    if cond:
+        npass += 1
+        print(f"ok   {name}")
+    else:
+        nfail += 1
+        print(f"FAIL {name}{': ' + detail if detail else ''}")
+
+
+def recheck(script: Path, files: list[Path]) -> tuple[int, str]:
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    args = RECHECK_ARGS.get(script.name.replace("_sabotage_tmp", ""), [])
+    r = subprocess.run([sys.executable, str(script), *args, *map(str, files)], capture_output=True, text=True,
+                       env=env, timeout=600, cwd=ROOT)
+    return r.returncode, r.stdout + r.stderr
+
+
+def recheck_script(spec_id: str) -> Path:
+    """The Python re-check of the spec's family: check_certs.py for F0, else api.PY_RECHECKS."""
+    fam = api.family(spec_id)
+    return PY / ("check_certs.py" if fam == "F0" else api.PY_RECHECKS[fam])
+
+
+def schema_error(cert: dict[str, Any]) -> str | None:
+    try:
+        specs.get(cert["spec_id"]).render(cert["data"], None, "auto")
+    except schema.SchemaError as e:
+        return str(e)
+    return None
+
+
+def load_faults() -> list[tuple[str, dict[str, Any]]]:
+    out: list[tuple[str, dict[str, Any]]] = []
+    for src in SOURCES:
+        for f in toml_loads((ROOT / src).read_text(encoding="utf-8"))["fault"]:
+            out.append((src, f))
+    return out
+
+
+def cert_of(src: str, f: dict[str, Any]) -> dict[str, Any]:
+    c: dict[str, Any] = json.loads(((ROOT / src).parent / f["file"]).read_text(encoding="utf-8"))
+    return c
+
+
+BASES = ["python/examples/inverse.json", "python/examples/det.json", "python/examples/det_pivot.json",
+         "python/examples/nullity_hodge.json", "python/examples/unitary.json", "python/examples/spin_boost.json",
+         "python/examples/monoid_z4.json", "python/examples/singular.json",
+         "python/corpus/marginal/sixty_forty_lower.json", "python/corpus/marginal/three_margins_lower.json",
+         "python/corpus/marginal/xor_lower.json"]
+
+
+def python_layers() -> None:
+    specs_decl, tags = fault_conditions.load(ROOT)
+    tag_of = {(t["source"], t["fault"]): t for t in tags}
+    for b in BASES:
+        c = json.loads((ROOT / b).read_text(encoding="utf-8"))
+        ok(f"evaluator: base {b} breaks no condition", broken(c) == set(), str(broken(c)))
+    for src, f in load_faults():
+        c = cert_of(src, f)
+        fid = f["id"]
+        ok(f"fault {fid}: sha256 is current (the corruption, not tampering, must be caught)",
+           schema.digest(c) == c["sha256"])
+        err = schema_error(c)
+        t = tag_of.get((src, fid))
+        ok(f"fault {fid}: tagged in conditions.toml", t is not None)
+        decl = {x["name"]: x for x in specs_decl.get(f["spec_id"], {}).get("condition", [])}
+        if "schema" in f["refused_by"]:
+            ok(f"fault {fid}: schema refuses ({f['reason_schema']!r})",
+               err is not None and f["reason_schema"] in err, str(err))
+            if t is not None:
+                ok(f"fault {fid}: its tag names form conditions only", bool(t["breaks"]) and
+                   all(decl.get(n, {}).get("kind") == "form" for n in t["breaks"]), str(t["breaks"]))
+        else:
+            ok(f"fault {fid}: decodes, so the value corruption reaches the kernel", err is None, str(err))
+            got = broken(c) if c["spec_id"] in EVAL_SPECS else None
+            if t is not None and got is not None:
+                ok(f"fault {fid}: breaks exactly its tagged conditions {sorted(t['breaks'])}",
+                   got == set(t["breaks"]), f"evaluator finds {sorted(got)}")
+        if "recheck" in f["refused_by"]:
+            script = recheck_script(f["spec_id"])
+            rc, out = recheck(script, [(ROOT / src).parent / f["file"]])
+            fails = [ln for ln in out.splitlines() if ln.startswith("FAIL")]
+            hit = any(f["reason_recheck"] in ln for ln in fails)
+            ok(f"fault {fid}: {script.name} refuses ({f['reason_recheck']!r})", rc == 1 and hit,
+               out.strip()[-300:])
+            print(f"     {fid} recheck lines: {fails[:3]}")
+
+
+def lean_layer(only: set[str]) -> None:
+    for src, f in load_faults():
+        if only and f["id"] not in only:
+            continue
+        c = cert_of(src, f)
+        t0 = time.time()
+        v = crun.run_cert(c, timeout=900)
+        dt = time.time() - t0
+        if "kernel" in f["refused_by"]:
+            ok(f"kernel fault {f['id']}: REJECT ({dt:.1f} s)", v["verdict"] == "REJECT",
+               f"{v['verdict']}: {str(v.get('reason'))[:300]}")
+        elif "schema" in f["refused_by"]:
+            ok(f"kernel route {f['id']}: ERROR before the kernel ({dt:.1f} s)",
+               v["verdict"] == "ERROR" and str(v.get("reason", "")).startswith("schema:"), str(v.get("reason")))
+
+
+# ---------------------------------------------------------------- sabotage
+# (label, script, [(original text, weakened text)], the fault the weakened copy must now accept)
+RECHECK_SABOTAGE: list[tuple[str, str, list[tuple[str, str]], str]] = [
+    ("inverse: A B = 1 not tested", "check_certs.py",
+     [("Am * B == sp.eye(Am.rows))", "True)"), ("B == Am.inv())", "True)")], "f0_inv_entry_off"),
+    ("det: d not compared", "check_certs.py", [('.det(method="bareiss") == q(d["d"]))', ' is not None)')],
+     "f0_det_d_off"),
+    ("nullity: k and r not compared", "check_certs.py",
+     [('len(Am.nullspace()) == d["k"])', "True)"), ('Am.rank() == d["r"])', "True)")], "f0_null_col_not_in_kernel"),
+    ("unitary: A A^H not tested", "check_certs.py",
+     [("sp.simplify(Am * Am.H - sp.eye(Am.rows)) == sp.zeros(Am.rows))", "True)")], "f0_unit_row_doubled"),
+    ("spin: Lambda from M with M^H on the left", "check_certs.py",
+     [("(SIG[m] * M * SIG[n] * M.H)", "(SIG[m] * M.H * SIG[n] * M)")], "f0_spin_lambda_of_inverse"),
+    ("spin: det M not tested", "check_certs.py", [("sp.simplify(M.det()) == 1)", "True)")], "f0_spin_det_minus_one"),
+    ("monoid: right identity dropped", "check_certs.py", [("T[e][a] == a == T[a][e]", "T[e][a] == a")],
+     "f0_mon_right_zero"),
+    ("monoid: associativity dropped", "check_certs.py",
+     [("all(T[T[a][b]][c] == T[a][T[b][c]] for a in range(n) for b in range(n) for c in range(n))", "True")],
+     "f0_mon_not_assoc"),
+    ("singular: x != 0 dropped", "check_certs.py", [("any(v != 0 for v in x))", "True)")], "f0_sing_x_zero"),
+    ("singular: A x = 0 dropped", "check_certs.py", [("Am * x == sp.zeros(Am.rows, 1))", "True)")],
+     "f0_sing_wrong_vector"),
+    ("marg_lower: dual value not compared", "check_marginal.py", [("if dot(y, q) != got:", "if False:")],
+     "marg_lower_dual_suboptimal"),
+    ("marg_lower: dual feasibility not tested", "check_marginal.py", [("if not dual_ok:", "if False:")],
+     "marg_lower_dual_infeasible"),
+    ("marg_lower: attainer value not compared", "check_marginal.py", [("if dot(cf, p) != got:", "if False:")],
+     "marg_lower_attain_not_optimal"),
+]
+
+
+def sabotage_recheck() -> None:
+    faults = load_faults()
+    for label, script, edits, must_pass in RECHECK_SABOTAGE:
+        src = (PY / script).read_text(encoding="utf-8")
+        ok(f"sabotage [{label}]: every target text is present exactly once", all(src.count(o) == 1 for o, _ in edits))
+        tmp = PY / script.replace(".py", "_sabotage_tmp.py")
+        weak = src
+        for o, nw in edits:
+            weak = weak.replace(o, nw)
+        try:
+            tmp.write_text(weak, encoding="utf-8", newline="\n")
+            leaked: list[str] = []
+            for s, f in faults:
+                if "recheck" not in f["refused_by"] or recheck_script(f["spec_id"]).name != script:
+                    continue
+                rc, _ = recheck(tmp, [(ROOT / s).parent / f["file"]])
+                if rc == 0:
+                    leaked.append(str(f["id"]))
+            ok(f"sabotage [{label}]: caught, the weakened re-check accepts {leaked} (expected {must_pass})",
+               must_pass in leaked)
+        finally:
+            tmp.unlink(missing_ok=True)
+        ok(f"sabotage [{label}]: temporary copy deleted", not tmp.exists())
+
+
+LEAN_SABOTAGE = {
+    "f0_mon_right_zero": """import Custodes
+open Custodes.Finite
+/-- SABOTAGE: checkMonoid without the right identity law. -/
+def checkMonoidSab {{n : ℕ}} (T : Fin n → Fin n → Fin n) (e : Fin n) : Bool :=
+  decide ((∀ abc : Fin n × Fin n × Fin n, T (T abc.1 abc.2.1) abc.2.2 = T abc.1 (T abc.2.1 abc.2.2))
+    ∧ ∀ a : Fin n, T e a = a)
+{defs}
+theorem sab : checkMonoidSab T e = true := by decide +kernel
+theorem real : checkMonoid T e = false := by decide +kernel
+""",
+    "f0_sing_x_zero": """import Custodes
+open Custodes.Cert Matrix
+/-- SABOTAGE: checkKernel without x != 0. -/
+def checkKernelSab {{n : ℕ}} (A : Matrix (Fin n) (Fin n) ℚ) (x : Fin n → ℚ) : Bool := decide (A *ᵥ x = 0)
+{defs}
+theorem sab : checkKernelSab A x = true := by decide +kernel
+theorem real : checkKernel A x = false := by decide +kernel
+""",
+}
+
+
+def sabotage_lean() -> None:
+    faults = {f["id"]: (s, f) for s, f in load_faults()}
+    for fid, tmpl in LEAN_SABOTAGE.items():
+        s, f = faults[fid]
+        c = cert_of(s, f)
+        sp_ = specs.get(c["spec_id"])
+        assert isinstance(sp_, specs.TypedSpec)
+        defs = "\n".join(sp_.lean_defs(sp_.decode(c["data"])))
+        src = tmpl.format(defs=defs)
+        path = ROOT / ".work" / "certs" / f"F0_{fid}_sabotage_tmp.lean"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.write_text(src, encoding="utf-8", newline="\n")
+            t0 = time.time()
+            r = subprocess.run(crun.lean_cmd() + [str(path)], cwd=ROOT / "lean", capture_output=True, text=True,
+                               timeout=900)
+            log = r.stdout + r.stderr
+            ok(f"sabotage [Lean, {fid}]: caught, the weakened checker accepts it while the real one refuses it "
+               f"({time.time() - t0:.1f} s)", r.returncode == 0 and "error" not in log, log[:600])
+        finally:
+            path.unlink(missing_ok=True)
+        ok(f"sabotage [Lean, {fid}]: temporary file deleted", not path.exists())
+
+
+def main(argv: list[str]) -> int:
+    t0 = time.time()
+    only: set[str] = set()
+    if "--only" in argv:
+        only = set(argv[argv.index("--only") + 1].split(","))
+    python_layers()
+    if "--lean" in argv:
+        lean_layer(only)
+    if "--sabotage" in argv:
+        sabotage_recheck()
+        if "--lean" in argv:
+            sabotage_lean()
+    print(f"PASS={npass} FAIL={nfail}  ({time.time() - t0:.1f} s)")
+    return 0 if nfail == 0 and npass > 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

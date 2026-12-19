@@ -1,0 +1,26 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Fin.monoid",
+ "field": "Fin",
+ "data": {
+  "T": [
+   [
+    0,
+    1,
+    2
+   ],
+   [
+    0,
+    1,
+    2
+   ],
+   [
+    0,
+    1,
+    2
+   ]
+  ],
+  "e": 0
+ },
+ "sha256": "3ec3894edff71f261ce4e98aa0fa5683f46018cf2237aafd6604a9d18e2778c0"
+}
