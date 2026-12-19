@@ -29,7 +29,7 @@
 \node[note] at (2,-7.3) {v0.1.8.1 cold signed run: 3~h~13~min (11,571~s); G3 3,367 s (29\%); longest step the advanced self-test, 7,531 s.\\One fresh replay of a certificate's import closure (manual audit): about 1,250 s and 5.5 GB.};
 % ---------------- right: the ledger design ----------------
 \begin{scope}[xshift=9.2cm]
-\node[hd] at (2,0.8) {Declaration ledger (built; pull request~99 open)};
+\node[hd] at (2,0.8) {Declaration ledger (built; merged, pull request~99)};
 \node[box,ww,prog] (c) at (2,0) {export and digest cached by sha256; a unit whose content key is live is reused whole};
 \node[box,ww,prog] (key) at (2,-1.5) {each declaration: key $=$ name, type and value hash, dependency keys, toolchain, three checker binaries, policy; \textbf{content only}};
 \node[box,ww,prog] (look) at (2,-3.0) {look up the key in \textbf{one store for all targets}: hash chain, signed head, checkpoints; every key re-hashed each run};
