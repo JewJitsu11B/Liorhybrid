@@ -6,16 +6,16 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 
 - 1. Families and specs: 46 specs in 8 families.
 - 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 23 gates in `gates/gates.toml`, 401 planted cases.
+- 3. Gates: 23 gates in `gates/gates.toml`, 402 planted cases.
 - 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 63 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 401 cases.
+- 7. Tools: 65 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 8. G0 planted cases per gate: 402 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1758 tests in 77 files.
+- 12. Test suite: 1807 tests in 82 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -112,7 +112,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 23 gates in `gates/gates.toml`, 401 planted cases.
+**Total:** 23 gates in `gates/gates.toml`, 402 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
@@ -138,7 +138,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 67 | 48 | 19 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
 | FAMCHECK | `gates/famcheck_check.py` | FAMCHECK: a family's Lean checker on its planted faults, as a gate G0 can test (v0.1.8.1 step 18). | `gates/fixtures/famcheck` | 15 | 8 | 7 |
-| FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 10 | 9 | 1 |
+| FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 11 | 10 | 1 |
 | PASSLEDGER | `gates/passledger_check.py` | The pass ledger (v0.1.8.1 step 18, speed item 1), as a gate G0 can test: the real ledger (python/custodes_cert/passledger.py: key_of, lookup, record) and G3's own use of it (gates/g3_replay.py: led... | `gates/fixtures/passledger` | 10 | 9 | 1 |
 | WORKSPACE | `gates/workspace_check.py` | Workspaces without a clone, and the GUI without Tk (v0.1.8.2 items 2 and 3), as a gate G0 can test. | `gates/fixtures/workspace` | 9 | 6 | 3 |
 
@@ -386,7 +386,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 63 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+**Total:** 65 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -394,6 +394,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/beartype_step.py` | Beartype tool step (steps.toml id `beartype`), and the claw activation the test suite uses. |
 | `tools/cgpeak.sh` | tools/cgpeak.sh PEAKFILE COMMAND [ARGS...] (called by tools/timed.sh) |
 | `tools/challenge_bootstrap.py` | Bootstrap the challenge files of a target from its current library (v0.1.8 step 6.5). One-time tool. |
+| `tools/ci_pytest.sh` | The CI job of .github/workflows/custodes-ci.yml, runnable the same way on any checkout: |
 | `tools/coop_faults.py` | Run the coalition corpus and its planted faults through every layer, and the sabotage checks. |
 | `tools/crosshair.toml` | CrossHair configuration (unit U12), read by tools/crosshair_step.py. |
 | `tools/crosshair_step.py` | CrossHair tool step (steps.toml id `crosshair`): symbolic search for counterexamples to the contracts on the pure helpers of python/check_kan_bounds.py and python/check_verdicts.py. |
@@ -453,6 +454,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/timed.sh` | Run one command, time it and record it in the timing ledger (python/custodes_cert/timings.py). |
 | `tools/typecheck_step.py` | Type checking tool step (steps.toml ids `mypy` and `pyright`). |
 | `tools/voting_faults.py` | Run the collective-decision corpus (family F3) and its planted faults through every layer, and the sabotage checks. |
+| `tools/worktree_life.py` | Worktree lifecycle: every worktree of this repository moves through five states, and each transition is one line of an append-only, hash-chained registry outside any checkout (standard library only). |
 
 ### custodes_cert package
 
@@ -511,7 +513,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 8. G0 planted cases per gate
 
-**Total:** 401 cases.
+**Total:** 402 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -985,7 +987,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_sat_checker_refuses_no_empty` | pass | sat_no_empty.json: Custodes.Social.Rup.check refuses it, as expected; poc_3var.json: Custodes.Social.Rup.check accepts it, as expected |
 | `pass_voting_checker_refuses_fault` | pass | vote_condorcet_tie_claimed.json: Custodes.Social.Voting.checkCondorcetWinner refuses it, as expected; condorcet_winner_simple.json: Custodes.Social.Voting.checkCondorcetWinner accepts it, as expected |
 
-### FAMSCOPE (`gates/fixtures/famscope`, 10 cases)
+### FAMSCOPE (`gates/fixtures/famscope`, 11 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -993,12 +995,13 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_declared_kind_not_registered` | fail | unregistered: Q.lp_iis_minimum is declared in family minimal_infeasibility |
 | `fail_family_without_limits` | fail | no_limits: family marginal_problems states no claim or no limit |
 | `fail_kind_without_scope_text` | fail | undeclared: Q.vote_copeland is registered under Q.vote_ but family collective_decision gives it no scope text |
+| `fail_scope_exclusion_unknown` | fail | scope_exclude: README.md is not a known scope exclusion |
 | `fail_tool_on_trusted_path` | fail | tool_trusted_path: the untrusted tool drat-trim is named in gate.py, a file on a gate's trusted path |
 | `fail_tool_pin_mismatch` | fail | tool_pin: drat-trim commit '2e3b2dc0ecf938addbd779d42877b6ed69d9a986' differs from the pin |
 | `fail_tool_undeclared` | fail | tool_undeclared: cadical is pinned in tools/sat/pins.toml but not declared as an untrusted tool |
 | `fail_z3_family_mismatch` | fail | z3_mismatch: Q.mod_conditional is decided by Z3 family moderation, family moderation declares lp |
 | `fail_z3_family_not_allowed` | fail | z3_not_allowed: family collective_decision declares Z3 family voting, which G8 does not allow |
-| `pass_shipped_declarations` | pass | coalitions: 2 kinds declared; collective_decision: 7 kinds declared; minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp; marginal_problems: 5 kinds declared; boolean_sat: 2 kinds declared, 3 limits, Z3 sat; docu... |
+| `pass_shipped_declarations` | pass | coalitions: 2 kinds declared; collective_decision: 7 kinds declared; minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp; marginal_problems: 5 kinds declared; boolean_sat: 2 kinds declared, 3 limits, Z3 sat; scop... |
 
 ### PASSLEDGER (`gates/fixtures/passledger`, 10 cases)
 
@@ -1284,7 +1287,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1758 tests in 77 files.
+**Total:** 1807 tests in 82 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1297,6 +1300,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_beartype_claw.py` | 8 |
 | `tests/test_cadabra_step.py` | 3 |
 | `tests/test_certbatch.py` | 9 |
+| `tests/test_ci_job.py` | 5 |
 | `tests/test_coop.py` | 17 |
 | `tests/test_crosshair_step.py` | 2 |
 | `tests/test_declcert.py` | 9 |
@@ -1312,6 +1316,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_drafts.py` | 27 |
 | `tests/test_errata.py` | 11 |
 | `tests/test_family_wiring.py` | 11 |
+| `tests/test_famscope_exclusions.py` | 5 |
 | `tests/test_feature_audit.py` | 3 |
 | `tests/test_g3_known.py` | 6 |
 | `tests/test_g3_pathb.py` | 7 |
@@ -1319,6 +1324,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_g3_run_record.py` | 4 |
 | `tests/test_g3_signals.py` | 7 |
 | `tests/test_git_maint.py` | 23 |
+| `tests/test_githooks.py` | 11 |
 | `tests/test_gui.py` | 15 |
 | `tests/test_heartbeats.py` | 4 |
 | `tests/test_iis.py` | 19 |
@@ -1339,6 +1345,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_mut_schema.py` | 12 |
 | `tests/test_passledger.py` | 40 |
 | `tests/test_preflight.py` | 121 |
+| `tests/test_preflight_git_maint.py` | 10 |
 | `tests/test_release_docs_check.py` | 24 |
 | `tests/test_release_pin.py` | 14 |
 | `tests/test_release_policy.py` | 35 |
@@ -1367,6 +1374,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_treehash.py` | 4 |
 | `tests/test_voting.py` | 30 |
 | `tests/test_workspace.py` | 26 |
+| `tests/test_worktree_life.py` | 18 |
 
 ## 13. Self-test pool and claim map
 
