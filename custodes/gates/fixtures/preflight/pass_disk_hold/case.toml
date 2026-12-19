@@ -1,0 +1,4 @@
+[case]
+check = "disk-hold"
+need_gb = 0.001
+reserve_gb = 0.0

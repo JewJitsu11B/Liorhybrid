@@ -83,7 +83,7 @@ R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg",
-                 "kind")
+                 "kind", "disk_gb")
 # A2 (v0.1.8.1 step 15): a step's kind. "decide" (the default) decides release or refuse; "record" runs and its
 # verdict is reported and signed, but never decides: only whether it ran at all (Policy/Gate.lean, judgeK).
 KINDS = ("decide", "record")
@@ -139,6 +139,7 @@ class Step:
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
     release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
     kind: str = "decide"        # "record": runs, verdict recorded and signed, never decides (A2)
+    disk_gb: float | None = None   # GB it may write; None: the preflight's small default (disk hold)
 
     @property
     def is_tool_step(self) -> bool:
@@ -301,6 +302,16 @@ def _step_timeout(t: dict[str, object], where: str) -> int | None:
     return v
 
 
+def _step_disk(t: dict[str, object], where: str) -> float | None:
+    """A step's optional disk_gb: the GB it may write, a non-negative number (the preflight's disk hold)."""
+    if "disk_gb" not in t:
+        return None
+    v = t["disk_gb"]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v >= 0:
+        raise ConfigError(f"{where} disk_gb must be a non-negative number of GB")
+    return float(v)
+
+
 def _parse_step(raw: object, n: int) -> Step:
     t = _table(raw, f"steps.toml step {n}")
     sid = _str(t.get("id"), f"steps.toml step {n} id") if "id" in t else f"#{n}"
@@ -328,7 +339,7 @@ def _parse_step(raw: object, n: int) -> Step:
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
                 timeout_s=_step_timeout(t, where), builds=_builds(t, where),
                 release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False,
-                kind=_kind(t, sid, where))
+                kind=_kind(t, sid, where), disk_gb=_step_disk(t, where))
 
 
 def _kind(t: Mapping[str, object], sid: str, where: str) -> str:
@@ -1133,8 +1144,9 @@ PREFLIGHT_STEP = "preflight"
 
 
 def _heavy(s: Step) -> bool:
-    """A step that builds, runs alone or replays kernels: it never starts without the preflight."""
-    return bool(s.builds) or s.exclusive or s.id == "g3"
+    """A step that builds, runs alone, replays kernels or declares a disk need (disk_gb): it never starts without
+    the preflight (and so never without its disk hold)."""
+    return bool(s.builds) or s.exclusive or s.id == "g3" or s.disk_gb is not None
 
 
 def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: list[str],
@@ -1146,7 +1158,7 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
         on_event({"kind": "start", "step": pre.id, "text": pre.title})
     steps = [s for s in reg.steps if s.id in selected and s.id != pre.id]
     plans = [preflight.StepPlan(s.id, tuple(s.command) + (("--release",) if s.release_arg and cfg.release else ()),
-                                s.timeout_s) for s in steps]
+                                s.timeout_s, s.disk_gb) for s in steps]
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     g3 = reg.step("g3") if "g3" in selected else None
     settings: preflight.G3Settings | None = None
@@ -1169,7 +1181,8 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
     if not res.ok:
         if on_event is not None:
             on_event({"kind": "end", "step": pre.id, "status": "ERROR", "text": res.summary(), "elapsed_s": elapsed})
-        raise PreflightRefused("preflight refused the run before any step started:\n  "
+        head = (res.holds[0] + "\n") if res.holds else ""   # a disk hold leads the message (HOLD: ...)
+        raise PreflightRefused(head + "preflight refused the run before any step started:\n  "
                                + "\n  ".join(res.findings))
     if on_event is not None:
         on_event({"kind": "end", "step": pre.id, "status": "PASS", "text": res.summary(), "elapsed_s": elapsed})
@@ -1738,9 +1751,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.report_dir = Path(a.report_dir).resolve()
         rep = run(reg, cfg, root, on_event=_print_event)
     except RunnerError as e:
-        print(f"custodiet run: {e}", file=sys.stderr)
+        held = str(e).startswith(preflight.R_HOLD)   # a disk hold: its HOLD line comes first, unprefixed
+        print(str(e) if held else f"custodiet run: {e}", file=sys.stderr)
         if isinstance(e, PreflightRefused):   # a setup error: a process error the preflight caught in seconds
-            first = next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
+            first = str(e).splitlines()[0] if held else \
+                next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
             incidents.capture(source="runner preflight", phase="release" if a.release else "gate",
                               what=f"preflight refused the run: {first}"[:600])
         return 2
