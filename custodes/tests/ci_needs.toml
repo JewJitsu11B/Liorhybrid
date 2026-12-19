@@ -4,3 +4,126 @@
 # limits that to the named tests of the file. The battery runs all of them; CI deselects them with
 #   pytest -m "not lean and not gpu and not signing"
 # A file goes here only with the reason it cannot run on a runner, never because it fails.
+# Not listed: tests that skip themselves at run time for a tool outside these three (cadabra2, a Tk display,
+# pdflatex or pdftotext, the Rust custodiet command); on a runner they report SKIPPED with that reason.
+# The entries below are exactly the tests that skip for a missing Lean toolchain in a run without one.
+
+[[file]]
+path = "test_declcert.py"
+marker = "lean"
+why = "G3 runs on a Lean project: needs the Lean toolchain (elan)"
+tests = [
+  "test_g3_release_run_certifies_the_cone",
+  "test_g3_default_run_writes_an_unsigned_bundle",
+  "test_g3_release_run_refuses_an_unsigned_bundle",
+]
+
+[[file]]
+path = "test_declledger.py"
+marker = "lean"
+why = "G3 runs on a Lean project: needs the Lean toolchain (elan)"
+tests = [
+  "test_g3_cold_then_unchanged_then_one_line",
+]
+
+[[file]]
+path = "test_declledger_incremental.py"
+marker = "lean"
+why = "G3 runs on a Lean project: needs the Lean toolchain (elan)"
+tests = [
+  "test_incremental_equals_cold",
+]
+
+[[file]]
+path = "test_g3_run_record.py"
+marker = "lean"
+why = "G3 units replayed by the Lean kernel: needs the Lean toolchain (elan)"
+tests = [
+  "test_passing_unit_leaves_a_record",
+  "test_failing_unit_is_recorded_as_failing",
+]
+
+[[file]]
+path = "test_heartbeats.py"
+marker = "lean"
+why = "the G2 fixtures run the axiom audit with lake"
+tests = [
+  "test_g2_sabotage_is_caught_by_g0",
+]
+
+[[file]]
+path = "test_membudget.py"
+marker = "lean"
+why = "compares with the Lean executable custodes-budget (lake build)"
+tests = [
+  "test_python_decision_equals_lean",
+]
+
+[[file]]
+path = "test_preflight.py"
+marker = "lean"
+why = "toolchain, pinned binary and G3 cases need the Lean toolchain and a lean/ build"
+tests = [
+  "test_check_on_its_case[fail_binary_hash]",
+  "test_check_on_its_case[fail_binary_hash_leanexport]",
+  "test_check_on_its_case[fail_binary_shadow]",
+  "test_check_on_its_case[fail_binary_unpinned]",
+  "test_check_on_its_case[fail_g3_export_format]",
+  "test_check_on_its_case[fail_g3_export_unwritable]",
+  "test_check_on_its_case[fail_g3_stale_build]",
+  "test_check_on_its_case[pass_binaries_real]",
+  "test_check_on_its_case[pass_g3_all_real]",
+  "test_check_on_its_case[pass_g3_built]",
+  "test_check_on_its_case[pass_g3_export_real]",
+  "test_check_on_its_case[pass_toolchain_real]",
+  "test_cli_checks_the_job_command",
+  "test_leanexport_without_a_pin_is_refused",
+  "test_sabotage_unpinning_leanexport_is_caught_by_g0",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_COVERAGE]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_ESTIMATE]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_EXPORT_DIR]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_FORMAT]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_KERNEL]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_MODE]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_STALE]",
+  "test_sabotage_of_each_check_is_caught_by_g0[G_UNIT_MEMORY]",
+  "test_sabotage_of_each_check_is_caught_by_g0[R_HASH]",
+  "test_sabotage_of_each_check_is_caught_by_g0[R_SHADOW]",
+  "test_sabotage_of_each_check_is_caught_by_g0[R_TOOLCHAIN]",
+  "test_sabotage_of_each_check_is_caught_by_g0[R_UNPINNED]",
+]
+
+[[file]]
+path = "test_release_policy.py"
+marker = "lean"
+why = "compares with the Lean release policy (lake build custodes-policy, Custodes.Policy.Gate)"
+tests = [
+  "test_exit_code_agrees_with_lean_runCode",
+  "test_all_pass_releases",
+  "test_every_single_gate_deviation_refuses_naming_the_gate",
+  "test_other_step_blocks_release",
+  "test_unreadable_report_is_no_decision",
+  "test_reused_is_not_pass",
+  "test_run_code_with_reused",
+  "test_reused_theorems_axioms",
+  "test_record_only_planted_cases[deciding_fail_with_record_pass]",
+  "test_record_only_planted_cases[record_absent]",
+  "test_record_only_planted_cases[record_error_tries_to_refuse]",
+  "test_record_only_planted_cases[record_fail_tries_to_refuse]",
+  "test_record_only_planted_cases[record_pass_stands_in_for_gate]",
+  "test_record_only_planted_cases[record_pass_stands_in_for_step]",
+  "test_record_only_planted_cases[record_reused]",
+  "test_record_only_planted_cases[record_skipped]",
+  "test_record_only_unknown_kind_is_no_decision",
+  "test_record_only_exit_code_agrees_with_runCodeK",
+  "test_record_theorems_axioms",
+  "test_sabotage_policy_treating_record_only_as_deciding_is_caught",
+]
+
+[[file]]
+path = "test_selftest_pins.py"
+marker = "lean"
+why = "the nanoda_bin pin of the installed Lean toolchain"
+tests = [
+  "test_nanoda_pin_on_this_machine",
+]

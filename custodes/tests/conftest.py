@@ -102,7 +102,8 @@ else:  # pyproject's floor is 3.10, where tomllib does not exist; the suite itse
 
 
 def ci_needs(path: Path = CI_NEEDS) -> dict[str, tuple[str, str, frozenset[str]]]:
-    """file name -> (marker, reason, the tests it applies to; empty: every test of the file)."""
+    """file name -> (marker, reason, the tests it applies to: a function name covers all its parameters, a name
+    with [params] one instance; empty: every test of the file)."""
     doc = _load_toml(path.read_text(encoding="utf-8"))
     out: dict[str, tuple[str, str, frozenset[str]]] = {}
     for e in doc.get("file", []):
@@ -120,7 +121,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if e is None:
             continue
         marker, why, only = e
-        if not only or getattr(item, "originalname", item.name) in only:
+        if not only or item.name in only or getattr(item, "originalname", item.name) in only:
             item.add_marker(getattr(pytest.mark, marker)(reason=why))
 
 

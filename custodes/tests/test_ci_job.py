@@ -49,7 +49,8 @@ def test_listed_files_and_tests_exist_with_reasons() -> None:
         assert marker in conftest.CI_MARKERS and why.strip(), name
         defined = {n.name for n in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
                    if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")}
-        assert only <= defined, (name, sorted(only - defined))
+        funcs = {t.split("[", 1)[0] for t in only}
+        assert funcs <= defined, (name, sorted(funcs - defined))
 
 
 def test_lock_pins_the_battery_checkers() -> None:
