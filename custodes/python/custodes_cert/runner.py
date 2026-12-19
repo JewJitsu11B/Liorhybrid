@@ -63,7 +63,7 @@ from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
 from . import (heartbeats, incidents, launchcheck, passledger, preflight, receipt, release_pin, releasegate,
-               reuseforecast, sign, timings, toolcert, treehash, workspace)
+               reuseforecast, sign, smoke, timings, toolcert, treehash, workspace)
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -198,6 +198,7 @@ class RunConfig:
     incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
     checklist: Path | None = None   # command line only (--checklist): the METT-TC checklist a release needs
     dists: Path | None = None       # command line only (--dists): the built wheels and sdist a release receipt binds
+    fail_fast: bool | None = None   # stop at the first failed deciding step; None: on for a release run (smoke.py)
 
 
 class Event(TypedDict, total=False):
@@ -1190,11 +1191,13 @@ def run_budget_gb() -> int:
     return g if g > 0 else POOL_GB
 
 
-def schedule_order(steps: Sequence[Step]) -> list[Step]:
+def schedule_order(steps: Sequence[Step], cheap_first: bool = False) -> list[Step]:
     """The order ready steps start in: run_first steps (G0) first, then longest estimate first (est_s, then file
     order), so the long steps take the first slots and the short ones fill in around them; the run lasts about as
     long as its longest chain."""
     pos = {s.id: i for i, s in enumerate(steps)}
+    if cheap_first:   # fail-fast: every cheap step before any long one (smoke.schedule_key)
+        return sorted(steps, key=lambda s: smoke.schedule_key(s, pos[s.id]))
     return sorted(steps, key=lambda s: (not s.run_first, -s.est_s, pos[s.id]))
 
 
@@ -1208,7 +1211,7 @@ def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome]
     if not steps:
         return
     ids = {s.id for s in steps}
-    pending = schedule_order(steps)
+    pending = schedule_order(steps, smoke.fail_fast_on(ctx.cfg))
     running: dict[concurrent.futures.Future[StepOutcome], Step] = {}
     done: set[str] = set()
 
@@ -1243,6 +1246,7 @@ def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome]
                     outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"runner error: {e}", None, [])
                     ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
                 done.add(s.id)
+                smoke.on_outcome(ctx, s, outcomes[s.id])   # fail-fast: the first failed deciding step stops the run
 
 
 def _run_wave(ctx: _Ctx, wave: Sequence[Step], outcomes: dict[str, StepOutcome]) -> None:
@@ -1954,6 +1958,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--cold", action="store_true",
                     help="with --release only: a cold release (v0.2), CUSTODES_COLD=1, nothing reused; the policy "
                          "refuses any REUSED step")
+    ap.add_argument("--fail-fast", action=argparse.BooleanOptionalAction,
+                    help="stop at the first failed deciding step and say which (default: on for --release)")
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
     ap.add_argument("--checklist", help="the METT-TC launch checklist a release run needs (or "
                                         f"${launchcheck.CHECKLIST_ENV})")
@@ -1997,6 +2003,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.release = True
         if a.cold:
             cfg.cold = True        # only from the command line: the runner never sets it (v0.2 passes --cold)
+        if a.fail_fast is not None:
+            cfg.fail_fast = a.fail_fast
         if a.report_dir:
             cfg.report_dir = Path(a.report_dir).resolve()
         if a.checklist:
