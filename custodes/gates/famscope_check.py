@@ -95,9 +95,18 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
             rep.note(f"{fid}: {len(listed)} kinds declared, {len(limits)} limits, Z3 {z3 or 'none'}")
 
 
+SELFTEST_OUTPUT_PREFIX = "custodiet-selftest"   # the self-tests' own output files (gitignored); see _globbed
+
+
 def _globbed(root: Path, include: list[str], exclude: list[str]) -> list[Path]:
     out = {p for pat in include for p in root.glob(pat) if p.is_file()}
     out -= {p for pat in exclude for p in root.glob(pat)}
+    # The self-tests write their reports into the checkout root (custodiet-selftest-advanced-report.md, gitignored),
+    # and those reports quote the refusal text of the rule below. Reading them made a failed self-test fail the next
+    # FAMSCOPE run, and that run's own log poisoned the one after (19 Dec 2026 cold battery, G0). They are output, not
+    # documents of the repository, and the tools that walk the tree (selftest_sample, selftest_advanced) skip them by
+    # the same prefix. This is not an exclusion of a document: KNOWN_EXCLUDES stays closed.
+    out = {p for p in out if not p.name.startswith(SELFTEST_OUTPUT_PREFIX)}
     return sorted(out)
 
 
