@@ -24,10 +24,10 @@
 \draw[->] (ex.south) -- ++(0,-0.25) -| (k1.north);
 \draw[->] (ex.south) -- ++(0,-0.25) -| (k2.north);
 \draw[->] (u.west) -- ++(-0.3,0) |- (pb.west);
-\node[note] at (2,-7.3) {v0.1.8.1 cold signed run: 3 h 13 min (11,571 s); G3 3,367 s (29\%); longest step the advanced self-test, 7,531 s.\\One fresh replay of a certificate's import closure (manual audit): about 1,250 s and 5.5 GB.};
+\node[note] at (2,-7.3) {v0.1.8.1 cold signed run: 3~h~13~min (11,571~s); G3 3,367 s (29\%); longest step the advanced self-test, 7,531 s.\\One fresh replay of a certificate's import closure (manual audit): about 1,250 s and 5.5 GB.};
 % ---------------- right: the ledger design ----------------
 \begin{scope}[xshift=9.2cm]
-\node[hd] at (2,0.8) {Ledger design (design, in progress)};
+\node[hd] at (2,0.8) {Declaration ledger (in progress)};
 \node[box,ww,prog] (c) at (2,0) {compile and export \textbf{once}, cached by the hashes of the \texttt{.olean} files};
 \node[box,ww,prog] (key) at (2,-1.5) {each declaration: key $=$ Merkle node of name, type and value hash, dependency keys, toolchain, both checkers, policy};
 \node[box,ww,prog] (look) at (2,-3.0) {look up the key in the append-only, hash-chained ledger (signed head; counter and checkpoint against rollback)};
@@ -39,7 +39,7 @@
 \draw[->] (look.south) -- ++(0,-0.25) -| (hit.north);
 \draw[->] (look.south) -- ++(0,-0.25) -| (miss.north);
 \draw[->] (miss.south) -- (miss.south |- rev.north);
-\node[note] at (2,-7.3) {No numbers: nothing of the design is built or measured. Planned: G3 cold with an empty Library, with no change, and after a one-line change.\\Remaining trust: an attacker who replaces the ledger and every checkpoint together.};
+\node[note] at (2,-7.3) {Measured so far: 231,004 keys; verification 0.4 to 0.5~s. No speedup claimed yet. Planned: G3 cold with an empty Library, with no change, and after a one-line change.\\Remaining trust: an attacker who replaces the ledger and every checkpoint together.};
 \end{scope}
 \draw[black!35,dashed] (6.6,1.2) -- (6.6,-8.0);
 \end{tikzpicture}

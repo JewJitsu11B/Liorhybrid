@@ -7,9 +7,9 @@
   done/.style={fam,fill=green!14,draw=green!45!black},
   prog/.style={fam,fill=yellow!22,draw=orange!70!black},
   plan/.style={fam,fill=black!4,draw=black!50},
-  hard/.style={fam,fill=blue!6,draw=blue!50!black},
+  hard/.style={fam,fill=green!14,draw=blue!50!black,thick},
   sem/.style={fam,fill=violet!7,draw=violet!60!black},
-  goal/.style={fam,fill=red!5,draw=red!55!black,very thick},
+  goal/.style={fam,fill=cyan!6,draw=cyan!45!black,very thick},
   asp/.style={fam,fill=white,draw=black!50,dashed},
   cand/.style={fam,fill=orange!6,draw=orange!80!black,dash dot,thick},
   key/.style={draw,rounded corners=2pt,minimum width=0.5cm,minimum height=0.3cm},
@@ -30,9 +30,9 @@
   \node[done] at (0,-2*\dy) {\textbf{Probability (partial)}: marginals, Farkas no-coupling witnesses};
   % v0.1.6
   \node[done] (f1) at (\dx,0) {\textbf{F1 Optimization}: LP optimal, infeasible, unbounded (commit 97b5c77)};
-  \node[done] (f2) at (\dx,-\dy) {\textbf{F2 Strategic games}: 14 claim kinds, Nash to interval games (PR 59)};
-  \node[done] at (\dx,-2*\dy) {\textbf{Dependency pinning}: hashed lock file, actions pinned by SHA (PR 59)};
-  \node[done] at (\dx,-3*\dy) {\textbf{Planted cases}: 9 new G0 cases for F1 and F2, 115 in all (PR 60)};
+  \node[done] (f2) at (\dx,-\dy) {\textbf{F2 Strategic games}: 14 claim kinds, Nash to interval games (pull request~59)};
+  \node[done] at (\dx,-2*\dy) {\textbf{Dependency pinning}: hashed lock file, actions pinned by SHA (pull request~59)};
+  \node[done] at (\dx,-3*\dy) {\textbf{Planted cases}: 9 new G0 cases for F1 and F2, 115 in all (pull request~60)};
   \draw[->,thick,black!55] (f1) -- (f2);
   % v0.1.8
   \node[done] at (2*\dx,0) {\textbf{Build once}, release rule gaps closed, replay binaries pinned by hash};
@@ -41,23 +41,23 @@
   \node[done] at (2*\dx,-3*\dy) {\textbf{Signed} receipts; sandbox; \textbf{attacks}, 31 of 31 refused};
   \node[hard] at (2*\dx,-4*\dy) {\textbf{Library}: per-declaration certificates on demand; signed reuse};
   % v0.1.8.1
-  \node[done] at (3*\dx,0) {\textbf{Released 18 Dec.\ 2026}: PyPI; GitHub release with 4 assets; signed battery after it: \textbf{refused} (G8)};
+  \node[done] at (3*\dx,0) {\textbf{Released 18 December 2026}: PyPI; GitHub release with 4 assets; signed battery after it: \textbf{refused} (G8)};
   \node[done] at (3*\dx,-\dy) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation};
   \node[done] at (3*\dx,-2*\dy) {\textbf{F3b Social choice by SAT}: Arrow, 3 voters, 3 alternatives};
   \node[done] at (3*\dx,-3*\dy) {\textbf{Coalitions}; \textbf{minimal infeasibility}: Farkas set, every condition needed};
   \node[done] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}; \textbf{marginal problems}: bounds over matching joints};
   \node[hard] at (3*\dx,-5*\dy) {\textbf{Release tooling}: preflight, record-only steps, release principal, incident log, pass ledger};
   % v0.1.8.2
-  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (PR 84, \textbf{merged}; not released)};
-  \node[prog] at (4*\dx,-\dy) {\textbf{Battery paused} at G3 (main, 64753de, 18 Dec.); fresh-install test not run};
-  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 certificate ledger}: hash-keyed declarations, signed head (in progress, nothing built)};
+  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (pull request~84, \textbf{merged}; not released)};
+  \node[prog] at (4*\dx,-\dy) {\textbf{Battery paused} at G3 (main, 64753de, 18 December 2026); fresh-install test not run};
+  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 declaration ledger}: hash-keyed declarations, signed head; scale measured, tests running};
   % legend (row 1, right)
   \node[key,fill=green!14,draw=green!45!black] (k1) at (4*\dx-1.5,-2.85*\dy) {};\node[right] at (k1.east) {verified (released)};
   \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (4*\dx-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
   \node[key,fill=black!4,draw=black!50] (k3) at (4*\dx-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
-  \node[key,fill=blue!6,draw=blue!50!black] (k4) at (4*\dx-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening};
+  \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (4*\dx-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening (released)};
   \node[key,fill=violet!7,draw=violet!60!black] (k7) at (4*\dx-1.5,-2.85*\dy-1.8) {};\node[right] at (k7.east) {semiotics corpora};
-  \node[key,fill=red!5,draw=red!55!black,very thick] (k5) at (4*\dx-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
+  \node[key,fill=cyan!6,draw=cyan!45!black,very thick] (k5) at (4*\dx-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
   \node[key,draw=black!50,dashed] (k6) at (4*\dx-1.5,-2.85*\dy-2.7) {};\node[right] at (k6.east) {aspiration};
   \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (4*\dx-1.5,-2.85*\dy-3.15) {};\node[right] at (k8.east) {design candidate};
   % ================= row 2: planned =================
@@ -77,14 +77,14 @@
   % v0.1.10
   \node[plan] at (\dx,\rtwo) {\textbf{Cert Library of Alexandria}: find what is certified, fail-fast checks, lint drafts};
   \node[plan] at (\dx,\rtwo-\dy) {\textbf{Its lemma certificates}: Mathlib and Physlib replayed on first use, signed, reused};
-  \node[plan] at (\dx,\rtwo-2*\dy) {\textbf{Addressing} (plan): derived address; namespace \texttt{cert.cat.kan.left}; SQLite index};
+  \node[plan] at (\dx,\rtwo-2*\dy) {\textbf{Addressing} (planned): derived address; namespace \texttt{cert.cat.kan.left}; SQLite index};
   % v0.2
   \node[goal] at (2*\dx,\rtwo) {\textbf{Phase 2, suppression}: every cataloged attack refused for its named reason};
   \node[goal] at (2*\dx,\rtwo-\dy) {\textbf{Public alpha}: paper review, local files in the GUI, clean install, CI green};
   % v0.2.1
   \node[plan] at (3*\dx,\rtwo) {\textbf{Regulator}: signed, locked applicability ruling; core and four profiles};
   \node[plan] at (3*\dx,\rtwo-\dy) {\textbf{Auditor}: artifacts only, planted faults, signed sign-off; \texttt{Review.lean}};
-  \node[plan] at (3*\dx,\rtwo-2*\dy) {\textbf{Synthesis-paper stress test}: run once 18 Dec.; acceptable after listed revisions; rev.~1 draft};
+  \node[plan] at (3*\dx,\rtwo-2*\dy) {\textbf{Synthesis-paper stress test}: run once 18 December 2026; acceptable after listed revisions; rev.~1 draft};
   \node[cand] at (3*\dx,\rtwo-3*\dy) {\textbf{Admissible discretion}: Kan band, forced / permitted / excluded};
   \node[plan] at (3*\dx,\rtwo-4*\dy) {\textbf{Retrospective discovery benchmark}: preregistered, two arms, H1 to H6 (planned)};
   % after v0.2
