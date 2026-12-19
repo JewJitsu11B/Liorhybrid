@@ -78,7 +78,11 @@ def package_sources(lean: Path) -> dict[str, Path]:
 def imports_of(src: Path) -> list[str]:
     """The modules a source file imports: its header only (comments removed, then the leading `module`,
     `prelude` and `import` lines)."""
-    text = src.read_text(encoding="utf-8", errors="replace")
+    return imports_in(src.read_text(encoding="utf-8", errors="replace"))
+
+
+def imports_in(text: str) -> list[str]:
+    """imports_of, on source text."""
     text = re.sub(r"/-.*?-/", " ", text, flags=re.S)        # block and doc comments
     text = re.sub(r"--[^\n]*", "", text)                    # line comments
     mods: list[str] = []

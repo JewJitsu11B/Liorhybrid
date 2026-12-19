@@ -64,7 +64,7 @@ head, no revocation, no freshness checkpoint, no export or OleanDigest cache. Re
 | --- | --- |
 | `python/custodes_cert/declledger.py` (new) | The ledger. `$CUSTODES_ALEXANDRIA/ledger/ledger.jsonl` (append-only, one canonical JSON line per entry, each with `prev`), `head.json` + `.sig` (counter, line count, last line hash, previous head id, date; one signature per append batch). Entries: `batch` (a certificate file and its sha256), `cert` (a node key, pointing at its batch line), `revoke` (key and reason), `unit` (a whole-unit record), `pathb` (a path B result). `open_ledger` verifies the head signature once, walks the chain once, checks the checkpoints, and builds in-memory tables; every later lookup is a dict membership test. `plan` decides per node key: reusable, or why not (not certified, revoked, a dependency not reusable, a dependency certified on a later line, certificate file changed). `append` re-verifies under a file lock, appends, signs one new head, writes the pin. CLI: `status`, `verify`, `revoke --key --reason`. |
 | `python/custodes_cert/declcert.py` | `node_key(..., policy)`: the policy fingerprint (sha256 of permitted axioms, nanoda settings, toolchain, binary pins) is bound into every node key when the ledger is on. Bundles get a per-run file name, so a recorded certificate file is never rewritten. |
-| `gates/g3_replay.py` | Item 8 of the docstring. Per unit: a unit key (sha256 of every .olean on LEAN_PATH, sources, G3 code, policy); a live unit record means the unit is reused whole (no export, no kernel, no path B). Otherwise the cached export and OleanDigest output are reused if their recorded sha256 still holds, else exported. Every declaration is keyed, `plan` runs, every reusable theorem is turned into an axiom of the same name, universe parameters and type (`rewrite_export`), and `temp_axioms` re-checks the rewrite line by line independently: only certified theorems, never definitions, inductives or uncertified theorems. Step 1's axiom check excludes exactly those names; nanoda gets them in `permitted_axioms` with `unpermitted_axiom_hard_error: true` (now always on); leanchecker reads the same rewritten export. Path B runs only on modules whose path B key is not alive. Entries are appended once per run, after every unit, only for units that passed everything. The OleanDigest binary is compiled once per toolchain and cached by the sha256 of `lean` and the driver. Release: every node key of every unit must be alive in the ledger after the append. The run reports "certified fresh / reused by key / checked in full / path B". |
+| `gates/g3_replay.py` | Item 8 of the docstring. Per unit: a unit key by content only (its modules, emitted sources, the .olean content by module name of every module they import transitively across all packages, G3 code, policy; see section 4); a live unit record means the unit is reused whole (no export, no kernel, no path B). Otherwise the cached export and OleanDigest output are reused if their recorded sha256 still holds, else exported. Every declaration is keyed, `plan` runs, every reusable theorem is turned into an axiom of the same name, universe parameters and type (`rewrite_export`), and `temp_axioms` re-checks the rewrite line by line independently: only certified theorems, never definitions, inductives or uncertified theorems. Step 1's axiom check excludes exactly those names; nanoda gets them in `permitted_axioms` with `unpermitted_axiom_hard_error: true` (now always on); leanchecker reads the same rewritten export. Path B runs only on modules whose path B key is not alive. Entries are appended once per run, after every unit, only for units that passed everything. The OleanDigest binary is compiled once per toolchain and cached by the sha256 of `lean` and the driver. Release: every node key of every unit must be alive in the ledger after the append. The run reports "certified fresh / reused by key / checked in full / path B". |
 | `python/custodes_cert/receipt.py` | Optional `declledger_head` in every signed run receipt: the ledger checkpoint, a second, signed copy beside the pin file. |
 | `gates/declledger_check.py`, `gates/fixtures/declledger/` (23 cases), `gates/gates.toml` | G0 gate DECLLEDGER. Fixture builder `_build/build_fixtures.py`; `_build/build_export.py` makes the small real export the axiom cases use. |
 | `tests/test_declledger.py` | Unit tests and G3 end to end on a copy of `pass_decide`: cold fills, unchanged does no export and no kernel call, a one-line change re-checks only what changed. |
@@ -100,9 +100,80 @@ head, no revocation, no freshness checkpoint, no export or OleanDigest cache. Re
   are not re-run on it. Definitions and inductives are always checked whole, so a reused theorem's statement is
   re-typechecked every run, only its proof is not.
 - Path B (leanchecker on .olean files) on the aggregate module `Custodes` replays the whole library when it misses,
-  because of leanchecker's prefix expansion; its key changes whenever any module of the unit changes.
+  because of leanchecker's prefix expansion; its key changes whenever any module it imports changes.
+- Seeded certificates (section 4) rest on the signature of the bundle that recorded both kernels' PASS, not on a
+  kernel run in this ledger's history.
 
-## 4. Signing keys (brief item 7)
+## 4. One content-addressed store (ITERATION_TIME_PLAN P1, and P7.1)
+
+1. **One store for every target.** The ledger lives at `$CUSTODES_ALEXANDRIA/ledger` (default
+   `~/.cache/custodes/alexandria/ledger`), outside every checkout: one hash chain, one signed head. custodes,
+   physcheck and liorhybrid open the same store; nothing in its location or its keys names the target.
+2. **Content-only keys.** A declaration's node key is the sha256 of its members (name, kind, Merkle type hash, value
+   hash as exported), its dependency keys, the toolchain, the three checker binary hashes and the policy
+   fingerprint. The whole-unit and path B shortcut keys were the bug: they bound every .olean on LEAN_PATH, so a
+   one-line edit re-keyed every unit and the same unit had a different key in each project. They now bind the
+   .olean content, by module name, of the unit's transitive import closure across all packages (read from the
+   source headers; if any source is missing, the key falls back to every .olean, which is sound but not
+   incremental). No path, project, label or LEAN_PATH enters a key.
+3. **Seeding from signed validation.** The signed run receipts do not record per-module .olean hashes, so they
+   cannot seed. The signed declaration bundles G3 wrote after both kernels passed can: each row is one declaration
+   with its type and value hashes and dependency keys. `tools/ledger_seed.py` (`declseed.py`) imports a bundle only
+   if its signature verifies, every key recomputes, its toolchain and three kernel pins equal today's, and both
+   kernel verdicts are PASS; else it is refused with the reason ("bad signature", "hash mismatch: ..."). Keys are
+   recomputed under today's policy fingerprint, dependencies first. **The policy mapping is a verified fact, not a
+   judgment:** for every seeded node the axiom declarations reachable through its dependency keys (bundle graph
+   only, no kernel run) must be a subset of {propext, Classical.choice, Quot.sound}; a node that fails is not seeded
+   and stays for on-demand checking. **A missing or unauthenticated dependency fails closed:** a bundle naming a
+   dependency key with no row is refused whole; inside `translate` a missing row carries a marker no permitted set
+   contains, so it and all its dependents are refused even if that bundle check were removed; an unsigned bundle is
+   refused whole.
+4. **Own modules per declaration: a limit, moved to P2.** Declaration certificates are per declaration already
+   (an edit re-keys only the edited declaration and its dependents; tested). But the export is per unit, and the
+   Custodes library is one unit of 69 modules, so an own-module edit re-exports the whole library (about 440 s)
+   before the ledger skips the kernels on the unchanged declarations; and path B on the aggregate module `Custodes`
+   replays every module it prefixes (leanchecker's default mode). Splitting the export per module and checking path
+   B per changed module is the first item of P2.
+5. **Self-test G3 on all three targets uses the store**, under `CUSTODES_COLD=1` too: `ledger_applies_to` turns the
+   ledger off only for `CUSTODES_DECLLEDGER=off`, `--fresh-closure`, the tamper hook and G0 fixture targets, never
+   for `CUSTODES_COLD` (tested). Ledger hits are certification, not REUSED: they never enter `rep.reused`, so the
+   step reports PASS and the release policy (which refuses REUSED) is unchanged. A unit reused whole by key also
+   reports PASS (its node keys are all alive in the ledger); this is a policy point for the owner to confirm.
+6. **Per-run audit (P7.1), hashing only.** Every G3 run that opens the store verifies the head signature, the chain
+   and the checkpoints, then recomputes every certified key from its certificate file (`declseed.audit`, the same
+   code seeding uses). A key that does not recompute is revoked for the run (and the revocation appended, signed,
+   at the end); the plan propagates it to every dependent; the run reports the count. No kernel runs. Sampled
+   kernel re-check audits (P7.2 to P7.6) are not in this branch.
+
+Tests (each also run under sabotage, where the removed check must let the fault through), in
+`tests/test_declseed.py`: a good bundle seeds exactly today's keys; bad signature refused; pin mismatch refused; a
+planted extra axiom does not seed, nor its dependents; a deleted dependency row fails closed (both layers); one
+declaration exported from two projects gets one key and one ledger entry; an edit changes only its own key and its
+dependents' keys; unit and path B keys are equal across two project locations, unchanged by an .olean outside the
+import closure, and changed by one inside it; the audit catches a validly signed cert entry whose key its
+certificate file does not produce.
+
+## 5. Measurements (custodes target unless named; times wall clock, peaks RSS)
+
+| Run | Time | Peak | What happened |
+| --- | --- | --- | --- |
+| (a) cold, empty ledger | 3335 s | 15.27 GB | 198,614 declarations checked in full by both kernels; library unit leanchecker 1956 s, nanoda 391 s, export 445 s; ledger 43,888 lines |
+| (b0) after a partial G3 code change | 645.7 s | 5.1 GB | library unit re-exported (442 s); 45,408 declarations reused by key, 28,363 theorems checked as axioms; leanchecker 7.2 s, nanoda 2.5 s |
+| (b) unchanged | 37.95 s | 1.75 GB | all 12 units reused by key; nothing compiled, exported or checked; 31.6 s of it hashing 2.4 GB of .olean files; ledger verified in 0.09 s |
+| (c) one-line edit to an own module | stopped after 20 min | 11 GB | build 4.4 s; every unit re-keyed (the old whole-LEAN_PATH unit key, fixed in section 4) and path B replayed all of Custodes. Stopped on the owner's instruction; the finding is the measurement. |
+| Ledger scale | append+sign 1.1 s; open+verify 0.41 to 0.50 s; 231,004 lookups 0.131 s | 379 MB | 231,005 lines, 38.6 MB |
+| Seeding from signed bundles | 57.7 s (second run, idempotent: 66.1 s, 0 new) | 1.74 GB | 222 bundle files: 55 signed and importable, 167 refused (no signature: written by the unsigned Library Builder measurement mode). 124,523 node keys seeded from 934,654 declaration rows; axiom check 866,358 node checks within the permitted set, 0 refused |
+| N2 (8 edits) | 34 to 45 s per incremental run vs 42 to 47 s cold | | 0 mismatches; small file, so build and export dominate |
+| G0 (all gates) | 177.8 s | 7.3 GB | PASS, 23 DECLLEDGER cases as expected |
+
+**Chain, not a Merkle root.** At 231,005 lines the whole chain verifies in under half a second and every lookup is a
+dict membership test, so a Merkle root over the store buys nothing now. Merkle roots that follow the address tree are
+P4.2, where they replace 231,004 key comparisons with one root comparison per package.
+
+**liorhybrid's 7200 s was not a timeout.** The run exited 0 with G1 1.3 s, G2 3139.1 s, G3 3766.2 s, G4 9.9 s, G6
+90.9 s, all PASS (sum about 7007 s). G2 (3139 s) is not covered by the store.
+
+## 6. Signing keys (brief item 7)
 
 - Declaration bundles, the pass ledger and reuse receipts are signed with `sign.signing_key`: `$CUSTODES_SIGNING_KEY`,
   else `~/.config/custodes/keys/battery`. That battery key exists on this machine and is registered in

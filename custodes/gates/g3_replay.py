@@ -126,7 +126,7 @@ import threading
 import time
 import uuid
 from array import array
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -1015,11 +1015,23 @@ def open_ledger_run(rep: Report, keys_root: Path) -> LedgerRun | None:
         return None
     for n in lg.notes:
         rep.note(f"ledger: {n}")
+    from custodes_cert import declseed
+    t0 = time.monotonic()
+    bad = declseed.audit(lg, policy_of(CUSTODES / "lean"))
+    revokes: list[Table] = []
+    for k, why in bad:
+        if lg.revoked_reason(k) is None:
+            lg.revoked[k] = (0, f"audit: {why}")      # dead for this run; the plan propagates to dependents
+            revokes.append({"op": "revoke", "key": k, "reason": f"audit: {why}"})
+    rep.note(f"ledger: audit recomputed every certified key from its certificate file in "
+             f"{time.monotonic() - t0:.1f} s: " + (f"{len(bad)} MISMATCH(ES), revoked with their dependents "
+                                                   f"(first: {bad[0][0][:16]}: {bad[0][1]})" if bad else
+                                                   "all keys recompute"))
     live = sum(1 for k in lg.certs if lg.alive(k))
     rep.note(f"ledger: verified in {lg.seconds:.2f} s (head counter {lg.head.counter}, {lg.head.count} lines, "
              f"{live} live certified keys, {len(lg.units)} unit records, {len(lg.pathb)} path B records); "
              f"{st}")
-    return LedgerRun(lg, st, keys_root, [], threading.Lock(), set())
+    return LedgerRun(lg, st, keys_root, revokes, threading.Lock(), set())
 
 
 _OLEAN_SETS: dict[str, tuple[str, dict[str, str]]] = {}
@@ -1052,48 +1064,106 @@ def _code_hash() -> str:
     return hashlib.sha256("".join(f"{p.name}:{_sha256_file(p)}\n" for p in paths).encode()).hexdigest()
 
 
+_MODULES: dict[str, tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]] = {}
+
+
+def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]:
+    """Module name -> its .olean files as (suffix, sha256), and module name -> its source file where one is found
+    (own project, or a package root three levels above the package's build/lib/lean). First LEAN_PATH entry wins,
+    as in Lean. No path, project or package location enters the table's values: only module names and content."""
+    with _OLEAN_LOCK:
+        hit = _MODULES.get(str(host))
+    if hit is not None:
+        return hit
+    _, shas = olean_set(host)
+    dirs = [Path(d) for d in lean_path(host, None).split(":") if d and Path(d).is_dir()]
+    files: dict[str, list[tuple[str, str]]] = {}
+    srcs: dict[str, Path] = {}
+    for d in dirs:
+        dr = d.resolve()
+        root = host if dr == (host / ".lake" / "build" / "lib" / "lean").resolve() else (
+            dr.parents[3] if len(dr.parents) > 3 else None)
+        mine: dict[str, list[tuple[str, str]]] = {}
+        for f, s in shas.items():
+            p = Path(f)
+            if not p.is_relative_to(dr):
+                continue
+            rel = p.relative_to(dr).as_posix()
+            stem, _, suf = rel.partition(".olean")
+            m = stem.replace("/", ".")
+            if m in files:
+                continue
+            mine.setdefault(m, []).append((".olean" + suf, s))
+            if root is not None and m not in srcs and (root / f"{stem}.lean").is_file():
+                srcs[m] = root / f"{stem}.lean"
+        for m, v in mine.items():
+            files[m] = sorted(v)
+    res = (files, srcs)
+    with _OLEAN_LOCK:
+        _MODULES[str(host)] = res
+    return res
+
+
+def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str, str]]] | None:
+    """Module name -> .olean content of every module `roots` import, transitively, across all packages (roots
+    included). None if a module's source cannot be found to read its imports: the caller then falls back to every
+    .olean on LEAN_PATH, which is sound but not incremental."""
+    files, srcs = module_table(host)
+    from custodes_cert import certbatch
+    seen: dict[str, list[tuple[str, str]]] = {}
+    stack = list(roots)
+    while stack:
+        m = stack.pop()
+        if m in seen:
+            continue
+        seen[m] = files.get(m, [])
+        if m not in files:
+            continue                      # a module of the unit that has no .olean (emitted source): no imports
+        src = srcs.get(m)
+        if src is None:
+            return None
+        stack.extend(d for d in certbatch.imports_of(src) if d not in seen)
+    return seen
+
+
+def _content_of(host: Path, roots: Iterable[str]) -> object:
+    clo = import_closure(host, roots)
+    if clo is None:
+        files, _ = module_table(host)
+        return {"all_oleans": {m: files[m] for m in sorted(files)}}
+    return {"closure": {m: clo[m] for m in sorted(clo)}}
+
+
 def unit_key(label: str, host: Path, mods: list[str], sources: dict[str, str]) -> str:
-    """The unit's input key: modules, emitted sources, every .olean on LEAN_PATH, gate code, policy."""
-    doc: Table = {"schema": "custodes.declledger-unitkey/1", "label": label, "modules": sorted(mods),
+    """The unit's input key, by content only: its modules, their emitted sources, the .olean content (by module
+    name) of every module they import transitively, gate code and policy. Never the project, the label, LEAN_PATH or
+    the other .olean files present: an edit to one module re-keys only the units whose import closure contains it,
+    and the same unit over byte-identical .olean files has the same key in every project. `label` is not used."""
+    del label
+    imports: set[str] = set()
+    from custodes_cert import certbatch
+    for s in sources.values():
+        imports.update(certbatch.imports_in(s))
+    doc: Table = {"schema": "custodes.declledger-unitkey/2", "modules": sorted(mods),
                   "sources": {m: hashlib.sha256(s.encode()).hexdigest() for m, s in sorted(sources.items())},
-                  "olean_set": olean_set(host)[0], "code": _code_hash(), "policy": policy_of(host)}
+                  "content": _content_of(host, sorted(set(mods) | imports)), "code": _code_hash(),
+                  "policy": policy_of(host)}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _module_imports(host: Path, m: str) -> list[str]:
-    src = host / Path(*m.split(".")).with_suffix(".lean")
-    if not src.is_file():
-        return []
-    from custodes_cert import certbatch
-    return certbatch.imports_of(src)
-
-
 def pathb_keys(host: Path, mods: list[str], sources: dict[str, str]) -> dict[str, str]:
-    """Path B key per module: the module's own .olean files, those of its imports inside the unit (transitively),
-    one hash over every other .olean on LEAN_PATH, the module's emitted source if any, gate code and policy."""
-    _, shas = olean_set(host)
-    build = (host / ".lake" / "build" / "lib" / "lean").resolve()
-    own = {m: sorted((f, s) for f, s in shas.items()
-                     if Path(f).is_relative_to(build) and
-                     Path(f).relative_to(build).as_posix().split(".olean")[0] == m.replace(".", "/"))
-           for m in mods}
-    inside = {f for v in own.values() for f, _ in v}
-    rest = hashlib.sha256(json.dumps(sorted((f, s) for f, s in shas.items() if f not in inside),
-                                     separators=(",", ":")).encode()).hexdigest()
-    unit = set(mods)
+    """Path B key per module, by content only: the .olean content (by module name) of the module and of every module
+    it imports transitively across all packages, its emitted source if any, gate code and policy. leanchecker's
+    default mode replays every module the target prefixes, so the modules it prefixes inside the unit are part of
+    its closure too. Never a path, the project or the other .olean files present."""
     out: dict[str, str] = {}
     code, pol = _code_hash(), policy_of(host)
+    from custodes_cert import certbatch
     for m in mods:
-        seen: set[str] = set()
-        stack = [m]
-        while stack:
-            x = stack.pop()
-            if x in seen:
-                continue
-            seen.add(x)
-            stack.extend(d for d in _module_imports(host, x) if d in unit)
-        doc: Table = {"schema": "custodes.declledger-pathb/1", "module": m,
-                      "own": {x: own.get(x, []) for x in sorted(seen)}, "rest": rest,
+        roots = {m} | {x for x in mods if x.startswith(m + ".")}
+        if m in sources:
+            roots |= set(certbatch.imports_in(sources[m]))
+        doc: Table = {"schema": "custodes.declledger-pathb/2", "module": m, "content": _content_of(host, sorted(roots)),
                       "source": hashlib.sha256(sources[m].encode()).hexdigest() if m in sources else None,
                       "code": code, "policy": pol}
         out[m] = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

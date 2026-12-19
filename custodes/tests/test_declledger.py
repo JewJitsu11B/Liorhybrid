@@ -244,6 +244,22 @@ def test_temp_axioms_refuse_uncertified_and_definitions(tmp_path: Path) -> None:
     assert not ok and found[0].startswith("definition turned into an axiom")
 
 
+def test_ledger_applies_in_cold_and_self_test_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Per-declaration certificates are certification, not a reused verdict: CUSTODES_COLD=1 (release runs, set by
+    the runner) and the advanced self-test's G3 runs on the real targets go through the ledger. Only
+    CUSTODES_DECLLEDGER=off, a --fresh-closure audit, the tamper hook and G0 fixture targets bypass it."""
+    monkeypatch.setenv(dl.OFF_ENV, "on")
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    for t in ("custodes", "physcheck", "liorhybrid"):
+        assert g3.ledger_applies_to(REPO / "targets" / f"{t}.toml", {}, False, None) == "", t
+    assert g3.ledger_applies_to(REPO / "targets" / "custodes.toml", {}, True, None) == "--fresh-closure audit"
+    fx = REPO / "gates" / "fixtures" / "g3" / "pass_decide" / "target.toml"
+    assert g3.ledger_applies_to(fx, {}, False, None).startswith("G0 fixture target")
+    # a ledger hit never puts the unit on rep.reused, so no "REUSED G3" line: run_gates and the runner see PASS
+    src = Path(g3.__file__).read_text(encoding="utf-8")
+    assert "rep.reused.append" not in src[src.index("if not dead:"):src.index("REUSED BY KEY (ledger unit")]
+
+
 # ------------------------------------------------------------------------------------------- G3 end to end
 
 def run_g3(case: Path, monkeypatch: pytest.MonkeyPatch, spy: list[str]) -> tuple[int, Report]:
