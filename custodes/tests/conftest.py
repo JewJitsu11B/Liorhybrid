@@ -179,3 +179,12 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     refused (signing key not found) instead of signing with the real key and writing .custodiet/receipt.json into
     the checkout under test. A test that signs makes a throwaway key and sets CUSTODES_SIGNING_KEY itself."""
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
+
+
+@pytest.fixture(autouse=True)
+def _not_a_release_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite runs inside a release battery, and the runner gives a release run CUSTODES_COLD=1 (nothing is
+    reused, A30), which every step it starts inherits. A test must not depend on that: the three self-test
+    compatibility tests of tests/test_keycompat.py record a full run, which a cold environment refuses, and refused
+    the 19 Dec 2026 cold battery. Every test starts without it; a test of the cold rule sets it itself."""
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)
