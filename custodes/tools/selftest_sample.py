@@ -8,18 +8,18 @@ changes, no need to rerun, just sample and log and use trending."
     python tools/selftest_sample.py plan  [--root DIR]   # full or sampled now, and the sample if sampled
     python tools/selftest_sample.py trend [--root DIR]   # the trend section of the current key, from the log
 
-Input key. A sha256 over everything the verdict of tools/selftest_advanced.py can depend on, read from that file:
-its own code and this module; its claim and fault manifest and the paper (docs/explainer, which the re-check
-scripts also read); the re-check scripts and everything they import or read (python/); the gates it runs on the
-targets and under G0, their fixtures and G3's binary pins (gates/, run_gates.py); the targets (targets/) and each
-target's Lean project, sources, lean-toolchain and lake-manifest.json included (lean/, physcheck/,
-canonicalization/lean, as targets/*.toml declare them); the planted G2 `partial` case (tools/fixtures/
-g2_fail_partial); the Cadabra confirmation (cadabra/); the signer list G3's pass ledger and the full-run record
-are verified against (keys/); the Python lock file; and the environment: the interpreter and every installed
-distribution with its version, the Cadabra2 package version and python3.12, and the content of every Lean
-binary the targets' toolchains resolve to (lean, lake, leanexport, nanoda_bin). Build output (.lake), caches and
-the self-test's own reports are not inputs. When in doubt an input is included: a missed input means a wrong
-sample, an extra one only costs a full run.
+Input key. A sha256 over the self-test itself, not over the code it tests (owner, 18 and 19 December 2026:
+"Unless the test changes, no need to rerun"; "I'm tired of you redoing validated math"): its own code and this
+module; its claim and fault manifest and the paper (docs/explainer); the re-check scripts it runs and their data
+(python/, without the custodes_cert package they exercise); the targets it names (targets/*.toml); the planted G2
+`partial` case (tools/fixtures/g2_fail_partial); the Cadabra confirmation and its sympy pin (cadabra/); the Python
+lock file; each target's lean-toolchain and lake-manifest.json; and the environment: the interpreter version, the
+Cadabra2 package version and python3.12, and the content of every Lean binary the targets' toolchains resolve to
+(lean, lake, leanexport, nanoda_bin). Not inputs: the code under test (python/custodes_cert, gates/, run_gates.py,
+the targets' Lean sources), the signer list (the full-run record's signature is verified against it on every
+read), the installed distributions beyond the lock file, build output, caches and the self-test's own reports. A
+change to the code under test is caught by the sampled runs and their trend (a held-to-failed flip under an
+unchanged key is a DEFECT SIGNAL), and by the battery's own gates, not by a full rerun.
 
 Full or sampled. Full when no full run is recorded under the current key, or with --full. Sampled otherwise: a
 real run of a sample of the claims and planted faults, with its own verdict, never REUSED and never SKIP. A full
@@ -80,19 +80,20 @@ Input = passledger.Input
 INPUT_FILES: tuple[str, ...] = (
     "tools/selftest_advanced.py",      # the self-test
     "tools/selftest_sample.py",        # its mode, sample and trend (this module)
-    "run_gates.py",                    # the gate driver it runs on every target
     "tools/requirements-lock.txt",     # the Python environment pin
 )
-# Folders, relative to the checkout: every file below them (build output and caches excepted, see SKIP_DIRS).
+# Folders, relative to the checkout: every file below them (build output and caches excepted, see SKIP_DIRS),
+# less the subfolders INPUT_TREE_SKIP names (code under test, not the test).
 INPUT_TREES: tuple[str, ...] = (
     "docs/explainer",                  # the paper, claims.toml (claims and faults), the figure data scripts read
-    "python",                          # the re-check scripts, the package they import, their data
-    "gates",                           # every gate, G0, the fixtures, the audit bodies, G3's binary pins
-    "targets",                         # the targets the gates run on
+    "python",                          # the re-check scripts and their data (custodes_cert excepted)
+    "targets",                         # the targets the self-test names
     "cadabra",                         # the Cadabra confirmation and its sympy pin (run.sh)
-    "keys",                            # allowed_signers and revoked: G3's ledger and the full-run record verify here
     "tools/fixtures/g2_fail_partial",  # the planted G2 `partial` case
 )
+INPUT_TREE_SKIP: dict[str, frozenset[str]] = {"python": frozenset({"custodes_cert"})}
+# Per target Lean project: only the toolchain pins, never the sources (they are under test).
+PROJECT_PINS: tuple[str, ...] = ("lean-toolchain", "lake-manifest.json")
 LEAN_BINARIES: tuple[str, ...] = ("lean", "lake", "leanexport", "nanoda_bin")
 # Build output, caches, virtual environments, the self-test's own outputs: never inputs (selftest_advanced's
 # HEAVY_DIRS and snapshot rules, plus the Cadabra sympy folder, which run.sh pins by version).
@@ -104,14 +105,16 @@ def _skip_file(name: str) -> bool:
     return name.startswith("custodiet-selftest") or "_sabotage_tmp" in name
 
 
-def tree_digest(folder: Path) -> str:
+def tree_digest(folder: Path, skip: frozenset[str] = frozenset()) -> str:
     """sha256 over the canonical JSON of {relative path: sha256 of content} for every file below `folder`
-    (SKIP_DIRS excepted; a symlink is hashed by its target path). An absent folder hashes as such."""
+    (SKIP_DIRS and the top-level subfolders in `skip` excepted; a symlink is hashed by its target path). An absent
+    folder hashes as such."""
     if not folder.is_dir():
         return hashlib.sha256(b"absent folder").hexdigest()
     entries: dict[str, str] = {}
     for dp, dns, fns in os.walk(folder):
-        dns[:] = sorted(d for d in dns if d not in SKIP_DIRS and not d.startswith("custodiet-selftest"))
+        dns[:] = sorted(d for d in dns if d not in SKIP_DIRS and not d.startswith("custodiet-selftest")
+                        and not (Path(dp) == folder and d in skip))
         for f in fns:
             if _skip_file(f):
                 continue
@@ -179,10 +182,14 @@ def key_inputs(root: Path, env: Mapping[str, object] | None = None) -> list[Inpu
     """Every input of the self-test's verdict, by name and sha256. `env` stands in for `environment(root)`."""
     root = root.resolve()
     inputs: list[Input] = [(f"file:{f}", file_digest(root / f)) for f in INPUT_FILES]
-    inputs += [(f"tree:{d}", tree_digest(root / d)) for d in INPUT_TREES]
+    inputs += [(f"tree:{d}", tree_digest(root / d, INPUT_TREE_SKIP.get(d, frozenset()))) for d in INPUT_TREES]
     for name, proj in target_projects(root).items():
-        inputs.append((f"project:{name}", tree_digest(proj)))
-    e = environment(root) if env is None else env
+        inputs += [(f"project:{name}:{f}", file_digest(proj / f)) for f in PROJECT_PINS]
+    e = dict(environment(root) if env is None else env)
+    py = e.get("python")
+    if isinstance(py, Mapping):         # the interpreter, not the installed distributions (the lock file pins those)
+        pym = cast(Mapping[str, object], py)
+        e["python"] = {k: v for k, v in pym.items() if k != "distributions"}
     inputs += [passledger.config_input(f"env.{k}", v) for k, v in sorted(e.items())]
     return inputs
 
