@@ -449,6 +449,7 @@ est_s = 400   # F2: about 250 s of measured test time per part (tools/pytest_dur
 # loaded battery (the whole suite took 794.3 s in the 19 Dec release run, 485.6 s alone on 18 Dec)
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a third of that per part with room)
 
 [[step]]
 id = "beartype_part2"
@@ -461,6 +462,7 @@ est_s = 400   # F2: about 250 s of measured test time per part (tools/pytest_dur
 # loaded battery (the whole suite took 794.3 s in the 19 Dec release run, 485.6 s alone on 18 Dec)
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a third of that per part with room)
 
 [[step]]
 id = "beartype_part3"
@@ -473,6 +475,7 @@ est_s = 400   # F2: about 250 s of measured test time per part (tools/pytest_dur
 # loaded battery (the whole suite took 794.3 s in the 19 Dec release run, 485.6 s alone on 18 Dec)
 timeout_s = 1620   # the whole suite's A3 timeout (794.3 s x2), until a part is measured in a battery
 interpreter = "venv"
+disk_gb = 3   # declared, not measured: the part's pytest tmp folders and its sabotage copies (the whole suite wrote about 3 GB per run on 19 Dec 2026, a third of that per part with room)
 
 [[step]]
 id = "beartype"
