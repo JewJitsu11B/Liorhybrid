@@ -10,12 +10,12 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 4. Runner: 31 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 71 files under tools/ (independent checkers in section 6), 53 modules in the custodes_cert package.
+- 7. Tools: 72 files under tools/ (independent checkers in section 6), 55 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 402 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1941 tests in 93 files.
+- 12. Test suite: 1969 tests in 95 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -389,7 +389,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 71 files under tools/ (independent checkers in section 6), 53 modules in the custodes_cert package.
+**Total:** 72 files under tools/ (independent checkers in section 6), 55 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -432,6 +432,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/pytest_durations.json` | (no description in the file) |
 | `tools/pytest_parts.py` | Split the pytest suite into parts of about equal measured time (v0.1.8.2, optimization F2). |
 | `tools/pytest_verdict.py` | The pytest_scripts verdict, read from the one run of the suite (steps.toml id `pytest_scripts`). |
+| `tools/release_attach.py` | Create the GitHub release for a signed release run, with its decision and its dists attached (Phase 0 item 0.5). |
 | `tools/release_docs_check.py` | Guard: the user-facing documents are current for a deployed version. |
 | `tools/repo_map/repo_map.py` | Generate REPO_MAP.md and REPO_MAP.pdf: a navigable map of a repository with one-line descriptions. |
 | `tools/requirements-full.txt` | Exact pins for the full checks (gates, re-checks, advanced self-test). Must match |
@@ -489,6 +490,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `incidents.py` | The incident log (A5, v0.1.8.1 step 16; docs/plans/INCIDENT_LOG_PLAN.md): process errors, never verdicts. |
 | `keycompat.py` | Read-time key compatibility (owner, 19 December 2026: "the old data should still be there, no? So use that just fix the compatibility"). |
 | `lakepkgs.py` | One shared, read-only copy of a Lean project's dependencies per machine (owner, 2026-12-19: "I only need 1 lean build for the entire repo"). |
+| `launchcheck.py` | Release launch checklist, enforced at the point of effect (Phase 0 item 3, owner, 19 December 2026). |
 | `leansetup.py` | `custodiet setup lean`: the pinned Lean and the Custodes library for a pip install, online once (v0.1.8.2 item 4). |
 | `lemmacert.py` | Cert Library of Alexandria, phase 3b (second half): lemma certificates, schema custodes.lemmacert/1. |
 | `library.py` | The committed library of lemma certificates and the user's choice to use it (Sam, 2026-12-17: option A). |
@@ -503,6 +505,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `receipt.py` | Run receipts, schema custodes.receipt/1 (v0.1.8 step 4, mechanism 3). |
 | `reduce.py` | Integer reduction of a based (co)chain complex by unit pivots, tracking representatives. |
 | `release_pin.py` | The release key's fingerprint, pinned outside every checkout (v0.1.8.1 wave 3 "fpr"; decision of 18 December 2026, "Option a"). |
+| `releasegate.py` | The publish gate: nothing reaches the package index without a signed RELEASE decision for the exact commit and the exact files (Phase 0 item 0.5, audit finding F1; owner's qualifications of 19 Dece... |
 | `reuse.py` | Content-addressed reuse key (v0.1.8 speed item 3; step 5.5) and the signed reuse store (step 5.7). |
 | `reuseforecast.py` | Reuse reporting: what a run reused, reused by compat or recomputed, and the forecast's execution context. |
 | `run.py` | Kernel runner. Verdicts: ACCEPT (exit 0), REJECT (exit 1: the kernel refused the certificate), ERROR (exit 2: anything else - schema, shape, elaboration, timeout, axiom audit). Only ACCEPT is a res... |
@@ -1299,7 +1302,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1941 tests in 93 files.
+**Total:** 1969 tests in 95 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1319,7 +1322,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_declledger.py` | 10 |
 | `tests/test_declledger_incremental.py` | 2 |
 | `tests/test_declledger_order.py` | 5 |
-| `tests/test_declledger_release.py` | 13 |
+| `tests/test_declledger_release.py` | 14 |
 | `tests/test_declledger_sabotage.py` | 22 |
 | `tests/test_declseed.py` | 19 |
 | `tests/test_disk_hold.py` | 11 |
@@ -1369,10 +1372,12 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_preflight_git_maint.py` | 10 |
 | `tests/test_pytest_parts.py` | 3 |
 | `tests/test_receipt_gate_reuse.py` | 7 |
+| `tests/test_release_checklist.py` | 9 |
 | `tests/test_release_docs_check.py` | 24 |
 | `tests/test_release_pin.py` | 14 |
 | `tests/test_release_policy.py` | 35 |
 | `tests/test_release_principal.py` | 9 |
+| `tests/test_release_publish_gate.py` | 18 |
 | `tests/test_release_version.py` | 4 |
 | `tests/test_reuse.py` | 33 |
 | `tests/test_reuse_store.py` | 8 |

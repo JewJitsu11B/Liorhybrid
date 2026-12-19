@@ -19,9 +19,11 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, os.environ.get("CUSTODES_SABOTAGE_PY") or str(REPO / "python"))
 from custodes_cert import receipt, runner, sign  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
+from tests import release_checklist_helper as rch  # noqa: E402  (Phase 0 item 3: launch checklist)
 
 R = runner.R_RELEASE_SIGNER
 HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
@@ -160,6 +162,7 @@ def go(root: Path, *args: str) -> int:
 
 def test_release_run_with_the_release_key_writes_an_accepted_receipt(tmp_path: Path,
                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    rch.provide(tmp_path, monkeypatch)   # a valid launch checklist (Phase 0 item 3)
     k = keys(tmp_path)
     root = checkout(tmp_path, k)
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(k["release"]))
@@ -187,6 +190,7 @@ def test_write_time_check_refuses_when_the_early_check_is_fooled(tmp_path: Path,
     """The early check reads the key's declared public half. With it fooled (principal_of made to answer
     release@author for the battery key), the receipt's signature still verifies as battery@test: no receipt is
     written, not even to .custodiet/, and report.json loses its signature."""
+    rch.provide(tmp_path, monkeypatch)   # a valid launch checklist (Phase 0 item 3)
     k = keys(tmp_path)
     root = checkout(tmp_path, k)
     def fooled(key: object, root: object) -> str:
@@ -205,6 +209,7 @@ def test_write_time_check_refuses_when_the_early_check_is_fooled(tmp_path: Path,
 def test_public_half_swapped_to_the_release_key_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The battery private key with the release key's .pub beside it: ssh-keygen refuses to sign with a
     mismatched pair, so the run is not signed and no receipt exists."""
+    rch.provide(tmp_path, monkeypatch)   # a valid launch checklist (Phase 0 item 3)
     k = keys(tmp_path)
     root = checkout(tmp_path, k)
     shutil.copyfile(k["release"].with_name("release.pub"), k["battery"].with_name("battery.pub"))
@@ -264,6 +269,7 @@ def accepting_paths(root: Path, rep: Path, monkeypatch: pytest.MonkeyPatch) -> d
 
 def test_every_accepting_path_applies_the_principal_and_the_pin(tmp_path: Path,
                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    rch.provide(tmp_path, monkeypatch)   # a valid launch checklist (Phase 0 item 3)
     k = keys(tmp_path)
     root = checkout(tmp_path, k)
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(k["release"]))

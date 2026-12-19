@@ -133,10 +133,12 @@ def test_release_workflow_verifies_its_binaries() -> None:
     assert "exit $missing" in body
 
 
-def test_pypi_workflow_calls_the_release_workflow_after_the_tag() -> None:
+def test_pypi_workflow_calls_the_release_workflow_after_the_publish() -> None:
+    """Phase 0 item 0.5: the release (and its tag) is created by tools/release_attach.py with the signed decision
+    attached; pypi.yml publishes the verified files, then builds the CLI binaries into the same release."""
     wf = (REPO / ".github" / "workflows" / "pypi.yml").read_text(encoding="utf-8")
     binaries = wf.split("\n  binaries:\n", 1)[1]
-    assert "needs: [preflight, tag]" in binaries
+    assert "needs: [preflight, publish]" in binaries
     assert "uses: ./.github/workflows/custodes-release.yml" in binaries
     assert "tag: v${{ needs.preflight.outputs.version }}" in binaries
     assert "contents: write" in binaries

@@ -1970,14 +1970,26 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     dead = [k for k in nodes if not lrun.lg.alive(k)]
                     if not dead:
                         n = int(cast(int, rec["decls"]))
+                        # F4: path B liveness is evaluated before the whole-unit return, so a revoked (or absent)
+                        # path B key sends its module to path B again even though every node key is alive
+                        bk = pathb_keys(uhost, mods, srcs)
+                        stale = [m for m in mods if not lrun.lg.pathb_alive(bk[m])
+                                 or (lrun.release and not release_covered(lrun.lg, bk[m]))]
                         with lrun.lock:
                             lrun.reused += n
                             lrun.units_reused += 1
-                            lrun.pathb_reused += len(mods)
+                            lrun.pathb_reused += len(mods) - len(stale)
+                            lrun.pathb_run += len(stale)
                         cones[slot] = UnitCone(label, {}, None, "", nodes, True)
                         urep.note(f"{label}: REUSED BY KEY (ledger unit {ukey[:16]}): {n} declarations, every node "
                                   f"key alive; not compiled, exported, digested or checked; "
                                   f"{time.monotonic() - t0:.1f} s")
+                        if stale:
+                            urep.note(f"{label}: path B: {len(stale)} module(s) whose path B key is not alive "
+                                      f"(revoked or absent) are checked again: {', '.join(stale)}")
+                            if prepare is not None:
+                                prepare()
+                            check_olean(label, uhost, stale, extra, fresh, urep, ud)
                         return
                     urep.note(f"{label}: ledger unit {ukey[:16]} holds, but {len(dead)} node key(s) are no longer "
                               "alive (revoked): the unit is checked again"
