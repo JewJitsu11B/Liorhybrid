@@ -11,14 +11,21 @@ passed is refused. A G8 run that passed only with waivers is a WAIVED row, never
 Usage: python3 custodes/run_gates.py [--report-dir DIR] [--no-waivers] [targets...]
   --no-waivers  passed to G8: a waived violation fails
   --report-dir  a `custodiet run` report directory (default custodiet-report/ in the checkout); G8 runs on
-                each DIR/toolcerts/*.toolcert.json"""
+                each DIR/toolcerts/*.toolcert.json
+
+CUSTODES_RECEIPT_REUSE=1 (set by the advanced self-test, v0.1.8.2 optimization F3): G0, and G2, G4, G6 on the
+custodes target, are taken from the checkout's latest battery receipt (.custodiet/receipt.json) when it verifies
+(signature, structure, tree hash equal to this checkout's now, override log) and records a PASS for that step on
+the target targets/custodes.toml; such a row is REUSED, never PASS, and its line names the receipt's run and tree.
+Anything else (no receipt, a receipt that does not verify, another tree or target, a step that did not PASS) runs
+the gate as before. The same trade as G3's pass-ledger reuse: the verdict is the battery's, not run again."""
 from __future__ import annotations
 
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -30,6 +37,41 @@ else:
         raise SystemExit(f"run_gates.py needs Python 3.11+ (tomllib) to read {path.name}")
 
 HERE = Path(__file__).resolve().parent
+RECEIPT_REUSE_ENV = "CUSTODES_RECEIPT_REUSE"
+RECEIPT_GATES = {"G0": "g0", "G2": "g2", "G4": "g4", "G6": "g6"}   # gate -> the battery step that runs it
+RECEIPT_TARGET = "targets/custodes.toml"
+
+
+def receipt_verdicts(root: Path = HERE) -> tuple[dict[str, str], str]:
+    """{gate: the REUSED line} for each gate of RECEIPT_GATES that a verified receipt for exactly this tree and the
+    custodes target records as PASS, and a line saying which receipt was used or why none was."""
+    import os
+    if os.environ.get(RECEIPT_REUSE_ENV) != "1":
+        return {}, "receipt reuse not asked for"
+    rp = root / ".custodiet" / "receipt.json"
+    if not rp.is_file():
+        return {}, "receipt reuse: no .custodiet/receipt.json, every gate runs"
+    sys.path.insert(0, str(root / "python"))
+    from custodes_cert import receipt
+    probs = receipt.problems(rp, root)
+    if probs:
+        return {}, f"receipt reuse refused, every gate runs: {probs[0]}"
+    loaded: object = receipt.load(rp)
+    rec: dict[str, Any] = cast("dict[str, Any]", loaded) if isinstance(loaded, dict) else {}
+    if rec.get("target") != RECEIPT_TARGET:
+        return {}, f"receipt reuse refused, every gate runs: the receipt's target is {rec.get('target')!r}, not {RECEIPT_TARGET}"
+    steps: list[object] = list(rec.get("steps") or [])
+    rows = [cast("dict[str, object]", s) for s in steps if isinstance(s, dict)]
+    status = {str(s.get("step")): str(s.get("status")) for s in rows}
+    src = f"signed receipt of run {rec.get('run_id')} for tree {str(rec.get('tree_hash'))[:12]} (verified)"
+    out = {g: f"REUSED {g}: PASS in the {src}, not run here" for g, sid in RECEIPT_GATES.items()
+           if status.get(sid) == "PASS"}
+    return out, f"receipt reuse: {', '.join(sorted(out)) or 'no gate'} from the {src}"
+
+
+def reused_row(label: str, line: str) -> tuple[str, int, float, str]:
+    print(line)
+    return label, 0, 0.0, "REUSED"
 RENUMBER_NOTE = "Gates renumbered in rev. 11: G8 is now G0; G9 is now G8."
 GATES = [("G1", "g1_tokens.py"), ("G2", "g2_axioms.py"), ("G3", "g3_replay.py"), ("G4", "g4_registry.py"),
          ("G5", "g5_certs.py"), ("G6", "g6_python.py"), ("G7", "g7_pins.py")]
@@ -109,7 +151,10 @@ def main() -> int:
     targets = with_delegates(args or [str(HERE / "targets" / "liorhybrid.toml"),
                                               str(HERE / "targets" / "custodes.toml")])
     print(RENUMBER_NOTE)
-    rows = [run("G0 (gates on gates)", [sys.executable, str(HERE / "gates" / "g0_meta.py")])]
+    reuse, reuse_note = receipt_verdicts()
+    print(reuse_note)
+    rows = [reused_row("G0 (gates on gates)", reuse["G0"]) if "G0" in reuse else
+            run("G0 (gates on gates)", [sys.executable, str(HERE / "gates" / "g0_meta.py")])]
     for t in targets:
         # a target declares the gates that apply to it; the rest are SKIP, which is not PASS
         declared = load_toml(Path(t)).get("gates", [g for g, _ in GATES])
@@ -121,6 +166,9 @@ def main() -> int:
         for gid, script in GATES:
             if gid not in declared:
                 rows.append((f"{gid} on {Path(t).stem}", 0, 0.0, "SKIP"))
+                continue
+            if gid in reuse and Path(t).resolve() == (HERE / RECEIPT_TARGET).resolve():
+                rows.append(reused_row(f"{gid} on {Path(t).stem}", reuse[gid]))
                 continue
             rows.append(run(f"{gid} on {Path(t).stem}", [sys.executable, str(HERE / "gates" / script), "--target", t]))
     rows += receipt_rows(report_dir)

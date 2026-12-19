@@ -179,7 +179,7 @@ class ToolStatus:
 class RunConfig:
     """custodiet.toml, table [run], version = 1."""
     steps: list[str] | Literal["all"] = "all"
-    jobs: int = 4
+    jobs: int = 12   # thread slots (MAX_JOBS): each step takes its declared `threads` of them (F6)
     timeout_s: int = 3600
     report_dir: Path = Path("custodiet-report")
     strict_types: bool = True
@@ -1151,25 +1151,29 @@ def _prepare_report_dir(d: Path) -> None:
 BUDGET_ENV = "CUSTODES_BUDGET_GB"   # membudget exports the gigabytes reserved for the job (tools/timed.sh --budget)
 
 
-def run_budget_gb() -> int | None:
-    """The memory the run may use: the reservation the budget scheduler made for it, or None (no limit known)."""
+POOL_GB = 64   # the machine's memory pool for a run when the budget scheduler names none (WSL limit, 19 Dec 2026)
+
+
+def run_budget_gb() -> int:
+    """The memory the run may use: the reservation the budget scheduler made for it, else POOL_GB."""
     v = os.environ.get(BUDGET_ENV, "")
     try:
         g = int(float(v))
     except ValueError:
-        return None
-    return g if g > 0 else None
+        return POOL_GB
+    return g if g > 0 else POOL_GB
 
 
 def schedule_order(steps: Sequence[Step]) -> list[Step]:
-    """The order ready steps start in: longest estimate first (est_s, then file order), so the long steps take
-    the first slots and the short ones fill in around them; the run lasts about as long as its longest chain."""
+    """The order ready steps start in: run_first steps (G0) first, then longest estimate first (est_s, then file
+    order), so the long steps take the first slots and the short ones fill in around them; the run lasts about as
+    long as its longest chain."""
     pos = {s.id: i for i, s in enumerate(steps)}
-    return sorted(steps, key=lambda s: (-s.est_s, pos[s.id]))
+    return sorted(steps, key=lambda s: (not s.run_first, -s.est_s, pos[s.id]))
 
 
 def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome],
-              budget_gb: int | None = None) -> None:
+              budget_gb: int | None = None) -> None:   # None: no memory limit
     """Run `steps` with ctx.jobs slots: a step starts once every step it names in `after` (among `steps`) has
     ended, longest estimate first, and, when a budget is known, only while the declared mem_gb of the running
     steps plus its own fits in it (a step alone always starts, so an oversized one cannot stall the run). A step
@@ -1419,13 +1423,14 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
             ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
                       "elapsed_s": 0.0})
         return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
-    # execution order: run_first steps (G0) to completion; then every other step in one pool, longest estimate
-    # first, each starting once the steps it names in `after` have ended and its mem_gb fits the run's budget;
-    # then each exclusive step alone (none in the shipped registry since v0.1.8.2: a serial tail made a release
-    # take the sum of those steps on top of the longest one); g8 last
+    # execution order: every step in one pool, run_first steps (G0) first, then longest estimate first, each
+    # starting once the steps it names in `after` have ended and its threads and mem_gb fit the run's pool; then
+    # each exclusive step alone (none in the shipped registry since v0.1.8.2: a serial tail made a release take
+    # the sum of those steps on top of the longest one); g8 last. G0 is no longer a barrier (F5): the other steps
+    # start beside it, and their verdicts count only through the report, written after every step (G0 included)
+    # has ended, so a G0 failure fails the run exactly as before (exit 1), whatever the others found.
     rest = [s for s in runnable if s.id != G8_STEP]
-    _run_wave(ctx, [s for s in rest if s.run_first and not s.exclusive], outcomes)
-    _run_pool(ctx, [s for s in rest if not s.run_first and not s.exclusive], outcomes, run_budget_gb())
+    _run_pool(ctx, [s for s in rest if not s.exclusive], outcomes, run_budget_gb())
     for s in rest:
         if s.exclusive:
             _run_wave(ctx, [s], outcomes)
@@ -1444,6 +1449,16 @@ def _effective(o: StepOutcome, record: frozenset[str]) -> str:
     if o.step in record and o.status not in RECORD_NOT_RUN:
         return "PASS"
     return o.status
+
+
+def _target_rel(root: Path, target: str) -> str:
+    """The run's target file relative to the checkout (POSIX), as the receipt records it."""
+    t = Path(target)
+    t = (t if t.is_absolute() else root / t).resolve()
+    try:
+        return t.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return t.as_posix()
 
 
 def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozenset()) -> int:
@@ -1659,7 +1674,8 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
             steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code, "kind": kinds.get(o.step, "decide")}
                    for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
-            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root))
+            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root),
+            target=_target_rel(ctx.root, ctx.cfg.target))
         if ctx.cfg.release:
             _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
         else:

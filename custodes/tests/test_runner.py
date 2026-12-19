@@ -151,6 +151,7 @@ def test_placeholders_and_single_thread_blas(tmp_path: Path) -> None:
 
 
 def test_run_first_step_listed_last_starts_first(tmp_path: Path) -> None:
+    """run_first (G0) starts first, and since v0.1.8.2 (F5) the others start beside it instead of after it."""
     body = (step("a", "print('a')") + step("b", "print('b')") + step("c", "print('c')")
             + step("late", "import time; time.sleep(0.5)", extra="run_first = true"))
     root = checkout(tmp_path, body)
@@ -166,7 +167,8 @@ def test_run_first_step_listed_last_starts_first(tmp_path: Path) -> None:
 
     rep = runner.run(reg, runner.RunConfig(jobs=4, report_dir=root / "rep"), root, on_event=on_event)
     assert rep.exit_code == 0
-    assert order[:2] == [("start", "late"), ("end", "late")], order
+    assert order[0] == ("start", "late"), order
+    assert order.index(("start", "a")) < order.index(("end", "late")), order
     assert [o.step for o in rep.outcomes] == ["a", "b", "c", "late"]
 
 
