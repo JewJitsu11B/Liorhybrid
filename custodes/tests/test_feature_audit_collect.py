@@ -4,15 +4,17 @@ The feature audit once ran under an interpreter without pytest, reported 0 tests
 gaps, and that file was committed. These tests pin the refusal, with the failure reproduced and a sabotage."""
 from __future__ import annotations
 
+import importlib
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "audit"))
-import feature_audit as fa  # type: ignore[import-not-found]  # noqa: E402
+fa: Any = importlib.import_module("feature_audit")   # path-loaded tool, not a package: typed as Any
 
 
 def _fake(stdout: str, rc: int, stderr: str = ""):  # type: ignore[no-untyped-def]
@@ -64,8 +66,9 @@ def test_a_file_that_failed_to_collect_is_unknown_not_zero(tmp_path: Path, monke
     out = "tests/test_a.py::test_x\nERROR tests/test_b.py\n1 test collected, 1 error\n"
     monkeypatch.setattr(fa.subprocess, "run", _fake(out, 2))
     facts = fa.Facts.__new__(fa.Facts)
-    facts.root, facts.gaps = root, []
+    gaps: list[tuple[str, str]] = []
+    facts.root, facts.gaps = root, gaps
     s = fa.sec_tests(facts)
     assert s.total == "1 test in 1 file; 1 file could not be collected (count unknown)."
-    assert ("test file that could not be collected", "`tests/test_b.py`") in facts.gaps
-    assert not any(k == "test file collecting 0 tests" for k, _ in facts.gaps)
+    assert ("test file that could not be collected", "`tests/test_b.py`") in gaps
+    assert not any(k == "test file collecting 0 tests" for k, _ in gaps)
