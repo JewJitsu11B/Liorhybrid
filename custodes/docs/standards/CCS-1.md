@@ -23,7 +23,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 # 3. Terms
 
 | Term | Definition |
-|---|---|
+|:-|:-|
 | Verdict | The outcome of a check: PASS, FAIL, ERROR, INCONCLUSIVE, REUSED, SKIP |
 | Input | Anything whose change can change a verdict: code, binary, dependency, configuration, data, environment variable, policy |
 | Identity | The content hash of an input (sha256 unless stated otherwise) |
@@ -92,7 +92,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 Every change to a key scheme, schema or input set falls into one class. CI determines the class mechanically, and the author does not choose it.
 
 | Class | Meaning | Requirement |
-|---|---|---|
+|:-|:-|:-|
 | C0, neutral | No key and no schema changes | None |
 | C1, compatible | Keys or schema change, and an adapter or compatibility rule keeps every old record reachable | The rule or adapter ships in the same change |
 | C2, invalidating | Some old records become unreachable and their work is recomputed | Authorized automatically by standing policy; recorded as an invalidation event with its forecast |
@@ -118,7 +118,7 @@ Every change to a key scheme, schema or input set falls into one class. CI deter
 # 12. Conformance levels
 
 | Level | Name | Requirements | Typical components |
-|---|---|---|---|
+|:-|:-|:-|:-|
 | L1 | Identity | ID, KEY, VER | Any check that produces a verdict |
 | L2 | Durable | L1 plus REC, SCHEMA | Anything that stores or reads records |
 | L3 | Compatible | L2 plus COMPAT, CHG, FCST | Anything whose records are reused across releases (G3, self-test, mutmut cache, audit cache, declaration ledger, Library) |
@@ -158,7 +158,7 @@ Registries are append-only and signed, like records.
 # 16. Adoption path
 
 | Phase | Scope | When |
-|---|---|---|
+|:-|:-|:-|
 | 1 | L1 and L3 requirements already being built for v0.1.8.2: screen hook, read-time compatibility, forecast, R4, R5, INCONCLUSIVE outcome | v0.1.8.2 |
 | 2 | Conformance manifests, the conformance suite runner, the registries, the change classes in CI, input manifests on new records (D to G) | right after the v0.1.8.2 tag |
 | 3 | Every component declares a level; non-conforming records lose cross-version reuse | v0.1.9 |
@@ -167,7 +167,7 @@ Registries are append-only and signed, like records.
 # 17. Alternatives considered
 
 | Alternative | Reason not chosen |
-|---|---|
+|:-|:-|
 | Informal guidelines in a plans document | Not testable; drifts; this is the failure that led to tonight's incident |
 | Version numbers as identity | Misses content changes under the same version, and forces recomputation across identical code |
 | Conformance by review only | Depends on a person; CCS-CONF-2 makes it mechanical |
