@@ -15,6 +15,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -218,6 +219,7 @@ def patch_lane(mp: pytest.MonkeyPatch, *, scope: list[str]) -> list[str]:
     mp.setattr(smoke, "claims_problems", claims_ok)
     mp.setattr(smoke, "generated_problems", claims_ok)
     mp.setattr(smoke, "scope_problems", scope_says)
+    mp.setattr(smoke, "mutation_stage_problems", claims_ok)
     mp.setattr(smoke, "_extra_mutation", mutation_ok)
 
     def fake_run(reg: object, cfg: object, root: object, **kw: object) -> runner.RunReport:
@@ -353,3 +355,36 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     finally:
         subprocess.Popen = old  # type: ignore[misc]
     assert verdict == "PASS" and seen and seen[0].parent.name == "results"
+
+
+def test_the_mutation_stage_collects(tmp_path: Path) -> None:
+    """The 0.1.8.3 smoke lane lost its mutation verdict twice ("12 of 12 mutants not checked", 330 to 530 s): the
+    stage tools/mutmut_run.sh builds did not hold tests/ci_needs.toml (read by tests/conftest.py at collection) nor
+    tests/release_checklist_helper.py (imported by test_runner.py), so every pytest run of the stage failed to
+    collect and mutmut checked nothing. The lane now collects the
+    staged tests in seconds. The sabotage: the same stage built by a copy of the script that leaves the file out."""
+    problems, detail = smoke.mutation_stage_problems(REPO)
+    assert problems == [] and detail.endswith("staged tests collect"), problems
+    root = tmp_path / "root"
+    (root / "tools").mkdir(parents=True)
+    (root / "python").mkdir()
+    shutil.copytree(REPO / "python" / "custodes_cert", root / "python" / "custodes_cert",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(REPO / "gates", root / "gates", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(REPO / "tests", root / "tests", ignore=shutil.ignore_patterns("__pycache__", "fixtures"))
+    for name in ("pyproject.toml", "steps.toml"):
+        shutil.copy2(REPO / name, root / name)
+    for name in ("mutmut_run.sh", "beartype_step.py"):
+        shutil.copy2(REPO / "tools" / name, root / "tools" / name)
+    assert smoke.mutation_stage_problems(root)[0] == []   # the copy stages the same way
+    script = root / "tools" / "mutmut_run.sh"
+    text = script.read_text(encoding="utf-8")
+    assert "ci_needs.toml release_checklist_helper.py test_runner.py" in text
+    script.write_text(text.replace("ci_needs.toml release_checklist_helper.py test_runner.py", "release_checklist_helper.py test_runner.py"),
+                      encoding="utf-8")
+    found, _ = smoke.mutation_stage_problems(root)
+    assert len(found) == 1 and "cannot be collected" in found[0] and "ci_needs.toml" in found[0], found
+    script.write_text(text.replace("ci_needs.toml release_checklist_helper.py test_runner.py", "ci_needs.toml test_runner.py"),
+                      encoding="utf-8")   # the second sabotage: test_runner.py's own helper is not staged
+    found, _ = smoke.mutation_stage_problems(root)
+    assert len(found) == 1 and "release_checklist_helper" in found[0], found
