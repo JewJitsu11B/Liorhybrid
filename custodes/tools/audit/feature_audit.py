@@ -256,6 +256,10 @@ def probe_specs(root: Path) -> dict[str, Any]:
     return out
 
 
+class CollectionFailed(RuntimeError):
+    """An input the audit counts could not be collected; the audit is not written (rule R011)."""
+
+
 def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
     """Per test file, the number of tests `pytest --collect-only -q` collects; and the collection errors."""
     env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
@@ -270,6 +274,13 @@ def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
         if m and m.group(1) not in errors:
             errors.append(m.group(1))
     files = sorted(p for p in (root / "tests").glob("test_*.py"))
+    if files and not counts:
+        # Rule R011 (owner, 2026-12-19): a generator that cannot collect an input it counts fails and writes
+        # nothing. Collection under an interpreter without pytest reported 0 tests in every file and was committed.
+        raise CollectionFailed(
+            f"pytest collected 0 tests from {len(files)} test files under {sys.executable} (rc {r.returncode}): "
+            f"{(r.stderr or r.stdout).strip().splitlines()[-1:] or ['no output']}; run the generator with the "
+            "project interpreter (one with pytest), e.g. ~/.venvs/custodes/bin/python")
     return {rel(root, p): counts.get(rel(root, p), 0) for p in files}, sorted(errors)
 
 
