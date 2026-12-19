@@ -164,6 +164,7 @@ def run_g3(tmp: Path, monkeypatch: pytest.MonkeyPatch, extra: str, seen: list[Pa
     return g3.gate(), reports[-1]
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 @needs_ssh
 def test_g3_release_run_certifies_the_cone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -189,6 +190,7 @@ def test_g3_release_run_certifies_the_cone(tmp_path: Path, monkeypatch: pytest.M
     assert len(deps) == n
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_g3_default_run_writes_an_unsigned_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path / "no-such-key"))
@@ -200,6 +202,7 @@ def test_g3_default_run_writes_an_unsigned_bundle(tmp_path: Path, monkeypatch: p
     assert not any(x.startswith("release:") for x in rep.notes)
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_g3_release_run_refuses_an_unsigned_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path / "no-such-key"))

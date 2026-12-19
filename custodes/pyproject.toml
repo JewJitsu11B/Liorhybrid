@@ -51,7 +51,8 @@ strip = true
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
 faulthandler_timeout = 300   # a test that runs 5 min dumps every thread's stack to stderr (diagnostic only; it does not stop the test)
-markers = ["slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')"]
+markers = ["slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')",
+           "lean_kernel: runs the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, G3 replay); the pytest_lean step runs these, pytest_scripts and beartype deselect them"]
 
 # Strict typing is the default (docs/plans/ALL_GREEN_PLAN.md). The runner's "Strict type checking" toggle
 # runs both checkers in their default modes instead, and every report says which mode ran.

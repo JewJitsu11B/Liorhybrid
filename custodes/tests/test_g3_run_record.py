@@ -46,6 +46,7 @@ def sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_passing_unit_leaves_a_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, seen, recs = run_case("pass_decide", tmp_path, monkeypatch)
@@ -62,6 +63,7 @@ def test_passing_unit_leaves_a_record(tmp_path: Path, monkeypatch: pytest.Monkey
     assert isinstance(r["nanoda_sha256"], str) and len(r["nanoda_sha256"]) == 64
 
 
+@pytest.mark.lean_kernel
 @needs_lean
 def test_failing_unit_is_recorded_as_failing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, seen, recs = run_case("fail_export_altered", tmp_path, monkeypatch)

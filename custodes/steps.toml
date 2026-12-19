@@ -245,13 +245,33 @@ setup = "bash tools/sage/install.sh"
 id = "pytest_scripts"
 group = "Re-checks"
 title = "pytest: every re-check script, run and imported"
-description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail."
-command = ["{python}", "-m", "pytest", "tests/", "-q"]
+description = "Runs each python/check_*.py and requires its exact recorded PASS count and output; imports each and requires that importing runs nothing. Includes planted faults that must fail. The tests that run the Lean toolchain or a kernel (marker lean_kernel) are left to the pytest_lean step."
+# -m "not lean_kernel" since v0.1.8.2: the v0.1.8.2 battery timed this step out at 960 s on its 108th test, the N2
+# property test (tests/test_declledger_incremental.py, real G3 cold and incremental over 8 edits, about 12 min alone)
+command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "not lean_kernel"]
 needs = ["python", "pytest"]
-est_s = 455
-timeout_s = 960   # A3: ledger max 454.7 s (v0.1.8.1 release fix, budget 16), x2, rounded up to a minute, floor 300 s
+est_s = 486
+timeout_s = 1020   # A3: the suite changed (-m "not lean_kernel"), so the old series (max 454.7 s) no longer measures it; measured 485.6 s (18 Dec 2026, tools/timed.sh --budget 16, 1,667 tests), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
 scope = { paths = ["python/check_*.py", "tests/*.py", "tests/baseline_counts.json"] }
+
+[[step]]
+id = "pytest_lean"
+group = "Re-checks"
+title = "pytest: the tests that run Lean or a kernel"
+description = "Runs the tests marked lean_kernel, the ones that start the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, a G3 replay): G3 cold and incremental on a small Lean file (incremental must equal cold, declaration by declaration), G3 run records and declaration bundles, the G2 sabotage caught by G0, the preflight's toolchain, binary, build and export checks on the real toolchain, and the axioms of the release policy's theorems. A failure means a kernel or gate result changed, or a planted fault was missed."
+command = ["{python}", "-m", "pytest", "tests/", "-q", "-m", "lean_kernel"]
+needs = ["python", "pytest", "lean"]
+est_s = 1245   # measured 18 Dec 2026 under tools/timed.sh --budget 16: the 32 tests on ae804d5 in 1168.6 s (N2 989.6 s of
+# it, peak 8,035,832 KB) plus the one #102 added (test_declledger_release.py) alone in 75.7 s (peak 2,277,348 KB)
+timeout_s = 2520   # A3: no ledger series for this step yet, so from that measurement: 1244.3 s x2, rounded up to a minute, floor 300 s
+interpreter = "venv"
+builds = ["lean"]
+# exclusive: tests/test_heartbeats.py::test_g2_sabotage_is_caught_by_g0 writes gates/g2_axioms_g0_sabotage_tmp.py into
+# the checkout, which pytest_scripts' tests/test_heartbeats.py::test_hb_faults_and_sabotage requires to be absent,
+# and beartype runs that test too; alone after the main wave, it also runs no G3 beside the battery's own G3
+exclusive = true
+scope = { paths = ["tests/*.py", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**"] }
 
 [[step]]
 id = "clippy"
@@ -412,14 +432,17 @@ needs = ["python", "pytest", "beartype"]
 est_s = 425
 timeout_s = 960   # A3: ledger max 476 s (v0.1.8.1 battery; 392.3 s and 422.8 s in the release fix), x2, rounded up to a minute, floor 300 s
 interpreter = "venv"
-# scope: the files the claw decorates (v0.1.8.1 release fix: the list predated waves 1 to 3), including the
-# copies in the six G2 heartbeat fixtures that tests/test_heartbeats.py runs through G0. python/check_moderation.py
+# scope: the files the claw decorates (v0.1.8.1 release fix: the list predated waves 1 to 3). The copies in the six
+# G2 heartbeat fixtures left it in v0.1.8.2: tests/test_heartbeats.py runs them through G0 in a lean_kernel test, which
+# this step deselects (pytest_lean runs it). gates/declledger_check.py, python/custodes_cert/declledger.py,
+# python/custodes_cert/declseed.py, tools/drafts.py and tools/repo_map/repo_map.py joined it then: the claw decorated
+# them in the deselected suite (measured 18 Dec 2026, 75 files) and the list did not name them. python/check_moderation.py
 # is in it since v0.1.8.2 (item 9): tests/test_moderation.py imports it by module name, so the claw decorates it.
 # tools/doc_stats.py is in it since v0.1.8.2 (beartype scope fix): the docstats step added it in v0.1.8.1, its tests
 # import it by module name, and the v0.1.8.1 signed release run refused the certificate as scope creep (78 of 77).
 # python/custodes_cert/pyenv.py likewise (same fix, found by its re-run: 82 of 81): custodes_cert.selftest imports
 # it, and the tests run the self-test in process.
-scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/doc_stats.py", "tools/errata.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/typecheck_step.py", "gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_declared_0/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_emitter_ignores_the_declaration/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_emitter_writes_an_undeclared_raise/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_emitter_writes_another_value/python/custodes_cert/emit.py", "gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/__init__.py", "gates/fixtures/g2/fail_hb_old_emitter_blanket_maxheartbeats_0/python/custodes_cert/emit.py", "gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/__init__.py", "gates/fixtures/g2/pass_hb_default_no_sidecar/python/custodes_cert/emit.py"], families = ["runtime_types"], exclude = [] }
+scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/reuse.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/doc_stats.py", "tools/drafts.py", "tools/errata.py", "tools/repo_map/repo_map.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/typecheck_step.py"], families = ["runtime_types"], exclude = [] }
 
 # ---- Wave 3: Mutmut (unit U13). Scope: the five modules with full in-process coverage; the rest is pending a decision (.work/partition/u13_options.md) ----
 

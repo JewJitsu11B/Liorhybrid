@@ -64,6 +64,7 @@ def _g0(tmp: Path, script: Path, cases: list[Path]) -> subprocess.CompletedProce
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
 
 
+@pytest.mark.lean_kernel
 @pytest.mark.skipif(shutil.which("lake") is None, reason="needs lake (the G2 fixtures run the axiom audit)")
 def test_g2_sabotage_is_caught_by_g0(tmp_path: Path) -> None:
     """Each G2_SABOTAGE entry, applied to a copy of gates/g2_axioms.py, lets the EM_CASES fixture it aims at
