@@ -37,6 +37,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -115,6 +116,18 @@ def sha(p: Path) -> str:
     return h.hexdigest()
 
 
+def _none(*a: object, **k: object) -> None:
+    return None
+
+
+def _no_tool(host: Path, name: str) -> str:
+    return f"/nonexistent/{name}"
+
+
+def _zero_key(*a: object, **k: object) -> str:
+    return "0" * 64
+
+
 @dataclass
 class Unit:
     label: str
@@ -126,9 +139,9 @@ def outcome(mod: ModuleType, u: Unit, lg: dl.Ledger | None, tmp: Path, mp: pytes
             kernels: Kernels, release: bool = False) -> dict[str, object]:
     """One check_export of `u` by `mod`, everything that decides or records a verdict."""
     mp.setattr(mod, "_timed", kernels(mod))
-    mp.setattr(mod, "cross_check", lambda *a, **k: None)
-    mp.setattr(mod, "tool", lambda host, name: f"/nonexistent/{name}")
-    mp.setattr(mod, "unit_reuse_key", lambda *a, **k: "0" * 64)
+    mp.setattr(mod, "cross_check", _none)
+    mp.setattr(mod, "tool", _no_tool)
+    mp.setattr(mod, "unit_reuse_key", _zero_key)
     work = tmp / f"w-{mod.__name__}-{release}"
     work.mkdir(parents=True)
     alex = tmp / f"alex-{mod.__name__}-{release}"
@@ -177,7 +190,7 @@ def _no_signing(monkeypatch: pytest.MonkeyPatch) -> None:
     def no_key(*a: object) -> Path:
         raise sign.SignError("regression test: nothing is signed")
     monkeypatch.setattr(sign, "signing_key", no_key)
-    monkeypatch.setattr(reuse, "record", lambda *a, **k: None)
+    monkeypatch.setattr(reuse, "record", _none)
 
 
 def compare(u: Unit, lg: dl.Ledger | None, tmp: Path, mp: pytest.MonkeyPatch,
@@ -224,7 +237,7 @@ def sabotages(u: Unit, lg: dl.Ledger | None, tmp: Path, mp: pytest.MonkeyPatch) 
     assert r.get("error") or r["findings"], "dropped declaration accepted"
     # a bad kernel verdict, each kernel
     for k in ("leanchecker", "nanoda"):
-        r = compare(u, lg, tmp / f"s-{k}", mp, lambda k=k: Kernels(reject=k))
+        r = compare(u, lg, tmp / f"s-{k}", mp, partial(Kernels, reject=k))
         assert r.get("error") or r["findings"], f"{k} rejection ignored"
 
 
@@ -259,7 +272,7 @@ def throwaway_ledger(tmp: Path, mp: pytest.MonkeyPatch, certify: bool) -> dl.Led
     facts = g3new.declcert_facts(FIXTURE)
     tc = (HOST / "lean-toolchain").read_text(encoding="utf-8").strip()
     keys = declcert.compute_keys(facts, tc, g3new._pins(tc), g3new.policy_of(HOST))
-    nd = cast(dict[str, set[str]], g3new.node_deps_of(facts, keys))
+    nd = g3new.node_deps_of(facts, keys)
     p = alex / "decls" / "b1.jsonl"
     p.parent.mkdir(parents=True)
     p.write_text("regression certificate file\n", encoding="utf-8")
@@ -295,7 +308,7 @@ def stored_units() -> list[Unit]:
     ex = STORE / "exports"
     if not ex.is_dir():
         return []
-    units = []
+    units: list[Unit] = []
     for d in sorted(ex.iterdir()):
         x = d / "x.ndjson"
         if not (x.is_file() and (d / "x.roots").is_file()):
@@ -382,9 +395,9 @@ class NonRelease(ast.NodeTransformer):
     def stmts(self, body: list[ast.stmt]) -> list[ast.stmt]:
         out: list[ast.stmt] = []
         for st in body:
-            r = self.visit(st)
-            for s in (r if isinstance(r, list) else [r] if r is not None else []):
-                out.append(cast(ast.stmt, s))
+            r: object = self.visit(st)
+            got = cast(list[object], r) if isinstance(r, list) else [r] if r is not None else []
+            out += [cast(ast.stmt, x) for x in got]
         return out or [ast.Pass()]
 
     def visit_If(self, node: ast.If) -> Any:
