@@ -15,13 +15,59 @@ refused, a command killed or not runnable) are drafts: `cause` and `prevention` 
 session fills them. Writing an incident never raises into its caller and never changes an exit code
 (`safe_add`). Every tenth incident writes a report to reports/ beside the log.
 
+Resolution (INCIDENT_LOG_PLAN.md, "Resolution lifecycle"): incident lines are never edited. A second line kind,
+schema custodes.incident-resolution/1, appended to the same log, records one event about one incident:
+
+    {"schema": "custodes.incident-resolution/1", "id": "INC-...", "event": "fixed" | "verified" | "reopened",
+     "time", fixed: "fix", "refs" (at least one: a commit sha, "PR <n>" or a file path), optional "cause",
+     "prevention"; verified: "evidence" (a later run with the same step PASS, or a test name); reopened: "reason";
+     optional on any event: "source", "reporter", "run_id", "step"}
+
+The status of an incident is derived from its lines, never stored: open (no fix), fixed (a fix, no
+verification), verified (verified, cause or prevention still missing), closed (verified, with cause and
+prevention), reopened (a reopened line after the last fix or verification). `sync` writes a fixed line per
+(incident, commit) from the `Fixes-Incident:` trailers of a branch; `settle` (the runner at the end of a run,
+tools/timed.sh after its command) verifies the open or fixed incidents of a step that passed and reopens the
+verified ones of a step that ended ERROR again.
+
+Three separate properties of the lifecycle (STRUCTURES_PLAN.md S2, "Stateful components"):
+  1. Order: the transitions are path-dependent; the status is a function of the order of the lines, not of their
+     set, as the commutation table below states.
+  2. Sufficiency: the derived status (with cause and prevention) is sufficient for routing, that is, for what to
+     fix and what to verify next. It is lossy with respect to history: two different paths can give one status.
+  3. Auditability: the append-only lines are the history, kept for accountability. No line is ever edited,
+     compacted or dropped, to save space or for any other reason.
+
+The commutation table, for two events applied to the same incident in either order from any status
+(tests/test_incident_resolution.py checks every row):
+
+    pair                      commute   first order                       reverse order
+    fixed, verified           yes       verified (closed with cause and prevention), both orders
+                                        (e.g. a fixed line from sync and a verified line from a run)
+    fixed, fixed              yes       fixed (or the status already reached)
+    verified, verified        yes       verified or closed
+    reopened, reopened        yes       reopened
+    verified, reopened        no        verified then reopened: reopened  reopened then verified: verified
+    fixed, reopened           no        fixed then reopened: reopened     reopened then fixed: fixed
+
+A verified line followed by a new ERROR of the same step (settle writes reopened) leaves the incident reopened; the
+reverse order (an ERROR settled, then a PASS) leaves it verified.
+
 CLI (also tools/incidents.py):
     python -m custodes_cert.incidents add --phase P --category C --what TEXT [--cause ...] [...]
     python -m custodes_cert.incidents capture --source S --phase P (--category C | --classify TEXT) --what TEXT
                                               [--step ID] [--exit-code N]   (never fails: exit 0)
     python -m custodes_cert.incidents report [--out FILE] [--no-save]
     python -m custodes_cert.incidents seed       (the plan's seed incidents and the owed entry; idempotent)
-    python -m custodes_cert.incidents check      (every line against the schema)
+    python -m custodes_cert.incidents check      (every line, of both kinds, against its schema)
+    python -m custodes_cert.incidents resolve ID --fix TEXT --ref R [--ref R ...] [--cause ...] [--prevention ...]
+    python -m custodes_cert.incidents verify ID --evidence TEXT
+    python -m custodes_cert.incidents reopen ID --reason TEXT
+    python -m custodes_cert.incidents open [--all]       (unresolved incidents, oldest first, with age)
+    python -m custodes_cert.incidents status [--brief]
+    python -m custodes_cert.incidents sync --repo DIR [--branch origin/main]   (Fixes-Incident trailers; idempotent)
+    python -m custodes_cert.incidents settle --source S --run R [--pass STEP ...] [--error STEP ...]  (exit 0)
+    python -m custodes_cert.incidents check-msg FILE     (the commit-msg hook: refuses an unknown id)
 
 Standard library only, Python 3.10 syntax."""
 from __future__ import annotations
@@ -34,9 +80,11 @@ import json
 import os
 import re
 import statistics
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Generator, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
@@ -63,6 +111,22 @@ REPORT_EVERY = 10
 ID_RE = re.compile(r"^INC-(\d{8})-(\d{2,})$")
 MST = _dt.timezone(_dt.timedelta(hours=-7), "MST")   # Arizona local time, no daylight saving
 JsonObj = dict[str, object]
+
+RESOLUTION_SCHEMA = "custodes.incident-resolution/1"
+EVENTS = ("fixed", "verified", "reopened")
+RES_REQUIRED = ("schema", "id", "event", "time")
+RES_COMMON = ("source", "reporter", "run_id", "step")
+RES_FIELDS: dict[str, tuple[str, ...]] = {   # the event's own fields; the first is required
+    "fixed": ("fix", "refs", "cause", "prevention"),
+    "verified": ("evidence",),
+    "reopened": ("reason", "incident"),
+}
+STATUSES = ("open", "fixed", "verified", "closed", "reopened")
+TRAILER = "Fixes-Incident"
+SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+PR_RE = re.compile(r"^PR \d+$")
+TRAILER_RE = re.compile(r"^[\s*>-]*" + TRAILER + r":[ \t]*(.*)$", re.IGNORECASE | re.MULTILINE)
+INC_TOKEN_RE = re.compile(r"[^\s,;]+")
 
 
 class IncidentError(ValueError):
@@ -116,13 +180,68 @@ def problems(d: object) -> list[str]:
     return out
 
 
-def read(path: Path | None = None) -> tuple[list[JsonObj], list[str]]:
-    """Every incident of the log, and one problem line per line that is not one (line number first)."""
+def ref_ok(r: object) -> bool:
+    """A resolution ref: a commit sha (7 to 40 hex digits), `PR <n>`, or a file path (has a / or a .)."""
+    if not isinstance(r, str) or not r.strip() or r != r.strip():
+        return False
+    return bool(SHA_RE.match(r) or PR_RE.match(r)) or (not r.upper().startswith("PR") and ("/" in r or "." in r))
+
+
+def _nonempty_str(v: object) -> bool:
+    return isinstance(v, str) and bool(v.strip())
+
+
+def resolution_problems(d: object) -> list[str]:
+    """Why `d` is not a resolution line of schema custodes.incident-resolution/1 (empty: it is). Whether its id
+    names an incident of the log is checked by `read_lines`."""
+    if not isinstance(d, dict):
+        return ["not a JSON object"]
+    e = cast("dict[object, object]", d)
+    out = [f"lacks {k!r}" for k in RES_REQUIRED if k not in e]
+    if "schema" in e and e["schema"] != RESOLUTION_SCHEMA:
+        out.append(f"schema is {e['schema']!r}, expected {RESOLUTION_SCHEMA!r}")
+    if "id" in e and not (isinstance(e["id"], str) and ID_RE.match(e["id"])):
+        out.append(f"id {e['id']!r} is not INC-YYYYMMDD-NN")
+    if "time" in e and not _nonempty_str(e["time"]):
+        out.append("time is empty")
+    ev = e.get("event")
+    if "event" in e and ev not in EVENTS:
+        out.append(f"event {ev!r} is not one of {', '.join(EVENTS)}")
+        return out
+    if ev is None:
+        return out
+    own = RES_FIELDS[str(ev)]
+    allowed = set(RES_REQUIRED) | set(RES_COMMON) | set(own)
+    out += [f"unknown key {k!r} for event {ev}" for k in sorted(map(str, e)) if k not in allowed]
+    for k in RES_COMMON + own[1:]:
+        if k in e and k != "refs" and not isinstance(e[k], str):
+            out.append(f"{k} must be a string")
+    first = own[0]
+    if not _nonempty_str(e.get(first)):
+        out.append(f"a {ev} line needs a non-empty {first!r}")
+    if ev == "fixed":
+        refs = e.get("refs")
+        if not (isinstance(refs, list) and refs):
+            out.append("a fixed line needs at least one ref (a commit sha, `PR <n>` or a file path)")
+        else:
+            out += [f"ref {r!r} is not a commit sha, `PR <n>` or a file path"
+                    for r in cast("list[object]", refs) if not ref_ok(r)]
+    return out
+
+
+def _schema_of(d: object) -> object:
+    return cast("dict[object, object]", d).get("schema") if isinstance(d, dict) else None
+
+
+def read_lines(path: Path | None = None) -> tuple[list[JsonObj], list[str]]:
+    """Every valid line of the log in order, incidents and resolution lines alike, and one problem line per line
+    that is neither (line number first). A resolution line whose id names no incident of the log is a problem."""
     p = path or log_path()
     if not p.is_file():
         return [], []
     good: list[JsonObj] = []
     bad: list[str] = []
+    pending: list[tuple[int, JsonObj]] = []
     for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
@@ -131,12 +250,27 @@ def read(path: Path | None = None) -> tuple[list[JsonObj], list[str]]:
         except ValueError as e:
             bad.append(f"line {n}: not JSON: {e}")
             continue
-        probs = problems(d)
+        is_res = _schema_of(d) == RESOLUTION_SCHEMA
+        probs = resolution_problems(d) if is_res else problems(d)
         if probs:
             bad.append(f"line {n}: " + "; ".join(probs))
-        else:
-            good.append({str(k): v for k, v in cast("dict[object, object]", d).items()})
-    return good, bad
+            continue
+        obj: JsonObj = {str(k): v for k, v in cast("dict[object, object]", d).items()}
+        good.append(obj)
+        if is_res:
+            pending.append((n, obj))
+    known = {str(o["id"]) for o in good if o.get("schema") == SCHEMA}
+    orphans = {id(o) for _n, o in pending if str(o["id"]) not in known}
+    bad += [f"line {n}: resolution line for {o['id']}, which is not an incident of the log"
+            for n, o in pending if id(o) in orphans]
+    return [o for o in good if id(o) not in orphans], bad
+
+
+def read(path: Path | None = None) -> tuple[list[JsonObj], list[str]]:
+    """Every incident of the log (resolution lines left out), and one problem line per line that is not a valid
+    line of either kind (line number first)."""
+    lines, bad = read_lines(path)
+    return [o for o in lines if o.get("schema") == SCHEMA], bad
 
 
 @contextlib.contextmanager
@@ -216,6 +350,274 @@ def capture(*, source: str, phase: str, what: str, category: str | None = None, 
                      "reporter": f"automatic capture ({source})", "source": source, "draft": True,
                      "cause": "", "prevention": "", "step": step, "run_id": run_id, "exit_code": exit_code,
                      "refs": list(refs) or None}, path)
+
+
+# ------------------------------------------------------------------------------------ resolution lifecycle
+
+@dataclass
+class Lifecycle:
+    """One incident and its resolution lines, with the status derived from them."""
+    incident: JsonObj
+    status: str = "open"
+    fixes: list[JsonObj] = field(default_factory=lambda: list[JsonObj]())
+    verifications: list[JsonObj] = field(default_factory=lambda: list[JsonObj]())
+    reopenings: list[JsonObj] = field(default_factory=lambda: list[JsonObj]())
+
+    @property
+    def id(self) -> str:
+        return str(self.incident["id"])
+
+    def _latest(self, key: str) -> str:
+        """The last non-empty value of `key` among the incident and its fixed lines (log order)."""
+        val = str(self.incident.get(key) or "").strip()
+        for f in self.fixes:
+            v = str(f.get(key) or "").strip()
+            if v:
+                val = v
+        return val
+
+    @property
+    def cause(self) -> str:
+        return self._latest("cause")
+
+    @property
+    def prevention(self) -> str:
+        return self._latest("prevention")
+
+
+def lifecycles(lines: Sequence[Mapping[str, object]]) -> dict[str, Lifecycle]:
+    """The derived status of every incident, from the log's lines in order (read_lines): open until a fixed line,
+    fixed until a verified line, verified until cause and prevention are both known (then closed); a reopened
+    line makes it reopened until the next fixed (fixed) or verified (verified) line."""
+    out: dict[str, Lifecycle] = {}
+    for line in lines:
+        iid = str(line.get("id", ""))
+        if line.get("schema") == SCHEMA:
+            out.setdefault(iid, Lifecycle(dict(line)))
+            continue
+        lc = out.get(iid)
+        if lc is None or line.get("schema") != RESOLUTION_SCHEMA:
+            continue
+        ev = line.get("event")
+        if ev == "fixed":
+            lc.fixes.append(dict(line))
+            if lc.status in ("open", "reopened"):
+                lc.status = "fixed"
+        elif ev == "verified":
+            lc.verifications.append(dict(line))
+            lc.status = "verified"
+        elif ev == "reopened":
+            lc.reopenings.append(dict(line))
+            lc.status = "reopened"
+    for lc in out.values():
+        if lc.status == "verified" and lc.cause and lc.prevention:
+            lc.status = "closed"
+    return out
+
+
+def status_counts(lcs: Mapping[str, Lifecycle]) -> dict[str, int]:
+    c = Counter(lc.status for lc in lcs.values())
+    return {s: c.get(s, 0) for s in STATUSES}
+
+
+def status_brief(lcs: Mapping[str, Lifecycle]) -> str:
+    """One line, e.g. "incidents: 52 total, 18 open, 4 fixed, 2 verified, 28 closed" (", N reopened" when any)."""
+    c = status_counts(lcs)
+    line = (f"incidents: {len(lcs)} total, {c['open']} open, {c['fixed']} fixed, {c['verified']} verified, "
+            f"{c['closed']} closed")
+    return line + (f", {c['reopened']} reopened" if c["reopened"] else "")
+
+
+def _append_lines(log: Path, objs: Sequence[Mapping[str, object]]) -> None:
+    """Append lines to the log; the caller holds the lock."""
+    if not objs:
+        return
+    try:
+        with open(log, "a", encoding="utf-8") as fh:
+            for o in objs:
+                fh.write(json.dumps(dict(o), ensure_ascii=False) + "\n")
+    except OSError as e:
+        raise IncidentError(f"cannot write {log}: {e}") from e
+
+
+def _resolution(id_: str, event: str, fields: Mapping[str, object]) -> JsonObj:
+    d: JsonObj = {"schema": RESOLUTION_SCHEMA, "id": id_, "event": event, "time": now_mst().isoformat()}
+    d.update({k: v for k, v in fields.items() if v is not None and v != ""})
+    return d
+
+
+def add_resolution(id_: str, event: str, fields: Mapping[str, object], path: Path | None = None) -> JsonObj:
+    """Append one resolution line for an incident of the log; returns it. Raises IncidentError if the line does
+    not meet its schema, the id is not in the log, or the log cannot be written."""
+    log = path or log_path()
+    d = _resolution(id_, event, fields)
+    probs = resolution_problems(d)
+    if probs:
+        raise IncidentError("; ".join(probs))
+    with _locked(log):
+        entries, _ = read(log)
+        if not any(str(e["id"]) == id_ for e in entries):
+            raise IncidentError(f"{id_} is not an incident of the log")
+        _append_lines(log, [d])
+    return d
+
+
+def resolve(id_: str, *, fix: str, refs: Sequence[str], cause: str | None = None, prevention: str | None = None,
+            source: str = "manual", path: Path | None = None) -> JsonObj:
+    """A fixed line: what was done, and at least one ref (commit sha, `PR <n>` or a file path)."""
+    return add_resolution(id_, "fixed", {"fix": fix, "refs": list(refs), "cause": cause, "prevention": prevention,
+                                         "source": source}, path)
+
+
+def verify(id_: str, *, evidence: str, source: str = "manual", path: Path | None = None) -> JsonObj:
+    """A verified line: a later run id with the same step PASS, or a test name."""
+    return add_resolution(id_, "verified", {"evidence": evidence, "source": source}, path)
+
+
+def reopen(id_: str, *, reason: str, source: str = "manual", path: Path | None = None) -> JsonObj:
+    return add_resolution(id_, "reopened", {"reason": reason, "source": source}, path)
+
+
+def settle(*, source: str, run_id: str, passed: Sequence[str] = (), errored: Mapping[str, str | None] | None = None,
+           path: Path | None = None) -> tuple[list[str], list[str]]:
+    """Hook B, at the end of a run (the runner) or of a command (tools/timed.sh, its series id as the step):
+    every open, fixed or reopened incident of `source` whose step PASSED in this run gets a verified line with
+    evidence "run <run_id> step <step> PASS"; every verified or closed incident of `source` whose step ended
+    ERROR again in this run gets a reopened line. Only incidents recorded by the same source are touched (a
+    runner step never settles a timed.sh series of the same name). Nothing with CUSTODES_INCIDENTS=off; planted
+    fault runs never call it. Never raises. Returns (ids verified, ids reopened)."""
+    if path is None and disabled():
+        return [], []
+    err: Mapping[str, str | None] = errored or {}
+    try:
+        log = path or log_path()
+        with _locked(log):
+            lines, _ = read_lines(log)
+            new: list[JsonObj] = []
+            verified: list[str] = []
+            reopened: list[str] = []
+            for lc in lifecycles(lines).values():
+                inc = lc.incident
+                step = str(inc.get("step") or "")
+                if inc.get("source") != source or not step:
+                    continue
+                if step in err and lc.status in ("verified", "closed"):
+                    if err[step] == lc.id:
+                        continue
+                    new.append(_resolution(lc.id, "reopened", {
+                        "reason": f"run {run_id} step {step} ERROR again after verification",
+                        "incident": err[step], "run_id": run_id, "step": step, "source": source}))
+                    reopened.append(lc.id)
+                elif step in passed and step not in err and lc.status in ("open", "fixed", "reopened"):
+                    new.append(_resolution(lc.id, "verified", {
+                        "evidence": f"run {run_id} step {step} PASS", "run_id": run_id, "step": step,
+                        "source": source}))
+                    verified.append(lc.id)
+            _append_lines(log, new)
+        return verified, reopened
+    except Exception as e:   # noqa: BLE001  (settling never changes what its caller does)
+        print(f"incident log: not settled ({type(e).__name__}: {e})", file=sys.stderr)
+        return [], []
+
+
+# ------------------------------------------------------------------------------- Fixes-Incident trailers
+
+def trailer_ids(message: str) -> list[str]:
+    """The tokens of every `Fixes-Incident:` trailer line of a commit message, in order, duplicates dropped. A
+    token that is not INC-YYYYMMDD-NN is kept, so that the caller can refuse it."""
+    out: list[str] = []
+    for m in TRAILER_RE.finditer(message):
+        for tok in INC_TOKEN_RE.findall(m.group(1)):
+            if tok not in out:
+                out.append(tok)
+    return out
+
+
+def check_message(message: str, path: Path | None = None) -> list[str]:
+    """The commit-msg hook's check: one problem per Fixes-Incident token that is not an incident of the log."""
+    toks = trailer_ids(message)
+    if not toks:
+        return []
+    entries, _ = read(path)
+    known = {str(e["id"]) for e in entries}
+    return [f"{TRAILER}: {t} is not an incident of the log ({path or log_path()})" for t in toks if t not in known]
+
+
+def _git(repo: Path, *args: str) -> str:
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False, timeout=120)
+    if r.returncode != 0:
+        raise IncidentError(f"git {' '.join(args[:2])} failed in {repo}: {r.stderr.strip()[:300]}")
+    return r.stdout
+
+
+PR_SUBJECT_RE = re.compile(r"\(#(\d+)\)\s*$")
+PR_MERGE_RE = re.compile(r"^Merge pull request #(\d+)\b")
+
+
+def _pr_of(repo: Path, sha: str, subject: str, branch: str) -> str | None:
+    """The PR number of a commit: its own subject's `(#N)` (a squash merge), else the first merge commit that
+    brought it into `branch` when that merge names a pull request."""
+    m = PR_SUBJECT_RE.search(subject)
+    if m:
+        return m.group(1)
+    try:
+        merges = _git(repo, "log", "--ancestry-path", "--merges", "--reverse", "--format=%s",
+                      f"{sha}..{branch}").splitlines()
+    except IncidentError:
+        return None
+    for s in merges[:1]:
+        mm = PR_MERGE_RE.match(s) or PR_SUBJECT_RE.search(s)
+        if mm:
+            return mm.group(1)
+    return None
+
+
+def sync(repo: Path, branch: str = "origin/main", path: Path | None = None) -> tuple[list[str], list[str]]:
+    """Hook A: scan `branch` of `repo` for commits carrying `Fixes-Incident: INC-...` trailers and write one
+    fixed line per (incident, commit), refs = the commit sha and, where known, `PR <n>`. Idempotent: a pair
+    already recorded is skipped. A trailer naming an id that is not in the log is warned about and skipped.
+    Returns (one "INC-... <sha12>" per line written, warnings). Raises IncidentError only when git or the log
+    fails."""
+    log = path or log_path()
+    sep_f, sep_r = "\x1f", "\x1e"
+    raw = _git(repo, "log", "--reverse", "-i", f"--grep={TRAILER}:", f"--format=%H{sep_f}%s{sep_f}%B{sep_r}",
+               branch)
+    commits: list[tuple[str, str, list[str]]] = []
+    for rec in raw.split(sep_r):
+        parts = rec.strip("\n").split(sep_f)
+        if len(parts) < 3 or not parts[0].strip():
+            continue
+        sha, subject, body = parts[0].strip(), parts[1], parts[2]
+        ids = trailer_ids(body)
+        if ids:
+            commits.append((sha, subject, ids))
+    written: list[str] = []
+    warnings: list[str] = []
+    if not commits:
+        return written, warnings
+    prs = {sha: _pr_of(repo, sha, subject, branch) for sha, subject, _ in commits}
+    with _locked(log):
+        lines, _ = read_lines(log)
+        known = {str(o["id"]) for o in lines if o.get("schema") == SCHEMA}
+        have = {(str(o["id"]), str(r)) for o in lines if o.get("schema") == RESOLUTION_SCHEMA
+                and o.get("event") == "fixed" for r in cast("list[object]", o.get("refs") or [])}
+        new: list[JsonObj] = []
+        for sha, subject, ids in commits:
+            for iid in ids:
+                if iid not in known:
+                    warnings.append(f"sync: commit {sha[:12]} names {iid}, which is not an incident of the log; "
+                                    "skipped")
+                    continue
+                if (iid, sha) in have:
+                    continue
+                pr = prs.get(sha)
+                new.append(_resolution(iid, "fixed", {
+                    "fix": f"commit {sha[:12]}: {subject}"[:600], "refs": [sha] + ([f"PR {pr}"] if pr else []),
+                    "source": f"sync {branch}"}))
+                have.add((iid, sha))
+                written.append(f"{iid} {sha[:12]}")
+        _append_lines(log, new)
+    return written, warnings
 
 
 # ------------------------------------------------------------------------------------- seed incidents
@@ -306,8 +708,64 @@ def counts(entries: Sequence[Mapping[str, object]]) -> dict[str, dict[str, int]]
     return {"category": {c: cat.get(c, 0) for c in CATEGORIES}, "phase": {p: ph.get(p, 0) for p in PHASES}}
 
 
-def report(entries: Sequence[Mapping[str, object]], last: Mapping[str, Mapping[str, int]] | None = None) -> str:
-    """The periodic report, grouped by class (INCIDENT_LOG_PLAN.md, "Periodic analysis"), as Markdown."""
+def _when(s: object) -> _dt.datetime | None:
+    """An ISO time or date of the log as an aware datetime (a naive one is Arizona time); None if unparsable."""
+    try:
+        t = _dt.datetime.fromisoformat(str(s))
+    except ValueError:
+        return None
+    return t if t.tzinfo is not None else t.replace(tzinfo=MST)
+
+
+def _span(seconds: float) -> str:
+    if seconds < 3600:
+        return f"{seconds / 60:.0f} min"
+    if seconds < 2 * 86400:
+        return f"{seconds / 3600:.1f} h"
+    return f"{seconds / 86400:.1f} d"
+
+
+def age_s(lc: Lifecycle, now: _dt.datetime | None = None) -> float | None:
+    t = _when(lc.incident.get("time"))
+    return None if t is None else ((now or now_mst()) - t).total_seconds()
+
+
+def fix_lag_s(lc: Lifecycle) -> float | None:
+    """Detection to first fix: from `detected` (or `time` when absent) to the first fixed line."""
+    if not lc.fixes:
+        return None
+    d = _when(lc.incident.get("detected") or lc.incident.get("time"))
+    f = _when(lc.fixes[0].get("time"))
+    return None if d is None or f is None else (f - d).total_seconds()
+
+
+def lifecycle_section(lines: Sequence[Mapping[str, object]], now: _dt.datetime | None = None) -> list[str]:
+    """The report's resolution section: the status line, then every incident not closed with its status, age and
+    detection-to-fix lag, oldest first."""
+    lcs = lifecycles(lines)
+    out = ["## 8. Resolution lifecycle", "", status_brief(lcs) + ".", "",
+           "Open, fixed, verified and reopened incidents, oldest first (closed ones are counted above only).", ""]
+    rows = [lc for lc in lcs.values() if lc.status != "closed"]
+    if not rows:
+        return out + ["- none: every incident is closed", ""]
+    rows.sort(key=lambda lc: -(age_s(lc, now) or 0.0))
+    out += ["| id | category | status | age | detection to fix | missing |", "| --- | --- | --- | --- | --- | --- |"]
+    for lc in rows:
+        a, lag = age_s(lc, now), fix_lag_s(lc)
+        missing = ", ".join(k for k in ("cause", "prevention") if not getattr(lc, k)) or "none"
+        out.append(f"| {lc.id} | {lc.incident.get('category')} | {lc.status} | {_span(a) if a is not None else '?'} "
+                   f"| {_span(lag) if lag is not None else 'not fixed'} | {missing} |")
+    lags = [x for x in (fix_lag_s(lc) for lc in lcs.values()) if x is not None]
+    out += ["", f"Detection-to-fix lag over {len(lags)} fixed incident(s): median {_span(statistics.median(lags))}, "
+                f"worst {_span(max(lags))}." if lags else "No incident has a fix recorded yet.", ""]
+    return out
+
+
+def report(entries: Sequence[Mapping[str, object]], last: Mapping[str, Mapping[str, int]] | None = None,
+           log_lines: Sequence[Mapping[str, object]] | None = None) -> str:
+    """The periodic report, grouped by class (INCIDENT_LOG_PLAN.md, "Periodic analysis"), as Markdown. `log_lines`
+    (read_lines: incidents and resolution lines in log order) adds the resolution lifecycle; without it the
+    incidents alone are taken, every one open."""
     c = counts(entries)
     n = len(entries)
     lines = ["# Incident report (custodes.incident/1)", "",
@@ -357,8 +815,9 @@ def report(entries: Sequence[Mapping[str, object]], last: Mapping[str, Mapping[s
     lines += recurred or ["- no category recurred after a prevention was recorded"]
     drafts = [str(e["id"]) for e in entries if e.get("draft") or not str(e.get("cause", "")).strip()]
     lines += ["", "## 7. Drafts awaiting cause and prevention", "",
-              (", ".join(drafts) if drafts else "none") + ".", "",
-              "Redesign proposals, each with pros, cons and alternatives, are added by the integrating session "
+              (", ".join(drafts) if drafts else "none") + ".", ""]
+    lines += lifecycle_section(log_lines if log_lines is not None else entries)
+    lines += ["Redesign proposals, each with pros, cons and alternatives, are added by the integrating session "
               "before approval.", ""]
     return "\n".join(lines)
 
@@ -367,12 +826,13 @@ def save_report(log: Path, total: int | None = None) -> Path | None:
     """Write the report for the log's current state to reports/report-NNNN.md and remember its counts for the
     next report's changes. Never raises (a report is a convenience, not a record)."""
     try:
-        entries, _ = read(log)
+        all_lines, _ = read_lines(log)
+        entries = [o for o in all_lines if o.get("schema") == SCHEMA]
         d = reports_dir(log)
         d.mkdir(parents=True, exist_ok=True)
         state = d / "last.json"
         last: object = json.loads(state.read_text(encoding="utf-8")) if state.is_file() else None
-        text = report(entries, cast("Mapping[str, Mapping[str, int]] | None", last))
+        text = report(entries, cast("Mapping[str, Mapping[str, int]] | None", last), all_lines)
         out = d / f"report-{total if total is not None else len(entries):04d}.md"
         out.write_text(text, encoding="utf-8")
         state.write_text(json.dumps(counts(entries)), encoding="utf-8")
@@ -409,9 +869,95 @@ def main(argv: Sequence[str] | None = None) -> int:
     r.add_argument("--out", help="also write it here")
     r.add_argument("--no-save", action="store_true", help="print only; do not update reports/")
     sub.add_parser("seed", help="import the plan's seed incidents and the owed entry (idempotent)")
-    sub.add_parser("check", help="check every line against the schema")
+    sub.add_parser("check", help="check every line, incidents and resolution lines, against its schema")
+    rs = sub.add_parser("resolve", help="a fixed line: --fix and at least one --ref")
+    rs.add_argument("id")
+    rs.add_argument("--fix", required=True)
+    rs.add_argument("--ref", action="append", default=[], help="a commit sha, `PR <n>` or a file path (repeatable)")
+    rs.add_argument("--cause")
+    rs.add_argument("--prevention")
+    vf = sub.add_parser("verify", help="a verified line: a later run with the same step PASS, or a test name")
+    vf.add_argument("id")
+    vf.add_argument("--evidence", required=True)
+    ro = sub.add_parser("reopen", help="a reopened line")
+    ro.add_argument("id")
+    ro.add_argument("--reason", required=True)
+    op = sub.add_parser("open", help="unresolved incidents (open, reopened), oldest first, with age and category")
+    op.add_argument("--all", action="store_true", help="also fixed and verified ones (everything not closed)")
+    st = sub.add_parser("status", help="counts by derived status")
+    st.add_argument("--brief", action="store_true", help="one line")
+    sy = sub.add_parser("sync", help="fixed lines from the Fixes-Incident trailers of a branch (idempotent)")
+    sy.add_argument("--repo", required=True)
+    sy.add_argument("--branch", default="origin/main")
+    se = sub.add_parser("settle", help="verify on PASS, reopen on ERROR again (Hook B); never fails")
+    se.add_argument("--source", required=True)
+    se.add_argument("--run", required=True)
+    se.add_argument("--pass", dest="passed", action="append", default=[])
+    se.add_argument("--error", dest="errored", action="append", default=[])
+    cm = sub.add_parser("check-msg", help="the commit-msg hook: refuse a Fixes-Incident id not in the log")
+    cm.add_argument("file")
     a = ap.parse_args(argv)
     log = Path(a.log).expanduser() if a.log else log_path()
+    if a.cmd in ("resolve", "verify", "reopen"):
+        try:
+            if a.cmd == "resolve":
+                d = resolve(a.id, fix=a.fix, refs=a.ref, cause=a.cause, prevention=a.prevention, path=log)
+            elif a.cmd == "verify":
+                d = verify(a.id, evidence=a.evidence, path=log)
+            else:
+                d = reopen(a.id, reason=a.reason, path=log)
+        except IncidentError as e:
+            print(f"refused: {e}", file=sys.stderr)
+            return 2
+        lcs = lifecycles(read_lines(log)[0])
+        print(f"{d['id']} {d['event']}: now {lcs[str(d['id'])].status}")
+        return 0
+    if a.cmd == "settle":
+        if not a.log and disabled():
+            return 0
+        v, r2 = settle(source=a.source, run_id=a.run, passed=a.passed, errored={s: None for s in a.errored},
+                       path=log)
+        for iid in v:
+            print(f"incident {iid} verified", file=sys.stderr)
+        for iid in r2:
+            print(f"incident {iid} reopened", file=sys.stderr)
+        return 0
+    if a.cmd == "sync":
+        try:
+            written, warnings = sync(Path(a.repo), a.branch, log)
+        except IncidentError as e:
+            print(f"sync: not done: {e}", file=sys.stderr)
+            return 2
+        for w in warnings:
+            print(w, file=sys.stderr)
+        print(f"sync: {len(written)} fixed line(s) written" + (f": {', '.join(written)}" if written else ""))
+        return 0
+    if a.cmd == "check-msg":
+        msg = Path(a.file).read_text(encoding="utf-8", errors="replace")
+        msg = "\n".join(x for x in msg.splitlines() if not x.startswith("#"))
+        probs = check_message(msg, log)
+        for p in probs:
+            print(f"commit-msg: refused: {p}", file=sys.stderr)
+        return 1 if probs else 0
+    if a.cmd in ("open", "status"):
+        lines, bad = read_lines(log)
+        for b in bad:
+            print(f"warning: {b}", file=sys.stderr)
+        lcs = lifecycles(lines)
+        if a.cmd == "status":
+            print(status_brief(lcs))
+            if not a.brief:
+                for s, n in status_counts(lcs).items():
+                    print(f"  {s}: {n}")
+            return 0
+        want = ("open", "reopened") + (("fixed", "verified") if a.all else ())
+        rows = sorted((lc for lc in lcs.values() if lc.status in want), key=lambda lc: -(age_s(lc) or 0.0))
+        for lc in rows:
+            ag = age_s(lc)
+            print(f"{lc.id}  {lc.status:<9} {str(lc.incident.get('category')):<9} "
+                  f"{_span(ag) if ag is not None else '?':>8}  {str(lc.incident.get('what'))[:100]}")
+        print(f"{len(rows)} incident(s) {'not closed' if a.all else 'unresolved'}; {status_brief(lcs)}")
+        return 0
     if a.cmd == "capture":
         if not a.log and disabled():
             return 0
@@ -440,14 +986,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         print(f"seeded {len(added)}: {', '.join(added)}" if added else "nothing to seed: all present")
         return 0
-    entries, bad = read(log)
+    all_lines, bad = read_lines(log)
+    entries = [o for o in all_lines if o.get("schema") == SCHEMA]
     if a.cmd == "check":
-        print("\n".join(bad) if bad else f"OK: {len(entries)} incident(s) in {log}")
+        print("\n".join(bad) if bad else f"OK: {len(entries)} incident(s) and {len(all_lines) - len(entries)} "
+                                         f"resolution line(s) in {log}")
         return 1 if bad else 0
-    text = report(entries, None) if a.no_save else ""
+    text = report(entries, None, all_lines) if a.no_save else ""
     if not a.no_save:
         out = save_report(log)
-        text = out.read_text(encoding="utf-8") if out is not None else report(entries, None)
+        text = out.read_text(encoding="utf-8") if out is not None else report(entries, None, all_lines)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
     print(text)
