@@ -207,12 +207,15 @@ id = "selftest_advanced"
 group = "Self-tests"
 title = "Advanced self-test (paper)"
 description = "Re-derives every count in the gluing obstructions paper and plants faults at every layer (24 threads). Record-only: the papers' result is recorded and signed into the receipt in every release, and its failures become patch items that never block a release (Sam's standing rule; zero paper failures is the v0.2 line). A release refuses only when this step did not run (absent, SKIP or REUSED)."
-command = ["{python}", "tools/selftest_advanced.py"]
+command = ["{python}", "tools/selftest_advanced.py", "--jobs", "8"]
 kind = "record"   # A2 + A6, v0.1.8.1 step 17: runs in every release battery, its verdict never decides
-exclusive = true   # 24 threads of its own: run alone, after the other steps
+# Runs beside the battery, not alone after it (owner, 18 December 2026: "Put the self-test beside the battery
+# now"). It is record-only, so a contested resource can cost it a record, never a release; 8 jobs of its own
+# keep the battery's 4 slots fed. Its checkout snapshot skips the *_sabotage_tmp copies that pytest_scripts
+# writes and removes while the two overlap.
 timeout_s = 12540   # A3: ledger max 6262.661 s, x2, rounded up to a minute, floor 300 s
 needs = ["python", "lean"]
-est_s = 3000
+est_s = 7531   # ledger: v0.1.8.1 release battery, before the declaration store
 interpreter = "venv"
 builds = ["lean", "cli"]
 
