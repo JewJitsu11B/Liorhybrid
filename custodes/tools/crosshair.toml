@@ -35,7 +35,9 @@ fault_per_condition_timeout = 300   # a PLANTED FAULT missed at per_condition_ti
                                # crosshair_ver_L_wrong_direction was missed under machine load (19 Dec 2026 release run;
                                # measured with 8 CPU burners: missed at 30 s, caught at 300 s in 103 s wall)
 fault_budget_s = 1200          # wall-clock limit for that retry's `crosshair check` process
-jobs = 2                       # crosshair processes at once (one per script); each is single-threaded
+jobs = 6                       # crosshair processes at once (the two real-condition runs, then the 8 planted faults);
+                               # each is single-threaded. steps.toml declares the same number as the step's threads
+                               # (F4, 19 Dec 2026: 2 left the 8 fault runs four deep)
 
 
 # Measured idle (19 Dec 2026, nothing else running), recorded in every result beside the run's own times as

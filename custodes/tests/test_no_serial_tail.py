@@ -100,7 +100,7 @@ def test_shipped_registry_has_no_exclusive_step_and_declares_its_waits() -> None
     assert set(by["docstats"].after) == {"selftest", "g1"}
     assert by["attacks"].after == ("g3", "g4")
     assert by["pytest_lean"].mem_gb == 8
-    assert by["crosshair"].threads == 2   # tools/crosshair.toml jobs = 2
+    assert by["crosshair"].threads == 6   # tools/crosshair.toml jobs = 6 (F4)
     assert "tools/sabotage_tmp.py" in (by["beartype"].scope or {}).get("paths", [])
 
 
