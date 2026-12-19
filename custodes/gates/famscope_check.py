@@ -7,6 +7,7 @@ Usage: python3 gates/famscope_check.py --case CASE/case.toml
     drop_z3_allowed = ["voting"]   # planted: a family taken out of g8_scope.Z3_FAMILIES for this case
     texts = ["paper.md"]           # relative to the case; omitted: the documents [scope_texts] declares
     trusted = ["gate.py"]          # relative to the case; omitted: the trusted-path files [trusted_path] declares
+    recheck = ["recheck.rs"]       # relative to the case; omitted: rust/custodes-check/src/recheck.rs
 
 Refuses, each for a named reason: a spec id registered under a family's prefix with no scope text
 (`undeclared`), a declared id that is not registered (`unregistered`), a spec decided by a Z3 family other than
@@ -18,6 +19,9 @@ F3b (s18c): a document that cites a `B.arrow_base` certificate as Arrow's theore
 untrusted producer tool whose declared pin differs from tools/sat/pins.toml (`tool_pin`), a pinned tool with no
 declaration (`tool_undeclared`), or a tool named in a file on a gate's trusted path (`tool_trusted_path`: the gate
 scripts, the independent re-checks).
+
+v0.1.9 step 0: a registry spec with no entry in the Rust `RECHECKED` table of rust/custodes-check/src/recheck.rs
+(`no_rust_recheck`), or an entry there naming no registered spec (`unregistered`).
 
 Exit 0 all declarations hold, 1 a finding, 2 the case could not run.
 """
@@ -119,6 +123,39 @@ def check_tools(decl: Table, pins: Table, trusted: list[Path], rep: Report) -> N
                  f"{len(trusted)} trusted-path files")
 
 
+# The Rust re-check table (v0.1.9 step 0b.5): `pub const RECHECKED: [(&str, Arm); N] = [("Q.x", arm), ...];` in
+# rust/custodes-check/src/recheck.rs. Comments are stripped first, so a commented-out entry is not an entry.
+RECHECK_RS = CUSTODES / "rust" / "custodes-check" / "src" / "recheck.rs"
+RECHECKED_RE = re.compile(r"\bRECHECKED\s*:[^=]*=\s*\[(.*?)\n\s*\];", re.S)
+RUST_ENTRY_RE = re.compile(r'\(\s*"((?:Q|QI|Fin|B)\.[A-Za-z_0-9]+)"\s*,')
+
+
+def rust_recheck_ids(text: str) -> set[str] | None:
+    """The spec ids of the RECHECKED table, or None when the file has no such table."""
+    blocks = RECHECKED_RE.findall(re.sub(r"//[^\n]*", "", text))
+    if not blocks:
+        return None
+    return {i for b in blocks for i in RUST_ENTRY_RE.findall(b)}
+
+
+def check_rust_recheck(registry: set[str], recheck: Path, rep: Report) -> None:
+    """Every registry spec has a Rust re-check (an entry of RECHECKED), and RECHECKED names no unregistered id."""
+    if not recheck.is_file():
+        rep.fail(f"no_rust_recheck: {recheck.name} is missing, so no registry spec has a Rust re-check")
+        return
+    ids = rust_recheck_ids(recheck.read_text(encoding="utf-8", errors="replace"))
+    if ids is None:
+        rep.fail(f"no_rust_recheck: {recheck.name} has no RECHECKED table")
+        return
+    n0 = len(rep.findings)
+    for s in sorted(registry - ids):
+        rep.fail(f"no_rust_recheck: {s} is registered but has no entry in RECHECKED")
+    for s in sorted(ids - registry):
+        rep.fail(f"unregistered: {s} has an entry in RECHECKED but no spec of that id is registered")
+    if len(rep.findings) == n0:
+        rep.note(f"rust re-check: all {len(registry)} registry specs have an entry in RECHECKED")
+
+
 def gate() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", required=True)
@@ -132,6 +169,8 @@ def gate() -> int:
     allowed = set(Z3_FAMILIES) - set(cfg.get("drop_z3_allowed", []))
     decl = toml_loads(path.read_text())
     check(decl, set(specs.SPECS), dict(FAMILY_OF), allowed, rep)
+    recheck = case.parent / str(cfg["recheck"][0]) if cfg.get("recheck") else RECHECK_RS
+    check_rust_recheck(set(specs.SPECS), recheck, rep)
     st: Table = decl.get("scope_texts", {})
     texts = ([case.parent / t for t in cfg["texts"]] if "texts" in cfg
              else _globbed(CUSTODES, list(st.get("include", [])), list(st.get("exclude", []))))

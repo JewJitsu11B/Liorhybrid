@@ -1,0 +1,2 @@
+fail
+no_rust_recheck: Q.det is registered but has no entry in RECHECKED

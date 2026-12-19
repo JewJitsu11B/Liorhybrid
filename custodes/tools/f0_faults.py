@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "python"
 sys.path.insert(0, str(PY))
 sys.path.insert(0, str(ROOT / "tools"))
-from custodes_cert import run as crun, schema, specs  # noqa: E402
+from custodes_cert import emit, run as crun, schema, specs  # noqa: E402
 from custodes_cert import api  # noqa: E402  (importing it registers every family's specs)
 import fault_conditions  # noqa: E402
 from condition_eval import SPECS as EVAL_SPECS, broken  # noqa: E402
@@ -62,9 +62,19 @@ def ok(name: str, cond: bool, detail: str = "") -> None:
         print(f"FAIL {name}{': ' + detail if detail else ''}")
 
 
+# Sabotage copies carry this run's tag (`<stem>_<tag>_sabotage_tmp`), so two overlapping runs never write or delete
+# each other's copies (v0.1.9 step 0, D6). The tag follows tools/sabotage_tmp.py of the scheduling branch:
+# CUSTODES_SABOTAGE_TAG when set, else the process id.
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"
+
+
+def sabotage_name(stem: str, suffix: str) -> str:
+    return f"{stem}_{SBT}_sabotage_tmp{suffix}"
+
+
 def recheck(script: Path, files: list[Path]) -> tuple[int, str]:
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    args = RECHECK_ARGS.get(script.name.replace("_sabotage_tmp", ""), [])
+    args = RECHECK_ARGS.get(script.name.replace(f"_{SBT}_sabotage_tmp", ""), [])
     r = subprocess.run([sys.executable, str(script), *args, *map(str, files)], capture_output=True, text=True,
                        env=env, timeout=600, cwd=ROOT)
     return r.returncode, r.stdout + r.stderr
@@ -150,13 +160,10 @@ def lean_layer(only: set[str]) -> None:
         v = crun.run_cert(c, timeout=900)
         dt = time.time() - t0
         if "kernel" in f["refused_by"]:
-            # The kernel's own refusal of `Eq.refl true : check = true` arrives as "(kernel) application type
-            # mismatch", which custodes_cert.run classifies as ERROR rather than REJECT (reported as a finding);
-            # it is still the kernel refusing the certificate, named here, never any other ERROR.
-            log = str(v.get("reason", "")) + str(v.get("log", ""))
-            kernel_refused = v["verdict"] == "ERROR" and "(kernel) application type mismatch" in log
-            ok(f"kernel fault {f['id']}: REJECT ({dt:.1f} s)" + (" [kernel type mismatch]" if kernel_refused else ""),
-               v["verdict"] == "REJECT" or kernel_refused, f"{v['verdict']}: {str(v.get('reason'))[:300]}")
+            # The kernel's own refusal of `Eq.refl true : check = true` ("(kernel) application type mismatch") is
+            # a REJECT since the v0.1.9 step 0 integration (custodes_cert.run.classify_failure, defect D1).
+            ok(f"kernel fault {f['id']}: REJECT ({dt:.1f} s) [{v.get('cause', '')}]",
+               v["verdict"] == "REJECT", f"{v['verdict']}: {str(v.get('reason'))[:300]}")
         elif "schema" in f["refused_by"]:
             ok(f"kernel route {f['id']}: ERROR before the kernel ({dt:.1f} s)",
                v["verdict"] == "ERROR" and str(v.get("reason", "")).startswith("schema:"), str(v.get("reason")))
@@ -184,6 +191,15 @@ RECHECK_SABOTAGE: list[tuple[str, str, list[tuple[str, str]], str]] = [
     ("singular: x != 0 dropped", "check_certs.py", [("any(v != 0 for v in x))", "True)")], "f0_sing_x_zero"),
     ("singular: A x = 0 dropped", "check_certs.py", [("Am * x == sp.zeros(Am.rows, 1))", "True)")],
      "f0_sing_wrong_vector"),
+    # v0.1.9 step 0 integration, D4: the witness re-checks of check_certs.py
+    ("witness: L unit lower not tested", "check_certs.py",
+     [("    n = Lm.rows\n    return all(", "    n = Lm.rows\n    return True or all(")], "f0_pd_l_diag_two"),
+    ("witness: L U = P A not tested", "check_certs.py", [("Lm * Um == PA)", "True)")], "f0_det_lu_true_claim"),
+    ("witness: A = L D L^H not tested", "check_certs.py",
+     [("sp.expand(Lm * sp.diag(*dv) * Lm.H - A0) == sp.zeros(A0.rows, A0.cols))", "True)")], "f0_pd_ldl_mismatch"),
+    ("witness: B A = 1 not tested", "check_certs.py", [("Bm * Am == sp.eye(Am.cols))", "True)")],
+     "f0_us_b_not_left_inverse"),
+    ("witness: P N = 1 not tested", "check_certs.py", [("P * N == sp.eye(k))", "True)")], "f0_null_pn_scaled"),
     ("marg_lower: dual value not compared", "check_marginal.py", [("if dot(y, q) != got:", "if False:")],
      "marg_lower_dual_suboptimal"),
     ("marg_lower: dual feasibility not tested", "check_marginal.py", [("if not dual_ok:", "if False:")],
@@ -198,7 +214,7 @@ def sabotage_recheck() -> None:
     for label, script, edits, must_pass in RECHECK_SABOTAGE:
         src = (PY / script).read_text(encoding="utf-8")
         ok(f"sabotage [{label}]: every target text is present exactly once", all(src.count(o) == 1 for o, _ in edits))
-        tmp = PY / script.replace(".py", "_sabotage_tmp.py")
+        tmp = PY / sabotage_name(script.removesuffix(".py"), ".py")
         weak = src
         for o, nw in edits:
             weak = weak.replace(o, nw)
@@ -249,7 +265,7 @@ def sabotage_lean() -> None:
         assert isinstance(sp_, specs.TypedSpec)
         defs = "\n".join(sp_.lean_defs(sp_.decode(c["data"])))
         src = tmpl.format(defs=defs)
-        path = ROOT / ".work" / "certs" / f"F0_{fid}_sabotage_tmp.lean"
+        path = ROOT / ".work" / "certs" / sabotage_name(f"F0_{fid}", ".lean")
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
             path.write_text(src, encoding="utf-8", newline="\n")
@@ -264,6 +280,32 @@ def sabotage_lean() -> None:
         ok(f"sabotage [Lean, {fid}]: temporary file deleted", not path.exists())
 
 
+LSHAPE = "theorem lshape : shapeLU L U dU = true := by decide +kernel"
+
+
+def sabotage_emitter() -> None:
+    """D3: the Q.det intlist route without its shapeLU check on the stated L must let f0_det_l_diag_ignored through
+    (the elimination rows alone never read L's diagonal), while the real emitted file is refused by the kernel."""
+    faults = {f["id"]: (s, f) for s, f in load_faults()}
+    s, f = faults["f0_det_l_diag_ignored"]
+    c = cert_of(s, f)
+    src, result = emit.emit(c, None, "intlist", None)
+    ok("sabotage [emitter, det intlist without shapeLU]: the check is emitted exactly once", src.count(LSHAPE) == 1)
+    path = ROOT / ".work" / "certs" / sabotage_name("F0_det_intlist_no_lshape", ".lean")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.write_text(src.replace(LSHAPE, "") + f"\n#print axioms {result}\n", encoding="utf-8", newline="\n")
+        t0 = time.time()
+        r = subprocess.run(crun.lean_cmd() + [str(path)], cwd=ROOT / "lean", capture_output=True, text=True,
+                           timeout=900)
+        log = r.stdout + r.stderr
+        ok(f"sabotage [emitter, det intlist without shapeLU]: caught, the weakened route accepts "
+           f"f0_det_l_diag_ignored ({time.time() - t0:.1f} s)", r.returncode == 0 and "error" not in log, log[:600])
+    finally:
+        path.unlink(missing_ok=True)
+    ok("sabotage [emitter, det intlist without shapeLU]: temporary file deleted", not path.exists())
+
+
 def main(argv: list[str]) -> int:
     t0 = time.time()
     only: set[str] = set()
@@ -276,6 +318,7 @@ def main(argv: list[str]) -> int:
         sabotage_recheck()
         if "--lean" in argv:
             sabotage_lean()
+            sabotage_emitter()
     print(f"PASS={npass} FAIL={nfail}  ({time.time() - t0:.1f} s)")
     return 0 if nfail == 0 and npass > 0 else 1
 

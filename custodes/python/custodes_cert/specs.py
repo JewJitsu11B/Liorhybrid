@@ -335,7 +335,7 @@ class QDet(TypedSpec[QDetD]):
         dz, dd = d["d"].numerator, d["d"].denominator
         sw = d["swaps"]
         if sw:
-            return self._intlist_piv(d, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw)
+            return self._intlist_piv(d, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw) + self._lshape(d)
         lines = zrows("At", Atz) + zrows("Mz", Mz) + zrows("Uz", Uz)
         lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
                   f"def A : Matrix (Fin {n}) (Fin {n}) ℚ := (ratMat At {dA} : Matrix (Fin {n}) (Fin {n}) ℚ)ᵀ",
@@ -347,7 +347,22 @@ class QDet(TypedSpec[QDetD]):
         chain = "".join(f"(.cons row_{i} " for i in range(n)) + ".nil" + ")" * n
         lines += [f"theorem rows : RowsOK At {dA} Mz mu nu Uz := {chain}",
                   f"theorem result : {self.statement} :=\n  det_of_elimRows rest rows"]
-        return "\n\n".join(lines) + "\n"
+        return "\n\n".join(lines) + "\n" + self._lshape(d)
+
+    def _lshape(self, d: QDetD) -> str:
+        """The stated witness L and U read by the kernel (v0.1.9 step 0 integration, D3): `shapeLU L U dU` checks
+        that L is unit lower triangular (its diagonal included) and U upper triangular. The elimination rows check
+        M (P A) = U with M = L⁻¹ computed exactly from L's strictly lower part, which assumes a unit diagonal; with
+        that assumption now checked, M (P A) = U is L U = P A for the stated L. dU is prod U_ii, so the product
+        clause of shapeLU holds by construction; the claim d is tied to U by checkDetElimRest, as before."""
+        n = d["n"]
+        prod_u = F(1)
+        for i in range(n):
+            prod_u *= d["U"][i][i]
+        return "\n\n".join([f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
+                            f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, n)}",
+                            f"def dU : ℚ := {lq(prod_u)}",
+                            "theorem lshape : shapeLU L U dU = true := by decide +kernel"]) + "\n"
 
     def _intlist_piv(self, d: QDetD, n: int, Atz: list[list[int]], dA: int, Mz: list[list[int]], mu: list[int],
                      Uz: list[list[int]], nu: list[int], dz: int, dd: int, sw: list[tuple[int, int]]) -> str:

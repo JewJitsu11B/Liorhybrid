@@ -676,3 +676,176 @@ why = "majority game (core empty, true claim); only the sign of one weight is wr
 source = "python/faults/coop/faults.toml"
 fault = "coop_tie_true_claim"
 why = "majority game (core empty, true claim); only the witness gap is a tie, not strict"
+
+# v0.1.9 step 0 integration: planted faults of python/faults (f0, marginal, alone) whose claim is true
+# and only a witness is wrong (LU or LDL factors, row swaps, duals, attainers, rays, Farkas multipliers).
+# Z3 decides the claim from the data and must confirm it; the kernel and the re-checks refuse the witness.
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_opt_x_infeasible"
+why = "true claim; only a witness is corrupted: x = (14/5, 0): c.x = v, but 3 x1 + x2 = 42/5 > 6; y and v are the true dual and optimum"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_opt_y_infeasible"
+why = "true claim; only a witness is corrupted: y = (7/10, 0) >= 0 with b.y = 14/5 = v, but A^T y = (7/10, 7/5) is below c = (1, 1) in x1"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_opt_x_suboptimal"
+why = "true claim; only a witness is corrupted: true claim (v = 14/5 is the optimum) with x = 0: feasible, c.x = 0 != v"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_opt_y_suboptimal"
+why = "true claim; only a witness is corrupted: true claim with y = (1, 1): dual feasible (A^T y = (4, 3) >= c), b.y = 10 != v"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_inf_y_negative"
+why = "true claim; only a witness is corrupted: x <= -1, -x <= 0, x <= 5 is infeasible; y = (2, 0, -1) has y^T A = 1 >= 0 and b.y = -7 < 0, only y >= 0 fails"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_inf_ya_negative"
+why = "true claim; only a witness is corrupted: the same system with y = (1, 2, 0): y >= 0 and b.y = -1 < 0, but y^T A = -1"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_unb_ray_negative"
+why = "true claim; only a witness is corrupted: unbounded_ray.json with r = (-1, 2): A r = (-3, -5) <= 0 and c.r = 1 > 0, but r_0 < 0"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "lp_unb_ray_zero"
+why = "true claim; only a witness is corrupted: unbounded_ray.json with r = 0: r >= 0 and A r <= 0 hold, c.r = 0 is not > 0"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_upper_dual_infeasible"
+why = "true claim; only a witness is corrupted: y = (1, 0, 0, 0): y.q = 2/5 = u, but (y^T M) at cell (1, 1) is 0 < c = 1"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_upper_dual_suboptimal"
+why = "true claim; only a witness is corrupted: y = (0, 0, 1, 1): y^T M = 1 >= c on every cell, y.q = 1 != u = 2/5"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_upper_attain_not_optimal"
+why = "true claim; only a witness is corrupted: p_star the lower attainer (0, 3/5, 2/5, 0): in the class, c.p_star = 0 != u"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_upper_attain_negative"
+why = "true claim; only a witness is corrupted: three_margins_upper.json with p_star moved along e000 - e100 - e010 + e110 by 1/10: every margin, the sum and c.p_star kept, cells 1 and 2 negative"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_verdict_lower_dual_off"
+why = "true claim; only a witness is corrupted: sixty_forty_abstain.json with y_lower = (-1, 0, 0, 0): dual feasible, y_lower.q = -2/5 != L; the upper certificate and the verdict are untouched"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_verdict_upper_dual_off"
+why = "true claim; only a witness is corrupted: sixty_forty_abstain.json with y_upper = (0, 0, 1, 1): dual feasible, y_upper.q = 1 != U"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_nonid_p_negative"
+why = "true claim; only a witness is corrupted: p moved by 1/8 along the three-way interaction (-1)^(a+b+c): every pair table and the sum kept, four cells negative; c.p = -1/8 != c.p_prime"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_nonid_p_off_tables"
+why = "true claim; only a witness is corrupted: p nonnegative, sums to 1, c.p = 0 != c.p_prime, but P(X = 0, Y = 0) = 1/2 != 1/4"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_nonid_p_prime_negative"
+why = "true claim; only a witness is corrupted: p_prime moved along the three-way interaction: tables and sum kept, four cells negative"
+
+[[witness_only]]
+source = "python/faults/alone/faults.toml"
+fault = "marg_nonid_p_prime_off_tables"
+why = "true claim; only a witness is corrupted: p_prime nonnegative, sums to 1, c.p_prime = 1/4 != c.p, but P(X = 0, Y = 0) = 0 != 1/4"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_det_lu_true_claim"
+why = "true claim; only a witness is corrupted: true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U != A; the kernel route and check_certs.py's witness re-check read it"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_det_pivot_swap_dropped"
+why = "true claim; only a witness is corrupted: true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and (-1)^2 prod U_ii = -96 != d; the kernel route and check_certs.py's witness re-check read it"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_det_swap_out_of_range"
+why = "true claim; only a witness is corrupted: a row swap [0, 5] in a 5 x 5 certificate"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_det_swaps_empty"
+why = "true claim; only a witness is corrupted: an empty swap list (no swaps is written by omitting the key)"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_pd_l_diag_two"
+why = "true claim; only a witness is corrupted: true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T and every pivot > 0 still hold, but L_00 = 2; the kernel route and check_certs.py's witness re-check read it"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_pdqi_l_diag_two"
+why = "true claim; only a witness is corrupted: posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, A = L D L^H and positive pivots kept, L_00 = 2; the kernel route and the witness re-check"
+
+[[witness_only]]
+source = "python/faults/marginal/faults.toml"
+fault = "marg_lower_dual_infeasible"
+why = "true claim; only a witness is corrupted: y = (3, -2, 0, 0): y.q = 6/5 - 6/5 = 0 = l, but (y^T M) at cell (0, 0) is 3 > c = 0"
+
+[[witness_only]]
+source = "python/faults/marginal/faults.toml"
+fault = "marg_lower_dual_suboptimal"
+why = "true claim; only a witness is corrupted: y = (-1, 0, 0, 0): dual feasible (y^T M <= c), but y.q = -2/5 != l = 0"
+
+[[witness_only]]
+source = "python/faults/marginal/faults.toml"
+fault = "marg_lower_attain_not_optimal"
+why = "true claim; only a witness is corrupted: p_star = (1/5, 2/5, 1/5, 1/5) matches both tables and is nonnegative, but c.p_star = 1/5 != l"
+
+[[witness_only]]
+source = "python/faults/marginal/faults.toml"
+fault = "marg_lower_attain_off_tables"
+why = "true claim; only a witness is corrupted: p_star = (1/5, 2/5, 2/5, 0): nonnegative, sums to 1, c.p_star = 0 = l, but P(A = 0) = 3/5 != 2/5"
+
+[[witness_only]]
+source = "python/faults/marginal/faults.toml"
+fault = "marg_lower_attain_negative"
+why = "true claim; only a witness is corrupted: three_margins_lower.json with p_star moved along e000 - e100 - e010 + e110 by 1/10: every margin, the sum and c.p_star = 0 kept, two cells negative"
+
+# v0.1.9 step 0 integration: planted faults of python/faults (f0, marginal, alone) whose claim is true
+# and only a witness is wrong (LU or LDL factors, row swaps, duals, attainers, rays, Farkas multipliers).
+# Z3 decides the claim from the data and must confirm it; the kernel and the re-checks refuse the witness.
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_det_l_diag_ignored"
+why = "true claim; only a witness is corrupted: true claim (d = det A = 4) with L_00 = 2 and U untouched: L is not unit lower triangular and L U != A; an intlist route that builds L^-1 from L's strictly lower part never reads L_00"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_null_pn_scaled"
+why = "true claim; only a witness is corrupted: true claim (nullity 1, rank 2) with N doubled: A N = 0, R A Q = 1 and k + r = n hold, but P N = 2, not 1"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_us_b_not_left_inverse"
+why = "true claim; only a witness is corrupted: true claim (x is the unique solution of A x = b) with B[0][0] raised by 1: A x = b holds and A has full column rank, but B A != 1"
+
+[[witness_only]]
+source = "python/faults/f0/faults.toml"
+fault = "f0_pd_ldl_mismatch"
+why = "true claim; only a witness is corrupted: true claim (A is positive definite) with L_10 raised by 1: L unit lower and every pivot > 0, but L D L^T != A"

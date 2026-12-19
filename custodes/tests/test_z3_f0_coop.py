@@ -21,6 +21,7 @@ FIX = ROOT / "tools" / "independent" / "fixtures" / "z3"
 COOP_FAULTS = ROOT / "python" / "faults" / "coop"
 F0 = ("Q.inverse", "Q.det", "Q.nullity", "Q.singular", "QI.unitary", "QI.spin", "Fin.monoid")
 COOP = ("Q.coop_core_member", "Q.coop_core_empty")
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # this run's sabotage copies (unique, D6)
 
 
 def _run(script: Path, *certs: Path) -> subprocess.CompletedProcess[str]:
@@ -110,8 +111,8 @@ def test_a_stale_witness_only_entry_stops_the_run() -> None:
     that does not exist must stop the sweep (exit 2), so the list cannot hide anything."""
     man = FIX / "faults.toml"
     src = Z3.read_text()
-    sab = Z3.with_name("z3_certs_stale_wo_sabotage_tmp.py")
-    sab_man = FIX / "faults_stale_wo_sabotage_tmp.toml"
+    sab = Z3.with_name(f"z3_certs_stale_wo_{SBT}_sabotage_tmp.py")
+    sab_man = FIX / f"faults_stale_wo_{SBT}_sabotage_tmp.toml"
     old = 'man_path = FIX / "faults.toml"'
     assert src.count(old) == 1
     try:
@@ -166,7 +167,7 @@ def test_each_procedure_sabotage_lets_its_fault_through(case: str, edits: list[t
     for old, _new in edits:
         assert src.count(old) == 1, (case, old)
         src = src.replace(old, _new)
-    sab = Z3.with_name(f"z3_certs_{case}_sabotage_tmp.py")      # next to the original: same ROOT
+    sab = Z3.with_name(f"z3_certs_{case}_{SBT}_sabotage_tmp.py")      # next to the original: same ROOT
     try:
         sab.write_text(src)
         r = _run(sab, fault)

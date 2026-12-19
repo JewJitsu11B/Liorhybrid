@@ -229,6 +229,20 @@ SCOPE_FILES = [
      'import subprocess\nsubprocess.run(["drat-trim", "in.cnf", "in.drat", "-L", "out.lrat"], check=True)\n',
      "tool_trusted_path: the untrusted tool drat-trim is named in gate.py, a file on a gate's trusted path"),
 ]
+# v0.1.9 step 0 (s0d): the shipped Rust re-check table with the Q.det entry removed (G0: a registry spec that
+# lacks a Rust re-check is refused).
+RECHECK_RS = ROOT / "rust" / "custodes-check" / "src" / "recheck.rs"
+RECHECK_DROPPED = '    ("Q.det", linalg::det),\n'
+
+
+def recheck_without_det() -> str:
+    text = RECHECK_RS.read_text()
+    assert text.count(RECHECK_DROPPED) == 1, "the Q.det entry of RECHECKED is not found once"
+    return text.replace(RECHECK_DROPPED, "")
+
+
+SCOPE_FILES.append(("fail_spec_without_rust_recheck", "recheck", "recheck.rs", recheck_without_det(),
+                    "no_rust_recheck: Q.det is registered but has no entry in RECHECKED"))
 
 
 def files() -> dict[Path, bytes]:
@@ -240,6 +254,7 @@ def files() -> dict[Path, bytes]:
         "pass\ncoalitions: 2 kinds declared\ncollective_decision: 7 kinds declared\n"
         "minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp\nmarginal_problems: 5 kinds declared\n"
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
+        "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:

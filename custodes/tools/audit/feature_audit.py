@@ -783,6 +783,36 @@ def builtin_planted(root: Path) -> list[Fault]:
     return out
 
 
+# The case tables of a Rust sabotage script: CASES (the form check) and RECHECK_CASES (the exact re-checks of
+# rust/custodes-check/src/recheck, v0.1.9 step 0b.5). RECHECK_CASES builds file paths with `R + "x.rs"`, so it is
+# not a literal; each case's label is the string constant first in its tuple.
+RUST_SABOTAGE_TABLES = ("CASES", "RECHECK_CASES")
+
+
+def rust_sabotage_labels(path: Path) -> list[str]:
+    """The labels of every case of a Rust sabotage script, in file order."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return []
+    out: list[str] = []
+    for node in tree.body:
+        targets: list[ast.expr] = []
+        value: ast.expr | None = None
+        if isinstance(node, ast.Assign):
+            targets, value = list(node.targets), node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        if value is None or not isinstance(value, ast.List) or not any(
+                isinstance(t, ast.Name) and t.id in RUST_SABOTAGE_TABLES for t in targets):
+            continue
+        for elt in value.elts:
+            if isinstance(elt, ast.Tuple) and elt.elts and isinstance(elt.elts[0], ast.Constant) \
+                    and isinstance(elt.elts[0].value, str):
+                out.append(elt.elts[0].value)
+    return out
+
+
 def all_faults(root: Path, g5: Sequence[Mapping[str, Any]]) -> list[Fault]:
     """Every planted fault, in the order section 9 lists them."""
     out: list[Fault] = []
@@ -797,9 +827,8 @@ def all_faults(root: Path, g5: Sequence[Mapping[str, Any]]) -> list[Fault]:
         for x in sorted(x for x in d.iterdir() if x.is_file()):
             out.append(Fault(rel(root, d), x.stem, "", "", "", "folder"))
     for p in sorted((root / "tools").glob("rust_*sabotage*.py")):
-        for c in as_list(literal(p, "CASES")):
-            if as_list(c):
-                out.append(Fault(rel(root, p), str(as_list(c)[0]), "", "", "", "rust-sabotage"))
+        for label in rust_sabotage_labels(p):
+            out.append(Fault(rel(root, p), label, "", "", "", "rust-sabotage"))
     for g in g5:
         if g.get("kind") == "structural":
             out.append(Fault(G5_SOURCE, str(g.get("fault", "")), "", "ERROR before the kernel (G5)",
@@ -833,7 +862,8 @@ def sec_faults(f: Facts) -> Section:
         labels = [x.fault for x in f.faults if x.kind == "rust-sabotage" and x.source == rel(root, p)]
         total += len(labels)
         rt.rows.append([f"`{rel(root, p)}`", str(len(labels)), "; ".join(labels) or "(CASES not a literal)"])
-    blocks += ["### Rust spec sabotage (each case weakens one condition of the Rust form check)", rt]
+    blocks += ["### Rust spec sabotage (each case weakens one condition of the Rust form check or of a Rust re-check)",
+               rt]
     g5 = [x for x in f.faults if x.kind == "g5"]
     total += len(g5)
     gt = Table(["fault (example/role:key)", "spec", "refused by"], [[f"`{x.fault}`", x.spec_id or "-", x.refused]

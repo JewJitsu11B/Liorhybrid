@@ -31,6 +31,7 @@ else:   # the type target is 3.10 (pyproject); the tests run on 3.14t
         raise RuntimeError("needs Python 3.11+ (tomllib)")
 
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # this run's sabotage copies (D6)
 EVALUATED = "evaluated by tools/condition_eval.py"
 
 
@@ -54,10 +55,11 @@ def test_faults_are_current() -> None:
 def test_faults_and_sabotage_python_layers() -> None:
     """Schema and re-check refusals for their named reasons, tags checked by the evaluator, and every re-check
     sabotage caught (a weakened copy accepts the fault aimed at it)."""
-    r = run("tools/f0_faults.py", "--sabotage")
+    r = subprocess.run([sys.executable, "tools/f0_faults.py", "--sabotage"], capture_output=True, text=True,
+                       env={**ENV, "CUSTODES_SABOTAGE_TAG": SBT}, cwd=REPO, timeout=1200)
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-3000:]
     assert "sabotage [" in r.stdout
-    assert not list((REPO / "python").rglob("*_sabotage_tmp*"))
+    assert not list((REPO / "python").rglob(f"*_{SBT}_sabotage_tmp*"))
 
 
 def test_conditions_consistent_and_covered() -> None:
@@ -79,8 +81,8 @@ def planted_faults() -> set[tuple[str, str]]:
     for d in sorted((REPO / "tools" / "independent" / "fixtures").glob("*")):
         if d.is_dir() and not (d / "faults.toml").is_file():
             out |= {(str(d.relative_to(REPO)), x.stem) for x in d.iterdir() if x.is_file()}
-    for p in sorted((REPO / "tools").glob("rust_*sabotage*.py")):
-        out |= {(str(p.relative_to(REPO)), str(fa.as_list(c)[0])) for c in fa.as_list(fa.literal(p, "CASES"))}
+    for p in sorted((REPO / "tools").glob("rust_*sabotage*.py")):   # CASES and RECHECK_CASES (v0.1.9 step 0)
+        out |= {(str(p.relative_to(REPO)), label) for label in fa.rust_sabotage_labels(p)}
     return out
 
 
@@ -149,10 +151,10 @@ def test_gap_rule_sabotage_is_caught(tmp_path: Path) -> None:
     src = (REPO / "tools" / "fault_conditions.py").read_text(encoding="utf-8")
     old = 'if not c.get("implied_by") and'
     assert src.count(old) == 1
-    tmp = REPO / "tools" / "fault_conditions_sabotage_tmp.py"
+    tmp = REPO / "tools" / f"fault_conditions_{SBT}_sabotage_tmp.py"
     try:
         tmp.write_text(src.replace(old, "if False and"), encoding="utf-8")
-        assert load_module(tmp, "fault_conditions_sabotage_tmp").uncovered(root) == []
+        assert load_module(tmp, tmp.stem).uncovered(root) == []
     finally:
         tmp.unlink(missing_ok=True)
     assert not tmp.exists()
@@ -172,11 +174,11 @@ def test_evaluator_sabotage_is_caught() -> None:
     src = (REPO / "tools" / "condition_eval.py").read_text(encoding="utf-8")
     old = 'out.add("right_identity")'
     assert src.count(old) == 1
-    tmp = REPO / "tools" / "condition_eval_sabotage_tmp.py"
+    tmp = REPO / "tools" / f"condition_eval_{SBT}_sabotage_tmp.py"
     cert = json.loads((REPO / "python" / "faults" / "f0" / "f0_mon_right_zero.json").read_text(encoding="utf-8"))
     try:
         tmp.write_text(src.replace(old, "pass"), encoding="utf-8")
-        weak = load_module(tmp, "condition_eval_sabotage_tmp")
+        weak = load_module(tmp, tmp.stem)
         assert broken(cert) == {"right_identity"}
         assert weak.broken(cert) == set()
     finally:

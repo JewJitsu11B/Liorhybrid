@@ -6,19 +6,19 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and
 
 - 1. Families and specs: 46 specs in 8 families.
 - 2. Lean library: 81 modules, 3901 theorems and lemmas, 2 lean_exe targets.
-- 3. Gates: 23 gates in `gates/gates.toml`, 401 planted cases.
+- 3. Gates: 23 gates in `gates/gates.toml`, 402 planted cases.
 - 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 70 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
-- 8. G0 planted cases per gate: 401 cases.
-- 9. Planted faults per family: 410 planted faults.
+- 7. Tools: 71 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 8. G0 planted cases per gate: 402 cases.
+- 9. Planted faults per family: 468 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1856 tests in 81 files.
+- 12. Test suite: 1866 tests in 82 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Mutation score per spec checker: 7 measured modules, 17 of 46 specs with every checker module measured.
-- 15. Conditions and fault tags: 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 309 taggable faults.
+- 15. Conditions and fault tags: 190 conditions declared for 46 specs (9 implied by others), 468 tags (72 out of scope) on 367 taggable faults.
 - 16. Gaps found while auditing: 29 gaps of 1 kind.
 
 ## 1. Families and specs
@@ -40,11 +40,11 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 
 | spec | family | field | Python module | Lean module(s) | soundness theorem | re-check | Z3 | Rust form | Rust re-check | corpus | planted faults |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `Q.unique_solve` | F0 | Q | specs | Custodes.Matrix.Basic | checkUniqueSol_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 10 |
+| `Q.unique_solve` | F0 | Q | specs | Custodes.Matrix.Basic | checkUniqueSol_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 11 |
 | `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 9 |
-| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 19 |
-| `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | yes | 0 | 9 |
-| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | yes | yes | yes | 0 | 10 |
+| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | yes | yes | yes | 0 | 20 |
+| `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | yes | 0 | 10 |
+| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | yes | yes | yes | 0 | 11 |
 | `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | yes | yes | yes | 0 | 6 |
 | `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | yes | 0 | 7 |
 | `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | yes | yes | yes | 0 | 11 |
@@ -114,7 +114,7 @@ Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `t
 
 ## 3. Gates
 
-**Total:** 23 gates in `gates/gates.toml`, 401 planted cases.
+**Total:** 23 gates in `gates/gates.toml`, 402 planted cases.
 
 Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders of its fixture folder (helper folders starting with `_` excluded), split by the first line of `expect`.
 
@@ -140,7 +140,7 @@ Every gate G0 supervises, in `gates/gates.toml` order; cases are the subfolders 
 | PREFLIGHT | `gates/preflight_check.py` | The preflight checks (python/custodes_cert/preflight.py) as a gate G0 can test: one check on one planted case. | `gates/fixtures/preflight` | 67 | 48 | 19 |
 | TIMEOUT | `gates/timeout_check.py` | Declared timeouts (v0.1.8.1 step 8, item A3) as a gate G0 can test: one planted step in a throwaway checkout. | `gates/fixtures/timeout` | 5 | 3 | 2 |
 | FAMCHECK | `gates/famcheck_check.py` | FAMCHECK: a family's Lean checker on its planted faults, as a gate G0 can test (v0.1.8.1 step 18). | `gates/fixtures/famcheck` | 15 | 8 | 7 |
-| FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 10 | 9 | 1 |
+| FAMSCOPE | `gates/famscope_check.py` | FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope. | `gates/fixtures/famscope` | 11 | 10 | 1 |
 | PASSLEDGER | `gates/passledger_check.py` | The pass ledger (v0.1.8.1 step 18, speed item 1), as a gate G0 can test: the real ledger (python/custodes_cert/passledger.py: key_of, lookup, record) and G3's own use of it (gates/g3_replay.py: led... | `gates/fixtures/passledger` | 10 | 9 | 1 |
 | WORKSPACE | `gates/workspace_check.py` | Workspaces without a clone, and the GUI without Tk (v0.1.8.2 items 2 and 3), as a gate G0 can test. | `gates/fixtures/workspace` | 9 | 6 | 3 |
 
@@ -168,7 +168,7 @@ Steps of `steps.toml`, in file order (28 steps). Kind is `decide` unless the ste
 | `pytest_scripts` | Re-checks | decide | python, pytest | 1020 | no | paths: python/check_*.py, tests/*.py, tests/baseline_counts.json | - |
 | `pytest_lean` | Re-checks | decide | python, pytest, lean | 2520 | no | paths: tests/*.py, gates/fixtures/g2/**, gates/fixtures/g3/**, gates/fixtures/preflight/** | - |
 | `clippy` | Code quality | decide | clippy | 300 | no | exclude: rust/fixtures/**, rust/target/**; families: clippy::default; items: custodes-cert, custodes-check, custodes-cli, custodes-core; paths: rust/custodes-*/src/**/*.rs, rust/custodes-*/tests/**/*.rs | - |
-| `z3` | Independent systems | decide | python, z3 | 300 | no | exclude: ; families: unique_solve, posdef, farkas, lp, games, moderation, voting, sat; items: lean/Custodes/Algebra/Marginal.lean:path_global, lean/Custodes/Algebra/Marginal.lean:pr_farkas, lean/Custodes/Algebra/Marginal.lean:tri_farkas; paths: python/examples/unique_solve.json, python/examples/posdef.json, python/examples/posdef_qi.json, python/custodes_cert/selftest_certs/unique_solve.json, python/custodes_cert/selftest_certs/posdef.json, python/custodes_cert/selftest_certs/posdef_qi.json, python/custodes_cert/selftest_certs/lp_optimal.json, python/custodes_cert/selftest_certs/lp_infeasible.json, python/custodes_cert/selftest_certs/lp_unbounded.json, targets/custodes.toml, lean/Custodes/Algebra/Marginal.lean, python/check_marginal.py, python/corpus/lp/*.json, python/corpus/games/*.json, python/custodes_cert/selftest_certs/game_pure_nash.json, python/custodes_cert/selftest_certs/game_no_pure_nash.json, python/custodes_cert/selftest_certs/game_mixed_nash.json, python/custodes_cert/selftest_certs/game_eps_nash.json, python/custodes_cert/selftest_certs/game_dominated.json, python/custodes_cert/selftest_certs/game_undominated.json, python/custodes_cert/selftest_certs/game_pareto_efficient.json, python/custodes_cert/selftest_certs/game_pareto_dominated.json, python/custodes_cert/selftest_certs/game_correlated.json, python/custodes_cert/selftest_certs/game_not_correlated.json, python/custodes_cert/selftest_certs/game_zero_sum_value.json, python/custodes_cert/selftest_certs/game_interval_accept.json, python/custodes_cert/selftest_certs/game_interval_reject.json, python/custodes_cert/selftest_certs/game_interval_abstain.json, python/corpus/moderation/*.json, python/corpus/voting/*.json, python/corpus/marginal/*.json, python/corpus/iis/*.json, python/corpus/sat/arrow_2x3.json, python/corpus/sat/arrow_3x3.json, python/corpus/sat/pigeonhole_4_3.json, python/corpus/sat/poc_3var.json, python/custodes_cert/selftest_certs/lp_iis.json, python/custodes_cert/selftest_certs/vote_*.json, python/custodes_cert/selftest_certs/mod_*.json, python/custodes_cert/selftest_certs/marg_*.json, python/custodes_cert/selftest_certs/arrow_base.json, python/custodes_cert/selftest_certs/sat_unsat.json | - |
+| `z3` | Independent systems | decide | python, z3 | 300 | no | exclude: ; families: unique_solve, posdef, farkas, lp, games, moderation, voting, sat, f0; items: lean/Custodes/Algebra/Marginal.lean:path_global, lean/Custodes/Algebra/Marginal.lean:pr_farkas, lean/Custodes/Algebra/Marginal.lean:tri_farkas; paths: python/examples/unique_solve.json, python/examples/posdef.json, python/examples/posdef_qi.json, python/custodes_cert/selftest_certs/unique_solve.json, python/custodes_cert/selftest_certs/posdef.json, python/custodes_cert/selftest_certs/posdef_qi.json, python/custodes_cert/selftest_certs/lp_optimal.json, python/custodes_cert/selftest_certs/lp_infeasible.json, python/custodes_cert/selftest_certs/lp_unbounded.json, targets/custodes.toml, lean/Custodes/Algebra/Marginal.lean, python/check_marginal.py, python/corpus/lp/*.json, python/corpus/games/*.json, python/custodes_cert/selftest_certs/game_pure_nash.json, python/custodes_cert/selftest_certs/game_no_pure_nash.json, python/custodes_cert/selftest_certs/game_mixed_nash.json, python/custodes_cert/selftest_certs/game_eps_nash.json, python/custodes_cert/selftest_certs/game_dominated.json, python/custodes_cert/selftest_certs/game_undominated.json, python/custodes_cert/selftest_certs/game_pareto_efficient.json, python/custodes_cert/selftest_certs/game_pareto_dominated.json, python/custodes_cert/selftest_certs/game_correlated.json, python/custodes_cert/selftest_certs/game_not_correlated.json, python/custodes_cert/selftest_certs/game_zero_sum_value.json, python/custodes_cert/selftest_certs/game_interval_accept.json, python/custodes_cert/selftest_certs/game_interval_reject.json, python/custodes_cert/selftest_certs/game_interval_abstain.json, python/corpus/moderation/*.json, python/corpus/voting/*.json, python/corpus/marginal/*.json, python/corpus/iis/*.json, python/corpus/sat/arrow_2x3.json, python/corpus/sat/arrow_3x3.json, python/corpus/sat/pigeonhole_4_3.json, python/corpus/sat/poc_3var.json, python/custodes_cert/selftest_certs/lp_iis.json, python/custodes_cert/selftest_certs/vote_*.json, python/custodes_cert/selftest_certs/mod_*.json, python/custodes_cert/selftest_certs/marg_*.json, python/custodes_cert/selftest_certs/arrow_base.json, python/custodes_cert/selftest_certs/sat_unsat.json, python/corpus/coop/*.json, python/examples/inverse.json, python/examples/det.json, python/examples/det_pivot.json, python/examples/nullity_hodge.json, python/examples/singular.json, python/examples/unitary.json, python/examples/spin_boost.json, python/examples/monoid_z4.json, python/custodes_cert/selftest_certs/inverse.json, python/custodes_cert/selftest_certs/det.json, python/custodes_cert/selftest_certs/det_pivot.json, python/custodes_cert/selftest_certs/nullity_hodge.json, python/custodes_cert/selftest_certs/singular.json, python/custodes_cert/selftest_certs/unitary.json, python/custodes_cert/selftest_certs/spin_boost.json, python/custodes_cert/selftest_certs/monoid_z4.json, python/custodes_cert/selftest_certs/coop_core_member.json, python/custodes_cert/selftest_certs/coop_core_empty.json | - |
 | `sage_homology` | Independent systems | decide | python, sage | 300 | no | families: smith_rp2_delta, rp2_simplicial, cp2, hp2; paths: python/check_smith.py, lean/Custodes/Matrix/Smith.lean, lean/Custodes/Matrix/RP2Simplicial.lean, python/check_rp2_simplicial.py, lean/Custodes/Topology/CP2/*.lean, python/data/hp2_cert.json, python/check_projplanes.py, docs/explainer/gluing_obstructions.tex | - |
 | `arb_mediation_exact` | Independent systems | decide | python, arb | 300 | no | exclude: ; families: exact_lp_dual_certificate; paths: python/check_mediation_example.py | - |
 | `arb_enclosures` | Independent systems | decide | python, arb | 300 | no | exclude: ; families: highs_objective, float_conversion, printed_decimal, highs_feasibility_verdict, farkas_phase1_objective; paths: python/check_marginal.py, python/check_mediation_example.py | - |
@@ -388,7 +388,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 70 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+**Total:** 71 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -398,6 +398,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/audit/mutation_scores.json` | (no description in the file) |
 | `tools/audit/mutation_snapshot.py` | Record a mutmut step result as tools/audit/mutation_scores.json, the mutation scores the feature audit reads. |
 | `tools/beartype_step.py` | Beartype tool step (steps.toml id `beartype`), and the claw activation the test suite uses. |
+| `tools/build_conditions.py` | Build python/faults/conditions.toml: the conditions each registry spec checks, declared by name, and the conditions every planted fault breaks (format: v0.1.9 step 0, s0_conditions_format.md; reade... |
 | `tools/cgpeak.sh` | tools/cgpeak.sh PEAKFILE COMMAND [ARGS...] (called by tools/timed.sh) |
 | `tools/challenge_bootstrap.py` | Bootstrap the challenge files of a target from its current library (v0.1.8 step 6.5). One-time tool. |
 | `tools/condition_eval.py` | Evaluate, per declared condition, which conditions a certificate breaks (v0.1.9 step 0c). |
@@ -520,7 +521,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 8. G0 planted cases per gate
 
-**Total:** 401 cases.
+**Total:** 402 cases.
 
 ### G1 (`gates/fixtures/g1`, 14 cases)
 
@@ -994,7 +995,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `pass_sat_checker_refuses_no_empty` | pass | sat_no_empty.json: Custodes.Social.Rup.check refuses it, as expected; poc_3var.json: Custodes.Social.Rup.check accepts it, as expected |
 | `pass_voting_checker_refuses_fault` | pass | vote_condorcet_tie_claimed.json: Custodes.Social.Voting.checkCondorcetWinner refuses it, as expected; condorcet_winner_simple.json: Custodes.Social.Voting.checkCondorcetWinner accepts it, as expected |
 
-### FAMSCOPE (`gates/fixtures/famscope`, 10 cases)
+### FAMSCOPE (`gates/fixtures/famscope`, 11 cases)
 
 | case | expected | named reason (further lines of expect) |
 | --- | --- | --- |
@@ -1002,12 +1003,13 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_declared_kind_not_registered` | fail | unregistered: Q.lp_iis_minimum is declared in family minimal_infeasibility |
 | `fail_family_without_limits` | fail | no_limits: family marginal_problems states no claim or no limit |
 | `fail_kind_without_scope_text` | fail | undeclared: Q.vote_copeland is registered under Q.vote_ but family collective_decision gives it no scope text |
+| `fail_spec_without_rust_recheck` | fail | no_rust_recheck: Q.det is registered but has no entry in RECHECKED |
 | `fail_tool_on_trusted_path` | fail | tool_trusted_path: the untrusted tool drat-trim is named in gate.py, a file on a gate's trusted path |
 | `fail_tool_pin_mismatch` | fail | tool_pin: drat-trim commit '2e3b2dc0ecf938addbd779d42877b6ed69d9a986' differs from the pin |
 | `fail_tool_undeclared` | fail | tool_undeclared: cadical is pinned in tools/sat/pins.toml but not declared as an untrusted tool |
 | `fail_z3_family_mismatch` | fail | z3_mismatch: Q.mod_conditional is decided by Z3 family moderation, family moderation declares lp |
 | `fail_z3_family_not_allowed` | fail | z3_not_allowed: family collective_decision declares Z3 family voting, which G8 does not allow |
-| `pass_shipped_declarations` | pass | coalitions: 2 kinds declared; collective_decision: 7 kinds declared; minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp; marginal_problems: 5 kinds declared; boolean_sat: 2 kinds declared, 3 limits, Z3 sat; docu... |
+| `pass_shipped_declarations` | pass | coalitions: 2 kinds declared; collective_decision: 7 kinds declared; minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp; marginal_problems: 5 kinds declared; boolean_sat: 2 kinds declared, 3 limits, Z3 sat; rust... |
 
 ### PASSLEDGER (`gates/fixtures/passledger`, 10 cases)
 
@@ -1040,14 +1042,14 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 9. Planted faults per family
 
-**Total:** 410 planted faults.
+**Total:** 468 planted faults.
 
 Planted faults are the entries of every `faults.toml`, the files of the independent-checker fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value and structural corruptions of the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The self-test's corrupted copies are not counted here (G0 cases are section 8).
 
 | family | faults naming a spec of it |
 | --- | --- |
 | (spec id not in the registry: an out-of-scope fault) | 1 |
-| F0 | 98 |
+| F0 | 102 |
 | F1 | 29 |
 | F1-coop | 14 |
 | F1-marg | 35 |
@@ -1129,7 +1131,7 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `coop_v_short` | Q.coop_core_member | schema, recheck | v has 2^n = 8 entries |
 | `coop_n_too_large` | Q.coop_core_member | schema, recheck | n is an integer in [1, 8] |
 
-### `python/faults/f0/faults.toml` (43 faults)
+### `python/faults/f0/faults.toml` (47 faults)
 
 | fault | spec | refused by / expect | reason or why |
 | --- | --- | --- | --- |
@@ -1142,8 +1144,9 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `f0_det_u_not_upper` | Q.det | kernel, recheck | : det |
 | `f0_det_l_diag_two` | Q.det | kernel, recheck | : det |
 | `f0_det_lu_mismatch` | Q.det | kernel, recheck | : det |
-| `f0_det_lu_true_claim` | Q.det | kernel | true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U != A; only the kernel route reads the witness (check_certs.py de... |
-| `f0_det_pivot_swap_dropped` | Q.det | kernel | true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and (-1)^2 prod U_ii = -96 != d; only the kernel route reads the w... |
+| `f0_det_lu_true_claim` | Q.det | kernel, recheck | : witness: L U = P A |
+| `f0_det_l_diag_ignored` | Q.det | kernel, recheck | : witness: L unit lower |
+| `f0_det_pivot_swap_dropped` | Q.det | kernel, recheck | : witness: L U = P A |
 | `f0_det_pivot_sign` | Q.det | kernel, recheck | : det |
 | `f0_det_swap_out_of_range` | Q.det | schema | bad swap |
 | `f0_det_swaps_empty` | Q.det | schema | swaps must be a nonempty list |
@@ -1152,6 +1155,8 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `f0_null_rank_overclaimed` | Q.nullity | kernel, recheck | : nullity |
 | `f0_null_dims_short` | Q.nullity | kernel, recheck | : nullity |
 | `f0_null_k_negative` | Q.nullity | schema | k, r must be non-negative integers |
+| `f0_null_pn_scaled` | Q.nullity | kernel, recheck | : witness: P N = 1 |
+| `f0_us_b_not_left_inverse` | Q.unique_solve | kernel, recheck | : witness: B A = 1 |
 | `f0_unit_row_doubled` | QI.unitary | kernel, recheck | : unitary |
 | `f0_unit_bilinear_orthogonal` | QI.unitary | kernel, recheck | : unitary |
 | `f0_unit_real_not_orthogonal` | QI.unitary | kernel, recheck | : unitary |
@@ -1172,9 +1177,10 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `f0_sing_x_zero` | Q.singular | kernel, recheck | : x != 0 |
 | `f0_sing_nonsingular` | Q.singular | kernel, recheck | : Ax = 0 |
 | `f0_sing_wrong_vector` | Q.singular | kernel, recheck | : Ax = 0 |
-| `f0_pd_l_diag_two` | Q.posdef | kernel | true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T and every pivot > 0 still hold, but L_00 = 2; only the kernel... |
+| `f0_pd_l_diag_two` | Q.posdef | kernel, recheck | : witness: L unit lower |
+| `f0_pd_ldl_mismatch` | Q.posdef | kernel, recheck | : witness: A = L D L^H |
 | `f0_pd_negative_pivot` | Q.posdef | kernel, recheck | : Sylvester |
-| `f0_pdqi_l_diag_two` | QI.posdef | kernel | posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, A = L D L^H and positive pivots kept, L_00 = 2; kernel route only |
+| `f0_pdqi_l_diag_two` | QI.posdef | kernel, recheck | : witness: L unit lower |
 | `f0_pdqi_imaginary_pivot` | QI.posdef | kernel, recheck | : Hermitian |
 
 ### `python/faults/iis/faults.toml` (12 faults)
@@ -1352,12 +1358,12 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `tools/independent/fixtures/cadabra` | 5 | cl3_epsilon_symmetric, killing_gl2_dropped_term, kron_mulvec_index_order, pauli_product_wrong_sign, pauli_sigma_y_entry |
 | `tools/independent/fixtures/sage` | 5 | cp2_drop_facet, hp2_drop_facet, rp2_corrupt_facet, smith_flip_entry, smith_flip_entry_not_complex |
 
-### Rust spec sabotage (each case weakens one condition of the Rust form check)
+### Rust spec sabotage (each case weakens one condition of the Rust form check or of a Rust re-check)
 
 | sabotage script | cases | labels |
 | --- | --- | --- |
 | `tools/rust_sat_sabotage.py` | 6 | literal 0 accepted; variable range unchecked; step ids need not increase; hint order unchecked; IIA encoding widened; value check added: the last step must be the empty clause |
-| `tools/rust_spec_sabotage.py` | 14 | voting alternative range widened; coalition mask repeats allowed; moderation verdict set widened; value check added: defeater d != x; IIS row order loosened to nondecreasing; IIS point count loosened; value check added: IIS Farkas entries nonnegative; marginal table sum unchecked; marg_upper bound not decoded; marg_lower bound not decoded; marg_verdict verdict set widened; marg_nonidentified p_prime length unchecked; marg_no_joint key set widened; value check added: marg_nonidentified p != p_prime |
+| `tools/rust_spec_sabotage.py` | 68 | voting alternative range widened; coalition mask repeats allowed; moderation verdict set widened; value check added: defeater d != x; IIS row order loosened to nondecreasing; IIS point count loosened; value check added: IIS Farkas entries nonnegative; marginal table sum unchecked; marg_upper bound not decoded; marg_lower bound not decoded; marg_verdict verdict set widened; marg_nonidentified p_prime length unchecked; marg_no_joint key set widened; value check added: marg_nonidentified p != p_prime; unique_solve: A x = b unchecked; inverse: A B = 1 unchecked; det: L U = P A unchecked; det: swaps ignored; posdef: pivot sign unchecked; nullity: P N = 1 unchecked; singular: A x = 0 unchecked; unitary: A Ah = 1 unchecked; posdef_qi: imaginary pivots allowed; spin: L = image of M unchecked; spin: orthochronous unchecked; monoid: associativity unchecked; lp_optimal: dual objective unchecked; lp_optimal: primal feasibility unchecked; Farkas: yT A >= 0 unchecked; lp_unbounded: c.r > 0 weakened to >= 0; lp_iis: Farkas support unchecked; lp_iis: deletion points unchecked; games: pure deviations unchecked; games: eps tolerance widened; dominated: strictness dropped; undominated: best response unchecked; pareto: strict improvement dropped; correlated: incentive constraints unchecked; zero_sum: zero-sum unchecked; interval_accept: deviations unchecked; interval_reject: always a sure deviation; interval box: emptiness unchecked; interval_abstain: no-witness unchecked; coop_member: blocking unchecked; coop_empty: balance unchecked; coop_empty: strict gap weakened; coop_empty: weight sign unchecked; moderation: consistency unchecked; moderation: triangle unchecked; moderation: lower bound unchecked; moderation: contrast verdict reversed; condorcet: majority unchecked; no_condorcet: defeater margin unchecked; no_condorcet: missing defeater allowed; winner sets unchecked; borda: stated scores unchecked; margin: losses not subtracted; manipulable: gain unchecked; not_manipulable: misreports not enumerated; manipulation: tie-break validity unchecked; marginal: upper dual unchecked; marginal: joint against the tables unchecked; marg_nonidentified: distinct targets unchecked; marg_verdict: verdict unchecked; marg_no_joint: y.q < 0 weakened; rup: running out of hints accepted; sat: empty clause not required; arrow CNF: one IIA clause direction dropped |
 
 ### G5 value corruptions (`gates/g5_certs.py`, 29 faults)
 
@@ -1485,7 +1491,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1856 tests in 81 files.
+**Total:** 1866 tests in 82 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1564,6 +1570,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_shapes_posters.py` | 4 |
 | `tests/test_shapes_units.py` | 5 |
 | `tests/test_sign.py` | 10 |
+| `tests/test_step0_integration.py` | 10 |
 | `tests/test_steps_scripts.py` | 1 |
 | `tests/test_timed_peak.py` | 1 |
 | `tests/test_timeouts.py` | 8 |
@@ -1645,7 +1652,7 @@ Checker modules per family (or per spec) are declared in `tools/audit/checker_mo
 | `custodes_cert.lp` | `python/custodes_cert/lp.py` | 244 | 244 | 0 | 0 | 244/244 | unchanged |
 | `custodes_cert.reduce` | `python/custodes_cert/reduce.py` | 144 | 141 | 3 | 0 | 141/144 | unchanged |
 | `custodes_cert.schema` | `python/custodes_cert/schema.py` | 149 | 148 | 1 | 0 | 148/149 | unchanged |
-| `gates.g8_scope` | `gates/g8_scope.py` | 996 | 987 | 9 | 0 | 987/996 | unchanged |
+| `gates.g8_scope` | `gates/g8_scope.py` | 996 | 987 | 9 | 0 | 987/996 | changed since measured |
 
 | spec | family | checker modules | mutants | killed | kill rate | survivors not equivalent |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1698,163 +1705,163 @@ Checker modules per family (or per spec) are declared in `tools/audit/checker_mo
 
 ## 15. Conditions and fault tags
 
-**Total:** 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 309 taggable faults.
+**Total:** 190 conditions declared for 46 specs (9 implied by others), 468 tags (72 out of scope) on 367 taggable faults.
 
 Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not false); a condition with `implied_by` follows from other conditions of its spec and is exempt. Taggable faults: those of section 9 planted against a registry spec, and every Rust sabotage case; a tag with `out_of_scope` (a reason, no conditions) marks a fault that breaks no spec condition.
 
 | spec | condition | kind | implied by | faults breaking it alone | faults breaking it with others |
 | --- | --- | --- | --- | --- | --- |
-| `Q.unique_solve` | `solves` | math | - | 4 | 1 |
-| `Q.unique_solve` | `left_inverse` | math | - | 2 | 1 |
+| `Q.unique_solve` | `solves` | math | - | 5 | 1 |
+| `Q.unique_solve` | `left_inverse` | math | - | 3 | 1 |
 | `Q.unique_solve` | `form.shapes` | form | - | 1 | 0 |
 | `Q.unique_solve` | `form.exact_rationals` | form | - | 4 | 0 |
-| `Q.inverse` | `product_identity` | math | - | 8 | 0 |
+| `Q.inverse` | `product_identity` | math | - | 9 | 0 |
 | `Q.inverse` | `form.shapes` | form | - | 2 | 0 |
 | `Q.inverse` | `form.exact_rationals` | form | - | 2 | 0 |
-| `Q.det` | `l_unit_lower` | math | - | 1 | 0 |
+| `Q.det` | `l_unit_lower` | math | - | 1 | 1 |
 | `Q.det` | `u_upper` | math | - | 1 | 0 |
-| `Q.det` | `lu_product` | math | - | 5 | 4 |
+| `Q.det` | `lu_product` | math | - | 7 | 5 |
 | `Q.det` | `d_diag_product` | math | - | 6 | 4 |
 | `Q.det` | `form.swaps` | form | - | 2 | 0 |
 | `Q.det` | `form.shapes` | form | - | 2 | 0 |
 | `Q.det` | `form.exact_rationals` | form | - | 4 | 0 |
-| `Q.posdef` | `ldl_product` | math | - | 6 | 1 |
+| `Q.posdef` | `ldl_product` | math | - | 7 | 1 |
 | `Q.posdef` | `l_unit_lower` | math | - | 1 | 1 |
-| `Q.posdef` | `pivots_positive` | math | - | 1 | 0 |
+| `Q.posdef` | `pivots_positive` | math | - | 2 | 0 |
 | `Q.posdef` | `form.shapes` | form | - | 1 | 0 |
 | `Q.posdef` | `form.exact_rationals` | form | - | 2 | 0 |
 | `Q.nullity` | `n_in_kernel` | math | - | 2 | 1 |
-| `Q.nullity` | `n_independent` | math | - | 1 | 1 |
+| `Q.nullity` | `n_independent` | math | - | 3 | 1 |
 | `Q.nullity` | `range_rank` | math | - | 2 | 3 |
 | `Q.nullity` | `dims_sum` | math | - | 1 | 1 |
 | `Q.nullity` | `form.k_r_naturals` | form | - | 1 | 0 |
 | `Q.nullity` | `form.shapes` | form | - | 1 | 0 |
 | `Q.nullity` | `form.exact_rationals` | form | - | 2 | 0 |
-| `QI.unitary` | `rows_unit_norm` | math | - | 1 | 2 |
-| `QI.unitary` | `rows_orthogonal` | math | - | 2 | 2 |
+| `QI.unitary` | `rows_unit_norm` | math | - | 1 | 3 |
+| `QI.unitary` | `rows_orthogonal` | math | - | 2 | 3 |
 | `QI.unitary` | `form.shapes` | form | - | 2 | 0 |
 | `QI.unitary` | `form.exact_rationals` | form | - | 2 | 0 |
 | `QI.posdef` | `ldl_product` | math | - | 4 | 1 |
 | `QI.posdef` | `l_unit_lower` | math | - | 1 | 1 |
-| `QI.posdef` | `pivots_positive` | math | - | 1 | 0 |
+| `QI.posdef` | `pivots_positive` | math | - | 2 | 0 |
 | `QI.posdef` | `form.shapes` | form | - | 1 | 0 |
 | `QI.posdef` | `form.exact_rationals` | form | - | 2 | 0 |
 | `QI.spin` | `det_m_one` | math | - | 2 | 2 |
-| `QI.spin` | `lambda_from_m` | math | - | 2 | 5 |
+| `QI.spin` | `lambda_from_m` | math | - | 3 | 5 |
 | `QI.spin` | `lorentz_metric` | math | `det_m_one`, `lambda_from_m` | 0 | 3 |
-| `QI.spin` | `orthochronous` | math | `det_m_one`, `lambda_from_m` | 0 | 1 |
+| `QI.spin` | `orthochronous` | math | `det_m_one`, `lambda_from_m` | 1 | 1 |
 | `QI.spin` | `proper` | math | `det_m_one`, `lambda_from_m` | 0 | 4 |
 | `QI.spin` | `form.shapes` | form | - | 2 | 0 |
 | `QI.spin` | `form.exact_rationals` | form | - | 2 | 0 |
-| `Fin.monoid` | `associative` | math | - | 2 | 1 |
+| `Fin.monoid` | `associative` | math | - | 3 | 1 |
 | `Fin.monoid` | `left_identity` | math | - | 1 | 3 |
 | `Fin.monoid` | `right_identity` | math | - | 1 | 2 |
 | `Fin.monoid` | `form.table` | form | - | 1 | 0 |
 | `Fin.monoid` | `form.e_range` | form | - | 1 | 0 |
 | `Q.singular` | `x_nonzero` | math | - | 3 | 0 |
-| `Q.singular` | `kernel_vector` | math | - | 5 | 0 |
+| `Q.singular` | `kernel_vector` | math | - | 6 | 0 |
 | `Q.singular` | `form.shapes` | form | - | 1 | 0 |
 | `Q.singular` | `form.exact_rationals` | form | - | 2 | 0 |
-| `Q.lp_optimal` | `x_feasible` | math | - | 1 | 0 |
+| `Q.lp_optimal` | `x_feasible` | math | - | 2 | 0 |
 | `Q.lp_optimal` | `y_dual_feasible` | math | - | 1 | 1 |
 | `Q.lp_optimal` | `primal_value` | math | - | 1 | 2 |
-| `Q.lp_optimal` | `dual_value` | math | - | 1 | 2 |
+| `Q.lp_optimal` | `dual_value` | math | - | 2 | 2 |
 | `Q.lp_infeasible` | `y_nonneg` | math | - | 1 | 0 |
-| `Q.lp_infeasible` | `ya_nonneg` | math | - | 1 | 0 |
+| `Q.lp_infeasible` | `ya_nonneg` | math | - | 2 | 0 |
 | `Q.lp_infeasible` | `yb_negative` | math | - | 1 | 0 |
 | `Q.lp_unbounded` | `x_feasible` | math | - | 1 | 0 |
 | `Q.lp_unbounded` | `ray_nonneg` | math | - | 1 | 0 |
 | `Q.lp_unbounded` | `ray_recession` | math | - | 1 | 0 |
-| `Q.lp_unbounded` | `ray_improving` | math | - | 1 | 0 |
-| `Q.game_pure_nash` | `no_profitable_deviation` | math | - | 1 | 0 |
+| `Q.lp_unbounded` | `ray_improving` | math | - | 2 | 0 |
+| `Q.game_pure_nash` | `no_profitable_deviation` | math | - | 2 | 0 |
 | `Q.game_no_pure_nash` | `every_profile_deviates` | math | - | 1 | 0 |
 | `Q.game_mixed_nash` | `sigma_is_mixed` | math | - | 1 | 0 |
 | `Q.game_mixed_nash` | `no_profitable_deviation` | math | - | 1 | 0 |
 | `Q.game_eps_nash` | `sigma_is_mixed` | math | - | 1 | 0 |
-| `Q.game_eps_nash` | `no_deviation_beyond_eps` | math | - | 1 | 0 |
+| `Q.game_eps_nash` | `no_deviation_beyond_eps` | math | - | 2 | 0 |
 | `Q.game_dominated` | `mixture_is_dist` | math | - | 1 | 0 |
-| `Q.game_dominated` | `strictly_better_everywhere` | math | - | 1 | 0 |
+| `Q.game_dominated` | `strictly_better_everywhere` | math | - | 2 | 0 |
 | `Q.game_undominated` | `belief_is_dist` | math | - | 1 | 0 |
-| `Q.game_undominated` | `best_response` | math | - | 1 | 0 |
+| `Q.game_undominated` | `best_response` | math | - | 2 | 0 |
 | `Q.game_pareto_efficient` | `no_pareto_improvement` | math | - | 1 | 0 |
 | `Q.game_pareto_dominated` | `weakly_better_all` | math | - | 1 | 0 |
-| `Q.game_pareto_dominated` | `strictly_better_one` | math | - | 2 | 0 |
+| `Q.game_pareto_dominated` | `strictly_better_one` | math | - | 3 | 0 |
 | `Q.game_correlated` | `pi_is_dist` | math | - | 1 | 0 |
-| `Q.game_correlated` | `incentive_constraints` | math | - | 1 | 0 |
+| `Q.game_correlated` | `incentive_constraints` | math | - | 2 | 0 |
 | `Q.game_not_correlated` | `some_constraint_fails` | math | - | 1 | 0 |
-| `Q.game_zero_sum_value` | `zero_sum` | math | - | 1 | 0 |
+| `Q.game_zero_sum_value` | `zero_sum` | math | - | 2 | 0 |
 | `Q.game_zero_sum_value` | `sigma_is_mixed` | math | - | 1 | 0 |
 | `Q.game_zero_sum_value` | `guarantee_player0` | math | - | 2 | 0 |
 | `Q.game_zero_sum_value` | `guarantee_player1` | math | - | 1 | 0 |
-| `Q.game_interval_accept` | `box_ok` | math | - | 1 | 0 |
-| `Q.game_interval_accept` | `deviations_bounded` | math | - | 1 | 0 |
+| `Q.game_interval_accept` | `box_ok` | math | - | 2 | 0 |
+| `Q.game_interval_accept` | `deviations_bounded` | math | - | 2 | 0 |
 | `Q.game_interval_reject` | `box_ok` | math | - | 1 | 0 |
-| `Q.game_interval_reject` | `some_deviation_wins` | math | - | 1 | 0 |
+| `Q.game_interval_reject` | `some_deviation_wins` | math | - | 2 | 0 |
 | `Q.game_interval_abstain` | `u_yes_in_box` | math | - | 1 | 0 |
 | `Q.game_interval_abstain` | `u_yes_equilibrium` | math | - | 1 | 0 |
 | `Q.game_interval_abstain` | `u_no_in_box` | math | - | 1 | 0 |
-| `Q.game_interval_abstain` | `u_no_not_equilibrium` | math | - | 2 | 0 |
+| `Q.game_interval_abstain` | `u_no_not_equilibrium` | math | - | 3 | 0 |
 | `Q.coop_core_member` | `v_empty_zero` | math | - | 1 | 0 |
 | `Q.coop_core_member` | `efficiency` | math | - | 1 | 0 |
-| `Q.coop_core_member` | `no_blocking` | math | - | 2 | 0 |
+| `Q.coop_core_member` | `no_blocking` | math | - | 3 | 0 |
 | `Q.coop_core_member` | `form.v_length` | form | - | 1 | 0 |
 | `Q.coop_core_member` | `form.n_range` | form | - | 1 | 0 |
 | `Q.coop_core_empty` | `v_empty_zero` | math | - | 1 | 0 |
-| `Q.coop_core_empty` | `balanced` | math | - | 1 | 0 |
-| `Q.coop_core_empty` | `weights_nonneg` | math | - | 1 | 0 |
-| `Q.coop_core_empty` | `strict_gap` | math | - | 2 | 0 |
+| `Q.coop_core_empty` | `balanced` | math | - | 2 | 0 |
+| `Q.coop_core_empty` | `weights_nonneg` | math | - | 2 | 0 |
+| `Q.coop_core_empty` | `strict_gap` | math | - | 3 | 0 |
 | `Q.coop_core_empty` | `form.masks_in_range` | form | - | 2 | 0 |
 | `Q.coop_core_empty` | `form.masks_distinct` | form | - | 2 | 0 |
 | `Q.mod_conditional` | `form.tau_nonneg` | form | - | 1 | 0 |
-| `Q.mod_conditional` | `consistent` | math | - | 2 | 0 |
-| `Q.mod_conditional` | `lower_exact` | math | - | 1 | 0 |
+| `Q.mod_conditional` | `consistent` | math | - | 4 | 0 |
+| `Q.mod_conditional` | `lower_exact` | math | - | 2 | 0 |
 | `Q.mod_conditional` | `upper_exact` | math | - | 2 | 0 |
 | `Q.mod_conditional` | `verdict_matches` | math | - | 2 | 0 |
 | `Q.mod_conditional` | `form.verdict_values` | form | - | 1 | 0 |
 | `Q.mod_contrast` | `form.tau_nonneg` | form | - | 1 | 0 |
 | `Q.mod_contrast` | `consistent` | math | - | 2 | 0 |
 | `Q.mod_contrast` | `bounds_exact` | math | - | 3 | 0 |
-| `Q.mod_contrast` | `verdict_matches` | math | - | 3 | 0 |
+| `Q.mod_contrast` | `verdict_matches` | math | - | 4 | 0 |
 | `Q.vote_condorcet_winner` | `ballots_valid` | math | - | 2 | 0 |
-| `Q.vote_condorcet_winner` | `beats_every_other` | math | - | 6 | 0 |
+| `Q.vote_condorcet_winner` | `beats_every_other` | math | - | 8 | 0 |
 | `Q.vote_condorcet_winner` | `form.alternatives_range` | form | - | 2 | 0 |
 | `Q.vote_condorcet_winner` | `form.counts` | form | - | 1 | 0 |
 | `Q.vote_condorcet_winner` | `form.n_range` | form | - | 1 | 0 |
 | `Q.vote_no_condorcet` | `ballots_valid` | math | - | 1 | 0 |
-| `Q.vote_no_condorcet` | `defeater_differs` | math | - | 3 | 0 |
-| `Q.vote_no_condorcet` | `defeater_beats_or_ties` | math | - | 3 | 0 |
+| `Q.vote_no_condorcet` | `defeater_differs` | math | - | 4 | 0 |
+| `Q.vote_no_condorcet` | `defeater_beats_or_ties` | math | - | 4 | 0 |
 | `Q.vote_no_condorcet` | `form.defeaters_distinct` | form | - | 1 | 0 |
 | `Q.vote_plurality` | `ballots_valid` | math | - | 2 | 0 |
-| `Q.vote_plurality` | `winner_set_exact` | math | - | 2 | 0 |
+| `Q.vote_plurality` | `winner_set_exact` | math | - | 3 | 0 |
 | `Q.vote_borda` | `ballots_valid` | math | - | 1 | 0 |
 | `Q.vote_borda` | `winner_set_exact` | math | - | 2 | 0 |
-| `Q.vote_borda` | `scores_match` | math | - | 1 | 0 |
+| `Q.vote_borda` | `scores_match` | math | - | 2 | 0 |
 | `Q.vote_copeland` | `ballots_valid` | math | - | 1 | 0 |
 | `Q.vote_copeland` | `winner_set_exact` | math | - | 2 | 0 |
 | `Q.vote_manipulable` | `ballots_valid` | math | - | 1 | 0 |
-| `Q.vote_manipulable` | `tiebreak_ranking` | math | - | 2 | 0 |
+| `Q.vote_manipulable` | `tiebreak_ranking` | math | - | 3 | 0 |
 | `Q.vote_manipulable` | `voter_exists` | math | - | 2 | 0 |
 | `Q.vote_manipulable` | `misreport_valid` | math | - | 1 | 0 |
-| `Q.vote_manipulable` | `misreport_gains` | math | - | 3 | 0 |
+| `Q.vote_manipulable` | `misreport_gains` | math | - | 4 | 0 |
 | `Q.vote_not_manipulable` | `ballots_valid` | math | - | 1 | 0 |
 | `Q.vote_not_manipulable` | `tiebreak_ranking` | math | - | 1 | 0 |
 | `Q.vote_not_manipulable` | `voter_exists` | math | - | 1 | 0 |
-| `Q.vote_not_manipulable` | `no_misreport_gains` | math | - | 2 | 0 |
+| `Q.vote_not_manipulable` | `no_misreport_gains` | math | - | 3 | 0 |
 | `Q.vote_not_manipulable` | `form.dictator_key` | form | - | 1 | 0 |
-| `Q.lp_iis` | `farkas_support` | math | - | 1 | 0 |
+| `Q.lp_iis` | `farkas_support` | math | - | 2 | 0 |
 | `Q.lp_iis` | `farkas_nonneg` | math | - | 2 | 0 |
 | `Q.lp_iis` | `farkas_ya_nonneg` | math | - | 1 | 0 |
 | `Q.lp_iis` | `farkas_yb_negative` | math | - | 3 | 0 |
-| `Q.lp_iis` | `points_satisfy_kept` | math | - | 3 | 0 |
+| `Q.lp_iis` | `points_satisfy_kept` | math | - | 4 | 0 |
 | `Q.lp_iis` | `points_nonneg` | math | - | 1 | 0 |
 | `Q.lp_iis` | `form.rows_in_range` | form | - | 2 | 0 |
 | `Q.lp_iis` | `form.rows_distinct` | form | - | 3 | 0 |
 | `Q.lp_iis` | `form.one_point_per_row` | form | - | 2 | 0 |
 | `Q.lp_iis` | `form.point_length` | form | - | 1 | 0 |
-| `Q.marg_upper` | `dual_feasible` | math | - | 1 | 1 |
+| `Q.marg_upper` | `dual_feasible` | math | - | 2 | 1 |
 | `Q.marg_upper` | `dual_value` | math | - | 1 | 3 |
 | `Q.marg_upper` | `attain_nonneg` | math | - | 1 | 0 |
-| `Q.marg_upper` | `attain_matches_tables` | math | - | 1 | 2 |
+| `Q.marg_upper` | `attain_matches_tables` | math | - | 2 | 2 |
 | `Q.marg_upper` | `attain_sums_to_one` | math | `attain_matches_tables` | 0 | 0 |
 | `Q.marg_upper` | `attain_value` | math | - | 1 | 2 |
 | `Q.marg_upper` | `bound_value` | math | `dual_feasible`, `dual_value`, `attain_nonneg`, `attain_matches_tables`, `attain_value` | 0 | 4 |
@@ -1871,7 +1878,7 @@ Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions
 | `Q.marg_lower` | `form.bound_canonical` | form | - | 1 | 0 |
 | `Q.marg_verdict` | `lower_certificate` | math | - | 1 | 1 |
 | `Q.marg_verdict` | `upper_certificate` | math | - | 1 | 1 |
-| `Q.marg_verdict` | `verdict_matches` | math | - | 2 | 0 |
+| `Q.marg_verdict` | `verdict_matches` | math | - | 3 | 0 |
 | `Q.marg_verdict` | `form.verdict_values` | form | - | 1 | 0 |
 | `Q.marg_nonidentified` | `p_attain_nonneg` | math | - | 1 | 0 |
 | `Q.marg_nonidentified` | `p_attain_matches_tables` | math | - | 1 | 0 |
@@ -1879,18 +1886,18 @@ Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions
 | `Q.marg_nonidentified` | `p_prime_attain_nonneg` | math | - | 1 | 0 |
 | `Q.marg_nonidentified` | `p_prime_attain_matches_tables` | math | - | 1 | 0 |
 | `Q.marg_nonidentified` | `p_prime_attain_sums_to_one` | math | `p_prime_attain_matches_tables` | 0 | 0 |
-| `Q.marg_nonidentified` | `targets_differ` | math | - | 3 | 0 |
+| `Q.marg_nonidentified` | `targets_differ` | math | - | 4 | 0 |
 | `Q.marg_nonidentified` | `form.p_prime_length` | form | - | 1 | 0 |
 | `Q.marg_no_joint` | `farkas_ym_nonneg` | math | - | 1 | 0 |
-| `Q.marg_no_joint` | `farkas_yq_negative` | math | - | 2 | 0 |
+| `Q.marg_no_joint` | `farkas_yq_negative` | math | - | 3 | 0 |
 | `Q.marg_no_joint` | `form.keys` | form | - | 1 | 0 |
-| `B.sat_unsat` | `rup_steps` | math | - | 10 | 0 |
-| `B.sat_unsat` | `derives_empty` | math | - | 2 | 0 |
+| `B.sat_unsat` | `rup_steps` | math | - | 11 | 0 |
+| `B.sat_unsat` | `derives_empty` | math | - | 3 | 0 |
 | `B.sat_unsat` | `form.no_literal_zero` | form | - | 3 | 0 |
 | `B.sat_unsat` | `form.var_range` | form | - | 1 | 0 |
 | `B.sat_unsat` | `form.ids_increase` | form | - | 2 | 0 |
 | `B.sat_unsat` | `form.hint_order` | form | - | 2 | 0 |
-| `B.arrow_base` | `rup_steps` | math | - | 2 | 0 |
+| `B.arrow_base` | `rup_steps` | math | - | 3 | 0 |
 | `B.arrow_base` | `derives_empty` | math | - | 1 | 0 |
 | `B.arrow_base` | `form.pinned_instance` | form | - | 2 | 0 |
 | `B.arrow_base` | `form.iia_mode` | form | - | 2 | 0 |

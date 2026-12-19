@@ -79,15 +79,25 @@ why = "U_11 raised by 1 and d recomputed as prod U_ii = 20/3: L unit lower, U up
 id = "f0_det_lu_true_claim"
 file = "f0_det_lu_true_claim.json"
 spec_id = "Q.det"
-refused_by = ["kernel"]
-why = "true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U != A; only the kernel route reads the witness (check_certs.py decides det A from A)"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L U = P A"
+why = "true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U != A; the kernel route and check_certs.py's witness re-check read it"
+
+[[fault]]
+id = "f0_det_l_diag_ignored"
+file = "f0_det_l_diag_ignored.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L unit lower"
+why = "true claim (d = det A = 4) with L_00 = 2 and U untouched: L is not unit lower triangular and L U != A; an intlist route that builds L^-1 from L's strictly lower part never reads L_00"
 
 [[fault]]
 id = "f0_det_pivot_swap_dropped"
 file = "f0_det_pivot_swap_dropped.json"
 spec_id = "Q.det"
-refused_by = ["kernel"]
-why = "true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and (-1)^2 prod U_ii = -96 != d; only the kernel route reads the witness"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L U = P A"
+why = "true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and (-1)^2 prod U_ii = -96 != d; the kernel route and check_certs.py's witness re-check read it"
 
 [[fault]]
 id = "f0_det_pivot_sign"
@@ -152,6 +162,22 @@ spec_id = "Q.nullity"
 refused_by = ["schema"]
 reason_schema = "k, r must be non-negative integers"
 why = "k = -1"
+
+[[fault]]
+id = "f0_null_pn_scaled"
+file = "f0_null_pn_scaled.json"
+spec_id = "Q.nullity"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: P N = 1"
+why = "true claim (nullity 1, rank 2) with N doubled: A N = 0, R A Q = 1 and k + r = n hold, but P N = 2, not 1"
+
+[[fault]]
+id = "f0_us_b_not_left_inverse"
+file = "f0_us_b_not_left_inverse.json"
+spec_id = "Q.unique_solve"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: B A = 1"
+why = "true claim (x is the unique solution of A x = b) with B[0][0] raised by 1: A x = b holds and A has full column rank, but B A != 1"
 
 [[fault]]
 id = "f0_unit_row_doubled"
@@ -317,8 +343,17 @@ why = "true claim (A is singular) with a wrong witness: x[0] raised by 1, so A x
 id = "f0_pd_l_diag_two"
 file = "f0_pd_l_diag_two.json"
 spec_id = "Q.posdef"
-refused_by = ["kernel"]
-why = "true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T and every pivot > 0 still hold, but L_00 = 2; only the kernel route reads the witness (check_certs.py decides definiteness from A)"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L unit lower"
+why = "true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T and every pivot > 0 still hold, but L_00 = 2; the kernel route and check_certs.py's witness re-check read it"
+
+[[fault]]
+id = "f0_pd_ldl_mismatch"
+file = "f0_pd_ldl_mismatch.json"
+spec_id = "Q.posdef"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: A = L D L^H"
+why = "true claim (A is positive definite) with L_10 raised by 1: L unit lower and every pivot > 0, but L D L^T != A"
 
 [[fault]]
 id = "f0_pd_negative_pivot"
@@ -332,8 +367,9 @@ why = "A = [[1, 2], [2, 1]] (eigenvalue -1) with its exact LDL^T factorization, 
 id = "f0_pdqi_l_diag_two"
 file = "f0_pdqi_l_diag_two.json"
 spec_id = "QI.posdef"
-refused_by = ["kernel"]
-why = "posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, A = L D L^H and positive pivots kept, L_00 = 2; kernel route only"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L unit lower"
+why = "posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, A = L D L^H and positive pivots kept, L_00 = 2; the kernel route and the witness re-check"
 
 [[fault]]
 id = "f0_pdqi_imaginary_pivot"

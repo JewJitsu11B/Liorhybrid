@@ -138,13 +138,25 @@ def f0_faults() -> list[tuple[Fault, dict[str, Any]]]:
     U4 = [r[:] for r in U]
     U4[0][2] += 1
     out.append(fault("f0_det_lu_true_claim", "Q.det", "Q", {"A": dt["A"], "L": dt["L"], "U": qmat(U4), "d": dt["d"]},
-                     ["kernel"],
+                     R,
                      "true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U "
-                     "!= A; only the kernel route reads the witness (check_certs.py decides det A from A)"))
+                     "!= A; the kernel route and check_certs.py's witness re-check read it",
+                     reason_recheck=": witness: L U = P A"))
+    # v0.1.9 step 0 integration, D3: L_00 = 2 with everything else of det.json kept (true d). The intlist route
+    # used to build M = L^-1 from L's strictly lower part only, so it never read this entry; it now also checks
+    # shapeLU L U on the stated L (unit lower triangular, U upper triangular) in the kernel.
+    Ld = [r[:] for r in L]
+    Ld[0][0] = F(2)
+    out.append(fault("f0_det_l_diag_ignored", "Q.det", "Q", {"A": dt["A"], "L": qmat(Ld), "U": dt["U"], "d": dt["d"]},
+                     R,
+                     "true claim (d = det A = 4) with L_00 = 2 and U untouched: L is not unit lower triangular and "
+                     "L U != A; an intlist route that builds L^-1 from L's strictly lower part never reads L_00",
+                     reason_recheck=": witness: L unit lower"))
     pv = ex("det_pivot")
-    out.append(fault("f0_det_pivot_swap_dropped", "Q.det", "Q", {**pv, "swaps": pv["swaps"][:-1]}, ["kernel"],
+    out.append(fault("f0_det_pivot_swap_dropped", "Q.det", "Q", {**pv, "swaps": pv["swaps"][:-1]}, R,
                      "true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and "
-                     "(-1)^2 prod U_ii = -96 != d; only the kernel route reads the witness"))
+                     "(-1)^2 prod U_ii = -96 != d; the kernel route and check_certs.py's witness re-check read it",
+                     reason_recheck=": witness: L U = P A"))
     out.append(fault("f0_det_pivot_sign", "Q.det", "Q", {**pv, "d": e(-q(pv["d"]))}, R,
                      "det_pivot.json with d negated (-96): L, U and the swaps untouched, so only the sign "
                      "(-1)^3 prod U_ii = 96 fails", reason_recheck=": det"))
@@ -178,6 +190,17 @@ def f0_faults() -> list[tuple[Fault, dict[str, Any]]]:
                      "true range witness kept), only k + r = n fails", reason_recheck=": nullity"))
     out.append(fault("f0_null_k_negative", "Q.nullity", "Q", {**nu, "k": -1}, ["schema"], "k = -1",
                      reason_schema="k, r must be non-negative integers"))
+    # v0.1.9 step 0 integration, D4: true claims with one witness wrong, for check_certs.py's witness re-checks
+    out.append(fault("f0_null_pn_scaled", "Q.nullity", "Q",
+                     {**nu, "N": [[e(2 * q(v)) for v in r] for r in nu["N"]]}, R,
+                     "true claim (nullity 1, rank 2) with N doubled: A N = 0, R A Q = 1 and k + r = n hold, but "
+                     "P N = 2, not 1", reason_recheck=": witness: P N = 1"))
+    us = ex("unique_solve")
+    Bu = [r[:] for r in us["B"]]
+    Bu[0][0] = e(q(Bu[0][0]) + 1)
+    out.append(fault("f0_us_b_not_left_inverse", "Q.unique_solve", "Q", {**us, "B": Bu}, R,
+                     "true claim (x is the unique solution of A x = b) with B[0][0] raised by 1: A x = b holds and A "
+                     "has full column rank, but B A != 1", reason_recheck=": witness: B A = 1"))
 
     # QI.unitary: rows of unit norm, rows pairwise orthogonal (Hermitian inner product): A A^H = 1
     un = ex("unitary")
@@ -272,10 +295,15 @@ def f0_faults() -> list[tuple[Fault, dict[str, Any]]]:
     Lp, dvp = [[q(v) for v in r] for r in pd["L"]], [q(v) for v in pd["dv"]]
     out.append(fault("f0_pd_l_diag_two", "Q.posdef", "Q",
                      {"A": pd["A"], "L": qmat([[v * (2 if j == 0 else 1) for j, v in enumerate(r)] for r in Lp]),
-                      "dv": [e(dvp[0] / 4)] + [e(v) for v in dvp[1:]]}, ["kernel"],
+                      "dv": [e(dvp[0] / 4)] + [e(v) for v in dvp[1:]]}, R,
                      "true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T "
-                     "and every pivot > 0 still hold, but L_00 = 2; only the kernel route reads the witness "
-                     "(check_certs.py decides definiteness from A)"))
+                     "and every pivot > 0 still hold, but L_00 = 2; the kernel route and check_certs.py's witness "
+                     "re-check read it", reason_recheck=": witness: L unit lower"))
+    Lm2 = [r[:] for r in Lp]
+    Lm2[1][0] += 1
+    out.append(fault("f0_pd_ldl_mismatch", "Q.posdef", "Q", {"A": pd["A"], "L": qmat(Lm2), "dv": pd["dv"]}, R,
+                     "true claim (A is positive definite) with L_10 raised by 1: L unit lower and every pivot > 0, "
+                     "but L D L^T != A", reason_recheck=": witness: A = L D L^H"))
     out.append(fault("f0_pd_negative_pivot", "Q.posdef", "Q",
                      {"A": [["1", "2"], ["2", "1"]], "L": [["1", "0"], ["2", "1"]], "dv": ["1", "-3"]}, R,
                      "A = [[1, 2], [2, 1]] (eigenvalue -1) with its exact LDL^T factorization, L unit lower: only the "
@@ -287,8 +315,9 @@ def f0_faults() -> list[tuple[Fault, dict[str, Any]]]:
                      {"A": pq["A"], "L": [[schema.enc_qi((z[0] * (2 if j == 0 else 1), z[1] * (2 if j == 0 else 1)))
                                            for j, z in enumerate(r)] for r in Lq],
                       "dv": [schema.enc_qi((dq[0][0] / 4, dq[0][1] / 4))] + [schema.enc_qi(z) for z in dq[1:]]},
-                     ["kernel"], "posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, "
-                                 "A = L D L^H and positive pivots kept, L_00 = 2; kernel route only"))
+                     R, "posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, "
+                        "A = L D L^H and positive pivots kept, L_00 = 2; the kernel route and the witness re-check",
+                     reason_recheck=": witness: L unit lower"))
     out.append(fault("f0_pdqi_imaginary_pivot", "QI.posdef", "QI",
                      {"A": [[gi(1), gi(0)], [gi(0), gi(0, 1)]], "L": [[gi(1), gi(0)], [gi(0), gi(1)]],
                       "dv": [gi(1), gi(0, 1)]}, R,

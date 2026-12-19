@@ -2292,7 +2292,12 @@ F0_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
     "Fin.monoid": decide_f0_monoid}
 COOP_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
     "Q.coop_core_member": decide_coop_member, "Q.coop_core_empty": decide_coop_empty}
-EXTERNAL_FAULT_SPECS = frozenset(F0_DECIDERS) | frozenset(COOP_DECIDERS) | {"Q.marg_lower"}
+# v0.1.9 step 0 integration: the posdef, unique_solve, LP and marginal faults of python/faults (f0, marginal and
+# alone) are run as well, so Z3 is shown to refuse every claim fault it can see on those specs.
+EXTERNAL_FAULT_SPECS = (frozenset(F0_DECIDERS) | frozenset(COOP_DECIDERS)
+                        | {"Q.unique_solve", "Q.posdef", "QI.posdef", "Q.lp_optimal", "Q.lp_infeasible",
+                           "Q.lp_unbounded", "Q.marg_upper", "Q.marg_lower", "Q.marg_verdict",
+                           "Q.marg_nonidentified", "Q.marg_no_joint"})
 
 
 def external_fault_items(man: dict[str, Any]) -> list[Item]:
