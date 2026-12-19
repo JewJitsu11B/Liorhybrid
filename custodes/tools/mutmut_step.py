@@ -234,7 +234,10 @@ def private_stage(result: Path) -> Path:
 def planted_fault(py: str, jobs: int, real: dict[str, str], fault_stage: Path) -> dict[str, object]:
     fid = "mutmut_deleted_assertion"
     _, _, summary = run_stage(fault_stage, jobs, True, [PLANT_GLOB], f"{PLANT_FILE}:{PLANT_LINE}")
-    planted = statuses(fault_stage)
+    # only the planted glob's mutants were run in this stage: the rest of its tens of thousands are "not checked" by
+    # design, so judging the run by all of them called every planted run unusable (19 Dec 2026 release: 58,133 of
+    # 58,145 "not checked", the step exited 2 and wrote no result)
+    planted = statuses(fault_stage, [PLANT_GLOB])
     unusable(planted, "planted run")
     mods = {k: v for k, v in planted.items() if re.fullmatch(PLANT_GLOB.replace(".", r"\.").replace("*", ".*"), k)}
     flipped = sorted(k for k, v in mods.items() if v in SURVIVOR and real.get(k) in KILLED)
