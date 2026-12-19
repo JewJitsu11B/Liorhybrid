@@ -1,11 +1,11 @@
 DOC: docs/manual/FM_3-21_LEAN_rev19.pdf
-CREATED: 2026-12-19T11:14:55Z
+CREATED: 2026-12-19T12:07:26Z
 
 Figure review of the rev. 19 second draft (64 pages, branch fm-rev19-draft-2) merged with the first-draft update
 of the same morning, under the documentation standard (every update reviews each figure for currency, accuracy
 and relevance, and says where new figures belong). An independent read-only audit of the second draft, 38
 findings (T:\tmp\claude\fm\audit19b\findings.md, items A26 and A31 to A35 on figures), was applied before this
-review; the merged draft is 65 pages. This record replaces the record of the first-draft update.
+review; the merged draft was 65 pages. Second pass, the same day: the four findings held for the owner (A35 to A38) were applied on the owner's approval, and the draft is 59 pages. This record replaces the record of the first-draft update.
 
 ## Currency
 
@@ -39,6 +39,14 @@ review; the merged draft is 65 pages. This record replaces the record of the fir
 - Every changed figure was rendered and inspected: no overlapping text (the roadmap box and the run-cost
   label overlaps found on first render were fixed and re-rendered).
 
+- fig_runs (new, audit A35): the v0.1.8.2 battery and release runs, one row each, drawn from fig_runs_data.tex,
+  which runs_v0182.py generates from the run directories (~/battery_v0182*): start from the directory's birth
+  time, end from the `timed:` line or the last log write, failed steps from the FAIL lines. Its `--check` mode
+  regenerates the data and compares it with the committed file (run: matches). Three rows have no surviving
+  directory (the 16:05 MST battery, whose directory the 19:07 MST run reused, and the two signed runs stopped at
+  00:24 and 00:30 MST); they are declared in the script with the manual passage that records them, and drawn
+  with "start not recorded" or "end not recorded" rather than an invented time.
+
 ## Relevance
 
 - fig_g3cost and fig_g3time are both kept: the diagram explains the mechanism (key, lookup, revocation); the
@@ -48,9 +56,9 @@ review; the merged draft is 65 pages. This record replaces the record of the fir
 
 ## New figures
 
-- Timeline of the v0.1.8.2 battery and release runs (audit A35): seven runs from 16:05 MST on 18 December to
-  02:49 MST on 19 December, one row each with start, end, verdict and stop reason, generated from the
-  ~/battery_v0182* run directories and the incident log. Proposed, not added: it belongs in the checks section
-  beside the release-attempt prose, and it is held for the owner with the three proportion cuts (A36 to A38),
-  since it adds a page while those remove three to four.
+- Timeline of the v0.1.8.2 battery and release runs (audit A35): added as fig_runs in the checks section, beside
+  the release-attempt record; the summary points to it instead of retelling the runs. Eight rows, not seven:
+  the two signed runs stopped at 00:24 and 00:30 MST are separate rows.
+- The proportion cuts (A36 to A38) removed no figure; the CAL comparison table moved to the structures plan
+  is a table, not a figure.
 - No other claim in the draft lacks a figure that would carry it better than its table or prose.
