@@ -10,12 +10,12 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Gaps: section 14.
 - 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 14 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 62 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 7. Tools: 63 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 399 cases.
 - 9. Planted faults per family: 175 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1716 tests in 75 files.
+- 12. Test suite: 1734 tests in 76 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Gaps found while auditing: 18 gaps of 3 kinds.
 
@@ -384,7 +384,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 62 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+**Total:** 63 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -442,6 +442,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/sat/rup_lean.py` | Write a Lean module that has the kernel check an LRAT refutation with `Custodes.Social.Rup`. |
 | `tools/sat_faults.py` | Run the Boolean-certificate corpus (family F3b, field B), its planted faults, the heartbeat rule of G2 and the Arrow scope rule through every layer, and the sabotage checks. |
 | `tools/selftest_advanced.py` | Advanced self-test: an A/B test of docs/explainer/gluing_obstructions.tex against this checkout. |
+| `tools/selftest_sample.py` | The papers' self-test, full or sampled: its input key, the full-run record, the sample and the trend log. |
 | `tools/selftest_sections.py` | Turn custodiet-selftest-advanced-results.json into LaTeX: a section for the paper and one for the A/B report. |
 | `tools/setup_env.sh` | Permanent environment for the full Custodiet Scientiam checks: every gate, every Python |
 | `tools/tex/docstatus.sty` | (no description in the file) |
@@ -1279,7 +1280,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1716 tests in 75 files.
+**Total:** 1734 tests in 76 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1349,6 +1350,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_scripts.py` | 88 |
 | `tests/test_selftest_lanes.py` | 2 |
 | `tests/test_selftest_pins.py` | 8 |
+| `tests/test_selftest_sample.py` | 18 |
 | `tests/test_shape_helpers.py` | 9 |
 | `tests/test_shapes_posters.py` | 4 |
 | `tests/test_shapes_units.py` | 5 |
