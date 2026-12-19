@@ -1,0 +1,33 @@
+# A truncated chain: the line revoking h cut off, so h would look alive again.
+[case]
+reuse = ["h"]
+revoke = ["h"]
+tamper = "truncate"
+
+[[certified]]
+name = "f"
+kind = "def"
+type_hash = "a1"
+value_hash = "b1"
+deps = []
+
+[[certified]]
+name = "g"
+kind = "thm"
+type_hash = "a2"
+value_hash = "b2"
+deps = ["f"]
+
+[[certified]]
+name = "k"
+kind = "thm"
+type_hash = "a3"
+value_hash = "b3"
+deps = ["g"]
+
+[[certified]]
+name = "h"
+kind = "thm"
+type_hash = "a4"
+value_hash = "b4"
+deps = []

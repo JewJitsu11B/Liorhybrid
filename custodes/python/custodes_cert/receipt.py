@@ -16,6 +16,8 @@ A receipt states what a run checked and what it found, signed by the battery key
 - `binaries` are the sha256 pins of the kernels for `toolchain` (gates/replay/binaries.toml).
 - `override_log_head` is the sha256 of the last override-log line at the end of the run. The log only grows, so
   a later log that no longer contains it was truncated or rewritten (attack A16).
+- `declledger_head` (optional) is the declaration ledger's checkpoint at the end of the run (declledger.py): a
+  signed copy of the freshness checkpoint, so a ledger rolled back together with its pin file is still refused.
 - `report_sha256` binds the receipt to the exact report.json bytes of the run.
 - No floating-point values: signed documents carry integers and strings only.
 
@@ -37,7 +39,7 @@ RECEIPT_SCHEMA = "custodes.receipt/1"
 KEYS = ("schema", "run_id", "started", "finished", "release", "exit_code", "tree_hash", "tree_hash_start",
         "tree_exclude", "toolchain", "binaries", "override_log_head", "report_sha256", "steps", "policy", "signer")
 # optional keys (v0.1.8.1 wave 3): absent from receipts written before them, so a receipt without them still holds
-OPTIONAL_KEYS = ("max_heartbeats",)
+OPTIONAL_KEYS = ("max_heartbeats", "declledger_head")
 LATEST_REL = Path(".custodiet") / "receipt.json"
 ALWAYS_EXCLUDED = (".custodiet",)
 JsonObj = dict[str, Any]
@@ -85,12 +87,26 @@ def principal_of(key: Path, root: Path) -> str | None:
     return None
 
 
+def ledger_head(root: Path) -> JsonObj | None:
+    """The declaration ledger's checkpoint (declledger.py: store, counter, count, last, head id) as its last append
+    wrote it, for the receipt: a second, signed copy of the checkpoint, so a rolled-back ledger is refused even if
+    the pin file is rolled back with it. None when there is no ledger checkpoint."""
+    from . import declledger
+    try:
+        return declledger.receipt_field(declledger.store_dir(root))
+    except declledger.LedgerError:
+        return None
+
+
 def build(*, root: Path, run_id: str, started: str, finished: str, release: bool, exit_code: int,
           tree_hash_start: str, exclude: tuple[str, ...], report_json: Path, steps: list[JsonObj],
           policy: JsonObj | None, signer: str | None, max_heartbeats: JsonObj | None = None) -> JsonObj:
     tc = toolchain(root)
     pol = None if policy is None else {"decision": str(policy.get("decision")), "detail": str(policy.get("detail"))}
     extra: JsonObj = {} if max_heartbeats is None else {"max_heartbeats": max_heartbeats}
+    head = ledger_head(root)
+    if head is not None:
+        extra["declledger_head"] = head
     return {
         "schema": RECEIPT_SCHEMA, "run_id": run_id, "started": started, "finished": finished,
         "release": bool(release), "exit_code": int(exit_code),

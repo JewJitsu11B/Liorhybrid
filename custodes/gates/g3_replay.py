@@ -82,6 +82,33 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
    the toolchain, G3's own code, the target configuration and the mode. With CUSTODES_G3_LEDGER=reuse (set by the
    advanced self-test) a PASS entry for exactly the current key is taken instead of running, shown as REUSED;
    anything else runs. Never in a release run, a --fresh-closure audit, a G0 fixture target or a cold run.
+8. The declaration ledger (custodes.declledger/1, python/custodes_cert/declledger.py; owner, 18 December 2026: a
+   declaration is checked once). Opened and verified once per run (one head signature, the hash chain, the
+   freshness checkpoints); a ledger that does not verify is a finding and no unit runs. Then, per unit:
+   a. Unit key: sha256 over the unit's modules, the sources of emitted certificates, the sha256 of every .olean file
+      on the host's LEAN_PATH, the gate code and the policy fingerprint. A unit whose key is in the ledger, whose
+      record file still hashes to its entry and whose node keys are all alive is not compiled, exported, digested or
+      checked: REUSED BY KEY. A unit whose record holds but some node key died (revoked) reuses its cached export.
+   b. Otherwise the export is cross-checked as before, every node of the closure is keyed (declcert.compute_keys
+      with the policy fingerprint: permitted axioms, nanoda settings, toolchain, binary pins), and the ledger plan
+      (declledger.plan) marks a node reusable when its key is alive, every dependency is reusable and certified on
+      an earlier line, and its certificate file still hashes to the ledger's record. Every reusable *theorem*
+      (roots included) becomes an `axiom` of the same type in the copy both kernels read; definitions and
+      inductives stay whole. `temp_axioms` then compares that copy with the original line by line: only theorem
+      lines may differ, each only into an axiom with the same name, universe parameters and type, and only for a
+      theorem whose key is reusable; anything else is a finding ("uncertified theorem turned into an axiom",
+      "definition turned into an axiom"). Step 1's axiom check excludes exactly those names; nanoda gets them in
+      permitted_axioms with unpermitted_axiom_hard_error = true.
+   c. When the unit passes (both kernels, cross-check, path B), its new node keys are appended in dependency order
+      with the bundle that certifies them, plus the unit record and the path B module keys; all appends of a run
+      are signed as one head at the end, with the checkpoint written (pin file; the runner copies it into the
+      receipt). Without a signing key nothing is appended (NOTE).
+   d. Path B runs only on modules whose path B key (the module's .olean, the .olean files of its imports within the
+      library, everything else on LEAN_PATH as one hash, pins, gate code) is not in the ledger.
+   A release run takes the same path: a declaration alive in the ledger counts as checked, since its certificate
+   is a signed record of a full check; the release refuses any imported declaration that is not alive after the
+   run's append. Off for --fresh-closure, a tampered export (test hook), CUSTODES_DECLLEDGER=off, and G0 fixture
+   targets unless they set the test hook [replay] ledger = true.
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
 never a pass. A [replay] section that selects nothing is a REJECT."""
 from __future__ import annotations
@@ -101,7 +128,7 @@ import uuid
 from array import array
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 
@@ -110,7 +137,7 @@ from gates.common import (ALLOWED_AXIOMS, CUSTODES, GATES, GateError, Report, Ta
                           Target, lib_modules, load_target, main_wrapper, run, toml_loads)
 
 sys.path.insert(0, str(CUSTODES / "python"))
-from custodes_cert import declcert, passledger, reuse, sign  # noqa: E402
+from custodes_cert import declcert, declledger, passledger, reuse, sign  # noqa: E402
 
 # A Lean name as lean4export spells it: its components, strings and numbers, outermost first.
 Name = tuple[str | int, ...]
@@ -656,9 +683,24 @@ def cross_check(label: str, export: Path, olean_digests: Path, roots: list[Name]
 _DIGEST_BIN: dict[str, Path] = {}
 
 
-def digest_binary(host: Path, workdir: Path) -> Path:
-    """Compile OleanDigest.lean once per toolchain with that toolchain's pinned lean and its leanc."""
+def digest_binary(host: Path, workdir: Path, cache: Path | None = None) -> Path:
+    """Compile OleanDigest.lean once per toolchain with that toolchain's pinned lean and its leanc. With `cache`
+    (the ledger's bin/ folder), the binary is kept under the sha256 of the lean binary and the driver source and
+    reused while its recorded sha256 still holds: compiled once, not once per run."""
     lean_bin = tool(host, "lean")
+    if cache is not None and lean_bin not in _DIGEST_BIN:
+        tag = hashlib.sha256((_sha256_file(Path(lean_bin)) + _sha256_file(DIGEST_DRIVER)).encode()).hexdigest()
+        cd = cache / tag[:32]
+        exe, rec = cd / "OleanDigest", cd / "OleanDigest.sha256"
+        if exe.is_file() and rec.is_file() and rec.read_text().strip() == _sha256_file(exe):
+            _DIGEST_BIN[lean_bin] = exe
+            return exe
+        built = digest_binary(host, workdir)
+        cd.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(built, exe)
+        rec.write_text(_sha256_file(exe) + "\n")
+        _DIGEST_BIN[lean_bin] = exe
+        return exe
     if lean_bin not in _DIGEST_BIN or not _DIGEST_BIN[lean_bin].is_file():
         d = Path(tempfile.mkdtemp(prefix="olean-digest-", dir=workdir))
         c, exe, src = d / "OleanDigest.c", d / "OleanDigest", d / "OleanDigest.lean"
@@ -800,6 +842,10 @@ class UnitCone:
     cone: dict[Name, str]        # closure minus roots: name -> declaration key (empty if no keys)
     bundle: Path | None          # the bundle written in this run, None if none was
     why: str                     # why there is no bundle ("" when there is one)
+    node_keys: frozenset[str] = frozenset()   # ledger mode: every node key of the closure (empty: none known)
+    ledger: bool = False                       # the unit was keyed against the ledger
+    entries: tuple[Table, ...] = ()            # ledger entries to append if the unit passes in full
+    decls: int = 0                             # ledger mode: declarations in the closure
 
 
 def _sha256_file(path: Path) -> str:
@@ -819,7 +865,8 @@ def _pins(tc: str) -> dict[str, str]:
 
 def certify_unit(rep: Report, *, label: str, export: Path, host: Path, roots: list[Name],
                  facts: dict[Name, declcert.Facts] | BaseException, leanchecker: str, nanoda: str, mode: str,
-                 run_id: str) -> UnitCone:
+                 run_id: str, keys: dict[Name, str] | None = None, policy: str | None = None,
+                 closure_sha: str | None = None) -> UnitCone:
     """Write the unit's declaration bundle (custodes.declcert/1) if both kernels passed and the unit has no
     finding; sign it when a signing key is configured. Never changes the unit's verdict: a bundle that cannot
     be written or signed is a NOTE here, and a finding only in a release run (release_cone)."""
@@ -833,16 +880,21 @@ def certify_unit(rep: Report, *, label: str, export: Path, host: Path, roots: li
     try:
         tc = (host / "lean-toolchain").read_text(encoding="utf-8").strip()
         pins = _pins(tc)
-        keys = declcert.compute_keys(facts, tc, pins)
+        if keys is None:
+            keys = declcert.compute_keys(facts, tc, pins, policy)
         rootset = set(roots)
         cone = {n: k for n, k in keys.items() if n not in rootset}
         header: Table = {
             "unit": label, "run": run_id, "toolchain": tc, "pins": {p: pins[p] for p in declcert.PIN_NAMES},
-            "packages": _manifest_commits(host), "closure_sha256": _sha256_file(export),
+            "packages": _manifest_commits(host), "closure_sha256": closure_sha or _sha256_file(export),
             "leanchecker": leanchecker, "nanoda": nanoda, "mode": mode,
             "roots": sorted(dotted(n) for n in roots), "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
-        path = declcert.write_bundle(declcert.bundle_dir(CUSTODES), CUSTODES, header, facts, keys)
+        if policy is not None:
+            header["policy"] = policy
+        stem = (hashlib.sha256(f"{header['closure_sha256']}:{run_id}".encode()).hexdigest()
+                if policy is not None else None)
+        path = declcert.write_bundle(declcert.bundle_dir(CUSTODES), CUSTODES, header, facts, keys, stem)
     except (declcert.DeclCertError, OSError, KeyError) as e:
         rep.note(f"{label}: declaration bundle not written: {e}")
         return UnitCone(label, cone, None, str(e))
@@ -901,14 +953,297 @@ def unit_reuse_key(export: Path, roots_file: Path, host: Path, nanoda_cfg: Table
         env={"LEAN_PATH": os.environ.get("LEAN_PATH", "")}, resolved={}))
 
 
+# ------------------------------------------------------------------ the declaration ledger (item 8 of the docstring)
+
+# nanoda's settings that change what it accepts; part of the policy fingerprint, so of every ledger key
+NANODA_POLICY: Table = {"nat_extension": True, "string_extension": True, "unpermitted_axiom_hard_error": True}
+LEDGER_CODE = ("g3_replay.py", "common.py")
+
+
+@dataclass
+class LedgerRun:
+    """The ledger as opened at the start of this run, and what this run will append at its end."""
+    lg: declledger.Ledger
+    store: Path
+    keys_root: Path
+    pending: list[Table]
+    lock: threading.Lock
+    fresh_keys: set[str]
+    reused: int = 0                 # declarations reused by key (theorems as axioms, or whole units)
+    full: int = 0                   # declarations both kernels checked in full
+    axiomatized: int = 0            # theorems turned into axioms
+    units_reused: int = 0
+    pathb_reused: int = 0
+    pathb_run: int = 0
+
+    def add(self, entries: list[Table]) -> None:
+        with self.lock:
+            self.pending.extend(entries)
+
+
+def _sha256_path(f: str) -> str:
+    return _sha256_file(Path(f))
+
+
+def policy_of(host: Path) -> str:
+    tc = (host / "lean-toolchain").read_text(encoding="utf-8").strip()
+    pins = _pins(tc)
+    return declledger.policy_fingerprint(sorted(ALLOWED_AXIOMS), NANODA_POLICY, tc,
+                                         {p: pins.get(p, "") for p in PINNED})
+
+
+def ledger_applies_to(target: Path, cfg: Table, fresh: bool, tamper: object) -> str:
+    """Empty when this run keys units against the ledger, else why not."""
+    if not declledger.enabled():
+        return f"{declledger.OFF_ENV}=off"
+    if fresh:
+        return "--fresh-closure audit"
+    if tamper:
+        return "tampered export (test hook)"
+    if (GATES / "fixtures") in target.resolve().parents and cfg.get("ledger") is not True:
+        return "G0 fixture target (test hook [replay] ledger = true turns it on)"
+    return ""
+
+
+def open_ledger_run(rep: Report, keys_root: Path) -> LedgerRun | None:
+    """Open and verify the ledger once. A ledger that does not verify is a finding (None: the caller stops)."""
+    try:
+        st = declledger.store_dir(CUSTODES)
+        lg = declledger.open_ledger(st, keys_root, declledger.checkpoints(st, CUSTODES))
+    except declledger.LedgerError as e:
+        rep.fail(f"ledger: {e}")
+        return None
+    for n in lg.notes:
+        rep.note(f"ledger: {n}")
+    live = sum(1 for k in lg.certs if lg.alive(k))
+    rep.note(f"ledger: verified in {lg.seconds:.2f} s (head counter {lg.head.counter}, {lg.head.count} lines, "
+             f"{live} live certified keys, {len(lg.units)} unit records, {len(lg.pathb)} path B records); "
+             f"{st}")
+    return LedgerRun(lg, st, keys_root, [], threading.Lock(), set())
+
+
+_OLEAN_SETS: dict[str, tuple[str, dict[str, str]]] = {}
+_OLEAN_LOCK = threading.Lock()
+
+
+def olean_set(host: Path) -> tuple[str, dict[str, str]]:
+    """sha256 of every .olean file (and its .olean.* parts) on the host's LEAN_PATH: (one hash over all of them,
+    absolute path -> sha256). Computed once per host per run, after the build."""
+    with _OLEAN_LOCK:
+        hit = _OLEAN_SETS.get(str(host))
+        if hit is not None:
+            return hit
+        dirs = [Path(d) for d in lean_path(host, None).split(":") if d and Path(d).is_dir()]
+        files = sorted(str(p) for d in dirs for p in d.rglob("*.olean*") if p.is_file())
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            shas: dict[str, str] = dict(zip(files, pool.map(_sha256_path, files)))
+        rel = sorted((f"{i}:{Path(f).relative_to(d)}", shas[f]) for i, d in enumerate(dirs)
+                     for f in files if Path(f).is_relative_to(d) and not any(
+                         Path(f).is_relative_to(e) for e in dirs[:i]))
+        res = (hashlib.sha256(json.dumps(rel, separators=(",", ":")).encode()).hexdigest(), shas)
+        _OLEAN_SETS[str(host)] = res
+        return res
+
+
+def _code_hash() -> str:
+    paths = [GATES / n for n in LEDGER_CODE] + sorted(
+        p for p in (GATES / "replay").iterdir() if p.is_file() and p.suffix in (".lean", ".toml", ".py"))
+    paths += [CUSTODES / "python" / "custodes_cert" / n for n in ("declcert.py", "declledger.py")]
+    return hashlib.sha256("".join(f"{p.name}:{_sha256_file(p)}\n" for p in paths).encode()).hexdigest()
+
+
+def unit_key(label: str, host: Path, mods: list[str], sources: dict[str, str]) -> str:
+    """The unit's input key: modules, emitted sources, every .olean on LEAN_PATH, gate code, policy."""
+    doc: Table = {"schema": "custodes.declledger-unitkey/1", "label": label, "modules": sorted(mods),
+                  "sources": {m: hashlib.sha256(s.encode()).hexdigest() for m, s in sorted(sources.items())},
+                  "olean_set": olean_set(host)[0], "code": _code_hash(), "policy": policy_of(host)}
+    return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _module_imports(host: Path, m: str) -> list[str]:
+    src = host / Path(*m.split(".")).with_suffix(".lean")
+    if not src.is_file():
+        return []
+    from custodes_cert import certbatch
+    return certbatch.imports_of(src)
+
+
+def pathb_keys(host: Path, mods: list[str], sources: dict[str, str]) -> dict[str, str]:
+    """Path B key per module: the module's own .olean files, those of its imports inside the unit (transitively),
+    one hash over every other .olean on LEAN_PATH, the module's emitted source if any, gate code and policy."""
+    _, shas = olean_set(host)
+    build = (host / ".lake" / "build" / "lib" / "lean").resolve()
+    own = {m: sorted((f, s) for f, s in shas.items()
+                     if Path(f).is_relative_to(build) and
+                     Path(f).relative_to(build).as_posix().split(".olean")[0] == m.replace(".", "/"))
+           for m in mods}
+    inside = {f for v in own.values() for f, _ in v}
+    rest = hashlib.sha256(json.dumps(sorted((f, s) for f, s in shas.items() if f not in inside),
+                                     separators=(",", ":")).encode()).hexdigest()
+    unit = set(mods)
+    out: dict[str, str] = {}
+    code, pol = _code_hash(), policy_of(host)
+    for m in mods:
+        seen: set[str] = set()
+        stack = [m]
+        while stack:
+            x = stack.pop()
+            if x in seen:
+                continue
+            seen.add(x)
+            stack.extend(d for d in _module_imports(host, x) if d in unit)
+        doc: Table = {"schema": "custodes.declledger-pathb/1", "module": m,
+                      "own": {x: own.get(x, []) for x in sorted(seen)}, "rest": rest,
+                      "source": hashlib.sha256(sources[m].encode()).hexdigest() if m in sources else None,
+                      "code": code, "policy": pol}
+        out[m] = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return out
+
+
+_CACHED = ("x.ndjson", "x.roots", "x.roots.skipped", "x.digest")
+
+
+def cached_unit(lrun: LedgerRun, ukey: str, label: str, rep: Report) -> tuple[Table | None, bool]:
+    """The unit record the ledger holds for `ukey` (None if none, or if it is dead), and whether its cached export
+    files still hash to the record. A record file that does not hash to its ledger entry is a finding."""
+    u = lrun.lg.unit_alive(ukey)
+    if u is None:
+        return None, False
+    _, rel, want = u
+    p = lrun.store / rel
+    try:
+        raw = p.read_bytes()
+    except OSError as e:
+        rep.note(f"{label}: ledger unit record {rel} unreadable ({e}); the unit is checked")
+        return None, False
+    got = hashlib.sha256(raw).hexdigest()
+    if got != want:
+        rep.fail(f"{label}: ledger: {declledger.R_CERT}: unit record {rel} hashes to {got[:12]}, the ledger "
+                 f"recorded {want[:12]}")
+        return None, False
+    rec = cast(Table, json.loads(raw))
+    if rec.get("key") != ukey or not isinstance(rec.get("node_keys"), list) or not isinstance(rec.get("decls"), int):
+        rep.fail(f"{label}: ledger: unit record {rel} is malformed")
+        return None, False
+    files: Table = rec.get("files", {})
+    cdir = lrun.store / "exports" / ukey
+    ok = bool(files) and all((cdir / nm).is_file() and _sha256_file(cdir / nm) == files.get(nm) for nm in _CACHED)
+    return rec, ok
+
+
+def store_unit(lrun: LedgerRun, ukey: str, label: str, cone: UnitCone, ud: Path) -> Table:
+    """Cache the unit's original export, roots and OleanDigest output under exports/<unit key>/ (older caches of
+    the same unit removed), write its record under units/, and return the ledger entry that binds the record."""
+    cdir = lrun.store / "exports" / ukey
+    cdir.mkdir(parents=True, exist_ok=True)
+    files: Table = {}
+    for nm in _CACHED:
+        src = ud / nm
+        shutil.copyfile(src, cdir / nm)
+        files[nm] = _sha256_file(cdir / nm)
+    (cdir / "label.txt").write_text(label + "\n", encoding="utf-8")
+    for other in (lrun.store / "exports").iterdir():
+        lab = other / "label.txt"
+        if other != cdir and lab.is_file() and lab.read_text(encoding="utf-8").strip() == label:
+            shutil.rmtree(other, ignore_errors=True)
+    rec: Table = {"schema": declledger.UNIT_SCHEMA, "unit": label, "key": ukey,
+                  "node_keys": sorted(cone.node_keys), "decls": cone.decls, "files": files}
+    raw = json.dumps(rec, sort_keys=True, separators=(",", ":")).encode()
+    p = lrun.store / "units" / f"{ukey}.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(f".tmp{os.getpid()}")
+    tmp.write_bytes(raw)
+    tmp.replace(p)
+    return {"op": "unit", "key": ukey, "file": f"units/{ukey}.json", "cert": hashlib.sha256(raw).hexdigest()}
+
+
+def rewrite_export(src: Path, dst: Path, names: set[Name]) -> int:
+    """Copy the export, turning the theorem declarations named in `names` into axioms with the same name,
+    universe parameters and type. Returns how many were turned."""
+    tbl: dict[int, Name] = {0: ()}
+    n = 0
+    with open(src, encoding="utf-8") as fi, open(dst, "w", encoding="utf-8") as fo:
+        fo.write(next(fi))
+        for line in fi:
+            if line.startswith('{"in"'):
+                o: Table = json.loads(line)
+                s = o["str"] if "str" in o else o["num"]
+                tbl[o["in"]] = tbl[s["pre"]] + ((s["str"],) if "str" in o else (s["i"],))
+            elif line.startswith('{"thm"'):
+                b: Table = json.loads(line)["thm"]
+                if tbl[b["name"]] in names:
+                    fo.write(json.dumps({"axiom": {"name": b["name"], "levelParams": b["levelParams"],
+                                                   "type": b["type"], "isUnsafe": False}},
+                                        separators=(",", ":")) + "\n")
+                    n += 1
+                    continue
+            fo.write(line)
+    return n
+
+
+def temp_axioms(original: Path, rewritten: Path, facts: dict[Name, declcert.Facts], keys: dict[Name, str],
+                hits: set[str]) -> tuple[set[Name], list[str]]:
+    """The theorems the rewritten export turned into axioms, checked against the original export line by line,
+    independently of rewrite_export: every other line must be identical; a differing line must be a theorem of
+    the original turned into an axiom with the same name, universe parameters and type (the same indices into the
+    same tables, so an exact type match), and that theorem's key must be reusable in the ledger. Returns (the
+    names that may be excluded from step 1's axiom check, findings)."""
+    tbl: dict[int, Name] = {0: ()}
+    ok: set[Name] = set()
+    out: list[str] = []
+    with open(original, encoding="utf-8") as fa, open(rewritten, encoding="utf-8") as fb:
+        n = 0
+        while True:
+            a, b = fa.readline(), fb.readline()
+            n += 1
+            if not a and not b:
+                break
+            if a.startswith('{"in"'):
+                o: Table = json.loads(a)
+                s = o["str"] if "str" in o else o["num"]
+                tbl[o["in"]] = tbl[s["pre"]] + ((s["str"],) if "str" in o else (s["i"],))
+            if a == b:
+                continue
+            try:
+                (ka, va), = cast(Table, json.loads(a)).items()
+                (kb, vb), = cast(Table, json.loads(b)).items()
+            except (ValueError, AttributeError):
+                out.append(f"export rewrite changed line {n}, which is not a declaration")
+                continue
+            if kb != "axiom" or ka not in DECL_KINDS or ka == "inductive" or "name" not in va:
+                out.append(f"export rewrite changed line {n} into something other than an axiom")
+                continue
+            name = tbl.get(int(va["name"]), ("?",))
+            if (vb.get("name"), vb.get("levelParams"), vb.get("type")) != (va["name"], va.get("levelParams"),
+                                                                           va.get("type")):
+                out.append(f"export rewrite changed the name, universe parameters or type of {dotted(name)}")
+            elif ka != "thm" or facts.get(name, declcert.Facts("?", "", "", frozenset(), frozenset())).kind != "thm":
+                out.append(f"definition turned into an axiom: {dotted(name)} (a {ka}; only certified theorems may be)")
+            elif keys.get(name) not in hits:
+                out.append(f"uncertified theorem turned into an axiom: {dotted(name)} (key "
+                           f"{str(keys.get(name, '?'))[:12]} is not reusable in the ledger)")
+            else:
+                ok.add(name)
+    return ok, out
+
+
+def node_deps_of(facts: dict[Name, declcert.Facts], keys: dict[Name, str]) -> dict[str, set[str]]:
+    """Node key -> keys of its direct dependencies, in compute_keys's order (dependencies first)."""
+    out: dict[str, set[str]] = {}
+    for n, k in keys.items():
+        out.setdefault(k, set()).update(keys[d] for d in facts[n].deps if keys[d] != k)
+    return out
+
+
 def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdir: Path,
                  tamper: Table | None, host: Path, prep_s: float = 0.0, digests: Path | None = None,
                  mode: str = "default", run_id: str = "",
-                 known: Digests | None = None) -> UnitCone:
+                 known: Digests | None = None, lrun: LedgerRun | None = None) -> UnitCone:
     t_unit = time.monotonic()
     if tamper:
         apply_tamper(label, export, tamper)
     export, export_sha = kernel_copy(export, workdir)    # everything below reads the private copy (A26)
+    original_sha = export_sha
 
     roots = [tuple(json.loads(l)) for l in roots_file.read_text().splitlines() if l.strip()]
     skipped_file = Path(str(roots_file) + ".skipped")
@@ -923,9 +1258,6 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     missing = [r for r in roots if r not in present]
     if missing:
         rep.fail(f"{label}: {len(missing)} roots missing from export, e.g. {dotted(missing[0])}")
-    bad_ax = sorted({dotted(a) for a in info["axioms"]} - ALLOWED_AXIOMS)
-    if bad_ax:
-        rep.fail(f"{label}: non-standard axioms in the closure: {', '.join(bad_ax)}")
     if digests is None:
         raise GateError(f"{label}: no .olean digest list for the export cross-check")
     if known is None:
@@ -933,24 +1265,72 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     else:
         cross_check(label, export, digests, roots, rep, known)
 
+    # The ledger (item 8): key every node, reuse what is alive, turn reusable theorems into axioms.
+    facts: dict[Name, declcert.Facts] | BaseException = GateError("declaration facts were not read")
+    lkeys: dict[Name, str] | None = None
+    policy: str | None = None
+    hits: set[str] = set()
+    temp_ok: set[Name] = set()
+    if lrun is not None:
+        t_l = time.monotonic()
+        try:
+            lfacts = declcert_facts(export)
+            tc = (host / "lean-toolchain").read_text(encoding="utf-8").strip()
+            policy = policy_of(host)
+            keys_now = declcert.compute_keys(lfacts, tc, _pins(tc), policy)
+        except (GateError, declcert.DeclCertError, KeyError) as e:
+            raise GateError(f"{label}: declaration keys for the ledger: {e}") from e
+        facts, lkeys = lfacts, keys_now
+        pl = declledger.plan(lrun.lg, node_deps_of(lfacts, keys_now))
+        for f in pl.findings:
+            rep.fail(f"{label}: ledger: {f}")
+        hits = pl.hits
+        axioms_to = {n for n, fc in lfacts.items() if fc.kind == "thm" and keys_now[n] in hits}
+        if axioms_to:
+            rw = workdir / "kernel-export-ledger.ndjson"
+            rewrite_export(export, rw, axioms_to)
+            os.chmod(rw, 0o444)
+            temp_ok, found = temp_axioms(export, rw, lfacts, keys_now, hits)
+            for f in found:
+                rep.fail(f"{label}: {f}")
+            export, export_sha = rw, _sha256_file(rw)
+        reused = sum(1 for n in lfacts if keys_now[n] in hits)
+        orders = sorted({w for w in pl.misses.values() if w.startswith(declledger.R_ORDER)})
+        revoked = sum(1 for w in pl.misses.values() if w.startswith("revoked"))
+        with lrun.lock:
+            lrun.reused += reused
+            lrun.full += len(lfacts) - reused
+            lrun.axiomatized += len(temp_ok)
+        rep.note(f"{label}: ledger: {len(lfacts)} declarations, {reused} reused by key ({len(temp_ok)} theorems "
+                 f"checked as axioms), {len(lfacts) - reused} checked in full; {len(pl.misses)} node keys missed"
+                 + (f", {revoked} revoked" if revoked else "")
+                 + (f"; {orders[0]}" if orders else "") + f"; {time.monotonic() - t_l:.1f} s")
+        if orders:
+            rep.note(f"{label}: ledger: {len(orders)} node(s) refused for reuse: {declledger.R_ORDER}")
+        info = scan_export(export)
+    bad_ax = sorted({dotted(a) for a in info["axioms"]} - ALLOWED_AXIOMS - {dotted(n) for n in temp_ok})
+    if bad_ax:
+        rep.fail(f"{label}: non-standard axioms in the closure: {', '.join(bad_ax)}")
+
     # Lean's kernel in a fresh environment, and the independent kernel, at the same time: two separate
     # processes reading the same finished export, so neither can see or affect the other.
     nanoda_doc: Table = {
         "export_file_path": str(export), "use_stdin": False,
-        "permitted_axioms": sorted(ALLOWED_AXIOMS), "unpermitted_axiom_hard_error": False,
-        "nat_extension": True, "string_extension": True, "print_success_message": True}
+        "permitted_axioms": sorted(ALLOWED_AXIOMS | {dotted(n) for n in temp_ok}),
+        **NANODA_POLICY, "print_success_message": True}
     if _NANODA_THREADS[0] is not None:
         nanoda_doc["num_threads"] = _NANODA_THREADS[0]      # step 18: from the budget reservation, at most 12
     cfg = workdir / "nanoda.json"
     cfg.write_text(json.dumps(nanoda_doc))
     # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (release, G0).
+    # The ledger replaces it when it is on.
     key = unit_reuse_key(export, roots_file, host, nanoda_doc, mode)
-    lk = reuse.lookup(CUSTODES, "g3unit", key)
+    lk = reuse.Lookup("refused", "the declaration ledger keys this unit", None) if lrun is not None else \
+        reuse.lookup(CUSTODES, "g3unit", key)
     if lk.status == "invalid":
         rep.fail(f"{label}: {lk.reason}")                 # A22, A25: an error, never a silent miss
-    elif lk.status == "refused":
+    elif lk.status == "refused" and lrun is None:
         rep.note(f"{label}: {lk.reason}")
-    facts: dict[Name, declcert.Facts] | BaseException
     if lk.status == "hit":
         try:
             facts = declcert_facts(export)
@@ -970,10 +1350,11 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
     # the declaration facts (step 5) are read from the same file meanwhile; used only if both kernels accept
     with ThreadPoolExecutor(max_workers=3) as pool:
         lc_job, nd_job = pool.submit(_timed, lc_cmd, workdir), pool.submit(_timed, nd_cmd, workdir)
-        fx_job = pool.submit(declcert_facts, export)
+        fx_job = pool.submit(declcert_facts, export) if lrun is None else None
         (r, lc_s), (rn, nd_s) = lc_job.result(), nd_job.result()
-        fx_err = fx_job.exception()
-        facts = fx_err if fx_err is not None else fx_job.result()
+        if fx_job is not None:
+            fx_err = fx_job.exception()
+            facts = fx_err if fx_err is not None else fx_job.result()
     rep.note(f"{label}: time {prep_s:.1f} s build and export, leanchecker {lc_s:.1f} s, nanoda {nd_s:.1f} s "
              f"(kernels together), unit {prep_s + time.monotonic() - t_unit:.1f} s")
     out = r.stdout + r.stderr
@@ -1013,10 +1394,30 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         if skipped:
             rep.note(f"{label}: {len(skipped)} unsafe/partial constants not replayed (no safe constant can "
                      f"use them): {', '.join(skipped[:6])}{' …' if len(skipped) > 6 else ''}")
+        shown = sorted(dotted(a) for a in info['axioms'] if a not in temp_ok)
         rep.note(f"{label}: {len(roots)} roots, closure {len(info['decls'])} declarations, axioms "
-                 f"{sorted(dotted(a) for a in info['axioms'])}; leanchecker and nanoda accept")
-    return certify_unit(rep, label=label, export=export, host=host, roots=roots, facts=facts,
-                        leanchecker=lc_verdict, nanoda=nd_verdict, mode=mode, run_id=run_id)
+                 f"{shown}" + (f" (plus {len(temp_ok)} certified theorems as axioms)" if temp_ok else "")
+                 + "; leanchecker and nanoda accept")
+    cone = certify_unit(rep, label=label, export=export, host=host, roots=roots, facts=facts,
+                        leanchecker=lc_verdict, nanoda=nd_verdict, mode=mode, run_id=run_id, keys=lkeys,
+                        policy=policy, closure_sha=original_sha if lrun is not None else None)
+    if lrun is None or lkeys is None or isinstance(facts, BaseException):
+        return cone
+    nodes = frozenset(lkeys.values())
+    if cone.bundle is not None:
+        try:
+            rel = cone.bundle.relative_to(declledger.alexandria_dir()).as_posix()
+        except ValueError:
+            rel = ""
+        if rel:
+            # dependency order; a revoked key is never certified again (revocation dominates), so not appended
+            new = [k for k in dict.fromkeys(lkeys.values()) if k not in hits and lrun.lg.revoked_reason(k) is None]
+            # appended by the caller only if the unit also passes path B with no finding
+            return replace(cone, node_keys=nodes, ledger=True, decls=len(facts), entries=(
+                {"op": "batch", "file": rel, "cert": _sha256_file(cone.bundle)},
+                *({"op": "cert", "key": k, "b": "last"} for k in new)))
+        rep.note(f"{label}: ledger: bundle {cone.bundle} is outside the Alexandria store; nothing appended")
+    return replace(cone, node_keys=nodes, ledger=True, decls=len(facts))
 
 
 def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) -> list[list[tuple[str, Path]]]:
@@ -1072,6 +1473,53 @@ def release_cone(rep: Report, cones: list[UnitCone], run_id: str, signers_root: 
     for f in findings:
         rep.fail(f)
     rep.note(f"release: {summary} (run {run_id})")
+
+
+def finish_ledger(rep: Report, lrun: LedgerRun, release: bool, cones: list[UnitCone]) -> None:
+    """After all units: append this run's entries as one signed head (with its checkpoint), report the counts,
+    and in a release run require every node key of every unit alive in the ledger as it now stands (re-opened
+    and verified again after the append)."""
+    t0 = time.monotonic()
+    appended = ""
+    lrun.fresh_keys.update(str(e["key"]) for e in lrun.pending if e.get("op") == "cert")
+    if lrun.pending:
+        try:
+            head = declledger.append(lrun.store, CUSTODES, lrun.keys_root, lrun.pending, sign.signing_key(CUSTODES))
+            appended = (f"appended {len(lrun.pending)} entries as head counter {head.counter} "
+                        f"({head.count} lines), signed, checkpoint written" if head is not None
+                        else "nothing new to append")
+        except (sign.SignError, declledger.LedgerError, OSError) as e:
+            appended = f"NOT appended ({type(e).__name__}: {e})"
+            if release:
+                rep.fail(f"release: ledger: this run's certificates were not appended: {e}")
+    else:
+        appended = "nothing to append"
+    rep.note(f"ledger: certified fresh {len(lrun.fresh_keys)} node keys; reused by key {lrun.reused} declarations "
+             f"({lrun.axiomatized} theorems checked as axioms, {lrun.units_reused} unit(s) reused whole); checked in "
+             f"full {lrun.full} declarations; path B {lrun.pathb_run} module(s) replayed, {lrun.pathb_reused} reused "
+             f"by key; {appended}; {time.monotonic() - t0:.1f} s")
+    if not release:
+        return
+    try:
+        lg = declledger.open_ledger(lrun.store, lrun.keys_root, declledger.checkpoints(lrun.store, CUSTODES))
+    except declledger.LedgerError as e:
+        rep.fail(f"release: ledger: {e}")
+        return
+    total = dead = 0
+    example = ""
+    for c in cones:
+        if not c.node_keys:
+            rep.fail(f"release: imported declarations not certified: {c.label}: no ledger keys ({c.why or 'the unit did not pass'})")
+            continue
+        for k in c.node_keys:
+            total += 1
+            if not lg.alive(k):
+                dead += 1
+                example = example or f"{k[:16]} ({c.label})"
+    if dead:
+        rep.fail(f"release: imported declarations not certified: {dead} of {total} node keys not alive in the "
+                 f"ledger, e.g. {example}")
+    rep.note(f"release: {total - dead} of {total} node keys alive in the ledger (head counter {lg.head.counter})")
 
 
 def run_preflight(target: Path, argv: list[str], release: bool, fresh: bool, rep: Report) -> None:
@@ -1311,29 +1759,94 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
     # in unit order afterwards, so the output does not depend on the schedule.
     jobs: list[Callable[[Report], None]] = []
     cones: dict[int, UnitCone] = {}
+    lrun: LedgerRun | None = None
+    why_no_ledger = ledger_applies_to(Path(a.target), cfg, fresh, tamper)
+    if why_no_ledger:
+        rep.note(f"ledger: not used ({why_no_ledger}); every declaration is checked in full")
+    else:
+        lrun = open_ledger_run(rep, signers_root)
+        if lrun is None:
+            return rep.finish()
 
     def unit(label: str, uhost: Path, mods: list[str], extra: Path | None, ud: Path, prep_s: float,
-             prepare: Callable[[], None] | None = None) -> Callable[[Report], None]:
+             prepare: Callable[[], None] | None = None,
+             sources: dict[str, str] | None = None) -> Callable[[Report], None]:
         slot = len(jobs)
+        srcs = sources or {}
 
         def go(urep: Report) -> None:
             t0 = time.monotonic()
-            if prepare is not None:
-                prepare()
             exp, roots, dg = ud / "x.ndjson", ud / "x.roots", ud / "x.digest"
-            export_modules(uhost, mods, extra, exp, roots)
-            olean_digests(uhost, mods, extra, dg, td)
+            ukey = ""
+            rec: Table | None = None
+            prepared = False
+            if lrun is not None:
+                ukey = unit_key(label, uhost, mods, srcs)
+                rec, files_ok = cached_unit(lrun, ukey, label, urep)
+                if rec is not None:
+                    nodes = frozenset(str(k) for k in cast(list[object], rec["node_keys"]))
+                    dead = [k for k in nodes if not lrun.lg.alive(k)]
+                    if not dead:
+                        n = int(cast(int, rec["decls"]))
+                        with lrun.lock:
+                            lrun.reused += n
+                            lrun.units_reused += 1
+                            lrun.pathb_reused += len(mods)
+                        cones[slot] = UnitCone(label, {}, None, "", nodes, True)
+                        urep.note(f"{label}: REUSED BY KEY (ledger unit {ukey[:16]}): {n} declarations, every node "
+                                  f"key alive; not compiled, exported, digested or checked; "
+                                  f"{time.monotonic() - t0:.1f} s")
+                        return
+                    urep.note(f"{label}: ledger unit {ukey[:16]} holds, but {len(dead)} node key(s) are no longer "
+                              "alive (revoked): the unit is checked again"
+                              + ("; its cached export is reused" if files_ok else ""))
+                    if files_ok:
+                        cdir = lrun.store / "exports" / ukey
+                        for nm in ("x.ndjson", "x.roots", "x.roots.skipped", "x.digest"):
+                            shutil.copyfile(cdir / nm, ud / nm)
+                    else:
+                        rec = None
+            if not exp.exists():
+                if prepare is not None:
+                    prepare()
+                    prepared = True
+                export_modules(uhost, mods, extra, exp, roots)
+                olean_digests(uhost, mods, extra, dg, td)
             cones[slot] = check_export(label, exp, roots, urep, ud, tamper, uhost, prep_s + time.monotonic() - t0,
                                        dg, "fresh-closure" if fresh else ("release" if release else "default"),
-                                       run_id)
-            exp.unlink()
-            check_olean(label, uhost, mods, extra, fresh, urep, ud)
+                                       run_id, lrun=lrun)
+            todo = mods
+            bkeys: dict[str, str] = {}
+            if lrun is not None:
+                bkeys = pathb_keys(uhost, mods, srcs)
+                todo = [m for m in mods if not lrun.lg.pathb_alive(bkeys[m])]
+                with lrun.lock:
+                    lrun.pathb_reused += len(mods) - len(todo)
+                    lrun.pathb_run += len(todo)
+            if todo:
+                if prepare is not None and not prepared:
+                    prepare()
+                check_olean(label, uhost, todo, extra, fresh, urep, ud)
+            else:
+                urep.note(f"{label}: path B: all {len(mods)} module(s) reused by key (ledger)")
+            c = cones[slot]
+            if lrun is not None and not urep.findings and c.node_keys and (c.entries or rec is None):
+                entries: list[Table] = list(c.entries)
+                entries += [{"op": "pathb", "key": bkeys[m], "module": m} for m in todo]
+                if rec is None:
+                    try:
+                        entries.append(store_unit(lrun, ukey, label, c, ud))
+                    except OSError as e:
+                        urep.note(f"{label}: ledger: unit record not stored ({e})")
+                lrun.add(entries)
+            exp.unlink(missing_ok=True)
         return go
 
     with tempfile.TemporaryDirectory(prefix="g3-") as tds:
         td = Path(tds)
         for h in sorted(hosts):
-            digest_binary(h, td)   # compiled once, before any unit starts
+            # compiled once, before any unit starts; with the ledger, once per toolchain and driver source
+            digest_binary(h, td, lrun.store / "bin" if lrun is not None else None)
 
         if cfg.get("library"):
             if lean.get("mode", "project") != "project":
@@ -1343,6 +1856,9 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             b = run(["lake", "build", *libs], host, 7200)
             if b.returncode != 0:
                 raise GateError("lake build failed:\n" + (b.stdout + b.stderr)[-2000:])
+            built = len(re.findall(r"^\S*\s*\[\d+/\d+\] Built ", b.stdout, re.M))
+            rep.note(f"lake build {' '.join(libs)}: {time.monotonic() - t0:.1f} s, {built} module(s) built "
+                     "(Lake's trace skips unchanged modules)")
             mods = sorted(lib_modules(t))
             ld = td / "library"
             ld.mkdir()
@@ -1369,7 +1885,8 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                 bd.mkdir()
                 rels = [str(p.relative_to(t.root)) for _, p in batch]
                 label = rels[0] if len(rels) == 1 else f"{len(rels)} standalone files ({rels[0]} …)"
-                jobs.append(unit(label, host, [m for m, _ in batch], fd, bd, compile_s))
+                jobs.append(unit(label, host, [m for m, _ in batch], fd, bd, compile_s, None,
+                                 {m: p.read_text(encoding="utf-8") for m, p in batch}))
                 compile_s = 0.0   # the shared compile is charged to the first batch
 
         if cfg.get("certs"):
@@ -1401,7 +1918,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                             raise GateError(f"{heartbeats.R_EXCEEDED}: cert {name}: the check used more than "
                                             f"{limit} heartbeats: {e}") from e
                         raise
-                jobs.append(unit(f"cert {p.name}", CUSTODES / "lean", [mod], ud, ud, 0.0, prep))
+                jobs.append(unit(f"cert {p.name}", CUSTODES / "lean", [mod], ud, ud, 0.0, prep, {mod: src}))
 
         reps = [Report("G3") for _ in jobs]
         _NANODA_THREADS[0], threads_why = nanoda_threads(cfg, len(jobs))
@@ -1410,13 +1927,16 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             futures = [pool.submit(job, r) for job, r in zip(jobs, reps)]
             errors = [f.exception() for f in futures]
         merge_reports(rep, reps)
+        if lrun is not None:
+            # units are independent: what passed in full is appended even if another unit errored
+            finish_ledger(rep, lrun, release and not any(errors), [cones[i] for i in sorted(cones)])
         for e in errors:
             if e is not None:
                 raise e
         units = len(jobs)
         if len(jobs) > 1:
             rep.note(f"{len(jobs)} units, up to {UNIT_JOBS} at once")
-        if release and jobs:
+        if release and jobs and lrun is None:
             release_cone(rep, [cones[i] for i in sorted(cones)], run_id, signers_root)
 
     if units == 0:

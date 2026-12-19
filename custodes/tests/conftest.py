@@ -119,6 +119,16 @@ def _private_pass_ledger(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
 
 
 @pytest.fixture(autouse=True)
+def _private_declaration_ledger(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test reads or writes the real declaration ledger's checkpoint (~/.config/custodes/declledger), and G3 runs
+    without the ledger (CUSTODES_DECLLEDGER=off), so tests written before the ledger keep testing the path they
+    were written for. tests/test_declledger.py turns it on per test, with its own Alexandria store."""
+    base = tmp_path_factory.mktemp("declledger")
+    monkeypatch.setenv("CUSTODES_DECLLEDGER", "off")
+    monkeypatch.setenv("CUSTODES_DECLLEDGER_PIN", str(base / "pin" / "declledger.pin"))
+
+
+@pytest.fixture(autouse=True)
 def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     """No test ever signs with this machine's battery key (~/.config/custodes/keys/battery): every test points
     CUSTODES_SIGNING_KEY at a path that does not exist, so a signed run on a checkout without a throwaway key is

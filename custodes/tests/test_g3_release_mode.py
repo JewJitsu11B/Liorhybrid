@@ -48,14 +48,16 @@ def test_release_refuses_keys_without_a_bundle(tmp_path: Path) -> None:
 
 def test_gate_wires_release_to_the_cone_not_to_fresh() -> None:
     """The gate's own source: fresh comes only from olean_fresh(a.fresh_closure, ...), and a release run calls
-    release_cone after the units. Sabotage (fresh = a.release or ...) fails this test."""
+    release_cone after the units, or, with the declaration ledger on, finish_ledger with the release flag (every
+    node key must then be alive in the ledger). Sabotage (fresh = a.release or ...) fails this test."""
     src = (REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8")
     body = src[src.index("def gate() -> int:"):]
     assert "fresh = olean_fresh(a.fresh_closure, cfg)" in body
     fresh_lines = [ln for ln in body.splitlines() if ln.strip().startswith("fresh =")]
     assert fresh_lines == ["    fresh = olean_fresh(a.fresh_closure, cfg)"]
     assert "release = a.release or" in body
-    assert "if release and jobs:\n            release_cone(rep, " in body
+    assert "if release and jobs and lrun is None:\n            release_cone(rep, " in body
+    assert "finish_ledger(rep, lrun, release and not any(errors), " in body
 
 
 def test_runner_battery_and_selftest_never_pass_fresh_closure() -> None:

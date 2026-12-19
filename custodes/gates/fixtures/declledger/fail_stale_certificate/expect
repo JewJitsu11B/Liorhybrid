@@ -1,0 +1,2 @@
+fail
+incremental differs from cold: g: incremental PASS, cold FAIL

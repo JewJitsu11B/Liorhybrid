@@ -1,0 +1,4 @@
+fail
+f is not reusable: revoked (planted: kernel bug found later)
+g is not reusable: dependency
+k is not reusable: dependency
