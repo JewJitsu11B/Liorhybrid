@@ -10,16 +10,16 @@ Features: sections 1 to 7. Fixtures: sections 8 to 13. Adequacy: sections 14 and
 - 4. Runner: 28 steps, 16 exit code rows, 7 signing namespaces, 15 preflight checks.
 - 5. CLI and API: 14 subcommands, 7 api verbs, 3 GUI tabs.
 - 6. Independent re-checks: 28 python/check_*.py scripts with 466325 baseline PASS checks in all; 8 files under tools/independent.
-- 7. Tools: 67 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+- 7. Tools: 70 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 - 8. G0 planted cases per gate: 401 cases.
-- 9. Planted faults per family: 295 planted faults.
+- 9. Planted faults per family: 395 planted faults.
 - 10. Corpora: 90 corpus certificates in 8 corpus folders.
 - 11. Attack catalogue: 31 entries in `gates/fixtures/attacks/`.
-- 12. Test suite: 1817 tests in 79 files.
+- 12. Test suite: 1826 tests in 80 files.
 - 13. Self-test pool and claim map: 14 count claims, 9 total claims, 35 mutants, 12 scripts not in any total.
 - 14. Mutation score per spec checker: 7 measured modules, 17 of 46 specs with every checker module measured.
-- 15. Conditions and fault tags: 0 conditions declared for 0 specs (0 implied by others), 0 tags (0 out of scope) on 194 taggable faults.
-- 16. Gaps found while auditing: 324 gaps of 5 kinds.
+- 15. Conditions and fault tags: 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 294 taggable faults.
+- 16. Gaps found while auditing: 99 gaps of 4 kinds.
 
 ## 1. Families and specs
 
@@ -41,51 +41,51 @@ Family is `custodes_cert.api.family` of the spec id; the re-check is `api.PY_REC
 | spec | family | field | Python module | Lean module(s) | soundness theorem | re-check | Z3 | Rust form | Rust re-check | corpus | planted faults |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Q.unique_solve` | F0 | Q | specs | Custodes.Matrix.Basic | checkUniqueSol_sound | check_certs.py, check_generated.py | yes | yes | no | 0 | 10 |
-| `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 2 |
-| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 8 |
-| `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | no | 0 | 7 |
-| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | no | yes | no | 0 | 3 |
-| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | no | yes | no | 0 | 1 |
-| `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | no | 0 | 5 |
-| `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | no | yes | no | 0 | 2 |
-| `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | no | yes | no | 0 | 1 |
-| `Q.singular` | F0 | Q | specs | Custodes.Matrix.Basic | checkKernel_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 3 |
-| `Q.lp_optimal` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.optimal_sound | check_lp.py | yes | yes | no | 5 | 2 |
-| `Q.lp_infeasible` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.infeasible_sound | check_lp.py | yes | yes | no | 1 | 1 |
-| `Q.lp_unbounded` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.unbounded_sound | check_lp.py | yes | yes | no | 1 | 2 |
+| `Q.inverse` | F0 | Q | specs | Custodes.Matrix.Basic | checkInv_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 7 |
+| `Q.det` | F0 | Q | specs | Custodes.Matrix.Basic | checkLU_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 17 |
+| `Q.posdef` | F0 | Q | specs | Custodes.Matrix.Transport | posDef_R | check_certs.py | yes | yes | no | 0 | 9 |
+| `Q.nullity` | F0 | Q | specs | Custodes.Matrix.Rank | checkNullity_sound | check_certs.py | no | yes | no | 0 | 8 |
+| `QI.unitary` | F0 | QI | specs | Custodes.Matrix.Basic, Custodes.Matrix.Transport | unitary_C | check_certs.py | no | yes | no | 0 | 5 |
+| `QI.posdef` | F0 | QI | specs | Custodes.Matrix.Transport | posDef_C | check_certs.py | yes | yes | no | 0 | 7 |
+| `QI.spin` | F0 | QI | specs | Custodes.Algebra.Lorentz | Custodes.Lorentz.checkSpin_sound | check_certs.py | no | yes | no | 0 | 9 |
+| `Fin.monoid` | F0 | Fin | specs | Custodes.Finite.Monoid | Custodes.Finite.checkMonoid_sound | check_certs.py | no | yes | no | 0 | 7 |
+| `Q.singular` | F0 | Q | specs | Custodes.Matrix.Basic | checkKernel_sound | check_certs.py, check_generated.py | no | yes | no | 0 | 6 |
+| `Q.lp_optimal` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.optimal_sound | check_lp.py | yes | yes | no | 5 | 6 |
+| `Q.lp_infeasible` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.infeasible_sound | check_lp.py | yes | yes | no | 1 | 3 |
+| `Q.lp_unbounded` | F1 | Q | specs | Custodes.Optimization.LP | Custodes.LP.unbounded_sound | check_lp.py | yes | yes | no | 1 | 4 |
 | `Q.game_pure_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.pureNash_sound | check_games.py | yes | yes | no | 4 | 1 |
 | `Q.game_no_pure_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.noPureNash_sound | check_games.py | yes | yes | no | 3 | 1 |
-| `Q.game_mixed_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.mixedNash_sound | check_games.py | yes | yes | no | 5 | 1 |
-| `Q.game_eps_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.epsNash_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.dominated_sound | check_games.py | yes | yes | no | 2 | 1 |
-| `Q.game_undominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.undominated_sound | check_games.py | yes | yes | no | 2 | 1 |
+| `Q.game_mixed_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.mixedNash_sound | check_games.py | yes | yes | no | 5 | 2 |
+| `Q.game_eps_nash` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.epsNash_sound | check_games.py | yes | yes | no | 1 | 2 |
+| `Q.game_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.dominated_sound | check_games.py | yes | yes | no | 2 | 2 |
+| `Q.game_undominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.undominated_sound | check_games.py | yes | yes | no | 2 | 2 |
 | `Q.game_pareto_efficient` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoEfficient_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_pareto_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoDominated_sound | check_games.py | yes | yes | no | 2 | 1 |
-| `Q.game_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.correlated_sound | check_games.py | yes | yes | no | 2 | 1 |
+| `Q.game_pareto_dominated` | F2 | Q | specs | Custodes.Games.Normal | Custodes.Games.paretoDominated_sound | check_games.py | yes | yes | no | 2 | 3 |
+| `Q.game_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.correlated_sound | check_games.py | yes | yes | no | 2 | 2 |
 | `Q.game_not_correlated` | F2 | Q | specs | Custodes.Games.Correlated | Custodes.Games.notCorrelated_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_zero_sum_value` | F2 | Q | specs | Custodes.Games.ZeroSum | Custodes.Games.zeroSumValue_sound | check_games.py | yes | yes | no | 3 | 1 |
-| `Q.game_interval_accept` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAccept_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_interval_reject` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalReject_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.game_interval_abstain` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAbstain_sound | check_games.py | yes | yes | no | 1 | 1 |
-| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | no | yes | no | 5 | 5 |
+| `Q.game_zero_sum_value` | F2 | Q | specs | Custodes.Games.ZeroSum | Custodes.Games.zeroSumValue_sound | check_games.py | yes | yes | no | 3 | 5 |
+| `Q.game_interval_accept` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAccept_sound | check_games.py | yes | yes | no | 1 | 2 |
+| `Q.game_interval_reject` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalReject_sound | check_games.py | yes | yes | no | 1 | 2 |
+| `Q.game_interval_abstain` | F2 | Q | specs | Custodes.Games.Interval | Custodes.Games.intervalAbstain_sound | check_games.py | yes | yes | no | 1 | 5 |
+| `Q.coop_core_member` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreMember_sound | check_core.py | no | yes | no | 5 | 6 |
 | `Q.coop_core_empty` | F1-coop | Q | coop_specs | Custodes.Games.Core | Custodes.Games.coreEmpty_sound | check_core.py | no | yes | no | 2 | 8 |
-| `Q.mod_conditional` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_moderation.py | yes | yes | no | 4 | 5 |
-| `Q.mod_contrast` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_moderation.py | yes | yes | no | 5 | 7 |
+| `Q.mod_conditional` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkCond_sound | check_moderation.py | yes | yes | no | 4 | 8 |
+| `Q.mod_contrast` | F4 | Q | specs_moderation | Custodes.Inference.Moderation | Custodes.Moderation.checkContrast_sound | check_moderation.py | yes | yes | no | 5 | 9 |
 | `Q.vote_condorcet_winner` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkCondorcetWinner_sound | check_voting.py | yes | yes | no | 3 | 11 |
-| `Q.vote_no_condorcet` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkNoCondorcet_sound | check_voting.py | yes | yes | no | 2 | 6 |
+| `Q.vote_no_condorcet` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.checkNoCondorcet_sound | check_voting.py | yes | yes | no | 2 | 7 |
 | `Q.vote_plurality` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.plurality_sound | check_voting.py | yes | yes | no | 1 | 4 |
-| `Q.vote_borda` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.borda_sound | check_voting.py | yes | yes | no | 1 | 3 |
-| `Q.vote_copeland` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.copeland_sound | check_voting.py | yes | yes | no | 1 | 2 |
-| `Q.vote_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.manipulation_sound | check_voting.py | yes | yes | no | 1 | 8 |
-| `Q.vote_not_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.noManipulation_sound | check_voting.py | yes | yes | no | 3 | 3 |
+| `Q.vote_borda` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.borda_sound | check_voting.py | yes | yes | no | 1 | 4 |
+| `Q.vote_copeland` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.copeland_sound | check_voting.py | yes | yes | no | 1 | 3 |
+| `Q.vote_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.manipulation_sound | check_voting.py | yes | yes | no | 1 | 9 |
+| `Q.vote_not_manipulable` | F3 | Q | specs_voting | Custodes.Social.Voting | Custodes.Social.Voting.noManipulation_sound | check_voting.py | yes | yes | no | 3 | 6 |
 | `Q.lp_iis` | F1 | Q | iis_specs | Custodes.Optimization.IIS | Custodes.IIS.iis_sound | check_lp.py | yes | yes | no | 8 | 16 |
-| `Q.marg_upper` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | no | 3 | 6 |
-| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | no | 3 | 1 |
-| `Q.marg_verdict` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | no | 5 | 3 |
-| `Q.marg_nonidentified` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | no | 1 | 2 |
+| `Q.marg_upper` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margUpper_sound | check_marginal.py | yes | yes | no | 3 | 11 |
+| `Q.marg_lower` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margLower_sound | check_marginal.py | yes | yes | no | 3 | 8 |
+| `Q.marg_verdict` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margVerdict_sound | check_marginal.py | yes | yes | no | 5 | 5 |
+| `Q.marg_nonidentified` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margTwo_sound | check_marginal.py | yes | yes | no | 1 | 6 |
 | `Q.marg_no_joint` | F1-marg | Q | specs_marginal | Custodes.Inference.MarginalBounds | Custodes.MarginalBounds.margNoJoint_sound | check_marginal.py | yes | yes | no | 2 | 3 |
 | `B.sat_unsat` | F3b | B | specs_sat | Custodes.Social.Rup | Custodes.Social.Rup.unsatZ_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | no | 2 | 15 |
-| `B.arrow_base` | F3b | B | specs_sat | Custodes.Social.Arrow, Custodes.Social.Rup | Custodes.Social.Arrow.arrow_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | no | 2 | 5 |
+| `B.arrow_base` | F3b | B | specs_sat | Custodes.Social.Arrow, Custodes.Social.Rup | Custodes.Social.Arrow.arrow_of_unsat, Custodes.Social.Rup.check_sound | check_sat.py | yes | yes | no | 2 | 6 |
 
 ## 2. Lean library
 
@@ -388,7 +388,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 7. Tools
 
-**Total:** 67 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
+**Total:** 70 files under tools/ (independent checkers in section 6), 50 modules in the custodes_cert package.
 
 | file | purpose (read from the file) |
 | --- | --- |
@@ -400,6 +400,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/beartype_step.py` | Beartype tool step (steps.toml id `beartype`), and the claw activation the test suite uses. |
 | `tools/cgpeak.sh` | tools/cgpeak.sh PEAKFILE COMMAND [ARGS...] (called by tools/timed.sh) |
 | `tools/challenge_bootstrap.py` | Bootstrap the challenge files of a target from its current library (v0.1.8 step 6.5). One-time tool. |
+| `tools/condition_eval.py` | Evaluate, per declared condition, which conditions a certificate breaks (v0.1.9 step 0c). |
 | `tools/coop_faults.py` | Run the coalition corpus and its planted faults through every layer, and the sabotage checks. |
 | `tools/crosshair.toml` | CrossHair configuration (unit U12), read by tools/crosshair_step.py. |
 | `tools/crosshair_step.py` | CrossHair tool step (steps.toml id `crosshair`): symbolic search for counterexamples to the contracts on the pure helpers of python/check_kan_bounds.py and python/check_verdicts.py. |
@@ -411,6 +412,8 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `tools/docs_status.py` | Document status registry (schema custodes.docstatus/1): the single source of truth for every status a document prints, so that no status is ever typed by hand. |
 | `tools/drafts.py` | Draft documents: file every DRAFT-stamped PDF under docs/drafts/<group>/ and keep the record honest. |
 | `tools/errata.py` | Errata SOP for released editions of the field manual and the novelty review (docs/ERRATA_SOP.md). |
+| `tools/f0_faults.py` | Run the F0 and Q.marg_lower planted faults through every layer, check their condition tags, and the sabotage. |
+| `tools/fault_conditions.py` | Reader for python/faults/conditions.toml: the conditions each spec checks, declared by name, and the tag of every planted fault naming the conditions it breaks (format: v0.1.9 step 0, s0_conditions... |
 | `tools/generated.toml` | Generated files of this repository, for tools/git_maint.py (check, fix, rebase-main, publish) and its hooks. |
 | `tools/git_maint.py` | Basic git maintenance for this repository and its worktrees: find, and where safe fix, stale generated files, stranded branches and drifted copies (standard library only). |
 | `tools/hb_faults.py` | Heartbeat limits of emitted certificates (decision 4; v0.1.8.1 step hb): planted cases and sabotage checks. |
@@ -1037,21 +1040,76 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 
 ## 9. Planted faults per family
 
-**Total:** 295 planted faults.
+**Total:** 395 planted faults.
 
 Planted faults are the entries of every `faults.toml`, the files of the independent-checker fixture folders without one, the cases of `tools/rust_*sabotage*.py`, G5's value and structural corruptions of the example certificates, and the `PLANTED` faults built into `python/check_*.py`. The self-test's corrupted copies are not counted here (G0 cases are section 8).
 
 | family | faults naming a spec of it |
 | --- | --- |
 | (spec id not in the registry: an out-of-scope fault) | 1 |
-| F0 | 42 |
-| F1 | 21 |
-| F1-coop | 13 |
-| F1-marg | 15 |
-| F2 | 14 |
-| F3 | 37 |
-| F3b | 20 |
-| F4 | 12 |
+| F0 | 85 |
+| F1 | 29 |
+| F1-coop | 14 |
+| F1-marg | 33 |
+| F2 | 31 |
+| F3 | 44 |
+| F3b | 21 |
+| F4 | 17 |
+
+### `python/faults/alone/faults.toml` (50 faults)
+
+| fault | spec | refused by / expect | reason or why |
+| --- | --- | --- | --- |
+| `lp_opt_x_infeasible` | Q.lp_optimal | kernel, recheck | witness x feasible with c.x = v |
+| `lp_opt_y_infeasible` | Q.lp_optimal | kernel, recheck | y >= 0, y^T A >= c, b.y = v |
+| `lp_opt_x_suboptimal` | Q.lp_optimal | kernel, recheck | witness x feasible with c.x = v |
+| `lp_opt_y_suboptimal` | Q.lp_optimal | kernel, recheck | y >= 0, y^T A >= c, b.y = v |
+| `lp_inf_y_negative` | Q.lp_infeasible | kernel, recheck | Farkas: y >= 0, y^T A >= 0, b.y < 0 |
+| `lp_inf_ya_negative` | Q.lp_infeasible | kernel, recheck | Farkas: y >= 0, y^T A >= 0, b.y < 0 |
+| `lp_unb_ray_negative` | Q.lp_unbounded | kernel, recheck | ray: r >= 0, A r <= 0, c.r > 0 |
+| `lp_unb_ray_zero` | Q.lp_unbounded | kernel, recheck | ray: r >= 0, A r <= 0, c.r > 0 |
+| `coop_member_v_empty_negative` | Q.coop_core_member | kernel, recheck | v(empty coalition) = 0 |
+| `marg_upper_dual_infeasible` | Q.marg_upper | kernel, recheck | dual_infeasible |
+| `marg_upper_dual_suboptimal` | Q.marg_upper | kernel, recheck | dual_value |
+| `marg_upper_attain_not_optimal` | Q.marg_upper | kernel, recheck | attain_value |
+| `marg_upper_attain_negative` | Q.marg_upper | kernel, recheck | attain_invalid |
+| `marg_upper_table_not_distribution` | Q.marg_upper | schema, recheck | malformed |
+| `marg_verdict_lower_dual_off` | Q.marg_verdict | kernel, recheck | dual_value |
+| `marg_verdict_upper_dual_off` | Q.marg_verdict | kernel, recheck | dual_value |
+| `marg_nonid_p_negative` | Q.marg_nonidentified | kernel, recheck | attain_invalid |
+| `marg_nonid_p_off_tables` | Q.marg_nonidentified | kernel, recheck | attain_invalid |
+| `marg_nonid_p_prime_negative` | Q.marg_nonidentified | kernel, recheck | attain_invalid |
+| `marg_nonid_p_prime_off_tables` | Q.marg_nonidentified | kernel, recheck | attain_invalid |
+| `game_mixed_sigma_scaled` | Q.game_mixed_nash | kernel, recheck | mixture is a probability vector |
+| `game_eps_sigma_scaled` | Q.game_eps_nash | kernel, recheck | mixture is a probability vector |
+| `game_dominated_mu_scaled` | Q.game_dominated | kernel, recheck | the witness mixture is a distribution |
+| `game_undominated_beta_scaled` | Q.game_undominated | kernel, recheck | the witness belief is a distribution |
+| `game_correlated_pi_scaled` | Q.game_correlated | kernel, recheck | pi is a correlated equilibrium |
+| `game_zs_not_zero_sum` | Q.game_zero_sum_value | kernel, recheck | zero-sum |
+| `game_zs_sigma_scaled` | Q.game_zero_sum_value | kernel, recheck | the witness pair is mixed |
+| `game_zs_guarantee0` | Q.game_zero_sum_value | kernel, recheck | player 0's mixture guarantees at least v |
+| `game_zs_guarantee1` | Q.game_zero_sum_value | kernel, recheck | player 1's mixture holds player 0 to at most v |
+| `game_accept_box_inverted` | Q.game_interval_accept | kernel, recheck | the box is non-empty |
+| `game_reject_box_inverted` | Q.game_interval_reject | kernel, recheck | the box is non-empty |
+| `game_abstain_yes_out_of_box` | Q.game_interval_abstain | kernel, recheck | u_yes lies in the box |
+| `game_abstain_yes_not_eq` | Q.game_interval_abstain | kernel, recheck | p is an equilibrium under u_yes |
+| `game_abstain_no_out_of_box` | Q.game_interval_abstain | kernel, recheck | u_no lies in the box |
+| `game_abstain_no_is_eq` | Q.game_interval_abstain | kernel, recheck | p is not an equilibrium under u_no |
+| `game_pareto_q_worse_for_one` | Q.game_pareto_dominated | kernel, recheck | the witness q Pareto-dominates p |
+| `game_pareto_q_equals_p` | Q.game_pareto_dominated | kernel, recheck | the witness q Pareto-dominates p |
+| `vote_nocond_ballot_repeat` | Q.vote_no_condorcet | kernel, recheck | every ballot ranks all n alternatives once |
+| `vote_copeland_ballot_repeat` | Q.vote_copeland | kernel, recheck | every ballot ranks all n alternatives once |
+| `vote_borda_ballot_repeat` | Q.vote_borda | kernel, recheck | every ballot ranks all n alternatives once |
+| `vote_manip_ballot_repeat` | Q.vote_manipulable | kernel, recheck | every ballot ranks all n alternatives once |
+| `vote_notmanip_ballot_repeat` | Q.vote_not_manipulable | kernel, recheck | every ballot ranks all n alternatives once |
+| `vote_notmanip_tiebreak_not_ranking` | Q.vote_not_manipulable | kernel, recheck | the tie-break order is a ranking of all n alternatives |
+| `vote_notmanip_voter_out_of_range` | Q.vote_not_manipulable | kernel, recheck | the voter is an index of the profile |
+| `arrow_no_empty` | B.arrow_base | kernel, recheck | no step derives the empty clause |
+| `mod_cond_tau_negative` | Q.mod_conditional | schema, recheck | malformed: tau |
+| `mod_cond_lower_not_exact` | Q.mod_conditional | kernel, recheck | bound_mismatch: L reported |
+| `mod_cond_upper_not_exact` | Q.mod_conditional | kernel, recheck | bound_mismatch: U reported |
+| `mod_contrast_tau_negative` | Q.mod_contrast | schema, recheck | malformed: tau |
+| `mod_contrast_bound_not_exact` | Q.mod_contrast | kernel, recheck | bound_mismatch: L1 reported |
 
 ### `python/faults/coop/faults.toml` (13 faults)
 
@@ -1071,6 +1129,54 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `coop_v_short` | Q.coop_core_member | schema, recheck | v has 2^n = 8 entries |
 | `coop_n_too_large` | Q.coop_core_member | schema, recheck | n is an integer in [1, 8] |
 
+### `python/faults/f0/faults.toml` (43 faults)
+
+| fault | spec | refused by / expect | reason or why |
+| --- | --- | --- | --- |
+| `f0_inv_entry_off` | Q.inverse | kernel, recheck | : AB=1 |
+| `f0_inv_transposed` | Q.inverse | kernel, recheck | : AB=1 |
+| `f0_inv_scaled` | Q.inverse | kernel, recheck | : AB=1 |
+| `f0_inv_singular_a` | Q.inverse | kernel, recheck | : AB=1 |
+| `f0_inv_b_short` | Q.inverse | schema | expected 2 rows, got 1 |
+| `f0_det_d_off` | Q.det | kernel, recheck | : det |
+| `f0_det_u_not_upper` | Q.det | kernel, recheck | : det |
+| `f0_det_l_diag_two` | Q.det | kernel, recheck | : det |
+| `f0_det_lu_mismatch` | Q.det | kernel, recheck | : det |
+| `f0_det_lu_true_claim` | Q.det | kernel | true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U != A; only the kernel route reads the witness (check_certs.py de... |
+| `f0_det_pivot_swap_dropped` | Q.det | kernel | true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and (-1)^2 prod U_ii = -96 != d; only the kernel route reads the w... |
+| `f0_det_pivot_sign` | Q.det | kernel, recheck | : det |
+| `f0_det_swap_out_of_range` | Q.det | schema | bad swap |
+| `f0_det_swaps_empty` | Q.det | schema | swaps must be a nonempty list |
+| `f0_null_col_not_in_kernel` | Q.nullity | kernel, recheck | : nullity |
+| `f0_null_cols_dependent` | Q.nullity | kernel, recheck | : nullity |
+| `f0_null_rank_overclaimed` | Q.nullity | kernel, recheck | : nullity |
+| `f0_null_dims_short` | Q.nullity | kernel, recheck | : nullity |
+| `f0_null_k_negative` | Q.nullity | schema | k, r must be non-negative integers |
+| `f0_unit_row_doubled` | QI.unitary | kernel, recheck | : unitary |
+| `f0_unit_bilinear_orthogonal` | QI.unitary | kernel, recheck | : unitary |
+| `f0_unit_real_not_orthogonal` | QI.unitary | kernel, recheck | : unitary |
+| `f0_unit_not_square` | QI.unitary | schema | A must be square |
+| `f0_spin_det_minus_one` | QI.spin | kernel, recheck | : det M = 1 |
+| `f0_spin_lambda_rotation` | QI.spin | kernel, recheck | : Λ from M |
+| `f0_spin_lambda_of_inverse` | QI.spin | kernel, recheck | : Λ from M |
+| `f0_spin_parity` | QI.spin | kernel, recheck | : Λ from M |
+| `f0_spin_time_reversal` | QI.spin | kernel, recheck | : Λ from M |
+| `f0_spin_scaled` | QI.spin | kernel, recheck | : det M = 1 |
+| `f0_spin_m_not_2x2` | QI.spin | schema | expected 2 rows, got 1 |
+| `f0_mon_right_zero` | Fin.monoid | kernel, recheck | : unit |
+| `f0_mon_left_zero` | Fin.monoid | kernel, recheck | : unit |
+| `f0_mon_not_assoc` | Fin.monoid | kernel, recheck | : assoc |
+| `f0_mon_wrong_e` | Fin.monoid | kernel, recheck | : unit |
+| `f0_mon_entry_out_of_range` | Fin.monoid | schema | T must be an n×n table of integers in [0, n) |
+| `f0_mon_e_out_of_range` | Fin.monoid | schema | e out of range |
+| `f0_sing_x_zero` | Q.singular | kernel, recheck | : x != 0 |
+| `f0_sing_nonsingular` | Q.singular | kernel, recheck | : Ax = 0 |
+| `f0_sing_wrong_vector` | Q.singular | kernel, recheck | : Ax = 0 |
+| `f0_pd_l_diag_two` | Q.posdef | kernel | true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T and every pivot > 0 still hold, but L_00 = 2; only the kernel... |
+| `f0_pd_negative_pivot` | Q.posdef | kernel, recheck | : Sylvester |
+| `f0_pdqi_l_diag_two` | QI.posdef | kernel | posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, A = L D L^H and positive pivots kept, L_00 = 2; kernel route only |
+| `f0_pdqi_imaginary_pivot` | QI.posdef | kernel, recheck | : Hermitian |
+
 ### `python/faults/iis/faults.toml` (12 faults)
 
 | fault | spec | refused by / expect | reason or why |
@@ -1087,6 +1193,18 @@ Planted faults are the entries of every `faults.toml`, the files of the independ
 | `iis_row_out_of_range` | Q.lp_iis | schema, recheck | rows are integers in [0, 3) |
 | `iis_rows_repeated` | Q.lp_iis | schema, recheck | rows are strictly increasing (distinct) |
 | `iis_point_wrong_length` | Q.lp_iis | schema, recheck | point 0 (row 0 removed) has 2 entries |
+
+### `python/faults/marginal/faults.toml` (7 faults)
+
+| fault | spec | refused by / expect | reason or why |
+| --- | --- | --- | --- |
+| `marg_lower_dual_infeasible` | Q.marg_lower | kernel, recheck | dual_infeasible |
+| `marg_lower_dual_suboptimal` | Q.marg_lower | kernel, recheck | dual_value |
+| `marg_lower_attain_not_optimal` | Q.marg_lower | kernel, recheck | attain_value |
+| `marg_lower_attain_off_tables` | Q.marg_lower | kernel, recheck | attain_invalid |
+| `marg_lower_attain_negative` | Q.marg_lower | kernel, recheck | attain_invalid |
+| `marg_lower_bound_too_low` | Q.marg_lower | kernel, recheck | bound_mismatch |
+| `marg_lower_table_not_distribution` | Q.marg_lower | schema, recheck | malformed |
 
 ### `python/faults/sat/faults.toml` (13 faults)
 
@@ -1352,7 +1470,7 @@ Read from each entry's `case.toml`; `docs/ATTACKS.md` is generated from the same
 
 ## 12. Test suite
 
-**Total:** 1817 tests in 79 files.
+**Total:** 1826 tests in 80 files.
 
 Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 
@@ -1380,6 +1498,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_docs_housekeeping.py` | 25 |
 | `tests/test_drafts.py` | 27 |
 | `tests/test_errata.py` | 11 |
+| `tests/test_f0_faults.py` | 9 |
 | `tests/test_family_wiring.py` | 11 |
 | `tests/test_feature_audit.py` | 3 |
 | `tests/test_g3_known.py` | 6 |
@@ -1563,27 +1682,215 @@ Checker modules per family (or per spec) are declared in `tools/audit/checker_mo
 
 ## 15. Conditions and fault tags
 
-**Total:** 0 conditions declared for 0 specs (0 implied by others), 0 tags (0 out of scope) on 194 taggable faults.
+**Total:** 190 conditions declared for 46 specs (9 implied by others), 410 tags (72 out of scope) on 294 taggable faults.
 
 Read from `python/faults/conditions.toml` (format: v0.1.9 step 0, `s0_conditions_format.md`). A condition is covered when some tag of its spec breaks it alone (`breaks` is that one condition, `alone` not false); a condition with `implied_by` follows from other conditions of its spec and is exempt. Taggable faults: those of section 9 planted against a registry spec, and every Rust sabotage case; a tag with `out_of_scope` (a reason, no conditions) marks a fault that breaks no spec condition.
 
 | spec | condition | kind | implied by | faults breaking it alone | faults breaking it with others |
 | --- | --- | --- | --- | --- | --- |
-| (none) |  |  |  |  |  |
+| `Q.unique_solve` | `solves` | math | - | 4 | 1 |
+| `Q.unique_solve` | `left_inverse` | math | - | 2 | 1 |
+| `Q.unique_solve` | `form.shapes` | form | - | 1 | 0 |
+| `Q.unique_solve` | `form.exact_rationals` | form | - | 4 | 0 |
+| `Q.inverse` | `product_identity` | math | - | 8 | 0 |
+| `Q.inverse` | `form.shapes` | form | - | 2 | 0 |
+| `Q.inverse` | `form.exact_rationals` | form | - | 2 | 0 |
+| `Q.det` | `l_unit_lower` | math | - | 1 | 0 |
+| `Q.det` | `u_upper` | math | - | 1 | 0 |
+| `Q.det` | `lu_product` | math | - | 5 | 4 |
+| `Q.det` | `d_diag_product` | math | - | 6 | 4 |
+| `Q.det` | `form.swaps` | form | - | 2 | 0 |
+| `Q.det` | `form.shapes` | form | - | 2 | 0 |
+| `Q.det` | `form.exact_rationals` | form | - | 4 | 0 |
+| `Q.posdef` | `ldl_product` | math | - | 6 | 1 |
+| `Q.posdef` | `l_unit_lower` | math | - | 1 | 1 |
+| `Q.posdef` | `pivots_positive` | math | - | 1 | 0 |
+| `Q.posdef` | `form.shapes` | form | - | 1 | 0 |
+| `Q.posdef` | `form.exact_rationals` | form | - | 2 | 0 |
+| `Q.nullity` | `n_in_kernel` | math | - | 2 | 1 |
+| `Q.nullity` | `n_independent` | math | - | 1 | 1 |
+| `Q.nullity` | `range_rank` | math | - | 2 | 3 |
+| `Q.nullity` | `dims_sum` | math | - | 1 | 1 |
+| `Q.nullity` | `form.k_r_naturals` | form | - | 1 | 0 |
+| `Q.nullity` | `form.shapes` | form | - | 1 | 0 |
+| `Q.nullity` | `form.exact_rationals` | form | - | 2 | 0 |
+| `QI.unitary` | `rows_unit_norm` | math | - | 1 | 2 |
+| `QI.unitary` | `rows_orthogonal` | math | - | 2 | 2 |
+| `QI.unitary` | `form.shapes` | form | - | 2 | 0 |
+| `QI.unitary` | `form.exact_rationals` | form | - | 2 | 0 |
+| `QI.posdef` | `ldl_product` | math | - | 4 | 1 |
+| `QI.posdef` | `l_unit_lower` | math | - | 1 | 1 |
+| `QI.posdef` | `pivots_positive` | math | - | 1 | 0 |
+| `QI.posdef` | `form.shapes` | form | - | 1 | 0 |
+| `QI.posdef` | `form.exact_rationals` | form | - | 2 | 0 |
+| `QI.spin` | `det_m_one` | math | - | 2 | 2 |
+| `QI.spin` | `lambda_from_m` | math | - | 2 | 5 |
+| `QI.spin` | `lorentz_metric` | math | `det_m_one`, `lambda_from_m` | 0 | 3 |
+| `QI.spin` | `orthochronous` | math | `det_m_one`, `lambda_from_m` | 0 | 1 |
+| `QI.spin` | `proper` | math | `det_m_one`, `lambda_from_m` | 0 | 4 |
+| `QI.spin` | `form.shapes` | form | - | 2 | 0 |
+| `QI.spin` | `form.exact_rationals` | form | - | 2 | 0 |
+| `Fin.monoid` | `associative` | math | - | 2 | 1 |
+| `Fin.monoid` | `left_identity` | math | - | 1 | 3 |
+| `Fin.monoid` | `right_identity` | math | - | 1 | 2 |
+| `Fin.monoid` | `form.table` | form | - | 1 | 0 |
+| `Fin.monoid` | `form.e_range` | form | - | 1 | 0 |
+| `Q.singular` | `x_nonzero` | math | - | 3 | 0 |
+| `Q.singular` | `kernel_vector` | math | - | 5 | 0 |
+| `Q.singular` | `form.shapes` | form | - | 1 | 0 |
+| `Q.singular` | `form.exact_rationals` | form | - | 2 | 0 |
+| `Q.lp_optimal` | `x_feasible` | math | - | 1 | 0 |
+| `Q.lp_optimal` | `y_dual_feasible` | math | - | 1 | 1 |
+| `Q.lp_optimal` | `primal_value` | math | - | 1 | 2 |
+| `Q.lp_optimal` | `dual_value` | math | - | 1 | 2 |
+| `Q.lp_infeasible` | `y_nonneg` | math | - | 1 | 0 |
+| `Q.lp_infeasible` | `ya_nonneg` | math | - | 1 | 0 |
+| `Q.lp_infeasible` | `yb_negative` | math | - | 1 | 0 |
+| `Q.lp_unbounded` | `x_feasible` | math | - | 1 | 0 |
+| `Q.lp_unbounded` | `ray_nonneg` | math | - | 1 | 0 |
+| `Q.lp_unbounded` | `ray_recession` | math | - | 1 | 0 |
+| `Q.lp_unbounded` | `ray_improving` | math | - | 1 | 0 |
+| `Q.game_pure_nash` | `no_profitable_deviation` | math | - | 1 | 0 |
+| `Q.game_no_pure_nash` | `every_profile_deviates` | math | - | 1 | 0 |
+| `Q.game_mixed_nash` | `sigma_is_mixed` | math | - | 1 | 0 |
+| `Q.game_mixed_nash` | `no_profitable_deviation` | math | - | 1 | 0 |
+| `Q.game_eps_nash` | `sigma_is_mixed` | math | - | 1 | 0 |
+| `Q.game_eps_nash` | `no_deviation_beyond_eps` | math | - | 1 | 0 |
+| `Q.game_dominated` | `mixture_is_dist` | math | - | 1 | 0 |
+| `Q.game_dominated` | `strictly_better_everywhere` | math | - | 1 | 0 |
+| `Q.game_undominated` | `belief_is_dist` | math | - | 1 | 0 |
+| `Q.game_undominated` | `best_response` | math | - | 1 | 0 |
+| `Q.game_pareto_efficient` | `no_pareto_improvement` | math | - | 1 | 0 |
+| `Q.game_pareto_dominated` | `weakly_better_all` | math | - | 1 | 0 |
+| `Q.game_pareto_dominated` | `strictly_better_one` | math | - | 2 | 0 |
+| `Q.game_correlated` | `pi_is_dist` | math | - | 1 | 0 |
+| `Q.game_correlated` | `incentive_constraints` | math | - | 1 | 0 |
+| `Q.game_not_correlated` | `some_constraint_fails` | math | - | 1 | 0 |
+| `Q.game_zero_sum_value` | `zero_sum` | math | - | 1 | 0 |
+| `Q.game_zero_sum_value` | `sigma_is_mixed` | math | - | 1 | 0 |
+| `Q.game_zero_sum_value` | `guarantee_player0` | math | - | 2 | 0 |
+| `Q.game_zero_sum_value` | `guarantee_player1` | math | - | 1 | 0 |
+| `Q.game_interval_accept` | `box_ok` | math | - | 1 | 0 |
+| `Q.game_interval_accept` | `deviations_bounded` | math | - | 1 | 0 |
+| `Q.game_interval_reject` | `box_ok` | math | - | 1 | 0 |
+| `Q.game_interval_reject` | `some_deviation_wins` | math | - | 1 | 0 |
+| `Q.game_interval_abstain` | `u_yes_in_box` | math | - | 1 | 0 |
+| `Q.game_interval_abstain` | `u_yes_equilibrium` | math | - | 1 | 0 |
+| `Q.game_interval_abstain` | `u_no_in_box` | math | - | 1 | 0 |
+| `Q.game_interval_abstain` | `u_no_not_equilibrium` | math | - | 2 | 0 |
+| `Q.coop_core_member` | `v_empty_zero` | math | - | 1 | 0 |
+| `Q.coop_core_member` | `efficiency` | math | - | 1 | 0 |
+| `Q.coop_core_member` | `no_blocking` | math | - | 2 | 0 |
+| `Q.coop_core_member` | `form.v_length` | form | - | 1 | 0 |
+| `Q.coop_core_member` | `form.n_range` | form | - | 1 | 0 |
+| `Q.coop_core_empty` | `v_empty_zero` | math | - | 1 | 0 |
+| `Q.coop_core_empty` | `balanced` | math | - | 1 | 0 |
+| `Q.coop_core_empty` | `weights_nonneg` | math | - | 1 | 0 |
+| `Q.coop_core_empty` | `strict_gap` | math | - | 2 | 0 |
+| `Q.coop_core_empty` | `form.masks_in_range` | form | - | 2 | 0 |
+| `Q.coop_core_empty` | `form.masks_distinct` | form | - | 2 | 0 |
+| `Q.mod_conditional` | `form.tau_nonneg` | form | - | 1 | 0 |
+| `Q.mod_conditional` | `consistent` | math | - | 2 | 0 |
+| `Q.mod_conditional` | `lower_exact` | math | - | 1 | 0 |
+| `Q.mod_conditional` | `upper_exact` | math | - | 2 | 0 |
+| `Q.mod_conditional` | `verdict_matches` | math | - | 2 | 0 |
+| `Q.mod_conditional` | `form.verdict_values` | form | - | 1 | 0 |
+| `Q.mod_contrast` | `form.tau_nonneg` | form | - | 1 | 0 |
+| `Q.mod_contrast` | `consistent` | math | - | 2 | 0 |
+| `Q.mod_contrast` | `bounds_exact` | math | - | 3 | 0 |
+| `Q.mod_contrast` | `verdict_matches` | math | - | 3 | 0 |
+| `Q.vote_condorcet_winner` | `ballots_valid` | math | - | 2 | 0 |
+| `Q.vote_condorcet_winner` | `beats_every_other` | math | - | 6 | 0 |
+| `Q.vote_condorcet_winner` | `form.alternatives_range` | form | - | 2 | 0 |
+| `Q.vote_condorcet_winner` | `form.counts` | form | - | 1 | 0 |
+| `Q.vote_condorcet_winner` | `form.n_range` | form | - | 1 | 0 |
+| `Q.vote_no_condorcet` | `ballots_valid` | math | - | 1 | 0 |
+| `Q.vote_no_condorcet` | `defeater_differs` | math | - | 3 | 0 |
+| `Q.vote_no_condorcet` | `defeater_beats_or_ties` | math | - | 3 | 0 |
+| `Q.vote_no_condorcet` | `form.defeaters_distinct` | form | - | 1 | 0 |
+| `Q.vote_plurality` | `ballots_valid` | math | - | 2 | 0 |
+| `Q.vote_plurality` | `winner_set_exact` | math | - | 2 | 0 |
+| `Q.vote_borda` | `ballots_valid` | math | - | 1 | 0 |
+| `Q.vote_borda` | `winner_set_exact` | math | - | 2 | 0 |
+| `Q.vote_borda` | `scores_match` | math | - | 1 | 0 |
+| `Q.vote_copeland` | `ballots_valid` | math | - | 1 | 0 |
+| `Q.vote_copeland` | `winner_set_exact` | math | - | 2 | 0 |
+| `Q.vote_manipulable` | `ballots_valid` | math | - | 1 | 0 |
+| `Q.vote_manipulable` | `tiebreak_ranking` | math | - | 2 | 0 |
+| `Q.vote_manipulable` | `voter_exists` | math | - | 2 | 0 |
+| `Q.vote_manipulable` | `misreport_valid` | math | - | 1 | 0 |
+| `Q.vote_manipulable` | `misreport_gains` | math | - | 3 | 0 |
+| `Q.vote_not_manipulable` | `ballots_valid` | math | - | 1 | 0 |
+| `Q.vote_not_manipulable` | `tiebreak_ranking` | math | - | 1 | 0 |
+| `Q.vote_not_manipulable` | `voter_exists` | math | - | 1 | 0 |
+| `Q.vote_not_manipulable` | `no_misreport_gains` | math | - | 2 | 0 |
+| `Q.vote_not_manipulable` | `form.dictator_key` | form | - | 1 | 0 |
+| `Q.lp_iis` | `farkas_support` | math | - | 1 | 0 |
+| `Q.lp_iis` | `farkas_nonneg` | math | - | 2 | 0 |
+| `Q.lp_iis` | `farkas_ya_nonneg` | math | - | 1 | 0 |
+| `Q.lp_iis` | `farkas_yb_negative` | math | - | 3 | 0 |
+| `Q.lp_iis` | `points_satisfy_kept` | math | - | 3 | 0 |
+| `Q.lp_iis` | `points_nonneg` | math | - | 1 | 0 |
+| `Q.lp_iis` | `form.rows_in_range` | form | - | 2 | 0 |
+| `Q.lp_iis` | `form.rows_distinct` | form | - | 3 | 0 |
+| `Q.lp_iis` | `form.one_point_per_row` | form | - | 2 | 0 |
+| `Q.lp_iis` | `form.point_length` | form | - | 1 | 0 |
+| `Q.marg_upper` | `dual_feasible` | math | - | 1 | 1 |
+| `Q.marg_upper` | `dual_value` | math | - | 1 | 3 |
+| `Q.marg_upper` | `attain_nonneg` | math | - | 1 | 0 |
+| `Q.marg_upper` | `attain_matches_tables` | math | - | 1 | 2 |
+| `Q.marg_upper` | `attain_sums_to_one` | math | `attain_matches_tables` | 0 | 0 |
+| `Q.marg_upper` | `attain_value` | math | - | 1 | 2 |
+| `Q.marg_upper` | `bound_value` | math | `dual_feasible`, `dual_value`, `attain_nonneg`, `attain_matches_tables`, `attain_value` | 0 | 4 |
+| `Q.marg_upper` | `form.tables_distributions` | form | - | 1 | 0 |
+| `Q.marg_upper` | `form.bound_canonical` | form | - | 1 | 0 |
+| `Q.marg_lower` | `dual_feasible` | math | - | 1 | 0 |
+| `Q.marg_lower` | `dual_value` | math | - | 1 | 3 |
+| `Q.marg_lower` | `attain_nonneg` | math | - | 1 | 1 |
+| `Q.marg_lower` | `attain_matches_tables` | math | - | 1 | 0 |
+| `Q.marg_lower` | `attain_sums_to_one` | math | `attain_matches_tables` | 0 | 0 |
+| `Q.marg_lower` | `attain_value` | math | - | 1 | 4 |
+| `Q.marg_lower` | `bound_value` | math | `dual_feasible`, `dual_value`, `attain_nonneg`, `attain_matches_tables`, `attain_value` | 0 | 3 |
+| `Q.marg_lower` | `form.tables_distributions` | form | - | 2 | 0 |
+| `Q.marg_lower` | `form.bound_canonical` | form | - | 1 | 0 |
+| `Q.marg_verdict` | `lower_certificate` | math | - | 1 | 1 |
+| `Q.marg_verdict` | `upper_certificate` | math | - | 1 | 1 |
+| `Q.marg_verdict` | `verdict_matches` | math | - | 2 | 0 |
+| `Q.marg_verdict` | `form.verdict_values` | form | - | 1 | 0 |
+| `Q.marg_nonidentified` | `p_attain_nonneg` | math | - | 1 | 0 |
+| `Q.marg_nonidentified` | `p_attain_matches_tables` | math | - | 1 | 0 |
+| `Q.marg_nonidentified` | `p_attain_sums_to_one` | math | `p_attain_matches_tables` | 0 | 0 |
+| `Q.marg_nonidentified` | `p_prime_attain_nonneg` | math | - | 1 | 0 |
+| `Q.marg_nonidentified` | `p_prime_attain_matches_tables` | math | - | 1 | 0 |
+| `Q.marg_nonidentified` | `p_prime_attain_sums_to_one` | math | `p_prime_attain_matches_tables` | 0 | 0 |
+| `Q.marg_nonidentified` | `targets_differ` | math | - | 3 | 0 |
+| `Q.marg_nonidentified` | `form.p_prime_length` | form | - | 1 | 0 |
+| `Q.marg_no_joint` | `farkas_ym_nonneg` | math | - | 1 | 0 |
+| `Q.marg_no_joint` | `farkas_yq_negative` | math | - | 2 | 0 |
+| `Q.marg_no_joint` | `form.keys` | form | - | 1 | 0 |
+| `B.sat_unsat` | `rup_steps` | math | - | 10 | 0 |
+| `B.sat_unsat` | `derives_empty` | math | - | 2 | 0 |
+| `B.sat_unsat` | `form.no_literal_zero` | form | - | 3 | 0 |
+| `B.sat_unsat` | `form.var_range` | form | - | 1 | 0 |
+| `B.sat_unsat` | `form.ids_increase` | form | - | 2 | 0 |
+| `B.sat_unsat` | `form.hint_order` | form | - | 2 | 0 |
+| `B.arrow_base` | `rup_steps` | math | - | 2 | 0 |
+| `B.arrow_base` | `derives_empty` | math | - | 1 | 0 |
+| `B.arrow_base` | `form.pinned_instance` | form | - | 2 | 0 |
+| `B.arrow_base` | `form.iia_mode` | form | - | 2 | 0 |
 
 ## 16. Gaps found while auditing
 
-**Total:** 324 gaps of 5 kinds.
+**Total:** 99 gaps of 4 kinds.
 
 Found by the generator while reading the sections above; listed, not fixed (each is an integration request).
 
 | gap kind | count |
 | --- | --- |
-| planted fault without a condition tag | 194 |
 | spec checker not under mutation testing | 29 |
 | spec without a Rust re-check | 46 |
 | spec without a Z3 decision procedure | 9 |
-| spec without declared conditions | 46 |
+| stale or unknown condition tag | 15 |
 
 | kind | item |
 | --- | --- |
@@ -1671,243 +1978,18 @@ Found by the generator while reading the sections above; listed, not fixed (each
 | spec checker not under mutation testing | `Q.marg_no_joint`: no mutation result for `custodes_cert.marginal` |
 | spec checker not under mutation testing | `B.sat_unsat`: no mutation result for `custodes_cert.sat` |
 | spec checker not under mutation testing | `B.arrow_base`: no mutation result for `custodes_cert.sat` |
-| spec without declared conditions | `Q.unique_solve`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.inverse`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.det`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.posdef`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.nullity`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `QI.unitary`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `QI.posdef`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `QI.spin`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Fin.monoid`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.singular`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.lp_optimal`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.lp_infeasible`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.lp_unbounded`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_pure_nash`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_no_pure_nash`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_mixed_nash`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_eps_nash`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_dominated`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_undominated`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_pareto_efficient`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_pareto_dominated`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_correlated`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_not_correlated`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_zero_sum_value`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_interval_accept`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_interval_reject`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.game_interval_abstain`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.coop_core_member`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.coop_core_empty`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.mod_conditional`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.mod_contrast`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_condorcet_winner`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_no_condorcet`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_plurality`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_borda`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_copeland`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_manipulable`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.vote_not_manipulable`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.lp_iis`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.marg_upper`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.marg_lower`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.marg_verdict`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.marg_nonidentified`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `Q.marg_no_joint`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `B.sat_unsat`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| spec without declared conditions | `B.arrow_base`: no `[[spec]]` entry in `python/faults/conditions.toml` |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_cover_twice` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_negative_weight` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_tie_no_gap` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_tie_true_claim` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_alloc_over` (Q.coop_core_member) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_alloc_blocked` (Q.coop_core_member) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_member_of_empty_core` (Q.coop_core_member) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_v_empty_nonzero` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_mask_out_of_range` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_mask_zero` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_mask_repeated` (Q.coop_core_empty) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_v_short` (Q.coop_core_member) |
-| planted fault without a condition tag | `python/faults/coop/faults.toml` `coop_n_too_large` (Q.coop_core_member) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_not_minimal` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_farkas_tie_zero` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_bad_farkas` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_farkas_outside_rows` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_negative_farkas_feasible` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_point_violates_kept` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_point_negative` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_feasible_claim` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_point_missing` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_row_out_of_range` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_rows_repeated` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/iis/faults.toml` `iis_point_wrong_length` (Q.lp_iis) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_hint_later` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_hint_short` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_flipped_literal` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_no_empty` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_input_deleted` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_literal_zero` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_step_literal_zero` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_id_reused` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `sat_lrat_on_drop_iia` (B.sat_unsat) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `arrow_hint_short` (B.arrow_base) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `arrow_iia_chain` (B.arrow_base) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `arrow_two_alternatives` (B.arrow_base) |
-| planted fault without a condition tag | `python/faults/sat/faults.toml` `arrow_voters_swapped` (B.arrow_base) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_self_defeater` (Q.vote_no_condorcet) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_losing_defeater` (Q.vote_no_condorcet) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_defeater_missing` (Q.vote_no_condorcet) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_cycle_only` (Q.vote_no_condorcet) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_condorcet_wrong_x` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_counts_swapped` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_condorcet_tie_claimed` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_ballot_repeat` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_ballot_short` (Q.vote_plurality) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_alt_out_of_range` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_count_negative` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_n_too_large` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_defeater_key_repeated` (Q.vote_no_condorcet) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_plurality_one_of_tie` (Q.vote_plurality) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_copeland_all` (Q.vote_copeland) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_borda_condorcet_claimed` (Q.vote_borda) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_borda_scores_wrong` (Q.vote_borda) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_misreport_no_change` (Q.vote_manipulable) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_misreport_other_voter` (Q.vote_manipulable) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_misreport_not_ranking` (Q.vote_manipulable) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_tiebreak_not_ranking` (Q.vote_manipulable) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_voter_out_of_range` (Q.vote_manipulable) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_not_manipulable_false` (Q.vote_not_manipulable) |
-| planted fault without a condition tag | `python/faults/voting/faults.toml` `vote_dictator_key_missing` (Q.vote_not_manipulable) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_us_wrong_solution` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_us_not_unique` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_us_wrong_rhs` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_pd_indefinite` (Q.posdef) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_pd_semidefinite` (Q.posdef) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_pd_nonsymmetric` (Q.posdef) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_pd_tridiag_perturbed` (Q.posdef) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_qi_pd_indefinite` (QI.posdef) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_qi_pd_not_hermitian` (QI.posdef) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_refuse_float` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `g5_fixture_stale_hash_x_wrong` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `g5_fixture_wrong_result` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `g5_fixture_float` (Q.unique_solve) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_lp_value_too_low` (Q.lp_optimal) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_lp_value_too_high` (Q.lp_optimal) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_lp_infeasible_but_feasible` (Q.lp_infeasible) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_lp_unbounded_but_bounded` (Q.lp_unbounded) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_lp_unbounded_but_infeasible` (Q.lp_unbounded) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_pure_at_cooperate` (Q.game_pure_nash) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_no_pure_but_tie` (Q.game_no_pure_nash) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_mixed_off` (Q.game_mixed_nash) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_eps_too_small` (Q.game_eps_nash) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_undominated_cooperate` (Q.game_undominated) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_dominated_raised_row` (Q.game_dominated) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_pareto_efficient_defect` (Q.game_pareto_efficient) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_pareto_dominated_cooperate` (Q.game_pareto_dominated) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_corr_shifted` (Q.game_correlated) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_notcorr_valid` (Q.game_not_correlated) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_value_off` (Q.game_zero_sum_value) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_accept_on_abstain` (Q.game_interval_accept) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_reject_on_abstain` (Q.game_interval_reject) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_game_abstain_on_accept` (Q.game_interval_abstain) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_mod_contrast_tie_accept` (Q.mod_contrast) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_mod_cond_tie_accept` (Q.mod_conditional) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_mod_contrast_swapped` (Q.mod_contrast) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_mod_not_metric` (Q.mod_contrast) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_mod_inconsistent` (Q.mod_conditional) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_cycle_only` (Q.vote_no_condorcet) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_condorcet_wrong_x` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_counts_swapped` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_condorcet_tie_claimed` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_ballot_repeat` (Q.vote_condorcet_winner) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_ballot_short` (Q.vote_plurality) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_plurality_one_of_tie` (Q.vote_plurality) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_copeland_all` (Q.vote_copeland) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_borda_condorcet_claimed` (Q.vote_borda) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_misreport_other_voter` (Q.vote_manipulable) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_tiebreak_not_ranking` (Q.vote_manipulable) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_voter_out_of_range` (Q.vote_manipulable) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_vote_not_manipulable_false` (Q.vote_not_manipulable) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_upper_unit_below` (Q.marg_upper) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_verdict_tie_accept` (Q.marg_verdict) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_bound_inconsistent` (Q.marg_upper) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_no_joint_but_glues` (Q.marg_no_joint) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_nonidentified_but_point` (Q.marg_nonidentified) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_iis_not_minimal` (Q.lp_iis) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_iis_feasible_claim` (Q.lp_iis) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_iis_row_out_of_range` (Q.lp_iis) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_iis_rows_repeated` (Q.lp_iis) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_drop_transitivity` (B.sat_unsat) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_drop_pareto` (B.sat_unsat) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_drop_iia` (B.sat_unsat) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_drop_nondictator` (B.sat_unsat) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_input_deleted` (B.sat_unsat) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_lrat_on_drop_iia` (B.sat_unsat) |
-| planted fault without a condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_sat_arrow_unpinned` (B.arrow_base) |
-| planted fault without a condition tag | `tools/rust_sat_sabotage.py` `literal 0 accepted` |
-| planted fault without a condition tag | `tools/rust_sat_sabotage.py` `variable range unchecked` |
-| planted fault without a condition tag | `tools/rust_sat_sabotage.py` `step ids need not increase` |
-| planted fault without a condition tag | `tools/rust_sat_sabotage.py` `hint order unchecked` |
-| planted fault without a condition tag | `tools/rust_sat_sabotage.py` `IIA encoding widened` |
-| planted fault without a condition tag | `tools/rust_sat_sabotage.py` `value check added: the last step must be the empty clause` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `voting alternative range widened` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `coalition mask repeats allowed` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `moderation verdict set widened` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `value check added: defeater d != x` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `IIS row order loosened to nondecreasing` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `IIS point count loosened` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `value check added: IIS Farkas entries nonnegative` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `marginal table sum unchecked` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `marg_upper bound not decoded` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `marg_lower bound not decoded` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `marg_verdict verdict set widened` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `marg_nonidentified p_prime length unchecked` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `marg_no_joint key set widened` |
-| planted fault without a condition tag | `tools/rust_spec_sabotage.py` `value check added: marg_nonidentified p != p_prime` |
-| planted fault without a condition tag | `gates/g5_certs.py` `det/result:d` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det/witness:U` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det/input:A` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det_pivot/result:d` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det_pivot/witness:U` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det_pivot/input:A` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det_pivot/witness:swaps-dropped` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `det_pivot/witness:swaps-redirected` (Q.det) |
-| planted fault without a condition tag | `gates/g5_certs.py` `inverse/result:B` (Q.inverse) |
-| planted fault without a condition tag | `gates/g5_certs.py` `inverse/input:A` (Q.inverse) |
-| planted fault without a condition tag | `gates/g5_certs.py` `monoid_z4/input:T` (Fin.monoid) |
-| planted fault without a condition tag | `gates/g5_certs.py` `nullity_hodge/result:N` (Q.nullity) |
-| planted fault without a condition tag | `gates/g5_certs.py` `nullity_hodge/witness:R` (Q.nullity) |
-| planted fault without a condition tag | `gates/g5_certs.py` `nullity_hodge/input:A` (Q.nullity) |
-| planted fault without a condition tag | `gates/g5_certs.py` `posdef/witness:L` (Q.posdef) |
-| planted fault without a condition tag | `gates/g5_certs.py` `posdef/result:dv` (Q.posdef) |
-| planted fault without a condition tag | `gates/g5_certs.py` `posdef/input:A` (Q.posdef) |
-| planted fault without a condition tag | `gates/g5_certs.py` `posdef_qi/witness:L` (QI.posdef) |
-| planted fault without a condition tag | `gates/g5_certs.py` `posdef_qi/result:dv` (QI.posdef) |
-| planted fault without a condition tag | `gates/g5_certs.py` `posdef_qi/input:A` (QI.posdef) |
-| planted fault without a condition tag | `gates/g5_certs.py` `singular/witness:x` (Q.singular) |
-| planted fault without a condition tag | `gates/g5_certs.py` `singular/input:A` (Q.singular) |
-| planted fault without a condition tag | `gates/g5_certs.py` `singular/witness:x-zero` (Q.singular) |
-| planted fault without a condition tag | `gates/g5_certs.py` `spin_boost/result:L` (QI.spin) |
-| planted fault without a condition tag | `gates/g5_certs.py` `spin_boost/input:M` (QI.spin) |
-| planted fault without a condition tag | `gates/g5_certs.py` `unique_solve/result:x` (Q.unique_solve) |
-| planted fault without a condition tag | `gates/g5_certs.py` `unique_solve/witness:B` (Q.unique_solve) |
-| planted fault without a condition tag | `gates/g5_certs.py` `unique_solve/input:A` (Q.unique_solve) |
-| planted fault without a condition tag | `gates/g5_certs.py` `unitary/input:A` (QI.unitary) |
-| planted fault without a condition tag | `python/check_marginal.py` `sixty_forty_upper/dual_cell_off` (Q.marg_upper) |
-| planted fault without a condition tag | `python/check_marginal.py` `sixty_forty_upper/u_unit_below` (Q.marg_upper) |
-| planted fault without a condition tag | `python/check_marginal.py` `sixty_forty_upper/p_star_entry_off` (Q.marg_upper) |
-| planted fault without a condition tag | `python/check_marginal.py` `sixty_forty_lower/p_star_negative` (Q.marg_lower) |
-| planted fault without a condition tag | `python/check_marginal.py` `xor_upper/inconsistent_tables` (Q.marg_upper) |
-| planted fault without a condition tag | `python/check_marginal.py` `xor_nonidentified/p_prime_equals_p` (Q.marg_nonidentified) |
-| planted fault without a condition tag | `python/check_marginal.py` `sixty_forty_tie/verdict_to_accept` (Q.marg_verdict) |
-| planted fault without a condition tag | `python/check_marginal.py` `specker_no_joint/tables_consistent` (Q.marg_no_joint) |
-| planted fault without a condition tag | `python/check_marginal.py` `specker_no_joint/farkas_y_off` (Q.marg_no_joint) |
-| planted fault without a condition tag | `python/check_marginal.py` `xor_threeway_point/tables_disagree` (Q.marg_verdict) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_contrast_tie/verdict_to_accept` (Q.mod_contrast) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_cond_tie/verdict_to_accept` (Q.mod_conditional) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_contrast_accept/bound_off_by_one` (Q.mod_contrast) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_cond_reject/bound_off_by_one` (Q.mod_conditional) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_contrast_accept/strata_swapped` (Q.mod_contrast) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_contrast_accept/triangle_broken` (Q.mod_contrast) |
-| planted fault without a condition tag | `python/check_moderation.py` `dose_cond_accept/inconsistent_value` (Q.mod_conditional) |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_inv_entry_off`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_inv_singular_a`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_det_off_by_one`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_det_pivot_sign`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_nullity_k_r_shifted`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_nullity_r_high`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_singular_x_zero`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_singular_identity`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_unitary_entry_doubled`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_spin_i_times_m`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_spin_lambda_off`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_monoid_not_assoc`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_monoid_wrong_identity`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_lower_too_high`: no source defines this fault |
+| stale or unknown condition tag | `tools/independent/fixtures/z3/faults.toml` `z3_marg_lower_too_low`: no source defines this fault |
