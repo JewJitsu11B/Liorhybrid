@@ -464,13 +464,13 @@ id = "mutmut"
 group = "Code quality"
 title = "Mutmut: mutation testing of the certificate tooling"
 description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g8_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
-command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*"]
+command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*", "custodes_cert.specs.*", "custodes_cert.coop.*", "custodes_cert.marginal.*", "custodes_cert.voting.*", "custodes_cert.sat.*", "custodes_cert.moderation.*", "custodes_cert.iis.*"]
 needs = ["python", "pytest", "mutmut"]
 est_s = 320
 timeout_s = 960   # A3: ledger max 452.966 s, x2, rounded up to a minute, floor 300 s
 disk_gb = 20   # declared, not measured: mutmut stages a full copy of the package and its tests per worker, and its cache (the 19 Dec 2026 run filled the disk here)
 interpreter = "venv"
-scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py"], families = ["mutation"], exclude = [] }
+scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py", "python/custodes_cert/specs.py", "python/custodes_cert/coop.py", "python/custodes_cert/marginal.py", "python/custodes_cert/voting.py", "python/custodes_cert/sat.py", "python/custodes_cert/moderation.py", "python/custodes_cert/iis.py"], families = ["mutation"], exclude = [] }
 
 # ---- v0.1.8 step 6.3: the proof build in the sandbox (mechanism 2, tools/sandbox.py) ----
 
