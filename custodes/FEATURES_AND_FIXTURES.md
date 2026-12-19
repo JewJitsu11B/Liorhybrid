@@ -747,7 +747,7 @@ Baseline PASS counts are the `summary` of `tests/baseline_counts.json`.
 | `fail_stale_file_hash` | fail | stale_hash src/solve.py: sha256 in the certificate does not match the current tree (stale certificate) |
 | `fail_tampered_sha256` | fail | sha256 toolcert.json: certificate sha256 does not match its canonical content (tampered) |
 | `fail_version_not_pin` | fail | version_pin z3: Z3 version 4.13.0 does not equal pin 4.15.4.0 |
-| `fail_z3_on_inverse` | fail | out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, sat, unique_solve, voting |
+| `fail_z3_on_inverse` | fail | out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on f0, farkas, games, lp, moderation, posdef, sat, unique_solve, voting |
 | `pass_clean` | pass | GATE G8 PASS; z3_certs: tool z3 4.15.4.0, 2 files |
 | `pass_hook_not_required_fails` | pass | hook failed on applied scope_extra src/skip_gen.py; (hook_required = false, reported, not fatal); WAIVED G8 |
 | `pass_override_no_reason` | pass | WAIVED G8: [z3_certs] scope_extra src/skip_gen.py; reason: no reason given |
@@ -1570,7 +1570,7 @@ Counted by `pytest --collect-only -q tests` (collection only; nothing is run).
 | `tests/test_shapes_posters.py` | 4 |
 | `tests/test_shapes_units.py` | 5 |
 | `tests/test_sign.py` | 10 |
-| `tests/test_step0_integration.py` | 10 |
+| `tests/test_step0_fixes.py` | 10 |
 | `tests/test_steps_scripts.py` | 1 |
 | `tests/test_timed_peak.py` | 1 |
 | `tests/test_timeouts.py` | 8 |
