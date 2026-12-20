@@ -361,3 +361,13 @@ source = "docs/manual/src/fm_rev19/fm_rev19.tex"
 version = "2026-12-19-16"
 date = "2026-12-19"
 sha256 = "dbf2602853c5e1116a7131fa581d7fe26150e4303edf11cab451cb61348d6e4b"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-20.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-20.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-20"
+date = "2026-12-20"
+sha256 = "de715d3f62f008dd719edfdcd7deb93319ece48bcf233dc3353c1a9ec19a589e"
