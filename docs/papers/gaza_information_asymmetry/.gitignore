@@ -1,0 +1,15 @@
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.toc
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.brf
+.mypy_cache/
+.hypothesis/
+__pycache__/
+paper_draft_current.pdf

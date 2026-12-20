@@ -1,0 +1,26 @@
+# Sampling frames. Population membership is a property of the frame, not of the text.
+# Telegram channels for P1/P2 must be verified (owner located in Gaza / Israel, per public
+# reporting) before they are added; none is listed until verified.
+
+[[frame]]
+population = "P2"
+name = "reddit_israel_comments"
+source = "reddit"
+subreddit = "Israel"
+query = "Gaza"
+after = "2025-01-01"
+before = "2026-12-01"
+kind = "comments"
+per_stratum = 100
+
+[[frame]]
+population = "P3"
+name = "reddit_palestine_comments"
+source = "reddit"
+subreddit = "Palestine"
+query = "Gaza"
+after = "2025-01-01"
+before = "2026-12-01"
+kind = "comments"
+per_stratum = 100
+

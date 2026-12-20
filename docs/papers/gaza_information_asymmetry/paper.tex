@@ -1,0 +1,560 @@
+% Build: lualatex paper && bibtex paper && lualatex paper && lualatex paper
+% Standard: docs/paper_standard/PAPER_STANDARD.md (adapted: social-science article with toy models)
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[bidi=basic,english]{babel}
+\babelprovide[import,onchar=ids fonts]{arabic}
+\babelprovide[import,onchar=ids fonts]{hebrew}
+\babelfont{rm}[Scale=1.0]{FreeSerif}
+\babelfont[arabic]{rm}[Scale=1.05]{Amiri}
+\babelfont[hebrew]{rm}{Noto Serif Hebrew}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage[inline]{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black,
+  backref=page,pdftitle={Each Dollar a Bullet, Each View a Vote},pdfauthor={Sam Leizerman}]{hyperref}
+\renewcommand*{\backref}[1]{}
+\renewcommand*{\backrefalt}[4]{\ifcase #1 \or {\footnotesize[Cited on p.~#2.]}\else {\footnotesize[Cited on pp.~#2.]}\fi}
+\usepackage{url}
+
+\newtheorem{proposition}{Proposition}[section]
+\theoremstyle{definition}
+\newtheorem{definition}[proposition]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[proposition]{Remark}
+\newcommand{\lean}[1]{\hfill{\small[Lean:~\texttt{#1}]}}
+\newcommand{\computed}[1]{\hfill{\small[Computation:~\texttt{#1}]}}
+\newcommand{\AR}[1]{\foreignlanguage{arabic}{#1}}
+\newcommand{\HE}[1]{\foreignlanguage{hebrew}{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newenvironment{exhibit}[1]{\par\smallskip\noindent\small\textbf{#1}\par\nopagebreak\noindent\tabularx{\linewidth}{@{}p{1.55cm}Y@{}}\toprule}{\bottomrule\endtabularx\par\smallskip}
+\tcbset{plainbox/.style={colback=gray!6,colframe=gray!50,boxrule=0.4pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fontupper=\small}}
+\emergencystretch=3em
+\hyphenpenalty=600
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\Large\bfseries Each Dollar a Bullet, Each View a Vote:\\[2pt]
+Information Asymmetry, Distance, and Delegitimization in Short-Form Discourse on Gaza,\\
+with the Irish Troubles as a Historical Control\par}
+\vspace{1.2em}
+{\large Sam Leizerman\par}
+{LIOR Research Initiative\par}
+{\small samleizerman@outlook.com \quad ORCID 0009-0000-0133-2291\par}
+{\small Draft, 20 December 2026\par}
+\vspace{1.2em}
+\begin{abstract}
+\noindent Wars are now narrated to the world in fifteen-second segments ranked by machines that optimize for engagement, and the people who pay a war's costs are rarely the people whose reactions the machines learn from. This article studies the resulting gap between what is said inside Gaza and what is said about Gaza at a distance. It draws on four bodies of work: the economics of asymmetric information, the sociology of moral panic, the existentialist account of bad faith, and empirical research on algorithmic ranking and repetition. From these it builds three instruments: a purposive corpus of fifteen exhibits (Gazan, Israeli, and Western posts, each with an Arabic, English, and Hebrew rendering), a six-theme coding scheme anchored in Bar-Tal's theory of delegitimization, and two toy models. The first model shows that engagement-weighted ranking multiplies the odds of the favoured content type by a constant factor every round. The second shows that planted or misdated dissent videos can collapse the credibility of genuine dissent once their volume crosses a threshold. In the exhibits, Gazan speech concentrates on material conditions and on the accountability of Gaza's own leadership. It also contains open contempt for distant cheerleaders, which echoes Stiff Little Fingers' 1991 rebuke of transatlantic gun money. Collective delegitimization appears at the extremes of all three corpora. In the Western activist exhibits, however, it appears at the institutional centre. The Troubles serve as a historical control: neither the IRA's political wing nor Hamas commanded majority support in its own community, so the gap between distant and local valorization, not the level of local support, is the quantity that needs explaining. Process tracing establishes that the gap exists and that organized external actors work on it, but it cannot yet discriminate among the causes. Three quantitative tests are specified. The toy models are machine-checked in Lean~4 and by exact computation. The empirical claims are not, and are labelled as such.
+\end{abstract}
+\vspace{0.4em}
+{\small\noindent\textbf{Keywords:} information asymmetry; algorithmic amplification; illusory truth; moral panic; bad faith; delegitimization; diaspora; NORAID; Gaza; process tracing.\par}
+\vspace{0.6em}
+\begin{tcolorbox}[plainbox]
+\textbf{Content and ethics note.} The exhibits contain religious curses, antisemitic and sectarian language, and violent slogans, quoted for analysis. Names and avatars of private individuals are redacted, following the Association of Internet Researchers' guidelines (Section~\ref{sec:data}). No person depicted in a photograph is identified. The translations are the author's and require native-speaker review before publication (Section~\ref{sec:limits}).
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introduction}\label{sec:intro}
+
+A screenshot is a witness with one eye. It shows what was posted and hides who posted it, why, under what threat, and to whom the machine then showed it. Kurosawa built a film on the observation that four honest witnesses to one event can give four incompatible accounts, each shaped by what its teller needed to be true~\cite{kurosawa1950}. The short-form feed is a Rashomon run at industrial scale, with a fifth witness added: a ranking model that has no story of its own but rewards whichever story keeps the viewer watching.
+
+The article starts from five screenshots taken from Facebook on a single afternoon (Figures~\ref{fig:imam}--\ref{fig:threads}). In one, an imam in Gaza tells Hamas's leaders to fear God in their treatment of their people. In another, a wedding procession is captioned with the bitter line \emph{``your blessings, O Flood''}, Gazan sarcasm aimed at the 7~October attack that Hamas named the al-Aqsa Flood. A commenter rebukes the dancers for singing instead of fighting. The groom's side answers that the rebuker cannot spell the word for \emph{sacrifice} and is fighting from behind a keyboard. The platform's machine translation turns the rebuke's ``rifles'' into ``burdens'' and the reply's ``keyboard gunslinger'' into ``a keyboard typo''. An English-only reader therefore receives a quarrel about weapons and standing as a muddle about burdens and typing errors. That error, small and verifiable, is the subject of this article in miniature: \emph{the further a message travels from its source, the more of its meaning is set by intermediaries the source never chose}.
+
+The historical parallel is the transatlantic funding of the Irish Troubles. The Irish Northern Aid Committee (NORAID), founded in New York in 1969--70, raised money in Irish-American bars and at dinners for the declared relief of republican prisoners' families. British, Irish, and American authorities consistently alleged that much of it bought weapons~\cite{holland1987,wilson1995,csm1985}. The donor could not see where the dollar went. Akerlof called this structure a market with quality uncertainty~\cite{akerlof1970}. The Belfast punk band Stiff Little Fingers put it in a song title, \emph{Each Dollar a Bullet}~\cite{slf1991}. Today the currency is attention rather than dollars, but the structure is the same: a distant audience subsidizes a narrative whose costs fall on people the audience will never meet.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A transdisciplinary review that joins information economics, moral-panic sociology, existentialist ethics, propaganda studies, and empirical work on ranking algorithms into one causal sketch (Section~\ref{sec:lit}, Figure~\ref{fig:loop}).
+\item A trilingual (Arabic, English, Hebrew) exhibit corpus with element-by-element analysis, including two documented machine-translation failures (Sections~\ref{sec:data}--\ref{sec:exhibits}).
+\item Two toy models with machine-checked results: an odds-multiplication law for engagement ranking (Proposition~\ref{prop:feedback}) and a credibility-collapse threshold for planted dissent footage (Proposition~\ref{prop:lemons}) (Section~\ref{sec:models}).
+\item A three-corpus rhetorical comparison and a structural comparison of delegitimizing rhetoric with the rhetoric of National Socialism and of revolutionary communism, identifying one invariant (Section~\ref{sec:rhetoric}).
+\item A NORAID control case read through \emph{Each Dollar a Bullet} (Section~\ref{sec:noraid}), and an explicit qualitative causal inference that tests, and partly corrects, the article's motivating hypothesis (Section~\ref{sec:inference}).
+\end{enumerate}
+
+\paragraph{Structure of the article.} Section~\ref{sec:lit} reviews the literature in five strands, each of which supplies a mechanism used later. Section~\ref{sec:data} states the data, translation protocol, and coding scheme. Section~\ref{sec:exhibits} analyses the exhibits element by element. Section~\ref{sec:models} formalizes two mechanisms from Section~\ref{sec:lit} as toy models. Section~\ref{sec:rhetoric} compares the three corpora and the totalitarian precedents. Section~\ref{sec:noraid} sets the Troubles alongside as a control. Section~\ref{sec:inference} draws the causal inference and specifies quantitative tests. Section~\ref{sec:limits} states limitations, and Section~\ref{sec:concl} concludes. Appendix~\ref{app:annot} annotates every source and links it to the sections that use it. Appendix~\ref{app:battery} reports the verification battery.
+
+\paragraph{Status of statements.} Propositions are mathematical statements about the toy models and carry a status tag: \texttt{[Lean: \ldots]} means the statement as written is type-checked, and \texttt{[Computation: \ldots]} means exact symbolic or rational-arithmetic verification. Empirical premises (poll figures, vote shares, platform behaviour, what a post says) are \emph{taken as given} from the cited sources and are not certified by the battery. Codings in Figure~\ref{fig:matrix} are the author's interpretive judgments on a purposive sample, not estimates of any population quantity.
+
+%=====================================================================
+\section{Transdisciplinary literature review}\label{sec:lit}
+
+The review is organized by mechanism rather than discipline, because each mechanism is needed later. Strand~A supplies the market structure, B the psychology of repetition, C the machine that does the repeating, D the social reaction, and E the moral vocabulary.
+
+\subsection{A. Asymmetric information and the economics of distance}\label{sec:lit:info}
+Akerlof showed that when buyers cannot tell good cars from lemons, they price every car as an average one, owners of good cars withdraw, and the market can unravel~\cite{akerlof1970}. Stiglitz generalized the point: markets with imperfect information are the rule, and their equilibria are generally inefficient~\cite{stiglitz2002}. Two transfers carry the theory into political communication. First, a \emph{donor} to a distant cause buys an unobservable good. NORAID's ``relief'' and the Holy Land Foundation's ``charity'' were both judged, by courts or officials, to have pooled humanitarian and military uses that the donor could not separate~\cite{csm1985,doj2009hlf}. Second, a \emph{viewer} of a dissent video buys an unobservable provenance. When governments circulate misdated or coerced clips (Section~\ref{sec:exhibits}, Exhibit~I1), viewers rationally discount all clips, including genuine ones. Section~\ref{sec:models:lemons} formalizes this second transfer.
+
+\subsection{B. Repetition, fluency, and the ``big lie''}\label{sec:lit:repetition}
+The phrase ``big lie'' comes from a passage in \emph{Mein Kampf} that accuses Jews of using the technique. The accusation is projection, and the projection is itself an instance of the invariant identified in Section~\ref{sec:rhetoric:invariant}~\cite{hitler1925}. The U.S. Office of Strategic Services' wartime profile turned the accusation around and described it as Hitler's own rule of practice~\cite{langer1943}. Ellul argued that modern propaganda works less by persuasion than by saturation: it surrounds the individual until the claim becomes the environment~\cite{ellul1965}. The experimental literature supplies the mechanism. Repeated statements are rated truer than new ones, which is the illusory-truth effect~\cite{hasher1977}. The effect survives contrary knowledge~\cite{fazio2015} and operates after a single prior exposure to fabricated headlines~\cite{pennycook2018}. Corrections rarely erase the original claim's continued influence~\cite{lewandowsky2012}. Arendt drew the political conclusion: the goal of organized lying is not that the lie be believed but that citizens lose the ability to tell true from false~\cite{arendt1951,arendt1967}. That is precisely the end state of the lemons model in Section~\ref{sec:models:lemons}.
+
+\subsection{C. Ranking machines and narrative feedback loops}\label{sec:lit:algo}
+A ranking model is a repetition engine with a learned objective. Large-scale evidence shows the following:
+\begin{enumerate*}[label=(\roman*)]
+\item false rumours on Twitter spread farther and faster than true ones, and humans rather than bots drove the gap~\cite{vosoughi2018};
+\item moral-emotional words raise diffusion by roughly a fifth per word~\cite{brady2017};
+\item posts about the political out-group draw more engagement than posts about the in-group~\cite{rathje2021};
+\item Twitter's ranked feed amplified political content relative to a randomized chronological holdout of about two million accounts~\cite{huszar2022};
+\item engagement-based ranking amplifies emotionally charged, out-group-hostile content beyond what users say they want~\cite{milli2025}.
+\end{enumerate*}
+Effects on attitudes are smaller and less certain than effects on exposure. A 2023 field experiment replacing Facebook's ranked feed with a chronological one changed what users saw far more than what they believed~\cite{guess2023}. That finding constrains every causal claim made in Section~\ref{sec:inference}. Computer scientists have named the loop. Recommenders trained on data their own recommendations produced homogenize what users see~\cite{chaney2018} and can enter \emph{degenerate feedback loops} in which a user's interests narrow without bound~\cite{jiang2019}. Audits trace migration paths toward more extreme channels~\cite{ribeiro2020}. For this conflict specifically, an audit of U.S. TikTok found roughly seventeen pro-Palestinian posts for every pro-Israeli one. Amplification favoured each side at different times, and mean views were driven by a few viral outliers rather than by typical posts~\cite{edelson2024}. Platform translation and moderation are further layers. Meta's commissioned human-rights review found Arabic content over-enforced relative to Hebrew in 2021~\cite{bsr2022}, Human Rights Watch documented systemic removals in 2023~\cite{hrw2023}, and Instagram's translator briefly rendered a Palestinian user's bio as ``Palestinian terrorists'' before Meta apologized~\cite{media404}. Benkler and colleagues caution that platform effects are conditioned by the media ecosystems they sit in~\cite{benkler2018}, and Wardle and Derakhshan's distinction among mis-, dis-, and mal-information supplies the vocabulary used in Section~\ref{sec:exhibits}~\cite{wardle2017}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=6mm and 9mm, every node/.style={font=\small}, box/.style={draw,rounded corners=2pt,fill=gray!8,minimum width=27mm,minimum height=8mm,align=center}, ar/.style={-{Stealth[length=2.2mm]},thick}]
+\node[box] (event) {Event on the ground\\(costs borne locally)};
+\node[box, right=of event] (clip) {Short clip\\(context stripped)};
+\node[box, right=of clip] (rank) {Engagement ranker\\(odds $\times\rho$, Prop.~\ref{prop:feedback})};
+\node[box, below=of rank] (expo) {Repeated exposure\\(illusory truth)};
+\node[box, left=of expo] (belief) {Distant belief\\and moral panic};
+\node[box, left=of belief] (supply) {Creators and states\\supply what pays};
+\draw[ar] (event) -- (clip); \draw[ar] (clip) -- (rank); \draw[ar] (rank) -- (expo);
+\draw[ar] (expo) -- (belief); \draw[ar] (belief) -- (supply); \draw[ar] (supply) -- (clip);
+\draw[ar,dashed,gray] (supply.west) -- ++(-0.35,0) |- node[pos=0.25,left,align=right,font=\footnotesize]{planted or\\misdated clips\\(Prop.~\ref{prop:lemons})} (event.west);
+\end{tikzpicture}
+\caption{The narrative feedback loop assembled from Strands~A--D. Solid arrows: mechanisms with experimental or audit support (Section~\ref{sec:lit}). Dashed arrow: injection of false provenance, documented for specific cases (Section~\ref{sec:exhibits}). The loop has no step at which the people who bore the event's costs are consulted.}
+\label{fig:loop}
+\end{figure}
+
+\subsection{D. Moral panic and the folk devil}\label{sec:lit:panic}
+Cohen defined a moral panic as a condition or group ``defined as a threat to societal values'' and presented ``in a stylized and stereotypical fashion'' by media, experts, and moral entrepreneurs~\cite{cohen1972}. Goode and Ben-Yehuda added five criteria: concern, hostility, consensus, disproportionality, and volatility~\cite{goode1994}. A ranking model that rewards out-group animosity (Strand~C) is a disproportionality engine. It also runs in every direction at once, producing a different folk devil for each audience: the ``Pallywood'' fabricator, the ``Zionist'' genocidaire, the ``keyboard warrior'' abroad. The last of these, as Section~\ref{sec:exhibits} shows, is the folk devil that Gazans themselves name.
+
+\subsection{E. Bad faith, nationalism, and the gaze from afar}\label{sec:lit:sartre}
+Sartre defined bad faith as a lie to oneself about one's own freedom: treating one's choices as necessities, or others' suffering as a role they were born to play~\cite{sartre1943}. In \emph{Anti-Semite and Jew} he argued that the anti-Semite chooses a fixed essence for the Jew so as to escape the burden of judging individuals~\cite{sartre1946}. Orwell's ``Notes on Nationalism'' supplies the matching political psychology. The nationalist's loyalty attaches to a power unit, and ``there is no crime \ldots\ which cannot be condoned when `our' side commits it''. Transferred nationalism, a passion for a country not one's own, is the purest form because it costs nothing~\cite{orwell1945}. Orwell's companion essay adds that political language is designed ``to make lies sound truthful and murder respectable''~\cite{orwell1946}. Bar-Tal turned these intuitions into a typology of \emph{delegitimization} (dehumanization, outcasting, negative trait characterization, use of political labels, and group comparison) that excludes a group from the set of those owed moral treatment~\cite{bartal1990,bartal2012}. That typology is the backbone of code T4 in Section~\ref{sec:data:coding}.
+
+Two American presidents bracket the review's practical stakes. Theodore Roosevelt warned that the muckraker who sees only filth ``becomes not a help but one of the most potent forces for evil''~\cite{roosevelt1906}. Eisenhower warned of the ``unwarranted influence'' of a complex whose interests diverge from the public's~\cite{eisenhower1961}. The attention economy is such a complex. And the aphorism usually given to Twain, that a lie gets halfway round the world before the truth has its boots on, is itself misattributed and predates him~\cite{qi2014}. That fits a review about how attributions travel.
+
+%=====================================================================
+\section{Data, translation, and coding}\label{sec:data}
+
+\paragraph{Corpus.} Fifteen exhibits in three corpora (Table~\ref{tab:corpus}):
+\begin{itemize}
+\item \emph{Gaza (G1--G7)}: five screenshots taken by the author on Facebook on a single day in December 2026.
+\item \emph{Israel (I1--I4)}: Israeli posts documented in verified reporting (Euronews' fact-checking unit, the Associated Press) or by the organizers' own published slogans.
+\item \emph{West (W1--W3)}: Western statements, chants, and images documented in campus and news reporting.
+\end{itemize}
+This network blocked direct retrieval from X, TikTok, Instagram, and Facebook, so non-Gazan exhibits are presented through screenshots of the verifying reports (Figures~\ref{fig:euronews}--\ref{fig:ap}) or as transcriptions with citations. They are never presented as reconstructed posts. The sample is \emph{purposive}: chosen to display mechanisms, not to estimate frequencies.
+
+\paragraph{Ethics.} Private individuals' names and avatars are redacted and no photographed person is identified, following AoIR guidelines~\cite{franzke2020}.
+
+\paragraph{Translation protocol.} Every exhibit is given in its original language and in the other two of Arabic, English, and Hebrew. Gazan Arabic is Levantine colloquial, with orthography that departs from Modern Standard Arabic (e.g.\ \AR{قلان} for ``jerrycans'', from English \emph{gallon}). Where the platform supplied its own machine translation, it is shown beside the author's translation, and the differences are analysed as data. Hebrew renderings of English-reported Hebrew originals (Exhibit~I2) are marked \emph{back-translation}, because the original wording could not be retrieved.
+
+\paragraph{Coding.}\label{sec:data:coding} Six themes, each defined by an observable textual feature:
+\begin{itemize}
+\item \textbf{T1} material conditions (water, shelter, food, captivity);
+\item \textbf{T2} leadership accountability (blame directed at a leadership as distinct from its population);
+\item \textbf{T3} valorization of armed struggle or sacrifice;
+\item \textbf{T4} collective delegitimization (any of Bar-Tal's five categories~\cite{bartal1990} applied to a whole people, faith, or polity);
+\item \textbf{T5} affirmation of ordinary life or coexistence;
+\item \textbf{T6} a contest over the speaker's \emph{standing} to speak (distance, authenticity, competence).
+\end{itemize}
+An exhibit may carry several codes. Codes are binary. The matrix is reported in full (Figure~\ref{fig:matrix}) so that a reader can disagree cell by cell.
+
+\begin{table}[t]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lllY@{}}
+\toprule
+ID & Corpus & Form & Source and status\\
+\midrule
+G1 & Gaza & video caption & Facebook reel, page ``\AR{أصحاب الحق}'', Jusoor News watermark; Fig.~\ref{fig:imam}\\
+G2a--b & Gaza & comment images & two image-cards posted as comments under G1; Fig.~\ref{fig:cards}\\
+G3 & Gaza & video overlay & wedding reel, northern Gaza; Fig.~\ref{fig:wedding}\\
+G4--G7 & Gaza & comments & thread under G3, Arabic and platform-English views; Fig.~\ref{fig:threads}\\
+I1 & Israel & official post & PM's Arabic-language spokesman; misdated video~\cite{euronews2023}; Fig.~\ref{fig:euronews}\\
+I2 & Israel & soldiers' video & posted on X by a media personality; verified by AP~\cite{ap2023}; Fig.~\ref{fig:ap}\\
+I3 & Israel & graffiti photo & soldier-posted photo, Gaza~\cite{ap2023}\\
+I4 & Israel & protest slogan & ``Jews and Arabs refuse to be enemies''~\cite{csm2014}\\
+W1 & West & joint statement & Harvard student groups, 7--8 Oct.\ 2023~\cite{crimson2023a}\\
+W2 & West & chants & campus ``week of action'', Dec.\ 2023~\cite{crimson2023b}\\
+W3 & West & AI image & ``All Eyes on Rafah'', May 2024~\cite{rafah2024}\\
+\bottomrule
+\end{tabularx}
+\caption{The exhibit corpus. G-exhibits are first-hand screenshots; I- and W-exhibits are cited documentation.}
+\label{tab:corpus}
+\end{table}
+
+%=====================================================================
+\section{Exhibits: an element-by-element reading}\label{sec:exhibits}
+
+\subsection{The Gazan corpus}\label{sec:exhibits:gaza}
+
+\begin{figure}[p]
+\centering
+\begin{minipage}[t]{0.31\linewidth}\centering
+\includegraphics[width=\linewidth]{figs/imam.png}
+\captionof{figure}{G1: ``An Imam in Gaza sends a message to Hamas leaders: Fear Allah in your people.'' (platform translation of the Arabic caption).}\label{fig:imam}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.33\linewidth}\centering
+\includegraphics[width=\linewidth]{figs/cards.png}
+\captionof{figure}{G2a (top) and G2b (bottom): image-cards posted as comments under G1. Commenter identity redacted; persons in the collage not identified.}\label{fig:cards}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\linewidth}\centering
+\includegraphics[width=\linewidth]{figs/wedding_captions.png}
+\captionof{figure}{G3: overlay text of a wedding reel (faces cropped out) and the platform's translated caption, ``Your Blessings O The Flood''.}\label{fig:wedding}
+\end{minipage}
+\end{figure}
+
+\begin{exhibit}{G1 (Fig.~\ref{fig:imam}) \quad imam's message, caption}
+Platform EN & An Imam in Gaza sends a message to Hamas leaders: Fear Allah in your people.\\
+AR (back-tr.) & \AR{إمام في غزة يوجّه رسالة إلى قادة حماس: اتقوا الله في شعبكم}\\
+HE & \HE{אימאם בעזה שולח מסר למנהיגי חמאס: יראו את אלוהים ביחסכם לעמכם.}\\
+\end{exhibit}
+
+\noindent\emph{Elements.} Location tag \AR{قطاع غزة} (``Gaza Strip''); watermark of Jusoor News; posting page \AR{أصحاب الحق} (``People of the Right''). The Arabic original sat behind ``Show original'' and was not captured, so the Arabic line is a back-translation. The idiom \emph{ittaqū Allāh fī} (``fear God concerning'') is the classical form of rebuke to a ruler for mistreating those in his charge. It is \textbf{T2} in its most traditional register: the speaker separates the rulers from the ruled and holds the rulers answerable.
+
+\begin{exhibit}{G2a (Fig.~\ref{fig:cards}, top) \quad card citing a defected Brotherhood official}
+AR & \AR{سرقة التنظيم الإخواني لأموال المسلمين. يقول علي عشماوي، القيادي الإخواني المنشق عن التنظيم السري: «إنهم يطالبون بفتح باب التطوع لإنقاذ الأقصى، وما أشبه الليلة بالبارحة، ففتح باب التطوع يعني فتح معسكرات التدريب، ومعناه فتح باب التبرع لجمع المال من جديد، ثم شراء السلاح، ثم تخزينه لحساب الإخوان، وتتكدس خزانة الإخوان بالأموال من تبرعات المسلمين من كل الدول الإسلامية؛ يتكرر ما حدث سنة 1948 وأكثر بكثير»}\\
+EN & ``The Brotherhood organization's theft of Muslims' money.'' Ali Ashmawi, the Brotherhood leader who defected from the Secret Apparatus, says: ``They demand that the door be opened for volunteers to save al-Aqsa. How much tonight resembles last night! Opening the door to volunteers means opening training camps; that means opening the door to donations to raise money anew, then buying weapons, then storing them on the Brotherhood's account, and the Brotherhood's treasury piles up with Muslims' donations from every Islamic country. What happened in 1948 repeats itself, and much more.''\\
+HE & \HE{גניבת כספי המוסלמים בידי ארגון האחים המוסלמים. עלי עשמאוי, בכיר באחים שערק מהמנגנון החשאי, אומר: „הם דורשים לפתוח את שער ההתנדבות להצלת אל-אקצא — ומה דומה הלילה לאמש. פתיחת שער ההתנדבות פירושה פתיחת מחנות אימונים, ופירושה פתיחת שער התרומות לגיוס כסף מחדש, אחר כך קניית נשק ואחסונו על חשבון האחים, וקופת האחים מתמלאת בתרומות מוסלמים מכל מדינות האסלאם; מה שקרה ב־1948 חוזר על עצמו, ובהרבה יותר.״}\\
+\end{exhibit}
+
+\noindent\emph{Elements.} A defector's memoir (cited on the card as \emph{The Secret History of the Muslim Brotherhood}, p.~17, edition unverified) is deployed in a Gazan comment thread to accuse the Brotherhood, Hamas's parent movement, of converting pious donations into arms and treasury. \textbf{This is NORAID's structure described from inside the Arab world}: a relief appeal that is fungible with a weapons budget (Section~\ref{sec:noraid}). Coded \textbf{T2}.
+
+\begin{exhibit}{G2b (Fig.~\ref{fig:cards}, bottom) \quad ``where Gaza's money went''}
+AR & \AR{لِمَن ما زال يسأل: (هنا ذهبت أموال غزّة) كلّما زاد جوع أهلنا في غزّة، كَبُرت بطونهم..!! فاللّهمّ املأها نارًا وعفنًا. اللهمّ العن حماس الإخوَنجيّة، والشّيعة، واليهود، وكل مَن تاجَر بدماء المسلمين}\\
+EN & For anyone still asking $\rightarrow$ (this is where Gaza's money went): the hungrier our people in Gaza grew, the bigger their bellies grew..!! So, O God, fill them with fire and rot. O God, curse Brotherhood-Hamas, and the Shia, and the Jews, and everyone who has traded in the blood of Muslims.\\
+HE & \HE{למי שעדיין שואל: (לכאן הלך הכסף של עזה): ככל שגבר הרעב של בני עמנו בעזה, כך גדלו כרסיהם..!! לכן, אלוהים, מלא אותן באש ובריקבון. אלוהים, קלל את חמאס של האחים, ואת השיעים, ואת היהודים, וכל מי שסחר בדם המוסלמים.}\\
+\end{exhibit}
+
+\noindent\emph{Elements.} A photo collage, which the card asserts shows Hamas leaders (unverified here), puts visible weight beside famine: \textbf{T1}+\textbf{T2}. The closing curse then widens from a leadership to two entire communities, the Shia and the Jews: \textbf{T4}. The Gazan corpus is not free of collective delegitimization. Here it appears in the same breath as an accountability claim, as a curse appended by one commenter.
+
+\begin{exhibit}{G3 (Fig.~\ref{fig:wedding}) \quad wedding reel overlay}
+AR & \AR{صرنا نعبي المياه في قِرَب وفي قلان، سكنو الناس في الخيام، بركاتك يا طوفان}\\
+EN & We've come to filling water in waterskins and jerrycans; people have moved into tents. Your blessings, O Flood.\\
+HE & \HE{הגענו למצב שאנחנו ממלאים מים בנאדות ובג׳ריקנים; אנשים עברו לגור באוהלים. אלה ברכותיך, הו „מבול״.}\\
+Platform EN & ``Your Blessings O The Flood''\\
+\end{exhibit}
+
+\noindent\emph{Elements.} The vocative \AR{يا طوفان} (``O Flood'') addresses Hamas's name for the 7~October operation, \emph{Ṭūfān al-Aqṣā}. \AR{بركاتك} (``your blessings'') is antiphrasis: the line credits the operation with the jerrycans and the tents. The register is the sarcasm of people who know exactly who to blame and say so at a wedding, which is itself an act of \textbf{T5}. The platform's ``O The Flood'' keeps the words and loses the target. A non-Arabic reader cannot tell that ``the Flood'' is a proper name for a military operation, so the sarcasm reads as piety. Coded \textbf{T1}, \textbf{T2}, \textbf{T5}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.42\linewidth]{figs/thread_ar.png}\hspace{0.04\linewidth}
+\includegraphics[width=0.42\linewidth]{figs/thread_mt.png}
+\caption{G4--G7: the same comment thread under G3, viewed in the original (left) and in the platform's English machine translation (right). Private names and avatars redacted.}
+\label{fig:threads}
+\end{figure}
+
+\begin{exhibit}{G4 (Fig.~\ref{fig:threads}) \quad commenter's rebuke}
+AR & \AR{هيك اول درجات النزول. بدل ماتحملو البواريد وبوجه اليهود سرتو تغنو، وضد ابناء جلدتكم ومن ظحو لأجل الارض}\\
+EN & This is the first rung of the descent: instead of carrying rifles and [standing] in the face of the Jews, you've taken to singing, and [turned] against your own kin and those who sacrificed for the land.\\
+HE & \HE{זו המדרגה הראשונה של הירידה: במקום לשאת רובים ולעמוד מול היהודים, התחלתם לשיר — ונגד בני עמכם ונגד אלה שהקריבו את עצמם למען האדמה.}\\
+Platform EN & ``Instead of carrying the burdens and the face of the Jews, they sing and against the sons of your flesh and those who sacrificed themselves for the land''\\
+\end{exhibit}
+
+\noindent\emph{Elements.} \AR{البواريد} is Levantine plural of \emph{bārūda}, ``rifle''. The platform renders it ``burdens'', probably by confusion with a different root, and so deletes the call to arms. The platform also shifts ``you've taken to singing'' (second person, accusatory) into ``they sing'' (third person, descriptive). The spelling \AR{ظحو} for \AR{ضحوا} is inferred from the reply (G5) and is uncertain at screenshot resolution. Coded \textbf{T3} (valorization: the wedding is a betrayal of the dead) and \textbf{T6} (it attacks the singers' standing).
+
+\begin{exhibit}{G5 (Fig.~\ref{fig:threads}) \quad the author's reply}
+AR & \AR{[@commenter] اسمه تضحية مش تظحية. بنفعش تكون طخيخ كيبورد وبتعرفش تكتب لغة عربية}\\
+EN & It's spelled \emph{taḍḥiya} [``sacrifice''], not \emph{taẓḥiya}. You can't be a keyboard gunslinger and not know how to write Arabic.\\
+HE & \HE{כותבים „תַדְחִיָה״ (הקרבה), לא „תַזְחִיָה״. אי אפשר להיות לוחם מקלדת ולא לדעת לכתוב ערבית.}\\
+Platform EN & ``His name is sacrifice, not a protest. It can't be a keyboard typo and you can't write in Arabic.''\\
+\end{exhibit}
+
+\noindent\emph{Elements.} \AR{طخيخ} is colloquial for one who shoots a lot, from \AR{طخ} ``to shoot''. \AR{طخيخ كيبورد} is the Levantine equivalent of ``keyboard warrior''. The platform produces ``keyboard typo'' and ``not a protest'', and so turns a sharp riposte about \emph{who has earned the right to demand sacrifice} into a muddle about typing. This is the article's thesis in one line. \textbf{T6} is the Gazan defence against the distant valorizer: \emph{you do not pay, so you do not get a vote}. G6, of which only the platform's English survives, makes the same point: critics ``attack you from behind the air conditioner because of their lack of skills''. G7, a well-wisher writing \AR{الله يفرحكم، اختكم من مصر} (EN ``May God gladden you, your sister from Egypt''; HE \HE{שאלוהים ישמח אתכם — אחותכם ממצרים}), is the ordinary reply of ordinary life (\textbf{T5}).
+
+\subsection{The Israeli corpus}\label{sec:exhibits:israel}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[t]{0.48\linewidth}\centering
+\includegraphics[width=\linewidth]{figs/euronews_factcheck.png}
+\captionof{figure}{Euronews fact-check of I1, captured 20 Dec.\ 2026~\cite{euronews2023}.}\label{fig:euronews}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}\centering
+\includegraphics[width=\linewidth]{figs/ap_soldier_videos.png}
+\captionof{figure}{AP report documenting I2 and I3, captured 20 Dec.\ 2026~\cite{ap2023}.}\label{fig:ap}
+\end{minipage}
+\end{figure}
+
+\begin{exhibit}{I1 (Fig.~\ref{fig:euronews}) \quad PM's Arabic-language spokesman, Nov.\ 2023}
+EN (orig.) & Gazans have had it with Hamas and started demonstrating in order to topple its brutal terrorist rule after it destroyed their lives yet again.\\
+AR & \AR{لقد سئم الغزّيون من حماس وبدأوا بالتظاهر لإسقاط حكمها الإرهابي الوحشي بعد أن دمّرت حياتهم مرة أخرى.}\\
+HE & \HE{תושבי עזה מאסו בחמאס והחלו להפגין כדי להפיל את שלטון הטרור האכזרי שלו, אחרי שהרס את חייהם פעם נוספת.}\\
+Chant in clip & \AR{الشعب يريد إسقاط حماس} \quad (EN ``The people want the fall of Hamas''; HE \HE{העם רוצה את נפילת חמאס})\\
+\end{exhibit}
+
+\noindent\emph{Elements.} The chant was real. The date and place were wrong. Euronews, the geolocators, and the clip's own author established that it came from the July~2023 cost-of-living protests in northern Gaza, months before the war, and official state accounts deleted the post after sharing it~\cite{euronews2023}. Formally the post is \textbf{T2}: it separates Gazans from Hamas, as G1 and G3 do. In Wardle and Derakhshan's scheme it is \emph{mis-contextualized genuine content}~\cite{wardle2017}. Its harm falls less on Hamas than on Gazan dissent itself. Every later genuine clip, such as the March~2025 Beit Lahia protests reported by Reuters and others~\cite{opb2025}, arrives pre-discounted, and some participants said they regretted protesting once Israeli media amplified them. Witness reports that Israeli forces coerced some on-camera condemnations of Hamas~\cite{national2024} deepen the discount. Section~\ref{sec:models:lemons} models this.
+
+\begin{exhibit}{I2 (Fig.~\ref{fig:ap}) \quad soldiers' song, posted on X, Dec.\ 2023}
+EN (AP) & ``Gaza we have come to conquer \ldots\ We know our slogan -- there are no people who are uninvolved.''\\
+HE (back-tr.) & \HE{„באנו לכבוש את עזה … אנחנו מכירים את הסיסמה שלנו — אין בלתי מעורבים.״}\\
+AR & \AR{«جئنا لنحتلّ غزة… نعرف شعارنا: لا يوجد غير متورّطين.»}\\
+\end{exhibit}
+
+\begin{exhibit}{I3 \quad graffiti photographed by a soldier~\cite{ap2023}}
+EN (AP) & ``instead of erasing graffiti, let's erase Gaza''\\
+HE (back-tr.) & \HE{„במקום למחוק גרפיטי, בואו נמחק את עזה״}\\
+AR & \AR{«بدل محو الغرافيتي، لنمحُ غزة»}\\
+\end{exhibit}
+
+\noindent\emph{Elements.} ``No uninvolved'' is the purest specimen of \textbf{T4} in the corpus. It abolishes the category of civilian by assigning guilt to everyone by place of residence. The AP reports that the Israeli military pledged disciplinary action and called the cases isolated, while critics said such videos were ``largely shrugged off in Israel''~\cite{ap2023}. Both statements describe a \emph{tail}. The question Section~\ref{sec:rhetoric} asks is where the tail sits relative to each corpus's centre.
+
+\begin{exhibit}{I4 \quad coexistence slogan (Hebrew--Arabic signs, 2014 onward)~\cite{csm2014}}
+EN & Jews and Arabs refuse to be enemies.\\
+HE & \HE{יהודים וערבים מסרבים להיות אויבים}\\
+AR & \AR{يهود وعرب يرفضون أن يكونوا أعداء}\\
+\end{exhibit}
+
+\noindent\emph{Elements.} Pure \textbf{T5}, and bilingual by design: the slogan is one of the few exhibits whose meaning survives every translation because it was composed in two languages from the start.
+
+\subsection{The Western corpus}\label{sec:exhibits:west}
+
+\begin{exhibit}{W1 \quad campus joint statement, 7--8 Oct.\ 2023~\cite{crimson2023a}}
+EN (orig.) & ``We, the undersigned student organizations, hold the Israeli regime entirely responsible for all unfolding violence.''\\
+AR & \AR{«نحن المنظمات الطلابية الموقّعة أدناه نحمّل النظام الإسرائيلي المسؤولية الكاملة عن كل العنف الجاري.»}\\
+HE & \HE{„אנו, ארגוני הסטודנטים החתומים מטה, מטילים על המשטר הישראלי את האחריות המלאה לכל האלימות המתרחשת.״}\\
+\end{exhibit}
+
+\begin{exhibit}{W2 \quad campus chants, Dec.\ 2023~\cite{crimson2023b}}
+EN (orig.) & ``Globalize the intifada''; ``From the river to the sea [Palestine will be free]''\\
+AR & \AR{«عولمة الانتفاضة»؛ «من النهر إلى البحر، فلسطين ستتحرّر»}\\
+HE & \HE{„להפוך את האינתיפאדה לגלובלית״; „מהנהר ועד הים, פלסטין תהיה חופשית״}\\
+\end{exhibit}
+
+\begin{exhibit}{W3 \quad AI-generated image, May 2024~\cite{rafah2024}}
+EN & All Eyes on Rafah \quad AR \AR{كل العيون على رفح} \quad HE \HE{כל העיניים על רפיח}\\
+\end{exhibit}
+
+\noindent\emph{Elements.} W1 was issued before the scale of the 7~October killings was publicly known. It assigns \emph{all} responsibility for \emph{all} violence to one polity, so the attacker's agency, which G1--G3 insist on, disappears. Several signatory groups withdrew~\cite{crimson2023a}. The coding of W1 as \textbf{T4} is the most contestable cell in Figure~\ref{fig:matrix}. The reason for it is that total causal attribution to a polity, with the other party's agency erased, is Bar-Tal's \emph{outcasting} operating at state level~\cite{bartal1990}. It is not dehumanization. W2 combines \textbf{T3} (the ``intifada'' as a model to export) with a territorial slogan whose meaning is disputed among its users. On its most common reading it denies the Israeli polity a place on the map, which is \textbf{T4} at the level of a nation, not of persons. W3 is pure \textbf{T1}, a humanitarian appeal. It is also an AI-generated image with no photographed person in it, abstraction produced by a model for distribution by a model.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figs/coding_matrix.pdf}
+\caption{Exhibit $\times$ theme coding matrix (author's binary coding of the purposive sample in Table~\ref{tab:corpus}; filled cell = theme present). T1 material conditions; T2 leadership accountability; T3 armed-struggle valorization; T4 collective delegitimization; T5 ordinary life or coexistence; T6 contest over standing. Not a frequency estimate.}
+\label{fig:matrix}
+\end{figure}
+
+%=====================================================================
+\section{Two toy models}\label{sec:models}
+
+The models are deliberately small. Each isolates one arrow of Figure~\ref{fig:loop} and asks what follows if that arrow alone is real.
+
+\subsection{Engagement ranking as odds multiplication}\label{sec:models:feedback}
+
+\begin{definition}\label{def:feedback}
+Let $w_A,w_B>0$ be the mean engagement rates of two content types $A$ and $B$, and let $p\in(0,1)$ be the share of type $A$ in a feed. One \emph{ranking round} replaces $p$ by
+$\;S(p)=\dfrac{p\,w_A}{p\,w_A+(1-p)\,w_B}$,
+the share of engagement-weighted exposure that $A$ receives. Write $\rho=w_A/w_B$ and $o=p/(1-p)$ for the odds of $A$. Given $p_0\in(0,1)$, set $p_{t+1}=S(p_t)$.
+\end{definition}
+
+\begin{proposition}\label{prop:feedback}
+In the setting of Definition~\ref{def:feedback}:
+(i) one round multiplies the odds by $\rho$: $S(p)/(1-S(p))=\rho\,p/(1-p)$;
+(ii) $o_t=\rho^t o_0$, equivalently $p_t=p_0\rho^t/(p_0\rho^t+1-p_0)$;
+(iii) if $\rho>1$ the odds rise strictly at every round, and $p_t\to1$ as $t\to\infty$.
+\lean{FeedbackLoop.odds\_step, odds\_closed, odds\_strict\_mono}\\
+\computed{check\_models.py (exact, $t\le30$; Hypothesis 300 cases)}
+\end{proposition}
+\begin{proof}
+(i) $1-S(p)=(1-p)w_B/(p w_A+(1-p)w_B)$, and dividing gives $\rho\,o$. (ii) follows from (i) by induction on $t$. (iii) $\rho^{t+1}o_0-\rho^t o_0=\rho^t o_0(\rho-1)>0$. Since $\rho^t\to\infty$, $p_t=o_t/(1+o_t)\to1$.
+\end{proof}
+
+\begin{remark}
+Part~(iii) is the simplest degenerate feedback loop~\cite{jiang2019}. A content type with a twenty per cent engagement edge ($\rho=1.2$) that starts at five per cent of the feed passes half of it after $\lceil\ln 19/\ln 1.2\rceil=17$ rounds. Figure~\ref{fig:models} (left) shows three values of $\rho$. The model has no supply response; adding one (creators producing more of what is rewarded, the lower-left box of Figure~\ref{fig:loop}) only speeds convergence. The audit evidence that out-group-hostile and moral-emotional content enjoys exactly such an edge~\cite{brady2017,rathje2021,milli2025} is the empirical premise, taken as given. Field evidence that exposure shifts attitudes only modestly~\cite{guess2023} limits what the model can claim: it predicts \emph{what is seen}, not \emph{what is believed}.
+\end{remark}
+
+\subsection{A lemons market for dissent}\label{sec:models:lemons}
+
+\begin{definition}\label{def:lemons}
+Let $G>0$ be the number of potential genuine dissent clips, each with private risk cost $k\sim\mathrm{Uniform}[0,K]$ to its maker. Let $V\in(0,K]$ be a clip's value to its maker if believed, and let $m>0$ be the volume of planted, misdated, or coerced clips that are observationally identical to genuine ones. Viewers assign every clip the credibility $c\in[0,1]$ equal to the genuine share of the pool. A maker posts iff $cV\ge k$, so genuine supply is $g(c)=G\,cV/K$. Equilibrium credibility is a fixed point of $F(c)=g(c)/(g(c)+m)=ac/(ac+m)$, where $a=GV/K$.
+\end{definition}
+
+\begin{proposition}\label{prop:lemons}
+In the setting of Definition~\ref{def:lemons}:
+(i) $c=0$ is always a fixed point;
+(ii) any fixed point $c>0$ equals $c^\ast=1-m/a$, so one exists iff $m<a$;
+(iii) if $m\ge a$ then $F(c)<c$ for every $c\in(0,1]$, so credibility collapses to $0$ from any starting point;
+(iv) if $m<a$ then $F(c)>c$ on $(0,c^\ast)$, $F'(0)=a/m>1$ and $F'(c^\ast)=m/a<1$, so $c^\ast$ is stable and $0$ is unstable.
+\lean{FeedbackLoop.lemons\_fixed, lemons\_collapse}\\
+\computed{check\_models.py (SymPy; Z3 unsat of negations of (ii)--(iv))}
+\end{proposition}
+\begin{proof}
+(i) $F(0)=0$. (ii) With $c>0$ and $ac+m>0$, $c(ac+m)=ac$ gives $ac+m=a$. (iii) $F(c)<c\iff a<ac+m$, true when $m\ge a$ and $ac>0$. (iv) $F(c)>c\iff ac+m<a\iff c<c^\ast$. The derivatives follow from $F'(c)=am/(ac+m)^2$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\linewidth]{figs/model_feedback.pdf}\hfill
+\includegraphics[width=0.49\linewidth]{figs/model_lemons.pdf}
+\caption{Left: feed share $p_t$ of the engagement-favoured type under Proposition~\ref{prop:feedback}, $p_0=0.05$, for $\rho\in\{1.1,1.3,1.6\}$ (exact values from the closed form). Right: stable credibility $c^\ast$ of dissent footage against planted volume $m$, with $a=GV/K$ normalized to $1$ (Proposition~\ref{prop:lemons}). Both are toy models; neither axis is calibrated to data.}
+\label{fig:models}
+\end{figure}
+
+\begin{remark}
+The threshold $m^\ast=GV/K$ falls as reprisal risk $K$ rises. Where dissent is dangerous, as it was in Gaza under Hamas and became dangerous in a different way once Israeli media amplified it~\cite{opb2025}, a small volume of misdated clips (I1) or coerced ones~\cite{national2024} suffices to make genuine dissent unbelievable \emph{and} not worth the risk of producing. The state that circulates a fake anti-Hamas video is not merely lying; on this model it taxes every Gazan who might have told the truth. This is Arendt's end state~\cite{arendt1967} reached through Akerlof's mechanism~\cite{akerlof1970}.
+\end{remark}
+
+%=====================================================================
+\section{Rhetorical comparison}\label{sec:rhetoric}
+
+\subsection{Three corpora, three centres of gravity}\label{sec:rhetoric:three}
+Read across Figure~\ref{fig:matrix}, the Gazan exhibits cluster on \textbf{T1}, \textbf{T2}, and \textbf{T6}. They concern water, tents, and hunger; leaders who should fear God; and who has standing to demand sacrifice. The Israeli coexistence exhibit (I4) and the Gazan wedding (G3, G7) share \textbf{T5}. Both, in the exhibits examined, are addressed to the speaker's own side or across the line, about the conditions of a common life. The Western activist exhibits (W1, W2) cluster instead on \textbf{T3} and \textbf{T4}. They valorize the armed struggle that G3 mocks and G5 says the distant cannot earn the right to demand. Their delegitimization targets a polity rather than a leadership, and they erase the accountability theme (\textbf{T2} directed at Hamas) that is the most frequent Gazan code.
+
+Thus the motivating hypothesis, that two of the three corpora resemble each other and the third centres on ethnic and national delegitimization, is \emph{supported in a qualified form}:
+\begin{enumerate}
+\item The resemblance between the Gazan and moderate Israeli exhibits lies in their \emph{direction}: toward life conditions and toward one's own or a specific leadership, never toward a whole people. It does not lie in shared content.
+\item \textbf{T4} occurs in all three corpora: G2b's curse on Jews and Shia, I2--I3's ``no uninvolved'' and ``erase Gaza'', and W1--W2. The hypothesis survives only in the form \emph{where T4 sits}. In G and I the T4 exhibits are tail phenomena: an individual commenter's curse, soldiers' videos that the military itself called aberrant~\cite{ap2023}. In W, in this sample, T4 comes from institutional statements and mass chants. That is a claim about the position of T4 within each corpus, not about its existence.
+\item The sample is purposive and small. Section~\ref{sec:inference} turns the qualified hypothesis into a test.
+\end{enumerate}
+A symmetric selection rule matters. Comparing ``non-extremist Israelis'' with ``Western pro-Palestinians'' without the same filter would build the conclusion into the sample. The stratified reading above (tail versus centre in each corpus) is the version that can survive review.
+
+\subsection{The invariant shared with National Socialism and revolutionary communism}\label{sec:rhetoric:invariant}
+National Socialist rhetoric assigned guilt by \emph{race}. ``The Jew'' was a single world-enemy, and the big-lie passage itself is a projection of that enemy's supposed method~\cite{hitler1925,arendt1951}. Revolutionary communism assigned guilt by \emph{class}. Stalin's December 1929 call to ``liquidate the kulaks as a class''~\cite{stalin1929} made a household's ledger its verdict, and the famine that followed showed what the category licensed~\cite{conquest1986}. The common structure has three elements:
+\begin{enumerate}
+\item \textbf{Categorical transfer of guilt}: a person's moral status is a function of membership (race, class, nation, place of residence), so individual innocence becomes a category error. ``There are no people who are uninvolved'' (I2) states this element in five words.
+\item \textbf{Purification teleology}: history ends when the category is removed, whether as a racially pure community, a classless society, or a territory ``free'' of a polity.
+\item \textbf{Projection}: the enemy is accused of the method one uses, as in the big-lie passage, the ``Pallywood'' charge that every Palestinian image is staged, or the charge that every Israeli is a settler-combatant.
+\end{enumerate}
+This is the invariant, and Sartre named its function: it relieves the speaker of the labour of judging persons~\cite{sartre1946}. Orwell named its fuel: transferred loyalty to a power unit whose crimes are invisible because they are ``ours''~\cite{orwell1945}. Isomorphism of structure is not equivalence of scale, intent, or consequence. The comparison classifies a rhetorical operation; it does not equate any movement in this corpus with a regime that carried that operation through to industrialized murder. Where the operation appears matters more than who performs it. In this sample it appears in all three corpora, at the extremes of two and at the institutional centre of one.
+
+%=====================================================================
+\section{The control case: NORAID and \emph{Each Dollar a Bullet}}\label{sec:noraid}
+
+NORAID raised money in Irish America from 1969--70 for the declared relief of republican prisoners' families. Irish police suspected that about half the money was diverted to arms~\cite{csm1985}. Gun-running prosecutions in the United States, and the regular recovery of U.S.-origin weapons in Northern Ireland, gave the suspicion substance~\cite{holland1987,moloney2002}. NORAID's veterans have always denied it. The U.S. Justice Department forced the organization to register as the agent of a foreign principal~\cite{wilson1995}. Guelke shows the other half of the story: Irish-American opinion was later recruited into the peace process, so that the diaspora that funded the war helped fund its end~\cite{guelke1996}.
+
+\emph{Each Dollar a Bullet} (Stiff Little Fingers, written by Jake Burns, released 1991~\cite{slf1991}) is a protest song from inside Northern Ireland addressed to transatlantic donors. It is not a republican anthem. Its title states the equation that the donor's distance hides: money given as sentiment arrives as munitions.
+
+\begin{tcolorbox}[plainbox,title={Stanza (fair-use excerpt): pending verification},fonttitle=\small\bfseries]
+The verse is not reproduced in this draft. It will be quoted (one stanza, at most eight lines, plus no more than two further single lines where the analysis needs them) once checked against the published lyric sheet of the 1991 release. A lyric quoted from memory or from an unverified transcription would be precisely the kind of unpinned citation this article criticizes.
+\end{tcolorbox}
+
+The song gives the analysis three elements, each paralleled in the Gazan exhibits:
+\begin{enumerate}
+\item \emph{Address to the distant patron}: the song speaks to the donor, not the gunman. G5 and G6 speak to the ``keyboard gunslinger'' and the critic ``behind the air conditioner''.
+\item \emph{Conversion of sentiment into ordnance}: the title's equation is G2a's complaint about volunteers' donations becoming weapons stockpiles, almost word for word.
+\item \emph{Romanticism as the medium}: the rebel ballad made the Troubles singable in Boston as the clip makes Gaza swipeable in Brooklyn. G3's ``your blessings, O Flood'' is a Gazan counter-ballad: sung at a wedding, aimed at the romance.
+\end{enumerate}
+The parallel has limits. NORAID moved money; the feed moves attention, and attention buys weapons only indirectly, through political cover, recruitment, and the pricing of a cause's legitimacy. The IRA's patrons were a self-identified diaspora; the feed's audience is largely not.
+
+%=====================================================================
+\section{Qualitative causal inference}\label{sec:inference}
+
+\subsection{The motivating argument and its hoop test}
+The argument that motivated this study runs as follows. The IRA enjoyed broad domestic support and Hamas does not. Yet distant enthusiasm for Hamas's war rivals, or exceeds, distant enthusiasm for the IRA's. The disparity therefore suggests an external force producing bad-faith advocacy. Process tracing evaluates such arguments by the tests their premises must pass~\cite{george2005,collier2011,mahoney2010}.
+
+The first premise fails a \emph{hoop test}. At its 1983 high point Sinn Féin took 13.4\% of the Northern Ireland vote and about a third of the nationalist vote. British officials judged that it could rise toward 40\% of nationalists but could not win a majority without a collapse of the constitutional SDLP~\cite{nio1985,irishtimes1983}. In October 2025, 27\% of Gaza respondents in the PCPSR poll supported Hamas, down from 41\% a year earlier. In the same poll 44\% of Gaza respondents still called the 7~October decision ``correct''~\cite{pcpsr2025}. Free-election vote share and wartime poll preference are not equivalent measures, and wartime polling in Gaza is done under conditions no Belfast pollster faced. Even so, both armed movements commanded roughly a quarter to two-fifths of their own community, and neither commanded a majority. ``Widespread support'' distinguishes the cases on neither side.
+
+\subsection{The corrected argument}
+The quantity that does distinguish them, and that the exhibits display, is the \emph{gap} between local and distant valorization, and the gap's \emph{trajectory}. Inside Gaza, valorization is falling under cost: the poll trend above, and G1--G5. Among distant audiences, measured by the volume of pro-Palestinian over pro-Israeli posts on U.S. TikTok, the roughly 17:1 ratio was reported unchanged at the war's second anniversary~\cite{edelson2024}. Volume is not valorization, and this inference is the weakest link in the chain. The corrected hypothesis is that distant valorization is decoupled from local cost. Four candidate causes can produce that decoupling:
+\begin{enumerate}[label=C\arabic*]
+\item \emph{Cost--distance asymmetry}: the structural NORAID effect. It needs no bad faith: those who do not pay do not update.
+\item \emph{Algorithmic amplification}: Proposition~\ref{prop:feedback} operating on content with an engagement edge~\cite{rathje2021,milli2025}.
+\item \emph{Organized influence operations}: documented for this war on the Israeli side. OpenAI and Meta disrupted STOIC, an Israeli firm whose fake personas targeted U.S. audiences~\cite{npr2024stoic}, and the same report named Russian, Chinese, and Iranian operations. Operations specific to the pro-Palestinian side were not verified for this article.
+\item \emph{Identity entrepreneurship}: actors for whom the cause is a status good in a domestic contest. This is Orwell's transferred nationalism~\cite{orwell1945}.
+\end{enumerate}
+The hypothesis of an external force passes the hoop test, since the gap exists and external actors demonstrably work on it. It has no \emph{smoking gun} that singles out one force, and the one documented operation ran in the opposite direction. ``Bad faith'' is a stronger claim than ``external cause''. In Sartre's sense it is a relation between persons and their own freedom~\cite{sartre1943}, and it is evidenced only by inconsistency between what a speaker demands and what the speaker risks. G4--G5 is the paradigm case, and Gazans adjudicated it themselves.
+
+\subsection{Hypotheses for quantitative testing}
+\begin{enumerate}[label=H\arabic*]
+\item \emph{Distance gradient.} Across matched posts, the T3+T4 share rises with the author's geodesic and cost distance from Gaza. Test: multilingual corpus with author-location inference and pre-registered coding, with inter-rater reliability $\kappa\ge0.7$.
+\item \emph{Algorithmic edge.} T4 content's ranked-feed share exceeds its organic-posting share. Test: sock-puppet audit with a chronological control, in the design of Huszár et al.~\cite{huszar2022}.
+\item \emph{Lemons discount.} Exposure to a debunked misdated dissent clip lowers belief in a subsequent genuine one. Test: survey experiment with randomized exposure; Proposition~\ref{prop:lemons} predicts a larger discount where respondents perceive higher reprisal risk.
+\end{enumerate}
+
+%=====================================================================
+\section{Limitations}\label{sec:limits}
+(1) The sample is purposive; no frequency claim follows from Figure~\ref{fig:matrix}. (2) Coding is single-coder; a second, blind coder is required before H1. (3) Translations are the author's; Levantine Arabic and Hebrew renderings require native-speaker review. Exhibits G1 (Arabic) and I2--I3 (Hebrew) are back-translations. (4) Non-Gazan exhibits are seen through reporting outlets, each with its own editorial position. Euronews and the AP were chosen because they verified provenance. (5) The \emph{Each Dollar a Bullet} stanza and the Ashmawi edition are unverified and flagged as such. (6) The toy models are uncalibrated; the propositions are certified, and their premises are taken as given.
+
+\section{Conclusion}\label{sec:concl}
+The people of Gaza, in the exhibits examined, speak about water, tents, hunger, and their own rulers, and they reserve particular scorn for distant cheerleaders who demand sacrifices they will not make. The machine between them and the world mistranslates the rifles, flattens the sarcasm, and, by Proposition~\ref{prop:feedback}, multiplies whatever is most engaging round after round. States inject false witnesses and, by Proposition~\ref{prop:lemons}, can price true ones out of the market. NORAID shows that none of this needed the internet. Distance alone converts other people's costs into one's own symbols. Each dollar was a bullet; each view is a vote cast by someone who will not live with the result. The remedy Roosevelt asked of the muckraker applies to the scholar as well: look at the filth, then look up from it. Here that means seeing particular people, through their own words, translated with care.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+%=====================================================================
+\appendix
+\section{Annotated bibliography}\label{app:annot}
+Annotations are grouped by the literature strand they serve (Section~\ref{sec:lit}). Each entry says what the source contributes and where it is used; the reference list above adds automatic back-links to every citing page.
+
+\subsection*{Strand A: information economics}
+\textbf{\cite{akerlof1970}} Akerlof, ``lemons'' (1970). The unravelling mechanism behind Proposition~\ref{prop:lemons}; the donor and viewer transfers of Section~\ref{sec:lit:info}.
+\textbf{\cite{stiglitz2002}} Stiglitz (2002). Nobel lecture generalizing imperfect-information equilibria; licenses treating attention markets as information markets.
+\textbf{\cite{doj2009hlf}} DOJ, Holy Land Foundation sentencing (2009). The judicially established case of charity--militancy pooling; the American analogue to NORAID in Section~\ref{sec:noraid}.
+
+\subsection*{Strand B: repetition and the big lie}
+\textbf{\cite{hitler1925}}, \textbf{\cite{langer1943}} Origin of the ``big lie'' phrase as projection, and the OSS inversion; used as primary evidence for element~3 of the invariant (Section~\ref{sec:rhetoric:invariant}).
+\textbf{\cite{ellul1965}} Ellul. Propaganda as environment rather than argument; motivates the saturation reading of Figure~\ref{fig:loop}.
+\textbf{\cite{hasher1977}}, \textbf{\cite{fazio2015}}, \textbf{\cite{pennycook2018}} The illusory-truth effect, its resistance to knowledge, and its one-exposure onset for fake headlines; the ``repeated exposure'' node of Figure~\ref{fig:loop}.
+\textbf{\cite{lewandowsky2012}} Continued influence after correction; why I1's deletion did not undo I1.
+\textbf{\cite{arendt1951}}, \textbf{\cite{arendt1967}} Arendt on totalitarian propaganda and on lying in politics; the end state that Proposition~\ref{prop:lemons} reaches by an economic route.
+
+\subsection*{Strand C: algorithms and platforms}
+\textbf{\cite{vosoughi2018}} Falsehood out-diffuses truth on Twitter; human-driven. Supports the solid arrows in Figure~\ref{fig:loop}.
+\textbf{\cite{brady2017}}, \textbf{\cite{rathje2021}} Moral-emotional language and out-group animosity raise engagement; the empirical source of $\rho>1$ in Proposition~\ref{prop:feedback}.
+\textbf{\cite{huszar2022}} Randomized holdout shows ranked feeds amplify political content; the design template for H2.
+\textbf{\cite{milli2025}} Engagement ranking amplifies divisive content beyond stated user preference; the closest empirical analogue of Definition~\ref{def:feedback}.
+\textbf{\cite{guess2023}} Chronological-feed experiment; exposure moved far more than attitudes. The principal brake on causal claims in Section~\ref{sec:inference}.
+\textbf{\cite{chaney2018}}, \textbf{\cite{jiang2019}}, \textbf{\cite{ribeiro2020}} Feedback loops and homogenization in recommenders, and radicalization pathways; formal ancestry of Proposition~\ref{prop:feedback}.
+\textbf{\cite{edelson2024}} TikTok audit of war content; the 17:1 volume ratio and time-varying amplification used in Section~\ref{sec:inference}, with its median-versus-mean caveat.
+\textbf{\cite{bsr2022}}, \textbf{\cite{hrw2023}}, \textbf{\cite{media404}} Platform moderation and translation asymmetries; context for the G4--G5 mistranslations.
+\textbf{\cite{benkler2018}}, \textbf{\cite{wardle2017}} Ecosystem framing and the mis-/dis-/mal-information vocabulary used for I1.
+\textbf{\cite{npr2024stoic}} OpenAI/Meta disruption of an Israeli-commissioned influence operation; the one documented instance of C3.
+
+\subsection*{Strand D: moral panic}
+\textbf{\cite{cohen1972}}, \textbf{\cite{goode1994}} Folk devils and the five criteria; used to read the ranker as a disproportionality engine (Section~\ref{sec:lit:panic}).
+
+\subsection*{Strand E: ethics and delegitimization}
+\textbf{\cite{sartre1943}}, \textbf{\cite{sartre1946}} Bad faith and the anti-Semite's flight from judgment; the function of the invariant and the criterion for bad faith in Section~\ref{sec:inference}.
+\textbf{\cite{orwell1945}}, \textbf{\cite{orwell1946}} Transferred nationalism and political language; C4 and the reading of W1--W2.
+\textbf{\cite{bartal1990}}, \textbf{\cite{bartal2012}} The delegitimization typology that defines code T4.
+\textbf{\cite{stalin1929}}, \textbf{\cite{conquest1986}} Class-based guilt transfer and its consequences; the communist instance of the invariant.
+\textbf{\cite{roosevelt1906}}, \textbf{\cite{eisenhower1961}}, \textbf{\cite{kurosawa1950}}, \textbf{\cite{qi2014}} Framing sources: the muckraker's duty, the warning about an interest complex, perspectival testimony, and a misattributed aphorism about lies.
+
+\subsection*{The Troubles}
+\textbf{\cite{holland1987}}, \textbf{\cite{wilson1995}}, \textbf{\cite{moloney2002}}, \textbf{\cite{csm1985}} NORAID's funding, the gun-running cases, and the foreign-agent litigation; the control case of Section~\ref{sec:noraid}.
+\textbf{\cite{guelke1996}} The diaspora's conversion to peace; the hopeful limit of the parallel.
+\textbf{\cite{nio1985}}, \textbf{\cite{irishtimes1983}} Sinn Féin vote shares and British estimates; the hoop test.
+\textbf{\cite{slf1991}} The song; lyric verification pending.
+
+\subsection*{Gaza and Israel exhibits}
+\textbf{\cite{euronews2023}} Fact-check of I1; screenshot in Figure~\ref{fig:euronews}.
+\textbf{\cite{ap2023}} AP verification of I2--I3; screenshot in Figure~\ref{fig:ap}.
+\textbf{\cite{national2024}}, \textbf{\cite{toi2024}}, \textbf{\cite{opb2025}} Coercion reports, anniversary criticism, and the Beit Lahia protests; the dissent market of Section~\ref{sec:models:lemons}. Outlets on different sides of the conflict were used deliberately.
+\textbf{\cite{pcpsr2025}} PCPSR Poll~96 as reported; the Gaza side of the hoop test.
+\textbf{\cite{crimson2023a}}, \textbf{\cite{crimson2023b}}, \textbf{\cite{csm2014}}, \textbf{\cite{rafah2024}} Documentation of W1--W3 and I4.
+
+\subsection*{Method and ethics}
+\textbf{\cite{george2005}}, \textbf{\cite{collier2011}}, \textbf{\cite{mahoney2010}} Process tracing (hoop and smoking-gun tests) and the qualitative-causal-inference programme of Section~\ref{sec:inference}.
+\textbf{\cite{franzke2020}} AoIR guidelines governing the redactions.
+
+\section{Verification battery}\label{app:battery}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Tool & Result\\
+\midrule
+Lean 4 v4.35.0 + Mathlib & \texttt{CalChecks/FeedbackLoop.lean}: 5 theorems in file, 5 printed; axioms $\subseteq$ \{propext, Classical.choice, Quot.sound\}; no \texttt{sorry}.\\
+SymPy & odds identity; fixed points $\{0,1-m/a\}$; $F'(0)=a/m$, $F'(c^\ast)=m/a$: all simplify to 0.\\
+Z3 & negations of Prop.~\ref{prop:lemons}(ii)--(iv): \texttt{unsat} (3/3).\\
+Hypothesis & 300 examples per property, 2 properties: no counterexample.\\
+Exact (Fraction) & recurrence = closed form for 5 weight pairs $\times$ 3 starts $\times$ $t\le30$.\\
+\texttt{check\_models.py} & PASS=474 FAIL=0.\\
+beartype & all check functions decorated; ran clean.\\
+mypy \texttt{--strict}, Pyright & 0 errors in \texttt{check\_models.py}.\\
+python-flint/Arb & N/A: no floating-point or limit claim needs certified bounds; limits in Prop.~\ref{prop:feedback}(iii) are proved symbolically.\\
+SageMath, Cadabra, Pint & N/A: no group theory, tensors, or physical units.\\
+jaxtyping & N/A: no arrays.\\
+CrossHair, mutmut & run in the \texttt{--full} tier only; see \texttt{BATTERY\_REPORT.txt}.\\
+Custodiet & \texttt{custodiet selftest} (v0.1.8.3, without the Lean kernel layer): PASS; supplements the environment. No certificate kind for citations exists yet; a plan is in \texttt{docs/paper\_standard/CITATION\_CERTIFICATION\_PLAN.md}.\\
+\midrule
+Not certified & every empirical premise: poll figures, vote shares, platform behaviour, the content and provenance of exhibits, translations. These are taken as given from the cited sources.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\end{document}
