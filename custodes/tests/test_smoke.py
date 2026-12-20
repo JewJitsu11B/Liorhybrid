@@ -219,6 +219,8 @@ def patch_lane(mp: pytest.MonkeyPatch, *, scope: list[str]) -> list[str]:
     mp.setattr(smoke, "claims_problems", claims_ok)
     mp.setattr(smoke, "generated_problems", claims_ok)
     mp.setattr(smoke, "scope_problems", scope_says)
+    mp.setattr(smoke, "scope_registry_problems", claims_ok)
+    mp.setattr(smoke, "import_closure_problems", claims_ok)
     mp.setattr(smoke, "mutation_stage_problems", claims_ok)
     mp.setattr(smoke, "_extra_mutation", mutation_ok)
 
@@ -310,6 +312,40 @@ def test_scope_check_finds_a_decorated_file_the_registry_does_not_declare(tmp_pa
     stale.write_text("".join(lines), encoding="utf-8")
     found, _ = smoke.scope_problems(REPO, registry=stale)
     assert {x.split()[1].rstrip(":") for x in found} == set(five), found
+
+
+def _beartype_scope_line(tmp_path: Path, old: str, new: str) -> Path:
+    """A copy of steps.toml with `old` replaced by `new` on the beartype scope line (which must hold `old`)."""
+    lines = (REPO / "steps.toml").read_text(encoding="utf-8").splitlines(keepends=True)
+    at = next(i for i, ln in enumerate(lines) if ln.startswith('scope = { paths = ["gates/attacks.py"'))
+    assert old in lines[at], old
+    lines[at] = lines[at].replace(old, new, 1)
+    out = tmp_path / "steps.toml"
+    out.write_text("".join(lines), encoding="utf-8")
+    return out
+
+
+def test_registry_scope_check_catches_a_family_written_into_paths_and_a_missing_family(tmp_path: Path) -> None:
+    """Smoke run-9b26c801df: `runtime_types` sat in the beartype scope paths with no families declared, and G8 refused
+    the certificate (scope_missing) after 15 minutes of beartype tests. Both halves are found here in seconds."""
+    problems, _ = smoke.scope_registry_problems(REPO)
+    assert problems == [], problems
+    in_paths = _beartype_scope_line(tmp_path, '"tools/doc_stats.py", ', '"runtime_types", "tools/doc_stats.py", ')
+    found, _ = smoke.scope_registry_problems(REPO, registry=in_paths)
+    assert [x.split()[:2] for x in found] == [["scope_missing", "runtime_types:"]], found
+    no_family = _beartype_scope_line(tmp_path, ', families = ["runtime_types"]', "")
+    found, _ = smoke.scope_registry_problems(REPO, registry=no_family)
+    assert [x.split()[0] for x in found] == ["scope_family"], found
+
+
+def test_import_closure_check_finds_an_imported_module_the_registry_does_not_declare(tmp_path: Path) -> None:
+    """A claw-package module the suite reaches by imports (inside functions too) and the scope omits is scope creep for
+    G8. tools/doc_stats.py is imported by name by its tests; leave it out of the registry and the check names it."""
+    problems, _ = smoke.import_closure_problems(REPO)
+    assert problems == [], problems
+    stale = _beartype_scope_line(tmp_path, '"tools/doc_stats.py", ', "")
+    found, _ = smoke.import_closure_problems(REPO, registry=stale)
+    assert [x.split()[1].rstrip(":") for x in found] == ["tools/doc_stats.py"], found
 
 
 def test_the_papers_marginal_count_is_the_re_checks_count() -> None:
