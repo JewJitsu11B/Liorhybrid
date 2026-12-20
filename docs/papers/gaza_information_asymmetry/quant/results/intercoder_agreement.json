@@ -1,0 +1,47 @@
+{
+ "n": 260,
+ "missing": [],
+ "T1": {
+  "kappa": 0.907,
+  "agreement": 0.965,
+  "positives_A": 66,
+  "positives_B": 63
+ },
+ "T2": {
+  "kappa": 0.916,
+  "agreement": 0.965,
+  "positives_A": 75,
+  "positives_B": 76
+ },
+ "T3": {
+  "kappa": 0.871,
+  "agreement": 0.992,
+  "positives_A": 9,
+  "positives_B": 7
+ },
+ "T4": {
+  "kappa": 0.921,
+  "agreement": 0.988,
+  "positives_A": 21,
+  "positives_B": 20
+ },
+ "T5": {
+  "kappa": 0.864,
+  "agreement": 0.988,
+  "positives_A": 11,
+  "positives_B": 12
+ },
+ "T6": {
+  "kappa": 0.696,
+  "agreement": 0.981,
+  "positives_A": 8,
+  "positives_B": 9
+ },
+ "stance": {
+  "kappa": 0.936,
+  "agreement": 0.958,
+  "positives_A": null,
+  "positives_B": null
+ },
+ "n_disagreements": 39
+}

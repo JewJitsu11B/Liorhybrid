@@ -120,17 +120,84 @@ def classify_stage(inp: str, out: str, model: str, batch: int = 32) -> None:
     Path(out).write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
 
 
-def sample_stage(inp: str, out: str, per_pop: int) -> None:
+RARE = ("T3", "T4", "T5")
+
+
+def sample_stage(inp: str, out: str, per_cell: int, thr: float = 0.5) -> None:
+    """Two-phase validation sample. Within each stratum, two cells: posts predicted positive on any
+    rare theme (T3-T5), and the rest. Draw per_cell from each cell (all if fewer), and record the
+    inverse inclusion probability N_cell / n_cell as a weight, so weighted se/sp are unbiased for the
+    stratum. Writes <out> (coder file: id and text only, shuffled, no stratum and no scores, so
+    coders are blind) and <out>.key.jsonl (stratum, cell, weight; never shown to coders)."""
     rng = random.Random(SEED)
-    rows = load(Path(inp))
-    by: dict[str, list[dict[str, Any]]] = {}
-    for r in rows:
-        by.setdefault(r["population"] + "|" + r["dataset"], []).append(r)
-    pick: list[dict[str, Any]] = []
-    for k in sorted(by):
-        pick += rng.sample(by[k], min(per_pop, len(by[k])))
-    Path(out).write_text("\n".join(json.dumps({"id": r["id"], "stratum": k, "text": r["text"][:1500]}, ensure_ascii=False)
-                                   for k in sorted(by) for r in pick if (r["population"] + "|" + r["dataset"]) == k) + "\n")
+    cells: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for r in load(Path(inp)):
+        rare = int(any(r["scores"][t] >= thr for t in RARE))
+        cells.setdefault((r["population"] + "|" + r["dataset"], rare), []).append(r)
+    pick: list[tuple[dict[str, Any], str, int, float]] = []
+    for (k, rare), rs in sorted(cells.items()):
+        n = min(per_cell, len(rs))
+        for r in rng.sample(rs, n):
+            pick.append((r, k, rare, len(rs) / n))
+    rng.shuffle(pick)
+    Path(out).write_text("\n".join(json.dumps({"id": r["id"], "text": r["text"][:1000]}, ensure_ascii=False)
+                                   for r, _, _, _ in pick) + "\n")
+    Path(out + ".key.jsonl").write_text("\n".join(json.dumps({"id": r["id"], "stratum": k, "rare_cell": rare, "weight": w})
+                                                  for r, k, rare, w in pick) + "\n")
+    print({f"{k}|rare={c}": (len(v), min(per_cell, len(v))) for (k, c), v in sorted(cells.items())})
+
+
+STANCES = ("pal", "isr", "both", "neither")
+
+
+def cohen_kappa(x: list[str], y: list[str]) -> float:
+    n = len(x)
+    cats = sorted(set(x) | set(y))
+    po = sum(a == b for a, b in zip(x, y)) / n
+    pe = sum((x.count(c) / n) * (y.count(c) / n) for c in cats)
+    return (po - pe) / (1 - pe) if pe < 1 else 1.0
+
+
+def agree_stage(coder_a: str, coder_b: str, out: str) -> None:
+    """Inter-coder agreement (Cohen's kappa, raw agreement) per theme and for stance, and the
+    list of items needing adjudication (any disagreement)."""
+    A = {r["id"]: r for r in load(Path(coder_a))}
+    Bc = {r["id"]: r for r in load(Path(coder_b))}
+    ids = sorted(set(A) & set(Bc))
+    res: dict[str, Any] = {"n": len(ids), "missing": sorted(set(A) ^ set(Bc))}
+    for t in [*THEMES, "stance"]:
+        xa = [str(A[i][t]) for i in ids]; xb = [str(Bc[i][t]) for i in ids]
+        res[t] = {"kappa": round(cohen_kappa(xa, xb), 3), "agreement": round(sum(a == b for a, b in zip(xa, xb)) / len(ids), 3),
+                  "positives_A": sum(v == "1" for v in xa) if t != "stance" else None,
+                  "positives_B": sum(v == "1" for v in xb) if t != "stance" else None}
+    dis = [i for i in ids if any(str(A[i][t]) != str(Bc[i][t]) for t in [*THEMES, "stance"])]
+    res["n_disagreements"] = len(dis)
+    Path(out).write_text(json.dumps(res, indent=1))
+    Path(out).with_suffix(".disagreements.jsonl").write_text("\n".join(
+        json.dumps({"id": i, "A": {t: A[i][t] for t in [*THEMES, "stance"]}, "B": {t: Bc[i][t] for t in [*THEMES, "stance"]}})
+        for i in dis) + "\n")
+    print(json.dumps(res, indent=1))
+
+
+def gold_stage(coder_a: str, coder_b: str, adjudicated: str, key: str, out: str) -> None:
+    """Gold labels: agreed codes, with disagreements replaced by the adjudicator's codes, joined to
+    the sampling key (stratum, cell, weight)."""
+    A = {r["id"]: r for r in load(Path(coder_a))}
+    Bc = {r["id"]: r for r in load(Path(coder_b))}
+    J = {r["id"]: r for r in load(Path(adjudicated))} if Path(adjudicated).exists() else {}
+    K = {r["id"]: r for r in load(Path(key))}
+    rows = []
+    for i, k in K.items():
+        g: dict[str, Any] = {"id": i, "stratum": k["stratum"], "rare_cell": k["rare_cell"], "weight": k["weight"]}
+        for t in [*THEMES, "stance"]:
+            if str(A[i][t]) == str(Bc[i][t]):
+                g[t] = A[i][t]
+            elif i in J:
+                g[t] = J[i][t]
+            else:
+                raise ValueError(f"unadjudicated disagreement {i} {t}")
+        rows.append(g)
+    Path(out).write_text("\n".join(json.dumps(r) for r in rows) + "\n")
 
 
 def rogan_gladen(p_obs: float, se: float, sp: float) -> float:
@@ -199,8 +266,9 @@ def divergence_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int
     the JSD over the 2^K theme configurations (keeps co-occurrence; assumes conditionally
     independent classifier errors across themes; simplex-constrained MLE by EM, with the share of
     draws whose direct inverse was inadmissible reported as a boundary flag), and the profile JSD (composition only).
-    Each bootstrap draw resamples the validation set once (se/sp are shared by all strata) and each
-    stratum's clusters independently. A stratum's draw is admissible only if every corrected
+    se/sp are estimated within each stratum from its own weighted two-phase validation sample. Each
+    bootstrap draw resamples, per stratum, the validation items within sampling cells and the
+    stratum's clusters. A stratum's draw is admissible only if every corrected
     quantity lies in [0, 1]. Per pair: plug-in, bias-corrected, percentile 95% CI over jointly
     admissible draws, share inadmissible, and a projection interval for D (exact bounds over the
     Bonferroni box, level 1 - 0.05/(2K) per theme per stratum). For every triple of strata:
@@ -212,22 +280,37 @@ def divergence_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int
     gold = {g["id"]: g for g in load(Path(coded))}
     themes = list(THEMES)
     K = len(themes)
-    val = {t: [(int(r["scores"][t] >= thr), int(gold[r["id"]][t])) for r in rows if r["id"] in gold] for t in themes}
+    # Validation items per stratum and sampling cell, carrying predictions, gold codes and weights.
+    # se/sp are estimated within each stratum (they need not transport across languages/platforms),
+    # weighted by inverse inclusion probability; the bootstrap resamples within cells.
+    VItem = tuple[list[int], list[int], float]
+    vcells: dict[str, dict[int, list[VItem]]] = {}
+    for r in rows:
+        g = gold.get(r["id"])
+        if g is None:
+            continue
+        vcells.setdefault(g["stratum"], {}).setdefault(int(g["rare_cell"]), []).append(
+            ([int(r["scores"][t] >= thr) for t in themes], [int(g[t]) for t in themes], float(g["weight"])))
 
-    def sesp(v: list[tuple[int, int]]) -> tuple[float, float]:
-        tp = sum(1 for p, g in v if p and g); fn = sum(1 for p, g in v if not p and g)
-        tn = sum(1 for p, g in v if not p and not g); fp = sum(1 for p, g in v if p and not g)
-        return (tp / (tp + fn) if tp + fn else math.nan, tn / (tn + fp) if tn + fp else math.nan)
+    def sesp_w(items: list[VItem]) -> dict[str, tuple[float, float]]:
+        out_: dict[str, tuple[float, float]] = {}
+        for i, t in enumerate(themes):
+            tp = sum(w for p, g, w in items if p[i] and g[i]); fn = sum(w for p, g, w in items if not p[i] and g[i])
+            tn = sum(w for p, g, w in items if not p[i] and not g[i]); fp = sum(w for p, g, w in items if p[i] and not g[i])
+            out_[t] = (tp / (tp + fn) if tp + fn else math.nan, tn / (tn + fp) if tn + fp else math.nan)
+        return out_
 
     strata: dict[str, dict[str, list[int]]] = {}
     for r in rows:
         cfg = sum(1 << i for i, t in enumerate(themes) if r["scores"][t] >= thr)
         strata.setdefault(r["population"] + "|" + r["dataset"], {}).setdefault(
             r.get("cluster") or r["id"], []).append(cfg)
-    cl = {k: list(v.values()) for k, v in strata.items()}
+    cl = {k: list(v.values()) for k, v in strata.items() if k in vcells}
     Est = tuple[list[float], list[float], bool]
 
     def corrected(clusters: list[list[int]], ss: dict[str, tuple[float, float]]) -> Est | None:
+        if any(math.isnan(x) for t in themes for x in ss[t]):
+            return None
         cfgs = [x for c in clusters for x in c]
         n = len(cfgs)
         ps = [rogan_gladen(sum((x >> i) & 1 for x in cfgs) / n, *ss[t]) for i, t in enumerate(themes)]
@@ -239,23 +322,40 @@ def divergence_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int
         joint, direct_ok = em_joint(obs, [ss[t][0] for t in themes], [ss[t][1] for t in themes], tol=1e-9)
         return ps, joint, direct_ok
 
-    point_ss = {t: sesp(val[t]) for t in themes}
-    point = {k: corrected(c, point_ss) for k, c in cl.items()}
+    point_ss = {k: sesp_w([it for c in vcells[k].values() for it in c]) for k in cl}
+    point = {k: corrected(c, point_ss[k]) for k, c in cl.items()}
     draws: dict[str, list[Est | None]] = {k: [] for k in cl}
-    n_val = len(next(iter(val.values())))
-    for _ in range(B):
-        idx = [rng.randrange(n_val) for _ in range(n_val)]
-        ss: dict[str, tuple[float, float]] = {}
-        for t in themes:
-            se, sp = sesp([val[t][i] for i in idx])
-            ss[t] = (se if not math.isnan(se) else point_ss[t][0], sp if not math.isnan(sp) else point_ss[t][1])
-        for k, c in cl.items():
-            draws[k].append(corrected([c[rng.randrange(len(c))] for _ in c], ss))
-    lvl = 0.05 / (2 * K)
-
     def pct(xs: list[float]) -> list[float] | None:
         xs = sorted(xs)
         return [xs[int(0.025 * len(xs))], xs[max(0, math.ceil(0.975 * len(xs)) - 1)]] if xs else None
+
+    raw: dict[str, list[list[float]]] = {k: [] for k in cl}
+
+    def apparent(clusters: list[list[int]]) -> list[float]:
+        cfgs = [x for c in clusters for x in c]
+        return [sum((x >> i) & 1 for x in cfgs) / len(cfgs) for i in range(K)]
+
+    for _ in range(B):
+        for k, c in cl.items():
+            vb = [it for cell in vcells[k].values() for it in (cell[rng.randrange(len(cell))] for _ in cell)]
+            ss_b = sesp_w(vb)
+            cb = [c[rng.randrange(len(c))] for _ in c]
+            raw[k].append([rogan_gladen(q, *ss_b[t]) if not any(math.isnan(v) for v in ss_b[t]) else math.nan
+                           for q, t in zip(apparent(cb), themes)])
+            draws[k].append(corrected(cb, ss_b))
+    prevalence: dict[str, Any] = {}
+    for k, c in cl.items():
+        app = apparent(c)
+        prevalence[k] = {}
+        for i, t in enumerate(themes):
+            se, sp = point_ss[k][t]
+            p0 = rogan_gladen(app[i], se, sp) if not (math.isnan(se) or math.isnan(sp)) else math.nan
+            ok = sorted(d[i] for d in raw[k] if admissible(d[i]))
+            prevalence[k][t] = {"apparent": round(app[i], 4), "se": se, "sp": sp, "corrected_raw": p0,
+                                "admissible": admissible(p0),
+                                "ci95_admissible_draws": pct(ok),
+                                "share_draws_inadmissible": round(1 - len(ok) / B, 4)}
+    lvl = 0.05 / (2 * K)
 
     def box(k: str) -> list[tuple[float, float]] | None:
         ok = [d[0] for d in draws[k] if d is not None]
@@ -281,13 +381,14 @@ def divergence_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int
     fP = lambda x, y: profile_js(x[0], y[0])  # noqa: E731
     boxes = {k: box(k) for k in cl}
     res: dict[str, Any] = {"themes": themes, "B": B, "threshold": thr,
-                           "validation": {t: {"n": len(val[t]), "se": point_ss[t][0], "sp": point_ss[t][1]} for t in themes},
+                           "validation": {k: {"n": sum(len(c) for c in vcells[k].values()),
+                                              "se_sp": {t: point_ss[k][t] for t in themes}} for k in cl},
                            "strata": {k: {"n_posts": sum(len(c) for c in v), "n_clusters": len(v),
                                           "corrected_marginals": point[k][0] if point[k] else None,
                                           "share_draws_inadmissible": round(sum(d is None for d in draws[k]) / B, 4),
                                           "share_draws_joint_boundary_mle": round(sum(d is not None and not d[2] for d in draws[k]) / B, 4),
                                           "joint_direct_inverse_admissible_at_point": point[k][2] if point[k] else None}
-                                      for k, v in cl.items()}, "pairs": {}, "triples": {}}
+                                      for k, v in cl.items()}, "prevalence": prevalence, "pairs": {}, "triples": {}}
     keys = sorted(cl)
     for i, ka in enumerate(keys):
         for kb in keys[i + 1:]:
@@ -318,6 +419,86 @@ def divergence_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
+def direct_stage(gold_path: str, out: str, B: int = 2000) -> None:
+    """Classifier-free estimates from the gold-coded two-phase sample (Horvitz-Thompson ratio
+    estimator with weights N_cell / n_cell). Bootstrap resamples within sampling cells.
+    A theme with no observed positive in a stratum gets the percentile point 0 and a conservative
+    upper bound max(bootstrap upper, 3 / n_eff) with Kish n_eff = (sum w)^2 / sum w^2 (rule of
+    three), so a zero count is never reported as a certain zero.
+    Pairwise: mean binary JSD D (point, bias-corrected, percentile CI), sqrt(D), profile JSD, and the
+    exact projection interval of D over the Bonferroni box (Prop. jsdbounds). Triples: bootstrap
+    probability that each stratum is the odd one out under sqrt(D). Stance shares are reported."""
+    from divergence import bias_corrected, mean_binary_js, mean_binary_js_bounds, metric, outlier_votes, profile_js
+    rng = random.Random(SEED + 2)
+    themes = list(THEMES)
+    K = len(themes)
+    G = load(Path(gold_path))
+    by: dict[str, dict[int, list[dict[str, Any]]]] = {}
+    for g in G:
+        by.setdefault(g["stratum"], {}).setdefault(int(g["rare_cell"]), []).append(g)
+
+    def est(gs: list[dict[str, Any]]) -> list[float]:
+        w = sum(g["weight"] for g in gs)
+        return [sum(g["weight"] * int(g[t]) for g in gs) / w for t in themes]
+
+    def stance(gs: list[dict[str, Any]]) -> dict[str, float]:
+        w = sum(g["weight"] for g in gs)
+        return {s_: round(sum(g["weight"] * (g["stance"] == s_) for g in gs) / w, 4) for s_ in STANCES}
+
+    keys = sorted(by)
+    point = {k: est([g for c in by[k].values() for g in c]) for k in keys}
+    draws: dict[str, list[list[float]]] = {k: [] for k in keys}
+    for _ in range(B):
+        for k in keys:
+            draws[k].append(est([c[rng.randrange(len(c))] for c in by[k].values() for _ in c]))
+    lvl = 0.05 / (2 * K)
+
+    def q(xs: list[float], p: float) -> float:
+        xs = sorted(xs)
+        return xs[min(len(xs) - 1, max(0, math.ceil(p * len(xs)) - 1))] if p > 0.5 else xs[int(p * len(xs))]
+
+    res: dict[str, Any] = {"themes": themes, "B": B, "strata": {}, "pairs": {}, "triples": {}}
+    boxes: dict[str, list[tuple[float, float]]] = {}
+    for k in keys:
+        gs = [g for c in by[k].values() for g in c]
+        w = [g["weight"] for g in gs]
+        neff = sum(w) ** 2 / sum(x * x for x in w)
+        prev = {}
+        box = []
+        for i, t in enumerate(themes):
+            xs = [d[i] for d in draws[k]]
+            zero = not any(int(g[t]) for g in gs)
+            lo95, hi95 = q(xs, 0.025), q(xs, 0.975)
+            lob, hib = q(xs, lvl), q(xs, 1 - lvl)
+            if zero:
+                hi95 = max(hi95, 3.0 / neff); hib = max(hib, 3.0 / neff)
+            prev[t] = {"estimate": round(point[k][i], 4), "ci95": [round(lo95, 4), round(hi95, 4)], "zero_count": zero}
+            box.append((lob, min(1.0, hib)))
+        boxes[k] = box
+        res["strata"][k] = {"n_coded": len(gs), "n_eff_kish": round(neff, 1), "prevalence": prev, "stance": stance(gs)}
+    for i, ka in enumerate(keys):
+        for kb in keys[i + 1:]:
+            dd = [mean_binary_js(x, y) for x, y in zip(draws[ka], draws[kb])]
+            mm = [metric(v) for v in dd]
+            pp = [v for v in (profile_js(x, y) for x, y in zip(draws[ka], draws[kb])) if not math.isnan(v)]
+            d0 = mean_binary_js(point[ka], point[kb])
+            res["pairs"][f"{ka} vs {kb}"] = {
+                "D": round(d0, 5), "D_bias_corrected": round(bias_corrected(d0, dd), 5),
+                "D_ci95": [round(q(dd, 0.025), 5), round(q(dd, 0.975), 5)],
+                "sqrtD": round(metric(d0), 4), "sqrtD_ci95": [round(q(mm, 0.025), 4), round(q(mm, 0.975), 4)],
+                "D_projection_interval": [round(v, 5) for v in mean_binary_js_bounds(boxes[ka], boxes[kb])],
+                "profile_JSD": round(profile_js(point[ka], point[kb]), 4),
+                "profile_JSD_ci95": [round(q(pp, 0.025), 4), round(q(pp, 0.975), 4)] if pp else None}
+    for a_, b_, c_ in itertools.combinations(keys, 3):
+        votes = {a_: 0, b_: 0, c_: 0}
+        for x, y, z in zip(draws[a_], draws[b_], draws[c_]):
+            o = outlier_votes(metric(mean_binary_js(x, y)), metric(mean_binary_js(x, z)), metric(mean_binary_js(y, z)))
+            votes[{"a": a_, "b": b_, "c": c_}[o]] += 1
+        res["triples"][" / ".join((a_, b_, c_))] = {k: round(v / B, 4) for k, v in votes.items()}
+    Path(out).write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
+
+
 if __name__ == "__main__":
     stage = sys.argv[1]
     if stage == "filter":
@@ -326,6 +507,12 @@ if __name__ == "__main__":
         classify_stage(sys.argv[2], sys.argv[3], sys.argv[4])
     elif stage == "sample":
         sample_stage(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    elif stage == "agree":
+        agree_stage(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif stage == "gold":
+        gold_stage(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6])
+    elif stage == "direct":
+        direct_stage(sys.argv[2], sys.argv[3])
     elif stage == "divergence":
         divergence_stage(sys.argv[2], sys.argv[3], sys.argv[4])
     elif stage == "estimate":
