@@ -1,0 +1,30 @@
+% Kan-bounded moderation on an ordered context axis z (hypothetical numbers, effect assumed monotone in z).
+% Known effects: tau(1)=-0.4, tau(6)=0.3, tau(9)=0.5. Lower bound Lan(z)=max over known a<=z, upper bound Ran(z)=min over known a>=z.
+% Bands: z in [0,1): [-inf,-0.4]; [1,6]: [-0.4,0.3]; (6,9]: [0.3,0.5]; (9,10]: [0.5,+inf).
+% The plotted range is [-1,1]; the plot range is not a bound.
+\begin{tikzpicture}[x=0.82cm,y=1.9cm,font=\scriptsize]
+  \fill[red!22] (0,-1) rectangle (1,-0.4);
+  \fill[gray!28] (1,-0.4) rectangle (6,0.3);
+  \fill[blue!22] (6,0.3) rectangle (9,0.5);
+  \fill[blue!22] (9,0.5) rectangle (10,1);
+  \draw[->] (-0.2,0) -- (10.6,0) node[right] {context $z$};
+  \draw[->] (0,-1.1) -- (0,1.45) node[above] {effect};
+  \foreach \t in {-1,-0.5,0.5,1} \draw (0.08,\t) -- (-0.08,\t) node[left] {\t};
+  \node[left] at (-0.08,0) {0};
+  \foreach \t in {0,2,...,10} \draw (\t,0.04) -- (\t,-0.04) node[below,font=\tiny] {\t};
+  \draw[thick] (0,-0.4) -- (6,-0.4);
+  \draw[thick] (1,0.3) -- (9,0.3);
+  \draw[thick] (6,0.5) -- (10,0.5);
+  \fill[red!60!black] (1,-0.4) circle (2.4pt);
+  \fill[blue!60!black] (6,0.3) circle (2.4pt);
+  \fill[blue!60!black] (9,0.5) circle (2.4pt);
+  % region names in a row above the plot
+  \node[red!50!black,anchor=south] at (0.5,1.1) {harm};
+  \node[anchor=south] at (3.5,1.1) {direction not identified};
+  \node[blue!50!black,anchor=south] at (8,1.1) {benefit guaranteed};
+  \draw[dotted,gray] (1,1.05) -- (1,-1) (6,1.05) -- (6,-1);
+  % known values
+  \node[anchor=west] at (1.15,-0.55) {known: $-0.4$ at $z=1$};
+  \node[anchor=west] at (6.15,0.14) {known: $0.3$ at $z=6$};
+  \node[anchor=east] at (10.4,0.38) {known: $0.5$ at $z=9$};
+\end{tikzpicture}

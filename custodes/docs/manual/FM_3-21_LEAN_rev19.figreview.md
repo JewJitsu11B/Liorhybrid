@@ -155,3 +155,21 @@ review; the merged draft was 65 pages. Second pass, the same day: the four findi
   General, Executive and Judiciary also have department folders; their boxes already cover the same ground. The
   chart is drawn at 0.83 of the line width so that four rows fit on the page, and every row has one height; the
   recap and the text that said nine branches now say twelve.
+
+- Eighth pass, 20 December 2026 (owner: "update rev19 to add a causal inference section with visuals", then "merge
+  sections and deduplicate"). Three figures are new and all sit in the certified-inference section, after the
+  mediation example (the build is 64 pages; the recaps from page 49 on were re-keyed by the two added pages).
+  fig_causal_mediation: the string diagram of a mechanism with a direct and a mediated pathway, h = g after
+  (identity on X tensor f) after copy; a proposed formulation, the composition law itself elementary; the caption
+  says so. fig_causal_moderation: the Kan bounds on an ordered context axis with three measured contexts,
+  sorted into guaranteed harm, direction not identified and guaranteed benefit; hypothetical numbers, stated in the
+  caption, and the plot range is not drawn as a bound. fig_causal_fiber: the counterfactual coupling fiber for two
+  binary outcomes with marginals 0.7 and 0.4; the numbers were checked by hand (joint success s in [0.1, 0.4] from
+  the Frechet bounds; benefit 0.7 - s, harm 0.4 - s, net 0.30 on the whole fiber; at s = 0.25, benefit 0.45 and
+  harm 0.15). Not yet done: a Lean statement or an exact re-check for the fiber example (the marginal-problem
+  module covers the general discrete case), so the text calls the composition and transport statements proposed.
+  Existing figures: fig_kan, fig_verdict and fig_mediation are unchanged and still current; the new paragraphs
+  refer to them and do not repeat the Kan sandwich or the mediation numbers. Deduplication: an earlier standalone
+  causal section (status table, a second statement of the Kan sandwich, the mediation chain, the Frechet class) was
+  merged into the existing text; the table and the repeated statements were cut. Figures named one by one for the
+  coverage check: fig_causal_fiber, fig_causal_mediation, fig_causal_moderation.
