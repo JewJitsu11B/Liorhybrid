@@ -45,8 +45,10 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -243,6 +245,39 @@ def claims_problems(root: Path, jobs: int = DEFAULT_JOBS, tex: str | None = None
     return out, f"{len(names)} scripts run; {undecided} claim(s) need Cadabra and were not decided here"
 
 
+def mutation_stage_problems(root: Path, timeout_s: int = 300) -> tuple[list[str], str]:
+    """The tests tools/mutmut_run.sh stages can be collected, in the tree mutmut copies them into. When one file the
+    suite reads is not staged (tests/ci_needs.toml, read by conftest at collection, was not) every pytest run of the
+    stage ends in an INTERNALERROR, mutmut's stats and clean runs fail, all mutants stay "not checked" and the step
+    exits 2 after minutes: the 0.1.8.3 smoke lane lost its mutation verdict that way, twice. Staging and a
+    collect-only run take seconds."""
+    work = Path(tempfile.mkdtemp(prefix="smoke-mutstage-"))
+    try:
+        stage = work / "stage"
+        env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
+        r = subprocess.run(["bash", str(root / "tools" / "mutmut_run.sh"), "--stage", str(stage), "--stage-only"],
+                           cwd=root, capture_output=True, text=True, errors="replace", check=False, timeout=timeout_s,
+                           env=env)
+        if r.returncode != 0:
+            last = (r.stdout + r.stderr).strip().splitlines()[-1:] or ["no output"]
+            return [f"staging failed (exit {r.returncode}): {last[0][:200]}"], ""
+        cenv = {**env, "CUSTODES_MUTMUT_STAGE": "1", "CUSTODES_BEARTYPE_CLAW": "0"}
+        c = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "-m",
+                            "not slow", "tests"], cwd=stage / "mutants", capture_output=True, text=True,
+                           errors="replace", check=False, timeout=timeout_s, env=cenv)
+        text = c.stdout + c.stderr
+        m = re.search(r"(\d+) tests? collected", text)
+        if c.returncode != 0 or m is None or int(m.group(1)) == 0:
+            lines = text.strip().splitlines()
+            why = [ln.strip() for ln in lines if ln.startswith(("E ", "ERROR "))]
+            why += [ln.strip() for ln in lines if ln.startswith("INTERNALERROR>")][-1:]
+            err = " | ".join(why[:2]) or (lines[-1] if lines else "no output")
+            return [f"the staged tests cannot be collected (exit {c.returncode}): {err[:240]}"], ""
+        return [], f"{m.group(1)} staged tests collect"
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def _toml(path: Path) -> dict[str, Any]:
     if sys.version_info >= (3, 11):
         import tomllib
@@ -369,6 +404,7 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
         ("order", lambda: (ordering_problems(reg.steps), f"{len(ids)} steps in cheap-first order")),
         ("generated", lambda: generated_problems(root)),
         ("scope", lambda: scope_problems(root)),
+        ("mutation_stage", lambda: mutation_stage_problems(root)),
         ("claims", lambda: claims_problems(root, jobs)),
     ]
     for cid, fn in statics:
