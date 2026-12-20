@@ -38,6 +38,7 @@ The lane never signs, never writes into the checkout, and never reuses: it runs 
 from __future__ import annotations
 
 import argparse
+import ast
 import concurrent.futures
 import datetime as _dt
 import hashlib
@@ -214,6 +215,96 @@ def scope_problems(root: Path, step_id: str = "beartype", timeout_s: int = 300,
     out = [f"scope_extra {f}: the claw decorates it while the suite is collected but steps.toml [{step_id}] scope "
            "does not declare it (G8 refuses: scope creep)" for f in extra]
     return out, f"{len(decorated)} files decorated at collection, {len(declared)} declared"
+
+
+def scope_registry_problems(root: Path, step_id: str = "beartype",
+                            registry: Path | None = None) -> tuple[list[str], str]:
+    """G8's registry-side scope checks, in seconds and without running any test. Every declared path pattern of
+    every step must match a file (gates.g8_scope.unmatched_patterns: a family name written into `paths` matches
+    none and G8 refuses with scope_missing), and the step's declared families must equal the families the tool
+    reports (beartype_step.FAMILIES). Smoke run-9b26c801df (19 Dec 2026): `runtime_types` sat in the paths of the
+    beartype scope and no family was declared; the lane found it only after 15 minutes of beartype tests."""
+    bs = _load_by_path("custodes_smoke_beartype_step", root / "tools" / "beartype_step.py")
+    reg = bs.load_toml(registry or root / "steps.toml")
+    steps = cast("list[dict[str, Any]]", reg.get("step", []))
+    out: list[str] = []
+    checked = 0
+    for s in steps:
+        scope = cast("dict[str, Any]", s.get("scope") or {})
+        for pat in cast("list[str]", scope.get("paths", [])):
+            checked += 1
+            if not any(p.is_file() for p in root.glob(pat)):
+                out.append(f"scope_missing {pat}: declared in steps.toml [{s.get('id')}] paths but matches no file "
+                           "in the tree (a family or item name written into paths?)")
+        if s.get("id") == step_id:
+            declared = sorted(cast("list[str]", scope.get("families", [])))
+            if declared != sorted(bs.FAMILIES):
+                out.append(f"scope_family steps.toml [{step_id}] declares families {declared} but the tool "
+                           f"reports {sorted(bs.FAMILIES)} (G8: scope_missing and scope_extra)")
+    return out, f"{checked} declared path patterns in {len(steps)} steps, each matched; families of {step_id} compared"
+
+
+def _imported_files(root: Path, rel: str) -> set[str]:
+    """The checkout files of the claw packages (tools, gates, custodes_cert, python/ scripts) that the module `rel`
+    imports anywhere in its source, inside functions included. Static: nothing is imported or run."""
+    path = root / rel
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return set()
+    names: set[str] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            names.update(a.name for a in n.names)
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module:
+            names.add(n.module)
+            names.update(f"{n.module}.{a.name}" for a in n.names)
+        elif isinstance(n, ast.ImportFrom) and n.level > 0:
+            base = path.parent
+            for _ in range(n.level - 1):
+                base = base.parent
+            pkg = base.relative_to(root).as_posix().split("/")
+            mod = pkg + (n.module.split(".") if n.module else [])
+            if pkg[:2] == ["python", "custodes_cert"]:
+                names.add(".".join(["custodes_cert", *mod[2:]]))
+                names.update(".".join(["custodes_cert", *mod[2:], a.name]) for a in n.names)
+    found: set[str] = set()
+    for name in names:
+        parts = name.split(".")
+        if parts[0] in ("tools", "gates"):
+            cand = root.joinpath(*parts).with_suffix(".py")
+        elif parts[0] == "custodes_cert":
+            cand = (root / "python").joinpath(*parts).with_suffix(".py")
+        elif len(parts) == 1:
+            cand = root / "python" / f"{parts[0]}.py"
+        else:
+            continue
+        if cand.is_file() and cand.name in {p.name for p in cand.parent.iterdir()}:   # exact case, as on ext4
+            found.add(cand.relative_to(root).as_posix())
+    return found
+
+
+def import_closure_problems(root: Path, step_id: str = "beartype",
+                            registry: Path | None = None) -> tuple[list[str], str]:
+    """Every claw-package module the test suite reaches by imports, followed through the modules it reaches, must
+    be declared in the step's scope; one that is not is scope creep (G8 scope_extra) when the real run decorates it.
+    This sees the imports made inside functions, which the collection-time check (scope_problems) cannot. It does
+    not see a script a test copies and runs as a subprocess: smoke run-9b26c801df found tools/git_maint.py that way
+    (tests/test_git_maint.py copies it into a throwaway repository; 87 files decorated against 86 declared), and
+    only the real run and G8 settle that class."""
+    bs = _load_by_path("custodes_smoke_beartype_step", root / "tools" / "beartype_step.py")
+    declared = set(cast("list[str]", bs.declared_files(root, registry or root / "steps.toml", step_id)))
+    seen: set[str] = set()
+    todo = sorted(p.relative_to(root).as_posix() for p in (root / "tests").glob("*.py"))
+    while todo:
+        cur = todo.pop()
+        for f in sorted(_imported_files(root, cur) - seen):
+            seen.add(f)
+            todo.append(f)
+    extra = sorted(seen - declared)
+    out = [f"scope_extra {f}: the test suite reaches it by imports but steps.toml [{step_id}] scope does not "
+           "declare it (G8 refuses: scope creep)" for f in extra]
+    return out, f"{len(seen)} claw modules reached from tests/, {len(declared)} declared"
 
 
 def claims_problems(root: Path, jobs: int = DEFAULT_JOBS, tex: str | None = None) -> tuple[list[str], str]:
@@ -403,6 +494,8 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
         ("classification", lambda: (classification_problems(ids), f"{len(ids)} steps classified")),
         ("order", lambda: (ordering_problems(reg.steps), f"{len(ids)} steps in cheap-first order")),
         ("generated", lambda: generated_problems(root)),
+        ("scope_registry", lambda: scope_registry_problems(root)),
+        ("scope_imports", lambda: import_closure_problems(root)),
         ("scope", lambda: scope_problems(root)),
         ("mutation_stage", lambda: mutation_stage_problems(root)),
         ("claims", lambda: claims_problems(root, jobs)),
