@@ -10,6 +10,27 @@ The check has two outcomes, and both are results (steps 5a and 5b). An accepted 
 \caption{Snapping to the grid on a two-variable toy problem. Gray dots: the exact grid. Orange: a good-enough candidate. Green: its snapped grid point, accepted. Red: a snapped grid point outside the region, refused with a separating line. This is the pattern only; the certified families (page~\pageref{stop:demo}) use the same step with their own grids and certificates.}\label{fig:snap}
 \end{figure}
 
+\textbf{The certificate is the ratchet's tooth.} A ratchet is a toothed wheel with a pawl: the wheel turns freely forward, and the pawl drops behind each tooth so that it cannot turn back. Exploration here is the forward turn, and it is fallible: a candidate may be wrong, an AI may assert something false, a line of attack may lead nowhere, and the work wanders (Figure~\ref{fig:ratchet}, dashed). Each accepted certificate is a tooth. When a candidate snaps to the grid and the kernel accepts its certificate, the result is fixed in the record, signed, pinned to the tool versions and rerunnable by anyone; later work may build on that tooth and may not quietly contradict it. The floor of what is on record as checked therefore only rises, one tooth at a time. This is why the system can be run by automated agents that are not themselves reliable: the agent does not have to become more intelligent or more trustworthy between rounds, because the infrastructure keeps what was verified and limits what later agents may assert. The pawl is not absolute. A certificate fixes a statement, not the judgment that the statement is the right one, which a person still reads (page~\pageref{stop:problem}); and a result can be withdrawn, but only by a recorded revocation (a key revoked, a release yanked, a refusal that supersedes), never by silence.
+\begin{figure}[t]\centering\input{fig_ratchet.tex}
+\caption{The ratchet. Dashed orange: fallible exploration, which wanders and sometimes falls back. Solid green: what is on record as checked, which rises by one tooth each time a certificate is accepted and stays there. Conceptual illustration, not measured data.}\label{fig:ratchet}
+\end{figure}
+
+Each part of the system has one function in the ratchet.
+\begin{center}\small
+\begin{tabular}{@{}p{3.1cm}p{9.0cm}@{}}
+\toprule
+\textbf{Part} & \textbf{Function in the ratchet}\\\midrule
+AI agents & Generate candidates; replaceable, never trusted.\\
+Proof kernels & Enforce admissibility: nothing enters the record that the Lean kernel and the second checker do not accept.\\
+Certificate library & Retains verified results, so later rounds reuse them instead of redoing them.\\
+Counterexamples and refusals & Retain what cannot work, so a failed route is not tried again as if new.\\
+Signed, hash-chained ledger & Preserves provenance and resists unauthorized rollback: a result cannot be removed or altered without the break showing.\\
+Adversarial testing & Planted faults, mutants and the attack catalogue look for defects in the ratchet itself.\\
+Governance & The constitution and the owner's sign-off regulate when a result is admitted, reused or revoked (the organization chart, page~\pageref{fig:orgchart}).\\\bottomrule
+\end{tabular}
+\end{center}
+The revocation path matters as much as the pawl. An irreversible ratchet would preserve mistakes. What is wanted is an append-only memory with a revisable body of admissible knowledge: a correction is a new entry that supersedes the old one, and the old entry and the reason stay on record. The agents are replaceable and the epistemic gains are inheritable: a new agent starts from the same checked floor, and the infrastructure, not the agent's memory of being wrong yesterday, prevents it from asserting the same refuted claim tomorrow. This differs from persistent AI memory in being adjudicated (a kernel decided what entered) and inspectable (anyone can rerun it). The append-only guarantee is built for the signed ledgers and run records; applying the same rule to every record of correction (a remediation as an appended update, never an erasure) is planned, not built.
+
 \textbf{Three rungs, each built with the one below.} The loop runs at three levels, and the tools of each level are what the next one stands on (Figure~\ref{fig:rungs}).
 \begin{enumerate}
 \item \emph{Categorical abstractions to understand category theory.} Sheaves, gluing and obstruction classes are used as the working language for learning the category theory itself: a statement about local data and its overlaps is the concrete case that makes the abstract definition readable.
