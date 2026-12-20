@@ -1,0 +1,20 @@
+% Snapping to the grid on a two-variable toy problem: a feasible region (a polygon), the exact grid, two candidates.
+% Candidate A snaps to a grid point inside the region (accepted: the point itself is the witness). Candidate B is inside
+% the region but its nearest grid point is outside it; the check fails and the refusal is a separating line.
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,x=7mm,y=7mm]
+  \draw[gray!35,very thin] (0,0) grid (8,5);
+  \foreach \x in {0,...,8}{\foreach \y in {0,...,5}{\fill[gray!60] (\x,\y) circle (0.6pt);}}
+  \fill[blue!10,draw=blue!60,thick] (1.3,1.1) -- (5,0.6) -- (6.6,2.6) -- (4.6,4.4) -- (1.4,3.4) -- cycle;
+  \node[blue!60!black,font=\scriptsize] at (3.4,2.0) {feasible region};
+  \node[draw,circle,inner sep=1.2pt,fill=orange!60] (a) at (3.7,2.85) {};
+  \node[draw,circle,inner sep=1.6pt,fill=green!60!black] (as) at (4,3) {};
+  \draw[->,thick] (a) -- (as);
+  \node[font=\scriptsize,anchor=south east] at (3.6,3.1) {A};
+  \node[font=\scriptsize\itshape,anchor=west,green!40!black,align=left] at (4.3,3.7) {A: accepted, the grid\\point is the witness};
+  \node[draw,circle,inner sep=1.2pt,fill=orange!60] (b) at (1.5,1.25) {};
+  \node[draw,circle,inner sep=1.6pt,fill=red!70!black] (bs) at (1,1) {};
+  \draw[->,thick] (b) -- (bs);
+  \node[font=\scriptsize,anchor=south west] at (1.55,1.35) {B};
+  \draw[red!70!black,thick,dashed] (1.12,-0.4) -- (1.22,3.9);
+  \node[font=\scriptsize\itshape,anchor=north west,red!60!black,align=left] at (1.5,0.35) {B: refused, this line separates\\the grid point from the region};
+\end{tikzpicture}

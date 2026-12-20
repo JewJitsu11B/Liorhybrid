@@ -35,7 +35,7 @@
   \expandafter\forcsvlist\expandafter\pathcheck\expandafter{\pathlist}%
   \ifdefempty{\pathnextlabel}{#2\,end}{\expandafter\hyperref\expandafter[\pathnextlabel]{\textcolor{blue}{\underline{#2\,p.\,\getpagerefnumber{\pathnextlabel}}}}}}
 \pathstops{M}{sec:updates,stop:matters,stop:demo,stop:apart,stop:flow,stop:review,stop:plan,sec:g3cost,stop:v021,stop:next,stop:questions,sec:trust,sec:validation,sec:checks}
-\pathstops{C}{stop:doctrine,stop:problem,stop:beyond,sec:stateful,stop:hide,stop:gap,stop:computable,stop:finite,stop:prob,sec:infer,sec:discretion,sec:trust}
+\pathstops{C}{stop:doctrine,stop:loop,stop:problem,stop:beyond,sec:stateful,stop:hide,stop:gap,stop:computable,stop:finite,stop:prob,sec:infer,sec:discretion,sec:trust}
 \pathstops{P}{stop:problem,stop:demo,sec:stateful,stop:short,stop:computable,stop:sphere,stop:cup,stop:gauge,sec:trust,sec:validation}
 \pathstops{G}{stop:beyond,stop:lp,stop:plan,stop:v021,stop:prob,sec:infer,sec:discretion,sec:f1,stop:families,sec:validation}
 \pathstops{S}{sec:updates,stop:doctrine,stop:matters,stop:flow,stop:plan,sec:stateful,stop:v021,stop:questions,sec:policy,sec:trust,sec:checks}
@@ -144,8 +144,10 @@
 \sect{The doctrine: minimal-to-zero trust expeditionary mathematics}\label{stop:doctrine}
 \begin{center}\large\itshape Build the rope bridge so that you don't waste the concrete on a bridge to nowhere.\end{center}
 An expedition into unmapped mathematics cannot afford to trust its own maps, and cannot afford to pour concrete at every river either. The doctrine has two halves. \textbf{Minimal-to-zero trust:} every step that matters is either checked by a machine or written down as trusted, in one trust ledger (page~\pageref{sec:trust}); the trust ledger only ever shrinks. \textbf{Expeditionary:} first prove a crossing is possible with the lightest structure that can carry the weight. A certificate is that rope bridge: a few exact numbers, cheap to produce, checked by the kernel in seconds, proving that the far bank exists and is reachable. The concrete, meaning a full formal development in a library such as Mathlib, comes after, and only on crossings that turned out to lead somewhere. A refusal is as valuable as an acceptance: a certified \emph{no} (a Farkas witness, an obstruction class, an abstention) is a map of where not to build.
-\pathrecap{\pathfn{C}{The design philosophy: a certificate is a cheap proof that a crossing exists, and a certified no is worth as much as a yes.}{stop:problem}\textsuperscript{,}\pathfn{S}{The security model in one idea: nothing an AI or a person produces is believed until a small, independent checker verifies it, and the trusted base only ever shrinks.}{stop:matters}}
+\pathrecap{\pathfn{C}{The design philosophy: a certificate is a cheap proof that a crossing exists, and a certified no is worth as much as a yes.}{stop:loop}\textsuperscript{,}\pathfn{S}{The security model in one idea: nothing an AI or a person produces is believed until a small, independent checker verifies it, and the trusted base only ever shrinks.}{stop:matters}}
 
+
+\input{sec_loop.tex}
 
 \sect{The problem in plain words}\label{stop:problem}
 The impossible staircase of Lionel and Roger Penrose, the one M.~C.~Escher drew in \emph{Ascending and Descending}, is the model case. Any one flight, looked at alone, is an ordinary staircase going up. A walk along the flights all the way round returns to where it started, so no single assignment of heights fits the whole drawing. Roger Penrose showed that impossible figures of this kind, such as his impossible triangle, are described by cohomology classes \cite{Pen92}. The staircase is one: every overlap is consistent, yet no consistent whole exists. It is the same kind of object as the obstruction studied below.
