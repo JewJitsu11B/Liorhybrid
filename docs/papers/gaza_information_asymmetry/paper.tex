@@ -672,21 +672,22 @@ Annotations are grouped by the literature strand they serve (Section~\ref{sec:li
 \toprule
 Tool & Result\\
 \midrule
-Lean 4 v4.35.0 + Mathlib & \texttt{CalChecks/FeedbackLoop.lean}: 5 theorems in file, 5 printed; axioms $\subseteq$ \{propext, Classical.choice, Quot.sound\}; no \texttt{sorry}.\\
-SymPy & odds identity; fixed points $\{0,1-m/a\}$; $F'(0)=a/m$, $F'(c^\ast)=m/a$: all simplify to 0.\\
-Z3 & negations of Prop.~\ref{prop:lemons}(ii)--(iv): \texttt{unsat} (3/3).\\
-Hypothesis & 300 examples per property, 2 properties: no counterexample.\\
+Lean 4 v4.35.0 + Mathlib & \texttt{CalChecks/FeedbackLoop.lean}: 5 theorems in file, 5 printed. \texttt{CalChecks/DivergenceBounds.lean} (Prop.~\ref{prop:jsdbounds}): 4 theorems in file, 4 printed. Axioms $\subseteq$ \{propext, Classical.choice, Quot.sound\}; no \texttt{sorry}.\\
+SymPy & odds identity; fixed points $\{0,1-m/a\}$; $F'(0)=a/m$, $F'(c^\ast)=m/a$: all simplify to 0. Binary JS: closed form equals KL form, symmetry, zero and stationary on the diagonal, $\partial_x^2\mathrm{JS}$ closed form and the positivity identity $2m(1-m)-x(1-x)=\tfrac{(x-y)^2}{2}+y(1-y)$.\\
+Z3 & negations of Prop.~\ref{prop:lemons}(ii)--(iv): \texttt{unsat} (3/3). Case split for the infimum in Prop.~\ref{prop:jsdbounds}: exhaustive and pairwise exclusive (4/4 \texttt{unsat}).\\
+Hypothesis & 300 examples per property, 2 properties (toy models); 400 random boxes for Prop.~\ref{prop:jsdbounds} (bounds contain every point, sup and inf attained, range $[0,1]$): no counterexample.\\
 Exact (Fraction) & recurrence = closed form for 5 weight pairs $\times$ 3 starts $\times$ $t\le30$.\\
-\texttt{check\_models.py} & PASS=474 FAIL=0.\\
+\texttt{check\_models.py}, \texttt{check\_divergence.py} & PASS=474 FAIL=0; PASS=29 FAIL=0.\\
 beartype & all check functions decorated; ran clean.\\
-mypy \texttt{--strict}, Pyright & 0 errors in \texttt{check\_models.py}.\\
-python-flint/Arb & N/A: no floating-point or limit claim needs certified bounds; limits in Prop.~\ref{prop:feedback}(iii) are proved symbolically.\\
+mypy \texttt{--strict}, Pyright & 0 errors in \texttt{check\_models.py}, \texttt{check\_divergence.py}, \texttt{quant/divergence.py}.\\
+python-flint/Arb & certified enclosure of the illustrative JSD value $0.24594867\ldots$ bits used to test \texttt{jsd}. Toy-model limits are proved symbolically.\\
 SageMath, Cadabra, Pint & N/A: no group theory, tensors, or physical units.\\
 jaxtyping & N/A: no arrays.\\
 CrossHair, mutmut & run in the \texttt{--full} tier only; see \texttt{BATTERY\_REPORT.txt}.\\
 Custodiet & \texttt{custodiet selftest} (v0.1.8.3, without the Lean kernel layer): PASS; supplements the environment. No certificate kind for citations exists yet; a plan is in \texttt{docs/paper\_standard/CITATION\_CERTIFICATION\_PLAN.md}.\\
+Simulation & coverage study, 25 replicates at 50 and 150 validation items (\texttt{quant/coverage\_sim.py}); results in Section~\ref{sec:quant}.\\
 \midrule
-Not certified & every empirical premise: poll figures, vote shares, platform behaviour, the content and provenance of exhibits, translations. These are taken as given from the cited sources.\\
+Not certified & every empirical premise: poll figures, vote shares, platform behaviour, the content and provenance of exhibits, translations, and the gold codes of the validation sample (model coders). These are taken as given from the cited sources.\\
 \bottomrule
 \end{tabularx}
 \end{center}
