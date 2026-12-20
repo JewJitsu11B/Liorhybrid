@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import itertools
 import json
+import math
 import random
 import re
 import sys
@@ -190,6 +192,132 @@ def estimate_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int =
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
+def divergence_stage(scored: str, coded: str, out: str, thr: float = 0.5, B: int = 2000) -> None:
+    """Pairwise divergence between strata on misclassification-corrected theme distributions.
+
+    Measures (bits): D = mean binary JSD over themes (marginals; primary), sqrt(D) (metric),
+    the JSD over the 2^K theme configurations (keeps co-occurrence; assumes conditionally
+    independent classifier errors across themes; simplex-constrained MLE by EM, with the share of
+    draws whose direct inverse was inadmissible reported as a boundary flag), and the profile JSD (composition only).
+    Each bootstrap draw resamples the validation set once (se/sp are shared by all strata) and each
+    stratum's clusters independently. A stratum's draw is admissible only if every corrected
+    quantity lies in [0, 1]. Per pair: plug-in, bias-corrected, percentile 95% CI over jointly
+    admissible draws, share inadmissible, and a projection interval for D (exact bounds over the
+    Bonferroni box, level 1 - 0.05/(2K) per theme per stratum). For every triple of strata:
+    the bootstrap distribution of which stratum is the odd one out under sqrt(D)."""
+    from divergence import (bias_corrected, em_joint, jsd, mean_binary_js, mean_binary_js_bounds,
+                            metric, outlier_votes, profile_js)
+    rng = random.Random(SEED + 1)
+    rows = load(Path(scored))
+    gold = {g["id"]: g for g in load(Path(coded))}
+    themes = list(THEMES)
+    K = len(themes)
+    val = {t: [(int(r["scores"][t] >= thr), int(gold[r["id"]][t])) for r in rows if r["id"] in gold] for t in themes}
+
+    def sesp(v: list[tuple[int, int]]) -> tuple[float, float]:
+        tp = sum(1 for p, g in v if p and g); fn = sum(1 for p, g in v if not p and g)
+        tn = sum(1 for p, g in v if not p and not g); fp = sum(1 for p, g in v if p and not g)
+        return (tp / (tp + fn) if tp + fn else math.nan, tn / (tn + fp) if tn + fp else math.nan)
+
+    strata: dict[str, dict[str, list[int]]] = {}
+    for r in rows:
+        cfg = sum(1 << i for i, t in enumerate(themes) if r["scores"][t] >= thr)
+        strata.setdefault(r["population"] + "|" + r["dataset"], {}).setdefault(
+            r.get("cluster") or r["id"], []).append(cfg)
+    cl = {k: list(v.values()) for k, v in strata.items()}
+    Est = tuple[list[float], list[float], bool]
+
+    def corrected(clusters: list[list[int]], ss: dict[str, tuple[float, float]]) -> Est | None:
+        cfgs = [x for c in clusters for x in c]
+        n = len(cfgs)
+        ps = [rogan_gladen(sum((x >> i) & 1 for x in cfgs) / n, *ss[t]) for i, t in enumerate(themes)]
+        if not all(admissible(p) for p in ps):
+            return None
+        obs = [0.0] * (2 ** K)
+        for x in cfgs:
+            obs[x] += 1.0 / n
+        joint, direct_ok = em_joint(obs, [ss[t][0] for t in themes], [ss[t][1] for t in themes], tol=1e-9)
+        return ps, joint, direct_ok
+
+    point_ss = {t: sesp(val[t]) for t in themes}
+    point = {k: corrected(c, point_ss) for k, c in cl.items()}
+    draws: dict[str, list[Est | None]] = {k: [] for k in cl}
+    n_val = len(next(iter(val.values())))
+    for _ in range(B):
+        idx = [rng.randrange(n_val) for _ in range(n_val)]
+        ss: dict[str, tuple[float, float]] = {}
+        for t in themes:
+            se, sp = sesp([val[t][i] for i in idx])
+            ss[t] = (se if not math.isnan(se) else point_ss[t][0], sp if not math.isnan(sp) else point_ss[t][1])
+        for k, c in cl.items():
+            draws[k].append(corrected([c[rng.randrange(len(c))] for _ in c], ss))
+    lvl = 0.05 / (2 * K)
+
+    def pct(xs: list[float]) -> list[float] | None:
+        xs = sorted(xs)
+        return [xs[int(0.025 * len(xs))], xs[max(0, math.ceil(0.975 * len(xs)) - 1)]] if xs else None
+
+    def box(k: str) -> list[tuple[float, float]] | None:
+        ok = [d[0] for d in draws[k] if d is not None]
+        if not ok:
+            return None
+        res_: list[tuple[float, float]] = []
+        for i in range(K):
+            xs = sorted(d[i] for d in ok)
+            res_.append((xs[int(lvl * len(xs))], xs[max(0, math.ceil((1 - lvl) * len(xs)) - 1)]))
+        return res_
+
+    def summary(f: Any, xa: Est | None, xb: Est | None, joint: list[tuple[Est, Est]]) -> dict[str, Any]:
+        vals = [v for v in (f(x, y) for x, y in joint) if v is not None and not math.isnan(v)]
+        p0 = f(xa, xb) if xa is not None and xb is not None else None
+        ok = p0 is not None and not math.isnan(p0)
+        return {"point": p0 if ok else None,
+                "bias_corrected": bias_corrected(p0, vals) if ok and vals else None,
+                "ci95": pct(vals), "n_draws": len(vals)}
+
+    fD = lambda x, y: mean_binary_js(x[0], y[0])  # noqa: E731
+    fM = lambda x, y: metric(mean_binary_js(x[0], y[0]))  # noqa: E731
+    fJ = lambda x, y: jsd(x[1], y[1])  # noqa: E731
+    fP = lambda x, y: profile_js(x[0], y[0])  # noqa: E731
+    boxes = {k: box(k) for k in cl}
+    res: dict[str, Any] = {"themes": themes, "B": B, "threshold": thr,
+                           "validation": {t: {"n": len(val[t]), "se": point_ss[t][0], "sp": point_ss[t][1]} for t in themes},
+                           "strata": {k: {"n_posts": sum(len(c) for c in v), "n_clusters": len(v),
+                                          "corrected_marginals": point[k][0] if point[k] else None,
+                                          "share_draws_inadmissible": round(sum(d is None for d in draws[k]) / B, 4),
+                                          "share_draws_joint_boundary_mle": round(sum(d is not None and not d[2] for d in draws[k]) / B, 4),
+                                          "joint_direct_inverse_admissible_at_point": point[k][2] if point[k] else None}
+                                      for k, v in cl.items()}, "pairs": {}, "triples": {}}
+    keys = sorted(cl)
+    for i, ka in enumerate(keys):
+        for kb in keys[i + 1:]:
+            joint = [(x, y) for x, y in zip(draws[ka], draws[kb]) if x is not None and y is not None]
+            ba, bb = boxes[ka], boxes[kb]
+            proj = mean_binary_js_bounds(ba, bb) if ba and bb else None
+            res["pairs"][f"{ka} vs {kb}"] = {
+                "share_draws_inadmissible": round(1 - len(joint) / B, 4),
+                "D_mean_binary_JSD": summary(fD, point[ka], point[kb], joint),
+                "D_projection_interval": list(proj) if proj else None,
+                "sqrtD_metric": summary(fM, point[ka], point[kb], joint),
+                "JSD_joint_configurations": summary(fJ, point[ka], point[kb], joint),
+                "JSD_profile": summary(fP, point[ka], point[kb], joint),
+            }
+    for a_, b_, c_ in itertools.combinations(keys, 3):
+        votes: dict[str, int] = {a_: 0, b_: 0, c_: 0}
+        n_ok = 0
+        for x, y, z in zip(draws[a_], draws[b_], draws[c_]):
+            if x is None or y is None or z is None:
+                continue
+            n_ok += 1
+            o = outlier_votes(fM(x, y), fM(x, z), fM(y, z))
+            votes[{"a": a_, "b": b_, "c": c_}[o]] += 1
+        res["triples"][" / ".join((a_, b_, c_))] = {
+            "n_admissible_draws": n_ok,
+            "P_outlier": {k: round(v / n_ok, 4) for k, v in votes.items()} if n_ok else None}
+    Path(out).write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    print(json.dumps(res, indent=1, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     stage = sys.argv[1]
     if stage == "filter":
@@ -198,5 +326,7 @@ if __name__ == "__main__":
         classify_stage(sys.argv[2], sys.argv[3], sys.argv[4])
     elif stage == "sample":
         sample_stage(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+    elif stage == "divergence":
+        divergence_stage(sys.argv[2], sys.argv[3], sys.argv[4])
     elif stage == "estimate":
         estimate_stage(sys.argv[2], sys.argv[3], sys.argv[4])

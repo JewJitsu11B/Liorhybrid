@@ -58,7 +58,92 @@ Examples:
 | 6 | **Coordinated narrative supply** | How much of the distant corpus is coordinated or inauthentic, and on whose behalf? | Coordination detection (co-timing, co-content, account age); network diffusion; matching against attributed takedown lists | Platform takedown disclosures (OpenAI/Meta reports, the goldenowl Iranian-IO list); open corpora | 1 |
 | 7 | **The Troubles as a closed case** | How did the Irish-American gap open, persist, and convert to peace? | Historical process tracing; text-as-data on the Irish-American press (1969–98); NORAID filings (FARA), CAIN archives; event study around the 1981 hunger strikes, 1994 ceasefire, 1998 agreement | CAIN, PRONI, FARA, newspaper archives | 1 (codebook adapted) |
 | 8 | **Gluing evidence: a categorical theory of admissible inference across observational units** | When may post-, author-, institution-, and event-level evidence be combined, and what bounds survive? | Kan extensions as monotone partial-identification bounds; sheaf gluing and its obstructions for multi-resolution data; string-diagram causal models (interventions as rewrites, mediation as factorization); Lean formalization | Synthetic plus the data from Papers 2 and 5 | Custodiet |
-| S | Synthesis monograph or review | What drives epistemic distance, and what reduces it? | Meta-analysis across Papers 1–7 | All | All |
+| 9 | **Memory in the feed: Markovian and non-Markovian narrative dynamics** | Is theme prevalence memoryless given its present state, or does it carry memory (path dependence, self-excitation, long-range dependence), and in what state space? | Markov-order selection and order-k vs k+1 likelihood-ratio tests; Chapman–Kolmogorov tests; Hawkes processes with exponential vs power-law kernels; AR vs ARFIMA on corrected log-odds; conditional mutual information and transfer entropy; Kemeny–Snell lumpability; hidden-Markov correction for misclassification | Continuous (not stratified) streams: full Telegram channel histories, dense Reddit windows; event calendars (GDELT via BigQuery, ACLED with a key) | 1, 2, 8 |
+| S | Synthesis monograph or review | What drives epistemic distance, and what reduces it? | Meta-analysis across Papers 1–7 and 9 | All | All |
+
+### Paper 9 in detail: memory in the feed
+
+**Why it belongs in the series.** Paper 0's feedback model is a claim about memory: the odds
+law makes the log-odds of a theme a random walk with drift log ρ, so each round's share depends
+on the whole ranking history only through the current state. That is a first-order Markov
+claim, and it is testable. The competing explanations predict different memory signatures:
+
+| Explanation | Memory signature |
+|---|---|
+| E2 algorithmic amplification | Self-excitation: Hawkes branching ratio near 1; log-odds increments with positive drift; memory carried by the ranker's state |
+| E3 lemons / false provenance | Hysteresis: credibility of local dissent does not recover after a debunk; regime dependence on past exposure |
+| E5 coordinated operations | Exogenous periodicity and co-timed bursts across accounts; memory that sits in the operator, not the audience |
+| E7 common shock | Short memory: synchronized jumps at events, then exponential decay to baseline |
+| E8 identity entrepreneurship | Long memory insensitive to local events: low transfer entropy from local to distant corpora |
+
+**The central subtlety: Markov relative to which state?** Every process is Markov in a large
+enough state space. So the question is not "Markov or not". It is the *minimal* state, meaning
+the order k and the hidden dimension, that makes the observed theme process memoryless. Three
+mechanisms create apparent non-Markovianity that is not narrative memory, and each must be
+ruled out before memory is attributed to the discourse:
+
+1. **Coarse-graining.** T1–T6 lump a finer state space. A lumped Markov chain is Markov only
+   under the Kemeny–Snell lumpability condition, so non-Markov output can be an artifact of the
+   codebook. Test the condition on finer sub-codes; formalize lumpability as a functor
+   condition (Paper 8).
+2. **Misclassification.** A Markov chain observed through a noisy classifier is a hidden Markov
+   model, which is not Markov. Fit an HMM with the emission matrix fixed by the validated
+   sensitivity and specificity (Paper 1), and test order on the latent chain.
+3. **Heterogeneity and nonstationarity.** A mixture of Markov chains is not Markov (the
+   mover–stayer result). Level shifts mimic long memory (Diebold–Inoue). Disaggregate by author
+   and community, model platform ranking changes as structural breaks, and test long memory
+   only within break-free segments.
+
+**Methods.**
+- Discrete sequences, per author and per thread: order selection by BIC, Billingsley
+  likelihood-ratio tests of order k against k+1, and time-homogeneity tests.
+- Chapman–Kolmogorov test: compare the estimated P(2τ) with P(τ)², with a bootstrap band. This
+  is the standard test for Markov state models in molecular dynamics, and it carries over
+  directly.
+- Point processes for post arrivals by theme: Hawkes processes with an exponential kernel (which
+  makes the intensity Markov) against a power-law kernel (which does not). The branching ratio is
+  reported as a measure of self-excitation.
+- Aggregate series of corrected log-odds: AR(p) against ARFIMA(p, d, q). The fractional
+  parameter d is the long-memory estimate, with DFA as a robustness check. Generalized-Langevin
+  memory-kernel estimation (Mori–Zwanzig) serves as the physics-side cross-check.
+- Information-theoretic tests: conditional mutual information I(X_{t+1}; X_{<t} | X_t), which is
+  0 under first-order Markov, and transfer entropy between the local and distant corpora, which
+  measures how much the distant corpus's future depends on local facts. Transfer entropy is
+  labelled predictive, not causal.
+- Event studies around the calendar (GDELT, ACLED): decay half-lives after shocks, compared
+  across corpora.
+
+**Headline estimand: relaxation time.** After an originating event or amplification stimulus
+ends, how long does its narrative effect survive? Estimate the decay of the corrected theme
+log-odds after exogenous shocks with a memory-kernel model,
+x_{t+1} = A x_t + Σ_{k≥1} K(k) x_{t−k} + B u_t + ε_t, where u_t is the event calendar. Compare
+K = 0 (first-order Markov), finite support (order-k Markov), exponential K (finite relaxation
+time τ), and power-law K (no characteristic time; fractional dynamics). A finite, short τ that is
+equal across corpora supports E7. A longer τ in the distant corpus, or a power-law kernel there
+only, is the memory signature of a self-sustaining narrative.
+
+**A correction to the usual diagnostic.** A zero lag-k conditional mutual information
+I(X_{t+1}; X_{t−k} | X_t) for every k separately does **not** establish first-order Markov
+dependence. The Markov property is I(X_{t+1}; X_{<t} | X_t) = 0 for the whole past jointly, and
+pairwise zeros can coexist with joint dependence (an XOR-type interaction of two lags). Test
+the joint quantity, with a permutation null that preserves X_t, and report the per-lag values
+only as diagnostics.
+
+**Formal layer.** Lean: the Chapman–Kolmogorov identity for finite stochastic matrices, the
+Kemeny–Snell lumpability theorem (lumped chain Markov ⇔ row-sum condition), and that the odds
+law implies first-order Markov log-odds with drift log ρ. Python: exact rational checks of
+lumpability on the fitted chains; Hypothesis search for chains that pass Chapman–Kolmogorov
+while failing order-1 tests, which bounds the test's power.
+
+**Falsification commitment.** If, on corrected and author-disaggregated sequences, the minimal
+order is 1, the Hawkes kernel is exponential with a branching ratio well below 1, and
+log-odds increments are serially uncorrelated with zero drift, then the feedback-loop account of
+Paper 0 is not supported at the measured timescale. E7 (common shock) becomes the default.
+
+**Data requirement.** The current half-month stratified scrape is too sparse for these
+methods, which need continuous streams. Collect full channel histories (Telegram) and dense
+contiguous windows (Reddit) at a daily or finer resolution, pre-registered before outcome
+inspection. GDELT is reachable through BigQuery; ACLED needs an API key.
 
 ## 4. Data architecture (four layers, explicit joins)
 
@@ -91,9 +176,9 @@ convenience.
 | Phase | Months | Deliverables |
 |---|---|---|
 | A | 0–3 | Paper 0 released; Paper 1 codebook and coder training; pre-registrations for Papers 2 and 4 |
-| B | 3–9 | Paper 1 (measurement and benchmark release); Paper 8 formal core in Lean; Section 117 data assembled |
+| B | 3–9 | Paper 1 (measurement and benchmark release); Paper 8 formal core in Lean; Section 117 data assembled; continuous-stream collection and pre-registration for Paper 9 |
 | C | 9–18 | Papers 2 and 4; Paper 5 pre-registration and pre-trend audit |
-| D | 18–30 | Papers 3, 5, 6; Paper 7 archival work in parallel |
+| D | 18–30 | Papers 3, 5, 6, 9 (continuous-stream collection for 9 begins in Phase B); Paper 7 archival work in parallel |
 | E | 30–36 | Synthesis |
 
 ## 7. Open decisions (for the author)
