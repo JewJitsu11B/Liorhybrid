@@ -30,7 +30,7 @@ apart, and several may hold at once.
 
 | ID | Explanation | Signature that would distinguish it |
 |---|---|---|
-| E1 | **Cost–distance asymmetry** (structural; no bad faith needed) | Gap grows with cost-distance at every platform, period, and funding level |
+| E1 | **Cost–distance asymmetry** (structural; no bad faith needed) | Within each side, the gap grows with distance from consequence, at every platform, period and funding level, and symmetrically across sides |
 | E2 | **Algorithmic amplification** | Ranked-feed share exceeds organic share; the gap shrinks under chronological feeds |
 | E3 | **False provenance / lemons** | Credibility of genuine local dissent falls after exposure to debunked clips |
 | E4 | **Foreign institutional funding** | Discourse shifts after large gifts relative to matched institutions, through measurable mediators |
@@ -39,10 +39,29 @@ apart, and several may hold at once.
 | E7 | **Common shock** | Synchronized shifts across all units after geopolitical events, with no cross-sectional differences |
 | E8 | **Identity entrepreneurship** (Orwell's transferred nationalism) | Gap concentrated in actors with domestic status returns; insensitive to local facts |
 
+**The coordinate system.** The independent variable of the series is *distance from the
+consequences of one's own side's violence*, not political alignment. Alignment conditions the
+analysis. Every distance contrast is made within a side, and the side is a moderator whose
+interaction with distance is itself a result. Distance has three components that need not
+coincide, and each is measured separately:
+
+- **geographic:** proximity to the events;
+- **material:** exposure to their costs, such as family in the zone, service, displacement or rocket range;
+- **epistemic:** dependence on mediated information rather than direct observation.
+
+A resident of Sderot is geographically close and materially exposed. A diaspora donor with
+family in Gaza is geographically distant but materially exposed. The hypothesis predicts
+symmetric effects: distant pro-Israeli actors should show elevated T3/T4 relative to local
+Israelis, as distant pro-Palestinian actors are predicted to relative to Gazans. If the
+distance effect appears on one side only, the asymmetry is not explained by distance. It
+becomes the target for E2 (ranking), E4 (funding) and E5 (coordinated operations). The NORAID
+case supplies the pre-algorithmic baseline: the distance effect existed before ranking
+machines, so E2 is tested as an *accelerant* of a structural asymmetry, not its origin.
+
 **Falsification commitments, recorded before data collection.** For each paper the
 pre-registration states the result that would count *against* the motivating hypothesis.
 Examples:
-- Paper 2: if T4 prevalence is statistically indistinguishable across corpora once selection is symmetric, the "third corpus centred on delegitimization" claim is withdrawn.
+- Paper 2: if, holding alignment fixed, T3+T4 prevalence does not rise with distance from consequence on either side, the distance hypothesis is withdrawn. If it rises on one side only, distance is not the explanation of the asymmetry, and the "third corpus" claim is reassigned to E2/E4/E5 for testing.
 - Paper 5: if pre-trends explain post-gift differences, E4 is not supported.
 
 ## 3. The papers
@@ -51,7 +70,7 @@ Examples:
 |---|---|---|---|---|---|
 | 0 | *Each Dollar a Bullet, Each View a Vote* (current draft) | Does a local/distant gap exist, and what shape is it? | Element-by-element exhibit analysis, two toy models (Lean-certified), descriptive quant with a benchmark | User screenshots; Reddit, Telegram; open datasets (wdj1995, GramGrin) | none |
 | 1 | **Measuring delegitimization across languages** | Can T1–T6 be measured reliably in Arabic, Hebrew, and English? | Codebook; two blind human coders per language (κ ≥ 0.7); multilingual classifier; per-language sensitivity/specificity; Rogan–Gladen correction with admissibility; a released benchmark | Stratified multilingual sample, ≥ 600 items per language | 0 |
-| 2 | **The distance gradient** | Does T3+T4 share rise with cost-distance from Gaza, within platform? | Matched-platform comparisons; multilevel models (post ⊂ author ⊂ community ⊂ platform ⊂ period); partial identification of unobservable populations via monotone (Kan-extension) bounds | Reddit (university, national, and topical subreddits), Telegram, open X corpora; time-stratified | 1, 8 |
+| 2 | **The distance gradient** | Holding political alignment fixed, does T3+T4 share rise with distance from the costs of one's own side's violence? | Side × distance design (local vs distant within each side, both sides); distance as a vector (geographic, material/cost exposure, epistemic/mediation); alignment as conditioning variable and moderator, not the explanatory variable; matched-platform comparisons; multilevel models (post ⊂ author ⊂ community ⊂ platform ⊂ period); partial identification of unobservable populations via monotone (Kan-extension) bounds | Reddit (university, national, topical, diaspora subreddits), Telegram, open X corpora; at minimum four cells: local and distant × pro-Palestinian and pro-Israeli; time-stratified | 1, 8 |
 | 3 | **Ranking as an amplifier** | Do ranked feeds amplify T4 relative to organic supply? Does this moderate the distance effect? | Sock-puppet audits with a chronological control; moderation (distance × exposure); test of the toy model's odds law | Audit accounts (platform terms permitting); public trending data | 1 |
 | 4 | **A lemons market for dissent** | Does exposure to misdated or coerced dissent clips discount genuine ones? | Pre-registered survey experiment (US, UK, Israel; Arab samples where feasible); heterogeneity by perceived reprisal risk | Panel provider; IRB | 1 |
 | 5 | **Gifts and gradients: foreign funding and campus discourse** | Do large foreign gifts (Qatar, Israel, others) predict changes in campus discourse, and through what? | Event study and staggered difference-in-differences; matching on endowment, rank, international share; distributed lags; mediation with Imai–Keele–Tingley sensitivity; moderated mediation IE(A) = α₁(β₂ + β₄A) | Section 117 disclosures (typed: research contract, gift, branch campus); university subreddits; protest counts (Crowd Counting Consortium); course and centre records | 1, 2 |
