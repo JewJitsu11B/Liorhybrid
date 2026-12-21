@@ -82,7 +82,7 @@ def stratum_legend() -> list[Line2D]:
          (("G", "Gaza side"), ("I", "Israeli side"), ("W", "Western pro-Palestinian"))]
     h += [Line2D([], [], ls="", marker="o", ms=5, mfc=INK2, mec=INK2, label="scraped frame"),
           Line2D([], [], ls="", marker="o", ms=5, mfc="white", mec=INK2, mew=1.2, label="open benchmark corpus"),
-          Line2D([], [], ls="", marker="s", ms=5, mfc=INK2, mec=INK2, label="added after first results")]
+          Line2D([], [], ls="", marker="s", ms=5, mfc=INK2, mec=INK2, label="Israeli media channels")]
     return h
 
 

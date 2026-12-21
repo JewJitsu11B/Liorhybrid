@@ -53,33 +53,33 @@ These are the exhibits for a symmetric comparison of institutional rhetoric acro
 
 ## 8. Implicit versus explicit rhetoric (added after the author's remark)
 The remark has two parts, and they are separate hypotheses. Neither is a finding.
-- H1: mainstream institutions (secretariats, humanitarian bodies) may carry delegitimizing or Nazi-era-type devices implicitly, without explicit delegitimization or eliminationist wording.
-- H2: some individual office-holders go explicit.
+- D1: mainstream institutions (secretariats, humanitarian bodies) may carry delegitimizing or Nazi-era-type devices implicitly, without explicit delegitimization or eliminationist wording.
+- D2: some individual office-holders go explicit.
 Both need a coded sample, a baseline and a way to fail. A text can show the device; it cannot show intent (contagion, interested use or self-deception; paper.tex Section 2E).
-Unit of analysis: a Special Rapporteur is an independent expert, not the institution; code individuals and institutions separately. H2 has to be run symmetrically, over explicit statements by officials on every side (the paper's Israeli exhibits already include one).
+Unit of analysis: a Special Rapporteur is an independent expert, not the institution; code individuals and institutions separately. D2 has to be run symmetrically, over explicit statements by officials on every side (the paper's Israeli exhibits already include one).
 
 ### Frameworks
 | Source | Details | Read | Use |
 |---|---|---|---|
 | Saul, "Dogwhistles, Political Manipulation, and Philosophy of Language," in New Work on Speech Acts (Oxford University Press, 2018) | two axes: overt/covert and intentional/unintentional | abstract and secondary coverage; check pages and the exact definitions in the chapter | code each candidate phrase on both axes; a covert-unintentional phrase is not evidence of intent |
-| Mendelberg, The Race Card (Princeton University Press, 2001) | appeals shift from explicit to implicit as norms against explicit ones strengthen | secondary summary only | gives the mechanism for H1: a norm against explicit delegitimization predicts implicit forms; also predicts none where no such norm applies |
+| Mendelberg, The Race Card (Princeton University Press, 2001) | appeals shift from explicit to implicit as norms against explicit ones strengthen | secondary summary only | gives the mechanism for D1: a norm against explicit delegitimization predicts implicit forms; also predicts none where no such norm applies |
 | Klemperer, LTI: Lingua Tertii Imperii (1947) | philological study of Nazi German: repurposed ordinary words, superlatives, slogans | secondary summaries only | the list of devices to code for, taken as structure only (paper.tex Section 6: isomorphism of structure is not equivalence of scale, intent or consequence) |
 Needed before use: the exact device list from LTI, taken from the text or a scholarly commentary.
 
-### Documented items on the individual (H2) side
+### Documented items on the individual (D2) side
 Public record only; each item is a coding candidate, not a conclusion.
 - 2014 Facebook post by F. Albanese: "America and Europe, one of them subjugated by the Jewish lobby" (surfaced Dec 2022). She later called it "infelicitous, analytically inaccurate and unintendedly offensive" and said she would not use the term (press reports; retrieve the primary posts and her statements).
 - A/HRC/55/73, "Anatomy of a Genocide" (1 July 2024): concludes there are reasonable grounds to believe the threshold of genocide is met. A/HRC/59/23, "From Economy of Occupation to Economy of Genocide" (2 July 2025): uses "settler-colonial", "apartheid" and "genocide". Both are legal characterisations in UN documents that Israel rejects; they are coded against the typology like any other text, with the legal labels recorded as contested political labels, not as delegitimization by default.
 - Not verified: a widely quoted October 2023 remark; a search did not find it, so it is not to be quoted until the primary source is retrieved.
 
-### Design for H1
+### Design for D1
 1. Retrieve a fixed set of primary institutional texts, same length and genre, for Gaza and for at least two comparison conflicts.
 2. Two coders, blind to the conflict label, code each phrase on Bar-Tal's categories and on Saul's two axes; report agreement.
-3. Falsifier: H1 fails if implicit devices are no more frequent in the Gaza texts than in the comparators after matching genre and period.
+3. Falsifier: D1 fails if implicit devices are no more frequent in the Gaza texts than in the comparators after matching genre and period.
 
-## 9. Reflexive control through rhetoric (labelled hypothesis H3; not established)
+## 9. Reflexive control through rhetoric (labelled hypothesis D3; not established)
 Working definition from the Soviet literature as summarised by Chotikul: conveying specially prepared information to a partner or opponent so that the target voluntarily makes a decision the sender has already chosen.
-H3: some delegitimizing rhetoric (explicit or implicit; H1, H2 above) works as reflexive control, shaping what an audience or an institution perceives so that it reaches the sender's chosen decision.
+D3: some delegitimizing rhetoric (explicit or implicit; D1, D2 above) works as reflexive control, shaping what an audience or an institution perceives so that it reaches the sender's chosen decision.
 It is an extension: the literature treats a military and information-warfare concept, not NGO, diaspora or UN speech.
 
 | Source | Details | Read | Use |
@@ -95,5 +95,5 @@ Lefebvre's role is not confirmed by these results; do not attribute until a sour
 1. A sender with a decision in view. Text alone cannot supply this; it needs a documented plan, instruction or pattern across many messages. Without it the same rhetoric is ordinary persuasion.
 2. A target decision observed to follow, with alternatives that would have predicted it (the concept is unfalsifiable if every outcome counts).
 3. Actor-agnostic coding (the series metaplan): apply the same test to every sender in the corpus, including those whose message the author agrees with.
-4. Keep it separate from H1 and H2: a dog whistle can be used without reflexive control, and reflexive control without a dog whistle.
+4. Keep it separate from D1 and D2: a dog whistle can be used without reflexive control, and reflexive control without a dog whistle.
 Until 1 and 2 are met, the paper may describe a mechanism to test and may not attribute it to any actor.

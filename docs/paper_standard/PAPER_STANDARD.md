@@ -207,4 +207,5 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] Citations in IEEE numeric form (§2 item 5): `check_refs.py` reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.
 - [ ] No process language ("the agent found"), no temporary paths (/tmp/…), no model identifiers, no "For ‹person›" headings.
 - [ ] Explainer boxes labelled informal, placed after the result they explain, analogies fact-checked.
+- [ ] Third-party material (faces, names, handles, page names, avatars, verbatim quotations) decided and masked under `ANONYMIZATION_SOP.md`; decision log kept; open "Recommended" items resolved by the author.
 - [ ] Politics, motivation and ELI15 material confined to the Introduction or the informal appendix. Empirical premises stated as "taken as given".

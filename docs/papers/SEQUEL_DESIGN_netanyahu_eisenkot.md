@@ -1,7 +1,7 @@
 # Sequel design: Netanyahu and Eisenkot on Israel, Hezbollah, Iran and Lebanon
 
 Status: planned follow-on to the Gaza information-asymmetry paper. A design, not an analysis. No result is claimed.
-Method frame: hypotheses H1-H3 of paper.tex Section 2E and SOURCES_double_standard.md Sections 8-9.
+Method frame: hypotheses D1-D3 of paper.tex Section 2E and SOURCES_double_standard.md Sections 8-9.
 Public figures and public statements only. The same typology is applied to both speakers.
 
 ## 1. Why this pairing, and why now
@@ -16,8 +16,8 @@ Everything above is unconfirmed beyond news coverage as of 21 Dec 2026, and the 
 Q1. How do the two speakers talk about each target (Israel as a state, Hezbollah, Iran, Lebanon as a state), coded on the same categories?
 Q2. Does either speaker apply delegitimizing devices to domestic political opponents, and do those devices match those applied to external targets? (Reported example to retrieve and code: the "illegitimate government" charge.)
 Q3. How much of the difference between the speakers is explained by role (office-holder or opposition) and not by person? A speaker's words change with the job, so a before/after window around 10 Dec is the main contrast.
-Q4. Do implicit forms (H1) differ from explicit forms (H2) in frequency by speaker and target?
-H3 (reflexive control) is not tested here. It needs a sender with a decision in view, which this corpus can document only for a few items; those items are noted, not analysed.
+Q4. Do implicit forms (D1) differ from explicit forms (D2) in frequency by speaker and target?
+D3 (reflexive control) is not tested here. It needs a sender with a decision in view, which this corpus can document only for a few items; those items are noted, not analysed.
 
 ## 3. Corpus rules
 - Primary statements only: Knesset records, the Prime Minister's Office, each speaker's verified accounts and party channels, full speech transcripts, interviews with a transcript or recording. News summaries are leads, never data.
@@ -38,8 +38,8 @@ Axes, same for both speakers:
 Two coders blind to speaker and date. Report agreement (kappa) per axis. Disagreements resolved by a third coder, with the resolution logged.
 
 ## 5. Failure conditions
-- H1 fails if covert devices are no more frequent after matching genre and role than in the baseline.
-- H2 fails if explicit delegitimizing wording does not appear above a threshold fixed in advance.
+- D1 fails if covert devices are no more frequent after matching genre and role than in the baseline.
+- D2 fails if explicit delegitimizing wording does not appear above a threshold fixed in advance.
 - The role hypothesis (Q3) fails if the person effect is larger than the role effect in the pre/post contrast.
 - The study is not interpretable if agreement is below a threshold fixed in advance.
 
