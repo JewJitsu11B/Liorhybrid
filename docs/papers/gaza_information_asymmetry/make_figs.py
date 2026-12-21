@@ -1,13 +1,18 @@
 """Redact private individuals' names/avatars (AoIR 2019 practice) and crop exhibits."""
+from __future__ import annotations
+
 from PIL import Image, ImageDraw
 import sys
 U='/root/.claude/uploads/14127a43-5066-54bd-9a43-791c2a56b8bb/'
 S=1320/921
-def red(src,boxes,out,crop=None):
+def red(src: str, boxes: list[tuple[int, int, int, int]], out: str,
+        crop: tuple[int, int, int, int] | None = None) -> Image.Image:
     im=Image.open(U+src).convert('RGB'); d=ImageDraw.Draw(im)
     for (x0,y0,x1,y1) in boxes:
         d.rectangle([x0*S,y0*S,x1*S,y1*S],fill=(60,60,60))
-    if crop: im=im.crop(tuple(int(c*S) for c in crop))
+    if crop:
+        x0, y0, x1, y1 = (int(c * S) for c in crop)
+        im = im.crop((x0, y0, x1, y1))
     im.save('figs/'+out); return im
 # Arabic-original thread
 red('3f865e51-image.png',[(20,1012,372,1068),(130,1352,645,1412),(612,1408,868,1458),(20,1700,520,1800),(100,1850,300,1898)],'thread_ar.png',(0,560,921,1915))

@@ -4,6 +4,7 @@ from fractions import Fraction
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap
 
 S1, S2, S3 = "#257de0", "#f47230", "#00b894"
@@ -11,7 +12,7 @@ INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": INK2,
                      "axes.labelcolor": INK, "xtick.color": INK2, "ytick.color": INK2})
 
-def clean(ax):
+def clean(ax: Axes) -> None:
     for s in ("top", "right"): ax.spines[s].set_visible(False)
     ax.grid(True, color=GRID, lw=0.6); ax.set_axisbelow(True)
 

@@ -61,9 +61,25 @@ with tempfile.TemporaryDirectory() as td:
     check("verify detects tampering", vault.verify() == 1)
 
     n0 = len(vault.MANIFEST.read_text().splitlines())
+    paper = ext / "paper"
+    paper.mkdir()
+    for name in ("pyrightconfig.json", "BATTERY_REPORT.txt", "notes.txt"):
+        (paper / name).write_text("{}\n")
+    (paper / "res.jsonl").write_text('{"r": 1}\n')
+    (ext / "out.json").write_text('{"o": 1}\n')
+    heredoc = f"python3 - <<'EOF'\npython3 check_x.py {ext}/synth/s.jsonl\nEOF"
     for cmd, expect in ((f"ls {ext}/synth", 0), (f"python3 check_x.py {ext}/synth/s.jsonl", 1),
                         (f"cd {ext} && python3 -I pipeline_run.py direct scrape/raw.jsonl", 1),
-                        (f"pytest {ext}/synth", 1)):
+                        (f"pytest {ext}/synth", 1),
+                        (f"grep -n latexmk {ext}/run_battery.sh {ext}/synth/s.jsonl", 0),
+                        (f"sed -n 1,5p {ext}/check_x.py; cat {ext}/synth/s.jsonl", 0),
+                        (f"cat {ext}/synth/s.jsonl | python3 check_x.py", 1),
+                        (f"PYTHONHASHSEED=0 timeout 100 python3 -I pipeline.py direct {ext}/synth/s.jsonl > {ext}/out.json", 2),
+                        (f"python3 -m pytest {ext}/synth", 1), (f"python3 -m mypy {ext}/synth", 0),
+                        (f"python3 other.py --gold={ext}/synth/s.jsonl", 0),
+                        (f"python3 check_x.py --gold={ext}/synth/s.jsonl", 1),
+                        (f"bash docs/run_battery.sh {paper} --full", 1),
+                        (f'echo "python3 check_x.py {ext}/synth/s.jsonl"', 0), (heredoc, 0)):
         before = len(vault.MANIFEST.read_text().splitlines())
         sys.stdin = io.StringIO(json.dumps({"tool_input": {"command": cmd}, "cwd": str(ext)}))
         out = io.StringIO()
@@ -71,7 +87,7 @@ with tempfile.TemporaryDirectory() as td:
         rc = vault.hook()
         sys.stdout = real
         added = len(vault.MANIFEST.read_text().splitlines()) - before
-        check(f"hook rc 0 and records {expect} for: {cmd[:40]}", rc == 0 and added == expect)
+        check(f"hook rc 0 and records {expect} for: {cmd.replace(str(ext), 'EXT')[:58]!r}", rc == 0 and added == expect)
         if "raw.jsonl" in cmd:
             check("hook warns when B is pending", "PENDING" in out.getvalue())
         if cmd.startswith("ls"):

@@ -11,6 +11,7 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs,tabularx,array}
 \usepackage{graphicx}
+\usepackage[section]{placeins}
 \usepackage{xcolor}
 \usepackage[most]{tcolorbox}
 \usepackage{tikz}
@@ -53,7 +54,7 @@ with the Irish Troubles as a Historical Control\par}
 {\large Sam Leizerman\par}
 {LIOR Research Initiative\par}
 {\small samleizerman@outlook.com \quad ORCID 0009-0000-0133-2291\par}
-{\small Draft, 20 December 2026\par}
+{\small Draft, 21 December 2026\par}
 \vspace{1.2em}
 \begin{abstract}
 \noindent Wars are now narrated to the world in fifteen-second segments ranked by machines that optimize for engagement, and the people who pay a war's costs are rarely the people whose reactions the machines learn from. This article studies the resulting gap between what is said inside Gaza and what is said about Gaza at a distance. It draws on four bodies of work: the economics of asymmetric information, the sociology of moral panic, the existentialist account of bad faith, and empirical research on algorithmic ranking and repetition. From these it builds three instruments: a purposive corpus of fifteen exhibits (Gazan, Israeli, and Western posts, each with an Arabic, English, and Hebrew rendering), a six-theme coding scheme anchored in Bar-Tal's theory of delegitimization, and two toy models. The first model shows that engagement-weighted ranking multiplies the odds of the favoured content type by a constant factor every round. The second shows that planted or misdated dissent videos can collapse the credibility of genuine dissent once their volume crosses a threshold. In the exhibits, Gazan speech concentrates on material conditions and on the accountability of Gaza's own leadership. It also contains open contempt for distant cheerleaders, which echoes Stiff Little Fingers' 1991 rebuke of transatlantic gun money. Collective delegitimization appears at the extremes of all three corpora. In the Western activist exhibits, however, it appears at the institutional centre. The Troubles serve as a historical control: neither the IRA's political wing nor Hamas commanded majority support in its own community, so the gap between distant and local valorization, not the level of local support, is the quantity that needs explaining. Process tracing establishes that the gap exists and that organized external actors work on it, but it cannot yet discriminate among the causes. A pilot quantitative extension scores 15{,}445 posts from five frames and finds that the zero-shot classifier fails validation. On a classifier-free, design-weighted coded sample of 260 posts, collective delegitimization is higher in a pro-Palestinian Reddit frame than in a pro-Israeli one (posterior probability 0.988). The difference does not survive a correction for six themes, and a right-wing Israeli benchmark shows comparable rates. Three further tests are specified. The toy models are machine-checked in Lean~4 and by exact computation. The empirical claims are not, and are labelled as such.
@@ -497,11 +498,17 @@ $I$--$W$ & 0.0629 & 0.0590 [0.0495, 0.0780] & 0.313 & 0.340 [0.316, 0.434]\\
 \end{tabularx}
 \end{table}
 
-\paragraph{Validation.} The two-phase sample drew 260 posts: 30 from each stratum's ordinary cell, plus up to 30 from the cell the classifier flagged for a rare theme (T3--T5). Each post carries the inverse of its inclusion probability as a weight. Two coders coded every post blind to stratum and classifier output. Agreement was high: Cohen's $\kappa$ was $0.86$--$0.92$ for T1--T5, $0.70$ for T6, and $0.94$ for stance. A third coder, also blind to the classifier, adjudicated the 39 posts with any disagreement. All three coders are language models of one family, so their agreement overstates independent reliability. Adjudication exposed four boundaries the codebook leaves open, to be fixed before human coding: violence without deprivation (T1); third-party leaders (T2); an unspecified ``Israel'' or ``they'' (T2 against T4); and insult as opposed to a challenge to standing (T6). One revision was made during adjudication and is disclosed: off-topic posts are not T5.
+\paragraph{Validation.} The two-phase sample drew 260 posts: 30 from each stratum's ordinary cell, plus up to 30 from the cell the classifier flagged for a rare theme (T3--T5). Each post carries the inverse of its inclusion probability as a weight. Two coders coded every post blind to stratum and classifier output. Agreement was high (Figure~\ref{fig:rel}): Cohen's $\kappa$ was $0.86$--$0.92$ for T1--T5, $0.70$ for T6, and $0.94$ for stance. A third coder, also blind to the classifier, adjudicated the 39 posts with any disagreement. All three coders are language models of one family, so their agreement overstates independent reliability. Adjudication exposed four boundaries the codebook leaves open, to be fixed before human coding: violence without deprivation (T1); third-party leaders (T2); an unspecified ``Israel'' or ``they'' (T2 against T4); and insult as opposed to a challenge to standing (T6). One revision was made during adjudication and is disclosed: off-topic posts are not T5.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/quant_reliability.pdf}
+\caption{Left: Cohen's $\kappa$ between the two blind coders ($n=260$; dashed line at $0.8$). Centre: coverage of the 95\% prevalence intervals in 25 synthetic replicates, at 50 and 150 validation items per stratum. Right: coverage of the true $D$ by the percentile interval (hollow) and the projection interval (filled), same replicates and colours; G--I is the near-zero pair.}\label{fig:rel}
+\end{figure}
 
 \paragraph{The classifier fails, and the protocol catches it.} Measured against the gold codes, the zero-shot classifier's sensitivity was near zero for most themes. In the r/Palestine frame it was 0.01 for T1 and 0.02 for T4, and in the Western benchmark 0.00 for T4. The scores on Hebrew text are near-random: on the Hebrew Telegram benchmark, 79\% of posts scored as pro-Palestinian and 68\% as pro-Israeli at the same time. With $\mathrm{se}+\mathrm{sp}\approx1$ the Rogan--Gladen denominator vanishes, and every bootstrap draw in every stratum was inadmissible in at least one theme. No corrected prevalence, and therefore no corrected divergence, is identified. A clipped estimator would have reported confident zeros here. The classifier is retained only as the sampling device that enriched the validation draw. Inference below uses the gold-coded sample directly.
 
-\paragraph{Classifier-free estimates.} The design-weighted prevalence of each theme in each stratum is estimated from the coded sample, with a Jeffreys $\mathrm{Beta}(x+\tfrac12,\,n-x+\tfrac12)$ posterior in each sampling cell, combined by the known cell sizes. The percentile bootstrap was rejected for this step: it gives zero width to cells with no observed positives, and it overstated the precision of the r/Israel T4 estimate by an order of magnitude. Table~\ref{tab:direct} reports the results.
+\paragraph{Classifier-free estimates.} The design-weighted prevalence of each theme in each stratum is estimated from the coded sample, with a Jeffreys $\mathrm{Beta}(x+\tfrac12,\,n-x+\tfrac12)$ posterior in each sampling cell, combined by the known cell sizes. The percentile bootstrap was rejected for this step: it gives zero width to cells with no observed positives, and it overstated the precision of the r/Israel T4 estimate by an order of magnitude. Table~\ref{tab:direct} and Figure~\ref{fig:prev} report the results; Figure~\ref{fig:div} shows the divergences.
 
 \begin{table}[t]
 \centering\small
@@ -519,6 +526,17 @@ Western X replies & 36 & .15 [.05,.29] & .40 [.24,.58] & .02 [.00,.08] & .08 [.0
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/quant_prevalence.pdf}
+\caption{Design-weighted theme prevalence by stratum, from Table~\ref{tab:direct}: posterior mean (dot) and 95\% Jeffreys interval (bar). Colour marks the side; a hollow dot marks an open benchmark corpus rather than a scraped frame. Model coders, $n\le60$ per stratum: a pilot, not a population estimate.}\label{fig:prev}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/quant_divergence.pdf}
+\caption{Left: $\sqrt D$ for every pair of strata, with the projection interval (Proposition~\ref{prop:jsdbounds}) mapped to the $\sqrt D$ scale. Every interval reaches or nearly reaches $0$. Right: share of 2000 cluster-bootstrap draws in which each scraped frame is the odd one out.}\label{fig:div}
+\end{figure}
 
 \paragraph{Results.} Three findings, each stated with its limits.
 \begin{enumerate}[nosep]

@@ -91,7 +91,9 @@ else row CrossHair SKIP "full tier only"; row mutmut SKIP "full tier only"; fi
 row PhysLean N/A "$(na PhysLean 'no formalised physics')"
 for tex in $(ls *.tex 2>/dev/null); do
   [ -f references.bib ] && run check_refs python3 "$ROOT/docs/paper_standard/check_refs.py" references.bib "$tex"
-  run LaTeX latexmk -pdf -interaction=nonstopmode -halt-on-error "$tex"
+  # Papers that need LuaLaTeX (fontspec/babelfont, bidi=basic) say so in their first-line build comment.
+  if head -5 "$tex" | grep -qi 'lualatex' || grep -q '\\babelfont\|bidi=basic\|\\usepackage{fontspec}' "$tex"; then engine=-lualatex; else engine=-pdf; fi
+  run LaTeX latexmk $engine -interaction=nonstopmode -halt-on-error "$tex"
   pdf="${tex%.tex}.pdf"
   if pdftotext "$pdf" - | "$PY" -c 'import sys; t=sys.stdin.read(); sys.exit(0 if any(ord(c)>0xFFFF or c=="\ufffd" for c in t) else 1)'; then row glyphs FAIL "non-BMP or replacement glyphs in text layer"; fail=1
   else row glyphs PASS "text layer clean"; fi

@@ -8,8 +8,8 @@ paper under PAPER_STANDARD.md, and the pre-release checklist (§9) includes it.
 
 All inputs and outputs of:
 
-- `check_*.py`, `pipeline.py` / `pipeline_run.py`, `coverage_sim.py`, `build_benchmark.py`,
-  `scrape.py`, `make_plots.py`, `locality.py`, `run_battery.sh`, and `pytest`;
+- `check_*.py`, `test_*.py`, `pipeline.py` / `pipeline_run.py`, `coverage_sim.py`, `build_benchmark.py`,
+  `scrape.py`, `make_*.py`, `locality.py`, `run_battery.sh`, and `pytest`;
 - coder files, answer keys, gold labels and adjudications;
 - synthetic and simulated datasets, with the seed that generated them.
 
@@ -25,9 +25,11 @@ line holds:
 ## 2. The hook
 
 `.claude/settings.json` runs `docs/paper_standard/data_vault_hook.sh` after every Bash call. When the
-command matches one of the runners in §1, the hook:
+command executes one of the runners in §1, the hook (merely naming a runner, as in
+`grep … run_battery.sh`, does not count):
 
-1. finds every existing data file the command names, including files one level inside a named directory;
+1. finds every existing data file named in that pipeline: arguments, files piped in, redirect targets,
+   and data files one level inside a named directory (configs, logs, reports and plain text are skipped there);
 2. hashes each file and appends a manifest line;
 3. stores the file according to its tier.
 

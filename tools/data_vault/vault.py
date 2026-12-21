@@ -44,8 +44,6 @@ CONFIG = VAULT / "config.toml"
 DATA_EXT = {".jsonl", ".json", ".csv", ".tsv", ".toml", ".xlsx", ".xls", ".parquet", ".txt", ".zip",
             ".pkl", ".npy", ".npz", ".gz", ".bz2", ".xz", ".tar", ".sqlite", ".db", ".arrow", ".feather"}
 MAX_A_BYTES = 50 * 1024 * 1024
-TRIGGER = re.compile(r"(check_\w+\.py|pipeline(_run)?\.py|coverage_sim\.py|build_benchmark\.py|scrape\.py|"
-                     r"make_plots\.py|locality\.py|run_battery\.sh|\bpytest\b|-m pytest)")
 
 
 def load_config() -> dict[str, Any]:
@@ -157,39 +155,99 @@ def register(p: Path, tier: str | None = None, command: str = "", purpose: str =
     return rec
 
 
-def paths_in_command(cmd: str, cwd: str) -> list[Path]:
-    """Existing data files named in a shell command (files and directories one level deep)."""
-    out: list[Path] = []
+RUNNER = re.compile(r"^(check_\w+|test_\w+|pipeline(_run)?|coverage_sim|build_benchmark|scrape|make_\w+|locality)\.py$"
+                    r"|^run_battery\.sh$")
+PYTHONS = re.compile(r"^python(\d(\.\d+)?)?$")
+SHELLS = {"bash", "sh", "zsh"}
+WRAPPERS = {"time", "nohup", "nice", "env", "exec", "command"}
+PY_FLAGS_WITH_ARG = {"-X", "-W", "-c"}
+# Directory arguments are scanned one level deep for these only; configs, logs and reports are not data.
+DIR_SCAN_EXT = DATA_EXT - {".txt", ".toml", ".zip", ".gz", ".bz2", ".xz", ".tar"}
+NOT_DATA = {"pyrightconfig.json", "package.json", "package-lock.json", "tsconfig.json", "BATTERY_REPORT.txt"}
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
+
+
+def _tokens(cmd: str) -> list[str]:
+    """Shell tokens with control operators as separate tokens. Heredoc bodies are dropped first."""
+    cmd = HEREDOC.sub(" ", cmd).replace("\n", " ; ")
     try:
-        toks = shlex.split(cmd, posix=True)
-    except ValueError:
-        toks = cmd.split()
-    after_cd = False
-    for tok in toks:
-        tok = tok.strip(";&|()<>")
-        if not tok or tok.startswith("-"):
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        return list(lex)
+    except ValueError:  # unbalanced quotes: fall back to a plain split that still isolates operators
+        return re.sub(r"(&&|\|\||[;|()<>])", r" \1 ", cmd).split()
+
+
+def _is_runner(words: list[str]) -> bool:
+    """True when this simple command executes a test, check or analysis runner (not merely names one)."""
+    w = list(words)
+    while w and (re.match(r"^[A-Za-z_]\w*=", w[0]) or w[0] in WRAPPERS):
+        w.pop(0)
+    if w and w[0] == "timeout":
+        w = w[1:]
+        while w and w[0].startswith("-"):
+            w.pop(0)
+        w = w[1:]  # the duration
+    if not w:
+        return False
+    head = os.path.basename(w[0])
+    if head == "pytest" or RUNNER.match(head):
+        return True
+    if PYTHONS.match(head) or head in SHELLS:
+        k = 1
+        while k < len(w) and w[k].startswith("-") and w[k] != "-":
+            if PYTHONS.match(head) and w[k] == "-m":
+                return k + 1 < len(w) and w[k + 1].split(".")[0] == "pytest"
+            k += 2 if w[k] in PY_FLAGS_WITH_ARG else 1
+        return k < len(w) and bool(RUNNER.match(os.path.basename(w[k])))
+    return False
+
+
+def paths_in_command(cmd: str, cwd: str) -> list[Path]:
+    """Existing data files named by the pipelines of `cmd` that execute a runner.
+
+    The command is split into pipelines at && || ; and newlines. A pipeline counts when one of its
+    commands is a runner; then every file named anywhere in that pipeline counts (inputs piped in,
+    arguments, redirect targets). `cd DIR` is followed so relative paths resolve as the shell does.
+    """
+    toks = _tokens(cmd)
+    pipelines: list[list[list[str]]] = [[[]]]
+    for t in toks:
+        if t in ("&&", "||", ";", "&", "(", ")"):
+            pipelines.append([[]])
+        elif t == "|":
+            pipelines[-1].append([])
+        elif t in ("<", ">", ">>", "2>", "&>", ">&", "<<<"):
             continue
-        if after_cd:  # follow `cd DIR` so later relative paths resolve where the shell resolves them
-            after_cd = False
-            d = Path(tok) if os.path.isabs(tok) else Path(cwd) / tok
+        else:
+            pipelines[-1][-1].append(t)
+    out: list[Path] = []
+    for pl in pipelines:
+        cmds = [c for c in pl if c]
+        if len(cmds) == 1 and cmds[0][0] == "cd" and len(cmds[0]) > 1:
+            d = Path(cmds[0][1]) if os.path.isabs(cmds[0][1]) else Path(cwd) / cmds[0][1]
             if d.is_dir():
                 cwd = str(d)
             continue
-        if tok == "cd":
-            after_cd = True
+        if not any(_is_runner(c) for c in cmds):
             continue
-        for cand in (Path(tok) if os.path.isabs(tok) else Path(cwd) / tok,):
-            try:
-                if cand.is_file() and cand.suffix in DATA_EXT:
-                    out.append(cand)
-                elif cand.is_dir() and cand.resolve() != ROOT:
-                    out += [f for f in sorted(cand.iterdir()) if f.is_file() and f.suffix in DATA_EXT][:200]
-            except OSError:
-                continue
+        for tok in (t for c in cmds for t in c):
+            for part in ([tok] + tok.split("=", 1)[1:] if not tok.startswith("-") or "=" in tok else []):
+                if not part or part.startswith("-"):
+                    continue
+                cand = Path(part) if os.path.isabs(part) else Path(cwd) / part
+                try:
+                    if cand.is_file() and cand.suffix in DATA_EXT and cand.name not in NOT_DATA:
+                        out.append(cand)
+                    elif cand.is_dir() and cand.resolve() != ROOT:
+                        out += [f for f in sorted(cand.iterdir())
+                                if f.is_file() and f.suffix in DIR_SCAN_EXT and f.name not in NOT_DATA][:200]
+                except OSError:
+                    continue
     seen: set[Path] = set()
     uniq = []
-    for p in out:
-        r = p.resolve()
+    for q in out:
+        r = q.resolve()
         if r not in seen and not str(r).startswith(str(VAULT)):
             seen.add(r)
             uniq.append(r)
@@ -199,7 +257,7 @@ def paths_in_command(cmd: str, cwd: str) -> list[Path]:
 def hook() -> int:
     data = json.loads(sys.stdin.read() or "{}")
     cmd = (data.get("tool_input") or {}).get("command", "")
-    if not cmd or not TRIGGER.search(cmd):
+    if not cmd:
         return 0
     cwd = data.get("cwd") or os.getcwd()
     recs = [register(p, command=cmd) for p in paths_in_command(cmd, cwd)]
