@@ -50,3 +50,29 @@ Next step: Middle East Journal, Journal of Palestine Studies, Israel Studies and
 ## 7. Primary documents to retrieve before any rhetorical coding
 UN Secretary-General's remarks of 24 Oct 2023 and the reactions; the UN Women statement and the 2024 report of the Special Representative on sexual violence in conflict on the 7 Oct attacks; the UNRWA review reports of 2024; ICRC public statements Oct 2023 - 2024; A/HRC/39/64 (above).
 These are the exhibits for a symmetric comparison of institutional rhetoric across Gaza, Myanmar and other cases, coded with the same typology as the other exhibits.
+
+## 8. Implicit versus explicit rhetoric (added after the author's remark)
+The remark has two parts, and they are separate hypotheses. Neither is a finding.
+- H1: mainstream institutions (secretariats, humanitarian bodies) may carry delegitimizing or Nazi-era-type devices implicitly, without explicit delegitimization or eliminationist wording.
+- H2: some individual office-holders go explicit.
+Both need a coded sample, a baseline and a way to fail. A text can show the device; it cannot show intent (contagion, interested use or self-deception; paper.tex Section 2E).
+Unit of analysis: a Special Rapporteur is an independent expert, not the institution; code individuals and institutions separately. H2 has to be run symmetrically, over explicit statements by officials on every side (the paper's Israeli exhibits already include one).
+
+### Frameworks
+| Source | Details | Read | Use |
+|---|---|---|---|
+| Saul, "Dogwhistles, Political Manipulation, and Philosophy of Language," in New Work on Speech Acts (Oxford University Press, 2018) | two axes: overt/covert and intentional/unintentional | abstract and secondary coverage; check pages and the exact definitions in the chapter | code each candidate phrase on both axes; a covert-unintentional phrase is not evidence of intent |
+| Mendelberg, The Race Card (Princeton University Press, 2001) | appeals shift from explicit to implicit as norms against explicit ones strengthen | secondary summary only | gives the mechanism for H1: a norm against explicit delegitimization predicts implicit forms; also predicts none where no such norm applies |
+| Klemperer, LTI: Lingua Tertii Imperii (1947) | philological study of Nazi German: repurposed ordinary words, superlatives, slogans | secondary summaries only | the list of devices to code for, taken as structure only (paper.tex Section 6: isomorphism of structure is not equivalence of scale, intent or consequence) |
+Needed before use: the exact device list from LTI, taken from the text or a scholarly commentary.
+
+### Documented items on the individual (H2) side
+Public record only; each item is a coding candidate, not a conclusion.
+- 2014 Facebook post by F. Albanese: "America and Europe, one of them subjugated by the Jewish lobby" (surfaced Dec 2022). She later called it "infelicitous, analytically inaccurate and unintendedly offensive" and said she would not use the term (press reports; retrieve the primary posts and her statements).
+- A/HRC/55/73, "Anatomy of a Genocide" (1 July 2024): concludes there are reasonable grounds to believe the threshold of genocide is met. A/HRC/59/23, "From Economy of Occupation to Economy of Genocide" (2 July 2025): uses "settler-colonial", "apartheid" and "genocide". Both are legal characterisations in UN documents that Israel rejects; they are coded against the typology like any other text, with the legal labels recorded as contested political labels, not as delegitimization by default.
+- Not verified: a widely quoted October 2023 remark; a search did not find it, so it is not to be quoted until the primary source is retrieved.
+
+### Design for H1
+1. Retrieve a fixed set of primary institutional texts, same length and genre, for Gaza and for at least two comparison conflicts.
+2. Two coders, blind to the conflict label, code each phrase on Bar-Tal's categories and on Saul's two axes; report agreement.
+3. Falsifier: H1 fails if implicit devices are no more frequent in the Gaza texts than in the comparators after matching genre and period.
