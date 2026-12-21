@@ -1,7 +1,7 @@
 % Build: lualatex paper && bibtex paper && lualatex paper && lualatex paper
 % Standard: docs/paper_standard/PAPER_STANDARD.md (adapted: social-science article with toy models)
 \documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
+\usepackage[margin=1in,headheight=25pt,headsep=8pt]{geometry}
 \usepackage[bidi=basic,english]{babel}
 \babelprovide[import,onchar=ids fonts]{arabic}
 \babelprovide[import,onchar=ids fonts]{hebrew}
@@ -13,6 +13,7 @@
 \usepackage{graphicx}
 \usepackage[section]{placeins}
 \usepackage{xcolor}
+\usepackage{fancyhdr}
 \usepackage[most]{tcolorbox}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
@@ -41,14 +42,19 @@
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 \newenvironment{exhibit}[1]{\par\smallskip\noindent\small\textbf{#1}\par\nopagebreak\noindent\tabularx{\linewidth}{@{}p{1.55cm}Y@{}}\toprule}{\bottomrule\endtabularx\par\smallskip}
-\tcbset{plainbox/.style={colback=gray!6,colframe=gray!50,boxrule=0.4pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fontupper=\small}}
+\tcbset{plainbox/.style={colback=gray!6,colframe=gray!50,boxrule=0.4pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fontupper=\footnotesize}}
+\newcommand{\noticebanner}{\colorbox{red}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\centering\footnotesize\bfseries\color{white}NOTICE: THIS PAPER TESTS A RESEARCH-SOFTWARE PIPELINE. MINOR ERRORS MAY REMAIN. REPORT THEM TO samleizerman@outlook.com}}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\noticebanner}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
 \emergencystretch=3em
 \hyphenpenalty=600
 
 \begin{document}
 
-\begin{titlepage}
-\centering
+\begingroup\centering
 {\Large\bfseries Each Dollar a Bullet, Each View a Vote:\\[2pt]
 Information Asymmetry, Distance, and Delegitimization in Short-Form Discourse on Gaza,\\
 with the Irish Troubles as a Historical Parallel\par}
@@ -57,8 +63,13 @@ with the Irish Troubles as a Historical Parallel\par}
 {LIOR Research Initiative\par}
 {\small samleizerman@outlook.com \quad ORCID 0009-0000-0133-2291\par}
 {\small Draft, 21 December 2026\par}
-\vspace{1.2em}
+\vspace{0.6em}
+\begin{tcolorbox}[colback=red!4,colframe=red!75!black,boxrule=0.8pt,arc=1pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fontupper=\footnotesize,halign=justify]
+\textbf{Notice on the research software.} The subject of this paper raises legitimate research questions, and the paper addresses them. Its primary purpose, however, is to test a software pipeline, Custodiet Scientiam, built to help democratize rigor and research ethics. The pipeline runs machine-checked proofs, exact-arithmetic checks, reference and table checks and a type and test battery over a paper's claims. Its checks establish internal correctness within the formalised scope; they do not establish the empirical premises, which the paper labels as taken as given. Because the pipeline is itself under test, minor issues may still slip through. Human review is a continuing process. The author is screening by hand for near-miss issues, anonymization slips among them, and screens severe issues by hand before each upload. Humans are human, so grace is requested while the pipeline is being bootstrapped and refined. The red banner on every page is there so that no one mistakes this for standard research. If you find an issue, please email the author at \texttt{samleizerman@outlook.com} so that the bug can be addressed. The software, this paper's source and its checks are public for inspection at \url{https://github.com/JewJitsu11B/Liorhybrid}; the pipeline is in the folder \texttt{custodes/} and the paper in \texttt{docs/papers/gaza\_information\_asymmetry/}.
+\end{tcolorbox}
+\vspace{0.6em}
 \begin{abstract}
+\footnotesize
 \noindent Wars are now narrated to the world in fifteen-second segments ranked by machines that optimize for engagement, and the people who pay a war's costs are rarely the people whose reactions the machines learn from. This article studies the conjectured gap between what is said close to the war in Gaza and what is said about it at a distance. Two toy models formalize amplification by engagement ranking and the collapse of genuine dissent's credibility under planted or misdated videos. Fifteen purposively chosen items are coded for six themes anchored in Bar-Tal's theory of delegitimization. In the eight Gaza-thread items, whose authors' locations are unverified, the most frequent codes are leadership accountability (four) and contests over standing (three). Collective delegitimization is coded in all three corpora, in one of them only through contested cells; the sample cannot say where it concentrates. In Northern Ireland, the historical parallel, Sinn Féin took 13.4\% of the vote and about 43\% of the nationalist vote in June 1983, and identification with Hamas in Gaza polls ran between 27\% and 42\% from 2023 to 2026. By these measures neither party had a majority of its own community; the two shares are of similar size, and the premise that local support separates the two cases is not supported by these measures. The gap between local and distant valorization is conjectured, not measured; covert operations attributed to state-linked actors run in more than one direction, and no attributing body reports a measured effect on belief.
 %<quant-section>
 A descriptive pilot codes \q{n:all} posts from six frames (Gaza-side news channel, two subreddits, Israeli media channels, right-wing Israeli Telegram, Western X replies). The classifier failed validation and is used only to sample. Coders are language models. Collective delegitimization (T4) is estimated higher in r/Palestine than in r/Israel, probably and not securely: the posterior probability is \q{con:rP-rI:T4:pJ4}, and \q{con:rP-rI:T4:pB4} if one further code changes. For every pair of frames the conservative simultaneous interval for the divergence between their theme shares reaches zero, although single contrasts, T4 within Reddit among them, exclude equality at the marginal 95\% level. Distance enters only through imperfect aggregate proxies; its causal effect is not identified.
@@ -71,7 +82,8 @@ The toy models and the divergence bounds are machine-checked in Lean~4 and by ex
 \begin{tcolorbox}[plainbox]
 \textbf{Content and ethics note.} The exhibits contain religious curses, antisemitic and sectarian language, and violent slogans, quoted for analysis. Following the Association of Internet Researchers' guidelines (Section~\ref{sec:data}), the figures are masked by the script \texttt{figs/redact.py}: the account names and avatars of private commenters, the face of the speaker in G1, the faces in the G2b collage, and two overlay lines of G3 that carry a family name and the groom's name. No person depicted in a photograph is identified, and no author's location was verified. The translations are the author's and require native-speaker review before publication (Section~\ref{sec:limits}).
 \end{tcolorbox}
-\end{titlepage}
+\endgroup
+\bigskip
 
 \tableofcontents
 \newpage
