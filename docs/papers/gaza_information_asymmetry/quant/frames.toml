@@ -61,18 +61,3 @@ after = "2025-01-01"
 before = "2026-12-01"
 kind = "comments"
 per_stratum = 100
-
-
-# Side x distance design (Paper 0 pilot extension): one debate community with both sides and
-# both distances. Locality from self-chosen flair (kept for all comments, including unflaired);
-# side from coded stance per post.
-[[frame]]
-population = "P4"
-name = "reddit_israelpalestine_comments"
-source = "reddit"
-subreddit = "IsraelPalestine"
-query = "Gaza"
-after = "2025-01-01"
-before = "2026-12-01"
-kind = "comments"
-per_stratum = 215
