@@ -84,7 +84,10 @@ def reddit(subreddit: str, query: str, after: str, before: str, limit: int, kind
             text = r.get("body") or ((r.get("title") or "") + "\n" + (r.get("selftext") or ""))
             yield {"source": f"reddit:{subreddit}", "id": r["id"], "author": author_hash(r.get("author", "")),
                    "time": r.get("created_utc"), "lang": None, "text": text, "is_reply": kind == "comments",
-                   "engagement": {"score": r.get("score", 0)}}
+                   "engagement": {"score": r.get("score", 0)},
+                   # Self-chosen, public, per-subreddit flair: the locality instrument. Kept raw in the
+                   # untracked scrape only; analysis uses the coarse category from flair_category().
+                   "flair": r.get("author_flair_text")}
             n += 1
         cur_after = str(int(rows[-1]["created_utc"]) + 1)
         time.sleep(1.0)
