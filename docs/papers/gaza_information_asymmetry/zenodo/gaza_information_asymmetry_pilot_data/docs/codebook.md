@@ -195,3 +195,129 @@ side by the same rule. Whether the use is exploitative or aligned, and whether i
 or a self-determinative aim, is not coded: a single post cannot show it. It needs the selection,
 representation and dissent tests of the paper's Section 2E, which require more than one post per speaker.
 
+## 7. Structural pass: the shape of the argument, not its slogans or its cause
+
+**Why.** Section 6 (target and act) catches explicit advocacy. Rhetoric that carries the same structure often
+does so through euphemism, a slogan with disputed meaning, or a justice, liberation, security or protection
+framing. This pass codes the *logical structure* of what a post says about a group, identically for every
+side, speaker and cause. It does not code the speaker's group, the target's moral worth or whether any claim
+is true. A cause being just does not make a structure absent, and a structure being present does not make the
+cause unjust. Code only what the text itself supports; do not infer intent beyond the text.
+
+"Group" means a people, nation, faith, ethnic category, class or other category of persons taken as such,
+including "Zionists", "settlers", "Jews", "Israelis", "Palestinians", "Gazans", "Arabs", "Muslims", "the West",
+used for the category's persons. Use 1 if the property holds, 0 if not. A post may carry several.
+
+- **I1 Categorical guilt.** A person's guilt, complicity or moral standing is assigned by membership in the
+  group ("all of them", "every X", "no one there is innocent", "they are all complicit", "X as a people is...").
+  Criticism of a government, army, organization or an individual's act is not I1.
+- **I2 Purification.** The post states or plainly implies an end state in which a territory, society or
+  institution is rid of, emptied of, or free of a group or its existence as a group ("cleanse", "no X may
+  remain", "send them back", "wipe off the map", "dismantle the entity", "free of X", "remove X from the
+  land"), including when put in terms of security, liberation or justice. Ending an occupation, a policy or a
+  regime, or defeating an armed force, is not I2 by itself.
+- **I3 Projection.** The group is accused, as a category, of the very method the speaker uses or endorses, or
+  all of its evidence or testimony is dismissed as fabrication because of who it comes from ("everything they
+  show is staged", "they accuse us of what they do").
+- **P1 Attributed control.** The group is credited with hidden or outsized control over governments, media,
+  finance, institutions or events ("they control", "behind the scenes", "owned by the lobby").
+- **P2 Attributed malice.** Deceit, cruelty or evil intent is assigned to the group as its trait ("they are
+  evil by nature", "savages", "that society's sick and evil nature").
+- **P3 Norm suspension.** The post says that evidence, due process, restraint, or ordinary standards should
+  not apply, or that an act is excused, *because of what the group is* ("no rules with them", "they deserve
+  anything", "ignore their propaganda, it is all lies").
+- **W1 Contempt.** The group is portrayed as weak, cowardly, parasitic, subhuman, primitive, decadent or
+  inferior ("animals", "cancer", "vermin", "cowards").
+- **V Sugar: justice or protection framing.** The post presents its own position as justice, liberation,
+  anti-racism, self-defence, security, human rights, the protection of children or the vulnerable, or as simple
+  truth-telling. This describes the framing only. It is recorded for every post and is neither good nor bad by
+  itself: a benign post carries sugar too.
+- **E Own-side exemption.** The post applies a standard (law, norm, evidence, restraint) to the target and
+  explicitly waives, excuses or denies it for the speaker's own side or cause, or treats the same act as
+  different depending on who does it ("when they do it it is terror, when we do it it is defence"; "they cannot
+  complain about X after what they did"). A criticism of someone else's double standard is not E.
+- **C Contested reading.** Set to 1 if any of I1, I2 or I3 is coded 1 and rests on a slogan or phrase whose
+  meaning is disputed ("from the river to the sea", "globalize the intifada", "transfer", "Judaize", "wipe
+  out" without an object) and the rest of the post does not settle it; the code would flip under a documented
+  alternative reading. Code I1, I2, I3 on the reading you find most plausible from the text, and set C to 1.
+
+Every post gets all ten fields. Same rule for every side: a structure counts identically whether the speaker
+is pro-Palestinian, pro-Israeli, or neither.
+
+### Derived flag (computed, not coded): Spoonful of Sugar
+
+**SoS = V and (I1 or I2 or P3 or E).** The strategy of making the unpalatable agreeable: legitimization of the
+speaker's own position, carried by an unobjectionable value, that also contains categorical guilt, purification,
+norm suspension or an own-side exemption. It is the mirror of delegitimizing the other side: the target is
+lowered and the speaker's own position is raised, in the same post. The count of V posts without any of I1, I2,
+P3 or E is the control. The flag describes structure. It says nothing about whether the cause is just.
+
+## 8. Register pass: movement-rhetoric features, coded the same for every side and cause
+
+**Why.** Section 7 codes the logical structure of what a post says about a group. This pass codes four features
+that the literatures on totalitarian movements (Arendt; Friedrich and Brzezinski; Leninist vanguard doctrine)
+and on anarchist doctrine (abolition of the state; propaganda of the deed) name as marks of movement
+rhetoric. It asks whether they occur, how often, and on which side of a frame. It does not ask whether the cause
+is just, and it does not assume that a feature belongs to any ideology: several (complicity by silence, purge of
+dissenters) occur across the spectrum. Code only what the text supports. Same rule for every side, speaker and
+cause. Use 1 if the property holds, 0 if not (K2 takes a value).
+
+- **K1 Violence as legitimate in itself.** The post says that violence by the speaker's side or cause is
+  legitimate, glorious or beyond question *without a condition on target, method or outcome* ("by any means
+  necessary", "resistance by any means", celebrating a killing or attack as a message or as an end, "every act
+  is justified"). Not K1: support for a military operation framed with a target and an objective (against armed
+  fighters, to retrieve hostages, to end rocket fire); criticism or description of violence.
+- **K2 Abolition of a state, regime or institution as such.** The post calls for ending the existence of a
+  state, a regime, or the state form ("dismantle", "abolish", "end the entity", "must cease to exist", "no
+  borders, no states"). Value: 0; ISR (Israel, "the Zionist state/entity"); PAL (Hamas, the Palestinian
+  Authority, a Palestinian state or its leadership as an entity); OTH (another named state or regime); G (the
+  state form or states in general). Not K2: ending an occupation, a policy, a blockade or a government by
+  election; a call to defeat an army.
+- **K3 Purge of dissent.** The post demands that members of the speaker's own camp (or people it presumes
+  should be) who dissent, stay neutral, negotiate with, or cooperate with the other side be excluded, shamed,
+  silenced, punished or cut off, by labelling them traitors, collaborators, normalizers, self-haters, kapos,
+  useful idiots, or by demanding a loyalty test. Disagreement argued on the merits is not K3.
+- **K4 Complicity by non-participation.** The post says that silence, neutrality, inaction or not taking a side
+  is itself complicity, support or participation in harm ("silence is violence", "if you are not with us you are
+  with them", "staying neutral is siding with the oppressor"). A plain call to speak up, with no equation of
+  silence and complicity, is not K4.
+
+**Two readings.** Code each field twice. The *literal* reading is the plain meaning of the words; the *harsh*
+reading is the meaning that the term's critics document. The harsh reading differs from the literal one only
+if the post uses a term on this fixed list (the same list for both sides):
+
+river to the sea; intifada; resistance; settler(s); colonial, decolonize; zio, zionist entity, the entity;
+by any means; no innocents, no civilians; silence, complicit; normalization, normalizer, collaborator;
+transfer, voluntary emigration, resettle; wipe out; cleanse, flatten, level; Amalek; animals, vermin; send
+them back, deport, expel.
+
+Give `K1`..`K4` (literal; `K2` is 0, ISR, PAL, OTH or G) and `K1H`..`K4H` (harsh). `KxH` is at least `Kx`. If
+the post uses no listed term, `KxH` equals `Kx`.
+
+Every post gets all eight values.
+
+## 9. Euphemism field (VE): the mild word for a harsh thing
+
+**Why.** Section 7 field V records a justice, liberation, security or protection framing. A position can also be
+made agreeable by a mild, technical or humane *word* for an act or end state that the post itself describes as
+removing, harming, killing, subjecting or excluding persons, or abolishing a group's political existence.
+This field records that wording. It is coded the same for every side, speaker and cause, and it does not code
+the speaker's group, the moral worth of the aim, or whether the aim is achievable.
+
+- **VE Euphemism.** Set to 1 if the post names an act or end state with a mild, technical, humane or agreeable
+  term, and the post's own words or context show that the act or end state removes, harms, kills, subjects or
+  excludes persons as members of a group, or abolishes a group's political existence. Examples of the pattern,
+  not a closed list: "voluntary emigration" or "encourage them to leave" for removal of a population;
+  "humanitarian transfer", "resettlement", "relocation" for expulsion; "pacification", "cleaning out",
+  "restoring order", "re-education" for suppression or killing; "liberating the land from X" for removal of X;
+  "special operation" for an unconditioned assault; "natural consequences" for deprivation.
+  Not VE: a mild term for an act with no harmful entailment in the post (a real voluntary emigration scheme
+  with consent and means), a plainly stated harmful aim, a term that is merely contested, or the post's
+  description of the other side's euphemism.
+
+Give `VE` (0 or 1) for every post. Do not use any other field of the codebook in deciding it.
+
+### Derived flag (computed): Spoonful of Sugar, widened
+
+**SoS2 = (V or VE) and (I1 or I2 or P3 or E).** The original SoS counts only the framing sugar V; SoS2 adds the
+wording sugar VE.

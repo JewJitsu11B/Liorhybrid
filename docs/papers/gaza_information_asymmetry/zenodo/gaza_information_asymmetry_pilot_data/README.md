@@ -10,7 +10,11 @@ Software pipeline: https://github.com/JewJitsu11B/custodiet-scientiam.
 - `tables/` the CSV tables the paper prints (prevalence, contrasts, divergence, agreement, frames, ...).
 - `results/` the JSON outputs that the tables are built from (frame counts, attrition, gold-cell counts,
   intercoder agreement, posterior summaries, coverage simulations on synthetic populations).
-- `docs/codebook.md` the codebook the coders received; `docs/frames.toml` the sampling frames.
+- `results/target_act_exploratory.json` and `tables/target_act_{counts,flags}.csv`: counts and flag estimates of a
+  subsequent, exploratory coding round on target and act (post-hoc; the first-round results are unchanged).
+- `results/larger_sample.json` and `tables/larger_sample_counts.csv`: counts and estimates of the larger random sample (270 posts from each of two subreddit frames) on the target/act, structural and register passes of the codebook. Counts only; no post text, identifiers or handles. The posts and the coders' files are not included (restricted-access archive).
+- `results/rehearsal_e1.json`: counts of the same 540 posts coded again from full text under revised rules; the target and act counts of `larger_sample.json` are provisional.
+- `docs/codebook.md` the codebook the coders received (Sections 6 to 9 are the target and act round, the structural pass, the register pass and the euphemism field); `docs/frames.toml` the sampling frames.
 
 ## What is deliberately not in this deposit
 

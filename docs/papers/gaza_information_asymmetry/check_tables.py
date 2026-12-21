@@ -5,7 +5,7 @@
 2. Keys.  Every quantity the paper prints with \\q{key} is defined; every generated table body the
    paper uses is defined; the paper inputs the two generated files.
 3. No stray figures.  Every passage of the paper that reports the pilot sits between the markers
-   %<quant-section> and %</quant-section> (abstract, Section 7, limitations, Appendix C). Inside
+   %<quant-section> and %</quant-section> (abstract, Section 7, limitations, Appendix D). Inside
    them a decimal number in running text must come from \\q{...} or from the short list of
    constants below (thresholds).
 4. Independent recomputation in exact rational arithmetic, from quant/results/gold_cells.json alone,
@@ -52,7 +52,7 @@ def check(name: str, ok: bool) -> None:
 files = mt.build()
 for path, text in files.items():
     check(f"{path.relative_to(HERE)} is current", path.exists() and path.read_text(encoding="utf-8") == text)
-check("ten files are generated", len(files) == 10)
+check("thirteen files are generated", len(files) == 13)
 
 # 2. keys ---------------------------------------------------------------------------------------
 numbers = files[HERE / "quant" / "tables" / "quant_numbers.tex"]
@@ -212,7 +212,7 @@ check("odd one out: the observed largest vote lies between the median and the up
       float(null["largest_vote_quantiles"]["q50"]) < float(vote[RP]) < float(null["largest_vote_quantiles"]["q75"]))
 check("odd one out: no draw was tied", value["odd:ties"] == "0")
 
-# "What the pilot does not show" and Appendix C
+# "What the pilot does not show" and Appendix D
 check("no contrast clears 3599/3600 under every reading", value["con:robust:3599"] == "0")
 check("the ordinary cell holds most of every frame", all(int(fr["ordinary_cell_N"]) > int(fr["flagged_cell_N"]) for fr in frames))
 check("one code in an ordinary cell moves a share by two to three and a half points",

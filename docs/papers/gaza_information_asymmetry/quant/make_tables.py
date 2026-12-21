@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tables and inline numbers of the quantitative pilot, generated from quant/results/*.json.
 
-No number of the pilot is typed by hand in the paper (abstract, Section 7, limitations, Appendix C).
+No number of the pilot is typed by hand in the paper (abstract, Section 7, limitations, Appendix D).
 This module reads the committed aggregate results and writes
 
   quant/tables/quant_numbers.tex   one TeX definition per reported quantity; the paper prints a
@@ -165,9 +165,9 @@ def build() -> dict[Path, str]:
         kept = sum(int(attr[a]["kept"]) for a in ATTRITION[k])
         assert kept == int(fr["posts"]) == int(st["frame_size"]), k
         removed = {ic: sum(int(attr[a][ic]) for a in ATTRITION[k]) for ic in ("IC1", "IC2", "IC3", "IC4", "IC5")}
-        cells = st["cells"]
-        ordinary = next(c for c in cells if int(c["rare"]) == 0)
-        flagged = next((c for c in cells if int(c["rare"]) == 1), None)
+        fcells: list[dict[str, Any]] = st["cells"]
+        ordinary = next(c for c in fcells if int(c["rare"]) == 0)
+        flagged = next((c for c in fcells if int(c["rare"]) == 1), None)
         fN, fn = (int(flagged["N"]), int(flagged["n"])) if flagged is not None else (0, 0)
         c = CODE[k]
         num.put(f"frame:{c}:raw", thousands(raw))
@@ -500,13 +500,174 @@ def build() -> dict[Path, str]:
         num.put(f"level:{lname}", dec(float(lev), 4))
     num.put("box:level", f"{Fraction(str(post['method']['box_level_per_coordinate'])).limit_denominator(1000)}")
 
+    # ---- target and act axes (a subsequent coding refinement; exploratory) ---------------------
+    ta = read("target_act_exploratory.json")
+    assert set(ta["strata"]) == set(keys), "strata in target_act_exploratory.json differ from the table order"
+    tgts, acts = ("G", "O", "L", "N", "A"), ("A0", "A1", "A2", "A3")
+    f_elim, f_arm = "eliminationist (A3 & G)", "armed struggle vs organization (O & A2)"
+    num.put("ta:posts", str(int(ta["agreement"]["posts"])))
+    num.put("ta:disputed", str(int(ta["agreement"]["disputed_posts"])))
+    num.put("ta:agree:target", dec(100 * float(ta["agreement"]["target"]["agreement"]), 1))
+    num.put("ta:agree:act", dec(100 * float(ta["agreement"]["act"]["agreement"]), 1))
+    num.put("ta:kappa:target", dec(float(ta["agreement"]["target"]["kappa"]), 2))
+    num.put("ta:kappa:act", dec(float(ta["agreement"]["act"]["kappa"]), 2))
+    tab_tac: list[str] = []
+    tab_taf: list[str] = []
+    ta_c_rows: list[list[Any]] = []
+    ta_f_rows: list[list[Any]] = []
+    for k in keys:
+        st, c = ta["strata"][k], CODE[k]
+        n = int(st["n_coded"])
+        assert sum(int(st["target"].get(t, 0)) for t in tgts) == n == sum(int(st["act"].get(a, 0)) for a in acts), k
+        num.put(f"ta:{c}:n", str(n))
+        for t in tgts:
+            num.put(f"ta:{c}:tgt:{t}", str(int(st["target"].get(t, 0))))
+        for a in acts:
+            num.put(f"ta:{c}:act:{a}", str(int(st["act"].get(a, 0))))
+        cells_t = [str(int(st["target"].get(t, 0))) for t in tgts]
+        cells_a = [str(int(st["act"].get(a, 0))) for a in acts]
+        tab_tac.append(" & ".join([ROW[k], str(n)] + cells_t + cells_a) + r"\\")
+        ta_c_rows.append([k, n] + cells_t + cells_a)
+        fl: list[str] = []
+        for tag, fkey in (("elim", f_elim), ("arm", f_arm)):
+            f = st[fkey]
+            lo, hi = (float(x) for x in f["ci95"])
+            num.put(f"ta:{c}:{tag}:n", str(int(f["coded"])))
+            num.put(f"ta:{c}:{tag}:pm", dec(float(f["mean"]), 3))
+            num.put(f"ta:{c}:{tag}:lo", dec(lo, 3))
+            num.put(f"ta:{c}:{tag}:hi", dec(hi, 3))
+            fl += [str(int(f["coded"])), f"{dec(float(f['mean']), 3)} [{dec(lo, 3)}, {dec(hi, 3)}]"]
+        tab_taf.append(" & ".join([ROW[k]] + fl) + r"\\")
+        ta_f_rows.append([k] + fl)
+        for th in ("T3", "T4"):
+            num.put(f"ta:{c}:{th}:n", str(int(st[f"{th}_positive_coded"])))
+            for pair, cnt in st[f"{th}_by_target_act"].items():
+                num.put(f"ta:{c}:{th}:{pair.replace('/', '')}", str(int(cnt)))
+    files[OUT_CSV / "target_act_counts.csv"] = csv_text(["stratum", "coded"] + [f"target_{t}" for t in tgts] + list(acts), ta_c_rows)
+    files[OUT_CSV / "target_act_flags.csv"] = csv_text(
+        ["stratum", "eliminationist_coded", "eliminationist_mean_ci95", "armed_vs_organization_coded", "armed_vs_organization_mean_ci95"],
+        ta_f_rows)
+
+    # ---- larger random sample: target/act, structural and register passes (exploratory) --------
+    ls = read("larger_sample.json")
+    LS = (("r/Palestine", "rp", "r/Palestine"), ("r/Israel", "ri", "r/Israel"))
+    num.put("ls:n", str(int(ls["agreement"]["posts"])))
+    num.put("ls:seed", str(ls["design"].split("seed ")[1]))
+    num.put("ls:agree:target", dec(100 * float(ls["agreement"]["target"]["agreement"]), 1))
+    num.put("ls:agree:act", dec(100 * float(ls["agreement"]["act"]["agreement"]), 1))
+    num.put("ls:kappa:target", dec(float(ls["agreement"]["target"]["kappa"]), 2))
+    num.put("ls:kappa:act", dec(float(ls["agreement"]["act"]["kappa"]), 2))
+    num.put("ls:disputed", str(int(ls["agreement"]["disputed_posts"])))
+    num.put("ls:regsplit", str(int(ls["agreement"]["register_split_posts"])))
+    num.put("ls:vesplit", str(int(ls["agreement"]["euphemism_split_posts"])))
+
+    def est(d: dict[str, Any]) -> tuple[str, str]:
+        m, lo, hi = (float(v) for v in d["mean_lo_hi"])
+        return str(int(d["x"])), f"{dec(m, 3)} [{dec(lo, 3)}, {dec(hi, 3)}]"
+
+    tab_ls_ta: list[str] = []
+    tab_ls_st: list[str] = []
+    tab_ls_rg: list[str] = []
+    ls_rows: list[list[Any]] = []
+    for fk, c, row in LS:
+        fr = ls["frames"][fk]
+        num.put(f"ls:{c}:n", str(int(fr["n"])))
+        num.put(f"ls:{c}:N", thousands(int(fr["N"])))
+        for t in tgts:
+            num.put(f"ls:{c}:tgt:{t}", str(int(fr["target"].get(t, 0))))
+        for a in acts:
+            num.put(f"ls:{c}:act:{a}", str(int(fr["act"].get(a, 0))))
+        tcells: list[str] = []
+        for tag, key in (("elim", "elim"), ("arm", "armed"), ("a3", "any_A3")):
+            lx, le = est(fr[key])
+            num.put(f"ls:{c}:{tag}:x", lx)
+            num.put(f"ls:{c}:{tag}:est", le)
+            tcells += [lx, le]
+        tab_ls_ta.append(" & ".join([row, str(int(fr["n"]))] + tcells[:5]) + r"\\")
+        ls_rows.append([fk, "targetact"] + tcells)
+        for t in tgts:
+            num.put(f"ls:{c}:a3t:{t}", str(int(fr["A3_by_target"].get(t, 0))))
+        cs: list[str] = []
+        for fld in ("I1", "I2", "I3", "P1", "P2", "P3", "W1", "V", "E", "C", "SoS"):
+            lx, le = est(fr["struct"][fld])
+            num.put(f"ls:{c}:{fld}:x", lx)
+            num.put(f"ls:{c}:{fld}:est", le)
+            if fld in ("I1", "I2", "I3", "P2", "V", "SoS"):
+                cs.append(lx)
+        for pk, pv in fr["permission"].items():
+            num.put(f"ls:{c}:perm:{pk}", str(int(pv)))
+        for pk, pv in fr["levels"].items():
+            num.put(f"ls:{c}:lv:{pk}", str(int(pv)))
+        eu = fr["euphemism"]
+        for fld in ("VE", "SoS2"):
+            lx, le = est(eu[fld])
+            num.put(f"ls:{c}:{fld}:x", lx)
+            num.put(f"ls:{c}:{fld}:est", le)
+        num.put(f"ls:{c}:VE_adds", str(int(eu["VE_adds_to_SoS"])))
+        num.put(f"ls:{c}:VE_I2", str(int(eu["VE_with_I2"])))
+        num.put(f"ls:{c}:VE_notV", str(int(eu["VE_not_V"])))
+        for side, sk in (("ISR", "isr"), ("PAL", "pal")):
+            if c == "rp":
+                sd = ls["seeded_euphemism"][side]
+                num.put(f"ls:seed:{sk}:items", str(int(sd["coded_items"])))
+                num.put(f"ls:seed:{sk}:both", str(int(sd["VE_both"])))
+                num.put(f"ls:seed:{sk}:either", str(int(sd["VE_either"])))
+                num.put(f"ls:seed:{sk}:V", str(int(sd["V_coder1"])))
+                num.put(f"ls:seed:{sk}:ben", str(int(sd["benign_VE_either"])))
+        for ov in ("I1_in_V", "I2_in_V", "I2_or_elim", "elim_without_I2"):
+            num.put(f"ls:{c}:ov:{ov}", str(int(fr["struct_overlap"][ov])))
+        tab_ls_st.append(" & ".join([row] + cs) + r"\\")
+        ls_rows.append([fk, "structural"] + cs)
+        cr: list[str] = []
+        for fld in ("K1", "K1H", "K2_any", "K2H_any", "K3", "K3H", "K4", "K4H"):
+            lx, le = est(ls["frames"][fk]["register"][fld])
+            lab = {"K2_any": "K2", "K2H_any": "K2H"}.get(fld, fld)
+            num.put(f"ls:{c}:{lab}:x", lx)
+            if lab in ("K2", "K2H"):
+                num.put(f"ls:{c}:{lab}:est", le)
+            cr.append(lx)
+        for ent in ("ISR", "PAL", "OTH", "G"):
+            num.put(f"ls:{c}:K2e:{ent}", str(int(fr["register_K2_by_entity"][ent])))
+            num.put(f"ls:{c}:K2He:{ent}", str(int(fr["register_K2H_by_entity"][ent])))
+        for fld in ("any_K", "any_K_H"):
+            num.put(f"ls:{c}:{fld}", str(int(fr["register_other"][fld])))
+        for fld in ("K1", "K2", "K3", "K4"):
+            num.put(f"ls:{c}:harsh:{fld}", str(int(fr["register_other"]["harsh_adds"][fld])))
+        num.put(f"ls:{c}:K1_I", str(int(fr["register_other"]["K1_with_I1or_I2"])))
+        num.put(f"ls:{c}:K1_V", str(int(fr["register_other"]["K1_with_V"])))
+        cr += [str(int(fr["register_other"]["any_K"])), str(int(fr["register_other"]["any_K_H"]))]
+        tab_ls_rg.append(" & ".join([row] + cr) + r"\\")
+        ls_rows.append([fk, "register"] + cr)
+    files[OUT_CSV / "larger_sample_counts.csv"] = csv_text(["frame", "pass", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11"],
+                                                            [r + [""] * (13 - len(r)) for r in ls_rows])
+
     tables = ["% Generated by quant/make_tables.py from quant/results/*.json. Do not edit.",
               r"\newcommand{\quantframesrows}{%", *tab_frames, "}",
               r"\newcommand{\quantprevrows}{%", *tab_prev, "}",
               r"\newcommand{\quantcontrastrows}{%", *tab_con, "}",
               r"\newcommand{\quantcoveragerows}{%", *tab_cov, "}",
-              r"\newcommand{\quantrulerows}{%", *tab_rule, "}"]
+              r"\newcommand{\quantrulerows}{%", *tab_rule, "}",
+              r"\newcommand{\quanttargetcountrows}{%", *tab_tac, "}",
+              r"\newcommand{\quanttargetflagrows}{%", *tab_taf, "}",
+              r"\newcommand{\quantlstargetrows}{%", *tab_ls_ta, "}",
+              r"\newcommand{\quantlsstructrows}{%", *tab_ls_st, "}",
+              r"\newcommand{\quantlsregisterrows}{%", *tab_ls_rg, "}"]
     files[OUT_CSV / "quant_tables.tex"] = "\n".join(tables) + "\n"
+    # the same posts coded again under the rules of study E1 (Appendix D.10)
+    rh = read("rehearsal_e1.json")
+    num.put("rh:posts", str(int(rh["posts"])))
+    num.put("rh:agree", str(int(rh["agree_posts_eliminationist"])))
+    num.put("rh:settled", str(int(rh["settled_by_third_coder"])))
+    for code, sub in (("rp", "r/Palestine"), ("ri", "r/Israel")):
+        rr = rh[sub]
+        mean, low, high = (float(v) for v in rr["estimate"])
+        num.put(f"rh:{code}:n", str(int(rr["n"])))
+        num.put(f"rh:{code}:x", str(int(rr["eliminationist"])))
+        num.put(f"rh:{code}:broad", str(int(rr["broad"])))
+        num.put(f"rh:{code}:earlier", str(int(rr["earlier_rules"])))
+        num.put(f"rh:{code}:lost", str(int(rr["earlier_rules"]) - int(rr["in_both"])))
+        num.put(f"rh:{code}:gained", str(int(rr["eliminationist"]) - int(rr["in_both"])))
+        num.put(f"rh:{code}:est", f"{dec(mean, 3)} [{dec(low, 3)}, {dec(high, 3)}]")
     files[OUT_CSV / "quant_numbers.tex"] = num.tex()
     return files
 

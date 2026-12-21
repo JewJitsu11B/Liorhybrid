@@ -37,12 +37,11 @@ for box in ((1015, 145, 1316, 262), (1078, 52, 1158, 132)):
                 px[x, y] = (r, g, b)
 im.save(dst / "imam.png", optimize=True)
 
-# G2b: faces in the collage (identity asserted by the card, not verified).
+# G2b: the poster's name and avatar only. The faces in the collage are public figures (Hamas leaders, as the card
+# asserts, unverified) and the objects of the post's criticism; they are left unmasked.
 im = Image.open(src / "cards.png").convert("RGB")
 d = ImageDraw.Draw(im)
-for box in ((232, 958, 306, 996), (404, 958, 472, 992), (553, 912, 618, 992),
-            (238, 1092, 312, 1178), (440, 1108, 502, 1172), (556, 1102, 634, 1174)):
-    d.rectangle(box, fill=GREY)
+d.rectangle((28, 834, 534, 912), fill=GREY)
 im.save(dst / "cards.png", optimize=True)
 
 # G4-G7: the sliver of a commenter's avatar left below the name box.
