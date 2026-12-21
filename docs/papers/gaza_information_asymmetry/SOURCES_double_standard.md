@@ -76,3 +76,24 @@ Public record only; each item is a coding candidate, not a conclusion.
 1. Retrieve a fixed set of primary institutional texts, same length and genre, for Gaza and for at least two comparison conflicts.
 2. Two coders, blind to the conflict label, code each phrase on Bar-Tal's categories and on Saul's two axes; report agreement.
 3. Falsifier: H1 fails if implicit devices are no more frequent in the Gaza texts than in the comparators after matching genre and period.
+
+## 9. Reflexive control through rhetoric (labelled hypothesis H3; not established)
+Working definition from the Soviet literature as summarised by Chotikul: conveying specially prepared information to a partner or opponent so that the target voluntarily makes a decision the sender has already chosen.
+H3: some delegitimizing rhetoric (explicit or implicit; H1, H2 above) works as reflexive control, shaping what an audience or an institution perceives so that it reaches the sender's chosen decision.
+It is an extension: the literature treats a military and information-warfare concept, not NGO, diaspora or UN speech.
+
+| Source | Details | Read | Use |
+|---|---|---|---|
+| Thomas, "Russia's Reflexive Control Theory and the Military," Journal of Slavic Military Studies 17(2): 237-256 (2004); DOI 10.1080/13518040490450529 | analyst's survey; compares the concept with US perception management | bibliographic record only (a reposted copy appeared in results and was not used) | defines the concept and argues it differs from perception management |
+| Chotikul, The Soviet Theory of Reflexive Control in Historical and Psychocultural Perspective: A Preliminary Study, Naval Postgraduate School report NPS55-86-013 (1986); DTIC ADA170613 | public-release report | abstract and definition only | source of the working definition above |
+| De Kievit, article on reflexive control and the 2022 invasion of Ukraine, Militaire Spectator (2023) | attribution study from plans and outcomes | listing only; confirm author, title and issue | an example of the strongest pro-concept use, and of its limit: it attributes outcomes to the theory without separating it from ordinary strategy |
+| Saiz Lasheras, article arguing the concept is absent from the Russian hybrid-warfare debate (Spanish; journal and year to be confirmed) | critique of Western attribution | listing only | a counter-position; not checked |
+No systematic study separating reflexive-control effects from generic deception or persuasion was found.
+Lefebvre's role is not confirmed by these results; do not attribute until a source naming him is read.
+
+### What a test would need
+1. A sender with a decision in view. Text alone cannot supply this; it needs a documented plan, instruction or pattern across many messages. Without it the same rhetoric is ordinary persuasion.
+2. A target decision observed to follow, with alternatives that would have predicted it (the concept is unfalsifiable if every outcome counts).
+3. Actor-agnostic coding (the series metaplan): apply the same test to every sender in the corpus, including those whose message the author agrees with.
+4. Keep it separate from H1 and H2: a dog whistle can be used without reflexive control, and reflexive control without a dog whistle.
+Until 1 and 2 are met, the paper may describe a mechanism to test and may not attribute it to any actor.
