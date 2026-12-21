@@ -14,10 +14,21 @@ def red(src: str, boxes: list[tuple[int, int, int, int]], out: str,
         x0, y0, x1, y1 = (int(c * S) for c in crop)
         im = im.crop((x0, y0, x1, y1))
     im.save('figs/'+out); return im
-# Arabic-original thread
-red('3f865e51-image.png',[(20,1012,372,1068),(130,1352,645,1412),(612,1408,868,1458),(20,1700,520,1800),(100,1850,300,1898)],'thread_ar.png',(0,560,921,1915))
-# Same thread, platform machine translation
-red('d9e33192-image.png',[(20,1012,372,1068),(130,1438,645,1494),(198,1490,455,1538),(20,1775,520,1812),(100,1850,300,1898)],'thread_mt.png',(0,560,921,1915))
+# Comment threads. Names and avatars are masked in pixel boxes; the "Author" badge and every comment text stay visible.
+S_PX = 1320 / 921
+def thread(src: str, boxes: list[tuple[int, int, int, int]], out: str) -> None:
+    im = Image.open(U + src).convert('RGB'); d = ImageDraw.Draw(im)
+    for box in boxes:
+        d.rectangle(box, fill=(60, 60, 60))
+    im.crop((0, int(560 * S_PX), im.width, int(1915 * S_PX))).save('figs/' + out)
+G4 = [(30, 1450, 162, 1584), (178, 1462, 522, 1516)]          # avatar, name
+BAR = [(150, 2650, 422, 2708)]                                # name in the "limited who can comment" bar
+# Arabic original
+thread('3f865e51-image.png', G4 + [(186, 1940, 270, 2024), (600, 1948, 920, 2008), (878, 2024, 1244, 2084),
+                                   (30, 2438, 162, 2566), (268, 2446, 738, 2502)] + BAR, 'thread_ar.png')
+# Same thread, platform machine translation (the next comment is cut off by the bar)
+thread('d9e33192-image.png', G4 + [(186, 2056, 270, 2138), (600, 2062, 920, 2136), (284, 2132, 650, 2194),
+                                   (30, 2544, 162, 2600), (268, 2548, 738, 2600)] + BAR, 'thread_mt.png')
 # Comment cards
 red('1c75dd6d-image.png',[(20,650,372,742),(20,1222,372,1314),(20,1795,420,1832)],'cards.png',(0,640,921,1790))
 # Imam clip (public page, public news clip)

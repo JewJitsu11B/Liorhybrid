@@ -117,23 +117,36 @@ def reddit_stratified(subreddit: str, query: str, after: str, before: str, per_s
 TG_MSG = re.compile(r'data-post="([^"]+)".*?<div class="tgme_widget_message_text[^>]*>(.*?)</div>.*?datetime="([^"]+)"', re.S)
 
 
-def telegram(channel: str, limit: int) -> Iterator[dict[str, Any]]:
-    before = ""
+def telegram(channel: str, limit: int, after: str | None = None, before: str | None = None) -> Iterator[dict[str, Any]]:
+    """Newest-first walk of a public channel preview. `limit` caps the number of posts. `after` and
+    `before` are ISO dates or datetimes (UTC): only posts with after <= time < before are yielded, and
+    the walk stops at the first page that lies wholly before `after`. Used to give two channels the
+    same window."""
+    cursor = ""
     n = 0
+    lo = (after + "T00:00:00+00:00")[:25] if after and len(after) == 10 else after
+    hi = (before + "T00:00:00+00:00")[:25] if before and len(before) == 10 else before
     while n < limit:
-        url = f"https://t.me/s/{channel}" + (f"?before={before}" if before else "")
+        url = f"https://t.me/s/{channel}" + (f"?before={cursor}" if cursor else "")
         html = get(url).decode("utf-8", "replace")
         msgs = TG_MSG.findall(html)
         if not msgs:
             return
         for post_id, body, ts in reversed(msgs):
+            if (lo and ts < lo) or (hi and ts >= hi):
+                continue
             text = unescape(re.sub(r"<br\s*/?>", "\n", re.sub(r"<(?!br)[^>]+>", "", body)))
             yield {"source": f"telegram:{author_hash(channel)}", "id": post_id.split("/")[-1], "author": author_hash(channel),
                    "time": ts, "lang": None, "text": text, "is_reply": False, "engagement": {}}
             n += 1
-        before = min(int(p.split("/")[-1]) for p, _, _ in msgs)
-        if before <= 1:
+            if n >= limit:
+                return
+        if lo and max(ts for _, _, ts in msgs) < lo:
             return
+        oldest = min(int(p.split("/")[-1]) for p, _, _ in msgs)
+        if oldest <= 1:
+            return
+        cursor = str(oldest)
         time.sleep(1.5)
 
 
@@ -151,7 +164,7 @@ def main(frames_path: str, out_dir: str) -> None:
             it = reddit_stratified(f["subreddit"], f.get("query", ""), f["after"], f["before"],
                                    f.get("per_stratum", 100), f.get("kind", "comments"))
         elif f["source"] == "telegram":
-            it = telegram(f["channel"], f["limit"])
+            it = telegram(f["channel"], f["limit"], f.get("after"), f.get("before"))
         else:
             raise ValueError(f["source"])
         n = 0
@@ -163,6 +176,8 @@ def main(frames_path: str, out_dir: str) -> None:
                     seen.add(rec["id"])
                     rec["population"] = f["population"]
                     rec["frame"] = f["name"]
+                    if "dataset" in f:  # names the stratum when one population has several scraped frames
+                        rec["dataset"] = f["dataset"]
                     fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     n += 1
         except RuntimeError as e:

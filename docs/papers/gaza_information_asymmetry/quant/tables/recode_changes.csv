@@ -1,0 +1,17 @@
+stratum,change,posts
+P1|scrape,T1: 1 to 0,1
+P1|scrape,T2: 1 to 0,1
+P1|scrape,stance: pal to neither,2
+P2|open:gramgrin,T1: 1 to 0,1
+P2|open:gramgrin,T2: 1 to 0,1
+P2|open:gramgrin,T3: 1 to 0,1
+P2|open:gramgrin,T4: 1 to 0,1
+P2|open:gramgrin,T6: 0 to 1,1
+P2|open:gramgrin,stance: isr to neither,2
+P2|scrape,T2: 0 to 1,1
+P2|scrape,T3: 0 to 1,1
+P3|scrape,T1: 1 to 0,2
+P3|scrape,T2: 1 to 0,1
+P3|scrape,T4: 0 to 1,1
+P3|scrape,stance: isr to neither,1
+P3|scrape,stance: pal to neither,1

@@ -8,14 +8,16 @@ distribution. The primary measure is therefore the mean binary JSD over themes:
 The secondary measure is the JSD between normalised theme profiles, p_t / sum(p), which compares
 composition and ignores volume.
 
-Bounds. When each corrected prevalence is identified only up to an interval, p_t in [a_t, b_t] and
-q_t in [c_t, d_t], the bounds on D follow exactly from three properties of binary JS:
-  * it is jointly convex, so its maximum over a box is attained at one of the 4 corners;
-  * it vanishes iff p = q, so its minimum is 0 when the intervals overlap;
-  * for fixed q it is decreasing in p below q and increasing above, so for disjoint intervals the
-    minimum sits at the facing endpoints.
+Bounds. When each prevalence is known only up to an interval, p_t in [a_t, b_t] and q_t in
+[c_t, d_t], the bounds on D follow exactly from three properties of binary JS on the unit square
+(the divergence-bounds proposition of the paper, label prop:jsdbounds; Lean: CalChecks/DivergenceBounds.lean):
+  * it is convex in each argument separately, so its maximum over a box is attained at one of the
+    4 corners (separate convexity is all the corner argument needs);
+  * it is nonnegative and vanishes when p = q, so its minimum is 0 when the intervals overlap;
+  * for fixed q it is nonincreasing in p below q and nondecreasing above, so for disjoint intervals
+    the minimum sits at the facing endpoints.
 D is a sum of terms each depending on its own (p_t, q_t), so the bounds on D are the means of the
-per-theme bounds.
+per-theme bounds. check_divergence.py compares these functions with certified ball arithmetic.
 """
 
 from __future__ import annotations
@@ -97,9 +99,11 @@ def bias_corrected(point: float, draws: Sequence[float]) -> float:
 
 
 def metric(d: float) -> float:
-    """sqrt(JSD) is a metric (Endres-Schindelin 2003). For the mean binary JSD,
-    sqrt(D) = K^{-1/2} * || (sqrt JS_t)_t ||_2, an l2 product of metrics, hence also a metric.
-    Use this, not D, for any triangle-type comparison."""
+    """sqrt(JSD) is a metric on probability distributions (Endres and Schindelin 2003; taken from
+    the literature, not formalised here). For the mean binary JSD,
+    sqrt(D) = K^{-1/2} * || (sqrt JS_t)_t ||_2, an l2 product of metrics, hence a metric on
+    prevalence vectors in [0, 1]^K. Two different corpora can have the same prevalence vector, so
+    on corpora it is a pseudometric. Use this, not D, for any triangle-type comparison."""
     return math.sqrt(max(0.0, d))
 
 
@@ -138,7 +142,9 @@ def correct_joint(obs: Sequence[float], se: Sequence[float], sp: Sequence[float]
 
 def outlier_votes(d_ab: float, d_ac: float, d_bc: float) -> str:
     """Which of three corpora is the odd one out: the one excluded from the closest pair.
-    H1 of the motivating argument is d(G,I) < min(d(G,W), d(I,W)), i.e. outlier = W."""
+    Hypothesis H1 of the paper is d(G,I) < min(d(G,W), d(I,W)), i.e. outlier = W. If two distances
+    tie for the smallest, the label earlier in the alphabet is returned; posterior.py, which produces
+    the reported votes, counts such ties and finds none."""
     closest = min((d_ab, "c"), (d_ac, "b"), (d_bc, "a"))
     return closest[1]
 

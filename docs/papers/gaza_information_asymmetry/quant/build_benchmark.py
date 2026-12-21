@@ -45,6 +45,8 @@ def stratified(rows: list[dict[str, Any]], key: str, n: int, rng: random.Random)
 def wdj(d: Path, n: int, rng: random.Random) -> list[dict[str, Any]]:
     wb = openpyxl.load_workbook(d / "geotagged-tweets-99526.xlsx", read_only=True)
     ws = wb.active
+    if ws is None:
+        raise ValueError("workbook has no active sheet")
     it = ws.iter_rows(values_only=True)
     hdr = [str(h) for h in next(it)]
     ix = {h: i for i, h in enumerate(hdr)}

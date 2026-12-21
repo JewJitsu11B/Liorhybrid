@@ -248,6 +248,59 @@ local posters (the credible interval for Δρ includes 0 at the pre-registered s
 claim that guilt transfer grows with distance is withdrawn. Any prevalence result stands or falls
 separately.
 
+### From measurement to attribution: actor-agnostic detection of external influence
+
+The series first measures distortion (Papers 0–2) and then asks what causes it (Papers 3–6).
+Attribution of influence to an outside actor is the last step and depends on the first: a
+distortion that cannot be measured cannot be traced to a source. The attribution layer is built
+around one rule: **the identity of the actor never selects the method.** The same estimand,
+design and falsification criterion apply whether the candidate is Qatar, Iran, Russia, Israel,
+a Western government, a diaspora organization or a domestic political group. A test that is run
+on one candidate only is not part of the series.
+
+*Four institutional questions, asked of every candidate actor:* who finances the activity; who
+controls distribution; who benefits if the narrative moves; who bears the consequences if it is
+wrong. The fourth question is the through-line (power separated from consequence) in its
+institutional form.
+
+*Covert and overt channels are separate objects.* Covert operations leave coordination
+signatures (shared timing, shared content, account age, network structure) and, for a small
+set, attribution by a platform or a government. Overt channels leave filings: FARA registrations,
+Section 117 disclosures, public contracts. Paper 6 handles the first, Paper 5 the second. The
+typology is fixed before data are examined, and a channel is never reclassified after results.
+
+*Estimands are defined by interventions, not by correlations.* For an actor *a* and an outcome
+(a theme share in a frame, or the credibility of local dissent), the estimand is the change in
+the outcome if *a*'s activity were removed, holding the rest of the system fixed. Designs: event
+studies around platform takedowns (the removal is the intervention); staggered
+difference-in-differences around disclosed gifts and contracts; mediation through measured
+variables (volume, timing, amplification) with sensitivity analysis. Each paper states which
+estimand it identifies and which it does not.
+
+*Controls that make the instrument testable.* **Positive controls:** operations whose
+attribution a platform or government has published (for example the networks removed by Meta and
+OpenAI in 2024, the operations tied to Iran by the Director of National Intelligence in July
+2024, the Russian network named by France in November 2023). The detector must find them.
+**Negative controls:** placebo actors with no plausible channel, placebo outcomes (themes the
+theory does not link to the actor), and placebo dates. The detector must not find them.
+Detection limits are reported: the smallest operation the design could have seen.
+
+*What is not yet known, and must stay stated as such.* No published source measures a change in
+belief caused by any of the listed operations; the two studies of earlier operations (Bail et
+al. 2020; Eady et al. 2023) found no measurable attitude effects. Attribution of an operation
+to an actor is not evidence of effect, and an effect on a feed is not an effect on belief. A
+Paper 6 result is therefore worded at the level it identifies: coordination found, source
+attributed or not, reach estimated, belief effect not estimated.
+
+*Hypothesis H4 of Paper 0 (Section 9.3)* is the first statement of this rule: the same test
+for any candidate actor, with the same falsification criterion.
+
+*Companion output.* An industry-journal essay (*Who speaks for a population?*) carries the
+institutional implications without the mathematics: the separation of power from consequence,
+and three duties for intermediaries (do not lose information in transmission; do not exceed
+the legitimate authority of your evidence; do not confuse the interests of the intermediary
+with those of the population represented).
+
 ## 4. Data architecture (four layers, explicit joins)
 
 | Layer | Unit | Examples | Joins to |
@@ -291,3 +344,4 @@ convenience.
 2. Whether Paper 4 needs Arabic-speaking samples in the region (higher cost, higher ethical burden) or is limited to Western and Israeli audiences.
 3. Which outlets to target: political communication (*Political Communication*, *JOC*), methods (*Political Analysis*, *Sociological Methods & Research*), formal (*LICS*/*ACT* for Paper 8), history (*Irish Historical Studies*).
 4. Access to the IsamasRed Reddit corpus (by request) and to a Section 117 extract (needs ed.gov hosts on the allowlist).
+5. Which actor-agnostic positive controls are admitted: only operations attributed by a platform or a government in a public report, or also those attributed by independent researchers. Recommendation: the first set as primary, the second as a sensitivity analysis.

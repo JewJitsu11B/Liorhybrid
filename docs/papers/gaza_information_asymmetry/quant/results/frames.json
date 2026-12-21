@@ -1,0 +1,83 @@
+{
+ "P1|scrape": {
+  "posts": 2929,
+  "clusters": 6,
+  "frames": {
+   "tg_qudsnen": 2929
+  },
+  "first_day": "2026-11-09",
+  "last_day": "2026-12-20",
+  "posts_with_date": 2929,
+  "script": {
+   "latin": 2929
+  }
+ },
+ "P2|media": {
+  "posts": 1174,
+  "clusters": 12,
+  "frames": {
+   "tg_iltv_en": 281,
+   "tg_jpost_en": 893
+  },
+  "first_day": "2026-11-09",
+  "last_day": "2026-12-20",
+  "posts_with_date": 1174,
+  "script": {
+   "latin": 1174
+  }
+ },
+ "P2|open:gramgrin": {
+  "posts": 1975,
+  "clusters": 495,
+  "frames": {
+   "hf_gramgrin_telegram": 1975
+  },
+  "first_day": "2023-10-07",
+  "last_day": "2025-10-10",
+  "posts_with_date": 1975,
+  "script": {
+   "hebrew": 1795,
+   "latin": 177,
+   "arabic": 3
+  }
+ },
+ "P2|scrape": {
+  "posts": 4213,
+  "clusters": 1901,
+  "frames": {
+   "reddit_israel_comments": 4213
+  },
+  "first_day": "2025-01-01",
+  "last_day": "2026-11-25",
+  "posts_with_date": 4213,
+  "script": {
+   "latin": 4213
+  }
+ },
+ "P3|open:wdj1995": {
+  "posts": 2012,
+  "clusters": 1820,
+  "frames": {
+   "hf_wdj1995_western": 2012
+  },
+  "first_day": "2023-10-07",
+  "last_day": "2024-05-06",
+  "posts_with_date": 2012,
+  "script": {
+   "latin": 2012
+  }
+ },
+ "P3|scrape": {
+  "posts": 4316,
+  "clusters": 2715,
+  "frames": {
+   "reddit_palestine_comments": 4316
+  },
+  "first_day": "2025-01-01",
+  "last_day": "2026-11-27",
+  "posts_with_date": 4316,
+  "script": {
+   "latin": 4316
+  }
+ }
+}

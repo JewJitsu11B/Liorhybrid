@@ -1,6 +1,44 @@
 # Sampling frames. Population membership is a property of the frame, not of the text.
-# Telegram channels for P1/P2 must be verified (owner located in Gaza / Israel, per public
-# reporting) before they are added; none is listed until verified.
+#
+# Telegram news channels (media strata). Selection rule, the same for both sides: a public
+# English-language channel run by a news organization based on that side, with at least 10,000
+# subscribers, posting throughout the window. Candidates were found by probing likely handles,
+# which is not an exhaustive search. One Palestinian-side channel met the rule (Quds News
+# Network's English channel) and two Israeli-side channels did (The Jerusalem Post, ILTV News).
+# These are outlets, not residents: a media stratum says what a newsroom publishes.
+# The Gaza-side channel was drawn first as its latest 3,000 posts; the window below is the one
+# that draw realized, and the Israeli-side channels were then drawn over exactly that window.
+
+[[frame]]
+population = "P1"
+name = "tg_qudsnen"
+source = "telegram"
+channel = "QudsNen"
+after = "2026-11-09T20:22:14+00:00"
+before = "2026-12-20T21:29:02+00:00"
+limit = 8000
+
+[[frame]]
+population = "P2"
+name = "tg_jpost_en"
+source = "telegram"
+channel = "The_Jerusalem_Post"
+dataset = "media"
+after = "2026-11-09T20:22:14+00:00"
+before = "2026-12-20T21:29:02+00:00"
+limit = 8000
+
+[[frame]]
+population = "P2"
+name = "tg_iltv_en"
+source = "telegram"
+channel = "ILTVNews"
+dataset = "media"
+after = "2026-11-09T20:22:14+00:00"
+before = "2026-12-20T21:29:02+00:00"
+limit = 8000
+
+# Reddit frames, time-stratified in half-month strata.
 
 [[frame]]
 population = "P2"

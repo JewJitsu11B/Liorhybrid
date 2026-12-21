@@ -156,7 +156,10 @@ tensors (Cadabra), physical quantities (Pint).
 
 **Supporting tools (always run; not battery rows).** `docs/paper_standard/run_battery.sh <paper_dir>`
 runs these alongside the battery and writes `BATTERY_REPORT.txt`; the cloud environment's setup script
-installs them.
+installs them. Three optional control files in the paper directory steer it: `LEAN_FILES` (Lean files to
+compile, one path per line relative to `canonicalization/lean`), `PY_DIRS` (subdirectories whose Python
+files are type-checked as well as the paper root's; list every directory that holds code behind a reported
+number), and `BATTERY_NA` (lines `tool: reason` for tools that are categorically not applicable).
 
 | Tool | Role | Pass criterion |
 |---|---|---|

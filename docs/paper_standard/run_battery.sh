@@ -7,6 +7,8 @@
 # Per-paper control files in <paper_dir>:
 #   LEAN_FILES   one path per line, relative to canonicalization/lean
 #   BATTERY_NA   lines "tool: reason" for tools that are categorically not applicable
+#   PY_DIRS      one subdirectory per line whose *.py are type-checked as well (mypy and Pyright are
+#                run from inside it, so that sibling imports resolve)
 # Writes <paper_dir>/BATTERY_REPORT.txt and exits nonzero if any applicable tool fails.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -34,15 +36,23 @@ if [ -n "$pyall" ]; then
   run mypy      python3 -m mypy --strict --ignore-missing-imports --explicit-package-bases $pyall
   run pyright   pyright --pythonpath "$PY" $pyall
 else row mypy N/A "$(na mypy 'no Python code')"; row pyright N/A "$(na pyright 'no Python code')"; fi
-if grep -lq beartype $pyall 2>/dev/null; then row beartype PASS "enforced at runtime in the tests below"
+if [ -f PY_DIRS ]; then
+  while read -r pd; do [ -z "$pd" ] && continue
+    pf=$(cd "$pd" && ls *.py 2>/dev/null || true)
+    [ -z "$pf" ] && { row "mypy:$pd" FAIL "no Python files in $pd"; fail=1; continue; }
+    run "mypy:$pd"    env -C "$pd" python3 -m mypy --strict --ignore-missing-imports --explicit-package-bases $pf
+    run "pyright:$pd" env -C "$pd" pyright --pythonpath "$PY" $pf
+  done < PY_DIRS
+fi
+if [ -n "$pyall" ] && grep -lq beartype $pyall 2>/dev/null; then row beartype PASS "enforced at runtime in the tests below"
 else row beartype N/A "$(na beartype 'no beartype-decorated code')"; fi
-if grep -lq jaxtyping $pyall 2>/dev/null; then row jaxtyping PASS "shape checks run under beartype in the tests below"
+if [ -n "$pyall" ] && grep -lq jaxtyping $pyall 2>/dev/null; then row jaxtyping PASS "shape checks run under beartype in the tests below"
 else row jaxtyping N/A "$(na jaxtyping 'no arrays')"; fi
 if [ -n "$tests" ]; then run pytest python3 -m pytest -q -p no:cacheprovider $tests
 else row pytest N/A "$(na pytest 'no test_*.py')"; fi
 for t in Hypothesis:hypothesis Z3:z3 Arb:flint SymPy:sympy Pint:pint; do
   n=${t%%:*}; m=${t##*:}
-  if grep -lqE "^(import|from) $m" $pyall 2>/dev/null; then row "$n" PASS "exercised by the checks/tests"
+  if [ -n "$pyall" ] && grep -lqE "^(import|from) $m" $pyall 2>/dev/null; then row "$n" PASS "exercised by the checks/tests"
   else row "$n" N/A "$(na "$n" "not used")"; fi
 done
 for c in $(ls check_*.py 2>/dev/null); do
@@ -63,14 +73,14 @@ if [ -f LEAN_FILES ]; then
     out=$(cd "$ROOT/canonicalization/lean" && lake env lean "$lf" 2>&1); rc=$?
     bad=$(echo "$out" | grep -E 'error|sorryAx|declaration uses .sorry' | head -3)
     ax=$(echo "$out" | grep 'depends on axioms' | grep -vE '\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]' | head -3)
-    nthm=$(grep -cE '^(theorem|lemma) ' "$ROOT/canonicalization/lean/$lf"); npr=$(echo "$out" | grep -c 'depends on axioms')
+    nthm=$(grep -cE '^(@\[[^]]*\] *)?(theorem|lemma) ' "$ROOT/canonicalization/lean/$lf"); npr=$(echo "$out" | grep -c 'depends on axioms')
     if [ $rc -eq 0 ] && [ -z "$bad" ] && [ -z "$ax" ] && ! grep -qE '\b(sorry|admit|native_decide)\b|^axiom ' "$ROOT/canonicalization/lean/$lf"; then
       row Lean PASS "$lf: $nthm theorems in file; $npr printed; axioms standard"
     else row Lean FAIL "$lf"; echo "$bad $ax" | sed 's/^/    /' | tee -a "$REPORT"; fail=1; fi
   done < LEAN_FILES
 else row Lean N/A "$(na Lean 'no LEAN_FILES list')"; fi
 if [ "$FULL" = --full ]; then
-  cmods=$(grep -l 'post:' $mods 2>/dev/null || true)
+  cmods=$(grep -lE '^[[:space:]]*(pre|post):' $mods 2>/dev/null || true)   # PEP 316 contract lines only
   if [ -n "$cmods" ]; then run CrossHair crosshair check --per_condition_timeout=10 $cmods
   else row CrossHair N/A "$(na CrossHair 'no contracts')"; fi
   # mutate only modules the tests import (scripts that run at import time are not mutation targets)
