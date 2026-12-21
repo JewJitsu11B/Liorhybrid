@@ -1,6 +1,6 @@
 # Epistemic Distance: a research series
 
-**Draft metaplan · 20 December 2026 · Sam Leizerman, LIOR Research Initiative**
+**Draft metaplan · revised 21 December 2026 · Sam Leizerman, LIOR Research Initiative**
 
 ## 1. The through-line
 
@@ -22,6 +22,20 @@ The narrative arc runs in five stages:
 
 The series ends where the Troubles ended. The diaspora that financed the war was recruited
 into the peace. The practical goal is to know which levers do that.
+
+## 1a. Where the series stands (21 December 2026)
+
+- **Paper 0** is at draft v66d (66 pages): element-level exhibit analysis, two Lean-certified toy models, a
+  two-phase pilot with generated numbers (`check_tables.py`, 1510 checks), a bad-faith and delegitimization
+  strand (hypotheses D1–D3, Section 2E), and a stated no-near-miss standard for anonymization.
+- **Paper 1's instrument has a second version** (codebook Section 6): target and act axes, applied from the
+  next coding round only. A first exploratory run on the pilot sample exists (counts only; see the
+  subsection on target and act axes).
+- **Released or releasable artefacts:** the paper source and checks in the Liorhybrid repository; the
+  software and a folder of papers written with it in the custodiet-scientiam repository; an aggregate-only
+  Zenodo package (no per-post text or ids, CC BY 4.0, no DOI yet).
+- **Not yet done:** native-speaker review of the Arabic and Hebrew renderings; a Hamas-authored corpus and
+  an official-statements corpus (needed for the asymmetry premise below); the sequel; Papers 2–9.
 
 ## 2. Competing explanations the series must discriminate
 
@@ -69,8 +83,8 @@ Examples:
 | # | Working title | Question | Primary methods | Data | Depends on |
 |---|---|---|---|---|---|
 | 0 | *Each Dollar a Bullet, Each View a Vote* (current draft) | Does a local/distant gap exist, and what shape is it? | Element-by-element exhibit analysis, two toy models (Lean-certified), descriptive quant with a benchmark | User screenshots; Reddit, Telegram; open datasets (wdj1995, GramGrin) | none |
-| 1 | **Measuring delegitimization across languages** | Can T1–T6 be measured reliably in Arabic, Hebrew, and English? | Codebook; two blind human coders per language (κ ≥ 0.7); multilingual classifier; per-language sensitivity/specificity; Rogan–Gladen correction with admissibility; a released benchmark | Stratified multilingual sample, ≥ 600 items per language | 0 |
-| 2 | **The distance gradient** | Holding political alignment fixed, does T3+T4 share rise with distance from the costs of one's own side's violence? | Side × distance design (local vs distant within each side, both sides); distance as a vector (geographic, material/cost exposure, epistemic/mediation); alignment as conditioning variable and moderator, not the explanatory variable; matched-platform comparisons; multilevel models (post ⊂ author ⊂ community ⊂ platform ⊂ period); partial identification of unobservable populations via monotone (Kan-extension) bounds | Sources that observe author location (a designed survey, or platform-supplied audience data), with Reddit, Telegram and open X corpora as text sources only: Reddit carries no author location, no subreddit is restricted to a country, and flair is not a geotag, so locality is never inferred from subreddit or flair; at minimum four cells: local and distant × pro-Palestinian and pro-Israeli; time-stratified | 1, 8 |
+| 1 | **Measuring delegitimization across languages** | Can T1–T6 be measured reliably in Arabic, Hebrew, and English? | Codebook (T1–T6, plus the target and act axes of codebook Section 6 from the next round); two blind human coders per language (κ ≥ 0.7); multilingual classifier; per-language sensitivity/specificity; Rogan–Gladen correction with admissibility; a released benchmark | Stratified multilingual sample, ≥ 600 items per language | 0 |
+| 2 | **The distance gradient** | Holding political alignment fixed, does T3+T4 share rise with distance from the costs of one's own side's violence? | Side × distance design (local vs distant within each side, both sides); distance as a vector (geographic, material/cost exposure, epistemic/mediation); alignment as conditioning variable and moderator, not the explanatory variable; T3 split by target before the composite is formed (see the target and act subsection); matched-platform comparisons; multilevel models (post ⊂ author ⊂ community ⊂ platform ⊂ period); partial identification of unobservable populations via monotone (Kan-extension) bounds | Sources that observe author location (a designed survey, or platform-supplied audience data), with Reddit, Telegram and open X corpora as text sources only: Reddit carries no author location, no subreddit is restricted to a country, and flair is not a geotag, so locality is never inferred from subreddit or flair; at minimum four cells: local and distant × pro-Palestinian and pro-Israeli; time-stratified | 1, 8 |
 | 3 | **Ranking as an amplifier** | Do ranked feeds amplify T4 relative to organic supply? Does this moderate the distance effect? | Sock-puppet audits with a chronological control; moderation (distance × exposure); test of the toy model's odds law | Audit accounts (platform terms permitting); public trending data | 1 |
 | 4 | **A lemons market for dissent** | Does exposure to misdated or coerced dissent clips discount genuine ones? | Pre-registered survey experiment (US, UK, Israel; Arab samples where feasible); heterogeneity by perceived reprisal risk | Panel provider; IRB | 1 |
 | 5 | **Gifts and gradients: foreign funding and campus discourse** | Do large foreign gifts (Qatar, Israel, others) predict changes in campus discourse, and through what? | Event study and staggered difference-in-differences; matching on endowment, rank, international share; distributed lags; mediation with Imai–Keele–Tingley sensitivity; moderated mediation IE(A) = α₁(β₂ + β₄A) | Section 117 disclosures (typed: research contract, gift, branch campus); university subreddits; protest counts (Crowd Counting Consortium); course and centre records | 1, 2 |
@@ -78,6 +92,7 @@ Examples:
 | 7 | **The Troubles as a closed case** | How did the Irish-American gap open, persist, and convert to peace? | Historical process tracing; text-as-data on the Irish-American press (1969–98); NORAID filings (FARA), CAIN archives; event study around the 1981 hunger strikes, 1994 ceasefire, 1998 agreement | CAIN, PRONI, FARA, newspaper archives | 1 (codebook adapted) |
 | 8 | **Gluing evidence: a categorical theory of admissible inference across observational units** | When may post-, author-, institution-, and event-level evidence be combined, and what bounds survive? | Kan extensions as monotone partial-identification bounds; sheaf gluing and its obstructions for multi-resolution data; string-diagram causal models (interventions as rewrites, mediation as factorization); Lean formalization | Synthetic plus the data from Papers 2 and 5 | Custodiet |
 | 9 | **Memory in the feed: Markovian and non-Markovian narrative dynamics** | Is theme prevalence memoryless given its present state, or does it carry memory (path dependence, self-excitation, long-range dependence), and in what state space? | Markov-order selection and order-k vs k+1 likelihood-ratio tests; Chapman–Kolmogorov tests; Hawkes processes with exponential vs power-law kernels; AR vs ARFIMA on corrected log-odds; conditional mutual information and transfer entropy; Kemeny–Snell lumpability; hidden-Markov correction for misclassification | Continuous (not stratified) streams: full Telegram channel histories, dense Reddit windows; event calendars (GDELT via BigQuery, ACLED with a key) | 1, 2, 8 |
+| S1 | **Sequel: speakers and legitimacy** (design in `SEQUEL_DESIGN_netanyahu_eisenkot.md`) | Do two office-holders apply delegitimizing devices to external targets and to domestic opponents, and how much is role rather than person? | Same typology for both speakers; Hebrew originals coded from Hebrew; before/after window around a role change; implicit (D1) versus explicit (D2) forms | Primary statements only: parliamentary records, official channels, transcripts | 1 |
 | S | Synthesis monograph or review | What drives epistemic distance, and what reduces it? | Meta-analysis across Papers 1–7 and 9 | All | All |
 
 ### Paper 9 in detail: memory in the feed
@@ -248,6 +263,73 @@ local posters (the credible interval for Δρ includes 0 at the pre-registered s
 claim that guilt transfer grows with distance is withdrawn. Any prevalence result stands or falls
 separately.
 
+### Target and act axes: separating the right to fight, conduct, and eliminationism
+
+**Why.** A theme code such as T3 (valorization of violence) mixes three different things: support for armed
+struggle against an armed organization, advocacy of destroying or expelling a people, and praise with no
+object. Paper 0's exploratory run shows the mixture: of the seven T3 posts in one frame, two were armed
+struggle against an organization, one was eliminationist, one was an ambiguous target with an act of
+destruction, and three had no target at all. A rate that mixes them cannot be read as one thing.
+
+**Instrument (codebook Section 6).** *Target*: G (a group as a whole), O (an armed organization or its
+fighters), L (a government or leadership), N (none), A (an ambiguous place-name target). *Act*: A0 (none),
+A1 (criticism or blame), A2 (support for defeat by force aimed at military objects), A3 (advocacy of
+destruction, expulsion, killing, starvation or deprivation of persons because they belong to the target).
+Derived flags: *eliminationist* = A3 and G; *armed struggle against an organization* = O and A2. An optional
+token flag is coded as a binary field. The axes are applied to every side and every language by the same rules.
+
+**Three questions kept apart.** The right to go to war (jus ad bellum), conduct in war (jus in bello), and
+eliminationism are separate questions with separate evidence. The author's premise, **taken as given and not
+tested here**, is that Israel had the right to go to war against Hamas after 7 October 2023. That premise
+does not license any particular conduct and says nothing about the conduct of either party. The comparison
+the paper draws is that eliminating a regime or an organization is not eliminating a people (Germany and
+Japan after 1945, and reconstruction aid), which is a claim about aims, not about any one operation.
+
+**The asymmetry premise and why it stays out of the instrument.** The author holds that Hamas's stated mission
+is eliminationist, so that support for that mission cannot be non-eliminationist, and that this makes a
+symmetric analysis a category error for that organization. That is an interpretive claim about an
+organization's aims. If it were built into the codes, the instrument would return it (circularity), and
+imputing an organization's mission to every supporter is the first element of the invariant the paper
+criticizes. The series therefore tests it with data: a **Hamas-authored corpus** (the 1988 Charter and the
+2017 document, read in full before any quotation, plus later statements by office-holders) and an
+**official-statements corpus** for the claim that parts of the Israeli far right argue for more than state
+policy aims. Both are coded on the same axes as everything else. If the premise holds, the data will show it
+and the instrument was not rigged; if it fails in some respect, the series reports that.
+
+**Exploratory pilot result (not pre-registered, language-model coders, counts only).** Agreement before
+adjudication: target 73.8% (κ 0.60), act 90.5% (κ 0.82); the target axis is moderate and needs native-speaker
+coders. The eliminationist flag was found in the right-wing Israeli Telegram frame (4 of 60 coded;
+posterior mean 0.080, 95% [0.026, 0.167]) and r/Israel (2 of 60; 0.018 [0.001, 0.079]), once in Western
+replies, and not in the Israeli news, Gaza-side news or r/Palestine frames (upper limits near 0.08). These
+frames are not comparable samples of whole populations, and the Gaza-side frames contain no organization-authored text.
+Details are in `ANALYSIS_target_act_israeli_side.md`.
+
+**Use in the papers.** Paper 1: both axes in the validated codebook and the benchmark, with measurement
+invariance by language. Paper 2: T3 is split by target before the primary composite; the copula is fitted on
+the split themes, and *armed struggle against an organization* is not scored as a distance-effect signal.
+Paper 6: coordination signatures are reported by target and act. Sequel S1: the same axes for two speakers.
+
+**Falsification commitment.** If, after the split by target, the distance gradient in T3 is carried entirely
+by the objectless and organization-directed posts and not by G-directed A3 posts, the paper's claim that
+distance raises *delegitimization of a people* is withdrawn for T3, and only the organization-directed claim
+remains.
+
+### Tokens: exploitation versus aligned use
+
+A token is a member of a group presented as evidence of the group's stance, or as a shield against a charge
+of hostility to it (the "good Jew" and "bad Jew" dichotomy is one case; a Palestinian critic of Hamas and a
+friend named in a disclaimer are others). Every side uses tokens, so the device is not a mark of one side.
+What separates uses is a **relation**, not a property of a sentence: *selection* (was the person chosen, or
+sampled), *representation* (do they speak for themselves or for the group), and *dissent* (does the
+amplification survive disagreement). The aim behind a use also differs: an eliminationist aim denies a
+people's claim to exist or to govern itself and offers the token as proof of consent; a self-determinative
+aim accepts each people's claim and treats coexistence as the goal. The text alone shows only that a member
+is cited, so the series makes no token claim from text. Paper 0 codes the optional flag; Paper 4 (survey
+experiment) varies selection and dissent; Paper 6 reads the relation off account networks where available.
+The Power and Power chapter [read in full, open access] supplies the distinction between being assimilated
+and being an assimilationist (p. 112) and the "good Jew" as a strategy (p. 115); the series uses those two
+descriptive ideas only.
+
 ### From measurement to attribution: actor-agnostic detection of external influence
 
 The series first measures distortion (Papers 0–2) and then asks what causes it (Papers 3–6).
@@ -322,6 +404,8 @@ convenience.
 - **Measurement error.** Report raw apparent prevalence, the corrected value, an admissibility flag, and the share of bootstrap draws that are inadmissible. Never clip.
 - **Language parity.** Native-speaker validation in Arabic (Levantine and Gulf) and Hebrew. Report machine-translation error as data (Paper 0 shows why).
 - **Ethics.** AoIR 3.0 guidelines; hash author identifiers; redact private individuals; IRB for Paper 4; no redistribution of unlicensed text.
+- **Anonymization (no-near-miss).** `docs/paper_standard/ANONYMIZATION_SOP.md` decides, for every exhibit, whether names, faces, handles and page names need masking (classification, identifiability tests, harm and context, decision table, flat opaque fills, verification, decision log). Both repositories are public, so third-party text and identifiers never enter them, encrypted or not.
+- **Source access.** When the network allowlist blocks a source, the response is to request the host through the environment's approval card, never to skip the source and report that it was not read. A repository hook (`docs/paper_standard/blocked_host_hook.sh`) reminds the agent of this. A source the site itself refuses to serve is reported as not read until the text is supplied.
 - **Verification battery** (CLAUDE.md, PAPER_STANDARD.md §7): Lean for formal claims; exact computation for every number; Hypothesis, Z3, and SymPy where applicable; N/A recorded with a reason.
 - **Citation certification** (docs/paper_standard/CITATION_CERTIFICATION_PLAN.md): every empirical premise pinned to a source hash, a locus, and a reviewer judgment.
 - **Adversarial collaboration.** At least one co-author or registered reviewer per paper whose priors on the conflict differ from the lead author's. Disagreements go into the paper.
@@ -345,3 +429,8 @@ convenience.
 3. Which outlets to target: political communication (*Political Communication*, *JOC*), methods (*Political Analysis*, *Sociological Methods & Research*), formal (*LICS*/*ACT* for Paper 8), history (*Irish Historical Studies*).
 4. Access to the IsamasRed Reddit corpus (by request) and to a Section 117 extract (needs ed.gov hosts on the allowlist).
 5. Which actor-agnostic positive controls are admitted: only operations attributed by a platform or a government in a public report, or also those attributed by independent researchers. Recommendation: the first set as primary, the second as a sensitivity analysis.
+6. Whether the target and act axes enter the paper's own tables (needs regeneration of the generated numbers) or stay in the codebook and the analysis note until the next coding round.
+7. The thread exhibit (G4–G7): keep the verbatim comments with names masked, or paraphrase them.
+8. Primary texts still to read before they are quoted as anything but "taken as given": the Byrnes (1946) and Marshall (1947) speeches (need two hosts on the allowlist), and the Hamas documents for the asymmetry premise.
+9. A data repository for the Zenodo package (only the author can create it), and a private vault with an age public key for the third-party text (task pending).
+10. Native-speaker review of the Arabic and Hebrew renderings and of the target axis, before any number from the target and act axes is used substantively.
