@@ -1,4 +1,4 @@
-This is LuaHBTeX, Version 1.17.0 (TeX Live 2023/Debian)  (format=lualatex 2026.12.20)  21 DEC 2026 07:34
+This is LuaHBTeX, Version 1.17.0 (TeX Live 2023/Debian)  (format=lualatex 2026.12.20)  21 DEC 2026 07:42
  restricted system commands enabled.
 **who_speaks.tex
 (./who_speaks.tex
@@ -590,8 +590,8 @@ Here is how much of LuaTeX's memory you used:
  776 words of node memory still in use:
    3 hlist, 1 vlist, 1 rule, 2 glue, 3 kern, 1 glyph, 39 attribute, 52 glue_spec
 , 39 attribute_list, 1 write, 35 pdf_action nodes
-   avail lists: 1:1,2:527,3:379,4:136,5:527,6:20,7:10110,8:170,9:383,10:22,11:52
-2
+   avail lists: 1:1,2:527,3:379,4:136,5:527,6:20,7:10110,8:170,9:383,10:22,11:53
+1
  33238 multiletter control sequences out of 65536+600000
  34 fonts using 2525031 bytes
  79i,5n,89p,1461b,471s stack positions out of 10000i,1000n,20000p,200000b,200000s
@@ -600,7 +600,7 @@ f/fonts/opentype/public/lm/lmmono10-regular.otf></usr/share/texmf/fonts/opentype
 /public/lm/lmroman10-regular.otf></usr/share/texmf/fonts/opentype/public/lm/lmro
 man12-bold.otf></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cms
 y10.pfb>
-Output written on who_speaks.pdf (16 pages, 109154 bytes).
+Output written on who_speaks.pdf (16 pages, 109251 bytes).
 
 PDF statistics: 458 PDF objects out of 1000 (max. 8388607)
  422 compressed objects within 5 object streams

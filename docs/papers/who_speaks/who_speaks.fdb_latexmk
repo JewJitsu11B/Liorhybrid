@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex who_speaks"] 1797838485.15385 "who_speaks.aux" "who_speaks.bbl" "who_speaks" 1797838486.50938 0
+["bibtex who_speaks"] 1797838485.15385 "who_speaks.aux" "who_speaks.bbl" "who_speaks" 1797838968.53237 0
   "./references.bib" 1797838218.59654 30149 5c824a253697caf9c0bad7ed25f72886 ""
   "/usr/share/texlive/texmf-dist/bibtex/bst/ieeetran/IEEEtran.bst" 1440712899 57748 7c8250ecf02814ce6ddc0cdbb63df1dd ""
-  "who_speaks.aux" 1797838486.3558 5813 53013542e9f8db0c663072ec9e331a70 "lualatex"
+  "who_speaks.aux" 1797838968.36783 5813 53013542e9f8db0c663072ec9e331a70 "lualatex"
   (generated)
   "who_speaks.bbl"
   "who_speaks.blg"
   (rewritten before read)
-["lualatex"] 1797838485.18173 "who_speaks.tex" "who_speaks.pdf" "who_speaks" 1797838486.5096 0
+["lualatex"] 1797838967.19734 "who_speaks.tex" "who_speaks.pdf" "who_speaks" 1797838968.53268 0
   "/usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmex10.tfm" 1136768653 992 662f679a0b3d2d53c1b94050fdaa3f50 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmmi10.tfm" 1136768653 1528 abec98dbc43e172678c11b3b9031252a ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmmi6.tfm" 1136768653 1512 f21f83efb36853c0b70002322c1ab3ad ""
@@ -135,10 +135,10 @@
   "/var/lib/texmf/luatex-cache/generic/fonts/otl/lmroman8-regular.luc" 1797826210.46557 128128 ca20734c6458fb2502cd84305b602bbe ""
   "/var/lib/texmf/luatex-cache/generic/names/luaotfload-names.luc.gz" 1797801319.5397 69624 56db9e64777cdd6c3bd64c88afa25247 ""
   "/var/lib/texmf/web2c/luahbtex/lualatex.fmt" 1797801287 12244450 b3474e38bfa4e65d83b84f0612987306 ""
-  "who_speaks.aux" 1797838486.3558 5813 53013542e9f8db0c663072ec9e331a70 "lualatex"
+  "who_speaks.aux" 1797838968.36783 5813 53013542e9f8db0c663072ec9e331a70 "lualatex"
   "who_speaks.bbl" 1797838485.1718 28053 16a8e535efe741f4003997dc389c75fd "bibtex who_speaks"
-  "who_speaks.out" 1797838485.9718 0 d41d8cd98f00b204e9800998ecf8427e "lualatex"
-  "who_speaks.tex" 1797838218.59634 29885 df906c4f61f6d52a24d5d4c2848abfda ""
+  "who_speaks.out" 1797838967.99583 0 d41d8cd98f00b204e9800998ecf8427e "lualatex"
+  "who_speaks.tex" 1797838796.41426 29969 7418fcdc56b89239ce7632c87603a28d ""
   (generated)
   "who_speaks.aux"
   "who_speaks.log"
