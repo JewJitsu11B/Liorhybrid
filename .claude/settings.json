@@ -39,6 +39,17 @@
             "statusMessage": "Running verification battery (fast tier)"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/data_vault_hook.sh\"",
+            "timeout": 300,
+            "statusMessage": "Recording test data in the data vault"
+          }
+        ]
       }
     ],
     "PreToolUse": [
