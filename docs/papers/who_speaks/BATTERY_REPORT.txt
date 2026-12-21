@@ -15,7 +15,7 @@ Lean         N/A    no formal claims; the essay states no theorem (its mathemati
 CrossHair    N/A    no Python code
 mutmut       N/A    no Python code
 PhysLean     N/A    no formalised physics
-check_refs   PASS   PASS 160 / FAIL 0
+check_refs   PASS   PASS 156 / FAIL 0
 LaTeX        PASS   Latexmk: All targets (who_speaks.pdf) are up-to-date
 glyphs       PASS   text layer clean
 drafts       PASS   ../docs/papers/who_speaks/who_speaks.tex: no DRAFT stamp; nothing to file

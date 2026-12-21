@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex who_speaks"] 1797828607.33946 "who_speaks.aux" "who_speaks.bbl" "who_speaks" 1797828608.94797 0
-  "./references.bib" 1797828182.91774 31054 49bcd7bf09ad3bd9e0e44eec74588416 ""
+["bibtex who_speaks"] 1797838485.15385 "who_speaks.aux" "who_speaks.bbl" "who_speaks" 1797838486.50938 0
+  "./references.bib" 1797838218.59654 30149 5c824a253697caf9c0bad7ed25f72886 ""
   "/usr/share/texlive/texmf-dist/bibtex/bst/ieeetran/IEEEtran.bst" 1440712899 57748 7c8250ecf02814ce6ddc0cdbb63df1dd ""
-  "who_speaks.aux" 1797828608.76971 5911 bb0aefcd5492312811b533a3d56c778d "lualatex"
+  "who_speaks.aux" 1797838486.3558 5813 53013542e9f8db0c663072ec9e331a70 "lualatex"
   (generated)
   "who_speaks.bbl"
   "who_speaks.blg"
   (rewritten before read)
-["lualatex"] 1797828607.36756 "who_speaks.tex" "who_speaks.pdf" "who_speaks" 1797828608.9482 0
+["lualatex"] 1797838485.18173 "who_speaks.tex" "who_speaks.pdf" "who_speaks" 1797838486.5096 0
   "/usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmex10.tfm" 1136768653 992 662f679a0b3d2d53c1b94050fdaa3f50 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmmi10.tfm" 1136768653 1528 abec98dbc43e172678c11b3b9031252a ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/public/cm/cmmi6.tfm" 1136768653 1512 f21f83efb36853c0b70002322c1ab3ad ""
@@ -135,10 +135,10 @@
   "/var/lib/texmf/luatex-cache/generic/fonts/otl/lmroman8-regular.luc" 1797826210.46557 128128 ca20734c6458fb2502cd84305b602bbe ""
   "/var/lib/texmf/luatex-cache/generic/names/luaotfload-names.luc.gz" 1797801319.5397 69624 56db9e64777cdd6c3bd64c88afa25247 ""
   "/var/lib/texmf/web2c/luahbtex/lualatex.fmt" 1797801287 12244450 b3474e38bfa4e65d83b84f0612987306 ""
-  "who_speaks.aux" 1797828608.76971 5911 bb0aefcd5492312811b533a3d56c778d "lualatex"
-  "who_speaks.bbl" 1797828607.36171 28702 08737b6a697f0fc172efed97fa845a40 "bibtex who_speaks"
-  "who_speaks.out" 1797828608.40571 0 d41d8cd98f00b204e9800998ecf8427e "lualatex"
-  "who_speaks.tex" 1797828182.91742 29820 2afe0938788d2b7252e89a12c1e6cf05 ""
+  "who_speaks.aux" 1797838486.3558 5813 53013542e9f8db0c663072ec9e331a70 "lualatex"
+  "who_speaks.bbl" 1797838485.1718 28053 16a8e535efe741f4003997dc389c75fd "bibtex who_speaks"
+  "who_speaks.out" 1797838485.9718 0 d41d8cd98f00b204e9800998ecf8427e "lualatex"
+  "who_speaks.tex" 1797838218.59634 29885 df906c4f61f6d52a24d5d4c2848abfda ""
   (generated)
   "who_speaks.aux"
   "who_speaks.log"
