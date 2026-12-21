@@ -50,6 +50,17 @@
             "statusMessage": "Recording test data in the data vault"
           }
         ]
+      },
+      {
+        "matcher": "WebFetch|Bash|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/blocked_host_hook.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a blocked host"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -62,6 +73,19 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/battery_hook.sh\" commit",
             "timeout": 3600,
             "statusMessage": "Running full verification battery before commit"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "WebFetch|Bash|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/blocked_host_hook.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a blocked host"
           }
         ]
       }

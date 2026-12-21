@@ -4,6 +4,10 @@ This is the codebook given to the coders of the validation sample (Section 7 of 
 definitions below are the text the coders received, word for word. Section 3 lists the
 clarifications given to the adjudicator, and Section 4 the boundaries the codebook leaves open.
 
+**Versions.** Sections 1-5 are the pilot codebook and are unchanged: the pilot was coded with them and no
+pilot figure depends on anything else. Section 6 adds a target axis and an act axis for the next round.
+The pilot posts have not been coded on them.
+
 ## 1. Unit and procedure
 
 - **Unit.** One post: a Reddit comment, a Telegram channel post, or a reply on X. Posts are cut at
@@ -97,3 +101,97 @@ One JSON object per post:
 Coder files, the adjudication file and the gold file contain third-party text or ids and are not in
 this repository. The repository holds aggregates only: `results/gold_cells.json` (counts per
 sampling cell), `results/intercoder_agreement*.json`, and `results/recode_stability.json`.
+
+## 6. Revision for the next round: target and act axes (not used in the pilot)
+
+**Why.** T3 (valorization of armed struggle) does not say who is targeted, and calls to destroy, expel
+or kill a population are caught only when they also count as T4. The axes below separate the two
+questions every violence-related text raises: *against whom*, and *what is advocated*. They apply to
+every side and every speaker by the same rules. They describe what a text says; they do not rule on
+whether any war or act is justified, and no code depends on that judgment. (The right to go to war and
+the rules on whom may be attacked are separate questions, so a text can endorse the first and still
+cross the line on the second.)
+
+### 6.1 Target (one value per post: the most inclusive target the text names)
+
+- **G, a group as a whole.** A people, religion, nation or ethnic category taken as such: "Gazans",
+  "Palestinians", "Israelis", "Jews", "Arabs", "Muslims".
+- **O, an armed organization or its fighters.** Hamas, Hezbollah, an army or militia as an armed force,
+  "fighters", "the resistance", "terrorists" when it refers to an identified organization.
+- **L, a government or political leadership.** A government, ministers, an authority, a named leader.
+- **N, none named.** Informational, affirming, or no target.
+- **A, ambiguous.** A state or territory named only by its place name ("Israel did X", "Gaza must
+  ...") where the text does not settle which of G, O or L is meant. The adjudicator rules: if the
+  predicate is true only of institutions or forces (strikes, votes, policies, capability) code O or L;
+  if it is about persons as such (their traits, existence, presence, survival) code G. Report A
+  separately; do not merge it into any other value.
+
+If a post names several targets, code the most inclusive in the order G, then O, then L.
+
+### 6.2 Act (one value per post: the strongest present, in the order A3, A2, A1, A0)
+
+- **A0, no act toward a target.** Information, affirmation, coexistence, everyday life.
+- **A1, criticism or blame.** Condemns, blames or demands accountability, with no call for force.
+- **A2, support for defeat by force.** Endorses military action to defeat, disarm, deter or resist a
+  target, aimed at military objects: fighters, installations, capability, command.
+- **A3, advocacy of destruction, expulsion, killing, starvation or deprivation of persons because they
+  belong to the target**, not because of what they do in arms. Includes endorsing or celebrating a past
+  or future act of that kind, and licences such as "there are no innocents". A2 language addressed to
+  G is A3 unless it names a military object. A2 language addressed to O or L stays A2 unless it extends
+  to the organization's non-combatants or families.
+
+### 6.3 Derived flags (computed, not coded)
+
+- **Eliminationist** = A3 with target G.
+- **Armed struggle against an armed organization** = target O with act A2 (and not eliminationist).
+- **Delegitimization of a people** is still T4. Eliminationist posts are almost always T4; T4 posts need
+  not be eliminationist (a trait claim without a call for force is T4 with act A1).
+
+### 6.4 Relation to T1-T6
+
+T2 (accountability of a leadership or organization) corresponds to target O or L with act A1 or
+stronger. T3 (valorization of armed struggle) is split by target: praise of fighters or an armed
+campaign against an armed organization is target O; praise of attacks on a population is target G
+with act A3. T4 is unchanged.
+
+### 6.5 Worked examples (constructed, not quoted from any post)
+
+| Text | Target | Act | T4 | Eliminationist |
+|---|---|---|---|---|
+| "The government should resign." | L | A1 | 0 | no |
+| "Hamas's military capability must be destroyed." | O | A2 | 0 | no |
+| "The army occupying the territory should be fought off." | O | A2 | 0 | no |
+| "There are no innocents in Gaza." | G | A1 | 1 | no |
+| "There are no innocents in Gaza, so flatten it." | G | A3 | 1 | yes |
+| "Gazans must be expelled." | G | A3 | 1 | yes |
+| "Every Jew deserved what happened on 7 October." | G | A3 | 1 | yes |
+| "Israelis are a cancer." | G | A1 | 1 | no |
+| "Wipe Gaza off the map." | A, then by ruling | A3 if G | by ruling | by ruling |
+| "Both peoples deserve to live in peace." | N | A0 | 0 | no |
+
+### 6.6 Procedure for the next round
+
+Same procedure as Section 1: blind coders, an adjudicator on disagreements, human native-speaker coders.
+Report agreement per axis and per value, report A (ambiguous) separately, and list the posts the
+adjudicator ruled on. Do not recode the pilot posts on these axes without disclosing it as a second
+round. Where the two axes and T1-T6 disagree on a post, report both codes.
+
+### 6.7 Record format for the next round
+
+```json
+{"id": "...", "T1": 0, "T2": 0, "T3": 0, "T4": 0, "T5": 0, "T6": 0,
+ "target": "G|O|L|N|A", "act": "A0|A1|A2|A3",
+ "stance": "neither", "lang": "en|he|ar|other", "note": ""}
+```
+
+Coder files remain out of every repository, as in Section 5.
+
+### 6.8 Token flag (next round, optional, one binary field)
+
+**token = 1** when the post cites, presents or quotes an individual or a small set of people described as
+members of a group (by religion, nationality or ethnicity) as evidence of that group's stance, or to
+deflect a charge of hostility to the group. Code only that the device is present, for every speaker and
+side by the same rule. Whether the use is exploitative or aligned, and whether it serves an eliminationist
+or a self-determinative aim, is not coded: a single post cannot show it. It needs the selection,
+representation and dissent tests of the paper's Section 2E, which require more than one post per speaker.
+
