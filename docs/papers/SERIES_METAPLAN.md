@@ -164,6 +164,90 @@ methods, which need continuous streams. Collect full channel histories (Telegram
 contiguous windows (Reddit) at a daily or finer resolution, pre-registered before outcome
 inspection. GDELT is reachable through BigQuery; ACLED needs an API key.
 
+### The joint model: a latent Gaussian copula for the six themes
+
+**Why.** The six themes are correlated indicators of one predicted pattern, not six unrelated
+outcomes. Paper 0 measured them in two ways, and both lose information. Marginal prevalences
+throw away co-occurrence. The 64-cell configuration JSD keeps it, but was badly biased at
+realistic sample sizes (Paper 0, Table 3: true 0.012, estimate 0.116). A copula separates the
+two things the series needs: *how often* each theme occurs (the margins) and *how themes go
+together* (the dependence).
+
+**Identification caveat.** For binary outcomes, Sklar's theorem does not give a unique copula
+(Genest and Nešlehová 2007), so a general copula on the observed 0/1 codes is not identified.
+The series therefore uses a latent formulation. Each post i has a latent vector
+Z_i ~ N(μ_{s(i), d(i)}, R), and theme t is present iff Z_it > 0. Here s is the side and d the
+distance cell. R is a correlation matrix (unit diagonal, the probit scale normalization) of
+tetrachoric correlations. This is the multivariate probit, a Gaussian copula with probit
+margins. Under it, R is identified from pairwise co-occurrence.
+
+**Estimands.**
+1. *Primary (pre-registered):* the within-side distance effect on the signed composite of the
+   latent means, c'(μ_{s,distant} − μ_{s,local}), with c = (−1, −1, +1, +1, −1, 0) over T1–T6.
+   It is averaged over sides, and its interaction with side is reported. This is the single
+   primary test of the multiplicity architecture.
+2. *Guilt transfer:* Δρ = ρ_{T2,T4}(distant) − ρ_{T2,T4}(local) within each side. The article's
+   central mechanism is blame of a leadership (T2) sliding into blame of a whole people (T4), as
+   in the G2b card. That is a claim about dependence, not prevalence, and the copula is the only
+   instrument in the series that measures it directly. R is allowed to vary by distance cell
+   (R_d), with partial pooling toward a common R.
+3. *Configuration divergence:* the 64-cell JSD between cells, computed from the fitted model
+   rather than from raw cell counts. This removes the sparse-cell bias.
+
+**Estimation.** Bayesian multivariate probit (Stan or PyMC), with an LKJ prior on R and
+hierarchical priors on the side × distance effects (partial pooling across themes for the
+secondary theme-level effects). Pairwise composite likelihood is the frequentist check. When
+codes come from a classifier rather than humans, the validated emission layer (sensitivity and
+specificity per stratum) sits between Z and the observed codes, as in Paper 0; with gold codes
+it is absent.
+
+**Bounds before assumptions.** When two themes are known only through separate samples, their
+co-occurrence is bounded by the Fréchet–Hoeffding bounds,
+max(0, p + q − 1) ≤ P(T_a ∧ T_b) ≤ min(p, q), with no copula assumed. Every co-occurrence
+result is reported first against these bounds and then under the copula, so readers can see how
+much the Gaussian dependence assumption contributes. This is the same ladder used for missing
+locality, and Paper 8 treats it as a gluing problem: the margins are the local data, and the
+copula is the extra assumption that glues them.
+
+**Model checking and alternatives.**
+- *Posterior predictive checks* on all 15 pairwise co-occurrence rates and on the three-way
+  T2 ∧ T3 ∧ T4.
+- *Tail dependence:* the Gaussian copula has none. If extreme posts carry T3 and T4 together
+  more often than it predicts, fit a t-copula (symmetric tail dependence) or a vine (pair-copula)
+  construction.
+- *A discrete alternative:* a latent class model, which treats co-occurrence as a mixture of
+  rhetorical "types" rather than correlated propensities. Model comparison by LOO.
+- *Measurement invariance (Paper 1):* R is estimated separately by language (Arabic, Hebrew,
+  English). If the dependence structure differs across languages, cross-language comparisons of
+  dependence are withdrawn, not pooled.
+
+**Sample size.** Tetrachoric correlations involving rare themes (T3 and T4 under 10%) are
+imprecise. Paper 0's pilot (at most 60 coded posts per stratum) cannot support R. Before
+fieldwork, a simulation power analysis sets the cell sizes: roughly 150 coded posts per
+side × distance cell for the common themes, with pooling or oversampling of rare-theme posts
+(two-phase weights, as in Paper 0) for any correlation involving T3 or T4.
+
+**Verification.**
+- *SymPy / Arb:* Sheppard's orthant formula P(Z_a > 0, Z_b > 0) = 1/4 + arcsin(ρ)/(2π) for
+  zero thresholds, and the bivariate normal CDF for general thresholds against certified
+  numerical integration.
+- *Lean:* the Fréchet–Hoeffding bounds for two events, and their sharpness.
+- *Hypothesis:* simulated data with a known R is recovered within its credible intervals.
+  Coverage is measured as in Paper 0's coverage study.
+- *Z3:* consistency of the bound ladder; every rung is contained in the one above.
+
+**Where it is used.**
+- Paper 1: R by language, as a measurement-invariance test.
+- Paper 2: the primary composite test and guilt transfer.
+- Paper 8: margins, gluing and the Fréchet ladder.
+- Paper 9: a dynamic copula, R_t, so that memory in co-occurrence is measured alongside memory in
+  prevalence.
+
+**Falsification commitment.** If, within each side, ρ_{T2,T4} does not differ between distant and
+local posters (the credible interval for Δρ includes 0 at the pre-registered sample size), the
+claim that guilt transfer grows with distance is withdrawn. Any prevalence result stands or falls
+separately.
+
 ## 4. Data architecture (four layers, explicit joins)
 
 | Layer | Unit | Examples | Joins to |
@@ -188,7 +272,7 @@ convenience.
 - **Verification battery** (CLAUDE.md, PAPER_STANDARD.md §7): Lean for formal claims; exact computation for every number; Hypothesis, Z3, and SymPy where applicable; N/A recorded with a reason.
 - **Citation certification** (docs/paper_standard/CITATION_CERTIFICATION_PLAN.md): every empirical premise pinned to a source hash, a locus, and a reviewer judgment.
 - **Adversarial collaboration.** At least one co-author or registered reviewer per paper whose priors on the conflict differ from the lead author's. Disagreements go into the paper.
-- **Multiplicity architecture.** The themes are not six independent hypotheses. The theory predicts a signed signature: with distance from consequence, T3 and T4 rise, T1, T2 and T5 fall, and T6 is unsigned. Each paper therefore pre-registers **one primary test**: the within-side distance effect on the signed composite (or on a latent-variable model of the six indicators, such as a multivariate probit or a latent class model that respects their dependence). Theme-level effects are secondary. They are estimated in a hierarchical model with partial pooling across themes, and their signs are checked against the predicted signature. Bonferroni is reserved for genuinely separate hypotheses. The family and the direction of each test are fixed before coding, never after; Paper 0's pilot used a six-theme family and keeps it. Monte Carlo error is reported for every posterior probability compared with a threshold. Agreement of the six theme-level marginals with the joint model is a consistency check, and Paper 8 formalizes it as a gluing condition.
+- **Multiplicity architecture.** The themes are not six independent hypotheses. The theory predicts a signed signature: with distance from consequence, T3 and T4 rise, T1, T2 and T5 fall, and T6 is unsigned. Each paper therefore pre-registers **one primary test**: the within-side distance effect on the signed composite (estimated in the latent Gaussian copula model below, which respects their dependence). Theme-level effects are secondary. They are estimated in a hierarchical model with partial pooling across themes, and their signs are checked against the predicted signature. Bonferroni is reserved for genuinely separate hypotheses. The family and the direction of each test are fixed before coding, never after; Paper 0's pilot used a six-theme family and keeps it. Monte Carlo error is reported for every posterior probability compared with a threshold. Agreement of the six theme-level marginals with the joint model is a consistency check, and Paper 8 formalizes it as a gluing condition.
 - **Platform parity.** Contrasts across platforms are labelled confounded unless matched. Single-platform contrasts are primary.
 
 ## 6. Sequencing and milestones
