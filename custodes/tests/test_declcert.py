@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ELAN_BIN, Report  # noqa: E402
 from custodes_cert import declcert, sign  # noqa: E402
+from tests.conftest import keep_g3  # noqa: E402
 
 needs_lean = pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean toolchain (elan)")
 needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")
@@ -145,6 +146,7 @@ def run_g3(tmp: Path, monkeypatch: pytest.MonkeyPatch, extra: str, seen: list[Pa
         seen.append(c)
         orig(label, export, digests, roots, rep)
 
+    keep_g3(g3, monkeypatch)
     monkeypatch.setattr(g3, "cross_check", spy)
     # The case is a copy of a G3 fixture outside gates/fixtures with test hooks added, which the G3 preflight
     # rightly refuses in a real target. G3 skips the preflight for fixture targets; this copy is one, so skip it

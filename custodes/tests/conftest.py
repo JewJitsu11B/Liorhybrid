@@ -197,10 +197,18 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
 _G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
 
 
+def keep_g3(g3: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    """For a test that runs g3's gate: monkeypatch puts the five functions back at teardown, and the flag that says
+    they are wrapped (an absent flag is deleted again), so no later test sees a wrapper."""
+    for name in _G3_WRAPPED:
+        monkeypatch.setattr(g3, name, getattr(g3, name))
+    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
+
+
 @pytest.fixture(autouse=True)
 def _no_g3_wrapper_outlives_its_test() -> Any:
     """keycompat.install_g3 replaces five g3_replay functions for the life of the process. A test that runs g3's
-    main must restore them (monkeypatch.setattr on each name first); one that does not poisons every later test
+    main must restore them (keep_g3 above); one that does not poisons every later test
     that reads those functions, as test_sabotage_project_path_in_unit_key read the wrapper's source and failed
     only after test_declledger_release.py (19 December 2026). Fails the leaking test itself, by name."""
     yield
