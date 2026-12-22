@@ -34,6 +34,7 @@
   "tests/test_gui.py": 0.7,
   "tests/test_gui_exit_codes.py": 0.1,
   "tests/test_heartbeats.py": 2.3,
+  "tests/test_hotfix_acceptance.py": 18.1,
   "tests/test_iis.py": 41.3,
   "tests/test_incident_resolution.py": 14.7,
   "tests/test_incidents.py": 19.1,
