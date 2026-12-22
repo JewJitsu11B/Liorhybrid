@@ -398,7 +398,7 @@ def equivalence_problems(root: Path, jobs: int = DEFAULT_JOBS, timeout_s: float 
     work = Path(tempfile.mkdtemp(prefix="smoke-equiv-"))
     try:
         stage = work / "stage"
-        env, failed = _stage_only(root, stage, timeout_s)
+        _, failed = _stage_only(root, stage, timeout_s)
         if failed:
             return [failed], ""
         return cast("tuple[list[str], str]", ms.stale_equivalents(stage, sys.executable, globs, jobs))
