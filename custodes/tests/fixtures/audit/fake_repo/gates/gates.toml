@@ -1,0 +1,20 @@
+[[gate]]
+id = "GA"
+script = "ga.py"
+fixtures = "fixtures/ga"
+
+[[gate]]
+id = "GB"
+script = "gb.py"
+fixtures = "fixtures/gb"
+
+[[gate]]
+id = "GC"
+script = "gc.py"
+fixtures = "fixtures/gc"
+
+[[gate]]
+id = "GD"
+script = "gd.py"
+fixtures = "fixtures/gd"
+

@@ -15,7 +15,7 @@ pub mod leansrc;
 mod recheck;
 
 pub use lean::LeanKernel;
-pub use recheck::{ExactRecheck, Recheck, RecheckOutcome};
+pub use recheck::{arrow_cnf_dimacs, ExactRecheck, Recheck, RecheckOutcome, RECHECKED};
 
 use custodes_cert::Certificate;
 use std::fmt;

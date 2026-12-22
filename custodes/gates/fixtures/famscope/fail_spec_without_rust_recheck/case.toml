@@ -1,0 +1,2 @@
+[famscope]
+recheck = ["recheck.rs"]

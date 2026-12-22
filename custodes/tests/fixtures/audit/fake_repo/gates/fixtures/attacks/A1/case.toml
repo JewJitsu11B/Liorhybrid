@@ -1,0 +1,6 @@
+id = "A1"
+title = "a planted attack"
+reason = "refused"
+[check]
+script = "gates/ga.py"
+case = "fail_bad"

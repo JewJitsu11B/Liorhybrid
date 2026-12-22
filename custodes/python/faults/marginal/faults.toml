@@ -1,0 +1,61 @@
+# Planted faults for Q.marg_lower (python/gen_f0_faults.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's message
+# (schema: the SchemaError text; recheck: a FAIL line of python/check_marginal.py --certs; the kernel verdict is REJECT).
+# The conditions each fault breaks: python/faults/conditions.toml. tools/f0_faults.py runs every layer.
+
+[[fault]]
+id = "marg_lower_dual_infeasible"
+file = "marg_lower_dual_infeasible.json"
+spec_id = "Q.marg_lower"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "dual_infeasible"
+why = "y = (3, -2, 0, 0): y.q = 6/5 - 6/5 = 0 = l, but (y^T M) at cell (0, 0) is 3 > c = 0"
+
+[[fault]]
+id = "marg_lower_dual_suboptimal"
+file = "marg_lower_dual_suboptimal.json"
+spec_id = "Q.marg_lower"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "dual_value"
+why = "y = (-1, 0, 0, 0): dual feasible (y^T M <= c), but y.q = -2/5 != l = 0"
+
+[[fault]]
+id = "marg_lower_attain_not_optimal"
+file = "marg_lower_attain_not_optimal.json"
+spec_id = "Q.marg_lower"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_value"
+why = "p_star = (1/5, 2/5, 1/5, 1/5) matches both tables and is nonnegative, but c.p_star = 1/5 != l"
+
+[[fault]]
+id = "marg_lower_attain_off_tables"
+file = "marg_lower_attain_off_tables.json"
+spec_id = "Q.marg_lower"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "p_star = (1/5, 2/5, 2/5, 0): nonnegative, sums to 1, c.p_star = 0 = l, but P(A = 0) = 3/5 != 2/5"
+
+[[fault]]
+id = "marg_lower_attain_negative"
+file = "marg_lower_attain_negative.json"
+spec_id = "Q.marg_lower"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "three_margins_lower.json with p_star moved along e000 - e100 - e010 + e110 by 1/10: every margin, the sum and c.p_star = 0 kept, two cells negative"
+
+[[fault]]
+id = "marg_lower_bound_too_low"
+file = "marg_lower_bound_too_low.json"
+spec_id = "Q.marg_lower"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "bound_mismatch"
+why = "l = -1/5 below the sharp bound 0, witnesses untouched: y.q = 0 != l and c.p_star = 0 != l"
+
+[[fault]]
+id = "marg_lower_table_not_distribution"
+file = "marg_lower_table_not_distribution.json"
+spec_id = "Q.marg_lower"
+refused_by = ["schema", "recheck"]
+reason_recheck = "malformed"
+reason_schema = "must be nonnegative and sum to one"
+why = "the first table sums to 4/5"
