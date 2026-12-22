@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "6e2e20cac9bf93cf19c36d3d30ea1c87ac108da8927de1b19180ac2a34a0d188",
-  "g3.pathb.fallback.Top": "58851ab44486bc6895a26edda72be1a38015065a3a014154bf133b8ab31a4152",
-  "g3.pathb.library.Lib": "edf60c184922183c3cdb4e1039613fe1eebf9a70162886fa7222f503146f01d3",
-  "g3.pathb.library.Lib.A": "0c010a4a049c9548eca552274f38a6058ac7785ea78d53ca527dd78a363b9f0e",
-  "g3.unit.cert": "04249689c119c7f8bc90c7b8114944d5f8e5e672fac9edcda39e83047b699c20",
-  "g3.unit.fallback": "6e9ae2ee495c449c67b9b841f52a1fd4bc23266913a1b0002b45fc520b65a335",
-  "g3.unit.library": "d96f3687685555c6134ee8d9a2e23f0794b39f6f088502cb43fd5ef0504c47d3",
+  "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5": "9845e4b2fdf1d556e57844d861063c8d172b79d982bd09a5db4950e2a47cf5bb",
+  "g3.pathb.fallback.Top": "047963322206c3f0c51855e9cac897f72298536d8009c504b21631d43d34aa6c",
+  "g3.pathb.library.Lib": "759923260b3a59c372fe39ece410f6aa2194282f597494cfd96746f633dada1a",
+  "g3.pathb.library.Lib.A": "219b39439c1171769c3cda24358a8ca24368a9b2b01dcad4f7abc590881eb79f",
+  "g3.unit.cert": "6800f734ae0f3300282266074caa3d650269dd2cb7fcab80231d1455b7c9ffa6",
+  "g3.unit.fallback": "34a7346221d2e7bbf34f815427a64735697b4e449fbc3c4aba5b08f02a2ae176",
+  "g3.unit.library": "91055576e2174ba9c5aaced227185ec9f9444419511fc7d1ce526a293d86dd55",
   "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
   "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
  },
@@ -96,6 +96,22 @@
    ],
    "date": "2026-12-22T16:23:28+00:00",
    "reason": "step K2 (v0.1.9): a certificate or standalone file is named by the sha256 of the source compiled, no longer by its position in the sorted list, so adding, removing or renaming another one re-keys none; an emitted certificate imports only the modules its spec declares (emit.IMPORTS), so an unrelated library module re-keys none. The checking code changed with the naming, so every unit and path B key changes once; old records stay valid evidence for the sources they name and simply do not match, nothing is deleted."
+  },
+  {
+   "kind": "key_break",
+   "previous": "0ee49231008b49210893e9ad5a81492cea8b43d21a0518708ba20b54d7de3ef4",
+   "keys_sha": "03b4746fcb3051e98946efbf1fe72745681073647515ff11e858d9dc8b04cc5a",
+   "changed": [
+    "g3.pathb.cert.G3Cert_d38e142d94a0e35131d70f4c5371834d81e7c56e1853a3258ee3b385411903d5",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-22T17:49:33+00:00",
+   "reason": "step K2 (v0.1.9), repair of store_unit: the label of another unit's cache is read once, and a folder that a unit running beside this one has just removed is passed over; before, the FileNotFoundError left the unit without its record and it was checked again. store_unit is keyed checking code, so every unit and path B key changes; no rule is written because no record exists under the keys of the previous entry, which has not been released."
   }
  ]
 }

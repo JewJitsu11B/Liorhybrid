@@ -1432,8 +1432,13 @@ def store_unit(lrun: LedgerRun, ukey: str, label: str, cone: UnitCone, ud: Path)
         files[nm] = _sha256_file(cdir / nm)
     (cdir / "label.txt").write_text(label + "\n", encoding="utf-8")
     for other in (lrun.store / "exports").iterdir():
-        lab = other / "label.txt"
-        if other != cdir and lab.is_file() and lab.read_text(encoding="utf-8").strip() == label:
+        if other == cdir:
+            continue
+        try:
+            older = (other / "label.txt").read_text(encoding="utf-8").strip() == label
+        except (FileNotFoundError, NotADirectoryError):
+            continue    # no label, or a unit stored beside this one has just removed the folder: not this unit's cache
+        if older:
             shutil.rmtree(other, ignore_errors=True)
     rec: Table = {"schema": declledger.UNIT_SCHEMA, "unit": label, "key": ukey,
                   "node_keys": sorted(cone.node_keys), "decls": cone.decls, "files": files}

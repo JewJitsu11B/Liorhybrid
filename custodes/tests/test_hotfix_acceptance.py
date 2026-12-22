@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -423,6 +424,46 @@ def test_hotfix_of_one_lean_source(rel: str, world: World) -> None:
     r = lean_hotfix(world, rel)
     assert (r.code, r.recomputed) == (0, LEAN[rel]), r
     assert world.release().recomputed == NOTHING                # and what it recomputed is evidence for the next run
+
+
+def test_a_cache_removed_by_another_unit_costs_no_record(world: World) -> None:
+    """The units of a run store their records side by side, and each removes the older cache of its own. Here unit b
+    stores its record exactly between a's look at the folder of b's old cache and a's reading of its label: a's record
+    was lost then, and a was checked again in the next run (test_hotfix_of_one_lean_source, now and then)."""
+    lg = dl.open_ledger(world.store, world.co, dl.checkpoints(world.store, world.co))
+    lrun = g3.LedgerRun(lg=lg, store=world.store, keys_root=world.co, pending=[], lock=threading.Lock(),
+                        fresh_keys=set())
+    ud = world.tmp / "ud"
+    ud.mkdir()
+    for nm in g3._CACHED:
+        (ud / nm).write_text(nm, encoding="utf-8")
+
+    def store(key: str, label: str) -> dict[str, object]:
+        cone = g3.UnitCone(label, {}, None, "", frozenset({"n"}), True, (), 1)
+        return dict(g3.store_unit(lrun, key, label, cone, ud))
+
+    exports = world.store / "exports"
+    store("old-a", "a")
+    store("old-b", "b")
+    store("other", "c")
+    read = Path.read_text
+    beside: list[threading.Thread] = []
+
+    def read_text(p: Path, encoding: str | None = None) -> str:
+        if p == exports / "old-b" / "label.txt" and not beside:
+            beside.append(threading.Thread(target=store, args=("new-b", "b")))
+            beside[0].start()
+            beside[0].join()
+            assert not p.exists()
+        return read(p, encoding=encoding)
+
+    world.mp.setattr(Path, "read_text", read_text)
+    entry = store("new-a", "a")
+    assert len(beside) == 1                                     # the interleaving took place
+    assert {p.name for p in exports.iterdir()} == {"new-a", "new-b", "other"}
+    record = world.store / "units" / "new-a.json"
+    assert entry == {"op": "unit", "key": "new-a", "file": "units/new-a.json",
+                     "cert": hashlib.sha256(record.read_bytes()).hexdigest()}
 
 
 def test_module_that_no_library_imports_is_refused(world: World) -> None:

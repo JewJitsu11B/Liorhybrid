@@ -244,7 +244,8 @@ def test_planted_differences_are_found(tmp_path: Path) -> None:
     inst = "def D := Nat\ndef x : D := (3 : Nat)\n"
     pairs = {"Value": ("def v : Nat := 1\n", "def v : Nat := 2\n"),
              "Type": ("theorem ty : 1 = 1 := rfl\n", "theorem ty : 2 = 2 := rfl\n"),
-             "Kind": ("theorem k : True := trivial\n", "def k : True := trivial\n"),
+             "Kind": ("set_option linter.defProp false\ntheorem k : True := trivial\n",
+                      "set_option linter.defProp false\ndef k : True := trivial\n"),
              "More": ("def m : Nat := 1\n", "def m : Nat := 1\ndef m2 : Nat := 1\n"),
              "Less": ("def l : Nat := 1\ndef l2 : Nat := 1\n", "def l : Nat := 1\n"),
              "Used": (inst + "def u : D := x\n", inst + "def u : D := (3 : Nat)\n"),
