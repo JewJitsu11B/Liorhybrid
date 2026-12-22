@@ -1,7 +1,7 @@
 """Mutation testing tool step (steps.toml id `mutmut`).
 
 Usage: python tools/mutmut_step.py --result FILE [--jobs N] [--stage DIR [--incremental] | --work DIR] [--no-fault]
-                                   [--side-by-side] [--mutate-selected] [--only GLOB ...]
+                                   [--side-by-side] [--plant-one-file] [--only GLOB ...]
 
 Stage (v0.1.8.2): each run stages into a private folder made for it beside its result file
 (<result dir>/mutmut-stage-<unique>/, with stage/ and stage_fault/ inside), deleted when the step ends. The
@@ -38,9 +38,10 @@ faults[0] is the planted check: a second stage with one real assertion deleted f
 mutant killed in the real run survives in the planted one, and that function's kill count drops. --no-fault skips it (the fault is then reported as not caught, and the step fails).
 --side-by-side runs that second stage beside the first instead of after it (each with --jobs workers): the two share
 no file they write, and the comparison is made when both have ended. The smoke lane uses it; the step does not.
---mutate-selected makes mutants of the files the --only globs name and of no other (mutmut_run.sh --mutate). mutmut
-mutates every file otherwise, also those whose mutants are not run. The same tests run, so each selected mutant has
-the same tests against it. The smoke lane uses it; the step does not.
+--plant-one-file limits that second stage to mutants of PLANT_GLOB's file (mutmut_run.sh --mutate); the same tests run
+there. The first stage has no such option: mutmut rewrites every file whatever the globs, and the test run it does on
+the rewritten files is what notices a module that works as written and breaks once rewritten (22 Dec 2026: with the
+first stage limited too, 5 of 5 planted cases went unnoticed). The smoke lane uses it; the step does not.
 
 --incremental keeps the stage's earlier results (only with --stage; only valid when no source file changed
 since; the default is a fresh run). Exit: 0 every mutant killed or equivalent and the fault caught, 1 otherwise,
@@ -113,28 +114,15 @@ def gil_off_in_mutmut(py: str) -> bool:
     return r.returncode == 0 and r.stdout.strip() == "False"
 
 
-def files_of(globs: list[str]) -> list[str]:
-    """The staged file of each mutant glob, `<module>.x_...`, `<module>.xǁ...` or `<module>.*`."""
-    out: set[str] = set()
-    for g in globs:
-        module = module_of(g).removesuffix(".*")
-        if not re.fullmatch(r"\w+(\.\w+)+", module):
-            raise StepError(f"--mutate-selected: {g!r} does not name one module")
-        out.add(module.replace(".", "/") + ".py")
-    if not out:
-        raise StepError("--mutate-selected needs --only")
-    return sorted(out)
-
-
 def run_stage(stage: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None,
-              mutate: list[str] | None = None) -> tuple[list[str], int, str]:
+              mutate: str | None = None) -> tuple[list[str], int, str]:
     cmd = ["bash", str(ROOT / "tools" / "mutmut_run.sh"), "--stage", str(stage), "--jobs", str(jobs)]
     if fresh:
         cmd.append("--fresh")
     if plant is not None:
         cmd += ["--plant-delete", plant]
-    for f in mutate or []:
-        cmd += ["--mutate", f]
+    if mutate is not None:
+        cmd += ["--mutate", mutate]
     cmd += globs
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, errors="replace", check=False)
     tail = (r.stdout + r.stderr).strip().splitlines()
@@ -384,10 +372,11 @@ def private_stage(result: Path, folder: Path | None = None) -> Path:
     return Path(tempfile.mkdtemp(prefix="mutmut-stage-", dir=folder or result.parent))
 
 
-def planted_run(jobs: int, fault_stage: Path, selected_only: bool = False) -> tuple[dict[str, str], str]:
-    """(status of each mutant of PLANT_GLOB with the assertion deleted, the run's summary line)."""
+def planted_run(jobs: int, fault_stage: Path, one_file: bool = False) -> tuple[dict[str, str], str]:
+    """(status of each mutant of PLANT_GLOB with the assertion deleted, the run's summary line). `one_file`: only the
+    file of that glob is rewritten."""
     _, _, summary = run_stage(fault_stage, jobs, True, [PLANT_GLOB], f"{PLANT_FILE}:{PLANT_LINE}",
-                              *([files_of([PLANT_GLOB])] if selected_only else []))
+                              module_of(PLANT_GLOB).replace(".", "/") + ".py" if one_file else None)
     # only the planted glob's mutants were run in this stage: the rest of its tens of thousands are "not checked" by
     # design, so judging the run by all of them called every planted run unusable (19 Dec 2026 release: 58,133 of
     # 58,145 "not checked", the step exited 2 and wrote no result)
@@ -397,11 +386,11 @@ def planted_run(jobs: int, fault_stage: Path, selected_only: bool = False) -> tu
 
 
 def planted_fault(py: str, jobs: int, real: dict[str, str], fault_stage: Path,
-                  ran: tuple[dict[str, str], str] | None = None, selected_only: bool = False) -> dict[str, object]:
+                  ran: tuple[dict[str, str], str] | None = None, one_file: bool = False) -> dict[str, object]:
     """The planted check: some mutant killed in the real run survives in the planted one, and fewer are killed.
     `ran` is what planted_run returned when it ran beside the main run; without it, it runs now."""
     fid = "mutmut_deleted_assertion"
-    planted, summary = ran if ran is not None else planted_run(jobs, fault_stage, selected_only)
+    planted, summary = ran if ran is not None else planted_run(jobs, fault_stage, one_file)
     mods = {k: v for k, v in planted.items() if re.fullmatch(PLANT_GLOB.replace(".", r"\.").replace("*", ".*"), k)}
     flipped = sorted(k for k, v in mods.items() if v in SURVIVOR and real.get(k) in KILLED)
     k_real = sum(1 for k in mods if real.get(k) in KILLED)
@@ -420,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stage", help="stage in this folder and keep it (default: a private folder, deleted)")
     ap.add_argument("--work", help="make the private stage folder in this folder (default: beside the result file)")
     ap.add_argument("--side-by-side", action="store_true", help="run the planted check beside the main run")
-    ap.add_argument("--mutate-selected", action="store_true", help="make mutants of the files the globs name only")
+    ap.add_argument("--plant-one-file", action="store_true", help="planted check: make mutants of its one file only")
     ap.add_argument("--incremental", action="store_true", help="reuse the stage's earlier results (needs --stage)")
     ap.add_argument("--no-fault", action="store_true", help="skip the planted check (the step then fails)")
     ap.add_argument("--only", nargs="+", default=[], metavar="GLOB",
@@ -449,9 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         gil_off = (not bool(gil()) if callable(gil) else False) and gil_off_in_mutmut(py)
         # --side-by-side: the planted run starts now; else planted_fault runs it below. Leaving the block waits for it
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-            beside = ex.submit(planted_run, a.jobs, fault_stage, a.mutate_selected) if a.side_by_side and not a.no_fault else None
-            cmd, rc, summary = run_stage(stage, a.jobs, not a.incremental, globs, None,
-                                         *([files_of(globs)] if a.mutate_selected else []))
+            beside = ex.submit(planted_run, a.jobs, fault_stage, a.plant_one_file) if a.side_by_side and not a.no_fault else None
+            cmd, rc, summary = run_stage(stage, a.jobs, not a.incremental, globs, None)
         st = statuses(stage, globs)
         unusable(st, "mutation run")
         files = mutated_files(stage, {module_of(n) for n in st} if globs else None)
@@ -459,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
         equiv, eprobs = equivalents(stage, py, surv, globs, jobs=a.jobs)
         fault = {"id": "mutmut_deleted_assertion", "caught": False, "why": "skipped (--no-fault)"} \
             if a.no_fault else planted_fault(py, a.jobs, st, fault_stage, beside.result() if beside is not None else None,
-                                              a.mutate_selected)
+                                              a.plant_one_file)
     except (StepError, OSError) as e:
         print(f"mutmut step: could not run: {e}", file=sys.stderr)
         return 2

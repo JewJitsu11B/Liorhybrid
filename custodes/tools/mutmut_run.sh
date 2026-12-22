@@ -23,8 +23,9 @@
 # of tools/mutmut_step.py: a deleted assertion must let a mutant survive). Refused unless it matches once.
 # --mutate FILE (repeatable; a staged path such as gates/g8_scope.py) makes mutants of that file only; the others are
 # copied as they are. Every staged test still runs and is still timed and matched to the functions it reaches, so the
-# tests of a mutant are the same. Without it every staged file is mutated whatever the globs: for the 12 mutants of the
-# smoke lane that was 152 of 210 s (22 Dec 2026).
+# tests of a mutant are the same. Such a run cannot notice a file that works as written and breaks once mutmut has
+# rewritten it, so it is for a run beside one without --mutate (the planted run of the smoke lane). Without it every
+# staged file is mutated whatever the globs: for the lane's 12 mutants that was 152 of 210 s (22 Dec 2026).
 # Out of scope by construction: python/check_*.py and every other randomized script (never staged).
 #
 # Heavy: runs under systemd-run with MemoryMax=40G, at most JOBS (default 4) mutant workers.
@@ -48,7 +49,7 @@ while [ $# -gt 0 ]; do
     --stage) STAGE="$2"; shift 2 ;;
     --plant-delete) PLANT="$2"; shift 2 ;;
     --mutate) MUTATE+=("$2"); shift 2 ;;
-    -h|--help) sed -n '2,27p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) GLOBS+=("$1"); shift ;;
   esac
 done
@@ -91,6 +92,8 @@ if [ -n "$PLANT" ]; then
   echo "planted: deleted one line from $pf"
 fi
 KEY="$(PYTHONPATH="$ROOT/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.reuse stage-key "$STAGE")"
+# mutmut takes a file it only copied for unchanged from then on, so a kept stage is not reused under another limit
+if [ "${#MUTATE[@]}" -gt 0 ]; then KEY+=" mutate ${MUTATE[*]}"; fi
 if [ ! -f "$STAGE/.stage_key" ] || [ "$(cat "$STAGE/.stage_key")" != "$KEY" ]; then
   rm -rf "$STAGE/mutants"
   echo "mutmut: cache miss: staged sources or tests changed; previous kill results deleted"

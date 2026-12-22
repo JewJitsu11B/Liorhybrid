@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -470,7 +470,7 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     assert verdict == "PASS" and seen and seen[0].parent.name == "results"
     # the arrangement for time leaves the check whole: the planted fault is not skipped, and the stages' folder is removed
     assert "--no-fault" not in commands[0] and commands[0][-2:] == ["--only", smoke.MUTATION_GLOB]
-    assert {"--side-by-side", "--mutate-selected"} <= set(commands[0])
+    assert {"--side-by-side", "--plant-one-file"} <= set(commands[0])
     assert not work[0].exists()
 
 
@@ -513,13 +513,53 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
     assert len(found) == 1 and "release_checklist_helper" in found[0], found
 
 
+def rewritten(stage: Path) -> list[str]:
+    """The files mutmut would rewrite in this stage, by its own configuration, read there."""
+    code = ("import json; from mutmut.configuration import config; from mutmut.utils.file_utils import walk_source_files; "
+            "print(json.dumps(sorted(str(p) for p in walk_source_files() if config().should_mutate(p))))")
+    c = subprocess.run([sys.executable, "-c", code], cwd=stage, capture_output=True, text=True, check=False,
+                       env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    assert c.returncode == 0, c.stderr
+    return cast("list[str]", json.loads(c.stdout.splitlines()[-1]))
+
+
+def test_the_lanes_main_run_rewrites_every_file_the_battery_rewrites(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A module can work as written and break once mutmut has rewritten it (a test of a function's default values, of its
+    recursion depth, of the module's own list of functions). The battery's step stops there, because every staged test runs
+    once on the rewritten files. The lane's main run must rewrite the same files: limited to the one file of its 12
+    mutants, it missed 5 of 5 planted cases (22 Dec 2026). Both commands run here as they are, up to the start of mutmut."""
+    monkeypatch.setenv("CUSTODES_PY", sys.executable)
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    step = load(REPO / "tools" / "mutmut_step.py", "mutmut_step_for_smoke")
+    found: dict[str, list[str]] = {}
+
+    def stage_only(cmd: list[str], cwd: Path | None = None, **_: object) -> subprocess.CompletedProcess[str]:
+        staging = cmd[0] == "bash"   # tools/mutmut_run.sh; it then leaves no results.txt, so the step ends with exit 2
+        r = subprocess.run([*cmd, "--stage-only"] if staging else cmd, cwd=cwd, capture_output=True, text=True, check=False)
+        if staging:
+            stage = Path(cmd[cmd.index("--stage") + 1])
+            found[stage.name] = rewritten(stage)
+        return r
+
+    def in_process(cmd: list[str], root: Path, report_dir: Path, cancel: threading.Event) -> tuple[str, str]:
+        return str(step.main(cmd[2:])), ""
+    monkeypatch.setattr(step, "subprocess", SimpleNamespace(run=stage_only))
+    monkeypatch.setattr(smoke, "_mutation_process", in_process)
+    assert smoke._extra_mutation(REPO, tmp_path, 2, threading.Event())[0] == "2"  # pyright: ignore[reportPrivateUsage]
+    lane, found = found, {}
+    assert sorted(lane) == ["stage", "stage_fault"]
+    steps = toml_load((REPO / "steps.toml").read_text(encoding="utf-8"))["step"]
+    battery = next(s["command"] for s in steps if s["id"] == "mutmut")
+    assert step.main([str(tmp_path / "r.json") if x == "{result}" else x for x in battery[2:]]) == 2
+    assert lane["stage"] == found["stage"] and len(lane["stage"]) > 50
+    assert lane["stage_fault"] == ["gates/g8_scope.py"]   # the planted run may be limited: the main run is beside it
+
+
 def test_mutate_limits_the_mutants_to_one_file_and_keeps_every_test(tmp_path: Path) -> None:
-    """tools/mutmut_run.sh --mutate, the reduced run's: the same tests are staged and mutmut's own configuration, read in
+    """tools/mutmut_run.sh --mutate, the planted run's: the same tests are staged and mutmut's own configuration, read in
     the stage, mutates that file and no other. A name that is not a staged file is refused, not read as "nothing"."""
     script = str(REPO / "tools" / "mutmut_run.sh")
     env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
-    code = ("import json; from mutmut.configuration import config; from mutmut.utils.file_utils import walk_source_files; "
-            "print(json.dumps(sorted(str(p) for p in walk_source_files() if config().should_mutate(p))))")
     mutated: dict[str, list[str]] = {}
     tests: dict[str, dict[str, str]] = {}
     for name, extra in (("all", []), ("one", ["--mutate", "gates/g8_scope.py"])):
@@ -527,9 +567,7 @@ def test_mutate_limits_the_mutants_to_one_file_and_keeps_every_test(tmp_path: Pa
         r = subprocess.run(["bash", script, "--stage", str(stage), "--stage-only", *extra], capture_output=True, text=True,
                            env=env, check=False)
         assert r.returncode == 0, r.stdout + r.stderr
-        c = subprocess.run([sys.executable, "-c", code], cwd=stage, capture_output=True, text=True, env=env, check=False)
-        assert c.returncode == 0, c.stderr
-        mutated[name] = json.loads(c.stdout.splitlines()[-1])
+        mutated[name] = rewritten(stage)
         tests[name] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (stage / "mutants" / "tests").iterdir()
                        if p.is_file()}
     assert mutated["one"] == ["gates/g8_scope.py"] and len(mutated["all"]) > 50
@@ -537,6 +575,13 @@ def test_mutate_limits_the_mutants_to_one_file_and_keeps_every_test(tmp_path: Pa
     r = subprocess.run(["bash", script, "--stage", str(tmp_path / "x"), "--stage-only", "--mutate", "gates/g8_scop.py"],
                        capture_output=True, text=True, env=env, check=False)
     assert r.returncode == 2 and "gates/g8_scop.py is not a staged file" in r.stderr
+    # a stage kept from a limited run: mutmut would take the files it copied there for unchanged and never mutate them
+    earlier = tmp_path / "one" / "mutants" / "earlier"
+    earlier.touch()
+    for extra, kept in ((["--mutate", "gates/g8_scope.py"], True), ([], False)):
+        subprocess.run(["bash", script, "--stage", str(tmp_path / "one"), "--stage-only", *extra], capture_output=True,
+                       env=env, check=True)
+        assert earlier.exists() is kept
 
 
 # ------------------------------------------------------------------- the equivalence list against the code (static)

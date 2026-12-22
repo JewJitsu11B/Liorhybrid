@@ -50,7 +50,7 @@ def results(stage: Path, statuses: list[str]) -> None:
 
 def fake_run(mod: ModuleType, statuses: list[str], seen: list[Path]) -> Callable[..., tuple[list[str], int, str]]:
     def run_stage(stage: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None,
-                  mutate: list[str] | None = None) -> tuple[list[str], int, str]:
+                  mutate: str | None = None) -> tuple[list[str], int, str]:
         seen.append(stage)
         results(stage, statuses)
         return ["mutmut_run.sh", "--stage", str(stage)], 0, "wall_s=1"
@@ -183,7 +183,7 @@ def test_a_failing_show_is_not_reported_as_shifted_ids(show: str, why: str, tmp_
     assert good == set() and problems == [f"equivalent entry {MUTANT} could not be compared: {why}"]
 
 
-REDUCED = ["--side-by-side", "--mutate-selected"]
+REDUCED = ["--side-by-side", "--plant-one-file"]
 
 
 @pytest.mark.parametrize("options", [[], REDUCED])
@@ -191,14 +191,15 @@ REDUCED = ["--side-by-side", "--mutate-selected"]
 def test_the_planted_check_decides_the_same_beside_the_main_run(options: list[str], planted: str | None, code: int, tmp_path: Path,
                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
     """The step in order and the lane's arrangement give the same verdict: caught (0), missed (1), a planted run that
-    checked nothing or died (2, never a pass). With --side-by-side both runs are under way at once, in two stages."""
+    checked nothing or died (2, never a pass). With --side-by-side both runs are under way at once, in two stages, and
+    --plant-one-file limits the planted run alone: the main run always rewrites every file."""
     m = load(REPO / "tools" / "mutmut_step.py", "mutmut_step_for_tests")
     names = [m.PLANT_GLOB.replace("*", str(i)) for i in (1, 2)]
-    calls: dict[bool, tuple[Path, list[str] | None]] = {}
+    calls: dict[bool, tuple[Path, str | None]] = {}
     both = threading.Barrier(2 if options else 1)
 
     def run_stage(stage: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None,
-                  mutate: list[str] | None = None) -> tuple[list[str], int, str]:
+                  mutate: str | None = None) -> tuple[list[str], int, str]:
         assert globs == [m.PLANT_GLOB]
         calls[plant is not None] = (stage, mutate)
         both.wait(timeout=20)   # in order, the second run starts after the first: a barrier of one
@@ -221,18 +222,10 @@ def test_the_planted_check_decides_the_same_beside_the_main_run(options: list[st
     assert m.main(["--result", str(result), "--work", str(work), *options, "--only", m.PLANT_GLOB]) == code
     assert calls[False][0] != calls[True][0] and calls[False][0].parent.parent == calls[True][0].parent.parent == work
     assert list(work.iterdir()) == []   # the stages are deleted
-    assert {c[1] == ["gates/g8_scope.py"] for c in calls.values()} == {bool(options)}
+    assert (calls[False][1], calls[True][1]) == (None, "gates/g8_scope.py" if options else None)
     assert result.is_file() == (code != 2)
     if code != 2:
         assert json.loads(result.read_text(encoding="utf-8"))["faults"][0]["caught"] is (code == 0)
-
-
-def test_the_files_of_the_globs() -> None:
-    m = load(REPO / "tools" / "mutmut_step.py", "mutmut_step_for_tests")
-    assert m.files_of([m.PLANT_GLOB, "a.b.*", "a.c.x\u01c1Q\u01c1f__mutmut_1"]) == ["a/b.py", "a/c.py", "gates/g8_scope.py"]
-    for bad in ([], ["*"], ["gates.*.x_f"], ["g*.b.*"]):
-        with pytest.raises(m.StepError):
-            m.files_of(bad)
 
 
 def test_a_private_folder_and_a_kept_stage_exclude_each_other(tmp_path: Path) -> None:

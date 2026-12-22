@@ -473,15 +473,16 @@ def _extra_mutation(root: Path, report_dir: Path, jobs: int, cancel: threading.E
     and runs the whole test suite once per stage whatever the glob, so a wider glob costs minutes: gates.g8_scope.*
     (996 mutants) took 847 s in the first full run of this lane, these 12 about 270 s. The same check as the step's
     own, arranged for time: the two stages lie in a temporary folder on the Linux disk (--work), not beside the report,
-    which the lane is given on a Windows drive, and the planted run goes beside the main run (--side-by-side), and
-    only the file that holds these mutants is mutated (--mutate-selected); every staged test still runs. The folder
-    is made and removed here, so it is gone also when fail-fast stops the step."""
+    which the lane is given on a Windows drive, and the planted run goes beside the main run (--side-by-side) and
+    makes mutants of the file it judges only (--plant-one-file). The main run rewrites every file, as the full step
+    does: its test run on the rewritten files notices a module that breaks once rewritten. The folder is made and
+    removed here, so it is gone also when fail-fast stops the step."""
     result = report_dir / "results" / "mutmut_smoke.result.json"
     result.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="smoke-mutation-"))
     try:
         return _mutation_process([sys.executable, "tools/mutmut_step.py", "--result", str(result), "--jobs", str(jobs),
-                                  "--work", str(work), "--side-by-side", "--mutate-selected", "--only",
+                                  "--work", str(work), "--side-by-side", "--plant-one-file", "--only",
                                   MUTATION_GLOB],
                                  root, report_dir, cancel)
     finally:
