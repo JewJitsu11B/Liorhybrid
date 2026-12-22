@@ -85,6 +85,8 @@ ln -sfn "$ROOT/targets" "$STAGE/mutants/targets"
 # tests/conftest.py loads tools/beartype_step.py by path. The claw itself is off for mutation testing: a mutant
 # must be killed by a test's assertion, and the claw would also wrap every one of the ~15k mutant functions.
 cp "$ROOT/tools/beartype_step.py" "$STAGE/mutants/tools/"
+# and imports tools/sabotage_tmp.py for its guard against weakened copies in the checkout
+cp "$ROOT/tools/sabotage_tmp.py" "$STAGE/mutants/tools/"
 # tests/test_sat.py (mapped to custodes_cert.specs_sat and custodes_cert.sat, wave 3 integration) reads the SAT
 # corpus, check_sat.py, the Lean and Rust sources and tools/sat. Symlinks to the checkout, read only: never
 # python/custodes_cert, which would shadow every mutant (STAGE/mutants/python holds only these links).
