@@ -1,0 +1,22 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.singular",
+ "field": "Q",
+ "data": {
+  "A": [
+   [
+    "4",
+    "7"
+   ],
+   [
+    "2",
+    "6"
+   ]
+  ],
+  "x": [
+   "1",
+   "0"
+  ]
+ },
+ "sha256": "8360c89f5f416606f51f34bc98da46ecc84f3171cbbc527bec2d65054a0d4223"
+}

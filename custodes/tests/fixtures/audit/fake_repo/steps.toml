@@ -1,0 +1,8 @@
+[[step]]
+id = "timed"
+group = "a"
+timeout_s = 10
+
+[[step]]
+id = "untimed"
+group = "a"

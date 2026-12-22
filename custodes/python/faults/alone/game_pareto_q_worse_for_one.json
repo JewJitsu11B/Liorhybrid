@@ -1,0 +1,34 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.game_pareto_dominated",
+ "field": "Q",
+ "data": {
+  "s": [
+   2,
+   2
+  ],
+  "u": [
+   [
+    "3",
+    "0",
+    "5",
+    "1"
+   ],
+   [
+    "3",
+    "5",
+    "0",
+    "1"
+   ]
+  ],
+  "p": [
+   1,
+   1
+  ],
+  "q": [
+   0,
+   1
+  ]
+ },
+ "sha256": "c4383c27546248fc94c6619b688d91b5cce006cc48fbaff6c4b19cf9441eb5bc"
+}

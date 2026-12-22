@@ -202,10 +202,10 @@ def test_z3_decides_corpus() -> None:
 def test_z3_planted_faults() -> None:
     fix = REPO / "tools" / "independent" / "fixtures" / "z3"
     files = sorted(fix.glob("marg_*.json"))
-    assert len(files) == 5
+    assert len(files) == 7   # 5, plus the two Q.marg_lower faults of v0.1.9 step 0
     r = run_z3(REPO / "tools" / "independent" / "z3_certs.py", *[a for p in files for a in ("--cert", str(p))])
     assert r.returncode == 1
-    assert r.stdout.count("REFUTED") == 5, r.stdout[-800:]
+    assert r.stdout.count("REFUTED") == 7, r.stdout[-800:]
 
 
 def test_z3_sabotage_is_caught(tmp_path: Path) -> None:
@@ -221,6 +221,6 @@ def test_z3_sabotage_is_caught(tmp_path: Path) -> None:
     r = run_z3(sab)     # the full sweep: genuine certificates and every planted fault
     assert r.returncode == 1, r.stdout[-600:]
     missed = {ln.split()[2] for ln in r.stdout.splitlines() if ln.startswith("MISSED")}
-    assert missed == {"z3_marg_upper_unit_below"}, r.stdout[-800:]
+    assert missed == {"z3_marg_upper_unit_below", "z3_marg_lower_too_high"}, r.stdout[-800:]
     sab.unlink()
     assert not sab.exists()
