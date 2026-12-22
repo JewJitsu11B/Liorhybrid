@@ -227,13 +227,13 @@ _display_answered: bool | None = None
 
 
 def _probe_display() -> None:
-    """Open and close a Tk window in a child process first. A display that refuses the connection raises
+    """Open and close a hidden Tk window in a child process first. A display that refuses the connection raises
     TclError in tk.Tk() below and the test skips, as before. A display that accepts the connection and then
     never answers would block tk.Tk() in this process forever; the child is killed after 20 s instead and the
     test FAILS (never skips): the window was not tested. Probed once per session."""
     global _display_answered
     if _display_answered is None:
-        code = "import tkinter\nr = tkinter.Tk()\nr.update()\nr.destroy()\n"
+        code = "import tkinter\nr = tkinter.Tk()\nr.withdraw()\nr.update()\nr.destroy()\n"
         try:
             subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=_DISPLAY_PROBE_S, check=False)
             _display_answered = True
@@ -245,11 +245,15 @@ def _probe_display() -> None:
 
 @pytest.fixture
 def guard() -> Iterator[tuple[tk.Tk, GuardedTk]]:
+    """The Tk root of one test, kept off the screen. There the real mouse pointer would reach it, and the side panel
+    follows the pointer: the run test failed when its window happened to open with another step's row under the
+    pointer (22 December 2026). A dialog is transient to this root and stays hidden with it."""
     _probe_display()
     try:
         master = tk.Tk()
     except tk.TclError as e:
         pytest.skip(f"no display for Tk: {e}")
+    master.withdraw()   # before the first update(), which would show it, and before the guard counts calls
     g = GuardedTk(master.tk, threading.get_ident())
     setattr(master, "tk", g)  # every widget built after this copies master.tk
     yield master, g
@@ -339,6 +343,28 @@ def test_run_updates_statuses_and_shows_report(guard: tuple[tk.Tk, GuardedTk], r
     assert "Declared scope:" in detail and "Actual scope" in detail and "Coverage: checked = 1, in_scope = 1" in detail
     assert "inverse" in detail and "farkas" in detail
     assert app.current_tab() == str(app.report_tab)
+    assert_main_thread_only(g)
+
+
+def test_no_window_is_on_the_screen(guard: tuple[tk.Tk, GuardedTk], root_dir: Path) -> None:
+    """Neither the main window after a full run nor an open dialog is where the real pointer reaches it (`guard`)."""
+    master, g = guard
+    app = make_app(master, FakeBackend(root_dir))
+    run_all(master, app)
+    d = _open(master, app, ("z3", "scope_extra", "python/gen_x.py"))
+    assert [str(w) for w in (master, d.top) if w.winfo_ismapped()] == []
+    assert_main_thread_only(g)
+
+
+def test_side_panel_follows_the_pointer(guard: tuple[tk.Tk, GuardedTk], root_dir: Path) -> None:
+    """The pointer on any part of a row shows that row's step. The events come from Tk: `guard` keeps real ones out."""
+    master, g = guard
+    app = make_app(master, FakeBackend(root_dir))
+    row = app.rows["mypy"]
+    for part in (row.check, row.status, row.check.master):   # the check button, the status, the row around them
+        app.show_step("g0")
+        part.event_generate("<Enter>")
+        assert "Follows the strict type checking option: strict" in text_of(app.side_text), str(part)
     assert_main_thread_only(g)
 
 
@@ -684,10 +710,11 @@ def test_screenshots(guard: tuple[tk.Tk, GuardedTk], root_dir: Path) -> None:
     app = make_app(master, FakeBackend(root_dir))
     master.geometry("1100x720+40+40")
     app.select_all()
-    app.show_step("sage_homology")
+    master.deiconify()   # the only test whose window is on the screen: the pictures are taken from there
     pump(master, lambda: master.winfo_ismapped() == 1)
     time.sleep(0.5)
     master.update()
+    app.show_step("sage_homology")   # only now: a window that opens under the pointer shows the step below it
     screenshot(master, out / "gui_main.png")
     app.start_run()
     pump(master, lambda: app.report is not None)
