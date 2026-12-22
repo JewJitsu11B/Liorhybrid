@@ -37,6 +37,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
@@ -685,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
     if not k_ok:
         say(f"  kernel layer skipped: {k_why}")
     rootarg = str(root) if (k_ok and root) else None
-    t0 = datetime.datetime.now()
+    t0 = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="custodiet-selftest-") as tmp:
         jobs: list[tuple[str, str, str, str, Path]] = []
         for i, (name, spec, fam, label, c) in enumerate(cases):
@@ -704,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
 
         with ThreadPoolExecutor(max(1, a.jobs)) as ex:
             results = list(ex.map(work, jobs))
-    secs = (datetime.datetime.now() - t0).total_seconds()
+    secs = time.monotonic() - t0
 
     summary, problems, by_design = _analyse(results, layers, env, {"ran": k_ok, "why": k_why}, round(secs, 1))
     (out / "custodiet-selftest-results.json").write_text(
@@ -801,7 +802,7 @@ def _report(results: list[Result], layers: Sequence[str], s: Summary, problems: 
     L = s["layers"]
     w = ["# Custodiet Scientiam self-test report\n",
          f"{ver} | {platform.system()} {platform.machine()} | Python {platform.python_version()} | "
-         f"{datetime.date.today().isoformat()} | {s['seconds']} s\n",
+         f"{datetime.datetime.now().astimezone().strftime('%Y-%m-%d %H:%M %Z')} | {s['seconds']} s\n",
          f"Executable tested: `{exe}`\n", "## Bottom line\n", f"**{s['bottom_line']}**\n"]
     if kern:
         w.append(f"- Wrong certificates accepted by the full check: **{L['check']['false_accepts']}** of {bad}.")
