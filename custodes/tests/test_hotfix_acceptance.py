@@ -5,17 +5,22 @@ release run after a hotfix recomputes only what the hotfix touches.
   2. one line of wrapper code in gates/g3_replay.py: the same. Wrapper code in KEY_EXEMPT needs nothing more. Wrapper
      code inside the keys needs a rule in keycompat.WRAPPER_RULES that cites a passing regression, and the records
      are then reported "reused (compat ...)";
-  3. one line in one Lean source: exactly its unit and the units that import it.
+  3. one line in one Lean source: exactly its unit and the units that import it. This is exact per unit, not per
+     file: here every standalone file defines `main`, so each is a unit; files whose names do not clash share one.
 Refused: a forged record, a record of another tree, a rule without a passing regression.
 
 Everything that decides reuse is the real code: gate() and replay(), the keys, the signed ledger, the compatibility
-layer over a real git history, in a copy of the checkout. Lean is replaced: a fake project whose .olean files name their
-imports, one stored export under another theorem name per unit, and kernels that accept. What a run recomputes is what
-it sends to the exporter and to path B.
+layer over a real git history, in a copy of the checkout. Lean is replaced: a build that, like Lake, writes the
+.olean files of the libraries it is given and of what they import, and no others; one stored export under another
+theorem name per unit; and kernels that accept. What a run recomputes is what it sends to the exporter and to path B.
 
-Two parts are strict expected failures, because main does not do them yet: a rule cannot admit a record written since
-step K1 (the compatibility layer looks such a record up only under the file-bytes spelling of its code), and a rule
-is admitted whatever regression result it cites. No Lean, no network."""
+Three parts are strict expected failures, because main does not do them yet:
+  - a rule cannot admit any record main has written: the compatibility layer looks records up under the file-bytes
+    spelling of their code, which ended with PR 107, and under key schema 3, which began with step K1;
+  - a rule is admitted whatever regression result it cites;
+  - a module that a standalone file imports and no named library does is not built by the run. After an edit, the
+    file's unit is checked against, and reused for, the .olean of the source before the edit.
+Each accepts only the outcome main has today (NotDone); any other one fails. No Lean, no network."""
 from __future__ import annotations
 # pyright: reportPrivateUsage=false
 
@@ -65,13 +70,25 @@ def lean_name(m: str) -> str:
     return sorted(FILES)[int(m[6:])] if m.startswith("G3File") else m
 
 
-def build(host: Path) -> None:
-    """The .olean file of every module of the project and its package, from the source as it is now."""
-    for root, top in ((host, "Own"), (host / PKG, "Pkg")):
-        for src in (*root.glob("*.lean"), *(root / top).rglob("*.lean")):
-            text = src.read_text(encoding="utf-8")
-            olean = root / LIB / src.relative_to(root).with_suffix(".olean")
-            olean.write_bytes(fake_olean(re.findall(r"^import (\S+)$", text, re.M), text))
+def build(host: Path, libs: list[str]) -> None:
+    """`lake build <libs>`: the .olean file of each named library and of every module it imports, from the sources as
+    they are now. Lake builds the targets it is given and their imports; any other .olean stays as it is."""
+    assert libs                                                 # without a name Lake builds the default targets
+    seen: set[str] = set()
+    todo = list(libs)
+    while todo:
+        m = todo.pop()
+        if m in seen:
+            continue
+        seen.add(m)
+        rel = Path(*m.split("."))
+        for root in (host, host / PKG):
+            src = root / rel.with_suffix(".lean")
+            if src.is_file():                                   # a toolchain module has no source here
+                text = src.read_text(encoding="utf-8")
+                imports = re.findall(r"^import (\S+)$", text, re.M)
+                (root / LIB / rel.with_suffix(".olean")).write_bytes(fake_olean(imports, text))
+                todo += imports
 
 
 @dataclass
@@ -90,6 +107,16 @@ class Run:
 
 NOTHING: tuple[set[str], set[str]] = (set(), set())
 EVERYTHING = (UNITS, PATHB)
+
+
+class NotDone(AssertionError):
+    """A run did what main does today instead of what is wanted: all that an expected failure accepts."""
+
+
+def owed(r: Run, wanted: tuple[set[str], set[str]], today: tuple[set[str], set[str]]) -> None:
+    if (r.code, r.findings, r.recomputed) == (0, "", today):
+        raise NotDone(r)
+    assert (r.code, r.recomputed) == (0, wanted), r
 
 
 class World:
@@ -189,7 +216,7 @@ class World:
             del timeout
             out = ""
             if cmd[:2] == ["lake", "build"]:
-                build(cwd)
+                build(cwd, cmd[2:])
             elif "--run" in cmd:                                # ModuleNames.lean: every file defines `main`
                 out = '[["main"]]\n' * sum(a.endswith(".olean") for a in cmd)
             return subprocess.CompletedProcess(cmd, 0, out, "")
@@ -276,8 +303,9 @@ class World:
         self.mp.setattr(kc, "WRAPPER_RULES", (rule,))
 
     def records_by_file_bytes(self) -> None:
-        """A verified release whose records name the checking code by file bytes, as they were spelled before PR 107:
-        the only records the compatibility layer finds today."""
+        """A verified release whose records name the checking code by file bytes under today's key schema: the only
+        records the compatibility layer could find. No real ledger holds one, since that spelling ended with PR 107,
+        before this schema; they are made here to test rules apart from the spelling."""
         spelled = self.code()[0]
 
         def by_bytes() -> str:
@@ -356,13 +384,14 @@ def test_keyed_wrapper_code_without_a_rule_is_recomputed(world: World) -> None:
     assert (r.code, r.recomputed) == (0, EVERYTHING), r
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="needs code: keycompat.find_unit and find_pathb look a "
+@pytest.mark.xfail(strict=True, raises=NotDone, reason="needs code: keycompat.find_unit and find_pathb look a "
                    "record up only under the file-bytes spelling of its code, which no record since PR 107 has")
 def test_hotfix_of_keyed_wrapper_code_with_a_rule(world: World) -> None:
     world.verified()
+    assert world.release().recomputed == NOTHING                # the records are good; only the code changes below
     world.wrapper_hotfix()
     r = world.release()
-    assert (r.code, r.recomputed) == (0, NOTHING), r
+    owed(r, NOTHING, today=EVERYTHING)
     assert r.notes.count("reused (compat: ") >= len(UNITS) + len(PATHB) and kc.RULE_G3_WRAPPER in r.notes
 
 
@@ -390,13 +419,17 @@ def test_rule_admits_a_record_spelled_by_file_bytes(world: World) -> None:
 
 LEAN = {"Own/B.lean": ({"library", "b"}, {"Own", "Own.B", "b"}), "Own/A.lean": ({"library", "a"}, {"Own", "Own.A", "a"}),
         "Own.lean": ({"library"}, {"Own"}), f"{PKG}/Pkg/X.lean": ({"library", "a"}, {"Own", "Own.A", "a"}),
-        f"{PKG}/Pkg/Y.lean": NOTHING, "Other.lean": ({"c"}, {"c"}), "files/a.lean": ({"a"}, {"a"})}
+        f"{PKG}/Pkg/Y.lean": NOTHING, "files/a.lean": ({"a"}, {"a"})}
+OUTSIDE = ({"c"}, {"c"})                                        # Other.lean: only files/c.lean imports it
 
 
-def lean_hotfix(world: World, rel: str) -> Run:
+def lean_hotfix(world: World, rel: str, built: str = "") -> Run:
+    """`built`: a module built by hand between the edit and the run."""
     world.verified()
     with open(world.project.host / rel, "a", encoding="utf-8") as fh:
         fh.write("theorem hotfix : True := trivial\n")
+    if built:
+        build(world.project.host, [built])
     return world.release()
 
 
@@ -407,10 +440,28 @@ def test_hotfix_of_one_lean_source(rel: str, world: World) -> None:
     assert world.release().recomputed == NOTHING                # and what it recomputed is evidence for the next run
 
 
+@pytest.mark.xfail(strict=True, raises=NotDone, reason="needs code: replay() builds the named libraries only, "
+                   "and import_closure compares a source with its .olean by their import lists")
+def test_hotfix_of_a_module_no_library_imports(world: World) -> None:
+    """An affected unit that main reuses. Nothing is forged: a cold run would read the same old .olean."""
+    olean = world.project.host / LIB / "Other.olean"
+    before = olean.read_bytes()
+    r = lean_hotfix(world, "Other.lean")
+    if r.recomputed == NOTHING:
+        assert olean.read_bytes() == before                     # why: the run did not build it
+    owed(r, OUTSIDE, today=NOTHING)
+
+
+def test_hotfix_of_a_module_no_library_imports_once_built(world: World) -> None:
+    """The keys are not at fault above: with the .olean of the edited source, exactly its unit is recomputed."""
+    r = lean_hotfix(world, "Other.lean", built="Other")
+    assert (r.code, r.recomputed) == (0, OUTSIDE), r
+
+
 def test_sabotage_every_olean_in_the_keys(world: World) -> None:
     """Undone one way: unaffected units are recomputed."""
     mutate(world.mp, g3, "_content_of", "clo = import_closure(host, roots)", "clo = None")
-    assert lean_hotfix(world, "Other.lean").recomputed == EVERYTHING
+    assert lean_hotfix(world, "Own/B.lean").recomputed == EVERYTHING
 
 
 def test_sabotage_imports_not_followed(world: World) -> None:
@@ -490,7 +541,7 @@ def misfiled_record(world: World) -> Run:
     f = world.unit_record()
     p = world.new_project("two")
     p.module(p.host, "Own/B", "theorem other : True := trivial\n")
-    build(p.host)                                               # as the run will find it
+    build(p.host, ["Own"])                                      # as the run will find it
     p.fresh()
     ukey = g3.unit_key("library", p.host, ["Own", "Own.A", "Own.B"], {})
     assert ukey != f.stem
@@ -513,10 +564,10 @@ def test_sabotage_key_in_the_record_not_compared(world: World) -> None:
 
 # ------------------------------------------------------------------------ refused: a rule without a passing regression
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="needs code: keycompat.wrapper_rule never reads the result "
+@pytest.mark.xfail(strict=True, raises=NotDone, reason="needs code: keycompat.wrapper_rule never reads the result "
                    "a rule cites")
 @pytest.mark.parametrize("result", ["none", "absent", "failing", "of another pair"])
 def test_rule_without_a_passing_regression_is_refused(result: str, world: World) -> None:
-    world.records_by_file_bytes()                               # records a rule reaches today (the control above)
+    world.records_by_file_bytes()                               # the records a rule can reach (the control above)
     world.wrapper_hotfix(result)
-    assert world.release().recomputed == EVERYTHING
+    owed(world.release(), EVERYTHING, today=NOTHING)
