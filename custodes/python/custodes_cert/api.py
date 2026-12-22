@@ -749,6 +749,8 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
             return _respond("check", "REUSED", "kernel", data, [], t0,
                             {"reuse_key": key, "reused_run": rec.get("run_id"), "reused_at": rec.get("at"),
                              "reuse_inputs": inputs})
+    from . import certstore     # not at the top: certstore imports this module
+    pins = certstore.pins_before()
     v = run.run_cert(c, timeout=timeout, max_heartbeats=max_hb)
     data.update({k: v[k] for k in ("result", "axioms", "lean_sha256", "lean_file", "band_rows", "engine") if k in v})
     run_id = uuid.uuid4().hex
@@ -764,9 +766,8 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
             prov["stored"] = str(p)
         except OSError as ex:
             prov["store_error"] = str(ex)
-        from . import certstore     # not at the top: certstore imports this module
         try:                        # R040: the certificate and its verdict, apart from the reuse record above
-            prov["certificate_stored"] = str(certstore.store_tool(c, v, inputs, max_hb, st))
+            prov["certificate_stored"] = str(certstore.store_tool(c, v, inputs, max_hb, st, pins))
             certstore.now_stored(v)
         except Exception as ex:  # noqa: BLE001 - the verdict stands whatever the store does; the failure is named
             prov["certificate_store_error"] = certstore.not_stored(c, v, ex, cert_path, "custodes_cert.api")

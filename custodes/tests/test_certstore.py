@@ -6,6 +6,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import shlex
 import subprocess
 import sys
 import threading
@@ -111,7 +112,8 @@ def test_the_command_line_stores_what_it_accepts(tree: SimpleNamespace, capsys: 
     assert rec["toolchain"] == TOOLCHAIN and rec["pins"]["mathlib"] == "aaa" and rec["run"]["at"].endswith("Z")
     assert rec["run"]["provenance"] == v["provenance"]
     assert rec["signed"] is False and rec["notice"] == cs.NOTICE
-    assert p.stem == rec["key"] == api.reuse_key(api.reuse_inputs(c))
+    assert p.stem == rec["key"] == cs.record_key(api.reuse_inputs(c), lemmacert.env_pins(tree.lean))
+    assert rec["lean_source"] == emit.emit(c, run.auto_band(c), "auto", None)[0]
     assert cs.check_verdict(p) == [] and cs.main(["check", str(p)]) == 0
 
 
@@ -235,7 +237,7 @@ def test_an_edited_verdict_is_refused(tree: SimpleNamespace, change: dict[str, A
 
 FORGED: list[dict[str, Any]] = [
     {"lean_sha256": "0" * 64}, {"result": "Another.theorem"}, {"toolchain": "other"}, {"pins": {}}, {"axioms": []},
-    {"run": None}, {"run": {"at": "2020-01-01T00:00:00Z"}}, {"extra": 1}]
+    {"run": None}, {"run": {"at": "2020-01-01T00:00:00Z"}}, {"extra": 1}, {"lean_source": ""}]
 
 
 @pytest.mark.parametrize("change", FORGED)
@@ -251,7 +253,8 @@ def test_any_edited_field_of_a_verdict_is_refused(tree: SimpleNamespace, change:
 
 @pytest.mark.parametrize("change, why", [
     ({"lean_sha256": "0" * 64}, "lean_sha256 is not"), ({"result": "Another.theorem"}, "result is not"),
-    ({"toolchain": "other"}, "toolchain"), ({"pins": {}}, "pins"), ({"run": None}, "no time")])
+    ({"toolchain": "other"}, "toolchain"), ({"pins": {}}, "pins"), ({"run": None}, "no time"),
+    ({"lean_source": "theorem result : True := trivial"}, "not the one the inputs name"), ({"lean_source": None}, "no Lean source")])
 def test_a_field_that_can_be_derived_is_derived_again(tree: SimpleNamespace, change: dict[str, Any], why: str) -> None:
     """Also when the forger recomputes the hash of the record."""
     run.main([str(tree.cert)])
@@ -277,6 +280,55 @@ def test_pins_of_another_toolchain_are_refused(tree: SimpleNamespace) -> None:
     rec = json.loads(p.read_text())
     p.write_text(json.dumps(cs.sealed(rec | {"pins": rec["pins"] | {"toolchain": "other"}})))
     assert cs.check_verdict(p) == ["the pins are incomplete or of another toolchain"]
+    p.write_text(json.dumps(cs.sealed(rec | {"pins": rec["pins"] | {"bin.nanoda_bin": "0" * 64}})))
+    assert cs.check_verdict(p) == ["the key is not the hash of the recorded inputs and pins"]
+
+
+def _other_pin(tree: SimpleNamespace) -> None:
+    f = tree.root / "gates" / "replay" / "binaries.toml"
+    pin = api.toml_loads(f.read_text())[TOOLCHAIN]["nanoda_bin"]
+    f.write_text(f.read_text().replace(pin, "0" * 64))
+
+
+@pytest.mark.parametrize("by", ["run", "api"])
+def test_after_a_change_of_a_pin_there_is_a_second_record_beside_the_first(tree: SimpleNamespace, by: str,
+                                                                           capsys: pytest.CaptureFixture[str]) -> None:
+    """The pins are inputs of the verdict, so they are in the key: nothing is refused and nothing is overwritten."""
+    def make() -> None:
+        if by == "run":
+            assert run.main([str(tree.cert)]) == 0
+        else:
+            assert "certificate_store_error" not in api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert)["provenance"]
+    make()
+    first = verdict_file(tree.store)
+    held = first.read_bytes()
+    _other_pin(tree)
+    assert cs.examine(first) == ([], cs.SAME) and cs.missing([tree.root]) == []
+    make()
+    assert "NOT STORED" not in capsys.readouterr().err and first.read_bytes() == held
+    both = sorted((tree.store / "accepted" / "verdicts").iterdir())
+    assert len(both) == 2 and [cs.examine(p) for p in both] == [([], cs.SAME)] * 2
+    a, b = (json.loads(p.read_text()) for p in both)
+    assert a["inputs"] == b["inputs"] and {a["pins"]["bin.nanoda_bin"], b["pins"]["bin.nanoda_bin"]} > {"0" * 64}
+    make()
+    assert len(list((tree.store / "accepted" / "verdicts").iterdir())) == 2
+
+
+@pytest.mark.parametrize("by", ["run", "api"])
+def test_a_pin_changed_during_the_check_is_not_stored(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, by: str,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    real = run.run_cert
+
+    def during(*a: Any, **k: Any) -> dict[str, Any]:
+        _other_pin(tree)
+        return real(*a, **k)
+    monkeypatch.setattr(run, "run_cert", during)
+    if by == "run":
+        assert run.main([str(tree.cert)]) == 0
+    else:
+        assert api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert)["verdict"] == "PASS"
+    assert "NOT STORED: changed while the check ran: pin bin.nanoda_bin" in capsys.readouterr().err
+    assert not (tree.store / "accepted").exists()
 
 
 def test_a_record_cannot_stand_for_the_source_of_a_refused_check(tree: SimpleNamespace,
@@ -291,18 +343,102 @@ def test_a_record_cannot_stand_for_the_source_of_a_refused_check(tree: SimpleNam
     assert i.name in [x.name for x in cs.missing([tree.root])]
 
 
-def test_a_later_emitter_does_not_put_a_stored_certificate_back_on_the_list(tree: SimpleNamespace,
-                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
-    run.main([str(tree.cert)])
-    p = verdict_file(tree.store)
+def _later_emitter(mp: pytest.MonkeyPatch) -> None:
+    """As step K2 of v0.1.9 changes every text: narrower imports, the rest as before."""
     real = emit.emit
 
     def later(*a: Any) -> tuple[str, str]:
         src, res = real(*a)
-        return src + "-- later\n", res
-    monkeypatch.setattr(emit, "emit", later)
-    assert cs.missing([tree.root]) == []
-    assert any("another Lean source" in x for x in cs.check_verdict(p))     # `check` cannot compare it, and says so
+        head, rest = src.split("\n\n", 1)
+        assert all(x.startswith("import ") for x in head.splitlines())
+        return f"import Custodes.Matrix.Transport\nimport Custodes.Matrix.Later\n\n{rest}", res
+    mp.setattr(emit, "emit", later)
+
+
+def test_a_record_of_an_earlier_emitter_stands_and_is_named(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+                                                            capsys: pytest.CaptureFixture[str]) -> None:
+    """The text was checked, not the emitter: `check`, `missing` and the Stop hook agree that nothing is wrong."""
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    held = p.read_bytes()
+    assert cs.examine(p) == ([], cs.SAME)
+    capsys.readouterr()
+    assert cs.main(["check", str(p)]) == 0 and "emitter" not in capsys.readouterr().out
+    assert cs.main(["missing"]) == 0 and capsys.readouterr().out == "nothing missing\n"
+    _later_emitter(monkeypatch)
+    assert cs.examine(p) == ([], cs.OTHER) and cs.missing([tree.root]) == [] and _stop(tree) == {}
+    capsys.readouterr()
+    assert cs.main(["check", str(p)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("HOLDS") and cs.EMITTER[cs.OTHER] in out
+    assert cs.main(["missing"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("nothing missing\nANOTHER EMITTER: 1 stored") and p.name in out
+    assert cs.main(["missing", "--json"]) == 0 and json.loads(capsys.readouterr().out) == []
+    assert run.main([str(tree.cert)]) == 0                          # checked again: a second record beside the first
+    both = {q: cs.examine(q) for q in p.parent.iterdir()}
+    assert len(both) == 2 and both.pop(p) == ([], cs.OTHER) and list(both.values()) == [([], cs.SAME)]
+    assert p.read_bytes() == held and cs.missing([tree.root]) == []
+
+
+def test_a_certificate_the_emitter_no_longer_knows_stands_too(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+
+    def gone(*_: Any) -> tuple[str, str]:
+        raise schema.SchemaError("no import header for spec")
+    monkeypatch.setattr(emit, "emit", gone)
+    capsys.readouterr()
+    assert cs.examine(p) == ([], cs.NONE) and cs.missing([tree.root]) == []
+    assert cs.main(["check", str(p)]) == 0 and cs.EMITTER[cs.NONE] in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("change", [*FORGED, {"spec_id": "Q.other"}, {"verdict": "REJECT"}, {"key": "0" * 64},
+                                    {"certificate_sha256": "0" * 64}, {"signed": True}, {"inputs": {}}])
+def test_an_edited_record_of_an_earlier_emitter_is_refused(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+                                                           change: dict[str, Any]) -> None:
+    """The state of the emitter excuses no edit, and `missing` sees it as `check` does."""
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    _later_emitter(monkeypatch)
+    p.write_text(json.dumps(json.loads(p.read_text()) | change))
+    problems, state = cs.examine(p)
+    assert problems and state == "" and cs.main(["check", str(p)]) == 1
+    assert [i.state for i in cs.missing([tree.root])] == ["unknown"]
+
+
+@pytest.mark.parametrize("old, new", [("theorem result", "theorem other"), ("SHA", "0" * 64), ("namespace ", "namespace X.")])
+def test_a_text_that_does_not_name_its_certificate_is_refused(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+                                                              old: str, new: str) -> None:
+    """Every hash made again by the forger, under an emitter that cannot say what the text should be."""
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    _later_emitter(monkeypatch)
+    rec = json.loads(p.read_text())
+    src = rec["lean_source"].replace(rec["certificate_sha256"] if old == "SHA" else old, new)
+    assert src != rec["lean_source"]
+    rec["lean_source"], rec["inputs"]["lean_sha256"] = src, cs._sha(src.encode())  # pyright: ignore[reportPrivateUsage]
+    rec["lean_sha256"] = cs._sha(cs._checked_source(src, rec["result"]))  # pyright: ignore[reportPrivateUsage]
+    rec["key"] = cs.record_key(rec["inputs"], rec["pins"])
+    q = p.with_name(rec["key"] + ".json")
+    q.write_text(json.dumps(cs.sealed(rec)))
+    assert cs.check_verdict(q) == ["the Lean source does not name this certificate and this result"]
+
+
+def test_every_example_text_names_its_certificate() -> None:
+    """The three marks _text_problems looks for are in the text of every spec the examples cover."""
+    seen: set[str] = set()
+    for f in sorted((REPO / "python" / "examples").glob("*.json")):
+        c: Any = json.loads(f.read_text())
+        if not (schema.is_obj(c) and "spec_id" in c):
+            continue
+        src, res = emit.emit(c, run.auto_band(c), "auto", None)
+        r = {"lean_source": src, "result": res, "certificate_sha256": c["sha256"],
+             "lean_sha256": cs._sha(cs._checked_source(src, res))}  # pyright: ignore[reportPrivateUsage]
+        assert cs._text_problems(r, {"lean_sha256": cs._sha(src.encode())}) == [], f.name  # pyright: ignore[reportPrivateUsage]
+        seen.add(c["spec_id"])
+    assert len(seen) > 5
 
 
 def test_an_edited_record_is_not_taken_for_the_same_content(tree: SimpleNamespace,
@@ -321,7 +457,12 @@ def test_an_edited_input_or_certificate_is_refused(tree: SimpleNamespace) -> Non
     rec = json.loads(good)
     rec["inputs"]["toolchain"] = "other"
     p.write_text(json.dumps(rec))
-    assert "the key is not the hash of the recorded inputs" in cs.check_verdict(p)
+    assert "the key is not the hash of the recorded inputs and pins" in cs.check_verdict(p) or \
+        "the pins are incomplete or of another toolchain" in cs.check_verdict(p)
+    rec = json.loads(good)
+    rec["inputs"]["manifest_sha256"] = "0" * 64
+    p.write_text(json.dumps(cs.sealed(rec)))
+    assert cs.check_verdict(p) == ["the key is not the hash of the recorded inputs and pins"]
     p.write_text(good)
     (c,) = (tree.store / "accepted" / "certificates").iterdir()
     doc = json.loads(c.read_text())
@@ -809,8 +950,43 @@ def s := "theorem no4 \\" theorem no5" ++ r#"theorem no6 " "# ; def ch := '"' th
 theorem _root_.e: True := x  `(theorem $n : True := x)  def mytheorem f := 1
 '''
     assert cs.theorem_names(src) == ["A.b", "c'", "odd name", "d", "e"]
-    assert cs.unmatched(src, ["N.A.b", "_private.M.0.c'", "odd name", "d", "e"]) == []
+    assert cs.unmatched(src, ["A.b", "_private.M.N2.0.c'", "odd name", "d", "e"]) == []
     assert cs.unmatched(src, ["A.b", "xc'", "odd name", "d", "e"]) == ["c'"]
+    assert cs.unmatched(src, ["N.A.b", "c'", "odd name", "d", "e"]) == ["A.b"]
+
+
+def test_theorem_names_are_full_names() -> None:
+    src = '''namespace N.M  theorem a : p := q
+section  theorem b : p := q
+section S.T
+theorem c.d : p := q
+end S.T
+end
+mutual
+theorem e : p := q
+end
+theorem _root_.f : p := q
+end N.M
+theorem g : p := q
+namespace A
+namespace B
+theorem h : p := q
+end A.B
+noncomputable section
+theorem i : x.end = section' := q
+end
+end
+theorem j : p := q
+'''
+    assert cs.theorem_names(src) == ["N.M.a", "N.M.b", "N.M.c.d", "N.M.e", "f", "g", "A.B.h", "i", "j"]
+
+
+def test_a_theorem_is_not_covered_by_one_of_the_same_last_name(module: SimpleNamespace) -> None:
+    """Q.twice_one is in the source and not in the export, which holds N.twice_one."""
+    module.src.write_text(module.src.read_text() + "namespace Q\ntheorem twice_one : True := trivial\nend Q\n")
+    built(module.proj, "Paper.Main", module.src)
+    r = certify(module)
+    assert r["verdict"] == "ACCEPT" and r["not_covered"] == ["Q.twice_one"]
 
 
 # ------------------------------------------------------------------ what is missing
@@ -843,19 +1019,43 @@ def test_a_copy_in_the_repository_counts_as_stored(module: SimpleNamespace) -> N
     assert [i.name for i in cs.missing([module.root])] == ["Paper.Base"]
 
 
-def test_a_cloud_session_says_what_only_this_machine_holds(module: SimpleNamespace, tmp_path: Path) -> None:
+def test_a_cloud_session_says_what_only_this_machine_holds(module: SimpleNamespace, tmp_path: Path,
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    def item() -> cs.Item | None:
+        return next((i for i in cs.missing([module.root], cloud=True) if i.name == "Paper.Main"), None)
+
     def state() -> str:
-        return next((i.state for i in cs.missing([module.root], cloud=True) if i.name == "Paper.Main"), "safe")
-    certify(module)
-    assert state() == "this machine only"
-    certify(module, out=module.proj)
+        i = item()
+        return i.state if i is not None else "safe"
+
+    def do(command: str) -> None:
+        subprocess.run(["bash", "-c", command], check=True, capture_output=True, env={
+            **os.environ, **{f"GIT_{a}_{b}": "t@example.invalid" for a in ("AUTHOR", "COMMITTER") for b in ("NAME", "EMAIL")}})
+    r = certify(module)
+    i = item()
+    assert i is not None and i.state == cs.LOCAL and "lost with the machine" in i.why and r["stored"] in i.command
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    with monkeypatch.context() as mp:
+        def only(*_: Any, **__: Any) -> list[cs.Item]:
+            return [i] if i else []
+        mp.setattr(cs, "missing", only)
+        assert cs.main(["missing"]) == 1                    # this item alone is reason enough
+    said = _stop(module)
+    assert said["decision"] == "block" and i.why in said["reason"] and _stop(module) == {}      # once, then the turn may end
+    do(i.command.split("    ")[0].replace(" DIR/", f" {shlex.quote(str(module.proj))}/"))       # a copy, no kernel run
+    i = item()
+    assert i is not None and i.state == cs.LOCAL and "is not committed" in i.why
     _git(module.top, "add", "-A")
     _git(module.top, "commit", "-qm", "x")
-    assert state() == "this machine only"                   # committed, not pushed
+    i = item()
+    assert i is not None and i.state == cs.LOCAL and "committed and not pushed" in i.why
+    assert _stop(module) == {}
     _git(tmp_path, "init", "-q", "--bare", str(tmp_path / "r.git"))
     _git(module.top, "remote", "add", "origin", str(tmp_path / "r.git"))
     _git(module.top, "push", "-qu", "origin", "HEAD")
     assert state() == "safe"
+    (module.proj / "Paper.Main.modulecert.jsonl").unlink()
+    assert state() == cs.LOCAL                              # what is pushed is read from a copy that is here
 
 
 def test_missing_is_fast_and_starts_no_lean(module: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -866,38 +1066,3 @@ def test_missing_is_fast_and_starts_no_lean(module: SimpleNamespace, monkeypatch
     t0 = time.monotonic()
     assert len(cs.missing([module.root])) == 302
     assert time.monotonic() - t0 < 2
-
-
-# ------------------------------------------------------------------ lemma certificates
-
-def _lemma(mp: pytest.MonkeyPatch, store: Path, findings: list[str]) -> dict[str, Any]:
-    from gates.common import Report
-
-    def grun(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
-        info = json.dumps({"hash": "1", "pp": "True", "kind": "theorem", "module": "M", "levels": []})
-        return subprocess.CompletedProcess(cmd, 0, f"ALEX\t{info}\n'x' does not depend on any axioms\n", "")
-
-    def check(label: str, exp: Path, roots: Path, rep: Report, *a: Any) -> None:
-        rep.findings += findings
-
-    def export(host: Path, mods: list[str], extra: Path | None, out: Path, roots: Path) -> None:
-        out.write_bytes(EXPORT.read_bytes())
-    mp.setattr("gates.common.run", grun)
-    mp.setattr(g3, "check_pins", always(True))
-    mp.setattr(g3, "export_modules", export)
-    mp.setattr(g3, "check_export", check)
-    mp.setattr(g3, "check_olean", always(None))
-    return lemmacert.certify("x", [], store)
-
-
-def test_a_failed_lemma_replay_stores_no_certificate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    r = _lemma(monkeypatch, tmp_path, ["nanoda rejects"])
-    assert r["verdict"] == "REJECT" and r["certificate"] is None and not (tmp_path / "lemmas").exists()
-    assert Path(r["run_record"]).is_file()                  # the evidence of the failure stays
-    ok = _lemma(monkeypatch, tmp_path, [])
-    cp = Path(ok["certificate"])
-    held = cp.read_bytes()
-    time.sleep(1.1)
-    assert ok["verdict"] == "PASS" and _lemma(monkeypatch, tmp_path, ["later failure"])["verdict"] == "REJECT"
-    assert _lemma(monkeypatch, tmp_path, [])["reuse_key"] == ok["reuse_key"] and cp.read_bytes() == held
-    assert schema.is_obj(json.loads(held))

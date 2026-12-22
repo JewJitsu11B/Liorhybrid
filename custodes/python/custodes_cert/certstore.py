@@ -3,8 +3,10 @@
 What is accepted is written to the Alexandria store at once, under `accepted/`:
 
     accepted/certificates/<sha256>.json   a tool certificate, by its own digest (schema.digest)
-    accepted/verdicts/<key>.json          its verdict, custodes.acceptedcert/1; the key is api.reuse_key over
-                                          api.reuse_inputs: what decided the verdict
+    accepted/verdicts/<key>.json          its verdict, custodes.acceptedcert/1, with the Lean text that was checked;
+                                          the key is the hash of what decided the verdict: api.reuse_inputs and the
+                                          pins (record_key), so after a change of a pin the same certificate gets a
+                                          second record beside the first
     accepted/modules/<key>.jsonl          a Lean module certificate, custodes.modulecert/1; the key is the sha256 of
                                           its content
 
@@ -27,7 +29,10 @@ shows that a check began, not how it ended.
 A record's content is what was checked; `run` holds when and where. The same content twice is one record and the
 first stays; different content under one key is refused. `record_sha256` is the hash of the whole record, `run`
 included: it shows an edit, not a forger who computes it again. What can be derived is therefore derived again: the
-Lean source of a tool certificate, and for a module the source that lake's build trace says was built.
+hashes of the Lean text a tool record holds, and for a module the source that lake's build trace says was built.
+
+The Lean text is what was checked; the emitter only made it. Whether this checkout's emitter still gives the same
+text is a state of its own (`examine`): a record of another emitter stands, is stored, and is named as such.
 
 Exit codes: 0 done (check: holds; missing: nothing), 1 refused (check: does not hold; missing: something), 2 error."""
 from __future__ import annotations
@@ -60,7 +65,7 @@ NOTICE = "unsigned: not valid for release or reuse"
 SUFFIX = ".modulecert.jsonl"
 UNSTORED = ".unstored.json"
 UNSTORED_CERT = ".unstored-cert.json"     # the certificate itself, when it came from no file
-KERNELS_NOTE = "leanchecker and nanoda accept"      # the end of check_export's note when both kernels passed
+KERNELS_NOTE = lemmacert.KERNELS_NOTE
 MODULE_NAME = re.compile(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*")
 HEX = re.compile(r"[0-9a-f]{64}")
 UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
@@ -197,6 +202,39 @@ def check_inputs(cert: Doc, max_heartbeats: int | None = None) -> dict[str, str]
         return out
 
 
+def pins_before() -> dict[str, str]:
+    """The pins before a check, for store_tool. Never raises: pins that cannot be read are none, and store_tool then
+    refuses the record."""
+    try:
+        return lemmacert.env_pins(run.LEAN_DIR)
+    except Exception:  # noqa: BLE001 - a check must not end here; store_tool reads the pins again and says why
+        return {}
+
+
+def record_key(inputs: Mapping[str, str], pins: Mapping[str, str]) -> str:
+    """The key of a verdict record: the hash of every input of the verdict, the pins among them. api.reuse_key over
+    the inputs alone stays the key of the reuse records."""
+    return api.reuse_key({**inputs, **{f"pin:{k}": v for k, v in pins.items()}})
+
+
+def _text_problems(r: Doc, ins: Doc) -> list[str]:
+    """Whether the Lean text a record holds is the one its hashes, its result and its certificate name."""
+    src: object = r.get("lean_source")
+    if not isinstance(src, str):
+        return ["no Lean source"]
+    res, sha = str(r.get("result")), str(r.get("certificate_sha256"))
+    out: list[str] = []
+    if _sha(src.encode()) != ins.get("lean_sha256"):
+        out.append("the Lean source is not the one the inputs name")
+    if _sha(_checked_source(src, res)) != r.get("lean_sha256"):
+        out.append("lean_sha256 is not that of the recorded source and result")
+    space, _, name = res.rpartition(".")
+    if sha not in src or f"\nnamespace {space}\n" not in src or \
+            not re.search(rf"^theorem {re.escape(name)}(?![\w.'])", src, re.M):
+        out.append("the Lean source does not name this certificate and this result")
+    return out
+
+
 def _verdict_problems(rec: object) -> list[str]:
     """What is wrong with a verdict record taken by itself."""
     if not schema.is_obj(rec):
@@ -208,8 +246,6 @@ def _verdict_problems(rec: object) -> list[str]:
     ins: object = r.get("inputs")
     if not schema.is_obj(ins) or not all(isinstance(v, str) for v in ins.values()):
         return ["no inputs"]
-    if api.reuse_key({str(k): str(v) for k, v in ins.items()}) != r.get("key"):
-        out.append("the key is not the hash of the recorded inputs")
     if r.get("verdict") != "ACCEPT":
         out.append(f"verdict {r.get('verdict')!r}: only ACCEPT is a certificate")
     if r.get("signed") is not False or r.get("notice") != NOTICE:
@@ -227,7 +263,9 @@ def _verdict_problems(rec: object) -> list[str]:
     if not schema.is_obj(pins) or pins.get("toolchain") != ins.get("toolchain") or \
             not {"mathlib", *(f"bin.{b}" for b in lemmacert.PINNED_BINARIES)} <= pins.keys():
         out.append("the pins are incomplete or of another toolchain")
-    return out + _seal_problems(r)
+    elif record_key({str(k): str(v) for k, v in ins.items()}, {str(k): str(v) for k, v in pins.items()}) != r.get("key"):
+        out.append("the key is not the hash of the recorded inputs and pins")
+    return out + _text_problems(r, ins) + _seal_problems(r)
 
 
 def _checked_source(src: str, result: str) -> bytes:
@@ -235,47 +273,50 @@ def _checked_source(src: str, result: str) -> bytes:
     return f"{src}\n#print axioms {result}\n".encode()
 
 
-def _source_problems(rec: Doc, cert: Doc) -> list[str]:
-    """Whether the hashes and the name in a record are those of the source its certificate gives; no Lean runs."""
+SAME, OTHER, NONE = "same emitter", "another emitter", "no emitter"
+EMITTER = {OTHER: "this checkout's emitter gives another Lean text for the certificate; the record holds the text that "
+                  "was checked, and stands",
+           NONE: "this checkout's emitter gives no Lean text for the certificate; the record holds the text that was "
+                 "checked, and stands"}
+
+
+def _emitted(rec: Doc, cert: Doc) -> tuple[list[str], str]:
+    """(problems, state): the recorded text against the one this checkout's emitter gives. Another text is a state,
+    not a problem; with the same text the result must be the same too. No Lean runs."""
     hb = rec["inputs"].get("max_heartbeats")
     try:
         src, res = emit.emit(cert, run.auto_band(cert), "auto", int(hb) if hb is not None else None)
-    except (ValueError, KeyError, TypeError, ZeroDivisionError) as e:
-        return [f"the certificate gives no Lean source: {type(e).__name__}: {e}"]
-    if _sha(src.encode()) != rec["inputs"].get("lean_sha256"):
-        return ["this checkout gives another Lean source for the certificate than the recorded inputs, so the record "
-                "cannot be compared"]
-    out = [] if res == rec.get("result") else [f"the result is not {res}"]
-    if _sha(_checked_source(src, res)) != rec.get("lean_sha256"):
-        out.append("lean_sha256 is not that of the source the certificate gives")
-    return out
+    except Exception:  # noqa: BLE001 - a spec this checkout no longer emits says nothing about what was checked
+        return [], NONE
+    if src != rec.get("lean_source"):
+        return [], OTHER
+    return ([] if res == rec.get("result") else [f"the result is not {res}"]), SAME
 
 
-def _is_source_of(text: bytes, rec: Doc) -> bool:
-    """Whether a Lean file left by a check is the one the record's inputs name."""
-    end = _checked_source("", str(rec.get("result")))
-    return _sha(text) == rec.get("lean_sha256") and text.endswith(end) and \
-        _sha(text[:-len(end)]) == rec["inputs"].get("lean_sha256")
-
-
-def check_verdict(path: Path, emitter: bool = True) -> list[str]:
-    """Problems of a stored verdict record and the certificate it names, read again from both files. With `emitter`
-    also whether this checkout's emitter gives the recorded source; `missing` compares with the source itself. Never
-    raises, for the reason module_problems gives."""
+def examine(path: Path) -> tuple[list[str], str]:
+    """(problems, emitter state) of a stored verdict record and the certificate it names, read again from both files.
+    `check` and `missing` both decide by this. The state is SAME, OTHER or NONE, and "" for a record with problems.
+    Never raises, for the reason module_problems gives."""
     try:
-        return _check_verdict(path, emitter)
+        problems, state = _examine(path)
+        return problems, "" if problems else state
     except (TypeError, ValueError, KeyError, AttributeError, RecursionError) as e:
-        return [f"malformed: {type(e).__name__}: {e}"]
+        return [f"malformed: {type(e).__name__}: {e}"], ""
 
 
-def _check_verdict(path: Path, emitter: bool) -> list[str]:
+def check_verdict(path: Path) -> list[str]:
+    """The problems alone."""
+    return examine(path)[0]
+
+
+def _examine(path: Path) -> tuple[list[str], str]:
     try:
         rec: Any = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        return [f"unreadable: {type(e).__name__}: {e}"]
-    out = _verdict_problems(rec)
+        return [f"unreadable: {type(e).__name__}: {e}"], ""
+    out, state = _verdict_problems(rec), ""
     if not schema.is_obj(rec):
-        return out
+        return out, state
     if rec.get("key") != path.stem:
         out.append("filed under another key")
     sha = str(rec.get("certificate_sha256"))
@@ -286,17 +327,19 @@ def _check_verdict(path: Path, emitter: bool) -> list[str]:
             out.append(f"the certificate {cp.name} holds another certificate")
         if c["spec_id"] != rec.get("spec_id"):
             out.append("the certificate is of another spec")
-        if emitter and schema.is_obj(rec.get("inputs")):
-            out += _source_problems(rec, c)
+        if schema.is_obj(rec.get("inputs")):
+            more, state = _emitted(rec, c)
+            out += more
     except (OSError, ValueError) as e:
         out.append(f"certificate {cp.name}: {type(e).__name__}: {e}")
-    return out
+    return out, state
 
 
 def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, str], max_heartbeats: int | None = None,
-               store: Path | None = None) -> Path:
-    """Store an accepted certificate, then its verdict; the path of the verdict. `before`: check_inputs as they were
-    before the check. Refused for any other verdict, and when an input changed while the check ran."""
+               store: Path | None = None, pins: Mapping[str, str] | None = None) -> Path:
+    """Store an accepted certificate, then its verdict; the path of the verdict. `before` and `pins`: check_inputs and
+    pins_before as they were before the check. Refused for any other verdict, and when an input or a pin changed while
+    the check ran."""
     if verdict.get("verdict") != "ACCEPT":
         raise StoreError(f"verdict {verdict.get('verdict')!r}: only ACCEPT is stored")
     try:
@@ -305,17 +348,19 @@ def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, st
         src, res = emit.emit(c, run.auto_band(c), "auto", max_heartbeats)
     except (ValueError, KeyError, TypeError) as e:
         raise StoreError(f"not a certificate: {e}") from e
+    now = lemmacert.env_pins(run.LEAN_DIR)
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    changed += [f"pin {k}" for k in sorted(now) if pins is not None and pins.get(k) != now[k]]
     if changed:
         raise StoreError(f"changed while the check ran: {', '.join(changed)}")
     if verdict.get("lean_sha256") != _sha(_checked_source(src, res)):
         raise StoreError("the verdict is about another Lean source than the one this certificate gives")
-    key = api.reuse_key(after)
+    key = record_key(after, now)
     prov: object = verdict.get("provenance")
     rec: Doc = {"schema": TOOL_SCHEMA, "signed": False, "notice": NOTICE, "verdict": "ACCEPT",
                 "certificate_sha256": c["sha256"], "spec_id": c["spec_id"], "result": verdict.get("result"),
                 "lean_sha256": verdict["lean_sha256"], "axioms": sorted(str(a) for a in verdict.get("axioms", ["?"])),
-                "toolchain": after["toolchain"], "pins": lemmacert.env_pins(run.LEAN_DIR), "inputs": after, "key": key,
+                "toolchain": after["toolchain"], "pins": now, "inputs": after, "lean_source": src, "key": key,
                 "run": {"at": _now(), "host": socket.gethostname(), "engine": verdict.get("engine"),
                         "band_rows": verdict.get("band_rows"), "provenance": prov}}
     rec = sealed(rec)
@@ -392,6 +437,7 @@ class Pending:
     def __init__(self, cert: object, path: Path, max_heartbeats: int | None = None) -> None:
         self.cert, self.path, self.hb = cert, path, max_heartbeats
         self.before: dict[str, str] = {}
+        self.pins = pins_before()
         self.error = ""
         try:
             if schema.is_obj(cert):
@@ -405,7 +451,7 @@ class Pending:
         try:
             if self.error:
                 raise StoreError(self.error)
-            p = store_tool(self.cert, verdict, self.before, self.hb)
+            p = store_tool(self.cert, verdict, self.before, self.hb, pins=self.pins)
         except Exception as e:  # noqa: BLE001 - the verdict stands whatever the store does
             not_stored(self.cert, verdict, e, self.path, "custodes_cert.run")
             return None
@@ -529,7 +575,12 @@ def local_modules(project: Path, module: str, source: Path | None = None) -> dic
 
 _CHAR = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'")
 _RAW = re.compile(r'r(#*)"')
-_THEOREM = re.compile(r"(?<![\w.«'])(?:theorem|lemma)\s+((?:«[^»\n]*»|[^\s:({\[⦃«])+)")
+_NAME = r"((?:«[^»\n]*»|[^\s:({\[⦃«])+)"
+# a command on the line of an unnamed `section` or `end` is not its label
+_LABEL = rf"(?:[ \t]+(?!(?:@|(?:theorem|lemma|def|abbrev|instance|example|namespace|section|mutual|end|open|variable|universe|" \
+         rf"private|protected|noncomputable|public|local|attribute|set_option|structure|inductive|class)\b)){_NAME})?"
+_SCOPE = re.compile(rf"(?<![\w.«'`])(?:(theorem|lemma|namespace)\s+{_NAME}|(section|mutual|end)(?![\w'.!?]){_LABEL})")
+_PRIVATE = re.compile(r"_private\.(?:.*?\.)?\d+\.")
 
 
 def code_text(text: str) -> str:
@@ -571,19 +622,30 @@ def code_text(text: str) -> str:
 
 
 def theorem_names(text: str) -> list[str]:
-    """The names after `theorem` and `lemma` in a source, as written there (without their namespace)."""
+    """The full names of what `theorem` and `lemma` declare in a source: with the namespaces open there. What a macro
+    declares is not seen."""
     out: list[str] = []
-    for w in _THEOREM.findall(code_text(text)):
-        name = str(w).replace("«", "").replace("»", "").rstrip(".").removeprefix("_root_.")
-        if name and not name.startswith("$"):
-            out.append(name)
+    open_: list[str] = []           # one entry per name component; "" for a section or a mutual block
+    for word, name, block, label in _SCOPE.findall(code_text(text)):
+        name = str(name).replace("«", "").replace("»", "").rstrip(".")
+        parts = len(str(label).rstrip(".").split("."))      # without a name: one
+        if word == "namespace":
+            open_ += name.split(".")
+        elif block == "end":
+            del open_[max(0, len(open_) - parts):]
+        elif block:
+            open_ += [""] * (parts if block == "section" else 1)
+        elif name and not name.startswith("$"):
+            out.append(name.removeprefix("_root_.") if name.startswith("_root_.") else
+                       ".".join([*(x for x in open_ if x), name]))
     return out
 
 
 def unmatched(text: str, theorems: Iterable[str]) -> list[str]:
-    """Theorems the source names and `theorems` (full names) does not hold."""
-    tails = {t[i:] for t in theorems for i in [0, *(m.end() for m in re.finditer(r"\.", t))]}
-    return sorted({n for n in theorem_names(text) if n not in tails})
+    """Theorems the source declares and `theorems` does not hold, both by full name. The name Lean gives a private
+    theorem is compared without its prefix."""
+    held = {_PRIVATE.sub("", t, count=1) if t.startswith("_private.") else t for t in theorems}
+    return sorted(set(theorem_names(text)) - held)
 
 
 # ------------------------------------------------------------------ module certificates
@@ -901,10 +963,13 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
 
 # ------------------------------------------------------------------ what is missing
 
+LOCAL = "not kept"
+
+
 @dataclass(frozen=True)
 class Item:
-    """Something that was made. state: `not stored`, `unknown` (a check began; its end is not recorded), or `this
-    machine only` (a cloud session: stored, but no pushed copy in the repository)."""
+    """Something that was made. state: `not stored`, `unknown` (a check began; its end is not recorded), or `not kept`
+    (a cloud session: stored on that machine, with no pushed copy in the repository)."""
     kind: str           # module or certificate
     name: str
     state: str
@@ -948,9 +1013,11 @@ def projects(root: Path) -> list[Path]:
 
 @dataclass
 class _Known:
-    """What is stored: module name -> headers that hold, and the Lean sources of accepted certificates."""
+    """What is stored: module name -> headers that hold, and the hashes of the Lean files that were accepted (a record
+    that holds has the text of each)."""
     modules: dict[str, list[tuple[Path, Doc]]] = field(default_factory=dict[str, list[tuple[Path, Doc]]])
-    lean: dict[str, list[Doc]] = field(default_factory=dict[str, list[Doc]])
+    lean: set[str] = field(default_factory=set[str])
+    other: list[str] = field(default_factory=list[str])     # records that hold, of another emitter: their file names
 
 
 def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
@@ -965,28 +1032,52 @@ def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
         if not module_problems(h, rows) and (p in copies or p.stem == h["key"]):
             kn.modules.setdefault(str(h["module"]), []).append((p, h))
     for p in sorted((d / "verdicts").glob("*.json")):
-        if not check_verdict(p, emitter=False):
-            rec: Doc = json.loads(p.read_text(encoding="utf-8"))
-            kn.lean.setdefault(str(rec["lean_sha256"]), []).append(rec)
+        problems, state = examine(p)
+        if not problems:
+            if state != SAME:
+                kn.other.append(p.name)
+            kn.lean.add(str(json.loads(p.read_text(encoding="utf-8"))["lean_sha256"]))
     return kn
 
 
-def _pushed(copy: Path) -> bool:
-    """Whether the upstream branch holds this file with these bytes."""
+def _kept(copy: Path) -> str:
+    """"pushed" if the upstream branch holds this file with these bytes, "committed" if only HEAD does, else ""."""
     def git(*a: str) -> str:
         r = subprocess.run(["git", "-C", str(copy.parent), *a], capture_output=True, text=True, timeout=30,
                            stdin=subprocess.DEVNULL)
         return r.stdout.strip() if r.returncode == 0 else ""
-    there = git("rev-parse", f"@{{u}}:./{copy.name}")
-    return bool(there) and there == git("hash-object", copy.name)
+    here = git("hash-object", copy.name)
+    return next((s for s, ref in (("pushed", "@{u}"), ("committed", "HEAD")) if here
+                 and git("rev-parse", "-q", "--verify", f"{ref}:./{copy.name}") == here), "")
 
 
-def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = False) -> list[Item]:
-    """Everything made in the checkouts at `roots` that is not stored, compared by content. No Lean, no kernel."""
+def _keep(module: str, hits: list[tuple[Path, Doc]]) -> tuple[str, str] | None:
+    """On a cloud machine: (why a stored module is not kept, what keeps it), or None if a pushed copy exists."""
+    copies = [(_kept(p), p) for p, _ in hits if p.name.endswith(SUFFIX)]
+    if any(k == "pushed" for k, _ in copies):
+        return None
+    why = "stored, but this cloud machine is not kept: "
+    if copies:
+        k, p = max(copies)
+        d, n = shlex.quote(str(p.parent)), shlex.quote(p.name)
+        if k:
+            return why + f"{p} is committed and not pushed", f"git -C {d} push"
+        return why + f"{p} is not committed", f"git -C {d} add {n} && git -C {d} commit -m 'Module certificate' -- {n} " \
+                                              f"&& git -C {d} push"
+    return why + "until a copy is committed and pushed, it is lost with the machine", \
+        f"cp {shlex.quote(str(hits[0][0]))} DIR/{module}{SUFFIX}    (DIR: a folder of the repository; then commit and push it)"
+
+
+def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = False,
+            notes: list[str] | None = None) -> list[Item]:
+    """Everything made in the checkouts at `roots` that is not stored, compared by content. No Lean, no kernel. To
+    `notes` goes what is worth saying and is not missing."""
     roots = [r.expanduser().resolve() for r in roots]
     tops = {t for r in roots if (t := _git_top(r)) is not None}
     kn = _known(store, sorted(tops))
-    copies = {str(h["key"]) for v in kn.modules.values() for p, h in v if p.name.endswith(SUFFIX) and cloud and _pushed(p)}
+    if kn.other and notes is not None:
+        notes.append(f"{OTHER.upper()}: {len(kn.other)} stored certificate(s) hold a Lean text that this checkout's emitter "
+                     f"does not give; they stand and are not missing, e.g. {kn.other[0]}")
     out: list[Item] = []
     for proj in sorted({p for r in roots for p in projects(r)}):
         lib = proj / ".lake" / "build" / "lib" / "lean"
@@ -1007,23 +1098,20 @@ def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = Fals
         for o in sorted(lib.rglob("*.olean")):
             m = ".".join(o.relative_to(lib).with_suffix("").parts)
             mtime = o.stat().st_mtime
-            hits = [h for _, h in kn.modules.get(m, []) if h["toolchain"] == tc and m in h["sources"]
+            hits = [(p, h) for p, h in kn.modules.get(m, []) if h["toolchain"] == tc and m in h["sources"]
                     and all(now(x) == s["olean_sha256"] for x, s in h["sources"].items())]
             if not hits:
                 stale = m in kn.modules
                 out.append(Item("module", m, "not stored", now(m), mtime,
                                 f"built in {proj}, not certified" + ("; a stored certificate is of other content"
                                                                       if stale else ""), module_command(m, proj)))
-            elif cloud and not any(h["key"] in copies for h in hits):
-                out.append(Item("module", m, "this machine only", now(m), mtime,
-                                "a cloud machine is not kept: write a copy with --out DIR, commit it and push it",
-                                f"{module_command(m, proj)} --out DIR"))
+            elif cloud and (lost := _keep(m, hits)) is not None:
+                out.append(Item("module", m, LOCAL, now(m), mtime, *lost))
     for r in roots:
         for base in {r, r / "custodes"}:
             for f in sorted((base / ".work" / "certs").glob("*.lean")):
-                text = f.read_bytes()
-                sha = _sha(text)
-                if any(_is_source_of(text, rec) for rec in kn.lean.get(sha, [])):
+                sha = _sha(f.read_bytes())
+                if sha in kn.lean:
                     continue
                 note, why, cmd, state = f.with_name(f.stem + UNSTORED), "a check began; no verdict is stored", "", "unknown"
                 if note.is_file():
@@ -1090,18 +1178,21 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "check":
         bad = 0
         for f in a.files:
-            problems = check_verdict(f) if f.suffix == ".json" else check_module(f, a.project, a.source)
+            problems, state = examine(f) if f.suffix == ".json" else (check_module(f, a.project, a.source), "")
             bad += bool(problems)
             print(f"{'REFUSED' if problems else 'HOLDS'}: {f} ({NOTICE})")
             for x in problems:
                 print(f"  {x}")
+            if state in EMITTER:
+                print(f"  {state}: {EMITTER[state]}")
             if not problems and f.suffix != ".json":
                 h = read_module(f.read_bytes())[0]
                 for x in sorted({*h.get("text_unmatched", []), *h.get("not_replayed", [])}):
                     print(f"  not covered, as when it was made: {x}")
         return 1 if bad else 0
+    notes: list[str] = []
     try:
-        items = missing(a.root or [api.root()], cloud=os.environ.get("CLAUDE_CODE_REMOTE") == "true")
+        items = missing(a.root or [api.root()], cloud=os.environ.get("CLAUDE_CODE_REMOTE") == "true", notes=notes)
     except (StoreError, OSError, subprocess.TimeoutExpired) as e:
         print(f"certstore: the list could not be made: {e}", file=sys.stderr)
         return 2
@@ -1109,7 +1200,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps([{**i.__dict__, "id": i.id} for i in items], indent=1, ensure_ascii=False))
     else:
         print("\n".join(report(items)) or "nothing missing")
-    return 1 if any(i.state == "not stored" for i in items) else 0
+    for x in notes:
+        print(x, file=sys.stderr if a.json else sys.stdout)
+    return 1 if any(i.state in ("not stored", LOCAL) for i in items) else 0
 
 
 if __name__ == "__main__":

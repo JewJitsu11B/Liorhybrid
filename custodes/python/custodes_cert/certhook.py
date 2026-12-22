@@ -30,10 +30,15 @@ from . import certstore, schema
 LEAN = frozenset({"lake", "lean", "leanc"})
 SHELLS = frozenset({"bash", "sh", "zsh", "dash", "powershell", "pwsh", "cmd"})
 WRAPPERS = frozenset({"env", "time", "timeout", "nice", "ionice", "nohup", "sudo", "command", "exec", "xargs", "stdbuf",
-                      "systemd-run", "wsl", "setsid", "flock", "eval", "timed.sh", "uv", "elan"})
-KEYWORDS = frozenset({"if", "then", "else", "elif", "while", "until", "do", "!", "&", "."})
+                      "systemd-run", "wsl", "setsid", "flock", "eval", "timed.sh", "uv", "elan", "parallel", "su", "tmux",
+                      "screen"})
+QUOTED = frozenset({"eval", "parallel", "su", "tmux", "screen"})      # these run a quoted argument as a command
+KEYWORDS = frozenset({"if", "then", "else", "elif", "while", "until", "do", "!", "&", ".", "source"})
 MAKERS = re.compile(r"custodes_cert[./](?:run|api|workspace|lemmacert|certbatch|certstore)\b|\bcustodiet\b")
 IN_SCRIPT = re.compile(rf"(?<![\w.-])(?:lake|leanc?)(?![\w.-])|{MAKERS.pattern}")
+_SUBST = re.compile(r"(?<!\\)\$\(((?:[^()]|\([^()]*\))*)\)|(?<!\\)`([^`]*)`")
+_TO_SHELL = re.compile(r"\|&?\s*(?:sudo\s+)?(?:/\S*/)?(?:ba|z|da)?sh(?:\s+-s?)?\s*(?:$|[;&|\n)])")
+_CALLS = re.compile(r"subprocess|os\.(?:system|exec|spawn)|popen", re.I)
 _HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
 LIMIT = 8
 Doc = dict[str, Any]
@@ -57,8 +62,10 @@ def local_path(text: str) -> Path:
 
 
 def split(command: str) -> list[list[tuple[str, bool]]]:
-    """The simple commands of a shell line, each as (word, quoted). A here-document's text is left out."""
+    """The simple commands of a shell line, each as (word, quoted), and those in `$(...)` inside double quotes. A
+    here-document's text is left out."""
     out: list[list[tuple[str, bool]]] = [[]]
+    inner: list[list[tuple[str, bool]]] = []
     word, quoted, open_ = "", False, False
     i, n = 0, len(command)
     skip: list[str] = []
@@ -85,6 +92,9 @@ def split(command: str) -> list[list[tuple[str, bool]]]:
             j = i + 1
             while j < n and command[j] != c:
                 j += 2 if c == '"' and command[j] == "\\" else 1
+            if c == '"':
+                for m in _SUBST.finditer(command[i + 1:j]):
+                    inner += split(m.group(1) or m.group(2) or "")
             word, quoted, open_ = word + command[i + 1:j], True, True
             i = j + 1
         elif c == "\\" and i + 1 < n:
@@ -112,7 +122,7 @@ def split(command: str) -> list[list[tuple[str, bool]]]:
             word, open_ = word + c, True
             i += 1
     end()
-    return [w for w in out if w]
+    return [w for w in out + inner if w]
 
 
 def _base(word: str) -> str:
@@ -150,7 +160,10 @@ def makes(command: str, cwd: Path, depth: int = 0) -> bool:
     """Whether a command may build Lean or run a certificate: worth a look at what is missing."""
     if depth > 3:
         return False
-    for words in split(command):
+    commands = split(command)
+    commands += [ws[i + 1:] for ws in commands for i, (w, _) in enumerate(ws) if w in ("-exec", "-execdir", "-ok")]
+    piped = _TO_SHELL.search(command) is not None       # `echo 'lake build' | bash`, `cat b.sh | sh`
+    for words in commands:
         ws = [w for w in words if not (re.fullmatch(r"\w+=.*", w[0], re.S) or w[0] in KEYWORDS)]
         if not ws:
             continue
@@ -164,10 +177,15 @@ def makes(command: str, cwd: Path, depth: int = 0) -> bool:
         if python is not None and (python == 0 or carries) \
                 and any(MAKERS.search(w) and " " not in w for w, _ in ws[python + 1:]):
             return True
-        if carries and (head == "eval" or any(_base(w) in SHELLS for w, _ in ws)) \
+        if piped and head in ("echo", "printf") and any(q and makes(w, cwd, depth + 1) for w, q in ws[1:]):
+            return True
+        if python is not None and any(a == "-c" and _CALLS.search(b) and IN_SCRIPT.search(b)
+                                      for (a, _), (b, _) in zip(ws[python + 1:], ws[python + 2:])):
+            return True
+        if carries and (head in QUOTED or any(_base(w) in SHELLS for w, _ in ws)) \
                 and any(q and re.search(r"\s", w) and makes(w, cwd, depth + 1) for w, q in ws[1:]):
             return True
-        run_by = [w for w, _ in ws] if carries or python == 0 or head == "make" else [ws[0][0]]
+        run_by = [w for w, _ in ws] if carries or python == 0 or head == "make" or piped else [ws[0][0]]
         if any(IN_SCRIPT.search(t) for t in script_texts(run_by, cwd)):
             return True
     return any(makes(t, cwd, depth + 1) for t in heredocs(command))
@@ -247,8 +265,9 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
     sf = state_file(str(data.get("session_id", "unknown")), state)
     st = load(sf)
     if mode == "start":
+        cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
         for r in roots:
-            st["baseline"].setdefault(str(r), [i.id for i in certstore.missing([r])])
+            st["baseline"].setdefault(str(r), [i.id for i in certstore.missing([r], cloud=cloud)])
         save(sf, st)
         return None
     if mode == "post":
@@ -271,7 +290,7 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
         return {"hookSpecificOutput": {"hookEventName": str(data.get("hook_event_name") or "PostToolUse"),
                                        "additionalContext": text}}
     new, _ = look(roots, st, data)
-    due = [i for i in new if i.state == "not stored" and i.id not in st["blocked"]]
+    due = [i for i in new if i.state in ("not stored", certstore.LOCAL) and i.id not in st["blocked"]]
     st["blocked"] += [i.id for i in due]
     try:
         save(sf, st)
@@ -280,8 +299,8 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
             return {"systemMessage": f"certificate hook: its notes cannot be written ({e}); not blocking again"}
     if not due:
         return None
-    return {"decision": "block", "reason": "CERTIFICATES (R040): made in this session and not stored. Store them, or say "
-            "why not; this is asked once per item.\n" + "\n".join(certstore.report(due, LIMIT))}
+    return {"decision": "block", "reason": "CERTIFICATES (R040): made in this session and not stored, or not kept. Store "
+            "them, or say why not; this is asked once per item.\n" + "\n".join(certstore.report(due, LIMIT))}
 
 
 def main(argv: list[str] | None = None) -> int:

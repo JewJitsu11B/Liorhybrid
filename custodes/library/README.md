@@ -53,7 +53,7 @@ not touched.
 accepted/
   certificates/<sha256>.json    a tool certificate that `custodes_cert.run` or `custodes_cert.api check` accepted
   verdicts/<key>.json           its verdict (custodes.acceptedcert/1): spec, Lean source hash, axioms, toolchain,
-                                pins, provenance, UTC time
+                                pins, provenance, UTC time, and the Lean text that was checked
   modules/<key>.jsonl           a Lean module (custodes.modulecert/1): one line per declaration
 ```
 
@@ -75,18 +75,27 @@ python3 -m custodes_cert.certstore missing
   child process that reuses nothing and has no signing key. The source it records must be the text that lake's build
   trace (the `.trace` file beside the `.olean`) says was built; a file named with `--source` is held to the same.
 - `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
-  dependency, pin or source, a theorem of the source that is not in the file, and a duplicate or dropped line. For a
-  tool certificate it derives the Lean source again and compares its hash and the name of the result. Each record
-  holds the hash of all of itself, so any edited field is refused; a forger who computes that hash again is stopped
-  only where a field can be derived.
+  dependency, pin or source, a theorem of the source that is not in the file (compared by full name), and a duplicate
+  or dropped line. Each record holds the hash of all of itself, so any edited field is refused; a forger who computes
+  that hash again is stopped only where a field can be derived.
+- A tool record holds the Lean text that was checked, and `check` compares its hashes, result and certificate with that
+  text. Whether this checkout's emitter still gives the same text is a separate state: `another emitter` (or `no
+  emitter`) is said by `check` and `missing`, and the record stands.
+- The key of a tool record covers every input of the verdict, the pins of the kernel binaries among them. After a
+  change of a pin or of the emitter, checking the same certificate again writes a second record beside the first.
 - `missing` runs no Lean. It names every built module and accepted certificate with no stored record, and the
   command that stores it. It compares contents, not dates. A file checked with `lake env lean FILE` leaves no
   `.olean` file, so it cannot be listed.
 
 In a Claude Code session the hooks of `.claude/settings.json` (`custodes_cert.certhook`) do the same after each
 command that builds Lean or runs a certificate, and hold the end of a turn once per item made in that session and
-not stored. They never start a kernel. A cloud machine is not kept: there an item stays on the list until a copy
-written with `--out` is committed and pushed.
+not stored. They never start a kernel. A cloud machine is not kept: there a stored module is listed as `not kept`,
+and named once at the end of a turn, until a copy is committed and pushed. The command it gives copies the stored file;
+no kernel runs again.
+
+A theorem certificate (`python3 -m custodes_cert.lemmacert certify DECL`) goes to `lemmas/`, unsigned. It passes the
+same checks as a unit of gate G3, the comparison of the export with the `.olean` environment included, and it reuses
+nothing.
 
 ## Choosing whether to use it
 

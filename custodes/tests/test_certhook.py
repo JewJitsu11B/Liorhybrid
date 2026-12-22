@@ -144,7 +144,11 @@ def test_notes_that_cannot_be_written_do_not_block_forever(box: SimpleNamespace)
     'wsl.exe -d Ubuntu -- bash -lc "cd ~/x && lake build A"', "wsl.exe -d Ubuntu -- lake build", "a; b && (lake build)",
     "python3 -m custodes_cert.run c.json", "PYTHONPATH=p nice python -m custodes_cert.api check c.json",
     "custodiet workspace check", "for m in A B; do lake build $m; done", "bash <<'E'\nlake build\nE", "if ! lake build; then x; fi",
-    "x=$(lake build 2>&1)", "bash 'my build.sh'", "bash b.sh", "./b.sh", "python c.py"])
+    "x=$(lake build 2>&1)", "bash 'my build.sh'", "bash b.sh", "./b.sh", "python c.py",
+    'echo "$(lake build)"', 'echo "a `lake build` b"', 'echo "$(cd $(pwd) && lake build)"', "source b.sh", ". b.sh",
+    "find . -name x -exec lake build \\;", "parallel lake build ::: A B", "parallel 'lake build {}' ::: A B",
+    "echo 'lake build' | bash", "printf 'lake build\\n' | /bin/sh -s", "cat b.sh | bash", "su - u -c 'lake build'",
+    "tmux new -d 'lake build A'", "tmux new -d lake build A", "python3 -c \"import subprocess; subprocess.run(['lake', 'build'])\""])
 def test_commands_worth_a_look(command: str, tmp_path: Path) -> None:
     (tmp_path / "b.sh").write_text("set -e\nlake build Paper\n")
     (tmp_path / "my build.sh").write_text("lake build Paper\n")
@@ -155,7 +159,9 @@ def test_commands_worth_a_look(command: str, tmp_path: Path) -> None:
 @pytest.mark.parametrize("command", [
     'echo "lake build"', "echo lake build", "git commit -m 'run lake build'", 'git commit -m "x; lake build"',
     "grep lake b.sh", "cat b.sh", "ls .lake/build", "cat <<E > f\nlake build\nE\nls", "# lake build", "rg 'python -m custodes_cert.run' .",
-    "vim lake.md", "", "cd lake", "python -c 'print(1)'", "bash other.sh", "bash -c 'echo hello world'"])
+    "vim lake.md", "", "cd lake", "python -c 'print(1)'", "bash other.sh", "bash -c 'echo hello world'",
+    'echo "$(date) lake build"', "echo 'lake build' | grep lake", "echo 'lake build' | tee x.sh", "find . -name lake", "source other.sh",
+    "echo '$(lake build)'", 'echo "\\$(lake build)"', "python -c 'print(\"lake build\")'", "echo 'lake build' > x; ls | bash_it"])
 def test_commands_not_worth_a_look(command: str, tmp_path: Path) -> None:
     (tmp_path / "b.sh").write_text("lake build Paper\n")
     (tmp_path / "other.sh").write_text("echo hi > .lake/x; snowflake lake-house\n")

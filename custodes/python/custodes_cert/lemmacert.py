@@ -9,9 +9,10 @@ declaration, the statement fingerprint and every pin: any change voids it.
 
     python -m custodes_cert.lemmacert certify DECL [--import MOD ...] [--physcheck DIR]
 
-`certify` uses the G3 machinery (gates/g3_replay.py: check_pins, export_modules, check_export, check_olean) on a
-one-theorem module `AlexLemma` whose only root is `AlexRoot : type_of% @DECL := @DECL`, so the export is DECL's
-closure. It writes the lemma certificate (unsigned) to `lemmas/<reuse key>.json` and the G3 run record to
+`certify` uses the G3 machinery (gates/g3_replay.py: check_pins, export_modules, olean_digests, check_export with its
+comparison of the export and the .olean environment, check_olean) with an empty store and no signing key, so nothing is
+reused and nothing is signed, on a one-theorem module `AlexLemma` whose only root is
+`AlexRoot : type_of% @DECL := @DECL`, so the export is DECL's closure. It writes the lemma certificate (unsigned) to `lemmas/<reuse key>.json` and the G3 run record to
 `g3_runs/<closure sha256>.json` in the Alexandria store ($CUSTODES_ALEXANDRIA, never the checkout).
 
 Signing: `sign.py` with namespace custodes.lemmacert/1 once that namespace is added to `sign.NAMESPACES` (a request
@@ -28,6 +29,8 @@ import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +42,7 @@ KIND = "lemmacert"
 RUN_SCHEMA = "custodes.g3run/1"
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 PINNED_BINARIES = ("lean", "leanchecker", "nanoda_bin")
+KERNELS_NOTE = "leanchecker and nanoda accept"      # the end of check_export's note when both kernels passed
 
 
 # ------------------------------------------------------------------ pins and keys
@@ -220,11 +224,39 @@ def _store(cp: Path, cert: dict[str, Any]) -> None:
         tmp.unlink(missing_ok=True)
 
 
+@contextmanager
+def _alone(work: Path) -> Generator[None, None, None]:
+    """The environment of certstore's module replay for the gate functions called here: a store and receipts below
+    `work`, nothing reused, no signing key. Without it check_export would leave a declaration bundle, signed where a
+    key exists, in the store before the .olean replay has passed."""
+    from . import certstore     # not at the top: certstore imports this module
+    new = {k: v for k, v in certstore.child_env(work).items() if os.environ.get(k) != v}
+    held = {k: os.environ.get(k) for k in new}
+    os.environ.update(new)
+    try:
+        yield
+    finally:
+        for k, v in held.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None = None) -> dict[str, Any]:
-    """Replay DECL's closure in both kernels (and leanchecker on the .olean) and store a lemma certificate."""
+    """Replay DECL's closure in both kernels (and leanchecker on the .olean) and store a lemma certificate. A check
+    that could not be made is an ERROR and stores nothing."""
+    sys.path.insert(0, str(api.root()))
+    from gates.common import GateError
+    try:
+        return _certify(decl, imports, store, physcheck)
+    except GateError as e:
+        return {"verdict": "ERROR", "reasons": [str(e)]}
+
+
+def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None) -> dict[str, Any]:
     if not re.fullmatch(r"[A-Za-z_][\w.'₀-₉]*", decl) or not all(re.fullmatch(r"[A-Za-z_][\w.]*", m) for m in imports):
         return {"verdict": "ERROR", "reasons": [f"refusing an unusual declaration or module name: {decl!r}"]}
-    sys.path.insert(0, str(api.root()))
     from gates import g3_replay as g3
     from gates.common import Report, run as grun
     host = physcheck or (api.root() / "lean")
@@ -255,17 +287,26 @@ def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None =
         if r.returncode != 0:
             return {"verdict": "ERROR", "reasons": [f"compiling the root module failed (rc {r.returncode}): "
                                                     f"{(r.stdout + r.stderr)[-1500:]}"]}
-        exp, roots = td / "x.ndjson", td / "x.roots"
-        g3.export_modules(host, ["AlexLemma"], td, exp, roots)
-        closure_sha = hashlib.sha256(exp.read_bytes()).hexdigest()
-        names = [g3.dotted(n) for n in g3.scan_export(exp)["decls"]]
-        g3.check_export(f"lemma {decl}", exp, roots, rep, td, None, host, time.monotonic() - t0)
-        exp.unlink()
-        g3.check_olean(f"lemma {decl}", host, ["AlexLemma"], td, False, rep, td)
+        exp, roots, dg = td / "x.ndjson", td / "x.roots", td / "x.digest"
+        with _alone(td / "alone"):
+            g3.export_modules(host, ["AlexLemma"], td, exp, roots)
+            closure_sha = hashlib.sha256(exp.read_bytes()).hexdigest()
+            names = [g3.dotted(n) for n in g3.scan_export(exp)["decls"]]
+            # check_export compares the export with the .olean environment and refuses to run without this list (PR 63)
+            g3.olean_digests(host, ["AlexLemma"], td, dg, td)
+            g3.check_export(f"lemma {decl}", exp, roots, rep, td, None, host, time.monotonic() - t0, dg)
+            exp.unlink()
+            g3.check_olean(f"lemma {decl}", host, ["AlexLemma"], td, False, rep, td)
+        if hashlib.sha256((td / "kernel-export.ndjson").read_bytes()).hexdigest() != closure_sha:
+            rep.fail(f"lemma {decl}: the kernels read another export than the one the key names")
+        if not rep.findings and (rep.reused or not any(n.endswith(KERNELS_NOTE) for n in rep.notes)):
+            rep.fail(f"lemma {decl}: no record that both kernels ran and accepted")
+    # the declaration bundle and the gate's own run record went to the folder that is gone now
+    notes = [n for n in rep.notes if not n.startswith((f"lemma {decl}: declaration bundle ", f"lemma {decl}: G3 run record "))]
     statement = {"expr_hash": str(info["hash"]), "pp_sha256": hashlib.sha256(str(info["pp"]).encode()).hexdigest()}
     passed = not rep.findings
     replay = {"leanchecker": "PASS" if passed else "FAIL", "nanoda": "PASS" if passed else "FAIL",
-              "olean": "PASS" if passed else "FAIL", "closure_decls": len(names), "notes": rep.notes,
+              "olean": "PASS" if passed else "FAIL", "closure_decls": len(names), "notes": notes,
               "findings": rep.findings}
     pins = env_pins(api.root() / "lean", physcheck) | {"closure_sha256": closure_sha}
     store.mkdir(parents=True, exist_ok=True)
@@ -274,7 +315,7 @@ def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None =
            "leanchecker": replay["leanchecker"], "nanoda": replay["nanoda"], "olean": replay["olean"], "pins": pins,
            "decls": names, "at": when, "host": str(host),
            "producer": "custodes_cert.lemmacert.certify (gates/g3_replay.py check_pins, export_modules, "
-                       "check_export, check_olean)"}
+                       "olean_digests, check_export, check_olean)"}
     rp = store / "g3_runs" / f"{closure_sha}.json"
     rp.parent.mkdir(parents=True, exist_ok=True)
     rp.write_text(json.dumps(rec, indent=1), encoding="utf-8")
