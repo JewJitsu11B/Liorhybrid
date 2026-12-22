@@ -7,15 +7,12 @@ import lists, so no Lean is needed.
 
 Whether a certificate means the same under its narrow header as under `import Custodes` is a question for Lean:
 test_same_declarations_as_under_the_whole_library (lean_kernel) compiles one certificate per spec both ways and compares
-every declaration, the axioms and, for every constant used, the module it comes from."""
+every declaration, the axioms and, for every constant used, the module it comes from (tools/header_compare.py)."""
 from __future__ import annotations
 # pyright: reportPrivateUsage=false
 
 import hashlib
-import concurrent.futures
 import json
-import os
-import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -28,6 +25,7 @@ sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import certbatch, emit, run, schema, specs  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
 from tests.test_declseed import mutate  # noqa: E402
+from tools import header_compare  # noqa: E402
 from tools.key_screen import write_oleans  # noqa: E402
 
 LEAN = REPO / "lean"
@@ -212,40 +210,6 @@ def test_no_two_certificates_share_a_key(tmp_path: Path, monkeypatch: pytest.Mon
 
 # -------------------------------------------------------------------------- the same meaning under both headers (Lean)
 
-SAME_DECLS = """import Lean
-open Lean
-
-def load (dir : System.FilePath) (ms : Array Name) : IO Environment := do
-  initSearchPath (← findSysroot) (← addSearchPathFromEnv [dir])
-  importModules (ms.map ({ module := · })) {} (loadExts := false)
-
-def own (env : Environment) (m : Name) : Array Name :=
-  ((env.getModuleIdx? m).map fun i => env.header.moduleData[i.toNat]!.constNames).getD #[]
-
-def home (env : Environment) (n : Name) : Option Name :=
-  (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
-
-def value (c : ConstantInfo) : Option Expr := c.value? (allowOpaque := true)
-
-def same (ea eb : Environment) (ca cb : ConstantInfo) : Bool :=
-  ca.isTheorem == cb.isTheorem && ca.isDefinition == cb.isDefinition && ca.levelParams == cb.levelParams &&
-  ca.type.equal cb.type &&
-  (match value ca, value cb with | some a, some b => a.equal b | none, none => true | _, _ => false) &&
-  (ca.type.getUsedConstants ++ ((value ca).map (·.getUsedConstants)).getD #[]).all fun u =>
-    (home ea u).isSome && home ea u == home eb u
-
-def main (args : List String) : IO Unit := do
-  let ms := (args.drop 2).toArray.map String.toName
-  let ea ← load args[0]! ms
-  let eb ← load args[1]! ms
-  for m in ms do
-    let na := own ea m
-    let ok := !na.isEmpty && (own eb m).all na.contains && na.all fun n =>
-      match ea.find? n, eb.find? n with | some a, some b => same ea eb a b | _, _ => false
-    IO.println s!"{m} {if ok then "same" else "DIFFERENT"}"
-"""
-
-
 def one_per_spec() -> list[Path]:
     out: dict[str, Path] = {}
     for p in BUNDLED:
@@ -261,36 +225,11 @@ def test_every_spec_has_a_bundled_certificate() -> None:
 def test_same_declarations_as_under_the_whole_library(tmp_path: Path) -> None:
     """The last two modules are planted: the first of them differs in a value, the second in nothing."""
     pairs: dict[str, tuple[str, str]] = {}
-    for p in one_per_spec():
-        src, result = emit.emit(load(p))
-        head, sep, rest = src.partition("\n\n/-! GENERATED")
-        assert head and sep
-        tail = f"{sep}{rest}\n#print axioms {result}\n"
-        pairs[f"C_{p.stem}"] = (head + tail, "import Custodes" + tail)
+    for mod, src in header_compare.with_modules(header_compare.certificate(p) for p in one_per_spec()).items():
+        pairs[mod] = (src, header_compare.whole_library(src))
+    certs = list(pairs)
     pairs["C_planted"] = ("def planted : Nat := 1\n", "def planted : Nat := 2\n")
     pairs["C_equal"] = ("def equal : Nat := 1\n", "def equal : Nat := 1\n")
-    env = {**os.environ, "LEAN_PATH": g3.lean_path(LEAN, None), "LEAN_NUM_THREADS": "2"}
-
-    def lean(*args: str) -> str:
-        r = subprocess.run(["lake", "env", "lean", *args], cwd=LEAN, env=env, capture_output=True, text=True,
-                           timeout=600, check=False)
-        assert r.returncode == 0, f"{args}: {(r.stdout + r.stderr)[-1500:]}"
-        return r.stdout
-
-    def compiled(job: tuple[str, int]) -> str:
-        mod, side = job
-        d = tmp_path / str(side)
-        d.mkdir(exist_ok=True)
-        (d / f"{mod}.lean").write_text(pairs[mod][side], encoding="utf-8")
-        return lean(f"--root={d}", str(d / f"{mod}.lean"), "-o", str(d / f"{mod}.olean"))
-
-    with concurrent.futures.ThreadPoolExecutor(3) as ex:
-        said = {j: out for j, out in zip([(m, i) for m in pairs for i in (0, 1)],
-                                         ex.map(compiled, [(m, i) for m in pairs for i in (0, 1)]))}
-    for mod in pairs:
-        assert said[mod, 0] == said[mod, 1], mod                 # the axioms, and every warning
-        if mod not in ("C_planted", "C_equal"):
-            assert "axioms" in said[mod, 0], mod
-    (tmp_path / "same.lean").write_text(SAME_DECLS, encoding="utf-8")
-    got = lean("--run", str(tmp_path / "same.lean"), str(tmp_path / "0"), str(tmp_path / "1"), *pairs).splitlines()
-    assert got == [f"{m} {'DIFFERENT' if m == 'C_planted' else 'same'}" for m in pairs]
+    said: list[str] = []
+    assert header_compare.compare(pairs, tmp_path, say=said.append) == ["C_planted: declarations differ"]
+    assert said[-1].startswith(f"{len(certs) + 2} accepted ")
