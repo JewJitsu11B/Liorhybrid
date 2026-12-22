@@ -82,6 +82,42 @@ def test_the_registry_is_what_the_smoke_lane_reads() -> None:
     assert note == "3 generated sets sound"
 
 
+# ------------------------------------------------------------------ the publishing workflow's own staging step
+
+def stage(workflow: Path, work: Path, leave_out: str = "", sha_in_file: str = "abc123") -> tuple[int, str, list[str]]:
+    """Run the shell text of the workflow's `Stage the ...` step over stand-ins for the files it copies."""
+    text = workflow.read_text(encoding="utf-8")
+    body = text[text.index("- name: Stage the "):]
+    body = body[body.index("run: |\n") + 7:body.index("      - name: Workflow artifact")]
+    src, tmp = work / "src", work / "tmp"
+    (src / "custodes").mkdir(parents=True)
+    tmp.mkdir()
+    for p in EXPECTED - {leave_out}:
+        for q in {src / p, src / Path(p).name}:         # the Liorhybrid layout and the standalone one
+            q.write_text(f"Source commit: `{sha_in_file}`\n", encoding="utf-8")
+    if leave_out:
+        (src / Path(leave_out).name).unlink(missing_ok=True)
+    r = subprocess.run(["bash", "-e", "-c", body], cwd=src, capture_output=True, text=True, check=False, timeout=60,
+                       env={**os.environ, "RUNNER_TEMP": str(tmp), "SHA": "abc123"})
+    return r.returncode, r.stdout + r.stderr, sorted(p.name for p in (tmp / "generated-docs").iterdir())
+
+
+WORKFLOWS = {"liorhybrid": (REPO.parent / ".github/workflows/generated-docs.yml", 6),
+             "standalone": (REPO / ".github/workflows/generated-docs.yml", 4)}
+
+
+@pytest.mark.parametrize("which", WORKFLOWS)
+def test_the_staging_step_runs(which: str, tmp_path: Path) -> None:
+    """The first run on main failed here: the step made an empty folder beside the six files and counted seven."""
+    workflow, count = WORKFLOWS[which]
+    if not workflow.is_file():
+        pytest.skip("not the Liorhybrid checkout")
+    rc, out, names = stage(workflow, tmp_path / "good")
+    assert rc == 0 and len(names) == count, out
+    assert stage(workflow, tmp_path / "stale", sha_in_file="other")[0] != 0
+    assert stage(workflow, tmp_path / "missing", leave_out="custodes/FEATURES_AND_FIXTURES.pdf")[0] != 0
+
+
 # ------------------------------------------------------------------ throwaway repository (and its refusing twin)
 
 TOY = ('"""toy generator; --nondeterministic writes a different file each run"""\n'
