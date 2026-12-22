@@ -921,6 +921,12 @@ def sec_faults(f: Facts) -> Section:
 
 # ------------------------------------------------------------------------------------------------ adequacy
 
+def spec_modules(root: Path) -> list[str]:
+    """The custodes_cert modules that define spec classes (`class X(TypedSpec[...])`)."""
+    return [f"custodes_cert.{p.stem}" for p in sorted((root / "python" / "custodes_cert").glob("*.py"))
+            if re.search(r"^class \w+\(TypedSpec\[", text_of(p), re.M)]
+
+
 def mutation_facts(root: Path) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, dict[str, Any]], set[str],
                                         str]:
     """(family -> checker modules, spec id -> checker modules (overrides), module -> measured scores, equivalent
@@ -954,6 +960,7 @@ def sec_mutation(f: Facts) -> Section:
                         str(d.get("survived", 0)), f"{k}/{n}" if n else "-", now])
     st = Table(["spec", "family", "checker modules", "mutants", "killed", "kill rate", "survivors not equivalent"])
     measured_specs = 0
+    not_measured: list[str] = []
     for s in f.specs:
         sid = s["spec_id"]
         mods = spec_mods.get(sid) or fam_mods.get(s["family"], [])
@@ -961,8 +968,8 @@ def sec_mutation(f: Facts) -> Section:
         if not mods or missing:
             st.rows.append([f"`{sid}`", s["family"] or "-", ", ".join(f"`{m}`" for m in mods) or "(none declared)",
                             "-", "-", "-", "-"])
-            f.gap(K_MUT_NONE, f"`{sid}`: " + (f"no mutation result for {', '.join(f'`{m}`' for m in missing)}"
-                                               if mods else f"no checker module declared in `{CHECKER_MODULES_REL}`"))
+            not_measured.append(f"`{sid}`: " + (f"no mutation result for {', '.join(f'`{m}`' for m in missing)}"
+                                                if mods else f"no checker module declared in `{CHECKER_MODULES_REL}`"))
             continue
         measured_specs += 1
         n = sum(int(measured[m].get("mutants", 0)) for m in mods)
@@ -975,16 +982,30 @@ def sec_mutation(f: Facts) -> Section:
                   f"{KILL_RATE_FLOOR.denominator}")
         if surv:
             f.gap(K_MUT_SURV, f"`{sid}`: {', '.join(f'`{x}`' for x in surv)}")
+    # The stated limit: spec modules (rendering and decoding of a family's certificates) that no mutation run mutates.
+    # A declared one is named as a limit, never counted as measured; an undeclared one is a gap.
+    cm = root / CHECKER_MODULES_REL
+    limit = as_dict((load_toml(cm) if cm.is_file() else {}).get("limit"))
+    declared = {str(m) for m in as_list(limit.get("modules"))}
+    unmutated = [m for m in spec_modules(root) if m not in measured]
+    limited = [m for m in unmutated if m in declared]
+    not_measured += [f"`{m}`: defines specs, has no mutation result and is not in `[limit]` of `{CHECKER_MODULES_REL}`"
+                     for m in unmutated if m not in declared]
+    for item in not_measured:
+        f.gap(K_MUT_NONE, item)
+    limit_text = (f"Stated limit, not closed: {plural(len(limited), 'family spec module')} not mutated by any run: "
+                  f"{', '.join(f'`{m}`' for m in limited) or 'none'}. {one_line(str(limit.get('reason', '')), 600)}")
     return Section("Mutation score per spec checker",
                    f"{plural(len(measured), 'measured module')}, {measured_specs} of {plural(len(f.specs), 'spec')} "
-                   "with every checker module measured.",
+                   f"with every checker module measured; {plural(len(limited), 'family spec module')} not mutated "
+                   "(stated limit).",
                    [f"Checker modules per family (or per spec) are declared in `{CHECKER_MODULES_REL}`; scores are the "
                     f"recorded mutmut result in `{MUTATION_SCORES_REL}` (source: {source or 'none recorded'}; "
                     "rewrite it with `tools/audit/mutation_snapshot.py`). Kill rate is killed / mutants with "
                     "equivalent mutants not counted as killed; the floor is "
                     f"{KILL_RATE_FLOOR.numerator}/{KILL_RATE_FLOOR.denominator}, the lowest per-module rate of the "
                     "first recorded distribution. A survivor counts unless `tools/mutmut_equivalent.toml` lists it.",
-                    mt, st])
+                    limit_text, mt, st])
 
 
 def sha256_of(p: Path) -> str:

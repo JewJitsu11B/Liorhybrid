@@ -3,7 +3,14 @@
 # spec's checker. A spec is under mutation testing when every module listed for it has a recorded mutmut result in
 # tools/audit/mutation_scores.json. [spec] overrides [family] for one spec. A family added later needs an entry
 # here, or each of its specs is a gap ("spec checker not under mutation testing").
+# [limit] names the spec modules no mutation run mutates. The audit prints them as a stated limit, and reports a
+# spec module that is neither measured nor named here as a gap of the same kind.
 schema = "custodes.checker_modules/1"
+
+[limit]
+modules = ["custodes_cert.coop_specs", "custodes_cert.iis_specs", "custodes_cert.specs_marginal",
+           "custodes_cert.specs_moderation", "custodes_cert.specs_sat", "custodes_cert.specs_voting"]
+reason = "These modules decode and render the certificates of their families; mutating them moves to v0.1.10 (owner decision 3 of the v0.1.9 finishing plan). Until then a change to one of them that no test notices is not detected by mutation testing, and the scores below say nothing about them."
 
 [family]
 F0 = ["custodes_cert.specs"]

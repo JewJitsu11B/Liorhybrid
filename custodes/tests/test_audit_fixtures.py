@@ -153,6 +153,8 @@ COUNT_SABOTAGE = [
     ("failed collection left out", "for k, v in counts.items() if k not in failed}", "for k, v in counts.items()}"),
     ("count claims", "ct.rows.append([f\"`{e.get('id', '')}`\", \", \".join(ss)])", "pass"),
     ("measured specs", "measured_specs += 1", "measured_specs += 2"),
+    ("stated limit", "limited = [m for m in unmutated if m in declared]", "limited = list[str]()"),
+    ("undeclared spec module", "for m in unmutated if m not in declared]", "for m in unmutated if False]"),
     ("conditions", "nc = sum(len(v) for v in decl.values())", "nc = len(decl)"),
     ("gap total", "f\"{plural(len(f.gaps), 'gap')} of", "f\"{plural(len(f.gaps) + 1, 'gap')} of"),
     ("G5 structural source", "total += len(g5s)", "total += 0"),
@@ -170,6 +172,19 @@ def test_count_sabotage(label: str, old: str, new: str, tmp_path: Path) -> None:
     _, totals, _ = audit_of(mod)
     with pytest.raises(AssertionError):
         check_totals(totals)
+
+
+def test_the_stated_limit_is_named_in_the_text(real: tuple[list[tuple[str, str]], dict[str, str], str]) -> None:
+    assert ("Stated limit, not closed: 1 family spec module not mutated by any run: `custodes_cert.fake_limited`. "
+            "Fixture reason.") in real[2]
+
+
+def test_the_real_limit_is_the_six_family_spec_modules() -> None:
+    """The declared list equals what the sources and the recorded scores say, so it cannot go stale."""
+    scores = json.loads((ROOT / "tools" / "audit" / "mutation_scores.json").read_text(encoding="utf-8"))["modules"]
+    declared = AUDIT.load_toml(ROOT / "tools" / "audit" / "checker_modules.toml")["limit"]["modules"]
+    assert len(declared) == 6
+    assert declared == [m for m in AUDIT.spec_modules(ROOT) if m not in scores]
 
 
 # ------------------------------------------------------------------------------------------------ fault sources

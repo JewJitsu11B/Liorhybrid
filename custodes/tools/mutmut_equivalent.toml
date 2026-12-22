@@ -199,3 +199,476 @@ reason = """Only the start value of sum changes, from Fraction 0 to int 0, and t
 For non-empty pi the first addition 0 + x gives x itself (int + Fraction is Fraction), so every partial sum
 is the same Fraction; for empty pi both sums are zero and 0 == 1 is False either way. The function returns
 the same bool on every input."""
+
+# ---------------------------------------------------------------- python/custodes_cert/coop.py
+
+[[mutant]]
+id = "custodes_cert.coop.x_in_core__mutmut_14"
+diff = """
+-    return sum(x, F(0)) == v[-1] and all(v[m] <= coalition_sum(x, m) for m in range(1 << n))
++    return sum(x, ) == v[-1] and all(v[m] <= coalition_sum(x, m) for m in range(1 << n))
+"""
+reason = """sum without the F(0) start begins at the int 0; 0 + Fraction is the same Fraction, and the sum is only compared with ==, which gives the same
+answer for int 0 and F(0) (an empty allocation sums to 0 either way)."""
+
+[[mutant]]
+id = "custodes_cert.coop.x_is_balanced_gap__mutmut_27"
+diff = """
+-    cover = all(sum((w for m, w in lam if m >> i & 1), F(0)) == 1 for i in range(n))
++    cover = all(sum((w for m, w in lam if m >> i & 1), ) == 1 for i in range(n))
+"""
+reason = """sum without the F(0) start begins at the int 0; the weight sum is only compared with == 1, which gives the same answer for an int 0 and F(0)
+when no family member contains the player, and for the same Fraction otherwise."""
+
+[[mutant]]
+id = "custodes_cert.coop.x_is_balanced_gap__mutmut_40"
+diff = """
+-    return cover and sum((w * v[m] for m, w in lam), F(0)) > v[-1]
++    return cover and sum((w * v[m] for m, w in lam), ) > v[-1]
+"""
+reason = """sum without the F(0) start begins at the int 0; the weighted sum is only compared with > v[-1], the same comparison for an int 0 and F(0)
+(empty family) and for the same Fraction otherwise."""
+
+# ---------------------------------------------------------------- python/custodes_cert/marginal.py
+
+[[mutant]]
+id = "custodes_cert.marginal.x_no_joint__mutmut_5"
+diff = """
+-        bound(ar, scopes, tables, [F(0)] * cells(ar), "upper")
++        bound(ar, scopes, tables, [F(0)] * cells(ar), None)
+"""
+reason = """The side only sets sign = 1 or -1 in bound(), which multiplies the objective [F(0)] * cells: -0 == 0, so
+lp.solve receives the identical program; the infeasible branch never reads the sign, and on a consistent table
+no_joint raises the same ValueError whatever value bound() returns."""
+
+[[mutant]]
+id = "custodes_cert.marginal.x_no_joint__mutmut_15"
+diff = """
+-        bound(ar, scopes, tables, [F(0)] * cells(ar), "upper")
++        bound(ar, scopes, tables, [F(0)] * cells(ar), "XXupperXX")
+"""
+reason = """Any side other than "upper" gives sign = -1, which multiplies the zero objective: lp.solve receives the
+identical program; the infeasible branch never reads the sign, and the feasible branch is discarded by no_joint."""
+
+[[mutant]]
+id = "custodes_cert.marginal.x_no_joint__mutmut_16"
+diff = """
+-        bound(ar, scopes, tables, [F(0)] * cells(ar), "upper")
++        bound(ar, scopes, tables, [F(0)] * cells(ar), "UPPER")
+"""
+reason = """Any side other than "upper" gives sign = -1, which multiplies the zero objective: lp.solve receives the
+identical program; the infeasible branch never reads the sign, and the feasible branch is discarded by no_joint."""
+
+# ---------------------------------------------------------------- python/custodes_cert/sat.py
+
+[[mutant]]
+id = "custodes_cert.sat.x_read_dimacs__mutmut_3"
+diff = """
+-    nvars = -1
++    nvars = -2
+"""
+reason = """nvars starts as a sentinel that is only tested with `nvars < 0` (no header); -1 and -2 are both negative
+and every header overwrites it with int(t[2])."""
+
+# ---------------------------------------------------------------- python/custodes_cert/specs.py
+
+[[mutant]]
+id = "custodes_cert.specs.x__lp_core__mutmut_13"
+diff = """
+-    n = len(A[0]) if A else 0
++    n = len(A[0]) if A else 1
+"""
+reason = """With A empty, m = len(A) = 0 and the next line raises the same SchemaError for m == 0 whatever n is; with A
+nonempty the else branch is not taken."""
+
+[[mutant]]
+id = "custodes_cert.specs.x__lp_defs__mutmut_11"
+diff = """
+-    out = [f"def A : {mtype(m, n, 'ℚ')} := {lmat(A, lq, n)}"]
++    out = [f"def A : {mtype(m, n, 'ℚ')} := {lmat(A, lq, None)}"]
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.x_lmat__mutmut_13"
+diff = """
+-    return "Matrix.of ![" + ", ".join(lvec(r, lit) if r else "![]" for r in M) + "]"
++    return "Matrix.of ![" + ", ".join(lvec(r, lit) if (r) or True else "![]" for r in M) + "]"
+"""
+reason = """For an empty row r, lvec(r, lit) is "![" + "" + "]" = "![]", the same text as the else branch, so the
+condition never changes the output."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁ_intlist_piv__mutmut_51"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("XX'XX", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁ_intlist_piv__mutmut_52"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("'", "XXXX"), f"def nu : List ℕ := {nu}".replace("'", ""),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁ_intlist_piv__mutmut_57"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("XX'XX", ""),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁ_intlist_piv__mutmut_58"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", "XXXX"),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁ_lshape__mutmut_24"
+diff = """
+-    return "\\n\\n".join([f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
++    return "\\n\\n".join([f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁ_lshape__mutmut_39"
+diff = """
+-                        f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, n)}",
++                        f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_119"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("XX'XX", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_120"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("'", "XXXX"), f"def nu : List ℕ := {nu}".replace("'", ""),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_125"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("XX'XX", ""),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_126"
+diff = """
+-    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", ""),
++    lines += [f"def mu : List ℕ := {mu}".replace("'", ""), f"def nu : List ℕ := {nu}".replace("'", "XXXX"),
+"""
+reason = """mu and nu are lists of Python ints (lcm of denominators), whose str() never contains a quote, so the
+replace of "'" (or of a string containing it) changes nothing."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_24"
+diff = """
+-            M[i][j] = -sum((L[i][k] * M[k][j] for k in range(j, i)), F(0))
++            M[i][j] = -sum((L[i][k] * M[k][j] for k in range(j, i)), )
+"""
+reason = """j ranges over range(i), so range(j, i) is never empty: the sum has at least one Fraction term, and
+0 + Fraction is that Fraction, as with the F(0) start."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_28"
+diff = """
+-            M[i][j] = -sum((L[i][k] * M[k][j] for k in range(j, i)), F(0))
++            M[i][j] = -sum((L[i][k] * M[k][j] for k in range(i)), F(0))
+"""
+reason = """M starts as zeros and row i is filled only after rows 0..i-1, at columns below the diagonal; for k < j,
+M[k][j] lies above the diagonal and is still F(0), so the extra terms k in range(0, j) add zero."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_51"
+diff = """
+-    At = [list(c) for c in zip(*d["A"])] if n else []
++    At = [list(c) for c in zip(*d["A"])] if (n) or True else []
+"""
+reason = """With n = 0, A is empty and zip(*[]) is empty, so the comprehension gives [] like the else branch."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁintlist__mutmut_66"
+diff = """
+-        return self._intlist_piv(d, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw) + self._lshape(d)
++        return self._intlist_piv(None, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw) + self._lshape(d)
+"""
+reason = """_intlist_piv never reads its d parameter: every value it uses (n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw) is
+passed separately, and self.statement is read from the spec. _lshape still receives the real d in the mutant."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁlean_defs__mutmut_19"
+diff = """
+-    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
++    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁlean_defs__mutmut_34"
+diff = """
+-            f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
++            f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQDetǁlean_defs__mutmut_49"
+diff = """
+-            f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, n)}",
++            f"def U : {mtype(n, n, 'ℚ')} := {lmat(d['U'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQGameIntervalAbstainǁlean_defs__mutmut_23"
+diff = '''
+-    return _interval_defs({"s": d["s"], "lo": d["lo"], "hi": d["hi"], "p": d["p"], "N": d["N"], "P": d["P"]}) + \
++    return _interval_defs({"s": d["s"], "lo": d["lo"], "hi": d["hi"], "p": d["p"], "N": d["N"], "XXPXX": d["P"]}) + \
+'''
+reason = """_interval_defs reads only the keys N, s, lo, hi and p of its argument (specs.py, `def _interval_defs`); the
+P entry is never read, so its name does not matter."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQGameIntervalAbstainǁlean_defs__mutmut_26"
+diff = '''
+-    return _interval_defs({"s": d["s"], "lo": d["lo"], "hi": d["hi"], "p": d["p"], "N": d["N"], "P": d["P"]}) + \
++    return _interval_defs({"s": d["s"], "lo": d["lo"], "hi": d["hi"], "p": d["p"], "N": d["N"], "P": d["p"]}) + \
+'''
+reason = """_interval_defs reads only the keys N, s, lo, hi and p of its argument (specs.py, `def _interval_defs`); the
+P entry is never read, so its value does not matter."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQIPosDefǁlean_defs__mutmut_14"
+diff = """
+-    return [f"def A : {mtype(n, n, 'QI')} := {lmat(d['A'], lqi, n)}",
++    return [f"def A : {mtype(n, n, 'QI')} := {lmat(d['A'], lqi, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQIPosDefǁlean_defs__mutmut_30"
+diff = """
+-            f"def L : {mtype(n, n, 'QI')} := {lmat(d['L'], lqi, n)}",
++            f"def L : {mtype(n, n, 'QI')} := {lmat(d['L'], lqi, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQISpinǁlean_defs__mutmut_13"
+diff = """
+-    return [f"def M : {mtype(2, 2, 'QI')} := {lmat(d['M'], lqi, 2)}",
++    return [f"def M : {mtype(2, 2, 'QI')} := {lmat(d['M'], lqi, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQISpinǁlean_defs__mutmut_19"
+diff = """
+-    return [f"def M : {mtype(2, 2, 'QI')} := {lmat(d['M'], lqi, 2)}",
++    return [f"def M : {mtype(2, 2, 'QI')} := {lmat(d['M'], lqi, 3)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQISpinǁlean_defs__mutmut_31"
+diff = """
+-            f"def Λ : {mtype(4, 4, 'ℚ')} := {lmat(d['Λ'], lq, 4)}"]
++            f"def Λ : {mtype(4, 4, 'ℚ')} := {lmat(d['Λ'], lq, None)}"]
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQISpinǁlean_defs__mutmut_37"
+diff = """
+-            f"def Λ : {mtype(4, 4, 'ℚ')} := {lmat(d['Λ'], lq, 4)}"]
++            f"def Λ : {mtype(4, 4, 'ℚ')} := {lmat(d['Λ'], lq, 5)}"]
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQIUnitaryǁlean_defs__mutmut_14"
+diff = """
+-    return [f"def A : {mtype(n, n, 'QI')} := {lmat(d['A'], lqi, n)}"]
++    return [f"def A : {mtype(n, n, 'QI')} := {lmat(d['A'], lqi, None)}"]
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQInverseǁintlist__mutmut_10"
+diff = """
+-    Bt = [list(c) for c in zip(*d["B"])] if n else []
++    Bt = [list(c) for c in zip(*d["B"])] if (n) or True else []
+"""
+reason = """With n = 0, B is empty and zip(*[]) is empty, so the comprehension gives [] like the else branch."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQInverseǁlean_defs__mutmut_13"
+diff = """
+-    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
++    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQInverseǁlean_defs__mutmut_28"
+diff = """
+-            f"def B : {mtype(n, n, 'ℚ')} := {lmat(d['B'], lq, n)}"]
++            f"def B : {mtype(n, n, 'ℚ')} := {lmat(d['B'], lq, None)}"]
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQLpInfeasibleǁdecode__mutmut_3"
+diff = """
+-    A, b, _, m, n = _lp_core(data, False)
++    A, b, _, m, n = _lp_core(data, None)
+"""
+reason = """_lp_core reads with_c only by truthiness (`if with_c else []`); None is falsy like False."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQNullityǁlean_defs__mutmut_17"
+diff = """
+-    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
++    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQNullityǁlean_defs__mutmut_32"
+diff = """
+-            f"def N : {mtype(n, k, 'ℚ')} := {lmat(d['N'], lq, k)}",
++            f"def N : {mtype(n, k, 'ℚ')} := {lmat(d['N'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQNullityǁlean_defs__mutmut_47"
+diff = """
+-            f"def P : {mtype(k, n, 'ℚ')} := {lmat(d['P'], lq, n)}",
++            f"def P : {mtype(k, n, 'ℚ')} := {lmat(d['P'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQNullityǁlean_defs__mutmut_62"
+diff = """
+-            f"def Qm : {mtype(n, r, 'ℚ')} := {lmat(d['Qm'], lq, r)}",
++            f"def Qm : {mtype(n, r, 'ℚ')} := {lmat(d['Qm'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQNullityǁlean_defs__mutmut_78"
+diff = """
+-            f"def R : {mtype(r, n, 'ℚ')} := {lmat(d['R'], lq, n)}"]
++            f"def R : {mtype(r, n, 'ℚ')} := {lmat(d['R'], lq, None)}"]
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQPosDefǁlean_defs__mutmut_13"
+diff = """
+-    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
++    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQPosDefǁlean_defs__mutmut_28"
+diff = """
+-            f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, n)}",
++            f"def L : {mtype(n, n, 'ℚ')} := {lmat(d['L'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQSingularǁlean_defs__mutmut_13"
+diff = """
+-    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, n)}",
++    return [f"def A : {mtype(n, n, 'ℚ')} := {lmat(d['A'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQUniqueSolveǁintlist__mutmut_14"
+diff = """
+-    Bt = [list(c) for c in zip(*d["B"])] if n else []
++    Bt = [list(c) for c in zip(*d["B"])] if (n) or True else []
+"""
+reason = """With n = 0, B is empty and zip(*[]) is empty, so the comprehension gives [] like the else branch."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQUniqueSolveǁlean_defs__mutmut_15"
+diff = """
+-    return [f"def A : {mtype(n, m, 'ℚ')} := {lmat(d['A'], lq, m)}",
++    return [f"def A : {mtype(n, m, 'ℚ')} := {lmat(d['A'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQUniqueSolveǁlean_defs__mutmut_30"
+diff = """
+-            f"def B : {mtype(m, n, 'ℚ')} := {lmat(d['B'], lq, n)}",
++            f"def B : {mtype(m, n, 'ℚ')} := {lmat(d['B'], lq, None)}",
+"""
+reason = """lmat(M, lit, cols) never reads its third parameter: its body uses only M and lit (specs.py, `def lmat`), so
+any value passed as cols renders the same text."""
+
+[[mutant]]
+id = "custodes_cert.specs.xǁQUniqueSolveǁproduce__mutmut_10"
+diff = """
+-    x = [sum((B[i][j] * b[j] for j in range(len(b))), F(0)) for i in range(len(B))]
++    x = [sum((B[i][j] * b[j] for j in range(len(b))), ) for i in range(len(B))]
+"""
+reason = """x is only passed to enc_q, which starts with Fraction(x). When b has an entry the sum has a Fraction term and
+0 + Fraction is that Fraction; when b is empty the sum is the int 0 instead of F(0), and enc_q writes "0" for both."""
