@@ -194,6 +194,18 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
 
 
+@pytest.fixture(autouse=True)
+def _private_receipt_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test keeps reuse receipts in its own store, never in ~/.cache/custodes/receipts. A test signs with a
+    throwaway key, so a receipt it left there made the next lookup of the same unit refuse (120 such receipts by
+    22 December 2026). gates.common reads the variable once, at import, so its constant is set as well."""
+    store = tmp_path_factory.mktemp("receipts") / "store"
+    monkeypatch.setenv("CUSTODES_RECEIPT_STORE", str(store))
+    common = sys.modules.get("gates.common")
+    if common is not None:
+        monkeypatch.setattr(common, "AUDIT_STORE", store)
+
+
 _G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
 
 

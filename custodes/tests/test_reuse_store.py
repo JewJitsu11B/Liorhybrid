@@ -3,8 +3,10 @@ receipt signed by an allowed key for the full key; forged, revoked, cold, collid
 reuse; the mutation stage key covers the tests (A31). Keys are throwaways made in the test's own folder."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -150,3 +152,16 @@ def test_g3_merge_keeps_reused_units(capsys: pytest.CaptureFixture[str]) -> None
     assert top.finish() == 0
     out = capsys.readouterr().out
     assert "\nREUSED G3: 1 unit(s)" in "\n" + out
+
+
+def test_no_test_uses_the_real_receipt_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """tests/conftest.py gives every test its own store, in this process and in the ones it starts."""
+    from gates import common
+    real = (Path.home() / ".cache" / "custodes" / "receipts").resolve()
+    here = Path(os.environ["CUSTODES_RECEIPT_STORE"]).resolve()
+    assert here != real and not here.is_relative_to(real)
+    code = "import sys; sys.path[:0] = sys.argv[1:]; from gates import common; print(common.AUDIT_STORE)"
+    root = Path(common.__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, "-c", code, str(root), str(root / "python")], capture_output=True, text=True,
+                       timeout=60)
+    assert r.returncode == 0 and Path(r.stdout.strip()).resolve() == here, r.stdout + r.stderr
