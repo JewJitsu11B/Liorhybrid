@@ -17,10 +17,20 @@ General, every run:
               run is signed by the release key (principal release@author, A4)
   tree        the tree hash is computable; no generated file (the documents doc_stats.py rewrites) is dirty;
               no other battery holds this checkout's lock (.custodiet/battery.lock)
+  disk        hold for disk (owner, 19 Dec 2026: an infrastructure problem holds the run, it never fails a
+              step): every filesystem holding the checkout, the report folder or the cache folder
+              (~/.cache/custodes) has free at least the run's declared need plus a reserve. The need is the sum
+              of the selected steps' disk_gb (steps.toml; STEP_DISK_DEFAULT_GB for a step that declares none),
+              or --disk-gb; the reserve is DISK_RESERVE_GB, overridden by $CUSTODES_DISK_RESERVE_GB. A shortfall
+              refuses the run with "HOLD: insufficient disk: PATH ...", naming the free and the needed GB
   resources   free disk for the outputs (declared need x 1.5); the memory-budget scheduler can grant the
               declared budget within its pool (a job that must queue is noted, never started short)
   timeouts    every step of the run has a declared time limit (A3)
-  flags       no --fresh-closure or --fresh anywhere in the run's commands; a release run is cold
+  flags       no --fresh-closure or --fresh anywhere in the run's commands; a release with --cold runs with
+              CUSTODES_COLD=1 (a release run is warm by default, A30 as amended 19 December 2026)
+  git maintenance
+              note-only, never refuses: the warnings of `tools/git_maint.py check --preflight` (a stale
+              registered generated file, an unpushed branch, a pushed branch with no pull request) as notes
   release pin a release run only: the key keys/allowed_signers names for release@author has the SHA256
               fingerprint pinned outside every checkout (~/.config/custodes/release.fpr, or
               $CUSTODES_RELEASE_FPR for tests); the pin exists, is one well-formed line, is writable only by
@@ -39,7 +49,7 @@ G3 specifically:
               whose time limit cannot cover the estimate is refused
 
     python -m custodes_cert.preflight [--root DIR] [--release] [--g3] [--target T] [--budget-gb N]
-                                      [--timeout-s N] [--jobs N] [--no-lock] [-- COMMAND...]
+                                      [--disk-gb N] [--timeout-s N] [--jobs N] [--no-lock] [-- COMMAND...]
 
 Standard library only, Python 3.10 syntax (reading TOML needs 3.11, as for the runner)."""
 from __future__ import annotations
@@ -79,11 +89,12 @@ R_TREE_HASH = "preflight: tree hash not computable"
 R_GENERATED = "preflight: generated file dirty"
 R_LOCKED = "preflight: checkout locked by another battery"
 R_DISK = "preflight: disk short"
+R_HOLD = "HOLD: insufficient disk"   # a hold, not a failure: the machine lacks room, the run is not at fault
 R_MEMORY = "preflight: memory budget cannot be granted"
 R_TIMEOUT = "preflight: no declared timeout"
 R_SETUP = "preflight: setup missing"
 R_FLAG = "preflight: forbidden flag"
-R_NOT_COLD = "preflight: release run not cold"
+R_NOT_COLD = "preflight: cold release not cold"   # --release --cold without CUSTODES_COLD=1 (A30 as amended)
 R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
 R_PIN_MALFORMED = "preflight: " + release_pin.R_MALFORMED
 R_PIN_WRITABLE = "preflight: " + release_pin.R_WRITABLE
@@ -115,13 +126,17 @@ LEDGER_KINDS = ("passledger",)                      # and the pass ledger, when 
 def signing_kinds(g3: bool, release: bool, env: Mapping[str, str]) -> tuple[str, ...]:
     """The namespaces a run signs under, each probed by check_keys: every signed run's, G3's declaration bundles
     when G3 runs, and the pass ledger (custodes.passledger/1) when G3 will record to it: a G3 run that is neither a
-    release run nor cold (gates/g3_replay.py, ledger_applies)."""
+    release run (a release records nothing, warm or cold: gates/g3_replay.py, gate) nor cold."""
     ledger = g3 and not release and env.get("CUSTODES_COLD") != "1"
     return RUN_KINDS + (G3_KINDS if g3 else ()) + (LEDGER_KINDS if ledger else ())
 LOCK_REL = Path(".custodiet") / "battery.lock"
 DISK_MARGIN = 1.5
 REPORT_NEED_GB = 1.0            # declared, not measured: report, logs and tool certificates of one run
 EXPORT_NEED_GB = 8.0            # declared, not measured: G3's export folder for the largest unit
+DISK_RESERVE_GB = 50.0          # free space kept on every filesystem a run writes to, beyond its declared need
+DISK_RESERVE_ENV = "CUSTODES_DISK_RESERVE_GB"
+STEP_DISK_DEFAULT_GB = 0.5      # a step that declares no disk_gb in steps.toml writes little
+CACHE_DIR = Path.home() / ".cache" / "custodes"
 MEM_MARGIN = membudget.MARGIN   # 1.25
 OLEAN_THREADS_REQUIRED = 2      # the rc -9 fix of IC 4
 MAX_THREADS = 12
@@ -138,6 +153,8 @@ EXPORT_PROBE = ("import LeanExport.Basic\nopen Lean\n"
                 "  let env ← importModules #[{ module := `Init.Prelude }] {}\n"
                 "  LeanExport.dumpEnv env (some [])\n")
 PROBE_TIMEOUT_S = 120
+GIT_MAINT_REL = Path("tools") / "git_maint.py"   # the checkout's git maintenance tool (not part of the package)
+GIT_MAINT_TIMEOUT_S = 60
 
 
 # ------------------------------------------------------------------------------------------ results
@@ -172,6 +189,11 @@ class Result:
     @property
     def findings(self) -> list[str]:
         return [f for c in self.checks for f in c.findings]
+
+    @property
+    def holds(self) -> list[str]:
+        """The findings that hold the run for want of disk (R_HOLD), printed first by every entry point."""
+        return [f for f in self.findings if f.startswith(R_HOLD)]
 
     def first_reason(self) -> str:
         f = self.findings
@@ -477,6 +499,49 @@ def check_disk(c: Check, needs: Sequence[tuple[Path, float, str]]) -> None:
             c.note(f"{what}: {free:.0f} GB free at {d} (need {gb * DISK_MARGIN:g})")
 
 
+def disk_reserve_gb(env: Mapping[str, str]) -> float:
+    """The reserve: $CUSTODES_DISK_RESERVE_GB when set (a non-negative number), else DISK_RESERVE_GB."""
+    raw = env.get(DISK_RESERVE_ENV, "").strip()
+    if not raw:
+        return DISK_RESERVE_GB
+    v = float(raw)   # a malformed value raises: timed() makes it a finding, never a silent default
+    if not v >= 0:
+        raise ValueError(f"{DISK_RESERVE_ENV}={raw!r} is not a non-negative number of GB")
+    return v
+
+
+def disk_need_gb(steps: Sequence[StepPlan]) -> float:
+    """The run's declared need: the selected steps' disk_gb, STEP_DISK_DEFAULT_GB for a step without one."""
+    return sum(STEP_DISK_DEFAULT_GB if s.disk_gb is None else s.disk_gb for s in steps)
+
+
+def _existing(p: Path) -> Path:
+    d = p
+    while not d.exists() and d != d.parent:
+        d = d.parent
+    return d
+
+
+def check_disk_hold(c: Check, paths: Sequence[tuple[Path, str]], need_gb: float, reserve_gb: float) -> None:
+    """Each filesystem holding one of `paths` (folder, what) has free at least need_gb + reserve_gb; a shortfall is
+    a hold (R_HOLD), named by the path, its free GB and the GB needed. One finding per filesystem."""
+    want = need_gb + reserve_gb
+    seen: set[int] = set()
+    for folder, what in paths:
+        d = _existing(folder)
+        dev = d.stat().st_dev
+        if dev in seen:
+            continue
+        seen.add(dev)
+        free = shutil.disk_usage(d).free / 1e9
+        if free < want:
+            c.fail(R_HOLD, f"{d} ({what}): {free:.1f} GB free, {want:.1f} GB needed (declared {need_gb:g} GB + "
+                           f"reserve {reserve_gb:g} GB); free space or move the run to a larger disk, then rerun")
+        else:
+            c.note(f"{what}: {free:.0f} GB free at {d} (needed {want:g} GB: declared {need_gb:g} + reserve "
+                   f"{reserve_gb:g})")
+
+
 def check_memory(c: Check, budget_gb: int | None) -> None:
     if budget_gb is None:
         c.note("no memory budget declared for this run")
@@ -509,6 +574,7 @@ class StepPlan:
     id: str
     argv: tuple[str, ...]
     timeout_s: int | None
+    disk_gb: float | None = None   # declared in steps.toml; None: STEP_DISK_DEFAULT_GB
 
 
 # What a step needs that tools/setup_env.sh makes inside the checkout (gitignored, so a fresh worktree has none).
@@ -550,7 +616,9 @@ def forbidden_in(argv: Sequence[str]) -> list[str]:
 
 
 def check_flags(c: Check, steps: Sequence[StepPlan], extra_argv: Sequence[str], release: bool,
-                env: Mapping[str, str]) -> None:
+                env: Mapping[str, str], cold: bool = False) -> None:
+    """No manual-audit flag in any command; a cold release (--release --cold) runs with CUSTODES_COLD=1. A warm
+    release (the default) is not required to be cold: it reuses through the verified paths only (A30 as amended)."""
     for s in steps:
         bad = forbidden_in(s.argv)
         if bad:
@@ -558,8 +626,41 @@ def check_flags(c: Check, steps: Sequence[StepPlan], extra_argv: Sequence[str], 
     bad = forbidden_in(extra_argv)
     if bad:
         c.fail(R_FLAG, f"the command passes {', '.join(bad)} (manual audit only, never in a run)")
-    if release and env.get("CUSTODES_COLD") != "1":
-        c.fail(R_NOT_COLD, "a release run must run with CUSTODES_COLD=1 (no verdict reused)")
+    if release and cold and env.get("CUSTODES_COLD") != "1":
+        c.fail(R_NOT_COLD, "a release with --cold must run with CUSTODES_COLD=1 (no verdict reused)")
+
+
+# ------------------------------------------------------------------------------- general: git maintenance
+
+def check_git_maint(c: Check, root: Path, env: Mapping[str, str], timeout: int = GIT_MAINT_TIMEOUT_S,
+                    python: str | None = None) -> None:
+    """Note-only: `tools/git_maint.py check --preflight` of the checkout (generated-stale, unpushed, no-pr). Each
+    warning line it prints becomes a note; nothing it reports, and nothing that goes wrong running it, is ever a
+    finding, so this check never refuses a run. The mandatory checks (tree, generated files dirty) stay where
+    they are; this one only adds the maintenance warnings beside them."""
+    script = root / GIT_MAINT_REL
+    if not script.is_file():
+        c.note(f"git_maint: not checked ({GIT_MAINT_REL.as_posix()} is absent in this checkout)")
+        return
+    e = dict(env)
+    e["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        r = _run([python or sys.executable, str(script), "check", "--preflight", "--repo", str(root)], root, e,
+                 timeout=timeout)
+    except subprocess.TimeoutExpired:
+        c.note(f"git_maint: not checked (no answer within {timeout} s)")
+        return
+    except Exception as ex:  # noqa: BLE001 - note-only: a check that cannot run is a note, never a refusal
+        c.note(f"git_maint: not checked ({type(ex).__name__}: {ex})")
+        return
+    lines = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+    if r.returncode != 0:
+        c.note(f"git_maint: check --preflight exited {r.returncode}: {_tail(r.stdout + r.stderr)}")
+        return
+    for x in lines:
+        c.note(x)
+    if not lines:
+        c.note("git_maint: no generated-stale, unpushed or no-pr finding")
 
 
 # ---------------------------------------------------------------------------------------------- G3
@@ -800,6 +901,7 @@ class RunPlan:
     steps: Sequence[StepPlan] = ()
     extra_argv: Sequence[str] = ()
     release: bool = False
+    cold: bool = False                 # --release --cold: the explicit cold release (v0.2, A30 as amended)
     signs: bool = False
     kinds: Sequence[str] = RUN_KINDS
     run_timeout_s: int | None = None
@@ -808,6 +910,12 @@ class RunPlan:
     lock_held: bool = False
     env: Mapping[str, str] | None = None
     require_own_timeout: bool = REQUIRE_OWN_TIMEOUT
+    disk_gb: float | None = None       # the declared disk need; None: the sum over the steps (disk_need_gb)
+    cache_dir: Path = CACHE_DIR
+
+
+def disk_paths(p: RunPlan, report_dir: Path) -> list[tuple[Path, str]]:
+    return [(p.root, "checkout"), (report_dir, "report folder"), (p.cache_dir, "cache folder")]
 
 
 def general_checks(p: RunPlan) -> list[Check]:
@@ -815,7 +923,9 @@ def general_checks(p: RunPlan) -> list[Check]:
     lean_dir = p.root / "lean"
     pin_file = p.root / "gates" / "replay" / "binaries.toml"
     report_dir = p.report_dir or p.root / "custodiet-report"
-    out = [timed("toolchain", lambda c: check_toolchain(c, lean_dir, env)),
+    need = disk_need_gb(p.steps) if p.disk_gb is None else p.disk_gb
+    out = [timed("disk", lambda c: check_disk_hold(c, disk_paths(p, report_dir), need, disk_reserve_gb(env))),
+           timed("toolchain", lambda c: check_toolchain(c, lean_dir, env)),
            timed("binaries", lambda c: check_binaries(c, lean_dir, pin_file, env))]
     if p.signs or p.release:
         out.append(timed("keys", lambda c: check_keys(c, p.root, key_path(env), p.kinds, p.release)))
@@ -823,7 +933,8 @@ def general_checks(p: RunPlan) -> list[Check]:
             timed("setup", lambda c: check_setup(c, p.root, p.steps)),
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
-            timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env))]
+            timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env, p.cold))]
+    out.append(timed("git maintenance", lambda c: check_git_maint(c, p.root, env)))
     if p.release:
         out.append(timed("release pin", lambda c: check_release_pin(c, p.root, env)))
     return out
@@ -839,10 +950,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  description="Checks that must pass before any run; exit 0 pass, 2 refused.")
     ap.add_argument("--root", default=None, help="the checkout (default: $CUSTODES_ROOT, else found from here)")
     ap.add_argument("--release", action="store_true")
+    ap.add_argument("--cold", action="store_true", help="with --release: a cold release (v0.2), CUSTODES_COLD=1")
     ap.add_argument("--signs", action="store_true", help="the run signs: check the key and probe its namespaces")
     ap.add_argument("--g3", action="store_true", help="also the G3 checks")
     ap.add_argument("--target", default="targets/custodes.toml")
     ap.add_argument("--budget-gb", type=int, default=None)
+    ap.add_argument("--disk-gb", type=float, default=None,
+                    help="the job's declared disk need in GB (default: the sum of every step's disk_gb)")
     ap.add_argument("--timeout-s", type=int, default=None, help="the run's (or the job's) time limit")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--json", default=None, help="also write the result as JSON here")
@@ -860,23 +974,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"preflight: {e}", file=sys.stderr)
         return 2
     env = dict(os.environ)
-    if a.release:
-        env.setdefault("CUSTODES_COLD", "1")   # what the runner's release environment sets
+    if a.release and a.cold:
+        env["CUSTODES_COLD"] = "1"               # what the runner's environment sets for --release --cold
+        env["CUSTODES_G3_RELEASE_COLD"] = "1"    # a warm release (the default) sets neither (A30 as amended)
     try:   # check 6 reads the same field the runner enforces: timeout_s of every step in steps.toml
-        steps = [StepPlan(s.id, tuple(s.command), s.timeout_s) for s in runner.load_registry(root).steps]
+        steps = [StepPlan(s.id, tuple(s.command), s.timeout_s, s.disk_gb) for s in runner.load_registry(root).steps]
     except runner.RunnerError as e:
         print(f"preflight: steps.toml: {e}", file=sys.stderr)
         return 2
     res = Result()
     res.checks = general_checks(RunPlan(root=root, steps=steps, extra_argv=extra, release=a.release,
-                                        signs=a.signs,
+                                        cold=a.release and a.cold, signs=a.signs,
                                         kinds=signing_kinds(a.g3, a.release, env), run_timeout_s=a.timeout_s,
-                                        budget_gb=a.budget_gb, lock_held=a.no_lock, env=env))
+                                        budget_gb=a.budget_gb, lock_held=a.no_lock, env=env, disk_gb=a.disk_gb))
     if a.g3:
         tgt = Path(a.target) if Path(a.target).is_absolute() else root / a.target
         g3argv = ["gates/g3_replay.py", "--target", str(tgt)] + (["--release"] if a.release else [])
         s = g3_settings(root, tgt, g3argv, a.release, a.timeout_s or 10800, run_variant(a.release, a.jobs))
         res.checks += g3_checks(s, env)
+    for h in res.holds:
+        print(h, file=sys.stderr)
     print("\n".join(res.lines()))
     if a.json:
         Path(a.json).write_text(json.dumps(res.as_json(), indent=1) + "\n", encoding="utf-8")

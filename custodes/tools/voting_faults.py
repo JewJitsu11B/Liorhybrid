@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "python"
 Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
 sys.path.insert(0, str(PY))
+sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402  (unique names for the sabotage copies)
 from custodes_cert import run as crun, schema, specs  # noqa: E402
 
 if sys.version_info >= (3, 11):
@@ -191,7 +193,7 @@ def sabotage_recheck() -> None:
         return [str(f["id"]) for f in faults if recheck(tmp, [FAULTS / f["file"]])[0] == 0]
 
     for label, old, new, must_pass in RECHECK_SABOTAGE:
-        sabotage_copy(PY / "check_voting.py", label, old, new, PY / "check_voting_sabotage_tmp.py", run_one,
+        sabotage_copy(PY / "check_voting.py", label, old, new, PY / sbt.name("check_voting"), run_one,
                       must_pass, "re-check")
 
 
@@ -212,7 +214,7 @@ def sabotage_z3() -> None:
         return [str(f["id"]) for f in faults if got.get(f["id"]) == "CONFIRMED"]
 
     for label, old, new, must_pass in Z3_SABOTAGE:
-        sabotage_copy(Z3, label, old, new, Z3.with_name("z3_certs_sabotage_tmp.py"), run_one, must_pass, "Z3")
+        sabotage_copy(Z3, label, old, new, Z3.with_name(sbt.name("z3_certs")), run_one, must_pass, "Z3")
 
 
 def sabotage_schema() -> None:
@@ -223,13 +225,13 @@ def sabotage_schema() -> None:
               "vote_defeater_key_repeated")]
     src = (PY / "custodes_cert" / "specs_voting.py").read_text(encoding="utf-8")
     for label, old, new, fn, fid in cases:
-        path = PY / "custodes_cert" / "specs_voting_sabotage_tmp.py"
+        path = PY / "custodes_cert" / sbt.name("specs_voting")
         orig = getattr(specs_voting, fn)
         ok(f"sabotage [{label}]: target text present once", src.count(old) == 1)
         try:
             path.write_text(src.replace(old, new).replace("_specs.SPECS.update(SPECS)", "").replace(
                 "_specs.PRODUCERS.update(PRODUCERS)", ""), encoding="utf-8", newline="\n")
-            ns: dict[str, Any] = {"__name__": "custodes_cert.specs_voting_sabotage_tmp", "__package__": "custodes_cert"}
+            ns: dict[str, Any] = {"__name__": "custodes_cert." + sbt.stem("specs_voting"), "__package__": "custodes_cert"}
             exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), ns)  # noqa: S102
             setattr(specs_voting, fn, ns[fn])   # the decoder in use for this check only
             c = json.loads((FAULTS / f"{fid}.json").read_text(encoding="utf-8"))
@@ -272,7 +274,7 @@ def sabotage_lean() -> None:
         a = args.format(x=f"({d.get('x', 0)} : Fin {d['n']})", pairs=pairs)
         src = LEAN_SABOTAGE.format(label=label, sig="{n : Nat} " + sig, body=body, n=d["n"], profile=prof,
                                    args=a, real=real)
-        f = ROOT / ".work" / "certs" / "Voting_sabotage_tmp.lean"
+        f = ROOT / ".work" / "certs" / sbt.name("Voting", ".lean")
         f.parent.mkdir(parents=True, exist_ok=True)
         try:
             f.write_text(src, encoding="utf-8", newline="\n")

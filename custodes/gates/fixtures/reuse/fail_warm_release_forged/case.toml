@@ -1,0 +1,3 @@
+# A32: a warm release offered a PASS receipt for the current key signed by a key not in keys/allowed_signers.
+[case]
+scenario = "warm_release_forged"

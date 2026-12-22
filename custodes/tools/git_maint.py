@@ -23,7 +23,10 @@ exact command that resolves it. The kinds:
   prunable              a clean worktree whose branch's PR is MERGED, with no commit after the PR's head
   copy-drift            an external copy differs from its repository file (~/.config/custodes/copies.toml)
 
-Generated files are declared in custodes/tools/generated.toml (paths, generator command, check command). "Merged"
+Generated files are declared in custodes/tools/generated.toml (paths, generator command, check command). An entry
+with tracked = false (R039: the feature audit and both repository maps) is gitignored build output published by CI:
+its check is that the generator runs, exits 0 and is deterministic, and fix, rebase-main and the hooks never commit
+its paths (rebase-main only resolves a leftover conflict on them by taking main's side, which deleted them). "Merged"
 is read from the PR state through gh, never from git ancestry: squash merges leave the branch's commits off main.
 
 fix applies only safe, local, reversible actions and prints each: it regenerates every stale (or uncommitted)
@@ -35,6 +38,11 @@ origin/main and finishes the rebase itself only when every conflicted path is a 
 (main's side is taken, then everything is regenerated and committed); any other conflict aborts the rebase.
 publish (push and open a PR) and prune (remove prunable worktrees, --yes) are explicit only, never run by a hook.
 Every applied fix, rebase resolution and copy sync appends one draft incident (custodes_cert.incidents).
+
+The kind "prunable" here means a merged, clean worktree; git's own "prunable" (git worktree list) means a stale
+administrative entry whose directory is already gone. Worktree lifecycle (provision, retire with an inventory, reclaim
+only with the owner's recorded authorization, refusal of load-bearing worktrees) is tools/worktree_life.py; prune is
+outside that registry, so worktree_life.py reclaim is the governed path for removing a worktree.
 """
 from __future__ import annotations
 
@@ -185,6 +193,7 @@ class Generated:
     check: tuple[str, ...]
     requires: str
     pdf_flag: str = ""
+    tracked: bool = True      # False (R039): the files are gitignored build output; git_maint never commits them
 
 
 @dataclass(frozen=True)
@@ -200,7 +209,12 @@ class Registry:
         return f"{self.remote}/{self.main}"
 
     def paths(self) -> set[str]:
-        return {p for g in self.entries for p in g.paths}
+        """The tracked generated paths: the only ones git_maint regenerates and commits."""
+        return {p for g in self.entries if g.tracked for p in g.paths}
+
+    def untracked_paths(self) -> set[str]:
+        """The paths of entries with tracked = false: never committed, never tracked (tests/test_untracked_generated.py)."""
+        return {p for g in self.entries if not g.tracked for p in g.paths}
 
 
 def _str_list(v: object, what: str) -> tuple[str, ...]:
@@ -238,9 +252,12 @@ def load_registry(path: Path) -> Registry:
         if not isinstance(name, str) or not name or not isinstance(requires, str) or not requires \
                 or not isinstance(pdf, str):
             raise SetupError(f"{path}: generated entry {n} needs a name and a requires path (strings)")
+        trk = ent.get("tracked", True)
+        if not isinstance(trk, bool):
+            raise SetupError(f"{path}: {name}.tracked must be true or false")
         entries.append(Generated(name, _str_list(ent.get("paths"), f"{path}: {name}.paths"),
                                  _str_list(ent.get("generate"), f"{path}: {name}.generate"),
-                                 _str_list(ent.get("check"), f"{path}: {name}.check"), requires, pdf))
+                                 _str_list(ent.get("check"), f"{path}: {name}.check"), requires, pdf, trk))
     return Registry(tuple(entries), behind, remote, main, str(path))
 
 
@@ -248,13 +265,34 @@ def expand(argv: Sequence[str]) -> list[str]:
     return [sys.executable if a == "{python}" else a for a in argv]
 
 
-def stale_entries(top: Path, reg: Registry) -> tuple[list[tuple[Generated, str]], list[str]]:
-    """The registered entries whose own check fails here, with its detail, and notes on entries not checked."""
+def untracked_problem(top: Path, g: Generated) -> str | None:
+    """An entry with tracked = false is sound when its generator runs, exits 0 and is deterministic: the generator's
+    own check right after a generation passes, i.e. a second generation equals the first (PDFs are not generated here:
+    pdflatex output is not compared). There is no committed copy to compare with."""
+    argv = expand(g.generate) + ([g.pdf_flag] if g.pdf_flag else [])
+    r = run(argv, top)
+    if r.returncode != 0:
+        return f"{g.name}: generator exited {r.returncode}: {tail(r.stderr or r.stdout, 1)}"
+    r = run(expand(g.check), top)
+    if r.returncode != 0:
+        return (f"{g.name}: not deterministic, a second generation differs (exit {r.returncode}): "
+                f"{tail(r.stderr or r.stdout, 1)}")
+    return None
+
+
+def stale_entries(top: Path, reg: Registry, tracked_only: bool = False) -> tuple[list[tuple[Generated, str]], list[str]]:
+    """The registered entries whose own check fails here, with its detail, and notes on entries not checked.
+    A tracked = false entry is judged by untracked_problem (runs, exits 0, deterministic) unless tracked_only."""
     stale: list[tuple[Generated, str]] = []
     notes: list[str] = []
     for g in reg.entries:
         if not (top / g.requires).is_file():
             notes.append(f"{g.name}: generator {g.requires} absent in this checkout; not checked")
+            continue
+        if not g.tracked:
+            why = None if tracked_only else untracked_problem(top, g)
+            if why:
+                stale.append((g, why))
             continue
         r = run(expand(g.check), top)
         if r.returncode != 0:
@@ -264,6 +302,11 @@ def stale_entries(top: Path, reg: Registry) -> tuple[list[tuple[Generated, str]]
 
 def tracked(top: Path, path: str) -> bool:
     return bool(git(top, "ls-files", "--", path).stdout.strip())
+
+
+def tracked_violations(top: Path, reg: Registry) -> list[str]:
+    """Paths of tracked = false entries that git tracks anyway (a regenerated file committed back, R039)."""
+    return sorted(p for p in reg.untracked_paths() if tracked(top, p))
 
 
 # ------------------------------------------------------------------------------------------ worktrees
@@ -418,8 +461,9 @@ def analyze(wt: Worktree, base: Registry, prs: PRIndex, opts: Opts, current: boo
     if "generated-stale" in opts.kinds:
         stale, notes = stale_entries(p, reg)
         f.notes += notes
-        for _g, detail in stale:
-            add("generated-stale", detail, f"{me()} fix --repo {q}")
+        for g, detail in stale:
+            add("generated-stale", detail, f"{me()} fix --repo {q}" if g.tracked
+                else f"repair the generator {g.requires} (its output is gitignored; nothing to commit)")
     # dirty-generated-only / dirty
     f.changed = changed_paths(p)
     gen = reg.paths()
@@ -597,11 +641,11 @@ def fix_generated(top: Path, reg: Registry, label: str, record: bool = True) -> 
     gen = reg.paths()
     changed = changed_paths(top)
     others = [c for c in changed if c not in gen]
-    stale, notes = stale_entries(top, reg)
+    stale, notes = stale_entries(top, reg, tracked_only=True)
     for n in notes:
         print(f"git_maint: note: {n}")
     names = {g.name for g, _ in stale}
-    todo = [g for g in reg.entries if (top / g.requires).is_file()
+    todo = [g for g in reg.entries if g.tracked and (top / g.requires).is_file()
             and (g.name in names or any(p in changed for p in g.paths))]
     if not todo:
         print("git_maint: generated files current")
@@ -618,7 +662,7 @@ def fix_generated(top: Path, reg: Registry, label: str, record: bool = True) -> 
             if r.returncode != 0:
                 print(f"git_maint: {g.name} generator failed: {tail(r.stderr or r.stdout)}; nothing committed")
                 return 1, None
-        todo = [g for g, _ in stale_entries(top, reg)[0]]
+        todo = [g for g, _ in stale_entries(top, reg, tracked_only=True)[0]]
         if not todo:
             break
     if todo:
@@ -725,7 +769,7 @@ def cmd_rebase_main(top: Path, reg: Registry, fetch: bool) -> int:
             return 2
     before = git_out(top, "rev-parse", "HEAD")
     env = {HOOK_OFF: "off", "GIT_EDITOR": "true"}
-    gen = reg.paths()
+    gen = reg.paths() | reg.untracked_paths()   # a branch still editing a file main untracked: main's side (deleted)
     first = git(top, "rebase", reg.main_ref, extra=env)
     resolved: list[str] = []
     while in_progress(top) == "rebase":
@@ -768,8 +812,8 @@ def cmd_publish(top: Path, reg: Registry, title: str, body: Path) -> int:
         print(f"git_maint: body file {body} not found")
         return 2
     stale, _ = stale_entries(top, reg)
-    blocking = [Finding("generated-stale", str(top), br, d, f"{me()} fix --repo {shlex.quote(str(top))}")
-                for _g, d in stale]
+    blocking = [Finding("generated-stale", str(top), br, d, f"{me()} fix --repo {shlex.quote(str(top))}" if g.tracked
+                        else f"repair the generator {g.requires} (its output is gitignored)") for g, d in stale]
     blocking += copy_findings(top)[0]
     if blocking:
         for b in blocking:

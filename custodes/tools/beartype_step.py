@@ -1,6 +1,14 @@
 """Beartype tool step (steps.toml id `beartype`), and the claw activation the test suite uses.
 
-Usage: python tools/beartype_step.py --result FILE [--registry steps.toml]
+Usage: python tools/beartype_step.py --result FILE [--registry steps.toml] [--from-parts DIR --parts N]
+       python tools/beartype_step.py --part K/N --part-out FILE
+
+Parts (v0.1.8.2, optimization F2): the suite runs as N runner steps at once (steps beartype_part1..N), each
+`--part K/N` running its share of tests/test_*.py (tools/pytest_parts.py: by measured seconds) under the claw,
+with its own record directory, and writing its counts, command and records to --part-out. The beartype step then
+merges them (--from-parts): it recomputes the partition and refuses parts that did not run exactly their files,
+so together they ran the whole suite once; the certificate's command is the suite's (SUITE_ARGS), with each
+part's command under part_commands. With a part result missing, the step runs the whole suite itself.
 
 As a library (loaded by tests/conftest.py by file path, never imported by the shipped package):
   activate(root)  turns on beartype.claw for the project's own code, custodes_cert, gates, tools and the
@@ -11,7 +19,8 @@ As a library (loaded by tests/conftest.py by file path, never imported by the sh
   When CUSTODES_BEARTYPE_RECORD names a directory, every process with the claw on writes there, at exit, the
   modules the claw actually decorated (loaded by beartype's own loader), with the sha256 of each file.
 
-As a step: runs `python -m pytest tests/ -q` out of process with the claw on and a record directory, and
+As a step: runs `python -m pytest tests/ -m "not lean_kernel" -q` (SUITE_ARGS, the suite pytest_scripts runs)
+out of process with the claw on and a record directory, and
 writes the tool step result JSON (docs/plans/ALL_GREEN_PLAN.md, "Tool step result format") to FILE.
 scope_actual.files is the set of project files the claw decorated in that run, gathered from the records,
 never from a glob; a decorated scratch copy (the suite copies python/ to a temporary directory) counts for its
@@ -30,6 +39,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from types import ModuleType
 from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +51,9 @@ MARKER = "__claw_state_beartype__"           # global the claw injects into each
 TOP_PACKAGES = ("custodes_cert", "gates", "tools")
 FAMILIES = ["runtime_types"]
 FAULT_TEST = "tests/test_beartype_claw.py"
+# the suite as pytest_scripts runs it: the lean_kernel tests (Lean toolchain, kernels, G3) are the pytest_lean
+# step's, and run without the claw (v0.1.8.2: the whole suite under the claw hit the N2 test's 12 min of G3)
+SUITE_ARGS = ["tests/", "-m", "not lean_kernel"]
 
 
 def claw_packages(root: Path) -> tuple[str, ...]:
@@ -248,28 +261,143 @@ def run_pytest(py: str, root: Path, args: list[str], env: dict[str, str]) -> tup
     return cmd, r.stdout + r.stderr, r.returncode
 
 
+PART_SCHEMA = "custodes.beartype-part/1"
+
+
+def parts_module() -> ModuleType:
+    """tools/pytest_parts.py, by file path (this file is also loaded by file path, by tests/conftest.py)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("custodes_pytest_parts", ROOT / "tools" / "pytest_parts.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def claw_env(record_dir: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in (CLAW_ENV, ACTIVE_ENV, RECORD_ENV)}
+    env[RECORD_ENV] = str(record_dir)
+    return env
+
+
+def read_records(record_dir: Path) -> list[dict[str, object]]:
+    return [cast("dict[str, object]", json.loads(p.read_text(encoding="utf-8")))
+            for p in sorted(record_dir.glob("*.json"))]
+
+
+def failure_text(out: str, limit: int = 150) -> list[str]:
+    """The failure and error sections of pytest's output (assertion messages and tracebacks), at most `limit` lines,
+    so a failure that appears only under load or the claw can be read from the step's log instead of rerun
+    (smoke runs of 20 December 2026 printed only the test name). Empty when pytest printed none."""
+    lines = out.splitlines()
+    start = next((i for i, ln in enumerate(lines) if re.match(r"^=+ (FAILURES|ERRORS) =+$", ln)), None)
+    if start is None:
+        return []
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^=+ (warnings summary|short test summary info) ", lines[i])),
+               len(lines))
+    return [ln[:300] for ln in lines[start:end]][:limit]
+
+
+def run_part(spec: str, out_path: Path) -> int:
+    """Run part K of N of the suite under the claw; write counts, command, files and records to out_path."""
+    pp = parts_module()
+    k, n = pp.parse_part(spec)
+    files: list[str] = pp.partition(n, ROOT)[k - 1]
+    with tempfile.TemporaryDirectory(prefix="custodes-beartype-part-") as td:
+        cmd, out, rc = run_pytest(sys.executable, ROOT, [*files, *SUITE_ARGS[1:]], claw_env(Path(td) / "records"))
+        records = read_records(Path(td) / "records")
+    passed, failed, skipped, errors = parse_pytest(out)
+    doc = {"schema": PART_SCHEMA, "part": k, "parts": n, "files": files, "command": cmd, "exit": rc,
+           "pass": passed, "fail": failed, "skipped": skipped, "errors": errors, "records": records,
+           "failing": [ln for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR "))],
+           "failure_text": failure_text(out)}
+    out_path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+    print(f"beartype part {k}/{n}: {len(files)} files: {passed} passed, {failed} failed, {skipped} skipped, "
+          f"{errors} errors (exit {rc})")
+    for ln in cast("list[str]", doc["failing"]):
+        print(f"  {ln}")
+    for ln in cast("list[str]", doc["failure_text"]):
+        print(f"    | {ln}")
+    return 0 if rc == 0 and failed == 0 and errors == 0 else 1
+
+
+def merge_parts(folder: Path, n: int) -> tuple[list[str], str, int, list[dict[str, object]], list[list[str]]]:
+    """(suite command, summary line, exit, records, part commands) from the N part results in `folder`. Refuses
+    (StepError) a part that ran other files than the partition gives it now, so together the parts are exactly
+    the suite, each file once."""
+    pp = parts_module()
+    want: list[list[str]] = pp.partition(n, ROOT)
+    tot = [0, 0, 0, 0]
+    codes: list[int] = []
+    records: list[dict[str, object]] = []
+    cmds: list[list[str]] = []
+    for k in range(1, n + 1):
+        p = folder / f"beartype_part{k}.json"
+        doc = cast("dict[str, object]", json.loads(p.read_text(encoding="utf-8")))
+        if doc.get("schema") != PART_SCHEMA or doc.get("part") != k or doc.get("parts") != n:
+            raise StepError(f"{p.name} is not part {k}/{n} of this run")
+        if doc.get("files") != want[k - 1]:
+            raise StepError(f"{p.name} ran other files than part {k}/{n} of the suite (the partition changed?)")
+        for i, key in enumerate(("pass", "fail", "skipped", "errors")):
+            tot[i] += int(str(doc.get(key, 0)))
+        codes.append(int(str(doc.get("exit", 2))))
+        records += cast("list[dict[str, object]]", doc.get("records", []))
+        cmds.append([str(x) for x in cast("list[object]", doc.get("command", []))])
+    every = sorted(f for part in want for f in part)
+    if every != pp.test_files(ROOT):
+        raise StepError("the parts do not cover the suite")
+    rc = max(codes) if any(codes) else 0
+    summary = f"{tot[0]} passed, {tot[1]} failed, {tot[2]} skipped, {tot[3]} errors"
+    return [sys.executable, "-m", "pytest", *SUITE_ARGS, "-q"], summary, rc, records, cmds
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0] if __doc__ else None)
-    ap.add_argument("--result", required=True, help="write the tool step result JSON here")
+    ap.add_argument("--result", help="write the tool step result JSON here")
     ap.add_argument("--registry", default=str(ROOT / "steps.toml"), help="the step registry (default steps.toml)")
+    ap.add_argument("--part", help="run only part K/N of the suite (with --part-out)")
+    ap.add_argument("--part-out", help="write the part's result here")
+    ap.add_argument("--from-parts", help="folder holding beartype_part1..N.json of this run")
+    ap.add_argument("--parts", type=int, default=3, help="number of parts (default 3)")
     a = ap.parse_args(argv)
+    if a.part:
+        if not a.part_out:
+            print("beartype step: --part needs --part-out", file=sys.stderr)
+            return 2
+        try:
+            return run_part(str(a.part), Path(a.part_out))
+        except (StepError, OSError, ValueError) as e:
+            print(f"beartype step: could not run part {a.part}: {e}", file=sys.stderr)
+            return 2
+    if not a.result:
+        print("beartype step: --result is required", file=sys.stderr)
+        return 2
     py = sys.executable
     t0 = time.monotonic()
+    part_cmds: list[list[str]] = []
     try:
         from importlib.metadata import version as dist_version
         ver = dist_version("beartype")
         declared = declared_files(ROOT, Path(a.registry), "beartype")
+        folder = Path(a.from_parts) if a.from_parts else None
+        have_parts = folder is not None and all((folder / f"beartype_part{k}.json").is_file()
+                                                for k in range(1, a.parts + 1))
         with tempfile.TemporaryDirectory(prefix="custodes-beartype-") as td:
-            env = {k: v for k, v in os.environ.items() if k not in (CLAW_ENV, ACTIVE_ENV, RECORD_ENV)}
-            env[RECORD_ENV] = str(Path(td) / "records")
-            cmd, out, rc = run_pytest(py, ROOT, ["tests/"], env)
-            records: list[dict[str, object]] = []
-            for p in sorted((Path(td) / "records").glob("*.json")):
-                records.append(cast("dict[str, object]", json.loads(p.read_text(encoding="utf-8"))))
+            env = claw_env(Path(td) / "records")
+            if have_parts:
+                assert folder is not None
+                cmd, summary_line, rc, records, part_cmds = merge_parts(folder, int(a.parts))
+                out = summary_line
+            else:
+                if folder is not None:
+                    print(f"beartype step: part results missing in {folder}: running the whole suite here")
+                cmd, out, rc = run_pytest(py, ROOT, SUITE_ARGS, env)
+                records = read_records(Path(td) / "records")
             env_off = dict(env, **{CLAW_ENV: "0"})
             env_off.pop(RECORD_ENV)
             _, out_off, rc_off = run_pytest(py, ROOT, [FAULT_TEST], env_off)
-    except (StepError, OSError) as e:
+    except (StepError, OSError, ValueError) as e:
         print(f"beartype step: could not run: {e}", file=sys.stderr)
         return 2
     passed, failed, skipped, errors = parse_pytest(out)
@@ -291,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     caught = rc_off == 1 and off_failed > 0
     res: dict[str, object] = {
         "tool": "beartype", "version": ver, "command": cmd,
+        **({"part_commands": part_cmds} if part_cmds else {}),
         "scope_actual": {"files": dict(sorted(files.items())), "families": FAMILIES},
         "coverage": {"checked": len(files), "in_scope": len(declared)},
         "result": {"pass": passed, "fail": failed + errors, "skipped": skipped, "exit": rc,

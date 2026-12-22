@@ -1,0 +1,27 @@
+% The learning loop: a good-enough candidate is snapped to an exact grid, checked, and the verdict (a kept result or a
+% certified refusal) becomes the starting knowledge of the next round. Drawn from the pipeline's own stages.
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  st/.style={draw,rounded corners=3pt,align=center,minimum width=33mm,minimum height=9mm,inner sep=2.5pt},
+  un/.style={st,fill=orange!12},
+  ex/.style={st,fill=blue!8},
+  ok/.style={st,fill=green!12},
+  no/.style={st,fill=red!10},
+  lab/.style={font=\scriptsize\itshape,align=center}]
+  \node[un] (cand) at (0,0) {\textbf{1. Good-enough candidate}\\[-1pt]\scriptsize approximate, untrusted};
+  \node[ex] (snap) at (5.0,0) {\textbf{2. Snap to the grid}\\[-1pt]\scriptsize exact rationals, stated denominator};
+  \node[ex] (cert) at (10.0,0) {\textbf{3. Certificate}\\[-1pt]\scriptsize a few exact numbers};
+  \node[ex] (kern) at (10.0,-2.5) {\textbf{4. Independent check}\\[-1pt]\scriptsize Lean kernel, a second checker};
+  \node[ok] (yes) at (5.0,-5.0) {\textbf{5a. Kept result}\\[-1pt]\scriptsize witness, signed record, library};
+  \node[no] (nope) at (10.0,-5.0) {\textbf{5b. Certified refusal}\\[-1pt]\scriptsize obstruction or counterexample};
+  \node[un] (learn) at (0,-5.0) {\textbf{6. Better person, better tool}\\[-1pt]\scriptsize understanding and library both grow};
+  \draw[->] (cand) -- (snap);
+  \draw[->] (snap) -- (cert);
+  \draw[->] (cert) -- (kern);
+  \draw[->] (kern.south) -- ++(0,-0.45) -| node[pos=0.25,above,lab] {accepted} (yes.north east);
+  \draw[->] (kern) -- (nope) node[pos=0.5,right,lab] {rejected};
+  \draw[->] (yes) -- (learn);
+  \draw[->] (nope.south) -- ++(0,-0.6) -| (learn.south) node[pos=0.25,below,lab] {the refusal says where the candidate was wrong};
+  \draw[->,very thick] (learn.north) -- (cand.south) node[pos=0.5,left,lab] {next round starts\\from the checked result};
+  \node[lab,anchor=south] at (5.0,0.65) {search and rounding may be wrong; they are never trusted};
+  \node[lab,anchor=north] at (10.0,-0.55) {only this and below is believed};
+\end{tikzpicture}

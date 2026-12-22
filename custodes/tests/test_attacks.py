@@ -14,9 +14,9 @@ from gates import attacks  # noqa: E402
 META = ROOT / "gates" / "fixtures" / "attacks_g0"
 
 
-def test_catalogue_has_31_rows_with_strings() -> None:
+def test_catalogue_has_32_rows_with_strings() -> None:
     cat = attacks.read_catalogue()
-    assert list(cat) == [f"A{i:02d}" for i in range(1, 32)]
+    assert list(cat) == [f"A{i:02d}" for i in range(1, 33)]
     assert all(r.reason and r.reason in r.reason_cell for r in cat.values())
 
 

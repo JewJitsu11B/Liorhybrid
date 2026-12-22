@@ -13,6 +13,11 @@
 # --preflight runs the general preflight (python/custodes_cert/preflight.py: toolchain, pinned binaries, tree,
 #   disk, the memory budget against the pool, forbidden flags in COMMAND) before reserving or running anything;
 #   a refusal exits 2 with its named reason and records nothing. --preflight-g3 adds the G3 checks.
+# --disk GB (default 10) is the GB the command may write. Before anything else (preflight, reservation, run),
+#   every filesystem holding the checkout, the working folder or ~/.cache/custodes must have free at least GB
+#   plus a reserve of 50 GB ($CUSTODES_DISK_RESERVE_GB overrides), as the preflight's disk hold requires
+#   (python/custodes_cert/preflight.py). A shortfall prints "HOLD: insufficient disk: PATH ..." with the free
+#   and needed GB, exits 2 and runs nothing: a hold for the machine, not a result of the command.
 # Peak memory: the command runs in its own cgroup scope (the --budget or --cap scope, or one made for it), and the
 #   peak is the larger of that scope's memory.peak (tools/cgpeak.sh; every process the scope held, page cache
 #   included, as the cap counts it) and /usr/bin/time's largest reaped process. Processes the command leaves
@@ -29,7 +34,7 @@
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 PY="${CUSTODES_PYTHON:-$HOME/.venvs/custodes/bin/python}"
-usage="usage: tools/timed.sh ID [--variant V] [--budget auto|GB] [--priority P] [--lock] [--cap SIZE] [--note TEXT] [--preflight|--preflight-g3] -- COMMAND..."
+usage="usage: tools/timed.sh ID [--variant V] [--budget auto|GB] [--priority P] [--lock] [--cap SIZE] [--note TEXT] [--disk GB] [--preflight|--preflight-g3] -- COMMAND..."
 incident() {   # incident PHASE CATEGORY WHAT [EXIT]: a draft record; never fails, never changes an exit code
   PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.incidents capture --source timed.sh \
     --phase "$1" --category "$2" --what "$3" --step "${id:-?}" ${4:+--exit-code "$4"} 2>&1 >/dev/null \
@@ -43,9 +48,10 @@ settle() {   # settle --pass|--error ID: verify or reopen this series' incidents
 }
 errored=0
 id="${1:?$usage}"; shift
-variant=""; lock=0; cap=""; note=""; budget=""; priority="normal"; preflight=""
+variant=""; lock=0; cap=""; note=""; budget=""; priority="normal"; preflight=""; disk=10
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do
   case "$1" in
+    --disk) disk="$2"; shift 2 ;;
     --preflight) preflight=general; shift ;;
     --preflight-g3) preflight=g3; shift ;;
     --variant) variant="$2"; shift 2 ;;
@@ -65,10 +71,35 @@ if [ -n "$budget" ] && { [ $lock = 1 ] || [ -n "$cap" ]; }; then
   echo "timed.sh: --budget sets its own cap and replaces --lock; give one or the other" >&2
   incident launch E-LAUNCH "timed.sh $id: --budget given with --lock or --cap"; exit 2
 fi
+num='^[0-9]+([.][0-9]+)?$'
+reserve="${CUSTODES_DISK_RESERVE_GB:-50}"
+if ! [[ "$disk" =~ $num ]] || ! [[ "$reserve" =~ $num ]]; then
+  echo "timed.sh: --disk ($disk) and CUSTODES_DISK_RESERVE_GB ($reserve) must be non-negative numbers of GB" >&2
+  incident launch E-LAUNCH "timed.sh $id: malformed --disk or CUSTODES_DISK_RESERVE_GB"; exit 2
+fi
+existing() { local d="$1"; while [ ! -e "$d" ] && [ "$d" != / ]; do d=$(dirname "$d"); done; printf '%s' "$d"; }
+seen_fs=" "
+for spot in "$root:checkout" "$PWD:working folder" "$HOME/.cache/custodes:cache folder"; do
+  dpath=$(existing "${spot%:*}"); what="${spot##*:}"
+  row=$(df -Pk "$dpath" 2>/dev/null | awk 'NR==2 {print $1 "|" $4}')
+  [ -n "$row" ] || { echo "timed.sh: df cannot read $dpath; holding $id" >&2
+    incident launch E-RES "timed.sh $id: df cannot read $dpath"; exit 2; }
+  fs="${row%%|*}"; avail_kb="${row##*|}"
+  case "$seen_fs" in *" $fs "*) continue ;; esac
+  seen_fs="$seen_fs$fs "
+  hold=$(awk -v a="$avail_kb" -v n="$disk" -v r="$reserve" -v p="$dpath" -v w="$what" 'BEGIN {
+    free = a * 1024 / 1e9; want = n + r
+    if (free < want) printf "HOLD: insufficient disk: %s (%s): %.1f GB free, %.1f GB needed (declared %g GB + reserve %g GB); free space or move the run to a larger disk, then rerun", p, w, free, want, n, r }')
+  if [ -n "$hold" ]; then
+    echo "$hold" >&2
+    echo "timed.sh: $id held for disk; nothing was run or recorded" >&2
+    incident launch E-RES "timed.sh $id: $hold" 2; exit 2
+  fi
+done
 pyenv() { PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$@"; }
 ledger() { pyenv "$PY" -m custodes_cert.timings "$@"; }
 if [ -n "$preflight" ]; then
-  pf=(--root "$root" --no-lock); [ "$preflight" = g3 ] && pf+=(--g3)
+  pf=(--root "$root" --no-lock --disk-gb "$disk"); [ "$preflight" = g3 ] && pf+=(--g3)
   case "$budget" in ''|auto) ;; *) pf+=(--budget-gb "$budget") ;; esac
   pfo=$(pyenv "$PY" -m custodes_cert.preflight "${pf[@]}" -- "$@" 2>&1); pfrc=$?
   [ -n "$pfo" ] && printf '%s\n' "$pfo"

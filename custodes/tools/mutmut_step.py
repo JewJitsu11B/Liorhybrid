@@ -1,6 +1,17 @@
 """Mutation testing tool step (steps.toml id `mutmut`).
 
-Usage: python tools/mutmut_step.py --result FILE [--jobs N] [--incremental] [--no-fault] [--only GLOB ...]
+Usage: python tools/mutmut_step.py --result FILE [--jobs N] [--stage DIR [--incremental]] [--no-fault] [--only GLOB ...]
+
+Stage (v0.1.8.2): each run stages into a private folder made for it beside its result file
+(<result dir>/mutmut-stage-<unique>/, with stage/ and stage_fault/ inside), deleted when the step ends. The
+shared ~/.cache/custodes-mutmut/stage is gone: two runs staging into it at once overwrote each other's tree and
+results (19 Dec 2026 release: 452 killed of 2,276, most "not checked", planted fault missed; 2,407 killed on 18
+Dec). --stage DIR names a folder to keep (needed by --incremental); it is never deleted.
+
+ERROR, not FAIL, when the run says nothing about the tests: when more than half of the selected mutants (or of
+the planted run's) are "not checked", or the stage cannot be made or read, the step exits 2 and names the cause
+(full disk, a stage another process changed, killed workers). A FAIL is kept for surviving mutants of a run that
+did check them.
 
 --only limits the run to the mutants matching the globs (mutmut names, e.g. 'custodes_cert.schema.*');
 scope_actual.files and coverage then hold only the files and mutants those globs select. The planted
@@ -23,8 +34,8 @@ faults[0] is the planted check: a second stage with one real assertion deleted f
 (PLANT_FILE, PLANT_LINE), run on the mutants of one function only (PLANT_GLOB); it is caught when some
 mutant killed in the real run survives in the planted one, and that function's kill count drops. --no-fault skips it (the fault is then reported as not caught, and the step fails).
 
---incremental keeps the stage's earlier results (only valid when no source file changed since; the
-default is a fresh run). Exit: 0 every mutant killed or equivalent and the fault caught, 1 otherwise,
+--incremental keeps the stage's earlier results (only with --stage; only valid when no source file changed
+since; the default is a fresh run). Exit: 0 every mutant killed or equivalent and the fault caught, 1 otherwise,
 2 could not run."""
 from __future__ import annotations
 
@@ -32,7 +43,6 @@ import argparse
 import fnmatch
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
@@ -51,8 +61,8 @@ else:
 
 ROOT = Path(__file__).resolve().parent.parent
 EQUIV = ROOT / "tools" / "mutmut_equivalent.toml"
-STAGE = Path(os.environ.get("MUTMUT_STAGE", Path.home() / ".cache" / "custodes-mutmut" / "stage"))
-FAULT_STAGE = STAGE.parent / "stage_fault"
+NOT_CHECKED = "not checked"
+NOT_CHECKED_SHARE = 0.5   # above this share of "not checked" mutants a run is unusable: ERROR, never FAIL
 # staged top-level folder -> checkout folder
 STAGED = {"custodes_cert": "python/custodes_cert", "gates": "gates"}
 
@@ -205,10 +215,30 @@ def table(st: dict[str, str], equiv: set[str]) -> dict[str, dict[str, int]]:
     return dict(sorted(out.items()))
 
 
-def planted_fault(py: str, jobs: int, real: dict[str, str]) -> dict[str, object]:
+def unusable(st: dict[str, str], what: str) -> None:
+    """Raise StepError (ERROR) when most mutants of a run were never checked: such a run says nothing about the
+    tests, so it must not read as surviving mutants (FAIL)."""
+    n = sum(1 for s in st.values() if s == NOT_CHECKED)
+    if st and n > NOT_CHECKED_SHARE * len(st):
+        raise StepError(f"{what}: {n} of {len(st)} mutants not checked, so the run is unusable, not a test result "
+                        f"(likely a full disk, a stage another process changed, or killed workers)")
+
+
+def private_stage(result: Path) -> Path:
+    """A folder for this run's stages, beside its result file and named uniquely; never shared."""
+    import tempfile
+    result.parent.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix="mutmut-stage-", dir=result.parent))
+
+
+def planted_fault(py: str, jobs: int, real: dict[str, str], fault_stage: Path) -> dict[str, object]:
     fid = "mutmut_deleted_assertion"
-    _, _, summary = run_stage(FAULT_STAGE, jobs, True, [PLANT_GLOB], f"{PLANT_FILE}:{PLANT_LINE}")
-    planted = statuses(FAULT_STAGE)
+    _, _, summary = run_stage(fault_stage, jobs, True, [PLANT_GLOB], f"{PLANT_FILE}:{PLANT_LINE}")
+    # only the planted glob's mutants were run in this stage: the rest of its tens of thousands are "not checked" by
+    # design, so judging the run by all of them called every planted run unusable (19 Dec 2026 release: 58,133 of
+    # 58,145 "not checked", the step exited 2 and wrote no result)
+    planted = statuses(fault_stage, [PLANT_GLOB])
+    unusable(planted, "planted run")
     mods = {k: v for k, v in planted.items() if re.fullmatch(PLANT_GLOB.replace(".", r"\.").replace("*", ".*"), k)}
     flipped = sorted(k for k, v in mods.items() if v in SURVIVOR and real.get(k) in KILLED)
     k_real = sum(1 for k in mods if real.get(k) in KILLED)
@@ -224,28 +254,44 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0] if __doc__ else None)
     ap.add_argument("--result", required=True, help="write the tool step result JSON here")
     ap.add_argument("--jobs", type=int, default=4, help="mutant workers (default 4)")
-    ap.add_argument("--incremental", action="store_true", help="reuse the stage's earlier results")
+    ap.add_argument("--stage", help="stage in this folder and keep it (default: a private folder, deleted)")
+    ap.add_argument("--incremental", action="store_true", help="reuse the stage's earlier results (needs --stage)")
     ap.add_argument("--no-fault", action="store_true", help="skip the planted check (the step then fails)")
     ap.add_argument("--only", nargs="+", default=[], metavar="GLOB",
                     help="run only the mutants matching these mutmut name globs")
     a = ap.parse_args(argv)
+    if a.incremental and not a.stage:
+        print("mutmut step: --incremental needs --stage (a private stage starts empty)", file=sys.stderr)
+        return 2
     globs: list[str] = list(a.only)
     py = sys.executable
     gil = getattr(sys, "_is_gil_enabled", None)
     t0 = time.monotonic()
+    import shutil
+    work: Path | None = None
     try:
+        if a.stage:
+            stage = Path(a.stage).resolve()
+            fault_stage = stage.parent / f"{stage.name}_fault"
+        else:
+            work = private_stage(Path(a.result).resolve())
+            stage, fault_stage = work / "stage", work / "stage_fault"
         ver = version(py)
         gil_off = (not bool(gil()) if callable(gil) else False) and gil_off_in_mutmut(py)
-        cmd, rc, summary = run_stage(STAGE, a.jobs, not a.incremental, globs, None)
-        st = statuses(STAGE, globs)
-        files = mutated_files(STAGE, {module_of(n) for n in st} if globs else None)
+        cmd, rc, summary = run_stage(stage, a.jobs, not a.incremental, globs, None)
+        st = statuses(stage, globs)
+        unusable(st, "mutation run")
+        files = mutated_files(stage, {module_of(n) for n in st} if globs else None)
         surv = {n for n, s in st.items() if s in SURVIVOR}
-        equiv, eprobs = equivalents(STAGE, py, surv, globs)
+        equiv, eprobs = equivalents(stage, py, surv, globs)
         fault = {"id": "mutmut_deleted_assertion", "caught": False, "why": "skipped (--no-fault)"} \
-            if a.no_fault else planted_fault(py, a.jobs, st)
+            if a.no_fault else planted_fault(py, a.jobs, st, fault_stage)
     except (StepError, OSError) as e:
         print(f"mutmut step: could not run: {e}", file=sys.stderr)
         return 2
+    finally:
+        if work is not None:
+            shutil.rmtree(work, ignore_errors=True)
     killed = sum(1 for s in st.values() if s in KILLED)
     survivors = sorted(surv - equiv)
     per_module = table(st, equiv)

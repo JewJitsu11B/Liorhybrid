@@ -1,0 +1,16 @@
+% The ratchet: exploration is fallible and wanders (dashed), accepted certificates lift the floor in steps that do not
+% slip back (solid). Conceptual illustration, not measured data.
+\begin{tikzpicture}[font=\footnotesize,>=Stealth]
+  \draw[->] (0,0) -- (9.2,0) node[below left] {successive rounds of the loop};
+  \draw[->] (0,0) -- (0,4.4) node[above,align=center] {what is on record\\as checked};
+  % exploration: wanders upward but falls back
+  \draw[orange!85!black,thick,dash pattern=on 3pt off 2pt]
+    (0,0.3) -- (0.9,1.2) -- (1.5,0.7) -- (2.4,1.9) -- (3.0,1.4) -- (3.9,2.7) -- (4.5,2.1) -- (5.4,3.4) -- (6.0,2.8) -- (6.9,4.0);
+  % certified floor
+  \draw[green!50!black,very thick] (0,0.15) -- (1.0,0.15) -- (1.0,1.0) -- (2.7,1.0) -- (2.7,1.75) -- (4.2,1.75)
+    -- (4.2,2.5) -- (5.7,2.5) -- (5.7,3.3) -- (7.2,3.3) -- (7.2,3.9) -- (8.8,3.9);
+  \foreach \x/\y in {1.0/1.0, 2.7/1.75, 4.2/2.5, 5.7/3.3, 7.2/3.9}{\fill[green!50!black] (\x,\y) circle (2.2pt);}
+  \node[green!40!black,font=\scriptsize\itshape,align=left,anchor=west] at (1.12,0.55) {accepted certificate:\\a tooth catches};
+  \node[orange!70!black,font=\scriptsize\itshape,anchor=east] at (2.3,2.5) {fallible exploration};
+  \node[green!40!black,font=\scriptsize\itshape,align=left,anchor=north west] at (7.3,3.2) {nothing slips back\\without a recorded revocation};
+\end{tikzpicture}

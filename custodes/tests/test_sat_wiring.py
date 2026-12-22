@@ -7,6 +7,7 @@ Every check that can be weakened has a sabotage below: a copy named *_sabotage_t
 in a finally block), which must then miss its planted fault."""
 from __future__ import annotations
 
+import os
 import copy
 import importlib
 import json
@@ -21,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT))
 from custodes_cert import api, schema, selftest  # noqa: E402
+
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 PY = ROOT / "python"
 FS = ROOT / "gates" / "fixtures" / "famscope"
@@ -129,16 +132,16 @@ def test_locate_word_check_sabotage_is_caught() -> None:
     src = Path(api.__file__).read_text()
     old = "                elif isinstance(leaf, str) and leaf in allowed_words:\n"
     assert src.count(old) == 1
-    sab = Path(api.__file__).with_name("api_sabotage_tmp.py")
+    sab = Path(api.__file__).with_name(f"api_{SBT}_sabotage_tmp.py")
     try:
         sab.write_text(src.replace(old, "                elif isinstance(leaf, str) and shape in words:\n"))
-        m = importlib.import_module("custodes_cert.api_sabotage_tmp")
+        m = importlib.import_module(f"custodes_cert.api_{SBT}_sabotage_tmp")
         c = bundled("marg_verdict")
         c["data"]["verdict"] = "maybe"
         assert "$.data.verdict" not in [e["path"] for e in m.locate(reseal(c))], "sabotage not caught"
     finally:
         sab.unlink(missing_ok=True)
-        sys.modules.pop("custodes_cert.api_sabotage_tmp", None)
+        sys.modules.pop(f"custodes_cert.api_{SBT}_sabotage_tmp", None)
     assert not sab.exists()
 
 
@@ -218,7 +221,7 @@ def test_famscope_f3b_sabotage_is_caught(case: str, old: str, new: str) -> None:
     assert _famscope(real, FS / case).returncode == 1, case
     src = real.read_text()
     assert src.count(old) == 1, old
-    sab = ROOT / "gates" / "famscope_check_sabotage_tmp.py"
+    sab = ROOT / "gates" / f"famscope_check_{SBT}_sabotage_tmp.py"
     try:
         sab.write_text(src.replace(old, new))
         r = _famscope(sab, FS / case)

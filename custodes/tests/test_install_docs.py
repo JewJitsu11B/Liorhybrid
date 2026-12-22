@@ -133,10 +133,12 @@ def test_release_workflow_verifies_its_binaries() -> None:
     assert "exit $missing" in body
 
 
-def test_pypi_workflow_calls_the_release_workflow_after_the_tag() -> None:
+def test_pypi_workflow_calls_the_release_workflow_after_the_publish() -> None:
+    """Phase 0 item 0.5: the release (and its tag) is created by tools/release_attach.py with the signed decision
+    attached; pypi.yml publishes the verified files, then builds the CLI binaries into the same release."""
     wf = (REPO / ".github" / "workflows" / "pypi.yml").read_text(encoding="utf-8")
     binaries = wf.split("\n  binaries:\n", 1)[1]
-    assert "needs: [preflight, tag]" in binaries
+    assert "needs: [preflight, publish]" in binaries
     assert "uses: ./.github/workflows/custodes-release.yml" in binaries
     assert "tag: v${{ needs.preflight.outputs.version }}" in binaries
     assert "contents: write" in binaries
@@ -170,7 +172,10 @@ def test_wheel_carries_the_package_data_and_leaves_steps_toml_alone(tmp_path: Pa
               "custodes_cert/data/lean_manifest.json", "custodes_cert/workspace.py", "custodes_cert/leansetup.py",
               "custodes_cert/selftest_certs/det.json", "custodes_cert/selftest_certs/unitary.json"):
         assert n in names, n
-    assert "Version: 0.1.8.2" in metadata
+    # the version comes from pyproject.toml, so a release bump never needs a test edit (0.1.8.3 bump, 19 December 2026)
+    pin = re.search(r'^version = "([^"]+)"', (REPO / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    assert pin is not None
+    assert f"Version: {pin.group(1)}" in metadata
     assert relative_links(metadata) == []
     assert "## Install and first run" in metadata
     assert shipped_steps == (REPO / "python/custodes_cert/data/workspace/steps.toml").read_bytes()

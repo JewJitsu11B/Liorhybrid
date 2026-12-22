@@ -17,6 +17,8 @@ from types import ModuleType
 
 import pytest
 
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
+
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -29,7 +31,7 @@ def test_hb_faults_and_sabotage() -> None:
     assert "FAIL" not in out.replace("FAIL=0", ""), out[-3000:]
     assert "PASS=61 FAIL=0" in out, out[-500:]
     for d in ("gates", "python", "tools"):
-        assert not list((REPO / d).rglob("*_sabotage_tmp*"))
+        assert not list((REPO / d).rglob(f"*_{SBT}_sabotage_tmp*"))
 
 
 # ------------------------------------------------- G0 cases for G2 (wave 3 integration request: EM_CASES, G2_SABOTAGE)
@@ -64,6 +66,7 @@ def _g0(tmp: Path, script: Path, cases: list[Path]) -> subprocess.CompletedProce
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
 
 
+@pytest.mark.lean_kernel
 @pytest.mark.skipif(shutil.which("lake") is None, reason="needs lake (the G2 fixtures run the axiom audit)")
 def test_g2_sabotage_is_caught_by_g0(tmp_path: Path) -> None:
     """Each G2_SABOTAGE entry, applied to a copy of gates/g2_axioms.py, lets the EM_CASES fixture it aims at
@@ -78,7 +81,7 @@ def test_g2_sabotage_is_caught_by_g0(tmp_path: Path) -> None:
     control = _g0(tmp_path / "control", g2, [passing, *targets])
     assert control.returncode == 0, control.stdout[-2000:]
     src = g2.read_text(encoding="utf-8")
-    copy = g2.with_name("g2_axioms_g0_sabotage_tmp.py")
+    copy = g2.with_name(f"g2_axioms_g0_{SBT}_sabotage_tmp.py")
     try:
         for i, (label, old, new, case) in enumerate(hb.G2_SABOTAGE):
             assert src.count(old) == 1, label

@@ -14,8 +14,10 @@ from typing import cast
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import runner  # noqa: E402
+from tests import release_checklist_helper as rch  # noqa: E402  (Phase 0 item 3: launch checklist)
 
 G8 = REPO / "gates" / "g8_scope.py"
 HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
@@ -50,6 +52,7 @@ def signing(tmp: Path, root: Path, mp: pytest.MonkeyPatch, principal: str = "bat
         f'{principal} namespaces="custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1" {pub}\n')
     mp.setenv("CUSTODES_SIGNING_KEY", str(key))
     if principal == "release@author":   # a release run also needs the key's fingerprint pinned outside root
+        rch.provide(tmp, mp)            # and a valid launch checklist (Phase 0 item 3)
         pins = tmp / "pins"
         pins.mkdir(mode=0o700, exist_ok=True)
         fpr = subprocess.run(["ssh-keygen", "-lf", str(key.with_name(key.name + ".pub"))], capture_output=True,
@@ -151,6 +154,7 @@ def test_placeholders_and_single_thread_blas(tmp_path: Path) -> None:
 
 
 def test_run_first_step_listed_last_starts_first(tmp_path: Path) -> None:
+    """run_first (G0) starts first, and since v0.1.8.2 (F5) the others start beside it instead of after it."""
     body = (step("a", "print('a')") + step("b", "print('b')") + step("c", "print('c')")
             + step("late", "import time; time.sleep(0.5)", extra="run_first = true"))
     root = checkout(tmp_path, body)
@@ -166,7 +170,8 @@ def test_run_first_step_listed_last_starts_first(tmp_path: Path) -> None:
 
     rep = runner.run(reg, runner.RunConfig(jobs=4, report_dir=root / "rep"), root, on_event=on_event)
     assert rep.exit_code == 0
-    assert order[:2] == [("start", "late"), ("end", "late")], order
+    assert order[0] == ("start", "late"), order
+    assert order.index(("start", "a")) < order.index(("end", "late")), order
     assert [o.step for o in rep.outcomes] == ["a", "b", "c", "late"]
 
 

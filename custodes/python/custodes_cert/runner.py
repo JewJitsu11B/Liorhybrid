@@ -1,10 +1,16 @@
 """The custodiet runner: runs the steps of steps.toml and writes one report (docs/plans/RUNNER_API.md).
 
     python -m custodes_cert.runner --ci [--config custodiet.toml] [--steps a,b] [--jobs N] [--no-strict]
-                                   [--no-waivers] [--release] [--report-dir DIR] [--list] [--root DIR]
+                                   [--no-waivers] [--release [--cold]] [--report-dir DIR] [--list] [--root DIR]
 
 A release run (--release) refuses to start unless every gate G0 to G8 is selected, and implies --no-waivers
-and strict typing; it exits 0 only if all nine gates and every other selected step pass. The release decision
+and strict typing. A release run is warm by default (A30 as amended; owner's ruling of 18 December 2026,
+confirmed 19 December 2026: "Reuse signed receipts. I'll do cold on v0.2."): it does not set CUSTODES_COLD, so a
+gate may reuse a verdict through the verified paths only (a signed reuse receipt for the full key, a verified
+ledger entry, a key-compat acceptance); a REUSED step satisfies its gate for the release decision and is still
+reported as REUSED, never PASS (A27). `--release --cold` is the explicit cold release (v0.2): it sets
+CUSTODES_COLD=1 and CUSTODES_G3_RELEASE_COLD=1 and the policy refuses any REUSED step. The runner never adds
+--cold by itself. It exits 0 only if all nine gates and every other selected step pass. The release decision
 itself is made by the compiled Lean program `custodes-policy` (lean/Custodes/Policy/Gate.lean, its properties
 proved there): the runner writes report.json, runs the program on it, and refuses the release unless it prints
 RELEASE and its exit code agrees with the runner's. A missing or failing program refuses (fail closed).
@@ -27,7 +33,8 @@ Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 s
 (never 0: a waiver is not a pass).
 
 A step of kind "record" (A2) runs and its verdict is reported and signed, but never decides: for the exit code
-and the release it counts only through whether it ran (absent, SKIP or REUSED refuse a release).
+and the release it counts only through whether it ran (absent or SKIP refuse a release; REUSED refuses a cold
+one and counts as run in a warm one).
 
 This module is part of the shipped package: standard library only, Python 3.10 syntax. It needs a
 checkout (a folder holding steps.toml) or a workspace (`custodiet workspace init`, custodes_cert.workspace) to do
@@ -55,8 +62,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Literal, TypedDict, cast
 
-from . import (heartbeats, incidents, passledger, preflight, receipt, release_pin, sign, timings, toolcert, treehash,
-               workspace)
+from . import (heartbeats, incidents, launchcheck, passledger, preflight, receipt, release_pin, releasegate,
+               reuseforecast, sign, smoke, timings, toolcert, treehash, workspace)
 from .schema import canonical
 
 REPORT_SCHEMA = "custodes.runreport/1"
@@ -83,7 +90,7 @@ R_RELEASE_SIGNER = "release receipt not signed by the release key"
 
 STEP_REQUIRED = ("id", "group", "title", "description", "command", "needs", "est_s", "interpreter")
 STEP_OPTIONAL = ("fixtures", "scope", "strict", "run_first", "exclusive", "timeout_s", "builds", "release_arg",
-                 "kind")
+                 "kind", "disk_gb", "after", "mem_gb", "threads")
 # A2 (v0.1.8.1 step 15): a step's kind. "decide" (the default) decides release or refuse; "record" runs and its
 # verdict is reported and signed, but never decides: only whether it ran at all (Policy/Gate.lean, judgeK).
 KINDS = ("decide", "record")
@@ -95,7 +102,7 @@ TOOL_KEYS = ("pin", "version_cmd", "setup")
 RUN_KEYS = ("version", "steps", "jobs", "timeout_s", "report_dir", "strict_types", "no_waivers", "target")
 
 Status = Literal["PASS", "FAIL", "SKIP", "ERROR", "WAIVED", "REUSED"]
-_PLACEHOLDER = re.compile(r"\{(python|root|target|result|cert)\}")
+_PLACEHOLDER = re.compile(r"\{(python|root|target|result|results|cert)\}")
 _WAIVED = re.compile(r"^WAIVED G8: \[(?P<step>[^\]]+)\] (?P<rule>\S+) (?P<item>.+?): .*\| reason: (?P<reason>.*)"
                      r" \| by (?P<by>.*) \| expires (?P<expires>\S+)$")
 _LOG_LOCK = threading.Lock()   # the override log is a hash chain: one appender at a time
@@ -139,6 +146,10 @@ class Step:
     builds: tuple[str, ...] = ()   # build outputs it reads ("lean", "cli"): built once, before any step runs
     release_arg: bool = False   # a release run appends --release (G3: imported cone must be certified)
     kind: str = "decide"        # "record": runs, verdict recorded and signed, never decides (A2)
+    disk_gb: float | None = None   # GB it may write; None: the preflight's small default (disk hold)
+    after: tuple[str, ...] = ()  # steps whose end this step waits for (it reads their output); selected ones only
+    mem_gb: int | None = None    # memory it needs at peak, in whole GB: admitted only while the run's budget has room
+    threads: int = 1             # cores it keeps busy at once: it takes that many of the run's job slots (at most all)
 
     @property
     def is_tool_step(self) -> bool:
@@ -175,14 +186,19 @@ class ToolStatus:
 class RunConfig:
     """custodiet.toml, table [run], version = 1."""
     steps: list[str] | Literal["all"] = "all"
-    jobs: int = 4
+    jobs: int = 12   # thread slots (MAX_JOBS): each step takes its declared `threads` of them (F6)
     timeout_s: int = 3600
     report_dir: Path = Path("custodiet-report")
     strict_types: bool = True
     no_waivers: bool = False
     target: str = "targets/custodes.toml"
     release: bool = False   # command line only (--release), never read from or saved to custodiet.toml
+    cold: bool = False      # command line only (--release --cold): the explicit cold release (v0.2); never set by
+    #                         the runner itself, never read from custodiet.toml (A30 as amended)
     incidents: bool = True  # record process errors in the incident log (A5); False for planted-fault runs (G0)
+    checklist: Path | None = None   # command line only (--checklist): the METT-TC checklist a release needs
+    dists: Path | None = None       # command line only (--dists): the built wheels and sdist a release receipt binds
+    fail_fast: bool | None = None   # stop at the first failed deciding step; None: on for a release run (smoke.py)
 
 
 class Event(TypedDict, total=False):
@@ -301,6 +317,16 @@ def _step_timeout(t: dict[str, object], where: str) -> int | None:
     return v
 
 
+def _step_disk(t: dict[str, object], where: str) -> float | None:
+    """A step's optional disk_gb: the GB it may write, a non-negative number (the preflight's disk hold)."""
+    if "disk_gb" not in t:
+        return None
+    v = t["disk_gb"]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v >= 0:
+        raise ConfigError(f"{where} disk_gb must be a non-negative number of GB")
+    return float(v)
+
+
 def _parse_step(raw: object, n: int) -> Step:
     t = _table(raw, f"steps.toml step {n}")
     sid = _str(t.get("id"), f"steps.toml step {n} id") if "id" in t else f"#{n}"
@@ -328,7 +354,60 @@ def _parse_step(raw: object, n: int) -> Step:
                 exclusive=_bool(t["exclusive"], f"{where} exclusive") if "exclusive" in t else False,
                 timeout_s=_step_timeout(t, where), builds=_builds(t, where),
                 release_arg=_bool(t["release_arg"], f"{where} release_arg") if "release_arg" in t else False,
-                kind=_kind(t, sid, where))
+                kind=_kind(t, sid, where), disk_gb=_step_disk(t, where),
+                after=tuple(dict.fromkeys(_str_list(t["after"], f"{where} after"))) if "after" in t else (),
+                mem_gb=_mem_gb(t, where), threads=_threads(t, where))
+
+
+def _threads(t: Mapping[str, object], where: str) -> int:
+    """A step's optional threads: how many cores it keeps busy at once (default 1)."""
+    if "threads" not in t:
+        return 1
+    v = _int(t["threads"], f"{where} threads")
+    if v <= 0:
+        raise ConfigError(f"{where} threads must be positive")
+    return v
+
+
+def _mem_gb(t: Mapping[str, object], where: str) -> int | None:
+    """A step's optional mem_gb: a positive whole number of gigabytes (its measured peak, rounded up)."""
+    if "mem_gb" not in t:
+        return None
+    v = _int(t["mem_gb"], f"{where} mem_gb")
+    if v <= 0:
+        raise ConfigError(f"{where} mem_gb must be positive")
+    return v
+
+
+def _check_after(steps: Sequence[Step]) -> None:
+    """`after` names known steps, never the step itself, the preflight, G8, a run_first or an exclusive step (those
+    already run before or after every other step), and the order it sets has no cycle."""
+    by_id = {s.id: s for s in steps}
+    for s in steps:
+        for a in s.after:
+            where = f"steps.toml step {s.id!r} after"
+            if a not in by_id:
+                raise ConfigError(f"{where}: unknown step {a!r}")
+            if a == s.id:
+                raise ConfigError(f"{where}: a step cannot wait for itself")
+            if a in (PREFLIGHT_STEP, G8_STEP) or by_id[a].run_first or by_id[a].exclusive:
+                raise ConfigError(f"{where}: {a!r} already runs before or after every other step; drop it")
+        if s.after and (s.run_first or s.exclusive or s.id == G8_STEP):
+            raise ConfigError(f"steps.toml step {s.id!r}: after applies only to the main steps (not run_first, "
+                              "exclusive or g8)")
+    state: dict[str, int] = {}   # 1 on the path, 2 done
+
+    def visit(i: str, path: list[str]) -> None:
+        if state.get(i) == 2:
+            return
+        if state.get(i) == 1:
+            raise ConfigError("steps.toml `after` has a cycle: " + " -> ".join([*path, i]))
+        state[i] = 1
+        for a in by_id[i].after:
+            visit(a, [*path, i])
+        state[i] = 2
+    for s in steps:
+        visit(s.id, [])
 
 
 def _kind(t: Mapping[str, object], sid: str, where: str) -> str:
@@ -389,6 +468,7 @@ def load_registry(root: Path) -> Registry:
         unknown = [x for x in s.needs if x not in tools]
         if unknown:
             raise ConfigError(f"steps.toml step {s.id!r} needs {unknown}, which have no [tool.*] entry")
+    _check_after(steps)
     if workspace.is_workspace(root):
         # v0.1.8.2 item 3: a workspace's Lean steps must SKIP without Lean, never report PASS
         probe = tools["lean"].version_cmd if "lean" in tools else None
@@ -498,12 +578,18 @@ def with_user_tool_dirs(path: str, home: Path) -> str:
     return os.pathsep.join(parts)
 
 
+COLD_ENV = "CUSTODES_COLD"                      # "1": no gate reuses a verdict (reuse.py, passledger.py, common.py)
+G3_RELEASE_COLD_ENV = "CUSTODES_G3_RELEASE_COLD"   # "1": no ledger entry counts in G3 (g3_replay.RELEASE_COLD_ENV)
+
+
 def _env(root: Path, cold: bool = False) -> dict[str, str]:
-    """The environment of every step and build. `cold` (release runs) sets CUSTODES_COLD=1: no gate reuses a
-    verdict from a receipt (speed section: release runs are always cold)."""
+    """The environment of every step and build. `cold` (a release run with --cold, v0.2) sets CUSTODES_COLD=1 and
+    CUSTODES_G3_RELEASE_COLD=1: no gate reuses a verdict. Otherwise neither is set here (a value inherited from the
+    caller's environment is kept), so a warm release reuses through the verified paths only (A30 as amended)."""
     env = dict(os.environ)
     if cold:
-        env["CUSTODES_COLD"] = "1"
+        env[COLD_ENV] = "1"
+        env[G3_RELEASE_COLD_ENV] = "1"
     env["PATH"] = with_user_tool_dirs(env.get("PATH", ""), Path.home())
     for v in THREAD_VARS:
         env[v] = "1"
@@ -511,6 +597,12 @@ def _env(root: Path, cold: bool = False) -> dict[str, str]:
     env["CUSTODES_ROOT"] = str(root)
     env["PYTHONUNBUFFERED"] = "1"
     return env
+
+
+def run_env(root: Path, cfg: RunConfig) -> dict[str, str]:
+    """The environment of a run's steps, builds and preflight: cold only for `--release --cold` (cfg.cold). A release
+    run is warm by default; the runner never makes it cold by itself (A30 as amended, 19 December 2026)."""
+    return _env(root, cfg.cold)
 
 
 def _subst(argv: Sequence[str], values: Mapping[str, str], where: str) -> list[str]:
@@ -640,6 +732,7 @@ class _Ctx:
     tree_exclude: tuple[str, ...] = ()
     tree_hash_start: str = ""         # the tree when the run began (signed runs; the receipt records it)
     incident_sync: str | None = None  # the preflight's incident sync, for the report's notes (Hook A)
+    forecast_note: str | None = None  # the reuse forecast, current or stale, at the start of the run
 
     def emit(self, ev: Event) -> None:
         if self.on_event is not None:
@@ -652,13 +745,14 @@ class _Ctx:
              "target": str(tgt if tgt.is_absolute() else self.root / tgt)}
         if step.is_tool_step:
             v["result"] = str(self.report_dir / "results" / f"{step.id}.result.json")
+        v["results"] = str(self.report_dir / "results")   # every step's result JSON, for a step that reads another's
         return v
 
     def exec(self, step_id: str, argv: list[str], log: IO[str], kind: Literal["line", "g8"],
              timeout_s: int | None = None) -> _Exec:
         log.write("$ " + " ".join(argv) + "\n")
         token = uuid.uuid4().hex
-        env = _env(self.root, self.cfg.release)
+        env = run_env(self.root, self.cfg)
         env[STEP_TOKEN_VAR] = token
         try:
             p = subprocess.Popen(argv, cwd=self.root, env=env, stdout=subprocess.PIPE,
@@ -893,9 +987,11 @@ def _ledger_inputs(ctx: _Ctx, step: Step, tree: str) -> list[passledger.Input]:
 
 def _record_passledger(ctx: _Ctx, outcomes: Sequence[StepOutcome]) -> str | None:
     """Every step verdict of the run into the pass ledger (passledger.record), TIMEOUT and record-only included
-    (neither is ever reused). Never in a release run, never for G0 or the preflight, never inside G0 (cold), never
-    when G0 ran and did not pass, and only for a signed run whose tree did not change while it ran. Never raises,
-    never changes the result. Returns a note for the report, or None when the run does not record."""
+    (neither is ever reused). Never in a release run (recording is not reuse: a release run signs with the release
+    key, which keys/allowed_signers does not allow the pass ledger namespace, so its entries would never verify and
+    would displace verifiable ones), never in a cold run, never for G0 or the preflight, never inside G0 (cold),
+    never when G0 ran and did not pass, and only for a signed run whose tree did not change while it ran. Never
+    raises, never changes the result. Returns a note for the report, or None when the run does not record."""
     if ctx.cfg.release or ctx.signing_key is None or passledger.cold():
         return None
     g0 = next((o for o in outcomes if o.step == G0_STEP), None)
@@ -1079,6 +1175,80 @@ def _prepare_report_dir(d: Path) -> None:
             old.unlink()
 
 
+BUDGET_ENV = "CUSTODES_BUDGET_GB"   # membudget exports the gigabytes reserved for the job (tools/timed.sh --budget)
+
+
+POOL_GB = 64   # the machine's memory pool for a run when the budget scheduler names none (WSL limit, 19 Dec 2026)
+
+
+def run_budget_gb() -> int:
+    """The memory the run may use: the reservation the budget scheduler made for it, else POOL_GB."""
+    v = os.environ.get(BUDGET_ENV, "")
+    try:
+        g = int(float(v))
+    except ValueError:
+        return POOL_GB
+    return g if g > 0 else POOL_GB
+
+
+def schedule_order(steps: Sequence[Step], cheap_first: bool = False) -> list[Step]:
+    """The order ready steps start in: run_first steps (G0) first, then longest estimate first (est_s, then file
+    order), so the long steps take the first slots and the short ones fill in around them; the run lasts about as
+    long as its longest chain."""
+    pos = {s.id: i for i, s in enumerate(steps)}
+    if cheap_first:   # fail-fast: every cheap step before any long one (smoke.schedule_key)
+        return sorted(steps, key=lambda s: smoke.schedule_key(s, pos[s.id]))
+    return sorted(steps, key=lambda s: (not s.run_first, -s.est_s, pos[s.id]))
+
+
+def _run_pool(ctx: _Ctx, steps: Sequence[Step], outcomes: dict[str, StepOutcome],
+              budget_gb: int | None = None) -> None:   # None: no memory limit
+    """Run `steps` with ctx.jobs slots: a step starts once every step it names in `after` (among `steps`) has
+    ended, longest estimate first, and, when a budget is known, only while the declared mem_gb of the running
+    steps plus its own fits in it (a step alone always starts, so an oversized one cannot stall the run). A step
+    takes `threads` of the ctx.jobs slots (at most all of them), so a step that runs several processes is not
+    starved by steps started beside it."""
+    if not steps:
+        return
+    ids = {s.id for s in steps}
+    pending = schedule_order(steps, smoke.fail_fast_on(ctx.cfg))
+    running: dict[concurrent.futures.Future[StepOutcome], Step] = {}
+    done: set[str] = set()
+
+    def slots(s: Step) -> int:
+        return min(s.threads, ctx.jobs)
+
+    def fits(s: Step) -> bool:
+        if not running:
+            return True
+        if sum(slots(r) for r in running.values()) + slots(s) > ctx.jobs:
+            return False
+        if budget_gb is None or s.mem_gb is None:
+            return True
+        return sum(r.mem_gb or 0 for r in running.values()) + s.mem_gb <= budget_gb
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=ctx.jobs, thread_name_prefix="custodiet-step") as ex:
+        while pending or running:
+            for s in list(pending):
+                if sum(slots(r) for r in running.values()) >= ctx.jobs:
+                    break
+                if all(a in done or a not in ids for a in s.after) and fits(s):
+                    pending.remove(s)
+                    running[ex.submit(_run_step, ctx, s)] = s
+            if not running:   # unreachable with an acyclic `after` (load_registry checks); never spin
+                raise RunnerError("scheduler: no step can start: " + ", ".join(s.id for s in pending))
+            finished, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
+            for f in finished:
+                s = running.pop(f)
+                try:
+                    outcomes[s.id] = f.result()
+                except (RunnerError, OSError) as e:
+                    outcomes[s.id] = StepOutcome(s.id, "ERROR", 0.0, None, f"runner error: {e}", None, [])
+                    ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": str(e), "elapsed_s": 0.0})
+                done.add(s.id)
+                smoke.on_outcome(ctx, s, outcomes[s.id])   # fail-fast: the first failed deciding step stops the run
+
+
 def _run_wave(ctx: _Ctx, wave: Sequence[Step], outcomes: dict[str, StepOutcome]) -> None:
     if not wave:
         return
@@ -1109,13 +1279,31 @@ def _builds_needed(root: Path, steps: Sequence[Step]) -> list[tuple[str, list[st
     return out
 
 
+def _share_lake_packages(ctx: _Ctx, lean: Path) -> None:
+    """Before the Lean build: a worktree without .lake/packages gets the machine's shared, read-only folder for
+    its dependency key (custodes_cert/lakepkgs.py) when that folder is ready, so the build copies and rebuilds no
+    dependency. Never populates (that is `python3 -m custodes_cert.lakepkgs ensure lean`) and never touches a
+    real .lake/packages folder; when nothing is linked, Lake fetches in-tree as before."""
+    from . import lakepkgs
+    pk = lean / ".lake" / "packages"
+    if not (lean / "lake-manifest.json").is_file() or (pk.exists() and not pk.is_symlink()):
+        return
+    try:
+        lakepkgs.ensure(lean, link_only=True,
+                        say=lambda s: ctx.emit({"kind": "build", "step": "", "text": f"Lake packages: {s}"}))
+    except (lakepkgs.LakePkgsError, OSError) as e:
+        ctx.emit({"kind": "build", "step": "", "text": f"Lake packages: not shared: {e}"})
+
+
 def _build(ctx: _Ctx, steps: Sequence[Step]) -> str | None:
     """Run every needed build in order. Returns None, or why a build failed (then no step runs)."""
     for what, argv, cwd in _builds_needed(ctx.root, steps):
+        if argv[:2] == ["lake", "build"]:
+            _share_lake_packages(ctx, cwd)
         ctx.emit({"kind": "build", "step": "", "text": f"{what}: {' '.join(argv)}"})
         t0 = time.monotonic()
         try:
-            r = subprocess.run(argv, cwd=cwd, env=_env(ctx.root, ctx.cfg.release), capture_output=True, text=True,
+            r = subprocess.run(argv, cwd=cwd, env=run_env(ctx.root, ctx.cfg), capture_output=True, text=True,
                                errors="replace",
                                timeout=BUILD_TIMEOUT_S, check=False)
         except FileNotFoundError:
@@ -1133,8 +1321,9 @@ PREFLIGHT_STEP = "preflight"
 
 
 def _heavy(s: Step) -> bool:
-    """A step that builds, runs alone or replays kernels: it never starts without the preflight."""
-    return bool(s.builds) or s.exclusive or s.id == "g3"
+    """A step that builds, runs alone, replays kernels or declares a disk need (disk_gb): it never starts without
+    the preflight (and so never without its disk hold)."""
+    return bool(s.builds) or s.exclusive or s.id == "g3" or s.disk_gb is not None
 
 
 def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: list[str],
@@ -1146,7 +1335,7 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
         on_event({"kind": "start", "step": pre.id, "text": pre.title})
     steps = [s for s in reg.steps if s.id in selected and s.id != pre.id]
     plans = [preflight.StepPlan(s.id, tuple(s.command) + (("--release",) if s.release_arg and cfg.release else ()),
-                                s.timeout_s) for s in steps]
+                                s.timeout_s, s.disk_gb) for s in steps]
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     g3 = reg.step("g3") if "g3" in selected else None
     settings: preflight.G3Settings | None = None
@@ -1155,10 +1344,10 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
         settings = preflight.g3_settings(root, tgt, plans[[s.id for s in steps].index("g3")].argv, cfg.release,
                                          g3.timeout_s or cfg.timeout_s,
                                          preflight.run_variant(cfg.release, max(1, min(cfg.jobs, MAX_JOBS))))
-    env = _env(root, cfg.release)
+    env = run_env(root, cfg)
     res = preflight.Result()
     res.checks = preflight.general_checks(preflight.RunPlan(
-        root=root, steps=plans, release=cfg.release, signs=sign.enabled(root),
+        root=root, steps=plans, release=cfg.release, cold=cfg.cold, signs=sign.enabled(root),
         kinds=preflight.signing_kinds(g3 is not None, cfg.release, env), run_timeout_s=cfg.timeout_s,
         report_dir=report_dir, budget_gb=settings.budget_g if settings is not None else None, lock_held=True,
         env=env))
@@ -1169,7 +1358,8 @@ def _preflight(reg: Registry, cfg: RunConfig, root: Path, pre: Step, selected: l
     if not res.ok:
         if on_event is not None:
             on_event({"kind": "end", "step": pre.id, "status": "ERROR", "text": res.summary(), "elapsed_s": elapsed})
-        raise PreflightRefused("preflight refused the run before any step started:\n  "
+        head = (res.holds[0] + "\n") if res.holds else ""   # a disk hold leads the message (HOLD: ...)
+        raise PreflightRefused(head + "preflight refused the run before any step started:\n  "
                                + "\n  ".join(res.findings))
     if on_event is not None:
         on_event({"kind": "end", "step": pre.id, "status": "PASS", "text": res.summary(), "elapsed_s": elapsed})
@@ -1206,6 +1396,8 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
     _check_ids(selected, reg, "step selection")
     if not selected:
         raise ConfigError("step selection is empty")
+    if cfg.cold and not cfg.release:
+        raise ConfigError("--cold is a release option: it needs --release (a cold release, v0.2)")
     if cfg.release:
         absent = [g for g in RELEASE_GATES if g not in selected]
         if absent:
@@ -1243,12 +1435,18 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
         pin = release_pin.problem(root)
         if pin is not None:
             raise ConfigError(f"{pin[0]}: {pin[1]}")
+        # Phase 0 item 3: enforced here, at the point of effect, so a release launched by any script is refused
+        # without a valid METT-TC checklist for this commit (launchcheck.py); non-release runs never read one
+        why = launchcheck.release_problems(root, cfg.checklist)
+        if why:
+            raise PreflightRefused(f"{launchcheck.R_CHECKLIST}: " + "; ".join(why))
     report_dir = cfg.report_dir if cfg.report_dir.is_absolute() else root / cfg.report_dir
     _prepare_report_dir(report_dir)
     ctx = _Ctx(reg=reg, cfg=cfg, root=root, report_dir=report_dir, run_id=uuid.uuid4().hex,
                jobs=max(1, min(cfg.jobs, MAX_JOBS)), on_event=on_event,
                cancel=cancel if cancel is not None else threading.Event(), signing_key=key)
     started = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    ctx.forecast_note = _forecast_note(root)
     if cfg.incidents:
         ctx.incident_sync = _sync_incidents(root)
     if key is not None:
@@ -1269,9 +1467,9 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
             continue
         missing = [n for n in s.needs if not status[n].available]
         if missing:
-            why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
-            outcomes[s.id] = StepOutcome(s.id, "SKIP", 0.0, None, why, None, [])
-            ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": why, "elapsed_s": 0.0})
+            skip_why = "; ".join(f"needs {n}: {status[n].reason}; set up with: {status[n].setup}" for n in missing)
+            outcomes[s.id] = StepOutcome(s.id, "SKIP", 0.0, None, skip_why, None, [])
+            ctx.emit({"kind": "end", "step": s.id, "status": "SKIP", "text": skip_why, "elapsed_s": 0.0})
         else:
             runnable.append(s)
     broken = _build(ctx, runnable) if runnable else None
@@ -1281,14 +1479,17 @@ def _run(reg: Registry, cfg: RunConfig, root: Path, *, on_event: Callable[[Event
             ctx.emit({"kind": "end", "step": s.id, "status": "ERROR", "text": f"build failed: {broken}",
                       "elapsed_s": 0.0})
         return _write_reports(ctx, [outcomes[s.id] for s in steps], started)
-    # execution order: run_first steps (G0) to completion, then the rest in file order, then each exclusive
-    # step alone (it brings its own threads; running it beside others starves both), g8 last
+    # execution order: every step in one pool, run_first steps (G0) first, then longest estimate first, each
+    # starting once the steps it names in `after` have ended and its threads and mem_gb fit the run's pool; then
+    # each exclusive step alone (none in the shipped registry since v0.1.8.2: a serial tail made a release take
+    # the sum of those steps on top of the longest one); g8 last. G0 is no longer a barrier (F5): the other steps
+    # start beside it, and their verdicts count only through the report, written after every step (G0 included)
+    # has ended, so a G0 failure fails the run exactly as before (exit 1), whatever the others found.
     rest = [s for s in runnable if s.id != G8_STEP]
-    waves = [[s for s in rest if s.run_first and not s.exclusive],
-             [s for s in rest if not s.run_first and not s.exclusive]]
-    waves += [[s] for s in rest if s.exclusive]
-    for wave in waves:
-        _run_wave(ctx, wave, outcomes)
+    _run_pool(ctx, [s for s in rest if not s.exclusive], outcomes, run_budget_gb())
+    for s in rest:
+        if s.exclusive:
+            _run_wave(ctx, [s], outcomes)
     g8 = next((s for s in runnable if s.id == G8_STEP), None)
     if g8 is not None:
         outcomes[g8.id] = _run_g8_step(ctx, g8)
@@ -1304,6 +1505,16 @@ def _effective(o: StepOutcome, record: frozenset[str]) -> str:
     if o.step in record and o.status not in RECORD_NOT_RUN:
         return "PASS"
     return o.status
+
+
+def _target_rel(root: Path, target: str) -> str:
+    """The run's target file relative to the checkout (POSIX), as the receipt records it."""
+    t = Path(target)
+    t = (t if t.is_absolute() else root / t).resolve()
+    try:
+        return t.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return t.as_posix()
 
 
 def _exit_code(outcomes: Sequence[StepOutcome], record: frozenset[str] = frozenset()) -> int:
@@ -1389,7 +1600,9 @@ def _release_policy(root: Path, report_json: Path, code: int) -> dict[str, objec
         return out
     if lines[1] == "RELEASE" and r.returncode == 0:
         out["decision"] = "RELEASE"
-        out["detail"] = "all nine gates G0 to G8 and every other step PASS"
+        out["detail"] = ("all nine gates G0 to G8 and every other step PASS" if code == 0 else
+                         "all nine gates G0 to G8 and every other step PASS or REUSED (warm release; REUSED is not "
+                         "PASS)")
     elif lines[1].startswith("REFUSE ") and r.returncode == 1:
         _, step, why = (lines[1].split(" ", 2) + ["", ""])[:3]
         out["detail"] = f"step {step} is {why}"
@@ -1519,8 +1732,12 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
             steps=[{"step": o.step, "status": o.status, "exit_code": o.exit_code, "kind": kinds.get(o.step, "decide")}
                    for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
-            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root))
+            signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root),
+            target=_target_rel(ctx.root, ctx.cfg.target))
         if ctx.cfg.release:
+            # Phase 0 item 0.5: a release receipt binds the commit, the policy inputs and the built artifacts,
+            # which the publish workflow checks (releasegate.py) before anything is uploaded
+            rec.update(releasegate.receipt_fields(ctx.root, _target_rel(ctx.root, ctx.cfg.target), ctx.cfg.dists))
             _write_release_receipt(ctx.report_dir / "receipt.json", rec, key, ctx.root)
         else:
             receipt.write_and_sign(ctx.report_dir / "receipt.json", rec, key, ctx.root)
@@ -1537,6 +1754,37 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
         rewrite()
         sign.sig_path(json_path).unlink(missing_ok=True)   # a signature over superseded bytes must not stay
     return code, bottom
+
+
+def _forecast_note(root: Path) -> str | None:
+    """The reuse forecast (tools/reuse_forecast.py) against this run's starting context: current, or stale with
+    the fields that differ. Informational, never a gate; None when there is no forecast."""
+    try:
+        fc = reuseforecast.load_forecast()
+        if fc is None:
+            return None
+        stale = reuseforecast.stale_fields(fc, reuseforecast.context(root))
+    except Exception as e:   # noqa: BLE001  (a forecast never changes a run's result)
+        return f"Reuse forecast: not compared ({type(e).__name__}: {e})."
+    made = fc.get("made", "?")
+    if stale:
+        return (f"Reuse forecast of {made}: STALE (context differs: {', '.join(stale)}); the per-step reuse lines "
+                "below are this run's actual decisions.")
+    return f"Reuse forecast of {made}: current (same commit, tree, binaries, lock and ledger head as this run)."
+
+
+def _reuse_notes(ctx: _Ctx, outcomes: list[StepOutcome]) -> dict[str, list[str]]:
+    """Per step, the reuse decisions its log records (reused, reused by compat, recomputed, with reasons)."""
+    out: dict[str, list[str]] = {}
+    for o in outcomes:
+        p = ctx.report_dir / "logs" / f"{o.step}.log"
+        try:
+            lines = reuseforecast.reuse_lines(p.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if lines:
+            out[o.step] = lines
+    return out
 
 
 def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunReport:
@@ -1557,6 +1805,12 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         notes.append("G0 did not pass: no other gate result of this run can be trusted.")
     if ctx.cancel.is_set():
         notes.append("The run was cancelled; steps that did not finish are ERROR or SKIP.")
+    if ctx.forecast_note is not None:
+        notes.append(ctx.forecast_note)
+    reuse = _reuse_notes(ctx, outcomes)
+    for o in outcomes:
+        for ln in reuse.get(o.step, []):
+            notes.append(f"Reuse, {o.step} ({o.elapsed_s:.0f} s): {ln}")
     titles = {s.id: s for s in ctx.reg.steps}
     finished = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     rd = ctx.report_dir
@@ -1573,6 +1827,8 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
     doc: dict[str, object] = {
         "schema": REPORT_SCHEMA, "run_id": ctx.run_id, "started": started, "finished": finished,
         "root": str(ctx.root), "exit_code": code, "bottom_line": bottom,
+        # the run mode the release policy reads (Main.lean): cold for --cold or an inherited CUSTODES_COLD=1
+        "cold": run_env(ctx.root, ctx.cfg).get(COLD_ENV) == "1",
         "typing_mode": "strict" if ctx.cfg.strict_types else "default", "strict_types": ctx.cfg.strict_types,
         "no_waivers": ctx.cfg.no_waivers, "release": ctx.cfg.release, "gates_tested": gates_tested, "notes": notes, "waivers": waivers,
         "config": {"steps": ctx.cfg.steps, "jobs": ctx.jobs, "timeout_s": ctx.cfg.timeout_s,
@@ -1580,7 +1836,8 @@ def _write_reports(ctx: _Ctx, outcomes: list[StepOutcome], started: str) -> RunR
         "record_required": record_required,
         "steps": [{"step": o.step, "title": titles[o.step].title, "group": titles[o.step].group,
                    "kind": titles[o.step].kind, "status": o.status, "elapsed_s": o.elapsed_s, "exit_code": o.exit_code, "summary": o.summary,
-                   "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers}
+                   "toolcert": rel(o.toolcert), "log": f"logs/{o.step}.log", "waivers": o.waivers,
+                   "reuse": reuse.get(o.step, [])}
                   for o in outcomes],
     }
     json_path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -1696,8 +1953,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--no-strict", action="store_true", help="type checkers in default mode (weaker)")
     ap.add_argument("--no-waivers", action="store_true", help="a waived G8 violation fails (release runs)")
     ap.add_argument("--release", action="store_true",
-                    help="a release run: every gate G0 to G8 must be selected; implies --no-waivers")
+                    help="a release run: every gate G0 to G8 must be selected; implies --no-waivers. Warm by "
+                         "default: verdicts from verified signed receipts and ledger entries are reused (REUSED)")
+    ap.add_argument("--cold", action="store_true",
+                    help="with --release only: a cold release (v0.2), CUSTODES_COLD=1, nothing reused; the policy "
+                         "refuses any REUSED step")
+    ap.add_argument("--fail-fast", action=argparse.BooleanOptionalAction,
+                    help="stop at the first failed deciding step and say which (default: on for --release)")
     ap.add_argument("--report-dir", help="where report.md, report.json and the certificates go")
+    ap.add_argument("--checklist", help="the METT-TC launch checklist a release run needs (or "
+                                        f"${launchcheck.CHECKLIST_ENV})")
+    ap.add_argument("--dists", help="a release run: the folder of built wheels and sdist the receipt binds by "
+                                    "sha256 (the publish workflow uploads only these files)")
     ap.add_argument("--list", action="store_true", help="list the steps and whether their tools are present")
     ap.add_argument("--root", help="the checkout (default: $CUSTODES_ROOT, else found from here)")
     ap.add_argument("--accept-receipt", metavar="DIR",
@@ -1734,13 +2001,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             cfg.no_waivers = True
         if a.release:
             cfg.release = True
+        if a.cold:
+            cfg.cold = True        # only from the command line: the runner never sets it (v0.2 passes --cold)
+        if a.fail_fast is not None:
+            cfg.fail_fast = a.fail_fast
         if a.report_dir:
             cfg.report_dir = Path(a.report_dir).resolve()
+        if a.checklist:
+            cfg.checklist = Path(a.checklist).resolve()
+        if a.dists:
+            cfg.dists = Path(a.dists).resolve()
         rep = run(reg, cfg, root, on_event=_print_event)
     except RunnerError as e:
-        print(f"custodiet run: {e}", file=sys.stderr)
+        held = str(e).startswith(preflight.R_HOLD)   # a disk hold: its HOLD line comes first, unprefixed
+        print(str(e) if held else f"custodiet run: {e}", file=sys.stderr)
         if isinstance(e, PreflightRefused):   # a setup error: a process error the preflight caught in seconds
-            first = next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
+            first = str(e).splitlines()[0] if held else \
+                next((x.strip() for x in str(e).splitlines()[1:] if x.strip()), str(e))
             incidents.capture(source="runner preflight", phase="release" if a.release else "gate",
                               what=f"preflight refused the run: {first}"[:600])
         return 2

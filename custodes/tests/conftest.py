@@ -25,10 +25,14 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+# one tag for every sabotage copy this pytest process and the tools it starts write (tools/sabotage_tmp.py),
+# so a suite running beside another never sees, needs the absence of, or deletes the other's copies
+os.environ.setdefault("CUSTODES_SABOTAGE_TAG", f"p{os.getpid()}")
 
 
 def _load_claw() -> ModuleType:
@@ -79,6 +83,46 @@ SLOW_SECONDS = 60.0
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers", f"slow: a check script whose baseline run took over {SLOW_SECONDS:.0f} s (deselect with -m 'not slow')")
+
+
+# The CI job (.github/workflows/custodes-ci.yml, tools/ci_pytest.sh) runs -m "not lean and not gpu and not signing".
+# tests/ci_needs.toml lists the test files (or single tests of a file) that need a Lean build, a GPU or a signing
+# key; each gets its marker here, at collection. The markers are declared in pyproject.toml.
+CI_NEEDS = Path(__file__).resolve().parent / "ci_needs.toml"
+CI_MARKERS = ("lean", "gpu", "signing")
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def _load_toml(text: str) -> dict[str, Any]:
+        return tomllib.loads(text)
+else:  # pyproject's floor is 3.10, where tomllib does not exist; the suite itself runs on 3.14t
+    def _load_toml(text: str) -> dict[str, Any]:
+        raise RuntimeError("reading tests/ci_needs.toml needs Python 3.11 or newer")
+
+
+def ci_needs(path: Path = CI_NEEDS) -> dict[str, tuple[str, str, frozenset[str]]]:
+    """file name -> (marker, reason, the tests it applies to: a function name covers all its parameters, a name
+    with [params] one instance; empty: every test of the file)."""
+    doc = _load_toml(path.read_text(encoding="utf-8"))
+    out: dict[str, tuple[str, str, frozenset[str]]] = {}
+    for e in doc.get("file", []):
+        marker = str(e["marker"])
+        if marker not in CI_MARKERS:
+            raise ValueError(f"{path.name}: {e.get('path')}: unknown marker {marker!r}; known: {', '.join(CI_MARKERS)}")
+        out[str(e["path"])] = (marker, str(e["why"]), frozenset(str(t) for t in e.get("tests", [])))
+    return out
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    needs = ci_needs()
+    for item in items:
+        e = needs.get(item.path.name)
+        if e is None:
+            continue
+        marker, why, only = e
+        if not only or item.name in only or getattr(item, "originalname", item.name) in only:
+            item.add_marker(getattr(pytest.mark, marker)(reason=why))
 
 
 @pytest.fixture(scope="session")
@@ -135,3 +179,29 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     refused (signing key not found) instead of signing with the real key and writing .custodiet/receipt.json into
     the checkout under test. A test that signs makes a throwaway key and sets CUSTODES_SIGNING_KEY itself."""
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
+
+
+_G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
+
+
+@pytest.fixture(autouse=True)
+def _no_g3_wrapper_outlives_its_test() -> Any:
+    """keycompat.install_g3 replaces five g3_replay functions for the life of the process. A test that runs g3's
+    main must restore them (monkeypatch.setattr on each name first); one that does not poisons every later test
+    that reads those functions, as test_sabotage_project_path_in_unit_key read the wrapper's source and failed
+    only after test_declledger_release.py (19 December 2026). Fails the leaking test itself, by name."""
+    yield
+    g3 = sys.modules.get("gates.g3_replay")
+    if g3 is None:
+        return
+    leaked = [n for n in _G3_WRAPPED if getattr(getattr(g3, n, None), "__module__", "") == "custodes_cert.keycompat"]
+    assert not leaked, f"a test left keycompat wrappers installed on g3_replay: {leaked}"
+
+
+@pytest.fixture(autouse=True)
+def _not_a_release_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite runs inside a release battery, and the runner gives a release run CUSTODES_COLD=1 (nothing is
+    reused, A30), which every step it starts inherits. A test must not depend on that: the three self-test
+    compatibility tests of tests/test_keycompat.py record a full run, which a cold environment refuses, and refused
+    the 19 Dec 2026 cold battery. Every test starts without it; a test of the cold rule sets it itself."""
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)

@@ -19,6 +19,9 @@ untrusted producer tool whose declared pin differs from tools/sat/pins.toml (`to
 declaration (`tool_undeclared`), or a tool named in a file on a gate's trusted path (`tool_trusted_path`: the gate
 scripts, the independent re-checks).
 
+A [scope_texts] exclusion that is not one of KNOWN_EXCLUDES (`scope_exclude`): the exclude list cannot grow
+without a change here, reviewed with its reason.
+
 Exit 0 all declarations hold, 1 a finding, 2 the case could not run.
 """
 from __future__ import annotations
@@ -40,6 +43,28 @@ from z3_certs import FAMILY_OF  # type: ignore[import-not-found]  # noqa: E402  
 
 SHIPPED = GATES / "g8_family_scope.toml"
 PINS = CUSTODES / "tools" / "sat" / "pins.toml"
+
+# The only documents the arrow-base-scope rule may leave out ([scope_texts] exclude), each with its reason. An
+# exclusion not listed here is refused (`scope_exclude`), so an added exclusion cannot quietly hide a claim. A
+# generated entry names its generator: its file must be byte-identical to the generator's output, so no
+# hand-written text can enter it (tests/test_famscope_exclusions.py compares the bytes).
+KNOWN_EXCLUDES: dict[str, str] = {
+    "docs/plans/**": "working notes (one of them states the rule itself)",
+    "docs/manual/deprecated/**": "deprecated manuals, frozen",
+    "FEATURES_AND_FIXTURES.md": "generated inventory (tools/audit/feature_audit.py)",
+}
+GENERATED_EXCLUDES: dict[str, str] = {"FEATURES_AND_FIXTURES.md": "tools/audit/feature_audit.py"}
+
+
+def check_excludes(exclude: list[str], rep: Report) -> None:
+    """Every [scope_texts] exclusion must be one of KNOWN_EXCLUDES."""
+    n0 = len(rep.findings)
+    for pat in exclude:
+        if pat not in KNOWN_EXCLUDES:
+            rep.fail(f"scope_exclude: {pat} is not a known scope exclusion (gates/famscope_check.py, "
+                     "KNOWN_EXCLUDES); an exclusion must not hide a document from the arrow-base-scope rule")
+    if len(rep.findings) == n0:
+        rep.note(f"scope exclusions: {len(exclude)}, all known")
 
 
 def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[str], rep: Report) -> None:
@@ -70,9 +95,18 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
             rep.note(f"{fid}: {len(listed)} kinds declared, {len(limits)} limits, Z3 {z3 or 'none'}")
 
 
+SELFTEST_OUTPUT_PREFIX = "custodiet-selftest"   # the self-tests' own output files (gitignored); see _globbed
+
+
 def _globbed(root: Path, include: list[str], exclude: list[str]) -> list[Path]:
     out = {p for pat in include for p in root.glob(pat) if p.is_file()}
     out -= {p for pat in exclude for p in root.glob(pat)}
+    # The self-tests write their reports into the checkout root (custodiet-selftest-advanced-report.md, gitignored),
+    # and those reports quote the refusal text of the rule below. Reading them made a failed self-test fail the next
+    # FAMSCOPE run, and that run's own log poisoned the one after (19 Dec 2026 cold battery, G0). They are output, not
+    # documents of the repository, and the tools that walk the tree (selftest_sample, selftest_advanced) skip them by
+    # the same prefix. This is not an exclusion of a document: KNOWN_EXCLUDES stays closed.
+    out = {p for p in out if not p.name.startswith(SELFTEST_OUTPUT_PREFIX)}
     return sorted(out)
 
 
@@ -133,6 +167,7 @@ def gate() -> int:
     decl = toml_loads(path.read_text())
     check(decl, set(specs.SPECS), dict(FAMILY_OF), allowed, rep)
     st: Table = decl.get("scope_texts", {})
+    check_excludes([str(x) for x in st.get("exclude", [])], rep)
     texts = ([case.parent / t for t in cfg["texts"]] if "texts" in cfg
              else _globbed(CUSTODES, list(st.get("include", [])), list(st.get("exclude", []))))
     check_texts(texts, CUSTODES, rep)

@@ -2,18 +2,21 @@
 """Generate FEATURES_AND_FIXTURES.md and FEATURES_AND_FIXTURES.pdf: the feature and fixture audit of Custodiet.
 
 Usage:
-  feature_audit.py [--root ROOT] [--out FILE] [--check] [--no-pdf]
+  feature_audit.py [--root ROOT] [--out FILE] [--check] [--no-pdf] [--source-sha SHA]
 
   --root    the custodes folder to audit (default: the one holding this script)
   --out     the Markdown file to write (default: ROOT/FEATURES_AND_FIXTURES.md; the PDF goes beside it)
   --check   do not write; exit 1 if the Markdown file is missing or differs from a fresh generation
   --no-pdf  write only the Markdown file
+  --source-sha  state this commit id in the Markdown and the PDF (CI); omitted: no commit id
+
+The output is untracked (R039): CI generates it from each commit with --source-sha and publishes it.
 
 Everything is read from the repository: the spec registry (imported in a separate process with the checked
 folder's own python/ on the path), the Lean sources, gates/gates.toml and the gate fixtures, steps.toml, the
 package sources, the fault, corpus and attack folders, tests/baseline_counts.json, docs/explainer/claims.toml,
 and `pytest --collect-only -q` over tests/ (collection only, nothing is run). Descriptions are one line read
-from each source (docstring, TOML field, leading comment). Output is deterministic (no dates, no commit ids),
+from each source (docstring, TOML field, leading comment). Output is deterministic (no dates; a commit id only when --source-sha is given),
 so an unchanged tree gives byte-identical Markdown. The PDF is rendered by tools/repo_map/repo_map.py's
 `write_pdf` and rebuilt only when the Markdown changes.
 """
@@ -25,6 +28,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -32,8 +36,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Union, cast
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # tools/, as pyproject's extraPaths has it
-from repo_map import repo_map  # noqa: E402  (the REPO_MAP renderer, reused for the PDF)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the custodes/ folder, as tools/sat/arrow_lean.py does
+from tools.repo_map import repo_map  # noqa: E402  (the REPO_MAP renderer, reused for the PDF)
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -256,11 +260,21 @@ def probe_specs(root: Path) -> dict[str, Any]:
     return out
 
 
+class CollectionFailed(RuntimeError):
+    """An input the audit counts could not be collected; the audit is not written (rule R011)."""
+
+
 def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
     """Per test file, the number of tests `pytest --collect-only -q` collects; and the collection errors."""
-    env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
-    r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests"],
-                       cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
+    # Collection must depend on the source tree alone. Some tests parametrize over machine-local state (the G3
+    # wrapper regression test lists the units of ~/.cache/custodes/alexandria/ledger), so collection runs with an
+    # empty temporary HOME and without the CUSTODES_REGRESS_* overrides; otherwise the committed count differs
+    # between a maintainer's machine and CI.
+    with tempfile.TemporaryDirectory(prefix="feature_audit_home_") as home:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CUSTODES_REGRESS_")}
+        env.update(PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1", HOME=home)
+        r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+                            "tests"], cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
     counts: Counter[str] = Counter()
     errors: list[str] = []
     for ln in r.stdout.splitlines():
@@ -270,6 +284,13 @@ def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
         if m and m.group(1) not in errors:
             errors.append(m.group(1))
     files = sorted(p for p in (root / "tests").glob("test_*.py"))
+    if files and not counts:
+        # Rule R011 (owner, 2026-12-19): a generator that cannot collect an input it counts fails and writes
+        # nothing. Collection under an interpreter without pytest reported 0 tests in every file and was committed.
+        raise CollectionFailed(
+            f"pytest collected 0 tests from {len(files)} test files under {sys.executable} (rc {r.returncode}): "
+            f"{(r.stderr or r.stdout).strip().splitlines()[-1:] or ['no output']}; run the generator with the "
+            "project interpreter (one with pytest), e.g. ~/.venvs/custodes/bin/python")
     return {rel(root, p): counts.get(rel(root, p), 0) for p in files}, sorted(errors)
 
 
@@ -727,14 +748,24 @@ def sec_attacks(f: Facts) -> Section:
 
 def sec_tests(f: Facts) -> Section:
     counts, errors = collect_tests(f.root)
-    t = Table(["test file", "tests collected"], [[f"`{k}`", str(v)] for k, v in counts.items()])
+    # Three states (rule R011): collected n (n may be 0), or unknown when collection of that file failed. A failed
+    # observation is never reported as zero, never counted in the total, and never reported as a 0-test gap.
+    failed = set(errors)
+    t = Table(["test file", "tests collected"],
+              [[f"`{k}`", "unknown (collection error)" if k in failed else str(v)] for k, v in counts.items()])
     for k, v in counts.items():
-        if v == 0:
-            f.gap("test file collecting 0 tests", f"`{k}`" + (" (collection error)" if k in errors else ""))
+        if k in failed:
+            f.gap("test file that could not be collected", f"`{k}`")
+        elif v == 0:
+            f.gap("test file collecting 0 tests", f"`{k}`")
     blocks: list[Block] = ["Counted by `pytest --collect-only -q tests` (collection only; nothing is run).", t]
     if errors:
         blocks.append("Collection errors: " + ", ".join(f"`{e}`" for e in errors) + ".")
-    return Section("Test suite", f"{plural(sum(counts.values()), 'test')} in {plural(len(counts), 'file')}.", blocks)
+    known = {k: v for k, v in counts.items() if k not in failed}
+    total = f"{plural(sum(known.values()), 'test')} in {plural(len(known), 'file')}"
+    if failed:
+        total += f"; {plural(len(failed), 'file')} could not be collected (count unknown)"
+    return Section("Test suite", total + ".", blocks)
 
 
 def sec_claims(f: Facts) -> Section:
@@ -853,11 +884,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--out")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--no-pdf", action="store_true")
+    ap.add_argument("--source-sha", type=repo_map.sha_arg,
+                    help="state this commit id in the output (CI); without it the output has no commit id")
     a = ap.parse_args(argv)
+    source_sha: str | None = a.source_sha
     root = Path(str(a.root)).resolve()
     md_path = Path(str(a.out)).resolve() if a.out else root / OUT_MD
     pdf_path = md_path.with_suffix(".pdf")
     sections, md = build(root)
+    if source_sha:
+        md = repo_map.stamp_md(md, source_sha)
     old = md_path.read_text(encoding="utf-8") if md_path.is_file() else None
     if a.check:
         if old != md:
@@ -870,7 +906,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(md)
     if not a.no_pdf and (changed or not pdf_path.exists()):
-        note = f"Generated by {SCRIPT_REL}; do not edit by hand. {len(sections)} sections."
+        note = f"Generated by {SCRIPT_REL}; do not edit by hand. {len(sections)} sections." \
+            + (f" Source commit {source_sha}." if source_sha else "")
         repo_map.write_pdf(pdf_rows(sections), TITLE, "fs", 0, str(pdf_path), note=note)
     print(f"feature_audit: {'updated' if changed else 'unchanged'} {md_path}")
     return 0

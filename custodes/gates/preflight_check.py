@@ -8,7 +8,8 @@ tiny Lake project, an orphan .olean, a timing ledger whose recorded peak exceeds
 it for its named reason; a pass case must pass. Cases named real_* run the check on this checkout itself.
 
     [case]
-    check = "toolchain"    # toolchain | binaries | keys | tree | disk | memory | timeouts | setup | flags | release-pin |
+    check = "toolchain"    # toolchain | binaries | keys | tree | disk | disk-hold | memory | timeouts | setup | flags |
+                           # release-pin |
                            # g3-build | g3-export | g3-memory | g3-coverage | g3-mode | g3-estimate
     real = true            # run on this checkout (toolchain, binaries, g3-*), nothing planted
     ...                    # the planted inputs of that check (see the functions below)
@@ -180,6 +181,11 @@ def c_disk(c: pf.Check, k: Table, td: Path) -> None:
     pf.check_disk(c, [(td, float(k["need_gb"]), "planted output")])
 
 
+def c_disk_hold(c: pf.Check, k: Table, td: Path) -> None:
+    """The disk hold on a planted declared need and reserve, against the free space of the case's folder."""
+    pf.check_disk_hold(c, [(td, "planted output")], float(k["need_gb"]), float(k["reserve_gb"]))
+
+
 def c_memory(c: pf.Check, k: Table, td: Path) -> None:
     os.environ["CUSTODES_POOL_GB"] = str(k["pool_gb"])
     os.environ["CUSTODES_BUDGET_DIR"] = str(td / "budget")
@@ -204,8 +210,11 @@ def c_setup(c: pf.Check, k: Table, td: Path) -> None:
 
 
 def c_flags(c: pf.Check, k: Table, td: Path) -> None:
+    """`cold`: CUSTODES_COLD=1 in the run's environment; `cold_flag`: the release command's --cold (A30 as amended:
+    only a --cold release must be cold, a warm release is not)."""
     env = {"CUSTODES_COLD": "1"} if k.get("cold") else {}
-    pf.check_flags(c, plans(k), list(k.get("extra_argv", [])), bool(k.get("release", False)), env)
+    pf.check_flags(c, plans(k), list(k.get("extra_argv", [])), bool(k.get("release", False)), env,
+                   bool(k.get("cold_flag", False)))
 
 
 # -------------------------------------------------------------------------------------------------- G3
@@ -313,6 +322,7 @@ def c_g3_real(c: pf.Check, k: Table, td: Path) -> None:
 
 
 CHECKS = {"toolchain": c_toolchain, "binaries": c_binaries, "keys": c_keys, "tree": c_tree, "disk": c_disk,
+          "disk-hold": c_disk_hold,
           "memory": c_memory, "timeouts": c_timeouts, "setup": c_setup, "flags": c_flags, "release-pin": c_release_pin,
           "g3-build": c_g3_build,
           "g3-export": c_g3_export, "g3-memory": c_g3_memory, "g3-coverage": c_g3_coverage, "g3-mode": c_g3_mode,

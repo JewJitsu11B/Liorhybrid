@@ -1,5 +1,7 @@
+# A30 as amended: a release with --cold and CUSTODES_COLD=1.
 [case]
 check = "flags"
 release = true
+cold_flag = true
 cold = true
 steps = [{ id = "g3", argv = ["g3_replay.py", "--release"] }]

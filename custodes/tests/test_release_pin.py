@@ -23,10 +23,12 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, os.environ.get("CUSTODES_SABOTAGE_PY") or str(REPO / "python"))
 from custodes_cert import preflight as pf  # noqa: E402
 from custodes_cert import release_pin, runner, sign  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
+from tests import release_checklist_helper as rch  # noqa: E402  (Phase 0 item 3: launch checklist)
 
 PIN_ENV = "CUSTODES_RELEASE_FPR"
 NS = "custodes.toolcert/1,custodes.runreport/1,custodes.receipt/1,custodes.declcert/1"
@@ -250,6 +252,7 @@ def test_release_run_with_the_attacker_key_swapped_in_is_refused_before_any_step
 
 def test_release_run_with_the_pin_writes_an_accepted_receipt_refused_once_the_pin_differs(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rch.provide(tmp_path, monkeypatch)   # a valid launch checklist (Phase 0 item 3)
     w = run_world(tmp_path)
     w.write_pin(lf(w.k["release"]) + "\n")
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(w.k["release"]))
@@ -267,6 +270,7 @@ def test_write_time_check_refuses_when_the_pin_changes_during_the_run(tmp_path: 
                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     """The early check fooled (made to pass): the receipt check at write time still compares with the pin, so no
     release receipt is written."""
+    rch.provide(tmp_path, monkeypatch)   # a valid launch checklist (Phase 0 item 3)
     w = run_world(tmp_path)
     w.write_pin(lf(w.k["battery"]).split()[1] + "\n")
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(w.k["release"]))
@@ -297,7 +301,7 @@ def test_non_release_run_needs_no_pin(tmp_path: Path, monkeypatch: pytest.Monkey
 def test_preflight_runs_the_pin_check_for_release_runs_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     w = World(tmp_path)
     for name in ("check_toolchain", "check_binaries", "check_keys", "check_tree", "check_resources",
-                 "check_timeouts", "check_flags"):
+                 "check_timeouts", "check_flags", "check_git_maint"):
         monkeypatch.setattr(pf, name, _skip)
     env = {PIN_ENV: str(w.pin), "PATH": os.environ.get("PATH", "")}
     names = [c.name for c in pf.general_checks(pf.RunPlan(root=w.root, release=False, env=env))]

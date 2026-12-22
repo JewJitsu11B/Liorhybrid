@@ -1,5 +1,5 @@
 \sect{Self-test of this report}\phantomsection\label{sec:selftest}
-\textit{This section reports the self-test that certified rev.\ 12. No advanced self-test has passed on revisions 13 to 16. On 16 December 2026 the full run, in the v0.1.6 release battery, caught all 58 planted faults for the right reason, but one of its 40 claims failed: the gate run on the project, rejected by G2 for three unbuilt design spikes (page~\pageref{sec:checks}). The fix is made; the rerun decides.}
+\textit{This section reports the self-test that certified rev.\ 12. On 16 December 2026 the full run, in the first v0.1.6 release battery, caught all 58 planted faults for the right reason, but one of its 40 claims failed: the gate run on the project, rejected by G2 for three unbuilt design spikes (page~\pageref{sec:checks}). With the fix, the full run passed in the second battery (commit \code{8020620}, pull request~61, which carried rev.~16), and it has passed since, in the final non-release battery of rev.~17 and as the rev.~18 papers' baseline; in the signed v0.1.8.1 release battery it ran record-only, and 5 of its 40 claims did not hold (page~\pageref{sec:checks}).}
 
 Every checkable claim in this report was tested against the repository by the command \code{custodiet selftest -{}-advanced}, in two directions. \textbf{A:} each count, total, version and gate claim was recomputed and compared with the number printed here (read from this file's source, never copied by hand). \textbf{B:} faults were planted, one at a time and in a copy of the repository, in every layer that backs a claim; each had to be caught, and caught for its stated reason (a named failing check, a kernel refusal, a gate failure under G0). A crash does not count as a catch. The repository was hashed before and after and was unchanged.
 
@@ -7,7 +7,7 @@ Every checkable claim in this report was tested against the repository by the co
 
 \begin{center}\small
 \begin{tabular}{@{}lrrr@{}}\toprule
-claim kind & stated & held & not checkable\\\midrule
+\textbf{Claim kind} & \textbf{Stated} & \textbf{Held} & \textbf{Not checkable}\\\midrule
 count & 14 & 14 & 0\\
 total & 9 & 9 & 0\\
 version & 12 & 11 & 1\\
@@ -29,11 +29,11 @@ None.
 
 \textbf{Further notes} (no verdict):
 \begin{itemize}
-\item nanoda: not checkable: nanoda\_bin has no -{}-{}version; G3 does not pin it (the paper notes it as unpinned)
-\item lean4export version enforced: the paper lists it without the 'not pinned' note given to nanoda and Cadabra2
-\item code\_marginal\_dot: check\_marginal.py keeps its own copy of the data and does not read Marginal.lean, so a data fault cannot reach it
+\item nanoda: not checkable: nanoda\_bin has no -{}-{}version; G3 does not pin it (the paper notes it as unpinned).
+\item lean4export version enforced: the paper lists it without the 'not pinned' note given to nanoda and Cadabra2.
+\item code\_marginal\_dot: check\_marginal.py keeps its own copy of the data and does not read Marginal.lean, so a data fault cannot reach it.
 \end{itemize}
 
-Not tested, by design: statement fidelity (the ledger's trusted row), the cited background results, and the timing and memory figures, which describe another machine. Rerun with \code{bash tools/setup\_env.sh} then \code{custodiet selftest -{}-advanced}; the plan is \code{docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.
+Not tested, by design: statement fidelity (a row of the trust ledger), the cited background results, and the timing and memory figures, which describe another machine. Rerun with \code{bash tools/setup\_env.sh} then \code{custodiet selftest -{}-advanced}; the plan is \code{docs/plans/SELFTEST\_ADVANCED\_PLAN.md}.
 \pathrecap{\pathfn{R}{The report tested against itself: every count re-derived from the repository, and faults planted to show they are caught.}{}}
 
