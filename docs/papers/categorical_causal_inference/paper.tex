@@ -1,0 +1,1325 @@
+% Build: latexmk -pdf paper.tex. Follows docs/paper_standard/PAPER_STANDARD.md.
+\documentclass[11pt]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,array,tabularx,longtable,pdflscape,graphicx,microtype}
+\usepackage{cite,capt-of,needspace,afterpage}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{orcidlink}
+\hypersetup{pdftitle={Cutting Wires: Causal Inference on Finite Sets in the Language of Markov Categories},pdfauthor={Sam Leizerman}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{question}[theorem]{Question}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\lean}[1]{\ {\small[Lean:~\texttt{#1}]}}
+\newcommand{\computed}[1]{\ {\small[Computation:~\texttt{#1}]}}
+\newcommand{\numerical}[1]{\ {\small[Numerical:~\texttt{#1}]}}
+\newcommand{\us}{\_\allowbreak}
+
+\newcommand{\copyw}{\mathsf{copy}}
+\newcommand{\disc}{\varepsilon}
+\newcommand{\then}{\mathbin{;}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\doo}{\mathrm{do}}
+\newcommand{\Iv}[1]{[#1]}
+\newcommand{\Tot}{T}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathbb N}
+\newtcolorbox{plain}[1]{breakable,enhanced,colback=panel,colframe=soft,boxrule=0.4pt,arc=1.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
+  fonttitle=\bfseries\small,coltitle=ink,colbacktitle=panel,titlerule=0pt,title={In plain words: #1 \normalfont\itshape(informal; no claims)},fontupper=\small,before skip=9pt,after skip=9pt}
+\input{diagrams.tikz}
+\emergencystretch=3em
+
+\newcommand{\kind}[1]{\textsc{[#1]}\ }
+\begin{document}
+
+\title[Cutting wires]{Cutting wires: causal inference on finite sets\\ in the language of Markov categories}
+\author{Sam Leizerman}
+\dedicatory{\upshape\normalsize LIOR Research Initiative\\
+\href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com}\\
+\orcidlink{0009-0000-0133-2291}\,\href{https://orcid.org/0009-0000-0133-2291}{ORCID 0009-0000-0133-2291}\\
+Draft, December 22, 2026}
+
+\begin{abstract}
+Let a causal model be a finite list of random mechanisms, each reading the outputs of earlier ones. Written as
+a morphism in the category of finite sets and stochastic matrices, such a model is a wiring diagram, and an
+intervention is one operation on the diagram: cut the wire into a variable and attach a constant. We state
+and prove, over finite sets, the results that make this operation useful. An intervention gives a probability law and leaves the past of the intervened variable unchanged. In the back-door and front-door models its effect is computed from observed data by the corresponding formula under stated positivity conditions, and with a hidden common cause and no mediator no formula in the observed law gives it for every model; the front-door formula is a kernel followed by a back-door formula. A causal quantity is identified exactly when it factors through the observation map, and
+otherwise the sharp answer is the image of a fiber. The double difference of two groups in two periods is the integral, over the unit square, of the mixed partial derivative of any sufficiently smooth extension of the four means, and, without anticipation or interference, it equals the effect on the treated exactly when the double difference of the untreated mean outcomes is zero. Regression discontinuity, kink and interrupted-series designs have the same form with other operators; mediation, Sobel's test, instruments and linear time series are treated beside them. Composite effects are sums over directed paths in any
+commutative semiring, and paths cannot cancel when the weights are nonnegative reals but can cancel over every nonzero commutative ring. A process with
+memory is a memoryless process on its histories, and eliminating the hidden variables of a linear system produces a memory kernel that is a sum over the paths through them. As a benchmark we reproduce, in exact fractions, a published
+smoking--tar--cancer example and list each disagreement with the printed numbers. Thirteen published studies are then recomputed from their data or printed tables with the same formulas and, where a curve is fitted, the source's own estimator; most printed results are recovered, and every disagreement found with a number quoted from them is reported. We apply the same calculus
+to a loop in which a statistical proposer suggests claims and a checker decides them, and we close with a dictionary between six fields and plain English. The general statements are type-checked in Lean~4 or proved in the text. The numbers are checked by exact rational computation, except for a few fitted models, which use floating point, and one rejection rate, which has certified bounds.
+\end{abstract}
+
+\maketitle
+
+\begin{flushright}
+\textit{``There are no strings on me.''}\\[2pt]
+--- Pinocchio and/or Ultron\footnote{From ``I've Got No Strings,'' music by Leigh Harline, lyrics by Ned Washington, in \emph{Pinocchio} (1940); heard again in \emph{Avengers: Age of Ultron} (2015).}
+\end{flushright}
+
+\section{Introduction}\label{sec:intro}
+
+Seeing that smokers get cancer more often is one thing; knowing what would happen if a person were made to
+smoke is another. The first is a conditional probability. The second asks about a world in which the reasons
+people smoke have been disconnected. Causal inference \cite{pearl2009causality,hernan2020whatif} is the study of when data from
+the first world answer a question about the second.
+
+Category theory offers a drawing of this. A mechanism is a box with input and output wires, a model is a wiring diagram \cite{fong2013causal,cho2019disintegration}, and the disconnected world is the same diagram with one wire cut \cite{jacobs2019surgery}. This paper works out that picture over finite sets, where the probability of an event and the effect of an intervention are finite sums, and then translates it back: to the usual
+formulas of causal inference, to physics, computing and economics, and to ordinary English.
+
+\subsection*{What is and is not new}
+No theorem here is claimed as new. Back-door and front-door adjustment are due to Pearl
+\cite{pearl1995diagrams}, the treatment of time-varying exposures to Robins \cite{robins1986new}, path tracing
+to Wright \cite{wright1934method}, and the bounds of Theorem~\ref{thm:frechet} to Fr\'echet \cite{frechet1951tableaux}; the sources of the designs in Section~\ref{sec:designs} are cited there. The categorical
+formulation is due to Fong \cite{fong2013causal}, Cho and Jacobs \cite{cho2019disintegration}, Fritz \cite{fritz2020synthetic} and
+Jacobs, Kissinger and Zanasi \cite{jacobs2019surgery}, and is developed much further in
+\cite{yin2022markov,lorenz2023causal,fritz2023dsep,cakiqi2025algorithmic}. Formal proofs exist as well. Three Lean~4 libraries contain adjustment formulas \cite{tan2026causalsmith,sophie2026causal,causallib2026}; Sophie's library \cite{sophie2026causal} also contains the failure of identification with a hidden common cause and the formula for time-varying treatments, and Tan and Syrgkanis \cite{tan2026causalsmith} report non-identification proofs and dynamic-treatment designs; causal reasoning in a Markov
+category has been formalized in Cubical Agda \cite{sargsyan2026cubical}; and Mathlib contains the category of Markov kernels \cite{degenne2025markov} and
+processes whose kernels depend on the whole history \cite{marion2025formalization}. The dictionary format comes from Baez and Stay \cite{baez2011physics}, who related physics, topology, logic and computation.
+
+What this paper adds is the assembly: one elementary account in which interventions, partial identification, path sums, memory and checking gates are the same few operations on finite sums, with the
+positivity conditions and zero-probability cases stated; an exact replication of a published example, and recomputations of thirteen published studies, with their discrepancies; and a dictionary that says where each analogy stops.
+
+\subsection*{Relation to Custodiet}
+The paper was prompted by the claim that Custodiet, a checker for machine-produced evidence, already
+does categorical causal inference. The claim is half right. Table~\ref{tab:status} says which half: Custodiet proves the bounding and consistency statements on which partial identification rests, while its categorical causal layer is not built: the draft of its next manual \cite{leizerman2026manual} marks composition, transport between settings and a presheaf of causal models as proposed, states identification as factorization without a Lean proof, and does not state interventions as theorems. The theorems below treat composition, interventions and identification over finite sets; transport and the presheaf are not treated. They are not part of Custodiet's checked library.
+
+\subsection*{Contributions}
+\begin{itemize}
+\item Section~\ref{sec:kernels}: the four pieces of wiring, and two facts that carry most of the later arguments:
+  ignoring a result erases the step that made it (Proposition~\ref{prop:discard}), and a step can be copied only if it has
+  no randomness (Proposition~\ref{prop:copy}).
+\item Section~\ref{sec:do}: interventions on models with any finite number of variables (Theorem~\ref{thm:do}), back-door and
+  front-door adjustment (Theorems~\ref{thm:back} and~\ref{thm:front}), and the derivation of the second from the first
+  (Proposition~\ref{prop:twice}), and the exact interval that remains when the front-door positivity condition fails (Proposition~\ref{prop:nopos}).
+\item Section~\ref{sec:bench}: an exact replication of a published benchmark, with every discrepancy found and its reason, likely reason, or a statement that it is unexplained, and
+  two applications of the adjustment formulas to real counts.
+\item Section~\ref{sec:ident}: identification as factorization, sharp partial answers, and consistent pieces with no whole.
+\item Section~\ref{sec:did}: differences in differences as a mixed difference, its exact relation to the mixed partial derivative, and the same quantity as a boundary integral, for two or more differences (Theorem~\ref{thm:stokes}), and parallel trends as the vanishing of the mixed difference of the untreated means (Theorem~\ref{thm:did}).
+\item Section~\ref{sec:paths}: paths as sums over routes, in any commutative semiring.
+\item Section~\ref{sec:memory}: processes with memory, hidden variables as a source of memory, and treatments given over time.
+\item Section~\ref{sec:designs}: mediation, Sobel's test, moderation, instruments, regression discontinuity and kink designs, interrupted series and linear time series, each separated into its operator and its causal assumption, and, for mediation, also its estimator and the sampling error.
+\item Section~\ref{sec:loop}: a propose-and-check loop as a causal diagram.
+\item Section~\ref{sec:repl}: thirteen published studies recomputed, printed numbers beside ours. The plots stand next to the theorem or the toy example they belong to.
+\item Section~\ref{sec:rosetta}: the dictionary.
+\end{itemize}
+
+\subsection*{Structure of the paper}
+Each section states its results first and explains them afterward in shaded boxes. A reader who wants only
+the ideas can read the boxes and Section~\ref{sec:rosetta}. Appendix~\ref{app:formal} describes the formal proofs and
+computations, and Appendix~\ref{app:informal} retells the paper without symbols.
+
+\subsection*{Status of statements}
+A result is either proved in the text or carries a tag. [Lean: \texttt{name}] means that the statement as written
+is a type-checked Lean~4 theorem whose axioms are among \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound};
+the prefixes \texttt{Id}, \texttt{Di}, \texttt{Pa}, \texttt{Me}, \texttt{Ga}, \texttt{Be}, \texttt{Np}, \texttt{St} and \texttt{De} name the file (Appendix~\ref{app:formal}).
+[Computation: \texttt{file}] means exact rational or symbolic computation or, for the size of Sobel's test in Section~\ref{sec:sobel}, interval arithmetic with certified error bounds. [Numerical: \texttt{file}] marks the likelihood fits, which are done in ordinary floating point. Every figure says in its caption what it is: a \emph{diagram} (structure only), a \emph{toy sketch} (shapes drawn by hand, no numbers), \emph{invented numbers} (exact arithmetic on a made-up table or model), an \emph{exact curve} (a formula, no data) or \emph{real data} (published data or printed results). Nothing in a figure marked \emph{real data} was invented or simulated for this paper. One source, the public death records behind Figure~\ref{fig:pain}, contains some synthetic values put there by the agency that releases it (Section~\ref{sec:pain}). Remarks make no mathematical claim beyond
+what they cite, and shaded boxes make no claims at all. The variables of a model, the matrices in a product and the entries of a history are numbered from $1$ here and from $0$ in Lean; times, treatments given over time and the points of a route are numbered from $0$ in both.
+Every probability is written as an exact fraction; decimals appear next to a fraction, as a quotation of
+a printed source, or as a rounded estimate from real data.
+
+\section{Kernels and wiring}\label{sec:kernels}
+
+All sets named $X,Y,Z,M,U$ are finite, except that in Section~\ref{sec:did} the sets $X$ and $Y$ are arbitrary unless finiteness is stated, and that Section~\ref{sec:designs} uses random variables and functions on the real line. Composition is written left to right: $f\then g$ means ``first $f$, then $g$''.
+
+\begin{definition}[kernel]\label{def:kernel}
+A \emph{kernel} $f\colon X\to Y$ is a function $f\colon X\times Y\to\R$, written $f(y\mid x)$, with $f(y\mid x)\ge 0$ for all $x,y$ and
+$\sum_{y}f(y\mid x)=1$ for every $x$. For $f\colon X\to Y$ and $g\colon Y\to Z$ put
+\[ (f\then g)(z\mid x)=\sum_{y\in Y}f(y\mid x)\,g(z\mid y),\qquad \id_X(x'\mid x)=\Iv{x=x'}, \]
+where $\Iv{\,\cdot\,}$ is $1$ if the statement inside is true and $0$ otherwise. A \emph{law} on $X$ is a function $p\colon X\to\R$ with
+$p\ge0$ and $\sum_xp(x)=1$, equivalently a kernel from a one-element set to $X$.
+\end{definition}
+
+\begin{proposition}\label{prop:cat}
+Kernels compose to kernels, composition is associative, $\id_X$ is a kernel, and $\id_X\then f=f=f\then\id_Y$ for every kernel $f\colon X\to Y$.
+\lean{Id.comp\us stoch, comp\us assoc, idK\us stoch, id\us comp, comp\us id}
+\end{proposition}
+
+Two wires side by side carry a pair: $f\otimes g\colon X\times X'\to Y\times Y'$ is $(f\otimes g)(y,y'\mid x,x')=f(y\mid x)\,g(y'\mid x')$.
+\emph{Copying} is the kernel $\copyw_X\colon X\to X\times X$ with $\copyw_X(x',x''\mid x)=\Iv{x=x'}\Iv{x=x''}$, and \emph{discarding} is the unique kernel
+$\disc_X$ from $X$ to a one-element set. Figure~\ref{fig:basics} draws them.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figbasics}
+\caption{\kind{diagram}The pieces of every diagram in this paper. Wires carry values and run left to right; boxes are kernels. Panel (d) is the intervention: end the wire into $X$ and start a new one at a chosen value $x$. Reading its effect from data also needs conditioning, that is, dividing a law by a marginal.}\label{fig:basics}\end{figure}
+
+\begin{proposition}[ignoring a result erases the step]\label{prop:discard}
+For every kernel $f\colon X\to Y$, copying $X$, applying $f$ to one copy and discarding the result is the identity:
+$\copyw_X\then(\id_X\otimes f)\then(\id_X\otimes\disc_Y)=\id_X$, where the product of $X$ with a one-element set is identified with $X$. For kernels this reads $\sum_y\Iv{x=x'}f(y\mid x)=\Iv{x=x'}$. The same holds for every morphism of every Markov category. \lean{Ga.downstream\us ignored}
+\end{proposition}
+
+\begin{proposition}[only a deterministic step can be copied]\label{prop:copy}
+For a kernel $f\colon X\to Y$, the following are equivalent: (a) $f\then\copyw_Y=\copyw_X\then(f\otimes f)$; (b) there is a function
+$\varphi\colon X\to Y$ with $f(y\mid x)=\Iv{y=\varphi(x)}$ for all $x,y$. \lean{Id.det\us iff}
+\end{proposition}
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figdiscard}
+\caption{\kind{diagram}Propositions~\ref{prop:discard} and~\ref{prop:copy}. In (b) the left side runs $f$ once and shares the
+answer; the right side runs $f$ twice.}\label{fig:discard}\end{figure}
+
+A \emph{Markov category} \cite{fritz2020synthetic,cho2019disintegration} is a symmetric monoidal category in which every object has a copy
+and a discard map satisfying the axioms of a commutative comonoid, compatibly with $\otimes$, and in which discarding is natural:
+$f\then\disc_Y=\disc_X$ for every $f\colon X\to Y$. Finite sets with kernels form one; measurable spaces with Markov kernels form
+another \cite{giry1982categorical,fritz2020synthetic}. For kernels, naturality of discarding is the statement that rows sum to one. In a general Markov category a morphism is called deterministic when it satisfies (a) of
+Proposition~\ref{prop:copy}; the equivalence with (b) also holds, with $\varphi$ measurable, for kernels between standard Borel spaces, but it can fail for kernels between general measurable spaces \cite[Ex.~10.4 and~10.5]{fritz2020synthetic}.
+
+\begin{plain}{the two rules of wiring}
+Think of a diagram as plumbing for information. The first rule says that if you run a machine and throw away what comes out,
+you may as well not have run it. That sounds too trivial to be useful, and it is the reason an intervention
+cannot change the past: everything downstream of what you are looking at gets thrown away, so it does not matter
+how it was made.
+
+The second rule separates chance from rule-following. Flip a coin and photocopy the result, and the two sheets agree. Flip
+two coins, and they may not. The two situations are the same only if the machine never surprises you. So
+``would it do the same thing again?'' is a property you can read off the wiring.
+\end{plain}
+
+\begin{remark}[four uses of one name]\label{rem:markov}
+The word ``Markov'' is used in four ways, and the paper needs them all. (i) A \emph{Markov category} is the setting above; it does
+\emph{not} assume that anything is memoryless. (ii) The \emph{causal Markov condition} says that each variable depends on
+the earlier ones only through its parents in a graph. (iii) A \emph{Markov process} is one whose next state depends on its past only
+through the present state. (iv) In Pearl's usage a causal model is \emph{Markovian} if its graph is acyclic and its unobserved
+disturbances are independent, and \emph{semi-Markovian} models allow hidden common causes \cite{pearl2009causality}; authors differ in the exact definition of the last term. A process that is not Markov in sense (iii) is
+still a diagram in a Markov category; Section~\ref{sec:memory} is about such processes.
+\end{remark}
+
+\section{Causal models and interventions}\label{sec:do}
+
+\subsection{Any number of variables}
+
+\begin{definition}[ordered causal model]\label{def:model}
+Let $V$ be a finite nonempty set and $n\in\N$. An \emph{ordered causal model} with $n$ variables valued in $V$ is a family $k=(k_1,\dots,k_n)$ of
+functions $k_i(v\mid\omega)$, for $v\in V$ and $\omega\in V^n$, such that for every $i$ and $\omega$: $k_i(v\mid\omega)\ge0$ for all $v$; $\sum_{v}k_i(v\mid\omega)=1$; and
+$k_i(v\mid\omega)=k_i(v\mid\omega')$ whenever $\omega_j=\omega'_j$ for all $j<i$. Its \emph{joint law} is $P_k(\omega)=\prod_{i=1}^{n}k_i(\omega_i\mid\omega)$.
+\end{definition}
+
+The third condition says that variable $i$ listens only to earlier variables. A model on a directed acyclic graph whose variables all take values in $V$ is the special case in which $k_i$ depends only on the parents of $i$, for an ordering in which parents come first. Variables with different nonempty finite ranges $V_i$ are covered by taking $V=\bigcup_iV_i$, letting $k_i$ give probability $0$ to values outside $V_i$, and letting it be any fixed law on $V_i$ when the value of a parent is out of range.
+Such a graph, read as a diagram, is a recipe for wiring, and a model is a way of filling its boxes with kernels
+\cite{fong2013causal,jacobs2019surgery}.
+
+\begin{definition}[intervention]\label{def:do}
+For a model $k$, an index $i$ and a value $a\in V$, the model $k^{\doo(i=a)}$ has $k^{\doo(i=a)}_i(v\mid\omega)=\Iv{v=a}$ and
+$k^{\doo(i=a)}_j=k_j$ for $j\ne i$.
+\end{definition}
+
+\begin{theorem}\label{thm:do}
+Let $k$ be an ordered causal model with $n$ variables valued in $V$, let $1\le i\le n$ and $a\in V$, and write $P=P_k$ and $P^a=P_{k^{\doo(i=a)}}$.
+\begin{enumerate}
+\item $k^{\doo(i=a)}$ is again an ordered causal model, $P\ge0$ and $P^a\ge0$, and $\sum_\omega P(\omega)=\sum_\omega P^a(\omega)=1$. \lean{Id.doAt\us isModel, joint\us nonneg, joint\us sum\us one, joint\us doAt\us sum\us one}
+\item $P^a(\omega)=\Iv{\omega_i=a}\prod_{j\ne i}k_j(\omega_j\mid\omega)$ for every $\omega$. \lean{Id.truncated}
+\item $k_i(\omega_i\mid\omega)\cdot P^{\omega_i}(\omega)=P(\omega)$ for every $\omega$. \lean{Id.weighting}
+\item If $\varphi\colon V^n\to\R$ depends only on $\omega_1,\dots,\omega_{i-1}$, then $\sum_\omega P^a(\omega)\varphi(\omega)=\sum_\omega P(\omega)\varphi(\omega)$. \lean{Id.upstream\us invariant}
+\end{enumerate}
+\end{theorem}
+
+Part (2) is the truncated product formula. Part (3), divided by $k_i(\omega_i\mid\omega)$ where that is positive, is inverse probability
+weighting. Part (4) is Proposition~\ref{prop:discard} applied to variable $i$ and everything after it. The requirement $V\neq\varnothing$ is needed in (1):
+with $n=1$ and $V=\varnothing$ there are no outcomes, the conditions of Definition~\ref{def:model} hold vacuously, and the total is $0$
+\lean{Id.joint\us sum\us one\us empty}.
+
+\begin{plain}{seeing and doing}
+A barometer falls before a storm. Seeing it fall tells you a storm is likely. Pushing the needle down by hand does not bring rain,
+because your hand has replaced the pressure as the thing the needle listens to. That replacement is the cut. Every other machine in the
+diagram keeps running exactly as it did.
+
+Part (4) says that pushing the needle does not change yesterday's weather. Part (3) says how to imitate the cut with data you already
+have: if someone had a one-in-four chance of ending up in the situation you care about, count that person four times.
+\end{plain}
+
+\subsection{Adjusting for what was seen: the back door}
+
+The three graphs of Figure~\ref{fig:graphs} cover the cases that matter most. In (a) a variable $Z$ influences both the treatment $X$ and the outcome $Y$
+and is observed.
+
+\begin{figure}[ht]\centering\figgraphs
+\caption{\kind{diagram}Three causal graphs with treatment $X$ and outcome $Y$. Dashed nodes are not observed. In (a) the common cause is seen; in (b) it is
+hidden but the effect of $X$ passes entirely through an observed $M$; in (c) it is hidden and there is no such $M$.}\label{fig:graphs}\end{figure}
+
+\begin{theorem}[back-door adjustment]\label{thm:back}
+Let $p_Z\colon Z\to\R$ be any function, let $f\colon Z\to X$ and $g\colon Z\times X\to Y$ be kernels, and let $P(z,x,y)=p_Z(z)f(x\mid z)g(y\mid z,x)$.
+If $x\in X$ satisfies $f(x\mid z)>0$ for every $z$, then for every $y$
+\begin{equation}\label{eq:back}
+ \sum_z p_Z(z)\,g(y\mid z,x)\;=\;\sum_z P(z)\,P(y\mid z,x),
+\end{equation}
+where on the right $P(z)=\sum_{x',y'}P(z,x',y')$ and $P(y\mid z,x)=P(z,x,y)/\sum_{y'}P(z,x,y')$, with $0/0=0$. When $p_Z$ is a law, the left side is
+the probability of $Y=y$ under $\doo(X{=}x)$. \lean{Id.backdoor, bdDoEffect\us truncated}
+\end{theorem}
+
+The right side uses only the observed law. Two models of this form that have the same observed law and both satisfy $f(x\mid z)>0$ for every $z$ therefore have the same effect of $\doo(X{=}x)$ \lean{Id.backdoor\us identified}. Without positivity this can fail: if $f(x\mid z)=0$ for some $z$ with $p_Z(z)>0$, the data say nothing about $g(\cdot\mid z,x)$.
+
+\subsection{Adjusting for what was not seen: the front door}
+
+In Figure~\ref{fig:graphs}(b) the common cause $U$ is hidden, so \eqref{eq:back} cannot be used with $Z=U$. Figure~\ref{fig:front} draws the model as wiring.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figfrontdoor}
+\caption{\kind{diagram}The front-door model as a string diagram, before and after the intervention. The hidden cause $U$ with law $p_U$ (dashed) feeds the
+treatment through $f$ and the outcome through $g$. The kernel $h$ from $X$ to $M$ is untouched by $U$.}\label{fig:front}\end{figure}
+
+\begin{theorem}[front-door adjustment]\label{thm:front}
+Let $p_U$ be a law on $U$ and let $f\colon U\to X$, $h\colon X\to M$ and $g\colon M\times U\to Y$ be kernels. Let
+$P(x,m,y)=\sum_up_U(u)f(x\mid u)h(m\mid x)g(y\mid m,u)$ be the observed law. Suppose $h(m\mid x')>0$ for all $x'\in X$ and $m\in M$, and let $x\in X$ satisfy $P(x)=\sum_{m,y}P(x,m,y)>0$. Then for every $y$, with the other marginals and the conditional probabilities computed from $P(x,m,y)$ in the same way and $0/0=0$ (this occurs only for $x'$ with $P(x')=0$, whose terms vanish),
+\begin{equation}\label{eq:front}
+ \sum_u p_U(u)\sum_m h(m\mid x)\,g(y\mid m,u)\;=\;\sum_m P(m\mid x)\sum_{x'}P(x')\,P(y\mid x',m),
+\end{equation}
+and the left side is the probability of $Y=y$ under $\doo(X{=}x)$. \lean{Id.frontdoor, fdDoEffect\us truncated}
+\end{theorem}
+
+The right side uses only $(X,M,Y)$. Two models that agree on the observed law and satisfy the hypotheses at $x$ have the same effect of $\doo(X{=}x)$, even if their hidden variables have different ranges
+\lean{Id.frontdoor\us identified}.
+
+\begin{proposition}[the front door is the back door, used twice]\label{prop:twice}
+In the setting of Theorem~\ref{thm:front}, with $P(x')>0$ for every $x'\in X$:
+\begin{enumerate}
+\item the effect of $X$ on $M$ needs no adjustment: the probability of $M=m$ under $\doo(X{=}x)$ is $P(m\mid x)$;
+\item the effect of $M$ on $Y$ is a back-door adjustment for $X$: the probability of $Y=y$ under $\doo(M{=}m)$ is $\sum_{x'}P(x')P(y\mid x',m)$;
+\item the right side of \eqref{eq:front} is the composite of (1) and (2): $\sum_m P(m\mid x)\,\bigl[\sum_{x'}P(x')P(y\mid x',m)\bigr]$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(1) Under $\doo(X{=}x)$ the variable $M$ has law $h(\cdot\mid x)$. Summing the observed law over $y$ gives $P(x,m)=P(x)h(m\mid x)$, so $P(m\mid x)=h(m\mid x)$. This is
+back-door adjustment for an empty set of variables.
+
+(2) Put $\bar g(y\mid x',m)=\sum_uP(u\mid x')g(y\mid m,u)$ with $P(u\mid x')=p_U(u)f(x'\mid u)/P(x')$. This is a kernel $X\times M\to Y$, and
+$P(x',m,y)=P(x')\,h(m\mid x')\,\bar g(y\mid x',m)$. That is the form required by Theorem~\ref{thm:back}, with $X$ in the role of the common cause and $M$
+in the role of the treatment; positivity of $h$ is its hypothesis. Hence $\sum_{x'}P(x')P(y\mid x',m)=\sum_{x'}P(x')\bar g(y\mid x',m)=\sum_{u}\sum_{x'}p_U(u)f(x'\mid u)g(y\mid m,u)=\sum_up_U(u)g(y\mid m,u)$, which is
+the probability of $Y=y$ under $\doo(M{=}m)$.
+
+(3) is the definition of composition; for two-valued variables it is also \lean{Be.frontdoor\us is\us backdoor\us twice}. The two steps compose because $U$ does not enter $h$ and
+$X$ does not enter $g$.
+\end{proof}
+
+Without positivity of $h$ the effect of $\doo(X{=}1)$ is known up to an interval, which can be computed.
+
+\begin{proposition}[the front door without positivity of $h$]\label{prop:nopos}
+Let $P$ be a law of two-valued $(X,M,Y)$, let $q(x,m)=P(Y{=}1\mid x,m)$ with $0/0=0$, and let $I(P)$ be the set of values of $\sum_up_U(u)\sum_mh(m\mid1)\,g(1\mid m,u)$, the probability of $Y=1$ under $\doo(X{=}1)$, over all $p_U,f,h,g$ as in Theorem~\ref{thm:front} with $U$ finite and observed law $P$, where $h$ may have zeros.
+\begin{enumerate}
+\item If $P(X{=}1)>0$, then $I(P)=[L,L+W]$ with $L=\sum_mP(m\mid X{=}1)\sum_{x'}P(x')\,q(x',m)$ and $W=P(X{=}0)\sum_{m:\,P(X=0,M=m)=0}P(m\mid X{=}1)$.
+\item If $P(X{=}1)=0$, then $I(P)=[\min_mq(0,m),\,\max_mq(0,m)]$ when $P(M{=}m)>0$ for both $m$, and $I(P)=[0,1]$ otherwise.
+\item If $P(X{=}1)>0$, then $W=0$ if and only if $P(X{=}0)=0$ or every value of $M$ that occurs with $X=1$ also occurs with $X=0$.
+\end{enumerate}
+\lean{Np.effects\us of\us treated, effects\us of\us untreated, effects\us unconstrained, width\us zero\us iff}
+\end{proposition}
+\begin{proof}
+Put $Q(x',m)=\sum_up_U(u)f(x'\mid u)g(1\mid m,u)$. Then $0\le Q(x',m)\le P(x')$, the quantity is $\sum_mh(m\mid1)\sum_{x'}Q(x',m)$, and $P(x',m,Y{=}1)=h(m\mid x')\,Q(x',m)$ with $P(x',m)=P(x')\,h(m\mid x')$. So $Q(x',m)=P(x')\,q(x',m)$ whenever $P(x',m)>0$.
+In (1), $h(m\mid1)=P(m\mid X{=}1)$, and among the terms with $h(m\mid1)>0$ only the $Q(0,m)$ with $P(X{=}0,M{=}m)=0$ are not fixed; each lies in $[0,P(X{=}0)]$. This gives the bounds. In (2), $Q(1,m)=0$ and $h(\cdot\mid1)$ is any law, so the quantity is an average of $Q(0,0)$ and $Q(0,1)$, where $Q(0,m)=q(0,m)$ if $P(M{=}m)>0$ and $Q(0,m)\in[0,1]$ otherwise.
+Every value occurs: take $U=X$, $p_U(x)=P(x)$, $f(x'\mid x)=\Iv{x'=x}$, $h(m\mid x)=P(m\mid x)$ where $P(x)>0$, and $g(1\mid m,x)=q(x,m)$ where $P(x,m)>0$. This has observed law $P$ for every choice of the remaining values of $g(1\mid m,x)$ in $[0,1]$ and of the remaining rows of $h$, and the quantity is continuous in those choices.
+In (3), $W$ is a sum of nonnegative terms, and the term of $m$ vanishes exactly when $P(X{=}0)=0$ or $P(X{=}1,M{=}m)=0$.
+\end{proof}
+
+\begin{plain}{one door, two hinges}
+Two people disagree about whether smoking causes cancer or whether some unseen trait makes people both want to smoke and fall ill. You cannot
+measure the trait. But suppose smoking can do its damage only by leaving tar in the lungs, and suppose the trait does not put tar there by itself.
+Then break the question in two.
+
+How much tar does smoking leave? Nothing confuses that comparison, so read it straight off the data. How much harm does tar do? Here the trait does
+confuse things, because it reaches tar through smoking. But smoking status is on record, so compare people with and without tar \emph{among smokers}, again
+\emph{among non-smokers}, and average. That is the back-door recipe. Chain the two answers, and the unseen trait has been dealt with without ever being seen.
+
+The price is in the assumptions. If smoking also harms by another route, or the trait affects tar directly, the recipe still gives a number, and nothing guarantees that it is right.
+No calculation on the data will tell you so.
+\end{plain}
+
+\Needspace{8\baselineskip}
+\subsection{When no formula exists}
+
+\begin{theorem}[the bow]\label{thm:bow}
+Let all variables be two-valued, and consider Figure~\ref{fig:graphs}(c), with observed law $P(x,y)=\sum_up_U(u)f(x\mid u)g(y\mid x,u)$ and with $\sum_up_U(u)g(1\mid 1,u)$ the probability of $Y=1$ under $\doo(X{=}1)$.
+\begin{enumerate}
+\item There are two models with the same observed law for which this probability is $1$ and $1/2$. \lean{Id.bow\us not\us identified}
+\item Hence no function of $P$ equals this probability for every model of the graph. \lean{Id.bow\us no\us functional}
+\item There are also two such models in which every entry of $p_U$, $f$ and $g$ is positive, with probabilities $5/8$ and $1/2$. \lean{Be.bow\us positive} (That the rows sum to one is not part of the Lean statement; the rows of $f$ and $g$ have entries $\frac34,\frac14$ or $\frac58,\frac38$.)
+\end{enumerate}
+\end{theorem}
+
+The models in (1) are short. In both, $U$ is a fair coin and $X=U$. In the first $Y=X$; in the second $Y=U$. The data show $X=Y$, half the time $0$ and half the time $1$, either way.
+In the first model setting $X=1$ sets $Y$; in the second it does nothing to $Y$. The models in (3) blur this: $U$ is a fair coin and $X=U$ with probability $3/4$; in the first $P(Y{=}1\mid x)$ is $3/8$ or $5/8$ and $U$ is ignored, in the second $P(Y{=}1\mid u)$ is $1/4$ or $3/4$ and $X$ is ignored.
+So the obstacle is not a cell of probability zero.
+
+For general graphs with hidden variables and strictly positive observed laws, the question ``is this effect a function of the observed law?'' is settled by the do-calculus \cite{pearl1995diagrams}, whose rules are complete \cite{huang2006pearl,shpitser2006identification}. Categorical work beyond the three graphs above includes a sufficient condition for interventions on one variable \cite[Sec.~8]{jacobs2018arxiv}, the rules of the do-calculus over a directed acyclic graph \cite{yin2022markov}, and identification with hidden variables \cite{lorenz2023causal,cakiqi2025algorithmic}. None of that generality is claimed or formalized here.
+
+\section{Benchmarks}\label{sec:bench}
+
+\subsection{Smoking, tar and cancer}
+
+Jacobs, Kissinger and Zanasi \cite{jacobs2018arxiv} work the front-door model as a computation in string diagrams, on an invented table with
+$X$ smoking, $M$ tar and $Y$ cancer. The program linked from their paper contains two more tables. Table~\ref{tab:laws} lists all three as counts out of $100$.
+
+\begin{table}[ht]\centering\small
+\caption{The three published laws, as counts out of $100$, for (smoking, tar, cancer).}\label{tab:laws}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+ & $000$ & $001$ & $010$ & $011$ & $100$ & $101$ & $110$ & $111$\\\midrule
+Law 1 & 50 & 10 & 1 & 2 & 10 & 5 & 2 & 20\\
+Law 2 & 14 & 5 & 16 & 5 & 10 & 21 & 10 & 19\\
+Law 3 & 30 & 5 & 20 & 5 & 5 & 5 & 25 & 5\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{proposition}\label{prop:bench}
+Each row of Table~\ref{tab:laws}, divided by $100$, is a strictly positive law, and its observed and front-door probabilities of cancer are those of Table~\ref{tab:bench}.
+\lean{Be.tables\us are\us laws, table1, table2, table3}
+\end{proposition}
+
+\begin{table}[ht]\centering\small
+\caption{Probability of cancer. ``Observed'' is $P(Y{=}1\mid X{=}x)$; ``after the cut'' is the right side of \eqref{eq:front}.}\label{tab:bench}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lcccc@{}}\toprule
+ & \multicolumn{2}{c}{observed} & \multicolumn{2}{c}{after the cut}\\\cmidrule(lr){2-3}\cmidrule(l){4-5}
+ & $X=0$ & $X=1$ & $\doo(X{=}0)$ & $\doo(X{=}1)$\\\midrule
+Law 1 & $4/21$ & $25/37$ & $8783/34650$ & $4013/7400$\\
+Law 2 & $1/4$ & $2/3$ & $449/899$ & $599/1197$\\
+Law 3 & $1/6$ & $1/4$ & $11/45$ & $37/175$\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{figs/smoking.pdf}
+\caption{\kind{invented numbers}Table~\ref{tab:bench} drawn. Circles are non-smokers and squares are smokers. Under all three laws the smokers in the data have more cancer. After the cut the difference
+shrinks, almost vanishes, and reverses.}\label{fig:smoking}\end{figure}
+
+For Law~1, Proposition~\ref{prop:twice} breaks the calculation into two steps that can be done by hand. Smoking to tar: $P(M{=}1\mid X{=}0)=1/21$ and $P(M{=}1\mid X{=}1)=22/37$.
+Tar to cancer, adjusted for smoking: $137/600$ without tar and $208/275$ with tar. \computed{check\us causal.py} Composing,
+\[ \tfrac{20}{21}\cdot\tfrac{137}{600}+\tfrac1{21}\cdot\tfrac{208}{275}=\tfrac{8783}{34650},\qquad
+   \tfrac{15}{37}\cdot\tfrac{137}{600}+\tfrac{22}{37}\cdot\tfrac{208}{275}=\tfrac{4013}{7400}. \]
+
+The formula can also be tested against the operation it stands for. Take $U$ two-valued with $p_U(1)=37/100$, let $X=U$, let $h$ be the smoking-to-tar kernel just given, and let the
+probability of cancer be $1/6,\,2/3$ (for $U=0$, without and with tar) and $1/3,\,10/11$ (for $U=1$).
+
+\begin{proposition}\label{prop:hidden}
+This model has Law~1 as its observed law, and cutting the wire into $X$ in it gives $8783/34650$ and $4013/7400$. \lean{Be.hidden1\us reproduces, hidden1\us effect}
+\end{proposition}
+
+\subsection{Discrepancies with the published numbers}\label{sec:disc}
+
+The source prints two decimals. Table~\ref{tab:disc} compares the printed results with the exact values. The remaining numbers printed in \cite[Sec.~7]{jacobs2018arxiv} agree as well: the complementary probabilities $0.81$, $0.32$, $0.75$, $0.46$, the twelve entries of its two intermediate matrices (two of them, $\frac{21}{40}$ and $\frac{21}{200}$, are ties and are printed rounded up), and ``about twice as likely'' (the ratio is $\frac{2781009}{1299884}\approx2.14$). The exact values follow the steps of the source (two disintegrations, a cut and a recomposition) in rational arithmetic. \computed{check\us causal.py}
+
+\begin{table}[ht]\centering\small
+\caption{Printed values in \cite[Sec.~7]{jacobs2018arxiv} (version~2) against exact values, for Law~1 unless stated. ``After the cut'' is the joint law obtained by the cut that replaces $X$ by a fair coin.}\label{tab:disc}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.15cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Quantity & Printed & Exact value and verdict\\\midrule
+$P(Y{=}1\mid X)$ & $0.19$, $0.68$ & $4/21$, $25/37$. Agrees after rounding.\\
+effect of $\doo(X)$ & $0.25$, $0.54$ & $8783/34650$, $4013/7400$. Agrees after rounding.\\
+``$\approx3.5$ times as likely'' & $3.5$ & $525/148\approx3.547$. Agrees after rounding.\\
+law after the cut, entry $000$ & $0.38$ & $463/1260\approx0.3675$, which rounds to $0.37$. \textbf{Disagrees}; see (D1).\\
+law after the cut, other seven entries & $0.11$, $0.01$, $0.02$, $0.16$, $0.05$, $0.07$, $0.22$ & $\frac{137}{1260}$, $\frac{67}{11550}$, $\frac{104}{5775}$, $\frac{463}{2960}$, $\frac{137}{2960}$, $\frac{67}{925}$, $\frac{208}{925}$. All agree after rounding.\\
+``no causal connection'', illustrated by Law~2 & (in words) & Difference $\frac{599}{1197}-\frac{449}{899}=\frac{1048}{1076103}\approx0.00097$. Small, \textbf{not zero}; see (D2).\\
+Law 3, ``decreases the chance'' & (in words) & Difference $\frac{37}{175}-\frac{11}{45}=-\frac{52}{1575}$. Agrees.\\
+\bottomrule\end{tabularx}\end{table}
+
+\begin{enumerate}
+\item[(D1)] \emph{The entry $0.38$.} The exact value is $463/1260$ \lean{Be.source\us first\us entry}. The printed value is not a rounding of it. It is not an effect of rounding along the way either: recombining the
+rounded factors printed in the source gives $\frac12\cdot0.95\cdot(0.53+0.25)\approx0.37$. As printed the eight entries sum to $1.02$ rather than $1$; with $0.37$
+the sum is $1.01$, which rounding alone explains. The likely reason is a slip in transcribing one digit, but the source does not say, so the reason is an inference. Nothing later depends on it: the printed effects $0.25$ and $0.54$ are right.
+\item[(D2)] \emph{``No causal connection''.} The source says that for other tables one might conclude that there is no causal connection, and its program labels Law~2 as the case where the tobacco company is right.
+Two decimals give $0.50$ for both groups, which hides a difference of $1048/1076103$ \lean{Be.table2\us effect\us ne\us zero}. Read literally, ``no causal connection'' is therefore not correct for this law. Earlier the source explains the tobacco company's case as an outcome that depends ``very little'' on smoking \cite[Sec.~4]{jacobs2018arxiv}, and in that sense the label is correct. The source does not say how the table was chosen.
+A table with a strong association and an effect of exactly zero exists.
+\end{enumerate}
+
+\begin{example}[exactly no effect]\label{ex:zero}
+Take the law with values $9,3,3,1,1,3,3,9$ out of $32$, in the order of Table~\ref{tab:laws}. The observed probabilities of $Y=1$ are $1/4$ and $3/4$, and the front-door probability is $1/2$ for both values of $X$
+\lean{Be.zero\us effect}. It is the observed law of a model in which $U$ is a fair coin, $X$ copies $U$ and $M$ copies $X$, each with probability $3/4$, and $Y=U$. \computed{check\us causal.py}
+\end{example}
+
+The published table is invented, so this benchmark tests a method and not a claim about tobacco. The version compared is the arXiv version~2; the authors' later manuscript of the journal version \cite{jacobs2021surgery} still has the $0.38$. The typeset journal page was not consulted.
+
+\subsection{The front door on real counts}\label{sec:pain}
+
+Inoue, Ritz and Arah \cite{inoue2022causal} applied the front-door formula to chronic pain ($X$), an opioid prescription ($M$) and death ($Y$) among adults in a United States health survey of 1999 to 2004 linked to death records. Figure~\ref{fig:pain} applies \eqref{eq:front} to the bare counts, without the covariates the authors adjust for. As in their main analysis, no survey weights are used.
+
+One caution about these data. To protect identities, the agency that links the survey to the death records replaces the follow-up time or the cause of death of some of the dead by synthetic values in the files it makes public; whether a person died is not altered \cite{nchs2022public}. The files do not mark the altered records. Figure~\ref{fig:pain} depends on when people died, so some deaths may stand on the wrong side of three or five years. For a sister survey the agency compared the altered public file with the original one and got very similar results on the risk of death, from all causes and by cause \cite{lochner2008public}.
+
+Within three years $4.8\%$ of adults without and $7.2\%$ of those with chronic pain had died; the formula gives $\frac{69628216433}{1371402149124}\approx5.1\%$ and $\frac{26462305978}{428726430645}\approx6.2\%$. \computed{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{figs/pain.pdf}
+\caption{\kind{real data}The counterpart of Figure~\ref{fig:smoking}: the front-door formula on $13{,}887$ adults from the surveys used in \cite{inoue2022causal}. The gap narrows from $2.4$ to $1.1$ points at three years and from $3.5$ to $1.2$ at five. The time of some deaths in the public files is synthetic (see the text).}\label{fig:pain}\end{figure}
+
+By Theorem~\ref{thm:front} the right side of \eqref{eq:front} is an effect if pain shortens life through opioids alone and if nothing that these counts leave out, recorded or not, both acts on the prescription other than through pain and is a cause of the pain or of the death. A hidden common cause of pain and death is allowed; that is what the formula is for. Neither condition is credible for these bare counts, so the figure shows the arithmetic at work and not the effect of pain. The article claims less: an effect along the path through opioids, given covariates, with printed odds ratio $1.06$ at three years. Our $1.23$, without covariates, is not comparable with it.
+
+The samples are close and not identical. We leave out adults whose pain had lasted less than three months. The article does not state this rule; it was chosen because it gives exactly the $13{,}903$ interviewed adults that the article reports. The article then drops $19$ of them for want of death records, and we drop $16$. We count $717$ deaths within three years and $1{,}248$ within five; the article counts $718$ and $1{,}260$. \computed{check\us replications.py} We use the public release with deaths through 2019, and the article one with deaths through 2015. The agency's server no longer offers the earlier one, so we could not test whether the release, or its synthetic dates, accounts for the difference.
+
+\subsection{Kidney stones}
+
+This benchmark also uses real counts, from a comparison of treatments for kidney stones reported by Charig et al.\ \cite{charig1986comparison}, of which two are used here ($A$, open surgery, and $B$, percutaneous nephrolithotomy), and used as an illustration of Simpson's paradox by Julious and
+Mullee \cite{julious1994confounding}. The counts used here are those listed in \cite[Table~6.1]{peters2017elements}; the original article was not consulted. Success rates were $81/87$ (treatment $A$, small stones), $192/263$ ($A$, large), $234/270$ ($B$, small) and $55/80$ ($B$, large).
+
+\begin{proposition}\label{prop:kidney}
+Pooled over stone size, $A$ succeeds in $273/350=39/50$ of cases and $B$ in $289/350$, so $B$ looks better by $8/175$. Adjusted for stone size by \eqref{eq:back}, with $357/700$ small and $343/700$ large stones, the rates are $634983/762700\approx0.833$
+for $A$ and $6231/8000\approx0.779$ for $B$, so $A$ is better. \lean{Be.kidney}
+\end{proposition}
+
+The right panel of Figure~\ref{fig:published} shows the counts.
+
+Treatment $A$ also has the higher rate within each stone size, $81/87>234/270$ and $192/263>55/80$. The reversal happens because $A$ was given mostly to the hard cases. Reading the adjusted rates as effects takes as given that stone size is the only
+common cause of treatment choice and success. The arithmetic does not test that.
+
+\section{What data can and cannot settle}\label{sec:ident}
+
+\begin{definition}[identification]\label{def:ident}
+Let $\mathcal M$, $D$ and $\Theta$ be sets: models, possible data, and possible answers. Let $O\colon\mathcal M\to D$ send a model to the data it produces and let $\theta\colon\mathcal M\to\Theta$ be the quantity
+of interest. The quantity $\theta$ is \emph{identified by $O$} if there is a function $\bar\theta\colon O(\mathcal M)\to\Theta$ with $\theta=\bar\theta\circ O$. The \emph{fiber} over $d\in D$ is $O^{-1}(d)$.
+\end{definition}
+
+\begin{theorem}\label{thm:ident}
+Let $\mathcal M,D,\Theta,O,\theta$ be as in Definition~\ref{def:ident}.
+\begin{enumerate}
+\item $\theta$ is identified by $O$ if and only if $O(m)=O(m')$ implies $\theta(m)=\theta(m')$ for all $m,m'\in\mathcal M$. \lean{Id.identified\us iff}
+\item For a function $\Gamma$ from $D$ to subsets of $\Theta$, the following are equivalent: $\theta(m)\in\Gamma(O(m))$ for every $m\in\mathcal M$; $\theta(O^{-1}(d))\subseteq\Gamma(d)$ for every $d\in D$. Thus $d\mapsto\theta(O^{-1}(d))$ is the smallest answer that is never wrong. \lean{Id.sharp\us set}
+\item If $O'=c\circ O$ for some function $c\colon D\to D'$, then $\theta(O^{-1}(O(m)))\subseteq\theta(O'^{-1}(O'(m)))$ for every $m\in\mathcal M$. \lean{Id.coarser}
+\end{enumerate}
+\end{theorem}
+
+The two outcomes of an identification question have different kinds of evidence. A formula in the observed law, as in Theorems~\ref{thm:back} and~\ref{thm:front}, certifies ``identified''. Two models with
+the same data and different answers, as in Theorem~\ref{thm:bow}, refute it. Between them lies the set-valued answer of part~(2), which in econometrics is called the sharp identified set \cite{manski2003partial}.
+
+\begin{theorem}[a cell from its margins]\label{thm:frechet}
+Let $p,q,s\in\R$. There is a law on $\{0,1\}^2$ with first margin $P(1,\cdot)=p$, second margin $P(\cdot,1)=q$ and $P(1,1)=s$ if and only if $\max(0,p+q-1)\le s\le\min(p,q)$. \lean{Id.frechet\us iff}
+For every law with these margins, $P(1,0)-P(0,1)=p-q$. \lean{Id.frechet\us net}
+\end{theorem}
+
+These are the Fr\'echet bounds \cite{frechet1951tableaux}. Read $p$ and $q$ as success rates with and without a treatment. The average effect $p-q$ is fixed by the two rates. How many people were helped and how many harmed is not, unless one of the rates is $0$ or $1$: for $0<p,q<1$ the interval for $s$ has positive length $\min(p,q,1-p,1-q)$, and every $s$ in it is compatible with the same two rates, which are all that a trial giving each person one arm reports when no other variable is recorded.
+
+\begin{theorem}[consistent pieces, no whole]\label{thm:triangle}
+For every law $w$ of three two-valued variables $(A_1,A_2,A_3)$, the three probabilities that a pair differs satisfy $w(A_1\ne A_2)+w(A_2\ne A_3)+w(A_1\ne A_3)\le2$. \lean{Id.triangle\us le\us two} Consequently no law has all three
+pairs distributed as two fair coins that always disagree, although these pair laws agree on every single variable. \lean{Id.triangle\us no\us global\us pairs, opp\us isLaw, opp\us marginals}
+\end{theorem}
+
+The three-way disagreement is Specker's, from his parable of the seer \cite{liang2011specker}. The question of which families of overlapping margins come from one law is the marginal problem, studied by Vorob'ev \cite{vorobev1962consistent}. For finite sets it is a system of linear inequalities, so failure always has a certificate: a nonnegative combination of the constraints that reads $0\ge1$ \cite[Sec.~7.3]{schrijver1986theory}.
+
+\begin{plain}{three answers, not two}
+Asked a causal question, a careful analyst can say ``here is the number'', ``here are two worlds that look identical in your data and disagree about the answer'', or ``the answer lies in this range and the data cannot narrow it''. All three are results.
+The middle one is not an admission of defeat. It proves that more data of the same kind will not help and that something else is needed: another variable measured, another assumption, or an experiment.
+
+The triangle is what trouble looks like when every pair of witnesses is consistent and the three together are not. Three people cannot each disagree with both of the others when there are only two opinions to hold.
+\end{plain}
+
+\section{Differences in differences}\label{sec:did}
+
+Two groups are observed in two periods. One of them is treated between the periods. Subtract the change in the untreated group from the change in the treated group. This section shows that the operation is a derivative kept
+discrete, and that the assumption behind it is a statement about the same derivative.
+
+\subsection{The operator}
+
+\begin{definition}[mixed difference]\label{def:mixed}
+For sets $X,Y$ (in this section not necessarily finite), a function $m\colon X\times Y\to\R$, and points $a,b\in X$ and $c,d\in Y$, put
+\[ \Delta_{ab}^{cd}\,m=m(b,d)-m(b,c)-m(a,d)+m(a,c). \]
+\end{definition}
+
+\begin{proposition}[differences compose]\label{prop:functor}
+Let $X$ be a nonempty set. View $X$ as a category with exactly one arrow $a\to b$ for each pair, and $(\R,+)$ as a category with one object.
+\begin{enumerate}
+\item For $h\colon X\to\R$, sending $a\to b$ to $h(b)-h(a)$ is a functor, and every functor from $X$ to $(\R,+)$ has this form.
+\item Mixed differences paste: $\Delta_{ab'}^{cd}m=\Delta_{ab}^{cd}m+\Delta_{bb'}^{cd}m$ and $\Delta_{ab}^{cd'}m=\Delta_{ab}^{cd}m+\Delta_{ab}^{dd'}m$. \lean{Di.mixed\us paste\us left, mixed\us paste\us right}
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+(1) Composition is $h(c)-h(a)=(h(b)-h(a))+(h(c)-h(b))$ \lean{Di.diff\us comp}, and $a\to a$ goes to $0$. Conversely let $\Phi$ be a functor, fix $x_0\in X$ and put $h(x)=\Phi(x_0\to x)$. Since $x_0\to b$ is $x_0\to a$ followed by $a\to b$, $\Phi(a\to b)=h(b)-h(a)$.
+\end{proof}
+
+\begin{figure}[ht]\centering\resizebox{0.96\linewidth}{!}{\figmixed}
+\caption{\kind{diagram}The mixed difference as signs on the corners of a rectangle, with group $g$ across and period $t$ up.}\label{fig:mixed}\end{figure}
+
+\begin{theorem}[the discrete and the continuous]\label{thm:mixedint}
+\begin{enumerate}
+\item Let $m\colon\R^2\to\R$ have a partial derivative $\partial_xm$ everywhere, continuous in $x$ for each fixed $y$, and let $\partial_xm$ have a partial derivative $\partial_y\partial_xm$ everywhere, continuous in $y$ for each fixed $x$. Then for all real $a,b,c,d$
+\[ \int_a^b\!\int_c^d\partial_y\partial_x m(x,y)\,dy\,dx=\Delta_{ab}^{cd}\,m.\qquad\text{\lean{Di.mixed\us eq\us integral}} \]
+\item For any four numbers $m_{gt}$, $g,t\in\{0,1\}$, the surface $\tilde m(x,y)=m_{00}+(m_{10}-m_{00})x+(m_{01}-m_{00})y+\delta\,xy$ with $\delta=m_{11}-m_{10}-m_{01}+m_{00}$ satisfies $\tilde m(g,t)=m_{gt}$, and $\partial_y\partial_x\tilde m=\delta$ at every point. \lean{Di.bilinear\us extends, bilinear\us mixed\us partial}
+\item Let $m$ have the partial derivatives in (1); no continuity is needed. If $a\ne b$ and $c\ne d$, there are $\xi$ in the closed interval with ends $a,b$ and $\eta$ in the closed interval with ends $c,d$ such that
+$\Delta_{ab}^{cd}\,m=(b-a)(d-c)\,\partial_y\partial_xm(\xi,\eta)$. \lean{Di.mixed\us mean\us value}
+\item If moreover $\partial_y\partial_xm$ is continuous at $(x,y)$, then
+\[ \lim_{\substack{(h,k)\to(0,0)\\ h\ne0,\;k\ne0}}\frac{m(x+h,y+k)-m(x+h,y)-m(x,y+k)+m(x,y)}{hk}=\partial_y\partial_xm(x,y). \]
+{}\lean{Di.mixed\us limit}
+\item Let $X$ and $Y$ be nonempty sets. $\Delta_{ab}^{cd}m=0$ for all $a,b,c,d$ if and only if $m(x,y)=u(x)+v(y)$ for some functions $u,v$. \lean{Di.mixed\us zero\us iff\us separable}
+\end{enumerate}
+\end{theorem}
+
+Dividing by $hk$ and letting both increments go to zero gives the mixed derivative (4). Without any limit, a double difference over a rectangle of area one is already the mixed derivative at some point of the rectangle (3).
+By (2) a smooth extension of a two-by-two table always exists, and by (1) every extension that satisfies the hypotheses has the same integral over the unit square. The four numbers fix the integral of the mixed derivative and nothing else about it: for every continuous $w\colon\R^2\to\R$ whose integral over the unit square is $\delta$, the surface $m_{00}+(m_{10}-m_{00})x+(m_{01}-m_{00})y+\int_0^x\!\int_0^yw(s,t)\,dt\,ds$ takes the four values, and its mixed derivative is $w$. In a regression with an intercept, a group indicator, a period indicator and their product, fitted exactly to the four means, $\delta$ is the coefficient of the product \lean{Di.interaction\us coefficient}.
+
+\subsection{The double difference is a boundary integral}\label{sec:stokes}
+
+Let $a_i<b_i$ for $i=1,\dots,r$, let $\Omega=[a_1,b_1]\times\dots\times[a_r,b_r]$, and let $\partial_i$ be the partial derivative in coordinate $i$. Differential forms are defined on all of $\R^r$ unless another domain is named. For a differential form $\omega$ of degree $r-1$ with continuously differentiable coefficients, the integral of $\omega$ over $\partial\Omega$ is
+\begin{equation}\label{eq:bdry} \oint_{\partial\Omega}\omega=\sum_{i=1}^r(-1)^{i-1}\Big(\int\omega_i\big|_{x_i=b_i}-\int\omega_i\big|_{x_i=a_i}\Big),\end{equation}
+where $\omega_i$ is the value of $\omega$ on the standard basis vectors other than the $i$-th, in increasing order, and each integral runs over the other $r-1$ coordinates. For $r=2$ this is the counterclockwise line integral along the four edges. \lean{St.boundary\us ccw} The exterior derivative of $\omega=\sum_If_I\,dx^I$ is $d\omega=\sum_I\sum_{j}\partial_jf_I\;dx^j\wedge dx^I$, with one coordinate $j$ at a time. \lean{St.d\us coordinates}
+
+\begin{theorem}[differences in differences as a boundary integral]\label{thm:stokes}
+\begin{enumerate}
+\item For $\omega$ and $\Omega$ as above, $\int_\Omega d\omega=\oint_{\partial\Omega}\omega$. \lean{St.stokes\us box}
+\item Let $r=2$, let $m\colon\R^2\to\R$ be infinitely differentiable, let $(u,v)$ be the coordinates and put $\omega=\partial_vm\;dv$. Then $d\omega=\partial_u\partial_vm\;du\wedge dv$ and
+\[ \Delta_{a_1b_1}^{a_2b_2}\,m=\int_\Omega d\omega=\oint_{\partial\Omega}\omega.\qquad\text{\lean{St.d\us om, did\us stokes}} \]
+\item Under the hypotheses of (2), the form $-\partial_um\;du=\omega-dm$ has the same boundary integral. More generally, for infinitely differentiable $\eta$ of degree $r-2$, where $r\ge2$, $\oint_{\partial\Omega}d\eta=0$, and $\omega$ and $\omega+d\eta$ have the same boundary integral. \lean{St.other\us potential, boundary\us of\us exact, boundary\us gauge}
+\item Let $r\ge1$, let $f\colon\R^r\to\R$ be infinitely differentiable and put $\omega_f=(\partial_2\cdots\partial_rf)\,dx^2\wedge\dots\wedge dx^r$. Then
+\[ \sum_{\sigma}\mathrm{sgn}(\sigma)\,f(\sigma)=\int_\Omega\partial_1\cdots\partial_rf\,dx=\int_\Omega d\omega_f=\oint_{\partial\Omega}\omega_f, \]
+where $\sigma$ runs over the $2^r$ corners of $\Omega$ and $\mathrm{sgn}(\sigma)$ is $+1$ if an even number of coordinates of $\sigma$ are at the lower end and $-1$ otherwise. The corner sum is the result of applying the $r$ difference operators $(\Delta^{(i)}f)(x)=f(x+(b_i-a_i)\mathbf e_i)-f(x)$, with $\mathbf e_i$ the $i$-th standard basis vector, one after another, in any order, and evaluating at $(a_1,\dots,a_r)$. \lean{St.corners\us eq\us integral, did\us stokes\us all, diffs\us perm}
+\end{enumerate}
+\end{theorem}
+
+Part (4) with $r=1$ is the fundamental theorem of calculus, with $r=2$ it is part (2), and with $r=3$ the corner sum is a triple difference: two groups, two periods and a second grouping. In general it is the unnormalized $r$-way interaction contrast of a design with $r$ two-level factors. In (2) only the two edges on which $v$ varies contribute, and they contribute the change of $m$ over time in the group at $u=b_1$ and minus that change in the group at $u=a_1$. Three warnings belong with the formula. The direction of the boundary matters: traversed clockwise, the integral is $-\Delta m$. \lean{St.upper\us square} And the first derivative in (2) is partial: replacing $\omega$ by $dm$ gives $\int_\Omega d(dm)=0$ for every $m$, whereas $\Delta m=1$ for $m(u,v)=uv$ on the unit square. \lean{St.diagram\us as\us drawn, did\us uv} Third, $dd=0$ says that forms make a complex, not that the complex is exact. On the plane without the origin, $\omega=(-v\,du+u\,dv)/(u^2+v^2)$ has $d\omega=0$ and is not $dg$ for any function $g$. \lean{St.closed\us not\us exact} On the side of the shapes the matching fact is that the boundary of a boundary vanishes: if $\partial s=\sum_{i}(-1)^{i-1}(s|_{x_i=1}-s|_{x_i=0})$ for a cube $s$ in any set, extended linearly to integer combinations of cubes, then $\partial\partial=0$. \lean{St.bd\us bd}
+
+The theorem carries identities between fields and not assumptions. That the corner sum equals a boundary integral holds for every smooth $f$; that it equals an effect is Theorem~\ref{thm:did} below, and needs parallel trends. Two worlds with the same four observed means can have different effects. \lean{St.same\us data\us different\us effect}
+
+\begin{plain}{walk the fence}
+You want to know how much a hillside twists over a square field. You could survey the whole field and add up the twist at every point. Or you could walk once around the fence. On the west and east sides you note how much you climb going north. On the other two sides you write down nothing. The climb on the east side minus the climb on the west side is the total twist inside the field, exactly.
+
+That is a difference in differences: the change in one group, minus the change in the other. The inside of the field never has to be seen, because the fence already knows the total. Add a third way of comparing and the field becomes a room, the fence becomes the walls, and the rule is the same. Go around the wrong way and you get the right number with the wrong sign.
+\end{plain}
+
+\subsection{The causal assumption}
+
+Let $y_0(g,t)$ and $y_1(g,t)$ be the mean outcomes in group $g$ and period $t$ without and with treatment. Only group $1$ in period $1$ is treated. Assume that outcomes before treatment are the untreated ones (no anticipation) and that treating group $1$ does not change the outcomes of group $0$ (no interference). Then the observed means are $m(1,1)=y_1(1,1)$ and $m(g,t)=y_0(g,t)$ otherwise. The effect on the treated is
+$\tau=y_1(1,1)-y_0(1,1)$.
+
+\begin{theorem}\label{thm:did}
+With $m$, $y_0$, $y_1$ and $\tau$ as above,
+\begin{equation}\label{eq:did} \Delta_{01}^{01}\,m=\tau+\Delta_{01}^{01}\,y_0. \qquad\text{\lean{Di.did\us decomposition}}\end{equation}
+Hence $\Delta_{01}^{01}m=\tau$ if and only if $y_0(1,1)-y_0(1,0)=y_0(0,1)-y_0(0,0)$. \lean{Di.did\us eq\us effect\us iff}
+\end{theorem}
+
+The same holds for random outcomes. Let $G\in\{0,1\}$ be the group, with both groups of positive probability, let $Y_t(0)$ and $Y_t(1)$ be integrable untreated and treated outcomes in period $t$, and let the observed outcome be $Y_1(1)$ for group $1$ in period $1$ and $Y_t(0)$ otherwise. With $m(g,t)$ the conditional mean of the observed outcome given $G=g$, $y_0(g,t)=E[Y_t(0)\mid G=g]$ and $\tau=E[Y_1(1)-Y_1(0)\mid G=1]$, equation \eqref{eq:did} holds, $\Delta_{01}^{01}y_0=0$ if and only if $E[Y_1(0)-Y_0(0)\mid G=1]=E[Y_1(0)-Y_0(0)\mid G=0]$, and this is equivalent to $\Delta_{01}^{01}m=\tau$. \lean{St.did\us att, parallel\us trends\us iff, did\us identifies\us iff}
+
+The condition is called \emph{parallel trends}: without treatment both groups would have changed by the same amount. Equation~\eqref{eq:did} makes it exact. The assumption uses the same operator as the estimate, applied to a surface that is not fully observed: the untreated surface has zero mixed difference. Any violation enters the answer one for one. It cannot be checked on these four
+numbers, because $y_0(1,1)$ is never observed. In the terms of Definition~\ref{def:ident}, $\tau$ is not identified by $m$ alone: if the range of the outcome is not restricted, any real $\tau$ is consistent with any $m$, by choosing $y_0(1,1)=m(1,1)-\tau$. If outcomes lie in $[0,1]$, the same choice shows only that $m(1,1)-1\le\tau\le m(1,1)$.
+
+\subsection{A benchmark: the minimum wage in 1992}\label{sec:wage}
+
+New Jersey raised its minimum wage in April 1992 and neighboring Pennsylvania did not. Card and Krueger \cite{card1994minimum} surveyed fast-food restaurants in both states before and after. Table~\ref{tab:wage} gives their mean employment per restaurant, in full-time equivalents.
+
+\begin{table}[ht]\centering\small
+\caption{Means printed in \cite[Table~3, rows 1--3]{card1994minimum}, with the double difference.}\label{tab:wage}
+\begin{tabular}{@{}lrrr@{}}\toprule
+ & Pennsylvania & New Jersey & NJ $-$ PA\\\midrule
+before & $23.33$ & $20.44$ & $-2.89$\\
+after & $21.17$ & $21.03$ & $-0.14$\\\midrule
+change, as printed & $-2.16$ & $0.59$ & $2.76$\\
+change, exact from the printed means & $-54/25$ & $59/100$ & $11/4=2.75$\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{proposition}\label{prop:wage}
+The mixed difference of the four printed means is $11/4$. There are four numbers that round to the printed means and whose two changes, two gaps and double difference round to the five printed differences. \lean{Di.wage\us printed, wage\us rounding}
+\end{proposition}
+
+\begin{enumerate}
+\item[(D3)] \emph{Printed $2.76$, exact $2.75$.} Rounding alone could produce this entry: the means $20.438$, $21.032$, $23.332$ and $21.168$ round to the printed ones and give $2.758$. \computed{check\us causal.py} The restaurant records, which the authors have released, show how it probably arose. They reproduce the four printed means. The changes are $\frac{301064}{511995}\approx0.5880$ in New Jersey and $-\frac{667}{308}\approx-2.1656$ in Pennsylvania, and the double difference is $\frac{39475307}{14335860}\approx2.7536$, which rounds to $2.75$. If the changes are rounded first, to $0.59$ and $-2.17$, their difference is the printed $2.76$. The change printed for Pennsylvania, $-2.16$, is instead the difference of the two printed means. The source does not say at which step it rounded, so this is an inference. For the restaurants observed in both periods the double difference is exactly $\frac{11}4$, and there (row~4) the source prints $2.75$. The files are described as those of the authors' later book, so a small difference from the file behind the article cannot be excluded; the four means and their standard errors agree.
+
+Of the $40$ means, changes and differences in rows 1 to 5 of the source's table, the records give $35$ to the printed digit. Two of the other five are the $2.76$ and the $-2.16$. Two more are $0.67$ and $0.75$ (row~2, columns (vii) and~(viii)), again differences of printed means, where the records give $0.6638$ and $0.7418$. The last is $1.21$ (row~4, column~(iv)), where they give $1.2048$ and we found no reason. Three entries look wrong in print and are right: $0.87$ (row~3, column~(v)), $2.91$ (row~3, column~(viii)) and $3.36$ (row~4, column~(vii)) are each one hundredth away from a difference of printed numbers, and the records give $0.8749$, $2.9111$ and $3.3615$. \computed{check\us replications.py}
+\end{enumerate}
+
+In the surveyed restaurants, mean employment in New Jersey rose relative to Pennsylvania, by the printed $2.76$ with printed standard error $1.36$. Whether the wage caused it depends on Theorem~\ref{thm:did}: would restaurants in the two states have changed alike without the law? The table cannot say. The size and sign of the effect were disputed with other data \cite{neumark2000minimum}, to which the authors replied \cite{card2000minimum}. This benchmark checks the
+arithmetic and takes no side.
+
+\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{figs/published.pdf}
+\caption{\kind{real data}The minimum-wage and kidney-stone benchmarks. Left: the four printed means of Table~\ref{tab:wage}. The dashed line is not an observation; it is New Jersey's starting value plus Pennsylvania's change, and the arrow is the double difference of Proposition~\ref{prop:wage}. Right: the counts of successes behind Proposition~\ref{prop:kidney}, as listed in \cite[Table~6.1]{peters2017elements}. ``Open surgery'' is $A$ and ``keyhole'' is $B$. Within each stone size $A$ is ahead; pooled, $B$ is.}\label{fig:published}\end{figure}
+
+\subsection{A triple difference: maternity benefits}\label{sec:mandate}
+
+Theorem~\ref{thm:stokes}(4) with $r=3$ is the triple difference. Gruber \cite{gruber1994incidence} studied laws that required health insurance to cover childbirth. The eight corners are the mean log wages of a group likely to use the coverage and of a comparison group, in states with and without such a law, before and after it. Figure~\ref{fig:mandate} shows the means of \cite[Table~3]{gruber1994incidence}. The face for the first group gives $-\frac{31}{500}$, that for the second $-\frac1{125}$, and the corner sum is $-\frac{27}{500}=-0.054$, as printed. \computed{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.94\linewidth]{figs/mandate.pdf}
+\caption{\kind{real data}The eight means of a triple difference \cite[Table~3]{gruber1994incidence}. Above each panel is the mixed difference of its four means; the difference of the two is $-0.054$. The two vertical axes have the same scale.}\label{fig:mandate}\end{figure}
+
+The gap between the two groups' wages thus moved about $5$ percent against the first group in the states with a law, compared with its movement in the other states; the printed standard error is $0.026$. That the laws did it assumes that without them the gap would have moved equally in both sets of states, and that they did not move the wages of the comparison group or of the other states.
+
+\subsection{The scale}
+
+\begin{proposition}[the scale matters]\label{prop:scale}
+For the table $y(g,t)=2^{g}3^{t}$, the mixed difference of $\log y$ is $0$ and the mixed difference of $y$ is $2$. \lean{Di.scale\us matters}
+\end{proposition}
+
+Trends that are parallel in percentages need not be parallel in dollars: for $y(g,t)=u_gr_t$ with $u_g,r_t>0$ the mixed difference of $\log y$ is $0$ and that of $y$ is $(u_1-u_0)(r_1-r_0)$, which is $0$ only if the groups start at the same level or nothing changes. Roth and Sant'Anna \cite{roth2023parallel} characterize when the assumption holds on every scale. In nonlinear models the coefficient of a product term, the mixed derivative of the mean, and the treatment effect are three different quantities
+\cite{ai2003interaction,puhani2012treatment}.
+
+\subsection{Relatives}
+
+\begin{proposition}\label{prop:assoc}
+\begin{enumerate}
+\item Let $X,Y$ be finite linearly ordered sets, $p\colon X\times Y\to\R$, and $F(s,t)=\sum_{x\le s,\,y\le t}p(x,y)$. For $a\le b$ and $c\le d$, $\Delta_{ab}^{cd}F=\sum_{a<x\le b,\;c<y\le d}p(x,y)$. \lean{Di.rectangle\us probability}
+\item Let $\mu_0,\mu_1\colon\R\to\R$ be continuous at $r_0$ and let $m(r)=\mu_1(r)$ for $r\ge r_0$ and $m(r)=\mu_0(r)$ for $r<r_0$. Then $\lim_{r\downarrow r_0}m(r)-\lim_{r\uparrow r_0}m(r)=\mu_1(r_0)-\mu_0(r_0)$. \lean{Di.jump\us eq\us effect}
+\end{enumerate}
+\end{proposition}
+
+Part (1) is the same operator at work in probability: the mixed difference of a distribution function is the probability of a rectangle. For a law on the plane that has a density, this probability is the double integral of the density over the rectangle, so the density takes the place that the mixed derivative has in Theorem~\ref{thm:mixedint}(1). The bounds of Theorem~\ref{thm:frechet} say that the four probabilities of a two-by-two law are nonnegative. Each of them is a mixed difference of this kind once a point $-1$ with $p=0$ is added below $0$ in both copies of $\{0,1\}$: $p(i,j)=\Delta_{i-1,i}^{j-1,j}F$. Part (2) is regression
+discontinuity \cite{hahn2001identification}: treatment starts when a score passes a threshold, and the jump in the observed mean is the effect at the threshold. The assumption is again one about the calculus, continuity of both mean outcomes at $r_0$, and again only half of each curve is ever seen.
+
+\begin{plain}{the right to remain discrete}
+Stand on a hillside and ask how much steeper the climb toward the north becomes as you move east. You are asking how the slope in one direction changes in the other direction: the mixed derivative. Now suppose you may stand at only four places, two in the west and two in the east, one of each pair north of the other. Measure the northward climb in the west, measure the northward climb in the east, and subtract the first from the second. That is the same question, asked with four stakes in the ground
+instead of a survey. The discrete answer is the exact total of the continuous one over the field between the stakes.
+
+The causal step is separate, and calculus does not supply it. The comparison group stands in for what would have happened to the treated group if nothing had been done. That works exactly when, left alone, the two groups would have moved in step. If they would not have, the subtraction is still correct, and it is measuring something else.
+\end{plain}
+
+\section{Paths}\label{sec:paths}
+
+The word has two meanings that must be kept apart. A path in a causal graph is a chain of arrows, a route by which one variable influences another. A path of a process is a trajectory, the sequence of states it visits. Both are handled by the
+same algebra: multiply along a route, add over routes.
+
+\subsection{Composition is a sum over routes}
+
+A \emph{commutative semiring} is a set with an addition and a multiplication, both commutative and associative, with neutral elements $0$ and $1$, distributivity and $0\cdot a=0$. Subtraction is not required, so every commutative ring is an example. Homomorphisms preserve addition, multiplication, $0$ and $1$.
+
+\begin{theorem}[sum over routes]\label{thm:paths}
+Let $V$ be a finite set, $\Lambda$ a commutative semiring, and $W_1,\dots,W_\ell$ square matrices over $\Lambda$ indexed by $V$, with $\ell\ge0$. Then for $s,t\in V$
+\[ (W_1W_2\cdots W_\ell)_{s,t}=\sum_{\substack{(s_0,\dots,s_\ell)\in V^{\ell+1}\\ s_0=s,\ s_\ell=t}}\ \prod_{i=1}^{\ell}(W_i)_{s_{i-1},s_i}.\]
+If $\phi\colon\Lambda\to\Lambda'$ is a homomorphism of commutative semirings, then applying $\phi$ to the entries of the product gives the product of the matrices with $\phi$ applied to their entries. \lean{Pa.path\us sum, path\us sum\us map}
+\end{theorem}
+
+\begin{figure}[ht]\centering
+\begin{minipage}{0.4\linewidth}\centering\figpaths\end{minipage}\hfill
+\begin{minipage}{0.57\linewidth}\small\centering\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}l@{\hspace{8pt}}l@{\hspace{8pt}}l@{}}\toprule
+add, multiply & meaning & result\\\midrule
+$+,\ \times$ & total strength & $2\cdot3+1\cdot6=12$\\
+$\min,\ +$ & cheapest route & $\min(2{+}3,\,1{+}6)=5$\\
+$\max,\ \min$ & widest bottleneck & $\max(2,\,1)=2$\\
+or, and & is there a route? & yes\\\bottomrule\end{tabular}\end{minipage}
+\caption{\kind{invented numbers}One graph, four questions. The two routes from $s$ to $t$ are the same in each row; only the meaning of ``add'' and ``multiply'' changes.}\label{fig:paths}\end{figure}
+
+\begin{corollary}[cheapest routes]\label{cor:tropical}
+For matrices $W_i$ with entries in $[0,\infty]$, the product over the semiring $(\min,+)$ has as its $(s,t)$ entry the infimum, over routes from $s$ to $t$, of the sum of the weights. \lean{Pa.tropical\us path}
+\end{corollary}
+
+This case is where Custodiet's upper bound lives. Let $d$ be a distance with values in $[0,\infty]$, with $d(x,x)=0$ and the triangle inequality, and let an unknown function $G$ with values in $[0,\infty]$ satisfy $G(x)\le G(y)+d(y,x)$ for all $x,y$. If $c(a)=G(a)$ has been measured at finitely many points $a$, the upper bound for $G$ at an unmeasured point $x$ is $\inf_a\,(c(a)+d(a,x))$, which is a row vector times a matrix over $(\min,+)$
+\lean{Pa.tropical\us matrix\us mul}: the cheapest way to get to $x$ from something already known. In categorical terms it is a left Kan extension over the category of extended nonnegative reals \cite{lawvere1973metric}, the same operation as composition with sums replaced by minima. The back-door formula has been read over $(\min,+)$ too \cite[Sec.~3.1, Eq.~(17) of arXiv version~2]{cakiqi2025algorithmic}.
+
+\subsection{When routes cancel}
+
+\begin{theorem}\label{thm:cancel}
+Let $V$ be a finite set.
+\begin{enumerate}
+\item Over the nonnegative reals, $(W_1\cdots W_\ell)_{s,t}\ne0$ if and only if some route from $s$ to $t$ has all its weights nonzero. \lean{Pa.support\us iff\us nnreal}
+\item Over every commutative ring with $1\ne0$ there are two $2\times2$ matrices for which an entry of the product is $0$ although two different routes for that entry each have nonzero weight. \lean{Pa.cancel\us example}
+\item There is no homomorphism of semirings from a ring to the truth values with ``or'' as addition and ``and'' as multiplication. \lean{Pa.no\us hom\us to\us bool}
+\end{enumerate}
+\end{theorem}
+
+Part (1) holds in every canonically ordered commutative semiring without zero divisors and with $1\ne0$ \lean{Pa.support\us iff}. For probabilities it says that reachability can be read from the graph of possible transitions: the state $t$ has positive probability after starting at $s$ if and only if some route from $s$ to $t$ has positive probability at every step. It does not say that the end of a causal chain depends on its start. With $f(\cdot\mid0)=(\frac12,\frac14,\frac14)$, $f(\cdot\mid1)=(\frac14,\frac38,\frac38)$ and $g(1\mid\cdot)=(\frac12,\frac14,\frac34)$ every entry is positive and each step depends on its input, but $(f\then g)(1\mid x)=\frac12$ for both $x$.
+Part (3) says why reachability can no longer be read off in this way once signs are allowed. ``Is there a connection?'' is not a coarse version of ``how strong is it?'' when strengths can be negative. In causal discovery, \emph{faithfulness} \cite{spirtes2000causation} is the assumption that every conditional independence in the law is one that the graph implies. In a linear model with Gaussian noise it excludes a cause whose routes to an effect cancel when the two have no common cause. It also excludes accidental independences that involve no negative number, such as the chain above.
+
+\begin{plain}{Feynman's sum, and where the analogy stops}
+In quantum mechanics a particle goes from here to there by every route, and one adds an amplitude for each route \cite{feynman1948spacetime}. The chain of kernels has the same form: multiply along a route, add over routes. The difference is what gets added. Probabilities are
+never negative, so a route that is added while the others keep their weights can never make arrival less likely. Amplitudes can cancel, so opening a second slit can make a spot on the screen darker. The probability is the squared size of the sum, and squaring does not respect adding.
+
+Causal models with signed strengths sit in between. If exercise lowers weight by burning energy and raises it by stirring appetite, the two routes can cancel, and a study may find nothing although two real mechanisms are at work. A missing correlation is not a missing cause.
+\end{plain}
+
+The statement about squares is exact: for complex $z,w$, $|zw|^2=|z|^2|w|^2$ always, while $|z+w|^2=|z|^2+|w|^2$ if and only if $\operatorname{Re}(z\bar w)=0$. \lean{Pa.normSq\us multiplicative, normSq\us additive\us iff}
+
+\Needspace{8\baselineskip}
+\subsection{Linear models}
+
+\begin{theorem}[path tracing]\label{thm:wright}
+Let $B$ be an $n\times n$ matrix over a commutative ring with $B_{ji}=0$ unless $i<j$, where $B_{ji}$ is the direct effect of variable $i$ on variable $j$. Put $\Tot=\sum_{r=0}^{n-1}B^r$.
+\begin{enumerate}
+\item For all vectors $x,e$: $x=Bx+e$ if and only if $x=\Tot e$. \lean{Pa.linear\us unique\us solution}
+\item $\Tot_{ji}=\sum_{r=0}^{n-1}\sum_{(s_0,\dots,s_r)}\prod_{l=1}^{r}B_{s_l,s_{l-1}}$, the inner sum over sequences of indices with $s_0=i$ and $s_r=j$. \lean{Pa.wright\us causal}
+\item Over the reals, replace row $i$ of $B$ by zeros and $e_i$ by $a$, and let $x(a)$ solve the new system. Then $\frac{d}{da}x_j(a)=\Tot_{ji}$ for every $j$. \lean{Pa.cut\us total\us eq, do\us deriv\us eq\us paths}
+\end{enumerate}
+\end{theorem}
+
+Since $B_{ji}=0$ unless $i<j$, the only sequences that contribute to (2) are directed paths of the graph. Part (2) is the directed-path part of Wright's method of path coefficients \cite{wright1934method}; his rules for correlations also use paths through common causes, which are not treated here. Part (3) says that intervening on
+variable $i$ and letting the system respond gives the same total effect as adding up the paths out of $i$. In economics the matrix $\Tot=(I-B)^{-1}$ has the form of Leontief's inverse \cite{leontief1936quantitative}, the direct and indirect requirements of production.
+
+\emph{The same sum with published numbers.} Alwin and Hauser \cite{alwin1975decomposition} print a model of this kind with a chain in it, which they take with its data from Duncan, Featherman and Duncan \cite{duncan1972socioeconomic}, for non-black men of nonfarm background, aged $35$ to $44$, in the U.S. experienced civilian labor force of March 1962. The father's occupational status, the father's schooling and the number of siblings act on the son's schooling; these four act on the son's occupational status, and all five on his income. Every variable is measured in standard deviations. Four routes lead from the father's occupation to the son's income: the direct one, with strength $0.0492$; one through the son's schooling, $0.2781\cdot0.1193$; one through his occupation, $0.1266\cdot0.3247$; and one through both, $0.2781\cdot0.5668\cdot0.3247$. They have one, two, two and three steps, so they are the parts that $B$, $B^2$ and $B^3$ contribute in Theorem~\ref{thm:wright}. The sum is $0.1747$, and the source prints $0.1746$. Since the printed strengths are rounded to four decimals, the sum can lie anywhere from $0.17455$ to $0.17478$, and the two agree. So do the other six totals that the source prints for pairs joined by more than one route. The source splits the total into the same four parts and prints $0.0331$ for the second, where the product is $0.0332$. \computed{check\us replications.py}
+
+Preacher and Hayes \cite[Appendix~B]{preacher2008asymptotic} fit a model without a chain to $141$ new employees. The treatment is how available and helpful senior coworkers, supervisors and assistants were when they started, the outcome is later job satisfaction, and three mediators measure what they had mastered: the power structures of the workplace (politics), good working relationships (people) and the tasks of the job (performance). The direct route has the printed strength $0.1057$; the other three have two steps each, with strengths $0.2106\cdot0.1052$, $0.2281\cdot0.3489$ and $0.1710\cdot0.0332$. The sum over the four routes is $0.21311641$, and the total effect printed by the source, the slope of satisfaction on helpfulness alone, is $0.2131$. \computed{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.84\linewidth]{figs/routes.pdf}
+\caption{\kind{real data}The counterpart of Figure~\ref{fig:paths}: two published total effects as sums over their routes. (a) The model printed by Alwin and Hauser \cite{alwin1975decomposition}, with routes of one, two, two and three steps. (b) The model of Preacher and Hayes \cite{preacher2008asymptotic}. Each bar starts where the one above it ends. The strengths in (a) are rounded in print, which is why its bars end at $0.1747$.}\label{fig:routes}\end{figure}
+
+These agreements are no evidence about causes. For both models they are an identity when all fits use least squares and the same people: the regression without the mediators returns the sum over the routes, whatever the truth is \cite[pp.~42--43]{alwin1975decomposition}, \cite[p.~881]{preacher2008asymptotic}, because slopes are linear in the outcome and the residual of a fit is uncorrelated with the variables in it. Reading the two totals as effects takes as given that the model is linear and that the cause and the outcome have no unrecorded common cause, not even one that reaches the outcome only through a mediator; in (a), where the father's schooling and the number of siblings are held fixed, also that neither of these has one with the son's income and that the father's occupation affects neither. Reading the parts as effects takes more as given: in (a), that no two of the son's schooling, occupation and income have an unrecorded common cause; in (b), that no mediator has one with satisfaction and that no mediator influences another.
+
+\subsection{Direct and indirect effects}
+
+Let a two-valued treatment act on an outcome directly and through a mediator $m$ in a finite set $M$, and assume that the mediator and the outcome are separate mechanisms with independent randomness, so that they share no hidden common cause. Write $g(x,m)\in\R$ for the mean outcome, $f(\cdot\mid x)$ for the law of the mediator, and
+$E(x,x')=\sum_mg(x,m)f(m\mid x')$ for the mean outcome when the direct route carries $x$ and the mediated route carries $x'$.
+
+\Needspace{7\baselineskip}
+\begin{theorem}\label{thm:mediation}\leavevmode
+\begin{enumerate}
+\item $E(1,1)-E(0,0)=[E(1,0)-E(0,0)]+[E(1,1)-E(1,0)]$. \lean{Pa.mediation\us split}
+\item The two natural measures of the indirect effect agree, $E(1,1)-E(1,0)=E(0,1)-E(0,0)$, for every kernel $f\colon\{0,1\}\to M$ if and only if $g(1,m)-g(0,m)$ is the same for all $m\in M$. \lean{Pa.indirect\us eq\us iff}
+\end{enumerate}
+\end{theorem}
+
+The mixed quantity $E(1,0)$ describes a unit whose two routes carry different treatments. It requires splitting the copy of $x$ into two wires and setting them separately, which no experiment on $X$ alone performs. Its identification from data needs further assumptions \cite{pearl2001direct}; Theorem~\ref{thm:split}(2) shows that randomizing $X$ is not enough. In that terminology $E(1,0)-E(0,0)$ is the natural direct effect and $E(0,1)-E(0,0)$ the natural indirect effect, so (2) says when the split in (1) uses the latter for every law of the mediator. For one particular $f$ the two measures can agree without that condition.
+
+\section{Memory}\label{sec:memory}
+
+\subsection{Every process is memoryless on its histories}
+
+\begin{definition}[process with memory]\label{def:process}
+Let $V$ be a finite set. A \emph{process with memory} is a family of kernels $k_t\colon V^t\to V$, for $t\in\N$. Its history law $P_t$ on $V^t$ is given by $P_0=1$ and
+$P_{t+1}(s_1,\dots,s_{t+1})=P_t(s_1,\dots,s_t)\,k_t(s_{t+1}\mid s_1,\dots,s_t)$. The \emph{lift} of $k_t$ is the kernel $\hat k_t\colon V^t\to V^{t+1}$ that appends a state drawn from $k_t$ and keeps the past:
+$\hat k_t(h'\mid h)=\Iv{h'\text{ extends }h}\,k_t(\text{last entry of }h'\mid h)$.
+\end{definition}
+
+\begin{theorem}[history lift]\label{thm:lift}
+Let $(k_t)$ be a process with memory.
+\begin{enumerate}
+\item Each $\hat k_t$ is a kernel, each $P_t$ is a law, and $P_{t+1}(h')=\sum_{h\in V^t}P_t(h)\,\hat k_t(h'\mid h)$. \lean{Me.lift\us stoch, law\us nonneg, law\us sum\us one, law\us succ\us eq\us sum\us lift}
+\item Conversely, let $Q_t\colon V^t\to\R$ be nonnegative with $Q_0=1$ and $\sum_{s}Q_{t+1}(h,s)=Q_t(h)$ for all $t$ and $h\in V^t$. Then there is a process with memory whose history laws are $Q_t$. \lean{Me.exists\us kernels\us of\us process}
+\item If for some $t\geq0$ there is a function $f\colon V\times V\to\R$ with $k_{t+1}(s'\mid s_1,\dots,s_{t+1})=f(s'\mid s_{t+1})$ for all arguments, then the law $\mu_{t+2}$ of the last state of a history of length $t+2$ satisfies
+$\mu_{t+2}(s')=\sum_s\mu_{t+1}(s)\,f(s'\mid s)$. \lean{Me.markov\us marginal}
+\end{enumerate}
+\end{theorem}
+
+Mathlib proves the counterpart of part (1) for measurable spaces and infinite horizons \cite{marion2025formalization}, and Fritz et al.\ \cite{fritz2025hidden} treat the Markov property categorically. Part (1) turns any finite-state process into a chain of kernels, each reading only the output of the one before. The cost is the state: $|V|^t$ histories instead of $|V|$ states. Part (3) is the usual chain, available when the last entry of the history is all that matters.
+
+\subsection{Memory that pairs of times do not show}
+
+If a process is Markov, transition probabilities compose: going from time $1$ to time $3$ is going from $1$ to $2$ and then from $2$ to $3$. This is the Chapman--Kolmogorov equation. The converse fails, as Feller \cite{feller1959nonmarkovian} showed with a three-state example; the following one uses three bits.
+
+\begin{example}[exclusive or]\label{ex:xor}
+Let $a$ and $b$ be independent fair bits and $c=a\oplus b$. Every pair among $a,b,c$ is a pair of independent fair bits, so all transition matrices between two times have every entry $1/2$, and the matrix from $a$ to $c$ is the product of those from $a$ to $b$ and from $b$ to $c$.
+But $P(c{=}1\mid b{=}1)=1/2$ while $P(c{=}1\mid a{=}1,b{=}1)=0$. \lean{Me.xor\us pairs\us independent, xor\us two\us point, xor\us ck, xor\us memory}
+\end{example}
+
+No statistic computed from two times at a time can detect this memory.
+
+\begin{example}[a hidden constant]\label{ex:coins}
+A coin has probability $3/4$ or $1/4$ of heads, each with chance $1/2$, and is flipped three times. Then $P(\text{heads}_3\mid\text{heads}_2)=5/8$, $P(\text{heads}_3\mid\text{heads}_1,\text{heads}_2)=7/10$ and
+$P(\text{heads}_3\mid\text{tails}_1,\text{heads}_2)=1/2$. \lean{Me.two\us coins}
+\end{example}
+
+The coin itself remembers nothing. The observer, who does not know which coin it is, keeps learning. What looks like memory is a hidden common cause of all the flips.
+
+\subsection{Hidden variables become memory}
+
+\begin{theorem}[memory kernel]\label{thm:kernel}
+Let $x_t$ be a visible and $u_t$ a hidden vector over a commutative ring, with $x_{t+1}=W_{xx}x_t+W_{xu}u_t$ and $u_{t+1}=W_{ux}x_t+W_{uu}u_t$ for $t\ge0$. Put $K_r=W_{xu}W_{uu}^{\,r}W_{ux}$.
+\begin{enumerate}
+\item For every $t\ge0$, $\displaystyle x_{t+1}=W_{xx}x_t+\sum_{r=0}^{t-1}K_r\,x_{t-1-r}+W_{xu}W_{uu}^{\,t}u_0.$ \lean{Me.memory\us kernel}
+\item $(K_r)_{ij}$ is the sum, over all sequences of $r+1$ hidden indices, of the product of the weights along the route that enters from visible $j$, passes through these hidden indices, and leaves to visible $i$. \lean{Me.memory\us paths}
+\item $x_{t+1}=W_{xx}x_t$ holds for all $t\ge0$ and all solutions with $u_0=0$ if and only if $K_r=0$ for every $r\ge0$. \lean{Me.memoryless\us iff}
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[ht]\centering\figmemory
+\caption{\kind{diagram}Visible states (top) and hidden states (dashed). The heavy route leaves the visible world at time $t-2$, spends two steps out of sight, and returns at time $t+1$. Seen from the top row alone, $x_{t+1}$ depends on $x_{t-2}$ directly. That dependence is $K_1$.}\label{fig:memory}\end{figure}
+
+\begin{proposition}[how much memory $N$ hidden variables can hold]\label{prop:ch}
+In Theorem~\ref{thm:kernel} suppose $W_{uu}$ is an $N\times N$ matrix with $N\ge1$. If $K_0=\dots=K_{N-1}=0$, then $K_r=0$ for all $r\ge0$. For every $N\geq1$ there is an example over the integers in which $K_r=0$ for all $r<N-1$ and $K_{N-1}\ne0$.
+\end{proposition}
+\begin{proof}
+By the Cayley--Hamilton theorem, $W_{uu}^{\,N}$ is a linear combination of $W_{uu}^{\,0},\dots,W_{uu}^{\,N-1}$ over the ring, hence so is every higher power, by induction. Multiplying by $W_{xu}$ on the left and $W_{ux}$ on the right writes every $K_r$ as a combination of $K_0,\dots,K_{N-1}$.
+For the example take one visible variable, let $W_{ux}$ feed hidden variable $1$, let $W_{uu}$ pass hidden variable $i$ to $i+1$ for $i<N$, and let $W_{xu}$ read hidden variable $N$, all with weight $1$. The only route in and out has $N$ hidden stops, so $K_{N-1}=1$ and every other $K_r$ is $0$.
+\end{proof}
+
+A real series shows the effect. The yearly flow of the Nile at Aswan from 1871 to 1970 can be described by a hidden level that drifts, seen through independent noise \cite{mendelssohn2011stamp}. Fitted by maximum likelihood, the noise has variance $15098.5$ and the yearly drift $1469.18$, as printed in \cite[Table~1]{mendelssohn2011stamp}. The best forecast then settles into a recursion with one hidden number: if $u_t$ is the forecast for year $t$ and $x_t$ the flow, then $u_{t+1}=\lambda x_t+(1-\lambda)u_t$ with $\lambda\approx0.267$. The flow $x_{t+1}$ is $u_{t+1}$ plus a surprise that the past does not predict. Apart from that added surprise this is the system of Theorem~\ref{thm:kernel} with $W_{xx}=W_{ux}=\lambda$ and $W_{xu}=W_{uu}=1-\lambda$, so the forecast is a sum over earlier flows with $K_r=\lambda(1-\lambda)^{r+1}$. In this description the process with the level is memoryless and the flows alone remember. The source goes on to a second model, which allows a step in 1899 and an exceptional year 1913. There the fitted drift is zero \cite[Table~2]{mendelssohn2011stamp}, and with it $\lambda$ and every $K_r$; the source then adds a cycle for what is left. Memory can be the shadow of something hidden, here a level, or of something left out, here a step. \numerical{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{figs/nile.pdf}
+\caption{\kind{real data}Memory from a hidden level, the counterpart of Figure~\ref{fig:memory}. Left: the flow of the Nile and its forecast from earlier years. Right: the weight of each earlier year in the forecast. The first bar is $W_{xx}$, the next are $K_0,K_1,\dots$; each is the previous one times $1-\lambda$.}\label{fig:nile}\end{figure}
+
+In statistical physics the projection-operator method of Mori and Zwanzig separates the variables of interest from the rest in continuous time, and likewise obtains a memory term \cite{zwanzig1961memory,mori1965transport}. Theorem~\ref{thm:kernel} is an elementary discrete, finite-dimensional linear analogue.
+
+\begin{plain}{where memory comes from}
+Drop a stone in a pond and watch only the spot where it fell. The water there goes still, and later it moves again for no reason you can see. The reason is a ripple that went out, met the bank and came back. If you could see the whole pond, the next moment would follow from this one. Because
+you watch one spot, you need its past.
+
+That is the theorem in one line: \emph{the unseen part of the world can look like memory from where you stand}. A hidden common cause does this to a pair of variables, and a hidden state does it to a sequence of them. There are two cures. Measure what was hidden, or carry the entire diary.
+\end{plain}
+
+\subsection{Treatments given over time}
+
+A first treatment $X_0$ is given, a health marker $Z$ is measured, a second treatment $X_1$ is chosen in the light of $Z$, and an outcome $Y$ follows. A hidden $U$ affects both $Z$ and $Y$. For the effect of $X_1$ the marker $Z$ has to be adjusted for, because it influences $X_1$ and is a sign of $U$, a cause of $Y$. For the effect of $X_0$ it must not be adjusted for, because it is a
+consequence of $X_0$.
+
+\begin{theorem}[Robins' formula, two times]\label{thm:gformula}
+Let all sets be finite, let $p_U$ and $e_0$ be laws on $U$ and $X_0$, and let $\ell(z\mid x_0,u)$, $e_1(x_1\mid x_0,z)$ and $g(y\mid x_0,z,x_1,u)$ be kernels. Let the joint law be
+$p_U(u)\,e_0(x_0)\,\ell(z\mid x_0,u)\,e_1(x_1\mid x_0,z)\,g(y\mid x_0,z,x_1,u)$, so that $U$ and $X_0$ are independent, and let $P$ be the observed law of $(X_0,Z,X_1,Y)$. If $e_0(x_0)>0$ and $e_1(x_1\mid x_0,z)>0$ for every $z$, then for every $y$
+\begin{equation}\label{eq:g} \sum_up_U(u)\sum_z\ell(z\mid x_0,u)\,g(y\mid x_0,z,x_1,u)\;=\;\sum_zP(z\mid x_0)\,P(y\mid x_0,z,x_1),\end{equation}
+with $0/0=0$ on the right, and the left side is the probability of $Y=y$ under $\doo(X_0{=}x_0,X_1{=}x_1)$. \lean{Me.g\us formula, effect\us eq\us truncated}
+\end{theorem}
+
+\begin{example}[a treatment that does nothing]\label{ex:null}
+Let all variables be two-valued, $U$ and $X_0$ independent fair coins, $P(Z{=}1\mid x_0,u)=(1+2x_0+4u)/8$, $P(X_1{=}1\mid z)=(1+2z)/4$ and $P(Y{=}1\mid u)=(1+2u)/4$. No arrow leads from $X_0$, $Z$ or $X_1$ to $Y$, so no treatment has any effect. Among those with $X_1=1$, the recovery rate is
+$4/7$ without the first treatment and $5/9$ with it. Within $Z=0$ it is $2/5$ and $1/3$; within $Z=1$ it is $2/3$ and $3/5$. The right side of \eqref{eq:g} is $1/2$ for all four combinations of treatments. \lean{Be.null\us treatment} The two values within $Z=1$ are by exact computation. \computed{check\us causal.py}
+\end{example}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.93\linewidth]{figs/treatment.pdf}
+\caption{\kind{invented numbers}Example~\ref{ex:null}: recovery among those with $X_1=1$, for a treatment that does nothing. Ignoring $Z$ makes the first dose look harmful; so does comparing within levels of $Z$. The formula that follows the order of events gives no difference.}\label{fig:null}\end{figure}
+
+The right side of \eqref{eq:g} is \eqref{eq:back} applied at each time, with the history up to that time as the variable adjusted for. It is the lift of Theorem~\ref{thm:lift} with one wire cut at each treatment. Robins \cite{robins1986new} introduced it for any number of times; two are treated here.
+
+A published example has the same structure with real data. Alesina, Giuliano and Nunn \cite{alesina2013origins} asked whether societies that farmed with the plow give women a smaller role today. Income today may be affected by the plow and may itself affect politics, and so may conditions that arose between the two, such as wars, oil revenue and political institutions. Acharya, Blackwell and Sen \cite{acharya2016explaining} estimated the effect of the plow ($X_0$) on women's share of political positions ($Y$) with income ($X_1$) held fixed. Their estimator is \eqref{eq:g} with means fitted by least squares. It adjusts throughout for starting conditions (suitability of the land, tropical climate, large animals, political hierarchies, economic complexity, ruggedness), and its $Z$ is what arose in between (conflict within and between states, oil revenue, European descent, a communist past, political institutions, the share of services in output). The means are linear in all of these and contain the logarithm of income, its square, and the products of both with the plow. From their data we get $-2.103$ for the total effect, $-5.806$ when income is held fixed and $Z$ is ignored, and $-7.869$ by the formula; their Table~1 prints $-2.10$, $-5.81$ and $-7.87$. \computed{check\us replications.py}
+
+The countries matter here more than $Z$ does. The first two numbers use the $153$ and the $144$ countries for which their variables are known. The third takes two regressions, one on the $122$ countries for which $Z$ is known as well and one on the $144$. The source does not state its samples; these were chosen because they give the printed number. On the $122$ countries alone the formula gives $-8.64$, and ignoring $Z$ gives $-8.38$. The function for this estimator in the authors' own software (\texttt{sequential\us g} in version 0.3 of the R package DirectEffects) keeps only countries with all the variables, so it uses the $122$ in both regressions. So $Z$ accounts for about $0.3$ percentage points of the gap of $2.1$ between $-5.81$ and $-7.87$, and the change of countries for the rest. \computed{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.88\linewidth]{figs/plow.pdf}
+\caption{\kind{real data}The counterpart of Figure~\ref{fig:null}: the plow and women in politics \cite{acharya2016explaining,alesina2013origins}. Marks are recomputed; bars are the printed intervals. In the invented example ignoring $Z$ makes a treatment without effect look harmful. Here it gives a smaller estimate, mostly because the samples differ.}\label{fig:plow}\end{figure}
+
+The first number answers a different question from the other two, which concern the direct effect with the logarithm of income at its mean. Reading the last as that effect takes three things as given: that the means have the form above, with no product of income and $Z$; that income came before politics, although both were measured in 2000, an order the authors call ambiguous; and that no unrecorded cause is shared by the plow and politics once the starting conditions are known, or by income and politics once $Z$ and the plow are known as well.
+
+\section{Other designs}\label{sec:designs}
+
+Differences in differences is one design among many. This section treats several others: mediation with estimated coefficients, moderation, instruments, thresholds, kinks, interrupted series and linear time series. It leaves finite sets: outcomes may be functions of a real variable or random variables with finite variance.
+
+\subsection{Three layers}
+
+Every design has three layers. The \emph{operator} is the arithmetic applied to the observed means. The \emph{causal assumption} says when the result is an effect. The \emph{estimator} replaces means by samples and has a sampling error. A calculation can be right in one layer and wrong in the next. For the first five designs of Table~\ref{tab:designs} the first two layers have one common form. In this section the third layer is treated only for mediation.
+
+\begin{proposition}[one operator, one assumption]\label{prop:design}
+Let $\mathcal A,\mathcal B$ be abelian groups, $L\colon\mathcal A\to\mathcal B$ additive, $y_0\in\mathcal A$ the untreated outcome, $\zeta\in\mathcal A$ the part added by treatment, and $y=y_0+\zeta$ the observed outcome. Then $L(y)=L(\zeta)+L(y_0)$, and $L(y)=L(\zeta)$ if and only if $L(y_0)=0$. \lean{De.design\us principle}
+\end{proposition}
+
+The proof is one line, and the content is in the reading: each of the first five designs of Table~\ref{tab:designs} chooses an operator that is meant to send the untreated outcome to zero, and that it does so is an assumption. That $L(\zeta)$ is the effect sought is a second requirement, which the proposition does not supply. In Theorem~\ref{thm:did}, the case $L=\Delta_{01}^{01}$, it holds because only one cell is treated. For thresholds and for kinks in take-up, $\zeta$ is the product of the effect and the take-up $d$, and $L$ is a jump, or a jump in slope, divided by that of $d$, which is additive in the outcome for fixed $d$; then $L(\zeta)$ is the effect at the threshold when the effect is itself continuous, or differentiable, there. For a kink in a policy, $y_0$ is the outcome with the policy held at its value at the threshold. The last four designs of the table have other forms.
+
+\begin{table}[ht]\centering\small
+\caption{Designs by layer. The third column is an input in every row. For the last four rows the assumption is not of the form in Proposition~\ref{prop:design}.}\label{tab:designs}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.0cm}@{}}\toprule
+Design & Operator on the observed means & What has to hold & Here\\\midrule
+Differences in differences & double difference & no anticipation or interference; double difference of the untreated means is $0$ & Thm.~\ref{thm:did}\\
+Triple differences & corner sum of a box, $r=3$ & no anticipation or interference; corner sum of the untreated means is $0$ & Prop.~\ref{prop:design}, Thm.~\ref{thm:stokes}(4)\\
+Threshold & jump in value, divided by the jump in take-up & untreated mean and effect are continuous & Thm.~\ref{thm:thresholds}(1)\\
+Kink & jump in slope, divided by the jump in slope of the policy or of take-up & mean outcome is differentiable in policy and score jointly (3); untreated mean and effect are differentiable (4) & Thm.~\ref{thm:thresholds}(3), (4)\\
+Interrupted series & jump in value and in slope, over time & untreated path is differentiable at the interruption (1); with three times only, it is a straight line (2) & Prop.~\ref{prop:its}\\\midrule
+Mediation & product along the path, added to the direct path & linear model without interaction; no two of treatment, mediator and outcome share a hidden cause & Thm.~\ref{thm:split}\\
+Moderation & mixed difference in treatment and moderator & the response to the treatment is identified in each stratum & Prop.~\ref{prop:moderation}\\
+Instrument & ratio of two differences & the offer is as good as random, acts only through the treatment, and moves nobody the wrong way & Thm.~\ref{thm:late}\\
+Impulse response & power of a matrix & the shocks can be set one at a time & Thm.~\ref{thm:series}\\
+\bottomrule\end{tabularx}\end{table}
+
+\subsection{Mediation with estimated coefficients}
+
+The linear mediation model is $M=i_1+aX+\varepsilon$, $Y=i_2+c'X+bM+\upsilon$ \cite{baron1986moderator}. Theorem~\ref{thm:wright} gives the total effect $c'+ab$. The same identity holds between least-squares estimates, in every sample and without any assumption about causes.
+
+\begin{theorem}\label{thm:split}
+\begin{enumerate}
+\item Take $n$ observations $(x_i,m_i,y_i)$ in which $x$ is not constant. Let $\hat a$ be a least-squares slope of $m$ on $x$, let $(\hat c',\hat b)$ be least-squares slopes of $y$ on $x$ and $m$, and let $\hat c$ be a least-squares slope of $y$ on $x$, all with an intercept. Then $\hat c=\hat c'+\hat a\hat b$. \lean{De.ols\us product}
+\item Let $M=aX+\varepsilon$ and $Y=c'X+bM+\upsilon$ with $a\ne0$ and $X$ independent of $(\varepsilon,\upsilon)$. For every real $q$ there are $b_2,c_2$ and $\upsilon_2$ such that $X$ is independent of $(\varepsilon,\upsilon_2)$, $Y=c_2X+b_2M+\upsilon_2$, $ab_2=q$ and $c_2+ab_2=c'+ab$. \lean{De.split\us not\us identified}
+\item With $E$, $f$ and $g$ as in Theorem~\ref{thm:mediation}, the two measures of the indirect effect differ by
+\[ [E(1,1)-E(1,0)]-[E(0,1)-E(0,0)]=\sum_m[g(1,m)-g(0,m)]\,[f(m\mid1)-f(m\mid0)], \]
+and so do the two measures of the direct effect. \lean{De.mediated\us interaction}
+\item If moreover $M\subset\R$ and $g(x,m)=i+c'x+bm+hxm$, then $E(x,1)-E(x,0)=(b+hx)\sum_mm\,[f(m\mid1)-f(m\mid0)]$. \lean{De.indirect\us linear}
+\end{enumerate}
+\end{theorem}
+
+Part (2) is why mediation is hard. The variables $X$, $M$ and $Y$ are the same in both descriptions, so no amount of data on them tells the descriptions apart, although the treatment is as good as randomized. One says that the whole effect runs through the mediator, the other that none of it does. What separates them, if $\varepsilon$ is not constant, is the covariance of $\varepsilon$ and $\upsilon$, which a hidden common cause of mediator and outcome would produce. Setting $\operatorname{Cov}(\varepsilon,\upsilon)=0$ is an assumption about the diagram \cite{robins1992identifiability,imai2010identification}. In part (4) put $a=\sum_mm\,[f(m\mid1)-f(m\mid0)]$. The indirect effect is $a(b+hx)$, so for $ah\ne0$ the product $ab$ is the indirect effect only for $x=0$.
+
+Part (3) can be watched in an experiment. Brader, Valentino and Suhay \cite{brader2008triggers} gave people one of four news stories on immigration, chosen at random. As in \cite[Sec.~5.1]{tingley2014mediation}, let $X=1$ be the negative story about a Latino immigrant and $X=0$ the other three, $M$ the anxiety reported, and $Y$ the answer to a question on a law making English the official language, the last two on four levels. The public file has $68$ people with $X=1$ and $197$ with $X=0$. From the counts, $E(0,1)-E(0,0)=\frac{17179423}{168226968}\approx0.10212$ and $E(1,1)-E(1,0)=\frac{6153}{87074}\approx0.07066$, as printed there. The total is $\frac{41}{394}\approx0.104$, so the indirect share is $0.98$ by one measure and $0.68$ by the other. \computed{check\us replications.py} The shares describe these $265$ people and no one else: the standard error of the total, $0.104$, is as large as the total, and the source reports that neither indirect effect differs significantly from $0$. Reading the numbers as effects also assumes that anxiety, which was not randomized, shares no unrecorded cause with the answer.
+
+\subsection{Sobel's test}\label{sec:sobel}
+
+Let $\hat a,\hat b$ have standard errors $s,r>0$. Sobel's statistic \cite{sobel1982asymptotic} divides $\hat a\hat b$ by the first-order standard error of a product,
+\[ S(\hat a,\hat b)=\frac{\hat a\,\hat b}{\sqrt{\hat a^2r^2+\hat b^2s^2}}. \]
+The general first-order formula for the variance of $\hat a\hat b$ has a third term, $2ab\operatorname{Cov}(\hat a,\hat b)$.
+
+\begin{theorem}\label{thm:sobel}
+\begin{enumerate}
+\item Let the first-stage data have finitely many possible values, and suppose that, given any of them, $\hat b$ is a finite-valued variable with mean $b$. Then $\operatorname{Cov}(\hat a,\hat b)=0$ for every estimate $\hat a$ computed from the first stage. \lean{De.estimates\us uncorrelated}
+\item If $\hat a$ and $\hat b$ are independent random variables with finite variances, then $\operatorname{Var}(\hat a\hat b)=E[\hat a]^2\operatorname{Var}\hat b+E[\hat b]^2\operatorname{Var}\hat a+\operatorname{Var}\hat a\operatorname{Var}\hat b$. \lean{De.variance\us product}
+\item If $\hat a,\hat b\ne0$, then $1/S^2=1/(\hat a/s)^2+1/(\hat b/r)^2$; in particular $|S|<|\hat a/s|$ and $|S|<|\hat b/r|$. \lean{De.sobel\us harmonic, sobel\us lt}
+\item If $\hat a/s$ and $\hat b/r$ are independent standard normal variables, then $S$ is normal with mean $0$ and standard deviation $1/2$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Parts (1) to (3) are formalized. For (4), $S(\hat a,\hat b)$ depends only on the two ratios. \lean{De.sobel\us scale} Write them as $R\cos\theta$ and $R\sin\theta$, with $R>0$ independent of $\theta$ and $\theta$ uniform on $[0,2\pi)$. Then $S=\tfrac12R\sin2\theta$. \lean{De.sobel\us polar} Modulo $2\pi$ the angle $2\theta$ is again uniform and independent of $R$, so $2S$ has the law of $R\sin\theta$, which is standard normal.
+\end{proof}
+
+Part (1) explains the missing term. In the linear model with mean-zero disturbances $\upsilon$ independent of $(X,\varepsilon)$, least squares gives $\hat b$, whenever it is defined, the mean $b$ given the data on $(X,M)$, so the covariance, whenever it exists, is exactly zero and not merely neglected. If the outcome equation leaves out a common cause, it need not be. Part (2) shows what the first-order formula does drop: with $\hat a,\hat b$ independent and unbiased the exact variance exceeds $a^2r^2+b^2s^2$ by $s^2r^2$ \cite{goodman1960exact}.
+
+Parts (3) and (4) are about power. By (3), whenever Sobel's test rejects, both separate tests with the same cutoff reject. The converse fails: two ratios of $9/4$ both exceed $2$, and $S^2=81/32<4$. \lean{De.sobel\us misses} By (4), if neither path has any effect, a test meant to reject $5$ times in $100$ rejects with probability $2\Phi(-2\kappa)$, where $\Phi$ is the standard normal distribution function and $\Phi(\kappa)=0.975$; this lies between $88$ and $89$ in a million. \computed{test\us causal.py} The reason is geometric. The null hypothesis $ab=0$ is a pair of crossing lines, and at the crossing the gradient $(b,a)$ of the product is zero, so the first-order formula has nothing to work with \cite{glonek1993behaviour,drton2016wald}. Figure~\ref{fig:sobel} shows the two curves.
+
+\begin{figure}[ht]\centering\includegraphics[width=0.74\linewidth]{figs/sobel.pdf}
+\caption{\kind{exact curve}Density of Sobel's statistic when neither path has an effect (solid, Theorem~\ref{thm:sobel}(4)) and the standard normal density it is compared with (dashed). The dotted lines are the cutoffs at $\pm\kappa$. Almost none of the solid curve lies beyond them.}\label{fig:sobel}\end{figure}
+
+Figure~\ref{fig:paths-real} places published estimates in the plane of the two ratios. Three are the mediators of Figure~\ref{fig:routes}(b), for which Preacher and Hayes \cite[Appendix~B]{preacher2008asymptotic} print $1.0555$, $2.9366$ and $0.4258$ for Sobel's statistic. The printed coefficients and standard errors give $1.0406$, $2.9050$ and $0.4193$. The difference, $1.1$ to $1.5$ percent, is more than rounding of the printed inputs can produce. A likely reason is a different divisor. The study has $141$ people. If both residual variances are divided by $140$ and not by their degrees of freedom, $139$ and $136$, the printed ratios of the paths give all three printed statistics to within rounding, and no other whole number does. The source does not state this, so it is an inference. The fourth is the example of Preacher and Kelley \cite[Table~1]{preacher2011effect}, who print no such statistic; its value is $-5.47$ from the printed coefficients. \computed{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.8\linewidth]{figs/paths.pdf}
+\caption{\kind{real data}Four published pairs of paths \cite{preacher2008asymptotic,preacher2011effect}, by the sizes of their two ratios. Sobel's test rejects above the curve $1/S^2=1/\kappa^2$, which by Theorem~\ref{thm:sobel}(3) lies strictly inside the region where both separate tests reject. ``Politics'' has a strong first path and a weak second one; the weaker path decides.}\label{fig:paths-real}\end{figure}
+
+\subsection{Moderation}
+
+A moderator $w$ changes the size of an effect. If $m(x,w)$ is the mean outcome in stratum $w$ when the treatment is set to $x$, moderation is the mixed difference of $m$, and Section~\ref{sec:did} applies as it stands: Theorem~\ref{thm:mixedint} relates it to $\partial_w\partial_xm$, and Proposition~\ref{prop:scale} says that it can vanish on one scale and not on another.
+
+\begin{proposition}\label{prop:moderation}
+\begin{enumerate}
+\item For all real numbers, $\beta_0+\beta_1x+\beta_2w+\beta_3xw=(\beta_0+\beta_2w_0)+(\beta_1+\beta_3w_0)x+\beta_2(w-w_0)+\beta_3x(w-w_0)$. \lean{De.centering}
+\item If the first path is $a_1+a_3w$ and the second is $b$, the indirect effects at $w$ and $w'$ differ by $a_3b(w-w')$. \lean{De.moderated\us mediation}
+\end{enumerate}
+\end{proposition}
+
+By (1), the coefficient of $x$ in a model with a product term is the effect at $w=0$ and moves with the choice of zero; the coefficient of the product does not. The number $a_3b$ in (2) is Hayes's index of moderated mediation \cite{hayes2015index}. Neither says what would happen if somebody changed $w$. Unless $w$ is itself set from outside, a mixed difference compares strata.
+
+\subsection{Instruments}
+
+Suppose treatment is offered and people may decline. Let the population be finite, let person $i$ have weight $p_i\ge0$ with $\sum_ip_i=1$, let $D_i(z)\in\{0,1\}$ be the treatment taken when the offer is $z\in\{0,1\}$, and $Y_i(d)$ the outcome under treatment $d$. That $Y_i$ has no argument $z$ is an assumption: the offer acts only through the treatment. If the offer is random, the difference in mean outcomes between $z=1$ and $z=0$ is $\sum_ip_i[Y_i(D_i(1))-Y_i(D_i(0))]$, and the difference in take-up is $\sum_ip_i[D_i(1)-D_i(0)]$.
+
+\begin{theorem}\label{thm:late}
+\begin{enumerate}
+\item Suppose nobody has $D_i(0)=1$ and $D_i(1)=0$, and let $C=\{i:D_i(0)=0,\,D_i(1)=1\}$ have positive weight. Then the ratio of the two differences is $\sum_{i\in C}p_i[Y_i(1)-Y_i(0)]\big/\sum_{i\in C}p_i$. \lean{De.late}
+\item Without the first condition the ratio can be $-1$ although $Y_i(1)-Y_i(0)>0$ for every $i$. \lean{De.defiers}
+\end{enumerate}
+\end{theorem}
+
+This is the local average treatment effect of Imbens and Angrist \cite{imbens1994identification}. It answers a question about the people whom the offer moves, and the data do not say who they are. In the diagram of Theorem~\ref{thm:bow}, where no formula exists, an instrument is an extra wire into $X$ that the hidden cause does not touch.
+
+Angrist and Evans \cite{angrist1998children} used an offer made by chance. Parents whose first two children are of the same sex are more likely to have a third. Among $394{,}840$ mothers in the 1980 census file that the first author has posted, the share with a third child is higher by $0.059544$ when the first two are of the same sex, and the share who worked for pay is lower by $0.0079$; the ratio is $-0.1318$. For weeks worked in the year and for hours worked in the week the ratios are $-6.36$ and $-5.19$. The authors' own program and its output are posted with the data \cite{angrist2007programs}. The output prints the same $0.059544$. It then holds seven more variables fixed in both differences by a linear fit: the mother's age, her age at the first birth, whether the first and the second child are boys, and three indicators for her race and origin. The ratios it prints are $-0.11730$ for work, $-5.55877$ for weeks and $-4.54679$ for hours, and we get the same digits. \computed{check\us replications.py}
+
+By Theorem~\ref{thm:late} the plain ratio is the mean effect in families who had a third child because the first two were alike, provided that the sex of the children is as good as random, that it acts on work only through the third child, and that no family would have a third child only if the first two differed. The theorem does not cover the ratios with more variables, which also take the linear form as given.
+
+\subsection{Jumps and kinks}
+
+For $f\colon\R\to\R$ and $c\in\R$ write $J_cf=\lim_{v\downarrow c}f(v)-\lim_{v\uparrow c}f(v)$ if both limits exist. If $f$ is continuous at $c$ and has one-sided derivatives there, write $J'_cf$ for the right one minus the left one, the jump of the slope.
+
+\begin{theorem}\label{thm:thresholds}
+\begin{enumerate}
+\item Let $y=y_0+\tau d$, where $d(v)$ is the share treated at score $v$, $\tau$ is continuous at $c$, and $J_cd$ and $J_cy_0$ exist. Then $J_cy=\tau(c)\,J_cd+J_cy_0$. If $y_0$ is continuous at $c$ and $J_cd\ne0$, then $\tau(c)=J_cy/J_cd$. \lean{De.rdd\us decomposition, fuzzy\us rdd\us ratio}
+\item Let treatment start at $v\ge c$, let $y_0$ be continuous and let $v_1>c$. For every real $q$ there is a continuous $\tilde y_0$ that gives the same observed means and the same effect at $c$, and effect $q$ at $v_1$. \lean{De.rdd\us only\us local}
+\item Let the outcome be $y(\psi(v),v)$, where the policy $\psi$ has $J'_c\psi\ne0$ and $y\colon\R^2\to\R$ is differentiable at $(\psi(c),c)$. Then $\partial_1y(\psi(c),c)=J'_c[y(\psi(v),v)]/J'_c\psi$, where $\partial_1$ is the derivative in the first argument. \lean{De.rkd, rkd\us ratio}
+\item If $y=y_0+\tau d$ with $y_0$ and $\tau$ differentiable at $c$ and $J'_cd$ defined, then $J'_cy=\tau(c)\,J'_cd$. \lean{De.fuzzy\us rkd}
+\item If $J'_cf$ is defined, then $J_cf=0$. \lean{De.kink\us no\us jump}
+\end{enumerate}
+\end{theorem}
+
+Part (1) with $d$ equal to $0$ below $c$ and $1$ above is Proposition~\ref{prop:assoc}(2), the design of Thistlethwaite and Campbell \cite{thistlethwaite1960regression}; in general it is the version with partial take-up \cite{hahn2001identification}. The term $J_cy_0$ is what goes wrong when people choose their side of the threshold: then the mix of people jumps along with the treatment, and tests for this look for a jump in the density of the score \cite{mccrary2008manipulation}. Part (3) is the regression kink design \cite{nielsen2010estimating,card2015inference}, in which a benefit formula bends and does not jump. It is part (1) applied one derivative higher, and by (5) the first design sees nothing where the second one works. Here everyone at a given $v$ has the same mean response; for a population with varied responses the ratio is a weighted average of them if the mix of people varies smoothly with $v$ at $c$ and, where the policy or the take-up differs between people, nobody's bends the opposite way \cite{card2015inference}.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figdesigns}
+\caption{\kind{toy sketch}Three designs, one idea. Solid: observed mean. Dashed: untreated continuation, which is never observed. (a) The value jumps. (b) The slope jumps and the value does not. (c) In a series over time both can. No data are shown.}\label{fig:designs}\end{figure}
+
+Figure~\ref{fig:designs-real} shows the same three shapes in published data.
+
+(a) Lee \cite{lee2008randomized} compared districts that a party had barely won with districts it had barely lost. With the author's fourth-degree polynomial on each side, the limits of the vote share in the next election at a tie are $0.531$ and $0.454$, and the jump is $0.0766$; the author's manuscript of 2005 prints $0.531$, $0.454$ and $0.077$, with standard error $0.011$. The degree matters: degrees one to six give $0.118$, $0.052$, $0.111$, $0.077$, $0.043$ and $0.067$. The same jump in the \emph{previous} election, which the result cannot have caused, is $-0.0045$ with degree four, less than half of that standard error. With the other five degrees it is $0.066$, $-0.003$, $0.033$, $-0.030$ and $0.005$, so degrees one, three and five each give a jump of at least $0.03$ in size where there should be none. \computed{check\us replications.py}
+
+(b) In Sweden, grants to municipalities began to rise with past out-migration beyond two percent. Lundqvist, Dahlberg and M\"ork \cite{lundqvist2014stimulating} divided the kink in local administrative staff by the kink in grants. Within ten points of the threshold the ratio is $0.0376$ staff per thousand inhabitants for each $100$ kronor per head, and the authors' working paper prints $0.038$. Of the eight specifications printed there, four agree after rounding and four differ by about $0.001$ to $0.002$, and the kink in grants is $405.6$ kronor per percentage point against $398.8$ printed. The differences disappear if the out-migration rate is rounded to a whole percent before the policy variable is computed from it: then all eight ratios and all eight kinks in grants agree with print. The working paper does not mention this step, so it is an inference. \computed{check\us replications.py}
+
+Administrative staff is the only one of the seven staff counts studied that has a significant positive ratio; for all local staff together the working paper prints $-0.015$ in the same window, with standard error $0.057$. The rule for out-migration adds only $100$ kronor per point. The rest of the kink comes, according to the authors, from other parts of the grants that bend close by, so the statement that applies is Theorem~\ref{thm:thresholds}(4).
+
+(c) Lopez Bernal, Cummins and Gasparrini \cite{lopezbernal2017interrupted} studied hospital admissions for acute coronary events in Sicily before and after Italy banned smoking in public places. Their basic model is a straight line in the logarithm of the rate, with a step in January 2005. The step is a factor of $0.8944$, printed $0.894$; the printed $95$ percent interval begins at $0.864$ and ours at $0.8647$. With seasonal terms they print $0.885$. \numerical{check\us replications.py}
+
+\begin{figure}[ht]\centering\includegraphics[width=\linewidth]{figs/designs.pdf}
+\caption{\kind{real data}The counterpart of Figure~\ref{fig:designs}, from the data of \cite{lee2008randomized,lundqvist2014stimulating,lopezbernal2017interrupted}. Dots are averages (monthly values in (c)), solid lines are the fits described in the text, and dashed lines are untreated continuations, which nobody observed. The two panels on the right belong together: the policy bends, and the outcome bends with it. SEK: Swedish kronor.}\label{fig:designs-real}\end{figure}
+
+
+What each asks us to believe is the entry in Table~\ref{tab:designs}: that districts with a near tie differ smoothly; that neither the staff a municipality would have without the grants nor the effect of a grant bends at two percent; and that coronary admissions would have stayed on their line. The Swedish authors test theirs on five background variables. Within ten points of the threshold three of the five bend there too (population, the share aged $7$ to $15$ and the share born abroad), which the authors judge too little to overturn the design.
+
+Jump and kink are one notion at two orders. Let $H_c(t)=\Iv{t>c}$ be the unit step and $(t-c)_+=\max(0,t-c)$ the unit ramp.
+
+\begin{proposition}\label{prop:weak}
+$J_cH_c=1$ and $J'_c(t-c)_+=1$. For every continuously differentiable $\varphi\colon\R\to\R$ with compact support,
+\[ -\int H_c\,\varphi'\,dt=\varphi(c),\qquad -\int(t-c)_+\,\varphi'\,dt=\int H_c\,\varphi\,dt. \]
+\lean{De.step\us ramp, weak\us derivatives}
+\end{proposition}
+
+In the language of distributions, the derivative of the step is the unit point mass at $c$ and the derivative of the ramp is the step. A threshold shows up as a point mass in the first derivative of the mean outcome, a kink as a point mass in the second.
+
+\subsection{Interrupted series}
+
+One unit is followed over time and something happens at time $c$ \cite{box1975intervention}. The segmented model is $y(t)=y_0(t)+\beta_2H_c(t)+\beta_3(t-c)_+$, with $\beta_2$ the change of level and $\beta_3$ the change of slope.
+
+\begin{proposition}\label{prop:its}
+\begin{enumerate}
+\item If $y_0$ is differentiable at $c$, then $J_cy=\beta_2$ and $J'_c(y-\beta_2H_c)=\beta_3$. \lean{De.its}
+\item At three equally spaced times with treatment before the last, let $y(0)=y_0(0)$, $y(1)=y_0(1)$ and $y(2)=y_0(2)+\tau$. Then $y(2)-[2y(1)-y(0)]=\tau+[y_0(2)-2y_0(1)+y_0(0)]$. \lean{De.its\us three}
+\end{enumerate}
+\end{proposition}
+
+Part (2) is differences in differences with a line in place of a control group. The estimate extends the straight line through the first two points, and it is right exactly when the second difference of the untreated path is zero. Anything else that happened at the same time enters $y_0$ and is counted as effect.
+
+\subsection{Time series}
+
+Let $x(t+1)=Ax(t)+\gamma(t)$, where $A$ is a real $n\times n$ matrix, $x(0)\in\R^n$, and $\gamma(t)\in\R^n$ is the shock at time $t$. Such models of several series are standard in macroeconomics \cite{sims1980macroeconomics}. Section~\ref{sec:memory} treats the case in which some coordinates are hidden.
+
+\begin{theorem}\label{thm:series}
+\begin{enumerate}
+\item $x(t)=A^tx(0)+\sum_{s=0}^{t-1}A^{t-1-s}\gamma(s)$. \lean{De.run\us eq}
+\item Adding $\delta$ to $\gamma(s)$ and changing nothing else adds $A^h\delta$ to $x(s+1+h)$ for every $h\ge0$. \lean{De.impulse}
+\item If $A^k\to0$, then $I-A$ is invertible and $\sum_{k\ge0}A^k=(I-A)^{-1}$. \lean{De.long\us run}
+\item Let $|\phi|<1$ and let a sequence satisfy $\nu_{t+1}=\phi^2\nu_t+\sigma^2$. Then $\nu_t\to\sigma^2/(1-\phi^2)$, whatever $\nu_0$ is. \lean{De.variance\us settles}
+\end{enumerate}
+\end{theorem}
+
+By Theorem~\ref{thm:paths}, the entry $(A^h)_{ji}$ in (2) is the sum over routes of $h$ steps from $i$ to $j$: an impulse response is path tracing with a clock. Part (3) is the counterpart of $\Tot=(I-B)^{-1}$ in Theorem~\ref{thm:wright}, with infinitely many routes. In (4), $\nu_t$ is the variance of a series with one lag, coefficient $\phi$ and shocks of variance $\sigma^2$ that are uncorrelated with one another and with the starting value. That it settles is one part of stationarity. For one long record to stand in for many short ones, stationarity is not enough: if the coin of Example~\ref{ex:coins} is flipped forever, the flips are stationary and each is heads with probability $1/2$, but with probability one the share of heads in the record settles at $3/4$ or at $1/4$. The further property needed is called ergodicity.
+
+Reading (2) as an effect takes a further assumption, that one shock can be moved while the others stay put. Prediction does not supply it.
+
+\begin{proposition}[prediction is neither necessary nor sufficient]\label{prop:granger}
+\begin{enumerate}
+\item Let $Z_0,Z_1$ be independent fair coins, let $Y_0=Z_0$ and $X_0=Z_1$ now, and $Y_1=Z_1$ one step later. Then $P(Y_1{=}y'\mid Y_0{=}y)=1/2$ and $P(Y_1{=}y'\mid Y_0{=}y,X_0{=}x)=\Iv{y'=x}$ for all values, while the law of $Y_1$ under $\doo(X_0{=}x)$ is that of a fair coin for both $x$. \lean{De.granger\us not\us causal}
+\item Let $W=\pm1$ be a fair coin, $X=-W$ and $Y=X+W$. Then $Y=0$ always, and under $\doo(X{=}x)$ the mean of $Y$ is $x$ for every real $x$. \lean{De.thermostat}
+\end{enumerate}
+\end{proposition}
+
+In (1), $X$ helps to predict $Y$, which is Granger's criterion \cite{granger1969investigating}, and has no effect on it: both are late readings of one hidden signal, and $X$ hears it first. In (2), $X$ has an effect and predicts nothing, because it is set so as to cancel the disturbance. A well-kept thermostat makes the furnace look useless.
+
+Last, treatments may answer to what has happened so far. In Theorem~\ref{thm:gformula} the second treatment is fixed in advance. It may as well follow a rule.
+
+\begin{theorem}[treatment by rule]\label{thm:regime}
+Let the model be that of Theorem~\ref{thm:gformula}, let $\psi$ be a function from the values of $Z$ to those of $X_1$, let $e_0(x_0)>0$, and let $e_1(\psi(z)\mid x_0,z)>0$ whenever $P(x_0,z)>0$. Then for every $y$
+\[ \sum_up_U(u)\sum_z\ell(z\mid x_0,u)\,g(y\mid x_0,z,\psi(z),u)=\sum_zP(z\mid x_0)\,P(y\mid x_0,z,\psi(z)). \]
+\lean{Me.regime\us formula}
+\end{theorem}
+
+The left side is the probability of $Y=y$ when the first treatment is set to $x_0$ and the second is set to $\psi(z)$ after $z$ is seen. Positivity is needed only for the treatments that the rule would choose.
+
+\begin{plain}{look for the seam}
+You are driving at night and want to know whether you crossed into another state. You cannot see the line. But if the road suddenly turns smooth, you felt a seam. If instead the road starts to climb, nothing jolted, yet the slope changed. If the radio station fades over an hour, that is a change too, but you had better know how it was fading before.
+
+These are the jump, the kink and the interrupted series. Each one finds a seam and blames the border. Each is right only if the road would otherwise have run on without one. The arithmetic for finding seams never fails. Whether the border made this one is a fact about roads.
+
+A mediator is a relay runner. The time for the race is on the clock, and the clock does not say who ran fast. An instrument is a coupon: it tells you about people who clip coupons. And the rooster knows when the sun is coming up, every morning, better than you do.
+\end{plain}
+
+\section{A loop that proposes and checks}\label{sec:loop}
+
+``Bayes proposes; verification decides.'' A statistical component reads a record of past work and proposes a claim. A gate reads the claim and returns a verdict. Claim and verdict are appended to the record, and the loop repeats. Figure~\ref{fig:loop} is one turn of it. Unrolled over any finite number of turns, with finite sets of initial records, claims and verdicts, it is a causal model in the sense of
+Definition~\ref{def:model}, with no cycle, because each step reads only what earlier steps wrote; the common value set is any finite set that contains every record, claim and verdict that can occur.
+
+\begin{figure}[ht]\centering\resizebox{\linewidth}{!}{\figloop}
+\caption{\kind{diagram}One turn of the loop. The proposer $q$ reads the record $R_t$ and emits a claim $c$; the gate $g$ sees the claim and nothing else; the new record is the old one with $c$ and the verdict $v$ appended.}\label{fig:loop}\end{figure}
+
+Let $\mathcal K$ be a finite set of claims and $\mathcal K_+\subseteq\mathcal K$ the true ones.
+
+\begin{theorem}[a sound gate needs no prior]\label{thm:sound}
+Let a set of claims be the ones that pass. Every passing claim is true if and only if, for every law $\pi$ on $\mathcal K$, the probability under $\pi$ that a claim passes and is false is $0$. \lean{Ga.sound\us iff\us no\us prior}
+A single law suffices for the ``if'' direction when it gives every claim positive probability \lean{Ga.sound\us iff\us of\us pos}, and not in general \lean{Ga.one\us prior\us insufficient}.
+\end{theorem}
+
+\begin{theorem}[a noisy gate does]\label{thm:noisy}
+Let a claim $c$ pass with probability $r(c)$ and let $\pi$ be a law on $\mathcal K$ with $\rho=\pi(\mathcal K_+)$.
+\begin{enumerate}
+\item If $r(c)\le\alpha$ for every false $c$, then $\sum_{c\notin\mathcal K_+}\pi(c)r(c)\le\alpha(1-\rho)$. \lean{Ga.noisy\us bound}
+\item If $r(c)=\alpha$ for every false $c$ and $r(c)=\beta$ for every true $c$, the share of false claims among those that pass is $\mathrm{fs}(\rho)=\alpha(1-\rho)/(\alpha(1-\rho)+\beta\rho)$ whenever this denominator is positive. For $\alpha,\beta>0$ it is strictly decreasing in $\rho\in(0,1]$ and tends to $1$ as $\rho\to0^+$. \lean{Ga.falseShare\us eq\us of\us rates, falseShare\us strictAntiOn, falseShare\us tendsto\us one}
+\end{enumerate}
+\end{theorem}
+
+\begin{example}\label{ex:gate}
+With $\alpha=1/20$, $\beta=4/5$ and one claim in a hundred true, $99/115$ of the claims that pass are false. \computed{check\us causal.py}
+\end{example}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.72\linewidth]{figs/gate.pdf}
+\caption{\kind{exact curve}The share of false claims among those that pass, $\mathrm{fs}(\rho)$, for $\beta=4/5$. A noisy gate is only as good as what it is fed. For a sound gate the share is $0$ whenever anything passes.}\label{fig:gate}\end{figure}
+
+\begin{figure}[ht]\centering\includegraphics[width=0.78\linewidth]{figs/markets.pdf}
+\caption{\kind{real data}The counterpart of Figure~\ref{fig:gate}, for $43$ psychology findings on whose replication researchers could bet \cite{dreber2015using}. The horizontal position is computed from the market price, the vertical one is $\mathrm{fs}$ at the power of the original study. The points obey Theorem~\ref{thm:noisy}(2) by construction. Curves: $\alpha=\frac1{20}$, with $\beta=\frac12$ (upper) and $\frac{99}{100}$ (lower).}\label{fig:markets}\end{figure}
+
+The inputs of $\mathrm{fs}$ are rarely known. Dreber et al.\ \cite{dreber2015using} let researchers bet on which of a set of published psychology findings would replicate, and read the price of a bet as the probability that the replication succeeds. With the power of the replication this gives the probability that the finding is true, now that the original study is in; Theorem~\ref{thm:noisy}(2), with the power of the original study, then gives $\rho$. Both steps use $\alpha=\frac1{20}$. Doing the same in fractions gives all $86$ probabilities they print for $43$ of their $44$ findings, before and after the original study (Figure~\ref{fig:markets}). The one left out had reported no effect, and the source treats it with another formula. \computed{check\us replications.py} On average the traders' prices imply that $0.435$ of these findings are false. That is an opinion passed through a correct formula; the agreement checks the formula and not the opinion.
+
+This is the first step of the argument by which Ioannidis \cite{ioannidis2005why} concluded that most published findings are false: a significance test is a noisy gate, and its error rate among published positives depends on how many of the tested hypotheses were true to begin with. He then adds bias and repeated testing by many teams, which raise the share further.
+
+\begin{theorem}[screening and replay]\label{thm:screen}
+Let $R$ have law $p_R$ on a finite set, and let the joint law of record, claim and verdict be $P(r,c,v)=p_R(r)\,q(c\mid r)\,g(v\mid c)$ with $q$ and $g$ kernels.
+\begin{enumerate}
+\item For all $r,c$ with $P(r,c)>0$ and all $v$, $P(v\mid r,c)=g(v\mid c)$: given the claim, the verdict is independent of the record. \lean{Ga.verdict\us given\us claim, screened}
+\item For a claim $c$, two independent runs of the gate agree with probability $\sum_vg(v\mid c)^2$. This equals $1$ if and only if $g(\cdot\mid c)$ puts all its mass on one verdict. \lean{Ga.agreement\us eq\us sum\us sq, replay}
+\end{enumerate}
+\end{theorem}
+
+In every Markov category the pair (claim, verdict) built as in Figure~\ref{fig:loop} has the expected marginals: discarding the verdict returns the proposer, and discarding the claim returns the proposer followed by the gate \lean{Ga.gate\us screen}. This is weaker than part (1), which is proved here for finite sets only. Part (2) is Proposition~\ref{prop:copy} read as a test. Agreement with probability $1$ on a claim means that the gate is deterministic on that claim. One disagreement refutes determinism; finitely many agreements do not prove it. Nor does determinism show that the gate is right:
+a gate that passes everything replays perfectly.
+
+\begin{plain}{who gets to decide}
+The proposer may use anything: a hunch, a model, a million past examples. It shapes \emph{which} claims come up and how soon a good one appears. It has no say in whether a claim passes, because the gate never sees who proposed it or why. Cut the wire from the record to the proposer, and the traffic changes; the chance that a given claim passes does not. If the gate never passes a false claim, the meaning of a pass does not change either.
+
+This is why a proof checker and a significance test differ in kind. For the checker, how plausible the claim looked beforehand does not matter. For the test it matters more than almost anything else.
+\end{plain}
+
+Table~\ref{tab:status} records what is built where.
+
+\begin{table}[ht]\centering\small
+\caption{The categorical causal layer: what Custodiet proves, what its manual \cite{leizerman2026manual} proposes, and what this paper supplies over finite sets.}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Statement & In Custodiet & Here\\\midrule
+Bounds at unmeasured points & proved (Kan bounds, in Lean) & Cor.~\ref{cor:tropical}: the upper bound as a $(\min,+)$ composite; the lower bound is not treated\\
+Moderated effects by stratum & proved (bounds per stratum) & Prop.~\ref{prop:moderation}: the linear case; bounds are not treated\\
+Marginal problem, Farkas witness & proved & Thm.~\ref{thm:triangle}: one instance\\
+Composition of mechanisms & proposed & Prop.~\ref{prop:cat}, Thm.~\ref{thm:paths}\\
+Interventions & not stated as theorems & Thm.~\ref{thm:do}\\
+Identification as factorization & stated in the manual, no Lean declaration & Thm.~\ref{thm:ident}\\
+Back-door, front-door, two-time formula & planned (re-checking results of a causal tool) & Thms.~\ref{thm:back}, \ref{thm:front}, \ref{thm:gformula}\\
+Transport between settings; presheaf of causal models & proposed & not treated\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Published studies recomputed}\label{sec:repl}
+
+Table~\ref{tab:repl} collects the studies met along the way. Each was recomputed from the authors' data, from a public copy of it, or from a printed table, with a formula of this paper where there is one and otherwise with the source's own estimator: polynomial regression, the ratio of two linear fits, Poisson regression, maximum likelihood. For the studies of people, firms, places and elections only totals are stored with the paper: counts, sums and sums of products, which determine every least-squares fit. The two time series and the table of the prediction markets are stored as published, without the columns that are not used. All fits are least squares in rational arithmetic \computed{check\us replications.py}, except the likelihood fits: the Poisson regression for Sicily and the two models of the Nile \numerical{check\us replications.py}.
+
+\begin{table}[!ht]\centering\small\renewcommand{\arraystretch}{1.15}
+\caption{Printed results against recomputed ones.}\label{tab:repl}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Study & Quantity & Printed & Recomputed & Verdict\\\midrule
+Minimum wage \cite{card1994minimum} & double difference & $2.76$ & $2.7536$ & Differs. The printed value is a difference of rounded changes; see (D3).\\
+Maternity benefits \cite{gruber1994incidence} & triple difference of printed means & $-0.054$ & $-\frac{27}{500}$ & Agrees.\\
+House elections \cite{lee2008randomized} & limits at a tie; jump & $0.531$, $0.454$; $0.077$ & $0.5308$, $0.4542$; $0.0766$ & Agrees.\\
+Swedish grants \cite{lundqvist2014stimulating} & ratio of kinks & $0.038$ & $0.0376$ & Agrees. With the rate in whole percents, all eight printed specifications agree.\\
+Smoking ban \cite{lopezbernal2017interrupted} & rate ratio of the step & $0.894$ & $0.8944$ & Agrees.\\
+Nile \cite{mendelssohn2011stamp} & variances of noise and drift; step in 1899 & $15098.5$, $1469.18$; $-242.22887$ & $15098.5$, $1469.18$; $-\frac{68793}{284}$ & Agrees. The variances and the step belong to two models of the source.\\
+Plow \cite{acharya2016explaining} & total; $Z$ ignored; two-time formula & $-2.10$; $-5.81$; $-7.87$ & $-2.103$; $-5.806$; $-7.869$ & Agrees when each regression uses every country with its variables, a rule inferred from the match.\\
+Pain and opioids \cite{inoue2022causal} & front-door odds ratio, three years & $1.06$, with covariates & $1.23$, without & Not the same quantity. Sample and three-year counts agree within three people, five-year deaths within twelve. Some times of death in the public files are synthetic; see Section~\ref{sec:pain}.\\
+Family size \cite{angrist1998children,angrist2007programs} & take-up; ratio with more variables fixed & $0.059544$; $-0.11730$ & $0.059544$; $-0.11730$ & Agrees with the authors' posted output, all printed digits. The journal's tables differ slightly; see the text.\\
+Immigration news \cite{brader2008triggers,tingley2014mediation} & two indirect effects & $0.10212$; $0.07066$ & $0.10212$; $0.07066$ & Agrees.\\
+Fathers and sons \cite{alwin1975decomposition} & total effect as a sum over routes & $0.1746$ & $0.1747$, range $0.17455$ to $0.17478$ & Agrees, like the other six printed totals with more than one route, within the rounding of the printed strengths.\\
+Multiple mediators \cite{preacher2008asymptotic} & total effect; Sobel's statistic & $0.2131$; $1.0555$, $2.9366$, $0.4258$ & $0.2131$; $1.0406$, $2.9050$, $0.4193$ & The sum of the routes agrees. Sobel's statistic differs by up to $1.5$ percent and agrees with another divisor for the residual variances, an inference.\\
+Prediction markets \cite{dreber2015using} & prior and posterior probabilities & $86$ values & the same $86$ & Agrees. This checks the formula, not the traders.\\
+\bottomrule\end{tabularx}\end{table}
+
+Some printed values were not read in the journal article itself. Those for the House elections come from the author's manuscript of June 2005, those for the Swedish grants from the working paper of September 2010 (IZA Discussion Paper 5177), those for the plow from the working paper of October 2015 (Harvard Kennedy School, RWP15-064), and those for family size from the authors' posted output. The journal's own tables of that study were seen only in a reproduction; its entries for the same quantities differ from ours by up to $2.3$ percent, for a reason we did not find. \computed{check\us replications.py} Further down, the values of Keil et al.\ were read in the authors' manuscript at PubMed Central. The step in the Nile row is the change in mean flow between 1871--1898 and 1899--1970, with the exceptional year 1913 set apart. The year 1899 was picked by an automatic search of the same series \cite{mendelssohn2011stamp}, a change also studied by Cobb \cite{cobb1978nile}, so the step describes the data and is not evidence for a cause.
+
+\emph{How the studies were found.} Six searches on December 22, 2026, of OpenAlex, Crossref, PubMed, the general web, package archives and authors' data pages, and in part of arXiv and Europe PMC, looked for landmark or standard examples of the designs treated here, with public data or a sufficient table and a printed number to compare with. Studies known beforehand were looked up by title. They gave $42$ candidate analyses, a few of them of the same data and some of them worked examples from theory papers. The searches marked $22$ as reproduced, $15$ as reproduced in part and one as not reproduced. For three more the printed number could not be read, and for one the data could not be obtained. Read as strictly as Table~\ref{tab:repl}, the minimum wage and the multiple mediators move to the second group, which gives $20$ and $17$. Of the $17$, five are in the table, three are named in the next paragraph and nine are not used in this paper. Of the $20$, eight are in the table (two of them for the Nile), one is the fourth point of Figure~\ref{fig:paths-real}, one is the invented table of Section~\ref{sec:bench}, and ten are not used. That table and four of those ten are examples from theoretical papers, with assumed, invented or textbook numbers; none of the five is shown here as real data. The thirteen analyses in the table fill twelve of its rows and were chosen as partners for the examples in the text. The remaining row, fathers and sons, comes from a later search for a published model with a chain of mediators and is outside the count. The selection favors studies whose authors share their data, so none of these shares says anything about published work at large. The rounding that settles the Swedish grants was found after the count. The family sizes are among the $17$ because of the difference from the journal's tables. The files described in Appendix~\ref{app:formal} cover the studies of Table~\ref{tab:repl}, the fourth point of Figure~\ref{fig:paths-real} and the first two items of the next paragraph; the other recomputations are not among them.
+
+\emph{What did not fit.} Balke and Pearl \cite{balke1997bounds} print $0.0026$ for the fall in deaths among children offered vitamin~A and $0.0035$ for its ratio to take-up. Their own table gives $0.0026$ and $\frac{10053}{3114275}\approx0.0032$. \computed{check\us replications.py} In the second model of the Nile the source prints a noise variance of $14124.7$. We get $14400.6$ by maximum likelihood and $14845.9$ with the divisor $97$, and found no reason for the difference. Of the two coefficients of that model, the step in 1899 agrees to all five printed decimals and the pulse in 1913 to four ($-399.52109$ printed, $-\frac{28366}{71}\approx-399.52113$ here). \numerical{check\us replications.py} With the article's covariates, and missing values filled in by a model, the front-door formula gives odds ratios of about $1.08$ at three years and $1.04$ at five for the pain study, where the article prints $1.06$ and $1.03$, with intervals $1.01$ to $1.11$ and $1.01$ to $1.06$. The predictive tests of Stock and Watson \cite{stock2001vector} give the same decisions at the five-percent level but different probabilities on today's revised series. The public extract of the job-search trial in \cite{imai2010general} gives $-0.014$, not significant at five percent, for a mediated effect printed as $-0.016$ and called significant. The four hazard ratios of Keil et al.\ \cite{keil2014parametric} agree to one decimal, but for one of them we had to guess terms of the model.
+
+\begin{plain}{same answer, different question}
+Getting the printed number back shows that the formula here and the program there do the same thing. It does not show that the ban saved hearts or that a third child keeps mothers from work. For that you have to believe the drawing: which wires exist, and that no one left one out. The arithmetic is the part a stranger can check from a desk. The drawing is the part you have to argue about.
+\end{plain}
+
+\section{A Rosetta Stone}\label{sec:rosetta}
+
+Some matches between fields are exact and some are only likenesses; Table~\ref{tab:friends} says where the likenesses stop. Table~\ref{tab:rosetta} reads one idea per row. An entry is the term a practitioner of that field would recognize for the same mathematical step, on finite sets except in the rows on rectangles and on jumps and kinks. Entries in italics are likenesses.
+
+\newcommand{\hd}[1]{\textbf{#1}}
+\afterpage{%
+\begin{landscape}\pagestyle{plain}
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.95cm}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{2.75cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\caption{One idea per row, seven languages.}\label{tab:rosetta}\\\toprule
+\hd{Category theory} & \hd{Causal inference} & \hd{Probability, statistics} & \hd{Physics} & \hd{Computing} & \hd{Economics} & \hd{Plain English}\\\midrule\endfirsthead
+\multicolumn{7}{@{}l}{Table~\ref{tab:rosetta}, continued}\\\toprule
+\hd{Category theory} & \hd{Causal inference} & \hd{Probability, statistics} & \hd{Physics} & \hd{Computing} & \hd{Economics} & \hd{Plain English}\\\midrule\endhead
+\bottomrule\endfoot
+morphism $f\colon X\to Y$ (Def.~\ref{def:kernel}) & mechanism of $Y$ given its parents & conditional distribution, Markov kernel & transition probability, noisy channel & function that may use random bits & stochastic response or production relation & how one thing answers another\\
+composition $f\then g$ (Prop.~\ref{prop:cat}) & chain $X\to M\to Y$, full mediation & law of total probability; Chapman--Kolmogorov & propagate one step, then the next & pipeline & \emph{supply chain} & do this, then that\\
+$\copyw$ & one cause, several arrows & same draw used twice & \emph{one signal, two detectors} & fan-out; a variable read twice & common shock, public signal & tell two people the same news\\
+discard $\disc$ & leave a variable out & marginalize & average over what is not observed & unused return value & aggregate over a characteristic & forget it\\
+discarding is natural (Prop.~\ref{prop:discard}) & treatment does not change pre-treatment variables & rows sum to one & later events do not change earlier statistics & dead-code elimination & \emph{no anticipation} & what you ignore afterward changes nothing before\\
+commutes with copy (Prop.~\ref{prop:copy}) & structural equation without noise & point mass & deterministic dynamics & pure function, reproducible build & non-random rule & run it twice, get the same answer\\
+cut and insert a constant (Def.~\ref{def:do}) & $\doo(X{=}x)$; assignment in a trial & truncated product; inverse probability weighting & clamp a variable from outside & stub or override a module & \emph{mandate, price control} & reach in and set the dial\\
+factors through $O$ (Def.~\ref{def:ident}) & identified effect & functional of the law of the data & determined by the observables & computable from the logs & identification & the data can answer this\\
+a fiber and its image (Def.~\ref{def:ident}, Thm.~\ref{thm:ident}) & bounds on an effect; helped versus harmed & Fr\'echet class; sharp bounds & states compatible with a measurement & all states consistent with a trace & identified set & everything the data allow\\
+product over a semiring (Thm.~\ref{thm:paths}) & path tracing; total effect & matrix product of transitions & \emph{sum over histories} & shortest paths, dynamic programming & Leontief inverse, multiplier & multiply along each route, add up the routes\\
+powers of one matrix (Thm.~\ref{thm:series}) & effect of a dose after $h$ steps & impulse response function & response function & impulse response of a filter & dynamic multiplier & ring a bell and listen\\
+no homomorphism to $\{$or, and$\}$ (Thm.~\ref{thm:cancel}) & unfaithful model & zero correlation although routes with nonzero weights connect the variables & \emph{destructive interference} & reachability is not strength & offsetting income and substitution effects & no visible effect is not no cause\\
+functor to $(\R,+)$ (Prop.~\ref{prop:functor}) & change from baseline & increment & potential difference & running total, diff & change in a level & how far from here to there\\
+additive under pasting of rectangles (Prop.~\ref{prop:functor}(2)) & difference in differences; zero on the untreated surface is parallel trends & interaction; probability of a rectangle & integral of a mixed second derivative & rectangle query on a two-dimensional prefix sum & complementarity & how one change alters the effect of another\\
+jump and kink of a function (Thm.~\ref{thm:thresholds}) & regression discontinuity; regression kink & point mass in the first or second derivative & kick to the position or to the velocity & edge detection & notch or kink in a budget line & a step in the road, a bend in the road\\
+history lift (Thm.~\ref{thm:lift}) & sequential adjustment, Robins' formula & enlarge the state until it is Markov & Markovian embedding & event log, replay from log & the whole history as state variable & carry the whole diary\\
+routes through hidden states (Thm.~\ref{thm:kernel}) & unmeasured variable that acts over time & linear state-space model rewritten with distributed lags & memory kernel; Mori--Zwanzig method & linear filter with internal state & distributed lags from an unobserved state & what went out of sight comes back later\\
+no joint for given margins (Thm.~\ref{thm:triangle}) & studies that cannot share one population & marginal problem & \emph{contextuality} & locally consistent, globally inconsistent & \emph{cyclic majority preferences} & every pair fits together, the whole cannot\\
+kernel followed by a gate (Thm.~\ref{thm:screen}) & verdict screened off by the claim & conditional independence & \emph{source and filter} & generator and checker & \emph{seller and independent inspector} & whoever suggests it, the check is the same\\
+\end{longtable}\endgroup
+\end{landscape}\pagestyle{headings}}
+
+\begin{table}[ht]\centering\small
+\caption{Where the likenesses stop.}\label{tab:friends}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}\toprule
+Likeness & What goes wrong\\\midrule
+Copying and quantum signals & An unknown quantum state cannot be copied \cite{wootters1982single}. The diagrams here are for classical information only.\\
+Sum over routes and path integrals & Probabilities add; amplitudes add and are then squared, and $|z+w|^2\ne|z|^2+|w|^2$ unless $\operatorname{Re}(z\bar w)=0$.\\
+$\doo$ and policy & A cut leaves the other mechanisms alone. People who learn of a policy may change how they respond, so the other boxes move too \cite{lucas1976econometric}.\\
+Triangle and contextuality & Quantum correlations can have consistent pair laws and no joint law \cite{abramsky2011sheaf}, but the example of Theorem~\ref{thm:triangle} is a classical impossibility and is not itself a quantum prediction.\\
+Triangle and voting cycles & In a voting cycle a joint law of the voters' rankings exists; it is the majority relation that has no consistent order.\\
+Filter and gate & A physical filter may change what passes through it. The gate returns a verdict and leaves the claim as it was.\\
+Composition and supply chains & A supply chain passes on goods, which are used up. A kernel passes on a value, which can be copied, and composing averages over the middle value.\\
+Discarding and no anticipation & That a discarded later step changes nothing earlier is a theorem about diagrams. No anticipation is an assumption about people, who may act before an announced treatment starts.\\
+Inspector and gate & An inspector may know who the seller is and be influenced by it. The gate reads the claim and nothing else.\\
+``Markov'' & Four meanings (Remark~\ref{rem:markov}).\\
+``Path'' & An arrow route in a graph, or a trajectory in time.\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Conclusions and further work}\label{sec:end}
+
+Over finite sets, causal inference is the study of one operation on wiring diagrams. \emph{Proved}: the operation is well defined and leaves the past alone; two adjustment formulas and a two-time formula compute it from observed data under stated positivity conditions; with a hidden common cause and no mediator no formula in the observed law gives it; the double difference is the integral of the mixed derivative of any sufficiently smooth extension and, without anticipation or interference, equals the effect exactly when the double difference of the untreated means is zero; composite effects are sums over routes; in linear systems, eliminating hidden variables gives a memory kernel, which can be zero. Beyond finite sets, thresholds, kinks and interrupted series apply an operator that, if the effect itself is continuous at the point in question (for a kink, differentiable), returns the effect exactly when it sends the untreated outcome to zero; a randomized treatment does not determine how much of its effect runs through a mediator; and prediction is neither necessary nor sufficient for an effect. \emph{Assumed throughout}: the diagram. Which arrows are present, and that no common cause was forgotten, are inputs. Every formula returns a number whether or not they are right.
+
+The following question names its objects and is not answered here.
+
+\begin{question}
+Let $\mathcal L$ be the set of strictly positive laws of three two-valued variables $(X,M,Y)$, with the uniform measure on the simplex of eight cells. What is the exact measure of the set of laws for which $P(Y{=}1\mid X{=}1)-P(Y{=}1\mid X{=}0)$ and the corresponding difference of the right sides of \eqref{eq:front} have opposite signs?
+\end{question}
+
+Three pieces of formal work would connect these results to a working checker: deriving Theorems~\ref{thm:back}, \ref{thm:front} and~\ref{thm:gformula} as instances of Theorem~\ref{thm:do} for a given graph; formalizing the rules of the do-calculus for such graphs; and a certificate format in which an identification claim carries either its formula or its two
+disagreeing models.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\appendix
+\section{Formalization and computation}\label{app:formal}
+
+\textbf{Protocol.} Lean~4 (v4.35.0) \cite{demoura2021lean4} with Mathlib \cite{mathlib2020}; no \texttt{sorry}, \texttt{admit}, \texttt{native\us decide} or added axioms; \texttt{\#print axioms} was run for every theorem listed in the files and returned a subset of $\{$\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}$\}$.
+Python scripts print \texttt{PASS}/\texttt{FAIL} counts. The Lean files are in \texttt{canonicalization/lean/CalChecks} and the scripts next to this paper.
+
+\begin{table}[!ht]\centering\small\caption{Files.}\label{tab:files}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xr@{}}\toprule
+File (prefix) & Contents & Result\\\midrule
+\texttt{CausalIdentification.lean} (\texttt{Id}) & Sections~\ref{sec:kernels}, \ref{sec:do}, \ref{sec:ident} & 41 theorems\\
+\texttt{CausalDifferences.lean} (\texttt{Di}) & Section~\ref{sec:did} & 18 theorems\\
+\texttt{CausalPaths.lean} (\texttt{Pa}) & Section~\ref{sec:paths} & 37 theorems\\
+\texttt{CausalMemory.lean} (\texttt{Me}) & Section~\ref{sec:memory}, Theorem~\ref{thm:regime} & 34 theorems\\
+\texttt{CausalGate.lean} (\texttt{Ga}) & Section~\ref{sec:loop}, Prop.~\ref{prop:discard} & 21 theorems\\
+\texttt{CausalBenchmark.lean} (\texttt{Be}) & Section~\ref{sec:bench}, Theorem~\ref{thm:bow}(3), Prop.~\ref{prop:twice}(3), Example~\ref{ex:null} & 13 theorems\\
+\texttt{CausalNoPositivity.lean} (\texttt{Np}) & Prop.~\ref{prop:nopos} & 12 theorems\\
+\texttt{CausalStokes.lean} (\texttt{St}) & Section~\ref{sec:stokes}, Theorem~\ref{thm:did} for random outcomes & 68 theorems\\
+\texttt{CausalDesigns.lean} (\texttt{De}) & Section~\ref{sec:designs}, except Theorem~\ref{thm:regime} & 37 theorems\\
+\texttt{check\us causal.py} & the numerical statements, a few of them after rounding as printed, and randomized instances of most general statements & 8577 pass, 0 fail\\
+\texttt{causal\us core.py}, \texttt{linear\us paths.py} & the finite sums of the paper as functions: kernels, adjustment formulas, path sums, memory kernels, bounds, gates & module\\
+\texttt{replications.py} & the recomputations of Section~\ref{sec:repl}, from the stored totals and from printed numbers typed in here & module\\
+\texttt{check\us replications.py} & recomputed results against printed ones, with known disagreements checked as disagreements; the values quoted in the text and drawn in the figures; the least-squares routine on made-up columns & 295 pass, 0 fail\\
+\texttt{extract\us data.py} & makes \texttt{replication\us data.json}, the stored totals, from the original files, and records their sources and SHA-256 values & no microdata stored\\
+\texttt{make\us figs.py}, \texttt{diagrams.tikz} & the charts, drawn from the files above; the plotted numbers typed in here are the laws of Table~\ref{tab:laws}, the probabilities of Example~\ref{ex:null}, the two printed tables of Figure~\ref{fig:published}, the intervals of Figure~\ref{fig:plow} and the constants of the theoretical curves (levels, powers, standard deviations and the cutoff $\kappa$); the diagrams and the toy sketch & 13 charts, 9 drawings\\
+\texttt{sage\us check.py} & both adjustment formulas as identities of rational functions & 36 pass, 0 fail\\
+\texttt{test\us causal.py} & Hypothesis, Z3 and Arb tests & 48 tests pass\\\bottomrule
+\end{tabularx}\end{table}
+
+\medskip\noindent\textbf{From text to Lean.} Kernels are functions $X\to Y\to\R$ with a predicate \texttt{IsStoch}. Division by zero is zero, as in the text. The namespaces are \texttt{CausalId}, \texttt{CausalDifferences}, \texttt{CausalPaths}, \texttt{CausalMemory}, \texttt{CausalGate}, \texttt{CausalBenchmark}, \texttt{CausalNoPositivity}, \texttt{CausalStokes} and \texttt{CausalDesigns}. Variables $1,\dots,n$ are \texttt{Fin n}. The matrix $B$ of Theorem~\ref{thm:wright} is \texttt{A}; the blocks
+$W_{xx},W_{xu},W_{ux},W_{uu}$ of Theorem~\ref{thm:kernel} are \texttt{A}, \texttt{B}, \texttt{C}, \texttt{D}. In Theorem~\ref{thm:gformula} the text's $X_0,Z,X_1$ are \texttt{A0}, \texttt{L}, \texttt{A1}, and \texttt{g} takes its arguments in the order $x_0,x_1,z,u$. In Section~\ref{sec:loop} the text's record set, $\mathcal K$, $\mathcal K_+$, $p_R$ and $q$ are \texttt{A}, \texttt{C}, $\tau$, \texttt{pa} and $\pi$. In Theorem~\ref{thm:mediation} values $1,0$ are \texttt{true}, \texttt{false}. The effects in Theorems~\ref{thm:back}, \ref{thm:front} and~\ref{thm:gformula} are defined by the explicit formulas on their left
+sides, and the lemmas named \texttt{\dots truncated} prove that these are the marginals of $Y$ after the mechanism of the treatment is replaced by a point mass. The three models are not derived from the $n$-variable model of Theorem~\ref{thm:do}. In \texttt{Be} the adjustment formulas are restated over $\mathbb Q$ for two-valued variables, and Laws~1 to~3 are the subjects of \texttt{table1}, \texttt{table2} and \texttt{table3}.
+
+In \texttt{St} coordinates run from $0$ to $r-1$, a form is a map into Mathlib's continuous alternating maps, $d$ is Mathlib's \texttt{extDeriv}, the wedge product of a one-form and a $k$-form is $(\theta\wedge\varphi)(v_0,\dots,v_k)=\sum_i(-1)^i\theta(v_i)\,\varphi(\dots,\widehat{v_i},\dots)$, and the boundary integral is defined by \eqref{eq:bdry}. The form $dx^2\wedge\dots\wedge dx^r$ is defined as the determinant of the last $r-1$ coordinates of $r-1$ vectors, which is the iterated wedge product by expansion along the first column. A cube of dimension $n$ in a set $X$ is any map $[0,1]^n\to X$, with no continuity assumed.
+
+In \texttt{De} the arguments of $S(\hat a,\hat b)$ are \texttt{a}, \texttt{b}, \texttt{s}, \texttt{r}; $J_cf=j$ and $J'_cf=j$ are the predicates \texttt{Jump f c j} and \texttt{Kink f c j}, each with a proof that $j$ is unique; least-squares fits enter through their normal equations; the covariance in Theorem~\ref{thm:sobel}(1) is an explicit finite double sum; $\zeta$ in Proposition~\ref{prop:design}, the policy $\psi$ in Theorem~\ref{thm:thresholds}(3) and the shock $\gamma$ in Theorem~\ref{thm:series} are \texttt{t}, \texttt{b} and \texttt{u}; and in Theorem~\ref{thm:regime}, which is in \texttt{Me}, the rule $\psi$ is \texttt{d}. The laws under $\doo$ in Proposition~\ref{prop:granger} are explicit finite sums in which the mechanism of $X$ is replaced by a constant; for part (2) the Lean statement is the pair of identities $-w+w=0$ for $w=\pm1$ and $\frac12(x+1)+\frac12(x-1)=x$. The left side of the equation in Theorem~\ref{thm:regime} is likewise the explicit formula, and no lemma derives it from a model with replaced mechanisms.
+
+\medskip\noindent\textbf{Verification battery.} Table~\ref{tab:battery} has one row per tool. The command, run from the root of the repository, is \texttt{bash docs/\allowbreak paper\us standard/\allowbreak run\us battery.sh docs/\allowbreak papers/\allowbreak categorical\us causal\us inference -{}-full}.
+
+\begin{table}[!ht]\centering\small\caption{Verification battery.}\label{tab:battery}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.0cm}@{}}\toprule
+Tool & What it checked & Result\\\midrule
+mypy (strict), Pyright & all Python files except \texttt{sage\us check.py}, which only Sage runs & no errors\\
+beartype, jaxtyping & run-time types; array shapes in \texttt{linear\us paths.py} & enforced in the tests\\
+SymPy & double integrals, difference quotients, Stokes on boxes of dimension 1 to 4, jumps, kinks and weak derivatives, exact-zero cases & in \texttt{check\us causal.py}\\
+Lean 4, Mathlib & the tagged statements & 281 theorems, standard axioms\\
+Hypothesis & adjustment formulas, path sums, pasting of rectangles on random exact inputs & 9 properties, 200 random inputs each, pass\\
+Z3 & refutation of the negations of: the equivalence in Theorem~\ref{thm:frechet}, the impossibility in Theorem~\ref{thm:triangle}, Theorem~\ref{thm:did}, the strict decrease in Theorem~\ref{thm:noisy}, and one direction of Theorem~\ref{thm:screen}(2) for three verdicts; consistency of the printed means in (D3) with rounding, inconsistency of (D1) & pass\\
+python-flint (Arb) & $|\mathrm{fs}(\rho)-1|<17\rho$ at $\rho=10^{-1},\dots,10^{-29}$ for $\alpha=1/20$, $\beta=4/5$; interference; the size of Sobel's test & certified bounds, pass\\
+SageMath & adjustment formulas as rational identities; tables; memory kernel & 36 pass, 0 fail\\
+CrossHair & contracts of the bounds and of the share of false claims & no counterexample within 10 seconds per condition\\
+mutmut & planted errors in \texttt{causal\us core.py}, \texttt{linear\us paths.py} & 145 of 153 caught; the other 8 do not change any result\\
+Cadabra & N/A: no computation with abstract tensor indices; the differential forms of Section~\ref{sec:stokes} are checked in coordinates by Lean and SymPy & N/A\\
+Pint & units of the ratio of kinks (posts per $100{,}000$ kronor), of the Sicilian admission rate and of the forecast weight for the Nile & pass\\
+PhysLean & N/A: no formalized physics is used & N/A\\
+\bottomrule\end{tabularx}\end{table}
+
+\medskip\noindent\textbf{Not formalized.} Proposition~\ref{prop:twice}(1) and (2), and (3) beyond two values; Proposition~\ref{prop:functor}(1) beyond the composition law; Proposition~\ref{prop:ch}; Theorem~\ref{thm:sobel}(4) beyond the two tagged identities; by certified interval arithmetic only: the size of Sobel's test in Section~\ref{sec:sobel}; by exact computation only: the last sentence of Example~\ref{ex:zero}, the two-step numbers for Law~1 in Section~\ref{sec:bench}, the ratio $525/148$, the seven entries of the law after the cut other than $463/1260$, and the difference $-52/1575$ in Table~\ref{tab:disc}, all recomputed results in Section~\ref{sec:repl} and in the paragraphs and figures that belong to it, the likelihood fits among them in floating point; in floating point, by programs that are not among the files of Table~\ref{tab:files}: the front-door odds ratios with covariates and the recomputations of \cite{stock2001vector,imai2010general,keil2014parametric}; by exact computation only: the numbers in the paragraph before Table~\ref{tab:disc}, the recombination and the two sums in (D1), the values from the restaurant records in (D3), the values within $Z=1$ in Example~\ref{ex:null}, and Example~\ref{ex:gate}; the untagged comments that follow the theorems, among them the reading of \eqref{eq:g} as repeated back-door adjustment and as a lift with wires cut; the statement that finite kernels form a Markov category (Lean uses Mathlib's instance for measurable spaces); the entries of Tables~\ref{tab:designs}, \ref{tab:rosetta} and~\ref{tab:friends}; all statements attributed to the literature; and the empirical
+reading of any table. The battery establishes internal mathematical correctness of the formalized statements. It does not establish that any diagram describes the world.
+
+\Needspace{12\baselineskip}
+\section{Informal summary}\label{app:informal}
+\emph{This appendix makes no claims beyond the body.}
+
+\medskip
+Picture the world as machines joined by wires. Each machine takes in some values, perhaps rolls dice, and puts out a value. Data are what you get by standing at the end of the wires and writing down what arrives.
+
+Causal inference asks what would arrive if you reached in, cut one wire, and held the loose end at a value of your choosing. Often you may not touch the machines. The question is when you can work out the answer anyway.
+
+Sometimes you can. If whatever nudged people toward the treatment is on record, sort people by it, compare within each group, and average. If it is not on record, but the treatment works only through some middle step that is, and the unrecorded cause does not touch that step directly, go in two stages: read how the treatment moves the middle step straight off the data, then sort people by treatment to find how the middle step moves the outcome, and chain the two. In the worked example, whose table is invented, the
+raw numbers say $25$ in $37$ smokers get cancer against $4$ in $21$ non-smokers. Cutting the wire gives $4013$ in $7400$ against $8783$ in $34650$. Most of the gap survives. In a second table almost none does, and in a third it turns around.
+
+Sometimes you cannot, and then you can show it, by building two worlds that send identical data down the wires and disagree about what happens after the cut.
+
+Sometimes there is a seam. A rule switches on at a line, or on a date, and you look for a step or a bend in the outcome at that place. It is the effect of the rule if nothing else would have stepped or bent there. Sometimes there is a nudge, an offer that some people take and some do not; it tells you about those it moved. And sometimes the question is how much of an effect went by one road and how much by another. Flipping a coin for the treatment does not answer that one.
+
+Sometimes there is a stand-in. If another group shows how things would have gone anyway, compare the two changes. That is a slope of a slope, measured at four points, and it answers the question exactly when the two groups would otherwise have moved in step.
+
+Influence travels by routes. Multiply along each and add them up. If some influences are negative, two real routes can cancel, and it will look as if nothing is there. If part of the route runs where you cannot see, the present can seem to depend on the distant past. A thing that appears to remember may be a thing with a part you are not looking at.
+
+Last, the same picture describes how one ought to use a clever guesser. Let it guess as it likes. Wire its guesses into a checker that cannot see where they came from. If the checker never passes a false claim, it does not matter how wild the guesses are. If the checker makes mistakes now and then, it matters very much.
+
+\end{document}

@@ -1,0 +1,176 @@
+% String diagrams of the paper. Wires run left to right; time and composition run the same way.
+\definecolor{ink}{HTML}{1F2328}
+\definecolor{cblue}{HTML}{2E5E9E}
+\definecolor{cred}{HTML}{B5452C}
+\definecolor{soft}{HTML}{5B626B}
+\definecolor{panel}{HTML}{F3F1EA}
+\tikzset{
+  sd/.style={x=1cm,y=1cm,line width=0.8pt,draw=ink,every node/.style={font=\small}},
+  bx/.style={draw=ink,fill=white,rounded corners=1.5pt,minimum width=0.72cm,minimum height=0.6cm,inner sep=2pt},
+  tall/.style={bx,minimum height=1.35cm},
+  hid/.style={bx,fill=panel,dashed},
+  cp/.style={circle,fill=ink,inner sep=1.5pt},
+  lab/.style={font=\footnotesize,inner sep=1.5pt},
+  route/.style={-{Stealth[length=2mm]},line width=0.9pt},
+}
+% a "ground" symbol that ends a wire
+\newcommand{\ground}[2]{\draw (#1,#2-0.16)--(#1,#2+0.16) (#1+0.07,#2-0.1)--(#1+0.07,#2+0.1) (#1+0.14,#2-0.05)--(#1+0.14,#2+0.05);}
+
+\newcommand{\figbasics}{%
+\begin{tikzpicture}[sd]
+  % composition
+  \draw (0,0) node[lab,above right]{$X$} -- (3.4,0) node[lab,above left]{$Z$};
+  \node[bx] at (1,0){$f$}; \node[bx] at (2.4,0){$g$}; \node[lab,above] at (1.7,0){$Y$};
+  \node[lab] at (1.7,-1.0){(a) do $f$, then $g$};
+  % copy
+  \begin{scope}[shift={(4.5,0)}]
+    \draw (0,0) node[lab,above right]{$X$} -- (0.8,0); \node[cp] at (0.8,0){};
+    \draw (0.8,0) to[out=60,in=180] (1.8,0.4) node[lab,right]{$X$};
+    \draw (0.8,0) to[out=-60,in=180] (1.8,-0.4) node[lab,right]{$X$};
+    \node[lab] at (1,-1.0){(b) $\copyw$};
+  \end{scope}
+  % discard
+  \begin{scope}[shift={(7.6,0)}]
+    \draw (0,0) node[lab,above right]{$X$} -- (1.2,0); \ground{1.2}{0}
+    \node[lab] at (0.7,-1.0){(c) discard $\disc$};
+  \end{scope}
+  % cut
+  \begin{scope}[shift={(10,0)}]
+    \draw (0,0) node[lab,above right]{$X$} -- (0.9,0); \ground{0.9}{0}
+    \node[bx,draw=cred,text=cred] (a) at (1.9,0){$x$}; \draw (a.east) -- (3.0,0) node[lab,above left]{$X$};
+    \node[lab] at (1.5,-1.0){(d) cut: $\mathrm{do}(X{=}x)$};
+  \end{scope}
+\end{tikzpicture}}
+
+\newcommand{\figdiscard}{%
+\begin{tikzpicture}[sd]
+  \draw (0,0) node[lab,above right]{$X$} -- (0.8,0); \node[cp] at (0.8,0){};
+  \draw (0.8,0) to[out=60,in=180] (1.7,0.45) -- (3.4,0.45) node[lab,above left]{$X$};
+  \draw (0.8,0) to[out=-60,in=180] (1.7,-0.45) -- (3.0,-0.45); \node[bx] at (2.1,-0.45){$f$}; \ground{3.0}{-0.45}
+  \node at (4.1,0){$=$};
+  \draw (4.8,0) node[lab,above right]{$X$} -- (6.2,0);
+  \begin{scope}[shift={(7.8,0)}]
+    \draw (0,0) node[lab,above right]{$X$} -- (1.4,0); \node[bx] at (0.8,0){$f$}; \node[cp] at (1.5,0){};
+    \draw (1.5,0) to[out=60,in=180] (2.3,0.45); \draw (1.5,0) to[out=-60,in=180] (2.3,-0.45);
+    \node at (3.0,0){$\overset{?}{=}$};
+    \draw (3.6,0) node[lab,above right]{$X$} -- (4.3,0); \node[cp] at (4.3,0){};
+    \draw (4.3,0) to[out=60,in=180] (5.0,0.45) -- (6.1,0.45); \draw (4.3,0) to[out=-60,in=180] (5.0,-0.45) -- (6.1,-0.45);
+    \node[bx] at (5.45,0.45){$f$}; \node[bx] at (5.45,-0.45){$f$};
+  \end{scope}
+  \node[lab] at (3.1,-1.3){(a) always true: running $f$ and ignoring it is nothing};
+  \node[lab] at (10.9,-1.3){(b) true exactly when $f$ has no randomness};
+\end{tikzpicture}}
+
+% front-door model; #1 = 0 observed, 1 = cut
+\newcommand{\fdpanel}[1]{%
+  \node[hid] (u) at (0,0){$p_U$}; \draw (u.east) -- (0.8,0); \node[cp] at (0.8,0){}; \node[lab,above] at (0.62,0.02){$U$};
+  \draw (0.8,0) to[out=70,in=180] (1.7,0.95) -- (6.5,0.95);
+  \node[tall] (g) at (6.9,0.5){$g$};
+  \draw (0.8,0) to[out=-70,in=180] (1.5,-0.5);
+  \node[bx] (f) at (1.85,-0.5){$f$};
+  \ifnum#1=0
+    \draw (f.east) -- (3.4,-0.5); \node[lab,above] at (2.7,-0.5){$X$};
+  \else
+    \draw (f.east) -- (2.45,-0.5); \ground{2.45}{-0.5}
+    \node[bx,draw=cred,text=cred,minimum width=0.45cm] (a) at (2.98,-0.5){$x$}; \draw (a.east) -- (3.4,-0.5);
+  \fi
+  \node[cp] at (3.4,-0.5){};
+  \draw (3.4,-0.5) to[out=-70,in=180] (4.2,-1.3) -- (7.9,-1.3) node[lab,above left]{$X$};
+  \draw (3.4,-0.5) to[out=20,in=180] (3.9,0) ; \node[bx] (h) at (4.25,0){$h$}; \draw (h.east) -- (5.2,0); \node[lab,above] at (4.85,0){$M$};
+  \node[cp] at (5.2,0){}; \draw (5.2,0) to[out=20,in=180] (6.5,0.1);
+  \draw (5.2,0) to[out=-70,in=180] (6.1,-0.7) -- (7.9,-0.7) node[lab,above left]{$M$};
+  \draw (g.east) -- (7.9,0.5) node[lab,above left]{$Y$};}
+
+\newcommand{\figfrontdoor}{%
+\begin{tikzpicture}[sd,scale=0.86,transform shape]
+  \fdpanel{0} \node[lab] at (4,-2){(a) what is observed};
+  \begin{scope}[shift={(9.2,0)}]\fdpanel{1} \node[lab] at (4,-2){(b) after cutting the wire into $X$};\end{scope}
+\end{tikzpicture}}
+
+\newcommand{\figgraphs}{%
+\begin{tikzpicture}[sd,v/.style={circle,draw=ink,fill=white,minimum size=0.62cm,inner sep=1pt},h/.style={v,dashed,fill=panel}]
+  \node[v] (z) at (1,1.1){$Z$}; \node[v] (x) at (0,0){$X$}; \node[v] (y) at (2,0){$Y$};
+  \draw[route] (z)--(x); \draw[route] (z)--(y); \draw[route] (x)--(y); \node[lab] at (1,-0.8){(a) back-door};
+  \begin{scope}[shift={(4,0)}]
+    \node[h] (u) at (1.5,1.1){$U$}; \node[v] (x) at (0,0){$X$}; \node[v] (m) at (1.5,0){$M$}; \node[v] (y) at (3,0){$Y$};
+    \draw[route] (u)--(x); \draw[route] (u)--(y); \draw[route] (x)--(m); \draw[route] (m)--(y); \node[lab] at (1.5,-0.8){(b) front-door};
+  \end{scope}
+  \begin{scope}[shift={(9,0)}]
+    \node[h] (u) at (1,1.1){$U$}; \node[v] (x) at (0,0){$X$}; \node[v] (y) at (2,0){$Y$};
+    \draw[route] (u)--(x); \draw[route] (u)--(y); \draw[route] (x)--(y); \node[lab] at (1,-0.8){(c) bow};
+  \end{scope}
+\end{tikzpicture}}
+
+\newcommand{\figpaths}{%
+\begin{tikzpicture}[sd,v/.style={circle,draw=ink,fill=white,minimum size=0.62cm,inner sep=1pt}]
+  \node[v] (s) at (0,0){$s$}; \node[v] (a) at (2.2,0.9){$a$}; \node[v] (b) at (2.2,-0.9){$b$}; \node[v] (t) at (4.4,0){$t$};
+  \draw[route,cblue] (s)-- node[lab,above left]{$2$}(a); \draw[route,cblue] (a)-- node[lab,above right]{$3$}(t);
+  \draw[route,cred] (s)-- node[lab,below left]{$1$}(b); \draw[route,cred] (b)-- node[lab,below right]{$6$}(t);
+\end{tikzpicture}}
+
+\newcommand{\figmemory}{%
+\begin{tikzpicture}[sd,v/.style={circle,draw=ink,fill=white,minimum size=0.78cm,inner sep=0pt,font=\footnotesize},h/.style={v,dashed,fill=panel}]
+  \foreach \i/\l in {0/t-2,1/t-1,2/t,3/t+1}{\node[v] (x\i) at (2.3*\i,1.3){$x_{\l}$}; \node[h] (u\i) at (2.3*\i,0){$u_{\l}$};}
+  \foreach \i/\j in {0/1,1/2,2/3}{\draw[route,soft] (x\i)--(x\j); \draw[route,soft] (u\i)--(u\j); \draw[route,soft] (x\i)--(u\j); \draw[route,soft] (u\i)--(x\j);}
+  \draw[route,cred,line width=1.6pt] (x0)--(u1); \draw[route,cred,line width=1.6pt] (u1)--(u2); \draw[route,cred,line width=1.6pt] (u2)--(x3);
+\end{tikzpicture}}
+
+\newcommand{\figloop}{%
+\begin{tikzpicture}[sd]
+  \node[bx,minimum width=1.5cm] (r) at (0,0){record $R_t$};
+  \draw (r.east) -- (1.5,0); \node[cp] at (1.5,0){};
+  \node[bx,minimum width=1.5cm] (q) at (3.0,0){proposer $q$}; \draw (1.5,0) -- (q.west); \draw (q.east) -- (4.9,0);
+  \node[lab,above] at (4.5,0){$c$}; \node[cp] at (4.9,0){};
+  \node[bx,minimum width=1.1cm] (g) at (6.4,-0.0){gate $g$}; \draw (4.9,0) -- (g.west); \draw (g.east) -- node[lab,above]{$v$}(8.29,0);
+  \node[tall,minimum width=1.6cm,minimum height=2.3cm] (n) at (9.1,0){append};
+  \draw (1.5,0) to[out=70,in=180] (2.4,0.85) -- (8.29,0.85); \node[lab,above] at (5.6,0.85){$R_t$, unchanged};
+  \draw (4.9,0) to[out=-70,in=180] (5.6,-0.85) -- (8.29,-0.85); \node[lab,below] at (6.8,-0.85){$c$};
+  \draw (n.east) -- (10.6,0) node[lab,right]{$R_{t+1}$};
+\end{tikzpicture}}
+
+\newcommand{\figmixed}{%
+\begin{tikzpicture}[sd,p/.style={circle,draw=cblue,text=cblue,fill=white,inner sep=0.6pt,font=\small,minimum size=0.42cm},m/.style={p,draw=cred,text=cred}]
+  \draw (0,0) rectangle (1.8,1.4);
+  \node[p] at (0,0){$+$}; \node[m] at (1.8,0){$-$}; \node[m] at (0,1.4){$-$}; \node[p] at (1.8,1.4){$+$};
+  \node[lab,left] at (-0.25,0){$t{=}0$}; \node[lab,left] at (-0.25,1.4){$t{=}1$}; \node[lab] at (0,-0.45){$g{=}0$}; \node[lab] at (1.8,-0.45){$g{=}1$};
+  \node[lab] at (0.9,-1.0){(a) four corners, four signs};
+  \begin{scope}[shift={(4.2,0)}]
+    \draw (0,0) rectangle (1.4,1.4); \draw (1.9,0) rectangle (3.3,1.4);
+    \node[p] at (0,0){$+$}; \node[m] at (1.4,0){$-$}; \node[m] at (0,1.4){$-$}; \node[p] at (1.4,1.4){$+$};
+    \node[p] at (1.9,0){$+$}; \node[m] at (3.3,0){$-$}; \node[m] at (1.9,1.4){$-$}; \node[p] at (3.3,1.4){$+$};
+    \node at (4.05,0.7){$=$};
+    \draw (4.8,0) rectangle (7.6,1.4); \draw[soft,densely dotted] (6.2,0)--(6.2,1.4);
+    \node[p] at (4.8,0){$+$}; \node[m] at (7.6,0){$-$}; \node[m] at (4.8,1.4){$-$}; \node[p] at (7.6,1.4){$+$};
+    \node[lab] at (3.8,-1.0){(b) pasted side by side, the signs on the shared edge cancel};
+  \end{scope}
+\end{tikzpicture}}
+
+\newcommand{\dsaxes}[1]{\draw[draw=soft,line width=0.6pt,-{Stealth[length=1.6mm]}] (0,0)--(3.7,0) node[lab,below left,yshift=-1.5pt]{#1};
+  \draw[draw=soft,line width=0.6pt,-{Stealth[length=1.6mm]}] (0,0)--(0,2.6);
+  \draw[draw=soft,line width=0.6pt,dotted] (1.8,0) node[lab,below,yshift=-1.5pt]{$c$}--(1.8,2.5);}
+\newcommand{\figdesigns}{%
+\begin{tikzpicture}[sd]
+  \begin{scope}
+    \dsaxes{score $v$}
+    \draw[cblue,line width=1.4pt] (0.15,0.45)--(1.8,0.95); \draw[cblue,line width=1.4pt] (1.8,1.65)--(3.4,2.13);
+    \draw[cred,dashed,line width=1pt] (1.8,0.95)--(3.4,1.43);
+    \draw[ink,line width=0.7pt,<->] (1.68,0.98)--(1.68,1.62); \node[lab,left] at (1.68,1.32){$J_c$};
+    \node[lab] at (1.8,-0.75){(a) regression discontinuity};
+  \end{scope}
+  \begin{scope}[shift={(4.6,0)}]
+    \dsaxes{score $v$}
+    \draw[cblue,line width=1.4pt] (0.15,0.45)--(1.8,0.95)--(3.4,2.3);
+    \draw[cred,dashed,line width=1pt] (1.8,0.95)--(3.4,1.43);
+    \draw[ink,line width=0.7pt] (2.6,1.19) to[bend right=18] (2.5,1.54); \node[lab] at (2.98,1.57){$J'_c$};
+    \node[lab] at (1.8,-0.75){(b) regression kink};
+  \end{scope}
+  \begin{scope}[shift={(9.2,0)}]
+    \dsaxes{time $t$}
+    \draw[cblue,line width=1.4pt] (0.15,0.45)--(1.8,0.95); \draw[cblue,line width=1.4pt] (1.8,1.35)--(3.4,2.4);
+    \draw[cred,dashed,line width=1pt] (1.8,0.95)--(3.4,1.43);
+    \draw[ink,line width=0.7pt,<->] (1.68,0.98)--(1.68,1.32); \node[lab] at (1.42,1.24){$\beta_2$};
+    \draw[ink,line width=0.7pt,<->] (3.4,1.48)--(3.4,2.34); \node[lab,right] at (3.42,1.9){effect at $t$};
+    \node[lab] at (1.8,-0.75){(c) interrupted series};
+  \end{scope}
+  \node[lab,right,text=ink!70] at (-0.1,3.0){\scriptsize TOY SKETCH, no data};
+\end{tikzpicture}}
