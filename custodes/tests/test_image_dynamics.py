@@ -1,7 +1,7 @@
 """Image is not dynamics (v0.1.9 step 0d): the independent re-check python/check_image_dynamics.py with its planted false
 claims, the scope rule `image-not-dynamics` (custodes_cert.scope_rules, run by gates/famscope_check.py) and the
-[[library_family]] declaration. The Lean module lean/Custodes/Dynamics/ImageDynamics.lean is only read here as text;
-its proofs are the gates' work (G1 to G3).
+[[library_family]] declaration. The fast tests read the Lean module lean/Custodes/Dynamics/ImageDynamics.lean only as
+text; the two lean_kernel tests at the end compile it and read the axioms of every theorem.
 
 Every check that can be weakened has a sabotage: a copy named *_sabotage_tmp in tmp_path, which must then miss its
 planted fault."""
@@ -123,6 +123,14 @@ REFUSED = [
     "By `ImageDynamics.image_eq_iff_grid` this is the **same** _process_.",
     "By `image_count` six of the 25 curves are equivalent processes.",
     "ImageDynamics.lean proves that both curves are the same process.",
+    r"By \path{image_eq_of_proportional} the curves are the same process.",
+    r"By $\mathtt{image\_eq\_of\_proportional}$ the curves are the same process.",
+    r"By \nolinkurl{image_count} six curves share a process.",
+    f"{CITE}, so they are the same process <!-- speed_diag -->.",
+    f"{CITE}, so they are the same <!-- not checked --> process.",
+    f"{CITE}, so the processes are equal as sets and as motions.",
+    f"{CITE}, so the processes agree not only on their image.",
+    f"{CITE}, and the ranges of the processes are equal, so the processes are equal.",
     # the clock theorem must be cited by its name, not by a word that starts like it
     f"{CITE}, the same process (speed_diagonal).",
     # a denial needs the clock theorem too: it is what says that the curves differ
@@ -140,6 +148,15 @@ PASSED = [
     "Two runs with the same history give the same process.",               # cites no image theorem
     "ImageDynamics.image_12_ne_21: not the same trajectory, and not the same image.",   # not an equality theorem
     "By ImageDynamics.hasDerivAt_curve the same dynamics results in both charts.",
+    # the sentence itself says that only the set of points agrees
+    f"{CITE}. The processes agree on their image only.",
+    f"{CITE}. The processes agree only in their images.",
+    f"{CITE}. The ranges of the two trajectories are equal.",
+    f"{CITE}. The orbits of the two processes coincide as sets.",
+    f"{CITE}. The orbits of the two processes are the same as sets, not as motions.",
+    r"By \path{image_count} there are 19 images; by \path{speed_diag} no two are the same process.",
+    f"{CITE}, not the same process <!-- the clock --> (speed_diag).",
+    f"{CITE}, not the same process: the speed is 100% higher (speed_diag).",   # Markdown: % is text
 ]
 
 
@@ -152,6 +169,42 @@ def test_the_rule_refuses(text: str) -> None:
 @pytest.mark.parametrize("text", PASSED)
 def test_the_rule_passes(text: str) -> None:
     assert sr.image_dynamics_violations(text) == []
+
+
+TEX_REFUSED = [
+    f"{CITE}, so they are the same process. % speed_diag",
+    f"{CITE}, so they are the same % speed_diag\nprocess.",
+    f"{CITE}, so they are the same process.\n\\begin{{comment}}\nspeed_diag\n\\end{{comment}}",
+    f"{CITE}, so they are the same process. \\iffalse speed_diag \\fi",
+    f"{CITE}, so they are the same process.\\\\% speed_diag",         # a line break, then a comment
+]
+
+
+@pytest.mark.parametrize("text", TEX_REFUSED)
+def test_a_clock_theorem_in_a_latex_comment_is_not_cited(text: str) -> None:
+    assert len(sr.image_dynamics_violations(text, tex=True)) == 1
+    assert sr.image_dynamics_violations(f"{text}\nNot the same: speed_diag.", tex=True) == []
+
+
+def test_an_escaped_percent_sign_starts_no_comment() -> None:
+    assert sr.image_dynamics_violations(rf"{CITE}, not the same process: 100\% faster (speed_diag).", tex=True) == []
+
+
+def test_blanked_comments_keep_every_line_and_paragraph() -> None:
+    text = f"Intro.\n<!-- a\n\nb speed_diag -->\n\n{CITE}, the same process.\n"
+    assert len(sr.visible(text, False)) == len(text) and sr.visible(text, False).count("\n") == text.count("\n")
+    assert [x.split(" cites")[0] for x in sr.image_dynamics_violations(text)] == [
+        "image-not-dynamics: paragraph 3 (line 6)"]
+    assert "speed_diag" not in sr.visible("x\n<!-- speed_diag, never closed\n\nmore", False)
+
+
+@pytest.mark.parametrize("name,rc", [("paper.tex", 1), ("paper.md", 0)])
+def test_the_gate_reads_a_percent_sign_by_file_type(tmp_path: Path, name: str, rc: int) -> None:
+    """In LaTeX `% speed_diag` is a comment; in Markdown it is text that a reader sees."""
+    (tmp_path / "case.toml").write_text(f'[famscope]\ntexts = ["{name}"]\n', encoding="utf-8")
+    (tmp_path / name).write_text(f"{CITE}, not the same process. % speed_diag\n", encoding="utf-8")
+    r = _famscope(GATE, tmp_path)
+    assert r.returncode == rc and ("image-not-dynamics: paper.tex: paragraph 1 " in r.stdout) == (rc == 1), r.stdout
 
 
 def test_the_rule_reads_one_paragraph_at_a_time() -> None:
@@ -210,7 +263,7 @@ def test_the_declaration_names_what_the_rule_reads() -> None:
 
 @pytest.mark.parametrize("change,line", [
     ({"module": "lean/Custodes/Dynamics/Absent.lean"}, "which does not exist"),
-    ({"theorems": ["image_eq_of_proportional", "image_eq_always"]}, "declares the theorem image_eq_always, which"),
+    ({"theorems": ["image_eq_of_proportional", "image_eq_always"]}, "declares the theorem image_eq_always, which the text of ImageDynamics.lean does not state"),
     ({"clock_theorems": ["speed_all"]}, "declares the theorem speed_all, which"),
     ({"theorems": []}, "declares no theorem"),
     ({"recheck": ""}, "has no planted fault"),
@@ -229,13 +282,30 @@ def test_a_missing_or_unknown_rule_is_refused() -> None:
     assert len(out) == 2 and "which custodes_cert/scope_rules.py does not define" in out[1], out
 
 
-def test_a_theorem_named_in_a_comment_is_not_proved(tmp_path: Path) -> None:
+def test_the_messages_claim_a_text_check_and_no_proof(tmp_path: Path) -> None:
+    """A module that states the theorems and proves none of them passes this check, so the note must not say more."""
+    fam = DECL["library_family"][0]
+    (tmp_path / "m.lean").write_text("".join(f"theorem {n} : False := by sorry\n" for n in
+                                             (*sr.IMAGE_THEOREMS, *sr.CLOCK_THEOREMS)), encoding="utf-8")
+    rep = Report("FAMSCOPE")
+    fc.check_library_families({"library_family": [{**fam, "module": "m.lean", "recheck": str(SCRIPT)}]}, tmp_path, rep)
+    assert rep.findings == [] and len(rep.notes) == 1
+    assert "7 theorems stated (text check, no proof checked)" in rep.notes[0], rep.notes
+    assert not re.search(r"\bprove[sdn]?\b", " ".join([*rep.notes, *findings(changed(theorems=["no_such"]))]))
+
+
+def test_the_module_does_not_call_the_shared_image_a_circle() -> None:
+    """No theorem of the module says which set the shared image is, so its text must not either."""
+    assert "circle" not in LEAN.read_text(encoding="utf-8")
+
+
+def test_a_theorem_named_in_a_comment_is_not_stated(tmp_path: Path) -> None:
     (tmp_path / "m.lean").write_text("/- theorem image_count : True -/\n-- theorem speed_diag : True\n", encoding="utf-8")
     rep = Report("FAMSCOPE")
     fc.check_library_families({"library_family": [{**DECL["library_family"][0], "module": "m.lean",
                                                    "theorems": ["image_count"], "clock_theorems": ["speed_diag"]}]},
                               tmp_path, rep)
-    assert sum("does not prove" in x for x in rep.findings) == 2, rep.findings
+    assert sum("does not state" in x for x in rep.findings) == 2, rep.findings
 
 
 def test_the_lean_module_refutes_the_same_four_claims() -> None:
@@ -246,3 +316,53 @@ def test_the_lean_module_refutes_the_same_four_claims() -> None:
                    "theorem image_count_ne_5 : (grid.image fun p => image p.1 p.2).card ≠ 5 :=",
                    "theorem speed_22_ne_4 (t : ℝ) : speed 2 2 t ≠ 4 :="):
         assert stated in src, stated
+
+
+# ------------------------------------------------------------------------------------------- the module compiles
+
+MATHLIB = ROOT / "lean" / ".lake" / "packages" / "mathlib" / ".lake" / "build" / "lib" / "lean" / "Mathlib"
+needs_mathlib = pytest.mark.skipif(not (MATHLIB / "Analysis" / "Calculus" / "Deriv" / "Prod.olean").is_file(),
+                                   reason="Mathlib is not linked and built under lean/.lake/packages")
+STANDARD = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def compile_and_read_axioms(source: str, tmp_path: Path) -> tuple[int, dict[str, set[str]], str]:
+    """Compiles a copy of the module from its source (no .olean of it is used) and returns Lean's exit code, the axioms
+    of every theorem and lemma the source states, and the output."""
+    names = re.findall(r"^(?:theorem|lemma) (\w+)", source, re.M)
+    copy = tmp_path / "ImageDynamicsCopy.lean"
+    copy.write_text(source + "".join(f"\n#print axioms Custodes.ImageDynamics.{n}" for n in names) + "\n", encoding="utf-8")
+    r = subprocess.run(["lake", "env", "lean", str(copy)], cwd=ROOT / "lean", capture_output=True, text=True, timeout=600)
+    out = r.stdout + r.stderr
+    found = {m[1]: set(re.split(r",\s*", m[2])) for m in
+             re.finditer(r"'Custodes\.ImageDynamics\.(\w+)' depends on axioms: \[([^\]]*)\]", out)}
+    found |= {n: set() for n in re.findall(r"'Custodes\.ImageDynamics\.(\w+)' does not depend on any axioms", out)}
+    assert set(found) == set(names) and len(names) == len(set(names)) > 0, out
+    return r.returncode, found, out
+
+
+@pytest.mark.lean_kernel
+@needs_mathlib
+def test_the_lean_module_compiles_with_standard_axioms_only(tmp_path: Path) -> None:
+    """The text checks above, FAMSCOPE and the audit all pass on a module that does not compile (v0.1.9 step 0-3, commit
+    16442b5: two derivative proofs left goals open, and 7 public theorems rested on sorryAx)."""
+    rc, axioms, out = compile_and_read_axioms(LEAN.read_text(encoding="utf-8"), tmp_path)
+    assert rc == 0, out
+    assert {n: sorted(a - STANDARD) for n, a in axioms.items() if a - STANDARD} == {}, out
+    assert {*sr.IMAGE_THEOREMS, *sr.CLOCK_THEOREMS} <= set(axioms)
+
+
+@pytest.mark.lean_kernel
+@needs_mathlib
+def test_an_open_velocity_proof_is_caught(tmp_path: Path) -> None:
+    """The proof of the velocity replaced by `sorry`: Lean only warns and exits 0, so the axioms must tell."""
+    src = LEAN.read_text(encoding="utf-8")
+    head, proof = "(-(a * sin (a * t)), b * cos (b * t)) t := by\n", "  have h := HasDerivAt.prodMk (hl a).cos (hl b).sin\n"
+    start = src.index(head) + len(head)
+    end = src.index("\n\n", start)
+    assert src.count(head) == 1 and proof in src[start:end]
+    rc, axioms, out = compile_and_read_axioms(src[:start] + "  sorry" + src[end:], tmp_path)
+    assert rc == 0, out
+    assert {n for n, a in axioms.items() if "sorryAx" in a} == {
+        "hasDerivAt_curve", "hasDerivAt_deriv_curve", "speed_diag", "accel_diag", "curve_ne_diag", "curve_ne_11_22",
+        "speed_22_ne_4"}, out

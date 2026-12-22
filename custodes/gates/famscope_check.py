@@ -139,7 +139,8 @@ def check_image_texts(files: list[Path], root: Path, rep: Report) -> None:
     refused by check_texts, which reads the same files."""
     n0 = len(rep.findings)
     for p in files:
-        for v in scope_rules.image_dynamics_violations(p.read_text(encoding="utf-8", errors="replace")):
+        for v in scope_rules.image_dynamics_violations(p.read_text(encoding="utf-8", errors="replace"),
+                                                       tex=p.suffix == ".tex"):
             rel = p.relative_to(root) if p.is_relative_to(root) else p.name
             rep.fail(f"{v.split(':', 1)[0]}: {rel}:{v.split(':', 1)[1]}")
     if len(rep.findings) == n0:
@@ -162,9 +163,10 @@ def planted_names(script: Path) -> list[str]:
 
 
 def check_library_families(decl: Table, root: Path, rep: Report) -> None:
-    """Every [[library_family]]: its module defines each declared theorem, its re-check script has planted faults, its
-    scope rule is one of scope_rules.RULES, and it states a claim and a limit. At least one family is declared for
-    every rule, so a rule cannot lose its declaration."""
+    """Every [[library_family]]: the text of its module states each declared theorem (a text check: whether the module
+    compiles is for its Lean build to show), its re-check script has planted faults, its scope rule is one of
+    scope_rules.RULES, and it states a claim and a limit. At least one family is declared for every rule, so a rule
+    cannot lose its declaration."""
     fams: list[Table] = decl.get("library_family", [])
     for rule in sorted(set(scope_rules.RULES) - {str(f.get("scope_rule", "")) for f in fams}):
         rep.fail(f"library_family: no [[library_family]] declares the scope rule {rule}")
@@ -178,7 +180,8 @@ def check_library_families(decl: Table, root: Path, rep: Report) -> None:
         else:
             body = LEAN_COMMENT_RE.sub("", module.read_text(encoding="utf-8"))
             for x in sorted(set(names) - set(LEAN_THEOREM_RE.findall(body))):
-                rep.fail(f"library_family: {fid} declares the theorem {x}, which {module.name} does not prove")
+                rep.fail(f"library_family: {fid} declares the theorem {x}, which the text of {module.name} "
+                         "does not state")
         if not f.get("theorems"):
             rep.fail(f"library_family: {fid} declares no theorem")
         faults = planted_names(script) if script.is_file() else []
@@ -191,8 +194,8 @@ def check_library_families(decl: Table, root: Path, rep: Report) -> None:
         if not str(f.get("claims", "")).strip() or not limits:
             rep.fail(f"library_family: {fid} states no claim or no limit")
         if len(rep.findings) == n0:
-            rep.note(f"library family {fid}: {len(names)} theorems, {len(faults)} planted faults, "
-                     f"scope rule {f.get('scope_rule')}, {len(limits)} limits")
+            rep.note(f"library family {fid}: {len(names)} theorems stated (text check, no proof checked), "
+                     f"{len(faults)} planted faults, scope rule {f.get('scope_rule')}, {len(limits)} limits")
 
 
 def check_tools(decl: Table, pins: Table, trusted: list[Path], rep: Report) -> None:

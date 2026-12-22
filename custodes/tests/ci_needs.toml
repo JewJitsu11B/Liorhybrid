@@ -94,6 +94,15 @@ tests = [
 ]
 
 [[file]]
+path = "test_image_dynamics.py"
+marker = "lean"
+why = "compiles lean/Custodes/Dynamics/ImageDynamics.lean: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_velocity_proof_is_caught",
+]
+
+[[file]]
 path = "test_release_policy.py"
 marker = "lean"
 why = "compares with the Lean release policy (lake build custodes-policy, Custodes.Policy.Gate)"

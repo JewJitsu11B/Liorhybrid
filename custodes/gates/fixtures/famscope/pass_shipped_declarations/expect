@@ -7,6 +7,6 @@ boolean_sat: 2 kinds declared, 3 limits, Z3 sat
 rust re-check: all 46 registry specs have an entry in RECHECKED
 scope exclusions: 3, all known
 documents checked, none cites equal images as equal dynamics
-library family image_dynamics: 7 theorems, 4 planted faults, scope rule image-not-dynamics, 3 limits
+library family image_dynamics: 7 theorems stated (text check, no proof checked), 4 planted faults, scope rule image-not-dynamics, 3 limits
 documents checked, none cites B.arrow_base as Arrow's theorem without the reduction
 untrusted tools: cadical, drat-trim declared with their pins

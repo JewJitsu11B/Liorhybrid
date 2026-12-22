@@ -11,7 +11,7 @@ image. Two curves can have the same image and still be different motions.
 * `image_ne_grid`: for frequencies in `1..5`, frequencies that are not proportional give different images.
 * `image_count`: the 25 curves with frequencies in `1..5` have exactly 19 different images.
 * `speed_diag`, `accel_diag`: the curve `(cos (n t), sin (n t))` has speed `n` and acceleration `n ^ 2` at every
-  time, so the five diagonal curves share one image (the unit circle) and have five different clocks.
+  time, so the five diagonal curves share one image (`image_eq_of_proportional`) and have five different clocks.
 * `curve_ne_diag`, `curve_ne_11_22`: they are different functions of time.
 
 The inequality of images needs one rational point per curve. Every point `(x, y)` of the image of `(a, b)` satisfies

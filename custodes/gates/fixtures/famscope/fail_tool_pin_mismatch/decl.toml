@@ -80,9 +80,9 @@ limits = [
 ]
 
 # ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
-# finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the module,
-# the planted faults to the re-check script and the rule to custodes_cert/scope_rules.py; the two theorem lists are the
-# ones the rule reads (tests/test_image_dynamics.py compares them).
+# finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
+# the module (it checks no proof), the planted faults to the re-check script and the rule to
+# custodes_cert/scope_rules.py; the two theorem lists are the ones the rule reads (tests/test_image_dynamics.py compares them).
 
 [[library_family]]
 id = "image_dynamics"

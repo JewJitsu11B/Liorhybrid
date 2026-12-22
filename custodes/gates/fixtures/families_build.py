@@ -269,7 +269,7 @@ def files() -> dict[Path, bytes]:
         "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites equal images as equal dynamics\n"
-        "library family image_dynamics: 7 theorems, 4 planted faults, scope rule image-not-dynamics, 3 limits\n"
+        "library family image_dynamics: 7 theorems stated (text check, no proof checked), 4 planted faults, scope rule image-not-dynamics, 3 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:
