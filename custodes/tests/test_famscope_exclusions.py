@@ -96,11 +96,17 @@ def test_sabotage_added_exclusion_is_refused(tmp_path: Path) -> None:
 
 # ------------------------------------------------------------------------------- the generated inventory
 
-def test_excluded_inventory_is_byte_identical_to_its_generator(generated: dict[str, bytes]) -> None:
+def test_excluded_inventory_is_byte_identical_to_its_generator(generated: dict[str, bytes], tmp_path: Path) -> None:
+    """R039: the inventory is untracked build output (CI publishes it), so no committed copy exists to compare with.
+    The generator must be deterministic: a second generation is byte-identical to the first."""
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     for rel, data in generated.items():
-        assert matches_generator(ROOT / rel, data), (
-            f"{rel} differs from the output of {fc.GENERATED_EXCLUDES[rel]}: hand-written text, or a stale "
-            f"file; regenerate with `python {fc.GENERATED_EXCLUDES[rel]}` (or tools/git_maint.py fix)")
+        again = tmp_path / Path(rel).name
+        r = subprocess.run([sys.executable, str(ROOT / fc.GENERATED_EXCLUDES[rel]), "--root", str(ROOT), "--out", str(again),
+                            "--no-pdf"], capture_output=True, text=True, env=env, timeout=900)
+        assert r.returncode == 0, r.stderr + r.stdout
+        assert matches_generator(again, data), (
+            f"{rel}: two generations by {fc.GENERATED_EXCLUDES[rel]} differ, so the generator is not deterministic")
 
 
 def test_sabotage_hand_edit_of_the_inventory_is_refused(generated: dict[str, bytes], tmp_path: Path) -> None:
