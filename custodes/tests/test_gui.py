@@ -1,4 +1,4 @@
-"""Tests for python/custodes_cert/gui.py: the real Tk window on the real display (WSLg or Xvfb), driven
+"""Tests for python/custodes_cert/gui.py: the real Tk window on the real display (WSLg or Xvfb), hidden and driven
 from the test, with a fake registry and a fake runner (and, when present, the real runner's config).
 
 Thread rule under test: every Tcl/Tk call must come from the main thread. The `guard` fixture wraps the
