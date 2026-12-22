@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -243,6 +244,76 @@ def test_a_failed_static_check_stops_the_lane_before_the_runner(tmp_path: Path, 
     assert [c["verdict"] for c in doc["checks"] if c["id"] == "claims"] == ["SKIP"]
 
 
+STATIC_CHECKS = (("classification", "classification_problems"), ("order", "ordering_problems"),
+                 ("generated", "generated_problems"), ("scope_registry", "scope_registry_problems"),
+                 ("scope_imports", "import_closure_problems"), ("scope", "scope_problems"),
+                 ("mutation_stage", "mutation_stage_problems"), ("equivalence_list", "equivalence_problems"),
+                 ("claims", "claims_problems"))
+
+
+@pytest.mark.parametrize(("cid", "function"), STATIC_CHECKS)
+def test_every_static_check_runs_in_the_lane_and_stops_it(cid: str, function: str, tmp_path: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lane runs exactly these static checks, in this order; a problem of any one is the lane's first failure and
+    the runner does not start; one that raises is an ERROR. A check whose line is taken out of run_lane fails here."""
+    root = git_checkout(tmp_path)
+    called = patch_lane(monkeypatch, scope=[])
+    says: list[str] = ["a stale thing"]
+    as_list = cid in ("classification", "order")
+
+    def finds(*a: object, **k: object) -> object:
+        return says if as_list else (says, "")
+    monkeypatch.setattr(smoke, function, finds)
+    doc, code = smoke.run_lane(root, tmp_path / "rep", log=lambda s: None)
+    assert [c["id"] for c in doc["checks"] if c["kind"] == "static"] == [i for i, _ in STATIC_CHECKS]
+    assert code == 1 and doc["first_failure"] == {"check": cid, "why": "a stale thing"} and called == []
+
+    def crashes(*a: object, **k: object) -> object:
+        raise OSError("no such tool")
+    monkeypatch.setattr(smoke, function, crashes)
+    doc, code = smoke.run_lane(root, tmp_path / "rep2", log=lambda s: None)
+    assert code == 1 and doc["first_failure"] == {"check": cid, "why": "OSError: no such tool"} and called == []
+
+
+def test_the_receipt_names_many_problems_and_counts_the_rest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two modules with stale entries are about ten problems of 110 characters; six and 600 characters were kept, and
+    nothing said that more existed."""
+    problems = [f"equivalent entry custodes_cert.specs.x_f__mutmut_{i}: its diff no longer matches the mutant (ids shifted)"
+                for i in range(100)]
+    root = git_checkout(tmp_path)
+    patch_lane(monkeypatch, scope=problems[:20])
+    doc, _ = smoke.run_lane(root, tmp_path / "rep", log=lambda s: None)
+    assert doc["first_failure"] == {"check": "scope", "why": "; ".join(problems[:20])}
+    text = smoke.problem_text(problems)
+    shown = text.count("equivalent entry")
+    assert 20 < shown < 100 and len(text) <= smoke.PROBLEM_CHARS
+    assert text == "; ".join(problems[:shown]) + f"; and {100 - shown} more, 100 in all (not shown here)"
+    assert smoke.problem_text(["x" * 9000, "y"]).endswith("x; and 1 more, 2 in all (not shown here)")
+    assert smoke.problem_text(["one"]) == "one"
+
+
+@pytest.mark.parametrize("function", ["mutation_stage_problems", "equivalence_problems"])
+def test_a_failed_staging_is_the_problem_reported(function: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A staging that fails, or does not end, is reported as such by both checks that stage, not as what follows from
+    an empty stage. At the time limit every process of the staging is stopped, so its folder stays deleted."""
+    root = tmp_path / "root"
+    (root / "tools").mkdir(parents=True)
+    shutil.copy2(REPO / "tools" / "mutmut_step.py", root / "tools")
+    shutil.copy2(REPO / "steps.toml", root)
+    script = root / "tools" / "mutmut_run.sh"
+    script.write_text("echo first\necho no space left >&2\nexit 3\n", encoding="utf-8")
+    check = getattr(smoke, function)
+    assert check(root) == (["staging failed (exit 3): no space left"], "")
+
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+    script.write_text('( while :; do mkdir -p "$2/late"; sleep 0.05; done ) &\nwait\n', encoding="utf-8")
+    assert check(root, timeout_s=1) == (["staging failed: it did not end within 1 s"], "")
+    time.sleep(0.3)
+    assert list(temp.iterdir()) == []
+
+
 def test_a_stale_generated_file_is_found_in_seconds_not_after_the_suite(tmp_path: Path) -> None:
     """The first end-to-end run of this lane found a stale FEATURES_AND_FIXTURES.md only after ten minutes, as a failed
     suite test; the generators' own check commands answer in seconds."""
@@ -376,6 +447,8 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     """Run 3 of this lane lost its mutation verdict ('did not run') because the log lived in logs/, which the runner
     empties when it starts, and reading the log raised in the mutation thread."""
     seen: list[Path] = []
+    commands: list[list[str]] = []
+    work: list[Path] = []
 
     class Done:
         def wait(self, timeout: float) -> int:
@@ -383,6 +456,9 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
 
     def fake_popen(cmd: list[str], **kw: Any) -> Done:
         seen.append(Path(kw["stdout"].name))
+        commands.append(cmd)
+        work.append(Path(cmd[cmd.index("--work") + 1]))
+        assert work[0].is_dir()
         return Done()
 
     old = subprocess.Popen
@@ -392,6 +468,10 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     finally:
         subprocess.Popen = old  # type: ignore[misc]
     assert verdict == "PASS" and seen and seen[0].parent.name == "results"
+    # the arrangement for time leaves the check whole: the planted fault is not skipped, and the stages' folder is removed
+    assert "--no-fault" not in commands[0] and commands[0][-2:] == ["--only", smoke.MUTATION_GLOB]
+    assert {"--side-by-side", "--mutate-selected"} <= set(commands[0])
+    assert not work[0].exists()
 
 
 def mutation_checkout(tmp: Path) -> Path:
@@ -431,6 +511,32 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
                       encoding="utf-8")   # the second sabotage: test_runner.py's own helper is not staged
     found, _ = smoke.mutation_stage_problems(root)
     assert len(found) == 1 and "release_checklist_helper" in found[0], found
+
+
+def test_mutate_limits_the_mutants_to_one_file_and_keeps_every_test(tmp_path: Path) -> None:
+    """tools/mutmut_run.sh --mutate, the reduced run's: the same tests are staged and mutmut's own configuration, read in
+    the stage, mutates that file and no other. A name that is not a staged file is refused, not read as "nothing"."""
+    script = str(REPO / "tools" / "mutmut_run.sh")
+    env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
+    code = ("import json; from mutmut.configuration import config; from mutmut.utils.file_utils import walk_source_files; "
+            "print(json.dumps(sorted(str(p) for p in walk_source_files() if config().should_mutate(p))))")
+    mutated: dict[str, list[str]] = {}
+    tests: dict[str, dict[str, str]] = {}
+    for name, extra in (("all", []), ("one", ["--mutate", "gates/g8_scope.py"])):
+        stage = tmp_path / name
+        r = subprocess.run(["bash", script, "--stage", str(stage), "--stage-only", *extra], capture_output=True, text=True,
+                           env=env, check=False)
+        assert r.returncode == 0, r.stdout + r.stderr
+        c = subprocess.run([sys.executable, "-c", code], cwd=stage, capture_output=True, text=True, env=env, check=False)
+        assert c.returncode == 0, c.stderr
+        mutated[name] = json.loads(c.stdout.splitlines()[-1])
+        tests[name] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (stage / "mutants" / "tests").iterdir()
+                       if p.is_file()}
+    assert mutated["one"] == ["gates/g8_scope.py"] and len(mutated["all"]) > 50
+    assert tests["one"] == tests["all"] and len(tests["all"]) > 10
+    r = subprocess.run(["bash", script, "--stage", str(tmp_path / "x"), "--stage-only", "--mutate", "gates/g8_scop.py"],
+                       capture_output=True, text=True, env=env, check=False)
+    assert r.returncode == 2 and "gates/g8_scop.py is not a staged file" in r.stderr
 
 
 # ------------------------------------------------------------------- the equivalence list against the code (static)
@@ -497,7 +603,7 @@ def test_a_stale_equivalence_entry_is_named(tmp_path: Path) -> None:
 
     script = root / "tools" / "mutmut_step.py"
     text = script.read_text(encoding="utf-8")
-    for old in ("        if got != want:\n", "        if mid not in survivors:\n"):
+    for old in ("        if got != want:\n", "        if mid not in survivors:\n", "        if failed:\n"):
         assert text.count(old) == 1
         text = text.replace(old, "        if False:\n")
     script.write_text(text, encoding="utf-8")

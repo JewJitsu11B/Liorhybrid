@@ -1,12 +1,15 @@
 """Mutation testing tool step (steps.toml id `mutmut`).
 
-Usage: python tools/mutmut_step.py --result FILE [--jobs N] [--stage DIR [--incremental]] [--no-fault] [--only GLOB ...]
+Usage: python tools/mutmut_step.py --result FILE [--jobs N] [--stage DIR [--incremental] | --work DIR] [--no-fault]
+                                   [--side-by-side] [--mutate-selected] [--only GLOB ...]
 
 Stage (v0.1.8.2): each run stages into a private folder made for it beside its result file
 (<result dir>/mutmut-stage-<unique>/, with stage/ and stage_fault/ inside), deleted when the step ends. The
 shared ~/.cache/custodes-mutmut/stage is gone: two runs staging into it at once overwrote each other's tree and
 results (19 Dec 2026 release: 452 killed of 2,276, most "not checked", planted fault missed; 2,407 killed on 18
-Dec). --stage DIR names a folder to keep (needed by --incremental); it is never deleted.
+Dec). --stage DIR names a folder to keep (needed by --incremental); it is never deleted. --work DIR makes the
+private folder in DIR instead of beside the result file, and it is deleted all the same: the smoke lane's report is
+on a Windows drive, where a stage is several times slower than on the Linux disk.
 
 ERROR, not FAIL, when the run says nothing about the tests: when more than half of the selected mutants (or of
 the planted run's) are "not checked", or the stage cannot be made or read, the step exits 2 and names the cause
@@ -33,6 +36,11 @@ coverage = {checked: killed + equivalent, in_scope: all mutants}; result pass on
 faults[0] is the planted check: a second stage with one real assertion deleted from a mutation test
 (PLANT_FILE, PLANT_LINE), run on the mutants of one function only (PLANT_GLOB); it is caught when some
 mutant killed in the real run survives in the planted one, and that function's kill count drops. --no-fault skips it (the fault is then reported as not caught, and the step fails).
+--side-by-side runs that second stage beside the first instead of after it (each with --jobs workers): the two share
+no file they write, and the comparison is made when both have ended. The smoke lane uses it; the step does not.
+--mutate-selected makes mutants of the files the --only globs name and of no other (mutmut_run.sh --mutate). mutmut
+mutates every file otherwise, also those whose mutants are not run. The same tests run, so each selected mutant has
+the same tests against it. The smoke lane uses it; the step does not.
 
 --incremental keeps the stage's earlier results (only with --stage; only valid when no source file changed
 since; the default is a fresh run). Exit: 0 every mutant killed or equivalent and the fault caught, 1 otherwise,
@@ -63,6 +71,7 @@ else:
 ROOT = Path(__file__).resolve().parent.parent
 EQUIV = ROOT / "tools" / "mutmut_equivalent.toml"
 NOT_CHECKED = "not checked"
+SHOW_TIMEOUT_S = 120.0   # one `mutmut show`; it takes about a second
 NOT_CHECKED_SHARE = 0.5   # above this share of "not checked" mutants a run is unusable: ERROR, never FAIL
 # staged top-level folder -> checkout folder
 STAGED = {"custodes_cert": "python/custodes_cert", "gates": "gates"}
@@ -104,12 +113,28 @@ def gil_off_in_mutmut(py: str) -> bool:
     return r.returncode == 0 and r.stdout.strip() == "False"
 
 
-def run_stage(stage: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None) -> tuple[list[str], int, str]:
+def files_of(globs: list[str]) -> list[str]:
+    """The staged file of each mutant glob, `<module>.x_...`, `<module>.xǁ...` or `<module>.*`."""
+    out: set[str] = set()
+    for g in globs:
+        module = module_of(g).removesuffix(".*")
+        if not re.fullmatch(r"\w+(\.\w+)+", module):
+            raise StepError(f"--mutate-selected: {g!r} does not name one module")
+        out.add(module.replace(".", "/") + ".py")
+    if not out:
+        raise StepError("--mutate-selected needs --only")
+    return sorted(out)
+
+
+def run_stage(stage: Path, jobs: int, fresh: bool, globs: list[str], plant: str | None,
+              mutate: list[str] | None = None) -> tuple[list[str], int, str]:
     cmd = ["bash", str(ROOT / "tools" / "mutmut_run.sh"), "--stage", str(stage), "--jobs", str(jobs)]
     if fresh:
         cmd.append("--fresh")
     if plant is not None:
         cmd += ["--plant-delete", plant]
+    for f in mutate or []:
+        cmd += ["--mutate", f]
     cmd += globs
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, errors="replace", check=False)
     tail = (r.stdout + r.stderr).strip().splitlines()
@@ -163,11 +188,54 @@ def mutated_files(stage: Path, modules: set[str] | None = None) -> dict[str, str
 
 
 def mutant_diff(stage: Path, py: str, name: str) -> str:
-    """The changed lines mutmut shows for a mutant, whitespace-normalised: its stable description."""
-    r = subprocess.run([py, "-m", "mutmut", "show", name], cwd=stage, capture_output=True, text=True,
-                       errors="replace", check=False)
+    """The changed lines mutmut shows for a mutant, whitespace-normalised: its stable description. StepError when
+    `mutmut show` fails, shows no change, or takes longer than SHOW_TIMEOUT_S: that says nothing about the list."""
+    try:
+        r = subprocess.run([py, "-m", "mutmut", "show", name], cwd=stage, capture_output=True, text=True,
+                           errors="replace", check=False, timeout=SHOW_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        raise StepError(f"`mutmut show` did not end within {SHOW_TIMEOUT_S:g} s") from None
     lines = [ln for ln in r.stdout.splitlines() if re.match(r"^[-+](?![-+])", ln)]
+    if r.returncode != 0 or not lines:
+        last = ((r.stderr.strip() or r.stdout.strip()).splitlines() or ["no output"])[-1]
+        raise StepError(f"`mutmut show` {'failed' if r.returncode else 'showed no change'} (exit {r.returncode}): "
+                        f"{last[:200]}")
     return "\n".join(ln[0] + " " + " ".join(ln[1:].split()) for ln in lines)
+
+
+def listed_entries() -> tuple[list[tuple[str, str, str]], list[str]]:
+    """(the usable entries of the equivalence list as (id, diff, reason), what is wrong with the list). A list that is
+    missing, cannot be read or holds something else than entries is a problem, never a list of nothing."""
+    name = f"equivalence list tools/{EQUIV.name}"
+    if not EQUIV.is_file():
+        return [], [f"{name} is missing"]
+    try:
+        doc = load_toml(EQUIV)
+    except ValueError as err:   # not TOML, or not UTF-8
+        return [], [f"{name} cannot be read: {err}"]
+    if "mutant" not in doc:
+        return [], [f"{name} has no [[mutant]] entry"]
+    raw = doc["mutant"]
+    if not isinstance(raw, list):
+        return [], [f"{name}: `mutant` is of type {type(raw).__name__}, not a list of [[mutant]] tables"]
+    entries: list[tuple[str, str, str]] = []
+    probs: list[str] = []
+    for n, e in enumerate(cast("list[object]", raw), 1):
+        if not isinstance(e, dict):
+            probs.append(f"{name}: entry {n} is of type {type(e).__name__}, not a table")
+            continue
+        ent = cast("dict[str, object]", e)
+        mid, diff, reason = ent.get("id", ""), ent.get("diff", ""), ent.get("reason", "")
+        if not (isinstance(mid, str) and isinstance(diff, str) and isinstance(reason, str)):
+            odd = ", ".join(f"{k} is of type {type(v).__name__}" for k, v in
+                            (("id", mid), ("diff", diff), ("reason", reason)) if not isinstance(v, str))
+            probs.append(f"{name}: entry {n} ({mid}): {odd}, not text")
+            continue
+        if not mid or not diff.strip() or len(reason.strip()) < 20:
+            probs.append(f"equivalent entry {mid or '?'}: needs id, diff and a reason of 20+ characters")
+            continue
+        entries.append((mid, diff, reason))
+    return entries, probs
 
 
 NOT_SURVIVING = "is not a surviving mutant (stale or already killed)"
@@ -180,19 +248,10 @@ def equivalents(stage: Path, py: str, survivors: set[str], globs: list[str],
     Entries outside the selected globs are not judged (that run did not test them). The only comparison of the list
     with the code: the step passes its survivors, the static check (stale_equivalents) every mutant it generated,
     with its own words for an entry that is not among them. Up to `jobs` `mutmut show` processes at once."""
-    if not EQUIV.is_file():
-        return set(), []
-    raw: object = load_toml(EQUIV).get("mutant", [])
-    entries: list[object] = list(cast("list[object]", raw)) if isinstance(raw, list) else []
+    entries, probs = listed_entries()
     good: set[str] = set()
-    probs: list[str] = []
     listed: list[tuple[str, str]] = []
-    for e in entries:
-        ent: dict[str, object] = cast("dict[str, object]", e) if isinstance(e, dict) else {}
-        mid, diff, reason = str(ent.get("id", "")), str(ent.get("diff", "")), str(ent.get("reason", ""))
-        if not mid or not diff.strip() or len(reason.strip()) < 20:
-            probs.append(f"equivalent entry {mid or '?'}: needs id, diff and a reason of 20+ characters")
-            continue
+    for mid, diff, _ in entries:
         if not selected(mid, globs):
             continue
         if mid not in survivors:
@@ -200,9 +259,18 @@ def equivalents(stage: Path, py: str, survivors: set[str], globs: list[str],
             continue
         want = "\n".join(ln[0] + " " + " ".join(ln[1:].split()) for ln in diff.strip().splitlines() if ln.strip())
         listed.append((mid, want))
+
+    def shown(mid: str) -> tuple[str, str]:
+        try:
+            return mutant_diff(stage, py, mid), ""
+        except StepError as e:
+            return "", str(e)
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
-        shown = [f.result() for f in [ex.submit(mutant_diff, stage, py, mid) for mid, _ in listed]]
-    for (mid, want), got in zip(listed, shown):
+        rows = list(ex.map(shown, [mid for mid, _ in listed]))
+    for (mid, want), (got, failed) in zip(listed, rows):
+        if failed:
+            probs.append(f"equivalent entry {mid} could not be compared: {failed}")
+            continue
         if got != want:
             probs.append(f"equivalent entry {mid}: its diff no longer matches the mutant (ids shifted)")
             continue
@@ -275,11 +343,9 @@ def stale_equivalents(stage: Path, py: str, globs: list[str], jobs: int) -> tupl
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
         rows = dict(zip(modules, ex.map(made, modules)))
     probs = [why for _, why in rows.values() if why]
-    raw: object = load_toml(EQUIV).get("mutant", []) if EQUIV.is_file() else []
-    entries: list[object] = list(cast("list[object]", raw)) if isinstance(raw, list) else []
-    ids = [str(cast("dict[str, object]", e).get("id", "")) if isinstance(e, dict) else "" for e in entries]
+    ids = [mid for mid, _, _ in listed_entries()[0]]   # what is wrong with the list itself is reported by equivalents
     probs += [f"equivalent entry {i} is outside the step's scope, so no run judges it"
-              for i in ids if i and not selected(i, globs)]
+              for i in ids if not selected(i, globs)]
     mutants = {m for found, _ in rows.values() for m in found}
     # an empty list would select every entry, so when no module is left, one glob that selects none
     judged = [f"{m}.*" for m, (_, why) in rows.items() if not why] or [""]
@@ -311,21 +377,31 @@ def unusable(st: dict[str, str], what: str) -> None:
                         f"(likely a full disk, a stage another process changed, or killed workers)")
 
 
-def private_stage(result: Path) -> Path:
-    """A folder for this run's stages, beside its result file and named uniquely; never shared."""
+def private_stage(result: Path, folder: Path | None = None) -> Path:
+    """A folder for this run's stages, beside its result file (or in `folder`) and named uniquely; never shared."""
     import tempfile
     result.parent.mkdir(parents=True, exist_ok=True)
-    return Path(tempfile.mkdtemp(prefix="mutmut-stage-", dir=result.parent))
+    return Path(tempfile.mkdtemp(prefix="mutmut-stage-", dir=folder or result.parent))
 
 
-def planted_fault(py: str, jobs: int, real: dict[str, str], fault_stage: Path) -> dict[str, object]:
-    fid = "mutmut_deleted_assertion"
-    _, _, summary = run_stage(fault_stage, jobs, True, [PLANT_GLOB], f"{PLANT_FILE}:{PLANT_LINE}")
+def planted_run(jobs: int, fault_stage: Path, selected_only: bool = False) -> tuple[dict[str, str], str]:
+    """(status of each mutant of PLANT_GLOB with the assertion deleted, the run's summary line)."""
+    _, _, summary = run_stage(fault_stage, jobs, True, [PLANT_GLOB], f"{PLANT_FILE}:{PLANT_LINE}",
+                              *([files_of([PLANT_GLOB])] if selected_only else []))
     # only the planted glob's mutants were run in this stage: the rest of its tens of thousands are "not checked" by
     # design, so judging the run by all of them called every planted run unusable (19 Dec 2026 release: 58,133 of
     # 58,145 "not checked", the step exited 2 and wrote no result)
     planted = statuses(fault_stage, [PLANT_GLOB])
     unusable(planted, "planted run")
+    return planted, summary
+
+
+def planted_fault(py: str, jobs: int, real: dict[str, str], fault_stage: Path,
+                  ran: tuple[dict[str, str], str] | None = None, selected_only: bool = False) -> dict[str, object]:
+    """The planted check: some mutant killed in the real run survives in the planted one, and fewer are killed.
+    `ran` is what planted_run returned when it ran beside the main run; without it, it runs now."""
+    fid = "mutmut_deleted_assertion"
+    planted, summary = ran if ran is not None else planted_run(jobs, fault_stage, selected_only)
     mods = {k: v for k, v in planted.items() if re.fullmatch(PLANT_GLOB.replace(".", r"\.").replace("*", ".*"), k)}
     flipped = sorted(k for k, v in mods.items() if v in SURVIVOR and real.get(k) in KILLED)
     k_real = sum(1 for k in mods if real.get(k) in KILLED)
@@ -342,6 +418,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--result", required=True, help="write the tool step result JSON here")
     ap.add_argument("--jobs", type=int, default=4, help="mutant workers (default 4)")
     ap.add_argument("--stage", help="stage in this folder and keep it (default: a private folder, deleted)")
+    ap.add_argument("--work", help="make the private stage folder in this folder (default: beside the result file)")
+    ap.add_argument("--side-by-side", action="store_true", help="run the planted check beside the main run")
+    ap.add_argument("--mutate-selected", action="store_true", help="make mutants of the files the globs name only")
     ap.add_argument("--incremental", action="store_true", help="reuse the stage's earlier results (needs --stage)")
     ap.add_argument("--no-fault", action="store_true", help="skip the planted check (the step then fails)")
     ap.add_argument("--only", nargs="+", default=[], metavar="GLOB",
@@ -349,6 +428,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.incremental and not a.stage:
         print("mutmut step: --incremental needs --stage (a private stage starts empty)", file=sys.stderr)
+        return 2
+    if a.work and a.stage:
+        print("mutmut step: --work is for the private stage, --stage names another", file=sys.stderr)
         return 2
     globs: list[str] = list(a.only)
     py = sys.executable
@@ -361,18 +443,23 @@ def main(argv: list[str] | None = None) -> int:
             stage = Path(a.stage).resolve()
             fault_stage = stage.parent / f"{stage.name}_fault"
         else:
-            work = private_stage(Path(a.result).resolve())
+            work = private_stage(Path(a.result).resolve(), Path(a.work).resolve() if a.work else None)
             stage, fault_stage = work / "stage", work / "stage_fault"
         ver = version(py)
         gil_off = (not bool(gil()) if callable(gil) else False) and gil_off_in_mutmut(py)
-        cmd, rc, summary = run_stage(stage, a.jobs, not a.incremental, globs, None)
+        # --side-by-side: the planted run starts now; else planted_fault runs it below. Leaving the block waits for it
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+            beside = ex.submit(planted_run, a.jobs, fault_stage, a.mutate_selected) if a.side_by_side and not a.no_fault else None
+            cmd, rc, summary = run_stage(stage, a.jobs, not a.incremental, globs, None,
+                                         *([files_of(globs)] if a.mutate_selected else []))
         st = statuses(stage, globs)
         unusable(st, "mutation run")
         files = mutated_files(stage, {module_of(n) for n in st} if globs else None)
         surv = {n for n, s in st.items() if s in SURVIVOR}
         equiv, eprobs = equivalents(stage, py, surv, globs, jobs=a.jobs)
         fault = {"id": "mutmut_deleted_assertion", "caught": False, "why": "skipped (--no-fault)"} \
-            if a.no_fault else planted_fault(py, a.jobs, st, fault_stage)
+            if a.no_fault else planted_fault(py, a.jobs, st, fault_stage, beside.result() if beside is not None else None,
+                                              a.mutate_selected)
     except (StepError, OSError) as e:
         print(f"mutmut step: could not run: {e}", file=sys.stderr)
         return 2
