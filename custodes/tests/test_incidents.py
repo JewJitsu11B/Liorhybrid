@@ -298,7 +298,7 @@ def test_sabotage_is_caught(tmp_path: Path, name: str) -> None:
     fname, old, new, test = SABOTAGES[name]
     top = tmp_path / "custodes_sabotage_tmp"
     shutil.copytree(REPO / "python" / "custodes_cert", top / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     try:
         assert run_test(top, test) == 0                               # control: the copy as shipped passes
         src = top / "custodes_cert" / fname

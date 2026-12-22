@@ -203,7 +203,8 @@ def overlay(root: Path, full: bool) -> Path:
     """A copy of the checkout with the heavy build directories symlinked, so edits never reach originals.
     full=False copies only what the re-check scripts read (python/, lean/Custodes, physcheck/*.lean)."""
     d = Path(tempfile.mkdtemp(prefix="custodiet-adv-"))
-    ign = shutil.ignore_patterns(*HEAVY_DIRS, "custodiet-selftest*")
+    # *_sabotage_tmp*: as in snapshot(); one may be deleted between the listing and the copy
+    ign = shutil.ignore_patterns(*HEAVY_DIRS, "custodiet-selftest*", "*_sabotage_tmp*")
     if full:
         shutil.copytree(root, d / "c", ignore=ign, symlinks=True)
         o = d / "c"
@@ -231,8 +232,16 @@ def apply_edit(path: Path, find: str, replace: str, first: bool) -> None:
 
 # ------------------------------------------------------------------ A side
 
+# The stem of a transient sabotage copy, as tools/sabotage_tmp.py names it: <base>_<tag>_sabotage_tmp, the suffix last.
+# Kept here, not imported: this file is in the self-test's input key (selftest_sample.INPUT_FILES), that one is not.
+# tests/test_partition_sabotage_copies.py holds the two together.
+SABOTAGE_COPY = re.compile(r".+_[^_]+_sabotage_tmp")
+
+
 def scripts_of(root: Path) -> list[str]:
-    return sorted(p.stem for p in (root / "python").glob("check_*.py"))
+    """The re-check scripts of the checkout, without the sabotage copies that a fault tool running beside this one
+    writes into python/ for a moment. Any other check_*.py is listed, so partition_check refuses an unlisted one."""
+    return sorted(p.stem for p in (root / "python").glob("check_*.py") if not SABOTAGE_COPY.fullmatch(p.stem))
 
 
 def run_script(root: Path, name: str, troot: Path | None = None, timeout: float = 1800) -> ScriptResult:

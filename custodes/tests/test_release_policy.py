@@ -403,7 +403,7 @@ def test_sabotage_policy_treating_record_only_as_deciding_is_caught(tmp_path: Pa
 def test_sabotage_runner_exit_code_treating_record_only_as_deciding_is_caught(tmp_path: Path) -> None:
     top = tmp_path / "custodes_sabotage_tmp"
     shutil.copytree(REPO / "python" / "custodes_cert", top / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     try:
         src = top / "custodes_cert" / "runner.py"
         text = src.read_text(encoding="utf-8")

@@ -125,12 +125,17 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(getattr(pytest.mark, marker)(reason=why))
 
 
+def copy_python(work: Path, src: Path = PY_SRC) -> Path:
+    """Copy python/ to `work`, without the sabotage copies (tools/sabotage_tmp.py) that a test running beside this
+    one writes there for a moment: one may be deleted between the listing and the copy."""
+    shutil.copytree(src, work, ignore=shutil.ignore_patterns("__pycache__", "*_sabotage_tmp*"))
+    return work
+
+
 @pytest.fixture(scope="session")
 def py_copy(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """One copy of python/ per session, as G6 makes one copy per gate run."""
-    work = tmp_path_factory.mktemp("g6") / "py"
-    shutil.copytree(PY_SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
-    return work
+    return copy_python(tmp_path_factory.mktemp("g6") / "py")
 
 
 @pytest.fixture(autouse=True)
