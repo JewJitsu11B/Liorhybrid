@@ -210,8 +210,10 @@ class World:
             out = ""
             if cmd[:2] == ["lake", "build"]:
                 build(cwd, cmd[2:])
-            elif "--run" in cmd:                                # ModuleNames.lean: every file defines `main`
-                out = '[["main"]]\n' * sum(a.endswith(".olean") for a in cmd)
+            elif "--run" in cmd:                                # ModuleNames.lean: the `def`s of a file, else `main`
+                for src in (Path(a).with_suffix(".lean") for a in cmd if a.endswith(".olean")):
+                    names = re.findall(r"^def (\w+)", src.read_text(encoding="utf-8"), re.M) or ["main"]
+                    out += json.dumps([[n] for n in names]) + "\n"
             return subprocess.CompletedProcess(cmd, 0, out, "")
 
         def export_modules(host: Path, mods: list[str], extra: Path | None, out: Path, roots: Path) -> None:

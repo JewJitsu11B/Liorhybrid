@@ -1,8 +1,10 @@
 """Compare what certificates declare under the narrow import header of emit.py and under the whole library.
 
-Each source is compiled twice, with its own import lines and with `import Custodes` in their place. Verdict, warnings
-and printed axioms must agree. For the accepted ones a Lean program (SAME_DECLS) then reads both compiled files and
-compares every declaration: type, value, and for every constant used the module it comes from.
+Each source is compiled twice, with its own import lines and with `import Custodes` in their place. Verdict and output
+(warnings, printed axioms, error messages) must agree, line numbers aside. For the accepted ones a Lean program
+(SAME_DECLS) then reads both compiled files and compares every declaration: kind, type, value, and for every constant
+used the module it comes from. What could not be compared is never called equal: a run without a source, a Lean
+process that ended without a verdict (library not built, killed), a source that must be accepted and is not (WANT).
 
 Lean cannot import two modules that define one name, and one certificate emitted under two engines does that
 (run-7c1dae6480: stopped after 181 s of compiling). So the sources are split into groups without a common name, read
@@ -12,7 +14,8 @@ before Lean starts. A source whose declarations cannot be read this way is refus
     python tools/header_compare.py --plan [SET ...]          the groups only, no Lean
     python tools/header_compare.py --work DIR [SET ...]      the comparison (compiles every source twice)
 
-SET: examples bundled corpus engines refused famcheck (default: all). Exit: 0 equal, 1 a difference, 2 refused."""
+SET: examples bundled corpus engines refused famcheck (default: all). Exit: 0 equal, 1 a difference, 2 refused or
+not finished."""
 from __future__ import annotations
 
 import argparse
@@ -29,42 +32,50 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "python")) if p not in sys.path]
 from custodes_cert import certbatch, emit, heartbeats, run, schema  # noqa: E402
 from gates import famcheck_check, g3_replay  # noqa: E402
-from gates.common import toml_loads  # noqa: E402
+from gates.common import GateError, toml_loads  # noqa: E402
 
 LEAN = ROOT / "lean"
 SETS = ("examples", "bundled", "corpus", "engines", "refused", "famcheck")
+# the verdict every source of a set must have under both headers; the other sets hold accepted and rejected ones
+WANT = {"examples": "ACCEPT", "bundled": "ACCEPT", "engines": "ACCEPT", "refused": "REJECT"}
 
+# `dir` comes first on the search path, so no other folder can stand in for it. The declarations of a module are read
+# from its own file, not looked up in the environment: Lean loads two modules that prove one theorem name with the same
+# type and keeps one of the proofs (`subsumesInfo`, Lean/Environment.lean), so a lookup may answer for the other module.
 SAME_DECLS = """import Lean
 open Lean
 
 def load (dir : System.FilePath) (ms : Array Name) : IO Environment := do
-  initSearchPath (← findSysroot) (← addSearchPathFromEnv [dir])
+  initSearchPath (← findSysroot) [dir]
   importModules (ms.map ({ module := · })) {} (loadExts := false)
 
-def own (env : Environment) (m : Name) : Array Name :=
-  ((env.getModuleIdx? m).map fun i => env.header.moduleData[i.toNat]!.constNames).getD #[]
+def own (env : Environment) (m : Name) : Array ConstantInfo :=
+  ((env.getModuleIdx? m).map fun i => env.header.moduleData[i.toNat]!.constants).getD #[]
 
-def home (env : Environment) (n : Name) : Option Name :=
-  (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
+def kind : ConstantInfo → String
+  | .axiomInfo _ => "axiom" | .defnInfo _ => "def" | .thmInfo _ => "theorem" | .opaqueInfo _ => "opaque"
+  | .quotInfo _ => "quot" | .inductInfo _ => "inductive" | .ctorInfo _ => "ctor" | .recInfo _ => "rec"
 
 def value (c : ConstantInfo) : Option Expr := c.value? (allowOpaque := true)
-
-def same (ea eb : Environment) (ca cb : ConstantInfo) : Bool :=
-  ca.isTheorem == cb.isTheorem && ca.isDefinition == cb.isDefinition && ca.levelParams == cb.levelParams &&
-  ca.type.equal cb.type &&
-  (match value ca, value cb with | some a, some b => a.equal b | none, none => true | _, _ => false) &&
-  (ca.type.getUsedConstants ++ ((value ca).map (·.getUsedConstants)).getD #[]).all fun u =>
-    (home ea u).isSome && home ea u == home eb u
 
 def main (args : List String) : IO Unit := do
   let ms := (args.drop 2).toArray.map String.toName
   let ea ← load args[0]! ms
   let eb ← load args[1]! ms
   for m in ms do
-    let na := own ea m
-    let ok := !na.isEmpty && (own eb m).all na.contains && na.all fun n =>
-      match ea.find? n, eb.find? n with | some a, some b => same ea eb a b | _, _ => false
-    IO.println s!"{m} {if ok then "same" else "DIFFERENT"}"
+    let as := own ea m
+    let bs := own eb m
+    let home (env : Environment) (cs : Array ConstantInfo) (n : Name) : Option Name :=
+      if cs.any (·.name == n) then some m
+      else (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
+    let same (a b : ConstantInfo) : Bool :=
+      kind a == kind b && a.levelParams == b.levelParams && a.type.equal b.type &&
+      (match value a, value b with | some x, some y => x.equal y | none, none => true | _, _ => false) &&
+      (a.type.getUsedConstants ++ ((value a).map (·.getUsedConstants)).getD #[]).all fun u =>
+        (home ea as u).isSome && home ea as u == home eb bs u
+    let ok := !as.isEmpty && as.size == bs.size && as.all fun a =>
+      match bs.find? (·.name == a.name) with | some b => same a b | none => false
+    IO.println s!"{m} {if ok then "same" else "DIFFERENT"} {as.size}"
 """
 
 
@@ -77,12 +88,19 @@ class PlanError(ValueError):
 _DEFINES = frozenset(("def", "theorem", "abbrev"))
 _SCOPES = frozenset(("namespace", "section", "end"))
 _NEUTRAL = frozenset(("import", "set_option", "open", "noncomputable", "#print"))
+# Words that add something to the environment this reader does not name, wherever they stand (`open A in instance`,
+# `noncomputable instance`): no emitted source holds one.
+_UNKNOWN = frozenset(("instance", "inductive", "structure", "class", "axiom", "opaque", "lemma", "mutual", "macro",
+                      "macro_rules", "syntax", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "elab",
+                      "elab_rules", "initialize", "builtin_initialize", "private", "protected", "unsafe", "partial",
+                      "deriving", "example", "alias", "export", "irreducible_def", "simproc", "run_cmd", "run_elab"))
 _NAME = re.compile(r"[^\W\d][\w'!?]*(?:\.[^\W\d][\w'!?]*)*")
 
 
 def defined_names(text: str) -> frozenset[str]:
     """The full names of the declarations in an emitted source, comments left out. A line that begins with a command
-    this reader does not know is refused: what it defines is not known, so no group could be shown free of clashes."""
+    this reader does not know, or a word of _UNKNOWN anywhere, is refused: what it defines is not known, so no group
+    could be shown free of clashes."""
     lines = text.split("\n")
     words = list(certbatch.header_tokens(text))
     scopes: list[str] = []                          # one entry per open namespace ("" for a section)
@@ -90,7 +108,7 @@ def defined_names(text: str) -> frozenset[str]:
     seen = -1
     for k, (line, word) in enumerate(words):
         first, seen = line != seen, line
-        if first and lines[line].startswith(word) and word not in _DEFINES | _SCOPES | _NEUTRAL:
+        if word in _UNKNOWN or (first and lines[line].startswith(word) and word not in _DEFINES | _SCOPES | _NEUTRAL):
             raise PlanError(f"line {line + 1}: cannot tell what `{word}` defines")
         if word not in _DEFINES | _SCOPES:
             continue
@@ -141,7 +159,9 @@ def groups(sources: Mapping[str, str]) -> list[list[str]]:
 
 
 def check_plan(plan: Sequence[Sequence[str]], sources: Mapping[str, str]) -> None:
-    """Refuse a plan Lean could not load, or one that does not hold every source exactly once."""
+    """Refuse a plan Lean could not load, or one that does not hold every source exactly once, or holds none."""
+    if not sources:
+        raise PlanError("no source to compare")
     placed = [m for g in plan for m in g]
     wrong = sorted({m for m in placed if placed.count(m) > 1 or m not in sources} | (sources.keys() - set(placed)))
     if wrong:
@@ -237,21 +257,22 @@ def lean(*args: str) -> tuple[int, str]:
 
 
 def outcome(rc: int, log: str) -> tuple[str, str]:
-    """What must be equal under both headers: of an accepted source all it prints (axioms, warnings), of a rejected
-    one the verdict and the warnings, since an error message may word the same failure differently."""
-    if rc == 0:
-        return "ACCEPT", log
-    return run.classify_failure(log, rc)[0], "\n".join(ln for ln in log.splitlines() if "warning" in ln)
+    """What must be equal under both headers: the verdict and all that Lean says. The headers differ in length, so the
+    line number of a message is left out."""
+    return "ACCEPT" if rc == 0 else run.classify_failure(log, rc)[0], re.sub(r"(\.lean):\d+:(?=\d+: )", r"\1:", log)
 
 
 def compare(pairs: Mapping[str, tuple[str, str]], work: Path, plan: Sequence[Sequence[str]] | None = None,
-            say: Callable[[str], None] = print) -> list[str]:
-    """Compile both sides of each module (name -> narrow source, wide source) and return the differences. The plan is
-    made and checked before the first Lean process starts."""
+            say: Callable[[str], None] = print, want: Mapping[str, str] | None = None) -> list[str]:
+    """Compile both sides of each module (name -> narrow source, wide source) and return the differences, and what
+    could not be compared. `want`: module -> the verdict it must have. The plan is made and checked before the first
+    Lean process starts. `work` must be new or empty: a file of an earlier run could be read for one of this run."""
     sides = [{m: p[i] for m, p in pairs.items()} for i in (0, 1)]
     plan = groups(sides[0]) if plan is None else plan
     for side in sides:
         check_plan(plan, side)
+    if work.exists() and any(work.iterdir()):
+        raise PlanError(f"{work} is not empty")
     say(f"{len(pairs)} sources in {len(plan)} groups")
 
     def compiled(job: tuple[str, int]) -> tuple[str, str]:
@@ -259,6 +280,8 @@ def compare(pairs: Mapping[str, tuple[str, str]], work: Path, plan: Sequence[Seq
         d = work / str(i)
         (d / f"{mod}.lean").write_text(pairs[mod][i], encoding="utf-8")
         rc, log = lean(f"--root={d}", str(d / f"{mod}.lean"), "-o", str(d / f"{mod}.olean"))
+        if rc == 0 and not (d / f"{mod}.olean").is_file():
+            raise RuntimeError(f"{mod}: Lean ended with 0 and wrote no .olean file: {log[-1500:]}")
         return outcome(rc, log.replace(str(d), ""))
 
     for i in (0, 1):
@@ -266,21 +289,35 @@ def compare(pairs: Mapping[str, tuple[str, str]], work: Path, plan: Sequence[Seq
     jobs = [(m, i) for m in pairs for i in (0, 1)]
     with concurrent.futures.ThreadPoolExecutor(3) as ex:
         said = dict(zip(jobs, ex.map(compiled, jobs)))
-    out = [f"{m}: {said[m, 0]} | {said[m, 1]}" for m in pairs if said[m, 0] != said[m, 1]]
-    accepted = {m for m in pairs if said[m, 0][0] == said[m, 1][0] == "ACCEPT"}
+    out: list[str] = []
+    accepted: list[str] = []
+    for m in pairs:
+        a, b = said[m, 0], said[m, 1]
+        if a != b:
+            out.append(f"{m}: {a} | {b}")
+        elif a[0] == "ERROR":
+            out.append(f"{m}: not compared, no verdict under either header: {a[1].strip()[-300:]}")
+        elif a[0] != (need := (want or {}).get(m, a[0])):
+            out.append(f"{m}: {a[0]} under both headers, not {need}")
+        if a[0] == b[0] == "ACCEPT":
+            accepted.append(m)
+        elif a == b:
+            say(f"{m}: {a[0]} under both headers: {next(iter(a[1].strip().splitlines()), '')}")
     program = work / "same.lean"
     program.write_text(SAME_DECLS, encoding="utf-8")
+    count = 0
     for g in plan:
         ms = [m for m in g if m in accepted]
         if not ms:
             continue
         rc, log = lean("--run", str(program), str(work / "0"), str(work / "1"), *ms)
-        told = dict(ln.rsplit(" ", 1) for ln in log.splitlines() if " " in ln)
-        if rc != 0 or any(m not in told for m in ms):
+        told = {m: (word, int(n)) for m, word, n in re.findall(r"^(\S+) (same|DIFFERENT) (\d+)$", log, re.M)}
+        if rc != 0 or told.keys() != set(ms):
             raise RuntimeError(f"comparing the declarations failed: {log[-1500:]}")
-        out += [f"{m}: declarations differ" for m in ms if told[m] != "same"]
-    say(f"{len(accepted)} accepted and their declarations compared, {len(pairs) - len(accepted)} not accepted under "
-        f"both headers, {len(out)} differences")
+        count += sum(n for _, n in told.values())
+        out += [f"{m}: declarations differ" for m in ms if told[m][0] != "same"]
+    say(f"{len(accepted)} accepted, their {count} declarations compared; {len(pairs) - len(accepted)} not accepted "
+        f"under both headers; {len(out)} differences")
     return out
 
 
@@ -292,19 +329,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     how.add_argument("--work", type=Path, help="folder for the compiled files")
     a = ap.parse_args(argv)
     try:
-        sources = with_modules(distinct(s for name in a.sets or SETS for s in labeled_sources(name)))
+        chosen = {name: labeled_sources(name) for name in a.sets or SETS}
+        if empty := [name for name, found in chosen.items() if not found]:
+            raise PlanError(f"no source in: {', '.join(empty)}")
+        sources = with_modules(distinct(s for found in chosen.values() for s in found))
+        verdict = {text: WANT[name] for name in reversed(chosen) if name in WANT for _, text in chosen[name]}
         if a.plan:
             plan = groups(sources)
             check_plan(plan, sources)
             for i, g in enumerate(plan):
                 print(f"group {i}: {len(g)} sources: {' '.join(g)}")
             return 0
-        found = compare({m: (s, whole_library(s)) for m, s in sources.items()}, a.work.resolve())
+        differ = compare({m: (s, whole_library(s)) for m, s in sources.items()}, a.work.resolve(),
+                         want={m: verdict[s] for m, s in sources.items() if s in verdict})
     except PlanError as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
-    print("\n".join(found) if found else "no difference")
-    return 1 if found else 0
+    except (GateError, OSError, RuntimeError, subprocess.SubprocessError) as e:
+        print(f"not finished: {e}", file=sys.stderr)
+        return 2
+    print("\n".join(differ) if differ else "no difference")
+    return 1 if differ else 0
 
 
 if __name__ == "__main__":

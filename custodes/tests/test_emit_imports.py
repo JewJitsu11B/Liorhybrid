@@ -232,4 +232,4 @@ def test_same_declarations_as_under_the_whole_library(tmp_path: Path) -> None:
     pairs["C_equal"] = ("def equal : Nat := 1\n", "def equal : Nat := 1\n")
     said: list[str] = []
     assert header_compare.compare(pairs, tmp_path, say=said.append) == ["C_planted: declarations differ"]
-    assert said[-1].startswith(f"{len(certs) + 2} accepted ")
+    assert said[-1].startswith(f"{len(certs) + 2} accepted, ")

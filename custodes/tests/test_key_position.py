@@ -19,12 +19,13 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import emit  # noqa: E402
+from custodes_cert import declledger, emit, keycompat  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ALLOWED_AXIOMS  # noqa: E402
 from tests.test_declseed import mutate  # noqa: E402
 from tests.test_hotfix_acceptance import EVERYTHING, FILES, NOTHING, World  # noqa: E402
 from tests.test_key_closure import LIB, Project  # noqa: E402
+from tools import reuse_forecast  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None or shutil.which("git") is None,
                                 reason="no ssh-keygen or no git")
@@ -67,6 +68,12 @@ def certified(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Certi
     yield Certified(World(tmp_path, monkeypatch))
 
 
+@pytest.fixture
+def plain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
+    """The same world without certificates."""
+    yield World(tmp_path, monkeypatch)
+
+
 # ------------------------------------------------------------------------------------------- whole release runs
 
 def test_a_certificate_added_first_is_the_only_one_checked(certified: Certified) -> None:
@@ -104,6 +111,41 @@ def test_a_standalone_file_added_first_is_the_only_one_checked(certified: Certif
     assert (r.code, r.recomputed) == (0, NOTHING), r
 
 
+def shared_unit(w: World) -> None:
+    """`p` defines a name of its own, so it joins the unit of the first file that defines `main`: first by content."""
+    files = w.project.host / "files"
+    (files / "p.lean").write_text("import Own.A\ndef p := 1\n", encoding="utf-8")
+    r = w.release()
+    assert (r.code, r.findings, len(r.units), len(r.pathb)) == (0, "", 1 + len(FILES), 4 + len(FILES)), r
+
+
+def renamed(w: World) -> set[str]:
+    """What is checked again after the file that comes first by path is renamed to come last."""
+    files = w.project.host / "files"
+    (files / f"{sorted(FILES)[0]}.lean").rename(files / "z.lean")
+    r = w.release()
+    assert r.code == 0, r
+    return r.units | r.pathb
+
+
+def test_a_unit_of_two_files_follows_their_content(plain: World) -> None:
+    w = plain
+    shared_unit(w)
+    texts = {f: g3.content_module("G3File", t) for f, t in FILES.items()}
+    host = min(texts, key=lambda f: texts[f])
+    first = min(host, "p", key=lambda f: g3.content_module(
+        "G3File", (w.project.host / "files" / f"{f}.lean").read_text(encoding="utf-8")))
+    assert f"2 standalone files (files/{first}.lean …)" in w.release().notes
+    assert renamed(w) == set()
+
+
+def test_sabotage_files_in_path_order(plain: World) -> None:
+    """Undone: the renamed file loses its partner to the file that is now first."""
+    mutate(plain.mp, g3, "replay", "sorted(file_mods.items())", "list(file_mods.items())")
+    shared_unit(plain)
+    assert renamed(plain) != set()
+
+
 def test_one_source_twice_is_checked_once_and_said_so(certified: Certified) -> None:
     certified.put(CERTS[0], "copy")
     files = certified.w.project.host / "files"
@@ -112,6 +154,49 @@ def test_one_source_twice_is_checked_once_and_said_so(certified: Certified) -> N
     assert (r.code, r.findings, len(r.units), len(r.pathb)) == (0, "", 7, 9), r
     assert f"cert {CERTS[0]}.json: the same source as cert copy.json, checked once" in r.notes
     assert "files/a_copy.lean: the same source as files/a.lean, checked once" in r.notes
+
+
+# ---------------------------------------------------------------------------------------- the forecast (tools/reuse_forecast.py)
+
+def forecast(c: Certified) -> dict[str, tuple[object, object]]:
+    """Item -> key and status, as tools/reuse_forecast.py announces them for the next run."""
+    w = c.w
+    w.project.fresh()
+    w.mp.setattr(reuse_forecast, "CUSTODES", w.co)
+    lg = declledger.open_ledger(w.store, w.co, declledger.checkpoints(w.store, w.co))
+    rows = reuse_forecast.g3_rows(keycompat.G3Compat.build(g3, lg, w.store), w.project.host / "target.toml")
+    return {f"{r['kind']} {r['item']}": (r["key"], r["status"]) for r in rows}
+
+
+def announced_again(c: Certified) -> set[str]:
+    """What the forecast says will be recomputed, the line for the file batches aside: it never knows them."""
+    return {i for i, (_, status) in forecast(c).items() if status != keycompat.REUSED and "batches" not in i}
+
+
+def test_the_forecast_uses_the_names_of_the_run(certified: Certified) -> None:
+    """After a run nothing is announced as recomputed, and the keys are the recorded ones; after a certificate and a
+    file that sort first are added, those two and no other."""
+    certified.verified()
+    rows = forecast(certified)
+    assert announced_again(certified) == set()
+    assert len(rows) == 2 + 2 * len(CERTS) + 3 + len(FILES)     # library, batches; certificates; path B
+    certified.put(FIRST)
+    new = "import Own.A\n-- new\n"
+    (certified.w.project.host / "files" / "0.lean").write_text(new, encoding="utf-8")
+    again = announced_again(certified)
+    assert {i.split(": ")[0] for i in again} == {f"unit cert {FIRST}.json", f"path B cert {FIRST}.json",
+                                                 "path B standalone files"}
+    assert len(again) == 3 and f"path B standalone files: {g3.content_module('G3File', new)}" in again
+
+
+@pytest.mark.parametrize("old,new", [
+    ('g3.content_module("G3Cert", src)', 'f"G3Cert{len(seen)}"'),
+    ('{g3.content_module("G3File", s): s for s in texts}', '{f"G3File{i}": s for i, s in enumerate(texts)}')],
+    ids=["certificates", "files"])
+def test_sabotage_position_in_the_forecast(old: str, new: str, certified: Certified) -> None:
+    mutate(certified.w.mp, reuse_forecast, "g3_rows", old, new)
+    certified.verified()
+    assert announced_again(certified) != set()
 
 
 # --------------------------------------------------------------------------- every input of the verdict is in the key
