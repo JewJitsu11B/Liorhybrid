@@ -61,7 +61,7 @@ def test_add_numbers_by_day_and_refuses_duplicates_and_bad_fields() -> None:
     b = incidents.add({"phase": "gate", "category": "E-ENV", "what": "two"})
     day = str(a["id"])[4:12]
     assert (a["id"], b["id"]) == (f"INC-{day}-01", f"INC-{day}-02")
-    assert str(a["time"]).endswith("-07:00")                     # Arizona time
+    assert str(a["time"]).endswith("+00:00")                     # stored in UTC, with its marker
     with pytest.raises(incidents.IncidentError, match="already in the log"):
         incidents.add({"id": a["id"], "phase": "gate", "category": "E-RES", "what": "again"})
     with pytest.raises(incidents.IncidentError, match="category"):

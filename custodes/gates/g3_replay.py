@@ -1117,7 +1117,7 @@ def olean_set(host: Path) -> tuple[str, dict[str, str]]:
 KEY_EXEMPT = frozenset({
     "RELEASE_NOTE", "RELEASE_COLD_ENV", "RELEASE_COLD_NOTE", "release_cold", "release_covered", "release_hits",
     "LEDGER_ENV", "ledger_step", "ledger_code", "ledger_inputs", "ledger_applies", "ledger_record", "gate",
-    "KEY_EXEMPT", "code_digest", "_code_hash"})
+    "KEY_EXEMPT", "code_digest", "_code_hash", "R_UNBUILT", "unbuilt_imports"})
 
 
 def _strip_docstrings(tree: ast.AST) -> None:
@@ -1991,6 +1991,48 @@ def ledger_record(t: Target, step: str, before: list[passledger.Input], code: in
           else f"NOTE  G3: pass ledger: {why}")
 
 
+R_UNBUILT = "standalone file imports a module that no named library imports"
+
+
+def unbuilt_imports(t: Target, cfg: Table) -> list[str]:
+    """Every import of a [replay] standalone file that this run does not build, as "<file>: <module>". The run builds
+    the named libraries, so Lake builds each library's root module and what that imports; any other project or package
+    module keeps the .olean of an earlier build, whatever its source says by now, and a unit over it would be checked
+    against, or reused for, the old content. Read from the sources, which is what Lake builds from. Only modules of the
+    toolchain's own folder are free. Whatever cannot be read or found counts as not built, so a doubt refuses:
+    a library source that is missing, ambiguous or not understood whole adds none of its imports."""
+    from custodes_cert import certbatch
+    files = sorted({p for pat in cfg.get("files", []) for p in t.root.glob(pat)})
+    wanted = {p: certbatch.imports_in(p.read_text(encoding="utf-8")) for p in files}
+    if not any(wanted.values()):
+        return []
+    lean = t.lean()
+    project = lean.get("mode", "project") == "project"
+    host: Path = t.root / str(lean["project"]) if project else CUSTODES / "lean"
+    libs: list[Table] = lean.get("libs", []) if project and cfg.get("library") else []
+    own = (host / ".lake" / "build" / "lib" / "lean").resolve()
+    dirs = [Path(d).resolve() for d in lean_path(host, None).split(":") if d]
+    roots = [t.root / str(lib["srcDir"]) for lib in libs] + [       # a package root: three levels above its build
+        host if d == own else d.parents[3] for d in dirs if len(d.parents) > 3 and not _is_toolchain(d)]
+    built: set[str] = set()
+    stack = [str(lib["name"]) for lib in libs]
+    while stack:
+        m = stack.pop()
+        if m in built:
+            continue
+        built.add(m)
+        srcs = {p.resolve() for r in roots if (p := r / (m.replace(".", "/") + ".lean")).is_file()}
+        imports = certbatch.imports_of(srcs.pop()) if len(srcs) == 1 else []
+        if certbatch.UNREAD not in imports:
+            stack.extend(imports)
+
+    def toolchain(m: str) -> bool:                                  # the first folder that has it, as Lean loads it
+        return next((_is_toolchain(d) for d in dirs if (d / (m.replace(".", "/") + ".olean")).is_file()), False)
+
+    return [f"{p.relative_to(t.root)}: {'an import that cannot be read' if m == certbatch.UNREAD else m}"
+            for p, ms in wanted.items() for m in dict.fromkeys(ms) if m not in built and not toolchain(m)]
+
+
 def gate() -> int:
     # read-time key compatibility (custodes_cert/keycompat.py): a miss under a new unit or path B key may accept an
     # old-scheme record whose inputs are provably today's; nothing is written. gate() is in KEY_EXEMPT and the
@@ -2013,6 +2055,11 @@ def gate() -> int:
     release = a.release or cfg.get("release") is True       # [replay] release = true: test hook (fixtures only)
     run_id = uuid.uuid4().hex                                # binds this run's declaration bundles to this run
     rep = Report("G3")
+    unbuilt = unbuilt_imports(t, cfg)
+    if unbuilt:                 # refused before anything is looked up, built or recorded
+        for u in unbuilt:
+            rep.fail(f"{R_UNBUILT}: {u}; import it from a library named in [lean] libs, so that the run builds it")
+        return rep.finish()
     step = ledger_step(t)
     why_not = ledger_applies(Path(a.target), release, fresh)
     before: list[passledger.Input] | None = None
