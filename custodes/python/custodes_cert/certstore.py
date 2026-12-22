@@ -25,7 +25,9 @@ tool certificates by the Lean source of the check. A source left in .work/certs 
 shows that a check began, not how it ended.
 
 A record's content is what was checked; `run` holds when and where. The same content twice is one record and the
-first stays; different content under one key is refused.
+first stays; different content under one key is refused. `record_sha256` is the hash of the whole record, `run`
+included: it shows an edit, not a forger who computes it again. What can be derived is therefore derived again: the
+Lean source of a tool certificate, and for a module the source that lake's build trace says was built.
 
 Exit codes: 0 done (check: holds; missing: nothing), 1 refused (check: does not hold; missing: something), 2 error."""
 from __future__ import annotations
@@ -38,6 +40,7 @@ import os
 import re
 import shlex
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -56,9 +59,11 @@ MODULE_SCHEMA = "custodes.modulecert/1"
 NOTICE = "unsigned: not valid for release or reuse"
 SUFFIX = ".modulecert.jsonl"
 UNSTORED = ".unstored.json"
+UNSTORED_CERT = ".unstored-cert.json"     # the certificate itself, when it came from no file
 KERNELS_NOTE = "leanchecker and nanoda accept"      # the end of check_export's note when both kernels passed
 MODULE_NAME = re.compile(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*")
 HEX = re.compile(r"[0-9a-f]{64}")
+UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 
 Doc = dict[str, Any]
 
@@ -152,8 +157,23 @@ def _now() -> str:
 
 
 def _content(doc: Mapping[str, Any]) -> Doc:
-    """A record without what describes the run and without its own key."""
-    return {k: v for k, v in doc.items() if k not in ("run", "key")}
+    """A record without what describes the run and without its own hashes."""
+    return {k: v for k, v in doc.items() if k not in ("run", "key", "record_sha256")}
+
+
+def sealed(doc: Mapping[str, Any]) -> Doc:
+    """The record with the hash of everything else in it."""
+    d = {k: v for k, v in doc.items() if k != "record_sha256"}
+    return d | {"record_sha256": _sha(schema.canonical(d).encode())}
+
+
+def _seal_problems(doc: Mapping[str, Any]) -> list[str]:
+    out = [] if doc.get("record_sha256") == sealed(doc)["record_sha256"] else \
+        ["the record was edited: record_sha256 is not the hash of its content"]
+    r: object = doc.get("run")
+    if not schema.is_obj(r) or not UTC.fullmatch(str(r.get("at"))):
+        out.append("no time of the run")
+    return out
 
 
 # ------------------------------------------------------------------ tool certificates
@@ -201,11 +221,54 @@ def _verdict_problems(rec: object) -> list[str]:
         out.append("axioms missing or not permitted")
     if not HEX.fullmatch(str(r.get("lean_sha256"))):
         out.append("no lean_sha256")
+    if r.get("toolchain") != ins.get("toolchain"):
+        out.append("the toolchain is not that of the inputs")
+    pins: object = r.get("pins")
+    if not schema.is_obj(pins) or pins.get("toolchain") != ins.get("toolchain") or \
+            not {"mathlib", *(f"bin.{b}" for b in lemmacert.PINNED_BINARIES)} <= pins.keys():
+        out.append("the pins are incomplete or of another toolchain")
+    return out + _seal_problems(r)
+
+
+def _checked_source(src: str, result: str) -> bytes:
+    """What run.run_cert gives to Lean for an emitted source."""
+    return f"{src}\n#print axioms {result}\n".encode()
+
+
+def _source_problems(rec: Doc, cert: Doc) -> list[str]:
+    """Whether the hashes and the name in a record are those of the source its certificate gives; no Lean runs."""
+    hb = rec["inputs"].get("max_heartbeats")
+    try:
+        src, res = emit.emit(cert, run.auto_band(cert), "auto", int(hb) if hb is not None else None)
+    except (ValueError, KeyError, TypeError, ZeroDivisionError) as e:
+        return [f"the certificate gives no Lean source: {type(e).__name__}: {e}"]
+    if _sha(src.encode()) != rec["inputs"].get("lean_sha256"):
+        return ["this checkout gives another Lean source for the certificate than the recorded inputs, so the record "
+                "cannot be compared"]
+    out = [] if res == rec.get("result") else [f"the result is not {res}"]
+    if _sha(_checked_source(src, res)) != rec.get("lean_sha256"):
+        out.append("lean_sha256 is not that of the source the certificate gives")
     return out
 
 
-def check_verdict(path: Path) -> list[str]:
-    """Problems of a stored verdict record and the certificate it names, read again from both files."""
+def _is_source_of(text: bytes, rec: Doc) -> bool:
+    """Whether a Lean file left by a check is the one the record's inputs name."""
+    end = _checked_source("", str(rec.get("result")))
+    return _sha(text) == rec.get("lean_sha256") and text.endswith(end) and \
+        _sha(text[:-len(end)]) == rec["inputs"].get("lean_sha256")
+
+
+def check_verdict(path: Path, emitter: bool = True) -> list[str]:
+    """Problems of a stored verdict record and the certificate it names, read again from both files. With `emitter`
+    also whether this checkout's emitter gives the recorded source; `missing` compares with the source itself. Never
+    raises, for the reason module_problems gives."""
+    try:
+        return _check_verdict(path, emitter)
+    except (TypeError, ValueError, KeyError, AttributeError, RecursionError) as e:
+        return [f"malformed: {type(e).__name__}: {e}"]
+
+
+def _check_verdict(path: Path, emitter: bool) -> list[str]:
     try:
         rec: Any = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -223,6 +286,8 @@ def check_verdict(path: Path) -> list[str]:
             out.append(f"the certificate {cp.name} holds another certificate")
         if c["spec_id"] != rec.get("spec_id"):
             out.append("the certificate is of another spec")
+        if emitter and schema.is_obj(rec.get("inputs")):
+            out += _source_problems(rec, c)
     except (OSError, ValueError) as e:
         out.append(f"certificate {cp.name}: {type(e).__name__}: {e}")
     return out
@@ -243,7 +308,7 @@ def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, st
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
     if changed:
         raise StoreError(f"changed while the check ran: {', '.join(changed)}")
-    if verdict.get("lean_sha256") != _sha(f"{src}\n#print axioms {res}\n".encode()):
+    if verdict.get("lean_sha256") != _sha(_checked_source(src, res)):
         raise StoreError("the verdict is about another Lean source than the one this certificate gives")
     key = api.reuse_key(after)
     prov: object = verdict.get("provenance")
@@ -253,6 +318,7 @@ def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, st
                 "toolchain": after["toolchain"], "pins": lemmacert.env_pins(run.LEAN_DIR), "inputs": after, "key": key,
                 "run": {"at": _now(), "host": socket.gethostname(), "engine": verdict.get("engine"),
                         "band_rows": verdict.get("band_rows"), "provenance": prov}}
+    rec = sealed(rec)
     problems = _verdict_problems(rec)
     if problems:
         raise StoreError("; ".join(problems))
@@ -267,13 +333,55 @@ def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, st
             o: object = json.loads(old)
         except ValueError:
             return False
-        return schema.is_obj(o) and _content(o) == _content(rec) and o.get("key") == key
+        return schema.is_obj(o) and _content(o) == _content(rec) and _verdict_problems(o) == []
 
     cert_bytes = (schema.canonical(envelope) + "\n").encode()
     put(d / "certificates" / f"{c['sha256']}.json", cert_bytes, same_cert)
     vp = d / "verdicts" / f"{key}.json"
     put(vp, (json.dumps(rec, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode(), same_verdict)
     return vp
+
+
+def _note(verdict: Mapping[str, Any], end: str = UNSTORED) -> Path:
+    return run.WORK / f"{str(verdict.get('cert_sha256'))[:16]}{end}"
+
+
+def _same_cert(path: Path, cert: object) -> bool:
+    try:
+        return bool(json.loads(path.read_text(encoding="utf-8")) == cert)
+    except (OSError, ValueError):
+        return False
+
+
+def not_stored(cert: object, verdict: Mapping[str, Any], error: Exception | str, path: Path | None, who: str) -> str:
+    """An accepted certificate was not stored: one plain line on stderr, and a note beside the emitted source so that
+    `missing` and the hooks name it with the command that stores it. A certificate that came from no file is kept
+    beside the note for that command. Never raises; the reason, as text."""
+    why = str(error) if isinstance(error, (str, StoreError)) else f"{type(error).__name__}: {error}"
+    note = _note(verdict)
+    failed = ""
+    try:
+        if path is None or not _same_cert(path, cert):
+            path = _note(verdict, UNSTORED_CERT)
+            path.write_text(json.dumps(cert, ensure_ascii=False), encoding="utf-8")
+        note.write_text(json.dumps({"lean_sha256": verdict.get("lean_sha256"), "reason": why, "at": _now(),
+                                    "certificate": str(path), "command": tool_command(path)}), encoding="utf-8")
+    except (OSError, TypeError, ValueError) as e:
+        failed = f"{who}: the note {note} could not be written either: {e}"
+    again = f"run: {tool_command(path)}" if path is not None else "check it again"
+    print(f"{who}: ACCEPTED BUT NOT STORED: {why}. To store it, repair the cause and {again}", file=sys.stderr)
+    if failed:
+        print(failed, file=sys.stderr)
+    return why
+
+
+def now_stored(verdict: Mapping[str, Any]) -> None:
+    """Remove the note of an earlier failure."""
+    for end in (UNSTORED, UNSTORED_CERT):
+        try:
+            _note(verdict, end).unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 class Pending:
@@ -294,27 +402,15 @@ class Pending:
     def finish(self, verdict: Mapping[str, Any]) -> Path | None:
         if verdict.get("verdict") != "ACCEPT":
             return None
-        note = run.WORK / f"{str(verdict.get('cert_sha256'))[:16]}{UNSTORED}"
         try:
             if self.error:
                 raise StoreError(self.error)
             p = store_tool(self.cert, verdict, self.before, self.hb)
         except Exception as e:  # noqa: BLE001 - the verdict stands whatever the store does
-            why = str(e) if isinstance(e, StoreError) else f"{type(e).__name__}: {e}"
-            again = tool_command(self.path)
-            print(f"custodes_cert.run: ACCEPTED BUT NOT STORED: {why}. To store it, repair the cause and run: {again}",
-                  file=sys.stderr)
-            try:
-                note.write_text(json.dumps({"lean_sha256": verdict.get("lean_sha256"), "reason": why, "at": _now(),
-                                            "certificate": str(self.path), "command": again}), encoding="utf-8")
-            except OSError as e2:
-                print(f"custodes_cert.run: the note {note} could not be written either: {e2}", file=sys.stderr)
+            not_stored(self.cert, verdict, e, self.path, "custodes_cert.run")
             return None
         print(f"custodes_cert.run: stored ({NOTICE}): {p}", file=sys.stderr)
-        try:
-            note.unlink(missing_ok=True)
-        except OSError:
-            pass
+        now_stored(verdict)
         return p
 
 
@@ -355,14 +451,60 @@ def olean_sha(olean: Path) -> str:
     return _sha(schema.canonical([[p.name[len(olean.stem):], _sha(p.read_bytes())] for p in sorted(parts)]).encode())
 
 
-def find_source(package: Path, module: str) -> Path | None:
+def lake_text_hash(data: bytes) -> str:
+    """Lake's hash of a text file as its build traces hold it (Lake.computeTextFileHash: line ends as LF, Lean's
+    String.hash, which is MurmurHash64A with seed 11, mixed into Hash.nil). It says which file lake built; it does
+    not resist a forger, and the certificate records sha256 as well."""
+    b = data.replace(b"\r\n", b"\n")
+    m, mask = 0xC6A4A7935BD1E995, (1 << 64) - 1
+    h = (11 ^ (len(b) * m)) & mask
+    whole = len(b) // 8 * 8
+    for (k,) in struct.iter_unpack("<Q", b[:whole]):
+        k = k * m & mask
+        h = (h ^ ((k ^ (k >> 47)) * m & mask)) * m & mask
+    if len(b) > whole:
+        h = (h ^ int.from_bytes(b[whole:], "little")) * m & mask
+    h = (h ^ (h >> 47)) * m & mask
+    k = (h ^ (h >> 47)) * m & mask
+    return f"{((1723 ^ k ^ (k >> 47) ^ m) * m) & mask:016x}"
+
+
+def built_from(package: Path, module: str) -> tuple[Path, str]:
+    """The source file a built module was made from, and lake's hash of its text, both from the trace that
+    `lake build` writes beside the .olean file."""
+    t = olean_file(package, module).with_suffix(".trace")
+    rel = "/" + module.replace(".", "/") + ".lean"
+    try:
+        doc: object = json.loads(t.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise StoreError(f"{module}: no readable build trace {t} ({type(e).__name__}), so nothing shows which source "
+                         f"was built; run: lake build {module}") from e
+    inputs: object = doc.get("inputs") if schema.is_obj(doc) else None
+    found = [(Path(str(x[0])), str(x[1])) for x in (inputs if schema.is_list(inputs) else [])
+             if schema.is_list(x) and len(x) == 2 and isinstance(x[1], str) and ("/" + str(x[0])).endswith(rel)]
+    if len(found) != 1:
+        raise StoreError(f"{module}: the build trace {t} names {len(found)} source files, not one")
+    return found[0]
+
+
+def find_source(package: Path, module: str, source: Path | None = None) -> Path:
+    """The file that holds the text the module was built from: `source` if given, else the first of the package's
+    source folders and the trace's own path that does. A file with any other text is refused."""
+    there, want = built_from(package, module)
     rel = module.replace(".", "/") + ".lean"
-    return next((r / rel for r in _source_roots(package) if (r / rel).is_file()), None)
+    tried = [source] if source is not None else [*(r / rel for r in _source_roots(package)), there]
+    tried = [p for p in tried if p.is_file()]
+    for p in tried:
+        if lake_text_hash(p.read_bytes()) == want:
+            return p
+    raise StoreError(f"{module}: {tried[0] if tried else 'no source file found'} is not the text the module was built "
+                     f"from (its build trace names {there}); build it again: lake build {module}")
 
 
 def local_modules(project: Path, module: str, source: Path | None = None) -> dict[str, dict[str, str]]:
     """The module and every module of this project (and of packages given by a path) that it imports, transitively:
-    source path from the project, sha256 of the source, and hash of the .olean files."""
+    source path from the project, sha256 of the source, and hash of the .olean files. Every source must be the text
+    that lake built (find_source)."""
     packages = [project, *_packages(project)[1]]
     out: dict[str, dict[str, str]] = {}
     todo = [module]
@@ -371,8 +513,8 @@ def local_modules(project: Path, module: str, source: Path | None = None) -> dic
         if m in out:
             continue
         for pkg in packages:
-            src = source if source is not None and m == module else find_source(pkg, m)
-            if src is not None and olean_file(pkg, m).is_file():
+            if olean_file(pkg, m).is_file():
+                src = find_source(pkg, m, source if m == module else None)
                 out[m] = {"path": Path(os.path.relpath(src, project)).as_posix(), "sha256": _sha(src.read_bytes()),
                           "olean_sha256": olean_sha(olean_file(pkg, m))}
                 imports = certbatch.imports_of(src)
@@ -381,8 +523,7 @@ def local_modules(project: Path, module: str, source: Path | None = None) -> dic
                 todo += imports
                 break
             if m == module:
-                raise StoreError(f"{m}: no source file or no .olean in {project}; name the source with --source, or "
-                                 f"build it: lake build {m}")
+                raise StoreError(f"{m}: no .olean file in {project}; build it: lake build {m}")
     return out
 
 
@@ -529,8 +670,16 @@ def _row_problems(h: Doc, rows: list[Doc]) -> list[str]:
 
 
 def module_problems(h: Doc, rows: list[Doc]) -> list[str]:
-    """What a module certificate shows to be wrong by itself, with nothing else read."""
-    out = _row_problems(h, rows)
+    """What a module certificate shows to be wrong by itself, with nothing else read. Never raises: one bad file in the
+    store must not stop the list of what is missing."""
+    try:
+        return _module_problems(h, rows)
+    except (TypeError, ValueError, KeyError, AttributeError, RecursionError) as e:
+        return [f"malformed: {type(e).__name__}: {e}"]
+
+
+def _module_problems(h: Doc, rows: list[Doc]) -> list[str]:
+    out = _row_problems(h, rows) + _seal_problems(h)
     if h.get("key") != content_key(h, rows):
         out.append("the key is not the hash of the content")
     if h.get("signed") is not False or h.get("notice") != NOTICE:
@@ -544,6 +693,9 @@ def module_problems(h: Doc, rows: list[Doc]) -> list[str]:
     mine: object = src.get(h.get("module")) if schema.is_obj(src) else None
     if not schema.is_obj(mine) or mine.get("sha256") != h.get("source_sha256"):
         out.append("source_sha256 is not that of the module in `sources`")
+    if not schema.is_obj(src) or not all(schema.is_obj(s) and all(isinstance(s.get(k), str) for k in (
+            "path", "sha256", "olean_sha256")) for s in src.values()):
+        out.append("a source has no path or no hash")
     if not HEX.fullmatch(str(h.get("closure_sha256"))):
         out.append("no closure_sha256")
     return out
@@ -691,7 +843,11 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
             return {"verdict": verdict, "module": module, "reasons": findings}
         if a.get("reused") or not any(str(n).endswith(KERNELS_NOTE) for n in a.get("notes", [])):
             return {"verdict": "ERROR", "module": module, "reasons": ["no record that both kernels ran and accepted"]}
-        if local_modules(project, module, source) != before or _packages(project)[0] != packages:
+        try:
+            after = local_modules(project, module, source)
+        except StoreError:          # a source that is no longer the text of the build
+            after = {}
+        if after != before or _packages(project)[0] != packages:
             raise StoreError("a source, an .olean file or lake-manifest.json changed while the check ran")
         rows: list[Doc] = a["rows"]
         thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r["kind"] == "thm")
@@ -708,6 +864,7 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
         h["key"] = content_key(h, rows)
         h["run"] = {"at": _now(), "host": socket.gethostname(), "seconds": round(time.monotonic() - t0, 1),
                     "gate_commit": run._git_head()}  # pyright: ignore[reportPrivateUsage]
+        h = sealed(h)
         problems = module_problems(h, rows) + environment_problems(h, project, source)
         if problems:
             return {"verdict": "ERROR", "module": module, "reasons": problems}
@@ -718,7 +875,7 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
                 oh, orows = read_module(old)
             except ValueError:
                 return False
-            return _content(oh) == _content(h) and orows == rows and oh.get("key") == h["key"]
+            return _content(oh) == _content(h) and orows == rows and module_problems(oh, orows) == []
 
         p = d / "modules" / f"{h['key']}.jsonl"
         put(p, data, same)
@@ -793,7 +950,7 @@ def projects(root: Path) -> list[Path]:
 class _Known:
     """What is stored: module name -> headers that hold, and the Lean sources of accepted certificates."""
     modules: dict[str, list[tuple[Path, Doc]]] = field(default_factory=dict[str, list[tuple[Path, Doc]]])
-    lean: dict[str, Path] = field(default_factory=dict[str, Path])
+    lean: dict[str, list[Doc]] = field(default_factory=dict[str, list[Doc]])
 
 
 def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
@@ -808,8 +965,9 @@ def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
         if not module_problems(h, rows) and (p in copies or p.stem == h["key"]):
             kn.modules.setdefault(str(h["module"]), []).append((p, h))
     for p in sorted((d / "verdicts").glob("*.json")):
-        if not check_verdict(p):
-            kn.lean[str(json.loads(p.read_text(encoding="utf-8"))["lean_sha256"])] = p
+        if not check_verdict(p, emitter=False):
+            rec: Doc = json.loads(p.read_text(encoding="utf-8"))
+            kn.lean.setdefault(str(rec["lean_sha256"]), []).append(rec)
     return kn
 
 
@@ -863,8 +1021,9 @@ def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = Fals
     for r in roots:
         for base in {r, r / "custodes"}:
             for f in sorted((base / ".work" / "certs").glob("*.lean")):
-                sha = _sha(f.read_bytes())
-                if sha in kn.lean:
+                text = f.read_bytes()
+                sha = _sha(text)
+                if any(_is_source_of(text, rec) for rec in kn.lean.get(sha, [])):
                     continue
                 note, why, cmd, state = f.with_name(f.stem + UNSTORED), "a check began; no verdict is stored", "", "unknown"
                 if note.is_file():

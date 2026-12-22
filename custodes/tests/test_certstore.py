@@ -22,7 +22,7 @@ for _p in (str(REPO / "python"), str(REPO)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from custodes_cert import api, certbatch, certstore as cs, declcert, lemmacert, run, schema, sign  # noqa: E402
+from custodes_cert import api, certbatch, certhook, certstore as cs, declcert, emit, lemmacert, run, schema, sign  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
 
 EXPORT = REPO / "gates" / "fixtures" / "declledger" / "_export" / "x.ndjson"
@@ -225,11 +225,93 @@ def test_other_content_under_one_key_is_refused_and_the_first_stays(tree: Simple
     {"key": "0" * 64}, {"verdict": "REJECT"}, {"signed": True}, {"notice": "signed"}, {"axioms": ["sorryAx"]},
     {"certificate_sha256": "0" * 64}, {"schema": "custodes.alexcheck/1"}, {"spec_id": "Q.other"}, {"lean_sha256": ""}])
 def test_an_edited_verdict_is_refused(tree: SimpleNamespace, change: dict[str, Any]) -> None:
+    """Also when the forger recomputes the hash of the record."""
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    p.write_text(json.dumps(cs.sealed(json.loads(p.read_text()) | change)))
+    assert cs.check_verdict(p) != [] and cs.main(["check", str(p)]) == 1
+    assert any(i.kind == "certificate" for i in cs.missing([tree.root]))        # it no longer counts as stored
+
+
+FORGED: list[dict[str, Any]] = [
+    {"lean_sha256": "0" * 64}, {"result": "Another.theorem"}, {"toolchain": "other"}, {"pins": {}}, {"axioms": []},
+    {"run": None}, {"run": {"at": "2020-01-01T00:00:00Z"}}, {"extra": 1}]
+
+
+@pytest.mark.parametrize("change", FORGED)
+def test_any_edited_field_of_a_verdict_is_refused(tree: SimpleNamespace, change: dict[str, Any]) -> None:
+    """Fields that the key does not cover: the record carries the hash of all of itself."""
     run.main([str(tree.cert)])
     p = verdict_file(tree.store)
     p.write_text(json.dumps(json.loads(p.read_text()) | change))
     assert cs.check_verdict(p) != [] and cs.main(["check", str(p)]) == 1
-    assert any(i.kind == "certificate" for i in cs.missing([tree.root]))        # it no longer counts as stored
+    (i,) = cs.missing([tree.root])
+    assert i.kind == "certificate"
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"lean_sha256": "0" * 64}, "lean_sha256 is not"), ({"result": "Another.theorem"}, "result is not"),
+    ({"toolchain": "other"}, "toolchain"), ({"pins": {}}, "pins"), ({"run": None}, "no time")])
+def test_a_field_that_can_be_derived_is_derived_again(tree: SimpleNamespace, change: dict[str, Any], why: str) -> None:
+    """Also when the forger recomputes the hash of the record."""
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    p.write_text(json.dumps(cs.sealed(json.loads(p.read_text()) | change)))
+    found = cs.check_verdict(p)
+    assert any(why in x for x in found) and not any("was edited" in x for x in found), found
+
+
+@pytest.mark.parametrize("change", [{"extra": 1.5}, {"axioms": 3}, {"inputs": None}, {"pins": 1}, {"schema": ["x"]}])
+def test_a_malformed_verdict_is_refused_and_hides_nothing(tree: SimpleNamespace, change: dict[str, Any]) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    p.write_text(json.dumps(json.loads(p.read_text()) | change))
+    p.with_name("a list.json").write_text("[" * 100_000)
+    assert cs.check_verdict(p) != [] and cs.check_verdict(p.with_name("a list.json")) != []
+    assert [i.state for i in cs.missing([tree.root])] == ["unknown"]
+
+
+def test_pins_of_another_toolchain_are_refused(tree: SimpleNamespace) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    rec = json.loads(p.read_text())
+    p.write_text(json.dumps(cs.sealed(rec | {"pins": rec["pins"] | {"toolchain": "other"}})))
+    assert cs.check_verdict(p) == ["the pins are incomplete or of another toolchain"]
+
+
+def test_a_record_cannot_stand_for_the_source_of_a_refused_check(tree: SimpleNamespace,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    other = REPO / "python" / "examples" / "inverse.json"
+    monkeypatch.setenv("FAKE_LAKE", "reject")
+    assert run.main([str(other)]) == 1
+    (i,) = cs.missing([tree.root])
+    p.write_text(json.dumps(cs.sealed(json.loads(p.read_text()) | {"lean_sha256": i.content})))
+    assert i.name in [x.name for x in cs.missing([tree.root])]
+
+
+def test_a_later_emitter_does_not_put_a_stored_certificate_back_on_the_list(tree: SimpleNamespace,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    real = emit.emit
+
+    def later(*a: Any) -> tuple[str, str]:
+        src, res = real(*a)
+        return src + "-- later\n", res
+    monkeypatch.setattr(emit, "emit", later)
+    assert cs.missing([tree.root]) == []
+    assert any("another Lean source" in x for x in cs.check_verdict(p))     # `check` cannot compare it, and says so
+
+
+def test_an_edited_record_is_not_taken_for_the_same_content(tree: SimpleNamespace,
+                                                            capsys: pytest.CaptureFixture[str]) -> None:
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    p.write_text(json.dumps(json.loads(p.read_text()) | {"run": None}))
+    capsys.readouterr()
+    assert run.main([str(tree.cert)]) == 0 and "NOT STORED: different content" in capsys.readouterr().err
 
 
 def test_an_edited_input_or_certificate_is_refused(tree: SimpleNamespace) -> None:
@@ -246,6 +328,7 @@ def test_an_edited_input_or_certificate_is_refused(tree: SimpleNamespace) -> Non
     doc["data"]["d"] = "12345"
     c.write_text(json.dumps(doc))
     assert any("sha256" in x for x in cs.check_verdict(p))
+    assert [i.state for i in cs.missing([tree.root])] == ["unknown"]
     c.unlink()
     assert cs.check_verdict(p)
 
@@ -268,6 +351,46 @@ def test_api_check_leaves_the_same_record(tree: SimpleNamespace) -> None:
     assert r["verdict"] == "PASS" and r["provenance"]["certificate_stored"] == str(verdict_file(tree.store))
     held = files(tree.store)
     assert run.main([str(tree.cert)]) == 0 and files(tree.store) == held
+
+
+def _stop(tree: SimpleNamespace) -> dict[str, Any]:
+    t = tree.top.parent / "transcript"
+    t.write_text('{"timestamp":"2020-01-01T00:00:00Z"}\n')
+    return certhook.answer("stop", {"session_id": "x", "transcript_path": str(t)}, [tree.root], tree.top.parent / "state") or {}
+
+
+@pytest.mark.parametrize("as_file", [True, False])
+def test_api_check_names_what_it_accepted_and_could_not_store(tree: SimpleNamespace, capsys: pytest.CaptureFixture[str],
+                                                              as_file: bool) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root writes to a read-only folder")
+    c = json.loads(tree.cert.read_text())
+    tree.store.mkdir()
+    tree.store.chmod(0o555)
+    try:
+        r = api.check(c, cert_path=tree.cert if as_file else None)
+        assert r["verdict"] == "PASS" and "Permission denied" in r["provenance"]["certificate_store_error"]
+        assert "custodes_cert.api: ACCEPTED BUT NOT STORED" in capsys.readouterr().err
+        (i,) = cs.missing([tree.root])
+        assert (i.state, i.kind) == ("not stored", "certificate") and "Permission denied" in i.why
+        assert cs.main(["missing"]) == 1 and i.command in _stop(tree)["reason"]
+    finally:
+        tree.store.chmod(0o755)
+    q = subprocess.run(["bash", "-c", i.command.replace("python3", sys.executable, 1)], capture_output=True, text=True)
+    assert q.returncode == 0, q.stderr                              # the command it names stores it
+    assert cs.missing([tree.root]) == [] and [f.suffix for f in run.WORK.iterdir()] == [".lean"]
+
+
+def test_api_check_keeps_its_verdict_when_the_pins_cannot_be_read(tree: SimpleNamespace) -> None:
+    pins = tree.root / "gates" / "replay" / "binaries.toml"
+    held = pins.read_text()
+    pins.write_text("not toml [[[")
+    r = api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert)
+    assert r["verdict"] == "PASS" and "TOMLDecodeError" in r["provenance"]["certificate_store_error"]
+    assert [i.state for i in cs.missing([tree.root])] == ["not stored"]
+    pins.write_text(held)
+    api.check(json.loads(tree.cert.read_text()), cert_path=tree.cert)
+    assert cs.missing([tree.root]) == [] and [f.suffix for f in run.WORK.iterdir()] == [".lean"]     # no note stays
 
 
 # ------------------------------------------------------------------ unsigned records count for nothing
@@ -361,6 +484,16 @@ def _answer(own: list[declcert.Name]) -> dict[str, Any]:
             "closure_sha256": g3._sha256_file(EXPORT), "axioms": ["propext"], "skipped": []}  # pyright: ignore[reportPrivateUsage]
 
 
+def built(proj: Path, name: str, src: Path) -> None:
+    """What `lake build` leaves: an .olean file and the trace that names the source and holds the hash of its text."""
+    o = cs.olean_file(proj, name)
+    o.parent.mkdir(parents=True, exist_ok=True)
+    o.write_bytes(b"olean " + name.rsplit(".", 1)[-1].encode())
+    o.with_suffix(".trace").write_text(json.dumps({"schemaVersion": "2025-09-10", "inputs": [
+        ["deps", [["imports", "00000000000006bb"]]], ["Lean 4.35.0", "407ce514b71d5a10"],
+        [str(src), cs.lake_text_hash(src.read_bytes())], ["options", "00000000000006bb"]]}))
+
+
 @pytest.fixture()
 def module(tree: SimpleNamespace) -> SimpleNamespace:
     """A built module Paper.Main that imports Paper.Base, whose theorems are those of the fixture export."""
@@ -375,9 +508,7 @@ def module(tree: SimpleNamespace) -> SimpleNamespace:
     src.write_text("import Paper.Base\n/- theorem gone : False -/\n" +
                    "".join(f"theorem {declcert.dotted(n)} : True := trivial\n" for n in own))
     for m in ("Base", "Main"):
-        o = cs.olean_file(proj, f"Paper.{m}")
-        o.parent.mkdir(parents=True, exist_ok=True)
-        o.write_bytes(b"olean " + m.encode())
+        built(proj, f"Paper.{m}", proj / "Paper" / f"{m}.lean")
     a = _answer(own)
     tree.__dict__.update(proj=proj, src=src, own=own, answer=a, checker=always(a))
     return tree
@@ -407,9 +538,80 @@ def test_a_module_is_stored_and_copied_beside_the_paper(module: SimpleNamespace)
     assert again["stored"] == r["stored"] and copy.read_bytes() == p.read_bytes()
 
 
+def test_lake_text_hash() -> None:
+    """Values lake 4.35.0 wrote to the traces of gates/fixtures/g2/pass_project_covered/proj; and a file with CRLF,
+    which lake reads as LF."""
+    p = REPO / "gates" / "fixtures" / "g2" / "pass_project_covered" / "proj"
+    assert cs.lake_text_hash((p / "Fix.lean").read_bytes()) == "a4a397b218b501af"
+    assert cs.lake_text_hash((p / "Fix" / "A.lean").read_bytes()) == "a6df0fdc3f52441d"
+    assert cs.lake_text_hash(b"import Fix.A\r\n") == cs.lake_text_hash(b"import Fix.A\n") == "a4a397b218b501af"
+
+
+def test_a_source_that_was_not_built_is_refused(module: SimpleNamespace, tmp_path: Path) -> None:
+    """--source naming a file with the same theorem names and other statements."""
+    other = tmp_path / "Other.lean"
+    other.write_text(module.src.read_text().replace(": True := trivial", ": 1 = 2 := by exact myth"))
+    r = certify(module, source=other, out=tmp_path / "paper")
+    assert r["verdict"] == "ERROR" and "not the text" in r["reasons"][0], r
+    assert files(module.store) == [] and not (tmp_path / "paper").exists()
+    same = tmp_path / "Same.lean"
+    same.write_bytes(module.src.read_bytes())               # the same text under another name is what was built
+    assert certify(module, source=same)["verdict"] == "ACCEPT"
+
+
+def test_a_stale_copy_of_a_source_is_not_taken_for_the_built_one(module: SimpleNamespace) -> None:
+    for name in ("Main", "Base"):
+        new = module.proj / "src" / "Paper" / f"{name}.lean"
+        new.parent.mkdir(parents=True, exist_ok=True)
+        new.write_text((module.proj / "Paper" / f"{name}.lean").read_text() + "-- the built one\n")
+        built(module.proj, f"Paper.{name}", new)
+    (module.proj / "lakefile.toml").write_text('name = "Paper"\nsrcDir = "src"\n')
+    r = certify(module)
+    assert r["verdict"] == "ACCEPT", r
+    src = cs.read_module(Path(r["stored"]).read_bytes())[0]["sources"]
+    assert {k: v["path"] for k, v in src.items()} == {"Paper.Main": "src/Paper/Main.lean", "Paper.Base": "src/Paper/Base.lean"}
+
+
+@pytest.mark.parametrize("name", ["Main", "Base"])
+@pytest.mark.parametrize("trace", [None, "[]", "x", '{"inputs": []}', '{"inputs": [["/a/Paper/Other.lean", "0000000000000000"]]}'])
+def test_without_a_trace_of_the_source_nothing_is_stored(module: SimpleNamespace, name: str, trace: str | None) -> None:
+    t = cs.olean_file(module.proj, f"Paper.{name}").with_suffix(".trace")
+    if trace is None:
+        t.unlink()
+    else:
+        t.write_text(trace)
+    r = certify(module)
+    assert r["verdict"] == "ERROR" and f"Paper.{name}" in r["reasons"][0] and files(module.store) == [], r
+
+
+def test_an_edited_run_of_a_module_certificate_is_refused(module: SimpleNamespace) -> None:
+    p = Path(certify(module)["stored"])
+    h, rows = cs.read_module(p.read_bytes())
+    p.write_bytes(cs.encode(h | {"run": {"at": "2020-01-01T00:00:00Z"}}, rows))
+    assert any("was edited" in x for x in cs.check_module(p, module.proj))
+
+
+@pytest.mark.parametrize("edit", [{"imported": None}, {"imported": 5}, {"module": ["x"]}, {"theorems": 1}, {"axioms": 3},
+                                  {"sources": {"Paper.Main": None}}, {"sources": "other"}, {"packages": 1}, {"run": 1}])
+def test_a_malformed_record_is_refused_and_hides_nothing(module: SimpleNamespace, edit: dict[str, Any]) -> None:
+    """One bad file in the store must not stop the list."""
+    p = Path(certify(module)["stored"])
+    h, rows = cs.read_module(p.read_bytes())
+    p.unlink()
+    if edit == {"sources": "other"}:
+        edit = {"sources": h["sources"] | {"Paper.Base": None}}
+    h |= edit
+    h["key"] = cs.content_key(h, rows)
+    f = p.with_name(h["key"] + ".jsonl")
+    f.write_bytes(cs.encode(cs.sealed(h), rows))
+    assert cs.check_module(f, module.proj) != []
+    assert "Paper.Base" in [i.name for i in cs.missing([module.root])]
+
+
 def test_a_theorem_the_certificate_does_not_speak_for_is_said(module: SimpleNamespace,
                                                                capsys: pytest.CaptureFixture[str]) -> None:
     module.src.write_text(module.src.read_text() + "theorem unseen : True := trivial\n")
+    built(module.proj, "Paper.Main", module.src)
     r = certify(module)
     assert r["verdict"] == "ACCEPT" and r["not_covered"] == ["unseen"]
     assert cs.main(["check", r["stored"], "--project", str(module.proj)]) == 0
@@ -464,6 +666,7 @@ def test_an_edited_module_certificate_is_refused(module: SimpleNamespace, tmp_pa
     EDITS[edit](h, rows)
     if rekeyed:
         h["key"] = cs.content_key(h, rows)
+        h = cs.sealed(h)
     f = tmp_path / "forged.modulecert.jsonl"
     f.write_bytes(cs.encode(h, rows))
     why = cs.check_module(f, module.proj)
@@ -483,7 +686,7 @@ def test_a_dropped_row_is_named_twice_over(module: SimpleNamespace) -> None:
 def test_a_small_edit_is_caught_by_the_key_alone(module: SimpleNamespace, tmp_path: Path) -> None:
     h, rows = cs.read_module(Path(certify(module)["stored"]).read_bytes())
     f = tmp_path / "x.modulecert.jsonl"
-    f.write_bytes(cs.encode(h | {"closure_declarations": 1}, rows))
+    f.write_bytes(cs.encode(cs.sealed(h | {"closure_declarations": 1}), rows))
     assert cs.check_module(f, module.proj) == ["the key is not the hash of the content"]
 
 
@@ -514,6 +717,7 @@ def test_a_theorem_of_the_source_must_be_in_the_certificate(module: SimpleNamesp
     h |= {"imported": a["imported"], "declarations": len(a["rows"]),
           "theorems": sorted(declcert.dotted(tuple(r["name"])) for r in a["rows"] if r["kind"] == "thm")}
     h["key"] = cs.content_key(h, a["rows"])
+    h = cs.sealed(h)
     f = tmp_path / "short.modulecert.jsonl"
     f.write_bytes(cs.encode(h, a["rows"]))
     (why,) = cs.check_module(f, module.proj)

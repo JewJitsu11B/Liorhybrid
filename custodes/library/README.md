@@ -72,9 +72,13 @@ python3 -m custodes_cert.certstore missing
 ```
 
 - `module` needs a built module. It exports the module with its closure and both kernels check all of it, in a
-  child process that reuses nothing and has no signing key.
+  child process that reuses nothing and has no signing key. The source it records must be the text that lake's build
+  trace (the `.trace` file beside the `.olean`) says was built; a file named with `--source` is held to the same.
 - `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
-  dependency, pin or source, a theorem of the source that is not in the file, and a duplicate or dropped line.
+  dependency, pin or source, a theorem of the source that is not in the file, and a duplicate or dropped line. For a
+  tool certificate it derives the Lean source again and compares its hash and the name of the result. Each record
+  holds the hash of all of itself, so any edited field is refused; a forger who computes that hash again is stopped
+  only where a field can be derived.
 - `missing` runs no Lean. It names every built module and accepted certificate with no stored record, and the
   command that stores it. It compares contents, not dates. A file checked with `lake env lean FILE` leaves no
   `.olean` file, so it cannot be listed.

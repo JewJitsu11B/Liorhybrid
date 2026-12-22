@@ -767,9 +767,9 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
         from . import certstore     # not at the top: certstore imports this module
         try:                        # R040: the certificate and its verdict, apart from the reuse record above
             prov["certificate_stored"] = str(certstore.store_tool(c, v, inputs, max_hb, st))
-        except (certstore.StoreError, OSError) as ex:
-            prov["certificate_store_error"] = str(ex)
-            print(f"custodes_cert.api: ACCEPTED BUT NOT STORED: {ex}", file=sys.stderr)
+            certstore.now_stored(v)
+        except Exception as ex:  # noqa: BLE001 - the verdict stands whatever the store does; the failure is named
+            prov["certificate_store_error"] = certstore.not_stored(c, v, ex, cert_path, "custodes_cert.api")
         return _respond("check", "PASS", "kernel", data, [], t0, prov)
     reason = str(v.get("reason", ""))
     if v["verdict"] == "REJECT":
