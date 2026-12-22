@@ -22,10 +22,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -200,6 +202,24 @@ open Lean Elab Command Meta in
 """)
 
 
+def _store(cp: Path, cert: dict[str, Any]) -> None:
+    """Write a certificate whole or not at all. One that is there and audits clean stays as it is, with its
+    signature; the key covers the declaration, statement and pins, so it says the same."""
+    try:
+        old: object = json.loads(cp.read_text(encoding="utf-8"))
+        if not audit(old) and schema.is_obj(old) and old.get("reuse_key") == cert["reuse_key"]:
+            return
+    except (OSError, ValueError):
+        pass
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cp.with_name(f".{cp.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        tmp.write_text(json.dumps(cert, indent=1, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, cp)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None = None) -> dict[str, Any]:
     """Replay DECL's closure in both kernels (and leanchecker on the .olean) and store a lemma certificate."""
     if not re.fullmatch(r"[A-Za-z_][\w.'₀-₉]*", decl) or not all(re.fullmatch(r"[A-Za-z_][\w.]*", m) for m in imports):
@@ -261,9 +281,9 @@ def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None =
     cert = make(decl, str(info["module"]), statement, axioms, pins, replay) | {"at": when, "kind": info["kind"],
                                                                              "statement_pp": str(info["pp"])}
     cp = cert_path(store, cert["reuse_key"])
-    cp.parent.mkdir(parents=True, exist_ok=True)
-    cp.write_text(json.dumps(cert, indent=1, ensure_ascii=False), encoding="utf-8")
-    return {"verdict": "PASS" if passed else "REJECT", "trust": cert["trust"], "certificate": str(cp),
+    if passed:              # R040: a failed replay leaves its run record above, never a certificate
+        _store(cp, cert)
+    return {"verdict": "PASS" if passed else "REJECT", "trust": cert["trust"], "certificate": str(cp) if passed else None,
             "run_record": str(rp), "reuse_key": cert["reuse_key"], "closure_decls": len(names),
             "axioms": axioms, "findings": rep.findings, "seconds": round(time.monotonic() - t0, 1)}
 

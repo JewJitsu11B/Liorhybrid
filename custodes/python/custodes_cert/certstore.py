@@ -1,0 +1,957 @@
+"""Certificates stored as they are made (ruling R040, 22 December 2026).
+
+What is accepted is written to the Alexandria store at once, under `accepted/`:
+
+    accepted/certificates/<sha256>.json   a tool certificate, by its own digest (schema.digest)
+    accepted/verdicts/<key>.json          its verdict, custodes.acceptedcert/1; the key is api.reuse_key over
+                                          api.reuse_inputs: what decided the verdict
+    accepted/modules/<key>.jsonl          a Lean module certificate, custodes.modulecert/1; the key is the sha256 of
+                                          its content
+
+Everything here is UNSIGNED and says so. No signing key is read. No gate, release or reuse path reads these folders:
+they are apart from `checks/`, `lemmas/`, `decls/` and the receipts, which such paths do read. A stored record is evidence that a
+check was made, not authority: whoever can write the file can write a consistent false one.
+
+    python -m custodes_cert.certstore module MODULE... [--project DIR] [--source FILE] [--out DIR]
+    python -m custodes_cert.certstore check FILE... [--project DIR] [--source FILE]
+    python -m custodes_cert.certstore missing [--root DIR]... [--json]
+
+`module` certifies a module that `lake build` has built: gates/g3_replay.py exports it with its closure and both
+kernels check all of it (about a minute, several GB). It runs in a child process with an empty temporary store and no
+signing key, so it reuses nothing, signs nothing and leaves the real store's bundles alone. The certificate holds one
+line per declaration of the module with the key of declcert.compute_keys, which chains through every dependency.
+`check` needs no Lean. `missing` names what was made and is not stored: modules by the content of their .olean files,
+tool certificates by the Lean source of the check. A source left in .work/certs with no verdict is `unknown`: it
+shows that a check began, not how it ended.
+
+A record's content is what was checked; `run` holds when and where. The same content twice is one record and the
+first stays; different content under one key is refused.
+
+Exit codes: 0 done (check: holds; missing: nothing), 1 refused (check: does not hold; missing: something), 2 error."""
+from __future__ import annotations
+
+import argparse
+import errno
+import hashlib
+import json
+import os
+import re
+import shlex
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from . import api, certbatch, declcert, emit, lemmacert, run, schema, treehash
+from .declcert import Name
+
+TOOL_SCHEMA = "custodes.acceptedcert/1"
+MODULE_SCHEMA = "custodes.modulecert/1"
+NOTICE = "unsigned: not valid for release or reuse"
+SUFFIX = ".modulecert.jsonl"
+UNSTORED = ".unstored.json"
+KERNELS_NOTE = "leanchecker and nanoda accept"      # the end of check_export's note when both kernels passed
+MODULE_NAME = re.compile(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*")
+HEX = re.compile(r"[0-9a-f]{64}")
+
+Doc = dict[str, Any]
+
+
+class StoreError(RuntimeError):
+    """Nothing was stored, for the reason given."""
+
+
+# ------------------------------------------------------------------ the store
+
+def _git_top(where: Path) -> Path | None:
+    try:
+        r = subprocess.run(["git", "-C", str(where), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                           timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return Path(r.stdout.strip()).resolve() if r.returncode == 0 and r.stdout.strip() else None
+
+
+def folder(store: Path | None = None) -> Path:
+    """`accepted/` of the store. A store inside the checkout is refused, wherever in the repository it lies."""
+    try:
+        st = (store if store is not None else api.store_dir()).expanduser().resolve()
+    except RuntimeError as e:
+        raise StoreError(str(e)) from e
+    for top in {api.root().resolve(), _git_top(api.root()) or api.root().resolve()}:
+        if st.is_relative_to(top):
+            raise StoreError(f"the Alexandria store {st} lies inside the checkout {top}; set CUSTODES_ALEXANDRIA to a "
+                             "folder outside it")
+    return st / "accepted"
+
+
+def _sync_dir(d: Path) -> None:
+    try:
+        fd = os.open(d, os.O_RDONLY)
+    except OSError:
+        return              # a system that cannot open a folder
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def _write_new(p: Path, data: bytes) -> None:
+    with open(p, "xb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
+def put(path: Path, data: bytes, same: Callable[[bytes], bool]) -> bool:
+    """Create `path` with `data`, whole or not at all, and never replace a file. True if this call created it, False
+    if the same content was there already. Different content under the name is refused."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        _write_new(tmp, data)
+        try:
+            os.link(tmp, path)
+            _sync_dir(path.parent)
+            return True
+        except FileExistsError:
+            pass
+        except OSError as e:
+            if e.errno not in (errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.EMLINK):
+                raise
+            try:            # no hard links here: exclusive creation; a reader refuses a half-written record
+                _write_new(path, data)
+                _sync_dir(path.parent)
+                return True
+            except FileExistsError:
+                pass
+    finally:
+        tmp.unlink(missing_ok=True)
+    for wait in (0.0, 0.2, 0.5, 1.0):       # another writer may still be writing (only without hard links)
+        time.sleep(wait)
+        if same(path.read_bytes()):
+            return False
+    raise StoreError(f"different content under one key: {path} (sha256 {_sha(path.read_bytes())[:16]}) is kept; the "
+                     f"new record (sha256 {_sha(data)[:16]}) is not stored")
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _content(doc: Mapping[str, Any]) -> Doc:
+    """A record without what describes the run and without its own key."""
+    return {k: v for k, v in doc.items() if k not in ("run", "key")}
+
+
+# ------------------------------------------------------------------ tool certificates
+
+def check_inputs(cert: Doc, max_heartbeats: int | None = None) -> dict[str, str]:
+    """api.reuse_inputs. The kernel root that `custodiet setup lean` made is not a git work tree, where that function
+    cannot hash the library; its files are then hashed by name and content, as an input of another name."""
+    try:
+        return api.reuse_inputs(cert, max_heartbeats)
+    except treehash.TreeHashError:
+        lean = run.LEAN_DIR
+        src, _ = emit.emit(cert, run.auto_band(cert), "auto", max_heartbeats)
+        files = [[p.relative_to(lean).as_posix(), _sha(p.read_bytes())] for p in sorted(lean.rglob("*"))
+                 if ".lake" not in p.relative_to(lean).parts and p.is_file()]
+        out = {"cert_sha256": schema.digest(cert), "lean_sha256": _sha(src.encode()),
+               "toolchain": (lean / "lean-toolchain").read_text().strip(),
+               "manifest_sha256": _sha((lean / "lake-manifest.json").read_bytes()),
+               "library_files": _sha(schema.canonical(files).encode())}
+        if max_heartbeats is not None:
+            out["max_heartbeats"] = str(max_heartbeats)
+        return out
+
+
+def _verdict_problems(rec: object) -> list[str]:
+    """What is wrong with a verdict record taken by itself."""
+    if not schema.is_obj(rec):
+        return ["not an object"]
+    r: Doc = rec
+    if r.get("schema") != TOOL_SCHEMA:
+        return [f"schema {r.get('schema')!r}, not {TOOL_SCHEMA}"]
+    out: list[str] = []
+    ins: object = r.get("inputs")
+    if not schema.is_obj(ins) or not all(isinstance(v, str) for v in ins.values()):
+        return ["no inputs"]
+    if api.reuse_key({str(k): str(v) for k, v in ins.items()}) != r.get("key"):
+        out.append("the key is not the hash of the recorded inputs")
+    if r.get("verdict") != "ACCEPT":
+        out.append(f"verdict {r.get('verdict')!r}: only ACCEPT is a certificate")
+    if r.get("signed") is not False or r.get("notice") != NOTICE:
+        out.append("the record does not say that it is unsigned")
+    if ins.get("cert_sha256") != r.get("certificate_sha256"):
+        out.append("the inputs name another certificate")
+    ax: object = r.get("axioms")
+    if not schema.is_list(ax) or not {str(a) for a in ax} <= run.ALLOWED:
+        out.append("axioms missing or not permitted")
+    if not HEX.fullmatch(str(r.get("lean_sha256"))):
+        out.append("no lean_sha256")
+    return out
+
+
+def check_verdict(path: Path) -> list[str]:
+    """Problems of a stored verdict record and the certificate it names, read again from both files."""
+    try:
+        rec: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"unreadable: {type(e).__name__}: {e}"]
+    out = _verdict_problems(rec)
+    if not schema.is_obj(rec):
+        return out
+    if rec.get("key") != path.stem:
+        out.append("filed under another key")
+    sha = str(rec.get("certificate_sha256"))
+    cp = path.parent.parent / "certificates" / f"{sha}.json"
+    try:
+        c = schema.checked(json.loads(cp.read_text(encoding="utf-8")))
+        if c["sha256"] != sha:
+            out.append(f"the certificate {cp.name} holds another certificate")
+        if c["spec_id"] != rec.get("spec_id"):
+            out.append("the certificate is of another spec")
+    except (OSError, ValueError) as e:
+        out.append(f"certificate {cp.name}: {type(e).__name__}: {e}")
+    return out
+
+
+def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, str], max_heartbeats: int | None = None,
+               store: Path | None = None) -> Path:
+    """Store an accepted certificate, then its verdict; the path of the verdict. `before`: check_inputs as they were
+    before the check. Refused for any other verdict, and when an input changed while the check ran."""
+    if verdict.get("verdict") != "ACCEPT":
+        raise StoreError(f"verdict {verdict.get('verdict')!r}: only ACCEPT is stored")
+    try:
+        c = schema.checked(cert)
+        after = check_inputs(c, max_heartbeats)
+        src, res = emit.emit(c, run.auto_band(c), "auto", max_heartbeats)
+    except (ValueError, KeyError, TypeError) as e:
+        raise StoreError(f"not a certificate: {e}") from e
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    if changed:
+        raise StoreError(f"changed while the check ran: {', '.join(changed)}")
+    if verdict.get("lean_sha256") != _sha(f"{src}\n#print axioms {res}\n".encode()):
+        raise StoreError("the verdict is about another Lean source than the one this certificate gives")
+    key = api.reuse_key(after)
+    prov: object = verdict.get("provenance")
+    rec: Doc = {"schema": TOOL_SCHEMA, "signed": False, "notice": NOTICE, "verdict": "ACCEPT",
+                "certificate_sha256": c["sha256"], "spec_id": c["spec_id"], "result": verdict.get("result"),
+                "lean_sha256": verdict["lean_sha256"], "axioms": sorted(str(a) for a in verdict.get("axioms", ["?"])),
+                "toolchain": after["toolchain"], "pins": lemmacert.env_pins(run.LEAN_DIR), "inputs": after, "key": key,
+                "run": {"at": _now(), "host": socket.gethostname(), "engine": verdict.get("engine"),
+                        "band_rows": verdict.get("band_rows"), "provenance": prov}}
+    problems = _verdict_problems(rec)
+    if problems:
+        raise StoreError("; ".join(problems))
+    d = folder(store)
+    envelope = {k: c[k] for k in api.ENVELOPE}
+
+    def same_cert(old: bytes) -> bool:
+        return old == cert_bytes
+
+    def same_verdict(old: bytes) -> bool:
+        try:
+            o: object = json.loads(old)
+        except ValueError:
+            return False
+        return schema.is_obj(o) and _content(o) == _content(rec) and o.get("key") == key
+
+    cert_bytes = (schema.canonical(envelope) + "\n").encode()
+    put(d / "certificates" / f"{c['sha256']}.json", cert_bytes, same_cert)
+    vp = d / "verdicts" / f"{key}.json"
+    put(vp, (json.dumps(rec, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode(), same_verdict)
+    return vp
+
+
+class Pending:
+    """One certificate from the command line: its inputs read before the check, the record written after it. Nothing
+    here changes a verdict or raises: a failure is one plain line on stderr, and a note beside the emitted source so
+    that `missing` names it."""
+
+    def __init__(self, cert: object, path: Path, max_heartbeats: int | None = None) -> None:
+        self.cert, self.path, self.hb = cert, path, max_heartbeats
+        self.before: dict[str, str] = {}
+        self.error = ""
+        try:
+            if schema.is_obj(cert):
+                self.before = check_inputs(cert, max_heartbeats)
+        except Exception as e:  # noqa: BLE001 - reported by finish, and only if the kernel accepts
+            self.error = f"the inputs could not be read before the check: {type(e).__name__}: {e}"
+
+    def finish(self, verdict: Mapping[str, Any]) -> Path | None:
+        if verdict.get("verdict") != "ACCEPT":
+            return None
+        note = run.WORK / f"{str(verdict.get('cert_sha256'))[:16]}{UNSTORED}"
+        try:
+            if self.error:
+                raise StoreError(self.error)
+            p = store_tool(self.cert, verdict, self.before, self.hb)
+        except Exception as e:  # noqa: BLE001 - the verdict stands whatever the store does
+            why = str(e) if isinstance(e, StoreError) else f"{type(e).__name__}: {e}"
+            again = tool_command(self.path)
+            print(f"custodes_cert.run: ACCEPTED BUT NOT STORED: {why}. To store it, repair the cause and run: {again}",
+                  file=sys.stderr)
+            try:
+                note.write_text(json.dumps({"lean_sha256": verdict.get("lean_sha256"), "reason": why, "at": _now(),
+                                            "certificate": str(self.path), "command": again}), encoding="utf-8")
+            except OSError as e2:
+                print(f"custodes_cert.run: the note {note} could not be written either: {e2}", file=sys.stderr)
+            return None
+        print(f"custodes_cert.run: stored ({NOTICE}): {p}", file=sys.stderr)
+        try:
+            note.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return p
+
+
+# ------------------------------------------------------------------ Lean modules: sources and .olean files
+
+def _packages(project: Path) -> tuple[dict[str, str], list[Path]]:
+    """name -> revision ("path" for a package given by a path), and the folders of the packages given by a path."""
+    m: object = json.loads((project / "lake-manifest.json").read_text(encoding="utf-8"))
+    pk: object = m.get("packages", []) if schema.is_obj(m) else []
+    revs: dict[str, str] = {}
+    dirs: list[Path] = []
+    for p in pk if schema.is_list(pk) else []:
+        if not schema.is_obj(p):
+            continue
+        revs[str(p.get("name"))] = str(p.get("rev") or "path")
+        if p.get("type") == "path" and "packages" not in Path(str(p.get("dir"))).parts:
+            dirs.append((project / str(p.get("dir"))).resolve())
+    return revs, dirs
+
+
+def _source_roots(package: Path) -> list[Path]:
+    out = [package]
+    for name in ("lakefile.toml", "lakefile.lean"):
+        f = package / name
+        if f.is_file():
+            text = f.read_text(encoding="utf-8", errors="replace")
+            out += [(package / m).resolve() for m in re.findall(r'srcDir\s*:?=\s*"([^"]+)"', text)]
+    return out
+
+
+def olean_file(package: Path, module: str) -> Path:
+    return package / ".lake" / "build" / "lib" / "lean" / (module.replace(".", "/") + ".olean")
+
+
+def olean_sha(olean: Path) -> str:
+    """One hash over every part of a built module (.olean, .olean.server, .olean.private)."""
+    parts = [p for p in olean.parent.glob(olean.name + "*") if p.suffix != ".hash" and p.is_file()]
+    return _sha(schema.canonical([[p.name[len(olean.stem):], _sha(p.read_bytes())] for p in sorted(parts)]).encode())
+
+
+def find_source(package: Path, module: str) -> Path | None:
+    rel = module.replace(".", "/") + ".lean"
+    return next((r / rel for r in _source_roots(package) if (r / rel).is_file()), None)
+
+
+def local_modules(project: Path, module: str, source: Path | None = None) -> dict[str, dict[str, str]]:
+    """The module and every module of this project (and of packages given by a path) that it imports, transitively:
+    source path from the project, sha256 of the source, and hash of the .olean files."""
+    packages = [project, *_packages(project)[1]]
+    out: dict[str, dict[str, str]] = {}
+    todo = [module]
+    while todo:
+        m = todo.pop()
+        if m in out:
+            continue
+        for pkg in packages:
+            src = source if source is not None and m == module else find_source(pkg, m)
+            if src is not None and olean_file(pkg, m).is_file():
+                out[m] = {"path": Path(os.path.relpath(src, project)).as_posix(), "sha256": _sha(src.read_bytes()),
+                          "olean_sha256": olean_sha(olean_file(pkg, m))}
+                imports = certbatch.imports_of(src)
+                if certbatch.UNREAD in imports:
+                    raise StoreError(f"an import of {src} cannot be read")
+                todo += imports
+                break
+            if m == module:
+                raise StoreError(f"{m}: no source file or no .olean in {project}; name the source with --source, or "
+                                 f"build it: lake build {m}")
+    return out
+
+
+_CHAR = re.compile(r"'(?:\\(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'")
+_RAW = re.compile(r'r(#*)"')
+_THEOREM = re.compile(r"(?<![\w.«'])(?:theorem|lemma)\s+((?:«[^»\n]*»|[^\s:({\[⦃«])+)")
+
+
+def code_text(text: str) -> str:
+    """Lean source without comments (block comments nest) and without the content of strings."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        word = i > 0 and (text[i - 1].isalnum() or text[i - 1] in "_'")
+        if text.startswith("--", i):
+            i = text.find("\n", i)
+            i = n if i < 0 else i
+        elif text.startswith("/-", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if text.startswith("/-", i):
+                    depth, i = depth + 1, i + 2
+                elif text.startswith("-/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+            out.append(" ")
+        elif text[i] == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+            out.append('""')
+        elif not word and (m := _RAW.match(text, i)):
+            end = text.find('"' + m.group(1), m.end())
+            i = n if end < 0 else end + 1 + len(m.group(1))
+            out.append('""')
+        elif not word and (m := _CHAR.match(text, i)):
+            i = m.end()
+            out.append(" ")
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def theorem_names(text: str) -> list[str]:
+    """The names after `theorem` and `lemma` in a source, as written there (without their namespace)."""
+    out: list[str] = []
+    for w in _THEOREM.findall(code_text(text)):
+        name = str(w).replace("«", "").replace("»", "").rstrip(".").removeprefix("_root_.")
+        if name and not name.startswith("$"):
+            out.append(name)
+    return out
+
+
+def unmatched(text: str, theorems: Iterable[str]) -> list[str]:
+    """Theorems the source names and `theorems` (full names) does not hold."""
+    tails = {t[i:] for t in theorems for i in [0, *(m.end() for m in re.finditer(r"\.", t))]}
+    return sorted({n for n in theorem_names(text) if n not in tails})
+
+
+# ------------------------------------------------------------------ module certificates
+
+def rows_of(facts: Mapping[Name, declcert.Facts], keys: Mapping[Name, str],
+            roots: Iterable[Name]) -> tuple[list[Doc], list[str]]:
+    """One row per declaration of every key node that holds a root (the module's own declarations), and the keys
+    those nodes depend on outside themselves: the imported ones. The fields are those of a declcert bundle line."""
+    mine = {keys[r] for r in roots}
+    nodes: dict[str, list[Name]] = {}
+    for n, k in keys.items():
+        if k in mine:
+            nodes.setdefault(k, []).append(n)
+    rows: list[Doc] = []
+    outside: set[str] = set()
+    for k, ms in nodes.items():
+        deps = sorted({keys[d] for m in ms for d in facts[m].deps} - {k})
+        outside |= set(deps) - mine
+        rows += [{"name": list(m), "kind": facts[m].kind, "type_hash": facts[m].type_hash,
+                  "value_hash": facts[m].value_hash, "deps": deps, "key": k} for m in ms]
+    rows.sort(key=lambda r: (declcert.dotted(tuple(r["name"])), json.dumps(r["name"])))
+    return rows, sorted(outside)
+
+
+def content_key(header: Mapping[str, Any], rows: list[Doc]) -> str:
+    return _sha(schema.canonical([_content(header), rows]).encode())
+
+
+def encode(header: Mapping[str, Any], rows: list[Doc]) -> bytes:
+    return "".join(schema.canonical(x) + "\n" for x in [header, *rows]).encode()
+
+
+def read_module(data: bytes) -> tuple[Doc, list[Doc]]:
+    """Header and rows of a module certificate; ValueError if it is not one."""
+    lines: list[object] = [json.loads(x) for x in data.decode("utf-8").splitlines() if x.strip()]
+    if not lines or not all(schema.is_obj(x) for x in lines):
+        raise ValueError("not JSON lines of objects")
+    docs: list[Doc] = [x for x in lines if schema.is_obj(x)]
+    if docs[0].get("schema") != MODULE_SCHEMA:
+        raise ValueError(f"schema {docs[0].get('schema')!r}, not {MODULE_SCHEMA}")
+    return docs[0], docs[1:]
+
+
+def _row_problems(h: Doc, rows: list[Doc]) -> list[str]:
+    out: list[str] = []
+    pins: Any = h.get("pins")
+    if not schema.is_obj(pins) or any(p not in pins for p in declcert.PIN_NAMES):
+        return ["no pins"]
+    if h.get("declarations") != len(rows) or not rows:
+        out.append(f"the header counts {h.get('declarations')} declarations, the file has {len(rows)}")
+    names: list[str] = []
+    nodes: dict[str, list[Doc]] = {}
+    for r in rows:
+        nm: object = r.get("name")
+        if not schema.is_list(nm) or not nm or not schema.is_list(r.get("deps")):
+            return [*out, "a row has no name or no dependency list"]
+        names.append(json.dumps(nm, ensure_ascii=False))
+        nodes.setdefault(str(r.get("key")), []).append(r)
+    out += [f"{n} is listed twice" for n in sorted({n for n in names if names.count(n) > 1})] \
+        if len(set(names)) != len(names) else []
+    imported = {str(k) for k in h.get("imported", [])}
+    used: set[str] = set()
+    for k, rs in nodes.items():
+        first = declcert.dotted(tuple(rs[0]["name"]))
+        deps = [str(d) for d in rs[0]["deps"]]
+        if any(r["deps"] != rs[0]["deps"] for r in rs):
+            out.append(f"{first}: the declarations of one key differ in their dependencies")
+        want = declcert.node_key([(tuple(r["name"]), str(r.get("kind")), str(r.get("type_hash")),
+                                   str(r.get("value_hash"))) for r in rs], str(h.get("toolchain")),
+                                 {str(a): str(b) for a, b in pins.items()}, deps)
+        if want != k:
+            out.append(f"{first}: its key does not follow from its name, kind, statement, value, dependencies, "
+                       "toolchain and pins")
+        lost = [d for d in deps if d not in nodes and d not in imported]
+        if lost:
+            out.append(f"{first}: dependency {lost[0][:16]} is neither a row nor an imported key")
+        used |= set(deps)
+    if imported != used - nodes.keys():
+        out.append("the imported keys are not those the rows depend on")
+    thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r.get("kind") == "thm")
+    if h.get("theorems") != thms:
+        out.append("the theorems listed in the header are not those of the rows")
+    return out
+
+
+def module_problems(h: Doc, rows: list[Doc]) -> list[str]:
+    """What a module certificate shows to be wrong by itself, with nothing else read."""
+    out = _row_problems(h, rows)
+    if h.get("key") != content_key(h, rows):
+        out.append("the key is not the hash of the content")
+    if h.get("signed") is not False or h.get("notice") != NOTICE:
+        out.append("the certificate does not say that it is unsigned")
+    if h.get("leanchecker") != "PASS" or h.get("nanoda") != "PASS":
+        out.append("both kernels' PASS is required")
+    ax: object = h.get("axioms")
+    if not schema.is_list(ax) or not {str(a) for a in ax} <= run.ALLOWED:
+        out.append("axioms missing or not permitted")
+    src: object = h.get("sources")
+    mine: object = src.get(h.get("module")) if schema.is_obj(src) else None
+    if not schema.is_obj(mine) or mine.get("sha256") != h.get("source_sha256"):
+        out.append("source_sha256 is not that of the module in `sources`")
+    if not HEX.fullmatch(str(h.get("closure_sha256"))):
+        out.append("no closure_sha256")
+    return out
+
+
+def _find_project(h: Doc, path: Path) -> Path | None:
+    for base in (_git_top(path.resolve().parent), _git_top(Path.cwd()), _git_top(api.root())):
+        if base is not None and (base / str(h.get("project")) / "lean-toolchain").is_file():
+            return (base / str(h.get("project"))).resolve()
+    return None
+
+
+def environment_problems(h: Doc, project: Path, source: Path | None = None) -> list[str]:
+    """Where a module certificate no longer fits the sources, packages, toolchain and pins as they are now."""
+    out: list[str] = []
+    tc = (project / "lean-toolchain").read_text(encoding="utf-8").strip()
+    if tc != h.get("toolchain"):
+        out.append(f"toolchain {h.get('toolchain')}, the project has {tc}")
+    f = api.root() / "gates" / "replay" / "binaries.toml"
+    table: Any = api.toml_loads(f.read_text(encoding="utf-8")).get(tc) if f.is_file() else None
+    if not schema.is_obj(table):
+        out.append(f"this checkout pins no binaries for {tc}, so the pins cannot be compared")
+    else:
+        out += [f"pin of {p} differs from this checkout's" for p in declcert.PIN_NAMES
+                if table.get(p) != h["pins"].get(p)]
+    if _packages(project)[0] != h.get("packages"):
+        out.append("the packages of lake-manifest.json changed")
+    for m, rec in sorted(h["sources"].items()):
+        p = source if source is not None and m == h.get("module") else project / str(rec.get("path"))
+        if not p.is_file():
+            out.append(f"source of {m} not found: {p}")
+        elif _sha(p.read_bytes()) != rec.get("sha256"):
+            out.append(f"source of {m} changed: {p}")
+        elif m == h.get("module"):
+            text = p.read_text(encoding="utf-8", errors="replace")
+            lost = [n for n in unmatched(text, h["theorems"]) if n not in h.get("text_unmatched", [])]
+            if lost:
+                out.append(f"theorems of the source are not in the certificate: {', '.join(lost[:5])}")
+    return out
+
+
+def check_module(path: Path, project: Path | None = None, source: Path | None = None) -> list[str]:
+    """Every reason a module certificate does not hold now; no Lean runs."""
+    try:
+        h, rows = read_module(path.read_bytes())
+    except (OSError, ValueError) as e:
+        return [f"unreadable: {type(e).__name__}: {e}"]
+    out = module_problems(h, rows)
+    if HEX.fullmatch(path.stem) and path.stem != h.get("key"):
+        out.append("filed under another key")
+    if out:
+        return out
+    proj = project if project is not None else _find_project(h, path)
+    if proj is None:
+        return [f"the Lean project {h.get('project')!r} was not found; name it with --project"]
+    try:
+        return environment_problems(h, proj.resolve(), source)
+    except (OSError, ValueError) as e:
+        return [f"the project {proj} cannot be read: {type(e).__name__}: {e}"]
+
+
+def _replay(project: Path, module: str, work: Path) -> Doc:
+    """In the child process: export, both kernels, cross-check and the .olean replay, all by gates/g3_replay.py."""
+    sys.path.insert(0, str(api.root()))
+    from gates import g3_replay as g3
+    from gates.common import GateError, Report, run as grun
+    rep = Report("CERTSTORE")
+    label = f"module {module}"
+    out: Doc = {"rows": [], "imported": []}
+    ud = work / "unit"
+    ud.mkdir()
+    exp, roots, dg = ud / "x.ndjson", ud / "x.roots", ud / "x.digest"
+    t0 = time.monotonic()
+    try:
+        r = grun(["lake", "build", "--no-build", module], project, 1800)
+        if r.returncode != 0:
+            raise GateError(f"{module} is not built from its current source; first run: lake build {module}")
+        if g3.check_pins(project, g3.PINS, rep):
+            g3.export_modules(project, [module], None, exp, roots)
+            g3.olean_digests(project, [module], None, dg, work)
+            g3.check_export(label, exp, roots, rep, ud, None, project, time.monotonic() - t0, dg, "modulecert",
+                            f"modulecert-{uuid.uuid4().hex}")
+            if not rep.findings:
+                g3.check_olean(label, project, [module], None, False, rep, ud)
+        if not rep.findings and not rep.reused:
+            read = ud / "kernel-export.ndjson"      # the private copy both kernels read
+            facts = g3.declcert_facts(read)
+            tc = (project / "lean-toolchain").read_text(encoding="utf-8").strip()
+            pins = {p: g3._pins(tc)[p] for p in declcert.PIN_NAMES}  # pyright: ignore[reportPrivateUsage]
+            keys = declcert.compute_keys(facts, tc, pins)
+            own: list[Name] = [tuple(json.loads(x)) for x in roots.read_text().splitlines() if x.strip()]
+            rows, imported = rows_of(facts, keys, own)
+            skipped = Path(f"{roots}.skipped").read_text().splitlines()
+            out |= {"rows": rows, "imported": imported, "toolchain": tc, "pins": pins, "closure_declarations": len(facts),
+                    "closure_sha256": g3._sha256_file(read),  # pyright: ignore[reportPrivateUsage]
+                    "axioms": sorted(declcert.dotted(a) for a in g3.scan_export(read)["axioms"]),
+                    "skipped": [declcert.dotted(tuple(json.loads(x))) for x in skipped if x.strip()]}
+    except (GateError, declcert.DeclCertError, OSError, KeyError, ValueError) as e:
+        rep.fail(f"{label}: {type(e).__name__}: {e}")
+    return out | {"findings": rep.findings, "notes": rep.notes, "reused": rep.reused}
+
+
+def child_env(work: Path) -> dict[str, str]:
+    """The child's environment: a store and receipts of its own, no signing key, no ledger, nothing reused."""
+    return {**os.environ, "CUSTODES_ALEXANDRIA": str(work / "store"), "CUSTODES_RECEIPT_STORE": str(work / "receipts"),
+            "CUSTODES_SIGNING_KEY": str(work / "no-key"), "CUSTODES_RECEIPT_WRITE": "0", "CUSTODES_DECLLEDGER": "off",
+            "CUSTODES_COLD": "1", "CUSTODES_ROOT": str(api.root()), "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": os.pathsep.join(x for x in (str(Path(__file__).resolve().parents[1]),
+                                                      os.environ.get("PYTHONPATH", "")) if x)}
+
+
+def replay(project: Path, module: str) -> Doc:
+    """_replay in a child process; its answer, or one that carries a finding."""
+    with tempfile.TemporaryDirectory(prefix="certstore-") as tds:
+        work = Path(tds)
+        ans = work / "answer.json"
+        r = subprocess.run([sys.executable, "-m", "custodes_cert.certstore", "_replay", module, "--project",
+                            str(project), "--work", str(work)], env=child_env(work), capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)
+        try:
+            got: object = json.loads(ans.read_text(encoding="utf-8")) if r.returncode == 0 else None
+        except (OSError, ValueError):
+            got = None
+        if schema.is_obj(got):
+            return got
+        return {"findings": [f"the replay did not finish (exit {r.returncode}): {(r.stderr or r.stdout)[-600:]}"]}
+
+
+def certify_module(module: str, project: Path, source: Path | None = None, out: Path | None = None,
+                   store: Path | None = None, checker: Callable[[Path, str], Doc] = replay) -> Doc:
+    """Check a built module in both kernels and store its certificate; with `out`, also there as
+    <module>.modulecert.jsonl. {"verdict": ACCEPT | REJECT | ERROR, ...}; nothing is stored unless ACCEPT."""
+    if not MODULE_NAME.fullmatch(module):
+        return {"verdict": "ERROR", "module": module, "reasons": ["not a module name"]}
+    project = project.expanduser().resolve()
+    try:
+        d = folder(store)
+        before = local_modules(project, module, source)
+        packages = _packages(project)[0]
+        t0 = time.monotonic()
+        a = checker(project, module)
+        findings = [str(x) for x in a.get("findings", ["no answer"])]
+        if findings:
+            verdict = "REJECT" if any("rejects" in x for x in findings) else "ERROR"
+            return {"verdict": verdict, "module": module, "reasons": findings}
+        if a.get("reused") or not any(str(n).endswith(KERNELS_NOTE) for n in a.get("notes", [])):
+            return {"verdict": "ERROR", "module": module, "reasons": ["no record that both kernels ran and accepted"]}
+        if local_modules(project, module, source) != before or _packages(project)[0] != packages:
+            raise StoreError("a source, an .olean file or lake-manifest.json changed while the check ran")
+        rows: list[Doc] = a["rows"]
+        thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r["kind"] == "thm")
+        src = source.resolve() if source is not None else project / before[module]["path"]
+        top = _git_top(project)
+        h: Doc = {"schema": MODULE_SCHEMA, "signed": False, "notice": NOTICE, "module": module,
+                  "project": Path(os.path.relpath(project, top)).as_posix() if top else str(project),
+                  "source_sha256": before[module]["sha256"], "sources": before, "packages": packages,
+                  "toolchain": a["toolchain"], "pins": a["pins"], "closure_sha256": a["closure_sha256"],
+                  "closure_declarations": a["closure_declarations"], "leanchecker": "PASS", "nanoda": "PASS",
+                  "axioms": a["axioms"], "declarations": len(rows), "theorems": thms, "imported": a["imported"],
+                  "not_replayed": a["skipped"],
+                  "text_unmatched": unmatched(src.read_text(encoding="utf-8", errors="replace"), thms)}
+        h["key"] = content_key(h, rows)
+        h["run"] = {"at": _now(), "host": socket.gethostname(), "seconds": round(time.monotonic() - t0, 1),
+                    "gate_commit": run._git_head()}  # pyright: ignore[reportPrivateUsage]
+        problems = module_problems(h, rows) + environment_problems(h, project, source)
+        if problems:
+            return {"verdict": "ERROR", "module": module, "reasons": problems}
+        data = encode(h, rows)
+
+        def same(old: bytes) -> bool:
+            try:
+                oh, orows = read_module(old)
+            except ValueError:
+                return False
+            return _content(oh) == _content(h) and orows == rows and oh.get("key") == h["key"]
+
+        p = d / "modules" / f"{h['key']}.jsonl"
+        put(p, data, same)
+        res: Doc = {"verdict": "ACCEPT", "module": module, "signed": False, "notice": NOTICE, "stored": str(p),
+                    "key": h["key"], "declarations": len(rows), "theorems": len(thms), "axioms": h["axioms"],
+                    "closure_declarations": h["closure_declarations"], "seconds": h["run"]["seconds"]}
+        if h["text_unmatched"] or h["not_replayed"]:    # said, not hidden: the certificate does not speak for these
+            res["not_covered"] = sorted({*h["text_unmatched"], *h["not_replayed"]})
+        if out is not None:         # the copy beside the paper follows the newest build, so this one is replaced
+            out.mkdir(parents=True, exist_ok=True)
+            cp = out / f"{module}{SUFFIX}"
+            tmp = cp.with_name(f".{cp.name}.{uuid.uuid4().hex}.tmp")
+            try:
+                _write_new(tmp, p.read_bytes())
+                os.replace(tmp, cp)
+            finally:
+                tmp.unlink(missing_ok=True)
+            res["copy"] = str(cp)
+        return res
+    except (StoreError, OSError, ValueError, KeyError, TypeError) as e:
+        return {"verdict": "ERROR", "module": module, "reasons": [f"nothing stored: {e}"]}
+
+
+# ------------------------------------------------------------------ what is missing
+
+@dataclass(frozen=True)
+class Item:
+    """Something that was made. state: `not stored`, `unknown` (a check began; its end is not recorded), or `this
+    machine only` (a cloud session: stored, but no pushed copy in the repository)."""
+    kind: str           # module or certificate
+    name: str
+    state: str
+    content: str        # hash of what was made: made again with other content, it is another item
+    mtime: float
+    why: str = ""
+    command: str = ""
+
+    @property
+    def id(self) -> str:
+        return f"{self.kind}:{self.name}:{self.content}:{self.state}"
+
+
+def _py() -> str:
+    return f"PYTHONPATH={shlex.quote(str(Path(__file__).resolve().parents[1]))} python3 -m custodes_cert."
+
+
+def tool_command(cert: Path) -> str:
+    return f"{_py()}run {shlex.quote(str(cert.resolve()))}"
+
+
+def module_command(module: str, project: Path) -> str:
+    return f"{_py()}certstore module {module} --project {shlex.quote(str(project))}"
+
+
+def _git_files(top: Path, *patterns: str) -> list[Path]:
+    r = subprocess.run(["git", "-C", str(top), "ls-files", "-co", "--exclude-standard", "-z", "--", *patterns],
+                       capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+    if r.returncode != 0:
+        raise StoreError(f"git ls-files failed in {top}: {r.stderr.decode(errors='replace').strip()}")
+    return [top / p for p in r.stdout.decode("utf-8", "surrogateescape").split("\0") if p]
+
+
+def projects(root: Path) -> list[Path]:
+    """Every Lean project of a checkout that has built modules; `root` itself when it is one outside git."""
+    top = _git_top(root)
+    files = _git_files(top, "lakefile.toml", "lakefile.lean", "*/lakefile.toml", "*/lakefile.lean") if top else \
+        [p for p in (root / "lakefile.toml", root / "lakefile.lean", root / "lean" / "lakefile.toml") if p.is_file()]
+    return sorted({f.parent for f in files if (f.parent / ".lake" / "build" / "lib" / "lean").is_dir()})
+
+
+@dataclass
+class _Known:
+    """What is stored: module name -> headers that hold, and the Lean sources of accepted certificates."""
+    modules: dict[str, list[tuple[Path, Doc]]] = field(default_factory=dict[str, list[tuple[Path, Doc]]])
+    lean: dict[str, Path] = field(default_factory=dict[str, Path])
+
+
+def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
+    d = folder(store)
+    kn = _Known()
+    copies = [p for t in tops for p in _git_files(t, f"*{SUFFIX}")]
+    for p in [*sorted((d / "modules").glob("*.jsonl")), *copies]:
+        try:
+            h, rows = read_module(p.read_bytes())
+        except (OSError, ValueError):
+            continue                # not a certificate that holds: what it stands for stays on the list
+        if not module_problems(h, rows) and (p in copies or p.stem == h["key"]):
+            kn.modules.setdefault(str(h["module"]), []).append((p, h))
+    for p in sorted((d / "verdicts").glob("*.json")):
+        if not check_verdict(p):
+            kn.lean[str(json.loads(p.read_text(encoding="utf-8"))["lean_sha256"])] = p
+    return kn
+
+
+def _pushed(copy: Path) -> bool:
+    """Whether the upstream branch holds this file with these bytes."""
+    def git(*a: str) -> str:
+        r = subprocess.run(["git", "-C", str(copy.parent), *a], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    there = git("rev-parse", f"@{{u}}:./{copy.name}")
+    return bool(there) and there == git("hash-object", copy.name)
+
+
+def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = False) -> list[Item]:
+    """Everything made in the checkouts at `roots` that is not stored, compared by content. No Lean, no kernel."""
+    roots = [r.expanduser().resolve() for r in roots]
+    tops = {t for r in roots if (t := _git_top(r)) is not None}
+    kn = _known(store, sorted(tops))
+    copies = {str(h["key"]) for v in kn.modules.values() for p, h in v if p.name.endswith(SUFFIX) and cloud and _pushed(p)}
+    out: list[Item] = []
+    for proj in sorted({p for r in roots for p in projects(r)}):
+        lib = proj / ".lake" / "build" / "lib" / "lean"
+        tc = (proj / "lean-toolchain").read_text(encoding="utf-8").strip() if (proj / "lean-toolchain").is_file() else ""
+        packages = [proj]
+        try:
+            packages += _packages(proj)[1]
+        except (OSError, ValueError):
+            pass
+        cache: dict[str, str] = {}
+
+        def now(m: str) -> str:
+            if m not in cache:
+                f = next((o for g in packages if (o := olean_file(g, m)).is_file()), None)  # noqa: B023
+                cache[m] = olean_sha(f) if f is not None else "absent"  # noqa: B023
+            return cache[m]  # noqa: B023
+
+        for o in sorted(lib.rglob("*.olean")):
+            m = ".".join(o.relative_to(lib).with_suffix("").parts)
+            mtime = o.stat().st_mtime
+            hits = [h for _, h in kn.modules.get(m, []) if h["toolchain"] == tc and m in h["sources"]
+                    and all(now(x) == s["olean_sha256"] for x, s in h["sources"].items())]
+            if not hits:
+                stale = m in kn.modules
+                out.append(Item("module", m, "not stored", now(m), mtime,
+                                f"built in {proj}, not certified" + ("; a stored certificate is of other content"
+                                                                      if stale else ""), module_command(m, proj)))
+            elif cloud and not any(h["key"] in copies for h in hits):
+                out.append(Item("module", m, "this machine only", now(m), mtime,
+                                "a cloud machine is not kept: write a copy with --out DIR, commit it and push it",
+                                f"{module_command(m, proj)} --out DIR"))
+    for r in roots:
+        for base in {r, r / "custodes"}:
+            for f in sorted((base / ".work" / "certs").glob("*.lean")):
+                sha = _sha(f.read_bytes())
+                if sha in kn.lean:
+                    continue
+                note, why, cmd, state = f.with_name(f.stem + UNSTORED), "a check began; no verdict is stored", "", "unknown"
+                if note.is_file():
+                    try:
+                        j: object = json.loads(note.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        j = None
+                    if schema.is_obj(j) and j.get("lean_sha256") == sha:
+                        state, why, cmd = "not stored", f"accepted, not stored: {j.get('reason')}", str(j.get("command"))
+                out.append(Item("certificate", f.stem, state, sha, f.stat().st_mtime, why, cmd))
+    return out
+
+
+def report(items: list[Item], limit: int = 0) -> list[str]:
+    """One line per item that is not stored, with its command; one line for the unknown ones together."""
+    out: list[str] = []
+    named = [i for i in items if i.state != "unknown"]
+    for i in named[:limit] if limit else named:
+        out.append(f"{i.state.upper()}: {i.kind} {i.name}: {i.why}\n    {i.command}")
+    if limit and len(named) > limit:
+        out.append(f"... and {len(named) - limit} more: {_py()}certstore missing")
+    unknown = [i.name for i in items if i.state == "unknown"]
+    if unknown:
+        out.append(f"UNKNOWN: {len(unknown)} certificate check(s) began and left no verdict (refused, stopped, or not "
+                   f"run from the command line), e.g. {unknown[0]}")
+    return out
+
+
+# ------------------------------------------------------------------ command line
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m custodes_cert.certstore", description=(__doc__ or "").split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("module", help="certify a built Lean module and store it (both kernels run)")
+    m.add_argument("modules", nargs="+")
+    m.add_argument("--out", type=Path, help="also write MODULE" + SUFFIX + " to this folder")
+    c = sub.add_parser("check", help="check stored records or module certificates; no Lean")
+    c.add_argument("files", nargs="+", type=Path)
+    for p in (m, c):
+        p.add_argument("--project", type=Path, help="the Lean project")
+        p.add_argument("--source", type=Path, help="the module's source file")
+    s = sub.add_parser("missing", help="name what was made and is not stored; no Lean")
+    s.add_argument("--root", type=Path, action="append", help="a checkout or Lean project (default: this checkout)")
+    s.add_argument("--json", action="store_true")
+    r = sub.add_parser("_replay")
+    r.add_argument("module")
+    r.add_argument("--project", type=Path, required=True)
+    r.add_argument("--work", type=Path, required=True)
+    a = ap.parse_args(argv)
+    if a.cmd == "_replay":
+        ans = _replay(a.project, a.module, a.work)
+        (a.work / "answer.json").write_text(json.dumps(ans), encoding="utf-8")
+        return 0
+    if a.cmd == "module":
+        if a.source is not None and len(a.modules) > 1:
+            print("certstore: --source names the source of one module", file=sys.stderr)
+            return 2
+        codes: list[int] = []
+        for name in a.modules:
+            res = certify_module(name, a.project or api.root() / "lean", a.source, a.out)
+            print(json.dumps(res, indent=1, ensure_ascii=False))
+            codes.append({"ACCEPT": 0, "REJECT": 1}.get(str(res["verdict"]), 2))
+        return max(codes)
+    if a.cmd == "check":
+        bad = 0
+        for f in a.files:
+            problems = check_verdict(f) if f.suffix == ".json" else check_module(f, a.project, a.source)
+            bad += bool(problems)
+            print(f"{'REFUSED' if problems else 'HOLDS'}: {f} ({NOTICE})")
+            for x in problems:
+                print(f"  {x}")
+            if not problems and f.suffix != ".json":
+                h = read_module(f.read_bytes())[0]
+                for x in sorted({*h.get("text_unmatched", []), *h.get("not_replayed", [])}):
+                    print(f"  not covered, as when it was made: {x}")
+        return 1 if bad else 0
+    try:
+        items = missing(a.root or [api.root()], cloud=os.environ.get("CLAUDE_CODE_REMOTE") == "true")
+    except (StoreError, OSError, subprocess.TimeoutExpired) as e:
+        print(f"certstore: the list could not be made: {e}", file=sys.stderr)
+        return 2
+    if a.json:
+        print(json.dumps([{**i.__dict__, "id": i.id} for i in items], indent=1, ensure_ascii=False))
+    else:
+        print("\n".join(report(items)) or "nothing missing")
+    return 1 if any(i.state == "not stored" for i in items) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

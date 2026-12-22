@@ -43,6 +43,47 @@ sha256sum "$f"      # equals the sha256 recorded for it in INDEX.jsonl
 `custodiet library fetch ARCHIVE` does all of this for every file of every pin set in an archive before it
 unpacks anything, and refuses the whole archive on one failure.
 
+## Certificates stored as they are made
+
+What the kernels accept is written to the local store (`~/.cache/custodes/alexandria`, or `CUSTODES_ALEXANDRIA`)
+at once, under `accepted/` (ruling R040). A store inside the checkout is refused. This folder of the repository is
+not touched.
+
+```
+accepted/
+  certificates/<sha256>.json    a tool certificate that `custodes_cert.run` or `custodes_cert.api check` accepted
+  verdicts/<key>.json           its verdict (custodes.acceptedcert/1): spec, Lean source hash, axioms, toolchain,
+                                pins, provenance, UTC time
+  modules/<key>.jsonl           a Lean module (custodes.modulecert/1): one line per declaration
+```
+
+**All of it is unsigned, and every record says so. An unsigned record never counts for a release or for reuse:** no
+gate, release step or reuse path reads `accepted/`. A record shows that a check was made on this machine. It cannot
+show that nobody wrote it by hand.
+
+A tool certificate is stored by the command that accepts it. If storing fails, the verdict and the exit code stay
+the same and stderr says `ACCEPTED BUT NOT STORED` with the reason. A Lean module is stored by one command, run
+from the `custodes` folder with `PYTHONPATH=python`:
+
+```
+python3 -m custodes_cert.certstore module Paper.Main --project DIR --out PAPER_DIR
+python3 -m custodes_cert.certstore check PAPER_DIR/Paper.Main.modulecert.jsonl
+python3 -m custodes_cert.certstore missing
+```
+
+- `module` needs a built module. It exports the module with its closure and both kernels check all of it, in a
+  child process that reuses nothing and has no signing key.
+- `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
+  dependency, pin or source, a theorem of the source that is not in the file, and a duplicate or dropped line.
+- `missing` runs no Lean. It names every built module and accepted certificate with no stored record, and the
+  command that stores it. It compares contents, not dates. A file checked with `lake env lean FILE` leaves no
+  `.olean` file, so it cannot be listed.
+
+In a Claude Code session the hooks of `.claude/settings.json` (`custodes_cert.certhook`) do the same after each
+command that builds Lean or runs a certificate, and hold the end of a turn once per item made in that session and
+not stored. They never start a kernel. A cloud machine is not kept: there an item stays on the list until a copy
+written with `--out` is committed and pushed.
+
 ## Choosing whether to use it
 
 Not recommended for normal use: the library exists for the maintainer and for rapid evaluation by others.
