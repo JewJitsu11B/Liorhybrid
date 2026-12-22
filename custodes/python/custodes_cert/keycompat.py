@@ -14,7 +14,9 @@ lookup that misses under the new key may accept such a record, read-only, under 
       definitions spell differently, the checking code, must be identical under the NEW definition: the old key
       names the code by file bytes, which pins one committed version of the keyed files, and that version's
       syntax-tree digest must equal today's. A record whose code is not a committed version (a dirty tree) has no
-      provable code input and is not accepted.
+      provable code input and is not accepted. The one exception is a pair of code versions admitted by WRAPPER_RULES
+      with a signed passing regression result (`result_problem`); for exactly that pair, records that name their code
+      by syntax trees, as every record since PR 107 does, are looked up as well.
 
 Nothing is written: no ledger line, no record file, no pin. A record accepted this way is reported as
 "reused (compat: old-scheme record <key>)"; REUSED is never PASS. This module is outside every reuse key: it is not
@@ -58,7 +60,8 @@ RULES: dict[str, str] = {
                           "the current key appears in it under the same name with the same sha256.",
     RULE_G3_WRAPPER: "G3 unit and path B records whose checking code differs from today's only in the wrapper "
                      "changes a targeted regression test showed cannot change a verdict: admissible across exactly "
-                     "the (old code, today's code) pairs in WRAPPER_RULES, each citing its test and result hash.",
+                     "the (old code, today's code) pairs in WRAPPER_RULES, each citing its test and the hash of a "
+                     "signed result file in the checkout that says the test passed for that pair.",
 }
 
 
@@ -66,7 +69,8 @@ RULES: dict[str, str] = {
 class WrapperRule:
     """One admitted code pair (RULE_G3_WRAPPER). A record whose code input is `old_bytes` (old scheme) and whose
     code has syntax-tree digest `old_ast` counts as checked by today's code when today's digest is `new_ast`:
-    `test` compared both versions on stored exports and fixtures, with sabotages, and gave `result_sha256`."""
+    `test` compared both versions on stored exports and fixtures, with sabotages, and gave the result file whose
+    sha256 is `result_sha256`. The rule counts only while `result_problem` finds nothing wrong with that file."""
     commit: str
     old_bytes: str
     old_ast: str
@@ -77,13 +81,45 @@ class WrapperRule:
 
 
 WRAPPER_RULES: tuple[WrapperRule, ...] = ()
+RESULTS_REL = Path("tests") / "fixtures" / "g3_wrapper_results"     # <result_sha256>.json, its signature beside it
+RESULT_KIND = "wrapperresult"                                       # the sign.NAMESPACES entry
+RESULT_SCHEMA = "custodes.wrapperresult/1"
 
 
-def wrapper_rule(old_bytes: str, old_ast: str, current: str) -> WrapperRule | None:
-    for r in WRAPPER_RULES:
-        if (r.old_bytes, r.old_ast, r.new_ast) == (old_bytes, old_ast, current):
-            return r
-    return None
+# Who signs a real result: the battery run that ran `test`, with the battery key, right after the test passed. A person
+# who edits or adds a file here signs nothing, so a hand-written result is refused. keys/allowed_signers does not allow
+# any key this namespace yet; that line needs the author's approval (docs/KEY_CUSTODY.md).
+def result_problem(r: WrapperRule, custodes: Path) -> str | None:
+    """None if the regression result that `r` cites is in the checkout, hashes to the citation, is signed in its own
+    namespace by a key of keys/allowed_signers that is not revoked, and says that `r.test` passed for exactly this
+    code pair; else why not."""
+    p = custodes / RESULTS_REL / f"{r.result_sha256}.json"
+    try:
+        raw = p.read_bytes()
+    except (OSError, ValueError):
+        return "its regression result is not in the checkout"
+    if _sha(raw) != r.result_sha256:
+        return "its regression result does not hash to the citation"
+    try:
+        v = sign.verify(p, custodes, RESULT_KIND)
+    except (sign.SignError, OSError) as e:
+        return f"the signature of its regression result could not be checked ({e})"
+    if not v.ok:
+        return f"its regression result: {v.reason}"
+    try:
+        doc: object = json.loads(raw)
+    except ValueError:
+        return "its regression result is not JSON"
+    if not isinstance(doc, dict):
+        return "its regression result is not an object"
+    said = dict(cast(Json, doc))
+    passed = said.pop("passed", None)
+    if said != {"schema": RESULT_SCHEMA, "test": r.test, "old_bytes": r.old_bytes, "old_ast": r.old_ast,
+                "new_ast": r.new_ast}:
+        return "its regression result is for another test or code pair"
+    return None if passed is True else "its regression result does not say that the test passed"
+
+
 UNIT_SCHEMA = "custodes.declledger-unitkey/3"
 PATHB_SCHEMA = "custodes.declledger-pathb/3"
 MAX_COMMITS = 2000
@@ -256,24 +292,44 @@ class Hit:
 @dataclass
 class G3Compat:
     """Old-scheme lookups against one verified ledger. `versions`: committed code versions; only those whose
-    new-scheme code input equals today's (`current`) are eligible (rule b)."""
+    new-scheme code input equals today's (`current`), or that an admitted wrapper rule pairs with today's, are
+    eligible (rule b)."""
     g3: ModuleType
     lg: declledger.Ledger
     store: Path
     current: str
     versions: list[CodeVersion]
     lock: threading.Lock = field(default_factory=threading.Lock)
+    checked: dict[WrapperRule, str | None] = field(default_factory=dict[WrapperRule, str | None])
+
+    def problem(self, r: WrapperRule) -> str | None:
+        """result_problem(r) against this checkout (never a target's own keys), looked at once per run."""
+        with self.lock:
+            if r not in self.checked:
+                self.checked[r] = result_problem(r, cast(Path, self.g3.CUSTODES))
+            return self.checked[r]
+
+    def rule_for(self, v: CodeVersion) -> WrapperRule | None:
+        """The admitted rule for exactly the pair (code version `v`, today's code). Rules never chain."""
+        return next((r for r in WRAPPER_RULES if (r.old_bytes, r.old_ast, r.new_ast)
+                     == (v.old_hash, v.new_hash, self.current) and self.problem(r) is None), None)
 
     @property
     def eligible(self) -> list[CodeVersion]:
-        return [v for v in self.versions
-                if v.new_hash == self.current or wrapper_rule(v.old_hash, v.new_hash, self.current) is not None]
+        return [v for v in self.versions if v.new_hash == self.current or self.rule_for(v) is not None]
+
+    def spellings(self, v: CodeVersion) -> tuple[str, ...]:
+        """The code inputs under which a record written by `v` is looked up: its file bytes; and its syntax trees, as
+        records since PR 107 spell it, only when an admitted rule names the pair. Without a rule such a record has
+        other code than today's and stays refused."""
+        by_ast = v.new_hash != self.current and self.rule_for(v) is not None
+        return (v.old_hash, v.new_hash) if by_ast else (v.old_hash,)
 
     def rule_note(self, commit: str) -> str:
         """How a version is admitted: identical code, or the wrapper rule with its test and result hash."""
         for v in self.versions:
             if v.commit == commit and v.new_hash != self.current:
-                r = wrapper_rule(v.old_hash, v.new_hash, self.current)
+                r = self.rule_for(v)
                 if r is not None:
                     return f"; rule {RULE_G3_WRAPPER}: {r.test}, result sha256 {r.result_sha256[:16]}"
         return ""
@@ -291,9 +347,11 @@ class G3Compat:
     def summary(self) -> str:
         n = len(self.eligible)
         w = sum(1 for v in self.eligible if v.new_hash != self.current)
+        bad = [f"; rule {r.old_ast[:12]} to {r.new_ast[:12]} refused: {why}" for r in WRAPPER_RULES
+               if r.new_ast == self.current and (why := self.problem(r)) is not None]
         return (f"key compat ({RULE_G3_CODE_BYTES}): {len(self.versions)} committed code version(s), {n} admissible "
                 f"({n - w} with today's checking code, {w} by {RULE_G3_WRAPPER})"
-                + ("" if n else ": no old-scheme record can be accepted (rule b)"))
+                + ("" if n else ": no old-scheme record can be accepted (rule b)") + "".join(bad))
 
     # the key documents, exactly as g3_replay.unit_key and pathb_keys build them less the code input
     # (tests/test_keycompat.py pins the equality)
@@ -362,8 +420,8 @@ class G3Compat:
         refused: list[tuple[CodeVersion, str, str]] = []
         kf = keyer(doc)
         elig = {v.commit for v in self.eligible}
-        for v in (self.versions if versions is None else versions):
-            old = kf(v.old_hash)
+        for v, old in ((v, kf(c)) for v in (self.versions if versions is None else versions)
+                       for c in self.spellings(v)):
             if old not in self.lg.units:
                 continue
             if v.commit not in elig:
@@ -381,8 +439,8 @@ class G3Compat:
         refused: list[tuple[CodeVersion, str, str]] = []
         kf = keyer(doc)
         elig = {v.commit for v in self.eligible}
-        for v in (self.versions if versions is None else versions):
-            old = kf(v.old_hash)
+        for v, old in ((v, kf(c)) for v in (self.versions if versions is None else versions)
+                       for c in self.spellings(v)):
             p = self.lg.pathb.get(old)
             if p is None:
                 continue

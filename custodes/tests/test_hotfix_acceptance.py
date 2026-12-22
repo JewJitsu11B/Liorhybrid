@@ -3,27 +3,23 @@ release run after a hotfix recomputes only what the hotfix touches.
 
   1. one line in a file that decides no verdict: 0 units and 0 path B records recomputed;
   2. one line of wrapper code in gates/g3_replay.py: the same. Wrapper code in KEY_EXEMPT needs nothing more. Wrapper
-     code inside the keys needs a rule in keycompat.WRAPPER_RULES that cites a passing regression, and the records
-     are then reported "reused (compat ...)";
+     code inside the keys needs a rule in keycompat.WRAPPER_RULES that cites a signed passing regression, and the
+     records are then reported "reused (compat ...)";
   3. one line in one Lean source: exactly its unit and the units that import it. This is exact per unit, not per
      file: here every standalone file defines `main`, so each is a unit; files whose names do not clash share one.
-Refused: a forged record, a record of another tree, a rule without a passing regression.
+Refused: a forged record, a record of another tree, a rule without a signed passing regression; and a standalone file
+that imports a module the run does not build, since after an edit its unit would be reused for the old .olean.
 
 Everything that decides reuse is the real code: gate() and replay(), the keys, the signed ledger, the compatibility
 layer over a real git history, in a copy of the checkout. Lean is replaced: a build that, like Lake, writes the
 .olean files of the libraries it is given and of what they import, and no others; one stored export under another
 theorem name per unit; and kernels that accept. What a run recomputes is what it sends to the exporter and to path B.
 
-Three parts are strict expected failures, because main does not do them yet:
-  - a rule cannot admit any record main has written: the compatibility layer looks records up under the file-bytes
-    spelling of their code, which ended with PR 107, and under key schema 3, which began with step K1;
-  - a rule is admitted whatever regression result it cites;
-  - a module that a standalone file imports and no named library does is not built by the run. After an edit, the
-    file's unit is checked against, and reused for, the .olean of the source before the edit.
-Each accepts only the outcome main has today (NotDone); any other one fails. No Lean, no network."""
+Rules are signed with throwaway keys; no real result or key is used. No Lean, no network."""
 from __future__ import annotations
 # pyright: reportPrivateUsage=false
 
+import functools
 import hashlib
 import json
 import re
@@ -31,7 +27,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pytest
@@ -41,28 +37,25 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import declledger as dl, keycompat as kc, sign  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
-from gates.common import CUSTODES, GATES, Report  # noqa: E402
+from gates.common import CUSTODES, GATES, Report, load_target  # noqa: E402
 from tests.conftest import keep_g3  # noqa: E402
 from tests.test_declseed import mutate  # noqa: E402
 from tests.test_key_closure import LIB, Project  # noqa: E402
+from tests.test_keycompat import cited_rule, keygen  # noqa: E402
 from tools.key_screen import fake_olean  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None or shutil.which("git") is None,
                                 reason="no ssh-keygen or no git")
 EXPORT = REPO / "gates" / "fixtures" / "declledger" / "_export" / "x.ndjson"
-FILES = {"a": "import Own.A\n", "b": "import Own.B\n", "c": "import Other\n"}      # standalone files, a unit each
+FILES = {"a": "import Own.A\n", "b": "import Own.B\n", "c": "import Lean.Meta\n"}  # standalone files, a unit each
 UNITS = {"library", "a", "b", "c"}
 PATHB = {"Own", "Own.A", "Own.B", "a", "b", "c"}
 PKG = ".lake/packages/pkg"
-RESULTS = "tests/fixtures/g3_wrapper_results"       # where a rule's regression result is looked for, <sha256>.json
+# Digests of the keyed files are asked for about 50 times a run and took most of this file's time: the real function,
+# remembered by its arguments (file name, whole text, exempt names), which are all it reads.
+DIGEST = functools.cache(g3.code_digest)
 # one line of replay() that decides no verdict, but is inside the keys
 WRAPPER = ("gates/g3_replay.py", 'rep.note(f"{len(jobs)} units, up to', 'rep.note(f"(hotfix) {len(jobs)} units, up to')
-
-
-def keygen(p: Path) -> str:
-    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(p)], check=True,
-                   capture_output=True, stdin=subprocess.DEVNULL)
-    return p.with_suffix(".pub").read_text(encoding="utf-8").strip()
 
 
 def lean_name(m: str) -> str:
@@ -109,16 +102,6 @@ NOTHING: tuple[set[str], set[str]] = (set(), set())
 EVERYTHING = (UNITS, PATHB)
 
 
-class NotDone(AssertionError):
-    """A run did what main does today instead of what is wanted: all that an expected failure accepts."""
-
-
-def owed(r: Run, wanted: tuple[set[str], set[str]], today: tuple[set[str], set[str]]) -> None:
-    if (r.code, r.findings, r.recomputed) == (0, "", today):
-        raise NotDone(r)
-    assert (r.code, r.recomputed) == (0, wanted), r
-
-
 class World:
     """A checkout (a git repository with the keyed files and a signer), an empty ledger and one fake project."""
 
@@ -131,8 +114,10 @@ class World:
             shutil.copyfile(src, dst)
         (tmp / "k").mkdir()
         self.key = tmp / "k" / "battery-test"
-        for rel, text in {"keys/allowed_signers": "dc@test namespaces=\"custodes.declcert/1,custodes.receipt/1\" "
-                          + keygen(self.key) + "\n", "lean/lean-toolchain": "leanprover/lean4:v4.35.0\n",
+        self.results = tmp / "k" / "results"                    # signs regression results
+        signers = [f'dc@test namespaces="custodes.declcert/1,custodes.receipt/1" {keygen(self.key)}\n',
+                   f'results@test namespaces="custodes.wrapperresult/1,custodes.receipt/1" {keygen(self.results)}\n']
+        for rel, text in {"keys/allowed_signers": "".join(signers), "lean/lean-toolchain": "leanprover/lean4:v4.35.0\n",
                           "docs/notes.md": "notes\n", "python/custodes_cert/gui.py": "TITLE = 'custodes'\n"}.items():
             (self.co / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.co / rel).write_text(text, encoding="utf-8")
@@ -147,6 +132,7 @@ class World:
             mp.setenv(name, str(value))
         mp.setattr(g3, "GATES", self.co / "gates")
         mp.setattr(g3, "CUSTODES", self.co)
+        mp.setattr(g3, "code_digest", DIGEST)
         mp.setattr(g3, "_PIN_FILE", [])
         mp.setattr(g3, "_NANODA_THREADS", [None])
         self.project = self.new_project("one")
@@ -282,30 +268,21 @@ class World:
 
     # ---- a rule for one hotfix of keyed wrapper code
 
-    def wrapper_hotfix(self, result: str = "passing") -> None:
-        """The hotfix of WRAPPER, with a rule for exactly its code pair. `result`: the regression result it cites."""
-        old_bytes, old_ast = self.code()
+    def wrapper_hotfix(self, kind: str = kc.RESULT_KIND, key: Path | None = None, **says: object) -> Path:
+        """The hotfix of WRAPPER, with a rule for exactly its code pair. The result it cites is returned; it passes
+        and is signed as it should be, unless the arguments say otherwise (cited_rule)."""
+        old = self.code()
         self.hotfix(*WRAPPER)
         new_ast = self.code()[1]
-        assert new_ast != old_ast                               # the edited line is inside the keys
-        doc = {"test": "tests/test_g3_wrapper_regression.py", "old_ast": old_ast, "new_ast": new_ast,
-               "passed": result != "failing"}
-        if result == "of another pair":
-            doc["new_ast"] = "9" * 64
-        raw = json.dumps(doc, sort_keys=True).encode()
-        sha = hashlib.sha256(raw).hexdigest() if result != "none" else ""
-        if result not in ("none", "absent"):
-            f = self.co / RESULTS / f"{sha}.json"
-            f.parent.mkdir(parents=True)
-            f.write_bytes(raw)
-            self.commit()
-        rule = kc.WrapperRule("", old_bytes, old_ast, new_ast, "tests/test_g3_wrapper_regression.py", sha, "test")
+        assert new_ast != old[1]                                # the edited line is inside the keys
+        rule = cited_rule(self.co, key or self.results, (*old, new_ast), kind, **says)
+        self.commit()
         self.mp.setattr(kc, "WRAPPER_RULES", (rule,))
+        return self.co / kc.RESULTS_REL / f"{rule.result_sha256}.json"
 
     def records_by_file_bytes(self) -> None:
-        """A verified release whose records name the checking code by file bytes under today's key schema: the only
-        records the compatibility layer could find. No real ledger holds one, since that spelling ended with PR 107,
-        before this schema; they are made here to test rules apart from the spelling."""
+        """A verified release whose records name the checking code by file bytes under today's key schema. No real
+        ledger holds one, since that spelling ended with PR 107, before this schema."""
         spelled = self.code()[0]
 
         def by_bytes() -> str:
@@ -384,21 +361,23 @@ def test_keyed_wrapper_code_without_a_rule_is_recomputed(world: World) -> None:
     assert (r.code, r.recomputed) == (0, EVERYTHING), r
 
 
-@pytest.mark.xfail(strict=True, raises=NotDone, reason="needs code: keycompat.find_unit and find_pathb look a "
-                   "record up only under the file-bytes spelling of its code, which no record since PR 107 has")
 def test_hotfix_of_keyed_wrapper_code_with_a_rule(world: World) -> None:
     world.verified()
     assert world.release().recomputed == NOTHING                # the records are good; only the code changes below
+    before = (world.store / dl.HEAD).read_bytes()
     world.wrapper_hotfix()
     r = world.release()
-    owed(r, NOTHING, today=EVERYTHING)
+    assert (r.code, r.recomputed) == (0, NOTHING), r
     assert r.notes.count("reused (compat: ") >= len(UNITS) + len(PATHB) and kc.RULE_G3_WRAPPER in r.notes
+    assert (world.store / dl.HEAD).read_bytes() == before       # nothing is recorded under today's key
+    world.mp.setenv(g3.RELEASE_COLD_ENV, "1")
+    assert world.release().recomputed == EVERYTHING             # no rule counts in a cold release
 
 
-def test_rule_admits_a_record_spelled_by_file_bytes(world: World) -> None:
-    """The control for the expected failures: rule, git history and ledger work together; the spelling is what the
-    test above lacks. Without the rule, or with a rule for another pair, the same records are not used."""
-    world.records_by_file_bytes()
+@pytest.mark.parametrize("spelled", ["syntax trees", "file bytes"])
+def test_rule_admits_exactly_its_code_pair(spelled: str, world: World) -> None:
+    """Without the rule, or with a rule for another pair, the same records are not used."""
+    (world.verified if spelled == "syntax trees" else world.records_by_file_bytes)()
     world.wrapper_hotfix()
     rule = kc.WRAPPER_RULES[0]
     r = world.release()
@@ -417,19 +396,16 @@ def test_rule_admits_a_record_spelled_by_file_bytes(world: World) -> None:
 
 # ------------------------------------------------------------------------------------------- 3: one Lean source
 
-LEAN = {"Own/B.lean": ({"library", "b"}, {"Own", "Own.B", "b"}), "Own/A.lean": ({"library", "a"}, {"Own", "Own.A", "a"}),
+LEAN = {"Own/B.lean": ({"library", "b"}, {"Own", "Own.B", "b"}),
+        "Own/A.lean": ({"library", "a"}, {"Own", "Own.A", "a"}),
         "Own.lean": ({"library"}, {"Own"}), f"{PKG}/Pkg/X.lean": ({"library", "a"}, {"Own", "Own.A", "a"}),
-        f"{PKG}/Pkg/Y.lean": NOTHING, "files/a.lean": ({"a"}, {"a"})}
-OUTSIDE = ({"c"}, {"c"})                                        # Other.lean: only files/c.lean imports it
+        f"{PKG}/Pkg/Y.lean": NOTHING, "Other.lean": NOTHING, "files/a.lean": ({"a"}, {"a"})}
 
 
-def lean_hotfix(world: World, rel: str, built: str = "") -> Run:
-    """`built`: a module built by hand between the edit and the run."""
+def lean_hotfix(world: World, rel: str) -> Run:
     world.verified()
     with open(world.project.host / rel, "a", encoding="utf-8") as fh:
         fh.write("theorem hotfix : True := trivial\n")
-    if built:
-        build(world.project.host, [built])
     return world.release()
 
 
@@ -440,22 +416,67 @@ def test_hotfix_of_one_lean_source(rel: str, world: World) -> None:
     assert world.release().recomputed == NOTHING                # and what it recomputed is evidence for the next run
 
 
-@pytest.mark.xfail(strict=True, raises=NotDone, reason="needs code: replay() builds the named libraries only, "
-                   "and import_closure compares a source with its .olean by their import lists")
-def test_hotfix_of_a_module_no_library_imports(world: World) -> None:
-    """An affected unit that main reuses. Nothing is forged: a cold run would read the same old .olean."""
-    olean = world.project.host / LIB / "Other.olean"
-    before = olean.read_bytes()
+def test_module_that_no_library_imports_is_refused(world: World) -> None:
+    """The run would not build Other. It is refused by name, before anything is built, checked or recorded."""
+    world.verified()
+    (world.project.host / "files" / "c.lean").write_text("import Other\n", encoding="utf-8")
+    olean, head = world.project.host / LIB / "Other.olean", world.store / dl.HEAD
+    before = olean.read_bytes(), head.read_bytes()
+    r = world.release()
+    assert (r.code, r.recomputed) == (1, NOTHING), r
+    assert r.findings.startswith(f"{g3.R_UNBUILT}: files/c.lean: Other;") and "\n" not in r.findings
+    assert (olean.read_bytes(), head.read_bytes()) == before
+
+
+def test_sabotage_unbuilt_import_not_refused(world: World) -> None:
+    """Why it is refused: without the refusal the affected unit is reused for the .olean of the source before the
+    edit. The keys are not at fault: once the module is built by hand, exactly that unit is recomputed."""
+    def nothing(*a: object) -> list[str]:
+        del a
+        return []
+
+    world.mp.setattr(g3, "unbuilt_imports", nothing)
+    (world.project.host / "files" / "c.lean").write_text("import Other\n", encoding="utf-8")
     r = lean_hotfix(world, "Other.lean")
-    if r.recomputed == NOTHING:
-        assert olean.read_bytes() == before                     # why: the run did not build it
-    owed(r, OUTSIDE, today=NOTHING)
+    assert (r.code, r.recomputed) == (0, NOTHING), r            # the test above would fail
+    build(world.project.host, ["Other"])
+    r = world.release()
+    assert (r.code, r.recomputed) == (0, ({"c"}, {"c"})), r
 
 
-def test_hotfix_of_a_module_no_library_imports_once_built(world: World) -> None:
-    """The keys are not at fault above: with the .olean of the edited source, exactly its unit is recomputed."""
-    r = lean_hotfix(world, "Other.lean", built="Other")
-    assert (r.code, r.recomputed) == (0, OUTSIDE), r
+UNREAD = "an import that cannot be read"
+IMPORTS = {                                                     # text of files/c.lean -> what is refused in it
+    "theorem t : True := trivial\n": [], "import LakeMain\n": [], "import Own\nimport Own.B\n": [],
+    "import Pkg.X\n": [], "-- import Other\nimport Own.A\n": [], "/- import Other -/\nimport Own.A\n": [],
+    "import Own.A\nimport Other\n": ["Other"], "import Pkg.Y\n": ["Pkg.Y"], "public import all Other\n": ["Other"],
+    "/- a /- b -/ c -/ import Other\n": ["Other"], "/-/- x -/ import Other\n": ["Other"],
+    "import Own.A import\n  Other\n": ["Other"], "import Other Pkg.Y\n": ["Other", "Pkg.Y"],
+    "import files.a\n": ["files.a"], "import G3File0\n": ["G3File0"],                 # another standalone file
+    "import Own.Alone\n": ["Own.Alone"],                       # in the library's folder, but its root imports it not
+    "import Lean.Mine\n": ["Lean.Mine"], "import Init.Core\n": ["Init.Core"],          # not the toolchain's own files
+    "import Absent\n": ["Absent"], "import Own.A\nimport \u00abOther\n": [UNREAD]}
+
+
+def test_every_import_the_run_does_not_build_is_named(world: World) -> None:
+    p = world.project
+    for m in ("files/a", "Own/Alone", "Lean/Mine"):
+        p.module(p.host, m, "")
+    p.module(p.pkg, "Init/Core", "")                            # hides the toolchain's: first on LEAN_PATH
+    c = p.host / "files" / "c.lean"
+    got: dict[str, list[str]] = {}
+    for text in IMPORTS:
+        c.write_text(text, encoding="utf-8")
+        t = load_target(p.host / "target.toml")
+        got[text] = [u.removeprefix("files/c.lean: ") for u in g3.unbuilt_imports(t, t.cfg["replay"])]
+    assert got == IMPORTS
+    c.write_text("import Pkg.X\n", encoding="utf-8")
+    t = load_target(p.host / "target.toml")
+    (p.host / "Own.lean").write_text("import Own.A\nimport \u00abOwn.B\n", encoding="utf-8")    # not understood whole
+    assert "files/c.lean: Pkg.X" in g3.unbuilt_imports(t, t.cfg["replay"])
+    p.module(p.host, "Own", "import Own.A\nimport Own.B\n")
+    p.module(p.pkg, "Own/A", "import Pkg.X\n")                 # two sources of one name: which one Lake builds is open
+    assert "files/c.lean: Pkg.X" in g3.unbuilt_imports(t, t.cfg["replay"])
+    assert "files/b.lean: Own.B" in g3.unbuilt_imports(t, {**t.cfg["replay"], "library": False})       # builds nothing
 
 
 def test_sabotage_every_olean_in_the_keys(world: World) -> None:
@@ -562,12 +583,87 @@ def test_sabotage_key_in_the_record_not_compared(world: World) -> None:
     assert r.code == 0 and "library" not in r.units             # the test above would fail
 
 
-# ------------------------------------------------------------------------ refused: a rule without a passing regression
+# ----------------------------------------------------------------- refused: a rule without a signed passing regression
 
-@pytest.mark.xfail(strict=True, raises=NotDone, reason="needs code: keycompat.wrapper_rule never reads the result "
-                   "a rule cites")
-@pytest.mark.parametrize("result", ["none", "absent", "failing", "of another pair"])
-def test_rule_without_a_passing_regression_is_refused(result: str, world: World) -> None:
-    world.records_by_file_bytes()                               # the records a rule can reach (the control above)
-    world.wrapper_hotfix(result)
-    owed(world.release(), EVERYTHING, today=NOTHING)
+SAYS: dict[str, dict[str, object]] = {                          # signed as it should be, but it says something else
+    "failing": {"passed": False}, "passed not true": {"passed": 1}, "of another pair": {"new_ast": "9" * 64},
+    "of other file bytes": {"old_bytes": "9" * 64}, "of another test": {"test": "tests/test_smoke.py"}}
+WHY = {"none cited": "not in the checkout", "absent": "not in the checkout", "unsigned": "signature missing",
+       "signed by a stranger": "signature invalid", "signed by a key without the namespace": "signature invalid",
+       "signed as something else": "signature namespace mismatch", "signed by a revoked key": "signature invalid",
+       "altered": "does not hash to the citation", "altered with its citation": "signature invalid",
+       "failing": "does not say that the test passed", "passed not true": "does not say that the test passed",
+       "of another pair": "for another test or code pair", "of other file bytes": "for another test or code pair",
+       "of another test": "for another test or code pair"}
+
+
+def rule_citing(world: World, how: str) -> None:
+    """The hotfix with a rule whose regression result is not good enough, for the one reason `how`."""
+    key, kind = world.results, kc.RESULT_KIND
+    if how == "signed by a stranger":
+        key = world.tmp / "k" / "stranger"
+        keygen(key)
+    elif how == "signed by a key without the namespace":
+        key = world.key
+    elif how == "signed as something else":
+        kind = "receipt"                                        # a namespace this key is allowed
+    f = world.wrapper_hotfix(kind, key, **SAYS.get(how, {}))
+    if how == "absent":
+        f.unlink()
+    elif how == "unsigned":
+        sign.sig_path(f).unlink()
+    elif how == "signed by a revoked key":
+        shutil.copyfile(world.results.with_suffix(".pub"), world.co / "keys" / "revoked")
+    elif how == "altered":
+        f.write_bytes(f.read_bytes() + b" ")
+    elif how == "altered with its citation":
+        raw = f.read_bytes() + b" "
+        g = f.with_name(hashlib.sha256(raw).hexdigest() + ".json")
+        g.write_bytes(raw)
+        sign.sig_path(f).rename(sign.sig_path(g))
+        world.mp.setattr(kc, "WRAPPER_RULES", (replace(kc.WRAPPER_RULES[0], result_sha256=g.stem),))
+    elif how == "none cited":
+        world.mp.setattr(kc, "WRAPPER_RULES", (replace(kc.WRAPPER_RULES[0], result_sha256=""),))
+
+
+@pytest.mark.parametrize("how", WHY)
+def test_rule_without_a_signed_passing_regression_is_refused(how: str, world: World) -> None:
+    world.verified()
+    rule_citing(world, how)
+    r = world.release()
+    assert (r.code, r.recomputed) == (0, EVERYTHING), r
+    said = [n for n in r.notes.splitlines() if n.startswith("key compat (")]
+    assert len(said) == 1 and " refused: " in said[0] and WHY[how] in said[0], said
+
+
+@pytest.mark.parametrize("how", ["unsigned", "failing", "none cited"])
+def test_sabotage_result_not_checked(how: str, world: World) -> None:
+    def fine(*a: object) -> None:
+        del a
+
+    world.verified()
+    rule_citing(world, how)
+    world.mp.setattr(kc, "result_problem", fine)
+    assert world.release().recomputed == NOTHING                # the test above would fail
+
+
+def test_two_rules_do_not_chain(world: World) -> None:
+    """A record of code A, rules for A to B and for B to C, and today's code C: only a rule for A to C would do."""
+    world.verified()
+    world.wrapper_hotfix()
+    first, b = kc.WRAPPER_RULES[0], world.code()
+    world.hotfix(WRAPPER[0], "(hotfix) {len(jobs)} units", "(second hotfix) {len(jobs)} units")
+    second = cited_rule(world.co, world.results, (*b, world.code()[1]))
+    world.commit()
+    world.mp.setattr(kc, "WRAPPER_RULES", (first, second))
+    r = world.release()
+    assert (r.code, r.recomputed) == (0, EVERYTHING), r
+
+
+def test_rule_does_not_admit_an_altered_record(world: World) -> None:
+    world.verified()
+    f = world.unit_record()
+    f.write_text(f.read_text(encoding="utf-8").replace('"decls":', '"decls":1'), encoding="utf-8")
+    world.wrapper_hotfix()
+    r = world.release()
+    assert r.units == {"library"}, r                            # checked again; the intact records are reused
