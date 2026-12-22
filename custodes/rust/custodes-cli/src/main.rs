@@ -35,7 +35,8 @@ usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
                                           [--no-strict] [--no-waivers] [--report-dir DIR] [--list]
                           exit 0 all passed, 1 a step failed or a release was refused,
                           2 setup or config error, 3 passed but something was skipped
-                          (skipped is never passed), 4 passed only with waivers (never 0)
+                          (skipped is never passed), 4 passed only with waivers (never 0),
+                          5 passed but a verdict was reused rather than run (never 0)
   verify REPORT_DIR       verify the signed run receipt (receipt.json) and report.json of a run for this
                           checkout: signatures, tree hash, override-log head; exit 0 holds, 1 does not
   gui                     the desktop window over the same steps: checkboxes, live status, report,
@@ -65,7 +66,7 @@ usage: custodiet [--root DIR] [--json] [--non-interactive] <command>
 The checkout is found from --root, else $CUSTODES_ROOT, else by searching upwards from the
 current directory for a folder holding gates/ and lean/; `cert check` then falls back to the Lean
 of `setup lean`. `run` and `gui` also accept a workspace (`workspace init`).
-exit: 0 accept, 1 reject, 2 error (run: 3 passed with skips)";
+exit: 0 accept, 1 reject, 2 error (run: 3 passed with skips, 4 with waivers, 5 with a reused verdict)";
 
 struct Opts {
     root: Option<PathBuf>,
@@ -450,8 +451,18 @@ fn exit_code(status: std::io::Result<Option<i32>>, max_code: i32, py: &Path) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::{exit_code, gate_scripts, setup_answered};
+    use super::{exit_code, gate_scripts, setup_answered, USAGE};
     use std::path::Path;
+
+    #[test]
+    fn help_lists_every_exit_code_of_run() {
+        let run = &USAGE[USAGE.find("\n  run [OPTIONS]").unwrap()..USAGE.find("\n  verify REPORT_DIR").unwrap()];
+        for text in [run, USAGE.lines().last().unwrap()] {
+            for code in 0..=5 {
+                assert!(text.contains(&format!("{code} ")), "exit code {code} is not in: {text}");
+            }
+        }
+    }
 
     #[test]
     fn first_run_question_is_open_until_library_is_answered() {

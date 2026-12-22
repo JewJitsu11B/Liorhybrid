@@ -6,7 +6,8 @@ only that it is signed:
 
 1. the signatures: receipt.json under custodes.receipt/1 by the release principal, report.json under
    custodes.runreport/1, both against the checkout's keys/allowed_signers (and keys/revoked), as sign.verify does;
-   the receipt's `report_sha256` equals the report's bytes;
+   the receipt's `report_sha256` equals the report's bytes; both files are JSON objects that every reader
+   understands in the same way (`read_object`);
 2. the commit: the receipt's `commit_tree` (the git tree of the checkout folder at the run's commit) equals the
    tree of the tag's commit, and the run's tracked files were clean at that commit. The tree, not the commit id,
    because the release battery runs in a Liorhybrid worktree and the tag is on the mirror's `git subtree split`
@@ -16,8 +17,10 @@ only that it is signed:
 3. the policy: the receipt's `policy_inputs` digest equals the digest of the same files at the tag's commit
    (steps.toml, gates/gates.toml, the target file, lean/lean-toolchain and lean/Custodes/Policy/**/*.lean);
 4. the decision: a release run, policy decision RELEASE, and exit code 0, or 5 when the signed report says that the
-   run was warm. Code 5 means that a step took its verdict from a verified signed receipt (owner ruling R001), and
-   the proved policy releases such a run (`judge_warm_release_runCode`, lean/Custodes/Policy/Gate.lean);
+   run was warm and both files list a step as REUSED. Code 5 means that a step took its verdict from a verified
+   signed receipt (owner ruling R001), and the proved policy releases such a run (`judge_warm_release_runCode`,
+   lean/Custodes/Policy/Gate.lean). The runner writes both files from one result, so they must agree on the exit
+   code, on being a release run and on the decision. A record-only step may have failed (A2): that is accepted;
 5. the artifacts: `release_artifacts` names at least one wheel and one sdist, and the files offered for upload are
    exactly those, each with the recorded sha256. Build once, publish the same files: never a rebuild.
 
@@ -57,6 +60,7 @@ POLICY_FILES = ("steps.toml", "gates/gates.toml", "lean/lean-toolchain")
 POLICY_GLOB = ("lean/Custodes/Policy", "**/*.lean")
 DIST_SUFFIXES = (".whl", ".tar.gz")
 REUSED_CODE = 5    # runner._exit_code: nothing failed, was waived or skipped, and a verdict was reused
+MAX_DEPTH = 64     # objects and lists inside each other in a receipt or a report; the runner's own nest at most 5
 OWNER_SIGNOFF_SCHEMA = "custodes.ownersignoff/1"
 OWNER_SIGNOFF_TEXT = "owner approval on the pypi environment"
 OWNER_SIGNOFF_FILE = "owner-signoff.json"
@@ -132,13 +136,80 @@ def signature_problems(receipt: Path, report: Path, root: Path) -> list[str]:
     return out
 
 
-def _ran_warm(report: Path) -> bool:
-    """report.json says `"cold": false`. An absent, unreadable or other value counts as cold, as in Policy/Main.lean."""
+def _shown(v: object) -> str:
+    """A value of a receipt or a report as a reason shows it: `none` for an absent or null one, a long one cut."""
+    s = "none" if v is None else repr(v)
+    return s if len(s) <= 60 else s[:57] + "..."
+
+
+def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """One JSON object. json.loads alone keeps the last of two values under the same key and does not say so."""
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"has the key {_shown(k)} twice in one object")
+        out[k] = v
+    return out
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"is not JSON: {name} is not a JSON number")
+
+
+def _too_deep(doc: object) -> bool:
+    """More than MAX_DEPTH objects and lists are inside each other. Level by level, so that no depth is too much."""
+    level: list[object] = [doc]
+    for _ in range(MAX_DEPTH):
+        below: list[object] = []
+        for v in level:
+            if isinstance(v, dict):
+                below += cast("dict[str, object]", v).values()
+            elif isinstance(v, list):
+                below += cast("list[object]", v)
+        level = below
+    return any(isinstance(v, (dict, list)) for v in level)
+
+
+def read_object(p: Path) -> dict[str, Any]:
+    """The JSON object in a receipt or a report. ValueError, which names the file and the cause, for a file that two
+    readers may understand differently or that would end this check in a traceback: a key that is there twice in one
+    object, text that is not UTF-8 or not JSON, a document that is not an object or is nested too deeply."""
+    deep = f"{p.name} is nested too deeply: more than {MAX_DEPTH} objects and lists inside each other"
     try:
-        doc: object = json.loads(report.read_bytes())
-    except ValueError:
-        return False
-    return isinstance(doc, dict) and cast("dict[str, object]", doc).get("cold") is False
+        doc: Any = json.loads(p.read_bytes().decode("utf-8"), object_pairs_hook=_unique, parse_constant=_no_constant)
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{p.name} is not UTF-8 text: {e}") from e
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{p.name} is not JSON: {e}") from e
+    except ValueError as e:         # _unique, _no_constant
+        raise ValueError(f"{p.name} {e}") from e
+    except RecursionError as e:     # json.loads gives up at a depth that differs between Python versions
+        raise ValueError(deep) from e
+    if _too_deep(doc):
+        raise ValueError(deep)
+    if not isinstance(doc, dict):
+        raise ValueError(f"{p.name} is not a JSON object")
+    return cast("dict[str, Any]", doc)
+
+
+def _decision(doc: dict[str, Any]) -> Any:
+    """`policy.decision` of a receipt or a report; None when there is none, as in a run that is not a release."""
+    pol = doc.get("policy")
+    return cast("dict[str, Any]", pol).get("decision") if isinstance(pol, dict) else None
+
+
+def _ran_warm(report: dict[str, Any]) -> bool:
+    """The report says `"cold": false`. Policy/Main.lean reads the field so: false is a warm run, true or no field is
+    a cold one, and any other value is an error (exit 2, no decision, recorded by the runner as REFUSE). Here only
+    false is warm: true, no field and any other value are not."""
+    return report.get("cold") is False
+
+
+def _reused(doc: dict[str, Any]) -> bool:
+    """A step of this receipt or report is REUSED. A record-only step counts, as it does in the exit code."""
+    steps = doc.get("steps")
+    rows = cast("list[object]", steps) if isinstance(steps, list) else []
+    return any(isinstance(s, dict) and cast("dict[str, object]", s).get("status") == "REUSED" for s in rows)
 
 
 def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) -> list[str]:
@@ -148,12 +219,9 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
             return [f"no {p.name}: no signed release decision, no publish"]
     out = signature_problems(receipt, report, root)
     try:
-        rec: object = json.loads(receipt.read_bytes())
+        r, rep = read_object(receipt), read_object(report)
     except ValueError as e:
-        return out + [f"receipt unreadable: {e}"]
-    if not isinstance(rec, dict):
-        return out + ["receipt is not a JSON object"]
-    r: dict[str, Any] = rec   # pyright: ignore[reportUnknownVariableType]
+        return [*out, str(e)]
     if r.get("report_sha256") != _sha(report):
         out.append("receipt does not bind this report.json (report_sha256 differs)")
     if r.get("signer") != RELEASE_PRINCIPAL:
@@ -177,18 +245,26 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     if want != got:
         out.append(f"receipt policy inputs {str(want)[:12]} differ from the tag's ({got[:12]})")
     # (4) the decision
-    pol = r.get("policy")
-    decision: Any = cast("dict[str, Any]", pol).get("decision") if isinstance(pol, dict) else None
+    code, decision = r.get("exit_code"), _decision(r)
+    for what, a, b in (("the exit code", code, rep.get("exit_code")),
+                       ("whether this was a release run", r.get("release"), rep.get("release")),
+                       ("the policy decision", decision, _decision(rep))):
+        if type(a) is not type(b) or a != b:     # the type too: for Python 5 == 5.0 and 1 == True
+            out.append(f"the receipt and report.json do not agree on {what}: {_shown(a)} in the receipt, {_shown(b)} "
+                       "in report.json")
     if r.get("release") is not True:
         out.append("receipt is not of a release run")
-    code = r.get("exit_code")
-    if isinstance(code, bool) or code not in (0, REUSED_CODE):
-        out.append(f"release run exit code is {code!r}, not 0 (or {REUSED_CODE} in a warm run)")
-    elif code == REUSED_CODE and not _ran_warm(report):
-        out.append(f"release run exit code is {REUSED_CODE} (a verdict was reused), but report.json does not say that "
-                   "the run was warm")
+    if type(code) is not int or code not in (0, REUSED_CODE):     # refuses 5.0, 0.0, true and false too
+        out.append(f"release run exit code is {_shown(code)}, not one of the whole numbers 0 (passed) and "
+                   f"{REUSED_CODE} (passed with a reused verdict, in a warm run)")
+    elif code == REUSED_CODE:
+        reused = f"release run exit code is {REUSED_CODE} (a verdict was reused), but "
+        if not _ran_warm(rep):
+            out.append(f'{reused}report.json does not say that the run was warm ("cold": false)')
+        out += [f"{reused}{name} lists no step as REUSED"
+                for name, doc in (("the receipt", r), ("report.json", rep)) if not _reused(doc)]
     if decision != "RELEASE":
-        out.append(f"policy decision is {decision!r}, not RELEASE")
+        out.append(f"policy decision is {_shown(decision)}, not RELEASE")
     # (5) the artifacts
     arts = r.get("release_artifacts")
     if not isinstance(arts, dict) or not arts:
