@@ -489,27 +489,6 @@ interpreter = "venv"
 # whose built-in faults tests/test_f0_faults.py recomputes (gates/g5_certs.py, python/check_marginal.py)
 scope = { paths = ["gates/attacks.py", "gates/common.py", "gates/declledger_check.py", "gates/famcheck_check.py", "gates/famscope_check.py", "gates/g2_axioms.py", "gates/g3_replay.py", "gates/g4_registry.py", "gates/g6_python.py", "gates/g7_pins.py", "gates/g8_scope.py", "gates/preflight_check.py", "python/check_kan_bounds.py", "python/check_mediation_example.py", "python/check_moderation.py", "python/check_refine.py", "python/check_smith.py", "python/custodes_cert/__init__.py", "python/custodes_cert/alexindex.py", "python/custodes_cert/api.py", "python/custodes_cert/certbatch.py", "python/custodes_cert/coop.py", "python/custodes_cert/coop_specs.py", "python/custodes_cert/declcert.py", "python/custodes_cert/declledger.py", "python/custodes_cert/declseed.py", "python/custodes_cert/emit.py", "python/custodes_cert/exact.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/gui.py", "python/custodes_cert/heartbeats.py", "python/custodes_cert/iis.py", "python/custodes_cert/iis_specs.py", "python/custodes_cert/incidents.py", "python/custodes_cert/keycompat.py", "python/custodes_cert/lakepkgs.py", "python/custodes_cert/launchcheck.py", "python/custodes_cert/leansetup.py", "python/custodes_cert/lemmacert.py", "python/custodes_cert/library.py", "python/custodes_cert/lp.py", "python/custodes_cert/marginal.py", "python/custodes_cert/membudget.py", "python/custodes_cert/moderation.py", "python/custodes_cert/overrides.py", "python/custodes_cert/passledger.py", "python/custodes_cert/preflight.py", "python/custodes_cert/pyenv.py", "python/custodes_cert/receipt.py", "python/custodes_cert/reduce.py", "python/custodes_cert/release_pin.py", "python/custodes_cert/releasegate.py", "python/custodes_cert/reuse.py", "python/custodes_cert/reuseforecast.py", "python/custodes_cert/run.py", "python/custodes_cert/runner.py", "python/custodes_cert/sat.py", "python/custodes_cert/schema.py", "python/custodes_cert/selftest.py", "python/custodes_cert/sign.py", "python/custodes_cert/smith.py", "python/custodes_cert/smoke.py", "python/custodes_cert/specs.py", "python/custodes_cert/specs_marginal.py", "python/custodes_cert/specs_moderation.py", "python/custodes_cert/specs_sat.py", "python/custodes_cert/specs_voting.py", "python/custodes_cert/timings.py", "python/custodes_cert/toolcert.py", "python/custodes_cert/treehash.py", "python/custodes_cert/voting.py", "python/custodes_cert/workspace.py", "python/gen_explainer_figs.py", "python/gen_gluing.py", "tools/beartype_step.py", "tools/doc_stats.py", "tools/drafts.py", "tools/git_maint.py", "tools/errata.py", "tools/key_screen.py", "tools/repo_map/repo_map.py", "tools/sabotage_tmp.py", "tools/sandbox.py", "tools/sat/rup_lean.py", "tools/selftest_advanced.py", "tools/selftest_sample.py", "tools/typecheck_step.py", "gates/g5_certs.py", "python/check_marginal.py", "tools/audit/conditions_adapter.py", "tools/condition_eval.py", "tools/f0_faults.py", "tools/fault_conditions.py"], families = ["runtime_types"] }
 
-# ---- Wave 3: Mutmut (unit U13). Scope: the original seven modules, plus since v0.1.9 step 0 (s0e) the seven spec checker modules specs, coop, marginal, voting, sat, moderation and iis ----
-
-[tool.mutmut]
-pin = "3.10.0"
-version_cmd = ["{python}", "-m", "mutmut", "--version"]
-setup = "bash tools/setup_env.sh"
-
-[[step]]
-id = "mutmut"
-group = "Code quality"
-title = "Mutmut: mutation testing of the certificate tooling"
-description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g8_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
-command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--jobs", "8", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*", "custodes_cert.specs.*", "custodes_cert.coop.*", "custodes_cert.marginal.*", "custodes_cert.voting.*", "custodes_cert.sat.*", "custodes_cert.moderation.*", "custodes_cert.iis.*"]
-needs = ["python", "pytest", "mutmut"]
-threads = 8   # --jobs 8 mutant workers (F4, 19 Dec 2026: the default 4 of 12 threads)
-est_s = 545   # F7 (19 Dec 2026): ledger: 388 to 545 s at --jobs 4 (re-measure at 8)
-timeout_s = 1140   # A3: ledger max 545.5 s, x2, rounded up to a minute, floor 300 s
-disk_gb = 20   # declared, not measured: mutmut stages a full copy of the package and its tests per worker, and its cache (the 19 Dec 2026 run filled the disk here)
-interpreter = "venv"
-scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py", "python/custodes_cert/specs.py", "python/custodes_cert/coop.py", "python/custodes_cert/marginal.py", "python/custodes_cert/voting.py", "python/custodes_cert/sat.py", "python/custodes_cert/moderation.py", "python/custodes_cert/iis.py"], families = ["mutation"], exclude = [] }
-
 # ---- v0.1.8 step 6.3: the proof build in the sandbox (mechanism 2, tools/sandbox.py) ----
 
 [[step]]
@@ -545,6 +524,28 @@ builds = ["lean"]
 after = ["g3", "g4"]
 
 # ---- steps estimated over 600 s come last (smoke lane, 19 Dec 2026: every cheap step is listed, and starts, before any long one) ----
+
+# ---- Wave 3: Mutmut (unit U13). Scope: the original seven modules, plus since v0.1.9 step 0 (s0e) the seven spec checker modules specs, coop, marginal, voting, sat, moderation and iis ----
+
+[tool.mutmut]
+pin = "3.10.0"
+version_cmd = ["{python}", "-m", "mutmut", "--version"]
+setup = "bash tools/setup_env.sh"
+
+[[step]]
+id = "mutmut"
+group = "Code quality"
+title = "Mutmut: mutation testing of the certificate tooling"
+description = "Mutates every function of the listed modules one change at a time (mutmut, in a staged copy) and runs the in-process tests that reach it; every mutant must make a test fail, or be listed in tools/mutmut_equivalent.toml with the argument why it cannot change behaviour and with its diff still matching. Then deletes one real assertion from tests/test_mut_g8_scope.py and requires a mutant to survive. A failure means a change to the code that no test notices, a stale equivalence entry, or the planted fault was missed."
+command = ["{python}", "tools/mutmut_step.py", "--result", "{result}", "--jobs", "8", "--only", "custodes_cert.schema.*", "custodes_cert.emit.*", "custodes_cert.gen.*", "custodes_cert.reduce.*", "custodes_cert.lp.*", "custodes_cert.games.*", "gates.g8_scope.*", "custodes_cert.specs.*", "custodes_cert.coop.*", "custodes_cert.marginal.*", "custodes_cert.voting.*", "custodes_cert.sat.*", "custodes_cert.moderation.*", "custodes_cert.iis.*"]
+needs = ["python", "pytest", "mutmut"]
+threads = 8   # --jobs 8 mutant workers (F4, 19 Dec 2026: the default 4 of 12 threads)
+est_s = 1226   # measured 22 Dec 2026 on 45882d6: 14 modules, 6,703 mutants, --jobs 8, planted fault included, 1225.9 s, with the
+               # stage beside the result file on drive T, where the smoke lane keeps its reports; over 600 s, so listed here
+timeout_s = 2460   # A3: ledger max 1225.88 s (the only full run at this scope), x2, rounded up to a minute, floor 300 s
+disk_gb = 20   # declared: mutmut stages a full copy of the package and its tests, and its cache filled the disk here on 19 Dec 2026; peak memory measured 3.75 GB
+interpreter = "venv"
+scope = { paths = ["gates/g8_scope.py", "python/custodes_cert/emit.py", "python/custodes_cert/games.py", "python/custodes_cert/gen.py", "python/custodes_cert/lp.py", "python/custodes_cert/reduce.py", "python/custodes_cert/schema.py", "python/custodes_cert/specs.py", "python/custodes_cert/coop.py", "python/custodes_cert/marginal.py", "python/custodes_cert/voting.py", "python/custodes_cert/sat.py", "python/custodes_cert/moderation.py", "python/custodes_cert/iis.py"], families = ["mutation"], exclude = [] }
 
 [[step]]
 id = "selftest_advanced"
