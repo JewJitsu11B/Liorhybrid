@@ -410,7 +410,7 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
     shutil.copytree(REPO / "tests", root / "tests", ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__", "fixtures"))
     for name in ("pyproject.toml", "steps.toml"):
         shutil.copy2(REPO / name, root / name)
-    for name in ("mutmut_run.sh", "beartype_step.py"):
+    for name in ("mutmut_run.sh", "beartype_step.py", "sabotage_tmp.py"):
         shutil.copy2(REPO / "tools" / name, root / "tools" / name)
     assert smoke.mutation_stage_problems(root)[0] == []   # the copy stages the same way
     script = root / "tools" / "mutmut_run.sh"

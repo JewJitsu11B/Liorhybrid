@@ -61,6 +61,7 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
 CORPUS = PY / "corpus" / "sat"
 SATIS = CORPUS / "satisfiable"
 FAULTS = PY / "faults" / "sat"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -271,7 +272,7 @@ def sabotage_copy(src_path: Path, label: str, old: str, new: str, tmp: Path, run
     src = src_path.read_text(encoding="utf-8")
     ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
     try:
-        tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+        tmp.write_text(sbt.stub(src.replace(old, new), src_path), encoding="utf-8", newline="\n")
         leaked = run_one(tmp)
         ok(f"sabotage [{label}]: caught, the weakened {layer} lets {must_pass} through (got {leaked})",
            must_pass in leaked)
@@ -296,7 +297,7 @@ def sabotage_recheck() -> None:
         return [str(f["id"]) for f in faults if sub([str(tmp), str(FAULTS / f["file"])])[0] == 0]
 
     for label, old, new, must_pass in RECHECK_SABOTAGE:
-        sabotage_copy(PY / "check_sat.py", label, old, new, PY / sbt.name("check_sat"), run_one, must_pass,
+        sabotage_copy(PY / "check_sat.py", label, old, new, sbt.outside("check_sat"), run_one, must_pass,
                       "re-check")
 
 
@@ -306,7 +307,7 @@ def sabotage_schema() -> None:
              ("decoder ids need not increase", "sid <= prev:", "sid < prev:", "_lrat", "sat_id_reused")]
     src = (PY / "custodes_cert" / "specs_sat.py").read_text(encoding="utf-8")
     for label, old, new, fn, fid in cases:
-        path = PY / "custodes_cert" / sbt.name("specs_sat")
+        path = sbt.outside("specs_sat")
         orig = getattr(specs_sat, fn)
         ok(f"sabotage [{label}]: target text present once", src.count(old) == 1)
         try:
@@ -333,7 +334,7 @@ def sabotage_z3() -> None:
 
     sabotage_copy(Z3, "Z3 sat taken as unsat", "    if r == z3.unsat:\n        return True, f\"unsat: no assignment",
                   "    if r in (z3.unsat, z3.sat):\n        return True, f\"unsat: no assignment",
-                  Z3.with_name(sbt.name("z3_certs")), run_one, "sat_input_deleted", "Z3")
+                  sbt.outside("z3_certs"), run_one, "sat_input_deleted", "Z3")
 
 
 HB_SABOTAGE: list[tuple[str, str, str, str]] = [
@@ -356,7 +357,7 @@ def sabotage_heartbeats() -> None:
                 and not any(x.startswith(str(want[n]) + ":") for x in fails)]
 
     for label, old, new, must_pass in HB_SABOTAGE:
-        sabotage_copy(G2, label, old, new, G2.with_name(sbt.name("g2_axioms")), run_one, must_pass,
+        sabotage_copy(G2, label, old, new, sbt.outside("g2_axioms"), run_one, must_pass,
                       "heartbeat rule")
 
 
@@ -364,7 +365,7 @@ def sabotage_scope() -> None:
     src = (PY / "custodes_cert" / "specs_sat.py").read_text(encoding="utf-8")
     old = "if _CITES_CERT.search(para) and _AS_THEOREM.search(para) and not _REDUCTION.search(para):"
     new = "if _CITES_CERT.search(para) and False and not _REDUCTION.search(para):"
-    path = PY / "custodes_cert" / sbt.name("specs_sat")
+    path = sbt.outside("specs_sat")
     ok("sabotage [scope rule: theorem wording ignored]: target text present once", src.count(old) == 1)
     try:
         path.write_text(src.replace(old, new).replace("_specs.SPECS.update(SPECS)", "").replace(

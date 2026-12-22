@@ -68,6 +68,14 @@ def _claw_on() -> str:
 
 CLAW_STATE = _claw_on()   # "new", "already" (this module imported a second time as tests.conftest) or "off"
 
+# no test of this process may write a weakened Python copy into the checkout, where a step that lists the sources
+# would meet it (the fault tools guard their own processes the same way); after the claw, as every project import is
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as _sbt  # noqa: E402
+
+_sbt.refuse_in(REPO)
+
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_teardown(item: pytest.Item) -> None:

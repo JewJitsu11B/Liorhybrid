@@ -13,7 +13,6 @@ What made the tail, and what replaces it:
 Every new check has a sabotage that must make its test fail (copies named with this run's tag, deleted after)."""
 from __future__ import annotations
 
-import importlib
 import importlib.util
 import json
 import os
@@ -29,6 +28,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import runner  # noqa: E402
+sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 HEAD = 'schema = "custodes.steps/1"\n\n[tool.python]\npin = "3"\nversion_cmd = ["{python}", "-c", "print(3)"]\n' \
@@ -66,8 +67,8 @@ Make = Callable[[str, str], ModuleType]
 
 
 @pytest.fixture
-def sabotaged_runner() -> Iterator[Make]:
-    """A factory: runner.py copied next to itself under this run's tag with one replacement, imported, and removed
+def sabotaged_runner(tmp_path: Path) -> Iterator[Make]:
+    """A factory: runner.py copied to tmp_path under this run's tag with one replacement, loaded, and removed
     with its module afterwards."""
     made: list[tuple[Path, str]] = []
     src = Path(runner.__file__)
@@ -75,12 +76,16 @@ def sabotaged_runner() -> Iterator[Make]:
     def make(old: str, new: str) -> ModuleType:
         text = src.read_text(encoding="utf-8")
         assert text.count(old) == 1, old
-        name = f"runner_{SBT}_sabotage_tmp_{len(made)}"
-        copy = src.with_name(f"{name}.py")
-        copy.write_text(text.replace(old, new), encoding="utf-8", newline="\n")
-        made.append((copy, f"custodes_cert.{name}"))
-        importlib.invalidate_caches()
-        return importlib.import_module(f"custodes_cert.{name}")
+        stem = f"runner_{SBT}_sabotage_tmp_{len(made)}"
+        name = f"custodes_cert.{stem}"
+        copy = tmp_path / f"{stem}.py"
+        copy.write_text(sbt.stub(text.replace(old, new), src), encoding="utf-8", newline="\n")
+        made.append((copy, name))
+        spec = importlib.util.spec_from_file_location(name, copy)
+        assert spec is not None and spec.loader is not None
+        mod = sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
     yield make
     for copy, mod in made:
         copy.unlink(missing_ok=True)

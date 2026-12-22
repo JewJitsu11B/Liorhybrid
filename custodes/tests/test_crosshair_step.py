@@ -26,6 +26,9 @@ from types import ModuleType
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as sbt  # noqa: E402
+
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 FAST_TIMEOUT = "10"   # seconds per postcondition; see the module docstring for the measurement
 
@@ -136,8 +139,8 @@ def test_unfinished_is_inconclusive_never_pass(tmp_path: Path) -> None:
         assert text.count(old) == 1, old
     for old, new in pairs:
         text = text.replace(old, new)
-    copy = REPO / "tools" / f"crosshair_step_{SBT}_sabotage_tmp.py"
-    copy.write_text(text, encoding="utf-8")
+    copy = tmp_path / f"crosshair_step_{SBT}_sabotage_tmp.py"
+    copy.write_text(sbt.stub(text, REPO / "tools" / "crosshair_step.py"), encoding="utf-8")
     try:
         rc_s, res_s = run_step(copy, tmp_path / "s.json")
     finally:

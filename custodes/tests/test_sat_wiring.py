@@ -3,13 +3,13 @@ api.validate on word and object values, the family tags and re-checks of api.rec
 (the arrow-base-scope rule over the documents, the untrusted producer tools) and the FAMCHECK source edits. No
 Lean here: the gates' Lean cases run under G0.
 
-Every check that can be weakened has a sabotage below: a copy named *_sabotage_tmp next to the original (deleted
+Every check that can be weakened has a sabotage below: a copy named *_sabotage_tmp in tmp_path (deleted
 in a finally block), which must then miss its planted fault."""
 from __future__ import annotations
 
 import os
 import copy
-import importlib
+import importlib.util
 import json
 import subprocess
 import sys
@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT))
 from custodes_cert import api, schema, selftest  # noqa: E402
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
@@ -127,21 +128,26 @@ def test_validate_refuses_a_planted_malformed_value(stem: str, where: tuple[str 
     assert api.validate(c)["verdict"] == "REJECT"
 
 
-def test_locate_word_check_sabotage_is_caught() -> None:
+def test_locate_word_check_sabotage_is_caught(tmp_path: Path) -> None:
     """A copy of api.py that takes any string as a word: the planted verdict 'maybe' is no longer pinned."""
     src = Path(api.__file__).read_text()
     old = "                elif isinstance(leaf, str) and leaf in allowed_words:\n"
     assert src.count(old) == 1
-    sab = Path(api.__file__).with_name(f"api_{SBT}_sabotage_tmp.py")
+    sab = tmp_path / f"api_{SBT}_sabotage_tmp.py"
+    name = f"custodes_cert.api_{SBT}_sabotage_tmp"
     try:
-        sab.write_text(src.replace(old, "                elif isinstance(leaf, str) and shape in words:\n"))
-        m = importlib.import_module(f"custodes_cert.api_{SBT}_sabotage_tmp")
+        sab.write_text(sbt.stub(src.replace(old, "                elif isinstance(leaf, str) and shape in words:\n"),
+                                Path(api.__file__)))
+        spec = importlib.util.spec_from_file_location(name, sab)
+        assert spec is not None and spec.loader is not None
+        m = sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
         c = bundled("marg_verdict")
         c["data"]["verdict"] = "maybe"
         assert "$.data.verdict" not in [e["path"] for e in m.locate(reseal(c))], "sabotage not caught"
     finally:
         sab.unlink(missing_ok=True)
-        sys.modules.pop(f"custodes_cert.api_{SBT}_sabotage_tmp", None)
+        sys.modules.pop(name, None)
     assert not sab.exists()
 
 
@@ -216,14 +222,14 @@ def test_g8_allows_the_sat_family() -> None:
     # the pinned tools never compared with the declared ones
     ("fail_tool_undeclared", "    for name in sorted(set(pins) - set(declared)):", "    for name in sorted(set[str]()):"),
 ])
-def test_famscope_f3b_sabotage_is_caught(case: str, old: str, new: str) -> None:
+def test_famscope_f3b_sabotage_is_caught(tmp_path: Path, case: str, old: str, new: str) -> None:
     real = ROOT / "gates" / "famscope_check.py"
     assert _famscope(real, FS / case).returncode == 1, case
     src = real.read_text()
     assert src.count(old) == 1, old
-    sab = ROOT / "gates" / f"famscope_check_{SBT}_sabotage_tmp.py"
+    sab = tmp_path / f"famscope_check_{SBT}_sabotage_tmp.py"
     try:
-        sab.write_text(src.replace(old, new))
+        sab.write_text(sbt.stub(src.replace(old, new), real))
         r = _famscope(sab, FS / case)
         assert r.returncode == 0, f"sabotage not caught by {case}: {r.stdout}"
     finally:
