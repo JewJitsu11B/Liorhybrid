@@ -1,0 +1,135 @@
+{
+ "about": "Expected audit of tests/fixtures/audit/fake_repo (tests/test_audit_fixtures.py): each gap is one planted instance of a rule of tools/audit/feature_audit.py; each total is a counting rule's known value.",
+ "totals": {
+  "Families and specs": "12 specs in 5 families.",
+  "Lean library": "1 module, 11 theorems and lemmas, 0 lean_exe targets.",
+  "Gates": "4 gates in `gates/gates.toml`, 4 planted cases.",
+  "Runner": "2 steps, 3 exit code rows, 0 signing namespaces, 0 preflight checks.",
+  "CLI and API": "0 subcommands, 1 api verb, 0 GUI tabs.",
+  "Independent re-checks": "2 python/check_*.py scripts with 3 baseline PASS checks in all; 1 file under tools/independent.",
+  "Tools": "4 files under tools/ (independent checkers in section 6), 5 modules in the custodes_cert package.",
+  "G0 planted cases per gate": "4 cases.",
+  "Planted faults per family": "17 planted faults.",
+  "Corpora": "2 corpus certificates in 2 corpus folders.",
+  "Attack catalogue": "1 entry in `gates/fixtures/attacks/`.",
+  "Test suite": "1 test in 2 files; 1 file could not be collected (count unknown).",
+  "Self-test pool and claim map": "1 count claim, 1 total claim, 0 mutants, 0 scripts not in any total.",
+  "Mutation score per spec checker": "3 measured modules, 11 of 12 specs with every checker module measured.",
+  "Conditions and fault tags": "13 conditions declared for 11 specs (1 implied by others), 16 tags (2 out of scope) on 15 taggable faults.",
+  "Gaps found while auditing": "28 gaps of 24 kinds."
+ },
+ "gap": [
+  {
+   "kind": "API verbs not readable",
+   "item": "`custodes_cert.api.CEILING` entries not in the expected form: bad"
+  },
+  {
+   "kind": "condition without a fault that breaks it alone",
+   "item": "`Q.cond_uncovered`: `b`"
+  },
+  {
+   "kind": "condition without a fault that breaks it alone",
+   "item": "`Q.no_fault`: `holds`"
+  },
+  {
+   "kind": "corpus without a generator script",
+   "item": "`python/corpus/nogen`"
+  },
+  {
+   "kind": "exit code without a GUI bottom line",
+   "item": "runner exit code 5 (`runner._exit_code`) has no entry in `gui.BOTTOM_LINES`"
+  },
+  {
+   "kind": "gate without a fixture folder",
+   "item": "GD: `gates/fixtures/gd` does not exist"
+  },
+  {
+   "kind": "gate without a must-pass case",
+   "item": "GC: no case expects `pass`"
+  },
+  {
+   "kind": "gate without a must-pass case",
+   "item": "GD: no case expects `pass`"
+  },
+  {
+   "kind": "gate without a sabotage case",
+   "item": "GB: no case expects `fail`"
+  },
+  {
+   "kind": "gate without a sabotage case",
+   "item": "GD: no case expects `fail`"
+  },
+  {
+   "kind": "planted fault without a condition tag",
+   "item": "`python/faults/fake/faults.toml` `f_no_conditions` (Q.no_conditions)"
+  },
+  {
+   "kind": "planted fault without a condition tag",
+   "item": "`python/faults/fake/faults.toml` `f_untagged` (Q.cond_uncovered)"
+  },
+  {
+   "kind": "re-check script not in the claim map",
+   "item": "`python/check_orphan.py`: in no `count` of claims.toml and not in `not_in_total`"
+  },
+  {
+   "kind": "re-check script without a baseline count",
+   "item": "`python/check_orphan.py` is not in tests/baseline_counts.json"
+  },
+  {
+   "kind": "spec checker below the mutation kill rate",
+   "item": "`Q.low_kill`: 1/5 killed, below the floor 146/151"
+  },
+  {
+   "kind": "spec checker not under mutation testing",
+   "item": "`Q.unmeasured`: no mutation result for `custodes_cert.fake_none`"
+  },
+  {
+   "kind": "spec checker with survivors not listed as equivalent",
+   "item": "`Q.survivor`: `custodes_cert.fake_surv.x_f__mutmut_1`"
+  },
+  {
+   "kind": "spec without a Lean module",
+   "item": "`Q.no_lean`: soundness `Fake.missing_sound` not found under lean/"
+  },
+  {
+   "kind": "spec without a Rust form check",
+   "item": "`Q.no_rust_form` (family FA)"
+  },
+  {
+   "kind": "spec without a Rust re-check",
+   "item": "`Q.no_rust_recheck` (family FA): not in the `RECHECKED` table of `rust/custodes-check/src/`"
+  },
+  {
+   "kind": "spec without a Z3 decision procedure",
+   "item": "`Q.no_z3` (family FA)"
+  },
+  {
+   "kind": "spec without a re-check script",
+   "item": "`Q.no_recheck` (family FB)"
+  },
+  {
+   "kind": "spec without declared conditions",
+   "item": "`Q.no_conditions`: no `[[spec]]` entry in `python/faults/conditions.toml`"
+  },
+  {
+   "kind": "spec without planted faults",
+   "item": "`Q.no_fault` (family FA): no planted fault of section 9 names it"
+  },
+  {
+   "kind": "stale or unknown condition tag",
+   "item": "`python/faults/fake/faults.toml` `ghost`: no source defines this fault"
+  },
+  {
+   "kind": "step without a timeout",
+   "item": "`untimed`"
+  },
+  {
+   "kind": "test file collecting 0 tests",
+   "item": "`tests/test_empty.py`"
+  },
+  {
+   "kind": "test file that could not be collected",
+   "item": "`tests/test_uncollectable.py`"
+  }
+ ]
+}

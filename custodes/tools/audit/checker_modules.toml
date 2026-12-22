@@ -1,0 +1,19 @@
+# The custodes_cert modules holding the Python side of each family's checker (decoding, exact computation of what
+# the certificate claims), read by tools/audit/feature_audit.py section 14 to report the mutation score of each
+# spec's checker. A spec is under mutation testing when every module listed for it has a recorded mutmut result in
+# tools/audit/mutation_scores.json. [spec] overrides [family] for one spec. A family added later needs an entry
+# here, or each of its specs is a gap ("spec checker not under mutation testing").
+schema = "custodes.checker_modules/1"
+
+[family]
+F0 = ["custodes_cert.specs"]
+F1 = ["custodes_cert.lp"]
+F1-coop = ["custodes_cert.coop"]
+F1-marg = ["custodes_cert.marginal"]
+F2 = ["custodes_cert.games"]
+F3 = ["custodes_cert.voting"]
+F3b = ["custodes_cert.sat"]
+F4 = ["custodes_cert.moderation"]
+
+[spec]
+"Q.lp_iis" = ["custodes_cert.iis"]

@@ -8,7 +8,7 @@
 id = "coalitions"
 prefix = "Q.coop_"
 specs = ["Q.coop_core_member", "Q.coop_core_empty"]
-z3 = ""   # no Z3 decider yet (requested in the step 5 report)
+z3 = "lp"   # Z3 decides both coalition specs (v0.1.9 step 0)
 claims = "A core-member certificate states that one allocation of one transferable-utility game is in its core; an empty-core certificate states that the core of one game is empty (Bondareva-Shapley, the summing direction)."
 limits = [
   "an empty-core certificate does not state that no other solution concept exists (nucleolus, Shapley value, stable sets)",

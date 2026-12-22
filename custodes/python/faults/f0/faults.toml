@@ -1,0 +1,380 @@
+# Planted faults for the F0 certificates (python/gen_f0_faults.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's message
+# (schema: the SchemaError text; recheck: a FAIL line of python/check_certs.py; the kernel verdict is REJECT).
+# The conditions each fault breaks: python/faults/conditions.toml. tools/f0_faults.py runs every layer.
+
+[[fault]]
+id = "f0_inv_entry_off"
+file = "f0_inv_entry_off.json"
+spec_id = "Q.inverse"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": AB=1"
+why = "inverse.json with B[0][0] one unit of its denominator higher (3/5 to 4/5): A B != 1"
+
+[[fault]]
+id = "f0_inv_transposed"
+file = "f0_inv_transposed.json"
+spec_id = "Q.inverse"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": AB=1"
+why = "B is the transpose of the true inverse (A^-1 is not symmetric): a checker that reads B as its transpose (the integer route stores B column by column) would accept it"
+
+[[fault]]
+id = "f0_inv_scaled"
+file = "f0_inv_scaled.json"
+spec_id = "Q.inverse"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": AB=1"
+why = "B = 2 A^-1, so A B = 2: a checker that drops a common denominator factor would accept it"
+
+[[fault]]
+id = "f0_inv_singular_a"
+file = "f0_inv_singular_a.json"
+spec_id = "Q.inverse"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": AB=1"
+why = "A is singular (det 0), so no B gives A B = 1; the claimed B is arbitrary"
+
+[[fault]]
+id = "f0_inv_b_short"
+file = "f0_inv_b_short.json"
+spec_id = "Q.inverse"
+refused_by = ["schema"]
+reason_schema = "expected 2 rows, got 1"
+why = "B has 1 row for a 2 x 2 A"
+
+[[fault]]
+id = "f0_det_d_off"
+file = "f0_det_d_off.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det"
+why = "det.json with d = 5 in place of 4; L and U untouched, so only d = prod U_ii fails"
+
+[[fault]]
+id = "f0_det_u_not_upper"
+file = "f0_det_u_not_upper.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det"
+why = "L = 1 and U = A (not upper triangular), d = prod A_ii = 8: L U = A and d = prod U_ii hold, det A = 4"
+
+[[fault]]
+id = "f0_det_l_diag_two"
+file = "f0_det_l_diag_two.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det"
+why = "L column 0 doubled and U row 0 halved: L U = A still, U upper, d = prod U_ii = 2, but L_00 = 2 so det L = 2"
+
+[[fault]]
+id = "f0_det_lu_mismatch"
+file = "f0_det_lu_mismatch.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det"
+why = "U_11 raised by 1 and d recomputed as prod U_ii = 20/3: L unit lower, U upper, d consistent with U, but L U != A"
+
+[[fault]]
+id = "f0_det_lu_true_claim"
+file = "f0_det_lu_true_claim.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L U = P A"
+why = "true claim (d = det A = 4) with a wrong witness: U_02 raised by 1 above the diagonal, so L U != A; the kernel route and check_certs.py's witness re-check read it"
+
+[[fault]]
+id = "f0_det_l_diag_ignored"
+file = "f0_det_l_diag_ignored.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L unit lower"
+why = "true claim (d = det A = 4) with L_00 = 2 and U untouched: L is not unit lower triangular and L U != A; an intlist route that builds L^-1 from L's strictly lower part never reads L_00"
+
+[[fault]]
+id = "f0_det_pivot_swap_dropped"
+file = "f0_det_pivot_swap_dropped.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L U = P A"
+why = "true claim (d = det A = 96) with a wrong witness: the last row swap dropped, so L U != P A and (-1)^2 prod U_ii = -96 != d; the kernel route and check_certs.py's witness re-check read it"
+
+[[fault]]
+id = "f0_det_pivot_sign"
+file = "f0_det_pivot_sign.json"
+spec_id = "Q.det"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det"
+why = "det_pivot.json with d negated (-96): L, U and the swaps untouched, so only the sign (-1)^3 prod U_ii = 96 fails"
+
+[[fault]]
+id = "f0_det_swap_out_of_range"
+file = "f0_det_swap_out_of_range.json"
+spec_id = "Q.det"
+refused_by = ["schema"]
+reason_schema = "bad swap"
+why = "a row swap [0, 5] in a 5 x 5 certificate"
+
+[[fault]]
+id = "f0_det_swaps_empty"
+file = "f0_det_swaps_empty.json"
+spec_id = "Q.det"
+refused_by = ["schema"]
+reason_schema = "swaps must be a nonempty list"
+why = "an empty swap list (no swaps is written by omitting the key)"
+
+[[fault]]
+id = "f0_null_col_not_in_kernel"
+file = "f0_null_col_not_in_kernel.json"
+spec_id = "Q.nullity"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": nullity"
+why = "claims nullity 2, rank 1: N's second column e0 is not in the kernel (A e0 = (2, 1, -1)); P N = 1, R A Q = 1 and k + r = 3 all hold"
+
+[[fault]]
+id = "f0_null_cols_dependent"
+file = "f0_null_cols_dependent.json"
+spec_id = "Q.nullity"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": nullity"
+why = "claims nullity 2: both columns of N are in the kernel but N's second column is twice the first, so no P has P N = 1"
+
+[[fault]]
+id = "f0_null_rank_overclaimed"
+file = "f0_null_rank_overclaimed.json"
+spec_id = "Q.nullity"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": nullity"
+why = "claims rank 3 (nullity 0) of a rank-2 matrix: N is empty (A N = 0 and P N = 1 hold vacuously), k + r = 3, but R A Q = A != 1"
+
+[[fault]]
+id = "f0_null_dims_short"
+file = "f0_null_dims_short.json"
+spec_id = "Q.nullity"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": nullity"
+why = "claims nullity 0 and rank 2 of a 3 x 3 matrix: every product condition holds (N empty, the true range witness kept), only k + r = n fails"
+
+[[fault]]
+id = "f0_null_k_negative"
+file = "f0_null_k_negative.json"
+spec_id = "Q.nullity"
+refused_by = ["schema"]
+reason_schema = "k, r must be non-negative integers"
+why = "k = -1"
+
+[[fault]]
+id = "f0_null_pn_scaled"
+file = "f0_null_pn_scaled.json"
+spec_id = "Q.nullity"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: P N = 1"
+why = "true claim (nullity 1, rank 2) with N doubled: A N = 0, R A Q = 1 and k + r = n hold, but P N = 2, not 1"
+
+[[fault]]
+id = "f0_us_b_not_left_inverse"
+file = "f0_us_b_not_left_inverse.json"
+spec_id = "Q.unique_solve"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: B A = 1"
+why = "true claim (x is the unique solution of A x = b) with B[0][0] raised by 1: A x = b holds and A has full column rank, but B A != 1"
+
+[[fault]]
+id = "f0_unit_row_doubled"
+file = "f0_unit_row_doubled.json"
+spec_id = "QI.unitary"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": unitary"
+why = "unitary.json with row 0 doubled: the rows stay orthogonal, row 0 has norm 4"
+
+[[fault]]
+id = "f0_unit_bilinear_orthogonal"
+file = "f0_unit_bilinear_orthogonal.json"
+spec_id = "QI.unitary"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": unitary"
+why = "rows (3/5, 4i/5) and (4i/5, -3/5): each of norm 1, orthogonal for the bilinear form x.y but not for the Hermitian one (x.conj(y) = -24i/25): a checker using A A^T accepts it"
+
+[[fault]]
+id = "f0_unit_real_not_orthogonal"
+file = "f0_unit_real_not_orthogonal.json"
+spec_id = "QI.unitary"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": unitary"
+why = "real rows (3/5, 4/5) and (4/5, 3/5): each of norm 1, inner product 24/25"
+
+[[fault]]
+id = "f0_unit_not_square"
+file = "f0_unit_not_square.json"
+spec_id = "QI.unitary"
+refused_by = ["schema"]
+reason_schema = "A must be square"
+why = "a 1 x 2 matrix"
+
+[[fault]]
+id = "f0_spin_det_minus_one"
+file = "f0_spin_det_minus_one.json"
+spec_id = "QI.spin"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det M = 1"
+why = "M = i 1 (det M = -1) with Lambda = 1 = lorentzOf(i 1): only det M = 1 fails"
+
+[[fault]]
+id = "f0_spin_lambda_rotation"
+file = "f0_spin_lambda_rotation.json"
+spec_id = "QI.spin"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Λ from M"
+why = "M = 1 with Lambda a proper orthochronous rotation by 90 degrees about z: Lambda is a valid Lorentz matrix but not the image of M"
+
+[[fault]]
+id = "f0_spin_lambda_of_inverse"
+file = "f0_spin_lambda_of_inverse.json"
+spec_id = "QI.spin"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Λ from M"
+why = "M a rational SU(2) rotation with Lambda = lorentzOf(M^H), the inverse rotation: a checker that computes M^H sigma M in place of M sigma M^H accepts it"
+
+[[fault]]
+id = "f0_spin_parity"
+file = "f0_spin_parity.json"
+spec_id = "QI.spin"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Λ from M"
+why = "M = 1 with Lambda = parity diag(1, -1, -1, -1): Lorentz and orthochronous, det Lambda = -1"
+
+[[fault]]
+id = "f0_spin_time_reversal"
+file = "f0_spin_time_reversal.json"
+spec_id = "QI.spin"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Λ from M"
+why = "M = 1 with Lambda = -1: Lorentz with det 1, but Lambda_00 = -1 (not orthochronous)"
+
+[[fault]]
+id = "f0_spin_scaled"
+file = "f0_spin_scaled.json"
+spec_id = "QI.spin"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": det M = 1"
+why = "M = 2 1 with Lambda = 4 1 = lorentzOf(2 1): Lambda is M's image, but det M = 4 and Lambda is not Lorentz"
+
+[[fault]]
+id = "f0_spin_m_not_2x2"
+file = "f0_spin_m_not_2x2.json"
+spec_id = "QI.spin"
+refused_by = ["schema"]
+reason_schema = "expected 2 rows, got 1"
+why = "M with one row"
+
+[[fault]]
+id = "f0_mon_right_zero"
+file = "f0_mon_right_zero.json"
+spec_id = "Fin.monoid"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": unit"
+why = "T(a, b) = b on 3 elements: associative and e = 0 is a left identity, but T(a, 0) = 0 != a"
+
+[[fault]]
+id = "f0_mon_left_zero"
+file = "f0_mon_left_zero.json"
+spec_id = "Fin.monoid"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": unit"
+why = "T(a, b) = a on 3 elements: associative and e = 0 is a right identity, but T(0, a) = 0 != a"
+
+[[fault]]
+id = "f0_mon_not_assoc"
+file = "f0_mon_not_assoc.json"
+spec_id = "Fin.monoid"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": assoc"
+why = "a 3-element table with two-sided identity 0 that is not associative (the first such table in lexicographic order)"
+
+[[fault]]
+id = "f0_mon_wrong_e"
+file = "f0_mon_wrong_e.json"
+spec_id = "Fin.monoid"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": unit"
+why = "Z/4 with e = 1 named as the identity: associative, but 1 is neither a left nor a right identity"
+
+[[fault]]
+id = "f0_mon_entry_out_of_range"
+file = "f0_mon_entry_out_of_range.json"
+spec_id = "Fin.monoid"
+refused_by = ["schema"]
+reason_schema = "T must be an n×n table of integers in [0, n)"
+why = "a table entry 4 on 4 elements"
+
+[[fault]]
+id = "f0_mon_e_out_of_range"
+file = "f0_mon_e_out_of_range.json"
+spec_id = "Fin.monoid"
+refused_by = ["schema"]
+reason_schema = "e out of range"
+why = "e = 4 on 4 elements"
+
+[[fault]]
+id = "f0_sing_x_zero"
+file = "f0_sing_x_zero.json"
+spec_id = "Q.singular"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": x != 0"
+why = "singular.json with x = 0: A x = 0 holds, x != 0 fails (A is in fact singular)"
+
+[[fault]]
+id = "f0_sing_nonsingular"
+file = "f0_sing_nonsingular.json"
+spec_id = "Q.singular"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Ax = 0"
+why = "A = [[4, 7], [2, 6]] (det 10) claimed singular with x = (1, 0): x != 0, A x = (4, 2) != 0"
+
+[[fault]]
+id = "f0_sing_wrong_vector"
+file = "f0_sing_wrong_vector.json"
+spec_id = "Q.singular"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Ax = 0"
+why = "true claim (A is singular) with a wrong witness: x[0] raised by 1, so A x is column 0 of A, not 0"
+
+[[fault]]
+id = "f0_pd_l_diag_two"
+file = "f0_pd_l_diag_two.json"
+spec_id = "Q.posdef"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L unit lower"
+why = "true claim (A is positive definite) with L column 0 doubled and dv_0 divided by 4: A = L D L^T and every pivot > 0 still hold, but L_00 = 2; the kernel route and check_certs.py's witness re-check read it"
+
+[[fault]]
+id = "f0_pd_ldl_mismatch"
+file = "f0_pd_ldl_mismatch.json"
+spec_id = "Q.posdef"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: A = L D L^H"
+why = "true claim (A is positive definite) with L_10 raised by 1: L unit lower and every pivot > 0, but L D L^T != A"
+
+[[fault]]
+id = "f0_pd_negative_pivot"
+file = "f0_pd_negative_pivot.json"
+spec_id = "Q.posdef"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Sylvester"
+why = "A = [[1, 2], [2, 1]] (eigenvalue -1) with its exact LDL^T factorization, L unit lower: only the pivot -3 > 0 fails"
+
+[[fault]]
+id = "f0_pdqi_l_diag_two"
+file = "f0_pdqi_l_diag_two.json"
+spec_id = "QI.posdef"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": witness: L unit lower"
+why = "posdef_qi.json with L column 0 doubled and dv_0 divided by 4: true claim, A = L D L^H and positive pivots kept, L_00 = 2; the kernel route and the witness re-check"
+
+[[fault]]
+id = "f0_pdqi_imaginary_pivot"
+file = "f0_pdqi_imaginary_pivot.json"
+spec_id = "QI.posdef"
+refused_by = ["kernel", "recheck"]
+reason_recheck = ": Hermitian"
+why = "A = diag(1, i) = L diag(1, i) L^H with L = 1: the factorization and L hold, the pivot i is not real (A is not Hermitian)"

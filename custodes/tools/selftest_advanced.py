@@ -157,7 +157,7 @@ def g3_ledger_plan(root: Path, tgt: str, cold: bool) -> str:
 
 def sh(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None,
        timeout: float = 3600) -> tuple[int, str, float]:
-    t0 = time.time()
+    t0 = time.monotonic()
     try:
         r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
         out, rc = r.stdout + r.stderr, r.returncode
@@ -167,7 +167,7 @@ def sh(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = Non
         partial = e.output or b""
         partial_text = partial.decode(errors="replace") if isinstance(partial, bytes) else partial
         out, rc = f"TIMEOUT after {timeout}s\n{partial_text}", 124
-    return rc, out, time.time() - t0
+    return rc, out, time.monotonic() - t0
 
 
 def env_with(**kw: object) -> dict[str, str]:
@@ -738,7 +738,7 @@ def main(argv: list[str] | None = None) -> int:
                           "tests; logged as forced)")
     a = ap.parse_args(argv)
     root: Path = a.root.resolve()
-    t0 = time.time()
+    t0 = time.monotonic()
     outdir: Path = a.out
     jobs: int = a.jobs
     outdir.mkdir(parents=True, exist_ok=True)
@@ -820,14 +820,14 @@ def main(argv: list[str] | None = None) -> int:
     for prefix, ids, produce in groups:
         if pick is not None and not any(f"{prefix}:{i}" in pick for i in ids):
             continue
-        t1 = time.time()
+        t1 = time.monotonic()
         group = produce()
         got = {c["id"] for c in group}
         if got != set(ids):
             problems.append(f"item universe drift: {prefix} claims produced {sorted(got ^ set(ids))} differently from "
                             f"the ids the sampler knows (VERSION_CLAIM_IDS / GATE_FINDING_IDS)")
         for c in group:
-            claim_secs[claim_id(c)] = (time.time() - t1) / max(1, len(group))
+            claim_secs[claim_id(c)] = (time.monotonic() - t1) / max(1, len(group))
         claims += [c for c in group if chosen(claim_id(c))]
     problems += partition_check(root, man)
 
@@ -961,7 +961,7 @@ def main(argv: list[str] | None = None) -> int:
     if sampled:
         bl = (f"{sampled[0].upper()}{sampled[1:]} (rotation run {mode.counter + 1} under this key; every item runs "
               f"within {ss.runs_to_cover(universe)} sampled runs). " + bl)
-    secs = time.time() - t0
+    secs = time.monotonic() - t0
 
     # the full-run record (a full run that ran every item) and the trend log; neither ever changes the verdict
     complete = (pick is None and not skipped and not a.only and not a.skip_gates and not a.skip_kernel
