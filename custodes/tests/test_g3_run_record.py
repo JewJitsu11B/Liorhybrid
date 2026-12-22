@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ELAN_BIN, Report  # noqa: E402
+from tests.conftest import keep_g3  # noqa: E402
 
 needs_lean = pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean toolchain (elan)")
 Table = dict[str, object]
@@ -34,6 +35,7 @@ def run_case(case: str, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[int
         seen.append(c)
         orig(label, export, digests, roots, rep)
 
+    keep_g3(g3, monkeypatch)
     monkeypatch.setattr(g3, "cross_check", spy)
     monkeypatch.setattr(sys, "argv", ["g3_replay.py", "--target", str(REPO / "gates/fixtures/g3" / case / "target.toml")])
     code = g3.gate()

@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_REL = Path("tests") / "golden_reuse_keys.json"
 SCHEMA = "custodes.key-golden/1"
 KINDS = ("baseline", "compat", "key_break")
-PYTHON = (3, 14)          # the interpreter the keys are computed under (ast.dump format)
+PYTHON = (3, 14)          # the project's interpreter: the screen runs under it
 TOOLCHAIN = "leanprover/lean4:v4.35.0"
 NOTE = ("Golden keys detect a change in key generation for these fixture inputs only; they do not establish "
         "dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).")
@@ -52,6 +52,43 @@ def _w(p: Path, text: str) -> None:
     p.write_text(text, encoding="utf-8")
 
 
+def fake_olean(imports: Sequence[str], note: str = "") -> bytes:
+    """A .olean file with these imports and nothing else, laid out as Lean 4.35 writes one (tests/test_key_closure.py
+    checks the reader on a file Lean wrote). `note` makes its content differ."""
+    base = 1 << 41
+    out = bytearray(b"olean\x02\x01".ljust(80, b"\0") + base.to_bytes(8, "little") + bytes(8))
+
+    def put(tag: int, other: int, words: Sequence[int], tail: bytes = b"") -> int:
+        at = len(out)
+        out.extend(b"".join(w.to_bytes(8, "little") for w in ((tag << 56) | (other << 48), *words)) + tail)
+        out.extend(bytes(-len(out) % 8))
+        return base + at
+
+    mods: list[int] = []
+    for m in imports:
+        name = 1
+        for part in m.split("."):
+            raw = part.encode() + b"\0"
+            name = put(1, 2, (name, put(249, 0, (len(raw), len(raw), len(part)), raw), 0))
+        mods.append(put(0, 1, (name,), bytes(3)))
+    arr, none = put(246, 0, (len(mods), len(mods), *mods)), put(246, 0, (0, 0))
+    out[88:96] = put(0, 5, (arr, none, none, none, none), bytes(1)).to_bytes(8, "little")
+    return bytes(out) + note.encode()
+
+
+def write_oleans(host: Path, built: Mapping[str, Sequence[str]]) -> dict[str, Path]:
+    """A .olean file for each module of `built` (module -> its imports); module -> the file, as g3_replay._OLEANS."""
+    out: dict[str, Path] = {}
+    for m, imports in built.items():
+        out[m] = host / ".lake" / "build" / "lib" / "lean" / (m.replace(".", "/") + ".olean")
+        out[m].parent.mkdir(parents=True, exist_ok=True)
+        out[m].write_bytes(fake_olean(imports, m))
+    return out
+
+
+BUILT = {"Lib": ["Lib.A"], "Lib.A": ["Dep"], "Dep": [], "Top": ["NoSrc", "Lib"], "NoSrc": [], "Other": []}
+
+
 def _fake_host(d: Path) -> tuple[Path, dict[str, list[tuple[str, str]]], dict[str, Path]]:
     host = d / "host"
     _w(host / "lean-toolchain", TOOLCHAIN + "\n")
@@ -62,7 +99,7 @@ def _fake_host(d: Path) -> tuple[Path, dict[str, list[tuple[str, str]]], dict[st
         _w(host / f"{m}.lean", s)
         srcs[m.replace("/", ".")] = host / f"{m}.lean"
     files = {m: [(".olean", hashlib.sha256(f"olean {m}".encode()).hexdigest())]
-             for m in ("Lib", "Lib.A", "Dep", "Top", "NoSrc", "Other")}
+             for m in BUILT}
     return host, files, srcs
 
 
@@ -108,7 +145,8 @@ def compute(g3: ModuleType | None = None, ss: ModuleType | None = None) -> dict[
     with tempfile.TemporaryDirectory(prefix="keyscreen-") as td:
         host, files, srcs = _fake_host(Path(td))
         cache = cast(dict[str, object], g3._MODULES)
-        cache[str(host)] = (files, srcs)
+        oleans = cast(dict[str, object], g3._OLEANS)
+        cache[str(host)], oleans[str(host)] = (files, srcs), write_oleans(host, BUILT)
         try:
             cases: dict[str, tuple[list[str], dict[str, str]]] = {
                 "library": (["Lib", "Lib.A"], {}),
@@ -121,6 +159,7 @@ def compute(g3: ModuleType | None = None, ss: ModuleType | None = None) -> dict[
                     out[f"g3.pathb.{name}.{m}"] = k
         finally:
             cache.pop(str(host), None)
+            oleans.pop(str(host), None)
         r = _fake_selftest_root(Path(td))
         inputs = cast(Sequence[tuple[str, str]], ss.key_inputs(r, env=FIXED_ENV))
         out["selftest.key"] = cast(str, ss.key_of(inputs))
@@ -209,8 +248,8 @@ def project_python() -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     if sys.version_info[:2] != PYTHON:
-        # the code input hashes ast.dump output, whose format is the interpreter's: the keys are those of the
-        # project's mandatory interpreter (tools/setup_env.sh), so the screen runs there
+        # the code input no longer depends on the interpreter (g3_replay._canon), but the gate code is only run
+        # under the project's mandatory one (tools/setup_env.sh), so the screen runs there
         py = project_python()
         if py is None:
             print(f"KEY SCREEN SKIPPED: needs Python {PYTHON[0]}.{PYTHON[1]} (the project venv, tools/setup_env.sh); "
