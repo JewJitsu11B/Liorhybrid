@@ -48,6 +48,8 @@ from .declcert import Name
 
 STATE_SCHEMA = "custodes.certbatch/1"
 CORE_PREFIXES = ("Init", "Lean", "Std", "Lake")
+_IMPORT = re.compile(r"^\s*(?:public\s+|meta\s+|private\s+)*import\s+(?:all\s+)?([\w.'«»]+(?:\s+[\w.'«»]+)*)",
+                     re.M)
 _HEADER = frozenset(("module", "prelude", "public", "meta", "private", "import"))
 _TOKEN = re.compile(r"(?:«[^»\n]*»|(?!/-|--)[^\s«»])+")
 _SKIP = re.compile(r"\s+|--[^\n]*")
@@ -83,37 +85,65 @@ def package_sources(lean: Path) -> dict[str, Path]:
 
 
 def imports_of(src: Path) -> list[str]:
-    """The modules a source file imports: its header only (comments removed, then the leading `module`,
-    `prelude` and `import` lines)."""
-    return imports_in(src.read_text(encoding="utf-8", errors="replace"))
+    """The modules a source file of a built library imports: its header only (word_imports). Without the second opinion
+    of imports_in: a key compares this list with the one the module's .olean records and widens on any difference, and
+    an import quoted in a comment (Mathlib/Tactic/Linter/Header.lean) would otherwise widen every key."""
+    return word_imports(src.read_text(encoding="utf-8", errors="replace"))
 
 
 def header_tokens(text: str) -> Iterator[tuple[int, str]]:
     """The words of Lean source text with the number of the line each stands on, comments left out as Lean leaves
-    them out: block comments nest, `--` inside a block comment and `/-` inside a line comment mean nothing. Lazy: a
+    them out: block comments nest, `--` inside a block comment and `/-` inside a line comment mean nothing. Lean
+    steps over the character after an opening `/-` unless that is `-` or `!` (`whitespace`, Lean/Parser/Basic.lean),
+    so `/-/- x -/` is one closed comment. Text that cannot be split is yielded as UNREAD, the last word. Lazy: a
     caller that stops at the end of the header does not read the rest of the file."""
     i, line, n = 0, 0, len(text)
     while i < n:
         start = i
         if text.startswith("/-", i):
-            depth, i = 1, i + 2
+            depth, i = 1, i + 2 if text[i + 2:i + 3] in ("", "-", "!") else i + 3
             while depth:
                 m = _BLOCK.search(text, i)
                 if m is None:
-                    return                      # never closed: Lean refuses the file
+                    yield line, UNREAD          # never closed: Lean refuses the file
+                    return
                 depth += 1 if m.group() == "/-" else -1
                 i = m.end()
         else:
             m = _SKIP.match(text, i) or _TOKEN.match(text, i)
             if m is None:
-                return                          # a stray name quote: Lean refuses the file
+                yield line, UNREAD              # a stray name quote: Lean refuses the file
+                return
             i = m.end()
             if m.re is _TOKEN:
                 yield line, m.group()
         line += text.count("\n", start, i)
 
 
+def line_imports(text: str) -> list[str]:
+    """The imports of source text by the reader used up to v0.1.8: comments cut out by pattern (they do not nest),
+    then line by line. It misses forms that imports_in reads; it is kept as a second, separate opinion."""
+    text = re.sub(r"/-.*?-/", " ", text, flags=re.S)        # block and doc comments
+    text = re.sub(r"--[^\n]*", "", text)                    # line comments
+    mods: list[str] = []
+    for t in filter(None, map(str.strip, text.splitlines())):
+        if t in ("module", "prelude"):
+            continue
+        m = _IMPORT.match(t)
+        if not m:
+            break
+        mods += [w.replace("«", "").replace("»", "") for w in m.group(1).split() if w != "all" and w not in _HEADER]
+    return mods
+
+
 def imports_in(text: str) -> list[str]:
+    """The imports of a source that has no .olean to record them: word_imports, checked against line_imports: an import that only the older reader sees is one the newer may have
+    misread, so UNREAD is added. A key can then never leave out an import that the keys up to v0.1.8 held."""
+    mods = word_imports(text)
+    return mods if UNREAD in mods or set(line_imports(text)) <= set(mods) else [*mods, UNREAD]
+
+
+def word_imports(text: str) -> list[str]:
     """imports_of, on source text. Read by word, not by line: `import` and its module may stand on two lines, and
     several header words on one. A reuse key follows these names, so a doubtful name is kept, never dropped.
     Lean needs no space after a module name (`import A.B@[simp] theorem ...`) nor before it (`importA.B`, `import
@@ -129,6 +159,9 @@ def imports_in(text: str) -> list[str]:
         elif want and word == "all":
             pass
         else:
+            if word == UNREAD:
+                want = True
+                break
             m = _MODULE.match(word) if want or line == on else None
             if m is not None:
                 mods.append(m.group().replace("«", "").replace("»", ""))

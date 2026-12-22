@@ -249,7 +249,7 @@ HEADERS: list[tuple[str, list[str]]] = [("/- a /- b -/ c -/\nimport Pkg.X\n", ["
            ("module import Pkg.X\n", ["Pkg.X"]), ("public\nmeta import all Pkg.X -- c\n", ["Pkg.X"]),
            ("prelude\nimport Pkg.X import Pkg.Y\n", ["Pkg.X", "Pkg.Y"]), ("import «Pkg».X/- c -/\n", ["Pkg.X"]),
            ("import Pkg.X\n\n/-- doc -/\ntheorem import_ : True := trivial\nimport Pkg.Y\n", ["Pkg.X"]),
-           ("/- never closed\nimport Pkg.X\n", []), ("", []),
+           ("/- never closed\nimport Pkg.X\n", [certbatch.UNREAD]), ("", []),
            ("import all\n  Pkg.X\n/- a\n-/ import Pkg.Y theorem\n", ["Pkg.X", "Pkg.Y", "theorem"])]
 
 
@@ -319,8 +319,63 @@ def test_code_after_the_imports_is_not_an_import(tmp_path: Path, monkeypatch: py
 def test_sabotage_unread_import_dropped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     p = Project(tmp_path, monkeypatch)
     f = p.pkg / LIB / "Pkg" / "X.olean"
-    mutate(monkeypatch, certbatch, "imports_in", "mods.append(UNREAD)\n    return mods", "pass\n    return mods")
+    mutate(monkeypatch, certbatch, "word_imports", "mods.append(UNREAD)\n    return mods", "pass\n    return mods")
     assert not cert_rekeys(p, GLUED[2][0], f)                   # the test above would fail
+
+
+# V3b: Lean 4.35 compiles each of these and reads the import. After an opening `/-` it steps over one character, so
+# the `/` of a second `/-` there opens nothing; `/--` and `/-!` are words of their own, no comments.
+SLASHED = ["/-/-/ import Pkg.X\n", "/-/- Copyright -/\nimport Pkg.X\n", "/-/-- x -/\nimport Pkg.X\n",
+           "/-/ x -/\nimport Pkg.X\n", "/- a /-/ b -/ -/\nimport Pkg.X\n", "/---/\nimport Pkg.X\n"]
+
+
+@pytest.mark.parametrize("text", SLASHED, ids=range(len(SLASHED)))
+def test_character_after_an_opening_comment(text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert certbatch.word_imports(text) == ["Pkg.X"]
+    p = Project(tmp_path, monkeypatch)
+    assert cert_rekeys(p, text, p.pkg / LIB / "Pkg" / "X.olean")
+
+
+def test_an_import_quoted_in_a_comment_does_not_widen_a_library_key(tmp_path: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """The shape of Mathlib/Tactic/Linter/Header.lean: the older reader ends the outer comment at the inner one's end.
+    The .olean of a library module settles it; a standalone source has none, so there the doubt widens the key."""
+    text = "/- a /- b -/\nimport Pkg.Y\n-/\nimport Pkg.X\n"
+    p = Project(tmp_path, monkeypatch)
+    p.module(p.host, "Own/A", "import Pkg.X\n")
+    (p.host / "Own" / "A.lean").write_text(text, encoding="utf-8")
+    assert p.changed(p.host / LIB / "Other.olean") == set()
+    assert certbatch.imports_in(text) == ["Pkg.X", certbatch.UNREAD]
+
+
+def test_sabotage_no_step_after_an_opening_comment(monkeypatch: pytest.MonkeyPatch) -> None:
+    mutate(monkeypatch, certbatch, "header_tokens", 'i + 2 if text[i + 2:i + 3] in ("", "-", "!") else i + 3', "i + 2")
+    assert [certbatch.word_imports(t) for t in SLASHED[:3]] == [[certbatch.UNREAD]] * 3     # the test above would fail
+
+
+def test_the_older_reader_widens_what_the_newer_misses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever the fault in the newer reader, the second opinion keeps the key wide; without it the edit hides."""
+    p = Project(tmp_path, monkeypatch)
+    f = p.pkg / LIB / "Pkg" / "X.olean"
+    text = "import Pkg.X\n"
+
+    def reads_nothing(text: str) -> list[str]:
+        del text
+        return []
+
+    monkeypatch.setattr(certbatch, "word_imports", reads_nothing)
+    assert certbatch.imports_in(text) == [certbatch.UNREAD]
+    assert cert_rekeys(p, text, f)
+    mutate(monkeypatch, certbatch, "imports_in", "set(line_imports(text)) <= set(mods)", "True")
+    assert not cert_rekeys(p, text, f)
+
+
+@pytest.mark.parametrize("text", ["/- never closed\nimport Pkg.X\n", "import Pkg.Y\n/- never closed\n",
+                                  "»\nimport Pkg.X\n"], ids=range(3))
+def test_text_that_cannot_be_split_widens(text: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert certbatch.word_imports(text)[-1] == certbatch.UNREAD
+    p = Project(tmp_path, monkeypatch)
+    assert cert_rekeys(p, text, p.host / LIB / "Other.olean")
 
 
 # ----------------------------------------------------------- the imports are the .olean's, not the source's (V3, 2)
