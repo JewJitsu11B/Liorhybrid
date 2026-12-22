@@ -824,6 +824,17 @@ def test_without_a_trace_of_the_source_nothing_is_stored(module: SimpleNamespace
     assert r["verdict"] == "ERROR" and f"Paper.{name}" in r["reasons"][0] and files(module.store) == [], r
 
 
+@pytest.mark.parametrize("inputs", [None, [], [["/a/Paper/Other.lean", "0" * 16]], "twice"])
+def test_a_trace_that_does_not_name_one_source_is_refused(module: SimpleNamespace, inputs: object) -> None:
+    """The .olean file is the one this build left; its source is what the trace does not say."""
+    t = cs.olean_file(module.proj, "Paper.Main").with_suffix(".trace")
+    j = json.loads(t.read_text())
+    j["inputs"] = j["inputs"] * 2 if inputs == "twice" else inputs
+    t.write_text(json.dumps(j))
+    r = certify(module)
+    assert r["verdict"] == "ERROR" and "source files, not one" in r["reasons"][0] and files(module.store) == [], r
+
+
 def test_an_edited_run_of_a_module_certificate_is_refused(module: SimpleNamespace) -> None:
     p = Path(certify(module)["stored"])
     h, rows = cs.read_module(p.read_bytes())
