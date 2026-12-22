@@ -1,0 +1,43 @@
+import Mathlib.Analysis.Calculus.Deriv.Prod
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
+namespace Custodes.ImageDynamics
+open Real
+noncomputable def curve (a b : ℕ) (t : ℝ) : ℝ × ℝ := (cos (a * t), sin (b * t))
+def image (a b : ℕ) : Set (ℝ × ℝ) := Set.range (curve a b)
+lemma image_subset_of_proportional {a b a' b' : ℕ} (ha' : 0 < a') (h : a * b' = a' * b) : image a b ⊆ image a' b'
+theorem image_eq_of_proportional {a b a' b' : ℕ} (ha : 0 < a) (ha' : 0 < a') (h : a * b' = a' * b) : image a b = image a' b'
+def cheb {R : Type*} [CommRing R] : ℕ → R → R | 0, _ => 1 | 1, x => x | n + 2, x => 2 * x * cheb (n + 1) x - cheb n x
+def sinMul {R : Type*} [CommRing R] : ℕ → R → R → R | 0, _, _ => 0 | 1, _, s => s | n + 2, c, s => 2 * c * sinMul (n + 1) c s - sinMul n c s
+lemma cheb_cos (t : ℝ) : ∀ n : ℕ, cheb n (cos t) = cos (n * t)
+lemma sinMul_sin (t : ℝ) : ∀ n : ℕ, sinMul n (cos t) (sin t) = sin (n * t)
+lemma cheb_cast (q : ℚ) : ∀ n : ℕ, ((cheb n q : ℚ) : ℝ) = cheb n (q : ℝ)
+lemma sinMul_cast (c s : ℚ) : ∀ n : ℕ, ((sinMul n c s : ℚ) : ℝ) = sinMul n (c : ℝ) (s : ℝ)
+theorem image_rel {a b : ℕ} {p : ℝ × ℝ} (hp : p ∈ image a b) : cheb (2 * b) p.1 = cheb a (1 - 2 * p.2 ^ 2)
+def ratPoint (a b : ℕ) : ℚ × ℚ := (cheb a (3 / 5), sinMul b (3 / 5) (4 / 5))
+lemma ratPoint_mem (a b : ℕ) : (((ratPoint a b).1 : ℝ), ((ratPoint a b).2 : ℝ)) ∈ image a b
+lemma grid_check : ∀ a ∈ Finset.Icc 1 5, ∀ b ∈ Finset.Icc 1 5, ∀ a' ∈ Finset.Icc 1 5, ∀ b' ∈ Finset.Icc 1 5, a * b' ≠ a' * b → cheb (2 * b') (ratPoint a b).1 ≠ cheb a' (1 - 2 * (ratPoint a b).2 ^ 2)
+theorem image_ne_grid : ∀ a ∈ Finset.Icc 1 5, ∀ b ∈ Finset.Icc 1 5, ∀ a' ∈ Finset.Icc 1 5, ∀ b' ∈ Finset.Icc 1 5, a * b' ≠ a' * b → image a b ≠ image a' b'
+theorem image_eq_iff_grid {a b a' b' : ℕ} (ha : a ∈ Finset.Icc 1 5) (hb : b ∈ Finset.Icc 1 5) (ha' : a' ∈ Finset.Icc 1 5) (hb' : b' ∈ Finset.Icc 1 5) : image a b = image a' b' ↔ a * b' = a' * b
+def grid : Finset (ℕ × ℕ) := Finset.Icc 1 5 ×ˢ Finset.Icc 1 5
+def reps : Finset (ℕ × ℕ) := grid.filter fun p => Nat.gcd p.1 p.2 = 1
+lemma exists_rep : ∀ p ∈ grid, ∃ q ∈ reps, p.1 * q.2 = q.1 * p.2
+lemma reps_inj : ∀ p ∈ reps, ∀ q ∈ reps, p.1 * q.2 = q.1 * p.2 → p = q
+open Classical in
+theorem image_count : (grid.image fun p => image p.1 p.2).card = 19
+theorem hasDerivAt_curve (a b : ℕ) (t : ℝ) : HasDerivAt (curve a b) (-(a * sin (a * t)), b * cos (b * t)) t
+theorem hasDerivAt_deriv_curve (a b : ℕ) (t : ℝ) : HasDerivAt (deriv (curve a b)) (-(a ^ 2 * cos (a * t)), -(b ^ 2 * sin (b * t))) t
+noncomputable def len (v : ℝ × ℝ) : ℝ := √(v.1 ^ 2 + v.2 ^ 2)
+noncomputable def speed (a b : ℕ) (t : ℝ) : ℝ := len (deriv (curve a b) t)
+noncomputable def accel (a b : ℕ) (t : ℝ) : ℝ := len (deriv (deriv (curve a b)) t)
+theorem speed_diag (n : ℕ) (t : ℝ) : speed n n t = n
+theorem accel_diag (n : ℕ) (t : ℝ) : deriv (deriv (curve n n)) t = -(n ^ 2 : ℝ) • curve n n t ∧ accel n n t = n ^ 2
+theorem curve_ne_diag {m n : ℕ} (h : m ≠ n) : curve m m ≠ curve n n
+theorem curve_ne_11_22 : curve 1 1 ≠ curve 2 2
+theorem image_12_ne_21 : image 1 2 ≠ image 2 1
+open Classical in
+theorem image_count_ne_25 : (grid.image fun p => image p.1 p.2).card ≠ 25
+open Classical in
+theorem image_count_ne_5 : (grid.image fun p => image p.1 p.2).card ≠ 5
+theorem speed_22_ne_4 (t : ℝ) : speed 2 2 t ≠ 4
+end Custodes.ImageDynamics

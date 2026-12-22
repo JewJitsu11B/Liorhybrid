@@ -1,0 +1,48 @@
+def Custodes.ImageDynamics.accel : ℕ → ℕ → ℝ → ℝ
+equation Custodes.ImageDynamics.accel : ∀ (a b : ℕ) (t : ℝ), Custodes.ImageDynamics.accel a b t = Custodes.ImageDynamics.len (deriv (deriv (Custodes.ImageDynamics.curve a b)) t)
+theorem Custodes.ImageDynamics.accel_diag : ∀ (n : ℕ) (t : ℝ), deriv (deriv (Custodes.ImageDynamics.curve n n)) t = -(↑n : ℝ) ^ (2 : ℕ) • Custodes.ImageDynamics.curve n n t ∧ Custodes.ImageDynamics.accel n n t = (↑n : ℝ) ^ (2 : ℕ)
+def Custodes.ImageDynamics.cheb : {R : Type u_1} → [CommRing R] → ℕ → R → R
+equation Custodes.ImageDynamics.cheb : ∀ {R : Type u_1} [inst : CommRing R] (x : R), Custodes.ImageDynamics.cheb (0 : ℕ) x = (1 : R)
+equation Custodes.ImageDynamics.cheb : ∀ {R : Type u_1} [inst : CommRing R] (x : R), Custodes.ImageDynamics.cheb (1 : ℕ) x = x
+equation Custodes.ImageDynamics.cheb : ∀ {R : Type u_1} [inst : CommRing R] (x : R) (n : ℕ), Custodes.ImageDynamics.cheb n.succ.succ x = (2 : R) * x * Custodes.ImageDynamics.cheb (n + (1 : ℕ)) x - Custodes.ImageDynamics.cheb n x
+theorem Custodes.ImageDynamics.cheb_cast : ∀ (q : ℚ) (n : ℕ), (↑(Custodes.ImageDynamics.cheb n q) : ℝ) = Custodes.ImageDynamics.cheb n (↑q : ℝ)
+theorem Custodes.ImageDynamics.cheb_cos : ∀ (t : ℝ) (n : ℕ), Custodes.ImageDynamics.cheb n (Real.cos t) = Real.cos ((↑n : ℝ) * t)
+def Custodes.ImageDynamics.curve : ℕ → ℕ → ℝ → ℝ × ℝ
+equation Custodes.ImageDynamics.curve : ∀ (a b : ℕ) (t : ℝ), Custodes.ImageDynamics.curve a b t = (Real.cos ((↑a : ℝ) * t), Real.sin ((↑b : ℝ) * t))
+theorem Custodes.ImageDynamics.curve_ne_11_22 : Custodes.ImageDynamics.curve (1 : ℕ) (1 : ℕ) ≠ Custodes.ImageDynamics.curve (2 : ℕ) (2 : ℕ)
+theorem Custodes.ImageDynamics.curve_ne_diag : ∀ {m n : ℕ}, m ≠ n → Custodes.ImageDynamics.curve m m ≠ Custodes.ImageDynamics.curve n n
+theorem Custodes.ImageDynamics.exists_rep : ∀ p ∈ Custodes.ImageDynamics.grid, ∃ q ∈ Custodes.ImageDynamics.reps, p.1 * q.2 = q.1 * p.2
+def Custodes.ImageDynamics.grid : Finset (ℕ × ℕ)
+equation Custodes.ImageDynamics.grid : Custodes.ImageDynamics.grid = Finset.Icc (1 : ℕ) (5 : ℕ) ×ˢ Finset.Icc (1 : ℕ) (5 : ℕ)
+theorem Custodes.ImageDynamics.grid_check : ∀ a ∈ Finset.Icc (1 : ℕ) (5 : ℕ), ∀ b ∈ Finset.Icc (1 : ℕ) (5 : ℕ), ∀ a' ∈ Finset.Icc (1 : ℕ) (5 : ℕ), ∀ b' ∈ Finset.Icc (1 : ℕ) (5 : ℕ), a * b' ≠ a' * b → Custodes.ImageDynamics.cheb ((2 : ℕ) * b') (Custodes.ImageDynamics.ratPoint a b).1 ≠ Custodes.ImageDynamics.cheb a' ((1 : ℚ) - (2 : ℚ) * (Custodes.ImageDynamics.ratPoint a b).2 ^ (2 : ℕ))
+theorem Custodes.ImageDynamics.hasDerivAt_curve : ∀ (a b : ℕ) (t : ℝ), HasDerivAt (Custodes.ImageDynamics.curve a b) (-((↑a : ℝ) * Real.sin ((↑a : ℝ) * t)), (↑b : ℝ) * Real.cos ((↑b : ℝ) * t)) t
+theorem Custodes.ImageDynamics.hasDerivAt_deriv_curve : ∀ (a b : ℕ) (t : ℝ), HasDerivAt (deriv (Custodes.ImageDynamics.curve a b)) (-((↑a : ℝ) ^ (2 : ℕ) * Real.cos ((↑a : ℝ) * t)), -((↑b : ℝ) ^ (2 : ℕ) * Real.sin ((↑b : ℝ) * t))) t
+def Custodes.ImageDynamics.image : ℕ → ℕ → Set (ℝ × ℝ)
+equation Custodes.ImageDynamics.image : ∀ (a b : ℕ), Custodes.ImageDynamics.image a b = Set.range (Custodes.ImageDynamics.curve a b)
+theorem Custodes.ImageDynamics.image_12_ne_21 : Custodes.ImageDynamics.image (1 : ℕ) (2 : ℕ) ≠ Custodes.ImageDynamics.image (2 : ℕ) (1 : ℕ)
+theorem Custodes.ImageDynamics.image_count : (Finset.image (fun (p : ℕ × ℕ) => Custodes.ImageDynamics.image p.1 p.2) Custodes.ImageDynamics.grid).card = (19 : ℕ)
+theorem Custodes.ImageDynamics.image_count_ne_25 : (Finset.image (fun (p : ℕ × ℕ) => Custodes.ImageDynamics.image p.1 p.2) Custodes.ImageDynamics.grid).card ≠ (25 : ℕ)
+theorem Custodes.ImageDynamics.image_count_ne_5 : (Finset.image (fun (p : ℕ × ℕ) => Custodes.ImageDynamics.image p.1 p.2) Custodes.ImageDynamics.grid).card ≠ (5 : ℕ)
+theorem Custodes.ImageDynamics.image_eq_iff_grid : ∀ {a b a' b' : ℕ}, a ∈ Finset.Icc (1 : ℕ) (5 : ℕ) → b ∈ Finset.Icc (1 : ℕ) (5 : ℕ) → a' ∈ Finset.Icc (1 : ℕ) (5 : ℕ) → b' ∈ Finset.Icc (1 : ℕ) (5 : ℕ) → (Custodes.ImageDynamics.image a b = Custodes.ImageDynamics.image a' b' ↔ a * b' = a' * b)
+theorem Custodes.ImageDynamics.image_eq_of_proportional : ∀ {a b a' b' : ℕ}, (0 : ℕ) < a → (0 : ℕ) < a' → a * b' = a' * b → Custodes.ImageDynamics.image a b = Custodes.ImageDynamics.image a' b'
+theorem Custodes.ImageDynamics.image_ne_grid : ∀ a ∈ Finset.Icc (1 : ℕ) (5 : ℕ), ∀ b ∈ Finset.Icc (1 : ℕ) (5 : ℕ), ∀ a' ∈ Finset.Icc (1 : ℕ) (5 : ℕ), ∀ b' ∈ Finset.Icc (1 : ℕ) (5 : ℕ), a * b' ≠ a' * b → Custodes.ImageDynamics.image a b ≠ Custodes.ImageDynamics.image a' b'
+theorem Custodes.ImageDynamics.image_rel : ∀ {a b : ℕ} {p : ℝ × ℝ}, p ∈ Custodes.ImageDynamics.image a b → Custodes.ImageDynamics.cheb ((2 : ℕ) * b) p.1 = Custodes.ImageDynamics.cheb a ((1 : ℝ) - (2 : ℝ) * p.2 ^ (2 : ℕ))
+theorem Custodes.ImageDynamics.image_subset_of_proportional : ∀ {a b a' b' : ℕ}, (0 : ℕ) < a' → a * b' = a' * b → Custodes.ImageDynamics.image a b ⊆ Custodes.ImageDynamics.image a' b'
+def Custodes.ImageDynamics.len : ℝ × ℝ → ℝ
+equation Custodes.ImageDynamics.len : ∀ (v : ℝ × ℝ), Custodes.ImageDynamics.len v = √(v.1 ^ (2 : ℕ) + v.2 ^ (2 : ℕ))
+def Custodes.ImageDynamics.ratPoint : ℕ → ℕ → ℚ × ℚ
+equation Custodes.ImageDynamics.ratPoint : ∀ (a b : ℕ), Custodes.ImageDynamics.ratPoint a b = (Custodes.ImageDynamics.cheb a (3 / 5 : ℚ), Custodes.ImageDynamics.sinMul b (3 / 5 : ℚ) (4 / 5 : ℚ))
+theorem Custodes.ImageDynamics.ratPoint_mem : ∀ (a b : ℕ), ((↑(Custodes.ImageDynamics.ratPoint a b).1 : ℝ), (↑(Custodes.ImageDynamics.ratPoint a b).2 : ℝ)) ∈ Custodes.ImageDynamics.image a b
+def Custodes.ImageDynamics.reps : Finset (ℕ × ℕ)
+equation Custodes.ImageDynamics.reps : Custodes.ImageDynamics.reps = {p ∈ Custodes.ImageDynamics.grid | p.1.gcd p.2 = (1 : ℕ)}
+theorem Custodes.ImageDynamics.reps_inj : ∀ p ∈ Custodes.ImageDynamics.reps, ∀ q ∈ Custodes.ImageDynamics.reps, p.1 * q.2 = q.1 * p.2 → p = q
+def Custodes.ImageDynamics.sinMul : {R : Type u_1} → [CommRing R] → ℕ → R → R → R
+equation Custodes.ImageDynamics.sinMul : ∀ {R : Type u_1} [inst : CommRing R] (x x_1 : R), Custodes.ImageDynamics.sinMul (0 : ℕ) x x_1 = (0 : R)
+equation Custodes.ImageDynamics.sinMul : ∀ {R : Type u_1} [inst : CommRing R] (x x_1 : R), Custodes.ImageDynamics.sinMul (1 : ℕ) x x_1 = x_1
+equation Custodes.ImageDynamics.sinMul : ∀ {R : Type u_1} [inst : CommRing R] (x x_1 : R) (n : ℕ), Custodes.ImageDynamics.sinMul n.succ.succ x x_1 = (2 : R) * x * Custodes.ImageDynamics.sinMul (n + (1 : ℕ)) x x_1 - Custodes.ImageDynamics.sinMul n x x_1
+theorem Custodes.ImageDynamics.sinMul_cast : ∀ (c s : ℚ) (n : ℕ), (↑(Custodes.ImageDynamics.sinMul n c s) : ℝ) = Custodes.ImageDynamics.sinMul n (↑c : ℝ) (↑s : ℝ)
+theorem Custodes.ImageDynamics.sinMul_sin : ∀ (t : ℝ) (n : ℕ), Custodes.ImageDynamics.sinMul n (Real.cos t) (Real.sin t) = Real.sin ((↑n : ℝ) * t)
+def Custodes.ImageDynamics.speed : ℕ → ℕ → ℝ → ℝ
+equation Custodes.ImageDynamics.speed : ∀ (a b : ℕ) (t : ℝ), Custodes.ImageDynamics.speed a b t = Custodes.ImageDynamics.len (deriv (Custodes.ImageDynamics.curve a b) t)
+theorem Custodes.ImageDynamics.speed_22_ne_4 : ∀ (t : ℝ), Custodes.ImageDynamics.speed (2 : ℕ) (2 : ℕ) t ≠ (4 : ℝ)
+theorem Custodes.ImageDynamics.speed_diag : ∀ (n : ℕ) (t : ℝ), Custodes.ImageDynamics.speed n n t = (↑n : ℝ)

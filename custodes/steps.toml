@@ -269,7 +269,12 @@ builds = ["lean"]
 # carries its run's tag (tools/sabotage_tmp.py) and each test checks only its own, so the two suites run side by
 # side. It starts with the first slots (longest estimate first) and is admitted by its measured memory:
 mem_gb = 8   # 18 Dec peak 8,035,832 KB was N2's; N2 alone now peaks at 2,558,932 KB (19 Dec); kept until re-measured whole
-scope = { paths = ["tests/*.py", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**"] }
+# v0.1.9 step 0-3: the files of the checkout that decide the marked tests, not only the tests themselves: the Lean sources
+# they compile (the policy, ImageDynamics) with the pinned statements, the toolchain files, the gates and the package they
+# run in process, the planted cases, the tools they import, and this file, which the preflight loads. What the preflight
+# reads only to report it (the tree hash, tools/git_maint.py) is not listed. tests/test_image_dynamics.py holds its own
+# files to this list.
+scope = { paths = ["tests/*.py", "tests/fixtures/image_dynamics/*.txt", "gates/*.py", "gates/*.lean", "gates/*.toml", "gates/replay/*.lean", "gates/replay/*.toml", "gates/fixtures/g2/**", "gates/fixtures/g3/**", "gates/fixtures/preflight/**", "lean/lean-toolchain", "lean/lakefile.toml", "lean/lake-manifest.json", "lean/Custodes/Dynamics/ImageDynamics.lean", "lean/Custodes/Policy/*.lean", "python/check_image_dynamics.py", "python/custodes_cert/*.py", "steps.toml", "tools/beartype_step.py", "tools/hb_faults.py", "tools/sabotage_tmp.py"] }
 
 [[step]]
 id = "clippy"
