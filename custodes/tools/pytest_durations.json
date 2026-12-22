@@ -86,6 +86,7 @@
   "tests/test_sign.py": 0.4,
   "tests/test_step0_fixes.py": 12.3,
   "tests/test_steps_scripts.py": 0.0,
+  "tests/test_time_fixes.py": 1.9,
   "tests/test_timed_peak.py": 3.2,
   "tests/test_timeouts.py": 45.5,
   "tests/test_timings.py": 1.9,
