@@ -168,7 +168,7 @@ def test_recheck_sabotage_is_caught(tmp_path: Path) -> None:
     joint removed, must fail its own run: (a) refuses the genuine tie certificate, (b) lets the planted
     negative-cell fault through."""
     work = tmp_path / "py"
-    shutil.copytree(REPO / "python", work, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(REPO / "python", work, ignore=shutil.ignore_patterns("__pycache__", "*_sabotage_tmp*"))
     src = (work / "check_marginal.py").read_text()
     cases = [('want_v = "accept" if tau < lo else', 'want_v = "accept" if tau <= lo else',
               "FAIL marginal certificate sixty_forty_tie.json: verdict_mismatch"),

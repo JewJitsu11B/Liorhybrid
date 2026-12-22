@@ -198,7 +198,7 @@ def test_recheck_sabotage_is_caught(tmp_path: Path) -> None:
     planted ABSTAIN-to-ACCEPT fault through; (b) a conditional tie at the upper bound that rejects refuses
     the genuine tie certificate."""
     work = tmp_path / "py"
-    shutil.copytree(REPO / "python", work, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(REPO / "python", work, ignore=shutil.ignore_patterns("__pycache__", "*_sabotage_tmp*"))
     src = (work / "check_moderation.py").read_text()
     cases = [("    if add(u2, tau) < l1:\n", "    if add(u2, tau) <= l1:\n",
               "FAIL: planted fault dose_contrast_tie/verdict_to_accept"),

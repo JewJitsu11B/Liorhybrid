@@ -203,7 +203,8 @@ def overlay(root: Path, full: bool) -> Path:
     """A copy of the checkout with the heavy build directories symlinked, so edits never reach originals.
     full=False copies only what the re-check scripts read (python/, lean/Custodes, physcheck/*.lean)."""
     d = Path(tempfile.mkdtemp(prefix="custodiet-adv-"))
-    ign = shutil.ignore_patterns(*HEAVY_DIRS, "custodiet-selftest*")
+    # *_sabotage_tmp*: as in snapshot(); one may be deleted between the listing and the copy
+    ign = shutil.ignore_patterns(*HEAVY_DIRS, "custodiet-selftest*", "*_sabotage_tmp*")
     if full:
         shutil.copytree(root, d / "c", ignore=ign, symlinks=True)
         o = d / "c"
