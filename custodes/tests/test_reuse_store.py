@@ -12,6 +12,8 @@ import pytest
 from custodes_cert import reuse, sign
 from custodes_cert.schema import canonical
 
+REPO = Path(__file__).resolve().parent.parent
+
 pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="ssh-keygen not installed")
 
 
@@ -66,13 +68,38 @@ def test_revoked_signer(world: tuple[Path, Path, str]) -> None:                 
     assert lk.status == "invalid" and lk.reason.startswith("receipt revoked")
 
 
-def test_cold_run_refuses_and_records_nothing(world: tuple[Path, Path, str],
-                                             monkeypatch: pytest.MonkeyPatch) -> None:                 # A30
+def test_cold_run_writes_and_does_not_read(world: tuple[Path, Path, str],
+                                          monkeypatch: pytest.MonkeyPatch) -> None:                    # A30
     root, _, _ = world
     reuse.record(root, "g3", K, {})
     monkeypatch.setenv("CUSTODES_COLD", "1")
     assert reuse.lookup(root, "g3", K).reason == reuse.COLD_REASON
-    assert reuse.record(root, "g3", "c" * 64, {}) is None
+    c = "c" * 64
+    assert reuse.record(root, "g3", c, {}) is not None                     # fresh evidence is kept
+    lk = reuse.lookup(root, "g3", c)
+    assert (lk.status, lk.reason, lk.record) == ("refused", "reuse refused in cold run", None)   # not even its own
+    monkeypatch.delenv("CUSTODES_COLD")
+    assert reuse.lookup(root, "g3", c).status == "hit"                     # a later warm run may use it
+
+
+def test_g0_leaves_no_receipt(world: tuple[Path, Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    root, _, _ = world
+    monkeypatch.setenv("CUSTODES_RECEIPT_WRITE", "0")
+    assert reuse.record(root, "g3", K, {}) is None and not reuse.store_dir(root).exists()
+    src = (REPO / "gates" / "g0_meta.py").read_text(encoding="utf-8")
+    assert 'os.environ["CUSTODES_COLD"] = "1"' in src and 'os.environ["CUSTODES_RECEIPT_WRITE"] = "0"' in src
+
+
+def test_sabotage_one_switch_for_both_policies(world: tuple[Path, Path, str],
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    root, _, _ = world
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    with monkeypatch.context() as m:
+        m.setattr(reuse, "writes", lambda: not reuse.cold())
+        assert reuse.record(root, "g3", K, {}) is None                     # the write half of the test above fails
+    assert reuse.record(root, "g3", K, {}) is not None
+    monkeypatch.setattr(reuse, "cold", lambda: False)
+    assert reuse.lookup(root, "g3", K).status == "hit"                     # and here its read half
 
 
 def test_full_digest_must_match(world: tuple[Path, Path, str], tmp_path: Path) -> None:                 # A29

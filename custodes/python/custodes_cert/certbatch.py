@@ -36,6 +36,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,8 +48,11 @@ from .declcert import Name
 
 STATE_SCHEMA = "custodes.certbatch/1"
 CORE_PREFIXES = ("Init", "Lean", "Std", "Lake")
-_IMPORT = re.compile(r"^\s*(?:public\s+|meta\s+|private\s+)*import\s+(?:all\s+)?([\w.'«»]+(?:\s+[\w.'«»]+)*)",
-                     re.M)
+_HEADER = frozenset(("module", "prelude", "public", "meta", "private", "import"))
+_TOKEN = re.compile(r"(?:«[^»\n]*»|(?!/-|--)[^\s«»])+")
+_SKIP = re.compile(r"\s+|--[^\n]*")
+_BLOCK = re.compile(r"/-|-/")
+_MODULE = re.compile(r"(?:«[^»\n]*»|[\w.'!?])+")
 
 Json = dict[str, object]
 
@@ -81,19 +85,46 @@ def imports_of(src: Path) -> list[str]:
     return imports_in(src.read_text(encoding="utf-8", errors="replace"))
 
 
+def header_tokens(text: str) -> Iterator[tuple[int, str]]:
+    """The words of Lean source text with the number of the line each stands on, comments left out as Lean leaves
+    them out: block comments nest, `--` inside a block comment and `/-` inside a line comment mean nothing. Lazy: a
+    caller that stops at the end of the header does not read the rest of the file."""
+    i, line, n = 0, 0, len(text)
+    while i < n:
+        start = i
+        if text.startswith("/-", i):
+            depth, i = 1, i + 2
+            while depth:
+                m = _BLOCK.search(text, i)
+                if m is None:
+                    return                      # never closed: Lean refuses the file
+                depth += 1 if m.group() == "/-" else -1
+                i = m.end()
+        else:
+            m = _SKIP.match(text, i) or _TOKEN.match(text, i)
+            if m is None:
+                return                          # a stray name quote: Lean refuses the file
+            i = m.end()
+            if m.re is _TOKEN:
+                yield line, m.group()
+        line += text.count("\n", start, i)
+
+
 def imports_in(text: str) -> list[str]:
-    """imports_of, on source text."""
-    text = re.sub(r"/-.*?-/", " ", text, flags=re.S)        # block and doc comments
-    text = re.sub(r"--[^\n]*", "", text)                    # line comments
+    """imports_of, on source text. Read by word, not by line: `import` and its module may stand on two lines, and
+    several header words on one. A reuse key follows these names, so a doubtful name is kept, never dropped."""
     mods: list[str] = []
-    for line in text.splitlines():
-        t = line.strip()
-        if not t or t in ("module", "prelude"):
-            continue
-        m = _IMPORT.match(t)
-        if not m:
+    want, on = False, -1        # an `import` still waiting for its module; the line of the module read last
+    for line, word in header_tokens(text):
+        if word in _HEADER:
+            want, on = word == "import", -1
+        elif want and word == "all":
+            pass
+        elif (want or line == on) and _MODULE.fullmatch(word):
+            mods.append(word.replace("«", "").replace("»", ""))
+            want, on = False, line
+        else:
             break
-        mods += m.group(1).replace("«", "").replace("»", "").split()
     return mods
 
 

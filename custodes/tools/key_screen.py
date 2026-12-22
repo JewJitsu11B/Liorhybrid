@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_REL = Path("tests") / "golden_reuse_keys.json"
 SCHEMA = "custodes.key-golden/1"
 KINDS = ("baseline", "compat", "key_break")
-PYTHON = (3, 14)          # the interpreter the keys are computed under (ast.dump format)
+PYTHON = (3, 14)          # the project's interpreter: the screen runs under it
 TOOLCHAIN = "leanprover/lean4:v4.35.0"
 NOTE = ("Golden keys detect a change in key generation for these fixture inputs only; they do not establish "
         "dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).")
@@ -209,8 +209,8 @@ def project_python() -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     if sys.version_info[:2] != PYTHON:
-        # the code input hashes ast.dump output, whose format is the interpreter's: the keys are those of the
-        # project's mandatory interpreter (tools/setup_env.sh), so the screen runs there
+        # the code input no longer depends on the interpreter (g3_replay._canon), but the gate code is only run
+        # under the project's mandatory one (tools/setup_env.sh), so the screen runs there
         py = project_python()
         if py is None:
             print(f"KEY SCREEN SKIPPED: needs Python {PYTHON[0]}.{PYTHON[1]} (the project venv, tools/setup_env.sh); "

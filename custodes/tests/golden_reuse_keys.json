@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert0": "c19e1e1db48396d794a273e3518a90451347a1960ad18e02d5d27a34bbeb13c4",
-  "g3.pathb.fallback.Top": "8b82f2addc6637d9a8f91482374fd2cb46c54b7f3d4468bc8dc1945fc5346469",
-  "g3.pathb.library.Lib": "2022c50b232c6e44767a809d40204694cec539906fbd519e0034541b409d850f",
-  "g3.pathb.library.Lib.A": "fe9fe0177e8b95737cc474cd74eab8df4243df8d76f7ee8e994a70f248a527f3",
-  "g3.unit.cert": "2527e6c62eda5cce112df22262f2de68c3f63686a1ff0dd538d91ef13050700c",
-  "g3.unit.fallback": "df4a33c2cfbe45ccbaefe20bda27619e39456a3901f936efd764efcb5cd5fc94",
-  "g3.unit.library": "a24e133a8c04ff658e839187f167ed18512a3daa03142c1ce3c7a3c696444d8d",
+  "g3.pathb.cert.G3Cert0": "ced750b8ac7200e006aece2e24f5509db0abb0e4aad965be253e255a5e63a62a",
+  "g3.pathb.fallback.Top": "db73cb15fbc24f3f07e02466954ed288441fdf2b5c68d7025c022f57094b6a03",
+  "g3.pathb.library.Lib": "051e89822c20c9e6d1eb046d95138444354d4d42c3782a444e87a18727a62684",
+  "g3.pathb.library.Lib.A": "70db4eaf723b64a7a8210eb8322497a87916b5708568c04162187dfdcf226b9a",
+  "g3.unit.cert": "572b28203bf292f2815831113d2b206c8a59e2aa6b728e49044aa253948b49dd",
+  "g3.unit.fallback": "c7759f160f4055e2c61e6cf37d14bfb5ae3afa2438d6264a66f3dd3abf6b4b88",
+  "g3.unit.library": "12a50e316e1f7d1854ef994b225577f29612ed06a585d28a0a5608f087ee41ac",
   "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
   "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
  },
@@ -47,6 +47,22 @@
    ],
    "date": "2026-12-19T16:00:32+00:00",
    "reason": "Phase 0 item 0.1 (audit F4): the whole-unit reuse branch of replay() now evaluates path B liveness before its return, so a revoked or absent path B key sends its module to path B again. replay() is keyed checking code, so every G3 unit and path B key changes; old records are recomputed once. No keycompat WRAPPER_RULES entry admits them yet; one could, since the change only adds path B checks and leaves every other verdict as before."
+  },
+  {
+   "kind": "key_break",
+   "previous": "85a29ed8689e29599bd17742da2f02715dba09c8e8a574c8e585cfef033d1c2e",
+   "keys_sha": "11314b2b9116ce35568fe74cf3240bcf8a2765d2ea84e9bb183c0fe3fda09a03",
+   "changed": [
+    "g3.pathb.cert.G3Cert0",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-22T03:46:43+00:00",
+   "reason": "v0.1.9 step K1 (audit O1, R1 to R3; owner ruling R023): a unit or path B key now holds the import closure plus the whole toolchain library, and falls back to every .olean only for a module that cannot be resolved; headers with nested comments are read; a path B key covers every .olean its target prefixes; package modules behind a symlinked packages folder are in the key (they were left out); the code digest no longer depends on the Python version. No compat rule: the old keys did not bind these inputs, so old records are recomputed once."
   }
  ]
 }
