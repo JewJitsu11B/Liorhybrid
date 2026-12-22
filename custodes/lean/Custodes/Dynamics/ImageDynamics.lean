@@ -1,3 +1,4 @@
+import Mathlib.Analysis.Calculus.Deriv.Prod
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 
@@ -196,8 +197,8 @@ theorem hasDerivAt_curve (a b : ℕ) (t : ℝ) :
     HasDerivAt (curve a b) (-(a * sin (a * t)), b * cos (b * t)) t := by
   have hl : ∀ c : ℕ, HasDerivAt (fun s : ℝ => (c : ℝ) * s) c t := fun c => by
     simpa using (hasDerivAt_id t).const_mul (c : ℝ)
-  have h := (hl a).cos.prodMk (hl b).sin
-  convert h using 2 <;> ring
+  have h := HasDerivAt.prodMk (hl a).cos (hl b).sin
+  exact h.congr_deriv (by rw [Prod.mk.injEq]; constructor <;> ring)
 
 /-- The acceleration of the curve `(a, b)` at time `t`. -/
 theorem hasDerivAt_deriv_curve (a b : ℕ) (t : ℝ) :
@@ -207,8 +208,8 @@ theorem hasDerivAt_deriv_curve (a b : ℕ) (t : ℝ) :
   rw [hd]
   have hl : ∀ c : ℕ, HasDerivAt (fun s : ℝ => (c : ℝ) * s) c t := fun c => by
     simpa using (hasDerivAt_id t).const_mul (c : ℝ)
-  have h := ((hl a).sin.const_mul (a : ℝ)).neg.prodMk ((hl b).cos.const_mul (b : ℝ))
-  convert h using 2 <;> ring
+  have h := HasDerivAt.prodMk ((hl a).sin.const_mul (a : ℝ)).neg ((hl b).cos.const_mul (b : ℝ))
+  exact h.congr_deriv (by rw [Prod.mk.injEq]; constructor <;> ring)
 
 /-- The Euclidean length of a vector of the plane (the norm of `ℝ × ℝ` in Mathlib is the maximum norm). -/
 noncomputable def len (v : ℝ × ℝ) : ℝ := √(v.1 ^ 2 + v.2 ^ 2)
