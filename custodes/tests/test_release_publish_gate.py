@@ -71,8 +71,8 @@ class World:
         self.write()
 
     def write(self, *, decision: str = "RELEASE", key: Path | None = None, signer: str = rg.RELEASE_PRINCIPAL,
-              sign_it: bool = True, **override: object) -> None:
-        self.report.write_text(json.dumps({"schema": runner.REPORT_SCHEMA, "release": True}) + "\n",
+              sign_it: bool = True, mode: dict[str, object] | None = None, **override: object) -> None:
+        self.report.write_text(json.dumps({"schema": runner.REPORT_SCHEMA, "release": True, **(mode or {})}) + "\n",
                                encoding="utf-8")
         rec: dict[str, object] = {
             "schema": receipt.RECEIPT_SCHEMA, "release": True, "exit_code": 0 if decision == "RELEASE" else 1,
@@ -90,6 +90,10 @@ class World:
 
     def problems(self, commit: str | None = None) -> list[str]:
         return rg.problems(self.receipt, self.report, self.root, commit or self.commit, self.dists)
+
+
+def _oc(status: str) -> runner.StepOutcome:
+    return runner.StepOutcome("s", status, 0.0, 0 if status == "PASS" else None, "", None, [])
 
 
 @pytest.fixture
@@ -144,6 +148,41 @@ def test_decision_refuse_is_refused(w: World) -> None:
     w.write(decision="REFUSE")
     probs = w.problems()
     assert any("not RELEASE" in p for p in probs) and any("exit code" in p for p in probs)
+
+
+@needs_ssh
+def test_warm_release_with_a_reused_verdict_passes(w: World) -> None:
+    """Owner ruling R001: a release may reuse verified signed receipts. Such a run ends with 5, never with 0."""
+    code = runner._exit_code([_oc("PASS"), _oc("REUSED")])  # pyright: ignore[reportPrivateUsage]
+    w.write(mode={"cold": False}, exit_code=code)
+    assert (code, w.problems()) == (5, [])
+
+
+@needs_ssh
+@pytest.mark.parametrize("mode", [{}, {"cold": True}, {"cold": "false"}, {"cold": 0}, {"cold": None}])
+def test_reused_verdict_in_a_run_that_was_not_warm_is_refused(w: World, mode: dict[str, object]) -> None:
+    w.write(mode=mode, exit_code=5)
+    assert any("does not say that the run was warm" in p for p in w.problems())
+
+
+@needs_ssh
+@pytest.mark.parametrize("code", [1, 2, 3, 4, 6, -9, None, False, "0", "5"])
+def test_every_other_exit_code_is_refused_in_a_warm_run_too(w: World, code: object) -> None:
+    w.write(mode={"cold": False}, exit_code=code)
+    assert any("release run exit code is" in p for p in w.problems())
+
+
+@needs_ssh
+def test_reused_verdict_does_not_replace_the_policy_decision(w: World) -> None:
+    w.write(mode={"cold": False}, decision="REFUSE", exit_code=5)
+    assert any("not RELEASE" in p for p in w.problems())
+
+
+@needs_ssh
+def test_run_mode_changed_after_signing_is_refused(w: World) -> None:
+    w.write(mode={"cold": True}, exit_code=5)
+    w.report.write_text(w.report.read_text(encoding="utf-8").replace('"cold": true', '"cold": false'), encoding="utf-8")
+    assert any("report_sha256 differs" in p for p in w.problems())
 
 
 @needs_ssh

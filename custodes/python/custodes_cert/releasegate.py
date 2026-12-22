@@ -15,7 +15,9 @@ only that it is signed:
    the record;
 3. the policy: the receipt's `policy_inputs` digest equals the digest of the same files at the tag's commit
    (steps.toml, gates/gates.toml, the target file, lean/lean-toolchain and lean/Custodes/Policy/**/*.lean);
-4. the decision: a release run, exit code 0, policy decision RELEASE;
+4. the decision: a release run, policy decision RELEASE, and exit code 0, or 5 when the signed report says that the
+   run was warm. Code 5 means that a step took its verdict from a verified signed receipt (owner ruling R001), and
+   the proved policy releases such a run (`judge_warm_release_runCode`, lean/Custodes/Policy/Gate.lean);
 5. the artifacts: `release_artifacts` names at least one wheel and one sdist, and the files offered for upload are
    exactly those, each with the recorded sha256. Build once, publish the same files: never a rebuild.
 
@@ -54,6 +56,7 @@ R_PUBLISH = "publish refused"
 POLICY_FILES = ("steps.toml", "gates/gates.toml", "lean/lean-toolchain")
 POLICY_GLOB = ("lean/Custodes/Policy", "**/*.lean")
 DIST_SUFFIXES = (".whl", ".tar.gz")
+REUSED_CODE = 5    # runner._exit_code: nothing failed, was waived or skipped, and a verdict was reused
 OWNER_SIGNOFF_SCHEMA = "custodes.ownersignoff/1"
 OWNER_SIGNOFF_TEXT = "owner approval on the pypi environment"
 OWNER_SIGNOFF_FILE = "owner-signoff.json"
@@ -129,6 +132,15 @@ def signature_problems(receipt: Path, report: Path, root: Path) -> list[str]:
     return out
 
 
+def _ran_warm(report: Path) -> bool:
+    """report.json says `"cold": false`. An absent, unreadable or other value counts as cold, as in Policy/Main.lean."""
+    try:
+        doc: object = json.loads(report.read_bytes())
+    except ValueError:
+        return False
+    return isinstance(doc, dict) and cast("dict[str, object]", doc).get("cold") is False
+
+
 def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) -> list[str]:
     """Why the files in `dists` may not be published as the release of `commit` (empty: they may)."""
     for p in (receipt, report):
@@ -169,8 +181,12 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     decision: Any = cast("dict[str, Any]", pol).get("decision") if isinstance(pol, dict) else None
     if r.get("release") is not True:
         out.append("receipt is not of a release run")
-    if r.get("exit_code") != 0:
-        out.append(f"release run exit code is {r.get('exit_code')!r}, not 0")
+    code = r.get("exit_code")
+    if isinstance(code, bool) or code not in (0, REUSED_CODE):
+        out.append(f"release run exit code is {code!r}, not 0 (or {REUSED_CODE} in a warm run)")
+    elif code == REUSED_CODE and not _ran_warm(report):
+        out.append(f"release run exit code is {REUSED_CODE} (a verdict was reused), but report.json does not say that "
+                   "the run was warm")
     if decision != "RELEASE":
         out.append(f"policy decision is {decision!r}, not RELEASE")
     # (5) the artifacts
