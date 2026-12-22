@@ -70,7 +70,7 @@ with the Irish Troubles as a Historical Parallel\par}
 \vspace{0.6em}
 \begin{abstract}
 \footnotesize
-\noindent Wars are now narrated to the world in fifteen-second segments ranked by machines that optimize for engagement, and the people who pay a war's costs are rarely the people whose reactions the machines learn from. This article studies the conjectured gap between what is said close to the war in Gaza and what is said about it at a distance. Two toy models formalize amplification by engagement ranking and the collapse of genuine dissent's credibility under planted or misdated videos. Fifteen purposively chosen items are coded for six themes anchored in Bar-Tal's theory of delegitimization. In the eight Gaza-thread items, whose authors' locations are unverified, the most frequent codes are leadership accountability (four) and contests over standing (three). Collective delegitimization is coded in all three corpora, in one of them only through contested cells; the sample cannot say where it concentrates. In Northern Ireland, the historical parallel, Sinn Féin took 13.4\% of the vote and about 43\% of the nationalist vote in June 1983, and identification with Hamas in Gaza polls ran between 27\% and 42\% from 2023 to 2026. By these measures neither party had a majority of its own community; the two shares are of similar size, and the premise that local support separates the two cases is not supported by these measures. The gap between local and distant valorization is conjectured, not measured; covert operations attributed to state-linked actors run in more than one direction, and no attributing body reports a measured effect on belief.
+\noindent Wars are now narrated to the world in fifteen-second segments ranked by machines that optimize for engagement, and the people who pay a war's costs are rarely the people whose reactions the machines learn from. This article studies the conjectured gap between what is said close to the war in Gaza and what is said about it at a distance. Two toy models formalize amplification by engagement ranking and the collapse of genuine dissent's credibility under planted or misdated videos. A third adds the people who pass clips on: in it, testimony cannot survive once the false clips that would circulate even if disbelieved reach a threshold, and unchecked sharing can be a prisoner's dilemma among sincere sharers. Fifteen purposively chosen items are coded for six themes anchored in Bar-Tal's theory of delegitimization. In the eight Gaza-thread items, whose authors' locations are unverified, the most frequent codes are leadership accountability (four) and contests over standing (three). Collective delegitimization is coded in all three corpora, in one of them only through contested cells; the sample cannot say where it concentrates. In Northern Ireland, the historical parallel, Sinn Féin took 13.4\% of the vote and about 43\% of the nationalist vote in June 1983, and identification with Hamas in Gaza polls ran between 27\% and 42\% from 2023 to 2026. By these measures neither party had a majority of its own community; the two shares are of similar size, and the premise that local support separates the two cases is not supported by these measures. The gap between local and distant valorization is conjectured, not measured; covert operations attributed to state-linked actors run in more than one direction, and no attributing body reports a measured effect on belief.
 %<quant-section>
 A descriptive pilot codes \q{n:all} posts from six frames (Gaza-side news channel, two subreddits, Israeli media channels, right-wing Israeli Telegram, Western X replies). The classifier failed validation and is used only to sample. Coders are language models. Collective delegitimization (T4) is estimated higher in r/Palestine than in r/Israel, probably and not securely: the posterior probability is \q{con:rP-rI:T4:pJ4}, and \q{con:rP-rI:T4:pB4} if one further code changes. For every pair of frames the conservative simultaneous interval for the divergence between their theme shares reaches zero, although single contrasts, T4 within Reddit among them, exclude equality at the marginal 95\% level. Distance enters only through imperfect aggregate proxies; its causal effect is not identified.
 %</quant-section>
@@ -97,7 +97,7 @@ The article starts from five screenshots taken from Facebook on a single afterno
 
 The historical parallel is the transatlantic funding of the Irish Troubles. The Irish Northern Aid Committee (NORAID), founded in New York in 1970 by official accounts (one reference archive gives 1969), raised money at dinners, dances, and bar collections in Irish America for a declared purpose of relief~\cite{fbi1987irish,cain2026organisations,proni1983finance,fara1971noraid}. British, Irish, and American authorities alleged that part of it bought weapons; no court fixed a share~\cite{ukgov1985facts,dfa1986noraid,proni1983northamerica,agvinac1981}. The donor could not see where the dollar went. Akerlof called this structure a market with quality uncertainty~\cite{akerlof1970}. Stiff Little Fingers, a punk band formed in Belfast, put it in a song title, \emph{Each Dollar a Bullet}~\cite{slf1991,wikipediait2023slf}. Today the currency is attention rather than dollars, but the structure is the same: a distant audience subsidizes a narrative whose costs fall on people the audience will never meet.
 
-\paragraph{The object of study.} The object is neither a party to the war, nor a platform, nor misinformation as such. It is a coupled system in which information, incentives, beliefs and political behaviour change together: contamination of the information supply changes what an audience can credit; credit changes who is willing to produce dissent; dissent production changes what the audience believes; and belief changes the incentives that govern the next round of production. A design with this object needs the scope that the article has, because the mechanisms act at different scales (a post, a frame, a platform, a public) and the parts cannot be studied one at a time and then added. The article is exploratory research of that kind. It contributes component models whose clauses are machine-checked, a measurement of the prevalence of the rhetoric they concern, and a historical parallel that asks whether the same mechanisms appear under very different technology. It does not offer a validated model of the coupled system. Table~\ref{tab:sysstatus} states, property by property, what is done and what is not. The order of work that such research follows is to fix the constructs, specify the mechanisms, derive their consequences, operationalise the variables, estimate the parameters, and validate against independent observations. The article reaches the third step for two mechanisms, the fourth in part, and an estimate of prevalence, not of parameters. Parameter estimation and validation are not done, and the models are presented as uncalibrated, as structure to be checked and not as predictions.
+\paragraph{The object of study.} The object is neither a party to the war, nor a platform, nor misinformation as such. It is a coupled system in which information, incentives, beliefs and political behaviour change together: contamination of the information supply changes what an audience can credit; credit changes who is willing to produce dissent; dissent production changes what the audience believes; and belief changes the incentives that govern the next round of production. A design with this object needs the scope that the article has, because the mechanisms act at different scales (a post, a frame, a platform, a public) and the parts cannot be studied one at a time and then added. The article is exploratory research of that kind. It contributes component models whose clauses are machine-checked, a measurement of the prevalence of the rhetoric they concern, and a historical parallel that asks whether the same mechanisms appear under very different technology. It does not offer a validated model of the coupled system. Table~\ref{tab:sysstatus} states, property by property, what is done and what is not. The order of work that such research follows is to fix the constructs, specify the mechanisms, derive their consequences, operationalise the variables, estimate the parameters, and validate against independent observations. The article reaches the third step for the mechanisms of Section~\ref{sec:models}, the fourth in part, and an estimate of prevalence, not of parameters. Parameter estimation and validation are not done, and the models are presented as uncalibrated, as structure to be checked and not as predictions.
 
 \begin{table}[h]
 \centering\footnotesize
@@ -106,13 +106,13 @@ The historical parallel is the transatlantic funding of the Irish Troubles. The 
 Property & Where it is treated & Status\\
 \midrule
 Positive feedback & Proposition~\ref{prop:feedback}, odds multiplication under engagement ranking & Modelled; machine-checked; uncalibrated\\
-Critical threshold & Proposition~\ref{prop:lemons}, contamination level above which the positive-credibility equilibrium disappears & Modelled; machine-checked; uncalibrated\\
-Endogenous incentives & Both models (posting rule; supply of dissent) & Modelled; supply response not formalised\\
+Critical threshold & Proposition~\ref{prop:lemons}, contamination level above which the positive-credibility equilibrium disappears; Proposition~\ref{prop:sharing}, the same with sharers & Modelled; machine-checked; uncalibrated\\
+Endogenous incentives & Posting rule (Prop.~\ref{prop:lemons}); sharing rule and sharers' game (Props.~\ref{prop:sharing}, \ref{prop:game}) & Modelled; the false volume enters the proofs as a nondecreasing function of credibility, whose derivation from the sharing rule is not formalised\\
 Heterogeneous agents; several scales & Figure~\ref{fig:loop}; the exhibits; the frames of Section~\ref{sec:quant} & Stated and measured; not simulated\\
 Path dependence; the same mechanism under other technology & Section~\ref{sec:noraid} (NORAID) & Conceptual; a hypothesis, not demonstrated\\
 Adaptation to detection (euphemism, dog whistles) & Appendix~\ref{app:larger} (structural pass) & Measured in part; not modelled\\
 Network topology & {\textemdash} & Not treated\\
-Coupled dynamics of the four steps above & {\textemdash} & Not formalised: the two models are separate and each isolates one arrow\\
+Coupled dynamics of the four steps above & {\textemdash} & Not formalised: the component models are separate\\
 Empirical calibration; predictive validation & Section~\ref{sec:quant} measures prevalence only & Limited; none for the models\\
 \bottomrule
 \end{tabularx}
@@ -123,7 +123,7 @@ Empirical calibration; predictive validation & Section~\ref{sec:quant} measures 
 \begin{enumerate}
 \item A transdisciplinary review that joins information economics, moral-panic sociology, existentialist ethics, propaganda studies, and empirical work on ranking algorithms into one causal sketch (Section~\ref{sec:lit}, Figure~\ref{fig:loop}).
 \item An exhibit corpus of fifteen items rendered into Arabic, English, and Hebrew (back-translations marked; one item survives only in the platform's English), with element-by-element analysis that includes two documented machine-translation failures (Sections~\ref{sec:data}--\ref{sec:exhibits}).
-\item Two toy models with machine-checked results, each proposition restated so that every clause matches a formal theorem: an odds-multiplication law for engagement ranking (Proposition~\ref{prop:feedback}) and a credibility-collapse threshold for planted dissent footage (Proposition~\ref{prop:lemons}) (Section~\ref{sec:models}).
+\item Toy models with machine-checked results, each proposition restated so that every clause matches a formal theorem: an odds-multiplication law for engagement ranking (Proposition~\ref{prop:feedback}), a credibility-collapse threshold for planted dissent footage (Proposition~\ref{prop:lemons}), and an extension to the people who pass clips on, which joins that threshold to expectancy theory and to a prisoner's dilemma among sharers (Propositions~\ref{prop:sharing} and~\ref{prop:game}), with limits on what posts can reveal about motives (Proposition~\ref{prop:dependence}) (Section~\ref{sec:models}).
 \item A three-corpus rhetorical comparison and a structural comparison of delegitimizing rhetoric with the rhetoric of National Socialism and of revolutionary communism (Section~\ref{sec:rhetoric}).
 \item A pilot measurement: a two-phase coded sample of six frames with a classifier-free estimator, a machine-checked bound on the divergence measure, and a coverage study (Section~\ref{sec:quant}, Appendix~\ref{app:quant}).
 \item A historical parallel, NORAID, read through \emph{Each Dollar a Bullet} (Section~\ref{sec:noraid}), and an explicit qualitative causal inference that tests, and partly corrects, the article's motivating argument (Section~\ref{sec:inference}).
@@ -174,6 +174,8 @@ Effects on attitudes are smaller and less certain than effects on exposure. A 20
 
 \subsection{D. Moral panic and the folk devil}\label{sec:lit:panic}
 Cohen defined a moral panic as a condition or group ``defined as a threat to societal values'' and presented ``in a stylized and stereotypical fashion'' by media, experts, and moral entrepreneurs~\cite{cohen1972}. Goode and Ben-Yehuda added five criteria: concern, hostility, consensus, disproportionality, and volatility~\cite{goode1994}. A ranking model that rewards out-group animosity (Strand~C) is a disproportionality engine. It also runs in every direction at once, producing a different folk devil for each audience: the ``Pallywood'' fabricator, the ``Zionist'' genocidaire, the ``keyboard warrior'' abroad. The last of these is the folk devil that one reply in a Gaza thread names (Section~\ref{sec:exhibits}, Exhibit~G5).
+
+These accounts explain who becomes the target of a panic better than why ordinary people join one. A further motive is plausible: the need to have an effect, and to feel that one is helping. The nearest earlier statement is by Ingraham and Reeves, who trace online shaming to a political disenfranchisement that leaves people ``grasping to `do something'\,'' and argue that taking part in a panic stands in for meaningful political participation~\cite{ingraham2016}; Walsh calls such condemnation a palliative for insecurity~\cite{walsh2020}. Both arguments are conceptual. Experiments find that scapegoating can itself serve a wish for control, in the sense of having a clear explanation~\cite{rothschild2012}, so the motives are not cleanly separate. In research on collective action, the belief that action works correlates with collective action, measured mostly as intentions, about as strongly as a sense of injustice does~\cite{agostini2021}, and a sense of gaining significance predicts intentions to act beyond perceived group efficacy and anger~\cite{besta2026}. The evidence is not one-sided: among people already at one demonstration, the instrumental motive had no significant unique link with how motivated they were once ideology, anger and identity were counted~\cite{stekelenburg2011}. Why people pass on false news is itself disputed: one account finds mostly inattention and confusion~\cite{pennycook2021}, another mostly partisan hostility~\cite{osmundsen2021}. No study was found that tests the need to help as a cause of moral panic. On this reading politics and scapegoating supply the panic's object, and the wish to matter supplies its participants, who need not be hostile or insincere. A distant war sharpens it, because care is high and nearly every effective act is out of reach, while sharing is always within reach. Vroom's expectancy theory says what such a person will do~\cite{vroom1964}; it is a theory of choice among acts and does not itself explain the need. Section~\ref{sec:models:sharing} joins it to the lemons market, and Hypothesis~H5 states a test. Nothing in this paper's data measures the motive, and the argument is the same for every side.
 
 \subsection{E. Bad faith, nationalism, and the gaze from afar}\label{sec:lit:sartre}
 Sartre defined bad faith as a lie to oneself about one's own freedom: treating one's choices as necessities, or others' suffering as a role they were born to play~\cite{sartre1943}. In \emph{Anti-Semite and Jew} he argued that the anti-Semite chooses a fixed essence for the Jew so as to escape the burden of judging individuals~\cite{sartre1946}. Orwell's ``Notes on Nationalism'' supplies the matching political psychology. The nationalist's loyalty attaches to a power unit, and there is ``no crime, absolutely none, that cannot be condoned when `our' side commits it''. Transferred nationalism, a passion for a country not one's own, is the purest form because it costs nothing~\cite{orwell1945}. Orwell's companion essay adds that political language is designed ``to make lies sound truthful and murder respectable''~\cite{orwell1946}. Bar-Tal turned these intuitions into a typology of \emph{delegitimization} (dehumanization, outcasting, negative trait characterization, use of political labels, and group comparison) that excludes a group from the set of those owed moral treatment~\cite{bartal1990,bartal2012}. That typology is the backbone of code T4 in Section~\ref{sec:data:coding}.
@@ -357,9 +359,9 @@ W3 & ``All Eyes on Rafah'' (text of an AI-generated image) & T1 & \cite{sky2024r
 
 
 %=====================================================================
-\section{Two toy models}\label{sec:models}
+\section{Toy models}\label{sec:models}
 
-The models are deliberately small. Each isolates one arrow of Figure~\ref{fig:loop} and asks what follows if that arrow alone is real. They are components, not a coupled model: nothing in this section derives the joint behaviour of the two arrows, and the chain of Section~\ref{sec:intro} from contamination to credibility to dissent to belief to incentive is a conjecture that a coupled model would have to test. Each clause of the two propositions is tagged with the Lean theorems that state it, under the same hypotheses or weaker ones; Appendix~\ref{app:battery} maps every theorem to its clause and lists what is not formalised.
+The models are deliberately small. The first two each isolate one arrow of Figure~\ref{fig:loop} and ask what follows if that arrow alone is real; the third adds the people who pass clips on, and the last asks what data about them can show. They are components, not a coupled model: nothing in this section derives the joint behaviour of the arrows, and the chain of Section~\ref{sec:intro} from contamination to credibility to dissent to belief to incentive is a conjecture that a coupled model would have to test. Each clause of the five propositions is tagged with the Lean theorems that state it, under the same hypotheses or weaker ones; Appendix~\ref{app:battery} maps every theorem to its clause and lists what is not formalised.
 
 \subsection{Engagement ranking as odds multiplication}\label{sec:models:feedback}
 
@@ -422,6 +424,119 @@ Let $a,m>0$, let $F(c)=ac/(ac+m)$ for real $c>-m/a$, and write $c^\ast=1-m/a$. F
 The threshold $a=g_0V/R$ falls as the bound $R$ on the risk cost rises. In the model, then, where dissent is dangerous a small volume of misdated or coerced clips suffices to make genuine dissent unbelievable \emph{and} not worth the risk of producing. This is a statement about the model, not a finding; no real volume of such clips is measured here. The Associated Press reported that one protester in Jabaliya, who spoke anonymously for fear of retribution, later said they regretted taking part because Israeli media coverage emphasised the opposition to Hamas~\cite{ap2025gazaprotest}. One misdated clip circulated by a state account is documented (Exhibit~I1). Coerced clips rest on one newspaper's report of witness accounts; no second outlet or rights organisation was found reporting the practice~\cite{national2024}. In the model, whoever circulates a misdated or staged anti-Hamas video raises $m$, which lowers the limiting credibility $c^\ast=1-m/a$ of every clip, and so taxes every maker who might have told the truth. This is Arendt's end state~\cite{arendt1967} reached through Akerlof's mechanism~\cite{akerlof1970}. Not formalised (Appendix~\ref{app:battery}): the derivation of $F$ from the posting rule and the dependence of $a$ on $R$ and of $c^\ast$ on $m$.
 \end{remark}
 
+\subsection{Why sharers stay when witnesses leave}\label{sec:models:sharing}
+The lemons model has makers and viewers, and nobody who passes a clip on. Adding that person joins it to three older theories. In Vroom's expectancy theory the force toward an act rises with the belief that the act will be followed by its immediate outcome (expectancy), the belief that this outcome leads to further ones (instrumentality), and the satisfaction expected from those (valence)~\cite{vroom1964}. The maker's rule $cV\ge k$ in Definition~\ref{def:lemons} is already of that form: the clip's instrumentality is $c$, because a maker gains only if believed. A meta-analysis of work studies found that the full product of the three beliefs predicts no better than its parts~\cite{vaneerde1996}, so the theory is used here to name the beliefs, not as an established law. A sharer's act has two further outcomes. It may help, which depends on the clip being genuine, and it lets the sharer feel of use, which does not; economists of giving call that second reward a warm glow~\cite{andreoni1990}.
+
+\begin{definition}\label{def:sharing}
+Keep $a$ and $c$ from Definition~\ref{def:lemons}. Pressing share always passes the clip on (expectancy $1$), at a cost $k_i>0$. Sharing brings a felt reward $\varphi_i\ge0$ whether or not the clip is genuine, and a reward $h_i\ge0$ for helping only if it is genuine, so $i$ shares iff $\varphi_i+c\,h_i\ge k_i$. False clips cost their makers little and are assumed to be supplied in proportion to the sharers willing to pass them on, while genuine supply is limited by risk and stays $ac$. The false volume is then a function $m\colon[0,1]\to[0,\infty)$ that is nondecreasing by the sharing rule, because $h_i\ge0$. It is assumed continuous, which idealises the sharers as a continuum whose switching points $(k_i-\varphi_i)/h_i$ have no atom in $(0,1]$; with finitely many sharers $m$ is a step function and the fixed point of Proposition~\ref{prop:sharing}(i) can fail to exist. Its value $m(0)$ comes from planted clips and from those with $\varphi_i\ge k_i$, who would share even if certain that every clip was false. Credibility evolves by $c_{t+1}=F(c_t)$ from $c_0\in(0,1]$, with $F(c)=ac/(ac+m(c))$ on $(0,1]$; since $ac>0$, $F$ maps $(0,1]$ into itself.
+\end{definition}
+
+\begin{proposition}\label{prop:sharing}
+Let $a>0$ and let $m\colon[0,1]\to[0,\infty)$ be continuous and nondecreasing.
+\begin{enumerate}[label=\textup{(\roman*)},nosep,leftmargin=*]
+\item $F$ has a fixed point in $(0,1]$ if and only if $m(0)<a$, and it is then the only one there; it solves $m(c)=a(1-c)$;\\*\null\lean{SharingMarket.exists\_fixed\_iff, fixed\_unique, fixed\_iff}
+\item if $m(0)\ge a$, then $c_t\to0$ from every start;\lean{SharingMarket.iter\_tendsto\_zero}
+\item if $m(0)<a$, then for every start there is $\beta>0$ with $c_t\ge\beta$ for all $t$ (though $c_t$ need not converge);\lean{SharingMarket.iter\_bounded\_below, two\_cycle}
+\item if $m(c)=m_0+m_1c$ with $0\le m_0<a$ and $m_1\ge0$, the fixed point is $(a-m_0)/(a+m_1)$. If instead $m_0>0$ is arbitrary and a fraction $\psi\in[0,1]$ of it with $(1-\psi)m_0<a$ is made conditional on belief, so that $m(c)=(1-\psi)m_0+(m_1+\psi m_0)c$, the fixed point is $(a-(1-\psi)m_0)/(a+m_1+\psi m_0)$, which increases strictly in $\psi$, while $m(1)=m_0+m_1$ does not change;\\*\null\lean{SharingMarket.linear\_fixed, conditional\_fixed, conditional\_strictMono}
+\item if $m$ is constant with $0<m<a$, genuine supply at the fixed point is $a-m$, so the pool is $a$ and, while the false volume stays below $a$, each added false clip displaces one genuine clip.\lean{SharingMarket.displacement, displacement\_added}
+\end{enumerate}
+\computed{check\_sharing.py}
+\end{proposition}
+\begin{proof}
+For $c>0$, $F(c)=c$ iff $m(c)=a(1-c)$. (i) The right side falls strictly from $a$ to $0$ on $[0,1]$ and $m$ does not fall, so there is at most one solution; if $m(0)<a$ the intermediate value theorem gives one, and if $m(0)\ge a$ then $a(1-c)<a\le m(c)$ for every $c>0$. (ii) $1/c_{t+1}=1+m(c_t)/(ac_t)\ge1+1/c_t$, so $1/c_t\ge1/c_0+t$. (iii) Let $s$ be the fixed point. If $c\le s$ then $m(c)\le a(1-s)\le a(1-c)$ and $F(c)\ge c$; if $c\ge s$ then $F(c)\ge as/(as+m(1))$. So $\beta=\min\{c_0,\,s,\,as/(as+m(1))\}$ serves. For a case without convergence take $a=1$ and $m(c)=\tfrac14+5\min\{\max\{c-\tfrac14,0\},\tfrac14\}$, for which $F$ exchanges $\tfrac14$ and $\tfrac12$. (iv) Substitute, and note that the derivative in $\psi$ is $m_0(m_0+m_1)/(a+m_1+\psi m_0)^2$. (v) $a(1-m/a)=a-m$.
+\end{proof}
+
+\begin{remark}
+In the model only $m(0)$ decides whether testimony survives. Sharers who would stop if they ceased to believe lower credibility but cannot bring it to zero, whatever their number; planted clips and sharers for whom the feeling is enough can. In Akerlof's market buyers who fear a lemon pay less, so honest sellers leave, and in the extreme case trade stops~\cite{akerlof1970}. Here honest suppliers leave for the same reason, but the pool need not empty, because planted clips and those passed on for the feeling do not depend on being believed. Clause (iv) says what a repair looks like when the sharers it reaches respond in proportion to credibility: tie the felt reward to the clip being true, and equilibrium credibility rises although the volume shared at full trust, $m(1)$, is unchanged. The repair cannot reach planted clips, and it changes nothing at an equilibrium where those sharers would share anyway.
+\end{remark}
+
+Rational choice theory meets the same puzzle at the ballot box. One vote almost never decides an election, so the expected benefit cannot explain turnout, and Riker and Ordeshook added a reward for the act of voting itself~\cite{riker1968}. The felt reward $\varphi_i$ is that term, and ``each view is a vote'' is, read this way, a claim about instrumentality that few sharers can check. The term is open to a charge that Green and Shapiro bring against such explanations in general: a reward added after the fact to fit any behaviour explains none~\cite{green1994}. Hypothesis~H5 (Section~\ref{sec:inference}) is therefore stated so that it can fail. Game theory shows why sincerity need not be enough.
+
+\begin{definition}\label{def:game}
+$N\ge1$ sharers each either share unchecked or check first and drop what is false. Not checking saves $b>0$: the effort, plus any feeling forgone, net of the sharing cost saved, when a clip turns out false. We take $b$ to be the same for every sharer and independent of what the others do. Each unchecked sharer adds $\delta>0$ to a constant false volume $m>0$, with $m+N\delta<a$, so that with $n$ of them equilibrium credibility is $1-(m+\delta n)/a$ (Proposition~\ref{prop:lemons}). Every sharer values credible testimony at $W>0$: the payoff is $b$ if unchecked, else $0$, plus $W\bigl(1-(m+\delta n)/a\bigr)$.
+\end{definition}
+
+\begin{proposition}\label{prop:game}
+In the game of Definition~\ref{def:game}:
+\begin{enumerate}[label=\textup{(\roman*)},nosep,leftmargin=*]
+\item whatever the others do, sharing unchecked rather than checking changes a sharer's payoff by $b-W\delta/a$;\\*\null\lean{SharingGame.deviation}
+\item if $b>W\delta/a$, sharing unchecked is strictly dominant, and all sharing unchecked is the only Nash equilibrium in pure strategies;\lean{SharingGame.dominant, nash\_iff}
+\item if $W\delta/a<b<NW\delta/a$, every sharer is worse off in that equilibrium than if all had checked;\\*\null\lean{SharingGame.dilemma, all\_vs\_none}
+\item a private penalty $r>b-W\delta/a$ on sharing unchecked makes checking strictly dominant.\lean{SharingGame.penalty}
+\end{enumerate}
+\computed{check\_sharing.py}
+\end{proposition}
+\begin{proof}
+One more unchecked sharer lowers the common term by $W\delta/a$ and gives that sharer $b$, which is (i); (ii) and (iv) follow. All unchecked against all checking changes each payoff by $b-NW\delta/a$, which is (iii).
+\end{proof}
+
+\begin{remark}
+For $W\delta/a<b<NW\delta/a$, which needs $N\ge2$, this is an $N$-person prisoner's dilemma, and that range of $b$ widens with $N$. No sharer in it is cynical, since each has $W>0$; each act is rational and the result is one that nobody wanted. Concern strong enough to give $W\delta/a>b$ would make everyone check, but the concern needed is $N$ times what would make checking by all better for each. Checking is a public good, which individuals undersupply without a private reason to provide it~\cite{olson1965}. Some who pay are not players: by Proposition~\ref{prop:sharing}(v) each unchecked sharer displaces $\delta$ genuine clips, and the loss to the witnesses who would have made them appears in no sharer's payoff.
+\end{remark}
+
+\begin{remark}\label{rem:amplify}
+Both propositions are toy models with no estimated parameter, and one assumption carries their conclusions: sharing multiplies false clips and reaches genuine ones only through credibility. Suppose instead that $s(c)$ sharers multiply both, with planted volume $p\ge0$ and $q>0$ false clips per sharer, so that $F(c)=ac/(ac+q+p/s(c))$. With $p=0$, sharing has no effect on credibility. With $p>0$, more sharing of either kind raises it, the repair of Proposition~\ref{prop:sharing}(iv) lowers it, and equilibrium need not be unique: $a=1$, $q=1/10$, $p=1/20$ and $s(c)=c$ give two positive fixed points.\computed{check\_sharing.py} Which case holds is an empirical question: whether attention calls forth more fabricated clips than genuine ones. 
+\end{remark}
+
+\begin{remark}
+Much of this has been said before. Allcott and Gentzkow sketch a news market in which readers cannot tell accuracy cheaply, enjoy congenial reports, and may come to doubt honest producers~\cite{allcott2017}. Hasen applies Akerlof's argument to political information~\cite{hasen2022}. Acemoglu, Ozdaglar and Siderius prove results for a sharing game in which a benefit from sharing the truth is joined by a reward from peers that does not depend directly on whether the article is true, though they note that their results do not rest on that feature~\cite{acemoglu2024}. In Papanastasiou's sequential model, false news can spread among rational agents who mean to share only the truth~\cite{papanastasiou2020}. Kawahata and Hatadani simulate a platform on which senders seek attention, good senders are driven out, and a lemons market is the end state~\cite{kawahata2026}; companion models carry the lemons idea to scapegoating and to outrage and cancel culture~\cite{kawahata2026b,kawahata2026c}. In experiments, habitual sharers pass on false news far more than others do, and rewarding accurate sharing improves discernment even after the rewards stop~\cite{ceylan2023}; sharing fake news also costs reputation~\cite{altay2022}, a penalty of the kind in Proposition~\ref{prop:game}(iv) wherever falsehood comes to light. A limited search found no earlier model that joins expectancy theory to a lemons market for testimony given at personal risk; that is not evidence that none exists.
+\end{remark}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/model_sharing.pdf}
+\caption{The sharing model, computed from Propositions~\ref{prop:sharing} and~\ref{prop:game}. Left: $a=1$, $m(c)=1.1+0.5c$ and $c_0=1$, so $m(0)>a$; genuine supply $ac_t$ falls toward $0$ while the false volume falls only to $m(0)$. Middle: equilibrium credibility for $a=1$, $m_1=0.5$ and $\psi\in\{0,\tfrac12\}$ (clause~(iv)); past the dashed line, $m_0>a$, trust collapses if $\psi=0$, and survives if $\psi=\tfrac12$ until $m_0=2a$. Right: payoff to one of $N=20$ sharers with $W=4$, $W\delta/a=0.1$, $b=0.5$, $m=a/20$. Sharing unchecked pays more at every point, yet the point at the right end lies below the one at the left. Illustrative values, not data.}
+\label{fig:sharing}
+\end{figure}
+
+\subsection{Who shares, and what posts can show}\label{sec:models:dependence}
+In Proposition~\ref{prop:sharing}, apart from planted clips, $m(0)$ counts the people whose felt reward is at least their cost. That depends on whether the same people have both a high reward and a low cost, which a \emph{copula} describes: the part of a joint distribution that is left once each trait's own distribution is fixed~\cite{nelsen2006}.
+
+\begin{proposition}\label{prop:dependence}
+\begin{enumerate}[label=\textup{(\roman*)},nosep,leftmargin=*]
+\item Let $0<x_1<\dots<x_n$, and let $n$ equal groups of sharers have felt rewards $\varphi_i=x_i$ and costs $k_i=x_{\sigma(i)}$ for a permutation $\sigma$. As $\sigma$ varies, with both lists of values unchanged, the number of groups with $\varphi_i\ge k_i$ takes every value in $\{1,\dots,n\}$ and is never $0$;\\*\null\lean{SharingDependence.pairing\_range, pairing\_pos}
+\item if shares $p$ and $q$ of a population have two traits, the share with both lies in $[\max\{0,p+q-1\},\min\{p,q\}]$, and every value there is possible;\\*\null\lean{SharingDependence.overlap\_bounds, overlap\_attained}
+\item let two yes/no traits have positive joint shares in a population, and let people with trait values $(u,v)$ share at rate $s_{uv}>0$. The odds ratio of the traits among sharers is the population odds ratio times $s_{11}s_{00}/(s_{10}s_{01})$. If the traits are independent in the population, they are negatively associated among sharers if and only if $s_{11}s_{00}<s_{10}s_{01}$;\lean{SharingDependence.selected\_odds, selected\_odds\_indep}
+\item in one market with $k$ unchecked sharers, let credibility be $1-(m+\delta k)/a$ as in Definition~\ref{def:game}. Its mean is the same in any treated and any control group of that market, whatever $k$ is, while credibility with $0$ unchecked sharers exceeds that with $N$ by $N\delta/a$.\lean{SharingDependence.interference}
+\end{enumerate}
+\computed{check\_sharing.py}
+\end{proposition}
+\begin{proof}
+(i) For $1\le j\le n$ let $\sigma(i)=i+j$, reduced by $n$ when it exceeds $n$. Then $\sigma(i)\le i$ exactly for the $j$ indices $i>n-j$. If $x_i<x_{\sigma(i)}$ held for every $i$, summing would give $\sum x_i<\sum x_i$. (ii) The four joint shares are nonnegative and sum to $1$; given a value in the interval, solve for the other three. (iii) Each joint share is multiplied by its rate, and the normalising constants cancel; independence makes the population odds ratio $1$. (iv) Credibility is common to everyone in the market.
+\end{proof}
+
+Clauses (i) and (ii) are discrete forms of standard facts about distributions with fixed marginals~\cite{nelsen2006}. Take $m(0)=\mu j/n$ with no planted clips, where $j$ is the count in clause~(i). For $\mu/n<a\le\mu$, one pairing lets testimony survive and another ends it, with the same rewards and the same costs in the population (Figure~\ref{fig:dependence}, left). Separate surveys of how much people want to help and of how costly they find sharing therefore cannot settle which case holds.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/model_dependence.pdf}
+\caption{Proposition~\ref{prop:dependence}. First three panels: the same $20$ felt rewards and the same $20$ costs, paired by $j=20$, $10$ and $1$; circles in the shaded region or on its edge share whatever they believe, diamonds do not. With $\mu=1$ and $a=0.4$, testimony ends in the first two cases and survives in the third. Right: two motives, each held by 30\% and independent in the population, with sharing rates $0.9$ (both), $0.6$ (either) and $0.1$ (neither). Among sharers, 39\% of those with the need to matter are hostile, against 72\% of those without it. Illustrative values, not data.}
+\label{fig:dependence}
+\end{figure}
+
+A causal graph shows what the available data can and cannot say (Figure~\ref{fig:dag})~\cite{pearl2009}. Both motives point into the act of sharing, so sharing is a \emph{collider}: among people who share, the two motives are in general associated even if they are independent in the population, which is one form of selection bias~\cite{hernan2004}. Every post and comment studied in this article was written by someone who chose to write it. A motive read off such posts, by this method or any other, is a motive among those who posted; clause~(iii) says by how much its link to a second motive can be distorted. In the example of Figure~\ref{fig:dependence} the need to matter would look like the opposite of hostility when the two are unrelated. In Figure~\ref{fig:dag} they are also linked through powerlessness, and the selection factor multiplies whatever link that common cause produces.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, box/.style={draw,rounded corners=2pt,fill=gray!8,minimum width=25mm,minimum height=8mm,align=center}, ar/.style={-{Stealth[length=2.2mm]},thick}]
+\node[box] (pow) at (0,1.5) {Felt\\powerlessness};
+\node[box] (need) at (3.5,2.6) {Need to matter};
+\node[box] (host) at (3.5,0.4) {Hostility};
+\node[box,very thick] (share) at (7.1,1.5) {Shares\\unchecked};
+\node[box] (act) at (7.1,3.4) {Offered act that\\visibly helps};
+\node[box] (false) at (10.7,1.5) {False volume,\\round $t$};
+\node[box] (cred) at (10.7,-0.6) {Credibility,\\round $t+1$};
+\node[box] (wit) at (7.1,-0.6) {Witnesses post,\\round $t+1$};
+\draw[ar] (pow) -- (need); \draw[ar] (pow) -- (host);
+\draw[ar] (need) -- (share); \draw[ar] (host) -- (share);
+\draw[ar,dashed] (act) -- node[right,font=\footnotesize]{randomised in H5} (share);
+\draw[ar] (share) -- (false); \draw[ar] (false) -- (cred); \draw[ar] (cred) -- (wit);
+\end{tikzpicture}
+\caption{Assumed causal graph for one round of sharing. It is a hypothesis, not an estimate. The arrow from powerlessness to hostility reflects the finding that scapegoating can serve a wish for control~\cite{rothschild2012}. Sharing unchecked (heavy border) is a collider of the two motives. Data drawn from posts condition on having posted, a wider event not drawn here; if both motives affect posting too, it is a collider of the same kind, and Proposition~\ref{prop:dependence}(iii) applies with rates of posting in place of rates of sharing. The loop of Figure~\ref{fig:loop} is cyclic; indexing by round makes the graph acyclic. Omitted for legibility: the cost of sharing, planted clips, and the arrows from witnesses and earlier credibility into credibility and sharing in later rounds.}
+\label{fig:dag}
+\end{figure}
+
+The graph also says what an experiment can do. Assigning the offered act of Hypothesis~H5 at random removes any common cause of the act and sharing, so its effect on sharing, at the credibility then prevailing, is identified. Its effect on credibility is not, if individuals are assigned within one market: everyone there sees the same credibility, so treated and control groups do not differ in it even when the total effect is large (clause~(iv)). This is interference between units~\cite{hudgens2008}, and measuring that effect needs whole communities assigned at random. Finally, traits measured in pairs by separate studies need not describe any one population, even when the studies agree on every trait they share. For three yes/no traits, each held by half, no population makes every pair perfectly opposed, although each pair alone can be.\computed{check\_sharing.py} This is the question of whether local distributions glue to a global one~\cite{vorobev1962,abramsky2011}, and measuring all the traits in the same people avoids it.
 
 \section{Rhetorical comparison}\label{sec:rhetoric}
 
@@ -572,6 +687,7 @@ The hypothesis of an external force therefore cannot yet be put to a hoop test, 
 \item \emph{Algorithmic edge.} T4 content's ranked-feed share exceeds its organic-posting share. Test: sock-puppet audit with a chronological control, in the design of Huszár et al.~\cite{huszar2022}.
 \item \emph{Lemons discount.} Exposure to a debunked misdated dissent clip lowers belief in a subsequent genuine one. Test: survey experiment with randomized exposure; the model of Definition~\ref{def:lemons} suggests, heuristically and not formalised, a larger discount where respondents perceive a higher reprisal risk (a larger $R$); the link between perceived risk and $R$, and between a debunked clip and the volume $m$, is assumed.
 \item \emph{Symmetric attribution.} Attribution of organized influence is tested with one method for every actor: the same estimand, thresholds and reporting whoever the suspected sponsor is, with attributed takedowns as positive and matched unattributed periods as negative controls. The design is in the series plan; nothing in this article tests it.
+\item \emph{Need to matter.} People offered an equally easy act that visibly helps share fewer unverified clips than people offered an equally easy act that does not. If hostility alone drives sharing, the two groups do not differ. In a further arm, credit given only for a clip whose date and source have been checked lowers the share of misdated clips passed on. Test: preregistered experiment with random assignment, run on both sides of the conflict, with the need to matter, hostility and the cost of sharing measured in the same people beforehand (Section~\ref{sec:models:dependence}); effects on credibility need whole communities assigned at random. The measured outcome is what is shared, not what participants say of their motives.
 \end{enumerate}
 
 
@@ -580,10 +696,10 @@ The hypothesis of an external force therefore cannot yet be put to a hoop test, 
 %<quant-section>
 (7) \emph{The pilot (Section~\ref{sec:quant}).} It fixes an instrument and measures its error rates; it bears on H1 only through imperfect aggregate proxies and does not identify the causal effect of distance. No decision rule was fixed before the data were seen; with \q{con:count} contrasts the Bonferroni-adjusted level is $3599/3600$, a heuristic for posterior probabilities, and \q{con:robust:3599} contrasts reach it under every posterior reading. The frames differ in platform, period, language and kind of outlet as well as side, the Gaza-side frame is a news channel, the classifier failed validation, and all coders are language models of one family. Coding by native speakers is required before H1 is tested. The subsequent target and act refinement (Appendix~\ref{app:targetact}) was made after the first round's results were seen, is exploratory, and rests on two coders of one model family; its counts are small and its armed-struggle counts are upper bounds.
 %</quant-section>
-(8) Statements that rest on search-engine extracts are starred in Appendix~\ref{app:context}. (9) The article is exploratory complex-systems research with machine-checked component models. It is not a validated model of a coupled adaptive system: the models are uncalibrated and uncoupled, network structure is not treated, and the resemblance of mechanisms across NORAID and the present case is a hypothesis (Table~\ref{tab:sysstatus}).
+(8) Statements that rest on search-engine extracts are starred in Appendix~\ref{app:context}. (9) The article is exploratory complex-systems research with machine-checked component models. It is not a validated model of a coupled adaptive system: the models are uncalibrated and uncoupled, network structure is not treated, and the resemblance of mechanisms across NORAID and the present case is a hypothesis (Table~\ref{tab:sysstatus}). (10) The need to matter (Section~\ref{sec:lit:panic}) is a proposed motive that no data here measure, and the conclusions of Section~\ref{sec:models:sharing} fail if sharing multiplies genuine clips as readily as false ones, and reverse if there are planted clips as well (Remark~\ref{rem:amplify}). Posts come only from people who posted, so a motive, or a link between motives, read from them cannot be assumed to carry over to the population unless the rates of posting are known (for links, Proposition~\ref{prop:dependence}(iii)).
 
 \section{Conclusion}\label{sec:concl}
-In the Gaza-thread items examined, whose authors' locations are unverified, writers speak most often about their own rulers and about who has standing to speak, and one reply scorns a critic it takes to be fighting from a keyboard. The machine between them and the world mistranslates the rifles, flattens what reads as sarcasm, and, in the model of Proposition~\ref{prop:feedback}, multiplies whatever is most engaging round after round. One state account circulated a misdated clip, and Proposition~\ref{prop:lemons} shows how, in a model, enough such clips would price true ones out of the market; the influence operations attributed so far were mostly reported to have had little reach. NORAID suggests that none of this needed the internet, and that distance may be enough to convert other people's costs into one's own symbols. Each dollar was a bullet; each view is a vote cast by someone who will not live with the result. The remedy Roosevelt asked of the muckraker applies to the scholar as well: look at the filth, then look up from it. Here that means seeing particular people, through their own words, translated with care.
+In the Gaza-thread items examined, whose authors' locations are unverified, writers speak most often about their own rulers and about who has standing to speak, and one reply scorns a critic it takes to be fighting from a keyboard. The machine between them and the world mistranslates the rifles, flattens what reads as sarcasm, and, in the model of Proposition~\ref{prop:feedback}, multiplies whatever is most engaging round after round. One state account circulated a misdated clip, and Proposition~\ref{prop:lemons} shows how, in a model, enough such clips would price true ones out of the market. Those who pass such clips on need not be hostile: the wish to help is enough, if the feeling of having helped does not depend on the clip being true (Proposition~\ref{prop:sharing}, in a model with a stated and untested assumption). Meanwhile the influence operations attributed so far were mostly reported to have had little reach. NORAID suggests that none of this needed the internet, and that distance may be enough to convert other people's costs into one's own symbols. Each dollar was a bullet; each view is a vote cast by someone who will not live with the result. The remedy Roosevelt asked of the muckraker applies to the scholar as well: look at the filth, then look up from it. Here that means seeing particular people, through their own words, translated with care.
 
 
 \bibliographystyle{IEEEtran}
@@ -604,6 +720,9 @@ File (under \texttt{CalChecks/}) & In file & Printed & Result\\
 \midrule
 \texttt{FeedbackLoop.lean} & 40 & 40 & axioms $\subseteq$ \{propext, Classical.choice, Quot.sound\}; no \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}\\
 \texttt{DivergenceBounds.lean} & 48 & 48 & same\\
+\texttt{SharingMarket.lean} & 14 & 14 & same\\
+\texttt{SharingGame.lean} & 9 & 9 & same\\
+\texttt{SharingDependence.lean} & 7 & 7 & same\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -611,7 +730,7 @@ File (under \texttt{CalChecks/}) & In file & Printed & Result\\
 % U4: Lean-to-text map, to be placed in Appendix A (app:battery). No new label.
 \subsection*{Lean to text}
 
-Both files are in \texttt{canonicalization/lean/CalChecks}. Each row names a theorem cited in a tag and the clause it states. Every other theorem in the two files is a definition lemma or an auxiliary step of these proofs.
+The five files are in \texttt{canonicalization/lean/CalChecks}. Each row names a theorem cited in a tag and the clause it states. Every other theorem in the five files is a definition lemma or an auxiliary step of these proofs.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lY@{}}
@@ -654,13 +773,46 @@ Declaration & Clause it states\\
 \texttt{propC5} & Prop.~\ref{prop:jsdbounds}(v): bounds for the mean over any finite index set, both attained\\
 \texttt{propC5\_fin} & Prop.~\ref{prop:jsdbounds}(v): the same on $K$ themes, with the mean written as a sum over $K$\\
 \texttt{js\_eq\_zero\_iff} & Remark after Prop.~\ref{prop:jsdbounds}: $\mathrm{JS}(x,y)=0$ iff $x=y$ on $[0,1]^2$ (separation for $\sqrt D$)\\
+\midrule
+\multicolumn{2}{@{}l}{\texttt{SharingMarket.lean}: 14 theorems in file; 14 printed by \texttt{\#print axioms}}\\
+\midrule
+\texttt{exists\_fixed\_iff} & Prop.~\ref{prop:sharing}(i): a fixed point in $(0,1]$ exists iff $m(0)<a$\\
+\texttt{fixed\_unique} & Prop.~\ref{prop:sharing}(i): there is at most one\\
+\texttt{fixed\_iff} & Prop.~\ref{prop:sharing}(i): $F(c)=c$ iff $m(c)=a(1-c)$ on $(0,1]$\\
+\texttt{iter\_tendsto\_zero} & Prop.~\ref{prop:sharing}(ii): $c_t\to0$ if $a\le m(0)$ (continuity not needed)\\
+\texttt{iter\_bounded\_below} & Prop.~\ref{prop:sharing}(iii): a positive lower bound on every $c_t$\\
+\texttt{two\_cycle} & Prop.~\ref{prop:sharing}(iii): a continuous nondecreasing $m$ with $m(0)<a$ for which $F$ exchanges $\tfrac14$ and $\tfrac12$\\
+\texttt{linear\_fixed} & Prop.~\ref{prop:sharing}(iv): the fixed point for a linear $m$\\
+\texttt{conditional\_strictMono} & Prop.~\ref{prop:sharing}(iv): the fixed point increases strictly in $\psi$\\
+\texttt{conditional\_fixed} & Prop.~\ref{prop:sharing}(iv): the fixed point with a conditional fraction $\psi$, and $m(1)=m_0+m_1$\\
+\texttt{displacement} & Prop.~\ref{prop:sharing}(v): genuine supply $a-m$, pool $a$\\
+\texttt{displacement\_added} & Prop.~\ref{prop:sharing}(v): $e$ more false clips remove $e$ genuine ones while $m+e<a$\\
+\midrule
+\multicolumn{2}{@{}l}{\texttt{SharingGame.lean}: 9 theorems in file; 9 printed by \texttt{\#print axioms}}\\
+\midrule
+\texttt{deviation} & Prop.~\ref{prop:game}(i): the gain $b-W\delta/a$ from not checking\\
+\texttt{dominant} & Prop.~\ref{prop:game}(ii): strict dominance\\
+\texttt{nash\_iff} & Prop.~\ref{prop:game}(ii): the only pure-strategy Nash equilibrium\\
+\texttt{all\_vs\_none} & Prop.~\ref{prop:game}(iii): the change $b-NW\delta/a$\\
+\texttt{dilemma} & Prop.~\ref{prop:game}(iii): the equilibrium is worse for every sharer\\
+\texttt{penalty} & Prop.~\ref{prop:game}(iv): checking dominant under the penalty\\
+\midrule
+\multicolumn{2}{@{}l}{\texttt{SharingDependence.lean}: 7 theorems in file; 7 printed by \texttt{\#print axioms}}\\
+\midrule
+\texttt{pairing\_range} & Prop.~\ref{prop:dependence}(i): every count from $1$ to $n$ is reached\\
+\texttt{pairing\_pos} & Prop.~\ref{prop:dependence}(i): the count is never $0$\\
+\texttt{overlap\_bounds} & Prop.~\ref{prop:dependence}(ii): the two bounds\\
+\texttt{overlap\_attained} & Prop.~\ref{prop:dependence}(ii): every value between them occurs\\
+\texttt{selected\_odds} & Prop.~\ref{prop:dependence}(iii): the odds ratio among sharers\\
+\texttt{selected\_odds\_indep} & Prop.~\ref{prop:dependence}(iii): the case of independent traits\\
+\texttt{interference} & Prop.~\ref{prop:dependence}(iv): equal group means; the total effect $N\delta/a$\\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\noindent Every printed theorem depends on no axioms outside \{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}; neither file contains \texttt{sorry}, \texttt{admit} or \texttt{native\_decide}. No theorem assumes a hypothesis that its clause omits; several assume less. For example, \texttt{lemonsF\_zero} holds for all real $a,m$; \texttt{lemonsF\_gt\_self} does not assume $m<a$; the symmetry and diagonal parts of \texttt{propC1} hold for all real $x,y$; \texttt{propC5} holds for any finite index set; and \texttt{propC5\_fin} holds also for $K=0$, which the text excludes. The file \texttt{DivergenceBounds.lean} also proves that no function equal to $x\mapsto\mathrm{JS}(x,1)$ on $[0,1]$ is convex on the whole real line (\texttt{not\_convexOn\_univ\_of\_eq\_js}), so the whole-line lemmas do not apply to $\mathrm{JS}$; the lower bound in clause (iv) therefore uses lemmas stated on $[0,1]$ (\texttt{facing\_lower\_on}, \texttt{facing\_lower\_on'}).
+\noindent Every printed theorem depends on no axioms outside \{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}; no file contains \texttt{sorry}, \texttt{admit} or \texttt{native\_decide}. No theorem assumes a hypothesis that its clause omits; several assume less. For example, \texttt{lemonsF\_zero} holds for all real $a,m$; \texttt{lemonsF\_gt\_self} does not assume $m<a$; the symmetry and diagonal parts of \texttt{propC1} hold for all real $x,y$; \texttt{propC5} holds for any finite index set; and \texttt{propC5\_fin} holds also for $K=0$, which the text excludes. The file \texttt{DivergenceBounds.lean} also proves that no function equal to $x\mapsto\mathrm{JS}(x,1)$ on $[0,1]$ is convex on the whole real line (\texttt{not\_convexOn\_univ\_of\_eq\_js}), so the whole-line lemmas do not apply to $\mathrm{JS}$; the lower bound in clause (iv) therefore uses lemmas stated on $[0,1]$ (\texttt{facing\_lower\_on}, \texttt{facing\_lower\_on'}).
 
-\paragraph{Not formalised.} \emph{Toy models} (Section~\ref{sec:models}): the derivation of $S$ and of $F$ from engagement weighting and from the posting rule with a uniform risk cost; the dependence of $a=g_0V/R$ on $R$ and of $c^\ast$ on $m$; the 17-round example of the remark on Proposition~\ref{prop:feedback} (exact rational arithmetic only); any supply response; the dependence of $\rho$ on moral saturation in Remark~\ref{rem:saturation}; and the curves of Figure~\ref{fig:models}. \emph{Divergence} (Appendix~\ref{app:quant}): the triangle inequality for $\sqrt{\mathrm{JS}}$ and for $\sqrt D$~\cite{endres2003}; joint convexity of $\mathrm{JS}$; the identification of $\mathrm{JS}$ with the Jensen--Shannon divergence of two Bernoulli laws beyond the explicit two-outcome formula of \texttt{js\_eq\_klBin}; and everything statistical built on the proposition (posterior intervals, the union bound, the projection interval's coverage, the odd-one-out vote).
+\paragraph{Not formalised.} \emph{Sharing model} (Sections~\ref{sec:models:sharing} and~\ref{sec:models:dependence}): that the sharing rule gives a nondecreasing $m$ (tested with Hypothesis); that the common payoff term of Definition~\ref{def:game} is the equilibrium credibility of Proposition~\ref{prop:lemons}, which the game's theorems take as given and which needs $m+N\delta<a$; Remark~\ref{rem:amplify} and the closing example of Section~\ref{sec:models:dependence} (exact arithmetic and Z3 only); the curves and example numbers of Figures~\ref{fig:sharing} and~\ref{fig:dependence}; and the causal graph of Figure~\ref{fig:dag}, which is assumed. \emph{Toy models} (Section~\ref{sec:models}): the derivation of $S$ and of $F$ from engagement weighting and from the posting rule with a uniform risk cost; the dependence of $a=g_0V/R$ on $R$ and of $c^\ast$ on $m$; the 17-round example of the remark on Proposition~\ref{prop:feedback} (exact rational arithmetic only); any supply response; the dependence of $\rho$ on moral saturation in Remark~\ref{rem:saturation}; and the curves of Figure~\ref{fig:models}. \emph{Divergence} (Appendix~\ref{app:quant}): the triangle inequality for $\sqrt{\mathrm{JS}}$ and for $\sqrt D$~\cite{endres2003}; joint convexity of $\mathrm{JS}$; the identification of $\mathrm{JS}$ with the Jensen--Shannon divergence of two Bernoulli laws beyond the explicit two-outcome formula of \texttt{js\_eq\_klBin}; and everything statistical built on the proposition (posterior intervals, the union bound, the projection interval's coverage, the odd-one-out vote).
 
 \subsection*{Battery table}
 \begin{center}\small
@@ -668,14 +820,14 @@ Declaration & Clause it states\\
 \toprule
 Tool & What it checked and result\\
 \midrule
-Lean 4 + Mathlib & the two files above; 88 theorems in files, 88 printed, standard axioms only.\\
+Lean 4 + Mathlib & the five files above; 118 theorems in files, 118 printed, standard axioms only. The three sharing files were also re-checked from their compiled form by Lean's \texttt{leanchecker} and, after export, by the independent checker \texttt{nanoda}, with only the three standard axioms permitted: no error in either.\\
 PhysLean & N/A: no formalised physics.\\
-SymPy & odds identity, fixed points $\{0,\,1-m/a\}$, $F'(0)=a/m$, $F'(c^\ast)=m/a$, the closed form of the binary JS and the positivity identity behind the second derivative: each reduces to $0$ (\texttt{check\_models.py}, \texttt{check\_divergence.py}).\\
-Z3 & negations of the clauses of Prop.~\ref{prop:lemons} and the case split behind Prop.~\ref{prop:jsdbounds}: \texttt{unsat} in every case.\\
-Hypothesis & random parameters for the toy models and random boxes for Prop.~\ref{prop:jsdbounds}: no counterexample; sample counts are printed by the scripts.\\
+SymPy & odds identity, fixed points $\{0,\,1-m/a\}$, $F'(0)=a/m$, $F'(c^\ast)=m/a$, the closed form of the binary JS and the positivity identity behind the second derivative: and, for Prop.~\ref{prop:sharing}, the derivative in $\psi$ of clause~(iv) and the supply identity of clause~(v): each reduces to $0$ (\texttt{check\_models.py}, \texttt{check\_divergence.py}, \texttt{check\_sharing.py}).\\
+Z3 & negations of the clauses of Prop.~\ref{prop:lemons}, of the inequalities behind Props.~\ref{prop:sharing} and~\ref{prop:game}, and the case split behind Prop.~\ref{prop:jsdbounds}: \texttt{unsat} in every case. In the closing example of Section~\ref{sec:models:dependence} the three opposed pairs together are \texttt{unsat} and the control with two pairs is \texttt{sat}, as stated.\\
+Hypothesis & random parameters for the toy models, random populations for the sharing rule, random profiles for the game, and random boxes for Prop.~\ref{prop:jsdbounds}: no counterexample; the limits on the number of examples are set in the scripts (300 for each of the two sharing properties).\\
 python-flint/Arb & certified enclosure of an illustrative JS value used to test \texttt{quant/divergence.py}.\\
-Exact (\texttt{Fraction}) & the recurrences against their closed forms over a grid of weights and starting values, and the posterior routines of \texttt{quant/posterior.py} (\texttt{check\_posterior.py}).\\
-Check scripts & \texttt{check\_models.py} PASS=57919 FAIL=0; \texttt{check\_divergence.py} PASS=54 FAIL=0; \texttt{check\_posterior.py} PASS=1815 FAIL=0; \texttt{check\_e1.py}, the estimator and the recoded counts of Section~D.10, PASS=853 FAIL=0; \texttt{check\_tables.py}: see \texttt{BATTERY\_REPORT.txt} (counts change when the pilot is regenerated).\\
+Exact (\texttt{Fraction}) & the recurrences against their closed forms over a grid of weights and starting values, the clauses of Props.~\ref{prop:sharing}, \ref{prop:game} and~\ref{prop:dependence} over grids and small cases (\texttt{check\_sharing.py}), and the posterior routines of \texttt{quant/posterior.py} (\texttt{check\_posterior.py}).\\
+Check scripts & \texttt{check\_models.py} PASS=57919 FAIL=0; \texttt{check\_divergence.py} PASS=54 FAIL=0; \texttt{check\_sharing.py} PASS=15435 FAIL=0; \texttt{check\_posterior.py} PASS=1815 FAIL=0; \texttt{check\_e1.py}, the estimator and the recoded counts of Section~D.10, PASS=853 FAIL=0; \texttt{check\_tables.py}: see \texttt{BATTERY\_REPORT.txt} (counts change when the pilot is regenerated).\\
 mypy \texttt{--strict}, Pyright & 0 errors in the paper directory and in \texttt{quant/}.\\
 beartype & the check functions run under runtime type enforcement; no violation.\\
 jaxtyping & the sampled posterior draws have shape (number of draws, $6$) and lie in $[0,1]^6$, and $D$ per draw has shape (number of draws), under runtime enforcement (\texttt{check\_posterior.py}).\\
@@ -698,6 +850,34 @@ Annotations are grouped by the literature strand they serve (Section~\ref{sec:li
 \textbf{\cite{akerlof1970}} Akerlof, ``lemons'' (1970). The unravelling mechanism behind Proposition~\ref{prop:lemons}; the donor and viewer transfers of Section~\ref{sec:lit:info}.
 \textbf{\cite{stiglitz2002}} Stiglitz (2002). Nobel lecture generalizing imperfect-information equilibria; licenses treating attention markets as information markets.
 \textbf{\cite{doj2009hlf}} DOJ, Holy Land Foundation sentencing (2009). The conviction of the foundation and five of its leaders for material support to Hamas, sent through zakat committees that Hamas controlled; no weapons purchase was charged. Set beside NORAID in Section~\ref{sec:lit:info}, where the donor's inability to observe the end use is the common feature. Read as quoted in the Congressional Record; the Department's own page was not read.
+
+\textbf{\cite{allcott2017}} A news market in outline: readers gain from knowing the truth and from reports that match what they already believe, cannot infer accuracy without cost, and may grow sceptical of honest producers. Prior work for Section~\ref{sec:models:sharing}.
+
+\textbf{\cite{hasen2022}} Applies Akerlof's argument to political information. The book was not opened; the use made of it here is known from a law professor's published commentary.
+
+\textbf{\cite{acemoglu2024}} A sharing game with a truth reward and a peer reward; in its baseline the peer reward does not depend directly on the truth of the article, a feature the authors say their results do not need. Read in the accepted manuscript.
+
+\textbf{\cite{papanastasiou2020}} A sequential model in which rational agents intent on sharing only truthful news can still spread fabricated content. Abstract read.
+
+\textbf{\cite{kawahata2026}} Simulation in which costless, attention-seeking messages exhaust receivers, good senders leave, and the platform ends as a lemons market; the closest earlier model found. Abstract read.
+
+\textbf{\cite{kawahata2026b}}, \textbf{\cite{kawahata2026c}} Simulations by the same group: a dynamic lemons model of scapegoating and exclusion, and a game in which moral outrage and payoff-seeking diffusion produce sudden ostracism. Neither abstract mentions testimony or a wish to help. Abstracts read.
+
+\textbf{\cite{ceylan2023}}, \textbf{\cite{altay2022}} Experiments on rewards and penalties: the most habitual sharers account for a large part of the false news shared, and rewarding accurate sharing improves discernment after the rewards stop (the rewards were points and a lottery, not likes); sharing fake news costs reputation. Bases for reading Propositions~\ref{prop:sharing}(iv) and~\ref{prop:game}(iv). Of the second, the abstract was read.
+
+\textbf{\cite{vroom1964}}, \textbf{\cite{vaneerde1996}} Expectancy theory and a meta-analysis of 77 studies of work, which finds that the full models do not correlate with outcomes more strongly than their components. The book's text was not seen; its two equations were read in a later restatement by other scholars. Section~\ref{sec:models:sharing}.
+
+\textbf{\cite{andreoni1990}} Warm-glow giving: people may gain from the act of giving as well as from its result. The use for sharing is this article's. Abstract read.
+
+\textbf{\cite{riker1968}}, \textbf{\cite{green1994}} The calculus of voting, with its reward for the act of voting itself, and the best-known critique of rational choice explanations that are adjusted after the fact. Abstract and notes read for the first; the second is known from works that quote it.
+
+\textbf{\cite{olson1965}} Public goods are undersupplied by individuals without a selective incentive; the reading of checking as a public good in Section~\ref{sec:models:sharing}. Known from works that quote it; later reviews find its claim about group size overstated, and nothing here rests on that claim.
+
+\textbf{\cite{nelsen2006}} Copulas and distributions with fixed marginals; Proposition~\ref{prop:dependence}(i) and~(ii). Standard reference, not re-read for this article; both clauses are proved here.
+
+\textbf{\cite{pearl2009}}, \textbf{\cite{hernan2004}}, \textbf{\cite{hudgens2008}} Causal graphs, selection bias as conditioning on a common effect, and interference between units; Figure~\ref{fig:dag} and Proposition~\ref{prop:dependence}(iii) and~(iv). Standard references, not re-read for this article; both clauses are proved here.
+
+\textbf{\cite{vorobev1962}}, \textbf{\cite{abramsky2011}} When locally consistent distributions extend to one joint distribution, the second in the language of sheaves; the closing caution of Section~\ref{sec:models:dependence}. Standard references, not re-read for this article; the example is checked by computation.
 
 \subsection*{Strand B: repetition and the big lie}
 \textbf{\cite{hitler1925}}, \textbf{\cite{langer1943}} Origin of the ``big lie'' phrase as projection, and the OSS inversion; used as primary evidence for element~3 of the invariant (Section~\ref{sec:rhetoric:invariant}).
@@ -737,6 +917,14 @@ Annotations are grouped by the literature strand they serve (Section~\ref{sec:li
 
 \textbf{\cite{ushmm2026propaganda}} U.S.\ Holocaust Memorial Museum, ``Nazi propaganda''. Read in full. Cited in Appendix~\ref{app:explainers} for the portrayal of Jews as a conspiracy controlling the Allied powers and, in the same article, as ``subhuman'' and ``parasites''; for the statement that campaigns before the 1935 race laws and the 1938 measures ``created an atmosphere tolerant of violence''; and for the 1944 Theresienstadt visit of a Red Cross commission, called ``an elaborate hoax''. An encyclopedia article, a secondary source; what it says of the propagandists' intent is its reading.
 \textbf{\cite{ushmm2026protocols}} U.S.\ Holocaust Memorial Museum, ``The Protocols of the Elders of Zion''. Read in full. Cited in Appendix~\ref{app:explainers} for the forgery's claim of a Jewish world conspiracy and for the statement that Hitler and other Nazi leaders knew it was not factual and used it anyway. A secondary source.
+
+\textbf{\cite{ingraham2016}}, \textbf{\cite{walsh2020}} The nearest precedents for the need-to-matter reading, the first close to it: online shaming as a symptom of political disenfranchisement, in which joining a panic stands in for political participation; and online condemnation as a palliative for insecurity. Both are conceptual; the abstract of the first reports no measurement of motive and the second measures none. The abstract of the first and the text of the second were read.
+
+\textbf{\cite{rothschild2012}} Three studies in which scapegoating served to reduce guilt or to keep a sense of control; the reason the need to matter and scapegoating are not treated as separate causes. Abstract read.
+
+\textbf{\cite{agostini2021}}, \textbf{\cite{besta2026}}, \textbf{\cite{stekelenburg2011}} Collective action: a synthesis in which perceived efficacy correlates with action at about the strength of perceived injustice (both $r=0.37$, mostly for intentions; for behaviour alone, $r=0.24$ for efficacy and $r=0.25$ for injustice); a sense of gaining significance as a predictor of intentions (abstract read); and a demonstration survey in which the instrumental motive had no significant unique effect on strength of motivation. All correlational. Section~\ref{sec:lit:panic}.
+
+\textbf{\cite{pennycook2021}}, \textbf{\cite{osmundsen2021}} Two answers to why false news is shared: mostly inattention and confusion, in a survey experiment (abstract read; the breakdown, 51.2\% inattention and 33.1\% confusion, was checked in the authors' preprint), and mostly partisan hostility, in Twitter data on political news (abstract read). The dispute is open. Section~\ref{sec:lit:panic}.
 
 \subsection*{Strand E: ethics and delegitimization}
 \textbf{\cite{hersh2023}} Survey experiments on 3,500 US adults: overt antisemitic attitudes rise from left to right. Bounds, and does not test, any claim about rhetoric on Israel (Section~\ref{sec:lit:sartre}). Abstract and secondary coverage only.
