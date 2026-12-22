@@ -105,6 +105,37 @@ def test_cold_audit_writes_and_does_not_read(signed_root: Path, tmp_path: Path,
     assert common.run_audit_file([tmp_path / "A.lean"], tmp_path) == first and len(calls) == 2   # warm: reused
 
 
+def project_target(root: Path) -> common.Target:
+    """A Lake project of one library, L, for run_audit's project mode."""
+    (root / "lean").mkdir(parents=True)
+    (root / "lean" / "L.lean").write_text("theorem t : True := trivial\n", encoding="utf-8")
+    lean = {"mode": "project", "project": "lean", "libs": [{"name": "L", "srcDir": "lean"}]}
+    return common.Target(root / "target.toml", {"lean": lean}, root)
+
+
+def test_cold_project_audit_writes_and_does_not_read(signed_root: Path, tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same for run_audit, the mode the project itself is audited in: a cold run stores its result, reads none."""
+    calls = audit_runs(signed_root, tmp_path, monkeypatch)
+    t = project_target(tmp_path / "proj")
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    first = common.run_audit(t)
+    assert len(list(common.AUDIT_STORE.glob("audit-*.json"))) == 1
+    one = len(calls)
+    assert common.run_audit(t) == first and len(calls) == 2 * one          # cold: ran again
+    monkeypatch.delenv("CUSTODES_COLD")
+    assert common.run_audit(t) == first and len(calls) == 2 * one          # warm: reused
+
+
+def test_sabotage_cold_project_audit_stores_nothing(signed_root: Path, tmp_path: Path,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    audit_runs(signed_root, tmp_path, monkeypatch)
+    mutate(monkeypatch, common, "run_audit", "if reuse_possible() or record_possible():", "if reuse_possible():")
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    common.run_audit(project_target(tmp_path / "proj"))
+    assert not common.AUDIT_STORE.exists()                                 # the test above fails on this
+
+
 def test_g0_audit_leaves_no_receipt(signed_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = audit_runs(signed_root, tmp_path, monkeypatch)
     monkeypatch.setenv("CUSTODES_COLD", "1")

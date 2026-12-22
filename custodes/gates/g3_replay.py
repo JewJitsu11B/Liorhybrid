@@ -1129,6 +1129,9 @@ def _strip_docstrings(tree: ast.AST) -> None:
                 node.body = b[1:] or [ast.Pass()]
 
 
+# Decision (v0.1.9, step K1): the Python version is not a key input. Python starts the checkers and compares their
+# output; the verdict is the two kernels', whose binaries are key inputs. Naming the version would re-key every
+# certificate at each interpreter update without a change in what was checked.
 def _canon(node: ast.AST) -> list[object]:
     """A syntax tree as JSON data that does not depend on the Python version that parsed it (ast.dump's text does):
     [node type, [field, value], ...]. A field that is empty or None is left out, since a version that does not know
