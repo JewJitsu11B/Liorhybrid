@@ -38,6 +38,9 @@ def reseal(c: dict[str, Any]) -> dict[str, Any]:
 def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     s = tmp_path / "alexandria"
     monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(s))
+    notes = tmp_path / "work"       # api.check leaves a note there about an accepted certificate it could not store
+    notes.mkdir()
+    monkeypatch.setattr(run, "WORK", notes)
     return s
 
 
@@ -152,7 +155,8 @@ def _fake_kernel(calls: list[str]) -> Any:
     def fake(cert: object, timeout: int = 3600, band_rows: int | None = -1, engine: str = "auto",
              max_heartbeats: int | None = None) -> dict[str, Any]:   # run.run_cert's signature (decision 4)
         calls.append("kernel")
-        return {"verdict": "ACCEPT", "result": "CustodesRun.Cx.result", "axioms": ["propext"], "lean_sha256": "0"}
+        return {"verdict": "ACCEPT", "result": "CustodesRun.Cx.result", "axioms": ["propext"], "lean_sha256": "0",
+                "cert_sha256": cert["sha256"] if schema.is_obj(cert) else None}     # as the real one always does
     return fake
 
 
