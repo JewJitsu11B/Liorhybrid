@@ -6,3 +6,7 @@ FB = ["custodes_cert.fake_good"]
 FLOW = ["custodes_cert.fake_low"]
 FSURV = ["custodes_cert.fake_surv"]
 FNONE = ["custodes_cert.fake_none"]
+
+[limit]
+modules = ["custodes_cert.fake_limited"]
+reason = "Fixture reason."
