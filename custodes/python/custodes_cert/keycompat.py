@@ -84,8 +84,8 @@ def wrapper_rule(old_bytes: str, old_ast: str, current: str) -> WrapperRule | No
         if (r.old_bytes, r.old_ast, r.new_ast) == (old_bytes, old_ast, current):
             return r
     return None
-UNIT_SCHEMA = "custodes.declledger-unitkey/2"
-PATHB_SCHEMA = "custodes.declledger-pathb/2"
+UNIT_SCHEMA = "custodes.declledger-unitkey/3"
+PATHB_SCHEMA = "custodes.declledger-pathb/3"
 MAX_COMMITS = 2000
 RELEASE_COLD_ENV = "CUSTODES_G3_RELEASE_COLD"   # g3_replay.RELEASE_COLD_ENV: "1" is a cold release (v0.2)
 CACHED = ("x.ndjson", "x.roots", "x.roots.skipped", "x.digest")
@@ -302,21 +302,23 @@ class G3Compat:
         imports: set[str] = set()
         for s in sources.values():
             imports.update(certbatch.imports_in(s))
-        content = cast(Callable[[Path, list[str]], object], self.g3._content_of)
+        content = cast(Callable[[Path, list[str], Iterable[str]], object], self.g3._content_of)
         policy = cast(Callable[[Path], str], self.g3.policy_of)
         return {"schema": UNIT_SCHEMA, "modules": sorted(mods),
                 "sources": {m: _sha(s.encode()) for m, s in sorted(sources.items())},
-                "content": content(host, sorted(set(mods) | imports)), "policy": policy(host)}
+                "content": content(host, sorted(set(mods) | imports), sources), "policy": policy(host)}
 
     def pathb_docs(self, host: Path, mods: Sequence[str], sources: Mapping[str, str]) -> dict[str, Json]:
-        content = cast(Callable[[Path, list[str]], object], self.g3._content_of)
+        content = cast(Callable[[Path, list[str], Iterable[str]], object], self.g3._content_of)
         pol = cast(Callable[[Path], str], self.g3.policy_of)(host)
+        table = cast(Callable[[Path], tuple[dict[str, object], object]], self.g3.module_table)
+        files, _ = table(host)
         out: dict[str, Json] = {}
         for m in mods:
-            roots = {m} | {x for x in mods if x.startswith(m + ".")}
+            roots = {m} | {x for x in (*mods, *files) if x.startswith(m + ".")}
             if m in sources:
                 roots |= set(certbatch.imports_in(sources[m]))
-            out[m] = {"schema": PATHB_SCHEMA, "module": m, "content": content(host, sorted(roots)),
+            out[m] = {"schema": PATHB_SCHEMA, "module": m, "content": content(host, sorted(roots), sources),
                       "source": _sha(sources[m].encode()) if m in sources else None, "policy": pol}
         return out
 

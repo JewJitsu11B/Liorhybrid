@@ -127,8 +127,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import hashlib
 import json
+import mmap
 import os
 import re
 import shutil
@@ -1127,6 +1129,48 @@ def _strip_docstrings(tree: ast.AST) -> None:
                 node.body = b[1:] or [ast.Pass()]
 
 
+# Decision (v0.1.9, step K1): the Python version is not a key input. Python starts the checkers and compares their
+# output; the verdict is the two kernels', whose binaries are key inputs. Naming the version would re-key every
+# certificate at each interpreter update without a change in what was checked.
+def _canon(node: ast.AST) -> list[object]:
+    """A syntax tree as JSON data that does not depend on the Python version that parsed it (ast.dump's text does):
+    [node type, [field, value], ...]. A field that is empty or None is left out, since a version that does not know
+    the field has none; None is kept where it is a value (a constant, a list element). Constants carry their type.
+    The literal parts of an f-string are joined, as versions split them differently."""
+    out: list[object] = [type(node).__name__]
+    for field, value in sorted(ast.iter_fields(node)):
+        if isinstance(node, (ast.Constant, ast.MatchSingleton)) and field == "value":
+            text = value.encode("utf-8", "surrogatepass").hex() if isinstance(value, str) else repr(value)
+            out.append([field, type(value).__name__, text])
+        elif isinstance(value, ast.AST):
+            out.append([field, _canon(value)])
+        elif isinstance(value, list):
+            items: list[object] = [_canon(v) if isinstance(v, ast.AST) else v for v in cast(list[object], value)]
+            if isinstance(node, ast.JoinedStr):
+                items = _joined(cast(list[ast.expr], value))
+            if items:
+                out.append([field, items])
+        elif value is not None:
+            out.append([field, value])
+    return out
+
+
+def _joined(values: list[ast.expr]) -> list[object]:
+    """The parts of an f-string, neighboring literal parts joined and empty ones dropped."""
+    out: list[object] = []
+    text = ""
+    for v in [*values, None]:
+        if isinstance(v, ast.Constant) and isinstance(v.value, str):
+            text += v.value
+            continue
+        if text:
+            out.append(_canon(ast.Constant(text)))
+            text = ""
+        if v is not None:
+            out.append(_canon(v))
+    return out
+
+
 def code_digest(name: str, text: str, exempt: frozenset[str] = frozenset()) -> str:
     """sha256 of a Python file's syntax tree without docstrings and without the top-level names in `exempt`
     (functions, classes and assignments to them); any other file by its bytes."""
@@ -1143,7 +1187,7 @@ def code_digest(name: str, text: str, exempt: frozenset[str] = frozenset()) -> s
             continue
         keep.append(st)
     tree.body = keep
-    return hashlib.sha256(ast.dump(tree, annotate_fields=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(_canon(tree), separators=(",", ":")).encode()).hexdigest()
 
 
 def _code_hash() -> str:
@@ -1156,12 +1200,23 @@ def _code_hash() -> str:
 
 
 _MODULES: dict[str, tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]] = {}
+_OLEANS: dict[str, dict[str, Path]] = {}        # host -> module name -> the .olean file Lean loads for it
+_TOOLCHAIN: dict[str, frozenset[str]] = {}      # host -> the modules module_table found in the toolchain's own folder
+CORE = ("Init", "Std", "Lean", "Lake")
+
+
+def _is_toolchain(d: Path) -> bool:
+    """True for <toolchain>/lib/lean, resolved: it holds Init, beside the toolchain's bin/lean, in no Lake build."""
+    return (d.parts[-2:] == ("lib", "lean") and ".lake" not in d.parts[-4:] and (d / "Init.olean").is_file()
+            and (d.parents[1] / "bin" / "lean").is_file())
 
 
 def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]:
     """Module name -> its .olean files as (suffix, sha256), and module name -> its source file where one is found
     (own project, or a package root three levels above the package's build/lib/lean). First LEAN_PATH entry wins,
-    as in Lean. No path, project or package location enters the table's values: only module names and content."""
+    as in Lean. No path, project or package location enters the table's values: only module names and content.
+    The modules of the toolchain's folder are named in _TOOLCHAIN; no source is looked up for them. _OLEANS holds
+    where each module's .olean file is."""
     with _OLEAN_LOCK:
         hit = _MODULES.get(str(host))
     if hit is not None:
@@ -1170,36 +1225,93 @@ def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str
     dirs = [Path(d) for d in lean_path(host, None).split(":") if d and Path(d).is_dir()]
     files: dict[str, list[tuple[str, str]]] = {}
     srcs: dict[str, Path] = {}
+    paths: dict[str, Path] = {}
+    core: set[str] = set()
     for d in dirs:
         dr = d.resolve()
-        root = host if dr == (host / ".lake" / "build" / "lib" / "lean").resolve() else (
+        toolchain = _is_toolchain(dr)
+        root = None if toolchain else host if dr == (host / ".lake" / "build" / "lib" / "lean").resolve() else (
             dr.parents[3] if len(dr.parents) > 3 else None)
         mine: dict[str, list[tuple[str, str]]] = {}
         for f, s in shas.items():
             p = Path(f)
-            if not p.is_relative_to(dr):
+            if not p.is_relative_to(d):          # as olean_set spells it: d itself may lie behind a symlink
                 continue
-            rel = p.relative_to(dr).as_posix()
+            rel = p.relative_to(d).as_posix()
             stem, _, suf = rel.partition(".olean")
             m = stem.replace("/", ".")
             if m in files:
                 continue
             mine.setdefault(m, []).append((".olean" + suf, s))
+            if not suf:
+                paths[m] = p
             if root is not None and m not in srcs and (root / f"{stem}.lean").is_file():
                 srcs[m] = root / f"{stem}.lean"
         for m, v in mine.items():
             files[m] = sorted(v)
+        if toolchain:
+            core |= mine.keys()
     res = (files, srcs)
     with _OLEAN_LOCK:
+        _TOOLCHAIN[str(host)] = frozenset(core)
+        _OLEANS[str(host)] = paths
         _MODULES[str(host)] = res
     return res
 
 
+@functools.cache
+def olean_imports(olean: Path, sha: str) -> tuple[str, ...] | None:
+    """The modules a .olean file names as its imports: what Lean loads with it, whatever its source says by now. Read
+    from the file's own object data (lean.h: an 88-byte header, then objects whose pointers count from the base address
+    the header holds; the first pointer is ModuleData, whose second field is an Array of Import). Every part of a
+    module (.olean.server, .olean.private) holds the same list. None if anything is not as expected. `sha`: the file's
+    content hash, which makes the cached answer follow the content."""
+    del sha
+    try:
+        with open(olean, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as b:
+            if b[:5] != b"olean" or b[5] != 2:
+                return None
+
+            def word(o: int) -> int:
+                if o < 80 or o % 8 or o + 8 > len(b):
+                    raise ValueError("a pointer leaves the file")
+                return int.from_bytes(b[o:o + 8], "little")
+
+            base = word(80)
+
+            def obj(p: int, tag: int, fields: int | None = None) -> int:
+                head = word(p - base)
+                if head >> 56 != tag or (fields is not None and head >> 48 & 255 != fields):
+                    raise ValueError("another object than expected")
+                return p - base
+
+            arr = obj(word(obj(word(88), 0, 5) + 8), 246)
+            out: list[str] = []
+            for i in range(word(arr + 8)):
+                name, parts = word(obj(word(arr + 24 + 8 * i), 0, 1) + 8), list[str]()
+                while name != 1:                                    # Name.anonymous
+                    o = obj(name, 1, 2)                             # Name.str; a numeric part is refused
+                    s = obj(word(o + 16), 249)
+                    end = s + 32 + word(s + 8)                      # the size counts the closing zero byte
+                    if end > len(b) or end <= s + 33 or b[end - 1] != 0 or len(parts) > 255:
+                        raise ValueError("not a name")
+                    parts.append(b[s + 32:end - 1].decode("utf-8"))
+                    name = word(o + 8)
+                out.append(".".join(reversed(parts)))
+            return tuple(out)
+    except (OSError, ValueError):
+        return None
+
+
 def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str, str]]] | None:
     """Module name -> .olean content of every module `roots` import, transitively, across all packages (roots
-    included). None if a module's source cannot be found to read its imports: the caller then falls back to every
-    .olean on LEAN_PATH, which is sound but not incremental."""
+    included). A toolchain module is not followed: it imports only toolchain modules, and _content_of puts all of
+    those into every key. Imports are those the .olean file names, since that is what Lean loads; the source must
+    be there and name the same ones (Init aside, which a source need not name). None if a module has no .olean, its
+    imports or its source cannot be read, or the two differ (a source edited since the build, or another file of that
+    name): the caller then falls back to every .olean on LEAN_PATH, which is sound but not incremental."""
     files, srcs = module_table(host)
+    core, paths = _TOOLCHAIN.get(str(host), frozenset[str]()), _OLEANS.get(str(host), {})
     from custodes_cert import certbatch
     seen: dict[str, list[tuple[str, str]]] = {}
     stack = list(roots)
@@ -1207,54 +1319,70 @@ def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str
         m = stack.pop()
         if m in seen:
             continue
-        seen[m] = files.get(m, [])
         if m not in files:
-            continue                      # a module of the unit that has no .olean (emitted source): no imports
+            return None
+        seen[m] = files[m]
+        if m in core:
+            continue
         src = srcs.get(m)
         if src is None:
             return None
-        stack.extend(d for d in certbatch.imports_of(src) if d not in seen)
+        built = olean_imports(paths[m], json.dumps(files[m])) if m in paths else None
+        if built is None or set(built) - {"Init"} != set(certbatch.imports_of(src)) - {"Init"}:
+            return None
+        stack.extend(d for d in built if d not in seen)
     return seen
 
 
-def _content_of(host: Path, roots: Iterable[str]) -> object:
+def _content_of(host: Path, roots: Iterable[str], emitted: Iterable[str] = ()) -> object:
+    """The .olean content a key stands for: the import closure of `roots`, and the whole toolchain library, which
+    every module imports (Init, without naming it). `emitted`: modules this run compiles from a source the key
+    already holds; they have no .olean yet, and the caller names their imports among the roots."""
+    files, _ = module_table(host)
+    skip = set(emitted) - files.keys()
+    roots = [r for r in roots if r not in skip]
     clo = import_closure(host, roots)
     if clo is None:
-        files, _ = module_table(host)
         return {"all_oleans": {m: files[m] for m in sorted(files)}}
-    return {"closure": {m: clo[m] for m in sorted(clo)}}
+    core = _TOOLCHAIN.get(str(host), frozenset[str]())
+    lib = [[m, files[m]] for m in sorted(files) if m in core or m.split(".")[0] in CORE]
+    return {"closure": {m: clo[m] for m in sorted(clo)},
+            "toolchain": hashlib.sha256(json.dumps(lib, separators=(",", ":")).encode()).hexdigest()}
 
 
 def unit_key(label: str, host: Path, mods: list[str], sources: dict[str, str]) -> str:
     """The unit's input key, by content only: its modules, their emitted sources, the .olean content (by module
-    name) of every module they import transitively, gate code and policy. Never the project, the label, LEAN_PATH or
-    the other .olean files present: an edit to one module re-keys only the units whose import closure contains it,
+    name) of every module they import transitively and of the toolchain library, gate code and policy. Never the
+    project, the label, LEAN_PATH or the other .olean files present: an edit to one module re-keys only the units whose import closure contains it,
     and the same unit over byte-identical .olean files has the same key in every project. `label` is not used."""
     del label
     imports: set[str] = set()
     from custodes_cert import certbatch
     for s in sources.values():
         imports.update(certbatch.imports_in(s))
-    doc: Table = {"schema": "custodes.declledger-unitkey/2", "modules": sorted(mods),
+    doc: Table = {"schema": "custodes.declledger-unitkey/3", "modules": sorted(mods),
                   "sources": {m: hashlib.sha256(s.encode()).hexdigest() for m, s in sorted(sources.items())},
-                  "content": _content_of(host, sorted(set(mods) | imports)), "code": _code_hash(),
+                  "content": _content_of(host, sorted(set(mods) | imports), sources), "code": _code_hash(),
                   "policy": policy_of(host)}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def pathb_keys(host: Path, mods: list[str], sources: dict[str, str]) -> dict[str, str]:
     """Path B key per module, by content only: the .olean content (by module name) of the module and of every module
-    it imports transitively across all packages, its emitted source if any, gate code and policy. leanchecker's
-    default mode replays every module the target prefixes, so the modules it prefixes inside the unit are part of
-    its closure too. Never a path, the project or the other .olean files present."""
+    it imports transitively across all packages, the toolchain library, its emitted source if any, gate code and
+    policy. leanchecker's default mode replays every module on LEAN_PATH the target prefixes, in the unit or not (a
+    stale .olean too), so all of those are part of its closure. Never a path, the project or the other .olean files
+    present."""
     out: dict[str, str] = {}
     code, pol = _code_hash(), policy_of(host)
     from custodes_cert import certbatch
+    files, _ = module_table(host)
     for m in mods:
-        roots = {m} | {x for x in mods if x.startswith(m + ".")}
+        roots = {m} | {x for x in (*mods, *files) if x.startswith(m + ".")}
         if m in sources:
             roots |= set(certbatch.imports_in(sources[m]))
-        doc: Table = {"schema": "custodes.declledger-pathb/2", "module": m, "content": _content_of(host, sorted(roots)),
+        doc: Table = {"schema": "custodes.declledger-pathb/3", "module": m,
+                      "content": _content_of(host, sorted(roots), sources),
                       "source": hashlib.sha256(sources[m].encode()).hexdigest() if m in sources else None,
                       "code": code, "policy": pol}
         out[m] = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
