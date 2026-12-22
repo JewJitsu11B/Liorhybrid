@@ -47,6 +47,7 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
 
 CORPUS = PY / "corpus" / "iis"
 FAULTS = PY / "faults" / "iis"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -144,9 +145,9 @@ def sabotage_recheck() -> None:
     faults = load_faults()
     for label, old, new, must_pass in RECHECK_SABOTAGE:
         ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
-        tmp = PY / sbt.name("check_lp")
+        tmp = sbt.outside("check_lp")
         try:
-            tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+            tmp.write_text(sbt.stub(src.replace(old, new), PY / "check_lp.py"), encoding="utf-8", newline="\n")
             leaked: list[str] = []
             for f in faults:
                 if "recheck" not in f["refused_by"]:
@@ -164,7 +165,7 @@ def sabotage_recheck() -> None:
 def sabotage_schema() -> None:
     from custodes_cert import iis_specs
     orig = iis_specs.decode_rows
-    path = PY / "custodes_cert" / sbt.name("iis_specs")
+    path = sbt.outside("iis_specs")
     fault = FAULTS / "iis_row_out_of_range.json"
     try:
         src = (PY / "custodes_cert" / "iis_specs.py").read_text(encoding="utf-8")

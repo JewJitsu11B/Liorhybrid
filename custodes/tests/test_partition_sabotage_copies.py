@@ -1,7 +1,7 @@
 """The partition check of the advanced self-test beside a fault tool that writes sabotage copies.
 
-tools/{coop,iis,sat,voting}_faults.py write python/check_<name>_<tag>_sabotage_tmp.py into the checkout for a moment
-(tools/sabotage_tmp.py). When the suite's parts run side by side, test_voting.py in one part and test_smoke.py in
+Until v0.1.9 tools/{coop,iis,sat,voting}_faults.py wrote python/check_<name>_<tag>_sabotage_tmp.py into the checkout
+for a moment; they now write outside it, and the last section below holds them to that. When the suite's parts run side by side, test_voting.py in one part and test_smoke.py in
 another, partition_check saw such a copy and reported it as an unassigned re-check script (smoke lanes smoke5 and
 smoke6, 20 December 2026). A copy is not a script of the checkout; every other unlisted check_*.py must still be
 refused by name. All files here are planted in a temporary tree passed as the root, never in the real python/ folder.
@@ -237,3 +237,59 @@ def test_no_test_copies_a_live_folder_with_the_sabotage_copies() -> None:
 def test_the_guard_sees_each_spelling(call: str) -> None:
     assert live_copies(call) == [call]
     assert live_copies('shutil.copytree(REPO / "gates/fixtures/g3/pass_decide", case)') == []
+
+
+# ---- no weakened copy is written into the checkout -----------------------------------------------------
+
+def test_a_stub_runs_as_if_it_stood_in_the_originals_place(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "beside.py").write_text("WORD = 'beside'\n", encoding="utf-8")
+    original = home / "script.py"
+    text = ("from __future__ import annotations\nimport sys\nfrom pathlib import Path\nimport beside\n"
+            "print(Path(__file__).name, beside.WORD, sys.argv[1:], Path(sys.argv[0]).name, __name__)\n")
+    copy = tmp_path / "away" / "script_p1_sabotage_tmp.py"
+    copy.parent.mkdir()
+    copy.write_text(sbt.stub(text, original), encoding="utf-8")
+    r = subprocess.run([sys.executable, str(copy), "a"], capture_output=True, text=True, timeout=60)
+    assert r.stdout.split("\n")[0] == "script.py beside ['a'] script.py __main__", r.stdout + r.stderr
+
+
+def test_a_stubs_failure_is_still_a_failure(tmp_path: Path) -> None:
+    copy = tmp_path / "x_p1_sabotage_tmp.py"
+    copy.write_text(sbt.stub("import sys\nsys.exit(3)\n", tmp_path / "x.py"), encoding="utf-8")
+    assert subprocess.run([sys.executable, str(copy)], timeout=60).returncode == 3
+
+
+def test_outside_is_outside_the_checkout() -> None:
+    p = sbt.outside("check_core")
+    assert p.parent.is_dir() and not p.resolve().is_relative_to(REPO.resolve()) and p.name == sbt.name("check_core")
+
+
+@pytest.mark.parametrize("where", ["python", "tools", "gates", "."])
+def test_this_process_cannot_write_a_copy_into_the_checkout(where: str) -> None:
+    p = REPO / where / sbt.name("guard_probe")
+    with pytest.raises(PermissionError, match="sabotage copy inside the checkout"):
+        p.write_text("", encoding="utf-8")
+    assert not p.exists()
+
+
+def test_the_guard_leaves_other_writes_alone(tmp_path: Path) -> None:
+    code = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import sabotage_tmp as s; "
+            "top = Path(sys.argv[2]); (top / 'in').mkdir(); s.refuse_in(top / 'in'); "
+            "(top / 'in' / 'plain.py').write_text(''); (top / 'x_p1_sabotage_tmp.py').write_text(''); "
+            "(top / 'in' / 'x_p1_sabotage_tmp.lean').write_text(''); print('fine'); "
+            "(top / 'in' / 'x_p1_sabotage_tmp.py').write_text('')")
+    r = subprocess.run([sys.executable, "-c", code, str(REPO / "tools"), str(tmp_path)], capture_output=True, text=True,
+                       timeout=60)
+    assert r.stdout.strip() == "fine" and r.returncode == 1 and "PermissionError" in r.stderr, r.stdout + r.stderr
+
+
+def test_every_fault_tool_turns_the_guard_on() -> None:
+    """A tool that writes copies runs in its own process, which conftest's guard does not reach."""
+    users = sorted(p.name for p in (REPO / "tools").glob("*.py")
+                   if re.search(r"^from tools import sabotage_tmp", p.read_text(encoding="utf-8"), re.M))
+    assert {"coop_faults.py", "hb_faults.py", "iis_faults.py", "sat_faults.py", "voting_faults.py"} <= set(users)
+    rust = {"rust_sat_sabotage.py", "rust_spec_sabotage.py"}      # copy the Rust crate, no Python file
+    for name in set(users) - rust:
+        assert "\nsbt.refuse_in(ROOT)\n" in (REPO / "tools" / name).read_text(encoding="utf-8"), name

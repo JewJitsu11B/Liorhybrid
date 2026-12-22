@@ -50,6 +50,7 @@ from tools import sabotage_tmp as sbt  # noqa: E402  (unique names for the sabot
 from custodes_cert import emit, heartbeats, run as crun  # noqa: E402
 
 SAMPLE = PY / "examples" / "det.json"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -288,7 +289,7 @@ def sabotage_copy(src_path: Path, label: str, old: str, new: str, tmp: Path, cau
     src = src_path.read_text(encoding="utf-8")
     ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
     try:
-        tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+        tmp.write_text(sbt.stub(src.replace(old, new), src_path), encoding="utf-8", newline="\n")
         ok(f"sabotage [{label}]: caught", caught(tmp))
     finally:
         tmp.unlink(missing_ok=True)
@@ -316,20 +317,20 @@ def sabotage() -> None:
         def caught(tmp: Path, case: str = case) -> bool:
             got = g2_run(load_module(tmp, sbt.stem("g2_axioms")))
             return got[case] != want[case]
-        sabotage_copy(G2, label, old, new, G2.with_name(sbt.name("g2_axioms")), caught)
+        sabotage_copy(G2, label, old, new, sbt.outside("g2_axioms"), caught)
 
     def run_caught(tmp: Path) -> bool:
         mod = load_module(tmp, "custodes_cert." + sbt.stem("run"), "custodes_cert")
         v = run_with_log(mod, TIMEOUT_LOG, 5000)
         return not str(v.get("reason", "")).startswith(heartbeats.R_EXCEEDED + ":")
     sabotage_copy(PKG / "run.py", "run.py does not name heartbeats-exceeded", "        if heartbeats.exceeded(log):",
-                  "        if False:", PKG / sbt.name("run"), run_caught)
+                  "        if False:", sbt.outside("run"), run_caught)
 
     def ceiling_caught(tmp: Path) -> bool:
         mod = load_module(tmp, "custodes_cert." + sbt.stem("heartbeats"), "custodes_cert")
         return raises(lambda: mod.check_value(10 ** 9)) != heartbeats.R_ABOVE
     sabotage_copy(PKG / "heartbeats.py", "heartbeats.check_value ceiling not compared", "    if n > top:\n",
-                  "    if False:\n", PKG / sbt.name("heartbeats"), ceiling_caught)
+                  "    if False:\n", sbt.outside("heartbeats"), ceiling_caught)
 
     def old_emitter_caught(tmp: Path) -> bool:
         import gates.g2_axioms as g2
@@ -340,7 +341,7 @@ def sabotage() -> None:
         return len(undeclared) == len(certs)
     sabotage_copy(PKG / "emit.py", "emit.py restores the blanket maxHeartbeats 0 (G2 refuses every certificate)",
                   "set_option maxRecDepth 1000000\n{limit}", "set_option maxRecDepth 1000000\nset_option maxHeartbeats 0\n{limit}",
-                  PKG / sbt.name("emit"), old_emitter_caught)
+                  sbt.outside("emit"), old_emitter_caught)
 
 
 # ------------------------------------------------------------------ G0 fixtures for G2 (wave 3 integration)

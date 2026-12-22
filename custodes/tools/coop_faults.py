@@ -46,6 +46,7 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
 
 CORPUS = PY / "corpus" / "coop"
 FAULTS = PY / "faults" / "coop"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -138,9 +139,9 @@ def sabotage_recheck() -> None:
     faults = load_faults()
     for label, old, new, must_pass in RECHECK_SABOTAGE:
         ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
-        tmp = PY / sbt.name("check_core")
+        tmp = sbt.outside("check_core")
         try:
-            tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+            tmp.write_text(sbt.stub(src.replace(old, new), PY / "check_core.py"), encoding="utf-8", newline="\n")
             leaked: list[str] = []
             for f in faults:
                 if "recheck" not in f["refused_by"]:
@@ -158,7 +159,7 @@ def sabotage_recheck() -> None:
 def sabotage_schema() -> None:
     from custodes_cert import coop_specs
     orig = coop_specs.decode_lambda
-    path = PY / "custodes_cert" / sbt.name("coop_specs")
+    path = sbt.outside("coop_specs")
     try:
         src = (PY / "custodes_cert" / "coop_specs.py").read_text(encoding="utf-8")
         old = 'm = int_in(p[0], f"lambda[{k}] mask", 1, 1 << n)'

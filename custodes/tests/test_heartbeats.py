@@ -20,6 +20,8 @@ import pytest
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 
 def test_hb_faults_and_sabotage() -> None:
@@ -81,11 +83,11 @@ def test_g2_sabotage_is_caught_by_g0(tmp_path: Path) -> None:
     control = _g0(tmp_path / "control", g2, [passing, *targets])
     assert control.returncode == 0, control.stdout[-2000:]
     src = g2.read_text(encoding="utf-8")
-    copy = g2.with_name(f"g2_axioms_g0_{SBT}_sabotage_tmp.py")
+    copy = tmp_path / f"g2_axioms_g0_{SBT}_sabotage_tmp.py"
     try:
         for i, (label, old, new, case) in enumerate(hb.G2_SABOTAGE):
             assert src.count(old) == 1, label
-            copy.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+            copy.write_text(sbt.stub(src.replace(old, new), g2), encoding="utf-8", newline="\n")
             r = _g0(tmp_path / f"sab{i}", copy, [passing, by_name[case]])
             assert r.returncode == 1 and f"G2 fixture {by_name[case].name}:" in r.stdout, (label, r.stdout[-1500:])
     finally:
