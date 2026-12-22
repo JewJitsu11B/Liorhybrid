@@ -59,3 +59,4 @@ import Custodes.Inference.MarginalBounds
 import Custodes.Social.Arrow
 import Custodes.Social.ArrowBase
 import Custodes.Social.ArrowDimacs
+import Custodes.Dynamics.ImageDynamics

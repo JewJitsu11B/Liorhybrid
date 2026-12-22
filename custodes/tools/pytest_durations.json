@@ -1,5 +1,5 @@
 {
- "note": "seconds per test file, summed from pytest's junit timings of one run of tests/ -m 'not lean_kernel' (19 Dec 2026, 1,713 passed, 761.5 s wall, beside an N2 run); read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes; the five test files of v0.1.9 step 0 added from a run of 22 Dec 2026 in three parts side by side; the seven test_mut files of step 0-2 added from a run of 22 Dec 2026 in three parts side by side",
+ "note": "seconds per test file, summed from pytest's junit timings of one run of tests/ -m 'not lean_kernel' (19 Dec 2026, 1,713 passed, 761.5 s wall, beside an N2 run); read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes; the five test files of v0.1.9 step 0 added from a run of 22 Dec 2026 in three parts side by side; the seven test_mut files of step 0-2 added from a run of 22 Dec 2026 in three parts side by side; test_image_dynamics.py of step 0-3 from a run of its own, 22 Dec 2026",
  "seconds": {
   "tests/test_alexandria.py": 45.3,
   "tests/test_allowed_signers.py": 0.1,
@@ -36,6 +36,7 @@
   "tests/test_heartbeats.py": 2.3,
   "tests/test_hotfix_acceptance.py": 18.1,
   "tests/test_iis.py": 41.3,
+  "tests/test_image_dynamics.py": 5.2,
   "tests/test_incident_resolution.py": 14.7,
   "tests/test_incidents.py": 19.1,
   "tests/test_install_docs.py": 5.3,

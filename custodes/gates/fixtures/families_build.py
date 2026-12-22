@@ -248,6 +248,15 @@ SCOPE_FILES.append(("fail_spec_without_rust_recheck", "recheck", "recheck.rs", r
                     "no_rust_recheck: Q.det is registered but has no entry in RECHECKED"))
 
 
+# v0.1.9 step 0d: equal images cited as one process, and the honest twin, which cites the clock theorem
+IMAGE_TEXT = ("The curves (cos t, sin t) and (cos 2t, sin 2t) have the same image "
+              "(ImageDynamics.image_eq_of_proportional)")
+SCOPE_FILES.append(("fail_image_cited_as_dynamics", "texts", "paper.md", IMAGE_TEXT + ", so they are the same process.\n",
+                    "image-not-dynamics:\npaper.md: paragraph 1 (line 1) cites an image theorem of ImageDynamics for the same "
+                    "process, dynamics, trajectory or history without a clock theorem"))
+IMAGE_PASS = (IMAGE_TEXT + ". They are not the same process: the speeds are 1 and 2 (ImageDynamics.speed_diag).\n")
+
+
 def files() -> dict[Path, bytes]:
     out: dict[Path, bytes] = {}
     shipped = (FIX.parent / "g8_family_scope.toml").read_text()
@@ -259,12 +268,18 @@ def files() -> dict[Path, bytes]:
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
         "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
+        "documents checked, none cites equal images as equal dynamics\n"
+        "library family image_dynamics: 7 theorems, 4 planted faults, scope rule image-not-dynamics, 3 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:
         out[fs / fname_case / "case.toml"] = f'[famscope]\n{key} = ["{fname}"]\n'.encode()
         out[fs / fname_case / fname] = planted.encode()
         out[fs / fname_case / "expect"] = f"fail\n{fline}\n".encode()
+    twin = fs / "pass_image_cited_with_clock"
+    out[twin / "case.toml"] = b'[famscope]\ntexts = ["paper.md"]\n'
+    out[twin / "paper.md"] = IMAGE_PASS.encode()
+    out[twin / "expect"] = (b"pass\nimage-not-dynamics: 1 documents checked, none cites equal images as equal dynamics\n")
     for name, old, new, drop, line in SCOPE_CASES:
         text = shipped
         if name == "fail_family_without_limits":   # every limit of one family removed

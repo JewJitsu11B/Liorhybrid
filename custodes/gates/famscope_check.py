@@ -23,6 +23,11 @@ scripts, the independent re-checks).
 v0.1.9 step 0: a registry spec with no entry in the Rust `RECHECKED` table of rust/custodes-check/src/recheck.rs
 (`no_rust_recheck`), or an entry there naming no registered spec (`unregistered`).
 
+v0.1.9 step 0d: a document that cites an image-equality theorem of lean/Custodes/Dynamics/ImageDynamics.lean for the
+same process, dynamics, trajectory or history without a clock theorem (`image-not-dynamics`, the rule of
+custodes_cert.scope_rules, run over the same documents); a [[library_family]] (library theorems with a scope rule and
+no registry spec) whose module, theorems, planted faults, scope rule, claim or limits are missing (`library_family`).
+
 A [scope_texts] exclusion that is not one of KNOWN_EXCLUDES (`scope_exclude`): the exclude list cannot grow
 without a change here, reviewed with its reason.
 
@@ -31,6 +36,7 @@ Exit 0 all declarations hold, 1 a finding, 2 the case could not run.
 from __future__ import annotations
 
 import argparse
+import ast
 import re
 import sys
 from pathlib import Path
@@ -42,7 +48,7 @@ from gates.g8_scope import Z3_FAMILIES  # noqa: E402
 
 sys.path.insert(0, str(CUSTODES / "python"))
 sys.path.insert(0, str(CUSTODES / "tools" / "independent"))
-from custodes_cert import specs, specs_sat  # noqa: E402
+from custodes_cert import scope_rules, specs, specs_sat  # noqa: E402
 from z3_certs import FAMILY_OF  # type: ignore[import-not-found]  # noqa: E402  # on sys.path above
 
 SHIPPED = GATES / "g8_family_scope.toml"
@@ -128,6 +134,67 @@ def check_texts(files: list[Path], root: Path, rep: Report) -> None:
                  "without the reduction")
 
 
+def check_image_texts(files: list[Path], root: Path, rep: Report) -> None:
+    """The step 0d scope rule (scope_rules.image_dynamics_violations) over every document. An empty document set is
+    refused by check_texts, which reads the same files."""
+    n0 = len(rep.findings)
+    for p in files:
+        for v in scope_rules.image_dynamics_violations(p.read_text(encoding="utf-8", errors="replace")):
+            rel = p.relative_to(root) if p.is_relative_to(root) else p.name
+            rep.fail(f"{v.split(':', 1)[0]}: {rel}:{v.split(':', 1)[1]}")
+    if len(rep.findings) == n0:
+        rep.note(f"image-not-dynamics: {len(files)} documents checked, none cites equal images as equal dynamics")
+
+
+LEAN_COMMENT_RE = re.compile(r"/-.*?-/|--[^\n]*", re.S)
+LEAN_THEOREM_RE = re.compile(r"^\s*(?:theorem|lemma)\s+([^\s:({\[]+)", re.M)
+
+
+def planted_names(script: Path) -> list[str]:
+    """The names of the built-in faults of a re-check script: the first field of each row of its literal PLANTED."""
+    for node in ast.parse(script.read_text(encoding="utf-8")).body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+        if isinstance(value, ast.List) and any(isinstance(t, ast.Name) and t.id == "PLANTED" for t in targets):
+            return [str(e.elts[0].value) for e in value.elts
+                    if isinstance(e, ast.Tuple) and e.elts and isinstance(e.elts[0], ast.Constant)]
+    return []
+
+
+def check_library_families(decl: Table, root: Path, rep: Report) -> None:
+    """Every [[library_family]]: its module defines each declared theorem, its re-check script has planted faults, its
+    scope rule is one of scope_rules.RULES, and it states a claim and a limit. At least one family is declared for
+    every rule, so a rule cannot lose its declaration."""
+    fams: list[Table] = decl.get("library_family", [])
+    for rule in sorted(set(scope_rules.RULES) - {str(f.get("scope_rule", "")) for f in fams}):
+        rep.fail(f"library_family: no [[library_family]] declares the scope rule {rule}")
+    for f in fams:
+        n0 = len(rep.findings)
+        fid = str(f.get("id", "?"))
+        module, script = root / str(f.get("module", "")), root / str(f.get("recheck", ""))
+        names = [str(x) for k in ("theorems", "clock_theorems") for x in f.get(k, [])]
+        if not module.is_file():
+            rep.fail(f"library_family: {fid} names the module {f.get('module', '')!r}, which does not exist")
+        else:
+            body = LEAN_COMMENT_RE.sub("", module.read_text(encoding="utf-8"))
+            for x in sorted(set(names) - set(LEAN_THEOREM_RE.findall(body))):
+                rep.fail(f"library_family: {fid} declares the theorem {x}, which {module.name} does not prove")
+        if not f.get("theorems"):
+            rep.fail(f"library_family: {fid} declares no theorem")
+        faults = planted_names(script) if script.is_file() else []
+        if not faults:
+            rep.fail(f"library_family: {fid} has no planted fault (PLANTED of {f.get('recheck', '') or 'no script'})")
+        if str(f.get("scope_rule", "")) not in scope_rules.RULES:
+            rep.fail(f"library_family: {fid} names the scope rule {f.get('scope_rule', '')!r}, which "
+                     "custodes_cert/scope_rules.py does not define")
+        limits = [x for x in f.get("limits", []) if isinstance(x, str) and x.strip()]
+        if not str(f.get("claims", "")).strip() or not limits:
+            rep.fail(f"library_family: {fid} states no claim or no limit")
+        if len(rep.findings) == n0:
+            rep.note(f"library family {fid}: {len(names)} theorems, {len(faults)} planted faults, "
+                     f"scope rule {f.get('scope_rule')}, {len(limits)} limits")
+
+
 def check_tools(decl: Table, pins: Table, trusted: list[Path], rep: Report) -> None:
     """Untrusted producer tools: declared with the pins of tools/sat/pins.toml, every pinned tool declared, and
     none named in a file on a gate's trusted path."""
@@ -210,6 +277,8 @@ def gate() -> int:
     texts = ([case.parent / t for t in cfg["texts"]] if "texts" in cfg
              else _globbed(CUSTODES, list(st.get("include", [])), list(st.get("exclude", []))))
     check_texts(texts, CUSTODES, rep)
+    check_image_texts(texts, CUSTODES, rep)
+    check_library_families(decl, CUSTODES, rep)
     tp: Table = decl.get("trusted_path", {})
     trusted = ([case.parent / t for t in cfg["trusted"]] if "trusted" in cfg
                else _globbed(CUSTODES, list(tp.get("include", [])), list(tp.get("exclude", []))))
