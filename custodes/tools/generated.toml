@@ -6,7 +6,12 @@
 #   check     the generator's own check: exit 0 current, anything else stale
 #   requires  the generator script; an entry whose script is absent in a checkout is skipped there, with a note
 #   pdf_flag  appended to generate when pdflatex is not installed
-# Order matters: an entry may read files an earlier one wrote (the root map lists custodes/REPO_MAP.md).
+#   tracked   default true. false (R039): the generated files are gitignored build output, published by CI from each
+#             commit (.github/workflows/generated-docs.yml) and never committed. git_maint fix, rebase-main and the
+#             hooks do not commit them; `check` means the generator runs, exits 0 and is deterministic (a second
+#             generation equals the first), not that a committed copy matches. tests/test_untracked_generated.py
+#             fails if any of these paths is tracked.
+# Order: an entry may read files an earlier one wrote. None does now: the generated files are untracked, so no map lists another.
 schema = "custodes.generated/1"
 behind_main = 20          # behind-main: merge base more than this many commits behind origin/main
 remote = "origin"
@@ -19,6 +24,7 @@ generate = ["{python}", "custodes/tools/audit/feature_audit.py"]
 check = ["{python}", "custodes/tools/audit/feature_audit.py", "--check"]
 requires = "custodes/tools/audit/feature_audit.py"
 pdf_flag = "--no-pdf"
+tracked = false
 
 [[generated]]
 name = "custodes repository map"
@@ -29,6 +35,7 @@ check = ["{python}", "custodes/tools/repo_map/repo_map.py", "custodes", "--mode"
          "Repository map: Custodiet Scientiam", "--check"]
 requires = "custodes/tools/repo_map/repo_map.py"
 pdf_flag = "--no-pdf"
+tracked = false
 
 [[generated]]
 name = "root repository map"
@@ -38,3 +45,4 @@ check = ["{python}", "tools/repo_map/repo_map.py", ".", "--mode", "git", "--titl
          "--check"]
 requires = "tools/repo_map/repo_map.py"
 pdf_flag = "--no-pdf"
+tracked = false

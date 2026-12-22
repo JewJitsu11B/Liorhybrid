@@ -5,9 +5,11 @@ The kernel route (decide +kernel on every fault naming "kernel", and the two Lea
 tools/f0_faults.py --lean; it needs the built Lean library, so it is not part of this file."""
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,8 +20,10 @@ from typing import Any
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 sys.path.insert(0, str(REPO / "tools"))
-import fault_conditions  # noqa: E402
-from condition_eval import broken  # noqa: E402
+sys.path.insert(0, str(REPO))
+from tools import fault_conditions  # noqa: E402
+from tools.condition_eval import broken  # noqa: E402
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -60,21 +64,45 @@ def test_faults_and_sabotage_python_layers() -> None:
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-3000:]
     assert "sabotage [" in r.stdout
     assert not list((REPO / "python").rglob(f"*_{SBT}_sabotage_tmp*"))
+    # every re-check script a fault names had its in-process answer held against a process of its own
+    named = {str(f["spec_id"]) for src in ("f0", "marginal", "alone")
+             for f in toml_loads((REPO / "python" / "faults" / src / "faults.toml").read_text(encoding="utf-8"))["fault"]
+             if "recheck" in f["refused_by"]}
+    from custodes_cert import api
+    scripts = {"check_certs.py" if api.family(s) == "F0" else api.PY_RECHECKS[api.family(s)] for s in named}
+    same = re.findall(r"^ok   (\S+): the same answer in a process of its own", r.stdout, re.M)
+    assert sorted(same) == sorted(scripts) and len(scripts) > 1, (same, scripts)
+
+
+def test_the_in_process_recheck_answers_like_a_process(tmp_path: Path) -> None:
+    """Exit codes given as an int, None or a message, a crash, and state left by an earlier run: the in-process
+    re-check of tools/f0_faults.py gives what the interpreter gives."""
+    from tools import f0_faults
+    script, arg = tmp_path / "s.py", tmp_path / "a.json"
+    head = "import sys\nfrom pathlib import Path\nn = globals().get('n', 0) + 1\nprint(n, __name__, Path(__file__).name, sys.argv[1:])\n"
+    for tail, rc in (("", 0), ("sys.exit(0)", 0), ("sys.exit(3)", 3), ("sys.exit()", 0), ("sys.exit('no')", 1),
+                     ("raise ValueError('x')", 1)):
+        script.write_text(head + tail + "\n", encoding="utf-8")
+        f0_faults.recheck(script, arg)
+        got = f0_faults.recheck(script, arg)
+        alone = f0_faults.recheck_process(script, arg)
+        assert got[0] == alone[0] == rc, (tail, got, alone)
+        assert got[1].splitlines()[0] == alone[1].splitlines()[0] == f"1 __main__ s.py [{str(arg)!r}]", tail
 
 
 def test_conditions_consistent_and_covered() -> None:
     assert fault_conditions.errors(REPO) == []
     assert fault_conditions.uncovered(REPO) == []
     specs, _ = fault_conditions.load(REPO)
-    sys.path.insert(0, str(REPO / "python"))
-    from custodes_cert import api, specs as registry   # noqa: F401  (api registers every family)
+    from custodes_cert import api, specs as registry
+    assert api.PY_RECHECKS      # importing api registers every family
     assert set(specs) == set(registry.SPECS), set(specs) ^ set(registry.SPECS)
 
 
 def planted_faults() -> set[tuple[str, str]]:
     """Every planted fault the audit counts (section 9): faults.toml entries, loose fixture files, Rust cases."""
     sys.path.insert(0, str(REPO / "tools" / "audit"))
-    import feature_audit as fa  # type: ignore[import-not-found]  # tools/audit is not a package on MYPYPATH
+    fa: Any = importlib.import_module("feature_audit")   # path-loaded tool, not a package: typed as Any
     out: set[tuple[str, str]] = set()
     for src, entries in fa.fault_entries(REPO):
         out |= {(src, str(e.get("id", ""))) for e in entries}
@@ -82,7 +110,7 @@ def planted_faults() -> set[tuple[str, str]]:
         if d.is_dir() and not (d / "faults.toml").is_file():
             out |= {(str(d.relative_to(REPO)), x.stem) for x in d.iterdir() if x.is_file()}
     for p in sorted((REPO / "tools").glob("rust_*sabotage*.py")):   # CASES and RECHECK_CASES (v0.1.9 step 0)
-        out |= {(str(p.relative_to(REPO)), label) for label in fa.rust_sabotage_labels(p)}  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        out |= {(str(p.relative_to(REPO)), label) for label in fa.rust_sabotage_labels(p)}
     return out
 
 
@@ -151,9 +179,9 @@ def test_gap_rule_sabotage_is_caught(tmp_path: Path) -> None:
     src = (REPO / "tools" / "fault_conditions.py").read_text(encoding="utf-8")
     old = 'if not c.get("implied_by") and'
     assert src.count(old) == 1
-    tmp = REPO / "tools" / f"fault_conditions_{SBT}_sabotage_tmp.py"
+    tmp = tmp_path / f"fault_conditions_{SBT}_sabotage_tmp.py"
     try:
-        tmp.write_text(src.replace(old, "if False and"), encoding="utf-8")
+        tmp.write_text(sbt.stub(src.replace(old, "if False and"), REPO / "tools" / "fault_conditions.py"), encoding="utf-8")
         assert load_module(tmp, tmp.stem).uncovered(root) == []
     finally:
         tmp.unlink(missing_ok=True)
@@ -168,16 +196,16 @@ def test_unknown_condition_tag_is_an_error(tmp_path: Path) -> None:
     assert any("declares no condition 'right_unit'" in e for e in fault_conditions.errors(root))
 
 
-def test_evaluator_sabotage_is_caught() -> None:
+def test_evaluator_sabotage_is_caught(tmp_path: Path) -> None:
     """The evaluator with the right identity law dropped: f0_mon_right_zero then breaks nothing, so its tag
     check (breaks exactly right_identity) fails."""
     src = (REPO / "tools" / "condition_eval.py").read_text(encoding="utf-8")
     old = 'out.add("right_identity")'
     assert src.count(old) == 1
-    tmp = REPO / "tools" / f"condition_eval_{SBT}_sabotage_tmp.py"
+    tmp = tmp_path / f"condition_eval_{SBT}_sabotage_tmp.py"
     cert = json.loads((REPO / "python" / "faults" / "f0" / "f0_mon_right_zero.json").read_text(encoding="utf-8"))
     try:
-        tmp.write_text(src.replace(old, "pass"), encoding="utf-8")
+        tmp.write_text(sbt.stub(src.replace(old, "pass"), REPO / "tools" / "condition_eval.py"), encoding="utf-8")
         weak = load_module(tmp, tmp.stem)
         assert broken(cert) == {"right_identity"}
         assert weak.broken(cert) == set()

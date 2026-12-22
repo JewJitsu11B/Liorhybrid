@@ -15,7 +15,7 @@ build-backend = "maturin"
 
 [project]
 name = "custodiet-scientiam"
-version = "0.1.8.2"   # static: Cargo needs three-part semver (rust/Cargo.toml stays 0.1.8); .github/workflows/pypi.yml reads this line
+version = "0.1.8.3"   # static: Cargo needs three-part semver (rust/Cargo.toml stays 0.1.8); .github/workflows/pypi.yml reads this line
 description = "Custodiet Scientiam: a verification control plane for machine-checked science. Adversarial release assurance, policy enforcement, multi-route verification and bounded inference."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,8 +51,14 @@ strip = true
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
 faulthandler_timeout = 300   # a test that runs 5 min dumps every thread's stack to stderr (diagnostic only; it does not stop the test)
-markers = ["slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')",
-           "lean_kernel: runs the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, G3 replay); the pytest_lean step runs these, pytest_scripts and beartype deselect them"]
+markers = [
+  "slow: a check script whose baseline run took over 60 s (deselect with -m 'not slow')",
+  "lean_kernel: runs the Lean toolchain or a kernel check (lake, lean, leanchecker, nanoda, G3 replay); the pytest_lean step runs these, pytest_scripts and beartype deselect them",
+  # the CI job runs -m "not lean and not gpu and not signing"; the files: tests/ci_needs.toml
+  "lean: needs the Lean toolchain or a Lean build (skipped in CI)",
+  "gpu: needs a GPU (skipped in CI)",
+  "signing: needs a real signing key or the machine's key setup (skipped in CI)",
+]
 
 # Strict typing is the default (docs/plans/ALL_GREEN_PLAN.md). The runner's "Strict type checking" toggle
 # runs both checkers in their default modes instead, and every report says which mode ran.

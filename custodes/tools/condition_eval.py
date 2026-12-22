@@ -62,9 +62,9 @@ def qmul(A: list[list[F]], B: list[list[F]]) -> list[list[F]]:
 
 
 def gmulm(A: list[list[GI]], B: list[list[GI]]) -> list[list[GI]]:
-    out = []
+    out: list[list[GI]] = []
     for r in A:
-        row = []
+        row: list[GI] = []
         for j in range(len(B[0])):
             acc: GI = (F(0), F(0))
             for k, a in enumerate(r):
@@ -115,26 +115,26 @@ def unit_lower(L: list[list[Any]], one: Any, zero: Any) -> bool:
 
 def _f0(s: str, d: dict[str, Any], out: set[str]) -> None:
     if s == "Q.inverse":
-        A, B = qm(d["A"]), qm(d["B"])
-        if qmul(A, B) != eye(len(A)):
+        am, bm = qm(d["A"]), qm(d["B"])
+        if qmul(am, bm) != eye(len(am)):
             out.add("product_identity")
     elif s == "Q.unique_solve":
-        A, B, x, b = qm(d["A"]), qm(d["B"]), qv(d["x"]), qv(d["b"])
-        if mv(A, x) != b:
+        am, bm, x, b = qm(d["A"]), qm(d["B"]), qv(d["x"]), qv(d["b"])
+        if mv(am, x) != b:
             out.add("solves")
-        if qmul(B, A) != eye(len(A[0]) if A else 0):
+        if qmul(bm, am) != eye(len(am[0]) if am else 0):
             out.add("left_inverse")
     elif s == "Q.det":
-        A, L, U, dd = qm(d["A"]), qm(d["L"]), qm(d["U"]), q(d["d"])
-        n = len(A)
-        PA = [r[:] for r in A]
+        am, lm, U, dd = qm(d["A"]), qm(d["L"]), qm(d["U"]), q(d["d"])
+        n = len(am)
+        PA = [r[:] for r in am]
         for i, j in d.get("swaps", []):
             PA[i], PA[j] = PA[j], PA[i]
-        if not unit_lower(L, F(1), F(0)):
+        if not unit_lower(lm, F(1), F(0)):
             out.add("l_unit_lower")
         if any(U[i][j] != 0 for i in range(n) for j in range(i)):
             out.add("u_upper")
-        if qmul(L, U) != PA:
+        if qmul(lm, U) != PA:
             out.add("lu_product")
         p = F((-1) ** len(d.get("swaps", [])))
         for i in range(n):
@@ -143,27 +143,27 @@ def _f0(s: str, d: dict[str, Any], out: set[str]) -> None:
             out.add("d_diag_product")
     elif s in ("Q.posdef", "QI.posdef"):
         if s == "Q.posdef":
-            GA = [[(v, F(0)) for v in r] for r in qm(d["A"])]
-            GL = [[(v, F(0)) for v in r] for r in qm(d["L"])]
+            ga = [[(v, F(0)) for v in r] for r in qm(d["A"])]
+            gl = [[(v, F(0)) for v in r] for r in qm(d["L"])]
             dv = [(v, F(0)) for v in qv(d["dv"])]
         else:
-            GA, GL, dv = gm(d["A"]), gm(d["L"]), [schema.dec_qi(v) for v in d["dv"]]
-        n = len(GA)
+            ga, gl, dv = gm(d["A"]), gm(d["L"]), [schema.dec_qi(v) for v in d["dv"]]
+        n = len(ga)
         D = [[dv[i] if i == j else (F(0), F(0)) for j in range(n)] for i in range(n)]
-        if gmulm(gmulm(GL, D), ch(GL)) != GA:
+        if gmulm(gmulm(gl, D), ch(gl)) != ga:
             out.add("ldl_product")
-        if not unit_lower(GL, (F(1), F(0)), (F(0), F(0))):
+        if not unit_lower(gl, (F(1), F(0)), (F(0), F(0))):
             out.add("l_unit_lower")
         if any(z[1] != 0 or z[0] <= 0 for z in dv):
             out.add("pivots_positive")
     elif s == "Q.nullity":
-        A, N, P, Qm, R = qm(d["A"]), qm(d["N"]), qm(d["P"]), qm(d["Q"]), qm(d["R"])
-        n, k, r = len(A), d["k"], d["r"]
-        if k and any(v != 0 for row in qmul(A, N) for v in row):
+        am, N, P, Qm, R = qm(d["A"]), qm(d["N"]), qm(d["P"]), qm(d["Q"]), qm(d["R"])
+        n, k, r = len(am), d["k"], d["r"]
+        if k and any(v != 0 for row in qmul(am, N) for v in row):
             out.add("n_in_kernel")
         if k and qmul(P, N) != eye(k):
             out.add("n_independent")
-        if r and qmul(R, qmul(A, Qm)) != eye(r):
+        if r and qmul(R, qmul(am, Qm)) != eye(r):
             out.add("range_rank")
         if k + r != n:
             out.add("dims_sum")
@@ -176,19 +176,19 @@ def _f0(s: str, d: dict[str, Any], out: set[str]) -> None:
         if any(GP[i][j] != (F(0), F(0)) for i in range(n) for j in range(n) if i != j):
             out.add("rows_orthogonal")
     elif s == "QI.spin":
-        M, L = gm(d["M"]), qm(d["L"])
+        M, lm = gm(d["M"]), qm(d["L"])
         if gadd(gmul(M[0][0], M[1][1]), gmul((F(-1), F(0)), gmul(M[0][1], M[1][0]))) != (F(1), F(0)):
             out.add("det_m_one")
-        if exact.lorentz_of(M) != L:
+        if exact.lorentz_of(M) != lm:
             out.add("lambda_from_m")
         eta = [[F(0)] * 4 for _ in range(4)]
         for i, v in enumerate((1, -1, -1, -1)):
             eta[i][i] = F(v)
-        if qmul(qmul([list(c) for c in zip(*L)], eta), L) != eta:
+        if qmul(qmul([list(c) for c in zip(*lm)], eta), lm) != eta:
             out.add("lorentz_metric")
-        if not L[0][0] > 0:
+        if not lm[0][0] > 0:
             out.add("orthochronous")
-        if det_q(L) != 1:
+        if det_q(lm) != 1:
             out.add("proper")
     elif s == "Fin.monoid":
         T, e = d["T"], d["e"]
@@ -200,10 +200,10 @@ def _f0(s: str, d: dict[str, Any], out: set[str]) -> None:
         if any(T[a][e] != a for a in range(n)):
             out.add("right_identity")
     elif s == "Q.singular":
-        A, x = qm(d["A"]), qv(d["x"])
+        am, x = qm(d["A"]), qv(d["x"])
         if all(v == 0 for v in x):
             out.add("x_nonzero")
-        if any(v != 0 for v in mv(A, x)):
+        if any(v != 0 for v in mv(am, x)):
             out.add("kernel_vector")
 
 
@@ -242,7 +242,7 @@ def _lp(s: str, d: dict[str, Any], out: set[str]) -> None:
 
 def marg_rows(ar: list[int], sc: list[list[int]]) -> list[list[F]]:
     cells = [tuple(reversed(t)) for t in product(*[range(a) for a in reversed(ar)])]
-    rows = []
+    rows: list[list[F]] = []
     for S in sc:
         loc = [tuple(reversed(t)) for t in product(*[range(ar[v]) for v in reversed(S)])]
         for cell in loc:

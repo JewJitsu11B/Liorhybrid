@@ -12,31 +12,44 @@ math fault breaks exactly the conditions its tag names, and each base certificat
 
 --lean      also the kernel route (custodes_cert.run: decide +kernel on the emitted file): every fault naming
             "kernel" is REJECTed; every schema fault is an ERROR whose reason starts with "schema:".
---sabotage  each re-check is copied to a *_sabotage_tmp file with one condition weakened; the copy must
-            accept the fault aimed at that condition (so the fault suite catches the sabotage); the copy is
-            deleted. With --lean also two Lean checkers: checkMonoid without the right identity law and
+--sabotage  each re-check is copied to a *_sabotage_tmp file outside the checkout (tools/sabotage_tmp.py) with
+            one condition weakened; the copy must accept the fault aimed at that condition (so the fault suite
+            catches the sabotage); the copy is deleted. With --lean also two Lean checkers: checkMonoid without the right identity law and
             checkKernel without x != 0, each shown to accept its fault while the real checker refuses it.
+
+Every fault is put to every re-check that names it, one at a time, each time by a script run from its first line in
+a fresh namespace; the runs share this process, so sympy and numpy are loaded once and not once per fault. For each
+script one refusal is also taken from a process of its own, and the two answers must be the same.
 
 Prints one line per check and `PASS=<n> FAIL=<m>`; exit 0 iff FAIL=0.
 """
 from __future__ import annotations
 
+import contextlib
+import functools
+import io
 import json
 import os
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
-from typing import Any
+from types import CodeType, ModuleType
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "python"
 sys.path.insert(0, str(PY))
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT))
 from custodes_cert import emit, run as crun, schema, specs  # noqa: E402
 from custodes_cert import api  # noqa: E402  (importing it registers every family's specs)
-import fault_conditions  # noqa: E402
-from condition_eval import SPECS as EVAL_SPECS, broken  # noqa: E402
+from tools import fault_conditions  # noqa: E402
+from tools.condition_eval import SPECS as EVAL_SPECS, broken  # noqa: E402
+from tools import sabotage_tmp as sbt  # noqa: E402  (names and place of the sabotage copies)
+
+sbt.refuse_in(ROOT)
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -62,22 +75,44 @@ def ok(name: str, cond: bool, detail: str = "") -> None:
         print(f"FAIL {name}{': ' + detail if detail else ''}")
 
 
-# Sabotage copies carry this run's tag (`<stem>_<tag>_sabotage_tmp`), so two overlapping runs never write or delete
-# each other's copies (v0.1.9 step 0, D6). The tag follows tools/sabotage_tmp.py of the scheduling branch:
-# CUSTODES_SABOTAGE_TAG when set, else the process id.
-SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"
+def recheck_args(script: Path) -> list[str]:
+    return RECHECK_ARGS.get(script.name.replace(f"_{sbt.tag()}_sabotage_tmp", ""), [])
 
 
-def sabotage_name(stem: str, suffix: str) -> str:
-    return f"{stem}_{SBT}_sabotage_tmp{suffix}"
-
-
-def recheck(script: Path, files: list[Path]) -> tuple[int, str]:
+def recheck_process(script: Path, file: Path) -> tuple[int, str]:
+    """(exit code, output) of the re-check `script` on `file`, in a process of its own."""
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    args = RECHECK_ARGS.get(script.name.replace(f"_{SBT}_sabotage_tmp", ""), [])
-    r = subprocess.run([sys.executable, str(script), *args, *map(str, files)], capture_output=True, text=True,
+    r = subprocess.run([sys.executable, str(script), *recheck_args(script), str(file)], capture_output=True, text=True,
                        env=env, timeout=600, cwd=ROOT)
     return r.returncode, r.stdout + r.stderr
+
+
+@functools.lru_cache(maxsize=None)
+def code_of(script: Path, _written: int) -> CodeType:
+    return compile(script.read_bytes(), str(script), "exec", dont_inherit=True)
+
+
+def recheck(script: Path, file: Path) -> tuple[int, str]:
+    """What `recheck_process` answers, without a new interpreter: the script runs from its first line as __main__ in
+    a fresh namespace, with its own argv and first sys.path entry; an exception is exit code 1 and its traceback."""
+    main_mod = ModuleType("__main__")
+    main_mod.__file__ = str(script)
+    saved = sys.modules["__main__"], sys.argv, sys.path
+    out, rc = io.StringIO(), 0
+    sys.modules["__main__"], sys.argv = main_mod, [str(script), *recheck_args(script), str(file)]
+    sys.path = [str(script.parent), *sys.path]
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                exec(code_of(script, script.stat().st_mtime_ns), main_mod.__dict__)
+            except SystemExit as e:
+                rc = e.code if isinstance(e.code, int) else int(e.code is not None)
+            except Exception:
+                rc = 1
+                traceback.print_exc()
+    finally:
+        sys.modules["__main__"], sys.argv, sys.path = saved
+    return rc, out.getvalue()
 
 
 def recheck_script(spec_id: str) -> Path:
@@ -115,6 +150,7 @@ BASES = ["python/examples/inverse.json", "python/examples/det.json", "python/exa
 
 
 def python_layers() -> None:
+    compared: set[str] = set()      # the scripts whose in-process answer was held against a process of its own
     specs_decl, tags = fault_conditions.load(ROOT)
     tag_of = {(t["source"], t["fault"]): t for t in tags}
     for b in BASES:
@@ -143,7 +179,12 @@ def python_layers() -> None:
                    got == set(t["breaks"]), f"evaluator finds {sorted(got)}")
         if "recheck" in f["refused_by"]:
             script = recheck_script(f["spec_id"])
-            rc, out = recheck(script, [(ROOT / src).parent / f["file"]])
+            rc, out = recheck(script, (ROOT / src).parent / f["file"])
+            if script.name not in compared:
+                compared.add(script.name)
+                alone = recheck_process(script, (ROOT / src).parent / f["file"])
+                ok(f"{script.name}: the same answer in a process of its own ({fid})", alone == (rc, out),
+                   f"{alone} against {(rc, out)}"[:600])
             fails = [ln for ln in out.splitlines() if ln.startswith("FAIL")]
             hit = any(f["reason_recheck"] in ln for ln in fails)
             ok(f"fault {fid}: {script.name} refuses ({f['reason_recheck']!r})", rc == 1 and hit,
@@ -217,17 +258,17 @@ def sabotage_recheck() -> None:
     for label, script, edits, must_pass in RECHECK_SABOTAGE:
         src = (PY / script).read_text(encoding="utf-8")
         ok(f"sabotage [{label}]: every target text is present exactly once", all(src.count(o) == 1 for o, _ in edits))
-        tmp = PY / sabotage_name(script.removesuffix(".py"), ".py")
+        tmp = sbt.outside(script.removesuffix(".py"))
         weak = src
         for o, nw in edits:
             weak = weak.replace(o, nw)
         try:
-            tmp.write_text(weak, encoding="utf-8", newline="\n")
+            tmp.write_text(sbt.stub(weak, PY / script), encoding="utf-8", newline="\n")
             leaked: list[str] = []
             for s, f in faults:
                 if "recheck" not in f["refused_by"] or recheck_script(f["spec_id"]).name != script:
                     continue
-                rc, _ = recheck(tmp, [(ROOT / s).parent / f["file"]])
+                rc, _ = recheck(tmp, (ROOT / s).parent / f["file"])
                 if rc == 0:
                     leaked.append(str(f["id"]))
             ok(f"sabotage [{label}]: caught, the weakened re-check accepts {leaked} (expected {must_pass})",
@@ -264,11 +305,10 @@ def sabotage_lean() -> None:
     for fid, tmpl in LEAN_SABOTAGE.items():
         s, f = faults[fid]
         c = cert_of(s, f)
-        sp_ = specs.get(c["spec_id"])
-        assert isinstance(sp_, specs.TypedSpec)
+        sp_ = cast("specs.TypedSpec[Any]", specs.get(c["spec_id"]))
         defs = "\n".join(sp_.lean_defs(sp_.decode(c["data"])))
         src = tmpl.format(defs=defs)
-        path = ROOT / ".work" / "certs" / sabotage_name(f"F0_{fid}", ".lean")
+        path = ROOT / ".work" / "certs" / sbt.name(f"F0_{fid}", ".lean")
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
             path.write_text(src, encoding="utf-8", newline="\n")
@@ -294,7 +334,7 @@ def sabotage_emitter() -> None:
     c = cert_of(s, f)
     src, result = emit.emit(c, None, "intlist", None)
     ok("sabotage [emitter, det intlist without shapeLU]: the check is emitted exactly once", src.count(LSHAPE) == 1)
-    path = ROOT / ".work" / "certs" / sabotage_name("F0_det_intlist_no_lshape", ".lean")
+    path = ROOT / ".work" / "certs" / sbt.name("F0_det_intlist_no_lshape", ".lean")
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.write_text(src.replace(LSHAPE, "") + f"\n#print axioms {result}\n", encoding="utf-8", newline="\n")

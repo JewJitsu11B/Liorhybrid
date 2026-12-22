@@ -38,12 +38,16 @@ release is corrected under this procedure, which a CI check enforces. The proced
    - Optional: `protect = true` inside a caption or other moving argument; `label_at` when the location label
      cannot sit inside the passage (a caption): a unique string before which the label goes;
      `[[erratum.replace_file]]` with `target` and `with` for a whole file (a figure).
+     `file = "..."` when the passage is in a released file the main file includes (`\input`); the
+     location label then sits in that file, and `label_at` is refused.
    - Text added rather than corrected (a notice) is an `[[addition]]`: `id` (`D1`, ...), `where`, `before` (a
      unique string the text goes in front of), `text` (which marks itself with `\erratum{D1}{...}`), `correction`
      and `reason`. It is listed in the same appendix as "not in the edition as released".
    - Manifest-level options: `stamp = "banner"` replaces the diagonal ERRATA watermark with a red banner across
      the top of every page, for documents whose design a watermark would spoil (the novelty review);
      `heading` sets the appendix heading in the document's own house style.
+     `unchanged` replaces the box's default ", with no change to any result, count or claim" when a
+     correction changes a stated status, so the box itself stays true.
    - Layout changes needed by a correction (a float placement, the header) go in `[[layout]]`; they are not
      highlighted and the appendix says so.
      A layout entry edits the main file unless it names another released file with `file = "..."`.

@@ -31,6 +31,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 PY = ROOT / "python"
 sys.path.insert(0, str(PY))
+sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402  (unique names for the sabotage copies)
 from custodes_cert import run as crun, schema, specs  # noqa: E402
 
 if sys.version_info >= (3, 11):
@@ -44,6 +46,7 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
 
 CORPUS = PY / "corpus" / "coop"
 FAULTS = PY / "faults" / "coop"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -136,9 +139,9 @@ def sabotage_recheck() -> None:
     faults = load_faults()
     for label, old, new, must_pass in RECHECK_SABOTAGE:
         ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
-        tmp = PY / "check_core_sabotage_tmp.py"
+        tmp = sbt.outside("check_core")
         try:
-            tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+            tmp.write_text(sbt.stub(src.replace(old, new), PY / "check_core.py"), encoding="utf-8", newline="\n")
             leaked: list[str] = []
             for f in faults:
                 if "recheck" not in f["refused_by"]:
@@ -156,14 +159,14 @@ def sabotage_recheck() -> None:
 def sabotage_schema() -> None:
     from custodes_cert import coop_specs
     orig = coop_specs.decode_lambda
-    path = PY / "custodes_cert" / "coop_specs_sabotage_tmp.py"
+    path = sbt.outside("coop_specs")
     try:
         src = (PY / "custodes_cert" / "coop_specs.py").read_text(encoding="utf-8")
         old = 'm = int_in(p[0], f"lambda[{k}] mask", 1, 1 << n)'
         ok("sabotage [decoder mask range]: target text present once", src.count(old) == 1)
         path.write_text(src.replace(old, 'm = int_in(p[0], f"lambda[{k}] mask", 0, 1 << 30)'), encoding="utf-8",
                         newline="\n")
-        ns: dict[str, Any] = {"__name__": "custodes_cert.coop_specs_sabotage_tmp", "__package__": "custodes_cert"}
+        ns: dict[str, Any] = {"__name__": "custodes_cert." + sbt.stem("coop_specs"), "__package__": "custodes_cert"}
         exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), ns)  # noqa: S102
         coop_specs.decode_lambda = ns["decode_lambda"]   # the decoder in use for this check only
         c = json.loads((FAULTS / "coop_mask_out_of_range.json").read_text(encoding="utf-8"))
@@ -193,7 +196,7 @@ def sabotage_lean() -> None:
     d = c["data"]
     src = LEAN_SABOTAGE.format(n=d["n"], vs="[" + ", ".join(d["v"]) + "]",
                                lam=", ".join(f"({m}, {w})" for m, w in d["lambda"]))
-    f = ROOT / ".work" / "certs" / "Core_sabotage_tmp.lean"
+    f = ROOT / ".work" / "certs" / sbt.name("Core", ".lean")
     f.parent.mkdir(parents=True, exist_ok=True)
     try:
         f.write_text(src, encoding="utf-8", newline="\n")

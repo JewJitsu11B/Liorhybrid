@@ -5,13 +5,19 @@ import Custodes.Policy.Gate
 # `custodes-policy`: the release decision as a program
 
 Reads a run report (`report.json`, schema `custodes.runreport/1`; only `steps[].step`, `steps[].status`,
-the optional `steps[].kind` and the optional top-level `record_required` are used) and prints two lines:
+the optional `steps[].kind`, the optional top-level `record_required` and the optional top-level `cold` are
+used) and prints two lines:
 
     CODE <n>                  `runCodeK` of the step verdicts (0, 1, 3, 4 or 5)
     RELEASE                   or   REFUSE <step> <verdict or absent>
 
-A REUSED verdict (taken from a reuse receipt, not from a run) is read as its own status and refused as
-`REFUSE <step> REUSED (REUSED is not PASS)`: `reused_step_refuses` in `Gate.lean`.
+The run mode comes from `"cold": true | false`. An absent field reads as cold, so a report written before the
+amendment of A30 fails closed; any value other than a boolean is not a report the runner writes (exit 2).
+
+A REUSED verdict (taken from a verified signed receipt, not from a run) is read as its own status, never as
+PASS. In a cold run it is refused as `REFUSE <step> REUSED (REUSED is not PASS)`: `reused_step_refuses_cold` in
+`Gate.lean`. In a warm run it satisfies its gate as PASS does (`judge_warm_release_iff`), and the CODE line still
+says 5.
 
 Record-only steps (A2): a step with `"kind": "record"` is kept apart from the deciding steps (`"kind":
 "decide"`, the default) and decided by `judgeK`: its verdict never refuses or releases, but a step named in
@@ -38,8 +44,17 @@ def parseStep (e : Json) : Except String (String × Bool × Status) := do
   | some s => pure (n, record, s)
   | none => throw s!"step {n}: unknown verdict {st}"
 
-/-- The deciding steps, the record-only steps and the required record-only step ids of a report. -/
-def parseReport (j : Json) : Except String (Steps × Steps × List String) := do
+/-- The run mode of a report: `"cold": false` is warm, `"cold": true` or no field is cold (fail closed). -/
+def parseMode (j : Json) : Except String Mode :=
+  match j.getObjVal? "cold" with
+  | .error _ => pure .cold
+  | .ok (.bool true) => pure .cold
+  | .ok (.bool false) => pure .warm
+  | .ok v => throw s!"cold: not a boolean: {v.compress}"
+
+/-- The mode, the deciding steps, the record-only steps and the required record-only step ids of a report. -/
+def parseReport (j : Json) : Except String (Mode × Steps × Steps × List String) := do
+  let mode ← parseMode j
   let arr ← j.getObjValAs? (Array Json) "steps"
   let all ← arr.toList.mapM parseStep
   let required ← match j.getObjVal? "record_required" with
@@ -47,7 +62,7 @@ def parseReport (j : Json) : Except String (Steps × Steps × List String) := do
     | .error _ => pure []
   let ds := all.filterMap fun (n, rec, s) => if rec then none else some (n, s)
   let rs := all.filterMap fun (n, rec, s) => if rec then some (n, s) else none
-  pure (ds, rs, required)
+  pure (mode, ds, rs, required)
 
 /-- The verdict of the first record-only step with this id. -/
 def records (rs : Steps) : Records :=
@@ -59,9 +74,9 @@ def decideFile (path : String) : IO UInt32 := do
   | .error e =>
     IO.eprintln s!"custodes-policy: {path}: {e}"
     return 2
-  | .ok (ds, rs, required) =>
+  | .ok (mode, ds, rs, required) =>
     IO.println s!"CODE {runCodeK (ds.map Prod.snd) (rs.map Prod.snd)}"
-    match judgeK ds (records rs) required with
+    match judgeK mode ds (records rs) required with
     | .release =>
       IO.println "RELEASE"
       return 0

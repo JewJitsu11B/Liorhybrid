@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import leansetup, run, runner, selftest, workspace  # noqa: E402
 
@@ -369,13 +370,13 @@ def test_gate_registry_rule_sabotage_is_caught(tmp_path: Path) -> None:
     """With the runner's workspace rule broken (registry_problems finds nothing) in a scratch copy, the planted Lean
     step is no longer refused by the registry: the case's expected line is missing, so G0 fails the gate."""
     for d in ("gates", "python"):
-        shutil.copytree(REPO / d, tmp_path / d, ignore=shutil.ignore_patterns("__pycache__", ".lake"))
+        shutil.copytree(REPO / d, tmp_path / d, ignore=shutil.ignore_patterns("__pycache__", "*_sabotage_tmp*", ".lake"))
     shutil.copyfile(REPO / "steps.toml", tmp_path / "steps.toml")
     wsp = tmp_path / "python" / "custodes_cert" / "workspace.py"
     src = wsp.read_text(encoding="utf-8")
     old = "    out: list[str] = []\n    for sid, command, needs in steps:"
     assert src.count(old) == 1
-    sab = wsp.with_name("workspace_sabotage_tmp.py")
+    sab = wsp.with_name(f"workspace_{SBT}_sabotage_tmp.py")
     sab.write_text(src.replace(old, "    return []\n" + old), encoding="utf-8")
     shutil.copyfile(sab, wsp)   # the package imports workspace by name: the sabotaged text goes in its place
     r = _gate(tmp_path / "gates" / "workspace_check.py", "fail_lean_need_removed")
@@ -390,9 +391,9 @@ def test_gate_registry_rule_sabotage_is_caught(tmp_path: Path) -> None:
 def test_gate_report_check_sabotage_is_caught(tmp_path: Path) -> None:
     """The gate with its SKIP-as-PASS check gutted must let the planted report through."""
     gates = tmp_path / "gates"
-    shutil.copytree(REPO / "gates", gates, ignore=shutil.ignore_patterns("__pycache__", "fixtures"))
-    shutil.copytree(REPO / "python", tmp_path / "python", ignore=shutil.ignore_patterns("__pycache__", "corpus"))
-    sab = gates / "workspace_check_sabotage_tmp.py"
+    shutil.copytree(REPO / "gates", gates, ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__", "fixtures"))
+    shutil.copytree(REPO / "python", tmp_path / "python", ignore=shutil.ignore_patterns("__pycache__", "corpus", "*_sabotage_tmp*"))
+    sab = gates / f"workspace_check_{SBT}_sabotage_tmp.py"
     src = (gates / "workspace_check.py").read_text(encoding="utf-8")
     old = "    out: list[str] = []\n    steps = step_rows(rep)"
     assert src.count(old) == 1

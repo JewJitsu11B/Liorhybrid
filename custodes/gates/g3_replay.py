@@ -81,7 +81,9 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
    target records its verdict (PASS, FAIL or ERROR) as a signed entry keyed by the tree hash, the pinned binaries,
    the toolchain, G3's own code, the target configuration and the mode. With CUSTODES_G3_LEDGER=reuse (set by the
    advanced self-test) a PASS entry for exactly the current key is taken instead of running, shown as REUSED;
-   anything else runs. Never in a release run, a --fresh-closure audit, a G0 fixture target or a cold run.
+   anything else runs. Never in a cold release, a --fresh-closure audit, a G0 fixture target or a cold run. A warm
+   release (the default, A30 as amended 19 December 2026) reads it only when CUSTODES_G3_LEDGER=reuse is set and
+   never records (ledger_applies, gate).
 8. The declaration ledger (custodes.declledger/1, python/custodes_cert/declledger.py; owner, 18 December 2026: a
    declaration is checked once). Opened and verified once per run (one head signature, the hash chain, the
    freshness checkpoints); a ledger that does not verify is a finding and no unit runs. Then, per unit:
@@ -114,7 +116,9 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
       RELEASE_NOTE and how many entries it used; the receipt records the ledger head (`declledger_head`).
       Planned tightening for v0.1.10 (preflight check P8): count only entries the owner ratified by counter-signing
       a checkpoint with the release key. A cold release (every declaration to both kernels) is an explicit opt-in:
-      CUSTODES_G3_RELEASE_COLD=1, for v0.2.
+      CUSTODES_G3_RELEASE_COLD=1, which the runner's `--release --cold` sets (v0.2). Inside this gate a release
+      still sets CUSTODES_COLD=1 for its own process (`replay`, a keyed line: moving it would re-key every unit),
+      so a release's unit verdicts come from the verified ledger and key compat, never from unit reuse receipts.
    Off for --fresh-closure, a tampered export (test hook), CUSTODES_DECLLEDGER=off, and G0 fixture targets unless
    they set the test hook [replay] ledger = true.
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
@@ -1485,7 +1489,8 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         nanoda_doc["num_threads"] = _NANODA_THREADS[0]      # step 18: from the budget reservation, at most 12
     cfg = workdir / "nanoda.json"
     cfg.write_text(json.dumps(nanoda_doc))
-    # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (release, G0).
+    # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (G0, a release:
+    # replay() keeps a release cold at unit level, so its units count only through the verified ledger).
     # The ledger replaces it when it is on.
     key = unit_reuse_key(export, roots_file, host, nanoda_doc, mode)
     lk = reuse.Lookup("refused", "the declaration ledger keys this unit", None) if lrun is not None else \
@@ -1821,9 +1826,13 @@ def ledger_inputs(t: Target) -> list[passledger.Input]:
 
 
 def ledger_applies(target: Path, release: bool, fresh: bool) -> str:
-    """Empty when the ledger may be used for this run, else why not."""
-    if release:
-        return "release run"
+    """Empty when the ledger may be used for this run, else why not. A cold release never uses it; a warm release
+    (the default, A30 as amended 19 December 2026) reads it only when asked (CUSTODES_G3_LEDGER=reuse), takes an
+    entry only if its signature, key and inputs verify, and never records (gate())."""
+    if release and release_cold():
+        return f"cold release ({RELEASE_COLD_ENV}=1)"
+    if release and os.environ.get(LEDGER_ENV) != "reuse":
+        return f"release run (read only when asked: {LEDGER_ENV}=reuse; a release records nothing)"
     if fresh:
         return "--fresh-closure audit"
     if (GATES / "fixtures") in target.resolve().parents:
@@ -1855,6 +1864,11 @@ def ledger_record(t: Target, step: str, before: list[passledger.Input], code: in
 
 
 def gate() -> int:
+    # read-time key compatibility (custodes_cert/keycompat.py): a miss under a new unit or path B key may accept an
+    # old-scheme record whose inputs are provably today's; nothing is written. gate() is in KEY_EXEMPT and the
+    # module is outside every key, so this wiring re-keys nothing (tools/key_screen.py)
+    from custodes_cert import keycompat
+    keycompat.install_g3(sys.modules[__name__])
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
     ap.add_argument("--release", action="store_true",
@@ -1889,13 +1903,14 @@ def gate() -> int:
                 rep.note(f"pass ledger: G3 not run; verdict taken from the ledger: {ans.reason}; key {ans.key[:16]}")
                 return rep.finish()
             rep.note(f"pass ledger: G3 runs ({ans.reason})")
+    record = before is not None and not release      # a release run records nothing (passledger._refusal)
     try:
         code = replay(a, t, cfg, fresh, release, run_id, rep)
     except Exception:
-        if before is not None:
+        if record and before is not None:
             ledger_record(t, step, before, 2, rep, run_id)
         raise
-    if before is not None:
+    if record and before is not None:
         ledger_record(t, step, before, code, rep, run_id)
     return code
 
@@ -1904,7 +1919,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
            rep: Report) -> int:
     tamper = cfg.get("tamper")
     if release:
-        os.environ["CUSTODES_COLD"] = "1"                    # a release run reuses nothing (A30)
+        os.environ["CUSTODES_COLD"] = "1"                    # no unit receipt in a release; the ledger counts (A30)
     signers_root = (t.root / cfg["signers_root"]).resolve() if cfg.get("signers_root") else CUSTODES
     rep.note("path B (leanchecker on .olean): " + ("--fresh, whole closure (manual audit)" if fresh
                                                    else "default mode"))
@@ -1965,14 +1980,26 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     dead = [k for k in nodes if not lrun.lg.alive(k)]
                     if not dead:
                         n = int(cast(int, rec["decls"]))
+                        # F4: path B liveness is evaluated before the whole-unit return, so a revoked (or absent)
+                        # path B key sends its module to path B again even though every node key is alive
+                        bk = pathb_keys(uhost, mods, srcs)
+                        stale = [m for m in mods if not lrun.lg.pathb_alive(bk[m])
+                                 or (lrun.release and not release_covered(lrun.lg, bk[m]))]
                         with lrun.lock:
                             lrun.reused += n
                             lrun.units_reused += 1
-                            lrun.pathb_reused += len(mods)
+                            lrun.pathb_reused += len(mods) - len(stale)
+                            lrun.pathb_run += len(stale)
                         cones[slot] = UnitCone(label, {}, None, "", nodes, True)
                         urep.note(f"{label}: REUSED BY KEY (ledger unit {ukey[:16]}): {n} declarations, every node "
                                   f"key alive; not compiled, exported, digested or checked; "
                                   f"{time.monotonic() - t0:.1f} s")
+                        if stale:
+                            urep.note(f"{label}: path B: {len(stale)} module(s) whose path B key is not alive "
+                                      f"(revoked or absent) are checked again: {', '.join(stale)}")
+                            if prepare is not None:
+                                prepare()
+                            check_olean(label, uhost, stale, extra, fresh, urep, ud)
                         return
                     urep.note(f"{label}: ledger unit {ukey[:16]} holds, but {len(dead)} node key(s) are no longer "
                               "alive (revoked): the unit is checked again"

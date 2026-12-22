@@ -1,3 +1,4 @@
-# A valid receipt, asked for in a cold run (release or G0).
+# A30 (as amended 19 December 2026): a valid receipt, asked for in a cold release (--release --cold, v0.2), with
+# the environment the runner builds for it. Refused: a cold release reuses nothing.
 [case]
 scenario = "cold"

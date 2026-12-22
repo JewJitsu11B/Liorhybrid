@@ -31,8 +31,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402  (unique names for the sabotage copies)
 RUST = ROOT / "rust"
-TMP = ROOT / "rust_sabotage_tmp"
+TMP = ROOT / sbt.stem("rust")
 TARGET = ROOT / ".work" / "rust_sabotage_target"
 npass = nfail = 0
 

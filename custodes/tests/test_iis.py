@@ -19,6 +19,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import api, iis, schema, specs  # noqa: E402
 
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
+
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 S3_A = [[F(-1), F(-1)], [F(1), F(0)], [F(0), F(1)]]
 S3_b = [F(-3), F(1), F(1)]
@@ -36,7 +38,7 @@ def test_corpus_is_current() -> None:
 def test_faults_and_sabotage_python_layers() -> None:
     r = run("tools/iis_faults.py", "--sabotage")
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-2000:]
-    assert not list((REPO / "python").rglob("*_sabotage_tmp*"))
+    assert not list((REPO / "python").rglob(f"*_{SBT}_sabotage_tmp*"))
 
 
 def _feasible(A: list[list[F]], b: list[F], rows: list[int], x: list[F]) -> bool:
@@ -121,7 +123,7 @@ def test_iis_is_family_f1_and_rechecked_by_check_lp() -> None:
     assert api.PY_RECHECKS["F1"] == "check_lp.py"
 
 
-def test_check_lp_reads_the_iis_lean_examples() -> None:
+def test_check_lp_reads_the_iis_lean_examples(tmp_path: Path) -> None:
     """The IIS.lean smoke examples are re-decided from the Lean source (true ones pass, false ones fail)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("check_lp_under_test", REPO / "python" / "check_lp.py")
@@ -134,8 +136,7 @@ def test_check_lp_reads_the_iis_lean_examples() -> None:
     src = mod.LEAN_IIS.read_text(encoding="utf-8")
     bad = src.replace("[![0, 0], ![2, 1], ![1, 2]] = true", "[![0, 0], ![0, 1], ![1, 2]] = true", 1)
     assert bad != src
-    tmp = REPO / ".work" / "IIS_check_lp_sabotage_tmp.lean"
-    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = tmp_path / f"IIS_check_lp_{SBT}_sabotage_tmp.lean"
     try:
         tmp.write_text(bad, encoding="utf-8")
         setattr(mod, "npass", 0)   # the module's counters, reset for the second run

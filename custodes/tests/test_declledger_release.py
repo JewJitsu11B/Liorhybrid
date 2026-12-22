@@ -273,6 +273,11 @@ def run_g3(case: Path, monkeypatch: pytest.MonkeyPatch, spy: list[str]) -> tuple
     def no_preflight(*a: object, **k: object) -> None:
         return None
 
+    # g3.main installs keycompat, which replaces five g3 functions for the life of the process; monkeypatch puts the
+    # originals back at teardown (an absent flag is deleted again), so no later test sees a wrapper
+    for name in ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger"):
+        monkeypatch.setattr(g3, name, getattr(g3, name))
+    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
     monkeypatch.setattr(g3, "run_preflight", no_preflight)
     monkeypatch.setattr(sys, "argv", ["g3_replay.py", "--target", str(case / "target.toml")])
     g3._OLEAN_SETS.clear()  # pyright: ignore[reportPrivateUsage]
@@ -356,3 +361,54 @@ def test_g3_release_reuses_the_verified_ledger(tmp_path: Path, monkeypatch: pyte
     assert code == 0, rep.findings
     with pytest.raises(AssertionError):
         assert_release_reused(spy, rep)
+
+
+# ---------------------------------------------------- F4: path B revocation under whole-unit reuse (Phase 0 item 0.1)
+
+def pathb_rechecked(case: Path, w: World, monkeypatch: pytest.MonkeyPatch) -> tuple[list[list[str]], Report, str]:
+    """Fill the ledger, revoke one path B key while the unit record stays alive, run G3 again. Returns the module
+    lists sent to path B on the second run, its report and the revoked module."""
+    spy: list[str] = []
+    code, rep = run_g3(case, monkeypatch, spy)               # (a) cold: unit record, node keys, path B keys
+    assert code == 0, rep.findings
+    lg = w.open()
+    assert lg.units and lg.pathb, (lg.units, lg.pathb)
+    bkey = next(iter(lg.pathb))
+    mod = lg.pathb[bkey][1]                                  # the module the path B record names
+    dl.append(w.store, w.root, w.root, [{"op": "revoke", "key": bkey, "reason": "F4 test"}], w.key)
+    lg = w.open()
+    ukey = next(iter(lg.units))
+    assert lg.unit_alive(ukey) is not None                   # the unit record is still alive
+    assert not lg.pathb_alive(bkey)
+    calls: list[list[str]] = []
+    orig = g3.check_olean
+
+    def check(label: str, host: Path, modules: list[str], *a: object) -> None:
+        calls.append(list(modules))
+        orig(label, host, modules, *a)  # type: ignore[arg-type]  # pyright: ignore[reportArgumentType]
+
+    monkeypatch.setattr(g3, "check_olean", check)
+    spy.clear()
+    code, rep = run_g3(case, monkeypatch, spy)               # (b) the unit record holds, one path B key is dead
+    assert code == 0, rep.findings
+    return calls, rep, mod
+
+
+@pytest.mark.lean_kernel
+@needs_lean
+@needs_ssh
+def test_revoked_pathb_key_is_checked_again_under_whole_unit_reuse(tmp_path: Path,
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """F4 (audit): the whole-unit reuse branch returned before the per-module pathb_alive check, so a revoked path B
+    key was counted reused. Revoking it must send its module to path B again, though every node key is alive."""
+    w = World(tmp_path, monkeypatch)
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(w.key))
+    monkeypatch.setenv(dl.OFF_ENV, "on")
+    monkeypatch.delenv(g3.RELEASE_COLD_ENV, raising=False)
+    case = tmp_path / "case"
+    shutil.copytree(REPO / "gates/fixtures/g3/pass_decide", case)
+    with open(case / "target.toml", "a", encoding="utf-8") as fh:
+        fh.write(f'signers_root = "{w.root}"\n')
+    calls, rep, mod = pathb_rechecked(case, w, monkeypatch)
+    assert any(mod in c for c in calls), (calls, rep.notes)          # the revoked module is checked again
+    assert not any("path B: all" in n and "reused by key" in n for n in rep.notes), rep.notes

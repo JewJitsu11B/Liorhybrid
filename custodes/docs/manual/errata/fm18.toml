@@ -2,11 +2,12 @@
 # Literal strings: LaTeX exactly as in the source. `original` must occur exactly once in the released source.
 paper = "fm18"
 main = "fm_rev18.tex"
-date = "18 December 2026"
-found_by = "found by the project's own scope rule \\code{arrow-base-scope} (FAMSCOPE, gate G8) on the v0.1.8.2 branch"
+date = "18 and 19 December 2026"
+found_by = "E1 by the project's own scope rule \\code{arrow-base-scope} (FAMSCOPE, gate G8) on the v0.1.8.2 branch; E2 to E14 by a read-only audit of the released sources against the code, GitHub, PyPI and the run records, 19 December 2026"
+unchanged = "; each replaced a statement that was false or unsupported when the edition was released, and no measured result or count changes"
 box_before = '''\phantomsection\addcontentsline{toc}{part}{Summary}\sect{Bottom line up front}'''
 note = '''The same correction is carried in the rev.~19 draft.'''
-appendix_intro = '''Errors found after the release of rev.~18, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the running header.'''
+appendix_intro = '''Errors found after the release of rev.~18, corrected under the errata procedure (\code{docs/ERRATA\_SOP.md}). Layout changes are not listed: the running header. The roadmap figure is replaced by a copy with the one box E13 corrects.'''
 
 [[layout]]
 original = '''FIELD MANUAL 3-21.LEAN \quad{rev.\ 18}}'''
@@ -19,3 +20,117 @@ original = '''Each certificate states exactly the finite instance it encodes; th
 corrected = '''Each certificate states exactly the finite instance it encodes: \code{B.arrow\_base} certifies the base case of Arrow's theorem, not the theorem itself. The reduction from the base case to the general theorem (Arrow 1951) is cited from Tang and Lin (2009) and is not machine-checked: no certificate checks it, and both the paper and the certificate's scope text say so.'''
 correction = '''The scope is stated outright: \code{B.arrow\_base} certifies the base case of Arrow's theorem only; the reduction to the general theorem is cited (Tang and Lin 2009) and named as not machine-checked.'''
 reason = '''the passage called the step to the general theorem a cited result without citing it or saying that no certificate checks it, so the certified base case could be read as Arrow's theorem (the scope rule \code{arrow-base-scope} of gate G8).'''
+
+[[erratum]]
+id = "E2"
+where = '''Using it, the exit codes of the command-line tool'''
+original = '''Every command exits 0 to accept, 1 to reject and 2 on error; the certificate commands can print one JSON record per run.'''
+corrected = '''The certificate commands and \code{custodiet gate} exit 0 to accept, 1 to reject and 2 on error, and the certificate commands can print one JSON record per run; \code{custodiet run} passes on the runner's exit code up to 4 (3 for a skipped step, 4 for a run that passed only with waivers) and reports any higher code as 2.'''
+correction = '''The exit codes are stated per command: \code{custodiet run} also gives 3 and 4, and reports any higher runner code as 2.'''
+reason = '''not every command exits 0, 1 or 2: the Rust tool passes the runner's codes through \code{custodiet run} up to 4 (\code{rust/custodes-cli/src/main.rs}), as the v0.1.8 step~1 section of this edition says.'''
+
+[[erratum]]
+id = "E3"
+where = '''The release decision in Lean, the first item (\code{runCode})'''
+original = '''\code{runCode}, the exit code of a run: 1 for a failure, otherwise 4 for a waiver, otherwise 3 for a skip, otherwise 0;'''
+corrected = '''\code{runCode}, the exit code of a run: 1 for a failure, otherwise 4 for a waiver, otherwise 3 for a skip, otherwise 5 for a verdict reused from a signed receipt (added with step~5), otherwise 0;'''
+correction = '''The REUSED case, exit 5, is added to the description.'''
+reason = '''the module in the main branch gives 5 when a verdict is reused (\code{lean/Custodes/Policy/Gate.lean}, \code{runCode}), as this edition states elsewhere (step~5, the flow figure).'''
+
+[[erratum]]
+id = "E4"
+file = "sec_checks.tex"
+where = '''Checks, rev.~18: the fixes after the papers' baseline'''
+original = '''\emph{The fixes} (development branch \code{papers-fixes-1}, commit \code{260fbe3}, 17 December 2026; not yet merged).'''
+corrected = '''\emph{The fixes} (development branch \code{papers-fixes-1}, commit \code{260fbe3}, 17 December 2026; merged into the main branch the same day through pull request~73, squash commit \code{5cf8016}).'''
+correction = '''The fixes are recorded as merged, with the pull request and commit.'''
+reason = '''pull request~73 merged them at 20:26 MST on 17 December 2026, before this edition was released; the plan section of this edition says so.'''
+
+[[erratum]]
+id = "E5"
+file = "sec_checks.tex"
+where = '''Checks, rev.~18: the last sentence on the papers' baseline'''
+original = '''\emph{Still open:} the full advanced self-test was not rerun (68 minutes); until it is, the paper's self-test section still shows the earlier run, and the next run is expected to report both tool rows held and 61 planted faults (58 plus 3 new).'''
+corrected = '''\emph{Since then:} the papers' self-test was rerun as step~7 of v0.1.8.1, a step that only records a result, and finished with 34 of 40 claims held (page~\pageref{sec:plan}). The paper's self-test section still shows the earlier run.'''
+correction = '''The rerun is recorded with its result.'''
+reason = '''the rerun had finished before the release, with 34 of 40 claims held, as the plan section of this edition reports.'''
+
+[[erratum]]
+id = "E6"
+file = "sec_checks.tex"
+where = '''Checks, rev.~16: the last sentence'''
+original = '''Until a clean battery passes, the record below, from rev.~12, is the last complete run of the advanced self-test.'''
+corrected = '''The record below, from rev.~12, is the last advanced self-test reported in full in this section; complete runs have passed since: in the second v0.1.6 release battery (commit \code{8020620}, 16 December 2026), in the final non-release battery of v0.1.8 (17 December 2026) and as the papers' baseline (17 December 2026; above).'''
+correction = '''The rev.~12 record is named as the last one reported in full, and the later passing runs are listed.'''
+reason = '''complete runs passed later (commit \code{8020620}, 2,434~s; the final v0.1.8 battery; the papers' baseline), and this section reports them.'''
+
+[[erratum]]
+id = "E7"
+file = "sec_selftest.tex"
+where = '''Self-test of this report, the opening note'''
+original = '''No advanced self-test has passed on revisions 13 to 16. On 16 December 2026 the full run, in the v0.1.6 release battery, caught all 58 planted faults for the right reason, but one of its 40 claims failed: the gate run on the project, rejected by G2 for three unbuilt design spikes (page~\pageref{sec:checks}). The fix is made; the rerun decides.'''
+corrected = '''On 16 December 2026 the full run, in the first v0.1.6 release battery, caught all 58 planted faults for the right reason, but one of its 40 claims failed: the gate run on the project, rejected by G2 for three unbuilt design spikes. With the fix, the full run passed in the second battery (commit \code{8020620}, pull request~61, which carried rev.~16), and full runs have passed since (page~\pageref{sec:checks}).'''
+correction = '''The rerun is recorded as passed, on the commit that carried rev.~16.'''
+reason = '''the rerun the note waited for ran on 16 December 2026 and passed (2,434~s), so an advanced self-test had passed on rev.~16.'''
+
+[[erratum]]
+id = "E8"
+where = '''The plan through v0.2, future work, the aspiration ``higher-order games'''''
+original = '''It stays an aspiration: F2 exists, F3 does not yet;'''
+corrected = '''It stays an aspiration: F2 is released and F3 is in the main branch, not yet released (page~\pageref{sec:plan});'''
+correction = '''F3 is recorded as in the main branch.'''
+reason = '''F3 was in the main branch through pull requests~75 and~76 before the release, as the same section says.'''
+
+[[erratum]]
+id = "E9"
+where = '''Planned families, the row label of the marginal problems'''
+original = '''Marginal problems (future work)'''
+corrected = '''Marginal problems (in progress; in the main branch)'''
+correction = '''The label is ``in progress''.'''
+reason = '''the marginal problems were in the main branch through pull request~76 (\code{Custodes.Inference.MarginalBounds}), and the manual uses its labels strictly: ``future work'' means nothing is built.'''
+
+[[erratum]]
+id = "E10"
+where = '''Planned families, the sentence after the table'''
+original = '''None of these rows is a result yet, except F2, which was released in v0.1.6 (page~\pageref{sec:plan}).'''
+corrected = '''F2 was released in v0.1.6; F3, F3b, coalitions, minimal infeasibility, F4 and the marginal problems are in the main branch and in progress, not yet released (page~\pageref{sec:plan}); F5 is future work.'''
+correction = '''Each row's status is stated.'''
+reason = '''the plan section of this edition reports results in the main branch for these families, among them \code{ArrowBase.arrow\_3x3}.'''
+
+[[erratum]]
+id = "E11"
+where = '''What is still trusted, the row ``Planned families'''''
+original = '''F3--F5 and the marginal problems are specifications; nothing in them is certified.'''
+corrected = '''F3, F3b, coalitions, minimal infeasibility, F4 and the marginal problems have Lean modules in the main branch, among them the kernel-checked base cases of Arrow's theorem (\code{ArrowBase.arrow\_3x3}, \code{arrow\_2x3}; the reduction from these base cases to the general theorem is cited, Tang and Lin 2009, and is not machine-checked), but none is released yet; F5 is a specification, with nothing certified.'''
+correction = '''The row separates what is in the main branch from what is only specified.'''
+reason = '''kernel-checked results for these families were in the main branch at release, as the plan section of this edition reports.'''
+
+[[erratum]]
+id = "E12"
+where = '''The plan through v0.2, v0.1.8.1, release preparation, the last sentence'''
+original = '''Left for the owner: the release key's fingerprint pin, the signed cold release run, the merge, and the approval to publish.'''
+corrected = '''By the release of this edition (18 December 2026, 10:19 MST), pull request~79 was merged (10:02 MST, squash commit \code{5fc2572}), publication was approved (v0.1.8.1 on PyPI at 10:05 MST), and the release key's fingerprint pin was in place (10:07 MST); left was the signed cold release run, started at 10:08 MST on \code{5fc2572}.'''
+correction = '''Three of the four owner steps are recorded as done, with their times; the signed release run is the one left.'''
+reason = '''three of the four steps were done before this edition was released (pull request~79, PyPI, the run log of the signed release run).'''
+
+[[erratum]]
+id = "E13"
+protect = true
+label_at = '''\label{fig:roadmap}'''
+where = '''Figure ``roadmap'', its caption and the box ``Release tooling'''''
+original = '''Yellow: in progress (the v0.1.8.1 families and release tooling; waves 1 and 2 in the main branch).'''
+corrected = '''Yellow: in progress (the v0.1.8.1 families and release tooling; waves 1 to 3 and step~17 in the main branch, through pull requests~75 to~78).'''
+correction = '''The caption names waves 1 to 3 and step~17 as merged, and the figure's ``Release tooling'' box says the wave~3 tooling is in the main branch instead of ``being merged''.'''
+reason = '''wave~3 (pull request~77) and step~17 (pull request~78) merged about three hours before the release, as the text of this edition says.'''
+
+[[erratum.replace_file]]
+target = "fig_roadmap.tex"
+with = "fm18/fig_roadmap.tex"
+
+[[erratum]]
+id = "E14"
+where = '''Open tools this rests on, the first paragraph, the last sentence'''
+original = '''Rev.~17 is published with release v0.1.8: the main branch at squash commit \code{e97ee7c} (pull request 63, 17 December 2026).'''
+corrected = '''Rev.~17 is published with release v0.1.8: the main branch at squash commit \code{e97ee7c} (pull request 63, 17 December 2026). Rev.~18 describes the main branch of 18 December 2026 through squash commit \code{3bb14d3} (pull request 78) and the release pull request~79, and is released at squash commit \code{3aa3eb2} (pull request 81).'''
+correction = '''The commit that rev.~18 describes is cited.'''
+reason = '''the summary says statements about the software describe the commit cited on this page, and no commit was cited for rev.~18, so they pointed at an older tree (\code{e97ee7c}).'''

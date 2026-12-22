@@ -1,3 +1,4 @@
+% Errata E13 (19 Dec 2026): the released figure with one box corrected ("being merged" -> in main, PR 77).
 % Rev. 17 figure: releases through v0.2, columns in the order of work (v0.1.6, v0.1.8, v0.1.8.1, v0.1.9, v0.1.10, v0.2).
 % Version numbers name the content, not the order.
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
@@ -45,7 +46,7 @@
   \node[prog] at (3*\dx,-3*\dy) {\textbf{Minimal infeasibility}: Farkas set, every condition needed (in main)};
   \node[prog] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}: conditional effects, interaction bounds (in main)};
   \node[prog] at (3*\dx,-5*\dy) {\textbf{Marginal problems}: bounds over the joints matching given marginals (in main)};
-  \node[hard] at (3*\dx,-6*\dy) {\textbf{Release tooling}: preflight, timeouts in main; record-only steps, release principal, incident log, pass ledger being merged};
+  \node[hard] at (3*\dx,-6*\dy) {\textbf{Release tooling}: preflight, timeouts in main; record-only steps, release principal, incident log, pass ledger in main (PR 77; \textcolor{red!70!black}{corrected, E13})};
   % v0.2
   \node[goal] (g) at (6*\dx,-1*\dy) {\textbf{Phase 2, suppression}: every catalogued attack, using the v0.1.8 harness, refused for its named reason; no family added};
   \node[goal] (g2) at (6*\dx,-3*\dy) {\textbf{Public alpha}: paper review (arXiv or PDF in, every claim classified), local files in the GUI, clean install, CI green};

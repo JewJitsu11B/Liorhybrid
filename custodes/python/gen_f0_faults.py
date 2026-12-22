@@ -25,7 +25,7 @@ import sys
 from fractions import Fraction as F
 from itertools import product
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 PY = Path(__file__).resolve().parent
 sys.path.insert(0, str(PY))
@@ -81,7 +81,6 @@ def f0_faults() -> list[tuple[Fault, dict[str, Any]]]:
 
     # Q.inverse: A B = 1 (B A = 1 follows for square matrices over a field)
     inv = ex("inverse")
-    A = [[q(v) for v in r] for r in inv["A"]]
     B = [[q(v) for v in r] for r in inv["B"]]
     Bo = [r[:] for r in B]
     Bo[0][0] += F(1, B[0][0].denominator)
@@ -606,7 +605,7 @@ def manifest(head: str, faults: list[tuple[Fault, dict[str, Any]]]) -> str:
         lines.append("[[fault]]")
         for k, v in ent.items():
             if isinstance(v, list):
-                lines.append(f"{k} = [" + ", ".join(toml_str(x) for x in v) + "]")
+                lines.append(f"{k} = [" + ", ".join(toml_str(x) for x in cast("list[str]", v)) + "]")
             else:
                 lines.append(f"{k} = {toml_str(str(v))}")
         lines.append("")

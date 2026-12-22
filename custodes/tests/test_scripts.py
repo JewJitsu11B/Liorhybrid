@@ -17,7 +17,6 @@ import hashlib
 import importlib.util
 import json
 import os
-import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -28,8 +27,8 @@ from typing import Any, TypedDict
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # the repo root: tests.conftest, gates.g6_python
-from tests.conftest import PY_SRC, REPO, SLOW_SECONDS  # noqa: E402
-from gates.g6_python import SUMMARIES  # noqa: E402  (the same summary regexes G6 uses)
+from tests.conftest import PY_SRC, REPO, SLOW_SECONDS, copy_python  # noqa: E402
+from gates.g6_python import SUMMARIES, is_transient_copy  # noqa: E402  (the same rules G6 uses)
 
 # tests/baseline_counts.json: script name -> its recorded run (json gives Any for the values)
 BASELINE: dict[str, dict[str, Any]] = json.loads((Path(__file__).parent / "baseline_counts.json").read_text())["scripts"]
@@ -106,7 +105,8 @@ def import_script(path: Path, modname: str) -> ModuleType:
 
 
 def test_every_script_has_a_baseline() -> None:
-    assert sorted(p.name for p in PY_SRC.glob("check_*.py")) == sorted(BASELINE)
+    """A sabotage copy of a test running beside this one is no script; a tracked file of any name is one."""
+    assert sorted(p.name for p in PY_SRC.glob("check_*.py") if not is_transient_copy(p)) == sorted(BASELINE)
 
 
 @pytest.mark.parametrize("name", _params())
@@ -153,7 +153,7 @@ PLANT = "check_kan_bounds.py"     # ok(cond, msg) signature, PASS/FAIL counters
 
 def test_planted_extra_check_is_rejected(tmp_path: Path) -> None:
     work = tmp_path / "py"
-    shutil.copytree(PY_SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
+    copy_python(work)
     f = work / PLANT
     src = f.read_text()
     assert src.count("\ndef main() -> None:\n") == 1
@@ -172,7 +172,7 @@ def test_planted_extra_check_is_rejected(tmp_path: Path) -> None:
 def test_planted_import_side_effect_is_caught(plant: str, tmp_path: Path, capfd: pytest.CaptureFixture[str],
                                               monkeypatch: pytest.MonkeyPatch) -> None:
     work = tmp_path / "py"
-    shutil.copytree(PY_SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
+    copy_python(work)
     f = work / PLANT
     f.write_text(f.read_text() + "\n" + plant + "\n")
     monkeypatch.setenv("CUSTODES_TARGET_ROOT", str(REPO))

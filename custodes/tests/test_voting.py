@@ -24,6 +24,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import schema, specs, voting  # noqa: E402
 
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
+
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 CORPUS = REPO / "python" / "corpus" / "voting"
 
@@ -45,8 +47,8 @@ def test_recheck_passes_corpus() -> None:
 def test_faults_and_sabotage_python_and_z3_layers() -> None:
     r = run("tools/voting_faults.py", "--sabotage")
     assert r.returncode == 0 and " FAIL=0" in r.stdout, r.stdout[-2000:]
-    assert not list((REPO / "python").rglob("*_sabotage_tmp*"))
-    assert not list((REPO / "tools").rglob("*_sabotage_tmp*"))
+    assert not list((REPO / "python").rglob(f"*_{SBT}_sabotage_tmp*"))
+    assert not list((REPO / "tools").rglob(f"*_{SBT}_sabotage_tmp*"))
 
 
 def test_recheck_shares_no_code() -> None:

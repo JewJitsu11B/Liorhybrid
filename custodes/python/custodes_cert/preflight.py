@@ -26,7 +26,11 @@ General, every run:
   resources   free disk for the outputs (declared need x 1.5); the memory-budget scheduler can grant the
               declared budget within its pool (a job that must queue is noted, never started short)
   timeouts    every step of the run has a declared time limit (A3)
-  flags       no --fresh-closure or --fresh anywhere in the run's commands; a release run is cold
+  flags       no --fresh-closure or --fresh anywhere in the run's commands; a release with --cold runs with
+              CUSTODES_COLD=1 (a release run is warm by default, A30 as amended 19 December 2026)
+  git maintenance
+              note-only, never refuses: the warnings of `tools/git_maint.py check --preflight` (a stale
+              registered generated file, an unpushed branch, a pushed branch with no pull request) as notes
   release pin a release run only: the key keys/allowed_signers names for release@author has the SHA256
               fingerprint pinned outside every checkout (~/.config/custodes/release.fpr, or
               $CUSTODES_RELEASE_FPR for tests); the pin exists, is one well-formed line, is writable only by
@@ -90,7 +94,7 @@ R_MEMORY = "preflight: memory budget cannot be granted"
 R_TIMEOUT = "preflight: no declared timeout"
 R_SETUP = "preflight: setup missing"
 R_FLAG = "preflight: forbidden flag"
-R_NOT_COLD = "preflight: release run not cold"
+R_NOT_COLD = "preflight: cold release not cold"   # --release --cold without CUSTODES_COLD=1 (A30 as amended)
 R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
 R_PIN_MALFORMED = "preflight: " + release_pin.R_MALFORMED
 R_PIN_WRITABLE = "preflight: " + release_pin.R_WRITABLE
@@ -122,7 +126,7 @@ LEDGER_KINDS = ("passledger",)                      # and the pass ledger, when 
 def signing_kinds(g3: bool, release: bool, env: Mapping[str, str]) -> tuple[str, ...]:
     """The namespaces a run signs under, each probed by check_keys: every signed run's, G3's declaration bundles
     when G3 runs, and the pass ledger (custodes.passledger/1) when G3 will record to it: a G3 run that is neither a
-    release run nor cold (gates/g3_replay.py, ledger_applies)."""
+    release run (a release records nothing, warm or cold: gates/g3_replay.py, gate) nor cold."""
     ledger = g3 and not release and env.get("CUSTODES_COLD") != "1"
     return RUN_KINDS + (G3_KINDS if g3 else ()) + (LEDGER_KINDS if ledger else ())
 LOCK_REL = Path(".custodiet") / "battery.lock"
@@ -149,6 +153,8 @@ EXPORT_PROBE = ("import LeanExport.Basic\nopen Lean\n"
                 "  let env ← importModules #[{ module := `Init.Prelude }] {}\n"
                 "  LeanExport.dumpEnv env (some [])\n")
 PROBE_TIMEOUT_S = 120
+GIT_MAINT_REL = Path("tools") / "git_maint.py"   # the checkout's git maintenance tool (not part of the package)
+GIT_MAINT_TIMEOUT_S = 60
 
 
 # ------------------------------------------------------------------------------------------ results
@@ -610,7 +616,9 @@ def forbidden_in(argv: Sequence[str]) -> list[str]:
 
 
 def check_flags(c: Check, steps: Sequence[StepPlan], extra_argv: Sequence[str], release: bool,
-                env: Mapping[str, str]) -> None:
+                env: Mapping[str, str], cold: bool = False) -> None:
+    """No manual-audit flag in any command; a cold release (--release --cold) runs with CUSTODES_COLD=1. A warm
+    release (the default) is not required to be cold: it reuses through the verified paths only (A30 as amended)."""
     for s in steps:
         bad = forbidden_in(s.argv)
         if bad:
@@ -618,8 +626,41 @@ def check_flags(c: Check, steps: Sequence[StepPlan], extra_argv: Sequence[str], 
     bad = forbidden_in(extra_argv)
     if bad:
         c.fail(R_FLAG, f"the command passes {', '.join(bad)} (manual audit only, never in a run)")
-    if release and env.get("CUSTODES_COLD") != "1":
-        c.fail(R_NOT_COLD, "a release run must run with CUSTODES_COLD=1 (no verdict reused)")
+    if release and cold and env.get("CUSTODES_COLD") != "1":
+        c.fail(R_NOT_COLD, "a release with --cold must run with CUSTODES_COLD=1 (no verdict reused)")
+
+
+# ------------------------------------------------------------------------------- general: git maintenance
+
+def check_git_maint(c: Check, root: Path, env: Mapping[str, str], timeout: int = GIT_MAINT_TIMEOUT_S,
+                    python: str | None = None) -> None:
+    """Note-only: `tools/git_maint.py check --preflight` of the checkout (generated-stale, unpushed, no-pr). Each
+    warning line it prints becomes a note; nothing it reports, and nothing that goes wrong running it, is ever a
+    finding, so this check never refuses a run. The mandatory checks (tree, generated files dirty) stay where
+    they are; this one only adds the maintenance warnings beside them."""
+    script = root / GIT_MAINT_REL
+    if not script.is_file():
+        c.note(f"git_maint: not checked ({GIT_MAINT_REL.as_posix()} is absent in this checkout)")
+        return
+    e = dict(env)
+    e["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        r = _run([python or sys.executable, str(script), "check", "--preflight", "--repo", str(root)], root, e,
+                 timeout=timeout)
+    except subprocess.TimeoutExpired:
+        c.note(f"git_maint: not checked (no answer within {timeout} s)")
+        return
+    except Exception as ex:  # noqa: BLE001 - note-only: a check that cannot run is a note, never a refusal
+        c.note(f"git_maint: not checked ({type(ex).__name__}: {ex})")
+        return
+    lines = [x.strip() for x in r.stdout.splitlines() if x.strip()]
+    if r.returncode != 0:
+        c.note(f"git_maint: check --preflight exited {r.returncode}: {_tail(r.stdout + r.stderr)}")
+        return
+    for x in lines:
+        c.note(x)
+    if not lines:
+        c.note("git_maint: no generated-stale, unpushed or no-pr finding")
 
 
 # ---------------------------------------------------------------------------------------------- G3
@@ -860,6 +901,7 @@ class RunPlan:
     steps: Sequence[StepPlan] = ()
     extra_argv: Sequence[str] = ()
     release: bool = False
+    cold: bool = False                 # --release --cold: the explicit cold release (v0.2, A30 as amended)
     signs: bool = False
     kinds: Sequence[str] = RUN_KINDS
     run_timeout_s: int | None = None
@@ -891,7 +933,8 @@ def general_checks(p: RunPlan) -> list[Check]:
             timed("setup", lambda c: check_setup(c, p.root, p.steps)),
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
-            timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env))]
+            timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env, p.cold))]
+    out.append(timed("git maintenance", lambda c: check_git_maint(c, p.root, env)))
     if p.release:
         out.append(timed("release pin", lambda c: check_release_pin(c, p.root, env)))
     return out
@@ -907,6 +950,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  description="Checks that must pass before any run; exit 0 pass, 2 refused.")
     ap.add_argument("--root", default=None, help="the checkout (default: $CUSTODES_ROOT, else found from here)")
     ap.add_argument("--release", action="store_true")
+    ap.add_argument("--cold", action="store_true", help="with --release: a cold release (v0.2), CUSTODES_COLD=1")
     ap.add_argument("--signs", action="store_true", help="the run signs: check the key and probe its namespaces")
     ap.add_argument("--g3", action="store_true", help="also the G3 checks")
     ap.add_argument("--target", default="targets/custodes.toml")
@@ -930,8 +974,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"preflight: {e}", file=sys.stderr)
         return 2
     env = dict(os.environ)
-    if a.release:
-        env.setdefault("CUSTODES_COLD", "1")   # what the runner's release environment sets
+    if a.release and a.cold:
+        env["CUSTODES_COLD"] = "1"               # what the runner's environment sets for --release --cold
+        env["CUSTODES_G3_RELEASE_COLD"] = "1"    # a warm release (the default) sets neither (A30 as amended)
     try:   # check 6 reads the same field the runner enforces: timeout_s of every step in steps.toml
         steps = [StepPlan(s.id, tuple(s.command), s.timeout_s, s.disk_gb) for s in runner.load_registry(root).steps]
     except runner.RunnerError as e:
@@ -939,7 +984,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     res = Result()
     res.checks = general_checks(RunPlan(root=root, steps=steps, extra_argv=extra, release=a.release,
-                                        signs=a.signs,
+                                        cold=a.release and a.cold, signs=a.signs,
                                         kinds=signing_kinds(a.g3, a.release, env), run_timeout_s=a.timeout_s,
                                         budget_gb=a.budget_gb, lock_held=a.no_lock, env=env, disk_gb=a.disk_gb))
     if a.g3:

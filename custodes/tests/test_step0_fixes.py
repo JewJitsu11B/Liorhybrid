@@ -8,10 +8,11 @@ D2  python/check_certs.py refuses every malformed F0 fault of the s0b set (refus
 D5  tools/build_conditions.py --check: the committed conditions.toml is current, and a stale one is refused.
 D3 and D4 (the Q.det intlist route reads L; the witness re-checks of check_certs.py) are tested with their
 sabotage by tools/f0_faults.py (--sabotage, and --lean for the kernel side), run from tests/test_f0_faults.py.
-Sabotage copies are named `<stem>_<tag>_sabotage_tmp`, unique to this run, and deleted afterwards (D6)."""
+Sabotage copies are named `<stem>_<tag>_sabotage_tmp`, unique to this run, written in tmp_path as stubs of the
+original (tools/sabotage_tmp.py), and deleted afterwards (D6)."""
 from __future__ import annotations
 
-import importlib
+import importlib.util
 import os
 import subprocess
 import sys
@@ -24,6 +25,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 from custodes_cert import run as crun  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -42,14 +45,14 @@ KERNEL_REFUSAL = ("error: (kernel) application type mismatch\n"
                   "  decide (Finite.checkMonoid T e = true) = true → decide (Finite.checkMonoid T e = true) = true")
 # (log, return code, expected verdict): one row per marker of each table, plus the kill signals and the
 # precedence of infrastructure over refusal.
-CASES: list[tuple[str, int | None, str]] = []
-CASES += [(f"x.lean:1:1: error: {m}", 1, "REJECT") for m in crun.REJECT_MARKERS]
-CASES += [(f"x.lean:1:1: error: {m}", 1, "ERROR") for m in crun.ERROR_MARKERS]
-CASES += [(f"x.lean:1:1: error: {m}\nx.lean:2:1: error: (kernel) application type mismatch", 1, "ERROR")
-          for m in crun.ERROR_MARKERS]
-CASES += [(KERNEL_REFUSAL, rc, "ERROR") for rc in sorted(crun.KILLED_RETURNCODES)]
-CASES += [(KERNEL_REFUSAL, 1, "REJECT"), ("x.lean:1:1: error: unknown identifier 'checkFoo'", 1, "ERROR"),
-          ("", 1, "ERROR")]
+CASES: list[tuple[str, int | None, str]] = [
+    *((f"x.lean:1:1: error: {m}", 1, "REJECT") for m in crun.REJECT_MARKERS),
+    *((f"x.lean:1:1: error: {m}", 1, "ERROR") for m in crun.ERROR_MARKERS),
+    *((f"x.lean:1:1: error: {m}\nx.lean:2:1: error: (kernel) application type mismatch", 1, "ERROR")
+      for m in crun.ERROR_MARKERS),
+    *((KERNEL_REFUSAL, rc, "ERROR") for rc in sorted(crun.KILLED_RETURNCODES)),
+    (KERNEL_REFUSAL, 1, "REJECT"), ("x.lean:1:1: error: unknown identifier 'checkFoo'", 1, "ERROR"),
+    ("", 1, "ERROR")]
 
 
 def classify_table(mod: ModuleType) -> list[str]:
@@ -62,20 +65,24 @@ def test_every_marker_maps_to_its_outcome() -> None:
     assert classify_table(crun) == []
 
 
-def test_classifier_sabotage_is_caught() -> None:
+def test_classifier_sabotage_is_caught(tmp_path: Path) -> None:
     """run.py with the kernel's application type mismatch dropped from REJECT_MARKERS (the old behavior): the
     table must report the kernel refusal as misclassified."""
     src = (ROOT / "python" / "custodes_cert" / "run.py").read_text(encoding="utf-8")
     old = '"(kernel) application type mismatch", '
     assert src.count(old) == 1
-    tmp = ROOT / "python" / "custodes_cert" / f"run_{SBT}_sabotage_tmp.py"
+    tmp = tmp_path / f"run_{SBT}_sabotage_tmp.py"
+    name = f"custodes_cert.{tmp.stem}"      # its relative imports resolve in the real package
     try:
-        tmp.write_text(src.replace(old, ""), encoding="utf-8", newline="\n")
-        weak = importlib.import_module(f"custodes_cert.{tmp.stem}")
+        tmp.write_text(sbt.stub(src.replace(old, ""), Path(crun.__file__)), encoding="utf-8", newline="\n")
+        spec = importlib.util.spec_from_file_location(name, tmp)
+        assert spec is not None and spec.loader is not None
+        weak = sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(weak)
         bad = classify_table(weak)
     finally:
         tmp.unlink(missing_ok=True)
-        sys.modules.pop(f"custodes_cert.{tmp.stem}", None)
+        sys.modules.pop(name, None)
     assert not tmp.exists()
     assert any("application type mismatch" in b and "expected REJECT" in b for b in bad), bad
 
@@ -134,14 +141,15 @@ def test_malformed_f0_faults_refused_with_a_reason() -> None:
     assert malformed_refusals(ROOT / "python" / "check_certs.py") == []
 
 
-def test_malformed_check_sabotage_is_caught() -> None:
+def test_malformed_check_sabotage_is_caught(tmp_path: Path) -> None:
     """check_certs.py with the form check skipped: the malformed faults crash or pass unnamed."""
     src = (ROOT / "python" / "check_certs.py").read_text(encoding="utf-8")
     old = "        form(s, d)\n"
     assert src.count(old) == 1
-    tmp = ROOT / "python" / f"check_certs_{SBT}_sabotage_tmp.py"
+    tmp = tmp_path / f"check_certs_{SBT}_sabotage_tmp.py"
     try:
-        tmp.write_text(src.replace(old, "        pass\n"), encoding="utf-8", newline="\n")
+        tmp.write_text(sbt.stub(src.replace(old, "        pass\n"), ROOT / "python" / "check_certs.py"),
+                       encoding="utf-8", newline="\n")
         bad = malformed_refusals(tmp)
     finally:
         tmp.unlink(missing_ok=True)

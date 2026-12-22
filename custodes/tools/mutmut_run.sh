@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mutation testing of python/custodes_cert and gates/ with mutmut ([tool.mutmut] in pyproject.toml).
 #
-# Usage: tools/mutmut_run.sh [--fresh] [--jobs N] [--stage DIR] [--plant-delete FILE:LINE] [MUTANT_GLOB ...]
+# Usage: tools/mutmut_run.sh [--fresh] [--stage-only] [--jobs N] [--stage DIR] [--plant-delete FILE:LINE] [MUTANT_GLOB ...]
+# --stage-only builds the staged tree (and a mutants/ copy of it) and exits 0 without running mutmut.
 #
 # mutmut names a mutant after its file path relative to the folder it runs in, and the tests import
 # `custodes_cert.*` and `gates.*`. So the run happens in a staged tree, never in the checkout:
@@ -32,9 +33,11 @@ JOBS=4
 FRESH=0
 GLOBS=()
 PLANT=""
+STAGE_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --fresh) FRESH=1; shift ;;
+    --stage-only) STAGE_ONLY=1; shift ;;
     --jobs) JOBS="$2"; shift 2 ;;
     --stage) STAGE="$2"; shift 2 ;;
     --plant-delete) PLANT="$2"; shift 2 ;;
@@ -50,7 +53,11 @@ rsync -a --delete --exclude __pycache__ "$ROOT/gates/" "$STAGE/gates/"
 # Only the suites that exercise custodes_cert and gates in-process are staged. The others test the python/
 # scripts (test_scripts, test_shapes_*) or other tools' steps (beartype, crosshair, ...) and need files that
 # are deliberately not staged; they could not kill a mutant here anyway.
-STAGED_TESTS=(conftest.py test_runner.py test_gui.py 'test_mut_*.py' test_sat.py)
+# ci_needs.toml: tests/conftest.py reads it in pytest_collection_modifyitems (the CI markers); release_checklist_helper.py:
+# tests/test_runner.py imports it. Left out, collection in the stage ended in an INTERNALERROR or an ImportError,
+# mutmut's stats and clean runs failed, and all mutants stayed "not checked" (19 Dec 2026, 0.1.8.3 smoke lane).
+# tests/test_smoke.py::test_the_mutation_stage_collects pins it.
+STAGED_TESTS=(conftest.py ci_needs.toml release_checklist_helper.py test_runner.py test_gui.py 'test_mut_*.py' test_sat.py)
 rm -rf "$STAGE/tests"; mkdir -p "$STAGE/tests"
 for t in "${STAGED_TESTS[@]}"; do
   for f in "$ROOT"/tests/$t; do [ -f "$f" ] && cp -p "$f" "$STAGE/tests/"; done
@@ -78,6 +85,8 @@ ln -sfn "$ROOT/targets" "$STAGE/mutants/targets"
 # tests/conftest.py loads tools/beartype_step.py by path. The claw itself is off for mutation testing: a mutant
 # must be killed by a test's assertion, and the claw would also wrap every one of the ~15k mutant functions.
 cp "$ROOT/tools/beartype_step.py" "$STAGE/mutants/tools/"
+# and imports tools/sabotage_tmp.py for its guard against weakened copies in the checkout
+cp "$ROOT/tools/sabotage_tmp.py" "$STAGE/mutants/tools/"
 # tests/test_sat.py (mapped to custodes_cert.specs_sat and custodes_cert.sat, wave 3 integration) reads the SAT
 # corpus, check_sat.py, the Lean and Rust sources and tools/sat. Symlinks to the checkout, read only: never
 # python/custodes_cert, which would shadow every mutant (STAGE/mutants/python holds only these links).
@@ -88,6 +97,14 @@ ln -sfn "$ROOT/tools/sat" "$STAGE/mutants/tools/sat"
 export CUSTODES_MUTMUT_STAGE=1   # test_sat.py skips its checkout-subprocess tests (they cannot kill a mutant)
 export CUSTODES_BEARTYPE_CLAW=0
 
+if [ "$STAGE_ONLY" = 1 ]; then
+  # Stage and stop, with the tree mutmut would copy into mutants/ (custodes_cert, gates, tests, the two TOML files)
+  # already there, so the smoke lane can collect the staged tests in seconds (smoke.mutation_stage_problems).
+  for d in custodes_cert gates tests; do rsync -a --delete --exclude __pycache__ "$STAGE/$d/" "$STAGE/mutants/$d/"; done
+  cp "$ROOT/pyproject.toml" "$ROOT/steps.toml" "$STAGE/mutants/"
+  echo "stage-only: staged in $STAGE"
+  exit 0
+fi
 cd "$STAGE"
 "$PY" -c 'import sys, mutmut.__main__, libcst, coverage, setproctitle; assert not sys._is_gil_enabled(), "GIL on"'
 

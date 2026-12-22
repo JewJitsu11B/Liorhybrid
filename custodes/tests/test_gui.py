@@ -14,6 +14,7 @@ import ctypes
 import ctypes.util
 import datetime as dt
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -559,6 +560,64 @@ def test_parse_g8_line() -> None:
     v2 = gui.parse_g8_line("[z3] sha256 toolcert.json: tampered; override refused: rule sha256 cannot be overridden")
     assert v2 is not None and v2.msg == "tampered" and not v2.overridable
     assert gui.parse_g8_line("NOTE  G8: z3: tool z3") is None
+
+
+# ------------------------------------------------------------------ App's hints resolve before load_tk
+
+# Run in a fresh Python (the claw reaches it through the conftest's sitecustomize): gui's `tk` is not bound yet,
+# and beartype has cached no forward reference. load_tk is wrapped to stop the constructor right after it runs,
+# so no display is needed; the master is a tkinter.Tk made without its __init__ (no Tcl interpreter).
+_FIRST_APP = """\
+import sys, tkinter
+from pathlib import Path
+from custodes_cert import gui
+assert "tk" not in vars(gui), "gui bound tk at import"
+class Stop(Exception):
+    pass
+real = gui.load_tk
+def load_tk():
+    real()
+    raise Stop
+gui.load_tk = load_tk
+try:
+    gui.App(tkinter.Tk.__new__(tkinter.Tk), gui.RunnerBackend(Path(sys.argv[1])))
+except Stop:
+    print("REACHED_BODY", gui.tk is tkinter)
+"""
+_FIXED_HINT = "def __init__(self, master: tkinter.Tk, backend: Backend) -> None:"
+_SABOTAGED_HINT = "def __init__(self, master: tk.Tk, backend: Backend) -> None:"
+_CLAW_ON = os.environ.get("CUSTODES_BEARTYPE_CLAW", "1") != "0"
+_PKG = Path(gui.__file__).resolve().parent   # the custodes_cert imported here (the checkout, or a staged copy)
+
+
+def _first_app(py_dir: Path) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    env["PYTHONPATH"] = str(py_dir) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    return subprocess.run([sys.executable, "-c", _FIRST_APP, str(REPO)], capture_output=True, text=True,
+                          timeout=120, check=False, env=env)
+
+
+def test_app_hint_resolves_before_load_tk() -> None:
+    """The first App() in a process passes beartype's argument check (v0.1.8.2: `master: tk.Tk` named this
+    module's alias tk, which beartype resolved as a module "tk" that does not exist, so every window test failed
+    under the claw). The window tests check the other tkinter hints, past load_tk."""
+    r = _first_app(_PKG.parent)
+    assert r.returncode == 0 and "REACHED_BODY True" in r.stdout, r.stdout + r.stderr
+
+
+def test_app_hint_sabotage_is_caught(tmp_path: Path) -> None:
+    """Planted fault: a copy of the package with the old hint `master: tk.Tk` must fail the same check, under the
+    claw, with beartype's unresolvable forward reference. Without the claw nothing checks hints: skipped."""
+    if not _CLAW_ON:
+        pytest.skip("beartype claw off: hints are not checked")
+    pkg = tmp_path / "py" / "custodes_cert"
+    shutil.copytree(_PKG, pkg, ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
+    src = (pkg / "gui.py").read_text(encoding="utf-8")
+    assert src.count(_FIXED_HINT) == 1, "the App.__init__ hint moved: update this planted fault"
+    (pkg / "gui.py").write_text(src.replace(_FIXED_HINT, _SABOTAGED_HINT), encoding="utf-8")
+    r = _first_app(tmp_path / "py")
+    assert r.returncode != 0 and "REACHED_BODY" not in r.stdout, r.stdout + r.stderr
+    assert "BeartypeCallHintPep484ForwardRefStrException" in r.stderr, r.stderr
 
 
 # ------------------------------------------------------------------ screenshots (opt-in)

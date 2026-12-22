@@ -1,5 +1,6 @@
-# Fails a push or pull request whose repository maps do not match the tracked files. Fix it by
-# committing with the pre-commit hook enabled (git config core.hooksPath .githooks).
+# R039: the repository maps are untracked build output. This job fails a push or pull request when a map generator
+# fails or is not deterministic (a second generation differs from the first). The maps themselves are published by
+# generated-docs.yml. Locally: python3 custodes/tools/git_maint.py check
 name: repo map
 
 on:
@@ -13,32 +14,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: |
-          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --check
+          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --no-pdf
+          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --no-pdf --check
       - run: |
-          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --check
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --no-pdf
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --no-pdf --check
       - name: drafts record (custodes/docs/drafts/README.md)
         run: python3 custodes/tools/drafts.py check
-
-  # The feature and fixture audit (custodes/FEATURES_AND_FIXTURES.md), generated beside the maps by the same
-  # pre-commit hook. It imports the spec registry and collects the test suite, so it needs the pinned packages
-  # of custodes/tools/requirements-lock.txt under the project's interpreter (free-threaded 3.14, as setup_env.sh).
-  feature-audit:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Free-threaded Python 3.14 (python3.14t) from deadsnakes
-        run: |
-          sudo add-apt-repository -y ppa:deadsnakes/ppa
-          sudo apt-get update
-          sudo apt-get install -y python3.14-nogil python3.14-venv python3.14-dev python3.14-tk-nogil
-      - name: Pinned packages
-        run: |
-          python3.14t -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/python" -m pip install -q --require-hashes --no-deps -r custodes/tools/requirements-lock.txt
-      - name: feature audit is current
-        run: |
-          "$RUNNER_TEMP/venv/bin/python" custodes/tools/audit/feature_audit.py --check \
-            || { "$RUNNER_TEMP/venv/bin/python" custodes/tools/audit/feature_audit.py --no-pdf --out "$RUNNER_TEMP/fresh.md"; \
-                 diff custodes/FEATURES_AND_FIXTURES.md "$RUNNER_TEMP/fresh.md" | head -n 80; exit 1; }

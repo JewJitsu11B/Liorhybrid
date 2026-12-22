@@ -2,14 +2,18 @@
 % illegible when scaled to the line width). Row 1: releases made or being made; row 2: planned.
 % Each row follows the order of work. Version numbers name the content, not the order.
 % Sources: RELEASE_CHECKLIST_v0.1.8.1.md, v0182_report.md, V0.1.9_PLAN.md (step 0b), PAPER_STANDARDS_PLAN.md.
+% Evening update, 18 December 2026: pull requests 97 to 100 as read with gh pr view (97 and 98 merged, 99 and 100 open).
+% Fifth pass, 19 December 2026 (updates 3): 101, 128, 129 merged; the rehearsal ended 10:01 MST (22 of 31 steps); v0.1.8.2 published 09:59:59 MST from a stale commit and yanked; 130 rebased, typing fixed (dd78f76), open; 126 open.
+% Fourth pass, 19 December 2026 (updates 2): 122, 123, 125, 127 merged; 101 and 126 open (not drawn); the release relaunch failed G0 (fixed by 123); a cold rehearsal started 08:18 MST, no result.
+% Night update, 19 December 2026: 99, 100, 102, 103 and 105 to 107 merged; v0.1.8.2 signed release run failed and stopped (01:21 MST); v0.1.9 step 0 started.
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
   fam/.style={draw,rounded corners=2pt,align=left,text width=3.25cm,inner sep=3pt,minimum height=1.0cm},
   done/.style={fam,fill=green!14,draw=green!45!black},
   prog/.style={fam,fill=yellow!22,draw=orange!70!black},
   plan/.style={fam,fill=black!4,draw=black!50},
-  hard/.style={fam,fill=blue!6,draw=blue!50!black},
+  hard/.style={fam,fill=green!14,draw=blue!50!black,thick},
   sem/.style={fam,fill=violet!7,draw=violet!60!black},
-  goal/.style={fam,fill=red!5,draw=red!55!black,very thick},
+  goal/.style={fam,fill=cyan!6,draw=cyan!45!black,very thick},
   asp/.style={fam,fill=white,draw=black!50,dashed},
   cand/.style={fam,fill=orange!6,draw=orange!80!black,dash dot,thick},
   key/.style={draw,rounded corners=2pt,minimum width=0.5cm,minimum height=0.3cm},
@@ -30,9 +34,9 @@
   \node[done] at (0,-2*\dy) {\textbf{Probability (partial)}: marginals, Farkas no-coupling witnesses};
   % v0.1.6
   \node[done] (f1) at (\dx,0) {\textbf{F1 Optimization}: LP optimal, infeasible, unbounded (commit 97b5c77)};
-  \node[done] (f2) at (\dx,-\dy) {\textbf{F2 Strategic games}: 14 claim kinds, Nash to interval games (PR 59)};
-  \node[done] at (\dx,-2*\dy) {\textbf{Dependency pinning}: hashed lock file, actions pinned by SHA (PR 59)};
-  \node[done] at (\dx,-3*\dy) {\textbf{Planted cases}: 9 new G0 cases for F1 and F2, 115 in all (PR 60)};
+  \node[done] (f2) at (\dx,-\dy) {\textbf{F2 Strategic games}: 14 claim kinds, Nash to interval games (pull request~59)};
+  \node[done] at (\dx,-2*\dy) {\textbf{Dependency pinning}: hashed lock file, actions pinned by SHA (pull request~59)};
+  \node[done] at (\dx,-3*\dy) {\textbf{Planted cases}: 9 new G0 cases for F1 and F2, 115 in all (pull request~60)};
   \draw[->,thick,black!55] (f1) -- (f2);
   % v0.1.8
   \node[done] at (2*\dx,0) {\textbf{Build once}, release rule gaps closed, replay binaries pinned by hash};
@@ -41,24 +45,27 @@
   \node[done] at (2*\dx,-3*\dy) {\textbf{Signed} receipts; sandbox; \textbf{attacks}, 31 of 31 refused};
   \node[hard] at (2*\dx,-4*\dy) {\textbf{Library}: per-declaration certificates on demand; signed reuse};
   % v0.1.8.1
-  \node[done] at (3*\dx,0) {\textbf{Released 18 Dec.\ 2026}: PyPI; GitHub release with 4 assets; signed battery after it: \textbf{refused} (G8)};
+  \node[done] at (3*\dx,0) {\textbf{Released 18 December 2026}: PyPI; GitHub release with 4 assets; signed battery after it: \textbf{refused} (G8)};
   \node[done] at (3*\dx,-\dy) {\textbf{F3 Collective decision}: Condorcet, voting rules, manipulation};
   \node[done] at (3*\dx,-2*\dy) {\textbf{F3b Social choice by SAT}: Arrow, 3 voters, 3 alternatives};
   \node[done] at (3*\dx,-3*\dy) {\textbf{Coalitions}; \textbf{minimal infeasibility}: Farkas set, every condition needed};
   \node[done] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}; \textbf{marginal problems}: bounds over matching joints};
   \node[hard] at (3*\dx,-5*\dy) {\textbf{Release tooling}: preflight, record-only steps, release principal, incident log, pass ledger};
   % v0.1.8.2
-  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean}, self-test from an install (PR 84, open)};
-  \node[prog] at (4*\dx,-\dy) {\textbf{WORKSPACE gate}, 9 planted cases; release \texttt{verify} job; awaits full battery};
-  % legend (row 1, right)
-  \node[key,fill=green!14,draw=green!45!black] (k1) at (4*\dx-1.5,-2.35*\dy) {};\node[right] at (k1.east) {verified (released)};
-  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (4*\dx-1.5,-2.35*\dy-0.5) {};\node[right] at (k2.east) {in progress};
-  \node[key,fill=black!4,draw=black!50] (k3) at (4*\dx-1.5,-2.35*\dy-1.0) {};\node[right] at (k3.east) {future work};
-  \node[key,fill=blue!6,draw=blue!50!black] (k4) at (4*\dx-1.5,-2.35*\dy-1.5) {};\node[right] at (k4.east) {hardening};
-  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (4*\dx-1.5,-2.35*\dy-2.0) {};\node[right] at (k7.east) {semiotics corpora};
-  \node[key,fill=red!5,draw=red!55!black,very thick] (k5) at (4*\dx-1.5,-2.35*\dy-2.5) {};\node[right] at (k5.east) {v0.2 requirement};
-  \node[key,draw=black!50,dashed] (k6) at (4*\dx-1.5,-2.35*\dy-3.0) {};\node[right] at (k6.east) {aspiration};
-  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (4*\dx-1.5,-2.35*\dy-3.5) {};\node[right] at (k8.east) {design candidate};
+  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean} (pull request~84, \textbf{merged}; published in error, yanked)};
+  \node[prog] at (4*\dx,-\dy) {\textbf{Release run}: 2 steps failed (e370b6f); rehearsal 22 of 31 steps (569375b); smoke lane first};
+  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 ledger}; release reuse of verified entries (pull requests~99, 107: \textbf{merged})};
+  \node[prog] at (4*\dx,-3*\dy) {\textbf{Self-test} beside the battery, sampled (pull requests~100, 105: \textbf{merged})};
+  \node[prog] at (4*\dx,-4*\dy) {\textbf{Git maintenance}; FAMSCOPE exclusion; CI type checks (pull requests~97, 98, 101): \textbf{merged}};
+  % legend (row 1, left, under v0.1.5; moved from the right to make room for the v0.1.8.2 items)
+  \node[key,fill=green!14,draw=green!45!black] (k1) at (-1.5,-2.85*\dy) {};\node[right] at (k1.east) {verified (released)};
+  \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
+  \node[key,fill=black!4,draw=black!50] (k3) at (-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
+  \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening (released)};
+  \node[key,fill=violet!7,draw=violet!60!black] (k7) at (-1.5,-2.85*\dy-1.8) {};\node[right] at (k7.east) {semiotics corpora};
+  \node[key,fill=cyan!6,draw=cyan!45!black,very thick] (k5) at (-1.5,-2.85*\dy-2.25) {};\node[right] at (k5.east) {v0.2 requirement};
+  \node[key,draw=black!50,dashed] (k6) at (-1.5,-2.85*\dy-2.7) {};\node[right] at (k6.east) {aspiration};
+  \node[key,fill=orange!6,draw=orange!80!black,dash dot,thick] (k8) at (-1.5,-2.85*\dy-3.15) {};\node[right] at (k8.east) {design candidate};
   % ================= row 2: planned =================
   \node[rowlab] at (-1.7,\rtwo+1.75) {Planned (in the order of work)};
   \draw[->,thick,black!50] (-1.8,\rtwo+0.95) -- (4*\dx+1.9,\rtwo+0.95);
@@ -68,22 +75,24 @@
   \node[rel] at (3*\dx,\rtwo+1.0) {v0.2.1: standards};
   \node[rel] at (4*\dx,\rtwo+1.0) {after v0.2};
   % v0.1.9
-  \node[plan] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3 procedures, planted faults, interaction gaps)};
-  \node[plan] at (0,\rtwo-\dy) {\textbf{Step 0}: a \textbf{Rust re-check for every spec}; new gap kind; G0 case};
+  \node[prog] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3 procedures, planted faults, mutation scope): built on branches};
+  \node[prog] at (0,\rtwo-\dy) {\textbf{Step 0}: a \textbf{Rust re-check for every spec}: 46 of 46, built on a branch};
   \node[sem] at (0,\rtwo-2*\dy) {\textbf{Semiotics}: local-to-global readings; semantic holonomy ($S_3$)};
   \node[sem] at (0,\rtwo-3*\dy) {\textbf{Semiotics}: signaling games, exposure effects, persuasion corpus};
   \node[plan] at (0,\rtwo-4*\dy) {\textbf{Imaging fidelity}: conversions, stacked tolerances, registrations};
   % v0.1.10
   \node[plan] at (\dx,\rtwo) {\textbf{Cert Library of Alexandria}: find what is certified, fail-fast checks, lint drafts};
   \node[plan] at (\dx,\rtwo-\dy) {\textbf{Its lemma certificates}: Mathlib and Physlib replayed on first use, signed, reused};
+  \node[plan] at (\dx,\rtwo-2*\dy) {\textbf{Addressing} (planned): derived address; namespace \texttt{cert.cat.kan.left}; SQLite index};
   % v0.2
   \node[goal] at (2*\dx,\rtwo) {\textbf{Phase 2, suppression}: every cataloged attack refused for its named reason};
   \node[goal] at (2*\dx,\rtwo-\dy) {\textbf{Public alpha}: paper review, local files in the GUI, clean install, CI green};
   % v0.2.1
   \node[plan] at (3*\dx,\rtwo) {\textbf{Regulator}: signed, locked applicability ruling; core and four profiles};
   \node[plan] at (3*\dx,\rtwo-\dy) {\textbf{Auditor}: artifacts only, planted faults, signed sign-off; \texttt{Review.lean}};
-  \node[plan] at (3*\dx,\rtwo-2*\dy) {\textbf{Synthesis-paper stress test}: locked protocol, raters calibrated, baselines};
+  \node[plan] at (3*\dx,\rtwo-2*\dy) {\textbf{Synthesis-paper stress test}: run once 18 December 2026; acceptable after listed revisions; rev.~1 draft};
   \node[cand] at (3*\dx,\rtwo-3*\dy) {\textbf{Admissible discretion}: Kan band, forced / permitted / excluded};
+  \node[plan] at (3*\dx,\rtwo-4*\dy) {\textbf{Retrospective discovery benchmark}: preregistered, two arms, H1 to H6 (planned)};
   % after v0.2
   \node[plan] at (4*\dx,\rtwo) {\textbf{F5 Nonlinear optimization and dynamics}: duality gaps, SOS, Lyapunov, Arb};
   \node[plan] at (4*\dx,\rtwo-\dy) {\textbf{Then}: probability completed, entropy inequalities, curvature};

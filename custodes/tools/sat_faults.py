@@ -46,6 +46,7 @@ Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
 G2 = ROOT / "gates" / "g2_axioms.py"
 sys.path.insert(0, str(PY))
 sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402  (unique names for the sabotage copies)
 from custodes_cert import run as crun, schema, specs, specs_sat  # noqa: E402
 
 if sys.version_info >= (3, 11):
@@ -60,6 +61,7 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
 CORPUS = PY / "corpus" / "sat"
 SATIS = CORPUS / "satisfiable"
 FAULTS = PY / "faults" / "sat"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -270,7 +272,7 @@ def sabotage_copy(src_path: Path, label: str, old: str, new: str, tmp: Path, run
     src = src_path.read_text(encoding="utf-8")
     ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
     try:
-        tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+        tmp.write_text(sbt.stub(src.replace(old, new), src_path), encoding="utf-8", newline="\n")
         leaked = run_one(tmp)
         ok(f"sabotage [{label}]: caught, the weakened {layer} lets {must_pass} through (got {leaked})",
            must_pass in leaked)
@@ -295,7 +297,7 @@ def sabotage_recheck() -> None:
         return [str(f["id"]) for f in faults if sub([str(tmp), str(FAULTS / f["file"])])[0] == 0]
 
     for label, old, new, must_pass in RECHECK_SABOTAGE:
-        sabotage_copy(PY / "check_sat.py", label, old, new, PY / "check_sat_sabotage_tmp.py", run_one, must_pass,
+        sabotage_copy(PY / "check_sat.py", label, old, new, sbt.outside("check_sat"), run_one, must_pass,
                       "re-check")
 
 
@@ -305,13 +307,13 @@ def sabotage_schema() -> None:
              ("decoder ids need not increase", "sid <= prev:", "sid < prev:", "_lrat", "sat_id_reused")]
     src = (PY / "custodes_cert" / "specs_sat.py").read_text(encoding="utf-8")
     for label, old, new, fn, fid in cases:
-        path = PY / "custodes_cert" / "specs_sat_sabotage_tmp.py"
+        path = sbt.outside("specs_sat")
         orig = getattr(specs_sat, fn)
         ok(f"sabotage [{label}]: target text present once", src.count(old) == 1)
         try:
             path.write_text(src.replace(old, new).replace("_specs.SPECS.update(SPECS)", "").replace(
                 "_specs.PRODUCERS.update(PRODUCERS)", ""), encoding="utf-8", newline="\n")
-            ns: dict[str, Any] = {"__name__": "custodes_cert.specs_sat_sabotage_tmp", "__package__": "custodes_cert"}
+            ns: dict[str, Any] = {"__name__": "custodes_cert." + sbt.stem("specs_sat"), "__package__": "custodes_cert"}
             exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), ns)  # noqa: S102
             setattr(specs_sat, fn, ns[fn])   # the decoder in use for this check only
             ok(f"sabotage [{label}]: caught, the weakened decoder accepts {fid}",
@@ -332,7 +334,7 @@ def sabotage_z3() -> None:
 
     sabotage_copy(Z3, "Z3 sat taken as unsat", "    if r == z3.unsat:\n        return True, f\"unsat: no assignment",
                   "    if r in (z3.unsat, z3.sat):\n        return True, f\"unsat: no assignment",
-                  Z3.with_name("z3_certs_sabotage_tmp.py"), run_one, "sat_input_deleted", "Z3")
+                  sbt.outside("z3_certs"), run_one, "sat_input_deleted", "Z3")
 
 
 HB_SABOTAGE: list[tuple[str, str, str, str]] = [
@@ -347,7 +349,7 @@ HB_SABOTAGE: list[tuple[str, str, str, str]] = [
 
 def sabotage_heartbeats() -> None:
     def run_one(tmp: Path) -> list[str]:
-        mod = load_module(tmp, "g2_axioms_sabotage_tmp")
+        mod = load_module(tmp, sbt.stem("g2_axioms"))
         got = heartbeat_run(mod)
         # the case passes under the weakened rule when the rule it targets no longer fires
         want = {n: r for n, _t, _s, r in HB_CASES}
@@ -355,7 +357,7 @@ def sabotage_heartbeats() -> None:
                 and not any(x.startswith(str(want[n]) + ":") for x in fails)]
 
     for label, old, new, must_pass in HB_SABOTAGE:
-        sabotage_copy(G2, label, old, new, G2.with_name("g2_axioms_sabotage_tmp.py"), run_one, must_pass,
+        sabotage_copy(G2, label, old, new, sbt.outside("g2_axioms"), run_one, must_pass,
                       "heartbeat rule")
 
 
@@ -363,12 +365,12 @@ def sabotage_scope() -> None:
     src = (PY / "custodes_cert" / "specs_sat.py").read_text(encoding="utf-8")
     old = "if _CITES_CERT.search(para) and _AS_THEOREM.search(para) and not _REDUCTION.search(para):"
     new = "if _CITES_CERT.search(para) and False and not _REDUCTION.search(para):"
-    path = PY / "custodes_cert" / "specs_sat_sabotage_tmp.py"
+    path = sbt.outside("specs_sat")
     ok("sabotage [scope rule: theorem wording ignored]: target text present once", src.count(old) == 1)
     try:
         path.write_text(src.replace(old, new).replace("_specs.SPECS.update(SPECS)", "").replace(
             "_specs.PRODUCERS.update(PRODUCERS)", ""), encoding="utf-8", newline="\n")
-        ns: dict[str, Any] = {"__name__": "custodes_cert.specs_sat_sabotage_tmp", "__package__": "custodes_cert"}
+        ns: dict[str, Any] = {"__name__": "custodes_cert." + sbt.stem("specs_sat"), "__package__": "custodes_cert"}
         exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), ns)  # noqa: S102
         res = scope_layer(ns["scope_violations"])
         ok("sabotage [scope rule: theorem wording ignored]: caught, as_theorem passes the weakened rule",
@@ -393,7 +395,7 @@ end
 def sabotage_lean() -> None:
     c = load(FAULTS / "sat_no_empty.json")
     defs = "\n".join(specs_sat.BSatUnsat().lean_defs(specs_sat.BSatUnsat().decode(c["data"])))
-    f = ROOT / ".work" / "certs" / "Sat_sabotage_tmp.lean"
+    f = ROOT / ".work" / "certs" / sbt.name("Sat", ".lean")
     f.parent.mkdir(parents=True, exist_ok=True)
     try:
         f.write_text(LEAN_SABOTAGE.format(defs=defs), encoding="utf-8", newline="\n")

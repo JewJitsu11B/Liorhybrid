@@ -213,3 +213,29 @@ def test_pre_errata_copy_required_and_byte_exact(tmp_path: Path, monkeypatch: py
     copy.unlink()
     assert any("pre-errata copy missing" in b for b in errata.pre_errata_problems([ed]))
     assert errata.pre_errata_problems([dict(ed, errata=None)]) == []
+
+
+def test_erratum_in_an_included_file() -> None:
+    files = {"t.tex": DOC.encode(), "sec.tex": b"Delta is wrong too."}
+    m = manifest(erratum=[{"id": "E1", "where": "sec", "file": "sec.tex", "original": "Delta is wrong too.",
+                           "corrected": "Delta is right.", "correction": "fixed", "reason": "it was wrong"}])
+    out = errata.apply_errata(files, m, Path("."))
+    assert out["sec.tex"] == b"\\errloc{E1}\\erratum{E1}{Delta is right.}"
+    main = out["t.tex"].decode()
+    assert "Beta is wrong here." in main and "\\erratum{E1}" not in main and "E1" in main.split("\\end{document}")[0]
+    m["erratum"][0]["file"] = "missing.tex"
+    with pytest.raises(errata.SetupError, match="erratum E1: missing.tex is not a released file"):
+        errata.apply_errata(files, m, Path("."))
+    m["erratum"][0]["file"] = "sec.tex"
+    m["erratum"][0]["original"] = "absent"
+    with pytest.raises(errata.SetupError, match="erratum E1 \\(sec.tex\\): expected exactly one occurrence"):
+        errata.apply_errata(files, m, Path("."))
+    m["erratum"][0].update(original="Delta is wrong too.", label_at="Gamma")
+    with pytest.raises(errata.SetupError, match="label_at works in the main file only"):
+        errata.apply_errata(files, m, Path("."))
+
+
+def test_box_states_what_is_unchanged() -> None:
+    assert "with no change to any result, count or claim. " in run(manifest())
+    out = run(manifest(unchanged="; no measured count changes"))
+    assert "corrected in this edition; no measured count changes. " in out and "no change to any result" not in out

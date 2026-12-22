@@ -111,8 +111,8 @@ def red_box(m: dict[str, Any]) -> str:
         "bottom=2pt]\n"
         f"{{\\small\\textbf{{\\textcolor{{red!70!black}}{{Errata ({m['date']}).}}}} "
         + (f"After its release, this edition was found to contain {n} error{'s' if n != 1 else ''} ({m['found_by']}). "
-           f"{'They are' if n != 1 else 'It is'} corrected in this edition, with no change to any result, count or "
-           "claim. "
+           f"{'They are' if n != 1 else 'It is'} corrected in this edition"
+           + str(m.get("unchanged", ", with no change to any result, count or claim")) + ". "
            "\\textbf{Corrected text is \\errul{underlined in red}.} " if n else
            "No error has been found in this edition since its release; it has received additions only, with no "
            "change to any result, count or claim. \\textbf{Added text is marked \\errul{underlined in red}.} ")
@@ -183,8 +183,17 @@ def apply_errata(files: dict[str, bytes], m: dict[str, Any], manifest_dir: Path)
             raise SetupError(f"erratum {eid}: a correction must stay inside one paragraph")
         prot = "\\protect" if e.get("protect") else ""
         loc = "" if e.get("label_at") else f"\\errloc{{{eid}}}"
-        t = once(t, e["original"], f"{loc}{prot}\\erratum{{{eid}}}{{{e['corrected']}}}", f"erratum {eid}")
+        marked = f"{loc}{prot}\\erratum{{{eid}}}{{{e['corrected']}}}"
+        f = e.get("file", main)
+        if f == main:
+            t = once(t, e["original"], marked, f"erratum {eid}")
+        elif f in out:  # a released file the main file includes (\\input): the macros are defined before it
+            out[f] = once(out[f].decode("utf-8"), e["original"], marked, f"erratum {eid} ({f})").encode()
+        else:
+            raise SetupError(f"erratum {eid}: {f} is not a released file")
         if e.get("label_at"):
+            if f != main:
+                raise SetupError(f"erratum {eid}: label_at works in the main file only")
             t = once(t, e["label_at"], f"\\errloc{{{eid}}}{e['label_at']}", f"erratum {eid} label_at")
         for rep in e.get("replace_file", []):
             if rep["target"] not in out:

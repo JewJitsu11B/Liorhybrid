@@ -2,12 +2,15 @@
 """Generate FEATURES_AND_FIXTURES.md and FEATURES_AND_FIXTURES.pdf: the feature and fixture audit of Custodiet.
 
 Usage:
-  feature_audit.py [--root ROOT] [--out FILE] [--check] [--no-pdf]
+  feature_audit.py [--root ROOT] [--out FILE] [--check] [--no-pdf] [--source-sha SHA]
 
   --root    the custodes folder to audit (default: the one holding this script)
   --out     the Markdown file to write (default: ROOT/FEATURES_AND_FIXTURES.md; the PDF goes beside it)
   --check   do not write; exit 1 if the Markdown file is missing or differs from a fresh generation
   --no-pdf  write only the Markdown file
+  --source-sha  state this commit id in the Markdown and the PDF (CI); omitted: no commit id
+
+The output is untracked (R039): CI generates it from each commit with --source-sha and publishes it.
 
 Everything is read from the repository: the spec registry (imported in a separate process with the checked
 folder's own python/ on the path), the Lean sources, gates/gates.toml and the gate fixtures, steps.toml, the
@@ -18,7 +21,7 @@ tools/audit/checker_modules.toml), the declared conditions and fault tags (pytho
 Rust re-check match arms (rust/custodes-check/src), and `pytest --collect-only -q` over tests/ (collection only,
 nothing is run). Every gap kind is a constant K_* listed in GAP_KINDS; tests/test_audit_fixtures.py plants one
 instance of each in tests/fixtures/audit/fake_repo and sabotages each rule. Descriptions are one line read
-from each source (docstring, TOML field, leading comment). Output is deterministic (no dates, no commit ids),
+from each source (docstring, TOML field, leading comment). Output is deterministic (no dates; a commit id only when --source-sha is given),
 so an unchanged tree gives byte-identical Markdown. The PDF is rendered by tools/repo_map/repo_map.py's
 `write_pdf` and rebuilt only when the Markdown changes.
 """
@@ -30,6 +33,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -121,6 +125,7 @@ K_API = "API verbs not readable"
 K_BASELINE = "re-check script without a baseline count"
 K_GENERATOR = "corpus without a generator script"
 K_ZERO_TESTS = "test file collecting 0 tests"
+K_COLLECT = "test file that could not be collected"
 K_CLAIMS = "re-check script not in the claim map"
 K_MUT_NONE = "spec checker not under mutation testing"
 K_MUT_RATE = "spec checker below the mutation kill rate"
@@ -130,8 +135,8 @@ K_COND_ALONE = "condition without a fault that breaks it alone"
 K_COND_UNTAGGED = "planted fault without a condition tag"
 K_COND_STALE = "stale or unknown condition tag"
 GAP_KINDS = (K_LEAN, K_RECHECK, K_Z3, K_RUST_FORM, K_RUST_RECHECK, K_FAULTS, K_GATE_DIR, K_GATE_FAIL, K_GATE_PASS,
-             K_TIMEOUT, K_EXIT_GUI, K_API, K_BASELINE, K_GENERATOR, K_ZERO_TESTS, K_CLAIMS, K_MUT_NONE, K_MUT_RATE,
-             K_MUT_SURV, K_COND_NONE, K_COND_ALONE, K_COND_UNTAGGED, K_COND_STALE)
+             K_TIMEOUT, K_EXIT_GUI, K_API, K_BASELINE, K_GENERATOR, K_ZERO_TESTS, K_COLLECT, K_CLAIMS, K_MUT_NONE,
+             K_MUT_RATE, K_MUT_SURV, K_COND_NONE, K_COND_ALONE, K_COND_UNTAGGED, K_COND_STALE)
 
 # Kill-rate floor for a spec's checker modules: killed / mutants, equivalent mutants NOT counted as killed (so a
 # long equivalence list cannot carry a module). Basis: the lowest per-module ratio of the measured distribution in
@@ -329,11 +334,21 @@ def probe_specs(root: Path) -> dict[str, Any]:
     return out
 
 
+class CollectionFailed(RuntimeError):
+    """An input the audit counts could not be collected; the audit is not written (rule R011)."""
+
+
 def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
     """Per test file, the number of tests `pytest --collect-only -q` collects; and the collection errors."""
-    env = dict(os.environ, PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1")
-    r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests"],
-                       cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
+    # Collection must depend on the source tree alone. Some tests parametrize over machine-local state (the G3
+    # wrapper regression test lists the units of ~/.cache/custodes/alexandria/ledger), so collection runs with an
+    # empty temporary HOME and without the CUSTODES_REGRESS_* overrides; otherwise the committed count differs
+    # between a maintainer's machine and CI.
+    with tempfile.TemporaryDirectory(prefix="feature_audit_home_") as home:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CUSTODES_REGRESS_")}
+        env.update(PYTHONPATH=str(root / "python"), PYTHONDONTWRITEBYTECODE="1", HOME=home)
+        r = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+                            "tests"], cwd=root, env=env, capture_output=True, text=True, timeout=COLLECT_TIMEOUT_S)
     counts: Counter[str] = Counter()
     errors: list[str] = []
     for ln in r.stdout.splitlines():
@@ -343,6 +358,13 @@ def collect_tests(root: Path) -> tuple[dict[str, int], list[str]]:
         if m and m.group(1) not in errors:
             errors.append(m.group(1))
     files = sorted(p for p in (root / "tests").glob("test_*.py"))
+    if files and not counts:
+        # Rule R011 (owner, 2026-12-19): a generator that cannot collect an input it counts fails and writes
+        # nothing. Collection under an interpreter without pytest reported 0 tests in every file and was committed.
+        raise CollectionFailed(
+            f"pytest collected 0 tests from {len(files)} test files under {sys.executable} (rc {r.returncode}): "
+            f"{(r.stderr or r.stdout).strip().splitlines()[-1:] or ['no output']}; run the generator with the "
+            "project interpreter (one with pytest), e.g. ~/.venvs/custodes/bin/python")
     return {rel(root, p): counts.get(rel(root, p), 0) for p in files}, sorted(errors)
 
 
@@ -1072,14 +1094,24 @@ def sec_attacks(f: Facts) -> Section:
 
 def sec_tests(f: Facts) -> Section:
     counts, errors = collect_tests(f.root)
-    t = Table(["test file", "tests collected"], [[f"`{k}`", str(v)] for k, v in counts.items()])
+    # Three states (rule R011): collected n (n may be 0), or unknown when collection of that file failed. A failed
+    # observation is never reported as zero, never counted in the total, and never reported as a 0-test gap.
+    failed = set(errors)
+    t = Table(["test file", "tests collected"],
+              [[f"`{k}`", "unknown (collection error)" if k in failed else str(v)] for k, v in counts.items()])
     for k, v in counts.items():
-        if v == 0:
-            f.gap(K_ZERO_TESTS, f"`{k}`" + (" (collection error)" if k in errors else ""))
+        if k in failed:
+            f.gap(K_COLLECT, f"`{k}`")
+        elif v == 0:
+            f.gap(K_ZERO_TESTS, f"`{k}`")
     blocks: list[Block] = ["Counted by `pytest --collect-only -q tests` (collection only; nothing is run).", t]
     if errors:
         blocks.append("Collection errors: " + ", ".join(f"`{e}`" for e in errors) + ".")
-    return Section("Test suite", f"{plural(sum(counts.values()), 'test')} in {plural(len(counts), 'file')}.", blocks)
+    known = {k: v for k, v in counts.items() if k not in failed}
+    total = f"{plural(sum(known.values()), 'test')} in {plural(len(known), 'file')}"
+    if failed:
+        total += f"; {plural(len(failed), 'file')} could not be collected (count unknown)"
+    return Section("Test suite", total + ".", blocks)
 
 
 def sec_claims(f: Facts) -> Section:
@@ -1199,11 +1231,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--out")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--no-pdf", action="store_true")
+    ap.add_argument("--source-sha", type=repo_map.sha_arg,
+                    help="state this commit id in the output (CI); without it the output has no commit id")
     a = ap.parse_args(argv)
+    source_sha: str | None = a.source_sha
     root = Path(str(a.root)).resolve()
     md_path = Path(str(a.out)).resolve() if a.out else root / OUT_MD
     pdf_path = md_path.with_suffix(".pdf")
     sections, md = build(root)
+    if source_sha:
+        md = repo_map.stamp_md(md, source_sha)
     old = md_path.read_text(encoding="utf-8") if md_path.is_file() else None
     if a.check:
         if old != md:
@@ -1216,7 +1253,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open(md_path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(md)
     if not a.no_pdf and (changed or not pdf_path.exists()):
-        note = f"Generated by {SCRIPT_REL}; do not edit by hand. {len(sections)} sections."
+        note = f"Generated by {SCRIPT_REL}; do not edit by hand. {len(sections)} sections." \
+            + (f" Source commit {source_sha}." if source_sha else "")
         repo_map.write_pdf(pdf_rows(sections), TITLE, "fs", 0, str(pdf_path), note=note)
     print(f"feature_audit: {'updated' if changed else 'unchanged'} {md_path}")
     return 0

@@ -31,8 +31,8 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
     def toml_loads(text: str) -> dict[str, Any]:
         raise SystemExit("build_conditions.py needs Python 3.11+ (tomllib)")
 
-from condition_eval import SPECS as EVAL_SPECS  # noqa: E402
-from condition_eval import broken  # noqa: E402
+from tools.condition_eval import SPECS as EVAL_SPECS  # noqa: E402
+from tools.condition_eval import broken  # noqa: E402
 
 OUT = ROOT / "python" / "faults" / "conditions.toml"
 M, FM = "math", "form"

@@ -1,0 +1,63 @@
+{
+ "schema": "custodes.runreport/1",
+ "planted": "fail_warm_skip_g3",
+ "release": true,
+ "cold": false,
+ "steps": [
+  {
+   "step": "g0",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g1",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g2",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g3",
+   "kind": "decide",
+   "status": "SKIP"
+  },
+  {
+   "step": "g4",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g5",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g6",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g7",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "g8",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "pytest",
+   "kind": "decide",
+   "status": "PASS"
+  },
+  {
+   "step": "mypy",
+   "kind": "decide",
+   "status": "PASS"
+  }
+ ]
+}

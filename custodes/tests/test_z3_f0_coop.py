@@ -3,7 +3,7 @@ specs (family lp, as they sit on F1) and the planted faults of Q.marg_lower, in 
 
 Each procedure decides every claim in its corpus, refutes or refuses its planted faults (the Z3 manifest's own
 and every python/faults/*/faults.toml entry for its spec), and has its own sabotage: a copy named
-z3_certs_<case>_sabotage_tmp.py next to the original (deleted in a finally block) that must let a named
+z3_certs_<case>_sabotage_tmp.py in tmp_path (deleted in a finally block) that must let a named
 fault through. No Lean here."""
 from __future__ import annotations
 
@@ -16,6 +16,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402
+
 Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
 FIX = ROOT / "tools" / "independent" / "fixtures" / "z3"
 COOP_FAULTS = ROOT / "python" / "faults" / "coop"
@@ -106,18 +109,18 @@ def test_full_sweep_runs_the_new_families_and_external_faults() -> None:
     assert r.stdout.rstrip().endswith("FAIL=0"), r.stdout[-300:]
 
 
-def test_a_stale_witness_only_entry_stops_the_run() -> None:
+def test_a_stale_witness_only_entry_stops_the_run(tmp_path: Path) -> None:
     """The witness-only list cannot silently outlive the fault it names: a sabotaged manifest naming a fault
     that does not exist must stop the sweep (exit 2), so the list cannot hide anything."""
     man = FIX / "faults.toml"
     src = Z3.read_text()
-    sab = Z3.with_name(f"z3_certs_stale_wo_{SBT}_sabotage_tmp.py")
-    sab_man = FIX / f"faults_stale_wo_{SBT}_sabotage_tmp.toml"
+    sab = tmp_path / f"z3_certs_stale_wo_{SBT}_sabotage_tmp.py"
+    sab_man = tmp_path / f"faults_stale_wo_{SBT}_sabotage_tmp.toml"
     old = 'man_path = FIX / "faults.toml"'
     assert src.count(old) == 1
     try:
         sab_man.write_text(man.read_text().replace('fault = "coop_cover_twice"', 'fault = "coop_no_such_fault"'))
-        sab.write_text(src.replace(old, f'man_path = FIX / "{sab_man.name}"'))
+        sab.write_text(sbt.stub(src.replace(old, f"man_path = Path({str(sab_man)!r})"), Z3))
         r = _run(sab)
     finally:
         sab.unlink(missing_ok=True)
@@ -160,16 +163,17 @@ SABOTAGE = [
 
 
 @pytest.mark.parametrize("case,edits,fault", SABOTAGE, ids=[c for c, _e, _f in SABOTAGE])
-def test_each_procedure_sabotage_lets_its_fault_through(case: str, edits: list[tuple[str, str]], fault: Path) -> None:
+def test_each_procedure_sabotage_lets_its_fault_through(tmp_path: Path, case: str, edits: list[tuple[str, str]],
+                                                        fault: Path) -> None:
     honest = _run(Z3, fault)
     assert "CONFIRMED" not in honest.stdout, honest.stdout
     src = Z3.read_text()
     for old, _new in edits:
         assert src.count(old) == 1, (case, old)
         src = src.replace(old, _new)
-    sab = Z3.with_name(f"z3_certs_{case}_{SBT}_sabotage_tmp.py")      # next to the original: same ROOT
+    sab = tmp_path / f"z3_certs_{case}_{SBT}_sabotage_tmp.py"      # a stub: its ROOT is still the checkout
     try:
-        sab.write_text(src)
+        sab.write_text(sbt.stub(src, Z3))
         r = _run(sab, fault)
     finally:
         sab.unlink(missing_ok=True)

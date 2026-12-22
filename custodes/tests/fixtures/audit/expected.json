@@ -12,11 +12,11 @@
   "Planted faults per family": "17 planted faults.",
   "Corpora": "2 corpus certificates in 2 corpus folders.",
   "Attack catalogue": "1 entry in `gates/fixtures/attacks/`.",
-  "Test suite": "1 test in 2 files.",
+  "Test suite": "1 test in 2 files; 1 file could not be collected (count unknown).",
   "Self-test pool and claim map": "1 count claim, 1 total claim, 0 mutants, 0 scripts not in any total.",
   "Mutation score per spec checker": "3 measured modules, 11 of 12 specs with every checker module measured.",
   "Conditions and fault tags": "13 conditions declared for 11 specs (1 implied by others), 16 tags (2 out of scope) on 15 taggable faults.",
-  "Gaps found while auditing": "27 gaps of 23 kinds."
+  "Gaps found while auditing": "28 gaps of 24 kinds."
  },
  "gap": [
   {
@@ -126,6 +126,10 @@
   {
    "kind": "test file collecting 0 tests",
    "item": "`tests/test_empty.py`"
+  },
+  {
+   "kind": "test file that could not be collected",
+   "item": "`tests/test_uncollectable.py`"
   }
  ]
 }

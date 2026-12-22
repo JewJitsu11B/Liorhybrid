@@ -24,6 +24,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))   # `tools.repo_map` and `tools.audit` for the audit module and its copies
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SCRIPT = ROOT / "tools" / "audit" / "feature_audit.py"
 FIX = ROOT / "tests" / "fixtures" / "audit"
@@ -71,7 +72,7 @@ def real() -> tuple[list[tuple[str, str]], dict[str, str], str]:
 def sabotaged(tmp_path: Path, old: str, new: str, tag: str) -> ModuleType:
     assert SOURCE.count(old) == 1, f"sabotage anchor must occur exactly once: {old!r} ({SOURCE.count(old)})"
     copy = tmp_path / f"feature_audit_{tag}_sabotage_tmp.py"
-    copy.write_text(SOURCE.replace(old, new), encoding="utf-8")
+    copy.write_text(sbt.stub(SOURCE.replace(old, new), SCRIPT), encoding="utf-8")
     try:
         return load(copy, f"feature_audit_{tag}_sabotage_tmp")
     finally:
@@ -149,6 +150,7 @@ COUNT_SABOTAGE = [
     ("attacks", 'for d in subdirs(root / "gates" / "fixtures" / "attacks"):',
      'for d in subdirs(root / "gates" / "fixtures" / "attacks")[1:]:'),
     ("tests collected", 'counts[ln.split("::", 1)[0]] += 1', 'counts[ln.split("::", 1)[0]] += 2'),
+    ("failed collection left out", "for k, v in counts.items() if k not in failed}", "for k, v in counts.items()}"),
     ("count claims", "ct.rows.append([f\"`{e.get('id', '')}`\", \", \".join(ss)])", "pass"),
     ("measured specs", "measured_specs += 1", "measured_specs += 2"),
     ("conditions", "nc = sum(len(v) for v in decl.values())", "nc = len(decl)"),

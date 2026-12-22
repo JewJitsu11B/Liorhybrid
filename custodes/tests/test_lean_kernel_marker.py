@@ -1,5 +1,6 @@
-"""The lean_kernel marker and the two steps that split the suite on it (v0.1.8.2): pytest_scripts and beartype
-deselect the tests that run the Lean toolchain or a kernel, and pytest_lean runs exactly those.
+"""The lean_kernel marker and the steps that split the suite on it (v0.1.8.2): the beartype step's run of the suite
+(whose counts are also the pytest_scripts verdict) deselects the tests that run the Lean toolchain or a kernel, and
+pytest_lean runs exactly those.
 
 The v0.1.8.2 production battery timed pytest_scripts out at 960 s on its 108th test, the N2 property test
 (tests/test_declledger_incremental.py: real G3, cold and incremental, over 8 edits; about 12 min alone). The scan
@@ -73,15 +74,25 @@ def _marker_expr(argv: list[str]) -> str:
     return argv[i + 1]
 
 
+def _suite_args(tool: str) -> list[list[str]]:
+    """The SUITE_ARGS assignments of tools/<tool>.py, read from the source (importing it by name under the claw
+    would decorate a file outside the beartype step's declared scope)."""
+    tree = ast.parse((REPO / "tools" / f"{tool}.py").read_text(encoding="utf-8"))
+    return [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "SUITE_ARGS" for t in n.targets)]
+
+
 def test_pytest_scripts_deselects_and_pytest_lean_selects() -> None:
     fast, lean = _step("pytest_scripts"), _step("pytest_lean")
-    assert _marker_expr(fast.command) == "not lean_kernel"
+    # since v0.1.8.2 pytest_scripts reports the beartype step's run of the suite (tools/pytest_verdict.py), whose
+    # fallback runs the same suite; both name the deselecting suite
+    assert fast.command[:2] == ["{python}", "tools/pytest_verdict.py"] and fast.after == ("beartype",)
+    assert _suite_args("pytest_verdict") == [["tests/", "-m", "not lean_kernel"]]
     assert _marker_expr(lean.command) == "lean_kernel"
-    assert "tests/" in fast.command and "tests/" in lean.command
+    assert "tests/" in lean.command
     assert "lean" in lean.needs and "lean" in lean.builds
-    # alone after the main wave: its G2 sabotage test writes gates/g2_axioms_g0_sabotage_tmp.py, which a test of
-    # pytest_scripts and beartype requires to be absent, and its G3 runs never sit beside the battery's G3
-    assert lean.exclusive and not fast.exclusive
+    # beside the other steps (no serial tail): every sabotage copy carries its run's tag, and its memory is declared
+    assert not lean.exclusive and not fast.exclusive and lean.mem_gb == 8
 
 
 def test_beartype_deselects_the_same_set() -> None:
@@ -89,9 +100,7 @@ def test_beartype_deselects_the_same_set() -> None:
     file outside the beartype step's declared scope (scope creep, as tools/doc_stats.py was in v0.1.8.1)."""
     assert _step("beartype").command[:2] == ["{python}", "tools/beartype_step.py"]
     tree = ast.parse((REPO / "tools" / "beartype_step.py").read_text(encoding="utf-8"))
-    values = [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-              and any(isinstance(t, ast.Name) and t.id == "SUITE_ARGS" for t in n.targets)]
-    assert values == [["tests/", "-m", "not lean_kernel"]]
+    assert _suite_args("beartype_step") == [["tests/", "-m", "not lean_kernel"]]
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
              and n.func.id == "run_pytest"]
     assert any(isinstance(a, ast.Name) and a.id == "SUITE_ARGS" for c in calls for a in c.args), "suite run"

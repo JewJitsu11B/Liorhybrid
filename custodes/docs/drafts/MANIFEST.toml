@@ -132,6 +132,7 @@ source = "docs/manual/src/fm_rev19/fm_rev19.tex"
 version = "2026-12-18-2"
 date = "2026-12-18"
 sha256 = "e981d502f7c1b0c1ed538a526b93414f24cbbf4ab47cd13a30acc9cd87f8a567"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-3.pdf"
 
 [[draft]]
 path = "docs/drafts/papers/synthesis/synthesis_rev1.pdf"
@@ -141,3 +142,242 @@ source = "paper-review-0181/synthesis/src_rev1/synthesis.tex"
 version = "rev1"
 date = "2026-12-18"
 sha256 = "38e411631b0bf0d11284eecce48d0e2791a2a20dd3d7323538038458f8b4100e"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-3.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-3"
+date = "2026-12-18"
+sha256 = "4bc047cfdc70f93a14cc979abdb51d947743e2e6df8f18c704a956b47b0cccd0"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-4.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-4.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-4"
+date = "2026-12-18"
+sha256 = "be74c623783fc23d0f9dbd2181b32138996cfc6c5bc61969b4d4a222c6b8e690"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-5.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-5.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-5"
+date = "2026-12-18"
+sha256 = "a6e3eb0e1e5cbdbf5ba0d3f16da1ed4015d631fcdf6b144f05c0ea7226037788"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-6.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-6.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-6"
+date = "2026-12-18"
+sha256 = "805683efde046e10f27f32a71371786cf0d3aff9e2f7d376486f5c7819ab54a3"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-7.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-7.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-7"
+date = "2026-12-18"
+sha256 = "00e55f6919153073ae66f61372b3b4887244add3e1ff07b87a63a3134a0941cc"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-8.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-18-8.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-18-8"
+date = "2026-12-18"
+sha256 = "26b0171493c12a5de628a97bee4b98813f3c9b30db6b57d46542bbb6ecbc9c8e"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19"
+date = "2026-12-19"
+sha256 = "ee297c9c01a41b416340cbdb76382d8c09033c01dec733aea1efcaf14ccc526b"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-2.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-2.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-2"
+date = "2026-12-19"
+sha256 = "f66c52879a08dbdd9f381a9692dbb053090988cd9144f22ca38a9d1dab2e1176"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-4.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-3.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-3"
+date = "2026-12-19"
+sha256 = "32015da2cccfb6fd0794c4fa14e6ace0711d4e15a98721666fbe6fb738c34935"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-4.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-4.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-4"
+date = "2026-12-19"
+sha256 = "d3793c0e97640262ec4be5c2d8de9e751495873c0f651966e52a504121430a90"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-5.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-5.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-5"
+date = "2026-12-19"
+sha256 = "92e821aa0e8ca6685eac1f418bda6bb111a88346f68f3b563dbfb13590374b3b"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-6.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-6.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-6"
+date = "2026-12-19"
+sha256 = "459927f49386323dfe25468a57f00b54acbe9614dd3cc93ce9c4774de6b13f6d"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-7.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-7.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-7"
+date = "2026-12-19"
+sha256 = "dbf7567d18634fc3ddfd39c228cc1ee3248f30cc8dfd03de5709e4d0e4ae8c39"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-8.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-8.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-8"
+date = "2026-12-19"
+sha256 = "f187b79106426ee89242e0086b5ddf8cbf7ca17ae3b53e119fe53c08ee361448"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-9.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-9.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-9"
+date = "2026-12-19"
+sha256 = "72f825789a3ac4294aab4931050845fcfd49f56bc43511ec657c93b00534e888"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-10.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-10.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-10"
+date = "2026-12-19"
+sha256 = "4a9add53428c5696df1ec045ce33f3f664e829f7d0ad6ca9a062a0e9259f5236"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-11.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-11.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-11"
+date = "2026-12-19"
+sha256 = "4a09406ce3305f323ff7c802a1a67c2c290adf183a3af8501b1fdad7907ee15b"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-12.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-12.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-12"
+date = "2026-12-19"
+sha256 = "07cf9076bab81f2ea79fd501119d019c1eefd9343c199ed16e401ecb591c5684"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-13.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-13.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-13"
+date = "2026-12-19"
+sha256 = "c59a74cf1d4ddf61cc1c3dd0b45c136076c22a5b084ae7ffd99b6eb7d8187850"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-14.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-14.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-14"
+date = "2026-12-19"
+sha256 = "09c25928834f9ee41f434826c4d0f4d77660f21a84eac03609f53007fa94365a"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-15.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-15.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-15"
+date = "2026-12-19"
+sha256 = "6dcf1f765f656e42c5284ba959e1839f0a124398d1da5789725243424508b9aa"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-16.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-19-16.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-19-16"
+date = "2026-12-19"
+sha256 = "dbf2602853c5e1116a7131fa581d7fe26150e4303edf11cab451cb61348d6e4b"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-20.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-20.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-20"
+date = "2026-12-20"
+sha256 = "de715d3f62f008dd719edfdcd7deb93319ece48bcf233dc3353c1a9ec19a589e"
+superseded_by = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-20-2.pdf"
+
+[[draft]]
+path = "docs/drafts/fm/FM_3-21_LEAN_rev19_2026-12-20-2.pdf"
+group = "fm"
+stem = "FM_3-21_LEAN_rev19"
+source = "docs/manual/src/fm_rev19/fm_rev19.tex"
+version = "2026-12-20-2"
+date = "2026-12-20"
+sha256 = "7ee596b5ae3f301178c97d8523476e52c159a7785049f9399e5b2e9068b704e6"
