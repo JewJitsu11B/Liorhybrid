@@ -35,7 +35,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import declledger as dl, keycompat as kc, sign  # noqa: E402
+from custodes_cert import declledger as dl, emit, keycompat as kc, sign  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import CUSTODES, GATES, Report, load_target  # noqa: E402
 from tests.conftest import keep_g3  # noqa: E402
@@ -58,9 +58,16 @@ DIGEST = functools.cache(g3.code_digest)
 WRAPPER = ("gates/g3_replay.py", 'rep.note(f"{len(jobs)} units, up to', 'rep.note(f"(hotfix) {len(jobs)} units, up to')
 
 
-def lean_name(m: str) -> str:
-    """A module as the tests name it: G3File0 is the first standalone file."""
-    return sorted(FILES)[int(m[6:])] if m.startswith("G3File") else m
+def lean_name(m: str, host: Path) -> str:
+    """A module as the tests name it: a standalone file or a certificate, which a run names by its content, is known
+    by its file name."""
+    for p in (host / "files").glob("*.lean"):
+        if m == g3.content_module("G3File", p.read_text(encoding="utf-8")):
+            return p.stem
+    for p in (host / "certs").glob("*.json"):
+        if m == g3.content_module("G3Cert", emit.emit(json.loads(p.read_text(encoding="utf-8")))[0]):
+            return p.stem
+    return m
 
 
 def build(host: Path, libs: list[str]) -> None:
@@ -177,7 +184,7 @@ class World:
         done = Run(-1)
         with self.mp.context() as mp:
             keep_g3(g3, mp)
-            self.no_lean(mp, done)
+            self.no_lean(mp, done, p.host)
             mp.setenv("CUSTODES_COLD", "")                      # a release sets it to 1: put back afterwards
             mp.setattr(sys, "argv", ["g3_replay.py", "--release", "--target", str(p.host / "target.toml")])
 
@@ -195,7 +202,7 @@ class World:
         first = self.release()
         assert (first.code, first.findings, first.recomputed) == (0, "", EVERYTHING), first
 
-    def no_lean(self, mp: pytest.MonkeyPatch, done: Run) -> None:
+    def no_lean(self, mp: pytest.MonkeyPatch, done: Run, project: Path) -> None:
         """Lean's part of a run: the build writes .olean files, the exporter copies the stored export, the kernels
         accept. Exports and path B checks are written down in `done`."""
         def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
@@ -209,7 +216,7 @@ class World:
 
         def export_modules(host: Path, mods: list[str], extra: Path | None, out: Path, roots: Path) -> None:
             del host, extra
-            unit = "library" if "Own" in mods else lean_name(mods[0])
+            unit = "library" if "Own" in mods else lean_name(mods[0], project)
             done.units.add(unit)
             thm = max(n for n, f in g3.declcert_facts(EXPORT).items() if f.kind == "thm")
             text = EXPORT.read_text(encoding="utf-8")
@@ -226,7 +233,7 @@ class World:
                         ud: Path) -> None:
             del label, host, extra, rep, ud
             assert not fresh
-            done.pathb.update(lean_name(m) for m in mods)
+            done.pathb.update(lean_name(m, project) for m in mods)
 
         def timed(cmd: list[str], cwd: Path, cap: str | None = None) -> tuple[subprocess.CompletedProcess[str], float]:
             del cwd, cap

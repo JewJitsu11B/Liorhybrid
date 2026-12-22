@@ -1738,6 +1738,13 @@ def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) 
     return [members for _, members in batches]
 
 
+def content_module(prefix: str, text: str) -> str:
+    """The module name of a source this run compiles: the prefix and the sha256 of the text. The name is in the unit
+    and path B keys and in Lean's private names, so it must not tell where the source stands in a list of files:
+    adding, removing or renaming another file leaves it as it is, and two different sources never share one."""
+    return f"{prefix}_{hashlib.sha256(text.encode()).hexdigest()}"
+
+
 def compile_module(host: Path, src_text: str, mod: str, td: Path, extra: Path | None = None) -> None:
     f = td / f"{mod}.lean"
     f.write_text(src_text, encoding="utf-8")
@@ -2247,27 +2254,36 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
 
         # standalone files: each compiled as its own module, then exported together (one import of
         # their common dependencies instead of one per file)
-        file_mods: list[tuple[str, Path]] = []
+        file_mods: dict[str, Path] = {}
+        texts: dict[str, str] = {}          # read once: the name, the compiled text and the key speak of one text
         for pat in cfg.get("files", []):
             matches = sorted(t.root.glob(pat))
             if not matches:
                 rep.fail(f"replay file pattern {pat!r} matches nothing")
             for p in matches:
-                file_mods.append((f"G3File{len(file_mods)}", p))
+                text = p.read_text(encoding="utf-8")
+                mod = content_module("G3File", text)
+                if mod in file_mods:
+                    rep.note(f"{p.relative_to(t.root)}: the same source as {file_mods[mod].relative_to(t.root)}, "
+                             "checked once")
+                    continue
+                file_mods[mod], texts[mod] = p, text
         if file_mods:
             fd = td / "files"
             fd.mkdir()
             t0 = time.monotonic()
-            for mod, p in file_mods:
-                compile_module(host, p.read_text(encoding="utf-8"), mod, fd)
+            # in the order of their content, not of their paths: a rename leaves the batches as they are
+            ordered = sorted(file_mods.items())
+            for mod, _ in ordered:
+                compile_module(host, texts[mod], mod, fd)
             compile_s = time.monotonic() - t0
-            for bi, batch in enumerate(clash_free_batches(host, fd, file_mods)):
+            for bi, batch in enumerate(clash_free_batches(host, fd, ordered)):
                 bd = td / f"batch{bi}"
                 bd.mkdir()
                 rels = [str(p.relative_to(t.root)) for _, p in batch]
                 label = rels[0] if len(rels) == 1 else f"{len(rels)} standalone files ({rels[0]} …)"
                 jobs.append(unit(label, host, [m for m, _ in batch], fd, bd, compile_s, None,
-                                 {m: p.read_text(encoding="utf-8") for m, p in batch}))
+                                 {m: texts[m] for m, _ in batch}))
                 compile_s = 0.0   # the shared compile is charged to the first batch
 
         if cfg.get("certs"):
@@ -2276,7 +2292,8 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             files = sorted(q for d in t.cfg.get("certs", {}).get("dirs", []) for q in (t.root / d).glob("*.json"))
             if not files:
                 rep.fail("replay.certs: no certificates found")
-            for i, p in enumerate(files):
+            seen: dict[str, str] = {}
+            for p in files:
                 # the heartbeat limit the certificate's sidecar declares (decision 4); a bad declaration is refused
                 # for its named reason, never replaced by Lean's default
                 try:
@@ -2285,7 +2302,11 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     rep.fail(f"cert {p.name}: {hb_err}")
                     continue
                 src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
-                mod = f"G3Cert{i}"
+                mod = content_module("G3Cert", src)
+                if mod in seen:
+                    rep.note(f"cert {p.name}: the same source as cert {seen[mod]}, checked once")
+                    continue
+                seen[mod] = p.name
                 ud = td / mod
                 ud.mkdir()
                 limit = (f"its declared limit of {declared}" if declared is not None
