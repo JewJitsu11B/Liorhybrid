@@ -3,18 +3,22 @@
 Fake projects with a toolchain folder shaped as elan lays it out (lib/lean without sources beside bin/lean), a
 package and own modules, read by the real olean_set and module_table. An edit to an .olean outside a unit's closure
 must re-key nothing; an edit inside it, in the toolchain, or under a path B target's prefix must re-key; whatever
-cannot be resolved must widen the key to every .olean. Each rule has a sabotage that breaks it and is caught.
+cannot be resolved must widen the key to every .olean, and so must a source that does not name the imports its
+.olean was built with. Each rule has a sabotage that breaks it and is caught.
 
 No Lean, no network."""
 from __future__ import annotations
 # pyright: reportPrivateUsage=false
 
 import ast
+import base64
 import json
+import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+import zlib
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
@@ -25,6 +29,7 @@ sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import certbatch  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
 from tests.test_declseed import mutate  # noqa: E402
+from tools.key_screen import fake_olean  # noqa: E402
 
 LIB = ".lake/build/lib/lean"
 CERT = {"G3Cert0": "import Own\ntheorem t : True := trivial\n"}
@@ -64,18 +69,19 @@ class Project:
         self.fresh()
 
     @staticmethod
-    def olean(p: Path) -> None:
+    def olean(p: Path, imports: Sequence[str] = ()) -> None:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(f"olean of {p.stem}\n", encoding="utf-8")
+        p.write_bytes(fake_olean(imports, f"olean of {p.stem}\n"))
 
     def module(self, root: Path, m: str, src: str) -> None:
+        """A module as a build leaves it: its .olean names the imports of `src` (one plain import a line)."""
         (root / f"{m}.lean").parent.mkdir(parents=True, exist_ok=True)
         (root / f"{m}.lean").write_text(src, encoding="utf-8")
-        self.olean(root / LIB / f"{m}.olean")
+        self.olean(root / LIB / f"{m}.olean", re.findall(r"^import (\S+)$", src, re.M))
 
     def fresh(self) -> None:
         """The next key reads the disk again, as the next run would."""
-        for name in ("_OLEAN_SETS", "_MODULES", "_TOOLCHAIN"):
+        for name in ("_OLEAN_SETS", "_MODULES", "_OLEANS", "_TOOLCHAIN"):
             self.mp.setattr(g3, name, {})
 
     def keys(self) -> Keys:
@@ -208,7 +214,7 @@ def test_package_module_named_like_the_toolchain_is_followed(tmp_path: Path, mon
     """Only the toolchain's own folder ends the walk, not a name: a package's Lean.Extra has its imports read."""
     p = Project(tmp_path, monkeypatch)
     p.module(p.pkg, "Lean/Extra", "import Pkg.Y\n")
-    (p.pkg / "Pkg" / "X.lean").write_text("import Lean.Extra\n", encoding="utf-8")
+    p.module(p.pkg, "Pkg/X", "import Lean.Extra\n")
     assert p.changed(p.pkg / LIB / "Pkg" / "Y.olean") == ALL - {"path B library Own.B"}
 
 
@@ -258,11 +264,133 @@ def test_nested_comment_header_edit_rekeys(tmp_path: Path, monkeypatch: pytest.M
     assert p.changed(p.pkg / LIB / "Pkg" / "X.olean") == ALL - {"path B library Own.B"}
 
 
+def cert_rekeys(p: Project, src: str, olean: Path) -> bool:
+    """Whether an edit of `olean` changes the unit key of a certificate with source `src` (no .olean of its own)."""
+    keys: list[str] = []
+    for _ in range(2):
+        p.fresh()
+        keys.append(g3.unit_key("c", p.host, ["G3Cert0"], {"G3Cert0": src}))
+        olean.write_bytes(olean.read_bytes() + b"edited\n")
+    return keys[0] != keys[1]
+
+
 def test_sabotage_comments_do_not_nest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On an emitted source, whose header is all there is to read its imports from."""
     p = Project(tmp_path, monkeypatch)
-    (p.host / "Own" / "A.lean").write_text(HEADERS[0][0], encoding="utf-8")
+    f = p.pkg / LIB / "Pkg" / "X.olean"
+    assert cert_rekeys(p, HEADERS[0][0], f)
     mutate(monkeypatch, certbatch, "header_tokens", "depth += 1 if", "depth += 0 if")
-    assert p.changed(p.pkg / LIB / "Pkg" / "X.olean") == set()   # the test above would fail
+    assert not cert_rekeys(p, HEADERS[0][0], f)
+
+
+# `lean --deps-json` of 4.35 reads Pkg.X, or a name that begins with it, from each of these; the compiler accepts the
+# first two at least.
+GLUED: list[tuple[str, list[str]]] = [("import Pkg.X@[simp] theorem own : True := px\n", ["Pkg.X", certbatch.UNREAD]),
+         ("import Pkg.X#print px\n", ["Pkg.X", certbatch.UNREAD]), ("import«Pkg».X\n", [certbatch.UNREAD]),
+         ("importPkg.X\n", [certbatch.UNREAD]), ("import Pkg.Y\nimportPkg.X\n", ["Pkg.Y", certbatch.UNREAD]),
+         ("module\npublicimport Pkg.X\n", [certbatch.UNREAD]),
+         ("module\nimport allPkg.X\n", ["allPkg.X", certbatch.UNREAD]),
+         ("import Pkg.X.\n", ["Pkg.X", certbatch.UNREAD]),
+         ("module\nimport all meta import Pkg.X\n", [certbatch.UNREAD, "Pkg.X"]),
+         ("import Pkg.Y importPkg.X\n", ["Pkg.Y", "importPkg.X", certbatch.UNREAD]),
+         ("module\nimport all«Pkg».X\n", ["all", certbatch.UNREAD]),
+         ("import Pkg.X\u2118\n", ["Pkg.X", certbatch.UNREAD]),      # Lean's name goes on: Pkg.X with U+2118
+         ("import Pkg.Y\npublic import«Pkg».X\n", ["Pkg.Y", certbatch.UNREAD])]
+
+
+@pytest.mark.parametrize("text,mods", GLUED, ids=range(len(GLUED)))
+def test_import_not_read_whole(text: str, mods: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """V3, finding 1: nothing need stand between an import and what follows it. Such a source widens the key."""
+    assert certbatch.imports_in(text) == mods
+    p = Project(tmp_path, monkeypatch)
+    assert cert_rekeys(p, text, p.pkg / LIB / "Pkg" / "X.olean")
+    assert cert_rekeys(p, text, p.host / LIB / "Other.olean")
+    (p.host / "Own" / "A.lean").write_text(text, encoding="utf-8")
+    assert p.changed(p.pkg / LIB / "Pkg" / "X.olean") == ALL - {"path B library Own.B"}
+
+
+def test_code_after_the_imports_is_not_an_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    text = "import Pkg.X @[simp] theorem a : True := px\nend_import@[simp]\n"
+    assert certbatch.imports_in(text) == ["Pkg.X"]
+    p = Project(tmp_path, monkeypatch)
+    assert not cert_rekeys(p, text, p.host / LIB / "Other.olean")
+
+
+def test_sabotage_unread_import_dropped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = Project(tmp_path, monkeypatch)
+    f = p.pkg / LIB / "Pkg" / "X.olean"
+    mutate(monkeypatch, certbatch, "imports_in", "mods.append(UNREAD)\n    return mods", "pass\n    return mods")
+    assert not cert_rekeys(p, GLUED[2][0], f)                   # the test above would fail
+
+
+# ----------------------------------------------------------- the imports are the .olean's, not the source's (V3, 2)
+
+def test_source_newer_than_its_olean_widens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Own.B was built with `import Other` and its source edited since: Lean still loads Other."""
+    p = Project(tmp_path, monkeypatch)
+    p.module(p.host, "Own/B", "import Other\n")
+    (p.host / "Own" / "B.lean").write_text("", encoding="utf-8")
+    assert p.changed(p.host / LIB / "Other.olean") == ALL - {"path B library Own.A"}
+    p.module(p.host, "Own/B", "")
+    (p.host / "Own" / "B.lean").write_text("import Other\n", encoding="utf-8")      # the other way round
+    assert p.changed(p.pkg / LIB / "Pkg" / "Y.olean") == ALL - {"path B library Own.A"}
+
+
+def test_leftover_under_the_prefix_with_a_newer_source_widens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = Project(tmp_path, monkeypatch)
+    p.module(p.host, "Own/A/Old", "import Other\n")
+    (p.host / "Own" / "A" / "Old.lean").write_text("", encoding="utf-8")
+    assert p.changed(p.host / LIB / "Other.olean") == {"path B library Own", "path B library Own.A"}
+
+
+def test_another_file_of_that_name_at_the_package_root_widens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = Project(tmp_path, monkeypatch)
+    p.module(p.pkg, "Pkg/X", "import Pkg.Y\n")                 # its real source is in another source folder
+    (p.pkg / "Pkg" / "X.lean").write_text("-- not the source\n", encoding="utf-8")
+    assert p.changed(p.pkg / LIB / "Pkg" / "Y.olean") == ALL - {"path B library Own.B"}
+
+
+def test_sabotage_imports_read_from_the_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = Project(tmp_path, monkeypatch)
+    p.module(p.host, "Own/B", "import Other\n")
+    (p.host / "Own" / "B.lean").write_text("", encoding="utf-8")
+    mutate(monkeypatch, g3, "import_closure", """if built is None or set(built) - {"Init"} != set(certbatch.imports_of(src)) - {"Init"}:
+            return None
+        stack.extend(d for d in built if""", "stack.extend(d for d in certbatch.imports_of(src) if")
+    assert p.changed(p.host / LIB / "Other.olean") == set()     # the first test above would fail
+
+
+BAD_OLEANS: list[Callable[[bytes], bytes]] = [
+    lambda b: b"", lambda b: b[:60], lambda b: b[:-52], lambda b: b"xlean" + b[5:], lambda b: b[:5] + b"\x03" + b[6:],
+    lambda b: b[:88] + bytes(8) + b[96:], lambda b: b[:88] + b"\xff" * 8 + b[96:], lambda b: b[:80] + bytes(8) + b[88:],
+    lambda b: b.replace(b"Pkg\0", b"Pkg."), lambda b: b"olean of A\n"]
+
+
+@pytest.mark.parametrize("damage", BAD_OLEANS, ids=range(len(BAD_OLEANS)))
+def test_unreadable_olean_widens(damage: Callable[[bytes], bytes], tmp_path: Path,
+                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    p = Project(tmp_path, monkeypatch)
+    f = p.host / LIB / "Own" / "A.olean"
+    f.write_bytes(damage(fake_olean(["Pkg.X"])))
+    assert g3.olean_imports(f, "a") is None
+    assert p.changed(p.host / LIB / "Other.olean") == ALL - {"path B library Own.B"}
+
+
+# Written by Lean 4.35.0 from "prelude\nimport Init.Prelude\nimport Init.«Notation»\n": zlib, base 85.
+REAL_OLEAN = ('c-qU)NlnaSVl>e+Hq|p=zztH9%#st+lFW@P4N@(VQcTl~ERD@gjf_$(QY;Ki(o8MV42+Tz(~=n&7^@Z=GB9MYKxhzPWMKHo3N;5tvp{Lj'
+    'yv!1q9SRIgjEqor0@R!tX*`=x+>w)lnZp5<htcd%I-n>ur!*xMZcYbO{|YD_(-1KCkLCVYkh}!Yqzh1S21bM*LFRKp*_>$h_~n-*mSpDV'
+    'A%_XFJsgY>x?x815B4+in_>1?Fk-dm8xxcbqd!2+iC{ztw{O_u0-rnM3yLz!5=&Ci-3haP1JwNVYu*7$#}3XU6hA(|<biC?1DN}mAas;a'
+    'U6atYHT{I#<(!{ekeQQOgzhd4s5u@m`s-tvHEGvHVCHc_)pDVk>zkhvke%*YQG#Y(1=O4wP}=*9wA|Cxv!6lbnNC2(Vc}sW5t|?4lkNu7'
+    '|AGnCfAQ(1+Y7FV<PmaDE)Mr_Fhk7IfYO`W`IcYg{uvC5Uq(cnqR^1^!^98))mOocNEgWQ33I30!Qi@=&KH)#+$jQ;hS9=MIwiHBC^Z?F'
+    'KvIAqSelcH>|&6)8=&@FfYJraxt}ciJMk#YJsd2U?!lIxXTbc8R1R1GQ&#~r{mj5YJ0PhC0RS2Mt%?')
+
+
+def test_olean_imports_reads_what_lean_writes(tmp_path: Path) -> None:
+    f = tmp_path / "R.olean"
+    f.write_bytes(zlib.decompress(base64.b85decode(REAL_OLEAN)))
+    assert g3.olean_imports(f, "real") == ("Init.Prelude", "Init.Notation")
+    f.write_bytes(fake_olean(["Init", "A.B.C", "Zʹ.«"]))
+    assert g3.olean_imports(f, "fake") == ("Init", "A.B.C", "Zʹ.«")
 
 
 # ----------------------------------------------------------------- the code digest and the Python version
@@ -314,7 +442,8 @@ def test_code_digest_is_the_same_under_every_python(tmp_path: Path) -> None:
 PAIRS = [("x = 1", "x = 1.0"), ("x = 1", "x = True"), ("x = 'a'", "x = b'a'"), ("x = None", "x = ''"),
          ("def f(): return", "def f(): return None"), ("def f(*, a): pass", "def f(*, a=None): pass"),
          ("x = {**a}", "x = {None: a}"), ("x = f'{a}b'", "x = f'{a}' f'{b}'"), ("x = f'{a!r}'", "x = f'{a!s}'"),
-         ("a = b", "a: b"), ("x = a and b", "x = a or b"), ("x = '1'", "x = 1"), ("from . import a", "from .. import a"),
+         ("a = b", "a: b"), ("x = a and b", "x = a or b"), ("x = '1'", "x = 1"),
+         ("x = '1'", "x = 31"), ("x = a[b:]", "x = a[:b]"), ("from . import a", "from .. import a"),
          ("async def f(): pass", "def f(): pass"), ("match a:\n case None: pass", "match a:\n case True: pass")]
 
 

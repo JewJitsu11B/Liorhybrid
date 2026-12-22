@@ -2,13 +2,13 @@
  "schema": "custodes.key-golden/1",
  "note": "Golden keys detect a change in key generation for these fixture inputs only; they do not establish dependency coverage (tests/test_key_soundness.py does the differential and transitive-dependency checks).",
  "keys": {
-  "g3.pathb.cert.G3Cert0": "ced750b8ac7200e006aece2e24f5509db0abb0e4aad965be253e255a5e63a62a",
-  "g3.pathb.fallback.Top": "db73cb15fbc24f3f07e02466954ed288441fdf2b5c68d7025c022f57094b6a03",
-  "g3.pathb.library.Lib": "051e89822c20c9e6d1eb046d95138444354d4d42c3782a444e87a18727a62684",
-  "g3.pathb.library.Lib.A": "70db4eaf723b64a7a8210eb8322497a87916b5708568c04162187dfdcf226b9a",
-  "g3.unit.cert": "572b28203bf292f2815831113d2b206c8a59e2aa6b728e49044aa253948b49dd",
-  "g3.unit.fallback": "c7759f160f4055e2c61e6cf37d14bfb5ae3afa2438d6264a66f3dd3abf6b4b88",
-  "g3.unit.library": "12a50e316e1f7d1854ef994b225577f29612ed06a585d28a0a5608f087ee41ac",
+  "g3.pathb.cert.G3Cert0": "a63994e3c683da383ca38e2468fb18d65d364044cf756a5a6bef3405e59a7b40",
+  "g3.pathb.fallback.Top": "addecfe265bf2ab9f09e13f18c65e21f4ca7f0770b15c4a7ca7854cf749e0b0f",
+  "g3.pathb.library.Lib": "597b57794fc5b5a6f34b8f5a4d172faba7bfb584d73d973d5cc6c11c1653f317",
+  "g3.pathb.library.Lib.A": "9ea4b78155e7be485a4c3a0abcf1b12a0bb5be384ddeff67fac8b032ed9b0010",
+  "g3.unit.cert": "5db88cd9d171e6c099b5a044cad92f89115d83c575ae2ed69922d2a4f32fa039",
+  "g3.unit.fallback": "38e32ec1d4702cf977de6b264f37bb6324882a1c76e5205f7e823c2f4824d3a4",
+  "g3.unit.library": "1b0711db7e6cbc3b711a4337c6b5e082396050f630006c45da9c59a014b18bb6",
   "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
   "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
  },
@@ -63,6 +63,22 @@
    ],
    "date": "2026-12-22T03:46:43+00:00",
    "reason": "v0.1.9 step K1 (audit O1, R1 to R3; owner ruling R023): a unit or path B key now holds the import closure plus the whole toolchain library, and falls back to every .olean only for a module that cannot be resolved; headers with nested comments are read; a path B key covers every .olean its target prefixes; package modules behind a symlinked packages folder are in the key (they were left out); the code digest no longer depends on the Python version. No compat rule: the old keys did not bind these inputs, so old records are recomputed once."
+  },
+  {
+   "kind": "key_break",
+   "previous": "11314b2b9116ce35568fe74cf3240bcf8a2765d2ea84e9bb183c0fe3fda09a03",
+   "keys_sha": "1653eedd2736d14db711922b9f532d081abc3affa3d752e898a90c39dd28fa6a",
+   "changed": [
+    "g3.pathb.cert.G3Cert0",
+    "g3.pathb.fallback.Top",
+    "g3.pathb.library.Lib",
+    "g3.pathb.library.Lib.A",
+    "g3.unit.cert",
+    "g3.unit.fallback",
+    "g3.unit.library"
+   ],
+   "date": "2026-12-22T10:18:02+00:00",
+   "reason": "v0.1.9 step K1, repair after the adversarial check: the import closure follows the imports recorded in each .olean file, which are the ones Lean loads, and widens to every .olean when the source is missing or names others; an import that is not read whole (a symbol or a quoted name directly beside it) widens the key instead of being dropped. No compat rule: keys of the previous scheme could miss a loaded module, so old records are recomputed once."
   }
  ]
 }

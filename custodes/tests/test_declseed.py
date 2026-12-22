@@ -273,6 +273,7 @@ def test_edit_changes_only_its_own_and_dependents_keys() -> None:
 
 def fake_project(base: Path, own_b: bytes = b"B1") -> Path:
     """A project with own modules Own.A (imports Own.B and M.X) and Own.B, and a package module M.X, at `base`."""
+    from tools.key_screen import fake_olean
     host = base / "proj"
     lib = host / ".lake" / "build" / "lib" / "lean"
     pkg = base / "pkgs" / "mathlib"
@@ -283,7 +284,7 @@ def fake_project(base: Path, own_b: bytes = b"B1") -> Path:
         (d / f"{m}.lean").write_text(src, encoding="utf-8")
         o = (lib if d == host else plib) / f"{m}.olean"
         o.parent.mkdir(parents=True, exist_ok=True)
-        o.write_bytes(ol)
+        o.write_bytes(fake_olean(["Own.B", "M.X"] if m == "Own/A" else [], ol.decode()))
     (host / "Other.lean").write_text("", encoding="utf-8")
     o = lib / "Other.olean"
     o.write_bytes(b"O1")

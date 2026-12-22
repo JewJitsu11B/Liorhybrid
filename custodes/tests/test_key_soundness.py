@@ -97,7 +97,8 @@ def test_code_input_differential(cid: str, rel: str, old: str | None, new: str, 
 # ------------------------------------------------------------------- unit and path B keys on a fake host (F cases)
 
 class Host:
-    """A fake Lean host: module table injected into g3_replay's cache (no lake, no .olean on disk)."""
+    """A fake Lean host: module table injected into g3_replay's cache (no lake; the .olean files on disk
+    hold each module's imports, `files` the content the key sees)."""
 
     def __init__(self, tmp: Path, monkeypatch: pytest.MonkeyPatch, headers: dict[str, str] | None = None) -> None:
         self.dir = tmp / "host"
@@ -117,6 +118,8 @@ class Host:
             for m in ("P", "P.A", "P.B", "Q", "Dep", "P.Stale", "Init")}
         self.mp = monkeypatch
         self.mp.setitem(g3._MODULES, str(self.dir), (self.files, self.srcs))
+        built = {"P": ["P.A"], "P.A": ["P.B"], "P.B": ["Dep"], "Q": ["Dep"], "P.Stale": ["Dep"], "Dep": []}
+        self.mp.setitem(g3._OLEANS, str(self.dir), ks.write_oleans(self.dir, built))
 
     def bump(self, m: str) -> None:
         self.files[m] = [(".olean", hashlib.sha256(self.files[m][0][1].encode()).hexdigest())]
@@ -302,6 +305,7 @@ DEPS: dict[tuple[str, str], tuple[str, str]] = {
     ("read", "skipped_file.read_text"): ("allow", "export roots, a product of keyed inputs"),
     ("read", "open(path)"): ("allow", "the unit's export (scan, digest, dependencies, hashing), a product of keyed "
                                       "inputs"),
+    ("read", "open(olean)"): (KEYED, "olean_imports: a .olean file olean_set hashes into the content input"),
     ("read", "open(src)"): ("allow", "rewriting the unit's own export (theorems as axioms)"),
     ("read", "open(dst)"): ("allow", "rewriting the unit's own export (theorems as axioms)"),
     ("read", "open(original)"): ("allow", "the unit's own export"),

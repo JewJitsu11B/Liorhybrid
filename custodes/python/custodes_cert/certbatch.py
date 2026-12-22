@@ -52,7 +52,10 @@ _HEADER = frozenset(("module", "prelude", "public", "meta", "private", "import")
 _TOKEN = re.compile(r"(?:«[^»\n]*»|(?!/-|--)[^\s«»])+")
 _SKIP = re.compile(r"\s+|--[^\n]*")
 _BLOCK = re.compile(r"/-|-/")
-_MODULE = re.compile(r"(?:«[^»\n]*»|[\w.'!?])+")
+_MODULE = re.compile(r"(?:«[^»\n]*»|[\w'!?]+)(?:\.(?:«[^»\n]*»|[\w'!?]+))*")
+_GLUED = re.compile("|".join(sorted(_HEADER)))      # at the start of a word that goes on: Lean splits it there
+UNREAD = "/"        # in imports_in's result: an import that could not be read. No module has this name (a "/" of a
+                    # path is a "." in a module name), so whoever looks it up finds nothing and must widen
 
 Json = dict[str, object]
 
@@ -112,19 +115,30 @@ def header_tokens(text: str) -> Iterator[tuple[int, str]]:
 
 def imports_in(text: str) -> list[str]:
     """imports_of, on source text. Read by word, not by line: `import` and its module may stand on two lines, and
-    several header words on one. A reuse key follows these names, so a doubtful name is kept, never dropped."""
+    several header words on one. A reuse key follows these names, so a doubtful name is kept, never dropped.
+    Lean needs no space after a module name (`import A.B@[simp] theorem ...`) nor before it (`importA.B`, `import
+    allA.B`): the name such a word begins with is kept, and UNREAD is added whenever an import is not understood
+    whole (some of these only `lean --deps-json` accepts, not the compiler). Cases: tests/test_key_closure.py."""
     mods: list[str] = []
     want, on = False, -1        # an `import` still waiting for its module; the line of the module read last
     for line, word in header_tokens(text):
         if word in _HEADER:
+            if want:
+                mods.append(UNREAD)
             want, on = word == "import", -1
         elif want and word == "all":
             pass
-        elif (want or line == on) and _MODULE.fullmatch(word):
-            mods.append(word.replace("«", "").replace("»", ""))
-            want, on = False, line
         else:
-            break
+            m = _MODULE.match(word) if want or line == on else None
+            if m is not None:
+                mods.append(m.group().replace("«", "").replace("»", ""))
+            glued = word.startswith("all") if want else _GLUED.match(word) is not None
+            if m is None or m.end() < len(word) or glued:
+                want = want or glued
+                break
+            want, on = False, line
+    if want:                    # an import whose module was not read, or not to its end
+        mods.append(UNREAD)
     return mods
 
 

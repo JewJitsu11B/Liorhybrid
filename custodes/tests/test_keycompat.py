@@ -61,6 +61,7 @@ class World:
         host, files, srcs = ks._fake_host(tmp)
         self.host = host
         monkeypatch.setitem(g3._MODULES, str(host), (files, srcs))
+        monkeypatch.setitem(g3._OLEANS, str(host), ks.write_oleans(host, ks.BUILT))
         self.nodes = [hashlib.sha256(f"node {i}".encode()).hexdigest() for i in range(3)]
 
     def append(self, entries: list[dl.Json]) -> None:
@@ -131,6 +132,7 @@ def test_key_documents_match_g3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     between schemes); a divergence here would make compat lookups miss, never accept wrongly."""
     host, files, srcs = ks._fake_host(tmp_path)
     monkeypatch.setitem(g3._MODULES, str(host), (files, srcs))
+    monkeypatch.setitem(g3._OLEANS, str(host), ks.write_oleans(host, ks.BUILT))
     c = kc.G3Compat(g3, dl.Ledger(tmp_path), tmp_path, g3._code_hash(), [])
     for mods, s in ((MODS, {}), (["G3Cert0"], {"G3Cert0": "import Lib\n"}), (["Top"], {})):
         assert kc.key_of(c.unit_doc(host, mods, s), g3._code_hash()) == g3.unit_key("x", host, mods, s)

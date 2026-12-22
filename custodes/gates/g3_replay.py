@@ -127,8 +127,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import hashlib
 import json
+import mmap
 import os
 import re
 import shutil
@@ -1195,6 +1197,7 @@ def _code_hash() -> str:
 
 
 _MODULES: dict[str, tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]] = {}
+_OLEANS: dict[str, dict[str, Path]] = {}        # host -> module name -> the .olean file Lean loads for it
 _TOOLCHAIN: dict[str, frozenset[str]] = {}      # host -> the modules module_table found in the toolchain's own folder
 CORE = ("Init", "Std", "Lean", "Lake")
 
@@ -1209,7 +1212,8 @@ def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str
     """Module name -> its .olean files as (suffix, sha256), and module name -> its source file where one is found
     (own project, or a package root three levels above the package's build/lib/lean). First LEAN_PATH entry wins,
     as in Lean. No path, project or package location enters the table's values: only module names and content.
-    The modules of the toolchain's folder are named in _TOOLCHAIN; no source is looked up for them."""
+    The modules of the toolchain's folder are named in _TOOLCHAIN; no source is looked up for them. _OLEANS holds
+    where each module's .olean file is."""
     with _OLEAN_LOCK:
         hit = _MODULES.get(str(host))
     if hit is not None:
@@ -1218,6 +1222,7 @@ def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str
     dirs = [Path(d) for d in lean_path(host, None).split(":") if d and Path(d).is_dir()]
     files: dict[str, list[tuple[str, str]]] = {}
     srcs: dict[str, Path] = {}
+    paths: dict[str, Path] = {}
     core: set[str] = set()
     for d in dirs:
         dr = d.resolve()
@@ -1235,6 +1240,8 @@ def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str
             if m in files:
                 continue
             mine.setdefault(m, []).append((".olean" + suf, s))
+            if not suf:
+                paths[m] = p
             if root is not None and m not in srcs and (root / f"{stem}.lean").is_file():
                 srcs[m] = root / f"{stem}.lean"
         for m, v in mine.items():
@@ -1244,17 +1251,64 @@ def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str
     res = (files, srcs)
     with _OLEAN_LOCK:
         _TOOLCHAIN[str(host)] = frozenset(core)
+        _OLEANS[str(host)] = paths
         _MODULES[str(host)] = res
     return res
+
+
+@functools.cache
+def olean_imports(olean: Path, sha: str) -> tuple[str, ...] | None:
+    """The modules a .olean file names as its imports: what Lean loads with it, whatever its source says by now. Read
+    from the file's own object data (lean.h: an 88-byte header, then objects whose pointers count from the base address
+    the header holds; the first pointer is ModuleData, whose second field is an Array of Import). Every part of a
+    module (.olean.server, .olean.private) holds the same list. None if anything is not as expected. `sha`: the file's
+    content hash, which makes the cached answer follow the content."""
+    del sha
+    try:
+        with open(olean, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as b:
+            if b[:5] != b"olean" or b[5] != 2:
+                return None
+
+            def word(o: int) -> int:
+                if o < 80 or o % 8 or o + 8 > len(b):
+                    raise ValueError("a pointer leaves the file")
+                return int.from_bytes(b[o:o + 8], "little")
+
+            base = word(80)
+
+            def obj(p: int, tag: int, fields: int | None = None) -> int:
+                head = word(p - base)
+                if head >> 56 != tag or (fields is not None and head >> 48 & 255 != fields):
+                    raise ValueError("another object than expected")
+                return p - base
+
+            arr = obj(word(obj(word(88), 0, 5) + 8), 246)
+            out: list[str] = []
+            for i in range(word(arr + 8)):
+                name, parts = word(obj(word(arr + 24 + 8 * i), 0, 1) + 8), list[str]()
+                while name != 1:                                    # Name.anonymous
+                    o = obj(name, 1, 2)                             # Name.str; a numeric part is refused
+                    s = obj(word(o + 16), 249)
+                    end = s + 32 + word(s + 8)                      # the size counts the closing zero byte
+                    if end > len(b) or end <= s + 33 or b[end - 1] != 0 or len(parts) > 255:
+                        raise ValueError("not a name")
+                    parts.append(b[s + 32:end - 1].decode("utf-8"))
+                    name = word(o + 8)
+                out.append(".".join(reversed(parts)))
+            return tuple(out)
+    except (OSError, ValueError):
+        return None
 
 
 def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str, str]]] | None:
     """Module name -> .olean content of every module `roots` import, transitively, across all packages (roots
     included). A toolchain module is not followed: it imports only toolchain modules, and _content_of puts all of
-    those into every key. None if a module has no .olean, or its source cannot be found to read its imports: the
-    caller then falls back to every .olean on LEAN_PATH, which is sound but not incremental."""
+    those into every key. Imports are those the .olean file names, since that is what Lean loads; the source must
+    be there and name the same ones (Init aside, which a source need not name). None if a module has no .olean, its
+    imports or its source cannot be read, or the two differ (a source edited since the build, or another file of that
+    name): the caller then falls back to every .olean on LEAN_PATH, which is sound but not incremental."""
     files, srcs = module_table(host)
-    core = _TOOLCHAIN.get(str(host), frozenset[str]())
+    core, paths = _TOOLCHAIN.get(str(host), frozenset[str]()), _OLEANS.get(str(host), {})
     from custodes_cert import certbatch
     seen: dict[str, list[tuple[str, str]]] = {}
     stack = list(roots)
@@ -1270,7 +1324,10 @@ def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str
         src = srcs.get(m)
         if src is None:
             return None
-        stack.extend(d for d in certbatch.imports_of(src) if d not in seen)
+        built = olean_imports(paths[m], json.dumps(files[m])) if m in paths else None
+        if built is None or set(built) - {"Init"} != set(certbatch.imports_of(src)) - {"Init"}:
+            return None
+        stack.extend(d for d in built if d not in seen)
     return seen
 
 
