@@ -13,7 +13,8 @@ only inside `run_lane`, so there is no cycle).
    (10 minutes) before any longer one, then longest first within each class. Under fail-fast this puts a cheap
    failure in front of the first long step. `ordering_problems` checks steps.toml against the same rule.
 3. The smoke command, `python -m custodes_cert.smoke`: the static checks (every step classified, order,
-   generated files current, the claw's scope against the beartype step's declared scope, the paper's counts), then
+   generated files current, the claw's scope against the beartype step's declared scope, the mutation step's stage
+   and its list of equivalent mutants against the current code, the paper's counts), then
    every step's cheap form (the
    runner over the cheap steps, plus a reduced mutation run), in under 15 minutes on 4 CPUs, ending in a smoke
    receipt. Exit 0 only when every check passed.
@@ -369,6 +370,31 @@ def mutation_stage_problems(root: Path, timeout_s: int = 300) -> tuple[list[str]
         shutil.rmtree(work, ignore_errors=True)
 
 
+def equivalence_problems(root: Path, jobs: int = DEFAULT_JOBS, timeout_s: int = 300) -> tuple[list[str], str]:
+    """Every entry of tools/mutmut_equivalent.toml still names a mutant of the current code, with the listed diff.
+    A change of a mutated module shifts the mutant ids, and only the full mutation run (20 minutes) noticed: on 22 Dec
+    2026 it found 5 stale entries of custodes_cert.specs (record run-be69ffa0fc). Here the mutants of every module
+    of the step's scope are generated in a private stage and no test runs; the comparison is the step's own
+    (tools/mutmut_step.py equivalents). A generator that fails is a problem, never a pass."""
+    ms = _load_by_path("custodes_smoke_mutmut_step", root / "tools" / "mutmut_step.py")
+    steps = cast("list[dict[str, object]]", _toml(root / "steps.toml").get("step", []))
+    command = [str(x) for s in steps if s.get("id") == "mutmut" for x in cast("list[object]", s.get("command", []))]
+    globs = command[command.index("--only") + 1:] if "--only" in command else []
+    work = Path(tempfile.mkdtemp(prefix="smoke-equiv-"))
+    try:
+        stage = work / "stage"
+        env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
+        r = subprocess.run(["bash", str(root / "tools" / "mutmut_run.sh"), "--stage", str(stage), "--stage-only"],
+                           cwd=root, capture_output=True, text=True, errors="replace", check=False, timeout=timeout_s,
+                           env=env)
+        if r.returncode != 0:
+            last = (r.stdout + r.stderr).strip().splitlines()[-1:] or ["no output"]
+            return [f"staging failed (exit {r.returncode}): {last[0][:200]}"], ""
+        return cast("tuple[list[str], str]", ms.stale_equivalents(stage, sys.executable, globs, jobs))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def _toml(path: Path) -> dict[str, Any]:
     if sys.version_info >= (3, 11):
         import tomllib
@@ -515,6 +541,7 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
         ("scope_imports", lambda: import_closure_problems(root)),
         ("scope", lambda: scope_problems(root)),
         ("mutation_stage", lambda: mutation_stage_problems(root)),
+        ("equivalence_list", lambda: equivalence_problems(root, jobs)),
         ("claims", lambda: claims_problems(root, jobs)),
     ]
     for cid, fn in statics:

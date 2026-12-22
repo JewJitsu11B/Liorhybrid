@@ -222,6 +222,7 @@ def patch_lane(mp: pytest.MonkeyPatch, *, scope: list[str]) -> list[str]:
     mp.setattr(smoke, "scope_registry_problems", claims_ok)
     mp.setattr(smoke, "import_closure_problems", claims_ok)
     mp.setattr(smoke, "mutation_stage_problems", claims_ok)
+    mp.setattr(smoke, "equivalence_problems", claims_ok)
     mp.setattr(smoke, "_extra_mutation", mutation_ok)
 
     def fake_run(reg: object, cfg: object, root: object, **kw: object) -> runner.RunReport:
@@ -393,15 +394,9 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     assert verdict == "PASS" and seen and seen[0].parent.name == "results"
 
 
-def test_the_mutation_stage_collects(tmp_path: Path) -> None:
-    """The 0.1.8.3 smoke lane lost its mutation verdict twice ("12 of 12 mutants not checked", 330 to 530 s): the
-    stage tools/mutmut_run.sh builds did not hold tests/ci_needs.toml (read by tests/conftest.py at collection) nor
-    tests/release_checklist_helper.py (imported by test_runner.py), so every pytest run of the stage failed to
-    collect and mutmut checked nothing. The lane now collects the
-    staged tests in seconds. The sabotage: the same stage built by a copy of the script that leaves the file out."""
-    problems, detail = smoke.mutation_stage_problems(REPO)
-    assert problems == [] and detail.endswith("staged tests collect"), problems
-    root = tmp_path / "root"
+def mutation_checkout(tmp: Path) -> Path:
+    """A copy of what tools/mutmut_run.sh stages from, outside the checkout, to weaken at will."""
+    root = tmp / "root"
     (root / "tools").mkdir(parents=True)
     (root / "python").mkdir()
     shutil.copytree(REPO / "python" / "custodes_cert", root / "python" / "custodes_cert",
@@ -412,6 +407,18 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
         shutil.copy2(REPO / name, root / name)
     for name in ("mutmut_run.sh", "beartype_step.py", "sabotage_tmp.py"):
         shutil.copy2(REPO / "tools" / name, root / "tools" / name)
+    return root
+
+
+def test_the_mutation_stage_collects(tmp_path: Path) -> None:
+    """The 0.1.8.3 smoke lane lost its mutation verdict twice ("12 of 12 mutants not checked", 330 to 530 s): the
+    stage tools/mutmut_run.sh builds did not hold tests/ci_needs.toml (read by tests/conftest.py at collection) nor
+    tests/release_checklist_helper.py (imported by test_runner.py), so every pytest run of the stage failed to
+    collect and mutmut checked nothing. The lane now collects the
+    staged tests in seconds. The sabotage: the same stage built by a copy of the script that leaves the file out."""
+    problems, detail = smoke.mutation_stage_problems(REPO)
+    assert problems == [] and detail.endswith("staged tests collect"), problems
+    root = mutation_checkout(tmp_path)
     assert smoke.mutation_stage_problems(root)[0] == []   # the copy stages the same way
     script = root / "tools" / "mutmut_run.sh"
     text = script.read_text(encoding="utf-8")
@@ -424,3 +431,122 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
                       encoding="utf-8")   # the second sabotage: test_runner.py's own helper is not staged
     found, _ = smoke.mutation_stage_problems(root)
     assert len(found) == 1 and "release_checklist_helper" in found[0], found
+
+
+# ------------------------------------------------------------------- the equivalence list against the code (static)
+
+def equivalence_checkout(tmp: Path, modules: list[str], entries: list[tuple[str, str]]) -> Path:
+    """mutation_checkout with the mutation step limited to `modules` and only `entries` (id, diff) in the list."""
+    root = mutation_checkout(tmp)
+    shutil.copy2(REPO / "tools" / "mutmut_step.py", root / "tools" / "mutmut_step.py")
+    command = json.dumps(["{python}", "tools/mutmut_step.py", "--only", *[f"{m}.*" for m in modules]])
+    (root / "steps.toml").write_text(HEAD + f'[[step]]\nid = "mutmut"\ncommand = {command}\n', encoding="utf-8")
+    write_entries(root, entries)
+    return root
+
+
+def write_entries(root: Path, entries: list[tuple[str, str]]) -> None:
+    (root / "tools" / "mutmut_equivalent.toml").write_text("".join(
+        f"[[mutant]]\nid = {json.dumps(i, ensure_ascii=False)}\ndiff = {json.dumps(d, ensure_ascii=False)}\n"
+        f'reason = "a reason long enough for the list"\n\n' for i, d in entries), encoding="utf-8")
+
+
+def listed(module: str) -> list[tuple[str, str]]:
+    """The shipped entries of one module, as (id, diff)."""
+    doc = toml_load((REPO / "tools" / "mutmut_equivalent.toml").read_text(encoding="utf-8"))
+    return [(m["id"], m["diff"]) for m in doc["mutant"] if m["id"].startswith(module + ".")]
+
+
+def test_the_shipped_equivalence_list_matches_the_code() -> None:
+    """Every entry of tools/mutmut_equivalent.toml names a mutant of the current code, with its diff. When this fails,
+    a mutated module changed: renumber the named entries, or drop them, after checking their reason again."""
+    problems, detail = smoke.equivalence_problems(REPO)
+    assert problems == [], problems
+    n = len(toml_load((REPO / "tools" / "mutmut_equivalent.toml").read_text(encoding="utf-8"))["mutant"])
+    assert detail.startswith(f"{n} of {n} equivalence entries match"), detail
+
+
+def test_a_stale_equivalence_entry_is_named(tmp_path: Path) -> None:
+    """A clean list passes and the check writes nothing into the checkout. A shifted id, an altered diff, a mutant that
+    is gone and an entry outside the step's scope are each named. The sabotage: with the comparison of the step
+    removed, the same list would pass, so this test would fail."""
+    gen, red = listed("custodes_cert.gen"), listed("custodes_cert.reduce")
+    assert len(gen) >= 3 and len(red) >= 2
+    root = equivalence_checkout(tmp_path, ["custodes_cert.gen", "custodes_cert.reduce"], gen + red)
+
+    def files() -> dict[str, tuple[int, int]]:
+        return {p.relative_to(root).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size)
+                for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+    before = files()
+    problems, detail = smoke.equivalence_problems(root)
+    assert problems == [] and detail.startswith(f"{len(gen + red)} of {len(gen + red)} "), (problems, detail)
+    assert files() == before
+
+    stem, _, number = gen[0][0].rpartition("_")
+    shifted = f"{stem}_{int(number) + 1}"                       # an id that exists, of another mutant
+    altered = red[0][1].replace("+", "+ x", 1) if red[0][1].lstrip().startswith("+") else red[0][1].rstrip() + "x"
+    gone = gen[1][0].rpartition("_")[0] + "_99999"
+    outside = "custodes_cert.schema.x_canonical__mutmut_4"
+    write_entries(root, [(shifted, gen[0][1]), gen[2], (red[0][0], altered), red[1], (gone, gen[1][1]), (outside, "- a\n+ b")])
+    problems, detail = smoke.equivalence_problems(root)
+    assert sorted(problems) == sorted([
+        f"equivalent entry {shifted}: its diff no longer matches the mutant (ids shifted)",
+        f"equivalent entry {red[0][0]}: its diff no longer matches the mutant (ids shifted)",
+        f"equivalent entry {gone} names no mutant of the current code (stale: ids shifted, or the mutant is gone)",
+        f"equivalent entry {outside} is outside the step's scope, so no run judges it"]), problems
+
+    script = root / "tools" / "mutmut_step.py"
+    text = script.read_text(encoding="utf-8")
+    for old in ("        if got != want:\n", "        if mid not in survivors:\n"):
+        assert text.count(old) == 1
+        text = text.replace(old, "        if False:\n")
+    script.write_text(text, encoding="utf-8")
+    problems, _ = smoke.equivalence_problems(root)
+    assert problems == [f"equivalent entry {outside} is outside the step's scope, so no run judges it"], problems
+
+
+def test_the_stale_entries_of_22_december_are_refused(tmp_path: Path) -> None:
+    """Record run-be69ffa0fc: the list written for custodes_cert.specs before QDet.intlist gained _lshape. Its five
+    entries, as they were in commit b7775c6, against the current specs.py: each is named."""
+    call = "return self._intlist_piv({}, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw)"
+    line = ("lines += [f\"def mu : List \u2115 := {{mu}}\".replace({}, {}), "
+            "f\"def nu : List \u2115 := {{nu}}\".replace({}, {}),")
+    q, e = "\"'\"", '""'
+    stale = {65: (call.format("d"), call.format("None")),
+             117: (line.format(q, e, q, e), line.format("\"XX'XX\"", e, q, e)),
+             118: (line.format(q, e, q, e), line.format(q, '"XXXX"', q, e)),
+             123: (line.format(q, e, q, e), line.format(q, e, "\"XX'XX\"", e)),
+             124: (line.format(q, e, q, e), line.format(q, e, q, '"XXXX"'))}
+    ids = {n: f"custodes_cert.specs.x\u01c1QDet\u01c1intlist__mutmut_{n}" for n in stale}
+    root = equivalence_checkout(tmp_path, ["custodes_cert.specs"], [(ids[n], f"- {a}\n+ {b}") for n, (a, b) in stale.items()])
+    problems, _ = smoke.equivalence_problems(root)
+    assert len(problems) == 5 and all(any(f"{i}:" in p or f"{i} " in p for p in problems) for i in ids.values()), problems
+
+
+def test_a_failing_mutant_generator_is_a_problem_never_a_pass(tmp_path: Path) -> None:
+    """A module mutmut cannot parse, a generator that crashes, one that prints nothing, and a step with no --only list:
+    each is a problem that names the module, and no entry of that module counts as matched."""
+    gen, red = listed("custodes_cert.gen"), listed("custodes_cert.reduce")
+    root = equivalence_checkout(tmp_path, ["custodes_cert.gen", "custodes_cert.reduce"], gen + red)
+    source = root / "python" / "custodes_cert" / "gen.py"
+    good = source.read_text(encoding="utf-8")
+    source.write_text(good + "\ndef broken(:\n", encoding="utf-8")
+    problems, detail = smoke.equivalence_problems(root)
+    assert len(problems) == 1 and problems[0].startswith("custodes_cert.gen: the mutant generator failed"), problems
+    assert detail.startswith(f"{len(red)} of {len(gen + red)} "), detail
+    source.write_text(good, encoding="utf-8")
+
+    script = root / "tools" / "mutmut_step.py"
+    text = script.read_text(encoding="utf-8")
+    call = "res = create_file_mutants(path)\n"
+    assert text.count(call) == 1
+    for crash, why in (("import os; os.abort()\n", "failed (exit -6)"), ("sys.exit(0)\n", "printed no list of mutants")):
+        script.write_text(text.replace(call, crash), encoding="utf-8")
+        problems, detail = smoke.equivalence_problems(root)
+        assert len(problems) == 2 and detail.startswith("0 of "), (problems, detail)
+        for module, problem in zip(("custodes_cert.gen", "custodes_cert.reduce"), problems):
+            assert problem.startswith(f"{module}: the mutant generator ") and why in problem, problem
+
+    script.write_text(text, encoding="utf-8")
+    (root / "steps.toml").write_text(HEAD + '[[step]]\nid = "mutmut"\ncommand = ["x"]\n', encoding="utf-8")
+    assert "--only list" in smoke.equivalence_problems(root)[0][0]

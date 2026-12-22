@@ -1,5 +1,5 @@
 {
- "note": "seconds per test file, summed from pytest's junit timings of one run of tests/ -m 'not lean_kernel' (19 Dec 2026, 1,713 passed, 761.5 s wall, beside an N2 run); read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes; the five test files of v0.1.9 step 0 added from a run of 22 Dec 2026 in three parts side by side; the seven test_mut files of step 0-2 added from a run of 22 Dec 2026 in three parts side by side",
+ "note": "seconds per test file, summed from pytest's junit timings of one run of tests/ -m 'not lean_kernel' (19 Dec 2026, 1,713 passed, 761.5 s wall, beside an N2 run); read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes; the five test files of v0.1.9 step 0 added from a run of 22 Dec 2026 in three parts side by side; the seven test_mut files of step 0-2 added from a run of 22 Dec 2026 in three parts side by side; tests/test_smoke.py added from a run of 22 Dec 2026 by itself",
  "seconds": {
   "tests/test_alexandria.py": 45.3,
   "tests/test_allowed_signers.py": 0.1,
@@ -84,6 +84,7 @@
   "tests/test_shapes_posters.py": 3.5,
   "tests/test_shapes_units.py": 0.7,
   "tests/test_sign.py": 0.4,
+  "tests/test_smoke.py": 99.7,
   "tests/test_step0_fixes.py": 12.3,
   "tests/test_steps_scripts.py": 0.0,
   "tests/test_time_fixes.py": 1.9,

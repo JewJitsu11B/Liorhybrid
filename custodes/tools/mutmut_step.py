@@ -40,6 +40,7 @@ since; the default is a fresh run). Exit: 0 every mutant killed or equivalent an
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import fnmatch
 import hashlib
 import json
@@ -169,15 +170,23 @@ def mutant_diff(stage: Path, py: str, name: str) -> str:
     return "\n".join(ln[0] + " " + " ".join(ln[1:].split()) for ln in lines)
 
 
-def equivalents(stage: Path, py: str, survivors: set[str], globs: list[str]) -> tuple[set[str], list[str]]:
+NOT_SURVIVING = "is not a surviving mutant (stale or already killed)"
+NOT_GENERATED = "names no mutant of the current code (stale: ids shifted, or the mutant is gone)"
+
+
+def equivalents(stage: Path, py: str, survivors: set[str], globs: list[str],
+                absent: str = NOT_SURVIVING, jobs: int = 1) -> tuple[set[str], list[str]]:
     """(listed mutants that still survive with exactly the listed diff, problems with the list).
-    Entries outside the selected globs are not judged (that run did not test them)."""
+    Entries outside the selected globs are not judged (that run did not test them). The only comparison of the list
+    with the code: the step passes its survivors, the static check (stale_equivalents) every mutant it generated,
+    with its own words for an entry that is not among them. Up to `jobs` `mutmut show` processes at once."""
     if not EQUIV.is_file():
         return set(), []
     raw: object = load_toml(EQUIV).get("mutant", [])
     entries: list[object] = list(cast("list[object]", raw)) if isinstance(raw, list) else []
     good: set[str] = set()
     probs: list[str] = []
+    listed: list[tuple[str, str]] = []
     for e in entries:
         ent: dict[str, object] = cast("dict[str, object]", e) if isinstance(e, dict) else {}
         mid, diff, reason = str(ent.get("id", "")), str(ent.get("diff", "")), str(ent.get("reason", ""))
@@ -187,10 +196,14 @@ def equivalents(stage: Path, py: str, survivors: set[str], globs: list[str]) -> 
         if not selected(mid, globs):
             continue
         if mid not in survivors:
-            probs.append(f"equivalent entry {mid} is not a surviving mutant (stale or already killed)")
+            probs.append(f"equivalent entry {mid} {absent}")
             continue
         want = "\n".join(ln[0] + " " + " ".join(ln[1:].split()) for ln in diff.strip().splitlines() if ln.strip())
-        if mutant_diff(stage, py, mid) != want:
+        listed.append((mid, want))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
+        shown = [f.result() for f in [ex.submit(mutant_diff, stage, py, mid) for mid, _ in listed]]
+    for (mid, want), got in zip(listed, shown):
+        if got != want:
             probs.append(f"equivalent entry {mid}: its diff no longer matches the mutant (ids shifted)")
             continue
         good.add(mid)
@@ -199,6 +212,80 @@ def equivalents(stage: Path, py: str, survivors: set[str], globs: list[str]) -> 
 
 def module_of(name: str) -> str:
     return name.split(".x_")[0].split(".xǁ")[0]
+
+
+# Run in the stage, one process per module: mutmut's own generator on one staged file, no test and no other file.
+# The last output line is the JSON list of the mutants it wrote. A file mutmut cannot parse is only a warning there
+# (it copies the file unmutated); here it is an error.
+GENERATE = """
+import json, sys
+from pathlib import Path
+from mutmut.__main__ import create_file_mutants
+from mutmut.mutation.data import SourceFileMutationData
+path = Path(sys.argv[1])
+res = create_file_mutants(path)
+if res.error or res.warnings or res.ignored or res.unmodified:
+    sys.exit(f"not generated: {res.error or res.warnings or 'ignored or unmodified'}")
+data = SourceFileMutationData(path=path)
+data.load()
+print(json.dumps(sorted(data.exit_code_by_key)))
+"""
+
+
+def generate(stage: Path, py: str, module: str, timeout_s: int = 300) -> set[str]:
+    """Write the mutants of one staged module (dotted name) into stage/mutants, run nothing, return their ids."""
+    rel = module.replace(".", "/") + ".py"
+    if not (stage / rel).is_file():
+        raise StepError(f"{module}: no staged file {rel}")
+    try:
+        r = subprocess.run([py, "-c", GENERATE, rel], cwd=stage, capture_output=True, text=True, errors="replace",
+                           check=False, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        raise StepError(f"{module}: the mutant generator did not end within {timeout_s} s") from None
+    last = (r.stdout.strip().splitlines() or [""])[-1]
+    if r.returncode != 0:
+        why = (r.stderr.strip().splitlines() or [last or "no output"])[-1]
+        raise StepError(f"{module}: the mutant generator failed (exit {r.returncode}): {why[:200]}")
+    try:
+        raw: object = json.loads(last)
+    except json.JSONDecodeError:
+        raise StepError(f"{module}: the mutant generator printed no list of mutants: {last[:200]}") from None
+    ids = {str(x) for x in cast("list[object]", raw)} if isinstance(raw, list) else set[str]()
+    if not ids:
+        raise StepError(f"{module}: the mutant generator made no mutant")
+    return ids
+
+
+def stale_equivalents(stage: Path, py: str, globs: list[str], jobs: int) -> tuple[list[str], str]:
+    """(problems, summary): every entry of the equivalence list against the mutants of the current code, without
+    running a test. `stage` is made by mutmut_run.sh --stage-only; `globs` is the step's --only list, one
+    `<module>.*` per module. The mutants of all those modules are generated, at most `jobs` processes at once. A
+    module whose generation fails is a problem of its own, and its entries are not judged."""
+    odd = [g for g in globs if not re.fullmatch(r"\w+(\.\w+)*\.\*", g)]
+    if odd or not globs:
+        return [f"the step's --only list must name modules as <module>.*, it has {odd or 'nothing'}"], ""
+    modules = [g[:-len(".*")] for g in globs]
+
+    def made(module: str) -> tuple[set[str], str]:
+        try:
+            return generate(stage, py, module), ""
+        except (StepError, OSError) as e:
+            return set(), str(e) if isinstance(e, StepError) else f"{module}: {type(e).__name__}: {e}"
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
+        rows = dict(zip(modules, ex.map(made, modules)))
+    probs = [why for _, why in rows.values() if why]
+    raw: object = load_toml(EQUIV).get("mutant", []) if EQUIV.is_file() else []
+    entries: list[object] = list(cast("list[object]", raw)) if isinstance(raw, list) else []
+    ids = [str(cast("dict[str, object]", e).get("id", "")) if isinstance(e, dict) else "" for e in entries]
+    probs += [f"equivalent entry {i} is outside the step's scope, so no run judges it"
+              for i in ids if i and not selected(i, globs)]
+    mutants = {m for found, _ in rows.values() for m in found}
+    # an empty list would select every entry, so when no module is left, one glob that selects none
+    judged = [f"{m}.*" for m, (_, why) in rows.items() if not why] or [""]
+    good, found = equivalents(stage, py, mutants, judged, NOT_GENERATED, jobs)
+    return probs + found, (f"{len(good)} of {len(ids)} equivalence entries match the {len(mutants)} mutants of the "
+                           f"{len(modules)} modules in scope")
 
 
 def table(st: dict[str, str], equiv: set[str]) -> dict[str, dict[str, int]]:
@@ -283,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
         unusable(st, "mutation run")
         files = mutated_files(stage, {module_of(n) for n in st} if globs else None)
         surv = {n for n, s in st.items() if s in SURVIVOR}
-        equiv, eprobs = equivalents(stage, py, surv, globs)
+        equiv, eprobs = equivalents(stage, py, surv, globs, jobs=a.jobs)
         fault = {"id": "mutmut_deleted_assertion", "caught": False, "why": "skipped (--no-fault)"} \
             if a.no_fault else planted_fault(py, a.jobs, st, fault_stage)
     except (StepError, OSError) as e:
