@@ -9,6 +9,7 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -23,7 +24,8 @@ for _p in (str(REPO / "python"), str(REPO)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from custodes_cert import api, certbatch, certhook, certstore as cs, declcert, emit, lemmacert, run, schema, sign  # noqa: E402
+from custodes_cert import (api, certbatch, certhook, certstore as cs, declcert, emit, leansetup, lemmacert, run, schema,  # noqa: E402
+                           sign, workspace)
 from gates import g3_replay as g3  # noqa: E402
 
 EXPORT = REPO / "gates" / "fixtures" / "declledger" / "_export" / "x.ndjson"
@@ -522,6 +524,62 @@ def test_api_check_names_what_it_accepted_and_could_not_store(tree: SimpleNamesp
     assert cs.missing([tree.root]) == [] and [f.suffix for f in run.WORK.iterdir()] == [".lean"]
 
 
+def test_the_workspace_command_passes_on_what_was_not_stored(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+                                                             capfd: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    """`custodiet workspace check --layer kernel` reads the runner's answer; what the runner says on stderr about a
+    certificate it could not store must reach the user too."""
+    if os.geteuid() == 0:
+        pytest.skip("root writes to a read-only folder")
+    ws = tmp_path / "ws"
+    (ws / workspace.TARGETS).mkdir(parents=True)
+    (ws / workspace.TARGETS / "det.json").write_bytes(tree.cert.read_bytes())
+    env = {**os.environ, "PYTHONPATH": str(REPO / "python")}
+
+    def lean_env(given: dict[str, str], root: Path) -> dict[str, str]:
+        return {**given, "PATH": env["PATH"], "PYTHONPATH": env["PYTHONPATH"]}
+    monkeypatch.setattr(leansetup, "kernel_root", always(tree.root))
+    monkeypatch.setattr(leansetup, "status", always((True, "")))
+    monkeypatch.setattr(leansetup, "lean_env", lean_env)
+    monkeypatch.setattr(workspace, "custodiet_exe", always(None))       # else check() leaves $CUSTODIET_EXE behind
+    tree.store.mkdir()
+    tree.store.chmod(0o555)
+    try:
+        assert workspace.check(ws, "kernel") == 0
+    finally:
+        tree.store.chmod(0o755)
+    out, err = capfd.readouterr()
+    (i,) = cs.missing([tree.root])
+    assert "PASS=1" in out and "ACCEPTED BUT NOT STORED" in err and i.command in err
+    assert workspace.check(ws, "kernel") == 0 and "NOT STORED" not in capfd.readouterr().err
+    assert cs.missing([tree.root]) == []
+
+
+def test_the_command_that_stores_works_in_another_shell(tree: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
+                                                        tmp_path: Path) -> None:
+    """The checkout was named by $CUSTODES_ROOT alone, and the certificate came through the temporary folder where
+    `custodiet cert check` puts it: neither is there in the shell in which the command is run."""
+    if os.geteuid() == 0:
+        pytest.skip("root writes to a read-only folder")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    handed = tmp_path / "tmp" / "custodes-certs" / "det.json"
+    handed.parent.mkdir(parents=True)
+    handed.write_bytes(tree.cert.read_bytes())
+    tree.store.mkdir()
+    tree.store.chmod(0o555)
+    try:
+        assert run.main([str(handed)]) == 0
+    finally:
+        tree.store.chmod(0o755)
+    (i,) = cs.missing([tree.root])
+    assert i.command.startswith(f"CUSTODES_ROOT={shlex.quote(str(tree.root))} ") and str(handed) not in i.command
+    handed.unlink()
+    env = {k: v for k, v in os.environ.items() if k != "CUSTODES_ROOT"}
+    r = subprocess.run(["bash", "-c", i.command.replace("python3", sys.executable, 1)], capture_output=True, text=True,
+                       env=env, cwd=tmp_path)
+    assert r.returncode == 0 and "NOT STORED" not in r.stderr, r.stderr
+    assert cs.missing([tree.root]) == [] and [f.suffix for f in run.WORK.iterdir()] == [".lean"]
+
+
 def test_api_check_keeps_its_verdict_when_the_pins_cannot_be_read(tree: SimpleNamespace) -> None:
     pins = tree.root / "gates" / "replay" / "binaries.toml"
     held = pins.read_text()
@@ -614,10 +672,10 @@ def _facts() -> dict[declcert.Name, declcert.Facts]:
 OWN: list[declcert.Name] = [("twice_zero",), ("N", "twice_one"), ("N", "twice_two")]
 
 
-def _answer(own: list[declcert.Name]) -> dict[str, Any]:
-    """What the child process answers for a module whose own declarations are `own`."""
+def _answer(own: list[declcert.Name], root: Path = REPO) -> dict[str, Any]:
+    """What the child process answers for a module whose own declarations are `own`, with the pins of `root`."""
     facts = _facts()
-    pins = {p: str(api.toml_loads((REPO / "gates/replay/binaries.toml").read_text())[TOOLCHAIN][p]) for p in declcert.PIN_NAMES}
+    pins = {p: str(api.toml_loads((root / "gates/replay/binaries.toml").read_text())[TOOLCHAIN][p]) for p in declcert.PIN_NAMES}
     keys = declcert.compute_keys(facts, TOOLCHAIN, pins)
     rows, imported = cs.rows_of(facts, keys, own)
     return {"findings": [], "reused": [], "notes": [f"module M: 1 roots; {cs.KERNELS_NOTE}"], "rows": rows,
@@ -626,11 +684,13 @@ def _answer(own: list[declcert.Name]) -> dict[str, Any]:
 
 
 def built(proj: Path, name: str, src: Path) -> None:
-    """What `lake build` leaves: an .olean file and the trace that names the source and holds the hash of its text."""
+    """What `lake build` leaves: an .olean file and the trace that names the source and holds the hash of its text and
+    the hash of the .olean file."""
     o = cs.olean_file(proj, name)
     o.parent.mkdir(parents=True, exist_ok=True)
     o.write_bytes(b"olean " + name.rsplit(".", 1)[-1].encode())
-    o.with_suffix(".trace").write_text(json.dumps({"schemaVersion": "2025-09-10", "inputs": [
+    o.with_suffix(".trace").write_text(json.dumps({"schemaVersion": "2025-09-10", "outputs": {"m": False, "o": [
+        cs.lake_hash(o.read_bytes()) + ".olean"]}, "inputs": [
         ["deps", [["imports", "00000000000006bb"]]], ["Lean 4.35.0", "407ce514b71d5a10"],
         [str(src), cs.lake_text_hash(src.read_bytes())], ["options", "00000000000006bb"]]}))
 
@@ -679,6 +739,14 @@ def test_a_module_is_stored_and_copied_beside_the_paper(module: SimpleNamespace)
     assert again["stored"] == r["stored"] and copy.read_bytes() == p.read_bytes()
 
 
+def test_a_copy_that_cannot_be_written_is_not_called_nothing_stored(module: SimpleNamespace, tmp_path: Path) -> None:
+    (tmp_path / "a file").write_text("x")
+    r = certify(module, out=tmp_path / "a file")
+    assert r["verdict"] == "ERROR" and "stored, but not copied" in r["reasons"][0] and "copy" not in r, r
+    assert cs.check_module(Path(r["stored"]), module.proj) == []
+    assert [i.name for i in cs.missing([module.root])] == ["Paper.Base"]
+
+
 def test_lake_text_hash() -> None:
     """Values lake 4.35.0 wrote to the traces of gates/fixtures/g2/pass_project_covered/proj; and a file with CRLF,
     which lake reads as LF."""
@@ -686,6 +754,37 @@ def test_lake_text_hash() -> None:
     assert cs.lake_text_hash((p / "Fix.lean").read_bytes()) == "a4a397b218b501af"
     assert cs.lake_text_hash((p / "Fix" / "A.lean").read_bytes()) == "a6df0fdc3f52441d"
     assert cs.lake_text_hash(b"import Fix.A\r\n") == cs.lake_text_hash(b"import Fix.A\n") == "a4a397b218b501af"
+    assert cs.lake_hash(b"import Fix.A\n") == "a4a397b218b501af" != cs.lake_hash(b"import Fix.A\r\n")    # bytes as they are
+
+
+@pytest.mark.parametrize("name", ["Main", "Base"])
+@pytest.mark.parametrize("change", ["other bytes", "one more part", "outputs: null", "outputs: 1"])
+def test_an_olean_file_that_the_build_did_not_leave_is_refused(module: SimpleNamespace, name: str, change: str) -> None:
+    """The kernels read the .olean file, the certificate names the source: the trace must tie both. Lake does not compare."""
+    o = cs.olean_file(module.proj, f"Paper.{name}")
+    t = o.with_suffix(".trace")
+    if change == "other bytes":
+        o.write_bytes(b"made from another source")
+    elif change == "one more part":
+        Path(f"{o}.private").write_bytes(b"x")
+    else:
+        t.write_text(json.dumps(json.loads(t.read_text()) | {"outputs": None if change.endswith("null") else {"o": 1}}))
+    r = certify(module)
+    assert r["verdict"] == "ERROR" and f"Paper.{name}" in r["reasons"][0] and "build it again" in r["reasons"][0], r
+    assert files(module.store) == []
+
+
+def test_every_part_of_a_built_module_is_compared(module: SimpleNamespace) -> None:
+    o = cs.olean_file(module.proj, "Paper.Main")
+    t = o.with_suffix(".trace")
+    ends = ["", ".server", ".private"]
+    for e in ends[1:]:
+        Path(f"{o}{e}").write_bytes(b"a\r\n" + e.encode())
+    named = [f"{cs.lake_hash(Path(f'{o}{e}').read_bytes())}.olean{e}" for e in ends]
+    t.write_text(json.dumps(json.loads(t.read_text()) | {"outputs": {"m": True, "o": named}}))
+    assert certify(module)["verdict"] == "ACCEPT"
+    Path(f"{o}.private").write_bytes(b"a\n.private")
+    assert "build it again" in certify(module)["reasons"][0]
 
 
 def test_a_source_that_was_not_built_is_refused(module: SimpleNamespace, tmp_path: Path) -> None:
@@ -882,6 +981,17 @@ def test_a_source_changed_during_the_check_is_not_stored(module: SimpleNamespace
     assert r["verdict"] == "ERROR" and "changed while the check ran" in r["reasons"][0] and files(module.store) == []
 
 
+def test_a_pin_changed_during_the_check_of_a_module_is_not_stored(module: SimpleNamespace) -> None:
+    """The child read the pins late: it names pins under which nothing was checked."""
+    def during(p: Path, m: str) -> dict[str, Any]:
+        _other_pin(module)
+        return _answer(module.own, module.root)
+    r = certify(module, checker=during)
+    assert r["verdict"] == "ERROR" and "changed while the check ran" in r["reasons"][0] and files(module.store) == [], r
+    module.answer = _answer(module.own, module.root)
+    assert certify(module, checker=always(module.answer))["verdict"] == "ACCEPT"         # the same pins, before and after
+
+
 def test_a_child_that_dies_is_an_error(module: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "executable", "/bin/false")
     r = cs.certify_module("Paper.Main", module.proj)
@@ -1052,7 +1162,19 @@ def test_a_cloud_session_says_what_only_this_machine_holds(module: SimpleNamespa
     assert _stop(module) == {}
     _git(tmp_path, "init", "-q", "--bare", str(tmp_path / "r.git"))
     _git(module.top, "remote", "add", "origin", str(tmp_path / "r.git"))
-    _git(module.top, "push", "-qu", "origin", "HEAD")
+    _git(module.top, "push", "-q", "origin", "HEAD")        # no upstream is set by this
+    assert state() == "safe"
+    _git(module.top, "commit", "-q", "--allow-empty", "-m", "later work")
+    assert state() == "safe"
+    copy = module.proj / "Paper.Main.modulecert.jsonl"
+    h, rows = cs.read_module(copy.read_bytes())
+    copy.write_bytes(cs.encode(cs.sealed(h | {"run": h["run"] | {"at": "2026-12-22T00:00:00Z"}}), rows))
+    i = item()
+    assert i is not None and "is not committed" in i.why
+    _git(module.top, "commit", "-qam", "another copy")
+    i = item()
+    assert i is not None and "committed and not pushed" in i.why
+    do(i.command)
     assert state() == "safe"
     (module.proj / "Paper.Main.modulecert.jsonl").unlink()
     assert state() == cs.LOCAL                              # what is pushed is read from a copy that is here

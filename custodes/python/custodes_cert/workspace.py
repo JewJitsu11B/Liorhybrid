@@ -118,13 +118,18 @@ def certificates(root: Path) -> list[Path]:
 
 
 def _kernel_one(path: Path, kroot: Path) -> tuple[str, str]:
-    """(ACCEPT | REJECT | ERROR, why) from the kernel runner over the kernel root that `setup lean` made."""
+    """(ACCEPT | REJECT | ERROR, why) from the kernel runner over the kernel root that `setup lean` made. What the runner
+    could not store is passed on (ruling R040)."""
+    from . import certstore
     env = leansetup.lean_env(dict(os.environ, CUSTODES_ROOT=str(kroot)), kroot)
     try:
         r = subprocess.run([sys.executable, "-m", "custodes_cert.run", str(path)], capture_output=True, text=True,
                            timeout=3600, env=env, cwd=kroot, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
         return "ERROR", str(e)
+    for line in r.stderr.splitlines():
+        if certstore.NOT_STORED in line:
+            print(line, file=sys.stderr)
     try:
         j: object = json.loads(r.stdout)
     except ValueError:

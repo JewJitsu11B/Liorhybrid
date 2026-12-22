@@ -23,13 +23,14 @@ kernels check all of it (about a minute, several GB). It runs in a child process
 signing key, so it reuses nothing, signs nothing and leaves the real store's bundles alone. The certificate holds one
 line per declaration of the module with the key of declcert.compute_keys, which chains through every dependency.
 `check` needs no Lean. `missing` names what was made and is not stored: modules by the content of their .olean files,
-tool certificates by the Lean source of the check. A source left in .work/certs with no verdict is `unknown`: it
-shows that a check began, not how it ended.
+tool certificates by the Lean source of the check, theorem certificates (lemmacert) by the note that a failure to store
+one leaves. A source left in .work/certs with no verdict is `unknown`: it shows that a check began, not how it ended.
 
 A record's content is what was checked; `run` holds when and where. The same content twice is one record and the
 first stays; different content under one key is refused. `record_sha256` is the hash of the whole record, `run`
 included: it shows an edit, not a forger who computes it again. What can be derived is therefore derived again: the
-hashes of the Lean text a tool record holds, and for a module the source that lake's build trace says was built.
+hashes of the Lean text a tool record holds, and for a module the source and the .olean files that lake's build trace
+names.
 
 The Lean text is what was checked; the emitter only made it. Whether this checkout's emitter still gives the same
 text is a state of its own (`examine`): a record of another emitter stands, is stored, and is named as such.
@@ -64,7 +65,8 @@ MODULE_SCHEMA = "custodes.modulecert/1"
 NOTICE = "unsigned: not valid for release or reuse"
 SUFFIX = ".modulecert.jsonl"
 UNSTORED = ".unstored.json"
-UNSTORED_CERT = ".unstored-cert.json"     # the certificate itself, when it came from no file
+UNSTORED_CERT = ".unstored-cert.json"     # the certificate itself, when it came from no file that stays
+NOT_STORED = "ACCEPTED BUT NOT STORED"      # commands that read a runner's answer pass on its lines with these words
 KERNELS_NOTE = lemmacert.KERNELS_NOTE
 MODULE_NAME = re.compile(r"[A-Za-z_][\w']*(?:\.[A-Za-z_][\w']*)*")
 HEX = re.compile(r"[0-9a-f]{64}")
@@ -400,13 +402,15 @@ def _same_cert(path: Path, cert: object) -> bool:
 
 def not_stored(cert: object, verdict: Mapping[str, Any], error: Exception | str, path: Path | None, who: str) -> str:
     """An accepted certificate was not stored: one plain line on stderr, and a note beside the emitted source so that
-    `missing` and the hooks name it with the command that stores it. A certificate that came from no file is kept
-    beside the note for that command. Never raises; the reason, as text."""
+    `missing` and the hooks name it with the command that stores it. A certificate that came from no file, or from the
+    temporary folder where `custodiet cert check` hands it over, is kept beside the note for that command. Never
+    raises; the reason, as text."""
     why = str(error) if isinstance(error, (str, StoreError)) else f"{type(error).__name__}: {error}"
     note = _note(verdict)
     failed = ""
     try:
-        if path is None or not _same_cert(path, cert):
+        if path is None or not _same_cert(path, cert) or \
+                path.resolve().parent == Path(tempfile.gettempdir()).resolve() / "custodes-certs":
             path = _note(verdict, UNSTORED_CERT)
             path.write_text(json.dumps(cert, ensure_ascii=False), encoding="utf-8")
         note.write_text(json.dumps({"lean_sha256": verdict.get("lean_sha256"), "reason": why, "at": _now(),
@@ -414,7 +418,7 @@ def not_stored(cert: object, verdict: Mapping[str, Any], error: Exception | str,
     except (OSError, TypeError, ValueError) as e:
         failed = f"{who}: the note {note} could not be written either: {e}"
     again = f"run: {tool_command(path)}" if path is not None else "check it again"
-    print(f"{who}: ACCEPTED BUT NOT STORED: {why}. To store it, repair the cause and {again}", file=sys.stderr)
+    print(f"{who}: {NOT_STORED}: {why}. To store it, repair the cause and {again}", file=sys.stderr)
     if failed:
         print(failed, file=sys.stderr)
     return why
@@ -427,6 +431,32 @@ def now_stored(verdict: Mapping[str, Any]) -> None:
             _note(verdict, end).unlink(missing_ok=True)
         except OSError:
             pass
+
+
+def _theorem_note(command: str) -> Path:
+    return run.WORK / f"theorem-{_sha(command.encode())[:16]}{UNSTORED}"
+
+
+def theorem_not_stored(decl: str, key: str, error: str, command: str) -> None:
+    """not_stored for a theorem certificate (lemmacert.certify). `command` makes and stores it; it names the note too, so
+    that a later run of it, whatever it ends in, leaves one note at most. Never raises."""
+    print(f"custodes_cert.lemmacert: {NOT_STORED}: {error}. To store it, repair the cause and run: {command}",
+          file=sys.stderr)
+    note = _theorem_note(command)
+    try:
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(json.dumps({"theorem": decl, "reuse_key": key, "reason": error, "at": _now(), "command": command}),
+                        encoding="utf-8")
+    except (OSError, ValueError) as e:
+        print(f"custodes_cert.lemmacert: the note {note} could not be written either: {e}", file=sys.stderr)
+
+
+def theorem_stored(command: str) -> None:
+    """Remove the note of an earlier failure."""
+    try:
+        _theorem_note(command).unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 class Pending:
@@ -497,11 +527,10 @@ def olean_sha(olean: Path) -> str:
     return _sha(schema.canonical([[p.name[len(olean.stem):], _sha(p.read_bytes())] for p in sorted(parts)]).encode())
 
 
-def lake_text_hash(data: bytes) -> str:
-    """Lake's hash of a text file as its build traces hold it (Lake.computeTextFileHash: line ends as LF, Lean's
-    String.hash, which is MurmurHash64A with seed 11, mixed into Hash.nil). It says which file lake built; it does
-    not resist a forger, and the certificate records sha256 as well."""
-    b = data.replace(b"\r\n", b"\n")
+def lake_hash(b: bytes) -> str:
+    """Lake's hash of a file as its build traces hold it (Lake.computeBinFileHash: Lean's hash of the bytes, which is
+    MurmurHash64A with seed 11, mixed into Hash.nil). It says which file lake read or left; it does not resist a
+    forger, and the certificate records sha256 as well."""
     m, mask = 0xC6A4A7935BD1E995, (1 << 64) - 1
     h = (11 ^ (len(b) * m)) & mask
     whole = len(b) // 8 * 8
@@ -515,16 +544,31 @@ def lake_text_hash(data: bytes) -> str:
     return f"{((1723 ^ k ^ (k >> 47) ^ m) * m) & mask:016x}"
 
 
+def lake_text_hash(data: bytes) -> str:
+    """The same of a text file (Lake.computeTextFileHash): line ends as LF."""
+    return lake_hash(data.replace(b"\r\n", b"\n"))
+
+
 def built_from(package: Path, module: str) -> tuple[Path, str]:
     """The source file a built module was made from, and lake's hash of its text, both from the trace that
-    `lake build` writes beside the .olean file."""
-    t = olean_file(package, module).with_suffix(".trace")
+    `lake build` writes beside the .olean file. Refused unless every part of the module is the file that this build
+    left: the kernels read the .olean file, and nothing but the trace ties it to the source. Lake does not compare
+    them: it takes the hash of an output from the .hash file beside it (Lake.fetchFileHash)."""
+    o = olean_file(package, module)
+    t = o.with_suffix(".trace")
     rel = "/" + module.replace(".", "/") + ".lean"
     try:
         doc: object = json.loads(t.read_text(encoding="utf-8"))
+        parts = [p for p in (o, Path(f"{o}.server"), Path(f"{o}.private")) if p.is_file()]
+        here = sorted(lake_hash(p.read_bytes()) + p.name[len(o.stem):] for p in parts)
     except (OSError, ValueError) as e:
         raise StoreError(f"{module}: no readable build trace {t} ({type(e).__name__}), so nothing shows which source "
                          f"was built; run: lake build {module}") from e
+    left: object = doc.get("outputs") if schema.is_obj(doc) else None
+    named: object = left.get("o") if schema.is_obj(left) else None
+    if not schema.is_list(named) or sorted(str(x) for x in named) != here:
+        raise StoreError(f"{module}: {o} is not what the build in its trace left, so nothing shows which source it was made "
+                         f"from; delete it and build it again: lake build {module}")
     inputs: object = doc.get("inputs") if schema.is_obj(doc) else None
     found = [(Path(str(x[0])), str(x[1])) for x in (inputs if schema.is_list(inputs) else [])
              if schema.is_list(x) and len(x) == 2 and isinstance(x[1], str) and ("/" + str(x[0])).endswith(rel)]
@@ -896,7 +940,7 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
     try:
         d = folder(store)
         before = local_modules(project, module, source)
-        packages = _packages(project)[0]
+        packages, pins = _packages(project)[0], lemmacert.env_pins(project)
         t0 = time.monotonic()
         a = checker(project, module)
         findings = [str(x) for x in a.get("findings", ["no answer"])]
@@ -909,8 +953,8 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
             after = local_modules(project, module, source)
         except StoreError:          # a source that is no longer the text of the build
             after = {}
-        if after != before or _packages(project)[0] != packages:
-            raise StoreError("a source, an .olean file or lake-manifest.json changed while the check ran")
+        if after != before or _packages(project)[0] != packages or lemmacert.env_pins(project) != pins:
+            raise StoreError("a source, an .olean file, lake-manifest.json or a pin changed while the check ran")
         rows: list[Doc] = a["rows"]
         thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r["kind"] == "thm")
         src = source.resolve() if source is not None else project / before[module]["path"]
@@ -947,14 +991,17 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
         if h["text_unmatched"] or h["not_replayed"]:    # said, not hidden: the certificate does not speak for these
             res["not_covered"] = sorted({*h["text_unmatched"], *h["not_replayed"]})
         if out is not None:         # the copy beside the paper follows the newest build, so this one is replaced
-            out.mkdir(parents=True, exist_ok=True)
             cp = out / f"{module}{SUFFIX}"
             tmp = cp.with_name(f".{cp.name}.{uuid.uuid4().hex}.tmp")
             try:
-                _write_new(tmp, p.read_bytes())
-                os.replace(tmp, cp)
-            finally:
-                tmp.unlink(missing_ok=True)
+                out.mkdir(parents=True, exist_ok=True)
+                try:
+                    _write_new(tmp, p.read_bytes())
+                    os.replace(tmp, cp)
+                finally:
+                    tmp.unlink(missing_ok=True)
+            except OSError as e:
+                return res | {"verdict": "ERROR", "reasons": [f"stored, but not copied to {cp}: {type(e).__name__}: {e}"]}
             res["copy"] = str(cp)
         return res
     except (StoreError, OSError, ValueError, KeyError, TypeError) as e:
@@ -970,7 +1017,7 @@ LOCAL = "not kept"
 class Item:
     """Something that was made. state: `not stored`, `unknown` (a check began; its end is not recorded), or `not kept`
     (a cloud session: stored on that machine, with no pushed copy in the repository)."""
-    kind: str           # module or certificate
+    kind: str           # module, certificate or theorem
     name: str
     state: str
     content: str        # hash of what was made: made again with other content, it is another item
@@ -984,11 +1031,19 @@ class Item:
 
 
 def _py() -> str:
-    return f"PYTHONPATH={shlex.quote(str(Path(__file__).resolve().parents[1]))} python3 -m custodes_cert."
+    """The start of a command for any shell: with the checkout, where only $CUSTODES_ROOT names it (a pip install)."""
+    root = f"CUSTODES_ROOT={shlex.quote(str(run.CUSTODES))} " if os.environ.get("CUSTODES_ROOT") else ""
+    return f"{root}PYTHONPATH={shlex.quote(str(Path(__file__).resolve().parents[1]))} python3 -m custodes_cert."
 
 
 def tool_command(cert: Path) -> str:
     return f"{_py()}run {shlex.quote(str(cert.resolve()))}"
+
+
+def theorem_command(decl: str, imports: Iterable[str], physcheck: Path | None) -> str:
+    words = [decl, *(x for m in imports for x in ("--import", m))]
+    words += ["--physcheck", str(physcheck.resolve())] if physcheck is not None else []
+    return f"{_py()}lemmacert certify {shlex.join(words)}"
 
 
 def module_command(module: str, project: Path) -> str:
@@ -1041,14 +1096,16 @@ def _known(store: Path | None, tops: Iterable[Path]) -> _Known:
 
 
 def _kept(copy: Path) -> str:
-    """"pushed" if the upstream branch holds this file with these bytes, "committed" if only HEAD does, else ""."""
-    def git(*a: str) -> str:
+    """"" unless HEAD holds this file with these bytes; "pushed" if every commit that touched it is on a branch of a
+    remote, as far as this clone knows, else "committed"."""
+    def git(*a: str) -> str | None:
         r = subprocess.run(["git", "-C", str(copy.parent), *a], capture_output=True, text=True, timeout=30,
                            stdin=subprocess.DEVNULL)
-        return r.stdout.strip() if r.returncode == 0 else ""
+        return r.stdout.strip() if r.returncode == 0 else None
     here = git("hash-object", copy.name)
-    return next((s for s, ref in (("pushed", "@{u}"), ("committed", "HEAD")) if here
-                 and git("rev-parse", "-q", "--verify", f"{ref}:./{copy.name}") == here), "")
+    if not here or git("rev-parse", "-q", "--verify", f"HEAD:./{copy.name}") != here:
+        return ""
+    return "pushed" if git("rev-list", "-1", "HEAD", "--not", "--remotes", "--", copy.name) == "" else "committed"
 
 
 def _keep(module: str, hits: list[tuple[Path, Doc]]) -> tuple[str, str] | None:
@@ -1060,12 +1117,32 @@ def _keep(module: str, hits: list[tuple[Path, Doc]]) -> tuple[str, str] | None:
     if copies:
         k, p = max(copies)
         d, n = shlex.quote(str(p.parent)), shlex.quote(p.name)
+        push = f"git -C {d} push -u origin HEAD"        # a new branch has no upstream yet
         if k:
-            return why + f"{p} is committed and not pushed", f"git -C {d} push"
-        return why + f"{p} is not committed", f"git -C {d} add {n} && git -C {d} commit -m 'Module certificate' -- {n} " \
-                                              f"&& git -C {d} push"
+            return why + f"{p} is committed and not pushed", push
+        return why + f"{p} is not committed", f"git -C {d} add {n} && git -C {d} commit -m 'Module certificate' -- {n} && {push}"
     return why + "until a copy is committed and pushed, it is lost with the machine", \
         f"cp {shlex.quote(str(hits[0][0]))} DIR/{module}{SUFFIX}    (DIR: a folder of the repository; then commit and push it)"
+
+
+def _theorem_item(note: Path, store: Path) -> Item | None:
+    """The theorem certificate a note names, or None if the store holds it by now or the note is gone."""
+    try:
+        data, mtime = note.read_bytes(), note.stat().st_mtime
+    except OSError:
+        return None
+    try:
+        j: object = json.loads(data)
+    except ValueError:
+        j = None
+    if not schema.is_obj(j) or not HEX.fullmatch(str(j.get("reuse_key"))):
+        return Item("theorem", note.name, "not stored", _sha(data), mtime, "accepted, not stored; the note does not say which "
+                    "theorem", f"certify it again, then delete {shlex.quote(str(note))}")
+    key = str(j["reuse_key"])
+    if lemmacert.holds(lemmacert.cert_path(store, key), key):
+        return None
+    return Item("theorem", str(j.get("theorem")), "not stored", key, mtime, f"accepted, not stored: {j.get('reason')}",
+                str(j.get("command")))
 
 
 def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = False,
@@ -1122,6 +1199,8 @@ def missing(roots: Iterable[Path], store: Path | None = None, cloud: bool = Fals
                     if schema.is_obj(j) and j.get("lean_sha256") == sha:
                         state, why, cmd = "not stored", f"accepted, not stored: {j.get('reason')}", str(j.get("command"))
                 out.append(Item("certificate", f.stem, state, sha, f.stat().st_mtime, why, cmd))
+            out += [i for f in sorted((base / ".work" / "certs").glob(f"theorem-*{UNSTORED}"))
+                    if (i := _theorem_item(f, folder(store).parent)) is not None]
     return out
 
 

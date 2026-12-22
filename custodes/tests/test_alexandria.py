@@ -109,23 +109,24 @@ def test_validate_errors_carry_json_paths() -> None:
 
 def test_recheck_lp_is_labelled_recheck_never_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Whichever re-check answers. The Rust one goes first where a custodiet binary exists (another test of the suite
-    builds one), the family's script otherwise."""
+    builds one) and covers the spec (an installed one may be older); the family's script otherwise."""
     cert = json.loads(LP[0].read_text())
     r = api.recheck(cert)
     assert (r["verdict"], r["trust"]) == ("PASS", "recheck")
-    assert ("Rust" if api.custodiet_exe() else "check_lp.py") in r["data"]["rechecker"]
+    assert "Rust" in r["data"]["rechecker"] or "check_lp.py" in r["data"]["rechecker"]
     monkeypatch.setattr(api, "custodiet_exe", lambda: None)
     r = api.recheck(cert)
     assert (r["verdict"], r["trust"]) == ("PASS", "recheck") and "check_lp.py" in r["data"]["rechecker"]
 
 
-def test_recheck_lp_by_a_rust_answer_is_labelled_recheck_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    def passes(exe: str, path: Path) -> tuple[str, str]:
-        return "PASS", "ok"
+@pytest.mark.parametrize("answer, by", [("PASS", "Rust"), ("UNSUPPORTED", "check_lp.py"), ("ERROR", "check_lp.py")])
+def test_recheck_lp_with_a_rust_binary_is_labelled_recheck_too(monkeypatch: pytest.MonkeyPatch, answer: str, by: str) -> None:
+    def answers(exe: str, path: Path) -> tuple[str, str]:
+        return answer, "ok"
     monkeypatch.setattr(api, "custodiet_exe", lambda: "custodiet")
-    monkeypatch.setattr(api, "_rust_recheck", passes)
+    monkeypatch.setattr(api, "_rust_recheck", answers)
     r = api.recheck(json.loads(LP[0].read_text()))
-    assert (r["verdict"], r["trust"]) == ("PASS", "recheck") and "Rust" in r["data"]["rechecker"]
+    assert (r["verdict"], r["trust"]) == ("PASS", "recheck") and by in r["data"]["rechecker"]
 
 
 def test_recheck_refuses_a_wrong_lp_value_for_a_mathematical_reason() -> None:

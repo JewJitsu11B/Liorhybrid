@@ -62,8 +62,8 @@ gate, release step or reuse path reads `accepted/`. A record shows that a check 
 show that nobody wrote it by hand.
 
 A tool certificate is stored by the command that accepts it. If storing fails, the verdict and the exit code stay
-the same and stderr says `ACCEPTED BUT NOT STORED` with the reason. A Lean module is stored by one command, run
-from the `custodes` folder with `PYTHONPATH=python`:
+the same, and stderr says `ACCEPTED BUT NOT STORED` with the reason and the command that stores it. A Lean module is
+stored by one command, run from the `custodes` folder with `PYTHONPATH=python`:
 
 ```
 python3 -m custodes_cert.certstore module Paper.Main --project DIR --out PAPER_DIR
@@ -73,7 +73,8 @@ python3 -m custodes_cert.certstore missing
 
 - `module` needs a built module. It exports the module with its closure and both kernels check all of it, in a
   child process that reuses nothing and has no signing key. The source it records must be the text that lake's build
-  trace (the `.trace` file beside the `.olean`) says was built; a file named with `--source` is held to the same.
+  trace (the `.trace` file beside the `.olean`) says was built; a file named with `--source` is held to the same. The
+  `.olean` files must be those the trace says the build left: lake does not notice a replaced one.
 - `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
   dependency, pin or source, a theorem of the source that is not in the file (compared by full name), and a duplicate
   or dropped line. Each record holds the hash of all of itself, so any edited field is refused; a forger who computes
@@ -84,8 +85,8 @@ python3 -m custodes_cert.certstore missing
 - The key of a tool record covers every input of the verdict, the pins of the kernel binaries among them. After a
   change of a pin or of the emitter, checking the same certificate again writes a second record beside the first.
 - `missing` runs no Lean. It names every built module and accepted certificate with no stored record, and the
-  command that stores it. It compares contents, not dates. A file checked with `lake env lean FILE` leaves no
-  `.olean` file, so it cannot be listed.
+  command that stores it; a theorem certificate, once storing it has failed. It compares contents, not dates. A file
+  checked with `lake env lean FILE` leaves no `.olean` file, so it cannot be listed.
 
 In a Claude Code session the hooks of `.claude/settings.json` (`custodes_cert.certhook`) do the same after each
 command that builds Lean or runs a certificate, and hold the end of a turn once per item made in that session and
@@ -95,7 +96,7 @@ no kernel runs again.
 
 A theorem certificate (`python3 -m custodes_cert.lemmacert certify DECL`) goes to `lemmas/`, unsigned. It passes the
 same checks as a unit of gate G3, the comparison of the export with the `.olean` environment included, and it reuses
-nothing.
+nothing. If it cannot be stored, the same is said as for a tool certificate, and `missing` names it until it is stored.
 
 ## Choosing whether to use it
 

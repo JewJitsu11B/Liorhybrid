@@ -13,7 +13,10 @@ declaration, the statement fingerprint and every pin: any change voids it.
 comparison of the export and the .olean environment, check_olean) with an empty store and no signing key, so nothing is
 reused and nothing is signed, on a one-theorem module `AlexLemma` whose only root is
 `AlexRoot : type_of% @DECL := @DECL`, so the export is DECL's closure. It writes the lemma certificate (unsigned) to `lemmas/<reuse key>.json` and the G3 run record to
-`g3_runs/<closure sha256>.json` in the Alexandria store ($CUSTODES_ALEXANDRIA, never the checkout).
+`g3_runs/<closure sha256>.json` in the Alexandria store ($CUSTODES_ALEXANDRIA, never the checkout). If that fails, the
+verdict and the exit code stand, stderr says so, and `certstore missing` names the theorem until it is stored.
+
+Exit codes: 0 both kernels accept, 1 refused, 2 no verdict.
 
 Signing: `sign.py` with namespace custodes.lemmacert/1 once that namespace is added to `sign.NAMESPACES` (a request
 to the integrating session; until then signing is refused and verification says why). Release runs never reuse a
@@ -25,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -206,22 +210,31 @@ open Lean Elab Command Meta in
 """)
 
 
-def _store(cp: Path, cert: dict[str, Any]) -> None:
-    """Write a certificate whole or not at all. One that is there and audits clean stays as it is, with its
-    signature; the key covers the declaration, statement and pins, so it says the same."""
+def holds(cp: Path, key: str) -> bool:
+    """Whether the file is a certificate with this key that audits clean."""
     try:
-        old: object = json.loads(cp.read_text(encoding="utf-8"))
-        if not audit(old) and schema.is_obj(old) and old.get("reuse_key") == cert["reuse_key"]:
-            return
+        c: object = json.loads(cp.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        pass
-    cp.parent.mkdir(parents=True, exist_ok=True)
-    tmp = cp.with_name(f".{cp.name}.{uuid.uuid4().hex}.tmp")
+        return False
+    return schema.is_obj(c) and c.get("reuse_key") == key and not audit(c)
+
+
+def _write(p: Path, doc: dict[str, Any], ascii_only: bool = False) -> None:
+    """Whole or not at all."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f".{p.name}.{uuid.uuid4().hex}.tmp")
     try:
-        tmp.write_text(json.dumps(cert, indent=1, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, cp)
+        tmp.write_text(json.dumps(doc, indent=1, ensure_ascii=ascii_only), encoding="utf-8")
+        os.replace(tmp, p)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _store(cp: Path, cert: dict[str, Any]) -> None:
+    """A certificate that is there and audits clean stays as it is, with its signature; the key covers the
+    declaration, statement and pins, so it says the same."""
+    if not holds(cp, str(cert["reuse_key"])):
+        _write(cp, cert)
 
 
 @contextmanager
@@ -245,13 +258,16 @@ def _alone(work: Path) -> Generator[None, None, None]:
 
 def certify(decl: str, imports: list[str], store: Path, physcheck: Path | None = None) -> dict[str, Any]:
     """Replay DECL's closure in both kernels (and leanchecker on the .olean) and store a lemma certificate. A check
-    that could not be made is an ERROR and stores nothing."""
+    that could not be made is an ERROR and stores nothing. A PASS that could not be stored stays a PASS, without a
+    `certificate` and with a `store_error`."""
     sys.path.insert(0, str(api.root()))
     from gates.common import GateError
     try:
         return _certify(decl, imports, store, physcheck)
     except GateError as e:
         return {"verdict": "ERROR", "reasons": [str(e)]}
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:    # as uncaught, it would exit like a refusal
+        return {"verdict": "ERROR", "reasons": [f"{type(e).__name__}: {e}"]}
 
 
 def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None) -> dict[str, Any]:
@@ -262,6 +278,7 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
     host = physcheck or (api.root() / "lean")
     rep = Report("ALEXANDRIA")
     t0 = time.monotonic()
+    env = env_pins(api.root() / "lean", physcheck)
     if not g3.check_pins(host, g3.PINS, rep):
         return {"verdict": "ERROR", "reasons": rep.findings}
     with tempfile.TemporaryDirectory(prefix="alex-lemma-") as tds:
@@ -308,25 +325,39 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
     replay = {"leanchecker": "PASS" if passed else "FAIL", "nanoda": "PASS" if passed else "FAIL",
               "olean": "PASS" if passed else "FAIL", "closure_decls": len(names), "notes": notes,
               "findings": rep.findings}
-    pins = env_pins(api.root() / "lean", physcheck) | {"closure_sha256": closure_sha}
-    store.mkdir(parents=True, exist_ok=True)
+    now = env_pins(api.root() / "lean", physcheck)
+    changed = sorted(k for k in env if env[k] != now[k])
+    if changed:             # the key would name pins that the kernels did not run under
+        return {"verdict": "ERROR", "reasons": [f"changed while the check ran: {', '.join(changed)}"], "findings": rep.findings}
+    pins = env | {"closure_sha256": closure_sha}
     when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     rec = {"schema": RUN_SCHEMA, "unit": f"lemma {decl}", "closure_sha256": closure_sha,
            "leanchecker": replay["leanchecker"], "nanoda": replay["nanoda"], "olean": replay["olean"], "pins": pins,
            "decls": names, "at": when, "host": str(host),
            "producer": "custodes_cert.lemmacert.certify (gates/g3_replay.py check_pins, export_modules, "
                        "olean_digests, check_export, check_olean)"}
-    rp = store / "g3_runs" / f"{closure_sha}.json"
-    rp.parent.mkdir(parents=True, exist_ok=True)
-    rp.write_text(json.dumps(rec, indent=1), encoding="utf-8")
     cert = make(decl, str(info["module"]), statement, axioms, pins, replay) | {"at": when, "kind": info["kind"],
                                                                              "statement_pp": str(info["pp"])}
-    cp = cert_path(store, cert["reuse_key"])
-    if passed:              # R040: a failed replay leaves its run record above, never a certificate
-        _store(cp, cert)
-    return {"verdict": "PASS" if passed else "REJECT", "trust": cert["trust"], "certificate": str(cp) if passed else None,
-            "run_record": str(rp), "reuse_key": cert["reuse_key"], "closure_decls": len(names),
-            "axioms": axioms, "findings": rep.findings, "seconds": round(time.monotonic() - t0, 1)}
+    rp, cp, error = store / "g3_runs" / f"{closure_sha}.json", cert_path(store, cert["reuse_key"]), ""
+    try:
+        _write(rp, rec, ascii_only=True)
+        if passed:          # R040: a failed replay leaves its run record, never a certificate
+            _store(cp, cert)
+    except Exception as e:  # noqa: BLE001 - the verdict stands whatever the store does; the failure is named
+        error = f"{type(e).__name__}: {e}"
+    kept = passed and holds(cp, cert["reuse_key"])      # read back: nothing else is called stored
+    if passed:
+        from . import certstore     # not at the top: certstore imports this module
+        command = certstore.theorem_command(decl, imports, physcheck)
+        if kept:
+            certstore.theorem_stored(command)
+        else:
+            error = error or f"{cp} does not hold what was written"
+            certstore.theorem_not_stored(decl, cert["reuse_key"], error, command)
+    return {"verdict": "PASS" if passed else "REJECT", "trust": cert["trust"],
+            "certificate": str(cp) if kept else None, "run_record": None if error else str(rp),
+            "reuse_key": cert["reuse_key"], "closure_decls": len(names), "axioms": axioms, "findings": rep.findings,
+            "seconds": round(time.monotonic() - t0, 1), **({"store_error": error} if error else {})}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -337,7 +368,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--import", dest="imports", action="append", default=[])
     c.add_argument("--physcheck", type=Path)
     a = ap.parse_args(argv)
-    r = certify(a.decl, a.imports, api.store_dir(), a.physcheck)
+    try:
+        r = certify(a.decl, a.imports, api.store_dir(), a.physcheck)
+    except RuntimeError as e:       # a store inside the checkout: nothing was checked
+        r = {"verdict": "ERROR", "reasons": [str(e)]}
     print(json.dumps(r, indent=1, ensure_ascii=False))
     return {"PASS": 0, "REJECT": 1}.get(str(r["verdict"]), 2)
 
