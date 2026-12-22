@@ -405,9 +405,9 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
     (root / "tools").mkdir(parents=True)
     (root / "python").mkdir()
     shutil.copytree(REPO / "python" / "custodes_cert", root / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copytree(REPO / "gates", root / "gates", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copytree(REPO / "tests", root / "tests", ignore=shutil.ignore_patterns("__pycache__", "fixtures"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
+    shutil.copytree(REPO / "gates", root / "gates", ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
+    shutil.copytree(REPO / "tests", root / "tests", ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__", "fixtures"))
     for name in ("pyproject.toml", "steps.toml"):
         shutil.copy2(REPO / name, root / name)
     for name in ("mutmut_run.sh", "beartype_step.py"):

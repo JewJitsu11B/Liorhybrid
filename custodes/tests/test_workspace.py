@@ -391,7 +391,7 @@ def test_gate_registry_rule_sabotage_is_caught(tmp_path: Path) -> None:
 def test_gate_report_check_sabotage_is_caught(tmp_path: Path) -> None:
     """The gate with its SKIP-as-PASS check gutted must let the planted report through."""
     gates = tmp_path / "gates"
-    shutil.copytree(REPO / "gates", gates, ignore=shutil.ignore_patterns("__pycache__", "fixtures"))
+    shutil.copytree(REPO / "gates", gates, ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__", "fixtures"))
     shutil.copytree(REPO / "python", tmp_path / "python", ignore=shutil.ignore_patterns("__pycache__", "corpus", "*_sabotage_tmp*"))
     sab = gates / f"workspace_check_{SBT}_sabotage_tmp.py"
     src = (gates / "workspace_check.py").read_text(encoding="utf-8")

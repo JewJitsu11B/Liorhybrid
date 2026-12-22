@@ -13,6 +13,7 @@ deleted before it could be read: copying it fails the same way, without a race.
 from __future__ import annotations
 
 import os
+import ast
 import re
 import subprocess
 import sys
@@ -215,9 +216,24 @@ def test_the_self_tests_overlay_survives_a_vanished_copy(tmp_path: Path, monkeyp
     assert sorted(p.name for p in (o / "python").iterdir()) == ["check_a.py", "check_b.py"]
 
 
-def test_no_test_copies_python_with_the_sabotage_copies() -> None:
-    """Every copy of the real python/ folder in tests/ goes through conftest.copy_python or names the exclusion."""
-    bad = [f"{p.name}: {l.strip()}" for p in sorted((REPO / "tests").glob("*.py"))
-           for l in p.read_text(encoding="utf-8").splitlines()
-           if re.search(r'copytree\((PY_SRC|src|REPO / "python"|REPO / d),', l) and "*_sabotage_tmp*" not in l]
-    assert bad == [], bad
+LIVE = re.compile(r'_PKG|PY_SRC|\bsrc\b|REPO / (d\b|"(python|gates|tests|tools)")')
+
+
+def live_copies(text: str) -> list[str]:
+    """The copytree calls in `text` that copy a folder the fault tools write into, without leaving their copies out."""
+    calls = [c for c in ast.walk(ast.parse(text)) if isinstance(c, ast.Call) and ast.unparse(c.func) == "shutil.copytree"]
+    found = [(ast.get_source_segment(text, c.args[0]) or "", ast.get_source_segment(text, c) or "") for c in calls]
+    return [whole for first, whole in found
+            if LIVE.search(first) and "fixtures" not in first and "*_sabotage_tmp*" not in whole]
+
+
+def test_no_test_copies_a_live_folder_with_the_sabotage_copies() -> None:
+    bad = {p.name: b for p in sorted((REPO / "tests").glob("*.py")) if (b := live_copies(p.read_text(encoding="utf-8")))}
+    assert bad == {}, bad
+
+
+@pytest.mark.parametrize("call", ['shutil.copytree(REPO / "python" / "custodes_cert", d)', "shutil.copytree(_PKG, d)",
+                                  'shutil.copytree(REPO / "gates", d,\n    ignore=shutil.ignore_patterns("__pycache__"))'])
+def test_the_guard_sees_each_spelling(call: str) -> None:
+    assert live_copies(call) == [call]
+    assert live_copies('shutil.copytree(REPO / "gates/fixtures/g3/pass_decide", case)') == []

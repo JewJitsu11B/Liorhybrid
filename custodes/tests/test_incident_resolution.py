@@ -373,7 +373,7 @@ def test_commit_msg_hook_refuses_an_unknown_id(tmp_path: Path) -> None:
 def test_install_hooks_is_opt_in_and_leaves_a_foreign_hook_alone(tmp_path: Path) -> None:
     repo = make_repo(tmp_path, ["base"])
     co = repo / "custodes"
-    shutil.copytree(REPO / "tools" / "hooks", co / "tools" / "hooks")
+    shutil.copytree(REPO / "tools" / "hooks", co / "tools" / "hooks", ignore=shutil.ignore_patterns("*_sabotage_tmp*"))
     shutil.copy(REPO / "tools" / "install_hooks.sh", co / "tools" / "install_hooks.sh")
     hooks = repo / ".git" / "hooks"
     assert not (hooks / "commit-msg").exists()                        # nothing installed by itself
@@ -441,7 +441,7 @@ def test_sabotage_is_caught(tmp_path: Path, name: str) -> None:
     old, new_text, test = SABOTAGES[name]
     top = tmp_path / "custodes_sabotage_tmp"
     shutil.copytree(REPO / "python" / "custodes_cert", top / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     try:
         assert run_test(top, test) == 0                               # control: the copy as shipped passes
         src = top / "custodes_cert" / "incidents.py"

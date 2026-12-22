@@ -241,7 +241,7 @@ def test_z3_planted_faults() -> None:
 def test_z3_sabotage_is_caught(tmp_path: Path) -> None:
     """Z3's moderation decider with abstain and accept merged must miss the planted tie faults."""
     shutil.copytree(REPO / "tools" / "independent", tmp_path / "independent",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     sab = tmp_path / "independent" / "z3_certs_sabotage_tmp.py"
     src = (tmp_path / "independent" / "z3_certs.py").read_text()
     old = 'v = "abstain" if below and above else "accept" if above else "reject"'
