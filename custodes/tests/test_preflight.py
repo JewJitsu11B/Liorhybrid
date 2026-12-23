@@ -110,14 +110,14 @@ def side(scope: object) -> str:
     return f"claim = 'planted'\nscope = {json.dumps(scope)}\n"
 
 
-def sidecar_check(tmp: Path, module: ModuleType = pf, **k: object) -> pf.Check:
-    """The check of `module` on the planted corpus of the harness, changed as `k` says."""
+def sidecar_check(tmp: Path, k: dict[str, object], module: ModuleType = pf) -> pf.Check:
+    """The check of `module` on the planted corpus of the harness, changed as the case `k` says."""
     work = tmp / "planted"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
     c = pf.Check("sidecar-scope")
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(harness.pf, "check_sidecar_scope", module.check_sidecar_scope)
+        mp.setattr(pf, "check_sidecar_scope", module.check_sidecar_scope)      # the harness calls it by this module
         harness.CHECKS["sidecar-scope"](c, dict(k), work)
     return c
 
@@ -161,11 +161,11 @@ def test_the_table_of_scope_sentences_is_as_agreed() -> None:
 
 
 def test_a_corpus_in_order_passes_and_this_checkout_too(tmp_path: Path) -> None:
-    c = sidecar_check(tmp_path)
+    c = sidecar_check(tmp_path, {})
     assert c.ok and c.notes == ["3 sidecars in 3 folders read for their scope sentence"], c
-    c = sidecar_check(tmp_path, files={G: side(RELABELINGS)})      # the sentence alone
+    c = sidecar_check(tmp_path, {"files": {G: side(RELABELINGS)}})      # the sentence alone
     assert c.ok, c.findings
-    c = sidecar_check(tmp_path, real=True)
+    c = sidecar_check(tmp_path, {"real": True})
     n = sum(len(list((REPO / "python" / "corpus" / f).glob("*.meta.toml"))) for f in pf.SCOPE_SENTENCES)
     assert c.ok and n >= 22 and c.notes == [f"{n} sidecars in 3 folders read for their scope sentence"], c
 
@@ -173,7 +173,7 @@ def test_a_corpus_in_order_passes_and_this_checkout_too(tmp_path: Path) -> None:
 @pytest.mark.parametrize("what", SCOPE_REFUSED)
 def test_a_sidecar_without_its_sentence_is_refused(what: str, tmp_path: Path) -> None:
     change, said = SCOPE_REFUSED[what]
-    c = sidecar_check(tmp_path, **change)
+    c = sidecar_check(tmp_path, change)
     assert len(c.findings) == 1 and c.findings[0].startswith(f"{pf.R_SCOPE_SENTENCE}: ") and said in c.findings[0], c.findings
 
 
@@ -217,13 +217,15 @@ def test_a_linked_folder_is_read_where_it_leads(tmp_path: Path) -> None:
 @pytest.fixture
 def no_toolchain(monkeypatch: pytest.MonkeyPatch) -> None:
     """The general checks without the two that start lean, lake or elan."""
+    def nothing(*_args: object) -> None:
+        return None
     for name in ("check_toolchain", "check_binaries"):
-        monkeypatch.setattr(pf, name, lambda *_: None)
+        monkeypatch.setattr(pf, name, nothing)
 
 
 @pytest.mark.usefixtures("no_toolchain")
 def test_a_run_outside_a_checkout_is_not_refused_for_a_scope_sentence(tmp_path: Path) -> None:
-    c = sidecar_check(tmp_path, corpus=False)
+    c = sidecar_check(tmp_path, {"corpus": False})
     assert c.ok and len(c.notes) == 1 and "not a checkout of the corpus" in c.notes[0], c
     for root, refused in ((tmp_path / "project", False), (tmp_path / "renamed", True)):
         (root / "python" / ("corpus" if refused else "src")).mkdir(parents=True)
@@ -265,9 +267,9 @@ def test_a_weakened_scope_check_is_caught(what: str, tmp_path: Path) -> None:
     sys.modules[name] = mod
     try:
         spec.loader.exec_module(mod)
-        assert not sidecar_check(tmp_path, **SCOPE_REFUSED[row][0]).ok
-        assert sidecar_check(tmp_path, mod, **SCOPE_REFUSED[row][0]).ok, f"no row notices a check without {what}"
-        assert sidecar_check(tmp_path, mod).ok
+        assert not sidecar_check(tmp_path, SCOPE_REFUSED[row][0]).ok
+        assert sidecar_check(tmp_path, SCOPE_REFUSED[row][0], mod).ok, f"no row notices a check without {what}"
+        assert sidecar_check(tmp_path, {}, mod).ok
     finally:
         del sys.modules[name]
         sab.unlink()

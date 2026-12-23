@@ -15,6 +15,7 @@ import importlib.util
 import json
 import re
 import sys
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -201,6 +202,10 @@ def test_a_stated_reason_is_shown_in_place_of_the_rule(real: tuple[list[tuple[st
     assert not [g for g in real[0] if "`reasoned`" in g[1]]
 
 
+def answered(answer: object, *_args: object) -> object:
+    return answer
+
+
 @pytest.mark.parametrize("keys", [
     {}, {"scope_rule": "fake-rule"}, {"scope_rule": "no-such-rule"}, {"scope_rule": ""}, {"scope_rule": 5},
     *({"no_scope_rule": x} for x in ("a reason", " a", "", "  ", "\u200b", "\u00a0", "...", "\u00e9", "5", 5, 0, True, False, 1.5, [], ["a reason"], {"a": "b"})),
@@ -216,10 +221,10 @@ def test_the_audit_and_the_gate_judge_a_declaration_alike(keys: dict[str, object
     holder = {**fam, "id": "holder", "scope_rule": "fake-rule"}      # so that the rule always has a family
     rep = Report("FAMSCOPE")
     famscope_check.check_library_families({"library_family": [holder, {**fam, **keys}]}, FAKE, rep)
-    monkeypatch.setattr(AUDIT, "load_toml", lambda _p: {"library_family": [holder, {**fam, **keys}]})
-    monkeypatch.setattr(AUDIT, "gate_rows", lambda _r: [{"fixtures": "x"}])
-    monkeypatch.setattr(AUDIT, "subdirs", lambda _p: [tmp_path])
-    monkeypatch.setattr(AUDIT, "expect_of", lambda _c: ("fail", "fake-rule: planted"))
+    answers: dict[str, object] = {"load_toml": {"library_family": [holder, {**fam, **keys}]}, "gate_rows": [{"fixtures": "x"}],
+                                  "subdirs": [tmp_path], "expect_of": ("fail", "fake-rule: planted")}
+    for name, answer in answers.items():
+        monkeypatch.setattr(AUDIT, name, partial(answered, answer))
     facts = AUDIT.Facts(root=FAKE, specs=[], py_rechecks={}, api_error="", z3_ids=set(), z3_prefixes=set(), rust_ids=set(),
                         lean=AUDIT.LeanIndex({}, {}, decls={"good_sound": {"Fake.Basic"}}), faults_by_spec=AUDIT.Counter())
     facts.faults += [AUDIT.Fault("python/check_fa.py", "x", "Q.good", "mismatch", "planted", "builtin")]
