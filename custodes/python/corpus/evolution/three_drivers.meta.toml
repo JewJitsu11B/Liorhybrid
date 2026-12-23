@@ -1,0 +1,8 @@
+# provenance for three_drivers.json (not part of the hashed certificate)
+spec_id = "Q.game_potential"
+source = "constructed; congestion games after R. W. Rosenthal, A class of games possessing pure-strategy Nash equilibria, International Journal of Game Theory 2 (1973), 65-67"
+citation_status = "unvalidated"
+assumptions = "the payoffs as stated"
+claim = "three drivers on the same two roads: the game has an exact potential, largest with two on the first road"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. The maximizer need not be the best equilibrium for the players."
+expected = "ACCEPT"

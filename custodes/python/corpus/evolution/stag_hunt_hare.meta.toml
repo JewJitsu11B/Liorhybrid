@@ -1,0 +1,8 @@
+# provenance for stag_hunt_hare.json (not part of the hashed certificate)
+spec_id = "Q.game_potential"
+source = "after B. Skyrms, The Stag Hunt and the Evolution of Social Structure, Cambridge, 2004 (payoffs illustrative)"
+citation_status = "inherited"
+assumptions = "the payoffs as stated"
+claim = "the stag hunt has an exact potential, and it is largest where both hunt hare, which pays both players 3 and not 4"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. The maximizer need not be the best equilibrium for the players."
+expected = "ACCEPT"
