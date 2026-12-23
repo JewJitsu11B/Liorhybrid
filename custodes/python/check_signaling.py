@@ -20,7 +20,8 @@ decided from the game itself, never from a stored table or a certificate's witne
   three theorems    `conflict_no_separating` over the 16 pairs; the two general ones over small games: 324 with two acts, and
                     six payoffs of a sender who does not care about the state, with three acts
 
-An entry is a sidecar and its certificate, or a sidecar alone for a theorem. `recheck` returns None or a named reason. The
+An entry is a sidecar and its certificate, or a sidecar alone for a theorem. A certificate holds exactly the data of its kind: a
+key of another kind would be read in the place of the profile that is certified. `recheck` returns None or a named reason. The
 entries of the corpus must pass, and each false one of PLANTED must be refused for its named reason.
 
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
@@ -194,6 +195,10 @@ THEOREMS: dict[str, tuple[str, Callable[[], str | None]]] = {
 VERDICTS = {"Q.game_pure_nash": "pure_equilibrium", "Q.game_mixed_nash": "mixed_equilibrium",
             "Q.game_correlated": "correlated_equilibrium", "Q.game_interval_reject": "no_equilibrium",
             "Q.game_pareto_efficient": "efficient", "Q.game_pareto_dominated": "dominated"}
+# the data of each kind: the sizes, the tables, and what the certificate speaks of
+KEYS = {"Q.game_pure_nash": {"s", "u", "p"}, "Q.game_mixed_nash": {"s", "u", "sigma"}, "Q.game_correlated": {"s", "u", "pi"},
+        "Q.game_interval_reject": {"s", "lo", "hi", "p"}, "Q.game_pareto_efficient": {"s", "u", "p"},
+        "Q.game_pareto_dominated": {"s", "u", "p", "q"}}
 
 
 def numbers(v: object, n: int) -> list[Fraction]:
@@ -218,7 +223,8 @@ def pair_of(v: object) -> Pair:
 
 
 def law_of(data: dict[str, Any]) -> Law:
-    """The probability of each pair of strategies that the certificate speaks of."""
+    """The probability of each pair of strategies that the certificate speaks of. By KEYS exactly one of `sigma`, `pi` and `p` is
+    there."""
     if "sigma" in data:
         x, y = rows(data["sigma"], 2, 4)
         dists = [x, y]
@@ -257,6 +263,8 @@ def recheck_certificate(side: dict[str, Any], cert: dict[str, Any]) -> str | Non
         return f"kind_mismatch: {kind} of the game {name}, the sidecar says {side['spec_id']}"
     if (side["expected"], side["expected_verdict"]) != ("ACCEPT", VERDICTS[kind]):
         return f"verdict_mismatch: {side['expected_verdict']}, not {VERDICTS[kind]}"
+    if set(data) != KEYS[kind]:
+        return f"keys_mismatch: {sorted(data)} in a certificate of the kind {kind}"
     if side["link"] != f"{NAMESPACE}.{name}_table":
         return f"link_mismatch: {side['link']} for the game {name}"
     prior = numbers(side["prior"], 2)
@@ -345,7 +353,7 @@ def corpus() -> dict[str, Entry]:
 
 
 def altered(entry: Entry, changes: dict[str, object]) -> Entry:
-    """A copy of the entry with some fields of its sidecar or of its certificate's data replaced."""
+    """A copy of the entry with some fields replaced: in its certificate's data those that stand there, in its sidecar the others."""
     side, cert = copy.deepcopy(entry)
     for key, value in changes.items():
         if cert is not None and key in cert["data"]:

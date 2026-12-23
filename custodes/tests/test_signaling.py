@@ -252,6 +252,49 @@ def test_a_false_entry_is_refused(stem: str, changes: dict[str, object], why: st
     assert str(CHK.recheck(*CHK.altered(ENTRIES[stem], changes))).startswith(why)
 
 
+ALWAYS_0, TRUTHFUL = [["1", "0", "0", "0"]] * 2, [["0", "1", "0", "0"]] * 2
+# (label, certificate, changes of its data, changes of its sidecar, a key that its kind does not have, the reason without that
+# key). The entry is false of the profile `p`, which is what its kind speaks of, and true of what the added key says.
+HIDDEN: list[tuple[str, str, dict[str, object], dict[str, str], tuple[str, object], str]] = [
+    ("truthful code called pooling", "common_separating_equilibrium", {}, {"sender": "pooling", "claim": "it pays (2/3, 2/3)"},
+     ("sigma", ALWAYS_0), "label_mismatch"),
+    ("pooling called separating", "common_pooling_equilibrium", {}, {"sender": "separating", "claim": "it pays (1, 1)"},
+     ("pi", ["1" if k == 5 else "0" for k in range(16)]), "label_mismatch"),
+    ("no equilibrium of the common game", "common_pooling_equilibrium", {"p": [0, 3]}, {}, ("sigma", ALWAYS_0), "not_an_equilibrium"),
+    ("no equilibrium of the conflict game", "conflict_pooling_equilibrium", {"p": [0, 2]}, {}, ("sigma", ALWAYS_0), "not_an_equilibrium"),
+    ("equilibrium refuted", "conflict_separating_refuted", {"p": [0, 0]}, {}, ("sigma", TRUTHFUL), "label_mismatch"),
+    ("not efficient", "common_separating_efficient", {"p": [2, 1]}, {}, ("sigma", TRUTHFUL), "not_efficient"),
+]
+
+
+@pytest.mark.parametrize("stem,data,side,extra,hidden", [h[1:] for h in HIDDEN], ids=[h[0] for h in HIDDEN])
+def test_a_key_of_another_kind_hides_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], stem: str, data: dict[str, object],
+                                             side: dict[str, str], extra: tuple[str, object], hidden: str) -> None:
+    before, cert = ENTRIES[stem]
+    says = {**before, **side}
+    assert str(CHK.recheck(says, {**cert, "data": {**cert["data"], **data}})).startswith(f"{hidden}: ")
+    entry = says, {**cert, "data": {**cert["data"], **data, extra[0]: extra[1]}}
+    assert str(CHK.recheck(*entry)).startswith("keys_mismatch: ")
+    monkeypatch.setattr(CHK, "corpus", lambda: {**ENTRIES, stem: entry})      # the whole script with this entry in the corpus
+    monkeypatch.setattr(CHK, "npass", 0)
+    monkeypatch.setattr(CHK, "nfail", 0)
+    with pytest.raises(SystemExit) as end:
+        CHK.main()
+    assert end.value.code == 1 and f"FAIL {stem}: keys_mismatch: " in capsys.readouterr().out
+
+
+def test_a_certificate_holds_the_data_of_its_kind_and_nothing_else() -> None:
+    """For all nine: one key too many, one too few, and a key of another kind in the place of one of its own."""
+    value: dict[str, Any] = {k: v for _, cert in ENTRIES.values() if cert is not None for k, v in cert["data"].items()} | {"eps": "0"}
+    assert set(value) == {"s", "u", "lo", "hi", "p", "q", "sigma", "pi", "eps"}
+    for stem in STATED:
+        side, cert = ENTRIES[stem]
+        own = set(cert["data"])
+        for keys in [own ^ {k} for k in value] + [own - {a} | {b} for a in own for b in set(value) - own]:
+            why = CHK.recheck(side, {**cert, "data": {k: cert["data"].get(k, value[k]) for k in keys}})
+            assert str(why).startswith("keys_mismatch: "), (stem, sorted(keys), why)
+
+
 @pytest.mark.parametrize("game", ["common", "conflict"])
 def test_every_pair_of_strategies_is_decided_as_the_lists_say(game: str) -> None:
     """All 16 pairs as an equilibrium, as no equilibrium and as an efficient outcome, with either word for the sender."""
