@@ -57,6 +57,22 @@ def test_recheck_shares_no_code() -> None:
     assert not re.search(r"^\s*(from|import)\s+custodes_cert", src, re.M)
 
 
+@pytest.mark.parametrize("counts, voters_ok", [
+    ([49, 51, 0], True), ([50, 51, 0], False), ([0, 2**63, 0], False), ([0, 0, 2**64], False),
+    ([2**63, 2**64, 2**63], False)], ids=["100", "101", "2^63", "2^64", "both"])
+def test_recheck_bounds_the_voters_before_it_expands_them(tmp_path: Path, counts: list[int], voters_ok: bool) -> None:
+    """The claim is true for all of these counts (1 beats 0 and 2), so only the bound refuses. The program runs under a
+    memory limit of 8 GB: without the bound a count of 2^63 fills all the memory there is."""
+    p = tmp_path / "many.json"
+    p.write_text(json.dumps({"spec_id": "Q.vote_condorcet_winner", "data": {
+        "n": 3, "ballots": [[0, 1, 2], [1, 0, 2], [1, 0, 2]], "counts": counts, "x": 1}}), encoding="utf-8")
+    r = subprocess.run(["bash", "-c", 'ulimit -v 8000000 && exec "$0" "$@"', sys.executable, "python/check_voting.py",
+                        str(p)], capture_output=True, text=True, env=ENV, cwd=REPO, timeout=600)
+    want = ((0, "PASS=5 FAIL=0\n") if voters_ok
+            else (1, "FAIL many: the profile has at most 100 voters\nPASS=2 FAIL=1\n"))
+    assert (r.returncode, r.stdout) == want, r.stderr[-600:]
+
+
 def _random_profile(rng: random.Random, n: int, voters: int) -> list[list[int]]:
     perms = [list(p) for p in itertools.permutations(range(n))]
     return [rng.choice(perms) for _ in range(voters)]
@@ -141,9 +157,14 @@ BASE: dict[str, object] = {"n": 3, "ballots": [[0, 1, 2], [1, 0, 2], [1, 0, 2]],
     ({"ballots": [["0", 1, 2]]}, "ballots[0] entry must be an integer"),
     ({"counts": [1, 1]}, "counts must give one multiplicity per ballot"),
     ({"counts": [50, 50, 1]}, "counts expand to 101 voters"),
+    ({"counts": [0, 0, 0]}, "counts expand to 0 voters; at least 1 is needed"),
     ({"rule": "approval"}, "rule must be one of"),
     ({"rule": "dictator"}, "the key dictator must be present exactly when rule is dictator"),
     ({"dictator": 0}, "the key dictator must be present exactly when rule is dictator"),
+    ({"rule": "dictator", "dictator": -1}, "dictator must be an integer in [0, 2]"),
+    ({"rule": "dictator", "dictator": 3}, "dictator must be an integer in [0, 2]"),
+    ({"rule": "dictator", "dictator": 2, "counts": [1, 0, 1]}, "dictator must be an integer in [0, 1]"),
+    ({"rule": "dictator", "dictator": 1, "counts": [0, 1, 0]}, "dictator must be an integer in [0, 0]"),
     ({"voter": -1}, "voter must be an integer"),
     ({"voter": 100}, "voter must be an integer in [0, 99]"),
     ({"tiebreak": [0, 1, 5]}, "tiebreak entry must be an integer in [0, 2]"),
@@ -152,6 +173,25 @@ BASE: dict[str, object] = {"n": 3, "ballots": [[0, 1, 2], [1, 0, 2], [1, 0, 2]],
 def test_decoder_refuses(bad: dict[str, object], reason: str) -> None:
     with pytest.raises(schema.SchemaError, match=re.escape(reason)):
         specs.get("Q.vote_manipulable").render({**BASE, **bad}, None, "auto")
+
+
+@pytest.mark.parametrize("good", [
+    {"counts": [0, 1, 0]}, {"counts": [50, 50, 0]},                               # 1 voter, 100 voters
+    {"rule": "dictator", "dictator": 2}, {"rule": "dictator", "dictator": 0, "counts": [0, 1, 0]},
+    {"rule": "dictator", "dictator": 3, "counts": [2, 1, 1]}, {"rule": "dictator", "dictator": 99, "counts": [98, 1, 1]},
+])
+def test_decoder_accepts_every_voter_as_dictator(good: dict[str, object]) -> None:
+    """The last voter of a profile may be the dictator, with counts and without, up to 100 voters."""
+    specs.get("Q.vote_manipulable").render({**BASE, **good}, None, "auto")
+
+
+def test_producer_refuses_an_empty_election_and_an_absent_dictator() -> None:
+    ballots = [[0, 1, 2], [1, 0, 2], [1, 0, 2]]
+    with pytest.raises(schema.SchemaError, match="1 to 100 ballots"):
+        specs.produce("Q.vote_no_condorcet", 3, ballots, [0, 0, 0])
+    with pytest.raises(schema.SchemaError, match="dictator index out of range"):
+        specs.produce("Q.vote_not_manipulable", 3, ballots, None, "dictator", [0, 1, 2], 0, 3)
+    assert specs.produce("Q.vote_not_manipulable", 3, ballots, None, "dictator", [0, 1, 2], 0, 2)["data"]["dictator"] == 2
 
 
 def test_decoder_leaves_values_to_the_kernel() -> None:

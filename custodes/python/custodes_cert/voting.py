@@ -21,7 +21,7 @@ import itertools
 from collections.abc import Sequence
 
 MAX_ALTERNATIVES = 6      # the not-manipulable claim enumerates n! ballots in the kernel
-MAX_VOTERS = 100          # voters after expanding counts; also the bound on voter and dictator indices
+MAX_VOTERS = 100          # voters after expanding counts; also the decoder's bound on the voter index
 
 Ballot = list[int]
 Rule = tuple[str, int]    # ("plurality" | "borda" | "copeland", 0) or ("dictator", j)

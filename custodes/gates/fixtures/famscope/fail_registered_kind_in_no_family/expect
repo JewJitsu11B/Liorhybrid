@@ -1,0 +1,2 @@
+fail
+uncovered: Q.singular is registered but no family covers it, so it has no scope text

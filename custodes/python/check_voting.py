@@ -3,8 +3,9 @@
 code with custodes_cert (neither the producer custodes_cert.voting nor the spec decoders) and none with the
 Lean checker (lean/Custodes/Social/Voting.lean).
 
-Every profile is expanded from its ballots and counts, every ballot is checked to be a ranking of all n
-alternatives, and the pairwise tally T[a][b] (voters ranking a above b) is recomputed from the rank tables.
+Every profile is expanded from its ballots and counts (at most 100 voters, checked first), every ballot is
+checked to be a ranking of all n alternatives, and the pairwise tally T[a][b] (voters ranking a above b) is
+recomputed from the rank tables.
 Each claim is then DECIDED WITHOUT READING THE WITNESS:
 
   Q.vote_condorcet_winner   search every alternative for one with T[a][b] > T[b][a] against all others
@@ -32,6 +33,7 @@ from pathlib import Path
 from typing import Any, cast
 
 MAX_N = 6
+MAX_VOTERS = 100
 npass = nfail = 0
 
 
@@ -137,7 +139,13 @@ def check(path: Path) -> None:
     ok(f"{tag}: counts are nonnegative integers, one per ballot", counts_ok)
     if not (entries_ok and counts is not None and counts_ok):
         return
+    if sum(counts) > MAX_VOTERS:         # before the expansion: a count of 2^63 would fill the memory
+        ok(f"{tag}: the profile has at most {MAX_VOTERS} voters", False)
+        return
     profile = [b for b, k in zip(ballots, counts) for _ in range(k)]
+    if not profile:
+        ok(f"{tag}: the profile has at least one voter", False)
+        return
     bad = [k for k, b in enumerate(ballots) if not a_ranking(b, n)]
     ok(f"{tag}: every ballot ranks all n alternatives once (bad ballots: {bad})", not bad)
     if bad:
@@ -181,6 +189,8 @@ def check(path: Path) -> None:
         j = d.get("dictator", 0)
         ok(f"{tag}: a dictator index is given exactly for the dictator rule",
            (rule == "dictator") == ("dictator" in d) and is_int(j) and j >= 0)
+        if is_int(j) and j >= len(profile):
+            ok(f"{tag}: the dictator is an index of the profile ({len(profile)} voters)", False)
         ok(f"{tag}: the tie-break order is a ranking of all n alternatives", a_ranking(order, n))
         ok(f"{tag}: the voter is an index of the profile ({len(profile)} voters)", is_int(i) and 0 <= i < len(profile))
         if not (a_ranking(order, n) and is_int(i) and 0 <= i < len(profile) and rule in
