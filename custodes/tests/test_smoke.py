@@ -18,10 +18,11 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -222,6 +223,7 @@ def patch_lane(mp: pytest.MonkeyPatch, *, scope: list[str]) -> list[str]:
     mp.setattr(smoke, "scope_registry_problems", claims_ok)
     mp.setattr(smoke, "import_closure_problems", claims_ok)
     mp.setattr(smoke, "mutation_stage_problems", claims_ok)
+    mp.setattr(smoke, "equivalence_problems", claims_ok)
     mp.setattr(smoke, "_extra_mutation", mutation_ok)
 
     def fake_run(reg: object, cfg: object, root: object, **kw: object) -> runner.RunReport:
@@ -240,6 +242,76 @@ def test_a_failed_static_check_stops_the_lane_before_the_runner(tmp_path: Path, 
     assert doc["first_failure"]["check"] == "scope"
     assert called == [], "the runner started although a static check had failed"
     assert [c["verdict"] for c in doc["checks"] if c["id"] == "claims"] == ["SKIP"]
+
+
+STATIC_CHECKS = (("classification", "classification_problems"), ("order", "ordering_problems"),
+                 ("generated", "generated_problems"), ("scope_registry", "scope_registry_problems"),
+                 ("scope_imports", "import_closure_problems"), ("scope", "scope_problems"),
+                 ("mutation_stage", "mutation_stage_problems"), ("equivalence_list", "equivalence_problems"),
+                 ("claims", "claims_problems"))
+
+
+@pytest.mark.parametrize(("cid", "function"), STATIC_CHECKS)
+def test_every_static_check_runs_in_the_lane_and_stops_it(cid: str, function: str, tmp_path: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lane runs exactly these static checks, in this order; a problem of any one is the lane's first failure and
+    the runner does not start; one that raises is an ERROR. A check whose line is taken out of run_lane fails here."""
+    root = git_checkout(tmp_path)
+    called = patch_lane(monkeypatch, scope=[])
+    says: list[str] = ["a stale thing"]
+    as_list = cid in ("classification", "order")
+
+    def finds(*a: object, **k: object) -> object:
+        return says if as_list else (says, "")
+    monkeypatch.setattr(smoke, function, finds)
+    doc, code = smoke.run_lane(root, tmp_path / "rep", log=lambda s: None)
+    assert [c["id"] for c in doc["checks"] if c["kind"] == "static"] == [i for i, _ in STATIC_CHECKS]
+    assert code == 1 and doc["first_failure"] == {"check": cid, "why": "a stale thing"} and called == []
+
+    def crashes(*a: object, **k: object) -> object:
+        raise OSError("no such tool")
+    monkeypatch.setattr(smoke, function, crashes)
+    doc, code = smoke.run_lane(root, tmp_path / "rep2", log=lambda s: None)
+    assert code == 1 and doc["first_failure"] == {"check": cid, "why": "OSError: no such tool"} and called == []
+
+
+def test_the_receipt_names_many_problems_and_counts_the_rest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two modules with stale entries are about ten problems of 110 characters; six and 600 characters were kept, and
+    nothing said that more existed."""
+    problems = [f"equivalent entry custodes_cert.specs.x_f__mutmut_{i}: its diff no longer matches the mutant (ids shifted)"
+                for i in range(100)]
+    root = git_checkout(tmp_path)
+    patch_lane(monkeypatch, scope=problems[:20])
+    doc, _ = smoke.run_lane(root, tmp_path / "rep", log=lambda s: None)
+    assert doc["first_failure"] == {"check": "scope", "why": "; ".join(problems[:20])}
+    text = smoke.problem_text(problems)
+    shown = text.count("equivalent entry")
+    assert 20 < shown < 100 and len(text) <= smoke.PROBLEM_CHARS
+    assert text == "; ".join(problems[:shown]) + f"; and {100 - shown} more, 100 in all (not shown here)"
+    assert smoke.problem_text(["x" * 9000, "y"]).endswith("x; and 1 more, 2 in all (not shown here)")
+    assert smoke.problem_text(["one"]) == "one"
+
+
+@pytest.mark.parametrize("function", ["mutation_stage_problems", "equivalence_problems"])
+def test_a_failed_staging_is_the_problem_reported(function: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A staging that fails, or does not end, is reported as such by both checks that stage, not as what follows from
+    an empty stage. At the time limit every process of the staging is stopped, so its folder stays deleted."""
+    root = tmp_path / "root"
+    (root / "tools").mkdir(parents=True)
+    shutil.copy2(REPO / "tools" / "mutmut_step.py", root / "tools")
+    shutil.copy2(REPO / "steps.toml", root)
+    script = root / "tools" / "mutmut_run.sh"
+    script.write_text("echo first\necho no space left >&2\nexit 3\n", encoding="utf-8")
+    check = getattr(smoke, function)
+    assert check(root) == (["staging failed (exit 3): no space left"], "")
+
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
+    script.write_text('( while :; do mkdir -p "$2/late"; sleep 0.05; done ) &\nwait\n', encoding="utf-8")
+    assert check(root, timeout_s=1) == (["staging failed: it did not end within 1 s"], "")
+    time.sleep(0.3)
+    assert list(temp.iterdir()) == []
 
 
 def test_a_stale_generated_file_is_found_in_seconds_not_after_the_suite(tmp_path: Path) -> None:
@@ -375,6 +447,8 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     """Run 3 of this lane lost its mutation verdict ('did not run') because the log lived in logs/, which the runner
     empties when it starts, and reading the log raised in the mutation thread."""
     seen: list[Path] = []
+    commands: list[list[str]] = []
+    work: list[Path] = []
 
     class Done:
         def wait(self, timeout: float) -> int:
@@ -382,6 +456,9 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
 
     def fake_popen(cmd: list[str], **kw: Any) -> Done:
         seen.append(Path(kw["stdout"].name))
+        commands.append(cmd)
+        work.append(Path(cmd[cmd.index("--work") + 1]))
+        assert work[0].is_dir()
         return Done()
 
     old = subprocess.Popen
@@ -391,17 +468,15 @@ def test_the_mutation_log_is_not_under_the_folder_the_runner_clears(tmp_path: Pa
     finally:
         subprocess.Popen = old  # type: ignore[misc]
     assert verdict == "PASS" and seen and seen[0].parent.name == "results"
+    # the arrangement for time leaves the check whole: the planted fault is not skipped, and the stages' folder is removed
+    assert "--no-fault" not in commands[0] and commands[0][-2:] == ["--only", smoke.MUTATION_GLOB]
+    assert {"--side-by-side", "--plant-one-file"} <= set(commands[0])
+    assert not work[0].exists()
 
 
-def test_the_mutation_stage_collects(tmp_path: Path) -> None:
-    """The 0.1.8.3 smoke lane lost its mutation verdict twice ("12 of 12 mutants not checked", 330 to 530 s): the
-    stage tools/mutmut_run.sh builds did not hold tests/ci_needs.toml (read by tests/conftest.py at collection) nor
-    tests/release_checklist_helper.py (imported by test_runner.py), so every pytest run of the stage failed to
-    collect and mutmut checked nothing. The lane now collects the
-    staged tests in seconds. The sabotage: the same stage built by a copy of the script that leaves the file out."""
-    problems, detail = smoke.mutation_stage_problems(REPO)
-    assert problems == [] and detail.endswith("staged tests collect"), problems
-    root = tmp_path / "root"
+def mutation_checkout(tmp: Path) -> Path:
+    """A copy of what tools/mutmut_run.sh stages from, outside the checkout, to weaken at will."""
+    root = tmp / "root"
     (root / "tools").mkdir(parents=True)
     (root / "python").mkdir()
     shutil.copytree(REPO / "python" / "custodes_cert", root / "python" / "custodes_cert",
@@ -412,6 +487,18 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
         shutil.copy2(REPO / name, root / name)
     for name in ("mutmut_run.sh", "beartype_step.py", "sabotage_tmp.py"):
         shutil.copy2(REPO / "tools" / name, root / "tools" / name)
+    return root
+
+
+def test_the_mutation_stage_collects(tmp_path: Path) -> None:
+    """The 0.1.8.3 smoke lane lost its mutation verdict twice ("12 of 12 mutants not checked", 330 to 530 s): the
+    stage tools/mutmut_run.sh builds did not hold tests/ci_needs.toml (read by tests/conftest.py at collection) nor
+    tests/release_checklist_helper.py (imported by test_runner.py), so every pytest run of the stage failed to
+    collect and mutmut checked nothing. The lane now collects the
+    staged tests in seconds. The sabotage: the same stage built by a copy of the script that leaves the file out."""
+    problems, detail = smoke.mutation_stage_problems(REPO)
+    assert problems == [] and detail.endswith("staged tests collect"), problems
+    root = mutation_checkout(tmp_path)
     assert smoke.mutation_stage_problems(root)[0] == []   # the copy stages the same way
     script = root / "tools" / "mutmut_run.sh"
     text = script.read_text(encoding="utf-8")
@@ -424,3 +511,193 @@ def test_the_mutation_stage_collects(tmp_path: Path) -> None:
                       encoding="utf-8")   # the second sabotage: test_runner.py's own helper is not staged
     found, _ = smoke.mutation_stage_problems(root)
     assert len(found) == 1 and "release_checklist_helper" in found[0], found
+
+
+def rewritten(stage: Path) -> list[str]:
+    """The files mutmut would rewrite in this stage, by its own configuration, read there."""
+    code = ("import json; from mutmut.configuration import config; from mutmut.utils.file_utils import walk_source_files; "
+            "print(json.dumps(sorted(str(p) for p in walk_source_files() if config().should_mutate(p))))")
+    c = subprocess.run([sys.executable, "-c", code], cwd=stage, capture_output=True, text=True, check=False,
+                       env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    assert c.returncode == 0, c.stderr
+    return cast("list[str]", json.loads(c.stdout.splitlines()[-1]))
+
+
+def test_the_lanes_main_run_rewrites_every_file_the_battery_rewrites(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A module can work as written and break once mutmut has rewritten it (a test of a function's default values, of its
+    recursion depth, of the module's own list of functions). The battery's step stops there, because every staged test runs
+    once on the rewritten files. The lane's main run must rewrite the same files: limited to the one file of its 12
+    mutants, it missed 5 of 5 planted cases (22 Dec 2026). Both commands run here as they are, up to the start of mutmut."""
+    monkeypatch.setenv("CUSTODES_PY", sys.executable)
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    step = load(REPO / "tools" / "mutmut_step.py", "mutmut_step_for_smoke")
+    found: dict[str, list[str]] = {}
+
+    def stage_only(cmd: list[str], cwd: Path | None = None, **_: object) -> subprocess.CompletedProcess[str]:
+        staging = cmd[0] == "bash"   # tools/mutmut_run.sh; it then leaves no results.txt, so the step ends with exit 2
+        r = subprocess.run([*cmd, "--stage-only"] if staging else cmd, cwd=cwd, capture_output=True, text=True, check=False)
+        if staging:
+            stage = Path(cmd[cmd.index("--stage") + 1])
+            found[stage.name] = rewritten(stage)
+        return r
+
+    def in_process(cmd: list[str], root: Path, report_dir: Path, cancel: threading.Event) -> tuple[str, str]:
+        return str(step.main(cmd[2:])), ""
+    monkeypatch.setattr(step, "subprocess", SimpleNamespace(run=stage_only))
+    monkeypatch.setattr(smoke, "_mutation_process", in_process)
+    assert smoke._extra_mutation(REPO, tmp_path, 2, threading.Event())[0] == "2"  # pyright: ignore[reportPrivateUsage]
+    lane, found = found, {}
+    assert sorted(lane) == ["stage", "stage_fault"]
+    steps = toml_load((REPO / "steps.toml").read_text(encoding="utf-8"))["step"]
+    battery = next(s["command"] for s in steps if s["id"] == "mutmut")
+    assert step.main([str(tmp_path / "r.json") if x == "{result}" else x for x in battery[2:]]) == 2
+    assert lane["stage"] == found["stage"] and len(lane["stage"]) > 50
+    assert lane["stage_fault"] == ["gates/g8_scope.py"]   # the planted run may be limited: the main run is beside it
+
+
+def test_mutate_limits_the_mutants_to_one_file_and_keeps_every_test(tmp_path: Path) -> None:
+    """tools/mutmut_run.sh --mutate, the planted run's: the same tests are staged and mutmut's own configuration, read in
+    the stage, mutates that file and no other. A name that is not a staged file is refused, not read as "nothing"."""
+    script = str(REPO / "tools" / "mutmut_run.sh")
+    env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
+    mutated: dict[str, list[str]] = {}
+    tests: dict[str, dict[str, str]] = {}
+    for name, extra in (("all", []), ("one", ["--mutate", "gates/g8_scope.py"])):
+        stage = tmp_path / name
+        r = subprocess.run(["bash", script, "--stage", str(stage), "--stage-only", *extra], capture_output=True, text=True,
+                           env=env, check=False)
+        assert r.returncode == 0, r.stdout + r.stderr
+        mutated[name] = rewritten(stage)
+        tests[name] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (stage / "mutants" / "tests").iterdir()
+                       if p.is_file()}
+    assert mutated["one"] == ["gates/g8_scope.py"] and len(mutated["all"]) > 50
+    assert tests["one"] == tests["all"] and len(tests["all"]) > 10
+    r = subprocess.run(["bash", script, "--stage", str(tmp_path / "x"), "--stage-only", "--mutate", "gates/g8_scop.py"],
+                       capture_output=True, text=True, env=env, check=False)
+    assert r.returncode == 2 and "gates/g8_scop.py is not a staged file" in r.stderr
+    # a stage kept from a limited run: mutmut would take the files it copied there for unchanged and never mutate them
+    earlier = tmp_path / "one" / "mutants" / "earlier"
+    earlier.touch()
+    for extra, kept in ((["--mutate", "gates/g8_scope.py"], True), ([], False)):
+        subprocess.run(["bash", script, "--stage", str(tmp_path / "one"), "--stage-only", *extra], capture_output=True,
+                       env=env, check=True)
+        assert earlier.exists() is kept
+
+
+# ------------------------------------------------------------------- the equivalence list against the code (static)
+
+def equivalence_checkout(tmp: Path, modules: list[str], entries: list[tuple[str, str]]) -> Path:
+    """mutation_checkout with the mutation step limited to `modules` and only `entries` (id, diff) in the list."""
+    root = mutation_checkout(tmp)
+    shutil.copy2(REPO / "tools" / "mutmut_step.py", root / "tools" / "mutmut_step.py")
+    command = json.dumps(["{python}", "tools/mutmut_step.py", "--only", *[f"{m}.*" for m in modules]])
+    (root / "steps.toml").write_text(HEAD + f'[[step]]\nid = "mutmut"\ncommand = {command}\n', encoding="utf-8")
+    write_entries(root, entries)
+    return root
+
+
+def write_entries(root: Path, entries: list[tuple[str, str]]) -> None:
+    (root / "tools" / "mutmut_equivalent.toml").write_text("".join(
+        f"[[mutant]]\nid = {json.dumps(i, ensure_ascii=False)}\ndiff = {json.dumps(d, ensure_ascii=False)}\n"
+        f'reason = "a reason long enough for the list"\n\n' for i, d in entries), encoding="utf-8")
+
+
+def listed(module: str) -> list[tuple[str, str]]:
+    """The shipped entries of one module, as (id, diff)."""
+    doc = toml_load((REPO / "tools" / "mutmut_equivalent.toml").read_text(encoding="utf-8"))
+    return [(m["id"], m["diff"]) for m in doc["mutant"] if m["id"].startswith(module + ".")]
+
+
+def test_the_shipped_equivalence_list_matches_the_code() -> None:
+    """Every entry of tools/mutmut_equivalent.toml names a mutant of the current code, with its diff. When this fails,
+    a mutated module changed: renumber the named entries, or drop them, after checking their reason again."""
+    problems, detail = smoke.equivalence_problems(REPO)
+    assert problems == [], problems
+    n = len(toml_load((REPO / "tools" / "mutmut_equivalent.toml").read_text(encoding="utf-8"))["mutant"])
+    assert detail.startswith(f"{n} of {n} equivalence entries match"), detail
+
+
+def test_a_stale_equivalence_entry_is_named(tmp_path: Path) -> None:
+    """A clean list passes and the check writes nothing into the checkout. A shifted id, an altered diff, a mutant that
+    is gone and an entry outside the step's scope are each named. The sabotage: with the comparison of the step
+    removed, the same list would pass, so this test would fail."""
+    gen, red = listed("custodes_cert.gen"), listed("custodes_cert.reduce")
+    assert len(gen) >= 3 and len(red) >= 2
+    root = equivalence_checkout(tmp_path, ["custodes_cert.gen", "custodes_cert.reduce"], gen + red)
+
+    def files() -> dict[str, tuple[int, int]]:
+        return {p.relative_to(root).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size)
+                for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+    before = files()
+    problems, detail = smoke.equivalence_problems(root)
+    assert problems == [] and detail.startswith(f"{len(gen + red)} of {len(gen + red)} "), (problems, detail)
+    assert files() == before
+
+    stem, _, number = gen[0][0].rpartition("_")
+    shifted = f"{stem}_{int(number) + 1}"                       # an id that exists, of another mutant
+    altered = red[0][1].replace("+", "+ x", 1) if red[0][1].lstrip().startswith("+") else red[0][1].rstrip() + "x"
+    gone = gen[1][0].rpartition("_")[0] + "_99999"
+    outside = "custodes_cert.schema.x_canonical__mutmut_4"
+    write_entries(root, [(shifted, gen[0][1]), gen[2], (red[0][0], altered), red[1], (gone, gen[1][1]), (outside, "- a\n+ b")])
+    problems, detail = smoke.equivalence_problems(root)
+    assert sorted(problems) == sorted([
+        f"equivalent entry {shifted}: its diff no longer matches the mutant (ids shifted)",
+        f"equivalent entry {red[0][0]}: its diff no longer matches the mutant (ids shifted)",
+        f"equivalent entry {gone} names no mutant of the current code (stale: ids shifted, or the mutant is gone)",
+        f"equivalent entry {outside} is outside the step's scope, so no run judges it"]), problems
+
+    script = root / "tools" / "mutmut_step.py"
+    text = script.read_text(encoding="utf-8")
+    for old in ("        if got != want:\n", "        if mid not in survivors:\n", "        if failed:\n"):
+        assert text.count(old) == 1
+        text = text.replace(old, "        if False:\n")
+    script.write_text(text, encoding="utf-8")
+    problems, _ = smoke.equivalence_problems(root)
+    assert problems == [f"equivalent entry {outside} is outside the step's scope, so no run judges it"], problems
+
+
+def test_the_stale_entries_of_22_december_are_refused(tmp_path: Path) -> None:
+    """Record run-be69ffa0fc: the list written for custodes_cert.specs before QDet.intlist gained _lshape. Its five
+    entries, as they were in commit b7775c6, against the current specs.py: each is named."""
+    call = "return self._intlist_piv({}, n, Atz, dA, Mz, mu, Uz, nu, dz, dd, sw)"
+    line = ("lines += [f\"def mu : List \u2115 := {{mu}}\".replace({}, {}), "
+            "f\"def nu : List \u2115 := {{nu}}\".replace({}, {}),")
+    q, e = "\"'\"", '""'
+    stale = {65: (call.format("d"), call.format("None")),
+             117: (line.format(q, e, q, e), line.format("\"XX'XX\"", e, q, e)),
+             118: (line.format(q, e, q, e), line.format(q, '"XXXX"', q, e)),
+             123: (line.format(q, e, q, e), line.format(q, e, "\"XX'XX\"", e)),
+             124: (line.format(q, e, q, e), line.format(q, e, q, '"XXXX"'))}
+    ids = {n: f"custodes_cert.specs.x\u01c1QDet\u01c1intlist__mutmut_{n}" for n in stale}
+    root = equivalence_checkout(tmp_path, ["custodes_cert.specs"], [(ids[n], f"- {a}\n+ {b}") for n, (a, b) in stale.items()])
+    problems, _ = smoke.equivalence_problems(root)
+    assert len(problems) == 5 and all(any(f"{i}:" in p or f"{i} " in p for p in problems) for i in ids.values()), problems
+
+
+def test_a_failing_mutant_generator_is_a_problem_never_a_pass(tmp_path: Path) -> None:
+    """A module mutmut cannot parse, a generator that crashes, one that prints nothing, and a step with no --only list:
+    each is a problem that names the module, and no entry of that module counts as matched."""
+    gen, red = listed("custodes_cert.gen"), listed("custodes_cert.reduce")
+    root = equivalence_checkout(tmp_path, ["custodes_cert.gen", "custodes_cert.reduce"], gen + red)
+    source = root / "python" / "custodes_cert" / "gen.py"
+    good = source.read_text(encoding="utf-8")
+    source.write_text(good + "\ndef broken(:\n", encoding="utf-8")
+    problems, detail = smoke.equivalence_problems(root)
+    assert len(problems) == 1 and problems[0].startswith("custodes_cert.gen: the mutant generator failed"), problems
+    assert detail.startswith(f"{len(red)} of {len(gen + red)} "), detail
+    source.write_text(good, encoding="utf-8")
+
+    script = root / "tools" / "mutmut_step.py"
+    text = script.read_text(encoding="utf-8")
+    call = "res = create_file_mutants(path)\n"
+    assert text.count(call) == 1
+    for crash, why in (("import os; os.abort()\n", "failed (exit -6)"), ("sys.exit(0)\n", "printed no list of mutants")):
+        script.write_text(text.replace(call, crash), encoding="utf-8")
+        problems, detail = smoke.equivalence_problems(root)
+        assert len(problems) == 2 and detail.startswith("0 of "), (problems, detail)
+        for module, problem in zip(("custodes_cert.gen", "custodes_cert.reduce"), problems):
+            assert problem.startswith(f"{module}: the mutant generator ") and why in problem, problem
+
+    script.write_text(text, encoding="utf-8")
+    (root / "steps.toml").write_text(HEAD + '[[step]]\nid = "mutmut"\ncommand = ["x"]\n', encoding="utf-8")
+    assert "--only list" in smoke.equivalence_problems(root)[0][0]
