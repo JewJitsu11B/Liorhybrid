@@ -178,7 +178,7 @@ def test_a_corpus_in_order_passes_and_this_checkout_too(tmp_path: Path) -> None:
 def test_a_changed_first_sentence_is_refused_in_every_folder(folder: str, tmp_path: Path) -> None:
     """On a copy of this checkout's corpus: one letter of the sentence changed in one sidecar, and nothing else is reported."""
     for name in TABLE:
-        shutil.copytree(REPO / "python" / "corpus" / name, tmp_path / name)
+        shutil.copytree(REPO / "python" / "corpus" / name, tmp_path / name, ignore=shutil.ignore_patterns("*_sabotage_tmp*"))
     target = min((tmp_path / folder).glob("*.meta.toml"))
     text = target.read_text(encoding="utf-8")
     assert text.count("This is about the stated") == 1
