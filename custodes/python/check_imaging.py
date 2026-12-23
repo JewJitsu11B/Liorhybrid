@@ -276,7 +276,10 @@ def affine(p: Plane, factor: Fraction, offset: Fraction) -> Plane:
     den = lcm(p.den * factor.denominator, offset.denominator)
     times = factor.numerator * (den // (p.den * factor.denominator))
     plus = offset.numerator * (den // offset.denominator)
-    return Plane(p.width, p.height, p.channels, den, lambda y: [times * v + plus for v in p.row(y)])
+
+    def row(y: int) -> list[int]:
+        return [times * v + plus for v in p.row(y)]
+    return Plane(p.width, p.height, p.channels, den, row)
 
 
 def table(p: Plane, entries: list[Fraction]) -> Plane:
