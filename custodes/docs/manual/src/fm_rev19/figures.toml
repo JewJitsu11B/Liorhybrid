@@ -6,7 +6,7 @@ begun = "2026-12-18"
 
 [[figure]]
 label = "fig:orgchart"
-source = "the main branch at db3af27 with its merged pull requests, tools/audit/feature_audit.py for the counts, and the departments' draft plans of 19 December 2026"
+source = "the main branch at 49c427a with its merged pull requests, tools/audit/feature_audit.py for the counts, and the departments' draft plans of 19 December 2026"
 paths = ["tools/audit/feature_audit.py"]
 cited = "Sources: the main branch"
 reviewed = "2026-12-23"
@@ -61,7 +61,7 @@ source = "the releases on the package index, the merged pull requests on main an
 paths = ["docs/plans/V0.1.9_PLAN.md", "docs/plans/V0.2_PLAN.md"]
 cited = "Sources: the package index"
 reviewed = "2026-12-23"
-status = ["in progress", "planned", "on a branch"]
+status = ["in progress", "planned"]
 
 [[figure]]
 label = "fig:g3cost"
