@@ -44,7 +44,6 @@ import datetime as _dt
 import errno
 import fcntl
 import hashlib
-import io
 import json
 import os
 import pwd
@@ -885,6 +884,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    if isinstance(sys.stdout, io.TextIOWrapper):        # a letter that this terminal cannot show does not end a list
-        sys.stdout.reconfigure(errors="backslashreplace")
+    set_errors = getattr(sys.stdout, "reconfigure", None)
+    if set_errors is not None:          # a letter that this terminal cannot show does not end a list
+        set_errors(errors="backslashreplace")
     raise SystemExit(main())

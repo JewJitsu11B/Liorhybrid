@@ -28,6 +28,7 @@ import stat
 import subprocess
 import sys
 import time
+import tokenize
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1313,7 +1314,7 @@ WEAKER: dict[str, tuple[list[tuple[str, str]], str, str]] = {
     "remedy: overdue by the first date, not the new one": (
         [("overdue(str(u.due), now)]", "overdue(str(u.intent['remedy'].get('due')), now)]")], "listed", "the remedies listed are"),
     "remedy: a letter that the terminal cannot show ends the list": (
-        [('        sys.stdout.reconfigure(errors="backslashreplace")', "        pass")], "shown", "ends the list"),
+        [('        set_errors(errors="backslashreplace")', "        pass")], "shown", "ends the list"),
     "skip: only the first open intent is listed": ([("    for u in left:\n", "    for u in left[:1]:\n")], "listed", "open intents are missing"),
     "checkpoint file: open passes over a bad line": (
         [("problems = [*_ownership(p), *r.trouble(), *bad, *compare(r.chain, heads)]\n    if problems:",
@@ -1452,7 +1453,32 @@ def test_no_gate_reads_the_ledger() -> None:
     assert all(x.startswith(("scope = ", "#")) for x in steps), "a step names the ledger outside the type checks' scope"
 
 
+def _needs_312(text: str) -> list[int]:
+    """Lines with an f-string that Python before 3.12 may not read: its own quote, a backslash, a comment or a line end inside
+    the braces. ast.parse accepts them for every feature_version."""
+    start, end = getattr(tokenize, "FSTRING_START", -1), getattr(tokenize, "FSTRING_END", -1)
+    quotes: list[str] = []
+    out: list[int] = []
+    for x in tokenize.generate_tokens(io.StringIO(text).readline):
+        quote = x.string.lstrip("rRbBfFuU")[:1]
+        if quotes and (x.type in (tokenize.COMMENT, tokenize.NL) or x.type in (start, tokenize.STRING) and quote in quotes
+                       or x.type == tokenize.STRING and "\\" in x.string):
+            out.append(x.start[0])
+        if x.type == start:
+            quotes.append(quote)
+        elif x.type == end:
+            quotes.pop()
+    return out
+
+
 def test_standard_library_and_python_310() -> None:
+    if sys.version_info >= (3, 12):
+        for bad in ('f"{a["x"]}"\n', "f'{f'{a}'}'\n", 'f"{\'\\n\'.join(a)}"\n', 'f"{a  # why\n}"\n'):
+            assert _needs_312(bad), f"an f-string of 3.12 is not seen: {bad!r}"
+    for name in ("tools/override_ledger.py", *(f"python/custodes_cert/{x}.py" for x in ("__init__", "overrides", "schema"))):
+        source = (REPO / name).read_text(encoding="utf-8")
+        ast.parse(source, feature_version=(3, 10))
+        assert not _needs_312(source), f"{name} has an f-string of 3.12 in the lines {_needs_312(source)}"
     text = TOOL.read_text(encoding="utf-8")
     tree = ast.parse(text, feature_version=(3, 10))
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {
