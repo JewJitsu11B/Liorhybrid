@@ -192,7 +192,8 @@ def faults(big: bool) -> dict[str, tuple[bytes, int, str]]:
     def g(tags: dict[int, TagValue | None] | None = None, raw: Raw = G, strip: int = 0, deflate: bool = False) -> bytes:
         return tiff_bytes([raw], strip=strip, deflate=deflate, big_endian=big, tags=tags)
 
-    plain, pyramid = g(), tiff_bytes([G, *levels(G, 2, False)], deflate=True, big_endian=big)
+    plain = g()
+    pyramid = tiff_bytes([G, *levels(G, 2, False)], deflate=True, big_endian=big, tags={259: (4, [8])})
     rgba: dict[int, TagValue | None] = {256: (4, [20]), 258: (3, [8] * 4), 262: (3, [2]), 277: (3, [4])}
     out = {
         "RGB 16": (g(raw=Raw(20, 9, 3, 16, tuple(range(0, 54000, 100)))), 0, "rgb16_unsupported"),
@@ -225,11 +226,10 @@ def faults(big: bool) -> dict[str, tuple[bytes, int, str]]:
         "unlisted tag 266": (g({266: (3, [2])}), 0, "tag_unsupported"),
         "strips and tiles": (g({273: (4, [8]), 279: (4, [3150])}), 0, "tag_unsupported"),
         "strips, and lengths of tiles": (g({325: (4, [100])}, strip=16), 0, "tag_unsupported"),
-        "strips, and a width of tiles": (tiff_bytes([G], strip=16, deflate=True, big_endian=big, tags={322: (4, [16])}), 0, "tag_unsupported"),
+        "strips, and a width of tiles": (g({322: (4, [16])}, strip=16, deflate=True), 0, "tag_unsupported"),
         "a tag twice": (patched(plain, 254, 0, 256), 0, "tag_unsupported"),
         "a tag of no known type": (patched(g({317: (3, [2])}, deflate=True), 317, 2, 99), 0, "tag_unsupported"),
-        "a number of another type, level 1": (patched(tiff_bytes([G, *levels(G, 1, False)], deflate=True, big_endian=big,
-                                                                 tags={259: (4, [8])}), 259, 2, 13, level=1), 1, "tag_unsupported"),
+        "a number of another type, level 1": (patched(pyramid, 259, 2, 13, level=1), 1, "tag_unsupported"),
         "missing strip": (tiff_bytes([G], strip=7, big_endian=big, edit_stored=on_tile(lambda b: b"")), 0,
                           "tile_incomplete"),
         "tile outside the file": (g({324: (4, [*tag(plain, 324)[:-1], len(plain) - 9])}), 0, "tile_incomplete"),
@@ -251,7 +251,8 @@ def faults(big: bool) -> dict[str, tuple[bytes, int, str]]:
         "no size": (g({256: None}), 0, "unreadable"),
     }
     for name, deflate in (("plain", False), ("deflate", True)):
-        def tile(plain: Callable[[bytes], bytes] = bytes, stored: Callable[[bytes], bytes] = bytes, deflate: bool = deflate) -> bytes:
+        def tile(plain: Callable[[bytes], bytes] = bytes, stored: Callable[[bytes], bytes] = bytes,
+                 deflate: bool = deflate) -> bytes:
             return tiff_bytes([G], deflate=deflate, big_endian=big, edit_plain=on_tile(plain), edit_stored=on_tile(stored))
         out[f"missing tile, {name}"] = (tile(stored=lambda b: b""), 0, "tile_incomplete")
         out[f"short tile, {name}"] = (tile(lambda b: b[:100]), 0, "tile_incomplete")
@@ -436,10 +437,11 @@ def in_imaging(code: str, **job: object) -> dict[str, object]:
 
 @needs_decoders
 def test_both_decoders_read_the_sound_files_and_refuse_every_fault_by_name() -> None:
-    files = {**{n: (d.hex(), level) for n, (d, level, _) in SOUND.items()}, **{n: (d.hex(), level) for n, (d, level, _) in FAULTS.items()}}
+    files = {n: (row[0].hex(), row[1]) for n, row in [*SOUND.items(), *FAULTS.items()]}
     assert len(files) == len(SOUND) + len(FAULTS)
-    got = in_imaging("", files=files, agree=list(files), count=["color pyramid, level 0", "ramp_gray16 in tiles", "last level cut off"])
-    want = {**{n: raw_sha256(raw) for n, (_, _, raw) in SOUND.items()}, **{n: reason for n, (_, _, reason) in FAULTS.items()}}
+    got = in_imaging("", files=files, agree=list(files),
+                     count=["color pyramid, level 0", "ramp_gray16 in tiles", "last level cut off"])
+    want = {n: raw_sha256(raw) for n, (_, _, raw) in SOUND.items()} | {n: reason for n, (_, _, reason) in FAULTS.items()}
     # on this one tifffile raises before its tags can be seen, so its refusal has the general name
     first = {**want, "one of three signed": "unreadable", "one of three signed, high byte first": "unreadable"}
     assert got["files"] == {n: [first[n], w] for n, w in want.items()}
@@ -454,11 +456,11 @@ import numpy, tifffile
 from PIL import Image
 g, c, r = slide("edges_gray8"), slide("noise_rgb8"), slide("ramp_gray16")
 def pillow(raw, compression):
-    f = io.BytesIO(); Image.frombytes("RGB" if raw.channels == 3 else "L", (raw.width, raw.height), bytes(raw.samples)).save(f, "TIFF", compression=compression)
-    return f.getvalue()
+    f = io.BytesIO(); image = Image.frombytes("RGB" if raw.channels == 3 else "L", (raw.width, raw.height), bytes(raw.samples))
+    image.save(f, "TIFF", compression=compression); return f.getvalue()
 def tiff(raw, **kw):
-    f = io.BytesIO(); a = numpy.array(raw.samples, "u%d" % (raw.bits // 8)).reshape((raw.height, raw.width) + ((3,) if raw.channels == 3 else ()))
-    tifffile.imwrite(f, a, **kw); return f.getvalue()
+    f = io.BytesIO(); shape = (raw.height, raw.width, 3)[:2 + raw.channels // 3]
+    tifffile.imwrite(f, numpy.array(raw.samples, "u%d" % (raw.bits // 8)).reshape(shape), **kw); return f.getvalue()
 for name, data in {"Pillow, raw": pillow(g, "raw"), "Pillow, LZW": pillow(g, "tiff_lzw"), "Pillow, JPEG": pillow(c, "jpeg"),
                    "tifffile, gray": tiff(g, tile=(16, 16)), "tifffile, color": tiff(c, photometric="rgb"), "tifffile, 16 bits": tiff(r),
                    "tifffile, deflate": tiff(c, photometric="rgb", tile=(32, 32), compression="zlib"),
@@ -472,26 +474,29 @@ for name, data in {"Pillow, raw": pillow(g, "raw"), "Pillow, LZW": pillow(g, "ti
         "tifffile, BigTIFF": "unreadable"}.items()}
 
 
-# what a decoder does behind a weakened list: the fault, and which of the two then gives samples without a word
+# behind a list weakened in this place, at least one library reads this file without a word
 SILENT = {"orientation": "orientation 3", "RGB 16": "RGB 16", "photometric": "white is zero", "sample format": "signed samples",
-          "length of a tile": "short tile, plain", "tile inside the file": "tile outside the file", "every entry once": "a tag of no known type",
+          "length of a tile": "short tile, plain", "tile inside the file": "tile outside the file",
+          "every entry once": "a tag of no known type",
           "predictor": "predictor 2", "list of tags": "unlisted tag 266", "field types": "a number of another type, level 1",
           "strips or tiles": "strips, and lengths of tiles"}
 
 
 @needs_decoders
 def test_the_decoders_show_why_the_list_is_needed() -> None:
-    """Behind a weakened copy each of these files is read by at least one library, or refused under another name."""
+    """Behind a weakened copy each of these files gives samples from at least one library, as if it were sound."""
     modules = {"main": str(TOOLS / "readers.py")}
     for what, old, new, _ in WEAK:
         if what in SILENT:
             path = sbt.outside("img_" + re.sub(r"\W", "_", what))
             path.write_text(sbt.stub(changed(TOOLS / "readers.py", old, new), TOOLS / "readers.py"), encoding="utf-8")
             modules[what] = str(path)
-    got = in_imaging("", modules=modules, files={n: (FAULTS[n][0].hex(), FAULTS[n][1]) for n in SILENT.values()}, weak=SILENT)["weak"]
+    files = {n: (FAULTS[n][0].hex(), FAULTS[n][1]) for n in SILENT.values()}
+    got = in_imaging("", modules=modules, files=files, weak=SILENT)["weak"]
     assert isinstance(got, dict) and set(got) == set(SILENT)   # pyright: ignore[reportUnknownArgumentType]
     for what, fault in SILENT.items():
-        assert FAULTS[fault][2] not in got[what], (what, got[what])   # pyright: ignore[reportUnknownArgumentType]
+        said = [str(x) for x in got[what]]   # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+        assert FAULTS[fault][2] not in said and any(re.fullmatch("[0-9a-f]{64}", x) for x in said), (what, said)
 
 
 @needs_decoders
@@ -587,7 +592,8 @@ class Toy:
     def __init__(self, folder: Path) -> None:
         self.wheels, self.lock, self.venv = folder / "wheels", folder / "toy.lock", folder / "venv"
         self.site = self.venv / "lib" / "python3.12" / "site-packages"
-        self.files = {"toy_dec/__init__.py": b"x = 1\n", "toy_dec/core.so": bytes(range(256)), "toy_dec-1.0.dist-info/METADATA": b"Name: toy\n"}
+        self.files = {"toy_dec/__init__.py": b"x = 1\n", "toy_dec/core.so": bytes(range(256)),
+                      "toy_dec-1.0.dist-info/METADATA": b"Name: toy\n"}
         self.wheels.mkdir(parents=True)
         self.wheel = self.write_wheel(self.files)
         self.lock.write_text(f"# toy\ntoy-dec==1.0 --hash=sha256:{hashlib.sha256(self.wheel.read_bytes()).hexdigest()}\n")
@@ -604,7 +610,8 @@ class Toy:
         with zipfile.ZipFile(self.wheels / name, "w") as z:
             for n, data in files.items():
                 z.writestr(n, data)
-            z.writestr("toy_dec-1.0.dist-info/RECORD", "".join(record_line(n, d) for n, d in files.items()) + "toy_dec-1.0.dist-info/RECORD,,\n")
+            z.writestr("toy_dec-1.0.dist-info/RECORD",
+                       "".join(record_line(n, d) for n, d in files.items()) + "toy_dec-1.0.dist-info/RECORD,,\n")
         return self.wheels / name
 
     def install(self, files: dict[str, bytes]) -> None:
@@ -646,8 +653,8 @@ PLANTED: list[tuple[str, Callable[[Toy], object], str]] = [
 
 
 @pytest.mark.parametrize("reason,plant,where", PLANTED, ids=[f"{p[0]}-{i}" for i, p in enumerate(PLANTED)])
-def test_the_preflight_names_every_fault_of_an_environment(reason: str, plant: Callable[[Toy], object], where: str, tmp_path: Path,
-                                                           capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_preflight_names_every_fault_of_an_environment(
+        reason: str, plant: Callable[[Toy], object], where: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     toy = Toy(tmp_path)
     assert toy.run() == 0 and "PASS 3 files compared, 0 differences\n" in capsys.readouterr().out
     plant(toy)
@@ -685,7 +692,8 @@ def test_a_weakened_preflight_misses_its_fault(what: str, old: str, new: str, ro
 def test_slides_that_differ_and_readers_that_disagree_are_named(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     toy = Toy(tmp_path)
     for tool, option, reason in (("gen_slides.py", "--check", "slide_hash_mismatch"), ("readers.py", "--self-check", "readers_disagree")):
-        (toy.venv / "bin" / "python").write_text(f"#!/bin/sh\ncase \"$*\" in *{tool}*{option}) echo planted; exit 1;; esac\necho fine\n")
+        (toy.venv / "bin" / "python").write_text(
+            f"#!/bin/sh\ncase \"$*\" in *{tool}*{option}) echo planted; exit 1;; esac\necho fine\n")
         assert toy.run() == 1 and capsys.readouterr().out.endswith(f"REFUSED {reason}: {tool}: planted\n")
     (toy.venv / "bin" / "python").write_text("#!/bin/sh\necho no decoder >&2\nexit 2\n")
     assert toy.run() == 2 and "NOT CARRIED OUT" in capsys.readouterr().out
@@ -702,7 +710,8 @@ def test_no_slide_is_tracked_and_a_tracked_one_is_named(tmp_path: Path) -> None:
     preflight_imaging.refuse_tracked_slides(tracked)
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     repo = tmp_path / "repo"
-    for bad in ("a/slide.SVS", "x.tiff", "custodes/python/corpus/imaging_budget/p.jpg", "tools/imaging/y.PNG", "tests/fixtures/imaging/z.raw"):
+    for bad in ("a/slide.SVS", "x.tiff", "custodes/python/corpus/imaging_budget/p.jpg", "tools/imaging/y.PNG",
+                "tests/fixtures/imaging/z.raw"):
         shutil.rmtree(repo, ignore_errors=True)
         for name in ("docs/brand/logo.png", "python/corpus/games/a.json", "tools/imaging/gen_slides.py", bad):
             (repo / name).parent.mkdir(parents=True, exist_ok=True)
@@ -717,7 +726,8 @@ def test_no_slide_is_tracked_and_a_tracked_one_is_named(tmp_path: Path) -> None:
 
 
 def test_a_missing_environment_is_not_a_pass(tmp_path: Path) -> None:
-    r = subprocess.run([sys.executable, str(TOOLS / "preflight_imaging.py"), "--venv", str(tmp_path / "none")], capture_output=True, text=True)
+    script = [sys.executable, str(TOOLS / "preflight_imaging.py")]
+    r = subprocess.run([*script, "--venv", str(tmp_path / "none")], capture_output=True, text=True)
     assert r.returncode == 2 and "imaging environment not installed" in r.stdout and "PASS" not in r.stdout, r.stderr
 
 
