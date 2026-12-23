@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from dataclasses import MISSING, fields
 from fractions import Fraction as F
 from pathlib import Path
 from types import ModuleType
@@ -60,6 +61,11 @@ def chain(mod: ModuleType, stages: list[Plan], **more: Any) -> Any:
     return mod.Chain(**{"d0": F(0), "width": 8, "stages": tuple(mod.Stage(**s) for s in stages), **more})
 
 
+def without(plan: Plan, *words: str) -> Plan:
+    assert set(words) <= set(plan)
+    return {k: v for k, v in plan.items() if k not in words}
+
+
 def in_memory(src: str, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     """The module from a source text, without the type checks that the test run adds to the package. No file is written."""
     copy = ModuleType("copy_of_imaging_rules")
@@ -98,6 +104,8 @@ FAULTS: list[tuple[str, list[Plan], Plan, int, int | None, str, str]] = [
     ("rounded with declared e 49/100", [{**SHIFT, "e": F(49, 100), "e_source": "declared"}], {}, 1, 0, "rounding_error_understated", "stated 49/100"),
     ("rounded with proved e 0", [{**SHIFT, "e": F(0)}], {}, 1, 0, "rounding_error_understated", "stated 0"),
     ("rounded, source not stated", [{**SHIFT, "e": F(0), "e_source": None}], {}, 1, 0, "rounding_error_understated", "stated 0"),
+    ("two rounded shifts", [SHIFT] * 2, {}, 1, None, "rounded_more_than_once", "2 stages"),
+    ("two stages that round and lose, bound 1/2", [{**JPEG, **ROUND}] * 2, {"bound": H}, 1, None, "bound_understated", "needed 1"),
     ("understated though rounded once", [DECODE, {**SHARPEN, **EXACT}, BLUR], {"bound": F(1)}, 1, None, "bound_understated", "needed 2"),
 ]
 MAIN = [DECODE, SHARPEN, BLUR]
@@ -111,6 +119,7 @@ GENUINE: list[tuple[str, list[Plan], Plan]] = [
     ("table with factor 4", [TABLE], {}),
     ("larger factor", [{**SHARPEN, "factor": F(7, 2)}], {}),
     ("rounded, measured below 1/2", [{**HALVE, "e": F(1, 8), "e_source": "measured"}], {}),
+    ("own error not stated, no loss and no bound", [{**DECODE, "e": None}, {**SHIFT, "e": None}], {}),
     ("lossless twice", [{**JPEG, "encode": "lossless", "e": F(0)}] * 2, {}),
 ]
 # (label, stages, what the chain states, a wrong value, the computed one)
@@ -123,6 +132,27 @@ MISMATCHES: list[tuple[str, list[Plan], Plan, F, F]] = [
     ("border not stated, one sample", [{**SHARPEN, **EXACT, "border": None}], {"d0": F(1), "width": 1}, F(1), F(3)),
     ("row length not stated", MAIN, {"width": None}, F(5, 2), F(4)),
     ("more than the bound", MAIN, {}, F(4), F(5, 2)),
+]
+QUIET = [{**BLUR, **EXACT}, {**SHARPEN, **EXACT}]
+# (label, stages, what the chain states, the composed bound or the reason why there is none, the broken rules). Here a word
+# is not in the plan at all. With the word stated the first three have the bound 3/2.
+LEFT_OUT: list[tuple[str, list[Plan], Plan, F | str, list[str]]] = [
+    ("clamp", [without(s, "clamp") for s in QUIET], {"d0": F(1), "width": 8}, F(3), []),
+    ("border", [without(s, "border") for s in QUIET], {"d0": F(1), "width": 8}, F(3), []),
+    ("width", QUIET, {"d0": F(1)}, F(3), []),
+    ("e of a lossy stage", [without(JPEG, "e")], {"d0": F(0)}, "own_error_missing", ["own_error_missing"]),
+    ("e of another stage", [without(DECODE, "e")], {"d0": F(0)}, "own_error_missing", []),
+    ("factor", [without(DECODE, "factor")], {"d0": F(1)}, "factor_missing", ["factor_missing"]),
+    ("e_source", [without({**SHIFT, "e": F(0)}, "e_source")], {"d0": F(0)}, F(0), ["rounding_error_understated"]),
+]
+# Stages that are no stencil state a border and no clamp as well; that does not bring them into a run. (label, stages, bound)
+OPEN: Plan = {"border": "ring", "clamp": False, "e": F(0)}
+G, O, B = {**TABLE, **OPEN}, {**DECODE, **OPEN, "factor": F(2)}, {**HALVE, **EXACT, **OPEN}
+NO_RUN: list[tuple[str, list[Plan], F]] = [
+    ("two tables", [G, G], F(16)), ("table, sharpen", [G, QUIET[1]], F(12)), ("sharpen, table", [QUIET[1], G], F(12)),
+    ("two others", [O, O], F(4)), ("other, sharpen", [O, QUIET[1]], F(6)), ("sharpen, other", [QUIET[1], O], F(6)),
+    ("blocks, sharpen", [B, QUIET[1]], F(3)), ("sharpen, blocks", [QUIET[1], B], F(3)),
+    ("a table with one entry and the own error 1", [{**TABLE, "table": (3,), "factor": F(0), "e": F(1)}], F(1)),
 ]
 
 
@@ -143,6 +173,38 @@ def the_stated_values(mod: ModuleType) -> None:
         c = chain(mod, stages, **more)
         assert refused(lambda: mod.check_composed(c, wrong)) == f"composed_bound_mismatch: stated {wrong}, computed {true}", label
         assert mod.composed_bound(c) == true and refused(lambda: mod.check_composed(c, true)) == "", label
+
+
+def the_words_left_out(mod: ModuleType) -> None:
+    """What a plan leaves out is read as the worse case, or is refused by name."""
+    for label, stages, more, want, rules in LEFT_OUT:
+        c = mod.Chain(stages=tuple(mod.Stage(**s) for s in stages), **more)
+        assert [v.reason for v in mod.violations(c)] == rules, label
+        if isinstance(want, F):
+            assert mod.composed_bound(c) == want, label
+            assert refused(lambda: mod.check_composed(c, F(3, 2))) == f"composed_bound_mismatch: stated 3/2, computed {want}", label
+        else:
+            assert refused(lambda: mod.composed_bound(c)).split(":")[0] == want, label
+    stated = [{f.name: f.default for f in fields(t) if f.default is not MISSING} for t in (mod.Stage, mod.Chain)]
+    assert stated == [{"kernel": None, "border": None, "axis": "x", "table": None, "factor": None, "clamp": None, "rounded": False,
+                       "encode": "none", "e": None, "e_source": None}, {"width": None, "level_source": None, "bound": None}]
+
+
+def the_kinds(mod: ModuleType) -> None:
+    for label, stages, want in NO_RUN:
+        assert mod.composed_bound(chain(mod, stages, d0=F(1))) == want, label
+    assert refused(lambda: mod.Stage(name="s", kind="gauss", factor=F(1), e=F(0))).startswith("no reason: kind: 'gauss' is not one of ")
+
+
+def the_plans_stay_as_they_are(mod: ModuleType) -> None:
+    """A stage, a chain and a violation cannot be changed after they were read."""
+    c = chain(mod, [{**JPEG, "factor": None}])
+    for thing, word in ((c, "width"), (c.stages[0], "clamp"), (mod.violations(c)[0], "reason")):
+        try:
+            setattr(thing, word, None)
+        except AttributeError:
+            continue
+        raise AssertionError(f"{type(thing).__name__}.{word} was changed")
 
 
 # ------------------------------------------------------------------------------------------- the same numbers another way
@@ -283,8 +345,9 @@ def the_numbers_of_the_lean_statements(mod: ModuleType) -> None:
     assert [error([SHIFT] * n) for n in range(1, 7)] == [F(n, 2) for n in range(1, 7)]
 
 
-CHECKS: list[Callable[[ModuleType], None]] = [the_faults, the_genuine_plans, the_stated_values, the_lengths,
-                                              the_numbers_of_the_lean_statements, the_random_chains]
+CHECKS: list[Callable[[ModuleType], None]] = [the_faults, the_genuine_plans, the_stated_values, the_words_left_out, the_kinds,
+                                              the_plans_stay_as_they_are, the_lengths, the_numbers_of_the_lean_statements,
+                                              the_random_chains]
 
 
 @pytest.mark.parametrize("check", CHECKS, ids=lambda c: c.__name__)
@@ -344,7 +407,7 @@ def test_no_run_of_a_chain_with_clamps_ends_above_the_bound() -> None:
     assert close > 10
 
 
-@pytest.mark.parametrize("more", [{"kind": "gauss"}, {"border": "mirror"}, {"axis": "z"}, {"encode": "jpeg"}, {"e_source": "guess"}, {"kernel": None},
+@pytest.mark.parametrize("more", [{"kind": "gauss"}, {"kind": "gauss", "kernel": None}, {"border": "mirror"}, {"axis": "z"}, {"encode": "jpeg"}, {"e_source": "guess"}, {"kernel": None},
                                   {"kernel": ()}, {"table": (0, 1)}, {"kind": "other"}, {"factor": F(-1)}, {"e": F(-1)}, {"kernel": (0.5, 0.5)}, {"factor": 1.0},
                                   {"e": True}, {"e": "1/2"}, {"clamp": 0}, {"rounded": 1}], ids=str)
 def test_a_stage_that_cannot_be_read_is_refused(more: Plan, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -369,7 +432,7 @@ def test_no_value_that_is_not_an_exact_fraction_passes(monkeypatch: pytest.Monke
     for value in (2.5, "5/2", None):
         assert refused(lambda: mod.check_composed(c, value)).startswith("composed_bound_mismatch: ")
     for missing, reason in (({"e": None}, "own_error_missing"), ({"factor": None}, "factor_missing")):
-        assert refused(lambda: mod.check_composed(chain(mod, [{**DECODE, **missing}]), F(1))).startswith(reason)
+        assert refused(lambda: mod.check_composed(chain(mod, [{**DECODE, **missing}]), F(1))).startswith(f"{reason}: ")
 
 
 # (label, old, new): weakened copies of imaging_rules.py. Each fails one of CHECKS.
@@ -405,7 +468,35 @@ SABOTAGES = [
     ("a proved error below 1/2", 's.e_source != "measured"', 's.e_source == "declared"'),
     ("bound not checked", "if chain.bound < true:", "if chain.bound < 0:"),
     ("equal bound refused", "if chain.bound < true:", "if chain.bound <= true:"),
+    ("clamp left out read as none", "    clamp: bool | None = None\n", "    clamp: bool | None = False\n"),
+    ("border left out read as a ring", "    border: str | None = None\n", '    border: str | None = "ring"\n'),
+    ("width left out read as 8", "    width: int | None = None\n", "    width: int | None = 8\n"),
+    ("own error left out read as 0", "    e: Exact | None = None\n", "    e: Exact | None = 0\n"),
+    ("factor left out read as 0", "    factor: Exact | None = None\n", "    factor: Exact | None = 0\n"),
+    ("source left out read as measured", "    e_source: str | None = None\n", '    e_source: str | None = "measured"\n'),
+    ("level left out read as from level 0", "    level_source: str | None = None\n", '    level_source: str | None = "base"\n'),
+    ("a constant table with the factor -1", "t[1:])), default=F(0))", "t[1:])), default=F(-1))"),
+    ("a run of tables", 'stages[j].kind == stages[j + 1].kind == "stencil"', "stages[j].kind == stages[j + 1].kind"),
+    ("a run that takes in a table", 'stages[j].kind == stages[j + 1].kind == "stencil"', 'stages[j].kind == "stencil"'),
+    ("a run without a border", "stages[j].border == stages[j + 1].border is not None", "stages[j].border == stages[j + 1].border"),
+    ("kind not checked", '        _word("kind", self.kind, KINDS)\n', ""),
+    ("two rounded stages allowed", "elif rounded > 1:", "elif rounded > 2:"),
+    ("a rounded stage without e compared", "s.rounded and s.e is not None and s.e < HALF", "s.rounded and s.e < HALF"),
+    ("own error always asked for", 's.e is None and (s.encode == "lossy" or chain.bound is not None)', "s.e is None"),
+    ("the last rule named", "asked[0][0] if asked", "asked[-1][0] if asked"),
+    ("another word for a missing factor", 'Refused("factor_missing",', 'Refused("factor_missing_here",'),
+    ("another word for a missing error", 'Refused("own_error_missing",', 'Refused("own_error_missing_here",'),
+    ("a stage that can be changed", "@dataclass(frozen=True)\nclass Stage:", "@dataclass\nclass Stage:"),
+    ("a chain that can be changed", "@dataclass(frozen=True)\nclass Chain:", "@dataclass\nclass Chain:"),
+    ("a violation that can be changed", "@dataclass(frozen=True)\nclass Violation:", "@dataclass\nclass Violation:"),
 ]
+
+
+def test_an_unchanged_copy_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So a copy of the table below fails for its change and not because it is a copy."""
+    copy = in_memory(RULES.read_text(encoding="utf-8"), monkeypatch)
+    for check in CHECKS:
+        check(copy)
 
 
 @pytest.mark.parametrize("old,new", [s[1:] for s in SABOTAGES], ids=[s[0] for s in SABOTAGES])
