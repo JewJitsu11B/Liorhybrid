@@ -61,9 +61,11 @@ attribute with a value, `hidden` or `popover`, where a closing tag counts only i
 it; nor what other dialects hide: {#a}, {.a}, {: a}, {{a}}, {% a %}, {% comment %}a{% endcomment %}, %%a%%.
 
 What the rule does not see (it is a floor for documents, not a proof about them):
-- a claim split over two paragraphs (a list item after a blank line is one), and a claim in words outside the lists
-  below ("the processes are not different"), also one with more words, or with other punctuation than brackets and a
-  pair of commas, inside the phrase;
+- a claim split over two paragraphs (a list item after a blank line is one) or over two sentences ("Take the two
+  processes. They are the same."), and a theorem cited without its name ("by the image theorem");
+- a claim in words outside the lists below ("the curves are one process", "the processes are not different"), with signs in
+  place of words ("process A = process B"), with more words inside the phrase, or with other punctuation there than
+  brackets and a pair of commas;
 - a paragraph that cites a clock theorem and still claims the sameness;
 - a name or phrase that a macro builds or prints, or that is written with character codes or look-alike letters;
 - text hidden by other means than the ones above, for example by a declaration of a style file that stands within a
@@ -107,7 +109,7 @@ _PIECE = rf"(?:[^\s.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS})+"
 _TERM = rf"(?!{_STOP}\b){_PIECE}"
 _IN_LIST = rf"(?:(?![A-Za-z]){_PIECE}|[A-Za-z]),(?=\s+(?:(?:and|or)\s+)?(?:[^\sA-Za-z]|[A-Za-z]\b))"   # (1,1), (2,2) and (3,3)
 _ASIDE = rf",(?:[^.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS}){{1,120}},"                          # a remark between commas
-_SAME_NOUN = re.compile(rf"\b{_SAME}(?:\s+{_TERM}){{0,3}}[\s\u2013\u2014-]+{_NOUN}\b", re.IGNORECASE)
+_SAME_NOUN = re.compile(rf"\b{_SAME}(?:\s+{_TERM}){{0,3}}[\s\u2013\u2014-]+\(?{_NOUN}\b", re.IGNORECASE)
 # "the processes (1,1) and (2,2) are the same", "their dynamics, as shown, coincide", "the trajectories were identical in time"
 _IS = (r"(?:are|is|was|were|be|been|being|remain(?:s|ed)?|stay(?:s|ed)?|becomes?|became|seem(?:s|ed)?|appear(?:s|ed)?"
        r"|look(?:s|ed)?|prove(?:s|d)?)")
@@ -132,11 +134,12 @@ _SO = re.compile(rf"\bso\s+(?:are|is|was|were|do|does|did)(?:\s+{_TERM}){{0,4}}\
                  rf"(?:{_ALSO}(?:\s+{_TERM}){{0,3}}\s+{_NOUN}{_NAMES}|(?:{_TERM}\s+){{1,4}}?{_NOUN}{_NAMES}\s+(?:too|also|as\s+well))"
                  r"(?=\s*(?:[.,;:!?)]|$))", re.IGNORECASE)
 # "the equality of the processes", "we identify the motions", "no difference between the dynamics", "the same holds for the
-# history"; "dynamically equivalent"; "they evolve in the same way"
+# history"; "the same law of motion"; "dynamically equivalent"; "they evolve in the same way"
 _IN_WORDS = re.compile(rf"\b(?:(?:equality|identity|sameness|equivalence|coincidence|agreement)\s+(?:of|between)"
                        rf"|identif(?:y|ies|ied|ying)|no\s+(?:{_WORD}\s+)?difference\s+(?:between|in|of)"
                        r"|same\s+(?:(?:also|then|thus|therefore|hence)\s+)?(?:holds|goes|applies"
                        rf"|(?:is|are)\s+(?:{_WORD}\s+)?true)(?:\s+{_WORD})?\s+(?:of|for|to|with))(?:\s+{_TERM}){{0,4}}\s+{_NOUN}\b"
+                       r"|\bsame\s+(?:laws?|equations?)\s+of\s+(?:motion|evolution)\b"
                        rf"|\bdynamically\s+(?:the\s+)?{_SAME}\b|\b{_SAME}(?:\s+{_TERM}){{0,2}}\s+dynamically\b"
                        rf"|\b(?:evolv|mov)(?:e|es|ed|ing)\s+(?:in\s+(?:{_WORD}\s+)?the\s+same\s+(?:way|manner)|identically|alike)\b",
                        re.IGNORECASE)

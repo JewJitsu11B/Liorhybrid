@@ -1352,7 +1352,10 @@
    "CITE. The processes look the same.",
    "CITE. The images are equal, and with them the histories.",
    "CITE. equ\u00adality of the processes",
-   "CITE. The processes are \\emph{identi}\\emph{fied}."
+   "CITE. The processes are \\emph{identi}\\emph{fied}.",
+   "CITE. The curves are the same (process).",
+   "CITE. Both obey the same law of motion.",
+   "CITE. Both follow the same equations of motion."
   ]},
   {"name": "limit: a phrase that a macro prints", "tex": true, "refused": false, "forms": [
    "\\newcommand{\\p}{process}\n\nCITE, so they are the same \\p."
@@ -2251,7 +2254,10 @@
    "CITE. equ\u00adality of the processes",
    "CITE. the i<b></b>dentity of the processes",
    "CITE. dyna<!-- x -->mically equivalent",
-   "CITE. The processes are \\emph{identi}\\emph{fied}."
+   "CITE. The processes are \\emph{identi}\\emph{fied}.",
+   "CITE. The curves are the same (process).",
+   "CITE. Both obey the same law of motion.",
+   "CITE. Both follow the same equations of motion."
   ]},
   {"name": "limit: a claim over two paragraphs", "tex": false, "refused": false, "forms": [
    "CITE.\n\nThey are the same process.",
@@ -2263,6 +2269,13 @@
   {"name": "limit: look-alike letters", "tex": false, "refused": false, "forms": [
    "CITE, so they are the same pr\u043ecess."
   ]},
+  {"name": "limit: a claim over two sentences", "tex": false, "refused": false, "forms": [
+   "CITE. Take the two processes. They are the same.",
+   "CITE. The processes have equal images. They are identical."
+  ]},
+  {"name": "limit: a theorem cited without its name", "tex": false, "refused": false, "forms": [
+   "By the image theorem the curves are the same process."
+  ]},
   {"name": "limit: other words or punctuation", "tex": false, "refused": false, "forms": [
    "CITE. The two processes are not different.",
    "CITE. The process of the one curve is the process of the other.",
@@ -2273,7 +2286,9 @@
    "CITE. The motions differ nowhere.",
    "CITE. The processes count as equal.",
    "CITE. The dynamics of the one are those of the other.",
-   "CITE. The two are the same: process, speed and all."
+   "CITE. The two are the same: process, speed and all.",
+   "CITE. The curves are one process.",
+   "CITE. They are the same function of time."
   ]}
  ],
  "frames": {
