@@ -1,0 +1,22 @@
+Battery for /home/user/Liorhybrid/docs/papers/who_speaks (full tier)
+mypy         N/A    no Python code
+pyright      N/A    no Python code
+beartype     N/A    no Python code
+jaxtyping    N/A    no arrays
+pytest       N/A    no code
+Hypothesis   N/A    no code
+Z3           N/A    no decidable claims; the essay has no mathematics
+Arb          N/A    no numerical claims
+SymPy        N/A    no algebraic identities
+Pint         N/A    no physical quantities
+SageMath     N/A    no algebra
+Cadabra      N/A    no tensors
+Lean         N/A    no formal claims; the essay states no theorem (its mathematics is in the companion paper)
+CrossHair    N/A    no Python code
+mutmut       N/A    no Python code
+PhysLean     N/A    no formalised physics
+check_refs   PASS   PASS 156 / FAIL 0
+LaTeX        PASS   Latexmk: All targets (who_speaks.pdf) are up-to-date
+glyphs       PASS   text layer clean
+drafts       PASS   ../docs/papers/who_speaks/who_speaks.tex: no DRAFT stamp; nothing to file
+RESULT: PASS

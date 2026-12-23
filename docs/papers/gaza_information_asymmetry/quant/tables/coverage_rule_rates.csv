@@ -1,0 +1,41 @@
+scenario,design,threshold,any_theme_one_direction_jeffreys,any_theme_one_direction_uniform,any_theme_either_direction_jeffreys,T4_second_above_first_jeffreys,T4_second_above_first_uniform
+equal strata,pilot,0.95,0.179,0.1065,0.3445,0.012,0.002
+equal strata,pilot,0.975,0.0665,0.0485,0.141,0.002,0.001
+equal strata,pilot,79/80,0.033,0.022,0.0765,0.001,0.0
+equal strata,pilot,119/120,0.017,0.013,0.04,0.0,0.0
+equal strata,pilot,239/240,0.008,0.0045,0.021,0.0,0.0
+equal strata,planned,0.95,0.284,0.2585,0.4875,0.0585,0.0475
+equal strata,planned,0.975,0.1465,0.1295,0.2705,0.0295,0.023
+equal strata,planned,79/80,0.078,0.066,0.1455,0.014,0.0095
+equal strata,planned,119/120,0.05,0.04,0.099,0.0085,0.005
+equal strata,planned,239/240,0.024,0.0175,0.043,0.0035,0.0025
+T4 higher in the second stratum,pilot,0.95,0.633,0.4935,0.6985,0.562,0.435
+T4 higher in the second stratum,pilot,0.975,0.446,0.329,0.4855,0.4085,0.295
+T4 higher in the second stratum,pilot,79/80,0.347,0.244,0.3745,0.3185,0.227
+T4 higher in the second stratum,pilot,119/120,0.257,0.154,0.2715,0.244,0.1445
+T4 higher in the second stratum,pilot,239/240,0.1495,0.0665,0.1555,0.143,0.061
+T4 higher in the second stratum,planned,0.95,1.0,1.0,1.0,1.0,1.0
+T4 higher in the second stratum,planned,0.975,1.0,1.0,1.0,1.0,1.0
+T4 higher in the second stratum,planned,79/80,1.0,1.0,1.0,1.0,0.9995
+T4 higher in the second stratum,planned,119/120,0.9995,0.999,0.9995,0.9995,0.999
+T4 higher in the second stratum,planned,239/240,0.9985,0.9985,0.9985,0.9985,0.9985
+boundary themes,pilot,0.95,0.16,0.114,0.291,0.0145,0.003
+boundary themes,pilot,0.975,0.0665,0.0505,0.1285,0.0025,0.0005
+boundary themes,pilot,79/80,0.0305,0.021,0.068,0.001,0.0
+boundary themes,pilot,119/120,0.018,0.012,0.0405,0.0,0.0
+boundary themes,pilot,239/240,0.0075,0.007,0.019,0.0,0.0
+boundary themes,planned,0.95,0.1745,0.167,0.345,0.047,0.04
+boundary themes,planned,0.975,0.0965,0.0905,0.1825,0.0265,0.023
+boundary themes,planned,79/80,0.0565,0.047,0.1,0.018,0.0125
+boundary themes,planned,119/120,0.0375,0.0335,0.07,0.012,0.009
+boundary themes,planned,239/240,0.022,0.0155,0.038,0.0075,0.0025
+third stratum an outlier,pilot,0.95,0.1745,0.109,0.349,0.01,0.001
+third stratum an outlier,pilot,0.975,0.071,0.053,0.1455,0.001,0.0005
+third stratum an outlier,pilot,79/80,0.0365,0.023,0.077,0.0005,0.0
+third stratum an outlier,pilot,119/120,0.02,0.0155,0.04,0.0,0.0
+third stratum an outlier,pilot,239/240,0.009,0.006,0.0195,0.0,0.0
+third stratum an outlier,planned,0.95,0.2715,0.248,0.474,0.055,0.0465
+third stratum an outlier,planned,0.975,0.1465,0.1265,0.2835,0.0285,0.021
+third stratum an outlier,planned,79/80,0.077,0.0615,0.1535,0.012,0.007
+third stratum an outlier,planned,119/120,0.05,0.041,0.1025,0.0065,0.004
+third stratum an outlier,planned,239/240,0.025,0.02,0.0545,0.0025,0.0005
