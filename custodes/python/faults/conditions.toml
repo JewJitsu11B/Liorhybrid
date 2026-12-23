@@ -501,6 +501,107 @@ kind = "math"
 statement = "player 0's payoff of every pure strategy against sigma_1 is <= v"
 
 [[spec]]
+spec_id = "Q.img_grid"
+
+[[spec.condition]]
+name = "x_partition"
+kind = "math"
+statement = "the columns of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at W"
+
+[[spec.condition]]
+name = "y_partition"
+kind = "math"
+statement = "the rows of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at H"
+
+[[spec.condition]]
+name = "x_factor"
+kind = "math"
+statement = "fx times the width of its level is W"
+
+[[spec.condition]]
+name = "y_factor"
+kind = "math"
+statement = "fy times the height of its level is H"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "1 to 4096 cells on each axis with as many ends as starts, at most 32 levels with one size and one pair of factors each, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.positive_sizes"
+kind = "form"
+statement = "image and level sizes are whole numbers from 1 to 2^53 - 1, starts and ends of cells from 0"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
+
+[[spec]]
+spec_id = "Q.img_stack"
+
+[[spec.condition]]
+name = "factor_covers_kernel"
+kind = "math"
+statement = "where a stage lists weights, their absolute values add up to at most its factor L"
+
+[[spec.condition]]
+name = "source_supported"
+kind = "math"
+statement = "an exact stage has a proved error, a rounding stage a proved or a measured one, any other stage a declared or a measured one"
+
+[[spec.condition]]
+name = "rounding_covered"
+kind = "math"
+statement = "a rounding stage whose error is called proved has an error of at least 1/2"
+
+[[spec.condition]]
+name = "scope_covered"
+kind = "math"
+statement = "a claim about all inputs rests on no measured error"
+
+[[spec.condition]]
+name = "bound_exact"
+kind = "math"
+statement = "U is the bound of the start error, the errors and the factors"
+
+[[spec.condition]]
+name = "measured_within_bound"
+kind = "math"
+statement = "M <= U"
+
+[[spec.condition]]
+name = "dominant_first_largest"
+kind = "math"
+statement = "dominant is the first stage whose own error times the factors after it is largest"
+
+[[spec.condition]]
+name = "verdict_matches"
+kind = "math"
+statement = "pass iff U < t, fail iff t < M, abstain otherwise (equality abstains)"
+
+[[spec.condition]]
+name = "form.nonneg"
+kind = "form"
+statement = "d0, U, M, t and every e and L are nonnegative"
+
+[[spec.condition]]
+name = "form.shapes"
+kind = "form"
+statement = "1 to 64 stages, one entry for each stage in every list, at most 4096 weights in all, dominant in 0..63, exactly the keys of the kind"
+
+[[spec.condition]]
+name = "form.words"
+kind = "form"
+statement = "every kind, source, scope and verdict is a word of its list"
+
+[[spec.condition]]
+name = "form.exact_rationals"
+kind = "form"
+statement = "every number is a canonical rational string p/q (no floats, no 2/4)"
+
+[[spec]]
 spec_id = "Q.inverse"
 
 [[spec.condition]]
@@ -2311,6 +2412,342 @@ spec_id = "Q.game_no_potential"
 breaks = ["loop_sum_nonzero"]
 
 [[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_swapped_order"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_last_stage_dropped"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_factor_understated"
+spec_id = "Q.img_stack"
+breaks = ["factor_covers_kernel"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_round_without_error"
+spec_id = "Q.img_stack"
+breaks = ["rounding_covered"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_scope_exceeds_evidence"
+spec_id = "Q.img_stack"
+breaks = ["scope_covered"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_proved_without_theorem"
+spec_id = "Q.img_stack"
+breaks = ["source_supported"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_measured_exceeds_bound"
+spec_id = "Q.img_stack"
+breaks = ["measured_within_bound"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_dominant_wrong"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_dominant_not_first"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_tie_claimed_pass"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_tie_claimed_fail"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_error_negative"
+spec_id = "Q.img_stack"
+breaks = ["form.nonneg"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_weights_missing"
+spec_id = "Q.img_stack"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_kind_unknown"
+spec_id = "Q.img_stack"
+breaks = ["form.words"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_error_decimal"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "stack_error_not_reduced"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_gap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_overlap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_empty_column"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_end_short"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_row_overlap"
+spec_id = "Q.img_grid"
+breaks = ["y_partition"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_factor_rounded"
+spec_id = "Q.img_grid"
+breaks = ["x_factor"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_row_factor"
+spec_id = "Q.img_grid"
+breaks = ["y_factor"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_row_end_missing"
+spec_id = "Q.img_grid"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_level_width_zero"
+spec_id = "Q.img_grid"
+breaks = ["form.positive_sizes"]
+
+[[tag]]
+source = "python/faults/imaging/faults.toml"
+fault = "grid_factor_not_reduced"
+spec_id = "Q.img_grid"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/swapped_order"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/last_stage_dropped"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/factor_understated"
+spec_id = "Q.img_stack"
+breaks = ["factor_covers_kernel"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/round_without_error"
+spec_id = "Q.img_stack"
+breaks = ["rounding_covered"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/scope_exceeds_evidence"
+spec_id = "Q.img_stack"
+breaks = ["scope_covered"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/proved_without_theorem"
+spec_id = "Q.img_stack"
+breaks = ["source_supported"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/measured_exceeds_bound"
+spec_id = "Q.img_stack"
+breaks = ["measured_within_bound"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/dominant_wrong"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/dominant_not_first"
+spec_id = "Q.img_stack"
+breaks = ["dominant_first_largest"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/tie_claimed_pass"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/tie_claimed_fail"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/error_negative"
+spec_id = "Q.img_stack"
+breaks = ["form.nonneg"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/weights_missing"
+spec_id = "Q.img_stack"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/kind_unknown"
+spec_id = "Q.img_stack"
+breaks = ["form.words"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/error_decimal"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "stack_pass/error_not_reduced"
+spec_id = "Q.img_stack"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/gap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/overlap"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/empty_column"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/end_short"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/row_overlap"
+spec_id = "Q.img_grid"
+breaks = ["y_partition"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_100001/factor_rounded"
+spec_id = "Q.img_grid"
+breaks = ["x_factor"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/row_factor"
+spec_id = "Q.img_grid"
+breaks = ["y_factor"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/row_end_missing"
+spec_id = "Q.img_grid"
+breaks = ["form.shapes"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/level_width_zero"
+spec_id = "Q.img_grid"
+breaks = ["form.positive_sizes"]
+
+[[tag]]
+source = "python/check_imaging_specs.py"
+fault = "grid_small/factor_not_reduced"
+spec_id = "Q.img_grid"
+breaks = ["form.exact_rationals"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_bound_not_reached"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_between_claimed_fail"
+spec_id = "Q.img_stack"
+breaks = ["verdict_matches"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_cell_leaves_image"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_factor_inverted"
+spec_id = "Q.img_grid"
+breaks = ["y_factor"]
+
+[[tag]]
 source = "tools/independent/fixtures/z3/faults.toml"
 fault = "z3_inv_entry_off"
 spec_id = "Q.inverse"
@@ -3141,6 +3578,36 @@ source = "tools/rust_spec_sabotage.py"
 fault = "game_no_potential: loop sum unchecked"
 spec_id = "Q.game_no_potential"
 breaks = ["loop_sum_nonzero"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_stack: scope unchecked"
+spec_id = "Q.img_stack"
+breaks = ["scope_covered"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_stack: factor unchecked"
+spec_id = "Q.img_stack"
+breaks = ["factor_covers_kernel"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_stack: bound unchecked"
+spec_id = "Q.img_stack"
+breaks = ["bound_exact"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_grid: cell start unchecked"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "tools/rust_spec_sabotage.py"
+fault = "img_grid: level factor unchecked"
+spec_id = "Q.img_grid"
+breaks = ["x_factor"]
 
 [[tag]]
 source = "python/faults/f0/faults.toml"

@@ -269,3 +269,36 @@ tests = [
   "test_an_open_proof_is_caught",
   "test_a_weakened_statement_that_lean_accepts_is_caught",
 ]
+
+[[file]]
+path = "test_imaging_rules.py"
+marker = "lean"
+why = "compiles lean/Custodes/Imaging/Compose.lean: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_kernel_gives_the_answers_and_refuses_the_opposite_ones",
+]
+
+[[file]]
+path = "test_imaging_budget.py"
+marker = "lean"
+why = "compiles lean/Custodes/Imaging/Budget.lean: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_kernel_gives_the_answers_and_refuses_the_opposite_ones",
+]
+
+[[file]]
+path = "test_imaging_loops.py"
+marker = "lean"
+why = "compiles lean/Custodes/Imaging/Loop.lean: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_statements_mean_what_they_say_and_need_their_hypotheses",
+]

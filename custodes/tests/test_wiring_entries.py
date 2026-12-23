@@ -37,24 +37,28 @@ else:   # the type target is 3.10 (pyproject); the suite itself runs on 3.14t
 CORPUS = ROOT / "python" / "corpus"
 LEAN = ROOT / "lean"
 
-# the choices of `api search --family` that a part brings; F2-evo is a family of certificate kinds, the others are library families
+# the choices of `api search --family` that a part brings; F2-evo and IMG are families of certificate kinds, the others are library families
 FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling", "F2-evo", "shortest_path",
-            "games_perfect", "games_repeated")
+            "games_perfect", "games_repeated", "IMG")
 # folders of python/corpus whose certificates the Z3 sweep decides
-SWEPT = ("signaling", "heldout", "evolution", "exposure")
+SWEPT = ("signaling", "heldout", "evolution", "exposure", "imaging", "imaging_budget", "imaging_decision")
 # certificate kinds whose planted faults (python/faults) the Z3 sweep decides as well
-FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
+FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential", "Q.img_stack", "Q.img_grid")
 # modules that lean/Custodes.lean imports itself
 IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling",
             "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated",
             "Custodes.Legal.Challenge", "Custodes.Legal.Evidence", "Custodes.Legal.Custody", "Custodes.Legal.Testimony", "Custodes.Legal.Causation",
-            "Custodes.Legal.Appeal", "Custodes.Legal.Burden")
+            "Custodes.Legal.Appeal", "Custodes.Legal.Burden",
+            "Custodes.Imaging.Stack", "Custodes.Imaging.Grid", "Custodes.Imaging.Tile", "Custodes.Imaging.Verdict",
+            "Custodes.Imaging.Compose", "Custodes.Imaging.Budget", "Custodes.Imaging.Loop")
 # step of steps.toml -> paths of its scope
 SCOPES: dict[str, tuple[str, ...]] = {
     "z3": (
         "python/corpus/signaling/*.json", "python/corpus/heldout/*.json", "python/corpus/evolution/*.json", "python/corpus/exposure/*.json",
         "python/custodes_cert/selftest_certs/game_ess.json", "python/custodes_cert/selftest_certs/game_not_ess.json",
         "python/custodes_cert/selftest_certs/game_potential.json", "python/custodes_cert/selftest_certs/game_no_potential.json",
+        "python/corpus/imaging/*.json", "python/corpus/imaging_budget/*.json", "python/corpus/imaging_decision/*.json",
+        "python/custodes_cert/selftest_certs/img_stack.json", "python/custodes_cert/selftest_certs/img_grid.json",
     ),
     "pytest_scripts": (
         "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
@@ -63,6 +67,9 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "python/corpus/evolution/*", "python/faults/evolution/*", "python/gen_evolution_corpus.py",
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/gen_heldout_corpus.py",
         "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "python/gen_exposure_corpus.py",
+        "tools/imaging/*", "docs/imaging/REQUIREMENTS.md", "python/corpus/imaging/*", "python/faults/imaging/*", "python/gen_imaging_corpus.py",
+        "python/corpus/imaging_budget/*.json", "python/corpus/imaging_budget/*.meta.toml", "python/gen_imaging_budget_corpus.py",
+        "python/corpus/imaging_decision/*.json", "python/corpus/imaging_decision/*.meta.toml", "python/gen_imaging_decision_corpus.py",
     ),
     "pytest_lean": (
         "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "lean/Custodes/Games/Signaling.lean",
@@ -79,13 +86,22 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml",
         "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml",
         "lean/Custodes/Legal/*.lean", "tests/fixtures/legal_pairs/*.txt", "python/check_legal_pairs.py",
+        "lean/Custodes/Imaging/*.lean", "lean/Custodes/Algebra/Gluing.lean", "tests/fixtures/imaging_stack/*.txt", "tests/fixtures/imaging_kernel/*.txt",
+        "tests/fixtures/imaging_compose/*.txt", "tests/fixtures/imaging_budget/*.txt", "tests/fixtures/imaging_loops/*.txt",
+        "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "python/corpus/imaging/*", "python/faults/imaging/*",
+        "python/check_imaging_budget.py", "python/gen_imaging_budget_corpus.py", "python/corpus/imaging_budget/*.json",
+        "python/check_imaging_loops.py", "python/gen_imaging_decision_corpus.py", "python/corpus/imaging_decision/*.json",
     ),
     "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
-                 "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
+                 "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py",
+                 "python/custodes_cert/imaging.py", "python/custodes_cert/specs_imaging.py", "python/custodes_cert/imaging_rules.py",
+                 "python/check_imaging_specs.py", "python/gen_imaging_corpus.py", "tools/imaging/gen_slides.py", "tools/imaging/readers.py",
+                 "tools/imaging/preflight_imaging.py", "tools/imaging/measure.py", "tools/imaging/run_corpus.py"),
     "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py"),
 }
 # family of certificate kinds -> the modules whose planted changes the audit counts for it (tools/audit/checker_modules.toml)
-CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"]}
+CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"],
+            "IMG": ["custodes_cert.imaging", "custodes_cert.specs_imaging"]}
 # library family -> hash of its whole entry in gates/g8_family_scope.toml: its module, theorems, claim, limits and reason. No other
 # check reads the words of a claim or a limit. If only a hash differs here, read the entry against its module before the new one is put in
 DECLARED = {
@@ -103,6 +119,8 @@ DECLARED = {
     "legal_causation": "c6ca88a16cf0f087",
     "legal_appeal": "5d5ae6a06327df3e",
     "legal_burden": "45106c0a5dd296e8",
+    "imaging_budget": "995132d8da7db779",
+    "imaging_loops": "c6e00bf1b959c88f",
 }
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
@@ -133,7 +151,7 @@ def test_every_family_of_the_corpus_is_a_choice_of_search() -> None:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    word = {"F2-evo": "game"}.get(family, family)       # a word that stands in the sidecars
+    word = {"F2-evo": "game", "IMG": "stage"}.get(family, family)       # a word that stands in the sidecars
     argv = ["search", word, "--kind", "corpus", "--family", family]
     found = api.dispatch(argv)["data"]["results"]
     assert found and {family_of(h["sidecar"]) for h in found} == {family}

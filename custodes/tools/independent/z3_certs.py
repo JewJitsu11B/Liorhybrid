@@ -2679,6 +2679,10 @@ def decide_img_grid(data: object, ctx: Z3Context) -> tuple[bool, str]:
 IMG_DECIDERS: dict[str, Callable[[object, Z3Context], tuple[bool, str]]] = {
     "Q.img_stack": decide_img_stack, "Q.img_grid": decide_img_grid}
 CERT_DIRS.append(ROOT / "python" / "corpus" / "imaging")
+# Error budget of a chain of stages (v0.1.9 step 10): Q.lp_optimal and Q.lp_iis, family lp
+CERT_DIRS.append(ROOT / "python" / "corpus" / "imaging_budget")
+# Decisions of the imaging part (v0.1.9 step 11): Q.mod_* (family moderation) and Q.game_pareto_* (family games)
+CERT_DIRS.append(ROOT / "python" / "corpus" / "imaging_decision")
 FAMILY_OF.update({s: "imaging" for s in IMG_DECIDERS})
 FAMILIES = FAMILIES + ("imaging",)  # type: ignore[assignment]  # the tuple above is inferred at length 9
 MARG_DECIDERS.update(IMG_DECIDERS)

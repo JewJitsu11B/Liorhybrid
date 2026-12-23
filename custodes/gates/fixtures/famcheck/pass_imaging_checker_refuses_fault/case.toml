@@ -1,0 +1,11 @@
+[famcheck]
+real = "Custodes.Imaging.checkStack"
+checker = "Custodes.Imaging.checkStack"
+
+[[cert]]
+file = "certs/stack_scope_exceeds_evidence.json"
+expect = "refuse"
+
+[[cert]]
+file = "certs/stack_pass.json"
+expect = "accept"

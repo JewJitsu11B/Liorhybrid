@@ -266,6 +266,22 @@ limits = [
   "the maximizer need not be the best equilibrium for the players",
 ]
 
+# ---- Imaging (v0.1.9 stage 2, step 8). Wording: BRIEF_8 of the plan, from StackClaim (Verdict.lean) and GridClaim
+# (Grid.lean).
+
+[[family]]
+id = "imaging"
+prefix = "Q.img_"
+specs = ["Q.img_stack", "Q.img_grid"]
+z3 = "imaging"
+claims = "A stack certificate bounds the largest sample error of a chain of stages under the stated errors and factors and decides it against a budget, pass, fail or abstain (equality abstains); a grid certificate states that the listed tiles hold every pixel exactly once and that each level factor is exact."
+limits = [
+  "a measured error speaks for the listed inputs only; a declared error is an assumption",
+  "the bound is a worst case: abstain does not mean that the chain fails",
+  "nothing about color, perception, diagnosis or the files the numbers came from",
+  "whole slides are compared by the Python check, never by the kernel",
+]
+
 # ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
 # finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
 # the module (it checks no proof), the planted faults to the re-check script and the rule to
@@ -451,6 +467,35 @@ limits = [
   "a counterpart, not the law: a standard of proof in court is no number",
   "a warm run also accepts the verdict REUSED, which this statement does not cover",
   "what a recorded verdict leaves open is a definition, not a statement about the check behind it",
+]
+
+[[library_family]]
+id = "imaging_budget"
+module = "lean/Custodes/Imaging/Budget.lean"
+theorems = ["weight_nat", "best_split", "price_bound", "stages_too_dear", "no_split", "demo_program", "demo_floor_program", "demo_best", "demo_no_split"]
+recheck = "python/check_imaging_budget.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "For a chain of stages with given error factors, floors, ceilings and worths per unit, a certificate of kind Q.lp_optimal gives the allowances of the largest total worth within an end-to-end budget and bounds what one more unit of budget is worth; a certificate of kind Q.lp_iis names stages whose floors do not fit into the budget together."
+limits = [
+  "factors, floors, ceilings and worths are inputs, not measured by anything here",
+  "the cost is the worst case the factors allow, so a chain may do better than its budget",
+  "worth grows in proportion to the allowance, and the chain starts without an error",
+  "the shipped plan is one constructed chain of three stages",
+  "a named set of stages is irreducible: it need not be the only one, nor one with the fewest stages",
+  "the re-check script decides only the kinds of claims listed in its text",
+]
+
+[[library_family]]
+id = "imaging_loops"
+module = "lean/Custodes/Imaging/Loop.lean"
+theorems = ["no_common_frame", "closes_iff", "open_loop", "misclosure_bound", "serial_sections_best", "routes_disagree"]
+recheck = "python/check_imaging_loops.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "Three pairwise registrations fit into one common frame exactly when the direct one is the composed one, in the order of the convention, and a loop of registrations that is not 1 rules out common frames, also in a larger group. For shifts, the weighted sum of the offsets around a loop is at most the largest error times the size of the weights. Constructed examples: a rotation and a shift in both orders, three sections whose offsets miss by 3/2 pixels, where some pair is off by at least 1/2 in every placement and one placement reaches 1/2, and two routes that differ by one pixel."
+limits = [
+  "exact numbers as given; not a measurement",
+  "a loop that closes does not show that its registrations are right",
+  "three sections and two routes in the examples",
 ]
 
 # Documents the scope rules (arrow-base-scope, image-not-dynamics, structure-not-meaning) read: what the project publishes. The plans are working notes (one of

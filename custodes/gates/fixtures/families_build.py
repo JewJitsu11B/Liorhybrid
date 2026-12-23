@@ -370,6 +370,10 @@ def files() -> dict[Path, bytes]:
         "library family legal_causation: 21 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems state themselves that the scope stays open; no wording is known that cites them for a finding of liability, 3 limits\n"
         "library family legal_appeal: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: that errors multiply is stated for separate sources only; no wording is known that cites it for checkers that share a source, as the two kernels share an export (G3 also compares this export with Lean's own files, and Lean's kernel replays straight from them), 2 limits\n"
         "library family legal_burden: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement about the gate names the cold run; no wording is known that cites it for a warm run or for a standard of proof in court, 3 limits\n"
+        "library family imaging_budget: 9 theorems stated (text check, no proof checked), 8 planted faults, no scope rule: "
+        "no wording is known that cites these theorems for more than they say, 6 limits\n"
+        "library family imaging_loops: 6 theorems stated (text check, no proof checked), 10 planted faults, no scope rule: "
+        "no wording is known that cites these theorems for more than they say, 3 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:

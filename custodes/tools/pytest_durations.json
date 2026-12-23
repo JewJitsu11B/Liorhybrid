@@ -59,6 +59,14 @@
   "tests/test_iis.py": 31.6,
   "tests/test_image_dynamics.py": 14.1,
   "tests/test_image_rule_table.py": 36.9,
+  "tests/test_imaging_base.py": 7.0,
+  "tests/test_imaging_budget.py": 9.0,
+  "tests/test_imaging_corpus.py": 14.0,
+  "tests/test_imaging_loops.py": 7.2,
+  "tests/test_imaging_pixels.py": 8.0,
+  "tests/test_imaging_rules.py": 5.0,
+  "tests/test_imaging_specs.py": 12.4,
+  "tests/test_imaging_stack.py": 0.2,
   "tests/test_incident_resolution.py": 11.8,
   "tests/test_incidents.py": 15.4,
   "tests/test_install_docs.py": 1.3,
@@ -83,6 +91,7 @@
   "tests/test_mut_games.py": 1.0,
   "tests/test_mut_gen.py": 0.1,
   "tests/test_mut_iis.py": 0.7,
+  "tests/test_mut_imaging.py": 5.8,
   "tests/test_mut_lp.py": 0.2,
   "tests/test_mut_marginal.py": 0.2,
   "tests/test_mut_moderation.py": 0.0,
@@ -147,6 +156,7 @@
   "tests/test_workspace.py": 15.2,
   "tests/test_worktree_life.py": 32.4,
   "tests/test_z3_evolution.py": 7.8,
-  "tests/test_z3_f0_coop.py": 11.1
+  "tests/test_z3_f0_coop.py": 11.1,
+  "tests/test_z3_imaging.py": 6.0
  }
 }
