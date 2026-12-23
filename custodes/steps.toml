@@ -270,7 +270,8 @@ builds = ["lean"]
 # side. It starts with the first slots (longest estimate first) and is admitted by its measured memory:
 mem_gb = 8   # 18 Dec peak 8,035,832 KB was N2's; N2 alone now peaks at 2,558,932 KB (19 Dec); kept until re-measured whole
 # v0.1.9 step 0-3: the files of the checkout that decide the marked tests, not only the tests themselves: the Lean sources
-# they compile (the policy, ImageDynamics) with the pinned statements, the toolchain files, the gates and the package they
+# they compile (the policy, ImageDynamics, and since step 13a Readings, Histories and Signaling with the two NonAbelian modules
+# that the first two import) with the pinned statements, the toolchain files, the gates and the package they
 # run in process, the planted cases, the tools they import, and this file, which the preflight loads. What the preflight
 # reads only to report it (the tree hash, tools/git_maint.py) is not listed. tests/test_image_dynamics.py holds its own
 # files to this list.
