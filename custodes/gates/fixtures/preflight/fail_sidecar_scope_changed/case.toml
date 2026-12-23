@@ -1,0 +1,7 @@
+[case]
+check = "sidecar-scope"
+[case.files]
+"histories/good.meta.toml" = '''
+claim = "planted"
+scope = "This is about the stated table of relabelings only: it does not say what the sign means, or that any community reads it so, or why."
+'''

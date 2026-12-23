@@ -1,0 +1,2 @@
+fail
+preflight: sidecar without its scope sentence: histories/good.meta.toml has a `scope` that does not begin with

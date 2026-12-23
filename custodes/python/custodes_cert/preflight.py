@@ -28,6 +28,11 @@ General, every run:
   timeouts    every step of the run has a declared time limit (A3)
   flags       no --fresh-closure or --fresh anywhere in the run's commands; a release with --cold runs with
               CUSTODES_COLD=1 (a release run is warm by default, A30 as amended 19 December 2026)
+  sidecar scope
+              in the folders of python/corpus that SCOPE_SENTENCES names, every sidecar's `scope` begins with the
+              sentence of its folder, character by character, and every certificate has a sidecar; a folder that is
+              missing or holds no sidecar is refused. A root without python/corpus (an installed package, another
+              project) has nothing to check, and only that is no refusal
   git maintenance
               note-only, never refuses: the warnings of `tools/git_maint.py check --preflight` (a stale
               registered generated file, an unpushed branch, a pushed branch with no pull request) as notes
@@ -95,6 +100,7 @@ R_MEMORY = "preflight: memory budget cannot be granted"
 R_TIMEOUT = "preflight: no declared timeout"
 R_SETUP = "preflight: setup missing"
 R_FLAG = "preflight: forbidden flag"
+R_SCOPE_SENTENCE = "preflight: sidecar without its scope sentence"
 R_NOT_COLD = "preflight: cold release not cold"   # --release --cold without CUSTODES_COLD=1 (A30 as amended)
 R_PIN_MISSING = "preflight: " + release_pin.R_MISSING
 R_PIN_MALFORMED = "preflight: " + release_pin.R_MALFORMED
@@ -142,6 +148,16 @@ MEM_MARGIN = membudget.MARGIN   # 1.25
 OLEAN_THREADS_REQUIRED = 2      # the rc -9 fix of IC 4
 MAX_THREADS = 12
 MIN_PYTHON = (3, 11)
+# v0.1.9 step 13a: the sentence with which `scope` begins in every sidecar of a folder of python/corpus. The folder decides, not the
+# key `family`, so a sidecar cannot leave the check by another family. A row whose folder is missing is refused: a new row
+# comes with its folder.
+_RELABELINGS = ("This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it "
+                "so, or why.")
+SCOPE_SENTENCES: dict[str, str] = {
+    "readings": _RELABELINGS,
+    "histories": _RELABELINGS,
+    "signaling": "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why.",
+}
 # A3 (step 8 of v0.1.8.1): every step declares its own timeout_s in steps.toml; the run's limit is no substitute.
 REQUIRE_OWN_TIMEOUT = True
 ARIZONA = _dt.timezone(_dt.timedelta(hours=-7), "MST")
@@ -652,6 +668,52 @@ def check_flags(c: Check, steps: Sequence[StepPlan], extra_argv: Sequence[str], 
         c.fail(R_NOT_COLD, "a release with --cold must run with CUSTODES_COLD=1 (no verdict reused)")
 
 
+# --------------------------------------------------------------------------------- general: the scope sentence
+
+def _scope_problem(sidecar: Path, sentence: str) -> str:
+    """What is wrong with the first sentence of this sidecar's `scope`; "" when nothing is."""
+    try:
+        side = _toml(sidecar)
+    except (OSError, ValueError) as e:      # not there, not UTF-8 or no TOML
+        return f"cannot be read ({type(e).__name__}: {e})"
+    if "scope" not in side:
+        return "has no `scope`"
+    scope = side["scope"]
+    if not isinstance(scope, str):
+        return f"has a `scope` that is no text ({scope!r})"
+    if scope.startswith(sentence):
+        return ""
+    n = len(os.path.commonprefix([scope, sentence]))
+    there = f"{scope[n]!r} (U+{ord(scope[n]):04X})" if n < len(scope) else "the end"
+    return f"has a `scope` that does not begin with {sentence!r}: character {n + 1} is {there} in place of {sentence[n]!r}"
+
+
+def check_sidecar_scope(c: Check, corpus: Path, sentences: Mapping[str, str] = SCOPE_SENTENCES) -> None:
+    """Every sidecar of the folders named in `sentences` begins its `scope` with the sentence of the folder, character by
+    character, and every certificate there has a sidecar. A folder that does not exist or holds no sidecar is refused, so a
+    renamed folder does not switch the check off. A folder or a file that is a link is read where it leads; a linked folder
+    inside one of them is refused, since the sidecars behind it would not be read. Where there is no corpus at all (an
+    installed package, a project outside this checkout) there is nothing to check: the one place where something missing is
+    no refusal."""
+    if not os.path.lexists(corpus):
+        c.note(f"no {corpus}: not a checkout of the corpus, no sidecar to check")
+        return
+    sidecars = 0
+    for folder, sentence in sentences.items():
+        d = corpus / folder
+        found = sorted(d.rglob("*.meta.toml")) if d.is_dir() else []
+        if not found:
+            c.fail(R_SCOPE_SENTENCE, f"the folder {folder} of the corpus " + ("holds no sidecar" if d.is_dir() else "does not exist"))
+        bad = [(p, problem) for p in found if (problem := _scope_problem(p, sentence))]
+        bad += [(p, "is a certificate without a sidecar") for p in sorted(d.rglob("*.json"))
+                if not p.with_name(p.stem + ".meta.toml").is_file()]
+        bad += [(p, "is a link to a folder; its sidecars are not read") for p in sorted(d.rglob("*")) if p.is_symlink() and p.is_dir()]
+        for p, problem in bad:
+            c.fail(R_SCOPE_SENTENCE, f"{p.relative_to(corpus)} {problem}")
+        sidecars += len(found)
+    c.note(f"{sidecars} sidecars in {len(sentences)} folders read for their scope sentence")
+
+
 # ------------------------------------------------------------------------------- general: git maintenance
 
 def check_git_maint(c: Check, root: Path, env: Mapping[str, str], timeout: int = GIT_MAINT_TIMEOUT_S,
@@ -954,6 +1016,7 @@ def general_checks(p: RunPlan) -> list[Check]:
         out.append(timed("keys", lambda c: check_keys(c, p.root, key_path(env), p.kinds, p.release)))
     out += [timed("tree", lambda c: check_tree(c, p.root, receipt.exclusions(p.root, report_dir), p.lock_held)),
             timed("setup", lambda c: check_setup(c, p.root, p.steps)),
+            timed("sidecar scope", lambda c: check_sidecar_scope(c, p.root / "python" / "corpus")),
             timed("resources", lambda c: check_resources(c, report_dir, p.budget_gb)),
             timed("timeouts", lambda c: check_timeouts(c, p.steps, p.run_timeout_s, p.require_own_timeout)),
             timed("flags", lambda c: check_flags(c, p.steps, p.extra_argv, p.release, env, p.cold))]
