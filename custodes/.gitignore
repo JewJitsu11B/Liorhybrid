@@ -13,3 +13,12 @@ custodiet-selftest-*
 .custodiet/battery.lock
 # package data (v0.1.8.2): Liorhybrid's own .gitignore ignores every data/ folder; this one ships in the wheel
 !python/custodes_cert/data/
+# transient sabotage copies (tools/sabotage_tmp.py): never committed, never part of a tree hash, so a copy
+# that exists for a moment while one step runs cannot change another step's tree hash (sandboxbuild, receipts)
+*_sabotage_tmp*
+
+# R039: generated documentation is untracked; CI publishes it from each commit (.github/workflows/generated-docs.yml).
+/REPO_MAP.md
+/REPO_MAP.pdf
+/FEATURES_AND_FIXTURES.md
+/FEATURES_AND_FIXTURES.pdf

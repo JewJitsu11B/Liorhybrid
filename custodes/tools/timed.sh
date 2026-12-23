@@ -29,8 +29,10 @@
 #   not run (exit 126 or 127) or was killed by a signal (exit 128 or more) are recorded as draft incidents. Any
 #   other exit is the command's result, not an incident. Recording never changes the exit code.
 #   Hook B (resolution): a later exit 0 of the same series ID verifies its open or fixed timed.sh incidents
-#   (evidence "run timed-ID-TIME step ID PASS"), and a recorded failure of a series whose incident was verified
-#   reopens it (`incidents settle`). Nothing with CUSTODES_INCIDENTS=off.
+#   (evidence "run timed-ID-TIME step ID PASS", TIME in UTC with its Z), and a recorded failure of
+#   a series whose incident was verified reopens it (`incidents settle`). Nothing with CUSTODES_INCIDENTS=off.
+# Durations are differences of /proc/uptime (a clock that is never set back or forward; 0.01 s steps), not of
+#   `date`: a clock correction during a run would enter the ledger's estimates.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 PY="${CUSTODES_PYTHON:-$HOME/.venvs/custodes/bin/python}"
@@ -44,8 +46,9 @@ incident() {   # incident PHASE CATEGORY WHAT [EXIT]: a draft record; never fail
 }
 settle() {   # settle --pass|--error ID: verify or reopen this series' incidents; never fails
   PYTHONPATH="$root/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.incidents settle --source timed.sh \
-    --run "timed-${id:-?}-$(date +%Y%m%dT%H%M%S)" "$@" 2>&1 >/dev/null | sed 's/^/timed.sh: /' >&2 || true
+    --run "timed-${id:-?}-$(date -u +%Y%m%dT%H%M%SZ)" "$@" 2>&1 >/dev/null | sed 's/^/timed.sh: /' >&2 || true
 }
+uptime_s() { local up _; read -r up _ < /proc/uptime; printf '%s' "$up"; }
 errored=0
 id="${1:?$usage}"; shift
 variant=""; lock=0; cap=""; note=""; budget=""; priority="normal"; preflight=""; disk=10
@@ -112,7 +115,7 @@ ledger estimate "$id" --variant "$variant" 2>/dev/null | sed 's/^/estimate: /'
 wait_s=0
 if [ $lock = 1 ]; then
   exec 9>"$HOME/.custodes-heavy.lock"
-  w0=$(date +%s.%N); flock 9; w1=$(date +%s.%N)
+  w0=$(uptime_s); flock 9; w1=$(uptime_s)
   wait_s=$(awk -v a="$w0" -v b="$w1" 'BEGIN{printf "%.3f", b-a}')
   echo "lock held after ${wait_s} s"
 fi
@@ -128,11 +131,11 @@ meas=()
 if [ ${#pre[@]} -eq 0 ] && [ "${CUSTODES_BUDGET_NOCAP:-0}" != 1 ] && command -v systemd-run >/dev/null; then
   meas=(systemd-run --user --scope -q)
 fi
-t0=$(date +%s.%N)
+t0=$(uptime_s)
 CGPEAK_OUTER=$(sed -n 's/^0:://p' /proc/self/cgroup) \
   /usr/bin/time -o "$tf" -f "%M" "${pre[@]}" "${meas[@]}" bash "$here/cgpeak.sh" "$pf" "$@"
 rc=$?
-t1=$(date +%s.%N)
+t1=$(uptime_s)
 granted=1
 if [ -n "$budget" ]; then
   if [ -s "$wf" ]; then wait_s=$(tr -dc '0-9.' < "$wf"); else granted=0; fi

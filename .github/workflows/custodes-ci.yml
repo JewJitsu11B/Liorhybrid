@@ -1,0 +1,55 @@
+# Regression tests and type checks of custodes/ on every pull request: everything that needs no Lean build, no GPU
+# and no signing key. The job is custodes/tools/ci_pytest.sh, so the same command runs on any checkout:
+#   1. mypy and 2. Pyright as the battery's steps run them (tools/typecheck_step.py over pyproject.toml, strict);
+#      any error reported by either fails the job;
+#   3. pytest -m "not lean and not gpu and not signing"; the test files that need those are listed, with the
+#      reason, in custodes/tests/ci_needs.toml (applied by tests/conftest.py) and printed in the job summary.
+# The interpreter and every package are the battery's: Python 3.14t (free-threaded) and
+# custodes/tools/requirements-lock.txt installed with --require-hashes (mypy 2.4.1, Pyright 1.1.414, pytest 9.2.0).
+# Lean proofs, the G3 replay, signing and the battery stay with the battery; this job never replaces them.
+# Making this job a required check is a repository setting (Settings > Branches) for the owner.
+name: custodes ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custodes-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: custodes pytest and type checks (no Lean, no GPU, no signing key)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: custodes
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      CUSTODES_INCIDENTS: "off"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.14t"
+      - name: Packages (the battery's lock, hash-checked)
+        run: |
+          python -c 'import sys; assert sys.version_info[:2] == (3, 14) and not sys._is_gil_enabled(), sys.version'
+          python -m pip install -q --require-hashes --no-deps -r tools/requirements-lock.txt
+          python -m pip check
+          python -m mypy --version
+          python -m pyright --version
+      - name: mypy, Pyright, pytest
+        run: bash tools/ci_pytest.sh --out "$RUNNER_TEMP/ci"
+      - name: Results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: custodes-ci-results
+          path: ${{ runner.temp }}/ci
+          if-no-files-found: ignore

@@ -1,0 +1,7 @@
+stratum,label,platform,raw,kept,removed_IC1,removed_IC2,removed_IC3,removed_IC4,removed_IC5,clusters,first_day,last_day,ordinary_cell_N,ordinary_cell_n,flagged_cell_N,flagged_cell_n,n_coded,n_eff_kish
+P1|scrape,Gaza-side news channel,Telegram,3005,2929,0,0,0,76,0,6,2026-11-09,2026-12-20,2915,30,14,14,44,30.3
+P2|scrape,r/Israel,Reddit,4510,4213,0,24,0,13,260,1901,2025-01-01,2026-11-25,4077,30,136,30,60,32.0
+P3|scrape,r/Palestine,Reddit,4552,4316,0,68,1,101,66,2715,2025-01-01,2026-11-27,4201,30,115,30,60,31.6
+P2|media,Israeli media channels,Telegram,1183,1174,0,1,0,8,0,12,2026-11-09,2026-12-20,1170,30,4,4,34,30.2
+P2|open:gramgrin,Israeli right-wing Telegram,Telegram,2218,1975,0,236,0,7,0,495,2023-10-07,2025-10-10,1424,30,551,30,60,50.2
+P3|open:wdj1995,Western X replies,X,2116,2012,0,101,0,3,0,1820,2023-10-07,2024-05-06,2006,30,6,6,36,30.2

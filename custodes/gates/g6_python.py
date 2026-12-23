@@ -3,6 +3,10 @@
 A script passes only if: exit code 0; its summary line is recognised; passed == total and
 failed == 0 (and nothing "not ported"); and no line reports an individual FAIL.
 An unrecognised summary is a failure: the gate cannot tell success from silence.
+
+Left out, with a note: a transient sabotage copy (tools/sabotage_tmp.py) that a fault tool running beside this
+gate writes into the folder for a moment. Both must hold: the name follows the convention in full, and git
+ignores the file. A tracked file of that name, or any file outside a git checkout, is run.
 """
 from __future__ import annotations
 
@@ -24,6 +28,22 @@ SUMMARIES = [
     (re.compile(r"^\s*(\d+) of (\d+) pass(?:ed)?\s*$"), "kofn"),
 ]
 INDIVIDUAL_FAIL = re.compile(r"\bFAIL\b(?!\s*=\s*0\b)")
+# <base>_<tag>_sabotage_tmp, the suffix last (tools/sabotage_tmp.py; tests/test_partition_sabotage_copies.py)
+SABOTAGE_COPY = re.compile(r".+_[^_]+_sabotage_tmp")
+
+
+def is_transient_copy(p: Path) -> bool:
+    """True if `p` is named as a sabotage copy and git ignores it. The file may be gone already. A tracked file is
+    never ignored; no git, or no checkout, means False, so the script is run."""
+    if not SABOTAGE_COPY.fullmatch(p.stem):
+        return False
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # not a calling hook's repository
+    try:
+        r = subprocess.run(["git", "-C", str(p.parent), "check-ignore", "-q", "--", p.name],
+                           capture_output=True, timeout=60, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
 
 
 def parse_summary(out: str) -> tuple[int, int, int, str, int] | None:
@@ -54,13 +74,23 @@ def gate() -> int:
     src = t.root / py["dir"]
     timeout = int(py.get("timeout_s", 900))
     checks: list[str] = py["checks"]
-    scripts = sorted({p for pat in checks for p in src.glob(pat)})
+    found = sorted({p for pat in checks for p in src.glob(pat)})
+    transient = [p for p in found if is_transient_copy(p)]
+    scripts = [p for p in found if p not in transient]
+    if transient:
+        rep.note(f"transient sabotage copies, ignored by git, not run: {', '.join(p.name for p in transient)}")
     if not scripts:
         rep.fail(f"no scripts match {py['checks']} in {py['dir']}")
+    to_run = {s.name for s in scripts}
+
+    def copies(_: str | os.PathLike[str], names: list[str]) -> list[str]:
+        """Sabotage copies are not copied: one may be deleted between the listing and the copy."""
+        return [n for n in names if "_sabotage_tmp" in n and n not in to_run]
+
     nonstandard: list[str] = []
     with tempfile.TemporaryDirectory() as td:
         work = Path(td) / "py"
-        shutil.copytree(src, work)            # never write into the originals
+        shutil.copytree(src, work, ignore=copies)   # never write into the originals
         for s in scripts:
             name = s.name
             try:

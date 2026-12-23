@@ -1,0 +1,266 @@
+{
+ "n": 294,
+ "missing": [],
+ "T1": {
+  "kappa": 0.912,
+  "agreement": 0.969,
+  "positives_A": 67,
+  "positives_B": 64
+ },
+ "T2": {
+  "kappa": 0.92,
+  "agreement": 0.969,
+  "positives_A": 76,
+  "positives_B": 77
+ },
+ "T3": {
+  "kappa": 0.872,
+  "agreement": 0.993,
+  "positives_A": 9,
+  "positives_B": 7
+ },
+ "T4": {
+  "kappa": 0.921,
+  "agreement": 0.99,
+  "positives_A": 21,
+  "positives_B": 20
+ },
+ "T5": {
+  "kappa": 0.864,
+  "agreement": 0.99,
+  "positives_A": 11,
+  "positives_B": 12
+ },
+ "T6": {
+  "kappa": 0.697,
+  "agreement": 0.983,
+  "positives_A": 8,
+  "positives_B": 9
+ },
+ "stance": {
+  "kappa": 0.939,
+  "agreement": 0.959,
+  "positives_A": null,
+  "positives_B": null
+ },
+ "n_disagreements": 40,
+ "design_weighted": {
+  "all strata": {
+   "n": 294,
+   "T1": {
+    "agreement": 0.972,
+    "kappa": 0.92
+   },
+   "T2": {
+    "agreement": 0.972,
+    "kappa": 0.92
+   },
+   "T3": {
+    "agreement": 0.997,
+    "kappa": 0.869
+   },
+   "T4": {
+    "agreement": 0.99,
+    "kappa": 0.904
+   },
+   "T5": {
+    "agreement": 0.988,
+    "kappa": 0.844
+   },
+   "T6": {
+    "agreement": 0.979,
+    "kappa": 0.787
+   },
+   "stance": {
+    "agreement": 0.965,
+    "kappa": 0.946
+   }
+  },
+  "P2|open:gramgrin": {
+   "n": 60,
+   "T1": {
+    "agreement": 0.976,
+    "kappa": 0.887
+   },
+   "T2": {
+    "agreement": 0.972,
+    "kappa": 0.909
+   },
+   "T3": {
+    "agreement": 0.976,
+    "kappa": 0.863
+   },
+   "T4": {
+    "agreement": 0.991,
+    "kappa": 0.897
+   },
+   "T5": {
+    "agreement": 0.976,
+    "kappa": 0.656
+   },
+   "T6": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "stance": {
+    "agreement": 0.967,
+    "kappa": 0.933
+   }
+  },
+  "P3|open:wdj1995": {
+   "n": 36,
+   "T1": {
+    "agreement": 0.934,
+    "kappa": 0.761
+   },
+   "T2": {
+    "agreement": 0.934,
+    "kappa": 0.858
+   },
+   "T3": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T4": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T5": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T6": {
+    "agreement": 0.967,
+    "kappa": 0.0
+   },
+   "stance": {
+    "agreement": 0.967,
+    "kappa": 0.946
+   }
+  },
+  "P2|media": {
+   "n": 34,
+   "T1": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T2": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T3": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T4": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T5": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T6": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "stance": {
+    "agreement": 0.967,
+    "kappa": 0.657
+   }
+  },
+  "P3|scrape": {
+   "n": 60,
+   "T1": {
+    "agreement": 0.967,
+    "kappa": 0.919
+   },
+   "T2": {
+    "agreement": 0.966,
+    "kappa": 0.921
+   },
+   "T3": {
+    "agreement": 0.999,
+    "kappa": 0.0
+   },
+   "T4": {
+    "agreement": 0.968,
+    "kappa": 0.874
+   },
+   "T5": {
+    "agreement": 0.967,
+    "kappa": 0.662
+   },
+   "T6": {
+    "agreement": 0.966,
+    "kappa": 0.773
+   },
+   "stance": {
+    "agreement": 0.998,
+    "kappa": 0.992
+   }
+  },
+  "P1|scrape": {
+   "n": 44,
+   "T1": {
+    "agreement": 0.999,
+    "kappa": 0.998
+   },
+   "T2": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T3": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T4": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T5": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T6": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "stance": {
+    "agreement": 0.867,
+    "kappa": 0.445
+   }
+  },
+  "P2|scrape": {
+   "n": 60,
+   "T1": {
+    "agreement": 0.968,
+    "kappa": 0.914
+   },
+   "T2": {
+    "agreement": 0.968,
+    "kappa": 0.896
+   },
+   "T3": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T4": {
+    "agreement": 0.999,
+    "kappa": 0.888
+   },
+   "T5": {
+    "agreement": 1.0,
+    "kappa": 1.0
+   },
+   "T6": {
+    "agreement": 0.968,
+    "kappa": 0.841
+   },
+   "stance": {
+    "agreement": 0.998,
+    "kappa": 0.996
+   }
+  }
+ }
+}

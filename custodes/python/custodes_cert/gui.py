@@ -29,7 +29,15 @@ from typing import (TYPE_CHECKING, Callable, Dict, List, Mapping, Optional, Prot
 
 from . import overrides
 
+# Parameter and return hints name tkinter.X and tkinter.ttk.X, never tk.X or ttk.X (v0.1.8.2 beartype fix).
+# Under the claw, beartype resolves a dotted string hint it cannot evaluate at decoration time as an absolute
+# module path: "tk.Tk" became module "tk", which does not exist (tk is only this module's alias, bound by
+# load_tk), so every App() failed its argument check. "tkinter.Tk" resolves by importing tkinter, which any
+# caller holding a Tk root has done. Annotated variables inside a body are the opposite: the claw evaluates
+# them as expressions there, where only the names load_tk bound exist, so they keep tk.X and ttk.X.
 if TYPE_CHECKING:   # the type checkers see the modules; at run time load_tk binds them
+    import tkinter
+    import tkinter.ttk
     import tkinter as tk
     from tkinter import ttk
 
@@ -66,7 +74,8 @@ BOTTOM_LINES = {0: "All selected steps passed.",
                 1: "A step failed.",
                 2: "Setup or configuration error: the run could not be completed.",
                 3: "Passed, but something was skipped (skipped is never passed).",
-                4: "Passed only with waivers (a waiver is not a pass)."}
+                4: "Passed only with waivers (a waiver is not a pass).",
+                5: "Passed with reused verdicts: a step was reused rather than run (REUSED is never PASS)."}
 
 
 # ------------------------------------------------------------------ the runner interface the GUI uses
@@ -353,8 +362,8 @@ QueueItem = Union[Tuple[str, Mapping[str, object]], Tuple[str, ReportLike], Tupl
 # ------------------------------------------------------------------ the window
 
 class StepRow:
-    def __init__(self, step: StepLike, var: tk.BooleanVar, check: ttk.Checkbutton, status: ttk.Label,
-                 missing: List[Tuple[str, str, str]]) -> None:
+    def __init__(self, step: StepLike, var: tkinter.BooleanVar, check: tkinter.ttk.Checkbutton,
+                 status: tkinter.ttk.Label, missing: List[Tuple[str, str, str]]) -> None:
         self.step = step
         self.var = var
         self.check = check
@@ -367,7 +376,7 @@ class StepRow:
 class App:
     """The main window. `master` is the Tk root (tests pass their own)."""
 
-    def __init__(self, master: tk.Tk, backend: Backend) -> None:
+    def __init__(self, master: tkinter.Tk, backend: Backend) -> None:
         load_tk()   # binds tk and ttk for every widget this window and its dialogs make
         self.master = master
         self.backend = backend
@@ -496,7 +505,7 @@ class App:
         self.run_button = ttk.Button(bar, text="Run", command=self.start_run)
         self.run_button.pack(side="right", padx=4)
 
-    def _add_row(self, box: ttk.LabelFrame, s: StepLike) -> None:
+    def _add_row(self, box: tkinter.ttk.LabelFrame, s: StepLike) -> None:
         miss = missing_tools(s, self.tool_status)
         row = ttk.Frame(box)
         row.pack(fill="x", padx=2, pady=1)
@@ -515,8 +524,8 @@ class App:
         for w in (row, check, status):
             w.bind("<Enter>", self._hover(s.id))
 
-    def _hover(self, sid: str) -> Callable[["tk.Event[tk.Misc]"], None]:
-        def handler(_e: "tk.Event[tk.Misc]") -> None:
+    def _hover(self, sid: str) -> Callable[["tkinter.Event[tkinter.Misc]"], None]:
+        def handler(_e: "tkinter.Event[tkinter.Misc]") -> None:
             self.show_step(sid)
         return handler
 
@@ -544,7 +553,7 @@ class App:
         self.set_text(self.side_text, "\n".join(lines))
 
     @staticmethod
-    def set_text(w: tk.Text, text: str) -> None:
+    def set_text(w: tkinter.Text, text: str) -> None:
         w.configure(state="normal")
         w.delete("1.0", "end")
         w.insert("1.0", text)

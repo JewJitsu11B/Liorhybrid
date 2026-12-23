@@ -1,0 +1,16 @@
+% String diagram of a mechanism with a direct and a mediated pathway: h = g o (id_X (x) f) o copy_X.
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  box/.style={draw,rounded corners=2pt,minimum width=10mm,minimum height=7mm,fill=blue!8},
+  gbox/.style={draw,rounded corners=2pt,minimum width=10mm,minimum height=20mm,fill=blue!8}]
+  \node (x) at (0,0) {$X$};
+  \fill (1.1,0) circle (1.6pt) coordinate (c);
+  \draw (x.east) -- (c);
+  \node[box] (f) at (3.0,1.0) {$f$};
+  \draw (c) -- (1.6,1.0) -- (f.west);
+  \draw (c) -- (1.6,-1.0) -- (5.2,-1.0) node[pos=0.5,below] {direct pathway};
+  \node[gbox] (g) at (5.7,0) {$g$};
+  \draw (f.east) -- (5.2,1.0) node[pos=0.72,above] {$M$};
+  \draw (g.east) -- (7.1,0) node[right] {$Y$};
+  \node[below,font=\scriptsize] at (0.62,0) {copy};
+  \node[anchor=west,align=left] at (0,-2.0) {$h=g\circ(\mathrm{id}_X\otimes f)\circ\Delta_X$; \ the indirect pathway is $X\to M\to Y$, through $f$ then $g$.};
+\end{tikzpicture}

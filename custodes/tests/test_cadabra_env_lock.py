@@ -14,11 +14,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from tools import selftest_sample  # noqa: E402
+
 CAD = REPO / "tools" / "independent" / "cadabra"
 LOCK = CAD / "requirements-py312.txt"
 LINE = re.compile(r"^([a-z0-9-]+)==(\S+) --hash=sha256:([0-9a-f]{64})$")
@@ -74,9 +78,20 @@ def test_one_install_place() -> None:
     assert "--require-hashes --no-deps" in (CAD / "build_env.sh").read_text(encoding="utf-8")
 
 
-def test_lock_is_in_the_selftest_input_key() -> None:
-    assert "tools/independent/cadabra/requirements-py312.txt" in (REPO / "tools" / "selftest_sample.py").read_text(
-        encoding="utf-8")
+@pytest.mark.parametrize("name", ["requirements-py312.txt", "build_env.sh"])
+def test_lock_and_installer_are_in_the_selftest_input_key(name: str, tmp_path: Path) -> None:
+    """The installer too: cadabra/run.sh, which the key covers, held the install command until build_env.sh took it."""
+    rel = f"tools/independent/cadabra/{name}"
+    (tmp_path / rel).parent.mkdir(parents=True)
+    shutil.copy(REPO / rel, tmp_path / rel)
+
+    def inputs() -> dict[str, str]:
+        return dict(selftest_sample.key_inputs(tmp_path, env={}))
+    before = inputs()
+    with open(tmp_path / rel, "a", encoding="utf-8") as f:
+        f.write("# edited\n")
+    after = inputs()
+    assert [k for k in before if before[k] != after[k]] == [f"file:{rel}"]
 
 
 build_test = pytest.mark.skipif(os.environ.get("CUSTODES_CADABRA_BUILD_TEST") != "1" or shutil.which("python3.12")

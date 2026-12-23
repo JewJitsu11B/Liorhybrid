@@ -30,7 +30,23 @@ kind = "PEP316"
 per_condition_timeout = 30     # CPU seconds of search per postcondition (CrossHair --per_condition_timeout); at 10 s
                                # the L-direction fault was missed, at 30 s it is caught (measured)
 budget_s = 900                 # wall-clock limit for one `crosshair check` process; exceeding it fails the step
-jobs = 2                       # crosshair processes at once (one per script); each is single-threaded
+fault_per_condition_timeout = 300   # a PLANTED FAULT missed at per_condition_timeout is searched once more at this
+                               # many CPU seconds, stopped at its first counterexample. At 30 s alone,
+                               # crosshair_ver_L_wrong_direction was missed under machine load (19 Dec 2026 release run;
+                               # measured with 8 CPU burners: missed at 30 s, caught at 300 s in 103 s wall)
+fault_budget_s = 1200          # wall-clock limit for that retry's `crosshair check` process
+jobs = 6                       # crosshair processes at once (the two real-condition runs, then the 8 planted faults);
+                               # each is single-threaded. steps.toml declares the same number as the step's threads
+                               # (F4, 19 Dec 2026: 2 left the 8 fault runs four deep)
+
+
+# Measured idle (19 Dec 2026, nothing else running), recorded in every result beside the run's own times as
+# headroom: the whole step 678 to 687 s at jobs 2 against timeout_s 1380; crosshair_ver_L_wrong_direction caught in
+# 63.9 s wall (8 CPU burners beside it: missed at 30 CPU s, caught at 300 CPU s in 103.4 s) against fault_budget_s.
+[measured]
+step_s = 687
+ver_L_fault_catch_s = 63.9
+ver_L_fault_catch_loaded_s = 103.4
 
 # Functions whose contracts are checked, with every postcondition in plain English. `file` holds the
 # contract, `script` is the script it exercises. The step refuses to pass if CrossHair's own --list_targets

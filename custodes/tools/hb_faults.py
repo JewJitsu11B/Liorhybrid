@@ -46,9 +46,11 @@ PKG = PY / "custodes_cert"
 G2 = ROOT / "gates" / "g2_axioms.py"
 sys.path.insert(0, str(PY))
 sys.path.insert(0, str(ROOT))
+from tools import sabotage_tmp as sbt  # noqa: E402  (unique names for the sabotage copies)
 from custodes_cert import emit, heartbeats, run as crun  # noqa: E402
 
 SAMPLE = PY / "examples" / "det.json"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -287,7 +289,7 @@ def sabotage_copy(src_path: Path, label: str, old: str, new: str, tmp: Path, cau
     src = src_path.read_text(encoding="utf-8")
     ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
     try:
-        tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+        tmp.write_text(sbt.stub(src.replace(old, new), src_path), encoding="utf-8", newline="\n")
         ok(f"sabotage [{label}]: caught", caught(tmp))
     finally:
         tmp.unlink(missing_ok=True)
@@ -313,33 +315,33 @@ def sabotage() -> None:
     want = {n: w for n, _s, _f, w in EM_CASES}
     for label, old, new, case in G2_SABOTAGE:
         def caught(tmp: Path, case: str = case) -> bool:
-            got = g2_run(load_module(tmp, "g2_axioms_sabotage_tmp"))
+            got = g2_run(load_module(tmp, sbt.stem("g2_axioms")))
             return got[case] != want[case]
-        sabotage_copy(G2, label, old, new, G2.with_name("g2_axioms_sabotage_tmp.py"), caught)
+        sabotage_copy(G2, label, old, new, sbt.outside("g2_axioms"), caught)
 
     def run_caught(tmp: Path) -> bool:
-        mod = load_module(tmp, "custodes_cert.run_sabotage_tmp", "custodes_cert")
+        mod = load_module(tmp, "custodes_cert." + sbt.stem("run"), "custodes_cert")
         v = run_with_log(mod, TIMEOUT_LOG, 5000)
         return not str(v.get("reason", "")).startswith(heartbeats.R_EXCEEDED + ":")
     sabotage_copy(PKG / "run.py", "run.py does not name heartbeats-exceeded", "        if heartbeats.exceeded(log):",
-                  "        if False:", PKG / "run_sabotage_tmp.py", run_caught)
+                  "        if False:", sbt.outside("run"), run_caught)
 
     def ceiling_caught(tmp: Path) -> bool:
-        mod = load_module(tmp, "custodes_cert.heartbeats_sabotage_tmp", "custodes_cert")
+        mod = load_module(tmp, "custodes_cert." + sbt.stem("heartbeats"), "custodes_cert")
         return raises(lambda: mod.check_value(10 ** 9)) != heartbeats.R_ABOVE
     sabotage_copy(PKG / "heartbeats.py", "heartbeats.check_value ceiling not compared", "    if n > top:\n",
-                  "    if False:\n", PKG / "heartbeats_sabotage_tmp.py", ceiling_caught)
+                  "    if False:\n", sbt.outside("heartbeats"), ceiling_caught)
 
     def old_emitter_caught(tmp: Path) -> bool:
         import gates.g2_axioms as g2
-        mod = load_module(tmp, "custodes_cert.emit_sabotage_tmp", "custodes_cert")
+        mod = load_module(tmp, "custodes_cert." + sbt.stem("emit"), "custodes_cert")
         certs = g2.emitted_certs(ROOT, g2.load_cert_globs())
         fails, _ = g2.emitted_heartbeat_findings(certs, ROOT, g2.load_heartbeat_policy(), mod.emit, crun.auto_band)
         undeclared = {f.split(": ")[1] for f in fails if f.startswith("heartbeats-undeclared:")}
         return len(undeclared) == len(certs)
     sabotage_copy(PKG / "emit.py", "emit.py restores the blanket maxHeartbeats 0 (G2 refuses every certificate)",
                   "set_option maxRecDepth 1000000\n{limit}", "set_option maxRecDepth 1000000\nset_option maxHeartbeats 0\n{limit}",
-                  PKG / "emit_sabotage_tmp.py", old_emitter_caught)
+                  sbt.outside("emit"), old_emitter_caught)
 
 
 # ------------------------------------------------------------------ G0 fixtures for G2 (wave 3 integration)
@@ -452,8 +454,9 @@ def g0_fixtures(check: bool) -> int:
 # ------------------------------------------------------------------ Lean
 
 def lean_layer() -> None:
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(PY)}
     with tempfile.TemporaryDirectory(prefix="hb-lean-") as td:
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(PY),
+               "CUSTODES_ALEXANDRIA": str(Path(td) / "store")}      # accepted samples are not the owner's certificates
         cert = Path(td) / "c.json"
         shutil.copy(SAMPLE, cert)
         for name, side, want, rule in (("declared 1, exceeded", "max_heartbeats = 1\n", "ERROR", heartbeats.R_EXCEEDED),

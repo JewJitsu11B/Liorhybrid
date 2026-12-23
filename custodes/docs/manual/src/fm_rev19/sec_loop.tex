@@ -1,0 +1,67 @@
+\sect{The learning loop: from good-enough mathematics to a checked result}\label{stop:loop}
+The rope bridge has a second use besides getting a claim across a river: it is how the mathematics gets learned. The pipeline does not wait for a finished theory. It starts from a \emph{satisficing} candidate, a guess that is good enough to try: a number from a floating-point search, a proof sketch from an AI, a constant read off a plot. The tools then \emph{snap it to a grid}: the candidate is rounded to exact rationals on a stated denominator, a certificate of a few exact numbers is built from the rounded values, and the kernel and an independent checker verify it (Figure~\ref{fig:loop}, steps 1 to 4). Search and rounding are allowed to be wrong, because nothing they produce is believed until step 4.
+
+The check has two outcomes, and both are results (steps 5a and 5b). An accepted certificate is a witness that is kept, signed and filed in the library. A rejected one is not a failure to be discarded: the refusal is itself a certificate, an obstruction or a counterexample, and it says where the candidate was wrong (Figure~\ref{fig:snap}: candidate A snaps to a grid point inside the feasible region and is accepted; candidate B lies inside the region, but its nearest grid point does not, and the separating line is the refusal). In the linear-programming and gluing families of this report that refusal is a Farkas certificate or a nonzero cohomology class that the kernel checks exactly. Step 6 closes the loop: the next candidate starts from a checked result, not from the previous guess.
+
+\begin{figure}[t]\centering\resizebox{0.9\linewidth}{!}{\input{fig_loop.tex}}
+\caption{One round of the loop. Orange: untrusted and approximate. Blue: exact and checked. Green and red: the two kinds of result, both kept. The thick arrow is what makes the pipeline a loop: each round ends with a better person and a better tool, and the next round starts from there.}\label{fig:loop}
+\end{figure}
+\begin{figure}[t]\centering\input{fig_snap.tex}
+\caption{Snapping to the grid on a two-variable toy problem. Gray dots: the exact grid. Orange: a good-enough candidate. Green: its snapped grid point, accepted. Red: a snapped grid point outside the region, refused with a separating line. This is the pattern only; the certified families (page~\pageref{stop:demo}) use the same step with their own grids and certificates.}\label{fig:snap}
+\end{figure}
+
+\textbf{The certificate is the ratchet's tooth.} A ratchet is a toothed wheel with a pawl: the wheel turns freely forward, and the pawl drops behind each tooth so that it cannot turn back. Exploration here is the forward turn, and it is fallible: a candidate may be wrong, an AI may assert something false, a line of attack may lead nowhere, and the work wanders (Figure~\ref{fig:ratchet}, dashed). Each accepted certificate is a tooth. When a candidate snaps to the grid and the kernel accepts its certificate, the result is fixed in the record, signed, pinned to the tool versions and rerunnable by anyone; later work may build on that tooth and may not quietly contradict it. The floor of what is on record as checked therefore only rises, one tooth at a time. This is why the system can be run by automated agents that are not themselves reliable: the agent does not have to become more intelligent or more trustworthy between rounds, because the infrastructure keeps what was verified and limits what later agents may assert. The pawl is not absolute. A certificate fixes a statement, not the judgment that the statement is the right one, which a person still reads (page~\pageref{stop:problem}); and a result can be withdrawn, but only by a recorded revocation (a key revoked, a release yanked, a refusal that supersedes), never by silence.
+\begin{figure}[t]\centering\input{fig_ratchet.tex}
+\caption{The ratchet. Dashed orange: fallible exploration, which wanders and sometimes falls back. Solid green: what is on record as checked, which rises by one tooth each time a certificate is accepted and stays there. Conceptual illustration, not measured data.}\label{fig:ratchet}
+\end{figure}
+
+Each part of the system has one function in the ratchet.
+\begin{center}\small
+\begin{tabular}{@{}p{3.1cm}p{9.0cm}@{}}
+\toprule
+\textbf{Part} & \textbf{Function in the ratchet}\\\midrule
+AI agents & Generate candidates; replaceable, never trusted.\\
+Proof kernels & Enforce admissibility: nothing enters the record that the Lean kernel and the second checker do not accept.\\
+Certificate library & Retains verified results, so later rounds reuse them instead of redoing them.\\
+Counterexamples and refusals & Retain what cannot work, so a failed route is not tried again as if new.\\
+Signed, hash-chained ledger & Preserves provenance and resists unauthorized rollback: a result cannot be removed or altered without the break showing.\\
+Adversarial testing & Planted faults, mutants and the attack catalogue look for defects in the ratchet itself.\\
+Governance & The constitution and the owner's sign-off regulate when a result is admitted, reused or revoked (the organization chart, page~\pageref{fig:orgchart}).\\\bottomrule
+\end{tabular}
+\end{center}
+The revocation path matters as much as the pawl. An irreversible ratchet would preserve mistakes. What is wanted is an append-only memory with a revisable body of admissible knowledge: a correction is a new entry that supersedes the old one, and the old entry and the reason stay on record. The agents are replaceable and the epistemic gains are inheritable: a new agent starts from the same checked floor, and the infrastructure, not the agent's memory of being wrong yesterday, prevents it from asserting the same refuted claim tomorrow. This differs from persistent AI memory in being adjudicated (a kernel decided what entered) and inspectable (anyone can rerun it). The append-only guarantee is built for the signed ledgers and run records; applying the same rule to every record of correction (a remediation as an appended update, never an erasure) is planned, not built.
+
+\textbf{Three rungs, each built with the one below.} The loop runs at three levels, and the tools of each level are what the next one stands on (Figure~\ref{fig:rungs}).
+\begin{enumerate}
+\item \emph{Categorical abstractions to understand category theory.} Sheaves, gluing and obstruction classes are used as the working language for learning the category theory itself: a statement about local data and its overlaps is the concrete case that makes the abstract definition readable.
+\item \emph{Formalize and computationally verify those abstractions.} The same abstractions are written as Lean definitions and exact re-checks, so that what was understood is also executable and checkable: the gluing certificates, the products and the probability-table results of this report.
+\item \emph{Apply the resulting infrastructure to physics.} The checked machinery is pointed at physical problems; in this report, flat gauge-field configurations on a torus and the Standard Model gauge group and its quotients. The report checks the mathematics only; physical premises and readings stay out of scope (page~\pageref{stop:demo}).
+\end{enumerate}
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  r/.style={draw,rounded corners=3pt,align=center,minimum width=40mm,minimum height=10mm,fill=blue!8,inner sep=3pt}]
+  \node[r] (a) at (0,0) {\textbf{Rung 1}\\[-1pt]\scriptsize abstractions that explain\\[-3pt]\scriptsize category theory};
+  \node[r] (b) at (5.2,0) {\textbf{Rung 2}\\[-1pt]\scriptsize the same abstractions,\\[-3pt]\scriptsize formalized and verified};
+  \node[r] (c) at (10.4,0) {\textbf{Rung 3}\\[-1pt]\scriptsize the checked infrastructure,\\[-3pt]\scriptsize applied to physics};
+  \draw[->,thick] (a) -- (b);
+  \draw[->,thick] (b) -- (c);
+  \draw[->,thick,dashed] (c.south) -- ++(0,-0.7) -| node[pos=0.25,below,font=\scriptsize\itshape] {what the application exposes sharpens the abstractions and the tools} (a.south);
+\end{tikzpicture}
+\caption{The three rungs. Each rung uses the instruments the one below it produced, and the dashed return arrow is the loop of Figure~\ref{fig:loop} at the scale of a whole programme.}\label{fig:rungs}
+\end{figure}
+
+\textbf{What accumulates, and where.} Self-study ordinarily accumulates knowledge in one place, the learner. Here each round deposits something in two places at once. In the person: intuition, the right abstraction, mathematical judgment about which candidate to try next. In the infrastructure: executable definitions, formal proofs, counterexamples, verification routines and reusable certificates, each one of which later rounds, and later readers, can rerun. Neither store is treated as infallible: the person checks the machine's statements for meaning (a person still reads every claim, page~\pageref{stop:problem}), and the machine checks the person's arguments for validity. The output of a round is therefore more than a new fact; it is an improved apparatus for acquiring and checking the next one, and that apparatus was built with the tools it now improves.
+
+\begin{center}\small
+\begin{tabular}{@{}p{2.5cm}p{9.5cm}@{}}
+\toprule
+\textbf{Dimension} & \textbf{What the loop does for it}\\\midrule
+Pedagogical & Learning mathematics by constructing and verifying the machinery that uses it: a definition is understood when it can be written so that the kernel accepts it, and a misunderstanding shows up as a refusal.\\
+Epistemological & Making a mathematical claim independently inspectable, reproducible and challengeable: the certificate, the pins and the tool versions are on record, so a skeptic reruns the verdict instead of trusting the author.\\
+Institutional & Reducing dependence on privileged access to expertise without lowering the standard of rigor: the checker, not the reputation of the claimant, decides, and anyone can run it.\\\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Built and not built.} Built: the exact certificates and kernel checks of every family in this report, the certified refusals (obstruction classes, Farkas certificates, the abstentions of the inference layer), and the signed record that keeps both kinds of result. The corrected-edition runs on the benchmark papers (page~\pageref{stop:review}) are one instance of the loop at the scale of a paper. Not built: an automatic step 1. Proposing the next candidate from a refusal is still done by a person or an AI outside the pipeline, and no claim is made here that the loop improves the person measurably; that would need a study, not a diagram.
+\pathrecap{\pathfn{C}{The pipeline as a way of learning: a good-enough guess is snapped to an exact grid, checked, and either kept or refused with a certificate, and the result starts the next round.}{stop:problem}}
+

@@ -77,7 +77,10 @@ before use, and an `Unknown` search proves nothing.
 * `LeanKernel` currently renders certificates through the Python emitter
   (`python3 -m custodes_cert.run`) before the kernel checks them. The renderer is a driver, not a
   judge; porting it to Rust will remove the Python dependency without changing the API.
-* `ExactRecheck` covers `QI.unitary` so far; other specs report `Unsupported` (exit 2).
+* `ExactRecheck` (`custodiet cert recheck`) covers every spec of the registry (`RECHECKED` equals
+  `spec::SPECS`, tested; a spec added without a Rust re-check fails `cargo test`). It is exact (rationals
+  over big integers, Gaussian rationals as pairs) and advisory: a refusal names the failed condition, an
+  agreement is not a certification. Only an unknown spec id reports `Unsupported` (exit 2).
 
 ## Tests
 

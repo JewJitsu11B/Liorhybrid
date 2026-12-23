@@ -81,7 +81,9 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
    target records its verdict (PASS, FAIL or ERROR) as a signed entry keyed by the tree hash, the pinned binaries,
    the toolchain, G3's own code, the target configuration and the mode. With CUSTODES_G3_LEDGER=reuse (set by the
    advanced self-test) a PASS entry for exactly the current key is taken instead of running, shown as REUSED;
-   anything else runs. Never in a release run, a --fresh-closure audit, a G0 fixture target or a cold run.
+   anything else runs. Never in a cold release, a --fresh-closure audit, a G0 fixture target or a cold run. A warm
+   release (the default, A30 as amended 19 December 2026) reads it only when CUSTODES_G3_LEDGER=reuse is set and
+   never records (ledger_applies, gate).
 8. The declaration ledger (custodes.declledger/1, python/custodes_cert/declledger.py; owner, 18 December 2026: a
    declaration is checked once). Opened and verified once per run (one head signature, the hash chain, the
    freshness checkpoints); a ledger that does not verify is a finding and no unit runs. Then, per unit:
@@ -114,7 +116,9 @@ the checkout, for the Cert Library; failing to write it is a NOTE, never a chang
       RELEASE_NOTE and how many entries it used; the receipt records the ledger head (`declledger_head`).
       Planned tightening for v0.1.10 (preflight check P8): count only entries the owner ratified by counter-signing
       a checkpoint with the release key. A cold release (every declaration to both kernels) is an explicit opt-in:
-      CUSTODES_G3_RELEASE_COLD=1, for v0.2.
+      CUSTODES_G3_RELEASE_COLD=1, which the runner's `--release --cold` sets (v0.2). Inside this gate a release
+      still sets CUSTODES_COLD=1 for its own process (`replay`, a keyed line: moving it would re-key every unit),
+      so a release's unit verdicts come from the verified ledger and key compat, never from unit reuse receipts.
    Off for --fresh-closure, a tampered export (test hook), CUSTODES_DECLLEDGER=off, and G0 fixture targets unless
    they set the test hook [replay] ledger = true.
 Exit codes: 0 PASS, 1 REJECT, 2 ERROR. A unit that cannot be exported or checked is a finding,
@@ -123,8 +127,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import functools
 import hashlib
 import json
+import mmap
 import os
 import re
 import shutil
@@ -1111,7 +1117,7 @@ def olean_set(host: Path) -> tuple[str, dict[str, str]]:
 KEY_EXEMPT = frozenset({
     "RELEASE_NOTE", "RELEASE_COLD_ENV", "RELEASE_COLD_NOTE", "release_cold", "release_covered", "release_hits",
     "LEDGER_ENV", "ledger_step", "ledger_code", "ledger_inputs", "ledger_applies", "ledger_record", "gate",
-    "KEY_EXEMPT", "code_digest", "_code_hash"})
+    "KEY_EXEMPT", "code_digest", "_code_hash", "R_UNBUILT", "unbuilt_imports"})
 
 
 def _strip_docstrings(tree: ast.AST) -> None:
@@ -1121,6 +1127,48 @@ def _strip_docstrings(tree: ast.AST) -> None:
             if b and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant) \
                     and isinstance(b[0].value.value, str):
                 node.body = b[1:] or [ast.Pass()]
+
+
+# Decision (v0.1.9, step K1): the Python version is not a key input. Python starts the checkers and compares their
+# output; the verdict is the two kernels', whose binaries are key inputs. Naming the version would re-key every
+# certificate at each interpreter update without a change in what was checked.
+def _canon(node: ast.AST) -> list[object]:
+    """A syntax tree as JSON data that does not depend on the Python version that parsed it (ast.dump's text does):
+    [node type, [field, value], ...]. A field that is empty or None is left out, since a version that does not know
+    the field has none; None is kept where it is a value (a constant, a list element). Constants carry their type.
+    The literal parts of an f-string are joined, as versions split them differently."""
+    out: list[object] = [type(node).__name__]
+    for field, value in sorted(ast.iter_fields(node)):
+        if isinstance(node, (ast.Constant, ast.MatchSingleton)) and field == "value":
+            text = value.encode("utf-8", "surrogatepass").hex() if isinstance(value, str) else repr(value)
+            out.append([field, type(value).__name__, text])
+        elif isinstance(value, ast.AST):
+            out.append([field, _canon(value)])
+        elif isinstance(value, list):
+            items: list[object] = [_canon(v) if isinstance(v, ast.AST) else v for v in cast(list[object], value)]
+            if isinstance(node, ast.JoinedStr):
+                items = _joined(cast(list[ast.expr], value))
+            if items:
+                out.append([field, items])
+        elif value is not None:
+            out.append([field, value])
+    return out
+
+
+def _joined(values: list[ast.expr]) -> list[object]:
+    """The parts of an f-string, neighboring literal parts joined and empty ones dropped."""
+    out: list[object] = []
+    text = ""
+    for v in [*values, None]:
+        if isinstance(v, ast.Constant) and isinstance(v.value, str):
+            text += v.value
+            continue
+        if text:
+            out.append(_canon(ast.Constant(text)))
+            text = ""
+        if v is not None:
+            out.append(_canon(v))
+    return out
 
 
 def code_digest(name: str, text: str, exempt: frozenset[str] = frozenset()) -> str:
@@ -1139,7 +1187,7 @@ def code_digest(name: str, text: str, exempt: frozenset[str] = frozenset()) -> s
             continue
         keep.append(st)
     tree.body = keep
-    return hashlib.sha256(ast.dump(tree, annotate_fields=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(_canon(tree), separators=(",", ":")).encode()).hexdigest()
 
 
 def _code_hash() -> str:
@@ -1152,12 +1200,23 @@ def _code_hash() -> str:
 
 
 _MODULES: dict[str, tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]] = {}
+_OLEANS: dict[str, dict[str, Path]] = {}        # host -> module name -> the .olean file Lean loads for it
+_TOOLCHAIN: dict[str, frozenset[str]] = {}      # host -> the modules module_table found in the toolchain's own folder
+CORE = ("Init", "Std", "Lean", "Lake")
+
+
+def _is_toolchain(d: Path) -> bool:
+    """True for <toolchain>/lib/lean, resolved: it holds Init, beside the toolchain's bin/lean, in no Lake build."""
+    return (d.parts[-2:] == ("lib", "lean") and ".lake" not in d.parts[-4:] and (d / "Init.olean").is_file()
+            and (d.parents[1] / "bin" / "lean").is_file())
 
 
 def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str, Path]]:
     """Module name -> its .olean files as (suffix, sha256), and module name -> its source file where one is found
     (own project, or a package root three levels above the package's build/lib/lean). First LEAN_PATH entry wins,
-    as in Lean. No path, project or package location enters the table's values: only module names and content."""
+    as in Lean. No path, project or package location enters the table's values: only module names and content.
+    The modules of the toolchain's folder are named in _TOOLCHAIN; no source is looked up for them. _OLEANS holds
+    where each module's .olean file is."""
     with _OLEAN_LOCK:
         hit = _MODULES.get(str(host))
     if hit is not None:
@@ -1166,36 +1225,93 @@ def module_table(host: Path) -> tuple[dict[str, list[tuple[str, str]]], dict[str
     dirs = [Path(d) for d in lean_path(host, None).split(":") if d and Path(d).is_dir()]
     files: dict[str, list[tuple[str, str]]] = {}
     srcs: dict[str, Path] = {}
+    paths: dict[str, Path] = {}
+    core: set[str] = set()
     for d in dirs:
         dr = d.resolve()
-        root = host if dr == (host / ".lake" / "build" / "lib" / "lean").resolve() else (
+        toolchain = _is_toolchain(dr)
+        root = None if toolchain else host if dr == (host / ".lake" / "build" / "lib" / "lean").resolve() else (
             dr.parents[3] if len(dr.parents) > 3 else None)
         mine: dict[str, list[tuple[str, str]]] = {}
         for f, s in shas.items():
             p = Path(f)
-            if not p.is_relative_to(dr):
+            if not p.is_relative_to(d):          # as olean_set spells it: d itself may lie behind a symlink
                 continue
-            rel = p.relative_to(dr).as_posix()
+            rel = p.relative_to(d).as_posix()
             stem, _, suf = rel.partition(".olean")
             m = stem.replace("/", ".")
             if m in files:
                 continue
             mine.setdefault(m, []).append((".olean" + suf, s))
+            if not suf:
+                paths[m] = p
             if root is not None and m not in srcs and (root / f"{stem}.lean").is_file():
                 srcs[m] = root / f"{stem}.lean"
         for m, v in mine.items():
             files[m] = sorted(v)
+        if toolchain:
+            core |= mine.keys()
     res = (files, srcs)
     with _OLEAN_LOCK:
+        _TOOLCHAIN[str(host)] = frozenset(core)
+        _OLEANS[str(host)] = paths
         _MODULES[str(host)] = res
     return res
 
 
+@functools.cache
+def olean_imports(olean: Path, sha: str) -> tuple[str, ...] | None:
+    """The modules a .olean file names as its imports: what Lean loads with it, whatever its source says by now. Read
+    from the file's own object data (lean.h: an 88-byte header, then objects whose pointers count from the base address
+    the header holds; the first pointer is ModuleData, whose second field is an Array of Import). Every part of a
+    module (.olean.server, .olean.private) holds the same list. None if anything is not as expected. `sha`: the file's
+    content hash, which makes the cached answer follow the content."""
+    del sha
+    try:
+        with open(olean, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as b:
+            if b[:5] != b"olean" or b[5] != 2:
+                return None
+
+            def word(o: int) -> int:
+                if o < 80 or o % 8 or o + 8 > len(b):
+                    raise ValueError("a pointer leaves the file")
+                return int.from_bytes(b[o:o + 8], "little")
+
+            base = word(80)
+
+            def obj(p: int, tag: int, fields: int | None = None) -> int:
+                head = word(p - base)
+                if head >> 56 != tag or (fields is not None and head >> 48 & 255 != fields):
+                    raise ValueError("another object than expected")
+                return p - base
+
+            arr = obj(word(obj(word(88), 0, 5) + 8), 246)
+            out: list[str] = []
+            for i in range(word(arr + 8)):
+                name, parts = word(obj(word(arr + 24 + 8 * i), 0, 1) + 8), list[str]()
+                while name != 1:                                    # Name.anonymous
+                    o = obj(name, 1, 2)                             # Name.str; a numeric part is refused
+                    s = obj(word(o + 16), 249)
+                    end = s + 32 + word(s + 8)                      # the size counts the closing zero byte
+                    if end > len(b) or end <= s + 33 or b[end - 1] != 0 or len(parts) > 255:
+                        raise ValueError("not a name")
+                    parts.append(b[s + 32:end - 1].decode("utf-8"))
+                    name = word(o + 8)
+                out.append(".".join(reversed(parts)))
+            return tuple(out)
+    except (OSError, ValueError):
+        return None
+
+
 def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str, str]]] | None:
     """Module name -> .olean content of every module `roots` import, transitively, across all packages (roots
-    included). None if a module's source cannot be found to read its imports: the caller then falls back to every
-    .olean on LEAN_PATH, which is sound but not incremental."""
+    included). A toolchain module is not followed: it imports only toolchain modules, and _content_of puts all of
+    those into every key. Imports are those the .olean file names, since that is what Lean loads; the source must
+    be there and name the same ones (Init aside, which a source need not name). None if a module has no .olean, its
+    imports or its source cannot be read, or the two differ (a source edited since the build, or another file of that
+    name): the caller then falls back to every .olean on LEAN_PATH, which is sound but not incremental."""
     files, srcs = module_table(host)
+    core, paths = _TOOLCHAIN.get(str(host), frozenset[str]()), _OLEANS.get(str(host), {})
     from custodes_cert import certbatch
     seen: dict[str, list[tuple[str, str]]] = {}
     stack = list(roots)
@@ -1203,54 +1319,70 @@ def import_closure(host: Path, roots: Iterable[str]) -> dict[str, list[tuple[str
         m = stack.pop()
         if m in seen:
             continue
-        seen[m] = files.get(m, [])
         if m not in files:
-            continue                      # a module of the unit that has no .olean (emitted source): no imports
+            return None
+        seen[m] = files[m]
+        if m in core:
+            continue
         src = srcs.get(m)
         if src is None:
             return None
-        stack.extend(d for d in certbatch.imports_of(src) if d not in seen)
+        built = olean_imports(paths[m], json.dumps(files[m])) if m in paths else None
+        if built is None or set(built) - {"Init"} != set(certbatch.imports_of(src)) - {"Init"}:
+            return None
+        stack.extend(d for d in built if d not in seen)
     return seen
 
 
-def _content_of(host: Path, roots: Iterable[str]) -> object:
+def _content_of(host: Path, roots: Iterable[str], emitted: Iterable[str] = ()) -> object:
+    """The .olean content a key stands for: the import closure of `roots`, and the whole toolchain library, which
+    every module imports (Init, without naming it). `emitted`: modules this run compiles from a source the key
+    already holds; they have no .olean yet, and the caller names their imports among the roots."""
+    files, _ = module_table(host)
+    skip = set(emitted) - files.keys()
+    roots = [r for r in roots if r not in skip]
     clo = import_closure(host, roots)
     if clo is None:
-        files, _ = module_table(host)
         return {"all_oleans": {m: files[m] for m in sorted(files)}}
-    return {"closure": {m: clo[m] for m in sorted(clo)}}
+    core = _TOOLCHAIN.get(str(host), frozenset[str]())
+    lib = [[m, files[m]] for m in sorted(files) if m in core or m.split(".")[0] in CORE]
+    return {"closure": {m: clo[m] for m in sorted(clo)},
+            "toolchain": hashlib.sha256(json.dumps(lib, separators=(",", ":")).encode()).hexdigest()}
 
 
 def unit_key(label: str, host: Path, mods: list[str], sources: dict[str, str]) -> str:
     """The unit's input key, by content only: its modules, their emitted sources, the .olean content (by module
-    name) of every module they import transitively, gate code and policy. Never the project, the label, LEAN_PATH or
-    the other .olean files present: an edit to one module re-keys only the units whose import closure contains it,
+    name) of every module they import transitively and of the toolchain library, gate code and policy. Never the
+    project, the label, LEAN_PATH or the other .olean files present: an edit to one module re-keys only the units whose import closure contains it,
     and the same unit over byte-identical .olean files has the same key in every project. `label` is not used."""
     del label
     imports: set[str] = set()
     from custodes_cert import certbatch
     for s in sources.values():
         imports.update(certbatch.imports_in(s))
-    doc: Table = {"schema": "custodes.declledger-unitkey/2", "modules": sorted(mods),
+    doc: Table = {"schema": "custodes.declledger-unitkey/3", "modules": sorted(mods),
                   "sources": {m: hashlib.sha256(s.encode()).hexdigest() for m, s in sorted(sources.items())},
-                  "content": _content_of(host, sorted(set(mods) | imports)), "code": _code_hash(),
+                  "content": _content_of(host, sorted(set(mods) | imports), sources), "code": _code_hash(),
                   "policy": policy_of(host)}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def pathb_keys(host: Path, mods: list[str], sources: dict[str, str]) -> dict[str, str]:
     """Path B key per module, by content only: the .olean content (by module name) of the module and of every module
-    it imports transitively across all packages, its emitted source if any, gate code and policy. leanchecker's
-    default mode replays every module the target prefixes, so the modules it prefixes inside the unit are part of
-    its closure too. Never a path, the project or the other .olean files present."""
+    it imports transitively across all packages, the toolchain library, its emitted source if any, gate code and
+    policy. leanchecker's default mode replays every module on LEAN_PATH the target prefixes, in the unit or not (a
+    stale .olean too), so all of those are part of its closure. Never a path, the project or the other .olean files
+    present."""
     out: dict[str, str] = {}
     code, pol = _code_hash(), policy_of(host)
     from custodes_cert import certbatch
+    files, _ = module_table(host)
     for m in mods:
-        roots = {m} | {x for x in mods if x.startswith(m + ".")}
+        roots = {m} | {x for x in (*mods, *files) if x.startswith(m + ".")}
         if m in sources:
             roots |= set(certbatch.imports_in(sources[m]))
-        doc: Table = {"schema": "custodes.declledger-pathb/2", "module": m, "content": _content_of(host, sorted(roots)),
+        doc: Table = {"schema": "custodes.declledger-pathb/3", "module": m,
+                      "content": _content_of(host, sorted(roots), sources),
                       "source": hashlib.sha256(sources[m].encode()).hexdigest() if m in sources else None,
                       "code": code, "policy": pol}
         out[m] = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -1300,8 +1432,13 @@ def store_unit(lrun: LedgerRun, ukey: str, label: str, cone: UnitCone, ud: Path)
         files[nm] = _sha256_file(cdir / nm)
     (cdir / "label.txt").write_text(label + "\n", encoding="utf-8")
     for other in (lrun.store / "exports").iterdir():
-        lab = other / "label.txt"
-        if other != cdir and lab.is_file() and lab.read_text(encoding="utf-8").strip() == label:
+        if other == cdir:
+            continue
+        try:
+            older = (other / "label.txt").read_text(encoding="utf-8").strip() == label
+        except (FileNotFoundError, NotADirectoryError):
+            continue    # no label, or a unit stored beside this one has just removed the folder: not this unit's cache
+        if older:
             shutil.rmtree(other, ignore_errors=True)
     rec: Table = {"schema": declledger.UNIT_SCHEMA, "unit": label, "key": ukey,
                   "node_keys": sorted(cone.node_keys), "decls": cone.decls, "files": files}
@@ -1485,7 +1622,8 @@ def check_export(label: str, export: Path, roots_file: Path, rep: Report, workdi
         nanoda_doc["num_threads"] = _NANODA_THREADS[0]      # step 18: from the budget reservation, at most 12
     cfg = workdir / "nanoda.json"
     cfg.write_text(json.dumps(nanoda_doc))
-    # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (release, G0).
+    # Reuse (step 5.7): only from a signed reuse receipt for the full key; never in a cold run (G0, a release:
+    # replay() keeps a release cold at unit level, so its units count only through the verified ledger).
     # The ledger replaces it when it is on.
     key = unit_reuse_key(export, roots_file, host, nanoda_doc, mode)
     lk = reuse.Lookup("refused", "the declaration ledger keys this unit", None) if lrun is not None else \
@@ -1603,6 +1741,13 @@ def clash_free_batches(host: Path, fd: Path, file_mods: list[tuple[str, Path]]) 
         else:
             batches.append((set(names), [(mod, p)]))
     return [members for _, members in batches]
+
+
+def content_module(prefix: str, text: str) -> str:
+    """The module name of a source this run compiles: the prefix and the sha256 of the text. The name is in the unit
+    and path B keys and in Lean's private names, so it must not tell where the source stands in a list of files:
+    adding, removing or renaming another file leaves it as it is, and two different sources never share one."""
+    return f"{prefix}_{hashlib.sha256(text.encode()).hexdigest()}"
 
 
 def compile_module(host: Path, src_text: str, mod: str, td: Path, extra: Path | None = None) -> None:
@@ -1821,9 +1966,13 @@ def ledger_inputs(t: Target) -> list[passledger.Input]:
 
 
 def ledger_applies(target: Path, release: bool, fresh: bool) -> str:
-    """Empty when the ledger may be used for this run, else why not."""
-    if release:
-        return "release run"
+    """Empty when the ledger may be used for this run, else why not. A cold release never uses it; a warm release
+    (the default, A30 as amended 19 December 2026) reads it only when asked (CUSTODES_G3_LEDGER=reuse), takes an
+    entry only if its signature, key and inputs verify, and never records (gate())."""
+    if release and release_cold():
+        return f"cold release ({RELEASE_COLD_ENV}=1)"
+    if release and os.environ.get(LEDGER_ENV) != "reuse":
+        return f"release run (read only when asked: {LEDGER_ENV}=reuse; a release records nothing)"
     if fresh:
         return "--fresh-closure audit"
     if (GATES / "fixtures") in target.resolve().parents:
@@ -1854,7 +2003,54 @@ def ledger_record(t: Target, step: str, before: list[passledger.Input], code: in
           else f"NOTE  G3: pass ledger: {why}")
 
 
+R_UNBUILT = "standalone file imports a module that no named library imports"
+
+
+def unbuilt_imports(t: Target, cfg: Table) -> list[str]:
+    """Every import of a [replay] standalone file that this run does not build, as "<file>: <module>". The run builds
+    the named libraries, so Lake builds each library's root module and what that imports; any other project or package
+    module keeps the .olean of an earlier build, whatever its source says by now, and a unit over it would be checked
+    against, or reused for, the old content. Read from the sources, which is what Lake builds from. Only modules of the
+    toolchain's own folder are free. Whatever cannot be read or found counts as not built, so a doubt refuses:
+    a library source that is missing, ambiguous or not understood whole adds none of its imports."""
+    from custodes_cert import certbatch
+    files = sorted({p for pat in cfg.get("files", []) for p in t.root.glob(pat)})
+    wanted = {p: certbatch.imports_in(p.read_text(encoding="utf-8")) for p in files}
+    if not any(wanted.values()):
+        return []
+    lean = t.lean()
+    project = lean.get("mode", "project") == "project"
+    host: Path = t.root / str(lean["project"]) if project else CUSTODES / "lean"
+    libs: list[Table] = lean.get("libs", []) if project and cfg.get("library") else []
+    own = (host / ".lake" / "build" / "lib" / "lean").resolve()
+    dirs = [Path(d).resolve() for d in lean_path(host, None).split(":") if d]
+    roots = [t.root / str(lib["srcDir"]) for lib in libs] + [       # a package root: three levels above its build
+        host if d == own else d.parents[3] for d in dirs if len(d.parents) > 3 and not _is_toolchain(d)]
+    built: set[str] = set()
+    stack = [str(lib["name"]) for lib in libs]
+    while stack:
+        m = stack.pop()
+        if m in built:
+            continue
+        built.add(m)
+        srcs = {p.resolve() for r in roots if (p := r / (m.replace(".", "/") + ".lean")).is_file()}
+        imports = certbatch.imports_of(srcs.pop()) if len(srcs) == 1 else []
+        if certbatch.UNREAD not in imports:
+            stack.extend(imports)
+
+    def toolchain(m: str) -> bool:                                  # the first folder that has it, as Lean loads it
+        return next((_is_toolchain(d) for d in dirs if (d / (m.replace(".", "/") + ".olean")).is_file()), False)
+
+    return [f"{p.relative_to(t.root)}: {'an import that cannot be read' if m == certbatch.UNREAD else m}"
+            for p, ms in wanted.items() for m in dict.fromkeys(ms) if m not in built and not toolchain(m)]
+
+
 def gate() -> int:
+    # read-time key compatibility (custodes_cert/keycompat.py): a miss under a new unit or path B key may accept an
+    # old-scheme record whose inputs are provably today's; nothing is written. gate() is in KEY_EXEMPT and the
+    # module is outside every key, so this wiring re-keys nothing (tools/key_screen.py)
+    from custodes_cert import keycompat
+    keycompat.install_g3(sys.modules[__name__])
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", required=True)
     ap.add_argument("--release", action="store_true",
@@ -1871,6 +2067,11 @@ def gate() -> int:
     release = a.release or cfg.get("release") is True       # [replay] release = true: test hook (fixtures only)
     run_id = uuid.uuid4().hex                                # binds this run's declaration bundles to this run
     rep = Report("G3")
+    unbuilt = unbuilt_imports(t, cfg)
+    if unbuilt:                 # refused before anything is looked up, built or recorded
+        for u in unbuilt:
+            rep.fail(f"{R_UNBUILT}: {u}; import it from a library named in [lean] libs, so that the run builds it")
+        return rep.finish()
     step = ledger_step(t)
     why_not = ledger_applies(Path(a.target), release, fresh)
     before: list[passledger.Input] | None = None
@@ -1889,13 +2090,14 @@ def gate() -> int:
                 rep.note(f"pass ledger: G3 not run; verdict taken from the ledger: {ans.reason}; key {ans.key[:16]}")
                 return rep.finish()
             rep.note(f"pass ledger: G3 runs ({ans.reason})")
+    record = before is not None and not release      # a release run records nothing (passledger._refusal)
     try:
         code = replay(a, t, cfg, fresh, release, run_id, rep)
     except Exception:
-        if before is not None:
+        if record and before is not None:
             ledger_record(t, step, before, 2, rep, run_id)
         raise
-    if before is not None:
+    if record and before is not None:
         ledger_record(t, step, before, code, rep, run_id)
     return code
 
@@ -1904,7 +2106,7 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
            rep: Report) -> int:
     tamper = cfg.get("tamper")
     if release:
-        os.environ["CUSTODES_COLD"] = "1"                    # a release run reuses nothing (A30)
+        os.environ["CUSTODES_COLD"] = "1"                    # no unit receipt in a release; the ledger counts (A30)
     signers_root = (t.root / cfg["signers_root"]).resolve() if cfg.get("signers_root") else CUSTODES
     rep.note("path B (leanchecker on .olean): " + ("--fresh, whole closure (manual audit)" if fresh
                                                    else "default mode"))
@@ -1965,14 +2167,26 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     dead = [k for k in nodes if not lrun.lg.alive(k)]
                     if not dead:
                         n = int(cast(int, rec["decls"]))
+                        # F4: path B liveness is evaluated before the whole-unit return, so a revoked (or absent)
+                        # path B key sends its module to path B again even though every node key is alive
+                        bk = pathb_keys(uhost, mods, srcs)
+                        stale = [m for m in mods if not lrun.lg.pathb_alive(bk[m])
+                                 or (lrun.release and not release_covered(lrun.lg, bk[m]))]
                         with lrun.lock:
                             lrun.reused += n
                             lrun.units_reused += 1
-                            lrun.pathb_reused += len(mods)
+                            lrun.pathb_reused += len(mods) - len(stale)
+                            lrun.pathb_run += len(stale)
                         cones[slot] = UnitCone(label, {}, None, "", nodes, True)
                         urep.note(f"{label}: REUSED BY KEY (ledger unit {ukey[:16]}): {n} declarations, every node "
                                   f"key alive; not compiled, exported, digested or checked; "
                                   f"{time.monotonic() - t0:.1f} s")
+                        if stale:
+                            urep.note(f"{label}: path B: {len(stale)} module(s) whose path B key is not alive "
+                                      f"(revoked or absent) are checked again: {', '.join(stale)}")
+                            if prepare is not None:
+                                prepare()
+                            check_olean(label, uhost, stale, extra, fresh, urep, ud)
                         return
                     urep.note(f"{label}: ledger unit {ukey[:16]} holds, but {len(dead)} node key(s) are no longer "
                               "alive (revoked): the unit is checked again"
@@ -2045,27 +2259,36 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
 
         # standalone files: each compiled as its own module, then exported together (one import of
         # their common dependencies instead of one per file)
-        file_mods: list[tuple[str, Path]] = []
+        file_mods: dict[str, Path] = {}
+        texts: dict[str, str] = {}          # read once: the name, the compiled text and the key speak of one text
         for pat in cfg.get("files", []):
             matches = sorted(t.root.glob(pat))
             if not matches:
                 rep.fail(f"replay file pattern {pat!r} matches nothing")
             for p in matches:
-                file_mods.append((f"G3File{len(file_mods)}", p))
+                text = p.read_text(encoding="utf-8")
+                mod = content_module("G3File", text)
+                if mod in file_mods:
+                    rep.note(f"{p.relative_to(t.root)}: the same source as {file_mods[mod].relative_to(t.root)}, "
+                             "checked once")
+                    continue
+                file_mods[mod], texts[mod] = p, text
         if file_mods:
             fd = td / "files"
             fd.mkdir()
             t0 = time.monotonic()
-            for mod, p in file_mods:
-                compile_module(host, p.read_text(encoding="utf-8"), mod, fd)
+            # in the order of their content, not of their paths: a rename leaves the batches as they are
+            ordered = sorted(file_mods.items())
+            for mod, _ in ordered:
+                compile_module(host, texts[mod], mod, fd)
             compile_s = time.monotonic() - t0
-            for bi, batch in enumerate(clash_free_batches(host, fd, file_mods)):
+            for bi, batch in enumerate(clash_free_batches(host, fd, ordered)):
                 bd = td / f"batch{bi}"
                 bd.mkdir()
                 rels = [str(p.relative_to(t.root)) for _, p in batch]
                 label = rels[0] if len(rels) == 1 else f"{len(rels)} standalone files ({rels[0]} …)"
                 jobs.append(unit(label, host, [m for m, _ in batch], fd, bd, compile_s, None,
-                                 {m: p.read_text(encoding="utf-8") for m, p in batch}))
+                                 {m: texts[m] for m, _ in batch}))
                 compile_s = 0.0   # the shared compile is charged to the first batch
 
         if cfg.get("certs"):
@@ -2074,7 +2297,8 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
             files = sorted(q for d in t.cfg.get("certs", {}).get("dirs", []) for q in (t.root / d).glob("*.json"))
             if not files:
                 rep.fail("replay.certs: no certificates found")
-            for i, p in enumerate(files):
+            seen: dict[str, str] = {}
+            for p in files:
                 # the heartbeat limit the certificate's sidecar declares (decision 4); a bad declaration is refused
                 # for its named reason, never replaced by Lean's default
                 try:
@@ -2083,7 +2307,11 @@ def replay(a: argparse.Namespace, t: Target, cfg: Table, fresh: bool, release: b
                     rep.fail(f"cert {p.name}: {hb_err}")
                     continue
                 src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
-                mod = f"G3Cert{i}"
+                mod = content_module("G3Cert", src)
+                if mod in seen:
+                    rep.note(f"cert {p.name}: the same source as cert {seen[mod]}, checked once")
+                    continue
+                seen[mod] = p.name
                 ud = td / mod
                 ud.mkdir()
                 limit = (f"its declared limit of {declared}" if declared is not None

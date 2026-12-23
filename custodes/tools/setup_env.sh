@@ -10,8 +10,11 @@
 #   ~/.venvs/custodes       Python 3.14t (free-threaded, MANDATORY: no other interpreter is accepted) with
 #                           the exact pins of targets/custodes.toml [python.requires] and the custodiet
 #                           command built from this checkout. Override the location with CUSTODES_VENV.
-#   lean/.lake              the Lean project, Mathlib from its cache (elan must be installed)
-#   physcheck/.lake         Physlib at the pinned commit, built (the Standard Model cross-check)
+#   lean/.lake              the Lean project's own build (elan must be installed)
+#   physcheck/.lake         the Physlib cross-check's own build (the Standard Model cross-check)
+#   ~/.cache/custodes/lake-packages/<key>   the dependencies of both (Mathlib from its cache, Physlib at the
+#                           pinned commit), once per machine, read-only, linked from <project>/.lake/packages
+#                           (python/custodes_cert/lakepkgs.py; CUSTODES_LAKE_PACKAGES= keeps them in the checkout)
 #   ~/.cache/custodes/cadabra-py312-<key>   sympy and mpmath for Cadabra's Python 3.12 module, from the
 #                           hashed lock tools/independent/cadabra/requirements-py312.txt (key: its sha256),
 #                           shared by every checkout; built by tools/independent/cadabra/build_env.sh
@@ -85,7 +88,17 @@ fi
 
 step "Lean: toolchain, Mathlib cache, Custodes library"
 command -v elan >/dev/null || { echo "needs elan: https://github.com/leanprover/elan"; exit 2; }
-(cd lean && lake exe cache get >/dev/null && cap env LEAN_NUM_THREADS="$THREADS" lake build -q)
+# Dependencies (Mathlib and the rest) live once per machine in a shared, read-only folder keyed by the manifest,
+# toolchain, Lake version, platform and dependency settings (python/custodes_cert/lakepkgs.py); lean/.lake/packages
+# links to it and the Mathlib cache is fetched only by the first checkout. CUSTODES_LAKE_PACKAGES= (empty) keeps
+# them in the checkout. The project's own build (lean/.lake/build) is always this checkout's.
+if [ "${CUSTODES_LAKE_PACKAGES-unset}" = "" ]; then
+  (cd lean && lake exe cache get >/dev/null)
+else
+  PYTHONPATH=python "$VENV/bin/python" -m custodes_cert.lakepkgs ensure lean -- \
+    sh -c "lake exe cache get >/dev/null && LEAN_NUM_THREADS=$THREADS lake build -q"
+fi
+(cd lean && cap env LEAN_NUM_THREADS="$THREADS" lake build -q)
 for t in leanexport leanchecker nanoda_bin; do (cd lean && printf '%s: %s\n' "$t" "$(elan which "$t")"); done
 # G3 replays only with pinned binaries (gates/replay/binaries.toml); after a toolchain bump, review and add these:
 echo "[\"$(cat lean/lean-toolchain)\"]"
@@ -95,6 +108,10 @@ step "Physlib cross-check project (first build is long)"
 if [ "${CUSTODES_SKIP_PHYSCHECK:-0}" = 1 ]; then
   echo "skipped (CUSTODES_SKIP_PHYSCHECK=1); selftest_advanced needs it"
 else
+  if [ "${CUSTODES_LAKE_PACKAGES-unset}" != "" ]; then   # Physlib built once per machine, like Mathlib above
+    PYTHONPATH=python "$VENV/bin/python" -m custodes_cert.lakepkgs ensure physcheck -- \
+      sh -c "LEAN_NUM_THREADS=$THREADS lake build -q"
+  fi
   (cd physcheck && cap env LEAN_NUM_THREADS="$THREADS" lake build -q)
 fi
 

@@ -10,6 +10,11 @@ is a result, not an incident, and is never written here.
      optional: "time", "detected", "reporter", "impact", "cause", "fix", "prevention", "recurs", "refs",
                "time_lost_s", "draft", "source", "step", "run_id", "exit_code"}
 
+Times: a stored clock time is UTC with its offset (2026-12-22T13:40:00+00:00), and the day in a new id is the UTC
+day; a shown time is in the system's own zone, named. A `time` or `detected` given without a zone is read in the
+system's zone and stored in UTC; a day without a clock time stays a day, and `detected` may be free text. Lines
+written before v0.1.9 carry -07:00 (Arizona time); they are read as they are and never rewritten.
+
 Automatic records (the runner: a step ERROR, killed or TIMEOUT; tools/timed.sh: its own failures, a budget
 refused, a command killed or not runnable) are drafts: `cause` and `prevention` stay empty until the integrating
 session fills them. Writing an incident never raises into its caller and never changes an exit code
@@ -109,7 +114,8 @@ OPTIONAL = ("time", "detected", "reporter", "impact", "cause", "fix", "preventio
             "draft", "source", "step", "run_id", "exit_code")
 REPORT_EVERY = 10
 ID_RE = re.compile(r"^INC-(\d{8})-(\d{2,})$")
-MST = _dt.timezone(_dt.timedelta(hours=-7), "MST")   # Arizona local time, no daylight saving
+UTC = _dt.timezone.utc
+MST = _dt.timezone(_dt.timedelta(hours=-7), "MST")   # Arizona time: only to read a time of the log that names no zone
 JsonObj = dict[str, object]
 
 RESOLUTION_SCHEMA = "custodes.incident-resolution/1"
@@ -149,8 +155,26 @@ def reports_dir(log: Path) -> Path:
     return log.parent / "reports"
 
 
-def now_mst() -> _dt.datetime:
-    return _dt.datetime.now(MST).replace(microsecond=0)
+def now_utc() -> _dt.datetime:
+    return _dt.datetime.now(UTC).replace(microsecond=0)
+
+
+def stored_time(s: str) -> str | None:
+    """An ISO clock time as the log stores it: in UTC, with its offset (one without a zone is in the system's zone).
+    A day alone stays a day. None: neither."""
+    t = s.strip()
+    try:
+        if "T" not in t and ":" not in t:
+            return _dt.date.fromisoformat(t).isoformat()
+        d = _dt.datetime.fromisoformat(t[:-1] + "+00:00" if t.endswith(("Z", "z")) else t)   # Python 3.10 reads no Z
+        return d.astimezone(UTC).isoformat()
+    except (ValueError, OverflowError):
+        return None
+
+
+def shown_time(t: _dt.datetime) -> str:
+    """A time for a reader: in the system's own zone, named."""
+    return t.astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
 
 
 # --------------------------------------------------------------------------------------------- schema
@@ -291,18 +315,25 @@ def next_id(entries: Sequence[Mapping[str, object]], day: str) -> str:
 
 
 def add(fields: Mapping[str, object], path: Path | None = None) -> JsonObj:
-    """Append one incident (id and time assigned when absent); returns it. Raises IncidentError if it does not
-    meet the schema or the log cannot be written. Every REPORT_EVERY-th incident writes a report."""
+    """Append one incident (id and time assigned when absent; a given `time` or `detected` stored as `stored_time`
+    has it); returns it. Raises IncidentError if it does not meet the schema or the log cannot be written.
+    Every REPORT_EVERY-th incident writes a report."""
     log = path or log_path()
     with _locked(log):
         entries, _ = read(log)
-        now = now_mst()
+        now = now_utc()
         d: JsonObj = {"schema": SCHEMA, "id": "", **{k: v for k, v in fields.items() if v is not None}}
         if not d.get("id"):
             d["id"] = next_id(entries, now.strftime("%Y%m%d"))
         elif any(e["id"] == d["id"] for e in entries):
             raise IncidentError(f"{d['id']} is already in the log")
         d.setdefault("time", now.isoformat())
+        for k in ("time", "detected"):
+            t = stored_time(str(d[k])) if k in d else None
+            if t is not None:
+                d[k] = t
+            elif k == "time":
+                raise IncidentError(f"time {d[k]!r} is not an ISO day or time")
         probs = problems(d)
         if probs:
             raise IncidentError("; ".join(probs))
@@ -441,7 +472,7 @@ def _append_lines(log: Path, objs: Sequence[Mapping[str, object]]) -> None:
 
 
 def _resolution(id_: str, event: str, fields: Mapping[str, object]) -> JsonObj:
-    d: JsonObj = {"schema": RESOLUTION_SCHEMA, "id": id_, "event": event, "time": now_mst().isoformat()}
+    d: JsonObj = {"schema": RESOLUTION_SCHEMA, "id": id_, "event": event, "time": now_utc().isoformat()}
     d.update({k: v for k, v in fields.items() if v is not None and v != ""})
     return d
 
@@ -709,7 +740,7 @@ def counts(entries: Sequence[Mapping[str, object]]) -> dict[str, dict[str, int]]
 
 
 def _when(s: object) -> _dt.datetime | None:
-    """An ISO time or date of the log as an aware datetime (a naive one is Arizona time); None if unparsable."""
+    """An ISO time or date of the log as an aware datetime (one without a zone is Arizona time); None if unparsable."""
     try:
         t = _dt.datetime.fromisoformat(str(s))
     except ValueError:
@@ -727,7 +758,7 @@ def _span(seconds: float) -> str:
 
 def age_s(lc: Lifecycle, now: _dt.datetime | None = None) -> float | None:
     t = _when(lc.incident.get("time"))
-    return None if t is None else ((now or now_mst()) - t).total_seconds()
+    return None if t is None else ((now or now_utc()) - t).total_seconds()
 
 
 def fix_lag_s(lc: Lifecycle) -> float | None:
@@ -769,7 +800,7 @@ def report(entries: Sequence[Mapping[str, object]], last: Mapping[str, Mapping[s
     c = counts(entries)
     n = len(entries)
     lines = ["# Incident report (custodes.incident/1)", "",
-             f"DRAFT. {n} incident(s) in the log; generated {now_mst().isoformat()} (Arizona time).", "",
+             f"DRAFT. {n} incident(s) in the log; generated {shown_time(now_utc())}.", "",
              "## 1. Counts by category", "", "| category | meaning | count | change |", "| --- | --- | --- | --- |"]
 
     def change(kind: str, k: str) -> str:

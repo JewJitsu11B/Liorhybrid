@@ -25,10 +25,14 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+# one tag for every sabotage copy this pytest process and the tools it starts write (tools/sabotage_tmp.py),
+# so a suite running beside another never sees, needs the absence of, or deletes the other's copies
+os.environ.setdefault("CUSTODES_SABOTAGE_TAG", f"p{os.getpid()}")
 
 
 def _load_claw() -> ModuleType:
@@ -64,6 +68,18 @@ def _claw_on() -> str:
 
 CLAW_STATE = _claw_on()   # "new", "already" (this module imported a second time as tests.conftest) or "off"
 
+# no test of this process may write a weakened Python copy into the checkout, where a step that lists the sources
+# would meet it (the fault tools guard their own processes the same way); after the claw, as every project import is
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+# the package under test is this checkout's, whichever test file is collected first: tests/test_certbatch.py and a few
+# others import custodes_cert without putting python/ on the path; when such a file came first, the whole process tested
+# the copy installed in the environment (22 Dec 2026: 421 failures in a worktree after a new balance of the parts)
+sys.path.insert(1, str(REPO / "python"))
+from tools import sabotage_tmp as _sbt  # noqa: E402
+
+_sbt.refuse_in(REPO)
+
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_teardown(item: pytest.Item) -> None:
@@ -81,12 +97,57 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers", f"slow: a check script whose baseline run took over {SLOW_SECONDS:.0f} s (deselect with -m 'not slow')")
 
 
+# The CI job (.github/workflows/custodes-ci.yml, tools/ci_pytest.sh) runs -m "not lean and not gpu and not signing".
+# tests/ci_needs.toml lists the test files (or single tests of a file) that need a Lean build, a GPU or a signing
+# key; each gets its marker here, at collection. The markers are declared in pyproject.toml.
+CI_NEEDS = Path(__file__).resolve().parent / "ci_needs.toml"
+CI_MARKERS = ("lean", "gpu", "signing")
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def _load_toml(text: str) -> dict[str, Any]:
+        return tomllib.loads(text)
+else:  # pyproject's floor is 3.10, where tomllib does not exist; the suite itself runs on 3.14t
+    def _load_toml(text: str) -> dict[str, Any]:
+        raise RuntimeError("reading tests/ci_needs.toml needs Python 3.11 or newer")
+
+
+def ci_needs(path: Path = CI_NEEDS) -> dict[str, tuple[str, str, frozenset[str]]]:
+    """file name -> (marker, reason, the tests it applies to: a function name covers all its parameters, a name
+    with [params] one instance; empty: every test of the file)."""
+    doc = _load_toml(path.read_text(encoding="utf-8"))
+    out: dict[str, tuple[str, str, frozenset[str]]] = {}
+    for e in doc.get("file", []):
+        marker = str(e["marker"])
+        if marker not in CI_MARKERS:
+            raise ValueError(f"{path.name}: {e.get('path')}: unknown marker {marker!r}; known: {', '.join(CI_MARKERS)}")
+        out[str(e["path"])] = (marker, str(e["why"]), frozenset(str(t) for t in e.get("tests", [])))
+    return out
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    needs = ci_needs()
+    for item in items:
+        e = needs.get(item.path.name)
+        if e is None:
+            continue
+        marker, why, only = e
+        if not only or item.name in only or getattr(item, "originalname", item.name) in only:
+            item.add_marker(getattr(pytest.mark, marker)(reason=why))
+
+
+def copy_python(work: Path, src: Path = PY_SRC) -> Path:
+    """Copy python/ to `work`, without the sabotage copies (tools/sabotage_tmp.py) that a test running beside this
+    one writes there for a moment: one may be deleted between the listing and the copy."""
+    shutil.copytree(src, work, ignore=shutil.ignore_patterns("__pycache__", "*_sabotage_tmp*"))
+    return work
+
+
 @pytest.fixture(scope="session")
 def py_copy(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """One copy of python/ per session, as G6 makes one copy per gate run."""
-    work = tmp_path_factory.mktemp("g6") / "py"
-    shutil.copytree(PY_SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
-    return work
+    return copy_python(tmp_path_factory.mktemp("g6") / "py")
 
 
 @pytest.fixture(autouse=True)
@@ -135,3 +196,56 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     refused (signing key not found) instead of signing with the real key and writing .custodiet/receipt.json into
     the checkout under test. A test that signs makes a throwaway key and sets CUSTODES_SIGNING_KEY itself."""
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
+
+
+@pytest.fixture(autouse=True)
+def _private_receipt_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test keeps reuse receipts in its own store, never in ~/.cache/custodes/receipts. A test signs with a
+    throwaway key, so a receipt it left there made the next lookup of the same unit refuse (120 such receipts by
+    22 December 2026). gates.common reads the variable once, at import, so its constant is set as well."""
+    store = tmp_path_factory.mktemp("receipts") / "store"
+    monkeypatch.setenv("CUSTODES_RECEIPT_STORE", str(store))
+    common = sys.modules.get("gates.common")
+    if common is not None:
+        monkeypatch.setattr(common, "AUDIT_STORE", store)
+
+
+@pytest.fixture(autouse=True)
+def _private_alexandria_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test writes to ~/.cache/custodes/alexandria: the command line stores what it accepts (R040). A test that
+    needs a store of its own sets CUSTODES_ALEXANDRIA itself."""
+    monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tmp_path_factory.mktemp("alexandria") / "store"))
+
+
+_G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
+
+
+def keep_g3(g3: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    """For a test that runs g3's gate: monkeypatch puts the five functions back at teardown, and the flag that says
+    they are wrapped (an absent flag is deleted again), so no later test sees a wrapper."""
+    for name in _G3_WRAPPED:
+        monkeypatch.setattr(g3, name, getattr(g3, name))
+    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_g3_wrapper_outlives_its_test() -> Any:
+    """keycompat.install_g3 replaces five g3_replay functions for the life of the process. A test that runs g3's
+    main must restore them (keep_g3 above); one that does not poisons every later test
+    that reads those functions, as test_sabotage_project_path_in_unit_key read the wrapper's source and failed
+    only after test_declledger_release.py (19 December 2026). Fails the leaking test itself, by name."""
+    yield
+    g3 = sys.modules.get("gates.g3_replay")
+    if g3 is None:
+        return
+    leaked = [n for n in _G3_WRAPPED if getattr(getattr(g3, n, None), "__module__", "") == "custodes_cert.keycompat"]
+    assert not leaked, f"a test left keycompat wrappers installed on g3_replay: {leaked}"
+
+
+@pytest.fixture(autouse=True)
+def _not_a_release_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite runs inside a release battery, and the runner gives a release run CUSTODES_COLD=1 (nothing is
+    reused, A30), which every step it starts inherits. A test must not depend on that: the three self-test
+    compatibility tests of tests/test_keycompat.py record a full run, which a cold environment refuses, and refused
+    the 19 Dec 2026 cold battery. Every test starts without it; a test of the cold rule sets it itself."""
+    monkeypatch.delenv("CUSTODES_COLD", raising=False)

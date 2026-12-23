@@ -24,6 +24,11 @@ A receipt states what a run checked and what it found, signed by the battery key
   name==version list), the ssh-keygen that signed (path, sha256, OpenSSH version) and the behavior-changing
   variables that were set (ENV_VARS; the signing key only by fingerprint). Recorded, not enforced (pinning audit
   item 8); receipts written before it lack the key, which is allowed.
+- `target` (optional, v0.1.8.2) is the target file the run's gates checked ({target} of steps.toml), relative to
+  the checkout; receipts written before it lack the key, and nothing that needs it reuses them.
+- `commit`, `commit_tree`, `commit_clean`, `policy_inputs`, `release_artifacts` (optional, release receipts from
+  Phase 0 on): the commit run, the git tree of the checkout folder at it, whether its tracked files were unmodified, the release policy's inputs by content hash,
+  and the sha256 of every wheel and sdist the run was given (--dists); releasegate.py checks them before publish.
 - No floating-point values: signed documents carry integers and strings only.
 
 The receipt is written as canonical JSON (schema.canonical, no trailing newline) to <report dir>/receipt.json,
@@ -46,7 +51,9 @@ RECEIPT_SCHEMA = "custodes.receipt/1"
 KEYS = ("schema", "run_id", "started", "finished", "release", "exit_code", "tree_hash", "tree_hash_start",
         "tree_exclude", "toolchain", "binaries", "override_log_head", "report_sha256", "steps", "policy", "signer")
 # optional keys (v0.1.8.1 wave 3): absent from receipts written before them, so a receipt without them still holds
-OPTIONAL_KEYS = ("max_heartbeats", "declledger_head", "environment")
+OPTIONAL_KEYS = ("max_heartbeats", "declledger_head", "environment", "target",
+                 # Phase 0 item 0.5 (release receipts only): what the publish gate checks (releasegate.py)
+                 "commit", "commit_tree", "commit_clean", "policy_inputs", "release_artifacts")
 LATEST_REL = Path(".custodiet") / "receipt.json"
 ALWAYS_EXCLUDED = (".custodiet",)
 JsonObj = dict[str, Any]
@@ -107,12 +114,13 @@ def ledger_head(root: Path) -> JsonObj | None:
 
 ENV_SCHEMA = "custodes.environment/1"
 LOCK_REL = Path("tools") / "requirements-lock.txt"
-# Variables that change a verdict, what is trusted, or how a step runs (pinning audit B1, plus LEAN_NUM_THREADS);
-# recorded when set. Resource-only variables other than LEAN_NUM_THREADS are left to the timing ledger.
+# Variables that change a verdict, what is trusted, or how a step runs (pinning audit B1, plus LEAN_NUM_THREADS and,
+# since a release is warm unless --cold is given, the two that decide what G3 may reuse); recorded when set.
+# Resource-only variables other than LEAN_NUM_THREADS are left to the timing ledger.
 ENV_VARS = ("CUSTODES_COLD", "CUSTODES_SIGNING_KEY", "CUSTODES_RELEASE_FPR", "CUSTODES_DECLLEDGER_PIN",
             "CERTBATCH_ALLOW_UNSIGNED", "CUSTODES_BEARTYPE_CLAW", "CUSTODES_SAT_BIN", "CUSTODES_CADABRA_SYMPY",
             "CUSTODES_PANDOC", "CUSTODES_PYTHON", "CUSTODES_SSH_KEYGEN", "CUSTODIET_LEAN_HOME", "LEAN_PATH",
-            "LEAN_NUM_THREADS")
+            "LEAN_NUM_THREADS", "CUSTODES_G3_RELEASE_COLD", "CUSTODES_G3_LEDGER")
 
 
 def _file_sha256(p: Path) -> str:
@@ -184,14 +192,19 @@ def environment(root: Path, env: Mapping[str, str] | None = None) -> JsonObj:
 
 def build(*, root: Path, run_id: str, started: str, finished: str, release: bool, exit_code: int,
           tree_hash_start: str, exclude: tuple[str, ...], report_json: Path, steps: list[JsonObj],
-          policy: JsonObj | None, signer: str | None, max_heartbeats: JsonObj | None = None) -> JsonObj:
+          policy: JsonObj | None, signer: str | None, max_heartbeats: JsonObj | None = None,
+          target: str | None = None, env: Mapping[str, str] | None = None) -> JsonObj:
+    """The receipt of one run. `env` is the environment the run gave its steps (runner.run_env; the process's own
+    when None): `--release --cold` sets CUSTODES_COLD there and not in the runner's process."""
     tc = toolchain(root)
     pol = None if policy is None else {"decision": str(policy.get("decision")), "detail": str(policy.get("detail"))}
     extra: JsonObj = {} if max_heartbeats is None else {"max_heartbeats": max_heartbeats}
     head = ledger_head(root)
     if head is not None:
         extra["declledger_head"] = head
-    extra["environment"] = environment(root)
+    extra["environment"] = environment(root, env)
+    if target is not None:
+        extra["target"] = target
     return {
         "schema": RECEIPT_SCHEMA, "run_id": run_id, "started": started, "finished": finished,
         "release": bool(release), "exit_code": int(exit_code),

@@ -1,0 +1,1 @@
+{"schema": "custodes.cert/1", "spec_id": "Q.inverse", "field": "Q", "data": {"A": [["1", "2"], ["2", "4"]], "B": [["1", "0"], ["0", "1"]]}, "sha256": "planted"}

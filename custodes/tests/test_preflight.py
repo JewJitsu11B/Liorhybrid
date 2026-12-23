@@ -143,7 +143,9 @@ def test_estimate_finish_in_arizona_time(tmp_path: Path) -> None:
                            "limit of 150 s"]
 
 
-def test_unit_memory_unrecorded_gets_default_cap_and_is_reported(tmp_path: Path) -> None:
+def test_unit_memory_unrecorded_gets_default_cap_and_is_reported(tmp_path: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CUSTODES_POOL_GB", "64")   # the pool, not this machine's RAM (a CI runner has 16 GB)
     c = pf.Check("m")
     pf.check_g3_memory(c, harness.settings({"units": ["library", "cert a.json"]}, tmp_path), tmp_path / "none.jsonl")
     assert c.ok and "no recorded peak for 8 unit/process pair(s); default caps" in c.notes[0]
@@ -323,7 +325,7 @@ def sabotaged_tree(tmp: Path, const: str | None, fail_case: str) -> Path:
             shutil.copy(REPO / "gates" / f, top / "gates" / f)
     shutil.copy(REPO / "gates" / "replay" / "binaries.toml", top / "gates" / "replay" / "binaries.toml")
     shutil.copytree(REPO / "python" / "custodes_cert", top / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     (top / "lean").symlink_to(REPO / "lean")
     src = (top / "python" / "custodes_cert" / "preflight.py").read_text(encoding="utf-8")
     if const is not None:

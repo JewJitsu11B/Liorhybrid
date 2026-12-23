@@ -213,3 +213,21 @@ refused_by = ["schema", "recheck"]
 reason_recheck = "a dictator index is given exactly for the dictator rule"
 reason_schema = "the key dictator must be present exactly when rule is dictator"
 why = "rule dictator without the dictator's index"
+
+[[fault]]
+id = "vote_no_voters"
+file = "vote_no_voters.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["schema", "recheck"]
+reason_recheck = "the profile has at least one voter"
+reason_schema = "counts expand to 0 voters; at least 1 is needed"
+why = "every ballot counted 0 times: all margins are 0, so the kernel alone would accept the claim about an election in which nobody voted"
+
+[[fault]]
+id = "vote_dictator_not_a_voter"
+file = "vote_dictator_not_a_voter.json"
+spec_id = "Q.vote_not_manipulable"
+refused_by = ["schema", "recheck"]
+reason_recheck = "the dictator is an index of the profile"
+reason_schema = "dictator must be an integer in [0, 2]"
+why = "dictator 3 of a three-voter profile: every score is 0 and the tie-break order alone decides, so the kernel alone would accept the claim about a rule with no dictator"

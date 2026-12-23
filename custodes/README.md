@@ -246,7 +246,9 @@ target, which needs the Liorhybrid tree around it:
 python3 run_gates.py targets/custodes.toml
 ```
 
-Repository map: [`REPO_MAP.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/REPO_MAP.md) ([PDF](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/REPO_MAP.pdf)), kept current by a pre-commit hook
-(`tools/setup_env.sh` enables it; by hand, `git config core.hooksPath .githooks` once per clone or worktree) and checked in CI. Paper and
+Repository map and feature audit (`REPO_MAP.md`, `FEATURES_AND_FIXTURES.md`, each with a PDF): generated, not committed. CI builds them from every commit
+on main, states that commit in each file, and attaches them to the workflow run (artifact `generated-docs-<sha>`, workflow
+[`generated-docs`](https://github.com/JewJitsu11B/custodiet-scientiam/actions/workflows/generated-docs.yml)) and to each
+[release](https://github.com/JewJitsu11B/custodiet-scientiam/releases). Locally: `python3 tools/repo_map/repo_map.py . --mode git` and `python3 tools/audit/feature_audit.py`. Paper and
 verification standard: [`docs/paper_standard/PAPER_STANDARD.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/docs/paper_standard/PAPER_STANDARD.md),
 a copy of Liorhybrid's. Plain-language introduction: [`ELI15.md`](https://github.com/JewJitsu11B/custodiet-scientiam/blob/main/ELI15.md).

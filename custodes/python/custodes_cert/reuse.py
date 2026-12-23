@@ -15,18 +15,23 @@ verdict-relevant input:
 Changing any single input, adding one, dropping one, or renaming one changes the key (tests/test_reuse.py).
 A missing file is an error, never an absent input: a key that silently forgot an input could reuse a verdict
 the input would have changed (A23). Never reused, whatever the key: failing verdicts, G0, planted faults, the
-attack catalogue, release runs (decided by the caller, not here).
+attack catalogue, cold release runs (decided by the caller through CUSTODES_COLD, not here).
 
 Store (step 5.7). A verdict is reused only from a reuse receipt: canonical JSON {schema custodes.g3reuse/1,
 kind, key, unit, verdict PASS, ...} at <store>/<kind>-<key>.json, signed by the battery key in namespace
 custodes.receipt/1. `lookup` answers, in order:
 
-    refused   CUSTODES_COLD=1 (release runs, G0): "reuse refused in cold run" (A30)
+    refused   CUSTODES_COLD=1 (a `--release --cold` run, G0): "reuse refused in cold run" (A30). A warm release
+              run (the default since the amendment of 19 December 2026) does not set it and looks up like any run
     miss      no receipt for the full 64-hex key: "cache miss" (A23, A24, A25 by key); a receipt whose own key
               differs from the one looked up: "cache miss (full digest differs)" (A29)
     invalid   the receipt's signature does not verify: "reuse receipt signature invalid" (A22), or it verifies
               only when keys/revoked is ignored: "receipt revoked" (A25). Never a silent miss: the caller fails.
     hit       the recorded verdict, to be shown as REUSED, never PASS (A27)
+
+Reading and writing are two policies. A cold run reads no receipt, and writes one for every verdict it computed
+itself: fresh evidence, which a later warm run may use. Only CUSTODES_RECEIPT_WRITE=0 stops the writing; G0 sets it,
+so that its planted faults leave nothing in the store.
 
 Nothing is written or read without signing enabled (keys/allowed_signers) and a signing key; only passing
 verdicts are recorded. `stage_key` keys the mutation-testing stage on its sources and its tests (A31).
@@ -166,8 +171,15 @@ class Lookup:
 
 
 def cold() -> bool:
-    """Release runs and G0 are cold: nothing is reused (CUSTODES_COLD=1)."""
+    """G0 and a cold release (`--release --cold`, v0.2) are cold: nothing is reused (CUSTODES_COLD=1). A warm
+    release run, the default, does not set it (A30 as amended)."""
     return os.environ.get("CUSTODES_COLD") == "1"
+
+
+def writes() -> bool:
+    """Receipts are written, by warm and cold runs alike, unless CUSTODES_RECEIPT_WRITE=0 (G0). Says nothing about
+    reading: that is `cold`."""
+    return os.environ.get("CUSTODES_RECEIPT_WRITE") != "0"
 
 
 def store_dir(root: Path) -> Path:
@@ -227,8 +239,9 @@ def lookup(root: Path, kind: str, key: str) -> Lookup:
 
 
 def record(root: Path, kind: str, key: str, fields: Mapping[str, object]) -> Path | None:
-    """Sign and store a passing verdict for `key`. Nothing is stored when cold, unsigned or keyless."""
-    if cold() or not sign.enabled(root):
+    """Sign and store a passing verdict for `key`, also in a cold run. Nothing is stored when writing is off (`writes`),
+    unsigned or keyless."""
+    if not writes() or not sign.enabled(root):
         return None
     try:
         k = sign.signing_key(root)

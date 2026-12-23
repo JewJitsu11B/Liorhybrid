@@ -1,0 +1,93 @@
+{
+ "n": 50,
+ "by_stratum": {
+  "P1|scrape": 10,
+  "P2|open:gramgrin": 10,
+  "P2|scrape": 10,
+  "P3|open:wdj1995": 10,
+  "P3|scrape": 10
+ },
+ "T1": {
+  "agreement": 0.92,
+  "kappa": 0.732,
+  "first_round_positive": 11,
+  "second_round_positive": 7,
+  "changed_0_to_1": 0,
+  "changed_1_to_0": 4
+ },
+ "T2": {
+  "agreement": 0.92,
+  "kappa": 0.817,
+  "first_round_positive": 17,
+  "second_round_positive": 15,
+  "changed_0_to_1": 1,
+  "changed_1_to_0": 3
+ },
+ "T3": {
+  "agreement": 0.96,
+  "kappa": 0.479,
+  "first_round_positive": 2,
+  "second_round_positive": 2,
+  "changed_0_to_1": 1,
+  "changed_1_to_0": 1
+ },
+ "T4": {
+  "agreement": 0.96,
+  "kappa": 0.728,
+  "first_round_positive": 4,
+  "second_round_positive": 4,
+  "changed_0_to_1": 1,
+  "changed_1_to_0": 1
+ },
+ "T5": {
+  "agreement": 1.0,
+  "kappa": 1.0,
+  "first_round_positive": 3,
+  "second_round_positive": 3,
+  "changed_0_to_1": 0,
+  "changed_1_to_0": 0
+ },
+ "T6": {
+  "agreement": 0.98,
+  "kappa": 0.658,
+  "first_round_positive": 1,
+  "second_round_positive": 2,
+  "changed_0_to_1": 1,
+  "changed_1_to_0": 0
+ },
+ "stance": {
+  "agreement": 0.88,
+  "kappa": 0.819,
+  "first_round_positive": null,
+  "second_round_positive": null,
+  "changed_0_to_1": null,
+  "changed_1_to_0": null
+ },
+ "items_with_any_change": 14,
+ "changes_by_stratum": {
+  "P1|scrape": {
+   "T1: 1 to 0": 1,
+   "T2: 1 to 0": 1,
+   "stance: pal to neither": 2
+  },
+  "P2|open:gramgrin": {
+   "T1: 1 to 0": 1,
+   "T2: 1 to 0": 1,
+   "T3: 1 to 0": 1,
+   "T4: 1 to 0": 1,
+   "T6: 0 to 1": 1,
+   "stance: isr to neither": 2
+  },
+  "P2|scrape": {
+   "T2: 0 to 1": 1,
+   "T3: 0 to 1": 1
+  },
+  "P3|scrape": {
+   "T1: 1 to 0": 2,
+   "T2: 1 to 0": 1,
+   "T4: 0 to 1": 1,
+   "stance: isr to neither": 1,
+   "stance: pal to neither": 1
+  }
+ }
+}

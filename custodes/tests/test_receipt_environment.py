@@ -17,7 +17,11 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
+sys.path.insert(0, str(REPO))
 from custodes_cert import receipt, release_pin, schema, sign  # noqa: E402
+from tests import release_checklist_helper as rch  # noqa: E402
+from tests import test_release_principal as trp  # noqa: E402
+from tests import test_release_publish_gate as tpg  # noqa: E402
 
 
 def test_block_records_what_no_pin_fixes() -> None:
@@ -118,3 +122,51 @@ def test_the_block_is_signed_with_the_receipt(tmp_path: Path) -> None:
     rec["environment"]["variables"]["LEAN_NUM_THREADS"] = {"value": "12"}
     path.write_bytes(schema.canonical(rec).encode())
     assert not sign.verify(path, root, "receipt").ok
+
+
+def test_every_reader_accepts_a_receipt_with_and_without_the_block(tmp_path: Path,
+                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """The key is optional. A release receipt the runner wrote carries it; the same receipt without it is what every
+    run signed before 0.1.9. Each path that shows or accepts a receipt accepts both, and refuses a malformed block."""
+    rch.provide(tmp_path, monkeypatch)
+    k = trp.keys(tmp_path)
+    root = trp.checkout(tmp_path, k)
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(k["release"]))
+    assert trp.go(root, "--release") == 1          # refused by the (absent) Lean policy, but signed and kept
+    rep = root / "rep"
+    rec = json.loads((rep / "receipt.json").read_text(encoding="utf-8"))
+    assert rec["environment"]["schema"] == receipt.ENV_SCHEMA
+
+    def readers(r: dict[str, object]) -> dict[str, bool]:
+        (rep / "receipt.json").write_bytes(schema.canonical(r).encode())
+        sign.sign(rep / "receipt.json", k["release"], "receipt")
+        return trp.accepting_paths(root, rep, monkeypatch)
+    assert all(readers(rec).values())
+    assert all(readers({x: v for x, v in rec.items() if x != "environment"}).values())
+    assert not any(readers(rec | {"environment": {"python": "3"}}).values())
+
+
+@tpg.needs_ssh
+def test_the_publish_check_accepts_a_receipt_with_and_without_the_block(tmp_path: Path) -> None:
+    w = tpg.World(tmp_path)
+    assert "environment" not in json.loads(w.receipt.read_bytes()) and w.problems() == []
+    w.write(environment=receipt.environment(REPO, {}))
+    assert "environment" in json.loads(w.receipt.read_bytes()) and w.problems() == []
+
+
+def test_a_cold_release_says_so_in_its_receipt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A release is warm unless --cold is given, and the runner sets CUSTODES_COLD for the steps only, not for its own
+    process: the block has to record the environment the steps had."""
+    rch.provide(tmp_path, monkeypatch)
+    k = trp.keys(tmp_path)
+    root = trp.checkout(tmp_path, k)
+    monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(k["release"]))
+    monkeypatch.delenv("CUSTODES_G3_RELEASE_COLD", raising=False)
+
+    def variables(*args: str) -> dict[str, object]:
+        assert trp.go(root, "--release", *args) == 1
+        rec = json.loads((root / "rep" / "receipt.json").read_text(encoding="utf-8"))
+        return dict(rec["environment"]["variables"])
+    warm, cold = variables(), variables("--cold")
+    assert "CUSTODES_COLD" not in warm and "CUSTODES_G3_RELEASE_COLD" not in warm
+    assert cold["CUSTODES_COLD"] == cold["CUSTODES_G3_RELEASE_COLD"] == {"value": "1"}

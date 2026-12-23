@@ -1,0 +1,4 @@
+# A warm release (the default, A30 as amended 19 December 2026) asks for a verdict: a signed PASS for exactly the
+# current inputs is reused (REUSED, never PASS).
+[case]
+scenario = "release_warm"

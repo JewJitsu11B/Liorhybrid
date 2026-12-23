@@ -12,12 +12,15 @@ Input key. A sha256 over the self-test itself, not over the code it tests (owner
 "Unless the test changes, no need to rerun"; "I'm tired of you redoing validated math"): its own code and this
 module; its claim and fault manifest and the paper (docs/explainer); the re-check scripts it runs and their data
 (python/, without the custodes_cert package they exercise); the targets it names (targets/*.toml); the planted G2
-`partial` case (tools/fixtures/g2_fail_partial); the Cadabra confirmation and its sympy pin (cadabra/); the Python
-lock file; each target's lean-toolchain and lake-manifest.json; and the environment: the interpreter version, the
-Cadabra2 package version and python3.12, and the content of every Lean binary the targets' toolchains resolve to
-(lean, lake, leanexport, nanoda_bin). Not inputs: the code under test (python/custodes_cert, gates/, run_gates.py,
-the targets' Lean sources), the signer list (the full-run record's signature is verified against it on every
-read), the installed distributions beyond the lock file, build output, caches and the self-test's own reports. A
+`partial` case (tools/fixtures/g2_fail_partial); the Cadabra confirmation (cadabra/), the hashed lock of its sympy
+and mpmath and the script that installs them (tools/independent/cadabra/); the Python lock file; each target's lean-toolchain and lake-manifest.json; every claim and planted fault id a full run runs
+(R5: the gate faults are derived from gates/, so a new item changes the key); the key scheme (KEY_SCHEME); and the
+environment: the interpreter version, the Cadabra2 package version and python3.12, the content of every Lean binary
+the targets' toolchains resolve to (lean, lake, leanexport, nanoda_bin), and every distribution the lock file pins
+by installed CONTENT, verified against its RECORD (R4: a version number alone does not identify code). Not inputs:
+the code under test (python/custodes_cert, gates/, run_gates.py, the targets' Lean sources), the signer list (the
+full-run record's signature is verified against it on every read), distributions the lock file does not pin, build
+output, caches and the self-test's own reports. A
 change to the code under test is caught by the sampled runs and their trend (a held-to-failed flip under an
 unchanged key is a DEFECT SIGNAL), and by the battery's own gates, not by a full rerun.
 
@@ -82,6 +85,7 @@ INPUT_FILES: tuple[str, ...] = (
     "tools/selftest_sample.py",        # its mode, sample and trend (this module)
     "tools/requirements-lock.txt",     # the Python environment pin
     "tools/independent/cadabra/requirements-py312.txt",   # Cadabra2's sympy and mpmath (hashed lock)
+    "tools/independent/cadabra/build_env.sh",             # what installs them, called by cadabra/run.sh
 )
 # Folders, relative to the checkout: every file below them (build output and caches excepted, see SKIP_DIRS),
 # less the subfolders INPUT_TREE_SKIP names (code under test, not the test).
@@ -89,7 +93,7 @@ INPUT_TREES: tuple[str, ...] = (
     "docs/explainer",                  # the paper, claims.toml (claims and faults), the figure data scripts read
     "python",                          # the re-check scripts and their data (custodes_cert excepted)
     "targets",                         # the targets the self-test names
-    "cadabra",                         # the Cadabra confirmation and its sympy pin (run.sh)
+    "cadabra",                         # the Cadabra confirmation (run.sh and the script it runs)
     "tools/fixtures/g2_fail_partial",  # the planted G2 `partial` case
 )
 INPUT_TREE_SKIP: dict[str, frozenset[str]] = {"python": frozenset({"custodes_cert"})}
@@ -97,7 +101,7 @@ INPUT_TREE_SKIP: dict[str, frozenset[str]] = {"python": frozenset({"custodes_cer
 PROJECT_PINS: tuple[str, ...] = ("lean-toolchain", "lake-manifest.json")
 LEAN_BINARIES: tuple[str, ...] = ("lean", "lake", "leanexport", "nanoda_bin")
 # Build output, caches, virtual environments, the self-test's own outputs: never inputs (selftest_advanced's
-# HEAVY_DIRS and snapshot rules, plus the Cadabra sympy folder, which run.sh pins by version).
+# HEAVY_DIRS and snapshot rules, plus the .py312 sympy folder of older checkouts, which nothing reads any more).
 SKIP_DIRS = frozenset({".lake", ".work", "target", ".venv", "__pycache__", ".hypothesis", ".git", ".py312",
                        ".pytest_cache", ".mypy_cache"})
 
@@ -157,6 +161,68 @@ def _probe(argv: list[str], cwd: Path | None = None) -> str:
     return f"exit {rc}: {out}"
 
 
+KEY_SCHEME = "custodes.selftest-key/3"   # how the key's inputs are spelled; changes when an input is added or redefined
+
+
+def locked_names(root: Path) -> list[str]:
+    """The distributions tools/requirements-lock.txt pins: the environment the self-test imports and runs."""
+    p = root / "tools" / "requirements-lock.txt"
+    if not p.is_file():
+        return []
+    names = {ln.split("==", 1)[0].strip().lower().replace("_", "-") for ln in p.read_text(encoding="utf-8").splitlines()
+             if "==" in ln and not ln.lstrip().startswith("#")}
+    return sorted(n for n in names if n)
+
+
+def package_contents(names: Iterable[str]) -> dict[str, str]:
+    """R4 (KEY_SOUNDNESS_AUDIT): each named installed distribution by CONTENT, not by version (two installs can both
+    report 1.4.2 with different code). Every file its RECORD lists with a sha256 is hashed and compared with RECORD;
+    the digest is the sha256 of RECORD plus every file that does not match it (path and actual hash), so an edited,
+    missing or replaced file changes the key. A distribution that is not installed is "absent"; one without a
+    RECORD is "no RECORD" (fail closed: the key still differs from an install that has one)."""
+    import base64
+    import csv
+    from importlib.metadata import PackageNotFoundError, distribution
+    out: dict[str, str] = {}
+    for n in names:
+        try:
+            d = distribution(n)
+        except PackageNotFoundError:
+            out[n] = "absent"
+            continue
+        rec = d.read_text("RECORD")
+        if rec is None:
+            out[n] = "no RECORD"
+            continue
+        bad: list[str] = []
+        for row in csv.reader(rec.splitlines()):
+            if len(row) < 2 or not row[1].startswith("sha256="):
+                continue
+            try:
+                got = base64.urlsafe_b64encode(hashlib.sha256(Path(str(d.locate_file(row[0]))).read_bytes()).digest()
+                                               ).rstrip(b"=").decode()
+            except OSError:
+                got = "missing"
+            if got != row[1][len("sha256="):]:
+                bad.append(f"{row[0]}={got}")
+        out[n] = hashlib.sha256((rec + "\n" + "\n".join(sorted(bad))).encode()).hexdigest()
+    return out
+
+
+def fault_item_ids(root: Path) -> object:
+    """R5 (KEY_SOUNDNESS_AUDIT): every claim and planted fault id a full run runs, sorted. The gate faults are
+    derived from gates/ (selftest_advanced.gate_sabotages), so a new G1 token adds an item and changes the key: a
+    recorded full run then still means every current item ran. Unreadable: a named marker (fail closed)."""
+    try:
+        sys.path.insert(0, str(ROOT))
+        from tools import selftest_advanced as sa
+        man = toml_loads((root / "docs" / "explainer" / "claims.toml").read_text(encoding="utf-8"))
+        u = sa.item_universe(root, man)
+    except (OSError, KeyError, ValueError, TypeError, ImportError) as e:
+        return f"unavailable: {type(e).__name__}"
+    return sorted({str(i) for s in STRATA for i in u.get(s, [])})
+
+
 def environment(root: Path) -> dict[str, object]:
     """What the verdict reads from the machine rather than the checkout (see the module docstring)."""
     from importlib.metadata import distributions
@@ -176,6 +242,7 @@ def environment(root: Path) -> dict[str, object]:
                     "on_path": shutil.which("cadabra2") is not None,
                     "python3.12": _probe(["python3.12", "--version"])},
         "lean_binaries": lean,
+        "python_packages": package_contents(locked_names(root)),     # R4: by content, not version
     }
 
 
@@ -192,6 +259,8 @@ def key_inputs(root: Path, env: Mapping[str, object] | None = None) -> list[Inpu
         pym = cast(Mapping[str, object], py)
         e["python"] = {k: v for k, v in pym.items() if k != "distributions"}
     inputs += [passledger.config_input(f"env.{k}", v) for k, v in sorted(e.items())]
+    inputs.append(passledger.config_input("fault_items", fault_item_ids(root)))      # R5
+    inputs.append(passledger.config_input("key_scheme", KEY_SCHEME))
     return inputs
 
 
@@ -211,7 +280,7 @@ def record_full_run(root: Path, inputs: Sequence[Input], verdict: str, fields: M
     if verdict not in FULL_VERDICTS:
         return None, f"not recorded: verdict {verdict} is not a finished full run"
     return passledger.record(root, FULL_STEP, inputs, verdict, record_only=True,
-                             fields={**fields, "complete": True})
+                             fields={**fields, "complete": True, "key_scheme": KEY_SCHEME})
 
 
 def full_run_recorded(root: Path, inputs: Sequence[Input]) -> tuple[bool, str]:
@@ -223,7 +292,13 @@ def full_run_recorded(root: Path, inputs: Sequence[Input]) -> tuple[bool, str]:
     except passledger.LedgerError as e:
         return False, f"no usable full-run record ({e})"
     if not p.is_file():
-        return False, f"no full run recorded under key {key[:16]}"
+        # read-time compatibility (custodes_cert/keycompat.py): a full-run record under another key counts only if
+        # it verifies and every input of this key is in it with the same sha256; nothing is written
+        from custodes_cert import keycompat
+        hit, why = keycompat.selftest_compat(root, inputs, FULL_STEP, FULL_VERDICTS)
+        if hit is not None:
+            return True, why
+        return False, f"no full run recorded under key {key[:16]}; key compat: {why}"
     if not sign.enabled(root):
         return False, "signing not enabled (no keys/allowed_signers): a full-run record cannot be verified"
     v = sign.verify(p, root, passledger.KIND)

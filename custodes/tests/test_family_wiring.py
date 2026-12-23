@@ -2,13 +2,15 @@
 marginal problems): the self-test pool, the Z3 decider for Q.lp_iis, the G5/G6/FAMCHECK/FAMSCOPE fixtures and
 the G8 scope declarations. No Lean here: the gates' Lean cases run under G0.
 
-Every check that can be weakened has a sabotage below: a copy named *_sabotage_tmp next to the original
+Every check that can be weakened has a sabotage below: a copy named *_sabotage_tmp in tmp_path
 (deleted in a finally block), which must then miss its planted fault."""
 from __future__ import annotations
 
+import os
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT))
 from custodes_cert import selftest, specs  # noqa: E402
+from gates import famscope_check as fsc  # noqa: E402
+from gates.common import Report, Table, toml_loads  # noqa: E402
+from gates.g8_scope import Z3_FAMILIES  # noqa: E402
+from tools import sabotage_tmp as sbt  # noqa: E402
+
+SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 NEW_PREFIXES = ("Q.coop_", "Q.mod_", "Q.vote_", "Q.lp_iis", "Q.marg_")
 Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
@@ -95,12 +103,12 @@ def test_z3_decides_the_iis_corpus_and_refutes_the_claim_faults() -> None:
     ("    if _iis_feasible(A, b, rows, ctx, \"x\"):", "    if False:", "iis_feasible_claim.json",
      "infeasibility query dropped"),
 ])
-def test_z3_iis_sabotage_is_caught(old: str, new: str, fault: str, missed: str) -> None:
+def test_z3_iis_sabotage_is_caught(tmp_path: Path, old: str, new: str, fault: str, missed: str) -> None:
     src = Z3.read_text()
     assert src.count(old) == 1, missed
-    sab = Z3.with_name(f"z3_certs_iis_{fault[4:-5]}_sabotage_tmp.py")   # next to the original: same ROOT
+    sab = tmp_path / f"z3_certs_iis_{fault[4:-5]}_{SBT}_sabotage_tmp.py"
     try:
-        sab.write_text(src.replace(old, new))
+        sab.write_text(sbt.stub(src.replace(old, new), Z3))
         out = _z3(sab, ROOT / "python" / "faults" / "iis" / fault)
     finally:
         sab.unlink(missing_ok=True)
@@ -124,7 +132,8 @@ def _famscope(script: Path, case: Path) -> subprocess.CompletedProcess[str]:
 def test_famscope_cases() -> None:
     fx = ROOT / "gates" / "fixtures" / "famscope"
     cases = sorted(p for p in fx.iterdir() if p.is_dir())
-    assert len(cases) == 10   # 6, plus the four F3b cases (s18c)
+    # 6, the four F3b cases (s18c), the unknown scope exclusion, the Rust re-check case, the kind in no family
+    assert len(cases) == 13
     for c in cases:
         exp = (c / "expect").read_text().splitlines()
         r = _famscope(ROOT / "gates" / "famscope_check.py", c)
@@ -133,18 +142,119 @@ def test_famscope_cases() -> None:
             assert line in r.stdout, (c.name, line, r.stdout)
 
 
-def test_famscope_sabotage_is_caught() -> None:
+def test_famscope_sabotage_is_caught(tmp_path: Path) -> None:
     src = (ROOT / "gates" / "famscope_check.py").read_text()
     old = "        for s in sorted({r for r in registry if prefix and r.startswith(prefix)} - listed):\n"
     assert src.count(old) == 1
-    sab = ROOT / "gates" / "famscope_check_sabotage_tmp.py"
+    sab = tmp_path / f"famscope_check_{SBT}_sabotage_tmp.py"
     try:
-        sab.write_text(src.replace(old, "        for s in sorted(set[str]()):\n"))
+        sab.write_text(sbt.stub(src.replace(old, "        for s in sorted(set[str]()):\n"),
+                                ROOT / "gates" / "famscope_check.py"))
         r = _famscope(sab, ROOT / "gates" / "fixtures" / "famscope" / "fail_kind_without_scope_text")
         assert r.returncode == 0, f"sabotage (undeclared check dropped) not caught: {r.stdout}"
     finally:
         sab.unlink(missing_ok=True)
     assert not sab.exists()
+
+
+@pytest.mark.parametrize("old,new,missed", [
+    ("    for s in sorted(registry - covered):\n", "    for s in sorted(set[str]()):\n", "uncovered check dropped"),
+    ("    prefixes = tuple(p for p in (str(f.get(\"prefix\", \"\")) for f in fams) if p)",
+     "    prefixes = tuple(p for p in (str(f.get(\"prefix\", \"\")) for f in fams))", "an empty prefix covers every kind"),
+])
+def test_famscope_uncovered_sabotage_is_caught(tmp_path: Path, old: str, new: str, missed: str) -> None:
+    real = ROOT / "gates" / "famscope_check.py"
+    src = real.read_text()
+    assert src.count(old) == 1, missed
+    sab = tmp_path / f"famscope_check_{SBT}_sabotage_tmp.py"
+    try:
+        sab.write_text(sbt.stub(src.replace(old, new), real))
+        r = _famscope(sab, ROOT / "gates" / "fixtures" / "famscope" / "fail_registered_kind_in_no_family")
+        assert r.returncode == 0, f"sabotage ({missed}) not caught: {r.stdout}"
+    finally:
+        sab.unlink(missing_ok=True)
+    assert not sab.exists()
+
+
+def _families() -> list[Table]:
+    """The shipped declarations, read again for each test, which may change them in memory."""
+    fams: list[Table] = toml_loads(fsc.SHIPPED.read_text(encoding="utf-8"))["family"]
+    return fams
+
+
+def _scope_findings(fams: list[Table], registry: set[str]) -> list[str]:
+    """What the declaration rules of FAMSCOPE say about these families and this registry."""
+    # the Z3 family of a kind that exists only in a test: the one its family declares, so that only coverage is judged
+    z3_of = {str(s): str(f["z3"]) for f in _families() for s in f["specs"]}
+    rep = Report("FAMSCOPE")
+    fsc.check({"family": fams}, registry, z3_of, set(Z3_FAMILIES), rep)
+    all_have_one = f"scope texts: all {len(registry)} registered kinds have one"
+    assert (all_have_one in rep.notes) == (registry <= {str(s) for f in fams for s in f["specs"]})
+    return rep.findings
+
+
+def test_every_registered_kind_has_its_scope_text_once() -> None:
+    assert len(specs.SPECS) == 46
+    assert Counter(s for f in _families() for s in f["specs"]) == Counter(list(specs.SPECS))
+    assert _scope_findings(_families(), set(specs.SPECS)) == []
+
+
+@pytest.mark.parametrize("kind", sorted(specs.SPECS))
+def test_a_kind_without_its_scope_text_is_refused(kind: str) -> None:
+    """Taken out of the list that names it, each of the 46 kinds is refused, and only that kind."""
+    fams = _families()
+    (home,) = [f for f in fams if kind in f["specs"]]
+    home["specs"].remove(kind)
+    if "prefix" in home:
+        want = [f"undeclared: {kind} is registered under {home['prefix']} but family {home['id']} gives it no scope text"]
+    else:
+        want = [f"uncovered: {kind} is registered but no family covers it, so it has no scope text"]
+        if not home["specs"]:   # it was the only kind of this family
+            want.insert(0, f"undeclared: family {home['id']} names no prefix and lists no kind, so it covers none")
+    assert _scope_findings(fams, set(specs.SPECS)) == want
+
+
+def test_a_misspelled_kind_is_refused_twice() -> None:
+    """The name nobody registered, and the kind that lost its text through it."""
+    fams = _families()
+    (home,) = [f for f in fams if "Q.inverse" in f["specs"]]
+    home["specs"][home["specs"].index("Q.inverse")] = "Q.invers"
+    assert _scope_findings(fams, set(specs.SPECS)) == [
+        "unregistered: Q.invers is declared in family rational_matrices but no spec of that id is registered",
+        "uncovered: Q.inverse is registered but no family covers it, so it has no scope text"]
+
+
+@pytest.mark.parametrize("home,other", [("dominance", "pure_equilibria"), ("dominance", "dominance"),
+                                        ("interval_games", "mixed_equilibria")])
+def test_a_kind_listed_twice_is_refused(home: str, other: str) -> None:
+    """In two families decided by the same Z3 family, where no other rule notices it, or twice in one list."""
+    fams = _families()
+    ids = [str(f["id"]) for f in fams]
+    kind = fams[ids.index(home)]["specs"][0]
+    fams[ids.index(other)]["specs"].append(kind)
+    first, second = sorted((home, other), key=ids.index)
+    assert _scope_findings(fams, set(specs.SPECS)) == [
+        f"listed_twice: {kind} is listed in {first} and {second}; one scope text has to speak for a kind"]
+
+
+@pytest.mark.parametrize("limits", ["one matrix, never a rule", "", [], [" "], None, {"one matrix": 1}])
+def test_limits_that_are_not_a_list_of_texts_are_refused(limits: object) -> None:
+    fams = _families()
+    fams[0]["limits"] = limits
+    assert _scope_findings(fams, set(specs.SPECS)) == [f"no_limits: family {fams[0]['id']} states no claim or no limit"]
+
+
+@pytest.mark.parametrize("kind,want", [
+    ("Q.trace", "uncovered: Q.trace is registered but no family covers it, so it has no scope text"),
+    ("Q.lp_dual", "uncovered: Q.lp_dual is registered but no family covers it, so it has no scope text"),
+    ("Q.game_rationalizable",
+     "uncovered: Q.game_rationalizable is registered but no family covers it, so it has no scope text"),
+    ("Q.game_interval_mixed",
+     "undeclared: Q.game_interval_mixed is registered under Q.game_interval_ but family interval_games gives it no "
+     "scope text"),
+])
+def test_a_new_kind_cannot_ship_without_a_scope_text(kind: str, want: str) -> None:
+    assert _scope_findings(_families(), set(specs.SPECS) | {kind}) == [want]
 
 
 def test_famcheck_source_swaps_the_checker_and_drops_the_result() -> None:

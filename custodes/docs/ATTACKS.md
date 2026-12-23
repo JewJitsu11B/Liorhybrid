@@ -8,7 +8,7 @@ Each implemented entry runs its check on an existing planted case, cold, and mus
 refusal string below in the output. PENDING entries wait for the named step and are never counted as
 refused.
 
-Implemented: 31 of 31. Pending: 0.
+Implemented: 32 of 32. Pending: 0.
 
 | id | attack | mechanism that refuses it | refusal string | state |
 | --- | --- | --- | --- | --- |
@@ -41,5 +41,6 @@ Implemented: 31 of 31. Pending: 0.
 | A27 | REUSED verdict shown as PASS (report, GUI or G8) | speed and 4: REUSED is its own status | `REUSED is not PASS` | `gates/policy_check.py` on `policy/fail_reused_g3/report.json` |
 | A28 | forged `.work/audit-<target>-<digest>.json` with only the standard axioms | speed: the audit cache becomes signed receipts | `audit receipt signature invalid` | `gates/reuse_check.py` on `reuse/fail_audit_forged/case.toml` |
 | A29 | collision on the 96-bit truncated audit key | speed: full 256-bit key | `cache miss` (full digest differs) | `gates/reuse_check.py` on `reuse/fail_truncated_key/case.toml` |
-| A30 | reuse in a release run or in G0 | speed: release and G0 always cold | `reuse refused in cold run` | `gates/reuse_check.py` on `reuse/fail_cold/case.toml` |
+| A30 | reuse in a cold release (`--release --cold`) or in G0 | speed: G0 and a `--cold` release always cold (amended 19 Dec 2026: a release is warm by default) | `reuse refused in cold run` | `gates/reuse_check.py` on `reuse/fail_cold/case.toml` |
 | A31 | mutmut kill results reused after a test-only change that deleted an assertion | speed: test files in the mutmut key | `cache miss` then the surviving mutant | `gates/reuse_check.py` on `reuse/fail_mutmut_test_changed/case.toml` |
+| A32 | warm release offered a reuse receipt signed by a key not in keys/allowed_signers | speed, A30 as amended: a warm release reuses only verified signed receipts | `reuse receipt signature invalid` | `gates/reuse_check.py` on `reuse/fail_warm_release_forged/case.toml` |

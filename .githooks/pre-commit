@@ -1,19 +1,16 @@
 #!/bin/sh
-# Keep the repository maps in step with the tracked files: custodes/ first (its map is itself a
-# tracked file of the Liorhybrid map), then the Liorhybrid root. Enable once per clone:
+# Pre-commit of the Liorhybrid checkout. Enable once per clone:
 #   git config core.hooksPath .githooks
-# The PDFs need pdflatex; without it only the Markdown maps are refreshed (CI checks only Markdown).
+# R039: the repository maps and the feature audit (REPO_MAP.md/.pdf, custodes/REPO_MAP.md/.pdf,
+# custodes/FEATURES_AND_FIXTURES.md/.pdf) are no longer regenerated or staged here: they are untracked build
+# output (gitignored), published by CI from each commit (.github/workflows/generated-docs.yml).
 # First, the drafts record (custodes/docs/drafts/README.md): a DRAFT-stamped build left unregistered, an edited
 # filed draft, a stamped released source or a missing filed file stops the commit.
 set -e
 top=$(git rev-parse --show-toplevel)
 cd "$top"
 python3 custodes/tools/drafts.py check
-pdf=""; command -v pdflatex >/dev/null 2>&1 || pdf="--no-pdf"
-python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" $pdf >/dev/null
-git add custodes/REPO_MAP.md
-[ -f custodes/REPO_MAP.pdf ] && git add custodes/REPO_MAP.pdf
-python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" $pdf >/dev/null
-git add REPO_MAP.md
-[ -f REPO_MAP.pdf ] && git add REPO_MAP.pdf
+# Key-compatibility screen: a change to a G3 or self-test reuse key must update custodes/tests/golden_reuse_keys.json
+# in the same commit with a compat rule or a key_break reason (custodes/tools/key_screen.py; also run in CI)
+python3 custodes/tools/key_screen.py check --base HEAD
 exit 0

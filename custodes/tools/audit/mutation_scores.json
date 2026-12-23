@@ -1,0 +1,134 @@
+{
+ "modules": {
+  "custodes_cert.coop": {
+   "equivalent": 3,
+   "file": "python/custodes_cert/coop.py",
+   "killed": 192,
+   "mutants": 195,
+   "sha256": "b351273f4702946f78c517dd64e8efcd64bc7fd6fc3cee0374a9d74013af4ea0",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.emit": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/emit.py",
+   "killed": 58,
+   "mutants": 58,
+   "sha256": "2aed5601df0833fb177caddc9cd9ba1a9009179da2c01b3e91d3a62e34587c06",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.games": {
+   "equivalent": 2,
+   "file": "python/custodes_cert/games.py",
+   "killed": 691,
+   "mutants": 693,
+   "sha256": "f76a68875ea91611992cd0e072b365e3261dffe8e2325da5b135a0bc691c4b97",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.gen": {
+   "equivalent": 5,
+   "file": "python/custodes_cert/gen.py",
+   "killed": 146,
+   "mutants": 151,
+   "sha256": "9db324933b24c363c3d1a88c2d4c8fcc86846856a3adda3e227c5dab29b015ee",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.iis": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/iis.py",
+   "killed": 167,
+   "mutants": 167,
+   "sha256": "f0a57778321b4379f38b68b5e378f0166df4255c1eced4e6b18767840b2746b2",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.lp": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/lp.py",
+   "killed": 244,
+   "mutants": 244,
+   "sha256": "d6ac4095dfc93f5b058570b2e4133e8fd43a1306762706b95a4e1e658d47b6d1",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.marginal": {
+   "equivalent": 3,
+   "file": "python/custodes_cert/marginal.py",
+   "killed": 133,
+   "mutants": 136,
+   "sha256": "727963a7a203427925a62c936d4e1128ce349c600f47c9fb301d563d74d10492",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.moderation": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/moderation.py",
+   "killed": 114,
+   "mutants": 114,
+   "sha256": "ff9834dd72264b6797d5280991cb7ebeb529895e57d6ef98bf944314c992159b",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.reduce": {
+   "equivalent": 3,
+   "file": "python/custodes_cert/reduce.py",
+   "killed": 141,
+   "mutants": 144,
+   "sha256": "537a9007d3070343880fa416f63d8594e877c254721d105fbc0cecb27faff64a",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.sat": {
+   "equivalent": 1,
+   "file": "python/custodes_cert/sat.py",
+   "killed": 268,
+   "mutants": 269,
+   "sha256": "c3f6e52be476ff37c853bb6482d1cfde4454d74818a47de5d793d57d8a6e996a",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.schema": {
+   "equivalent": 1,
+   "file": "python/custodes_cert/schema.py",
+   "killed": 148,
+   "mutants": 149,
+   "sha256": "3c5381853a9afe04b39436ac34ef5d577afd85264fbf938eadf6835e0ef24f8b",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.specs": {
+   "equivalent": 45,
+   "file": "python/custodes_cert/specs.py",
+   "killed": 3123,
+   "mutants": 3168,
+   "sha256": "093c9b109a7e2a72b4c8e5ff3bb03da16ba8dc23e2bd32f6f609e0d4c2d89dc2",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.voting": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/voting.py",
+   "killed": 227,
+   "mutants": 227,
+   "sha256": "03fcb554b32c2b787617dc12eba0fbabc0f4a50ad2eab91d9d3bb138a1f6247f",
+   "survived": 0,
+   "survivors": []
+  },
+  "gates.g8_scope": {
+   "equivalent": 9,
+   "file": "gates/g8_scope.py",
+   "killed": 987,
+   "mutants": 996,
+   "sha256": "93ff625e31336ffea07f1351d3a2df2c480d2c1750b584704baf84a6961de2ce",
+   "survived": 0,
+   "survivors": []
+  }
+ },
+ "schema": "custodes.mutation_scores/1",
+ "source": "v0.1.9 step 0-2 (2026-12-22), commit 45882d6, mutmut 3.10.0; custodes_cert.emit measured again in step K2 (2026-12-22)",
+ "tool": "mutmut",
+ "version": "3.10.0"
+}

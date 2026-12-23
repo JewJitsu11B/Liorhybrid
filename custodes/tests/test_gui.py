@@ -1,4 +1,4 @@
-"""Tests for python/custodes_cert/gui.py: the real Tk window on the real display (WSLg or Xvfb), driven
+"""Tests for python/custodes_cert/gui.py: the real Tk window on the real display (WSLg or Xvfb), hidden and driven
 from the test, with a fake registry and a fake runner (and, when present, the real runner's config).
 
 Thread rule under test: every Tcl/Tk call must come from the main thread. The `guard` fixture wraps the
@@ -14,6 +14,7 @@ import ctypes
 import ctypes.util
 import datetime as dt
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -226,13 +227,13 @@ _display_answered: bool | None = None
 
 
 def _probe_display() -> None:
-    """Open and close a Tk window in a child process first. A display that refuses the connection raises
+    """Open and close a hidden Tk window in a child process first. A display that refuses the connection raises
     TclError in tk.Tk() below and the test skips, as before. A display that accepts the connection and then
     never answers would block tk.Tk() in this process forever; the child is killed after 20 s instead and the
     test FAILS (never skips): the window was not tested. Probed once per session."""
     global _display_answered
     if _display_answered is None:
-        code = "import tkinter\nr = tkinter.Tk()\nr.update()\nr.destroy()\n"
+        code = "import tkinter\nr = tkinter.Tk()\nr.withdraw()\nr.update()\nr.destroy()\n"
         try:
             subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=_DISPLAY_PROBE_S, check=False)
             _display_answered = True
@@ -244,11 +245,15 @@ def _probe_display() -> None:
 
 @pytest.fixture
 def guard() -> Iterator[tuple[tk.Tk, GuardedTk]]:
+    """The Tk root of one test, kept off the screen. There the real mouse pointer would reach it, and the side panel
+    follows the pointer: the run test failed when its window happened to open with another step's row under the
+    pointer (22 December 2026). A dialog is transient to this root and stays hidden with it."""
     _probe_display()
     try:
         master = tk.Tk()
     except tk.TclError as e:
         pytest.skip(f"no display for Tk: {e}")
+    master.withdraw()   # before the first update(), which would show it, and before the guard counts calls
     g = GuardedTk(master.tk, threading.get_ident())
     setattr(master, "tk", g)  # every widget built after this copies master.tk
     yield master, g
@@ -338,6 +343,28 @@ def test_run_updates_statuses_and_shows_report(guard: tuple[tk.Tk, GuardedTk], r
     assert "Declared scope:" in detail and "Actual scope" in detail and "Coverage: checked = 1, in_scope = 1" in detail
     assert "inverse" in detail and "farkas" in detail
     assert app.current_tab() == str(app.report_tab)
+    assert_main_thread_only(g)
+
+
+def test_no_window_is_on_the_screen(guard: tuple[tk.Tk, GuardedTk], root_dir: Path) -> None:
+    """Neither the main window after a full run nor an open dialog is where the real pointer reaches it (`guard`)."""
+    master, g = guard
+    app = make_app(master, FakeBackend(root_dir))
+    run_all(master, app)
+    d = _open(master, app, ("z3", "scope_extra", "python/gen_x.py"))
+    assert [str(w) for w in (master, d.top) if w.winfo_ismapped()] == []
+    assert_main_thread_only(g)
+
+
+def test_side_panel_follows_the_pointer(guard: tuple[tk.Tk, GuardedTk], root_dir: Path) -> None:
+    """The pointer on any part of a row shows that row's step. The events come from Tk: `guard` keeps real ones out."""
+    master, g = guard
+    app = make_app(master, FakeBackend(root_dir))
+    row = app.rows["mypy"]
+    for part in (row.check, row.status, row.check.master):   # the check button, the status, the row around them
+        app.show_step("g0")
+        part.event_generate("<Enter>")
+        assert "Follows the strict type checking option: strict" in text_of(app.side_text), str(part)
     assert_main_thread_only(g)
 
 
@@ -561,6 +588,64 @@ def test_parse_g8_line() -> None:
     assert gui.parse_g8_line("NOTE  G8: z3: tool z3") is None
 
 
+# ------------------------------------------------------------------ App's hints resolve before load_tk
+
+# Run in a fresh Python (the claw reaches it through the conftest's sitecustomize): gui's `tk` is not bound yet,
+# and beartype has cached no forward reference. load_tk is wrapped to stop the constructor right after it runs,
+# so no display is needed; the master is a tkinter.Tk made without its __init__ (no Tcl interpreter).
+_FIRST_APP = """\
+import sys, tkinter
+from pathlib import Path
+from custodes_cert import gui
+assert "tk" not in vars(gui), "gui bound tk at import"
+class Stop(Exception):
+    pass
+real = gui.load_tk
+def load_tk():
+    real()
+    raise Stop
+gui.load_tk = load_tk
+try:
+    gui.App(tkinter.Tk.__new__(tkinter.Tk), gui.RunnerBackend(Path(sys.argv[1])))
+except Stop:
+    print("REACHED_BODY", gui.tk is tkinter)
+"""
+_FIXED_HINT = "def __init__(self, master: tkinter.Tk, backend: Backend) -> None:"
+_SABOTAGED_HINT = "def __init__(self, master: tk.Tk, backend: Backend) -> None:"
+_CLAW_ON = os.environ.get("CUSTODES_BEARTYPE_CLAW", "1") != "0"
+_PKG = Path(gui.__file__).resolve().parent   # the custodes_cert imported here (the checkout, or a staged copy)
+
+
+def _first_app(py_dir: Path) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    env["PYTHONPATH"] = str(py_dir) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    return subprocess.run([sys.executable, "-c", _FIRST_APP, str(REPO)], capture_output=True, text=True,
+                          timeout=120, check=False, env=env)
+
+
+def test_app_hint_resolves_before_load_tk() -> None:
+    """The first App() in a process passes beartype's argument check (v0.1.8.2: `master: tk.Tk` named this
+    module's alias tk, which beartype resolved as a module "tk" that does not exist, so every window test failed
+    under the claw). The window tests check the other tkinter hints, past load_tk."""
+    r = _first_app(_PKG.parent)
+    assert r.returncode == 0 and "REACHED_BODY True" in r.stdout, r.stdout + r.stderr
+
+
+def test_app_hint_sabotage_is_caught(tmp_path: Path) -> None:
+    """Planted fault: a copy of the package with the old hint `master: tk.Tk` must fail the same check, under the
+    claw, with beartype's unresolvable forward reference. Without the claw nothing checks hints: skipped."""
+    if not _CLAW_ON:
+        pytest.skip("beartype claw off: hints are not checked")
+    pkg = tmp_path / "py" / "custodes_cert"
+    shutil.copytree(_PKG, pkg, ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
+    src = (pkg / "gui.py").read_text(encoding="utf-8")
+    assert src.count(_FIXED_HINT) == 1, "the App.__init__ hint moved: update this planted fault"
+    (pkg / "gui.py").write_text(src.replace(_FIXED_HINT, _SABOTAGED_HINT), encoding="utf-8")
+    r = _first_app(tmp_path / "py")
+    assert r.returncode != 0 and "REACHED_BODY" not in r.stdout, r.stdout + r.stderr
+    assert "BeartypeCallHintPep484ForwardRefStrException" in r.stderr, r.stderr
+
+
 # ------------------------------------------------------------------ screenshots (opt-in)
 
 class _XImage(ctypes.Structure):
@@ -625,10 +710,11 @@ def test_screenshots(guard: tuple[tk.Tk, GuardedTk], root_dir: Path) -> None:
     app = make_app(master, FakeBackend(root_dir))
     master.geometry("1100x720+40+40")
     app.select_all()
-    app.show_step("sage_homology")
+    master.deiconify()   # the only test whose window is on the screen: the pictures are taken from there
     pump(master, lambda: master.winfo_ismapped() == 1)
     time.sleep(0.5)
     master.update()
+    app.show_step("sage_homology")   # only now: a window that opens under the pointer shows the step below it
     screenshot(master, out / "gui_main.png")
     app.start_run()
     pump(master, lambda: app.report is not None)

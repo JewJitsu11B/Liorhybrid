@@ -164,7 +164,7 @@ def main():
          version="4.13.0")
     case("fail_stale_file_hash", ["fail", "stale_hash src/solve.py: sha256 in the certificate does not match the current tree (stale certificate)"],
          post=touch("src/solve.py"))
-    case("fail_z3_on_inverse", ["fail", "out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on farkas, games, lp, moderation, posdef, sat, unique_solve, voting"],
+    case("fail_z3_on_inverse", ["fail", "out_of_scope inverse: Z3 run on family inverse; Z3 is allowed only on f0, farkas, games, lp, moderation, posdef, sat, unique_solve, voting"],
          scope={"paths": ["src/*.py"], "exclude": ["src/skip_*.py"], "families": ["unique_solve", "inverse"]})
     case("fail_mutmut_on_kan_bounds", ["fail", "out_of_scope python/check_kan_bounds.py: Mutmut run on a randomized script"],
          tool="mutmut", pin="3.10.0", tree={"python/check_kan_bounds.py": "import random\n"},

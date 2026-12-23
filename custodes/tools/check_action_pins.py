@@ -16,7 +16,9 @@ import re
 import sys
 from pathlib import Path
 
-USES = re.compile(r"""^\s*(?:-\s+)?uses:\s*["']?([^"'\s#]+)""")
+# a `uses` key at the start of a line, after "- ", or inside a flow mapping ({...}), quoted or not; the value may be
+# missing on the line (YAML allows it on the next one), which is refused because it cannot be read here
+USES = re.compile(r"""(?:^\s*(?:-\s+)*|[{,]\s*)(?:["']uses["']\s*:|uses\s*:(?=\s|$))\s*["']?([^"'\s#,}]*)""")
 SHA_REF = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@]+)?@[0-9a-f]{40}$")
 DOCKER_DIGEST = re.compile(r"^docker://[^@]+@sha256:[0-9a-f]{64}$")
 LATEST = re.compile(r"\b(?:ubuntu|macos|windows)-latest\b")
@@ -45,8 +47,7 @@ def check_file(path: Path) -> list[str]:
     out: list[str] = []
     for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = uncomment(raw)
-        m = USES.match(line)
-        if m:
+        for m in USES.finditer(line):
             why = check_ref(m.group(1))
             if why is not None:
                 out.append(f"{path}:{n}: uses {m.group(1)}: {why}")

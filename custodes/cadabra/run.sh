@@ -5,6 +5,6 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 sympy_dir="$(bash "$here/../tools/independent/cadabra/build_env.sh")"
-exec env -i PATH=/usr/bin:/bin HOME="$HOME" SETUPTOOLS_USE_DISTUTILS=stdlib \
+exec env -i PATH=/usr/bin:/bin HOME="$HOME" SETUPTOOLS_USE_DISTUTILS=stdlib PYTHONDONTWRITEBYTECODE=1 \
   CUSTODES_TARGET_ROOT="${CUSTODES_TARGET_ROOT:-$(dirname "$here")}" CADABRA_SYMPY="$sympy_dir" \
   python3.12 "$here/confirm_nonabelian.py"

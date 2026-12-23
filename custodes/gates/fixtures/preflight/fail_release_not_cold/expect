@@ -1,2 +1,2 @@
 fail
-preflight: release run not cold
+preflight: cold release not cold

@@ -2,15 +2,15 @@
 # Claude Code hook: runs the verification battery automatically (no prompts).
 #   battery_hook.sh edit    PostToolUse on Write|Edit: fast tier for the paper the file belongs to
 #   battery_hook.sh commit  PreToolUse on Bash git commit: full tier for every staged paper; blocks on FAIL
-# A paper is a directory under docs/paper/ that holds a .tex file. Lean edits map to the papers whose
+# A paper is a directory under docs/paper/ or docs/papers/ that holds a .tex file. Lean edits map to the papers whose
 # LEAN_FILES list the file.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MODE="$1"; input=$(cat)
 papers_for() { # path relative to ROOT -> paper dirs
   case "$1" in
-    docs/paper/*) d=$(echo "$1" | cut -d/ -f1-3); ls "$ROOT/$d"/*.tex >/dev/null 2>&1 && echo "$d" ;;
+    docs/paper/*|docs/papers/*) d=$(echo "$1" | cut -d/ -f1-3); ls "$ROOT/$d"/*.tex >/dev/null 2>&1 && echo "$d" ;;
     canonicalization/lean/*) rel=${1#canonicalization/lean/}
-      grep -lxF "$rel" "$ROOT"/docs/paper/*/LEAN_FILES 2>/dev/null | xargs -r -n1 dirname | sed "s|^$ROOT/||" ;;
+      grep -lxF "$rel" "$ROOT"/docs/paper/*/LEAN_FILES "$ROOT"/docs/papers/*/LEAN_FILES 2>/dev/null | xargs -r -n1 dirname | sed "s|^$ROOT/||" ;;
   esac
 }
 if [ "$MODE" = edit ]; then

@@ -23,7 +23,8 @@ TOOL = REPO / "tools" / "independent" / "cadabra_tensors.py"
 SOURCES = ["lean/Custodes/Algebra/Cl3.lean", "lean/Custodes/Algebra/Killing.lean",
            "lean/Custodes/Algebra/Kronecker.lean", "lean/Custodes/Algebra/Lorentz.lean",
            "lean/Custodes/Algebra/Pauli.lean"]
-SCRIPTS = ["tools/independent/cadabra/cadabra_worker.py", "tools/independent/cadabra/run.sh"]
+SCRIPTS = ["tools/independent/cadabra/build_env.sh", "tools/independent/cadabra/cadabra_worker.py",
+           "tools/independent/cadabra/requirements-py312.txt", "tools/independent/cadabra/run.sh"]
 CLAIMS = ["cl3_clifford_relation", "cl3_pseudoscalar_sq", "congr_herm", "det_carrier", "det_herm", "gm_killing",
           "gm_trace_pairs", "killing_closed_gl2", "killing_closed_gl3", "kron_closure", "kron_mulvec_vecJ",
           "kron_ptrace1", "kron_ptrace1_vecJ", "kron_ptrace2", "kron_ptrace2_vecJ", "lorentz_boost_cert",

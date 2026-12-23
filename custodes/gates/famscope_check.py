@@ -1,4 +1,4 @@
-"""FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope.
+"""FAMSCOPE: the G8 scope declarations of the certificate kinds against the spec registry and the Z3 scope.
 
 Usage: python3 gates/famscope_check.py --case CASE/case.toml
 
@@ -7,17 +7,26 @@ Usage: python3 gates/famscope_check.py --case CASE/case.toml
     drop_z3_allowed = ["voting"]   # planted: a family taken out of g8_scope.Z3_FAMILIES for this case
     texts = ["paper.md"]           # relative to the case; omitted: the documents [scope_texts] declares
     trusted = ["gate.py"]          # relative to the case; omitted: the trusted-path files [trusted_path] declares
+    recheck = ["recheck.rs"]       # relative to the case; omitted: rust/custodes-check/src/recheck.rs
 
 Refuses, each for a named reason: a spec id registered under a family's prefix with no scope text
-(`undeclared`), a declared id that is not registered (`unregistered`), a spec decided by a Z3 family other than
-the declared one (`z3_mismatch`), a declared Z3 family G8 does not allow (`z3_not_allowed`), a family with no
-claim or no stated limit (`no_limits`).
+(`undeclared`), a spec id that no family covers, by its list or by its prefix (`uncovered`), a declared id that is
+not registered (`unregistered`), a spec decided by a Z3 family other than the declared one (`z3_mismatch`), a
+declared Z3 family G8 does not allow (`z3_not_allowed`), a family with no claim or no stated limit, or whose limits
+are not a list (`no_limits`), a kind that is listed more than once (`listed_twice`).
+A family without a prefix covers the kinds it lists; one that lists none either is refused (`undeclared`).
 
 F3b (s18c): a document that cites a `B.arrow_base` certificate as Arrow's theorem without the cited reduction
 (`arrow-base-scope`, the rule of custodes_cert.specs_sat.scope_violations, run over every declared document); an
 untrusted producer tool whose declared pin differs from tools/sat/pins.toml (`tool_pin`), a pinned tool with no
 declaration (`tool_undeclared`), or a tool named in a file on a gate's trusted path (`tool_trusted_path`: the gate
 scripts, the independent re-checks).
+
+v0.1.9 step 0: a registry spec with no entry in the Rust `RECHECKED` table of rust/custodes-check/src/recheck.rs
+(`no_rust_recheck`), or an entry there naming no registered spec (`unregistered`).
+
+A [scope_texts] exclusion that is not one of KNOWN_EXCLUDES (`scope_exclude`): the exclude list cannot grow
+without a change here, reviewed with its reason.
 
 Exit 0 all declarations hold, 1 a finding, 2 the case could not run.
 """
@@ -41,6 +50,28 @@ from z3_certs import FAMILY_OF  # type: ignore[import-not-found]  # noqa: E402  
 SHIPPED = GATES / "g8_family_scope.toml"
 PINS = CUSTODES / "tools" / "sat" / "pins.toml"
 
+# The only documents the arrow-base-scope rule may leave out ([scope_texts] exclude), each with its reason. An
+# exclusion not listed here is refused (`scope_exclude`), so an added exclusion cannot quietly hide a claim. A
+# generated entry names its generator: its file must be byte-identical to the generator's output, so no
+# hand-written text can enter it (tests/test_famscope_exclusions.py compares the bytes).
+KNOWN_EXCLUDES: dict[str, str] = {
+    "docs/plans/**": "working notes (one of them states the rule itself)",
+    "docs/manual/deprecated/**": "deprecated manuals, frozen",
+    "FEATURES_AND_FIXTURES.md": "generated inventory (tools/audit/feature_audit.py)",
+}
+GENERATED_EXCLUDES: dict[str, str] = {"FEATURES_AND_FIXTURES.md": "tools/audit/feature_audit.py"}
+
+
+def check_excludes(exclude: list[str], rep: Report) -> None:
+    """Every [scope_texts] exclusion must be one of KNOWN_EXCLUDES."""
+    n0 = len(rep.findings)
+    for pat in exclude:
+        if pat not in KNOWN_EXCLUDES:
+            rep.fail(f"scope_exclude: {pat} is not a known scope exclusion (gates/famscope_check.py, "
+                     "KNOWN_EXCLUDES); an exclusion must not hide a document from the arrow-base-scope rule")
+    if len(rep.findings) == n0:
+        rep.note(f"scope exclusions: {len(exclude)}, all known")
+
 
 def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[str], rep: Report) -> None:
     fams: list[Table] = decl.get("family", [])
@@ -50,9 +81,11 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
         n0 = len(rep.findings)
         fid, prefix = str(f.get("id", "?")), str(f.get("prefix", ""))
         listed = set(f.get("specs", []))
-        if not prefix:
-            rep.fail(f"undeclared: family {fid} names no prefix, so no registered kind can be held to it")
-        limits = [x for x in f.get("limits", []) if isinstance(x, str) and x.strip()]
+        if not prefix and not listed:
+            rep.fail(f"undeclared: family {fid} names no prefix and lists no kind, so it covers none")
+        raw: object = f.get("limits")   # a text instead of a list would count each of its letters as a limit
+        entries = cast("list[object]", raw) if isinstance(raw, list) else []
+        limits = [x for x in entries if isinstance(x, str) and x.strip()]
         if not str(f.get("claims", "")).strip() or not limits:
             rep.fail(f"no_limits: family {fid} states no claim or no limit")
         for s in sorted({r for r in registry if prefix and r.startswith(prefix)} - listed):
@@ -68,11 +101,31 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
                          f"family {fid} declares {z3 or 'none'}")
         if len(rep.findings) == n0:
             rep.note(f"{fid}: {len(listed)} kinds declared, {len(limits)} limits, Z3 {z3 or 'none'}")
+    homes = [(str(s), str(f.get("id", "?"))) for f in fams for s in f.get("specs", [])]
+    covered = {s for s, _ in homes}
+    for s in sorted(covered):
+        if len(ids := [fid for k, fid in homes if k == s]) > 1:
+            rep.fail(f"listed_twice: {s} is listed in {' and '.join(ids)}; one scope text has to speak for a kind")
+    prefixes = tuple(p for p in (str(f.get("prefix", "")) for f in fams) if p)
+    for s in sorted(registry - covered):
+        if not s.startswith(prefixes):   # under a prefix: undeclared, above
+            rep.fail(f"uncovered: {s} is registered but no family covers it, so it has no scope text")
+    if registry <= covered:
+        rep.note(f"scope texts: all {len(registry)} registered kinds have one")
+
+
+SELFTEST_OUTPUT_PREFIX = "custodiet-selftest"   # the self-tests' own output files (gitignored); see _globbed
 
 
 def _globbed(root: Path, include: list[str], exclude: list[str]) -> list[Path]:
     out = {p for pat in include for p in root.glob(pat) if p.is_file()}
     out -= {p for pat in exclude for p in root.glob(pat)}
+    # The self-tests write their reports into the checkout root (custodiet-selftest-advanced-report.md, gitignored),
+    # and those reports quote the refusal text of the rule below. Reading them made a failed self-test fail the next
+    # FAMSCOPE run, and that run's own log poisoned the one after (19 Dec 2026 cold battery, G0). They are output, not
+    # documents of the repository, and the tools that walk the tree (selftest_sample, selftest_advanced) skip them by
+    # the same prefix. This is not an exclusion of a document: KNOWN_EXCLUDES stays closed.
+    out = {p for p in out if not p.name.startswith(SELFTEST_OUTPUT_PREFIX)}
     return sorted(out)
 
 
@@ -119,6 +172,39 @@ def check_tools(decl: Table, pins: Table, trusted: list[Path], rep: Report) -> N
                  f"{len(trusted)} trusted-path files")
 
 
+# The Rust re-check table (v0.1.9 step 0b.5): `pub const RECHECKED: [(&str, Arm); N] = [("Q.x", arm), ...];` in
+# rust/custodes-check/src/recheck.rs. Comments are stripped first, so a commented-out entry is not an entry.
+RECHECK_RS = CUSTODES / "rust" / "custodes-check" / "src" / "recheck.rs"
+RECHECKED_RE = re.compile(r"\bRECHECKED\s*:[^=]*=\s*\[(.*?)\n\s*\];", re.S)
+RUST_ENTRY_RE = re.compile(r'\(\s*"((?:Q|QI|Fin|B)\.[A-Za-z_0-9]+)"\s*,')
+
+
+def rust_recheck_ids(text: str) -> set[str] | None:
+    """The spec ids of the RECHECKED table, or None when the file has no such table."""
+    blocks = RECHECKED_RE.findall(re.sub(r"//[^\n]*", "", text))
+    if not blocks:
+        return None
+    return {i for b in blocks for i in RUST_ENTRY_RE.findall(b)}
+
+
+def check_rust_recheck(registry: set[str], recheck: Path, rep: Report) -> None:
+    """Every registry spec has a Rust re-check (an entry of RECHECKED), and RECHECKED names no unregistered id."""
+    if not recheck.is_file():
+        rep.fail(f"no_rust_recheck: {recheck.name} is missing, so no registry spec has a Rust re-check")
+        return
+    ids = rust_recheck_ids(recheck.read_text(encoding="utf-8", errors="replace"))
+    if ids is None:
+        rep.fail(f"no_rust_recheck: {recheck.name} has no RECHECKED table")
+        return
+    n0 = len(rep.findings)
+    for s in sorted(registry - ids):
+        rep.fail(f"no_rust_recheck: {s} is registered but has no entry in RECHECKED")
+    for s in sorted(ids - registry):
+        rep.fail(f"unregistered: {s} has an entry in RECHECKED but no spec of that id is registered")
+    if len(rep.findings) == n0:
+        rep.note(f"rust re-check: all {len(registry)} registry specs have an entry in RECHECKED")
+
+
 def gate() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", required=True)
@@ -132,7 +218,10 @@ def gate() -> int:
     allowed = set(Z3_FAMILIES) - set(cfg.get("drop_z3_allowed", []))
     decl = toml_loads(path.read_text())
     check(decl, set(specs.SPECS), dict(FAMILY_OF), allowed, rep)
+    recheck = case.parent / str(cfg["recheck"][0]) if cfg.get("recheck") else RECHECK_RS
+    check_rust_recheck(set(specs.SPECS), recheck, rep)
     st: Table = decl.get("scope_texts", {})
+    check_excludes([str(x) for x in st.get("exclude", [])], rep)
     texts = ([case.parent / t for t in cfg["texts"]] if "texts" in cfg
              else _globbed(CUSTODES, list(st.get("include", [])), list(st.get("exclude", []))))
     check_texts(texts, CUSTODES, rep)

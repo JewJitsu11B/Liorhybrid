@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ALLOWED_AXIOMS, ELAN_BIN, Report  # noqa: E402
 from custodes_cert import declcert, declledger as dl, sign  # noqa: E402
+from tests.conftest import keep_g3  # noqa: E402
 
 needs_lean = pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean toolchain (elan)")
 needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")
@@ -266,6 +267,7 @@ def run_g3(case: Path, monkeypatch: pytest.MonkeyPatch, spy: list[str]) -> tuple
     def no_preflight(*a: object, **k: object) -> None:
         return None
 
+    keep_g3(g3, monkeypatch)
     monkeypatch.setattr(g3, "run_preflight", no_preflight)
     monkeypatch.setattr(sys, "argv", ["g3_replay.py", "--target", str(case / "target.toml")])
     g3._OLEAN_SETS.clear()  # pyright: ignore[reportPrivateUsage]

@@ -43,6 +43,21 @@ def test_planted_workflow_is_refused(tmp_path: Path) -> None:
     assert cap.main([str(tmp_path)]) == 1
 
 
+@pytest.mark.parametrize("line,refused", [
+    ("      - { name: push, uses: ad-m/github-push-action@master }", True),
+    ('      - {"uses":"actions/checkout@v4"}', True),
+    ('        "uses": actions/checkout@v4', True),
+    ("        uses:", True),                          # the value is on the next line, where this reader does not look
+    ("        uses: *checkout", True),                # an alias: what it names cannot be read here
+    (f"      - {{ uses: actions/checkout@{SHA}, with: {{ fetch-depth: 0 }} }}", False),
+    (f'        "uses": "actions/checkout@{SHA}"', False),
+    ("        run: echo the job reuses: nothing", False),
+])
+def test_every_way_to_write_uses_is_read(line: str, refused: bool, tmp_path: Path) -> None:
+    (tmp_path / "w.yml").write_text(line + "\n", encoding="utf-8")
+    assert bool(cap.check_file(tmp_path / "w.yml")) is refused
+
+
 def test_missing_folder_is_an_error(tmp_path: Path) -> None:
     assert cap.main([str(tmp_path / "nope")]) == 2
 
@@ -53,4 +68,9 @@ def test_this_repositorys_workflows_pass() -> None:
     if (REPO.parent / "custodes").resolve() == REPO and root.is_dir():
         dirs.append(root)
     for d in dirs:
-        assert [f for p in sorted(d.glob("*.y*ml")) for f in cap.check_file(p)] == [], d
+        files = sorted(d.glob("*.y*ml"))
+        assert files and [f for p in files for f in cap.check_file(p)] == [], d
+        # and the check runs on GitHub, over every folder there is
+        job = (d / "repo-map.yml").read_text(encoding="utf-8")
+        folders = ".github/workflows custodes/.github/workflows" if d == root else ".github/workflows"
+        assert f"tools/check_action_pins.py {folders}\n" in job

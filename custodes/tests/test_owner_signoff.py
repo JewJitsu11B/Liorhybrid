@@ -1,0 +1,232 @@
+"""DRAFT. The owner sign-off publish mode (owner ruling R032, order of 19 December 2026): python/custodes_cert/releasegate.py
+`verify --owner-signoff`, tools/release_attach.py `--owner-signoff` and the pypi.yml jobs that run them.
+
+The mode publishes without a battery decision on the owner's approval of the `pypi` environment, so what it keeps is
+the commit and artifact binding (the 0.1.8.2 release went out from a stale commit). A fixture manifest for the tag's
+commit passes; each of these is refused: a manifest of another tree, a dist altered after the manifest, a missing
+sdist, a version that differs from pyproject.toml, an extra file in the dists folder, a manifest with no signoff
+field, a dist whose name carries another version. The signed receipt path is unchanged.
+
+No keys are needed: this mode checks no signature."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any, cast
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "python"))
+from custodes_cert import releasegate as rg  # noqa: E402
+
+VERSION = "0.1.9"
+WHEEL = f"custodiet_scientiam-{VERSION}-cp313-cp313-manylinux_2_28_x86_64.whl"
+SDIST = f"custodiet_scientiam-{VERSION}.tar.gz"
+
+
+def git(root: Path, *a: str) -> str:
+    return subprocess.run(["git", "-C", str(root), "-c", "user.email=t@t", "-c", "user.name=t", *a], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+class Signed:
+    """A checkout at a commit whose pyproject.toml carries VERSION, the built dists and a matching manifest."""
+
+    def __init__(self, tmp: Path) -> None:
+        self.root = tmp / "co"
+        self.root.mkdir()
+        (self.root / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{VERSION}"\n', encoding="utf-8")
+        git(self.root, "init", "-q")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "c")
+        self.commit = git(self.root, "rev-parse", "HEAD")
+        self.dists = tmp / "dists"
+        self.dists.mkdir()
+        (self.dists / WHEEL).write_bytes(b"wheel")
+        (self.dists / SDIST).write_bytes(b"sdist")
+        self.manifest = tmp / rg.OWNER_SIGNOFF_FILE
+        self.write()
+
+    def write(self, **override: object) -> None:
+        doc: dict[str, object] = dict(rg.owner_signoff_manifest(VERSION, rg.tree_of(self.root, self.commit), self.dists))
+        doc.update(override)
+        for k in [k for k, v in override.items() if v is None]:
+            del doc[k]
+        self.manifest.write_text(json.dumps(doc, sort_keys=True), encoding="utf-8")
+
+    def problems(self) -> list[str]:
+        return rg.owner_signoff_problems(self.root, self.commit, self.dists, self.manifest)
+
+    def cli(self) -> int:
+        return rg.main(["verify", "--owner-signoff", "--manifest", str(self.manifest), "--root", str(self.root),
+                        "--commit", self.commit, "--dists", str(self.dists)])
+
+
+@pytest.fixture
+def s(tmp_path: Path) -> Signed:
+    return Signed(tmp_path)
+
+
+def attach_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("release_attach", REPO / "tools" / "release_attach.py")
+    assert spec is not None and spec.loader is not None
+    ra = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ra)
+    return ra
+
+
+def test_owner_signoff_manifest_passes_and_says_owner_signed(s: Signed, capsys: pytest.CaptureFixture[str]) -> None:
+    assert s.problems() == []
+    assert s.cli() == 0
+    out = capsys.readouterr().out
+    assert "OWNER-SIGNED" in out and "not PASS" in out
+
+
+def test_manifest_is_integers_and_strings_only(s: Signed) -> None:
+    def walk(x: object) -> None:
+        if isinstance(x, dict):
+            d: dict[Any, Any] = x  # pyright: ignore[reportUnknownVariableType]
+            for k, v in d.items():
+                assert isinstance(k, str)
+                walk(cast(object, v))
+        else:
+            assert isinstance(x, (str, int)) and not isinstance(x, bool), x
+    doc: object = json.loads(s.manifest.read_bytes())
+    walk(doc)
+    assert json.loads(s.manifest.read_bytes())["schema"] == "custodes.ownersignoff/1"
+
+
+def test_wrong_tree_is_refused(s: Signed) -> None:
+    s.write(commit_tree="0" * 40)
+    assert any("is not the tree of the tag's commit" in p for p in s.problems())
+    assert s.cli() == 2
+
+
+def test_later_commit_is_refused(s: Signed) -> None:
+    """The stale-commit failure of 0.1.8.2: the manifest was made for one commit, the tag is on another."""
+    (s.root / "README").write_text("later\n", encoding="utf-8")
+    git(s.root, "add", "-A")
+    git(s.root, "commit", "-q", "-m", "later")
+    s.commit = git(s.root, "rev-parse", "HEAD")
+    assert any("is not the tree of the tag's commit" in p for p in s.problems())
+
+
+def test_dist_altered_after_the_manifest_is_refused(s: Signed) -> None:
+    (s.dists / SDIST).write_bytes(b"rebuilt sdist")
+    assert any(f"{SDIST} hashes to" in p for p in s.problems())
+    assert s.cli() == 2
+
+
+def test_missing_sdist_is_refused(s: Signed) -> None:
+    (s.dists / SDIST).unlink()
+    assert any("recorded in the manifest but not offered" in p for p in s.problems())
+    s.write(dists={WHEEL: rg.dist_hashes(s.dists)[WHEEL]})
+    assert any("at least one wheel and one sdist" in p for p in s.problems())
+
+
+def test_version_mismatch_is_refused(s: Signed) -> None:
+    s.write(version="0.1.8.2")
+    probs = s.problems()
+    assert any("is not the pyproject.toml version" in p for p in probs)
+    assert any("does not carry the manifest version" in p for p in probs)
+
+
+def test_dist_named_for_another_version_is_refused(s: Signed) -> None:
+    (s.dists / WHEEL).rename(s.dists / WHEEL.replace(VERSION, "0.1.8.2"))
+    s.write()
+    assert any("does not carry the manifest version" in p for p in s.problems())
+
+
+def test_extra_file_in_dists_is_refused(s: Signed) -> None:
+    (s.dists / f"custodiet_scientiam-{VERSION}-cp313-cp313-win_amd64.whl").write_bytes(b"extra")
+    assert any("does not record it" in p for p in s.problems())
+
+
+def test_manifest_without_signoff_is_refused(s: Signed) -> None:
+    s.write(signoff=None)
+    assert any("no signoff field" in p for p in s.problems())
+    s.write(signoff="signed by someone")
+    assert any("no signoff field" in p for p in s.problems())
+
+
+def test_no_manifest_or_bad_manifest_is_refused(s: Signed) -> None:
+    s.manifest.write_text("[1]", encoding="utf-8")
+    assert any("not a JSON object" in p for p in s.problems())
+    s.manifest.write_text("{", encoding="utf-8")
+    assert any("unreadable" in p for p in s.problems())
+    s.manifest.unlink()
+    assert any("no owner-signoff.json" in p for p in s.problems())
+
+
+def test_sabotage_without_the_tree_check_a_wrong_tree_passes(s: Signed, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sabotage: the commit binding removed, a manifest for another tree would pass; the binding is load-bearing."""
+    s.write(commit_tree="0" * 40)
+    assert s.problems()
+
+    def fake_tree(root: Path, rev: str) -> str:
+        return "0" * 40
+
+    monkeypatch.setattr(rg, "tree_of", fake_tree)
+    assert s.problems() == []
+
+
+def test_old_receipt_path_is_unchanged(tmp_path: Path) -> None:
+    """The receipt verify still refuses a missing receipt and still demands --receipt and --report."""
+    s = Signed(tmp_path)
+    assert any("no receipt.json" in p for p in rg.problems(tmp_path / "receipt.json", tmp_path / "report.json",
+                                                            s.root, s.commit, s.dists))
+    with pytest.raises(SystemExit):
+        rg.main(["verify", "--root", str(s.root), "--commit", s.commit, "--dists", str(s.dists)])
+    with pytest.raises(SystemExit):
+        rg.main(["verify", "--owner-signoff", "--root", str(s.root), "--commit", s.commit, "--dists", str(s.dists)])
+
+
+def test_release_attach_owner_signoff_dry_run(s: Signed, capsys: pytest.CaptureFixture[str]) -> None:
+    """release_attach.py --owner-signoff: builds the manifest from the dists and the HEAD tree, checks it, attaches
+    owner-signoff.json and the dists and no receipt files. Dry run: nothing is created."""
+    ra = attach_module()
+    out = s.manifest.parent / "built" / "owner-signoff.json"
+    out.parent.mkdir()
+    probs, cmd = ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, s.commit, out)
+    assert probs == [], probs
+    assert cmd[:4] == ["gh", "release", "create", f"v{VERSION}"] and cmd[cmd.index("--target") + 1] == s.commit
+    names = {Path(c).name for c in cmd}
+    assert "owner-signoff.json" in names and {WHEEL, SDIST} <= names
+    assert not {"receipt.json", "receipt.json.sig", "report.json", "report.json.sig"} & names
+    assert any("OWNER-SIGNED" in c for c in cmd)
+    s.manifest = out
+    assert s.problems() == []
+    # a bad target is refused, and an extra non-dist file does not become an asset
+    probs, _ = ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, "abc", out)
+    assert any("not a full commit id" in p for p in probs)
+    # the CLI path, dry run
+    setattr(ra, "ROOT", s.root)
+    assert ra.main(["--owner-signoff", "--dists", str(s.dists), "--target", s.commit, "--manifest-out", str(out),
+                    "--dry-run"]) == 0
+    assert "gh release create" in capsys.readouterr().out
+    with pytest.raises(SystemExit):      # neither --owner-signoff nor --report-dir
+        ra.main(["--dists", str(s.dists), "--target", s.commit])
+
+
+def test_release_attach_owner_signoff_refuses_a_missing_sdist(s: Signed) -> None:
+    ra = attach_module()
+    (s.dists / SDIST).unlink()
+    probs, _ = ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, s.commit, s.manifest.parent / "m.json")
+    assert any("at least one wheel and one sdist" in p for p in probs)
+
+
+def test_workflow_has_both_modes_and_the_environment() -> None:
+    wf = (REPO / ".github" / "workflows" / "pypi.yml").read_text(encoding="utf-8")
+    pub = wf[wf.index("\n  publish:"):]
+    pub = pub[:pub.index("\n  # ", 1)] if "\n  # " in pub[1:] else pub
+    dec = wf[wf.index("\n  release-decision:"):wf.index("\n  publish:")]
+    assert "environment: pypi" in pub
+    for job in (dec, pub):
+        assert "releasegate verify --owner-signoff" in job and "owner-signoff.json" in job
+        assert "releasegate verify --root" in job and "--receipt" in job      # the receipt path, unchanged
+    assert "R032" in wf and "OWNER-SIGNED" in wf and "0.1.8.2" in wf

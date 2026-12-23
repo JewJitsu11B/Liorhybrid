@@ -87,6 +87,8 @@ General rule for every cache below:
 - A hit is reported as **REUSED (receipt id, original run id, date)**, a status distinct from PASS, as WAIVED is
   today. A reader can always see which verdicts were recomputed in this run.
 - Release runs (`--no-waivers`) run fully cold, or accept only receipts signed by the release key (section 3.5).
+  Superseded 19 December 2026 (A30 as amended, `docs/plans/V0.1.8_PLAN.md`): a release is warm by default and
+  reuses only verified signed receipts and ledger entries; `--release --cold` is the cold release (v0.2).
 - Failing verdicts are never cached (as `common.py:247` already does for the audit).
 
 ### 3.1 G3: cache the replay keyed on the export bytes (recommended)
@@ -165,7 +167,8 @@ the same thing and avoids re-running all 955.
   forgot. Caching it would remove the one signal that detects a bad key.
 - **G3's replay on a miss**: always fresh processes and an empty environment, as now. The cache only ever reuses
   the verdict of such a fresh replay of the identical bytes; it never shares a warm kernel environment.
-- **Release runs**: cold, or receipts signed by the release key only.
+- **Release runs**: cold, or receipts signed by the release key only. Superseded 19 December 2026 (A30 as
+  amended): warm by default through verified signed receipts and ledger entries; `--release --cold` for v0.2.
 
 ### 3.6 v0.1.8 signed run certificates as cache receipts
 

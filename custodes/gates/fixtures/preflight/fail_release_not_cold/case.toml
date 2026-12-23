@@ -1,4 +1,6 @@
+# A30 as amended: a release with --cold whose environment lacks CUSTODES_COLD=1.
 [case]
 check = "flags"
 release = true
+cold_flag = true
 cold = false

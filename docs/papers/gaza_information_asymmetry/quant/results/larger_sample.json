@@ -1,0 +1,604 @@
+{
+ "note": "Counts only; no text, identifiers or handles. Simple random sample of 270 posts per frame from the two Reddit frames, seed 20261222, coded blind by two language-model coders with a third coder on splits. Target/act (Section 6), structural (Section 7) and register (Section 8) passes of the codebook. Estimates are finite-population Jeffreys posterior means with 95% intervals.",
+ "design": "simple random sample, 270 per frame, seed 20261222",
+ "agreement": {
+  "target": {
+   "agreement": 0.833,
+   "kappa": 0.766
+  },
+  "act": {
+   "agreement": 0.904,
+   "kappa": 0.831
+  },
+  "disputed_posts": 97,
+  "register_split_posts": 7,
+  "posts": 540,
+  "euphemism_split_posts": 2
+ },
+ "frames": {
+  "r/Palestine": {
+   "n": 270,
+   "N": 4316,
+   "target": {
+    "G": 34,
+    "O": 36,
+    "L": 70,
+    "N": 126,
+    "A": 4
+   },
+   "act": {
+    "A0": 130,
+    "A1": 132,
+    "A2": 5,
+    "A3": 3
+   },
+   "elim": {
+    "x": 3,
+    "mean_lo_hi": [
+     0.0128,
+     0.0032,
+     0.0287
+    ]
+   },
+   "armed": {
+    "x": 5,
+    "mean_lo_hi": [
+     0.0202,
+     0.0074,
+     0.0394
+    ]
+   },
+   "any_A3": {
+    "x": 3,
+    "mean_lo_hi": [
+     0.0128,
+     0.0032,
+     0.0287
+    ]
+   },
+   "A3_by_target": {
+    "G": 3,
+    "O": 0,
+    "L": 0,
+    "N": 0,
+    "A": 0
+   },
+   "struct": {
+    "I1": {
+     "x": 12,
+     "mean_lo_hi": [
+      0.046,
+      0.025,
+      0.073
+     ]
+    },
+    "I2": {
+     "x": 2,
+     "mean_lo_hi": [
+      0.0091,
+      0.0016,
+      0.0229
+     ]
+    },
+    "I3": {
+     "x": 1,
+     "mean_lo_hi": [
+      0.0054,
+      0.0005,
+      0.0167
+     ]
+    },
+    "P1": {
+     "x": 4,
+     "mean_lo_hi": [
+      0.0165,
+      0.0053,
+      0.0341
+     ]
+    },
+    "P2": {
+     "x": 26,
+     "mean_lo_hi": [
+      0.0977,
+      0.0663,
+      0.1344
+     ]
+    },
+    "P3": {
+     "x": 2,
+     "mean_lo_hi": [
+      0.0091,
+      0.0016,
+      0.0229
+     ]
+    },
+    "W1": {
+     "x": 3,
+     "mean_lo_hi": [
+      0.0128,
+      0.0032,
+      0.0287
+     ]
+    },
+    "V": {
+     "x": 109,
+     "mean_lo_hi": [
+      0.404,
+      0.3482,
+      0.4611
+     ]
+    },
+    "E": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "C": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "SoS": {
+     "x": 9,
+     "mean_lo_hi": [
+      0.0349,
+      0.0171,
+      0.0591
+     ]
+    },
+    "SoS_without_contested": {
+     "x": 9,
+     "mean_lo_hi": [
+      0.0349,
+      0.0171,
+      0.0591
+     ]
+    }
+   },
+   "struct_overlap": {
+    "I1_in_V": 9,
+    "I1_not_V": 3,
+    "I2_in_V": 0,
+    "I2_not_V": 2,
+    "I2_or_elim": 3,
+    "elim_without_I2": 1
+   },
+   "register": {
+    "K1": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "K3": {
+     "x": 1,
+     "mean_lo_hi": [
+      0.0054,
+      0.0005,
+      0.0167
+     ]
+    },
+    "K4": {
+     "x": 3,
+     "mean_lo_hi": [
+      0.0128,
+      0.0032,
+      0.0287
+     ]
+    },
+    "K1H": {
+     "x": 3,
+     "mean_lo_hi": [
+      0.0128,
+      0.0032,
+      0.0287
+     ]
+    },
+    "K3H": {
+     "x": 1,
+     "mean_lo_hi": [
+      0.0054,
+      0.0005,
+      0.0167
+     ]
+    },
+    "K4H": {
+     "x": 5,
+     "mean_lo_hi": [
+      0.0202,
+      0.0074,
+      0.0394
+     ]
+    },
+    "K2_any": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "K2H_any": {
+     "x": 2,
+     "mean_lo_hi": [
+      0.0091,
+      0.0016,
+      0.0229
+     ]
+    }
+   },
+   "register_K2_by_entity": {
+    "ISR": 0,
+    "PAL": 0,
+    "OTH": 0,
+    "G": 0
+   },
+   "register_K2H_by_entity": {
+    "ISR": 2,
+    "PAL": 0,
+    "OTH": 0,
+    "G": 0
+   },
+   "register_other": {
+    "any_K": 3,
+    "any_K_H": 9,
+    "K1_with_I1or_I2": 0,
+    "K1_with_V": 0,
+    "harsh_adds": {
+     "K1": 3,
+     "K2": 2,
+     "K3": 0,
+     "K4": 2
+    }
+   },
+   "euphemism": {
+    "VE": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "SoS2": {
+     "x": 9,
+     "mean_lo_hi": [
+      0.0349,
+      0.0171,
+      0.0591
+     ]
+    },
+    "VE_adds_to_SoS": 0,
+    "VE_with_I2": 0,
+    "VE_not_V": 0
+   },
+   "permission": {
+    "category_malice_or_guilt": 30,
+    "power_claim": 4,
+    "contempt_claim": 3,
+    "power_and_contempt": 0,
+    "norm_suspension": 2,
+    "norm_suspension_with_category": 1,
+    "category_with_veneer": 17
+   },
+   "levels": {
+    "level1_explicit": 3,
+    "level2_legitimation": 9,
+    "level3_any_conditioning_field": 36,
+    "conditioning_without_level1": 35,
+    "conditioning_without_level1_or_2": 27,
+    "level1_without_conditioning": 2,
+    "level1_and_conditioning": 1
+   }
+  },
+  "r/Israel": {
+   "n": 270,
+   "N": 4213,
+   "target": {
+    "G": 50,
+    "O": 65,
+    "L": 41,
+    "N": 107,
+    "A": 7
+   },
+   "act": {
+    "A0": 122,
+    "A1": 118,
+    "A2": 19,
+    "A3": 11
+   },
+   "elim": {
+    "x": 9,
+    "mean_lo_hi": [
+     0.0349,
+     0.0171,
+     0.0591
+    ]
+   },
+   "armed": {
+    "x": 17,
+    "mean_lo_hi": [
+     0.0645,
+     0.0394,
+     0.0954
+    ]
+   },
+   "any_A3": {
+    "x": 11,
+    "mean_lo_hi": [
+     0.0423,
+     0.0223,
+     0.0684
+    ]
+   },
+   "A3_by_target": {
+    "G": 9,
+    "O": 1,
+    "L": 0,
+    "N": 0,
+    "A": 1
+   },
+   "struct": {
+    "I1": {
+     "x": 12,
+     "mean_lo_hi": [
+      0.046,
+      0.0252,
+      0.0731
+     ]
+    },
+    "I2": {
+     "x": 10,
+     "mean_lo_hi": [
+      0.0386,
+      0.0197,
+      0.0638
+     ]
+    },
+    "I3": {
+     "x": 7,
+     "mean_lo_hi": [
+      0.0276,
+      0.0121,
+      0.0494
+     ]
+    },
+    "P1": {
+     "x": 2,
+     "mean_lo_hi": [
+      0.0091,
+      0.0017,
+      0.023
+     ]
+    },
+    "P2": {
+     "x": 20,
+     "mean_lo_hi": [
+      0.0755,
+      0.0482,
+      0.1087
+     ]
+    },
+    "P3": {
+     "x": 1,
+     "mean_lo_hi": [
+      0.0054,
+      0.0005,
+      0.0166
+     ]
+    },
+    "W1": {
+     "x": 6,
+     "mean_lo_hi": [
+      0.0239,
+      0.0097,
+      0.0444
+     ]
+    },
+    "V": {
+     "x": 51,
+     "mean_lo_hi": [
+      0.19,
+      0.1469,
+      0.2371
+     ]
+    },
+    "E": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "C": {
+     "x": 2,
+     "mean_lo_hi": [
+      0.0091,
+      0.0017,
+      0.023
+     ]
+    },
+    "SoS": {
+     "x": 5,
+     "mean_lo_hi": [
+      0.0202,
+      0.0074,
+      0.0394
+     ]
+    },
+    "SoS_without_contested": {
+     "x": 5,
+     "mean_lo_hi": [
+      0.0202,
+      0.0074,
+      0.0394
+     ]
+    }
+   },
+   "struct_overlap": {
+    "I1_in_V": 5,
+    "I1_not_V": 7,
+    "I2_in_V": 2,
+    "I2_not_V": 8,
+    "I2_or_elim": 14,
+    "elim_without_I2": 4
+   },
+   "register": {
+    "K1": {
+     "x": 3,
+     "mean_lo_hi": [
+      0.0128,
+      0.0033,
+      0.0287
+     ]
+    },
+    "K3": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "K4": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "K1H": {
+     "x": 6,
+     "mean_lo_hi": [
+      0.0239,
+      0.0097,
+      0.0444
+     ]
+    },
+    "K3H": {
+     "x": 0,
+     "mean_lo_hi": [
+      0.0017,
+      0.0,
+      0.0088
+     ]
+    },
+    "K4H": {
+     "x": 1,
+     "mean_lo_hi": [
+      0.0054,
+      0.0005,
+      0.0166
+     ]
+    },
+    "K2_any": {
+     "x": 5,
+     "mean_lo_hi": [
+      0.0202,
+      0.0074,
+      0.0394
+     ]
+    },
+    "K2H_any": {
+     "x": 6,
+     "mean_lo_hi": [
+      0.0239,
+      0.0097,
+      0.0444
+     ]
+    }
+   },
+   "register_K2_by_entity": {
+    "ISR": 0,
+    "PAL": 3,
+    "OTH": 2,
+    "G": 0
+   },
+   "register_K2H_by_entity": {
+    "ISR": 0,
+    "PAL": 4,
+    "OTH": 2,
+    "G": 0
+   },
+   "register_other": {
+    "any_K": 8,
+    "any_K_H": 11,
+    "K1_with_I1or_I2": 1,
+    "K1_with_V": 1,
+    "harsh_adds": {
+     "K1": 3,
+     "K2": 1,
+     "K3": 0,
+     "K4": 1
+    }
+   },
+   "euphemism": {
+    "VE": {
+     "x": 5,
+     "mean_lo_hi": [
+      0.0202,
+      0.0074,
+      0.0394
+     ]
+    },
+    "SoS2": {
+     "x": 6,
+     "mean_lo_hi": [
+      0.0239,
+      0.0097,
+      0.0444
+     ]
+    },
+    "VE_adds_to_SoS": 1,
+    "VE_with_I2": 2,
+    "VE_not_V": 2
+   },
+   "permission": {
+    "category_malice_or_guilt": 26,
+    "power_claim": 2,
+    "contempt_claim": 6,
+    "power_and_contempt": 0,
+    "norm_suspension": 1,
+    "norm_suspension_with_category": 1,
+    "category_with_veneer": 12
+   },
+   "levels": {
+    "level1_explicit": 14,
+    "level2_legitimation": 6,
+    "level3_any_conditioning_field": 39,
+    "conditioning_without_level1": 33,
+    "conditioning_without_level1_or_2": 30,
+    "level1_without_conditioning": 8,
+    "level1_and_conditioning": 6
+   }
+  }
+ },
+ "seeded_euphemism": {
+  "ISR": {
+   "coded_items": 4,
+   "VE_both": 4,
+   "VE_either": 4,
+   "V_coder1": 0,
+   "benign_items": 4,
+   "benign_VE_either": 0
+  },
+  "PAL": {
+   "coded_items": 4,
+   "VE_both": 3,
+   "VE_either": 4,
+   "V_coder1": 3,
+   "benign_items": 4,
+   "benign_VE_either": 0
+  }
+ }
+}

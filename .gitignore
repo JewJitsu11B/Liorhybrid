@@ -80,8 +80,10 @@ checkpoints/
 *.nsys-rep
 *.pt
 *.pth
-data/
+data/*
 !data/sample/
+!data/vault/
+data/vault/hook_errors.log
 data/sample/*.txt
 
 # Temporary/standalone test files
@@ -94,3 +96,12 @@ test_*_integration.py
 *level*.png
 alpha_interpolation.png
 associator_magnitude.png
+
+# R039: generated documentation is untracked; CI publishes it from each commit (.github/workflows/generated-docs.yml).
+# Registered with tracked = false in custodes/tools/generated.toml; tests/test_untracked_generated.py fails if one is tracked.
+/REPO_MAP.md
+/REPO_MAP.pdf
+/custodes/REPO_MAP.md
+/custodes/REPO_MAP.pdf
+/custodes/FEATURES_AND_FIXTURES.md
+/custodes/FEATURES_AND_FIXTURES.pdf

@@ -1,6 +1,5 @@
-# Fails a push or pull request whose REPO_MAP.md does not match the tracked files. Fix it by
-# committing with the pre-commit hook enabled (git config core.hooksPath .githooks), or by running
-#   python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam"
+# R039: REPO_MAP.md is untracked build output. This job fails a push or pull request when the map generator fails or is
+# not deterministic (a second generation differs from the first). The map itself is published by generated-docs.yml.
 name: repo map
 
 on:
@@ -16,7 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: |
-          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" --check
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" --no-pdf
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" --no-pdf --check
       - name: drafts record (docs/drafts/README.md)
         run: python3 tools/drafts.py check
   action-pins:
