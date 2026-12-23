@@ -87,9 +87,18 @@ def test_without_the_environment_the_program_ends_with_2(args: list[str], tmp_pa
 def ends(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, runs: list[tuple[int, list[str]]], missed: str = "") -> int:
     """The exit code of the step when its two programs end like this."""
     calls = iter(runs)
-    monkeypatch.setattr(TOOL, "installed_site", lambda _venv: tmp_path)
-    monkeypatch.setattr(TOOL, "program", lambda *_command: next(calls))
-    monkeypatch.setattr(TOOL, "planted", lambda _python: [{"id": x, "caught": x != missed, "why": ""} for x in FAULTS])
+
+    def installed_site(_venv: Path) -> Path:
+        return tmp_path
+
+    def program(*_command: object) -> tuple[int, list[str]]:
+        return next(calls)
+
+    def planted(_python: Path) -> list[dict[str, object]]:
+        return [{"id": x, "caught": x != missed, "why": ""} for x in FAULTS]
+    monkeypatch.setattr(TOOL, "installed_site", installed_site)
+    monkeypatch.setattr(TOOL, "program", program)
+    monkeypatch.setattr(TOOL, "planted", planted)
     return int(TOOL.main(["--result", str(tmp_path / "result.json")]))
 
 

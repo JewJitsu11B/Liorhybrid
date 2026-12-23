@@ -62,7 +62,7 @@ def test_z3_refutes_or_refuses_every_fault_for_its_own_reason() -> None:
 
 def test_z3_reads_at_most_400_weights(tmp_path: Path) -> None:
     """The limit of the decoder, with weights that the factor 1 covers, none of them 0."""
-    paths = []
+    paths: list[Path] = []
     for n in (394, 395):        # the two other stages list 3 weights each
         cert = json.loads((ROOT / "python" / "corpus" / "imaging" / "stack_pass.json").read_text(encoding="utf-8"))
         cert["data"]["kernel"][0] = [f"1/{n}"] * n

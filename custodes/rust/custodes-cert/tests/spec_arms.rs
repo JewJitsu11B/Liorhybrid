@@ -95,7 +95,8 @@ fn enc_vec(v: &[Q]) -> Value {
 /// A chain with one weight of 1/n in each place: stage i lists `sizes[i]` weights, its factor is 1.
 fn many_weights(sizes: &[usize]) -> Map<String, Value> {
     let n = sizes.len();
-    let kernel: Vec<Vec<String>> = sizes.iter().map(|k| vec![enc_q(&Q::new(1.into(), (*k as i64).into())); *k]).collect();
+    let kernel: Vec<Vec<String>> =
+        sizes.iter().map(|k| vec![enc_q(&Q::new(1.into(), (*k as i64).into())); *k]).collect();
     let data = json!({"n": n, "d0": "0", "kind": vec!["exact"; n], "e_source": vec!["proved"; n], "e": vec!["0"; n],
         "L": vec!["1"; n], "kernel": kernel, "U": "0", "M": "0", "t": "1", "dominant": 0, "scope": "all_inputs",
         "verdict": "pass"});

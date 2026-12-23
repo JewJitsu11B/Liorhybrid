@@ -610,6 +610,7 @@ def test_another_statement_is_seen_in_the_text(module: str, names: list[str], ch
     ("Verdict", "else if t < M then .fail", "else if t ≤ M then .fail", "verdictQ"),
     ("Verdict", "(decide (c.scope = .listedInputs) || c.stages.all (fun s => decide (s.src ≠ .measured))) &&\n", "", "checkStack"),
     ("Verdict", " && c.stages.all Stage.ok &&\n", " &&\n", "checkStack"),
+    ("Verdict", ".sum ≤ 400)", ".sum ≤ 401)", "checkStack"),
     ("Verdict", " && decide (c.M ≤ c.U) &&\n", " &&\n", "checkStack"),
     ("Verdict", "      | .otherStage, .declared => true\n", "      | .otherStage, _ => true\n", "Stage.ok"),
     ("Verdict", "decide (1 / 2 ≤ s.e)", "decide (0 ≤ s.e)", "Stage.ok"),
@@ -635,15 +636,6 @@ def test_a_wrong_definition_is_seen_in_the_text(module: str, old: str, new: str,
 
 # ------------------------------------------------------------------------------------------- the modules compile
 
-def print_statements() -> str:
-    """The shared text that prints every declaration, without the equations that Lean 4.35.0 refuses to derive: those of
-    some helpers it makes for a structure or an inductive type. Their type and value are printed like the others."""
-    line = "    if c matches .defnInfo _ && !n.isInternalDetail then\n"
-    shared = str(PIN["Verdict"].PRINT_STATEMENTS)
-    assert shared.count(line) == 1
-    return shared.replace(line, line.replace(" then", " && (← getEnv).areRealizationsEnabledForConst n then"))
-
-
 def lean_run(path: Path) -> tuple[int, str]:
     r = subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT / "lean", capture_output=True, text=True, timeout=900)
     return r.returncode, r.stdout + r.stderr
@@ -660,7 +652,7 @@ def by_lean(module: str, source: str, tmp_path: Path) -> tuple[int, dict[str, se
     code, the axioms of every theorem the source states, every declaration as Lean elaborates it, and the output."""
     names = re.findall(r"^theorem ([\w.]+)", source, re.M)
     path = tmp_path / f"{module}Copy.lean"
-    path.write_text(source + "".join(f"\n#print axioms Custodes.Imaging.{n}" for n in names) + print_statements(), encoding="utf-8")
+    path.write_text(source + "".join(f"\n#print axioms Custodes.Imaging.{n}" for n in names) + str(PIN["Verdict"].PRINT_STATEMENTS), encoding="utf-8")
     code, out = lean_run(path)
     axioms = axioms_in(out)
     assert set(axioms) == set(names) and len(names) == len(set(names)) > 0, out

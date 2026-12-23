@@ -23,7 +23,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from custodes_cert import api, runner  # noqa: E402
+from custodes_cert import api, runner, selftest  # noqa: E402
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -121,6 +121,34 @@ DECLARED = {
     "legal_burden": "45106c0a5dd296e8",
     "imaging_budget": "995132d8da7db779",
     "imaging_loops": "c6e00bf1b959c88f",
+}
+# text that no other check reads -> its hash, for what steps LG and 5 to 13b brought: titles, descriptions, reasons, limits, conditions. If
+# only a hash differs here, read the text against what it speaks of before the new one is put in
+READ: dict[str, str] = {
+    "family imaging": "2810381d01b5550f",
+    "step z3": "02589c1f65beaf71",
+    "step imaging": "d5c1454ee77cbea7",
+    "tool imaging": "aac9ed38fb4f4da0",
+    "baseline legal_pairs": "6a948a5d74d8b745",
+    "baseline imaging": "0062942a807a8203",
+    "baseline imaging_specs": "39c62c200e788b38",
+    "baseline imaging_budget": "7a9e4b8c7f58b7c0",
+    "baseline imaging_loops": "46ca05ee4565326a",
+    "not in the paper legal_pairs": "8558cdba1461d83f",
+    "not in the paper imaging": "215d578fe95a109a",
+    "not in the paper imaging_specs": "e2b972614783e4dc",
+    "not in the paper imaging_budget": "e2b972614783e4dc",
+    "not in the paper imaging_loops": "af361f4526c6ad86",
+    "lean tests test_imaging_stack.py": "a367a88ce739fdac",
+    "lean tests test_imaging_specs.py": "cc2b78d6786d72e0",
+    "lean tests test_legal_pairs.py": "ad773fd7e52a7990",
+    "lean tests test_imaging_rules.py": "616780762dd25e53",
+    "lean tests test_imaging_budget.py": "317b1c049721ad64",
+    "lean tests test_imaging_loops.py": "b1ecf4e5007643a6",
+    "conditions Q.img_grid": "0fa81b08509ca71d",
+    "conditions Q.img_stack": "a8d822d67f85da4c",
+    "planted faults of the sweep": "074afb0e21e66302",
+    "changes that are no faults": "6ef5f2619364ed7c",
 }
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
@@ -320,3 +348,37 @@ def test_the_text_of_every_library_family_is_the_one_that_was_read() -> None:
             if key != "id":
                 changed = {**f, key: value.replace(" ", "  ", 1) + "." if isinstance(value, str) else value[1:]}
                 assert declared_otherwise([*others, changed]) == [f["id"]], (f["id"], key)
+
+
+# ------------------------------------------------------------------------------------------- the texts that only a reader checks
+
+def texts() -> dict[str, object]:
+    def table(path: str) -> dict[str, Any]:
+        return toml_loads((ROOT / path).read_text(encoding="utf-8"))
+    steps, lean = table("steps.toml"), table("tests/ci_needs.toml")["file"]
+    counts = json.loads((ROOT / "tests" / "baseline_counts.json").read_text(encoding="utf-8"))
+    conditions = {c["spec_id"]: c for c in table("python/faults/conditions.toml")["spec"]}
+    faults = table("tools/independent/fixtures/z3/faults.toml")["fault"]
+    out: dict[str, object] = {f"family {f['id']}": f for f in table("gates/g8_family_scope.toml")["family"] if f["id"] == "imaging"}
+    out |= {f"step {s['id']}": [s["title"], s["description"], s["needs"], s["scope"].get("families")] for s in steps["step"] if s["id"] in ("z3", "imaging")}
+    out["tool imaging"] = steps["tool"]["imaging"]
+    names = ("legal_pairs", "imaging", "imaging_specs", "imaging_budget", "imaging_loops")
+    out |= {f"baseline {n}": counts[f"_about_{n}"] for n in names}
+    out |= {f"not in the paper {n}": table("docs/explainer/claims.toml")["not_in_total"][f"check_{n}"] for n in names}
+    out |= {f"lean tests {f['path']}": f["why"] for f in lean if re.match("test_(imaging|legal)", f["path"])}
+    out |= {f"conditions {k}": c for k, c in conditions.items() if k.startswith("Q.img_")}
+    out["planted faults of the sweep"] = [f for f in faults if f["id"].startswith("z3_img_")]
+    out["changes that are no faults"] = [list(e) for e in selftest.STILL_TRUE if e[0].startswith("img_")]
+    return out
+
+
+def read_otherwise(found: dict[str, object]) -> list[str]:
+    now = {k: hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:16] for k, v in found.items()}
+    return sorted({k for k, _ in set(now.items()) ^ set(READ.items())})
+
+
+def test_the_texts_are_the_ones_that_were_read() -> None:
+    found = texts()
+    assert read_otherwise(found) == []
+    for k, v in found.items():
+        assert read_otherwise({x: y for x, y in found.items() if x != k}) == read_otherwise({**found, k: [v]}) == [k]

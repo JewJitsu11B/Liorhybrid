@@ -737,6 +737,14 @@ fn recheck_every_spec() {
     }
     println!("planted faults per condition: {}", PLANTED.len());
 
+    // a rounding stage may name a measured error, below 1/2 as well, for a claim about the listed inputs
+    let mut c = Certificate::from_json(&read(&base_dir.join("img_stack.json"))).unwrap();
+    c.data["e_source"][1] = json!("measured");
+    c.data["e"][1] = json!("0");
+    c.data["U"] = json!("7/2");
+    c.data["scope"] = json!("listed_inputs");
+    t.check("img_stack: a measured rounding error of 0 is agreed with", rc(&c) == RecheckOutcome::Agrees);
+
     // 5. the Arrow CNF against the producer's DIMACS files
     for (n, m, file) in [(2, 3, "arrow_2x3_all.cnf"), (3, 3, "arrow_3x3_all.cnf")] {
         let text = read(&py.join("corpus").join("sat").join("src").join(file));
