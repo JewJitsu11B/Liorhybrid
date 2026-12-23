@@ -1,0 +1,65 @@
+DOC: docs/manual/FM_3-21_LEAN_rev20.pdf
+CREATED: 2026-12-23T18:14:25Z
+SOURCE: docs/manual/src/fm_rev20
+
+Figure review of the first draft of rev. 20, which accompanies the work on v0.1.9. Its source starts from the last text
+of rev. 19, whose figures were reviewed one by one earlier the same day against the main branch at 49c427a (tenth pass
+in the rev. 19 record). This review rests on that pass and does not repeat it. It adds three checks: every figure file
+was compared with the reviewed one (27 of 28 files are identical, only fig_roadmap differs); the 82 files changed on main
+between 49c427a and 746992c (pull requests 158 to 160) were read as a list against the figures; and the scripts
+that recompute figure values were run again.
+
+## Currency
+
+- fig_roadmap: CHANGED. The semiotics and imaging boxes said what was planned; steps of both are now built or checked on
+  branches. The boxes give those states and the caption says what yellow and purple stand for. It goes out of date
+  with the next merge of a v0.1.9 step.
+- fig_orgchart: unchanged, and true at 49c427a, the commit its caption names. Its count of 417 planted cases is older than
+  pull request 159, which adds six case folders (three for G7, three for the preflight). The new total was not
+  measured, so the figure keeps the dated count; it has to be counted again with the v0.1.9 battery. The override
+  ledger is merged but not installed for use, so its box stays as it is.
+
+| Figure, file identical to the reviewed one | What it rests on |
+| --- | --- |
+| fig_loop | concept, no state in it |
+| fig_snap | toy problem |
+| fig_ratchet | illustration |
+| fig_flow | release decision and outcomes, at 49c427a |
+| fig_verdict | rule on illustrative intervals |
+| fig_kan | recomputed today by python/check_inference_figs.py, 8 of 8 |
+| fig_lp | three certificates of the corpus, unchanged |
+| fig_review | the run of 18 December; the red gap is closed on main and still true of the released 0.1.8.3 |
+| fig_bench | counts of the run of 18 December |
+| fig_witness | 46 specs with a Rust re-check, advisory |
+| fig_g3cost | dated measurements |
+| fig_g3time | dated measurements; still no completed release battery |
+| fig_runcost | dated measurements |
+| fig_address | planned, nothing built |
+| fig_games | equilibria of fixed payoffs |
+| fig_synth | the run of 18 December |
+| fig_duties | planned, nothing built |
+| fig_pipeline | inputs of G3, no gate added since |
+| fig_torus | recomputed today by python/check_explainer_figs.py, 8 of 8 |
+| fig_mediation | recomputed today by python/check_inference_figs.py, 8 of 8 |
+| fig_causal_mediation | proposed formulation, as its caption says |
+| fig_causal_moderation | hypothetical numbers, as its caption says |
+| fig_causal_fiber | follows from the two marginals |
+| fig_band | design candidate, illustrative values |
+| fig_runs, fig_runs_data | runs of 18 and 19 December; runs_v0182.py --check: equal to the run directories |
+
+## Accuracy
+
+- fig_roadmap: each state was compared with the reports of the independent checks of steps 1 to 3, 5, 6, 8, 10 and 11
+  and with the build reports of steps 4b, 4c and 7. "Checked" stands only where a check ended with the verdict sound.
+  The page was rendered and looked at: no box overlaps another in the v0.1.9 column.
+
+## Relevance
+
+- Every figure of rev. 19 is still referenced. The passage that rev. 20 drops, the day-by-day record of updates, held no
+  figure, so none lost its place.
+
+## New figures
+
+- Considered and not added: a chart of the v0.1.9 steps by state. The table in the new section carries the same facts
+  together with what each step decides, and the states change within hours; the roadmap shows the summary.
+- To add when the v0.1.9 battery has run: its row in fig_runs and its step times in fig_runcost.

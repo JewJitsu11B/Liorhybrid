@@ -1,0 +1,69 @@
+% Rev. 19 figure: benchmark results, measured counts only.
+% Source: ~/paper-review-0181/SUMMARY.tex, Results table (18 December 2026).
+%   n-Lemmas 13: 105 claims, 86 verified, 1 with hyp., 1 refuted; corrections 0 err, 0 gap, 2 imprec., 1 pres.
+%   Strong CP v17.1: 57, 40, 0, 4; 2, 0, 1, 1
+%   FTA Matrix 5: 113, 79, 7, 2; 2, 3, 2, 2
+%   FTA Category 3: 87, 54, 9, 3; 3, 2, 4, 2
+% "rest" = claims minus (verified + with hyp. + refuted): 17, 13, 25, 21. The summary does not break it down.
+% Scale: (a) 0.05 cm per claim; (b) 0.5 cm per correction.
+\begin{tikzpicture}[font=\scriptsize,
+  seg/.style={draw=black!60,line width=0.3pt},
+  vcol/.style={fill=green!45!black!55},
+  hcol/.style={fill=green!25},
+  rcol/.style={fill=red!60},
+  ocol/.style={fill=black!12},
+  ecol/.style={fill=red!60},
+  gcol/.style={fill=orange!60},
+  icol/.style={fill=blue!30},
+  pcol/.style={fill=black!15}]
+% ---------------- (a) claims by verdict ----------------
+\node[anchor=west,font=\small\bfseries] at (-3.2,1.0) {(a) claims by verdict};
+\def\sc{0.05}
+% helper: \bar{y}{name}{verified}{hyp}{refuted}{rest}{total}
+\newcommand{\benchbar}[7]{%
+  \node[anchor=east,align=right] at (-0.1,#1) {#2};
+  \pgfmathsetmacro{\xa}{#3*\sc}\pgfmathsetmacro{\xb}{\xa+#4*\sc}\pgfmathsetmacro{\xc}{\xb+#5*\sc}\pgfmathsetmacro{\xd}{\xc+#6*\sc}
+  \draw[seg,vcol] (0,#1-0.2) rectangle (\xa,#1+0.2);
+  \draw[seg,hcol] (\xa,#1-0.2) rectangle (\xb,#1+0.2);
+  \draw[seg,rcol] (\xb,#1-0.2) rectangle (\xc,#1+0.2);
+  \draw[seg,ocol] (\xc,#1-0.2) rectangle (\xd,#1+0.2);
+  \node[anchor=center,text=white,font=\scriptsize\bfseries] at (\xa/2,#1) {#3};
+  \node[anchor=west] at (\xd+0.05,#1) {#7};}
+\benchbar{0.3}{n-Lemmas 13}{86}{1}{1}{17}{105}
+\benchbar{-0.4}{Strong CP v17.1}{40}{0}{4}{13}{57}
+\benchbar{-1.1}{Attention, Matrix 5}{79}{7}{2}{25}{113}
+\benchbar{-1.8}{Attention, Category 3}{54}{9}{3}{21}{87}
+\draw[black!50] (0,-2.15) -- (5.65,-2.15);
+\foreach \t in {0,25,50,75,100} {\draw[black!50] (\t*\sc,-2.15) -- (\t*\sc,-2.22) node[below,font=\tiny] {\t};}
+\node[font=\tiny] at (2.8,-2.62) {claims};
+% legend (a)
+\draw[seg,vcol] (0,-3.05) rectangle (0.25,-2.85); \node[anchor=west] at (0.28,-2.95) {verified (259)};
+\draw[seg,hcol] (2.2,-3.05) rectangle (2.45,-2.85); \node[anchor=west] at (2.48,-2.95) {verified with a hypothesis (17)};
+\draw[seg,rcol] (0,-3.4) rectangle (0.25,-3.2); \node[anchor=west] at (0.28,-3.3) {refuted (10)};
+\draw[seg,ocol] (2.2,-3.4) rectangle (2.45,-3.2); \node[anchor=west] at (2.48,-3.3) {rest (76; not broken down)};
+\node[anchor=west,font=\tiny] at (0,-3.7) {bar label: claims in the paper (362 in all)};
+% ---------------- (b) corrections by severity ----------------
+\begin{scope}[xshift=10.6cm]
+\node[anchor=west,font=\small\bfseries] at (-1.2,1.0) {(b) corrections by severity};
+\def\cs{0.5}
+\newcommand{\corrbar}[7]{%
+  \node[anchor=east,align=right] at (-0.1,#1) {#2};
+  \pgfmathsetmacro{\xa}{#3*\cs}\pgfmathsetmacro{\xb}{\xa+#4*\cs}\pgfmathsetmacro{\xc}{\xb+#5*\cs}\pgfmathsetmacro{\xd}{\xc+#6*\cs}
+  \ifnum#3>0 \draw[seg,ecol] (0,#1-0.2) rectangle (\xa,#1+0.2); \node at (\xa/2,#1) {#3};\fi
+  \ifnum#4>0 \draw[seg,gcol] (\xa,#1-0.2) rectangle (\xb,#1+0.2); \node at ({(\xa+\xb)/2},#1) {#4};\fi
+  \ifnum#5>0 \draw[seg,icol] (\xb,#1-0.2) rectangle (\xc,#1+0.2); \node at ({(\xb+\xc)/2},#1) {#5};\fi
+  \ifnum#6>0 \draw[seg,pcol] (\xc,#1-0.2) rectangle (\xd,#1+0.2); \node at ({(\xc+\xd)/2},#1) {#6};\fi
+  \node[anchor=west] at (\xd+0.05,#1) {#7};}
+\corrbar{0.3}{n-Lemmas}{0}{0}{2}{1}{3}
+\corrbar{-0.4}{Strong CP}{2}{0}{1}{1}{4}
+\corrbar{-1.1}{Matrix 5}{2}{3}{2}{2}{9}
+\corrbar{-1.8}{Category 3}{3}{2}{4}{2}{11}
+\draw[black!50] (0,-2.15) -- (5.5,-2.15);
+\foreach \t in {0,5,10} {\draw[black!50] (\t*\cs,-2.15) -- (\t*\cs,-2.22) node[below,font=\tiny] {\t};}
+\node[font=\tiny] at (2.75,-2.62) {corrections (27 in all)};
+\draw[seg,ecol] (0,-3.05) rectangle (0.25,-2.85); \node[anchor=west] at (0.28,-2.95) {error (7)};
+\draw[seg,gcol] (2.7,-3.05) rectangle (2.95,-2.85); \node[anchor=west] at (2.98,-2.95) {gap (5)};
+\draw[seg,icol] (0,-3.4) rectangle (0.25,-3.2); \node[anchor=west] at (0.28,-3.3) {imprecision (9)};
+\draw[seg,pcol] (2.7,-3.4) rectangle (2.95,-3.2); \node[anchor=west] at (2.98,-3.3) {presentation (6)};
+\end{scope}
+\end{tikzpicture}

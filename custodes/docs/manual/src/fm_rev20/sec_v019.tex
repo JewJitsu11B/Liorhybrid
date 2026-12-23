@@ -1,0 +1,54 @@
+% FM rev. 20: what v0.1.9 adds and where it stands. States as of 23 December 2026, 11:00 MST.
+% Sources: the merged pull requests 137 to 160 on main (746992c); for the content steps, the independent checks'
+% reports of 23 December 2026 (branches not pushed). Update the state column when a check ends or a branch lands.
+\sect{v0.1.9: what it adds, and where it stands}\label{stop:vnine}\phantomsection\label{sec:updates}
+v0.1.9 is in progress and in no release. It has two halves. The first repairs the checking chain itself, and it is in the main branch. The second brings two new bodies of outside claims, how a sign is read and how faithfully an image is converted, and it is still on branches. States are as of 23 December 2026, 11:00 MST: 24 of the 41 steps of the release plan are done. Four words are used strictly. \emph{Merged}: in the main branch. \emph{Checked}: built on a branch and found sound by an independent check, not merged. \emph{Built}: built on a branch, its check not finished. \emph{Open}: not built.
+
+\textbf{Merged since v0.1.8.3} (pull requests~137 to~160; times are MST, December 2026).
+{\footnotesize\setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.5cm}@{}}
+\toprule
+\textbf{Date} & \textbf{Change} & \textbf{Pull request, commit}\\\midrule
+22 and 23 Dec. & \textbf{Step~0, the audit gaps.} A Rust re-check for all 46 specs, advisory; Z3 procedures and planted faults for the specs that lacked them; the seven spec checker modules under mutation testing; and a scope rule with its Lean module: the image of a process is not its dynamics. The generated audit shows 0 gaps. & 147, \code{1e6c850}; 150, \code{d07abff}; 156, \code{bcf0216}\\
+22 Dec. & \textbf{G3 keys follow the real imports.} Every key had fallen back to all compiled files, so an unrelated edit re-keyed everything; a key now holds the module's import closure and the toolchain library. The repair also closed a hole: behind a linked packages folder, a compiled Mathlib file could have changed without changing a key. & 146, \code{35f784b}\\
+22 Dec. & \textbf{Hotfixes.} Reuse across a change of the checking code needs a signed regression result; forged records, a head signed with a foreign key and records of another tree are refused. Tested with the real gate and keys, and stand-ins for Lean. Not in use yet: no battery step signs that result so far. & 149, \code{e399b0d}\\
+22 Dec. & \textbf{Time.} Stored times are UTC, shown times are in the system's zone, and durations come from a clock that cannot be set back. & 148, \code{1f85798}\\
+21 to 23 Dec. & \textbf{Smoke lane and fault tools.} A failing part prints its failure text; deliberately weakened copies are written outside the checkout, so one check no longer trips over another's planted fault; a certificate imports only what it needs. & 142, \code{ab3e525}; 143, \code{4bac53f}; 145, \code{4b2731a}; 152, \code{7f16f01}\\
+23 Dec. & \textbf{Audit repairs.} The self-test had counted a wrong answer of the Rust re-check in its statistics without reporting it; such an answer is now a problem that the self-test names. & 154, \code{a02ac35}\\
+23 Dec. & \textbf{Certificates are stored as they are made.} The command that accepts a certificate also stores it. What is stored this way is unsigned, says so, and never counts for reuse or for a release. & 155, \code{db3af27}\\
+23 Dec. & \textbf{Publish check.} A warm release may be published; files of another version may not. & 157, \code{49c427a}; 158, \code{ecf51e2}\\
+23 Dec. & \textbf{Override ledger.} An override of a rule is recorded, with its reason and the remedy, before it runs. In the main branch; not yet installed for use. & 159, \code{dbd1f65}\\
+23 Dec. & \textbf{Pinned tools.} The actions of the workflows are pinned by commit, the Lean installer and the Cadabra environment by hash, and the Node runtime by version; G7 compares the whole installed Python set with the lock; a signing program from an untrusted place is refused; a receipt records its environment. & 159, \code{dbd1f65}\\
+21 to 23 Dec. & \textbf{Documentation.} Generated files that can be made again are no longer tracked; the documentation job says why it stops; every figure needs a source. & 137, \code{b600a3a}; 144, \code{9c1f05d}; 160, \code{746992c}\\\bottomrule
+\end{xltabular}}
+Pull requests~140 and~141 added the causal section and the learning loop to this manual; 151 and~153 carry papers, not the tool.
+
+\textbf{The new content, step by step.} None of it is merged.
+{\footnotesize\setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+\textbf{Step} & \textbf{What it decides} & \textbf{State}\\\midrule
+\multicolumn{3}{@{}l}{\emph{Signs, games and networks}}\\
+1 and 2 & For a stated table of relabelings: whether one common reading of a sign exists, and whether two histories carry a reading alike. The obstruction is proved about readings, not only about the table. & Checked\\
+3 & When a message can carry information (common interest), and when no pure equilibrium lets it (a sender who wants one act whatever is true). & Checked, in the second round\\
+4 & What a few observations and a stated rule of change force about the effect of exposure to a sign; a published claim that states no rule for other settings forces nothing there, neither for nor against it. & Open\\
+4b & Textbook cases for the held-out papers: a shortest path or the absence of any, an equilibrium that survives small mistakes, a game played twice with memory. & Built; the first check found a fault in the re-check script, repaired, second check open\\
+4c & Whether a strategy, once common, resists every small group that plays differently; whether one quantity explains all players' incentives. Four new certificate kinds, for each question a yes and a no. & Built; no fault found, one repeated run open\\
+\multicolumn{3}{@{}l}{\emph{Images}}\\
+5 & Synthetic slides whose every sample is known, two decoders that give exactly these samples or refuse by name, and a check that the installed decoders are the locked ones. & Checked, in the second round\\
+6 & How far the output of a chain of stages can lie from the ideal, from each stage's own error and amplification. & Checked\\
+7 & Whole images, exactly: equality, the error of a stage, whether a pyramid level fits its named ideal, whether the tiles put the image together. & Built; check running\\
+8 & Two new certificate kinds: the bound of a chain with its verdict pass, fail or abstain; the cut of an image into tiles with the exact factors of its levels. & Checked\\
+9 & A tighter bound, from what all later stages do together; four rules that refuse designs that lose accuracy silently. & Open\\
+10 & The best split of an error budget over the stages, with its price; when the needs do not fit, an irreducible set of stages that cannot be met together. & Checked\\
+11 & When pairwise registrations of images fit one common frame, and by how much they must be off when they do not. & Checked\\
+12 & The image corpus, end to end. & Open; needs 5, 7, 8, 9 and~10\\
+\multicolumn{3}{@{}l}{\emph{Across both}}\\
+Legal pairs & Seven ideas of legal procedure and their exact counterparts in the Library: cross-examination and adversarial verification, rules of evidence and admissibility conditions, chain of custody and certificate provenance, competing testimony and consistency analysis, proximate causation and causal identification, appeals and independent replay, burden of proof and the fail-closed rule. Each states where the comparison ends. It does not hold up the release: if it is not sound at assembly, it moves to v0.1.10. & Lean text written, not compiled\\
+Assembly & All steps wired into the gates, the self-test and the audit. & First half built (steps~1 to~3 and three gate rules), 32 of 32 smoke checks passed, check running\\\bottomrule
+\end{xltabular}}
+
+\textbf{How the steps are checked.} Every step has a written work order with acceptance lines. One agent builds it, and another, which did not write it, rebuilds it from an empty folder, runs the acceptance lines again, plants its own faults and looks for a wrong answer. The first round found blocking faults in steps~3, 4b and~5, each repaired. An agent's report is not evidence for a release; the gates decide that later, on the assembled tree.
+
+\textbf{What the maintainer's machine adds.} These rules lie outside the repository. A run whose result was not a pass holds further heavy runs until its cause is written down. On 23 December such a hold, caused by two typing mistakes in a checker's own trial files, stood for 11~minutes before anyone noticed. A watcher now names the cause of a hold to the coordinating agent within about two minutes and alerts the owner after five if nobody has taken it up; it never lifts a hold. A quick check of trial files before a heavy run is being introduced.
+
+\textbf{What is still missing for the release.} The open and unchecked steps above; both halves of the assembly on the main branch; a passing signed battery, which v0.1.8.3 does not have either and which the v0.1.9 battery is to supply; and the owner's sign-off. No release date is promised here.
+\pathrecap{\pathfn{M}{What v0.1.9 adds, what is merged, what is only checked on a branch, and what the release still needs.}{stop:matters}\textsuperscript{,}\pathfn{R}{What is merged, checked, built and open, kept apart, and how each step is checked by someone who did not build it.}{stop:matters}\textsuperscript{,}\pathfn{S}{What changed in the release chain: keys that follow the real imports, a check at publication, and overrides recorded before they run.}{stop:doctrine}}

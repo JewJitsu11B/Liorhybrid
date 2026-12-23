@@ -1,0 +1,161 @@
+% FM rev. 19 copy of ~/v018-briefs/v02/orgchart/orgchart_body.tex, rev. 3 (18 December 2026). Changed in this copy:
+% 'store' named the declaration ledger, the name used in this manual. Rev. 4 (19 December 2026, 11:30 MST): items for
+% pull requests 101, 110 and 130 (merged), the smoke lane (in progress) and pull request 126 (merged); six body boxes
+% set to a common height so the rows stay aligned. Rev. 4 also adds the fourth row: Public Works, Waste Management
+% and TRADOC (the departments added on 19 December 2026; draft charters, not yet reviewed by the owner).
+% Rev. 5 (23 December 2026): smoke lane built (pull request 133), release reuse built (126), counts of the feature audit
+% on 49c427a (417 G0 cases), attack catalog 32 of 32 (measured on the branch of pull request 126, 19 December), the limit on
+% reused results restated after Gate.lean, the last row dated (its sources are the draft plans in T:/tmp/claude/departments).
+% Constitutional organization of the verification system (Custodiet Scientiam), as of 23 December 2026, rev. 5.
+% A diagram of authority: who answers to what, and what no branch can do.
+% Body only: \input by orgchart.tex (standalone) and by FM rev. 19 (inside a figure, scaled to \linewidth).
+% Needs: tikz with libraries positioning, arrows.meta, calc, fit; xcolor.
+\providecommand{\ocB}{\tikz[baseline=-0.6ex]\fill[ocbuilt] (0,0) circle (0.9mm);}
+\providecommand{\ocP}{\tikz[baseline=-0.6ex]\fill[ocprog] (0,0) circle (0.9mm);}
+\providecommand{\ocL}{\tikz[baseline=-0.6ex]\draw[ocplan, line width=0.5pt] (0,0) circle (0.8mm);}
+\colorlet{ocbuilt}{green!50!black}
+\colorlet{ocprog}{orange!90!black}
+\colorlet{ocplan}{black!55}
+\colorlet{ochead}{blue!45!black}
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  node distance=3mm and 3mm,
+  head/.style={draw=ochead, fill=ochead, text=white, font=\sffamily\footnotesize\bfseries, align=center,
+               text width=56mm, minimum height=9mm, rounded corners=1.5pt},
+  body/.style={draw=ochead!60, fill=ochead!4, align=left, text width=51.6mm, inner sep=2.2mm,
+               rounded corners=1.5pt, minimum height=24mm},
+  tier/.style={text=white, font=\sffamily\small\bfseries, align=center, text width=174mm, minimum height=11mm,
+               rounded corners=2pt},
+  link/.style={-{Stealth[length=2mm]}, draw=black!60, line width=0.5pt},
+]
+% ---- constitution and owner --------------------------------------------------------------------
+\node[tier, fill=black] (const) {Constitutional supremacy\\[-0.3ex]
+  {\sffamily\mdseries\scriptsize mathematical validity (the kernels) and empirical reality (the evidence); the
+   non-waivable rules bind everyone, the owner included}};
+\node[tier, fill=black!70, below=4mm of const] (owner) {The Owner: constitutional authority\\[-0.3ex]
+  {\sffamily\mdseries\scriptsize human authorization, the release and challenge keys, the decisions reserved to the
+   owner; a waiver is recorded as WAIVED, never as PASS}};
+\draw[link] (const) -- (owner);
+
+% ---- twelve branches, four rows -------------------------------------------------------------------
+\node[head, below=6mm of owner] (h2) {Judiciary\\[-0.3ex]{\sffamily\mdseries courts of proof}};
+\node[head, left=of h2] (h1) {Legislature\\[-0.3ex]{\sffamily\mdseries standards}};
+\node[head, right=of h2] (h3) {Executive\\[-0.3ex]{\sffamily\mdseries operations}};
+\node[body, minimum height=31mm, below=1.5mm of h1] (b1) {%
+\ocB\ Release policy, compiled from proved Lean; signed-decision publish gate (pull request~130)\\[0.4ex]
+\ocB\ Battery steps and gate registry\\[0.4ex]
+\ocB\ G4 challenge lock (owner key); errata procedure\\[0.4ex]
+\ocL\ Assurance standards by run kind (P7)\\[0.4ex]
+\ocL\ Regulator and auditor (v0.2.1)};
+\node[body, minimum height=31mm, below=1.5mm of h2] (b2) {%
+\ocB\ Lean kernel; G1 to G8\\[0.4ex]
+\ocB\ G3: two independent kernels\\[0.4ex]
+\ocB\ Certificate adjudication (G5, F1 to F4)\\[0.4ex]
+\ocB\ Rust re-check, all 46 specs (advisory only)\\[0.4ex]
+\ocB\ Past certificates admitted only by mechanical checks};
+\node[body, minimum height=31mm, below=1.5mm of h3] (b3) {%
+\ocB\ Runner, battery, preflight; release launch checklist (pull request~130)\\[0.4ex]
+\ocB\ Sandbox (no network, read-only tree); producers untrusted by rule\\[0.4ex]
+\ocB\ Git maintenance, CI type checks and pytest, worktree lifecycle (pull request~101)\\[0.4ex]
+\ocB\ Smoke lane: cheap checks first, fail fast (pull request~133)\\[0.4ex]
+\ocL\ GPU producers (candidates only)};
+
+\node[head, below=4mm of b1] (h4) {Inspector General\\[-0.3ex]{\sffamily\mdseries oversight of the overseers}};
+\node[head, below=4mm of b2] (h5) {Statistical Bureau\\[-0.3ex]{\sffamily\mdseries collective reliability}};
+\node[head, below=4mm of b3] (h6) {Budget Office\\[-0.3ex]{\sffamily\mdseries compute and investigation}};
+\node[body, minimum height=31mm, below=1.5mm of h4] (b4) {%
+\ocB\ G0: the gates tested on 417 planted cases\\[0.4ex]
+\ocB\ Attack catalog (32 of 32 refused); mutation testing\\[0.4ex]
+\ocB\ Self-tests, basic and advanced\\[0.4ex]
+\ocB\ Incident log and resolution lifecycle\\[0.4ex]
+\ocL\ Beacon-seeded random sabotage and audits};
+\node[body, minimum height=31mm, below=1.5mm of h5] (b5) {%
+\ocB\ Fr\'echet bounds on joint miss risk (N3)\\[0.4ex]
+\ocB\ Joint catch matrix (N4)\\[0.4ex]
+\ocB\ Certified risk interval, LP (N5)\\[0.4ex]
+\ocP\ Cross-testing every check on every fault (N6)\\[0.4ex]
+\ocL\ Finite-population bounds; six sigma for releases};
+\node[body, minimum height=31mm, below=1.5mm of h6] (b6) {%
+\ocB\ Memory-budget scheduler; timing ledger\\[0.4ex]
+\ocB\ Check once per key; shared package folder (pull request~110)\\[0.4ex]
+\ocB\ Release reuse of signed receipts (pull request~126; no release run has used it yet)\\[0.4ex]
+\ocL\ Duplicate-run guard; iteration-time gate; batched audits\\[0.4ex]
+\ocL\ Value-of-information scheduling, minimax (N7)};
+
+\node[head, below=4mm of b4] (h7) {National Archives\\[-0.3ex]{\sffamily\mdseries records and notary}};
+\node[head, below=4mm of b5] (h8) {Library of Alexandria\\[-0.3ex]{\sffamily\mdseries mathematical knowledge}};
+\node[head, below=4mm of b6] (h9) {Publications Office\\[-0.3ex]{\sffamily\mdseries reports}};
+\node[body, minimum height=31mm, below=1.5mm of h7] (b7) {%
+\ocB\ Signatures, run receipts, signed heads\\[0.4ex]
+\ocB\ One content-keyed declaration ledger\\[0.4ex]
+\ocB\ Integrity check of every entry, every run\\[0.4ex]
+\ocB\ Revocation through dependents; rollback\\[0.4ex]
+\ocL\ Beacon records: replayable randomness\\[0.4ex]
+\ocB\ Override log; pass and timing records};
+\node[body, minimum height=31mm, below=1.5mm of h8] (b8) {%
+\ocB\ Declaration index, Mathlib and Physlib\\[0.4ex]
+\ocB\ Certificates on demand\\[0.4ex]
+\ocB\ 124,523 seeded from signed certificates\\[0.4ex]
+\ocL\ Phase-line addressing (\texttt{cert.cat.kan.left})\\[0.4ex]
+\ocL\ Address index; one Merkle root per package};
+\node[body, minimum height=31mm, below=1.5mm of h9] (b9) {%
+\ocB\ Field manual and drafts folder; errata\\[0.4ex]
+\ocB\ Release-docs check\\[0.4ex]
+\ocB\ Evidence registry and document lint\\[0.4ex]
+\ocB\ Paper review \quad \ocL\ retrospective benchmark\\[0.4ex]
+\ocL\ Assurance bound in release reports};
+
+\node[head, below=4mm of b7] (h10) {Public Works\\[-0.3ex]{\sffamily\mdseries maintains the wiring}};
+\node[head, below=4mm of b8] (h11) {Waste Management\\[-0.3ex]{\sffamily\mdseries retention and reclaim}};
+\node[head, below=4mm of b9] (h12) {TRADOC\\[-0.3ex]{\sffamily\mdseries doctrine and research}};
+\node[body, minimum height=31mm, below=1.5mm of h10] (b10) {%
+\ocB\ Charter with five safeguards; wiring plan (drafts)\\[0.4ex]
+\ocB\ Heartbeat; receipts logged for six guards\\[0.4ex]
+\ocB\ First wire commissioned end to end\\[0.4ex]
+\ocP\ Commission the other guards; audit's 18 defects\\[0.4ex]
+\ocL\ Commissioning gate in the rule ledger};
+\node[body, minimum height=31mm, below=1.5mm of h11] (b11) {%
+\ocB\ Reclaim only if registered, retired, expired, unheld\\[0.4ex]
+\ocB\ Worktree lifecycle registry (pull request~101)\\[0.4ex]
+\ocB\ Shared read-only package store (pull request~110)\\[0.4ex]
+\ocP\ First timer run: retired worktrees after 24 h\\[0.4ex]
+\ocL\ Retention classes for every artifact};
+\node[body, minimum height=31mm, below=1.5mm of h12] (b12) {%
+\ocB\ Standing procedures: release, cold, merge, heavy, results\\[0.4ex]
+\ocB\ Research before rule; the rule ledger (six stages)\\[0.4ex]
+\ocB\ Results triage before any relaunch\\[0.4ex]
+\ocP\ Best-practice research per department, one at a time\\[0.4ex]
+\ocL\ Cited sources re-fetched at each bootstrap turn};
+
+\coordinate (bus) at ($(owner.south)+(0,-3mm)$);
+\draw[draw=black!60, line width=0.5pt] (owner.south) -- (bus);
+\draw[draw=black!60, line width=0.5pt] (bus -| h1.north) -- (bus -| h3.north);
+\foreach \h in {h1,h2,h3} \draw[link] (bus -| \h.north) -- (\h.north);
+
+% ---- cross-institutional mathematics -----------------------------------------------------------------
+\node[tier, fill=ochead!15, text=black, below=4mm of b11, font=\sffamily\scriptsize, minimum height=9mm] (math)
+  {\textbf{Cross-institutional mathematical services}\\[-0.2ex]
+   sheaves (gluing) \textperiodcentered\ Kan extensions (bounded inference) \textperiodcentered\ path functors
+   (order tests) \textperiodcentered\ change actions (incremental equals cold) \textperiodcentered\ dependence
+   bounds \textperiodcentered\ certified optimization};
+
+% ---- limits of authority -----------------------------------------------------------------------------
+\node[below=3mm of math, draw=red!60!black, fill=red!3, rounded corners=1.5pt, inner sep=2mm,
+      text width=170mm, align=left, font=\sffamily\scriptsize] (limits)
+  {\textbf{What no branch can do, and what stops it}\\[0.3ex]
+  \begin{tabular}{@{}p{78mm}p{87mm}@{}}
+  The Executive cannot make a result valid by finishing a task. & Verdicts come from the kernels; the release policy is compiled from proved Lean.\\
+  The Judiciary cannot certify that a proved statement is true of the world. & Proofs certify statements only; scope notes say what each one covers.\\
+  The Inspector General cannot infer collective reliability from separate passes. & The joint catch matrix; cross-testing (N6).\\
+  The Statistical Bureau and Budget Office cannot create information by optimizing. & Certified intervals widen when evidence is thin (N5); N7 counts only guaranteed gain.\\
+  The Publications Office cannot report progress without evidence. & The evidence registry and document lint; every number cited to its source.\\
+  The Budget Office cannot lower assurance to save cost. & Six sigma for releases; only an owner-authorized policy change lowers it (P7).\\
+  No sample stands in for the universal checks. & Every entry's hashes, signatures and dependencies checked every run; missing dependencies fail closed.\\
+  The Owner cannot turn a waiver or a reused result into a pass. & Overrides listed as WAIVED; a reused verdict stays REUSED, and only a warm release may rest on it (Lean theorems); signed heads and rollback checks. Audited declaration certificates are evidence, never a reused verdict.\\
+  \end{tabular}};
+
+\node[anchor=north west, font=\sffamily\scriptsize, align=left] at ($(limits.south west)+(0,-1.5mm)$)
+  {\ocB\ built \quad \ocP\ in progress \quad \ocL\ planned or prepared};
+\node[anchor=north east, font=\sffamily\scriptsize\itshape, align=right] at ($(limits.south east)+(0,-1.5mm)$)
+  {A diagram of authority, not a software dependency graph. No branch grades its own work.};
+\end{tikzpicture}
