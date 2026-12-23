@@ -20,11 +20,14 @@ from fractions import Fraction
 from itertools import product
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "python"))
+from custodes_cert import schema  # noqa: E402
 from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
@@ -50,6 +53,12 @@ PIN = load(Path(__file__).resolve().with_name("test_image_dynamics.py"), "pin_re
 setattr(PIN, "LEAN", LEAN)      # `lean_text` and `swapped` of this copy read the module of this step
 needs_mathlib: pytest.MarkDecorator = PIN.needs_mathlib
 ENTRIES = CHK.corpus()
+
+
+def write(cert: dict[str, Any], path: Path) -> Path:
+    """An altered certificate gets the hash of its present content, so that a refusal is about the game."""
+    path.write_text(json.dumps(schema.make(cert["spec_id"], cert["field"], cert["data"])), encoding="utf-8")
+    return path
 
 
 def run(*args: object) -> subprocess.CompletedProcess[str]:
@@ -183,7 +192,7 @@ def test_every_planted_entry_is_refused_for_its_named_reason(tmp_path: Path) -> 
     for name, _how, want, (stem, changes) in CHK.PLANTED:
         side, cert = CHK.altered(ENTRIES[stem], changes)
         assert str(CHK.recheck(side, cert)).startswith(want + ":"), name
-        (tmp_path / f"{name}.json").write_text(json.dumps(cert), encoding="utf-8")
+        write(cert, tmp_path / f"{name}.json")
     # why this script is needed: the re-check of the games accepts all of these certificates but one
     r = run(ROOT / "python" / "check_games.py", *sorted(tmp_path.glob("*.json")))
     assert re.findall(r"^FAIL (\w+)", r.stdout, re.M) == ["separating_claimed_equilibrium"], r.stdout + r.stderr
@@ -303,9 +312,14 @@ def refuted(tmp_path: Path) -> Path:
     """The certificate of the pooling equilibrium with the truthful code and its reading put in its place."""
     cert = json.loads((CORPUS / "conflict_pooling_equilibrium.json").read_text(encoding="utf-8"))
     cert["data"]["p"] = [1, 1]
-    path = tmp_path / "truthful_code.json"
-    path.write_text(json.dumps(cert), encoding="utf-8")
-    return path
+    return write(cert, tmp_path / "truthful_code.json")
+
+
+def test_the_refuted_copy_is_a_well_formed_certificate(tmp_path: Path) -> None:
+    """The kernel test below needs this: a copy that the schema refuses never reaches Lean."""
+    cert, shipped = (json.loads(p.read_text(encoding="utf-8")) for p in (refuted(tmp_path), CORPUS / "conflict_pooling_equilibrium.json"))
+    schema.validate(cert)
+    assert {k for k in shipped["data"] if shipped["data"][k] != cert["data"][k]} == {"p"} and set(cert) == set(shipped)
 
 
 def test_the_shared_routes_accept_the_nine_and_refuse_the_truthful_code(tmp_path: Path) -> None:
@@ -343,6 +357,8 @@ def test_the_two_pins_name_the_same_declarations() -> None:
     assert set(text) - {"instance"} <= lean <= {name for kind, name in lines if kind == "explicit"}
     made = {name for name in lean - set(text) if not name.startswith("Game.")}      # Lean names the instances itself
     assert made == {"instDecidableIsEquilibrium", "instDecidableSeparating", "instDecidablePooling"}
+    bare = {name for kind, name in lines if kind == "def"} - {name for kind, name in lines if kind == "equation"}
+    assert bare == {"Game.noConfusion", "Game.noConfusionType", "Game.mk.noConfusion", "Game.recOn"}
 
 
 def test_the_text_has_no_open_proof_and_no_quotation_mark() -> None:
@@ -415,12 +431,22 @@ def test_a_changed_statement_is_seen_in_the_text(name: str, changes: list[tuple[
 
 # ------------------------------------------------------------------------------------------- the module compiles
 
+def print_statements() -> str:
+    """The shared text that prints every declaration, without the equations that Lean 4.35.0 refuses to derive: those of some
+    helpers it makes for the structure `Game` itself. Their type and value are printed like the others, and
+    `test_the_two_pins_name_the_same_declarations` fixes which they are."""
+    line = "    if c matches .defnInfo _ && !n.isInternalDetail then\n"
+    shared = str(PIN.PRINT_STATEMENTS)
+    assert shared.count(line) == 1
+    return shared.replace(line, line.replace(" then", " && (← getEnv).areRealizationsEnabledForConst n then"))
+
+
 def by_lean(source: str, tmp_path: Path, more: str = "") -> tuple[int, dict[str, set[str]], list[str], str]:
     """Compiles a copy of the module from its source (no .olean of it is used) with `more` behind it. Returns Lean's exit code,
     the axioms of every theorem the source states, every declaration as Lean elaborates it, and the output."""
     names = re.findall(r"^theorem (\w+)", source, re.M)
     copy = tmp_path / "SignalingCopy.lean"
-    copy.write_text(source + "".join(f"\n#print axioms Custodes.Games.Signaling.{n}" for n in names) + (more or PIN.PRINT_STATEMENTS), encoding="utf-8")
+    copy.write_text(source + "".join(f"\n#print axioms Custodes.Games.Signaling.{n}" for n in names) + (more or print_statements()), encoding="utf-8")
     r = subprocess.run(["lake", "env", "lean", str(copy)], cwd=ROOT / "lean", capture_output=True, text=True, timeout=600)
     out = r.stdout + r.stderr
     found = {m[1]: set(re.split(r",\s*", m[2])) for m in
@@ -456,7 +482,8 @@ def test_weaker_statements_that_lean_accepts_are_caught(tmp_path: Path) -> None:
     rc, axioms, stated, out = by_lean(src, tmp_path)
     assert rc == 0 and all(a <= PIN.STANDARD for a in axioms.values()), out
     names = {n for _, n, _ in WEAKENED}
-    gone = {x.split()[1].removeprefix("Custodes.Games.Signaling.") for x in PIN.pinned(ELABORATED_PIN) if x not in stated}
+    # `X._proof_1` and the like are parts of the declaration X
+    gone = {x.split()[1].removeprefix("Custodes.Games.Signaling.").split("._")[0] for x in PIN.pinned(ELABORATED_PIN) if x not in stated}
     assert gone == {*names, "instDecidableSeparating"}, out
     assert set(stated_names([x for x in PIN.pinned(SOURCE_PIN)[:-1] if x not in PIN.source_statements(src)])) == names
 

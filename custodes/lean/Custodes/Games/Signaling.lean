@@ -3,11 +3,13 @@ import Custodes.Games.Normal
 /-! # Signaling games: when a message can carry information (v0.1.9 step 3)
 
 A sender sees the state of the world and sends one of two messages, which cost nothing; a receiver sees the message only
-and picks an act. Two finite games are worked out, and three facts hold for every game of the kind.
+and picks an act. Two games with two states and two acts are worked out; the first three theorems are more general.
 
-* `pooling_always`, `pooling_exists`: one message always, and an answer that ignores it, are an equilibrium of every game.
-* `state_free_sender_unheard`: a sender whose payoff does not depend on the state, and who is never indifferent between two
-  acts, is answered alike at both messages in every pure equilibrium in which the states send different messages.
+* `pooling_always`, `pooling_exists`: with any number of states and at least one act, one message always and the act that is
+  best before any message are an equilibrium.
+* `state_free_sender_unheard`: with two states, both possible, a sender whose payoff does not depend on the state, and who is
+  never indifferent between two acts, is answered alike at both messages in every pure equilibrium in which the states send
+  different messages.
 * `nash_iff_equilibrium`, `common_table`, `conflict_table`: the payoff tables of the certificates in
   `python/corpus/signaling` are the tables of the two stated games, and an equilibrium of the table is one of the game.
 * `common_equilibria`: with a common interest two pure equilibria separate the states and two pool them.
