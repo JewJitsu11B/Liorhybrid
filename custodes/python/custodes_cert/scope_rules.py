@@ -193,10 +193,12 @@ _REMARKS = (re.compile(rf"(?=({_OTHER}{_ASIDE}|{_DASH}{_IN_SENTENCE}{{1,300}}?{_
             re.compile(rf"(?=((?<=\s)(?P<dash>[\u2013\u2014]|-{{1,3}})(?=\s){_IN_SENTENCE}{{1,300}}?(?<=\s)(?P=dash)(?=\s)))"),
             re.compile(rf"(?=((?P<dash>\u2014|(?<!-)---(?!-)){_IN_SENTENCE}{{1,300}}?(?P=dash)(?!-)))"))
 # a comma or a dash between the noun and the claim: "the same, as processes"; "are, as processes, the same", "are, dynamically,
-# the same"; "two processes, which are the same", "two processes, both the same", "the process, the same for all curves";
+# the same"; "the same, not only as sets but as processes"; "two processes, which are the same", "two processes, both the same", "the process, the same for all curves";
 # "the processes, their clocks and speeds are the same"
 _AS = rf"(?:(?:as|in\s+(?:their|its))\s+(?:{_WORD}\s+){{0,2}}{_NOUN}|dynamically)"
 _SET_OFF = re.compile(rf"\b(?:{_SAME}|{_AGREE})(?:,|\s?{_DASH})\s?{_AS}(?=\s*(?:[.,;:!?)\u2013\u2014]|$))"
+                      rf"|\b(?:{_SAME}|{_AGREE}),?(?:\s+(?:both|not\s+(?:only|just|merely)))?\s+as(?:\s+{_WORD}){{1,3}}?,?\s+(?:and|but)(?:\s+(?:also|even))?"
+                      rf"\s+as\s+(?:{_WORD}\s+){{0,2}}{_NOUN}(?=\s*(?:[.;:!?)\u2013\u2014]|,(?!\s+(?:they|the|their|it|its|these|each|one|both)\b)|$))"
                       rf"|\b{_IS},?\s+{_AS},?\s+(?:the\s+)?{_SAME}\b"
                       rf"|\b{_NOUN}{_NAMES}(?:,|\s?{_DASH})\s?(?:(?:(?:both|all)\s+of\s+)?which\s+(?:{_AGREE}|(?:are|were|remain|stay)(?:\s+{_TERM}){{0,3}}?"
                       rf"\s+(?:the\s+)?{_SAME})|(?:(?:both|all|each)\s+(?:of\s+them\s+)?(?:{_IS}\s+)?)?(?:the\s+)?{_SAME}"

@@ -283,14 +283,13 @@ PHRASES = [
     "There is |no difference between the processes|.", "|The same holds for the processes|.", "They follow |the same law of motion|.", "The curves are |dynamically equivalent|.",
     "They |evolve in the same way|.", "They |share a process|.", "They |share the same history|.", "|The processes (1,1) and (2,2) are equal|.",
 ]
-REMARKS = [" (by image_count) ", "(1) ", ", by image_count, ", ", as the theorem image_count shows for the grid, ", " \N{EM DASH} as shown \N{EM DASH} ", " -- as shown -- ", " - as shown - "]
 # what a remark in ordinary prose has in it: periods that end no sentence, names, numbers and lists
 INSIDE = ["i.e. for all times", "i.e., for all times", "e.g. (1,1) and (2,2)", "cf. Table 2", "see Figs. 3 and 4", "see Eq. (4)", "as Smith et al. show", "as Smith et al. (2020) show",
           "by Prop. 2.1 and Lem. 3", "as Prof. Smith notes", "as Dr. J. B. Smith notes", "at approx. 1.5 Hz", "w.r.t. time", "as Smith, Jones and Hall show", "for a = 1, 2 and 3",
           "for a = 1, ..., 5", "see pp. 9\N{EN DASH}12", "in the U.S. and elsewhere", "as noted in Sec. 2.1, Ch. 3 and App. A",
           "though their clocks run at different speeds and though a stopwatch held next to them for a while would surely tell all of them apart at once from the first moment on"]
-REMARKS += [f", {x}, " for x in INSIDE] + [form.replace("@", x) for x, form in
-                                            zip(INSIDE, cycle((" \N{EN DASH} @ \N{EN DASH} ", " \N{EM DASH} @ \N{EM DASH} ", "\N{EM DASH}@\N{EM DASH}", " (@) ")))]
+REMARKS = [" (by image_count) ", "(1) ", ", by image_count, ", ", as the theorem image_count shows for the grid, ", " \N{EM DASH} as shown \N{EM DASH} ", " -- as shown -- ", " - as shown - ", *(f", {x}, " for x in INSIDE),
+           *(form.replace("@", x) for x, form in zip(INSIDE, cycle((" \N{EN DASH} @ \N{EN DASH} ", " \N{EM DASH} @ \N{EM DASH} ", "\N{EM DASH}@\N{EM DASH}", " (@) "))))]
 
 
 @pytest.mark.parametrize("remark", REMARKS)
@@ -347,7 +346,7 @@ def test_an_honest_refusal_costs_one_citation(sentence: str) -> None:
         assert refused(f"{CITE}. {sentence}", tex) and not refused(f"{CITE}. {sentence} The clocks differ ({clock}).", tex)
 
 
-# ---- 7. the reader of the documents: about 3,000 forms with their expected results, by group. The groups "limit: ..." hold
+# ---- 7. the reader of the documents: about 3,200 forms with their expected results, by group. The groups "limit: ..." hold
 # claims that pass, one for each limit that the module's docstring names and a sentence can show
 FORMS: dict[str, Any] = json.loads((Path(__file__).resolve().parent / "fixtures" / "image_dynamics" / "reader_forms.json")
                                    .read_text(encoding="utf-8"))
