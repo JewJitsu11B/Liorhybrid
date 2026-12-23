@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
+import tomllib
 from collections.abc import Collection, Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
@@ -64,6 +65,8 @@ SCOPES: dict[str, tuple[str, ...]] = {
                  "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
     "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py"),
 }
+# family of certificate kinds -> the modules whose planted changes the audit counts for it (tools/audit/checker_modules.toml)
+CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"]}
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
 
@@ -199,3 +202,33 @@ def test_a_path_taken_out_of_a_scope_is_noticed(step: str, path: str) -> None:
     assert list(ROOT.glob(path)), f"{path} matches no file"
     paths = scope_paths()
     assert not_in_scope({**paths, step: without(paths[step], path)}) == [(step, path)]
+
+
+# ------------------------------------------------------------------------------------------- the planted changes of the checkers
+
+def changed_and_scoped(only: Iterable[str], paths: Iterable[str]) -> tuple[list[str], list[str]]:
+    """The modules that the step `mutmut` changes one line at a time, by its --only list, and those that its scope names."""
+    scoped = [p.removeprefix("python/").removesuffix(".py").replace("/", ".") for p in paths]
+    return sorted(g.removesuffix(".*") for g in only), sorted(scoped)
+
+
+def test_every_module_in_the_scope_of_the_mutation_step_is_changed() -> None:
+    command = next(s.command for s in runner.load_registry(ROOT).steps if s.id == "mutmut")
+    only, paths = command[command.index("--only") + 1:], scope_paths()["mutmut"]
+    changed, scoped = changed_and_scoped(only, paths)
+    assert changed == scoped
+    for g in only:
+        changed, scoped = changed_and_scoped(without(only, g), paths)
+        assert changed != scoped, g
+
+
+def checkers_not_declared(table: dict[str, list[str]]) -> list[str]:
+    return [f for f, modules in CHECKERS.items() if table.get(f) != modules]
+
+
+def test_the_checkers_of_the_new_kinds_are_declared() -> None:
+    table = tomllib.loads((ROOT / "tools" / "audit" / "checker_modules.toml").read_text(encoding="utf-8"))["family"]
+    assert checkers_not_declared(table) == []
+    for f, modules in CHECKERS.items():
+        assert checkers_not_declared({k: v for k, v in table.items() if k != f}) == [f]
+        assert all(checkers_not_declared({**table, f: without(modules, m)}) == [f] for m in modules)
