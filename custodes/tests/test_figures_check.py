@@ -276,11 +276,12 @@ def test_a_hand_edit_of_a_generated_figure_of_this_tree_is_refused(tool: ModuleT
     released = set(tool.released_sources(REPO))
     tried = 0
     for paper in tool.toml_file(REPO / "tools" / "tex2md.toml")["paper"]:
-        record = REPO / paper["src"] / "figures.toml"
+        edition = REPO / paper["src"]
+        record = edition / "figures.toml"
         if paper["src"] in released or not record.is_file():
             continue
         copy = tmp_path / paper["id"]
-        shutil.copytree(REPO / paper["src"], copy)
+        shutil.copytree(edition, copy)
         for g in (g for e in tool.toml_file(record)["figure"] for g in e.get("generated", [])):
             f = copy / g["file"]
             text = f.read_text(encoding="utf-8")
