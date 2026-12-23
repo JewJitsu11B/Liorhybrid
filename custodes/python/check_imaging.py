@@ -47,7 +47,6 @@ import re
 import struct
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
 from hashlib import sha256
@@ -55,7 +54,7 @@ from io import BytesIO
 from math import lcm
 from operator import add, mul
 from pathlib import Path, PurePosixPath
-from typing import BinaryIO, cast
+from typing import BinaryIO, NamedTuple, cast
 
 FORMAT = "imaging-pixels/1"
 HALF = Fraction(1, 2)
@@ -146,8 +145,7 @@ def word(value: object, words: tuple[str, ...], reason: str) -> str:
 
 # ------------------------------------------------------------------------------------------- raw files
 
-@dataclass(frozen=True)
-class Image:
+class Image(NamedTuple):
     """A raw file whose hash, head line and length have been checked."""
     path: str
     source: Source
@@ -232,8 +230,7 @@ def below(folder: Path) -> Source:
 
 # ------------------------------------------------------------------------------------------- exact images
 
-@dataclass(frozen=True)
-class Plane:
+class Plane(NamedTuple):
     """An image of exact numbers over one common denominator: sample i of row y is row(y)[i] / den."""
     width: int
     height: int

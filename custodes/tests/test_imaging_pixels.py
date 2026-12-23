@@ -103,6 +103,16 @@ def test_the_script_passes_with_its_counts_alone_and_twice(tmp_path: Path) -> No
     assert run(SCRIPT, "a", "b").returncode == 2
 
 
+def test_the_script_loads_as_the_baseline_test_loads_it(capsys: pytest.CaptureFixture[str]) -> None:
+    """tests/test_scripts.py runs each check script as a module that is not in sys.modules, where a dataclass fails."""
+    spec = importlib.util.spec_from_file_location("check_imaging_not_registered", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert "check_imaging_not_registered" not in sys.modules and (mod.npass, mod.nfail) == (0, 0) and callable(mod.main)
+    assert capsys.readouterr() == ("", "")
+
+
 def test_every_planted_claim_is_refused_for_its_named_reason() -> None:
     images, hashes = CHK.built_in()
     # every built-in number: the tables, and the images they name
