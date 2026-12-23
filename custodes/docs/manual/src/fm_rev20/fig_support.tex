@@ -1,0 +1,15 @@
+% Support for a hypothesis H with four elements: P(H | elements proven) = 5/(cases left), cases left 1000, 200, 40, 10, 5.
+\begin{tikzpicture}
+\begin{axis}[ybar,bar width=15mm,width=13.2cm,height=5.2cm,ymin=0,ymax=1.16,xmin=-0.6,xmax=4.6,
+  xlabel={elements proven, of four},ylabel={probability of the hypothesis},
+  tick label style={font=\scriptsize},label style={font=\footnotesize},
+  xtick={0,1,2,3,4},ytick={0,0.25,0.5,0.75,1},ymajorgrids,grid style={gray!20},axis lines*=left]
+\addplot[fill=blue!45,draw=blue!60!black] coordinates {(0,0.005)(1,0.025)(2,0.125)(3,0.5)(4,1)};
+\node[font=\scriptsize,anchor=south] at (axis cs:0,0.01) {5 of 1,000};
+\node[font=\scriptsize,anchor=south] at (axis cs:1,0.03) {5 of 200};
+\node[font=\scriptsize,anchor=south] at (axis cs:2,0.13) {5 of 40};
+\node[font=\scriptsize,anchor=south] at (axis cs:3,0.505) {5 of 10};
+\node[font=\scriptsize,anchor=south] at (axis cs:4,1.005) {5 of 5: settled};
+\node[font=\scriptsize,align=left,anchor=west,draw=red!60!black,fill=red!8,rounded corners=2pt] at (axis cs:-0.45,0.8) {one element disproven,\\at any point: 0};
+\end{axis}
+\end{tikzpicture}

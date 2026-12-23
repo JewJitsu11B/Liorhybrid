@@ -1,0 +1,26 @@
+% Element matching on an invented case: four elements of murder against candidates; a match is one column with all four.
+\begin{tikzpicture}[font=\footnotesize,
+  hd/.style={align=center,text width=30mm,font=\footnotesize\bfseries},
+  el/.style={align=right,text width=44mm},
+  bc/.style={draw=black!40,minimum width=31mm,minimum height=6.6mm,align=center},
+  by/.style={bc,fill=green!16},
+  bn/.style={bc,fill=red!14},
+  bo/.style={bc,fill=yellow!24},
+  bv/.style={align=center,text width=30mm,minimum height=10mm,draw=black!60,thick}]
+  \def\w{3.3}
+  \node[hd] at (0,1.05) {On record\\for anyone};
+  \node[hd] at (\w,1.05) {Ash};
+  \node[hd] at (2*\w,1.05) {Birch};
+  \node[hd] at (3*\w,1.05) {Birch, after one\\more finding};
+  \foreach \r/\t in {0/{A person was killed},1/{by this person's act},2/{without a lawful reason},3/{with malice aforethought}}
+    \node[el] at (-4.1,-0.7*\r+0.2) {\t};
+  \foreach \r in {0,1,2,3} \node[by] at (0,-0.7*\r+0.2) {yes, someone};
+  \foreach \r/\s/\t in {0/by/proven,1/bn/disproven,2/bo/open,3/by/proven} \node[\s] at (\w,-0.7*\r+0.2) {\t};
+  \foreach \r/\s/\t in {0/by/proven,1/by/proven,2/by/proven,3/bo/open} \node[\s] at (2*\w,-0.7*\r+0.2) {\t};
+  \foreach \r in {0,1,2,3} \node[by] at (3*\w,-0.7*\r+0.2) {proven};
+  \node[el,font=\footnotesize\bfseries] at (-4.1,-2.95) {Verdict};
+  \node[bv] at (0,-2.95) {no verdict:\\not one person};
+  \node[bv,fill=red!8] at (\w,-2.95) {\textbf{excluded}\\one element fails};
+  \node[bv,fill=yellow!12] at (2*\w,-2.95) {\textbf{open}\\malice is missing};
+  \node[bv,fill=green!8] at (3*\w,-2.95) {\textbf{match}\\all four, jointly};
+\end{tikzpicture}

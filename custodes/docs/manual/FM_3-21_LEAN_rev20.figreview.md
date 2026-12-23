@@ -1,8 +1,8 @@
 DOC: docs/manual/FM_3-21_LEAN_rev20.pdf
-CREATED: 2026-12-23T18:14:25Z
+CREATED: 2026-12-23T18:48:07Z
 SOURCE: docs/manual/src/fm_rev20
 
-Figure review of the first draft of rev. 20, which accompanies the work on v0.1.9. Its source starts from the last text
+Figure review of the second draft of rev. 20 (the first draft's review with the second draft's changes marked), which accompanies the work on v0.1.9. Its source starts from the last text
 of rev. 19, whose figures were reviewed one by one earlier the same day against the main branch at 49c427a (tenth pass
 in the rev. 19 record). This review rests on that pass and does not repeat it. It adds three checks: every figure file
 was compared with the reviewed one (27 of 28 files are identical, only fig_roadmap differs); the 82 files changed on main
@@ -14,6 +14,10 @@ that recompute figure values were run again.
 - fig_roadmap: CHANGED. The semiotics and imaging boxes said what was planned; steps of both are now built or checked on
   branches. The boxes give those states and the caption says what yellow and purple stand for. It goes out of date
   with the next merge of a v0.1.9 step.
+- fig_roadmap, second draft: the semiotics box now says that evolution and networks are checked (steps 4b and 4c, sound
+  since 18:30Z), and v0.1.10 has a box for abduction, drawn as planned.
+- fig_elements, fig_support, fig_synthesis, fig_abduction: NEW, with the section on abduction. The first three are
+  invented cases and carry no state; fig_abduction shows a plan, and its caption says so.
 - fig_orgchart: unchanged, and true at 49c427a, the commit its caption names. Its count of 417 planted cases is older than
   pull request 159, which adds six case folders (three for G7, three for the preflight). The new total was not
   measured, so the figure keeps the dated count; it has to be counted again with the v0.1.9 battery. The override
@@ -53,10 +57,17 @@ that recompute figure values were run again.
   and with the build reports of steps 4b, 4c and 7. "Checked" stands only where a check ended with the verdict sound.
   The page was rendered and looked at: no box overlaps another in the v0.1.9 column.
 
+- fig_elements: checked by hand against the text: a match needs every element in one column; the first column has every
+  element on record and gives no verdict. fig_support: 5/1000, 5/200, 5/40, 5/10, 5/5, printed by check_joint_3394.py.
+  fig_synthesis: the three smallest combinations and the one left after the clinic's report are the output of
+  check_3390.py, which also finds the list complete. All four were rendered and looked at.
+
 ## Relevance
 
 - Every figure of rev. 19 is still referenced. The passage that rev. 20 drops, the day-by-day record of updates, held no
   figure, so none lost its place.
+
+- The four new figures each carry one step of the argument: joint matching, support, synthesis, the round of analysis.
 
 ## New figures
 

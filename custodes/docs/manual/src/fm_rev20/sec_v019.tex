@@ -1,8 +1,8 @@
-% FM rev. 20: what v0.1.9 adds and where it stands. States as of 23 December 2026, 11:00 MST.
+% FM rev. 20: what v0.1.9 adds and where it stands. States as of 23 December 2026, 11:45 MST.
 % Sources: the merged pull requests 137 to 160 on main (746992c); for the content steps, the independent checks'
 % reports of 23 December 2026 (branches not pushed). Update the state column when a check ends or a branch lands.
 \sect{v0.1.9: what it adds, and where it stands}\label{stop:vnine}\phantomsection\label{sec:updates}
-v0.1.9 is in progress and in no release. It has two halves. The first repairs the checking chain itself, and it is in the main branch. The second brings two new bodies of outside claims, how a sign is read and how faithfully an image is converted, and it is still on branches. States are as of 23 December 2026, 11:00 MST: 24 of the 41 steps of the release plan are done. Four words are used strictly. \emph{Merged}: in the main branch. \emph{Checked}: built on a branch and found sound by an independent check, not merged. \emph{Built}: built on a branch, its check not finished. \emph{Open}: not built.
+v0.1.9 is in progress and in no release. It has two halves. The first repairs the checking chain itself, and it is in the main branch. The second brings two new bodies of outside claims, how a sign is read and how faithfully an image is converted, and it is still on branches. States are as of 23 December 2026, 11:45 MST: 26 of the 41 steps of the release plan are done. Four words are used strictly. \emph{Merged}: in the main branch. \emph{Checked}: built on a branch and found sound by an independent check, not merged. \emph{Built}: built on a branch, its check not finished. \emph{Open}: not built.
 
 \textbf{Merged since v0.1.8.3} (pull requests~137 to~160; times are MST, December 2026).
 {\footnotesize\setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.5cm}@{}}
@@ -30,8 +30,8 @@ Pull requests~140 and~141 added the causal section and the learning loop to this
 1 and 2 & For a stated table of relabelings: whether one common reading of a sign exists, and whether two histories carry a reading alike. The obstruction is proved about readings, not only about the table. & Checked\\
 3 & When a message can carry information (common interest), and when no pure equilibrium lets it (a sender who wants one act whatever is true). & Checked, in the second round\\
 4 & What a few observations and a stated rule of change force about the effect of exposure to a sign; a published claim that states no rule for other settings forces nothing there, neither for nor against it. & Open\\
-4b & Textbook cases for the held-out papers: a shortest path or the absence of any, an equilibrium that survives small mistakes, a game played twice with memory. & Built; the first check found a fault in the re-check script, repaired, second check open\\
-4c & Whether a strategy, once common, resists every small group that plays differently; whether one quantity explains all players' incentives. Four new certificate kinds, for each question a yes and a no. & Built; no fault found, one repeated run open\\
+4b & Textbook cases for the held-out papers: a shortest path or the absence of any, an equilibrium that survives small mistakes, a game played twice with memory. & Checked, in the second round\\
+4c & Whether a strategy, once common, resists every small group that plays differently; whether one quantity explains all players' incentives. Four new certificate kinds, for each question a yes and a no. & Checked\\
 \multicolumn{3}{@{}l}{\emph{Images}}\\
 5 & Synthetic slides whose every sample is known, two decoders that give exactly these samples or refuse by name, and a check that the installed decoders are the locked ones. & Checked, in the second round\\
 6 & How far the output of a chain of stages can lie from the ideal, from each stage's own error and amplification. & Checked\\
@@ -42,8 +42,8 @@ Pull requests~140 and~141 added the causal section and the learning loop to this
 11 & When pairwise registrations of images fit one common frame, and by how much they must be off when they do not. & Checked\\
 12 & The image corpus, end to end. & Open; needs 5, 7, 8, 9 and~10\\
 \multicolumn{3}{@{}l}{\emph{Across both}}\\
-Legal pairs & Seven ideas of legal procedure and their exact counterparts in the Library: cross-examination and adversarial verification, rules of evidence and admissibility conditions, chain of custody and certificate provenance, competing testimony and consistency analysis, proximate causation and causal identification, appeals and independent replay, burden of proof and the fail-closed rule. Each states where the comparison ends. It does not hold up the release: if it is not sound at assembly, it moves to v0.1.10. & Lean text written, not compiled\\
-Assembly & All steps wired into the gates, the self-test and the audit. & First half built (steps~1 to~3 and three gate rules), 32 of 32 smoke checks passed, check running\\\bottomrule
+Legal pairs & Seven ideas of legal procedure and their exact counterparts in the Library: cross-examination and adversarial verification, rules of evidence and admissibility conditions, chain of custody and certificate provenance, competing testimony and consistency analysis, proximate causation and causal identification, appeals and independent replay, burden of proof and the fail-closed rule. Each states where the comparison ends. It does not hold up the release: if it is not sound at assembly, it moves to v0.1.10. & The seven Lean modules compile; the check is open\\
+Assembly & All steps wired into the gates, the self-test and the audit. & First half built (steps~1 to~3 and three gate rules), check running; second half, with 4b and 4c, under way\\\bottomrule
 \end{xltabular}}
 
 \textbf{How the steps are checked.} Every step has a written work order with acceptance lines. One agent builds it, and another, which did not write it, rebuilds it from an empty folder, runs the acceptance lines again, plants its own faults and looks for a wrong answer. The first round found blocking faults in steps~3, 4b and~5, each repaired. An agent's report is not evidence for a release; the gates decide that later, on the assembled tree.

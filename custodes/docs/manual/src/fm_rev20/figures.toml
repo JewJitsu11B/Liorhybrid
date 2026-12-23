@@ -171,3 +171,31 @@ cited = "Conceptual illustration, not measured data"
 label = "fig:rungs"
 source = "the three rungs listed in the text beside it; no data"
 cited = "(concept)"
+
+[[figure]]
+label = "fig:elements"
+source = "an invented case; the rule that a match needs every element, jointly, is stated in the text beside it"
+cited = "Illustration (concept)"
+reviewed = "2026-12-23"
+status = ["open"]
+
+[[figure]]
+label = "fig:support"
+source = "the five numbers the caption gives, by the formula in the text beside it"
+cited = "Hypothetical numbers"
+
+[[figure]]
+label = "fig:synthesis"
+source = "an invented case; the smallest combinations are found and tested for completeness by the check program of the plan"
+paths = ["docs/plans/versions/v0.1.10/ABDUCTION_PLAN.md"]
+cited = "invented case (concept)"
+reviewed = "2026-12-23"
+status = ["open"]
+
+[[figure]]
+label = "fig:abduction"
+source = "the framework's four kinds of analytics and the plan item"
+paths = ["docs/plans/versions/v0.1.10/ABDUCTION_PLAN.md"]
+cited = "four kinds of analytics"
+reviewed = "2026-12-23"
+status = ["planned", "open"]

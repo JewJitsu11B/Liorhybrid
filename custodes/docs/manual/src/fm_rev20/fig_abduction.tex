@@ -1,0 +1,18 @@
+% The round of analysis after the framework's four kinds of analytics, with who proposes and what is checked, and the re-entry.
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  st/.style={draw,rounded corners=3pt,align=center,text width=36mm,minimum height=15mm,inner sep=3pt},
+  un/.style={st,fill=orange!12},
+  ex/.style={st,fill=blue!8},
+  lab/.style={font=\scriptsize\itshape,align=center}]
+  \node[un] (d) at (0,0) {\textbf{Descriptive}\\[-1pt]\scriptsize findings and records, each with its source};
+  \node[un] (r) at (4.9,0) {\textbf{Diagnostic, to the rule}\\[-1pt]\scriptsize candidate explanations and their elements};
+  \node[ex] (c) at (9.8,0) {\textbf{Diagnostic, to the case}\\[-1pt]\scriptsize joint matching: matched, excluded, open; the list is complete};
+  \node[ex] (p) at (9.8,-3.1) {\textbf{Predictive}\\[-1pt]\scriptsize where the remaining explanations differ};
+  \node[ex] (x) at (4.9,-3.1) {\textbf{Prescriptive}\\[-1pt]\scriptsize actions that meet every remaining explanation};
+  \node[un] (w) at (0,-3.1) {\textbf{Act and observe}\\[-1pt]\scriptsize what happened is a new finding};
+  \draw[->] (d) -- (r); \draw[->] (r) -- (c);
+  \draw[->] (c) -- (p) node[midway,right,lab] {one or\\several left};
+  \draw[->] (p) -- (x); \draw[->] (x) -- (w);
+  \draw[->] (w) -- (d) node[midway,left,lab] {next round};
+  \draw[->,very thick,red!60!black] (c.north) -- ++(0,0.6) -| (r.north) node[pos=0.25,above,lab] {none left: reopen, with the open finding named};
+\end{tikzpicture}
