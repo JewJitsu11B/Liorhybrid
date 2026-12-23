@@ -1,0 +1,15 @@
+# provenance for chain_pass.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "the reader is constructed: it raises the last two of the eight samples by 1; its error of 1 is measured on this slide; rounding costs at most 1/2 each time"
+claim = "reader, sharpening, blurring: the error is at most 4, below 5; measured is 2"
+scope = "this slide with the intermediate images made here; nothing about another slide, file, setting or version"
+expected = "ACCEPT"
+expected_verdict = "pass"
+claim_kind = "error_budget"
+slide = "flat100_gray8"
+slide_sha256 = "4bd0731f4fa018ba848a36530a16acbcaeee9a4df90fb987d10bb05128c6e3f5"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples)"
+stages = ["read: L = 1, e = 1 (measured)", "sharpen, rounded: L = 3, e = 1/2 (proved)", "blur, rounded: L = 1, e = 1/2 (proved)"]

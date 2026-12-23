@@ -1,0 +1,8 @@
+# provenance for grid_small.json (not part of the hashed certificate)
+spec_id = "Q.img_grid"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "10 by 7 pixels in tiles of 4, and a level of 5 by 4 with the factors 2 and 7/4"
+scope = "the listed cells and level sizes; nothing about pixel contents"
+expected = "ACCEPT"

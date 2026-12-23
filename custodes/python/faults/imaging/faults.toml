@@ -1,0 +1,240 @@
+# Planted faults for the imaging certificates (python/gen_imaging_corpus.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's message (schema: the
+# SchemaError text, also refused by the Rust form check; recheck: a FAIL line of python/check_imaging_specs.py, the same
+# reason as in rust/custodes-check/src/recheck/imaging.rs; z3: REFUTED from tools/independent/z3_certs.py; the kernel
+# verdict is REJECT). tools/f0_faults.py runs every layer but Z3.
+# The conditions each fault breaks: python/faults/conditions.toml.
+
+[[fault]]
+id = "stack_swapped_order"
+file = "stack_swapped_order.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "bound_mismatch"
+reason_z3 = "REFUTED"
+why = "blurring moved before sharpening while U stays 4: the bound of this order is 5"
+
+[[fault]]
+id = "stack_last_stage_dropped"
+file = "stack_last_stage_dropped.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "bound_mismatch"
+reason_z3 = "REFUTED"
+why = "the last stage left out while U stays 4: the bound is 7/2"
+
+[[fault]]
+id = "stack_factor_understated"
+file = "stack_factor_understated.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "factor_understated"
+reason_z3 = "REFUTED"
+why = "sharpening called a stage with factor 1: its absolute weights add up to 3"
+
+[[fault]]
+id = "stack_round_without_error"
+file = "stack_round_without_error.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "rounding_error_understated"
+reason_z3 = "REFUTED"
+why = "a rounding stage called free of error: rounding costs up to 1/2"
+
+[[fault]]
+id = "stack_scope_exceeds_evidence"
+file = "stack_scope_exceeds_evidence.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "scope_exceeds_evidence"
+reason_z3 = "REFUTED"
+why = "an error measured on some inputs used for a claim about all inputs"
+
+[[fault]]
+id = "stack_proved_without_theorem"
+file = "stack_proved_without_theorem.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "source_not_supported"
+reason_z3 = "REFUTED"
+why = "the error of a stage of kind other called proved: no theorem gives it"
+
+[[fault]]
+id = "stack_measured_exceeds_bound"
+file = "stack_measured_exceeds_bound.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "measured_exceeds_bound"
+reason_z3 = "REFUTED"
+why = "a measured error of 5 above the bound of 4: no chain that fits the record has such a run"
+
+[[fault]]
+id = "stack_dominant_wrong"
+file = "stack_dominant_wrong.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "dominant_mismatch"
+reason_z3 = "REFUTED"
+why = "stage 1 named although stage 0 adds 3 to the bound and stage 1 only 1/2"
+
+[[fault]]
+id = "stack_dominant_not_first"
+file = "stack_dominant_not_first.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "dominant_mismatch"
+reason_z3 = "REFUTED"
+why = "three equal summands of 1/2 and stage 1 named: the first one is stage 0"
+
+[[fault]]
+id = "stack_tie_claimed_pass"
+file = "stack_tie_claimed_pass.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "verdict_mismatch"
+reason_z3 = "REFUTED"
+why = "a budget equal to the bound claimed as pass: equality abstains"
+
+[[fault]]
+id = "stack_tie_claimed_fail"
+file = "stack_tie_claimed_fail.json"
+spec_id = "Q.img_stack"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "verdict_mismatch"
+reason_z3 = "REFUTED"
+why = "a budget equal to the measured error claimed as fail: equality abstains"
+
+[[fault]]
+id = "grid_gap"
+file = "grid_gap.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "tile_gap"
+reason_z3 = "REFUTED"
+why = "column 4 lies in no tile"
+
+[[fault]]
+id = "grid_overlap"
+file = "grid_overlap.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "tile_overlap"
+reason_z3 = "REFUTED"
+why = "column 3 lies in two tiles"
+
+[[fault]]
+id = "grid_empty_column"
+file = "grid_empty_column.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "tile_empty"
+reason_z3 = "REFUTED"
+why = "a tile column from 4 to 4 holds no pixel"
+
+[[fault]]
+id = "grid_end_short"
+file = "grid_end_short.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "grid_end_mismatch"
+reason_z3 = "REFUTED"
+why = "the last tile ends before column 9"
+
+[[fault]]
+id = "grid_row_overlap"
+file = "grid_row_overlap.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "tile_overlap"
+reason_z3 = "REFUTED"
+why = "row 3 lies in two tiles"
+
+[[fault]]
+id = "grid_factor_rounded"
+file = "grid_factor_rounded.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "level_factor_mismatch"
+reason_z3 = "REFUTED"
+why = "the factor 100001/25000 rounded to 4: at column 24,999 it is off by 24999/25000 of a pixel"
+
+[[fault]]
+id = "grid_row_factor"
+file = "grid_row_factor.json"
+spec_id = "Q.img_grid"
+refused_by = ["kernel", "recheck", "z3"]
+reason_recheck = "level_factor_mismatch"
+reason_z3 = "REFUTED"
+why = "the row factor 7/4 rounded to 2"
+
+[[fault]]
+id = "stack_error_negative"
+file = "stack_error_negative.json"
+spec_id = "Q.img_stack"
+refused_by = ["schema", "recheck"]
+reason_schema = "e[0] must be nonnegative"
+reason_recheck = "malformed"
+why = "an error below 0"
+
+[[fault]]
+id = "stack_weights_missing"
+file = "stack_weights_missing.json"
+spec_id = "Q.img_stack"
+refused_by = ["schema", "recheck"]
+reason_schema = "kernel must be a list of 3 entries"
+reason_recheck = "malformed"
+why = "three stages with only two lists of weights"
+
+[[fault]]
+id = "stack_kind_unknown"
+file = "stack_kind_unknown.json"
+spec_id = "Q.img_stack"
+refused_by = ["schema", "recheck"]
+reason_schema = "kind[1] must be one of"
+reason_recheck = "malformed"
+why = "a kind of stage that does not exist"
+
+[[fault]]
+id = "stack_error_decimal"
+file = "stack_error_decimal.json"
+spec_id = "Q.img_stack"
+refused_by = ["schema", "recheck"]
+reason_schema = "not a canonical rational string"
+reason_recheck = "malformed"
+why = "a decimal instead of the fraction 1/2"
+
+[[fault]]
+id = "stack_error_not_reduced"
+file = "stack_error_not_reduced.json"
+spec_id = "Q.img_stack"
+refused_by = ["schema", "recheck"]
+reason_schema = "rational not in lowest terms"
+reason_recheck = "malformed"
+why = "1/2 written as 2/4"
+
+[[fault]]
+id = "grid_row_end_missing"
+file = "grid_row_end_missing.json"
+spec_id = "Q.img_grid"
+refused_by = ["schema", "recheck"]
+reason_schema = "y1 must be a list of 2 entries"
+reason_recheck = "malformed"
+why = "two tile rows with only one end"
+
+[[fault]]
+id = "grid_level_width_zero"
+file = "grid_level_width_zero.json"
+spec_id = "Q.img_grid"
+refused_by = ["schema", "recheck"]
+reason_schema = "lw[0] must be an integer in [1,"
+reason_recheck = "malformed"
+why = "a level without columns"
+
+[[fault]]
+id = "grid_factor_not_reduced"
+file = "grid_factor_not_reduced.json"
+spec_id = "Q.img_grid"
+refused_by = ["schema", "recheck"]
+reason_schema = "rational not in lowest terms"
+reason_recheck = "malformed"
+why = "the factor 2 written as 4/2"

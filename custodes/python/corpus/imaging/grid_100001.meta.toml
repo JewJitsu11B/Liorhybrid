@@ -1,0 +1,8 @@
+# provenance for grid_100001.json (not part of the hashed certificate)
+spec_id = "Q.img_grid"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "none"
+claim = "100,001 by 100,001 pixels in 152,881 tiles of 256, the last ones 161 wide or high, and a level of 25,000 by 25,000 with the factor 100001/25000"
+scope = "the listed cells and level sizes; nothing about pixel contents"
+expected = "ACCEPT"

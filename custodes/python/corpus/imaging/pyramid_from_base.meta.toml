@@ -1,0 +1,15 @@
+# provenance for pyramid_from_base.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "rounding, half up, costs at most 1/2 each time; M is measured on this slide"
+claim = "level 3, made from the base with one rounding, is at most 1/2 from the exact mean of eight samples, below 1; measured is 1/8"
+scope = "every input whose stages are as recorded; nothing about a program or a file"
+expected = "ACCEPT"
+expected_verdict = "pass"
+claim_kind = "pyramid_level"
+slide = "impulse_gray8"
+slide_sha256 = "19915f23ff44effe06d051570fadae4f05fad21d4ec0b7d94a980d1dcaa949db"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples)"
+stages = ["mean of eight, rounded: L = 1, e = 1/2 (proved)"]

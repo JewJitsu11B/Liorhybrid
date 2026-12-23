@@ -1,0 +1,13 @@
+# provenance for level_factors.json (not part of the hashed certificate)
+spec_id = "Q.img_grid"
+source = "constructed (synthetic slide)"
+citation_status = "constructed"
+assumptions = "none"
+claim = "the level of 35 by 23 pixels has the factors 2 and 45/23 to the image of 70 by 45; the row factor is not 2"
+scope = "the listed cells and level sizes; nothing about pixel contents"
+expected = "ACCEPT"
+claim_kind = "level_factor"
+slide = "edges_gray8"
+slide_sha256 = "14b8b3d681b23c9dae3bf8363e843f7c8733c5ec8aa53050917b6e0f63819365"
+reader = "none"
+checked_by = "Lean kernel and python/check_imaging_specs.py (certificate); python/check_imaging.py (samples)"

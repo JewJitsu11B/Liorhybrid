@@ -1,0 +1,41 @@
+import Custodes.Optimization.IIS
+import Mathlib.Data.Rat.BigOperators
+import Mathlib.Order.Interval.Finset.Fin
+namespace Custodes.Imaging.Budget
+open Finset Matrix
+structure Plan (n : ℕ) where L : Fin n → ℚ floor : Fin n → ℚ ceil : Fin n → ℚ gain : Fin n → ℚ
+variable {n : ℕ} (P : Plan n)
+def Plan.weight (i : Fin n) : ℚ := ∏ j ∈ Ioi i, P.L j
+def Plan.Keeps (T : ℚ) (e : Fin n → ℝ) : Prop := (∀ i, (P.floor i : ℝ) ≤ e i ∧ e i ≤ (P.ceil i : ℝ)) ∧ ∑ i, (P.weight i : ℝ) * e i ≤ (T : ℝ)
+def Plan.worth (e : Fin n → ℝ) : ℝ := ∑ i, (P.gain i : ℝ) * e i
+def Plan.base : ℚ := ∑ i, P.gain i * P.floor i
+def Plan.A : Matrix (Fin (n + 1)) (Fin n) ℚ := of (vecCons P.weight fun i => Pi.single i 1)
+def Plan.b (T : ℚ) : Fin (n + 1) → ℚ := vecCons (T - ∑ i, P.weight i * P.floor i) fun i => P.ceil i - P.floor i
+def Plan.Af : Matrix (Fin (n + 1)) (Fin n) ℚ := of (vecCons P.weight fun i => Pi.single i (-1))
+def Plan.bf (T : ℚ) : Fin (n + 1) → ℚ := vecCons T fun i => -P.floor i
+def stages (rows : List ℕ) : Finset (Fin n) := univ.filter fun i => (i : ℕ) + 1 ∈ rows
+theorem weight_nat (L : ℕ → ℚ) (hL : ∀ i : Fin n, P.L i = L i) (i : Fin n) : P.weight i = ∏ j ∈ Ico ((i : ℕ) + 1) n, L j
+theorem A_budget_row (x : Fin n → ℝ) : (LP.rm P.A *ᵥ x) 0 = ∑ i, (P.weight i : ℝ) * x i
+theorem A_stage_row (x : Fin n → ℝ) (k : Fin n) : (LP.rm P.A *ᵥ x) k.succ = x k
+theorem Af_budget_row (x : Fin n → ℝ) : (LP.rm P.Af *ᵥ x) 0 = ∑ i, (P.weight i : ℝ) * x i
+theorem Af_stage_row (x : Fin n → ℝ) (k : Fin n) : (LP.rm P.Af *ᵥ x) k.succ = -x k
+theorem keeps_iff (T : ℚ) (e : Fin n → ℝ) : P.Keeps T e ↔ LP.Feasible (LP.rm P.A) (LP.rv (P.b T)) fun i => e i - (P.floor i : ℝ)
+theorem worth_above_floors (e : Fin n → ℝ) : LP.rv P.gain ⬝ᵥ (fun i => e i - (P.floor i : ℝ)) = P.worth e - (P.base : ℝ)
+theorem best_split {T v : ℚ} {x : Fin n → ℚ} {y : Fin (n + 1) → ℚ} (h : LP.checkOptimal P.A (P.b T) P.gain x y v = true) : P.Keeps T (fun i => ((P.floor i + x i : ℚ) : ℝ)) ∧ P.worth (fun i => ((P.floor i + x i : ℚ) : ℝ)) = ((v + P.base : ℚ) : ℝ) ∧ ∀ e : Fin n → ℝ, P.Keeps T e → P.worth e ≤ ((v + P.base : ℚ) : ℝ)
+theorem price_bound {T v : ℚ} {x : Fin n → ℚ} {y : Fin (n + 1) → ℚ} (h : LP.checkOptimal P.A (P.b T) P.gain x y v = true) (T' : ℚ) {e : Fin n → ℝ} (he : P.Keeps T' e) : P.worth e ≤ ((v + P.base + y 0 * (T' - T) : ℚ) : ℝ)
+theorem budget_row_listed {T : ℚ} {rows : List ℕ} {y : Fin (n + 1) → ℚ} {pts : List (Fin n → ℚ)} (h : IIS.checkIIS P.Af (P.bf T) rows y pts = true) : 0 ∈ rows
+theorem floors_met_iff (T : ℚ) (I : Finset (Fin (n + 1))) (h0 : 0 ∈ I) (e : Fin n → ℝ) : IIS.FeasibleOn (LP.rm P.Af) (LP.rv (P.bf T)) I e ↔ (∀ i, 0 ≤ e i) ∧ (∀ i : Fin n, i.succ ∈ I → (P.floor i : ℝ) ≤ e i) ∧ ∑ i, (P.weight i : ℝ) * e i ≤ (T : ℝ)
+theorem stages_too_dear {T : ℚ} {rows : List ℕ} {y : Fin (n + 1) → ℚ} {pts : List (Fin n → ℚ)} (h : IIS.checkIIS P.Af (P.bf T) rows y pts = true) : (¬ ∃ e : Fin n → ℝ, (∀ i, 0 ≤ e i) ∧ (∀ i ∈ stages rows, (P.floor i : ℝ) ≤ e i) ∧ ∑ i, (P.weight i : ℝ) * e i ≤ (T : ℝ)) ∧ ∀ k ∈ stages (n := n) rows, ∃ e : Fin n → ℝ, (∀ i, 0 ≤ e i) ∧ (∀ i ∈ stages rows, i ≠ k → (P.floor i : ℝ) ≤ e i) ∧ ∑ i, (P.weight i : ℝ) * e i ≤ (T : ℝ)
+theorem no_split {T : ℚ} {rows : List ℕ} {y : Fin (n + 1) → ℚ} {pts : List (Fin n → ℚ)} (h : IIS.checkIIS P.Af (P.bf T) rows y pts = true) (h0 : ∀ i, 0 ≤ P.floor i) : ¬ ∃ e : Fin n → ℝ, P.Keeps T e
+def demo : Plan 3 := ⟨![1, 3, 1], ![1, 1/2, 1/2], ![3, 2, 2], ![6, 1, 3]⟩
+theorem demo_program : demo.A = !![3, 1, 1; 1, 0, 0; 0, 1, 0; 0, 0, 1] ∧ demo.b 6 = ![2, 2, 3/2, 3/2]
+theorem demo_floor_program : demo.Af = !![3, 1, 1; -1, 0, 0; 0, -1, 0; 0, 0, -1] ∧ demo.bf 3 = ![3, -1, -1/2, -1/2] ∧ demo.bf (5/2) = ![5/2, -1, -1/2, -1/2]
+theorem demo_split : LP.checkOptimal demo.A (demo.b 6) demo.gain ![1/6, 0, 3/2] ![2, 0, 0, 1] (11/2) = true
+theorem demo_best : demo.Keeps 6 ![7/6, 1/2, 2] ∧ demo.worth ![7/6, 1/2, 2] = 27/2 ∧ ∀ e, demo.Keeps 6 e → demo.worth e ≤ 27/2
+theorem demo_budget_3 : IIS.checkIIS demo.Af (demo.bf 3) [0, 1, 2] ![1/5, 3/5, 1/5, 0] [![1, 1/2, 0], ![0, 1/2, 0], ![1, 0, 0]] = true
+theorem demo_budget_3_other : IIS.checkIIS demo.Af (demo.bf 3) [0, 1, 3] ![1/5, 3/5, 0, 1/5] [![1, 0, 1/2], ![0, 0, 1/2], ![1, 0, 0]] = true
+theorem demo_budget_5_2 : IIS.checkIIS demo.Af (demo.bf (5/2)) [0, 1] ![1/4, 3/4, 0, 0] [![1, 0, 0], ![0, 0, 0]] = true
+theorem demo_no_split : ¬ ∃ e : Fin 3 → ℝ, demo.Keeps 3 e
+theorem demo_over_budget_refused : LP.checkOptimal demo.A (demo.b 6) demo.gain ![1/2, 0, 3/2] ![2, 0, 0, 1] (11/2) = false
+end Custodes.Imaging.Budget
+sha256 of this text with its proofs: 7d71b22bcca8e9fe6e1b53e911a31754d861242041585a0d4fb22712c8eba14e
