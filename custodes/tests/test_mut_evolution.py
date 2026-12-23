@@ -71,6 +71,12 @@ def test_tangent_and_factors() -> None:
     assert evolution.factor([]) == ([], [])
 
 
+def test_the_left_factor_is_triangular_whatever_stands_above_the_diagonal() -> None:
+    """factor reads the entries on and below the diagonal; the two above, 5 and 7, change nothing."""
+    assert evolution.factor(m("1 5 0", "0 1 7", "0 0 1")) == evolution.factor(m("1 0 0", "0 1 0", "0 0 1"))
+    assert evolution.factor(m("4 9 9", "2 5 9", "6 5 19")) == (m("1 0 0", "1/2 1 0", "3/2 1/2 1"), v("4 4 9"))
+
+
 @pytest.mark.parametrize("M,w", [
     (m("0"), "1"), (m("-1"), "1"), (m("1 1", "1 1"), "-1 1"), (m("1 2", "2 1"), "-2 1"), (m("0 5", "5 1"), "1 0"),
     (m("1 1 0", "1 1 0", "0 0 1"), "-1 1 0"), (m("4 2 6", "2 5 5", "6 5 9"), "-5/4 -1/2 1")])
@@ -188,6 +194,21 @@ def test_no_certificate_of_the_contrary(A: Mat, x: str, y: str | None, said: str
     with pytest.raises(SchemaError) as e:
         QGameNotEss.produce(A, v(x), None if y is None else v(y))
     assert str(e.value) == said
+
+
+@pytest.mark.parametrize("n", [1, specs_evolution.MAX_STRATEGIES])
+def test_the_producers_take_the_smallest_and_the_largest_table(n: int) -> None:
+    """The first strategy earns 1 against itself, everything else 0. One strategy alone is stable, since no other mixture is there."""
+    A = [[F(int(i == j == 0)) for j in range(n)] for i in range(n)]
+    first = [F(int(i == 0)) for i in range(n)]
+    assert QGameEss.produce(A, first) == {"A": [[str(t) for t in r] for r in A], "x": [str(t) for t in first], "B": [0], "L": [], "dv": []}
+
+
+def test_the_producers_refuse_a_table_beyond_the_limits() -> None:
+    n = specs_evolution.MAX_STRATEGIES + 1
+    for A, x in (([], []), ([[F(0)] * n for _ in range(n)], [F(1), *[F(0)] * (n - 1)])):
+        with pytest.raises(SchemaError, match="^A must be a square table with 1 to 16 rows$"):
+            QGameEss.produce(A, x)
 
 
 def test_no_certificate_about_a_potential() -> None:

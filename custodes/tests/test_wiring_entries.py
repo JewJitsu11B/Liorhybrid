@@ -24,19 +24,27 @@ from custodes_cert import api, runner  # noqa: E402
 CORPUS = ROOT / "python" / "corpus"
 LEAN = ROOT / "lean"
 
-# the choices of `api search --family` that a library family brings
-FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling")
+# the choices of `api search --family` that a part brings; F2-evo is a family of certificate kinds, the others are library families
+FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling", "F2-evo", "shortest_path",
+            "games_perfect", "games_repeated")
 # folders of python/corpus whose certificates the Z3 sweep decides
-SWEPT = ("signaling",)
+SWEPT = ("signaling", "heldout", "evolution")
 # modules that lean/Custodes.lean imports itself
-IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling")
+IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling",
+            "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated")
 # step of steps.toml -> paths of its scope
 SCOPES: dict[str, tuple[str, ...]] = {
-    "z3": ("python/corpus/signaling/*.json",),
+    "z3": (
+        "python/corpus/signaling/*.json", "python/corpus/heldout/*.json", "python/corpus/evolution/*.json",
+        "python/custodes_cert/selftest_certs/game_ess.json", "python/custodes_cert/selftest_certs/game_not_ess.json",
+        "python/custodes_cert/selftest_certs/game_potential.json", "python/custodes_cert/selftest_certs/game_no_potential.json",
+    ),
     "pytest_scripts": (
         "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
         "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml",
         "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
+        "python/corpus/evolution/*", "python/faults/evolution/*", "python/gen_evolution_corpus.py",
+        "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/gen_heldout_corpus.py",
     ),
     "pytest_lean": (
         "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "lean/Custodes/Games/Signaling.lean",
@@ -46,8 +54,15 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
         "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
         "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml",
+        "lean/Custodes/Games/Evolution.lean", "lean/Custodes/Games/Potential.lean", "tests/fixtures/evolution/*",
+        "python/check_evolution.py", "python/gen_evolution_corpus.py", "python/corpus/evolution/*", "python/faults/evolution/*",
+        "lean/Custodes/Optimization/ShortestPath.lean", "lean/Custodes/Games/Perfect.lean", "lean/Custodes/Games/Repeated.lean",
+        "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py",
+        "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml",
     ),
-    "beartype": ("python/gen_readings.py",),
+    "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
+                 "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
+    "mutmut": ("python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py"),
 }
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
@@ -60,10 +75,15 @@ def without(entries: Iterable[str], gone: str) -> list[str]:
 
 # ------------------------------------------------------------------------------------------- api search --family
 
+def family_of(sidecar: dict[str, str]) -> str:
+    """Named in the sidecar of a library family, given by the kind for a certificate."""
+    return sidecar.get("family") or api.family(sidecar.get("spec_id", ""))
+
+
 def families_not_offered(offered: Collection[str]) -> list[str]:
     """Families of the table, and those of the corpus as `search` reads them, that are no choice."""
     sides = [c["sidecar"] for c in api.corpus_entries()]
-    used = {s.get("family") or api.family(s.get("spec_id", "")) for s in sides}
+    used = {family_of(s) for s in sides}
     return sorted((used | set(FAMILIES)) - set(offered))
 
 
@@ -73,9 +93,10 @@ def test_every_family_of_the_corpus_is_a_choice_of_search() -> None:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    argv = ["search", family, "--kind", "corpus", "--family", family]
+    word = {"F2-evo": "game"}.get(family, family)       # a word that stands in the sidecars
+    argv = ["search", word, "--kind", "corpus", "--family", family]
     found = api.dispatch(argv)["data"]["results"]
-    assert found and {h["sidecar"]["family"] for h in found} == {family}
+    assert found and {family_of(h["sidecar"]) for h in found} == {family}
     less = without(api.FAMILIES, family)
     assert families_not_offered(less) == [family]
     monkeypatch.setattr(api, "FAMILIES", tuple(less))

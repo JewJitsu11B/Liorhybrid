@@ -672,3 +672,15 @@ diff = """
 """
 reason = """x is only passed to enc_q, which starts with Fraction(x). When b has an entry the sum has a Fraction term and
 0 + Fraction is that Fraction; when b is empty the sum is the int 0 instead of F(0), and enc_q writes "0" for both."""
+
+# ---------------------------------------------------------------- python/custodes_cert/evolution.py
+
+[[mutant]]
+id = "custodes_cert.evolution.x_factor__mutmut_32"
+diff = """
+-                w[i] -= sum(L[k][i] * w[k] for k in range(i + 1, j + 1))
++                w[i] -= sum(L[k][i] * w[k] for k in range(j + 1))
+"""
+reason = """The terms that come in are those with k <= i, and each is exactly 0. L starts as the unit matrix and only entries
+below the diagonal are ever written, so L[k][i] is 0 for k < i. For k = i the term is 1 * w[i], and w[i] is still 0: i is
+smaller than j, w starts as the unit vector of j, and every i of the loop is visited once. All numbers are Fractions."""
