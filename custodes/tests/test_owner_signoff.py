@@ -5,8 +5,8 @@ The mode publishes without a battery decision on the owner's approval of the `py
 the commit and artifact binding (the 0.1.8.2 release went out from a stale commit). A fixture manifest for the tag's
 commit passes; each of these is refused: a manifest of another tree, a dist altered after the manifest, a missing
 sdist, a version that differs from pyproject.toml, an extra file in the dists folder that the publish workflow would
-upload, whatever its ending, a manifest with no signoff field, a dist whose name carries another version. The signed
-receipt path is unchanged.
+upload, whatever its ending, a manifest with no signoff field, a dist whose name carries another version or another
+package. The signed receipt path is unchanged.
 
 No keys are needed: this mode checks no signature."""
 from __future__ import annotations
@@ -151,6 +151,27 @@ def test_dist_named_for_another_version_is_refused(s: Signed) -> None:
     (s.dists / WHEEL).rename(s.dists / WHEEL.replace(VERSION, "0.1.8.2"))
     s.write()
     assert any("does not carry the manifest version" in p for p in s.problems())
+
+
+def test_dist_of_another_package_in_the_right_version_is_refused(s: Signed) -> None:
+    """In the manifest and in the folder, alone and beside the right files."""
+    for package in ("other", "Custodiet_scientiam", "xcustodiet_scientiam", "custodiet_scientiam_x", "scientiam"):
+        named = [s.dists / n.replace("custodiet_scientiam", package) for n in (WHEEL, SDIST)]
+        why = [f"{p.name} does not carry the manifest version {VERSION} of custodiet_scientiam" for p in sorted(named)]
+        for p in named:
+            p.write_bytes(b"other")
+        s.write()
+        assert s.problems() == why
+        s.write(dists={p.name: hashlib.sha256(b"other").hexdigest() for p in named})
+        for n in (WHEEL, SDIST):
+            (s.dists / n).unlink()
+        assert s.problems() == why
+        for n, data in ((WHEEL, b"wheel"), (SDIST, b"sdist")):
+            (s.dists / n).write_bytes(data)
+        for p in named:
+            p.unlink()
+    s.write()
+    assert s.problems() == []
 
 
 def test_extra_file_in_dists_is_refused(s: Signed) -> None:
@@ -301,7 +322,8 @@ def test_each_of_the_four_files_of_a_release_is_compared(s: Signed) -> None:
         p.write_bytes(data)
         other = p.rename(p.with_name(p.name.replace("scientiam-", "scientiam_X-")))
         assert s.problems() == [f"{other.name} is offered for upload but the manifest does not record it",
-                                f"{p.name} is recorded in the manifest but not offered for upload"]
+                                f"{p.name} is recorded in the manifest but not offered for upload",
+                                f"{other.name} does not carry the manifest version {VERSION} of custodiet_scientiam"]
         other.rename(p)
     s.dists.rename(s.dists.with_name("gone"))
     probs = s.problems()

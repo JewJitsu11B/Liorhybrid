@@ -169,8 +169,14 @@ def test_release_reaches_the_upload_as_it_was_checked(r: Release, code: int) -> 
 
 
 @needs_ssh
-@pytest.mark.parametrize("wrong", ["REFUSE", "changed wheel", "one more wheel", "another ending", "no decision"])
+@pytest.mark.parametrize("wrong", ["REFUSE", "changed wheel", "one more wheel", "another ending", "no decision",
+                                   "files of another version", "a wheel of another version beside the right one"])
 def test_both_jobs_stop_at_a_refusal(r: Release, wrong: str) -> None:
+    for p in [*r.w.dists.iterdir()]:        # what the release run is given, and signs
+        if wrong == "files of another version":
+            p.rename(p.with_name(p.name.replace(TAG[1:], "0.1.8.3")))
+        elif wrong == "a wheel of another version beside the right one" and p.suffix == ".whl":
+            p.with_name(p.name.replace(TAG[1:], "0.1.8.3")).write_bytes(b"older")
     r.w.write(decision="REFUSE" if wrong == "REFUSE" else "RELEASE")
     decision = [p for p in r.w.rel.iterdir() if wrong != "no decision"]
     dists = r.attach(*decision)

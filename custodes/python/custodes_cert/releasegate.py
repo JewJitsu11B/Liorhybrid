@@ -24,7 +24,10 @@ only that it is signed:
 5. the artifacts: `release_artifacts` names at least one wheel and one sdist and nothing else, and the files offered
    for upload are exactly those, each with the recorded sha256. Offered is every file whose name begins with
    custodiet_scientiam-, whatever its ending, because the publish workflow fetches and uploads all of these, and
-   every other wheel or sdist in the folder. Build once, publish the same files: never a rebuild.
+   every other wheel or sdist in the folder. Build once, publish the same files: never a rebuild. Each wheel
+   and each sdist, recorded or offered, carries the package name and exactly the version of pyproject.toml at the
+   tag's commit in its file name (`wrong_versions`, the rule of the second mode too): the runner signs whatever
+   files it is given, also those of another version. A commit whose pyproject.toml gives no version is refused.
 
 The release receipt gains `commit`, `commit_clean`, `policy_inputs` and `release_artifacts` (receipt_fields, called
 by the runner for a release run; `--dists DIR` names the built wheels and sdist). Standard library plus sign.py, so
@@ -39,8 +42,8 @@ carries `owner-signoff.json` (schema custodes.ownersignoff/1, integers and strin
 mode checks the commit binding and the artifacts only, because the 0.1.8.2 release went out from a stale commit and
 that is the failure to keep out: the manifest's `commit_tree` equals the tree of the tag's commit, the manifest's
 version is the pyproject.toml version at that commit, and the files offered are exactly the manifest's, each with
-the recorded sha256 and the version in its name, at least one wheel and one sdist. It does NOT check signatures or a
-battery decision, and it says so: the decision type of this mode is OWNER-SIGNED, never PASS.
+the recorded sha256 and the package name and version in its name, at least one wheel and one sdist. It does NOT check
+signatures or a battery decision, and it says so: the decision type of this mode is OWNER-SIGNED, never PASS.
 
 CLI: python -m custodes_cert.releasegate verify --owner-signoff --manifest M --root ROOT --commit SHA --dists DIR"""
 from __future__ import annotations
@@ -52,7 +55,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Iterable, cast
 
 from . import sign
 
@@ -246,6 +249,9 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     if want_tree and r.get("commit_tree") != want_tree:
         out.append(f"receipt commit {str(r.get('commit'))[:12]} (tree {str(r.get('commit_tree'))[:12]}) is not the "
                    f"tag's commit {commit[:12]} (tree {want_tree[:12]})")
+    ver = pyproject_version(root, commit) if want_tree else None
+    if want_tree and ver is None:
+        out.append(f"no version can be read from pyproject.toml at the tag's commit {commit[:12]}")
     if r.get("commit_clean") is not True:
         out.append("the release run's tracked files differed from its commit (commit_clean is not true)")
     # (3) the policy
@@ -294,6 +300,8 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     for n in sorted(set(names) & set(have)):
         if have[n] != names[n]:
             out.append(f"{n} hashes to {have[n][:12]}, the receipt recorded {str(names[n])[:12]}")
+    if ver is not None:       # a file that is neither a wheel nor an sdist has its reason above
+        out += wrong_versions({n for n in (*names, *have) if n.endswith(DIST_SUFFIXES)}, "pyproject.toml", ver)
     return out
 
 
@@ -316,6 +324,18 @@ def dist_version(name: str) -> str | None:
         parts = name[:-7].split("-", 1)
         return parts[1] if len(parts) == 2 else None
     return None
+
+
+def wrong_versions(names: Iterable[str], source: str, ver: str) -> list[str]:
+    """The version rule of both modes: a reason for each of these files whose name does not carry the name of this
+    package and exactly the version `ver`, which was read from `source`."""
+    out: list[str] = []
+    for n in sorted(names):
+        if dist_version(n) != ver:
+            out.append(f"{n} does not carry the {source} version {ver}")
+        elif not n.startswith(UPLOAD_PREFIX):       # the same number, but of another package
+            out.append(f"{n} does not carry the {source} version {ver} of {UPLOAD_PREFIX[:-1]}")
+    return out
 
 
 def owner_signoff_manifest(version: str, tree: str, dists: Path) -> dict[str, Any]:
@@ -374,9 +394,7 @@ def owner_signoff_problems(root: Path, commit: str, dists: Path, manifest: Path)
         if have[n] != names[n]:
             out.append(f"{n} hashes to {have[n][:12]}, the manifest recorded {str(names[n])[:12]}")
     if ver is not None:
-        for n in sorted(set(names) | set(have)):
-            if dist_version(n) != ver:
-                out.append(f"{n} does not carry the manifest version {ver}")
+        out += wrong_versions({*names, *have}, "manifest", ver)
     return out
 
 

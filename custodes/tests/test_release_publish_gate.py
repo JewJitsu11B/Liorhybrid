@@ -6,8 +6,9 @@ a receipt signed by a key other than the release key, and a receipt tampered wit
 the signature check removed, the tampered receipt would pass.
 
 Also refused: a receipt and a report that do not agree on the exit code, on being a release run or on the decision;
-code 5 without a REUSED step; an exit code that is not a whole number; a file that is not one plain JSON object; and
-a file that the publish workflow would upload although the receipt does not record it, whatever its ending. Each field
+code 5 without a REUSED step; an exit code that is not a whole number; a file that is not one plain JSON object;
+a file that the publish workflow would upload although the receipt does not record it, whatever its ending; and a wheel
+or an sdist whose name does not carry the package name and the version of pyproject.toml at the tag's commit. Each field
 of the receipt that the check reads is wrong on its own, in each of the three kinds of release that may go out; a word
 or a digest is also nearly right (`near`), because a comparison that is too loose takes such a value for the right one.
 The pairs that the runner itself writes in a released run pass as they are.
@@ -24,7 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 import pytest
 
@@ -76,7 +77,7 @@ class World:
         for rel, text in (("steps.toml", "[[step]]\nid = 'g0'\n"), ("gates/gates.toml", "[[gate]]\nid = 'G0'\n"),
                           ("lean/lean-toolchain", "leanprover/lean4:v4.35.0\n"),
                           ("lean/Custodes/Policy/Gate.lean", "def decide : Nat := 0\n"),
-                          (TARGET, "name = 't'\n")):
+                          (TARGET, "name = 't'\n"), ("pyproject.toml", PYPROJECT)):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.root / rel).write_text(text, encoding="utf-8")
         (self.root / "keys").mkdir()
@@ -128,6 +129,25 @@ class World:
             rec = json.loads(self.receipt.read_bytes())
             self.receipt.write_bytes(canonical({**rec, "report_sha256": hashlib.sha256(data).hexdigest()}).encode())
         self.sign_with(self.release_key)
+
+    def commit_pyproject(self, text: str | None) -> None:
+        """A new commit, the tag's from here on, in which pyproject.toml has this text (None: is not there)."""
+        p = self.root / "pyproject.toml"
+        p.unlink(missing_ok=True)
+        if text is not None:
+            p.write_text(text, encoding="utf-8")
+        git(self.root, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
+        git(self.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "another pyproject.toml")
+        self.commit = git(self.root, "rev-parse", "HEAD")
+
+    def build(self, *files: tuple[str, str]) -> list[str]:
+        """The folder holds a wheel and an sdist of each (package, version) and nothing else. Returns their names."""
+        for p in self.dists.iterdir():
+            p.unlink()
+        names = [f"{pkg}-{v}{end}" for pkg, v in files for end in ("-cp313-cp313-win_amd64.whl", ".tar.gz")]
+        for n in names:
+            (self.dists / n).write_bytes(n.encode())
+        return sorted(names)
 
     def problems(self, commit: str | None = None) -> list[str]:
         return rg.problems(self.receipt, self.report, self.root, commit or self.commit, self.dists)
@@ -416,6 +436,22 @@ def test_artifact_with_other_bytes_is_refused(w: World) -> None:
     assert any("custodiet_scientiam-0.1.8.2.tar.gz hashes to" in p for p in w.problems())
 
 
+BIG = b"w" * (1 << 20)
+
+
+@needs_ssh
+@pytest.mark.parametrize("before, after", [(BIG + b"good", BIG + b"evil"), (b"PK\r\nx", b"PK\nx")],
+                         ids=["far behind", "line end"])
+def test_every_byte_of_a_file_counts(w: World, before: bytes, after: bytes) -> None:
+    wheel = next(p for p in w.dists.iterdir() if p.suffix == ".whl")
+    wheel.write_bytes(before)
+    w.write()
+    assert w.problems() == []
+    wheel.write_bytes(after)
+    (reason,) = w.problems()
+    assert reason.startswith(f"{wheel.name} hashes to ")
+
+
 @needs_ssh
 def test_artifact_not_in_the_receipt_is_refused(w: World) -> None:
     (w.dists / "custodiet_scientiam-0.1.8.2-cp313-cp313-win_amd64.whl").write_bytes(b"extra")
@@ -426,6 +462,12 @@ def test_artifact_not_in_the_receipt_is_refused(w: World) -> None:
 def test_receipt_without_artifacts_is_refused(w: World) -> None:
     w.write(release_artifacts={})
     assert any("no release artifacts" in p for p in w.problems())
+
+
+@needs_ssh
+def test_list_of_files_comes_from_the_receipt_alone(w: World) -> None:
+    w.write(release_artifacts=ABSENT, mode={"release_artifacts": rg.dist_hashes(w.dists)})
+    assert w.problems() == ["receipt records no release artifacts (wheel and sdist sha256)"]
 
 
 @needs_ssh
@@ -454,6 +496,12 @@ ODD_NAMES = (*UNRECORDED, *(f"custodiet_scientiam-{n}" for n in (
     "9-py3-none-linux_aarch64.whl", "9+a b\u00e9.whl", "\u00e9.tar.gz", "x" * 200 + ".tar.gz")))
 
 
+def other_version(names: Iterable[str], version: str = "0.1.8.2") -> list[str]:
+    """The reasons of the version rule: one for each wheel and sdist among these files that are not of `version`."""
+    return [f"{n} does not carry the pyproject.toml version {version}" for n in sorted(names)
+            if n.endswith((".whl", ".tar.gz"))]
+
+
 def test_every_file_that_the_workflow_fetches_is_offered(tmp_path: Path) -> None:
     """The beginning of the name decides, whatever follows it, and nothing about the file itself."""
     names = {*ODD_NAMES}
@@ -476,13 +524,16 @@ def test_no_file_is_passed_over_because_of_its_name(w: World, run: dict[str, Any
     w.write(**run)
     for n in names:
         (w.dists / n).write_bytes(b"x")
-    assert w.problems() == [f"{n} is offered for upload but the receipt does not record it" for n in names]
+    assert w.problems() == [*(f"{n} is offered for upload but the receipt does not record it" for n in names),
+                            *other_version(names)]
     w.write(**run, release_artifacts={**recorded, **dict.fromkeys(names, "0" * 64)})
     found = hashlib.sha256(b"x").hexdigest()[:12]
-    assert w.problems() == [*neither, *(f"{n} hashes to {found}, the receipt recorded 000000000000" for n in names)]
+    assert w.problems() == [*neither, *(f"{n} hashes to {found}, the receipt recorded 000000000000" for n in names),
+                            *other_version(names)]
     for n in names:
         (w.dists / n).unlink()
-    assert w.problems() == [*neither, *(f"{n} is recorded in the receipt but not offered for upload" for n in names)]
+    assert w.problems() == [*neither, *(f"{n} is recorded in the receipt but not offered for upload" for n in names),
+                            *other_version(names)]
 
 
 @needs_ssh
@@ -499,7 +550,8 @@ def test_files_to_upload_are_exactly_the_recorded_ones(w: World, run: dict[str, 
         for old, new in (("-0", "-V0"), ("-0.1.8.2", "-0.1.8.2.1"), ("m-", "m-X"), (".", ". ")):
             other = p.rename(p.with_name(p.name.replace(old, new, 1)))
             assert w.problems() == [f"{other.name} is offered for upload but the receipt does not record it",
-                                    f"{p.name} is recorded in the receipt but not offered for upload"]
+                                    f"{p.name} is recorded in the receipt but not offered for upload",
+                                    *other_version([other.name])]
             other.rename(p)
         data = p.read_bytes()
         p.write_bytes(data + b" ")
@@ -510,7 +562,8 @@ def test_files_to_upload_are_exactly_the_recorded_ones(w: World, run: dict[str, 
     for name in UNRECORDED:
         for data in (b"not signed", b""):
             (w.dists / name).write_bytes(data)
-            assert w.problems() == [f"{name} is offered for upload but the receipt does not record it"]
+            assert w.problems() == [f"{name} is offered for upload but the receipt does not record it",
+                                    *other_version([name])]
         (w.dists / name).unlink()
     assert w.problems() == []
     w.dists.rename(w.dists.with_name("gone"))
@@ -544,6 +597,110 @@ def test_file_that_the_workflow_does_not_fetch_does_not_stop_a_release(w: World)
     r = w.cli()
     assert (r.returncode, r.stdout) == (0, f"GO: signed RELEASE decision for {w.commit[:12]} covers every wheel, "
                                            f"sdist and custodiet_scientiam-* file in {w.dists}\n")
+
+
+OURS = "custodiet_scientiam"
+# what a loose comparison takes for 0.1.8.2, and the two other versions that stand in PYPROJECT
+OTHER_VERSIONS = ("0.1.8.3", "0.1.8", "0.1.8.2.1", "0.1.8.2rc1", "0.1.8.20", "0.1.8.2+a", "0_1_8_2", "0182", "1.8.2",
+                  "10.1.8.2", "v0.1.8.2", "0.1.8.2 ", " 0.1.8.2", "0.2.8.2", "9.9.9", "9.9.8")
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_files_of_another_version_are_refused(w: World, run: dict[str, Any]) -> None:
+    """The release run was given the files of another version. The runner signs what it is given, and the folder holds
+    exactly the files of the signed list: only their names show that they are not the files of this release."""
+    for other in OTHER_VERSIONS:
+        names = w.build((OURS, other))
+        w.write(**run)
+        assert [*json.loads(w.receipt.read_bytes())["release_artifacts"]] == names
+        assert w.problems() == other_version(names), other
+    w.build((OURS, "0.1.8.2"))
+    w.write(**run)
+    assert w.problems() == []
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_one_file_of_another_version_among_the_right_ones_is_refused(w: World, run: dict[str, Any]) -> None:
+    """A folder in which the files of two versions lie; then the wheel alone, then the sdist alone is of another one."""
+    names = w.build((OURS, "0.1.8.2"), (OURS, "0.1.8.3"))
+    w.write(**run)
+    assert w.problems() == other_version(n for n in names if "0.1.8.3" in n)
+    for end in (".whl", ".tar.gz"):
+        for keep_the_right_one in (True, False):
+            w.build((OURS, "0.1.8.2"))
+            right = next(p for p in w.dists.iterdir() if p.name.endswith(end))
+            wrong = right.with_name(right.name.replace("0.1.8.2", "0.1.8.3"))
+            if keep_the_right_one:
+                wrong.write_bytes(b"older")
+            else:
+                right.rename(wrong)
+            w.write(**run)
+            assert w.problems() == other_version([wrong.name])
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_files_of_another_package_are_refused(w: World, run: dict[str, Any]) -> None:
+    """Each carries the right version. Alone in the folder, then beside the right files."""
+    for package in ("other", "Custodiet_scientiam", "CUSTODIET_SCIENTIAM", "xcustodiet_scientiam", f"{OURS}_x",
+                    "custodiet_scientia", "custodiet.scientiam", "custodietscientiam", "scientiam", "custodiet", ""):
+        for files in ([(package, "0.1.8.2")], [(OURS, "0.1.8.2"), (package, "0.1.8.2")]):
+            names = w.build(*files)
+            w.write(**run)
+            assert w.problems() == [f"{n} does not carry the pyproject.toml version 0.1.8.2 of custodiet_scientiam"
+                                    for n in names if not n.startswith(f"{OURS}-")], package
+    names = w.build(("custodiet-scientiam", "0.1.8.2"))       # the first hyphen ends the package name
+    w.write(**run)
+    assert w.problems() == other_version(names)
+
+
+@needs_ssh
+def test_a_version_with_a_suffix_is_another_version(w: World) -> None:
+    """0.1.9, its repair 0.1.9.1 and its candidate 0.1.9rc1: the files of each go out as that version alone."""
+    versions = ("0.1.9", "0.1.9.1", "0.1.9rc1", "0.1.9RC1")
+    for version in versions:
+        w.commit_pyproject(f'[project]\nversion = "{version}"\n')
+        for other in versions:
+            names = w.build((OURS, other))
+            w.write()
+            assert w.problems() == ([] if other == version else other_version(names, version)), (version, other)
+        names = w.build(*((OURS, v) for v in versions))
+        w.write()
+        right = {f"{OURS}-{version}-cp313-cp313-win_amd64.whl", f"{OURS}-{version}.tar.gz"}
+        assert w.problems() == other_version({*names} - right, version)
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_commit_without_a_version_is_refused(w: World, run: dict[str, Any]) -> None:
+    """No version line, or no pyproject.toml. All else is in order, and the reason says what is missing."""
+    for text in ("", "[project]\n", '[project]\nmin_version = "0.1.8.2"\n', '[tool.x]\n  version = "0.1.8.2"\n',
+                 '[project]\nversion = ""\n', '[project]\ndynamic = ["version"]\n', None):
+        w.commit_pyproject(text)
+        w.write(**run)
+        why = f"no version can be read from pyproject.toml at the tag's commit {w.commit[:12]}"
+        assert w.problems() == [why], text
+        # the file in the checkout does not count, only the one of the commit
+        (w.root / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
+        assert w.problems() == [why], text
+        w.write(**run, release_artifacts=ABSENT, commit_clean=True)
+        assert w.problems() == [why, "receipt records no release artifacts (wheel and sdist sha256)"], text
+        w.write(**run, commit_clean=True, sign_it=False)       # what else is wrong does not hide it
+        assert w.problems() == [*(f"{n}: signature missing: {n}.json.sig" for n in ("receipt", "report")), why], text
+
+
+@needs_ssh
+def test_version_is_the_one_of_the_tags_commit(w: World) -> None:
+    """Not the one that lies in the checkout, and not the one of the commit that is checked out."""
+    tag = w.commit
+    (w.root / "pyproject.toml").write_text('[project]\nversion = "0.1.8.3"\n', encoding="utf-8")
+    assert w.problems() == []
+    w.commit_pyproject('[project]\nversion = "0.1.8.3"\n')
+    assert w.problems(commit=tag) == []
+    w.write()
+    assert w.problems() == other_version((p.name for p in w.dists.iterdir()), "0.1.8.3")
 
 
 @needs_ssh
@@ -774,7 +931,6 @@ def test_release_attach_checks_before_it_creates_the_release(w: World, monkeypat
     """tools/release_attach.py: the same verifier first; the gh command attaches the signed decision and the dists
     and tags the given mirror commit. Planned only (dry run): nothing is created here."""
     ra = attach_module()
-    (w.root / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     (w.dists / "SHA256SUMS").write_bytes(b"not for upload")
     probs, cmd = ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)
     assert probs == [], probs
@@ -795,7 +951,6 @@ def test_release_attach_checks_before_it_creates_the_release(w: World, monkeypat
 @needs_ssh
 def test_release_attach_refuses_another_checkout_and_a_target_that_is_no_commit(w: World) -> None:
     ra = attach_module()
-    (w.root / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     assert ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)[0] == []
     for target in ("main", "", w.commit[:12], w.commit[:-1], w.commit + "0", f"{w.commit} ", f"v{w.commit}", "g" * 40):
         assert ra.plan(w.root, w.rel, w.dists, ra.MIRROR, target)[0] == [
@@ -830,7 +985,6 @@ def test_release_attach_calls_gh_for_a_good_pair_only(w: World, monkeypatch: pyt
 
     monkeypatch.setattr(subprocess, "run", run)
     monkeypatch.setattr(ra, "ROOT", w.root)
-    (w.root / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     args = ["--report-dir", str(w.rel), "--dists", str(w.dists), "--target", w.commit]
     assert ra.main([*args, "--dry-run"]) == 0 and calls == []
     assert ra.main(args) == 0 and [c[:4] for c in calls] == [["gh", "release", "create", "v0.1.8.2"]]
