@@ -17,10 +17,13 @@ a label, a path, an argument or the name of any command, also with emphasis, a j
 nothing inside the name, with a blank or a line break after one of its underscores, with the sign of a note at it (a
 raised number or letter, a dagger or another symbol, which makes no other word of it), or in capital letters; the words
 about the process are read in the same way, also around a remark in brackets, and around one between two commas or two
-dashes. Such a remark has at most 300 characters. A period in it does not end the sentence after an abbreviation of the lists
-at `_NO_END` ("i.e.", "cf.", "et al.", "Fig. 3", "Prof. J. Smith"), before a word in small letters and inside a number; a
-remark between commas may hold a list of names or numbers ("as Smith, Jones and Hall show"). A clock theorem counts as cited only where a reader is shown to see it. The default is not visible: what shows a
-text is in the closed lists below, and a text that can be read in two ways is read in the way that hides more.
+dashes. Such a remark has at most 300 characters. A period in it does not end the sentence after an abbreviation of the
+lists at `_NO_END` ("i.e.", "cf.", "et al.", "Fig. 3", "Prof. J. Smith"), before a word in small letters and inside a
+number; a remark between commas may hold a list of names or numbers ("as Smith, Jones and Hall show"). No phrase goes on
+over a turn to the images ("the processes differ, but the images are the same").
+
+A clock theorem counts as cited only where a reader is shown to see it. The default is not visible: what shows a text is
+in the closed lists below, and a text that can be read in two ways is read in the way that hides more.
 
 LaTeX shows plain text, the arguments in `SHOWN_ARGS`, `VERBATIM_ARGS` and `CITE_NOTES`, and the content of the
 environments in `SHOWN_ENVS` and `VERBATIM_ENVS`; the signs, fonts, sizes and spaces in `BARE` hide nothing. It does
@@ -192,9 +195,9 @@ _REMARKS = (re.compile(rf"(?=({_OTHER}{_ASIDE}|{_DASH}{_IN_SENTENCE}{{1,300}}?{_
             # with another dash in it: "\u2014 see pp. 9\u201312 \u2014"
             re.compile(rf"(?=((?<=\s)(?P<dash>[\u2013\u2014]|-{{1,3}})(?=\s){_IN_SENTENCE}{{1,300}}?(?<=\s)(?P=dash)(?=\s)))"),
             re.compile(rf"(?=((?P<dash>\u2014|(?<!-)---(?!-)){_IN_SENTENCE}{{1,300}}?(?P=dash)(?!-)))"))
-# a comma or a dash between the noun and the claim: "the same, as processes"; "are, as processes, the same", "are, dynamically,
-# the same"; "the same, not only as sets but as processes"; "two processes, which are the same", "two processes, both the same", "the process, the same for all curves";
-# "the processes, their clocks and speeds are the same"
+# a comma or a dash between the noun and the claim: "the same, as processes"; "the same, not only as sets but as processes";
+# "are, as processes, the same", "are, dynamically, the same"; "two processes, which are the same", "two processes, both the
+# same", "the process, the same for all curves"; "the processes, their clocks and speeds are the same"
 _AS = rf"(?:(?:as|in\s+(?:their|its))\s+(?:{_WORD}\s+){{0,2}}{_NOUN}|dynamically)"
 _SET_OFF = re.compile(rf"\b(?:{_SAME}|{_AGREE})(?:,|\s?{_DASH})\s?{_AS}(?=\s*(?:[.,;:!?)\u2013\u2014]|$))"
                       rf"|\b(?:{_SAME}|{_AGREE}),?(?:\s+(?:both|not\s+(?:only|just|merely)))?\s+as(?:\s+{_WORD}){{1,3}}?,?\s+(?:and|but)(?:\s+(?:also|even))?"
