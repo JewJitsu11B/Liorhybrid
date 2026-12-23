@@ -1,0 +1,180 @@
+"""The entries that wire a new part into the shared lists (v0.1.9 step 13a): the families that `api search --family` offers, the corpus
+folders that the Z3 sweep reads, the imports of lean/Custodes.lean, and the files that a step names in its scope. An entry that is
+missing there makes a run smaller and leaves it green, so each is asked for here by name.
+
+A later part adds its rows to FAMILIES, SWEPT, IMPORTED and SCOPES. Beside the rows, the families, folders and modules are read from
+the tree, so that a new one without its entry is noticed as well. No Lean here and no Z3: only the lists are read.
+
+Each check is a function over the list it reads, and is tried here on that list with one entry taken out, for every row."""
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from collections.abc import Collection, Iterable, Iterator
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+from custodes_cert import api, runner  # noqa: E402
+
+CORPUS = ROOT / "python" / "corpus"
+LEAN = ROOT / "lean"
+
+# the choices of `api search --family` that a library family brings
+FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling")
+# folders of python/corpus whose certificates the Z3 sweep decides
+SWEPT = ("signaling",)
+# modules that lean/Custodes.lean imports itself
+IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling")
+# step of steps.toml -> paths of its scope
+SCOPES: dict[str, tuple[str, ...]] = {
+    "z3": ("python/corpus/signaling/*.json",),
+    "pytest_scripts": (
+        "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
+        "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml",
+        "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
+    ),
+    "pytest_lean": (
+        "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "lean/Custodes/Games/Signaling.lean",
+        "lean/Custodes/Algebra/NonAbelian.lean", "lean/Custodes/Algebra/NonAbelianExamples.lean",
+        "tests/fixtures/readings/*.txt", "tests/fixtures/histories/*.txt", "tests/fixtures/signaling/*.txt",
+        "python/check_readings.py", "python/check_histories.py", "python/check_signaling.py",
+        "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
+        "python/corpus/readings/*.meta.toml", "python/corpus/histories/*.meta.toml",
+        "python/corpus/signaling/*.json", "python/corpus/signaling/*.meta.toml",
+    ),
+    "beartype": ("python/gen_readings.py",),
+}
+SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
+
+
+def without(entries: Iterable[str], gone: str) -> list[str]:
+    left = list(entries)
+    left.remove(gone)
+    return left
+
+
+# ------------------------------------------------------------------------------------------- api search --family
+
+def families_not_offered(offered: Collection[str]) -> list[str]:
+    """Families of the table, and those of the corpus as `search` reads them, that are no choice."""
+    sides = [c["sidecar"] for c in api.corpus_entries()]
+    used = {s.get("family") or api.family(s.get("spec_id", "")) for s in sides}
+    return sorted((used | set(FAMILIES)) - set(offered))
+
+
+def test_every_family_of_the_corpus_is_a_choice_of_search() -> None:
+    assert families_not_offered(api.FAMILIES) == []
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    argv = ["search", family, "--kind", "corpus", "--family", family]
+    found = api.dispatch(argv)["data"]["results"]
+    assert found and {h["sidecar"]["family"] for h in found} == {family}
+    less = without(api.FAMILIES, family)
+    assert families_not_offered(less) == [family]
+    monkeypatch.setattr(api, "FAMILIES", tuple(less))
+    assert api.main(argv) == 2 and "invalid choice" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------------------------------- the folders of the Z3 sweep
+
+@pytest.fixture(name="z3_certs", scope="module")
+def _z3_certs() -> Iterator[ModuleType]:
+    """tools/independent/z3_certs.py; z3 itself is loaded only by its workers."""
+    name = "z3_certs_wiring_entries"
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "independent" / "z3_certs.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+        yield mod
+    finally:
+        sys.modules.pop(name, None)
+
+
+def folders_not_swept(dirs: Iterable[Path]) -> list[str]:
+    """Folders of the table, and those of the corpus that hold a certificate, that the sweep does not read."""
+    return sorted(({p.parent.name for p in CORPUS.glob("*/*.json")} | set(SWEPT)) - {d.name for d in dirs if d.parent == CORPUS})
+
+
+def test_every_corpus_folder_with_certificates_is_swept(z3_certs: ModuleType) -> None:
+    assert folders_not_swept(z3_certs.CERT_DIRS) == []
+
+
+@pytest.mark.parametrize("folder", SWEPT)
+def test_a_folder_that_is_not_swept_is_noticed(folder: str, z3_certs: ModuleType) -> None:
+    assert list((CORPUS / folder).glob("*.json"))
+    assert folders_not_swept([d for d in z3_certs.CERT_DIRS if d != CORPUS / folder]) == [folder]
+
+
+# ------------------------------------------------------------------------------------------- the imports of the library
+
+def imports(text: str) -> list[str]:
+    return re.findall(r"^import (Custodes\.\S+)$", text, re.MULTILINE)
+
+
+def library() -> dict[str, str]:
+    """Every module file below lean/Custodes, read from the folder: its name and its text."""
+    return {".".join(p.relative_to(LEAN).with_suffix("").parts): p.read_text(encoding="utf-8")
+            for p in (LEAN / "Custodes").rglob("*.lean") if "_sabotage_tmp" not in p.name}
+
+
+def modules_not_imported(root: str, files: dict[str, str]) -> list[str]:
+    """Modules that `root` does not import itself. The parts of an imported module, which lie in the folder of its name and are
+    reached from it (Topology.CP2.Deg0 from Topology.CP2), need no line of their own; any other module does, also when a second
+    module imports it."""
+    direct = imports(root)
+    reached = set(direct)
+    for top in direct:
+        todo = [top]
+        while todo:
+            new = [m for m in imports(files.get(todo.pop(), "")) if m.startswith(f"{top}.") and m not in reached]
+            reached.update(new)
+            todo += new
+    return sorted((set(files) | set(IMPORTED)) - reached)
+
+
+def test_the_library_imports_every_module_of_its_folder() -> None:
+    root, files = (LEAN / "Custodes.lean").read_text(encoding="utf-8"), library()
+    lines = root.split()[1::2]
+    assert root == "".join(f"import {m}\n" for m in lines), "a line of lean/Custodes.lean is no import"
+    assert len(lines) == len(set(lines)) and set(imports(root)) <= set(files)
+    assert modules_not_imported(root, files) == []
+
+
+def test_a_module_without_its_import_is_noticed() -> None:
+    root, files = (LEAN / "Custodes.lean").read_text(encoding="utf-8"), library()
+    direct = imports(root)
+    assert set(IMPORTED) <= set(direct)
+    for m in direct:
+        assert m in modules_not_imported(root.replace(f"import {m}\n", ""), files), m
+    assert modules_not_imported(root, {**files, "Custodes.Games.Planted": ""}) == ["Custodes.Games.Planted"]
+    assert modules_not_imported(root, {**files, "Custodes.Topology.CP2.Planted": ""}) == ["Custodes.Topology.CP2.Planted"]
+
+
+# ------------------------------------------------------------------------------------------- the scopes of the steps
+
+def scope_paths() -> dict[str, list[str]]:
+    return {s.id: list((s.scope or {}).get("paths", [])) for s in runner.load_registry(ROOT).steps}
+
+
+def not_in_scope(paths: dict[str, list[str]]) -> list[tuple[str, str]]:
+    return [(step, path) for step, path in SCOPE_ROWS if path not in paths.get(step, [])]
+
+
+def test_the_steps_name_the_files_of_the_new_parts() -> None:
+    assert not_in_scope(scope_paths()) == []
+
+
+@pytest.mark.parametrize("step,path", SCOPE_ROWS)
+def test_a_path_taken_out_of_a_scope_is_noticed(step: str, path: str) -> None:
+    assert list(ROOT.glob(path)), f"{path} matches no file"
+    paths = scope_paths()
+    assert not_in_scope({**paths, step: without(paths[step], path)}) == [(step, path)]
