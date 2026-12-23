@@ -11,16 +11,25 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
-import tomllib
 from collections.abc import Collection, Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 from custodes_cert import api, runner  # noqa: E402
+
+if sys.version_info >= (3, 11):
+    import tomllib
+
+    def toml_loads(text: str) -> dict[str, Any]:
+        return tomllib.loads(text)
+else:   # the type target is 3.10 (pyproject); the suite itself runs on 3.14t
+    def toml_loads(text: str) -> dict[str, Any]:
+        raise RuntimeError("needs Python 3.11+ (tomllib)")
 
 CORPUS = ROOT / "python" / "corpus"
 LEAN = ROOT / "lean"
@@ -227,7 +236,7 @@ def checkers_not_declared(table: dict[str, list[str]]) -> list[str]:
 
 
 def test_the_checkers_of_the_new_kinds_are_declared() -> None:
-    table = tomllib.loads((ROOT / "tools" / "audit" / "checker_modules.toml").read_text(encoding="utf-8"))["family"]
+    table = toml_loads((ROOT / "tools" / "audit" / "checker_modules.toml").read_text(encoding="utf-8"))["family"]
     assert checkers_not_declared(table) == []
     for f, modules in CHECKERS.items():
         assert checkers_not_declared({k: v for k, v in table.items() if k != f}) == [f]
