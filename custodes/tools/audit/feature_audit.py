@@ -18,7 +18,8 @@ package sources, the fault, corpus and attack folders, tests/baseline_counts.jso
 G5's value corruptions of its example certificates (enumerated by the probe, nothing is run against the kernel),
 the recorded mutation scores (tools/audit/mutation_scores.json, checker modules per family in
 tools/audit/checker_modules.toml), the declared conditions and fault tags (python/faults/conditions.toml), the
-Rust re-check match arms (rust/custodes-check/src), and `pytest --collect-only -q` over tests/ (collection only,
+Rust re-check match arms (rust/custodes-check/src), the library families (`[[library_family]]` of
+gates/g8_family_scope.toml, their rules in python/custodes_cert/scope_rules.py), and `pytest --collect-only -q` over tests/ (collection only,
 nothing is run). Every gap kind is a constant K_* listed in GAP_KINDS; tests/test_audit_fixtures.py plants one
 instance of each in tests/fixtures/audit/fake_repo and sabotages each rule. Descriptions are one line read
 from each source (docstring, TOML field, leading comment). Output is deterministic (no dates; a commit id only when --source-sha is given),
@@ -134,9 +135,10 @@ K_COND_NONE = "spec without declared conditions"
 K_COND_ALONE = "condition without a fault that breaks it alone"
 K_COND_UNTAGGED = "planted fault without a condition tag"
 K_COND_STALE = "stale or unknown condition tag"
+K_LIBRARY = "library family without theorems, planted faults or a scope rule"
 GAP_KINDS = (K_LEAN, K_RECHECK, K_Z3, K_RUST_FORM, K_RUST_RECHECK, K_FAULTS, K_GATE_DIR, K_GATE_FAIL, K_GATE_PASS,
              K_TIMEOUT, K_EXIT_GUI, K_API, K_BASELINE, K_GENERATOR, K_ZERO_TESTS, K_COLLECT, K_CLAIMS, K_MUT_NONE,
-             K_MUT_RATE, K_MUT_SURV, K_COND_NONE, K_COND_ALONE, K_COND_UNTAGGED, K_COND_STALE)
+             K_MUT_RATE, K_MUT_SURV, K_COND_NONE, K_COND_ALONE, K_COND_UNTAGGED, K_COND_STALE, K_LIBRARY)
 
 # Kill-rate floor for a spec's checker modules: killed / mutants, equivalent mutants NOT counted as killed (so a
 # long equivalence list cannot carry a module). Basis: the lowest per-module ratio of the measured distribution in
@@ -149,6 +151,8 @@ MUTATION_SCORES_REL = "tools/audit/mutation_scores.json"
 EQUIVALENT_REL = "tools/mutmut_equivalent.toml"
 CONDITIONS_REL = "python/faults/conditions.toml"
 G5_SOURCE = "gates/g5_certs.py"
+FAMILY_SCOPE_REL = "gates/g8_family_scope.toml"
+SCOPE_RULES_REL = "python/custodes_cert/scope_rules.py"
 
 Cell = str
 Block = Union[str, "Table"]
@@ -515,6 +519,37 @@ def sec_specs(f: Facts) -> Section:
                    blocks)
 
 
+def library_families(f: Facts) -> Table:
+    """The `[[library_family]]` entries: library theorems with a scope rule and no registry spec. Each needs at least one
+    theorem and every declared one in its module, planted faults built into its re-check script, a scope rule that
+    `RULES` of scope_rules.py defines, and a G0 case that must fail for that rule."""
+    root = f.root
+    src = root / FAMILY_SCOPE_REL
+    rules = as_dict(literal(root / SCOPE_RULES_REL, "RULES"))
+    refused = {why.split(":", 1)[0] for g in gate_rows(root) for c in subdirs(root / "gates" / str(g.get("fixtures", "")))
+               for verdict, why in [expect_of(c)] if verdict == "fail"}
+    t = Table(["library family", "Lean module", "theorems", "clock theorems", "planted faults", "scope rule"])
+    for e in map(as_dict, as_list(load_toml(src).get("library_family")) if src.is_file() else []):
+        fid, module, script, rule = (str(e.get(k, "")) for k in ("id", "module", "recheck", "scope_rule"))
+        thms, clocks = [str(x) for x in as_list(e.get("theorems"))], [str(x) for x in as_list(e.get("clock_theorems"))]
+        mod = ".".join(Path(module).with_suffix("").parts[1:])
+        planted = [x.fault for x in f.faults if x.kind == "builtin" and x.source == script]
+        missing = [f"theorem `{x}` not found in `{module}`" for x in thms + clocks if mod not in f.lean.decls.get(x, set())]
+        if not thms:
+            missing.append("no theorem declared")
+        if not planted:
+            missing.append(f"no planted fault in `{script}`")
+        if rule not in rules:
+            missing.append(f"scope rule `{rule}` not in `{SCOPE_RULES_REL}`")
+        elif rule not in refused:
+            missing.append(f"no G0 case refused by `{rule}`")
+        t.rows.append([f"`{fid}`", f"`{module}`", ", ".join(f"`{x}`" for x in thms) or "none",
+                       ", ".join(f"`{x}`" for x in clocks) or "none", str(len(planted)), f"`{rule}`"])
+        for w in missing:
+            f.gap(K_LIBRARY, f"`{fid}`: {w}")
+    return t
+
+
 def sec_lean(f: Facts) -> Section:
     root = f.root
     by_folder: dict[str, list[str]] = {}
@@ -533,11 +568,16 @@ def sec_lean(f: Facts) -> Section:
                                        for e in as_list(lk.get("lean_exe"))])
     libs = ", ".join(str(as_dict(e).get("name", "")) for e in as_list(lk.get("lean_lib")))
     total_thm = sum(f.lean.theorems.values())
+    fams = library_families(f)
     return Section("Lean library",
                    f"{plural(len(f.lean.modules), 'module')}, {total_thm} theorems and lemmas, "
-                   f"{plural(len(ex.rows), 'lean_exe target')}.",
+                   f"{plural(len(ex.rows), 'lean_exe target')}, "
+                   f"{plural(len(fams.rows), 'library family', 'library families')}.",
                    ["Modules under `lean/` (the `.lake` build folder excluded). Theorem counts are `theorem` and "
-                    f"`lemma` declarations outside comments. lean_lib: {libs or 'none'}.", t, ex])
+                    f"`lemma` declarations outside comments. lean_lib: {libs or 'none'}.", t, ex,
+                    "### Library families\n\nTheorems with a scope rule and no registry spec, declared in "
+                    f"`{FAMILY_SCOPE_REL}` (`[[library_family]]`); the gate FAMSCOPE holds each to its module, its planted "
+                    "faults and its rule.", fams])
 
 
 def gate_rows(root: Path) -> list[dict[str, Any]]:

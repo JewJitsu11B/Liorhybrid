@@ -30,7 +30,8 @@ as WAIVED at the top of the report, never as passed.
 
 Exit codes: 0 every step passed, 1 a step failed (or a release was refused), 2 setup or configuration error,
 3 every step that ran passed but something was skipped, 4 nothing failed but a step passed only with waivers
-(never 0: a waiver is not a pass).
+(never 0: a waiver is not a pass), 5 nothing failed, was waived or skipped, but a verdict was reused rather than run
+(REUSED is not PASS; a warm release may end with it).
 
 A step of kind "record" (A2) runs and its verdict is reported and signed, but never decides: for the exit code
 and the release it counts only through whether it ran (absent or SKIP refuse a release; REUSED refuses a cold
@@ -1945,7 +1946,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="custodiet run", description="Run the steps of steps.toml and write a "
                                  "report. Exit: 0 all passed, 1 a step failed or a release was refused, 2 setup "
                                  "or config error, 3 passed but something was skipped, 4 passed only with "
-                                 "waivers (not a pass).")
+                                 "waivers (not a pass), 5 passed with a reused verdict (not a pass).")
     ap.add_argument("--ci", action="store_true", help="non-interactive mode for CI (plain progress lines)")
     ap.add_argument("--config", help="a custodiet.toml with a [run] table (default: the checkout's, if any)")
     ap.add_argument("--steps", help="comma-separated step ids, or `all`")
