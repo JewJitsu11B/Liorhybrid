@@ -13,7 +13,8 @@ only inside `run_lane`, so there is no cycle).
    (10 minutes) before any longer one, then longest first within each class. Under fail-fast this puts a cheap
    failure in front of the first long step. `ordering_problems` checks steps.toml against the same rule.
 3. The smoke command, `python -m custodes_cert.smoke`: the static checks (every step classified, order,
-   generated files current, the claw's scope against the beartype step's declared scope, the paper's counts), then
+   generated files current, the claw's scope against the beartype step's declared scope, the mutation step's stage
+   and its list of equivalent mutants against the current code, the paper's counts), then
    every step's cheap form (the
    runner over the cheap steps, plus a reduced mutation run), in under 15 minutes on 4 CPUs, ending in a smoke
    receipt. Exit 0 only when every check passed.
@@ -336,7 +337,26 @@ def claims_problems(root: Path, jobs: int = DEFAULT_JOBS, tex: str | None = None
     return out, f"{len(names)} scripts run; {undecided} claim(s) need Cadabra and were not decided here"
 
 
-def mutation_stage_problems(root: Path, timeout_s: int = 300) -> tuple[list[str], str]:
+def _stage_only(root: Path, stage: Path, timeout_s: float) -> tuple[dict[str, str], str]:
+    """Stage the tree of the mutation step into `stage` and run nothing: (environment for the staged tree, why it
+    failed or ""). In a process group of its own, stopped as a whole at the time limit: a copy still running would
+    write the folder again after its removal."""
+    env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
+    p = subprocess.Popen(["bash", str(root / "tools" / "mutmut_run.sh"), "--stage", str(stage), "--stage-only"],
+                         cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
+                         errors="replace", env=env, start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        _kill_group(p)
+        p.communicate()
+        return env, f"staging failed: it did not end within {timeout_s:g} s"
+    if p.returncode != 0:
+        return env, f"staging failed (exit {p.returncode}): {(out.strip().splitlines() or ['no output'])[-1][:200]}"
+    return env, ""
+
+
+def mutation_stage_problems(root: Path, timeout_s: float = 300) -> tuple[list[str], str]:
     """The tests tools/mutmut_run.sh stages can be collected, in the tree mutmut copies them into. When one file the
     suite reads is not staged (tests/ci_needs.toml, read by conftest at collection, was not) every pytest run of the
     stage ends in an INTERNALERROR, mutmut's stats and clean runs fail, all mutants stay "not checked" and the step
@@ -345,13 +365,9 @@ def mutation_stage_problems(root: Path, timeout_s: int = 300) -> tuple[list[str]
     work = Path(tempfile.mkdtemp(prefix="smoke-mutstage-"))
     try:
         stage = work / "stage"
-        env = {**os.environ, "CUSTODES_PY": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"}
-        r = subprocess.run(["bash", str(root / "tools" / "mutmut_run.sh"), "--stage", str(stage), "--stage-only"],
-                           cwd=root, capture_output=True, text=True, errors="replace", check=False, timeout=timeout_s,
-                           env=env)
-        if r.returncode != 0:
-            last = (r.stdout + r.stderr).strip().splitlines()[-1:] or ["no output"]
-            return [f"staging failed (exit {r.returncode}): {last[0][:200]}"], ""
+        env, failed = _stage_only(root, stage, timeout_s)
+        if failed:
+            return [failed], ""
         cenv = {**env, "CUSTODES_MUTMUT_STAGE": "1", "CUSTODES_BEARTYPE_CLAW": "0"}
         c = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "-m",
                             "not slow", "tests"], cwd=stage / "mutants", capture_output=True, text=True,
@@ -365,6 +381,27 @@ def mutation_stage_problems(root: Path, timeout_s: int = 300) -> tuple[list[str]
             err = " | ".join(why[:2]) or (lines[-1] if lines else "no output")
             return [f"the staged tests cannot be collected (exit {c.returncode}): {err[:240]}"], ""
         return [], f"{m.group(1)} staged tests collect"
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def equivalence_problems(root: Path, jobs: int = DEFAULT_JOBS, timeout_s: float = 300) -> tuple[list[str], str]:
+    """Every entry of tools/mutmut_equivalent.toml still names a mutant of the current code, with the listed diff.
+    A change of a mutated module shifts the mutant ids, and only the full mutation run (20 minutes) noticed: on 22 Dec
+    2026 it found 5 stale entries of custodes_cert.specs (record run-be69ffa0fc). Here the mutants of every module
+    of the step's scope are generated in a private stage and no test runs; the comparison is the step's own
+    (tools/mutmut_step.py equivalents). A generator that fails is a problem, never a pass."""
+    ms = _load_by_path("custodes_smoke_mutmut_step", root / "tools" / "mutmut_step.py")
+    steps = cast("list[dict[str, object]]", _toml(root / "steps.toml").get("step", []))
+    command = [str(x) for s in steps if s.get("id") == "mutmut" for x in cast("list[object]", s.get("command", []))]
+    globs = command[command.index("--only") + 1:] if "--only" in command else []
+    work = Path(tempfile.mkdtemp(prefix="smoke-equiv-"))
+    try:
+        stage = work / "stage"
+        _, failed = _stage_only(root, stage, timeout_s)
+        if failed:
+            return [failed], ""
+        return cast("tuple[list[str], str]", ms.stale_equivalents(stage, sys.executable, globs, jobs))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -434,11 +471,25 @@ def _extra_mutation(root: Path, report_dir: Path, jobs: int, cancel: threading.E
     """The reduced mutation run: only the mutants of the one function the planted fault is judged on (MUTATION_GLOB,
     the step's PLANT_GLOB), through the step's own script, its result file written beside the report. mutmut stages
     and runs the whole test suite once per stage whatever the glob, so a wider glob costs minutes: gates.g8_scope.*
-    (996 mutants) took 847 s in the first full run of this lane, these 12 about 270 s."""
+    (996 mutants) took 847 s in the first full run of this lane, these 12 about 270 s. The same check as the step's
+    own, arranged for time: the two stages lie in a temporary folder on the Linux disk (--work), not beside the report,
+    which the lane is given on a Windows drive, and the planted run goes beside the main run (--side-by-side) and
+    makes mutants of the file it judges only (--plant-one-file). The main run rewrites every file, as the full step
+    does: its test run on the rewritten files notices a module that breaks once rewritten. The folder is made and
+    removed here, so it is gone also when fail-fast stops the step."""
     result = report_dir / "results" / "mutmut_smoke.result.json"
     result.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [sys.executable, "tools/mutmut_step.py", "--result", str(result), "--jobs", str(jobs), "--only",
-           MUTATION_GLOB]
+    work = Path(tempfile.mkdtemp(prefix="smoke-mutation-"))
+    try:
+        return _mutation_process([sys.executable, "tools/mutmut_step.py", "--result", str(result), "--jobs", str(jobs),
+                                  "--work", str(work), "--side-by-side", "--plant-one-file", "--only",
+                                  MUTATION_GLOB],
+                                 root, report_dir, cancel)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _mutation_process(cmd: list[str], root: Path, report_dir: Path, cancel: threading.Event) -> tuple[str, str]:
     log = report_dir / "results" / "mutmut_smoke.log"   # not under logs/: the runner clears that folder at its start
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "w", encoding="utf-8") as lg:
@@ -477,8 +528,23 @@ def _kill_group(p: Any) -> None:
 Check = dict[str, Any]
 
 
-def _check(cid: str, kind: str, verdict: str, elapsed: float, detail: str) -> Check:
-    return {"id": cid, "kind": kind, "verdict": verdict, "elapsed_s": round(elapsed, 1), "detail": detail[:600]}
+DETAIL_CHARS = 600           # of a check's detail in the receipt
+PROBLEM_CHARS = 4000         # of a failed static check's problems there: about 30 stale equivalence entries
+
+
+def problem_text(problems: Sequence[str], limit: int = PROBLEM_CHARS) -> str:
+    """The problems in one line, as many as fit in `limit` characters, whole; what does not fit is counted. The first
+    is always there, cut if it alone is too long."""
+    more = "; and {} more, {} in all (not shown here)"
+    room = limit - len(more.format(len(problems), len(problems)))
+    text, n = problems[0], 1
+    while n < len(problems) and len(text) + 2 + len(problems[n]) <= room:
+        text, n = f"{text}; {problems[n]}", n + 1
+    return text[:room] + (more.format(len(problems) - n, len(problems)) if n < len(problems) else "")
+
+
+def _check(cid: str, kind: str, verdict: str, elapsed: float, detail: str, limit: int = DETAIL_CHARS) -> Check:
+    return {"id": cid, "kind": kind, "verdict": verdict, "elapsed_s": round(elapsed, 1), "detail": detail[:limit]}
 
 
 def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
@@ -515,6 +581,7 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
         ("scope_imports", lambda: import_closure_problems(root)),
         ("scope", lambda: scope_problems(root)),
         ("mutation_stage", lambda: mutation_stage_problems(root)),
+        ("equivalence_list", lambda: equivalence_problems(root, jobs)),
         ("claims", lambda: claims_problems(root, jobs)),
     ]
     for cid, fn in statics:
@@ -528,7 +595,7 @@ def run_lane(root: Path, report_dir: Path, *, jobs: int = DEFAULT_JOBS,
             record(_check(cid, "static", "ERROR", time.monotonic() - t, f"{type(e).__name__}: {e}"))
             continue
         record(_check(cid, "static", "FAIL" if problems else "PASS", time.monotonic() - t,
-                      "; ".join(problems[:6]) if problems else detail))
+                      problem_text(problems) if problems else detail, PROBLEM_CHARS if problems else DETAIL_CHARS))
 
     # 2. the runner over the cheap steps, and the reduced mutation run beside it
     saved_env = os.environ.get(REGRESS_STORE_ENV)

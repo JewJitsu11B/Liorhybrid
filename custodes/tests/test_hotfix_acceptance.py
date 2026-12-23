@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -35,7 +36,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
-from custodes_cert import declledger as dl, keycompat as kc, sign  # noqa: E402
+from custodes_cert import declledger as dl, emit, keycompat as kc, sign  # noqa: E402
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import CUSTODES, GATES, Report, load_target  # noqa: E402
 from tests.conftest import keep_g3  # noqa: E402
@@ -58,9 +59,16 @@ DIGEST = functools.cache(g3.code_digest)
 WRAPPER = ("gates/g3_replay.py", 'rep.note(f"{len(jobs)} units, up to', 'rep.note(f"(hotfix) {len(jobs)} units, up to')
 
 
-def lean_name(m: str) -> str:
-    """A module as the tests name it: G3File0 is the first standalone file."""
-    return sorted(FILES)[int(m[6:])] if m.startswith("G3File") else m
+def lean_name(m: str, host: Path) -> str:
+    """A module as the tests name it: a standalone file or a certificate, which a run names by its content, is known
+    by its file name."""
+    for p in (host / "files").glob("*.lean"):
+        if m == g3.content_module("G3File", p.read_text(encoding="utf-8")):
+            return p.stem
+    for p in (host / "certs").glob("*.json"):
+        if m == g3.content_module("G3Cert", emit.emit(json.loads(p.read_text(encoding="utf-8")))[0]):
+            return p.stem
+    return m
 
 
 def build(host: Path, libs: list[str]) -> None:
@@ -177,7 +185,7 @@ class World:
         done = Run(-1)
         with self.mp.context() as mp:
             keep_g3(g3, mp)
-            self.no_lean(mp, done)
+            self.no_lean(mp, done, p.host)
             mp.setenv("CUSTODES_COLD", "")                      # a release sets it to 1: put back afterwards
             mp.setattr(sys, "argv", ["g3_replay.py", "--release", "--target", str(p.host / "target.toml")])
 
@@ -195,7 +203,7 @@ class World:
         first = self.release()
         assert (first.code, first.findings, first.recomputed) == (0, "", EVERYTHING), first
 
-    def no_lean(self, mp: pytest.MonkeyPatch, done: Run) -> None:
+    def no_lean(self, mp: pytest.MonkeyPatch, done: Run, project: Path) -> None:
         """Lean's part of a run: the build writes .olean files, the exporter copies the stored export, the kernels
         accept. Exports and path B checks are written down in `done`."""
         def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
@@ -203,13 +211,15 @@ class World:
             out = ""
             if cmd[:2] == ["lake", "build"]:
                 build(cwd, cmd[2:])
-            elif "--run" in cmd:                                # ModuleNames.lean: every file defines `main`
-                out = '[["main"]]\n' * sum(a.endswith(".olean") for a in cmd)
+            elif "--run" in cmd:                                # ModuleNames.lean: the `def`s of a file, else `main`
+                for src in (Path(a).with_suffix(".lean") for a in cmd if a.endswith(".olean")):
+                    names = re.findall(r"^def (\w+)", src.read_text(encoding="utf-8"), re.M) or ["main"]
+                    out += json.dumps([[n] for n in names]) + "\n"
             return subprocess.CompletedProcess(cmd, 0, out, "")
 
         def export_modules(host: Path, mods: list[str], extra: Path | None, out: Path, roots: Path) -> None:
             del host, extra
-            unit = "library" if "Own" in mods else lean_name(mods[0])
+            unit = "library" if "Own" in mods else lean_name(mods[0], project)
             done.units.add(unit)
             thm = max(n for n, f in g3.declcert_facts(EXPORT).items() if f.kind == "thm")
             text = EXPORT.read_text(encoding="utf-8")
@@ -226,7 +236,7 @@ class World:
                         ud: Path) -> None:
             del label, host, extra, rep, ud
             assert not fresh
-            done.pathb.update(lean_name(m) for m in mods)
+            done.pathb.update(lean_name(m, project) for m in mods)
 
         def timed(cmd: list[str], cwd: Path, cap: str | None = None) -> tuple[subprocess.CompletedProcess[str], float]:
             del cwd, cap
@@ -414,6 +424,46 @@ def test_hotfix_of_one_lean_source(rel: str, world: World) -> None:
     r = lean_hotfix(world, rel)
     assert (r.code, r.recomputed) == (0, LEAN[rel]), r
     assert world.release().recomputed == NOTHING                # and what it recomputed is evidence for the next run
+
+
+def test_a_cache_removed_by_another_unit_costs_no_record(world: World) -> None:
+    """The units of a run store their records side by side, and each removes the older cache of its own. Here unit b
+    stores its record exactly between a's look at the folder of b's old cache and a's reading of its label: a's record
+    was lost then, and a was checked again in the next run (test_hotfix_of_one_lean_source, now and then)."""
+    lg = dl.open_ledger(world.store, world.co, dl.checkpoints(world.store, world.co))
+    lrun = g3.LedgerRun(lg=lg, store=world.store, keys_root=world.co, pending=[], lock=threading.Lock(),
+                        fresh_keys=set())
+    ud = world.tmp / "ud"
+    ud.mkdir()
+    for nm in g3._CACHED:
+        (ud / nm).write_text(nm, encoding="utf-8")
+
+    def store(key: str, label: str) -> dict[str, object]:
+        cone = g3.UnitCone(label, {}, None, "", frozenset({"n"}), True, (), 1)
+        return dict(g3.store_unit(lrun, key, label, cone, ud))
+
+    exports = world.store / "exports"
+    store("old-a", "a")
+    store("old-b", "b")
+    store("other", "c")
+    read = Path.read_text
+    beside: list[threading.Thread] = []
+
+    def read_text(p: Path, encoding: str | None = None) -> str:
+        if p == exports / "old-b" / "label.txt" and not beside:
+            beside.append(threading.Thread(target=store, args=("new-b", "b")))
+            beside[0].start()
+            beside[0].join()
+            assert not p.exists()
+        return read(p, encoding=encoding)
+
+    world.mp.setattr(Path, "read_text", read_text)
+    entry = store("new-a", "a")
+    assert len(beside) == 1                                     # the interleaving took place
+    assert {p.name for p in exports.iterdir()} == {"new-a", "new-b", "other"}
+    record = world.store / "units" / "new-a.json"
+    assert entry == {"op": "unit", "key": "new-a", "file": "units/new-a.json",
+                     "cert": hashlib.sha256(record.read_bytes()).hexdigest()}
 
 
 def test_module_that_no_library_imports_is_refused(world: World) -> None:
