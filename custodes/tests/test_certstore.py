@@ -1161,7 +1161,7 @@ class _G3:
     """The Lean side of _replay, without Lean: the export is the fixture, the kernels say what `kernels` says."""
 
     def __init__(self, mp: pytest.MonkeyPatch, own: list[declcert.Name], top: Path, built: int = 0, kernels: str = "",
-                 data: bytes = EXPORT.read_bytes()) -> None:
+                 data: bytes = EXPORT.read_bytes(), skipped: tuple[declcert.Name, ...] = ()) -> None:
         self.calls: list[str] = []
         self.package, core = top / "a package", top / "toolchain" / "lib" / "lean"
         for d in (self.package, core / "Init"):
@@ -1175,7 +1175,7 @@ class _G3:
             self.calls.append("export")
             out.write_bytes(data)
             roots.write_text("".join(json.dumps(list(n)) + "\n" for n in own))
-            Path(f"{roots}.skipped").write_text("")
+            Path(f"{roots}.skipped").write_text("".join(json.dumps(list(n)) + "\n" for n in skipped))
 
         def check(label: str, exp: Path, roots: Path, rep: Any, ud: Path, *a: Any) -> None:
             (ud / "kernel-export.ndjson").write_bytes(exp.read_bytes())
@@ -1205,6 +1205,13 @@ def test_the_replay_answers_with_the_rows_of_the_module(module: SimpleNamespace,
     assert a["rows"] == module.answer["rows"] and a["imported"] == module.answer["imported"]
     assert a["lean_path"] == [str(p) for p in (f.package, module.proj / LIB, tmp_path / "toolchain" / "lib" / "lean")]
     assert certify(module, checker=always(a))["verdict"] == "ACCEPT"
+
+
+def test_what_was_not_replayed_is_named_as_it_is(module: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _G3(monkeypatch, module.own, tmp_path, skipped=(("N", "x"), ("N.x",), ("1 = 2", 3)))
+    a = cs._replay(module.proj, "Paper.Main", tmp_path)  # pyright: ignore[reportPrivateUsage]
+    r = certify(module, checker=always(a))
+    assert r["verdict"] == "ACCEPT" and r["not_covered"] == ["N.x", "«1 = 2».3", "«N.x»"], r
 
 
 @pytest.mark.parametrize("name", ["Main", "Base"])
