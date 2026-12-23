@@ -136,3 +136,12 @@ def test_the_new_faults_are_in_the_manifest() -> None:
         assert f'id = "z3_{name}"\nkind = "cert"\nfile = "{name}.json"\nexpect = "disagree"\n' in man, name
     for name in TRUE_CLAIM:
         assert f'[[witness_only]]\nsource = "python/faults/evolution/faults.toml"\nfault = "{name}"\n' in man, name
+
+
+def test_z3_reads_the_payoffs_of_the_third_player(tmp_path: Path) -> None:
+    cert = json.loads((CORPUS / "two_roads.json").read_text(encoding="utf-8"))
+    cert["data"] = {"s": [2, 2, 2], "u": [["0"] * 8, ["0"] * 8, ["1", *["0"] * 7]], "pot": ["0"] * 8, "p": [0, 0, 0]}
+    f = tmp_path / "third_player.json"
+    f.write_text(json.dumps(cert), encoding="utf-8")
+    line = z3_lines(Z3, f)[f.stem]
+    assert line.startswith("REFUTED") and TABLE in line, line

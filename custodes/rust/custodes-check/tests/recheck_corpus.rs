@@ -501,6 +501,38 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
     ),
     ("game_potential: one entry off", "game_potential", |d| d["pot"][0] = json!("-7"), "potential_exact"),
     ("game_potential: off for player 1 alone", "game_potential", |d| d["u"][1][0] = json!("-5"), "potential_exact"),
+    (
+        "game_potential: off for player 2 alone",
+        "game_potential",
+        |d| {
+            d["s"] = json!([2, 2, 2]);
+            d["u"] = json!([vec!["0"; 8], vec!["0"; 8], ["1", "0", "0", "0", "0", "0", "0", "0"]]);
+            d["pot"] = json!(vec!["0"; 8]);
+            d["p"] = json!([0, 0, 0]);
+        },
+        "potential_exact",
+    ),
+    (
+        "game_ess: the product off outside the diagonal alone",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["0", "0", "0"], ["0", "-1", "2"], ["0", "2", "-1"]]);
+            d["x"] = json!(["1", "0", "0"]);
+            d["B"] = json!([0, 1, 2]);
+            d["L"] = json!([["1", "0"], ["0", "1"]]);
+            d["dv"] = json!(["1", "1"]);
+        },
+        "ldl_product",
+    ),
+    (
+        "game_ess: a strategy too many among the best replies",
+        "game_ess",
+        |d| {
+            d["A"] = json!([["0", "0"], ["-1", "-3"]]);
+            d["x"] = json!(["1", "0"]);
+        },
+        "best_replies_listed",
+    ),
     ("game_potential: p not a maximizer", "game_potential", |d| d["p"] = json!([0, 0]), "p_maximizes"),
     (
         "game_no_potential: one payoff table for both",

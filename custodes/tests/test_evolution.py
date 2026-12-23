@@ -451,6 +451,7 @@ def test_both_python_routes_refuse_a_wrong_form(name: str) -> None:
     (change_of("dilemma_defect")(B=[0]), "best_replies_listed"), (change_of("dilemma_defect")(B=[0, 1], L=[["1"]], dv=["3"]), "best_replies_listed"),
     (change_of("rps_win_counts_more")(L=[["1", "1"], ["1/2", "1"]]), "ldl_product"),
     (not_ess(x=["1/2", "1/2"], y=["0", "1"]), "y_refutes"), (pot(pot=["-6", "-5", "-5", "-8"]), "potential_exact"),
+    (pot(s=[2, 2, 2], u=[["0"] * 8, ["0"] * 8, ["1", *["0"] * 7]], pot=["0"] * 8, p=[0, 0, 0]), "potential_exact"),
     (pot(pot=["6", "5", "5", "9"]), "potential_exact"), (pot(p=[1, 1]), "p_maximizes"), (no_pot(a=0), "loop_sum_nonzero"), (no_pot(b=0), "loop_sum_nonzero"),
 ])
 def test_a_wrong_value_is_left_to_the_kernel(cert: dict[str, Any], reason: str) -> None:
