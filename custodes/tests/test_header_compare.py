@@ -166,6 +166,8 @@ def test_a_verdict_other_than_the_wanted_one_is_named(tmp_path: Path, monkeypatc
     assert compared(tmp_path / "a", monkeypatch, rejected, {"M": "ACCEPT"}) == ["M: REJECT under both headers, not ACCEPT"]
     assert compared(tmp_path / "b", monkeypatch, fake_lean(), {"N": "REJECT"}) == [
         "N: ACCEPT under both headers, not REJECT"]
+    stuck = fake_lean((1, "x.lean:9:0: error: Tactic `decide` failed to reduce to true or false\n"))
+    assert compared(tmp_path / "c", monkeypatch, stuck, {"M": "REJECT", "N": "REJECT"}) == []
 
 
 def test_messages_are_compared_without_their_line_number() -> None:

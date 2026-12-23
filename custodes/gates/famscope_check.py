@@ -1,4 +1,4 @@
-"""FAMSCOPE: the G8 scope declarations of the v0.1.8.1 families against the spec registry and the Z3 scope.
+"""FAMSCOPE: the G8 scope declarations of the certificate kinds against the spec registry and the Z3 scope.
 
 Usage: python3 gates/famscope_check.py --case CASE/case.toml
 
@@ -10,9 +10,11 @@ Usage: python3 gates/famscope_check.py --case CASE/case.toml
     recheck = ["recheck.rs"]       # relative to the case; omitted: rust/custodes-check/src/recheck.rs
 
 Refuses, each for a named reason: a spec id registered under a family's prefix with no scope text
-(`undeclared`), a declared id that is not registered (`unregistered`), a spec decided by a Z3 family other than
-the declared one (`z3_mismatch`), a declared Z3 family G8 does not allow (`z3_not_allowed`), a family with no
-claim or no stated limit (`no_limits`).
+(`undeclared`), a spec id that no family covers, by its list or by its prefix (`uncovered`), a declared id that is
+not registered (`unregistered`), a spec decided by a Z3 family other than the declared one (`z3_mismatch`), a
+declared Z3 family G8 does not allow (`z3_not_allowed`), a family with no claim or no stated limit, or whose limits
+are not a list (`no_limits`), a kind that is listed more than once (`listed_twice`).
+A family without a prefix covers the kinds it lists; one that lists none either is refused (`undeclared`).
 
 F3b (s18c): a document that cites a `B.arrow_base` certificate as Arrow's theorem without the cited reduction
 (`arrow-base-scope`, the rule of custodes_cert.specs_sat.scope_violations, run over every declared document); an
@@ -85,9 +87,11 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
         n0 = len(rep.findings)
         fid, prefix = str(f.get("id", "?")), str(f.get("prefix", ""))
         listed = set(f.get("specs", []))
-        if not prefix:
-            rep.fail(f"undeclared: family {fid} names no prefix, so no registered kind can be held to it")
-        limits = [x for x in f.get("limits", []) if isinstance(x, str) and x.strip()]
+        if not prefix and not listed:
+            rep.fail(f"undeclared: family {fid} names no prefix and lists no kind, so it covers none")
+        raw: object = f.get("limits")   # a text instead of a list would count each of its letters as a limit
+        entries = cast("list[object]", raw) if isinstance(raw, list) else []
+        limits = [x for x in entries if isinstance(x, str) and x.strip()]
         if not str(f.get("claims", "")).strip() or not limits:
             rep.fail(f"no_limits: family {fid} states no claim or no limit")
         for s in sorted({r for r in registry if prefix and r.startswith(prefix)} - listed):
@@ -103,6 +107,17 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
                          f"family {fid} declares {z3 or 'none'}")
         if len(rep.findings) == n0:
             rep.note(f"{fid}: {len(listed)} kinds declared, {len(limits)} limits, Z3 {z3 or 'none'}")
+    homes = [(str(s), str(f.get("id", "?"))) for f in fams for s in f.get("specs", [])]
+    covered = {s for s, _ in homes}
+    for s in sorted(covered):
+        if len(ids := [fid for k, fid in homes if k == s]) > 1:
+            rep.fail(f"listed_twice: {s} is listed in {' and '.join(ids)}; one scope text has to speak for a kind")
+    prefixes = tuple(p for p in (str(f.get("prefix", "")) for f in fams) if p)
+    for s in sorted(registry - covered):
+        if not s.startswith(prefixes):   # under a prefix: undeclared, above
+            rep.fail(f"uncovered: {s} is registered but no family covers it, so it has no scope text")
+    if registry <= covered:
+        rep.note(f"scope texts: all {len(registry)} registered kinds have one")
 
 
 SELFTEST_OUTPUT_PREFIX = "custodiet-selftest"   # the self-tests' own output files (gitignored); see _globbed

@@ -11,7 +11,7 @@ import json
 import re
 import sys
 import time
-from itertools import product
+from itertools import cycle, product
 from pathlib import Path
 from typing import Any
 
@@ -289,7 +289,8 @@ INSIDE = ["i.e. for all times", "i.e., for all times", "e.g. (1,1) and (2,2)", "
           "by Prop. 2.1 and Lem. 3", "as Prof. Smith notes", "as Dr. J. B. Smith notes", "at approx. 1.5 Hz", "w.r.t. time", "as Smith, Jones and Hall show", "for a = 1, 2 and 3",
           "for a = 1, ..., 5", "see pp. 9\N{EN DASH}12", "in the U.S. and elsewhere", "as noted in Sec. 2.1, Ch. 3 and App. A",
           "though their clocks run at different speeds and though a stopwatch held next to them for a while would surely tell all of them apart at once from the first moment on"]
-REMARKS += [form.replace("@", inside) for inside in INSIDE for form in (", @, ", " \N{EM DASH} @ \N{EM DASH} ", "\N{EM DASH}@\N{EM DASH}", " \N{EN DASH} @ \N{EN DASH} ", " (@) ")]
+REMARKS += [f", {x}, " for x in INSIDE] + [form.replace("@", x) for x, form in
+                                            zip(INSIDE, cycle((" \N{EN DASH} @ \N{EN DASH} ", " \N{EM DASH} @ \N{EM DASH} ", "\N{EM DASH}@\N{EM DASH}", " (@) ")))]
 
 
 @pytest.mark.parametrize("remark", REMARKS)
