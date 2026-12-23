@@ -1,0 +1,8 @@
+# provenance for hawks_invaded_by_dove.json (not part of the hashed certificate)
+spec_id = "Q.game_not_ess"
+source = "J. Maynard Smith, Evolution and the Theory of Games, Cambridge University Press, 1982"
+citation_status = "unvalidated"
+assumptions = "the payoffs as stated"
+claim = "only hawks is not evolutionarily stable: a dove earns 0 against hawks, a hawk -1"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. The mixture may still be an equilibrium."
+expected = "ACCEPT"

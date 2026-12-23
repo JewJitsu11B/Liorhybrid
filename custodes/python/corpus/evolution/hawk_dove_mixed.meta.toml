@@ -1,0 +1,8 @@
+# provenance for hawk_dove_mixed.json (not part of the hashed certificate)
+spec_id = "Q.game_ess"
+source = "J. Maynard Smith, Evolution and the Theory of Games, Cambridge University Press, 1982"
+citation_status = "unvalidated"
+assumptions = "the payoffs as stated"
+claim = "with a prize of 2 and a cost of 4, half hawk and half dove is evolutionarily stable"
+scope = "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic. Sufficient, not necessary: a missing certificate would not mean that the mixture is not stable."
+expected = "ACCEPT"
