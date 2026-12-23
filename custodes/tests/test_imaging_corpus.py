@@ -16,10 +16,10 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from fractions import Fraction as F
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -438,6 +438,44 @@ def test_allowances_that_miss_the_budget_are_refused(tmp_path: Path, monkeypatch
     monkeypatch.setattr(run_corpus, "BUDGET", tmp_path / "split.toml")
     run_corpus.BUDGET.write_text(text.replace('budget = "6"', 'budget = "7"'), encoding="utf-8")
     refused("budget_split", exact="budget_not_met: the allowances cost 6, the budget is 7")
+
+
+def test_a_factor_without_an_allowance_is_refused(tmp_path: Path, monkeypatch: Patch) -> None:
+    text = run_corpus.BUDGET.read_text(encoding="utf-8")
+    assert text.count('factors = ["1", "3", "1"]') == 1
+    monkeypatch.setattr(run_corpus, "BUDGET", tmp_path / "split.toml")
+    run_corpus.BUDGET.write_text(text.replace('factors = ["1", "3", "1"]', 'factors = ["1", "3", "1", "5"]'), encoding="utf-8")
+    with pytest.raises(ValueError, match="zip"):
+        run_corpus.build("budget_split")
+
+
+def test_the_second_program_runs_apart_from_this_one(monkeypatch: Patch) -> None:
+    """-I: neither the folder of the run nor PYTHONPATH reaches it; -B: it leaves no file in the tree."""
+    asked: list[list[str]] = []
+    real = cast("Callable[..., subprocess.CompletedProcess[str]]", subprocess.run)
+
+    def noted(args: list[str], **more: Any) -> subprocess.CompletedProcess[str]:
+        asked.append(args)
+        return real(args, **more)
+    monkeypatch.setattr(subprocess, "run", noted)
+    run_corpus.build("grid_edges")
+    assert [a[:4] for a in asked] == [[sys.executable, "-I", "-B", str(ROOT / "python" / "check_imaging.py")]]
+
+
+def test_the_help_says_what_the_run_does(capsys: Capture) -> None:
+    with pytest.raises(SystemExit) as e:
+        run_corpus.main(["--help"])
+    said = " ".join(capsys.readouterr().out.split())
+    assert e.value.code == 0
+    assert " Every kind of imaging claim, from a synthetic slide to its certificate. options: " in said
+    assert said.endswith(" --check run everything again and compare with entries.toml")
+
+
+def test_what_a_run_has_measured_is_not_changed_later() -> None:
+    step = run_corpus.read_step()
+    for thing, field in ((step, "e"), (run_corpus.RECIPES["grid_edges"](), "claims")):
+        with pytest.raises(FrozenInstanceError):
+            setattr(thing, field, None)
 
 
 def test_no_check_script_and_no_generator_names_a_decoder() -> None:
