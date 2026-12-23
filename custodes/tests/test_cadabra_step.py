@@ -52,6 +52,16 @@ VERSION = cadabra_version()
 needs_cadabra = pytest.mark.skipif(VERSION is None, reason="cadabra2 is not installed (apt package cadabra2)")
 
 
+@pytest.fixture(scope="module")
+def sympy_for_cadabra() -> None:
+    """Skips, in the launcher's own words, where the folder of the hashed lock has not been built (it is built by
+    tools/setup_env.sh, which downloads). The battery skips its step there for the same reason, by the same probe."""
+    r = subprocess.run(["bash", str(TOOL.parent / "cadabra" / "run.sh"), "--probe"], capture_output=True, text=True,
+                       timeout=120, check=False)
+    if r.returncode == 3 and r.stderr.startswith("cadabra: no sympy for Python 3.12"):
+        pytest.skip(r.stderr.strip())
+
+
 def sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -62,6 +72,7 @@ def test_gil_off_and_cadabra_not_imported() -> None:
 
 
 @needs_cadabra
+@pytest.mark.usefixtures("sympy_for_cadabra")
 def test_step_all_claims_and_planted_faults(tmp_path: Path) -> None:
     out = tmp_path / "result.json"
     r = subprocess.run([sys.executable, str(TOOL), "--result", str(out)], cwd=REPO, capture_output=True,
@@ -85,6 +96,7 @@ def test_step_all_claims_and_planted_faults(tmp_path: Path) -> None:
 
 
 @needs_cadabra
+@pytest.mark.usefixtures("sympy_for_cadabra")
 def test_corrupted_source_fails(tmp_path: Path) -> None:
     """sigma_y with +i in its (0,1) entry, in a copy of the sources: the Pauli product and everything built on
     sigma_y must disagree, and the run must exit 1."""
