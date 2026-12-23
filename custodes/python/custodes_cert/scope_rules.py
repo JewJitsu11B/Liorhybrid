@@ -1136,7 +1136,8 @@ _SPAN = r"(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)(?P=ticks)(?!`)"
 _SPANS, _SPANS_OR_TAGS = re.compile(_SPAN, re.S), re.compile(rf"\\.|<!--.*?-->|<[^<>]*>|{_SPAN}", re.S)
 _INDENTED = re.compile(r"\n[ \t]*\n(?:(?: {4}|[ ]{0,3}\t)[^\n]*(?:\n|\Z))+")
 _NO_TEXT = re.compile(r"<!--|<\?|<!\[CDATA\[|<!|</(?![A-Za-z])")   # comments and the like
-_NO_TEXT_ENDS = {"<!--": re.compile("-->"), "<?": re.compile(r"\?>"), "<![CDATA[": re.compile(r"\]\]>")}
+_NO_TEXT_ENDS = {"<?": re.compile(r"\?>"), "<![CDATA[": re.compile(r"\]\]>")}
+_COMMENT_ENDS = re.compile(r"--(?P<early>!?)>")   # browsers end a comment at `--!>` too, others do not: it hides up to `-->`
 _ANY_END = re.compile(">")
 _INTERRUPTS = re.compile(r"[ \t]*(?:[-+*>#|=:<]|\d+[.)]|`{3}|~{3})")   # what can end a paragraph without a blank line
 _TAG = re.compile(r"<(/?)([A-Za-z][^\s/<>]*)")
@@ -1393,7 +1394,10 @@ class _Markdown(_Page):
             a, j = m.span()
             most = self.n if self.raw[a] or m[0] == "<!--" else _end(_PARAGRAPH_END, t, a)
             ends = (_NO_TEXT_ENDS.get(m[0], _ANY_END), *([_ANY_END] if most < self.n else []))
-            end = next((e.end() for x in ends if (e := x.search(t, j, most))), 0)
+            if m[0] == "<!--":
+                end = next((e.end() for e in _COMMENT_ENDS.finditer(t, j) if not e["early"]), 0)
+            else:
+                end = next((e.end() for x in ends if (e := x.search(t, j, most))), 0)
             if not end and most < self.n:   # a text with such characters
                 continue
             b, sure = self._reach(a, end or self.n)
@@ -1594,7 +1598,8 @@ def visible(text: str, tex: bool) -> str:
 
 # what can stand between two words or letters: a comment or a tag, or in a comment or a tag its own marks ...
 _COMMENTS = re.compile(r"<!--.*?-->|</?[A-Za-z][^<>]*>", re.S)
-_COMMENT_MARKS = re.compile(r"<!--|-->|</?[A-Za-z][\w-]*|[<>]")
+_COMMENTS_EARLY = re.compile(r"<!--.*?--!?>|</?[A-Za-z][^<>]*>", re.S)   # the same where a comment ends as in a browser
+_COMMENT_MARKS = re.compile(r"<!--|--!?>|</?[A-Za-z][\w-]*|[<>]")
 _TEX_COMMENT = re.compile(r"(?<!\\)%[^\n]*\n[ \t]*")
 # ... raised signs, numbers of notes, and the brackets and the target of a link
 _RAISED = re.compile(r"<su[bp]>[^<>]*</su[bp]>")
@@ -1748,7 +1753,7 @@ def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
                 s = s[:i] + end + s[j:]
             return s
         texts = {parted(para)}
-        for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENT_MARKS),
+        for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENTS_EARLY, _COMMENT_MARKS),
                       (_TEX_NOTES,) if tex else (), (_NO_PRINT,) if tex else (), (_BACKSLASH,)):
             texts |= {kind.sub(NOTHING, x) for kind in kinds for x in texts}
         ways = {way for x in texts | {parted(marked[a:b]), parted(shown[a:b])} for way in _readings(x)}

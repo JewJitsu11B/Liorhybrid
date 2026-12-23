@@ -3517,6 +3517,17 @@
   ]},
   {"name": "claim: honest, refused, the image after an \"and\"", "tex": false, "refused": true, "forms": [
    "The motion is periodic and the image is the same by `image_eq_of_proportional`."
+  ]},
+  {"name": "claim: a comment that ends as in a browser", "tex": false, "refused": true, "forms": [
+   "CITE, so they are the same <!-- a --!> process.",
+   "CITE, so they are the same<!-- a --!> process.",
+   "CITE, so they are the same <!-- a --!> process <!-- b -->.",
+   "CITE, so the two processes <!-- not --!> are the same.",
+   "By image_eq_<!-- a --!>of_proportional they are the same process."
+  ]},
+  {"name": "hidden: a comment that ends as in a browser", "tex": false, "refused": true, "forms": [
+   "CLAIM. <!-- a --!> speed_diag -->",
+   "CLAIM. <!-- a --!> speed_diag"
   ]}
  ],
  "frames": {
