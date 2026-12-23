@@ -1,13 +1,14 @@
 """Image is not dynamics (v0.1.9 step 0d): the independent re-check python/check_image_dynamics.py with its planted false
 claims, the scope rule `image-not-dynamics` (custodes_cert.scope_rules, run by gates/famscope_check.py) and the
 [[library_family]] declaration. The long tables of sentences for the rule are in tests/test_image_rule_table.py. The
-fast tests read the Lean module lean/Custodes/Dynamics/ImageDynamics.lean only as text; the three lean_kernel tests at the
-end compile it, read the axioms of every theorem and compare every statement with the pinned one.
+fast tests read the Lean module lean/Custodes/Dynamics/ImageDynamics.lean only as text; the lean_kernel tests at the end
+compile it, read the axioms of every theorem and compare every statement with the pinned one.
 
 Every check that can be weakened has a sabotage: a copy named *_sabotage_tmp in tmp_path, which must then miss its
 planted fault."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import re
@@ -337,9 +338,12 @@ def test_a_theorem_named_in_a_comment_is_not_stated(tmp_path: Path) -> None:
 
 # ------------------------------------------------------------------------------------------- the statements are pinned
 
-# Two pins of the same module: its text without comments and proofs (read here, without Lean), and every declaration as
-# Lean elaborates it (compared by the lean_kernel test below). A change of a statement or a definition changes both files
-# in the same commit; the failing test prints the new lines.
+# Two pins of the same module. The first is its text without comments, read here without Lean: one line for each command, a
+# theorem without its proof, and a last line with a hash of all of it, proofs included. The second is every declaration as
+# Lean elaborates it, compared by a lean_kernel test below: its type as a person reads it, then (`explicit`) its type and a
+# definition's value with every implicit argument and instance, then the equations of a definition. A change of a statement
+# or a definition changes both files in the same commit; the failing test prints the new lines. If only the hash differs, a
+# proof changed or something else stands in one: read the diff of the module before the new hash goes into the pin.
 PINS = Path(__file__).resolve().parent / "fixtures" / "image_dynamics"
 SOURCE_PIN = PINS / "source_statements.txt"
 ELABORATED_PIN = PINS / "elaborated_statements.txt"
@@ -353,13 +357,24 @@ COMMAND = (r"(?:@\[|#\w|(?:theorem|lemma|def|abbrev|axiom|opaque|instance|exampl
            r"|run_cmd|run_elab|run_meta|add_decl_doc|initialize_simps_projections|suppress_compilation)\b)")
 
 
+def lean_text() -> str:
+    """The module as Lean reads it: `read_text` would make a new line of a lone carriage return, and Lean does not."""
+    return LEAN.read_bytes().decode("utf-8")
+
+
 def without_comments(source: str) -> str:
-    """Lean text without `--` comments and without block comments, which nest. A text in quotation marks could hold the
-    marks of a comment, and a name in double angle marks any word: the module has neither, and this reader refuses both."""
-    assert not re.search('["«]', source)
+    """Lean text without `--` comments and without block comments, which nest. Nothing that Lean compiles may be left out,
+    so only comments that Lean surely reads alike are accepted: the mark that opens one stands after a blank or at the start
+    of a line, a block comment has a blank behind that mark, and its text does not begin with another mark. DOUBTFUL below
+    has the forms that Lean reads in another way. A text in quotation marks could hold the marks of a comment, a name in
+    double angle marks any word, and a lone carriage return ends a line for some programs and not for Lean: the module has
+    none of them, and this reader refuses them all."""
+    assert not re.search('["«\r]', source)
+    alike = re.compile(r"(?<![^ \n])(?:--|/-[-!]?[ \n]+(?!--|/-|[ \n]))")
     out: list[str] = []
     depth, i = 0, 0
     while m := re.compile(r"/-|-/" if depth else r"/-|--[^\n]*").search(source, i):
+        assert depth or alike.match(source, m.start()), source[m.start():m.start() + 80]
         out.append("" if depth else source[i:m.start()])
         depth += {"/-": 1, "-/": -1}.get(m[0], 0)
         i = m.end()
@@ -379,19 +394,38 @@ def source_statements(source: str) -> list[str]:
     return lines
 
 
+def code_line(source: str) -> str:
+    """The last line of the text pin: a hash of the text without comments, empty lines and blanks at the end of a line. A
+    command that hides in a proof changes it, also one whose first word COMMAND does not list."""
+    code = "\n".join(line for x in without_comments(source).split("\n") if (line := x.rstrip(" ")))
+    return f"sha256 of this text with its proofs: {hashlib.sha256(code.encode()).hexdigest()}"
+
+
 def pinned(path: Path) -> list[str]:
     return path.read_text(encoding="utf-8").splitlines()
 
 
+def swapped(*pairs: tuple[str, str]) -> str:
+    """The module's text with each first part, which stands in it once, replaced by the second."""
+    src = lean_text()
+    for old, new in pairs:
+        assert src.count(old) == 1, old
+        src = src.replace(old, new)
+    return src
+
+
 def test_every_statement_in_the_text_is_the_pinned_one() -> None:
-    now, pin = source_statements(LEAN.read_text(encoding="utf-8")), pinned(SOURCE_PIN)
+    now, pin = [*source_statements(lean_text()), code_line(lean_text())], pinned(SOURCE_PIN)
     assert now == pin, {"new": [x for x in now if x not in pin], "gone": [x for x in pin if x not in now]}
 
 
 def test_the_two_pins_name_the_same_declarations() -> None:
     text = {m[1] for x in pinned(SOURCE_PIN) if (m := re.search(r"\b(?:theorem|lemma|def) (\w+)", x))}
-    lean = {x.split()[1].removeprefix("Custodes.ImageDynamics.") for x in pinned(ELABORATED_PIN)}
-    assert text == lean and len(text) == 34 and {*sr.IMAGE_THEOREMS, *sr.CLOCK_THEOREMS} <= text
+    lines = [x.replace("Custodes.ImageDynamics.", "", 1).split()[:2] for x in pinned(ELABORATED_PIN)]
+    lean = {name for kind, name in lines if kind not in ("part", "explicit", "equation")}
+    assert lean == {*text, "cheb.eq_def", "sinMul.eq_def"}      # Lean makes the two equations of the recursive definitions
+    assert len(text) == 34 and {*sr.IMAGE_THEOREMS, *sr.CLOCK_THEOREMS} <= text
+    assert lean <= {name for kind, name in lines if kind == "explicit"}
 
 
 # (label, old, new, the declaration whose pin must differ); the first two are the ones the independent check of 297b916
@@ -422,10 +456,7 @@ WEAKENED = [
 
 @pytest.mark.parametrize("label,old,new,name", WEAKENED, ids=[w[0] for w in WEAKENED])
 def test_a_changed_statement_is_seen_in_the_text(label: str, old: str, new: str, name: str) -> None:
-    src = LEAN.read_text(encoding="utf-8")
-    assert src.count(old) == 1, label
-    pin = pinned(SOURCE_PIN)
-    gone = [x for x in pin if x not in source_statements(src.replace(old, new))]
+    gone = [x for x in pinned(SOURCE_PIN)[:-1] if x not in source_statements(swapped((old, new)))]
     assert len(gone) == 1 and re.search(rf"\b(?:theorem|lemma|def) {name}\b", gone[0]), (label, gone)
 
 
@@ -434,27 +465,69 @@ def test_a_changed_statement_is_seen_in_the_text(label: str, old: str, new: str,
                                    "@[simp]\ntheorem more : True := trivial", "  open Nat", "set_option maxRecDepth 10", "#eval 1",
                                    "include h5", "run_cmd pure ()", "export Nat (add)", "end ImageDynamics\nnamespace ImageDynamics"])
 def test_an_added_command_is_seen_in_the_text(extra: str) -> None:
-    src = LEAN.read_text(encoding="utf-8")
     at = "/-! ## The number of images -/"
-    assert src.count(at) == 1
-    now = source_statements(src.replace(at, f"{extra}\n\n{at}"))
-    assert now != pinned(SOURCE_PIN) and set(now) > set(pinned(SOURCE_PIN))
+    assert set(source_statements(swapped((at, f"{extra}\n\n{at}")))) > set(pinned(SOURCE_PIN)[:-1])
 
 
 def test_a_command_after_a_proof_on_its_line_is_seen_in_the_text() -> None:
-    src = LEAN.read_text(encoding="utf-8")
     old = "  exact h (by exact_mod_cast hs)\n"
-    assert src.count(old) == 1
     for extra in ("theorem more : True := trivial", "open Nat", "attribute [simp] len", "variable (n : ℕ)", "@[simp] lemma more : True := trivial",
                   "private theorem more : True := trivial", "namespace More", "local instance : Inhabited ℝ := ⟨0⟩", "#eval 1"):
-        now = source_statements(src.replace(old, f"{old[:-1]} {extra}\n"))
-        assert set(now) > set(pinned(SOURCE_PIN)), extra
+        now = source_statements(swapped((old, f"{old[:-1]} {extra}\n")))
+        assert set(now) > set(pinned(SOURCE_PIN)[:-1]), extra
 
 
 @pytest.mark.parametrize("extra", ['def s := "/-"', "def «theorem» := 1", 'local notation "curve" => fun (_ _ : ℕ) (_ : ℝ) => ((0 : ℝ), (0 : ℝ))'])
 def test_a_text_that_the_reader_of_comments_does_not_know_is_refused(extra: str) -> None:
     with pytest.raises(AssertionError):
-        source_statements(f"{extra}\n" + LEAN.read_text(encoding="utf-8"))
+        source_statements(f"{extra}\n" + lean_text())
+
+
+# Two altered copies of the module, made by the independent check of e91e640: this reader took both for the pinned text.
+# In the first, one theorem means another `<`, through an instance that Lean compiles; the second shows the pinned theorem
+# in what is a doc comment for Lean, and compiles another one.
+OTHER_LESS_THAN = [
+    ("/-- Proportional frequencies give the same image. -/\n",
+     "/-/-/ local instance curve.lt : LT ℕ := ⟨fun x y => Nat.lt x y ∧ y ≤ 5⟩ -- -/ -/\n"
+     "/-- Proportional frequencies give the same image. -/\n"),
+    ("  (image_subset_of_proportional ha' h).antisymm (image_subset_of_proportional ha h.symm)\n",
+     "  (image_subset_of_proportional (show Nat.lt 0 a' ∧ a' ≤ 5 from ha').1 h).antisymm\n"
+     "    (image_subset_of_proportional (show Nat.lt 0 a ∧ a ≤ 5 from ha).1 h.symm)\n"
+     "/-/-/ attribute [-instance] curve.lt -- -/ -/\n"),
+    ("image_eq_of_proportional (Finset.mem_Icc.mp ha).1 (Finset.mem_Icc.mp ha').1 h",
+     "image_eq_of_proportional (Finset.mem_Icc.mp ha) (Finset.mem_Icc.mp ha') h"),
+]
+SEEN_AND_COMPILED = [
+    ("/-- The 25 curves do not have 25 different images. -/\ntheorem", "/--/ theorem"),
+    ("≠ 25 := by\n  rw [image_count]; decide\n",
+     "≠ 25 := by\n  rw [image_count]; decide -- -/\n/-/-/ theorem image_count_ne_25 : (grid.image fun p => "
+     "image p.1 p.2).card ≠ 26 := by rw [image_count]; decide -- -/ -/\n"),
+]
+
+
+@pytest.mark.parametrize("pairs", [OTHER_LESS_THAN, SEEN_AND_COMPILED], ids=["other_less_than", "seen_and_compiled"])
+def test_a_copy_that_lean_reads_in_another_way_is_refused(pairs: list[tuple[str, str]]) -> None:
+    with pytest.raises(AssertionError):
+        without_comments(swapped(*pairs))
+
+
+# (text, does Lean compile the theorem `x` in it): marks of comments that a plain reader takes in another way than Lean
+DOUBTFUL = [
+    ("/-/-/ theorem x : True := trivial -- -/ -/", True),                      # `/-/-/` is a whole comment
+    ("/-/- a -/ theorem x : True := trivial -- -/", True),                     # so is `/-/- a -/`
+    ("/--/ theorem x : True := trivial -- -/\ndef y : Nat := 0", False),       # `/--/` only opens a doc comment
+    ("/-- -- -/ theorem x : True := trivial\n-/ def y : Nat := 0", False),     # a line comment before the text of a doc comment
+    ("/-- /-/-/ -/ def y : Nat := 0 theorem x : True := trivial -- -/ -/", True),                # a block comment there
+    ("def y : {n : Int //-1 ≤ n} := ⟨0, by decide⟩ theorem x : True := trivial -- -/", True),    # `//`, then `-1`
+    ("def y : Option Int := do let z <--(1 : Int) |> some; pure z theorem x : True := trivial", True),   # `<-`, then `-`
+    ("-- \r/- \ntheorem x : True := trivial\n-- -/", True),                   # a line does not end at a carriage return
+]
+
+
+@pytest.mark.parametrize("text", [x[0] for x in DOUBTFUL])
+def test_a_mark_that_lean_may_read_in_another_way_is_refused(text: str) -> None:
+    with pytest.raises(AssertionError):
+        without_comments(text)
 
 
 def test_the_step_that_runs_lean_declares_the_files_read_here() -> None:
@@ -466,11 +539,15 @@ def test_the_step_that_runs_lean_declares_the_files_read_here() -> None:
     assert read <= declared, sorted(map(str, read - declared))
 
 
-def test_comments_and_proofs_are_not_part_of_the_pin() -> None:
-    src = LEAN.read_text(encoding="utf-8")
+def test_a_comment_changes_nothing_and_a_proof_only_the_last_line() -> None:
     old = "  exact h (by exact_mod_cast hs)\n"
-    assert src.count(old) == 1
-    assert source_statements("/- a /- b -/ theorem x : True -/\n" + src.replace(old, "  -- other\n  sorry\n")) == pinned(SOURCE_PIN)
+    *pin, last = pinned(SOURCE_PIN)
+    for new in (f"  -- other\n{old}", f"{old[:-1]}   -- other\n\n", f"/- a /- b -/ theorem x : True -/\n{old}", f"  /-- a\nb -/\n{old}"):
+        src = swapped((old, new))
+        assert [*source_statements(src), code_line(src)] == [*pin, last], new
+    for new in ("  sorry\n", f"{old[:-1]} run_tac pure ()\n", f"{old[:-1]} library_note x\n", f"{old[:-1]} register_option x : Nat := y\n"):
+        src = swapped((old, new))
+        assert source_statements(src) == pin and code_line(src) != last, new
 
 
 # ------------------------------------------------------------------------------------------- the module compiles
@@ -481,27 +558,35 @@ needs_mathlib = pytest.mark.skipif(not (MATHLIB / "Analysis" / "Calculus" / "Der
 STANDARD = {"propext", "Classical.choice", "Quot.sound"}
 
 
-# Prints every declaration of the file that is not internal: its type, and for a definition the equations that define it.
-# `#check` is not used: it prints what a test asks for by name, this prints whatever the module declares.
+# Prints every declaration of the file, under whatever name, and what Lean made itself (`part`) where a printed type or value
+# uses it. `#check` is not used: it prints what a test asks for by name, this prints whatever the module declares.
 PRINT_STATEMENTS = """
 
 section
 open Lean Meta in
 run_cmd Elab.Command.liftTermElabM do
-  let env ← getEnv
-  let mine := env.constants.map₂.toList.map (·.1)
-  let shown := mine.filter fun n => !n.isInternalDetail && !mine.contains n.getPrefix
-  for n in shown.toArray.qsort fun a b => a.toString < b.toString do
+  let mine := (← getEnv).constants.map₂.toList.map (·.1)
+  let parts (c : ConstantInfo) : List Expr :=
+    c.type :: match c with | .defnInfo d => [d.value] | .opaqueInfo d => [d.value] | _ => []
+  let mut shown := (mine.filter fun n => !n.isInternalDetail).toArray
+  let mut i := 0
+  while i < shown.size do
+    for e in parts (← getConstInfo shown[i]!) do
+      shown := shown ++ e.getUsedConstants.filter fun n => mine.contains n && !shown.contains n
+    i := i + 1
+  let print (what : String) (e : Expr) (on : List Name) : MetaM Unit := do
+    let f ← withOptions (fun o => on.foldl (·.setBool · true) (o.set `pp.maxSteps (1000000 : Nat))) (ppExpr e)
+    IO.println s!"STATED {what} : {(f.pretty (width := 10000000)).replace "\\n" " "}"
+  let short := [`pp.fullNames, `pp.numericTypes, `pp.funBinderTypes, `pp.coercions.types, `pp.deepTerms]
+  for n in shown.qsort fun a b => a.toString < b.toString do
     let c ← getConstInfo n
     let kind := match c with | .thmInfo _ => "theorem" | .defnInfo _ => "def" | .axiomInfo _ => "axiom" | _ => "other"
-    let pp (e : Expr) : MetaM String := do
-      let f ← withOptions (fun o => ((((o.setBool `pp.fullNames true).setBool `pp.numericTypes true).setBool
-        `pp.funBinderTypes true).setBool `pp.coercions.types true).setBool `pp.deepTerms true) (ppExpr e)
-      return f.pretty (width := 1000000)
-    IO.println s!"STATED {kind} {n} : {← pp c.type}"
-    if c matches .defnInfo _ then
+    print s!"{if n.isInternalDetail then "part" else kind} {n}" c.type short
+    for e in parts c do
+      print s!"explicit {n}" e [`pp.all]
+    if c matches .defnInfo _ && !n.isInternalDetail then
       for q in (← getEqnsFor? n).getD #[] do
-        IO.println s!"STATED equation {n} : {← pp (← getConstInfo q).type}"
+        print s!"equation {n}" (← getConstInfo q).type short
 end
 """
 
@@ -528,7 +613,7 @@ def test_the_lean_module_compiles_with_standard_axioms_only(tmp_path: Path) -> N
     """The text checks above, FAMSCOPE and the audit all pass on a module that does not compile (v0.1.9 step 0-3, commit
     16442b5: two derivative proofs left goals open, and 7 public theorems rested on sorryAx). Every declaration must be
     the pinned one as Lean elaborates it."""
-    rc, axioms, stated, out = compile_and_read(LEAN.read_text(encoding="utf-8"), tmp_path)
+    rc, axioms, stated, out = compile_and_read(lean_text(), tmp_path)
     assert rc == 0, out
     assert {n: sorted(a - STANDARD) for n, a in axioms.items() if a - STANDARD} == {}, out
     assert {*sr.IMAGE_THEOREMS, *sr.CLOCK_THEOREMS} <= set(axioms)
@@ -540,7 +625,7 @@ def test_the_lean_module_compiles_with_standard_axioms_only(tmp_path: Path) -> N
 @needs_mathlib
 def test_an_open_velocity_proof_is_caught(tmp_path: Path) -> None:
     """The proof of the velocity replaced by `sorry`: Lean only warns and exits 0, so the axioms must tell."""
-    src = LEAN.read_text(encoding="utf-8")
+    src = lean_text()
     head, proof = "(-(a * sin (a * t)), b * cos (b * t)) t := by\n", "  have h := HasDerivAt.prodMk (hl a).cos (hl b).sin\n"
     start = src.index(head) + len(head)
     end = src.index("\n\n", start)
@@ -557,21 +642,41 @@ def test_an_open_velocity_proof_is_caught(tmp_path: Path) -> None:
 def test_weakened_statements_that_lean_accepts_are_caught(tmp_path: Path) -> None:
     """Three statements weakened with proofs repaired, so that Lean accepts the module with the standard axioms: only
     the pins tell. The first two are the ones that passed every test at 297b916."""
-    src = LEAN.read_text(encoding="utf-8")
-
-    def swap(old: str, new: str) -> None:
-        nonlocal src
-        assert src.count(old) == 1, old
-        src = src.replace(old, new)
-
-    swap(*WEAKENED[0][1:3])
-    swap("image_eq_of_proportional (Finset.mem_Icc.mp ha).1", "image_eq_of_proportional (Finset.mem_Icc.mp ha).2 (Finset.mem_Icc.mp ha).1")
-    swap(*WEAKENED[1][1:3])
+    src = swapped(
+        WEAKENED[0][1:3], ("image_eq_of_proportional (Finset.mem_Icc.mp ha).1", "image_eq_of_proportional (Finset.mem_Icc.mp ha).2 (Finset.mem_Icc.mp ha).1"),
+        WEAKENED[1][1:3], ("theorem speed_22_ne_4 (t : ℝ) :", "theorem speed_22_ne_4 (t : ℝ) (_ : 0 < t) :"))
     start = src.index("  refine ⟨?_, ?_⟩\n  · rw [hd]\n    simp [curve]\n")
     src = src[:start] + "  exact Or.inl (by rw [hd]; simp [curve])" + src[src.index("\n\n", start):]
-    swap("theorem speed_22_ne_4 (t : ℝ) :", "theorem speed_22_ne_4 (t : ℝ) (_ : 0 < t) :")
     rc, axioms, stated, out = compile_and_read(src, tmp_path)
     assert rc == 0 and all(a <= STANDARD for a in axioms.values()), out
-    gone = [x.split()[1] for x in pinned(ELABORATED_PIN) if x not in stated]
-    assert gone == [f"Custodes.ImageDynamics.{n}" for n in ("accel_diag", "image_eq_of_proportional", "speed_22_ne_4")], out
-    assert len([x for x in pinned(SOURCE_PIN) if x not in source_statements(src)]) == 3
+    gone = [x.split(" : ")[0] for x in pinned(ELABORATED_PIN) if x not in stated]
+    assert gone == [f"{kind} Custodes.ImageDynamics.{n}" for n in ("accel_diag", "image_eq_of_proportional", "speed_22_ne_4")
+                    for kind in ("theorem", "explicit")], out
+    assert len([x for x in pinned(SOURCE_PIN)[:-1] if x not in source_statements(src)]) == 3
+
+
+@pytest.mark.lean_kernel
+@needs_mathlib
+def test_an_instance_that_changes_a_statement_is_caught(tmp_path: Path) -> None:
+    """The altered copy compiles with the standard axioms, and its theorem reads like the pinned one: only the line with
+    the instances tells, and the list of declarations has one more."""
+    rc, axioms, stated, out = compile_and_read(swapped(*OTHER_LESS_THAN), tmp_path)
+    assert rc == 0 and all(a <= STANDARD for a in axioms.values()), out
+    pin, name = pinned(ELABORATED_PIN), "Custodes.ImageDynamics."
+    assert [x.split(" : ")[0] for x in pin if x not in stated] == [f"explicit {name}image_eq_of_proportional"], out
+    new = [x for x in stated if x not in pin]
+    assert {x.split()[1] for x in new} == {f"{name}curve.lt", f"{name}image_eq_of_proportional"}
+    assert f"@LT.lt.{{0}} Nat {name}curve.lt " in new[-1], new
+
+
+@pytest.mark.lean_kernel
+@needs_mathlib
+def test_lean_reads_the_doubtful_marks_as_the_table_says(tmp_path: Path) -> None:
+    """Why the text reader refuses them: Lean compiles a theorem that the reader would leave out, or the other way round."""
+    copy = tmp_path / "Marks.lean"
+    texts = [re.sub(r"\b([xy]) :", rf"\g<1>{i} :", text) for i, (text, _) in enumerate(DOUBTFUL)]
+    copy.write_bytes("\n".join([*texts, *(f"#print axioms x{i}" for i in range(len(texts)))]).encode("utf-8"))
+    r = subprocess.run(["lake", "env", "lean", str(copy)], cwd=ROOT / "lean", capture_output=True, text=True, timeout=600)
+    errors = [x for x in r.stdout.splitlines() if ": error" in x]
+    assert [f"'x{i}' does not depend on any axioms" in r.stdout for i in range(len(texts))] == [x[1] for x in DOUBTFUL], r.stdout
+    assert len(errors) == sum(not x[1] for x in DOUBTFUL) and all("nknown constant" in x for x in errors), errors

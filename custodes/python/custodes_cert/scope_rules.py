@@ -9,12 +9,13 @@ the same process, dynamics, trajectory or history must also cite a clock theorem
 or that speaks of sets of points only ("the processes agree as sets"): it passes in the same way, by citing the clock
 theorem. That costs an honest document a citation; an exception would let a claim about the process through.
 
-The two kinds of name are read in opposite ways. An image theorem counts as cited wherever its name stands: in a
-comment, a label, a path, an argument or the name of any command, also with emphasis, a joint, a comment or a command that
-prints nothing inside the name, with a blank or a line break after one of its underscores, or in capital letters; the words
-about the process are read in the same way. A clock theorem counts as cited only where a reader is shown to see it. The
-default is not visible: what shows a text is in the closed lists below, and a text that can be read in two ways is read in
-the way that hides more.
+The two kinds of name are read in opposite ways. An image theorem counts as cited wherever its name stands: in a comment,
+a label, a path, an argument or the name of any command, also with emphasis, a joint, a comment or a command that prints
+nothing inside the name, with a blank or a line break after one of its underscores, with the sign of a note at it (a
+raised number or letter, a dagger or another symbol, which makes no other word of it), or in capital letters; the words
+about the process are read in the same way, also around a remark in brackets, and around one between two commas or two
+dashes. A clock theorem counts as cited only where a reader is shown to see it. The default is not visible: what shows a
+text is in the closed lists below, and a text that can be read in two ways is read in the way that hides more.
 
 LaTeX shows plain text, the arguments in `SHOWN_ARGS`, `VERBATIM_ARGS` and `CITE_NOTES`, and the content of the
 environments in `SHOWN_ENVS` and `VERBATIM_ENVS`; the signs, fonts, sizes and spaces in `BARE` hide nothing. It does
@@ -37,9 +38,9 @@ not show
   links and all other things that LaTeX builds) once a command of `_INNER` or with an @ in its name is defined by a text
   that does not show all its arguments;
 - options; the content of a list, box, listing, caption, table or theorem that has, there or for the whole document, a
-  setting that is not in `OPTIONS`; links if the document sets a link color that is not dark, links to files also if it
-  sets colorlinks and no color for them; what stands on the line of \\begin{lstlisting}, \\begin{Verbatim} or
-  \\begin{minted};
+  setting that is not in `OPTIONS`; every caption if the document has a \\DeclareCaption...; links if the document sets a
+  link color that is not dark, links to files also if it sets colorlinks and no color for them; what stands on the line
+  of \\begin{lstlisting}, \\begin{Verbatim} or \\begin{minted};
 - a footnote in a box, a formula, a table or a float, which LaTeX loses: one that is not in plain text or in `NOTES_IN`;
   a figure or table in multicols; \\lstinline in the label of an \\item; the heading of a \\paragraph or \\subparagraph
   if an unlisted command or environment or a color that is not dark follows before any text, as LaTeX typesets it with
@@ -47,25 +48,31 @@ not show
 - comments, definitions, what stands before \\begin{document} or after its end, and every branch of a conditional except
   the one that \\iftrue or \\iffalse selects; everything before a \\fi without its \\if, and everything after a
   conditional that leaves its group;
-- text in a color that is not dark, and text in a box, on a cell or on a page that is not light (`SHADES` and the
-  document's own colors); what follows a \\fontsize below 4 or a command in `FADES` in its group;
+- text in a color that is not dark, and text in a box or on a page that is not light (`SHADES` and the document's own
+  colors); a table in which a cell, a row or a column gets a color that is not light, before or after the text, and what
+  stands in a table before a \\kill, \\endhead or \\endfoot; what follows a \\fontsize below 4 or a command in `FADES` in
+  its group;
 - a subscript in a formula, and everything after a ^^ or a command in `CODES`, such as \\catcode.
 
 Markdown, read as GitHub shows it, shows plain text, code spans and blocks, link texts, footnotes that the shown text
-refers to, the elements in `SHOWN_TAGS` whose attributes are in `SHOWN_ATTRS` or only align the text, and formulas and
-LaTeX commands with an argument by the lists for LaTeX. It does not show comments, tags, link targets, link definitions
-and labels, image descriptions, struck-out text, table cells beyond the header, the word after a code fence, a fenced
-formula or diagram, front matter, and text after a character that turns the direction of writing; any other element up to
-the tag that closes it, or without such a tag up to the end of the document if it is one of `_CLOSED` or has an
-attribute with a value, `hidden` or `popover`, where a closing tag counts only if it is certain that a browser follows
-it; nor what other dialects hide: {#a}, {.a}, {: a}, {{a}}, {% a %}, {% comment %}a{% endcomment %}, %%a%%.
+refers to (below), the elements in `SHOWN_TAGS` whose attributes are in `SHOWN_ATTRS` or only align the text, and
+formulas and LaTeX commands with an argument by the lists for LaTeX. It does not show comments, tags, link targets, link
+definitions and labels, image descriptions, struck-out text, table cells beyond the header, the word after a code fence,
+a fenced formula or diagram, front matter, and text after a character that turns the direction of writing; any other
+element up to the tag that closes it, or without such a tag up to the end of the document if it is one of `_CLOSED` or
+has an attribute with a value, `hidden` or `popover`, where a closing tag counts only if it is certain that a browser
+follows it; nor what other dialects hide: {#a}, {.a}, {: a}, {{a}}, {% a %}, {% comment %}a{% endcomment %}, %%a%%.
+A footnote is shown if its label has no blank and no second definition, and if a shown text, or a footnote that is shown,
+calls it where the mark can be nothing else: not before a ( or [, not in an address, in code or in an indented line, and not
+in a block of HTML. None is shown if a comment or an element that is not shown goes on to the end of the document, where the
+page has its footnotes.
 
 What the rule does not see (it is a floor for documents, not a proof about them):
 - a claim split over two paragraphs (a list item after a blank line is one) or over two sentences ("Take the two
   processes. They are the same."), and a theorem cited without its name ("by the image theorem");
 - a claim in words outside the lists below ("the curves are one process", "the processes are not different"), with signs in
-  place of words ("process A = process B"), with more words inside the phrase, or with other punctuation there than
-  brackets and a pair of commas;
+  place of words ("process A = process B"), or with more inside the phrase than a remark in brackets and one between two
+  commas or two dashes ("the processes are in fact the same");
 - a paragraph that cites a clock theorem and still claims the sameness;
 - a name or phrase that a macro builds or prints, or that is written with character codes or look-alike letters;
 - text hidden by other means than the ones above, for example by a declaration of a style file that stands within a
@@ -79,6 +86,8 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
+from bisect import bisect_right
+from collections import Counter
 from collections.abc import Iterator
 
 # rule name -> the function of this module that applies it (a literal: tools/audit/feature_audit.py reads it)
@@ -145,6 +154,12 @@ _IN_WORDS = re.compile(rf"\b(?:(?:equality|identity|sameness|equivalence|coincid
                        re.IGNORECASE)
 # "they share a process", "sharing their dynamics"
 _SHARE = re.compile(rf"\b(?:share|shares|shared|sharing)\s+(?:(?:a|an|one|the|their|its|all)\s+){{0,2}}{_NOUN}\b", re.IGNORECASE)
+# a remark in the middle of any of these phrases: in brackets, or between two commas or two dashes. After "the same, by
+# image_count, the ..." a new phrase starts
+_BRACKETED = re.compile(r"\s*\((?:[^()]|\([^()]*\)){0,300}\)|\s*\[[^\[\]]{0,300}\]")
+_DASH = r"(?:[\u2013\u2014]|-{2,3}|(?<=\s)-(?=\s))"
+_REMARK = re.compile(rf"(?=({_ASIDE}|{_DASH}[^.;!?]{{1,120}}?{_DASH}))")
+_ANEW = re.compile(r"\s*(?:(?:and|or)\s+)?(?:the|a|an|its|their|both|these|those|this|that|all|each|two|it|they|we)\b", re.IGNORECASE)
 
 # ---- what a reader is shown: closed lists, everything else is hidden
 
@@ -176,7 +191,7 @@ OPTIONS: dict[str, str] = {
                      "boxrule", "arc", "left", "right", "top", "bottom", "boxsep", "width", "breakable", "enhanced",
                      "sharp corners", "before skip", "after skip", "language", "numbers", "numbersep", "frame", "breaklines",
                      "breakatwhitespace", "columns", "keepspaces", "showstringspaces", "tabsize", "xleftmargin",
-                     "xrightmargin", "aboveskip", "belowskip", "float", "captionpos", "linenos", "autogobble", "fontsize",
+                     "xrightmargin", "aboveskip", "belowskip", "captionpos", "linenos", "autogobble", "fontsize",
                      "basicstyle", "keywordstyle", "commentstyle", "stringstyle", "identifierstyle", "font", "labelfont",
                      "textfont", "justification", "singlelinecheck", "skip", "position", "margin"), "plain"),
     **dict.fromkeys(("label", "ref", "caption", "title", "name", "colframe", "coltitle", "colbacktitle", "fonttitle"), "any"),
@@ -245,13 +260,16 @@ _BUILT = frozenset((*_APART, *VERBATIM_ARGS, "href", "hyperref", *_ENV_ARGS)) - 
 _MATH_ENVS = frozenset("equation align gather multline eqnarray displaymath aligned split cases array".split())
 _KEYED = frozenset(("itemize", "enumerate", "description", "tcolorbox", *VERBATIM_ENVS))   # their options are settings
 # a command that makes such settings for the whole document -> where they apply
-_SETS = {"setlist": ("itemize", "enumerate", "description"), "tcbset": ("tcolorbox",), "lstset": ("lstlisting", "lstinline"),
-         "setminted": ("minted", "mintinline"), "fvset": ("Verbatim",), "captionsetup": ("caption",),
+_SETS = {"setlist": ("itemize", "enumerate", "description"), "fvset": ("Verbatim",), "captionsetup": ("caption",),
+         **dict.fromkeys(("tcbset", "tcbsetforeverylayer"), ("tcolorbox",)),
+         **dict.fromkeys(("lstset", "lstdefinelanguage"), ("lstlisting", "lstinline")),
+         **dict.fromkeys(("setminted", "setmintedinline", "usemintedstyle"), ("minted", "mintinline")),
          "newcolumntype": ("tabular", "array", "longtable", "tabularx", "xltabular"),
          "newtheoremstyle": ("theorem", "lemma", "proposition", "corollary", "definition", "remark", "example", "axiom",
                              "question", "claim", "conjecture", "fact", "observation", "assumption", "notation", "principle",
                              "problem", "exercise", "case")}
 _WORDS_IN = {"newcolumntype": 2, "newtheoremstyle": 4}   # in the first groups of these stand words, not settings
+_GROUNDS = frozenset(("cellcolor", "rowcolor", "columncolor"))   # each colors a whole cell, also what stands before it there
 
 NOTHING = "\u2060"   # stands for each character that shows nothing; _plain() drops it, so what it splits is one word
 _INVISIBLE = re.compile("[\u00ad\u200b\u200c\u200d\u2060\ufeff]")
@@ -315,7 +333,7 @@ _PRIMITIVE = frozenset("if ifcat ifnum ifdim ifodd ifvmode ifhmode ifmmode ifinn
 _NEW_TRUTH = re.compile(r"\\(?:let|[egx]?def|(?:re)?newcommand)\s*\{?\s*\\if(?:true|false)(?![A-Za-z@])")
 # commands that can hide what follows them, or that say what follows them is
 _ACTING = FADES | _EATS | _PRIMITIVE | _LAST | _BY_NAMES | frozenset((
-    *CODES, "color", "pagecolor", "cellcolor", "rowcolor", "columncolor", "fontsize", "fi", "else", "or", "begin", "end"))
+    *CODES, *_GROUNDS, "color", "pagecolor", "fontsize", "fi", "else", "or", "begin", "end"))
 _LEX = re.compile(r"\\(?P<word>[A-Za-z@]+)|\\.|%[^\n]*(?:\n[ \t]*)?|[{}]", re.S)
 _SKIM = re.compile(r"\\([A-Za-z@]+)|\\.|%[^\n]*|[{}]", re.S)
 _LET = re.compile(r"\s*\\(?:[A-Za-z@]+|.)\s*=?\s*(?:\\(?:[A-Za-z@]+|.))?")
@@ -345,7 +363,7 @@ _NEW_COLOR = re.compile(r"\\(definecolor|providecolor|colorlet)(?:\s*\[[^\]]*\])
 # a command that defines, and the name after it: \newcommand{\x}, \def\x, \newenvironment{x}, \csdef{x}
 _DEFINES = re.compile(rf"\\(?P<how>[A-Za-z@]+(?:_\w+:\w*)?)\*?(?={_B}(?:\[(?:[^\[\]]|\[[^\[\]]*\])*\]{_B})?(?P<open>\{{?){_B}"
                       rf"(?P<sign>\\?)(?P<name>[A-Za-z@]+|_)\*?{_B}(?P<shut>\}}?))")
-_DEFINER = re.compile(r"def|let|new|provide|declare|patch|appto|preto|addto(?:@|$)|command|cmd|environ|theorem|comment|tcolorbox"
+_DEFINER = re.compile(r"def|let|new|provide|declare|patch|appto|preto|addto(?:@|$)|command|cmd|environ|theorem|comment|version$|tcolorbox"
                       r"|mdframed|titleformat|^(?:cs|tl)_|^font$", re.I)
 _NO_DEFINER = re.compile(r"^newtheorem$|style$|color(?!box)|counter$|cnt$|^new(?:block|length|box|savebox)$", re.I)
 _TELLS = frozenset(("newcommand", "renewcommand", "providecommand", "DeclareRobustCommand", "def"))   # see `_own_commands`
@@ -360,7 +378,8 @@ _CHANGES = re.compile(r"renew|(?:cs)?g?(?:appto|preto)$|x?(?:appto|preto|patch)c
 # commands whose arguments are the text of a definition
 _STORES = re.compile(r"(?:re)?new|provide|declare|x?(?:appto|preto|patch)cmd$|g?(?:appto|preto)$|addto$|g@addto@macro$"
                      r"|.*(?:def|let)$", re.I)
-_INNER = frozenset(("descriptionlabel", "makelabel", "UrlFont", "footnoterule", "figurename", "tablename"))   # LaTeX uses these itself
+# LaTeX uses these itself
+_INNER = frozenset(("descriptionlabel", "makelabel", "UrlFont", "UrlLeft", "UrlRight", "footnoterule", "figurename", "tablename"))
 _HOOKED = re.compile(r"\\AddToHook[A-Za-z]*\s*\{(?:cmd|env)/([A-Za-z@]+)")
 _BY_NAME = re.compile(r"(?:\s|\*|\\expandafter(?![A-Za-z@]))*\\csname\s*([A-Za-z@]+)")   # after a command that defines
 # between the name and the text of a command that the document defines: the number of its arguments, their kinds or marks
@@ -395,6 +414,7 @@ class _Latex(_Page):
         self.branches = 0                                     # conditionals around a place whose main branch is typeset
         self.notes: list[Span] = []                           # the texts of footnotes
         self.columns = 0                                      # where the last \\begin{multicols} ends
+        self.tables: list[Span] = []                          # the tables around a place, as far as they are not hidden
         self.heading = 0, 0                                   # the last \\paragraph{...}, as long as no text follows it
         self.boxed = bytearray(b"\1" * self.n if formula else self.n)   # the places that lose a footnote
         self.truth: bool = known.truth if known else _NEW_TRUTH.search(text) is None
@@ -668,6 +688,8 @@ class _Latex(_Page):
             _, args, _ = self._arguments(m.end(), self.n, _WORDS_IN.get(m[1], 1))
             if not args or not all(check(self.t[a:b]) for a, b in args):
                 self.anew |= set(_SETS[m[1]])
+        if "\\DeclareCaption" in self.t:
+            self.anew.add("caption")
         if not all(self._is("dark", m[1]) for m in _LINK_COLOR.finditer(self.t)):
             self.anew |= {"href", "hyperref", "url", "nolinkurl", *CITE_NOTES}
         if _COLORED_LINKS.search(self.t) and not _FILE_COLOR.search(self.t):   # hyperref prints links to files in cyan then
@@ -821,6 +843,13 @@ class _Latex(_Page):
             self.hide(a, b)
         self.heading = 0, 0
 
+    def _table(self, i: int, whole: bool) -> None:
+        """Hides the tables around i, or only what stands in them before i."""
+        around = [(a, b, b if whole else i) for a, b in self.tables if b > i]
+        for a, _, j in around:
+            self.hide(a, j)
+        self.tables = [(j, b) for _, b, j in around]
+
     def _environment(self, name: str, i: int, j: int, end: int) -> int:
         """Reads the \\begin{name} from i to j and hides what is not shown of it; returns where to go on."""
         a, b = (min(x, end) for x in self.close[i])
@@ -853,6 +882,8 @@ class _Latex(_Page):
             self.hide(0, i)
         if base == "multicols":
             self.columns = max(self.columns, a)
+        if base in _SETS["newcolumntype"]:
+            self.tables.append((j, a))
         if base in _MATH_ENVS:
             self._subscripts(j, a)
         if base not in NOTES_IN:
@@ -877,6 +908,7 @@ class _Latex(_Page):
                 self.named[after] = self.named[i]
         elif not known or "\\" in name or any(x.startswith(known) if part else x == known for x in _ACTING | self.fades):
             self.hide(j, group[2])
+            self._table(i, True)
         else:
             self._unlisted("", after, group, True)
 
@@ -891,6 +923,8 @@ class _Latex(_Page):
         self.mark(i, j, " " if own else _SIGNS.get(w, " "))
         if f"end{w}" in self.words and w != "input":   # \comment ... \endcomment
             self.hide(j, t.find(f"\\end{w}", j, end))
+        if w in ("kill", "endhead", "endfoot"):   # what stands before one of these is on no page, or on another one
+            self._table(i, False)
         opts, args, after = self._arguments(j, end, 1)
         first = t[slice(*args[0])].strip() if args and not opts and not own else ""
         if w in _LAST or w == "pagecolor" and not self._is("light", first):
@@ -898,7 +932,9 @@ class _Latex(_Page):
         elif _OVERLAY.match(t, j) or self._acts(w, first) or not own and "@" in w.strip("@") and i >= self.body:
             self.hide(j, group[2])
             self._recolor(i)
-        elif w in ("color", "pagecolor", "cellcolor", "rowcolor", "columncolor", "fontsize"):
+            if w in _GROUNDS or w in self.fades:
+                self._table(i, True)
+        elif w in _GROUNDS or w in ("color", "pagecolor", "fontsize"):
             self.hide(j, after)
             opts += args[1:]
         elif w in BARE and not own:
@@ -927,9 +963,8 @@ class _Latex(_Page):
         """Whether `w` with the first argument `first` can hide what follows in its group."""
         if w == "fontsize":
             return not re.fullmatch(r"(?:[4-9]|[1-9]\d)(?:\.\d*)?(?:pt)?", first)
-        ground = w in ("cellcolor", "rowcolor", "columncolor")
         return (w in FADES or w in self.fades or w == "color" and not self._is("dark", first)
-                or ground and not self._is("light", first))
+                or w in _GROUNDS and not self._is("light", first))
 
     def _listed(self, w: str, i: int, j: int, end: int) -> bool:
         """Hides what a listed command does not print; False when it has too few arguments."""
@@ -1019,12 +1054,12 @@ class _Latex(_Page):
 
 # ---- Markdown
 
-_LEAD = r"(?:[ \t>]|(?:[-*+]|\d+[.)])(?=[ \t]))*"   # the marks of quotes and lists before the text of a line
+_NOTE_HEAD = r"\[\^[^\] \t\r\n]+\]:"   # how a footnote starts, with its label
+_LEAD = rf"(?:[ \t>]|(?:[-*+]|\d+[.)])(?=[ \t])|{_NOTE_HEAD})*"   # the marks of quotes, lists and notes before the text of a line
 _MARGIN, _LISTED = re.compile(_LEAD), re.compile(r"[^\s>]")
 _LINE = re.compile(r"[^\n]*\n|[^\n]+")
 _FENCE = re.compile(rf"(?P<lead>{_LEAD})(?P<marks>`{{3,}}|~{{3,}})(?P<word>[^\n]*)")
 _RENDERED = frozenset(("math", "mermaid", "geojson", "topojson", "stl"))   # fenced, but not shown as code
-_OPENS = re.compile("<")
 _HTML_LINE = re.compile(rf"{_LEAD}(?=<[A-Za-z/!?])")
 # how a block of HTML starts -> what is in its last line; all others end at a blank line
 _HTML_ENDS = [(re.compile(a, re.I), re.compile(b, re.I)) for a, b in (
@@ -1067,11 +1102,15 @@ _WHOLE = frozenset(("body", "html", "frameset", "plaintext"))   # what one of th
 _TARGET = re.compile(r"\(\s*(?:<[^<>\n]*>|(?:\\.|[^()\\\s]|\((?:\\.|[^()\\\s])*\))*)"
                      r"(?:\s+(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)", re.S)
 _NO_GAP = r"(?!\n[ \t]*\n)"
-_LINK_DEF = re.compile(rf"(?m)^{_LEAD}\*?\[(?!\^)(?:\\.|[^\[\]\\])+\]:(?:[ \t]*\n[ \t>]*)?"
-                       r"(?:[ \t]*(?:<[^<>\n]*>|\S+))?(?:[ \t]*(?:\n[ \t>]*)?(?:"
-                       rf"\"(?:{_NO_GAP}[^\"])*\"|'(?:{_NO_GAP}[^'])*'|\((?:{_NO_GAP}[^()])*\)))?[^\n]*")
-_NOTE_MARK = re.compile(r"\[\^([^\]\s]+)\]:?")
-_NOTE = re.compile(rf"(?m)^{_LEAD}(\[)\^([^\]\s]+)\]:(?:[^\n]|\n(?![ \t]*\n|{_LEAD}\[\^)|\n[ \t]*\n(?= {{4}}|\t))*")
+_ESC = r"\\(?:[^\n]|(?=\n))"   # a backslash with the character it belongs to
+_LINK_DEF = re.compile(rf"(?m)^{_LEAD}\*?(?!{_NOTE_HEAD})\[(?:{_ESC}|[^\[\]\\])+\]:(?:[ \t]*\n[ \t>]*)?"
+                       rf"(?:[ \t]*(?:<(?:{_ESC}|[^<>\n\\])*>|\S+))?(?:[ \t]*(?:\n[ \t>]*)?(?:"
+                       rf"\"(?:{_ESC}|{_NO_GAP}[^\"\\])*\"|'(?:{_ESC}|{_NO_GAP}[^'\\])*'|\((?:{_ESC}|{_NO_GAP}[^()\\])*\)))?[^\n]*")
+_NOTE_MARK = re.compile(r"\[\^([^\] \t\r\n]+)\]:?")
+_NEXT_NOTE = re.compile(rf"(?: {{0,3}}(?:>|[-*+](?= )))* {{0,3}}{_NOTE_HEAD}")   # a line that is no part of the note before it
+_GOES_ON = re.compile(r"[ \t]*(?: {4}|\t)")                                # a line that can be one after a blank line
+_DEFINED = re.compile(r"\[([^\[\]]*)\]:")
+_ADDRESS = re.compile(r"(?:www\.|://)[^\s<]*", re.IGNORECASE)
 _FORMULA = re.compile(r"\$\$([^$]+)\$\$|\$(?![\s$])([^$]*[^\s$])\$|\$([^\s$])\$")
 _DEFINES_HERE = re.compile(r"\\(?:(?:re|provide)?newcommand|[egx]?def|let|providecommand|(?:define|provide)color|colorlet)(?![A-Za-z])")
 _TILDES, _PARTS = re.compile("~+"), re.compile(r"[*~\[\]\n]|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])")
@@ -1122,7 +1161,9 @@ class _Markdown(_Page):
         # is not certain, and 0 for none
         self.raw = [0] * self.n
         self.cell = [0] * self.n       # a number for the cell of a table that a place is in, 0 for none
-        self.rest = self._code()
+        self.plain = bytearray(self.n)  # the lines in which each character is certainly in code or not, and none in HTML
+        self.endless = False            # a comment or an element that is not shown goes on to the end of the page
+        self.rest, self.blocks = self._code()
         self._links()
         self._tables()
         self._tags()
@@ -1130,11 +1171,13 @@ class _Markdown(_Page):
         self._marks()
         self._notes()
 
-    def _code(self) -> str:
+    def _code(self) -> tuple[str, str]:
         """The text with NOTHING in place of the code in which no mark can count: fenced blocks that start at the margin
         and code spans within a line. Once it is open whether a line is code, no later block is certain. After a tag or a
-        code span that goes on in the next line, a span is certain if it is one with and without a look at the tags."""
-        t, rest, front = self.t, list(self.t), _FRONT.match(self.t)
+        code span that goes on in the next line, a span is certain if it is one with and without a look at the tags.
+        The second text has NOTHING only in place of the blocks, for the marks at the start of a line: what they start is
+        settled before a code span or an escape is read."""
+        t, rest, blocks, front = self.t, list(self.t), list(self.t), _FRONT.match(self.t)
         self.hide(0, front.end() if front else 0)
         kinds: list[re.Pattern[str]] = []      # what ends the blocks of HTML that can be around a line, the likely one first
         block, margin = 0, ""                  # as in `raw`, and how the lines of that block start
@@ -1147,8 +1190,8 @@ class _Markdown(_Page):
             f = _FENCE.match(s)
             if block and not _keeps(margin, s):   # the list or quotation around the block ends here
                 block, margin = -a - 1, ""
-            if not fence and _HTML_LINE.match(s):
-                at, tidy = _end(_OPENS, s, 0), False
+            if not fence and (h := _HTML_LINE.match(s)):
+                at, tidy = h.end(), False
                 kind = next(end for start, end in _HTML_ENDS if start.match(s, at))
                 tag = _BLOCK_TAG.match(s, at) if kind is _HTML_ENDS[-1][1] else None
                 if not block and (tag or kind is not _HTML_ENDS[-1][1]):
@@ -1164,7 +1207,7 @@ class _Markdown(_Page):
                     self.mark(a, b, " ")
                 elif rendered:
                     self.hide(a, b)
-                rest[a:b] = re.sub("[^\n]", NOTHING, s)
+                rest[a:b] = blocks[a:b] = re.sub("[^\n]", NOTHING, s)
                 continue
             if f and not ("`" in f["marks"] and "`" in f["word"]):
                 self.mark(a + f.start("marks"), a + f.end(), " ")
@@ -1174,7 +1217,7 @@ class _Markdown(_Page):
                 sure = sure and not kinds and not f["lead"]
                 if sure:
                     fence = f["marks"]
-                    rest[a:b] = re.sub("[^\n]", NOTHING, s)
+                    rest[a:b] = blocks[a:b] = re.sub("[^\n]", NOTHING, s)
                 elif rendered:
                     self.hide(b, _end(re.compile(r"(?m)^[ \t>]*(?:```|~~~)"), t, b))
                 if inner[0] and f["marks"].startswith(inner[0]) and not word:
@@ -1185,6 +1228,9 @@ class _Markdown(_Page):
             elif not kinds:
                 tidy = free or tidy and self._spans(a, b, rest)
                 lines[a:b] = (b"\0" if tidy else b"\1") * (b - a)
+                lead = _MARGIN.match(s)
+                if tidy and sure and lead and "\t" not in lead[0] and "    " not in lead[0]:   # else it can be indented code
+                    self.plain[a:b] = b"\1" * (b - a)
             if kinds:
                 left = [k for k in kinds if not k.search(s)]
                 if not left:
@@ -1207,7 +1253,7 @@ class _Markdown(_Page):
             self.mark(a, a + (k or 1))
             self.mark(b - k, b)
             rest[a:b] = NOTHING * (b - a)
-        return "".join(rest)
+        return "".join(rest), "".join(blocks)
 
     def _spans(self, i: int, end: int, rest: list[str]) -> bool:
         """Drops the code spans and escaped characters of a line from `rest`; False from where a reading is open."""
@@ -1236,7 +1282,7 @@ class _Markdown(_Page):
             i = m.end()
             e = _TARGET.match(t, i)
             self.hide(m.start() + (m[0] == "]"), max([e.end() if e else i, *(p.get(i, i) for p in (round_ if t[i] == "(" else square))]))
-        for m in _LINK_DEF.finditer(t):
+        for m in (*_LINK_DEF.finditer(t), *_LINK_DEF.finditer(self.blocks)):
             self.hide(*m.span())
 
     def _tables(self) -> None:
@@ -1290,11 +1336,12 @@ class _Markdown(_Page):
             a, j = m.span()
             most = self.n if self.raw[a] or m[0] == "<!--" else _end(_PARAGRAPH_END, t, a)
             ends = (_NO_TEXT_ENDS.get(m[0], _ANY_END), *([_ANY_END] if most < self.n else []))
-            b = next((e.end() for x in ends if (e := x.search(t, j, most))), self.n)
-            if b == self.n and most < self.n:   # a text with such characters
+            end = next((e.end() for x in ends if (e := x.search(t, j, most))), 0)
+            if not end and most < self.n:   # a text with such characters
                 continue
-            b, sure = self._reach(a, b)
+            b, sure = self._reach(a, end or self.n)
             self.hide(a, b)
+            self.endless |= not end
             # for some readers a comment ends sooner: at `<!-->` or `--!>`, and outside a block of HTML at any `--`
             if m[0] == "<!--" and sure and not re.search("^-?>|--!>" if self.raw[a] > 0 else "^-?>|--|-$", t[j:max(j, b - 3)]):
                 zones[j], zone[j:b] = (a, b), [j] * (b - j)
@@ -1304,15 +1351,18 @@ class _Markdown(_Page):
         open_: dict[str, list[int]] = {}   # name -> where the elements start that are open
         inside: dict[str, list[int]] = {"": [], "table": []}   # the same for all of _SPECIAL, and for tables
         hiding: dict[int, int] = {}        # start of an element that is not shown -> its end
+        unclosed: set[int] = set()         # the ones of them that nothing has closed
+        last = t.rfind(">")                # no tag after it has an end
         for m in _TAG.finditer(t):
-            i, name, rest = m.start(), m[2].lower(), _TAG_END.match(t, m.end())
+            i, name, rest = m.start(), m[2].lower(), _TAG_END.match(t, m.end()) if m.end() <= last else None
             stack, z = open_.setdefault(name, []), zone[i]
             if z in comments and not doubt[zones[z][0]]:
                 continue
             if rest is None:   # no end, or a quotation mark that is not closed: how far the tag goes is open
-                b = self.n if self.raw[i] else _end(_PARAGRAPH_END, t, i)
-                if self.raw[i] or ">" in t[i:b]:
+                b = self.n if self.raw[i] or i > last else _end(_PARAGRAPH_END, t, i)
+                if self.raw[i] or i < last and ">" in t[i:b]:
                     self.hide(*((0, self.n) if name in _WHOLE else (i, b)))
+                    self.endless |= self.raw[i] != 0
                 continue
             j, whole = self._reach(i, rest.end())
             if m[1]:
@@ -1323,6 +1373,7 @@ class _Markdown(_Page):
                     sure = whole and not doubt[i] and not rest[1].strip() and self._closes(name, start, i, t, inside)
                     if start in hiding:
                         hiding[start] = j if sure else max(j, hiding[start])
+                        unclosed -= {start} if sure else set()
                     for starts in (stack, *inside.values()) if sure else ():
                         while starts and starts[-1] >= start:
                             starts.pop()
@@ -1344,6 +1395,7 @@ class _Markdown(_Page):
                     # as long as nothing closes it; in a drawing <path d="..."/> has no content
                     drawn = rest[1][-1:] == "/" and name not in _CLOSED | SHOWN_TAGS | _SPECIAL and name != "font"
                     hiding[i] = zones[z][1] if drawn and not doubt[zones[z][0]] else self.n
+                    unclosed.add(i)
                 elif name not in SHOWN_TAGS or not plain:   # an address in <...> is no tag
                     hiding[i] = j if sound or not re.fullmatch("[a-z][a-z0-9-]*", name) else _end(_PARAGRAPH_END, t, j)
                 if name in SHOWN_TAGS and plain:
@@ -1353,6 +1405,7 @@ class _Markdown(_Page):
             doubt[i + 1:j] = b"\1" * (j - i - 1)
         for i, j in hiding.items():
             self.hide(i + 1, j)
+            self.endless |= i in unclosed and j == self.n
 
     def _reach(self, a: int, b: int) -> tuple[int, bool]:
         """How far a comment or a tag goes that starts at a and seems to end at b, and whether that is certain. If its
@@ -1362,6 +1415,7 @@ class _Markdown(_Page):
             k = self.rest.rfind("\n", 0, a) + 1
             lead = _MARGIN.match(self.rest, k, a)
             whole = lead is None or all(_keeps(_LISTED.sub(" ", lead[0]), x) for x in self.rest[k:b].split("\n")[1:])
+        self.endless |= not whole
         return b if whole else self.n, whole and (self.raw[a] > 0 or not re.search(r"[|$\n]", self.rest[a:b]))
 
     def _closes(self, name: str, start: int, i: int, t: str, inside: dict[str, list[int]]) -> bool:
@@ -1428,22 +1482,41 @@ class _Markdown(_Page):
                 open_.append((i, j - i, word[1] or not word[0]))
 
     def _notes(self) -> None:
-        """Hides the labels of footnotes, and each footnote that the shown text does not refer to."""
-        notes = [(m[2].lower(), *m.span(), m.start(1)) for m in _NOTE.finditer(self.rest)]
-        heads = {n[3] for n in notes}
-        marks = [(m[1].lower(), *m.span()) for m in _NOTE_MARK.finditer(self.rest)]
-        calls = [(label, i) for label, i, _ in marks if i not in heads and not self.hidden[i]]
-        found = True
-        while found:   # a footnote can be referred to in another one that is shown
-            found = False
-            for n in list(notes):
-                if any(label == n[0] and not any(a <= i < b for _, a, b, _ in notes) for label, i in calls):
-                    notes.remove(n)
-                    found = True
-        for _, a, b, _ in notes:
-            self.hide(a, b)
-        for _, a, b in marks:
-            self.hide(a, b)
+        """Hides the marks of footnotes, and each footnote that is not certainly shown. It is if no other definition has its
+        label and a shown text calls it, where the mark can be nothing else."""
+        parts: list[tuple[int, str]] = []   # where a note starts, with its label, and where none from before goes on, with ""
+        free = True                         # after a blank line
+        for line in _LINE.finditer(self.blocks):
+            s, a, lead = line[0], line.start(), _MARGIN.match(line[0])
+            if not parts or _NEXT_NOTE.match(s) or free and s.strip() and not _GOES_ON.match(s):
+                parts.append((a, ""))
+            for m in _NOTE_MARK.finditer(s, 0, lead.end() if lead else 0):
+                parts.append((a + m.start(), m[1].casefold()))
+                self.hide(a + m.start(), a + m.end())
+            free = not s.strip()
+        defined = Counter(re.sub(r"[\s>]", "", m[1]).casefold() for m in _DEFINED.finditer(self.blocks))
+        place = {label: k for k, (_, label) in enumerate(parts) if defined["^" + label.replace(">", "")] == 1}
+        starts = [i for i, _ in parts]
+        none = bytearray(self.hidden)       # where no mark calls a note
+        for m in _ADDRESS.finditer(self.rest):
+            none[m.start():m.end()] = b"\1" * len(m[0])
+        calls: list[set[int]] = [set() for _ in parts]
+        for m in _NOTE_MARK.finditer(self.rest):
+            i, label, after = m.start(), m[1].casefold(), m.end(1) + 1
+            if (self.plain[i] and not none[i] and label in place and NOTHING not in label
+                    and self.rest[after:after + 1] not in ("(", "[")):
+                calls[bisect_right(starts, i) - 1].add(place[label])
+            self.hide(*m.span())
+        called, shown = set[int](), set[int]()
+        todo = [k for k, (_, label) in enumerate(parts) if not label]
+        while todo:   # a note in another one is shown with it only, and what a hidden one calls stays hidden
+            k = todo.pop()
+            shown.add(k)
+            called |= calls[k] if not self.endless else set()   # the page has the notes at its end
+            todo += [j for j in calls[k] | {k + 1} if j in called and j - 1 in shown and j not in shown]
+        for k, (i, label) in enumerate(parts):
+            if k not in shown:
+                self.hide(i, starts[k + 1] if k + 1 < len(parts) else self.n)
 
 
 def _paragraphs(text: str) -> Iterator[Span]:
@@ -1470,6 +1543,9 @@ _TEX_COMMENT = re.compile(r"(?<!\\)%[^\n]*\n[ \t]*")
 _RAISED = re.compile(r"<su[bp]>[^<>]*</su[bp]>")
 _NOTES = re.compile(r"\[\^?[^\]\s]+\](?![(\[])|\$?\^(?:\{[^{}]*\}|\w)\$?|\$_(?:\{[^{}]*\}|\w)\$")
 _LINK_MARKS = re.compile(r"\]\([^()\n]*\)|\]\[[^\[\]\n]*\]|[\[\]]")
+# ... a note with its text, of which the page has only a sign at this place
+_TEX_NOTES = re.compile(r"\\(?:[A-Za-z]*note[a-z]*|thanks|marginpar|todo)(?![A-Za-z@])\s*(?:\[[^\[\]]*\])?"
+                        r"(?:\s*\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\}){0,1000}\})?")
 # ... commands that print nothing or a number with their arguments, a space, an empty formula
 _NO_PRINT = re.compile("|".join(rf"\\(?:{'|'.join(w for w, k in _SILENT.items() if k == n)})(?![A-Za-z@])\*?(?:\s*\[[^\[\]]*\])?"
                                 rf"(?:\s*\{{[^{{}}]*\}}){{{n}}}" for n in (1, 2))
@@ -1484,6 +1560,11 @@ _MARK = re.compile(r"(?P<under>\\_|\\textunderscore(?![A-Za-z@])(?:\{\}|[ \t]*\n
                    r"|%[ \t]*\n[ \t]*|^\s*(?:>|%+|//|#)+\s?", re.M)
 _SHOWS = {"under": "_", "blank": " ", "sign": "="}
 _EMPHASIS = re.compile(r"(?<![A-Za-z0-9])_+(?=[A-Za-z])|(?<=[A-Za-z])_+(?![A-Za-z0-9_])")
+# signs of notes that are neither a number nor a symbol for Unicode; a digit in the box of a key; some signs in a row
+_NOTE_MARKS = "\u2020\u2021\u00a7\u00b6\u2016\u2022\u2023\u203b\u2032\u2033\u2034\u2042\u204e\u2051\u2055\u205c\u2217\u2225\u22c6"
+_SIGN = "\ue000"
+_NOT_ASCII = re.compile("[0-9#*]\ufe0f?\u20e3|[^\\x00-\\x7f]")
+_SIGNS_IN_A_ROW = re.compile(f"{_SIGN}(?:[,\\s]*{_SIGN})*")
 _KEYS = (*IMAGE_THEOREMS, *("ImageDynamics same identical equal equivalent indistinguishable single common process processes"
                             " dynamics dynamical system systems trajectory trajectories history histories motion motions"
                             " evolution evolutions time course courses coincide coincides agree agrees differ share shares"
@@ -1496,24 +1577,48 @@ _KEYS = (*IMAGE_THEOREMS, *("ImageDynamics same identical equal equivalent indis
 # one of them with marks between its letters, and after an underscore also with a blank or the end of a line
 _KEY = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(f'{NOTHING}*'.join(k) for k in sorted(_KEYS, key=len, reverse=True))})"
                   .replace(f"_{NOTHING}*", rf"_[\s{NOTHING}]*") + r"(?![A-Za-z0-9_])", re.IGNORECASE)
+_SPLIT = re.compile(rf"\w{NOTHING}+\w|_[\s{NOTHING}]+\w")   # only here _KEY changes something
 
 
-def _readings(para: str) -> tuple[str, str]:
+def _is_sign(c: str) -> bool:
+    """Whether a character is a sign and no letter of a word: a number or letter that is raised, lowered or in a circle, a
+    symbol, a mark of a note. NFKC would make a letter or a digit of many of them, and so another word of the word before."""
+    return (c in _NOTE_MARKS or unicodedata.category(c) in ("No", "Nl", "Lm", "So", "Sk", "Mn", "Me", "Cf")
+            or unicodedata.decomposition(c).startswith(("<super>", "<sub>")))
+
+
+def _readings(para: str) -> Iterator[str]:
     """A paragraph without its marks and with the arguments of every command, entities as characters and whitespace
-    collapsed. A mark can separate two words or stand in one: the first reading takes each for nothing, the second for a
-    blank, both but within the names and words of the rule (`the {s}ame{process}` is `the same process`)."""
-    s = _ENTITY.sub(lambda m: html.unescape(m[0]), para)
-    s = unicodedata.normalize("NFKC", _INVISIBLE.sub(NOTHING, s))
-    s = _MARK.sub(lambda m: _SHOWS.get(m.lastgroup or "", NOTHING), s)
-    s = _KEY.sub(lambda m: re.sub(rf"[\s{NOTHING}]", "", m[0]), s)
-    glued, apart = (re.sub(r"\s+", " ", _EMPHASIS.sub("", s.replace(NOTHING, gap))).strip() for gap in ("", " "))
-    return glued, apart
+    collapsed; with its signs as the letters they stand for, and without them. A mark can separate two words or stand in
+    one: one reading takes each for nothing, another for a blank, both but within the names and words of the rule
+    (`the {s}ame{process}` is `the same process`)."""
+    written = _ENTITY.sub(lambda m: html.unescape(m[0]), para)
+    unsigned = _NOT_ASCII.sub(lambda m: _SIGN if len(m[0]) > 1 or _is_sign(m[0]) else m[0], written)
+    for s in dict.fromkeys((written, _SIGNS_IN_A_ROW.sub(NOTHING, unsigned))):
+        s = unicodedata.normalize("NFKC", _INVISIBLE.sub(NOTHING, s))
+        s = _MARK.sub(lambda m: _SHOWS.get(m.lastgroup or "", NOTHING), s)
+        if _SPLIT.search(s):
+            s = _KEY.sub(lambda m: re.sub(rf"[\s{NOTHING}]", "", m[0]), s)
+        for gap in ("", " "):
+            yield re.sub(r"\s+", " ", _EMPHASIS.sub("", s.replace(NOTHING, gap))).strip()
 
 
 def _claims(s: str) -> bool:
-    """Whether a paragraph speaks of the same process, dynamics, trajectory or history."""
-    return bool(_SAME_NOUN.search(s) or _NOUN_SAME.search(_OF_NOUN.sub("images", s)) or _AS_NOUN.search(s) or _SO.search(s)
-                or _SHARE.search(s) or _IN_WORDS.search(s))
+    """Whether a paragraph speaks of the same process, dynamics, trajectory or history. A phrase is read as it is written,
+    without what stands in brackets, and without one remark between two commas or dashes."""
+    def other(t: str) -> bool:
+        return bool(_NOUN_SAME.search(_OF_NOUN.sub("images", t)) or _AS_NOUN.search(t) or _SO.search(t) or _SHARE.search(t)
+                    or _IN_WORDS.search(t))
+    for t in dict.fromkeys((s, _BRACKETED.sub("", s))):
+        if _SAME_NOUN.search(t) or other(t):
+            return True
+        for m in _REMARK.finditer(t):   # what stands around the remark, up to a whole word and long enough for each phrase
+            a, b = m.span(1)
+            start = 0 if a < 300 else t.find(" ", a - 300, a) + 1
+            around = f"{t[start:a].rstrip()} {t[b:b + 300].lstrip()}" + "|" * (b + 300 < len(t))
+            if other(around) or not _ANEW.match(t, b) and _SAME_NOUN.search(around):
+                return True
+    return False
 
 
 def _cites_clock(seen: str) -> bool:
@@ -1534,10 +1639,10 @@ def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
         para = text[a:b]
         texts = {para}
         for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENT_MARKS),
-                      (_NO_PRINT,) if tex else (), (_BACKSLASH,)):
+                      (_TEX_NOTES,) if tex else (), (_NO_PRINT,) if tex else (), (_BACKSLASH,)):
             texts |= {kind.sub(NOTHING, x) for kind in kinds for x in texts}
         ways = {way for x in texts | {marked[a:b], shown[a:b]} for way in _readings(x)}
-        if any(map(_CITES_IMAGE.search, ways)) and any(map(_claims, ways)) and not _cites_clock(shown[a:b]):
+        if any(map(_CITES_IMAGE.search, ways)) and not _cites_clock(shown[a:b]) and any(map(_claims, ways)):
             line = text.count("\n", 0, a) + len(para) - len(para.lstrip("\n")) + 1
             out.append(f"image-not-dynamics: paragraph {k} (line {line}) cites an image theorem of ImageDynamics for the "
                        "same process, dynamics, trajectory or history without a clock theorem that a reader sees "

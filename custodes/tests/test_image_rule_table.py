@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 from itertools import product
 from pathlib import Path
 from typing import Any
@@ -245,6 +246,56 @@ def test_marks_do_not_split_the_claim(words: str, tex: bool) -> None:
     assert refused(f"{CITE}, so they are {words}", tex)
 
 
+# the sign of a note at the name or at a word of the claim: raised, lowered and circled numbers and letters, daggers and
+# other symbols, numbers of notes and references
+SIGNS = [*"\u00b9\u00b2\u00b3\u2070\u00aa\u00ba\u1d43\u02b0\u2090\u2081\u2122\u2120\u2460\u24d0\u24b6\u2776\u2780\u24f5\u2474\u249c\u00bd\u2160\u2170\u3192\u2020\u2021\u00a7\u00b6",
+         *"\u2016\u2217\u204e\u2051\u203b\u2605\u2606\u25e6\u2022\u271d\u00a9\u00ae\u02bc\u2032\u207a\u00b0\u2713\u02d2\u20dd\u0302\u200e\ufe0e", "\u00b9\u02d2\u00b2", "\u00b9\u207b\u00b3", "\u00b9,\u00b2", "\u207d\u00b9\u207e", "\u2075\ufe0e",
+         "1\ufe0f\u20e3"]
+SIGNS_MD = [*SIGNS, "<sup>1</sup>", "<sup>\u2020</sup>", "[^1]", "[1]", "\\*", "\\*\\*", "&sup1;", "&#185;", "&#xb9;", "&dagger;", "&sect;", "&trade;", "<sup>[1](#a)</sup>",
+            "[<sup>1</sup>](#a)", "[\u00b9](#a)", "$^1$", "$^\\dagger$", "$^{1,2}$", "^1^", "(1)", "`\u00b9`"]
+SIGNS_TEX = [*SIGNS, r"\dag{}", r"\ddag{}", r"\S{}", r"\P{}", r"\textdagger{}", r"\textsuperscript{1}", r"\textsuperscript{\dag}", r"\footnotemark{}",
+             r"\footnotemark[2]", r"\footnote{See below.}", r"\tnote{a}", r"\thanks{x}", r"\cite{a}", r"~\cite{a}", "$^1$", "$^*$", r"$^\dagger$", r"$^{\dagger}$",
+             "$^{1,2}$", r"$^{\text{a}}$", r"$^\S$", r"\textonesuperior{}", r"\textasteriskcentered{}", r"\textregistered{}"]
+SIGNED = ["By @NAME@ six curves are the same process.", "By NAME six curves are the same process@.", "By NAME six curves are the same@ process.",
+          "By NAME the six processes are identical@.", "By NAME the six processes@ are identical."]
+
+
+@pytest.mark.parametrize("tex", [False, True], ids=["md", "tex"])
+def test_the_sign_of_a_note_hides_neither_the_name_nor_the_claim(tex: bool) -> None:
+    name = E if tex else N
+    for sign, text in product(SIGNS_TEX if tex else SIGNS_MD, SIGNED):
+        assert refused(text.replace("@", sign).replace("NAME", name), tex), (ascii(sign), text)
+
+
+def test_a_sign_does_not_make_an_honest_sentence_a_claim() -> None:
+    for sign in SIGNS_MD:
+        for text in ("The processes@ have equal images.", "The processes differ@ in speed.", "Only the images of the processes@ agree."):
+            assert not refused(f"{CITE}. {text.replace('@', sign)}", False), (ascii(sign), text)
+        assert not refused(f"By image_counter{sign} the curves are the same process.", False), ascii(sign)
+
+
+# each documented phrase, with a remark in every gap between its words; the phrase starts and ends at the bars
+PHRASES = [
+    "The curves are |the same process|.", "The curves are |one and the same process|.", "The curves have |identical dynamics|.", "|The processes are the same|.",
+    "|The two processes are therefore identical|.", "|The processes coincide|.", "|The processes do not differ|.", "The curves are |identical as processes|.",
+    "The curves |agree as processes|.", "The curves |agree in their dynamics|.", "The curves |agree in image and motion|.", "The images are equal, and |so are the processes|.",
+    "The images are |equal and hence also the processes|.", "This is |the equality of the processes|.", "We |identify the two processes|.",
+    "There is |no difference between the processes|.", "|The same holds for the processes|.", "They follow |the same law of motion|.", "The curves are |dynamically equivalent|.",
+    "They |evolve in the same way|.", "They |share a process|.", "They |share the same history|.", "|The processes (1,1) and (2,2) are equal|.",
+]
+REMARKS = [" (by image_count) ", "(1) ", ", by image_count, ", ", as the theorem image_count shows for the grid, ", " \N{EM DASH} as shown \N{EM DASH} ", " -- as shown -- ", " - as shown - "]
+
+
+@pytest.mark.parametrize("remark", REMARKS)
+def test_a_remark_in_the_middle_does_not_split_the_claim(remark: str) -> None:
+    for phrase in PHRASES:
+        before, claim, after = phrase.split("|")
+        words = claim.split(" ")
+        for k in range(1, len(words)):
+            text = f"{CITE}. {before}{' '.join(words[:k])}{remark}{' '.join(words[k:])}{after}"
+            assert refused(text, False) and refused(text.replace("_", r"\_"), True), text
+
+
 # ---- 6. honest sentences after a citation of the image theorem, without a clock theorem. The second list is the price
 # of having no exception: each is refused, and passes with one citation
 HONEST_PASSED = [
@@ -274,7 +325,7 @@ def test_an_honest_refusal_costs_one_citation(sentence: str) -> None:
         assert refused(f"{CITE}. {sentence}", tex) and not refused(f"{CITE}. {sentence} The clocks differ ({clock}).", tex)
 
 
-# ---- 7. the reader of the documents: about 2,100 forms with their expected results, by group. The groups "limit: ..." hold
+# ---- 7. the reader of the documents: about 2,300 forms with their expected results, by group. The groups "limit: ..." hold
 # claims that pass, one for each limit that the module's docstring names and a sentence can show
 FORMS: dict[str, Any] = json.loads((Path(__file__).resolve().parent / "fixtures" / "image_dynamics" / "reader_forms.json")
                                    .read_text(encoding="utf-8"))
@@ -295,3 +346,15 @@ def test_what_hides_does_so_inside_and_around_what_shows(tex: bool, name: str) -
         for outer, inner in ((frame, other), (other, frame)):
             text = f"{CLAIM}. {outer.replace('@', inner.replace('@', name))} end."
             assert refused(text, tex) == (other in hides), text
+
+
+@pytest.mark.parametrize("tex,piece", [(False, "<a <b "), (False, "<a\n"), (False, '<a " <b '), (False, "[^1]: [^2]: "), (False, "same - a - "),
+                                       (True, r"a & \cellcolor{black} "), (True, r"a \kill "), (True, r"\footnote{a ")])
+def test_the_time_does_not_grow_with_the_square_of_the_length(tex: bool, piece: str) -> None:
+    """20,000 characters of `<a <b` took 3 s before a tag without an end was looked for only once."""
+    def seconds(n: int) -> float:
+        text = "\\begin{longtable}{l}" * tex + piece * (n // len(piece))
+        start = time.process_time()
+        sr.image_dynamics_violations(text, tex=tex)
+        return time.process_time() - start
+    assert min(seconds(40000) for _ in range(2)) < 8 * max(min(seconds(10000) for _ in range(3)), 0.05)

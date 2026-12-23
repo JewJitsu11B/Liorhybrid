@@ -41,3 +41,4 @@ open Classical in
 theorem image_count_ne_5 : (grid.image fun p => image p.1 p.2).card ≠ 5
 theorem speed_22_ne_4 (t : ℝ) : speed 2 2 t ≠ 4
 end Custodes.ImageDynamics
+sha256 of this text with its proofs: 10eb4703bd74c35a2a675568f014e1dc939f517953ef5a2ec677a3e96eef3ff3
