@@ -1,0 +1,18 @@
+# provenance for claim_two_groups_abstain.json (not part of the hashed certificate)
+spec_id = "Q.mod_contrast"
+source = "constructed: the form of a published claim, no publication named"
+citation_status = "unvalidated"
+assumptions = "the observed values and the rule as stated; judgments are at least zero and have no upper end"
+claim = "A claim of the published form: a group with a technique showed an effect, a group without it showed none, and the effect is the unit. The question is whether there is any lead at all in another setting; in the reported setting the same data force one. At point 1 every judgment that fits lies in 0 to infinity for the first group and in 0 to infinity for the second: neither a lead of the first over the second of more than 0 nor one of less than 0 is forced."
+scope = "This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not work. The claim gives a result for its own setting and no rule for others; an abstain is not evidence against it. The certificate is about this one threshold."
+expected = "ACCEPT"
+expected_verdict = "abstain"
+points = ["0: the setting that was reported", "1: another setting"]
+rule = "none stated"
+rule_limit = "none"
+first = ["0: 1"]
+second = ["0: 0"]
+asked_at = "1"
+tau = "0"
+unit = "the reported effect"
+context = ["C. F. Sharpley, Predicate matching in NLP: A review of research on the preferred representational system, Journal of Counseling Psychology 31(2), 1984, 238-248", "T. Witkowski, Thirty-Five Years of Research on Neuro-Linguistic Programming, Polish Psychological Bulletin 41(2), 2010, 58-66"]
