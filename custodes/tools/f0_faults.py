@@ -61,7 +61,8 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
         raise SystemExit("f0_faults.py needs Python 3.11+ (tomllib)")
 
 SOURCES = ["python/faults/f0/faults.toml", "python/faults/marginal/faults.toml", "python/faults/alone/faults.toml",
-           "python/faults/evolution/faults.toml"]
+           "python/faults/evolution/faults.toml",
+           "python/faults/imaging/faults.toml"]
 RECHECK_ARGS = {v: list(api.PY_RECHECK_ARGS[k]) for k, v in api.PY_RECHECKS.items() if k in api.PY_RECHECK_ARGS}
 npass = nfail = 0
 

@@ -149,6 +149,29 @@ tests = [
 ]
 
 [[file]]
+path = "test_imaging_stack.py"
+marker = "lean"
+why = "compiles lean/Custodes/Imaging/Stack.lean: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_kernel_gives_the_answers_and_refuses_the_opposite_ones",
+]
+
+[[file]]
+path = "test_imaging_specs.py"
+marker = "lean"
+why = "compiles lean/Custodes/Imaging/{Verdict,Grid,Tile}.lean and gives the imaging certificates to the kernel: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_other_statements_that_lean_accepts_are_caught",
+  "test_an_open_proof_is_caught",
+  "test_the_kernel_decides_every_certificate_and_fault",
+  "test_the_whole_kernel_route",
+]
+
+[[file]]
 path = "test_release_policy.py"
 marker = "lean"
 why = "compares with the Lean release policy (lake build custodes-policy, Custodes.Policy.Gate)"

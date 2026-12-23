@@ -688,6 +688,37 @@ file = "game_no_potential_congestion.json"
 expect = "disagree"
 why = "the two drivers claimed to have no potential: the loop from (1, 1) closes, and the game of the two roads has one"
 
+# Imaging (v0.1.9 stage 2, step 8): four claims that no fault of python/faults/imaging makes. Those faults are read in
+# place by external_fault_items; none of them is witness-only, since an imaging certificate holds no witness.
+
+[[fault]]
+id = "z3_img_bound_not_reached"
+kind = "cert"
+file = "img_bound_not_reached.json"
+expect = "disagree"
+why = "U = 9/2 for a chain whose errors end at 4 at most: safe, and not the bound of the recorded errors and factors"
+
+[[fault]]
+id = "z3_img_between_claimed_fail"
+kind = "cert"
+file = "img_between_claimed_fail.json"
+expect = "disagree"
+why = "a budget of 3 between the measured 2 and the bound 4, claimed FAIL; the data force ABSTAIN"
+
+[[fault]]
+id = "z3_img_cell_leaves_image"
+kind = "cert"
+file = "img_cell_leaves_image.json"
+expect = "disagree"
+why = "the last column of cells ends at 11 in an image 10 pixels wide: every pixel lies in one cell, the cell holds one more"
+
+[[fault]]
+id = "z3_img_factor_inverted"
+kind = "cert"
+file = "img_factor_inverted.json"
+expect = "disagree"
+why = "the factor of 4 rows to 7 rows given upside down: 4/7 for 7/4"
+
 # Witness-only planted faults of python/faults/*/faults.toml (v0.1.9 step 0): the corruption touches only a
 # witness and the stated claim is true, so Z3, which never reads the witness, must CONFIRM the claim; the
 # kernel and the Python re-check refuse these. Every other entry there for an F0, coalition or Q.marg_lower

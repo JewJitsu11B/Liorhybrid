@@ -195,6 +195,22 @@ DECL = {
     "Q.game_no_potential": [c("loop_sum_nonzero", M, "the movers' gains along the loop, i to a, j to b, i back, j back, do not add up to 0"),
                             c("form.shapes", FM, "1 to 6 players, at most 4096 profiles, one payoff table for each player with an entry for each profile, exactly the keys of the kind"),
                             c("form.ranges", FM, "i and j are players, a and b strategies of theirs, p names one strategy in range for each player"), c(*EXACT)],
+    "Q.img_stack": [c("factor_covers_kernel", M, "where a stage lists weights, their absolute values add up to at most its factor L"),
+                    c("source_supported", M, "an exact stage has a proved error, a rounding stage a proved or a measured one, any other stage a declared or a measured one"),
+                    c("rounding_covered", M, "a rounding stage whose error is called proved has an error of at least 1/2"),
+                    c("scope_covered", M, "a claim about all inputs rests on no measured error"),
+                    c("bound_exact", M, "U is the bound of the start error, the errors and the factors"),
+                    c("measured_within_bound", M, "M <= U"),
+                    c("dominant_first_largest", M, "dominant is the first stage whose own error times the factors after it is largest"),
+                    c("verdict_matches", M, "pass iff U < t, fail iff t < M, abstain otherwise (equality abstains)"),
+                    c("form.nonneg", FM, "d0, U, M, t and every e and L are nonnegative"),
+                    c("form.shapes", FM, "1 to 64 stages, one entry for each stage in every list, at most 4096 weights in all, dominant in 0..63, exactly the keys of the kind"),
+                    c("form.words", FM, "every kind, source, scope and verdict is a word of its list"), c(*EXACT)],
+    "Q.img_grid": [c("x_partition", M, "the columns of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at W"),
+                   c("y_partition", M, "the rows of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at H"),
+                   c("x_factor", M, "fx times the width of its level is W"), c("y_factor", M, "fy times the height of its level is H"),
+                   c("form.shapes", FM, "1 to 4096 cells on each axis with as many ends as starts, at most 32 levels with one size and one pair of factors each, exactly the keys of the kind"),
+                   c("form.positive_sizes", FM, "image and level sizes are whole numbers from 1 to 2^53 - 1, starts and ends of cells from 0"), c(*EXACT)],
 }
 
 # ---------------------------------------------------------------- hand tags: (source, fault, spec, breaks, note)
@@ -243,6 +259,38 @@ EVOLUTION = [
     ("Q.game_no_potential", "matching_pennies", "not_reduced", "form.exact_rationals"),
     ("Q.game_no_potential", "matching_pennies", "table_short", "form.shapes"),
     ("Q.game_no_potential", "matching_pennies", "player_out_of_range", "form.ranges"),
+]
+IMG = "python/faults/imaging/faults.toml"
+IMC = "python/check_imaging_specs.py"
+# imaging: (certificate, corruption, the one condition it breaks). Each is a row of PLANTED in check_imaging_specs.py and a
+# file of python/faults/imaging.
+IMAGING = [
+    ("stack_pass", "swapped_order", "bound_exact"),
+    ("stack_pass", "last_stage_dropped", "bound_exact"),
+    ("stack_pass", "factor_understated", "factor_covers_kernel"),
+    ("stack_pass", "round_without_error", "rounding_covered"),
+    ("stack_pass", "scope_exceeds_evidence", "scope_covered"),
+    ("stack_pass", "proved_without_theorem", "source_supported"),
+    ("stack_pass", "measured_exceeds_bound", "measured_within_bound"),
+    ("stack_pass", "dominant_wrong", "dominant_first_largest"),
+    ("stack_pass", "dominant_not_first", "dominant_first_largest"),
+    ("stack_pass", "tie_claimed_pass", "verdict_matches"),
+    ("stack_pass", "tie_claimed_fail", "verdict_matches"),
+    ("stack_pass", "error_negative", "form.nonneg"),
+    ("stack_pass", "weights_missing", "form.shapes"),
+    ("stack_pass", "kind_unknown", "form.words"),
+    ("stack_pass", "error_decimal", "form.exact_rationals"),
+    ("stack_pass", "error_not_reduced", "form.exact_rationals"),
+    ("grid_small", "gap", "x_partition"),
+    ("grid_small", "overlap", "x_partition"),
+    ("grid_small", "empty_column", "x_partition"),
+    ("grid_small", "end_short", "x_partition"),
+    ("grid_small", "row_overlap", "y_partition"),
+    ("grid_100001", "factor_rounded", "x_factor"),
+    ("grid_small", "row_factor", "y_factor"),
+    ("grid_small", "row_end_missing", "form.shapes"),
+    ("grid_small", "level_width_zero", "form.positive_sizes"),
+    ("grid_small", "factor_not_reduced", "form.exact_rationals"),
 ]
 HAND = [
     (COOP, "coop_cover_twice", "Q.coop_core_empty", ["balanced"]), (COOP, "coop_negative_weight", "Q.coop_core_empty", ["weights_nonneg"]),
@@ -338,6 +386,12 @@ HAND = [
     (Z3, "z3_game_not_ess_y_stays_out", "Q.game_not_ess", ["y_refutes"]),
     (Z3, "z3_game_potential_sign_reversed", "Q.game_potential", ["potential_exact"]),
     (Z3, "z3_game_no_potential_congestion", "Q.game_no_potential", ["loop_sum_nonzero"]),
+    *[(IMG, f"{stem[:stem.index('_')]}_{fault}", "Q.img_" + stem[:stem.index("_")], [cond]) for stem, fault, cond in IMAGING],
+    *[(IMC, f"{stem}/{fault}", "Q.img_" + stem[:stem.index("_")], [cond]) for stem, fault, cond in IMAGING],
+    (Z3, "z3_img_bound_not_reached", "Q.img_stack", ["bound_exact"]),
+    (Z3, "z3_img_between_claimed_fail", "Q.img_stack", ["verdict_matches"]),
+    (Z3, "z3_img_cell_leaves_image", "Q.img_grid", ["x_partition"]),
+    (Z3, "z3_img_factor_inverted", "Q.img_grid", ["y_factor"]),
     # s0c's 15 new Z3 faults (branch v19-gaps-z3), tags computed by tools/condition_eval.py on its HEAD files
     (Z3, "z3_inv_entry_off", "Q.inverse", ["product_identity"]),
     (Z3, "z3_inv_singular_a", "Q.inverse", ["product_identity"]),
@@ -485,6 +539,11 @@ RECHECK_HAND: list[Tag] = [
     (RS, "game_potential: only player 0 checked", "Q.game_potential", ["potential_exact"]),
     (RS, "game_potential: maximum unchecked", "Q.game_potential", ["p_maximizes"]),
     (RS, "game_no_potential: loop sum unchecked", "Q.game_no_potential", ["loop_sum_nonzero"]),
+    (RS, "img_stack: scope unchecked", "Q.img_stack", ["scope_covered"]),
+    (RS, "img_stack: factor unchecked", "Q.img_stack", ["factor_covers_kernel"]),
+    (RS, "img_stack: bound unchecked", "Q.img_stack", ["bound_exact"]),
+    (RS, "img_grid: cell start unchecked", "Q.img_grid", ["x_partition"]),
+    (RS, "img_grid: level factor unchecked", "Q.img_grid", ["x_factor"]),
 ]
 
 ENVELOPE_WHY = ("an envelope corruption (stale sha256, schema version, unknown or relabelled spec id): refused before "

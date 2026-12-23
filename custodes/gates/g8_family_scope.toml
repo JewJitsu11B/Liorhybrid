@@ -266,6 +266,22 @@ limits = [
   "the maximizer need not be the best equilibrium for the players",
 ]
 
+# ---- Imaging (v0.1.9 stage 2, step 8). Wording: BRIEF_8 of the plan, from StackClaim (Verdict.lean) and GridClaim
+# (Grid.lean).
+
+[[family]]
+id = "imaging"
+prefix = "Q.img_"
+specs = ["Q.img_stack", "Q.img_grid"]
+z3 = "imaging"
+claims = "A stack certificate bounds the largest sample error of a chain of stages under the stated errors and factors and decides it against a budget, pass, fail or abstain (equality abstains); a grid certificate states that the listed tiles hold every pixel exactly once and that each level factor is exact."
+limits = [
+  "a measured error speaks for the listed inputs only; a declared error is an assumption",
+  "the bound is a worst case: abstain does not mean that the chain fails",
+  "nothing about color, perception, diagnosis or the files the numbers came from",
+  "whole slides are compared by the Python check, never by the kernel",
+]
+
 # ---- Library families (v0.1.9 step 0d): theorems of the Lean library with a scope rule and no registry spec, since no
 # finite certificate states them. famscope_check.py (check_library_families) holds each declared theorem to the text of
 # the module (it checks no proof), the planted faults to the re-check script and the rule to

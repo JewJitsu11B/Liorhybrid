@@ -75,3 +75,10 @@ import Custodes.Legal.Testimony
 import Custodes.Legal.Causation
 import Custodes.Legal.Appeal
 import Custodes.Legal.Burden
+import Custodes.Imaging.Stack
+import Custodes.Imaging.Grid
+import Custodes.Imaging.Tile
+import Custodes.Imaging.Verdict
+import Custodes.Imaging.Compose
+import Custodes.Imaging.Budget
+import Custodes.Imaging.Loop

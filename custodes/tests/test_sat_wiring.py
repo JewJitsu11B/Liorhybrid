@@ -157,13 +157,15 @@ def test_family_tags_and_recheck_scripts() -> None:
     tags = {"Q.coop_core_member": "F1-coop", "Q.marg_upper": "F1-marg", "Q.mod_contrast": "F4",
             "B.sat_unsat": "F3b", "B.arrow_base": "F3b", "Q.lp_iis": "F1", "Q.vote_borda": "F3", "Q.det": "F0",
             "Q.game_ess": "F2-evo", "Q.game_not_ess": "F2-evo", "Q.game_potential": "F2-evo", "Q.game_no_potential": "F2-evo",
-            "Q.game_pure_nash": "F2", "Q.game_potential_weighted": "F2"}
+            "Q.game_pure_nash": "F2", "Q.game_potential_weighted": "F2",
+            "Q.img_grid": "IMG"}
     for s, t in tags.items():
         assert api.family(s) == t, s
         assert t in api.FAMILIES
     assert api.PY_RECHECKS["F1-coop"] == "check_core.py" and api.PY_RECHECKS["F1-marg"] == "check_marginal.py"
     assert api.PY_RECHECKS["F4"] == "check_moderation.py" and api.PY_RECHECKS["F3b"] == "check_sat.py"
     assert api.PY_RECHECKS["F2-evo"] == "check_evolution.py"
+    assert api.PY_RECHECKS["IMG"] == "check_imaging_specs.py"
     assert api.PY_RECHECK_ARGS["F1-marg"] == ("--certs",)
     for script in api.PY_RECHECKS.values():
         assert (PY / script).is_file(), script

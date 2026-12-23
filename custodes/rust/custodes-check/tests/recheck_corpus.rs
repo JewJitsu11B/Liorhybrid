@@ -541,6 +541,47 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
         "loop_sum_nonzero",
     ),
     ("game_no_potential: one player moves twice", "game_no_potential", |d| d["j"] = json!(0), "loop_sum_nonzero"),
+    // imaging: one row per condition on the numbers
+    ("img_stack: a weight above the factor", "img_stack", |d| d["kernel"][0][0] = json!("2"), "factor_understated"),
+    (
+        "img_stack: error of another stage called proved",
+        "img_stack",
+        |d| d["e_source"][0] = json!("proved"),
+        "source_not_supported",
+    ),
+    (
+        "img_stack: rounding without error",
+        "img_stack",
+        |d| {
+            d["e"][1] = json!("0");
+            d["U"] = json!("7/2");
+        },
+        "rounding_error_understated",
+    ),
+    (
+        "img_stack: measured error, all inputs",
+        "img_stack",
+        |d| d["e_source"][0] = json!("measured"),
+        "scope_exceeds_evidence",
+    ),
+    ("img_stack: U off", "img_stack", |d| d["U"] = json!("9/2"), "bound_mismatch"),
+    ("img_stack: measured error above the bound", "img_stack", |d| d["M"] = json!("9/2"), "measured_exceeds_bound"),
+    ("img_stack: dominant stage wrong", "img_stack", |d| d["dominant"] = json!(1), "dominant_mismatch"),
+    ("img_stack: verdict wrong", "img_stack", |d| d["verdict"] = json!("abstain"), "verdict_mismatch"),
+    ("img_grid: column gap", "img_grid", |d| d["x0"][1] = json!(5), "tile_gap"),
+    (
+        "img_grid: empty column",
+        "img_grid",
+        |d| {
+            d["x0"] = json!([0, 4, 4, 8]);
+            d["x1"] = json!([4, 4, 8, 10]);
+        },
+        "tile_empty",
+    ),
+    ("img_grid: last column short", "img_grid", |d| d["x1"][2] = json!(9), "grid_end_mismatch"),
+    ("img_grid: rows overlap", "img_grid", |d| d["y0"][1] = json!(3), "tile_overlap"),
+    ("img_grid: column factor off", "img_grid", |d| d["fx"][0] = json!("3"), "level_factor_mismatch"),
+    ("img_grid: row factor off", "img_grid", |d| d["fy"][0] = json!("2"), "level_factor_mismatch"),
 ];
 
 #[test]

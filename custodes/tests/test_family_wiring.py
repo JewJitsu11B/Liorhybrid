@@ -26,8 +26,8 @@ from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
-NEW_PREFIXES = ("Q.coop_", "Q.mod_", "Q.vote_", "Q.lp_iis", "Q.marg_",
-                "Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")     # these four by name
+NEW_PREFIXES = ("Q.coop_", "Q.mod_", "Q.vote_", "Q.lp_iis", "Q.marg_", "Q.img_",
+                "Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")     # the last four by name
 Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
 
 
@@ -43,9 +43,9 @@ def bundled() -> dict[str, dict[str, object]]:
 
 def test_every_new_kind_has_a_bundled_certificate_and_a_relabel() -> None:
     b = bundled()
-    assert len(b) == selftest.N_BUNDLED == 51   # 45, plus the two Boolean certificates (s18c) and four of step 4c
+    assert len(b) == selftest.N_BUNDLED == 53   # 45, plus the two Boolean certificates (s18c), four of step 4c and two of imaging
     by_spec = {str(c["spec_id"]): name for name, c in b.items()}
-    assert len(new_specs()) == 21
+    assert len(new_specs()) == 23
     for s in new_specs():
         assert s in by_spec, f"{s} has no bundled certificate"
         labels = [lbl for _f, lbl, _c in selftest.variants(b[by_spec[s]])]
@@ -68,6 +68,9 @@ def test_word_leaves_are_not_bumped_and_verdicts_are_flipped() -> None:
     assert not any(lbl.startswith("verdict ") and "+1" in lbl for lbl in labels)
     rules = [lbl for _f, lbl, _c in selftest.variants(b["vote_manipulable"]) if lbl.startswith("rule")]
     assert rules == [], rules   # "borda" is a word, never bumped
+    labels = [lbl for _f, lbl, _c in selftest.variants(b["img_stack"])]
+    assert [x for x in labels if x.startswith("verdict ")] == ["verdict pass changed to fail", "verdict pass changed to abstain"]
+    assert not any(x.startswith(("kind ", "e_source ", "scope ")) for x in labels), labels
 
 
 def test_left_to_kernel_reclassification_is_semantic() -> None:
@@ -196,14 +199,14 @@ def _scope_findings(fams: list[Table], registry: set[str]) -> list[str]:
 
 
 def test_every_registered_kind_has_its_scope_text_once() -> None:
-    assert len(specs.SPECS) == 50
+    assert len(specs.SPECS) == 52
     assert Counter(s for f in _families() for s in f["specs"]) == Counter(list(specs.SPECS))
     assert _scope_findings(_families(), set(specs.SPECS)) == []
 
 
 @pytest.mark.parametrize("kind", sorted(specs.SPECS))
 def test_a_kind_without_its_scope_text_is_refused(kind: str) -> None:
-    """Taken out of the list that names it, each of the 50 kinds is refused, and only that kind."""
+    """Taken out of the list that names it, each of the 52 kinds is refused, and only that kind."""
     fams = _families()
     (home,) = [f for f in fams if kind in f["specs"]]
     home["specs"].remove(kind)

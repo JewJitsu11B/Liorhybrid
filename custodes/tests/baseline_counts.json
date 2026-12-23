@@ -288,6 +288,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 1.0
+  },
+  "check_imaging_specs.py": {
+   "returncode": 0,
+   "summary": "PASS=640 FAIL=0",
+   "stdout_sha256": "57e666bf6ceec3ed9e1bce3b528a64ddb86f9754d206974f0ebbdba37ac17a5a",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 16,
+   "wall_s": 0.11
   }
  },
  "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical. Split 2026-12-18 (v0.1.8.1, Sam: option A): the moderation checks moved to check_moderation.py (PASS=88374 FAIL=0); check_kan_bounds.py is back to its f958817 text and entry (PASS=255831), the figure the explainer states. 255831 + 88374 = 344205.",
@@ -300,5 +308,6 @@
  "_about_evolution": "Added 2026-12-23 for check_evolution.py (stability and exact potentials; v0.1.9 stage 2, step 4c): the re-check of the 12 certificates in python/corpus/evolution, planted corruptions refused for their named reasons, and the exact criterion and the potential against a second way of deciding them on random games; recorded the same way, twice, identical.",
  "_about_heldout": "Added 2026-12-23 for check_heldout.py (library families shortest_path, games_perfect and games_repeated; v0.1.9 step 4b): the folder python/corpus/heldout has a sidecar for each certificate, it holds six certificates and five entries for theorems, eleven entries decided from the stated graph or game, the walks of three graphs found in two ways, the pure equilibria of the game played twice, the table without memory, dominated mixtures against best replies in two games, and ten planted false entries refused by name (1 + 1 + 11 + 3 + 1 + 1 + 2 + 10 = 30); recorded the same way, twice, identical.",
  "_about_exposure": "Added 2026-12-23 for check_exposure.py (corpus exposure, F4 certificates; v0.1.9 step 4): ten certificates, each with its sidecar, each answer in both kinds, ten entries whose data, rule, question, bands and answer are decided anew from the sidecar by listing, equality at both ends, a claim and its opposite in four settings, and seven planted false entries refused by name (1 + 1 + 10 + 1 + 4 + 7 = 24); recorded the same way, twice, identical.",
- "_about_legal_pairs": "Added 2026-12-23 for check_legal_pairs.py (library families legal_challenge, legal_evidence, legal_custody, legal_testimony, legal_causation, legal_appeal, legal_burden; v0.1.9 step LG): 84 statements with their sizes, each decided on all small cases, and 14 planted false claims refused by name (84 + 14 = 98); recorded the same way, twice, identical."
+ "_about_legal_pairs": "Added 2026-12-23 for check_legal_pairs.py (library families legal_challenge, legal_evidence, legal_custody, legal_testimony, legal_causation, legal_appeal, legal_burden; v0.1.9 step LG): 84 statements with their sizes, each decided on all small cases, and 14 planted false claims refused by name (84 + 14 = 98); recorded the same way, twice, identical.",
+ "_about_imaging_specs": "Added 2026-12-23 for check_imaging_specs.py (imaging certificates; v0.1.9 stage 2, step 8): the re-check of the 11 certificates in python/corpus/imaging, 26 planted faults refused for their named reasons, and the bound and the walk over the cells against a second way of computing them on random chains and cuts; recorded the same way, twice, identical."
 }
