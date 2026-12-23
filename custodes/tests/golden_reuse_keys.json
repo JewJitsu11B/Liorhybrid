@@ -9,8 +9,8 @@
   "g3.unit.cert": "6800f734ae0f3300282266074caa3d650269dd2cb7fcab80231d1455b7c9ffa6",
   "g3.unit.fallback": "34a7346221d2e7bbf34f815427a64735697b4e449fbc3c4aba5b08f02a2ae176",
   "g3.unit.library": "91055576e2174ba9c5aaced227185ec9f9444419511fc7d1ce526a293d86dd55",
-  "selftest.input_names": "65073d91da629e534aff0b8b67222c71e74114aa59ed943469354ac8c38d1174",
-  "selftest.key": "148c3f697e7d878b9eb2834d2395881206aa08d1f2d77df2ba5b92e81a67fc72"
+  "selftest.input_names": "fdbb39273c06005ffed12a7947dd83e27e702fe7a63ac2f6ebde1810d5c769cc",
+  "selftest.key": "8ddf7827733b274aea11dba66d0e57ced44028332c8f94bfd09839c7e20b1782"
  },
  "changes": [
   {
@@ -112,6 +112,17 @@
    ],
    "date": "2026-12-22T17:49:33+00:00",
    "reason": "step K2 (v0.1.9), repair of store_unit: the label of another unit's cache is read once, and a folder that a unit running beside this one has just removed is passed over; before, the FileNotFoundError left the unit without its record and it was checked again. store_unit is keyed checking code, so every unit and path B key changes; no rule is written because no record exists under the keys of the previous entry, which has not been released."
+  },
+  {
+   "kind": "key_break",
+   "previous": "03b4746fcb3051e98946efbf1fe72745681073647515ff11e858d9dc8b04cc5a",
+   "keys_sha": "97f5e83b780504be87906f2cdaf0209635805762fe498796645e0960d3be26f4",
+   "changed": [
+    "selftest.input_names",
+    "selftest.key"
+   ],
+   "date": "2026-12-23T11:06:03+00:00",
+   "reason": "Pinning audit item 10: two new inputs of the self-test, the hashed lock of the sympy and mpmath of Cadabra2 (tools/independent/cadabra/requirements-py312.txt) and the script that installs them (build_env.sh; the install command was in cadabra/run.sh, an input already). A record made before does not hold the hash of either and does not say which sympy its Cadabra confirmation ran with, and the Python lock, cadabra/run.sh and tools/selftest_sample.py changed as well, so no compat rule can show it equal; the self-test runs in full once. The keys of G3 do not change."
   }
  ]
 }

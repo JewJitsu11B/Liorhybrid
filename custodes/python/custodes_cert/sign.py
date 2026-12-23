@@ -21,11 +21,14 @@ checkout: the signing key is $CUSTODES_SIGNING_KEY or ~/.config/custodes/keys/ba
 the checkout is refused. Signing is enabled for a checkout once keys/allowed_signers exists; from then on an
 unsigned or badly signed file is refused for a named reason, never treated as absent.
 
-Standard library only; ssh-keygen (OpenSSH 8.2 or later) does the cryptography."""
+Standard library only; ssh-keygen (OpenSSH 8.2 or later) does the cryptography. It is called by absolute path
+(/usr/bin/ssh-keygen, or $CUSTODES_SSH_KEYGEN), resolved once and refused unless root owns it and its folder and
+neither is writable by the group or others; never the first ssh-keygen on PATH (pinning audit item 5)."""
 from __future__ import annotations
 
+import functools
+import hashlib
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +47,7 @@ ALLOWED_REL = Path("keys") / "allowed_signers"
 REVOKED_REL = Path("keys") / "revoked"
 DEFAULT_KEY = Path.home() / ".config" / "custodes" / "keys" / "battery"
 TIMEOUT_S = 60
+SSH_KEYGEN_ENV = "CUSTODES_SSH_KEYGEN"   # an absolute path that overrides default_ssh_keygen(); checked the same way
 
 
 class SignError(RuntimeError):
@@ -71,11 +75,71 @@ def enabled(root: Path) -> bool:
     return allowed_signers(root).is_file()
 
 
+def default_ssh_keygen() -> Path:
+    """The system ssh-keygen: never a PATH lookup, so a shadowing script cannot decide a signature verdict."""
+    if os.name == "nt":
+        return Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "OpenSSH" / "ssh-keygen.exe"
+    return Path("/usr/bin/ssh-keygen")
+
+
+def ssh_keygen_problem(p: Path) -> str | None:
+    """Why `p` is not a trusted ssh-keygen, or None: it must be an absolute path to an existing file, and (POSIX)
+    the file and its folder must be owned by root and not writable by the group or others."""
+    if not p.is_absolute():
+        return f"{p} is not an absolute path"
+    try:
+        real = p.resolve(strict=True)
+    except OSError:
+        return f"{p} does not exist"
+    if not real.is_file():
+        return f"{real} is not a file"
+    if os.name != "nt":
+        for q in (real, real.parent):
+            st = q.stat()
+            if st.st_uid != 0:
+                return f"{q} is not owned by root (uid {st.st_uid})"
+            if st.st_mode & 0o022:
+                return f"{q} is writable by its group or others (mode {oct(st.st_mode & 0o777)})"
+    return None
+
+
+@functools.lru_cache(maxsize=1)
+def ssh_keygen_path() -> str:
+    """The ssh-keygen every signature is made and verified with, resolved once per process and checked:
+    $CUSTODES_SSH_KEYGEN (an absolute path) if set, else default_ssh_keygen(). Raises SignError if untrusted."""
+    env = os.environ.get(SSH_KEYGEN_ENV)
+    p = Path(env) if env else default_ssh_keygen()
+    why = ssh_keygen_problem(p)
+    if why is not None:
+        raise SignError(f"ssh-keygen not trusted: {why} (OpenSSH 8.2 or later, at a root-owned absolute path; "
+                        f"set {SSH_KEYGEN_ENV} to override {default_ssh_keygen()})")
+    return str(p.resolve())
+
+
+def ssh_keygen_identity() -> dict[str, str]:
+    """What a receipt records of the signing tool: its path, sha256 and OpenSSH version (`ssh -V` of the ssh
+    beside it; "unknown" when there is none). Raises SignError if ssh-keygen is not trusted."""
+    exe = Path(ssh_keygen_path())
+    h = hashlib.sha256()
+    with open(exe, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    version = "unknown"
+    ssh = exe.with_name("ssh.exe" if os.name == "nt" else "ssh")
+    if ssh.is_file():
+        try:
+            r = subprocess.run([str(ssh), "-V"], capture_output=True, text=True, timeout=TIMEOUT_S,
+                               stdin=subprocess.DEVNULL)
+            out = (r.stderr or r.stdout).strip()
+            if out:
+                version = out.splitlines()[0]
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return {"path": str(exe), "sha256": h.hexdigest(), "version": version}
+
+
 def _ssh_keygen() -> str:
-    exe = shutil.which("ssh-keygen")
-    if exe is None:
-        raise SignError("ssh-keygen not found (OpenSSH 8.2 or later is needed to sign and verify)")
-    return exe
+    return ssh_keygen_path()
 
 
 def signing_key(root: Path) -> Path:

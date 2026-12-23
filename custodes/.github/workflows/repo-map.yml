@@ -19,3 +19,9 @@ jobs:
           python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Custodiet Scientiam" --no-pdf --check
       - name: drafts record (docs/drafts/README.md)
         run: python3 tools/drafts.py check
+  action-pins:
+    # every `uses:` pinned by a 40-hex commit, no `-latest` runner (pinning audit items 1 and 6)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 tools/check_action_pins.py .github/workflows

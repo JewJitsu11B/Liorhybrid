@@ -12,8 +12,8 @@ Input key. A sha256 over the self-test itself, not over the code it tests (owner
 "Unless the test changes, no need to rerun"; "I'm tired of you redoing validated math"): its own code and this
 module; its claim and fault manifest and the paper (docs/explainer); the re-check scripts it runs and their data
 (python/, without the custodes_cert package they exercise); the targets it names (targets/*.toml); the planted G2
-`partial` case (tools/fixtures/g2_fail_partial); the Cadabra confirmation and its sympy pin (cadabra/); the Python
-lock file; each target's lean-toolchain and lake-manifest.json; every claim and planted fault id a full run runs
+`partial` case (tools/fixtures/g2_fail_partial); the Cadabra confirmation (cadabra/), the hashed lock of its sympy
+and mpmath and the script that installs them (tools/independent/cadabra/); the Python lock file; each target's lean-toolchain and lake-manifest.json; every claim and planted fault id a full run runs
 (R5: the gate faults are derived from gates/, so a new item changes the key); the key scheme (KEY_SCHEME); and the
 environment: the interpreter version, the Cadabra2 package version and python3.12, the content of every Lean binary
 the targets' toolchains resolve to (lean, lake, leanexport, nanoda_bin), and every distribution the lock file pins
@@ -84,6 +84,8 @@ INPUT_FILES: tuple[str, ...] = (
     "tools/selftest_advanced.py",      # the self-test
     "tools/selftest_sample.py",        # its mode, sample and trend (this module)
     "tools/requirements-lock.txt",     # the Python environment pin
+    "tools/independent/cadabra/requirements-py312.txt",   # Cadabra2's sympy and mpmath (hashed lock)
+    "tools/independent/cadabra/build_env.sh",             # what installs them, called by cadabra/run.sh
 )
 # Folders, relative to the checkout: every file below them (build output and caches excepted, see SKIP_DIRS),
 # less the subfolders INPUT_TREE_SKIP names (code under test, not the test).
@@ -91,7 +93,7 @@ INPUT_TREES: tuple[str, ...] = (
     "docs/explainer",                  # the paper, claims.toml (claims and faults), the figure data scripts read
     "python",                          # the re-check scripts and their data (custodes_cert excepted)
     "targets",                         # the targets the self-test names
-    "cadabra",                         # the Cadabra confirmation and its sympy pin (run.sh)
+    "cadabra",                         # the Cadabra confirmation (run.sh and the script it runs)
     "tools/fixtures/g2_fail_partial",  # the planted G2 `partial` case
 )
 INPUT_TREE_SKIP: dict[str, frozenset[str]] = {"python": frozenset({"custodes_cert"})}
@@ -99,7 +101,7 @@ INPUT_TREE_SKIP: dict[str, frozenset[str]] = {"python": frozenset({"custodes_cer
 PROJECT_PINS: tuple[str, ...] = ("lean-toolchain", "lake-manifest.json")
 LEAN_BINARIES: tuple[str, ...] = ("lean", "lake", "leanexport", "nanoda_bin")
 # Build output, caches, virtual environments, the self-test's own outputs: never inputs (selftest_advanced's
-# HEAVY_DIRS and snapshot rules, plus the Cadabra sympy folder, which run.sh pins by version).
+# HEAVY_DIRS and snapshot rules, plus the .py312 sympy folder of older checkouts, which nothing reads any more).
 SKIP_DIRS = frozenset({".lake", ".work", "target", ".venv", "__pycache__", ".hypothesis", ".git", ".py312",
                        ".pytest_cache", ".mypy_cache"})
 
