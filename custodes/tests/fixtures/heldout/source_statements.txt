@@ -1,0 +1,99 @@
+import Custodes.Optimization.LP
+namespace Custodes.LP.ShortestPath
+open Matrix
+abbrev Edges (m n : ℕ) := Fin m → Fin (n + 1) × Fin (n + 1) × ℚ
+variable {m n : ℕ}
+def IsWalk (E : Edges m n) : Fin (n + 1) → List (Fin m) → Fin (n + 1) → Prop | a, [], b => a = b | a, e :: p, b => (E e).1 = a ∧ IsWalk E (E e).2.1 p b
+instance decWalk (E : Edges m n) : ∀ a p b, Decidable (IsWalk E a p b) | a, [], b => inferInstanceAs (Decidable (a = b)) | a, e :: p, b => haveI := decWalk E (E e).2.1 p b; inferInstanceAs (Decidable ((E e).1 = a ∧ IsWalk E (E e).2.1 p b))
+def length (E : Edges m n) (p : List (Fin m)) : ℚ := (p.map fun e => (E e).2.2).sum
+def rows (E : Edges m n) : Matrix (Fin m) (Fin n) ℚ := Matrix.of fun e j => (if (E e).2.1 = j.succ then 1 else 0) - (if (E e).1 = j.succ then 1 else 0)
+def cost (E : Edges m n) : Fin m → ℚ := fun e => (E e).2.2
+def target (t : Fin n) : Fin n → ℚ := fun j => if j = t then 1 else 0
+def pot (x : Fin n → ℝ) : Fin (n + 1) → ℝ := vecCons 0 x
+theorem sum_ite_pot (x : Fin n → ℝ) (v : Fin (n + 1)) : ∑ j, (if v = j.succ then (1 : ℝ) else 0) * x j = pot x v
+theorem row_eq (E : Edges m n) (x : Fin n → ℝ) (e : Fin m) : (rm (rows E) *ᵥ x) e = pot x (E e).2.1 - pot x (E e).1
+theorem le_walk (E : Edges m n) {x : Fin n → ℝ} (hx : Feasible (rm (rows E)) (rv (cost E)) x) : ∀ (p : List (Fin m)) (a b : Fin (n + 1)), IsWalk E a p b → pot x b ≤ pot x a + ((length E p : ℚ) : ℝ)
+theorem shortest_of_optimal {E : Edges m n} {t : Fin n} {x : Fin n → ℚ} {y : Fin m → ℚ} {v : ℚ} (h : checkOptimal (rows E) (cost E) (target t) x y v = true) (p : List (Fin m)) (hp : IsWalk E 0 p t.succ) : v ≤ length E p
+theorem unreachable_of_unbounded {E : Edges m n} {t : Fin n} {x r : Fin n → ℚ} (h : checkUnbounded (rows E) (cost E) (target t) x r = true) (p : List (Fin m)) : ¬ IsWalk E 0 p t.succ
+def graph : Edges 5 3 := ![(0, 1, 1), (0, 2, 4), (1, 2, 2), (1, 3, 6), (2, 3, 3)]
+def cut : Edges 3 3 := ![(0, 1, 1), (0, 2, 4), (1, 2, 2)]
+theorem graph_program : rows graph = !![1, 0, 0; 0, 1, 0; -1, 1, 0; -1, 0, 1; 0, -1, 1] ∧ cost graph = ![1, 4, 2, 6, 3] ∧ target (2 : Fin 3) = ![0, 0, 1]
+theorem cut_program : rows cut = !![1, 0, 0; 0, 1, 0; -1, 1, 0] ∧ cost cut = ![1, 4, 2]
+theorem shortest : IsWalk graph 0 [0, 2, 4] 3 ∧ length graph [0, 2, 4] = 6 ∧ ∀ p, IsWalk graph 0 p 3 → 6 ≤ length graph p
+theorem no_way : ∀ p, ¬ IsWalk cut 0 p 3
+end Custodes.LP.ShortestPath
+sha256 of this text with its proofs: b3e16e7c2084cea7f462b296e3c2c6079629f2014d2044ec42f3b6e8fe40b0b1
+import Custodes.Games.Normal
+namespace Custodes.Games.Repeated
+def pd (i a b : Fin 2) : ℚ := (![![![3, 0], ![5, 1]], ![![3, 5], ![0, 1]]] : Fin 2 → Fin 2 → Fin 2 → ℚ) i a b
+def first (x : Fin 8) : Fin 2 := ⟨x.val / 4, by omega⟩
+def reply (x : Fin 8) (seen : Fin 2) : Fin 2 := ⟨(if seen = 0 then x.val / 2 else x.val) % 2, Nat.mod_lt _ (by decide)⟩
+def total (i : Fin 2) (x y : Fin 8) : ℚ := pd i (first x) (first y) + pd i (reply x (first y)) (reply y (first x))
+def dropped (i : Fin 2) (x y : Fin 8) : ℚ := pd i (first x) (first y) + pd i (reply x 0) (reply y 0)
+theorem plan_bijective : Function.Bijective fun x : Fin 8 => (first x, reply x)
+abbrev S8 : Fin 2 → ℕ := ![8, 8]
+def t0 : List ℚ := [6, 6, 3, 3, 3, 3, 0, 0, 6, 6, 3, 3, 5, 5, 1, 1, 8, 8, 4, 4, 3, 3, 0, 0, 8, 8, 4, 4, 5, 5, 1, 1, 8, 5, 8, 5, 4, 1, 4, 1, 8, 5, 8, 5, 6, 2, 6, 2, 10, 6, 10, 6, 4, 1, 4, 1, 10, 6, 10, 6, 6, 2, 6, 2]
+def t1 : List ℚ := [6, 6, 8, 8, 8, 8, 10, 10, 6, 6, 8, 8, 5, 5, 6, 6, 3, 3, 4, 4, 8, 8, 10, 10, 3, 3, 4, 4, 5, 5, 6, 6, 3, 5, 3, 5, 4, 6, 4, 6, 3, 5, 3, 5, 1, 2, 1, 2, 0, 1, 0, 1, 4, 6, 4, 6, 0, 1, 0, 1, 1, 2, 1, 2]
+theorem repeated_table : ofTable S8 ![t0, t1] = fun i p => total i (p 0) (p 1)
+def IsEq (x y : Fin 8) : Prop := (∀ a, total 0 a y ≤ total 0 x y) ∧ ∀ b, total 1 x b ≤ total 1 x y
+instance (x y : Fin 8) : Decidable (IsEq x y) := by unfold IsEq; infer_instance
+theorem nash_iff (p : Profile 2 S8) : IsPureNash (ofTable S8 ![t0, t1]) p ↔ IsEq (p 0) (p 1)
+theorem defection_only : ∀ x y, IsEq x y ↔ x = 7 ∧ y = 7
+theorem history_matters : total 0 1 7 = 1 ∧ total 1 1 7 = 6 ∧ dropped 0 1 7 = 0 ∧ dropped 1 1 7 = 10 ∧ (∀ a, dropped 0 a 7 ≤ dropped 0 7 7) ∧ ∀ b, dropped 1 7 b ≤ dropped 1 7 7
+theorem copy_refuted : total 0 1 1 = 6 ∧ total 0 3 1 = 8
+abbrev Full := Fin 2 × (Fin 2 → Fin 2 → Fin 2)
+def totalFull (i : Fin 2) (P Q : Full) : ℚ := pd i P.1 Q.1 + pd i (P.2 P.1 Q.1) (Q.2 Q.1 P.1)
+def reduce (P : Full) : Fin 8 := ⟨4 * P.1.val + 2 * (P.2 P.1 0).val + (P.2 P.1 1).val, by omega⟩
+theorem totalFull_eq : ∀ i P Q, totalFull i P Q = total i (reduce P) (reduce Q)
+theorem reduce_surjective : Function.Surjective reduce
+theorem full_equilibrium (P Q : Full) : ((∀ P', totalFull 0 P' Q ≤ totalFull 0 P Q) ∧ ∀ Q', totalFull 1 P Q' ≤ totalFull 1 P Q) ↔ reduce P = 7 ∧ reduce Q = 7
+end Custodes.Games.Repeated
+sha256 of this text with its proofs: 55735cda1b555436506a2ae98e9472c37fa221d93f057fc7cf17e3b5ec706fb5
+import Custodes.Games.Normal
+import Mathlib.Analysis.SpecificLimits.Basic
+namespace Custodes.Games.Perfect
+open Finset Filter Topology
+variable {N : ℕ} {s : Fin N → ℕ}
+section Generic
+variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+def IsCompletelyMixed (σ : (i : Fin N) → Fin (s i) → K) : Prop := IsMixed σ ∧ ∀ i a, 0 < σ i a
+def IsBestReply (u : Fin N → Profile N s → K) (τ : (i : Fin N) → Fin (s i) → K) (i : Fin N) (ρ : Fin (s i) → K) : Prop := ∀ a, payoff u (Function.update τ i (dirac a)) i ≤ payoff u (Function.update τ i ρ) i
+def WeaklyDominates (u : Fin N → Profile N s → K) (i : Fin N) (μ ρ : Fin (s i) → K) : Prop := IsDist μ ∧ (∀ p : Profile N s, ∑ b, ρ b * u i (Function.update p i b) ≤ ∑ b, μ b * u i (Function.update p i b)) ∧ ∃ p : Profile N s, ∑ b, ρ b * u i (Function.update p i b) < ∑ b, μ b * u i (Function.update p i b)
+instance (σ : (i : Fin N) → Fin (s i) → K) : Decidable (IsCompletelyMixed σ) := by unfold IsCompletelyMixed; infer_instance
+instance (u : Fin N → Profile N s → K) (τ : (i : Fin N) → Fin (s i) → K) (i : Fin N) (ρ : Fin (s i) → K) : Decidable (IsBestReply u τ i ρ) := by unfold IsBestReply; infer_instance
+instance (u : Fin N → Profile N s → K) (i : Fin N) (μ ρ : Fin (s i) → K) : Decidable (WeaklyDominates u i μ ρ) := by unfold WeaklyDominates; infer_instance
+omit [LinearOrder K] [IsStrictOrderedRing K] in
+theorem payoff_as_belief (u : Fin N → Profile N s → K) (σ : (i : Fin N) → Fin (s i) → K) (i : Fin N) (ρ : Fin (s i) → K) (h : ∑ a, σ i a = 1) : payoff u (Function.update σ i ρ) i = ∑ p, prob σ p * ∑ b, ρ b * u i (Function.update p i b)
+theorem not_weaklyDominated_of_belief (u : Fin N → Profile N s → K) (i : Fin N) (a : Fin (s i)) (β : Profile N s → K) (hβ : ∀ p, 0 < β p) (hbr : ∀ b, ∑ p, β p * u i (Function.update p i b) ≤ ∑ p, β p * u i (Function.update p i a)) (μ : Fin (s i) → K) : ¬ WeaklyDominates u i μ (dirac a)
+end Generic
+def IsPerfect (u : Fin N → Profile N s → ℝ) (σ : (i : Fin N) → Fin (s i) → ℝ) : Prop := IsMixed σ ∧ ∃ τ : ℕ → (i : Fin N) → Fin (s i) → ℝ, (∀ k, IsCompletelyMixed (τ k)) ∧ Tendsto τ atTop (𝓝 σ) ∧ ∀ k i, IsBestReply u (τ k) i (σ i)
+theorem continuous_payoff_update (u : Fin N → Profile N s → ℝ) (i : Fin N) (ρ : Fin (s i) → ℝ) : Continuous fun σ : (i : Fin N) → Fin (s i) → ℝ => payoff u (Function.update σ i ρ) i
+theorem perfect_isMixedNash {u : Fin N → Profile N s → ℝ} {σ : (i : Fin N) → Fin (s i) → ℝ} (h : IsPerfect u σ) : IsMixedNash u σ
+theorem not_perfect_of_dominated {u : Fin N → Profile N s → ℝ} {σ : (i : Fin N) → Fin (s i) → ℝ} {i : Fin N} {μ : Fin (s i) → ℝ} (h : WeaklyDominates u i μ (σ i)) : ¬ IsPerfect u σ
+theorem erase_two : ∀ i j : Fin 2, j ≠ i → (univ.erase i : Finset (Fin 2)) = {j}
+theorem payoff_two {s : Fin 2 → ℕ} (u : Fin 2 → Profile 2 s → ℝ) (σ : (i : Fin 2) → Fin (s i) → ℝ) (i j : Fin 2) (hij : j ≠ i) (ρ : Fin (s i) → ℝ) : payoff u (Function.update σ i ρ) i = ∑ p, ρ (p i) * σ j (p j) * u i p
+theorem payoff_line {s : Fin 2 → ℕ} (u : Fin 2 → Profile 2 s → ℝ) (σ τ : (i : Fin 2) → Fin (s i) → ℝ) (e : ℝ) (i : Fin 2) (ρ : Fin (s i) → ℝ) : payoff u (Function.update (fun j a => (1 - e) * σ j a + e * τ j a) i ρ) i = (1 - e) * payoff u (Function.update σ i ρ) i + e * payoff u (Function.update τ i ρ) i
+theorem isDist_dirac {n : ℕ} (a : Fin n) : IsDist (dirac a : Fin n → ℝ)
+theorem perfect_of_tau {s : Fin 2 → ℕ} {u : Fin 2 → Profile 2 s → ℝ} {σ τ : (i : Fin 2) → Fin (s i) → ℝ} (hσ : IsMixedNash u σ) (hτ : IsCompletelyMixed τ) (h : ∀ i, IsBestReply u τ i (σ i)) : IsPerfect u σ
+def checkPerfect {s : Fin 2 → ℕ} (u : Fin 2 → Profile 2 s → ℚ) (σ τ : (i : Fin 2) → Fin (s i) → ℚ) : Bool := checkMixedNash u σ && decide (IsCompletelyMixed τ) && decide (∀ i, IsBestReply u τ i (σ i))
+def checkNotPerfect (u : Fin N → Profile N s → ℚ) (σ : (i : Fin N) → Fin (s i) → ℚ) (i : Fin N) (μ : Fin (s i) → ℚ) : Bool := decide (WeaklyDominates u i μ (σ i))
+def checkAdmissible (u : Fin N → Profile N s → ℚ) (i : Fin N) (a : Fin (s i)) (β : Profile N s → ℚ) : Bool := decide (∀ p, 0 < β p) && decide (∀ b, ∑ p, β p * u i (Function.update p i b) ≤ ∑ p, β p * u i (Function.update p i a))
+theorem perfect_sound {s : Fin 2 → ℕ} {u : Fin 2 → Profile 2 s → ℚ} {σ τ : (i : Fin 2) → Fin (s i) → ℚ} (h : checkPerfect u σ τ = true) : IsPerfect (ru u) (rσ σ)
+theorem notPerfect_sound {u : Fin N → Profile N s → ℚ} {σ : (i : Fin N) → Fin (s i) → ℚ} {i : Fin N} {μ : Fin (s i) → ℚ} (h : checkNotPerfect u σ i μ = true) : ¬ IsPerfect (ru u) (rσ σ)
+theorem admissible_sound {u : Fin N → Profile N s → ℚ} {i : Fin N} {a : Fin (s i)} {β : Profile N s → ℚ} (h : checkAdmissible u i a β = true) (μ : Fin (s i) → ℝ) : ¬ WeaklyDominates (ru u) i μ (dirac a)
+def S2 : Fin 2 → ℕ := ![2, 2]
+def both : Fin 2 → Profile 2 S2 → ℚ := ofTable S2 ![[1, 0, 0, 0], [1, 0, 0, 0]]
+def firsts : (i : Fin 2) → Fin (S2 i) → ℚ := mixedOfLists S2 ![[1, 0], [1, 0]]
+def seconds : (i : Fin 2) → Fin (S2 i) → ℚ := mixedOfLists S2 ![[0, 1], [0, 1]]
+def evens : (i : Fin 2) → Fin (S2 i) → ℚ := mixedOfLists S2 ![[1/2, 1/2], [1/2, 1/2]]
+theorem perfect_both_first : IsPerfect (ru both) (rσ firsts)
+theorem not_perfect_both_second : IsMixedNash (ru both) (rσ seconds) ∧ ¬ IsPerfect (ru both) (rσ seconds)
+theorem undominated_is_not_enough : checkUndominated both 0 ⟨1, by decide⟩ (beliefOfList S2 [0, 1, 0, 0]) = true ∧ ¬ IsPerfect (ru both) (rσ seconds)
+def S3 : Fin 2 → ℕ := ![3, 3]
+def rowGame : Fin 2 → Profile 2 S3 → ℚ := ofTable S3 ![[4, 0, 1, 0, 4, 1, 3, 3, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0]]
+def halves : (i : Fin 2) → Fin (S3 i) → ℚ := mixedOfLists S3 ![[1/2, 1/2, 0], [0, 0, 1]]
+def nearFirst : Profile 2 S3 → ℚ := beliefOfList S3 [4/15, 1/30, 1/30, 4/15, 1/30, 1/30, 4/15, 1/30, 1/30]
+def nearSecond : Profile 2 S3 → ℚ := beliefOfList S3 [1/30, 4/15, 1/30, 1/30, 4/15, 1/30, 1/30, 4/15, 1/30]
+theorem support_is_not_enough : IsMixedNash (ru rowGame) (rσ halves) ∧ (∀ μ : Fin (S3 0) → ℝ, ¬ WeaklyDominates (ru rowGame) 0 μ (dirac ⟨0, by decide⟩)) ∧ (∀ μ : Fin (S3 0) → ℝ, ¬ WeaklyDominates (ru rowGame) 0 μ (dirac ⟨1, by decide⟩)) ∧ ¬ IsPerfect (ru rowGame) (rσ halves)
+end Custodes.Games.Perfect
+sha256 of this text with its proofs: 6f77b7786f3e8467f40da073a8f7fff9b41440bf6bb2d5d474b09f3f7374698b

@@ -1,0 +1,11 @@
+# provenance for repeated_defect_dominated.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_dominated"
+link = "Custodes.Games.Repeated.repeated_table"
+plans = ["1 1 1", "1 1 1"]
+source = "constructed; the prisoner's dilemma with the textbook payoffs 5, 3, 1 and 0, played twice"
+citation_status = "constructed"
+assumptions = "both players know both first acts before the second round, and the payoffs of the two rounds are added"
+claim = "in the prisoner's dilemma played twice the pair of plans (7, 7) pays (2, 2), and the pair (0, 0) pays (6, 6), more for both players (plan 0: cooperate first, cooperate after cooperation, cooperate after defection; plan 7: defect first, defect after cooperation, defect after defection)"
+scope = "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people. It covers a general kind of claim for documents that are not yet read. Two rounds and pure strategies only; nothing about more rounds, an end that is not known, or later payoffs that count less. That players leave the worse pair is not claimed."
+expected = "ACCEPT"
+expected_verdict = "dominated"
