@@ -678,6 +678,7 @@ elab_rules : command
       addDecl <| .thmDecl { name := `AlexRoot, levelParams := [], type := mkConst ``True, value := mkConst `Toy.swapped }
 """,
     "Names": """import Lean
+open Lean
 def «∀ (x✝ : Nat), 1 = 2» : Prop := True
 theorem Names.dagger : «∀ (x✝ : Nat), 1 = 2» := True.intro
 theorem Names.bound : ∀ «x : Nat), 1 = 2 ∧ ∀ (x✝» : Nat, True := fun _ => True.intro
@@ -691,6 +692,14 @@ def Nat.«?x ∧ 1 = 2» (n : Nat) : Prop := n = n
 theorem Names.ask : ∀ n : Nat, n.«?x ∧ 1 = 2» := fun _ => rfl
 theorem Names.literal : Lean.Name.str .anonymous "a = `a ∧ 1 = 2 ∧ `b✝" = Lean.Name.str .anonymous "a = `a ∧ 1 = 2 ∧ `b✝" := rfl
 theorem Names.level.{«0 → 1 = 2 → Type u✝»} : ∀ α : Type «0 → 1 = 2 → Type u✝», α = α := fun _ => rfl
+macro "made%" : command => do
+  let hidden := mkIdent `Names.macro
+  `(def «1 = 2» : Prop := True
+    theorem $hidden : «1 = 2» := True.intro)
+made%
+run_cmd Elab.Command.liftCoreM do
+  addDecl <| .defnDecl { name := .num `Nat.x 1, levelParams := [], type := mkSort 0, value := mkConst ``True, hints := .abbrev, safety := .safe }
+  addDecl <| .thmDecl { name := `Names.number, levelParams := [], type := mkConst (.num `Nat.x 1), value := mkConst ``True.intro }
 def «a\u202e» : Prop := True
 theorem Names.turned : «a\u202e» := True.intro
 def «1 = 2» : Prop := True
@@ -744,10 +753,10 @@ def test_a_project_cannot_change_how_a_statement_reads(toy: Path, tmp_path: Path
 @pytest.mark.lean_kernel
 @needs_toolchain
 def test_a_name_cannot_read_like_a_statement(toy: Path, tmp_path: Path) -> None:
-    """All of these are true. Lean leaves the quotes away from the first eight, and `∀ (x✝ : Nat), 1 = 2` is what one reads."""
+    """All of these are true. Lean leaves the quotes away from the first ten, and `∀ (x✝ : Nat), 1 = 2` is what one reads."""
     def read(decl: str) -> dict[str, Any]:
         return lemmacert._statement(decl, ["Toy.Names"], toy, tmp_path)  # pyright: ignore[reportPrivateUsage]
-    for d in ("dagger", "bound", "hidden", "inaccessible", "hash", "ask", "literal", "level"):
+    for d in ("dagger", "bound", "hidden", "inaccessible", "hash", "ask", "literal", "level", "macro", "number"):
         with pytest.raises(GateError, match=f"the statement of Names.{d} holds a name that Lean prints without quotes"):
             read(f"Names.{d}")
     with pytest.raises(GateError, match=r"signs that nobody sees.*U\+202E"):

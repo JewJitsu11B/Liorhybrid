@@ -261,7 +261,7 @@ def clear (n : Name) : Bool :=
   let quoted := ".".intercalate <| n.components.map fun
     | .str _ s => if plain s then s else s!"«{s}»" | .num _ i => toString i | .anonymous => ""
   let own := (privateToUserName n.eraseMacroScopes).components.map fun | .str _ s => some s | _ => none
-  own.all (·.any plain) || (!n.hasMacroScopes && own.all (·.isSome) && n.toString == quoted)
+  own.all (·.any plain) || (own.all (·.isSome) && n.toString == quoted)
 
 /-- The names in a text about to be printed that are not `clear`. A literal of type `Lean.Name` is printed as a name too. -/
 partial def unclear : Syntax → List String

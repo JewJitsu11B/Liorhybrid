@@ -134,7 +134,7 @@ def test_a_start_in_the_middle_of_a_session_does_not_forgive_what_it_made(box: S
 
 
 @pytest.mark.parametrize("notes", [
-    "[]", "x", '{"baseline": [], "blocked": {}, "told": 1}', '{"baseline": {"%s": 5}, "blocked": null}',
+    "[]", "x", '{"baseline": ["x"], "blocked": {}, "told": 1}', '{"baseline": {"%s": 5}, "blocked": null}',
     '{"baseline": {"%s": [["x"]]}, "blocked": [["x"], 3], "told": [{}]}'])
 def test_notes_of_another_shape_do_not_stop_the_hook(box: SimpleNamespace, notes: str) -> None:
     box.build("Paper")
