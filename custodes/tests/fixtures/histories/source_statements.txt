@@ -1,0 +1,30 @@
+import Custodes.Semiotics.Readings
+namespace Custodes.Semiotics.Histories
+open Custodes.NonAbelian Custodes.Semiotics.Readings DihedralGroup
+attribute [local instance] relabel
+section General
+variable {G X : Type*} [Group G] [MulAction G X] {n : ℕ}
+def rev : Fin n → List (Fin n × Bool) → List (Fin n × Bool) | _, [] => [] | a, (b, f) :: p => rev b p ++ [(a, !f)]
+theorem endpt_append (a : Fin n) (p q : List (Fin n × Bool)) : endpt a (p ++ q) = endpt (endpt a p) q
+theorem hol_append (g : Fin n → Fin n → G) (a : Fin n) (p q : List (Fin n × Bool)) : hol g a (p ++ q) = hol g a p * hol g (endpt a p) q
+theorem endpt_rev (a : Fin n) (p : List (Fin n × Bool)) : endpt (endpt a p) (rev a p) = a
+theorem hol_rev (g : Fin n → Fin n → G) (a : Fin n) (p : List (Fin n × Bool)) : hol g (endpt a p) (rev a p) = (hol g a p)⁻¹
+theorem onEdges_append (N : Nerve n) (a : Fin n) (p q : List (Fin n × Bool)) : onEdges N a (p ++ q) = (onEdges N a p && onEdges N (endpt a p) q)
+theorem onEdges_rev (N : Nerve n) (a : Fin n) (p : List (Fin n × Bool)) : onEdges N (endpt a p) (rev a p) = onEdges N a p
+theorem hol_loop (g : Fin n → Fin n → G) (a : Fin n) (p q : List (Fin n × Bool)) (h : endpt a p = endpt a q) : hol g a (p ++ rev a q) = hol g a p * (hol g a q)⁻¹
+theorem agree_iff_loop_one (g : Fin n → Fin n → G) (a : Fin n) (p q : List (Fin n × Bool)) (h : endpt a p = endpt a q) : hol g a p = hol g a q ↔ hol g a (p ++ rev a q) = 1
+theorem alike_iff (g : Fin n → Fin n → G) (a : Fin n) (p q : List (Fin n × Bool)) (h : endpt a p = endpt a q) (x : X) : hol g a p • x = hol g a q • x ↔ hol g a (p ++ rev a q) • (hol g a q • x) = hol g a q • x
+end General
+def square : Nerve 4 := ⟨[(0, 1), (1, 3), (0, 2), (2, 3)], []⟩
+def histA : List (Fin 4 × Bool) := [(1, true), (3, true)]
+def histB : List (Fin 4 × Bool) := [(2, true), (3, true)]
+theorem histories_form_a_loop : histA ++ rev 0 histB = [(1, true), (3, true), (2, false), (0, false)] ∧ onEdges square 0 (histA ++ rev 0 histB) = true ∧ endpt 0 (histA ++ rev 0 histB) = 0
+def agreeTbl : List ((Fin 4 × Fin 4) × DihedralGroup 3) := [((0, 1), sr 0), ((1, 3), sr 1), ((0, 2), r 2), ((2, 3), r 2)]
+def orderTbl : List ((Fin 4 × Fin 4) × DihedralGroup 3) := [((0, 1), sr 0), ((1, 3), sr 1), ((0, 2), sr 1), ((2, 3), sr 0)]
+def oneTbl : List ((Fin 4 × Fin 4) × DihedralGroup 3) := [((0, 1), sr 0), ((1, 3), r 1), ((0, 2), 1), ((2, 3), 1)]
+theorem histories_agree : covers square agreeTbl = true ∧ hol (ofTable agreeTbl) 0 histA = r 1 ∧ hol (ofTable agreeTbl) 0 histB = r 1 ∧ hol (ofTable agreeTbl) 0 (histA ++ rev 0 histB) = 1 ∧ IsTrivial square (ofTable agreeTbl)
+theorem same_steps_other_order : covers square orderTbl = true ∧ hol (ofTable orderTbl) 0 histA = r 1 ∧ hol (ofTable orderTbl) 0 histB = r 2 ∧ hol (ofTable orderTbl) 0 (histA ++ rev 0 histB) = r 2 ∧ (∀ x : ZMod 3, hol (ofTable orderTbl) 0 histA • x ≠ hol (ofTable orderTbl) 0 histB • x) ∧ ¬ ∃ ρ : Fin 4 → ZMod 3, IsGlobal square (ofTable orderTbl) ρ
+theorem histories_one_reading : covers square oneTbl = true ∧ hol (ofTable oneTbl) 0 (histA ++ rev 0 histB) = sr 1 ∧ (∀ x : ZMod 3, hol (ofTable oneTbl) 0 histA • x = hol (ofTable oneTbl) 0 histB • x ↔ x = 2) ∧ ∀ ρ : Fin 4 → ZMod 3, IsGlobal square (ofTable oneTbl) ρ ↔ ρ = ![2, 1, 2, 2]
+theorem order_convention : hol (ofTable oneTbl) 0 histA = sr 0 * r 1 ∧ (sr 0 * r 1 : DihedralGroup 3) ≠ r 1 * sr 0
+end Custodes.Semiotics.Histories
+sha256 of this text with its proofs: 33bc78cc0dd6a381df00955c01a597789b349a9518a96c94192a2f4e6827aad0
