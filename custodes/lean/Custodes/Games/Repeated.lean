@@ -8,7 +8,7 @@ says what to do first and how to answer either act of the other: eight plans, so
 * `repeated_table`: the 64 numbers for each player are the payoffs of that game.
 * `nash_iff`, `defection_only`: the only pure equilibrium of the table is defection in both rounds, whatever was seen.
 * `history_matters`: a table that ignores the first round pays something else at the plans 1 and 7, and still has
-  (7, 7) as an equilibrium. So no certificate about (7, 7) can notice the wrong table.
+  (7, 7) as an equilibrium. So a certificate that (7, 7) is an equilibrium does not show that its table is the right one.
 * `full_equilibrium`: a full strategy may also look at the own first act. The 32 full strategies reduce to the eight
   plans without changing a payoff, so nothing is lost by the smaller table.
 

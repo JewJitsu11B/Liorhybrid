@@ -476,7 +476,7 @@ def test_every_statement_in_the_text_is_the_pinned_one(module: str) -> None:
 # what Lean makes itself and names, beside the declarations of the text
 MADE: dict[str, set[str]] = {"ShortestPath": set(), "Repeated": {"instDecidableIsEq"},
                              "Perfect": {"instDecidableIsCompletelyMixed", "instDecidableIsBestReply", "instDecidableWeaklyDominates"}}
-DECLARED = {"ShortestPath": 20, "Repeated": 23, "Perfect": 37}
+DECLARED = {"ShortestPath": 19, "Repeated": 22, "Perfect": 37}
 
 
 @pytest.mark.parametrize("module", MODULES)
@@ -484,7 +484,7 @@ def test_the_two_pins_name_the_same_declarations(module: str) -> None:
     text, space = stated_names(pinned_part(module)), MODULES[module][1] + "."
     lines = [(x.split()[0], x.split()[1].removeprefix(space)) for x in PIN.pinned(ELABORATED_PIN) if x.split()[1].startswith(space)]
     lean = {name for kind, name in lines if kind not in ("part", "explicit", "equation")}
-    assert len(text) == DECLARED[module] and text.count("instance") == len(MADE[module]) and len({*text, "instance"}) == len(text) - max(text.count("instance") - 1, -1)
+    assert len(text) == DECLARED[module] and text.count("instance") == len(MADE[module]) and len(set(text) - {"instance"}) == len(text) - len(MADE[module])
     assert set(text) - {"instance"} | MADE[module] == lean <= {name for kind, name in lines if kind == "explicit"}
     assert {name for kind, name in lines if kind == "def"} == {name for kind, name in lines if kind == "equation"}
 
@@ -496,7 +496,15 @@ def test_the_text_has_no_open_proof_and_no_quotation_mark(module: str) -> None:
 
 NO_LOSS = "(hw : ∀ e, 0 ≤ cost E e) "
 SURE = "(hp : ∀ i a, σ i a = 0 ∨ σ i a = 1) "
-ONE_PLAN = "(hp : ∀ a, μ a = 0 ∨ μ a = 1) "
+PURE_PART = "(hp : ∀ a, μ a = 0 ∨ μ a = 1) "
+
+
+def one_plan(n: int, entries: str) -> str:
+    """The proof that this dominator is one strategy, for the size that Lean computes."""
+    mu = f"(![{entries}] : Fin {n} → ℚ)"
+    return f"(show ∀ a : Fin {n}, {mu} a = 0 ∨ {mu} a = 1 by decide +kernel)"
+
+
 # (module, label, the declaration whose pins must differ, the changes): weaker statements with their proofs repaired. Lean accepts
 # each module with all of its rows at once and with the standard axioms (a lean_kernel test below), so only the pins tell.
 WEAKENED: list[tuple[str, str, str, list[tuple[str, str]]]] = [
@@ -540,14 +548,14 @@ WEAKENED: list[tuple[str, str, str, list[tuple[str, str]]]] = [
         ("IsPerfect u σ) :\n    IsMixedNash u σ := by", "IsPerfect u σ) :\n    IsMixed σ := by"),
         ("  exact ⟨hm, fun i ρ hρ => payoff_le_of_pure u σ i _ (key i) ρ hρ⟩\n", "  exact hm\n")]),
     ("Perfect", "one strategy that dominates", "not_perfect_of_dominated", [
-        ("(h : WeaklyDominates u i μ (σ i)) :", f"(h : WeaklyDominates u i μ (σ i)) {ONE_PLAN.replace('hp', '_hp')}:"),
+        ("(h : WeaklyDominates u i μ (σ i)) :", f"(h : WeaklyDominates u i μ (σ i)) {PURE_PART.replace('hp', '_hp')}:"),
         ("⟨isDist_cast μ h1, fun p => ?_, p, ?_⟩\n", "⟨isDist_cast μ h1, fun p => ?_, p, ?_⟩ (fun a => by exact_mod_cast hp a)\n")]),
     ("Perfect", "profiles without a mixture", "perfect_of_tau", [
         ("(h : ∀ i, IsBestReply u τ i (σ i)) :", f"(h : ∀ i, IsBestReply u τ i (σ i)) {SURE.replace('hp', '_hp')}:"),
-        ("fun i a => ?_⟩ fun i a => ?_\n  · have := h2.2", "fun i a => ?_⟩ (fun i a => ?_) fun i a => by exact_mod_cast hp i a\n  · have := h2.2")]),
+        ("fun i a => ?_⟩ fun i a => ?_\n  · have := h2.2", "fun i a => ?_⟩ (fun i a => ?_) fun i a => by have h := hp i a; simp only [rσ]; exact_mod_cast h\n  · have := h2.2")]),
     ("Perfect", "checked profiles without a mixture", "perfect_sound", [("checkPerfect u σ τ = true) :", f"checkPerfect u σ τ = true) {SURE}:")]),
     ("Perfect", "one checked strategy that dominates", "notPerfect_sound", [
-        ("checkNotPerfect u σ i μ = true) :", f"checkNotPerfect u σ i μ = true) {ONE_PLAN}:")]),
+        ("checkNotPerfect u σ i μ = true) :", f"checkNotPerfect u σ i μ = true) {PURE_PART}:")]),
     ("Perfect", "a checked mixture without the strategy", "admissible_sound", [
         ("¬ WeaklyDominates (ru u) i μ (dirac a) := by", "¬ (WeaklyDominates (ru u) i μ (dirac a) ∧ μ a = 0) := by")]),
     ("Perfect", "only an equilibrium", "perfect_both_first", [
@@ -555,7 +563,7 @@ WEAKENED: list[tuple[str, str, str, list[tuple[str, str]]]] = [
     ("Perfect", "not said to be an equilibrium", "not_perfect_both_second", [
         ("IsMixedNash (ru both) (rσ seconds) ∧ ¬ IsPerfect", "¬ IsPerfect"),
         ("  ⟨mixedNash_sound (by decide +kernel), notPerfect_sound (i := 0) (μ := (![1, 0] : Fin 2 → ℚ)) (by decide +kernel)⟩",
-         "  notPerfect_sound (i := 0) (μ := (![1, 0] : Fin 2 → ℚ)) (by decide +kernel) (by decide +kernel)")]),
+         f"  notPerfect_sound (i := 0) (μ := (![1, 0] : Fin 2 → ℚ)) (by decide +kernel) {one_plan(2, '1, 0')}")]),
     ("Perfect", "only the check", "undominated_is_not_enough", [
         ("(beliefOfList S2 [0, 1, 0, 0]) = true ∧\n    ¬ IsPerfect (ru both) (rσ seconds) :=\n  ⟨by decide +kernel, not_perfect_both_second.2⟩",
          "(beliefOfList S2 [0, 1, 0, 0]) = true :=\n  by decide +kernel")]),
@@ -564,7 +572,7 @@ WEAKENED: list[tuple[str, str, str, list[tuple[str, str]]]] = [
          "    (∀ μ : Fin (S3 0) → ℝ, ¬ WeaklyDominates (ru rowGame) 0 μ (dirac ⟨1, by decide⟩)) ∧\n", ""),
         ("admissible_sound (β := nearFirst) (by decide +kernel),\n    admissible_sound (β := nearSecond) (by decide +kernel),\n    notPerfect",
          "notPerfect"),
-        ("(μ := (![0, 0, 1] : Fin 3 → ℚ)) (by decide +kernel)⟩", "(μ := (![0, 0, 1] : Fin 3 → ℚ)) (by decide +kernel) (by decide +kernel)⟩")]),
+        ("(μ := (![0, 0, 1] : Fin 3 → ℚ)) (by decide +kernel)⟩", f"(μ := (![0, 0, 1] : Fin 3 → ℚ)) (by decide +kernel) {one_plan(3, '0, 0, 1')}⟩")]),
 ]
 # (module, old, new, the declaration): a definition or a number changed, a hypothesis that the proof needs left out, or a lemma
 # that the other proofs use
