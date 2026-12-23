@@ -41,18 +41,27 @@
         ]
       },
       {
-        "matcher": "Bash|PowerShell",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"$CLAUDE_PROJECT_DIR/custodes/python\" python3 -m custodes_cert.certhook post",
-            "timeout": 60,
-            "statusMessage": "Looking for certificates that are not stored"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/data_vault_hook.sh\"",
+            "timeout": 300,
+            "statusMessage": "Recording test data in the data vault"
           }
         ]
-      }
-    ],
-    "PostToolUseFailure": [
+      },
+      {
+        "matcher": "WebFetch|Bash|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/blocked_host_hook.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a blocked host"
+          }
+        ]
+      },
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
@@ -75,6 +84,30 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/battery_hook.sh\" commit",
             "timeout": 3600,
             "statusMessage": "Running full verification battery before commit"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "WebFetch|Bash|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/blocked_host_hook.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking for a blocked host"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"$CLAUDE_PROJECT_DIR/custodes/python\" python3 -m custodes_cert.certhook post",
+            "timeout": 60,
+            "statusMessage": "Looking for certificates that are not stored"
           }
         ]
       }
