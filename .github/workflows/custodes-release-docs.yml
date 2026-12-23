@@ -140,7 +140,7 @@ jobs:
             request. Finish by writing release_docs_summary.md in the repository root.
           claude_args: >-
             --model ${{ env.MODEL }} --max-turns 120
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python3 tools/tex2md.py:*),Bash(python3 tools/doc_stats.py:*),Bash(python3 tools/release_docs_check.py:*),Bash(pandoc:*),Bash(lualatex:*),Bash(pdflatex:*),Bash(cp:*),Bash(mkdir:*),Bash(git diff:*),Bash(git status:*),Bash(ls:*)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python3 tools/tex2md.py:*),Bash(python3 tools/doc_stats.py:*),Bash(python3 tools/release_docs_check.py:*),Bash(python3 tools/figures_check.py:*),Bash(pandoc:*),Bash(lualatex:*),Bash(pdflatex:*),Bash(cp:*),Bash(mkdir:*),Bash(git diff:*),Bash(git status:*),Bash(ls:*)"
       - name: Why the update stopped
         if: failure() && steps.claude.outcome == 'failure'
         run: |
@@ -153,6 +153,7 @@ jobs:
           mkdir -p docs/status && echo "$VERSION" > docs/status/docs_version.txt
           if [ -f custodiet-selftest-results.json ]; then python3 tools/doc_stats.py; else echo "doc_stats skipped: no self-test results file in CI (it is checked by the battery)"; fi
           python3 tools/release_docs_check.py --version "$VERSION"
+          python3 tools/figures_check.py
           python3 -c 'import sys,pathlib;b=[p for p in sys.argv[1:] if chr(0x2014) in pathlib.Path(p).read_text(encoding="utf-8")];print(*b,sep="\n");sys.exit(1 if b else 0)' README.md ELI15.md docs/manual/*.md || { echo "em dash found"; exit 1; }
       - name: Open the pull request
         env:

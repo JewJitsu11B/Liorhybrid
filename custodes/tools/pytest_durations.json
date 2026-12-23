@@ -1,5 +1,5 @@
 {
- "note": "seconds per test file, summed from pytest's junit timings (set-up included) of one run of all of tests/ -m 'not lean_kernel' under beartype.claw in three parts side by side, beside a run of the reduced mutation step (22 Dec 2026, 1,172.8 s in all); read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes: a file that is not listed counts as the median, and tests/test_key_closure.py (104 s) did; tests/test_smoke.py and tests/test_mutmut_stage.py from a later run of the same day, with their new tests, alone",
+ "note": "seconds per test file, summed from pytest's junit timings (set-up included) of one run of all of tests/ -m 'not lean_kernel' under beartype.claw in three parts side by side, beside a run of the reduced mutation step (22 Dec 2026, 1,172.8 s in all); read by tools/pytest_parts.py to balance the suite's parts; regenerate after large changes: a file that is not listed counts as the median, and tests/test_key_closure.py (104 s) did; tests/test_smoke.py and tests/test_mutmut_stage.py from a later run of the same day, with their new tests, alone; tests/test_figures_check.py and tests/test_release_docs_job.py alone, 23 Dec 2026",
  "seconds": {
   "tests/test_alexandria.py": 20.9,
   "tests/test_allowed_signers.py": 0.1,
@@ -31,6 +31,7 @@
   "tests/test_famscope_exclusions.py": 16.2,
   "tests/test_feature_audit.py": 57.2,
   "tests/test_feature_audit_collect.py": 6.6,
+  "tests/test_figures_check.py": 4.0,
   "tests/test_g3_known.py": 0.1,
   "tests/test_g3_pathb.py": 0.1,
   "tests/test_g3_release_mode.py": 0.1,
@@ -85,6 +86,7 @@
   "tests/test_rehearsal_defects.py": 3.6,
   "tests/test_release_checklist.py": 0.3,
   "tests/test_release_docs_check.py": 0.3,
+  "tests/test_release_docs_job.py": 3.1,
   "tests/test_release_pin.py": 3.8,
   "tests/test_release_policy.py": 1.9,
   "tests/test_release_principal.py": 7.3,

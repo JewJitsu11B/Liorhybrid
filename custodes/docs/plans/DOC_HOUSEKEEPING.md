@@ -70,6 +70,15 @@ allow-list of the terms file (identifiers such as `PhysCheck.colour_flat`, packa
 `custodiet==0.1.8.1`, the motto until it is wrapped in `\OwnerQuote`), and the text of every `\OwnerQuote`.
 `--fix` never edits inside a quote, and refuses to write a file whose quotes would change.
 
+## The figure check
+
+`python tools/figures_check.py`, over every unreleased manual edition of `tools/tex2md.toml`; it runs on every build
+and in `tests/test_figures_check.py`. The edition's `figures.toml`, beside its drawings, states where each figure
+comes from. Refused: a figure without a source, a generated drawing that differs from its source, and a status word
+("in progress", "planned", "not merged", "open" and similar) in a drawing or caption without a review of this edition
+that saw it. Listed: each status word with the date of its last review, and each figure whose caption does not name
+its source. Released editions are not judged. The exact rules are in the tool's docstring.
+
 ## Tests and sabotages
 
 `tests/test_docs_housekeeping.py`. Each property runs on the real tool, where it must hold, and on a sabotaged
@@ -142,7 +151,7 @@ in order, on the rev. 19 branch:
 ## Files
 
 - `docs/manual/status.toml`, `docs/manual/terms.toml`: the registry and the terms list.
-- `tools/docs_status.py`, `tools/docs_lint.py`, `tools/docs_recaps.py`, `tools/docs_build.py`,
+- `tools/docs_status.py`, `tools/docs_lint.py`, `tools/docs_recaps.py`, `tools/docs_build.py`, `tools/figures_check.py`,
   `tools/tex/docstatus.sty`: the tools and the macro package.
 - `tools/tex2md.py` (wiring on every build), `tools/drafts.py` (the gate).
-- `tests/test_docs_housekeeping.py`.
+- `tests/test_docs_housekeeping.py`, `tests/test_figures_check.py`.

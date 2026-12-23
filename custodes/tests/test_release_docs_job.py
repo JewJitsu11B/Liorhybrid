@@ -269,7 +269,7 @@ def result(**fields: Any) -> dict[str, Any]:
     return {"type": "result", "is_error": True, "subtype": "success", "num_turns": 1, "total_cost_usd": 0, **fields}
 
 
-REASONS = [
+REASONS: list[tuple[str, list[dict[str, Any]], str]] = [
     ("wrong key", [INIT, {"type": "assistant", "error": "authentication_failed"},
                    result(result="Invalid API key \u00b7 Fix external API key", api_error_status=401)],
      "HTTP 401, authentication_failed: Invalid API key \u00b7 Fix external API key"),

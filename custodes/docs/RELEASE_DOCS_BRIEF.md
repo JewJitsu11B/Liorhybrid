@@ -48,6 +48,14 @@ undefined references and 0 overfull boxes. Then `python3 tools/doc_stats.py` (ch
 `custodiet-selftest-results.json` exists (it refuses any rule aimed at a released edition), and
 `python3 tools/release_docs_check.py --version <version>` must exit 0.
 
+## Figures
+
+`python3 tools/figures_check.py` must exit 0. Each new edition keeps a `figures.toml` beside its drawings (set `paper`
+and `begun` for the new edition) with the source of every figure. A drawing that a script writes is changed through
+that script, never by hand. For every figure whose drawing or caption states a status ("in progress", "planned",
+"not merged", "open"), compare the words with `release_facts.md` and the repository, correct what is no longer true,
+and only then record the day in `reviewed` and the words in `status`.
+
 ## Holistic review (every update, all documents above plus `custodes/docs/*.md`)
 
 Clean the artifacts that earlier updates left behind. A released edition is outside the holistic review: it is
