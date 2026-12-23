@@ -39,6 +39,8 @@ FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling", 
             "games_perfect", "games_repeated")
 # folders of python/corpus whose certificates the Z3 sweep decides
 SWEPT = ("signaling", "heldout", "evolution")
+# certificate kinds whose planted faults (python/faults) the Z3 sweep decides as well
+FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
 # modules that lean/Custodes.lean imports itself
 IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling",
             "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated")
@@ -145,6 +147,18 @@ def test_every_corpus_folder_with_certificates_is_swept(z3_certs: ModuleType) ->
 def test_a_folder_that_is_not_swept_is_noticed(folder: str, z3_certs: ModuleType) -> None:
     assert list((CORPUS / folder).glob("*.json"))
     assert folders_not_swept([d for d in z3_certs.CERT_DIRS if d != CORPUS / folder]) == [folder]
+
+
+def kinds_without_faults_in_the_sweep(kinds: Collection[str]) -> list[str]:
+    return [k for k in FAULTS_SWEPT if k not in kinds]
+
+
+def test_the_planted_faults_of_the_new_kinds_are_swept(z3_certs: ModuleType) -> None:
+    """A kind that is missing there loses its faults without a word: the sweep counts fewer and still ends with 0."""
+    kinds = z3_certs.EXTERNAL_FAULT_SPECS
+    assert kinds_without_faults_in_the_sweep(kinds) == []
+    for k in FAULTS_SWEPT:
+        assert kinds_without_faults_in_the_sweep(without(kinds, k)) == [k]
 
 
 # ------------------------------------------------------------------------------------------- the imports of the library
