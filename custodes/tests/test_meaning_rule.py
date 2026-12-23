@@ -145,11 +145,15 @@ PHRASES = [
     "the slogan means something else", "it means of course nothing", "the slogans mean the same", "they mean different things",
     "the signs mean nothing", "this is what was meant", "it has a meaning", "the meanings differ", "the sign is meaningful",
     "the sign is meaningless", "it shows what each community understands", "it shows what the slogan is understood to say",
-    "it shows what they understand",
+    "it shows what they understand", "it shows what each of the three communities in the table understands",
+    "the signs mean what each table lists", "the signs mean something", "the signs mean anything", "the signs mean everything",
+    "the signs mean one thing", "the signs mean the opposite",
 ]
 NO_PHRASES = [
     "no reading fits all three", "it is shown by means of a table", "it is by no means the last one", "a common reading exists by any means",
     "the mean of the three offsets is zero", "the means of transport is a table", "the reader understands the table",
+    "it shows what each of the three communities in the second table understands", "it shows what understood tables are",
+    "the reading is reached by means that the table lists", "the table may by all means be read twice",
 ]
 DENIALS = [
     DENIAL, "They do not say what the signs mean.", "It does not say what a message means.", "This does not say what the sign of the "
@@ -177,6 +181,17 @@ def test_other_sentences_are_not_refused(text: str) -> None:
 @pytest.mark.parametrize("text", DENIALS)
 def test_the_denial_in_singular_and_plural(text: str) -> None:
     assert not refused(f"By perm_slogan the sign has no common meaning. {text}")
+
+
+# None of these words may stand between "what" and "means" in the denial: the words of the rule, spelled out here.
+ENDS_THE_DENIAL = ("and", "or", "but", "nor", "so", "yet", "that", "which", "who", "because", "since", "as", "if", "when", "while",
+                   "though", "although", "is", "are", "was", "were", "be", "does", "do", "did", "has", "have", "had", "mean", "means")
+
+
+@pytest.mark.parametrize("word", ENDS_THE_DENIAL)
+def test_a_word_that_ends_the_denial(word: str) -> None:
+    text = "By perm_slogan the sign has no common meaning. It does not say what {} it means."
+    assert refused(text.format(word)) and not refused(text.format(f"{word}x"))
 
 
 @pytest.mark.parametrize("text", NO_DENIALS)
@@ -248,6 +263,10 @@ WEAK: list[tuple[str, str, str, str, bool]] = [
     ("the participle", r'r"|\bmeant\b|', r'r"|', "By perm_slogan it is not what was meant.", True),
     ("the noun", r"|\bmeaning(?:s|ful|less)?\b", "", "By perm_slogan the slogan has no meaning.", True),
     ("what a reader understands", r"underst(?:ands?|ood)\b", r"undrstands\b", "By perm_slogan it shows what each reader understands.", True),
+    ("the eight words before understand", "{1,8}?underst", "{1,7}?underst",
+     "By perm_slogan it shows what each of the three communities in the table understands.", True),
+    ("the end after eight words", "{1,8}?underst", "{1,9}?underst",
+     "By perm_slogan it shows what each of the three communities in the second table understands.", False),
     ("the exception for means of", r"\bmeans\b(?! of\b(?! course\b))", r"\bmeans\b", "By perm_slogan, by way of a means of three tables, none fits.", False),
     ("the exception for by no means", r"(?<!\bby no )", "", "By perm_slogan it is by no means trivial.", False),
     ("the denial", "and not any(map(_DENIES_MEANING.search, _joined(_unmarked(p.shown), _STRUCTURE_KEY)))", "", f"{CLAIM} {DENIAL}", False),
