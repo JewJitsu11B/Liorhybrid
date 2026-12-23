@@ -1,0 +1,9 @@
+# provenance for stack_start_error.json (not part of the hashed certificate)
+spec_id = "Q.img_stack"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "M = 2 is the largest error of the rounded chain on a ring of 8 samples over all 6,561 start errors of -1, 0 and 1; the first own error of 1 is declared, not proved"
+claim = "a start error of 1/3 is enlarged threefold: the bound is 5, below 6"
+scope = "every input whose stages are as recorded; nothing about a program or a file"
+expected = "ACCEPT"
+expected_verdict = "pass"
