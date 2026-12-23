@@ -138,6 +138,9 @@ def check(path: Path) -> None:
     if not (entries_ok and counts is not None and counts_ok):
         return
     profile = [b for b, k in zip(ballots, counts) for _ in range(k)]
+    if not profile:
+        ok(f"{tag}: the profile has at least one voter", False)
+        return
     bad = [k for k, b in enumerate(ballots) if not a_ranking(b, n)]
     ok(f"{tag}: every ballot ranks all n alternatives once (bad ballots: {bad})", not bad)
     if bad:
@@ -181,6 +184,8 @@ def check(path: Path) -> None:
         j = d.get("dictator", 0)
         ok(f"{tag}: a dictator index is given exactly for the dictator rule",
            (rule == "dictator") == ("dictator" in d) and is_int(j) and j >= 0)
+        if is_int(j) and j >= len(profile):
+            ok(f"{tag}: the dictator is an index of the profile ({len(profile)} voters)", False)
         ok(f"{tag}: the tie-break order is a ranking of all n alternatives", a_ranking(order, n))
         ok(f"{tag}: the voter is an index of the profile ({len(profile)} voters)", is_int(i) and 0 <= i < len(profile))
         if not (a_ranking(order, n) and is_int(i) and 0 <= i < len(profile) and rule in

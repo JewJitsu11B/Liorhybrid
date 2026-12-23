@@ -292,6 +292,13 @@ fn spec_arms() {
                     }),
                 ),
                 (
+                    "no voters",
+                    "counts expand to 0 voters; at least 1 is needed",
+                    Box::new(|d| {
+                        d.insert("counts".into(), json!([0, 0]));
+                    }),
+                ),
+                (
                     "winner repeated",
                     "winners: an alternative appears twice",
                     Box::new(|d| {
@@ -434,9 +441,24 @@ fn spec_arms() {
             vec![
                 (
                     "dictator 100",
-                    "dictator must be an integer in [0, 99]",
+                    "dictator must be an integer in [0, 2]",
                     Box::new(|d| {
                         d.insert("dictator".into(), json!(100));
+                    }),
+                ),
+                (
+                    "dictator 3 of 3 voters",
+                    "dictator must be an integer in [0, 2]",
+                    Box::new(|d| {
+                        d.insert("dictator".into(), json!(3));
+                    }),
+                ),
+                (
+                    "dictator 2 of 2 counted voters",
+                    "dictator must be an integer in [0, 1]",
+                    Box::new(|d| {
+                        d.insert("counts".into(), json!([1, 0, 1]));
+                        d.insert("dictator".into(), json!(2));
                     }),
                 ),
                 (
@@ -1004,6 +1026,21 @@ fn spec_arms() {
                 ),
             }
         }
+    }
+
+    // 4. at the edges of the vote rules: the last voter may be the dictator; 1 and 100 voters are allowed
+    let vote = load("voting", "dictatorship_not_manipulable.json");
+    for (dictator, counts) in [(2, None), (0, Some([0, 1, 0])), (3, Some([2, 1, 1])), (99, Some([98, 1, 1]))] {
+        let ok = mutate(&vote, |d| {
+            d.insert("dictator".into(), json!(dictator));
+            if let Some(c) = counts {
+                d.insert("counts".into(), json!(c));
+            }
+        });
+        t.check(
+            &format!("dictator {dictator} with counts {counts:?}: form is valid ({:?})", ok.as_ref().err()),
+            ok.is_ok(),
+        );
     }
 
     println!("PASS={} FAIL={}", t.pass, t.fail);

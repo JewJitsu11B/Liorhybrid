@@ -141,9 +141,14 @@ BASE: dict[str, object] = {"n": 3, "ballots": [[0, 1, 2], [1, 0, 2], [1, 0, 2]],
     ({"ballots": [["0", 1, 2]]}, "ballots[0] entry must be an integer"),
     ({"counts": [1, 1]}, "counts must give one multiplicity per ballot"),
     ({"counts": [50, 50, 1]}, "counts expand to 101 voters"),
+    ({"counts": [0, 0, 0]}, "counts expand to 0 voters; at least 1 is needed"),
     ({"rule": "approval"}, "rule must be one of"),
     ({"rule": "dictator"}, "the key dictator must be present exactly when rule is dictator"),
     ({"dictator": 0}, "the key dictator must be present exactly when rule is dictator"),
+    ({"rule": "dictator", "dictator": -1}, "dictator must be an integer in [0, 2]"),
+    ({"rule": "dictator", "dictator": 3}, "dictator must be an integer in [0, 2]"),
+    ({"rule": "dictator", "dictator": 2, "counts": [1, 0, 1]}, "dictator must be an integer in [0, 1]"),
+    ({"rule": "dictator", "dictator": 1, "counts": [0, 1, 0]}, "dictator must be an integer in [0, 0]"),
     ({"voter": -1}, "voter must be an integer"),
     ({"voter": 100}, "voter must be an integer in [0, 99]"),
     ({"tiebreak": [0, 1, 5]}, "tiebreak entry must be an integer in [0, 2]"),
@@ -152,6 +157,25 @@ BASE: dict[str, object] = {"n": 3, "ballots": [[0, 1, 2], [1, 0, 2], [1, 0, 2]],
 def test_decoder_refuses(bad: dict[str, object], reason: str) -> None:
     with pytest.raises(schema.SchemaError, match=re.escape(reason)):
         specs.get("Q.vote_manipulable").render({**BASE, **bad}, None, "auto")
+
+
+@pytest.mark.parametrize("good", [
+    {"counts": [0, 1, 0]}, {"counts": [50, 50, 0]},                               # 1 voter, 100 voters
+    {"rule": "dictator", "dictator": 2}, {"rule": "dictator", "dictator": 0, "counts": [0, 1, 0]},
+    {"rule": "dictator", "dictator": 3, "counts": [2, 1, 1]}, {"rule": "dictator", "dictator": 99, "counts": [98, 1, 1]},
+])
+def test_decoder_accepts_every_voter_as_dictator(good: dict[str, object]) -> None:
+    """The last voter of a profile may be the dictator, with counts and without, up to 100 voters."""
+    specs.get("Q.vote_manipulable").render({**BASE, **good}, None, "auto")
+
+
+def test_producer_refuses_an_empty_election_and_an_absent_dictator() -> None:
+    ballots = [[0, 1, 2], [1, 0, 2], [1, 0, 2]]
+    with pytest.raises(schema.SchemaError, match="1 to 100 ballots"):
+        specs.produce("Q.vote_no_condorcet", 3, ballots, [0, 0, 0])
+    with pytest.raises(schema.SchemaError, match="dictator index out of range"):
+        specs.produce("Q.vote_not_manipulable", 3, ballots, None, "dictator", [0, 1, 2], 0, 3)
+    assert specs.produce("Q.vote_not_manipulable", 3, ballots, None, "dictator", [0, 1, 2], 0, 2)["data"]["dictator"] == 2
 
 
 def test_decoder_leaves_values_to_the_kernel() -> None:
