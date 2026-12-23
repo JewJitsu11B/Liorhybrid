@@ -35,7 +35,7 @@ A certificate is decided by the Lean kernel and again by programs that share no 
 An allow-list of tags stands in front of both decoders, and what is not on it is refused. The names of the refusals:
 
 - form: `rgb16_unsupported`, `bits_unsupported`, `samples_unsupported`, `sample_format_unsupported`, `photometric_unsupported`, `orientation_unsupported`, `planar_unsupported`, `predictor_unsupported`, `compression_unsupported`, `subifd_pyramid`, and `tag_unsupported` for a tag that is not on the list, stands there twice, has an unusual number type or was left out by the library, and for strips and tiles in one directory;
-- damage: `tile_incomplete` (missing, outside the file, or not of its full length), `tile_damaged` (a deflate stream with an error or without its end), `unreadable` (cut short, or no classic TIFF file, which includes BigTIFF);
+- damage: `tile_incomplete` (missing, outside the file, or not of its full length), `tile_damaged` (a deflate stream with an error or without its end), `unreadable` (cut short, directories in a circle, or no classic TIFF file, which includes BigTIFF);
 - calls: `level_missing`, `unknown_reader`, `readers_disagree`, `unknown_slide`, `sample_count`, `sample_out_of_range`, `quality_unsupported`.
 
 The identity of an image is the sha256 of its samples (`raw_sha256`), never the hash of a file.

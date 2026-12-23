@@ -34,10 +34,13 @@ import zlib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import SupportsIndex, TypeVar, cast
+from typing import TYPE_CHECKING, SupportsIndex, TypeVar, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))   # the custodes/ folder; `python -I` leaves it out
 from tools.imaging.gen_slides import Raw, Refused, levels, raw_sha256, slide, tiff_bytes  # noqa: E402
+
+if TYPE_CHECKING:
+    from tifffile import TiffPage
 
 T = TypeVar("T")
 READERS = ("tifffile", "pillow")
@@ -87,11 +90,22 @@ def _directory(data: bytes, at: int) -> tuple[int, int]:
     return count, after
 
 
-def _whole_chain(data: bytes, places: Sequence[int]) -> None:
-    """The directories a library found are all there are. On a file that is cut short tifffile gives a shorter list
-    (or an empty one) without an error."""
-    if data[:4] not in (b"II*\0", b"MM\0*") or not places or _directory(data, places[-1])[1] != 0:
+def _chain(data: bytes) -> list[int]:
+    """From the bytes alone: the place of every top-level directory. Followed before a library is asked, since tifffile
+    goes round for ever in a chain that leads back into itself, and gives a shorter list, or one with a wrong place,
+    for a file that is cut short. A link that leads out of the file ends in an error, which becomes `unreadable`."""
+    if data[:4] not in (b"II*\0", b"MM\0*"):
         raise Refused("unreadable")
+    at: int = struct.unpack_from("<I" if data[:2] == b"II" else ">I", data, 4)[0]
+    places: dict[int, None] = {}   # in the order of the chain
+    while at:
+        if at in places:
+            raise Refused("unreadable")
+        places[at] = None
+        at = _directory(data, at)[1]
+    if not places:
+        raise Refused("unreadable")
+    return list(places)
 
 
 def _form(data: bytes, at: int, entries: Sequence[Entry]) -> tuple[int, int, int, int]:
@@ -189,25 +203,31 @@ def _named(work: Callable[[], T]) -> T:
 
 # ---- reader 1: tifffile ----
 
+def _tifffile_pages(data: bytes) -> list[TiffPage]:
+    """The directories as this library finds them, which must be the chain in the file. In a file whose text names
+    ScanImage it would compute their places from the first few instead of following the links; that is switched off."""
+    import tifffile
+    chain = _chain(data)
+    file = tifffile.TiffFile(io.BytesIO(data), is_scanimage=False)
+    pages = list(file.pages)
+    if [p.offset for p in pages] != chain:
+        raise Refused("unreadable")
+    return pages
+
+
 def _tifffile_read(data: bytes, level: int) -> Reading:
     import tifffile
-    with tifffile.TiffFile(io.BytesIO(data)) as f:
-        pages = list(f.pages)
-        _whole_chain(data, [p.offset for p in pages])
-        page = pages[_pick(level, len(pages))]
-        width, height, channels, bits = _form(data, page.offset, [(t.code, t.dtype, t.value) for t in page.tags])
-        a = page.asarray()
-        if a.shape != ((height, width) if channels == 1 else (height, width, 3)) or a.dtype.name != f"uint{bits}":
-            raise Refused("unreadable")
-        return Reading(Raw(width, height, channels, bits, tuple(a.ravel().tolist())), "tifffile", tifffile.__version__)
+    pages = _tifffile_pages(data)
+    page = pages[_pick(level, len(pages))]
+    width, height, channels, bits = _form(data, page.offset, [(t.code, t.dtype, t.value) for t in page.tags])
+    a = page.asarray()
+    if a.shape != ((height, width) if channels == 1 else (height, width, 3)) or a.dtype.name != f"uint{bits}":
+        raise Refused("unreadable")
+    return Reading(Raw(width, height, channels, bits, tuple(a.ravel().tolist())), "tifffile", tifffile.__version__)
 
 
 def _tifffile_count(data: bytes) -> int:
-    import tifffile
-    with tifffile.TiffFile(io.BytesIO(data)) as f:
-        places = [p.offset for p in f.pages]
-    _whole_chain(data, places)
-    return len(places)
+    return len(_tifffile_pages(data))
 
 
 # ---- reader 2: Pillow ----
@@ -216,21 +236,18 @@ _WORD_ORDER = {"L": "B", "RGB": "B", "I;16": "<H", "I;16B": ">H"}   # Pillow's m
 
 
 def _pillow_directories(data: bytes) -> list[tuple[int, list[Entry]]]:
-    """Place and tags of every top-level directory, by Pillow's own class for them. `Image.open` is not asked: it
-    raises on a form it does not know, before the tags can be seen, and the refusal would lose its name."""
+    """Place and tags of every top-level directory; the tags by Pillow's own class for them. `Image.open` is not asked:
+    it raises on a form it does not know, before the tags can be seen, and the refusal would lose its name."""
     from PIL import TiffImagePlugin
     out: list[tuple[int, list[Entry]]] = []
     with warnings.catch_warnings():
         warnings.simplefilter("error")   # Pillow only warns where it leaves out a damaged tag
-        at = TiffImagePlugin.ImageFileDirectory_v2(data[:8]).next
-        while at and at not in [place for place, _ in out]:
+        for at in _chain(data):
             directory = TiffImagePlugin.ImageFileDirectory_v2(data[:8])
             f = io.BytesIO(data)
             f.seek(at)
             directory.load(f)
             out.append((at, [(code, directory.tagtype[code], value) for code, value in directory.items()]))
-            at = directory.next
-    _whole_chain(data, [place for place, _ in out])
     return out
 
 

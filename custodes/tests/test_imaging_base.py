@@ -94,6 +94,7 @@ def test_the_raw_format_and_what_the_constructor_refuses() -> None:
     assert raw_bytes(Raw(2, 1, 1, 16, (1, 258))) == b"raw/1 2 1 1 16\n\x00\x01\x01\x02"
     assert raw_bytes(Raw(1, 1, 3, 8, (0, 7, 255))) == b"raw/1 1 1 3 8\n\x00\x07\xff"
     for args, reason in (((2, 1, 1, 8, (0,)), "sample_count"), ((1, 1, 2, 8, (0, 0)), "sample_count"),
+                         ((1, 1, 4, 8, (0,) * 4), "sample_count"),
                          ((0, 1, 1, 8, ()), "sample_count"), ((1, 1, 1, 8, (256,)), "sample_out_of_range"),
                          ((1, 1, 1, 16, (65536,)), "sample_out_of_range"), ((1, 1, 1, 8, (-1,)), "sample_out_of_range"),
                          ((1, 1, 1, 12, (0,)), "sample_out_of_range"), ((1, 1, 1, 8, (True,)), "sample_out_of_range")):
@@ -173,6 +174,39 @@ def patched(data: bytes, code: int, at: int, value: int, level: int = 0) -> byte
     return bytes(out)
 
 
+def linked(data: bytes, level: int, to: int) -> bytes:
+    """The file with the link behind directory number `level` leading to directory number `to`."""
+    place, tags = directory(data, level)
+    out = bytearray(data)
+    struct.pack_into(("<" if data[:2] == b"II" else ">") + "I", out, place + 2 + 12 * len(tags), directory(data, to)[0])
+    return bytes(out)
+
+
+def scanimage(count: int, behind: int = 0) -> tuple[bytes, list[Raw]]:
+    """Equal small images, each directory in front of its data, whose software text begins as ScanImage writes it, with
+    `behind` zero bytes at the end. For such a file tifffile computes the places of the directories."""
+    images = [Raw(8, 4, 1, 8, tuple((40 * k + i) % 256 for i in range(32))) for k in range(count)]
+    out = bytearray(b"II*\0" + struct.pack("<I", 8))
+    for k, raw in enumerate(images):
+        data = len(out) + 2 + 12 * 10 + 4
+        fields = [(254, 4, int(k > 0)), (256, 4, 8), (257, 4, 4), (258, 3, 8), (259, 3, 1), (262, 3, 1), (273, 4, data),
+                  (278, 4, 4), (279, 4, 32), (305, 2, 0)]
+        for code, kind, number in fields:
+            out += struct.pack("<H", len(fields)) if code == 254 else b""
+            out += struct.pack("<HHI", code, kind, 4 if kind == 2 else 1) + (b"SI.\0" if kind == 2 else struct.pack("<I", number))
+        out += struct.pack("<I", data + 32 if k < count - 1 else 0) + bytes(raw.samples)
+    return bytes(out) + bytes(behind), images
+
+
+def with_a_long_directory(data: bytes, number: int = 4097) -> bytes:
+    """One directory more behind the last one, with so many entries that tifffile leaves it out with a log line."""
+    place, tags = directory(data)
+    out = bytearray(data)
+    struct.pack_into("<I", out, place + 2 + 12 * len(tags), len(out))
+    entries = b"".join(struct.pack("<HHII", 1000 + i, 3, 1, 0) for i in range(number))
+    return bytes(out) + struct.pack("<H", number) + entries + bytes(4)
+
+
 def on_tile(change: Callable[[bytes], bytes], number: int = 3) -> Callable[[int, bytes], bytes]:
     return lambda i, piece: change(piece) if i == number else piece
 
@@ -194,6 +228,7 @@ def faults(big: bool) -> dict[str, tuple[bytes, int, str]]:
 
     plain = g()
     pyramid = tiff_bytes([G, *levels(G, 2, False)], deflate=True, big_endian=big, tags={259: (4, [8])})
+    strips = g(strip=15)
     rgba: dict[int, TagValue | None] = {256: (4, [20]), 258: (3, [8] * 4), 262: (3, [2]), 277: (3, [4])}
     out = {
         "RGB 16": (g(raw=Raw(20, 9, 3, 16, tuple(range(0, 54000, 100)))), 0, "rgb16_unsupported"),
@@ -237,6 +272,10 @@ def faults(big: bool) -> dict[str, tuple[bytes, int, str]]:
         "fewer tiles than the size asks": (g({257: (4, [70])}), 0, "tile_incomplete"),
         "one tile more": (g({257: (4, [30])}), 0, "tile_incomplete"),
         "no lengths": (g({325: None}), 0, "tile_incomplete"),
+        "a strip left out of the lists": (g({273: (4, tag(strips, 273)[:2]), 279: (4, tag(strips, 279)[:2])}, strip=15), 0,
+                                          "tile_incomplete"),
+        "fewer strips than the size asks": (g({257: (4, [60])}, strip=15), 0, "tile_incomplete"),
+        "one strip more": (g({257: (4, [30])}, strip=15), 0, "tile_incomplete"),
         "orientation 3": (g({274: (3, [3])}), 0, "orientation_unsupported"),
         "orientation 6": (g({274: (3, [6])}), 0, "orientation_unsupported"),
         "level 1 of a file with one level": (plain, 1, "level_missing"),
@@ -246,6 +285,13 @@ def faults(big: bool) -> dict[str, tuple[bytes, int, str]]:
         "file cut inside the directory": (plain[:-60], 0, "unreadable"),
         "file cut in its last two bytes": (plain[:-2], 0, "unreadable"),
         "last level cut off": (pyramid[:-90], 0, "unreadable"),
+        "file cut before its last directory": (pyramid[:directory(pyramid, 2)[0]], 0, "unreadable"),
+        "color file cut in its last link": (g({339: (3, [1, 1, 1])}, C)[:-4], 0, "unreadable"),
+        "a directory that leads to itself": (linked(plain, 0, 0), 0, "unreadable"),
+        "last level leads to the first": (linked(pyramid, 2, 0), 0, "unreadable"),
+        "last level leads to the second": (linked(pyramid, 2, 1), 0, "unreadable"),
+        "last level leads to itself": (linked(pyramid, 2, 2), 0, "unreadable"),
+        "120 directories in a circle": (linked(tiff_bytes([slide("flat0_gray8")] * 120, big_endian=big), 119, 0), 0, "unreadable"),
         "empty file": (b"", 0, "unreadable"),
         "not a TIFF file": (raw_bytes(G), 0, "unreadable"),
         "no size": (g({256: None}), 0, "unreadable"),
@@ -282,11 +328,15 @@ def sound() -> dict[str, tuple[bytes, int, Raw]]:
     many = gray(640, 640)
     out["1600 tiles"] = (tiff_bytes([many], tile=16, deflate=True), 0, many)
     chain = [C, *levels(C, 3, chained=True)]
+    for behind in (0, 900):
+        data, images = scanimage(6, behind)
+        out |= {f"ScanImage text, {behind} bytes behind, level {i}": (data, i, raw) for i, raw in enumerate(images)}
     out |= {f"color pyramid, level {i}": (tiff_bytes(chain, deflate=True), i, raw) for i, raw in enumerate(chain)}
     return out
 
 
 FAULTS = {f"{name}{', high byte first' if big else ''}": row for big in (False, True) for name, row in faults(big).items()}
+FAULTS["level 6 of six with a ScanImage text"] = (scanimage(6, 900)[0], 6, "level_missing")
 SOUND = sound()
 
 
@@ -328,6 +378,26 @@ def test_every_tag_of_the_list_is_needed_and_no_other_is_taken(monkeypatch: pyte
         assert decide(readers, tiff_bytes([gray(3, 2)], tags={code: (3, [1])}), 0) == named.get(code, "tag_unsupported"), code
 
 
+def test_the_chain_of_directories_is_followed_in_the_bytes() -> None:
+    def chain(mod: ModuleType, data: bytes) -> list[int] | str:
+        try:
+            places: list[int] = mod._chain(data)
+        except Refused as e:
+            return e.reason
+        except struct.error:
+            return "unreadable"   # `read` and `count_levels` give every error of this kind that name
+        return places
+    pyramid, circle = tiff_bytes([C, *levels(C, 2, False)]), "last level leads to the second"
+    assert chain(readers, pyramid) == [directory(pyramid, i)[0] for i in range(3)]
+    assert [tag(pyramid, 254), *(dict((c, v) for c, _, v in directory(pyramid, i)[1])[254] for i in (1, 2))] == [(0,), (1,), (1,)]
+    for name, (data, _, reason) in FAULTS.items():
+        if reason == "unreadable" and "no size" not in name:
+            assert chain(readers, data) == "unreadable", name
+    weak = load(changed(TOOLS / "readers.py", "        if at in places:\n            raise Refused(\"unreadable\")\n",
+                        "        if at in places:\n            break\n"), TOOLS / "readers.py", "readers_circle")
+    assert len(chain(weak, FAULTS[circle][0])) == 3
+
+
 def test_no_flipped_bit_of_a_deflate_stream_changes_a_sample_unnoticed() -> None:
     samples = bytes((3 * i + i // 7) % 256 for i in range(256))
     stream = zlib.compress(samples)
@@ -362,6 +432,7 @@ WEAK = [   # what is weakened, the text, its replacement, a fault that then goes
      "a number of another type, level 1"),
     ("strips or tiles", "if STRIPS & tags.keys() and TILES & tags.keys():", "if False:", "strips and tiles"),
     ("number of tiles", "if not len(places) == len(sizes) == number:", "if False:", "fewer tiles than the size asks"),
+    ("number of strips", "        number = -(-height // high)\n", "        number = len(places)\n", "a strip left out of the lists"),
     ("tile inside the file", "if at == 0 or size == 0 or at + size > len(data):", "if False:", "tile outside the file"),
     ("length of a tile", "if length != wide * rows * pixel:", "if False:", "short tile, plain"),
     ("damaged stream", "        except zlib.error:\n            raise Refused(\"tile_damaged\") from None\n",
@@ -398,6 +469,60 @@ def test_readers_that_disagree_are_refused(monkeypatch: pytest.MonkeyPatch) -> N
         readers.count_levels(b"", "libtiff")
 
 
+Spoil = Callable[[str, int, int, Raw], Raw]   # reader, number of the file, level, right image -> what the reader gives
+
+
+def checked_with(mod: ModuleType, spoil: Spoil, patch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+                 names: tuple[str, str] = readers.READERS) -> tuple[int, str]:
+    """Exit code and last line of the self-check with two stand-ins, which know the images of every file it makes."""
+    files: list[list[Raw]] = []
+
+    def keep(images: list[Raw], **how: object) -> bytes:
+        files.append(images)
+        return str(len(files) - 1).encode()
+
+    def stand_in(reader: str, name: str) -> Callable[[bytes, int], object]:
+        return lambda data, level: mod.Reading(spoil(reader, int(data), level, files[int(data)][level]), name, "0")
+    patch.setattr(mod, "tiff_bytes", keep)
+    patch.setattr(mod, "_READ", {r: stand_in(r, n) for r, n in zip(readers.READERS, names)})
+    code: int = mod.self_check()
+    return code, capsys.readouterr().out.splitlines()[-1]
+
+
+def test_the_self_check_finds_one_wrong_sample(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def wrong(reader: str, file: int, level: int) -> Spoil:
+        def spoil(r: str, f: int, i: int, raw: Raw) -> Raw:
+            if (r, f, i) != (reader, file, level):
+                return raw
+            return dataclasses.replace(raw, samples=(*raw.samples[:-1], raw.samples[-1] ^ 1))
+        return spoil
+
+    def refusing(r: str, f: int, i: int, raw: Raw) -> Raw:
+        if (r, f) == ("pillow", 5):
+            raise Refused("unreadable")
+        return raw
+
+    def told(forms: int, small: int, bad: int) -> tuple[int, str]:
+        return int(bad > 0), (f"{forms} of 24 supported forms exact in both readers, {small} of 3 pyramid levels, "
+                              f"{bad} differences")
+    right, form, level = wrong("", 0, 0), wrong("pillow", 23, 0), wrong("tifffile", 24, 2)
+    assert checked_with(readers, right, monkeypatch, capsys) == told(24, 3, 0)
+    assert checked_with(readers, form, monkeypatch, capsys) == told(23, 3, 1)
+    assert checked_with(readers, wrong("tifffile", 0, 0), monkeypatch, capsys) == told(23, 3, 1)
+    assert checked_with(readers, level, monkeypatch, capsys) == told(24, 2, 1)
+    assert checked_with(readers, refusing, monkeypatch, capsys) == told(23, 3, 1)
+    # one library asked twice
+    assert checked_with(readers, right, monkeypatch, capsys, ("pillow", "pillow")) == told(0, 0, 27)
+    path = TOOLS / "readers.py"
+    for i, (old, new, spoil) in enumerate((
+            ("if got.image != want or got.reader != reader:", "if False:", form),
+            ("    return int(bool(bad))\n", "    return 0\n", form),
+            ("        bad += [found] if found else []\n    exact", "    exact", form),
+            ("        bad += [found] if found else []\n        good", "        good", level))):
+        weak = load(changed(path, old, new), path, f"readers_self_check_{i}")
+        assert checked_with(weak, spoil, monkeypatch, capsys)[0] == 0
+
+
 # ------------------------------------------------------------------------------- the two decoders themselves
 
 DRIVER = '''
@@ -429,7 +554,8 @@ def in_imaging(code: str, **job: object) -> dict[str, object]:
     """Runs DRIVER and `code` in the imaging environment; `code` adds to the dictionary `out`."""
     given: dict[str, object] = {"root": str(ROOT), "modules": {"main": str(TOOLS / "readers.py")}, "files": {}, "agree": [],
                                 "count": [], "weak": {}, **job}
-    r = subprocess.run([*IMG, "-c", f"{DRIVER}\n{code}\nprint(json.dumps(out))"], input=json.dumps(given), capture_output=True, text=True)
+    r = subprocess.run([*IMG, "-c", f"{DRIVER}\n{code}\nprint(json.dumps(out))"], input=json.dumps(given), capture_output=True, text=True,
+                       timeout=120)   # a reader that never answers is a failure too
     assert r.returncode == 0, r.stderr[-3000:]
     out: dict[str, object] = json.loads(r.stdout.splitlines()[-1])
     return out
@@ -439,14 +565,34 @@ def in_imaging(code: str, **job: object) -> dict[str, object]:
 def test_both_decoders_read_the_sound_files_and_refuse_every_fault_by_name() -> None:
     files = {n: (row[0].hex(), row[1]) for n, row in [*SOUND.items(), *FAULTS.items()]}
     assert len(files) == len(SOUND) + len(FAULTS)
-    got = in_imaging("", files=files, agree=list(files),
-                     count=["color pyramid, level 0", "ramp_gray16 in tiles", "last level cut off"])
+    # how many directories each file has; "no size" is a file with one sound directory, of which only the image is refused
+    count = {n: 6 if "ScanImage" in n else 4 if "pyramid" in n else 1 for n in SOUND} | {
+        n: "unreadable" for n, row in FAULTS.items() if row[2] == "unreadable" and "no size" not in n}
+    got = in_imaging("", files=files, agree=list(files), count=list(count))
     want = {n: raw_sha256(raw) for n, (_, _, raw) in SOUND.items()} | {n: reason for n, (_, _, reason) in FAULTS.items()}
     # on this one tifffile raises before its tags can be seen, so its refusal has the general name
     first = {**want, "one of three signed": "unreadable", "one of three signed, high byte first": "unreadable"}
     assert got["files"] == {n: [first[n], w] for n, w in want.items()}
     assert got["agree"] == first
-    assert got["count"] == {"color pyramid, level 0": [4, 4], "ramp_gray16 in tiles": [1, 1], "last level cut off": ["unreadable"] * 2}
+    assert got["count"] == {n: [c, c] for n, c in count.items()}
+
+
+@needs_decoders
+def test_the_directories_tifffile_reports_are_compared_with_the_chain() -> None:
+    """tifffile leaves out a directory with more than 4096 entries, and computes places in a ScanImage file. Without
+    the two lines against it the count is wrong, and nothing says so."""
+    path, modules = TOOLS / "readers.py", {"main": str(TOOLS / "readers.py")}
+    compare = "    if [p.offset for p in pages] != chain:\n        raise Refused(\"unreadable\")\n"
+    text = changed(path, compare, "")
+    for name, weak in (("compare", text), ("places", text.replace(", is_scanimage=False", ""))):
+        copy = sbt.outside(f"img_chain_{name}")
+        copy.write_text(sbt.stub(weak, path), encoding="utf-8")
+        modules[name] = str(copy)
+    files = {"long": (with_a_long_directory(tiff_bytes([G])).hex(), 0), "scan": (scanimage(6, 900)[0].hex(), 0)}
+    got = in_imaging("out['chain'] = {f: {k: [said(lambda: m.count_levels(files[f][0], r)) for r in m.READERS] for k, m in mods.items()}"
+                     " for f in files}", modules=modules, files=files)["chain"]
+    assert got == {"long": {"main": ["unreadable", 2], "compare": [1, 2], "places": [1, 2]},
+                   "scan": {"main": [6, 6], "compare": [6, 6], "places": [11, 6]}}
 
 
 @needs_decoders
@@ -476,7 +622,8 @@ for name, data in {"Pillow, raw": pillow(g, "raw"), "Pillow, LZW": pillow(g, "ti
 
 # behind a list weakened in this place, at least one library reads this file without a word
 SILENT = {"orientation": "orientation 3", "RGB 16": "RGB 16", "photometric": "white is zero", "sample format": "signed samples",
-          "length of a tile": "short tile, plain", "tile inside the file": "tile outside the file",
+          "length of a tile": "short tile, plain",
+          "number of strips": "a strip left out of the lists", "tile inside the file": "tile outside the file",
           "every entry once": "a tag of no known type",
           "predictor": "predictor 2", "list of tags": "unlisted tag 266", "field types": "a number of another type, level 1",
           "strips or tiles": "strips, and lengths of tiles"}
@@ -516,9 +663,11 @@ def plus_one(data, level):
     return dataclasses.replace(got, image=dataclasses.replace(got.image, samples=(s[0] + 1, *s[1:])))
 main._READ["pillow"] = plus_one
 out["swapped"] = said(lambda: main.agree(d))
+out["self-check"] = main.self_check()
 ''', files={"edges": (tiff_bytes([G]).hex(), 0)})
     lock = {n: v for n, v in preflight_imaging.read_lock((TOOLS / "requirements-imaging.lock").read_text(encoding="utf-8"))}
     assert got["versions"] == [lock["tifffile"], lock["pillow"], "tifffile", "pillow"]
+    assert got["self-check"] == 1
     assert got["swapped"] == "readers_disagree" and got["gray"] == 8
     assert got["refused"] == ["quality_unsupported"] * 2 + ["bits_unsupported"]
     jpeg = got["jpeg"]
@@ -603,7 +752,7 @@ class Toy:
             self.install({extra: b"not compared"})
         python = self.venv / "bin" / "python"
         python.parent.mkdir()
-        python.write_text("#!/bin/sh\necho stand-in\n")
+        python.write_text("#!/bin/sh\n[ \"$1 $2\" = \"-I -B\" ] || { echo started with $1 $2; exit 1; }\necho stand-in\n")
         python.chmod(0o755)
 
     def write_wheel(self, files: dict[str, bytes], name: str = "toy_dec-1.0-py3-none-any.whl") -> Path:
@@ -649,6 +798,7 @@ PLANTED: list[tuple[str, Callable[[Toy], object], str]] = [
     ("installed_file_unknown", lambda t: t.install({"toy_dec/more.py": b""}), "toy_dec/more.py"),
     ("installed_file_unknown", lambda t: t.install({"start.pth": b"import os\n"}), "start.pth"),
     ("installed_file_unknown", lambda t: t.install({"toy_dec/more.pyc": b""}), "toy_dec/more.pyc"),
+    ("installed_file_unknown", lambda t: t.install({"toy_dec-1.0.dist-info/more.txt": b""}), "toy_dec-1.0.dist-info/more.txt"),
 ]
 
 
@@ -704,20 +854,59 @@ def test_slides_that_differ_and_readers_that_disagree_are_named(tmp_path: Path, 
     assert "flat100_gray8" in e.value.where
 
 
+def repository(repo: Path, names: Iterable[str]) -> None:
+    """A new git repository that tracks these files."""
+    shutil.rmtree(repo, ignore_errors=True)
+    for name in names:
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("x")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    for command in (["init", "-q"], ["add", "-f", "."]):
+        subprocess.run(["git", "-C", str(repo), *command], env=env, check=True, capture_output=True)
+
+
+def test_every_slide_ending_is_refused_everywhere_and_every_image_in_the_folders_of_imaging() -> None:
+    slides = "tif tiff svs ndpi scn mrxs bif vms vmu dcm czi qptiff jp2 raw".split()
+    images = "png jpg jpeg jpe jxl j2k gif bmp webp avif heic ppm pgm pnm tga btf npy npz".split()
+    folders = ("tools/imaging/", "python/corpus/imaging/", "python/corpus/imaging_budget/a/", "python/faults/imaging/",
+               "python/faults/imaging_grid/", "tests/fixtures/imaging/", "tests/fixtures/imaging_base/")
+
+    def named(path: str) -> bool:
+        try:
+            preflight_imaging.refuse_tracked_slides(["README.md", path])
+        except Refused as e:
+            assert (e.reason, e.where) == ("slide_file_tracked", path)
+            return True
+        return False
+    for top in ("", "custodes/"):
+        assert [e for e in slides if not (named(f"{top}docs/a.{e}") and named(f"{top}a.{e.upper()}"))] == []
+        assert [(f, e) for f in folders for e in slides + images if not named(f"{top}{f}a.{e}")] == []
+        assert [e for e in images if named(f"{top}docs/a.{e}") or named(f"{top}python/corpus/games/a.{e}")] == []
+
+
+def test_the_preflight_itself_refuses_a_tracked_slide(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    path = TOOLS / "preflight_imaging.py"
+    weak = load(changed(path, "        refuse_tracked_slides(tracked)\n", ""), path, "preflight_tracked")
+    toy, repo = Toy(tmp_path), tmp_path / "repo"
+    for mod in (preflight_imaging, weak):
+        monkeypatch.setattr(mod, "ROOT", repo)
+    repository(repo, ["README.md"])
+    assert toy.run() == 0
+    repository(repo, ["README.md", "docs/scan.ndpi"])
+    capsys.readouterr()
+    assert toy.run() == 1 and capsys.readouterr().out == "REFUSED slide_file_tracked: docs/scan.ndpi\n"
+    assert toy.run(weak) == 0
+
+
 def test_no_slide_is_tracked_and_a_tracked_one_is_named(tmp_path: Path) -> None:
     tracked = preflight_imaging.tracked_files(ROOT)
     assert "custodes/run_gates.py" in tracked or "run_gates.py" in tracked
     preflight_imaging.refuse_tracked_slides(tracked)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     repo = tmp_path / "repo"
     for bad in ("a/slide.SVS", "x.tiff", "custodes/python/corpus/imaging_budget/p.jpg", "tools/imaging/y.PNG",
                 "tests/fixtures/imaging/z.raw"):
-        shutil.rmtree(repo, ignore_errors=True)
-        for name in ("docs/brand/logo.png", "python/corpus/games/a.json", "tools/imaging/gen_slides.py", bad):
-            (repo / name).parent.mkdir(parents=True, exist_ok=True)
-            (repo / name).write_text("x")
-        for command in (["init", "-q"], ["add", "-f", "."]):
-            subprocess.run(["git", "-C", str(repo), *command], env=env, check=True, capture_output=True)
+        repository(repo, ("docs/brand/logo.png", "python/corpus/games/a.json", "tools/imaging/gen_slides.py", bad))
         with pytest.raises(Refused, match="^slide_file_tracked$") as e:
             preflight_imaging.refuse_tracked_slides(preflight_imaging.tracked_files(repo / "tools"))
         assert e.value.where == bad

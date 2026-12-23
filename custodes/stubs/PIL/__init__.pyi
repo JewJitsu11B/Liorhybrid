@@ -8,7 +8,6 @@ __version__: str
 class TiffImagePlugin:
     """In Pillow a module of its own; its one class that is used here is declared in this place."""
     class ImageFileDirectory_v2:
-        next: int
         tagtype: dict[int, int]
         def __init__(self, ifh: bytes = ...) -> None: ...
         def load(self, fp: IO[bytes]) -> None: ...
