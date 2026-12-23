@@ -1,8 +1,8 @@
 DOC: docs/manual/FM_3-21_LEAN_rev20.pdf
-CREATED: 2026-12-23T18:48:07Z
+CREATED: 2026-12-23T19:52:54Z
 SOURCE: docs/manual/src/fm_rev20
 
-Figure review of the second draft of rev. 20 (the first draft's review with the second draft's changes marked), which accompanies the work on v0.1.9. Its source starts from the last text
+Figure review of the third draft of rev. 20 (the first draft's review with the changes of the later drafts marked), which accompanies the work on v0.1.9. Its source starts from the last text
 of rev. 19, whose figures were reviewed one by one earlier the same day against the main branch at 49c427a (tenth pass
 in the rev. 19 record). This review rests on that pass and does not repeat it. It adds three checks: every figure file
 was compared with the reviewed one (27 of 28 files are identical, only fig_roadmap differs); the 82 files changed on main
@@ -18,6 +18,11 @@ that recompute figure values were run again.
   since 18:30Z), and v0.1.10 has a box for abduction, drawn as planned.
 - fig_elements, fig_support, fig_synthesis, fig_abduction: NEW, with the section on abduction. The first three are
   invented cases and carry no state; fig_abduction shows a plan, and its caption says so.
+- fig_roadmap, third draft: exposure (step 4) and pixels (step 7) are checked since 19:41Z and 19:31Z; the sources of the
+  persuasion claims are still open.
+- fig_abduction, third draft: the arrow and the caption said that the open finding is named when nothing is left. An empty
+  list names a smallest conflict and not the wrong input; both are corrected.
+- fig_routes: NEW, with the part on the history of a case. An invented case; it carries no state.
 - fig_orgchart: unchanged, and true at 49c427a, the commit its caption names. Its count of 417 planted cases is older than
   pull request 159, which adds six case folders (three for G7, three for the preflight). The new total was not
   measured, so the figure keeps the dated count; it has to be counted again with the v0.1.9 battery. The override
@@ -62,12 +67,17 @@ that recompute figure values were run again.
   fig_synthesis: the three smallest combinations and the one left after the clinic's report are the output of
   check_3390.py, which also finds the list complete. All four were rendered and looked at.
 
+- fig_routes: both rows were followed by hand (1 to 2 to 3; 1 to 1 to 2), are recomputed by narrowing.py of the paper draft
+  and proved there as code_order. Rendered and looked at.
+
 ## Relevance
 
 - Every figure of rev. 19 is still referenced. The passage that rev. 20 drops, the day-by-day record of updates, held no
   figure, so none lost its place.
 
 - The four new figures each carry one step of the argument: joint matching, support, synthesis, the round of analysis.
+
+- fig_routes shows the least familiar of the four statements on the history of a case; the other three are plain in words.
 
 ## New figures
 

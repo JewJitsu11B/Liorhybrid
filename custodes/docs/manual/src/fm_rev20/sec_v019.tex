@@ -1,8 +1,8 @@
-% FM rev. 20: what v0.1.9 adds and where it stands. States as of 23 December 2026, 11:45 MST.
+% FM rev. 20: what v0.1.9 adds and where it stands. States as of 23 December 2026, 12:51 MST.
 % Sources: the merged pull requests 137 to 160 on main (746992c); for the content steps, the independent checks'
 % reports of 23 December 2026 (branches not pushed). Update the state column when a check ends or a branch lands.
 \sect{v0.1.9: what it adds, and where it stands}\label{stop:vnine}\phantomsection\label{sec:updates}
-v0.1.9 is in progress and in no release. It has two halves. The first repairs the checking chain itself, and it is in the main branch. The second brings two new bodies of outside claims, how a sign is read and how faithfully an image is converted, and it is still on branches. States are as of 23 December 2026, 11:45 MST: 26 of the 41 steps of the release plan are done. Four words are used strictly. \emph{Merged}: in the main branch. \emph{Checked}: built on a branch and found sound by an independent check, not merged. \emph{Built}: built on a branch, its check not finished. \emph{Open}: not built.
+v0.1.9 is in progress and in no release. It has two halves. The first repairs the checking chain itself, and it is in the main branch. The second brings two new bodies of outside claims, how a sign is read and how faithfully an image is converted, and it is still on branches. States are as of 23 December 2026, 12:51 MST: 28 of the 41 steps of the release plan are done. Four words are used strictly. \emph{Merged}: in the main branch. \emph{Checked}: built on a branch and found sound by an independent check, not merged. \emph{Built}: built on a branch, its check not finished. \emph{Open}: not built.
 
 \textbf{Merged since v0.1.8.3} (pull requests~137 to~160; times are MST, December 2026).
 {\footnotesize\setlength{\LTpre}{2pt}\setlength{\LTpost}{2pt}\begin{xltabular}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.5cm}@{}}
@@ -29,24 +29,24 @@ Pull requests~140 and~141 added the causal section and the learning loop to this
 \multicolumn{3}{@{}l}{\emph{Signs, games and networks}}\\
 1 and 2 & For a stated table of relabelings: whether one common reading of a sign exists, and whether two histories carry a reading alike. The obstruction is proved about readings, not only about the table. & Checked\\
 3 & When a message can carry information (common interest), and when no pure equilibrium lets it (a sender who wants one act whatever is true). & Checked, in the second round\\
-4 & What a few observations and a stated rule of change force about the effect of exposure to a sign; a published claim that states no rule for other settings forces nothing there, neither for nor against it. & Open\\
+4 & What a few observations and a stated rule of change force about the effect of exposure to a sign; a published claim that states no rule for other settings forces nothing there, neither for nor against it. & Checked; the sources of the persuasion claims await the owner\\
 4b & Textbook cases for the held-out papers: a shortest path or the absence of any, an equilibrium that survives small mistakes, a game played twice with memory. & Checked, in the second round\\
 4c & Whether a strategy, once common, resists every small group that plays differently; whether one quantity explains all players' incentives. Four new certificate kinds, for each question a yes and a no. & Checked\\
 \multicolumn{3}{@{}l}{\emph{Images}}\\
 5 & Synthetic slides whose every sample is known, two decoders that give exactly these samples or refuse by name, and a check that the installed decoders are the locked ones. & Checked, in the second round\\
 6 & How far the output of a chain of stages can lie from the ideal, from each stage's own error and amplification. & Checked\\
-7 & Whole images, exactly: equality, the error of a stage, whether a pyramid level fits its named ideal, whether the tiles put the image together. & Built; check running\\
+7 & Whole images, exactly: equality, the error of a stage, whether a pyramid level fits its named ideal, whether the tiles put the image together. & Checked, in the second round\\
 8 & Two new certificate kinds: the bound of a chain with its verdict pass, fail or abstain; the cut of an image into tiles with the exact factors of its levels. & Checked\\
-9 & A tighter bound, from what all later stages do together; four rules that refuse designs that lose accuracy silently. & Open\\
+9 & A tighter bound, from what all later stages do together; four rules that refuse designs that lose accuracy silently. & Open; rules written, Lean part next\\
 10 & The best split of an error budget over the stages, with its price; when the needs do not fit, an irreducible set of stages that cannot be met together. & Checked\\
 11 & When pairwise registrations of images fit one common frame, and by how much they must be off when they do not. & Checked\\
 12 & The image corpus, end to end. & Open; needs 5, 7, 8, 9 and~10\\
 \multicolumn{3}{@{}l}{\emph{Across both}}\\
-Legal pairs & Seven ideas of legal procedure and their exact counterparts in the Library: cross-examination and adversarial verification, rules of evidence and admissibility conditions, chain of custody and certificate provenance, competing testimony and consistency analysis, proximate causation and causal identification, appeals and independent replay, burden of proof and the fail-closed rule. Each states where the comparison ends. It does not hold up the release: if it is not sound at assembly, it moves to v0.1.10. & The seven Lean modules compile; the check is open\\
-Assembly & All steps wired into the gates, the self-test and the audit. & First half built (steps~1 to~3 and three gate rules), check running; second half, with 4b and 4c, under way\\\bottomrule
+Legal pairs & Seven ideas of legal procedure and their exact counterparts in the Library: cross-examination and adversarial verification, rules of evidence and admissibility conditions, chain of custody and certificate provenance, competing testimony and consistency analysis, proximate causation and causal identification, appeals and independent replay, burden of proof and the fail-closed rule. Each states where the comparison ends. It does not hold up the release: if it is not sound at assembly, it moves to v0.1.10. & Built, seven certificates stored; check running\\
+Assembly & All steps wired into the gates, the self-test and the audit. & First half (steps~1 to~3 and three gate rules): the check found every entry right and tests missing; they are written, second check next. Second half, with 4b and 4c: built, its runs under way\\\bottomrule
 \end{xltabular}}
 
-\textbf{How the steps are checked.} Every step has a written work order with acceptance lines. One agent builds it, and another, which did not write it, rebuilds it from an empty folder, runs the acceptance lines again, plants its own faults and looks for a wrong answer. The first round found blocking faults in steps~3, 4b and~5, each repaired. An agent's report is not evidence for a release; the gates decide that later, on the assembled tree.
+\textbf{How the steps are checked.} Every step has a written work order with acceptance lines. One agent builds it, and another, which did not write it, rebuilds it from an empty folder, runs the acceptance lines again, plants its own faults and looks for a wrong answer. The first round found blocking faults in steps~3, 4b, 5 and~7, each repaired. An agent's report is not evidence for a release; the gates decide that later, on the assembled tree.
 
 \textbf{What the maintainer's machine adds.} These rules lie outside the repository. A run whose result was not a pass holds further heavy runs until its cause is written down. On 23 December such a hold, caused by two typing mistakes in a checker's own trial files, stood for 11~minutes before anyone noticed. A watcher now names the cause of a hold to the coordinating agent within about two minutes and alerts the owner after five if nobody has taken it up; it never lifts a hold. A quick check of trial files before a heavy run is being introduced.
 

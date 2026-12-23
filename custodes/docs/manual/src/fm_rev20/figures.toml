@@ -199,3 +199,10 @@ paths = ["docs/plans/versions/v0.1.10/ABDUCTION_PLAN.md"]
 cited = "four kinds of analytics"
 reviewed = "2026-12-23"
 status = ["planned", "open"]
+
+[[figure]]
+label = "fig:caseroutes"
+source = "an invented case; both orders are recomputed by narrowing.py of the paper draft and proved as code_order"
+cited = "invented case, concept"
+reviewed = "2026-12-23"
+status = ["open"]

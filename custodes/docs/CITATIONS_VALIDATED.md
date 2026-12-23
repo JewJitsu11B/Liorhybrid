@@ -136,3 +136,16 @@ Not confirmed (F3b):
 | `eitergottlob1995` | T. Eiter and G. Gottlob, The complexity of logic-based abduction, Journal of the ACM 42(1) (1995) 3-42, doi:10.1145/200836.200838 | validated | `E V D C` | abduction is in general harder than deduction | Crossref, with abstract | 2026-12-23 |
 | `vanfraassen1989` | B. C. van Fraassen, Laws and Symmetry, Oxford University Press (1989), doi:10.1093/0198248601.001.0001 | validated | `E V D C` | the bad lot, as cited by douven_sep; the book itself not read | Crossref; the SEP entry | 2026-12-23 |
 | `baumsheehan1997` | R. Baum and W. Sheehan, In Search of Planet Vulcan, Plenum (1997), doi:10.1007/978-1-4899-6100-6 | validated | `E V D` | the search for Vulcan; the book itself not read, the facts read in an encyclopedia article | Crossref | 2026-12-23 |
+
+---
+
+## Field manual rev. 20: the history of a case (2026-12-23)
+
+Bibliographic data were read at Crossref; full texts were not read.
+
+| key | reference | status | checked | claim it supports | source | date |
+|---|---|---|---|---|---|---|
+| `doyle1979truth` | J. Doyle, A truth maintenance system, Artificial Intelligence 12(3) (1979) 231-272, doi:10.1016/0004-3702(79)90008-0 | validated | `E V D P` | records of what a conclusion rests on | Crossref | 2026-12-23 |
+| `dekleer1986assumption` | J. de Kleer, An assumption-based TMS, Artificial Intelligence 28(2) (1986) 127-162, doi:10.1016/0004-3702(86)90080-9 | validated | `E V D P` | records of what a conclusion rests on | Crossref | 2026-12-23 |
+| `nerode1958linear` | A. Nerode, Linear automaton transformations, Proceedings of the American Mathematical Society 9(4) (1958) 541-544, doi:10.1090/S0002-9939-1958-0135681-9 | validated | `E V D P` | two pasts are the same if no future tells them apart | Crossref | 2026-12-23 |
+| `ambrose1953theorem` | W. Ambrose and I. M. Singer, A theorem on holonomy, Transactions of the American Mathematical Society 75(3) (1953) 428-443, doi:10.1090/S0002-9947-1953-0063739-1 | validated | `E V D P` | holonomy as a notion of geometry | Crossref | 2026-12-23 |
