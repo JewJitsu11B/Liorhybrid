@@ -26,6 +26,10 @@ line per declaration of the module with the key of declcert.compute_keys, which 
 tool certificates by the Lean source of the check, theorem certificates (lemmacert) by the note that a failure to store
 one leaves. A source left in .work/certs with no verdict is `unknown`: it shows that a check began, not how it ended.
 
+A module certificate is about the declarations in its rows. The source is named by its hash: what its text means is
+decided by the notations and macros of the project, and no program here reads a statement from it (lemmacert does, from
+the .olean files).
+
 A record's content is what was checked; `run` holds when and where. The same content twice is one record and the
 first stays; different content under one key is refused. `record_sha256` is the hash of the whole record, `run`
 included: it shows an edit, not a forger who computes it again. What can be derived is therefore derived again: the
@@ -52,6 +56,7 @@ import sys
 import tempfile
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -490,7 +495,8 @@ class Pending:
 # ------------------------------------------------------------------ Lean modules: sources and .olean files
 
 def _packages(project: Path) -> tuple[dict[str, str], list[Path]]:
-    """name -> revision ("path" for a package given by a path), and the folders of the packages given by a path."""
+    """name -> revision ("path" for a package given by a path), and the folders of the packages given by a path; not those in
+    the .lake/packages of another project (physcheck takes Mathlib from there), which are not sources of this one."""
     m: object = json.loads((project / "lake-manifest.json").read_text(encoding="utf-8"))
     pk: object = m.get("packages", []) if schema.is_obj(m) else []
     revs: dict[str, str] = {}
@@ -499,8 +505,9 @@ def _packages(project: Path) -> tuple[dict[str, str], list[Path]]:
         if not schema.is_obj(p):
             continue
         revs[str(p.get("name"))] = str(p.get("rev") or "path")
-        if p.get("type") == "path" and "packages" not in Path(str(p.get("dir"))).parts:
-            dirs.append((project / str(p.get("dir"))).resolve())
+        d = Path(str(p.get("dir")))
+        if p.get("type") == "path" and (".lake", "packages") not in zip(d.parts, d.parts[1:]):
+            dirs.append((project / d).resolve())
     return revs, dirs
 
 
@@ -638,6 +645,17 @@ _SCOPE = re.compile(rf"(?<![\w.«'`])(?:(theorem|lemma|namespace)\s+{_NAME}|(sec
 _PRIVATE = re.compile(r"_private\.(?:.*?\.)?\d+\.")
 
 
+def shown(name: Iterable[str | int]) -> str:
+    """A declaration's name as text, with « » around a part that is not one word. Without them the one part of `«A.b»` reads
+    like the two of `A.b`, and a theorem named `«1 = 2»` like a statement."""
+    return ".".join(str(x) if isinstance(x, int) or re.fullmatch(r"[^\W\d][\w'!?]*", x) else f"«{x}»" for x in name)
+
+
+def _parts(name: str) -> list[str]:
+    """The parts of a name as a source writes it."""
+    return [quoted or word for quoted, word in re.findall(r"«([^»]*)»|([^.«»]+)", name)]
+
+
 def code_text(text: str) -> str:
     """Lean source without comments (block comments nest) and without the content of strings."""
     out: list[str] = []
@@ -677,30 +695,30 @@ def code_text(text: str) -> str:
 
 
 def theorem_names(text: str) -> list[str]:
-    """The full names of what `theorem` and `lemma` declare in a source: with the namespaces open there. What a macro
-    declares is not seen."""
+    """The full names, as `shown` writes them, of what `theorem` and `lemma` declare in a source: with the namespaces open
+    there. What a macro declares is not seen."""
     out: list[str] = []
     open_: list[str] = []           # one entry per name component; "" for a section or a mutual block
     for word, name, block, label in _SCOPE.findall(code_text(text)):
-        name = str(name).replace("«", "").replace("»", "").rstrip(".")
-        parts = len(str(label).rstrip(".").split("."))      # without a name: one
+        own = _parts(str(name))
+        parts = len(_parts(str(label))) or 1                # without a name: one
         if word == "namespace":
-            open_ += name.split(".")
+            open_ += own
         elif block == "end":
             del open_[max(0, len(open_) - parts):]
         elif block:
             open_ += [""] * (parts if block == "section" else 1)
-        elif name and not name.startswith("$"):
-            out.append(name.removeprefix("_root_.") if name.startswith("_root_.") else
-                       ".".join([*(x for x in open_ if x), name]))
+        elif own and not own[0].startswith("$"):
+            out.append(shown(own[1:] if own[0] == "_root_" else [*(x for x in open_ if x), *own]))
     return out
 
 
 def unmatched(text: str, theorems: Iterable[str]) -> list[str]:
     """Theorems the source declares and `theorems` does not hold, both by full name. The name Lean gives a private
-    theorem is compared without its prefix."""
-    held = {_PRIVATE.sub("", t, count=1) if t.startswith("_private.") else t for t in theorems}
-    return sorted(set(theorem_names(text)) - held)
+    theorem is compared without its prefix. A name that the source declares twice has to be held twice: beside a private
+    theorem of that name, a second one can fail without failing the build (`#guard_msgs (drop error) in`)."""
+    held = Counter(_PRIVATE.sub("", t, count=1) if t.startswith("_private.") else t for t in theorems)
+    return sorted((Counter(theorem_names(text)) - held).elements())
 
 
 # ------------------------------------------------------------------ module certificates
@@ -780,7 +798,7 @@ def _row_problems(h: Doc, rows: list[Doc]) -> list[str]:
         used |= set(deps)
     if imported != used - nodes.keys():
         out.append("the imported keys are not those the rows depend on")
-    thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r.get("kind") == "thm")
+    thms = sorted(shown(r["name"]) for r in rows if r.get("kind") == "thm")
     if h.get("theorems") != thms:
         out.append("the theorems listed in the header are not those of the rows")
     return out
@@ -877,6 +895,23 @@ def check_module(path: Path, project: Path | None = None, source: Path | None = 
         return [f"the project {proj} cannot be read: {type(e).__name__}: {e}"]
 
 
+def refuse_other_imports(project: Path, sources: dict[str, dict[str, str]]) -> None:
+    """Every module of the project that goes into the certificate must have been built on the imports its source names. Code of
+    the project that runs during a build can put a module on others: on one with a `propext` that says False, say, and without
+    Lean's own Init. The certificate would list that axiom as a permitted one, and would not name its source."""
+    sys.path.insert(0, str(api.root()))
+    from gates import g3_replay as g3
+    packages = [project, *_packages(project)[1]]
+    for m, s in sources.items():
+        o, src = next(f for g in packages if (f := olean_file(g, m)).is_file()), project / s["path"]
+        text = src.read_text(encoding="utf-8", errors="replace")
+        named = {*certbatch.imports_of(src), *(() if without_init(text) else ("Init",))}
+        built = g3.olean_imports(o, s["olean_sha256"])
+        if built is None or set(built) != named:
+            raise StoreError(f"{m} was built on {sorted(set(built or ()))}, and its source names {sorted(named)}: code that ran "
+                             "during the build changed it")
+
+
 def _replay(project: Path, module: str, work: Path) -> Doc:
     """In the child process: export, both kernels, cross-check and the .olean replay, all by gates/g3_replay.py."""
     sys.path.insert(0, str(api.root()))
@@ -918,7 +953,7 @@ def _replay(project: Path, module: str, work: Path) -> Doc:
                     "closure_sha256": g3._sha256_file(read),  # pyright: ignore[reportPrivateUsage]
                     "axioms": sorted(declcert.dotted(a) for a in axioms),
                     "lean_path": [str(project / d) for d in path.split(":") if d],
-                    "skipped": [declcert.dotted(tuple(json.loads(x))) for x in skipped if x.strip()]}
+                    "skipped": [shown(json.loads(x)) for x in skipped if x.strip()]}
     except (GateError, declcert.DeclCertError, OSError, KeyError, ValueError) as e:
         rep.fail(f"{label}: {type(e).__name__}: {e}")
     return out | {"findings": rep.findings, "notes": rep.notes, "reused": rep.reused}
@@ -963,6 +998,7 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
         text = (source or project / before[module]["path"]).read_text(encoding="utf-8", errors="replace")
         if without_init(text):
             raise StoreError(f"{module} begins with `prelude`: without Lean's own Init its axioms and notions can be others")
+        refuse_other_imports(project, before)       # the same .olean files are read again after the check
         packages, pins = _packages(project)[0], lemmacert.env_pins(project)
         t0 = time.monotonic()
         a = checker(project, module)
@@ -983,7 +1019,7 @@ def certify_module(module: str, project: Path, source: Path | None = None, out: 
             raise StoreError(f"{other[0]}: the kernels read another module of that name, not the one built from {project}: "
                              "a package has it too, and Lean looks there first")
         rows: list[Doc] = a["rows"]
-        thms = sorted(declcert.dotted(tuple(r["name"])) for r in rows if r["kind"] == "thm")
+        thms = sorted(shown(r["name"]) for r in rows if r["kind"] == "thm")
         top = _git_top(project)
         h: Doc = {"schema": MODULE_SCHEMA, "signed": False, "notice": NOTICE, "module": module,
                   "project": Path(os.path.relpath(project, top)).as_posix() if top else str(project),

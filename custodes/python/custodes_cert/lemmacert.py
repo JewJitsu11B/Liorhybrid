@@ -23,7 +23,12 @@ to be in the export that the kernels read, the axioms are those of that export, 
 code of the project, reads the statement from the .olean files. It prints with the notations of Init, Std and Lean
 only; a sum of Mathlib is printed as `s.sum fun x => f x`. As always in Lean, `statement_pp` leaves out instances and
 implicit arguments, and `2 + 2 = 5` is true with a suitable instance: `statement_full` is the text with everything shown.
-Lean's printer stops after 5,000 steps and writes `⋯` for what is left; `expr_hash` is that of the whole type.
+Lean's printer stops after 5,000 steps and writes `⋯` for what is left; `expr_hash` is that of the whole type. A name can
+be written like a statement, and Lean does not always print its quotes: such a statement is an ERROR (`unclear`).
+
+Code of the project runs when the root module is compiled, and can put it on another environment, in which DECL or an axiom
+says something else. So the statement is read a second time from the root module, with all of Lean's own modules loaded
+beside it: two declarations of one name that differ cannot be loaded together.
 
 Exit codes: 0 both kernels accept, 1 refused, 2 no verdict.
 
@@ -41,6 +46,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import uuid
 from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
@@ -56,6 +62,7 @@ RUN_SCHEMA = "custodes.g3run/1"
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 PINNED_BINARIES = ("lean", "leanchecker", "nanoda_bin")
 KERNELS_NOTE = "leanchecker and nanoda accept"      # the end of check_export's note when both kernels passed
+UNSEEN = ("Cc", "Cf", "Zl", "Zp")          # control and format characters: zero width, right to left, line ends
 UNSEALED = "no record_sha256, so an edit could not be seen; certify it again, the key stays"     # as before v0.1.9
 
 
@@ -245,6 +252,27 @@ def forPrinting (env : Environment) : IO Environment := do
     env := x.toEnvExtension.setState (asyncMode := .sync) env { s with importedEntries := entries, state }
   return env
 
+/-- Whether Lean writes this name so that it reads as nothing but a name. It leaves the quotes away from a name with ✝, macro
+scopes or `_inaccessible`, after # or ?, around a », and from a private name of another module (Name.toString, delabConst):
+with `private def «∀ (x : Nat), 1 = 2 ∨ x» : Prop := True` that name reads `∀ (x : Nat), 1 = 2 ∨ x✝`. A number in a name reads
+like a projection. -/
+def clear (n : Name) : Bool :=
+  let plain (s : String) := !s.isEmpty && isIdFirst s.front && s.toList.all isIdRest
+  let quoted := ".".intercalate <| n.components.map fun
+    | .str _ s => if plain s then s else s!"«{s}»" | .num _ i => toString i | .anonymous => ""
+  let own := (privateToUserName n.eraseMacroScopes).components.map fun | .str _ s => some s | _ => none
+  own.all (·.any plain) || (!n.hasMacroScopes && own.all (·.isSome) && n.toString == quoted)
+
+/-- The names in a text about to be printed that are not `clear`. A literal of type `Lean.Name` is printed as a name too. -/
+partial def unclear : Syntax → List String
+  | .ident _ _ n _ => if clear n then [] else [reprStr n]
+  | stx@(.node _ k args) =>
+    if k == nameLitKind then
+      let s := (stx.getArg 0).getAtomVal
+      if stx.isNameLit?.any (fun n => s!"`{n}" == s) then [] else [s]
+    else args.toList.flatMap unclear
+  | _ => []
+
 /-- The type as the kernels read it: the export has no metadata either, and a mark in it can hide half of a type. -/
 partial def bare (e : Expr) : Expr := e.replace fun | .mdata _ b => some (bare b) | _ => none
 
@@ -259,7 +287,13 @@ def main (args : List String) : IO UInt32 := do
     | .thmInfo _ => "theorem" | .defnInfo _ => "def" | _ => "other"
   let env ← forPrinting env
   let text (options : Options) : IO String := do
-    let (pp, _) ← (Meta.ppExpr (bare ci.type)).toIO { fileName := "<statement>", fileMap := default, options } { env }
+    let print : MetaM Format := do      -- Meta.ppExpr, and a text that cannot be printed is an error
+      let stx ← PrettyPrinter.delab (bare ci.type)
+      if let n :: _ := unclear stx then
+        throwError "the statement of {decl} holds a name that Lean prints without quotes, so that it can read as another \
+          statement: {n}"
+      PrettyPrinter.ppTerm stx
+    let (pp, _) ← print.toIO { fileName := "<statement>", fileMap := default, options } { env }
     return toString pp
   IO.FS.writeFile out (Json.mkObj [("hash", toString ci.type.hash), ("pp", ← text {}), ("full", ← text (pp.all.set {} true)),
     ("kind", kind), ("module", module.toString), ("levels", toJson (ci.levelParams.map toString))]).compress
@@ -287,10 +321,11 @@ def refuse_doubles(host: Path, path: str, lean: str, *also: str) -> None:
             raise GateError(f"{d} holds modules named like those of the toolchain or of this check: {', '.join(same)}")
 
 
-def _statement(decl: str, imports: list[str], host: Path, td: Path) -> dict[str, Any]:
-    """What STATEMENT reads of DECL. The pinned lean compiles and runs it without the project's LEAN_PATH, which is an
-    argument of it. It has the toolchain's folder first and the export has it last, hence refuse_doubles. `td` comes
-    after all of them, so a module AlexLemma of the project would be exported in place of the root."""
+def _statement(decl: str, modules: list[str], host: Path, td: Path) -> dict[str, Any]:
+    """What STATEMENT reads of DECL in these modules, of the project or of `td`. The pinned lean compiles and runs it
+    without the project's LEAN_PATH, which is an argument of it. It has the toolchain's folder first and the export has it
+    last, hence refuse_doubles. `td` comes after all of them, so a module AlexLemma of the project would be exported in
+    place of the root."""
     from gates import g3_replay as g3
     from gates.common import GateError, run as grun
     lean, path = g3.tool(host, "lean"), g3.lean_path(host, None)
@@ -298,10 +333,15 @@ def _statement(decl: str, imports: list[str], host: Path, td: Path) -> dict[str,
     src, out = td / "AlexInfo.lean", td / "x.statement"
     src.write_text(STATEMENT, encoding="utf-8")
     out.unlink(missing_ok=True)
-    r = grun(["env", "-u", "LEAN_PATH", lean, "--run", str(src), str(out), path, decl, *imports], host, 7200)
+    r = grun(["env", "-u", "LEAN_PATH", lean, "--run", str(src), str(out), f"{path}:{td}", decl, *modules], host, 7200)
     if r.returncode != 0 or not out.is_file():
         raise GateError(f"reading {decl} failed (rc {r.returncode}): {(r.stdout + r.stderr)[-1500:]}")
     info: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))
+    text = f"{info['pp']}{info['full']}".replace("\n", "")
+    unseen = sorted({f"U+{ord(c):04X}" for c in text if unicodedata.category(c) in UNSEEN})
+    if unseen:
+        raise GateError(f"the statement of {decl} holds signs that nobody sees, or that turn its text around: "
+                        f"{', '.join(unseen)}")
     return info
 
 
@@ -421,8 +461,9 @@ def _certify(decl: str, imports: list[str], store: Path, physcheck: Path | None)
                 rep.fail(f"lemma {decl}: the axiom {a} is only written like a permitted one")
             # check_export compares the export with the .olean environment and refuses to run without this list (PR 63)
             g3.olean_digests(host, ["AlexLemma"], td, dg, td)
-            if _statement(decl, imports, host, td) != info:     # the project was built again meanwhile
-                raise GateError(f"changed while the check ran: the statement of {decl}")
+            if _statement(decl, ["AlexLemma"], host, td) != info:
+                raise GateError(f"the root module, which the kernels read, holds another {decl}: the project was built again "
+                                "meanwhile, or its own code changed the root")
             g3.check_export(f"lemma {decl}", exp, roots, rep, td, None, host, time.monotonic() - t0, dg)
             exp.unlink()
             g3.check_olean(f"lemma {decl}", host, ["AlexLemma"], td, False, rep, td)

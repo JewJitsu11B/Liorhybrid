@@ -3,7 +3,8 @@ accepted tool certificate is stored by the command that accepts it, a Lean modul
 
     python -m custodes_cert.certhook start | post | stop [--root DIR]... [--state DIR]      (hook input on stdin)
 
-start  SessionStart: notes what is already missing, so that only later work counts as new.
+start  SessionStart: notes what is already missing, so that only later work counts as new. It comes again after a resume and a
+       compaction: what is newer than the session's first record is new then, too.
 post   PostToolUse and PostToolUseFailure of Bash and PowerShell. The command only decides whether to look; what is said
        comes from certstore.missing. Text in quotes that no shell runs is not a command.
 stop   Stop: blocks once per new item that is not stored, and never twice in one turn: a turn that a Stop hook already
@@ -212,7 +213,12 @@ def load(p: Path) -> Doc:
     except ValueError:
         o = {}
     d: Doc = o if schema.is_obj(o) else {}
-    return {"baseline": d.get("baseline", {}), "blocked": d.get("blocked", []), "told": d.get("told", [])}
+
+    def ids(v: object) -> list[str]:        # a file of another shape is no notes, and must not stop every later answer
+        return [str(x) for x in v] if schema.is_list(v) else []
+    base: object = d.get("baseline")
+    return {"baseline": {str(k): ids(v) for k, v in base.items() if schema.is_list(v)} if schema.is_obj(base) else {},
+            "blocked": ids(d.get("blocked")), "told": ids(d.get("told"))}
 
 
 def save(p: Path, st: Doc) -> None:
@@ -275,7 +281,7 @@ def answer(mode: str, data: Doc, roots: list[Path], state: Path | None) -> Doc |
     if mode == "start":
         cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
         for r in roots:
-            st["baseline"].setdefault(str(r), [i.id for i in certstore.missing([r], cloud=cloud)])
+            new_items(certstore.missing([r], cloud=cloud), r, st, data)     # sets the baseline of a folder without one
         save(sf, st)
         return None
     if mode == "post":

@@ -76,6 +76,12 @@ python3 -m custodes_cert.certstore missing
   trace (the `.trace` file beside the `.olean`) says was built; a file named with `--source` is held to the same. The
   `.olean` files must be those the trace says the build left: lake does not notice a replaced one. They must also be
   the ones that Lean loads: a package that has a module of the same name comes first, and the check is refused then.
+  Each must have been built on the imports that its source names: code of the project that runs during the build can put
+  a module on others, with a `propext` that says `False`.
+- The certificate is about the declarations in its lines. The source is named by its hash. What the source's text means
+  is decided by the notations and macros of the project, and `module` reads no statement from it: a project can have
+  `theorem T : 1 = 2` declare `True`. A theorem certificate, below, holds the statement itself. A theorem of the source that
+  the module does not hold is named as `not covered`; one that a macro declares is not seen.
 - `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
   dependency, pin or source, a theorem of the source that is not in the file (compared by full name), and a duplicate
   or dropped line. Each record holds the hash of all of itself, so any edited field is refused; a forger who computes
@@ -104,6 +110,12 @@ nothing. If it cannot be stored, the same is said as for a tool certificate, and
 - The statement is read from the `.olean` files by a program that runs no code of the project. It uses the notations of
   Lean itself only, because a project's notation can print `True` as `False`; a sum of Mathlib reads
   `s.sum fun x => f x`.
+- It is read twice: from the modules named, and from the root module that the kernels read. Code of the project runs while
+  that one is compiled, and could give it another DECL. A second declaration of a name that Lean has, `propext` or `Eq` for
+  example, is refused both times.
+- A name can be written like a statement, `«1 = 2»`. Lean leaves the quotes away in some cases (a `✝` in the name, a private
+  name, a name made by a macro, one after `#` or `?`). A statement with such a name is refused, and one with signs that nobody
+  sees or that turn the text around. Letters of two alphabets that look alike are not found.
 - `statement_pp` leaves out instances and implicit arguments, as always in Lean, and with a suitable instance `2 + 2 = 5`
   is true. `statement_full` is the same statement with everything shown. Where a text is too long for Lean's printer,
   `⋯` stands for the rest.

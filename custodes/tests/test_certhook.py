@@ -121,6 +121,32 @@ def test_a_second_start_keeps_the_first_baseline(box: SimpleNamespace) -> None:
     assert "module Paper" in box.hook("stop")["reason"]
 
 
+def test_a_start_in_the_middle_of_a_session_does_not_forgive_what_it_made(box: SimpleNamespace) -> None:
+    """The first start found no notes, or not this checkout; the one after a compaction finds what the session has made."""
+    box.build("Old")
+    os.utime(box.top / "paper/.lake/build/lib/lean/Old.olean", (1e9, 1e9))
+    box.build("New")
+    t = box.tmp / "t.jsonl"
+    t.write_text('{"timestamp":"2020-01-01T00:00:00.000Z"}\n')
+    box.hook("start", transcript_path=str(t))
+    out = box.hook("stop", transcript_path=str(t))
+    assert "New" in out["reason"] and "Old" not in out["reason"]
+
+
+@pytest.mark.parametrize("notes", [
+    "[]", "x", '{"baseline": [], "blocked": {}, "told": 1}', '{"baseline": {"%s": 5}, "blocked": null}',
+    '{"baseline": {"%s": [["x"]]}, "blocked": [["x"], 3], "told": [{}]}'])
+def test_notes_of_another_shape_do_not_stop_the_hook(box: SimpleNamespace, notes: str) -> None:
+    box.build("Paper")
+    f = ch.state_file("s1", box.store / "sessions")
+    f.parent.mkdir(parents=True)
+    f.write_text(notes.replace("%s", str(box.top)))
+    t = box.tmp / "t.jsonl"
+    t.write_text('{"timestamp":"2020-01-01T00:00:00Z"}\n')
+    assert "module Paper" in box.hook("stop", transcript_path=str(t))["reason"]
+    assert box.hook("stop", transcript_path=str(t)) == {} and "module Paper" in said(box.hook("post", BUILD))
+
+
 def test_a_check_with_no_recorded_end_never_blocks(box: SimpleNamespace) -> None:
     """A source of a check without a verdict is `unknown`: refused, stopped or still running."""
     box.hook("start")

@@ -28,6 +28,7 @@ for _p in (str(REPO / "python"), str(REPO)):
 from custodes_cert import (api, certbatch, certhook, certstore as cs, declcert, emit, leansetup, lemmacert, run, schema,  # noqa: E402
                            sign, workspace)
 from gates import g3_replay as g3  # noqa: E402
+from tools import key_screen  # noqa: E402
 
 EXPORT = REPO / "gates" / "fixtures" / "declledger" / "_export" / "x.ndjson"
 TOOLCHAIN = (REPO / "lean" / "lean-toolchain").read_text(encoding="utf-8").strip()
@@ -740,12 +741,12 @@ def _answer(own: list[declcert.Name], root: Path = REPO) -> dict[str, Any]:
             "closure_sha256": g3._sha256_file(EXPORT), "axioms": ["propext"], "skipped": []}  # pyright: ignore[reportPrivateUsage]
 
 
-def built(proj: Path, name: str, src: Path) -> None:
-    """What `lake build` leaves: an .olean file and the trace that names the source and holds the hash of its text and
-    the hash of the .olean file."""
+def built(proj: Path, name: str, src: Path, imports: list[str] | None = None) -> None:
+    """What `lake build` leaves: an .olean file with the imports of the source and Init (or `imports`), and the trace that
+    names the source and holds the hash of its text and the hash of the .olean file."""
     o = cs.olean_file(proj, name)
     o.parent.mkdir(parents=True, exist_ok=True)
-    o.write_bytes(b"olean " + name.rsplit(".", 1)[-1].encode())
+    o.write_bytes(key_screen.fake_olean(["Init", *certbatch.imports_of(src)] if imports is None else imports, name))
     o.with_suffix(".trace").write_text(json.dumps({"schemaVersion": "2025-09-10", "outputs": {"m": False, "o": [
         cs.lake_hash(o.read_bytes()) + ".olean"]}, "inputs": [
         ["deps", [["imports", "00000000000006bb"]]], ["Lean 4.35.0", "407ce514b71d5a10"],
@@ -1206,6 +1207,21 @@ def test_the_replay_answers_with_the_rows_of_the_module(module: SimpleNamespace,
     assert certify(module, checker=always(a))["verdict"] == "ACCEPT"
 
 
+@pytest.mark.parametrize("name", ["Main", "Base"])
+@pytest.mark.parametrize("change", ["one more", "without Init", "another", "unreadable"])
+def test_a_module_that_was_built_on_other_imports_is_refused(module: SimpleNamespace, name: str, change: str) -> None:
+    """Code of the project ran during the build (`setEnv`): the module is built on one whose propext says False, or whose `=`
+    holds for all. The certificate would name neither, and call that propext a permitted axiom."""
+    src = module.proj / "Paper" / f"{name}.lean"
+    named = ["Init", *certbatch.imports_of(src)]
+    built(module.proj, f"Paper.{name}", src, {"one more": [*named, "Paper.Evil"], "without Init": named[1:],
+                                              "another": ["Init", "Paper.Evil"], "unreadable": ["Init", "a..b"]}[change])
+    r = certify(module)
+    assert r["verdict"] == "ERROR" and f"Paper.{name} was built on" in r["reasons"][0] and files(module.store) == [], r
+    built(module.proj, f"Paper.{name}", src, [*reversed(named), "Init"])        # the order and a repetition say nothing
+    assert certify(module)["verdict"] == "ACCEPT"
+
+
 @pytest.mark.parametrize("k, why", [({"built": 3}, "lake build +Paper.Main"), ({"kernels": "nanoda rejects (rc 1)"}, "rejects")])
 def test_the_replay_reports_a_refusal(module: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                       k: dict[str, Any], why: str) -> None:
@@ -1247,6 +1263,16 @@ def test_a_module_that_declares_an_axiom_is_refused(module: SimpleNamespace, mon
         assert r["verdict"] == "ACCEPT", r
     else:
         assert r["verdict"] == "ERROR" and r["reasons"] == ["the module declares an axiom: N.more"] and files(module.store) == []
+
+
+def test_a_package_given_by_a_path_counts_whatever_its_folder_is_called(module: SimpleNamespace) -> None:
+    """Its modules are sources of the certificate. Only what lies in the .lake/packages of another project is that one's."""
+    dirs = {"a": "../packages/a", "b": "../lean/.lake/packages/b", "c": "../c"}
+    (module.proj / "lake-manifest.json").write_text(json.dumps({"packages": [
+        {"name": n, "type": "path", "dir": d} for n, d in dirs.items()]}))
+    names, folders = cs._packages(module.proj)  # pyright: ignore[reportPrivateUsage]
+    assert names == {"a": "path", "b": "path", "c": "path"}
+    assert folders == [module.proj.parent / "packages" / "a", module.proj.parent / "c"]
 
 
 OWN_INIT = "begins with `prelude`"
@@ -1343,10 +1369,29 @@ private lemma c' : p := q  protected theorem «odd name» : True := x
 def s := "theorem no4 \\" theorem no5" ++ r#"theorem no6 " "# ; def ch := '"' theorem d{x : Nat} : y := z
 theorem _root_.e: True := x  `(theorem $n : True := x)  def mytheorem f := 1
 '''
-    assert cs.theorem_names(src) == ["A.b", "c'", "odd name", "d", "e"]
-    assert cs.unmatched(src, ["A.b", "_private.M.N2.0.c'", "odd name", "d", "e"]) == []
-    assert cs.unmatched(src, ["A.b", "xc'", "odd name", "d", "e"]) == ["c'"]
-    assert cs.unmatched(src, ["N.A.b", "c'", "odd name", "d", "e"]) == ["A.b"]
+    assert cs.theorem_names(src) == ["A.b", "c'", "«odd name»", "d", "e"]
+    assert cs.unmatched(src, ["A.b", "_private.M.N2.0.c'", "«odd name»", "d", "e"]) == []
+    assert cs.unmatched(src, ["A.b", "xc'", "«odd name»", "d", "e"]) == ["c'"]
+    assert cs.unmatched(src, ["N.A.b", "c'", "«odd name»", "d", "e"]) == ["A.b"]
+
+
+def test_a_name_that_is_only_written_alike_covers_nothing(module: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Beside `theorem «A.b» : True`, or a private A.b, a false A.b can fail and the module still be built."""
+    assert [cs.shown(n) for n in (("A", "b"), ("A.b",), ("1 = 2",), ("a", 1, "h₁'"), ("_x!", "é?"), ("",))] == [
+        "A.b", "«A.b»", "«1 = 2»", "a.1.h₁'", "_x!.é?", "«»"]
+    failed = "#guard_msgs (drop error) in\ntheorem A.b : 1 = 2 := by decide\n"
+    assert cs.unmatched("theorem «A.b» : True := trivial\n" + failed, ["«A.b»"]) == ["A.b"]
+    assert cs.unmatched("private theorem A.b : True := trivial\n" + failed, ["_private.M.0.A.b"]) == ["A.b"]
+    assert cs.unmatched("theorem A.«b» : True := trivial", ["A.b"]) == cs.unmatched(failed, ["A.b"]) == []
+    assert cs.theorem_names("namespace «a.b».C\ntheorem x : p := q\nend «a.b».C\ntheorem _root_.«y z» : p := q") == [
+        "«a.b».C.x", "«y z»"]
+    more = _facts() | {("1 = 2",): declcert.Facts("thm", "c" * 64, "d" * 64, frozenset({("1 = 2",)}), frozenset({("Nat",)}))}
+    monkeypatch.setitem(globals(), "_facts", always(more))
+    module.src.write_text(module.src.read_text() + "theorem «1 = 2» : True := trivial\n")
+    built(module.proj, "Paper.Main", module.src)
+    r = certify(module, checker=always(module.answer | _answer([*module.own, ("1 = 2",)])))
+    h = cs.read_module(Path(r["stored"]).read_bytes())[0]
+    assert "«1 = 2»" in h["theorems"] and "1 = 2" not in h["theorems"] and h["text_unmatched"] == [], h
 
 
 def test_theorem_names_are_full_names() -> None:
@@ -1393,7 +1438,7 @@ def test_missing_names_modules_by_content(module: SimpleNamespace) -> None:
     assert names() == ["Paper.Base"]
     base = cs.olean_file(module.proj, "Paper.Base")
     held, st = base.read_bytes(), base.stat()
-    base.write_bytes(b"olean Basf")                         # an import was rebuilt with other content: the old
+    base.write_bytes(held[:-1] + b"f")                      # an import was rebuilt with other content: the old
     os.utime(base, ns=(st.st_atime_ns, st.st_mtime_ns))     # certificate is about another closure, whatever the time says
     assert names() == ["Paper.Base", "Paper.Main"]
     base.write_bytes(held)

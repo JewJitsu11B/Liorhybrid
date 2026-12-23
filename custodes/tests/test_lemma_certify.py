@@ -1,7 +1,7 @@
 """`lemmacert.certify` through the real gates/g3_replay.check_export (R040; broken on main from PR 63 to v0.1.9, because the
 only test replaced that function). Without Lean: the export is the committed fixture, the .olean digest list is made from
-it, and the two kernels are small scripts that answer as the real ones do. Four tests run the real toolchain, and one of
-them the real kernels."""
+it, and the two kernels are small scripts that answer as the real ones do. The tests marked lean_kernel run the real
+toolchain, and one of them the real kernels."""
 from __future__ import annotations
 
 import json
@@ -207,10 +207,11 @@ def test_the_mathlib_pin_is_that_of_the_project_that_was_checked(tmp_path: Path)
 def test_the_statement_is_read_without_the_project(lemma: SimpleNamespace) -> None:
     """The program is the same for every theorem and imports Lean alone. The pinned lean runs it without the project's
     LEAN_PATH, which is an argument, as the names are."""
-    assert lemma.certify()["verdict"] == "PASS" and len(lemma.reads) == 2
-    for cmd, program in lemma.reads:
+    assert lemmacert.certify("twice_zero", ["M.A"], lemma.store)["verdict"] == "PASS" and len(lemma.reads) == 2
+    for (cmd, program), module in zip(lemma.reads, ("M.A", "AlexLemma")):       # the second time, what the kernels read
         assert program == lemmacert.STATEMENT and cmd[:3] == ["env", "-u", "LEAN_PATH"]
-        assert cmd[3:5] == [g3.tool(REPO, "lean"), "--run"] and cmd[7:] == [lemma.path, "twice_zero"]
+        assert cmd[3:5] == [g3.tool(REPO, "lean"), "--run"] and cmd[8:] == ["twice_zero", module]
+        assert cmd[7] == f"{lemma.path}:{Path(cmd[6]).parent}"
     assert [x for x in lemmacert.STATEMENT.splitlines() if "import " in x] == ["import Lean"]
 
 
@@ -235,14 +236,16 @@ def test_modules_named_like_the_toolchains_are_refused(lemma: SimpleNamespace, t
 @pytest.mark.parametrize("change", [{"pp": "1 = 2"}, {"hash": "2"}, {"module": "N"}, {"full": "@Eq.{1} Int ..."}])
 def test_a_statement_that_changes_during_the_check_is_not_certified(lemma: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
                                                                     change: dict[str, Any]) -> None:
-    """Another session builds the project while the export is made: the text would be of one build, the proof of another."""
+    """Another session builds the project while the export is made: the text would be of one build, the proof of another. Or
+    code of the project gives the root module another theorem of that name."""
     real = g3.olean_digests
 
     def built_again(*a: Any) -> None:
         real(*a)
         lemma.said = SAID | change
     monkeypatch.setattr(g3, "olean_digests", built_again)
-    assert lemma.certify() == {"verdict": "ERROR", "reasons": ["changed while the check ran: the statement of twice_zero"]}
+    r = lemma.certify()
+    assert r["verdict"] == "ERROR" and "the kernels read, holds another twice_zero" in r["reasons"][0], r
     assert not lemma.store.exists()
 
 
@@ -255,6 +258,18 @@ def test_the_first_reading_is_not_taken_for_the_second(lemma: SimpleNamespace, m
     monkeypatch.setattr(g3, "olean_digests", gone)
     r = lemma.certify()
     assert r["verdict"] == "ERROR" and r["reasons"][0].startswith("reading twice_zero failed") and not lemma.store.exists()
+
+
+@pytest.mark.parametrize("field", ["pp", "full"])
+@pytest.mark.parametrize("char, code", [("\u202e", "U+202E"), ("\u200b", "U+200B"), ("\u2028", "U+2028"), ("\r", "U+000D"),
+                                        ("\x1b", "U+001B")])
+def test_a_statement_with_a_sign_that_nobody_sees_is_refused(lemma: SimpleNamespace, field: str, char: str, code: str) -> None:
+    """A name or a string can hold them: the text can then look like another, on a terminal or in a browser."""
+    lemma.said = SAID | {field: f"2 + 2\n = «{char}4»"}
+    r = lemma.certify()
+    assert r["verdict"] == "ERROR" and r["reasons"][0].endswith(code) and not lemma.store.exists(), r
+    lemma.said = SAID | {field: "∀ (α₁ : Type u),\n  «a b» = 'é'"}
+    assert lemma.certify()["verdict"] == "PASS"
 
 
 @pytest.mark.parametrize("change, why", [
@@ -649,6 +664,45 @@ theorem Toy.assumed : (1 : Nat) = 2 := «Quot.sound».elim
 """,
     "Given": """theorem Toy.given : @HAdd.hAdd Nat Nat Nat ⟨fun _ _ => 5⟩ 2 2 = 5 := rfl
 def Toy.odd : Prop := True
+""",
+    "Setenv": """import Lean
+open Lean Elab Command
+set_option debug.skipKernelTC true in
+theorem Toy.swapped : (1 : Nat) = 2 := by decide +kernel
+elab_rules : command
+  | `(command| theorem $n:declId : $_ := $_) => do
+    if n.raw[0].getId != `AlexRoot then throwUnsupportedSyntax
+    setEnv (← importModules #[{ module := `Init }] {})
+    liftCoreM do
+      addDecl <| .thmDecl { name := `Toy.swapped, levelParams := [], type := mkConst ``True, value := mkConst ``True.intro }
+      addDecl <| .thmDecl { name := `AlexRoot, levelParams := [], type := mkConst ``True, value := mkConst `Toy.swapped }
+""",
+    "Names": """import Lean
+def «∀ (x✝ : Nat), 1 = 2» : Prop := True
+theorem Names.dagger : «∀ (x✝ : Nat), 1 = 2» := True.intro
+theorem Names.bound : ∀ «x : Nat), 1 = 2 ∧ ∀ (x✝» : Nat, True := fun _ => True.intro
+private def «∀ (x : Nat), 1 = 2 ∨ x» : Prop := True
+theorem Names.hidden : «∀ (x : Nat), 1 = 2 ∨ x» := True.intro
+def «1 = 2 ∧ 3 = 4»._inaccessible : Prop := True
+theorem Names.inaccessible : «1 = 2 ∧ 3 = 4»._inaccessible := True.intro
+def Nat.«#1 ∧ 1 = 2» (n : Nat) : Prop := n = n
+theorem Names.hash : ∀ n : Nat, n.«#1 ∧ 1 = 2» := fun _ => rfl
+def Nat.«?x ∧ 1 = 2» (n : Nat) : Prop := n = n
+theorem Names.ask : ∀ n : Nat, n.«?x ∧ 1 = 2» := fun _ => rfl
+theorem Names.literal : Lean.Name.str .anonymous "a = `a ∧ 1 = 2 ∧ `b✝" = Lean.Name.str .anonymous "a = `a ∧ 1 = 2 ∧ `b✝" := rfl
+theorem Names.level.{«0 → 1 = 2 → Type u✝»} : ∀ α : Type «0 → 1 = 2 → Type u✝», α = α := fun _ => rfl
+def «a\u202e» : Prop := True
+theorem Names.turned : «a\u202e» := True.intro
+def «1 = 2» : Prop := True
+theorem Honest.quoted : «1 = 2» := True.intro
+private def two : Nat := 2
+theorem Honest.hidden : two + 1 = 3 := rfl
+theorem Honest.anon.{u} {α : Type u} [Inhabited α] : ∀ _ : α, ∀ n₁ m' : Nat, (default : α) = default ∧ n₁ + m' = m' + n₁ :=
+  fun _ n m => ⟨rfl, Nat.add_comm n m⟩
+def Toy.from (n : Nat) : Nat := n
+theorem Honest.keyword : ∀ «at» : Nat, Toy.from «at» = «at» := fun _ => rfl
+theorem Honest.names : `a.b = Lean.Name.str `a "b" := rfl
+theorem Honest.strings : "a «c» ✝".length = 7 ∧ 'x' = 'x' := ⟨rfl, rfl⟩
 """}
 
 
@@ -685,6 +739,33 @@ def test_a_project_cannot_change_how_a_statement_reads(toy: Path, tmp_path: Path
     # as the certificate of 17 December has it: another text or hash would be another key for the same theorem
     i = read("Nat.add_comm")
     assert (i["hash"], i["pp"], i["module"]) == ("1387679959", "∀ (n m : Nat), n + m = m + n", "Init.Data.Nat.Basic")
+
+
+@pytest.mark.lean_kernel
+@needs_toolchain
+def test_a_name_cannot_read_like_a_statement(toy: Path, tmp_path: Path) -> None:
+    """All of these are true. Lean leaves the quotes away from the first eight, and `∀ (x✝ : Nat), 1 = 2` is what one reads."""
+    def read(decl: str) -> dict[str, Any]:
+        return lemmacert._statement(decl, ["Toy.Names"], toy, tmp_path)  # pyright: ignore[reportPrivateUsage]
+    for d in ("dagger", "bound", "hidden", "inaccessible", "hash", "ask", "literal", "level"):
+        with pytest.raises(GateError, match=f"the statement of Names.{d} holds a name that Lean prints without quotes"):
+            read(f"Names.{d}")
+    with pytest.raises(GateError, match=r"signs that nobody sees.*U\+202E"):
+        read("Names.turned")
+    assert {d: read(f"Honest.{d}")["pp"] for d in ("quoted", "hidden", "anon", "keyword", "names", "strings")} == {
+        "quoted": "«1 = 2»", "hidden": "two✝ + 1 = 3", "keyword": "∀ («at» : Nat), Toy.from «at» = «at»", "names": "`a.b = `a.b",
+        "anon": "∀ {α : Type u} [inst : Inhabited α] (x : α) (n₁ m' : Nat), default = default ∧ n₁ + m' = m' + n₁",
+        "strings": '"a «c» ✝".length = 7 ∧ \'x\' = \'x\''}
+
+
+@pytest.mark.lean_kernel
+@needs_toolchain
+def test_the_root_module_cannot_hold_another_theorem_of_that_name(toy: Path, lemma: SimpleNamespace) -> None:
+    """Code of the project runs while the root module is compiled, and puts it on Init alone, with a true Toy.swapped. The
+    kernels accept that one; the text read first says 1 = 2."""
+    lemma.with_lean()
+    r = lemmacert.certify("Toy.swapped", ["Toy.Setenv"], lemma.store, toy)
+    assert r["verdict"] == "ERROR" and "holds another Toy.swapped" in r["reasons"][0] and not lemma.store.exists(), r
 
 
 @pytest.mark.lean_kernel
