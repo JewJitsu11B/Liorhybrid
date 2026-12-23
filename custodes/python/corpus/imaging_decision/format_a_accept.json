@@ -1,0 +1,41 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.mod_conditional",
+ "field": "Q",
+ "data": {
+  "n": 3,
+  "x": 1,
+  "tau": "4",
+  "stratum": {
+   "d": [
+    [
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "inf",
+     "0",
+     "0"
+    ],
+    [
+     "inf",
+     "inf",
+     "0"
+    ]
+   ],
+   "pts": [
+    0,
+    2
+   ],
+   "vals": [
+    "12",
+    "5"
+   ]
+  },
+  "L": "5",
+  "U": "12",
+  "verdict": "accept"
+ },
+ "sha256": "40a1e394d7fb7137f057cb61abe828bda03d4736399c9bda52800c1590d5c8a0"
+}
