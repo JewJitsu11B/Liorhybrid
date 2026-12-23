@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   detect:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
       run: ${{ steps.v.outputs.run }}
@@ -81,7 +81,7 @@ jobs:
   update:
     needs: detect
     if: needs.detect.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       VERSION: ${{ needs.detect.outputs.version }}

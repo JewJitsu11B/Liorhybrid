@@ -9,7 +9,9 @@
 - when paired with custodes' Lean project, shared packages are at the same commit on both sides;
 - a `path` requirement is allowed only into the paired custodes project (whose own pins this gate
   checks), never elsewhere;
-- declared Python packages are installed at exactly the declared versions.
+- declared Python packages are installed at exactly the declared versions;
+- when the target names a `[python] lock`, the whole installed distribution set equals that lock by name and
+  version: nothing missing, nothing drifted, nothing extra except `[python] lock_extra` (pinning audit item 4).
 """
 from __future__ import annotations
 
@@ -124,7 +126,8 @@ def gate() -> int:
                 rep.fail(f"pairing: {n} at {revs[n][:10]} in target but {crevs[n][:10]} in custodes")
         if "mathlib" not in crevs:
             rep.fail("pairing: custodes Lean project does not resolve mathlib")
-    pins: dict[str, str] = t.cfg.get("python", {}).get("requires", {})
+    py: Table = t.cfg.get("python", {})
+    pins: dict[str, str] = py.get("requires", {})
     for pkg, want in pins.items():
         try:
             have = metadata.version(pkg)
@@ -132,8 +135,62 @@ def gate() -> int:
             rep.fail(f"python: {pkg} not installed (want {want})"); continue
         if have != want:
             rep.fail(f"python: {pkg} {have} installed, pinned {want}")
+    lock: str | None = py.get("lock")
+    if lock:
+        extra: list[str] = py.get("lock_extra", [])
+        python_lock_checks(rep, t.rel_to_cfg(lock), installed(), extra)
     rep.note(f"lean packages pinned: {len(revs)}")
     return rep.finish()
+
+
+def canon(name: str) -> str:
+    """A distribution name in PEP 503 normal form (`Typing_Extensions` and `typing-extensions` are one name)."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+LOCK_LINE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)")
+
+
+def read_lock(path: Path) -> dict[str, str]:
+    """{canonical name: version} of a hash lock (`name==version --hash=...` lines; comments and blanks skipped)."""
+    out: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = LOCK_LINE.match(line)
+        if m is None:
+            raise GateError(f"{path.name}: not a `name==version` line: {line[:80]!r}")
+        out[canon(m[1])] = m[2]
+    return out
+
+
+def installed() -> dict[str, str]:
+    """{canonical name: version} of every distribution the running interpreter can import from."""
+    out: dict[str, str] = {}
+    for d in metadata.distributions():
+        name = d.metadata["Name"]
+        if name:
+            out[canon(name)] = d.version
+    return out
+
+
+def python_lock_checks(rep: Report, lock: Path, have: dict[str, str], extra: list[str]) -> None:
+    """The whole installed set equals the lock by name and version (pinning audit item 4): every locked package
+    at its locked version, and nothing installed that the lock does not name, except `extra` (the project
+    itself, installed from the checkout rather than from the lock)."""
+    if not lock.is_file():
+        rep.fail(f"python lock: {lock} does not exist"); return
+    want = read_lock(lock)
+    allowed = {canon(e) for e in extra}
+    for n in sorted(want):
+        if n not in have:
+            rep.fail(f"python lock: {n} {want[n]} is in the lock but not installed")
+        elif have[n] != want[n]:
+            rep.fail(f"python lock: {n} {have[n]} installed, lock {want[n]}")
+    for n in sorted(set(have) - set(want) - allowed):
+        rep.fail(f"python lock: {n} {have[n]} installed, not in the lock")
+    rep.note(f"python lock: {len(want)} packages compared by name and version with {lock.name}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+name = "fx"
+root = "."
+[lean]
+project = "proj"
+toolchain = "leanprover/lean4:v4.35.0"
+[python]
+# the real hash lock: the venv G0 runs in must equal it (pinning audit item 4)
+lock = "../../../../tools/requirements-lock.txt"
+lock_extra = ["custodiet-scientiam"]

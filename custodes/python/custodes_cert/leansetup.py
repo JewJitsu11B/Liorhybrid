@@ -13,7 +13,7 @@ Everything goes into one folder, CUSTODIET_LEAN_HOME (default ~/.cache/custodiet
 
 Steps: (1) the Lean project's files, from the release archive of this version on GitHub (or --source), each
 checked against data/lean_manifest.json (sha256 of every file; a missing or different file refuses the setup);
-(2) elan, from its official installer, into elan/; (3) the toolchain named by lean-toolchain; (4) `lake exe cache
+(2) elan, from its official installer at a fixed commit, checked against its sha256 before it runs, into elan/; (3) the toolchain named by lean-toolchain; (4) `lake exe cache
 get` (the Mathlib build cache); (5) `lake build Custodes` (every emitted certificate imports Custodes, so the
 kernel layer needs the whole library built); (6) the package link; (7) the marker. A rerun runs every step again;
 elan, the cache and lake skip what is already in place. Afterwards a workspace's Lean steps find it (their [tool.lean] probe is `status`), `custodiet selftest
@@ -48,7 +48,11 @@ MANIFEST_SCHEMA = "custodes.leanmanifest/1"
 MANIFEST = Path(__file__).resolve().parent / "data" / "lean_manifest.json"
 REPO = "JewJitsu11B/custodiet-scientiam"
 ARCHIVE_URL = "https://github.com/" + REPO + "/archive/refs/tags/v{version}.tar.gz"
-ELAN_INIT_URL = "https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh"
+# elan v4.5.0's installer at a fixed commit, checked against its sha256 before it runs: the same pair that
+# custodes/.github/workflows/verify.yml uses. A change is a reviewed edit of both constants (and of verify.yml).
+ELAN_INIT_COMMIT = "36ddaff586712bd1b667caf5ee2a55137eb5a89a"
+ELAN_INIT_SHA256 = "a620ff1641616222c8d37c54845492004bb84d6877cdbc944dd65c1aa685bf53"
+ELAN_INIT_URL = "https://raw.githubusercontent.com/leanprover/elan/" + ELAN_INIT_COMMIT + "/elan-init.sh"
 SETUP_LINE = "custodiet setup lean"
 # the project files besides the .lean sources that the manifest pins (the toolchain, the dependency lock, the lake file)
 PROJECT_FILES = ("lean-toolchain", "lake-manifest.json", "lakefile.toml")
@@ -221,6 +225,15 @@ def download(url: str, dest: Path) -> None:
         raise SetupError(f"download of {url} failed: {e}") from e
 
 
+def check_elan_installer(script: Path) -> None:
+    """Refuse (and delete) a downloaded elan installer whose sha256 is not ELAN_INIT_SHA256; it never runs."""
+    got = hashlib.sha256(script.read_bytes()).hexdigest()
+    if got != ELAN_INIT_SHA256:
+        script.unlink(missing_ok=True)
+        raise SetupError(f"step 2: the elan installer from {ELAN_INIT_URL} has sha256 {got}, expected "
+                         f"{ELAN_INIT_SHA256}; refusing to run it")
+
+
 def package_version() -> str | None:
     try:
         from importlib.metadata import version
@@ -355,6 +368,7 @@ def setup(plan: Plan, *, run: Run = run_cmd, get: Download = download, say: Call
             elan_home.mkdir(parents=True, exist_ok=True)
             script = h / "elan-init.sh"
             get(ELAN_INIT_URL, script)
+            check_elan_installer(script)
             code, tail = run(["sh", str(script), "-y", "--no-modify-path", "--default-toolchain", "none"], h, env)
             if code != 0 or not elan.is_file():
                 raise SetupError(f"step 2: the elan installer exited {code}: {tail[-400:]}")

@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: |
           python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --no-pdf
           python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --no-pdf --check
@@ -23,3 +23,10 @@ jobs:
           python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --no-pdf --check
       - name: drafts record (custodes/docs/drafts/README.md)
         run: python3 custodes/tools/drafts.py check
+  action-pins:
+    # every `uses:` pinned by a 40-hex commit, no `-latest` runner, in both repositories' workflow folders
+    # (pinning audit items 1 and 6)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 custodes/tools/check_action_pins.py .github/workflows custodes/.github/workflows

@@ -24,7 +24,7 @@ concurrency:
 jobs:
   pytest:
     name: custodes pytest and type checks (no Lean, no GPU, no signing key)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     defaults:
       run:
