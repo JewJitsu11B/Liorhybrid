@@ -422,6 +422,40 @@ def test_a_table_after_another_map_and_the_smallest_sizes() -> None:
     assert why({"claim": "level_factor", "base_size": [2, 1], "level_size": [1, 1], "factor": ["2", "1"]}, {}) == ""
 
 
+def test_a_table_has_no_entry_below_its_first() -> None:
+    """The one value without an entry is -1: a table read from its end would answer it with the last entry."""
+    given, last_for_first = Raw(3, 1, 1, 8, (0, 1, 2)), Raw(3, 1, 1, 8, (9, 5, 7))
+    maps: list[Claim] = [{"map": "affine", "factor": "1", "offset": "-1"}, {"map": "table", "entries": ["5", "7", "9"]}]
+    with pytest.raises(Refused, match="^map_unknown$"):
+        measure.apply(maps, given)
+    a, b = raw_bytes(given), raw_bytes(last_for_first)
+    claim = {**STAGE, "input": ref("a", a), "actual": ref("b", b), "ideal": maps, "e": "0", "sum": "0"}
+    assert why(claim, {"a": a, "b": b}) == "map_unknown: a table without an entry for -1"
+    assert why({**claim, "ideal": [{**maps[0], "offset": "0"}, maps[1]], "e": "4", "sum": "8"}, {"a": a, "b": b}) == ""
+
+
+def test_an_ideal_has_at_most_64_maps() -> None:
+    """64 maps of each kind are decided; one more is refused by name, in both files, before an image is opened."""
+    given = Raw(3, 2, 1, 8, (0, 10, 20, 30, 40, 50))
+    data, table = raw_bytes(given), [str(v) for v in range(256)]
+    stencils: list[measure.Map] = [{**STENCIL, "axis": axis, "border": border} for axis in "xy" for border in ("ring", "edge")]
+    for m in (*stencils, {"map": "affine", "factor": "1", "offset": "0"}, {"map": "table", "entries": table}, {"map": "blocks", "size": 1}):
+        claim = measure.measure_stage("s", given, given, [m] * 64)
+        assert claim["e"] == claim["sum"] == "0" and why(claim, {"s_input.raw": data, "s_actual.raw": data}) == ""
+        for n in (65, 1200):
+            assert why({**claim, "ideal": [m] * n}, {}) == f"ideal_too_long: {n} maps, at most 64"
+            with pytest.raises(Refused, match="^ideal_too_long$"):
+                measure.apply([m] * n, given)
+
+
+def test_a_claim_nested_too_deep_is_no_missing_file() -> None:
+    deep: list[object] = []
+    for _ in range(200_000):
+        deep = [deep]
+    assert why(deep, {}).startswith("value_malformed: ")
+    assert why({**STAGE, "e": deep}, STAGE_FILES).startswith("value_malformed: ")
+
+
 def test_the_place_and_the_direction_of_a_kernel() -> None:
     """Entry j of a kernel of width 2r + 1 weighs the sample j - r places to the right or down; both borders, both axes."""
     v = [1, 2, 4, 8]

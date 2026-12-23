@@ -32,6 +32,7 @@ Map = Mapping[str, object]
 Claim = dict[str, object]
 KEYS = {"stencil": {"map", "axis", "kernel", "border"}, "affine": {"map", "factor", "offset"}, "table": {"map", "entries"},
         "blocks": {"map", "size"}}
+MOST_MAPS = 64      # in one ideal; the checker refuses a longer one
 
 
 # ---- the exact ideal ----
@@ -92,6 +93,8 @@ def _blocks(m: Map, v: list[Fraction], w: int, h: int, c: int) -> tuple[list[Fra
 
 def _ideal(maps: Sequence[Map], raw: Raw) -> tuple[list[Fraction], int, int]:
     """The samples of the exact ideal with its width and height."""
+    if len(maps) > MOST_MAPS:
+        raise Refused("ideal_too_long", f"{len(maps)} maps, at most {MOST_MAPS}")
     v, w, h, c = [Fraction(s) for s in raw.samples], raw.width, raw.height, raw.channels
     for i, m in enumerate(maps):
         kind = m.get("map")

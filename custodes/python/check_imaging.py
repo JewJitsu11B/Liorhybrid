@@ -20,14 +20,15 @@ The keys of each kind are a closed list. What is decided, and what is not said:
                   All differences add up to exactly `sum`, whatever the source. No bound for other images.
   pyramid_level   base, level, steps, ideal, source, bound: the level is ceil(W / 2^steps) x ceil(H / 2^steps), and every
                   sample is within `bound` of the ideal: `block_mean` (means over blocks of 2^steps) or `halvings` (exact
-                  halvings in turn), blocks cut off at the right and lower border. They differ when a side leaves 3 modulo 4.
+                  halvings in turn), blocks cut off at the right and lower border. At two steps they differ when a side
+                  leaves 3 modulo 4.
                   Without `bound` it is 1/2, which only a level with source `base` may leave out. Not how it was made.
   tile_grid       image, columns, rows, and tiles if given: the intervals [start, end) of columns and of rows cover the image
                   without gap or overlap, and each tile holds the samples of its place. Tiles are listed row by row, in
                   the order of the two lists. Nothing about the order or speed in which tiles arrive.
   level_factor    base_size, level_size, factor: the two factors are exactly W / w and H / h. Not that a viewer uses them.
 
-The ideal of a stage is a list of maps, applied in turn without rounding; the empty list is the identity:
+The ideal of a stage is a list of at most 64 maps, applied in turn without rounding; the empty list is the identity:
 
   {"map": "stencil", "axis": "x" or "y", "kernel": [...], "border": "ring" or "edge"}
       odd width, centered: entry j of a kernel of width 2r + 1 weighs the sample j - r places to the right (or down).
@@ -58,6 +59,7 @@ from typing import BinaryIO, NamedTuple, cast
 
 FORMAT = "imaging-pixels/1"
 HALF = Fraction(1, 2)
+MOST_MAPS = 64          # in one ideal; every map adds calls inside calls, and Python ends those near 1,000
 HEAD = re.compile(rb"raw/1 ([1-9][0-9]*) ([1-9][0-9]*) ([13]) (8|16)\n")
 FRACTION = re.compile(r"-?(0|[1-9][0-9]*)(/[1-9][0-9]*)?")
 Object = dict[str, object]
@@ -371,6 +373,8 @@ def stage_error(claim: object, files: Files) -> None:
     e = fraction(got["e"], "e")
     total = fraction(got["sum"], "sum") if "sum" in got else None
     maps = items(got["ideal"], "ideal")
+    if len(maps) > MOST_MAPS:
+        raise Refusal("ideal_too_long", f"{len(maps)} maps, at most {MOST_MAPS}")
     given, actual = files.image(got["input"]), files.image(got["actual"])
     with given.open() as one, actual.open() as two:
         ideal = plane(given, one)
@@ -482,10 +486,10 @@ def refusal(run: Callable[[], object]) -> str | None:
         run()
     except Refusal as no:
         return str(no)
+    except (ValueError, RecursionError) as error:  # thousands of digits, a path no system takes; lists nested too deep
+        return f"value_malformed: {error}"
     except (OSError, RuntimeError) as error:       # the latter: a circle of links, up to Python 3.12
         return f"file_missing: {error}"
-    except ValueError as error:        # a number with thousands of digits, or a path no system takes
-        return f"value_malformed: {error}"
     return None
 
 
