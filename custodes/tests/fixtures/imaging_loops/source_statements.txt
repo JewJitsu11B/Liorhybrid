@@ -1,0 +1,36 @@
+import Custodes.Algebra.Gluing
+import Custodes.Algebra.NonAbelian
+import Mathlib.Algebra.Order.Ring.Rat
+import Mathlib.LinearAlgebra.Matrix.Notation
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+namespace Custodes.Imaging.Loop
+open Matrix Custodes.NonAbelian
+section General
+variable {G H : Type*} [Group G] [Group H]
+theorem hol_map {n : ℕ} (φ : G →* H) (g : Fin n → Fin n → G) : ∀ (a : Fin n) (p : List (Fin n × Bool)), hol (fun i j => φ (g i j)) a p = φ (hol g a p)
+theorem no_common_frame {n : ℕ} {N : Nerve n} {g : Fin n → Fin n → G} {a : Fin n} {p : List (Fin n × Bool)} (hp : onEdges N a p = true) (hc : endpt a p = a) (hne : hol g a p ≠ 1) (φ : G →* H) (hφ : Function.Injective φ) : ¬ IsTrivial N (fun i j => φ (g i j))
+def sections : Nerve 3 := ⟨[(0, 1), (1, 2), (0, 2)], []⟩
+def around : List (Fin 3 × Bool) := [(1, true), (2, true), (0, false)]
+def pairs (x y z : G) (i j : Fin 3) : G := if i = 0 ∧ j = 1 then x else if i = 1 ∧ j = 2 then y else if i = 0 ∧ j = 2 then z else 1
+theorem hol_pairs (x y z : G) : hol (pairs x y z) 0 around = x * y * z⁻¹
+theorem closes_iff (x y z : G) : IsTrivial sections (pairs x y z) ↔ z = x * y
+end General
+abbrev Registration := (Matrix (Fin 3) (Fin 3) ℚ)ˣ
+def shift (x y : ℚ) : Registration := ⟨!![1, 0, x; 0, 1, y; 0, 0, 1], !![1, 0, -x; 0, 1, -y; 0, 0, 1], by ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_three], by ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_three]⟩
+def rot : Registration := ⟨!![3/5, -4/5, 0; 4/5, 3/5, 0; 0, 0, 1], !![3/5, 4/5, 0; -4/5, 3/5, 0; 0, 0, 1], by decide +kernel, by decide +kernel⟩
+def direct : Registration := ⟨!![3/5, -4/5, 3/5; 4/5, 3/5, 4/5; 0, 0, 1], !![3/5, 4/5, -1; -4/5, 3/5, 0; 0, 0, 1], by decide +kernel, by decide +kernel⟩
+def swapped : Registration := ⟨!![3/5, -4/5, 1; 4/5, 3/5, 0; 0, 0, 1], !![3/5, 4/5, -3/5; -4/5, 3/5, 4/5; 0, 0, 1], by decide +kernel, by decide +kernel⟩
+theorem closing_loop : direct = rot * shift 1 0 ∧ hol (pairs rot (shift 1 0) direct) 0 around = 1 ∧ IsTrivial sections (pairs rot (shift 1 0) direct)
+theorem open_loop : swapped = shift 1 0 * rot ∧ hol (pairs rot (shift 1 0) swapped) 0 around = shift (-2/5) (4/5) ∧ ¬ IsTrivial sections (pairs rot (shift 1 0) swapped)
+theorem open_loop_moves_every_point (x y : ℚ) : (hol (pairs rot (shift 1 0) swapped) 0 around).val *ᵥ ![x, y, 1] = ![x - 2/5, y + 4/5, 1]
+def d3 : Matrix (Fin 3) (Fin 3) ℚ := !![-1, 1, 0; 0, -1, 1; -1, 0, 1]
+def d4 : Matrix (Fin 4) (Fin 4) ℚ := !![-1, 1, 0, 0; 0, -1, 1, 0; 0, 0, -1, 1; -1, 0, 0, 1]
+theorem misclosure_bound {m n : ℕ} (d : Matrix (Fin m) (Fin n) ℚ) (y c : Fin m → ℚ) (hy : y ᵥ* d = 0) (t : Fin n → ℚ) (ε : ℚ) (h : ∀ e, |(d *ᵥ t) e - c e| ≤ ε) : |y ⬝ᵥ c| ≤ ε * ∑ e, |y e|
+theorem serial_sections_do_not_close : (![1, 1, -1] : Fin 3 → ℚ) ᵥ* d3 = 0 ∧ (![1, 1, -1] : Fin 3 → ℚ) ⬝ᵥ ![1, 1/2, 0] = 3/2 ∧ ¬ ∃ t : Fin 3 → ℚ, d3 *ᵥ t = ![1, 1/2, 0]
+theorem serial_sections_best : (∀ t : Fin 3 → ℚ, ∃ e, 1/2 ≤ |(d3 *ᵥ t) e - (![1, 1/2, 0] : Fin 3 → ℚ) e|) ∧ ∀ e, |(d3 *ᵥ ![0, 1/2, 1/2]) e - (![1, 1/2, 0] : Fin 3 → ℚ) e| ≤ 1/2
+theorem serial_sections_close : d3 *ᵥ ![0, 1, 3/2] = ![1, 1/2, 3/2]
+theorem routes_disagree : (![1, 1, 1, -1] : Fin 4 → ℚ) ᵥ* d4 = 0 ∧ (![1, 1, 1, -1] : Fin 4 → ℚ) ⬝ᵥ ![1, 1, 1, 2] = 1 ∧ ¬ ∃ t : Fin 4 → ℚ, d4 *ᵥ t = ![1, 1, 1, 2]
+theorem routes_agree : d4 *ᵥ ![0, 1, 2, 3] = ![1, 1, 1, 3]
+end Custodes.Imaging.Loop
+sha256 of this text with its proofs: 255bc9e0276af94f4abe446db6f6f1adc775f5ad6a795eb3995047452bc31979

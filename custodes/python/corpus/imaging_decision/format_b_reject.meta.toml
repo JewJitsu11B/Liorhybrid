@@ -1,0 +1,11 @@
+# provenance for format_b_reject.json (not part of the hashed certificate)
+spec_id = "Q.mod_conditional"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the largest error does not rise with the quality (d(p, q) = 0 if quality p is at most quality q, else infinity; the points 0, 1, 2 are the qualities 70, 80, 90), which a real encoder can violate"
+claim = "With the declared largest errors 9 at quality 70 and 3 at quality 90, the largest error of format B at quality 80 lies between 3 and 9 gray levels. It is below the threshold 10: reject. Here accept means that the error is above the threshold, so for a limit on the error the good answer is reject."
+scope = "for the stated numbers and the stated assumption only; the numbers are declared, not measured, and no real format is meant"
+expected = "ACCEPT"
+expected_verdict = "reject"
+e_source = "declared"
+units = "error and threshold: gray levels; quality: no unit"

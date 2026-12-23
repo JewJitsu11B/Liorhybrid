@@ -1,0 +1,11 @@
+# provenance for pareto_efficient.json (not part of the hashed certificate)
+spec_id = "Q.game_pareto_efficient"
+source = "constructed"
+citation_status = "constructed"
+assumptions = "the costs of the three settings are inputs, the decode times too, and none is proved; the game is only a way of writing the table: the criteria error, size and decode time are the players, each payoff is minus the cost, the first player picks the setting and the other two have one strategy each"
+claim = "The setting p2 (error 3 gray levels, size 150 kilobytes, decode time 12 milliseconds) is dominated by neither of the other two: p0 (error 5 gray levels, size 120 kilobytes, decode time 8 milliseconds) is worse in error and p1 (error 5 gray levels, size 90 kilobytes, decode time 8 milliseconds) is worse in error. Here an accepted certificate means that p2 stays in the choice, not that it is the best one."
+scope = "for the stated numbers and the stated assumption only; the numbers are declared, not measured, and no real format is meant"
+expected = "ACCEPT"
+expected_verdict = "efficient"
+e_source = "declared"
+units = "error: gray levels; size: kilobytes; decode time: milliseconds"
