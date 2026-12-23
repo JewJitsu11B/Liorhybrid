@@ -99,12 +99,11 @@ def test_g0_fixtures(case: str, code: int, tmp_path: Path) -> None:
 
 def test_g0_runs_every_g7_case(tmp_path: Path) -> None:
     """G0's own code over the whole G7 fixture folder, the three lock cases among them."""
-    gates = tmp_path / "gates.toml"
-    gates.write_text(f'[[gate]]\nid = "G7"\nscript = "{REPO / 'gates' / 'g7_pins.py'}"\n'
-                     f'fixtures = "{REPO / 'gates' / 'fixtures' / 'g7'}"\n', encoding="utf-8")
+    gates, script, cases = tmp_path / "gates.toml", REPO / "gates" / "g7_pins.py", REPO / "gates" / "fixtures" / "g7"
+    gates.write_text(f'[[gate]]\nid = "G7"\nscript = "{script}"\nfixtures = "{cases}"\n', encoding="utf-8")
     r = subprocess.run([sys.executable, str(REPO / "gates" / "g0_meta.py"), "--gates", str(gates)],
                        capture_output=True, text=True, timeout=300, env=_environment(tmp_path))
-    n = sum(1 for p in (REPO / "gates" / "fixtures" / "g7").iterdir() if p.is_dir())
+    n = sum(1 for p in cases.iterdir() if p.is_dir())
     assert r.returncode == 0 and f"G7: {n}/{n} fixtures behaved as expected" in r.stdout, r.stdout + r.stderr
 
 
