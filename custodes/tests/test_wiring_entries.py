@@ -9,7 +9,9 @@ decided. The list of folders stands in tools/independent/z3_certs.py, which impo
 Each check is a function over the list it reads, and is tried here on that list with one entry taken out, for every row."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import re
 import sys
 from collections.abc import Collection, Iterable, Iterator
@@ -81,6 +83,17 @@ SCOPES: dict[str, tuple[str, ...]] = {
 }
 # family of certificate kinds -> the modules whose planted changes the audit counts for it (tools/audit/checker_modules.toml)
 CHECKERS = {"F2-evo": ["custodes_cert.evolution", "custodes_cert.specs_evolution"]}
+# library family -> hash of its whole entry in gates/g8_family_scope.toml: its module, theorems, claim, limits and reason. No other
+# check reads the words of a claim or a limit. If only a hash differs here, read the entry against its module before the new one is put in
+DECLARED = {
+    "image_dynamics": "a326e4d88584d812",
+    "semiotics_readings": "800f571b10d5d584",
+    "semiotics_histories": "a797a1e7a67ee67e",
+    "semiotics_signaling": "eaa0106763d4fdf5",
+    "shortest_path": "0b8f53caaf7f685c",
+    "games_perfect": "6e2566eaa2a372b5",
+    "games_repeated": "db70c24ac2b951be",
+}
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
 
@@ -258,3 +271,24 @@ def test_the_checkers_of_the_new_kinds_are_declared() -> None:
     for f, modules in CHECKERS.items():
         assert checkers_not_declared({k: v for k, v in table.items() if k != f}) == [f]
         assert all(checkers_not_declared({**table, f: without(modules, m)}) == [f] for m in modules)
+
+
+# ------------------------------------------------------------------------------------------- the declarations of the library families
+
+def declared_otherwise(entries: list[dict[str, Any]]) -> list[str]:
+    """Families whose entry is not the one of the table, is missing, or is not in the table; and those that stand there twice."""
+    found = [(f["id"], hashlib.sha256(json.dumps(f, sort_keys=True).encode()).hexdigest()[:16]) for f in entries]
+    names = [name for name, _ in found]
+    return sorted({name for name, _ in set(found) ^ set(DECLARED.items())} | {name for name in names if names.count(name) > 1})
+
+
+def test_the_text_of_every_library_family_is_the_one_that_was_read() -> None:
+    entries = toml_loads((ROOT / "gates" / "g8_family_scope.toml").read_text(encoding="utf-8"))["library_family"]
+    assert declared_otherwise(entries) == []
+    for k, f in enumerate(entries):
+        others = entries[:k] + entries[k + 1:]
+        assert declared_otherwise(others) == declared_otherwise([*entries, f]) == [f["id"]]
+        for key, value in f.items():
+            if key != "id":
+                changed = {**f, key: value.replace(" ", "  ", 1) + "." if isinstance(value, str) else value[1:]}
+                assert declared_otherwise([*others, changed]) == [f["id"]], (f["id"], key)
