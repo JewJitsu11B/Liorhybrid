@@ -224,9 +224,18 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 0.05
+  },
+  "check_image_dynamics.py": {
+   "returncode": 0,
+   "summary": "PASS=640 FAIL=0",
+   "stdout_sha256": "57e666bf6ceec3ed9e1bce3b528a64ddb86f9754d206974f0ebbdba37ac17a5a",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 16,
+   "wall_s": 0.29
   }
  },
  "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical. Split 2026-12-18 (v0.1.8.1, Sam: option A): the moderation checks moved to check_moderation.py (PASS=88374 FAIL=0); check_kan_bounds.py is back to its f958817 text and entry (PASS=255831), the figure the explainer states. 255831 + 88374 = 344205.",
  "_about_marginal_bounds": "Updated 2026-12-17 for check_marginal.py: PASS=358 -> PASS=423 FAIL=0, for the marginal-problem family (v0.1.8.1 step 11): the exact re-check of the 14 certificates in python/corpus/marginal (vertex enumeration in sympy, witnesses never read to decide), 10 planted faults refused for their named reasons, and the Frechet two-way bounds on 40 random margin pairs; recorded the same way, twice, identical.",
- "_about_sat": "Added 2026-12-18 for check_sat.py (family F3b, Boolean certificates; v0.1.8.1 step 14): the proof-only re-check of the 8 certificates in python/corpus/sat and corpus/sat/satisfiable (its own unit propagation over the LRAT hints; the Arrow CNFs are read from the pinned DIMACS files, never re-encoded); recorded the same way, twice, identical."
+ "_about_sat": "Added 2026-12-18 for check_sat.py (family F3b, Boolean certificates; v0.1.8.1 step 14): the proof-only re-check of the 8 certificates in python/corpus/sat and corpus/sat/satisfiable (its own unit propagation over the LRAT hints; the Arrow CNFs are read from the pinned DIMACS files, never re-encoded); recorded the same way, twice, identical.",
+ "_about_image_dynamics": "Added 2026-12-22 for check_image_dynamics.py (library family image_dynamics; v0.1.9 step 0d): 625 ordered pairs of curves, the 19 images, speed and acceleration for five frequencies, and four planted false claims refused by name (625 + 1 + 10 + 4 = 640); recorded the same way, twice, identical."
 }

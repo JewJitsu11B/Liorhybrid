@@ -2,12 +2,12 @@
  "about": "Expected audit of tests/fixtures/audit/fake_repo (tests/test_audit_fixtures.py): each gap is one planted instance of a rule of tools/audit/feature_audit.py; each total is a counting rule's known value.",
  "totals": {
   "Families and specs": "12 specs in 5 families.",
-  "Lean library": "1 module, 11 theorems and lemmas, 0 lean_exe targets.",
+  "Lean library": "1 module, 11 theorems and lemmas, 0 lean_exe targets, 3 library families.",
   "Gates": "4 gates in `gates/gates.toml`, 4 planted cases.",
   "Runner": "2 steps, 3 exit code rows, 0 signing namespaces, 0 preflight checks.",
   "CLI and API": "0 subcommands, 1 api verb, 0 GUI tabs.",
   "Independent re-checks": "2 python/check_*.py scripts with 3 baseline PASS checks in all; 1 file under tools/independent.",
-  "Tools": "4 files under tools/ (independent checkers in section 6), 7 modules in the custodes_cert package.",
+  "Tools": "4 files under tools/ (independent checkers in section 6), 8 modules in the custodes_cert package.",
   "G0 planted cases per gate": "4 cases.",
   "Planted faults per family": "17 planted faults.",
   "Corpora": "2 corpus certificates in 2 corpus folders.",
@@ -16,7 +16,7 @@
   "Self-test pool and claim map": "1 count claim, 1 total claim, 0 mutants, 0 scripts not in any total.",
   "Mutation score per spec checker": "3 measured modules, 11 of 12 specs with every checker module measured; 1 family spec module not mutated (stated limit).",
   "Conditions and fault tags": "13 conditions declared for 11 specs (1 implied by others), 16 tags (2 out of scope) on 15 taggable faults.",
-  "Gaps found while auditing": "29 gaps of 24 kinds."
+  "Gaps found while auditing": "34 gaps of 25 kinds."
  },
  "gap": [
   {
@@ -58,6 +58,26 @@
   {
    "kind": "gate without a sabotage case",
    "item": "GD: no case expects `fail`"
+  },
+  {
+   "kind": "library family without theorems, planted faults or a scope rule",
+   "item": "`bad`: no planted fault in `python/check_orphan.py`"
+  },
+  {
+   "kind": "library family without theorems, planted faults or a scope rule",
+   "item": "`bad`: scope rule `no-such-rule` not in `python/custodes_cert/scope_rules.py`"
+  },
+  {
+   "kind": "library family without theorems, planted faults or a scope rule",
+   "item": "`bad`: theorem `absent` not found in `lean/Fake/Basic.lean`"
+  },
+  {
+   "kind": "library family without theorems, planted faults or a scope rule",
+   "item": "`empty`: no G0 case refused by `unused-rule`"
+  },
+  {
+   "kind": "library family without theorems, planted faults or a scope rule",
+   "item": "`empty`: no theorem declared"
   },
   {
    "kind": "planted fault without a condition tag",
