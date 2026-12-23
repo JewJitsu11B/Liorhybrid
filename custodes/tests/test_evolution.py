@@ -338,6 +338,15 @@ def test_without_one_condition_exactly_its_faults_pass(change: tuple[str, str], 
     assert all(weak.recheck(c) is None for c in GENUINE.values())
 
 
+def test_the_audit_reads_every_planted_row_of_the_script() -> None:
+    """tools/audit/feature_audit.py takes PLANTED from the text of the script: a call inside the list would hide all rows."""
+    from tools.audit import feature_audit
+    seen = [f for f in feature_audit.builtin_planted(ROOT) if f.source == "python/check_evolution.py"]
+    assert [(f.fault, f.spec_id) for f in seen] == [
+        (f"{stem}/{name}", json.loads((script.CORPUS / f"{stem}.json").read_text(encoding="utf-8"))["spec_id"])
+        for stem, name, *_ in script.PLANTED]
+
+
 def test_the_table_takes_out_the_condition_of_every_fault() -> None:
     assert sorted(n for _, _, names in CONDITIONS for n in names) == sorted(ids(MATH))
 
@@ -351,7 +360,7 @@ def test_the_table_takes_out_the_condition_of_every_fault() -> None:
     (("((i, a), (j, b), (i, p[i]), (j, p[j]))", "((i, a), (j, b), (i, p[i]))"), "checkNoPotential_sound"),
     (("    return gain > 0 or (", "    return gain >= 0 or ("), "checkESS_sound"),
     (('"ldl_product", True,', '"ldl_product", False,'), "planted fault hawk_dove_mixed/wrong_pivot: its claim is true"),
-    (('"pivots_positive", False, {"A": table("1 0", "1 2"), "dv": ["-2"]}', '"pivots_positive", False, {"A": table("1 2", "1 0"), "dv": ["2"]}'),
+    (('{"A": [["1", "0"], ["1", "2"]], "dv": ["-2"]}', '{"A": [["1", "2"], ["1", "0"]], "dv": ["2"]}'),
      "planted fault tie_second_condition/second_condition_fails: expected pivots_positive, got None"),
 ], ids=["minor of 0", "one best reply", "tie enters", "not symmetric", "no contradiction", "three changes", "any tie", "claim", "no fault"])
 def test_a_changed_script_reports_it(change: tuple[str, str], seen: str, capsys: pytest.CaptureFixture[str]) -> None:

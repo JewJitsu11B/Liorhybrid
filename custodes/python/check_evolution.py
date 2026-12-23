@@ -393,46 +393,43 @@ def outside() -> None:
 
 # ---------------------------------------------------------------- planted faults
 
-def table(*lines: str) -> list[list[str]]:
-    return [line.split() for line in lines]
-
-
 # (corpus certificate, name of the fault, the reason the re-check must give, whether the claim is true all the same, the
-# changed entries of the data). The faults named malformed have no claim to decide.
+# changed entries of the data). The faults named malformed have no claim to decide. A plain literal without calls, because
+# tools/audit/feature_audit.py reads the list from the text of this file.
 PLANTED: list[tuple[str, str, str, bool, dict[str, object]]] = [
-    ("hawk_dove_mixed", "x_scaled", "x_is_dist", False, {"A": table("-3/2 3/2", "-1/2 1/2"), "x": ["1", "1"]}),
-    ("hawk_dove_mixed", "x_negative", "x_is_dist", False, {"A": table("0 0", "2 1"), "x": ["-1", "2"], "dv": ["1"]}),
+    ("hawk_dove_mixed", "x_scaled", "x_is_dist", False, {"A": [["-3/2", "3/2"], ["-1/2", "1/2"]], "x": ["1", "1"]}),
+    ("hawk_dove_mixed", "x_negative", "x_is_dist", False, {"A": [["0", "0"], ["2", "1"]], "x": ["-1", "2"], "dv": ["1"]}),
     ("dilemma_defect", "better_reply_ignored", "x_best_reply", False, {"x": ["1", "0"], "B": [0]}),
     ("dilemma_defect", "best_reply_omitted", "best_replies_listed", False,
-     {"A": table("1 0", "1 2"), "x": ["1", "0"], "B": [0]}),
+     {"A": [["1", "0"], ["1", "2"]], "x": ["1", "0"], "B": [0]}),
     ("hawk_dove_mixed", "wrong_pivot", "ldl_product", True, {"dv": ["1"]}),
     ("rps_win_counts_more", "factor_not_unit", "l_unit_lower", False,
-     {"A": table("0 0 0", "2 -1 -1", "2 -1 -1"), "L": table("1 0", "1 0"), "dv": ["3", "1"]}),
-    ("tie_second_condition", "second_condition_fails", "pivots_positive", False, {"A": table("1 0", "1 2"), "dv": ["-2"]}),
+     {"A": [["0", "0", "0"], ["2", "-1", "-1"], ["2", "-1", "-1"]], "L": [["1", "0"], ["1", "0"]], "dv": ["3", "1"]}),
+    ("tie_second_condition", "second_condition_fails", "pivots_positive", False, {"A": [["1", "0"], ["1", "2"]], "dv": ["-2"]}),
     ("rps_win_counts_more", "zero_pivot", "pivots_positive", False,
-     {"A": table("0 0 0", "2 -1 -1", "2 -1 -1"), "L": table("1 0", "1 1"), "dv": ["3", "0"]}),
+     {"A": [["0", "0", "0"], ["2", "-1", "-1"], ["2", "-1", "-1"]], "L": [["1", "0"], ["1", "1"]], "dv": ["3", "0"]}),
     ("rps_uniform_not_stable", "x_scaled", "x_is_dist", False, {"x": ["2/3", "2/3", "2/3"]}),
     ("hawks_invaded_by_dove", "x_negative", "x_is_dist", False, {"x": ["-1", "2"]}),
     ("hawks_invaded_by_dove", "y_scaled", "y_is_dist", False,
-     {"A": table("3 0", "5 1"), "x": ["0", "1"], "y": ["0", "2"]}),
+     {"A": [["3", "0"], ["5", "1"]], "x": ["0", "1"], "y": ["0", "2"]}),
     ("hawks_invaded_by_dove", "y_negative", "y_is_dist", False,
-     {"A": table("3 0", "5 1"), "x": ["0", "1"], "y": ["-1", "2"]}),
+     {"A": [["3", "0"], ["5", "1"]], "x": ["0", "1"], "y": ["-1", "2"]}),
     ("hawks_invaded_by_dove", "same_strategy", "y_differs", False, {"x": ["1/2", "1/2"], "y": ["1/2", "1/2"]}),
     ("hawks_invaded_by_dove", "y_loses", "y_refutes", False, {"x": ["1/2", "1/2"], "y": ["1", "0"]}),
-    ("stag_hunt_hare", "one_payoff_changed", "potential_exact", False, {"u": table("4 0 3 4", "4 3 0 3")}),
+    ("stag_hunt_hare", "one_payoff_changed", "potential_exact", False, {"u": [["4", "0", "3", "4"], ["4", "3", "0", "3"]]}),
     ("stag_hunt_hare", "not_a_maximizer", "p_maximizes", False, {"p": [0, 0]}),
-    ("matching_pennies", "loop_closes", "loop_sum_nonzero", False, {"u": table("4 0 3 3", "4 3 0 3")}),
+    ("matching_pennies", "loop_closes", "loop_sum_nonzero", False, {"u": [["4", "0", "3", "3"], ["4", "3", "0", "3"]]}),
     ("matching_pennies", "one_player", "loop_sum_nonzero", True, {"j": 0}),
     ("hawk_dove_mixed", "decimal", "malformed", False, {"x": ["0.5", "1/2"]}),
-    ("hawk_dove_mixed", "row_missing", "malformed", False, {"A": table("-1 2")}),
+    ("hawk_dove_mixed", "row_missing", "malformed", False, {"A": [["-1", "2"]]}),
     ("hawk_dove_mixed", "best_replies_unordered", "malformed", False, {"B": [1, 0]}),
     ("coordination_mixed_not_stable", "not_reduced", "malformed", False, {"x": ["2/4", "1/2"]}),
     ("hawks_invaded_by_dove", "mixture_short", "malformed", False, {"y": ["1"]}),
     ("stag_hunt_hare", "decimal", "malformed", False, {"pot": ["0", "-1", "-1", "2.0"]}),
     ("stag_hunt_hare", "table_short", "malformed", False, {"pot": ["0", "-1", "-1"]}),
     ("stag_hunt_hare", "strategy_out_of_range", "malformed", False, {"p": [1, 2]}),
-    ("matching_pennies", "not_reduced", "malformed", False, {"u": table("1 -1 -1 2/2", "-1 1 1 -1")}),
-    ("matching_pennies", "table_short", "malformed", False, {"u": table("1 -1 -1", "-1 1 1")}),
+    ("matching_pennies", "not_reduced", "malformed", False, {"u": [["1", "-1", "-1", "2/2"], ["-1", "1", "1", "-1"]]}),
+    ("matching_pennies", "table_short", "malformed", False, {"u": [["1", "-1", "-1"], ["-1", "1", "1"]]}),
     ("matching_pennies", "player_out_of_range", "malformed", False, {"j": 2}),
 ]
 
