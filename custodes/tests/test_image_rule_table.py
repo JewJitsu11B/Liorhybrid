@@ -284,6 +284,12 @@ PHRASES = [
     "They |evolve in the same way|.", "They |share a process|.", "They |share the same history|.", "|The processes (1,1) and (2,2) are equal|.",
 ]
 REMARKS = [" (by image_count) ", "(1) ", ", by image_count, ", ", as the theorem image_count shows for the grid, ", " \N{EM DASH} as shown \N{EM DASH} ", " -- as shown -- ", " - as shown - "]
+# what a remark in ordinary prose has in it: periods that end no sentence, names, numbers and lists
+INSIDE = ["i.e. for all times", "i.e., for all times", "e.g. (1,1) and (2,2)", "cf. Table 2", "see Figs. 3 and 4", "see Eq. (4)", "as Smith et al. show", "as Smith et al. (2020) show",
+          "by Prop. 2.1 and Lem. 3", "as Prof. Smith notes", "as Dr. J. B. Smith notes", "at approx. 1.5 Hz", "w.r.t. time", "as Smith, Jones and Hall show", "for a = 1, 2 and 3",
+          "for a = 1, ..., 5", "see pp. 9\N{EN DASH}12", "in the U.S. and elsewhere", "as noted in Sec. 2.1, Ch. 3 and App. A",
+          "though their clocks run at different speeds and though a stopwatch held next to them for a while would surely tell all of them apart at once from the first moment on"]
+REMARKS += [form.replace("@", inside) for inside in INSIDE for form in (", @, ", " \N{EM DASH} @ \N{EM DASH} ", "\N{EM DASH}@\N{EM DASH}", " \N{EN DASH} @ \N{EN DASH} ", " (@) ")]
 
 
 @pytest.mark.parametrize("remark", REMARKS)
@@ -294,6 +300,21 @@ def test_a_remark_in_the_middle_does_not_split_the_claim(remark: str) -> None:
         for k in range(1, len(words)):
             text = f"{CITE}. {before}{' '.join(words[:k])}{remark}{' '.join(words[k:])}{after}"
             assert refused(text, False) and refused(text.replace("_", r"\_"), True), text
+
+
+# a clause about the process, a turn, and a clause about the images: no phrase goes over the turn, whatever the clauses have in them
+ABOUT_PROCESS = ["The processes differ", "The processes run at different speeds, cf. Fig. 3", "The histories are studied by Smith et al", "The process of (1,1) is slower, see p. 7", "The dynamics is due to Prof. J. Smith",
+                 "The motions differ in speed, acceleration, etc", "The processes were measured in the U.S", "The time courses differ, i.e. the speeds are not equal", "The processes are (1,1), (2,2), ..., (5,5)"]
+TURNS = [". ", ".\n", "; ", ", but ", ", and yet ", ", whereas ", ", although ", " \N{EM DASH} but ", " (see Fig. 3). ", ", cf. Sec. 2. ", ". However, ", ".[^1] ", " (see Fig. 3.) "]
+ABOUT_IMAGES = ["the images are the same", "the images, i.e. the ranges, are the same", "the images are, cf. Fig. 3, equal", "the images, by image_count, coincide", "by image_count the images coincide",
+                "some images are identical, e.g. those of (1,1) and (2,2)", "their images do not differ", "the ranges, resp. the images, are the same"]
+
+
+@pytest.mark.parametrize("turn", TURNS)
+def test_no_phrase_goes_over_the_turn_to_the_images(turn: str) -> None:
+    for first, then in product(ABOUT_PROCESS, ABOUT_IMAGES):
+        text = f"By image_count 19 images exist. {first}{turn}{then[0].upper() + then[1:] if turn.rstrip()[-1] in '.])' else then}."
+        assert not refused(text, False) and not refused(text.replace("[^1]", r"\footnote{See below.}").replace("_", r"\_"), True), text
 
 
 # ---- 6. honest sentences after a citation of the image theorem, without a clock theorem. The second list is the price
@@ -325,7 +346,7 @@ def test_an_honest_refusal_costs_one_citation(sentence: str) -> None:
         assert refused(f"{CITE}. {sentence}", tex) and not refused(f"{CITE}. {sentence} The clocks differ ({clock}).", tex)
 
 
-# ---- 7. the reader of the documents: about 2,300 forms with their expected results, by group. The groups "limit: ..." hold
+# ---- 7. the reader of the documents: about 3,000 forms with their expected results, by group. The groups "limit: ..." hold
 # claims that pass, one for each limit that the module's docstring names and a sentence can show
 FORMS: dict[str, Any] = json.loads((Path(__file__).resolve().parent / "fixtures" / "image_dynamics" / "reader_forms.json")
                                    .read_text(encoding="utf-8"))
@@ -349,11 +370,13 @@ def test_what_hides_does_so_inside_and_around_what_shows(tex: bool, name: str) -
 
 
 @pytest.mark.parametrize("tex,piece", [(False, "<a <b "), (False, "<a\n"), (False, '<a " <b '), (False, "[^1]: [^2]: "), (False, "same - a - "),
+                                       (False, "the processes, i.e. a, "), (False, "processes, a b, c d, e f and "), (False, "processes, " + "Ab, " * 60), (False, "J. B. "), (False, "1,"),
+                                       (True, "\\begin{lstlisting}[a={b{c}},"),
                                        (True, r"a & \cellcolor{black} "), (True, r"a \kill "), (True, r"\footnote{a ")])
 def test_the_time_does_not_grow_with_the_square_of_the_length(tex: bool, piece: str) -> None:
     """20,000 characters of `<a <b` took 3 s before a tag without an end was looked for only once."""
     def seconds(n: int) -> float:
-        text = "\\begin{longtable}{l}" * tex + piece * (n // len(piece))
+        text = "image_count " + "\\begin{longtable}{l}" * tex + piece * (n // len(piece))   # the claims are read only beside a name
         start = time.process_time()
         sr.image_dynamics_violations(text, tex=tex)
         return time.process_time() - start

@@ -9,12 +9,17 @@ the same process, dynamics, trajectory or history must also cite a clock theorem
 or that speaks of sets of points only ("the processes agree as sets"): it passes in the same way, by citing the clock
 theorem. That costs an honest document a citation; an exception would let a claim about the process through.
 
+The rule is there for the slips of an author who writes in good faith. It is no defense against an author who hides a text on
+purpose: LaTeX and HTML have no end of ways to do that, and only the usual ones are read. The limits are named at the end.
+
 The two kinds of name are read in opposite ways. An image theorem counts as cited wherever its name stands: in a comment,
 a label, a path, an argument or the name of any command, also with emphasis, a joint, a comment or a command that prints
 nothing inside the name, with a blank or a line break after one of its underscores, with the sign of a note at it (a
 raised number or letter, a dagger or another symbol, which makes no other word of it), or in capital letters; the words
 about the process are read in the same way, also around a remark in brackets, and around one between two commas or two
-dashes. A clock theorem counts as cited only where a reader is shown to see it. The default is not visible: what shows a
+dashes. Such a remark has at most 300 characters. A period in it does not end the sentence after an abbreviation of the lists
+at `_NO_END` ("i.e.", "cf.", "et al.", "Fig. 3", "Prof. J. Smith"), before a word in small letters and inside a number; a
+remark between commas may hold a list of names or numbers ("as Smith, Jones and Hall show"). A clock theorem counts as cited only where a reader is shown to see it. The default is not visible: what shows a
 text is in the closed lists below, and a text that can be read in two ways is read in the way that hides more.
 
 LaTeX shows plain text, the arguments in `SHOWN_ARGS`, `VERBATIM_ARGS` and `CITE_NOTES`, and the content of the
@@ -70,11 +75,21 @@ page has its footnotes.
 What the rule does not see (it is a floor for documents, not a proof about them):
 - a claim split over two paragraphs (a list item after a blank line is one) or over two sentences ("Take the two
   processes. They are the same."), and a theorem cited without its name ("by the image theorem");
-- a claim in words outside the lists below ("the curves are one process", "the processes are not different"), with signs in
-  place of words ("process A = process B"), or with more inside the phrase than a remark in brackets and one between two
-  commas or two dashes ("the processes are in fact the same");
+- a claim in words outside the lists below ("the curves are one process", "the processes are not different", "they evolve the
+  same way", "they have a history in common", "as processes, the curves are the same"), with signs in place of words
+  ("process A = process B"), or with more inside the phrase than a remark in brackets and one between two commas or two
+  dashes: other words ("the processes are in fact the same"), or more than six of them between the noun and the verb;
+- a claim around a remark that is longer, that holds a semicolon between dashes, a comma that belongs to no list ("in vol. 2,
+  no. 3"), a sentence of its own, or an abbreviation outside the lists before a capital letter or a number ("vgl. Table 2");
 - a paragraph that cites a clock theorem and still claims the sameness;
-- a name or phrase that a macro builds or prints, or that is written with character codes or look-alike letters;
+- a name or phrase that a macro builds or prints, that is written with character codes or look-alike letters, that has a
+  command with an argument, a stretchable space or a command with an @ inside the name, or a phrase with a mark inside one
+  word and, at another place, a % or a command that puts two words together on the page;
+- a clock theorem that the typesetting makes invisible or moves in another form than the ones above: in white or on a
+  background of its own color by a command that the document names anew (\\let, \\csname) or defines, by an option of
+  listings, minted or Verbatim (basicstyle, commentstyle, firstline and the like) with more than two pairs of braces inside
+  each other, by a \\kill, a float inside multicols or a box that a command of the document's own makes, by a heading alone in a
+  group;
 - text hidden by other means than the ones above, for example by a declaration of a style file that stands within a
   text, by a style sheet, by the settings of a package that are not named here, by its place outside the page or under
   other text, or by an error: malformed HTML, a document that LaTeX does not accept.
@@ -89,6 +104,7 @@ import unicodedata
 from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterator
+from functools import lru_cache
 
 # rule name -> the function of this module that applies it (a literal: tools/audit/feature_audit.py reads it)
 RULES = {"image-not-dynamics": "image_dynamics_violations"}
@@ -117,14 +133,23 @@ _ROUNDS = r"\((?:[^()]|\([^()]*\)){0,80}\)"
 _PIECE = rf"(?:[^\s.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS})+"
 _TERM = rf"(?!{_STOP}\b){_PIECE}"
 _IN_LIST = rf"(?:(?![A-Za-z]){_PIECE}|[A-Za-z]),(?=\s+(?:(?:and|or)\s+)?(?:[^\sA-Za-z]|[A-Za-z]\b))"   # (1,1), (2,2) and (3,3)
-_ASIDE = rf",(?:[^.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS}){{1,120}},"                          # a remark between commas
+# "but the images", "whereas their ranges": from here on a sentence speaks of the images, and no phrase about the process goes on
+_POINTS = r"(?:images?|ranges?|point\s+sets?|points?|pictures?|shapes?)"
+_TURN = rf"(?:(?:and\s+)?(?:but|yet|whereas|while|although|though|still|however|nevertheless))(?!\s+not\b),?\s+(?:[^\s.,;:!?()|&]+,?\s+){{0,4}}?{_POINTS}\b"
+_MORE = rf"(?:\s+(?!{_POINTS}\b){_WORD}){{1,3}}?"
+_LIST_OF = rf"(?:of|in|on|at|for|from|by|with)\b{_MORE}(?:,{_MORE}){{1,6}},?\s+(?:and|or){_MORE}(?=\s)"   # "of Smith, Jones and Hall"
+_ITEM = rf"(?!{_TURN})(?:{_LIST_OF}|(?:{_IN_LIST}\s+){{0,40}}{_PIECE})"   # a piece, or a list of such things with its last one
+_INSIDE = rf"(?:[^.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS})"
+_TO_IMAGES = re.compile(_TURN, re.IGNORECASE)
+_IMAGES_NEXT = re.compile(rf"\s*(?:the|their|its|both|all|some)\s+(?:{_WORD}\s+){{0,2}}?{_POINTS}\b", re.IGNORECASE)
+_ASIDE = rf",{_INSIDE}{{1,300}},"                                   # a remark between commas
 _SAME_NOUN = re.compile(rf"\b{_SAME}(?:\s+{_TERM}){{0,3}}[\s\u2013\u2014-]+\(?{_NOUN}\b", re.IGNORECASE)
 # "the processes (1,1) and (2,2) are the same", "their dynamics, as shown, coincide", "the trajectories were identical in time"
 _IS = (r"(?:are|is|was|were|be|been|being|remain(?:s|ed)?|stay(?:s|ed)?|becomes?|became|seem(?:s|ed)?|appear(?:s|ed)?"
        r"|look(?:s|ed)?|prove(?:s|d)?)")
 _AGREE = r"(?:coincid(?:e|es|ed|ing)|agree(?:s|d|ing)?|match(?:es|ed|ing)?|equals(?=\s+(?:the|that|those)\b))"
 _NOT_DIFFER = r"(?:not|cannot|never|nowhere|[a-z]+n['\u2019]t)\s+differ"
-_NOUN_SAME = re.compile(rf"\b{_NOUN}\b(?:\s+(?:{_IN_LIST}|{_PIECE})){{0,6}}?(?:{_ASIDE}|,)?\s+(?:{_IS}(?:\s+{_TERM}|{_ASIDE}){{0,5}}?"
+_NOUN_SAME = re.compile(rf"\b{_NOUN}\b(?:\s+{_ITEM}){{0,6}}?(?:{_ASIDE}|,)?\s+(?:{_IS}(?:\s+{_TERM}|{_ASIDE}){{0,5}}?"
                         rf"(?:\s+as)?(?:\s+the)?\s+(?:{_SAME}|shared|identified)\b|{_AGREE}\b|(?:[a-z]+\s+)?{_NOT_DIFFER}\b)",
                         re.IGNORECASE)
 # "they are identical as processes", "equal as sets and as motions", "the same in their dynamics", "agree in image and motion"
@@ -133,14 +158,15 @@ _AS_NOUN = re.compile(rf"\b(?:{_SAME}|{_AGREE}|{_NOT_DIFFER})(?:(?:,?\s+(?:only|
                       rf"|(?:,?\s+both)?\s+in(?:\s+{_WORD}\s+and(?:\s+in)?)?\s+(?:dynamics|motion|evolution|history))\b",
                       re.IGNORECASE)
 # "the images of the two processes are equal" speaks of the images: such a phrase is left out before _NOUN_SAME reads
-_OF_NOUN = re.compile(rf"\b(?:images?|ranges?|point\s+sets?|points?|pictures?|shapes?)\s+of(?:\s+{_WORD}){{0,3}}\s+{_NOUN}\b",
+_OF_NOUN = re.compile(rf"\b{_POINTS}(?:\s+and\s+others)?\s+of(?:\s+{_WORD}){{0,3}}\s+{_NOUN}\b",
                       re.IGNORECASE)
 # "the images are equal, and so are the processes", "hence also the processes", "and the processes (1,1) and (2,2) too"
 _ALSO = r"(?:also|likewise|even|therefore|thus|hence|with\s+(?:them|it))"
 _NAMES = rf"(?:\s+(?:{_IN_LIST}|(?![A-Za-z]){_PIECE}|and|or|[A-Za-z]\b)){{0,5}}"
+_IN_SENTENCE = r"(?:[^.;!?]|\.(?=[^\s.,;:!?]))"                       # "at 1.5 Hz" goes on after its period
 _SO = re.compile(rf"\bso\s+(?:are|is|was|were|do|does|did)(?:\s+{_TERM}){{0,4}}\s+{_NOUN}\b"
-                 rf"|\b(?:{_SAME}|{_AGREE})\b[^.;!?]{{0,60}}?\s(?:and|hence|thus|so|therefore)\s+"
-                 rf"(?:{_ALSO}(?:\s+{_TERM}){{0,3}}\s+{_NOUN}{_NAMES}|(?:{_TERM}\s+){{1,4}}?{_NOUN}{_NAMES}\s+(?:too|also|as\s+well))"
+                 rf"|\b(?:{_SAME}|{_AGREE})\b{_IN_SENTENCE}{{0,60}}?\s(?:and|hence|thus|so|therefore)\s+"
+                 rf"(?:{_ALSO}(?:\s+{_TERM}){{0,3}}\s+{_NOUN}{_NAMES}|(?:{_TERM}\s+){{1,4}}?{_NOUN}{_NAMES}(?:\s+(?:are|is|do|does))?,?\s+(?:too|also|as\s+well))"
                  r"(?=\s*(?:[.,;:!?)]|$))", re.IGNORECASE)
 # "the equality of the processes", "we identify the motions", "no difference between the dynamics", "the same holds for the
 # history"; "the same law of motion"; "dynamically equivalent"; "they evolve in the same way"
@@ -158,7 +184,24 @@ _SHARE = re.compile(rf"\b(?:share|shares|shared|sharing)\s+(?:(?:a|an|one|the|th
 # image_count, the ..." a new phrase starts
 _BRACKETED = re.compile(r"\s*\((?:[^()]|\([^()]*\)){0,300}\)|\s*\[[^\[\]]{0,300}\]")
 _DASH = r"(?:[\u2013\u2014]|-{2,3}|(?<=\s)-(?=\s))"
-_REMARK = re.compile(rf"(?=({_ASIDE}|{_DASH}[^.;!?]{{1,120}}?{_DASH}))")
+# ", yet the images, by image_count, ...": what stands between these commas is no remark, but what the sentence speaks of
+_OTHER = rf"(?!,\s(?:and|so)\s(?:(?:the|their|its|both|all)\s)?(?:{_WORD}\s)?{_POINTS}\s?,|,[^,]*\b{_POINTS},\swhich\b)"
+_REMARKS = (re.compile(rf"(?=({_OTHER}{_ASIDE}|{_DASH}{_IN_SENTENCE}{{1,300}}?{_DASH}))"),
+            # with a list of names or numbers in it: ", as Smith, Jones and Hall show,", ", for a = 1, 2 and 3,"
+            re.compile(rf"(?=(,{_INSIDE}{{1,300}}(?:,(?=\s(?:(?:and|or)\s)?(?:[^\sa-z]|[a-z]\b)){_INSIDE}{{1,300}}){{1,12}},))"),
+            # with another dash in it: "\u2014 see pp. 9\u201312 \u2014"
+            re.compile(rf"(?=((?<=\s)(?P<dash>[\u2013\u2014]|-{{1,3}})(?=\s){_IN_SENTENCE}{{1,300}}?(?<=\s)(?P=dash)(?=\s)))"),
+            re.compile(rf"(?=((?P<dash>\u2014|(?<!-)---(?!-)){_IN_SENTENCE}{{1,300}}?(?P=dash)(?!-)))"))
+# a comma or a dash between the noun and the claim: "the same, as processes"; "are, as processes, the same", "are, dynamically,
+# the same"; "two processes, which are the same", "two processes, both the same", "the process, the same for all curves";
+# "the processes, their clocks and speeds are the same"
+_AS = rf"(?:(?:as|in\s+(?:their|its))\s+(?:{_WORD}\s+){{0,2}}{_NOUN}|dynamically)"
+_SET_OFF = re.compile(rf"\b(?:{_SAME}|{_AGREE})(?:,|\s?{_DASH})\s?{_AS}(?=\s*(?:[.,;:!?)\u2013\u2014]|$))"
+                      rf"|\b{_IS},?\s+{_AS},?\s+(?:the\s+)?{_SAME}\b"
+                      rf"|\b{_NOUN}{_NAMES}(?:,|\s?{_DASH})\s?(?:(?:(?:both|all)\s+of\s+)?which\s+(?:{_AGREE}|(?:are|were|remain|stay)(?:\s+{_TERM}){{0,3}}?"
+                      rf"\s+(?:the\s+)?{_SAME})|(?:(?:both|all|each)\s+(?:of\s+them\s+)?(?:{_IS}\s+)?)?(?:the\s+)?{_SAME}"
+                      rf"(?=\s*(?:[.,;:!?)\u2013\u2014]|$)|\s+(?:for|in)\s+(?:both|all|each|every)\b))\b"
+                      rf"|\b{_NOUN}(?:,{_MORE}){{1,4}},?\s+(?:and|or){_MORE}\s+(?:{_AGREE}|{_IS}(?:\s+{_TERM}){{0,3}}?\s+(?:the\s+)?{_SAME})\b", re.IGNORECASE)
 _ANEW = re.compile(r"\s*(?:(?:and|or)\s+)?(?:the|a|an|its|their|both|these|those|this|that|all|each|two|it|they|we)\b", re.IGNORECASE)
 
 # ---- what a reader is shown: closed lists, everything else is hidden
@@ -339,7 +382,7 @@ _SKIM = re.compile(r"\\([A-Za-z@]+)|\\.|%[^\n]*|[{}]", re.S)
 _LET = re.compile(r"\s*\\(?:[A-Za-z@]+|.)\s*=?\s*(?:\\(?:[A-Za-z@]+|.))?")
 _NAME = re.compile(r"\s*\\[A-Za-z@]+")
 _ENV_NAME = re.compile(r"\s*\{([^{}]*)\}")
-_OPTION = r"(?:[ \t]*\[(?:\{[^{}]*\}|\[[^\[\]]*\]|[^\[\]{}])*\])?"
+_OPTION = r"(?:[ \t]*\[(?:\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|\[[^\[\]]*\]|[^\[\]{}])*\])?"
 _IN_ARGUMENT = re.compile(rf"\*?{_OPTION}\s*")
 _TOKEN = re.compile(rf"\\(?P<be>begin|end){_B}\{{(?P<env>[^{{}}]*)\}}|\\(?P<word>[A-Za-z@]+)|\\.|[{{}}]|\$\$?", re.S)
 _BRACKETS = re.compile(r"\\.|[\[\]{}]|\n[ \t]*\n", re.S)
@@ -1580,6 +1623,31 @@ _KEY = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(f'{NOTHING}*'.join(k) for k i
 _SPLIT = re.compile(rf"\w{NOTHING}+\w|_[\s{NOTHING}]+\w")   # only here _KEY changes something
 
 
+# A period that ends no sentence is left out before the phrases are read. In the text as written: before a word in small letters.
+_BEFORE_SMALL = re.compile(r"(?<=[A-Za-z])\.(?=(?:\\@|[}*_])*(?:\s|~|\\[ ,])+[a-z]{2,}(?:-[a-z]+)*(?:[\s~,;:)]|\.[\s,]|$))")
+# In a reading of it: before a comma; after what always goes on ("cf.", "vs."); after what a number, a letter, a label or the
+# name of a theorem follows ("Fig. 3"); after "et al." and "etc." where the sentence goes on. Titles and the first letters of a
+# name ("Prof. J. Smith") are left out with it, but no letter before a word that starts a sentence ("at A. The").
+_GOES_ON_AFTER = r"(?i:(?:i\.\s?e|e\.\s?g)\b(?:\.,?)?|viz\.,?|(?:cf|vs|ca|esp|incl|w\.\s?r\.\s?t|a\.\s?k\.\s?a)\.)"
+_COUNTED = (r"(?i:figs?|eqs?|eqns?|secs?|sects?|refs?|thms?|lems?|props?|cors?|defs?|rems?|exs?|tabs?|chs?|chaps?|apps?|vols?|pp?"
+            r"|nos?|nr|algs?|approx|resp|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)")
+_COUNT = rf"(?:[^\sA-Za-z.]|[a-z]|[A-Z]\b|[IVXLC]+\b|[A-Z][a-z]{{1,4}}\.\s?[\d(]|{_DASH})"
+_STARTS = (r"(?:The|An?|Its?|They|Their|We|Our|This|That|These|Those|There|Then|Thus|Both|Each|All|Every|Any|Some|No|Not|None|In|On"
+           r"|At|By|For|From|With|To|As|If|But|And|Or|So|Hence|Since|While|When|Where|Whereas|Here|Now|One|Two|Three|Let|Take|See|What"
+           r"|Which|How|Only|Also|Yet|Still|However|Nevertheless|Although|Though|Moreover|Therefore|Again|After|Before|Because|Finally"
+           r"|First|Second|Next|Such|Other|Another|Images?|Ranges?|Curves?|Points?|Process(?:es)?|Equal|Same|Proof|Theorem|Section"
+           r"|Figure|Table)\b")
+_NO_END = re.compile(
+    rf"(?<![\w.])(?P<on>{_GOES_ON_AFTER})|(?<![\w.])(?P<count>{_COUNTED})\.(?=\s?{_COUNT})"
+    rf"|(?<![\w.])(?P<al>(?i:al))\.(?=\s?(?!{_STARTS})[^\s.])|(?<![\w.])(?P<etc>(?i:etc))\.(?=\s?(?:[(\[]|{_DASH}))|\.(?=\s?,)"
+    rf"|(?<![\w.])(?i:profs?|drs?|mrs?|st)\.\s?|(?<!\w)[A-Z]\.[\s-]?(?=(?:[A-Z]\.[\s-]?){{0,3}}(?!{_STARTS})[A-Z][a-z])")
+# and one that ends a sentence, before the mark of a note, a label or a closing bracket: "differ.[^1] The", "(see Fig. 3.) The"
+_ENDS = re.compile(rf"\.(?=(?:\[\^[^\]\s]*\]|\\(?:footnote(?:mark)?|label|index|cite[a-z]*)(?:\[[^\]]*\])?(?:\{{(?:[^{{}}]|\{{[^{{}}]*\}})*\}})?)+\s+{_STARTS})"
+                   rf"|\.\)(?=\s+{_STARTS})")
+_AND_SO_ON = re.compile(r",\s*\.{2,}\s*,?\s*")   # "1, 2, ..., 5"
+_ETC = re.compile(r",?\s+etc\b(?!\.)", re.IGNORECASE)   # "speeds, periods, etc. are"
+
+
 def _is_sign(c: str) -> bool:
     """Whether a character is a sign and no letter of a word: a number or letter that is raised, lowered or in a circle, a
     symbol, a mark of a note. NFKC would make a letter or a digit of many of them, and so another word of the word before."""
@@ -1592,7 +1660,7 @@ def _readings(para: str) -> Iterator[str]:
     collapsed; with its signs as the letters they stand for, and without them. A mark can separate two words or stand in
     one: one reading takes each for nothing, another for a blank, both but within the names and words of the rule
     (`the {s}ame{process}` is `the same process`)."""
-    written = _ENTITY.sub(lambda m: html.unescape(m[0]), para)
+    written = _BEFORE_SMALL.sub("", _ENTITY.sub(lambda m: html.unescape(m[0]), para))
     unsigned = _NOT_ASCII.sub(lambda m: _SIGN if len(m[0]) > 1 or _is_sign(m[0]) else m[0], written)
     for s in dict.fromkeys((written, _SIGNS_IN_A_ROW.sub(NOTHING, unsigned))):
         s = unicodedata.normalize("NFKC", _INVISIBLE.sub(NOTHING, s))
@@ -1603,20 +1671,34 @@ def _readings(para: str) -> Iterator[str]:
             yield re.sub(r"\s+", " ", _EMPHASIS.sub("", s.replace(NOTHING, gap))).strip()
 
 
+def _phrase(t: str) -> bool:
+    """Whether one of the phrases above stands in a text, but for `_SAME_NOUN` and `_SET_OFF`."""
+    return bool(_NOUN_SAME.search(_OF_NOUN.sub("images", t)) or _AS_NOUN.search(t) or _SO.search(t) or _SHARE.search(t)
+                or _IN_WORDS.search(t))
+
+
+_phrase_near = lru_cache(maxsize=4096)(_phrase)   # for the short texts around a remark, which most readings of a paragraph share
+
+
+def _sentences(s: str) -> str:
+    """A reading of a paragraph without the periods that end no sentence, except for those inside a word or a number."""
+    s = _NO_END.sub(lambda m: re.sub(r"[.,\s]", "", m[m.lastgroup]) if m.lastgroup else "", _AND_SO_ON.sub(", =, ", s))
+    return _ETC.sub(" and others", s)
+
+
 def _claims(s: str) -> bool:
-    """Whether a paragraph speaks of the same process, dynamics, trajectory or history. A phrase is read as it is written,
-    without what stands in brackets, and without one remark between two commas or dashes."""
-    def other(t: str) -> bool:
-        return bool(_NOUN_SAME.search(_OF_NOUN.sub("images", t)) or _AS_NOUN.search(t) or _SO.search(t) or _SHARE.search(t)
-                    or _IN_WORDS.search(t))
+    """Whether a paragraph, as `_sentences` gives it, speaks of the same process, dynamics, trajectory or history. A phrase is
+    read as it is written, without what stands in brackets, and without one remark between two commas or dashes."""
     for t in dict.fromkeys((s, _BRACKETED.sub("", s))):
-        if _SAME_NOUN.search(t) or other(t):
+        if _SAME_NOUN.search(t) or _phrase(t) or _SET_OFF.search(_OF_NOUN.sub("images", t)):
             return True
-        for m in _REMARK.finditer(t):   # what stands around the remark, up to a whole word and long enough for each phrase
-            a, b = m.span(1)
-            start = 0 if a < 300 else t.find(" ", a - 300, a) + 1
+        for a, b in {m.span(1) for remark in _REMARKS for m in remark.finditer(t)}:
+            if t[a] == "," and (_TO_IMAGES.search(t, a, b) or _IMAGES_NEXT.match(t, b)):
+                continue   # no remark: another clause, which speaks of the images
+            # what stands around the remark, from a whole word on and long enough for each phrase
+            start = 0 if a < 300 else t.find(" ", a - 300, a) + 1 or a - 300
             around = f"{t[start:a].rstrip()} {t[b:b + 300].lstrip()}" + "|" * (b + 300 < len(t))
-            if other(around) or not _ANEW.match(t, b) and _SAME_NOUN.search(around):
+            if _phrase_near(around) or not _ANEW.match(t, b) and _SAME_NOUN.search(around):
                 return True
     return False
 
@@ -1637,12 +1719,17 @@ def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
     for k, (a, b) in enumerate(((a, b) for a, b in _paragraphs(text) if text[a:b].strip()), 1):
         # the paragraph as written, with and without each kind of thing between words, without the marks of the page, as shown
         para = text[a:b]
-        texts = {para}
+        ends = [(m.start(), m.end(), ". | " if m[0] == "." else ").") for m in _ENDS.finditer(para)]
+        def parted(s: str) -> str:   # each of the texts is as long as the paragraph
+            for i, j, end in reversed(ends):
+                s = s[:i] + end + s[j:]
+            return s
+        texts = {parted(para)}
         for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENT_MARKS),
                       (_TEX_NOTES,) if tex else (), (_NO_PRINT,) if tex else (), (_BACKSLASH,)):
             texts |= {kind.sub(NOTHING, x) for kind in kinds for x in texts}
-        ways = {way for x in texts | {marked[a:b], shown[a:b]} for way in _readings(x)}
-        if any(map(_CITES_IMAGE.search, ways)) and not _cites_clock(shown[a:b]) and any(map(_claims, ways)):
+        ways = {way for x in texts | {parted(marked[a:b]), parted(shown[a:b])} for way in _readings(x)}
+        if any(map(_CITES_IMAGE.search, ways)) and not _cites_clock(shown[a:b]) and any(map(_claims, set(map(_sentences, ways)))):
             line = text.count("\n", 0, a) + len(para) - len(para.lstrip("\n")) + 1
             out.append(f"image-not-dynamics: paragraph {k} (line {line}) cites an image theorem of ImageDynamics for the "
                        "same process, dynamics, trajectory or history without a clock theorem that a reader sees "
