@@ -16,6 +16,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import receipt  # noqa: E402
+sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
@@ -89,8 +91,8 @@ def test_sabotage_reuse_without_verification_is_caught(tmp_path: Path, monkeypat
         return {}, f"receipt reuse refused, every gate runs: {probs[0]}"
 '''
     assert text.count(old) == 1
-    copy = REPO / f"run_gates_{SBT}_sabotage_tmp.py"
-    copy.write_text(text.replace(old, ""), encoding="utf-8")
+    copy = tmp_path / f"run_gates_{SBT}_sabotage_tmp.py"
+    copy.write_text(sbt.stub(text.replace(old, ""), REPO / "run_gates.py"), encoding="utf-8")
     try:
         sab = load(copy, "run_gates_sabotage_for_tests")
         root = setup(tmp_path, monkeypatch, ["receipt tree hash mismatch"])

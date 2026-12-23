@@ -446,10 +446,10 @@ def hooked(tmp: Path) -> Path:
     work = world(tmp)
     tools = work / "custodes" / "tools"
     shutil.copy(GM, tools / "git_maint.py")
-    shutil.copytree(REPO / "tools" / "hooks", tools / "hooks")
+    shutil.copytree(REPO / "tools" / "hooks", tools / "hooks", ignore=shutil.ignore_patterns("*_sabotage_tmp*"))
     shutil.copy(REPO / "tools" / "install_hooks.sh", tools / "install_hooks.sh")
     shutil.copytree(REPO / "python" / "custodes_cert", work / "custodes" / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     git(work, "add", "-A")
     regen(work)
     git(work, "add", "GEN.md")
@@ -551,7 +551,7 @@ def test_sabotage_is_caught(tmp_path: Path, name: str) -> None:
     (top / "tools").mkdir(parents=True)
     shutil.copy(REPO / "tools" / "git_maint.py", top / "tools" / "git_maint.py")
     shutil.copytree(REPO / "python" / "custodes_cert", top / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     copy = top / "tools" / "git_maint.py"
     try:
         assert run_test(copy, test) == 0                              # control: the copy as shipped passes

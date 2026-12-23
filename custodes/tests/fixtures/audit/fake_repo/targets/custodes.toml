@@ -1,0 +1,2 @@
+[certs]
+dirs = ["python/examples"]

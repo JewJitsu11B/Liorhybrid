@@ -104,7 +104,7 @@ def gate() -> int:
             log = r.stdout + r.stderr
             errs = [ln for ln in log.splitlines() if ": error" in ln]
             accepted = r.returncode == 0 and not errs
-            if not accepted and not any(m in log for m in crun.REJECT_MARKERS):
+            if not accepted and crun.classify_failure(log, r.returncode)[0] != "REJECT":
                 raise GateError(f"{p.name}: Lean error that is not a decision: {(errs or [log])[0][:300]}")
             if accepted == want:
                 rep.note(f"{p.name}: {cfg['checker']} {'accepts' if want else 'refuses'} it, as expected")

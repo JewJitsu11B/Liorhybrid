@@ -1,0 +1,20 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "QI.unitary",
+ "field": "QI",
+ "data": {
+  "A": [
+   [
+    [
+     "3/5",
+     "0"
+    ],
+    [
+     "0",
+     "4/5"
+    ]
+   ]
+  ]
+ },
+ "sha256": "1b856fa3fa7e3930e2e33af948516691996522873aec404e2a07f11df59ceba9"
+}

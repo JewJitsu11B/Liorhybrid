@@ -1,0 +1,46 @@
+{
+ "note": "Aggregates only; no text, identifiers or handles. The 540 posts of larger_sample.json coded again from their full text under quant/codebook_e1.md by two language-model coders with a third on splits. Rehearsal of the rules of study E1: not pooled with it and not a test.",
+ "agreement": {
+  "target": [
+   0.917,
+   0.893
+  ],
+  "act": [
+   0.961,
+   0.923
+  ],
+  "eliminationist": [
+   0.998,
+   0.922
+  ]
+ },
+ "settled_by_third_coder": 135,
+ "r/Palestine": {
+  "n": 270,
+  "N": 4316,
+  "eliminationist": 0,
+  "broad": 5,
+  "earlier_rules": 3,
+  "in_both": 0,
+  "estimate": [
+   0.0017,
+   0.0,
+   0.0088
+  ]
+ },
+ "r/Israel": {
+  "n": 270,
+  "N": 4213,
+  "eliminationist": 6,
+  "broad": 33,
+  "earlier_rules": 9,
+  "in_both": 4,
+  "estimate": [
+   0.0239,
+   0.0097,
+   0.0444
+  ]
+ },
+ "posts": 540,
+ "agree_posts_eliminationist": 539
+}

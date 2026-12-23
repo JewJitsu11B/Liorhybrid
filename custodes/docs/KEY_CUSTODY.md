@@ -53,6 +53,11 @@ principal. The pin closes this.
 
   The preflight reports the same reasons with its `preflight: ` prefix. Non-release runs never read the pin.
 
+The namespace `custodes.wrapperresult/1` is for the regression results that a rule in
+`python/custodes_cert/keycompat.py` cites (`WRAPPER_RULES`). Such a result is signed by the battery run that ran the
+regression test, never by a person who edits a file. No key in `keys/allowed_signers` is allowed this namespace yet,
+so every such rule is refused until the author approves adding it to the battery key's list.
+
 Rules that the code enforces:
 - A private key is refused when it lies inside the checkout (`sign.signing_key`, and `python -m custodes_cert.sign
   sign` refuses a key inside the signed file's checkout).

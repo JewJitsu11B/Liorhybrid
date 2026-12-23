@@ -4,9 +4,8 @@ audit"; "Dependency discovery must go beyond the import and call graph").
 
 Differential: an edit to an input must change its key; a docstring or comment edit, or an edit to exempt live code,
 must not. The three latent gaps the audit found (R1 nested-comment headers, R2 modules a path B target prefixes
-outside the unit, R3 toolchain library .olean in closure mode) are strict xfails: they document the gap and turn
-into failures the day a fix lands, so the fix also removes the marker. Today they are masked by the all-.olean
-fallback (audit O1).
+outside the unit, R3 toolchain library .olean in closure mode) were closed with audit O1 in v0.1.9; their
+tests stay. tests/test_key_closure.py tests the same rules on files on disk, with a sabotage for each.
 
 Dependency audit (tests/key_deps.py): from the functions whose results a unit or path B record stands for, every
 project module called, external executable started, dynamic import, file read and environment variable read must
@@ -98,14 +97,15 @@ def test_code_input_differential(cid: str, rel: str, old: str | None, new: str, 
 # ------------------------------------------------------------------- unit and path B keys on a fake host (F cases)
 
 class Host:
-    """A fake Lean host: module table injected into g3_replay's cache (no lake, no .olean on disk)."""
+    """A fake Lean host: module table injected into g3_replay's cache (no lake; the .olean files on disk
+    hold each module's imports, `files` the content the key sees)."""
 
     def __init__(self, tmp: Path, monkeypatch: pytest.MonkeyPatch, headers: dict[str, str] | None = None) -> None:
         self.dir = tmp / "host"
         (self.dir).mkdir(parents=True)
         (self.dir / "lean-toolchain").write_text(ks.TOOLCHAIN + "\n", encoding="utf-8")
         srcs = {"P": "import P.A\n", "P/A": "import P.B\n", "P/B": "import Dep\n", "Q": "import Dep\n",
-                "Dep": "-- leaf\n"}
+                "P/Stale": "import Dep\n", "Dep": "-- leaf\n"}
         srcs.update(headers or {})
         self.srcs: dict[str, Path] = {}
         for m, s in srcs.items():
@@ -118,6 +118,8 @@ class Host:
             for m in ("P", "P.A", "P.B", "Q", "Dep", "P.Stale", "Init")}
         self.mp = monkeypatch
         self.mp.setitem(g3._MODULES, str(self.dir), (self.files, self.srcs))
+        built = {"P": ["P.A"], "P.A": ["P.B"], "P.B": ["Dep"], "Q": ["Dep"], "P.Stale": ["Dep"], "Dep": []}
+        self.mp.setitem(g3._OLEANS, str(self.dir), ks.write_oleans(self.dir, built))
 
     def bump(self, m: str) -> None:
         self.files[m] = [(".olean", hashlib.sha256(self.files[m][0][1].encode()).hexdigest())]
@@ -162,8 +164,6 @@ def test_f7_thread_and_budget_variables_do_not_rekey(tmp_path: Path, monkeypatch
     assert h.unit() == k0
 
 
-@pytest.mark.xfail(strict=True, reason="R1 (audit): imports hidden by a nested block comment are not followed; "
-                   "masked today by the all-.olean fallback (O1)")
 def test_r1_nested_comment_header(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     h = Host(tmp_path, monkeypatch, {"P/A": "/- a /- b -/ c -/\nimport P.B\n"})
     k0 = h.unit()
@@ -171,8 +171,6 @@ def test_r1_nested_comment_header(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert h.unit() != k0
 
 
-@pytest.mark.xfail(strict=True, reason="R2 (audit): a module the path B target prefixes outside the unit is not "
-                   "keyed; masked today by the all-.olean fallback (O1)")
 def test_r2_prefixed_module_outside_unit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     h = Host(tmp_path, monkeypatch)
     b0 = h.pathb()
@@ -180,8 +178,6 @@ def test_r2_prefixed_module_outside_unit(tmp_path: Path, monkeypatch: pytest.Mon
     assert h.pathb() != b0
 
 
-@pytest.mark.xfail(strict=True, reason="R3 (audit): the toolchain's Init (implicit import) is not keyed in closure "
-                   "mode; masked today by the all-.olean fallback (O1)")
 def test_r3_toolchain_init(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     h = Host(tmp_path, monkeypatch)
     k0 = h.unit()
@@ -272,7 +268,7 @@ DEPS: dict[tuple[str, str], tuple[str, str]] = {
     ("module", "gates.common.CUSTODES"): (KEYED, "gates/common.py is in the code input"),
     ("module", "custodes_cert.certbatch"): ("allow", "key-function input (header parser): a change re-keys once then "
                                             "misses (audit R1, C19); guarded by tests/test_certbatch.py and the R1 "
-                                            "xfail above"),
+                                            "test above"),
     ("module", "custodes_cert.reuse"): ("allow", "receipt path only (unit_reuse_key), off when the ledger is on "
                                         "(audit C24)"),
     ("module", "custodes_cert.sign"): ("allow", "signing of declaration bundles, after the verdict (audit C22)"),
@@ -309,6 +305,7 @@ DEPS: dict[tuple[str, str], tuple[str, str]] = {
     ("read", "skipped_file.read_text"): ("allow", "export roots, a product of keyed inputs"),
     ("read", "open(path)"): ("allow", "the unit's export (scan, digest, dependencies, hashing), a product of keyed "
                                       "inputs"),
+    ("read", "open(olean)"): (KEYED, "olean_imports: a .olean file olean_set hashes into the content input"),
     ("read", "open(src)"): ("allow", "rewriting the unit's own export (theorems as axioms)"),
     ("read", "open(dst)"): ("allow", "rewriting the unit's own export (theorems as axioms)"),
     ("read", "open(original)"): ("allow", "the unit's own export"),

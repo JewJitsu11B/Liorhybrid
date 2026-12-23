@@ -1,0 +1,38 @@
+{
+ "modules": {
+  "custodes_cert.fake_good": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/fake_good.py",
+   "killed": 10,
+   "mutants": 10,
+   "sha256": "",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.fake_low": {
+   "equivalent": 4,
+   "file": "python/custodes_cert/fake_low.py",
+   "killed": 1,
+   "mutants": 5,
+   "sha256": "",
+   "survived": 0,
+   "survivors": []
+  },
+  "custodes_cert.fake_surv": {
+   "equivalent": 0,
+   "file": "python/custodes_cert/fake_surv.py",
+   "killed": 98,
+   "mutants": 100,
+   "sha256": "",
+   "survived": 2,
+   "survivors": [
+    "custodes_cert.fake_surv.x_f__mutmut_1",
+    "custodes_cert.fake_surv.x_f__mutmut_2"
+   ]
+  }
+ },
+ "schema": "custodes.mutation_scores/1",
+ "source": "fixture",
+ "tool": "mutmut",
+ "version": "0"
+}

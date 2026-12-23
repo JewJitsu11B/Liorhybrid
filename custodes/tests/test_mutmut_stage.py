@@ -18,6 +18,9 @@ from types import ModuleType
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as sbt  # noqa: E402
+
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
 
@@ -102,8 +105,8 @@ def test_mostly_not_checked_is_an_error_not_a_fail(tmp_path: Path, monkeypatch: 
     text = (REPO / "tools" / "mutmut_step.py").read_text(encoding="utf-8")
     old = '        unusable(st, "mutation run")\n'
     assert text.count(old) == 1
-    copy = REPO / "tools" / f"mutmut_step_{SBT}_sabotage_tmp.py"   # beside the original: its ROOT is the checkout
-    copy.write_text(text.replace(old, ""), encoding="utf-8")
+    copy = tmp_path / f"mutmut_step_{SBT}_sabotage_tmp.py"   # a stub: its ROOT is still the checkout
+    copy.write_text(sbt.stub(text.replace(old, ""), REPO / "tools" / "mutmut_step.py"), encoding="utf-8")
     try:
         sab = load(copy, "mutmut_step_sabotage_for_tests")
         patch(monkeypatch, sab, ["killed"] * 4 + ["not checked"] * 6, [])

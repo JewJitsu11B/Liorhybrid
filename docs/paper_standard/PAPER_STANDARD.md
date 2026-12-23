@@ -156,7 +156,10 @@ tensors (Cadabra), physical quantities (Pint).
 
 **Supporting tools (always run; not battery rows).** `docs/paper_standard/run_battery.sh <paper_dir>`
 runs these alongside the battery and writes `BATTERY_REPORT.txt`; the cloud environment's setup script
-installs them.
+installs them. Three optional control files in the paper directory steer it: `LEAN_FILES` (Lean files to
+compile, one path per line relative to `canonicalization/lean`), `PY_DIRS` (subdirectories whose Python
+files are type-checked as well as the paper root's; list every directory that holds code behind a reported
+number), and `BATTERY_NA` (lines `tool: reason` for tools that are categorically not applicable).
 
 | Tool | Role | Pass criterion |
 |---|---|---|
@@ -204,4 +207,5 @@ Audits report rigor and correctness only, never copy-editing or style advice.
 - [ ] Citations in IEEE numeric form (§2 item 5): `check_refs.py` reports FAIL 0; numbers follow order of first citation; every printed entry is cited in the text.
 - [ ] No process language ("the agent found"), no temporary paths (/tmp/…), no model identifiers, no "For ‹person›" headings.
 - [ ] Explainer boxes labelled informal, placed after the result they explain, analogies fact-checked.
+- [ ] Third-party material (faces, names, handles, page names, avatars, verbatim quotations) decided and masked under `ANONYMIZATION_SOP.md`; decision log kept; open "Recommended" items resolved by the author.
 - [ ] Politics, motivation and ELI15 material confined to the Introduction or the informal appendix. Empirical premises stated as "taken as given".

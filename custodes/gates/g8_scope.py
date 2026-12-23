@@ -44,7 +44,7 @@ from custodes_cert import overrides as ov, receipt, sign, toolcert  # noqa: E402
 from custodes_cert.schema import canonical  # noqa: E402
 
 SINGULAR = {"families": "family", "items": "item"}
-Z3_FAMILIES = {"unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting", "sat"}
+Z3_FAMILIES = {"unique_solve", "posdef", "farkas", "lp", "games", "moderation", "voting", "sat", "f0"}
 MUTMUT_ALLOWED = ("python/custodes_cert/**", "gates/**")
 RANDOMIZED = ("python/check_*.py",)
 ALLOW_ONLY = {  # tool -> the only files it may run on

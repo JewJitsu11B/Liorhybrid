@@ -1,0 +1,1 @@
+{"schema": "custodes.cert/1", "spec_id": "Fin.monoid", "field": "Fin", "data": {"T": [[0, 1, 2], [1, 0, 0], [2, 0, 0]], "e": 0}, "sha256": "planted"}

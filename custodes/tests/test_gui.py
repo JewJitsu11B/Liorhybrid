@@ -611,7 +611,7 @@ def test_app_hint_sabotage_is_caught(tmp_path: Path) -> None:
     if not _CLAW_ON:
         pytest.skip("beartype claw off: hints are not checked")
     pkg = tmp_path / "py" / "custodes_cert"
-    shutil.copytree(_PKG, pkg, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(_PKG, pkg, ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     src = (pkg / "gui.py").read_text(encoding="utf-8")
     assert src.count(_FIXED_HINT) == 1, "the App.__init__ hint moved: update this planted fault"
     (pkg / "gui.py").write_text(src.replace(_FIXED_HINT, _SABOTAGED_HINT), encoding="utf-8")

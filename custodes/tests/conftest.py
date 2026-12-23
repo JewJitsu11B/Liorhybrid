@@ -68,6 +68,14 @@ def _claw_on() -> str:
 
 CLAW_STATE = _claw_on()   # "new", "already" (this module imported a second time as tests.conftest) or "off"
 
+# no test of this process may write a weakened Python copy into the checkout, where a step that lists the sources
+# would meet it (the fault tools guard their own processes the same way); after the claw, as every project import is
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as _sbt  # noqa: E402
+
+_sbt.refuse_in(REPO)
+
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_teardown(item: pytest.Item) -> None:
@@ -125,12 +133,17 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(getattr(pytest.mark, marker)(reason=why))
 
 
+def copy_python(work: Path, src: Path = PY_SRC) -> Path:
+    """Copy python/ to `work`, without the sabotage copies (tools/sabotage_tmp.py) that a test running beside this
+    one writes there for a moment: one may be deleted between the listing and the copy."""
+    shutil.copytree(src, work, ignore=shutil.ignore_patterns("__pycache__", "*_sabotage_tmp*"))
+    return work
+
+
 @pytest.fixture(scope="session")
 def py_copy(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """One copy of python/ per session, as G6 makes one copy per gate run."""
-    work = tmp_path_factory.mktemp("g6") / "py"
-    shutil.copytree(PY_SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
-    return work
+    return copy_python(tmp_path_factory.mktemp("g6") / "py")
 
 
 @pytest.fixture(autouse=True)
@@ -181,13 +194,33 @@ def _no_real_signing_key(tmp_path_factory: pytest.TempPathFactory, monkeypatch: 
     monkeypatch.setenv("CUSTODES_SIGNING_KEY", str(tmp_path_factory.mktemp("signing_key") / "absent_key"))
 
 
+@pytest.fixture(autouse=True)
+def _private_receipt_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test keeps reuse receipts in its own store, never in ~/.cache/custodes/receipts. A test signs with a
+    throwaway key, so a receipt it left there made the next lookup of the same unit refuse (120 such receipts by
+    22 December 2026). gates.common reads the variable once, at import, so its constant is set as well."""
+    store = tmp_path_factory.mktemp("receipts") / "store"
+    monkeypatch.setenv("CUSTODES_RECEIPT_STORE", str(store))
+    common = sys.modules.get("gates.common")
+    if common is not None:
+        monkeypatch.setattr(common, "AUDIT_STORE", store)
+
+
 _G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
+
+
+def keep_g3(g3: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    """For a test that runs g3's gate: monkeypatch puts the five functions back at teardown, and the flag that says
+    they are wrapped (an absent flag is deleted again), so no later test sees a wrapper."""
+    for name in _G3_WRAPPED:
+        monkeypatch.setattr(g3, name, getattr(g3, name))
+    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
 
 
 @pytest.fixture(autouse=True)
 def _no_g3_wrapper_outlives_its_test() -> Any:
     """keycompat.install_g3 replaces five g3_replay functions for the life of the process. A test that runs g3's
-    main must restore them (monkeypatch.setattr on each name first); one that does not poisons every later test
+    main must restore them (keep_g3 above); one that does not poisons every later test
     that reads those functions, as test_sabotage_project_path_in_unit_key read the wrapper's source and failed
     only after test_declledger_release.py (19 December 2026). Fails the leaking test itself, by name."""
     yield

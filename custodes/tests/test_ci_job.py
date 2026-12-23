@@ -79,7 +79,8 @@ def test_listed_file_is_deselected_and_sabotage_is_caught(tmp_path: Path) -> Non
     tests.mkdir(parents=True)
     shutil.copy(REPO / "tests" / "conftest.py", tests / "conftest.py")
     (tmp_path / "custodes" / "tools").mkdir()
-    shutil.copy(REPO / "tools" / "beartype_step.py", tmp_path / "custodes" / "tools" / "beartype_step.py")
+    for tool in ("beartype_step.py", "sabotage_tmp.py"):      # tests/conftest.py loads both
+        shutil.copy(REPO / "tools" / tool, tmp_path / "custodes" / "tools" / tool)
     (tests / "test_plain.py").write_text("def test_plain() -> None:\n    pass\n", encoding="utf-8")
     (tests / "test_needs_lean.py").write_text("def test_a() -> None:\n    pass\n\n\ndef test_b() -> None:\n"
                                               "    pass\n", encoding="utf-8")

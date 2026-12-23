@@ -12,6 +12,8 @@ certificate's signature cannot be presented as a run receipt's.
     custodes.lemmacert/1       lemma certificates of the Cert Library of Alexandria (battery key)
     custodes.challenge-lock/1  challenge statement locks (the statement owner's key)
     custodes.passledger/1      pass ledger entries (battery key; never written in a release run)
+    custodes.wrapperresult/1   results of the G3 wrapper regression that a keycompat rule cites (the battery run that
+                               ran the test; no key is allowed it until keys/allowed_signers lists it)
 
 Public keys live in the repository at keys/allowed_signers (OpenSSH format; each principal lists the
 namespaces it may sign with `namespaces="..."`), revoked keys in keys/revoked. Private keys never enter a
@@ -36,6 +38,7 @@ NAMESPACES = {
     "lemmacert": "custodes.lemmacert/1",   # Cert Library of Alexandria: lemma certificates
     "declcert": "custodes.declcert/1",   # G3: per-declaration certificates of the imported cone
     "passledger": "custodes.passledger/1",   # the pass ledger (passledger.py): step verdicts keyed by their inputs
+    "wrapperresult": "custodes.wrapperresult/1",   # keycompat.py: the regression result a wrapper rule cites
 }
 ALLOWED_REL = Path("keys") / "allowed_signers"
 REVOKED_REL = Path("keys") / "revoked"

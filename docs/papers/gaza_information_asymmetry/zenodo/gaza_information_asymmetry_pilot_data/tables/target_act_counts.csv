@@ -1,0 +1,7 @@
+stratum,coded,target_G,target_O,target_L,target_N,target_A,A0,A1,A2,A3
+P1|scrape,44,0,2,5,37,0,37,7,0,0
+P2|scrape,60,10,13,6,30,1,30,21,7,2
+P3|scrape,60,11,14,9,24,2,24,36,0,0
+P2|media,34,0,0,1,33,0,33,1,0,0
+P2|open:gramgrin,60,7,6,6,40,1,40,12,3,5
+P3|open:wdj1995,36,2,4,8,19,3,19,15,1,1

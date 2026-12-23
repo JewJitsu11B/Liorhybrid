@@ -419,7 +419,7 @@ def test_sabotage_is_caught(tmp_path: Path, name: str) -> None:
     for f in ("worktree_life.py", "git_maint.py"):
         shutil.copy(REPO / "tools" / f, top / "tools" / f)
     shutil.copytree(REPO / "python" / "custodes_cert", top / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     copy = top / "tools" / "worktree_life.py"
     try:
         assert run_test(copy, test) == 0                              # control: the copy as shipped passes

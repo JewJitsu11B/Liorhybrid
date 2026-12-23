@@ -26,6 +26,7 @@ TOOLCHAIN_CALL = re.compile(r'ELAN_BIN|shutil\.which\(\s*"(?:lake|lean)"'
 # files that match TOOLCHAIN_CALL but start nothing, each with the reason
 NOT_A_CALL = {
     "test_workspace.py": "a fake command runner records the setup's lake argv; no Lean runs",
+    "test_hotfix_acceptance.py": "g3.gate() with the build, the exporter, LEAN_PATH and both kernels replaced",
 }
 THIS = Path(__file__).name
 

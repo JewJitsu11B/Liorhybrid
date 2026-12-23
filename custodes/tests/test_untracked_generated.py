@@ -118,6 +118,39 @@ def test_the_staging_step_runs(which: str, tmp_path: Path) -> None:
     assert stage(workflow, tmp_path / "missing", leave_out="custodes/FEATURES_AND_FIXTURES.pdf")[0] != 0
 
 
+def commits_or_expects_a_copy(text: str, names: set[str], scripts: set[str]) -> list[str]:
+    """The lines of a hook or workflow that stage a generated file, or check one that no earlier line generated."""
+    bad: list[str] = []
+    made: set[str] = set()
+    for ln in text.splitlines():
+        if ln.lstrip().startswith("#"):
+            continue
+        if "git add" in ln and any(n in ln for n in names):
+            bad.append(ln.strip())
+        for s in scripts:
+            if s in ln and "--check" not in ln:
+                made.add(s)
+            elif s in ln and s not in made:
+                bad.append(ln.strip())
+    return bad
+
+
+def test_no_hook_or_workflow_commits_or_expects_a_generated_file() -> None:
+    """A branch older than R039 brings back a pre-commit hook that regenerates and stages these files, or a CI job that
+    checks a committed copy; git merges either without a conflict where main did not touch the line."""
+    names = {Path(p).name for p in EXPECTED}
+    scripts = {"feature_audit.py", "repo_map.py"}
+    top = _top() or REPO
+    files = [p for r in {top, REPO} for d in (".githooks", ".github/workflows") for p in sorted((r / d).glob("*"))
+             if p.is_file()]
+    assert files
+    bad = {str(p): b for p in files if (b := commits_or_expects_a_copy(p.read_text(encoding="utf-8"), names, scripts))}
+    assert not bad, bad
+    # the refusing twins, as step 0's branch had them
+    assert commits_or_expects_a_copy("git add custodes/FEATURES_AND_FIXTURES.md\n", names, scripts)
+    assert commits_or_expects_a_copy('"$py" custodes/tools/audit/feature_audit.py --check\n', names, scripts)
+
+
 # ------------------------------------------------------------------ throwaway repository (and its refusing twin)
 
 TOY = ('"""toy generator; --nondeterministic writes a different file each run"""\n'

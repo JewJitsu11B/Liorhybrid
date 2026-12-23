@@ -174,8 +174,8 @@ def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[
 # sources, the project's Lake files, every dependency .olean, the Lean binary that runs, audit_body.lean and
 # this file. Receipts live outside the checkout (AUDIT_STORE) and are signed by the battery key in namespace
 # custodes.receipt/1; a receipt whose signature does not verify is an error, never a silent cache miss. Without
-# signing (no keys/allowed_signers) nothing is reused: every audit runs cold. CUSTODES_COLD=1 (release runs,
-# G0) also runs cold.
+# signing (no keys/allowed_signers) nothing is reused: every audit runs cold. CUSTODES_COLD=1 (a cold release,
+# G0) also runs cold: it reads no receipt, but stores the one it computed. CUSTODES_RECEIPT_WRITE=0 (G0) stores none.
 AUDIT_STORE = Path(os.environ.get("CUSTODES_RECEIPT_STORE", str(Path.home() / ".cache" / "custodes" / "receipts")))
 AUDIT_SCHEMA = "custodes.audit/1"
 
@@ -222,8 +222,13 @@ def _signing() -> Any:
 
 
 def reuse_possible() -> bool:
-    """Audit receipts are read or written only when signing is enabled and the run is not cold."""
+    """Audit receipts are read only when signing is enabled and the run is not cold."""
     return os.environ.get("CUSTODES_COLD") != "1" and bool(_signing().enabled(CUSTODES))
+
+
+def record_possible() -> bool:
+    """Audit receipts are written when signing is enabled, in a cold run too, unless CUSTODES_RECEIPT_WRITE=0."""
+    return os.environ.get("CUSTODES_RECEIPT_WRITE") != "0" and bool(_signing().enabled(CUSTODES))
 
 
 def audit_receipt_lookup(key: str) -> Table | None:
@@ -246,10 +251,10 @@ def audit_receipt_lookup(key: str) -> Table | None:
 
 
 def audit_receipt_store(key: str, inputs: list[list[str]], result: Table) -> None:
-    """Sign and store a passing audit result. Without signing enabled or a usable key, nothing is stored."""
-    sign = _signing()
-    if not sign.enabled(CUSTODES):
+    """Sign and store a passing audit result. Without `record_possible` or a usable key, nothing is stored."""
+    if not record_possible():
         return
+    sign = _signing()
     try:
         k = sign.signing_key(CUSTODES)
     except sign.SignError:
@@ -273,7 +278,7 @@ def run_audit(t: Target) -> Table:
         libs: list[str] = [lib["name"] for lib in lib_list]
         files = list(lib_modules(t).values())
         key, inputs = "", []
-        if reuse_possible():
+        if reuse_possible() or record_possible():
             inputs = audit_inputs(sorted(files), [proj / "lake-manifest.json", proj / "lakefile.toml",
                                                   proj / "lean-toolchain"], proj)
             inputs += [["mode", "project"], ["libs", ",".join(libs)]]
@@ -300,7 +305,7 @@ def run_audit_file(files: list[Path], host: Path) -> Table:
     """File mode: audit the constants defined in `files` (concatenated) inside `host`'s Lake env."""
     body = (GATES / "audit_body.lean").read_text()
     key, inputs = "", []
-    if reuse_possible():
+    if reuse_possible() or record_possible():
         inputs = audit_inputs(list(files), [host / "lake-manifest.json", host / "lean-toolchain"], host)
         inputs += [["mode", "file"]]
         key = audit_key(inputs)
