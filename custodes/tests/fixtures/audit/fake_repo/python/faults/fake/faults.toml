@@ -1,0 +1,72 @@
+[[fault]]
+id = "f_good"
+spec_id = "Q.good"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_no_lean"
+spec_id = "Q.no_lean"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_no_recheck"
+spec_id = "Q.no_recheck"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_no_z3"
+spec_id = "Q.no_z3"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_no_rust_form"
+spec_id = "Q.no_rust_form"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_no_rust_recheck"
+spec_id = "Q.no_rust_recheck"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_no_conditions"
+spec_id = "Q.no_conditions"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_cond_uncovered"
+spec_id = "Q.cond_uncovered"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_low_kill"
+spec_id = "Q.low_kill"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_survivor"
+spec_id = "Q.survivor"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_unmeasured"
+spec_id = "Q.unmeasured"
+refused_by = ["check_fa"]
+reason = "planted"
+
+[[fault]]
+id = "f_untagged"
+spec_id = "Q.cond_uncovered"
+refused_by = ["check_fa"]
+reason = "planted"
+

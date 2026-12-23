@@ -377,9 +377,11 @@ def _toml(path: Path) -> dict[str, Any]:
 
 
 def generated_problems(root: Path, timeout_s: int = 300) -> tuple[list[str], str]:
-    """Every generated file is current: the `check` command of each entry of tools/generated.toml (the feature audit and
-    the two repository maps), run from the repository top. The suite finds the same staleness only after ten minutes
-    (tests/test_feature_audit.py::test_committed_audit_is_current failed the first end-to-end run of this lane)."""
+    """Every generated set is sound: for an entry of tools/generated.toml (the feature audit and the two repository maps),
+    run from the repository top. A tracked entry: its `check` command, the committed copy is current. An entry with
+    `tracked = false` (R039, the three sets today): its generator runs, exits 0 and is deterministic, the generator's own
+    check passing right after a generation, since there is no committed copy to compare with. The suite finds a stale
+    committed copy only after ten minutes; this answers in seconds."""
     top_r = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
                            check=False, timeout=30)
     top = Path(top_r.stdout.strip()) if top_r.returncode == 0 else root
@@ -389,13 +391,28 @@ def generated_problems(root: Path, timeout_s: int = 300) -> tuple[list[str], str
         if not (top / str(e.get("requires", ""))).is_file():
             continue
         n += 1
-        cmd = [sys.executable if a == "{python}" else str(a) for a in e["check"]]
-        r = subprocess.run(cmd, cwd=top, capture_output=True, text=True, errors="replace", check=False,
-                           timeout=timeout_s, env={**os.environ, "PYTHONPATH": str(root / "python")})
-        if r.returncode != 0:
-            last = (r.stdout + r.stderr).strip().splitlines()[-1:] or ["no output"]
-            out.append(f"{e['name']}: stale or failing (exit {r.returncode}): {last[0][:200]}")
-    return out, f"{n} generated sets current"
+        env = {**os.environ, "PYTHONPATH": str(root / "python")}
+        untracked = e.get("tracked", True) is False
+        reg_paths: list[str] = [str(x) for x in e["paths"]] if untracked else []
+        for p in reg_paths:
+            ls = subprocess.run(["git", "-C", str(top), "ls-files", "--", str(p)], capture_output=True, text=True,
+                                check=False, timeout=30)
+            if ls.stdout.strip():
+                out.append(f"{e['name']}: {p} is tracked by git but registered tracked = false (git rm --cached {p})")
+        steps: list[tuple[str, list[str]]] = []
+        if untracked:
+            steps.append(("generator", [str(x) for x in e["generate"]] + ([str(e["pdf_flag"])] if e.get("pdf_flag") else [])))
+        steps.append(("not deterministic: second generation differs" if untracked else "stale or failing",
+                      [str(x) for x in e["check"]]))
+        for what, argv in steps:
+            cmd = [sys.executable if a == "{python}" else str(a) for a in argv]
+            r = subprocess.run(cmd, cwd=top, capture_output=True, text=True, errors="replace", check=False,
+                               timeout=timeout_s, env=env)
+            if r.returncode != 0:
+                last = (r.stdout + r.stderr).strip().splitlines()[-1:] or ["no output"]
+                out.append(f"{e['name']}: {what} (exit {r.returncode}): {last[0][:200]}")
+                break
+    return out, f"{n} generated sets sound"
 
 
 # ------------------------------------------------------------------------------------------------ the lane

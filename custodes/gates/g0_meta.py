@@ -19,6 +19,7 @@ from gates.common import GATES, Report, Table, main_wrapper, toml_loads  # noqa:
 
 # G0 is always cold: no gate it tests may reuse a verdict from a receipt (speed section, A30).
 os.environ["CUSTODES_COLD"] = "1"
+os.environ["CUSTODES_RECEIPT_WRITE"] = "0"     # a cold run stores receipts; planted faults must not
 # G0 runs planted faults: a planted timeout or crash is not a process error, so nothing it starts writes to the
 # incident log (A5). A real failure of G0 itself is still captured by the runner that ran G0.
 os.environ["CUSTODES_INCIDENTS"] = "off"

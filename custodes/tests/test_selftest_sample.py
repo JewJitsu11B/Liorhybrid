@@ -16,9 +16,10 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -498,3 +499,24 @@ def test_forced_sample_without_record_is_a_real_run(tmp_path: Path, monkeypatch:
     assert runner_status(code, out) in ("PASS", "FAIL")
     assert not any(l.startswith("  full-run record: selftest") for l in out)   # a sample never records a full run
     assert ss.choose_mode(root, ss.key_inputs(root), []).mode == "full"
+
+
+def test_durations_ignore_the_wall_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                         capsys: pytest.CaptureFixture[str]) -> None:
+    """The run's time and each claim's, with a wall clock set forward by an hour at every reading (v0.1.9 step K6)."""
+    root = fake_checkout(tmp_path)
+    enable_signing(tmp_path, root, monkeypatch)
+    heavy_parts_replaced(monkeypatch, [])
+    readings = [1.7e9]
+
+    def wall() -> float:
+        readings.append(readings[-1] + 3600)
+        return readings[-1]
+    monkeypatch.setattr(sa, "time", SimpleNamespace(time=wall, monotonic=time.monotonic))
+    code, _ = run_selftest(root, tmp_path / "o", capsys)
+    assert code in (0, 1)
+    res = json.loads((tmp_path / "o" / "custodiet-selftest-advanced-results.json").read_text(encoding="utf-8"))
+    assert 0 < res["secs"] < 600
+    items = {str(i["id"]): i for i in ss._items(ss.read_trend(tmp_path / "trend.jsonl")[0])}  # pyright: ignore[reportPrivateUsage]
+    timed = [items[f"version:{i}"]["secs"] for i in sa.VERSION_CLAIM_IDS]
+    assert timed and all(isinstance(s, (int, float)) and 0 <= s < 600 for s in timed), timed

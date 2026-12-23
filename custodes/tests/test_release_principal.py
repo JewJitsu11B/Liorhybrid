@@ -314,7 +314,7 @@ def refused_as_expected(got: dict[str, str | None]) -> bool:
 def test_sabotage_removing_the_principal_comparison_is_caught(tmp_path: Path) -> None:
     top = tmp_path / "custodes_sabotage_tmp"
     shutil.copytree(REPO / "python" / "custodes_cert", top / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     try:
         assert refused_as_expected(run_cases(top, tmp_path / "control"))
         src = top / "custodes_cert" / "runner.py"

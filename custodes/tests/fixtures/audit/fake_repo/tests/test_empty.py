@@ -1,0 +1,1 @@
+"""Collects no test."""

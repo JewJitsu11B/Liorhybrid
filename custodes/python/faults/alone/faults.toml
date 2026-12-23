@@ -1,0 +1,407 @@
+# Planted faults for the conditions no earlier fault broke alone (step 0c) (python/gen_f0_faults.py writes this file).
+# refused_by: the layers that must refuse the fault; reason_<layer>: a substring of that layer's message
+# (schema: the SchemaError text; recheck: a FAIL line of the family's re-check, custodes_cert.api.PY_RECHECKS; the kernel verdict is REJECT).
+# The conditions each fault breaks: python/faults/conditions.toml. tools/f0_faults.py runs every layer.
+
+[[fault]]
+id = "lp_opt_x_infeasible"
+file = "lp_opt_x_infeasible.json"
+spec_id = "Q.lp_optimal"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "witness x feasible with c.x = v"
+why = "x = (14/5, 0): c.x = v, but 3 x1 + x2 = 42/5 > 6; y and v are the true dual and optimum"
+
+[[fault]]
+id = "lp_opt_y_infeasible"
+file = "lp_opt_y_infeasible.json"
+spec_id = "Q.lp_optimal"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "y >= 0, y^T A >= c, b.y = v"
+why = "y = (7/10, 0) >= 0 with b.y = 14/5 = v, but A^T y = (7/10, 7/5) is below c = (1, 1) in x1"
+
+[[fault]]
+id = "lp_opt_x_suboptimal"
+file = "lp_opt_x_suboptimal.json"
+spec_id = "Q.lp_optimal"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "witness x feasible with c.x = v"
+why = "true claim (v = 14/5 is the optimum) with x = 0: feasible, c.x = 0 != v"
+
+[[fault]]
+id = "lp_opt_y_suboptimal"
+file = "lp_opt_y_suboptimal.json"
+spec_id = "Q.lp_optimal"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "y >= 0, y^T A >= c, b.y = v"
+why = "true claim with y = (1, 1): dual feasible (A^T y = (4, 3) >= c), b.y = 10 != v"
+
+[[fault]]
+id = "lp_inf_y_negative"
+file = "lp_inf_y_negative.json"
+spec_id = "Q.lp_infeasible"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "Farkas: y >= 0, y^T A >= 0, b.y < 0"
+why = "x <= -1, -x <= 0, x <= 5 is infeasible; y = (2, 0, -1) has y^T A = 1 >= 0 and b.y = -7 < 0, only y >= 0 fails"
+
+[[fault]]
+id = "lp_inf_ya_negative"
+file = "lp_inf_ya_negative.json"
+spec_id = "Q.lp_infeasible"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "Farkas: y >= 0, y^T A >= 0, b.y < 0"
+why = "the same system with y = (1, 2, 0): y >= 0 and b.y = -1 < 0, but y^T A = -1"
+
+[[fault]]
+id = "lp_unb_ray_negative"
+file = "lp_unb_ray_negative.json"
+spec_id = "Q.lp_unbounded"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "ray: r >= 0, A r <= 0, c.r > 0"
+why = "unbounded_ray.json with r = (-1, 2): A r = (-3, -5) <= 0 and c.r = 1 > 0, but r_0 < 0"
+
+[[fault]]
+id = "lp_unb_ray_zero"
+file = "lp_unb_ray_zero.json"
+spec_id = "Q.lp_unbounded"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "ray: r >= 0, A r <= 0, c.r > 0"
+why = "unbounded_ray.json with r = 0: r >= 0 and A r <= 0 hold, c.r = 0 is not > 0"
+
+[[fault]]
+id = "coop_member_v_empty_negative"
+file = "coop_member_v_empty_negative.json"
+spec_id = "Q.coop_core_member"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "v(empty coalition) = 0"
+why = "convex_shapley_in_core.json with v(empty) = -1: efficient and unblocked (x(empty) = 0 >= -1), only v(empty) = 0 fails"
+
+[[fault]]
+id = "marg_upper_dual_infeasible"
+file = "marg_upper_dual_infeasible.json"
+spec_id = "Q.marg_upper"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "dual_infeasible"
+why = "y = (1, 0, 0, 0): y.q = 2/5 = u, but (y^T M) at cell (1, 1) is 0 < c = 1"
+
+[[fault]]
+id = "marg_upper_dual_suboptimal"
+file = "marg_upper_dual_suboptimal.json"
+spec_id = "Q.marg_upper"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "dual_value"
+why = "y = (0, 0, 1, 1): y^T M = 1 >= c on every cell, y.q = 1 != u = 2/5"
+
+[[fault]]
+id = "marg_upper_attain_not_optimal"
+file = "marg_upper_attain_not_optimal.json"
+spec_id = "Q.marg_upper"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_value"
+why = "p_star the lower attainer (0, 3/5, 2/5, 0): in the class, c.p_star = 0 != u"
+
+[[fault]]
+id = "marg_upper_attain_negative"
+file = "marg_upper_attain_negative.json"
+spec_id = "Q.marg_upper"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "three_margins_upper.json with p_star moved along e000 - e100 - e010 + e110 by 1/10: every margin, the sum and c.p_star kept, cells 1 and 2 negative"
+
+[[fault]]
+id = "marg_upper_table_not_distribution"
+file = "marg_upper_table_not_distribution.json"
+spec_id = "Q.marg_upper"
+refused_by = ["schema", "recheck"]
+reason_recheck = "malformed"
+reason_schema = "must be nonnegative and sum to one"
+why = "the first table sums to 4/5"
+
+[[fault]]
+id = "marg_verdict_lower_dual_off"
+file = "marg_verdict_lower_dual_off.json"
+spec_id = "Q.marg_verdict"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "dual_value"
+why = "sixty_forty_abstain.json with y_lower = (-1, 0, 0, 0): dual feasible, y_lower.q = -2/5 != L; the upper certificate and the verdict are untouched"
+
+[[fault]]
+id = "marg_verdict_upper_dual_off"
+file = "marg_verdict_upper_dual_off.json"
+spec_id = "Q.marg_verdict"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "dual_value"
+why = "sixty_forty_abstain.json with y_upper = (0, 0, 1, 1): dual feasible, y_upper.q = 1 != U"
+
+[[fault]]
+id = "marg_nonid_p_negative"
+file = "marg_nonid_p_negative.json"
+spec_id = "Q.marg_nonidentified"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "p moved by 1/8 along the three-way interaction (-1)^(a+b+c): every pair table and the sum kept, four cells negative; c.p = -1/8 != c.p_prime"
+
+[[fault]]
+id = "marg_nonid_p_off_tables"
+file = "marg_nonid_p_off_tables.json"
+spec_id = "Q.marg_nonidentified"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "p nonnegative, sums to 1, c.p = 0 != c.p_prime, but P(X = 0, Y = 0) = 1/2 != 1/4"
+
+[[fault]]
+id = "marg_nonid_p_prime_negative"
+file = "marg_nonid_p_prime_negative.json"
+spec_id = "Q.marg_nonidentified"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "p_prime moved along the three-way interaction: tables and sum kept, four cells negative"
+
+[[fault]]
+id = "marg_nonid_p_prime_off_tables"
+file = "marg_nonid_p_prime_off_tables.json"
+spec_id = "Q.marg_nonidentified"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "attain_invalid"
+why = "p_prime nonnegative, sums to 1, c.p_prime = 1/4 != c.p, but P(X = 0, Y = 0) = 0 != 1/4"
+
+[[fault]]
+id = "game_mixed_sigma_scaled"
+file = "game_mixed_sigma_scaled.json"
+spec_id = "Q.game_mixed_nash"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "mixture is a probability vector"
+why = "battle of the sexes with sigma_0 scaled by 4/3 (sums to 4/3): every deviation inequality, homogeneous in sigma_0, still holds; sigma_0 is not a distribution"
+
+[[fault]]
+id = "game_eps_sigma_scaled"
+file = "game_eps_sigma_scaled.json"
+spec_id = "Q.game_eps_nash"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "mixture is a probability vector"
+why = "rps_eps.json with sigma_0 halved (sums to 1/2): every deviation gains at most eps = 1/4, sigma_0 is not a distribution"
+
+[[fault]]
+id = "game_dominated_mu_scaled"
+file = "game_dominated_mu_scaled.json"
+spec_id = "Q.game_dominated"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the witness mixture is a distribution"
+why = "mixture_dominates.json with mu = (1, 0, 1) (sums to 2): it beats row 1 strictly everywhere, but is not a distribution"
+
+[[fault]]
+id = "game_undominated_beta_scaled"
+file = "game_undominated_beta_scaled.json"
+spec_id = "Q.game_undominated"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the witness belief is a distribution"
+why = "mixture_undominated.json with beta doubled (sums to 2): a is still a best response, beta is not a distribution"
+
+[[fault]]
+id = "game_correlated_pi_scaled"
+file = "game_correlated_pi_scaled.json"
+spec_id = "Q.game_correlated"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "pi is a correlated equilibrium"
+why = "chicken_correlated.json with pi doubled (sums to 2): every incentive constraint, homogeneous in pi, still holds; pi is not a distribution"
+
+[[fault]]
+id = "game_zs_not_zero_sum"
+file = "game_zs_not_zero_sum.json"
+spec_id = "Q.game_zero_sum_value"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "zero-sum"
+why = "matching_pennies_value.json with u_1 at (heads, heads) set to 0: the guarantees (player 0's payoffs) are untouched, u_1 = -u_0 fails there"
+
+[[fault]]
+id = "game_zs_sigma_scaled"
+file = "game_zs_sigma_scaled.json"
+spec_id = "Q.game_zero_sum_value"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the witness pair is mixed"
+why = "sigma_0 = (1, 1) (sums to 2): both guarantees hold at v = 0, sigma_0 is not a distribution"
+
+[[fault]]
+id = "game_zs_guarantee0"
+file = "game_zs_guarantee0.json"
+spec_id = "Q.game_zero_sum_value"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "player 0's mixture guarantees at least v"
+why = "sigma_0 = heads: against tails player 0 gets -1 < v = 0; sigma_1 still holds player 0 to 0"
+
+[[fault]]
+id = "game_zs_guarantee1"
+file = "game_zs_guarantee1.json"
+spec_id = "Q.game_zero_sum_value"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "player 1's mixture holds player 0 to at most v"
+why = "sigma_1 = heads: player 0's heads gets 1 > v = 0; sigma_0 still guarantees 0"
+
+[[fault]]
+id = "game_accept_box_inverted"
+file = "game_accept_box_inverted.json"
+spec_id = "Q.game_interval_accept"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the box is non-empty"
+why = "pd_interval_defect_accept.json with lo_0 at (C, C) = 5 > hi = 3; the deviations from (D, D) never read (C, C)"
+
+[[fault]]
+id = "game_reject_box_inverted"
+file = "game_reject_box_inverted.json"
+spec_id = "Q.game_interval_reject"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the box is non-empty"
+why = "pd_interval_cooperate_reject.json with lo_0 at (D, D) = 2 > hi = 1; the winning deviation from (C, C) does not read (D, D)"
+
+[[fault]]
+id = "game_abstain_yes_out_of_box"
+file = "game_abstain_yes_out_of_box.json"
+spec_id = "Q.game_interval_abstain"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "u_yes lies in the box"
+why = "u_yes_0 at (D, D) = 0 below lo = 1; (C, C) stays an equilibrium of u_yes (it never reads (D, D))"
+
+[[fault]]
+id = "game_abstain_yes_not_eq"
+file = "game_abstain_yes_not_eq.json"
+spec_id = "Q.game_interval_abstain"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "p is an equilibrium under u_yes"
+why = "u_yes = u_no = hi: in the box, but (C, C) is not an equilibrium of it"
+
+[[fault]]
+id = "game_abstain_no_out_of_box"
+file = "game_abstain_no_out_of_box.json"
+spec_id = "Q.game_interval_abstain"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "u_no lies in the box"
+why = "u_no_0 at (D, D) = 9 above hi = 1; (C, C) stays a non-equilibrium of u_no"
+
+[[fault]]
+id = "game_abstain_no_is_eq"
+file = "game_abstain_no_is_eq.json"
+spec_id = "Q.game_interval_abstain"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "p is not an equilibrium under u_no"
+why = "u_no = u_yes = lo: in the box, but (C, C) is an equilibrium of it"
+
+[[fault]]
+id = "game_pareto_q_worse_for_one"
+file = "game_pareto_q_worse_for_one.json"
+spec_id = "Q.game_pareto_dominated"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the witness q Pareto-dominates p"
+why = "q = (C, D) against p = (D, D): player 1 gets 5 > 1, player 0 gets 0 < 1"
+
+[[fault]]
+id = "game_pareto_q_equals_p"
+file = "game_pareto_q_equals_p.json"
+spec_id = "Q.game_pareto_dominated"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the witness q Pareto-dominates p"
+why = "q = p = (D, D): weakly better for both, strictly better for none"
+
+[[fault]]
+id = "vote_nocond_ballot_repeat"
+file = "vote_nocond_ballot_repeat.json"
+spec_id = "Q.vote_no_condorcet"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every ballot ranks all n alternatives once"
+why = "Condorcet's paradox with the third ballot (2, 2, 1): not a ranking; the defeaters are untouched"
+
+[[fault]]
+id = "vote_copeland_ballot_repeat"
+file = "vote_copeland_ballot_repeat.json"
+spec_id = "Q.vote_copeland"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every ballot ranks all n alternatives once"
+why = "copeland_tie.json with the second ballot (1, 0, 0): not a ranking"
+
+[[fault]]
+id = "vote_borda_ballot_repeat"
+file = "vote_borda_ballot_repeat.json"
+spec_id = "Q.vote_borda"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every ballot ranks all n alternatives once"
+why = "borda_vs_condorcet_borda.json with the second ballot (1, 2, 2): not a ranking"
+
+[[fault]]
+id = "vote_manip_ballot_repeat"
+file = "vote_manip_ballot_repeat.json"
+spec_id = "Q.vote_manipulable"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every ballot ranks all n alternatives once"
+why = "borda_manipulation.json with the third ballot (1, 1, 2): not a ranking"
+
+[[fault]]
+id = "vote_notmanip_ballot_repeat"
+file = "vote_notmanip_ballot_repeat.json"
+spec_id = "Q.vote_not_manipulable"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "every ballot ranks all n alternatives once"
+why = "borda_voter1_not_manipulable.json with the third ballot (1, 1, 2): not a ranking"
+
+[[fault]]
+id = "vote_notmanip_tiebreak_not_ranking"
+file = "vote_notmanip_tiebreak_not_ranking.json"
+spec_id = "Q.vote_not_manipulable"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the tie-break order is a ranking of all n alternatives"
+why = "tie-break order (0, 0, 1): not a ranking, so the rule is not resolute as stated"
+
+[[fault]]
+id = "vote_notmanip_voter_out_of_range"
+file = "vote_notmanip_voter_out_of_range.json"
+spec_id = "Q.vote_not_manipulable"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "the voter is an index of the profile"
+why = "voter 3 of a three-voter profile: the claim requires the voter to exist"
+
+[[fault]]
+id = "arrow_no_empty"
+file = "arrow_no_empty.json"
+spec_id = "B.arrow_base"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "no step derives the empty clause"
+why = "arrow_2x3 with the step deriving the empty clause removed; every other step still checks"
+
+[[fault]]
+id = "mod_cond_tau_negative"
+file = "mod_cond_tau_negative.json"
+spec_id = "Q.mod_conditional"
+refused_by = ["schema", "recheck"]
+reason_recheck = "malformed: tau"
+reason_schema = "tau must be nonnegative"
+why = "dose_cond_accept.json with tau = -1: the bounds are untouched and the verdict (tau < L) is still accept; only tau >= 0 fails"
+
+[[fault]]
+id = "mod_cond_lower_not_exact"
+file = "mod_cond_lower_not_exact.json"
+spec_id = "Q.mod_conditional"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "bound_mismatch: L reported"
+why = "L = 31/8 in place of the exact 4: still above tau = 7/2, so the verdict accept is unchanged"
+
+[[fault]]
+id = "mod_cond_upper_not_exact"
+file = "mod_cond_upper_not_exact.json"
+spec_id = "Q.mod_conditional"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "bound_mismatch: U reported"
+why = "U = 5 in place of the exact 4: the verdict accept is unchanged"
+
+[[fault]]
+id = "mod_contrast_tau_negative"
+file = "mod_contrast_tau_negative.json"
+spec_id = "Q.mod_contrast"
+refused_by = ["schema", "recheck"]
+reason_recheck = "malformed: tau"
+reason_schema = "tau must be nonnegative"
+why = "dose_contrast_accept.json with tau = -1/2: the bounds are untouched, the verdict accept is unchanged"
+
+[[fault]]
+id = "mod_contrast_bound_not_exact"
+file = "mod_contrast_bound_not_exact.json"
+spec_id = "Q.mod_contrast"
+refused_by = ["kernel", "recheck"]
+reason_recheck = "bound_mismatch: L1 reported"
+why = "L1 = 15/4 in place of the exact 4: L1 - U2 = 3/4 still exceeds tau, the verdict is unchanged"

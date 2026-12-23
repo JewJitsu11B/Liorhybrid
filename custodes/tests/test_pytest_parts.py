@@ -15,6 +15,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "python"))
 from custodes_cert import runner  # noqa: E402
+sys.path.insert(0, str(REPO))
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
@@ -66,8 +68,8 @@ def test_merge_refuses_a_part_that_ran_other_files(tmp_path: Path) -> None:
             raise StepError(f"{p.name} ran other files than part {k}/{n} of the suite (the partition changed?)")
 '''
     assert text.count(old) == 1
-    copy = REPO / "tools" / f"beartype_step_{SBT}_sabotage_tmp.py"
-    copy.write_text(text.replace(old, ""), encoding="utf-8")
+    copy = tmp_path / f"beartype_step_{SBT}_sabotage_tmp.py"
+    copy.write_text(sbt.stub(text.replace(old, ""), REPO / "tools" / "beartype_step.py"), encoding="utf-8")
     try:
         sab = load(copy, "beartype_step_sabotage_for_tests")
         assert sab.merge_parts(tmp_path, 3)[2] == 0

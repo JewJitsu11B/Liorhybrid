@@ -24,6 +24,7 @@ sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import ELAN_BIN, Report  # noqa: E402
 from custodes_cert import declcert, declledger as dl  # noqa: E402
+from tests.conftest import keep_g3  # noqa: E402
 
 needs_lean = pytest.mark.skipif(not (Path(ELAN_BIN) / "lake").exists(), reason="no Lean toolchain (elan)")
 needs_ssh = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="no ssh-keygen")
@@ -273,11 +274,7 @@ def run_g3(case: Path, monkeypatch: pytest.MonkeyPatch, spy: list[str]) -> tuple
     def no_preflight(*a: object, **k: object) -> None:
         return None
 
-    # g3.main installs keycompat, which replaces five g3 functions for the life of the process; monkeypatch puts the
-    # originals back at teardown (an absent flag is deleted again), so no later test sees a wrapper
-    for name in ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger"):
-        monkeypatch.setattr(g3, name, getattr(g3, name))
-    monkeypatch.setattr(g3, "_keycompat_installed", False, raising=False)
+    keep_g3(g3, monkeypatch)
     monkeypatch.setattr(g3, "run_preflight", no_preflight)
     monkeypatch.setattr(sys, "argv", ["g3_replay.py", "--target", str(case / "target.toml")])
     g3._OLEAN_SETS.clear()  # pyright: ignore[reportPrivateUsage]

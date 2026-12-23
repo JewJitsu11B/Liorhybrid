@@ -2,7 +2,7 @@
 marginal problems): the self-test pool, the Z3 decider for Q.lp_iis, the G5/G6/FAMCHECK/FAMSCOPE fixtures and
 the G8 scope declarations. No Lean here: the gates' Lean cases run under G0.
 
-Every check that can be weakened has a sabotage below: a copy named *_sabotage_tmp next to the original
+Every check that can be weakened has a sabotage below: a copy named *_sabotage_tmp in tmp_path
 (deleted in a finally block), which must then miss its planted fault."""
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 sys.path.insert(0, str(ROOT))
 from custodes_cert import selftest, specs  # noqa: E402
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
@@ -98,12 +99,12 @@ def test_z3_decides_the_iis_corpus_and_refutes_the_claim_faults() -> None:
     ("    if _iis_feasible(A, b, rows, ctx, \"x\"):", "    if False:", "iis_feasible_claim.json",
      "infeasibility query dropped"),
 ])
-def test_z3_iis_sabotage_is_caught(old: str, new: str, fault: str, missed: str) -> None:
+def test_z3_iis_sabotage_is_caught(tmp_path: Path, old: str, new: str, fault: str, missed: str) -> None:
     src = Z3.read_text()
     assert src.count(old) == 1, missed
-    sab = Z3.with_name(f"z3_certs_iis_{fault[4:-5]}_{SBT}_sabotage_tmp.py")   # next to the original: same ROOT
+    sab = tmp_path / f"z3_certs_iis_{fault[4:-5]}_{SBT}_sabotage_tmp.py"
     try:
-        sab.write_text(src.replace(old, new))
+        sab.write_text(sbt.stub(src.replace(old, new), Z3))
         out = _z3(sab, ROOT / "python" / "faults" / "iis" / fault)
     finally:
         sab.unlink(missing_ok=True)
@@ -127,7 +128,7 @@ def _famscope(script: Path, case: Path) -> subprocess.CompletedProcess[str]:
 def test_famscope_cases() -> None:
     fx = ROOT / "gates" / "fixtures" / "famscope"
     cases = sorted(p for p in fx.iterdir() if p.is_dir())
-    assert len(cases) == 11   # 6, plus the four F3b cases (s18c), plus the unknown scope exclusion
+    assert len(cases) == 12   # 6, the four F3b cases (s18c), the unknown scope exclusion, the Rust re-check case
     for c in cases:
         exp = (c / "expect").read_text().splitlines()
         r = _famscope(ROOT / "gates" / "famscope_check.py", c)
@@ -136,13 +137,14 @@ def test_famscope_cases() -> None:
             assert line in r.stdout, (c.name, line, r.stdout)
 
 
-def test_famscope_sabotage_is_caught() -> None:
+def test_famscope_sabotage_is_caught(tmp_path: Path) -> None:
     src = (ROOT / "gates" / "famscope_check.py").read_text()
     old = "        for s in sorted({r for r in registry if prefix and r.startswith(prefix)} - listed):\n"
     assert src.count(old) == 1
-    sab = ROOT / "gates" / f"famscope_check_{SBT}_sabotage_tmp.py"
+    sab = tmp_path / f"famscope_check_{SBT}_sabotage_tmp.py"
     try:
-        sab.write_text(src.replace(old, "        for s in sorted(set[str]()):\n"))
+        sab.write_text(sbt.stub(src.replace(old, "        for s in sorted(set[str]()):\n"),
+                                ROOT / "gates" / "famscope_check.py"))
         r = _famscope(sab, ROOT / "gates" / "fixtures" / "famscope" / "fail_kind_without_scope_text")
         assert r.returncode == 0, f"sabotage (undeclared check dropped) not caught: {r.stdout}"
     finally:

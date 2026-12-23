@@ -207,7 +207,7 @@ def sabotaged_tree(tmp: Path, name: str | None, fail_case: str) -> Path:
         if (REPO / "gates" / f).exists():
             shutil.copy(REPO / "gates" / f, top / "gates" / f)
     shutil.copytree(REPO / "python" / "custodes_cert", top / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     if name is not None:
         old, new, _ = SABOTAGE[name]
         p = top / "python" / "custodes_cert" / "passledger.py"

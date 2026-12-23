@@ -286,6 +286,19 @@ def read_records(record_dir: Path) -> list[dict[str, object]]:
             for p in sorted(record_dir.glob("*.json"))]
 
 
+def failure_text(out: str, limit: int = 150) -> list[str]:
+    """The failure and error sections of pytest's output (assertion messages and tracebacks), at most `limit` lines,
+    so a failure that appears only under load or the claw can be read from the step's log instead of rerun
+    (smoke runs of 20 December 2026 printed only the test name). Empty when pytest printed none."""
+    lines = out.splitlines()
+    start = next((i for i, ln in enumerate(lines) if re.match(r"^=+ (FAILURES|ERRORS) =+$", ln)), None)
+    if start is None:
+        return []
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^=+ (warnings summary|short test summary info) ", lines[i])),
+               len(lines))
+    return [ln[:300] for ln in lines[start:end]][:limit]
+
+
 def run_part(spec: str, out_path: Path) -> int:
     """Run part K of N of the suite under the claw; write counts, command, files and records to out_path."""
     pp = parts_module()
@@ -297,12 +310,15 @@ def run_part(spec: str, out_path: Path) -> int:
     passed, failed, skipped, errors = parse_pytest(out)
     doc = {"schema": PART_SCHEMA, "part": k, "parts": n, "files": files, "command": cmd, "exit": rc,
            "pass": passed, "fail": failed, "skipped": skipped, "errors": errors, "records": records,
-           "failing": [ln for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR "))]}
+           "failing": [ln for ln in out.splitlines() if ln.startswith(("FAILED ", "ERROR "))],
+           "failure_text": failure_text(out)}
     out_path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
     print(f"beartype part {k}/{n}: {len(files)} files: {passed} passed, {failed} failed, {skipped} skipped, "
           f"{errors} errors (exit {rc})")
     for ln in cast("list[str]", doc["failing"]):
         print(f"  {ln}")
+    for ln in cast("list[str]", doc["failure_text"]):
+        print(f"    | {ln}")
     return 0 if rc == 0 and failed == 0 and errors == 0 else 1
 
 

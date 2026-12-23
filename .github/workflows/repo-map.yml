@@ -1,5 +1,6 @@
-# Fails a push or pull request whose repository maps do not match the tracked files. Fix it by
-# committing with the pre-commit hook enabled (git config core.hooksPath .githooks).
+# R039: the repository maps are untracked build output. This job fails a push or pull request when a map generator
+# fails or is not deterministic (a second generation differs from the first). The maps themselves are published by
+# generated-docs.yml. Locally: python3 custodes/tools/git_maint.py check
 name: repo map
 
 on:
@@ -13,10 +14,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: |
-          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --check
+          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --no-pdf
+          python3 custodes/tools/repo_map/repo_map.py custodes --mode git --title "Repository map: Custodiet Scientiam" --no-pdf --check
       - run: |
-          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --check
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --no-pdf
+          python3 tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --no-pdf --check
       - name: drafts record (custodes/docs/drafts/README.md)
         run: python3 custodes/tools/drafts.py check
