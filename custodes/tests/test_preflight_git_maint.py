@@ -81,13 +81,13 @@ def test_general_checks_include_it_and_it_never_refuses(tmp_path: Path, monkeypa
                                                         release: bool) -> None:
     def skip(c: pf.Check, *a: object, **k: object) -> None:
         return None
-    for name in ("check_disk_hold", "check_toolchain", "check_binaries", "check_keys", "check_tree", "check_setup",
-                 "check_resources", "check_timeouts", "check_flags", "check_release_pin"):
+    for name in ("check_disk_hold", "check_toolchain", "check_binaries", "check_ssh_keygen", "check_keys", "check_tree",
+                 "check_setup", "check_resources", "check_timeouts", "check_flags", "check_release_pin"):
         monkeypatch.setattr(pf, name, skip)
     stub(tmp_path, f"print({WARN1!r}); sys.exit(1)\n")
     checks = pf.general_checks(pf.RunPlan(root=tmp_path, release=release, env=dict(os.environ)))
     names = [c.name for c in checks]
-    want = ["disk", "toolchain", "binaries"] + (["keys"] if release else []) + [
+    want = ["disk", "toolchain", "binaries"] + (["ssh-keygen", "keys"] if release else []) + [
         "tree", "setup", "resources", "timeouts", "flags", "git maintenance"] + (["release pin"] if release else [])
     assert names == want
     gm = checks[names.index("git maintenance")]

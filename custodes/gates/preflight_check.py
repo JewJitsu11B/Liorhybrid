@@ -9,7 +9,7 @@ it for its named reason; a pass case must pass. Cases named real_* run the check
 
     [case]
     check = "toolchain"    # toolchain | binaries | keys | tree | disk | disk-hold | memory | timeouts | setup | flags |
-                           # release-pin |
+                           # release-pin | ssh-keygen |
                            # g3-build | g3-export | g3-memory | g3-coverage | g3-mode | g3-estimate
     real = true            # run on this checkout (toolchain, binaries, g3-*), nothing planted
     ...                    # the planted inputs of that check (see the functions below)
@@ -118,6 +118,20 @@ def c_keys(c: pf.Check, k: Table, td: Path) -> None:
         key.write_text("not a key\n", encoding="utf-8")
         key.chmod(0o600)
     pf.check_keys(c, root, key, kinds, bool(k.get("release", False)))
+
+
+def c_ssh_keygen(c: pf.Check, k: Table, td: Path) -> None:
+    """The trusted ssh-keygen (pinning audit item 5).
+        real = true        the system ssh-keygen with a PATH of /usr/bin:/bin, nothing planted
+        untrusted = true   a user-owned script planted as $CUSTODES_SSH_KEYGEN
+        shadow = true      a script named ssh-keygen first on PATH"""
+    env = {"PATH": BASE_PATH, "HOME": str(td)}
+    if k.get("untrusted"):
+        env[sign.SSH_KEYGEN_ENV] = str(script(td / "planted", "ssh-keygen", "exit 0"))
+    if k.get("shadow"):
+        script(td / "shadow", "ssh-keygen", "exit 0")
+        env["PATH"] = f"{td / 'shadow'}:{BASE_PATH}"
+    pf.check_ssh_keygen(c, env)
 
 
 def c_release_pin(c: pf.Check, k: Table, td: Path) -> None:
@@ -322,7 +336,7 @@ def c_g3_real(c: pf.Check, k: Table, td: Path) -> None:
 
 
 CHECKS = {"toolchain": c_toolchain, "binaries": c_binaries, "keys": c_keys, "tree": c_tree, "disk": c_disk,
-          "disk-hold": c_disk_hold,
+          "disk-hold": c_disk_hold, "ssh-keygen": c_ssh_keygen,
           "memory": c_memory, "timeouts": c_timeouts, "setup": c_setup, "flags": c_flags, "release-pin": c_release_pin,
           "g3-build": c_g3_build,
           "g3-export": c_g3_export, "g3-memory": c_g3_memory, "g3-coverage": c_g3_coverage, "g3-mode": c_g3_mode,

@@ -53,7 +53,8 @@ F_KRON = "lean/Custodes/Algebra/Kronecker.lean"
 F_CL3 = "lean/Custodes/Algebra/Cl3.lean"
 F_PAULI = "lean/Custodes/Algebra/Pauli.lean"
 F_LOR = "lean/Custodes/Algebra/Lorentz.lean"
-SCRIPTS = ("tools/independent/cadabra/cadabra_worker.py", "tools/independent/cadabra/run.sh")
+SCRIPTS = ("tools/independent/cadabra/build_env.sh", "tools/independent/cadabra/cadabra_worker.py",
+           "tools/independent/cadabra/requirements-py312.txt", "tools/independent/cadabra/run.sh")
 FAMILY = "tensor_identities"
 
 

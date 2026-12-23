@@ -15,8 +15,9 @@
 #   ~/.cache/custodes/lake-packages/<key>   the dependencies of both (Mathlib from its cache, Physlib at the
 #                           pinned commit), once per machine, read-only, linked from <project>/.lake/packages
 #                           (python/custodes_cert/lakepkgs.py; CUSTODES_LAKE_PACKAGES= keeps them in the checkout)
-#   ~/.cache/custodes/cadabra-py312   sympy for Cadabra's Python 3.12 module, shared by every checkout
-#                           (an existing per-checkout cadabra/.py312 is still used first)
+#   ~/.cache/custodes/cadabra-py312-<key>   sympy and mpmath for Cadabra's Python 3.12 module, from the
+#                           hashed lock tools/independent/cadabra/requirements-py312.txt (key: its sha256),
+#                           shared by every checkout; built by tools/independent/cadabra/build_env.sh
 # Lean's replay tools (leanexport, leanchecker, nanoda_bin) ship with the pinned toolchain via elan.
 # Cadabra2 itself is an Ubuntu package and needs sudo: `sudo apt-get install -y cadabra2 libgmpxx4ldbl`.
 #
@@ -61,6 +62,9 @@ grep -v '^#' tools/requirements-full.txt | grep . | while IFS= read -r pin; do
 done
 "$VENV/bin/python" -m pip install -q --require-hashes --no-deps -r tools/requirements-lock.txt
 "$VENV/bin/python" -m pip check
+# Pyright's Node.js runtime is the locked nodejs-wheel-binaries (exact version and hash, pinning audit item 7),
+# never a Node found on PATH or one nodeenv downloads at run time.
+"$VENV/bin/python" -c 'from pyright import node; s = node._resolve_strategy("node"); assert s.type == "nodejs_wheel", s; import importlib.metadata as m; print("pyright runs on Node from nodejs-wheel-binaries", m.version("nodejs-wheel-binaries"))'
 "$VENV/bin/python" - <<'PY'
 import sys, tomllib, importlib.metadata as m
 req = tomllib.load(open("targets/custodes.toml", "rb"))["python"]["requires"]
@@ -113,10 +117,9 @@ fi
 
 step "Cadabra2"
 if command -v cadabra2 >/dev/null || python3.12 -c "import cadabra2" 2>/dev/null; then
-  # shared by every checkout (a fresh worktree has no gitignored cadabra/.py312); run.sh looks here
-  cadabra_sympy="${XDG_CACHE_HOME:-$HOME/.cache}/custodes/cadabra-py312"
-  [ -d cadabra/.py312/sympy ] || [ -d "$cadabra_sympy/sympy" ] \
-    || python3.12 -m pip install -q --target "$cadabra_sympy" sympy==1.14.0
+  # sympy and mpmath from the hashed lock tools/independent/cadabra/requirements-py312.txt, in the one folder
+  # (keyed by the lock's sha256, shared by every checkout) that both run.sh scripts use
+  bash tools/independent/cadabra/build_env.sh >/dev/null
   bash tools/independent/cadabra/run.sh --probe >/dev/null && echo "cadabra2 present, sympy found"
 else
   echo "cadabra2 missing: run   sudo apt-get install -y cadabra2 libgmpxx4ldbl   then rerun this script"
