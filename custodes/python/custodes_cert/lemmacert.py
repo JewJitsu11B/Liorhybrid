@@ -23,6 +23,7 @@ to be in the export that the kernels read, the axioms are those of that export, 
 code of the project, reads the statement from the .olean files. It prints with the notations of Init, Std and Lean
 only; a sum of Mathlib is printed as `s.sum fun x => f x`. As always in Lean, `statement_pp` leaves out instances and
 implicit arguments, and `2 + 2 = 5` is true with a suitable instance: `statement_full` is the text with everything shown.
+Lean's printer stops after 5,000 steps and writes `⋯` for what is left; `expr_hash` is that of the whole type.
 
 Exit codes: 0 both kernels accept, 1 refused, 2 no verdict.
 
@@ -71,9 +72,11 @@ def _manifest_rev(manifest: Path, name: str) -> str:
 def env_pins(lean_dir: Path, physcheck: Path | None = None) -> dict[str, str]:
     """Pins of the environment (everything but the closure hash): toolchain, Mathlib and Physlib commits, and the
     G3 binary pins for this toolchain (gates/replay/binaries.toml; G3's check_pins compares them with the binaries
-    actually run)."""
+    actually run). physcheck takes the Mathlib of `lean_dir` by a path; another project may bring its own."""
     toolchain = (lean_dir / "lean-toolchain").read_text(encoding="utf-8").strip()
-    pins = {"toolchain": toolchain, "mathlib": _manifest_rev(lean_dir / "lake-manifest.json", "mathlib"),
+    theirs = _manifest_rev(physcheck / "lake-manifest.json", "mathlib") if physcheck else "path"
+    pins = {"toolchain": toolchain, "mathlib": theirs if theirs not in ("path", "absent") else
+            _manifest_rev(lean_dir / "lake-manifest.json", "mathlib"),
             "physlib": _manifest_rev(physcheck / "lake-manifest.json", "Physlib") if physcheck else "not used"}
     bins_toml = api.root() / "gates" / "replay" / "binaries.toml"
     table: dict[str, Any] = api.toml_loads(bins_toml.read_text(encoding="utf-8")).get(toolchain, {}) \
@@ -99,6 +102,19 @@ def sealed(doc: Mapping[str, Any]) -> dict[str, Any]:
     """The record with the hash of everything else in it."""
     d = {k: v for k, v in doc.items() if k != "record_sha256"}
     return d | {"record_sha256": hashlib.sha256(schema.canonical(d).encode()).hexdigest()}
+
+
+def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    d = dict(pairs)
+    if len(d) != len(pairs):
+        raise ValueError("a field stands twice in the file")
+    return d
+
+
+def parsed(text: str | bytes) -> Any:
+    """json.loads for a stored record. A field that stands twice is an error: json.loads takes the last one, a reader of
+    the file may take the first."""
+    return json.loads(text, object_pairs_hook=_once)
 
 
 def cert_path(store: Path, key: str) -> Path:
@@ -290,7 +306,7 @@ def _load(cp: Path, key: str) -> dict[str, Any] | None:
     """The certificate in the file if it has this key and is whole, else None. Without record_sha256, as before v0.1.9,
     an edit could not be seen, so it does not count; `certify` writes it again under the same key."""
     try:
-        c: object = json.loads(cp.read_text(encoding="utf-8"))
+        c: object = parsed(cp.read_text(encoding="utf-8"))
         if schema.is_obj(c) and c.get("reuse_key") == key and "record_sha256" in c and not audit(c):
             return c
     except (OSError, ValueError, RecursionError):

@@ -259,6 +259,23 @@ def test_any_edited_field_of_a_verdict_is_refused(tree: SimpleNamespace, change:
     assert i.kind == "certificate"
 
 
+def test_a_field_that_stands_twice_is_refused(tree: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+    """A reader sees the first, json.loads takes the last, and the hash is that of what json.loads gives."""
+    run.main([str(tree.cert)])
+    p = verdict_file(tree.store)
+    (c,) = (tree.store / "accepted" / "certificates").iterdir()
+    for f, a, b in ((p, "{", '{"result": "Another.theorem", '), (p, '"inputs": {', '"inputs": {"toolchain": "other", '),
+                    (c, "{", '{"spec_id": "Q.other", ')):
+        good = f.read_text()
+        assert good.count(a) >= 1 and json.loads(good.replace(a, b, 1)) == json.loads(good) and cs.check_verdict(p) == []
+        f.write_text(good.replace(a, b, 1))
+        assert any("a field stands twice" in x for x in cs.check_verdict(p)) and cs.main(["check", str(p)]) == 1
+        assert [i.kind for i in cs.missing([tree.root])] == ["certificate"]
+        capsys.readouterr()
+        assert run.main([str(tree.cert)]) == 0 and "NOT STORED: different content under one key" in capsys.readouterr().err
+        f.write_text(good)
+
+
 @pytest.mark.parametrize("change, why", [
     ({"lean_sha256": "0" * 64}, "lean_sha256 is not"), ({"result": "Another.theorem"}, "result is not"),
     ({"toolchain": "other"}, "toolchain"), ({"pins": {}}, "pins"), ({"run": None}, "no time"),
@@ -985,6 +1002,18 @@ def test_an_edited_module_certificate_is_refused(module: SimpleNamespace, tmp_pa
     f.write_bytes(cs.encode(h, rows))
     why = cs.check_module(f, module.proj)
     assert why != [] and any(NAMED.get(edit, "") in w for w in why), why
+
+
+@pytest.mark.parametrize("line", [0, 1])
+def test_a_field_that_stands_twice_in_a_module_certificate_is_refused(module: SimpleNamespace, line: int) -> None:
+    p = Path(certify(module)["stored"])
+    lines = p.read_text().splitlines()
+    lines[line] = lines[line].replace("{", '{"module": "Other", ' if line == 0 else '{"kind": "axiom", ', 1)
+    p.write_text("\n".join(lines) + "\n")
+    assert any("a field stands twice" in x for x in cs.check_module(p, module.proj))
+    assert "Paper.Main" in [i.name for i in cs.missing([module.root])]
+    r = certify(module)
+    assert r["verdict"] == "ERROR" and "different content under one key" in r["reasons"][0], r
 
 
 def test_a_dropped_row_is_named_twice_over(module: SimpleNamespace) -> None:

@@ -105,9 +105,10 @@ nothing. If it cannot be stored, the same is said as for a tool certificate, and
   Lean itself only, because a project's notation can print `True` as `False`; a sum of Mathlib reads
   `s.sum fun x => f x`.
 - `statement_pp` leaves out instances and implicit arguments, as always in Lean, and with a suitable instance `2 + 2 = 5`
-  is true. `statement_full` is the same statement with everything shown.
-- The file holds the hash of all of itself. An edited one does not count as stored, and the next `certify` writes it
-  again.
+  is true. `statement_full` is the same statement with everything shown. Where a text is too long for Lean's printer,
+  `⋯` stands for the rest.
+- The file holds the hash of all of itself. An edited one does not count as stored, nor does one in which a field stands
+  twice, and the next `certify` writes it again.
 
 Both commands refuse a project or package that has modules named like the toolchain's (`Init`, `Std`, `Lean`, `Lake` and
 others), because Lean would load those instead, and an axiom that is only written like a permitted one, such as

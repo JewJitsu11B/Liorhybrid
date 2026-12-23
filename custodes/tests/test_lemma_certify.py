@@ -194,6 +194,17 @@ def test_an_axiom_that_is_only_written_like_a_permitted_one_is_refused(lemma: Si
         "lemma twice_zero: the axiom «Quot.sound» is only written like a permitted one"], r
 
 
+def test_the_mathlib_pin_is_that_of_the_project_that_was_checked(tmp_path: Path) -> None:
+    """physcheck takes the Mathlib of lean/ by a path. Another project named with --physcheck may bring its own."""
+    lean = api.root() / "lean"
+    own = lemmacert.env_pins(lean)
+    assert len(own["mathlib"]) == 40 and lemmacert.env_pins(lean, api.root() / "physcheck")["mathlib"] == own["mathlib"]
+    for package, pin in (({"name": "mathlib", "rev": "a" * 40, "type": "git"}, "a" * 40),
+                         ({"name": "mathlib", "type": "path"}, own["mathlib"]), ({"name": "other", "rev": "b" * 40}, own["mathlib"])):
+        (tmp_path / "lake-manifest.json").write_text(json.dumps({"packages": [package]}))
+        assert lemmacert.env_pins(lean, tmp_path) == own | {"mathlib": pin, "physlib": "absent"}
+
+
 def test_the_statement_is_read_without_the_project(lemma: SimpleNamespace) -> None:
     """The program is the same for every theorem and imports Lean alone. The pinned lean runs it without the project's
     LEAN_PATH, which is an argument, as the names are."""
@@ -291,6 +302,17 @@ def test_an_edited_certificate_does_not_count_and_is_made_again(lemma: SimpleNam
     for c in (now, good):
         del c["at"], c["record_sha256"], c["replay"]["notes"]
     assert now == good
+
+
+def test_a_field_that_stands_twice_does_not_count(lemma: SimpleNamespace) -> None:
+    """A reader sees the first, json.loads takes the last, and the hash is that of what json.loads gives."""
+    r = lemma.certify()
+    cp, key, good = Path(r["certificate"]), r["reuse_key"], Path(r["certificate"]).read_text()
+    for a, b in (("{", '{"statement_pp": "1 = 2", '), ('"replay": {', '"replay": {"findings": ["x"], ')):
+        assert good.count(a) >= 1 and json.loads(good.replace(a, b, 1)) == json.loads(good)
+        cp.write_text(good.replace(a, b, 1))
+        assert not lemmacert.holds(cp, key)
+        assert lemma.certify()["certificate"] == str(cp) and lemmacert.holds(cp, key)
 
 
 def test_a_whole_certificate_that_says_something_else_is_replaced(lemma: SimpleNamespace) -> None:

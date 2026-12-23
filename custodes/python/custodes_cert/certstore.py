@@ -310,7 +310,7 @@ def check_verdict(path: Path) -> list[str]:
 
 def _examine(path: Path) -> tuple[list[str], str]:
     try:
-        rec: Any = json.loads(path.read_text(encoding="utf-8"))
+        rec: Any = lemmacert.parsed(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         return [f"unreadable: {type(e).__name__}: {e}"], ""
     out, state = _verdict_problems(rec), ""
@@ -321,7 +321,7 @@ def _examine(path: Path) -> tuple[list[str], str]:
     sha = str(rec.get("certificate_sha256"))
     cp = path.parent.parent / "certificates" / f"{sha}.json"
     try:
-        c = schema.checked(json.loads(cp.read_text(encoding="utf-8")))
+        c = schema.checked(lemmacert.parsed(cp.read_text(encoding="utf-8")))
         if c["sha256"] != sha:
             out.append(f"the certificate {cp.name} holds another certificate")
         if c["spec_id"] != rec.get("spec_id"):
@@ -374,7 +374,7 @@ def store_tool(cert: object, verdict: Mapping[str, Any], before: Mapping[str, st
 
     def same_verdict(old: bytes) -> bool:
         try:
-            o: object = json.loads(old)
+            o: object = lemmacert.parsed(old)
         except ValueError:
             return False
         return schema.is_obj(o) and _content(o) == _content(rec) and _verdict_problems(o) == []
@@ -735,7 +735,7 @@ def encode(header: Mapping[str, Any], rows: list[Doc]) -> bytes:
 
 def read_module(data: bytes) -> tuple[Doc, list[Doc]]:
     """Header and rows of a module certificate; ValueError if it is not one."""
-    lines: list[object] = [json.loads(x) for x in data.decode("utf-8").splitlines() if x.strip()]
+    lines: list[object] = [lemmacert.parsed(x) for x in data.decode("utf-8").splitlines() if x.strip()]
     if not lines or not all(schema.is_obj(x) for x in lines):
         raise ValueError("not JSON lines of objects")
     docs: list[Doc] = [x for x in lines if schema.is_obj(x)]
