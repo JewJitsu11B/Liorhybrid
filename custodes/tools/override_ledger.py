@@ -44,6 +44,7 @@ import datetime as _dt
 import errno
 import fcntl
 import hashlib
+import io
 import json
 import os
 import pwd
@@ -623,7 +624,7 @@ def _heads(p: Path, given: str | None) -> tuple[list[tuple[int, str]], list[str]
     if f is None:
         return [], [], ""
     heads, bad = read_heads(f)
-    return heads, bad, str(f)
+    return heads, bad, f"{f} (a file of this machine: whether its lines were pushed is not checked)"
 
 
 # ------------------------------------------------------------------------------------------- commands
@@ -644,9 +645,10 @@ def cmd_init(p: Path, a: argparse.Namespace) -> int:
 
 @contextmanager
 def _signals(child: list[subprocess.Popen[bytes]]) -> Generator[None, None, None]:
-    """While the command runs and until its outcome is written, no signal ends this program. The terminal sends an
-    interrupt to the command as well; a request to end that came to this program alone is passed on. A signal that is
-    ignored already (nohup) stays ignored, here and in the command."""
+    """While the command runs and until its outcome is written, the four signals that a terminal or a shutdown sends do
+    not end this program. Another one can (SIGKILL, SIGUSR1, SIGALRM): then the intent stays open and is listed. The
+    terminal sends an interrupt to the command as well; a request to end that came to this program alone is passed on. A
+    signal that is ignored already (nohup) stays ignored, here and in the command."""
     def on(num: int, frame: FrameType | None) -> None:
         if child and num in (signal.SIGTERM, signal.SIGHUP):
             child[0].send_signal(num)
@@ -803,7 +805,7 @@ def cmd_open(p: Path, a: argparse.Namespace) -> int:
 def overdue(due: str, now: _dt.datetime) -> bool:
     """A day is over when it has ended everywhere on earth, 12:00 UTC on the next day: no variable moves it."""
     d = _day(due)
-    return d is not None and now >= _dt.datetime(d.year, d.month, d.day, 12, tzinfo=_dt.timezone.utc) + _dt.timedelta(days=1)
+    return d is not None and (now - _dt.timedelta(hours=12)).date() > d     # no sum with d: 9999-12-31 has no next day
 
 
 def _line(u: Use) -> str:
@@ -883,4 +885,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if isinstance(sys.stdout, io.TextIOWrapper):        # a letter that this terminal cannot show does not end a list
+        sys.stdout.reconfigure(errors="backslashreplace")
     raise SystemExit(main())

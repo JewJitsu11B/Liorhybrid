@@ -75,7 +75,7 @@
   "tests/test_mut_voting.py": 0.1,
   "tests/test_mutmut_stage.py": 1.0,
   "tests/test_no_serial_tail.py": 8.1,
-  "tests/test_override_ledger.py": 23.3,
+  "tests/test_override_ledger.py": 24.7,
   "tests/test_owner_signoff.py": 0.5,
   "tests/test_partition_sabotage_copies.py": 4.7,
   "tests/test_passledger.py": 4.6,

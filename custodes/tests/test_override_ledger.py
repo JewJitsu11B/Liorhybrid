@@ -102,6 +102,10 @@ class Tool:
     def entries(self) -> list[Entry]:
         return [json.loads(x) for x in self.ledger.read_bytes().split(b"\n") if x]
 
+    def entries_after(self, whole: bytes) -> Entry:
+        """The last entry, in a ledger that holds a cut line."""
+        return cast("Entry", json.loads(self.ledger.read_bytes().removeprefix(whole).split(b"\n")[-2]))
+
     def mark(self) -> Path:
         """A file that a command makes: it shows whether the command started."""
         m = self.tmp / "started"
@@ -317,7 +321,11 @@ def check_checkpoint_file(t: Tool) -> None:
                  dumps({**d, "time": "today"}).decode(), "[]"):
         a = t.do("verify", "--checkpoint", str(_file(f, text)))
         assert a.code == 1 and "PROBLEM" in a.out, f"a bad checkpoint file is accepted: {text!r}"
+        a = t.do("open", "--checkpoint", str(f))
+        assert a.code == 1 and "PROBLEM" in a.out, f"open passes over a bad checkpoint file: {text!r}"
     assert t.do("verify", "--checkpoint", "absent.jsonl").code == 1, "a missing checkpoint file is accepted"
+    last = d["head"][:-1] + ("0" if d["head"][-1] != "0" else "1")
+    assert t.do("verify", "--head", last, "--seq", "3").code == 1, "a head with another last digit is accepted"
     for bad in (("--head", d["head"]), ("--seq", "3"), ("--head", d["head"][:12], "--seq", "3"),
                 ("--head", d["head"], "--seq", "3", "--checkpoint", str(f))):
         assert t.do("verify", *bad).code == 125, f"verify accepts {bad}"
@@ -719,6 +727,34 @@ def check_amend(t: Tool) -> None:
     assert t.do("verify").code == 0
 
 
+def check_listed(t: Tool) -> None:
+    """`open` lists every intent without an outcome and every remedy that is not done, in the order of the dates, whatever
+    dates, exit codes and later entries the ledger holds. Run as a program: a traceback is an answer too."""
+    t.init()
+    uses = (("2026-01-01", "true"), ("2026-01-02", "false"), ("2999-01-31", "false"), ("9999-12-31", "true"), (None, "true"),
+            ("2026-01-03", "true"), ("2999-02-28", "true"), ("2026-01-04", "true"), ("2026-01-05", "true"), (None, "true"))
+    for due, command in uses:
+        more = ("--no-remedy", "nothing to put right") if due is None else ("--remedy", "run the lane", "--due", due)
+        assert t.use(command, more=more).code == (command == "false"), f"a use with the due date {due} is refused"
+    e = t.entries()
+    intent = [x["sha256"] for x in e if x["kind"] == "intent"]
+    for args in ((intent[6], "--due", "2026-02-01", "--why", "sooner"), (intent[7], "--due", "9999-12-31", "--why", "no fixed day"),
+                 (intent[8], "--done", "the lane ran")):
+        assert t.do("amend", "--by", "Owner", "--target", *args).code == 0, f"amend {args[1:]} is refused"
+    e = t.entries()
+    t.write(seal([x for x in e if x.get("intent") not in (intent[4], intent[5])]))      # two outcomes are lost
+    seq = [x["seq"] for x in t.entries() if x["kind"] == "intent"]
+    r = subprocess.run(t.argv("open"), capture_output=True, text=True, timeout=60, check=False)
+    assert r.returncode == 0 and "Traceback" not in r.stderr, f"open lists nothing: {r.stderr[-200:]}"
+    left = [int(x) for x in re.findall(r"^  entry (\d+) [0-9a-f]{64} by Owner: skip the lane, written ", r.stdout, re.M)]
+    assert left == [seq[4], seq[5]] and "intents without an outcome: 2\n" in r.stdout, f"open intents are missing: {r.stdout}"
+    owed = [(a, b, int(c)) for a, b, c in re.findall(r"^  (OVERDUE|due) (\S+): entry (\d+) ", r.stdout, re.M)]
+    want = [("OVERDUE", "2026-01-01", seq[0]), ("OVERDUE", "2026-01-02", seq[1]), ("OVERDUE", "2026-01-03", seq[5]),
+            ("OVERDUE", "2026-02-01", seq[6]), ("due", "2999-01-31", seq[2]), ("due", "9999-12-31", seq[3]), ("due", "9999-12-31", seq[7])]
+    assert owed == want, f"the remedies listed are {owed}"
+    assert "remedies not done: 7, overdue: 4\n" in r.stdout and f"entries NOT CHECKPOINTED: {len(t.entries())} (1 to " in r.stdout, r.stdout
+
+
 def check_overdue(t: Tool) -> None:
     """A due day is over when it has ended everywhere on earth."""
     t.init()
@@ -731,6 +767,8 @@ def check_overdue(t: Tool) -> None:
     utc = _dt.timezone.utc
     assert not over("2026-12-24", _dt.datetime(2026, 12, 25, 11, 59, 59, tzinfo=utc))
     assert over("2026-12-24", _dt.datetime(2026, 12, 25, 12, 0, tzinfo=utc)), "a due day never ends"
+    assert over("2028-02-28", _dt.datetime(2028, 2, 29, 12, 0, tzinfo=utc)) and not over("2028-02-29", _dt.datetime(2028, 3, 1, 11, tzinfo=utc))
+    assert over("0001-01-01", _dt.datetime(2026, 12, 25, tzinfo=utc))
     later = _dt.datetime.now(utc) + _dt.timedelta(days=365)
     t.patch.setattr(t.mod, "_now", lambda: max(later, _dt.datetime(2027, 6, 1, tzinfo=utc)))
     a = t.do("open")
@@ -745,6 +783,9 @@ def check_shown(t: Tool) -> None:
     out = t.do("open").out
     assert "\x1b" not in out and "\x07" not in out, f"control characters reach the terminal: {out!r}"
     assert "a \\x1b[31mred\\x07 text\\nand caf\u00e9; remedy: p\\x1b[0m1\n" in out, out
+    r = subprocess.run([x for x in t.argv("open") if x != "-I"], capture_output=True, text=True, timeout=60, check=False,
+                       env={**os.environ, "PYTHONIOENCODING": "ascii"})
+    assert r.returncode == 0 and "and caf\\xe9; remedy: " in r.stdout, f"a letter that the terminal cannot show ends the list: {r.stderr[-200:]}"
     t.write(t.entries()[:2])
     at = _dt.datetime.strptime(t.entries()[1]["time"], "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=_dt.timezone.utc)
     assert f", written {at.astimezone().strftime('%Y-%m-%d %H:%M:%S %Z')}: running" in t.do("open").out, "the time is not that of this system"
@@ -758,6 +799,8 @@ def check_not_checkpointed(t: Tool) -> None:
     assert "entries NOT CHECKPOINTED: 3 (1 to 3); no checkpoint file was given or found" in a.out, f"nothing is said: {a.out}"
     f = _file(t.tmp / "heads.jsonl", t.head_line())
     assert "entries NOT CHECKPOINTED: 0; compared with" in t.do("open", "--checkpoint", str(f)).out
+    for cmd in ("open", "verify"):
+        assert "whether its lines were pushed is not checked" in t.do(cmd, "--checkpoint", str(f)).out, f"{cmd} takes a line that may never have left for a checkpoint"
     a = t.do("amend", "--target", t.entries()[1]["sha256"], "--by", "Owner", "--correction", "a typing error")
     assert "NOT CHECKPOINTED" in a.err
     a = t.do("open", "--checkpoint", str(f))
@@ -825,6 +868,14 @@ def check_clock(t: Tool) -> None:
     assert "clock_back" not in t.entries()[4]
     a = t.use("true", more=("--no-remedy", "n1", "--clock-back", "the clock ran ahead"))
     assert a.code == 125 and "did not go back" in a.err, "a reason without a cause is accepted"
+    whole = t.ledger.read_bytes()
+    t.ledger.write_bytes(whole + b"{")
+    t.patch.setattr(t.mod, "_now", lambda: now - _dt.timedelta(hours=2))
+    cut = ("amend", "--cut-line", hashlib.sha256(b"{\n").hexdigest(), "--by", "Owner", "--why", "the machine stopped")
+    assert "the clock went back" in t.do(*cut).err
+    a = t.do(*cut, "--clock-back", "the clock ran ahead")
+    assert a.code == 0 and t.entries_after(whole)["clock_back"] == "the clock ran ahead", f"a cut line loses the reason for the clock: {a.err}"
+    t.ledger.write_bytes(whole)
     # it goes back while a command runs: the outcome is written all the same, and says so
     times = iter([now, now, now - _dt.timedelta(hours=2), now - _dt.timedelta(hours=2)])
     t.patch.setattr(t.mod, "_now", lambda: next(times))
@@ -966,6 +1017,13 @@ def check_hostile_environment(t: Tool) -> None:
                         "--no-remedy", "n1", "--", "touch", str(m))], env=env, capture_output=True, timeout=60, check=False)
     assert r.returncode == 0 and m.exists() and [e["kind"] for e in t.entries()] == ["init", "intent", "outcome"], r.stderr
     assert t.entries()[1]["what"] == "caf\u00e9"
+    # with -I, as the page types it, not even a module of Python itself can be replaced
+    for name in ("argparse", "json", "hashlib", "subprocess"):
+        (evil.parent / f"{name}.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
+    m.unlink()
+    r = subprocess.run(t.argv("run", "--what", "w2", "--why", "y1", "--by", "Owner", "--no-remedy", "n1", "--", "touch", str(m)),
+                       env=env, cwd=evil.parent, capture_output=True, timeout=60, check=False)
+    assert r.returncode == 0 and m.exists() and [e["kind"] for e in t.entries()[3:]] == ["intent", "outcome"], f"a planted module: {r.stderr!r}"
 
 
 def check_messages_fail(t: Tool) -> None:
@@ -1123,6 +1181,12 @@ def check_root(t: Tool) -> None:
         p.chmod(was)
         assert a.code == 125 and "can be changed by someone other than root" in a.err and not m.exists(), f"{p} with {mode:o}: {a}"
         assert b.code == 1 and "can be changed by someone other than root" in b.out, f"verify accepts {p} with {mode:o}"
+    real = default.parent.rename(t.tmp / "elsewhere")
+    default.parent.symlink_to(real)
+    a = t.main(["run", *use])
+    assert a.code == 125 and "can be changed by someone other than root" in a.err and not m.exists(), f"a folder that is a link counts as root's: {a}"
+    default.parent.unlink()
+    real.rename(default.parent)
     t.patch.setattr(t.mod, "ROOT_UID", os.geteuid() + 1)
     a = t.main(["verify"])
     assert a.code == 1 and "can be changed by someone other than root" in a.out, "a ledger of another user is accepted"
@@ -1236,6 +1300,33 @@ WEAKER: dict[str, tuple[list[tuple[str, str]], str, str]] = {
     "remedy: the ledger may hold any": ([("        out += _remedy_shape(e[\"remedy\"])\n", "")], "remedy", "the ledger may hold the remedy None"),
     "remedy: an overdue one is not told": ([("late = [u for u in owed if overdue(str(u.due), now)]", "late: list[Use] = []")], "overdue",
                                            "an overdue remedy is not told"),
+    "remedy: the last day of the calendar ends the list": (
+        [("(now - _dt.timedelta(hours=12)).date() > d ", "now >= _dt.datetime(d.year, d.month, d.day, 12, tzinfo=_dt.timezone.utc) + "
+          "_dt.timedelta(days=1) ")], "listed", "open lists nothing"),
+    "remedy: only the first one is listed": ([("    for u in owed:\n", "    for u in owed[:1]:\n")], "listed", "the remedies listed are"),
+    "remedy: not owed after a failed command": (
+        [("if u.due is not None and u.done is None)", "if u.due is not None and u.done is None and (u.outcome or {}).get('exit_code') in (0, None))")],
+        "listed", "the remedies listed are"),
+    "remedy: not owed without an outcome": (
+        [("if u.due is not None and u.done is None)", "if u.due is not None and u.done is None and u.outcome is not None)")], "listed",
+        "the remedies listed are"),
+    "remedy: overdue by the first date, not the new one": (
+        [("overdue(str(u.due), now)]", "overdue(str(u.intent['remedy'].get('due')), now)]")], "listed", "the remedies listed are"),
+    "remedy: a letter that the terminal cannot show ends the list": (
+        [('        sys.stdout.reconfigure(errors="backslashreplace")', "        pass")], "shown", "ends the list"),
+    "skip: only the first open intent is listed": ([("    for u in left:\n", "    for u in left[:1]:\n")], "listed", "open intents are missing"),
+    "checkpoint file: open passes over a bad line": (
+        [("problems = [*_ownership(p), *r.trouble(), *bad, *compare(r.chain, heads)]\n    if problems:",
+          "problems = [*_ownership(p), *r.trouble(), *compare(r.chain, heads)]\n    if problems:")], "checkpoint_file",
+        "open passes over a bad checkpoint file"),
+    "checkpoint file: heads are compared by 12 digits": (
+        [('.get("sha256") != head:', '.get("sha256", "")[:12] != head[:12]:')], "checkpoint_file", "a head with another last digit is accepted"),
+    "checkpoint file: nothing is said of the push": (
+        [(' (a file of this machine: whether its lines were pushed is not checked)"', '"')], "not_checkpointed", "may never have left"),
+    "clock: the reason is lost with a cut line": (
+        [("clock_back=_reason(a), cut_line=str(a.cut_line)", "clock_back=None, cut_line=str(a.cut_line)")], "clock",
+        "a cut line loses the reason for the clock"),
+    "root: a folder that is a link": ([("os.stat(q, follow_symlinks=False)", "os.stat(q)")], "root", "a folder that is a link counts as root's"),
     "correction: an unknown target": ([drop('e["target"] not in self.hashes')], "amend", "is accepted or has another reason"),
     "correction: edits in place": (
         [("    with _opened(p, os.O_RDWR | os.O_APPEND | ", "    if kind == 'amend':\n        p.write_bytes(p.read_bytes().replace(b'run the lane', "
@@ -1390,6 +1481,8 @@ def test_the_page(tool: Tool) -> None:
     flat = re.sub(r"\s+", " ", text)
     assert all(x in flat for x in LIMITS), [x for x in LIMITS if x not in flat]
     assert "guarantee" not in flat and "impossible" not in flat and "proof" not in flat
+    typed = [x for x in text.splitlines() if "override_ledger.py " in x]
+    assert len(typed) == 7 and all("python3 -I tools/override_ledger.py " in x for x in typed), f"a command without -I: {typed}"
     ap: Any = getattr(tool.mod, "parser")()
     calls = [m.replace("\\\n", " ") for m in re.findall(r"override_ledger\.py ((?:[^\n\\]|\\\n)+)", "\n".join(re.findall(r"```(?:sh)?\n(.*?)```", text, re.S)))]
     seen: set[str] = set()
