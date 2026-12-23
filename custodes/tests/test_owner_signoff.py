@@ -4,12 +4,14 @@
 The mode publishes without a battery decision on the owner's approval of the `pypi` environment, so what it keeps is
 the commit and artifact binding (the 0.1.8.2 release went out from a stale commit). A fixture manifest for the tag's
 commit passes; each of these is refused: a manifest of another tree, a dist altered after the manifest, a missing
-sdist, a version that differs from pyproject.toml, an extra file in the dists folder, a manifest with no signoff
-field, a dist whose name carries another version. The signed receipt path is unchanged.
+sdist, a version that differs from pyproject.toml, an extra file in the dists folder that the publish workflow would
+upload, whatever its ending, a manifest with no signoff field, a dist whose name carries another version. The signed
+receipt path is unchanged.
 
 No keys are needed: this mode checks no signature."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -147,6 +149,92 @@ def test_extra_file_in_dists_is_refused(s: Signed) -> None:
     assert any("does not record it" in p for p in s.problems())
 
 
+@pytest.mark.parametrize("name", [f"custodiet_scientiam-{VERSION}{e}" for e in (".zip", ".egg", ".tar.bz2", "")]
+                         + ["custodiet_scientiam-nightly", WHEEL.replace(".whl", ".WHL"), "other-1.0.tar.gz"])
+def test_file_that_the_workflow_would_upload_is_refused_whatever_its_ending(
+        s: Signed, name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    (s.dists / "SHA256SUMS").write_bytes(b"not for upload")      # not fetched by its name: does not matter
+    assert s.cli() == 0
+    said = capsys.readouterr()
+    assert said.err == "" and said.out.endswith(f"every wheel, sdist and custodiet_scientiam-* file in {s.dists}\n")
+    (s.dists / name).write_bytes(b"extra")
+    probs = s.problems()
+    assert f"{name} is offered for upload but the manifest does not record it" in probs
+    assert s.cli() == 2
+    said = capsys.readouterr()
+    assert (said.out, said.err.splitlines()) == ("", [f"REFUSE publish refused: {p}" for p in probs])
+    s.write(dists={**rg.dist_hashes(s.dists), name: hashlib.sha256(b"extra").hexdigest()})
+    assert s.problems() == [f"{name} does not carry the manifest version {VERSION}"]
+
+
+def test_one_wrong_field_of_the_manifest_is_refused(s: Signed) -> None:
+    """One field is absent or wrong and all else is in order. One other digit in a digest is enough."""
+    good: dict[str, Any] = json.loads(s.manifest.read_bytes())
+    dists: dict[str, str] = good["dists"]
+
+    def other_digits(digest: str) -> list[str]:
+        return [("1" if digest[0] == "0" else "0") + digest[1:], digest[:-1] + ("1" if digest[-1] == "0" else "0")]
+    wrong: dict[str, tuple[str, list[object]]] = {      # the field: how the reason begins, and wrong values
+        "schema": ("manifest schema is ", ["custodes.ownersignoff/2", 1]),
+        "signoff": ("manifest has no signoff field ", ["", rg.OWNER_SIGNOFF_TEXT + "?", True]),
+        "commit_tree": ("manifest tree ", [s.commit, *other_digits(good["commit_tree"])]),
+        "version": ("manifest has no version", ["", 1]),
+        "dists": ("manifest records no dists ", [{}, [*dists]])}
+    for field, (why, values) in wrong.items():
+        for value in (None, *values):                   # None: the field is absent
+            s.write(**{field: value})
+            probs = s.problems()
+            assert len(probs) == 1 and probs[0].startswith(why), (field, value, probs)
+    for name, digest in dists.items():
+        for value in (None, *other_digits(digest)):
+            s.write(dists={**dists, name: value})
+            probs = s.problems()
+            assert len(probs) == 1 and probs[0].startswith(f"{name} hashes to "), (name, value, probs)
+    for name in dists:
+        s.write(dists={n: h for n, h in dists.items() if n != name})
+        assert s.problems() == ["manifest must record at least one wheel and one sdist",
+                                f"{name} is offered for upload but the manifest does not record it"]
+    s.write()
+    assert s.problems() == []
+
+
+def test_version_is_the_one_of_the_named_commit(s: Signed) -> None:
+    """The pyproject.toml of the tag's commit counts, not the one that lies in the checkout."""
+    (s.root / "pyproject.toml").write_text('[project]\nversion = "9.9.9"\n', encoding="utf-8")
+    assert s.problems() == []
+    git(s.root, "commit", "-q", "-a", "-m", "another version")
+    assert s.problems() == [] and s.cli() == 0
+    s.commit = git(s.root, "rev-parse", "HEAD")
+    s.write()
+    probs = s.problems()
+    assert len(probs) == 1 and probs[0].startswith(f"manifest version {VERSION!r} is not the pyproject.toml version ")
+    for change in ("no version line", "no file"):
+        if change == "no file":
+            git(s.root, "rm", "-q", "pyproject.toml")
+        else:
+            (s.root / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+        git(s.root, "commit", "-q", "-a", "-m", change)
+        s.commit = git(s.root, "rev-parse", "HEAD")
+        s.write()
+        probs = s.problems()
+        assert len(probs) == 1 and probs[0].endswith(" (None)"), (change, probs)
+
+
+def test_unknown_commit_and_missing_folder_are_refused_with_a_reason(s: Signed) -> None:
+    known, s.commit = s.commit, "0" * 40
+    probs = s.problems()
+    assert len(probs) == 1 and "is not in this checkout" in probs[0], probs
+    s.commit = known
+    s.dists.rename(s.dists.with_name("gone"))
+    assert s.problems() == [f"{n} is recorded in the manifest but not offered for upload" for n in (WHEEL, SDIST)]
+
+
+def test_version_that_a_file_name_carries() -> None:
+    for name, version in ((WHEEL, VERSION), (SDIST, VERSION), ("a-12.whl", "12"), ("a-1-2.tar.gz", "1-2"),
+                          ("a.whl", None), ("a.tar.gz", None), ("a-12.tar.xz", None), ("a-12.zip", None)):
+        assert rg.dist_version(name) == version, name
+
+
 def test_manifest_without_signoff_is_refused(s: Signed) -> None:
     s.write(signoff=None)
     assert any("no signoff field" in p for p in s.problems())
@@ -211,6 +299,16 @@ def test_release_attach_owner_signoff_dry_run(s: Signed, capsys: pytest.CaptureF
     assert "gh release create" in capsys.readouterr().out
     with pytest.raises(SystemExit):      # neither --owner-signoff nor --report-dir
         ra.main(["--dists", str(s.dists), "--target", s.commit])
+
+
+def test_release_attach_owner_signoff_needs_a_version_and_a_commit(s: Signed, tmp_path: Path) -> None:
+    ra, out = attach_module(), s.manifest.parent / "m.json"
+    (s.root / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="no version in pyproject.toml"):
+        ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, s.commit, out)
+    (tmp_path / "no-checkout").mkdir()
+    probs, cmd = ra.plan_owner_signoff(tmp_path / "no-checkout", s.dists, ra.MIRROR, s.commit, out)
+    assert len(probs) == 1 and probs[0].startswith("no release commit: ") and cmd == [] and not out.exists()
 
 
 def test_release_attach_owner_signoff_refuses_a_missing_sdist(s: Signed) -> None:

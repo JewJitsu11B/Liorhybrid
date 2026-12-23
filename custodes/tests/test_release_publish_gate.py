@@ -6,20 +6,24 @@ a receipt signed by a key other than the release key, and a receipt tampered wit
 the signature check removed, the tampered receipt would pass.
 
 Also refused: a receipt and a report that do not agree on the exit code, on being a release run or on the decision;
-code 5 without a REUSED step; an exit code that is not a whole number; and a file that is not one plain JSON object.
+code 5 without a REUSED step; an exit code that is not a whole number; a file that is not one plain JSON object; and
+a file that the publish workflow would upload although the receipt does not record it, whatever its ending. Each field
+of the receipt that the check reads is wrong on its own once, in each of the three kinds of release that may go out.
 The pairs that the runner itself writes in a released run pass as they are.
 
 Throwaway keys made in tmp_path; never a real key."""
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable
+from types import ModuleType
+from typing import Any, Callable
 
 import pytest
 
@@ -116,12 +120,26 @@ class World:
     def problems(self, commit: str | None = None) -> list[str]:
         return rg.problems(self.receipt, self.report, self.root, commit or self.commit, self.dists)
 
-    def cli(self) -> subprocess.CompletedProcess[str]:
+    def cli(self, commit: str | None = None) -> subprocess.CompletedProcess[str]:
         """The check as pypi.yml starts it: the command line in a process of its own."""
         return subprocess.run([sys.executable, "-m", "custodes_cert.releasegate", "verify", "--root", str(self.root),
-                               "--commit", self.commit, "--receipt", str(self.receipt), "--report", str(self.report),
-                               "--dists", str(self.dists)], capture_output=True, text=True, check=False,
-                              env={**os.environ, "PYTHONPATH": str(REPO / "python")})
+                               "--commit", commit or self.commit, "--receipt", str(self.receipt), "--report",
+                               str(self.report), "--dists", str(self.dists)], capture_output=True, text=True,
+                              check=False, env={**os.environ, "PYTHONPATH": str(REPO / "python")})
+
+
+def attach_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("release_attach", REPO / "tools" / "release_attach.py")
+    assert spec is not None and spec.loader is not None
+    ra = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ra)
+    return ra
+
+
+# the kinds of release that may go out: a cold run, a warm one that reused nothing, a warm one that reused a verdict
+RELEASES: tuple[dict[str, Any], ...] = ({"mode": {"cold": True}, "exit_code": 0}, {"mode": WARM, "exit_code": 0},
+                                        {"mode": WARM, "exit_code": 5})
+EACH_RELEASE = pytest.mark.parametrize("run", RELEASES, ids=("cold", "warm", "reused"))
 
 
 def _oc(status: str) -> runner.StepOutcome:
@@ -161,9 +179,10 @@ def test_no_report_is_refused(w: World) -> None:
 
 
 @needs_ssh
-def test_unsigned_receipt_is_refused(w: World) -> None:
-    w.write(sign_it=False)
-    assert any("signature missing" in p for p in w.problems())
+@EACH_RELEASE
+def test_unsigned_receipt_is_refused(w: World, run: dict[str, Any]) -> None:
+    w.write(**run, sign_it=False)
+    assert w.problems() == [f"{n}: signature missing: {n}.json.sig" for n in ("receipt", "report")]
 
 
 @needs_ssh
@@ -173,10 +192,14 @@ def test_wrong_commit_is_refused(w: World) -> None:
     git(w.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "later")
     later = git(w.root, "rev-parse", "HEAD")
     assert any("is not the tag's commit" in p for p in w.problems(commit=later))
+    # the commit that the command line names is the one that counts, not the commit that is checked out
+    assert (w.cli(w.commit).returncode, w.cli(later).returncode) == (0, 2)
 
 
 @needs_ssh
-def test_commit_that_the_checkout_does_not_have_is_refused(w: World) -> None:
+@EACH_RELEASE
+def test_commit_that_the_checkout_does_not_have_is_refused(w: World, run: dict[str, Any]) -> None:
+    w.write(**run)
     probs = w.problems(commit="0" * 40)
     assert len(probs) == 1 and "is not in this checkout" in probs[0], probs
 
@@ -205,8 +228,12 @@ def test_warm_release_with_a_reused_verdict_passes(w: World) -> None:
 @needs_ssh
 @pytest.mark.parametrize("mode", [{}, {"cold": True}, {"cold": "false"}, {"cold": 0}, {"cold": None}])
 def test_reused_verdict_in_a_run_that_was_not_warm_is_refused(w: World, mode: dict[str, object]) -> None:
+    why = ['release run exit code is 5 (a verdict was reused), but report.json does not say that the run was warm '
+           '("cold": false)']
     w.write(mode=mode, exit_code=5)
-    assert any("does not say that the run was warm" in p for p in w.problems())
+    assert w.problems() == why
+    w.write(mode=mode, exit_code=5, cold=False)      # the report alone says how the run went, not the receipt
+    assert w.problems() == why
 
 
 @needs_ssh
@@ -220,26 +247,31 @@ def test_every_other_exit_code_is_refused_in_a_warm_run_too(w: World, code: obje
 
 
 @needs_ssh
-@pytest.mark.parametrize("field, value, what", [
-    ("exit_code", 0, "the exit code: 5 in the receipt, 0 in report.json"),
-    ("exit_code", 1, "the exit code: 5 in the receipt, 1 in report.json"),
-    ("exit_code", 5.0, "the exit code: 5 in the receipt, 5.0 in report.json"),
-    ("exit_code", ABSENT, "the exit code: 5 in the receipt, none in report.json"),
-    ("release", False, "whether this was a release run: True in the receipt, False in report.json"),
-    ("release", 1, "whether this was a release run: True in the receipt, 1 in report.json"),
-    ("release", ABSENT, "whether this was a release run: True in the receipt, none in report.json"),
-    ("policy", {"decision": "REFUSE"}, "the policy decision: 'RELEASE' in the receipt, 'REFUSE' in report.json"),
-    ("policy", "RELEASE", "the policy decision: 'RELEASE' in the receipt, none in report.json"),
-    ("policy", ABSENT, "the policy decision: 'RELEASE' in the receipt, none in report.json")])
-def test_report_that_contradicts_its_receipt_is_refused(w: World, field: str, value: object, what: str) -> None:
+@EACH_RELEASE
+def test_report_that_contradicts_its_receipt_is_refused(w: World, run: dict[str, Any]) -> None:
     """Both files are signed by the release key and the receipt binds the report: only the comparison refuses."""
-    w.write(mode={**WARM, field: value}, exit_code=5)
-    assert w.problems() == [f"the receipt and report.json do not agree on {what}"]
+    code = run["exit_code"]
+    for field, value, what in (
+            ("exit_code", 5 - code, f"the exit code: {code} in the receipt, {5 - code} in report.json"),
+            ("exit_code", 1, f"the exit code: {code} in the receipt, 1 in report.json"),
+            ("exit_code", float(code), f"the exit code: {code} in the receipt, {float(code)} in report.json"),
+            ("exit_code", "RELEASE", f"the exit code: {code} in the receipt, 'RELEASE' in report.json"),
+            ("exit_code", ABSENT, f"the exit code: {code} in the receipt, none in report.json"),
+            ("release", False, "whether this was a release run: True in the receipt, False in report.json"),
+            ("release", 1, "whether this was a release run: True in the receipt, 1 in report.json"),
+            ("release", ABSENT, "whether this was a release run: True in the receipt, none in report.json"),
+            ("policy", {"decision": "REFUSE"},
+             "the policy decision: 'RELEASE' in the receipt, 'REFUSE' in report.json"),
+            ("policy", "RELEASE", "the policy decision: 'RELEASE' in the receipt, none in report.json"),
+            ("policy", ABSENT, "the policy decision: 'RELEASE' in the receipt, none in report.json")):
+        w.write(exit_code=code, mode={**run["mode"], field: value})
+        assert w.problems() == [f"the receipt and report.json do not agree on {what}"], (field, value)
 
 
 @needs_ssh
-@pytest.mark.parametrize("steps", [[{"step": "g3", "status": "PASS"}], [], ABSENT, {"g3": "REUSED"}, ["REUSED"],
-                                   "REUSED"])
+@pytest.mark.parametrize("steps", [
+    *[[{"step": "g3", "status": s}] for s in ("PASS", "FAIL", "ERROR", "SKIP", "WAIVED", "reused", "NOT REUSED")],
+    [], ABSENT, {"g3": "REUSED"}, ["REUSED"], "REUSED"])
 def test_code_5_without_a_reused_step_is_refused(w: World, steps: object) -> None:
     """Code 5 says that a verdict was reused. Each of the two files has to show such a step."""
     why = "release run exit code is 5 (a verdict was reused), but {} lists no step as REUSED"
@@ -254,6 +286,45 @@ def test_code_5_without_a_reused_step_is_refused(w: World, steps: object) -> Non
 def test_receipt_of_a_run_that_is_not_a_release_is_refused(w: World, release: object) -> None:
     w.write(release=release)
     assert w.problems() == ["receipt is not of a release run"]
+
+
+def other_digits(digest: str) -> list[str]:
+    """The digest with one other digit, in the first place and in the last."""
+    return [("1" if digest[0] == "0" else "0") + digest[1:], digest[:-1] + ("1" if digest[-1] == "0" else "0")]
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_one_wrong_field_of_the_receipt_is_refused(w: World, run: dict[str, Any]) -> None:
+    """One field is absent, null or wrong, all else is in order, and both files are signed by the release key. One other
+    digit in a digest is enough."""
+    w.write(**run)
+    assert w.problems() == []
+    good: dict[str, Any] = json.loads(w.receipt.read_bytes())
+    arts: dict[str, str] = good["release_artifacts"]
+    policy: str = good["policy_inputs"]["sha256"]
+    wrong: dict[str, tuple[str, list[object]]] = {      # the field: how the reason begins, and wrong values
+        "report_sha256": ("receipt does not bind this report.json ", [*other_digits(good["report_sha256"])]),
+        "signer": ("receipt names signer ", ["battery@test", "release", "release@author.example"]),
+        "commit_tree": ("receipt commit ", [w.commit, *other_digits(good["commit_tree"])]),
+        "commit_clean": ("the release run's tracked files differed ", [False, 1, "true"]),
+        "policy_inputs": ("receipt policy inputs ", [policy, {}, *({"sha256": h} for h in other_digits(policy))]),
+        "target": ("receipt policy inputs ", ["targets/other.toml", 5]),
+        "release": ("receipt is not of a release run", [False, 1, "true"]),
+        "policy": ("policy decision is ", ["RELEASE", {}, *({"decision": d} for d in (
+            "REFUSE", "release", "RELEASE ", "RELEASE WITHHELD", ["RELEASE"], True))]),
+        "release_artifacts": ("receipt records no release artifacts ", [{}, [*arts]])}
+    for field, (why, values) in wrong.items():
+        for value in (ABSENT, None, *values):
+            one: dict[str, Any] = {**run, field: value}
+            w.write(**one)
+            probs = w.problems()
+            assert len(probs) == 1 and probs[0].startswith(why), (field, value, probs)
+    for name, digest in arts.items():
+        for value in (None, *other_digits(digest)):
+            w.write(**run, release_artifacts={**arts, name: value})
+            probs = w.problems()
+            assert len(probs) == 1 and probs[0].startswith(f"{name} hashes to "), (name, value, probs)
 
 
 @needs_ssh
@@ -276,6 +347,52 @@ def test_policy_inputs_of_another_commit_are_refused(w: World) -> None:
 
 
 @needs_ssh
+def test_policy_digest_covers_every_file_of_the_policy(w: World) -> None:
+    nested_rule = w.root / "lean/Custodes/Policy/Sub/Rule.lean"
+    nested_rule.parent.mkdir()
+    nested_rule.write_text("def rule : Nat := 1\n", encoding="utf-8")
+    names = {"steps.toml", "gates/gates.toml", "lean/lean-toolchain", "lean/Custodes/Policy/Gate.lean",
+             "lean/Custodes/Policy/Sub/Rule.lean"}
+    assert set(rg.policy_inputs(w.root, None)["files"]) == names
+    before = rg.policy_inputs(w.root, TARGET)
+    assert set(before["files"]) == names | {TARGET}
+    for rel in before["files"]:
+        data = (w.root / rel).read_bytes()
+        (w.root / rel).write_bytes(data + b"\n")
+        assert rg.policy_inputs(w.root, TARGET)["sha256"] != before["sha256"], rel
+        (w.root / rel).write_bytes(data)
+    assert rg.policy_inputs(w.root, TARGET) == before
+
+
+@needs_ssh
+@pytest.mark.parametrize("rel", ["lean/Custodes/Policy/Extra.lean", "targets/other.toml"])
+def test_run_with_a_policy_file_that_the_commit_does_not_have_is_refused(w: World, rel: str) -> None:
+    """The file is not tracked, so the receipt says commit_clean and the tag's tree: only the policy digest shows it."""
+    target = rel if rel.startswith("targets/") else TARGET
+    (w.root / rel).write_text("not in the commit\n", encoding="utf-8")
+    fields = rg.receipt_fields(w.root, target, w.dists)
+    assert fields["commit_clean"] is True and fields["commit"] == w.commit
+    w.write(target=target, **fields)
+    (w.root / rel).unlink()
+    probs = w.problems()
+    assert len(probs) == 1 and probs[0].startswith("receipt policy inputs "), probs
+
+
+@needs_ssh
+def test_receipt_says_whether_a_tracked_file_was_changed(w: World) -> None:
+    """keys/allowed_signers is tracked and in no policy digest: only commit_clean tells of a change in it."""
+    keys = w.root / "keys/allowed_signers"
+    keys.write_text(keys.read_text(encoding="utf-8") + "# a change\n", encoding="utf-8")
+    assert rg.receipt_fields(w.root, TARGET, None)["commit_clean"] is False
+    git(w.root, "add", "-A")
+    assert rg.receipt_fields(w.root, TARGET, None)["commit_clean"] is False
+    git(w.root, "reset", "-q", "--hard")
+    assert rg.receipt_fields(w.root, TARGET, None) == {
+        "commit": w.commit, "commit_tree": git(w.root, "rev-parse", "HEAD^{tree}"), "commit_clean": True,
+        "policy_inputs": rg.policy_inputs(w.root, TARGET)}       # and no artifacts without --dists
+
+
+@needs_ssh
 def test_artifact_with_other_bytes_is_refused(w: World) -> None:
     (w.dists / "custodiet_scientiam-0.1.8.2.tar.gz").write_bytes(b"rebuilt sdist")
     assert any("custodiet_scientiam-0.1.8.2.tar.gz hashes to" in p for p in w.problems())
@@ -294,13 +411,74 @@ def test_receipt_without_artifacts_is_refused(w: World) -> None:
 
 
 @needs_ssh
+@EACH_RELEASE
 @pytest.mark.parametrize("suffix", [".whl", ".tar.gz"])
-def test_every_recorded_file_must_be_offered_and_both_kinds_recorded(w: World, suffix: str) -> None:
+def test_every_recorded_file_must_be_offered_and_both_kinds_recorded(w: World, suffix: str,
+                                                                     run: dict[str, Any]) -> None:
+    w.write(**run)
     gone = next(p for p in rg.dist_files(w.dists) if p.name.endswith(suffix))
     gone.unlink()
     assert w.problems() == [f"{gone.name} is recorded in the receipt but not offered for upload"]
-    w.write()       # the receipt of a run that was given the other file only
+    w.write(**run)       # the receipt of a run that was given the other file only
     assert w.problems() == ["receipt must record at least one wheel and one sdist"]
+
+
+# no receipt records them; the publish workflow fetches every name that begins with custodiet_scientiam-
+UNRECORDED = ("custodiet_scientiam-9.9.9.zip", "custodiet_scientiam-9.9.9-py3.13.egg",
+              "custodiet_scientiam-9.9.9-py3-none-any.WHL", "custodiet_scientiam-9.9.9.tar.bz2",
+              "custodiet_scientiam-9.9.9", "custodiet_scientiam-nightly", "custodiet_scientiam-9.9.9.tar.gz",
+              "custodiet_scientiam-9.9.9-py3-none-any.whl", "other-1.0.tar.gz", "other-1.0-py3-none-any.whl")
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_files_to_upload_are_exactly_the_recorded_ones(w: World, run: dict[str, Any]) -> None:
+    """Each recorded file has other bytes, then is missing; then a file lies there that the receipt does not record,
+    whatever its ending; in the end the folder is gone."""
+    w.write(**run)
+    for p in rg.dist_files(w.dists):
+        data = p.read_bytes()
+        p.write_bytes(data + b" ")
+        assert [x.split(" to ")[0] for x in w.problems()] == [f"{p.name} hashes"]
+        p.unlink()
+        assert w.problems() == [f"{p.name} is recorded in the receipt but not offered for upload"]
+        p.write_bytes(data)
+    for name in UNRECORDED:
+        (w.dists / name).write_bytes(b"not signed")
+        assert w.problems() == [f"{name} is offered for upload but the receipt does not record it"]
+        (w.dists / name).unlink()
+    assert w.problems() == []
+    w.dists.rename(w.dists.with_name("gone"))
+    probs = w.problems()
+    assert len(probs) == 2 and all(x.endswith("is recorded in the receipt but not offered for upload") for x in probs)
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_recorded_file_that_is_neither_a_wheel_nor_an_sdist_is_refused(w: World, run: dict[str, Any]) -> None:
+    """The runner records wheels and sdists only. A signed list that names another file does not let it out."""
+    extra, recorded = w.dists / "custodiet_scientiam-0.1.8.2.zip", rg.dist_hashes(w.dists)
+    extra.write_bytes(b"archive")
+    assert rg.receipt_fields(w.root, TARGET, w.dists)["release_artifacts"] == recorded
+    archive = hashlib.sha256(b"archive").hexdigest()
+    w.write(**run, release_artifacts={**recorded, extra.name: archive})
+    assert w.problems() == [f"{extra.name} is recorded in the receipt but is neither a wheel nor an sdist"]
+
+
+@needs_ssh
+def test_file_that_the_workflow_does_not_fetch_does_not_stop_a_release(w: World) -> None:
+    """A release run may be given a folder that holds such files. The runner records the wheels and sdists alone, the
+    receipt passes as it is, and the check says what it looked at."""
+    recorded = {p.name for p in w.dists.iterdir()}
+    for name in ("SHA256SUMS", ".gitignore", "wheel-x86_64.zip", "custodiet-scientiam-0.1.8.2.zip"):
+        (w.dists / name).write_bytes(b"not for upload")
+    (w.dists / "custodiet_scientiam-unpacked.whl").mkdir()
+    w.write()
+    assert set(json.loads(w.receipt.read_bytes())["release_artifacts"]) == recorded
+    assert w.problems() == []
+    r = w.cli()
+    assert (r.returncode, r.stdout) == (0, f"GO: signed RELEASE decision for {w.commit[:12]} covers every wheel, "
+                                           f"sdist and custodiet_scientiam-* file in {w.dists}\n")
 
 
 @needs_ssh
@@ -310,16 +488,33 @@ def test_receipt_signed_by_the_battery_key_is_refused(w: World) -> None:
 
 
 @needs_ssh
-def test_signature_and_signer_field_must_both_be_the_release_key(w: World) -> None:
-    w.write(key=w.battery_key)
+@EACH_RELEASE
+def test_signature_and_signer_field_must_both_be_the_release_key(w: World, run: dict[str, Any]) -> None:
+    w.write(**run, key=w.battery_key)
     assert w.problems() == ["receipt: signed by battery@test, not release@author"]
-    w.write(signer="battery@test")
+    w.write(**run, signer="battery@test")
     assert w.problems() == ["receipt names signer 'battery@test', not release@author"]
 
 
 @needs_ssh
-def test_report_needs_a_signature_of_its_own(w: World, tmp_path: Path) -> None:
+def test_a_key_whose_name_only_begins_like_the_release_key_is_refused(w: World, tmp_path: Path) -> None:
+    key, pub = keygen(tmp_path, "lookalike")
+    signers = w.root / "keys" / "allowed_signers"
+    line = f'release@author.example namespaces="custodes.receipt/1,custodes.runreport/1" {pub}\n'
+    signers.write_text(signers.read_text(encoding="utf-8") + line, encoding="utf-8")
+    git(w.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-a", "-m", "one more key")
+    w.commit = git(w.root, "rev-parse", "HEAD")
+    w.write()
+    assert w.problems() == []
+    w.write(key=key)
+    assert w.problems() == ["receipt: signed by release@author.example, not release@author"]
+
+
+@needs_ssh
+@EACH_RELEASE
+def test_report_needs_a_signature_of_its_own(w: World, tmp_path: Path, run: dict[str, Any]) -> None:
     """The receipt is in order and binds these bytes of report.json. The report's signature is checked all the same."""
+    w.write(**run)
     sig = sign.sig_path(w.report)
     sig.unlink()
     assert w.problems() == ["report: signature missing: report.json.sig"]
@@ -344,9 +539,13 @@ UNREADABLE: dict[str, tuple[Callable[[bytes], bytes], str]] = {      # what is d
                     "has the key 'exit_code' twice"),
     "a key twice inside": (lambda b: b.replace(b'"decision"', b'"decision":"REFUSE","decision"', 1),
                            "has the key 'decision' twice"),
+    "a key twice, equal for Python": (lambda b: b.replace(b"{", b'{"x":0,"x":false,', 1), "has the key 'x' twice"),
     "empty": (lambda b: b"", "is not JSON: "),
     "cut off": (lambda b: b.rstrip()[:-1], "is not JSON: "),
     "NaN": (lambda b: b.replace(b"{", b'{"x":NaN,', 1), "is not JSON: NaN "),
+    "Infinity": (lambda b: b.replace(b"{", b'{"x":Infinity,', 1), "is not JSON: Infinity "),
+    "-Infinity": (lambda b: b.replace(b"{", b'{"x":-Infinity,', 1), "is not JSON: -Infinity "),
+    "a byte order mark": (lambda b: b"\xef\xbb\xbf" + b, "is not JSON: "),
     "a list": (lambda b: b"[" + b + b"]", "is not a JSON object"),
     "false": (lambda b: b"false", "is not a JSON object"),
     "a byte that is not UTF-8": (lambda b: b.replace(b"{", b'{"x":"\xff",', 1), "is not UTF-8 text: "),
@@ -359,13 +558,14 @@ UNREADABLE: dict[str, tuple[Callable[[bytes], bytes], str]] = {      # what is d
 @pytest.mark.parametrize("name", ["receipt", "report"])
 @pytest.mark.parametrize("change", UNREADABLE)
 def test_file_that_is_not_one_plain_json_object_is_refused(w: World, name: str, change: str) -> None:
-    """A good warm pair in which one file is changed and signed again: refused by name, without a traceback."""
-    w.write(mode=WARM, exit_code=5)
+    """A good pair in which one file is changed and signed again: refused by name, without a traceback."""
     p: Path = getattr(w, name)
     edit, why = UNREADABLE[change]
-    w.put(p, edit(p.read_bytes()))
-    probs = w.problems()
-    assert len(probs) == 1 and probs[0].startswith(f"{p.name} {why}"), probs
+    for run in RELEASES:
+        w.write(**run)
+        w.put(p, edit(p.read_bytes()))
+        probs = w.problems()
+        assert len(probs) == 1 and probs[0].startswith(f"{p.name} {why}"), (run, probs)
 
 
 @needs_ssh
@@ -503,11 +703,7 @@ def test_mirror_split_commit_is_bound_by_its_tree(tmp_path: Path) -> None:
 def test_release_attach_checks_before_it_creates_the_release(w: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """tools/release_attach.py: the same verifier first; the gh command attaches the signed decision and the dists
     and tags the given mirror commit. Planned only (dry run): nothing is created here."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("release_attach", REPO / "tools" / "release_attach.py")
-    assert spec is not None and spec.loader is not None
-    ra = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ra)
+    ra = attach_module()
     (w.root / "pyproject.toml").write_text('[project]\nversion = "0.1.8.2"\n', encoding="utf-8")
     probs, cmd = ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)
     assert probs == [], probs
@@ -523,3 +719,52 @@ def test_release_attach_checks_before_it_creates_the_release(w: World, monkeypat
         w.put(w.receipt, data)
         probs, cmd = ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)
         assert len(probs) == 1 and probs[0].startswith(f"receipt unreadable: receipt.json {why}") and cmd == [], probs
+
+
+@needs_ssh
+def test_release_attach_refuses_another_checkout_and_a_target_that_is_no_commit(w: World) -> None:
+    ra = attach_module()
+    (w.root / "pyproject.toml").write_text('[project]\nversion = "0.1.8.2"\n', encoding="utf-8")
+    assert ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)[0] == []
+    for target in ("main", w.commit[:12], w.commit + "0"):
+        assert ra.plan(w.root, w.rel, w.dists, ra.MIRROR, target)[0] == [
+            f"--target {target!r} is not a full commit id of the mirror"]
+    git(w.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "later")
+    probs, _ = ra.plan(w.root, w.rel, w.dists, ra.MIRROR, w.commit)
+    assert len(probs) == 1 and probs[0].startswith("this checkout is at "), probs
+
+
+@needs_ssh
+def test_release_attach_calls_gh_for_a_good_pair_only(w: World, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    """The command line of tools/release_attach.py. Each call of `gh` is caught here: no release can be created."""
+    ra = attach_module()
+    real: Any = subprocess.run
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str], **kw: Any) -> Any:
+        if cmd[0] != "gh":
+            return real(cmd, **kw)
+        calls.append(cmd)
+        return subprocess.CompletedProcess[str](cmd, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(ra, "ROOT", w.root)
+    (w.root / "pyproject.toml").write_text('[project]\nversion = "0.1.8.2"\n', encoding="utf-8")
+    args = ["--report-dir", str(w.rel), "--dists", str(w.dists), "--target", w.commit]
+    assert ra.main([*args, "--dry-run"]) == 0 and calls == []
+    assert ra.main(args) == 0 and [c[:4] for c in calls] == [["gh", "release", "create", "v0.1.8.2"]]
+    calls.clear()
+    capsys.readouterr()
+    (w.dists / "custodiet_scientiam-9.9.9.zip").write_bytes(b"not signed")
+    assert ra.main(args) == 2 and calls == []
+    said = capsys.readouterr()
+    assert (said.out, said.err) == ("", "REFUSE custodiet_scientiam-9.9.9.zip is offered for upload but the receipt "
+                                        "does not record it\n")
+
+
+@pytest.mark.parametrize("given", ["--receipt", "--report"])
+def test_one_of_the_two_files_alone_is_a_usage_error(given: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        rg.main(["verify", given, "x.json", "--commit", "0" * 40, "--dists", "."])
+    assert e.value.code == 2 and "verify needs --receipt and --report" in capsys.readouterr().err

@@ -21,8 +21,10 @@ only that it is signed:
    signed receipt (owner ruling R001), and the proved policy releases such a run (`judge_warm_release_runCode`,
    lean/Custodes/Policy/Gate.lean). The runner writes both files from one result, so they must agree on the exit
    code, on being a release run and on the decision. A record-only step may have failed (A2): that is accepted;
-5. the artifacts: `release_artifacts` names at least one wheel and one sdist, and the files offered for upload are
-   exactly those, each with the recorded sha256. Build once, publish the same files: never a rebuild.
+5. the artifacts: `release_artifacts` names at least one wheel and one sdist and nothing else, and the files offered
+   for upload are exactly those, each with the recorded sha256. Offered is every file whose name begins with
+   custodiet_scientiam-, whatever its ending, because the publish workflow fetches and uploads all of these, and
+   every other wheel or sdist in the folder. Build once, publish the same files: never a rebuild.
 
 The release receipt gains `commit`, `commit_clean`, `policy_inputs` and `release_artifacts` (receipt_fields, called
 by the runner for a release run; `--dists DIR` names the built wheels and sdist). Standard library plus sign.py, so
@@ -59,6 +61,8 @@ R_PUBLISH = "publish refused"
 POLICY_FILES = ("steps.toml", "gates/gates.toml", "lean/lean-toolchain")
 POLICY_GLOB = ("lean/Custodes/Policy", "**/*.lean")
 DIST_SUFFIXES = (".whl", ".tar.gz")
+UPLOAD_PREFIX = "custodiet_scientiam-"    # pypi.yml fetches the release files whose names begin so, and uploads them all
+UPLOADED = f"wheel, sdist and {UPLOAD_PREFIX}* file"
 REUSED_CODE = 5    # runner._exit_code: nothing failed, was waived or skipped, and a verdict was reused
 MAX_DEPTH = 64     # objects and lists inside each other in a receipt or a report; the runner's own nest at most 5
 OWNER_SIGNOFF_SCHEMA = "custodes.ownersignoff/1"
@@ -88,6 +92,13 @@ def dist_files(d: Path) -> list[Path]:
 
 def dist_hashes(d: Path) -> dict[str, str]:
     return {p.name: _sha(p) for p in dist_files(d)}
+
+
+def offered_hashes(d: Path) -> dict[str, str]:
+    """The files of `d` that a publication would take: what the publish workflow fetches by its name, whatever its
+    ending, and every other wheel or sdist. Any further file, such as a list of checksums, never leaves the folder."""
+    return {p.name: _sha(p) for p in sorted(d.iterdir())
+            if p.is_file() and (p.name.startswith(UPLOAD_PREFIX) or p.name.endswith(DIST_SUFFIXES))}
 
 
 def _git(root: Path, *a: str) -> str:
@@ -273,7 +284,9 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     names: dict[str, Any] = arts   # pyright: ignore[reportUnknownVariableType]
     if not any(n.endswith(".whl") for n in names) or not any(n.endswith(".tar.gz") for n in names):
         out.append("receipt must record at least one wheel and one sdist")
-    have = dist_hashes(dists) if dists.is_dir() else {}
+    out += [f"{n} is recorded in the receipt but is neither a wheel nor an sdist"
+            for n in sorted(names) if not n.endswith(DIST_SUFFIXES)]
+    have = offered_hashes(dists) if dists.is_dir() else {}
     for n in sorted(set(have) - set(names)):
         out.append(f"{n} is offered for upload but the receipt does not record it")
     for n in sorted(set(names) - set(have)):
@@ -352,7 +365,7 @@ def owner_signoff_problems(root: Path, commit: str, dists: Path, manifest: Path)
     names: dict[str, Any] = arts   # pyright: ignore[reportUnknownVariableType]
     if not any(n.endswith(".whl") for n in names) or not any(n.endswith(".tar.gz") for n in names):
         out.append("manifest must record at least one wheel and one sdist")
-    have = dist_hashes(dists) if dists.is_dir() else {}
+    have = offered_hashes(dists) if dists.is_dir() else {}
     for n in sorted(set(have) - set(names)):
         out.append(f"{n} is offered for upload but the manifest does not record it")
     for n in sorted(set(names) - set(have)):
@@ -389,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"REFUSE {R_PUBLISH}: {e}", file=sys.stderr)
         if not errs:
             print(f"GO: decision type {OWNER_SIGNED}, not PASS: no signature and no battery decision were checked; "
-                  f"the owner's sign-off covers {a.commit[:12]} and every file in {a.dists}")
+                  f"the owner's sign-off covers {a.commit[:12]} and every {UPLOADED} in {a.dists}")
         return 2 if errs else 0
     if not a.receipt or not a.report:
         ap.error("verify needs --receipt and --report (or --owner-signoff with --manifest)")
@@ -397,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     for e in errs:
         print(f"REFUSE {R_PUBLISH}: {e}", file=sys.stderr)
     if not errs:
-        print(f"GO: signed RELEASE decision for {a.commit[:12]} covers every file in {a.dists}")
+        print(f"GO: signed RELEASE decision for {a.commit[:12]} covers every {UPLOADED} in {a.dists}")
     return 2 if errs else 0
 
 
