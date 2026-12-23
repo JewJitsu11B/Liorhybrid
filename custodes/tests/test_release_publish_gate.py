@@ -703,6 +703,55 @@ def test_version_is_the_one_of_the_tags_commit(w: World) -> None:
     assert w.problems() == other_version((p.name for p in w.dists.iterdir()), "0.1.8.3")
 
 
+ME = ("-c", "user.email=t@t", "-c", "user.name=t")
+
+
+@needs_ssh
+def test_a_version_that_counts_as_nearly_the_same_is_another_version(w: World) -> None:
+    """A repair release, a development build, and the spellings that a comparison of numbers takes for 0.1.8.2."""
+    for other in ("0.1.8.2.post1", "0.1.8.2.dev1", "0.1.8.2.0", "0.1.08.2", "00.1.8.2"):
+        names = w.build((OURS, other))
+        w.write()
+        assert w.problems() == other_version(names), other
+
+
+@needs_ssh
+def test_version_rule_holds_where_the_runs_commit_is_not_the_tags(w: World) -> None:
+    """The way of a real release. The run is in custodes/ of the source repository, whose top folder may have a pyproject.toml of another version;
+    the tag is on the mirror's commit, which has the same tree and another id."""
+    mirror, source = w.root, w.root.parent / "source"
+    shutil.copytree(mirror, source / "custodes", ignore=shutil.ignore_patterns(".git"))
+    (source / "pyproject.toml").write_text('[project]\nversion = "0.1.8.3"\n', encoding="utf-8")
+    git(source, "init", "-q")
+    git(source, "add", "-A")
+    git(source, *ME, "commit", "-q", "-m", "source")
+    run = git(source, "rev-parse", "HEAD")
+    for version in ("0.1.8.2", "0.1.8.3"):
+        names = w.build((OURS, version))
+        w.root = source / "custodes"
+        w.write()
+        want = [] if version == "0.1.8.2" else other_version(names)
+        assert w.problems(commit=run) == want       # as tools/release_attach.py asks
+        w.root = mirror
+        assert w.problems() == want                 # as pypi.yml asks
+
+
+@needs_ssh
+def test_version_comes_from_the_first_version_line_of_pyproject_alone(w: World) -> None:
+    """The first one, as in the first job of pypi.yml; and the version of the Rust program does not stand in for a missing one."""
+    w.commit_pyproject('[project]\nversion = "0.1.8.2"\n[tool.other]\nversion = "0.1.8.3"\n')
+    for version in ("0.1.8.2", "0.1.8.3"):
+        names = w.build((OURS, version))
+        w.write()
+        assert w.problems() == ([] if version == "0.1.8.2" else other_version(names))
+    (w.root / "rust").mkdir()
+    (w.root / "rust/Cargo.toml").write_text('[package]\nversion = "0.1.8.2"\n', encoding="utf-8")
+    w.commit_pyproject("[project]\n")
+    w.build((OURS, "0.1.8.2"))
+    w.write()
+    assert w.problems() == [f"no version can be read from pyproject.toml at the tag's commit {w.commit[:12]}"]
+
+
 @needs_ssh
 def test_receipt_signed_by_the_battery_key_is_refused(w: World) -> None:
     w.write(key=w.battery_key, signer="battery@test")
