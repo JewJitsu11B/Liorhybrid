@@ -76,19 +76,18 @@ def lemma(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     for m in ("Init", "Lake", "Lean", "Std"):
         (core / m).mkdir(parents=True)
     box = SimpleNamespace(store=tmp_path / "store", owner=tmp_path / "owner", olean="", digests=_as_it_is, said=SAID,
-                          export=EXPORT.read_bytes(), root=ROOT, reads=[], fails="", project=tmp_path / "project",
+                          export=EXPORT.read_bytes(), root=ROOT, reads=[], fails="", writes=False, project=tmp_path / "project",
                           path=f"{tmp_path / 'project'}:{core}")
 
     def grun(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
-        """Two programs run through it: STATEMENT, and lean on the root module."""
-        if box.fails and box.fails in cmd:
-            return subprocess.CompletedProcess(cmd, 1, "", "error: said by Lean")
-        if "--run" in cmd:
+        """Two programs run through it: STATEMENT, and lean on the root module. One that fails writes nothing, but for `writes`."""
+        failed = bool(box.fails) and box.fails in cmd
+        if "--run" in cmd and (box.writes or not failed):
             i = cmd.index("--run")
             box.reads.append((cmd, Path(cmd[i + 1]).read_text(encoding="utf-8")))
             if box.said is not None:
                 Path(cmd[i + 2]).write_text(json.dumps(box.said))
-        return subprocess.CompletedProcess(cmd, 0, "", "")
+        return subprocess.CompletedProcess(cmd, int(failed), "", "error: said by Lean" if failed else "")
 
     def export(host: Path, mods: list[str], extra: Path | None, out: Path, roots: Path) -> None:
         out.write_bytes(box.export)
@@ -261,6 +260,7 @@ def test_the_first_reading_is_not_taken_for_the_second(lemma: SimpleNamespace, m
 @pytest.mark.parametrize("change, why", [
     ({"said": SAID | {"kind": "def"}}, "twice_zero is a def, not a theorem"), ({"said": None}, "reading twice_zero failed"),
     ({"fails": "--run"}, "reading twice_zero failed (rc 1): error: said by Lean"),
+    ({"fails": "--run", "writes": True}, "reading twice_zero failed (rc 1): error: said by Lean"),
     ({"fails": "-o"}, "compiling the root module failed (rc 1): error: said by Lean"), ({"pins": False}, "another lean")])
 def test_what_cannot_be_checked_is_an_error_and_stores_nothing(lemma: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
                                                                change: dict[str, Any], why: str) -> None:
@@ -315,13 +315,17 @@ def test_a_field_that_stands_twice_does_not_count(lemma: SimpleNamespace) -> Non
         assert lemma.certify()["certificate"] == str(cp) and lemmacert.holds(cp, key)
 
 
-def test_a_whole_certificate_that_says_something_else_is_replaced(lemma: SimpleNamespace) -> None:
+@pytest.mark.parametrize("field", ["module", "replay"])
+def test_a_whole_certificate_that_says_something_else_is_replaced(lemma: SimpleNamespace, field: str) -> None:
     """The theorem has moved to another module, or somebody computed the hash again: the key is the same."""
     r = lemma.certify()
     cp = Path(r["certificate"])
-    cp.write_text(json.dumps(lemmacert.sealed(json.loads(cp.read_text()) | {"module": "N"})))
-    assert lemmacert.holds(cp, r["reuse_key"])
-    assert lemma.certify()["certificate"] == str(cp) and json.loads(cp.read_text())["module"] == "M"
+    good = json.loads(cp.read_text())
+    other = {"module": "N", "replay": good["replay"] | {"closure_decls": 1}}
+    cp.write_text(json.dumps(lemmacert.sealed(good | {field: other[field]})))
+    assert lemmacert.holds(cp, r["reuse_key"]) and lemma.certify()["certificate"] == str(cp)
+    now = json.loads(cp.read_text())
+    assert now["module"] == "M" and now["replay"]["closure_decls"] == good["replay"]["closure_decls"] != 1
 
 
 def test_a_certificate_without_the_hash_is_written_again_under_its_key(lemma: SimpleNamespace) -> None:
