@@ -37,8 +37,8 @@ with tempfile.TemporaryDirectory() as td:
         (ext / d).mkdir(parents=True)
     (ext / "synth" / "s.jsonl").write_text('{"x": 1, "y": 2}\n{"x": 3}\n')
     (ext / "open" / "o.csv").write_text("a,b\n1,2\n")
-    secret = "PRIVATE-USER-TEXT-do-not-store"
-    (ext / "scrape" / "raw.jsonl").write_text(json.dumps({"id": "t1", "text": secret}) + "\n")
+    marker = "PLANTED-POST-TEXT-do-not-store"  # a dummy string: it must never turn up in the repository
+    (ext / "scrape" / "raw.jsonl").write_text(json.dumps({"id": "t1", "text": marker}) + "\n")
     (ext / "unknown.jsonl").write_text('{"k": 0}\n')
 
     rA = vault.register(ext / "synth" / "s.jsonl")
@@ -53,8 +53,8 @@ with tempfile.TemporaryDirectory() as td:
     check("tier C is manifest only", rC["tier"] == "C" and not any((root / "data" / "vault").rglob("*.csv")))
     check("git-tracked file recorded as tracked", rT["tier"] == "tracked")
     blob = b"".join(p.read_bytes() for p in root.rglob("*") if p.is_file() and ".git" not in p.parts)
-    check("tier-B content never written into repo", secret.encode() not in blob)
-    check("manifest holds no content", secret not in vault.MANIFEST.read_text())
+    check("tier-B content never written into repo", marker.encode() not in blob)
+    check("manifest holds no content", marker not in vault.MANIFEST.read_text())
     check("status lists 2 pending", sum(str(r["stored"]).startswith("PENDING") for r in vault.known().values()) == 2)
     check("verify OK", vault.verify() == 0)
     (root / rA["stored"][5:]).write_text("tampered")
