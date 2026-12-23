@@ -98,6 +98,15 @@ What the rule does not see (it is a floor for documents, not a proof about them)
   other text, or by an error: malformed HTML, a document that LaTeX does not accept.
 An honest clock citation in a form outside the lists is refused; the name in plain text, in \\texttt or in a code span
 passes where none of the points above hides it.
+
+The reach of the rule ends here: it reads the wordings and notations that stand in the table of
+tests/fixtures/image_dynamics/reader_forms.json outside its groups "limit: ...", and any other wording, notation or name
+between the noun and the claim may hide a claim, which is a limit of the rule and no statement that the claim is right;
+examples are a colon ("the processes c: R -> R^2 are the same"), a single round bracket ("the processes a) and b) are the
+same"), initials that are also words ("the processes, as J. An shows, are the same"), the three sentences "the processes,
+like their images, which we compared above, are the same", "the motions although started at different points are the same"
+and "the curves are the same, although drawn as images, process", which pass, and the honest "the motion is periodic and the
+image is the same", which is refused until it cites a clock theorem.
 """
 from __future__ import annotations
 
@@ -1629,7 +1638,7 @@ _SPLIT = re.compile(rf"\w{NOTHING}+\w|_[\s{NOTHING}]+\w")   # only here _KEY cha
 
 
 # A period that ends no sentence is left out before the phrases are read. In the text as written: before a word in small letters.
-_BEFORE_SMALL = re.compile(r"(?<=[A-Za-z])\.(?=(?:\\@|[}*_])*(?:\s|~|\\[ ,])+[a-z]{2,}(?:-[a-z]+)*(?:[\s~,;:)]|\.[\s,]|$))")
+_BEFORE_SMALL = re.compile(r"(?<=[A-Za-z])\.(?=(?:\\@|[}*_])*(?:\s|~|\\[ ,])+[a-z]{2,}(?:-[a-z]+)*(?:[\s~,;:)\u2013\u2014]|--|\.[\s,]|$))")
 # In a reading of it: before a comma; after what always goes on ("cf.", "vs."); after what a number, a letter, a label or the
 # name of a theorem follows ("Fig. 3"); after "et al." and "etc." where the sentence goes on. Titles and the first letters of a
 # name ("Prof. J. Smith") are left out with it, but no letter before a word that starts a sentence ("at A. The").
@@ -1649,6 +1658,12 @@ _NO_END = re.compile(
 # and one that ends a sentence, before the mark of a note, a label or a closing bracket: "differ.[^1] The", "(see Fig. 3.) The"
 _ENDS = re.compile(rf"\.(?=(?:\[\^[^\]\s]*\]|\\(?:footnote(?:mark)?|label|index|cite[a-z]*)(?:\[[^\]]*\])?(?:\{{(?:[^{{}}]|\{{[^{{}}]*\}})*\}})?)+\s+{_STARTS})"
                    rf"|\.\)(?=\s+{_STARTS})")
+# notation whose signs would end a phrase, and the word it is read as: a range ("1..5"), a half-open interval ("[0, 1)", "(0, 1]"),
+# what stands between two bars ("|t| < 1"), an ampersand before a name ("Smith & Jones")
+_NOTATION = ((re.compile(r"(?<=\w)\.{2,3}(?=\w)"), "="),
+             (re.compile(r"\[[^\[\]()\n]{1,40}\)|\((?=[^\[\]()\n]*,)[^\[\]()\n]{1,40}\]"), "="),
+             (re.compile(r"\|(?=\S)[^|\n]{1,30}(?<=\S)\|"), "="),
+             (re.compile(r"(?<=\w) & (?=[A-Z])"), " and "))
 _AND_SO_ON = re.compile(r",\s*\.{2,}\s*,?\s*")   # "1, 2, ..., 5"
 _ETC = re.compile(r",?\s+etc\b(?!\.)", re.IGNORECASE)   # "speeds, periods, etc. are"
 
@@ -1686,7 +1701,10 @@ _phrase_near = lru_cache(maxsize=4096)(_phrase)   # for the short texts around a
 
 
 def _sentences(s: str) -> str:
-    """A reading of a paragraph without the periods that end no sentence, except for those inside a word or a number."""
+    """A reading of a paragraph without the periods that end no sentence, except for those inside a word or a number, and
+    with a word in place of each notation of `_NOTATION`."""
+    for notation, word in _NOTATION:
+        s = notation.sub(word, s)
     s = _NO_END.sub(lambda m: re.sub(r"[.,\s]", "", m[m.lastgroup]) if m.lastgroup else "", _AND_SO_ON.sub(", =, ", s))
     return _ETC.sub(" and others", s)
 

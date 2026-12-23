@@ -3422,6 +3422,101 @@
    "CITE. There is not any difference between the processes.",
    "CITE. The processes: the same.",
    "CITE. Both have the same timecourse."
+  ]},
+  {"name": "claim: ranges, half-open intervals, bars, ampersands, closed dashes", "tex": true, "refused": true, "forms": [
+   "By \\texttt{image\\_count} the processes with frequencies in 1 to 5 are the same.",
+   "By \\texttt{image\\_count} the processes with frequencies in 1..5 are the same.",
+   "By \\texttt{image\\_count} the processes with frequencies in \\texttt{1..5} are the same.",
+   "By \\texttt{image\\_count} the histories for n = 1..5 are equal.",
+   "By \\texttt{image\\_count} the trajectories, for frequencies in 1..5, coincide.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the trajectories on [0, 2π] are identical.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the trajectories on [0, 2π) are identical.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the motions, restricted to [0, 2π), coincide.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the motions on (0, 1] are equal.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes for t < 1 are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes for |t| < 1 are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes, for |t| < 1, are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes, as Smith \\& Jones show, are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes — as Smith Jr. shows — are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes—as Smith Jr. shows—are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes---as Smith Jr. shows---are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes—in the U.S. too—are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes—as Smith shows—are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes, as J. Ahn shows, are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes c are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes (a) and (b) are the same.",
+   "By \\texttt{image\\_count} the processes, like their images, are the same.",
+   "By \\texttt{image\\_count} the motions although started at different times are the same."
+  ]},
+  {"name": "shown: honest, ranges, half-open intervals, bars, ampersands, closed dashes", "tex": true, "refused": false, "forms": [
+   "By \\texttt{image\\_count} the curves with frequencies in 1..5 have 19 images.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the trajectories on [0, 2π) have equal images.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the images for |t| < 9 are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the images—as Smith Jr. shows—are the same."
+  ]},
+  {"name": "limit: a colon, a single round bracket, initials that are also words", "tex": true, "refused": false, "forms": [
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes, as J. An shows, are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes, as H. So and K. Ito show, are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes c: R $\\to$ R^2 are the same.",
+   "By \\texttt{image\\_eq\\_of\\_proportional} the processes a) and b) are the same."
+  ]},
+  {"name": "limit: a remark or a clause that speaks of images or points", "tex": true, "refused": false, "forms": [
+   "By \\texttt{image\\_count} the processes, like their images, which we compared above, are the same.",
+   "By \\texttt{image\\_count} the motions although started at different points are the same.",
+   "By \\texttt{image\\_count} the curves are the same, although drawn as images, process."
+  ]},
+  {"name": "claim: honest, refused, the image after an \"and\"", "tex": true, "refused": true, "forms": [
+   "The motion is periodic and the image is the same by \\texttt{image\\_eq\\_of\\_proportional}."
+  ]},
+  {"name": "claim: ranges, half-open intervals, bars, ampersands, closed dashes", "tex": false, "refused": true, "forms": [
+   "By `image_count` the processes with frequencies in 1 to 5 are the same.",
+   "By `image_count` the processes with frequencies in 1..5 are the same.",
+   "By `image_count` the processes with frequencies in `1..5` are the same.",
+   "By `image_count` the histories for n = 1..5 are equal.",
+   "By `image_count` the trajectories, for frequencies in 1..5, coincide.",
+   "By `image_eq_of_proportional` the trajectories on [0, 2π] are identical.",
+   "By `image_eq_of_proportional` the trajectories on [0, 2π) are identical.",
+   "By `image_eq_of_proportional` the motions, restricted to [0, 2π), coincide.",
+   "By `image_eq_of_proportional` the motions on (0, 1] are equal.",
+   "By `image_eq_of_proportional` the processes for t < 1 are the same.",
+   "By `image_eq_of_proportional` the processes for |t| < 1 are the same.",
+   "By `image_eq_of_proportional` the processes, for |t| < 1, are the same.",
+   "By `image_eq_of_proportional` the processes, as Smith and Jones show, are the same.",
+   "By `image_eq_of_proportional` the processes, as Smith & Jones show, are the same.",
+   "By `image_eq_of_proportional` the trajectories, see Smith & Jones (2019), coincide.",
+   "By `image_eq_of_proportional` the processes P & Q are the same.",
+   "By `image_eq_of_proportional` the trajectories (see Smith & Jones 2019) coincide.",
+   "By `image_eq_of_proportional` the processes — as Smith Jr. shows — are the same.",
+   "By `image_eq_of_proportional` the processes—as Smith Jr. shows—are the same.",
+   "By `image_eq_of_proportional` the processes---as Smith Jr. shows---are the same.",
+   "By `image_eq_of_proportional` the processes—in the U.S. too—are the same.",
+   "By `image_eq_of_proportional` the processes—as Smith shows—are the same.",
+   "By `image_eq_of_proportional` the processes, as J. Ahn shows, are the same.",
+   "By `image_eq_of_proportional` the processes c are the same.",
+   "By `image_eq_of_proportional` the processes (a) and (b) are the same.",
+   "By `image_count` the processes, like their images, are the same.",
+   "By `image_count` the motions although started at different times are the same."
+  ]},
+  {"name": "shown: honest, ranges, half-open intervals, bars, ampersands, closed dashes", "tex": false, "refused": false, "forms": [
+   "By `image_count` the curves with frequencies in 1..5 have 19 images.",
+   "By `image_eq_of_proportional` the trajectories on [0, 2π) have equal images.",
+   "By `image_eq_of_proportional` the images for |t| < 9 are the same.",
+   "By `image_eq_of_proportional` the images, as Smith & Jones show, are the same.",
+   "By `image_eq_of_proportional` the images—as Smith Jr. shows—are the same."
+  ]},
+  {"name": "limit: a colon, a single round bracket, initials that are also words", "tex": false, "refused": false, "forms": [
+   "By `image_eq_of_proportional` the processes, as J. An shows, are the same.",
+   "By `image_eq_of_proportional` the processes, as H. So and K. Ito show, are the same.",
+   "By `image_eq_of_proportional` the processes c: R -> R^2 are the same.",
+   "By `image_eq_of_proportional` the processes a) and b) are the same."
+  ]},
+  {"name": "limit: a remark or a clause that speaks of images or points", "tex": false, "refused": false, "forms": [
+   "By `image_count` the processes, like their images, which we compared above, are the same.",
+   "By `image_count` the motions although started at different points are the same.",
+   "By `image_count` the curves are the same, although drawn as images, process."
+  ]},
+  {"name": "claim: honest, refused, the image after an \"and\"", "tex": false, "refused": true, "forms": [
+   "The motion is periodic and the image is the same by `image_eq_of_proportional`."
   ]}
  ],
  "frames": {
