@@ -135,7 +135,7 @@ def settle(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, lines: list[int], an
     f, asked = tmp_path / "x.lean", list[str]()
 
     def lean(cmd: list[str], **kw: object) -> Done:
-        assert kw["timeout"] == 60 and kw["cwd"] == tmp_path and cmd[-1] == str(tmp_path / "x_refuted.lean")
+        assert kw["timeout"] == 60 and kw["cwd"] == tmp_path and cmd[-1] == str(tmp_path / "refuted" / "x.lean")
         asked.append(Path(cmd[-1]).read_text(encoding="utf-8"))
         if isinstance(answer, Exception):
             raise answer
@@ -195,7 +195,7 @@ def test_no_second_question_when_no_check_failed_first(monkeypatch: pytest.Monke
                                                        lines: list[int], text: str) -> None:
     """The first error of the file is not at a theorem that states a check: there is nothing to ask, so an ERROR."""
     v, asked = settle(monkeypatch, tmp_path, lines, PROVED, text)
-    assert not asked and not (tmp_path / "x_refuted.lean").exists()
+    assert not asked and not (tmp_path / "refuted").exists()
     assert v["verdict"] == "ERROR" and (not lines or v["reason"].startswith("the check was not evaluated")), v
 
 
@@ -215,8 +215,8 @@ def run_with_lean(monkeypatch: pytest.MonkeyPatch, cmd: list[str], timeout: int 
 
 # A stand-in for Lean ($1 is the file): it refuses the emitted file at `theorem cert` with the kernel's own message, and
 # answers the second question by the command in $SECOND.
-TWO_ANSWERS = ["bash", "-c", 'case "$1" in *_refuted.lean) eval "$SECOND" ;; *) echo "$1:$(grep -n "^theorem cert" "$1" | '
-               'cut -d: -f1):9: error: (kernel) application type mismatch"; exit 1 ;; esac', "x"]
+TWO_ANSWERS = ["bash", "-c", 'case "$1" in */refuted/*.lean) eval "$SECOND" ;; *) echo "$1:$(grep -n "^theorem cert" "$1" '
+               '| cut -d: -f1):9: error: (kernel) application type mismatch"; exit 1 ;; esac', "x"]
 
 
 SAY_PROVED = """echo "'C.refuted' does not depend on any axioms\""""

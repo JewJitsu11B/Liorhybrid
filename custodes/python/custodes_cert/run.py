@@ -125,9 +125,10 @@ def settle_failure(src: str, f: Path, log: str, returncode: int | None, timeout:
                    max_heartbeats: int | None = None) -> dict[str, Any]:
     """The `verdict`, `cause` and `reason` of a failed Lean run of the file `f` (its text is `src`). A refusal whose
     text leaves the value of the check open is settled by a second question to the kernel, under the same limits:
-    the same text up to the theorem that failed, then the negation of its statement (`<name>_refuted.lean`, beside
-    `f`). Proved with no axiom beyond ALLOWED, the kernel evaluated the check to false: REJECT. Any other end is an
-    ERROR, because the check was not evaluated. gates/famcheck_check.py counts a refusal by the same function."""
+    the same text up to the theorem that failed, then the negation of its statement (a file of the same name in the
+    folder `refuted` beside `f`). Proved with no axiom beyond ALLOWED, the kernel evaluated the check to false: REJECT.
+    Any other end is an ERROR, because the check was not evaluated. gates/famcheck_check.py counts a refusal by the
+    same function."""
     verdict, cause = classify_failure(log, returncode)
     head = "\n".join(log.splitlines()[:12])
     if verdict != UNSETTLED:
@@ -138,7 +139,8 @@ def settle_failure(src: str, f: Path, log: str, returncode: int | None, timeout:
         cause = "the check was not evaluated: the refusal is not at a theorem that states a check"
         return {"verdict": "ERROR", "cause": cause, "reason": f"{cause}\n{head}"}
     name, statement = check.groups()
-    second = f.with_name(f"{f.stem}_refuted.lean")
+    second = f.parent / "refuted" / f.name   # not beside `f`: each .lean file there stands for one certificate checked
+    second.parent.mkdir(exist_ok=True)
     second.write_text(f"{src[:check.start()]}theorem refuted : ¬ ({statement}) := by decide +kernel\n\n"
                       "#print axioms refuted\n", encoding="utf-8")
     why = _not_refuted(second, timeout, lean_dir, max_heartbeats)
