@@ -226,6 +226,8 @@ FAMILY_OF.update({"Q.mod_conditional": "moderation", "Q.mod_contrast": "moderati
 CERT_DIRS.append(ROOT / "python" / "corpus" / "voting")
 # signaling games (v0.1.9 step 3): the shared kinds of the games worker
 CERT_DIRS.append(ROOT / "python" / "corpus" / "signaling")
+# shortest walks and textbook games (v0.1.9 step 4b): the shared kinds of the workers for programs and games
+CERT_DIRS.append(ROOT / "python" / "corpus" / "heldout")
 FAMILY_OF.update({s: "voting" for s in ("Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality",
                                         "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable",
                                         "Q.vote_not_manipulable")})

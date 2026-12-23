@@ -65,3 +65,6 @@ import Custodes.Semiotics.Histories
 import Custodes.Games.Signaling
 import Custodes.Games.Evolution
 import Custodes.Games.Potential
+import Custodes.Optimization.ShortestPath
+import Custodes.Games.Perfect
+import Custodes.Games.Repeated

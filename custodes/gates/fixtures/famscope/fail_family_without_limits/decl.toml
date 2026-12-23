@@ -318,6 +318,47 @@ limits = [
   "payoffs and prior are constructed; the continuous model of V. Crawford and J. Sobel is not formalized",
 ]
 
+[[library_family]]
+id = "shortest_path"
+module = "lean/Custodes/Optimization/ShortestPath.lean"
+theorems = ["le_walk", "shortest_of_optimal", "unreachable_of_unbounded", "shortest", "no_way"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "Along a walk in a graph no feasible potential of its linear program grows by more than the length of the walk. So a certificate that the program has the optimal value v shows that every walk from the start to the target has length at least v, and a certificate that the program is unbounded shows that no walk leads there. In one graph with four nodes and five edges the edges 0, 2, 4 are a shortest walk to node 3, of length 6; without the last two edges no walk leads to node 3."
+limits = [
+  "it is about the stated numbers only: a constructed graph, no result of any paper",
+  "one start and one target; that a walk of the optimal length exists is shown by a walk that is given, not by the program",
+  "potentials are at least 0; with a negative length a certificate can be missing",
+  "Z3 decides the optimal value of a program and does not read the potentials; check_lp.py, check_heldout.py and the kernel do",
+]
+
+[[library_family]]
+id = "games_perfect"
+module = "lean/Custodes/Games/Perfect.lean"
+theorems = ["perfect_of_tau", "not_perfect_of_dominated", "perfect_both_first", "not_perfect_both_second", "support_is_not_enough"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "For two players, an equilibrium whose parts are best replies to one profile without a zero is perfect in the sense of R. Selten. For any number of players, an equilibrium is not perfect if another mixture weakly dominates the part of one player. In the game in which both players get 1 if both choose their first strategy and 0 otherwise, both first strategies are a perfect equilibrium, and both second strategies are an equilibrium that is not perfect. In a second game no strategy that is used is weakly dominated, and the equilibrium is still not perfect, because the mixture of them is."
+limits = [
+  "it is about the stated numbers only: constructed games, no result of any paper and no statement about people",
+  "one completely mixed profile is enough for two players only; for three it is not",
+  "games in which both players choose at the same time; moves that follow each other are not covered",
+  "that every undominated equilibrium of two players is perfect is neither used nor claimed; the witness is given, not searched for",
+  "there is no kind of certificate for perfection, so the self-test and the attack catalog do not cover it",
+]
+
+[[library_family]]
+id = "games_repeated"
+module = "lean/Custodes/Games/Repeated.lean"
+theorems = ["repeated_table", "defection_only", "history_matters", "full_equilibrium"]
+recheck = "python/check_heldout.py"
+no_scope_rule = "no wording is known that cites these theorems for more than they say"
+claims = "The table of 8 x 8 payoffs in the certificates is that of the prisoner's dilemma with the payoffs 5, 3, 1 and 0 played twice, when the second act may answer the first act of the other. The only pure equilibrium is defection in both rounds, whatever was seen, also among the 32 full strategies whose second act may look at both first acts. A table that drops the memory pays something else and still has that equilibrium, so a certificate of the equilibrium does not show that its table is the right one."
+limits = [
+  "it is about the stated numbers only: a textbook game, no result of any paper and no statement about people",
+  "two rounds and pure strategies; nothing about more rounds, an end that the players do not know, or later payoffs that count less",
+]
+
 # Documents the scope rules (arrow-base-scope, image-not-dynamics, structure-not-meaning) read: what the project publishes. The plans are working notes (one of
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]

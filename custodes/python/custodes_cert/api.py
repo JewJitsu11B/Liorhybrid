@@ -179,7 +179,8 @@ def corpus_entries() -> list[dict[str, Any]]:
 
 
 FAMILIES = ("F0", "F1", "F1-coop", "F1-marg", "F2", "F2-evo", "F3", "F3b", "F4",
-            "semiotics_readings", "semiotics_histories", "semiotics_signaling")
+            "semiotics_readings", "semiotics_histories", "semiotics_signaling",
+            "shortest_path", "games_perfect", "games_repeated")
 # the kinds of F2-evo share no prefix of their own, so they are named one by one
 EVOLUTION = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
 

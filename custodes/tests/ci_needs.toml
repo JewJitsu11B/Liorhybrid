@@ -216,3 +216,15 @@ tests = [
   "test_the_hypotheses_can_be_met_and_are_needed",
   "test_the_kernel_refuses_the_truthful_code",
 ]
+
+[[file]]
+path = "test_heldout.py"
+marker = "lean"
+why = "compiles lean/Custodes/Optimization/ShortestPath.lean, lean/Custodes/Games/Perfect.lean and lean/Custodes/Games/Repeated.lean and runs one certificate through the kernel: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_lean_accepts_the_true_lines_and_refuses_the_false_one",
+  "test_the_kernel_refuses_the_plan_that_copies",
+]

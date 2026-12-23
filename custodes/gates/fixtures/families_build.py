@@ -340,6 +340,12 @@ def files() -> dict[Path, bytes]:
         "library family semiotics_readings: 6 theorems stated (text check, no proof checked), 8 planted faults, scope rule structure-not-meaning, 2 limits\n"
         "library family semiotics_histories: 5 theorems stated (text check, no proof checked), 4 planted faults, scope rule structure-not-meaning, 2 limits\n"
         "library family semiotics_signaling: 8 theorems stated (text check, no proof checked), 7 planted faults, scope rule structure-not-meaning, 4 limits\n"
+        "library family shortest_path: 5 theorems stated (text check, no proof checked), 10 planted faults, "
+        "no scope rule: no wording is known that cites these theorems for more than they say, 4 limits\n"
+        "library family games_perfect: 5 theorems stated (text check, no proof checked), 10 planted faults, "
+        "no scope rule: no wording is known that cites these theorems for more than they say, 5 limits\n"
+        "library family games_repeated: 4 theorems stated (text check, no proof checked), 10 planted faults, "
+        "no scope rule: no wording is known that cites these theorems for more than they say, 2 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:
