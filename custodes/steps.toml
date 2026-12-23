@@ -557,6 +557,8 @@ needs = ["python", "pytest", "mutmut"]
 threads = 8   # --jobs 8 mutant workers (F4, 19 Dec 2026: the default 4 of 12 threads)
 est_s = 1226   # measured 22 Dec 2026 on 45882d6: 14 modules, 6,703 mutants, --jobs 8, planted fault included, 1225.9 s, with the
                # stage beside the result file on drive T, where the smoke lane keeps its reports; over 600 s, so listed here
+               # evolution and specs_evolution (step 4c) are not in that time: 1,020 mutants more. With emit they took 274 s alone
+               # on 23 Dec 2026, nearly all of it the start, so the step should take about 1,400 s; not measured as a whole
 timeout_s = 2460   # A3: ledger max 1225.88 s (the only full run at this scope), x2, rounded up to a minute, floor 300 s
 disk_gb = 20   # declared: mutmut stages a full copy of the package and its tests, and its cache filled the disk here on 19 Dec 2026; peak memory measured 3.75 GB
 interpreter = "venv"
