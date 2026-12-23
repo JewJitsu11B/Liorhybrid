@@ -402,7 +402,10 @@ def test_the_two_pins_name_the_same_declarations() -> None:
     lean = {name.removeprefix(f"{SPACE}.") for kind, name in lines if kind not in ("part", "explicit", "equation")}
     assert set(text) <= lean
     assert {declared_as(x) for x in lean - set(text)} == {"Plan"}       # fields, constructor and recursors of the structure
-    assert lean <= {name.removeprefix(f"{SPACE}.") for kind, name in lines if kind == "explicit"}
+    explicit, equations, defs = ({name.removeprefix(f"{SPACE}.") for kind, name in lines if kind == what} for what in ("explicit", "equation", "def"))
+    assert lean <= explicit
+    # what `print_statements` leaves out: helpers that Lean makes for the structure, none of the definitions of the text
+    assert defs - equations == {"Plan.noConfusion", "Plan.noConfusionType", "Plan.mk.noConfusion", "Plan.recOn"}
 
 
 def test_the_text_has_no_open_proof_and_no_quotation_mark() -> None:
@@ -480,6 +483,16 @@ def lean(name: str, text: str, tmp_path: Path) -> subprocess.CompletedProcess[st
     return subprocess.run(["lake", "env", "lean", str(copy_)], cwd=ROOT / "lean", capture_output=True, text=True, timeout=600)
 
 
+def print_statements() -> str:
+    """The shared text that prints every declaration, without the equations that Lean 4.35.0 refuses to derive: those of some
+    helpers it makes for the structure `Plan` itself. Their type and value are printed like the others, and
+    `test_the_two_pins_name_the_same_declarations` fixes which they are."""
+    line = "    if c matches .defnInfo _ && !n.isInternalDetail then\n"
+    shared = str(PIN.PRINT_STATEMENTS)
+    assert shared.count(line) == 1
+    return shared.replace(line, line.replace(" then", " && (← getEnv).areRealizationsEnabledForConst n then"))
+
+
 def axioms_in(out: str) -> dict[str, set[str]]:
     name = re.escape(SPACE) + r"\.([\w.]+)"
     found = {m[1]: set(re.split(r",\s*", m[2])) for m in re.finditer(rf"'{name}' depends on axioms: \[([^\]]*)\]", out)}
@@ -491,7 +504,7 @@ def read_by_lean(source: str, tmp_path: Path) -> tuple[int, dict[str, set[str]],
     every theorem the source states, every declaration as Lean elaborates it, and the output."""
     names = re.findall(r"^theorem (\w+)", source, re.M)
     asked = "".join(f"\n#print axioms {SPACE}.{n}" for n in names)
-    r = lean("BudgetCopy.lean", source + asked + PIN.PRINT_STATEMENTS, tmp_path)
+    r = lean("BudgetCopy.lean", source + asked + print_statements(), tmp_path)
     out = r.stdout + r.stderr
     found = axioms_in(out)
     assert set(found) == set(names) and len(names) == len(set(names)) > 0, out
