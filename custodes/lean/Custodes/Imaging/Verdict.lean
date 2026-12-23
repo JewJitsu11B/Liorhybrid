@@ -289,13 +289,11 @@ theorem stack_swapped_order_refused : checkStack { demo with stages := [⟨.othe
 theorem stack_last_stage_dropped_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
     ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩] } = false := by decide +kernel
 /-- The absolute weights of the sharpening stage add up to 3, more than the factor 1. -/
-theorem stack_factor_understated_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
-    ⟨.roundStage, .proved, 1/2, 1, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩],
-    U := 2 } = false := by decide +kernel
+theorem stack_factor_understated_refused : checkStack { demo with U := 2, stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
+    ⟨.roundStage, .proved, 1/2, 1, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false := by decide +kernel
 /-- Rounding costs up to 1/2, so an own error of 0 is not proved. -/
-theorem stack_round_without_error_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
-    ⟨.roundStage, .proved, 0, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩],
-    U := 7/2 } = false := by decide +kernel
+theorem stack_round_without_error_refused : checkStack { demo with U := 7/2, stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
+    ⟨.roundStage, .proved, 0, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false := by decide +kernel
 /-- A measured error speaks for the listed inputs only. -/
 theorem stack_scope_exceeds_evidence_refused : checkStack { demo with stages := [⟨.otherStage, .measured, 1, 1, [1]⟩,
     ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false := by
@@ -309,9 +307,8 @@ theorem stack_measured_exceeds_bound_refused : checkStack { demo with M := 5, t 
 /-- The first stage adds 3 to the bound, the second one 1/2. -/
 theorem stack_dominant_wrong_refused : checkStack { demo with dominant := 1 } = false := by decide +kernel
 /-- Of equal summands the first one is named. -/
-theorem stack_dominant_not_first_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 1/6, 1, [1]⟩,
-    ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩],
-    U := 3/2, M := 1, dominant := 1 } = false := by decide +kernel
+theorem stack_dominant_not_first_refused : checkStack { demo with U := 3/2, M := 1, dominant := 1, stages := [⟨.otherStage, .declared, 1/6, 1, [1]⟩,
+    ⟨.roundStage, .proved, 1/2, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false := by decide +kernel
 /-- A budget equal to the measured error is no fail. -/
 theorem stack_tie_claimed_fail_refused : checkStack { demo with t := 2, verdict := .fail } = false := by decide +kernel
 

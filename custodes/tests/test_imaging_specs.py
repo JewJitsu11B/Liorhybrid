@@ -650,8 +650,8 @@ def test_other_statements_that_lean_accepts_are_caught(module: str, tmp_path: Pa
     names = sorted(n for row, _ in rows for n in row)
     gone = {x.split()[2].removeprefix("Custodes.Imaging.") for x in pinned(ELABORATED_PIN, module) if x not in stated}
     text = stated_names(pinned(SOURCE_PIN, module))
-    assert set(names) <= gone, out
-    # what else differs belongs to a changed declaration: a side proof of it, or what Lean makes for a structure
+    # each line that differs belongs to a changed declaration, as itself, as a side proof of it, or as what Lean makes for a
+    # structure: a changed field of `Run` shows in `Run.mk` and `Run.start`, not in the line of `Run`
     assert {next(t for t in sorted(text, key=len, reverse=True) if n == t or n.startswith(f"{t}.")) for n in gone} == set(names), out
     assert sorted(stated_names([x for x in pinned(SOURCE_PIN, module)[:-1] if x not in text_lines(module, src)])) == names
 
