@@ -8,6 +8,7 @@ Run: ~/.venvs/custodes/bin/python -m pytest tests/test_workspace.py -q
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -27,6 +28,7 @@ from custodes_cert import leansetup, run, runner, selftest, workspace  # noqa: E
 is_checkout = run._is_checkout  # pyright: ignore[reportPrivateUsage]
 find_kernel_root = selftest._find_root  # pyright: ignore[reportPrivateUsage]
 kernel_status = selftest._kernel_status  # pyright: ignore[reportPrivateUsage]
+FAKE_ELAN_INIT = b"#!/bin/sh\n"
 
 
 @pytest.fixture()
@@ -39,6 +41,8 @@ def lean_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # the steps and probes the runner starts import custodes_cert from this checkout, not an installed copy
     old = os.environ.get("PYTHONPATH")
     monkeypatch.setenv("PYTHONPATH", str(REPO / "python") + (os.pathsep + old if old else ""))
+    # FakeTools downloads FAKE_ELAN_INIT; the pinned-hash refusal itself is tested in tests/test_elan_installer_pin.py
+    monkeypatch.setattr(leansetup, "ELAN_INIT_SHA256", hashlib.sha256(FAKE_ELAN_INIT).hexdigest())
     return h
 
 
@@ -248,7 +252,7 @@ class FakeTools:
 
     def get(self, url: str, dest: Path) -> None:
         self.calls.append(["GET", url])
-        dest.write_text("#!/bin/sh\n", encoding="utf-8")
+        dest.write_bytes(FAKE_ELAN_INIT)
 
     def run(self, argv: Sequence[str], cwd: Path, env: Mapping[str, str]) -> tuple[int, str]:
         self.calls.append(list(argv))

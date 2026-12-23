@@ -8,14 +8,14 @@ identities that the Lean algebra files state, claim by claim, and requires five 
 | file | runs in | role |
 |---|---|---|
 | `tools/independent/cadabra_tensors.py` | 3.14t venv | reads matrices and stated values from the Lean files as text, writes each claim as Cadabra input, sends all of them as one JSON request to the worker, compares; never imports Cadabra |
-| `tools/independent/cadabra/run.sh` | bash | runs the worker with the system `python3.12` under `env -i` and `python -I`: no PYTHONPATH, PYTHONHOME, VIRTUAL_ENV, user site or venv PATH entry can reach it; sympy (needed by `evaluate`) from `cadabra/.py312` |
+| `tools/independent/cadabra/run.sh` | bash | runs the worker with the system `python3.12` under `env -i` and `python -I`: no PYTHONPATH, PYTHONHOME, VIRTUAL_ENV, user site or venv PATH entry can reach it; sympy (needed by `evaluate`) from the folder `build_env.sh` makes from the hashed lock `requirements-py312.txt` |
 | `tools/independent/cadabra/cadabra_worker.py` | python3.12 + cadabra2 | one fresh Cadabra scope per claim; declares the properties and applies the algorithms the request names (both from a fixed allow-list); reads nothing from the repo |
 | `tools/independent/fixtures/cadabra/*.json` | data | planted faults: `{id, claim, replace: [old, new], count, describe}`, a text edit of one claim's Cadabra input; `count` is the exact number of replacements, so a fault that no longer applies is reported as not caught instead of passing silently |
 
 ## Run
 
 ```bash
-sudo apt-get install -y cadabra2 libgmpxx4ldbl     # once (needs sudo); tools/setup_env.sh adds cadabra/.py312
+sudo apt-get install -y cadabra2 libgmpxx4ldbl     # once (needs sudo); tools/setup_env.sh then runs cadabra/build_env.sh
 ~/.venvs/custodes/bin/python tools/independent/cadabra_tensors.py --result /tmp/cadabra.json
 ```
 

@@ -19,6 +19,9 @@ scipy-stubs==1.18.1.1
 pytest==9.2.0
 mypy==2.4.1
 pyright==1.1.414
+# Pyright's Node.js runtime: the wrapper prefers this wheel, so Node has an exact version and hash like every
+# other package instead of being downloaded by nodeenv at run time (pinning audit item 7)
+nodejs-wheel-binaries==24.19.0
 beartype==0.23.1
 jaxtyping==0.3.11
 z3-solver==5.5.0.0

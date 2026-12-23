@@ -32,6 +32,10 @@ delegate = [{ prefix = "PhysCheck.", target = "physcheck.toml" }]
 dir = "python"
 checks = ["check_*.py"]
 timeout_s = 900
+# G7 compares the whole installed set with this hash lock by name and version (pinning audit item 4); the only
+# distribution allowed beyond it is this project, built from the checkout.
+lock = "../tools/requirements-lock.txt"
+lock_extra = ["custodiet-scientiam"]
 
 # Interpreter: Python 3.14t (free-threaded) is mandatory; tools/setup_env.sh builds ~/.venvs/custodes
 # with exactly these pins (tools/requirements-full.txt) and refuses any other interpreter.
@@ -45,6 +49,7 @@ scipy = "1.18.1"
 pytest = "9.2.0"
 mypy = "2.4.1"
 pyright = "1.1.414"
+nodejs-wheel-binaries = "24.19.0"   # Pyright's Node.js runtime (pinning audit item 7)
 beartype = "0.23.1"
 jaxtyping = "0.3.11"
 z3-solver = "5.5.0.0"

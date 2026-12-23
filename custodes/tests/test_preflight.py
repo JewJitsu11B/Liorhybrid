@@ -311,6 +311,7 @@ SABOTAGE = {   # reason constant -> the planted case that must be caught once th
     "R_PIN_DIFFERS": "fail_pin_attacker_signers",
     "R_SETUP": "fail_setup_physcheck_missing",   # v0.1.8.1 release fix
     "R_HOLD": "fail_disk_hold",                  # the disk hold (owner, 19 Dec 2026)
+    "R_SSH_KEYGEN": "fail_ssh_keygen_untrusted",  # pinning audit item 5
 }
 
 

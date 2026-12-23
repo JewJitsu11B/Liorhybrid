@@ -1734,7 +1734,7 @@ def _sign_run(ctx: _Ctx, doc: dict[str, object], json_path: Path, outcomes: list
                    for o in outcomes],
             policy=cast("dict[str, object]", policy) if isinstance(policy, dict) else None,
             signer=receipt.principal_of(key, ctx.root), max_heartbeats=_heartbeat_record(ctx.root),
-            target=_target_rel(ctx.root, ctx.cfg.target))
+            target=_target_rel(ctx.root, ctx.cfg.target), env=run_env(ctx.root, ctx.cfg))
         if ctx.cfg.release:
             # Phase 0 item 0.5: a release receipt binds the commit, the policy inputs and the built artifacts,
             # which the publish workflow checks (releasegate.py) before anything is uploaded
