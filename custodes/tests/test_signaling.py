@@ -474,22 +474,12 @@ def test_a_changed_statement_is_seen_in_the_text(name: str, changes: list[tuple[
 
 # ------------------------------------------------------------------------------------------- the module compiles
 
-def print_statements() -> str:
-    """The shared text that prints every declaration, without the equations that Lean 4.35.0 refuses to derive: those of some
-    helpers it makes for the structure `Game` itself. Their type and value are printed like the others, and
-    `test_the_two_pins_name_the_same_declarations` fixes which they are."""
-    line = "    if c matches .defnInfo _ && !n.isInternalDetail then\n"
-    shared = str(PIN.PRINT_STATEMENTS)
-    assert shared.count(line) == 1
-    return shared.replace(line, line.replace(" then", " && (← getEnv).areRealizationsEnabledForConst n then"))
-
-
 def by_lean(source: str, tmp_path: Path, more: str = "") -> tuple[int, dict[str, set[str]], list[str], str]:
     """Compiles a copy of the module from its source (no .olean of it is used) with `more` behind it. Returns Lean's exit code,
     the axioms of every theorem the source states, every declaration as Lean elaborates it, and the output."""
     names = re.findall(r"^theorem (\w+)", source, re.M)
     copy = tmp_path / "SignalingCopy.lean"
-    copy.write_text(source + "".join(f"\n#print axioms Custodes.Games.Signaling.{n}" for n in names) + (more or print_statements()), encoding="utf-8")
+    copy.write_text(source + "".join(f"\n#print axioms Custodes.Games.Signaling.{n}" for n in names) + (more or str(PIN.PRINT_STATEMENTS)), encoding="utf-8")
     r = subprocess.run(["lake", "env", "lean", str(copy)], cwd=ROOT / "lean", capture_output=True, text=True, timeout=600)
     out = r.stdout + r.stderr
     found = {m[1]: set(re.split(r",\s*", m[2])) for m in

@@ -133,8 +133,8 @@ def test_famscope_cases() -> None:
     fx = ROOT / "gates" / "fixtures" / "famscope"
     cases = sorted(p for p in fx.iterdir() if p.is_dir())
     # 6, the four F3b cases (s18c), the unknown scope exclusion, the Rust re-check case, the kind in no family,
-    # the two image-not-dynamics cases
-    assert len(cases) == 15
+    # the two image-not-dynamics cases; v0.1.9 step 13a: four for structure-not-meaning and three for the reason in place of a rule
+    assert len(cases) == 22
     for c in cases:
         exp = (c / "expect").read_text().splitlines()
         r = _famscope(ROOT / "gates" / "famscope_check.py", c)

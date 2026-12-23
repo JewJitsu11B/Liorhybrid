@@ -173,12 +173,13 @@ def corpus_entries() -> list[dict[str, Any]]:
     for meta in sorted(base.glob("*/*.meta.toml")):
         cert = meta.with_name(meta.name[: -len(".meta.toml")] + ".json")
         side = toml_loads(meta.read_text(encoding="utf-8"))
-        out.append({"id": f"{meta.parent.name}/{cert.stem}", "file": str(cert.relative_to(root())),
+        out.append({"id": f"{meta.parent.name}/{cert.stem}", "file": str(side["module"]) if "decl" in side else str(cert.relative_to(root())),
                     "sidecar": {str(k): _inert(v) for k, v in side.items()}})
     return out
 
 
-FAMILIES = ("F0", "F1", "F1-coop", "F1-marg", "F2", "F3", "F3b", "F4")
+FAMILIES = ("F0", "F1", "F1-coop", "F1-marg", "F2", "F3", "F3b", "F4",
+            "semiotics_readings", "semiotics_histories", "semiotics_signaling")
 
 
 def family(spec_id: str) -> str:
@@ -239,7 +240,7 @@ def search(query: str, kind: str | None = None, fam: str | None = None) -> Respo
         for c in corpus_entries():
             side: dict[str, str] = c["sidecar"]
             if q in c["id"].lower() or any(q in v.lower() for v in side.values()):
-                if fam is None or family(side.get("spec_id", "")) == fam:
+                if fam is None or (side.get("family") or family(side.get("spec_id", ""))) == fam:
                     hits.append({"kind": "corpus", "id": c["id"], "file": c["file"], "sidecar": side,
                                  "trust": "unchecked"})
     if kind in (None, "spec"):

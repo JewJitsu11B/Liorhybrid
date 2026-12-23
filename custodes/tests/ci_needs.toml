@@ -170,3 +170,37 @@ why = "the nanoda_bin pin of the installed Lean toolchain"
 tests = [
   "test_nanoda_pin_on_this_machine",
 ]
+
+[[file]]
+path = "test_readings.py"
+marker = "lean"
+why = "compiles lean/Custodes/Semiotics/Readings.lean: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_hypotheses_can_be_met_and_are_needed",
+]
+
+[[file]]
+path = "test_histories.py"
+marker = "lean"
+why = "compiles lean/Custodes/Semiotics/Histories.lean: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_common_end_can_be_met_and_is_needed",
+]
+
+[[file]]
+path = "test_signaling.py"
+marker = "lean"
+why = "compiles lean/Custodes/Games/Signaling.lean and runs one certificate through the kernel: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_weaker_statements_that_lean_accepts_are_caught",
+  "test_the_hypotheses_can_be_met_and_are_needed",
+  "test_the_kernel_refuses_the_truthful_code",
+]

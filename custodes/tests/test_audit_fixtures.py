@@ -167,6 +167,8 @@ COUNT_SABOTAGE = [
      "{plural(len(fams.rows[1:]), 'library family', 'library families')}."),
     # a rule that no G0 case plants, no longer noticed (the gap total changes)
     ("library family rule without a case", "elif rule not in refused:", "elif False:"),
+    ("library family with a blank reason", "if not isinstance(reason, str) or not any(map(str.isalnum, reason)):", "if False:"),
+    ("library family with a rule and a reason", '            if "scope_rule" in e:\n', "            if False:\n"),
 ]
 
 
@@ -189,6 +191,43 @@ def test_the_real_limit_is_the_six_family_spec_modules() -> None:
     declared = AUDIT.load_toml(ROOT / "tools" / "audit" / "checker_modules.toml")["limit"]["modules"]
     assert len(declared) == 6
     assert declared == [m for m in AUDIT.spec_modules(ROOT) if m not in scores]
+
+
+# ------------------------------------------------------------------------------------------------ a reason in place of a rule
+
+def test_a_stated_reason_is_shown_in_place_of_the_rule(real: tuple[list[tuple[str, str]], dict[str, str], str]) -> None:
+    row = next(ln for ln in real[2].splitlines() if ln.startswith("| `reasoned` |"))
+    assert row.rstrip(" |").endswith("| none (reason stated)"), row
+    assert not [g for g in real[0] if "`reasoned`" in g[1]]
+
+
+@pytest.mark.parametrize("keys", [
+    {}, {"scope_rule": "fake-rule"}, {"scope_rule": "no-such-rule"}, {"scope_rule": ""}, {"scope_rule": 5},
+    *({"no_scope_rule": x} for x in ("a reason", " a", "", "  ", "\u200b", "\u00a0", "...", "\u00e9", "5", 5, 0, True, False, 1.5, [], ["a reason"], {"a": "b"})),
+    *({"no_scope_rule": x, "scope_rule": y} for x in ("a reason", " ", 5) for y in ("fake-rule", "no-such-rule", "")),
+], ids=repr)
+def test_the_audit_and_the_gate_judge_a_declaration_alike(keys: dict[str, object], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two implementations of one condition, neither of which imports the other: over odd values they say the same."""
+    from custodes_cert import scope_rules
+    from gates import famscope_check
+    from gates.common import Report
+    monkeypatch.setattr(scope_rules, "RULES", {"fake-rule": "image_dynamics_violations"})
+    fam = {"id": "planted", "module": "lean/Fake/Basic.lean", "theorems": ["good_sound"], "recheck": "python/check_fa.py", "claims": "c", "limits": ["l"]}
+    holder = {**fam, "id": "holder", "scope_rule": "fake-rule"}      # so that the rule always has a family
+    rep = Report("FAMSCOPE")
+    famscope_check.check_library_families({"library_family": [holder, {**fam, **keys}]}, FAKE, rep)
+    monkeypatch.setattr(AUDIT, "load_toml", lambda _p: {"library_family": [holder, {**fam, **keys}]})
+    monkeypatch.setattr(AUDIT, "gate_rows", lambda _r: [{"fixtures": "x"}])
+    monkeypatch.setattr(AUDIT, "subdirs", lambda _p: [tmp_path])
+    monkeypatch.setattr(AUDIT, "expect_of", lambda _c: ("fail", "fake-rule: planted"))
+    facts = AUDIT.Facts(root=FAKE, specs=[], py_rechecks={}, api_error="", z3_ids=set(), z3_prefixes=set(), rust_ids=set(),
+                        lean=AUDIT.LeanIndex({}, {}, decls={"good_sound": {"Fake.Basic"}}), faults_by_spec=AUDIT.Counter())
+    facts.faults += [AUDIT.Fault("python/check_fa.py", "x", "Q.good", "mismatch", "planted", "builtin")]
+    AUDIT.library_families(facts)
+    assert (len(rep.findings) > 0) == (len(facts.gaps) > 0), (keys, rep.findings, facts.gaps)
+    assert not [x for x in rep.findings + [g[1] for g in facts.gaps] if "holder" in x], (rep.findings, facts.gaps)
+    good = keys == {"scope_rule": "fake-rule"} or (list(keys) == ["no_scope_rule"] and keys["no_scope_rule"] in ("a reason", " a", "\u00e9", "5"))
+    assert (rep.findings == []) == good, (keys, rep.findings)
 
 
 # ------------------------------------------------------------------------------------------------ fault sources

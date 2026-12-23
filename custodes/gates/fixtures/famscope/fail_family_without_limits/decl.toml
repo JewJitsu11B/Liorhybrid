@@ -256,7 +256,45 @@ limits = [
   "the rule reads one paragraph at a time and a fixed list of phrases; it is a floor, not a proof about a document",
 ]
 
-# Documents the scope rules (arrow-base-scope, image-not-dynamics) read: what the project publishes. The plans are working notes (one of
+[[library_family]]
+id = "semiotics_readings"
+module = "lean/Custodes/Semiotics/Readings.lean"
+theorems = ["hol_reads", "no_global_of_loop", "global_of_trivial", "scale_iff", "perm_slogan", "perm_loop_with_reading"]
+recheck = "python/check_readings.py"
+scope_rule = "structure-not-meaning"
+claims = "A global reading assigns every community a reading so that the relabeling of every overlap carries the one into the other. The relabeling of a loop then fixes the reading at its start, so a loop whose relabeling moves every reading excludes a global reading, and a trivial table has one. Offsets on the overlaps 01, 02, 12 of a cyclic scale come from positions exactly when c01 - c02 + c12 = 0. For one stated table of relabelings of three readings any two overlaps have a common reading and all three have none; for another, which is not trivial, there is exactly one."
+limits = [
+  "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why (structure-not-meaning)",
+  "three readings and at most four communities in the examples",
+]
+
+[[library_family]]
+id = "semiotics_histories"
+module = "lean/Custodes/Semiotics/Histories.lean"
+theorems = ["hol_loop", "agree_iff_loop_one", "alike_iff", "same_steps_other_order", "histories_one_reading"]
+recheck = "python/check_histories.py"
+scope_rule = "structure-not-meaning"
+claims = "For two paths with the same start and the same end, the relabeling of the loop that follows the first and returns along the second is the product of the first times the inverse of the product of the second; the two products are equal exactly when the loop is 1, and a reading is carried alike exactly when the loop fixes what the second path makes of it. For one stated table on four communities the two paths take the same two relabelings in opposite order and carry no reading alike; for another they carry exactly one alike."
+limits = [
+  "This is about the stated table of relabelings only: it does not say what the sign means, that any community reads it so, or why (structure-not-meaning)",
+  "three readings and at most four communities in the examples",
+]
+
+[[library_family]]
+id = "semiotics_signaling"
+module = "lean/Custodes/Games/Signaling.lean"
+theorems = ["pooling_exists", "state_free_sender_unheard", "common_table", "conflict_table", "common_equilibria", "conflict_no_separating", "deception_gain", "babbling_says_nothing"]
+recheck = "python/check_signaling.py"
+scope_rule = "structure-not-meaning"
+claims = "Every game with messages has an equilibrium in which the message says nothing. If the sender's payoff depends on the act alone, no two acts pay the sender the same and both states are possible, then the receiver answers the two messages alike in every pure equilibrium whose sender separates the states. For two stated games with two states, two messages and two acts the payoff tables of the certificates are the expected payoffs of the game; with common interest the truthful code is an equilibrium, and with a sender who wants one act whatever is true no pure equilibrium separates the states."
+limits = [
+  "it does not say what a message means, that any speaker plays the stated game so, or why (structure-not-meaning)",
+  "pure strategies, except one stated mixture; mixed equilibria that tell the state in part are not classified",
+  "two messages that cost nothing; two states and two acts in the two stated games",
+  "payoffs and prior are constructed; the continuous model of V. Crawford and J. Sobel is not formalized",
+]
+
+# Documents the scope rules (arrow-base-scope, image-not-dynamics, structure-not-meaning) read: what the project publishes. The plans are working notes (one of
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]
 include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]

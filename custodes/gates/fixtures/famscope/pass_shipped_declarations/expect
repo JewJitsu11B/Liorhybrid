@@ -10,6 +10,10 @@ scope texts: all 46 registered kinds have one
 rust re-check: all 46 registry specs have an entry in RECHECKED
 scope exclusions: 3, all known
 documents checked, none cites equal images as equal dynamics
+documents checked, none cites a theorem about a structure for what a sign means
 library family image_dynamics: 7 theorems stated (text check, no proof checked), 4 planted faults, scope rule image-not-dynamics, 3 limits
+library family semiotics_readings: 6 theorems stated (text check, no proof checked), 8 planted faults, scope rule structure-not-meaning, 2 limits
+library family semiotics_histories: 5 theorems stated (text check, no proof checked), 4 planted faults, scope rule structure-not-meaning, 2 limits
+library family semiotics_signaling: 8 theorems stated (text check, no proof checked), 7 planted faults, scope rule structure-not-meaning, 4 limits
 documents checked, none cites B.arrow_base as Arrow's theorem without the reduction
 untrusted tools: cadical, drat-trim declared with their pins

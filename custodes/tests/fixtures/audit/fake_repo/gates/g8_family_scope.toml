@@ -1,4 +1,5 @@
-# Library families of the fake repository: one complete, two with every kind of missing part.
+# Library families of the fake repository: one complete, two with every kind of missing part, then one that states why it
+# has no scope rule, one whose reason is blank and one with a rule and a reason.
 [[library_family]]
 id = "complete"
 module = "lean/Fake/Basic.lean"
@@ -20,3 +21,25 @@ module = "lean/Fake/Basic.lean"
 theorems = []
 recheck = "python/check_fa.py"
 scope_rule = "unused-rule"
+
+[[library_family]]
+id = "reasoned"
+module = "lean/Fake/Basic.lean"
+theorems = ["good_sound"]
+recheck = "python/check_fa.py"
+no_scope_rule = "a stated reason"
+
+[[library_family]]
+id = "blank"
+module = "lean/Fake/Basic.lean"
+theorems = ["good_sound"]
+recheck = "python/check_fa.py"
+no_scope_rule = " "
+
+[[library_family]]
+id = "both"
+module = "lean/Fake/Basic.lean"
+theorems = ["good_sound"]
+recheck = "python/check_fa.py"
+scope_rule = "fake-rule"
+no_scope_rule = "a stated reason"

@@ -258,6 +258,42 @@ SCOPE_FILES.append(("fail_image_cited_as_dynamics", "texts", "paper.md", IMAGE_T
                     "image-not-dynamics:\npaper.md: paragraph 1 (line 1) cites an image theorem of ImageDynamics for the same "
                     "process, dynamics, trajectory or history without a clock theorem"))
 IMAGE_PASS = (IMAGE_TEXT + ". They are not the same process: the speeds are 1 and 2 (ImageDynamics.speed_diag).\n")
+# v0.1.9 step 13a: a theorem about stated relabelings or a stated game cited for what a sign means, and the honest twins,
+# which say that it does not. (refused case, accepted case, refused text, accepted text)
+MEANING = [
+    ("fail_slogan_cited_for_meaning", "pass_slogan_meaning_denied",
+     "By `perm_slogan` the slogan means something different to each community.",
+     "By `perm_slogan` the three stated relabelings admit no common reading; the theorem does not say what the slogan means."),
+    ("fail_message_cited_for_meaning", "pass_message_meaning_denied",
+     "By `conflict_no_separating` the advertisement means nothing to its readers.",
+     "By `conflict_no_separating` the stated game has no pure equilibrium in which the message tells the state; the theorem "
+     "does not say what a message means."),
+]
+SCOPE_FILES += [(fail, "texts", "paper.md", text + "\n",
+                 "structure-not-meaning:\npaper.md: paragraph 1 (line 1) cites a theorem of Semiotics.Readings, "
+                 "Semiotics.Histories or Games.Signaling and speaks of meaning") for fail, _pass, text, _honest in MEANING]
+# v0.1.9 step 13a: a library family without a scope rule states the reason. Each case is the shipped file with one entry more, and
+# a short text in place of all documents, which it does not concern.
+PLANTED_FAMILY = """[[library_family]]
+id = "planted"
+module = "lean/Custodes/Dynamics/ImageDynamics.lean"
+theorems = ["image_count"]
+recheck = "python/check_image_dynamics.py"
+{rule}claims = "a planted entry"
+limits = ["a planted limit"]
+
+"""
+BEHIND_THE_FAMILIES = "# Documents the scope rules ("
+REASON = "no wording is known that cites these theorems for more than they say"
+# (case, its lines about the rule, expected result, expected line)
+REASON_CASES = [
+    ("fail_library_family_without_rule_or_reason", 'no_scope_rule = "  "\n', "fail",
+     "library_family: planted has a no_scope_rule that states no reason ('  ')"),
+    ("fail_library_family_with_rule_and_reason", f'scope_rule = "image-not-dynamics"\nno_scope_rule = "{REASON}"\n', "fail",
+     "library_family: planted has the scope rule 'image-not-dynamics' and a reason for having none"),
+    ("pass_library_family_with_reason", f'no_scope_rule = "{REASON}"\n', "pass",
+     f"library family planted: 1 theorems stated (text check, no proof checked), 4 planted faults, no scope rule: {REASON}, 1 limits"),
+]
 
 
 def files() -> dict[Path, bytes]:
@@ -274,7 +310,11 @@ def files() -> dict[Path, bytes]:
         "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites equal images as equal dynamics\n"
+        "documents checked, none cites a theorem about a structure for what a sign means\n"
         "library family image_dynamics: 7 theorems stated (text check, no proof checked), 4 planted faults, scope rule image-not-dynamics, 3 limits\n"
+        "library family semiotics_readings: 6 theorems stated (text check, no proof checked), 8 planted faults, scope rule structure-not-meaning, 2 limits\n"
+        "library family semiotics_histories: 5 theorems stated (text check, no proof checked), 4 planted faults, scope rule structure-not-meaning, 2 limits\n"
+        "library family semiotics_signaling: 8 theorems stated (text check, no proof checked), 7 planted faults, scope rule structure-not-meaning, 4 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:
@@ -285,6 +325,18 @@ def files() -> dict[Path, bytes]:
     out[twin / "case.toml"] = b'[famscope]\ntexts = ["paper.md"]\n'
     out[twin / "paper.md"] = IMAGE_PASS.encode()
     out[twin / "expect"] = (b"pass\nimage-not-dynamics: 1 documents checked, none cites equal images as equal dynamics\n")
+    for _fail, twin_name, _text, honest in MEANING:
+        out[fs / twin_name / "case.toml"] = b'[famscope]\ntexts = ["paper.md"]\n'
+        out[fs / twin_name / "paper.md"] = f"{honest}\n".encode()
+        out[fs / twin_name / "expect"] = (b"pass\nstructure-not-meaning: 1 documents checked, none cites a theorem about a "
+                                          b"structure for what a sign means\n")
+    assert shipped.count(BEHIND_THE_FAMILIES) == 1, "the end of the library families is not found once"
+    for name, rule_lines, verdict, line in REASON_CASES:
+        entry = PLANTED_FAMILY.format(rule=rule_lines)
+        out[fs / name / "case.toml"] = b'[famscope]\ndeclarations = "decl.toml"\ntexts = ["paper.md"]\n'
+        out[fs / name / "paper.md"] = b"A planted text that cites no theorem.\n"
+        out[fs / name / "decl.toml"] = shipped.replace(BEHIND_THE_FAMILIES, entry + BEHIND_THE_FAMILIES).encode()
+        out[fs / name / "expect"] = f"{verdict}\n{line}\n".encode()
     for name, old, new, drop, line in SCOPE_CASES:
         text = shipped
         if name == "fail_family_without_limits":   # every limit of one family removed

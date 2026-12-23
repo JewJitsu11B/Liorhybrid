@@ -66,6 +66,20 @@ def test_respond_refuses_a_trust_upgrade_and_pass_with_a_reuse_key() -> None:
         api._respond("check", "PASS", "kernel", {}, [], 0.0, {"reuse_key": "a" * 64})  # pyright: ignore[reportPrivateUsage]
 
 
+def test_a_sidecar_without_a_certificate_is_found_with_its_module_and_family() -> None:
+    """The entries of a library family have no certificate file: a hit names the Lean module, a file that is there, and the
+    family of the sidecar, by which a search can ask (v0.1.9 step 13a). An entry with a certificate names the certificate."""
+    module, family = "lean/Custodes/Semiotics/Readings.lean", "semiotics_readings"
+    for hits in (api.search("perm_slogan")["data"], api.search("perm_slogan", fam=family)["data"]):
+        found = [h for h in hits["results"] if h["kind"] == "corpus"]
+        assert found and {(h["file"], h["sidecar"]["family"]) for h in found} == {(module, family)} and (REPO / module).is_file(), hits
+    assert api.search("perm_slogan", fam="semiotics_signaling")["verdict"] == "NOT_FOUND"
+    played = api.search("signaling", fam="semiotics_signaling")["data"]["results"]
+    assert played and all((REPO / h["file"]).is_file() and h["sidecar"]["family"] == "semiotics_signaling" for h in played), played
+    kept = api.search("signaling/conflict_pooling_equilibrium")["data"]["results"]
+    assert [h["file"] for h in kept] == ["python/corpus/signaling/conflict_pooling_equilibrium.json"], kept
+
+
 # ------------------------------------------------------------------ validate
 
 def test_validate_accepts_every_bundled_certificate() -> None:

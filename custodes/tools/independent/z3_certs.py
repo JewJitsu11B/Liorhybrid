@@ -220,6 +220,8 @@ CERT_DIRS.append(ROOT / "python" / "corpus" / "moderation")
 FAMILY_OF.update({"Q.mod_conditional": "moderation", "Q.mod_contrast": "moderation"})
 # F3 collective decision (v0.1.8.1 step 9): its own family, its own worker
 CERT_DIRS.append(ROOT / "python" / "corpus" / "voting")
+# signaling games (v0.1.9 step 3): the shared kinds of the games worker
+CERT_DIRS.append(ROOT / "python" / "corpus" / "signaling")
 FAMILY_OF.update({s: "voting" for s in ("Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality",
                                         "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable",
                                         "Q.vote_not_manipulable")})

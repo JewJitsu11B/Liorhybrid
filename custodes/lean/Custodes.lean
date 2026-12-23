@@ -60,3 +60,6 @@ import Custodes.Social.Arrow
 import Custodes.Social.ArrowBase
 import Custodes.Social.ArrowDimacs
 import Custodes.Dynamics.ImageDynamics
+import Custodes.Semiotics.Readings
+import Custodes.Semiotics.Histories
+import Custodes.Games.Signaling
