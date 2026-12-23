@@ -261,7 +261,7 @@ def files() -> dict[Path, bytes]:
         "minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp\nmarginal_problems: 5 kinds declared\n"
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
         "rational_matrices: 4 kinds declared, 5 limits, Z3 f0\nlinear_programs: 3 kinds declared, 5 limits, Z3 lp\n"
-        "scope texts: every one of the 46 registered kinds is covered by a family\n"
+        "scope texts: all 46 registered kinds have one\n"
         "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"

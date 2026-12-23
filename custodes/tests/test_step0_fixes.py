@@ -62,6 +62,9 @@ CASES: list[tuple[str, int | None, str]] = [
       for m in crun.ERROR_MARKERS for r in (FALSE, STUCK)),
     *((r, rc, "ERROR") for rc in sorted(crun.KILLED_RETURNCODES) for r in (FALSE, KERNEL_REFUSAL)),
     (FALSE, 1, "REJECT"), (STUCK, 1, "UNSETTLED"), (KERNEL_REFUSAL, 1, "UNSETTLED"),
+    # the other texts of the two tables, written out: a text dropped from run.py is noticed here
+    ("evaluates to `false`", 1, "REJECT"), ("evaluates to false", 1, "REJECT"), ("decide failed", 1, "UNSETTLED"),
+    ("(kernel) declaration type mismatch", 1, "UNSETTLED"), ("(kernel) type mismatch", 1, "UNSETTLED"),
     ("x.lean:1:1: error: unknown identifier 'checkFoo'", 1, "ERROR"), ("", 1, "ERROR")]
 
 
@@ -204,9 +207,10 @@ def test_no_second_question_when_the_text_shows_the_value(monkeypatch: pytest.Mo
 EXAMPLE = ROOT / "python" / "examples" / "monoid_z4.json"
 
 
-def run_with_lean(monkeypatch: pytest.MonkeyPatch, cmd: list[str], timeout: int = 60) -> dict[str, Any]:
+def run_with_lean(monkeypatch: pytest.MonkeyPatch, cmd: list[str], timeout: int = 60,
+                  max_heartbeats: int | None = None) -> dict[str, Any]:
     monkeypatch.setattr(crun, "lean_cmd", lambda: cmd)
-    return crun.run_cert(json.loads(EXAMPLE.read_text()), timeout=timeout)
+    return crun.run_cert(json.loads(EXAMPLE.read_text()), timeout=timeout, max_heartbeats=max_heartbeats)
 
 
 # A stand-in for Lean ($1 is the file): it refuses the emitted file at `theorem cert` with the kernel's own message, and
@@ -234,6 +238,16 @@ def test_run_cert_refusal_not_settled_is_error(monkeypatch: pytest.MonkeyPatch, 
     v = run_with_lean(monkeypatch, TWO_ANSWERS, timeout=3)
     assert v["verdict"] == "ERROR" and v["reason"].startswith(reason), v
     assert "the check was not evaluated (theorem cert)" in v["reason"], v
+
+
+def test_second_question_keeps_the_declared_limit_and_the_lean_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A sidecar's heartbeat limit stands in the second file too, the reason names it, and Lean starts in lean/."""
+    monkeypatch.setenv("PROJECT", str(crun.LEAN_DIR))
+    monkeypatch.setenv("SECOND", 'grep -qx "set_option maxHeartbeats 300000" "$1" && test "$PWD" = "$PROJECT" && '
+                                 'echo "y:1:1: error: (kernel) deterministic timeout"; exit 1')
+    v = run_with_lean(monkeypatch, TWO_ANSWERS, max_heartbeats=300000)
+    assert v["verdict"] == "ERROR" and v["reason"].startswith(
+        "heartbeats-exceeded: the check used more than its declared limit of 300000 heartbeats: y:1:1: error: "), v
 
 
 def test_family_gate_counts_a_refusal_only_when_the_kernel_says_false(monkeypatch: pytest.MonkeyPatch,

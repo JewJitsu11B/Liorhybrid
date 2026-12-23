@@ -158,8 +158,7 @@ def test_famscope_sabotage_is_caught(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("old,new,missed", [
-    ("    alone = sorted(s for s in registry - covered if not s.startswith(prefixes))",
-     "    alone = sorted(s for s in set[str]() if not s.startswith(prefixes))", "uncovered check dropped"),
+    ("    for s in sorted(registry - covered):\n", "    for s in sorted(set[str]()):\n", "uncovered check dropped"),
     ("    prefixes = tuple(p for p in (str(f.get(\"prefix\", \"\")) for f in fams) if p)",
      "    prefixes = tuple(p for p in (str(f.get(\"prefix\", \"\")) for f in fams))", "an empty prefix covers every kind"),
 ])
@@ -189,6 +188,8 @@ def _scope_findings(fams: list[Table], registry: set[str]) -> list[str]:
     z3_of = {str(s): str(f["z3"]) for f in _families() for s in f["specs"]}
     rep = Report("FAMSCOPE")
     fsc.check({"family": fams}, registry, z3_of, set(Z3_FAMILIES), rep)
+    all_have_one = f"scope texts: all {len(registry)} registered kinds have one"
+    assert (all_have_one in rep.notes) == (registry <= {str(s) for f in fams for s in f["specs"]})
     return rep.findings
 
 

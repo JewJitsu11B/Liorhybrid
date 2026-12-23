@@ -100,11 +100,11 @@ def check(decl: Table, registry: set[str], z3_of: dict[str, str], allowed: set[s
             rep.note(f"{fid}: {len(listed)} kinds declared, {len(limits)} limits, Z3 {z3 or 'none'}")
     covered = {str(s) for f in fams for s in f.get("specs", [])}
     prefixes = tuple(p for p in (str(f.get("prefix", "")) for f in fams) if p)
-    alone = sorted(s for s in registry - covered if not s.startswith(prefixes))   # under a prefix: undeclared, above
-    for s in alone:
-        rep.fail(f"uncovered: {s} is registered but no family covers it, so it has no scope text")
-    if not alone:
-        rep.note(f"scope texts: every one of the {len(registry)} registered kinds is covered by a family")
+    for s in sorted(registry - covered):
+        if not s.startswith(prefixes):   # under a prefix: undeclared, above
+            rep.fail(f"uncovered: {s} is registered but no family covers it, so it has no scope text")
+    if registry <= covered:
+        rep.note(f"scope texts: all {len(registry)} registered kinds have one")
 
 
 SELFTEST_OUTPUT_PREFIX = "custodiet-selftest"   # the self-tests' own output files (gitignored); see _globbed
