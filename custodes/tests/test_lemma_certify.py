@@ -311,7 +311,10 @@ def test_a_field_that_stands_twice_does_not_count(lemma: SimpleNamespace) -> Non
     for a, b in (("{", '{"statement_pp": "1 = 2", '), ('"replay": {', '"replay": {"findings": ["x"], ')):
         assert good.count(a) >= 1 and json.loads(good.replace(a, b, 1)) == json.loads(good)
         cp.write_text(good.replace(a, b, 1))
+        c = json.loads(good)
         assert not lemmacert.holds(cp, key)
+        assert lemmacert.reuse("twice_zero", c["statement"], c["pins"], lemma.store, None)["reasons"] == [
+            "malformed lemma certificate: a field stands twice in the file"]
         assert lemma.certify()["certificate"] == str(cp) and lemmacert.holds(cp, key)
 
 
@@ -335,6 +338,7 @@ def test_a_certificate_without_the_hash_is_written_again_under_its_key(lemma: Si
     old = {k: v for k, v in json.loads(cp.read_text()).items() if k not in ("record_sha256", "statement_full")}
     cp.write_text(json.dumps(old))
     assert lemmacert.audit(old) == [] and not lemmacert.holds(cp, key)
+    assert lemmacert.reuse("twice_zero", old["statement"], old["pins"], lemma.store, None)["reasons"] == [lemmacert.UNSEALED]
     assert lemma.certify()["reuse_key"] == key and lemmacert.holds(cp, key)
     assert lemmacert.audit(old | {"statement_pp": "1 = 2"}) == ["the statement was edited: pp_sha256 is not the hash of statement_pp"]
     assert lemmacert.audit(old | {"statement_pp": "\ud800"})[0].startswith("malformed lemma certificate")

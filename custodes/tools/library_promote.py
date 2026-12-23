@@ -31,7 +31,7 @@ def promotable(store: Path) -> tuple[list[dict[str, Any]], list[str]]:
         rec = runs.get(pins.get("closure_sha256", ""))
         why = lemmacert.audit(c)
         if "record_sha256" not in c:        # made before v0.1.9, or taken out
-            why.append("no record_sha256, so an edit could not be seen; certify it again, the key stays")
+            why.append(lemmacert.UNSEALED)
         if rec is None:
             why.append("no G3 run record for its closure in the cache")
         elif not alexindex.record_ok(rec, {k: v for k, v in pins.items() if k != "closure_sha256"})[0]:

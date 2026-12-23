@@ -56,6 +56,7 @@ RUN_SCHEMA = "custodes.g3run/1"
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 PINNED_BINARIES = ("lean", "leanchecker", "nanoda_bin")
 KERNELS_NOTE = "leanchecker and nanoda accept"      # the end of check_export's note when both kernels passed
+UNSEALED = "no record_sha256, so an edit could not be seen; certify it again, the key stays"     # as before v0.1.9
 
 
 # ------------------------------------------------------------------ pins and keys
@@ -190,8 +191,8 @@ def audit(cert: object, current_pins: dict[str, str] | None = None,
 def reuse(decl: str, statement: dict[str, str], pins: dict[str, str], store: Path, keys_root: Path | None,
           release: bool = False) -> dict[str, Any]:
     """REUSED (with the key) only if a stored certificate's key equals the key of the current decl, statement and
-    pins, it audits clean against them, and (when keys_root is given) its signature verifies. Otherwise MISS or
-    REFUSED with the reasons; never PASS."""
+    pins, it audits clean against them, and its signature verifies; without keys_root it has to hold the hash of itself
+    instead. Otherwise MISS or REFUSED with the reasons; never PASS."""
     if release:
         return {"verdict": "REFUSED", "reasons": ["release runs never reuse lemma certificates (plan section 7, "
                                                   "option (a)); replay"]}
@@ -200,7 +201,7 @@ def reuse(decl: str, statement: dict[str, str], pins: dict[str, str], store: Pat
     if not p.is_file():
         return {"verdict": "MISS", "reuse_key": key, "reasons": ["no certificate under this key; certify"]}
     try:
-        c: Any = json.loads(p.read_text(encoding="utf-8"))
+        c: Any = parsed(p.read_text(encoding="utf-8"))
     except ValueError as e:
         return {"verdict": "REFUSED", "reuse_key": key, "reasons": [f"malformed lemma certificate: {e}"]}
     reasons = audit(c, pins, statement)
@@ -210,6 +211,8 @@ def reuse(decl: str, statement: dict[str, str], pins: dict[str, str], store: Pat
         v = verify_sig(p, keys_root)
         if not v.ok:
             reasons.append(v.reason)
+    elif schema.is_obj(c) and "record_sha256" not in c:
+        reasons.append(UNSEALED)
     if reasons:
         return {"verdict": "REFUSED", "reuse_key": key, "reasons": reasons}
     return {"verdict": "REUSED", "trust": "kernel+replay", "reuse_key": key, "certificate": str(p)}
