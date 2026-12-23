@@ -49,12 +49,12 @@
 \node[box=5.1cm,fill=orange!10,below=1.5mm of g8] (st) {\textbf{advanced self-test}: recompute every number in the paper; plant faults in data, code, paper and gates; each must be caught for its stated reason; record-only in a release};
 % ---------------- 5. signed record and decision ----------------
 \node[mid=4.6cm] (rec) at (2.6,-16.55) {\textbf{signed run report and receipt}\\every step's verdict (PASS, FAIL, SKIP, WAIVED, REUSED); tree hash at start and end; binary pins; override-log head. Signed with \code{ssh-keygen -Y}; checked before any verdict is shown};
-\node[tr=4.6cm] (pol) at (8.3,-16.55) {\textbf{release decision}: the compiled Lean program \code{custodes-policy} reads the report. Kernel-checked theorems: fail closed; a waived or reused gate never counts as passed; a missing gate refuses};
+\node[tr=4.6cm] (pol) at (8.3,-16.55) {\textbf{release decision}: the compiled Lean program \code{custodes-policy} reads the report. Kernel-checked theorems: fail closed; a waived or missing gate refuses; a reused verdict satisfies a warm release, never as PASS, and a cold one refuses it};
 \node[out=2.6cm] (inf) at (12.6,-16.55) {\textbf{inference verdict}\\ACCEPT / REJECT / ABSTAIN\\with its reason};
 % ---------------- 6. outcome ----------------
-\node[out=2.6cm] (acc) at (2.2,-19.8) {\textbf{release}\\RELEASE, exit 0; receipt signed with the release key, its fingerprint pinned};
+\node[out=2.6cm] (acc) at (2.2,-19.8) {\textbf{release}\\RELEASE, exit 0, or 5 if warm with a verdict reused; receipt signed with the release key, its fingerprint pinned};
 \node[bad=2.6cm] (rej) at (5.3,-19.8) {\textbf{blocked}\\exit 1 (reject) or 2 (error)};
-\node[bad=2.6cm] (nrel) at (8.3,-19.8) {\textbf{not a release}\\exit 4 (waived) or 5 (reused)};
+\node[bad=2.6cm] (nrel) at (8.3,-19.8) {\textbf{not a release}\\exit 3 (skipped) or 4 (waived)};
 \node[box=2.6cm] (hum) at (12.6,-19.8) {\textbf{a person} reads each\\fingerprinted statement once};
 % ---------------- arrows: production ----------------
 \draw[->] (lproj) -- (lean);

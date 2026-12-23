@@ -264,5 +264,5 @@ python3 custodes/python/check_algebra.py               # PASS=296 FAIL=0
 python3 custodes/python/check_certs.py                 # PASS=21 FAIL=0
 python3 custodes/python/check_generated.py             # PASS=2483 FAIL=0
 python3 -m custodes_cert.run python/examples/X.json    # from custodes/python
-python3 custodes/run_gates.py                          # G8, then both targets
+python3 custodes/run_gates.py                          # G0 (called G8 when this report was written), then the targets
 ```

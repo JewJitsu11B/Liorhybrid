@@ -3,6 +3,7 @@
 % Each row follows the order of work. Version numbers name the content, not the order.
 % Sources: RELEASE_CHECKLIST_v0.1.8.1.md, v0182_report.md, V0.1.9_PLAN.md (step 0b), PAPER_STANDARDS_PLAN.md.
 % Evening update, 18 December 2026: pull requests 97 to 100 as read with gh pr view (97 and 98 merged, 99 and 100 open).
+% Sixth pass, 23 December 2026: 130 and 126 merged; v0.1.8.3 on PyPI since 19 December 13:26 MST, owner-signed; v0.1.9 step 0, parts 1 and 2 merged (147, 150).
 % Fifth pass, 19 December 2026 (updates 3): 101, 128, 129 merged; the rehearsal ended 10:01 MST (22 of 31 steps); v0.1.8.2 published 09:59:59 MST from a stale commit and yanked; 130 rebased, typing fixed (dd78f76), open; 126 open.
 % Fourth pass, 19 December 2026 (updates 2): 122, 123, 125, 127 merged; 101 and 126 open (not drawn); the release relaunch failed G0 (fixed by 123); a cold rehearsal started 08:18 MST, no result.
 % Night update, 19 December 2026: 99, 100, 102, 103 and 105 to 107 merged; v0.1.8.2 signed release run failed and stopped (01:21 MST); v0.1.9 step 0 started.
@@ -21,13 +22,13 @@
   rowlab/.style={font=\small\itshape,anchor=west}]
   \def\dy{1.3}\def\dx{3.75}\def\rtwo{-9.0}
   % ================= row 1: releases made or being made =================
-  \node[rowlab] at (-1.7,1.75) {Released or being released (in the order of work)};
+  \node[rowlab] at (-1.7,1.75) {Released (in the order of work)};
   \draw[->,thick,black!50] (-1.8,0.95) -- (4*\dx+1.9,0.95);
   \node[rel] at (0,1.0) {v0.1.5 (tagged)};
   \node[rel] at (\dx,1.0) {v0.1.6};
   \node[rel] at (2*\dx,1.0) {v0.1.8: hardening};
   \node[rel] at (3*\dx,1.0) {v0.1.8.1: catch up};
-  \node[rel] at (4*\dx,1.0) {v0.1.8.2};
+  \node[rel] at (4*\dx,1.0) {v0.1.8.2, v0.1.8.3};
   % v0.1.5
   \node[done] at (0,0) {\textbf{Linear algebra, topology, algebra}: 11 claim kinds, 763 corrupted certificates};
   \node[done] at (0,-\dy) {\textbf{Inference}: Kan bounds; accept / reject / abstain};
@@ -52,13 +53,13 @@
   \node[done] at (3*\dx,-4*\dy) {\textbf{F4 Moderation}; \textbf{marginal problems}: bounds over matching joints};
   \node[hard] at (3*\dx,-5*\dy) {\textbf{Release tooling}: preflight, record-only steps, release principal, incident log, pass ledger};
   % v0.1.8.2
-  \node[prog] at (4*\dx,0) {\textbf{Install without a clone}: workspace, \texttt{setup lean} (pull request~84, \textbf{merged}; published in error, yanked)};
-  \node[prog] at (4*\dx,-\dy) {\textbf{Release run}: 2 steps failed (e370b6f); rehearsal 22 of 31 steps (569375b); smoke lane first};
-  \node[prog] at (4*\dx,-2*\dy) {\textbf{G3 ledger}; release reuse of verified entries (pull requests~99, 107: \textbf{merged})};
-  \node[prog] at (4*\dx,-3*\dy) {\textbf{Self-test} beside the battery, sampled (pull requests~100, 105: \textbf{merged})};
-  \node[prog] at (4*\dx,-4*\dy) {\textbf{Git maintenance}; FAMSCOPE exclusion; CI type checks (pull requests~97, 98, 101): \textbf{merged}};
+  \node[done] at (4*\dx,0) {\textbf{v0.1.8.3 released 19 December 2026}: PyPI, on the owner's sign-off; v0.1.8.2 published in error, yanked};
+  \node[done] at (4*\dx,-\dy) {\textbf{Install without a clone}: workspace, \texttt{setup lean} (pull request~84)};
+  \node[done] at (4*\dx,-2*\dy) {\textbf{G3 ledger}; a release may reuse verified signed verdicts (pull requests~99, 107, 126)};
+  \node[done] at (4*\dx,-3*\dy) {\textbf{Self-test} beside the battery, sampled (pull requests~100, 105)};
+  \node[done] at (4*\dx,-4*\dy) {\textbf{Git maintenance}; CI type checks; smoke lane (pull requests~97, 101, 133)};
   % legend (row 1, left, under v0.1.5; moved from the right to make room for the v0.1.8.2 items)
-  \node[key,fill=green!14,draw=green!45!black] (k1) at (-1.5,-2.85*\dy) {};\node[right] at (k1.east) {verified (released)};
+  \node[key,fill=green!14,draw=green!45!black] (k1) at (-1.5,-2.85*\dy) {};\node[right] at (k1.east) {released};
   \node[key,fill=yellow!22,draw=orange!70!black] (k2) at (-1.5,-2.85*\dy-0.45) {};\node[right] at (k2.east) {in progress};
   \node[key,fill=black!4,draw=black!50] (k3) at (-1.5,-2.85*\dy-0.9) {};\node[right] at (k3.east) {future work};
   \node[key,fill=green!14,draw=blue!50!black,thick] (k4) at (-1.5,-2.85*\dy-1.35) {};\node[right] at (k4.east) {hardening (released)};
@@ -75,8 +76,8 @@
   \node[rel] at (3*\dx,\rtwo+1.0) {v0.2.1: standards};
   \node[rel] at (4*\dx,\rtwo+1.0) {after v0.2};
   % v0.1.9
-  \node[prog] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3 procedures, planted faults, mutation scope): built on branches};
-  \node[prog] at (0,\rtwo-\dy) {\textbf{Step 0}: a \textbf{Rust re-check for every spec}: 46 of 46, built on a branch};
+  \node[prog] at (0,\rtwo) {\textbf{Step 0}: audit gaps closed (Z3 procedures, planted faults, mutation scope): merged (pull requests~147, 150)};
+  \node[prog] at (0,\rtwo-\dy) {\textbf{Step 0}: a \textbf{Rust re-check for every spec}: 46 of 46, merged (pull request~147)};
   \node[sem] at (0,\rtwo-2*\dy) {\textbf{Semiotics}: local-to-global readings; semantic holonomy ($S_3$)};
   \node[sem] at (0,\rtwo-3*\dy) {\textbf{Semiotics}: signaling games, exposure effects, persuasion corpus};
   \node[plan] at (0,\rtwo-4*\dy) {\textbf{Imaging fidelity}: conversions, stacked tolerances, registrations};

@@ -1,4 +1,5 @@
-% Rev. 19: a dotted box for the Rust re-check of every spec (V0.1.9_PLAN.md step 0b item 5); built on a branch 19 Dec 2026, dotted until merged.
+% Rev. 19: a box for the Rust re-check of every spec (V0.1.9_PLAN.md step 0b item 5), merged 22 Dec 2026 (pull request 147, 1e6c850);
+% advisory, so its arrow ends beside the gates. The count is RECHECKED in rust/custodes-check/src/recheck.rs.
 % Rev. 13 figure: the "witness protection program" of V0.1.6_PLAN.md section 1, the bar a certificate
 % family must clear before it counts as shipped.
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=4pt]},
@@ -25,7 +26,8 @@
   \draw[->] (gates) -- (v);
   \draw[->] (corr) -- (gates);
   \draw[-,dotted] (meta) -- (cert);
-  \node[box,densely dotted,thick,text width=2.8cm,draw=black!60] (rust) at (6.6,-2.2) {exact Rust re-check, every\\spec (built, not merged)};
-  \draw[->,densely dotted,black!60] (cert.south east) -- (rust.west);
-  \draw[->,densely dotted,black!60] (rust.east) -- (gates.south west);
+  \node[dat,text width=2.8cm] (rust) at (6.6,-2.2) {exact Rust re-check,\\all 46 specs (advisory)};
+  \draw[->] (cert.south east) -- (rust.west);
+  \node[align=left,anchor=west,font=\scriptsize\itshape] (adv) at (8.75,-2.65) {advice: a refusal names the failed\\condition; no gate waits for it};
+  \draw[->] (rust.east) -- (adv.north west);
 \end{tikzpicture}

@@ -2,7 +2,9 @@
 
 A command-line tool and libraries for proof-carrying verification: untrusted code proposes, the Lean
 kernel decides, and release gates fail closed. Every command exits **0 accept, 1 reject, 2 error**,
-so it drops into any CI system; anything but 0 should block a release. `--json` prints one JSON
+so it drops into any CI system; `run` also exits 3 (a step was skipped), 4 (passed only with waivers) and 5 (a
+verdict was reused from a signed receipt). Anything but 0 should block a release, except 5 from a warm release run
+whose signed decision is RELEASE. `--json` prints one JSON
 object per command.
 
 ## Install

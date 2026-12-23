@@ -141,11 +141,11 @@ itself, because math cannot test a model against nature. Everything else is chec
 ## Where it is going
 
 Optimization problems and games can already be checked (version 0.1.6), and the tool already attacks
-itself with a public list of tricks (version 0.1.8). Next come small fixes to the release process
-(version 0.1.8.1), then voting and the fairness of group decisions. Its biggest real-world test is the
-math in its author's own research papers: from version 0.1.8 on, every release is run against all of it
-(for 0.1.8, right after the release; from 0.1.8.1, inside the release run itself, without blocking it),
-mistakes found there are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will
+itself with a public list of tricks (version 0.1.8). Small fixes to the release process, voting and the
+fairness of group decisions came with version 0.1.8.1; version 0.1.8.3 is the current one. Its biggest real-world test is the
+math in its author's own research papers. Version 0.1.8 was run against all of it right after the release, and
+0.1.8.1 inside its release run, without blocking it. Version 0.1.8.3 had no release run; when the test was run
+for it three days later, two faults of the test itself made it fail, and they are repaired. Mistakes found there are fixed in the papers, and version 0.2 is declared only when that run finds none. Alongside that, it will
 test claims about how people read signs and messages differently, without ever deciding what a message
 "really" means. The full schedule is the Roadmap section of `README.md`.
 

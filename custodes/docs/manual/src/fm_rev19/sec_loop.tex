@@ -3,8 +3,8 @@ The rope bridge has a second use besides getting a claim across a river: it is h
 
 The check has two outcomes, and both are results (steps 5a and 5b). An accepted certificate is a witness that is kept, signed and filed in the library. A rejected one is not a failure to be discarded: the refusal is itself a certificate, an obstruction or a counterexample, and it says where the candidate was wrong (Figure~\ref{fig:snap}: candidate A snaps to a grid point inside the feasible region and is accepted; candidate B lies inside the region, but its nearest grid point does not, and the separating line is the refusal). In the linear-programming and gluing families of this report that refusal is a Farkas certificate or a nonzero cohomology class that the kernel checks exactly. Step 6 closes the loop: the next candidate starts from a checked result, not from the previous guess.
 
-\begin{figure}[t]\centering\resizebox{0.9\linewidth}{!}{\input{fig_loop.tex}}
-\caption{One round of the loop. Orange: untrusted and approximate. Blue: exact and checked. Green and red: the two kinds of result, both kept. The thick arrow is what makes the pipeline a loop: each round ends with a better person and a better tool, and the next round starts from there.}\label{fig:loop}
+\begin{figure}[t]\centering\resizebox{0.77\linewidth}{!}{\input{fig_loop.tex}}
+\caption{One round of the loop (concept). Orange: untrusted and approximate. Blue: exact and checked. Green and red: the two kinds of result, both kept. The thick arrow is what makes the pipeline a loop: each round ends with a better person and a better tool, and the next round starts from there.}\label{fig:loop}
 \end{figure}
 \begin{figure}[t]\centering\input{fig_snap.tex}
 \caption{Snapping to the grid on a two-variable toy problem. Gray dots: the exact grid. Orange: a good-enough candidate. Green: its snapped grid point, accepted. Red: a snapped grid point outside the region, refused with a separating line. This is the pattern only; the certified families (page~\pageref{stop:demo}) use the same step with their own grids and certificates.}\label{fig:snap}
@@ -47,7 +47,7 @@ The revocation path matters as much as the pawl. An irreversible ratchet would p
   \draw[->,thick] (b) -- (c);
   \draw[->,thick,dashed] (c.south) -- ++(0,-0.7) -| node[pos=0.25,below,font=\scriptsize\itshape] {what the application exposes sharpens the abstractions and the tools} (a.south);
 \end{tikzpicture}
-\caption{The three rungs. Each rung uses the instruments the one below it produced, and the dashed return arrow is the loop of Figure~\ref{fig:loop} at the scale of a whole programme.}\label{fig:rungs}
+\caption{The three rungs (concept). Each rung uses the instruments the one below it produced, and the dashed return arrow is the loop of Figure~\ref{fig:loop} at the scale of a whole programme.}\label{fig:rungs}
 \end{figure}
 
 \textbf{What accumulates, and where.} Self-study ordinarily accumulates knowledge in one place, the learner. Here each round deposits something in two places at once. In the person: intuition, the right abstraction, mathematical judgment about which candidate to try next. In the infrastructure: executable definitions, formal proofs, counterexamples, verification routines and reusable certificates, each one of which later rounds, and later readers, can rerun. Neither store is treated as infallible: the person checks the machine's statements for meaning (a person still reads every claim, page~\pageref{stop:problem}), and the machine checks the person's arguments for validity. The output of a round is therefore more than a new fact; it is an improved apparatus for acquiring and checking the next one, and that apparatus was built with the tools it now improves.
