@@ -38,6 +38,9 @@ def reseal(c: dict[str, Any]) -> dict[str, Any]:
 def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     s = tmp_path / "alexandria"
     monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(s))
+    notes = tmp_path / "work"       # api.check leaves a note there about an accepted certificate it could not store
+    notes.mkdir()
+    monkeypatch.setattr(run, "WORK", notes)
     return s
 
 
@@ -104,10 +107,26 @@ def test_validate_errors_carry_json_paths() -> None:
 
 # ------------------------------------------------------------------ recheck
 
-def test_recheck_lp_is_labelled_recheck_never_kernel() -> None:
-    r = api.recheck(json.loads(LP[0].read_text()))
+def test_recheck_lp_is_labelled_recheck_never_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whichever re-check answers. The Rust one goes first where a custodiet binary exists (another test of the suite
+    builds one) and covers the spec (an installed one may be older); the family's script otherwise."""
+    cert = json.loads(LP[0].read_text())
+    r = api.recheck(cert)
     assert (r["verdict"], r["trust"]) == ("PASS", "recheck")
-    assert "check_lp.py" in r["data"]["rechecker"]
+    assert "Rust" in r["data"]["rechecker"] or "check_lp.py" in r["data"]["rechecker"]
+    monkeypatch.setattr(api, "custodiet_exe", lambda: None)
+    r = api.recheck(cert)
+    assert (r["verdict"], r["trust"]) == ("PASS", "recheck") and "check_lp.py" in r["data"]["rechecker"]
+
+
+@pytest.mark.parametrize("answer, by", [("PASS", "Rust"), ("UNSUPPORTED", "check_lp.py"), ("ERROR", "check_lp.py")])
+def test_recheck_lp_with_a_rust_binary_is_labelled_recheck_too(monkeypatch: pytest.MonkeyPatch, answer: str, by: str) -> None:
+    def answers(exe: str, path: Path) -> tuple[str, str]:
+        return answer, "ok"
+    monkeypatch.setattr(api, "custodiet_exe", lambda: "custodiet")
+    monkeypatch.setattr(api, "_rust_recheck", answers)
+    r = api.recheck(json.loads(LP[0].read_text()))
+    assert (r["verdict"], r["trust"]) == ("PASS", "recheck") and by in r["data"]["rechecker"]
 
 
 def test_recheck_refuses_a_wrong_lp_value_for_a_mathematical_reason() -> None:
@@ -137,7 +156,8 @@ def _fake_kernel(calls: list[str]) -> Any:
     def fake(cert: object, timeout: int = 3600, band_rows: int | None = -1, engine: str = "auto",
              max_heartbeats: int | None = None) -> dict[str, Any]:   # run.run_cert's signature (decision 4)
         calls.append("kernel")
-        return {"verdict": "ACCEPT", "result": "CustodesRun.Cx.result", "axioms": ["propext"], "lean_sha256": "0"}
+        return {"verdict": "ACCEPT", "result": "CustodesRun.Cx.result", "axioms": ["propext"], "lean_sha256": "0",
+                "cert_sha256": cert["sha256"] if schema.is_obj(cert) else None}     # as the real one always does
     return fake
 
 

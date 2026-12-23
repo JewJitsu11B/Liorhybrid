@@ -210,6 +210,13 @@ def _private_receipt_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch
         monkeypatch.setattr(common, "AUDIT_STORE", store)
 
 
+@pytest.fixture(autouse=True)
+def _private_alexandria_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test writes to ~/.cache/custodes/alexandria: the command line stores what it accepts (R040). A test that
+    needs a store of its own sets CUSTODES_ALEXANDRIA itself."""
+    monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tmp_path_factory.mktemp("alexandria") / "store"))
+
+
 _G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")
 
 
