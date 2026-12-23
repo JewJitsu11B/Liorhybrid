@@ -190,8 +190,9 @@ def nile_filter(seen: float, hidden: float) -> tuple[float, list[float], float]:
 
 @beartype
 def nile_variances() -> tuple[float, float]:
-    from scipy.optimize import minimize
+    from scipy import optimize
 
+    minimize: Callable[..., Any] = optimize.minimize
     best = minimize(lambda p: nile_filter(math.exp(p[0]), math.exp(p[1]))[0], [9.0, 7.0], method="Nelder-Mead",
                     options={"xatol": 1e-10, "fatol": 1e-12, "maxiter": 9000})
     return math.exp(best.x[0]), math.exp(best.x[1])

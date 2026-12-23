@@ -121,7 +121,7 @@ def gate() -> None:
     ax.text(0.085, 0.47, r"noisy gate, $\alpha=1/20$", fontsize=7.8)
     ax.annotate(r"noisy gate, $\alpha=1/100$", (0.025, float(cc.false_share(Fr(1, 100), Fr(4, 5), Fr(1, 40)))), (0.17, 0.27),
                 fontsize=7.8, arrowprops={"arrowstyle": "-", "color": SOFT, "lw": 0.7})
-    ax.text(0.62, 0.045, "sound gate: always 0", fontsize=7.8)
+    ax.annotate("sound gate: always 0", (0.95, 0.0), (0.66, 0.2), fontsize=7.8, arrowprops={"arrowstyle": "-", "color": SOFT, "lw": 0.7})
     ax.set_xlim(0, 1)
     ax.set_ylim(-0.02, 1)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0", "1/4", "1/2", "3/4", "1"])
