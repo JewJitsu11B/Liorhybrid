@@ -1,0 +1,11 @@
+# provenance for a theorem of lean/Custodes/Games/Signaling.lean; there is no certificate file
+decl = "Custodes.Games.Signaling.conflict_no_separating"
+module = "lean/Custodes/Games/Signaling.lean"
+family = "semiotics_signaling"
+source = "constructed; after V. Crawford and J. Sobel, Strategic information transmission, Econometrica 50(6), 1982, 1431-1451"
+citation_status = "unvalidated"
+assumptions = "the payoffs and the prior as stated; sending a message costs nothing"
+claim = "in no pure equilibrium of the conflict game do the two states send different messages"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. Pure strategies only, a small finite game of this kind; the continuous model of the cited paper is not formalized. Equilibria in mixed strategies that carry some information are not excluded."
+expected = "ACCEPT"
+expected_verdict = "no_separating_equilibrium"

@@ -1,0 +1,11 @@
+# provenance for a theorem of lean/Custodes/Games/Signaling.lean; there is no certificate file
+decl = "Custodes.Games.Signaling.state_free_sender_unheard"
+module = "lean/Custodes/Games/Signaling.lean"
+family = "semiotics_signaling"
+source = "constructed; after V. Crawford and J. Sobel, Strategic information transmission, Econometrica 50(6), 1982, 1431-1451"
+citation_status = "unvalidated"
+assumptions = "as in the theorem; sending a message costs nothing"
+claim = "two states, both possible, and two messages: if what the sender gets depends on the act only and no two acts give the sender the same, then in every pure equilibrium in which the states send different messages the receiver answers both messages alike"
+scope = "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why. Pure strategies and two states only, a small finite game of this kind; the continuous model of the cited paper is not formalized. That such a sender lies is not claimed."
+expected = "ACCEPT"
+expected_verdict = "answered_alike"
