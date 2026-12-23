@@ -68,3 +68,10 @@ import Custodes.Games.Potential
 import Custodes.Optimization.ShortestPath
 import Custodes.Games.Perfect
 import Custodes.Games.Repeated
+import Custodes.Legal.Challenge
+import Custodes.Legal.Evidence
+import Custodes.Legal.Custody
+import Custodes.Legal.Testimony
+import Custodes.Legal.Causation
+import Custodes.Legal.Appeal
+import Custodes.Legal.Burden

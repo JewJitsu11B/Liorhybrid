@@ -236,3 +236,13 @@ why = "runs two certificates through the kernel: needs the Lean toolchain (elan)
 tests = [
   "test_the_kernel_abstains_on_a_claim_without_a_rule_and_refuses_the_accept",
 ]
+
+[[file]]
+path = "test_legal_pairs.py"
+marker = "lean"
+why = "compiles the seven modules of lean/Custodes/Legal: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_proof_is_caught",
+  "test_a_weakened_statement_that_lean_accepts_is_caught",
+]

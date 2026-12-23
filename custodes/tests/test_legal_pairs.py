@@ -366,6 +366,7 @@ def put(old: str, new: str) -> Callable[[str], str]:
 
 ROUTE = "SEARCH_ONLY: tuple[Inference, ...] = ((1 << SEARCH, PLACE), (1 << PLACE, WEAPON))\n"
 TIP_TOO = "WITH_TIP: tuple[Inference, ...] = (*SEARCH_ONLY, (1 << TIP, PLACE))\n"
+SURVIVES = "def survives(table: tuple[int, ...], asked: int, c: int) -> bool:\n    return all(table[c] >> q & 1 for q in members(asked))\n\n\n"
 # (what is weaker or otherwise different, the change, the entries that are new, those that are gone): the words of a line stay the same or
 # a line is added, taken out or exchanged. The script still ends with the same line after each of the first nine.
 STRUCTURE: list[tuple[str, Callable[[str], str], list[str], list[str]]] = [
@@ -386,6 +387,11 @@ STRUCTURE: list[tuple[str, Callable[[str], str], list[str], list[str]]] = [
     ("a statement taken out: the script decides nothing", put('if __name__ == "__main__":\n    main()\n', ""), [], ["If"]),
     ("two statements exchanged: the second one needs the first", put(ROUTE + TIP_TOO, TIP_TOO + ROUTE), [], []),
     ("an encoding named above the first node", put("#!/usr/bin/env python3\n", "#!/usr/bin/env python3\n# coding: utf-7\n"), ["Expr"], ["Expr"]),
+    ("the last line of a definition alone: met where one world left open fits", put("all(claim >> w & 1 for w in left)", "any(claim >> w & 1 for w in left)"),
+     ["met"], ["met"]),
+    ("a definition repeated word for word", put(SURVIVES, SURVIVES + SURVIVES), [], []),
+    ("an import: another function under the same name", put("import combinations, product\n", "import combinations, permutations as product\n"),
+     ["ImportFrom"], ["ImportFrom"]),
 ]
 
 

@@ -364,6 +364,95 @@ limits = [
   "two rounds and pure strategies; nothing about more rounds, an end that the players do not know, or later payoffs that count less",
 ]
 
+[[library_family]]
+id = "legal_challenge"
+module = "lean/Custodes/Legal/Challenge.lean"
+theorems = ["survives_sound_iff", "complete_without_iff", "all_needed", "sample_card", "sample_bound", "sample_never_proof"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the statement that surviving is proof has its own condition, complete questions; no wording is known that cites it and drops the condition"
+claims = "A counterpart of cross-examination: every claim that survives a set of questions is true exactly when every false claim fails one of them. A question can be left out exactly when no false claim passes all the others. Of the samples of n out of finitely many questions, drawn with repetition, at most the share (1 - d)^n misses a claim that fails at least the share d of the questions, and no length of sample is proof against a claim that passes at least one question."
+limits = [
+  "a counterpart, not the law: the Confrontation Clause guarantees a procedure and not a true answer",
+  "every question has one answer for every claim; whether a set of questions is complete is a premise",
+  "the bound is for drawing with repetition, not for the fixed order of the sampled self-test",
+]
+
+[[library_family]]
+id = "legal_evidence"
+module = "lean/Custodes/Legal/Evidence.lean"
+theorems = ["respects_iff", "respects_iff_update", "not_shown_iff", "independent_source_iff", "fruit_of_fruit", "search_and_tip"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the theorems are about items, inferences and verdicts as given; no wording is known that cites them for what a court would admit"
+claims = "A counterpart of the rules of evidence: where an item has at least one possible content, a verdict is the same on all records that agree on the admissible items exactly when it can be computed from these items, and on finitely many items this can be tested one item at a time. An item cannot be shown exactly when a closed set holds the admissible items and not it. An item that can be shown is no fruit of t exactly when it can still be shown with t taken off the list, and what needs a fruit of t cannot be shown with t taken off either."
+limits = [
+  "a counterpart, not the law: fruit is here what can be shown, and not with the item taken off the list, and the law asks for more",
+  "attenuation, inevitable discovery and the aims of exclusion other than truth are not modeled",
+  "the inferences are given; an excluded item may well be true",
+]
+
+[[library_family]]
+id = "legal_custody"
+module = "lean/Custodes/Legal/Custody.lean"
+theorems = ["head_append", "inputs_append", "same_head", "first_loss", "first_bad_link"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the statement names the collision that it leaves possible; no wording is known that cites it for records that were right when they entered"
+claims = "A counterpart of the chain of custody: two chains of hashes with one start and one last value hold the same records, or two different pairs that were hashed on the way have one hash, or one of the pairs hashes to the start value. What held at the start and not at the end was lost at a first link, and a stored log whose last value does not fit has a first bad link."
+limits = [
+  "a counterpart, not the law: in court a gap is normally weighed",
+  "that collisions are hard to find is not stated",
+  "the last value has to be known from elsewhere, and a record that was wrong when it entered stays wrong",
+]
+
+[[library_family]]
+id = "legal_testimony"
+module = "lean/Custodes/Legal/Testimony.lean"
+theorems = ["exists_conflict", "consistent_iff", "repair_iff", "nobody_singled_out", "smaller_groups_not_enough", "intervals_iff_pairs"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the theorems are about what can be true together; no wording is known that cites them for who is right"
+claims = "A counterpart of competing testimony: the testimonies of finitely many witnesses can all be true exactly when they contain no conflict, a set that cannot all be true and can with any one of them set aside. Setting witnesses aside repairs this exactly when one of every conflict is set aside, and a conflict does not say who is wrong. Agreement of all smaller groups is not enough; for the stretches of time of at least one witness agreement in pairs is."
+limits = [
+  "a counterpart, not the law: a jury may believe a part of a testimony and weigh it",
+  "consistency shows what can be true together, not what is true",
+]
+
+[[library_family]]
+id = "legal_causation"
+module = "lean/Custodes/Legal/Causation.lean"
+theorems = ["exists_minSuff", "harm_iff_branch", "butFor_iff", "ness_iff", "butFor_ness", "exists_ness", "tests_agree_iff", "alone_ness", "two_fires", "necessity_iff", "necessity_ends", "upper_eq_one_iff", "necessity_identified_iff", "scope_le", "scope_eq_iff", "scope_not_determined", "scope_range", "scope_trial", "cause_settled", "legal_cause_not_settled", "two_questions"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the theorems state themselves that the scope stays open; no wording is known that cites them for a finding of liability"
+claims = "A counterpart of proximate causation: when no act protects and the harm occurs, but-for causes are the acts in every minimal sufficient set and necessary elements the acts in some, and for one of two fires the two tests differ. When the risk with a conduct is above 0, it and the risk without the conduct fix the range of the probability of a but-for cause, and its value only when the harm never or always occurs without the conduct or always with it. Given the acts that were done, who is a but-for cause is settled by how the harm responds to the acts; whether an act that was done is a legal cause is not, since the scope of liability enters as data."
+limits = [
+  "a counterpart, not the law: the scope of liability is a rule of law and enters as data",
+  "the legal cause is defined with the but-for test alone, and courts do not always use it",
+  "the two risks are those of the same people with and without the conduct; where they come from is not stated",
+]
+
+[[library_family]]
+id = "legal_appeal"
+module = "lean/Custodes/Legal/Appeal.lean"
+theorems = ["wrongly_upheld_iff", "wrongly_refused_iff", "sound_of_one", "sound_iff", "deference", "separate_sources", "shared_source"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "that errors multiply is stated for separate sources only; no wording is known that cites it for checkers that share a source, as the two kernels share an export (G3 also compares this export with Lean's own files, and Lean's kernel replays straight from them)"
+claims = "A counterpart of appeals: a claim that every checker has to accept, and at least one checker looks at, is wrongly upheld exactly when every checker is wrong about it, and wrongly refused exactly when some checker is. A reviewer who accepts whatever was accepted below adds nothing. The probabilities of errors from two independent sources multiply; when the second look errs wherever the first one does, both err with the probability of the first."
+limits = [
+  "a counterpart, not the law: a replay decides anew and is no review for clear error or for abuse of discretion",
+  "the independence of the sources is a premise and is not shown for the two kernels",
+]
+
+[[library_family]]
+id = "legal_burden"
+module = "lean/Custodes/Legal/Burden.lean"
+theorems = ["both_iff", "not_both", "safe_iff", "allocation_matters_iff", "silence", "both_at_iff", "gate_is_burden"]
+recheck = "python/check_legal_pairs.py"
+no_scope_rule = "the statement about the gate names the cold run; no wording is known that cites it for a warm run or for a standard of proof in court"
+claims = "A counterpart of the burden of proof: it is met when the evidence leaves some world open and the claim holds in all it leaves open. On evidence that is not contradictory, refusing in every other case is the most generous rule that never accepts a claim that is false in a world left open. Who bears the burden matters exactly when neither side meets it. With a probability as the standard, one half is the lowest at which a claim and its denial cannot both succeed. The gate of a cold release run accepts a recorded verdict exactly when the burden is met."
+limits = [
+  "a counterpart, not the law: a standard of proof in court is no number",
+  "a warm run also accepts the verdict REUSED, which this statement does not cover",
+  "what a recorded verdict leaves open is a definition, not a statement about the check behind it",
+]
+
 # Documents the scope rules (arrow-base-scope, image-not-dynamics, structure-not-meaning) read: what the project publishes. The plans are working notes (one of
 # them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
 [scope_texts]

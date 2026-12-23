@@ -346,6 +346,13 @@ def files() -> dict[Path, bytes]:
         "no scope rule: no wording is known that cites these theorems for more than they say, 5 limits\n"
         "library family games_repeated: 4 theorems stated (text check, no proof checked), 10 planted faults, "
         "no scope rule: no wording is known that cites these theorems for more than they say, 2 limits\n"
+        "library family legal_challenge: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement that surviving is proof has its own condition, complete questions; no wording is known that cites it and drops the condition, 3 limits\n"
+        "library family legal_evidence: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems are about items, inferences and verdicts as given; no wording is known that cites them for what a court would admit, 3 limits\n"
+        "library family legal_custody: 5 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement names the collision that it leaves possible; no wording is known that cites it for records that were right when they entered, 3 limits\n"
+        "library family legal_testimony: 6 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems are about what can be true together; no wording is known that cites them for who is right, 2 limits\n"
+        "library family legal_causation: 21 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the theorems state themselves that the scope stays open; no wording is known that cites them for a finding of liability, 3 limits\n"
+        "library family legal_appeal: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: that errors multiply is stated for separate sources only; no wording is known that cites it for checkers that share a source, as the two kernels share an export (G3 also compares this export with Lean's own files, and Lean's kernel replays straight from them), 2 limits\n"
+        "library family legal_burden: 7 theorems stated (text check, no proof checked), 14 planted faults, no scope rule: the statement about the gate names the cold run; no wording is known that cites it for a warm run or for a standard of proof in court, 3 limits\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
         "untrusted tools: cadical, drat-trim declared with their pins\n").encode()
     for fname_case, key, fname, planted, fline in SCOPE_FILES:

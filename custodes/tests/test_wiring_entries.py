@@ -46,7 +46,9 @@ SWEPT = ("signaling", "heldout", "evolution", "exposure")
 FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
 # modules that lean/Custodes.lean imports itself
 IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Custodes.Games.Signaling",
-            "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated")
+            "Custodes.Games.Evolution", "Custodes.Games.Potential", "Custodes.Optimization.ShortestPath", "Custodes.Games.Perfect", "Custodes.Games.Repeated",
+            "Custodes.Legal.Challenge", "Custodes.Legal.Evidence", "Custodes.Legal.Custody", "Custodes.Legal.Testimony", "Custodes.Legal.Causation",
+            "Custodes.Legal.Appeal", "Custodes.Legal.Burden")
 # step of steps.toml -> paths of its scope
 SCOPES: dict[str, tuple[str, ...]] = {
     "z3": (
@@ -76,6 +78,7 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py",
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml",
         "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml",
+        "lean/Custodes/Legal/*.lean", "tests/fixtures/legal_pairs/*.txt", "python/check_legal_pairs.py",
     ),
     "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
                  "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
@@ -93,6 +96,13 @@ DECLARED = {
     "shortest_path": "0b8f53caaf7f685c",
     "games_perfect": "6e2566eaa2a372b5",
     "games_repeated": "db70c24ac2b951be",
+    "legal_challenge": "2f122a11ffcc7234",
+    "legal_evidence": "078142fc0d14a330",
+    "legal_custody": "a4143b7655a307a9",
+    "legal_testimony": "ca1f4f0623489855",
+    "legal_causation": "c6ca88a16cf0f087",
+    "legal_appeal": "5d5ae6a06327df3e",
+    "legal_burden": "45106c0a5dd296e8",
 }
 SCOPE_ROWS = [(step, path) for step, paths in SCOPES.items() for path in paths]
 
