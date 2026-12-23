@@ -4,9 +4,10 @@
     python tools/library_promote.py --key KEY [--store DIR] [--out DIR] [--pinset P]
 
 Only from a signed run: a certificate is promoted only if the cache holds the G3 run record that produced it
-(g3_runs/<closure sha256>.json, both kernels PASS, the same pins) and it audits clean; every written file and
-INDEX.jsonl is signed with KEY (namespace custodes.lemmacert/1). Without a key nothing is written. The key must
-lie outside the checkout. The result is a diff of library/ for review; this tool never commits."""
+(g3_runs/<closure sha256>.json, both kernels PASS, the same pins, the declaration among those checked), it audits
+clean, and it holds the hash of itself, without which an edit could not be seen. Every written file and INDEX.jsonl is
+signed with KEY (namespace custodes.lemmacert/1). Without a key nothing is written. The key must lie outside the
+checkout. The result is a diff of library/ for review; this tool never commits."""
 from __future__ import annotations
 
 import argparse
@@ -29,10 +30,14 @@ def promotable(store: Path) -> tuple[list[dict[str, Any]], list[str]]:
         pins = {str(k): str(v) for k, v in c.get("pins", {}).items()}
         rec = runs.get(pins.get("closure_sha256", ""))
         why = lemmacert.audit(c)
+        if "record_sha256" not in c:        # made before v0.1.9, or taken out
+            why.append(lemmacert.UNSEALED)
         if rec is None:
             why.append("no G3 run record for its closure in the cache")
         elif not alexindex.record_ok(rec, {k: v for k, v in pins.items() if k != "closure_sha256"})[0]:
             why.append("its G3 run record does not show both kernels' PASS under these pins")
+        elif c.get("decl") not in rec["decls"]:
+            why.append("its G3 run record does not name the declaration among those the kernels checked")
         if why:
             skipped.append(f"{p.name}: {'; '.join(why)}")
         else:

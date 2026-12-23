@@ -68,6 +68,7 @@ CEILING: dict[str, frozenset[str]] = {
 EXIT = {"PASS": 0, "FOUND": 0, "REUSED": 0, "REJECT": 1, "NOT_FOUND": 1, "STALE": 1, "ERROR": 2}
 ENVELOPE = ("schema", "spec_id", "field", "data", "sha256")
 CHECK_RECORD = "custodes.alexcheck/1"
+WINDOWS = os.name == "nt"
 
 
 class ErrorItem(TypedDict):
@@ -97,8 +98,12 @@ def root() -> Path:
 
 def store_dir() -> Path:
     """Where the Library keeps what it writes: $CUSTODES_ALEXANDRIA, else ~/.cache/custodes/alexandria. Never
-    inside the checkout (a store inside the tree would be hashed into receipts and could be committed)."""
+    inside the checkout (a store inside the tree would be hashed into receipts and could be committed). On native
+    Windows the default would lie on the system drive, so there the variable has to name a folder."""
     env = os.environ.get("CUSTODES_ALEXANDRIA")
+    if WINDOWS and not env:
+        raise RuntimeError("no store on Windows without a choice, since the default lies on the system drive; set "
+                           "CUSTODES_ALEXANDRIA to a folder")
     d = (Path(env).expanduser() if env else Path.home() / ".cache" / "custodes" / "alexandria").resolve()
     if d.is_relative_to(root().resolve()):
         raise RuntimeError(f"the Alexandria store {d} lies inside the checkout {root()}; set CUSTODES_ALEXANDRIA "
@@ -739,16 +744,23 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
         return _respond("check", "ERROR", "validated", data, [_err(str(ex))], t0)
     if max_hb is not None:
         data["max_heartbeats"] = max_hb
-    st = store or store_dir()
+    st, no_store = store, ""
+    if st is None:
+        try:
+            st = store_dir()
+        except RuntimeError as ex:      # the verdict needs no store; what is accepted is reported as not stored
+            no_store = str(ex)
     inputs = reuse_inputs(c, max_hb)
     key = reuse_key(inputs)
-    if reuse:
+    if reuse and st is not None:
         rec = find_reusable(inputs, st)
         if rec is not None:
             data.update(rec.get("data", {}))
             return _respond("check", "REUSED", "kernel", data, [], t0,
                             {"reuse_key": key, "reused_run": rec.get("run_id"), "reused_at": rec.get("at"),
                              "reuse_inputs": inputs})
+    from . import certstore     # not at the top: certstore imports this module
+    pins = certstore.pins_before()
     v = run.run_cert(c, timeout=timeout, max_heartbeats=max_hb)
     data.update({k: v[k] for k in ("result", "axioms", "lean_sha256", "lean_file", "band_rows", "engine") if k in v})
     run_id = uuid.uuid4().hex
@@ -758,12 +770,19 @@ def check(cert: object, timeout: int = 3600, reuse: bool = False, store: Path | 
                "data": {k: data[k] for k in ("result", "axioms", "lean_sha256") if k in data},
                "run_id": run_id, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         try:
+            if st is None:
+                raise OSError(no_store)
             p = _record_path(key, st)
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(rec, indent=1, sort_keys=True), encoding="utf-8")
             prov["stored"] = str(p)
         except OSError as ex:
             prov["store_error"] = str(ex)
+        try:                        # R040: the certificate and its verdict, apart from the reuse record above
+            prov["certificate_stored"] = str(certstore.store_tool(c, v, inputs, max_hb, st, pins))
+            certstore.now_stored(v)
+        except Exception as ex:  # noqa: BLE001 - the verdict stands whatever the store does; the failure is named
+            prov["certificate_store_error"] = certstore.not_stored(c, v, ex, cert_path, "custodes_cert.api")
         return _respond("check", "PASS", "kernel", data, [], t0, prov)
     reason = str(v.get("reason", ""))
     if v["verdict"] == "REJECT":

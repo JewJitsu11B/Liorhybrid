@@ -454,8 +454,9 @@ def g0_fixtures(check: bool) -> int:
 # ------------------------------------------------------------------ Lean
 
 def lean_layer() -> None:
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(PY)}
     with tempfile.TemporaryDirectory(prefix="hb-lean-") as td:
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": str(PY),
+               "CUSTODES_ALEXANDRIA": str(Path(td) / "store")}      # accepted samples are not the owner's certificates
         cert = Path(td) / "c.json"
         shutil.copy(SAMPLE, cert)
         for name, side, want, rule in (("declared 1, exceeded", "max_heartbeats = 1\n", "ERROR", heartbeats.R_EXCEEDED),

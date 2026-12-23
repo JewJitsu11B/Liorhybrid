@@ -1,6 +1,6 @@
 """Kernel runner. Verdicts: ACCEPT (exit 0), REJECT (exit 1: the certificate's check evaluates to false),
 ERROR (exit 2: anything else — schema, shape, elaboration, timeout, axiom audit). Only ACCEPT is a
-result; ERROR is never counted as one."""
+result; ERROR is never counted as one. The command line stores an accepted certificate (certstore.py)."""
 from __future__ import annotations
 
 import hashlib
@@ -287,8 +287,11 @@ def main(argv: list[str]) -> int:
     except heartbeats.HeartbeatError as e:   # a bad declaration is refused, never replaced by the default
         print(json.dumps({"verdict": "ERROR", "reason": str(e)}))
         return 2
+    from . import certstore     # not at the top: certstore imports api, which imports this module
+    pending = certstore.Pending(cert, Path(argv[0]), hb)
     v = run_cert(cert, max_heartbeats=hb)
-    print(json.dumps(v, indent=1, ensure_ascii=False))
+    print(json.dumps(v, indent=1, ensure_ascii=False), flush=True)
+    pending.finish(v)           # R040: an accepted certificate is stored now; a failure to store changes no verdict
     code: int = EXIT[v["verdict"]]
     return code
 
