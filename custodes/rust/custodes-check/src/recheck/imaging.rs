@@ -41,7 +41,10 @@ pub fn stack(d: &D) -> R<()> {
     }
     for i in 0..n {
         if kind[i] == "round" && source[i] == "proved" && e[i] < half() {
-            return fail("rounding_error_understated", format!("stage {i} rounds, which costs up to 1/2, e = {}", e[i]));
+            return fail(
+                "rounding_error_understated",
+                format!("stage {i} rounds, which costs up to 1/2, e = {}", e[i]),
+            );
         }
     }
     if let (true, Some(i)) = (scope == "all_inputs", source.iter().position(|s| *s == "measured")) {
