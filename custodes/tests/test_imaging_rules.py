@@ -429,6 +429,7 @@ def test_no_value_that_is_not_an_exact_fraction_passes(monkeypatch: pytest.Monke
     mod = in_memory(RULES.read_text(encoding="utf-8"), monkeypatch)
     c = chain(mod, MAIN)
     mod.check_composed(c, F(5, 2))
+    mod.check_composed(chain(mod, [DECODE]), 1)                 # a whole number is exact, too
     for value in (2.5, "5/2", None):
         assert refused(lambda: mod.check_composed(c, value)).startswith("composed_bound_mismatch: ")
     for missing, reason in (({"e": None}, "own_error_missing"), ({"factor": None}, "factor_missing")):
