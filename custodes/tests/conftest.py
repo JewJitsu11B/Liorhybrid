@@ -72,6 +72,10 @@ CLAW_STATE = _claw_on()   # "new", "already" (this module imported a second time
 # would meet it (the fault tools guard their own processes the same way); after the claw, as every project import is
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+# the package under test is this checkout's, whichever test file is collected first: tests/test_certbatch.py and a few
+# others import custodes_cert without putting python/ on the path; when such a file came first, the whole process tested
+# the copy installed in the environment (22 Dec 2026: 421 failures in a worktree after a new balance of the parts)
+sys.path.insert(1, str(REPO / "python"))
 from tools import sabotage_tmp as _sbt  # noqa: E402
 
 _sbt.refuse_in(REPO)
@@ -204,6 +208,13 @@ def _private_receipt_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch
     common = sys.modules.get("gates.common")
     if common is not None:
         monkeypatch.setattr(common, "AUDIT_STORE", store)
+
+
+@pytest.fixture(autouse=True)
+def _private_alexandria_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test writes to ~/.cache/custodes/alexandria: the command line stores what it accepts (R040). A test that
+    needs a store of its own sets CUSTODES_ALEXANDRIA itself."""
+    monkeypatch.setenv("CUSTODES_ALEXANDRIA", str(tmp_path_factory.mktemp("alexandria") / "store"))
 
 
 _G3_WRAPPED = ("open_ledger_run", "unit_key", "pathb_keys", "cached_unit", "finish_ledger")

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mutation testing of python/custodes_cert and gates/ with mutmut ([tool.mutmut] in pyproject.toml).
 #
-# Usage: tools/mutmut_run.sh [--fresh] [--stage-only] [--jobs N] [--stage DIR] [--plant-delete FILE:LINE] [MUTANT_GLOB ...]
+# Usage: tools/mutmut_run.sh [--fresh] [--stage-only] [--jobs N] [--stage DIR] [--plant-delete FILE:LINE]
+#                            [--mutate FILE ...] [MUTANT_GLOB ...]
 # --stage-only builds the staged tree (and a mutants/ copy of it) and exits 0 without running mutmut.
 #
 # mutmut names a mutant after its file path relative to the folder it runs in, and the tests import
@@ -20,6 +21,11 @@
 # and mutmut would otherwise keep the old kill). The key is kept in STAGE/.stage_key.
 # --plant-delete FILE:LINE deletes the one line equal to LINE from the staged copy of FILE (the planted fault
 # of tools/mutmut_step.py: a deleted assertion must let a mutant survive). Refused unless it matches once.
+# --mutate FILE (repeatable; a staged path such as gates/g8_scope.py) makes mutants of that file only; the others are
+# copied as they are. Every staged test still runs and is still timed and matched to the functions it reaches, so the
+# tests of a mutant are the same. Such a run cannot notice a file that works as written and breaks once mutmut has
+# rewritten it, so it is for a run beside one without --mutate (the planted run of the smoke lane). Without it every
+# staged file is mutated whatever the globs: for the lane's 12 mutants that was 152 of 210 s (22 Dec 2026).
 # Out of scope by construction: python/check_*.py and every other randomized script (never staged).
 #
 # Heavy: runs under systemd-run with MemoryMax=40G, at most JOBS (default 4) mutant workers.
@@ -33,6 +39,7 @@ JOBS=4
 FRESH=0
 GLOBS=()
 PLANT=""
+MUTATE=()
 STAGE_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -41,7 +48,8 @@ while [ $# -gt 0 ]; do
     --jobs) JOBS="$2"; shift 2 ;;
     --stage) STAGE="$2"; shift 2 ;;
     --plant-delete) PLANT="$2"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --mutate) MUTATE+=("$2"); shift 2 ;;
+    -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) GLOBS+=("$1"); shift ;;
   esac
 done
@@ -65,6 +73,17 @@ done
 [ -f "$ROOT/tests/__init__.py" ] && cp -p "$ROOT/tests/__init__.py" "$STAGE/tests/"
 cp "$ROOT/pyproject.toml" "$ROOT/steps.toml" "$STAGE/"
 rm -rf "$STAGE/python"
+if [ "${#MUTATE[@]}" -gt 0 ]; then
+  only=""
+  for f in "${MUTATE[@]}"; do
+    if [[ ! "$f" =~ ^[A-Za-z0-9_/]+\.py$ ]] || [ ! -f "$STAGE/$f" ]; then echo "mutate: $f is not a staged file" >&2; exit 2; fi
+    only+="\"$f\", "
+  done
+  if [ "$(grep -cxF '[tool.mutmut]' "$STAGE/pyproject.toml")" != 1 ] || grep -q '^only_mutate' "$STAGE/pyproject.toml"; then
+    echo "mutate: pyproject.toml needs one [tool.mutmut] table without only_mutate" >&2; exit 2
+  fi
+  sed -i "s#^\[tool\.mutmut\]\$#&\nonly_mutate = [${only%, }]#" "$STAGE/pyproject.toml"
+fi
 if [ -n "$PLANT" ]; then
   pf="${PLANT%%:*}"; pl="${PLANT#*:}"
   n=$(grep -cxF -- "$pl" "$STAGE/$pf" || true)
@@ -73,6 +92,8 @@ if [ -n "$PLANT" ]; then
   echo "planted: deleted one line from $pf"
 fi
 KEY="$(PYTHONPATH="$ROOT/python" PYTHONDONTWRITEBYTECODE=1 "$PY" -m custodes_cert.reuse stage-key "$STAGE")"
+# mutmut takes a file it only copied for unchanged from then on, so a kept stage is not reused under another limit
+if [ "${#MUTATE[@]}" -gt 0 ]; then KEY+=" mutate ${MUTATE[*]}"; fi
 if [ ! -f "$STAGE/.stage_key" ] || [ "$(cat "$STAGE/.stage_key")" != "$KEY" ]; then
   rm -rf "$STAGE/mutants"
   echo "mutmut: cache miss: staged sources or tests changed; previous kill results deleted"
@@ -101,7 +122,7 @@ if [ "$STAGE_ONLY" = 1 ]; then
   # Stage and stop, with the tree mutmut would copy into mutants/ (custodes_cert, gates, tests, the two TOML files)
   # already there, so the smoke lane can collect the staged tests in seconds (smoke.mutation_stage_problems).
   for d in custodes_cert gates tests; do rsync -a --delete --exclude __pycache__ "$STAGE/$d/" "$STAGE/mutants/$d/"; done
-  cp "$ROOT/pyproject.toml" "$ROOT/steps.toml" "$STAGE/mutants/"
+  cp "$STAGE/pyproject.toml" "$STAGE/steps.toml" "$STAGE/mutants/"
   echo "stage-only: staged in $STAGE"
   exit 0
 fi

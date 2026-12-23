@@ -61,6 +61,17 @@
             "statusMessage": "Checking for a blocked host"
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"$CLAUDE_PROJECT_DIR/custodes/python\" python3 -m custodes_cert.certhook post",
+            "timeout": 60,
+            "statusMessage": "Looking for certificates that are not stored"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -86,6 +97,41 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/docs/paper_standard/blocked_host_hook.sh\"",
             "timeout": 10,
             "statusMessage": "Checking for a blocked host"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"$CLAUDE_PROJECT_DIR/custodes/python\" python3 -m custodes_cert.certhook post",
+            "timeout": 60,
+            "statusMessage": "Looking for certificates that are not stored"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"$CLAUDE_PROJECT_DIR/custodes/python\" python3 -m custodes_cert.certhook start",
+            "timeout": 60,
+            "statusMessage": "Noting which certificates are not stored"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=\"$CLAUDE_PROJECT_DIR/custodes/python\" python3 -m custodes_cert.certhook stop",
+            "timeout": 60,
+            "statusMessage": "Looking for certificates that are not stored"
           }
         ]
       }

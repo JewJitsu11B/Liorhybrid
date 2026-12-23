@@ -8,7 +8,7 @@ Data (every alternative is an integer in [0, n); a ballot lists alternatives bes
     n          number of alternatives, 1..6
     ballots    nonempty list of ballots, each of length <= n
     counts     optional: one multiplicity (integer >= 0) per ballot; the profile is the expansion
-               (`Profile.ofCounts`). At most 100 voters after expansion.
+               (`Profile.ofCounts`). 1 to 100 voters after expansion.
 
     Q.vote_condorcet_winner   x
     Q.vote_no_condorcet       defeaters  [[x, d], ...], the x distinct (one entry per alternative)
@@ -19,16 +19,18 @@ Data (every alternative is an integer in [0, n); a ballot lists alternatives bes
     Q.vote_manipulable        rule, [dictator], tiebreak, voter, misreport
     Q.vote_not_manipulable    rule, [dictator], tiebreak, voter
 
-    rule       "plurality" | "borda" | "copeland" | "dictator"; `dictator` (a 0-based voter index) is
-               present exactly when rule is "dictator"
+    rule       "plurality" | "borda" | "copeland" | "dictator"; `dictator` (a 0-based index into the
+               expanded profile: a voter who exists) is present exactly when rule is "dictator"
     tiebreak   a ballot: the outcome is its first alternative that maximises the rule's score
     voter      0-based index into the expanded profile
 
 The decoder refuses only what the kernel cannot see: an alternative outside [0, n) would be read modulo n as
 a `Fin n` literal, a negative count or index cannot be a `Nat`, a repeated defeater key or winner would be
-silently shadowed. Whether each ballot, the tie-break order and the misreport are permutations, whether the
-defeaters are complete and really defeat, whether the voter exists: all of that is the kernel's (`validB`,
-`setupB`, the checkers), so a corrupted value reaches it and is REJECTed there.
+silently shadowed. It also refuses a profile without voters and a dictator who is not a voter: every score is
+then 0, and the kernel would accept a claim that rests on no ballot. Whether each ballot, the tie-break order
+and the misreport are permutations, whether the defeaters are complete and really defeat, whether the voter
+exists: all of that is the kernel's (`validB`, `setupB`, the checkers), so a corrupted value reaches it and is
+REJECTed there.
 """
 from __future__ import annotations
 
@@ -83,6 +85,8 @@ def _profile(data: Data) -> ProfileD:
         counts = [_int(x, f"counts[{k}]", 0, MAX_VOTERS) for k, x in enumerate(c)]
         if sum(counts) > MAX_VOTERS:
             raise SchemaError(f"counts expand to {sum(counts)} voters; at most {MAX_VOTERS} are allowed")
+        if sum(counts) < 1:
+            raise SchemaError("counts expand to 0 voters; at least 1 is needed")
     return {"n": n, "ballots": ballots, "counts": counts}
 
 
@@ -324,7 +328,8 @@ def _manip(data: Data) -> ManipD:
         raise SchemaError(f"rule must be one of {list(RULES)}, got {rule!r}")
     if (rule == "dictator") != ("dictator" in data):
         raise SchemaError("the key dictator must be present exactly when rule is dictator")
-    j = _int(data.get("dictator"), "dictator", 0, MAX_VOTERS - 1) if rule == "dictator" else 0
+    voters = len(p["ballots"]) if p["counts"] is None else sum(p["counts"])
+    j = _int(data.get("dictator"), "dictator", 0, voters - 1) if rule == "dictator" else 0
     return {**p, "rule": rule, "dictator": j, "tiebreak": _alts(data.get("tiebreak"), n, "tiebreak"),
             "voter": _int(data.get("voter"), "voter", 0, MAX_VOTERS - 1)}
 
@@ -345,7 +350,7 @@ def _manip_setup(n: int, ballots: Sequence[Sequence[int]], counts: Sequence[int]
         raise SchemaError("the tie-break order must be a permutation and the voter must exist")
     out: Produced = {**_enc_profile(n, ballots, counts), "rule": rule}
     if dictator is not None:
-        if not 0 <= dictator < MAX_VOTERS:
+        if not 0 <= dictator < len(P):
             raise SchemaError("dictator index out of range")
         out["dictator"] = dictator
     out.update({"tiebreak": list(tiebreak), "voter": voter})

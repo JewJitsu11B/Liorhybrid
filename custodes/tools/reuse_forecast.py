@@ -74,9 +74,9 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
         unit(f"library ({len(mods)} modules)", host, mods, {})
     files = [p for pat in cast(list[str], cfg.get("files", [])) for p in sorted(t.root.glob(pat))]
     if files:
-        mods = [f"G3File{i}" for i in range(len(files))]
-        srcs = {m: p.read_text(encoding="utf-8") for m, p in zip(mods, files)}
-        pathb("standalone files", host, mods, srcs)
+        texts = [p.read_text(encoding="utf-8") for p in files]
+        srcs = {g3.content_module("G3File", s): s for s in texts}
+        pathb("standalone files", host, sorted(srcs), srcs)
         direct = [k for k in c.lg.units if c.lg.unit_alive(k) is not None]
         reason = ("batch composition needs compiling (not done); no code version is eligible for compat "
                   f"({len(c.versions)} committed versions, none with today's checking code)"
@@ -88,7 +88,8 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
         from custodes_cert import emit, heartbeats
         certs = sorted(q for d in cast(list[str], cast(Table, t.cfg.get("certs", {})).get("dirs", []))
                        for q in (t.root / d).glob("*.json"))
-        for i, p in enumerate(certs):
+        seen: set[str] = set()
+        for p in certs:
             try:
                 declared = heartbeats.declared(p)
             except heartbeats.HeartbeatError as e:
@@ -96,7 +97,10 @@ def g3_rows(c: keycompat.G3Compat, target: Path) -> list[Row]:
                              "status": keycompat.RECOMPUTE, "reason": f"heartbeat declaration refused: {e}"})
                 continue
             src, _ = emit.emit(json.loads(p.read_text()), max_heartbeats=declared)
-            mod = f"G3Cert{i}"
+            mod = g3.content_module("G3Cert", src)
+            if mod in seen:             # G3 checks one source once
+                continue
+            seen.add(mod)
             unit(f"cert {p.name}", CUSTODES / "lean", [mod], {mod: src})
     return rows
 

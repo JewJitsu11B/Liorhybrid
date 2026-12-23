@@ -6,7 +6,8 @@
 # A file goes here only with the reason it cannot run on a runner, never because it fails.
 # Not listed: tests that skip themselves at run time for a tool outside these three (cadabra2, a Tk display,
 # pdflatex or pdftotext, the Rust custodiet command); on a runner they report SKIPPED with that reason.
-# The entries below are exactly the tests that skip for a missing Lean toolchain in a run without one.
+# A test marked lean_kernel is listed here or skips itself where the toolchain is missing; tests/test_ci_job.py
+# names one that does neither.
 
 [[file]]
 path = "test_declcert.py"
@@ -35,6 +36,14 @@ tests = [
 ]
 
 [[file]]
+path = "test_emit_imports.py"
+marker = "lean"
+why = "compiles one certificate per spec under two headers: needs the Lean toolchain (elan)"
+tests = [
+  "test_same_declarations_as_under_the_whole_library",
+]
+
+[[file]]
 path = "test_g3_run_record.py"
 marker = "lean"
 why = "G3 units replayed by the Lean kernel: needs the Lean toolchain (elan)"
@@ -44,11 +53,33 @@ tests = [
 ]
 
 [[file]]
+path = "test_header_compare.py"
+marker = "lean"
+why = "compiles planted pairs of modules and compares their declarations: needs the Lean toolchain (elan)"
+tests = [
+  "test_a_theorem_name_in_two_modules_does_not_hide_a_difference",
+  "test_planted_differences_are_found",
+]
+
+[[file]]
 path = "test_heartbeats.py"
 marker = "lean"
 why = "the G2 fixtures run the axiom audit with lake"
 tests = [
   "test_g2_sabotage_is_caught_by_g0",
+]
+
+[[file]]
+path = "test_lemma_certify.py"
+marker = "lean"
+why = "a toy Lean project read by the real toolchain, and one theorem certified by the real kernels: needs the Lean toolchain (elan)"
+tests = [
+  "test_a_project_cannot_change_how_a_statement_reads",
+  "test_a_name_cannot_read_like_a_statement",
+  "test_the_root_module_cannot_hold_another_theorem_of_that_name",
+  "test_a_false_theorem_behind_a_notation_is_refused",
+  "test_a_module_of_the_project_cannot_stand_for_the_root",
+  "test_a_real_theorem_is_certified",
 ]
 
 [[file]]

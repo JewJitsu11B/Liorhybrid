@@ -25,6 +25,11 @@ impl LeanKernel {
 
 const ALLOWED: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
 
+/// The runner's lines about an accepted certificate that it could not store (ruling R040; certstore.NOT_STORED).
+fn not_stored(stderr: &str) -> impl Iterator<Item = &str> {
+    stderr.lines().filter(|l| l.contains("ACCEPTED BUT NOT STORED"))
+}
+
 impl Checker for LeanKernel {
     fn check<T: Certifiable>(&self, c: Candidate<T>) -> Result<Certified<T>, Rejection> {
         let cert = c.0.certificate();
@@ -46,6 +51,10 @@ impl Checker for LeanKernel {
             .current_dir(&root)
             .output()
             .map_err(|e| Rejection::Error(format!("cannot run {}: {e}", self.python)))?;
+        // The verdict stands, but it must not be all that is heard.
+        for line in not_stored(&String::from_utf8_lossy(&out.stderr)) {
+            eprintln!("{line}");
+        }
         let rec: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| {
             Rejection::Error(format!(
                 "runner output is not JSON ({e}); stderr: {}",
