@@ -16,7 +16,7 @@ No code is shared with the generator or with lean/Custodes/Semiotics/Histories.l
 
 An entry is one sidecar. `recheck` returns None or a named reason. The entries of the corpus must pass, and each false one of
 PLANTED must be refused for its named reason. A claim must be, word for word, the sentence made here from what was decided. The
-texts `order`, `assumptions` and `scope` are not read here; the tests pin them.
+texts `order`, `source`, `citation_status`, `assumptions` and `scope` are not read here; the tests pin them.
 
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
 
@@ -56,7 +56,10 @@ FIRST, SECOND = [0, 1, 3], [0, 2, 3]
 VERDICTS = {"carried_alike": ("histories_agree", 3, "carry every reading alike"),
             "not_carried_alike": ("same_steps_other_order", 0, "carry no reading alike"),
             "one_carried_alike": ("histories_one_reading", 1, "carry exactly one reading alike, the reading {}")}
-KEYS = {"first", "second", "loop", "first_product", "second_product", "loop_product", "alike"}
+WITNESS = {"first", "second", "loop", "first_product", "second_product", "loop_product", "alike"}
+# the keys of an entry; one more or one less is refused
+KEYS = {"family", "module", "decl", "kind", "edges", "values", "witness", "order", "source", "citation_status", "assumptions", "claim",
+        "scope", "expected", "expected_verdict"}
 npass = nfail = 0
 
 
@@ -124,7 +127,7 @@ def decide(side: Side) -> str | None:
     claim = (f"the history 0, 1, 3 with the steps {shown(side['values'][:2])} and the history 0, 2, 3 with the steps "
              f"{shown(side['values'][2:])} {words.format(*alike)}: the products are {NAME[a]} and {NAME[b]}, the loop 0, 1, 3, 2, 0 is "
              f"{NAME[around]}")
-    for key in sorted(set(w) - KEYS):
+    for key in sorted(set(w) - WITNESS):
         if key == "relabeling":
             h = [RELABELINGS[x] for x in w[key]]
             if len(h) != 4 or any(f[h[j][x]] != h[i][x] for (i, j), f in g.items() for x in range(3)):
@@ -150,7 +153,8 @@ def recheck(side: Side) -> str | None:
     try:
         if side["kind"] != "histories" or side["expected"] != "ACCEPT" or side["expected_verdict"] not in VERDICTS:
             return f"unknown_claim: {side['kind']}, {side['expected_verdict']}, expected {side['expected']}"
-        return decide(side)
+        wrong = set(side) ^ KEYS
+        return f"malformed: the keys {sorted(wrong)}" if wrong else decide(side)
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:
         return f"malformed: {type(e).__name__}: {e}"
 

@@ -15,7 +15,7 @@ No code is shared with the generator or with lean/Custodes/Semiotics/Readings.le
 
 An entry is one sidecar. `recheck` returns None or a named reason. The entries of the corpus must pass, and each false one of
 PLANTED must be refused for its named reason. A claim must be, word for word, the sentence made here from what was decided. The
-texts `order`, `assumptions` and `scope` are not read here; the tests pin them.
+texts `order`, `source`, `citation_status`, `assumptions` and `scope` are not read here; the tests pin them.
 
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
 
@@ -56,6 +56,9 @@ THEOREMS = {"scale_coherent": ("scale", {"one_reading_exists"}), "scale_slogan":
             "scale_length_matters": ("scale", {"one_reading_exists", "no_common_reading"}),
             "perm_coherent": ("relabeling", {"one_reading_exists"}), "perm_slogan": ("relabeling", {"no_common_reading"}),
             "perm_loop_with_reading": ("relabeling", {"one_reading_exists"})}
+# the keys of an entry; one more or one less is refused
+KEYS = {"family", "module", "decl", "kind", "values", "witness", "order", "source", "citation_status", "assumptions", "claim",
+        "scope", "expected", "expected_verdict"}
 ENTRIES = {"scale_coherent", "scale_slogan", "scale_length_3", "scale_length_5", "perm_coherent", "perm_slogan",
            "perm_loop_with_reading"}
 npass = nfail = 0
@@ -247,6 +250,9 @@ def recheck(side: Side) -> str | None:
         kind, verdict = side["kind"], side["expected_verdict"]
         if not any(kind == k and verdict in vs for k, vs in THEOREMS.values()) or side["expected"] != "ACCEPT":
             return f"unknown_claim: {kind}, {verdict}, expected {side['expected']}"
+        wrong = set(side) ^ (KEYS | {"length" if kind == "scale" else "edges"})
+        if wrong:
+            return f"malformed: the keys {sorted(wrong)} of a {kind} entry"
         why = recheck_scale(side) if kind == "scale" else recheck_relabeling(side)
         theorem = THEOREMS.get(side["decl"].removeprefix("Custodes.Semiotics.Readings."), ("", set[str]()))
         if why is None and (theorem[0] != kind or verdict not in theorem[1] or (side["family"], side["module"]) != (FAMILY, MODULE)):

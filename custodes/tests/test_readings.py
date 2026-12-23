@@ -217,6 +217,14 @@ def test_a_claim_with_one_more_sentence_is_refused(added: str) -> None:
             assert str(CHK.recheck({**side, "claim": claim})).startswith("claim_mismatch: decided is: " + side["claim"]), (name, claim)
 
 
+def test_an_entry_has_exactly_the_keys_of_its_kind() -> None:
+    for name, side in ENTRIES.items():
+        for key in side:
+            assert CHK.recheck({k: v for k, v in side.items() if k != key}) is not None, (name, key)
+        for key in {"spec_id", "probability", "length", "edges"} - set(side):
+            assert str(CHK.recheck({**side, key: 5})).startswith(f"malformed: the keys ['{key}']"), (name, key)
+
+
 @pytest.mark.parametrize("stem,key", [("scale_slogan", "without_01"), ("perm_slogan", "without_01"), ("perm_slogan", "loop"),
                                       ("scale_coherent", "positions"), ("perm_coherent", "reading"), ("scale_slogan", "triangle_sum"),
                                       ("perm_coherent", "relabeling"), ("perm_loop_with_reading", "loop"),
