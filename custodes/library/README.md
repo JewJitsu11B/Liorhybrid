@@ -81,11 +81,16 @@ python3 -m custodes_cert.certstore missing
 - The certificate is about the declarations in its lines. The source is named by its hash. What the source's text means
   is decided by the notations and macros of the project, and `module` reads no statement from it: a project can have
   `theorem T : 1 = 2` declare `True`. A theorem certificate, below, holds the statement itself. A theorem of the source that
-  the module does not hold is named as `not covered`; one that a macro declares is not seen.
+  the module does not hold is named as `not covered`. The source is read as text for this, so three kinds are missed:
+  one that a macro declares; one after an interpolated string with an escaped quote inside `{ }`; and one whose name the
+  module already holds for another reason, a field of a structure for example. Only the declarations in the lines were
+  checked.
 - `check` runs no Lean. It recomputes every key and source hash and refuses a changed statement, name, kind,
   dependency, pin or source, a theorem of the source that is not in the file (compared by full name), and a duplicate
   or dropped line. Each record holds the hash of all of itself, so any edited field is refused; a forger who computes
-  that hash again is stopped only where a field can be derived.
+  that hash again is stopped only where a field can be derived. A package that is given by a path and builds into a
+  folder of its own (`buildDir` or `leanLibDir` in its lakefile) is not among the recorded sources: `check` does not
+  notice when it changes. `module`, run again, does.
 - A tool record holds the Lean text that was checked, and `check` compares its hashes, result and certificate with that
   text. Whether this checkout's emitter still gives the same text is a separate state: `another emitter` (or `no
   emitter`) is said by `check` and `missing`, and the record stands.
@@ -114,8 +119,10 @@ nothing. If it cannot be stored, the same is said as for a tool certificate, and
   that one is compiled, and could give it another DECL. A second declaration of a name that Lean has, `propext` or `Eq` for
   example, is refused both times.
 - A name can be written like a statement, `«1 = 2»`. Lean leaves the quotes away in some cases (a `✝` in the name, a private
-  name, a name made by a macro, one after `#` or `?`). A statement with such a name is refused, and one with signs that nobody
-  sees or that turn the text around. Letters of two alphabets that look alike are not found.
+  name, a name made by a macro, one after `#` or `?`). A statement with such a name is refused, and one with control or
+  format signs (Unicode classes Cc, Cf, Zl and Zp), which nobody sees or which turn the text around. Not found are other
+  signs without a shape of their own (U+034F, U+3164, U+FE00), spaces of another kind, and letters of two alphabets that
+  look alike.
 - `statement_pp` leaves out instances and implicit arguments, as always in Lean, and with a suitable instance `2 + 2 = 5`
   is true. `statement_full` is the same statement with everything shown. Where a text is too long for Lean's printer,
   `⋯` stands for the rest.
