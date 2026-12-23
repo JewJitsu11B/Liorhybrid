@@ -10,27 +10,36 @@ or that speaks of sets of points only ("the processes agree as sets"): it passes
 theorem. That costs an honest document a citation; an exception would let a claim about the process through.
 
 The two kinds of name are read in opposite ways. An image theorem counts as cited wherever its name stands: in a
-comment, a label, an argument of any command, also with emphasis, a joint or a comment inside the name, with a blank or a
-line break after one of its underscores, or in capital letters; the words about the process are read in the same way. A
-clock theorem counts as cited only where a reader is shown to see it. The default is not visible: what shows a text is in
-the closed lists below, and a text that can be read in two ways is read in the way that hides more.
+comment, a label, a path, an argument or the name of any command, also with emphasis, a joint, a comment or a command that
+prints nothing inside the name, with a blank or a line break after one of its underscores, or in capital letters; the words
+about the process are read in the same way. A clock theorem counts as cited only where a reader is shown to see it. The
+default is not visible: what shows a text is in the closed lists below, and a text that can be read in two ways is read in
+the way that hides more.
 
 LaTeX shows plain text, the arguments in `SHOWN_ARGS`, `VERBATIM_ARGS` and `CITE_NOTES`, and the content of the
 environments in `SHOWN_ENVS` and `VERBATIM_ENVS`; the signs, fonts, sizes and spaces in `BARE` hide nothing. It does
 not show
-- what belongs to any other command: the star, [...], (...) and groups that follow it, and where a group is missing (one
-  is due, or as many as the document's own definition says) the next command with its arguments or the next letter; the
-  rest of a group or environment (a formula is none) that opens with such a command, which may be a declaration; the
-  rest of a group after \\cmd<...>; any other environment;
+- what belongs to any other command: the star, [...], (...) and groups that follow it, a text as in |a|, +a+ or !a!, and
+  where a group is missing (one is due, or as many as the document's own definition says) the next command with its
+  arguments or the next letter; the rest of a group or environment (a formula is none) that opens with such a command,
+  which may be a declaration; the rest of a group after \\cmd<...>, and in the text of the document after a command with
+  an @ in its name; any other environment;
 - a listed command or environment that the document defines itself, also by \\csname. A command of one argument keeps its
   place if \\newcommand, \\renewcommand, \\providecommand, \\DeclareRobustCommand or \\def defines it by a text that shows
   `#1`, an environment if \\newtheorem declares it;
 - in its group, what follows a command of the document whose own text hides what comes after it (a color, an open box,
-  half a conditional), or whose arguments are not groups and options; everything after a hook (\\AtBeginDocument,
-  \\AddToHook, \\everypar and the like) with such a text;
+  half a conditional), that is a font, or whose arguments are not groups and options; the same for such a command, a color
+  that is not dark or a command in `FADES` in an argument of a command that is not listed, as in \\lowercase{\\color{white}},
+  unless `LOCAL` names it, and for one that \\csname, \\csuse, \\UseName or \\@nameuse calls by its name;
+- everything after a hook (\\AtBeginDocument, \\AddToHook, \\everypar and the like) with such a text, and after a
+  definition that gives such a text to a command that LaTeX may use itself: one in `BARE` or `_INNER`, one with an @ in its
+  name, or one that the document changes and has not defined before; the parts in `_BUILT` (footnotes, headings, lists,
+  links and all other things that LaTeX builds) once a command of `_INNER` or with an @ in its name is defined by a text
+  that does not show all its arguments;
 - options; the content of a list, box, listing, caption, table or theorem that has, there or for the whole document, a
-  setting that is not in `OPTIONS`; links if the document sets a link color that is not dark; what stands on the line of
-  \\begin{lstlisting}, \\begin{Verbatim} or \\begin{minted};
+  setting that is not in `OPTIONS`; links if the document sets a link color that is not dark, links to files also if it
+  sets colorlinks and no color for them; what stands on the line of \\begin{lstlisting}, \\begin{Verbatim} or
+  \\begin{minted};
 - a footnote in a box, a formula, a table or a float, which LaTeX loses: one that is not in plain text or in `NOTES_IN`;
   a figure or table in multicols; \\lstinline in the label of an \\item; the heading of a \\paragraph or \\subparagraph
   if an unlisted command or environment or a color that is not dark follows before any text, as LaTeX typesets it with
@@ -53,7 +62,8 @@ it; nor what other dialects hide: {#a}, {.a}, {: a}, {{a}}, {% a %}, {% comment 
 
 What the rule does not see (it is a floor for documents, not a proof about them):
 - a claim split over two paragraphs (a list item after a blank line is one), and a claim in words outside the lists
-  below, also one with other words or punctuation inside the phrase;
+  below ("the processes are not different"), also one with more words, or with other punctuation than brackets and a
+  pair of commas, inside the phrase;
 - a paragraph that cites a clock theorem and still claims the sameness;
 - a name or phrase that a macro builds or prints, or that is written with character codes or look-alike letters;
 - text hidden by other means than the ones above, for example by a declaration of a style file that stands within a
@@ -91,17 +101,45 @@ _NOUN = (r"(?:process(?:es)?|dynamics|dynamical\s+systems?|trajector(?:y|ies)|hi
 _STOP = (r"(?:of|under|from|for|by|with|without|in|on|at|as|to|but|not|no|nor|yet|while|whereas|although|though|despite"
          r"|different|distinct|other|another|differing|unequal|whose|which|that|does|do|is|are|have|has)")
 _WORD = rf"(?!{_STOP}\b)[A-Za-z][\w'-]*"
-_BETWEEN = rf"(?:\s+(?:{_WORD}|\({_WORD}\)))"
-_SAME_NOUN = re.compile(rf"\b{_SAME}{_BETWEEN}{{0,3}}[\s\u2013\u2014-]+{_NOUN}\b", re.IGNORECASE)
-# "the processes are the same", "their dynamics coincide", "the trajectories of the two curves were identical in time"
-_IS = r"(?:are|is|was|were|be|been|being|remain(?:s|ed)?|stay(?:s|ed)?)"
-_NOUN_SAME = re.compile(rf"\b{_NOUN}\b(?:\s+[A-Za-z][\w'-]*){{0,6}}?\s+(?:{_IS}(?:\s+{_WORD}){{0,4}}?\s+{_SAME}\b"
-                        r"|(?:coincid(?:e|es|ed|ing)|agree(?:s|d|ing)?)\b|(?:do|does|did)\s+not\s+differ\b)", re.IGNORECASE)
+# what counts as one word inside a phrase: also a number, a formula and a remark in brackets
+_ROUNDS = r"\((?:[^()]|\([^()]*\)){0,80}\)"
+_PIECE = rf"(?:[^\s.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS})+"
+_TERM = rf"(?!{_STOP}\b){_PIECE}"
+_IN_LIST = rf"(?:(?![A-Za-z]){_PIECE}|[A-Za-z]),(?=\s+(?:(?:and|or)\s+)?(?:[^\sA-Za-z]|[A-Za-z]\b))"   # (1,1), (2,2) and (3,3)
+_ASIDE = rf",(?:[^.,;:!?()|&]|[.,:](?=[^\s.,;:!?()|&])|{_ROUNDS}){{1,120}},"                          # a remark between commas
+_SAME_NOUN = re.compile(rf"\b{_SAME}(?:\s+{_TERM}){{0,3}}[\s\u2013\u2014-]+{_NOUN}\b", re.IGNORECASE)
+# "the processes (1,1) and (2,2) are the same", "their dynamics, as shown, coincide", "the trajectories were identical in time"
+_IS = (r"(?:are|is|was|were|be|been|being|remain(?:s|ed)?|stay(?:s|ed)?|becomes?|became|seem(?:s|ed)?|appear(?:s|ed)?"
+       r"|look(?:s|ed)?|prove(?:s|d)?)")
+_AGREE = r"(?:coincid(?:e|es|ed|ing)|agree(?:s|d|ing)?|match(?:es|ed|ing)?|equals(?=\s+(?:the|that|those)\b))"
+_NOT_DIFFER = r"(?:not|cannot|never|nowhere|[a-z]+n['\u2019]t)\s+differ"
+_NOUN_SAME = re.compile(rf"\b{_NOUN}\b(?:\s+(?:{_IN_LIST}|{_PIECE})){{0,6}}?(?:{_ASIDE}|,)?\s+(?:{_IS}(?:\s+{_TERM}|{_ASIDE}){{0,5}}?"
+                        rf"(?:\s+as)?(?:\s+the)?\s+(?:{_SAME}|shared|identified)\b|{_AGREE}\b|(?:[a-z]+\s+)?{_NOT_DIFFER}\b)",
+                        re.IGNORECASE)
+# "they are identical as processes", "equal as sets and as motions", "the same in their dynamics", "agree in image and motion"
+_AS_NOUN = re.compile(rf"\b(?:{_SAME}|{_AGREE}|{_NOT_DIFFER})(?:(?:,?\s+(?:only|both))?(?:\s+as(?:\s+{_WORD}){{1,3}}?)?\s+as"
+                      rf"(?:\s+{_TERM}){{0,2}}\s+{_NOUN}|\s+in\s+(?:their|its)(?:\s+{_TERM}){{0,2}}\s+{_NOUN}"
+                      rf"|(?:,?\s+both)?\s+in(?:\s+{_WORD}\s+and(?:\s+in)?)?\s+(?:dynamics|motion|evolution|history))\b",
+                      re.IGNORECASE)
 # "the images of the two processes are equal" speaks of the images: such a phrase is left out before _NOUN_SAME reads
 _OF_NOUN = re.compile(rf"\b(?:images?|ranges?|point\s+sets?|points?|pictures?|shapes?)\s+of(?:\s+{_WORD}){{0,3}}\s+{_NOUN}\b",
                       re.IGNORECASE)
-# "the images are equal, and so are the processes"
-_SO = re.compile(rf"\bso\s+(?:are|is|was|were|do|does|did)(?:\s+{_WORD}){{0,4}}\s+{_NOUN}\b", re.IGNORECASE)
+# "the images are equal, and so are the processes", "hence also the processes", "and the processes (1,1) and (2,2) too"
+_ALSO = r"(?:also|likewise|even|therefore|thus|hence|with\s+(?:them|it))"
+_NAMES = rf"(?:\s+(?:{_IN_LIST}|(?![A-Za-z]){_PIECE}|and|or|[A-Za-z]\b)){{0,5}}"
+_SO = re.compile(rf"\bso\s+(?:are|is|was|were|do|does|did)(?:\s+{_TERM}){{0,4}}\s+{_NOUN}\b"
+                 rf"|\b(?:{_SAME}|{_AGREE})\b[^.;!?]{{0,60}}?\s(?:and|hence|thus|so|therefore)\s+"
+                 rf"(?:{_ALSO}(?:\s+{_TERM}){{0,3}}\s+{_NOUN}{_NAMES}|(?:{_TERM}\s+){{1,4}}?{_NOUN}{_NAMES}\s+(?:too|also|as\s+well))"
+                 r"(?=\s*(?:[.,;:!?)]|$))", re.IGNORECASE)
+# "the equality of the processes", "we identify the motions", "no difference between the dynamics", "the same holds for the
+# history"; "dynamically equivalent"; "they evolve in the same way"
+_IN_WORDS = re.compile(rf"\b(?:(?:equality|identity|sameness|equivalence|coincidence|agreement)\s+(?:of|between)"
+                       rf"|identif(?:y|ies|ied|ying)|no\s+(?:{_WORD}\s+)?difference\s+(?:between|in|of)"
+                       r"|same\s+(?:(?:also|then|thus|therefore|hence)\s+)?(?:holds|goes|applies"
+                       rf"|(?:is|are)\s+(?:{_WORD}\s+)?true)(?:\s+{_WORD})?\s+(?:of|for|to|with))(?:\s+{_TERM}){{0,4}}\s+{_NOUN}\b"
+                       rf"|\bdynamically\s+(?:the\s+)?{_SAME}\b|\b{_SAME}(?:\s+{_TERM}){{0,2}}\s+dynamically\b"
+                       rf"|\b(?:evolv|mov)(?:e|es|ed|ing)\s+(?:in\s+(?:{_WORD}\s+)?the\s+same\s+(?:way|manner)|identically|alike)\b",
+                       re.IGNORECASE)
 # "they share a process", "sharing their dynamics"
 _SHARE = re.compile(rf"\b(?:share|shares|shared|sharing)\s+(?:(?:a|an|one|the|their|its|all)\s+){{0,2}}{_NOUN}\b", re.IGNORECASE)
 
@@ -123,7 +161,7 @@ SHOWN_ENVS: dict[str, int] = {
     **dict.fromkeys("document abstract itemize enumerate description quote quotation center flushleft flushright figure table"
                     " small footnotesize sloppypar samepage landscape titlepage tcolorbox".split(), 0),
     **dict.fromkeys("theorem lemma proposition corollary definition remark example proof axiom question claim conjecture fact"
-                    " observation assumption notation principle problem solution exercise case".split(), 0),
+                    " observation assumption notation principle problem exercise case".split(), 0),
     **dict.fromkeys("equation align gather multline eqnarray displaymath aligned split cases".split(), 0),
     **dict.fromkeys(("tabular", "array", "longtable", "minipage", "multicols"), 1), "tabularx": 2, "xltabular": 2}
 VERBATIM_ENVS: dict[str, int] = {"verbatim": 0, "Verbatim": 0, "lstlisting": 0, "minted": 1}
@@ -179,16 +217,28 @@ _EATS = frozenset("hbox vbox vtop setbox sbox savebox write special message def 
                   " uppercase lowercase foreach".split())
 _GROUPS = {"endgroup": "begingroup", "egroup": "bgroup"}
 _LAST = frozenset(("endinput", "enddocument", "stop", "bye", "@@end"))   # nothing after one of these is typeset
-FADES = frozenset(("transparent", "nullfont", "rowcolors", "blendcolors", "maskcolors"))   # what follows in the group may not be seen
+# commands after which a text in the same group may not be seen or not be read
+FADES = frozenset("transparent nullfont rowcolors blendcolors maskcolors pgfsetcolor pgfsetfillcolor pgfsetfillopacity usefont"
+                  " fontfamily fontencoding fontspec addfontfeature addfontfeatures ExplSyntaxOn SaveVerb".split())
+# unlisted commands that typeset an argument on its own, so that a color in it does not go on after it, or do not typeset it
+LOCAL = frozenset("makebox framebox fcolorbox raisebox rotatebox scalebox resizebox reflectbox adjustbox tcbox marginpar multirow"
+                  " makecell thead shortstack centerline textsuperscript textsubscript ensuremath smash phantom hphantom vphantom"
+                  " rlap llap sout hyperlink title subtitle author date thanks institute fancyhead fancyfoot lhead chead rhead"
+                  " lfoot cfoot rfoot node tikz titleformat endcsname".split())
 # what a footnote can stand in; LaTeX loses one in a box, a float, a table or a formula
 NOTES_IN = frozenset(("emph textit textbf texttt textsf textrm textsc textsl textup textmd textnormal lean code textcolor href"
                       " hyperref section subsection subsubsection paragraph subparagraph document abstract itemize enumerate"
                       " description quote quotation center flushleft flushright small footnotesize sloppypar samepage theorem"
                       " lemma proposition corollary definition remark example proof axiom question claim conjecture fact"
-                      " observation assumption notation principle problem solution exercise case minipage tcolorbox").split())
+                      " observation assumption notation principle problem exercise case minipage tcolorbox").split())
+_BY_NAMES = frozenset(("csname", "csuse", "UseName", "@nameuse"))   # these execute the command that is named in their argument
 # after one of these any character can mean, and any text can show, something else
-CODES = ("catcode", "special", "pdfliteral", "pdfextension", "pdfrender", "output", "shipout")
+CODES = ("catcode", "special", "output", "shipout", "aftergroup", "afterassignment", "directlua", "latelua", "luaexec", "pdfliteral",
+         "pdfextension", "pdfrender", "pdfcolorstack", "pdfsetmatrix", "pdfmapline", "pdfmapfile", "pdfobj", "pdfannot", "pdfoutline",
+         "pdfstartlink", "pdfximage", "pdfxform")
 _ENV_ARGS = {**SHOWN_ENVS, **VERBATIM_ENVS}
+# what LaTeX typesets through commands of its own with an argument, which a document can define anew
+_BUILT = frozenset((*_APART, *VERBATIM_ARGS, "href", "hyperref", *_ENV_ARGS)) - {"document"}
 _MATH_ENVS = frozenset("equation align gather multline eqnarray displaymath aligned split cases array".split())
 _KEYED = frozenset(("itemize", "enumerate", "description", "tcolorbox", *VERBATIM_ENVS))   # their options are settings
 # a command that makes such settings for the whole document -> where they apply
@@ -197,7 +247,7 @@ _SETS = {"setlist": ("itemize", "enumerate", "description"), "tcbset": ("tcolorb
          "newcolumntype": ("tabular", "array", "longtable", "tabularx", "xltabular"),
          "newtheoremstyle": ("theorem", "lemma", "proposition", "corollary", "definition", "remark", "example", "axiom",
                              "question", "claim", "conjecture", "fact", "observation", "assumption", "notation", "principle",
-                             "problem", "solution", "exercise", "case")}
+                             "problem", "exercise", "case")}
 _WORDS_IN = {"newcolumntype": 2, "newtheoremstyle": 4}   # in the first groups of these stand words, not settings
 
 NOTHING = "\u2060"   # stands for each character that shows nothing; _plain() drops it, so what it splits is one word
@@ -254,10 +304,15 @@ def _end(what: re.Pattern[str], text: str, at: int) -> int:
 
 # ---- LaTeX
 
+_END_NAME = re.compile(r"\\endcsname\s*=?\s*")
+_BODY = re.compile(r"\\begin\s*\{document\}")
 _NOT_COND = frozenset("iff ifthenelse iftoggle ifbool ifstrequal ifstrempty ifdefempty ifblank ifdef ifundef ifcsdef".split())
 _PRIMITIVE = frozenset("if ifcat ifnum ifdim ifodd ifvmode ifhmode ifmmode ifinner ifvoid ifhbox ifvbox ifx ifeof iftrue iffalse"
                        " ifcase ifdefined ifcsname iffontchar unless".split())
 _NEW_TRUTH = re.compile(r"\\(?:let|[egx]?def|(?:re)?newcommand)\s*\{?\s*\\if(?:true|false)(?![A-Za-z@])")
+# commands that can hide what follows them, or that say what follows them is
+_ACTING = FADES | _EATS | _PRIMITIVE | _LAST | _BY_NAMES | frozenset((
+    *CODES, "color", "pagecolor", "cellcolor", "rowcolor", "columncolor", "fontsize", "fi", "else", "or", "begin", "end"))
 _LEX = re.compile(r"\\(?P<word>[A-Za-z@]+)|\\.|%[^\n]*(?:\n[ \t]*)?|[{}]", re.S)
 _SKIM = re.compile(r"\\([A-Za-z@]+)|\\.|%[^\n]*|[{}]", re.S)
 _LET = re.compile(r"\s*\\(?:[A-Za-z@]+|.)\s*=?\s*(?:\\(?:[A-Za-z@]+|.))?")
@@ -268,25 +323,43 @@ _IN_ARGUMENT = re.compile(rf"\*?{_OPTION}\s*")
 _TOKEN = re.compile(rf"\\(?P<be>begin|end){_B}\{{(?P<env>[^{{}}]*)\}}|\\(?P<word>[A-Za-z@]+)|\\.|[{{}}]|\$\$?", re.S)
 _BRACKETS = re.compile(r"\\.|[\[\]{}]|\n[ \t]*\n", re.S)
 _OTHER_ARGUMENT = re.compile(rf"{_B}\*|\([^()\n]*\)(?={_B}[\[({{])|{_B}(?:#\d)+(?={_B}\{{)")
+_ROUND = re.compile(r"\((?:[^()]|\([^()]*\))*?\)")
 _HAS_ARGUMENT = re.compile(r"\*?(?:\[|[ \t]*\{)")
 _OVERLAY = re.compile(r"<[^<>\n]*>")
 _COMMAND = re.compile(r"\\([A-Za-z@]+)\*?")
 _COMMA = re.compile(r",(?![^{}]*\})")
+_NEW_LINE = re.compile("\n")
 _CODE = re.compile(rf"\\(?:{'|'.join(CODES)})(?![A-Za-z@])(?!\s*\{{\s*papersize)|\^\^")
-_HOOK = re.compile(r"\\(?:AtBegin[A-Za-z]*|AfterEndPreamble|AddToHook[A-Za-z]*|every(?:par|math|display|[hv]box|cr))(?![A-Za-z@])\s*=?")
+_HOOK = re.compile(r"\\(?:At(?:Begin|EndPreamble)[A-Za-z]*|(?:After|Before)[A-Z][A-Za-z]*|AddToHook[A-Za-z]*"
+                   r"|every(?:par|math|display|[hv]box|cr))(?![A-Za-z@])\s*=?")
 _SET_COLOR = re.compile(r"\\color\s*\{([^{}]*)\}")
 _LINK_COLOR = re.compile(r"(?<![A-Za-z])(?:all|url|link|cite|file|menu|run)colors?\s*=\s*\{?\s*([^,{}\[\]]*)")
+_FILE_COLOR = re.compile(r"(?<![A-Za-z])(?:all|file)colors?\s*=")
+_COLORED_LINKS = re.compile(r"colorlinks(?!\s*=\s*\{?\s*false)")
+_FILE = re.compile(r"\s*(?:(?:run|file):|[^:#][^:]*\Z)")   # a target of \href that is a file, not an address
 _NEW_COLOR = re.compile(r"\\(definecolor|providecolor|colorlet)(?:\s*\[[^\]]*\])?\s*\{([^{}]*)\}(?:\s*\[[^\]]*\])?\s*\{([^{}]*)\}"
                         r"(?:\s*\{([^{}]*)\})?|\\(?:definecolor|providecolor|preparecolor|xdefinecolor)[a-z]*")
 # a command that defines, and the name after it: \newcommand{\x}, \def\x, \newenvironment{x}, \csdef{x}
-_DEFINES = re.compile(rf"\\(?P<how>[A-Za-z@]+(?:_\w+:\w*)?)\*?(?={_B}(?P<open>\{{?){_B}(?P<sign>\\?)(?P<name>[A-Za-z@]+|_)\*?"
-                      rf"{_B}(?P<shut>\}}?))")
-_DEFINER = re.compile(r"def|let|new|provide|declare|patch|appto|preto|command|cmd|environ|theorem|comment|tcolorbox|mdframed"
-                      r"|titleformat|^(?:cs|tl)_", re.I)
+_DEFINES = re.compile(rf"\\(?P<how>[A-Za-z@]+(?:_\w+:\w*)?)\*?(?={_B}(?:\[(?:[^\[\]]|\[[^\[\]]*\])*\]{_B})?(?P<open>\{{?){_B}"
+                      rf"(?P<sign>\\?)(?P<name>[A-Za-z@]+|_)\*?{_B}(?P<shut>\}}?))")
+_DEFINER = re.compile(r"def|let|new|provide|declare|patch|appto|preto|addto(?:@|$)|command|cmd|environ|theorem|comment|tcolorbox"
+                      r"|mdframed|titleformat|^(?:cs|tl)_|^font$", re.I)
 _NO_DEFINER = re.compile(r"^newtheorem$|style$|color(?!box)|counter$|cnt$|^new(?:block|length|box|savebox)$", re.I)
 _TELLS = frozenset(("newcommand", "renewcommand", "providecommand", "DeclareRobustCommand", "def"))   # see `_own_commands`
-_TAKES_NAME = re.compile(r"(?:def|command|commandx|cmd|let|let(?:ltx)?macro|copy)$", re.I)
-_BY_NAME = re.compile(r"\\csname\s*(?:end)?([A-Za-z@]+)|\\AddToHook[A-Za-z]*\s*\{(?:cmd|env)/([A-Za-z@]+)")
+_NAMED = r"(?:def|command|commandx|cmd|let(?:cs)?|let(?:ltx)?macro|copy|appto|preto|addto|addto@macro|font(?:family|face)?)$"
+_TAKES_NAME, _BEFORE_NAME = re.compile(_NAMED, re.I), re.compile(_NAMED + r"|^(?:re)?new|^(?:provide|declare)", re.I)
+_FONT = re.compile(r"(?:|new|DeclareFixed|(?:re)?new(?:font)?|setfont|providefont)(?:font|Font|family|face)$")   # \x is a font then
+# commands before a name that does nothing there, and those that give a command that exists another text
+_NAMING = re.compile(r"(?:let|[egx]?def|g?appto|g?preto|g@addto@macro|addto|font|(?:re)?new(?:robust)?(?:command|cmd)x?"
+                     r"|provide(?:robust)?(?:command|cmd)x?|DeclareRobustCommand|newfont(?:family|face)?|new(?:if|toks|dimen|skip|box"
+                     r"|count|length|savebox)|x?(?:appto|preto|patch)cmd|(?:New|Renew|Provide|Declare)(?:Expandable)?DocumentCommand)$")
+_CHANGES = re.compile(r"renew|(?:cs)?g?(?:appto|preto)$|x?(?:appto|preto|patch)cmd|g@addto@macro$|addto$", re.I)
+# commands whose arguments are the text of a definition
+_STORES = re.compile(r"(?:re)?new|provide|declare|x?(?:appto|preto|patch)cmd$|g?(?:appto|preto)$|addto$|g@addto@macro$"
+                     r"|.*(?:def|let)$", re.I)
+_INNER = frozenset(("descriptionlabel", "makelabel", "UrlFont", "footnoterule", "figurename", "tablename"))   # LaTeX uses these itself
+_HOOKED = re.compile(r"\\AddToHook[A-Za-z]*\s*\{(?:cmd|env)/([A-Za-z@]+)")
+_BY_NAME = re.compile(r"(?:\s|\*|\\expandafter(?![A-Za-z@]))*\\csname\s*([A-Za-z@]+)")   # after a command that defines
 # between the name and the text of a command that the document defines: the number of its arguments, their kinds or marks
 _HEAD = re.compile(rf"(?:{_B}\[(?P<count>\d)\](?P<default>{_B}\[[^\[\]]*\])?{_B}|{_B}(?P<marks>(?:#\d)+){NOTHING}*|{_B})\{{")
 _KINDS = re.compile(rf"{_B}\{{(?:[mos+\s]|O\{{[^{{}}]*\}})*\}}{_B}\{{")
@@ -301,6 +374,10 @@ def _lightness(model: str, spec: str) -> float | None:
     elif model in ("rgb", "RGB", "gray") and re.fullmatch(r"(?:\s*(?:\d+\.?\d*|\.\d+)\s*(?:,|$))+", spec):
         parts = [float(x) / (255 if model == "RGB" else 1) for x in spec.split(",")] * (3 if model == "gray" else 1)
     return sum(w * x for w, x in zip((0.2126, 0.7152, 0.0722), parts)) if len(parts) == 3 and max(parts) <= 1 else None
+
+
+def _shows_all(shown: str, count: int) -> bool:
+    return all(f"#{k}" in shown for k in range(1, count + 1))
 
 
 class _Latex(_Page):
@@ -331,6 +408,10 @@ class _Latex(_Page):
         self.fades: set[str] = known.fades if known else set()   # its commands after which a text may not be seen
         self.counts: dict[str, int] = known.counts if known else {}   # its commands -> number of their arguments
         self.named: dict[int, str] = {}      # place of a name in a definition, where it does nothing -> the command before it
+        self.leaks: set[int] = set()         # arguments of unlisted commands: a color in one can go on after it
+        m = _BODY.search(self.t)
+        self.body = self.n if known else m.start() if m else 0   # where the text of the document starts
+        self._names()
         if known is None:
             self._own_colors()
             self._own_settings()
@@ -586,51 +667,88 @@ class _Latex(_Page):
                 self.anew |= set(_SETS[m[1]])
         if not all(self._is("dark", m[1]) for m in _LINK_COLOR.finditer(self.t)):
             self.anew |= {"href", "hyperref", "url", "nolinkurl", *CITE_NOTES}
+        if _COLORED_LINKS.search(self.t) and not _FILE_COLOR.search(self.t):   # hyperref prints links to files in cyan then
+            self.anew.add("href to a file")
+
+    def _names(self) -> None:
+        """Finds the names in definitions, each of which does nothing at its place."""
+        for m in _DEFINES.finditer(self.t):
+            if m["sign"] and _NAMING.match(m["how"]):
+                self.named[m.start("sign")] = m["how"]
+                if m["how"] == "let" and (k := _LIKE.match(self.t, m.end("shut"))):
+                    self.named[k.start(1)] = "let"
 
     def _own_commands(self) -> None:
         """Each listed command and environment that the document defines goes to `anew`, except a command of one argument
         whose text shows `#1` and a group after it, and an environment declared by \\newtheorem; each command goes to
         `fades` whose own text hides what follows it, or whose arguments have another form than groups and options."""
         t = self.t
-        self.anew |= (named := {a or b for a, b in _BY_NAME.findall(t)})
-        self.fades |= named
+        named = set(_HOOKED.findall(t))
         texts: list[tuple[str, str]] = []    # commands that have to show `#1`, or an underscore
-        others: list[tuple[str, str]] = [("", t[a:b]) for m in _HOOK.finditer(t) for a, b in self._arguments(m.end(), self.n)[1]]
+        again: list[tuple[int, str]] = []    # the place and the text of each definition of a command that LaTeX may use itself
+        first: set[str] = set()              # the commands that the document has defined so far
+        others: list[tuple[str, str]] = []   # every command and its text, and under the name "" the texts of hooks
+        past = 0
+        for m in _HOOK.finditer(t):
+            if m.start() >= past:   # one inside another is read with that one
+                for a, past in self._arguments(m.end(), self.n)[1]:
+                    others.append(("", t[a:past]))
         for m in _DEFINES.finditer(t):
             how, name, j = m["how"], m["name"], m.end("shut")
             if not _DEFINER.search(how) or _NO_DEFINER.search(how) or how in BARE:
                 continue
+            if name in ("csname", "expandafter"):   # \expandafter\def\csname x\endcsname
+                named |= {x[1] for x in (_BY_NAME.match(t, m.start("sign")),) if x}
+                continue
             # {x} or {\x}, or \x, which before a group is a name only after a command that takes a name so
-            if not (m["shut"] if m["open"] else m["sign"] and (t[j:j + 1] != "{" or _TAKES_NAME.search(how))):
+            if not (m["shut"] if m["open"] else m["sign"] and (t[j:j + 1] != "{" or _BEFORE_NAME.search(how))):
                 continue
             k = (_LIKE if how.endswith("let") else _KINDS if "Document" in how else _HEAD).match(t, j)
             text = "" if k is None else k[1] if how.endswith("let") else t[k.end():self.close.get(k.end() - 1, (0, 0))[0]]
-            if how in ("let", "edef", "gdef", "xdef", *_TELLS):
-                self.named[m.start("sign")] = how
-                if k is not None and how == "let":
-                    self.named[k.start(1)] = how
+            text = f"\\{text}" if how.endswith("letcs") else text
+            count = 0
             if k is not None:
                 count = (self.counts.get(k[1][1:], 0) if k.re is _LIKE else k[0].count("m") if k.re is _KINDS
                          else int(k["count"] or 0) - bool(k["default"]) + len(k["marks"] or "") // 2)
-                self.counts[name] = max(count, self.counts.get(name, 0))
+                self.counts[name] = max(count, self.counts.get(name, 0), 0 if _TAKES_NAME.search(how) else 1)
             if name == "_" or (k and SHOWN_ARGS.get(name) == (1, 0) and how in _TELLS and not k["default"]
                                and "1" in (k["count"], (k["marks"] or "")[1:])):
                 texts.append((name, text))
             else:
                 self.anew |= {name, name.removeprefix("end")}
             if _TAKES_NAME.search(how):
-                self.fades |= {name} if k is None else set()
+                self.fades |= {name} if k is None or _FONT.match(how) else set()
                 others.append((name, text))
+                inner = "@" in name or name in _INNER
+                if (inner or name in BARE or _CHANGES.match(how) and name not in first) and text != "\\color":
+                    again.append((m.start(), text))
+                if inner and (k is None or how == "let" or not _shows_all(self._alone(text), count)):
+                    self.anew |= _BUILT
+                first.add(name)
+        self.anew |= {x for name in named for x in (name, name.removeprefix("end"))}
+        self.fades |= named
         lost = {""}
         while lost:   # a definition can use another command of the document
             lost = {name for name, text in texts if name not in self.anew
                     and not re.search("_.*x$" if name == "_" else "#1.*x$", self._alone(text + "{x}"), re.S)}
             self.anew |= lost
+            others.reverse()   # so that a chain of definitions needs few rounds in either order
             new = {name for name, text in others if name not in self.fades and self._alone(text + "{} x")[-1:] != "x"}
             self.fades |= new
             lost |= new
+        found = True
+        while found:   # a command without an argument whose text ends with one that takes what follows
+            others.reverse()
+            found = False
+            for name, text in others:
+                if self.counts.get(name) == 0 and self._alone(text + " x")[-1:] != "x":
+                    self.counts[name], found = 1, True
         if "" in self.fades:   # a hook works from its place on
             self.hide(_end(_HOOK, t, 0), self.n)
+        for at, text in again:
+            if self._alone(text + "{} x")[-1:] != "x":
+                self.hide(at, self.n)
+                break
 
     def _alone(self, text: str) -> str:
         """What is shown of a text of this document that stands alone."""
@@ -640,7 +758,8 @@ class _Latex(_Page):
 
     def _read(self) -> None:
         t, at, past = self.t, 0, 0
-        groups = [[self.n, 0]]   # around a place: where each ends, and 1 as long as it showed nothing
+        # around a place: where each ends, 1 as long as it showed nothing, and where a declaration in it ends
+        groups = [[self.n, 0, self.n]]
         for m in _TOKEN.finditer(t):
             i, j = m.span()
             if i < past:   # in the options and arguments of an environment
@@ -654,18 +773,22 @@ class _Latex(_Page):
             if m["be"] == "begin":
                 name = m["env"].replace(NOTHING, "")
                 at = past = self._environment(name, i, j, end)
-                groups.append([min(self.close[i][0], end), int(name != "document" and name.rstrip("*") not in _MATH_ENVS)])
+                b = min(self.close[i][0], end)
+                groups.append([b, int(name != "document" and name.rstrip("*") not in _MATH_ENVS), b])
             elif m["be"]:
                 self.mark(i, j, " ")
                 if m["env"] == "document":
                     self.hide(i, self.n)
             elif m["word"] in _GROUPS.values() and not self.loose:
                 self.mark(i, j)
-                groups.append([min(self.close[i][0], end), 1])
+                groups.append([min(self.close[i][0], end), 1, min(self.close[i][0], end)])
+            elif m["word"] in _BY_NAMES:
+                self._by_name(m["word"], i, j, groups[-1])
             elif i in self.named and self.named[i] not in self.anew:
                 self.mark(i, j)
             elif m["word"]:
-                groups += [[b, 1] for _, b in reversed(self._command(m["word"], i, j, groups[-1]))]
+                reach = groups[-1][2]
+                groups += [[b, 1, reach if a - 1 in self.leaks else b] for a, b in reversed(self._command(m["word"], i, j, groups[-1]))]
             elif m[0][0] == "\\":
                 self._escaped(i, end)
             elif not self.loose:
@@ -676,7 +799,8 @@ class _Latex(_Page):
                     if m[0] != "{":
                         self._subscripts(k, self.close[k][0])
                         self._box(k, self.close[k][0])
-                    groups.append([min(self.close[k][0], end), int(m[0] == "{")])
+                    b = min(self.close[k][0], end)
+                    groups.append([b, int(m[0] == "{"), groups[-1][2] if k in self.leaks else b])
         self.hide(_end(_CODE, t, 0), self.n)
         for a, b in self.notes:
             if self.boxed[a - 1]:   # at its opening brace: a footnote in it is lost as well
@@ -732,6 +856,27 @@ class _Latex(_Page):
             self._box(j, a)
         return j
 
+    def _by_name(self, w: str, i: int, j: int, group: list[int]) -> None:
+        """Reads \\csname x\\endcsname, \\csuse{x} and the like: hides the name and, unless it is the one in a definition, what
+        belongs to a command that is not listed, or the rest of the group if \\x can be a command that hides what follows."""
+        t, end = self.t, group[0]
+        if w == "csname":
+            m = _END_NAME.search(t, j, end)
+            name, after = (t[j:m.start()], m.end()) if m else ("", end)
+        else:
+            _, args, after = self._arguments(j, end, 1)
+            name = t[slice(*args[0])] if args else ""
+        self.mark(i, j, " ")
+        self.hide(j, after)
+        known, part, _ = name.replace(NOTHING, "").strip().partition("#")
+        if i in self.named and self.named[i] not in self.anew:
+            if t.startswith("\\csname", after):   # \let\csname a\endcsname\csname b\endcsname
+                self.named[after] = self.named[i]
+        elif not known or "\\" in name or any(x.startswith(known) if part else x == known for x in _ACTING | self.fades):
+            self.hide(j, group[2])
+        else:
+            self._unlisted("", after, group, True)
+
     def _command(self, w: str, i: int, j: int, group: list[int]) -> list[Span]:
         """Reads the command `w` from i to j; `group` is the innermost group around it. Returns the [...] after it."""
         t, end, own = self.t, group[0], w in self.anew
@@ -747,8 +892,8 @@ class _Latex(_Page):
         first = t[slice(*args[0])].strip() if args and not opts and not own else ""
         if w in _LAST or w == "pagecolor" and not self._is("light", first):
             self.hide(0 if w == "pagecolor" else i, self.n)
-        elif _OVERLAY.match(t, j) or self._acts(w, first):
-            self.hide(j, end)
+        elif _OVERLAY.match(t, j) or self._acts(w, first) or not own and "@" in w.strip("@") and i >= self.body:
+            self.hide(j, group[2])
             self._recolor(i)
         elif w in ("color", "pagecolor", "cellcolor", "rowcolor", "columncolor", "fontsize"):
             self.hide(j, after)
@@ -764,9 +909,11 @@ class _Latex(_Page):
             after = j
             while after < end and t[after] != (";" if w == "tikz" else "{"):   # \tikz \node at (0,0) {...} node {...};
                 after = self.close[after][0] + 1 if after in self.close and t[after] == "{" else after + 1
+            if w in ("uppercase", "lowercase"):
+                self.leaks.add(after)
             if w != "tikz":
                 known = "\\bgroup" not in t[j:after]
-                after = self._arguments(self.close.get(after, (end, end))[0] + 1, end)[2] if known else end
+                after = self._arguments(self.close.get(after, (end, end))[0] + 1, end)[2] if known else group[2]
             self.hide(j, after)
             self._recolor(i)
         elif own or w not in _TAKES or not self._listed(w, i, j, end):
@@ -798,7 +945,8 @@ class _Latex(_Page):
         elif w in CITE_NOTES:
             parts = opts
         elif (w == "textcolor" and (opts or not self._is("dark", t[slice(*args[0])])) or w == "hyperref" and not opts
-              or w == "multicolumn" and not self._plain_setting(t[slice(*args[1])])):
+              or w == "multicolumn" and not self._plain_setting(t[slice(*args[1])])
+              or w == "href" and "href to a file" in self.anew and _FILE.match(self.source[slice(*args[0])])):
             pass
         elif w in VERBATIM_ARGS:
             parts = args[-1:] if all(self._harmless(t[c:d]) for c, d in opts) else []
@@ -822,18 +970,28 @@ class _Latex(_Page):
     def _unlisted(self, w: str, j: int, group: list[int], unknown: bool) -> None:
         """Hides what may belong to a command that is not listed (`unknown`), or to a listed one with too few groups."""
         end = group[0]
-        _, args, after = self._arguments(j, end)
+        opts, args, after = self._arguments(j, end)
+        if unknown and not self.loose and self.t[after:after + 1] in ("|", "+", "!"):   # \cmd{a}|b|
+            after = max(self.t.find(self.t[after], after + 1, min(end, _end(_NEW_LINE, self.t, after))) + 1, after)
         self.hide(j, after)
         self._recolor(j)
+        leaks = unknown and (w not in LOCAL or w in self.anew) and not _STORES.match(w)
+        self.leaks |= {a - 1 for a, _ in (*opts, *args)} if leaks else set()
         if unknown and group[1] and not _DEFINER.search(w):
             self.hide(j, end)
-        for _ in range(0 if self.loose else (max(self.counts.get(w, 1), 1) if unknown else _TAKES[w]) - len(args)):
+        missing = 0 if self.loose else (self.counts.get(w, 1) if unknown else _TAKES[w]) - len(args)
+        while missing > 0:
             k = self._blank(after, end)
             m = _COMMAND.match(self.t, k, end)
+            missing -= 1
             if m and m[1] not in ("begin", "end", "item", "par"):
-                after = self._arguments(m.end(), end)[2] if m[1] != "bgroup" else end
+                opts, args, after = self._arguments(m.end(), end)
+                after = after if m[1] != "bgroup" else end
+                missing -= 0 if unknown else len(args)   # \setlength\x{1pt}
+                self.leaks |= {a - 1 for a, _ in (*opts, *args)} if leaks else set()
             elif k < end and self.t[k] not in "\\$&":
-                after = k + 1
+                m = _ROUND.match(self.t, k, end)
+                after = m.end() if m else k + 1
             self.hide(k, after)
 
     def _escaped(self, i: int, end: int) -> None:
@@ -1309,6 +1467,11 @@ _TEX_COMMENT = re.compile(r"(?<!\\)%[^\n]*\n[ \t]*")
 _RAISED = re.compile(r"<su[bp]>[^<>]*</su[bp]>")
 _NOTES = re.compile(r"\[\^?[^\]\s]+\](?![(\[])|\$?\^(?:\{[^{}]*\}|\w)\$?|\$_(?:\{[^{}]*\}|\w)\$")
 _LINK_MARKS = re.compile(r"\]\([^()\n]*\)|\]\[[^\[\]\n]*\]|[\[\]]")
+# ... commands that print nothing or a number with their arguments, a space, an empty formula
+_NO_PRINT = re.compile("|".join(rf"\\(?:{'|'.join(w for w, k in _SILENT.items() if k == n)})(?![A-Za-z@])\*?(?:\s*\[[^\[\]]*\])?"
+                                rf"(?:\s*\{{[^{{}}]*\}}){{{n}}}" for n in (1, 2))
+                       + r"|\\(?:hskip|kern)\s*[+-]?[\d.]+\s*[a-z]{2}\s?|\$\s+\$")
+_BACKSLASH = re.compile(r"\\(?=[A-Za-z])")   # in a path (Dynamics\ImageDynamics.lean), or the name is that of a command
 # an underscore, a blank, a sign; everything else is a mark: joints, commands, braces, emphasis, quotes, the start of a line
 _MARK = re.compile(r"(?P<under>\\_|\\textunderscore(?![A-Za-z@])(?:\{\}|[ \t]*\n?[ \t]*)|\\string\s*\\?_"
                    r"|\\(?:char|symbol)\s*\{?\s*(?:`\\?_|95 ?|\"5F ?|'137 ?)\s*\}?)"
@@ -1322,7 +1485,10 @@ _KEYS = (*IMAGE_THEOREMS, *("ImageDynamics same identical equal equivalent indis
                             " dynamics dynamical system systems trajectory trajectories history histories motion motions"
                             " evolution evolutions time course courses coincide coincides agree agrees differ share shares"
                             " shared sharing so are is was were do does did not be been being remain remains remained stay stays"
-                            " stayed coincided coinciding agreed agreeing of image images range"
+                            " stayed coincided coinciding agreed agreeing become becomes became seem seems appear appears look"
+                            " looks prove proves match matches equals cannot never too also likewise hence thus therefore"
+                            " equality identity sameness equivalence coincidence agreement identify identifies identified"
+                            " difference dynamically holds true evolve evolves move moves way manner of image images range"
                             " ranges point points set sets picture pictures shape shapes").split())
 # one of them with marks between its letters, and after an underscore also with a blank or the end of a line
 _KEY = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(f'{NOTHING}*'.join(k) for k in sorted(_KEYS, key=len, reverse=True))})"
@@ -1343,7 +1509,8 @@ def _readings(para: str) -> tuple[str, str]:
 
 def _claims(s: str) -> bool:
     """Whether a paragraph speaks of the same process, dynamics, trajectory or history."""
-    return bool(_SAME_NOUN.search(s) or _NOUN_SAME.search(_OF_NOUN.sub("images", s)) or _SO.search(s) or _SHARE.search(s))
+    return bool(_SAME_NOUN.search(s) or _NOUN_SAME.search(_OF_NOUN.sub("images", s)) or _AS_NOUN.search(s) or _SO.search(s)
+                or _SHARE.search(s) or _IN_WORDS.search(s))
 
 
 def _cites_clock(seen: str) -> bool:
@@ -1363,7 +1530,8 @@ def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
         # the paragraph as written, with and without each kind of thing between words, without the marks of the page, as shown
         para = text[a:b]
         texts = {para}
-        for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENT_MARKS)):
+        for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENT_MARKS),
+                      (_NO_PRINT,) if tex else (), (_BACKSLASH,)):
             texts |= {kind.sub(NOTHING, x) for kind in kinds for x in texts}
         ways = {way for x in texts | {marked[a:b], shown[a:b]} for way in _readings(x)}
         if any(map(_CITES_IMAGE.search, ways)) and any(map(_claims, ways)) and not _cites_clock(shown[a:b]):

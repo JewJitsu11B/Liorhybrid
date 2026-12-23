@@ -274,7 +274,7 @@ def test_an_honest_refusal_costs_one_citation(sentence: str) -> None:
         assert refused(f"{CITE}. {sentence}", tex) and not refused(f"{CITE}. {sentence} The clocks differ ({clock}).", tex)
 
 
-# ---- 7. the reader of the documents: about 1,350 forms with their expected results, by group. The groups "limit: ..." hold
+# ---- 7. the reader of the documents: about 2,100 forms with their expected results, by group. The groups "limit: ..." hold
 # claims that pass, one for each limit that the module's docstring names and a sentence can show
 FORMS: dict[str, Any] = json.loads((Path(__file__).resolve().parent / "fixtures" / "image_dynamics" / "reader_forms.json")
                                    .read_text(encoding="utf-8"))
