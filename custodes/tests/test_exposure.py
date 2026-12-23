@@ -183,6 +183,10 @@ def test_every_planted_entry_is_refused_for_its_named_reason(tmp_path: Path) -> 
         side, cert = CHK.altered(ENTRIES[stem], changes)
         assert str(CHK.recheck(side, cert)).startswith(want + ":"), name
         write(cert, tmp_path / f"{name}.json")
+    # the last two are true certificates of another question: the groups exchanged, and the data of the entry with a rule
+    planted = {name: CHK.altered(ENTRIES[stem], ch)[1]["data"] for name, _, _, (stem, ch) in CHK.PLANTED}
+    assert planted["groups_exchanged"]["strata"] == ENTRIES["contrast_accept"][1]["data"]["strata"][::-1]
+    assert planted["rule_added_silently"] == ENTRIES["claim_with_rule_accept"][1]["data"]
     # why this script is needed: the re-check of the certificates alone accepts the last two, which are true
     r = run(MODERATION, *sorted(tmp_path.glob("*.json")))
     assert r.returncode == 1 and re.findall(r"^FAIL: moderation certificate (\w+)\.json: (\w+)", r.stdout, re.M) == [
@@ -228,6 +232,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("a point more", "exposed_accept", {"n": 6}, "data_mismatch: n"),
     ("points not in order", "claim_with_rule_accept", {"sidecar.points": ["1: another setting", "0: the setting that was reported"]}, "data_mismatch: points"),
     ("a point that is none", "exposed_accept", {"x": 5, "sidecar.asked_at": "5"}, "data_mismatch: no point"),
+    ("a point before the first", "exposed_accept", {"x": -1, "sidecar.asked_at": "-1"}, "data_mismatch: no point"),
     ("second group against the rule", "contrast_accept", {"strata.1.vals": ["1", "4"], "sidecar.second": ["1: 1", "3: 4"]}, "inconsistent: no judgment fits the observations of group 2"),
     ("a number for a claim", "claim_one_group_abstain", {"stratum.vals": ["2"], "sidecar.first": ["0: 2"]}, "number_added"),
     ("a threshold for a claim", "claim_one_group_abstain", {"tau": "1/2", "sidecar.tau": "1/2"}, "number_added"),
@@ -245,7 +250,8 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("a claim's keys without a claim", "exposed_accept", {"sidecar.context": []}, "keys_mismatch"),
     ("a point observed twice", "exposed_accept", {"sidecar.first": ["0: 3", "0: 5"]}, "malformed: ValueError"),
     ("nothing observed", "exposed_accept", {"sidecar.first": []}, "malformed: ValueError"),
-    ("a value below zero", "exposed_accept", {"sidecar.first": ["0: -3", "4: 5"]}, "malformed: ValueError"),
+    ("a value below zero", "exposed_accept", {"sidecar.first": ["0: -1/2", "4: 5"]}, "malformed: ValueError"),
+    ("observed at no point", "exposed_accept", {"sidecar.first": ["0: 3", "5: 5"]}, "malformed: ValueError"),
     ("a value not in lowest terms", "exposed_accept", {"sidecar.tau": "4/2"}, "malformed: ValueError"),
     ("a limit that is no number", "claim_with_rule_accept", {"sidecar.rule_limit": "1/0", "sidecar.rule": "at most 1/0"}, "malformed: ZeroDivisionError"),
 ]
@@ -254,6 +260,30 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
 @pytest.mark.parametrize("stem,changes,why", [f[1:] for f in FALSE], ids=[f[0] for f in FALSE])
 def test_a_false_entry_is_refused(stem: str, changes: dict[str, object], why: str) -> None:
     assert str(CHK.recheck(*CHK.altered(ENTRIES[stem], changes))).startswith(why)
+
+
+@pytest.mark.parametrize("change,why", [({"schema": "custodes.cert/2"}, "kind_mismatch"), ({"field": "Z"}, "kind_mismatch"),
+                                        ({"spec_id": "Q.mod_contrast"}, "kind_mismatch"), ({"note": "true for everybody"}, "keys_mismatch")])
+def test_a_certificate_with_another_head_is_refused(change: dict[str, object], why: str) -> None:
+    side, cert = ENTRIES["exposed_accept"]
+    assert str(CHK.recheck(side, {**cert, **change})).startswith(why + ": ")
+
+
+def test_the_table_of_a_rule_is_the_one_its_words_state() -> None:
+    def table(text: str) -> list[list[str]]:
+        return [[CHK.written(d) for d in row] for row in CHK.rule_of(text, 3)]
+    assert table("none") == [["0", "inf", "inf"], ["inf", "0", "inf"], ["inf", "inf", "0"]]
+    assert table("1/4") == [["0", "1/4", "1/4"], ["1/4", "0", "1/4"], ["1/4", "1/4", "0"]]
+    assert table("1/4 per step") == [["0", "1/4", "1/2"], ["1/4", "0", "1/4"], ["1/2", "1/4", "0"]]
+
+
+@pytest.mark.parametrize("groups,at", [([{0: 1}], 0), ([{0: 1, 1: 1}], 1)], ids=["in the reported setting", "reported in both settings"])
+def test_a_claim_is_accepted_where_it_was_made(monkeypatch: pytest.MonkeyPatch, groups: list[dict[int, int]], at: int) -> None:
+    """The same check that abstains on another setting takes the report at its word in its own."""
+    fx = next(f for f in GEN.FIXTURES if f.name == "claim_one_group_abstain")._replace(groups=groups, at=at, bands=[("1", "1")], verdict="accept")
+    monkeypatch.setattr(GEN, "FIXTURES", [fx])
+    files = GEN.render()
+    assert CHK.recheck(CHK.read_toml(files[f"{fx.name}.meta.toml"]), json.loads(files[f"{fx.name}.json"])) is None
 
 
 # (certificate, threshold, the answer there): written by hand; the groups and the rule stay
