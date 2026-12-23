@@ -713,6 +713,13 @@ expect = "disagree"
 why = "the last column of cells ends at 11 in an image 10 pixels wide: every pixel lies in one cell, the cell holds one more"
 
 [[fault]]
+id = "z3_img_cells_shuffled"
+kind = "cert"
+file = "img_cells_shuffled.json"
+expect = "disagree"
+why = "the first two columns of cells are listed in the wrong order: every pixel lies in one cell, but the cells do not follow each other"
+
+[[fault]]
 id = "z3_img_factor_inverted"
 kind = "cert"
 file = "img_factor_inverted.json"

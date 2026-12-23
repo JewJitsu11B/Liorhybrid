@@ -3,6 +3,7 @@ fault on the numbers for its own reason, refuses every fault of form, and each o
 exactly its fault through. No Lean here."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -11,7 +12,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "python")]
+from custodes_cert import schema  # noqa: E402
 from tools import sabotage_tmp as sbt  # noqa: E402
 
 Z3 = ROOT / "tools" / "independent" / "z3_certs.py"
@@ -31,6 +33,7 @@ WANT = {"stack_swapped_order": OVER, "stack_last_stage_dropped": UNDER, "stack_f
 FORM = ("stack_error_negative", "stack_weights_missing", "stack_kind_unknown", "stack_error_decimal",
         "stack_error_not_reduced", "grid_row_end_missing", "grid_level_width_zero", "grid_factor_not_reduced")
 NEW = {"img_bound_not_reached": UNDER, "img_between_claimed_fail": FORCED, "img_cell_leaves_image": "leaves the image of size 10",
+       "img_cells_shuffled": "the x cells are not listed in their order",
        "img_factor_inverted": "not the factor 4/7"}
 
 
@@ -57,6 +60,19 @@ def test_z3_refutes_or_refuses_every_fault_for_its_own_reason() -> None:
         assert got[name].startswith("REFUSED") and "malformed_imaging" in got[name], got[name]
 
 
+def test_z3_reads_at_most_400_weights(tmp_path: Path) -> None:
+    """The limit of the decoder, with weights that the factor 1 covers, none of them 0."""
+    paths = []
+    for n in (394, 395):        # the two other stages list 3 weights each
+        cert = json.loads((ROOT / "python" / "corpus" / "imaging" / "stack_pass.json").read_text(encoding="utf-8"))
+        cert["data"]["kernel"][0] = [f"1/{n}"] * n
+        paths.append(tmp_path / f"weights_{n}.json")
+        paths[-1].write_text(json.dumps(schema.make("Q.img_stack", "Q", cert["data"])), encoding="utf-8")
+    got = z3_lines(Z3, *paths)
+    assert got["weights_394"].startswith("CONFIRMED imaging"), got
+    assert got["weights_395"].startswith("REFUSED") and "kernel holds more than 400 weights" in got["weights_395"], got
+
+
 # (text in the tool, its replacement, the faults that then pass)
 CUT = [
     ("        if source[i] not in IMG_KNOWN[kind[i]]:\n", "        if False:\n", ["stack_proved_without_theorem"]),
@@ -77,6 +93,7 @@ CUT = [
      ["grid_gap", "grid_end_short"]),
     ("    if _is_sat(ctx, zand([*image, z3.PbGe([(c, 1) for c in inside], 2)], ctx)):\n", "    if False:\n",
      ["grid_overlap", "grid_row_overlap"]),
+    ("    if starts != sorted(starts):", "    if False:", ["img_cells_shuffled"]),
     ('            if _is_sat(ctx, zand([exact, zne(r, rv(factor[axis][k], ctx))], ctx), "QF_LRA"):\n', "            if False:\n",
      ["grid_factor_rounded", "grid_row_factor", "img_factor_inverted"]),
 ]

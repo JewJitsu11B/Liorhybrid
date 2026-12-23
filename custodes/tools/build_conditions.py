@@ -204,7 +204,7 @@ DECL = {
                     c("dominant_first_largest", M, "dominant is the first stage whose own error times the factors after it is largest"),
                     c("verdict_matches", M, "pass iff U < t, fail iff t < M, abstain otherwise (equality abstains)"),
                     c("form.nonneg", FM, "d0, U, M, t and every e and L are nonnegative"),
-                    c("form.shapes", FM, "1 to 64 stages, one entry for each stage in every list, at most 4096 weights in all, dominant in 0..63, exactly the keys of the kind"),
+                    c("form.shapes", FM, "1 to 64 stages, one entry for each stage in every list, at most 400 weights in all, dominant in 0..63, exactly the keys of the kind"),
                     c("form.words", FM, "every kind, source, scope and verdict is a word of its list"), c(*EXACT)],
     "Q.img_grid": [c("x_partition", M, "the columns of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at W"),
                    c("y_partition", M, "the rows of tiles start at 0, each starts where the one before it ends, none is empty, the last ends at H"),
@@ -390,7 +390,7 @@ HAND = [
     *[(IMC, f"{stem}/{fault}", "Q.img_" + stem[:stem.index("_")], [cond]) for stem, fault, cond in IMAGING],
     (Z3, "z3_img_bound_not_reached", "Q.img_stack", ["bound_exact"]),
     (Z3, "z3_img_between_claimed_fail", "Q.img_stack", ["verdict_matches"]),
-    (Z3, "z3_img_cell_leaves_image", "Q.img_grid", ["x_partition"]),
+    (Z3, "z3_img_cell_leaves_image", "Q.img_grid", ["x_partition"]), (Z3, "z3_img_cells_shuffled", "Q.img_grid", ["x_partition"]),
     (Z3, "z3_img_factor_inverted", "Q.img_grid", ["y_factor"]),
     # s0c's 15 new Z3 faults (branch v19-gaps-z3), tags computed by tools/condition_eval.py on its HEAD files
     (Z3, "z3_inv_entry_off", "Q.inverse", ["product_identity"]),

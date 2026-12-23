@@ -1,5 +1,3 @@
-*DRAFT, pending audits and checks.*
-
 # Imaging: requirements, checks and limits
 
 ## The three requirements
@@ -24,13 +22,13 @@ The checks serve the first requirement. From the second they take only what is e
 | `error_budget` | Under the stated errors and factors of its stages, the total error of a chain is at most the stated bound; against a tolerance the check says pass, fail or abstain. | certificate `Q.img_stack` |
 | `composed_bound` | The bound of a chain is computed from what all later stages do together, and is exactly the stated number. | theorem in Lean; exact Python rules |
 | `design_rule` | A chain states the factor of every stage; it rounds once, takes each level from the base image and encodes with loss at most once, or it states the bound. | exact Python rules |
-| `budget_split` | The stated division of an error budget over the stages is the best one for the stated needs and weights, or no division meets the needs. | certificate of a linear program; theorem in Lean |
+| `budget_split` | The stated division of an error budget over the stages is the best one for the stated needs and weights, or no division meets the needs. It does not show that real stages can keep to their shares. | certificate of a linear program; theorem in Lean |
 
 A certificate is decided by the Lean kernel and again by programs that share no code with it. Whole images are compared by the Python check, never by the kernel. These checks are about the listed files. They say nothing about other images, decoders or displays. An error that was measured is a fact about the measured images; an error that was declared is an assumption.
 
 ## The files that are read
 
-`tools/imaging/readers.py` reads classic TIFF files with two decoders, tifffile and Pillow. Each gives the samples or refuses by name; `agree` asks both for the same samples. Supported: one gray channel with 8 or 16 bits, or RGB with 8 bits; tiles or strips; plain or deflate; either byte order; a pyramid as a row of top-level directories.
+`tools/imaging/readers.py` reads classic TIFF files with two decoders, tifffile and Pillow. Each gives the samples or refuses by name; `agree` asks both for the same samples. Both readers share the rule that decides which files are accepted. Supported: one gray channel with 8 or 16 bits, or RGB with 8 bits; tiles or strips; plain or deflate; either byte order; a pyramid as a row of top-level directories.
 
 An allow-list of tags stands in front of both decoders, and what is not on it is refused. The names of the refusals:
 
@@ -38,7 +36,7 @@ An allow-list of tags stands in front of both decoders, and what is not on it is
 - damage: `tile_incomplete` (missing, outside the file, or not of its full length), `tile_damaged` (a deflate stream with an error or without its end), `unreadable` (cut short, directories in a circle, or no classic TIFF file, which includes BigTIFF);
 - calls: `level_missing`, `unknown_reader`, `readers_disagree`, `unknown_slide`, `sample_count`, `sample_out_of_range`, `quality_unsupported`.
 
-The identity of an image is the sha256 of its samples (`raw_sha256`), never the hash of a file.
+The identity of an image is the sha256 of its width, height, channels, bits and samples (`raw_sha256`), never the hash of a file.
 
 ## The decoder environment
 
@@ -53,7 +51,7 @@ $PIP install --no-index --find-links $W $OPT
 python3 tools/imaging/preflight_imaging.py
 ```
 
-The preflight goes along one chain: lock, sha256 of the wheel, list of files inside the wheel, installed file. Then it makes every slide, lets both readers read back every supported form, and refuses a slide file that git tracks. It compares neither bytecode files nor pip nor the interpreter. Without the environment it ends with exit code 2, and the tests that need a decoder are skipped.
+The preflight goes along one chain: lock, sha256 of the wheel, list of files inside the wheel, installed file. Then it makes every slide, lets both readers read back every supported form, and refuses a slide file that git tracks. It compares neither bytecode files nor pip nor the interpreter. Without the environment it ends with exit code 2, and the tests that need a decoder are skipped. A skipped test is not a passed one: a battery without the decoders does not count as a full pass.
 
 ## What is not claimed
 

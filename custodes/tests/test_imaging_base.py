@@ -932,6 +932,14 @@ KINDS = ["pixel_equality", "stage_error", "pyramid_level", "tile_grid", "level_f
          "budget_split"]
 
 
+# the four sentences with which the owner approved the page on 23 December 2026
+APPROVED = [
+    "The identity of an image is the sha256 of its width, height, channels, bits and samples (`raw_sha256`), never the hash of a file.",
+    "or no division meets the needs. It does not show that real stages can keep to their shares. |",
+    "`agree` asks both for the same samples. Both readers share the rule that decides which files are accepted.",
+    "A skipped test is not a passed one: a battery without the decoders does not count as a full pass.\n"]
+
+
 def first_column(text: str) -> list[str]:
     cells: Iterable[re.Match[str] | None] = (re.match(r"\| `([a-z_]+)` \|", line) for line in text.splitlines())
     return [m[1] for m in cells if m]
@@ -940,7 +948,8 @@ def first_column(text: str) -> list[str]:
 def test_the_document_names_the_nine_kinds_and_every_reason() -> None:
     text = (ROOT / "docs" / "imaging" / "REQUIREMENTS.md").read_text(encoding="utf-8")
     assert first_column(text) == KINDS
-    assert "DRAFT, pending audits and checks" in text.splitlines()[0]
+    assert text.startswith("# Imaging: requirements, checks and limits\n") and "DRAFT" not in text
+    assert [text.count(x) for x in APPROVED] == [1] * 4
     used = {m for name in ("readers.py", "gen_slides.py") for m in re.findall(r"Refused\(\"([a-z0-9_]+)\"", (TOOLS / name).read_text())}
     assert {reason for _, _, reason in FAULTS.values()} <= used
     assert not {reason for reason in used if f"`{reason}`" not in text}

@@ -92,6 +92,16 @@ fn enc_vec(v: &[Q]) -> Value {
     Value::Array(v.iter().map(|x| Value::String(enc_q(x))).collect())
 }
 
+/// A chain with one weight of 1/n in each place: stage i lists `sizes[i]` weights, its factor is 1.
+fn many_weights(sizes: &[usize]) -> Map<String, Value> {
+    let n = sizes.len();
+    let kernel: Vec<Vec<String>> = sizes.iter().map(|k| vec![enc_q(&Q::new(1.into(), (*k as i64).into())); *k]).collect();
+    let data = json!({"n": n, "d0": "0", "kind": vec!["exact"; n], "e_source": vec!["proved"; n], "e": vec!["0"; n],
+        "L": vec!["1"; n], "kernel": kernel, "U": "0", "M": "0", "t": "1", "dominant": 0, "scope": "all_inputs",
+        "verdict": "pass"});
+    data.as_object().unwrap().clone()
+}
+
 /// `corrupt` of python/check_marginal.py, one named corruption (values only; the form is untouched).
 fn marg_corrupt(d: &mut Map<String, Value>, how: &str) {
     let fifth = Q::new(1.into(), 5.into());
@@ -919,10 +929,17 @@ fn spec_arms() {
                     }),
                 ),
                 (
-                    "one weight more than the limit",
-                    "kernel holds more than 4096 weights",
+                    "one weight too many in one stage",
+                    "kernel holds more than 400 weights",
                     Box::new(|d| {
-                        d["kernel"][0] = json!(vec!["0"; 4091]);
+                        *d = many_weights(&[401]);
+                    }),
+                ),
+                (
+                    "one weight too many in all stages together",
+                    "kernel holds more than 400 weights",
+                    Box::new(|d| {
+                        *d = many_weights(&[1, 200, 200]);
                     }),
                 ),
                 (
@@ -1507,6 +1524,13 @@ fn spec_arms() {
             &format!("dictator {dictator} with counts {counts:?}: form is valid ({:?})", ok.as_ref().err()),
             ok.is_ok(),
         );
+    }
+
+    // 5. the most weights a chain may list, 400 in all, in one stage and in several
+    let chain = load("imaging", "stack_pass.json");
+    for sizes in [vec![400], vec![100; 4]] {
+        let ok = mutate(&chain, |d| *d = many_weights(&sizes));
+        t.check(&format!("{sizes:?} weights: form is valid ({:?})", ok.as_ref().err()), ok.is_ok());
     }
 
     println!("PASS={} FAIL={}", t.pass, t.fail);

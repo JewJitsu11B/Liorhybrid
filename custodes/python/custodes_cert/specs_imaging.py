@@ -33,7 +33,7 @@ from .specs import Data, Produced, Spec, TypedSpec, lq
 
 MOD = "Custodes.Imaging."
 MAX_STAGES = 64
-MAX_WEIGHTS = 4096          # in all stages together
+MAX_WEIGHTS = 400           # in all stages together: so many the kernel decides at Lean's default limit
 MAX_CELLS = 4096            # on each axis
 MAX_LEVELS = 32
 MAX_SIZE = 2 ** 53 - 1      # the largest whole number that every JSON reader keeps exactly
@@ -99,9 +99,9 @@ class QImgStack(TypedSpec[StackD]):
         _keys(data, STACK_KEYS)
         n = _int(data["n"], "n", 1, MAX_STAGES)
         kind, source, e, factor, kernel = (_list(data[k], k, n, n) for k in ("kind", "e_source", "e", "L", "kernel"))
-        weights = [_list(w, f"kernel[{i}]", 0, MAX_WEIGHTS) for i, w in enumerate(kernel)]
-        if sum(map(len, weights)) > MAX_WEIGHTS:
+        if sum(len(w) for w in kernel if is_list(w)) > MAX_WEIGHTS:
             raise SchemaError(f"kernel holds more than {MAX_WEIGHTS} weights")
+        weights = [_list(w, f"kernel[{i}]", 0, MAX_WEIGHTS) for i, w in enumerate(kernel)]
         stages = [imaging.Stage(_word(kind[i], f"kind[{i}]", KINDS), _word(source[i], f"e_source[{i}]", SOURCES),
                                 _nonneg(e[i], f"e[{i}]"), _nonneg(factor[i], f"L[{i}]"),
                                 tuple(dec_q(w) for w in weights[i])) for i in range(n)]

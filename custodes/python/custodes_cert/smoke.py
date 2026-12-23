@@ -85,8 +85,8 @@ FAIL_FAST = "FAIL-FAST: "     # the run line that names the step that stopped it
 # suite but the lean_kernel tests, in three, and the merge reads their results)
 RUNNER_STEPS: tuple[str, ...] = (
     "g0", "g1", "g2", "g4", "g5", "g6", "g7", "mypy", "pyright", "z3", "arb_enclosures", "arb_mediation_exact",
-    "cadabra_tensors", "sage_homology", "clippy", "beartype_part1", "beartype_part2", "beartype_part3", "beartype",
-    "pytest_scripts", "g8")
+    "cadabra_tensors", "sage_homology", "imaging", "clippy", "beartype_part1", "beartype_part2", "beartype_part3",
+    "beartype", "pytest_scripts", "g8")
 # the preflight runs by itself, in process, first, whenever a heavy step is selected
 AUTO_STEPS: tuple[str, ...] = ("preflight",)
 # reduced forms, run by the lane beside the runner: id -> what runs

@@ -399,6 +399,27 @@ interpreter = "cadabra"
 scope = { paths = ["lean/Custodes/Algebra/Cl3.lean", "lean/Custodes/Algebra/Killing.lean", "lean/Custodes/Algebra/Kronecker.lean", "lean/Custodes/Algebra/Lorentz.lean", "lean/Custodes/Algebra/Pauli.lean", "tools/independent/cadabra/build_env.sh", "tools/independent/cadabra/cadabra_worker.py", "tools/independent/cadabra/requirements-py312.txt", "tools/independent/cadabra/run.sh"], families = ["tensor_identities"], items = ["cl3_clifford_relation", "cl3_pseudoscalar_sq", "congr_herm", "det_carrier", "det_herm", "gm_killing", "gm_trace_pairs", "killing_closed_gl2", "killing_closed_gl3", "kron_closure", "kron_mulvec_vecJ", "kron_ptrace1", "kron_ptrace1_vecJ", "kron_ptrace2", "kron_ptrace2_vecJ", "lorentz_boost_cert", "lorentz_boost_wrong", "lorentz_rotY_cert", "lorentz_rotZ_cert", "pauli_expand", "pauli_killing", "pauli_product", "quat_product"] }
 
 
+# ---- Imaging decoders (v0.1.9 step 13b) ----
+
+[tool.imaging]
+pin = "numpy 2.2.6, pillow 13.0.0, tifffile 2026.12.12"
+version_cmd = ["{python}", "tools/imaging/battery_step.py", "--probe"]   # the installed versions; exit 2 without the environment
+setup = "python3.12 -m venv ~/.venvs/imaging && ~/.venvs/imaging/bin/python -m pip download --only-binary=:all: -d ~/.cache/imaging-wheels --no-deps --require-hashes -r tools/imaging/requirements-imaging.lock && ~/.venvs/imaging/bin/python -m pip install --no-index --find-links ~/.cache/imaging-wheels --no-deps --require-hashes -r tools/imaging/requirements-imaging.lock"
+
+# The tests that need a decoder skip inside pytest, so pytest_scripts passes without one. Only this step shows that no
+# decoder check ran: its tool is the imaging environment, and without it the step is SKIP and the run does not end with 0.
+[[step]]
+id = "imaging"
+group = "Independent systems"
+title = "Imaging: locked decoders and the thirteen entries"
+description = "Compares every installed file of the decoder environment with the locked wheels, lets both decoders read every supported form back exactly, and runs the thirteen imaging entries again from the synthetic slide to the inputs of their certificates. Two planted faults must be refused: a lock with the hash of another wheel, and an entry with another error. A failure means a decoder is not the locked one, a slide or a measured error differs from its record, or a planted fault was missed. It says nothing about a real slide, another decoder or another image."
+command = ["{python}", "tools/imaging/battery_step.py", "--result", "{result}"]
+needs = ["python", "imaging"]
+est_s = 5
+timeout_s = 300   # no series yet: the floor
+interpreter = "venv"
+scope = { paths = ["python/check_imaging.py", "python/corpus/imaging_budget/split_optimal.meta.toml", "python/custodes_cert/imaging.py", "python/custodes_cert/imaging_rules.py", "python/custodes_cert/schema.py", "python/gen_imaging_corpus.py", "tools/imaging/battery_step.py", "tools/imaging/entries.toml", "tools/imaging/gen_slides.py", "tools/imaging/measure.py", "tools/imaging/preflight_imaging.py", "tools/imaging/readers.py", "tools/imaging/requirements-imaging.lock", "tools/imaging/run_corpus.py"], families = ["imaging_decoders"], exclude = [] }
+
 # ---- Wave 3: CrossHair (unit U12) ----
 
 [tool.crosshair]

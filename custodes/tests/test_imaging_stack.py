@@ -108,7 +108,8 @@ WEAKENED: list[tuple[str, list[str], list[tuple[str, str]]]] = [
 
 
 def test_the_table_weakens_every_declaration() -> None:
-    """All but `boundQ`: `boundQ_cast` holds for no other recurrence, so Lean itself refuses a change of it."""
+    """All but `boundQ`: Lean itself refuses a change of its values, since `boundQ_cast` compares them with the real bound. The
+    same values written in another way are no weaker statement; the text pin shows them all the same."""
     assert sorted(["boundQ", *(n for _, names, _ in WEAKENED for n in names)]) == sorted(stated_names(PIN.pinned(SOURCE_PIN)))
 
 

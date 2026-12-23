@@ -111,6 +111,7 @@ def Stage.ok (s : Stage) : Bool :=
       | .otherStage, .measured => true
       | _, _ => false)
 
+/-- The last line is a limit of form: up to 400 weights in all stages together are read within Lean's default limit. -/
 def checkStack (c : StackCert) : Bool :=
   checkBound c.d₀ (c.stages.map Stage.e) (c.stages.map Stage.L) c.U && c.stages.all Stage.ok &&
     decide (0 ≤ c.M) && decide (0 ≤ c.t) && decide (c.M ≤ c.U) &&
@@ -118,7 +119,8 @@ def checkStack (c : StackCert) : Bool :=
     decide (c.dominant < c.stages.length) &&
     decide (∀ i < c.stages.length, termQ c.stages i ≤ termQ c.stages c.dominant) &&
     decide (∀ i < c.dominant, termQ c.stages i < termQ c.stages c.dominant) &&
-    decide (verdictQ c.U c.M c.t = c.verdict)
+    decide (verdictQ c.U c.M c.t = c.verdict) &&
+    decide ((c.stages.map (fun s => s.kernel.length)).sum ≤ 400)
 
 /-- What an accepted certificate states. -/
 def StackClaim (c : StackCert) : Prop :=
@@ -176,7 +178,7 @@ theorem Stage.factor_and_error {s : Stage} (hs : s.ok = true) {a b : ℕ} {f g :
 theorem checkStack_sound {c : StackCert} (h : checkStack c = true) : StackClaim c := by
   have h' := h
   simp only [checkStack, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, List.all_eq_true] at h'
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hb, hok⟩, hM0⟩, ht0⟩, hMU⟩, hsc⟩, hdl⟩, hd1⟩, hd2⟩, hv⟩ := h'
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hb, hok⟩, hM0⟩, ht0⟩, hMU⟩, hsc⟩, hdl⟩, hd1⟩, hd2⟩, hv⟩, _⟩ := h'
   have hb' := hb
   simp only [checkBound, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hb'
   have he0 : ∀ i (hi : i < c.stages.length), 0 ≤ (c.stages.get ⟨i, hi⟩).e := fun i hi =>
@@ -252,8 +254,8 @@ theorem checkStack_inhabited {c : StackCert} (h : checkStack c = true) :
       Run c.stages.length m f g (c.d₀ : ℝ) x y ∧ ∀ i < c.stages.length, y i ∈ D i := by
   have h' := h
   simp only [checkStack, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h'
-  have hb := h'.1.1.1.1.1.1.1.1.1
-  have hok := h'.1.1.1.1.1.1.1.1.2
+  have hb := h'.1.1.1.1.1.1.1.1.1.1
+  have hok := h'.1.1.1.1.1.1.1.1.1.2
   simp only [checkBound, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hb
   have he0 : ∀ s ∈ c.stages, 0 ≤ s.e := fun s hs => hb.1.1.2 _ (List.mem_map.2 ⟨s, hs, rfl⟩)
   have hL0 : ∀ s ∈ c.stages, 0 ≤ s.L := fun s hs => hb.1.2 _ (List.mem_map.2 ⟨s, hs, rfl⟩)
@@ -291,6 +293,11 @@ theorem stack_last_stage_dropped_refused : checkStack { demo with stages := [⟨
 /-- The absolute weights of the sharpening stage add up to 3, more than the factor 1. -/
 theorem stack_factor_understated_refused : checkStack { demo with U := 2, stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
     ⟨.roundStage, .proved, 1/2, 1, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false := by decide +kernel
+/-- 400 weights are accepted. One more, here in two stages, is refused, although each factor covers its weights. -/
+theorem stack_most_weights_accepted : checkStack { demo with stages := [⟨.otherStage, .declared, 4, 1, List.replicate 400 (1/400)⟩] } = true := by
+  decide +kernel
+theorem stack_too_many_weights_refused : checkStack { demo with stages := [⟨.otherStage, .declared, 4, 1, List.replicate 200 (1/200)⟩,
+    ⟨.exactStage, .proved, 0, 1, List.replicate 201 (1/201)⟩] } = false := by decide +kernel
 /-- Rounding costs up to 1/2, so an own error of 0 is not proved. -/
 theorem stack_round_without_error_refused : checkStack { demo with U := 7/2, stages := [⟨.otherStage, .declared, 1, 1, [1]⟩,
     ⟨.roundStage, .proved, 0, 3, [-1/2, 2, -1/2]⟩, ⟨.roundStage, .proved, 1/2, 1, [1/4, 1/2, 1/4]⟩] } = false := by decide +kernel

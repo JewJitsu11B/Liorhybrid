@@ -17,7 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from fractions import Fraction
 from io import BytesIO
 from pathlib import Path
@@ -358,8 +358,18 @@ MALFORMED: list[tuple[object, str]] = [
 ]
 
 
+@pytest.fixture
+def digits_of_a_plain_interpreter() -> Iterator[None]:
+    """The checker runs as a program of its own, where Python reads whole numbers of at most 4300 digits. custodes_cert, which other
+    tests load, lifts that limit for the whole process."""
+    before = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(4300)
+    yield
+    sys.set_int_max_str_digits(before)
+
+
 @pytest.mark.parametrize("claim,reason", MALFORMED, ids=[f"{i}-{m[1].split(':')[0]}" for i, m in enumerate(MALFORMED)])
-def test_a_malformed_claim_is_refused_by_name(claim: object, reason: str) -> None:
+def test_a_malformed_claim_is_refused_by_name(claim: object, reason: str, digits_of_a_plain_interpreter: None) -> None:
     images = {**STAGE_FILES, **IMAGES}
     assert [why(good, images) for good in (STAGE, LEVEL, TILED, FACTOR)] == [""] * 4
     got = why(claim, images)

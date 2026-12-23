@@ -27,7 +27,8 @@ What is not said: that the registrations of a loop that closes are right, since 
 loop is wrong; anything about an image. All numbers are constructed. The open triangle is not declared as a triple overlap of the
 cover: nobody has checked it, and a cocycle condition on it would be false here.
 
-`python/check_imaging_loops.py` decides the same examples on points, without matrices and without group laws. -/
+`python/check_imaging_loops.py` decides the same examples on points, without group laws. It multiplies matrices only to test that each
+stated inverse is the inverse of its registration. -/
 
 namespace Custodes.Imaging.Loop
 

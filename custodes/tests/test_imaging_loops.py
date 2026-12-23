@@ -98,6 +98,13 @@ ONE, TURN, SHIFT, SWAPPED = CHK.ONE, CHK.TURN, CHK.SHIFT, CHK.SWAPPED
 rows, fr = CHK.rows, CHK.fr
 
 
+Rows = tuple[tuple[F, ...], ...]
+
+
+def times(a: Rows, b: Rows) -> Rows:
+    return tuple(tuple(sum((a[i][k] * b[k][j] for k in range(3)), F(0)) for j in range(3)) for i in range(3))
+
+
 def constant(x: object, y: object) -> object:
     """The map that brings every point to (x, y)."""
     return rows(0, 0, x, 0, 0, y, 0, 0, 1)
@@ -118,6 +125,10 @@ FURTHER: list[tuple[str, str, dict[str, Any], str | None]] = [
     ("frames that bring all points to one", "closing_loop",
      {"frames": (constant("3/5", "4/5"), constant(1, 0), constant(0, 0))}, "frame_without_inverse"),
     ("two frames", "closing_loop", {"frames": (ONE, TURN[1])}, "malformed"),
+    ("frames seen from elsewhere", "closing_loop",
+     {"frames": tuple(times(h, rows(-1, 1, 1, 2, 2, -2, 0, 0, 1)) for h in CHK.CLAIMS["closing_loop"]["frames"])}, None),
+    ("a frame whose last row is not 0, 0, 1", "closing_loop",
+     {"frames": (rows(1, 0, 0, 0, 1, 0, 0, 0, 2), *CHK.CLAIMS["closing_loop"]["frames"][1:])}, "not_affine"),
     ("last row not 0, 0, 1", "closing_loop", {"registrations": {(0, 1): (rows(1, 0, 0, 0, 1, 0, 0, 0, 2), ONE)}}, "not_affine"),
     ("inverse of another turn", "open_loop", {"registrations": {(0, 1): (TURN[0], TURN[0])}}, "inverse_wrong"),
     ("a pair too many", "closing_loop", {"registrations": {(2, 1): SHIFT}}, "malformed"),
@@ -138,6 +149,8 @@ FURTHER: list[tuple[str, str, dict[str, Any], str | None]] = [
     ("another origin", "routes_agree", {"placement": fr(5, 6, 7, 8)}, None),
     ("the pairs are not connected", "routes_disagree", {"pairs": ((0, 1), (1, 0), (2, 3), (3, 2))}, "not_connected"),
     ("a pair twice", "routes_disagree", {"pairs": ((0, 1), (1, 2), (2, 3), (2, 3))}, "malformed"),
+    ("every pair leads back to section 0, weights below 1", "serial_sections_do_not_close",
+     {"pairs": ((1, 0), (2, 0), (1, 2)), "weights": fr("1/2", "-1/2", "-1/2"), "misclosure": F(1, 4)}, None),
     ("a bound that is not the best", "serial_sections_best", {"bound": F(3, 4)}, "bound_not_best"),
     ("weights run backward, the same bound", "serial_sections_best", {"weights": fr(-1, -1, 1)}, None),
     ("a placement outside the bound", "serial_sections_best", {"placement": fr(0, 1, "3/2")}, "placement_misses_pair"),
@@ -154,13 +167,6 @@ def test_a_missing_key_is_malformed() -> None:
     for claim in CHK.CLAIMS.values():
         for key in claim:
             assert str(CHK.recheck({k: v for k, v in claim.items() if k != key})).startswith("malformed:"), key
-
-
-Rows = tuple[tuple[F, ...], ...]
-
-
-def times(a: Rows, b: Rows) -> Rows:
-    return tuple(tuple(sum((a[i][k] * b[k][j] for k in range(3)), F(0)) for j in range(3)) for i in range(3))
 
 
 def test_the_decisions_agree_with_products_of_matrices() -> None:

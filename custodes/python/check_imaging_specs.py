@@ -97,10 +97,10 @@ def stack_reason(d: dict[str, object]) -> str | None:
     source = [word(v, "e_source", ("proved", "declared", "measured")) for v in rows(d["e_source"], "e_source", n, n)]
     errors = [fraction(v, "e") for v in rows(d["e"], "e", n, n)]
     factors = [fraction(v, "L") for v in rows(d["L"], "L", n, n)]
-    weights = [[fraction(w, "kernel", None) for w in rows(v, "kernel", 0, 4096)]
-               for v in rows(d["kernel"], "kernel", n, n)]
-    if sum(map(len, weights)) > 4096:
-        raise ValueError("kernel holds more than 4096 weights")
+    lists = rows(d["kernel"], "kernel", n, n)
+    if sum(len(cast("list[object]", v)) for v in lists if isinstance(v, list)) > 400:
+        raise ValueError("kernel holds more than 400 weights")
+    weights = [[fraction(w, "kernel", None) for w in rows(v, "kernel", 0, 400)] for v in lists]
     start, upper, measured, budget = (fraction(d[k], k) for k in ("d0", "U", "M", "t"))
     dominant = whole(d["dominant"], "dominant", 0, 63)
     scope = word(d["scope"], "scope", ("all_inputs", "listed_inputs"))

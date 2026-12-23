@@ -174,7 +174,7 @@ BIG = 9_007_199_254_740_991
 
 
 @pytest.mark.parametrize("data", [
-    STACK, chain(1, [0]), chain(64, []), chain(1, [4096]), chain(2, [4000, 96]), {**STACK, "dominant": 63},
+    STACK, chain(1, [0]), chain(64, []), chain(1, [400]), chain(3, [398, 1, 1]), {**STACK, "dominant": 63},
     {**STACK, "d0": "0", "U": "0", "M": "0", "t": "0", "e": ["0", "0", "0"], "L": ["0", "0", "0"]}])
 def test_the_limits_of_a_chain_are_accepted(data: dict[str, object]) -> None:
     assert refusal("Q.img_stack", data) is None
@@ -203,9 +203,9 @@ REFUSED_CHAINS: list[tuple[dict[str, object], str]] = [
     ({"e": ["0"] * 4}, "e must be a list of 3 entries"),
     ({"L": []}, "L must be a list of 3 entries"),
     ({"kernel": [[], []]}, "kernel must be a list of 3 entries"),
-    ({"kernel": [[], "1", []]}, "kernel[1] must be a list of 0 to 4096 entries"),
-    ({"kernel": [[], [], ["0"] * 4097]}, "kernel[2] must be a list of 0 to 4096 entries"),
-    ({"kernel": [["0"] * 4000, ["0"] * 97, []]}, "kernel holds more than 4096 weights"),
+    ({"kernel": [[], "1", []]}, "kernel[1] must be a list of 0 to 400 entries"),
+    ({"kernel": [[], [], ["0"] * 401]}, "kernel holds more than 400 weights"),
+    ({"kernel": [["0"] * 200, ["0"] * 201, []]}, "kernel holds more than 400 weights"),
     ({"kind": ["other", "Round", "round"]}, "kind[1] must be one of exact, round, other, got 'Round'"),
     ({"kind": [0, "round", "round"]}, "kind[0] must be one of exact, round, other, got 0"),
     ({"e_source": ["declared", "proved", "known"]}, "e_source[2] must be one of proved, declared, measured, got 'known'"),

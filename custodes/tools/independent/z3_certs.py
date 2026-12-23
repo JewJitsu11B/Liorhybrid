@@ -2529,13 +2529,15 @@ MARG_DECIDERS.update(EVO_DECIDERS)
 # (unsat). The labels, M at most U and the first largest summand e_i L_(i+1) ... L_(n-1) are read off the data; the verdict
 # follows from which errors between M and U reach t and which stay within it. Grid: every cell is nonempty and inside the
 # image, no pixel lies in no cell or in two (unsat; the ends of the cells are whole numbers, so a real p in [i, i + 1)
-# lies in the same cells as pixel i), and no factor other than the stated one maps a level to the image (unsat).
+# lies in the same cells as pixel i), the cells are listed in their order, and no factor other than the stated one maps a level to the image (unsat).
 
 IMG_KEYS = {"Q.img_stack": ("n", "d0", "kind", "e_source", "e", "L", "kernel", "U", "M", "t", "dominant", "scope",
                             "verdict"),
             "Q.img_grid": ("W", "H", "x0", "x1", "y0", "y1", "lw", "lh", "fx", "fy")}
 IMG_WORDS = {"kind": ("exact", "round", "other"), "e_source": ("proved", "declared", "measured"),
              "scope": ("all_inputs", "listed_inputs"), "verdict": ("pass", "fail", "abstain")}
+# the most weights in all stages together, as in the decoder of custodes_cert
+IMG_MAX_WEIGHTS = 400
 # the sources of an error that a stage of each kind can name
 IMG_KNOWN = {"exact": ("proved",), "round": ("proved", "measured"), "other": ("declared", "measured")}
 
@@ -2600,6 +2602,8 @@ def decide_img_stack(data: object, ctx: Z3Context) -> tuple[bool, str]:
     e = [_img_nonneg(v, "e") for v in _img_list(obj, "e", n)]
     L = [_img_nonneg(v, "L") for v in _img_list(obj, "L", n)]
     kernel = [[_img_q(w, "kernel") for w in row] for row in json_rows(_img_list(obj, "kernel", n))]
+    if sum(map(len, kernel)) > IMG_MAX_WEIGHTS:
+        raise Refused(f"malformed_imaging: kernel holds more than {IMG_MAX_WEIGHTS} weights")
     start, U, M, t = (_img_nonneg(obj[k], k) for k in ("d0", "U", "M", "t"))
     dominant = _img_int(obj["dominant"], "dominant", 0)
     scope, claimed = _img_word(obj["scope"], "scope"), _img_word(obj["verdict"], "verdict")
@@ -2653,6 +2657,8 @@ def _img_axis(obj: dict[object, object], size: int, axis: str, ctx: Z3Context) -
         return f"sat: a pixel of the {axis} axis lies in no cell"
     if _is_sat(ctx, zand([*image, z3.PbGe([(c, 1) for c in inside], 2)], ctx)):
         return f"sat: a pixel of the {axis} axis lies in two cells"
+    if starts != sorted(starts):      # the pixels are cut rightly, but the kernel reads the cells from 0 upward
+        return f"the {axis} cells are not listed in their order"
     return ""
 
 

@@ -16,6 +16,8 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from fractions import Fraction
+from math import prod
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -352,14 +354,28 @@ def grid_with(**change: object) -> dict[str, Any]:
 
 
 def chain_of(n: int, weights: int) -> dict[str, Any]:
-    """n exact stages without an error, the first one with `weights` weights of 0."""
-    return stack_with(n=n, kind=["exact"] * n, e_source=["proved"] * n, e=["0"] * n, L=["1"] * n,
-                      kernel=[["0"] * weights, *[["1"]] * (n - 1)][:n], U="0", M="0", t="1")
+    """n stages, the first one with `weights` weights, the others with one."""
+    return chain_with([weights, *[1] * (n - 1)][:n])
+
+
+def chain_with(sizes: list[int]) -> dict[str, Any]:
+    """Rounding stages; stage i has sizes[i] weights, fractions with the denominator 256 and none of them 0, whose absolute
+    values add up to its factor. Lean reads weights of 0 faster, so they would hide where its default limit ends."""
+    kernel = [[Fraction((j % 9 + 1) * (-1) ** j, 256) for j in range(size)] for size in sizes]
+    factors = [sum(map(abs, k), Fraction(0)) for k in kernel]
+    parts = [Fraction(1, 2) * prod(factors[i + 1:]) for i in range(len(sizes))]
+    n, bound = len(sizes), sum(parts, Fraction(0))
+    return stack_with(n=n, kind=["round"] * n, e_source=["proved"] * n, e=["1/2"] * n, L=list(map(str, factors)),
+                      kernel=[[str(w) for w in k] for k in kernel], U=str(bound), M="0", t=str(bound + 1),
+                      dominant=parts.index(max(parts)) if parts else 0)
 
 
 def cut_of(columns: int, levels: int) -> dict[str, Any]:
     return grid_with(W=columns, H=1, x0=[*range(columns)], x1=[*range(1, columns + 1)], y0=[0], y1=[1],
                      lw=[1] * levels, lh=[1] * levels, fx=[str(columns)] * levels, fy=["1"] * levels)
+
+
+OUT_OF_ORDER = [grid_with(x0=[4, 0, 8], x1=[8, 4, 10]), grid_with(y0=[4, 0], y1=[7, 4])]     # every tile once
 
 
 def without(cert: dict[str, Any], key: str) -> dict[str, Any]:
@@ -369,16 +385,19 @@ def without(cert: dict[str, Any], key: str) -> dict[str, Any]:
 
 
 LARGEST = 2 ** 53 - 1
+# the most weights, 400 in all: in one stage, in 4, in 20 and spread over as many stages as there may be
+MOST = [[400], [100] * 4, [20] * 20, [7] * 16 + [6] * 48]
 NO_WEIGHTS: list[list[str]] = [[], [], []]
 WELL_FORMED = {
-    "64 stages": chain_of(64, 1), "4096 weights": chain_of(1, 4096), "4096 columns": cut_of(4096, 0),
+    "64 stages": chain_of(64, 1), **{f"{sum(s)} weights in {len(s)} stages": chain_with(s) for s in MOST},
+    "4096 columns": cut_of(4096, 0),
     "32 levels": cut_of(1, 32), "no level": cut_of(3, 0),
     "largest size": grid_with(W=LARGEST, x0=[0], x1=[LARGEST], lw=[LARGEST], fx=["1"]),
     "no weights": stack_with(kernel=NO_WEIGHTS),
 }
 MALFORMED = {
-    "no stage": chain_of(0, 1), "65 stages": chain_of(65, 1), "4097 weights": chain_of(1, 4097),
-    "4097 weights in two stages": stack_with(kernel=[["0"] * 4096, ["0"], []]), "n too small": stack_with(n=2),
+    "no stage": chain_of(0, 1), "65 stages": chain_of(65, 1), **{f"{sum(s) + 1} weights in {len(s)} stages": chain_with([*s[:-1], s[-1] + 1]) for s in MOST},
+    "n too small": stack_with(n=2),
     "n as text": stack_with(n="3"), "n true": chain_of(1, 1) | {"data": {**chain_of(1, 1)["data"], "n": True}},
     "a stage more": stack_with(L=["1", "3", "1", "1"]), "weights no list": stack_with(kernel=["1", ["1"], ["1"]]),
     "kind no text": stack_with(kind=[1, "round", "round"]), "source unknown": stack_with(e_source=["guessed", "proved", "proved"]),
@@ -410,10 +429,17 @@ def test_both_python_routes_refuse_a_wrong_form(name: str) -> None:
     assert decoder_says(MALFORMED[name]) is not None and why is not None and why.startswith("malformed: ")
 
 
+@pytest.mark.parametrize("sizes", MOST, ids=[f"{len(s)} stages" for s in MOST])
+def test_one_weight_too_many_has_one_name(sizes: list[int]) -> None:
+    cert = chain_with([sizes[0] + 1, *sizes[1:]])
+    assert decoder_says(cert) == "kernel holds more than 400 weights"
+    assert script.recheck(cert) == "malformed: kernel holds more than 400 weights"
+
+
 @pytest.mark.parametrize("cert,reason", [
     (stack_with(dominant=3), "dominant_mismatch"),                      # no such stage
     (stack_with(dominant=63), "dominant_mismatch"),
-    (grid_with(x0=[4, 0, 8], x1=[8, 4, 10]), "tile_gap"),               # every column once, but not in order
+    (OUT_OF_ORDER[0], "tile_gap"),
     (grid_with(x1=[4, 8, 11]), "grid_end_mismatch"),
     (grid_with(x0=[0, 4, 8, 10], x1=[4, 8, 10, 10]), "tile_empty"),
     (grid_with(x0=[0, 6, 4], x1=[6, 4, 10]), "tile_empty"),             # counted alone, every column once
@@ -423,6 +449,19 @@ def test_both_python_routes_refuse_a_wrong_form(name: str) -> None:
 def test_a_wrong_value_is_left_to_the_kernel(cert: dict[str, Any], reason: str) -> None:
     why = script.recheck(cert)
     assert decoder_says(cert) is None and why is not None and why.startswith(f"{reason}: ")
+
+
+@pytest.mark.parametrize("source", ["proved", "declared", "measured"])
+@pytest.mark.parametrize("kind", ["exact", "round", "other"])
+def test_each_kind_of_stage_has_its_sources(kind: str, source: str) -> None:
+    """All nine pairs, about the listed inputs only, so that no other condition refuses one of them."""
+    cert = stack_with(kind=[kind, "round", "round"], e_source=[source, "proved", "proved"], scope="listed_inputs")
+    why = script.recheck(cert)
+    assert decoder_says(cert) is None
+    if (kind, source) in {("exact", "proved"), ("round", "proved"), ("round", "measured"), ("other", "declared"), ("other", "measured")}:
+        assert why is None
+    else:
+        assert why == f"source_not_supported: stage 0 of kind {kind} with an error called {source}"
 
 
 # ------------------------------------------------------------------------------------------- the text of the modules and its pin
@@ -496,7 +535,7 @@ def stated_names(lines: list[str]) -> list[str]:
     return [m[1] for x in lines if (m := re.match(NAMED, x))]
 
 
-@pytest.mark.parametrize("module,count", [("Verdict", 39), ("Grid", 13), ("Tile", 5)])
+@pytest.mark.parametrize("module,count", [("Verdict", 41), ("Grid", 13), ("Tile", 5)])
 def test_the_two_pins_name_the_same_declarations(module: str, count: int) -> None:
     text = stated_names(pinned(SOURCE_PIN, module))
     assert len(text) == len(set(text)) == count
@@ -705,6 +744,10 @@ def test_the_kernel_decides_every_certificate_and_fault(tmp_path: Path) -> None:
             refused.append(f"example : {check.removesuffix(' c')} C{i}.c = true := by decide +kernel")
         parts.append(f"namespace C{i}\n{text}end C{i}")
     path = tmp_path / "Certificates.lean"
+    for i, cert in enumerate(OUT_OF_ORDER):
+        text = specs.get(cert["spec_id"]).render(cert["data"], None, "auto")
+        define, check = text.split("\n\n")[0], text.split("theorem cert : ")[1].split(" = true")[0]
+        parts.append(f"namespace O{i}\n{define}\ntheorem refused : {check} = false := by decide +kernel\nend O{i}")
     accepted = "\n".join(parts)
     path.write_text(accepted + "\n" + "\n".join(refused) + "\n", encoding="utf-8")
     code, out = lean_run(path)
@@ -717,9 +760,11 @@ def test_the_kernel_decides_every_certificate_and_fault(tmp_path: Path) -> None:
 @needs_mathlib
 @pytest.mark.usefixtures("wired")
 @pytest.mark.parametrize("name,verdict", [("stack_tie_upper", "ACCEPT"), ("grid_small", "ACCEPT"), ("stack_tie_claimed_pass", "REJECT"),
-                                          ("grid_gap", "REJECT"), ("stack_kind_unknown", "ERROR")])
+                                          ("grid_gap", "REJECT"), ("stack_kind_unknown", "ERROR"),
+                                          *[(f"{sum(s)} weights in {len(s)} stages", "ACCEPT") for s in MOST],
+                                          *[(f"{sum(s) + 1} weights in {len(s)} stages", "ERROR") for s in MOST]])
 def test_the_whole_kernel_route(name: str, verdict: str) -> None:
-    v = run.run_cert({**GENUINE, **WRONG}[name])
+    v = run.run_cert({**GENUINE, **WRONG, **WELL_FORMED, **MALFORMED}[name])
     assert v["verdict"] == verdict, v
     assert verdict != "ERROR" or str(v["reason"]).startswith("schema:"), v
 

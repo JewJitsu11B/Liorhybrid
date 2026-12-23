@@ -589,7 +589,7 @@ statement = "d0, U, M, t and every e and L are nonnegative"
 [[spec.condition]]
 name = "form.shapes"
 kind = "form"
-statement = "1 to 64 stages, one entry for each stage in every list, at most 4096 weights in all, dominant in 0..63, exactly the keys of the kind"
+statement = "1 to 64 stages, one entry for each stage in every list, at most 400 weights in all, dominant in 0..63, exactly the keys of the kind"
 
 [[spec.condition]]
 name = "form.words"
@@ -2738,6 +2738,12 @@ breaks = ["verdict_matches"]
 [[tag]]
 source = "tools/independent/fixtures/z3/faults.toml"
 fault = "z3_img_cell_leaves_image"
+spec_id = "Q.img_grid"
+breaks = ["x_partition"]
+
+[[tag]]
+source = "tools/independent/fixtures/z3/faults.toml"
+fault = "z3_img_cells_shuffled"
 spec_id = "Q.img_grid"
 breaks = ["x_partition"]
 

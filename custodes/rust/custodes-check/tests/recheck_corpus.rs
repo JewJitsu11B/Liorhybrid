@@ -550,6 +550,22 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
         "source_not_supported",
     ),
     (
+        "img_stack: a stage without an error of its own, measured",
+        "img_stack",
+        |d| {
+            d["kind"][0] = json!("exact");
+            d["e_source"][0] = json!("measured");
+            d["scope"] = json!("listed_inputs");
+        },
+        "source_not_supported",
+    ),
+    (
+        "img_stack: rounding with a declared error",
+        "img_stack",
+        |d| d["e_source"][1] = json!("declared"),
+        "source_not_supported",
+    ),
+    (
         "img_stack: rounding without error",
         "img_stack",
         |d| {
@@ -579,6 +595,16 @@ const PLANTED: &[(&str, &str, Mutation, &str)] = &[
         "tile_empty",
     ),
     ("img_grid: last column short", "img_grid", |d| d["x1"][2] = json!(9), "grid_end_mismatch"),
+    ("img_grid: last column beyond the image", "img_grid", |d| d["x1"][2] = json!(11), "grid_end_mismatch"),
+    (
+        "img_grid: columns out of order",
+        "img_grid",
+        |d| {
+            d["x0"] = json!([4, 0, 8]);
+            d["x1"] = json!([8, 4, 10]);
+        },
+        "tile_gap",
+    ),
     ("img_grid: rows overlap", "img_grid", |d| d["y0"][1] = json!(3), "tile_overlap"),
     ("img_grid: column factor off", "img_grid", |d| d["fx"][0] = json!("3"), "level_factor_mismatch"),
     ("img_grid: row factor off", "img_grid", |d| d["fy"][0] = json!("2"), "level_factor_mismatch"),

@@ -709,11 +709,11 @@ fn evo_replies(data: &Map<String, Value>, n: usize) -> Result<usize, SchemaError
     }
 }
 
-/// Imaging (`python/custodes_cert/specs_imaging.py`): at most 64 stages, 4096 weights in all stages together, 4096
+/// Imaging (`python/custodes_cert/specs_imaging.py`): at most 64 stages, 400 weights in all stages together, 4096
 /// cells on each axis and 32 levels; sizes up to 2^53 - 1, the largest whole number that every JSON reader keeps
 /// exactly. Whether the bound, the labels, the verdict, the cells and the factors are right is the kernel's question.
 const IMG_MAX_STAGES: u64 = 64;
-const IMG_MAX_WEIGHTS: usize = 4096;
+const IMG_MAX_WEIGHTS: usize = 400;
 const IMG_MAX_CELLS: usize = 4096;
 const IMG_MAX_LEVELS: usize = 32;
 const IMG_MAX_SIZE: u64 = (1 << 53) - 1;
