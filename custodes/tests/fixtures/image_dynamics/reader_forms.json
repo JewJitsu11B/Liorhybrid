@@ -1206,7 +1206,9 @@
    "By image\\_count the curves are the same\\hspace{1em}process.",
    "By image\\_count the curves are the same\\quad process.",
    "By image\\_count the curves are the same{\\ }process.",
-   "By image\\_count the curves are the same{} process."
+   "By image\\_count the curves are the same{} process.",
+   "By image\\_count the curves are the same pro$ $$ $cess.",
+   "By im$ $$ $age\\_count the curves are the same process."
   ]},
   {"name": "claim: formulas, numbers and remarks inside the phrase", "tex": true, "refused": true, "forms": [
    "CITE. The processes $(1,1)$ and $(2,2)$ are the same.",
@@ -1252,7 +1254,9 @@
    "CITE. The curves do not differ in their dynamics.",
    "CITE. The curves are identical in their time evolution.",
    "CITE. The images are equal, and so are the $(1,1)$ and $(2,2)$ processes.",
-   "CITE. The images are equal, and so are the (two) processes."
+   "CITE. The images are equal, and so are the (two) processes.",
+   "CITE. The processes, however, are, of course, by the theorem, in fact, the same.",
+   "CITE. The images are the same and so are the $C^\\infty$ processes."
   ]},
   {"name": "claim: honest, refused, a citation is enough", "tex": true, "refused": true, "forms": [
    "CITE. The dynamics may differ although the images are equal.",
@@ -2152,7 +2156,8 @@
    "CITE. The curves do not differ in their dynamics.",
    "CITE. The curves are identical in their time evolution.",
    "CITE. The images are equal, and so are the $(1,1)$ and $(2,2)$ processes.",
-   "CITE. The images are equal, and so are the (two) processes."
+   "CITE. The images are equal, and so are the (two) processes.",
+   "CITE. The processes, however, are, of course, by the theorem, in fact, the same."
   ]},
   {"name": "claim: honest, refused, a citation is enough", "tex": false, "refused": true, "forms": [
    "CITE. The dynamics may differ although the images are equal.",
