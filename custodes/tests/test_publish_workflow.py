@@ -2,7 +2,11 @@
 written. tests/test_release_publish_gate.py and tests/test_owner_signoff.py only ask whether certain words are in the
 file. Here the shell steps of a job run in a clone of a toy checkout at its tag. `gh` is a stand-in that hands out the
 files of a folder; its calls and those of the check are written down. Nothing is sent anywhere and the upload action
-itself is not run: what lies in dist/ after the last shell step is what the action would be given."""
+itself is not run: what lies in dist/ after the last shell step is what the action would be given.
+
+A file that the tag's commit holds under the name of a build must not leave with the checked or built ones: not in the
+publish job, not in the two jobs that build the wheels and the sdist, and not in custodes-release.yml, which packs the
+command line programs."""
 from __future__ import annotations
 
 import json
@@ -11,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import textwrap
 from pathlib import Path
 
@@ -23,6 +28,7 @@ from tests.test_release_publish_gate import (  # noqa: E402  (puts python/ on th
 from custodes_cert import releasegate as rg  # noqa: E402
 
 YML = (REPO / ".github" / "workflows" / "pypi.yml").read_text(encoding="utf-8")
+PROGRAMS_YML = (REPO / ".github" / "workflows" / "custodes-release.yml").read_text(encoding="utf-8")
 JOBS = ("release-decision", "publish")      # each checks alone: the upload does not rely on what the first job saw
 UPLOAD = "pypa/gh-action-pypi-publish@"
 TAG = "v0.1.8.2"
@@ -31,6 +37,9 @@ a, rel = sys.argv[1:], os.environ["ASSETS"]
 names = sorted(os.listdir(rel))
 if a[:2] == ["release", "view"]:
     print("\\n".join(names))
+elif a[:2] == ["release", "upload"]:
+    for p in a[3:]:
+        p.startswith("--") or shutil.copy(p, rel)
 else:
     assert a[:2] == ["release", "download"], a
     pats = [a[i + 1] for i, x in enumerate(a) if x == "-p"]
@@ -41,15 +50,23 @@ else:
 """
 
 
-def job(name: str) -> str:
-    return re.split(r"^  (?=\S)", YML.split(f"\n  {name}:\n", 1)[1], maxsplit=1, flags=re.M)[0]
+def job(name: str, yml: str = YML) -> str:
+    return re.split(r"^  (?=\S)", yml.split(f"\n  {name}:\n", 1)[1], maxsplit=1, flags=re.M)[0]
 
 
-def steps(name: str) -> list[dict[str, str]]:
+def header(name: str) -> list[str]:
+    """What stands before the steps of one job, line by line and without the comments."""
+    lines = [re.sub(r"(^|\s+)#.*", "", ln) for ln in job(name).split("    steps:\n")[0].splitlines()]
+    return [ln.removeprefix("    ") for ln in lines if ln]
+
+
+def steps(name: str, yml: str = YML) -> list[dict[str, str]]:
     """The steps of one job, in order, each as key and text; a `run: |` block without its indentation."""
+    text = job(name, yml).split("    steps:\n", 1)[1]
+    dash = text[:text.index("- ")]          # the two files indent their steps differently
     out: list[dict[str, str]] = []
-    for text in re.split(r"^      - ", job(name).split("    steps:\n", 1)[1], flags=re.M)[1:]:
-        parts = re.split(r"^(?: {8})?([\w-]+):", text, flags=re.M)[1:]
+    for step in re.split(rf"^{dash}- ", text, flags=re.M)[1:]:
+        parts = re.split(rf"^(?:{dash}  )?([\w-]+):", step, flags=re.M)[1:]
         out.append({k: textwrap.dedent(v.removeprefix(" |\n")).strip() for k, v in zip(parts[::2], parts[1::2])})
     return out
 
@@ -62,7 +79,8 @@ class Release:
         shutil.copytree(REPO / "python/custodes_cert", w.root / "python/custodes_cert",
                         ignore=shutil.ignore_patterns("__pycache__"))
         (w.root / "rust").mkdir()
-        for rel, text in (("pyproject.toml", f'version = "{TAG[1:]}"\n'), ("LICENSE.md", ""), ("rust/LICENSE.md", "")):
+        version = f'min_version = "9.9.9"\nversion = "{TAG[1:]}"\n'       # the line above the version does not count
+        for rel, text in (("pyproject.toml", version), ("LICENSE.md", ""), ("rust/LICENSE.md", "")):
             (w.root / rel).write_text(text, encoding="utf-8")
         git(w.root, "add", "-A")
         git(w.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "package")
@@ -116,9 +134,16 @@ def test_no_step_can_pass_over_a_refusal() -> None:
     otherwise. Behind the checkout of the tag come shell steps only, and in the publish job the one upload of the
     file, last and with its defaults: it takes dist/. Both jobs run for a published release only."""
     assert "defaults:" not in YML and "continue-on-error" not in YML and YML.count(UPLOAD) == 1
-    released = "    if: needs.preflight.outputs.release == 'true' && github.event_name == 'release'\n"
+    assert "\n  release:\n    types: [published]\n" in YML.split("\njobs:\n")[0]
+    released = "if: needs.preflight.outputs.release == 'true' && github.event_name == 'release'"
+    runner = "runs-on: ubuntu-24.04"
+    assert header("release-decision") == ["needs: preflight", released, runner]
+    # the owner's approval of the environment pypi is the only authorization in the sign-off mode
+    assert header("publish") == [released, "needs: [preflight, release-decision]", runner, "environment: pypi",
+                                 "permissions:", "  contents: read", "  id-token: write"]
+    env = {"TAG: ${{ github.event.release.tag_name }}", "GH_TOKEN: ${{ github.token }}"}
     for name in JOBS:
-        assert released in job(name).split("    steps:\n")[0], name
+        assert all(re.fullmatch(r"\S+@[0-9a-f]{40} # v\S+", s["uses"]) for s in steps(name) if "uses" in s), name
         checkout, *rest = steps(name)
         assert checkout["uses"].startswith("actions/checkout@")
         assert checkout["with"] == "ref: refs/tags/${{ github.event.release.tag_name }}"
@@ -126,7 +151,8 @@ def test_no_step_can_pass_over_a_refusal() -> None:
             upload = rest.pop()
             assert list(upload) == ["uses"] and upload["uses"].startswith(UPLOAD), upload
         for s in rest:
-            assert set(s) == {"name", "env", "run"} and "TAG: ${{ github.event.release.tag_name }}" in s["env"], s
+            assert set(s) == {"name", "env", "run"} and "TAG: " in s["env"], s
+            assert {ln.strip() for ln in s["env"].splitlines()} <= env, s
 
 
 @needs_ssh
@@ -173,6 +199,74 @@ def test_both_jobs_in_the_sign_off_mode(r: Release, case: str) -> None:
 
 
 @needs_ssh
+@pytest.mark.parametrize("mode", ["signed", "sign-off"])
+@pytest.mark.parametrize("tracked", ["a folder", "a link to a folder"])
+def test_what_the_commit_holds_in_dist_is_not_uploaded(r: Release, mode: str, tracked: str) -> None:
+    """The upload action takes all of dist/ in the checkout of the tag. The check does not see what is tracked there."""
+    folder = r.w.root / ("dist" if tracked == "a folder" else "builds")
+    folder.mkdir()
+    (folder / f"custodiet_scientiam-{TAG[1:]}-cp313-cp313-win_amd64.whl").write_bytes(b"in no list")
+    if folder.name != "dist":
+        (r.w.root / "dist").symlink_to(folder.name)
+    git(r.w.root, "add", "-A", "-f")
+    git(r.w.root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "a build is tracked")
+    git(r.w.root, "tag", "-f", TAG)
+    r.w.commit = git(r.w.root, "rev-parse", "HEAD")
+    r.w.write()
+    decision = [*r.w.rel.iterdir()]
+    if mode == "sign-off":
+        decision = [r.tmp / rg.OWNER_SIGNOFF_FILE]
+        manifest = rg.owner_signoff_manifest(TAG[1:], rg.tree_of(r.w.root, r.w.commit), r.w.dists)
+        decision[0].write_text(json.dumps(manifest), encoding="utf-8")
+    dists = r.attach(*decision)
+    assert r.run("release-decision")[0] == 0
+    assert r.run("publish")[:2] == (0, dists)
+
+
+@pytest.mark.parametrize("name", ["wheels", "sdist"])
+def test_what_the_commit_holds_in_dist_is_not_handed_on_as_built(name: str, tmp_path: Path) -> None:
+    """Both jobs build into dist/ and hand on what lies there. A tracked file would reach the folder that the release
+    run is given, and with it the signed list."""
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "custodiet_scientiam-9-py3-none-any.whl").write_bytes(b"tracked")
+    build = next(i for i, s in enumerate(steps(name)) if s.get("uses", "").startswith("PyO3/maturin-action@"))
+    for s in steps(name)[:build]:
+        if "run" in s:
+            subprocess.run(["bash", "-e", "-c", s["run"]], cwd=tmp_path, check=True)
+    assert [*tmp_path.iterdir()] == []
+
+
+def test_only_the_program_built_in_this_run_is_attached(tmp_path: Path) -> None:
+    """custodes-release.yml, the two steps behind the build: the tag's commit holds an old archive, and a folder with
+    the name of the package in which another program lies."""
+    target, rust, assets, bin_ = "x86_64-unknown-linux-gnu", tmp_path / "rust", tmp_path / "assets", tmp_path / "bin"
+    name = f"custodiet-scientiam-{TAG}-{target}"
+    for d in (rust / "target" / target / "release", rust / name, assets, bin_):
+        d.mkdir(parents=True)
+    for rel, data in ((f"target/{target}/release/custodiet", b"built"), (f"{name}/custodiet", b"tracked"),
+                      ("custodiet-scientiam-v0-old.tar.gz", b"tracked"), ("README.md", b""), ("LICENSE.md", b"")):
+        (rust / rel).write_bytes(data)
+    (tmp_path / "gh.py").write_text(GH, encoding="utf-8")
+    (bin_ / "gh").write_text(f'#!/bin/sh\nexec "{sys.executable}" "{tmp_path / "gh.py"}" "$@"\n', encoding="utf-8")
+    (bin_ / "gh").chmod(0o755)
+    env = {"PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "TAG": TAG, "ASSETS": str(assets)}
+    for s in steps("build", PROGRAMS_YML)[-2:]:
+        text = s["run"].replace("${{ matrix.target }}", target).replace("${{ matrix.exe }}", "custodiet")
+        subprocess.run(["bash", "-e", "-o", "pipefail", "-c", text], cwd=rust, env=env, check=True)
+    assert {p.name for p in assets.iterdir()} == {f"{name}.tar.gz", f"{name}.tar.gz.sha256"}
+    with tarfile.open(assets / f"{name}.tar.gz") as t:
+        t.extractall(tmp_path / "out", filter="data")
+    assert (tmp_path / "out" / name / "custodiet").read_bytes() == b"built"
+
+
+@needs_ssh
 def test_tag_must_carry_the_package_version(r: Release) -> None:
+    """The last step of the first job, for a release and with no condition that skips it."""
     r.attach()
-    assert (r.run("preflight")[0], r.run("preflight", "v9.9.9")[0]) == (0, 1)
+    last = steps("preflight")[-1]
+    assert last["if"] == "github.event_name == 'release'" and "$TAG" in last["run"]
+    assert r.run("preflight")[0] == 0
+    said = (r.tmp / "job-preflight" / "output").read_text(encoding="utf-8")     # what the later jobs go by
+    assert said == f"version={TAG[1:]}\nrelease=true\nbuild=false\n"
+    for tag in ("v9.9.9", TAG[1:], TAG[:-1], TAG[:-2], f"{TAG}.1", f"{TAG}rc1", f"x{TAG}", TAG.upper(), ""):
+        assert r.run("preflight", tag)[0] == 1, tag

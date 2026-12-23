@@ -29,6 +29,15 @@ from custodes_cert import releasegate as rg  # noqa: E402
 VERSION = "0.1.9"
 WHEEL = f"custodiet_scientiam-{VERSION}-cp313-cp313-manylinux_2_28_x86_64.whl"
 SDIST = f"custodiet_scientiam-{VERSION}.tar.gz"
+OTHERS = (f"{VERSION}.1", f"{VERSION}rc1", f"{VERSION}0", VERSION[:-2], VERSION[1:], f"1{VERSION}", f"v{VERSION}",
+          "1.1.9", "0.2.9", "0.1.8", "019", "0_1_9", "0.1.9 ")
+
+
+def near(word: str) -> list[object]:
+    """Values that are not `word` and that a loose comparison takes for it."""
+    half = len(word) // 2
+    return [f"{word} ", f" {word}", f"{word}-X", f"X-{word}", word[:-1], word[1:], word[0], word[-1], f"_{word[1:]}",
+            f"{word[:half]}_{word[half + 1:]}", f"{word[:-1]}_", word.swapcase(), "", [word], {word: word}]
 
 
 def git(root: Path, *a: str) -> str:
@@ -149,7 +158,8 @@ def test_extra_file_in_dists_is_refused(s: Signed) -> None:
     assert any("does not record it" in p for p in s.problems())
 
 
-@pytest.mark.parametrize("name", [f"custodiet_scientiam-{VERSION}{e}" for e in (".zip", ".egg", ".tar.bz2", "")]
+@pytest.mark.parametrize("name", [f"custodiet_scientiam-{VERSION}{e}" for e in (
+    ".zip", ".egg", ".tar.bz2", "", ".tar.gz.asc", ".tar.gz.sig", ".tar.gz.sha256", ".tar.gz.publish.attestation")]
                          + ["custodiet_scientiam-nightly", WHEEL.replace(".whl", ".WHL"), "other-1.0.tar.gz"])
 def test_file_that_the_workflow_would_upload_is_refused_whatever_its_ending(
         s: Signed, name: str, capsys: pytest.CaptureFixture[str]) -> None:
@@ -175,10 +185,10 @@ def test_one_wrong_field_of_the_manifest_is_refused(s: Signed) -> None:
     def other_digits(digest: str) -> list[str]:
         return [("1" if digest[0] == "0" else "0") + digest[1:], digest[:-1] + ("1" if digest[-1] == "0" else "0")]
     wrong: dict[str, tuple[str, list[object]]] = {      # the field: how the reason begins, and wrong values
-        "schema": ("manifest schema is ", ["custodes.ownersignoff/2", 1]),
-        "signoff": ("manifest has no signoff field ", ["", rg.OWNER_SIGNOFF_TEXT + "?", True]),
-        "commit_tree": ("manifest tree ", [s.commit, *other_digits(good["commit_tree"])]),
-        "version": ("manifest has no version", ["", 1]),
+        "schema": ("manifest schema is ", ["custodes.ownersignoff/2", 1, *near(rg.OWNER_SIGNOFF_SCHEMA)]),
+        "signoff": ("manifest has no signoff field ", [True, *near(rg.OWNER_SIGNOFF_TEXT)]),
+        "commit_tree": ("manifest tree ", [s.commit, *other_digits(good["commit_tree"]), *near(good["commit_tree"])]),
+        "version": ("manifest has no version", ["", 1, [VERSION]]),
         "dists": ("manifest records no dists ", [{}, [*dists]])}
     for field, (why, values) in wrong.items():
         for value in (None, *values):                   # None: the field is absent
@@ -186,7 +196,7 @@ def test_one_wrong_field_of_the_manifest_is_refused(s: Signed) -> None:
             probs = s.problems()
             assert len(probs) == 1 and probs[0].startswith(why), (field, value, probs)
     for name, digest in dists.items():
-        for value in (None, *other_digits(digest)):
+        for value in (None, *other_digits(digest), *near(digest)):
             s.write(dists={**dists, name: value})
             probs = s.problems()
             assert len(probs) == 1 and probs[0].startswith(f"{name} hashes to "), (name, value, probs)
@@ -218,6 +228,84 @@ def test_version_is_the_one_of_the_named_commit(s: Signed) -> None:
         s.write()
         probs = s.problems()
         assert len(probs) == 1 and probs[0].endswith(" (None)"), (change, probs)
+
+
+@pytest.mark.parametrize("other", OTHERS)
+def test_a_version_that_is_nearly_the_same_is_another_version(s: Signed, other: str) -> None:
+    """Of the manifest, of the package at the tag's commit and in each file name, one or two differ."""
+    package = f"manifest version {{!r}} is not the pyproject.toml version at {{}} ({VERSION!r})"
+    for name in (WHEEL, SDIST):
+        renamed = (s.dists / name).rename(s.dists / name.replace(VERSION, other))
+        s.write()
+        assert s.problems() == [f"{renamed.name} does not carry the manifest version {VERSION}"]
+        renamed.rename(s.dists / name)
+    for name in (WHEEL, SDIST):
+        (s.dists / name).rename(s.dists / name.replace(VERSION, other))
+    s.write(version=other)
+    assert s.problems() == [package.format(other, s.commit[:12])]
+    # neither the version of another table nor a line that only ends like the version line counts
+    text = f'[tool.other]\n  version = "{other}"\n[project]\nmin_version = "{other}"\nversion = "{VERSION}"\n'
+    (s.root / "pyproject.toml").write_text(text, encoding="utf-8")
+    git(s.root, "commit", "-q", "-a", "-m", "one more line")
+    s.commit = git(s.root, "rev-parse", "HEAD")
+    s.write(version=other)
+    assert s.problems() == [package.format(other, s.commit[:12])]
+
+
+def test_every_sign_of_a_long_version_counts(s: Signed) -> None:
+    version = "0.1.9.dev20261223"
+    (s.root / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n', encoding="utf-8")
+    git(s.root, "commit", "-q", "-a", "-m", "a long version")
+    s.commit = git(s.root, "rev-parse", "HEAD")
+    named = [(s.dists / n).rename(s.dists / n.replace(VERSION, version)) for n in (WHEEL, SDIST)]
+    s.write(version=version)
+    assert s.problems() == []
+    for other in (version.upper(), *(f"{version[:i]}_{version[i + 1:]}" for i in range(len(version)))):
+        s.write(version=other)
+        package = f"manifest version {other!r} is not the pyproject.toml version at {s.commit[:12]} ({version!r})"
+        assert s.problems() == [package, *(f"{p.name} does not carry the manifest version {other}" for p in named)]
+
+
+def test_no_file_is_passed_over_because_of_its_name(s: Signed) -> None:
+    """All odd names at once, each with its reasons: in the folder only, in both with other bytes, in the list only."""
+    names = sorted(["other-9-py3-none-any.whl", "other-9.tar.gz"] + [f"custodiet_scientiam-{n}" for n in (
+        "", ".", "~", " ", "a b", "\u00e9.zip", "9.9.9+local.exe", "x" * 200, "9.TAR.GZ", ".whl", "SHA256SUMS", "9.tmp",
+        "9.bak", "9.egg", "9.tar.gz", "9.tar.gz.asc", "9.tar.gz.publish.attestation", "9.whl.metadata",
+        "9-py3-none-win32.whl", "9-py3-none-linux_aarch64.whl")])
+    version = [f"{n} does not carry the manifest version {VERSION}" for n in names]
+    recorded = rg.dist_hashes(s.dists)
+    for n in names:
+        (s.dists / n).write_bytes(b"x")
+    offered = [f"{n} is offered for upload but the manifest does not record it" for n in names]
+    assert s.problems() == [*offered, *version]
+    s.write(dists={**recorded, **dict.fromkeys(names, "0" * 64)})
+    found = hashlib.sha256(b"x").hexdigest()[:12]
+    assert s.problems() == [*(f"{n} hashes to {found}, the manifest recorded 000000000000" for n in names), *version]
+    for n in names:
+        (s.dists / n).unlink()
+    assert s.problems() == [*(f"{n} is recorded in the manifest but not offered for upload" for n in names), *version]
+
+
+def test_each_of_the_four_files_of_a_release_is_compared(s: Signed) -> None:
+    """Each has other bytes, then is missing, then lies there under a name that is nearly its own."""
+    for tags in ("cp313-cp313-manylinux_2_28_aarch64", "cp313-cp313-win_amd64"):
+        (s.dists / f"custodiet_scientiam-{VERSION}-{tags}.whl").write_bytes(tags.encode())
+    s.write()
+    assert s.problems() == [] and len(rg.dist_files(s.dists)) == 4
+    for p in rg.dist_files(s.dists):
+        data = p.read_bytes()
+        p.write_bytes(data + b" ")
+        assert [x.split(" to ")[0] for x in s.problems()] == [f"{p.name} hashes"]
+        p.unlink()
+        assert s.problems() == [f"{p.name} is recorded in the manifest but not offered for upload"]
+        p.write_bytes(data)
+        other = p.rename(p.with_name(p.name.replace("scientiam-", "scientiam_X-")))
+        assert s.problems() == [f"{other.name} is offered for upload but the manifest does not record it",
+                                f"{p.name} is recorded in the manifest but not offered for upload"]
+        other.rename(p)
+    s.dists.rename(s.dists.with_name("gone"))
+    probs = s.problems()
+    assert len(probs) == 4 and all(x.endswith("is recorded in the manifest but not offered for upload") for x in probs)
 
 
 def test_unknown_commit_and_missing_folder_are_refused_with_a_reason(s: Signed) -> None:
@@ -280,18 +368,17 @@ def test_release_attach_owner_signoff_dry_run(s: Signed, capsys: pytest.CaptureF
     ra = attach_module()
     out = s.manifest.parent / "built" / "owner-signoff.json"
     out.parent.mkdir()
+    (s.dists / "SHA256SUMS").write_bytes(b"not for upload")
     probs, cmd = ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, s.commit, out)
     assert probs == [], probs
     assert cmd[:4] == ["gh", "release", "create", f"v{VERSION}"] and cmd[cmd.index("--target") + 1] == s.commit
-    names = {Path(c).name for c in cmd}
-    assert "owner-signoff.json" in names and {WHEEL, SDIST} <= names
-    assert not {"receipt.json", "receipt.json.sig", "report.json", "report.json.sig"} & names
+    assert {*cmd[cmd.index("--notes") + 2:]} == {str(out), str(s.dists / WHEEL), str(s.dists / SDIST)}
     assert any("OWNER-SIGNED" in c for c in cmd)
     s.manifest = out
     assert s.problems() == []
-    # a bad target is refused, and an extra non-dist file does not become an asset
-    probs, _ = ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, "abc", out)
-    assert any("not a full commit id" in p for p in probs)
+    for target in ("abc", "", s.commit[:-1], s.commit + "0", "g" * 40):
+        probs, _ = ra.plan_owner_signoff(s.root, s.dists, ra.MIRROR, target, out)
+        assert probs == [f"--target {target!r} is not a full commit id of the mirror"]
     # the CLI path, dry run
     setattr(ra, "ROOT", s.root)
     assert ra.main(["--owner-signoff", "--dists", str(s.dists), "--target", s.commit, "--manifest-out", str(out),
