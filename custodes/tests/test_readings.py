@@ -184,12 +184,12 @@ FALSE = [
     ("relabelings", "perm_loop_with_reading", {"witness": {"common_relabelings": 6}}, "count_mismatch: 0 common relabelings, not 6"),
     ("the same reading twice", "perm_loop_with_reading", {"witness": {"global_readings": [[0, 0, 0]] * 2}}, "count_mismatch: 1 global"),
     ("one of three readings", "perm_coherent", {"witness": {"global_readings": [[1, 0, 2]]}}, "count_mismatch: 3 global readings, not 1"),
-    ("other table, old claim", "perm_loop_with_reading", {"values": ["sr0", "sr0", "sr0"]}, "claim_mismatch: tuples"),
-    ("claim about the loop", "perm_slogan", {"claim": ENTRIES["perm_slogan"]["claim"].replace("is r1", "is r2")}, "claim_mismatch: loop"),
+    ("other table, old claim", "perm_loop_with_reading", {"values": ["sr0", "sr0", "sr0"]}, "claim_mismatch"),
+    ("claim about the loop", "perm_slogan", {"claim": ENTRIES["perm_slogan"]["claim"].replace("is r1", "is r2")}, "claim_mismatch"),
     ("claim about the length", "scale_coherent", {"claim": ENTRIES["scale_coherent"]["claim"].replace("length 5", "length 7")},
-     "claim_mismatch: length"),
+     "claim_mismatch"),
     ("claim turned round", "scale_length_5", {"claim": "the offsets (1, -1, 1) come from some cyclic scale of length 5"},
-     "claim_mismatch: the words"),
+     "claim_mismatch"),
     ("theorem", "scale_coherent", {"decl": f"{NAMESPACE}.scale_slogan"}, "theorem_mismatch"),
     ("module", "scale_coherent", {"module": "lean/Custodes/Semiotics/Histories.lean"}, "theorem_mismatch"),
     ("family", "scale_coherent", {"family": "semiotics_histories"}, "theorem_mismatch"),
@@ -208,8 +208,19 @@ def test_a_false_entry_is_refused(stem: str, changes: dict[str, object], why: st
     assert str(CHK.recheck(CHK.altered(ENTRIES[stem], changes))).startswith(why)
 
 
+@pytest.mark.parametrize("added", ["they carry no reading alike", "exactly one global reading exists", "a global reading exists", "the loop is 1",
+                                   "the loop is not 1", "the products differ", "the sum is 0", "there is no common reading"])
+def test_a_claim_with_one_more_sentence_is_refused(added: str) -> None:
+    """Also a true sentence: it was not decided."""
+    for name, side in ENTRIES.items():
+        for claim in (f"{side['claim']}, and {added}", f"{added}, and {side['claim']}", side["claim"][:-1]):
+            assert str(CHK.recheck({**side, "claim": claim})).startswith("claim_mismatch: decided is: " + side["claim"]), (name, claim)
+
+
 @pytest.mark.parametrize("stem,key", [("scale_slogan", "without_01"), ("perm_slogan", "without_01"), ("perm_slogan", "loop"),
-                                      ("scale_coherent", "positions"), ("perm_coherent", "reading"), ("scale_slogan", "triangle_sum")])
+                                      ("scale_coherent", "positions"), ("perm_coherent", "reading"), ("scale_slogan", "triangle_sum"),
+                                      ("perm_coherent", "relabeling"), ("perm_loop_with_reading", "loop"),
+                                      ("perm_loop_with_reading", "global_readings"), ("perm_loop_with_reading", "common_relabelings")])
 def test_an_entry_without_its_witness_is_refused(stem: str, key: str) -> None:
     side = ENTRIES[stem]
     assert str(CHK.recheck({**side, "witness": {k: v for k, v in side["witness"].items() if k != key}})).startswith("witness_missing")
@@ -240,30 +251,39 @@ def bracket(xs: object) -> str:
 
 def test_every_table_of_the_triangle_is_decided_as_the_group_says() -> None:
     """All 216 tables, each once as "no common reading" and once with its readings: true entries pass, false ones do not."""
-    seen = [0, 0]
+    seen = {"one relabeling of each community": 0, "one reading only": 0, "none": 0}
     for a, b, c in product(GROUP, repeat=3):
         around = times(times(a, b), inverse(c))
         readings = sorted([x, acts(inverse(a), x), acts(inverse(c), x)] for x in range(3) if acts(around, x) == x)
-        table = f"the relabelings {bracket([a, b, c])} on the overlaps 01, 12, 02"
-        none = {**ENTRIES["perm_slogan"], "values": [a, b, c], "witness": {"loop": around}, "claim":
-                f"{table} have a common reading two overlaps at a time and none on all three: the loop 0, 1, 2, 0 is {around}, which keeps no reading"}
-        some = {**ENTRIES["perm_loop_with_reading"], "values": [a, b, c],
-                "witness": {"loop": around, "common_relabelings": 6 if around == "1" else 0, "global_readings": readings or [[0, 0, 0]]},
-                "claim": f"{table}: the loop 0, 1, 2, 0 is {around}, and {' and '.join(map(bracket, readings))} is a global reading"}
+        table, its_loop = f"the relabelings {bracket([a, b, c])} on the overlaps 01, 12, 02", f"the loop 0, 1, 2, 0 is {around}"
+        pairs = {"without_01": [acts(c, 0), acts(b, 0), 0], "without_12": [0, acts(inverse(a), 0), acts(inverse(c), 0)],
+                 "without_02": [acts(a, acts(b, 0)), acts(b, 0), 0]}
+        none = {**ENTRIES["perm_slogan"], "values": [a, b, c], "witness": {"loop": around, **pairs}, "claim":
+                f"{table} have a common reading two overlaps at a time and none on all three: {its_loop}, which keeps no reading"}
+        reading = readings[0] if readings else [0, 0, 0]
+        if around == "1":
+            h = ["1", inverse(a), inverse(c)]
+            some = {**ENTRIES["perm_coherent"], "values": [a, b, c], "witness": {"relabeling": h, "reading": reading}, "claim":
+                    f"{table} come from one relabeling of each community, {bracket(h)}, and {bracket(reading)} is a global reading"}
+        else:
+            some = {**ENTRIES["perm_loop_with_reading"], "values": [a, b, c],
+                    "witness": {"loop": around, "common_relabelings": 0, "global_readings": [reading]}, "claim":
+                    f"{table} come from no relabeling of the communities, since {its_loop}, and still exactly one global reading exists, "
+                    f"{bracket(reading)}"}
         why_none, why_some = CHK.recheck(none), CHK.recheck(some)
         assert (why_none is None) == (why_some is not None) == (not readings), (a, b, c, why_none, why_some)
         assert str(why_none if readings else why_some).startswith("global_reading_exists" if readings else "reading_misses_overlap")
-        seen[bool(readings)] += 1
-    assert seen == [72, 144]
+        seen["one relabeling of each community" if around == "1" else "one reading only" if readings else "none"] += 1
+    assert seen == {"one relabeling of each community": 36, "one reading only": 108, "none": 72}
 
 
 def test_all_offsets_at_length_5_are_decided_as_their_sum_says() -> None:
     for c in product(range(5), repeat=3):
         total = (c[0] - c[1] + c[2]) % 5
         one = {**ENTRIES["scale_coherent"], "values": list(c), "witness": {"positions": [0, c[0], c[1]]}, "claim":
-               f"the offsets {bracket(c)} come from one cyclic scale of length 5: the positions {bracket([0, c[0], c[1]])} give them"}
+               f"the offsets {bracket(c)} on the overlaps 01, 02, 12 come from one cyclic scale of length 5: the positions {bracket([0, c[0], c[1]])} give them"}
         none = {**ENTRIES["scale_length_5"], "values": list(c), "witness": {"triangle_sum": total}, "claim":
-                f"the offsets {bracket(c)} come from no cyclic scale of length 5"}
+                f"the offsets {bracket(c)} on the overlaps 01, 02, 12 come from no cyclic scale of length 5"}
         why_one, why_none = CHK.recheck(one), CHK.recheck(none)
         assert (why_one is None) == (total == 0) == (why_none is not None), (c, why_one, why_none)
 

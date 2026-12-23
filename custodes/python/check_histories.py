@@ -15,7 +15,8 @@ No code is shared with the generator or with lean/Custodes/Semiotics/Histories.l
                readings there: one exists exactly when the loop keeps a reading
 
 An entry is one sidecar. `recheck` returns None or a named reason. The entries of the corpus must pass, and each false one of
-PLANTED must be refused for its named reason. The words of a claim are compared as far as they hold numbers or the verdict.
+PLANTED must be refused for its named reason. A claim must be, word for word, the sentence made here from what was decided. The
+texts `order`, `assumptions` and `scope` are not read here; the tests pin them.
 
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
 
@@ -24,7 +25,6 @@ Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
 from __future__ import annotations
 
 import copy
-import re
 import sys
 from collections.abc import Iterable, Sequence
 from itertools import product
@@ -121,27 +121,25 @@ def decide(side: Side) -> str | None:
     theorem, many, words = VERDICTS[side["expected_verdict"]]
     if w["alike"] != alike or len(alike) != many:
         return f"count_mismatch: the readings carried alike are {alike}, not {w['alike']} for {side['expected_verdict']}"
-    claimed = [shown(side["values"][:2]), shown(side["values"][2:])]
+    claim = (f"the history 0, 1, 3 with the steps {shown(side['values'][:2])} and the history 0, 2, 3 with the steps "
+             f"{shown(side['values'][2:])} {words.format(*alike)}: the products are {NAME[a]} and {NAME[b]}, the loop 0, 1, 3, 2, 0 is "
+             f"{NAME[around]}")
     for key in sorted(set(w) - KEYS):
         if key == "relabeling":
             h = [RELABELINGS[x] for x in w[key]]
             if len(h) != 4 or any(f[h[j][x]] != h[i][x] for (i, j), f in g.items() for x in range(3)):
                 return f"relabeling_misses_edge: {shown(w[key])}"
-            claimed.append(shown(w[key]))
+            claim += f", and the table comes from one relabeling of each state, {shown(w[key])}"
         elif key == "global_readings":
             found = global_readings(g)
             if sorted(tuple(x) for x in cast(list[list[int]], w[key])) != found:
                 return f"reading_mismatch: the global readings are {found}, not {w[key]}"
-            claimed += map(shown, found)
+            claim += (", and there is no global reading" if not found else f", and exactly one global reading exists, {shown(found[0])}"
+                      if len(found) == 1 else f", and the global readings are {', '.join(map(shown, found))}")
         else:
             return f"malformed: the witness {key}"
-    claim = side["claim"]
-    said = [re.findall(r"\([^()]*\)", claim), re.findall(r"the products are (\w+) and (\w+)", claim),
-            re.findall(r"the loop 0, 1, 3, 2, 0 is (\w+)", claim)]
-    if said != [claimed, [(NAME[a], NAME[b])], [NAME[around]]] or words.format(*alike) not in claim:
-        return f"claim_mismatch: {said}, decided {claimed}, {NAME[a]} and {NAME[b]}, {NAME[around]}, {words.format(*alike)}"
-    if ("there is no global reading" in claim) != (w.get("global_readings") == []):
-        return "claim_mismatch: whether there is a global reading"
+    if side["claim"] != claim:
+        return f"claim_mismatch: decided is: {claim}"
     if (side["decl"], side["family"], side["module"]) != (f"Custodes.Semiotics.Histories.{theorem}", FAMILY, MODULE):
         return f"theorem_mismatch: {side['decl']} in {side['module']} for {side['expected_verdict']}"
     return None

@@ -161,7 +161,7 @@ FALSE = [
     ("claim about the loop", "histories_agree", {"claim": AGREE.replace("0 is 1,", "0 is r1,")}, "claim_mismatch"),
     ("claim about the steps", "histories_agree", {"claim": AGREE.replace("(r2, r2)", "(r2, r1)")}, "claim_mismatch"),
     ("claim turned round", "histories_agree", {"claim": AGREE.replace("every reading", "no reading")}, "claim_mismatch"),
-    ("no global reading", "histories_agree", {"claim": f"{AGREE}, and there is no global reading"}, "claim_mismatch: whether"),
+    ("no global reading", "histories_agree", {"claim": f"{AGREE}, and there is no global reading"}, "claim_mismatch"),
     ("theorem", "histories_agree", {"decl": f"{NAMESPACE}.histories_one_reading"}, "theorem_mismatch"),
     ("module", "histories_agree", {"module": "lean/Custodes/Semiotics/Readings.lean"}, "theorem_mismatch"),
     ("kind", "histories_agree", {"kind": "relabeling"}, "unknown_claim"),
@@ -174,6 +174,15 @@ FALSE = [
 @pytest.mark.parametrize("stem,changes,why", [f[1:] for f in FALSE], ids=[f[0] for f in FALSE])
 def test_a_false_entry_is_refused(stem: str, changes: dict[str, object], why: str) -> None:
     assert str(CHK.recheck(CHK.altered(ENTRIES[stem], changes))).startswith(why)
+
+
+@pytest.mark.parametrize("added", ["they carry no reading alike", "exactly one global reading exists", "a global reading exists", "the loop is 1",
+                                   "the loop is not 1", "the products differ", "the sum is 0", "there is no common reading"])
+def test_a_claim_with_one_more_sentence_is_refused(added: str) -> None:
+    """Also a true sentence: it was not decided."""
+    for name, side in ENTRIES.items():
+        for claim in (f"{side['claim']}, and {added}", f"{added}, and {side['claim']}", side["claim"][:-1]):
+            assert str(CHK.recheck({**side, "claim": claim})).startswith("claim_mismatch: decided is: " + side["claim"]), (name, claim)
 
 
 @pytest.mark.parametrize("key", sorted({*PATHS, "first_product", "second_product", "loop_product", "alike"}))
@@ -196,8 +205,9 @@ def test_every_table_of_the_square_is_decided_as_the_group_says() -> None:
         for verdict, says in words.items():
             side = {**ENTRIES[STEM[verdict]], "values": list(values),
                     "witness": {**PATHS, "first_product": a, "second_product": b, "loop_product": around, "alike": alike},
-                    "claim": f"the histories {R.bracket(values[:2])} and {R.bracket(values[2:])} {says.format(*alike or [0])}: the products are "
-                             f"{a} and {b}, the loop 0, 1, 3, 2, 0 is {around}"}
+                    "claim": f"the history 0, 1, 3 with the steps {R.bracket(values[:2])} and the history 0, 2, 3 with the steps "
+                             f"{R.bracket(values[2:])} {says.format(*alike or [0])}: the products are {a} and {b}, the loop 0, 1, 3, 2, 0 is "
+                             f"{around}"}
             why = CHK.recheck(side)
             assert (why is None) == (verdict == true) and (why is None or why.startswith("count_mismatch")), (values, verdict, why)
     assert seen == {"carried_alike": 216, "not_carried_alike": 432, "one_carried_alike": 648}

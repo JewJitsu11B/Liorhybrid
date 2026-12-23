@@ -14,7 +14,8 @@ No code is shared with the generator or with lean/Custodes/Semiotics/Readings.le
                the converse that holds there: a global reading exists exactly when the loop keeps a reading
 
 An entry is one sidecar. `recheck` returns None or a named reason. The entries of the corpus must pass, and each false one of
-PLANTED must be refused for its named reason. The words of a claim are compared as far as they hold numbers or the verdict.
+PLANTED must be refused for its named reason. A claim must be, word for word, the sentence made here from what was decided. The
+texts `order`, `assumptions` and `scope` are not read here; the tests pin them.
 
 Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
 
@@ -23,7 +24,6 @@ Prints PASS=<n> FAIL=<m>; exit 0 iff FAIL=0 and at least one check ran.
 from __future__ import annotations
 
 import copy
-import re
 import sys
 from collections.abc import Iterable, Sequence
 from itertools import product
@@ -51,15 +51,11 @@ RELABELINGS: dict[str, Images] = {"1": (0, 1, 2), **{f"r{k}": tuple((x - k) % 3 
 NAME = {images: name for name, images in RELABELINGS.items()}
 SCALE_OVERLAPS: tuple[Edge, ...] = ((0, 1), (0, 2), (1, 2))
 TRIANGLE: tuple[Edge, ...] = ((0, 1), (1, 2), (0, 2))
-# theorem -> kind and the verdicts it can support; the words that a claim of that kind and verdict must hold
+# theorem -> kind and the verdicts it can support
 THEOREMS = {"scale_coherent": ("scale", {"one_reading_exists"}), "scale_slogan": ("scale", {"no_common_reading"}),
             "scale_length_matters": ("scale", {"one_reading_exists", "no_common_reading"}),
             "perm_coherent": ("relabeling", {"one_reading_exists"}), "perm_slogan": ("relabeling", {"no_common_reading"}),
             "perm_loop_with_reading": ("relabeling", {"one_reading_exists"})}
-WORDS = {("scale", "one_reading_exists"): r"come from one cyclic scale of length \d+: the positions \(.*\) give them",
-         ("scale", "no_common_reading"): r"come from no cyclic scale of length|fit one scale two at a time, and all three fit none",
-         ("relabeling", "one_reading_exists"): r"\) is a global reading|still exactly one global reading exists, \(",
-         ("relabeling", "no_common_reading"): r"have a common reading two overlaps at a time and none on all three: .* keeps no reading"}
 ENTRIES = {"scale_coherent", "scale_slogan", "scale_length_3", "scale_length_5", "perm_coherent", "perm_slogan",
            "perm_loop_with_reading"}
 npass = nfail = 0
@@ -168,8 +164,14 @@ def recheck_scale(side: Side) -> str | None:
                 return f"correction_misses_overlap: {key} {shown(v)} on the overlap {e[0]}{e[1]}"
         else:
             return f"malformed: the witness {key}"
-    said = [("tuples", {shown(c), *([shown(w["positions"])] if "positions" in w else [])}), ("length", {str(p)})]
-    return pairs_missing(w) or wrong_words(side, dict(said))
+    if (why := pairs_missing(w)) is not None:
+        return why
+    table = f"the offsets {shown(c)} on the overlaps 01, 02, 12"
+    if side["expected_verdict"] == "one_reading_exists":
+        return other_claim(side, f"{table} come from one cyclic scale of length {p}: the positions {shown(w['positions'])} give them")
+    if "without_01" in w:
+        return other_claim(side, f"{table} of a cyclic scale of length {p} fit one scale two at a time, and all three fit none")
+    return other_claim(side, f"{table} come from no cyclic scale of length {p}")
 
 
 def recheck_relabeling(side: Side) -> str | None:
@@ -190,17 +192,14 @@ def recheck_relabeling(side: Side) -> str | None:
             return "witness_missing: loop"
     elif not w.get("reading") and not w.get("global_readings"):
         return "witness_missing: a reading" if found else "no_global_reading: none of 27 assignments"
-    tuples, loops = {shown(names)}, set[str]()
     for key, v in w.items():
         if key == "loop":
             if RELABELINGS[v] != loop(g):
                 return f"loop_mismatch: the loop is {NAME[loop(g)]}, not {v}"
-            loops.add(v)
         elif key == "relabeling":
             e = undone(g, [RELABELINGS[x] for x in v]) if len(v) == 3 else edges[0]
             if e is not None:
                 return f"relabeling_misses_overlap: {shown(v)} on the overlap {e[0]}{e[1]}"
-            tuples.add(shown(v))
         elif key == "common_relabelings":
             n = common_relabelings(g)
             if type(v) is not int or v != n:
@@ -210,12 +209,26 @@ def recheck_relabeling(side: Side) -> str | None:
                 e = unread(g, numbers(x, 3), edge(key) if key.startswith("without") else None)
                 if e is not None:
                     return f"reading_misses_overlap: {key} {shown(x)} on the overlap {e[0]}{e[1]}"
-                tuples |= set() if key.startswith("without") else {shown(x)}
             if key == "global_readings" and sorted(tuple(x) for x in cast(list[list[int]], v)) != found:
                 return f"count_mismatch: {len(found)} global readings, not {len(v)}"
         else:
             return f"malformed: the witness {key}"
-    return pairs_missing(w) or wrong_words(side, {"tuples": tuples, "loop": loops})
+    if (why := pairs_missing(w)) is not None:
+        return why
+    table = f"the relabelings {shown(names)} on the overlaps {', '.join(f'{i}{j}' for i, j in edges)}"
+    around_it = f"the loop 0, 1, 2, 0 is {NAME[loop(g)]}"
+    if side["expected_verdict"] == "no_common_reading":
+        if "without_01" not in w:
+            return "witness_missing: 0 of 3 pairs of overlaps"
+        return other_claim(side, f"{table} have a common reading two overlaps at a time and none on all three: {around_it}, which keeps "
+                                 "no reading")
+    if "relabeling" in w and "reading" in w:
+        return other_claim(side, f"{table} come from one relabeling of each community, {shown(w['relabeling'])}, and "
+                                 f"{shown(w['reading'])} is a global reading")
+    if w.get("common_relabelings") != 0 or "loop" not in w or len(w.get("global_readings", [])) != 1:
+        return "witness_missing: a reading with a relabeling of each community, or the loop, no such relabeling and the only reading"
+    return other_claim(side, f"{table} come from no relabeling of the communities, since {around_it}, and still exactly one global "
+                             f"reading exists, {shown(found[0])}")
 
 
 def pairs_missing(w: dict[str, Any]) -> str | None:
@@ -224,24 +237,15 @@ def pairs_missing(w: dict[str, Any]) -> str | None:
     return None if n in (0, 3) else f"witness_missing: {n} of 3 pairs of overlaps"
 
 
-def wrong_words(side: Side, said: dict[str, set[str]]) -> str | None:
-    """The numbers in the claim must be the decided ones: the lists in brackets, the length, and what the loop is."""
-    claim = side["claim"]
-    found = {"tuples": set(re.findall(r"\([^()]*\)", claim)), "length": set(re.findall(r"length (\d+)", claim)),
-             "loop": set(re.findall(r"the loop 0, 1, 2, 0 is (\w+)", claim))}
-    for what, texts in found.items():
-        if texts != said.get(what, set()):
-            return f"claim_mismatch: {what} {sorted(texts)}, decided {sorted(said.get(what, set()))}"
-    if not re.search(WORDS[side["kind"], side["expected_verdict"]], claim):
-        return f"claim_mismatch: the words do not say {side['expected_verdict']}"
-    return None
+def other_claim(side: Side, decided: str) -> str | None:
+    return None if side["claim"] == decided else f"claim_mismatch: decided is: {decided}"
 
 
 def recheck(side: Side) -> str | None:
     """None when the entry is decided true, else its named reason."""
     try:
         kind, verdict = side["kind"], side["expected_verdict"]
-        if (kind, verdict) not in WORDS or side["expected"] != "ACCEPT":
+        if not any(kind == k and verdict in vs for k, vs in THEOREMS.values()) or side["expected"] != "ACCEPT":
             return f"unknown_claim: {kind}, {verdict}, expected {side['expected']}"
         why = recheck_scale(side) if kind == "scale" else recheck_relabeling(side)
         theorem = THEOREMS.get(side["decl"].removeprefix("Custodes.Semiotics.Readings."), ("", set[str]()))
