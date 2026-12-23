@@ -10,7 +10,7 @@ After the PDF is written, tools/drafts.py register-built files a copy under docs
 the DRAFT stamp (a released edition carries none and is left alone).
 Document housekeeping (docs/plans/DOC_HOUSEKEEPING.md) runs on every build: a source that loads docstatus gets
 status.tex from docs/manual/status.toml and \\DocBuildStatus counted from its own final log (tools/docs_build.py);
-then the status refresh (proposal mode), tools/docs_lint.py and the page recap check print a housekeeping summary.
+then the status refresh (proposal mode), tools/docs_lint.py and the page recap and figure checks print a summary.
 The Markdown edition is produced by pandoc from a preprocessed copy of the source:
 - the paper's own macros (\\lean, \\code, \\sect, \\exhibit, \\sub, \\pullquote, filecard) become plain LaTeX;
 - page references become links to the section that holds the label, since Markdown has no pages;
@@ -508,12 +508,13 @@ def convert(cfg: dict[str, Any], work: Path, pdf: Path, out_md: Path, figdir: Pa
 
 
 def housekeeping(src: Path, pdf: Path) -> list[str]:
-    """Every build: the status refresh in proposal mode, the lint and the recap check (docs/plans/
+    """Every build: the status refresh in proposal mode, the lint, the recap and figure checks (docs/plans/
     DOC_HOUSEKEEPING.md). Reported, never fatal here; tools/drafts.py check is the gate."""
     tools = ROOT / "tools"
     jobs = [("status", [sys.executable, str(tools / "docs_status.py"), "--root", str(ROOT), "refresh"]),
             ("lint", [sys.executable, str(tools / "docs_lint.py"), str(src), "--quiet"]),
-            ("recaps", [sys.executable, str(tools / "docs_recaps.py"), str(src), "--pdf", str(pdf)])]
+            ("recaps", [sys.executable, str(tools / "docs_recaps.py"), str(src), "--pdf", str(pdf)]),
+            ("figures", [sys.executable, str(tools / "figures_check.py"), "--root", str(ROOT)])]
     out: list[str] = []
     for name, argv in jobs:
         r = subprocess.run(argv, capture_output=True, text=True, errors="replace", check=False)
@@ -522,6 +523,8 @@ def housekeeping(src: Path, pdf: Path) -> list[str]:
             out.extend(f"  {ln}" for ln in lines if ln.startswith("PROPOSE"))
         if name == "recaps":
             out.extend(f"  {ln}" for ln in lines if ln.startswith("FLAG"))
+        if name == "figures":
+            out.extend(f"  {ln}" for ln in lines if ln.startswith("REFUSED"))
         out.append(f"{name}: {lines[-1] if lines else f'no output (exit {r.returncode})'}")
     return out
 
