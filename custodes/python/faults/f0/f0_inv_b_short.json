@@ -1,0 +1,24 @@
+{
+ "schema": "custodes.cert/1",
+ "spec_id": "Q.inverse",
+ "field": "Q",
+ "data": {
+  "A": [
+   [
+    "4",
+    "7"
+   ],
+   [
+    "2",
+    "6"
+   ]
+  ],
+  "B": [
+   [
+    "3/5",
+    "-7/10"
+   ]
+  ]
+ },
+ "sha256": "065d9b8ae69d3df495411579cf7d92f6efcf64e639630309e3b4ce09845e5af7"
+}

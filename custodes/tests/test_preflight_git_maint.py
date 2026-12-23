@@ -123,7 +123,7 @@ def test_sabotage_warning_turned_refusal_is_caught(tmp_path: Path) -> None:
     stub(co, f"print({WARN1!r})\n")
     good = tmp_path / "good"
     shutil.copytree(REPO / "python" / "custodes_cert", good / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     assert probe(good, co) == "OK"
     bad = tmp_path / "custodes_sabotage_tmp"
     shutil.copytree(good, bad)

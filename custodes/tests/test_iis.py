@@ -123,7 +123,7 @@ def test_iis_is_family_f1_and_rechecked_by_check_lp() -> None:
     assert api.PY_RECHECKS["F1"] == "check_lp.py"
 
 
-def test_check_lp_reads_the_iis_lean_examples() -> None:
+def test_check_lp_reads_the_iis_lean_examples(tmp_path: Path) -> None:
     """The IIS.lean smoke examples are re-decided from the Lean source (true ones pass, false ones fail)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("check_lp_under_test", REPO / "python" / "check_lp.py")
@@ -136,8 +136,7 @@ def test_check_lp_reads_the_iis_lean_examples() -> None:
     src = mod.LEAN_IIS.read_text(encoding="utf-8")
     bad = src.replace("[![0, 0], ![2, 1], ![1, 2]] = true", "[![0, 0], ![0, 1], ![1, 2]] = true", 1)
     assert bad != src
-    tmp = REPO / ".work" / f"IIS_check_lp_{SBT}_sabotage_tmp.lean"
-    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = tmp_path / f"IIS_check_lp_{SBT}_sabotage_tmp.lean"
     try:
         tmp.write_text(bad, encoding="utf-8")
         setattr(mod, "npass", 0)   # the module's counters, reset for the second run

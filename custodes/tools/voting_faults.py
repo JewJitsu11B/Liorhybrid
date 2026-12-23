@@ -52,6 +52,7 @@ else:   # the type target is 3.10 (pyproject); the tool itself runs on 3.14t
 
 CORPUS = PY / "corpus" / "voting"
 FAULTS = PY / "faults" / "voting"
+sbt.refuse_in(ROOT)
 npass = nfail = 0
 
 
@@ -177,7 +178,7 @@ def sabotage_copy(src_path: Path, label: str, old: str, new: str, tmp: Path, run
     src = src_path.read_text(encoding="utf-8")
     ok(f"sabotage [{label}]: the target text is present exactly once", src.count(old) == 1)
     try:
-        tmp.write_text(src.replace(old, new), encoding="utf-8", newline="\n")
+        tmp.write_text(sbt.stub(src.replace(old, new), src_path), encoding="utf-8", newline="\n")
         leaked = run_one(tmp)
         ok(f"sabotage [{label}]: caught, the weakened {layer} accepts {leaked} (expected {must_pass})",
            must_pass in leaked)
@@ -193,7 +194,7 @@ def sabotage_recheck() -> None:
         return [str(f["id"]) for f in faults if recheck(tmp, [FAULTS / f["file"]])[0] == 0]
 
     for label, old, new, must_pass in RECHECK_SABOTAGE:
-        sabotage_copy(PY / "check_voting.py", label, old, new, PY / sbt.name("check_voting"), run_one,
+        sabotage_copy(PY / "check_voting.py", label, old, new, sbt.outside("check_voting"), run_one,
                       must_pass, "re-check")
 
 
@@ -214,7 +215,7 @@ def sabotage_z3() -> None:
         return [str(f["id"]) for f in faults if got.get(f["id"]) == "CONFIRMED"]
 
     for label, old, new, must_pass in Z3_SABOTAGE:
-        sabotage_copy(Z3, label, old, new, Z3.with_name(sbt.name("z3_certs")), run_one, must_pass, "Z3")
+        sabotage_copy(Z3, label, old, new, sbt.outside("z3_certs"), run_one, must_pass, "Z3")
 
 
 def sabotage_schema() -> None:
@@ -225,7 +226,7 @@ def sabotage_schema() -> None:
               "vote_defeater_key_repeated")]
     src = (PY / "custodes_cert" / "specs_voting.py").read_text(encoding="utf-8")
     for label, old, new, fn, fid in cases:
-        path = PY / "custodes_cert" / sbt.name("specs_voting")
+        path = sbt.outside("specs_voting")
         orig = getattr(specs_voting, fn)
         ok(f"sabotage [{label}]: target text present once", src.count(old) == 1)
         try:

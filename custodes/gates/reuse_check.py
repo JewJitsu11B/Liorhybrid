@@ -6,7 +6,7 @@ Usage: python3 gates/reuse_check.py --case CASE/case.toml
 
 A case names one `scenario`. The script builds a temporary checkout with keys/allowed_signers for throwaway
 ssh-keygen keys (no private key is ever committed), points the receipt store into the temporary folder, sets
-CUSTODES_COLD explicitly (G0 itself runs cold), and attempts the attack. An attack that is refused is a
+CUSTODES_COLD and CUSTODES_RECEIPT_WRITE explicitly (G0 runs cold and writes nothing), and attempts the attack. An attack that is refused is a
 finding naming the refusal; an attack that obtains a reused verdict leaves the gate PASS, so G0, which expects
 the refusal, catches it.
 
@@ -66,6 +66,7 @@ class World:
         os.environ["CUSTODES_SIGNING_KEY"] = str(self.key)
         os.environ["CUSTODES_RECEIPT_STORE"] = str(self.store)
         os.environ["CUSTODES_COLD"] = "0"
+        os.environ["CUSTODES_RECEIPT_WRITE"] = "1"   # G0 turns writing off; the fixture store is temporary
 
     def inputs(self, **files: bytes) -> str:
         """A reuse key over named files written into the temporary folder (g3_unit_inputs-style inputs)."""

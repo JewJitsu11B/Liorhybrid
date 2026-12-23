@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -23,7 +24,7 @@ sys.path.insert(0, str(REPO / "python"))
 from gates import g3_replay as g3  # noqa: E402
 from gates.common import CUSTODES, GATES  # noqa: E402
 from gates.common import Report  # noqa: E402
-from custodes_cert import declledger as dl, keycompat as kc, passledger  # noqa: E402
+from custodes_cert import declledger as dl, keycompat as kc, passledger, sign  # noqa: E402
 from tools import selftest_sample as ss  # noqa: E402
 from tools import key_screen as ks  # noqa: E402
 
@@ -37,6 +38,23 @@ def keygen(p: Path) -> str:
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "t", "-f", str(p)], check=True,
                    capture_output=True, stdin=subprocess.DEVNULL)
     return p.with_suffix(".pub").read_text(encoding="utf-8").strip()
+
+
+def cited_rule(root: Path, key: Path | None, pair: tuple[str, str, str], kind: str = kc.RESULT_KIND,
+               **says: object) -> kc.WrapperRule:
+    """A wrapper rule for `pair` (old file bytes, old syntax trees, new syntax trees) and the regression result it
+    cites, in the checkout `root`, signed with the throwaway `key` (None: unsigned). `says`: what the result says
+    differently from a passing one for this pair."""
+    test = "tests/test_g3_wrapper_regression.py"
+    raw = json.dumps({"schema": kc.RESULT_SCHEMA, "test": test, "old_bytes": pair[0], "old_ast": pair[1],
+                      "new_ast": pair[2], "passed": True, **says}, sort_keys=True).encode()
+    sha = hashlib.sha256(raw).hexdigest()
+    f = root / kc.RESULTS_REL / f"{sha}.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(raw)
+    if key is not None:
+        sign.sign(f, key, kind)
+    return kc.WrapperRule("c0ffee" * 6 + "abcd", *pair, test, sha, "test")
 
 
 def ent(**kw: object) -> dl.Json:
@@ -61,6 +79,7 @@ class World:
         host, files, srcs = ks._fake_host(tmp)
         self.host = host
         monkeypatch.setitem(g3._MODULES, str(host), (files, srcs))
+        monkeypatch.setitem(g3._OLEANS, str(host), ks.write_oleans(host, ks.BUILT))
         self.nodes = [hashlib.sha256(f"node {i}".encode()).hexdigest() for i in range(3)]
 
     def append(self, entries: list[dl.Json]) -> None:
@@ -131,6 +150,7 @@ def test_key_documents_match_g3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     between schemes); a divergence here would make compat lookups miss, never accept wrongly."""
     host, files, srcs = ks._fake_host(tmp_path)
     monkeypatch.setitem(g3._MODULES, str(host), (files, srcs))
+    monkeypatch.setitem(g3._OLEANS, str(host), ks.write_oleans(host, ks.BUILT))
     c = kc.G3Compat(g3, dl.Ledger(tmp_path), tmp_path, g3._code_hash(), [])
     for mods, s in ((MODS, {}), (["G3Cert0"], {"G3Cert0": "import Lib\n"}), (["Top"], {})):
         assert kc.key_of(c.unit_doc(host, mods, s), g3._code_hash()) == g3.unit_key("x", host, mods, s)
@@ -214,11 +234,19 @@ def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_cold_release(tmp_
     """A record whose code differs from today's only by an admitted wrapper pair is reused in a non-release run and
     in a warm release (A30 as amended 19 December 2026), labeled "reused (compat ...)" with the rule, never PASS. A
     pair not admitted, an altered record, or a cold release (CUSTODES_G3_RELEASE_COLD=1, --release --cold) admits
-    nothing. Nothing is written."""
+    nothing. Nothing is written. The rule cites a result signed with a throwaway key; without its signature it admits
+    nothing (every way a result is refused: tests/test_hotfix_acceptance.py)."""
     monkeypatch.delenv(g3.RELEASE_COLD_ENV, raising=False)
     w, c, old = setup(tmp_path, monkeypatch, same_code=False)
-    rule = kc.WrapperRule("c0ffee" * 6 + "abcd", OLD_CODE, "f" * 64, g3._code_hash(),
-                          "tests/test_g3_wrapper_regression.py", "e" * 64, "test")
+    for name in ("declcert.py", "declledger.py"):           # a checkout with the same code and a signer of its own
+        (w.root / "python" / "custodes_cert").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(CUSTODES / "python" / "custodes_cert" / name, w.root / "python" / "custodes_cert" / name)
+    monkeypatch.setattr(g3, "CUSTODES", w.root)
+    keygen(tmp_path / "k" / "results")
+    with open(w.root / "keys" / "allowed_signers", "a", encoding="utf-8") as fh:
+        fh.write('results@test namespaces="custodes.wrapperresult/1" '
+                 + (tmp_path / "k" / "results.pub").read_text(encoding="utf-8"))
+    rule = cited_rule(w.root, tmp_path / "k" / "results", (OLD_CODE, "f" * 64, g3._code_hash()))
     before = snapshot(w.store)
     assert not admits(install(w, c, monkeypatch, False), w, Report("G3"))              # no rule for the pair
     monkeypatch.setattr(kc, "WRAPPER_RULES", (rule,))
@@ -240,6 +268,8 @@ def test_wrapper_rule_admits_only_its_code_pair_and_never_in_a_cold_release(tmp_
     f.write_bytes(raw.replace(b'"decls":3', b'"decls":4'))
     assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, False), w, Report("G3"))
     f.write_bytes(raw)
+    sign.sig_path(w.root / kc.RESULTS_REL / f"{rule.result_sha256}.json").unlink()
+    assert not admits(install(w, compat(w, w.open(), same_code=False), monkeypatch, False), w, Report("G3"))
     assert snapshot(w.store) == before
 
 

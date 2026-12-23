@@ -13,6 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "python"))
 from gates import common  # noqa: E402
+from tests.test_declseed import mutate  # noqa: E402
 
 pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="ssh-keygen not installed")
 
@@ -72,3 +73,86 @@ def test_cold_and_unsigned_runs_never_reuse(signed_root: Path, monkeypatch: pyte
     monkeypatch.delenv("CUSTODES_COLD")
     (signed_root / "keys" / "allowed_signers").unlink()
     assert not common.reuse_possible() and common.audit_receipt_lookup(key) is None
+
+
+def audit_runs(root: Path, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """run_audit_file on one file with Lean replaced by a counter; returns the list the counter appends to."""
+    calls: list[int] = []
+
+    def run(cmd: list[str], cwd: Path, timeout: int) -> subprocess.CompletedProcess[str]:
+        del cwd, timeout
+        calls.append(1)
+        return subprocess.CompletedProcess(cmd, 0, 'CUSTODES\t{"module": "M"}\nCUSTODES_END\n', "")
+
+    def no_binary(cwd: Path) -> Path | None:
+        del cwd
+        return None
+
+    monkeypatch.setattr(common, "run", run)
+    monkeypatch.setattr(common, "_lean_binary", no_binary)
+    (tmp / "A.lean").write_text("theorem t : True := trivial\n", encoding="utf-8")
+    return calls
+
+
+def test_cold_audit_writes_and_does_not_read(signed_root: Path, tmp_path: Path,
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = audit_runs(signed_root, tmp_path, monkeypatch)
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    first = common.run_audit_file([tmp_path / "A.lean"], tmp_path)
+    assert len(list(common.AUDIT_STORE.glob("audit-*.json"))) == 1
+    assert common.run_audit_file([tmp_path / "A.lean"], tmp_path) == first and len(calls) == 2   # ran again
+    monkeypatch.delenv("CUSTODES_COLD")
+    assert common.run_audit_file([tmp_path / "A.lean"], tmp_path) == first and len(calls) == 2   # warm: reused
+
+
+def project_target(root: Path) -> common.Target:
+    """A Lake project of one library, L, for run_audit's project mode."""
+    (root / "lean").mkdir(parents=True)
+    (root / "lean" / "L.lean").write_text("theorem t : True := trivial\n", encoding="utf-8")
+    lean = {"mode": "project", "project": "lean", "libs": [{"name": "L", "srcDir": "lean"}]}
+    return common.Target(root / "target.toml", {"lean": lean}, root)
+
+
+def test_cold_project_audit_writes_and_does_not_read(signed_root: Path, tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same for run_audit, the mode the project itself is audited in: a cold run stores its result, reads none."""
+    calls = audit_runs(signed_root, tmp_path, monkeypatch)
+    t = project_target(tmp_path / "proj")
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    first = common.run_audit(t)
+    assert len(list(common.AUDIT_STORE.glob("audit-*.json"))) == 1
+    one = len(calls)
+    assert common.run_audit(t) == first and len(calls) == 2 * one          # cold: ran again
+    monkeypatch.delenv("CUSTODES_COLD")
+    assert common.run_audit(t) == first and len(calls) == 2 * one          # warm: reused
+
+
+def test_sabotage_cold_project_audit_stores_nothing(signed_root: Path, tmp_path: Path,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    audit_runs(signed_root, tmp_path, monkeypatch)
+    mutate(monkeypatch, common, "run_audit", "if reuse_possible() or record_possible():", "if reuse_possible():")
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    common.run_audit(project_target(tmp_path / "proj"))
+    assert not common.AUDIT_STORE.exists()                                 # the test above fails on this
+
+
+def test_g0_audit_leaves_no_receipt(signed_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = audit_runs(signed_root, tmp_path, monkeypatch)
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    monkeypatch.setenv("CUSTODES_RECEIPT_WRITE", "0")
+    common.run_audit_file([tmp_path / "A.lean"], tmp_path)
+    assert calls == [1] and not common.AUDIT_STORE.exists()
+
+
+def test_sabotage_cold_audit_reads_or_does_not_write(signed_root: Path, tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = audit_runs(signed_root, tmp_path, monkeypatch)
+    monkeypatch.setenv("CUSTODES_COLD", "1")
+    with monkeypatch.context() as m:
+        m.setattr(common, "record_possible", common.reuse_possible)       # one switch for both, as before
+        common.run_audit_file([tmp_path / "A.lean"], tmp_path)
+        assert not common.AUDIT_STORE.exists()
+    common.run_audit_file([tmp_path / "A.lean"], tmp_path)
+    mutate(monkeypatch, common, "audit_receipt_lookup", 'os.environ.get("CUSTODES_COLD") == "1" or ', "")
+    common.run_audit_file([tmp_path / "A.lean"], tmp_path)
+    assert len(calls) == 2                                                # a cold run took the stored result

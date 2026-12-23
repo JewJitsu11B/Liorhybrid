@@ -40,9 +40,36 @@ CUSTODES = _find_root()
 LEAN_DIR = CUSTODES / "lean"
 WORK = CUSTODES / ".work" / "certs"
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+# A refusal of the certificate: the checker evaluated to false. The first five come from `decide` in the elaborator.
+# The last three are the kernel's own refusals: `decide +kernel` hands the kernel `Eq.refl true : check data = true`
+# after elaboration succeeded, so a kernel type mismatch there means `check data` reduced to `false`
+# (for example "(kernel) application type mismatch ... decide (Finite.checkMonoid T e = true) = true").
 REJECT_MARKERS = ("evaluates to `false`", "evaluates to false", "Tactic `decide` failed to reduce",
-                  "Tactic `decide` proved that the proposition", "decide failed")
+                  "Tactic `decide` proved that the proposition", "decide failed",
+                  "(kernel) application type mismatch", "(kernel) declaration type mismatch", "(kernel) type mismatch")
+# Infrastructure and resource failures: never a REJECT, even when a refusal marker also appears in the log (the
+# certificate was not refuted; the check did not finish or could not run). Out of heartbeats is handled before.
+ERROR_MARKERS = ("(kernel) deterministic timeout", "(kernel) excessive memory consumption", "(kernel) deep recursion",
+                 "(kernel) interrupted", "(kernel) unknown constant", "unknown package", "unknown module prefix",
+                 "object file", "out of memory", "Stack overflow", "maximum recursion depth")
+# Exit codes of a process killed by a signal (SIGKILL from the OOM killer, SIGTERM, SIGABRT, SIGSEGV), as Python
+# reports them (negative) and as a shell reports them (128 + n).
+KILLED_RETURNCODES = frozenset({-9, -15, -6, -11, 137, 143, 134, 139})
 EXIT = {"ACCEPT": 0, "REJECT": 1, "ERROR": 2}
+
+
+def classify_failure(log: str, returncode: int | None) -> tuple[str, str]:
+    """(verdict, cause) of a Lean run that failed: REJECT only for a refusal marker with no infrastructure marker
+    and no kill signal; ERROR otherwise. `cause` names the marker or the condition that decided it."""
+    if returncode in KILLED_RETURNCODES:
+        return "ERROR", f"killed (exit code {returncode})"
+    infra = next((m for m in ERROR_MARKERS if m in log), None)
+    if infra is not None:
+        return "ERROR", infra
+    refusal = next((m for m in REJECT_MARKERS if m in log), None)
+    if refusal is not None:
+        return "REJECT", refusal
+    return "ERROR", "no refusal marker"
 
 
 def _sha(p: Path) -> str | None:
@@ -125,6 +152,9 @@ def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
     except subprocess.TimeoutExpired:
         out["reason"] = f"timeout after {timeout}s"
         return out
+    except OSError as e:   # lake (or elan) missing or not executable: infrastructure, never a verdict
+        out["reason"] = f"infrastructure: could not start Lean ({e})"
+        return out
     log = r.stdout + r.stderr
     errors = [ln for ln in log.splitlines() if ": error" in ln]
     if r.returncode != 0 or errors:
@@ -135,7 +165,7 @@ def run_cert(cert: object, timeout: int = 3600, band_rows: int | None = -1,
             first = next((ln for ln in log.splitlines() if heartbeats.exceeded(ln)), "")
             out["reason"] = f"{heartbeats.R_EXCEEDED}: the check used more than {limit} heartbeats: {first}"
             return out
-        out["verdict"] = "REJECT" if any(m in log for m in REJECT_MARKERS) else "ERROR"
+        out["verdict"], out["cause"] = classify_failure(log, r.returncode)
         head = "\n".join(log.splitlines()[:12])
         out["reason"] = head or f"lean exited with code {r.returncode} and no output (killed? {r.returncode in (-9, 137)})"
         return out

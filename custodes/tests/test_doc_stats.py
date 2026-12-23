@@ -3,7 +3,7 @@
 Pull request 79: docstats rewrote the self-test counts in FM 3-21.LEAN rev. 17 and the novelty review v0.6 and
 rebuilt both, and the errata CI refused the change. Released editions are frozen and corrected only through
 tools/errata.py; the config check below makes the edit impossible to reintroduce by config. The sabotage copy
-(`tools/doc_stats_sabotage_tmp.py`, deleted afterwards) drops the check and must make the refusal test fail.
+(`doc_stats_*_sabotage_tmp.py`, in tmp_path) drops the check and must make the refusal test fail.
 """
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from gates.common import toml_loads  # noqa: E402
 from tools import doc_stats  # noqa: E402
 from tools import drafts  # noqa: E402
+from tools import sabotage_tmp as sbt  # noqa: E402
 
 SBT = os.environ.get("CUSTODES_SABOTAGE_TAG") or f"p{os.getpid()}"   # tools/sabotage_tmp.py: this run's sabotage copies
 
@@ -152,10 +153,10 @@ def test_sabotage_without_the_check_is_caught(tmp_path: Path) -> None:
     src = DOC_STATS.read_text(encoding="utf-8")
     old = "    bad = released_targets(cfg, registry)\n"
     assert src.count(old) == 1
-    sab = DOC_STATS.with_name(f"doc_stats_{SBT}_sabotage_tmp.py")
+    sab = tmp_path / f"doc_stats_{SBT}_sabotage_tmp.py"
     f = "docs/manual/src/fm_rev17/fm_rev17.tex"
     try:
-        sab.write_text(src.replace(old, "    bad: list[str] = []\n"), encoding="utf-8")
+        sab.write_text(sbt.stub(src.replace(old, "    bad: list[str] = []\n"), DOC_STATS), encoding="utf-8")
         with pytest.raises(AssertionError):
             _refuses(sab, _cfg(tmp_path, ENTRY.format(f=f)), f, tmp_path)
     finally:

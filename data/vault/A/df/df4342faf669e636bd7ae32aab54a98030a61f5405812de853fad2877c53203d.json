@@ -1,0 +1,47 @@
+{
+ "P1__tg_qudsnen": {
+  "raw": 3005,
+  "IC1": 0,
+  "IC2": 0,
+  "IC3": 0,
+  "IC4": 76,
+  "IC5": 0,
+  "kept": 2929
+ },
+ "P2__hf_gramgrin_telegram": {
+  "raw": 2218,
+  "IC1": 0,
+  "IC2": 236,
+  "IC3": 0,
+  "IC4": 7,
+  "IC5": 0,
+  "kept": 1975
+ },
+ "P2__reddit_israel_comments": {
+  "raw": 4510,
+  "IC1": 0,
+  "IC2": 24,
+  "IC3": 0,
+  "IC4": 13,
+  "IC5": 260,
+  "kept": 4213
+ },
+ "P3__hf_wdj1995_western": {
+  "raw": 2116,
+  "IC1": 0,
+  "IC2": 101,
+  "IC3": 0,
+  "IC4": 3,
+  "IC5": 0,
+  "kept": 2012
+ },
+ "P3__reddit_palestine_comments": {
+  "raw": 4552,
+  "IC1": 0,
+  "IC2": 68,
+  "IC3": 1,
+  "IC4": 101,
+  "IC5": 66,
+  "kept": 4316
+ }
+}

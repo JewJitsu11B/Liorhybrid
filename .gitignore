@@ -80,8 +80,10 @@ checkpoints/
 *.nsys-rep
 *.pt
 *.pth
-data/
+data/*
 !data/sample/
+!data/vault/
+data/vault/hook_errors.log
 data/sample/*.txt
 
 # Temporary/standalone test files

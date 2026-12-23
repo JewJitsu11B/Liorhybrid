@@ -420,8 +420,8 @@ expect = "count:gluing"
 id = "paper_total_changed"
 layer = "paper"
 file = "docs/explainer/gluing_obstructions.tex"
-find = "14,767 independent re-checks"
-replace = "14,768 independent re-checks"
+find = "14,832 independent re-checks"
+replace = "14,833 independent re-checks"
 expect = "total:core_total"
 
 [[mutant]]

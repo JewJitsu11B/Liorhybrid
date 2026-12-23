@@ -1,0 +1,7 @@
+[[count]]
+id = "fa"
+scripts = ["check_fa"]
+
+[[total]]
+id = "all"
+parts = ["fa"]

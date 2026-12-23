@@ -324,7 +324,7 @@ def sabotaged_tree(tmp: Path, const: str | None, fail_case: str) -> Path:
             shutil.copy(REPO / "gates" / f, top / "gates" / f)
     shutil.copy(REPO / "gates" / "replay" / "binaries.toml", top / "gates" / "replay" / "binaries.toml")
     shutil.copytree(REPO / "python" / "custodes_cert", top / "python" / "custodes_cert",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+                    ignore=shutil.ignore_patterns("*_sabotage_tmp*", "__pycache__"))
     (top / "lean").symlink_to(REPO / "lean")
     src = (top / "python" / "custodes_cert" / "preflight.py").read_text(encoding="utf-8")
     if const is not None:
