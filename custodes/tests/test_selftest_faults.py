@@ -100,6 +100,11 @@ def one(family: str, should_accept: bool, exit_code: int, msg: str) -> selftest.
     ("A", True, 1, "not_inverse: row 0", "accept or no verdict", "contradicted"),        # correct ones it contradicts
     ("numeric", True, 1, "not_inverse: row 0", "accept or no verdict", "contradicted"),
     ("semantic", True, 1, "not_inverse: row 0", "accept or no verdict", "contradicted"),
+    ("A", True, 1, NONE_FOR_IT, "accept or no verdict", "contradicted"),     # exit 1 decides, whatever the text says
+    ("A", True, 2, "schema: missing key B", "accept or no verdict", "not decided (exit 2)"),   # refused by form
+    ("numeric", True, 2, "timeout", "accept or no verdict", "not decided (exit 2)"),
+    ("A", True, 101, "thread 'main' panicked", "accept or no verdict", "not decided (exit 101)"),
+    ("semantic", True, -9, "", "accept or no verdict", "not decided (exit -9)"),               # killed
 ])
 def test_a_wrong_recheck_answer_is_a_problem(family: str, should_accept: bool, exit_code: int, msg: str,
                                              expected: str, got: str) -> None:
@@ -168,6 +173,7 @@ def test_the_report_says_what_the_recheck_covers() -> None:
     summary, problems, by_design = analyse([r], selftest.LAYERS, [], KERNEL, 0.0)
     text = report([r], selftest.LAYERS, summary, problems, by_design, [], "stand-in")
     assert "It covers every certificate kind and is advisory: only the Lean kernel decides." in text
+    assert "or a correct one it contradicts or fails to decide, is a result that did not match the design" in text
     table = (ROOT / "rust" / "custodes-check" / "src" / "recheck.rs").read_text(encoding="utf-8")
     table = table[table.index("pub const RECHECKED"):]
     assert set(re.findall(r'\("([^"]+)", ', table[:table.index("\n];")])) == set(specs.SPECS)

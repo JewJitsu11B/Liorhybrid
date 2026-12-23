@@ -736,7 +736,7 @@ def _expect(r: Result, layer: str) -> str:
     """What the layer is designed to do with this certificate: 'accept', 'refuse', or 'any'."""
     if r["should_accept"]:
         if layer == "recheck":
-            return "any"  # advisory: 'no verdict' (an older program) is allowed, a contradiction is not (_analyse)
+            return "any"  # advisory: 'no verdict' (an older program) is allowed, no other refusal is (_analyse)
         return "accept"
     if layer in ("recheck", "check"):
         return "refuse"   # the re-check covers every kind (rust/custodes-check/src/recheck.rs)
@@ -769,9 +769,11 @@ def _analyse(results: list[Result], layers: Sequence[str], env: list[EnvRow], ke
             if want != "any" and want != got:
                 problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": r["family"],
                                  "expected": want, "got": got, "why": r["layers"][l]["msg"]})
-            if l == "recheck" and r["should_accept"] and r["layers"][l]["exit"] == 1:
+            if l == "recheck" and r["should_accept"] and (r["layers"][l]["exit"] == 1 or _refused(r, l)):
+                # exit 1: the re-check calls the claim false; any other: refused by form, timed out or crashed
+                got = "contradicted" if r["layers"][l]["exit"] == 1 else f"not decided (exit {r['layers'][l]['exit']})"
                 problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": r["family"],
-                                 "expected": "accept or no verdict", "got": "contradicted", "why": r["layers"][l]["msg"]})
+                                 "expected": "accept or no verdict", "got": got, "why": r["layers"][l]["msg"]})
     # By-design passes: wrong numbers in well-formed certificates that validate lets through (the kernel's job).
     by_design = [r for r in bad if r["layers"]["validate"]["exit"] == 0]
     deep = "check" if "check" in layers else "validate"
@@ -856,8 +858,8 @@ def _report(results: list[Result], layers: Sequence[str], s: Summary, problems: 
         if rs:
             w.append(f"| {f} | {len(rs)} | " + " | ".join(str(sum(_refused(r, l) for r in rs)) for l in layers) + " |")
     w.append("\n`recheck` counts only real refusals. It covers every certificate kind and is advisory: only the Lean "
-             "kernel decides. A wrong certificate it accepts, or a correct one it contradicts, is a result that did "
-             "not match the design.")
+             "kernel decides. A wrong certificate it accepts, or a correct one it contradicts or fails to decide, is a "
+             "result that did not match the design. No verdict, as defined above, is not such a failure.")
     w.append("\n## Corruptions that still state something true (counted as should-accept)\n")
     w.append("| certificate | corruption | why it is still true |\n|---|---|---|")
     w += [f"| {r['cert']} | {r['label']} | {r['why_true']} |" for r in results if r["why_true"]]
