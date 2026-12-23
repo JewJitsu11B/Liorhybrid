@@ -1,0 +1,394 @@
+{
+ "note": "Exploratory target/act coding (codebook Section 6) of the pilot's 294 coded posts. Two blind language-model coders and a third adjudicator; counts only, no text or identifiers. Not used in the paper's tables.",
+ "agreement": {
+  "target": {
+   "agreement": 0.738,
+   "kappa": 0.603
+  },
+  "act": {
+   "agreement": 0.905,
+   "kappa": 0.821
+  },
+  "disputed_posts": 78,
+  "posts": 294
+ },
+ "strata": {
+  "P1|scrape": {
+   "n_coded": 44,
+   "frame": 2929,
+   "target": {
+    "L": 5,
+    "N": 37,
+    "O": 2
+   },
+   "act": {
+    "A1": 7,
+    "A0": 37
+   },
+   "eliminationist (A3 & G)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0789
+    ]
+   },
+   "armed struggle vs organization (O & A2)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0789
+    ]
+   },
+   "population target, any act (G)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0789
+    ]
+   },
+   "ambiguous target (A)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0789
+    ]
+   },
+   "any force or destruction advocacy (A2 or A3)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0789
+    ]
+   },
+   "T3_positive_coded": 0,
+   "T3_by_target_act": {},
+   "T4_positive_coded": 0,
+   "T4_by_target_act": {}
+  },
+  "P2|media": {
+   "n_coded": 34,
+   "frame": 1174,
+   "target": {
+    "N": 33,
+    "L": 1
+   },
+   "act": {
+    "A0": 33,
+    "A1": 1
+   },
+   "eliminationist (A3 & G)": {
+    "coded": 0,
+    "mean": 0.0157,
+    "ci95": [
+     0.0,
+     0.0784
+    ]
+   },
+   "armed struggle vs organization (O & A2)": {
+    "coded": 0,
+    "mean": 0.0157,
+    "ci95": [
+     0.0,
+     0.0784
+    ]
+   },
+   "population target, any act (G)": {
+    "coded": 0,
+    "mean": 0.0157,
+    "ci95": [
+     0.0,
+     0.0784
+    ]
+   },
+   "ambiguous target (A)": {
+    "coded": 0,
+    "mean": 0.0157,
+    "ci95": [
+     0.0,
+     0.0784
+    ]
+   },
+   "any force or destruction advocacy (A2 or A3)": {
+    "coded": 0,
+    "mean": 0.0157,
+    "ci95": [
+     0.0,
+     0.0784
+    ]
+   },
+   "T3_positive_coded": 0,
+   "T3_by_target_act": {},
+   "T4_positive_coded": 0,
+   "T4_by_target_act": {}
+  },
+  "P2|open:gramgrin": {
+   "n_coded": 60,
+   "frame": 1975,
+   "target": {
+    "N": 40,
+    "G": 7,
+    "L": 6,
+    "O": 6,
+    "A": 1
+   },
+   "act": {
+    "A0": 40,
+    "A3": 5,
+    "A1": 12,
+    "A2": 3
+   },
+   "eliminationist (A3 & G)": {
+    "coded": 4,
+    "mean": 0.0802,
+    "ci95": [
+     0.0258,
+     0.1671
+    ]
+   },
+   "armed struggle vs organization (O & A2)": {
+    "coded": 3,
+    "mean": 0.0427,
+    "ci95": [
+     0.0122,
+     0.0962
+    ]
+   },
+   "population target, any act (G)": {
+    "coded": 7,
+    "mean": 0.1215,
+    "ci95": [
+     0.0522,
+     0.2203
+    ]
+   },
+   "ambiguous target (A)": {
+    "coded": 1,
+    "mean": 0.0389,
+    "ci95": [
+     0.0046,
+     0.1094
+    ]
+   },
+   "any force or destruction advocacy (A2 or A3)": {
+    "coded": 8,
+    "mean": 0.1305,
+    "ci95": [
+     0.0597,
+     0.2299
+    ]
+   },
+   "T3_positive_coded": 7,
+   "T3_by_target_act": {
+    "N/A0": 3,
+    "O/A2": 2,
+    "G/A3": 1,
+    "A/A3": 1
+   },
+   "T4_positive_coded": 4,
+   "T4_by_target_act": {
+    "G/A3": 3,
+    "G/A1": 1
+   }
+  },
+  "P2|scrape": {
+   "n_coded": 60,
+   "frame": 4213,
+   "target": {
+    "N": 30,
+    "O": 13,
+    "G": 10,
+    "L": 6,
+    "A": 1
+   },
+   "act": {
+    "A0": 30,
+    "A2": 7,
+    "A1": 21,
+    "A3": 2
+   },
+   "eliminationist (A3 & G)": {
+    "coded": 2,
+    "mean": 0.018,
+    "ci95": [
+     0.0014,
+     0.0793
+    ]
+   },
+   "armed struggle vs organization (O & A2)": {
+    "coded": 6,
+    "mean": 0.0222,
+    "ci95": [
+     0.0045,
+     0.0836
+    ]
+   },
+   "population target, any act (G)": {
+    "coded": 10,
+    "mean": 0.0264,
+    "ci95": [
+     0.0083,
+     0.0878
+    ]
+   },
+   "ambiguous target (A)": {
+    "coded": 1,
+    "mean": 0.0471,
+    "ci95": [
+     0.004,
+     0.1408
+    ]
+   },
+   "any force or destruction advocacy (A2 or A3)": {
+    "coded": 9,
+    "mean": 0.0555,
+    "ci95": [
+     0.0119,
+     0.1491
+    ]
+   },
+   "T3_positive_coded": 1,
+   "T3_by_target_act": {
+    "G/A3": 1
+   },
+   "T4_positive_coded": 5,
+   "T4_by_target_act": {
+    "G/A3": 1,
+    "G/A1": 4
+   }
+  },
+  "P3|open:wdj1995": {
+   "n_coded": 36,
+   "frame": 2012,
+   "target": {
+    "L": 8,
+    "O": 4,
+    "G": 2,
+    "N": 19,
+    "A": 3
+   },
+   "act": {
+    "A1": 15,
+    "A3": 1,
+    "A0": 19,
+    "A2": 1
+   },
+   "eliminationist (A3 & G)": {
+    "coded": 1,
+    "mean": 0.0163,
+    "ci95": [
+     0.0005,
+     0.079
+    ]
+   },
+   "armed struggle vs organization (O & A2)": {
+    "coded": 1,
+    "mean": 0.048,
+    "ci95": [
+     0.0035,
+     0.1441
+    ]
+   },
+   "population target, any act (G)": {
+    "coded": 2,
+    "mean": 0.0485,
+    "ci95": [
+     0.004,
+     0.1446
+    ]
+   },
+   "ambiguous target (A)": {
+    "coded": 3,
+    "mean": 0.0807,
+    "ci95": [
+     0.0149,
+     0.1958
+    ]
+   },
+   "any force or destruction advocacy (A2 or A3)": {
+    "coded": 2,
+    "mean": 0.0485,
+    "ci95": [
+     0.004,
+     0.1446
+    ]
+   },
+   "T3_positive_coded": 0,
+   "T3_by_target_act": {},
+   "T4_positive_coded": 2,
+   "T4_by_target_act": {
+    "A/A1": 1,
+    "G/A1": 1
+   }
+  },
+  "P3|scrape": {
+   "n_coded": 60,
+   "frame": 4316,
+   "target": {
+    "G": 11,
+    "L": 9,
+    "N": 24,
+    "A": 2,
+    "O": 14
+   },
+   "act": {
+    "A1": 36,
+    "A0": 24
+   },
+   "eliminationist (A3 & G)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0776
+    ]
+   },
+   "armed struggle vs organization (O & A2)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0776
+    ]
+   },
+   "population target, any act (G)": {
+    "coded": 11,
+    "mean": 0.1171,
+    "ci95": [
+     0.0354,
+     0.2437
+    ]
+   },
+   "ambiguous target (A)": {
+    "coded": 2,
+    "mean": 0.0482,
+    "ci95": [
+     0.0046,
+     0.1423
+    ]
+   },
+   "any force or destruction advocacy (A2 or A3)": {
+    "coded": 0,
+    "mean": 0.0159,
+    "ci95": [
+     0.0,
+     0.0776
+    ]
+   },
+   "T3_positive_coded": 1,
+   "T3_by_target_act": {
+    "N/A0": 1
+   },
+   "T4_positive_coded": 10,
+   "T4_by_target_act": {
+    "G/A1": 8,
+    "O/A1": 1,
+    "L/A1": 1
+   }
+  }
+ }
+}

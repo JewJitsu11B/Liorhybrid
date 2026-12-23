@@ -42,10 +42,15 @@ pdflatex / bibtex, `check_refs.py`, a PDF glyph check, poppler-utils (pdftotext,
 pytest, the paper's `check_*.py` exact-arithmetic scripts, and Miniforge/mamba (hosts SageMath).
 Run everything with `docs/paper_standard/run_battery.sh <paper_dir>` (add `--full` for CrossHair and mutmut).
 
-Scope and limits: the battery establishes internal mathematical correctness within the formalised
+Scope and limits: the battery establishes internal mathematical correctness within the formalized
 scope. It does not establish empirical validity; empirical premises stay labelled "taken as given".
 All tools are installed by the cloud environment's setup script.
 
 ## Review requests
 "Review" or "audit" means checking mathematical rigor and correctness against the standard. It never
 means copy-editing or style advice; do copy-editing only when explicitly asked.
+
+## Language
+Use American English everywhere: chat replies, papers, reports, figures, code comments, commit messages.
+Exceptions, kept exactly as published: verbatim quotations, titles, names, URLs and citation keys.
+Never edit a hash-locked file just to change its spelling.

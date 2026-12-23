@@ -1,0 +1,2 @@
+Cadabra: no computation with abstract tensor indices; differential forms are checked in coordinates by Lean and SymPy
+PhysLean: no formalized physics is used; quantum amplitudes appear only as finite sums over a ring
