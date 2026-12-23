@@ -125,6 +125,18 @@ tests = [
 ]
 
 [[file]]
+path = "test_image_dynamics.py"
+marker = "lean"
+why = "compiles lean/Custodes/Dynamics/ImageDynamics.lean: needs the Lean toolchain (elan) and a built Mathlib"
+tests = [
+  "test_the_lean_module_compiles_with_standard_axioms_only",
+  "test_an_open_velocity_proof_is_caught",
+  "test_weakened_statements_that_lean_accepts_are_caught",
+  "test_an_instance_that_changes_a_statement_is_caught",
+  "test_lean_reads_the_doubtful_marks_as_the_table_says",
+]
+
+[[file]]
 path = "test_release_policy.py"
 marker = "lean"
 why = "compares with the Lean release policy (lake build custodes-policy, Custodes.Policy.Gate)"
