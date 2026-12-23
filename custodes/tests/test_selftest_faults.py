@@ -1,11 +1,17 @@
 """Two static checks of the advanced self-test's inputs. Both defects cost a full run on 22 December 2026: a planted
-fault whose text was no longer in the paper, and a Cadabra launcher that saw only its own checkout's sympy."""
+fault whose text was no longer in the paper, and a Cadabra launcher that saw only its own checkout's sympy.
+
+And the self-test's reading of the Rust re-check (repair A3 of step AR): a wrong certificate it accepts and a correct
+one it contradicts are problems, whatever the family of the certificate; a missing re-check is not."""
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +27,11 @@ else:   # the type target is 3.10 (pyproject); the tests run on 3.14t
         raise RuntimeError("tomllib needs Python 3.11 or later")
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+from custodes_cert import selftest, specs  # noqa: E402
+
+analyse = selftest._analyse  # pyright: ignore[reportPrivateUsage]
+report = selftest._report  # pyright: ignore[reportPrivateUsage]
 
 
 def missing_sites(root: Path) -> list[str]:
@@ -68,3 +79,95 @@ def test_cadabra_launcher_finds_sympy(tmp_path: Path, where: str) -> None:
     assert r.returncode == 0, r.stderr
     assert f"CADABRA_SYMPY={shared if where == 'shared' else own} " in r.stdout
     assert ("install" in r.stdout) == (where == "none")
+
+
+KERNEL: selftest.KernelInfo = {"ran": True, "why": "stand-in"}
+NONE_FOR_IT = "no Rust re-check for Q.inverse"
+
+
+def one(family: str, should_accept: bool, exit_code: int, msg: str) -> selftest.Result:
+    """One certificate as the self-test holds it: validate and check behave as designed, the re-check as given."""
+    designed: selftest.LayerOut = {"exit": 0 if should_accept else 1, "msg": ""}
+    return {"cert": "inverse", "spec_id": "Q.inverse", "family": family, "label": "planted",
+            "should_accept": should_accept, "why_true": "planted" if should_accept and family != "A" else None,
+            "layers": {"validate": designed, "recheck": {"exit": exit_code, "msg": msg}, "check": designed}}
+
+
+@pytest.mark.parametrize("family, should_accept, exit_code, msg, expected, got", [
+    ("numeric", False, 0, "PASS", "refuse", "accept"),       # wrong certificates the re-check accepts
+    ("semantic", False, 0, "PASS", "refuse", "accept"),
+    ("integrity", False, 0, "PASS", "refuse", "accept"),
+    ("A", True, 1, "not_inverse: row 0", "accept or no verdict", "contradicted"),        # correct ones it contradicts
+    ("numeric", True, 1, "not_inverse: row 0", "accept or no verdict", "contradicted"),
+    ("semantic", True, 1, "not_inverse: row 0", "accept or no verdict", "contradicted"),
+])
+def test_a_wrong_recheck_answer_is_a_problem(family: str, should_accept: bool, exit_code: int, msg: str,
+                                             expected: str, got: str) -> None:
+    summary, problems, _ = analyse([one(family, should_accept, exit_code, msg)], selftest.LAYERS, [], KERNEL, 0.0)
+    assert problems == [{"where": "recheck", "cert": "inverse", "label": "planted", "family": family,
+                         "expected": expected, "got": got, "why": msg}]
+    assert not summary["passed"] and summary["bottom_line"].startswith("SELFTEST FAIL: 1 result(s)")
+
+
+@pytest.mark.parametrize("family, should_accept, exit_code, msg, no_verdict", [
+    ("numeric", False, 1, "not_inverse: row 0", 0),          # exit 1 and exit 2 are refusals of a wrong certificate
+    ("schema", False, 2, "schema: missing key B", 0),
+    ("numeric", False, 2, NONE_FOR_IT, 1),                   # an older program: no verdict, never a problem
+    ("A", True, 2, NONE_FOR_IT, 1),
+    ("numeric", True, 2, NONE_FOR_IT, 1),
+    ("A", True, 0, "PASS", 0),
+    ("numeric", True, 0, "PASS", 0),
+])
+def test_a_designed_recheck_answer_is_no_problem(family: str, should_accept: bool, exit_code: int, msg: str,
+                                                 no_verdict: int) -> None:
+    summary, problems, _ = analyse([one(family, should_accept, exit_code, msg)], selftest.LAYERS, [], KERNEL, 0.0)
+    assert problems == [] and summary["passed"]
+    assert summary["layers"]["recheck"]["no_verdict"] == no_verdict
+
+
+@pytest.mark.parametrize("wrong_exit, true_exit, code, named", [
+    (1, 0, 0, None),
+    (0, 0, 1, "| numeric wrong | refuse | accept |"),
+    (1, 1, 1, "| numeric true | accept or no verdict | contradicted |"),
+])
+def test_the_selftest_fails_on_a_planted_recheck_answer(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wrong_exit: int, true_exit: int, code: int,
+        named: str | None) -> None:
+    """The whole self-test, two variants per certificate (a wrong one and one that stays true) and a stand-in for the
+    program under test: for one certificate its re-check answers as planted, for all others as designed."""
+    planted = sorted(selftest.CERTS.glob("*.json"))[0].stem
+
+    def installed(exe: str) -> list[selftest.EnvRow]:
+        return [{"check": "bundled known-correct certificates", "ok": True, "detail": exe}]
+
+    def two(cert: selftest.Cert) -> list[tuple[str, str, selftest.Cert]]:
+        return [("numeric", f"numeric {kind}", {**cert, "planted": kind}) for kind in ("wrong", "true")]
+
+    def truth(cert: str, label: str) -> str | None:
+        return f"{cert}: planted" if label == "numeric true" else None
+
+    def program(exe: str, root: str | None, layer: str, path: Path) -> selftest.LayerOut:
+        kind = json.loads(path.read_text(encoding="utf-8")).get("planted")
+        if layer == "recheck" and path.name.startswith(f"{planted}__") and kind is not None:
+            return {"exit": wrong_exit if kind == "wrong" else true_exit, "msg": "planted answer"}
+        return {"exit": 1 if kind == "wrong" else 0, "msg": "as designed"}
+
+    replaced: dict[str, Callable[..., object]] = {
+        "variants": two, "_run": program, "_env_checks": installed, "still_true": truth}
+    for name, fn in replaced.items():
+        monkeypatch.setattr(selftest, name, fn)
+    assert selftest.main(["--exe", "stand-in", "--no-kernel", "--quiet", "--out", str(tmp_path)]) == code
+    text = (tmp_path / "custodiet-selftest-report.md").read_text(encoding="utf-8")
+    rows = [ln for ln in text.splitlines() if ln.startswith("| recheck |") and "planted answer" in ln]
+    assert rows == ([] if named is None else [f"| recheck | {planted} {named} planted answer |"])
+
+
+def test_the_report_says_what_the_recheck_covers() -> None:
+    """The report says that the re-check covers every certificate kind: the Rust table has the registry's kinds."""
+    r = one("A", True, 0, "PASS")
+    summary, problems, by_design = analyse([r], selftest.LAYERS, [], KERNEL, 0.0)
+    text = report([r], selftest.LAYERS, summary, problems, by_design, [], "stand-in")
+    assert "It covers every certificate kind and is advisory: only the Lean kernel decides." in text
+    table = (ROOT / "rust" / "custodes-check" / "src" / "recheck.rs").read_text(encoding="utf-8")
+    table = table[table.index("pub const RECHECKED"):]
+    assert set(re.findall(r'\("([^"]+)", ', table[:table.index("\n];")])) == set(specs.SPECS)

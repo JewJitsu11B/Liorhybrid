@@ -14,7 +14,7 @@ What it does, and reports in plain English (custodiet-selftest-report.md, bottom
    be what catches it.
 3. Every certificate goes through every layer available:
      validate  envelope, sha256, then the data against its spec (keys, encodings, shapes, triangularity)
-     recheck   independent exact re-check in Rust (advisory; few certificate types so far)
+     recheck   independent exact re-check in Rust of every certificate kind (advisory: only the kernel decides)
      check     the Lean kernel; runs automatically when a checkout with its Lean project built is found
                (--root, $CUSTODES_ROOT, or upwards from the current directory), or else the Lean that
                `custodiet setup lean` installed (v0.1.8.2); otherwise it is skipped and the report says why.
@@ -736,10 +736,10 @@ def _expect(r: Result, layer: str) -> str:
     """What the layer is designed to do with this certificate: 'accept', 'refuse', or 'any'."""
     if r["should_accept"]:
         if layer == "recheck":
-            return "any"  # advisory; reports 'no verdict' for types it does not cover
+            return "any"  # advisory: 'no verdict' (an older program) is allowed, a contradiction is not (_analyse)
         return "accept"
-    if layer == "check":
-        return "refuse"
+    if layer in ("recheck", "check"):
+        return "refuse"   # the re-check covers every kind (rust/custodes-check/src/recheck.rs)
     if layer == "validate":
         must = r["family"] in VALIDATE_MUST_CATCH and not any(x in r["label"] for x in VALIDATE_EXEMPT)
         return "refuse" if must else "any"
@@ -769,8 +769,8 @@ def _analyse(results: list[Result], layers: Sequence[str], env: list[EnvRow], ke
             if want != "any" and want != got:
                 problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": r["family"],
                                  "expected": want, "got": got, "why": r["layers"][l]["msg"]})
-            if l == "recheck" and r["family"] == "A" and r["layers"][l]["exit"] == 1:
-                problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": "A",
+            if l == "recheck" and r["should_accept"] and r["layers"][l]["exit"] == 1:
+                problems.append({"where": l, "cert": r["cert"], "label": r["label"], "family": r["family"],
                                  "expected": "accept or no verdict", "got": "contradicted", "why": r["layers"][l]["msg"]})
     # By-design passes: wrong numbers in well-formed certificates that validate lets through (the kernel's job).
     by_design = [r for r in bad if r["layers"]["validate"]["exit"] == 0]
@@ -786,7 +786,7 @@ def _analyse(results: list[Result], layers: Sequence[str], env: list[EnvRow], ke
     else:
         bottom_line = (f"SELFTEST PASS (without the Lean kernel): the install works and every malformed "
                             f"certificate was refused. {len(by_design)} well-formed certificates with wrong numbers "
-                            f"passed validate, as designed; only the kernel layer can catch those, and it did not run.")
+                            f"passed validate, as designed; only the kernel layer decides those, and it did not run.")
     s: Summary = {"certificates": len(results), "should_accept": len(good), "should_refuse": len(bad),
                   "layers": stats, "bottom_line": bottom_line, "passed": not problems, "kernel": kernel,
                   "seconds": seconds}
@@ -840,7 +840,8 @@ def _report(results: list[Result], layers: Sequence[str], s: Summary, problems: 
              f"a true, well-formed claim; listed at the end). The other {bad} should be refused.\n")
     w.append("## False accepts and false rejects, per layer\n")
     w.append("False accept: a wrong certificate got through. False reject: a false alarm on a correct one. "
-             "No verdict: the layer has no checker for that certificate type yet.\n")
+             "No verdict: the program tested has no re-check for that certificate kind (this version has one for "
+             "every kind).\n")
     w.append("| layer | what it is for | should refuse | false accepts | should accept | false rejects | no verdict |\n"
              "|---|---|---|---|---|---|---|")
     role = {"validate": "form: keys, encodings, shapes, fingerprint", "recheck": "advisory second opinion (Rust)",
@@ -854,7 +855,9 @@ def _report(results: list[Result], layers: Sequence[str], s: Summary, problems: 
         rs = [r for r in results if r["family"] == f]
         if rs:
             w.append(f"| {f} | {len(rs)} | " + " | ".join(str(sum(_refused(r, l) for r in rs)) for l in layers) + " |")
-    w.append("\n`recheck` counts only real refusals; it gives no verdict on certificate types it does not cover yet.")
+    w.append("\n`recheck` counts only real refusals. It covers every certificate kind and is advisory: only the Lean "
+             "kernel decides. A wrong certificate it accepts, or a correct one it contradicts, is a result that did "
+             "not match the design.")
     w.append("\n## Corruptions that still state something true (counted as should-accept)\n")
     w.append("| certificate | corruption | why it is still true |\n|---|---|---|")
     w += [f"| {r['cert']} | {r['label']} | {r['why_true']} |" for r in results if r["why_true"]]
