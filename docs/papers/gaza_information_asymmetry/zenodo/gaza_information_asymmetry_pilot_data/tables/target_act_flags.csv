@@ -1,0 +1,7 @@
+stratum,eliminationist_coded,eliminationist_mean_ci95,armed_vs_organization_coded,armed_vs_organization_mean_ci95
+P1|scrape,0,"0.016 [0.000, 0.079]",0,"0.016 [0.000, 0.079]"
+P2|scrape,2,"0.018 [0.001, 0.079]",6,"0.022 [0.004, 0.084]"
+P3|scrape,0,"0.016 [0.000, 0.078]",0,"0.016 [0.000, 0.078]"
+P2|media,0,"0.016 [0.000, 0.078]",0,"0.016 [0.000, 0.078]"
+P2|open:gramgrin,4,"0.080 [0.026, 0.167]",3,"0.043 [0.012, 0.096]"
+P3|open:wdj1995,1,"0.016 [0.001, 0.079]",1,"0.048 [0.004, 0.144]"

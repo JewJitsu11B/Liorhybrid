@@ -1,0 +1,287 @@
+{
+ "description": "Exhibit x theme coding of Section 4 (single coder: the author). 0 absent, 1 present, 2 contested (holds under one documented reading of the words and fails under another; drawn hatched).",
+ "themes": [
+  {
+   "id": "T1",
+   "name": "material conditions"
+  },
+  {
+   "id": "T2",
+   "name": "leadership accountability"
+  },
+  {
+   "id": "T3",
+   "name": "armed-struggle valorization"
+  },
+  {
+   "id": "T4",
+   "name": "collective delegitimization"
+  },
+  {
+   "id": "T5",
+   "name": "ordinary life or coexistence"
+  },
+  {
+   "id": "T6",
+   "name": "contest over standing"
+  }
+ ],
+ "code_values": {
+  "0": "absent",
+  "1": "present",
+  "2": "contested"
+ },
+ "group_separators_after": [
+  "G7",
+  "I4"
+ ],
+ "rows": [
+  {
+   "id": "G1",
+   "corpus": "Gaza-thread",
+   "label": "G1 reel caption",
+   "codes": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "G2a",
+   "corpus": "Gaza-thread",
+   "label": "G2a Ashmawi card",
+   "codes": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "G2b",
+   "corpus": "Gaza-thread",
+   "label": "G2b 'bellies' card",
+   "codes": [
+    1,
+    1,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "G3",
+   "corpus": "Gaza-thread",
+   "label": "G3 wedding overlay",
+   "codes": [
+    1,
+    1,
+    0,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "id": "G4",
+   "corpus": "Gaza-thread",
+   "label": "G4 rebuke",
+   "codes": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "G5",
+   "corpus": "Gaza-thread",
+   "label": "G5 reply",
+   "codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "G6",
+   "corpus": "Gaza-thread",
+   "label": "G6 comment fragment",
+   "codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "id": "G7",
+   "corpus": "Gaza-thread",
+   "label": "G7 well-wisher",
+   "codes": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "id": "I1",
+   "corpus": "Israeli",
+   "label": "I1 spokesman's post",
+   "codes": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "I2",
+   "corpus": "Israeli",
+   "label": "I2 soldiers' song",
+   "codes": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "I3",
+   "corpus": "Israeli",
+   "label": "I3 graffiti photo",
+   "codes": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "I4",
+   "corpus": "Israeli",
+   "label": "I4 'refuse to be enemies'",
+   "codes": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "id": "W1",
+   "corpus": "Western",
+   "label": "W1 campus statement",
+   "codes": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "W2",
+   "corpus": "Western",
+   "label": "W2 protest chants",
+   "codes": [
+    0,
+    0,
+    2,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "W3",
+   "corpus": "Western",
+   "label": "W3 'All Eyes on Rafah'",
+   "codes": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "counts_by_corpus_present_or_contested": {
+  "Gaza-thread": {
+   "T1": 2,
+   "T2": 4,
+   "T3": 1,
+   "T4": 1,
+   "T5": 2,
+   "T6": 3
+  },
+  "Israeli": {
+   "T1": 0,
+   "T2": 1,
+   "T3": 0,
+   "T4": 2,
+   "T5": 1,
+   "T6": 0
+  },
+  "Western": {
+   "T1": 1,
+   "T2": 0,
+   "T3": 1,
+   "T4": 2,
+   "T5": 0,
+   "T6": 0
+  }
+ },
+ "counts_by_corpus_present_only": {
+  "Gaza-thread": {
+   "T1": 2,
+   "T2": 4,
+   "T3": 1,
+   "T4": 1,
+   "T5": 2,
+   "T6": 3
+  },
+  "Israeli": {
+   "T1": 0,
+   "T2": 1,
+   "T3": 0,
+   "T4": 2,
+   "T5": 1,
+   "T6": 0
+  },
+  "Western": {
+   "T1": 1,
+   "T2": 0,
+   "T3": 0,
+   "T4": 0,
+   "T5": 0,
+   "T6": 0
+  }
+ }
+}

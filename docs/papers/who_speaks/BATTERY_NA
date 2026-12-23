@@ -1,0 +1,16 @@
+mypy: no Python code
+pyright: no Python code
+beartype: no Python code
+jaxtyping: no arrays
+pytest: no code
+Hypothesis: no code
+Z3: no decidable claims; the essay has no mathematics
+Arb: no numerical claims
+SymPy: no algebraic identities
+Pint: no physical quantities
+SageMath: no algebra
+Cadabra: no tensors
+CrossHair: no Python code
+mutmut: no Python code
+PhysLean: no formalised physics
+Lean: no formal claims; the essay states no theorem (its mathematics is in the companion paper)

@@ -1,0 +1,7 @@
+PhysLean: no formalised physics
+Pint: no physical quantities; probabilities and bits are dimensionless
+SageMath: no group theory or computer-algebra claim beyond SymPy and Lean
+Cadabra: no tensor algebra
+pytest: the check_*.py scripts are the tests
+CrossHair: no function carries a pre- or postcondition
+mutmut: no test module imports the scripts; the check scripts are run directly
