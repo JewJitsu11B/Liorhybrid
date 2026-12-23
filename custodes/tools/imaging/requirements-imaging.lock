@@ -1,0 +1,9 @@
+# The decoder environment of the imaging tools: Python 3.12 on Linux x86_64 (glibc 2.28 or newer). Kept apart from the
+# environments of the gates and the release: only tools/imaging/readers.py imports a decoder.
+# Made on 18 December 2026: the wheels were downloaded with `pip download --only-binary :all:` and each line holds the
+# sha256 of the wheel file itself. How to build the environment: docs/imaging/REQUIREMENTS.md.
+# tools/imaging/preflight_imaging.py compares wheels and installed files with these lines; one line per package, no
+# other option.
+numpy==2.2.6 --hash=sha256:fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249
+pillow==13.0.0 --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca
+tifffile==2026.12.12 --hash=sha256:3330e1fcafb4ac7f00f0519195fde10943bd2f35615b6ef3985a79e6ddbb5fb2
