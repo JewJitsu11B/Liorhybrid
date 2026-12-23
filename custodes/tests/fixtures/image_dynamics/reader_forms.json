@@ -3525,6 +3525,12 @@
    "CITE, so the two processes <!-- not --!> are the same.",
    "By image_eq_<!-- a --!>of_proportional they are the same process."
   ]},
+  {"name": "claim: a comment that ends as in a browser, and an empty one in the claim", "tex": false, "refused": true, "forms": [
+   "<p>CITE. <!-- the images of --!> The processes <!--> are the same.</p>",
+   "CITE. <!-- the images of --!> The processes <!--> are the same.",
+   "CITE. <!-- images of --!> The processes are <!---> the same.",
+   "<div>\nCITE.\n<!-- the images of --!>\nThe motions <!--> coincide.\n</div>"
+  ]},
   {"name": "hidden: a comment that ends as in a browser", "tex": false, "refused": true, "forms": [
    "CLAIM. <!-- a --!> speed_diag -->",
    "CLAIM. <!-- a --!> speed_diag"
