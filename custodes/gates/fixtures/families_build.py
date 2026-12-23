@@ -200,6 +200,9 @@ def circular_cert() -> bytes:
 SCOPE_CASES = [
     ("fail_kind_without_scope_text", '"Q.vote_copeland", ', "", [],
      "undeclared: Q.vote_copeland is registered under Q.vote_ but family collective_decision gives it no scope text"),
+    # v0.1.9 audit repairs: a kind outside every prefix, dropped from the only list that names it
+    ("fail_registered_kind_in_no_family", '"Q.singular", ', "", [],
+     "uncovered: Q.singular is registered but no family covers it, so it has no scope text"),
     ("fail_declared_kind_not_registered", '"Q.lp_iis"]', '"Q.lp_iis", "Q.lp_iis_minimum"]', [],
      "unregistered: Q.lp_iis_minimum is declared in family minimal_infeasibility"),
     ("fail_z3_family_mismatch", 'z3 = "moderation"', 'z3 = "lp"', [],
@@ -257,6 +260,8 @@ def files() -> dict[Path, bytes]:
         "pass\ncoalitions: 2 kinds declared\ncollective_decision: 7 kinds declared\n"
         "minimal_infeasibility: 1 kinds declared, 2 limits, Z3 lp\nmarginal_problems: 5 kinds declared\n"
         "boolean_sat: 2 kinds declared, 3 limits, Z3 sat\n"
+        "rational_matrices: 4 kinds declared, 5 limits, Z3 f0\nlinear_programs: 3 kinds declared, 5 limits, Z3 lp\n"
+        "scope texts: every one of the 46 registered kinds is covered by a family\n"
         "rust re-check: all 46 registry specs have an entry in RECHECKED\n"
         "scope exclusions: 3, all known\n"
         "documents checked, none cites B.arrow_base as Arrow's theorem without the reduction\n"
