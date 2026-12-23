@@ -259,6 +259,7 @@ PERFECT, PATHS = "Custodes.Games.Perfect.", "Custodes.LP.ShortestPath."
 FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("another length", SP, {"edges": ["0 1 1", "0 2 4", "1 2 2", "1 3 6", "2 3 2"]}, "graph_mismatch: these edges"),
     ("edges of the other graph", UN, {"link": f"{PATHS}graph_program"}, "graph_mismatch: these edges"),
+    ("nodes that are not there", "shortest_walk", {"edges": ["1/2 4/3 1", "-1/2 5/2 4", "3/2 7/3 2", "4/3 7/2 6", "5/2 10/3 3"]}, "graph_mismatch: these edges"),
     ("unknown graph", SP, {"link": f"{PATHS}rows"}, "link_unknown"),
     ("a game for a graph", SP, {"link": f"{PERFECT}both"}, "link_unknown"),
     ("another bound", SP, {"data.b": ["1", "4", "2", "6", "4"]}, "graph_mismatch: row 4"),
@@ -270,6 +271,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("no flow into the target", SP, {"data.y": ["1", "0", "1", "0", "0"]}, "flow_broken: node 3"),
     ("a flow along a longer walk", SP, {"data.y": ["0", "1", "0", "0", "1"]}, "flow_broken: (0, 1, 0, 0, 1) does not"),
     ("a negative flow of the right cost", SP, {"data.y": ["0", "1", "1", "-1", "2"]}, "flow_broken: (0, 1, 1, -1, 2) does not"),
+    ("a flow against the walk", SP, {"data.y": ["0", "0", "0", "1", "0"]}, "flow_broken: node 1 keeps -1"),
     ("a longer walk", SP, {"walk": "0 3"}, "not_shortest: (0, 3) has length 7"),
     ("edges that do not meet", "shortest_walk", {"walk": "1 3"}, "not_a_walk"),
     ("a walk that ends early", "shortest_walk", {"walk": "0 2"}, "not_a_walk"),
@@ -277,6 +279,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("no ray", UN, {"data.r": ["0", "0", "0"]}, "ray_broken"),
     ("a ray against an edge", UN, {"data.r": ["0", "1", "1"]}, "ray_broken"),
     ("a negative ray", UN, {"data.r": ["-1", "-1", "1"]}, "ray_broken"),
+    ("a ray that grows from the start", UN, {"data.r": ["1", "1", "1"]}, "ray_broken"),
     ("no feasible start", UN, {"data.x": ["2", "0", "0"]}, "edge_broken"),
     ("other sizes", DE, {"data.s": [4, 16]}, "table_mismatch: sizes"),
     ("the small game", DE, {"link": f"{PERFECT}both"}, "keys_mismatch"),
@@ -288,6 +291,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("true for one", DE, {"data.p": [True, 1]}, "malformed: ValueError: not a pair"),
     ("not dominated by itself", DO, {"data.q": [7, 7]}, "not_dominated"),
     ("worse for one", DO, {"data.q": [7, 0]}, "not_dominated"),
+    ("worse for player 0", DO, {"data.q": [1, 7]}, "not_dominated: (1, 7) pays (1, 6)"),
     ("equilibrium refuted", CO, {"data.p": [7, 7], "plans": ["1 1 1", "1 1 1"]}, "is_an_equilibrium"),
     ("half of a pair", "both_second_equilibrium", {"data.p": [0, 1]}, "not_an_equilibrium"),
     ("another kind", DE, {"spec_id": "Q.game_pareto_dominated"}, "kind_mismatch"),
@@ -319,6 +323,16 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
 @pytest.mark.parametrize("stem,changes,why", [f[1:] for f in FALSE], ids=[f[0] for f in FALSE])
 def test_a_false_entry_is_refused(stem: str, changes: dict[str, object], why: str) -> None:
     assert str(CHK.recheck(*CHK.altered(ENTRIES[stem], changes))).startswith(why)
+
+
+@pytest.mark.parametrize("stem", [SP, UN, "shortest_walk"])
+def test_an_edge_with_a_fraction_in_place_of_a_node_is_refused(stem: str) -> None:
+    """Each number of each edge, moved by a half up and down: a node number is compared as it stands and not cut to a whole one."""
+    edges = [str(edge).split() for edge in ENTRIES[stem][0]["edges"]]
+    for (k, edge), at, half in product(enumerate(edges), range(3), (Fraction(1, 2), Fraction(-1, 2))):
+        moved = " ".join([*edge[:at], str(Fraction(edge[at]) + half), *edge[at + 1:]])
+        new = [moved if i == k else " ".join(e) for i, e in enumerate(edges)]
+        assert str(CHK.recheck(*CHK.altered(ENTRIES[stem], {"edges": new}))).startswith("graph_mismatch: these edges"), new
 
 
 @pytest.mark.parametrize("stem", sorted(ENTRIES))

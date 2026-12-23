@@ -128,8 +128,10 @@ def length(edges: list[Edge], walk: Walk) -> Fraction:
 
 def stated_edges(side: dict[str, Any], name: str) -> list[Edge]:
     need(name in GRAPHS, f"link_unknown: {name}")
-    edges = [(int(a), int(b), w) for a, b, w in rows(side["edges"], len(side["edges"]), 3)]
-    need(edges == GRAPHS[name], f"graph_mismatch: these edges are not those of {name}")
+    edges = GRAPHS[name]
+    # compared as fractions: a node number that is cut to a whole one could turn a node that is not there into one that is
+    need(rows(side["edges"], len(side["edges"]), 3) == [[Fraction(a), Fraction(b), w] for a, b, w in edges],
+         f"graph_mismatch: these edges are not those of {name}")
     need(all(w >= 0 for *_, w in edges), "negative_length: the listing of walks needs lengths of at least 0")
     return edges
 
