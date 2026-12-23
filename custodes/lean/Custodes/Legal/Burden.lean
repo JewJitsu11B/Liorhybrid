@@ -10,8 +10,8 @@ risk of failing to prove their claims (Schaffer v. Weast, 546 U.S. 49, 56 to 58 
 The counterpart. Evidence is the set of the worlds it leaves open. The burden is met (`Met`) when it leaves some world open and
 the claim holds in all it leaves open.
 
-* `safe_iff`: refusing in every other case is the most generous rule that never accepts a claim that is false in a world left
-  open.
+* `safe_iff`: on evidence that is not contradictory, refusing in every other case is the most generous rule that never accepts a
+  claim that is false in a world left open. Contradictory evidence leaves no world open, and there the statement asks nothing.
 * `allocation_matters_iff`: who bears the burden matters exactly when neither side meets it, the counterpart of the burden of
   persuasion. `silence`: without evidence only what holds in every world is accepted, the counterpart of the burden of
   production.
@@ -53,7 +53,8 @@ theorem not_both : ¬(Met ev claim ∧ Met ev claimᶜ) := by
   exact h' hw (h hw)
 
 /-- A rule never accepts a claim that is false in a world left open exactly when, on evidence that is not contradictory, it
-accepts only where the burden is met: refusing in every other case is the most generous safe rule. -/
+accepts only where the burden is met. So on such evidence refusing in every other case is the most generous safe rule. On
+contradictory evidence a rule may do either and stays safe in this sense; `Met` refuses there. -/
 theorem safe_iff (rule : Set W → Prop) :
     (∀ ev, rule ev → ∀ w ∈ ev, w ∈ claim) ↔ ∀ ev, ev.Nonempty → rule ev → Met ev claim := by
   constructor

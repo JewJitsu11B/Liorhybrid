@@ -6,14 +6,14 @@ import Mathlib.Data.Fintype.Basic
 The legal idea. Witnesses contradict one another, and the jury decides whom to believe: judging credibility and weighing the
 evidence are its task and not the judge's (Anderson v. Liberty Lobby, Inc., 477 U.S. 242, 255 (1986)).
 
-The counterpart. A testimony is the set of the worlds in which it is true. A conflict is a set of testimonies that cannot all
-be true, while they can with any one of them set aside.
+The counterpart. The witnesses are finitely many. A testimony is the set of the worlds in which it is true. A conflict is a set
+of testimonies that cannot all be true, while they can with any one of them set aside.
 
 * `exists_conflict`, `consistent_iff`: testimonies can all be true exactly when they contain no conflict.
 * `repair_iff`: setting witnesses aside leaves testimonies that can all be true exactly when one of every conflict is set aside.
 * `nobody_singled_out`: a conflict does not say who is wrong.
 * `smaller_groups_not_enough`: for every number of witnesses, agreement of all smaller groups is not enough.
-  `intervals_iff_pairs`: for stretches of time, agreement in pairs is enough.
+  `intervals_iff_pairs`: for the stretches of time of at least one witness, agreement in pairs is enough.
 
 In Custodiet. A Boolean certificate is a satisfying assignment, a world in which all the clauses are true, or a refutation. The
 margins kinds decide whether stated margins fit one joint distribution. `dissonance_two_local` (Inference/KanBounds.lean) is
@@ -40,7 +40,7 @@ theorem Consistent.mono (h : Consistent T S) (hM : M ⊆ S) : Consistent T M :=
   let ⟨w, hw⟩ := h
   ⟨w, fun i hi => hw i (hM hi)⟩
 
-/-- Testimonies that cannot all be true contain a conflict. -/
+/-- Testimonies of finitely many witnesses that cannot all be true contain a conflict. -/
 theorem exists_conflict [DecidableEq ι] (h : ¬Consistent T S) : ∃ M ⊆ S, Conflict T M := by
   induction S using Finset.strongInduction with
   | H S ih =>
@@ -51,7 +51,7 @@ theorem exists_conflict [DecidableEq ι] (h : ¬Consistent T S) : ∃ M ⊆ S, C
       obtain ⟨M, hM, hm⟩ := ih _ (Finset.erase_ssubset hi) hc
       exact ⟨M, hM.trans (Finset.erase_subset _ _), hm⟩
 
-/-- Testimonies can all be true exactly when they contain no conflict. -/
+/-- Testimonies of finitely many witnesses can all be true exactly when they contain no conflict. -/
 theorem consistent_iff [DecidableEq ι] : Consistent T S ↔ ∀ M ⊆ S, ¬Conflict T M := by
   constructor
   · intro h M hM hm
@@ -93,7 +93,7 @@ theorem smaller_groups_not_enough (n : ℕ) : Conflict (fun i : Fin n => {w : Fi
   · intro i _
     exact ⟨i, fun j hj => (Finset.ne_of_mem_erase hj).symm⟩
 
-/-- When each testimony is a stretch of time, with both ends in it, pairs are enough. -/
+/-- When there is at least one witness and each testimony is a stretch of time, with both ends in it, pairs are enough. -/
 theorem intervals_iff_pairs [DecidableEq ι] {α : Type*} [LinearOrder α] (hS : S.Nonempty) (a b : ι → α) :
     Consistent (fun i => Set.Icc (a i) (b i)) S ↔
       ∀ i ∈ S, ∀ j ∈ S, Consistent (fun i => Set.Icc (a i) (b i)) {i, j} := by

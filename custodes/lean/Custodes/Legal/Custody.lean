@@ -2,12 +2,12 @@ import Mathlib.Data.List.Basic
 import Mathlib.Data.List.Induction
 import Mathlib.Data.Nat.Find
 
-/-! # Chain of custody and its counterpart: a chain of hashes gives back the records (v0.1.9 step LG)
+/-! # Chain of custody and its counterpart: a hash chain gives back the records, or shows a collision or the start value (v0.1.9 step LG)
 
-The legal idea. Whoever offers a piece of physical evidence accounts for the hands it went through, to show that it is the same
-thing. A gap does not as a rule keep the evidence out: gaps “normally go to the weight of the evidence rather than its
-admissibility” (Melendez-Diaz v. Massachusetts, 557 U.S. 305, 311 n.1 (2009), quoting United States v. Lott, 854 F.2d 244, 250
-(7th Cir. 1988)).
+The legal idea. In a criminal case it is for the prosecution to establish the chain of custody of a piece of evidence. Not
+everyone who laid hands on it must be called, and a gap does not as a rule keep the evidence out: gaps “normally go to the
+weight of the evidence rather than its admissibility” (Melendez-Diaz v. Massachusetts, 557 U.S. 305, 311 n.1 (2009), quoting
+United States v. Lott, 854 F.2d 244, 250 (7th Cir. 1988)).
 
 The counterpart. Every record is hashed together with the value before it.
 
@@ -21,9 +21,10 @@ In Custodiet. Each line of the override log (`overrides.py`) and of the declarat
 of the line before it, and a signed receipt holds the last value of the override log.
 
 Where the comparison ends. In court a gap is normally weighed; Custodiet refuses at any gap. A chain shows that an item was not
-changed, not that it was right when it entered. It shows that only against a last value that is known from elsewhere: whoever
-can write the log and its last value can write a consistent false one. The module states a counterpart, not the law, and gives
-no legal advice.
+changed, not that it was right when it entered. It shows that only as far as the pairs that were hashed have no collision and
+do not lead back to the start value, and the module does not state that such pairs are hard to find. And it shows that only
+against a last value that is known from elsewhere: whoever can write the log and its last value can write a consistent false
+one. The module states a counterpart, not the law, and gives no legal advice.
 -/
 
 namespace Custodes.Legal.Custody

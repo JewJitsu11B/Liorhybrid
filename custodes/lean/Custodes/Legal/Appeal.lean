@@ -4,9 +4,9 @@ import Mathlib.Data.Fintype.BigOperators
 
 /-! # Appeals and their counterpart: a claim that every checker accepts (v0.1.9 step LG)
 
-The legal idea. A second court looks at a decision again. It decides questions of law anew and sets findings of fact aside only
-for clear error (Pierce v. Underwood, 487 U.S. 552, 558 (1988); Salve Regina College v. Russell, 499 U.S. 225, 231 (1991);
-Fed. R. Civ. P. 52(a)(6)).
+The legal idea. A second court looks at a decision of a judge again. It decides questions of law anew, sets findings of fact
+aside only for clear error, and reviews matters of discretion for abuse of discretion (Pierce v. Underwood, 487 U.S. 552, 558
+(1988); on law also Salve Regina College v. Russell, 499 U.S. 225, 231 (1991), on facts Fed. R. Civ. P. 52(a)(6)).
 
 The counterpart. A claim is upheld when every checker accepts it.
 
@@ -15,15 +15,19 @@ The counterpart. A claim is upheld when every checker accepts it.
 * `wrongly_refused_iff`: a true claim is refused exactly when some checker is wrong about it, so a further look can cost true
   claims.
 * `deference`: a reviewer who accepts whatever was accepted below adds nothing.
-* `separate_sources`: errors from independent sources multiply. `shared_source`: an error with one shared reason does not shrink.
+* `separate_sources`: the probabilities of errors from two independent sources multiply. `shared_source`: when the second look
+  errs wherever the first one does, as with one shared reason, both err with the probability of the first.
 
-In Custodiet. Gate G3 has every proof checked again by two kernels, that of Lean and nanoda, which is a separate program in
-another language. Both read one export of the proofs, so an error of the export would be a shared source.
+In Custodiet. Gate G3 has proofs checked again by two kernels, that of Lean and nanoda, which is a separate program in another
+language. Both read one export of the proofs, so an error of the export would be a shared source of these two looks. For that
+reason G3 also compares the export with the files that Lean itself wrote, and has Lean's kernel replay the modules straight from
+those files, where an error of the export cannot reach it (gates/g3_replay.py, items 1a and 4). What is certified already
+under an unchanged key is taken from the ledger and not checked anew.
 
-Where the comparison ends. A replay always decides anew, so it is the counterpart of the review of law and not of the review of
-facts. `deference` is the extreme case of a reviewer who never overturns; it does not describe review for clear error. That
-the errors of two checkers are independent is a premise of `separate_sources`, and nothing here shows it for two kernels. The
-module states a counterpart, not the law, and gives no legal advice.
+Where the comparison ends. A replay decides anew, so it is the counterpart of the review of law, and not of the review of facts
+or of matters of discretion. `deference` is the extreme case of a reviewer who never overturns; it does not describe review
+for clear error. That the errors of two checkers are independent is a premise of `separate_sources`, and nothing here shows it
+for two kernels. The module states a counterpart, not the law, and gives no legal advice.
 -/
 
 namespace Custodes.Legal.Appeal
@@ -70,7 +74,8 @@ theorem separate_sources {Ω Ω' : Type*} [Fintype Ω] [Fintype Ω'] (w : Ω →
   refine Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun y _ => ?_
   by_cases h₁ : e x <;> by_cases h₂ : e' y <;> simp [h₁, h₂]
 
-/-- When both looks err for one reason, the second one is wrong whenever the first one is, and nothing is gained. -/
+/-- When the second look is wrong whenever the first one is, as with one shared reason, both are wrong with the probability of the
+first, and nothing is gained. -/
 theorem shared_source {Ω : Type*} [Fintype Ω] (w : Ω → ℝ) (e e' : Ω → Prop) [DecidablePred e] [DecidablePred e']
     (h : ∀ x, e x → e' x) : ∑ x, (if e x ∧ e' x then w x else 0) = ∑ x, if e x then w x else 0 := by
   refine Finset.sum_congr rfl fun x _ => ?_

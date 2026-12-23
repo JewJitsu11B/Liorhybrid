@@ -11,17 +11,18 @@ The legal idea. To say that one event proximately caused another “is a way of 
 the one caused the other in fact, and that it has a sufficient connection to the result (Paroline v. United States, 572 U.S.
 434, 444 (2014)).
 
-The counterpart. Causal identification answers the first question and not the second.
+The counterpart. Causal identification can answer the first question and does not answer the second.
 
 * First question, several acts. `ButFor`: the harm occurs, and not without the act. `Ness`: the act is a necessary element of a
   sufficient set. When no act protects and the harm occurs, but-for causes are the acts in every minimal sufficient set
   (`butFor_iff`), necessary elements are the acts in some such set (`ness_iff`), and the two tests agree exactly when there is one
   such set (`tests_agree_iff`). For one of two fires they do not (`two_fires`).
-* First question, two risks. The risk with and the risk without the conduct fix the range of the probability of a but-for cause
-  (`necessity_iff`) and its value only in the cases that `necessity_identified_iff` names.
-* `cause_settled`: who is a but-for cause is settled by how the harm responds to the acts.
-* Second question. No such knowledge settles it: `legal_cause_not_settled`, `scope_range`, `scope_trial`. `two_questions` has a
-  case in each direction.
+* First question, two risks. When the risk with the conduct is above 0, it and the risk without the conduct fix the range of the
+  probability of a but-for cause (`necessity_iff`), and its value only in the cases that `necessity_identified_iff` names.
+* `cause_settled`: given the acts that were done, who is a but-for cause is settled by how the harm responds to the acts.
+* Second question. For an act that was done, no such knowledge settles it: `legal_cause_not_settled`. If some
+  route of the harm is inside the scope and some outside, `scope_range` and `scope_trial` give every amount within the scope
+  that such knowledge leaves possible. `two_questions` has a case in each direction.
 
 The proofs about several acts, two risks and scope come from the paper But for the Strings, by the author of this library
 (canonicalization/lean/CalChecks/CausalLaw.lean).
@@ -106,7 +107,7 @@ omit [DecidableEq ι] in
 theorem butFor_ness [DecidableEq ι] {i : ι} (h : ButFor harm A i) : Ness harm A i :=
   ⟨A, Subset.rfl, h.1, h.2.1, h.2.2⟩
 
-/-- If the harm needed at least one act, some act is a necessary element of a sufficient set. -/
+/-- If the harm occurs and needed at least one act, some act is a necessary element of a sufficient set. -/
 theorem exists_ness (hA : harm A) (h0 : ¬harm ∅) : ∃ i, Ness harm A i := by
   obtain ⟨M, -, hM, hh, hn⟩ := exists_minSuff Subset.rfl hA
   rcases M.eq_empty_or_nonempty with rfl | ⟨i, hi⟩
@@ -132,15 +133,15 @@ theorem tests_agree_iff (mono : ∀ ⦃S T⦄, S ⊆ T → harm S → harm T) (h
       rw [hu M'' hM'', ← hu M' hM']
       exact hi
 
-/-- An act that alone would have brought about the harm is a necessary element of a sufficient set, if the harm needed at least
-one act. -/
+/-- An act done that alone would have brought about the harm is a necessary element of a sufficient set, if the harm needed at
+least one act. -/
 theorem alone_ness {i : ι} (hi : i ∈ A) (h : harm {i}) (h0 : ¬harm ∅) : Ness harm A i :=
   ⟨{i}, singleton_subset_iff.2 hi, mem_singleton_self i, h, by rwa [erase_singleton]⟩
 
 end Acts
 
 /-- Two fires, each enough to burn the house: neither is a but-for cause, each is a necessary element of a sufficient set,
-and without both there is no harm. -/
+and with neither of them there is no harm. -/
 theorem two_fires :
     (∀ i, ¬ButFor (fun S : Finset Bool => S.Nonempty) univ i) ∧
       (∀ i, Ness (fun S : Finset Bool => S.Nonempty) univ i) ∧ ¬(∅ : Finset Bool).Nonempty := by
@@ -158,7 +159,7 @@ def IsCoupling (p₁ p₀ : ℝ) (j : Bool → Bool → ℝ) : Prop :=
 /-- Among the cases that are harmed with the conduct, the share that would not have been harmed without it. -/
 noncomputable def necessity (j : Bool → Bool → ℝ) : ℝ := j true false / (j true true + j true false)
 
-/-- The sharp range of the probability of a but-for cause, given the two risks. -/
+/-- The sharp range of the probability of a but-for cause, given the two risks, when the risk with the conduct is above 0. -/
 theorem necessity_iff {p₁ p₀ c : ℝ} (h₁ : 0 < p₁) :
     (∃ j, IsCoupling p₁ p₀ j ∧ necessity j = c) ↔ max 0 (1 - p₀ / p₁) ≤ c ∧ c ≤ min 1 ((1 - p₀) / p₁) := by
   constructor
@@ -197,7 +198,7 @@ theorem necessity_iff {p₁ p₀ c : ℝ} (h₁ : 0 < p₁) :
       dsimp only
       rw [sub_add_cancel, mul_div_assoc, div_self h₁.ne', mul_one]
 
-/-- The two ends of the range are attained. -/
+/-- The two ends of the range are attained, for any two risks from 0 to 1 of which that with the conduct is above 0. -/
 theorem necessity_ends {p₁ p₀ : ℝ} (h₁ : 0 < p₁) (h₁' : p₁ ≤ 1) (h₀ : 0 ≤ p₀) (h₀' : p₀ ≤ 1) :
     (∃ j, IsCoupling p₁ p₀ j ∧ necessity j = max 0 (1 - p₀ / p₁)) ∧
       ∃ j, IsCoupling p₁ p₀ j ∧ necessity j = min 1 ((1 - p₀) / p₁) := by
@@ -209,13 +210,13 @@ theorem necessity_ends {p₁ p₀ : ℝ} (h₁ : 0 < p₁) (h₁' : p₁ ≤ 1) 
       linarith
   exact ⟨(necessity_iff h₁).2 ⟨le_rfl, key⟩, (necessity_iff h₁).2 ⟨key, le_rfl⟩⟩
 
-/-- The upper end is 1 exactly when the two risks add up to at most one. Then the two risks alone leave open that the conduct
-is a but-for cause in all the cases harmed with it. -/
+/-- When the risk with the conduct is above 0, the upper end is 1 exactly when the two risks add up to at most one. Then the two
+risks alone leave open that the conduct is a but-for cause in all the cases harmed with it. -/
 theorem upper_eq_one_iff {p₁ p₀ : ℝ} (h₁ : 0 < p₁) : min 1 ((1 - p₀) / p₁) = 1 ↔ p₁ + p₀ ≤ 1 := by
   rw [min_eq_left_iff, le_div_iff₀ h₁, one_mul, le_sub_iff_add_le]
 
-/-- The two risks fix the probability of a but-for cause exactly when the harm never or always occurs without the conduct, or
-always with it. -/
+/-- When the risk with the conduct is above 0, the two risks fix the probability of a but-for cause exactly when the harm never or
+always occurs without the conduct, or always with it. -/
 theorem necessity_identified_iff {p₁ p₀ : ℝ} (h₁ : 0 < p₁) (h₁' : p₁ ≤ 1) (h₀ : 0 ≤ p₀) (h₀' : p₀ ≤ 1) :
     (∃ c, ∀ j, IsCoupling p₁ p₀ j → necessity j = c) ↔ p₀ = 0 ∨ p₀ = 1 ∨ p₁ = 1 := by
   constructor
@@ -273,11 +274,11 @@ section Scope
 
 variable {R : Type*} [Fintype R] {v : R → ℝ}
 
-/-- The part of the harm that travels by the routes in `S` is at most the whole. -/
+/-- The part of the harm that travels by the routes in `S` is at most the whole, since no route carries less than nothing. -/
 theorem scope_le (hv : ∀ r, 0 ≤ v r) (S : Finset R) : ∑ r ∈ S, v r ≤ ∑ r, v r :=
   sum_le_sum_of_subset_of_nonneg (subset_univ S) fun r _ _ => hv r
 
-/-- It is the whole exactly when nothing travels by the other routes. -/
+/-- When no route carries less than nothing, it is the whole exactly when nothing travels by the other routes. -/
 theorem scope_eq_iff [DecidableEq R] (hv : ∀ r, 0 ≤ v r) (S : Finset R) :
     ∑ r ∈ S, v r = ∑ r, v r ↔ ∀ r ∉ S, v r = 0 := by
   rw [← sum_add_sum_compl S v, left_eq_add, sum_eq_zero_iff_of_nonneg fun r _ => hv r]
@@ -310,8 +311,9 @@ theorem scope_range {S : Finset R} (hS : S.Nonempty) (hS' : S ≠ univ) (c s : �
     · rw [sum_add_distrib]
       simp [ha, hb]
 
-/-- What a trial of the whole conduct says about the scope: with the two risks `p₁` and `p₀`, the but-for cases harmed by a
-route in `S` can have every probability from 0 to the smaller of `p₁` and `1 - p₀`, and no other. -/
+/-- What a trial of the whole conduct says about the scope: if some route is inside `S` and some route outside, then with the two
+risks `p₁` and `p₀` the but-for cases harmed by a route in `S` can have every probability from 0 to the smaller of `p₁` and
+`1 - p₀`, and no other. -/
 theorem scope_trial {S : Finset R} (hS : S.Nonempty) (hS' : S ≠ univ) {p₁ p₀ : ℝ} (h₁ : p₁ ≤ 1) (h₀ : 0 ≤ p₀)
     (s : ℝ) :
     (∃ (j : Bool → Bool → ℝ) (v : R → ℝ), IsCoupling p₁ p₀ j ∧ (∀ r, 0 ≤ v r) ∧ ∑ r, v r = j true false ∧
@@ -354,7 +356,8 @@ def LegalCause (harm : Finset ι → Prop) (A : Finset ι) (scope : Set ι) (i :
 /-- The observation settles the question: any two models with the same observation give the same answer. -/
 def Settled {M O V : Type*} (obs : M → O) (q : M → V) : Prop := ∀ m m', obs m = obs m' → q m = q m'
 
-/-- Who is a cause in fact, by the but-for test, is settled by how the harm responds to the acts. -/
+/-- Given the acts `A` that were done, who is a cause in fact, by the but-for test, is settled by how the harm responds to the
+acts. -/
 theorem cause_settled : Settled (fun m : (Finset ι → Prop) × Set ι => m.1) fun m => ButFor m.1 A i := by
   rintro ⟨f, s⟩ ⟨f', s'⟩ h
   obtain rfl : f = f' := h
@@ -370,7 +373,8 @@ theorem legal_cause_not_settled (hi : i ∈ A) :
   exact (key.mp yes).2
 
 /-- Neither question answers the other: an act can be a but-for cause of a harm outside its scope, and a harm can be within the
-scope of an act that is no but-for cause of it (one of two fires). -/
+scope of an act that is no but-for cause of it. (The proof takes one of two fires for the second half. The statement itself does
+not say that the harm occurs there.) -/
 theorem two_questions :
     (∃ (harm : Finset Bool → Prop) (scope : Set Bool), ButFor harm univ true ∧ ¬LegalCause harm univ scope true) ∧
       ∃ (harm : Finset Bool → Prop) (scope : Set Bool), true ∈ scope ∧ ¬LegalCause harm univ scope true :=
