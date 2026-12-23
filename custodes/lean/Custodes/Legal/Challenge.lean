@@ -12,9 +12,9 @@ The counterpart. A claim is put to a set of questions and survives when it passe
   fails at least one of the questions.
 * `complete_without_iff`: the set is complete without one question exactly when no false claim passes all the others.
   `all_needed` is a case in which no question can be left out.
-* `sample_card`, `sample_bound`: of the samples of `n` questions, drawn with repetition, at most the share `(1 - δ) ^ n`
-  misses a claim that fails at least the share `δ` of the questions.
-* `sample_never_proof`: no length of sample is proof.
+* `sample_card`, `sample_bound`: of the samples of `n` out of finitely many questions, drawn with repetition, at most the share
+  `(1 - δ) ^ n` misses a claim that fails at least the share `δ` of the questions.
+* `sample_never_proof`: no length of sample is proof against a claim that passes at least one question.
 
 In Custodiet. The planted faults of gate G0 are questions put to the gates. They are complete for the faults on their list and
 for no others: a gate that catches all of them can still miss a fault of another kind. A sampled run of the self-test puts
@@ -91,7 +91,8 @@ theorem sample_bound [Fintype Q] (c : C) [DecidablePred (pass c)] (n : ℕ) {δ 
   rw [← mul_pow]
   exact pow_le_pow_left₀ (Nat.cast_nonneg _) h n
 
-/-- No number of sampled questions is proof: a claim that passes one question survives some sample of every length. -/
+/-- No number of sampled questions is proof against a claim that passes at least one question: it survives some sample of every
+length. -/
 theorem sample_never_proof {c : C} {q : Q} (h : pass c q) (n : ℕ) : ∃ s : Fin n → Q, ∀ i, pass c (s i) :=
   ⟨fun _ => q, fun _ => h⟩
 

@@ -7,15 +7,17 @@ Evidence that was come at by exploiting an unlawful act of the police is exclude
 371 U.S. 471, 488 (1963)), and evidence with an independent source is not (Murray v. United States, 487 U.S. 533, 537, 542
 (1988)).
 
-The counterpart. A record gives every item a content, and some of the items are admissible.
+The counterpart. A record gives every item one of the possible contents, of which there is at least one, and some of the items
+are admissible.
 
 * `respects_iff`: a verdict is the same on any two records that agree on the admissible items exactly when it can be computed
   from these items alone. `respects_iff_update`: on finitely many items this can be tested one inadmissible item at a time.
 * `not_shown_iff`: what does not follow from the admissible items by the given inferences has a certificate for that, a set
   that holds these items, is closed under the inferences and does not hold the item in question.
 * `Fruit`, `independent_source_iff`: an item is fruit of `t` when it can be shown, and not with `t` taken off the list; an
-  item that can be shown is no fruit exactly when it has a derivation without `t`.
-* `fruit_of_fruit`: taint passes on. `search_and_tip` is a worked case with a search, a tip, a hiding place and a weapon.
+  item that can be shown is no fruit exactly when it can still be shown with `t` taken off the list.
+* `fruit_of_fruit`: what needs a fruit of `t` cannot be shown with `t` taken off the list either. If it can be shown at all, it
+  is fruit of `t` itself. `search_and_tip` is a worked case with a search, a tip, a hiding place and a weapon.
 
 In Custodiet. Gates G2 and G3 accept a theorem only with a derivation from the permitted axioms. They check the derivation
 they are given; a refusal does not say that there is none.
@@ -35,7 +37,8 @@ variable {E X V : Type*} {A B : Set E} {v : (E → X) → V}
 /-- The verdict `v` respects the admissible items `A`: two records that agree on `A` get the same verdict. -/
 def Respects (A : Set E) (v : (E → X) → V) : Prop := ∀ r r' : E → X, (∀ e ∈ A, r e = r' e) → v r = v r'
 
-/-- A verdict respects the rule exactly when it can be computed from the admissible items alone. -/
+/-- If there is at least one possible content, a verdict respects the rule exactly when it can be computed from the admissible
+items alone. -/
 theorem respects_iff [Nonempty X] : Respects A v ↔ ∃ g : (A → X) → V, ∀ r, v r = g fun e => r e := by
   classical
   constructor

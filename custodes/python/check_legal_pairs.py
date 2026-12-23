@@ -17,6 +17,7 @@ their definitions in every case of a stated size and compared:
 
 A finite list is no proof for all sizes: that is what the Lean modules are for. It shows that a statement is neither false nor
 empty where it can be listed. So a comparison in which one side never occurs, or a premise never holds, is refused as well.
+Where the module states an "if", an "exactly when" that holds it is compared here, so that a weaker statement does not agree.
 
 A claim is a statement's name with sizes, decided by `recheck`, which returns None or a named reason. The true claims must pass,
 and each false claim of PLANTED must be refused for its named reason.
@@ -60,7 +61,8 @@ def same(name: str, cases: Iterable[tuple[bool, bool, object]]) -> str | None:
 
 
 def follows(name: str, cases: Iterable[tuple[bool, bool, object]]) -> str | None:
-    """An "if": the conclusion holds in every case in which the premise does, and the premise does in some case."""
+    """An "if": the conclusion holds in every case in which the premise does, and the premise does in some case. Only planted claims
+    are decided by it. Of a true statement it would not notice a weaker conclusion, so each of those is compared by `same`."""
     met = False
     for premise, conclusion, case in cases:
         if premise and not conclusion:
@@ -103,10 +105,11 @@ def survives_sound_iff(claims: int, questions: int) -> str | None:
 
 
 def complete_mono(claims: int, questions: int) -> str | None:
-    return follows("complete_mono", (
-        (complete(t, asked, true) and within(asked, more), complete(t, more, true), (t, asked, more, true))
-        for t in tables(claims, questions) for true in range(1 << claims)
-        for more in range(1 << questions) for asked in range(1 << questions)))
+    """From one set of questions to another completeness passes, whatever the claims, exactly when the second holds the first."""
+    worlds = [(t, true) for t in tables(claims, questions) for true in range(1 << claims)]
+    return same("complete_mono", (
+        (all(complete(t, more, true) for t, true in worlds if complete(t, asked, true)), within(asked, more), (asked, more))
+        for asked in range(1 << questions) for more in range(1 << questions)))
 
 
 def complete_without_iff(claims: int, questions: int) -> str | None:
@@ -130,20 +133,25 @@ def misses(passed: int, questions: int, n: int) -> int:
 
 
 def sample_card(questions: int, longest: int) -> str | None:
-    return follows("sample_card", ((True, misses(p, questions, n) == len(members(p)) ** n, (p, n))
-                                   for p in range(1 << questions) for n in range(longest + 1)))
+    """The number is k ^ n and none of the others up to one more than there are samples."""
+    return same("sample_card", ((found == x, x == len(members(p)) ** n, (p, n, x)) for p in range(1 << questions) for n in range(longest + 1)
+                                for found in [misses(p, questions, n)] for x in range(questions ** n + 2)))
 
 
-def sample_bound(questions: int, longest: int) -> str | None:
+def sample_bound(most: int, longest: int) -> str | None:
+    """For up to so many questions. One question or more is drawn: then the bound holds exactly when the claim fails at least the
+    share d. It always holds for the empty sample. With a share above 1 the premise holds only when there are no questions."""
     shares = [Fraction(k, 6) for k in range(-3, 10)]
-    return follows("sample_bound", (
-        (len(members(p)) <= (1 - d) * questions, misses(p, questions, n) <= (1 - d) ** n * questions ** n, (p, n, d))
-        for p in range(1 << questions) for n in range(longest + 1) for d in shares))
+    return same("sample_bound", (
+        (found <= (1 - d) ** n * q ** n, n == 0 or len(members(p)) <= (1 - d) * q, (q, p, n, d))
+        for q in range(most + 1) for p in range(1 << q) for n in range(longest + 1) for found in [misses(p, q, n)]
+        for d in shares if d <= 1 or q == 0))
 
 
 def sample_never_proof(questions: int, longest: int) -> str | None:
-    return follows("sample_never_proof", ((p != 0, misses(p, questions, n) > 0, (p, n))
-                                          for p in range(1 << questions) for n in range(longest + 1)))
+    """Some sample is survived exactly when some question is passed or none is drawn."""
+    return same("sample_never_proof", ((misses(p, questions, n) > 0, p != 0 or n == 0, (p, n))
+                                       for p in range(1 << questions) for n in range(longest + 1)))
 
 
 def complete_without_any_one(claims: int, questions: int) -> str | None:
@@ -237,8 +245,10 @@ def fruit(rules: tuple[Inference, ...], items: int, t: int, e: int) -> bool:
 
 
 def shown_mono(items: int, most: int) -> str | None:
-    return follows("shown_mono", ((within(a, b), within(shown(rs, a), shown(rs, b)), (rs, a, b))
-                                  for rs in systems(items, most) for a in range(1 << items) for b in range(1 << items)))
+    """Whatever the inferences, b shows at least what a shows, exactly when b holds a."""
+    reach = [[shown(rs, a) for a in range(1 << items)] for rs in systems(items, most)]
+    return same("shown_mono", ((all(within(r[a], r[b]) for r in reach), within(a, b), (a, b))
+                               for a in range(1 << items) for b in range(1 << items)))
 
 
 def not_shown_iff(items: int, most: int) -> str | None:
@@ -255,17 +265,15 @@ def independent_source_iff(items: int, most: int) -> str | None:
 
 
 def fruit_of_fruit(items: int, most: int) -> str | None:
-    def cases() -> Iterator[tuple[bool, bool, object]]:
-        for rs in systems(items, most):
-            for p in range(items):
-                others = tuple(r for r in rs if r[1] != p)
-                for a in range(1 << items):
-                    needs_p = ~shown(others, a & ~(1 << p))
-                    for t in range(items):
-                        without_t = shown(rs, a & ~(1 << t))
-                        for e in range(items):
-                            yield not without_t >> p & 1 and bool(needs_p >> e & 1), not without_t >> e & 1, (rs, a, t, p, e)
-    return follows("fruit_of_fruit", cases())
+    """First what it means that e needs p, found in two ways: by forward steps without p and the inferences that lead to it, and by a
+    search that gives p up. Then: p is lost without t exactly when everything that needs p is, p itself among it."""
+    cases = [(rs, a, p, ~shown(tuple(r for r in rs if r[1] != p), a & ~(1 << p)))
+             for rs in systems(items, most) for p in range(items) for a in range(1 << items)]
+    return same("fruit_of_fruit", (
+        (bool(needs_p >> e & 1), not derived(rs, a & ~(1 << p), e, 1 << p), (rs, a, p, e)) for rs, a, p, needs_p in cases for e in range(items))
+    ) or same("fruit_of_fruit", (
+        (not without_t >> p & 1, needs_p & without_t == 0, (rs, a, t, p))
+        for rs, a, p, needs_p in cases for t in range(items) for without_t in [shown(rs, a & ~(1 << t))]))
 
 
 SEARCH, TIP, PLACE, WEAPON = range(4)
@@ -320,40 +328,43 @@ def chained(values: int, records: int, longest: int) -> Iterator[tuple[bool, boo
 
 
 def same_head(values: int, records: int, longest: int) -> str | None:
-    """Each of the three ways has to be the only one that holds in some case, or the statement could be shorter."""
-    alone: set[int] = set()
-    for ways in chained(values, records, longest):
-        if not any(ways[:3]):
-            return f"same_head: {ways[3]}"
-        if sum(ways[:3]) == 1:
-            alone.add(ways.index(True))
-    return None if len(alone) == 3 else f"one_sided: same_head, only the ways {sorted(alone)} are ever needed"
+    """Of the three ways, 0 the same records, 1 a collision, 2 a way to the start value, all three together cover every case, and no
+    smaller choice of them does."""
+    kinds: dict[tuple[bool, bool, bool], object] = {}
+    for alike, collision, to_start, case in chained(values, records, longest):
+        kinds.setdefault((alike, collision, to_start), case)
+    return same("same_head", ((all(any(kind[i] for i in members(k)) for kind in kinds), k == 0b111, f"the ways {members(k)} in {kinds}")
+                              for k in range(1 << 3)))
 
 
 def chain_append(values: int, records: int, longest: int) -> str | None:
-    """One more record: the last value is hashed with it, and that pair is added to the pairs that were hashed."""
+    """One more record r: the last value is hashed with it, and that pair is added to the pairs that were hashed; with no other
+    record s in its place is this so."""
     def cases() -> Iterator[tuple[bool, bool, object]]:
         for h in hashes(values, records):
             for d, log, r in product(range(values), lists(records, longest), range(records)):
                 (end, pairs), longer = walk(h, records, d, log), walk(h, records, d, (*log, r))
-                yield True, longer == (h[end * records + r], [*pairs, (end, r)]), (h, d, log, r)
-    return follows("chain_append", cases())
+                for s in range(records):
+                    yield longer == (h[end * records + s], [*pairs, (end, s)]), r == s, (h, d, log, r, s)
+    return same("chain_append", cases())
 
 
 def first_loss(longest: int) -> str | None:
-    return follows("first_loss", (
-        (p[0] and not p[n], any(all(p[:i + 1]) and not p[i + 1] for i in range(n)), p)
+    """There is one first link at which the property is lost, exactly when it held at the start and not everywhere after."""
+    return same("first_loss", (
+        (sum(all(p[:i + 1]) and not p[i + 1] for i in range(n)) == 1, p[0] and not all(p), p)
         for n in range(longest + 1) for p in product((True, False), repeat=n + 1)))
 
 
 def first_bad_link(values: int, records: int, length: int) -> str | None:
+    """There is one first bad link exactly when some stored value, the last one or an earlier one, does not fit its records."""
     def cases() -> Iterator[tuple[bool, bool, object]]:
         for h in hashes(values, records):
             for log, stored in product(product(range(records), repeat=length), product(range(values), repeat=length + 1)):
                 fits = [stored[j] == walk(h, records, stored[0], log[:j])[0] for j in range(length + 1)]
                 bad = [i for i in range(length) if all(fits[:i + 1]) and stored[i + 1] != h[stored[i] * records + log[i]]]
-                yield not fits[length], len(bad) > 0, (h, log, stored)
-    return follows("first_bad_link", cases())
+                yield len(bad) == 1, not all(fits), (h, log, stored)
+    return same("first_bad_link", cases())
 
 
 def same_value_same_records(values: int, records: int, longest: int) -> str | None:
@@ -378,8 +389,10 @@ def conflicts(t: tuple[int, ...], group: int, worlds: int) -> list[int]:
 
 
 def consistent_mono(witnesses: int, worlds: int) -> str | None:
-    return follows("consistent_mono", ((consistent(t, s, worlds), consistent(t, m, worlds), (t, s, m))
-                                       for t in families(witnesses, worlds) for s in range(1 << witnesses) for m in parts_of(s)))
+    """From one group to another consistency passes, whatever they say, exactly when the second is a part of the first."""
+    said = list(families(witnesses, worlds))
+    return same("consistent_mono", ((all(consistent(t, m, worlds) for t in said if consistent(t, s, worlds)), within(m, s), (s, m))
+                                    for s in range(1 << witnesses) for m in range(1 << witnesses)))
 
 
 def consistent_iff(witnesses: int, worlds: int) -> str | None:
@@ -396,15 +409,18 @@ def repair_iff(witnesses: int, worlds: int) -> str | None:
 
 
 def nobody_singled_out(witnesses: int, worlds: int) -> str | None:
-    return follows("nobody_singled_out", (
-        (True, any(not t[i] >> w & 1 and all(t[j] >> w & 1 for j in members(m) if j != i) for w in range(worlds)), (t, m, i))
-        for t in families(witnesses, worlds) for m in conflicts(t, (1 << witnesses) - 1, worlds) for i in members(m)))
+    """A group is a conflict exactly when it cannot agree and each of its members can be the only one who is wrong."""
+    return same("nobody_singled_out", (
+        (m in found, not consistent(t, m, worlds)
+         and all(any(not t[i] >> w & 1 and all(t[j] >> w & 1 for j in members(m) if j != i) for w in range(worlds)) for i in members(m)), (t, m))
+        for t in families(witnesses, worlds) for found in [conflicts(t, (1 << witnesses) - 1, worlds)] for m in range(1 << witnesses)))
 
 
 def smaller_groups_not_enough(most: int) -> str | None:
-    """n witnesses and n worlds; witness i says only that the world is not i."""
-    return follows("smaller_groups_not_enough", (
-        (True, (1 << n) - 1 in conflicts(tuple((1 << n) - 1 - (1 << i) for i in range(n)), (1 << n) - 1, n), n) for n in range(most + 1)))
+    """n witnesses and n worlds; witness i says only that the world is not i. All of them are a conflict, and no smaller group is."""
+    return same("smaller_groups_not_enough", (
+        (m in found, m == everyone, (n, m)) for n in range(most + 1) for everyone in [(1 << n) - 1]
+        for found in [conflicts(tuple(everyone - (1 << i) for i in range(n)), everyone, n)] for m in range(1 << n)))
 
 
 def intervals_iff_pairs(witnesses: int, last: int) -> str | None:
@@ -471,8 +487,9 @@ def acts_cases(acts: int, mono: bool) -> Iterator[tuple[int, int]]:
 
 
 def exists_min_suff(acts: int) -> str | None:
-    return follows("exists_min_suff", ((within(t, a) and bool(h >> t & 1), any(within(m, t) for m in minimal(h, a)), (h, a, t))
-                                       for h, a in acts_cases(acts, False) for t in range(1 << acts)))
+    """A set t of acts done holds a smallest sufficient set exactly when it holds a sufficient one, which may be t itself."""
+    return same("exists_min_suff", ((any(within(m, t) for m in minimal(h, a)), any(h >> s & 1 for s in parts_of(t)), (h, a, t))
+                                    for h, a in acts_cases(acts, False) for t in parts_of(a)))
 
 
 def harm_iff_branch(acts: int) -> str | None:
@@ -491,17 +508,25 @@ def ness_iff(acts: int) -> str | None:
 
 
 def but_for_is_ness(acts: int) -> str | None:
-    return follows("but_for_is_ness", ((but_for(h, a, i), ness(h, a, i), (h, a, i)) for h, a in acts_cases(acts, False) for i in range(acts)))
+    """Whatever the harm function, a but-for cause among the acts b, which holds act i, is a necessary element of a sufficient set
+    among the acts a, exactly when a holds b. The module has the case in which they are the same."""
+    every = harms(acts, False)
+    return same("but_for_is_ness", ((all(ness(h, a, i) for h in every if but_for(h, b, i)), within(b, a), (a, b, i))
+                                    for a in range(1 << acts) for b in range(1 << acts) for i in members(b)))
 
 
 def exists_ness(acts: int) -> str | None:
-    return follows("exists_ness", ((bool(h >> a & 1) and not h & 1, any(ness(h, a, i) for i in range(acts)), (h, a))
-                                   for h, a in acts_cases(acts, False)))
+    """Some act is a necessary element exactly when some set of acts done is sufficient and a part of it is not. In the module these
+    are all the acts done and the empty set."""
+    return same("exists_ness", ((any(ness(h, a, i) for i in range(acts)), any(h >> t & 1 and not h >> s & 1 for t in parts_of(a) for s in parts_of(t)), (h, a))
+                                for h, a in acts_cases(acts, False)))
 
 
 def alone_is_ness(acts: int) -> str | None:
-    return follows("alone_is_ness", ((bool(a >> i & 1 and h >> (1 << i) & 1 and not h & 1), ness(h, a, i), (h, a, i))
-                                     for h, a in acts_cases(acts, False) for i in range(acts)))
+    """An act that alone brings the harm about, which needed an act, is a necessary element whatever else holds, exactly when it was
+    done."""
+    alone = [[h for h in harms(acts, False) if h >> (1 << i) & 1 and not h & 1] for i in range(acts)]
+    return same("alone_is_ness", ((all(ness(h, a, i) for h in alone[i]), bool(a >> i & 1), (a, i)) for a in range(1 << acts) for i in range(acts)))
 
 
 def tests_agree_iff(acts: int) -> str | None:
@@ -513,8 +538,10 @@ TWO_FIRES, BOTH = 0b1110, 0b11              # the house burns when at least one 
 
 
 def two_fires() -> str | None:
-    good = not TWO_FIRES & 1 and all(ness(TWO_FIRES, BOTH, i) and not but_for(TWO_FIRES, BOTH, i) for i in (0, 1))
-    return None if good else "two_fires: the tests say something else"
+    """Each fire is a necessary element and no but-for cause, and the house burns exactly when one of them is lit."""
+    return same("two_fires", [*((ness(TWO_FIRES, BOTH, i), True, f"fire {i} as a necessary element") for i in (0, 1)),
+                              *((but_for(TWO_FIRES, BOTH, i), False, f"fire {i} as a but-for cause") for i in (0, 1)),
+                              *((bool(TWO_FIRES >> s & 1), s != 0, f"the harm with the fires {members(s)}") for s in parts_of(BOTH))])
 
 
 def risks(parts: int) -> dict[tuple[int, int], set[int]]:
@@ -540,11 +567,13 @@ def necessity_iff(parts: int) -> str | None:
 
 
 def necessity_ends(parts: int) -> str | None:
-    """And every pair of risks from 0 to 1 has a joint table."""
+    """Every pair of risks from 0 to 1, the first above 0, has a joint table, and the smallest and the greatest amount in these tables
+    are the two ends and no other amounts."""
     tables = risks(parts)
-    return follows("necessity_ends", (
-        (True, len(found) > 0 and (Fraction(min(found), p1), Fraction(max(found), p1)) == ends(p1, p0, parts), (p1, p0))
-        for p1 in range(1, parts + 1) for p0 in range(parts + 1) for found in [tables.get((p1, p0), set())]))
+    return same("necessity_ends", (
+        (len(found) > 0 and k == pick(found), Fraction(k, p1) == end, (p1, p0, k))
+        for p1 in range(1, parts + 1) for p0 in range(parts + 1) for found in [tables.get((p1, p0), set())]
+        for pick, end in zip((min, max), ends(p1, p0, parts)) for k in range(p1 + 1)))
 
 
 def upper_eq_one_iff(parts: int) -> str | None:
@@ -571,8 +600,10 @@ def carried(v: tuple[int, ...], scope: int) -> int:
 
 
 def scope_le(routes: int, most: int) -> str | None:
-    return follows("scope_le", ((True, carried(v, s) <= whole, (v, s))
-                                for whole in range(most + 1) for v in splits(whole, routes) for s in range(1 << routes)))
+    """What travels by the routes s is at most what travels by the routes r, however a harm is split, exactly when r holds s. In the
+    module r has all the routes, which carry the whole."""
+    return same("scope_le", ((all(carried(v, s) <= carried(v, r) for v in splits(whole, routes)), whole == 0 or within(s, r), (whole, s, r))
+                             for whole in range(most + 1) for s in range(1 << routes) for r in range(1 << routes)))
 
 
 def scope_eq_iff(routes: int, most: int) -> str | None:
@@ -606,23 +637,27 @@ def left_open(answers: Iterable[tuple[int, bool]]) -> int:
 
 
 def cause_and_legal_cause(acts: int) -> str | None:
-    """`cause_settled` and `legal_cause_not_settled`: the harm function fixes who is a but-for cause; for every act done some
-    harm function leaves open whether it is a legal cause."""
+    """`cause_settled` and `legal_cause_not_settled`: given the acts done, the harm function leaves open for no act whether it is a
+    but-for cause, and exactly for the acts done whether it is a legal cause."""
     models = list(product(harms(acts, False), range(1 << acts)))       # and the acts in whose scope the harm is
-    for done in range(1, 1 << acts):
-        for i in members(done):
-            if left_open((h, but_for(h, done, i)) for h, _ in models):
-                return f"cause_and_legal_cause: act {i} of {members(done)} is not settled as a but-for cause"
-            if not left_open((h, but_for(h, done, i) and bool(s >> i & 1)) for h, s in models):
-                return f"cause_and_legal_cause: act {i} of {members(done)} is settled as a legal cause"
-    return None
+
+    def cases() -> Iterator[tuple[bool, bool, object]]:
+        for done, i in product(range(1 << acts), range(acts)):
+            yield left_open((h, but_for(h, done, i)) for h, _ in models) > 0, False, f"act {i} of {members(done)} as a but-for cause"
+            yield (left_open((h, but_for(h, done, i) and bool(s >> i & 1)) for h, s in models) > 0, bool(done >> i & 1),
+                   f"act {i} of {members(done)} as a legal cause")
+    return same("cause_and_legal_cause", cases())
 
 
 def two_questions() -> str | None:
-    """Two acts, both done: a but-for cause outside the scope, and an act in the scope that is no but-for cause."""
-    pairs = {(but_for(h, BOTH, 1), bool(s >> 1 & 1)) for h in harms(2, False) for s in range(4)}
-    fires = {(but_for(TWO_FIRES, BOTH, 1), True)}
-    return None if {(True, False), (False, True)} <= pairs and fires == {(False, True)} else f"two_questions: only {sorted(pairs)}"
+    """Two acts and a harm that occurs: is act 1 a but-for cause, and is the harm within its scope? All four pairs of answers occur
+    when act 1 was done, and when it was not, those two in which it is no but-for cause."""
+    def cases() -> Iterator[tuple[bool, bool, object]]:
+        for done in range(1 << 2):
+            answers = {(but_for(h, done, 1), bool(s >> 1 & 1)) for h in harms(2, False) if h >> done & 1 for s in range(1 << 2)}
+            for cause, inside in product((False, True), repeat=2):
+                yield (cause, inside) in answers, not cause or bool(done >> 1 & 1), (members(done), cause, inside)
+    return same("two_questions", cases())
 
 
 def each_fire_but_for() -> str | None:
@@ -668,9 +703,11 @@ def sound(accepted: int, true: int) -> bool:
 
 
 def sound_of_one(checkers: int, claims: int) -> str | None:
-    return follows("sound_of_one", (
-        (any(sound(row, true) for row in t), all(true >> c & 1 == 1 for c in range(claims) if upheld(t, c)), (t, true))
-        for t in tables(checkers, claims) for true in range(1 << claims)))
+    """Every upheld claim is true, whoever the other checkers are, exactly when the one checker is sound."""
+    return same("sound_of_one", (
+        (all(true >> c & 1 == 1 for others in tables(checkers - 1, claims) for k in range(checkers) for c in range(claims)
+             if upheld((*others[:k], one, *others[k:]), c)), sound(one, true), (one, true))
+        for one in range(1 << claims) for true in range(1 << claims)))
 
 
 def sound_iff(checkers: int, claims: int) -> str | None:
@@ -681,8 +718,9 @@ def sound_iff(checkers: int, claims: int) -> str | None:
 
 
 def deference(claims: int) -> str | None:
-    return follows("deference", ((within(first, second), first & second == first, (first, second))
-                                 for first in range(1 << claims) for second in range(1 << claims)))
+    """A second look adds nothing to the first exactly when it accepts whatever the first accepted."""
+    return same("deference", ((first & second == first, within(first, second), (first, second))
+                              for first in range(1 << claims) for second in range(1 << claims)))
 
 
 WEIGHTS = (Fraction(0), Fraction(1, 3), Fraction(1, 2), Fraction(1))
@@ -693,17 +731,20 @@ def weight(w: tuple[Fraction, ...], event: int) -> Fraction:
 
 
 def separate_sources(cases: int) -> str | None:
-    """The weight of the pairs in which both looks err, by listing the pairs."""
+    """The weight of the pairs in which both looks err, by listing the pairs: it is the product of the two weights, and none of the
+    two weights or their sum where that is another number."""
     sources = [(w, e) for w in product(WEIGHTS, repeat=cases) for e in range(1 << cases)]
-    return follows("separate_sources", (
-        (True, sum((w[x] * u[y] for x in members(e) for y in members(f)), Fraction(0)) == weight(w, e) * weight(u, f), (w, e, u, f))
-        for w, e in sources for u, f in sources))
+    return same("separate_sources", (
+        (both == x, x == weight(w, e) * weight(u, f), (w, e, u, f, x))
+        for w, e in sources for u, f in sources for a, b in [(weight(w, e), weight(u, f))]
+        for both in [sum((w[x] * u[y] for x in members(e) for y in members(f)), Fraction(0))] for x in (a * b, a, b, a + b)))
 
 
 def shared_source(cases: int) -> str | None:
-    return follows("shared_source", (
-        (within(e, f), weight(w, e & f) == weight(w, e), (w, e, f))
-        for w in product(WEIGHTS, repeat=cases) for e in range(1 << cases) for f in range(1 << cases)))
+    """Whatever the weights, both looks err with the weight of the first exactly when the second errs wherever the first does."""
+    every = list(product(WEIGHTS, repeat=cases))
+    return same("shared_source", ((all(weight(w, e & f) == weight(w, e) for w in every), within(e, f), (e, f))
+                                  for e in range(1 << cases) for f in range(1 << cases)))
 
 
 def second_look_is_free(claims: int) -> str | None:
@@ -740,7 +781,9 @@ def both_iff(worlds: int) -> str | None:
 
 
 def not_both(worlds: int) -> str | None:
-    return follows("not_both", ((met(ev, c), not met(ev, no), (ev, c)) for ev, c, no in sides(worlds)))
+    """No evidence meets the burden for two claims exactly when they exclude each other, as a claim and its denial do."""
+    return same("not_both", ((not any(met(ev, c) and met(ev, d) for ev in range(1 << worlds)), c & d == 0, (c, d))
+                             for c in range(1 << worlds) for d in range(1 << worlds)))
 
 
 def safe_iff(worlds: int) -> str | None:
@@ -762,8 +805,10 @@ def silence(worlds: int) -> str | None:
 
 
 def met_mono(worlds: int) -> str | None:
-    return follows("met_mono", ((met(ev, c) and within(more, ev) and more != 0, met(more, c), (ev, c, more))
-                                for ev, c, _ in sides(worlds) for more in range(1 << worlds)))
+    """From one evidence that leaves a world open to another the burden stays met, whatever the claim, exactly when the other leaves
+    some of the same worlds open and no more."""
+    return same("met_mono", ((all(met(more, c) for c in range(1 << worlds) if met(ev, c)), more != 0 and within(more, ev), (ev, more))
+                             for ev in range(1, 1 << worlds) for more in range(1 << worlds)))
 
 
 def met_at(open_: tuple[Fraction, ...], t: Fraction) -> bool:
@@ -781,8 +826,10 @@ def standards(parts: int) -> list[Fraction]:
 
 
 def met_at_of_le(parts: int) -> str | None:
-    return follows("met_at_of_le", ((met_at(p, t) and s <= t, met_at(p, s), (p, s, t))
-                                    for p in probabilities(parts) for t in standards(parts) for s in standards(parts)))
+    """From the standard t to the standard s the burden stays met, whatever the probabilities, exactly when s is at most t. The
+    standards run in the steps of the probabilities up to 1, so that some probability lies between any two."""
+    grid = [Fraction(k, parts) for k in range(-1, parts + 1)]
+    return same("met_at_of_le", ((all(met_at(p, s) for p in probabilities(parts) if met_at(p, t)), s <= t, (s, t)) for t in grid for s in grid))
 
 
 def both_at(t: Fraction, parts: int) -> tuple[Fraction, ...] | None:
@@ -846,7 +893,7 @@ STATEMENTS: dict[str, Callable[..., str | None]] = {f.__name__: f for f in (
 CLAIMS: list[Claim] = [
     ("survives_sound_iff", (2, 3)), ("survives_sound_iff", (3, 2)), ("complete_mono", (2, 3)), ("complete_without_iff", (2, 3)),
     ("complete_without_iff", (3, 2)), ("all_needed", (1,)), ("all_needed", (2,)), ("all_needed", (3,)), ("all_needed", (4,)),
-    ("sample_card", (0, 2)), ("sample_card", (4, 4)), ("sample_bound", (0, 2)), ("sample_bound", (4, 4)), ("sample_never_proof", (4, 4)),
+    ("sample_card", (0, 2)), ("sample_card", (4, 4)), ("sample_bound", (2, 3)), ("sample_bound", (4, 4)), ("sample_never_proof", (4, 4)),
     ("respects_iff", (3, 2)), ("respects_iff", (2, 3)), ("respects_iff_update", (3, 2)), ("respects_iff_update", (2, 3)),
     ("shown_mono", (3, 2)), ("not_shown_iff", (3, 3)), ("not_shown_iff", (4, 1)), ("independent_source_iff", (3, 2)),
     ("fruit_of_fruit", (3, 2)), ("fruit_of_fruit", (4, 1)), ("search_and_tip", ()),
