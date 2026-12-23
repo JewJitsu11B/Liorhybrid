@@ -127,7 +127,7 @@ def kidney() -> None:
     check("kidney strata favor A", all(Fr(*ok["A", z]) > Fr(*ok["B", z]) for z in "sl"))
     check("kidney adjusted", adj == {"A": Fr(634983, 762700), "B": Fr(6231, 8000)})
     check("kidney printed", [round(float(v), 3) for v in (*crude.values(), *adj.values())] == [0.78, 0.826, 0.833, 0.779])
-    check("kidney differences", round(float(crude["A"] - crude["B"]), 3) == -0.046 and round(float(adj["A"] - adj["B"]), 3) == 0.054)
+    check("kidney differences", crude["B"] - crude["A"] == Fr(8, 175) and round(float(adj["A"] - adj["B"]), 3) == 0.054)
 
 
 def smoking() -> None:
@@ -198,7 +198,9 @@ def smoking() -> None:
         for t in B:
             v = cc.marginal(table1, [0])[(s,)] * cc.conditional(table1, {2: c}, {0: s, 1: t})
             check("source: comb f", v == f_exact[r][t] and abs(float(v) - f_print[r][t]) <= 0.005 + 1e-12)
-    check("0.38 is not a recombination of rounded factors", abs(0.5 * 0.95 * (0.53 + 0.25) - 0.38) > 0.009)
+    check("source: 0.38 is not the recombination of the printed factors", hundredths(Fr("0.95") * (Fr("0.53") + Fr("0.25")) / 2) == 37)
+    halves = [hundredths(Fr(g) * sum(Fr(hundredths(Fr(v) / 2), 100) for v in f)) for g, *f in (("0.95", "0.53", "0.25"), ("0.59", "0.21", "0.03"))]
+    check("source: with the halves rounded as well, 0.38 for 000 but 0.08 for 110", halves == [38, 8])
     check("table 2: effect small, not zero", Fr(599, 1197) - Fr(449, 899) == Fr(1048, 1076103))
     # a table with a strong association and an effect of exactly zero: Y copies the hidden cause
     zks: list[cc.Mechanism] = [lambda _, v: Fr(1, 2), lambda w, v: Fr(3 if v == w[0] else 1, 4),
