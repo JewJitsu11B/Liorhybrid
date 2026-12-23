@@ -121,7 +121,7 @@ Not confirmed (F3b):
 
 ### But for the Strings, Section 5 (2026-12-23)
 
-Bibliographic data were read at Crossref; full texts were not read. Rule 609(b) was read at law.cornell.edu.
+Bibliographic data were read at Crossref; full texts were not read. Exceptions are named in the source column.
 
 | key | reference | status | checked | claim it supports | source | date |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ Bibliographic data were read at Crossref; full texts were not read. Rule 609(b) 
 | `platt1964strong` | J. R. Platt, Strong inference, Science 146(3642) (1964) 347-353, doi:10.1126/science.146.3642.347 | validated | `E V D` | eliminating among hypotheses | Crossref | 2026-12-23 |
 | `collier2011understanding` | D. Collier, Understanding process tracing, PS: Political Science & Politics 44(4) (2011) 823-830, doi:10.1017/S1049096511001429 | validated | `E V D` | the tests of process tracing | Crossref | 2026-12-23 |
 | `mahoney2012logic` | J. Mahoney, The logic of process tracing tests in the social sciences, Sociological Methods & Research 41(4) (2012) 570-597, doi:10.1177/0049124112437709 | validated | `E V D` | hoop test, smoking gun, straw in the wind (named in the abstract) | Crossref | 2026-12-23 |
-| `vanevera1997guide` | S. Van Evera, Guide to Methods for Students of Political Science, Cornell University Press (1997) | validated | `E V D` | source of the four tests; the book itself was not read, Mahoney and others credit it | Crossref | 2026-12-23 |
+| `vanevera1997guide` | S. Van Evera, Guide to Methods for Students of Political Science, Cornell University Press (1997) | validated | `E` | source of the four tests, credited by mahoney2012logic; the book itself was not looked at | the reference in mahoney2012logic | 2026-12-23 |
 | `fairfield2017explicit` | T. Fairfield and A. E. Charman, Explicit Bayesian analysis for process tracing, Political Analysis 25(3) (2017) 363-380, doi:10.1017/pan.2017.14 | validated | `E V D` | Bayesian updating for process tracing | Crossref | 2026-12-23 |
 | `humphreys2015mixing` | M. Humphreys and A. M. Jacobs, Mixing methods: a Bayesian approach, American Political Science Review 109(4) (2015) 653-673, doi:10.1017/S0003055415000453 | validated | `E V D` | combining cases with statistics | Crossref | 2026-12-23 |
 | `reiter1987theory` | R. Reiter, A theory of diagnosis from first principles, Artificial Intelligence 32(1) (1987) 57-95, doi:10.1016/0004-3702(87)90062-2 | validated | `E V D` | withdrawals that meet every smallest conflict | Crossref | 2026-12-23 |
@@ -139,5 +139,5 @@ Bibliographic data were read at Crossref; full texts were not read. Rule 609(b) 
 | `ambrose1953theorem` | W. Ambrose and I. M. Singer, A theorem on holonomy, Transactions of the American Mathematical Society 75(3) (1953) 428-443, doi:10.1090/S0002-9947-1953-0063739-1 | validated | `E V D` | holonomy as a notion of geometry | Crossref | 2026-12-23 |
 | `mcdermott1980nonmonotonic` | D. McDermott and J. Doyle, Non-monotonic logic I, Artificial Intelligence 13(1-2) (1980) 41-72, doi:10.1016/0004-3702(80)90012-0 | validated | `E V D` | further input can undo a conclusion | Crossref | 2026-12-23 |
 | `darwiche1997logic` | A. Darwiche and J. Pearl, On the logic of iterated belief revision, Artificial Intelligence 89(1-2) (1997) 1-29, doi:10.1016/S0004-3702(96)00038-0 | validated | `E V D` | repeated revision takes more than the present beliefs | Crossref | 2026-12-23 |
-| `kurlychek2006scarlet` | M. C. Kurlychek, R. Brame and S. D. Bushway, Scarlet letters and recidivism, Criminology & Public Policy 5(3) (2006) 483-504, doi:10.1111/j.1745-9133.2006.00397.x | validated | `E V D` | risk of those with a record approaches that of those without and stays higher (abstract, as given by OJP/NCJRS) | Crossref | 2026-12-23 |
-| `fre609` | Federal Rules of Evidence, Rule 609(b), law.cornell.edu/rules/fre/rule_609 | validated | `E V D` | ten years from conviction or release from confinement, whichever is later | Crossref | 2026-12-23 |
+| `kurlychek2006scarlet` | M. C. Kurlychek, R. Brame and S. D. Bushway, Scarlet letters and recidivism, Criminology & Public Policy 5(3) (2006) 483-504, doi:10.1111/j.1745-9133.2006.00397.x | validated | `E V D C` | risk of those with a record approaches that of those without and stays higher (abstract, as given by OJP/NCJRS) | Crossref; the abstract at OJP | 2026-12-23 |
+| `fre609` | Federal Rules of Evidence, Rule 609(b), law.cornell.edu/rules/fre/rule_609 | validated | `E C` | ten years from conviction or release from confinement, whichever is later | the text at Cornell LII | 2026-12-23 |

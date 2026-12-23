@@ -12,7 +12,7 @@ Clause index:
 * RO2  `range_eq_iff`          when a finding leaves the range of answers as it was
 * RO3  `truth_survives`, `empty_iff`, `blame`, `blame_not_which`
                                the truth survives when the list has it and the findings are right; an empty
-                               set shows that some input is wrong and cannot show which
+                               set shows that some input is wrong and in general cannot show which
 * RO4  `exists_core`, `core_blame`, `parts_not_enough`, `repair_iff`
                                the smallest conflict; no number of partial checks is enough in general; what
                                has to be withdrawn
@@ -67,7 +67,8 @@ theorem after_anti (H : Set W) (C : ℕ → Set W) : Antitone (after H C) :=
 theorem range_anti (H : Set W) (C : ℕ → Set W) (θ : W → T) {k l : ℕ} (h : k ≤ l) :
     θ '' after H C l ⊆ θ '' after H C k := Set.image_mono (after_anti H C h)
 
-/-- While a candidate is left, the lower bound can only rise and the upper bound can only fall. -/
+/-- While a candidate is left and the answers on the list are bounded, the lower bound can only rise and the upper bound
+can only fall. -/
 theorem bounds {H : Set W} {C : ℕ → Set W} {θ : W → ℝ} (hb : BddBelow (θ '' H)) (ha : BddAbove (θ '' H))
     {k l : ℕ} (h : k ≤ l) (hne : (after H C l).Nonempty) :
     sInf (θ '' after H C k) ≤ sInf (θ '' after H C l) ∧
@@ -111,7 +112,7 @@ theorem blame {H : Set W} {C : ℕ → Set W} {k : ℕ} (h : after H C k = ∅) 
   · exact Or.inr (empty_iff.1 h w hw)
   · exact Or.inl hw
 
-/-- **It cannot say which.** One list, one finding, nothing left: in one actual world the finding is right and the list
+/-- **It cannot always say which.** One list, one finding, nothing left: in one actual world the finding is right and the list
 is short, in the other the list is complete and the finding is wrong. -/
 theorem blame_not_which : ∃ (H : Set Bool) (C : ℕ → Set Bool), after H C 1 = ∅ ∧
     (∃ w, w ∉ H ∧ ∀ i < 1, w ∈ C i) ∧ ∃ w, w ∈ H ∧ ∃ i < 1, w ∉ C i := by
@@ -122,7 +123,8 @@ theorem blame_not_which : ∃ (H : Set Bool) (C : ℕ → Set Bool), after H C 1
 
 /-! ### RO4: conflicts and withdrawals
 
-Here the inputs are one family `C : ι → Set W`; the list of candidates can be one of them. -/
+Here the inputs are one family `C : ι → Set W`; the list of candidates can be one of them. Statements about smallest conflicts
+need finitely many inputs: infinitely many can be a conflict that contains no smallest one. -/
 
 /-- The inputs in `S` can all stand in one world. -/
 def Fits (C : ι → Set W) (S : Set ι) : Prop := ∃ w, ∀ i ∈ S, w ∈ C i
@@ -152,8 +154,8 @@ theorem parts_not_enough (n : ℕ) : ¬Fits (fun i : Fin n => {w : Fin n | w ≠
     obtain ⟨w, -, hw⟩ := Set.exists_of_ssubset hU
     exact ⟨w, fun i hi h => hw (h ▸ hi)⟩
 
-/-- **What has to be withdrawn.** Taking back the inputs in `D` makes the rest fit exactly when `D` contains an input of
-every smallest conflict. -/
+/-- **What has to be withdrawn.** If the inputs are finitely many, taking back those in `D` makes the rest fit exactly when
+`D` contains an input of every smallest conflict. -/
 theorem repair_iff {C : ι → Set W} {S : Set ι} (hS : S.Finite) (D : Set ι) :
     Fits C (S \ D) ↔ ∀ K ⊆ S, ¬Fits C K → (∀ U ⊂ K, Fits C U) → (K ∩ D).Nonempty := by
   constructor
@@ -229,7 +231,8 @@ without it a contradiction would show everything. -/
 /-- The inputs in `S` fit together and leave only worlds in which `Q` holds. -/
 def Shows (C : ι → Set W) (S : Set ι) (Q : Set W) : Prop := Fits C S ∧ ∀ w, (∀ i ∈ S, w ∈ C i) → w ∈ Q
 
-/-- **A conclusion survives the withdrawal of `D`** exactly when some of the inputs show it without any help from `D`. -/
+/-- **When a conclusion survives the withdrawal of `D`.** If the inputs left fit together, exactly when some of the inputs
+show it without any help from `D`. -/
 theorem keeps_iff {C : ι → Set W} {S D : Set ι} {Q : Set W} (h : Fits C (S \ D)) :
     Shows C (S \ D) Q ↔ ∃ K ⊆ S, Disjoint K D ∧ Shows C K Q := by
   constructor
@@ -258,7 +261,8 @@ theorem no_new_refutation {C : ι → Set W} {S : Set ι} {Q : Set W} (h : Shows
   obtain ⟨w, hw⟩ := h.1
   exact hr.2 w (fun i hi => hw i hi.1) (h.2 w hw)
 
-/-- Dependencies add up: what follows from conclusions rests on the union of the inputs that show them. -/
+/-- Dependencies add up: what follows from conclusions is shown by the union of the inputs that show them, if these fit
+together. It may need fewer. -/
 theorem shows_chain {J : Type*} {C : ι → Set W} {K : J → Set ι} {R : J → Set W} {Q : Set W}
     (h : ∀ j, Shows C (K j) (R j)) (hQ : ⋂ j, R j ⊆ Q) (hf : Fits C (⋃ j, K j)) : Shows C (⋃ j, K j) Q :=
   ⟨hf, fun w hw => hQ (Set.mem_iInter.2 fun j => (h j).2 w fun i hi => hw i (Set.mem_iUnion.2 ⟨j, hi⟩))⟩
@@ -273,8 +277,9 @@ theorem provenance_needed : ∃ (C C' : Bool → Set Bool) (Q : Set Bool), C tru
 
 /-! ### RO10: logic with a memory
 
-Findings that are only added need no memory: the worlds left and the new finding give the next round. Withdrawals, late
-findings, findings that depend on earlier ones, and weights that fade do need one. -/
+Fixed findings that are only added need no memory: the worlds left and the new finding give the next round. Withdrawals,
+findings that depend on earlier ones and weights that fade need one in general, and a late finding cannot be applied to the
+present states alone. -/
 
 /-- **The worlds left forget**: no rule gets the worlds back from the worlds left and the finding withdrawn. -/
 theorem forgets : ¬∃ g : Set Bool → Set Bool → Set Bool, ∀ A B, g (A ∩ B) A = B := by
@@ -340,7 +345,7 @@ lemma score_one (a : ℝ) (n : ℕ) : ∀ κ : ℕ → ℝ, score κ (List.repli
   | succ n ih => intro κ; rw [List.replicate_succ, List.cons_append, score, ih]; ring
 
 /-- **The score alone is enough exactly for geometric fading**: the next score is a function of the present score and the new
-misfit, for all files, if and only if every round fades the past by the same factor. -/
+misfit, for all files of nonnegative misfits, if and only if every round fades the past by the same factor. -/
 theorem fading_iff {κ : ℕ → ℝ} (h0 : κ 0 = 1) (hκ : ∀ n, 0 ≤ κ n) :
     (∃ u : ℝ → ℝ → ℝ, ∀ a l, 0 ≤ a → (∀ x ∈ l, 0 ≤ x) → score κ (a :: l) = u (score κ l) a) ↔ ∀ n, κ n = κ 1 ^ n := by
   constructor

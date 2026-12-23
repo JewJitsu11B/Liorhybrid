@@ -183,7 +183,11 @@ def instance(g: random.Random) -> None:
             check(lo[0] <= lo[1] <= hi[1] <= hi[0], "bounds")
         check(({theta[w] for w in b} == {theta[w] for w in a}) == all(any(theta[v] == theta[w] for v in b) for w in a), "range")
     order = g.sample(finding, k)
-    check(first.intersection(*order) == left[-1], "order")
+    check(first.intersection(*order, finding[0]) == left[-1], "order, and one finding twice")
+    longer = first | {w for w in world if g.random() < 0.5}
+    check(left[-1] <= longer.intersection(*finding), "a longer list")
+    check(all(theta[w] in {theta[v] for v in left[-1]} for w in first if all(w in c for c in finding)), "the truth survives")
+    check((not left[-1]) == all(any(w not in c for c in finding) for w in first), "nothing left")
 
     def fits(s: frozenset[int]) -> bool:
         return any(all(w in finding[i] for i in s) for w in world)
@@ -216,6 +220,13 @@ def instance(g: random.Random) -> None:
         tolerant = {w for w in first if wrong[w] <= r}
         union = {w for d in every if len(d) <= r for w in first if all(w in finding[i] for i in range(k) if i not in d)}
         check(tolerant == union, "tolerance is a union of withdrawals")
+        check({theta[w] for w in first if wrong[w] <= r} <= {theta[w] for w in union}, "the truth survives r errors")
+        more = {w for w in first if wrong[w] <= r + 1}
+        fewer = {w for w in first if sum(w not in c for c in finding[:-1]) <= r}
+        check(tolerant <= more and tolerant <= fewer and (r < k or tolerant == first), "tolerance, order of the sets")
+    if first:
+        levels = [bool({w for d in every if len(d) <= r for w in first if all(w in finding[i] for i in full - d)}) for r in range(k + 1)]
+        check(levels[k] and levels.index(True) == min(wrong[w] for w in first), "the least tolerance")
     check({w for w in first if wrong[w] == 0} == left[-1], "no tolerance")
     h = left[g.randint(0, k)]
     seen = {v: {w for w in h if record[w] == v} for v in range(3)}
@@ -237,6 +248,13 @@ def instance(g: random.Random) -> None:
         before, after = total(claim) / total(e), total(claim) / total(e & f)
         check(before <= after, "support")
         check((before < after) == (total(claim) > 0 and total(e & f) < total(e)), "support, strict")
+        rival = {w for w in e & f if g.random() < 0.5}
+        check(after * total(rival & e) / total(e) == total(rival & e & f) / total(e & f) * before, "a shared element leaves the ratio")
+    cells = [Fraction(g.randint(0, 5)) for _ in range(4)]
+    if sum(cells) > 0:
+        both_, gain, harm, _ = (c / sum(cells) for c in cells)
+        p, q0, most = both_ + gain, both_ + harm, harm + Fraction(g.randint(0, 3), 10)
+        check(p - q0 <= gain <= p - q0 + most and (harm > 0 or gain == p - q0), "at most a share harmed")
 
 
 def score(weights: Callable[[int], Fraction], misfits: list[Fraction]) -> Fraction:
@@ -260,6 +278,14 @@ def memory(g: random.Random) -> None:
         return {w for w in (0, 1) if all(w == q for q in before)}
 
     check(said((), 1) & said((1,), 0) == {1} and said((), 0) & said((0,), 1) == {0}, "order")
+    short, claim = {0}, {1}  # nothing left: in world 1 only the list is wrong, in world 0 only the finding
+    check(not short & claim and 1 in claim - short and 0 in short - claim, "an empty list does not say which")
+    for m in range(1, 7):  # m inputs: input i leaves out world i
+        check(not any(all(w != i for i in range(m)) for w in range(m)), "together a conflict")
+        check(all(any(all(w != i for i in range(m) if i != j) for w in range(m)) for j in range(m)), "each smaller group fits")
+    files = [({1}, {1}), ({1}, {0, 1})]  # the same first input, the same world left, the same conclusion {1}
+    check([a & b for a, b in files] == [{1}, {1}] and [b <= {1} for _, b in files] == [True, False] and bool(files[1][1] & {1}),
+          "the result does not say what it rests on")
     half, slow = Fraction(1, 2), lambda n: Fraction(1, n + 1)
     one, two_ = [Fraction(0), Fraction(1)], [half, Fraction(0)]
     check([score(slow, one), score(slow, two_)] == [half, half], "equal now")
@@ -287,6 +313,13 @@ def memory(g: random.Random) -> None:
         q, r = Fraction(g.randint(0, 6), 5), Fraction(g.randint(0, 5), 5)
         misfits = [Fraction(g.randint(0, 5), 5) for _ in range(g.randint(0, 6))]
         check(score(lambda m: q**m, [r, *misfits]) == r + q * score(lambda m: q**m, misfits), "geometric fading")
+        fade = [Fraction(1)] + [Fraction(g.randint(0, 4), 4) for _ in range(4)]
+        off = [m for m in range(4) if fade[m + 1] != fade[1] * fade[m]]
+        check((not off) == all(fade[m] == fade[1]**m for m in range(5)), "geometric or not")
+        if off:  # two files with the same score and, after a finding that both fit, different ones
+            old, new = [Fraction(0)] * off[0] + [Fraction(1)], [fade[off[0]]]
+            check(score(lambda m: fade[m], old) == score(lambda m: fade[m], new), "same score")
+            check(score(lambda m: fade[m], [Fraction(0), *old]) != score(lambda m: fade[m], [Fraction(0), *new]), "next score")
         zero_one = [Fraction(g.randint(0, 1)) for _ in range(6)]
         check(score(lambda _: Fraction(1), zero_one) == zero_one.count(Fraction(1)), "no fading counts misfits")
 
@@ -309,6 +342,7 @@ def routes(g: random.Random) -> None:
     fixed = [{w for w in range(3) if m >> w & 1} for m in range(8)]
     both = [a for a in fixed if all({s[w] for w in a} == a for s in (first, second))]
     check(both == [set(), {0, 1, 2}], "together they spare nothing")
+    check(first[2] == 2 and second[0] == 0, "each spares one code")
     for _ in range(3000):
         n = g.randint(1, 5)
         f, h, k = (g.sample(range(n), n) for _ in range(3))
@@ -324,7 +358,10 @@ def routes(g: random.Random) -> None:
         else:
             check(any(compose([s, t], n) != compose([t, s], n) for s in (f, h, k) for t in (f, h, k)), "order needed")
         if all({s[w] for w in a} == a for s in (f, h)):
-            check({w2 for w2 in (compose([f, h, f], n)[w] for w in a)} == a, "products spare it too")
+            undo = [f.index(w) for w in range(n)]
+            check({w2 for w2 in (compose([f, h, undo, h], n)[w] for w in a)} == a, "products and inverses spare it too")
+        alike = all({f[w] for w in range(n) if m >> w & 1} == {h[w] for w in range(n) if m >> w & 1} for m in range(1 << n))
+        check(alike == (f == h), "routes that always agree")
         fade, state = Fraction(g.randint(0, 6), 5), (Fraction(0), Fraction(0))
         news = [(Fraction(g.randint(-3, 3)), Fraction(g.randint(-3, 3))) for _ in range(4)]
         maps = [[g.randint(-2, 2) for _ in range(4)] for _ in range(4)]
