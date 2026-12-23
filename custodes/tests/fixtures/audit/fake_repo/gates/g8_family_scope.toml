@@ -1,0 +1,22 @@
+# Library families of the fake repository: one complete, two with every kind of missing part.
+[[library_family]]
+id = "complete"
+module = "lean/Fake/Basic.lean"
+theorems = ["good_sound"]
+clock_theorems = ["no_z3_sound"]
+recheck = "python/check_fa.py"
+scope_rule = "fake-rule"
+
+[[library_family]]
+id = "bad"
+module = "lean/Fake/Basic.lean"
+theorems = ["good_sound", "absent"]
+recheck = "python/check_orphan.py"
+scope_rule = "no-such-rule"
+
+[[library_family]]
+id = "empty"
+module = "lean/Fake/Basic.lean"
+theorems = []
+recheck = "python/check_fa.py"
+scope_rule = "unused-rule"

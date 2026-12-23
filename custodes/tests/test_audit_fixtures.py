@@ -163,6 +163,10 @@ COUNT_SABOTAGE = [
     # the two exemptions: removed, they turn a valid fixture entry into a gap (the gap total changes)
     ("implied exemption", "if c.implied_by:        #", "if False:        #"),
     ("out-of-scope acceptance", "        if t.out_of_scope:\n            continue\n", ""),
+    ("library families", "{plural(len(fams.rows), 'library family', 'library families')}.",
+     "{plural(len(fams.rows[1:]), 'library family', 'library families')}."),
+    # a rule that no G0 case plants, no longer noticed (the gap total changes)
+    ("library family rule without a case", "elif rule not in refused:", "elif False:"),
 ]
 
 
