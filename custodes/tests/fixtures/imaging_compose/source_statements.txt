@@ -1,0 +1,47 @@
+import Custodes.Imaging.Stack
+import Mathlib.Algebra.Order.BigOperators.Group.LocallyFinite
+import Mathlib.Algebra.Order.Floor.Semiring
+namespace Custodes.Imaging
+open Finset
+open scoped Matrix
+theorem composed_bound {X : ℕ → Type*} {Z : Type*} [∀ i, PseudoMetricSpace (X i)] [PseudoMetricSpace Z] (n : ℕ) (f g : ∀ i, X i → X (i + 1)) (T : ∀ i, X i → Z) (x y : ∀ i, X i) (e K : ℕ → ℝ) (d₀ : ℝ) (hT : ∀ i < n, ∀ v, T i v = T (i + 1) (f i v)) (hx : ∀ i < n, x (i + 1) = f i (x i)) (hy : ∀ i < n, y (i + 1) = g i (y i)) (h0 : dist (y 0) (x 0) ≤ d₀) (hK0 : ∀ i ≤ n, 0 ≤ K i) (hKstart : dist (T 0 (y 0)) (T 0 (x 0)) ≤ K 0 * dist (y 0) (x 0)) (hK : ∀ i < n, dist (T (i + 1) (g i (y i))) (T (i + 1) (f i (y i))) ≤ K (i + 1) * dist (g i (y i)) (f i (y i))) (he : ∀ i < n, dist (g i (y i)) (f i (y i)) ≤ e i) : dist (T n (y n)) (T n (x n)) ≤ d₀ * K 0 + ∑ i ∈ range n, e i * K (i + 1)
+theorem tail_dist_le {X : ℕ → Type*} {Z : Type*} [∀ i, PseudoMetricSpace (X i)] [PseudoMetricSpace Z] (n : ℕ) (f : ∀ i, X i → X (i + 1)) (T : ∀ i, X i → Z) (L : ℕ → ℝ) (hT : ∀ i < n, ∀ v, T i v = T (i + 1) (f i v)) (hTn : ∀ u v, dist (T n u) (T n v) ≤ dist u v) (hL0 : ∀ i < n, 0 ≤ L i) (hL : ∀ i < n, ∀ u v, dist (f i u) (f i v) ≤ L i * dist u v) : ∀ i ≤ n, ∀ u v, dist (T i u) (T i v) ≤ (∏ j ∈ Ico i n, L j) * dist u v
+theorem composed_le_stacked (n : ℕ) (e L K : ℕ → ℝ) (d₀ : ℝ) (hd : 0 ≤ d₀) (he : ∀ i < n, 0 ≤ e i) (hK : ∀ i ≤ n, K i ≤ ∏ j ∈ Ico i n, L j) : d₀ * K 0 + ∑ i ∈ range n, e i * K (i + 1) ≤ d₀ * ∏ j ∈ range n, L j + ∑ i ∈ range n, e i * ∏ j ∈ Ico (i + 1) n, L j
+theorem affine_comp {m k l : ℕ} (A : Matrix (Fin m) (Fin k) ℝ) (B : Matrix (Fin k) (Fin l) ℝ) (c : Fin m → ℝ) (d : Fin k → ℝ) (u : Fin l → ℝ) : A *ᵥ (B *ᵥ u + d) + c = (A * B) *ᵥ u + (A *ᵥ d + c)
+def stencilMat {a b w : ℕ} (k : Fin w → ℝ) (σ : Fin b → Fin w → Fin a) : Matrix (Fin b) (Fin a) ℝ := fun p q => ∑ j, if σ p j = q then k j else 0
+theorem stencil_eq_affine {a b w : ℕ} (k : Fin w → ℝ) (σ : Fin b → Fin w → Fin a) (c : Fin b → ℝ) (v : Fin a → ℝ) : stencil k σ c v = stencilMat k σ *ᵥ v + c
+def ringIx (a r : ℕ) [NeZero a] {w : ℕ} (p : Fin a) (j : Fin w) : Fin a := Fin.ofNat a (p.val + j.val + r * (a - 1))
+def convK {w₂ w₁ : ℕ} (k₂ : Fin w₂ → ℝ) (k₁ : Fin w₁ → ℝ) (s : Fin (w₂ + w₁ - 1)) : ℝ := ∑ i, ∑ j, if i.val + j.val = s.val then k₂ i * k₁ j else 0
+theorem stencil_ring_comp {a w₂ w₁ : ℕ} [NeZero a] (k₂ : Fin w₂ → ℝ) (k₁ : Fin w₁ → ℝ) (r₂ r₁ : ℕ) (c₂ c₁ v : Fin a → ℝ) : stencil k₂ (ringIx a r₂) c₂ (stencil k₁ (ringIx a r₁) c₁ v) = stencil (convK k₂ k₁) (ringIx a (r₂ + r₁)) (stencil k₂ (ringIx a r₂) c₂ c₁) v
+noncomputable def sharpenR (a : ℕ) [NeZero a] : (Fin a → ℝ) → Fin a → ℝ := stencil ![-1/2, 2, -1/2] (ringIx a 1) 0
+noncomputable def blurR (a : ℕ) [NeZero a] : (Fin a → ℝ) → Fin a → ℝ := stencil ![1/4, 1/2, 1/4] (ringIx a 1) 0
+theorem norm_blur_sharpen : ∑ s, |convK (![1/4, 1/2, 1/4] : Fin 3 → ℝ) ![-1/2, 2, -1/2] s| = 3 / 2
+theorem norm_sharpen_blur : ∑ s, |convK (![-1/2, 2, -1/2] : Fin 3 → ℝ) ![1/4, 1/2, 1/4] s| = 3 / 2
+theorem blur_dist_le (a : ℕ) [NeZero a] (u v : Fin a → ℝ) : dist (blurR a u) (blurR a v) ≤ dist u v
+theorem blur_sharpen_dist_le (a : ℕ) [NeZero a] (u v : Fin a → ℝ) : dist (blurR a (sharpenR a u)) (blurR a (sharpenR a v)) ≤ 3 / 2 * dist u v
+theorem sharpen_blur_dist_le (a : ℕ) [NeZero a] (u v : Fin a → ℝ) : dist (sharpenR a (blurR a u)) (sharpenR a (blurR a v)) ≤ 3 / 2 * dist u v
+theorem composed_instance (a : ℕ) [NeZero a] (x y₁ y₂ y₃ : Fin a → ℝ) (h₁ : dist y₁ x ≤ 1) (h₂ : dist y₂ (sharpenR a y₁) ≤ 1 / 2) (h₃ : dist y₃ (blurR a y₂) ≤ 1 / 2) : dist y₃ (blurR a (sharpenR a x)) ≤ 5 / 2
+theorem ringIx_neighbors : ∀ p : Fin 8, ringIx 8 1 p (0 : Fin 3) = p + 7 ∧ ringIx 8 1 p (1 : Fin 3) = p ∧ ringIx 8 1 p (2 : Fin 3) = p + 1
+theorem sharpenR_apply (y : Fin 8 → ℝ) (p : Fin 8) : sharpenR 8 y p = -1/2 * y (p + 7) + 2 * y p + -1/2 * y (p + 1)
+theorem blurR_apply (y : Fin 8 → ℝ) (p : Fin 8) : blurR 8 y p = 1/4 * y (p + 7) + 1/2 * y p + 1/4 * y (p + 1)
+theorem sharpenR_vec (a b c d e f g h : ℝ) : sharpenR 8 ![a, b, c, d, e, f, g, h] = ![-1/2 * h + 2 * a + -1/2 * b, -1/2 * a + 2 * b + -1/2 * c, -1/2 * b + 2 * c + -1/2 * d, -1/2 * c + 2 * d + -1/2 * e, -1/2 * d + 2 * e + -1/2 * f, -1/2 * e + 2 * f + -1/2 * g, -1/2 * f + 2 * g + -1/2 * h, -1/2 * g + 2 * h + -1/2 * a]
+theorem blurR_vec (a b c d e f g h : ℝ) : blurR 8 ![a, b, c, d, e, f, g, h] = ![1/4 * h + 1/2 * a + 1/4 * b, 1/4 * a + 1/2 * b + 1/4 * c, 1/4 * b + 1/2 * c + 1/4 * d, 1/4 * c + 1/2 * d + 1/4 * e, 1/4 * d + 1/2 * e + 1/4 * f, 1/4 * e + 1/2 * f + 1/4 * g, 1/4 * f + 1/2 * g + 1/4 * h, 1/4 * g + 1/2 * h + 1/4 * a]
+theorem zero_vec : (0 : Fin 8 → ℝ) = ![0, 0, 0, 0, 0, 0, 0, 0]
+theorem composed_instance_attained : ∃ y₁ y₂ y₃ : Fin 8 → ℝ, dist y₁ 0 = 1 ∧ dist y₂ (sharpenR 8 y₁) = 1 / 2 ∧ dist y₃ (blurR 8 y₂) = 1 / 2 ∧ dist y₃ (blurR 8 (sharpenR 8 0)) = 5 / 2
+noncomputable def clampedRun (v : Fin 8 → ℝ) : Fin 8 → ℝ := sharpenR 8 fun p => max 0 (min 255 (blurR 8 v p + 65))
+theorem clampedRun_first : clampedRun ![255, 255, 255, 255, 1, 255, 255, 255] = sharpenR 8 ![255, 255, 255, 255, 193, 255, 255, 255]
+theorem clampedRun_second : clampedRun ![255, 255, 255, 254, 0, 254, 255, 255] = sharpenR 8 ![255, 255, 255, 255, 192, 255, 255, 255]
+theorem clamp_breaks_composition : dist (![255, 255, 255, 255, 1, 255, 255, 255] : Fin 8 → ℝ) ![255, 255, 255, 254, 0, 254, 255, 255] = 1 ∧ dist (clampedRun ![255, 255, 255, 255, 1, 255, 255, 255]) (clampedRun ![255, 255, 255, 254, 0, 254, 255, 255]) = 2
+noncomputable def interp (t : ℕ → ℝ) (r : ℝ) : ℝ := t ⌊r⌋₊ + (r - ⌊r⌋₊) * (t (⌊r⌋₊ + 1) - t ⌊r⌋₊)
+theorem interp_natCast (t : ℕ → ℝ) (k : ℕ) : interp t k = t k
+theorem interp_dist_le (t : ℕ → ℝ) (L : ℝ) (h : ∀ k, |t (k + 1) - t k| ≤ L) (r q : ℝ) : |interp t r - interp t q| ≤ L * |r - q|
+theorem interp_image_dist_le {m : ℕ} (t : ℕ → ℝ) (L : ℝ) (h : ∀ k, |t (k + 1) - t k| ≤ L) (u v : Fin m → ℝ) : dist (fun p => interp t (u p)) (fun p => interp t (v p)) ≤ L * dist u v
+def tableFn (T : List ℚ) (k : ℕ) : ℝ := ((T.getD (min k (T.length - 1)) 0 : ℚ) : ℝ)
+def checkTable (T : List ℚ) (L : ℚ) : Bool := decide (0 ≤ L) && (List.range (T.length - 1)).all fun k => decide (|T.getD (k + 1) 0 - T.getD k 0| ≤ L)
+theorem checkTable_sound {T : List ℚ} {L : ℚ} (h : checkTable T L = true) (r q : ℝ) : |interp (tableFn T) r - interp (tableFn T) q| ≤ (L : ℝ) * |r - q|
+theorem table_instance : checkTable [0, 2, 5, 9] 4 = true
+theorem table_factor_refused : checkTable [0, 2, 5, 9] 3 = false
+noncomputable def halfShift (s : ℤ) : ℤ := round ((s : ℝ) + 1 / 2)
+theorem drift_of_repeated_rounding (n : ℕ) : halfShift^[n] 0 = n ∧ |((halfShift^[n] 0 : ℤ) : ℝ) - n * (1 / 2)| = n / 2
+end Custodes.Imaging
+sha256 of this text with its proofs: ded5432337f08a938ad7538ad3843b21fed69f05d2486bb89c870a3aeeeb94d8
