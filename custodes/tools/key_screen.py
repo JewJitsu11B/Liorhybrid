@@ -148,9 +148,10 @@ def compute(g3: ModuleType | None = None, ss: ModuleType | None = None) -> dict[
         oleans = cast(dict[str, object], g3._OLEANS)
         cache[str(host)], oleans[str(host)] = (files, srcs), write_oleans(host, BUILT)
         try:
+            cert = "import Lib\ntheorem t : True := trivial\n"
             cases: dict[str, tuple[list[str], dict[str, str]]] = {
                 "library": (["Lib", "Lib.A"], {}),
-                "cert": (["G3Cert0"], {"G3Cert0": "import Lib\ntheorem t : True := trivial\n"}),
+                "cert": ([g3.content_module("G3Cert", cert)], {g3.content_module("G3Cert", cert): cert}),
                 "fallback": (["Top"], {}),
             }
             for name, (mods, sources) in cases.items():

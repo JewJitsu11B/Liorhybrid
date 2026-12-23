@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -86,3 +87,15 @@ def test_registry_runs_three_parts_then_merges() -> None:
         assert st.command[2:6] == ["--part", f"{k}/3", "--part-out", f"{{results}}/beartype_part{k}.json"]
         assert not st.exclusive and not st.is_tool_step
     assert by["pytest_scripts"].after == ("beartype",)
+
+
+def test_the_suite_tests_this_checkout_whatever_file_comes_first(tmp_path: Path) -> None:
+    """With tests/conftest.py loaded and nothing else, `import custodes_cert` finds this checkout's package, not another
+    one that is already reachable (here a decoy; in a worktree, the copy installed in the environment)."""
+    (tmp_path / "custodes_cert").mkdir()
+    (tmp_path / "custodes_cert" / "__init__.py").write_text("", encoding="utf-8")
+    code = "import sys; sys.path.insert(0, 'tests'); import conftest, custodes_cert; print(custodes_cert.__file__)"
+    r = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, check=False,
+                       env={**os.environ, "PYTHONPATH": str(tmp_path), "PYTHONDONTWRITEBYTECODE": "1"})
+    assert r.returncode == 0, r.stderr
+    assert Path(r.stdout.strip().splitlines()[-1]) == REPO / "python" / "custodes_cert" / "__init__.py"

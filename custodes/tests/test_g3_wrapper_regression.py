@@ -452,6 +452,47 @@ class F4Strip(ast.NodeTransformer):
         return self.generic_visit(node)
 
 
+# Step K2 (v0.1.9) changed on purpose how replay names what it compiles: by content, no longer by position in the list,
+# and one source is compiled once (tests/test_key_position.py). Each pair is a piece of today's text and what stood
+# there; put back, everything else of the non-release path is still compared with ae804d5.
+K2_NAMES = [
+    ("        file_mods: dict[str, Path] = {}\n"
+     "        texts: dict[str, str] = {}          # read once: the name, the compiled text and the key speak of one text\n",
+     "        file_mods: list[tuple[str, Path]] = []\n"),
+    ("""                text = p.read_text(encoding="utf-8")
+                mod = content_module("G3File", text)
+                if mod in file_mods:
+                    rep.note(f"{p.relative_to(t.root)}: the same source as {file_mods[mod].relative_to(t.root)}, "
+                             "checked once")
+                    continue
+                file_mods[mod], texts[mod] = p, text
+""", """                file_mods.append((f"G3File{len(file_mods)}", p))
+"""),
+    ("""            ordered = sorted(file_mods.items())
+            for mod, _ in ordered:
+                compile_module(host, texts[mod], mod, fd)
+""", """            for mod, p in file_mods:
+                compile_module(host, p.read_text(encoding="utf-8"), mod, fd)
+"""),
+    ("clash_free_batches(host, fd, ordered)", "clash_free_batches(host, fd, file_mods)"),
+    ("{m: texts[m] for m, _ in batch}", '{m: p.read_text(encoding="utf-8") for m, p in batch}'),
+    ("            seen: dict[str, str] = {}\n            for p in files:\n", "            for i, p in enumerate(files):\n"),
+    ("""                mod = content_module("G3Cert", src)
+                if mod in seen:
+                    rep.note(f"cert {p.name}: the same source as cert {seen[mod]}, checked once")
+                    continue
+                seen[mod] = p.name
+""", """                mod = f"G3Cert{i}"
+""")]
+
+
+def before_k2(src: str) -> str:
+    for now, was in K2_NAMES:
+        assert src.count(now) == 1, f"step K2's text changed again: {now[:60]!r}"
+        src = src.replace(now, was)
+    return src
+
+
 def normalized(src: str, name: str) -> str:
     tree = ast.parse(src)
     g3new._strip_docstrings(tree)
@@ -477,7 +518,7 @@ def todo_is_not_alive(src: str) -> bool:
 @pytest.mark.parametrize("name", ["replay", "finish_ledger"])
 def test_non_release_path_unchanged(name: str) -> None:
     old = OLD_FILE.read_text(encoding="utf-8")
-    new = (REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8")
+    new = before_k2((REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8"))
     assert normalized(new, name) == normalized(old, name)
 
 
@@ -494,7 +535,7 @@ def test_ledger_run_fields_only_added() -> None:
 
 
 def test_sabotage_a_non_release_change_trips_the_structural_check() -> None:
-    new = (REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8")
+    new = before_k2((REPO / "gates" / "g3_replay.py").read_text(encoding="utf-8"))
     anchor = "lrun.pathb_reused += len(mods) - len(todo)"
     assert new.count(anchor) == 1
     bad = new.replace(anchor, "lrun.pathb_reused += len(mods)")

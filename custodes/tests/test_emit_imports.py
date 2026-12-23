@@ -1,0 +1,235 @@
+"""The import header of an emitted certificate (v0.1.9 step K2): emit.IMPORTS names the library modules each spec needs.
+
+Every spec has an entry, every entry names modules the library build covers, a spec without one is refused by name,
+and in G3's keys a certificate depends on the modules it imports and on no other. Each rule has a planted fault. The
+keys are those of the shipped example certificates over a stand-in host that has the library's real sources and
+import lists, so no Lean is needed.
+
+Whether a certificate means the same under its narrow header as under `import Custodes` is a question for Lean:
+test_same_declarations_as_under_the_whole_library (lean_kernel) compiles one certificate per spec both ways and compares
+every declaration, the axioms and, for every constant used, the module it comes from (tools/header_compare.py)."""
+from __future__ import annotations
+# pyright: reportPrivateUsage=false
+
+import hashlib
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "python"))
+from custodes_cert import certbatch, emit, run, schema, specs  # noqa: E402
+from gates import g3_replay as g3  # noqa: E402
+from tests.test_declseed import mutate  # noqa: E402
+from tools import header_compare  # noqa: E402
+from tools.key_screen import write_oleans  # noqa: E402
+
+LEAN = REPO / "lean"
+EXAMPLES = sorted((REPO / "python" / "examples").glob("*.json"))
+BUNDLED = sorted((REPO / "python" / "custodes_cert" / "selftest_certs").glob("*.json"))
+
+
+def load(p: Path) -> dict[str, object]:
+    c: object = json.loads(p.read_text(encoding="utf-8"))
+    assert schema.is_obj(c)
+    return {str(k): v for k, v in c.items()}
+
+
+def library() -> dict[str, list[str]]:
+    """Every module the build of the library `Custodes` covers -> its imports, read from the sources."""
+    out: dict[str, list[str]] = {}
+    todo = ["Custodes"]
+    while todo:
+        m = todo.pop()
+        src = LEAN / (m.replace(".", "/") + ".lean")
+        if m not in out and m.split(".")[0] == "Custodes":
+            out[m] = certbatch.imports_of(src)
+            todo += out[m]
+    return out
+
+
+def table_problems(table: Mapping[str, Sequence[str]], spec_ids: set[str], built: set[str]) -> list[str]:
+    """What is wrong with an import table, each finding naming the spec."""
+    out = [f"{s}: no entry" for s in sorted(spec_ids - table.keys())]
+    out += [f"{s}: not a spec" for s in sorted(table.keys() - spec_ids)]
+    for s, mods in table.items():
+        out += [f"{s}: {m}: not a module of the library build" for m in mods if m not in built]
+        if not mods or len(set(mods)) != len(mods) or "Custodes" in mods:
+            out.append(f"{s}: must name single modules, at least one, each once")
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- the table
+
+def test_every_spec_has_an_entry_of_built_modules() -> None:
+    assert table_problems(emit.IMPORTS, set(specs.SPECS), set(library())) == []
+
+
+@pytest.mark.parametrize("entry,finding", [
+    (None, "Q.new: no entry"),
+    (("Custodes.Matrix.Absent",), "Q.new: Custodes.Matrix.Absent: not a module of the library build"),
+    (("Mathlib.Data.Matrix.Basic",), "Q.new: Mathlib.Data.Matrix.Basic: not a module of the library build"),
+    (("Custodes",), "Q.new: must name single modules, at least one, each once"),
+    ((), "Q.new: must name single modules, at least one, each once")])
+def test_planted_entry_is_named(entry: tuple[str, ...] | None, finding: str) -> None:
+    table = dict(emit.IMPORTS) | ({} if entry is None else {"Q.new": entry})
+    assert table_problems(table, set(specs.SPECS) | {"Q.new"}, set(library())) == [finding]
+
+
+@pytest.mark.parametrize("entry", [None, ()], ids=["absent", "empty"])
+def test_spec_without_an_entry_is_refused_by_name(entry: tuple[str, ...] | None,
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    """No silent fallback to the whole library; the runner reports the reason and starts no Lean."""
+    if entry is None:
+        monkeypatch.delitem(emit.IMPORTS, "Q.inverse")
+    else:
+        monkeypatch.setitem(emit.IMPORTS, "Q.inverse", entry)
+    cert = load(REPO / "python" / "examples" / "inverse.json")
+    want = "no import header for spec Q.inverse: name its Lean modules in emit.IMPORTS"
+    with pytest.raises(schema.SchemaError) as e:
+        emit.emit(cert)
+    assert str(e.value) == want
+    out = run.run_cert(cert)
+    assert (out["verdict"], out["reason"]) == ("ERROR", f"schema: {want}")
+
+
+@pytest.mark.parametrize("path", BUNDLED, ids=lambda p: p.stem)
+def test_header_is_the_entry_of_the_spec(path: Path) -> None:
+    c = load(path)
+    src, _ = emit.emit(c)
+    mods = emit.IMPORTS[str(c["spec_id"])]
+    assert src.startswith("".join(f"import {m}\n" for m in mods) + "\n/-! GENERATED by custodes_cert.emit")
+    assert certbatch.imports_in(src) == list(mods)              # what the keys read
+
+
+# ---------------------------------------------------------------------------------- the keys of the examples
+
+def same_code() -> str:
+    return "the checking code"
+
+
+class Library:
+    """A stand-in for the built lean/ project: the library's real sources and import lists, everything outside the
+    library a module without imports, contents that are only names. `plus`: more modules -> their imports."""
+
+    def __init__(self, tmp: Path, mp: pytest.MonkeyPatch, plus: Mapping[str, Sequence[str]] | None = None) -> None:
+        self.host = tmp / "lean"
+        self.host.mkdir()
+        (self.host / "lean-toolchain").write_text((LEAN / "lean-toolchain").read_text(encoding="utf-8"),
+                                                  encoding="utf-8")
+        built = library() | {m: list(i) for m, i in (plus or {}).items()}
+        built["Custodes"] = [*built["Custodes"], *(plus or {})]  # as a step that adds a module does
+        for m in {i for imports in built.values() for i in imports} - built.keys():
+            built[m] = []
+        srcs: dict[str, Path] = {}
+        for m, imports in built.items():
+            srcs[m] = self.host / (m.replace(".", "/") + ".lean")
+            srcs[m].parent.mkdir(parents=True, exist_ok=True)
+            srcs[m].write_text("".join(f"import {i}\n" for i in imports), encoding="utf-8")
+        self.files = {m: [(".olean", hashlib.sha256(json.dumps([m, i]).encode()).hexdigest())]
+                      for m, i in built.items()}
+        mp.setitem(g3._MODULES, str(self.host), (self.files, srcs))
+        mp.setitem(g3._OLEANS, str(self.host), write_oleans(self.host, built))
+        mp.setattr(g3, "_code_hash", same_code)          # an input of its own (tests/test_key_position.py)
+
+    def edit(self, m: str) -> None:
+        self.files[m] = [(".olean", hashlib.sha256(self.files[m][0][1].encode()).hexdigest())]
+
+    def keys(self) -> dict[str, tuple[str, str]]:
+        """Example -> its unit key and its path B key, as replay() makes them."""
+        out: dict[str, tuple[str, str]] = {}
+        for p in EXAMPLES:
+            src, _ = emit.emit(load(p))
+            mod = g3.content_module("G3Cert", src)
+            out[p.stem] = (g3.unit_key(p.stem, self.host, [mod], {mod: src}),
+                           g3.pathb_keys(self.host, [mod], {mod: src})[mod])
+        return out
+
+
+def rekeyed(a: dict[str, tuple[str, str]], b: dict[str, tuple[str, str]]) -> set[str]:
+    unit, pathb = ({n for n in a if a[n][i] != b[n][i]} for i in (0, 1))
+    assert unit == pathb
+    return unit
+
+
+def added(tmp: Path, mp: pytest.MonkeyPatch) -> set[str]:
+    """The examples re-keyed by a new module that nothing but lean/Custodes.lean imports."""
+    (tmp / "a").mkdir()
+    (tmp / "b").mkdir()
+    before = Library(tmp / "a", mp).keys()
+    return rekeyed(before, Library(tmp / "b", mp, {"Custodes.Dynamics.New": ["Custodes.LinAlg"]}).keys())
+
+
+def test_an_unrelated_module_rekeys_no_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert len(EXAMPLES) == 11
+    assert added(tmp_path, monkeypatch) == set()
+
+
+def test_sabotage_whole_library_in_the_header(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for s in emit.IMPORTS:
+        monkeypatch.setitem(emit.IMPORTS, s, ("Custodes",))
+    assert added(tmp_path, monkeypatch) == {p.stem for p in EXAMPLES}
+
+
+EDITS = [("Custodes.Matrix.Band", {"det", "det_pivot", "inverse", "unique_solve"}),
+         ("Custodes.Matrix.Pivot", {"det", "det_pivot", "singular"}),
+         ("Custodes.Matrix.Rank", {"nullity_hodge"}),
+         ("Custodes.Algebra.Pauli", {"spin_boost"}),            # imported by the module the header names
+         ("Custodes.Finite.Monoid", {"monoid_z4"}),
+         ("Custodes.Scalar.QI", {p.stem for p in EXAMPLES}),
+         ("Custodes.Policy.Gate", set[str]())]
+
+
+@pytest.mark.parametrize("module,want", EDITS, ids=[m for m, _ in EDITS])
+def test_an_edited_module_rekeys_what_imports_it(module: str, want: set[str], tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    lib = Library(tmp_path, monkeypatch)
+    before = lib.keys()
+    lib.edit(module)
+    assert rekeyed(before, lib.keys()) == want
+
+
+def test_sabotage_imports_of_the_source_not_in_the_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Undone: a key that leaves out what the emitted source imports misses the edit."""
+    mutate(monkeypatch, g3, "unit_key", "sorted(set(mods) | imports)", "sorted(set(mods))")
+    mutate(monkeypatch, g3, "pathb_keys", "roots |= set(certbatch.imports_in(sources[m]))", "pass")
+    lib = Library(tmp_path, monkeypatch)
+    before = lib.keys()
+    lib.edit("Custodes.Matrix.Band")
+    assert rekeyed(before, lib.keys()) == set()
+
+
+def test_no_two_certificates_share_a_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    keys = Library(tmp_path, monkeypatch).keys()
+    assert len({k for pair in keys.values() for k in pair}) == 2 * len(EXAMPLES)
+
+
+# -------------------------------------------------------------------------- the same meaning under both headers (Lean)
+
+def one_per_spec() -> list[Path]:
+    out: dict[str, Path] = {}
+    for p in BUNDLED:
+        out.setdefault(str(load(p)["spec_id"]), p)
+    return list(out.values())
+
+
+def test_every_spec_has_a_bundled_certificate() -> None:
+    assert {str(load(p)["spec_id"]) for p in one_per_spec()} == set(specs.SPECS)
+
+
+@pytest.mark.lean_kernel
+def test_same_declarations_as_under_the_whole_library(tmp_path: Path) -> None:
+    """The last two modules are planted: the first of them differs in a value, the second in nothing."""
+    pairs: dict[str, tuple[str, str]] = {}
+    for mod, src in header_compare.with_modules(header_compare.certificate(p) for p in one_per_spec()).items():
+        pairs[mod] = (src, header_compare.whole_library(src))
+    certs = list(pairs)
+    pairs["C_planted"] = ("def planted : Nat := 1\n", "def planted : Nat := 2\n")
+    pairs["C_equal"] = ("def equal : Nat := 1\n", "def equal : Nat := 1\n")
+    said: list[str] = []
+    assert header_compare.compare(pairs, tmp_path, say=said.append) == ["C_planted: declarations differ"]
+    assert said[-1].startswith(f"{len(certs) + 2} accepted, ")
