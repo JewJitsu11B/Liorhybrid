@@ -224,7 +224,8 @@ theorem postcomp_dist_le {m : ℕ} (φ : ℝ → ℝ) (hφ : ∀ r q, |φ r - φ
 theorem clamp_nonexpansive (lo hi r q : ℝ) : |max lo (min hi r) - max lo (min hi q)| ≤ |r - q| := by
   have h1 := abs_max_sub_max_le_max lo (min hi r) lo (min hi q)
   have h2 := abs_min_sub_min_le_max hi r hi q
-  rw [sub_self, abs_zero, max_eq_right (abs_nonneg _)] at h1 h2
+  rw [sub_self, abs_zero, max_eq_right (abs_nonneg (min hi r - min hi q))] at h1
+  rw [sub_self, abs_zero, max_eq_right (abs_nonneg (r - q))] at h2
   exact h1.trans h2
 
 /-! ## The instance: decode, sharpen (-1/2, 2, -1/2), blur (1/4, 1/2, 1/4) -/

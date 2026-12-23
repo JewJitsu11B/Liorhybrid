@@ -181,7 +181,8 @@ def test_weaker_statements_that_lean_accepts_are_caught(tmp_path: Path) -> None:
     rc, axioms, stated, out = read_by_lean(src, tmp_path)
     assert rc == 0 and all(a <= PIN.STANDARD for a in axioms.values()), out
     names = sorted(n for _, names, _ in WEAKENED for n in names)
-    gone = {x.split()[1].removeprefix("Custodes.Imaging.") for x in PIN.pinned(ELABORATED_PIN) if x not in stated}
+    # `ring8._proof_1`, a side proof that Lean keeps apart, changes with `ring8`
+    gone = {x.split()[1].removeprefix("Custodes.Imaging.").split(".")[0] for x in PIN.pinned(ELABORATED_PIN) if x not in stated}
     assert sorted(gone) == names, out
     assert sorted(stated_names([x for x in PIN.pinned(SOURCE_PIN)[:-1] if x not in PIN.source_statements(src)])) == names
 

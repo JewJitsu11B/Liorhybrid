@@ -45,4 +45,4 @@ def ring8 (p : Fin 8) (j : Fin 3) : Fin 8 := ⟨(p.val + j.val + 7) % 8, Nat.mod
 theorem dist_eq_of_attained {m : ℕ} (u v : Fin m → ℝ) (r : ℝ) (hr : 0 ≤ r) (h : ∀ p, |u p - v p| ≤ r) (p₀ : Fin m) (h0 : |u p₀ - v p₀| = r) : dist u v = r
 theorem sharpen_attains : dist (![1, -1, 1, -1, 1, -1, 1, -1] : Fin 8 → ℝ) 0 = 1 ∧ dist (stencil ![-1/2, 2, -1/2] ring8 0 (![1, -1, 1, -1, 1, -1, 1, -1] : Fin 8 → ℝ)) (stencil ![-1/2, 2, -1/2] ring8 0 0) = 3
 end Custodes.Imaging
-sha256 of this text with its proofs: ffd42efddcc5470545598aa3e45e1f9a2eb65afa33295cedf96abf8c6b873d20
+sha256 of this text with its proofs: 31d7a0bc919bcc33dac0b7155758aa0b7350fa04b1740ad34dcbac7cb124cdeb
