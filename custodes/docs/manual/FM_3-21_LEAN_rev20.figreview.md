@@ -1,5 +1,5 @@
 DOC: docs/manual/FM_3-21_LEAN_rev20.pdf
-CREATED: 2026-12-23T19:52:54Z
+CREATED: 2026-12-23T20:59:25Z
 SOURCE: docs/manual/src/fm_rev20
 
 Figure review of the third draft of rev. 20 (the first draft's review with the changes of the later drafts marked), which accompanies the work on v0.1.9. Its source starts from the last text

@@ -78,24 +78,24 @@ Drafts: `JointMatchDraft.lean` (matching, support, synthesis) and `AbductionDraf
 | `no_rule_decides`, `survivor_true_iff` | the limits: equal findings cannot be told apart; the last one standing is true exactly when the truth was on the list |
 
 For the history of a case, from `canonicalization/lean/CalChecks/CausalRounds.lean` (54 theorems on the branch `strings-rounds`,
-the draft of a paper; accepted by Lean on the same three axioms; independent check open; not in the Library). Six of its names
+the draft of a paper; accepted by Lean on the same three axioms; an independent check refuted none; not in the Library). Six of its names
 repeat theorems of the table above; the shared text goes into one module.
 
 | theorem | says |
 |:-|:-|
-| `blame_not_which`, `core_blame`, `repair_iff` | an empty list does not say which input is wrong; some input of a smallest conflict is; the rest fits when one input of each smallest conflict is taken back |
+| `blame_not_which`, `core_blame`, `repair_iff` | an empty list does not say which input is wrong; some input of a smallest conflict is; of finitely many inputs, the rest fits when one input of each smallest conflict is taken back |
 | `tolerant_iff`, `tolerant_truth` | tolerating r wrong findings is the same as withdrawing any r of them; the truth survives if no more than r are wrong |
 | `three_ways`, `keeps_iff`, `no_new_refutation` | findings that fit show, refute or leave open; what a conclusion needs to stand after a withdrawal; losing support is no refutation |
-| `shows_chain`, `provenance_needed` | support adds up along a chain of conclusions; the result does not say what it rests on |
-| `forgets`, `file_minimal`, `late_finding` | the worlds left are not enough for later withdrawals or late findings, and nothing less than the file is enough for every withdrawal |
+| `shows_chain`, `provenance_needed` | supports that fit together add up along a chain of conclusions; the result does not say what it rests on |
+| `forgets`, `file_minimal`, `late_finding` | the worlds left are not enough for later withdrawals, their present states are not enough for late findings, and nothing less than the file is enough for every withdrawal |
 | `order_matters` | the order can matter when what a finding says depends on earlier ones |
 | `carry_iff`, `route_iff`, `route_conflict` | when carrying findings loses nothing; when two routes agree; when one finding contradicts itself by its routes alone |
 | `loops_fixed`, `counts_iff`, `loops_joint` | what every loop leaves alone; when the number of steps is enough and their order is not needed; loops that each spare something and together nothing |
-| `fading_iff`, `forgiven` | when a running score can replace the file; fading makes a contradiction disappear without finding the error |
+| `fading_iff`, `forgiven` | when a running score can replace the file, if misfits can have any size; fading to zero can make a contradiction disappear without finding the error |
 
 Two programs that share nothing with the Lean text tried every possibility on 14,000 small random cases: 733,166 checks, 0
 wrong (`check_joint_3394.py`, `check_3390.py`, together 2 s). A third, `narrowing.py` of the paper draft, compared the
-statements on the history of a case with 10,000 random finite cases: 253,675 checks, 0 wrong (about 6 s).
+statements on the history of a case with 10,000 random finite cases: 323,775 checks, 0 wrong (about 6 s).
 
 ## Certificate kinds (three questions, each with a yes and a no)
 
