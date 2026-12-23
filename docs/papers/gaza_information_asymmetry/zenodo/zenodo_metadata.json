@@ -1,0 +1,39 @@
+{
+ "upload_type": "dataset",
+ "title": "Gaza information asymmetry: quantitative pilot, derived aggregate data",
+ "creators": [
+  {
+   "name": "Leizerman, Sam",
+   "affiliation": "LIOR Research Initiative",
+   "orcid": "0009-0000-0133-2291"
+  }
+ ],
+ "description": "Aggregate, derived data behind the quantitative pilot of a comparative analysis of information asymmetry in the Gaza conflict: frame counts, attrition, validation-sample counts, intercoder agreement, posterior summaries and contrasts across six text frames (Telegram news channels of both sides, r/Israel, r/Palestine, an open corpus of right-wing Israeli Telegram channels, an open corpus of Western replies on X). Contains no post text, post identifiers, author handles or post-level labels. Coding was done by language models of one family; agreement overstates independent reliability. The pilot validates a design and does not measure prevalence in any population.",
+ "access_right": "open",
+ "license": "cc-by-4.0",
+ "keywords": [
+  "information asymmetry",
+  "Gaza",
+  "content analysis",
+  "Telegram",
+  "Reddit",
+  "open data",
+  "Bayesian validation"
+ ],
+ "language": "eng",
+ "publication_date": "2026-12-21",
+ "related_identifiers": [
+  {
+   "identifier": "https://github.com/JewJitsu11B/Liorhybrid",
+   "relation": "isSupplementTo",
+   "resource_type": "publication-preprint",
+   "scheme": "url"
+  },
+  {
+   "identifier": "https://github.com/JewJitsu11B/custodiet-scientiam",
+   "relation": "isCompiledBy",
+   "scheme": "url"
+  }
+ ],
+ "notes": "Derived from public posts; no raw third-party text is included. See README.md."
+}

@@ -1,0 +1,23 @@
+# Data vault configuration. SOP: docs/paper_standard/DATA_SOP.md
+#
+# age_recipients: PUBLIC keys only (age1...). The matching private key never enters this repo or
+# any session container. Generate it on your own machine: age-keygen -o ~/.config/lior/vault.key
+age_recipients = []
+
+# private_store: a local git checkout of a PRIVATE repository that receives encrypted tier-B
+# payloads (this repository is public and must never hold them, encrypted or not).
+private_store = ""
+
+# Tier rules, first match wins (fnmatch on the absolute path). Unmatched paths are tier B.
+[[rules]]
+tier = "A"
+patterns = ["*/synth/*", "*/coverage/*", "*/fixtures/*", "*/results/*.json"]
+
+[[rules]]
+tier = "C"
+patterns = ["/home/user/wdj1995/*", "/home/user/gramgrin/*"]
+
+[[rules]]
+tier = "B"
+patterns = ["*/scrape/*", "*/scrape4/*", "*/validation/*", "*/scored.jsonl", "*/filtered.jsonl",
+            "*/context/*", "*/hf_samples/*"]
