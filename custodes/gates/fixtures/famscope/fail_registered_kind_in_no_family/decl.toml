@@ -1,0 +1,273 @@
+# G8 scope declarations of the certificate kinds (v0.1.8.1 step 18; every kind since the v0.1.9 audit repairs).
+# Checked by gates/famscope_check.py: every registered spec id is covered here (a new kind cannot ship without its
+# scope text), every listed id is registered, the Z3 family each is decided under is the one declared and is allowed
+# in gates/g8_scope.py (Z3_FAMILIES), and every family states at least one limit.
+#
+# A family covers the kinds of its list `specs`. With `prefix` it also answers for every kind registered under that
+# prefix: one it does not list is refused (`undeclared`). `prefix` may be left out: the family then covers exactly
+# the kinds it lists. The matrix kinds need that, because they share no prefix of their own, and so do the three
+# linear-program kinds, because "Q.lp_" is also the beginning of Q.lp_iis. A registered kind that no family lists
+# and that has the prefix of none is refused (`uncovered`).
+#
+# The texts speak about accepted certificates. A refused certificate does not show that its claim is false: a true
+# claim with a wrong witness is refused too.
+#
+# Wording: for the families of v0.1.8.1, the plan (docs/plans/V0.1.8.1_PLAN.md, Part B) and the step reports of
+# steps 5, 6, 9, 10 and 11; for the others, the theorem `result` in which the emitted certificate of each kind ends
+# (python/custodes_cert/specs.py) and the definitions it names (lean/Custodes).
+
+# ---- Matrix, spin and monoid kinds, finite games and linear programs (v0.1.9 audit repairs)
+
+[[family]]
+id = "linear_systems"
+specs = ["Q.unique_solve"]
+z3 = "unique_solve"
+claims = "For one rational matrix A and one rational vector b, the stated rational vector x satisfies A x = b, and it is the only rational vector that does."
+limits = [
+  "uniqueness is stated among rational vectors only, not among real or complex ones",
+  "A and b are exactly the rational numbers of the certificate: nothing is stated about data known only up to a measurement error, or about how far x moves when the data change",
+  "one system, never a rule about systems of its form",
+]
+
+[[family]]
+id = "rational_matrices"
+specs = ["Q.inverse", "Q.det", "Q.nullity"]
+z3 = "f0"
+claims = "Each certificate states one fact about one square rational matrix A: that the stated B is its inverse (A B = B A = 1, and det A is not 0), that its determinant is the stated number, that it takes the stated nonzero vector to 0 and has determinant 0, or that its kernel and its range have the stated dimensions over the rational numbers."
+limits = [
+  "the entries are exactly the rational numbers of the certificate: nothing is stated about a matrix known only up to a measurement error",
+  "an inverse or a determinant says nothing about conditioning: the result can still be very sensitive to small changes of the entries",
+  "a singular certificate states one vector of the kernel, not the whole kernel",
+  "a nullity certificate states two exact dimensions, not a numerical rank with a tolerance, and it states no basis",
+  "one matrix, never a rule about matrices of its form",
+]
+
+[[family]]
+id = "unitary_matrices"
+specs = ["QI.unitary"]
+z3 = "f0"
+claims = "The stated square matrix, whose entries have rational real and imaginary parts, is unitary when it is read over the complex numbers: it belongs to the unitary group U(n)."
+limits = [
+  "it is not shown to have determinant 1, so membership in SU(n) is not stated",
+  "the entries are exact: a matrix with 1/sqrt 2 in it, such as the Hadamard gate, cannot be stated, and nothing is stated about a matrix that is unitary only up to rounding or a measurement error",
+  "one matrix, never a rule about matrices of its form, and nothing is stated about the device or the model it is taken from",
+]
+
+[[family]]
+id = "spin_matrices"
+specs = ["QI.spin"]
+z3 = "f0"
+claims = "The stated 2 x 2 matrix M over the Gaussian rationals has determinant 1 and acts as the stated rational 4 x 4 matrix L: M herm(x) M^H = herm(L x) for every x with Gaussian rational entries, where herm(x) = x_0 1 + x_1 sigma_x + x_2 sigma_y + x_3 sigma_z. Over the real numbers, L^T eta L = eta with eta = diag(1, -1, -1, -1), L_00 > 0 and det L = 1."
+limits = [
+  "M is not stated to be the only such matrix for L: -M acts in the same way",
+  "one pair of matrices: no homomorphism or covering from SL(2, C) to the Lorentz group is stated",
+  "the action is stated for vectors x with Gaussian rational entries; only the facts about L alone are stated over the real numbers",
+  "the entries are exact: nothing is stated about a boost or a rotation known only up to a measurement error",
+]
+
+[[family]]
+id = "finite_monoids"
+specs = ["Fin.monoid"]
+z3 = "f0"
+claims = "The stated n x n multiplication table on the numbers 0 to n - 1 is associative, and the stated element is a two-sided identity: the table is a monoid."
+limits = [
+  "it is not shown to be a group: inverses are neither required nor tested",
+  "it is not shown to be commutative",
+  "one finite table, entry by entry: nothing is stated about the operation it is taken from, or about other tables of its form",
+]
+
+[[family]]
+id = "positive_definite"
+specs = ["Q.posdef", "QI.posdef"]
+z3 = "posdef"
+claims = "The stated square matrix A is positive definite (symmetric or Hermitian, with x^H A x > 0 for every nonzero vector x): over the real numbers for rational entries, over the complex numbers for Gaussian rational entries."
+limits = [
+  "it is not shown to have trace 1, so a QI.posdef certificate does not state that A is a density matrix",
+  "positive definite only: a singular positive semidefinite matrix, such as that of a pure quantum state in two or more dimensions, has no certificate, and no kind states that a matrix is not positive definite",
+  "the entries are exactly the numbers of the certificate: for a covariance matrix estimated from data the sampling error is not covered",
+  "nothing is stated about conditioning, or about how close to 0 the smallest eigenvalue is",
+  "one matrix, never a rule about matrices of its form",
+]
+
+[[family]]
+id = "pure_equilibria"
+specs = ["Q.game_pure_nash", "Q.game_no_pure_nash"]
+z3 = "games"
+claims = "For one finite game with rational payoffs, a pure_nash certificate states that at the stated pure profile no player gains by changing only their own pure strategy; a no_pure_nash certificate states that at every pure profile some player does."
+limits = [
+  "no pure equilibrium does not mean no equilibrium: one in mixed strategies can exist",
+  "a pure_nash certificate does not state that the equilibrium is the only one, that it is good for the players, or that play reaches it",
+  "the payoffs are exactly the rational numbers of the certificate: nothing is stated about payoffs known only up to a measurement error (the interval kinds take bounds)",
+  "one game, never a rule about games of its form",
+]
+
+[[family]]
+id = "mixed_equilibria"
+specs = ["Q.game_mixed_nash", "Q.game_eps_nash", "Q.game_zero_sum_value"]
+z3 = "games"
+claims = "For one finite game with rational payoffs and one stated vector for each player, a mixed_nash or eps_nash certificate states that these are probability vectors and that no player's expected payoff rises, or rises by more than eps, when that player alone switches to any real mixture. A zero_sum_value certificate states that the payoffs of the two players add up to 0 at every profile, that player 0's stated mixture earns on average at least v against every real mixture of player 1, and that no real mixture of player 0 earns on average more than v against player 1's stated mixture."
+limits = [
+  "the equilibrium is not stated to be the only one, and the equilibria of the game are not listed",
+  "an eps_nash certificate does not state that an exact equilibrium is near the stated mixtures",
+  "the value v is an expected payoff, not a forecast of one play",
+  "payoffs and probabilities are exact rational numbers: nothing is stated about payoffs known only up to a measurement error, and an equilibrium with irrational probabilities cannot be stated",
+  "one game, never a rule about games of its form",
+]
+
+[[family]]
+id = "correlated_equilibria"
+specs = ["Q.game_correlated", "Q.game_not_correlated"]
+z3 = "games"
+claims = "A correlated certificate states that the given table over the pure profiles of one finite game is a probability law under which no player, told only their own part of a profile drawn from it, gains on average by playing another strategy; a not_correlated certificate states that the given table is not such a law."
+limits = [
+  "not correlated also covers a table that is not a probability law, and the certificate does not say which condition fails",
+  "only the given table is judged: nothing is stated about other correlated equilibria, or that the given one is the best",
+  "payoffs and table are exact rational numbers: nothing is stated about payoffs known only up to a measurement error",
+  "one game, never a rule about games of its form",
+]
+
+[[family]]
+id = "dominance"
+specs = ["Q.game_dominated", "Q.game_undominated", "Q.game_pareto_efficient", "Q.game_pareto_dominated"]
+z3 = "games"
+claims = "For one finite game with rational payoffs, a dominated certificate states that some real mixture of the player's strategies earns strictly more than the stated strategy against every pure profile of the others, and an undominated certificate that no real mixture does. A pareto_efficient certificate states that no pure profile is at least as good as the stated one for every player and better for some player, and a pareto_dominated certificate that one is."
+limits = [
+  "dominated and pareto_dominated state that a better mixture or profile exists; the claim does not name it",
+  "strict dominance only: weak dominance and the repeated elimination of dominated strategies are not covered",
+  "the Pareto kinds compare pure profiles only, without mixtures or side payments, and efficient does not mean fair, stable or an equilibrium",
+  "the payoffs are exactly the rational numbers of the certificate: nothing is stated about payoffs known only up to a measurement error",
+  "one game, never a rule about games of its form",
+]
+
+[[family]]
+id = "interval_games"
+prefix = "Q.game_interval_"
+specs = ["Q.game_interval_accept", "Q.game_interval_reject", "Q.game_interval_abstain"]
+z3 = "games"
+claims = "For one finite game whose payoffs are given only by rational bounds, and one pure profile, an accept certificate states that the profile is a pure equilibrium for every real payoff table within the bounds, a reject certificate that it is one for no such table, and an abstain certificate that it is one for some such table and not for another; each also states that the bounds admit a table."
+limits = [
+  "abstain does not mean an even chance: no probability over the tables is stated",
+  "every payoff varies on its own within its bounds: a known relation between payoffs is not used, so abstain can stand where that relation would settle the case",
+  "the bounds are exactly the rational numbers of the certificate and are taken as given: nothing is stated about whether the true payoffs lie within them",
+  "one pure profile of one game: other profiles and mixed equilibria are not judged, and no rule about games of its form is stated",
+]
+
+[[family]]
+id = "linear_programs"
+specs = ["Q.lp_optimal", "Q.lp_infeasible", "Q.lp_unbounded"]
+z3 = "lp"
+claims = "For one linear program with rational data, maximize c . x subject to A x <= b and x >= 0, an optimal certificate states that the largest value of c . x over the real solutions is v and is attained, an infeasible certificate that there is no real solution, and an unbounded certificate that for every real number M some real solution has c . x > M."
+limits = [
+  "x >= 0 is part of every claim: a system that is infeasible here can have a solution with a negative entry",
+  "an optimal certificate states the value, not where it is attained; the optimal point need not be unique",
+  "infeasible speaks about real solutions and does not say which rows are in conflict (Q.lp_iis does); a program with a real solution can have no whole-number one",
+  "the data are exactly the rational numbers of the certificate: nothing is stated about coefficients known only up to a measurement error",
+  "one program, never a rule about programs of its form",
+]
+
+# ---- The families of v0.1.8.1
+
+[[family]]
+id = "coalitions"
+prefix = "Q.coop_"
+specs = ["Q.coop_core_member", "Q.coop_core_empty"]
+z3 = "lp"   # Z3 decides both coalition specs (v0.1.9 step 0)
+claims = "A core-member certificate states that one allocation of one transferable-utility game is in its core; an empty-core certificate states that the core of one game is empty (Bondareva-Shapley, the summing direction)."
+limits = [
+  "an empty-core certificate does not state that no other solution concept exists (nucleolus, Shapley value, stable sets)",
+  "a core point is one point, not the core",
+]
+
+[[family]]
+id = "moderation"
+prefix = "Q.mod_"
+specs = ["Q.mod_conditional", "Q.mod_contrast"]
+z3 = "moderation"
+claims = "A conditional certificate bounds the response at one dose in one stratum under the stated data; a contrast certificate decides whether the effect in stratum 1 exceeds the effect in stratum 2 by more than tau, accept, reject or abstain (equality abstains)."
+limits = [
+  "a contrast certificate is not a causal claim about the moderator",
+  "it bounds effect differences under the stated data only",
+  "the joint band is the product of the two bands, sharp only under their independence",
+]
+
+[[family]]
+id = "collective_decision"
+prefix = "Q.vote_"
+specs = ["Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality", "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable", "Q.vote_not_manipulable"]
+z3 = "voting"
+claims = "Each certificate states one fact about one profile: its Condorcet winner or that it has none, the plurality, Borda or Copeland winner set, or whether one voter can gain by one misreport under one rule and one tie-break order."
+limits = [
+  "plurality, Borda and Copeland certificates state the winner set of one profile only, and a resolute outcome only under the stated tie-break",
+  "a manipulation certificate states one profile, one voter, one rule and one tie-break order, never that the rule is manipulable in general",
+  "a not-manipulable certificate states only that profile and that voter",
+]
+
+[[family]]
+id = "minimal_infeasibility"
+prefix = "Q.lp_iis"
+specs = ["Q.lp_iis"]
+z3 = "lp"
+claims = "The listed rows of A x <= b, with x >= 0 always kept, have no common point, and every one-row deletion has one."
+limits = [
+  "an IIS certificate does not state that it is the only IIS of the system, nor the smallest",
+  "x >= 0 is a fixed background, not a removable row",
+]
+
+[[family]]
+id = "marginal_problems"
+prefix = "Q.marg_"
+specs = ["Q.marg_upper", "Q.marg_lower", "Q.marg_verdict", "Q.marg_nonidentified", "Q.marg_no_joint"]
+z3 = "lp"
+claims = "A certificate states what the given marginal tables allow for a linear target over the joint law: a sharp upper or lower bound, a verdict against tau, that the target is not identified, or that no joint law has the tables."
+limits = [
+  "a bound states what the given marginals allow, nothing about whether the marginals are right (prompted or surveyed marginals are untrusted inputs)",
+  "it is not a causal claim and not a copula: no dependence structure is chosen",
+  "sharpness is relative to the stated tables only (adding a table can only narrow the range)",
+  "discrete variables only",
+]
+
+# ---- F3b Boolean certificates (v0.1.8.1 step 18, s18c). Wording: the plan (Part B, F3b), the step 12 and 14
+# reports, custodes_cert/specs_sat.py (SCOPE). The scope rule itself is specs_sat.scope_violations, which
+# famscope_check.py runs over every document [scope_texts] names.
+
+[[family]]
+id = "boolean_sat"
+prefix = "B."
+specs = ["B.sat_unsat", "B.arrow_base"]
+z3 = "sat"
+claims = "A sat_unsat certificate states that its CNF, read as DIMACS, has no satisfying assignment. An arrow_base certificate states that no social welfare function for its stated number of voters and alternatives (at most 3 and 3) satisfies Pareto, IIA and non-dictatorship."
+limits = [
+  "a sat_unsat certificate states nothing about what its CNF encodes",
+  "a B.arrow_base certificate states the finite instance only; citing it as Arrow's theorem (Arrow 1951) without the cited reduction from the base case (Tang and Lin 2009), which no certificate checks, is a scope violation",
+  "IIA is encoded over every pair of profiles only (decision 1); the CNF's meaning is certified by arrowCNF_sound in Lean, never by a Python encoder (decision 2)",
+]
+
+# Documents the arrow-base-scope rule reads: what the project publishes. The plans are working notes (one of
+# them states the rule itself) and the deprecated manuals are frozen; fixtures plant their own texts.
+[scope_texts]
+include = ["*.md", "docs/**/*.md", "docs/**/*.tex"]
+# FEATURES_AND_FIXTURES.md is a generated inventory (tools/feature_audit.py): it quotes each fixture's expected
+# refusal message verbatim, including the arrow-base-scope message, and makes no claim of its own.
+# The list is fixed: an entry not in gates/famscope_check.py KNOWN_EXCLUDES is refused (scope_exclude), and the
+# excluded inventory must be byte-identical to its generator's output (tests/test_famscope_exclusions.py).
+exclude = ["docs/plans/**", "docs/manual/deprecated/**", "FEATURES_AND_FIXTURES.md"]
+
+# Files on a gate's trusted path: the gate scripts and the independent re-checks. No untrusted tool may be named
+# in them.
+[trusted_path]
+include = ["gates/*.py", "python/check_*.py", "tools/independent/*.py"]
+exclude = []
+
+# Untrusted producer tools (plan B3: never on a gate's trusted path). Pins: tools/sat/pins.toml.
+[[untrusted_tool]]
+name = "cadical"
+family = "boolean_sat"
+role = "SAT solver; writes the DRAT proof (custodes_cert/sat.py)"
+tag = "rel-3.1.1"
+commit = "601d873c26b9061c6f35a5a39d59a18ed175010e"
+
+[[untrusted_tool]]
+name = "drat-trim"
+family = "boolean_sat"
+role = "DRAT to LRAT converter and trimmer (custodes_cert/sat.py); the Lean kernel re-checks every step"
+commit = "2e3b2dc0ecf938addbd779d42877b6ed69d9a985"

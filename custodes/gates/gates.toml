@@ -183,9 +183,9 @@ arg = "--case"
 case_file = "case.toml"
 
 # Family scope (v0.1.8.1 step 18, G8 declarations): g8_family_scope.toml against the spec registry and the Z3
-# scope. Planted: a registered kind with no scope text, a declared kind that is not registered, a Z3 family other
-# than the one that decides the kind, a declared Z3 family G8 does not allow, a family with no stated limit; the
-# shipped declarations must pass.
+# scope. Planted: a registered kind with no scope text, under a family's prefix and outside every family, a declared
+# kind that is not registered, a Z3 family other than the one that decides the kind, a declared Z3 family G8 does not
+# allow, a family with no stated limit; the shipped declarations must pass.
 [[gate]]
 id = "FAMSCOPE"
 script = "famscope_check.py"

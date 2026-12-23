@@ -8,8 +8,9 @@ the attaining joint, a core checker whose gap is not strict, a Condorcet checker
 seen letting a planted fault through. Each certificate is emitted exactly as `custodes_cert.run` emits it; the
 `theorem cert` line has the shipped checker's name replaced by the case's checker, and the `result` theorem is
 dropped (it is the shipped checker's soundness, not the case's). The kernel decides the line (`decide +kernel`):
-proved means the checker accepts, a failed decision means it refuses (counted as `custodes_cert.run` counts a
-REJECT); any other Lean error is a case that could not run.
+proved means the checker accepts; the checker refuses when the kernel evaluated the line to false, established as
+`custodes_cert.run` establishes a REJECT (settle_failure, with a second question to the kernel where Lean's text
+leaves the value open); any other Lean error is a case that could not run.
 
     [famcheck]
     real = "Custodes.IIS.checkIIS"        # the name the emitted `theorem cert` line calls
@@ -47,8 +48,8 @@ ANCHOR = "open scoped ComplexOrder\n"
 
 def case_source(cert: object, real: str, checker: str, defs: str, patch: list[list[str]] | None = None) -> str:
     """The emitted file of `cert`, its checker swapped and its `result` theorem dropped. The kernel either
-    proves `theorem cert : checker ... = true` (the checker accepts) or fails to (it refuses: decided false or
-    stuck, exactly as G5 and custodes_cert.run count a REJECT).
+    proves `theorem cert : checker ... = true` (the checker accepts) or evaluates it to false (it refuses, exactly
+    as G5 and custodes_cert.run count a REJECT); a check the kernel does not evaluate is neither.
 
     `patch` ([old, new] pairs, each `old` present exactly once) edits the emitted data before the swap. It puts a
     fault the decoder refuses by form (a hint naming a later clause) in front of the kernel, so that the case
@@ -104,8 +105,11 @@ def gate() -> int:
             log = r.stdout + r.stderr
             errs = [ln for ln in log.splitlines() if ": error" in ln]
             accepted = r.returncode == 0 and not errs
-            if not accepted and crun.classify_failure(log, r.returncode)[0] != "REJECT":
-                raise GateError(f"{p.name}: Lean error that is not a decision: {(errs or [log])[0][:300]}")
+            if not accepted:
+                v = crun.settle_failure(src, f, log, r.returncode, 900, CUSTODES / "lean")
+                if v["verdict"] != "REJECT":
+                    raise GateError(f"{p.name}: Lean error that is not a decision ({v['cause']}): "
+                                    f"{(errs or [log])[0][:300]}")
             if accepted == want:
                 rep.note(f"{p.name}: {cfg['checker']} {'accepts' if want else 'refuses'} it, as expected")
             elif want:

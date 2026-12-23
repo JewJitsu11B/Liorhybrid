@@ -178,6 +178,12 @@ def test_recheck_layer_gives_no_verdict_where_no_recheck_covers(ws: Path, capsys
     assert workspace.check(ws, "recheck") == 2   # only no-verdicts: nothing passed
 
 
+def test_the_docstring_of_check_says_what_the_recheck_covers() -> None:
+    """Every kind, as the table of the Rust program does (tests/test_selftest_faults.py compares it with the registry)."""
+    doc = " ".join((workspace.check.__doc__ or "").split())
+    assert "The re-check layer covers every certificate kind" in doc and "few specs" not in doc
+
+
 # ------------------------------------------------------------------------------- item 2: the GUI without Tk
 
 NOTK = """

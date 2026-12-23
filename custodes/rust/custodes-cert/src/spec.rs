@@ -388,8 +388,8 @@ fn mod_common(data: &Map<String, Value>) -> Result<usize, SchemaError> {
     Ok(n as usize)
 }
 
-/// Collective decision: alternatives `n` in 1..=6 (the not-manipulable claim enumerates n! ballots), at most
-/// 100 voters after expanding `counts` (also the bound on voter and dictator indices).
+/// Collective decision: alternatives `n` in 1..=6 (the not-manipulable claim enumerates n! ballots), 1 to 100
+/// voters after expanding `counts` (100 is also the bound on the voter index; the dictator must be a voter).
 const VOTE_MAX_ALTS: u64 = 6;
 const VOTE_MAX_VOTERS: u64 = 100;
 
@@ -409,7 +409,7 @@ fn vote_alts(v: &Value, n: u64, what: &str, distinct: bool) -> Result<(), Schema
     Ok(())
 }
 
-/// `n`, `ballots` (1 to 100) and the optional `counts` (one integer >= 0 per ballot, at most 100 in all).
+/// `n`, `ballots` (1 to 100) and the optional `counts` (one integer >= 0 per ballot, 1 to 100 in all).
 fn vote_profile(data: &Map<String, Value>) -> Result<u64, SchemaError> {
     let n = int_in(&data["n"], "n", 1, VOTE_MAX_ALTS)?;
     let Some(bs) = data["ballots"].as_array().filter(|b| (1..=VOTE_MAX_VOTERS as usize).contains(&b.len())) else {
@@ -428,6 +428,9 @@ fn vote_profile(data: &Map<String, Value>) -> Result<u64, SchemaError> {
         }
         if total > VOTE_MAX_VOTERS {
             return err(format!("counts expand to {total} voters; at most {VOTE_MAX_VOTERS} are allowed"));
+        }
+        if total < 1 {
+            return err("counts expand to 0 voters; at least 1 is needed");
         }
     }
     Ok(n)
@@ -453,7 +456,15 @@ fn vote_defeaters(data: &Map<String, Value>, n: u64) -> Result<(), SchemaError> 
     Ok(())
 }
 
-/// The manipulation claims: `rule`, `dictator` exactly for the dictator rule, `tiebreak`, `voter`.
+/// The number of voters of a profile `vote_profile` accepts: the sum of `counts`, else one per ballot.
+fn vote_voters(data: &Map<String, Value>) -> u64 {
+    match data.get("counts").and_then(Value::as_array) {
+        Some(c) => c.iter().filter_map(Value::as_u64).sum(),
+        None => data["ballots"].as_array().map_or(0, |b| b.len() as u64),
+    }
+}
+
+/// The manipulation claims: `rule`, `dictator` (a voter) exactly for the dictator rule, `tiebreak`, `voter`.
 fn vote_manip(data: &Map<String, Value>, n: u64) -> Result<(), SchemaError> {
     let rule = data["rule"].as_str();
     if !matches!(rule, Some("plurality" | "borda" | "copeland" | "dictator")) {
@@ -463,7 +474,7 @@ fn vote_manip(data: &Map<String, Value>, n: u64) -> Result<(), SchemaError> {
         return err("the key dictator must be present exactly when rule is dictator");
     }
     if let Some(j) = data.get("dictator") {
-        int_in(j, "dictator", 0, VOTE_MAX_VOTERS - 1)?;
+        int_in(j, "dictator", 0, vote_voters(data).saturating_sub(1))?;
     }
     vote_alts(&data["tiebreak"], n, "tiebreak", false)?;
     int_in(&data["voter"], "voter", 0, VOTE_MAX_VOTERS - 1)?;

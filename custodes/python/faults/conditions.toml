@@ -967,6 +967,11 @@ name = "form.defeaters_distinct"
 kind = "form"
 statement = "defeater entries name distinct alternatives"
 
+[[spec.condition]]
+name = "form.some_voter"
+kind = "form"
+statement = "the profile has at least one voter: counts, when given, do not add up to 0"
+
 [[spec]]
 spec_id = "Q.vote_not_manipulable"
 
@@ -994,6 +999,11 @@ statement = "no ranking reported by the voter gives an outcome the voter strictl
 name = "form.dictator_key"
 kind = "form"
 statement = "a dictator index is given exactly for the dictator rule"
+
+[[spec.condition]]
+name = "form.dictator_is_voter"
+kind = "form"
+statement = "the dictator is an index of the profile"
 
 [[spec]]
 spec_id = "Q.vote_plurality"
@@ -1471,6 +1481,18 @@ source = "python/faults/voting/faults.toml"
 fault = "vote_dictator_key_missing"
 spec_id = "Q.vote_not_manipulable"
 breaks = ["form.dictator_key"]
+
+[[tag]]
+source = "python/faults/voting/faults.toml"
+fault = "vote_no_voters"
+spec_id = "Q.vote_no_condorcet"
+breaks = ["form.some_voter"]
+
+[[tag]]
+source = "python/faults/voting/faults.toml"
+fault = "vote_dictator_not_a_voter"
+spec_id = "Q.vote_not_manipulable"
+breaks = ["form.dictator_is_voter"]
 
 [[tag]]
 source = "python/faults/f0/faults.toml"

@@ -202,7 +202,7 @@ def lean_layer(only: set[str]) -> None:
         dt = time.time() - t0
         if "kernel" in f["refused_by"]:
             # The kernel's own refusal of `Eq.refl true : check = true` ("(kernel) application type mismatch") is
-            # a REJECT since the v0.1.9 step 0 integration (custodes_cert.run.classify_failure, defect D1).
+            # a REJECT when the kernel then proves the negation (custodes_cert.run.settle_failure).
             ok(f"kernel fault {f['id']}: REJECT ({dt:.1f} s) [{v.get('cause', '')}]",
                v["verdict"] == "REJECT", f"{v['verdict']}: {str(v.get('reason'))[:300]}")
         elif "schema" in f["refused_by"]:
