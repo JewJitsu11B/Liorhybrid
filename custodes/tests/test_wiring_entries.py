@@ -3,7 +3,8 @@ folders that the Z3 sweep reads, the imports of lean/Custodes.lean, and the file
 missing there makes a run smaller and leaves it green, so each is asked for here by name.
 
 A later part adds its rows to FAMILIES, SWEPT, IMPORTED and SCOPES. Beside the rows, the families, folders and modules are read from
-the tree, so that a new one without its entry is noticed as well. No Lean here and no Z3: only the lists are read.
+the tree, so that a new one without its entry is noticed as well. Only the lists are read: no Lean runs, and no certificate is
+decided. The list of folders stands in tools/independent/z3_certs.py, which imports z3, so z3 has to be installed.
 
 Each check is a function over the list it reads, and is tried here on that list with one entry taken out, for every row."""
 from __future__ import annotations
@@ -38,7 +39,7 @@ LEAN = ROOT / "lean"
 FAMILIES = ("semiotics_readings", "semiotics_histories", "semiotics_signaling", "F2-evo", "shortest_path",
             "games_perfect", "games_repeated")
 # folders of python/corpus whose certificates the Z3 sweep decides
-SWEPT = ("signaling", "heldout", "evolution")
+SWEPT = ("signaling", "heldout", "evolution", "exposure")
 # certificate kinds whose planted faults (python/faults) the Z3 sweep decides as well
 FAULTS_SWEPT = ("Q.game_ess", "Q.game_not_ess", "Q.game_potential", "Q.game_no_potential")
 # modules that lean/Custodes.lean imports itself
@@ -47,7 +48,7 @@ IMPORTED = ("Custodes.Semiotics.Readings", "Custodes.Semiotics.Histories", "Cust
 # step of steps.toml -> paths of its scope
 SCOPES: dict[str, tuple[str, ...]] = {
     "z3": (
-        "python/corpus/signaling/*.json", "python/corpus/heldout/*.json", "python/corpus/evolution/*.json",
+        "python/corpus/signaling/*.json", "python/corpus/heldout/*.json", "python/corpus/evolution/*.json", "python/corpus/exposure/*.json",
         "python/custodes_cert/selftest_certs/game_ess.json", "python/custodes_cert/selftest_certs/game_not_ess.json",
         "python/custodes_cert/selftest_certs/game_potential.json", "python/custodes_cert/selftest_certs/game_no_potential.json",
     ),
@@ -57,6 +58,7 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "python/gen_readings.py", "python/gen_histories.py", "python/gen_signaling_corpus.py",
         "python/corpus/evolution/*", "python/faults/evolution/*", "python/gen_evolution_corpus.py",
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml", "python/gen_heldout_corpus.py",
+        "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml", "python/gen_exposure_corpus.py",
     ),
     "pytest_lean": (
         "lean/Custodes/Semiotics/Readings.lean", "lean/Custodes/Semiotics/Histories.lean", "lean/Custodes/Games/Signaling.lean",
@@ -71,6 +73,7 @@ SCOPES: dict[str, tuple[str, ...]] = {
         "lean/Custodes/Optimization/ShortestPath.lean", "lean/Custodes/Games/Perfect.lean", "lean/Custodes/Games/Repeated.lean",
         "tests/fixtures/heldout/*.txt", "python/check_heldout.py", "python/gen_heldout_corpus.py",
         "python/corpus/heldout/*.json", "python/corpus/heldout/*.meta.toml",
+        "python/check_exposure.py", "python/gen_exposure_corpus.py", "python/corpus/exposure/*.json", "python/corpus/exposure/*.meta.toml",
     ),
     "beartype": ("python/gen_readings.py", "python/check_evolution.py", "python/gen_evolution_corpus.py",
                  "python/custodes_cert/evolution.py", "python/custodes_cert/specs_evolution.py", "tools/audit/feature_audit.py"),
@@ -121,7 +124,7 @@ def test_a_family_that_is_no_choice_is_noticed(family: str, monkeypatch: pytest.
 
 @pytest.fixture(name="z3_certs", scope="module")
 def _z3_certs() -> Iterator[ModuleType]:
-    """tools/independent/z3_certs.py; z3 itself is loaded only by its workers."""
+    """tools/independent/z3_certs.py, which imports z3 itself; none of its workers is started here."""
     name = "z3_certs_wiring_entries"
     spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "independent" / "z3_certs.py")
     assert spec is not None and spec.loader is not None

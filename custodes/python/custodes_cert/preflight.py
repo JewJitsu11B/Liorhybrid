@@ -159,6 +159,7 @@ SCOPE_SENTENCES: dict[str, str] = {
     "signaling": "This is about the stated game only: it does not say what a message means, that any speaker plays it so, or why.",
     "heldout": "This is about the stated numbers only: a textbook or constructed instance, no result of any paper and no statement about people.",
     "evolution": "This is about the stated payoffs only: a textbook or constructed game, no statement about animals, people or traffic.",
+    "exposure": "This is about the stated numbers and the stated rule only: it does not say that the technique works or that it does not work.",
 }
 # A3 (step 8 of v0.1.8.1): every step declares its own timeout_s in steps.toml; the run's limit is no substitute.
 REQUIRE_OWN_TIMEOUT = True

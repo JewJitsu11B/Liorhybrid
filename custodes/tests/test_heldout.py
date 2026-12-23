@@ -260,6 +260,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("another length", SP, {"edges": ["0 1 1", "0 2 4", "1 2 2", "1 3 6", "2 3 2"]}, "graph_mismatch: these edges"),
     ("edges of the other graph", UN, {"link": f"{PATHS}graph_program"}, "graph_mismatch: these edges"),
     ("nodes that are not there", "shortest_walk", {"edges": ["1/2 4/3 1", "-1/2 5/2 4", "3/2 7/3 2", "4/3 7/2 6", "5/2 10/3 3"]}, "graph_mismatch: these edges"),
+    ("edges in another order", SP, {"edges": ["0 2 4", "0 1 1", "1 2 2", "1 3 6", "2 3 3"]}, "graph_mismatch: these edges"),
     ("unknown graph", SP, {"link": f"{PATHS}rows"}, "link_unknown"),
     ("a game for a graph", SP, {"link": f"{PERFECT}both"}, "link_unknown"),
     ("another bound", SP, {"data.b": ["1", "4", "2", "6", "4"]}, "graph_mismatch: row 4"),
@@ -333,6 +334,31 @@ def test_an_edge_with_a_fraction_in_place_of_a_node_is_refused(stem: str) -> Non
         moved = " ".join([*edge[:at], str(Fraction(edge[at]) + half), *edge[at + 1:]])
         new = [moved if i == k else " ".join(e) for i, e in enumerate(edges)]
         assert str(CHK.recheck(*CHK.altered(ENTRIES[stem], {"edges": new}))).startswith("graph_mismatch: these edges"), new
+
+
+# the first two edges exchanged: in the sidecar alone, and in everything that counts edges. The second entry is right in itself, but it
+# is not the program that the module calls graph_program
+EXCHANGED = ["0 2 4", "0 1 1", "1 2 2", "1 3 6", "2 3 3"]
+RENUMBERED: dict[str, object] = {
+    "edges": EXCHANGED, "walk": "1 2 4", "data.A": ["0 1 0", "1 0 0", "-1 1 0", "-1 0 1", "0 -1 1"], "data.b": ["4", "1", "2", "6", "3"],
+    "data.y": ["0", "1", "1", "0", "1"], "claim": str(ENTRIES[SP][0]["claim"]).replace("by the edges 0, 2, 4", "by the edges 1, 2, 4")}
+ORDERED = 'need(rows(side["edges"], len(side["edges"]), 3) == [[Fraction(a), Fraction(b), w] for a, b, w in edges],'
+ANY_ORDER = 'need(sorted(rows(side["edges"], len(side["edges"]), 3)) == sorted([Fraction(a), Fraction(b), w] for a, b, w in edges),'
+TABLE_READ = "need(all(w >= 0 for *_, w in edges), "
+
+
+@pytest.mark.parametrize("changes,own", [({"edges": EXCHANGED}, False), (RENUMBERED, True)], ids=["in the sidecar alone", "everywhere"])
+def test_edges_in_another_order_are_refused_and_a_script_that_ignores_the_order_is_noticed(tmp_path: Path, changes: dict[str, object], own: bool) -> None:
+    entry = CHK.altered(ENTRIES[SP], changes)
+    assert str(CHK.recheck(*entry)).startswith("graph_mismatch: these edges")
+    src = SCRIPT.read_text(encoding="utf-8")
+    assert src.count(ORDERED) == src.count(TABLE_READ) == 1
+    weak = src.replace(ORDERED, ANY_ORDER)
+    if own:     # the numbers of the edges are then those of the sidecar
+        weak = weak.replace(TABLE_READ, 'edges = [(int(a), int(b), w) for a, b, w in rows(side["edges"], len(side["edges"]), 3)]\n    ' + TABLE_READ)
+    sab = tmp_path / f"check_heldout_order_{SBT}_sabotage_tmp.py"
+    sab.write_text(sbt.stub(weak, SCRIPT), encoding="utf-8")
+    assert load(sab, "check_heldout_any_order").recheck(*entry) is None
 
 
 @pytest.mark.parametrize("stem", sorted(ENTRIES))

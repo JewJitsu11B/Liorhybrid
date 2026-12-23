@@ -167,7 +167,8 @@ def decide(side: dict[str, Any], cert: dict[str, Any]) -> None:
     far = [d for g in groups for v, row in enumerate(g["d"]) for u, d in enumerate(row) if u != v and d != "inf"]
     need(not silent or (side["rule_limit"] == "none" and not far), f"rule_not_stated: limits {side['rule_limit']}, {far[:2]} for a claim without a rule")
     limit = side["rule_limit"]
-    need(silent or (re.findall(r"[\d/]+", side["rule"]) == [limit.removesuffix(" per step")] and ("per further" in side["rule"]) == limit.endswith(" per step")),
+    most = limit.removesuffix(" per step")
+    need(silent or (re.findall(r"[\d/]+", side["rule"]) == [most] and f"at most {most}" in side["rule"] and ("per further" in side["rule"]) == limit.endswith(" per step")),
          f"rule_mismatch: {limit} is not the rule in words")
     n, at, tau = len(side["points"]), int(side["asked_at"]), number(side["tau"])
     need(all(text.startswith(f"{p}: ") for p, text in enumerate(side["points"])), "data_mismatch: points not numbered from 0")
@@ -229,9 +230,14 @@ PLANTED: list[tuple[str, str, str, tuple[str, dict[str, object]]]] = [
                                    "L1": "3/4", "U1": "5/4", "L2": "0", "U2": "1/4", "verdict": "accept"}))]
 
 
+def stems(ending: str) -> set[str]:
+    return {p.name.removesuffix(ending) for p in CORPUS.glob(f"*{ending}")}
+
+
 def corpus() -> dict[str, Entry]:
-    return {p.stem: (read_toml(p.with_name(f"{p.stem}.meta.toml").read_text(encoding="utf-8")), json.loads(p.read_text(encoding="utf-8")))
-            for p in sorted(CORPUS.glob("*.json"))}
+    """The certificates that have a sidecar; `main` names every file that is alone."""
+    return {stem: (read_toml((CORPUS / f"{stem}.meta.toml").read_text(encoding="utf-8")), json.loads((CORPUS / f"{stem}.json").read_text(encoding="utf-8")))
+            for stem in sorted(stems(".json") & stems(".meta.toml"))}
 
 
 def altered(entry: Entry, changes: dict[str, object]) -> Entry:
@@ -248,7 +254,7 @@ def altered(entry: Entry, changes: dict[str, object]) -> Entry:
 
 def main() -> None:
     entries = corpus()
-    alone = sorted({p.name.removesuffix(".meta.toml") for p in CORPUS.glob("*.meta.toml")} ^ set(entries))
+    alone = sorted(stems(".json") ^ stems(".meta.toml"))
     ok(not alone and len(entries) == 10, f"ten certificates, each with its sidecar: {len(entries)}, alone {alone}")
     ok(len({(side["spec_id"], side["expected_verdict"]) for side, _ in entries.values()}) == 6, "each answer occurs in both kinds")
     for stem, (side, cert) in entries.items():

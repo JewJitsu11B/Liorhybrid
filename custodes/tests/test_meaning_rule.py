@@ -249,6 +249,12 @@ def test_an_honest_refusal_costs_one_sentence() -> None:
 # ------------------------------------------------------------------------------------------- weakened copies of the rule
 
 HIDDEN = f"{CLAIM} <!-- {DENIAL} -->"
+
+
+def test_without_tex_a_text_is_read_as_markdown() -> None:
+    assert sr.structure_meaning_violations(HIDDEN) and not sr.structure_meaning_violations(HIDDEN, tex=True)
+
+
 # (what is taken away, text replaced, replacement, a paragraph that the copy decides wrongly, whether the rule refuses it)
 WEAK: list[tuple[str, str, str, str, bool]] = [
     ("one name", '"scale_iff", "perm_slogan",', '"scale_iff",', CLAIM, True),

@@ -272,6 +272,14 @@
    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
    "stdout_bytes": 15,
    "wall_s": 0.08
+  },
+  "check_exposure.py": {
+   "returncode": 0,
+   "summary": "PASS=24 FAIL=0",
+   "stdout_sha256": "e90b13efa2c92e3bfc6acd36874f409f6b86bcf1abc37f740b42f7b2f331ee09",
+   "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "stdout_bytes": 15,
+   "wall_s": 0.05
   }
  },
  "_about_f4_moderation": "Updated 2026-12-17 for check_kan_bounds.py: PASS=255831 -> PASS=344205, for family F4 (moderation): the contrast theorems of Moderation.lean on 150 random pairs of strata, the exact re-check of the 9 certificates in python/corpus/moderation, and 7 planted faults refused for their named reasons; recorded the same way, twice, identical. Split 2026-12-18 (v0.1.8.1, Sam: option A): the moderation checks moved to check_moderation.py (PASS=88374 FAIL=0); check_kan_bounds.py is back to its f958817 text and entry (PASS=255831), the figure the explainer states. 255831 + 88374 = 344205.",
@@ -282,5 +290,6 @@
  "_about_histories": "Added 2026-12-23 for check_histories.py (library family semiotics_histories; v0.1.9 step 2): the folder python/corpus/histories holds three sidecars and nothing beside them, three entries decided by listing, four facts about all 1296 tables of the square, and four planted false entries refused by name (1 + 3 + 4 + 4 = 12); recorded the same way, twice, identical.",
  "_about_signaling": "Added 2026-12-23 for check_signaling.py (library family semiotics_signaling; v0.1.9 step 3): the folder python/corpus/signaling holds nine certificates with sidecars and nothing beside them, twelve entries decided from the stated game, the separating strategies, the pure equilibria of the two games, and seven planted false entries refused by name (1 + 1 + 12 + 1 + 2 + 7 = 24); recorded the same way, twice, identical.",
  "_about_evolution": "Added 2026-12-23 for check_evolution.py (stability and exact potentials; v0.1.9 stage 2, step 4c): the re-check of the 12 certificates in python/corpus/evolution, planted corruptions refused for their named reasons, and the exact criterion and the potential against a second way of deciding them on random games; recorded the same way, twice, identical.",
- "_about_heldout": "Added 2026-12-23 for check_heldout.py (library families shortest_path, games_perfect and games_repeated; v0.1.9 step 4b): the folder python/corpus/heldout has a sidecar for each certificate, it holds six certificates and five entries for theorems, eleven entries decided from the stated graph or game, the walks of three graphs found in two ways, the pure equilibria of the game played twice, the table without memory, dominated mixtures against best replies in two games, and ten planted false entries refused by name (1 + 1 + 11 + 3 + 1 + 1 + 2 + 10 = 30); recorded the same way, twice, identical."
+ "_about_heldout": "Added 2026-12-23 for check_heldout.py (library families shortest_path, games_perfect and games_repeated; v0.1.9 step 4b): the folder python/corpus/heldout has a sidecar for each certificate, it holds six certificates and five entries for theorems, eleven entries decided from the stated graph or game, the walks of three graphs found in two ways, the pure equilibria of the game played twice, the table without memory, dominated mixtures against best replies in two games, and ten planted false entries refused by name (1 + 1 + 11 + 3 + 1 + 1 + 2 + 10 = 30); recorded the same way, twice, identical.",
+ "_about_exposure": "Added 2026-12-23 for check_exposure.py (corpus exposure, F4 certificates; v0.1.9 step 4): ten certificates, each with its sidecar, each answer in both kinds, ten entries whose data, rule, question, bands and answer are decided anew from the sidecar by listing, equality at both ends, a claim and its opposite in four settings, and seven planted false entries refused by name (1 + 1 + 10 + 1 + 4 + 7 = 24); recorded the same way, twice, identical."
 }

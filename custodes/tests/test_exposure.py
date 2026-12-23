@@ -156,6 +156,17 @@ def test_a_missing_and_an_extra_file_are_stale(copied: Path, capsys: pytest.Capt
     assert capsys.readouterr().out.startswith("STALE contrast_tie.json\nSTALE tie.json\n10 ")
 
 
+def test_the_generator_writes_the_files_of_the_corpus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Into a folder that is not there yet, and again over files that differ."""
+    out = tmp_path / "new" / "corpus"
+    monkeypatch.setattr(GEN, "OUT", out)
+    shipped = {p.name: p.read_bytes() for p in CORPUS.iterdir()}
+    for _ in range(2):
+        assert GEN.main([]) == 0 and capsys.readouterr().out == f"10 fixtures written in {out}\n"
+        assert {p.name: p.read_bytes() for p in out.iterdir()} == shipped
+        (out / "contrast_tie.json").write_text("{}", encoding="utf-8")
+
+
 @pytest.mark.parametrize("name,change", [("contrast_tie", {"verdict": "accept"}), ("exposed_abstain", {"bands": [("3", "4")]}),
                                          ("claim_two_groups_abstain", {"bands": [("0", "inf"), ("0", "0")]})])
 def test_a_value_that_is_not_the_stated_one_stops_the_generator(monkeypatch: pytest.MonkeyPatch, name: str, change: dict[str, object]) -> None:
@@ -173,11 +184,31 @@ def test_the_script_passes_with_its_counts() -> None:
         assert r.returncode == 0 and r.stdout == f"PASS={1 + 1 + 10 + 1 + 4 + 7} FAIL=0\n", r.stdout + r.stderr
 
 
+# files taken out of a copy of the corpus: every other line of the script passes, so that it is the count that ends with 1
+@pytest.mark.parametrize("gone,count,alone", [((".json", ".meta.toml"), 9, []), ((".meta.toml",), 9, ["contrast_abstain"]), ((".json",), 9, ["contrast_abstain"])],
+                         ids=["an entry", "a sidecar", "a certificate"])
+def test_a_corpus_with_a_file_missing_fails_with_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+                                                         gone: tuple[str, ...], count: int, alone: list[str]) -> None:
+    copy = Path(shutil.copytree(CORPUS, tmp_path / "corpus"))
+    for ending in gone:
+        (copy / f"contrast_abstain{ending}").unlink()
+    for name, value in (("CORPUS", copy), ("npass", 0), ("nfail", 0)):
+        monkeypatch.setattr(CHK, name, value)
+    with pytest.raises(SystemExit) as end:
+        CHK.main()
+    assert end.value.code == 1
+    assert capsys.readouterr().out == f"FAIL ten certificates, each with its sidecar: {count}, alone {alone}\nPASS=22 FAIL=1\n"
+
+
 def test_every_planted_entry_is_refused_for_its_named_reason(tmp_path: Path) -> None:
-    assert [(p[0], p[2]) for p in CHK.PLANTED] == [
-        ("interval_too_narrow", "bound_mismatch"), ("straddle_called_accept", "verdict_mismatch"), ("tie_called_accept", "verdict_mismatch"),
-        ("claim_without_rule_accepted", "verdict_mismatch"), ("observations_against_rule", "inconsistent"), ("groups_exchanged", "data_mismatch"),
-        ("rule_added_silently", "rule_not_stated")]
+    assert [p[:3] for p in CHK.PLANTED] == [
+        ("interval_too_narrow", "upper_end_4_leaves_out_the_judgment_5", "bound_mismatch"),
+        ("straddle_called_accept", "3_and_5_both_fit_at_threshold_4", "verdict_mismatch"),
+        ("tie_called_accept", "2_plus_1_is_3", "verdict_mismatch"),
+        ("claim_without_rule_accepted", "effect_carried_to_another_setting", "verdict_mismatch"),
+        ("observations_against_rule", "3_and_9_over_four_exposures", "inconsistent"),
+        ("groups_exchanged", "control_over_exposed", "data_mismatch"),
+        ("rule_added_silently", "limit_of_a_quarter_that_the_claim_does_not_state", "rule_not_stated")]
     assert not {p[0] for p in CHK.PLANTED} & set(ENTRIES)
     for name, _how, want, (stem, changes) in CHK.PLANTED:
         side, cert = CHK.altered(ENTRIES[stem], changes)
@@ -220,6 +251,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("rule for the second group only", "claim_two_groups_abstain", {"strata.1.d": NEAR, "U2": "1/4"}, "rule_not_stated"),
     ("words without a limit", "claim_with_rule_accept", {"sidecar.rule_limit": "none"}, "rule_mismatch"),
     ("another limit in words", "claim_with_rule_accept", {"sidecar.rule": "changes by at most 1/2 between the settings"}, "rule_mismatch"),
+    ("at least in place of at most", "exposed_accept", {"sidecar.rule": "the judgment changes by at least 1 point per further exposure"}, "rule_mismatch"),
     ("per step in the limit only", "exposed_accept", {"sidecar.rule": "changes by at most 1 point between any two"}, "rule_mismatch"),
     ("not per step", "exposed_accept", {"sidecar.rule_limit": "1"}, "rule_mismatch"),
     ("limits not those of the rule", "exposed_accept", {"stratum.d.0.4": "3"}, "data_mismatch: groups"),
@@ -231,6 +263,7 @@ FALSE: list[tuple[str, str, dict[str, object], str]] = [
     ("another threshold", "exposed_accept", {"tau": "1"}, "data_mismatch: tau"),
     ("a point more", "exposed_accept", {"n": 6}, "data_mismatch: n"),
     ("points not in order", "claim_with_rule_accept", {"sidecar.points": ["1: another setting", "0: the setting that was reported"]}, "data_mismatch: points"),
+    ("the second point not numbered", "claim_with_rule_accept", {"sidecar.points": ["0: the setting that was reported", "another setting"]}, "data_mismatch: points"),
     ("a point that is none", "exposed_accept", {"x": 5, "sidecar.asked_at": "5"}, "data_mismatch: no point"),
     ("a point before the first", "exposed_accept", {"x": -1, "sidecar.asked_at": "-1"}, "data_mismatch: no point"),
     ("second group against the rule", "contrast_accept", {"strata.1.vals": ["1", "4"], "sidecar.second": ["1: 1", "3: 4"]}, "inconsistent: no judgment fits the observations of group 2"),

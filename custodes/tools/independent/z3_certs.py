@@ -228,6 +228,8 @@ CERT_DIRS.append(ROOT / "python" / "corpus" / "voting")
 CERT_DIRS.append(ROOT / "python" / "corpus" / "signaling")
 # shortest walks and textbook games (v0.1.9 step 4b): the shared kinds of the workers for programs and games
 CERT_DIRS.append(ROOT / "python" / "corpus" / "heldout")
+# exposure effects and published claims (v0.1.9 step 4): the shared kinds of the worker for moderation
+CERT_DIRS.append(ROOT / "python" / "corpus" / "exposure")
 FAMILY_OF.update({s: "voting" for s in ("Q.vote_condorcet_winner", "Q.vote_no_condorcet", "Q.vote_plurality",
                                         "Q.vote_borda", "Q.vote_copeland", "Q.vote_manipulable",
                                         "Q.vote_not_manipulable")})

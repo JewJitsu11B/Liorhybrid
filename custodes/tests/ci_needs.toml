@@ -228,3 +228,11 @@ tests = [
   "test_lean_accepts_the_true_lines_and_refuses_the_false_one",
   "test_the_kernel_refuses_the_plan_that_copies",
 ]
+
+[[file]]
+path = "test_exposure.py"
+marker = "lean"
+why = "runs two certificates through the kernel: needs the Lean toolchain (elan) and a built library"
+tests = [
+  "test_the_kernel_abstains_on_a_claim_without_a_rule_and_refuses_the_accept",
+]

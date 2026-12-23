@@ -33,6 +33,7 @@
   "tests/test_errata.py": 0.2,
   "tests/test_estimates_a3.py": 0.0,
   "tests/test_evolution.py": 7.7,
+  "tests/test_exposure.py": 9.2,
   "tests/test_f0_faults.py": 9.0,
   "tests/test_family_wiring.py": 288.3,
   "tests/test_famscope_exclusions.py": 34.8,
