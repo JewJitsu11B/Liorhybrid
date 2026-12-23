@@ -33,7 +33,10 @@ pub fn ess(d: &D) -> R<()> {
             let have = (0..m).fold(Q::zero(), |s, k| s + &l[i][k] * &dv[k] * &l[j][k]);
             let twice = -(form(r[i], r[j]) + form(r[j], r[i]));
             if &have + &have != twice {
-                return fail("ldl_product", format!("twice the product is {} at ({i}, {j}), not {twice}", &have + &have));
+                return fail(
+                    "ldl_product",
+                    format!("twice the product is {} at ({i}, {j}), not {twice}", &have + &have),
+                );
             }
         }
     }
@@ -115,7 +118,10 @@ pub fn potential(d: &D) -> R<()> {
         for i in 0..q.len() {
             let (gain, moved) = (game.change(&game.u[i], &q, i, 0), game.change(&pot, &q, i, 0));
             if gain != moved {
-                return fail("potential_exact", format!("from {q:?}, player {i} gains {gain} with 0, the potential {moved}"));
+                return fail(
+                    "potential_exact",
+                    format!("from {q:?}, player {i} gains {gain} with 0, the potential {moved}"),
+                );
             }
         }
     }
@@ -136,7 +142,10 @@ pub fn no_potential(d: &D) -> R<()> {
         at = to(&at, who, a);
     }
     if total.is_zero() {
-        return fail("loop_sum_nonzero", format!("from {p:?}, the gains of player {i} with {a} and player {j} with {b} add up to 0"));
+        return fail(
+            "loop_sum_nonzero",
+            format!("from {p:?}, the gains of player {i} with {a} and player {j} with {b} add up to 0"),
+        );
     }
     Ok(())
 }
