@@ -224,6 +224,26 @@ def test_a_misspelled_kind_is_refused_twice() -> None:
         "uncovered: Q.inverse is registered but no family covers it, so it has no scope text"]
 
 
+@pytest.mark.parametrize("home,other", [("dominance", "pure_equilibria"), ("dominance", "dominance"),
+                                        ("interval_games", "mixed_equilibria")])
+def test_a_kind_listed_twice_is_refused(home: str, other: str) -> None:
+    """In two families decided by the same Z3 family, where no other rule notices it, or twice in one list."""
+    fams = _families()
+    ids = [str(f["id"]) for f in fams]
+    kind = fams[ids.index(home)]["specs"][0]
+    fams[ids.index(other)]["specs"].append(kind)
+    first, second = sorted((home, other), key=ids.index)
+    assert _scope_findings(fams, set(specs.SPECS)) == [
+        f"listed_twice: {kind} is listed in {first} and {second}; one scope text has to speak for a kind"]
+
+
+@pytest.mark.parametrize("limits", ["one matrix, never a rule", "", [], [" "], None, {"one matrix": 1}])
+def test_limits_that_are_not_a_list_of_texts_are_refused(limits: object) -> None:
+    fams = _families()
+    fams[0]["limits"] = limits
+    assert _scope_findings(fams, set(specs.SPECS)) == [f"no_limits: family {fams[0]['id']} states no claim or no limit"]
+
+
 @pytest.mark.parametrize("kind,want", [
     ("Q.trace", "uncovered: Q.trace is registered but no family covers it, so it has no scope text"),
     ("Q.lp_dual", "uncovered: Q.lp_dual is registered but no family covers it, so it has no scope text"),
