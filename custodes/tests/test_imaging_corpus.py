@@ -154,6 +154,13 @@ def test_a_composed_bound_holds_for_the_plan_in_the_files(name: str) -> None:
                 imaging_rules.check_composed(run_corpus.plan({**cert(name)["data"], **words, word: None}), F(value))
 
 
+def test_a_stage_of_kind_other_keeps_its_stated_factor() -> None:
+    e: dict[str, Any] = {"d0": "1", "kind": ["other"], "e_source": ["declared"], "e": ["1/2"], "L": ["2"], "kernel": [["1"]]}
+    assert run_corpus.plan(e) == imaging_rules.Chain(F(1), (
+        imaging_rules.Stage("other", "other", factor=F(2), e=F(1, 2), e_source="declared"),))
+    assert imaging_rules.composed_bound(run_corpus.plan(e)) == F(5, 2)
+
+
 def test_one_kernel_stands_for_sharpening_and_blurring() -> None:
     two = [run_corpus.stencil(*SHARPEN), run_corpus.stencil(*BLUR)]
     one = [run_corpus.stencil(*run_corpus.COMPOSED)]
@@ -264,11 +271,13 @@ def test_the_run_writes_the_file_that_it_checks(raw_only: Path, capsys: Capture)
     ('M = "7/8"\n', 'M = "3/4"\n', "DIFFERENCE pyramid_chained: M: the file says 3/4, the run gives 7/8"),
     ('M = "7/8"\n', "", "DIFFERENCE pyramid_chained: M: the file says None, the run gives 7/8"),
     ('t = "5"\n', 't = "5"\nnote = "x"\n', "DIFFERENCE chain_pass: note: the file says x, the run gives None"),
+    ('M = "2"\nt = "3/2"\n', 'M = "1"\nt = "2"\n',
+     "DIFFERENCE chain_fail: M: the file says 1, the run gives 2; t: the file says 2, the run gives 3/2"),
     ('slide_sha256 = "14b8', 'slide_sha256 = "24b8', "DIFFERENCE grid_edges: slide_hash_mismatch: edges_gray8"),
     ('name = "chain_fail"', 'name = "chain_fails"', "DIFFERENCE chain_fail: entry_missing"),
     ('name = "chain_fail"', 'name = "chain_fails"', "DIFFERENCE chain_fails: no run makes this entry"),
     ("# The inputs", "# Some inputs", "DIFFERENCE entries.toml: the text is not the one this program writes"),
-], ids=["number", "line gone", "line more", "hash", "missing", "stray", "comment"])
+], ids=["number", "line gone", "line more", "two numbers", "hash", "missing", "stray", "comment"])
 def test_a_changed_file_is_named(raw_only: Path, capsys: Capture, old: str, new: str, said: str) -> None:
     text = raw_only.read_text(encoding="utf-8")
     assert old in text
@@ -276,7 +285,7 @@ def test_a_changed_file_is_named(raw_only: Path, capsys: Capture, old: str, new:
     code, out = run(capsys, "--check")
     differences = [x for x in out if x.startswith("DIFFERENCE ")]
     assert code == 1 and said in differences and out[-1] == f"11 entries, {len(differences)} differences"
-    assert len(differences) == (2 if "chain_fail" in said else 1)
+    assert len(differences) == (2 if "chain_fails" in new else 1)
 
 
 # ------------------------------------------------------------------------------------------- the seven faults, each by its reason
@@ -394,11 +403,19 @@ def test_a_stage_with_more_error_than_on_record_is_refused(monkeypatch: Patch) -
     refused("shifts_rounded_once", exact="own_error_above_record: shifts_rounded_once, stage 0: measured 1/2, on record 1/4")
 
 
+def test_without_an_answer_of_the_second_program_nothing_is_confirmed(tmp_path: Path, monkeypatch: Patch) -> None:
+    monkeypatch.setattr(run_corpus, "CHECKER", tmp_path / "gone.py")
+    with pytest.raises(Refused, match="^claim_not_confirmed$") as e:
+        run_corpus.build("chain_pass")
+    assert e.value.where.startswith("chain_pass: ") and "gone.py" in e.value.where
+
+
 def test_a_wrong_cut_is_refused(monkeypatch: Patch) -> None:
     def cells(size: int, tile: int) -> tuple[list[int], list[int]]:
         return [0, tile + 1], [tile, size]
     monkeypatch.setattr(imaging, "cells", cells)
-    unconfirmed("grid_edges", "FAIL 1 tile_grid: tile_gap: ")
+    refused("grid_edges", exact="claim_not_confirmed: grid_edges: FAIL 1 tile_grid: tile_gap: columns [16, 17) lie in no tile, "
+            "45 pixels")
 
 
 def test_a_wrong_composed_bound_is_refused() -> None:

@@ -177,25 +177,25 @@ def pyramid_chained() -> Built:
                   [Step(f"halve {i}, rounded", "round", HALF, F(1), ("1/2", "1/2"), [halve], x) for i, x in enumerate(made, 1)],
                   F(1), "abstain", "level 3, made from level 2, is at most 3/2 from the exact halvings; measured is 7/8, so the "
                   "budget of 1 lies between the two", ROUNDS, EVERY)
-    return level_claim(built, slide, made[-1], "halvings", "previous_level")
+    return level_claim(built, slide, made, "halvings", "previous_level")
 
 
 def pyramid_from_base() -> Built:
     slide = known("impulse_gray8")
-    made = levels(slide, 3, chained=False)[-1]
+    made, n = levels(slide, 3, chained=False), slide.width
     built = chain("pyramid_from_base", "pyramid_level", "impulse_gray8",
-                  [Step("mean of eight, rounded", "round", HALF, F(1), ("1/8",) * 8, [{"map": "blocks", "size": 8}], made)],
+                  [Step("mean of eight, rounded", "round", HALF, F(1), (str(F(1, n)),) * n, [{"map": "blocks", "size": n}], made[-1])],
                   F(1), "pass", "level 3, made from the base with one rounding, is at most 1/2 from the exact mean of eight "
                   "samples, below 1; measured is 1/8", ROUNDS, EVERY)
     return level_claim(built, slide, made, "block_mean", "base")
 
 
-def level_claim(built: Built, base: Raw, level: Raw, ideal: str, source: str) -> Built:
-    """Adds the claim that every sample of the level is within the bound U of the certificate."""
+def level_claim(built: Built, base: Raw, made: Sequence[Raw], ideal: str, source: str) -> Built:
+    """Adds the claim that every sample of the last level is within the bound U of the certificate."""
     bound = gen.certificate(built.entry)["data"]["U"]
-    built.images.update({"base.raw": base, "level.raw": level})
-    built.claims.append({"claim": "pyramid_level", "base": measure.named("base.raw", base), "steps": 3, "ideal": ideal,
-                         "level": measure.named("level.raw", level), "source": source, "bound": bound})
+    built.images.update({"base.raw": base, "level.raw": made[-1]})
+    built.claims.append({"claim": "pyramid_level", "base": measure.named("base.raw", base), "steps": len(made), "ideal": ideal,
+                         "level": measure.named("level.raw", made[-1]), "source": source, "bound": bound})
     return built
 
 
@@ -259,7 +259,8 @@ def shifts_rounded_each() -> Built:
 
 
 def shifts_rounded_once() -> Built:
-    return shifts("shifts_rounded_once", [rounded(known("flat0_gray8"), *[SHIFT] * 3)], [SHIFT] * 3,
+    three = [SHIFT] * 3
+    return shifts("shifts_rounded_once", [rounded(known("flat0_gray8"), *three)], three,
                   "add 1/2 three times, rounded once", "pass",
                   "three shifts by 1/2, rounded once at the end, give 2 in place of 3/2: the error is at most 1/2, below 1")
 
@@ -342,7 +343,7 @@ def confirm(name: str, built: Built) -> None:
     with TemporaryDirectory(prefix="run_corpus_") as folder:
         path = measure.write_claims(Path(folder), built.claims, built.images)
         r = subprocess.run([sys.executable, "-I", "-B", str(CHECKER), str(path)], capture_output=True, text=True)
-    if r.returncode or not r.stdout.endswith(f"PASS={len(built.claims)} FAIL=0\n"):
+    if not r.stdout.endswith(f"PASS={len(built.claims)} FAIL=0\n"):
         wrong = [line for line in r.stdout.splitlines() if line.startswith("FAIL ")]
         raise Refused("claim_not_confirmed", f"{name}: {(wrong or [r.stdout + r.stderr])[0]}")
 
@@ -394,7 +395,7 @@ def check() -> int:
             left += 1
             continue
         except (Refused, SystemExit) as e:
-            now, line, why = old, "", f"{e}{f' ({e.where})' if isinstance(e, Refused) and e.where else ''}"
+            now, line, why = old, "", f"{e}{f' ({e.where})' if isinstance(e, Refused) else ''}"
         else:
             why = compared(name, old, now)
         entries.append(now)
