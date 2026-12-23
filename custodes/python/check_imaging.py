@@ -85,6 +85,7 @@ class Refusal(Exception):
 # ------------------------------------------------------------------------------------------- the form of a claim
 
 def shown(value: object) -> str:
+    """A value from outside, short and with every line break escaped, so that no claim can write a line of this output."""
     return repr(value)[:80]
 
 
@@ -201,17 +202,17 @@ class Files:
             while block := file.read(1 << 20):
                 state.update(block)
             if state.hexdigest() != digest:
-                raise Refusal("slide_hash_mismatch", f"{path} has {state.hexdigest()}, the claim says {shown(digest)}")
+                raise Refusal("slide_hash_mismatch", f"{shown(path)} has {state.hexdigest()}, the claim says {shown(digest)}")
             length = file.tell()
             file.seek(0)
             line = file.readline(100)
         head = HEAD.fullmatch(line)
         if head is None:
-            raise Refusal("raw_malformed", f"{path}: head line {shown(line)}")
+            raise Refusal("raw_malformed", f"{shown(path)}: head line {shown(line)}")
         width, height, channels, bits = map(int, head.groups())
         if length != len(line) + width * height * channels * bits // 8:
-            raise Refusal("raw_malformed", f"{path}: {length - len(line)} bytes of samples for {width} x {height}, "
-                                           f"channels {channels}, bits {bits}")
+            raise Refusal("raw_malformed", f"{shown(path)}: {length - len(line)} bytes of samples for {width} x "
+                                           f"{height}, channels {channels}, bits {bits}")
         return Image(path, self.source, len(line), width, height, channels, bits)
 
 
@@ -222,9 +223,9 @@ def below(folder: Path) -> Source:
     def source(path: str) -> BinaryIO:
         full = (root / path).resolve()
         if PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts or not full.is_relative_to(root):
-            raise Refusal("path_outside", path)
+            raise Refusal("path_outside", shown(path))
         if not full.is_file():
-            raise Refusal("file_missing", path)
+            raise Refusal("file_missing", shown(path))
         return full.open("rb")
     return source
 
@@ -481,7 +482,7 @@ def refusal(run: Callable[[], object]) -> str | None:
         run()
     except Refusal as no:
         return str(no)
-    except OSError as error:
+    except (OSError, RuntimeError) as error:       # the latter: a circle of links, up to Python 3.12
         return f"file_missing: {error}"
     except ValueError as error:        # a number with thousands of digits, or a path no system takes
         return f"value_malformed: {error}"

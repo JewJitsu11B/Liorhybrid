@@ -62,6 +62,10 @@ def ref(path: str, data: bytes) -> Claim:
     return {"path": path, "sha256": hashlib.sha256(data).hexdigest()}
 
 
+def digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value).encode()).hexdigest()[:16]
+
+
 def gray(width: int, height: int, samples: Sequence[int], bits: int = 8) -> bytes:
     """A raw file with one channel, written without the project's own writer."""
     return b"raw/1 %d %d 1 %d\n" % (width, height, bits) + b"".join(s.to_bytes(bits // 8, "big") for s in samples)
@@ -72,7 +76,7 @@ def gray(width: int, height: int, samples: Sequence[int], bits: int = 8) -> byte
 PLANTED = {   # name -> what the checker says, word for word
     "px_sample_changed": "pixel_mismatch: column 1, row 1, channel 0: 5 and 6",
     "px_shape": "shape_mismatch: 4 x 3, channels 1, bits 8 and 3 x 4, channels 1, bits 8",
-    "px_hash": "slide_hash_mismatch: count_changed has "
+    "px_hash": "slide_hash_mismatch: 'count_changed' has "
                + hashlib.sha256(gray(4, 3, [*range(11), 12])).hexdigest() + ", the claim says '"
                + hashlib.sha256(gray(4, 3, range(12))).hexdigest() + "'",
     "px_error_understated": "stage_error_understated: 1/2 at column 0, row 0, channel 0, the claim says 1/4",
@@ -101,6 +105,9 @@ def test_the_script_passes_with_its_counts_alone_and_twice(tmp_path: Path) -> No
 
 def test_every_planted_claim_is_refused_for_its_named_reason() -> None:
     images, hashes = CHK.built_in()
+    # every built-in number: the tables, and the images they name
+    files = sorted((name, data.hex(), hashes[name]) for name, data in images.items())
+    assert digest([CHK.GENUINE, CHK.PLANTED, files]) == "59c0047c4facea81"
     assert [row[0] for row in CHK.PLANTED] == list(PLANTED) and len(CHK.GENUINE) == 13
     for name, _how, want, claim in CHK.PLANTED:
         got = why(CHK.complete(claim, hashes), images)
@@ -179,13 +186,14 @@ def test_the_example_set_passes_until_one_byte_changes(tmp_path: Path) -> None:
     assert r.returncode == 0 and r.stderr == ""
     assert r.stdout.splitlines() == [*(f"ok {i} {kind}" for i, kind in enumerate(kinds, 1)), "PASS=13 FAIL=0"]
     claims = json.loads((folder / "claims.json").read_text(encoding="utf-8"))["claims"]
+    assert digest(claims) == "c07ca48ba18c0e17"
     assert [(c["e"], c["sum"]) for c in claims[1:6]] == [("1", "2"), ("1/2", "2"), ("1/2", "2"), ("2", "6"), ("128/257", "4210560/257")]
     assert [c.get("bound") for c in claims[6:9]] == ["3/2", None, "1"] and len(claims[10]["tiles"]) == 15
     raw = folder / "sharpen_actual.raw"
     raw.write_bytes(raw.read_bytes()[:-1] + b"\x65")
     r = run(SCRIPT, folder / "claims.json")
     assert r.returncode == 1 and r.stdout.splitlines()[-1] == "PASS=12 FAIL=1"
-    assert "FAIL 3 stage_error: slide_hash_mismatch: sharpen_actual.raw has " in r.stdout
+    assert "FAIL 3 stage_error: slide_hash_mismatch: 'sharpen_actual.raw' has " in r.stdout
 
 
 COUNT, WRONG = gray(4, 3, range(12)), gray(4, 3, [0, 1, 2, 3, 4, 6, 6, 7, 8, 9, 10, 11])
@@ -224,7 +232,8 @@ FORMS = [   # the text of a claims file that is refused as a whole, and the reas
 def test_a_file_of_another_form_is_refused(tmp_path: Path, text: str, reason: str) -> None:
     (tmp_path / "c.json").write_text(text, encoding="utf-8")
     r = run(SCRIPT, tmp_path / "c.json")
-    assert r.returncode == 1 and r.stdout.startswith(f"FAIL c.json: {reason}") and r.stdout.endswith("\nPASS=0 FAIL=1\n"), r.stderr
+    assert r.returncode == 1 and r.stdout.startswith(f"FAIL c.json: {reason}{'' if ':' in reason else ':'}"), r.stderr
+    assert r.stdout.endswith("\nPASS=0 FAIL=1\n")
     assert run(SCRIPT, tmp_path / "no.json").stdout.startswith("FAIL no.json: claims_malformed: ")
 
 
@@ -243,8 +252,16 @@ def test_a_path_stays_below_the_folder_of_the_claims(tmp_path: Path) -> None:
     assert said("sub/in.raw") == said("./sub/in.raw") == said("good_link.raw") == ""
     for path in ("../out.raw", "sub/../../out.raw", "sub/../sub/in.raw", str(tmp_path / "out.raw"),
                  str(folder / "sub" / "in.raw"), "link.raw"):
-        assert said(path) == f"path_outside: {path}"
-    assert said("sub/no.raw") == "file_missing: sub/no.raw" and said("sub") == "file_missing: sub"
+        assert said(path).startswith(f"path_outside: '{path[:70]}")
+    assert said("sub/no.raw") == "file_missing: 'sub/no.raw'" and said("sub") == "file_missing: 'sub'"
+    (folder / "circle.raw").symlink_to("circle.raw")
+    assert said("circle.raw").startswith("file_missing: ")
+    # no claim writes a line of the output, and none ends the run
+    claims = [{"claim": kind, "a": {"path": path, "sha256": ""}, "b": 0}
+              for kind in ("pixel_equality", "x\nok 9") for path in ("x\nok 9", "../\udc80")]
+    r = run(SCRIPT, claims_file(folder, claims, {}))
+    assert r.returncode == 1 and [x.split(":")[0] for x in r.stdout.splitlines()] == [
+        "FAIL 1 pixel_equality", "FAIL 2 pixel_equality", "FAIL 3 claim", "FAIL 4 claim", "PASS=0 FAIL=4"]
     assert said("a\0b").startswith("value_malformed: ") and said(1).startswith("value_malformed: ")
 
 
@@ -255,7 +272,7 @@ def test_a_path_stays_below_the_folder_of_the_claims(tmp_path: Path) -> None:
 def test_a_file_that_is_no_raw_file_is_refused(data: bytes) -> None:
     good = b"raw/1 1 1 1 8\n\0"
     assert why({"claim": "pixel_equality", "a": ref("a", good), "b": ref("a", good)}, {"a": good}) == ""
-    assert why({"claim": "pixel_equality", "a": ref("a", data), "b": ref("a", data)}, {"a": data}).startswith("raw_malformed: a: ")
+    assert why({"claim": "pixel_equality", "a": ref("a", data), "b": ref("a", data)}, {"a": data}).startswith("raw_malformed: 'a': ")
 
 
 # ------------------------------------------------------------------------------------------- the form of a claim
@@ -272,23 +289,28 @@ MALFORMED: list[tuple[object, str]] = [
     ({"a": 1}, "key_missing: claim"), (7, "value_malformed"), (None, "value_malformed"),
     *(({**STAGE, "e": e}, "fraction_malformed") for e in (
         "2/2", "1.0", "+1", " 1", "1 ", "01", "-0", "0/1", "1/0", "1/-1", "1e0", "", "\u0661", "1\n", 1, 1.0, None, True)),
-    ({**STAGE, "sum": 2}, "fraction_malformed"), ({**STAGE, "e_source": None}, "e_source_unknown"),
+    ({**STAGE, "sum": 2}, "fraction_malformed: sum is a canonical fraction as a string, not 2"),
+    ({**STAGE, "e_source": None}, "e_source_unknown"),
     ({**STAGE, "e": "1" * 5000}, "value_malformed"),
     ({**STAGE, "input": "a"}, "value_malformed"), ({**STAGE, "input": {"path": "a"}}, "key_missing: sha256"),
     ({**STAGE, "input": {**ref("a", b""), "size": 1}}, "key_unknown: 'size'"),
     ({**STAGE, "input": {"path": "a", "sha256": 1}}, "value_malformed"),
-    ({**STAGE, "ideal": "identity"}, "value_malformed"), ({**STAGE, "ideal": ["identity"]}, "value_malformed"),
+    ({**STAGE, "ideal": "identity"}, "value_malformed: ideal is a list, not 'identity'"),
+    ({**STAGE, "ideal": ["identity"]}, "value_malformed"),
     ({**STAGE, "ideal": [{}]}, "key_missing: map"), ({**STAGE, "ideal": [{"map": "gamma"}]}, "map_unknown"),
     ({**STAGE, "ideal": [{**STENCIL, "border": "mirror"}]}, "map_unknown"),
     ({**STAGE, "ideal": [{**STENCIL, "axis": "z"}]}, "map_unknown"),
     ({**STAGE, "ideal": [{k: v for k, v in STENCIL.items() if k != "border"}]}, "key_missing: border"),
     ({**STAGE, "ideal": [{**STENCIL, "kernel": ["1", "0"]}]}, "map_unknown"),
     ({**STAGE, "ideal": [{**STENCIL, "kernel": []}]}, "map_unknown"),
-    ({**STAGE, "ideal": [{**STENCIL, "kernel": [1]}]}, "fraction_malformed"),
+    ({**STAGE, "ideal": [{**STENCIL, "kernel": [1]}]}, "fraction_malformed: a weight is a canonical fraction as a string, not 1"),
     ({**STAGE, "ideal": [{**STENCIL, "size": 1}]}, "key_unknown"),
     ({**STAGE, "ideal": [{"map": "affine", "factor": "1"}]}, "key_missing: offset"),
-    ({**STAGE, "ideal": [{"map": "affine", "factor": 0.5, "offset": "0"}]}, "fraction_malformed"),
-    ({**STAGE, "ideal": [{"map": "affine", "factor": "1", "offset": "1/2/3"}]}, "fraction_malformed"),
+    ({**STAGE, "ideal": [{"map": "affine", "factor": 0.5, "offset": "0"}]}, "fraction_malformed: factor is "),
+    ({**STAGE, "ideal": [{"map": "affine", "factor": "1", "offset": "1/2/3"}]}, "fraction_malformed: offset is "),
+    ({**STAGE, "ideal": [{"map": "table", "entries": [0] * 256}]}, "fraction_malformed: an entry is "),
+    ({**STAGE, "ideal": [{"map": "table", "entries": "0"}]}, "value_malformed: entries is a list"),
+    ({**STAGE, "ideal": [{**STENCIL, "kernel": "1"}]}, "value_malformed: kernel is a list"),
     ({**STAGE, "ideal": [{"map": "table", "entries": ["0"] * 255}]}, "map_unknown"),
     ({**STAGE, "ideal": [{"map": "table", "entries": ["0"] * 257}]}, "map_unknown"),
     ({**STAGE, "ideal": [STENCIL, {"map": "table", "entries": ["0"] * 100}]}, "map_unknown: a table without an entry for 100"),
@@ -296,13 +318,14 @@ MALFORMED: list[tuple[object, str]] = [
      "map_unknown: a table without an entry for 100/3"),
     ({**STAGE, "ideal": [{"map": "affine", "factor": "-1", "offset": "0"}, {"map": "table", "entries": ["0"] * 256}]},
      "map_unknown: a table without an entry for -100"),
-    ({**STAGE, "ideal": [{"map": "blocks", "size": 0}]}, "value_malformed"),
+    ({**STAGE, "ideal": [{"map": "blocks", "size": 0}]}, "value_malformed: size is a whole number from 1 on, not 0"),
     ({**STAGE, "ideal": [{"map": "blocks", "size": "2"}]}, "value_malformed"),
     ({**STAGE, "ideal": [{"map": "blocks", "size": 2}]}, "shape_mismatch"),
-    ({**LEVEL, "ideal": "mean"}, "ideal_unknown"), ({**LEVEL, "source": "level_2"}, "source_unknown"),
-    ({**LEVEL, "steps": -1}, "value_malformed"),
+    ({**LEVEL, "ideal": "mean"}, "ideal_unknown: 'mean' is none of block_mean, halvings"),
+    ({**LEVEL, "source": "level_2"}, "source_unknown"),
+    ({**LEVEL, "steps": -1}, "value_malformed: steps is a whole number from 0 on, not -1"),
     ({**LEVEL, "steps": 3.0}, "value_malformed"), ({**LEVEL, "steps": True}, "value_malformed"),
-    ({**LEVEL, "bound": 1}, "fraction_malformed"),
+    ({**LEVEL, "bound": 1}, "fraction_malformed: bound is "),
     ({**LEVEL, "steps": 2}, "level_size_mismatch: 1 x 1, not 2 x 1"), ({**LEVEL, "bound": "6/7"}, "level_error_understated"),
     ({**TILED, "columns": [[0, 4], [4, 4], [4, 10]]}, "tile_empty"),
     ({**TILED, "columns": [[0, 4], [8, 4], [4, 10]]}, "tile_empty"),
@@ -313,13 +336,15 @@ MALFORMED: list[tuple[object, str]] = [
     ({**TILED, "columns": [[0, 10], [2, 4]]}, "tile_overlap: columns [2, 4) lie in two tiles, 14 pixels"),
     ({**TILED, "rows": [[0, 7], [0, 7]]}, "tile_overlap: rows [0, 7) lie in two tiles, 70 pixels"),
     ({**TILED, "columns": [[0, 4, 1], [4, 10]]}, "value_malformed"),
-    ({**TILED, "columns": [[0, 4.0], [4, 10]]}, "value_malformed"),
+    ({**TILED, "columns": [[0, 4.0], [4, 10]]}, "value_malformed: columns is a whole number, not 4.0"),
     ({**TILED, "columns": [[False, 4], [4, 10]]}, "value_malformed"),
+    ({**TILED, "tiles": 6}, "value_malformed: tiles is a list"),
     ({**TILED, "tiles": []}, "tile_count_mismatch: 0 tiles for 3 columns and 2 rows"),
     ({**TILED, "tiles": [ref("g.raw", GRID)] * 6}, "tile_mismatch: tile 0 (column 0, row 0 of the grid) is 10 x 7, channels 1, bits 8, "
                                                    "its place is 4 x 4, channels 1, bits 8"),
     ({**FACTOR, "level_size": [0, 35]}, "value_malformed"), ({**FACTOR, "level_size": [25000]}, "value_malformed"),
-    ({**FACTOR, "factor": ["2"]}, "value_malformed"), ({**FACTOR, "factor": [4, 2]}, "fraction_malformed"),
+    ({**FACTOR, "factor": ["2"]}, "value_malformed: factor is a list of 2, not ['2']"),
+    ({**FACTOR, "factor": [4, 2]}, "fraction_malformed: a factor is "),
 ]
 
 
@@ -328,7 +353,7 @@ def test_a_malformed_claim_is_refused_by_name(claim: object, reason: str) -> Non
     images = {**STAGE_FILES, **IMAGES}
     assert [why(good, images) for good in (STAGE, LEVEL, TILED, FACTOR)] == [""] * 4
     got = why(claim, images)
-    assert got.startswith(reason) and ": " in got
+    assert got.startswith(reason) and got.split(": ")[0] == reason.split(":")[0] and ": " in got
 
 
 # ------------------------------------------------------------------------------------------- what each kind decides
@@ -358,6 +383,33 @@ def test_a_bound_may_be_larger_and_a_measured_error_may_not() -> None:
             assert why({**STAGE, "sum": total, "e_source": source}, STAGE_FILES) == (
                 f"stage_sum_mismatch: the differences add up to 2, the claim says {total}")
     assert why({k: v for k, v in STAGE.items() if k != "sum"}, STAGE_FILES) == ""
+
+
+def test_the_place_that_is_named_is_the_first_one_with_the_largest_error() -> None:
+    flat, off = Raw(3, 3, 3, 8, (9,) * 27), [9] * 27
+    off[13], off[16], off[25] = 10, 5, 13        # row 1: channel 1 of columns 1 and 2, row 2: channel 1 of column 2
+    a, b = raw_bytes(flat), raw_bytes(Raw(3, 3, 3, 8, tuple(off)))
+    claim = {**STAGE, "input": ref("a", a), "actual": ref("b", b), "sum": "9"}
+    assert why({**claim, "e": "4"}, {"a": a, "b": b}) == ""
+    assert why({**claim, "e": "1"}, {"a": a, "b": b}) == (
+        "stage_error_understated: 4 at column 2, row 1, channel 1, the claim says 1")
+
+
+def test_a_table_after_another_map_and_the_smallest_sizes() -> None:
+    """Later in an ideal a table needs an entry for every value that arrives, and no more."""
+    given = Raw(3, 1, 1, 8, (0, 10, 20))
+    maps: list[Claim] = [{"map": "affine", "factor": "1/10", "offset": "0"}, {"map": "table", "entries": ["7", "5/2", "1"]}]
+    assert measure.apply(maps, given) == [7, Fraction(5, 2), 1]
+    actual = Raw(3, 1, 1, 8, (7, 3, 1))
+    claim = measure.measure_stage("t", given, actual, maps)
+    assert claim["e"] == claim["sum"] == "1/2"
+    assert why(claim, {"t_input.raw": raw_bytes(given), "t_actual.raw": raw_bytes(actual)}) == ""
+    for factor in ("1/20", "-1/10", "3/20"):    # a value between two entries, below the first, above the last
+        with pytest.raises(Refused, match="^map_unknown$"):
+            measure.apply([{**maps[0], "factor": factor}, maps[1]], given)
+        assert why({**claim, "ideal": [{**maps[0], "factor": factor}, maps[1]]},
+                   {"t_input.raw": raw_bytes(given), "t_actual.raw": raw_bytes(actual)}).startswith("map_unknown: ")
+    assert why({"claim": "level_factor", "base_size": [2, 1], "level_size": [1, 1], "factor": ["2", "1"]}, {}) == ""
 
 
 def test_the_place_and_the_direction_of_a_kernel() -> None:
@@ -394,6 +446,15 @@ def test_a_level_against_both_ideals() -> None:
         small = dark if steps == 0 else gray(1, 1, [0])
         for ideal in ("halvings", "block_mean"):
             assert why({**claim, "level": ref("b", small), "steps": steps, "ideal": ideal, "bound": "0"}, {"a": dark, "b": small}) == ""
+
+
+def test_the_geometry_of_a_whole_slide() -> None:
+    """100,001 pixels in tiles of 256: 390 full columns and one of 161. No image of this size is made."""
+    wide = CHK.cut(100001, 256)
+    assert len(wide) == 391 and wide[389:] == [[99584, 99840], [99840, 100001]]
+    assert CHK.intervals(wide, "columns", 100001, 100001) == [(a, b) for a, b in wide]
+    assert CHK.refusal(lambda: CHK.intervals(wide[:7] + wide[8:], "columns", 100001, 100001)) == (
+        "tile_gap: columns [1792, 2048) lie in no tile, 25600256 pixels")
 
 
 def test_a_grid_in_any_order_and_with_its_tiles() -> None:
