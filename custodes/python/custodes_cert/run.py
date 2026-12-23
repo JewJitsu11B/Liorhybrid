@@ -82,11 +82,15 @@ def classify_failure(log: str, returncode: int | None) -> tuple[str, str]:
     return "ERROR", "no refusal marker"
 
 
+def _limit(max_heartbeats: int | None) -> str:
+    """The heartbeat limit in force, in words."""
+    return (f"its declared limit of {max_heartbeats}" if max_heartbeats is not None
+            else f"Lean's default limit of {heartbeats.DEFAULT} (no max_heartbeats declared)")
+
+
 def _heartbeats_reason(log: str, max_heartbeats: int | None) -> str:
-    limit = (f"its declared limit of {max_heartbeats}" if max_heartbeats is not None
-             else f"Lean's default limit of {heartbeats.DEFAULT} (no max_heartbeats declared)")
     first = next((ln for ln in log.splitlines() if heartbeats.exceeded(ln)), "")
-    return f"{heartbeats.R_EXCEEDED}: the check used more than {limit} heartbeats: {first}"
+    return f"{heartbeats.R_EXCEEDED}: the check used more than {_limit(max_heartbeats)} heartbeats: {first}"
 
 
 def _failed_check(src: str, f: Path, log: str) -> re.Match[str] | None:
@@ -113,7 +117,14 @@ def _not_refuted(f: Path, timeout: int, lean_dir: Path, max_heartbeats: int | No
     if r.returncode != 0 or ": error" in answer:
         verdict, cause = classify_failure(answer, r.returncode)
         first = next((ln for ln in answer.splitlines() if ": error" in ln), "no error line")
-        return f"{cause}: {first}" if verdict == "ERROR" else f"the kernel refuses the negation too: {first}"
+        if verdict == "ERROR":
+            return f"{cause}: {first}"
+        if verdict == UNSETTLED and not cause.startswith("(kernel)"):
+            # Lean prints this text in place of the kernel's own error, also when the kernel ran out of heartbeats. A
+            # closed check has a value, so when neither question was accepted a limit most likely stopped the kernel.
+            return ("the kernel evaluated neither the check nor its negation to true; the likely cause is "
+                    f"{_limit(max_heartbeats)} heartbeats: {first}")
+        return f"the kernel refuses the negation too: {first}"
     m = re.search(r"refuted' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])", answer)
     if m is None:
         return "axiom audit output missing"

@@ -20,6 +20,7 @@ import os
 import shutil
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -28,7 +29,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from custodes_cert import run as crun, selftest  # noqa: E402
+from custodes_cert import run as crun, selftest, specs  # noqa: E402
 sys.path.insert(0, str(ROOT))
 from gates import famcheck_check  # noqa: E402
 from gates.common import GateError  # noqa: E402
@@ -125,6 +126,8 @@ class Done:
         self.returncode, self.stdout, self.stderr = returncode, stdout, ""
 
 
+# The reason when Lean's text shows a value for neither question. That text stands in place of the kernel's own error.
+NEITHER = "the kernel evaluated neither the check nor its negation to true; the likely cause is"
 PROVED = Done(0, "'CustodesRun.C0.refuted' depends on axioms: [propext,\n Classical.choice,\n Quot.sound]\n")
 
 
@@ -165,8 +168,10 @@ def test_second_question_negates_the_statement_that_failed_first(
     (Done(0, ""), "ERROR", "axiom audit output missing"),
     (Done(1, f"y:5:9: error: {FALSE}\n" + PROVED.stdout), "ERROR",
      f"the kernel refuses the negation too: y:5:9: error: {FALSE}"),
-    (Done(1, f"y:5:9: error: {STUCK}\n"), "ERROR", f"the kernel refuses the negation too: y:5:9: error: {STUCK}"),
-    (Done(0, f"y:5:9: error: {STUCK}\n" + PROVED.stdout), "ERROR", "the kernel refuses the negation too"),
+    (Done(1, f"y:5:9: {KERNEL_REFUSAL}\n"), "ERROR",
+     "the kernel refuses the negation too: y:5:9: error: (kernel) application type mismatch"),
+    (Done(1, f"y:5:9: error: {STUCK}\n"), "ERROR", f"{NEITHER} its declared limit of 5000 heartbeats: y:5:9: error: {STUCK}"),
+    (Done(0, f"y:5:9: error: {STUCK}\n" + PROVED.stdout), "ERROR", NEITHER),
     (Done(1, PROVED.stdout), "ERROR", "no refusal marker: no error line"),
     (Done(1, "y:5:9: error: (kernel) deterministic timeout\n"), "ERROR",
      "heartbeats-exceeded: the check used more than its declared limit of 5000 heartbeats"),
@@ -174,8 +179,8 @@ def test_second_question_negates_the_statement_that_failed_first(
     (Done(-9, PROVED.stdout), "ERROR", "killed (exit code -9)"),
     (subprocess.TimeoutExpired("lean", 60), "ERROR", "timeout after 60s"),
     (FileNotFoundError("lake"), "ERROR", "infrastructure: could not start Lean (lake)")],
-    ids=["proved", "proved_without_axioms", "proved_by_sorry", "no_axiom_line", "check_is_true", "stuck_again",
-         "error_with_exit_0", "exit_1_without_error", "heartbeats", "deep_recursion", "killed", "time_limit",
+    ids=["proved", "proved_without_axioms", "proved_by_sorry", "no_axiom_line", "check_is_true", "kernel_refuses",
+         "stuck_again", "error_with_exit_0", "exit_1_without_error", "heartbeats", "deep_recursion", "killed", "time_limit",
          "not_started"])
 def test_outcomes_of_the_second_question(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answer: Done | Exception,
                                          verdict: str, cause: str) -> None:
@@ -232,7 +237,8 @@ def test_run_cert_refuted_by_the_kernel_is_reject(monkeypatch: pytest.MonkeyPatc
 @pytest.mark.parametrize("second, reason", [
     ("exit 1", "no refusal marker"), ("exec sleep 30", "timeout after 3s"), ("kill -9 $$", "killed (exit code -9)"),
     ("echo 'y:1:1: error: (kernel) deterministic timeout'; exit 1", "heartbeats-exceeded: the check used more than "
-     "Lean's default limit")])
+     "Lean's default limit"),
+    (f"echo 'y:1:1: error: {STUCK}'; exit 1", f"{NEITHER} Lean's default limit of 200000 (no max_heartbeats declared)")])
 def test_run_cert_refusal_not_settled_is_error(monkeypatch: pytest.MonkeyPatch, second: str, reason: str) -> None:
     monkeypatch.setenv("SECOND", second)
     v = run_with_lean(monkeypatch, TWO_ANSWERS, timeout=3)
@@ -310,6 +316,23 @@ def test_wrong_certificate_with_an_open_text_is_refuted_by_the_kernel(name: str,
     wrong = next(c for _family, text, c in selftest.variants(cert) if text == label)
     v = crun.run_cert(wrong)
     assert v["verdict"] == "REJECT" and v["cause"].startswith("the kernel evaluated the check to false (theorem "), v
+
+
+@pytest.mark.lean_kernel
+@pytest.mark.skipif(shutil.which("lake") is None, reason="needs lake (the kernel is asked three times)")
+def test_true_certificate_beyond_the_heartbeat_limit_is_not_called_refused() -> None:
+    """A = M M^T + 1 (20 x 20) is positive definite. Under a limit of 10000 the kernel runs out of heartbeats in both
+    questions, and Lean prints only that it "failed to reduce" (measured: from 7000 to 13000; 5000 and 6000 name the
+    timeout). The reason must not say that the kernel refused anything, and it names the limit. Under Lean's default
+    limit the same certificate is accepted, so the limit is the cause."""
+    n = 20
+    m = [[(3 * i + 5 * j * j + i * j) % 19 - 9 for j in range(n)] for i in range(n)]
+    cert = specs.produce("Q.posdef", [[Fraction(sum(x * y for x, y in zip(r, s)) + (i == j)) for j, s in enumerate(m)]
+                                      for i, r in enumerate(m)])
+    v = crun.run_cert(cert, max_heartbeats=10000)
+    assert v["verdict"] == "ERROR" and v["reason"].startswith(f"{NEITHER} its declared limit of 10000 heartbeats: "), v
+    assert STUCK in v["cause"] and "the check was not evaluated (theorem cert)" in v["reason"], v
+    assert crun.run_cert(cert)["verdict"] == "ACCEPT"
 
 
 # ---------------------------------------------------------------- D2
