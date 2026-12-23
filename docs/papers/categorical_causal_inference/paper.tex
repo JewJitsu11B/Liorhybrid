@@ -39,6 +39,10 @@
 \newcommand{\then}{\mathbin{;}}
 \newcommand{\id}{\mathrm{id}}
 \newcommand{\doo}{\mathrm{do}}
+\newif\ifmarked\ifdefined\markedversion\markedtrue\fi % pdflatex '\def\markedversion{}\input{paper}' shows the additions in red
+\definecolor{addition}{HTML}{C00000}
+\newcommand{\added}[1]{\ifmarked{\leavevmode\color{addition}#1}\else#1\fi}
+\newenvironment{addition}{\ifmarked\color{addition}\fi}{\par}
 \newcommand{\Iv}[1]{[#1]}
 \newcommand{\Tot}{T}
 \newcommand{\R}{\mathbb R}
@@ -87,7 +91,7 @@
 
 \title[But for the Strings]{But for the Strings;\\ Or a Categorical Restatement of Causal Inference}
 \author{Sam Leizerman}
-\dedicatory{\upshape\normalsize LIOR Research Initiative \textperiodcentered{} Draft, December 22, 2026\\
+\dedicatory{\upshape\normalsize LIOR Research Initiative \textperiodcentered{} Draft, December 23, 2026\ifmarked\ (additions in red)\fi\\
 \href{mailto:samleizerman@outlook.com}{samleizerman@outlook.com} \textperiodcentered{} \orcidlink{0009-0000-0133-2291}\,\href{https://orcid.org/0009-0000-0133-2291}{ORCID 0009-0000-0133-2291}}
 
 \begin{abstract}
@@ -95,7 +99,7 @@ Let a causal model be a finite list of random mechanisms, each reading the outpu
 a composite of morphisms in the category of finite sets and stochastic matrices, such a model is a wiring diagram, and an
 intervention is one operation on the diagram: cut the wire into a variable and attach a constant. We state
 and prove, over finite sets, the results that make this operation useful. An intervention gives a probability law and leaves the past of the intervened variable unchanged. In the back-door and front-door models its effect is computed from observed data by the corresponding formula under stated positivity conditions, and with a hidden common cause and no mediator no formula in the observed law gives it for every model; the front-door formula is a kernel followed by a back-door formula. A causal quantity is identified exactly when it factors through the observation map, and
-otherwise the sharp answer is the image of a fiber. The double difference of two groups in two periods is the integral, over the unit square, of the mixed partial derivative of any sufficiently smooth extension of the four means, and, without anticipation or interference, it equals the effect on the treated exactly when the double difference of the untreated mean outcomes is zero. Regression discontinuity, kink and interrupted-series designs have the same form with other operators; mediation, Sobel's test, instruments and linear time series are treated beside them. Composite effects are sums over directed paths in any
+otherwise the sharp answer is the image of a fiber. \added{Qualitative findings enter as constraints on a list of candidate explanations: round by round they can tighten the bounds on a quantity without being given a probability, and when no candidate is left, the smallest conflicts among the inputs say what can be withdrawn, though not which input is wrong. Withdrawing one of several consistent findings can leave a conclusion open but never refutes it, and telling which conclusions become open takes a record of what they rest on. When findings are withdrawn, come late, reach the present by routes that disagree or fade with age, the candidates left no longer suffice as the state of the inquiry, and we say what does. }The double difference of two groups in two periods is the integral, over the unit square, of the mixed partial derivative of any sufficiently smooth extension of the four means, and, without anticipation or interference, it equals the effect on the treated exactly when the double difference of the untreated mean outcomes is zero. Regression discontinuity, kink and interrupted-series designs have the same form with other operators; mediation, Sobel's test, instruments and linear time series are treated beside them. Composite effects are sums over directed paths in any
 commutative semiring, and paths cannot cancel when the weights are nonnegative reals but can cancel over every nonzero commutative ring. A process with
 memory is a memoryless process on its histories, and eliminating the hidden variables of a linear system produces a memory kernel that is a sum over the paths through them. As a benchmark we reproduce, in exact fractions, a published
 smoking--tar--cancer example and list each disagreement with the printed numbers. Thirteen published studies are then recomputed from their data or printed tables with the same formulas and, where a curve is fitted, the source's own estimator; most printed results are recovered, and every disagreement found with a number quoted from them is reported. We apply the same calculus
@@ -119,7 +123,7 @@ formulas of causal inference, to physics, computing and economics, and to ordina
 \subsection*{What is and is not new}
 No theorem here is claimed as new. Back-door and front-door adjustment are due to Pearl
 \cite{pearl1995diagrams}, the treatment of time-varying exposures to Robins \cite{robins1986new}, path tracing
-to Sewall Wright \cite{wright1934method}, and the bounds of Theorem~\ref{thm:frechet} to Fr\'echet \cite{frechet1951tableaux}; the sources of the designs in Section~\ref{sec:designs} are cited there. Epidemiologists had long estimated the probability that an exposure caused a given case \cite[pp.~293--294]{tian2000probabilities}; its bounds are due to Robins and Greenland \cite{robins1989probability}, Pearl \cite{pearl1999probabilities} and Tian and Pearl \cite{tian2000probabilities}; the test for several sufficient causes to Hart and Honor\'e and to R.~W.~Wright \cite{wright1985causation}. The legal rules of Section~\ref{sec:law} belong to the courts and to the Restatement and are cited there. The categorical
+to Sewall Wright \cite{wright1934method}, and the bounds of Theorem~\ref{thm:frechet} to Fr\'echet \cite{frechet1951tableaux}; the sources of the designs in Section~\ref{sec:designs} are cited there. Epidemiologists had long estimated the probability that an exposure caused a given case \cite[pp.~293--294]{tian2000probabilities}; its bounds are due to Robins and Greenland \cite{robins1989probability}, Pearl \cite{pearl1999probabilities} and Tian and Pearl \cite{tian2000probabilities}; the test for several sufficient causes to Hart and Honor\'e and to R.~W.~Wright \cite{wright1985causation}. \added{Keeping several hypotheses and eliminating among them is the advice of Chamberlin \cite{chamberlin1890method} and Platt \cite{platt1964strong}, and the tests of Section~\ref{sec:next} are those of process tracing \cite{vanevera1997guide}; the use of smallest conflicts is due to Reiter \cite{reiter1987theory}, and records of what a conclusion rests on are the subject of truth maintenance \cite{doyle1979truth,dekleer1986assumption}; that two pasts are the same if no future tells them apart is Nerode's idea \cite{nerode1958linear}, and holonomy is a notion of geometry \cite{ambrose1953theorem}. }The legal rules of Section~\ref{sec:law} belong to the courts and to the Restatement and are cited there. The categorical
 formulation is due to Fong \cite{fong2013causal}, Cho and Jacobs \cite{cho2019disintegration}, Fritz \cite{fritz2020synthetic} and
 Jacobs, Kissinger and Zanasi \cite{jacobs2019surgery}, and is developed much further in
 \cite{yin2022markov,lorenz2023causal,fritz2023dsep,cakiqi2025algorithmic}. Formal proofs exist as well. Three Lean~4 libraries contain adjustment formulas \cite{tan2026causalsmith,sophie2026causal,causallib2026}; Sophie's library \cite{sophie2026causal} also contains the failure of identification with a hidden common cause and the formula for time-varying treatments, and Tan and Syrgkanis \cite{tan2026causalsmith} report non-identification proofs and dynamic-treatment designs; causal reasoning in a Markov
@@ -143,7 +147,7 @@ does categorical causal inference. The claim is half right. Table~\ref{tab:statu
   (Proposition~\ref{prop:twice}), and, for two-valued variables, the exact interval that remains when the front-door positivity condition fails (Proposition~\ref{prop:nopos}).
 \item Section~\ref{sec:bench}: an exact replication of a published benchmark, with every discrepancy found and its reason, likely reason, or a statement that it is unexplained, and
   two applications of the adjustment formulas to real counts.
-\item Section~\ref{sec:ident}: identification as factorization, sharp partial answers, and consistent pieces with no whole.
+\item Section~\ref{sec:ident}: identification as factorization, sharp partial answers, and consistent pieces with no whole\added{; qualitative findings that narrow a list of candidates in rounds (Theorem~\ref{thm:rounds}), what an empty list does and does not show (Theorem~\ref{thm:conflict}), what a withdrawn finding does to earlier conclusions (Theorem~\ref{thm:withdraw}), what an inquiry has to remember when findings are withdrawn, come late, arrive by different routes or fade (Theorems~\ref{thm:file}, \ref{thm:route} and~\ref{thm:fading}), bounds that hold although some findings are wrong (Theorem~\ref{thm:tolerant}), and which record to look for next (Proposition~\ref{prop:records})}.
 \item Section~\ref{sec:did}: differences in differences as a mixed difference, its exact relation to the mixed partial derivative, and the same quantity as a boundary integral, for two or more differences (Theorem~\ref{thm:stokes}), and parallel trends as the vanishing of the mixed difference of the untreated means (Theorem~\ref{thm:did}).
 \item Section~\ref{sec:paths}: paths as sums over routes, in any commutative semiring.
 \item Section~\ref{sec:memory}: processes with memory, hidden variables as a source of memory, and treatments given over time.
@@ -164,7 +168,7 @@ The title joins the but-for test of Section~\ref{sec:law} to the strings of stri
 \subsection*{Status of statements}
 A result is either proved in the text or carries a tag. [Lean: \texttt{name}] means that the statement as written
 is a type-checked Lean~4 theorem whose axioms are among \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound};
-the prefixes \texttt{Id}, \texttt{Di}, \texttt{Pa}, \texttt{Me}, \texttt{Ga}, \texttt{Be}, \texttt{Np}, \texttt{St}, \texttt{De} and \texttt{La} name the file (Appendix~\ref{app:formal}).
+the prefixes \texttt{Id}, \added{\texttt{Ro},} \texttt{Di}, \texttt{Pa}, \texttt{Me}, \texttt{Ga}, \texttt{Be}, \texttt{Np}, \texttt{St}, \texttt{De} and \texttt{La} name the file (Appendix~\ref{app:formal}).
 [Computation: \texttt{file}] means exact rational or symbolic computation or, for the rejection rate of Sobel's test in Section~\ref{sec:sobel}, interval arithmetic with certified error bounds. [Numerical: \texttt{file}] marks the likelihood fits, which are done in ordinary floating point. Every figure says in its caption what it is: a \emph{diagram} (structure only), a \emph{toy sketch} (shapes drawn by hand, no numbers), \emph{invented numbers} (exact arithmetic on a made-up table or model), an \emph{exact curve} (a formula, no data) or \emph{real data} (published data or printed results). Nothing in a figure marked \emph{real data} was invented or simulated for this paper. One source, the public death records behind Figure~\ref{fig:pain}, contains some synthetic values put there by the agency that releases it (Section~\ref{sec:pain}). Remarks make no mathematical claim beyond
 what they cite, and shaded boxes make no claims at all. The variables of a model, the matrices in a product and the entries of a history are numbered from $1$ here and from $0$ in Lean; times, treatments given over time and the points of a route are numbered from $0$ in both.
 Probabilities in the theorems and in the invented examples are written as exact fractions; decimals appear next to a fraction, as a quotation of
@@ -541,6 +545,218 @@ The middle one is not an admission of defeat. It proves that more data of the sa
 
 The triangle is what trouble looks like when every pair of witnesses is consistent and the three together are not. Three people cannot each disagree with both of the others when there are only two opinions to hold.
 \end{plain}
+
+\begin{addition}
+\subsection{Narrowing the candidates in rounds}\label{sec:rounds}
+
+More data of the same kind cannot separate the models of one fiber. A date, a receipt, a witness or a known mechanism sometimes can. Such a finding has no number, but it rules something out, and that is enough to calculate with.
+
+\begin{definition}[worlds, findings, rounds]\label{def:rounds}
+Let $W$ be a set. Its members are called \emph{worlds}; a world is one complete explanation of a case, with its mechanism, persons, times and size of effect. A \emph{list of candidates} is a set $H_0\subseteq W$. A \emph{finding} is a set $C\subseteq W$: the worlds in which it can stand. Findings $C_1,C_2,\dots$ give the rounds $H_k=H_{k-1}\cap C_k$. For a quantity of interest $\theta\colon W\to\Theta$, the \emph{answer after $k$ rounds} is the set $\theta(H_k)$.
+\end{definition}
+
+An explanation is a set of worlds, and if it has several elements it is the intersection of their sets. It is still in the running after $k$ rounds if one world of $H_k$ belongs to it. So its elements must hold jointly, of one and the same world. That each of them holds in some world is not enough, just as a killing by one person and the intent of another do not make a murder.
+
+\begin{theorem}[rounds]\label{thm:rounds}
+Let $H_0$, $C_1,C_2,\dots$ and $\theta$ be as in Definition~\ref{def:rounds}, and let $k\le l$.
+\begin{enumerate}
+\item $H_k=H_0\cap C_1\cap\dots\cap C_k$. The order of the findings and repeated findings make no difference. \lean{Ro.mem\us after, after\us congr}
+\item $H_l\subseteq H_k$ and $\theta(H_l)\subseteq\theta(H_k)$. If $\theta$ is real-valued and bounded on $H_0$ and $H_l\ne\emptyset$, then
+\[\inf\theta(H_k)\ \le\ \inf\theta(H_l)\ \le\ \sup\theta(H_l)\ \le\ \sup\theta(H_k).\]
+\lean{Ro.after\us anti, range\us anti, bounds}
+\item For $H,C\subseteq W$, $\theta(H\cap C)=\theta(H)$ if and only if every $w\in H$ has a $w'\in H\cap C$ with $\theta(w')=\theta(w)$. \lean{Ro.range\us eq\us iff}
+\item If a world $w$ lies in $H_0$ and in $C_1,\dots,C_k$, then $\theta(w)\in\theta(H_k)$. \lean{Ro.truth\us survives}
+\item If $H_0\subseteq H_0'$ and the findings are the same, then $H_k\subseteq H_k'$. \lean{Ro.widen}
+\end{enumerate}
+\end{theorem}
+
+By (2), qualitative evidence can tighten the bounds on a quantity without being given a probability. By (3), a finding can remove many candidates and leave the answer where it was. Part (4), applied to the actual world, says what the bounds are worth: they contain the true answer if the list contains the actual world and every finding is right. Both conditions are inputs, and no theorem here supplies them. By (5), a longer list never narrows the answer.
+
+\begin{example}[a finding that fixes a number]\label{ex:nobody}
+Let $\frac7{10}$ of the people do well with a treatment and $\frac25$ without it. By Theorem~\ref{thm:frechet} the share who are helped can be anything from $\frac3{10}$ to $\frac35$, and a larger trial of the same kind does not change that. Now let it be known from the mechanism that the treatment harms nobody. Then the share helped is $\frac3{10}$. In general, with rates $p$ and $q$ and at most a share $e$ harmed, the share helped lies between $p-q$ and $p-q+e$. \lean{Ro.nobody\us harmed, harm\us bound} The number comes from the trial, and that it answers the question comes from the finding.
+\end{example}
+
+\begin{example}[six people fall ill]\label{ex:six}
+The numbers are invented. $A_1$, $A_2$ and $A_3$ drank from a well and ate at a food stand, $B_1$ and $B_2$ only drank from the well, and $C$ did neither. A world gives each of the six one cause: the well, the stand, a source nobody has thought of, or one of the other five from whom the illness was caught, with no chain of infection running in a circle. The question is how many of the six illnesses go back to the well, directly or through others. There are $177147$ worlds, and the answer can be anything from $0$ to $6$. Figure~\ref{fig:rounds} shows five rounds.
+\begin{enumerate}
+\item \emph{Meals.} Whoever did not eat at the stand was not made ill by it directly, and likewise for the well. About half of the worlds go, and the answer stays where it was: every case may still go back to the unknown source, or to the well.
+\item \emph{Dates.} $B_1$ and $B_2$ fell ill on the same day and before the others, so neither caught it from any of the six. Nearly nine tenths of the remaining worlds go. The answer does not move.
+\item \emph{No other source.} Among the people who had been to neither the well nor the stand and lived with no patient, nobody fell ill. This is taken to exclude an unknown source. Now $B_1$ and $B_2$ must go back to the well: at least $2$.
+\item \emph{Household.} $C$ had met nobody but $B_1$: at least $3$.
+\item \emph{The stand is clean.} All $6$.
+\end{enumerate}
+The first two rounds removed most of the worlds and narrowed nothing. Yet without either one of them the third would not have narrowed the answer. \computed{narrowing.py}
+\end{example}
+
+\begin{figure}[ht]\centering\figrounds
+\caption{\kind{invented numbers}\added{The rounds of Example~\ref{ex:six}. Bars: from the lowest to the highest number of cases that go back to the well. Right: the worlds left, counted in two ways that share no counting code.}}\label{fig:rounds}\end{figure}
+
+\subsection{When nothing is left}\label{sec:nothing}
+
+An empty set $H_k$ is a contradiction between the inputs. It is tempting to read it as ``the list was too short''. It says less: the list may lack the actual world, a finding may be wrong, or a correct observation may have been turned into the wrong set $C_i$.
+
+Let $(C_i)_{i\in I}$ be finitely many \emph{inputs}, each a subset of $W$; the list $H_0$ can be one of them. A set $S\subseteq I$ is a \emph{conflict} if no world lies in $C_i$ for every $i\in S$, and a \emph{smallest conflict} if, in addition, no proper subset of $S$ is a conflict.
+
+\Needspace{9\baselineskip}
+\begin{theorem}[conflicts and withdrawals]\label{thm:conflict}
+Let $H_k$ be as in Definition~\ref{def:rounds} and $(C_i)_{i\in I}$ as above.
+\begin{enumerate}
+\item If $H_k=\emptyset$, then every world $w$, so also the actual one, has $w\notin H_0$ or $w\notin C_i$ for some $i\le k$. \lean{Ro.blame} Emptiness does not say which: there are $H_0$ and $C_1$ with $H_1=\emptyset$ and two worlds such that in the first only the list is wrong and in the second only the finding. \lean{Ro.blame\us not\us which}
+\item Every conflict contains a smallest one, and in every world at least one input of it is wrong. \lean{Ro.exists\us core, core\us blame}
+\item For every $n\ge1$ there are $n$ inputs that are a conflict although every smaller group of them is not. \lean{Ro.parts\us not\us enough}
+\item Let $D\subseteq I$. Some world lies in $C_i$ for every $i\in I\setminus D$ if and only if $D$ contains an input of every smallest conflict. \lean{Ro.repair\us iff}
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:triangle} is a case of (3) with three inputs. Part (4) is the observation behind Reiter's theory of diagnosis \cite{reiter1987theory}: to repair a contradiction, take back something from each smallest conflict. Withdrawing only inputs that are in none of them repairs nothing.
+
+Suppose that in Example~\ref{ex:six} the fifth finding had been that the well is clean. Then no world is left. There is one smallest conflict: the meals, the dates, no other source, and the clean well. The household is not in it, and withdrawing it alone repairs nothing. Withdrawing any one of the four does. Three of them leave the answer $0$; the fourth, the clean well, gives back $3$ to $6$. \computed{narrowing.py} The contradiction names four things to check again and does not choose among them.
+
+One can also prepare for errors before a contradiction shows. For $r\ge0$ let $H_k^{(r)}$ be the set of worlds in $H_0$ that lie outside at most $r$ of the sets $C_1,\dots,C_k$.
+
+\begin{theorem}[bounds that survive wrong findings]\label{thm:tolerant}
+Let $r,k\ge0$.
+\begin{enumerate}
+\item $H_k^{(0)}=H_k$; $H_k^{(r)}\subseteq H_k^{(r+1)}$; $H_{k+1}^{(r)}\subseteq H_k^{(r)}$; and $H_k^{(r)}=H_0$ if $r\ge k$. \lean{Ro.tolerant\us zero, tolerant\us mono, tolerant\us anti, tolerant\us all}
+\item $H_k^{(r)}$ consists of the worlds of $H_0$ that are left after some withdrawal of at most $r$ of the $k$ findings. \lean{Ro.tolerant\us iff}
+\item If $w\in H_0$ lies outside at most $r$ of the sets $C_1,\dots,C_k$, then $\theta(w)\in\theta(H_k^{(r)})$. \lean{Ro.tolerant\us truth}
+\item If $H_0\ne\emptyset$, there is an $s\le k$ with $H_k^{(s)}\ne\emptyset$ and $H_k^{(t)}=\emptyset$ for every $t<s$. \lean{Ro.tolerant\us nonempty}
+\end{enumerate}
+\end{theorem}
+
+So the bounds taken from $H_k^{(r)}$ are right if the list contains the actual world and at most $r$ findings are wrong, without anyone having to know which. By (3) and (4), if the list is right, at least $s$ findings are wrong. The price can be high: in Example~\ref{ex:six}, after four rounds, the answer is $3$ to $6$ if all four findings are right and $0$ to $6$ if one of them, no matter which, may be wrong. \computed{narrowing.py}
+
+\subsection{What a withdrawal undoes}\label{sec:withdraw}
+
+Taking a finding back is not the end of the work: conclusions may have been drawn from it, and others from those. Let $Q\subseteq W$ be a statement, that is, the set of worlds in which it is true. The inputs in $S\subseteq I$ \emph{show} $Q$ if $S$ is not a conflict and every world that lies in $C_i$ for all $i\in S$ belongs to $Q$. The first condition matters, since without it a contradiction would show everything. Inputs that are not a conflict put $Q$ in one of three states: they show it, they \emph{refute} it, which means that they show $W\setminus Q$, or they leave it \emph{open}.
+
+\Needspace{9\baselineskip}
+\begin{theorem}[withdrawals and conclusions]\label{thm:withdraw}
+Let $D\subseteq S\subseteq I$ and $Q\subseteq W$.
+\begin{enumerate}
+\item If $S$ is not a conflict, it does not both show and refute $Q$, and it leaves $Q$ open if and only if both a world in $Q$ and a world outside $Q$ lie in $C_i$ for all $i\in S$. \lean{Ro.three\us ways}
+\item If $S\setminus D$ is not a conflict, it shows $Q$ if and only if some $K\subseteq S$ with $K\cap D=\emptyset$ shows $Q$. \lean{Ro.keeps\us iff}
+\item If $S$ shows $Q$, then $S\setminus D$ does not refute $Q$. \lean{Ro.no\us new\us refutation}
+\item If $K_j$ shows $R_j$ for every $j$ in a set $J$, $\bigcap_jR_j\subseteq Q$, and $\bigcup_jK_j$ is not a conflict, then $\bigcup_jK_j$ shows $Q$. \lean{Ro.shows\us chain}
+\item There are two families of two inputs with the same first input and the same worlds left, both showing the same $Q$, such that after withdrawal of the first input one still shows $Q$ and the other leaves it open. \lean{Ro.provenance\us needed}
+\end{enumerate}
+\end{theorem}
+
+By (3), if the inputs fitted together, a conclusion that loses all its support by a withdrawal is open, not refuted. To refute it takes inputs that show the opposite. By (2), it may not even be open, because an independent support is enough to keep it. Part (4) says how dependencies travel: a conclusion drawn from conclusions rests on all the inputs that they rest on. So if every conclusion is stored with one set $K$ of inputs that shows it, a withdrawal of $D$ leaves alone every conclusion with $K\cap D=\emptyset$, provided the inputs left are not a conflict, and only the others need a second look. By (5), the conclusions and the worlds left do not contain this information. Without a record of what rests on what, one has to go back to the inputs and calculate everything again. Programs that keep such records are known as truth maintenance systems \cite{doyle1979truth,dekleer1986assumption}.
+
+In Example~\ref{ex:six}, four rounds show that at least three illnesses go back to the well. If the household finding is withdrawn, that is open again, while ``at least two'' stands: the first three findings show it without the household. If instead any one of the first three is withdrawn, both statements are open, and neither is refuted. After a contradiction it can be otherwise. With the clean well as a fifth finding, withdrawing the meals leaves only the answer $0$, and ``at least three'' is refuted. What refutes it is the clean well, not the withdrawal. \computed{narrowing.py}
+
+\Needspace{8\baselineskip}
+\subsection{Logic with a memory}\label{sec:memlogic}
+
+As long as findings are only added, a round needs the worlds left and the new finding, and nothing else: $H_{k+1}=H_k\cap C_{k+1}$. Such an inquiry is memoryless. Real ones are not. Findings are taken back, turn up late, depend on what was said before them, reach the present by different routes, or grow stale. In each of these cases the past counts beyond the worlds it has left. The remedy is that of Theorem~\ref{thm:lift}: enlarge the state until the next step reads nothing else. The question is what has to be kept.
+
+\begin{figure}[ht]\centering\figfile
+\caption{\kind{diagram}\added{An inquiry with a memory. The findings on file, weighted by age, are joined with the new one on whole histories, and only what is left is carried to the present. Dashed: what has been concluded can influence what the} \added{next} \added{finding} \added{says.}}\label{fig:file}\end{figure}
+
+\Needspace{9\baselineskip}
+\begin{theorem}[what has to be kept]\label{thm:file}
+Call a family $(C_i)_{i\in I}$ of findings a \emph{file}.
+\begin{enumerate}
+\item If $W$ has two elements, there is no function that for all $A,B\subseteq W$ takes the pair $(A\cap B,A)$, the worlds left and the finding withdrawn, to $B$. \lean{Ro.forgets}
+\item Let $H\subseteq W$, and let $(C_i)_{i\in I}$ and $(C'_i)_{i\in I}$ be files. For every $D\subseteq I$ the findings outside $D$ leave the same worlds of $H$ in both files if and only if $H\cap C_i=H\cap C'_i$ for every $i\in I$. \lean{Ro.file\us minimal}
+\item Let $T\colon W\to V$. Then $T(A\cap B)\subseteq T(A)\cap T(B)$ for all $A,B\subseteq W$, with equality for all $A,B$ if and only if $T$ is injective. \lean{Ro.carry, carry\us iff}
+\item There are two sets of histories (past state, present state) with the same present states, and one finding about the past, such that the finding leaves one present state in the first set and a different one in the second. \lean{Ro.late\us finding}
+\item If the set of worlds of a finding may depend on the findings before it, the order can matter: two such findings can leave one world in one order and a different one in the other. \lean{Ro.order\us matters}
+\end{enumerate}
+\end{theorem}
+
+\emph{Taking back.} By (1) the worlds left do not say what a withdrawal gives back. By (2) the state that makes withdrawals memoryless is the file, each finding with the part of the list it allows, and two files that differ in any such part are told apart by some withdrawal. The idea is Nerode's: two pasts are the same if no future tells them apart \cite{nerode1958linear}. In Example~\ref{ex:six} someone might report, after four rounds, only that one of $320$ worlds is the actual one. That leaves the same worlds as the four findings. But when the household finding falls, the file goes back to $1408$ worlds, and the report cannot say which.
+
+\emph{Turning up late.} Let a world be a history and $T$ the map that reads off its present state. By (3) findings about different times must be joined before they are carried to the present. Carried one by one and joined there, they can leave states that no single history reaches, unless the present state determines the whole history. For sums the question does not arise, since a linear transport can be applied before or after adding. For intersections the order matters. By (4) a late finding cannot be applied to the present states alone. Definition~\ref{def:rounds} needs no change for this, since a world may be a whole history: the rounds run on histories, and only the answer is read in the present.
+
+\emph{Reaching the present by different routes.} A one-to-one map loses nothing, by (3). But there may be more than one way to the present, and two maps that both lose nothing need not agree.
+
+\Needspace{9\baselineskip}
+\begin{theorem}[the route matters]\label{thm:route}
+Let $f,g\colon W\to V$ be bijections, and let $h=f\,;g^{-1}$ be the loop that goes out by $f$ and back by $g$.
+\begin{enumerate}
+\item For $A\subseteq W$ we have $f(A)=g(A)$ if and only if $h(A)=A$. This holds for every $A$ if and only if $f=g$. \lean{Ro.route\us iff, routes\us agree}
+\item $f(A)\cap g(A)=\emptyset$ if and only if $h(A)\cap A=\emptyset$. \lean{Ro.route\us conflict}
+\item If each of a set of bijections $W\to W$ maps $A$ onto itself, so do all products of them and their inverses. \lean{Ro.loops\us fixed}
+\item Let $(s_i)_{i\in I}$ be bijections $W\to W$. The composite of a finite sequence of them depends only on how often each $s_i$ occurs, for all sequences, if and only if any two of them commute. \lean{Ro.counts\us iff}
+\item If $W$ has three elements, there are two bijections $W\to W$ such that each maps some one-element set onto itself, but only $\emptyset$ and $W$ are mapped onto themselves by both. \lean{Ro.loops\us joint}
+\end{enumerate}
+\end{theorem}
+
+In geometry, what a loop does to the things carried around it is called its holonomy \cite{ambrose1953theorem}, and we use the word for $h$. By (2) a single finding, carried along two routes, can contradict itself. Nobody has said anything wrong; the error was to treat the route as if it did not matter. So the maps by which findings are carried belong among the inputs of Theorem~\ref{thm:conflict}, next to the findings. By (4), if the steps commute it is enough to keep how often each was taken. If they do not, the holonomy is \emph{non-abelian}, and the order of the steps belongs in the file. Part (5) is again a joint constraint: each loop spares something, and together they spare nothing.
+
+\begin{example}[two reforms of a code list]\label{ex:codes}
+A register has the codes $1$, $2$ and $3$ for three diagnoses. One reform exchanges the codes $1$ and $2$, another the codes $2$ and $3$. A record with code $1$ from before both reforms has code $3$ today if they came in this order, and code $2$ if they came in the other (Figure~\ref{fig:codes}). To know that both took place is not enough. Whoever translates the record in both ways and joins the results has no code left, although the record is right. Out by one order and back by the other, no code returns to itself. \lean{Ro.code\us order} In a longer list, had the second reform exchanged the codes $3$ and $4$ instead, the order would not matter. \computed{narrowing.py}
+\end{example}
+
+\begin{figure}[ht]\centering\figroutes
+\caption{\kind{invented numbers}\added{The record of Example~\ref{ex:codes}, translated in} \added{the} \added{two} \added{possible} \added{orders.} \added{Both} \added{translations} \added{lose} \added{nothing,} \added{and} \added{they} \added{disagree.}}\label{fig:codes}\end{figure}
+
+\emph{Depending on what came before.} Part (1) of Theorem~\ref{thm:rounds} takes the sets $C_i$ as fixed. A witness who has heard the others may say something different from one who has not, and by (5) it then matters who was asked first. What the finding means is settled only together with what preceded it, which is one more reason to keep the file in order. The truth still survives if each finding is right about the world in the circumstances in which it was made.
+
+\emph{Growing stale.} Let $a_j(w)\ge0$ be the misfit between a world $w$ and finding $j$, zero if they fit, and let the \emph{fading} $\varphi\colon\N\to[0,\infty)$ with $\varphi(0)=1$ say how much a finding still counts after $n$ further rounds. The score of $w$ is
+\begin{equation}\label{eq:score}
+s_0(w)=0,\qquad s_{k}(w)=\underbrace{a_{k}(w)}_{\text{present finding}}+\underbrace{\textstyle\sum_{n=1}^{k-1}\varphi(n)\,a_{k-n}(w)}_{\text{memory}}\quad(k\ge1),
+\end{equation}
+and the worlds of $H_0$ with $s_k(w)\le r$ are kept. If $\varphi=1$ and every misfit is $0$ or $1$, this is $H_k^{(r)}$.
+
+\Needspace{7\baselineskip}
+\begin{theorem}[fading]\label{thm:fading}
+Let $\varphi$ be as above.
+\begin{enumerate}
+\item There is a function $u$ with $s_{k+1}=u(s_k,a_{k+1})$ for all $k\ge0$ and all sequences of misfits if and only if $\varphi(n)=\varphi(1)^n$ for every $n$. \lean{Ro.fading\us iff}
+\item If $\varphi(n)\to0$ and $r>0$, then for every $a\ge0$ there is an $N$ with $\varphi(n)\,a\le r$ for all $n\ge N$. \lean{Ro.forgiven}
+\end{enumerate}
+\end{theorem}
+
+So the score alone is enough to go on with if the fading is by a constant factor per round, and for no other fading. The forecast for the Nile in Section~\ref{sec:memory} is of that kind. The same recursion can carry the past along. If misfits are vectors and round $k$ carries the memory by a linear map $T_k$, then $s_k=a_k+\lambda T_ks_{k-1}$ with $s_0=0$ unrolls to $s_k=a_k+\sum_{n=1}^{k-1}\lambda^nT_kT_{k-1}\cdots T_{k-n+1}a_{k-n}$, so that the order of the steps is kept inside the score, whether or not they commute. \computed{narrowing.py} Take $\varphi(n)=\frac1{n+1}$ instead. A world that missed the last finding but one by $1$ and a world that missed the last one by $\frac12$ both have the score $\frac12$. After a further finding that both fit, they have $\frac13$ and $\frac14$. \computed{narrowing.py} Part (2) is a warning. If one waits long enough, any single misfit is tolerated, and a contradiction can disappear without anyone having found the error. Fading may say how much a finding bears on the question asked. It does not say how true the finding is, and it takes nothing out of the file.
+
+\begin{example}[two convictions]\label{ex:convictions}
+Two people have one conviction for robbery each. One is a year old. The other is forty years old, with no offense since. A variable that records only whether there is a prior conviction has the value $1$ for both. The files differ, and a sum over the dates $s$ of the convictions, $M(t)=\sum_{s\le t}K(t-s)$ with a weight $K\ge0$ that depends on age, can tell them apart. Nothing is forgotten here. Both convictions stay in the file and stay true. What may change is how much they bear on a question about the present; on the question whether the person was ever convicted, they bear as much as on the first day.
+
+The weight $K$ is an input and has to come from data. It need not be the same for every kind of finding, and it may be constant, which is no fading at all. If each kind fades by a constant factor of its own, one number per world and kind is enough, by Theorem~\ref{thm:fading}(1) for each kind. In a study of men born in Philadelphia, the risk of a new offense among those with an arrest record approached the risk of those without one as the years passed, and stayed higher \cite{kurlychek2006scarlet}.
+
+Age is not the whole difference, however. Forty years without an offense are a finding of their own, and only if the person was free to offend. A federal rule on the use of old convictions against a witness makes this distinction: beyond ten years the use is restricted, and the ten years run from the conviction or from ``release from confinement for it, whichever is later'' \cite{fre609}.
+\end{example}
+
+Two properties should be kept apart. An inquiry is \emph{non-monotonic} if further input can undo a conclusion \cite{mcdermott1980nonmonotonic}. It \emph{has a memory} if the worlds left and the next input do not fix the next worlds left. As long as the findings fit together, adding fixed ones has neither property. Withdrawing findings has both. That revising beliefs repeatedly takes more than the present beliefs is a theme of \cite{darwiche1997logic}.
+
+\Needspace{8\baselineskip}
+\subsection{What to look for next}\label{sec:next}
+
+\begin{proposition}[which record is worth finding]\label{prop:records}
+Let $H\subseteq W$ be the candidates left, and let a \emph{record} be a function $X\colon W\to V$; seeing the value $v$ leaves $\{w\in H: X(w)=v\}$.
+\begin{enumerate}
+\item The record removes nothing, whichever world of $H$ is the actual one, if and only if $X$ is constant on $H$. \lean{Ro.silent\us iff}
+\item It leaves one answer, whichever world of $H$ is the actual one, if and only if $X(w)=X(w')$ implies $\theta(w)=\theta(w')$ for all $w,w'\in H$. \lean{Ro.settles\us iff}
+\item If $H$ is finite, the numbers of candidates left by the different values add up to $|H|$. \lean{Ro.partition}
+\item Let $A\subseteq W$ be an explanation and $X\subseteq W$ a sign, present or absent. The absence of the sign leaves no candidate of $A$ if and only if every candidate of $A$ in $H$ has it. Its presence leaves only candidates of $A$ if and only if no other candidate in $H$ has it. \lean{Ro.needed\us iff, telling\us iff}
+\end{enumerate}
+\end{proposition}
+
+Part (2) is Theorem~\ref{thm:ident}(1) with the candidates as models and the record as data: a search can stop when the quantity is identified on what is left. The two signs in (4) are the hoop test and the smoking gun of process tracing \cite{vanevera1997guide,mahoney2012logic,collier2011understanding}. A suspect who was not in town is cleared, one who was is not convicted; the reverse holds for the smoking gun. A sign of both kinds settles the matter in either case, and a sign of neither kind is a straw in the wind. All of this is relative to the list $H$: a rival added tomorrow may predict the same sign.
+
+In Example~\ref{ex:six} the four rounds before the last leave $320$ worlds. In $196$ of them the stand made nobody ill, and the answer is $6$; in the other $124$ it is between $3$ and $5$. \computed{narrowing.py} So the next thing to look at is the stand. Asking again whom $C$ had met, and getting the same answer, removes nothing.
+
+\begin{proposition}[each further element adds support]\label{prop:support}
+Let $P$ be a probability law on a finite set $W$, and let $A,E,F\subseteq W$ with $A\subseteq E\cap F$ and $P(E\cap F)>0$. Then $P(A\mid E)\le P(A\mid E\cap F)$, with strict inequality if $P(A)>0$ and $P(E\cap F)<P(E)$. \lean{Ro.support\us mono, support\us lt} If also $B\subseteq E\cap F$, then $P(A\mid E\cap F)\,P(B\mid E)=P(B\mid E\cap F)\,P(A\mid E)$. \lean{Ro.support\us shared}
+\end{proposition}
+
+Here $E$ and $F$ are elements that the explanation $A$ requires. Finding one more of them never makes $A$ less probable, and the elements need not be independent. The size of the gain depends on $P$. An element that two rivals both require lowers neither and leaves their ratio alone, so only an element on which they differ helps to choose between them. This does not contradict Theorem~\ref{thm:elements}. A claim with more elements to prove is less probable; the same claim with more of its elements proven is more probable. When someone is willing to state $P$, the rounds become Bayesian updating, which has been worked out for process tracing \cite{fairfield2017explicit} and for combining cases with statistics \cite{humphreys2015mixing}.
+
+\begin{plain}{crossing off}
+\ifmarked\leavevmode\color{addition}\fi Write down everything that could have happened, not just the favorites. Each thing you learn crosses off the stories it does not fit. A story with several parts has to fit with all its parts at once.
+
+\ifmarked\leavevmode\color{addition}\fi You may cross off many stories and be no closer to the answer, because the rest still disagree about it. Ask what they disagree on, and look there.
+
+\ifmarked\leavevmode\color{addition}\fi If everything is crossed off, something you wrote down is wrong. It may be the list, and it may just as well be one of the things you were told. The smallest set of statements that cannot all be true is where to start checking.
+
+\ifmarked\leavevmode\color{addition}\fi And if you take one of them back, look at what leaned on it. Some of that will stand on another leg. The rest has not become false. You just no longer know it.
+
+\ifmarked\leavevmode\color{addition}\fi Keep your notes, not only the short list at the end. When something is taken back, turns up late or grows old, the short list cannot tell you what to do. The notes can. Write down also by which way each thing reached you, and in which order it was passed on or translated.
+\end{plain}
+\end{addition}
 
 \section{Differences in differences}\label{sec:did}
 
@@ -1523,7 +1739,7 @@ Inspector and gate & An inspector may know who the seller is and be influenced b
 
 \section{Conclusions and further work}\label{sec:end}
 
-Over finite sets, an intervention is one operation on wiring diagrams. \emph{Proved}: the operation is well defined and leaves the past alone; two adjustment formulas and a two-time formula compute it from observed data under stated positivity conditions; with a hidden common cause and no mediator no formula in the observed law gives it; the double difference is the integral of the mixed derivative of any sufficiently smooth extension and, without anticipation or interference, equals the effect exactly when the double difference of the untreated means is zero; composite effects are sums over routes; in linear systems, eliminating hidden variables gives a memory kernel, which can be zero; two risks fix the range of the share of but-for cases among all whom an act would harm, and the share itself only at the extremes; and when a claim has two or more elements, each can meet a standard of proof short of certainty while the claim fails it. Beyond finite sets, thresholds, kinks and interrupted series apply an operator that, if the effect itself is continuous at the point in question (for a kink, differentiable), returns the effect exactly when it sends the untreated outcome to zero; a randomized treatment does not determine how much of its effect runs through a mediator; and prediction is neither necessary nor sufficient for an effect. \emph{Assumed throughout}: the diagram. Which arrows are present, and that no common cause was forgotten, are inputs. In Section~\ref{sec:law} the rules of law are inputs too, and so is what ought to have been done. Every formula returns a number whether or not they are right.
+Over finite sets, an intervention is one operation on wiring diagrams. \emph{Proved}: the operation is well defined and leaves the past alone; two adjustment formulas and a two-time formula compute it from observed data under stated positivity conditions; with a hidden common cause and no mediator no formula in the observed law gives it; the double difference is the integral of the mixed derivative of any sufficiently smooth extension and, without anticipation or interference, equals the effect exactly when the double difference of the untreated means is zero\added{; qualitative findings narrow a list of candidates round by round and can tighten the bounds on a quantity, and an empty list shows that some input is wrong without showing which}; composite effects are sums over routes; in linear systems, eliminating hidden variables gives a memory kernel, which can be zero; two risks fix the range of the share of but-for cases among all whom an act would harm, and the share itself only at the extremes; and when a claim has two or more elements, each can meet a standard of proof short of certainty while the claim fails it. Beyond finite sets, thresholds, kinks and interrupted series apply an operator that, if the effect itself is continuous at the point in question (for a kink, differentiable), returns the effect exactly when it sends the untreated outcome to zero; a randomized treatment does not determine how much of its effect runs through a mediator; and prediction is neither necessary nor sufficient for an effect. \emph{Assumed throughout}: the diagram. Which arrows are present, and that no common cause was forgotten, are inputs. In Section~\ref{sec:law} the rules of law are inputs too, and so is what ought to have been done. Every formula returns a number whether or not they are right.
 
 \afterpage{%
 \begin{landscape}\pagestyle{turned}
@@ -1551,6 +1767,7 @@ additive under pasting of rectangles (Prop.~\ref{prop:functor}(2)) & difference 
 jump and kink of a function (Thm.~\ref{thm:thresholds}) & regression discontinuity; regression kink & point mass in the first or second derivative & kick to the position or to the velocity & edge detection & notch or kink in a budget line & a step in the road, a bend in the road\\
 history lift (Thm.~\ref{thm:lift}) & sequential adjustment, Robins' formula & enlarge the state until it is Markov & Markovian embedding & event log, replay from log & the whole history as state variable & carry the whole diary\\
 routes through hidden states (Thm.~\ref{thm:kernel}) & unmeasured variable that acts over time & linear state-space model rewritten with distributed lags & memory kernel; Mori--Zwanzig method & linear filter with internal state & distributed lags from an unobserved state & what went out of sight comes back later\\
+\added{intersect a family of subsets (Thm.~\ref{thm:rounds})} & \added{process tracing; rule out rival explanations} & \added{condition on an event, without the weights} & \added{exclusion region} & \added{constraint propagation} & \added{restrictions that shrink the identified set} & \added{cross off what does not fit}\\
 no joint for given margins (Thm.~\ref{thm:triangle}) & studies that cannot share one population & marginal problem & \emph{contextuality} & locally consistent, globally inconsistent & \emph{cyclic majority preferences} & every pair fits together, the whole cannot\\
 kernel followed by a gate (Thm.~\ref{thm:screen}) & verdict screened off by the claim & conditional independence & \emph{source and filter} & generator and checker & \emph{seller and independent inspector} & whoever suggests it, the check is the same\\
 \end{longtable}\endgroup
@@ -1578,6 +1795,7 @@ Python scripts print \texttt{PASS}/\texttt{FAIL} counts. The Lean files (Table~\
 \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xr@{}}\toprule
 File (prefix) & Contents & Result\\\midrule
 \texttt{CausalIdentification.lean} (\texttt{Id}) & Sections~\ref{sec:kernels}, \ref{sec:do}, \ref{sec:ident} & 41 theorems\\
+\added{\texttt{CausalRounds.lean} (\texttt{Ro})} & \added{Sections~\ref{sec:rounds} to~\ref{sec:next}} & \added{54 theorems}\\
 \texttt{CausalDifferences.lean} (\texttt{Di}) & Section~\ref{sec:did} & 18 theorems\\
 \texttt{CausalPaths.lean} (\texttt{Pa}) & Section~\ref{sec:paths} & 37 theorems\\
 \texttt{CausalMemory.lean} (\texttt{Me}) & Section~\ref{sec:memory}, Theorem~\ref{thm:regime} & 34 theorems\\
@@ -1598,14 +1816,17 @@ File & Contents & Result\\\midrule
 \texttt{replications.py} & the recomputations of Section~\ref{sec:repl}, from the stored totals and from printed numbers typed in here; the numbers printed in opinions and in the studies behind them & module\\
 \texttt{check\us replications.py} & recomputed results against printed ones, with known disagreements checked as disagreements; the values quoted in the text and drawn in the figures; the least-squares routine on made-up columns; Table~\ref{tab:court}, the testimony of Figure~\ref{fig:weeks}, the judges of Figure~\ref{fig:judges} and the train of Section~\ref{sec:onecase} & 322 pass, 0 fail\\
 \texttt{extract\us data.py} & makes \texttt{replication\us data.json}, the stored totals, from the original files, and records their sources and SHA-256 values & no microdata stored\\
-\texttt{make\us figs.py}, \texttt{diagrams.tikz} & the charts, drawn from the files above; the plotted numbers typed in here are the laws of Table~\ref{tab:laws}, the probabilities of Example~\ref{ex:null}, the two printed tables of Figure~\ref{fig:published}, the intervals of Figure~\ref{fig:plow}, the risks of Example~\ref{ex:overturn} and the constants of the theoretical curves (levels, powers, standard deviations and the cutoff $\kappa$); the diagrams and the toy sketch & 19 charts, 12 drawings\\
+\texttt{make\us figs.py}, \texttt{diagrams.tikz} & the charts, drawn from the files above; the plotted numbers typed in here are the laws of Table~\ref{tab:laws}, the probabilities of Example~\ref{ex:null}, the two printed tables of Figure~\ref{fig:published}, the intervals of Figure~\ref{fig:plow}, the risks of Example~\ref{ex:overturn} and the constants of the theoretical curves (levels, powers, standard deviations and the cutoff $\kappa$); the diagrams and the toy sketch & 19 charts, \added{15 drawings}\\
+\added{\texttt{narrowing.py}} & \added{Examples~\ref{ex:nobody} and~\ref{ex:six} with every number quoted from them, the worlds counted in two ways; the statements of Sections~\ref{sec:rounds} to~\ref{sec:next}, except Theorems~\ref{thm:conflict}(3), \ref{thm:withdraw}(5) and~\ref{thm:fading}(2), on random finite cases} & \added{253675 pass, 0 fail}\\
 \texttt{sage\us check.py} & both adjustment formulas as identities of rational functions; the published tables; linear models; the memory kernel; cheapest routes; relabeling the hidden cause & 36 pass, 0 fail\\
 \texttt{test\us causal.py} & Hypothesis, Z3 and Arb tests & 67 tests pass\\\bottomrule
 \end{tabularx}\end{table}
 
-\medskip\noindent\textbf{From text to Lean.} Kernels are functions $X\to Y\to\R$ with a predicate \texttt{IsStoch}. Division by zero is zero, as in the text. The namespaces are \texttt{CausalId}, \texttt{CausalDifferences}, \texttt{CausalPaths}, \texttt{CausalMemory}, \texttt{CausalGate}, \texttt{CausalBenchmark}, \texttt{CausalNoPositivity}, \texttt{CausalStokes}, \texttt{CausalDesigns} and \texttt{CausalLaw}. Variables $1,\dots,n$ are \texttt{Fin n}. The matrix $B$ of Theorem~\ref{thm:wright} is \texttt{A}; the blocks
+\medskip\noindent\textbf{From text to Lean.} Kernels are functions $X\to Y\to\R$ with a predicate \texttt{IsStoch}. Division by zero is zero, as in the text. The namespaces are \texttt{CausalId}, \added{\texttt{CausalRounds},} \texttt{CausalDifferences}, \texttt{CausalPaths}, \texttt{CausalMemory}, \texttt{CausalGate}, \texttt{CausalBenchmark}, \texttt{CausalNoPositivity}, \texttt{CausalStokes}, \texttt{CausalDesigns} and \texttt{CausalLaw}. Variables $1,\dots,n$ are \texttt{Fin n}. The matrix $B$ of Theorem~\ref{thm:wright} is \texttt{A}; the blocks
 $W_{xx},W_{xu},W_{ux},W_{uu}$ of Theorem~\ref{thm:kernel} are \texttt{A}, \texttt{B}, \texttt{C}, \texttt{D}. In Theorem~\ref{thm:gformula} the text's $X_0,Z,X_1$ are \texttt{A0}, \texttt{L}, \texttt{A1}, and \texttt{g} takes its arguments in the order $x_0,x_1,z,u$. In Section~\ref{sec:loop} the text's record set, $\mathcal K$, $\mathcal K_+$, $p_R$ and $q$ are \texttt{A}, \texttt{C}, $\tau$, \texttt{pa} and $\pi$. In Theorem~\ref{thm:mediation} values $1,0$ are \texttt{true}, \texttt{false}. The effects in Theorems~\ref{thm:back}, \ref{thm:front} and~\ref{thm:gformula} are defined by the explicit formulas on their left
 sides, and the lemmas named \texttt{\dots truncated} prove that these are the marginals of $Y$ after the mechanism of the treatment is replaced by a point mass. The three models are not derived from the $n$-variable model of Theorem~\ref{thm:do}. In \texttt{Be} the adjustment formulas are restated over $\mathbb Q$ for two-valued variables, and Laws~1 to~3 are the subjects of \texttt{table1}, \texttt{table2} and \texttt{table3}.
+
+\added{In \texttt{Ro} the set $H_k$ is \texttt{after H C k}, $H_k^{(r)}$ is \texttt{tolerant H C k r}, ``some world lies in $C_i$ for every $i\in S$'' is \texttt{Fits C S}, ``the inputs in $S$ show $Q$'' is \texttt{Shows C S Q}, the fading $\varphi$ is $\kappa$, the score $s_k(w)$ is \texttt{score} $\kappa$ of the list of misfits with the newest first, and the probabilities of Proposition~\ref{prop:support} are sums of nonnegative real weights on finite sets, which need not add up to $1$.}
 
 In \texttt{St} coordinates run from $0$ to $r-1$, a form is a map into Mathlib's continuous alternating maps, $d$ is Mathlib's \texttt{extDeriv}, the wedge product of a one-form and a $k$-form is $(\theta\wedge\varphi)(v_0,\dots,v_k)=\sum_i(-1)^i\theta(v_i)\,\varphi(\dots,\widehat{v_i},\dots)$, and the boundary integral is defined by \eqref{eq:bdry}. The form $dx^2\wedge\dots\wedge dx^r$ is defined as the determinant of the last $r-1$ coordinates of $r-1$ vectors, which is the iterated wedge product by expansion along the first column. A cube of dimension $n$ in a set $X$ is any map $[0,1]^n\to X$, with no continuity assumed.
 
@@ -1623,7 +1844,7 @@ Pyright & the same files & no errors\\
 beartype & run-time types & enforced in the tests\\
 jaxtyping & array shapes in \texttt{linear\us paths.py} & enforced in the tests\\
 SymPy & double integrals, difference quotients, Stokes on boxes of dimension 1 to 4, jumps, kinks and weak derivatives, exact-zero cases & in \texttt{check\us causal.py}\\
-Lean 4, Mathlib & the tagged statements and further lemmas & 340 theorems, standard axioms\\
+Lean 4, Mathlib & the tagged statements and further lemmas & \added{394 theorems}, standard axioms\\
 Hypothesis & adjustment formulas, path sums, pasting of rectangles, and the ranges of Theorems~\ref{thm:pn}, \ref{thm:records} and~\ref{thm:elements}, on random exact inputs & 12 properties, 200 random inputs each, pass\\
 Z3 & refutation of the negations of: the equivalence in Theorem~\ref{thm:frechet}, the impossibility in Theorem~\ref{thm:triangle}, Theorem~\ref{thm:did}, the strict decrease in Theorem~\ref{thm:noisy}, one direction of Theorem~\ref{thm:screen}(2) for three verdicts, Theorem~\ref{thm:standard}, and Theorem~\ref{thm:elements}(2) for five elements and $p\lb{proof}=\frac12$; consistency of the printed means in (D3) with rounding, inconsistency of (D1) & pass\\
 python-flint (Arb) & $|\mathrm{fs}(\rho)-1|<17\rho$ at $\rho=10^{-1},\dots,10^{-29}$ for $\alpha=1/20$, $\beta=4/5$; interference; the rejection rate of Sobel's test when neither path has an effect & certified bounds, pass\\
@@ -1635,7 +1856,7 @@ Pint & units of the ratio of kinks (posts per $100{,}000$ kronor), of the Sicili
 PhysLean & N/A: no formalized physics is used & N/A\\
 \bottomrule\end{tabularx}\end{table}
 
-\medskip\noindent\textbf{Not formalized.} Proposition~\ref{prop:twice}(1) and (2), and (3) beyond two values; Proposition~\ref{prop:functor}(1) beyond the composition law; Proposition~\ref{prop:ch}; Theorem~\ref{thm:sobel}(4) beyond the two tagged identities; by certified interval arithmetic only: the rejection rate of Sobel's test in Section~\ref{sec:sobel}; by exact computation only: the last sentence of Example~\ref{ex:zero}, the two-step numbers for Law~1 in Section~\ref{sec:bench}, the ratio $525/148$, the seven entries of the law after the cut other than $463/1260$, and the difference $-52/1575$ in Table~\ref{tab:disc}, all recomputed results in Section~\ref{sec:repl} and in the paragraphs and figures that belong to it, the likelihood fits among them in floating point; in floating point, by programs that are not among the files of Table~\ref{tab:files}: the front-door odds ratios with covariates and the recomputations of \cite{stock2001vector,imai2010general,keil2014parametric}; by exact computation only: the train of Section~\ref{sec:onecase}, the shares in Table~\ref{tab:court} and in Figures~\ref{fig:incourt} and~\ref{fig:weeks}, the range of \eqref{eq:pn} that the trial alone allows after Theorem~\ref{thm:records}, the numbers for five elements after Theorem~\ref{thm:elements} and in the caption of Figure~\ref{fig:judges}, the numbers in the paragraph before Table~\ref{tab:disc}, the recombinations and the two sums in (D1), the values from the restaurant records in (D3), the values within $Z=1$ in Example~\ref{ex:null}, and Example~\ref{ex:gate}; the untagged comments that follow the theorems, among them the reading of \eqref{eq:g} as repeated back-door adjustment and as a lift with wires cut; the statement that finite kernels form a Markov category (Lean uses Mathlib's instance for measurable spaces); the reading of Theorem~\ref{thm:acts} as a circuit; the entries of Tables~\ref{tab:designs}, \ref{tab:elements}, \ref{tab:law}, \ref{tab:rosetta} and~\ref{tab:friends}; all statements attributed to the literature, and all rules, facts and outcomes of lawsuits in Section~\ref{sec:law}; and the empirical
+\medskip\noindent\textbf{Not formalized.} Proposition~\ref{prop:twice}(1) and (2), and (3) beyond two values; Proposition~\ref{prop:functor}(1) beyond the composition law; Proposition~\ref{prop:ch}; Theorem~\ref{thm:sobel}(4) beyond the two tagged identities; by certified interval arithmetic only: the rejection rate of Sobel's test in Section~\ref{sec:sobel}; by exact computation only: \added{the numbers of Example~\ref{ex:six} and those quoted from it,} the last sentence of Example~\ref{ex:zero}, the two-step numbers for Law~1 in Section~\ref{sec:bench}, the ratio $525/148$, the seven entries of the law after the cut other than $463/1260$, and the difference $-52/1575$ in Table~\ref{tab:disc}, all recomputed results in Section~\ref{sec:repl} and in the paragraphs and figures that belong to it, the likelihood fits among them in floating point; in floating point, by programs that are not among the files of Table~\ref{tab:files}: the front-door odds ratios with covariates and the recomputations of \cite{stock2001vector,imai2010general,keil2014parametric}; by exact computation only: the train of Section~\ref{sec:onecase}, the shares in Table~\ref{tab:court} and in Figures~\ref{fig:incourt} and~\ref{fig:weeks}, the range of \eqref{eq:pn} that the trial alone allows after Theorem~\ref{thm:records}, the numbers for five elements after Theorem~\ref{thm:elements} and in the caption of Figure~\ref{fig:judges}, the numbers in the paragraph before Table~\ref{tab:disc}, the recombinations and the two sums in (D1), the values from the restaurant records in (D3), the values within $Z=1$ in Example~\ref{ex:null}, and Example~\ref{ex:gate}; the untagged comments that follow the theorems, among them the reading of \eqref{eq:g} as repeated back-door adjustment and as a lift with wires cut; the statement that finite kernels form a Markov category (Lean uses Mathlib's instance for measurable spaces); the reading of Theorem~\ref{thm:acts} as a circuit; the entries of Tables~\ref{tab:designs}, \ref{tab:elements}, \ref{tab:law}, \ref{tab:rosetta} and~\ref{tab:friends}; all statements attributed to the literature, and all rules, facts and outcomes of lawsuits in Section~\ref{sec:law}; and the empirical
 reading of any table. The battery establishes internal mathematical correctness of the formalized statements. It does not establish that any diagram describes the world.
 
 \Needspace{12\baselineskip}
@@ -1651,6 +1872,8 @@ Sometimes you can. If whatever nudged people toward the treatment is on record, 
 raw numbers say $25$ in $37$ smokers get cancer against $4$ in $21$ non-smokers. Cutting the wire gives $4013$ in $7400$ against $8783$ in $34650$. Most of the gap survives. In a second table almost none does, and in a third it turns around.
 
 Sometimes you cannot, and then you can show it, by building two worlds that send identical data down the wires and disagree about what happens after the cut.
+
+\added{Sometimes what helps is not a number. A date, a receipt or a witness crosses off the stories it does not fit, and what is left gives a narrower range. If nothing is left, something you wrote down or were told is wrong, and the smallest set of statements that cannot all be true shows where to check.}
 
 Sometimes there is a seam. A rule switches on at a line, or on a date, and you look for a step or a bend in the outcome at that place. It is the effect of the rule if nothing else would have stepped or bent there. Sometimes there is a nudge, an offer that some people take and some do not; it tells you about those it moved. And sometimes the question is how much of an effect went by one road and how much by another. Flipping a coin for the treatment does not answer that one.
 
