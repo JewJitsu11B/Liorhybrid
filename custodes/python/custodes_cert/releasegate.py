@@ -6,7 +6,8 @@ only that it is signed:
 
 1. the signatures: receipt.json under custodes.receipt/1 by the release principal, report.json under
    custodes.runreport/1, both against the checkout's keys/allowed_signers (and keys/revoked), as sign.verify does;
-   the receipt's `report_sha256` equals the report's bytes;
+   the receipt's `report_sha256` equals the report's bytes; both files are JSON objects that every reader
+   understands in the same way (`read_object`);
 2. the commit: the receipt's `commit_tree` (the git tree of the checkout folder at the run's commit) equals the
    tree of the tag's commit, and the run's tracked files were clean at that commit. The tree, not the commit id,
    because the release battery runs in a Liorhybrid worktree and the tag is on the mirror's `git subtree split`
@@ -15,9 +16,18 @@ only that it is signed:
    the record;
 3. the policy: the receipt's `policy_inputs` digest equals the digest of the same files at the tag's commit
    (steps.toml, gates/gates.toml, the target file, lean/lean-toolchain and lean/Custodes/Policy/**/*.lean);
-4. the decision: a release run, exit code 0, policy decision RELEASE;
-5. the artifacts: `release_artifacts` names at least one wheel and one sdist, and the files offered for upload are
-   exactly those, each with the recorded sha256. Build once, publish the same files: never a rebuild.
+4. the decision: a release run, policy decision RELEASE, and exit code 0, or 5 when the signed report says that the
+   run was warm and both files list a step as REUSED. Code 5 means that a step took its verdict from a verified
+   signed receipt (owner ruling R001), and the proved policy releases such a run (`judge_warm_release_runCode`,
+   lean/Custodes/Policy/Gate.lean). The runner writes both files from one result, so they must agree on the exit
+   code, on being a release run and on the decision. A record-only step may have failed (A2): that is accepted;
+5. the artifacts: `release_artifacts` names at least one wheel and one sdist and nothing else, and the files offered
+   for upload are exactly those, each with the recorded sha256. Offered is every file whose name begins with
+   custodiet_scientiam-, whatever its ending, because the publish workflow fetches and uploads all of these, and
+   every other wheel or sdist in the folder. Build once, publish the same files: never a rebuild. Each wheel
+   and each sdist, recorded or offered, carries the package name and exactly the version of pyproject.toml at the
+   tag's commit in its file name (`wrong_versions`, the rule of the second mode too): the runner signs whatever
+   files it is given, also those of another version. A commit whose pyproject.toml gives no version is refused.
 
 The release receipt gains `commit`, `commit_clean`, `policy_inputs` and `release_artifacts` (receipt_fields, called
 by the runner for a release run; `--dists DIR` names the built wheels and sdist). Standard library plus sign.py, so
@@ -32,8 +42,8 @@ carries `owner-signoff.json` (schema custodes.ownersignoff/1, integers and strin
 mode checks the commit binding and the artifacts only, because the 0.1.8.2 release went out from a stale commit and
 that is the failure to keep out: the manifest's `commit_tree` equals the tree of the tag's commit, the manifest's
 version is the pyproject.toml version at that commit, and the files offered are exactly the manifest's, each with
-the recorded sha256 and the version in its name, at least one wheel and one sdist. It does NOT check signatures or a
-battery decision, and it says so: the decision type of this mode is OWNER-SIGNED, never PASS.
+the recorded sha256 and the package name and version in its name, at least one wheel and one sdist. It does NOT check
+signatures or a battery decision, and it says so: the decision type of this mode is OWNER-SIGNED, never PASS.
 
 CLI: python -m custodes_cert.releasegate verify --owner-signoff --manifest M --root ROOT --commit SHA --dists DIR"""
 from __future__ import annotations
@@ -45,7 +55,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Iterable, cast
 
 from . import sign
 
@@ -54,6 +64,10 @@ R_PUBLISH = "publish refused"
 POLICY_FILES = ("steps.toml", "gates/gates.toml", "lean/lean-toolchain")
 POLICY_GLOB = ("lean/Custodes/Policy", "**/*.lean")
 DIST_SUFFIXES = (".whl", ".tar.gz")
+UPLOAD_PREFIX = "custodiet_scientiam-"    # pypi.yml fetches the release files whose names begin so, and uploads them all
+UPLOADED = f"wheel, sdist and {UPLOAD_PREFIX}* file"
+REUSED_CODE = 5    # runner._exit_code: nothing failed, was waived or skipped, and a verdict was reused
+MAX_DEPTH = 64     # objects and lists inside each other in a receipt or a report; the runner's own nest at most 5
 OWNER_SIGNOFF_SCHEMA = "custodes.ownersignoff/1"
 OWNER_SIGNOFF_TEXT = "owner approval on the pypi environment"
 OWNER_SIGNOFF_FILE = "owner-signoff.json"
@@ -81,6 +95,13 @@ def dist_files(d: Path) -> list[Path]:
 
 def dist_hashes(d: Path) -> dict[str, str]:
     return {p.name: _sha(p) for p in dist_files(d)}
+
+
+def offered_hashes(d: Path) -> dict[str, str]:
+    """The files of `d` that a publication would take: what the publish workflow fetches by its name, whatever its
+    ending, and every other wheel or sdist. Any further file, such as a list of checksums, never leaves the folder."""
+    return {p.name: _sha(p) for p in sorted(d.iterdir())
+            if p.is_file() and (p.name.startswith(UPLOAD_PREFIX) or p.name.endswith(DIST_SUFFIXES))}
 
 
 def _git(root: Path, *a: str) -> str:
@@ -129,6 +150,82 @@ def signature_problems(receipt: Path, report: Path, root: Path) -> list[str]:
     return out
 
 
+def _shown(v: object) -> str:
+    """A value of a receipt or a report as a reason shows it: `none` for an absent or null one, a long one cut."""
+    s = "none" if v is None else repr(v)
+    return s if len(s) <= 60 else s[:57] + "..."
+
+
+def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """One JSON object. json.loads alone keeps the last of two values under the same key and does not say so."""
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"has the key {_shown(k)} twice in one object")
+        out[k] = v
+    return out
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"is not JSON: {name} is not a JSON number")
+
+
+def _too_deep(doc: object) -> bool:
+    """More than MAX_DEPTH objects and lists are inside each other. Level by level, so that no depth is too much."""
+    level: list[object] = [doc]
+    for _ in range(MAX_DEPTH):
+        below: list[object] = []
+        for v in level:
+            if isinstance(v, dict):
+                below += cast("dict[str, object]", v).values()
+            elif isinstance(v, list):
+                below += cast("list[object]", v)
+        level = below
+    return any(isinstance(v, (dict, list)) for v in level)
+
+
+def read_object(p: Path) -> dict[str, Any]:
+    """The JSON object in a receipt or a report. ValueError, which names the file and the cause, for a file that two
+    readers may understand differently or that would end this check in a traceback: a key that is there twice in one
+    object, text that is not UTF-8 or not JSON, a document that is not an object or is nested too deeply."""
+    deep = f"{p.name} is nested too deeply: more than {MAX_DEPTH} objects and lists inside each other"
+    try:
+        doc: Any = json.loads(p.read_bytes().decode("utf-8"), object_pairs_hook=_unique, parse_constant=_no_constant)
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{p.name} is not UTF-8 text: {e}") from e
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{p.name} is not JSON: {e}") from e
+    except ValueError as e:         # _unique, _no_constant
+        raise ValueError(f"{p.name} {e}") from e
+    except RecursionError as e:     # json.loads gives up at a depth that differs between Python versions
+        raise ValueError(deep) from e
+    if _too_deep(doc):
+        raise ValueError(deep)
+    if not isinstance(doc, dict):
+        raise ValueError(f"{p.name} is not a JSON object")
+    return cast("dict[str, Any]", doc)
+
+
+def _decision(doc: dict[str, Any]) -> Any:
+    """`policy.decision` of a receipt or a report; None when there is none, as in a run that is not a release."""
+    pol = doc.get("policy")
+    return cast("dict[str, Any]", pol).get("decision") if isinstance(pol, dict) else None
+
+
+def _ran_warm(report: dict[str, Any]) -> bool:
+    """The report says `"cold": false`. Policy/Main.lean reads the field so: false is a warm run, true or no field is
+    a cold one, and any other value is an error (exit 2, no decision, recorded by the runner as REFUSE). Here only
+    false is warm: true, no field and any other value are not."""
+    return report.get("cold") is False
+
+
+def _reused(doc: dict[str, Any]) -> bool:
+    """A step of this receipt or report is REUSED. A record-only step counts, as it does in the exit code."""
+    steps = doc.get("steps")
+    rows = cast("list[object]", steps) if isinstance(steps, list) else []
+    return any(isinstance(s, dict) and cast("dict[str, object]", s).get("status") == "REUSED" for s in rows)
+
+
 def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) -> list[str]:
     """Why the files in `dists` may not be published as the release of `commit` (empty: they may)."""
     for p in (receipt, report):
@@ -136,12 +233,9 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
             return [f"no {p.name}: no signed release decision, no publish"]
     out = signature_problems(receipt, report, root)
     try:
-        rec: object = json.loads(receipt.read_bytes())
+        r, rep = read_object(receipt), read_object(report)
     except ValueError as e:
-        return out + [f"receipt unreadable: {e}"]
-    if not isinstance(rec, dict):
-        return out + ["receipt is not a JSON object"]
-    r: dict[str, Any] = rec   # pyright: ignore[reportUnknownVariableType]
+        return [*out, str(e)]
     if r.get("report_sha256") != _sha(report):
         out.append("receipt does not bind this report.json (report_sha256 differs)")
     if r.get("signer") != RELEASE_PRINCIPAL:
@@ -155,6 +249,9 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     if want_tree and r.get("commit_tree") != want_tree:
         out.append(f"receipt commit {str(r.get('commit'))[:12]} (tree {str(r.get('commit_tree'))[:12]}) is not the "
                    f"tag's commit {commit[:12]} (tree {want_tree[:12]})")
+    ver = pyproject_version(root, commit) if want_tree else None
+    if want_tree and ver is None:
+        out.append(f"no version can be read from pyproject.toml at the tag's commit {commit[:12]}")
     if r.get("commit_clean") is not True:
         out.append("the release run's tracked files differed from its commit (commit_clean is not true)")
     # (3) the policy
@@ -165,14 +262,26 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     if want != got:
         out.append(f"receipt policy inputs {str(want)[:12]} differ from the tag's ({got[:12]})")
     # (4) the decision
-    pol = r.get("policy")
-    decision: Any = cast("dict[str, Any]", pol).get("decision") if isinstance(pol, dict) else None
+    code, decision = r.get("exit_code"), _decision(r)
+    for what, a, b in (("the exit code", code, rep.get("exit_code")),
+                       ("whether this was a release run", r.get("release"), rep.get("release")),
+                       ("the policy decision", decision, _decision(rep))):
+        if type(a) is not type(b) or a != b:     # the type too: for Python 5 == 5.0 and 1 == True
+            out.append(f"the receipt and report.json do not agree on {what}: {_shown(a)} in the receipt, {_shown(b)} "
+                       "in report.json")
     if r.get("release") is not True:
         out.append("receipt is not of a release run")
-    if r.get("exit_code") != 0:
-        out.append(f"release run exit code is {r.get('exit_code')!r}, not 0")
+    if type(code) is not int or code not in (0, REUSED_CODE):     # refuses 5.0, 0.0, true and false too
+        out.append(f"release run exit code is {_shown(code)}, not one of the whole numbers 0 (passed) and "
+                   f"{REUSED_CODE} (passed with a reused verdict, in a warm run)")
+    elif code == REUSED_CODE:
+        reused = f"release run exit code is {REUSED_CODE} (a verdict was reused), but "
+        if not _ran_warm(rep):
+            out.append(f'{reused}report.json does not say that the run was warm ("cold": false)')
+        out += [f"{reused}{name} lists no step as REUSED"
+                for name, doc in (("the receipt", r), ("report.json", rep)) if not _reused(doc)]
     if decision != "RELEASE":
-        out.append(f"policy decision is {decision!r}, not RELEASE")
+        out.append(f"policy decision is {_shown(decision)}, not RELEASE")
     # (5) the artifacts
     arts = r.get("release_artifacts")
     if not isinstance(arts, dict) or not arts:
@@ -181,7 +290,9 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     names: dict[str, Any] = arts   # pyright: ignore[reportUnknownVariableType]
     if not any(n.endswith(".whl") for n in names) or not any(n.endswith(".tar.gz") for n in names):
         out.append("receipt must record at least one wheel and one sdist")
-    have = dist_hashes(dists) if dists.is_dir() else {}
+    out += [f"{n} is recorded in the receipt but is neither a wheel nor an sdist"
+            for n in sorted(names) if not n.endswith(DIST_SUFFIXES)]
+    have = offered_hashes(dists) if dists.is_dir() else {}
     for n in sorted(set(have) - set(names)):
         out.append(f"{n} is offered for upload but the receipt does not record it")
     for n in sorted(set(names) - set(have)):
@@ -189,6 +300,8 @@ def problems(receipt: Path, report: Path, root: Path, commit: str, dists: Path) 
     for n in sorted(set(names) & set(have)):
         if have[n] != names[n]:
             out.append(f"{n} hashes to {have[n][:12]}, the receipt recorded {str(names[n])[:12]}")
+    if ver is not None:       # a file that is neither a wheel nor an sdist has its reason above
+        out += wrong_versions({n for n in (*names, *have) if n.endswith(DIST_SUFFIXES)}, "pyproject.toml", ver)
     return out
 
 
@@ -211,6 +324,18 @@ def dist_version(name: str) -> str | None:
         parts = name[:-7].split("-", 1)
         return parts[1] if len(parts) == 2 else None
     return None
+
+
+def wrong_versions(names: Iterable[str], source: str, ver: str) -> list[str]:
+    """The version rule of both modes: a reason for each of these files whose name does not carry the name of this
+    package and exactly the version `ver`, which was read from `source`."""
+    out: list[str] = []
+    for n in sorted(names):
+        if dist_version(n) != ver:
+            out.append(f"{n} does not carry the {source} version {ver}")
+        elif not n.startswith(UPLOAD_PREFIX):       # the same number, but of another package
+            out.append(f"{n} does not carry the {source} version {ver} of {UPLOAD_PREFIX[:-1]}")
+    return out
 
 
 def owner_signoff_manifest(version: str, tree: str, dists: Path) -> dict[str, Any]:
@@ -260,7 +385,7 @@ def owner_signoff_problems(root: Path, commit: str, dists: Path, manifest: Path)
     names: dict[str, Any] = arts   # pyright: ignore[reportUnknownVariableType]
     if not any(n.endswith(".whl") for n in names) or not any(n.endswith(".tar.gz") for n in names):
         out.append("manifest must record at least one wheel and one sdist")
-    have = dist_hashes(dists) if dists.is_dir() else {}
+    have = offered_hashes(dists) if dists.is_dir() else {}
     for n in sorted(set(have) - set(names)):
         out.append(f"{n} is offered for upload but the manifest does not record it")
     for n in sorted(set(names) - set(have)):
@@ -269,9 +394,7 @@ def owner_signoff_problems(root: Path, commit: str, dists: Path, manifest: Path)
         if have[n] != names[n]:
             out.append(f"{n} hashes to {have[n][:12]}, the manifest recorded {str(names[n])[:12]}")
     if ver is not None:
-        for n in sorted(set(names) | set(have)):
-            if dist_version(n) != ver:
-                out.append(f"{n} does not carry the manifest version {ver}")
+        out += wrong_versions({*names, *have}, "manifest", ver)
     return out
 
 
@@ -297,7 +420,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"REFUSE {R_PUBLISH}: {e}", file=sys.stderr)
         if not errs:
             print(f"GO: decision type {OWNER_SIGNED}, not PASS: no signature and no battery decision were checked; "
-                  f"the owner's sign-off covers {a.commit[:12]} and every file in {a.dists}")
+                  f"the owner's sign-off covers {a.commit[:12]} and every {UPLOADED} in {a.dists}")
         return 2 if errs else 0
     if not a.receipt or not a.report:
         ap.error("verify needs --receipt and --report (or --owner-signoff with --manifest)")
@@ -305,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     for e in errs:
         print(f"REFUSE {R_PUBLISH}: {e}", file=sys.stderr)
     if not errs:
-        print(f"GO: signed RELEASE decision for {a.commit[:12]} covers every file in {a.dists}")
+        print(f"GO: signed RELEASE decision for {a.commit[:12]} covers every {UPLOADED} in {a.dists}")
     return 2 if errs else 0
 
 

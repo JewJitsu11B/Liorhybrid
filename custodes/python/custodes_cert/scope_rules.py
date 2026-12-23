@@ -1755,7 +1755,10 @@ def image_dynamics_violations(text: str, tex: bool = False) -> list[str]:
         texts = {parted(para)}
         for kinds in ((_RAISED,), (_NOTES,), (_LINK_MARKS,), (_TEX_COMMENT,) if tex else (_COMMENTS, _COMMENTS_EARLY, _COMMENT_MARKS),
                       (_TEX_NOTES,) if tex else (), (_NO_PRINT,) if tex else (), (_BACKSLASH,)):
-            texts |= {kind.sub(NOTHING, x) for kind in kinds for x in texts}
+            more = {kind.sub(NOTHING, x) for kind in kinds for x in texts}
+            if _COMMENT_MARKS in kinds:   # also as for a reader that ends no comment at `--!>`: there only the `>` is a mark
+                more |= {_COMMENT_MARKS.sub(lambda m: "--!" + NOTHING if m[0] == "--!>" else NOTHING, x) for x in texts}
+            texts |= more
         ways = {way for x in texts | {parted(marked[a:b]), parted(shown[a:b])} for way in _readings(x)}
         if any(map(_CITES_IMAGE.search, ways)) and not _cites_clock(shown[a:b]) and any(map(_claims, set(map(_sentences, ways)))):
             line = text.count("\n", 0, a) + len(para) - len(para.lstrip("\n")) + 1

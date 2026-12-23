@@ -42,6 +42,7 @@ jobs:
         TAG: ${{ inputs.tag || github.ref_name }}
       run: |
         name=custodiet-scientiam-${TAG}-${{ matrix.target }}
+        rm -rf custodiet-scientiam-*   # only what this run packs is attached, whatever the tag's commit holds here
         mkdir "$name" && cp target/${{ matrix.target }}/release/${{ matrix.exe }} README.md LICENSE.md "$name"/
         tar czf "$name.tar.gz" "$name"
         sha256sum "$name.tar.gz" > "$name.tar.gz.sha256" 2>/dev/null || shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"

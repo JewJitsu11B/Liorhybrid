@@ -47,7 +47,7 @@ jobs:
           python tools/repo_map/repo_map.py . --mode git --title "Repository map: Liorhybrid" --source-sha "$SHA"
       - name: Stage the six files, checking each exists and names the commit
         run: |
-          mkdir -p "$RUNNER_TEMP/generated-docs/custodes"
+          mkdir -p "$RUNNER_TEMP/generated-docs"
           for f in REPO_MAP.md REPO_MAP.pdf; do cp "$f" "$RUNNER_TEMP/generated-docs/root-$f"; done
           for f in REPO_MAP.md REPO_MAP.pdf FEATURES_AND_FIXTURES.md FEATURES_AND_FIXTURES.pdf; do
             cp "custodes/$f" "$RUNNER_TEMP/generated-docs/custodes-$f"
