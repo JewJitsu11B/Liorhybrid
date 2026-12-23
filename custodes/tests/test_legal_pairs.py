@@ -7,8 +7,8 @@ path. Each pin file has one part for each module, under a line with its name. A 
 both files in the same commit. If only the hash in the last line of a part of the text pin differs, a proof changed: read the
 diff of the module before the new hash goes into the pin.
 
-The script is pinned as well, one hash for each of its definitions (SCRIPT_PIN). If one differs, read the diff of that definition
-first: a statement of the script that became weaker may still agree with itself."""
+The script is pinned as well, one hash for the lines of each of its top-level nodes, in their order (SCRIPT_PIN). If one differs, read
+the diff of that node first: a statement of the script that became weaker may still agree with itself."""
 from __future__ import annotations
 
 import ast
@@ -17,7 +17,7 @@ import importlib.util
 import re
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import ModuleType
 from typing import cast
@@ -256,65 +256,79 @@ def test_a_weaker_statement_of_the_script_is_refused(statement: str, label: str,
     assert any(mod.recheck(c) is not None for c in mod.CLAIMS if c[0] == statement), label
 
 
-def definitions(source: str) -> dict[str, str]:
-    """Every definition of the script, a function or a constant, with a hash of its text without the docstring and the line breaks;
-    under "rest" the imports and the last lines. Comments beside a definition are not part of it, comments in it are."""
-    lines, texts = source.splitlines(), dict[str, str]()
-    for node in ast.parse(source).body:
-        first, last = node.lineno - 1, node.end_lineno or node.lineno
-        text, name = lines[first:last], "rest"
-        if isinstance(node, ast.FunctionDef):
-            name = node.name
-            if ast.get_docstring(node) is not None:
-                doc = node.body[0]
-                text = lines[first:doc.lineno - 1] + lines[doc.end_lineno or doc.lineno:last]
+def definitions(source: str) -> list[str]:
+    """Every top-level node of the script in its order: its name, or its kind where it has none, and a hash of its lines as they stand,
+    from the first decorator to the last line, with the indentation, the docstring and the comments in them. Nothing of the syntax tree
+    but names and line numbers is used, so every Python gives the same value. All that stands above the first node goes with it, since a
+    comment there can name an encoding. Left out are only blank lines and lines with nothing but a comment that stand below the first
+    node and in no other: Python passes over them, so they cannot change what the script does."""
+    text = source.replace("\r\n", "\n").replace("\r", "\n")
+    lines, out, done = text.split("\n"), list[str](), 0
+    for node in ast.parse(text).body:
+        start = node.lineno
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            name, start = node.name, min([start, *(d.lineno for d in node.decorator_list)])
         elif isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            name = "+".join(ast.unparse(t) for t in targets).strip("()").replace(", ", "+")
-        elif isinstance(node, ast.Expr):        # the text at the top
-            continue
-        assert name == "rest" or name not in texts, name
-        texts[name] = " ".join([texts.get(name, ""), *text])
-    return {n: hashlib.sha256(" ".join(t.split()).encode("utf-8")).hexdigest()[:12] for n, t in texts.items()}
+            name = "+".join(n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name))
+        else:
+            name = type(node).__name__
+        between = [x for x in lines[done:start - 1] if done == 0 or x.strip() and not x.lstrip().startswith("#")]
+        done = node.end_lineno or node.lineno
+        own = "\n".join([*between, *lines[start - 1:done]])
+        out.append(f"{name}:{hashlib.sha256(own.encode('utf-8')).hexdigest()[:12]}")
+    return out
 
 
-SCRIPT_PIN: dict[str, str] = {x[:-13]: x[-12:] for x in """
-rest:51e04c48982d Claim:b8b70085efec Inference:c1062f9d879e Step:e150386222a9 npass+nfail:78f4e72f1a42 ok:7afd1eff94c4 same:2b5c31d72234
-follows:9656c3b52ed3 within:db3ff1389075 members:23e84b5bdcd6 parts_of:c79a078aef84 tables:ccddda7a28f5 survives:36a67a7f35b4
-complete:1d17b7298bf9 survives_sound_iff:44a79c18e02e complete_mono:b9c9271756b0 complete_without_iff:b71f39b9b4b3
-all_needed:d28e028d49b2 misses:6a498ab11f8c sample_card:0ff179ce4210 sample_bound:df671cf1417f sample_never_proof:2e633c2b967f
-complete_without_any_one:d60cf929b5f1 long_sample_is_proof:b4cc7714c5d9 Records:4b62133482b3 verdicts:7f8094ef17ed agree_on:6c1eb63fb46c
-respects:e388403989d7 respects_iff:6800975b6b4e respects_iff_update:91b895fbcbd4 systems:73883a518428 shown:c912f9f7f050
-derived:7dd1cc943cd7 closed:2ffa04b7574c fruit:3e638eb52768 shown_mono:39a818970b29 not_shown_iff:292d6a458be5
-independent_source_iff:5061465fd29b fruit_of_fruit:fa3187d886d9 SEARCH+TIP+PLACE+WEAPON:30855e4cb5d8 SEARCH_ONLY:a9de889e7018
-WITH_TIP:7f18f971663d search_and_tip:ed0743788d81 tainted_item_is_lost:496134c5e722 hashes:27282ce8c61f lists:9bf512c0be64
-walk:6f8464f317cd chained:42a5e1b203ac same_head:0f56285a15c8 chain_append:78b67f66ebeb first_loss:1e237d2ec91f
-first_bad_link:30638d504453 same_value_same_records:23590a0a5373 families:b6733c6b3115 consistent:fc3d4836a6d7 conflicts:edaa7c76e064
-consistent_mono:2eda7809847b consistent_iff:accecb222365 repair_iff:20ae7bf98a8a nobody_singled_out:57c5696f010d
-smaller_groups_not_enough:6e74a6cc0f56 intervals_iff_pairs:6a9662c9432f pairs_are_enough:24de75582fec
-conflict_names_the_wrong_one:9051a379f6a6 monotone:2d0170bb4ef6 harms:94bb881c0fac but_for:9b9d1fef30b7 ness:9eb74874d7a3
-minimal:5e143b1b4a5b acts_cases:ea355e577804 exists_min_suff:90f5f5016db5 harm_iff_branch:16426b7a4a42 but_for_iff:3391a88e0936
-ness_iff:fb9a73489b90 but_for_is_ness:039c2723ccc0 exists_ness:13c11cd09be5 alone_is_ness:20f3511d0f13 tests_agree_iff:e8855ce38f89
-TWO_FIRES+BOTH:a49af0fde989 two_fires:e2d796b87da1 risks:a01d1c5e84a2 ends:f84c2ac08dc7 necessity_iff:24f16587fc74
-necessity_ends:73afa762c84d upper_eq_one_iff:305ecdba9a33 necessity_identified_iff:edd0e8df9acf splits:e0b21c4b3908 carried:4fa010c38389
-scope_le:28ea797cc547 scope_eq_iff:d0f822f1c7ed scope_range:01336f93a421 in_scope_after_trial:72ed7ca28759 scope_trial:baaf7e0edf38
-left_open:6eec7bc09e26 cause_and_legal_cause:600560e94620 two_questions:3d80d8cecc2d each_fire_but_for:3cc81ab8cccc
-risks_settle_scope:398c4fb00c31 risks_settle_cause:e95593fe9115 upheld:078e03dd98a3 wrongly_upheld_iff:b379979a1eb1
-wrongly_refused_iff:ac6c9c103399 sound:00ff206e8397 sound_of_one:ec80664987cb sound_iff:5d398fd72574 deference:3b4a61473c3f
-WEIGHTS:23038ff6e0c8 weight:74952f59234a separate_sources:10d42a9a152f shared_source:1498e4a7a748 second_look_is_free:a2a5a22a0ec1
-errors_always_multiply:f87ff56c793f met:6b49ed2964ff sides:77c454710459 both_iff:ce9a8872a2d6 not_both:1176f267b5b7
-safe_iff:27f0b05a7fed allocation_matters_iff:20d483859054 silence:748d4024d49b met_mono:76652c2ce419 met_at:3ef374e58994
-probabilities:9304ca8cfb47 standards:84dbdf183fa6 met_at_of_le:cf7649a28cf9 both_at:617cbef1154e both_at_iff:d3f110e8b784
-LEAVES:ca4df2846d15 COLD+WARM:45e350fb9e93 verdict_meets_burden:c763fc3c4b22 gate_is_burden:68b09e19be23
-contradiction_meets_the_burden:12f691f6eae0 never_both_at_any_standard:3dcb3aea074b warm_gate_is_burden:16fca29e5813
-STATEMENTS:edde99e5f144 CLAIMS:be0a0f9097b5 recheck:94ba0b6f86bf PLANTED:652c80abf22e main:b914fb0055fd
-""".split()}
+SCRIPT_PIN: list[str] = [*"""
+Expr:9472cdd6cd12 ImportFrom:a6284e6d3d43 Import:9e77b3746ea0 ImportFrom:f89bb6786eff ImportFrom:5882ee98a533 ImportFrom:e21d9069650d
+Claim:b8b70085efec Inference:7e67823ea487 Step:e563cda633a3 npass+nfail:78f4e72f1a42 ok:2fda135b5ae8 same:c44e82c836d4
+follows:5d01bbec1d63 within:8ecea862c1bd members:7a8dc58841a8 parts_of:319ce1b9906b tables:c70c7eb28954 survives:3e195b388b94
+complete:65429bde6693 survives_sound_iff:27a974417137 complete_mono:9a04c8adcc93 complete_without_iff:804c6962bbc3 all_needed:89018ff27990
+misses:d8cbc0d66969 sample_card:bb66e70ab8ed sample_bound:2c80a5d8927d sample_never_proof:f5e8992c696f
+complete_without_any_one:65d3d294ec9c long_sample_is_proof:c745cc813af0 Records:4b62133482b3 verdicts:e864cca47475 agree_on:a9cbf1479f67
+respects:f04219577876 respects_iff:beff09940d08 respects_iff_update:88f73d643b50 systems:f132db35cbf1 shown:7284337d6a3a
+derived:f13a5577c11c closed:9e9ffcf6b972 fruit:153ff19884ec shown_mono:224d9c41c53e not_shown_iff:7ab0ee51dd7a
+independent_source_iff:e9b7fff87185 fruit_of_fruit:b29f4ec9a819 SEARCH+TIP+PLACE+WEAPON:30855e4cb5d8 SEARCH_ONLY:a9de889e7018
+WITH_TIP:7f18f971663d search_and_tip:56d0fdb665b9 tainted_item_is_lost:701e82e921b2 hashes:48152ce64375 lists:fcb417a706f2
+walk:a17e5c717643 chained:11fd472b74f4 same_head:da1e93601960 chain_append:d4851e03b30f first_loss:30a42eeaf302
+first_bad_link:82b7e61573cc same_value_same_records:f91582c6c029 families:94ef7e54a107 consistent:06836e9b0438 conflicts:6a2e323443d1
+consistent_mono:204a4091e711 consistent_iff:319c9e4bc08e repair_iff:ccfff3a0410c nobody_singled_out:898e7258b547
+smaller_groups_not_enough:019825988af4 intervals_iff_pairs:38b6dab39c9e pairs_are_enough:15d42ae77713
+conflict_names_the_wrong_one:d33a66fd76b2 monotone:8806033917af harms:f8cadc5e8e5c but_for:228536223a7e ness:918d14e161e7
+minimal:23265e5061d4 acts_cases:1d2c59e69ed8 exists_min_suff:0f76721ae0c7 harm_iff_branch:42ffddd2ab52 but_for_iff:8b2f2918c855
+ness_iff:bd5cf69c4772 but_for_is_ness:4c6390346186 exists_ness:de97807fa706 alone_is_ness:66dfb3c6621c tests_agree_iff:29994bf8698a
+TWO_FIRES+BOTH:af259533fa45 two_fires:5463e12724a3 risks:4145ee3f353d ends:e45c7ee521ef necessity_iff:a7e93991b006
+necessity_ends:5828278dc238 upper_eq_one_iff:c92fcfcb858c necessity_identified_iff:1fffb87d2be3 splits:e27572e9b535 carried:d34765e29e22
+scope_le:c3e99ef52e2a scope_eq_iff:ceadc0baf158 scope_range:5ea3b43a8925 in_scope_after_trial:cc789c9164f2 scope_trial:dc7325bc450a
+left_open:4b48226cad0a cause_and_legal_cause:039d285a32a2 two_questions:001e6ace9807 each_fire_but_for:992582f10a65
+risks_settle_scope:dae026f26673 risks_settle_cause:637266f9459a upheld:6d585104deeb wrongly_upheld_iff:6c979ec8434a
+wrongly_refused_iff:d892744f3fd2 sound:e856648e0738 sound_of_one:9b4ee4214a49 sound_iff:6525b81e00dd deference:7e639929a55b
+WEIGHTS:23038ff6e0c8 weight:8ae762fa61d4 separate_sources:0c0c9ed413cb shared_source:76c4475fe7e2 second_look_is_free:fd50a058426b
+errors_always_multiply:e90d2dc9514a met:49200cef5225 sides:f8f17d7d0c79 both_iff:30324e0d4cbc not_both:0ab593ca10ba safe_iff:c6c61665c678
+allocation_matters_iff:9bcb52f006c9 silence:dda7e41f6c1f met_mono:a88c367ceced met_at:7fd333b788b0 probabilities:0235e71c33e0
+standards:a58694315975 met_at_of_le:2cb497bf88cd both_at:9967ad4609b1 both_at_iff:58afe8ae8b4a LEAVES:550f3b170619 COLD+WARM:8531704cb6e9
+verdict_meets_burden:6ad067646c36 gate_is_burden:3b726995ad76 contradiction_meets_the_burden:10175b585eed
+never_both_at_any_standard:fa5e1d20f7af warm_gate_is_burden:adee1ed0d1a8 STATEMENTS:37bd8e544f74 CLAIMS:36576fd40a06 recheck:d3397388fb00
+PLANTED:0d40581bff8a main:9c1c2c40654b If:12c5c4b0d7c6
+""".split()]
 
 
-def test_every_definition_of_the_script_is_the_pinned_one() -> None:
+def label(pin: str) -> str:
+    return pin.rpartition(":")[0]
+
+
+def without(pins: list[str], others: list[str]) -> list[str]:
+    """The names of the entries that do not stand among the others."""
+    return [label(x) for x in pins if x not in others]
+
+
+def test_every_node_of_the_script_is_the_pinned_one() -> None:
     now = definitions(SCRIPT.read_text(encoding="utf-8"))
-    assert now == SCRIPT_PIN, {"differs": " ".join(f"{n}:{h}" for n, h in now.items() if SCRIPT_PIN.get(n) != h), "gone": sorted(set(SCRIPT_PIN) - set(now))}
-    assert set(CHK.STATEMENTS) | {"CLAIMS", "PLANTED", "STATEMENTS", "LEAVES", "WEIGHTS", "same", "follows", "recheck", "main"} <= set(SCRIPT_PIN)
+    assert now == SCRIPT_PIN, {"new": [x for x in now if x not in SCRIPT_PIN], "gone": without(SCRIPT_PIN, now),
+                               "only the order differs": sorted(now) == sorted(SCRIPT_PIN)}
+    names = {label(x) for x in SCRIPT_PIN}
+    assert set(CHK.STATEMENTS) | {"CLAIMS", "PLANTED", "STATEMENTS", "LEAVES", "WEIGHTS", "same", "follows", "recheck", "main", "If"} <= names
 
 
 @pytest.mark.parametrize("name,old,new", [
@@ -327,7 +341,70 @@ def test_a_change_that_no_comparison_sees_is_seen_by_the_pin(name: str, old: str
     src = SCRIPT.read_text(encoding="utf-8")
     assert src.count(old) == 1, name
     now = definitions(src.replace(old, new))
-    assert set(now) == set(SCRIPT_PIN) and [n for n in now if now[n] != SCRIPT_PIN[n]] == [name]
+    assert without(now, SCRIPT_PIN) == without(SCRIPT_PIN, now) == [name] and [label(x) for x in now] == [label(x) for x in SCRIPT_PIN]
+
+
+def moved(start: str, count: int, by: int) -> Callable[[str], str]:
+    """So many lines, from the one that starts so, moved by so many columns: to the left, or to the right if the number is below 0."""
+    def change(src: str) -> str:
+        lines = src.split("\n")
+        at = [i for i, x in enumerate(lines) if x.strip().startswith(start)]
+        assert len(at) == 1, start
+        for i in range(at[0], at[0] + count):
+            assert by < 0 or not lines[i][:by].strip(), start
+            lines[i] = lines[i][by:] if by > 0 else " " * -by + lines[i]
+        return "\n".join(lines)
+    return change
+
+
+def put(old: str, new: str) -> Callable[[str], str]:
+    def change(src: str) -> str:
+        assert src.count(old) == 1, old
+        return src.replace(old, new)
+    return change
+
+
+ROUTE = "SEARCH_ONLY: tuple[Inference, ...] = ((1 << SEARCH, PLACE), (1 << PLACE, WEAPON))\n"
+TIP_TOO = "WITH_TIP: tuple[Inference, ...] = (*SEARCH_ONLY, (1 << TIP, PLACE))\n"
+# (what is weaker or otherwise different, the change, the entries that are new, those that are gone): the words of a line stay the same or
+# a line is added, taken out or exchanged. The script still ends with the same line after each of the first nine.
+STRUCTURE: list[tuple[str, Callable[[str], str], list[str], list[str]]] = [
+    ("chain_append: the last start value, log and record only", moved("for s in range(records):", 2, 4), ["chain_append"], ["chain_append"]),
+    ("chain_append: the last hash table only", moved("for s in range(records):", 2, 8), ["chain_append"], ["chain_append"]),
+    ("first_bad_link: the last log and stored values only", moved("yield len(bad) == 1, not all(fits)", 1, 4), ["first_bad_link"],
+     ["first_bad_link"]),
+    ("cause_and_legal_cause: legal cause for the last act only", moved("yield (left_open((h, but_for(h, done, i) and", 2, 4),
+     ["cause_and_legal_cause"], ["cause_and_legal_cause"]),
+    ("same_head: the last start value only", moved("for (log, end, pairs), (other, other_end, others)", 5, 4), ["chained"], ["chained"]),
+    ("follows: a line of its loop moved into the condition above it", moved("met = met or premise", 1, -4), ["follows"], ["follows"]),
+    ("a statement added: safe_iff is not decided", put("CLAIMS: list[Claim] = [", "STATEMENTS.update(safe_iff=both_iff)\n\nCLAIMS: list[Claim] = ["),
+     ["Expr"], []),
+    ("a decorator: one inference at most", put("def systems(items", "@lambda f: lambda items, most: f(items, 1)\ndef systems(items"),
+     ["systems"], ["systems"]),
+    ("a statement behind a docstring: one world only", put('the evidence on which it accepts."""\n', 'the evidence on which it accepts."""; worlds = 1\n'),
+     ["safe_iff"], ["safe_iff"]),
+    ("a statement taken out: the script decides nothing", put('if __name__ == "__main__":\n    main()\n', ""), [], ["If"]),
+    ("two statements exchanged: the second one needs the first", put(ROUTE + TIP_TOO, TIP_TOO + ROUTE), [], []),
+    ("an encoding named above the first node", put("#!/usr/bin/env python3\n", "#!/usr/bin/env python3\n# coding: utf-7\n"), ["Expr"], ["Expr"]),
+]
+
+
+@pytest.mark.parametrize("change,new,gone", [r[1:] for r in STRUCTURE], ids=[r[0] for r in STRUCTURE])
+def test_a_change_of_structure_is_seen_by_the_pin(change: Callable[[str], str], new: list[str], gone: list[str]) -> None:
+    now = definitions(change(SCRIPT.read_text(encoding="utf-8")))
+    assert now != SCRIPT_PIN and without(now, SCRIPT_PIN) == new and without(SCRIPT_PIN, now) == gone
+
+
+def test_what_the_pin_of_the_script_leaves_out() -> None:
+    """The kind of line end, blank lines and comments between two nodes do not count. All else does, the order too."""
+    first, second, third = "#!/usr/bin/env python3\nx = 1\n", "x = 2\n", "\n\n@f\ndef g() -> int:\n    # why\n    return x\n"
+    pin = definitions(first + second + third)
+    assert [label(x) for x in pin] == ["x", "x", "g"]
+    assert definitions((first + "\n# a comment\n" + second + third + "# the end\n").replace("\n", "\r\n")) == pin
+    for other in (first.replace("1", "2") + second.replace("2", "1") + third, "\n" + first + second + third, first + third + second,
+                  first + second + third.replace("# why", "# how"), first + second + third.replace("    return", "\n    return"),
+                  first + second + third.replace("@f", "@(\nf)"), first + "x = 2; x = 3\n" + third):
+        assert definitions(other) != pin, other
 
 
 # ------------------------------------------------------------------------------------------- the statements are pinned
